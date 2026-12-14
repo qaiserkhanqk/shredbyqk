@@ -10,7 +10,15 @@
 //   - bulking too slowly or too fast, or maintenance drifting → ±100–150 kcal
 // Changes are small (100–150 kcal, 1,500–2,000 steps) and never go below the safety floor in targets().
 // During rehab it never suggests eating less.
+//
+// Energy balance (14 Dec 2026 5/5 work (food)): when the food log and weigh-ins pass js/energy.js's quality gate, the app
+// knows roughly what the person really burns. A calorie offer then sets the target from that burn ± the goal's rate
+// (the plan's own deficit or surplus), instead of only a fixed ±100–150 step, and says so in plain words. Every hold
+// and safeguard below still runs first and still wins: settle week, typo jumps, unusual week, Ramadan, pre-period,
+// rough week, rehab/minors (no cut), the 7-of-14 logged days rule before "eat less", the safety floor and the ±600 cap.
+// The scale still decides the direction; the burn estimate only sizes the step. Nothing changes until the person taps.
 import { weightTrend, dayKey } from './weekly.js';
+import { estimateExpenditure, energyLine } from './energy.js';
 import * as N from './nutrition.js';
 import { isUnusual, holdLine, currentNote } from './weeknote.js';
 
@@ -58,14 +66,45 @@ export function stepGoal(adapt = {}, avgSteps = 0) {
 
 /**
  * Read the last two to three weeks and decide what to offer.
- * o: { weights, goal: 'lose'|'maintain'|'gain', target (from targets()), adapt, avgSteps, rehab, now, signals (js/signals.js), female, note (js/weeknote.js) }
- * Returns { kind, title, message, change: { kg, days } | null, choices: [{ id, label, delta?, steps? }] }.
+ * o: { weights, goal: 'lose'|'maintain'|'gain', target (from targets()), adapt, avgSteps, rehab, now, signals (js/signals.js), female, note (js/weeknote.js),
+ *      log + incomplete (S.food.log, S.food.incomplete: for the burn estimate, js/energy.js) or energy (already worked out) }
+ * Returns { kind, title, message, change: { kg, days } | null, choices: [{ id, label, delta?, steps?, fromEnergy? }], energy? }.
  */
 export function evaluate(o) {
-  const now = o.now ?? Date.now(), adapt = o.adapt || {}, goal = o.goal || 'maintain';
+  const now = o.now ?? Date.now();
   // Weigh-ins in date order whatever order they arrive in (late imports, a reversed list), with exact repeats dropped:
   // the same weigh-ins must always give the same decision (13 Dec 2026 review, food.md F5).
   o = { ...o, weights: sortWeights(o.weights) };
+  const energy = energyFor(o, now);
+  const d = decide(o, energy);
+  if (!energy?.known) return d;
+  // The burn estimate goes with every decision (the history keeps it); the sentence only where calories are discussed.
+  const quiet = ['weigh', 'more', 'settle', 'check', 'unusual', 'ramadan', 'cycle', 'rough-week', 'goal-reached', 'stepup', 'stepup-hold', 'stepup-done', 'gain-review'];
+  return { ...d, energy, ...(quiet.includes(d.kind) ? {} : { message: `${d.message} ${energyLine(energy)}` }) };
+}
+/** The energy-balance estimate for a check-in: passed in (o.energy), or worked out from o.log when the app passes the log. */
+export function energyFor(o, now = o.now ?? Date.now()) {
+  if (o.energy && typeof o.energy === 'object' && 'known' in o.energy) return o.energy;
+  if (!Array.isArray(o.log)) return null;
+  return estimateExpenditure({ log: o.log, incomplete: o.incomplete || {}, weights: o.weights || [], formulaTdee: +o.target?.tdee || null, now });
+}
+/** Biggest single calorie change an energy-based offer makes in one check-in (the ±600 total cap still applies). */
+export const ENERGY_MAX_STEP = 300;
+/**
+ * The calorie target the burn estimate points to: burn minus the plan's deficit (lose), plus its surplus (gain), or the
+ * burn itself (maintain). The deficit/surplus is the plan's own (pace, dated goal, or the usual 20% / 10%), read from
+ * targets() before check-in adjustments, so a change of method never changes how fast the person chose to go.
+ */
+export function energyTarget(energy, target, goal) {
+  if (!energy?.known || !target || !(+target.tdee > 0)) return null;
+  const E = energy.kcal, base = (+target.kcal || 0) - (+target.adjust || 0), tdee = +target.tdee;
+  let want = E;
+  if (goal === 'lose') want = E - Math.min(0.3 * E, base < tdee ? tdee - base : 0.2 * tdee);
+  else if (goal === 'gain') want = E + Math.min(0.15 * E, base > tdee ? base - tdee : 0.1 * tdee);
+  return Math.max(+target.floor || 1200, Math.round(want / 10) * 10);
+}
+function decide(o, energy) {
+  const now = o.now ?? Date.now(), adapt = o.adapt || {}, goal = o.goal || 'maintain';
   // Weigh-ins on days the client marked before a period (w.cyc, js/signals.js cycleTag) can read high: the trend skips
   // them when the other weigh-ins still show two weeks or more, and they can never be the reason targets go down.
   const untagged = (o.weights || []).filter(w => !w.cyc), tagged7 = (o.weights || []).some(w => w.cyc && w.at > now - 7 * DAY && w.at <= now);
@@ -102,10 +141,26 @@ export function evaluate(o) {
     // Eating less is only offered when enough days are in the food log to tell a real stall from meals that never got
     // logged. Silence is not poor adherence, and a quiet log is not a reason to cut (13 Dec 2026 review, food.md F5).
     if (d < 0 && !enoughLogs) return null;
+    const e = energySized(d);
+    if (e) return e;
     // The check-in adjustment is capped at ±600 kcal (applyChoice): past the cap the button would do nothing.
     if (o.target && Math.abs((+o.target.adjust || 0) + d) > 600 && Math.sign(d) === Math.sign(+o.target.adjust || 0)) return null;
     return o.target && d < 0 && o.target.kcal + d < (o.target.floor || 1200) ? null : { id: 'kcal', label: `Eat ${Math.abs(d)} kcal ${d < 0 ? 'less' : 'more'} a day`, delta: d };
   };
+  // With a known burn, the step is sized from it (14 Dec 2026 5/5 work (food)): the scale picks the direction (d's sign),
+  // the burn picks how far, up to ENERGY_MAX_STEP, inside the ±600 cap and above the floor. When the burn disagrees with
+  // the scale's direction, or says the change would be under 50 kcal, the usual small step is offered instead.
+  function energySized(d) {
+    const want = energyTarget(energy, o.target, goal); if (want == null) return null;
+    let x = want - o.target.kcal;
+    if (Math.sign(x) !== Math.sign(d)) return null;
+    x = Math.sign(x) * Math.min(Math.abs(x), ENERGY_MAX_STEP);
+    const adj = +o.target.adjust || 0; x = Math.max(-600 - adj, Math.min(600 - adj, x));
+    if (x < 0) x = Math.max(x, (o.target.floor || 1200) - o.target.kcal);
+    x = Math.round(x / 10) * 10;
+    if (Math.abs(x) < 50 || Math.sign(x) !== Math.sign(d)) return null;
+    return { id: 'kcal', label: `Eat ${fmt(Math.abs(x))} kcal ${x < 0 ? 'less' : 'more'} a day (about ${fmt(o.target.kcal + x)} kcal in total, based on your burn)`, delta: x, fromEnergy: true };
+  }
   // No step increase past 15,000 a day, and none during rehab (the physio sets activity then).
   const moreSteps = add => o.rehab || steps >= 15000 ? null : ({ id: 'steps', label: `Walk ${fmt(Math.min(15000, steps + add) - steps)} more steps a day (goal ${fmt(Math.min(15000, steps + add))})`, steps: Math.min(15000, steps + add) });
   const pick = (...xs) => xs.filter(Boolean);
@@ -119,7 +174,7 @@ export function evaluate(o) {
     choices: [{ id: 'keep', label: 'Keep everything as it is' }] };
   // After the goal: step calories up gently toward the estimated burn instead of jumping to maintenance (Carbon's reverse
   // diet, without the "metabolism" claims). Each week while the trend holds, about +150 kcal; stop when the trend climbs.
-  const su = stepUpDecision({ o, adapt, goal, pct, change, said, now });
+  const su = stepUpDecision({ o: energy?.known ? { ...o, burn: energy.kcal } : o, adapt, goal, pct, change, said, now });
   if (su) return su;
   const gr = gainReview({ o, adapt, goal, change, said, now });
   if (gr) return gr;
@@ -254,7 +309,9 @@ export function applyChoice({ profile, adapt, decision, choiceId, weight, burn =
   // The week's note (js/weeknote.js) goes with this check-in, so the coach and the history keep it; the next week starts clean.
   const note = currentNote(adapt, now); delete adapt.note;
   adapt.lastAt = now;
-  (adapt.history ||= []).push({ at: now, day: dayKey(now), kind: decision.kind, choice: c.id, delta: c.delta || 0, stepGoal: adapt.stepGoal || null, kg: weight ?? null, ...(burn ? { burn } : {}), ...(c.stepUp ? { stepUp: true } : {}), ...(note ? { note } : {}) });
+  // The log-and-trend burn (js/energy.js), when known, is kept beside the older "burn" so the coach and history can see it.
+  const est = decision.energy?.known ? { tdeeEst: decision.energy.kcal, tdeeBand: decision.energy.band } : {};
+  (adapt.history ||= []).push({ at: now, day: dayKey(now), kind: decision.kind, choice: c.id, delta: c.delta || 0, stepGoal: adapt.stepGoal || null, kg: weight ?? null, ...(burn ? { burn } : {}), ...est, ...(c.stepUp ? { stepUp: true } : {}), ...(note ? { note } : {}) });
   if (adapt.history.length > 200) adapt.history.splice(0, adapt.history.length - 200);
   return c;
 }

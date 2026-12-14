@@ -8,6 +8,7 @@
 import { measured } from './readyone.js';
 import { dayKey } from './load.js';
 import { addDays, nightSleepMin } from './health.js';
+import { fisherGreater, bhThreshold } from './personal-model.js';
 
 const DAY = 864e5;
 export const P = Object.freeze({
@@ -19,6 +20,7 @@ export const P = Object.freeze({
   rpeMinEach: 4, rpeMinDiff: 0.8,              // effort: 4+ sessions each side, 0.8+ points apart
   shortSleepH: 6, preDays: 4, periodDays: 2,
   silentDays: 30,                              // nothing logged for 30+ days: no pattern is shown on old evidence
+  fdrQ: 0.05,                                  // false-discovery check over every non-cycle pair tested (see findPatterns)
 });
 const OUT = Object.freeze({ lowMood: 'low mood', irritable: 'irritability', lowEnergy: 'low energy', sore: 'sore muscles', cramps: 'cramps', cravings: 'cravings', breakouts: 'breakouts' });
 const BANNED = /\bwill\b|hormon|oestrogen|estrogen|progesterone|testosterone|depress|anxiety|diagnos|disorder|caus(e|ed|es)\b/i;
@@ -74,7 +76,21 @@ function link(T, inFactor, outcome) {
     if (f) { fn++; if (r[outcome]) fy++; } else { on++; if (r[outcome]) oy++; }
   }
   const rate = fn ? fy / fn : 0, other = on ? oy / on : 0;
-  return { hits: fy, of: fn, rate, other, ok: fy >= P.minHits && rate >= P.minRate && on >= P.minHits && rate - other >= P.minLift };
+  return { hits: fy, of: fn, rate, other, p: fn && on ? fisherGreater(fy, fn, oy, on) : 1, ok: fy >= P.minHits && rate >= P.minRate && on >= P.minHits && rate - other >= P.minLift };
+}
+/** One-sided Mann–Whitney test (normal approximation with ties): are the values in a higher than in b? */
+export function mannWhitneyGreater(a, b) {
+  const n1 = a.length, n2 = b.length; if (!n1 || !n2) return 1;
+  const all = [...a.map(v => [v, 0]), ...b.map(v => [v, 1])].sort((x, y) => x[0] - y[0]), rank = new Array(all.length); let ties = 0;
+  for (let i = 0; i < all.length;) { let j = i; while (j + 1 < all.length && all[j + 1][0] === all[i][0]) j++; const t = j - i + 1; ties += t ** 3 - t; for (let k = i; k <= j; k++) rank[k] = (i + j) / 2 + 1; i = j + 1; }
+  const R1 = all.reduce((s, x, i) => s + (x[1] === 0 ? rank[i] : 0), 0), U = R1 - n1 * (n1 + 1) / 2, N = n1 + n2;
+  const sd = Math.sqrt(n1 * n2 / 12 * (N + 1 - ties / (N * (N - 1)))); if (!sd) return 1;
+  const z = (U - n1 * n2 / 2 - 0.5) / sd; // continuity correction
+  return 0.5 * erfc(z / Math.SQRT2);
+}
+function erfc(x) { // Abramowitz–Stegun 7.1.26, plenty for a p-value bar
+  const t = 1 / (1 + 0.3275911 * Math.abs(x)), y = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x);
+  return x >= 0 ? y : 2 - y;
 }
 
 /**
@@ -96,18 +112,30 @@ export function findPatterns(S, { now = Date.now(), cycle = null, food = null } 
   const pm = S?.pmodel?.feedback?.['sleep-energy'], today = dayKey(now);
   const energyHidden = pm?.verdict === 'hide' || (pm?.verdict === 'reject' && (!pm.until || today < pm.until));
   if (ready.days) {
-    const short = k => (T[k]?.sleepH == null ? null : T[k].sleepH < P.shortSleepH), outs = [];
-    for (const o of Object.keys(OUT)) { if (o === 'cramps' || (o === 'lowEnergy' && energyHidden)) continue; const l = link(T, short, o); if (l.ok) outs.push({ o, ...l }); }
-    if (outs.length) { const hits = Math.min(...outs.map(x => x.hits)), of = Math.max(...outs.map(x => x.of)); items.push({ id: 'sleep', kind: 'sleep', outcomes: outs.map(x => x.o), hits, of, text: `After nights under 6 hours you often log ${list(outs.map(x => OUT[x.o]))} (seen after ${hits} of ${of} short nights).` }); }
+    // 14 Dec 2026 5/5 work (learning): every non-cycle factor–outcome pair tested here (short nights → each outcome,
+    // short nights → effort, higher-sugar/-dairy days → breakouts) gets a p-value (Fisher's exact test; effort:
+    // Mann–Whitney), and a pattern is shown only if it also passes Benjamini–Hochberg at q = 0.05 across all of them
+    // (pairs with too little data count as tested, p = 1). On invented people with no link at all this took the share
+    // with a false pattern from 7.4% to 0.8% (tools/yearstudy/pattern-false-links.mjs, 500 people).
+    const short = k => (T[k]?.sleepH == null ? null : T[k].sleepH < P.shortSleepH), tests = [];
+    for (const o of Object.keys(OUT)) { if (o === 'cramps') continue; const l = link(T, short, o); tests.push({ kind: 'sleep', o, ...l, hidden: o === 'lowEnergy' && energyHidden }); }
     // Session effort after short nights.
     const a = [], b = []; for (const r of Object.values(T)) if (r.rpe && r.sleepH != null) (r.sleepH < P.shortSleepH ? a : b).push(r.rpe);
-    if (a.length >= P.rpeMinEach && b.length >= P.rpeMinEach) { const m = xs => xs.reduce((x, y) => x + y, 0) / xs.length, d = m(a) - m(b); if (d >= P.rpeMinDiff) items.push({ id: 'sleep-rpe', kind: 'sleep', outcomes: ['rpe'], hits: a.length, of: a.length, diff: Math.round(d * 10) / 10, text: `After nights under 6 hours your session effort usually runs about ${Math.round(d)} point${Math.round(d) === 1 ? '' : 's'} higher (${a.length} sessions).` }); }
+    { const m = xs => xs.reduce((x, y) => x + y, 0) / xs.length, d = a.length && b.length ? m(a) - m(b) : 0;
+      tests.push({ kind: 'rpe', n: a.length, d, p: a.length >= P.rpeMinEach && b.length >= P.rpeMinEach ? mannWhitneyGreater(a, b) : 1, ok: a.length >= P.rpeMinEach && b.length >= P.rpeMinEach && d >= P.rpeMinDiff }); }
     // Breakouts after higher-sugar or higher-dairy days (the day before), against the person's own median.
-    if (food) for (const f of ['glycaemic', 'dairy']) {
-      const vals = Object.values(food).map(v => v[f]).filter(v => v != null).sort((x, y) => x - y); if (vals.length < P.minDays / 2) continue;
+    for (const f of ['glycaemic', 'dairy']) {
+      const vals = food ? Object.values(food).map(v => v[f]).filter(v => v != null).sort((x, y) => x - y) : [];
+      if (vals.length < P.minDays / 2) { tests.push({ kind: 'skin', f, p: 1, ok: false }); continue; }
       const med = vals[vals.length >> 1], hi = k => { const v = food[addDays(k, -1)]?.[f]; return v == null ? null : v > med; };
-      const l = link(T, hi, 'breakouts'); if (l.ok) items.push({ id: `skin-${f}`, kind: 'skin', outcomes: ['breakouts'], hits: l.hits, of: l.of, text: `Breakouts often show the day after your ${f === 'dairy' ? 'higher-dairy' : 'higher-sugar'} days (${l.hits} of ${l.of} times).` });
+      tests.push({ kind: 'skin', f, ...link(T, hi, 'breakouts') });
     }
+    const thr = bhThreshold(tests.map(x => x.p), P.fdrQ, tests.length), pass = x => x.ok && x.p <= thr;
+    const outs = tests.filter(x => x.kind === 'sleep' && !x.hidden && pass(x));
+    if (outs.length) { const hits = Math.min(...outs.map(x => x.hits)), of = Math.max(...outs.map(x => x.of)); items.push({ id: 'sleep', kind: 'sleep', outcomes: outs.map(x => x.o), hits, of, text: `After nights under 6 hours you often log ${list(outs.map(x => OUT[x.o]))} (seen after ${hits} of ${of} short nights).` }); }
+    const rp = tests.find(x => x.kind === 'rpe');
+    if (pass(rp)) items.push({ id: 'sleep-rpe', kind: 'sleep', outcomes: ['rpe'], hits: rp.n, of: rp.n, diff: Math.round(rp.d * 10) / 10, text: `After nights under 6 hours your session effort usually runs about ${Math.round(rp.d)} point${Math.round(rp.d) === 1 ? '' : 's'} higher (${rp.n} sessions).` });
+    for (const l of tests.filter(x => x.kind === 'skin' && pass(x))) items.push({ id: `skin-${l.f}`, kind: 'skin', outcomes: ['breakouts'], hits: l.hits, of: l.of, text: `Breakouts often show the day after your ${l.f === 'dairy' ? 'higher-dairy' : 'higher-sugar'} days (${l.hits} of ${l.of} times).` });
   }
   if (ready.cycles) {
     const win = (s, lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => addDays(s, lo + i));

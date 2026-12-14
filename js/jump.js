@@ -15,6 +15,7 @@
 // Cross-check: if a scale is known, the hip rise is measured too; tucking the legs in the air
 // inflates flight time, and the two methods then disagree, so the jump is flagged.
 import { G, measuredFps, timingPrecision, scaleFromHeight } from './measure.js';
+import { poseQuality } from './measure-quality.js';
 import { viewOf } from './angles.js';
 
 export const LEG = { L: { h: 23, k: 25, a: 27, heel: 29, toe: 31 }, R: { h: 24, k: 26, a: 28, heel: 30, toe: 32 } };
@@ -182,7 +183,12 @@ export function analyseJumps(frames, { mPerPx = null, singleLeg = false, side: a
   // Precision from timing resolution: each event is within ±½ frame, so the flight time is within about ±1 frame
   // (±33 ms at 30 fps); dh = g·t·dt/4.
   const prec = timingPrecision(fps, best?.flightMs);
-  return { ok: jumps.length > 0, side, jumps, best, fps: Math.round(fps), precisionCm: prec.cm, frameMs: prec.frameMs, lowPrecision: fps < 50, issues, notes };
+  // good / fair / poor (14 Dec 2026 5/5 work (measurement)): a jump is timed to a frame, so the frame rate weighs most
+  // (under 50 fps is poor: ±4–5 cm); then how clearly the foot and ankle were seen, and landmark jitter.
+  const F = LEG[side] || LEG[near];
+  const quality = poseQuality(frames, { joints: [F.a, F.heel, F.toe], kind: 'timing', fps,
+    extra: jumps.some(j => j.flagged) ? [{ level: 'fair', why: 'flight time and hip rise disagreed' }] : [] });
+  return { ok: jumps.length > 0, side, jumps, best, fps: Math.round(fps), precisionCm: prec.cm, frameMs: prec.frameMs, lowPrecision: fps < 50, issues, notes, quality };
 }
 
 const median = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)] ?? 0; };

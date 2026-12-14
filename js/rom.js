@@ -5,6 +5,7 @@
 // than population norms: a ratio between sides cancels most camera and scale error.
 import { angle, fromVertical, bestSide, mid, dist } from './angles.js';
 import { measuredFps } from './measure.js';
+import { poseQuality } from './measure-quality.js';
 
 const med = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)] ?? NaN; };
 // Robust peak: the 95th percentile, not the single max, so one jittery frame can't inflate a result.
@@ -347,7 +348,12 @@ export async function runRomTest(id, frames, { mPerPx = null, side: stated = nul
   const vals = t.bothSides ? [r.L, r.R] : [r.value];
   if (!vals.some(Number.isFinite)) return { ok: false, issues: issues.length ? issues : ['No clear movement was measured. Check the camera view in the instructions and try again.'] };
   const round = v => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
-  return { ok: true, test: id, unit: t.unit, fps: Math.round(fps), value: round(r.value), side: r.side, L: round(r.L), R: round(r.R), trials: r.trials, spread, outOfPlane: oop, method: 'camera', issues };
+  // How much to trust this recording (14 Dec 2026 5/5 work (measurement)): joints seen, frame rate, length, jitter,
+  // plus tries that disagree or a limb turned part-way to the camera. Fair or poor = practice feedback only.
+  const quality = poseQuality(frames, { joints: qualityJoints(id, frames, stated), kind: 'angle', extra: [
+    spread != null && spread > 10 ? { level: 'fair', why: `your tries differed by about ${spread}°` } : null,
+    oop != null && oop > 20 ? { level: 'fair', why: `the limb turned about ${oop}° towards the camera` } : null] });
+  return { ok: true, test: id, unit: t.unit, fps: Math.round(fps), value: round(r.value), side: r.side, L: round(r.L), R: round(r.R), trials: r.trials, spread, outOfPlane: oop, method: 'camera', issues, quality };
 }
 
 /** Limb symmetry index (%). For "lower is better" measures (e.g. knee drift) the ratio is inverted. */

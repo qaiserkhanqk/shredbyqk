@@ -225,11 +225,11 @@ export function sprint(frames) {
   const faults = [];
   // Foot-ahead 0.35 and trunk lean 20°: the same lines as js/sprint.js (AddBiomechanics lab running already passes 0.30
   // at 5 m/s and 15° lean flagged half the runners). Signed off by QK, 11 Dec 2026; docs/norms-addbiomechanics-2026-12-11.md.
-  if (td > SPRINT_FOOT_AHEAD) faults.push(finding('overstride', r0(td * 100), '% of leg length', { threshold: `over ${SPRINT_FOOT_AHEAD * 100}% (coaching guide; no validated cut-off)` }));
+  if (td > SPRINT_FOOT_AHEAD) faults.push(finding('overstride', r0(td * 100), '% of leg length', { threshold: `over ${SPRINT_FOOT_AHEAD * 100}% (coaching guide; no agreed cut-off)` }));
   if (sep < -20) faults.push(finding('poorFrontSide', r0(sep), '° (free thigh behind)', { threshold: 'free thigh more than 20° behind the stance thigh (coaching guide)' }));
   if (drop > 0.08) faults.push(finding('sprintCollapse', +(drop * 100).toFixed(1), '% of leg length', { threshold: 'over 8% (coaching guide)' }));
   if (lean > SPRINT_LEAN_DEG) faults.push(finding('sprintLean', r0(lean), '°', { threshold: `over ${SPRINT_LEAN_DEG}° at top speed (coaching guide)` }));
-  const notes = ['These items are taken from the Sprint Mechanics Assessment Score (S-MAS), which coaches score by eye from 240 fps video. Automatic scoring of S-MAS is new and not yet validated, so use it as a screen and have QK review the video.'];
+  const notes = ['These items are taken from the Sprint Mechanics Assessment Score (S-MAS), which coaches score by eye from 240 fps video. Automatic scoring of S-MAS is new and not yet checked against expert scoring, so use it as a screen and have QK review the video.'];
   if (fps < 120) notes.unshift(`Filmed at ${Math.round(fps)} fps. Sprint touch-downs need 240 fps slow-motion.`);
   return { ok: true, fps: Math.round(fps), steps: tds.length, metrics, faults, notes };
 }
@@ -265,7 +265,7 @@ export function landFront(frames) {
   const metrics = [metric('Knee inward angle (worse knee)', r0(fp), '°', 'smaller is better', 'study'), metric('Knee-to-ankle width ratio', +ratio.toFixed(2), '', '1.0 = knees as wide as ankles', 'study'), metric('Trunk side lean', r0(lat), '°', 'minimal', 'study')];
   const faults = [];
   // Width ratio 0.75 (was 0.8, which flagged 3 of 10 healthy lab landings). Signed off by QK, 11 Dec 2026.
-  if (fp > 10 || ratio < LAND_KNEE_ANKLE_RATIO) faults.push(finding('kneeValgus', r0(fp), '° inward', { threshold: `over 10° or knees narrower than ${LAND_KNEE_ANKLE_RATIO * 100}% of ankle width (coaching guide; no validated cut-off)` }));
+  if (fp > 10 || ratio < LAND_KNEE_ANKLE_RATIO) faults.push(finding('kneeValgus', r0(fp), '° inward', { threshold: `over 10° or knees narrower than ${LAND_KNEE_ANKLE_RATIO * 100}% of ankle width (coaching guide; no agreed cut-off)` }));
   if (lat > 10) faults.push(finding('landTrunkLean', r0(lat), '°', { threshold: 'over 10° (coaching guide; trunk lean is a LESS item)' }));
   return { ok: true, fps: Math.round(fps), metrics, faults, notes: ['Front-view angles are rough. In 2D video studies, changes under about 8° between tests were within measurement noise (Munro 2012).'] };
 }

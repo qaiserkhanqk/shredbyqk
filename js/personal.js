@@ -1,6 +1,6 @@
 // Personalisation: how QK bends a program around one person. Pure functions, unit tested.
 // Every rule here is plain logic that runs on the phone: no AI model, no server, the same answer every time.
-import { liftClass, e1rm } from './progression.js';
+import { liftClass, e1rm, lightWeekDue } from './progression.js';
 import { alternatives } from './refresh.js';
 import { dayMinutes } from './warmup.js';
 import { setupEquip } from './setups.js';
@@ -23,19 +23,49 @@ export const READY_Q = [
   { key: 'energy', label: 'Energy today', opts: [['low', 'Low'], ['ok', 'OK'], ['high', 'High']] },
 ];
 const PTS = { sleep: { bad: -2, ok: 0, good: 1 }, sore: { very: -2, some: -1, none: 1 }, energy: { low: -2, ok: 0, high: 1 } };
+// Personal scoring (14 Dec 2026 5/5 work (training)): once a person has 10+ earlier three-tap answers, each answer is
+// compared with their own usual one (how far from their average, in their own spread), because "a bit sore" is normal
+// for some people and unusual for others (Saw et al. 2016: wellness answers are best read against the person's own
+// baseline). Until then the fixed points above. A question left unanswered stays unknown: it is left out, never read as
+// "OK" in the personal score. A safety floor stays: answers at the fixed "rough day" level still mean at least an easier day.
+export const PERSONAL_MIN = 10;
+const LEVELS = ['rest', 'easy', 'normal', 'ready'];
+const fixedLevel = s => (s <= -4 ? 'rest' : s <= -2 ? 'easy' : s >= 2 ? 'ready' : 'normal');
+/** How usual each answer is for this person: { n, mean: { sleep, sore, energy }, sd: {...} } or null under 10 answers. */
+export function usualAnswers(history = []) {
+  const keys = Object.keys(PTS), ok = (history || []).filter(h => h && keys.every(k => PTS[k][h[k]] != null)).slice(-28);
+  if (ok.length < PERSONAL_MIN) return null;
+  const mean = {}, sd = {};
+  for (const k of keys) { const v = ok.map(h => PTS[k][h[k]]), m = v.reduce((a, b) => a + b, 0) / v.length; mean[k] = m; sd[k] = Math.max(0.75, Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length)); }
+  return { n: ok.length, mean, sd };
+}
 /**
- * @param a { sleep, sore, energy } @param o { restHr, baseHr } optional camera heart-rate readings (bpm)
- * @returns { level: 'rest'|'easy'|'normal'|'ready', score, load (multiplier), setDelta (accessories), note }
+ * @param a { sleep, sore, energy } @param o { restHr, baseHr } optional camera heart-rate readings (bpm);
+ *          history: earlier three-tap answers [{ sleep, sore, energy }] (oldest first) for the personal score
+ * @returns { level: 'rest'|'easy'|'normal'|'ready', score, load (multiplier), setDelta (accessories), note, basis: 'fixed'|'personal', z? }
  */
-export function readiness(a = {}, { restHr, baseHr } = {}) {
+export function readiness(a = {}, { restHr, baseHr, history = null } = {}) {
   let score = Object.keys(PTS).reduce((s, k) => s + (PTS[k][a[k]] ?? 0), 0);
   const hrHigh = restHr && baseHr && restHr - baseHr >= 7; // resting HR well above your usual
   if (hrHigh) score -= 1;
   const hr = hrHigh ? ` Your resting heart rate is ${restHr - baseHr} beats above your usual.` : '';
-  if (score <= -4) return { level: 'rest', score, load: 0.9, setDelta: -1, note: `Rough day.${hr} The app made today lighter: 10% less weight and one set fewer on the extras. A recovery session is also an option.` };
-  if (score <= -2) return { level: 'easy', score, load: 0.95, setDelta: -1, note: `Not your best day.${hr} QK took 5% off every lift and one set off the extras. Main lifts keep all their sets.` };
-  if (score >= 2) return { level: 'ready', score, load: 1, setDelta: 0, note: 'You feel great. Weights as planned: if the last reps fly, the app adds weight next time.' };
-  return { level: 'normal', score, load: 1, setDelta: 0, note: 'Normal day. Weights as planned.' };
+  let level = fixedLevel(score), basis = 'fixed', z = null;
+  const U = history ? usualAnswers(history) : null, known = Object.keys(PTS).filter(k => PTS[k][a[k]] != null);
+  if (U && known.length) {
+    z = Math.round((known.reduce((s, k) => s + (PTS[k][a[k]] - U.mean[k]) / U.sd[k], 0) / known.length - (hrHigh ? 0.5 : 0)) * 100) / 100;
+    const pl = z <= -1.5 ? 'rest' : z <= -0.75 ? 'easy' : z >= 0.75 ? 'ready' : 'normal';
+    // Safety floor: a fixed rough day ('rest' or 'easy') is never read as normal or better; a fixed 'rest' that is usual
+    // for this person becomes 'easy'. So the personal score can make a day lighter, or soften rest to easy, never more.
+    // It also moves at most one level from the fixed one, so one unusual answer can't swing a day from normal to rest.
+    const fi = LEVELS.indexOf(fixedLevel(score)), pi = Math.max(fi - 1, Math.min(fi + 1, LEVELS.indexOf(pl)));
+    level = LEVELS[fi <= 1 ? Math.min(pi, 1) : pi];
+    basis = 'personal';
+  }
+  const vs = basis === 'personal' ? ' (compared with your usual answers)' : '', base = { score, basis, ...(z != null ? { z } : {}) };
+  if (level === 'rest') return { level, ...base, load: 0.9, setDelta: -1, note: `Rough day${vs}.${hr} The app made today lighter: 10% less weight and one set fewer on the extras. A recovery session is also an option.` };
+  if (level === 'easy') return { level, ...base, load: 0.95, setDelta: -1, note: `Not your best day${vs}.${hr} QK took 5% off every lift and one set off the extras. Main lifts keep all their sets.` };
+  if (level === 'ready') return { level, ...base, load: 1, setDelta: 0, note: 'You feel great. Weights as planned: if the last reps fly, the app adds weight next time.' };
+  return { level, ...base, load: 1, setDelta: 0, note: 'Normal day. Weights as planned.' };
 }
 /** Today's items with the readiness adjustment: accessories lose sets (never below 2), main lifts keep theirs. */
 export function readyItems(items, r, lib) {
@@ -344,6 +374,69 @@ export function lightWeekOffer(sessions = [], checks = [], { now = Date.now() } 
   const ch = Object.values(g).filter(x => x.early && x.late).map(x => (x.late - x.early) / x.early * 100);
   if (ch.length >= 3 && ch.every(p => p <= 1)) return { why: 'plateau', note: `Your lifts have all stalled for 6 weeks. That usually means tiredness, sleep or food, not one weak lift. A light week now, then QK freshens the programme. Check your sleep and protein too.` };
   return null;
+}
+
+// ---------- 12b. One owner for light weeks (14 Dec 2026 5/5 work (training)) ----------
+// Five things can call for a light week: the programme month's week 4 (or an athlete plan's deload), every 7 training
+// weeks (5 from age 50), 2 lifts backed off in 3 weeks, 3 rough check-ins in 7 days, and every lift stalled for 6 weeks.
+// Each used to be checked on its own, so a block deload could follow straight after an early light week. This function
+// gathers them all and returns one decision with every reason that applied. Spacing rules (app defaults):
+//   - a light week lasts 7 days; nothing new starts in the 7 days after one ends (so never two back to back), and
+//     the "every few weeks", "lifts backed off" and offered light weeks wait 3 weeks from the last one;
+//   - coming back from a break of 2 weeks or more: the comeback ramp is already lighter, so no light week starts during
+//     it, and the break counts as the last rest (the "every few weeks" count starts again from the return);
+//   - what QK has learned (learn.adjust easing today) only supports a fatigue offer: 2 rough days instead of 3.
+// Automatic: the scheduled ones (block, every few weeks, lifts backed off). Offered only, on a tap: fatigue and plateau.
+const lastBreakEnd = (sessions, now) => {
+  const days = [...new Set(sessions.filter(s => !s.demo && s.at <= now).map(s => dayStart(s.at)))].sort((a, b) => a - b);
+  for (let i = days.length - 1; i > 0; i--) if (days[i] - days[i - 1] >= 14 * DAY) return days[i];
+  return 0;
+};
+/**
+ * @param o { sessions, checks: [{ at, level }] (rough check-ins), profile, prog: S.prog { lightAt, lastDeload, lightOfferAt, resets },
+ *            blockWeek: week of the gym programme month (1–4, 0 = none), athlete: plans its own deloads,
+ *            athleteDeload: this is an athlete plan's deload week (js/periodise.js position().deload),
+ *            learned: today's learn.adjust() result (or null), now }
+ * @returns { light, start, kind: 'ongoing'|'block'|'due'|'resets'|null, offer: null | { why, note }, reasons: [{ id, text }], held: [{ id, text }], note }
+ *   light  today is in a light week; start  a new one starts today (the caller saves the day: prog.lastDeload for
+ *   'block', prog.lightAt otherwise); held  triggers that applied but were held back by the spacing rules, with why.
+ */
+export function lightWeekDecision({ sessions = [], checks = [], profile = {}, prog = {}, blockWeek = 0, athlete = false, athleteDeload = false, learned = null, now = Date.now() } = {}) {
+  const P = prog || {}, lastLight = Math.max(+P.lightAt || 0, +P.lastDeload || 0), since = now - lastLight;
+  const reasons = [], held = [], add = (list, id, text) => list.push({ id, text });
+  const comeback = welcomeBack(sessions, { now }), breakEnd = lastBreakEnd(sessions, now), every = lightEvery(profile);
+  const block = athlete ? !!athleteDeload : blockWeek === 4;
+  const resets = new Set((P.resets || []).filter(r => now - r.at < 3 * WEEK).map(r => r.ex)).size;
+  const due = lightWeekDue(sessions, { now, lastLight: Math.max(lastLight, breakEnd), resets: [], every });
+  const roughDays = new Set(checks.filter(c => now - c.at < 7 * DAY && ['rest', 'easy'].includes(c.level)).map(c => dayStart(c.at))).size;
+  const easing = !!learned && (learned.load ?? 1) < 1;
+  const offer0 = lightWeekOffer(sessions, checks, { now }) || (easing && roughDays >= 2 ? { why: 'fatigue', note: `${roughDays} rough days this week, and QK has learned your recovery runs low. A light week now lets you recover and come back stronger.` } : null);
+  // The triggers that apply today, before spacing.
+  if (block) add(reasons, 'block', athlete ? 'Your plan\'s deload week.' : 'Week 4 of the programme month: the planned light week.');
+  if (due) add(reasons, 'due', `About ${every} weeks of training since the last light week.`);
+  if (resets >= 2) add(reasons, 'resets', `${resets} lifts had to back off in the last 3 weeks.`);
+  if (offer0) add(reasons, offer0.why, offer0.note);
+  const done = (o) => ({ offer: null, held, reasons, ...o, note: o.light ? `Light week: ${reasons.map(r => r.text).join(' ')}`.trim() : o.offer ? o.offer.note : null });
+  // 1. In a light week now: it carries on; nothing else starts.
+  if (lastLight && since < WEEK) { for (const r of reasons) add(held, r.id, 'Already in a light week.'); reasons.length = 0; add(reasons, 'ongoing', 'You are in a light week.'); return done({ light: true, start: false, kind: 'ongoing' }); }
+  const hold = (why) => { for (const r of reasons) add(held, r.id, why); reasons.length = 0; return done({ light: false, start: false, kind: null }); };
+  // 2. Coming back from a break: the ramp is lighter already.
+  if (comeback) return hold('Coming back from a break: the comeback sessions are lighter already.');
+  // 3. A light week ended under 7 days ago: never two back to back, the block's one included.
+  if (lastLight && since < 2 * WEEK) return hold('A light week ended less than a week ago.');
+  // 4. Scheduled: the block's own light week, or the count / backed-off lifts (3 weeks apart; lightWeekDue checks that).
+  if (block) return done({ light: true, start: true, kind: 'block' });
+  const resetsOk = resets >= 2 && (!lastLight || since >= 3 * WEEK) && (!breakEnd || now - breakEnd >= 3 * WEEK);
+  if (due || resetsOk) return done({ light: true, start: true, kind: due ? 'due' : 'resets' });
+  if (resets >= 2) { const r = reasons.findIndex(x => x.id === 'resets'); add(held, 'resets', 'Less than 3 weeks since the last light week or a break.'); reasons.splice(r, 1); }
+  // 5. Offered on a tap: fatigue or plateau, 3 weeks after the last light week, not more than once a week.
+  if (offer0) {
+    const r = reasons.findIndex(x => x.id === offer0.why);
+    if (lastLight && since < 3 * WEEK) { add(held, offer0.why, 'Less than 3 weeks since the last light week: today\'s check-in makes the day lighter instead.'); reasons.splice(r, 1); }
+    else if (now - (+P.lightOfferAt || 0) <= WEEK) { add(held, offer0.why, 'Offered in the last week already.'); reasons.splice(r, 1); }
+    else return done({ light: false, start: false, kind: null, offer: offer0 });
+  }
+  return done({ light: false, start: false, kind: null });
 }
 
 // ---------- 13. Travel ----------

@@ -40,6 +40,24 @@ export function initLearn(c) {
     if (v === 'yes') { PM.forget(PMA.model(ctx.S), dayKey(Date.now())); ctx.persist(); ctx.toast?.('Forgotten. The app starts learning again from today.'); }
     renderLearn();
   });
+  // Time-of-day offer (the "suggest" path, js/personal-model.js suggestion): Accept / Not now / Never, and Undo. Nothing
+  // is drawn or done unless LEARN_FLAGS.suggest is on (off until QK decides). 14 Dec 2026 5/5 work (learning).
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-pmoffer]'); if (!b) return;
+    const S = ctx.S, M = PMA.model(S), today = dayKey(Date.now()), v = b.dataset.pmoffer;
+    if (v === 'undo') {
+      const u = PM.undoOffer(M); if (!u) return;
+      if (u.answer === 'accept') { S.plan ||= {}; if (u.prev == null) delete S.plan.time; else S.plan.time = u.prev; ctx.reminders?.(); }
+      ctx.persist(); renderLearn(); ctx.toast?.('Undone.'); return;
+    }
+    if (!suggestOn()) return;
+    const o = PM.suggestion(M, today, flags()); if (!o) return;
+    if (v === 'accept') { const prev = S.plan?.time ?? null; (S.plan ||= {}).time = o.time; PM.answerOffer(M, today, o.slot, 'accept', prev); ctx.reminders?.(); }
+    else if (v === 'later' || v === 'never') PM.answerOffer(M, today, o.slot, v);
+    else return;
+    ctx.persist(); renderLearn();
+    ctx.toast?.(v === 'accept' ? `Training time moved to ${o.time}. You can undo this.` : v === 'never' ? 'Got it. No more time suggestions.' : 'Okay, not now.');
+  });
   // "What I've learned about you": the person can confirm, correct or hide anything the personal model says.
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-pmfb]'); if (!b) return;
@@ -48,6 +66,21 @@ export function initLearn(c) {
     PM.feedback(M, id, verdict, today); ctx.persist(); renderLearn();
     ctx.toast?.(verdict === 'confirm' ? 'Thanks. Noted.' : verdict === 'reject' ? 'Noted. It won\'t show this again unless it keeps happening.' : 'Hidden.');
   });
+}
+/** The flags in force. ctx.learnFlags exists for tests only; the app never sets it, so LEARN_FLAGS decides. */
+const flags = () => ctx?.learnFlags || PM.LEARN_FLAGS;
+const suggestOn = () => !!(flags().enabled && flags().suggest);
+/** The time-of-day offer and, on the day it was answered, Undo. Empty whenever the suggest flag is off. */
+export function suggestHTML(S) {
+  if (!suggestOn() || !S?.pmodel?.since) return '';
+  const M = S.pmodel, today = dayKey(Date.now()), last = M.lastOffer;
+  if (last && last.day === today && ['accept', 'later', 'never'].includes(last.answer)) {
+    const said = last.answer === 'accept' ? `Training time moved to ${PM.OFFER_TIME[last.slot]}.` : last.answer === 'never' ? 'No more time suggestions.' : 'Not now.';
+    return `<div class="note" id="pmOffer"><p class="small" style="margin:0">${esc(said)}</p><p style="margin:4px 0 0"><button type="button" class="linkbtn small" data-pmoffer="undo">Undo</button></p></div>`;
+  }
+  const o = PM.suggestion(M, today, flags()); if (!o) return '';
+  return `<div class="note" id="pmOffer"><p class="small" style="margin:0"><b>${esc(o.text)}</b></p><p class="muted small" style="margin:4px 0 0">${esc(o.evidence)} It is only a suggestion: nothing changes unless you accept.</p>
+    <p style="margin:4px 0 0"><button type="button" class="linkbtn small" data-pmoffer="accept">Accept</button> · <button type="button" class="linkbtn small" data-pmoffer="later">Not now</button> · <button type="button" class="linkbtn small" data-pmoffer="never">Never</button></p></div>`;
 }
 /** What QK has learned, for other parts of the app (today's workout, Muhammad). */
 export const learnedNow = () => learn.learned(ctx.S, { targets: ctx.targets?.() || null });
@@ -65,7 +98,7 @@ function modelHTML(S) {
   return `<span class="eyebrow">What I've learned about you</span>
     <div class="stack" style="gap:8px" id="pmInsights">${ins.length ? ins.map(i => `<div class="stack" style="gap:2px"><span class="small"><b>${esc(i.text)}</b></span><span class="muted small">${esc(i.evidence)}</span>
       <div class="btn-row">${i.can.map(v => `<button type="button" class="linkbtn small" data-pmfb="${esc(i.id)}:${v}">${VERB[v]}</button>`).join('')}</div></div>`).join('') : '<p class="muted small" style="margin:0">Nothing yet that holds up week after week. Keep logging sleep, how you feel and your sessions.</p>'}</div>
-    ${gone.length ? `<span class="eyebrow">No longer true</span><div class="stack" style="gap:4px">${gone.map(g => `<span class="small muted">${g.id === 'sleep-energy' ? 'Short nights no longer go with low energy for you' : esc(g.id)} (since ${esc(day(g.since))}).</span>`).join('')}</div>` : ''}
+    ${gone.length ? `<span class="eyebrow">No longer true</span><div class="stack" style="gap:4px">${gone.map(g => `<span class="small muted">${esc(g.text || g.id)} (since ${esc(day(g.since))}).</span>`).join('')}</div>` : ''}
     <div class="lr-row" id="pmLevels">${Object.entries(mat).map(([k, v]) => `<span class="lr-tag">${esc(area[k])}</span><span class="small">${esc(MAT[v])}</span>`).join(' ')}</div>
     ${evolved.length ? `<span class="eyebrow">How your plan has evolved</span><div class="stack" style="gap:4px" id="pmEvolved">${evolved.map(x => `<span class="small"><span class="muted">${esc(day(x.day + 'T12:00'))}:</span> ${esc(x.changes.map(c => c.text).join('; '))}${x.hold ? ' (rest day for safety)' : ''}</span>`).join('')}</div>` : ''}
     <p class="muted small" style="margin:0">Learned on this phone from your own logs only. Days you didn't log count as unknown, not missed. This is not medical advice.</p>
@@ -91,7 +124,7 @@ function weekHTML(S) {
   // A hold (illness, urgent bloods) always wins: the review says rest, and no "try a different time" offer is shown.
   let r; try { r = weekReview(S, { weights: [...(S.food?.weights || []), ...(S.scans || []).filter(x => x.weight).map(x => ({ at: x.at, kg: +x.weight }))], planned: (S.plan?.days || []).length, hold: holdToday() }); } catch (e) { console.warn('week review', e); return ''; }
   const row = (k, v) => `<div class="lr-row"><span class="lr-tag">${k}</span><span class="small">${esc(v)}</span></div>`;
-  return `<span class="eyebrow">Your week</span><div class="stack" style="gap:6px" id="weekReview">${row('Changed', r.changed)}${row('Helped', r.helped)}${row('Not sure', r.uncertain)}${row('Next', r.next)}</div>${fourWeeks(S)}${r.hold ? '' : tryThis(S)}`;
+  return `<span class="eyebrow">Your week</span><div class="stack" style="gap:6px" id="weekReview">${row('Changed', r.changed)}${row('Helped', r.helped)}${row('Not sure', r.uncertain)}${row('Next', r.next)}</div>${fourWeeks(S)}${r.hold ? '' : suggestHTML(S) + tryThis(S)}`;
 }
 function toldHTML(S) {
   const told = (S.firstChoices || []).map((x, i) => ({ ...x, i })).reverse(), on = S.prefs?.remember === true;
@@ -144,7 +177,7 @@ function tryThis(S) {
   const e = S.experiment, r = e ? EXP.result(S) : null, cur = EXP.leadNow(S);
   const btn = (v, t) => `<button type="button" class="linkbtn small" data-exp="${v}">${esc(t)}</button>`;
   let body;
-  if (!e || e.status === 'declined' || e.status === 'kept') body = `<p class="small" style="margin:6px 0 0">Your training reminder comes ${cur} minutes before. Try a different time for two weeks and compare with the two weeks before?</p><p style="margin:4px 0 0">${EXP.LEADS.filter(l => l !== cur).map(l => btn(l, `${l} min before`)).join(' · ')}</p>`;
+  if (!e || e.status === 'declined' || e.status === 'kept') body = `<p class="small" style="margin:6px 0 0">Your training reminder comes ${cur} minutes before. Try a different time for three weeks and compare with the three weeks before?</p><p style="margin:4px 0 0">${EXP.LEADS.filter(l => l !== cur).map(l => btn(l, `${l} min before`)).join(' · ')}</p>`;
   else body = `<p class="small" style="margin:6px 0 0">${esc(r.text)}</p><p class="muted small" style="margin:4px 0 0">${esc(`Trial ${e.trialFrom} to ${e.trialTo}.${r.verdict === 'running' ? ' No result until it ends.' : ''} Days you cancel or move are left out; days with no record stay unknown.`)}</p><p style="margin:4px 0 0">${e.status === 'running' && r.verdict === 'running' ? btn('stop', 'Stop the trial') : `${r.verdict === 'better' ? btn('keep', `Keep ${e.trialLead} min`) + ' · ' : ''}${btn('decline', 'No thanks')} · ${btn('reset', 'Forget it')}`}</p>`;
   return `<details class="note" id="tryThis" style="margin-top:8px"${e?.status === 'running' ? ' open' : ''}><summary>Try this for me</summary>${body}</details>`;
 }

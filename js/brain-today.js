@@ -7,13 +7,17 @@
 //   Cards          at most 3 a day in all (support, the plan card, the heads-up card, then low-priority tips).
 //   planAdjust()   the plan change, in the shape js/personal.js combine() takes, so it goes through the same path as
 //                  readiness, Ramadan and the cycle's lighter day (todayAdjust in js/app.js).
-// State: S.dayBrain = { since, days: { key: { at, set, rules, undone, ill } }, planned: { key: {...} }, habits, coach }.
+// State: S.dayBrain = { since, days: { key: { at, set, rules, undone, ill } }, planned: { key: {...} }, habits, coach,
+//   outcomes (js/brain-outcomes.js: shadow scores of past changes, phone only),
+//   bodyLoad (js/bodyload.js: { days: { key: { s, l, m } } }, the daily Body stress score, phone only) }.
 // (S.brain belongs to the Brain games.) Runs fully on the phone: no AI or third-party calls, for anyone, including under-18s.
 // Pure; tests/daybrain.test.mjs.
 import { gather, prefsOf } from './brain-signals.js';
 import { RULES, RULE, SETTINGS, RANK, CAP, TIER, test, applies } from './brain-rules.js';
 import { findPatterns, forecast, dayTable, SUPPORT_TEXT } from './brain-patterns.js';
 import { addDays } from './health.js';
+import * as BO from './brain-outcomes.js';
+import * as BL from './bodyload.js';
 
 const DAY = 864e5;
 export function state(S, now = Date.now()) {
@@ -70,6 +74,11 @@ export function decideToday(S, opts = {}) {
   const pl = st.planned[day];
   if (CYCLE_AUTO_LIGHTER && pl && !pl.undone && pl.rule === 'cycle.pattern-planned') sig.planned = { key: 'planned', value: true, at: day, source: 'your patterns', say: 'a day you usually find harder', private: true };
   ctx.caffeineMeasured = caffeineMeasured(S, now);
+  // Body stress (js/bodyload.js): a summary of today's body signs against her own normal. Exposed as ctx.bodyLoad and as
+  // one signal the rule table can read; it never feeds back into the HRV, heart-rate or sleep rules.
+  const bl = BL.scoreOf({ signals: sig, ctx, S, today: day }), blRun = BL.highRun(st.bodyLoad?.days, day, bl);
+  ctx.bodyLoad = bl.status === 'ok' ? { score: bl.score, level: bl.level, mode: bl.mode, run: blRun.run } : null;
+  if (bl.status === 'ok') sig.bodyLoad = { key: 'bodyLoad', area: 'recovery', label: `${BL.NAME} (0 to 100)`, value: bl.score, unit: '/100', level: bl.level, run: blRun.run, at: day, source: bl.mode === 'checkin' ? 'your check-in' : 'your watch', say: blRun.run ? BL.runSay(blRun) : `${BL.NAME.toLowerCase()} ${bl.level} (${bl.score} of 100)` };
   const lock = st.coach?.locks?.[day] || null;
   // Patterns and the heads-up are worked out first, so a plan for today can take part in today's rules (review 12-12, year replay).
   let pats = null, fc = null;
@@ -138,7 +147,7 @@ export function decideToday(S, opts = {}) {
   const hold = changes.some(c => c.tier <= TIER.safety && ['rest', 'rest-day'].includes(c.value));
   const fcText = fc && !hold ? forecastText(fc, day, changes) : null;
   if (fcText) cards.push({ kind: 'forecast', id: `forecast.${fc.kind}`, text: fcText });
-  const ruleCards = fired.filter(r => r.card && !(r.card.offer && chosen[r.id])).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
+  const ruleCards = fired.filter(r => r.card && !(r.card.offer && (chosen[r.id] || hold))).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
   for (const p of pats?.items || []) if (p.kind === 'skin') ruleCards.push({ kind: 'pattern', id: `pattern.${p.id}`, tier: TIER.low, text: `Pattern noticed: ${p.text.replace(/^./, c => c.toLowerCase())}` });
   ruleCards.sort((a, b) => a.tier - b.tier || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.dna - b.dna);
   for (const c of ruleCards) if (!cards.some(x => x.id === c.id) && !(hold && c.tier > TIER.recovery)) cards.push(c);
@@ -152,7 +161,8 @@ export function decideToday(S, opts = {}) {
     rejected, ignored: g.ignored,
     dnaBeaten: !!(sig['dna.caffeine']?.value === 'slow' && ctx.caffeineMeasured),
   };
-  return { day, changes, rejected, fired: fired.map(r => r.id), cards: shown, allCards: cards, explain, locked: !!lock, coach: lock, coachNote, doctor, signals: sig, ctx, ill: fired.some(r => r.ill), hold, plannedNext: CYCLE_AUTO_LIGHTER && fc?.plan && fc.plan.day > day ? fc.plan : null, patterns: pats?.items || [] };
+  const bodyLoad = { ...bl, run: blRun, reasons: BL.reasons(bl, { signals: sig, ctx, S, now, fired: fired.map(r => r.id) }) };
+  return { day, bodyLoad, changes, rejected, fired: fired.map(r => r.id), cards: shown, allCards: cards, explain, locked: !!lock, coach: lock, coachNote, doctor, signals: sig, ctx, ill: fired.some(r => r.ill), hold, plannedNext: CYCLE_AUTO_LIGHTER && fc?.plan && fc.plan.day > day ? fc.plan : null, patterns: pats?.items || [] };
 }
 
 /**
@@ -162,7 +172,7 @@ export function decideToday(S, opts = {}) {
  */
 export const CYCLE_AUTO_LIGHTER = false;
 /** What "Review an easier option" applies, per offer card: today only, the same lighter session the energy card uses. */
-export const OFFER_EASIER = Object.freeze({ 'cycle.period-cramps': Object.freeze({ intensity: 'lighter', volume: 'less' }) });
+export const OFFER_EASIER = Object.freeze({ 'cycle.period-cramps': Object.freeze({ intensity: 'lighter', volume: 'less' }), 'recovery.body-stress-run': Object.freeze({ intensity: 'lighter' }) });
 /**
  * Her answer to an offer card: 'keep' | 'easier' | 'skip'. Stored for TODAY only (local day key), so it expires at local
  * midnight. Nothing changes without this tap. Keep and Skip just dismiss the card for today.
@@ -200,6 +210,11 @@ export function applyToday(S, d, now = Date.now()) {
   const own = d.changes.filter(c => !c.offer); // her own offer tap is not the brain's setting (the no-flip rule reads these)
   st.days[d.day] = { at: now, set: Object.fromEntries(own.map(c => [c.setting, c.value])), rules: Object.fromEntries(own.map(c => [c.setting, c.rule])), undone: prev.undone || {}, ...(d.ill ? { ill: true } : {}) };
   st.sync = forSync(S, d);
+  // Body stress history (phone only): what the 3-of-5 rule reads tomorrow, and a record for the outcome loop.
+  if (d.bodyLoad) BL.remember(S, d.bodyLoad, d.day);
+  // Shadow outcome loop (14 Dec 2026 5/5 work, brain): write today's changes down and score earlier ones. Private to the
+  // phone (never in st.sync or brainForSync), and nothing in decideToday() reads it.
+  try { BO.record(S, d, now); BO.score(S, now); } catch (e) { /* never block the plan */ }
   if (d.plannedNext && d.plannedNext.day > d.day && !st.planned[d.plannedNext.day]) st.planned[d.plannedNext.day] = { ...d.plannedNext, at: now };
   const cut = addDays(d.day, -21);
   for (const k of Object.keys(st.days)) if (k < cut) delete st.days[k];
@@ -240,7 +255,10 @@ export function forSync(S, d) {
   // An offer she answered on her phone (cycle) never goes to the coach at all, not even as "lighter".
   const changes = d.changes.filter(c => !c.offer).filter(c => !((c.private || isPrivateRule(c.rule, d)) && !['intensity', 'volume', 'session'].includes(c.setting)))
     .map(c => { const p = c.private || isPrivateRule(c.rule, d); return { setting: c.setting, value: c.value, text: c.text, rule: p ? 'private' : c.rule, undone: !!c.undone, why: p ? 'A private signal on their phone' : c.why }; });
-  return { day: d.day, locked: d.locked, ...(note ? { coachNote: note } : {}), changes,
+  // Body stress: the coach gets ONE word (low / moderate / high). Never the number, its parts, the reasons (which can
+  // name cycle phase) or whether it came from the watch or the check-in (js/bodyload.js coachLevel).
+  const bodyStress = BL.coachLevel(d.bodyLoad);
+  return { day: d.day, locked: d.locked, ...(note ? { coachNote: note } : {}), ...(bodyStress ? { bodyStress } : {}), changes,
     flags: d.explain.fired.filter(f => f.tier <= TIER.recovery && !isPrivateRule(f.id, d)).map(f => f.id) };
 }
 /** Report features a coach may see, matching privacy.html "Connecting to a coach": training, form, cardio, food totals,

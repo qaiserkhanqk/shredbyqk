@@ -84,7 +84,8 @@ function sprinter(tdAhead, swingKnee = 40) {
   const trail = ANALYSE.sprint(sprinter(20, -60));
   check('sprint: free knee trailing behind → front-side fault', ids(trail).includes('poorFrontSide'), trail.metrics?.map(m => `${m.label}=${m.value}`).join(', '));
   check('sprint: free knee in front → no front-side fault', !ids(under).includes('poorFrontSide'), under.metrics?.map(m => `${m.label}=${m.value}`).join(', '));
-  check('sprint: says automatic S-MAS is not validated', over.notes.some(n => /not yet validated/.test(n)));
+  // 14 Dec 2026 5/5 work (measurement): user text no longer says "validated"; same meaning, plain words.
+check('sprint: says automatic S-MAS is not yet checked', over.notes.some(n => /not yet checked against expert scoring/.test(n)));
 }
 
 // ---------------- drop landing, side-on: stiff vs soft

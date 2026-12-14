@@ -42,7 +42,8 @@ import { MotionTracker, romSummary, torsoLen } from './motion.js';
 import { analyseGait } from './gait.js';
 import { analyseJumps, jumpReadiness } from './jump.js';
 import { analyseSingleLegSquat } from './kneetest.js';
-import { BarTracker, estimate1RM, velocityZone } from './vbt.js';
+import { BarTracker, estimate1RM, velocityZone, speedLabel } from './vbt.js';
+import { practiceNote } from './measure-quality.js';
 import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps, nearSideJoints, majorityView, timingPrecision } from './measure.js';
 import { probeInterval, seekFrame, stepPlan, resolveSlow } from './videostep.js';
 import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
@@ -770,6 +771,10 @@ function readyToday() {
   if (S.checkin?.day === todayKey()) return S.checkin.r;
   const c = (S.readiness || []).find(x => dayKey(x.at) === dayKey(Date.now())); if (!c) return null;
   const lvl = recommendToday({ check: c, history: S.readiness.filter(x => x !== c), sessions: S.loads || [] }).level, a = MORNING[lvl];
+  // Her own three answers, against her usual ones once 10+ exist (js/personal.js readiness, 14 Dec 2026 5/5 work,
+  // training). It can only make the day easier than the morning check did, never harder.
+  const own = c.sleep && c.sore && c.energy ? personal.readiness({ sleep: c.sleep, sore: c.sore, energy: c.energy }, { history: R1.tapHistory(S.readiness, { excludeDay: todayKey(), dayKey }) }) : null;
+  if (own?.basis === 'personal' && own.load < (a ? personal.readiness(a).load : 1)) return { ...own, note: own.note || 'Your answers today are below your usual, so today is a little lighter.' };
   return a ? { ...personal.readiness(a), note: lvl === 'recover' ? 'Your morning check says recover. The app made today lighter: 10% less weight and one set fewer on the extras. A recovery session is also an option.' : 'Your morning check says go lighter: 5% off every lift and one set fewer on the extras. Main lifts keep all their sets.' } : null;
 }
 // Everything that changes today's load: how they feel, coming back from a break, Ramadan, how the last workouts felt.
@@ -1552,7 +1557,8 @@ function formFrame(px, ctx, t) {
       if (r?.ok) { p = { y: r.y * live.plateF }; live.plateLost = 0; ctx.save(); ctx.strokeStyle = '#9FD0B6'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(r.x * live.plateF, p.y, live.plateR, 0, 2 * Math.PI); ctx.stroke(); ctx.restore(); }
       else if (++live.plateLost === 15) { $('#status').textContent = 'Plate out of sight: bar speed paused. Keep the plate side-on to the camera.'; setTimeout(() => live && ($('#status').textContent = ''), 3000); }
     } else p = ex.patternKey === 'squat' ? { y: (px[11].y + px[12].y) / 2 } : raw.s.wr;
-    if (p) bar.push(t, p.y, live.mPerPx);
+    // The source is kept so a body point is never called bar speed (14 Dec 2026 5/5 work, measurement; audit B4).
+    if (p) bar.push(t, p.y, live.mPerPx, live.plate ? 'plate' : ex.patternKey === 'squat' ? 'shoulder' : 'wrist');
   }
   // Holds (plank): time in position, and time in GOOD position, instead of reps.
   if (ex.hold) {
@@ -2324,14 +2330,15 @@ function finishTest() {
     : mode === 'land' ? analyseLanding(frames) : mode === 'bowl' ? analyseBowling(frames, { arm: $('#bowlArm').value, view: $('#bowlView').value }) : analyseSingleLegSquat(frames);
   recorder2.finish({ mode, quality: q, result: summarise(mode, r) });
   const box = $('#gaitResult'); box.hidden = false;
-  const qHTML = qualityHTML(q);
+  const pn = practiceNote(r?.quality); // fair or poor camera view: practice feedback, never a plan change
+  const qHTML = qualityHTML(q) + (pn ? `<p class="muted small" id="practiceNote" style="margin:6px 0">${esc(pn)}</p>` : '');
   const fail = msg => { box.innerHTML = `${qHTML}<div class="card"><b>No result yet</b><p class="muted small" style="margin:6px 0 0">${esc(msg)}</p></div>`; say(msg, { id: 'test_fail_' + Date.now(), priority: 'high' }); tab('gait'); };
   if (q.score < 40) return fail('The recording quality was too low for an accurate result. ' + (q.issues[0] || ''));
   if (mode === 'gait') {
     if (!r.ok) return fail(r.reason);
     const speed = tmKmh;
     if (speed > 0 && r.cadence) r.strideCm = Math.round((speed / 3.6) / (r.cadence / 120) * 100); // stride length = speed ÷ strides per second
-    if (!demo) { S.gaits.push({ at: Date.now(), mode: r.mode, view: r.view, cadence: r.cadence, strideCm: r.strideCm, findings: r.findings.map(f => f.title), quality: q.score }); persist(); }
+    if (!demo) { S.gaits.push({ at: Date.now(), mode: r.mode, view: r.view, cadence: r.cadence, strideCm: r.strideCm, findings: r.findings.map(f => f.title), quality: q.score, ...(r.quality?.level ? { level: r.quality.level } : {}) }); persist(); }
     box.innerHTML = qHTML + gaitHTML(r, demo) + (r.mode === 'run' ? runTechniqueHTML(r) + sigBlock('run', gaitNumbers(r), demo) : '');
     if (r.mode === 'run') runUi().then(m => m.afterGait(r, demo, box)).catch(e => console.warn('run add-ons', e)); // "Add to my plan" (js/gaitplan.js)
     const issues = r.findings.filter(f => !f.ok);
@@ -2537,17 +2544,28 @@ function unitLabels() {
 function blockWeek() { return S.program ? Math.min(4, Math.floor((Date.now() - (S.program.blockStart || S.program.start)) / (7 * 864e5)) + 1) : 0; }
 /** Week 4 of a gym programme's month is a deload: same weights (strength: back to week 1's %), about 2/3 of the sets.
  *  Athlete programmes plan their own deloads (periodise.js). (QK, 2026-12-04) */
-function deloadWeek() { const p = S.program && activeProgram(); return !!p && !p.athlete && blockWeek() === 4; }
+// Week 4 of a programme month is the planned light week, unless the one light-week decision holds it back (a comeback,
+// or a light week that ended under a week ago): never two light weeks back to back (14 Dec 2026 5/5 work, training).
+function blockDeloadWeek() { const p = S.program && activeProgram(); return !!p && !p.athlete && blockWeek() === 4; }
+function deloadWeek() { return blockDeloadWeek() && lightWeek(); }
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+let lwMemo = null;
+/** One decision for light weeks (js/personal.js lightWeekDecision): every trigger in one place, spaced apart. */
+function lightDecision() {
+  const P = (S.prog ||= {}), now = Date.now(), p = S.program && activeProgram();
+  const key = [S.sessions.length, S.readiness?.length || 0, P.lightAt, P.lastDeload, P.lightOfferAt, (P.resets || []).length, p?.id, blockWeek()].join('|');
+  if (lwMemo && lwMemo.key === key && sameDay(lwMemo.at, now) && now - lwMemo.at < 60e3) return lwMemo.d;
+  const d = personal.lightWeekDecision({ sessions: S.sessions, checks: (S.readiness || []).filter(R1.isRough).map(c => ({ at: c.at, level: c.level || 'rest' })),
+    profile: S.profile, prog: P, blockWeek: p && !p.athlete ? blockWeek() : 0, athlete: !!p?.athlete,
+    learned: (() => { try { return learnMod.adjust(learnedNow()); } catch { return null; } })(), now });
+  if (d.start) { if (d.kind === 'block') P.lastDeload = now; else P.lightAt = now; persist(); }
+  lwMemo = { key: [S.sessions.length, S.readiness?.length || 0, P.lightAt, P.lastDeload, P.lightOfferAt, (P.resets || []).length, p?.id, blockWeek()].join('|'), at: now, d };
+  return d;
+}
+function lightWeek() { return !!lightDecision().light; }
 /** Strength programmes ("Get strong"): this week's target in % of the estimated max. */
 const PCT_WAVE = [0.75, 0.825, 0.9, 0.75];
 function strengthPct() { const p = S.program && activeProgram(); return p && collectionOf(S.program.id)?.key === 'strength' ? PCT_WAVE[blockWeek() - 1] : null; }
-function lightWeek() {
-  const P = (S.prog ||= {}), now = Date.now(), W = 7 * 864e5;
-  if (deloadWeek()) { if (now - (P.lastDeload || 0) > W) { P.lastDeload = now; persist(); } return true; }
-  if (P.lightAt && now - P.lightAt < W) return true;
-  if (prog.lightWeekDue(S.sessions, { now, lastLight: Math.max(P.lightAt || 0, P.lastDeload || 0), resets: P.resets || [], every: personal.lightEvery(S.profile) })) { P.lightAt = now; persist(); return true; }
-  return false;
-}
 // The prescription for an exercise, with a coach/lifter override if one was set since the last session.
 function rxFor(k) {
   const item = LIB[k]; if (!item) return null;
@@ -4234,11 +4252,13 @@ function renderVBT(ex, reps) {
     return;
   }
   const best = Math.max(...vr.map(r => r.mcv)), loss = bar.velocityLoss(), load = parseFloat($('#loadKg').value) || null;
+  const src = vr.every(r => r.source === 'plate') ? 'plate' : vr[0].source;
+  $('#vbtLabel') && ($('#vbtLabel').textContent = speedLabel(src));
   $('#vbtBest').textContent = `${best.toFixed(2)} m/s`; $('#vbtZone').textContent = velocityZone(best);
   $('#vbtBars').innerHTML = vr.map(r => `<i style="height:${Math.max(6, r.mcv / best * 100)}%" title="${r.mcv.toFixed(2)} m/s"></i>`).join('');
   const lift = ex.patternKey === 'squat' ? 'squat' : ex.patternKey === 'bench' ? 'bench' : ex.patternKey === 'rdl' ? 'deadlift' : ex.patternKey === 'press' ? 'press' : ex.patternKey === 'row' ? 'row' : 'default';
   S.vbt ||= [];
-  if (load && live?.source !== 'demo') { S.vbt.push({ at: Date.now(), ex: exKey, loadKg: load, mcv: best }); persist(); }
+  if (load && live?.source !== 'demo') { S.vbt.push({ at: Date.now(), ex: exKey, loadKg: load, mcv: best, source: src }); persist(); }
   const month = Date.now() - 30 * 864e5, sets = S.vbt.filter(v => v.ex === exKey && v.at > month);
   const e = estimate1RM(sets, lift);
   $('#vbtTable').innerHTML = `<span>Mean speed, first rep</span><span>${vr[0].mcv.toFixed(2)} m/s</span><span>Peak speed</span><span>${Math.max(...vr.map(r => r.peak)).toFixed(2)} m/s</span>
@@ -5361,9 +5381,10 @@ async function finishRom(frames, q) {
 // Save one measurement, from the camera or the phone sensor, into the movement check or the programme.
 function storeRom(cfg, r, quality) {
   const d = ROM_TESTS[cfg.romId], p = plan();
-  const rec = { at: Date.now(), test: cfg.romId, side: cfg.side || r.side || null, value: r.value, L: r.L, R: r.R, quality, method: r.method || 'camera',
+  // level: the camera's good / fair / poor label; only a good one may add correctives (js/measure-quality.js, 14 Dec 2026).
+  const rec = { at: Date.now(), test: cfg.romId, side: cfg.side || r.side || null, value: r.value, L: r.L, R: r.R, quality, ...(r.quality?.level ? { level: r.quality.level } : {}), method: r.method || 'camera',
     ...(r.trials?.length ? { trials: r.trials } : {}), ...(r.spread != null ? { spread: r.spread } : {}), ...(r.pastStraightNote ? { pastStraight: r.pastStraight } : {}) };
-  const unsure = r.issues?.[0] || '';
+  const unsure = [r.issues?.[0], practiceNote(r.quality)].filter(Boolean).join(' ');
   if (cfg.intake && S.rehab.intake) {
     const ik = S.rehab.intake; ik.results.push(rec); ik.idx++; persist();
     say(`${d.name}: done.`, { id: 'rom_' + Date.now(), priority: 'high' });
@@ -6589,8 +6610,7 @@ function renderPersonalNotes() {
   $('#readyNote').hidden = !adj?.note;
   if (adj?.note) { $('#readyNote').textContent = adj.note + ramadanTrainLine(); $('#readyNote').className = 'ready-note ' + (adj.load < 0.9 ? 'rest' : adj.load < 1 || adj.setDelta < 0 ? 'easy' : 'normal'); }
   // An early light week: three rough days this week, or every lift stalled.
-  const P = (S.prog ||= {}), lw = !lightWeek() && Date.now() - (P.lightOfferAt || 0) > 7 * 864e5
-    ? personal.lightWeekOffer(S.sessions, (S.readiness || []).filter(R1.isRough).map(c => ({ at: c.at, level: c.level || 'rest' }))) : null;
+  const P = (S.prog ||= {}), lw = lightDecision().offer; // the one light-week decision spaces and limits offers
   $('#lightNews').hidden = !lw;
   if (lw) $('#lightNews').innerHTML = `<b>${lw.why === 'fatigue' ? 'A light week might help' : 'Time for a reset'}</b><p class="muted small">${esc(lw.note)}</p><div class="btn-row"><button class="ghost" type="button" data-lw="no">Not now</button><button class="cta" type="button" data-lw="yes">Take a light week</button></div>`;
 }

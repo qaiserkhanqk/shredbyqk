@@ -13,7 +13,10 @@ import * as PM from '../../js/personal-model.js';
 
 const [dir, out] = process.argv.slice(2);
 if (!dir) { console.error('usage: engine-eval.mjs <work-dir> [out.json]'); process.exit(2); }
-const COL = { sleep: 1, energy: 2, slot: 11, walk: 12, sleepLink: 16 };
+const COL = { sleep: 1, energy: 2, mood: 3, steps: 6, protein: 7, effort: 8, slot: 11, walk: 12, sleepLink: 16 };
+// 14 Dec 2026 5/5 work (learning): the invented people also log mood, steps, protein and session effort, with NO planted
+// link between them, so every other link the model finds here is a false one (OTHER below: false-link people and days).
+const OTHER = PM.LINKS.map(d => d.id).filter(id => id !== 'sleep-energy');
 const START = Date.UTC(2025, 11, 13), key = t => new Date(START + t * 864e5).toISOString().slice(0, 10);
 const CHECK = [1, 7, 14, 30, 60, 90, 180, 270, 365], SWITCH = 182; // zero-based day 182 = day 183
 const ANSWER = Math.min(1, Math.max(0, +(process.env.ANSWER ?? 1)));
@@ -29,7 +32,7 @@ for (const f of files) {
   const p = JSON.parse(gunzipSync(fs.readFileSync(path.join(dir, f))));
   const id = +p.id.slice(2), M = PM.newModel(null), c = [0, 0, 0, 0];
   const fz = { am: [0, 0], pm: [0, 0] }, full = { am: [0, 0], pm: [0, 0] };
-  const r = { id: p.id, cohort: Math.floor((id - 1) / 4) % 2 ? 'eval' : 'dev', group: p.group, walkGroup: p.walkGroup, age: p.age, sex: p.sex, device: p.device, A: [], B: [], C: [], brier: { n: 0, C: 0, frozen: 0, full: 0 }, bins: Array.from({ length: 5 }, () => [0, 0, 0]) };
+  const r = { other: Object.fromEntries(OTHER.map(id => [id, 0])), id: p.id, cohort: Math.floor((id - 1) / 4) % 2 ? 'eval' : 'dev', group: p.group, walkGroup: p.walkGroup, age: p.age, sex: p.sex, device: p.device, A: [], B: [], C: [], brier: { n: 0, C: 0, frozen: 0, full: 0 }, bins: Array.from({ length: 5 }, () => [0, 0, 0]) };
   const t0 = performance.now();
   for (let t = 0; t < p.days.length; t++) {
     const d = p.days[t], day = key(t), slot = d[COL.slot], walk = d[COL.walk];
@@ -39,7 +42,8 @@ for (const f of files) {
       r.brier.n++; r.brier.C += (pc - walk) ** 2; r.brier.frozen += (pr(fz[slot]) - walk) ** 2; r.brier.full += (pr(full[slot]) - walk) ** 2;
       const b = r.bins[Math.min(4, Math.floor(pc * 5))]; b[0]++; b[1] += pc; b[2] += walk;
     }
-    PM.observe(M, day, { sleep: d[COL.sleep], energy: d[COL.energy], slot, done: walk === 0 && !told(id, t) ? undefined : walk });
+    PM.observe(M, day, { sleep: d[COL.sleep], energy: d[COL.energy], mood: d[COL.mood], steps: d[COL.steps], protein: d[COL.protein], rpe: d[COL.effort], slot, done: walk === 0 && !told(id, t) ? undefined : walk });
+    for (const k of OTHER) if (M.links[k]?.status === 'active') r.other[k]++;
     if (walk === 0 || walk === 1) { full[slot][0] += walk; full[slot][1]++; if (t < 30) { fz[slot][0] += walk; fz[slot][1]++; } }
     if (d[COL.sleep] != null && d[COL.energy] != null) { const i = d[COL.sleep] < 6 ? 0 : 2; c[i] += +(d[COL.energy] === 1); c[i + 1]++; }
     r.A.push(d[COL.sleepLink] ? 1 : 0); r.B.push(t >= 41 && fixedLink(c) ? 1 : 0); r.C.push(M.links['sleep-energy']?.status === 'active' ? 1 : 0);
@@ -69,7 +73,8 @@ function report(set) {
   const B = set.reduce((a, r) => ({ n: a.n + r.brier.n, C: a.C + r.brier.C, frozen: a.frozen + r.brier.frozen, full: a.full + r.brier.full }), { n: 0, C: 0, frozen: 0, full: 0 });
   const bins = [0, 1, 2, 3, 4].map(i => { const k = set.reduce((s, r) => s + r.bins[i][0], 0), sp = set.reduce((s, r) => s + r.bins[i][1], 0), sy = set.reduce((s, r) => s + r.bins[i][2], 0); return k ? { n: k, said: +(sp / k).toFixed(3), happened: +(sy / k).toFixed(3) } : { n: 0 }; });
   const byWalk = Object.fromEntries(['stable', 'reverses', 'neutral', 'sparse'].map(w => { const s = set.filter(r => r.walkGroup === w), q = s.reduce((a, r) => ({ n: a.n + r.brier.n, C: a.C + r.brier.C, frozen: a.frozen + r.brier.frozen, full: a.full + r.brier.full }), { n: 0, C: 0, frozen: 0, full: 0 }); return [w, { n: q.n, C: +(q.C / q.n).toFixed(6), frozen: +(q.frozen / q.n).toFixed(6), full: +(q.full / q.n).toFixed(6) }]; }));
-  return { people: set.length, sleepEnergy: o, walk: { scored: B.n, brierC: +(B.C / B.n).toFixed(6), brierFrozen: +(B.frozen / B.n).toFixed(6), brierFull: +(B.full / B.n).toFixed(6), reductionVsFrozen: +((1 - B.C / B.frozen) * 100).toFixed(1), calibration: bins, byWalkGroup: byWalk } };
+  const other = Object.fromEntries(OTHER.map(k => [k, { falseLinkPeople: `${set.filter(r => r.other[k]).length}/${set.length}`, falseLinkDays: set.reduce((s, r) => s + r.other[k], 0) }]));
+  return { people: set.length, sleepEnergy: o, otherLinks: other, walk: { scored: B.n, brierC: +(B.C / B.n).toFixed(6), brierFrozen: +(B.frozen / B.n).toFixed(6), brierFull: +(B.full / B.n).toFixed(6), reductionVsFrozen: +((1 - B.C / B.frozen) * 100).toFixed(1), calibration: bins, byWalkGroup: byWalk } };
 }
 const res = { files: files.length, cost: { msPerPersonYear: +(ms / files.length).toFixed(1), modelBytesPerPerson: Math.round(bytes / files.length) }, dev: report(rows.filter(r => r.cohort === 'dev')), eval: report(rows.filter(r => r.cohort === 'eval')), all: report(rows) };
 const txt = JSON.stringify(res, null, 1);

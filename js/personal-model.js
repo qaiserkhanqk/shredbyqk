@@ -18,7 +18,8 @@
 //   - Every prediction is scored against what actually happened next (Brier score), so we can see if it helps.
 // Numbers are engineering settings, tested on invented people (tools/yearstudy). Never clinical claims.
 
-export const LEARN_VERSION = 2; // 2: opportunities per day, rebuild on change, exact windows (QK brief A1–A6, 12 Dec 2026)
+export const LEARN_VERSION = 3; // 2: opportunities per day, rebuild on change, exact windows (QK brief A1–A6, 12 Dec 2026)
+                                // 3: five links, false-discovery check, new-evidence confirmation (14 Dec 2026 5/5 work (learning))
 // enabled: the whole personal model (set false to switch it off: no learning, nothing shown; the plan never depended on it).
 // shadow: it may learn and show "What I've learned"; it never changes plans. suggest: client-facing offers (time of day).
 export const LEARN_FLAGS = Object.freeze({ enabled: true, shadow: true, suggest: false });
@@ -45,7 +46,8 @@ export function newModel(since = null) {
 
 // ── 1. Observations ────────────────────────────────────────────────────────────────────────────────────────────────
 // hrv is SDNN (Apple Health); rmssd is its own series (Health Connect, Oura...). They are never mixed.
-const FIELDS = ['sleep', 'energy', 'mood', 'stress', 'hrv', 'rmssd', 'sore', 'rpe', 'minutes'];
+// 14 Dec 2026 5/5 work (learning): steps (phone or watch) and protein (food log, grams that day) for the new links.
+const FIELDS = ['sleep', 'energy', 'mood', 'stress', 'hrv', 'rmssd', 'sore', 'rpe', 'minutes', 'steps', 'protein'];
 /**
  * What can happen to a planned or offered session. Only 'completed', 'partial' (it happened) and 'missed' (the person
  * or a confirmed record said it did not) are outcomes; everything else, silence included, is not a label.
@@ -91,7 +93,7 @@ function learnDay(M, day, r) {
   if (t >= M.nextReview) { review(M, day); M.nextReview = t + 7; }
 }
 const trim = (M, day) => { const cut = keyOf(dayIndex(day) - KEEP_DAYS); for (const k of Object.keys(M.rows)) if (k < cut) delete M.rows[k]; };
-const KEEP = ['feedback', 'schedule', 'decisions', 'lastOffer', 'said', 'labels', 'off', 'tools', 'forecasts', 'evaluations', 'forgotOn'];
+const KEEP = ['feedback', 'schedule', 'decisions', 'lastOffer', 'offersOff', 'said', 'labels', 'off', 'tools', 'forecasts', 'evaluations', 'forgotOn'];
 /**
  * Re-learn everything from the stored days, in day order. The same days always give the same model, whatever order
  * they arrived in. What the app actually said at the time (M.said) and the person's feedback are kept as they were.
@@ -142,14 +144,56 @@ export function signal(M, key, day) {
   return { key, n: pts.length, layers, level: ws ? wv / ws : null, baseline: base.length >= MIN_BASE ? { median: med, spread: mad * 1.4826 } : null, trend, missing: Math.round(missing * 100) / 100, freshDays: lastAge, confidence };
 }
 
-// ── 3. Links that come and go (short nights → low energy) ─────────────────────────────────────────────────────────
-// Counts over a window: [low after short, short nights, low after normal, normal nights].
-function counts(M, day, from) {
-  const t = dayIndex(day), c = [0, 0, 0, 0];
-  for (const [k, r] of Object.entries(M.rows)) {
-    const a = t - dayIndex(k); if (a < 0 || a >= from || !isNum(r.sleep) || !isNum(r.energy)) continue;
-    const i = r.sleep < SHORT_NIGHT_H ? 0 : 2; c[i] += +(r.energy === 1); c[i + 1]++;
+// ── 3. Links that come and go ─────────────────────────────────────────────────────────────────────────────────────
+// 14 Dec 2026 5/5 work (learning): five links, all from signals the app already logs, all judged the same way.
+//   sleep-energy  a night under 6 h            → low energy that day (check-in)
+//   sleep-done    a night under 6 h            → the planned session not done (known outcomes only; silence is not a miss)
+//   load-sore     a harder training day        → sore muscles the next day (load = effort × minutes, above your median)
+//   steps-mood    fewer steps than your usual  → low mood that day (mind data: never for a coach)
+//   protein-feel  less protein than your usual → the next day's session feels hard (effort 8+)
+// Each window gives counts [outcome after factor, factor days, outcome on other days, other days]. A link is tested with
+// Fisher's exact test (one-sided), and every review controls false discoveries across ALL defined links at once
+// (Benjamini–Hochberg, q = 0.05, m = number of links, untestable links count with p = 1), never looser than
+// ALPHA_CAP = 0.001 because every link is looked at again each week (see review()).
+// A link becomes active only after two weekly reviews in a row support it AND the second saw new evidence (at least
+// one new factor day since the first): looking at the same days twice is not a second look. Before this, the year
+// study's no-link people carried 42 wrongly flagged days (old app: 3); see docs/review/adaptive-engine-report-2026-12-12.md.
+export const FDR_Q = 0.05;
+export const ALPHA_CAP = 0.001;
+const isShort = v => v < SHORT_NIGHT_H;
+const loadOf = r => (isNum(r?.rpe) && isNum(r?.minutes) ? r.rpe * r.minutes : null);
+/** coach: may this link ever be described to a linked coach (never mood, energy, stress or cycle). */
+export const LINKS = Object.freeze([
+  { id: 'sleep-energy', area: 'recovery', coach: false, value: e => e.r?.sleep, cut: SHORT_NIGHT_H, below: true, outcome: r => (isNum(r?.energy) ? r.energy === 1 : null), rate: 0.65, lift: 0.3, against: 0.4,
+    text: 'Your energy is usually lower after nights under 6 hours.', ev: ([a, b, c, d]) => `${a} of ${b} short nights were followed by low energy, against ${c} of ${d} other nights (last 56 days).` },
+  { id: 'sleep-done', area: 'training', coach: true, value: e => e.r?.sleep, cut: SHORT_NIGHT_H, below: true, outcome: r => { const d = daySummary(r).done; return d == null ? null : d === 0; }, rate: 0.6, lift: 0.25, against: 0.35,
+    text: 'After nights under 6 hours your planned session is often not done.', ev: ([a, b, c, d]) => `${a} of ${b} planned sessions after short nights were not done, against ${c} of ${d} after other nights (last 56 days; days with no answer left out).` },
+  { id: 'load-sore', area: 'recovery', coach: true, value: e => loadOf(e.prev), cut: 'median', below: false, outcome: r => (isNum(r?.sore) ? r.sore >= 5 : null), rate: 0.6, lift: 0.25, against: 0.35,
+    text: 'After your harder training days you often log sore muscles the next day.', ev: ([a, b, c, d]) => `Sore the day after ${a} of ${b} harder sessions, against ${c} of ${d} after lighter ones (last 56 days).` },
+  { id: 'steps-mood', area: 'wellbeing', coach: false, value: e => (e.r?.steps > 0 ? e.r.steps : null), cut: 'median', below: true, outcome: r => (isNum(r?.mood) ? r.mood <= 2 : null), rate: 0.6, lift: 0.25, against: 0.35,
+    text: 'On days with fewer steps than your usual, you more often log low mood.', ev: ([a, b, c, d]) => `Low mood on ${a} of ${b} lower-step days, against ${c} of ${d} other days (last 56 days).` },
+  { id: 'protein-feel', area: 'training', coach: true, value: e => (e.prev?.protein > 0 ? e.prev.protein : null), cut: 'median', below: true, outcome: r => (isNum(r?.rpe) ? r.rpe >= 8 : null), rate: 0.6, lift: 0.25, against: 0.35,
+    text: 'Sessions after your lower-protein days more often feel hard.', ev: ([a, b, c, d]) => `${a} of ${b} sessions after lower-protein days felt hard (effort 8+), against ${c} of ${d} after other days (last 56 days).` },
+]);
+const LINK = 'sleep-energy';
+const defOf = id => LINKS.find(d => d.id === id);
+/** The stored days as [key, age in days, row, previous day's row], read once per review. */
+function entries(M, day) {
+  const t = dayIndex(day);
+  return Object.entries(M.rows).map(([k, r]) => { const i = dayIndex(k); return { k, a: t - i, r, prev: M.rows[keyOf(i - 1)] }; });
+}
+/** Counts over the last `from` days for one link, plus the last factor day seen (for the new-evidence rule). */
+function counts(M, day, from, def = defOf(LINK), E = entries(M, day)) {
+  const c = [0, 0, 0, 0], days = [];
+  for (const e of E) {
+    if (e.a < 0 || e.a >= from) continue;
+    const v = def.value(e), y = def.outcome(e.r); if (!isNum(v) || y == null) continue;
+    days.push([e.k, v, y]);
   }
+  const cut = def.cut === 'median' ? median(days.map(x => x[1])) : def.cut;
+  let last = null;
+  for (const [k, v, y] of days) { const f = def.below ? v < cut : v > cut, i = f ? 0 : 2; c[i] += +y; c[i + 1]++; if (f && (!last || k > last)) last = k; }
+  c.last = last; // not part of the four counts; kept out of JSON copies
   return c;
 }
 /** P(X ≥ k), X ~ Binomial(n, p). */
@@ -159,39 +203,79 @@ export function tail(k, n, p) {
   for (let i = 0; i <= n; i++) { if (i > 0) lc += Math.log((n - i + 1) / i); if (i >= k) s += Math.exp(lc + i * lp + (n - i) * lq); }
   return Math.min(1, s);
 }
-/** Judge one window: 'support', 'against' (enough days, no link), or 'sparse' (too few days to say). */
-export function judge([a, b, c, d]) {
+const LF = [0];
+const lfact = n => { for (let i = LF.length; i <= n; i++) LF[i] = LF[i - 1] + Math.log(i); return LF[n]; };
+const lchoose = (n, k) => lfact(n) - lfact(k) - lfact(n - k);
+/**
+ * Fisher's exact test, one-sided: the chance of a hits or more among the b factor days if the outcome had nothing to
+ * do with the factor (a of b factor days, c of d other days). Unlike a binomial test against the other days' rate, it
+ * allows for that rate being uncertain too (12 other days give a shaky rate).
+ */
+export function fisherGreater(a, b, c, d) {
+  const N = b + d, K = a + c; let s = 0;
+  if (!b || !d) return 1;
+  for (let x = a; x <= Math.min(K, b); x++) s += Math.exp(lchoose(K, x) + lchoose(N - K, b - x) - lchoose(N, b));
+  return Math.min(1, s);
+}
+/** Benjamini–Hochberg: the largest p-value threshold that keeps the false discovery rate at q over m tests (0 if none). */
+export function bhThreshold(ps, q = FDR_Q, m = ps.length) {
+  const s = ps.filter(isNum).sort((x, y) => x - y); let thr = 0;
+  s.forEach((p, i) => { if (p <= (q * (i + 1)) / m) thr = p; });
+  return thr;
+}
+/** The p-value for one window ('sparse' windows have none). */
+const pOf = ([a, b, c, d]) => (b < 7 || d < 12 ? 1 : fisherGreater(a, b, c, d));
+/** Judge one window: 'support', 'against' (enough days, no link), 'unclear' or 'sparse' (too few days to say). `thr` is
+ *  the p-value bar from the false-discovery check (0.01 when one window is judged on its own). */
+export function judge([a, b, c, d], def = defOf(LINK), thr = 0.01) {
   if (b < 7 || d < 12) return 'sparse';
   const rate = a / b, base = (c + 1) / (d + 2), lift = rate - base;
-  if (rate >= 0.6 && lift >= 0.25 && tail(a, b, Math.max(base, 0.05)) < 0.01) return 'support';
-  if (rate <= 0.4 || lift <= 0.1) return 'against';
+  if (rate >= def.rate && lift >= def.lift && fisherGreater(a, b, c, d) <= thr) return 'support';
+  if (rate <= def.against || lift <= 0.1) return 'against';
   return 'unclear';
 }
-const LINK = 'sleep-energy';
 /** A link goes quiet when no day with both of its signals has been seen for this many days (13 Dec 2026 review,
  *  year.md "A separate learning experiment": with no observations after day 180 it stayed active until day 365). */
 export const SILENT_DAYS = 30;
-/** The last day with both sleep and energy logged, or null. */
-export function lastPaired(M) { let last = null; for (const [k, r] of Object.entries(M.rows)) if (isNum(r.sleep) && isNum(r.energy) && (!last || k > last)) last = k; return last; }
-const silentSince = (M, day) => { const l = lastPaired(M); return !l || dayIndex(day) - dayIndex(l) > SILENT_DAYS; };
-/** Weekly review: recent 56 days lead; the long history can only support, never override, a recent 'against'. */
+/** The last day with both of a link's signals logged (default: sleep and energy), or null. */
+export function lastPaired(M, id = LINK, E = null) {
+  const def = defOf(id); let last = null;
+  for (const e of E || Object.entries(M.rows).map(([k, r]) => ({ k, r, prev: M.rows[keyOf(dayIndex(k) - 1)] }))) if (isNum(def.value(e)) && def.outcome(e.r) != null && (!last || e.k > last)) last = e.k;
+  return last;
+}
+const silentSince = (M, day, id = LINK, E = null) => { const l = lastPaired(M, id, E); return !l || dayIndex(day) - dayIndex(l) > SILENT_DAYS; };
+/** Weekly review of every link: recent 56 days lead; the long history can only support, never override, a recent 'against'. */
 function review(M, day) {
   M.reviews++;
+  const E = entries(M, day), T = LINKS.map(def => ({ def, rc: counts(M, day, 56, def, E), lc: counts(M, day, 182, def, E) }));
+  // False-discovery check across the whole family of links, separately for the recent and the long windows.
+  // Never looser than ALPHA_CAP. Each link is looked at every week (about 50 looks a year, on overlapping windows), and
+  // in a family this small one strong real link (p near 1e-6) would otherwise lift the bar for the others. Year study,
+  // 14 Dec 2026, invented people with no "sleep → session done" link: plain BH flagged 43 of 1,000, a q/m cap 30,
+  // this cap 1, while "sleep → energy" discovery was unchanged (tools/yearstudy/engine-eval.mjs).
+  const cap = ALPHA_CAP;
+  const thrR = Math.min(cap, bhThreshold(T.map(x => pOf(x.rc)), FDR_Q, LINKS.length)), thrL = Math.min(cap, bhThreshold(T.map(x => pOf(x.lc)), FDR_Q, LINKS.length));
+  for (const { def, rc, lc } of T) reviewLink(M, day, def, rc, lc, thrR, thrL, E);
+}
+function reviewLink(M, day, def, rc, lc, thrR, thrL, E) {
+  const id = def.id, S0 = M.links[id];
   // Silence: nothing new to judge by. An active link fades (it needs fresh support to show again), a candidate goes.
-  const S0 = M.links[LINK];
-  if (S0 && silentSince(M, day) && ['active', 'candidate'].includes(S0.status)) {
+  if (S0 && ['active', 'candidate'].includes(S0.status) && silentSince(M, day, id, E) && ['active', 'candidate'].includes(S0.status)) {
     S0.history.push({ day, from: S0.status, to: S0.status === 'active' ? 'fading' : 'none', why: 'no recent logs' });
     S0.status = S0.status === 'active' ? 'fading' : 'none'; S0.since = day; S0.streak = 0; S0.checked = day;
     if (S0.history.length > 24) S0.history.splice(0, S0.history.length - 24);
     return;
   }
-  const recent = judge(counts(M, day, 56)), long = judge(counts(M, day, 182));
-  const fb = M.feedback[LINK];
-  const vote = recent === 'support' || (recent !== 'against' && recent !== 'sparse' && long === 'support') ? 1 : recent === 'against' ? -1 : 0;
-  if (!M.links[LINK] && vote === 0) return; // nothing to keep until there is some evidence either way
-  const L = M.links[LINK] ||= { id: LINK, status: 'none', streak: 0, since: null, history: [] };
+  const recent = judge(rc, def, thrR), long = judge(lc, def, thrL);
+  const fb = M.feedback[id];
+  let vote = recent === 'support' || (recent !== 'against' && recent !== 'sparse' && long === 'support') ? 1 : recent === 'against' ? -1 : 0;
+  // New evidence: a second supporting review only counts if a factor day arrived after the last one that counted.
+  if (vote === 1 && S0?.streak >= 1 && S0.lastSupport && !(rc.last && rc.last > S0.lastSupport)) vote = 0;
+  if (!M.links[id] && vote === 0) return; // nothing to keep until there is some evidence either way
+  const L = M.links[id] ||= { id, status: 'none', streak: 0, since: null, history: [] };
   L.streak = vote === 0 ? L.streak : Math.sign(L.streak) === vote ? L.streak + vote : vote;
-  L.counts = counts(M, day, 56); L.checked = day;
+  if (vote === 1) L.lastSupport = day;
+  L.counts = rc.slice(0, 4); L.p = Math.round(pOf(rc) * 1e4) / 1e4; L.checked = day;
   const to = s => { if (L.status !== s) { L.history.push({ day, from: L.status, to: s }); L.status = s; L.since = day; } };
   if (L.status === 'none' || L.status === 'retired') { if (L.streak >= 2) to('active'); else if (L.streak === 1) to(L.status === 'retired' ? 'retired' : 'candidate'); }
   else if (L.status === 'candidate') { if (L.streak >= 2) to('active'); else if (L.streak < 0) to('none'); }
@@ -203,7 +287,12 @@ function review(M, day) {
 /** Active, not hidden by the person: this is what may be shown. With `day`, also not gone quiet (no day with both
  *  signals in the last SILENT_DAYS days), so a link is never shown on old evidence between two weekly reviews. */
 export const linkOn = (M, id = LINK, day = null) => M.links[id]?.status === 'active' && !M.links[id].hidden && M.feedback[id]?.verdict !== 'hide'
-  && !(M.feedback[id]?.verdict === 'reject' && day && day < M.feedback[id].until) && !(day && id === LINK && silentSince(M, day));
+  && !(M.feedback[id]?.verdict === 'reject' && day && day < M.feedback[id].until) && !(day && defOf(id) && silentSince(M, day, id));
+/** Links that may be described to a linked coach: active, shown to the person, and never mood, energy, stress or cycle
+ *  (LINKS[].coach). The personal model itself is never in the coach copy; this is the only door, and it is narrow. */
+export function coachLinks(M, day) {
+  return LINKS.filter(d => d.coach && linkOn(M, d.id, day)).map(d => ({ id: d.id, text: d.text, since: M.links[d.id].since }));
+}
 /** Has the person hidden this link, or rejected it within the last 90 days? Every reader of the same link (the
  *  pattern cards in js/brain-patterns.js too) must honour this. */
 export function linkHidden(M, id = LINK, day = null) {
@@ -319,6 +408,37 @@ export function timingOffer(M, day) {
 /** Record that an offer was shown (and the answer, if any): 'yes', 'no' or 'later'. */
 export function offerShown(M, day, slot, answer = null) { M.lastOffer = { day, slot, answer }; }
 
+// The "suggest" path (14 Dec 2026 5/5 work (learning)). Built end to end, switched OFF: LEARN_FLAGS.suggest stays false
+// until QK decides. Time-of-day offers only: never a dose, food, health or safety change, never automatic. The person
+// answers Accept, Not now or Never, and an accepted or refused offer can be undone.
+export const OFFER_TIME = Object.freeze({ am: '07:00', pm: '18:00' }); // the planned time an accepted offer sets
+/** Today's offer, or null. null whenever the flag is off, the person said Never, or the evidence is not clear. */
+export function suggestion(M, day, flags = LEARN_FLAGS) {
+  if (!flags?.enabled || !flags.suggest || !M || M.offersOff) return null;
+  const o = timingOffer(M, day); if (!o) return null;
+  const [[ay, an], [py, pn]] = o.counts, am = o.slot === 'am';
+  return { kind: 'time', slot: o.slot, time: OFFER_TIME[o.slot],
+    text: am ? 'Your morning sessions get done more often than later ones. Move your usual training time to the morning?' : 'Your afternoon and evening sessions get done more often than morning ones. Move your usual training time to later in the day?',
+    evidence: `Last 8 weeks: ${ay} of ${an} morning sessions done, ${py} of ${pn} later in the day. From your own logs; days with no answer are left out.`,
+    can: ['accept', 'later', 'never'] };
+}
+/** The person's answer: 'accept' (prev = the planned time before, kept for Undo), 'later' (not again for 8 weeks) or
+ *  'never' (no time offers at all until they undo it). Returns the record. */
+export function answerOffer(M, day, slot, answer, prev = null) {
+  if (!['accept', 'later', 'never'].includes(answer)) return null;
+  M.lastOffer = { day, slot, answer, prev: answer === 'accept' ? prev ?? null : null };
+  if (answer === 'never') M.offersOff = true;
+  return M.lastOffer;
+}
+/** Undo the last answer. Returns { answer, prev } (what to put back) or null. The offer stays quiet for 8 weeks. */
+export function undoOffer(M) {
+  const o = M.lastOffer; if (!o || o.answer === 'undone') return null;
+  const out = { answer: o.answer, prev: o.prev ?? null };
+  if (o.answer === 'never') delete M.offersOff;
+  o.answer = 'undone'; delete o.prev;
+  return out;
+}
+
 // ── 6. Decisions and what happened after ─────────────────────────────────────────────────────────────────────────
 /** Store today's final plan decision (from brain-today) so "How your plan has evolved" and outcomes can use it. */
 export function noteDecision(M, d) {
@@ -371,11 +491,8 @@ export function maturity(M, day) { const d = maturityDetail(M, day); return Obje
 
 // ── 8. "What I've learned about you" (plain words, with the evidence) ─────────────────────────────────────────────
 export function insights(M, day) {
-  const out = [], L = M.links[LINK];
-  if (L && linkOn(M, LINK, day)) {
-    const [a, b, c, d] = L.counts;
-    out.push({ id: LINK, kind: 'link', text: 'Your energy is usually lower after nights under 6 hours.', evidence: `${a} of ${b} short nights were followed by low energy, against ${c} of ${d} other nights (last 56 days).`, since: L.since, can: ['confirm', 'reject', 'hide'] });
-  }
+  const out = [];
+  for (const def of LINKS) { const L = M.links[def.id]; if (L && linkOn(M, def.id, day)) out.push({ id: def.id, kind: 'link', area: def.area, text: def.text, evidence: def.ev(L.counts), since: L.since, can: ['confirm', 'reject', 'hide'] }); }
   const sh = scheduleShift(M, day);
   if (sh && sh.source === 'your logs') out.push({ id: 'schedule', kind: 'schedule', text: sh.slot === 'pm' ? 'Lately you train more in the afternoon or evening than in the morning.' : 'Lately you train more in the morning than later in the day.', evidence: `Last 4 weeks: ${sh.now[0]} morning, ${sh.now[1]} later. The 4 weeks before: ${sh.before[0]} morning, ${sh.before[1]} later.`, since: day, can: ['confirm', 'reject'] });
   for (const k of ['sleep', 'energy', 'stress']) {
@@ -385,7 +502,9 @@ export function insights(M, day) {
   return out.filter(x => M.feedback[x.id]?.verdict !== 'hide');
 }
 /** Links that used to hold and stopped (shown under "No longer true"). */
-export const retired = M => Object.values(M.links).filter(l => l.status === 'retired').map(l => ({ id: l.id, since: l.since }));
+const NO_LONGER = { 'sleep-energy': 'Short nights no longer go with low energy for you', 'sleep-done': 'Short nights no longer go with skipped sessions for you',
+  'load-sore': 'Harder sessions no longer go with next-day soreness for you', 'steps-mood': 'Fewer steps no longer go with low mood for you', 'protein-feel': 'Lower-protein days no longer go with harder sessions for you' };
+export const retired = M => Object.values(M.links).filter(l => l.status === 'retired').map(l => ({ id: l.id, since: l.since, text: NO_LONGER[l.id] || l.id }));
 
 /** Withdrawal of everything: wipe all that was learned, the digest and the feedback. The app's own logs have their own
  *  delete paths. `day` (YYYY-MM-DD) is kept as M.forgotOn: nothing logged before it is read again, by the model

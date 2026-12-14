@@ -10,7 +10,7 @@ import * as G from './segments.js';
 import * as SO from './runsocial.js';
 import { SPORTS } from './athletes.js';
 import { recommendToday, dayKey, sessionLoad } from './load.js';
-import { paces, maxHr } from './running.js';
+import { paces, maxHr, paceOffer, acceptPaceOffer, declinePaceOffer, logCheck } from './running.js';
 import { bestsFor, e1rm } from './bests.js';
 import { allWeights } from './adapt.js';
 import { readOutsideWorkouts, canReadHealth } from './health.js';
@@ -52,6 +52,16 @@ function weekFor(h) {
   const sport = h.side.kind === 'sport' ? SPORTS.find(s => s.id === h.side.sport) : null;
   return H.hybridWeek({ run: h.run, side: { ...h.side, sport }, priority: h.priority, week: weekNo(), vdot: S().run?.test?.vdot || null, S: S(),
     prefs: h.prefs, weekStart: H.mondayOf(Date.now()), lastValid: h.lastValid || null });
+}
+/* Checked against logged runs (14 Dec 2026 5/5 work (training)): planned runs longer than the last 30 days' runs allow
+   (js/running.js logCheck), and "Update your paces?" from a clearly faster or slower run (paceOffer; a tap, never by itself). */
+function hyLogCheck(w) {
+  const mon = H.mondayOf(Date.now()), at = dow => { const [y, m, d] = H.addDaysIso(mon, dow).split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+  return logCheck(S(), { days: w.days.map(d => ({ at: at(d.dow), items: d.items.filter(x => x.kind === 'run').map(x => ({ kind: 'run', title: x.title, km: +x.km || 0 })) })) });
+}
+function hyPaceCard() {
+  const o = paceOffer(S()); if (!o) return '';
+  return `<div class="stack" id="hyPaceOffer"><b>${esc(o.title)}</b><p class="small" style="margin:0">${esc(o.text)}</p><div class="btn-row"><button type="button" class="ghost" id="hyPaceNo">Not now</button><button type="button" class="cta" id="hyPaceYes">Update</button></div></div>`;
 }
 export function currentWeek() {
   const h = HY(); if (!h) return null;
@@ -134,6 +144,8 @@ function weekHtml() {
   const tag = s => `${s.slot ? `<span class="hy-tag">${s.slot === 'am' ? 'Morning' : 'Evening'}</span>` : ''}${s.hard ? '<span class="hy-tag hard">Hard</span>' : ''}${s.kind === 'gym' && s.legs === 'heavy' ? '<span class="hy-tag">Heavy legs</span>' : ''}`;
   return `<div class="card stack" id="hyWeekCard"><div class="row" style="justify-content:space-between"><span class="eyebrow">Week ${w.week}${w.deload ? ' · lighter week' : w.taper ? ' · taper' : ''} · ${esc(w.runGoal)}</span><button type="button" class="linkbtn" id="hyEdit">Change</button></div>
     ${note ? `<p class="small" id="hyReadyNote" style="margin:0"><b>${esc(note)}</b></p>` : ''}
+    ${(c => (c?.note ? `<p class="small" id="hyLogCheck" style="margin:0"><b>${esc(c.note)}</b></p>` : ''))(hyLogCheck(w))}
+    ${hyPaceCard()}
     ${w.warnings.map(x => `<p class="small" style="margin:0">${esc(x)}</p>`).join('')}
     ${w.conflict ? `<p class="small" id="hyConflict" style="margin:0"><b>${esc(w.conflict.message)}</b></p>` : w.migration?.pending ? `<p class="small" id="hyMigrate" style="margin:0">${esc(w.migration.message)}</p>` : ''}
     <div id="hyWeek">${w.days.map(d => `<div class="hy-day ${d.dow === td ? 'today' : ''}" data-dow="${d.dow}"><span class="hy-dn">${H.DAY_NAMES[d.dow].slice(0, 3)}${d.dow === td ? '<br><span class="muted small">today</span>' : ''}</span><div>
@@ -416,6 +428,7 @@ document.addEventListener('click', async e => {
     ctx.persist(); ctx.toast(n ? `${n} run${n === 1 ? '' : 's'} imported.` : 'No new runs in Apple Health.'); return renderHybrid('runs'); }
   const rr = t.closest('[data-hyrun]'); if (rr) { openRun = rr.dataset.hyrun; return renderHybrid('run'); }
   if (id === 'hyDeleteRun' && confirm('Delete this run? This cannot be undone.')) { S().runs = RUNS().filter(r => r.id !== openRun); openRun = null; ctx.persist(); return renderHybrid('runs'); }
+  if (id === 'hyPaceYes' || id === 'hyPaceNo') { const o = paceOffer(S()), R = (S().run ||= { test: null, plan: null, done: {}, log: [] }); if (o) { S().run = id === 'hyPaceYes' ? acceptPaceOffer(R, o) : declinePaceOffer(R); ctx.persist(); ctx.toast(id === 'hyPaceYes' ? 'Paces updated from your run. Undo it in Running.' : 'Paces kept. No new suggestion for 3 weeks.'); } return renderHybrid(); }
   if (id === 'hyGoalSave') { const k = +$('#hyGoalKm').value; if (k > 0) S().runWeekGoal = { km: k }; ctx.persist(); return renderHybrid(); }
   if (id === 'hyGearAdd') { const n = $('#hyGearName').value.trim(); if (!n) return; GEAR().push({ id: `g${Date.now().toString(36)}`, name: n.slice(0, 40), startKm: 0 }); ctx.persist(); return renderHybrid(); }
   if (id === 'hySegSave' && segDraft) { const r = withPts(RUNS().find(x => x.id === segDraft.runId)); const s = G.makeSegment(r, segDraft.a, segDraft.b, $('#hySegName').value.trim() || 'My segment'); if (!s) return ctx.toast('Make the segment at least 200 m long.'); const { pts, ...rest } = s; SEGS().push({ ...rest, pts: pts.map(p => ({ lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) })) }); segDraft = null; ctx.persist(); return renderHybrid(); }
