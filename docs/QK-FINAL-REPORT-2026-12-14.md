@@ -192,8 +192,19 @@ The full lists, line by line, are in the files named.
 
 ## 9. Where things stand
 
-- **Tests:** [UNIT] [BROWSER]
-- **Committed:** yes, on this branch (no push).
-- **iPhone install:** [PHONE]
-- **3-year full run:** [STUDY]
+- **Unit tests:** all 383 test files pass.
+- **Browser tests:** 103 of 105 files pass. Two were already failing before today, and today's work didn't change them:
+  - `ease-ui`: the sign-up plan step shows 98 words with the week list (the limit is 40), and two buttons on the Train tab are under 44 px tall.
+  - `rehab-flow-ui`: on a second visit it asks the safety questions again.
+  
+  The end-to-end test passes in full.
+- **Committed:** yes, on this branch: d7b24de and e1da91c. Nothing is pushed.
+- **iPhone install:** asked of the install session ("Shred: merge helpers, test, install, report"). Its reply will say the version on the phone (expected cache v256).
+- **3-year full run:** 100,000 people started at about 15:10 UAE time with 7 workers. Expect 6 to 22 hours. A part-way report can be made at any time:
+
+  ```
+  TZ=Asia/Dubai node tools/study3y/run.mjs --n 100000 --tag full --shard 100 --workers 7 --out docs/scenarios/study3y-full --report-only
+  ```
+
+  Rules: people are independent random draws, so a part-way report on N people is a fair sample. It will be labelled "part-way". The pilot results in section 4 stand meanwhile.
 - **Supabase notice:** scheduled maintenance on 15 Dec, 18:15–19:15 (UAE time); the server may be briefly unavailable then.
