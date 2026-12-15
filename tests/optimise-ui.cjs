@@ -113,7 +113,8 @@ let fails = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAI
     // Peace and Brain behave the same on Home and Mind.
     const go = await p.evaluate(() => ({ homePeace: document.querySelector('#today .quick [data-go^="calm"]')?.dataset.go, mindPeace: document.querySelector('#brain .mind-quick [data-go^="calm"]')?.dataset.go, homeBrain: document.querySelector('#today .quick [data-go="brain"]')?.dataset.scrollto, mindBrain: document.querySelector('#brain .mind-quick [data-scrollto]')?.dataset.scrollto }));
     check('Peace does the same on Home and Mind', go.homePeace && go.homePeace === go.mindPeace, JSON.stringify(go));
-    check('Brain goes to the same place on Home and Mind', go.homeBrain && go.homeBrain === go.mindBrain, JSON.stringify(go));
+    // 15 Dec 2026 (launch brief §06): Mind's own way in is now its "Brain Optimisation" choice, not a scroll button; Home's shortcut opens that same choice.
+    check('Brain goes to the same place on Home and Mind', go.homeBrain === '#brainMain .next-brain' && await p.evaluate(() => document.querySelector('#today .quick [data-go="brain"]')?.dataset.mindview === 'brain' && !!document.querySelector('#brain .mind-seg [data-mindview="brain"]')), JSON.stringify(go));
     check('no page errors', !errs.length, errs.join(' | '));
   } catch (e) { check('suite ran', false, e.stack); }
   await b.close();

@@ -73,7 +73,8 @@ const HOME = ['scoreCard', 'readyCard', 'moodHome', 'chatCard', 'bpHome', 'guide
   }
   check('Progress: the fold sits before Settings', await p.evaluate(() => !!(document.getElementById('progressMore').compareDocumentPosition(document.getElementById('settingsHead')) & Node.DOCUMENT_POSITION_FOLLOWING)));
   await go('brain');
-  check('Mind: today\'s brain step is drawn above the mood check-in', await p.evaluate(() => document.querySelector('#brainMain .next-brain').getBoundingClientRect().top < document.getElementById('moodMind').getBoundingClientRect().top));
+  // 15 Dec 2026 (launch brief §06): the brain step and the mood check-in are now under separate choices; each leads its own part.
+  check('Mind: today\'s brain step leads Brain Optimisation, the mood check-in leads Mental Health', await p.evaluate(() => document.querySelector('#mindBrain > #brainMain > .next-brain') === document.querySelector('#brainMain').firstElementChild && document.querySelector('#mindMental > #mindHelp') === document.querySelector('#mindMental').firstElementChild));
 
   // Coach dashboard: the jump row marks the chip for the section it scrolls to.
   const q = await c.newPage(); q.on('pageerror', e => errs.push('coach: ' + e.message));
