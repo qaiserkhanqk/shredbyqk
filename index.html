@@ -414,18 +414,22 @@
   <!-- LEADERBOARD -->
   <section class="screen" id="board">
     <button type="button" class="back" data-back="progress">‹ Progress</button>
-    <div class="page-head"><div><span class="eyebrow">Leaderboard</span><h1 class="display h1">Who's healthiest this week?</h1></div></div>
-    <p class="muted" style="margin:0">Points for training, your Fitness Age compared with your own age, recovery, sleep and stress. Fair at any age: you're compared with yourself, and showing up earns the most.</p>
+    <div class="page-head"><div><span class="eyebrow">Leaderboard</span><h1 class="display h1">Consistency leaderboard</h1></div></div>
+    <p class="muted" style="margin:0">Points for showing up for your own plan: training, food, steps, sleep, recovery, mind and a Fitness Age check. Points are not a measure of health, and you're only compared with your own plan.</p>
     <div class="card stack" id="bMine"></div>
     <div class="card stack" id="bPrizes" hidden></div>
     <div class="card stack">
       <div class="chip-wrap"><button type="button" class="chip on" data-brange="month">This month · prizes</button><button type="button" class="chip" data-brange="week">This week</button></div>
+      <p class="small muted" id="bPeriod" style="margin:0"></p>
       <div class="stack" id="bList" style="gap:0"></div>
     </div>
-    <details class="card"><summary><b>Your name on the board</b></summary>
+    <details class="card"><summary><b>Privacy and your name on the board</b></summary>
       <div class="stack small" style="margin-top:10px">
         <label class="field">Nickname (optional)<input id="bNick" maxlength="24" autocomplete="off"></label>
+        <label class="check"><input type="checkbox" id="bJoin"> Show me on the board</label>
         <label class="check"><input type="checkbox" id="bHide"> Show me as "Anonymous"</label>
+        <label class="check"><input type="checkbox" id="bHideRank"> Hide my rank from me (points only)</label>
+        <p class="muted" style="margin:0">Turning off "Show me on the board" takes you off it straight away. New members start private.</p>
         <p class="muted" style="margin:0">Only your board name and points are shared. Your sleep, stress and health numbers never are.</p>
       </div>
     </details>

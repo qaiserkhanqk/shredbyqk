@@ -1,3 +1,4 @@
+import { gapText } from './boardstate.js';
 import { visibleTests } from './fitnessage.js';
 // Weekly health score for the leaderboard (0–100). Fair across ages and fitness levels: Fitness Age is scored
 // against your own age, recovery against your own baseline, and most points come from showing up and logging.
@@ -130,15 +131,7 @@ export function monthTotals(rows = [], month, { asOf } = {}) {
 }
 
 /** The line under your score: how far the next place is, or how far ahead you are. rows from the board, ranked. */
-export function gapLine(rows = [], { unit = 'points', perDay = 9 } = {}) {
-  const me = rows.find(r => r.me); if (!me) return null;
-  const above = rows.filter(r => r.rank < me.rank).sort((a, b) => b.rank - a.rank)[0];
-  if (!above) {
-    const next = rows.filter(r => r.rank > me.rank).sort((a, b) => a.rank - b.rank)[0];
-    return next ? `You're #1. ${next.name} is ${me.score - next.score} ${unit} behind you. Keep it.` : "You're #1. Keep it.";
-  }
-  const gap = above.score - me.score + 1, days = Math.max(1, Math.ceil(gap / perDay));
-  return `${gap} ${unit} to pass #${above.rank}. ${days === 1 ? 'One training day' : `${days} training days`} gets you there.`;
-}
-/** Points one training day is worth this week (training is 35 points over the planned days). */
+// Gap wording moved to js/boardstate.js gapText (15 Dec 2026, brief §3): facts only, no "one training day gets you there".
+export function gapLine(rows = [], { unit = 'points' } = {}) { return gapText(rows, { unit }); }
+/** Points one training day is worth this week (training is 30 points over the planned days). */
 export const pointsPerDay = S => Math.round(MAX.train / target(S));

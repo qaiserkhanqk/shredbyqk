@@ -171,7 +171,7 @@ const SHELL = [
   'js/barrier.js',
   'js/barrier-ui.js',
   'js/todaycard.js',
-  'js/evidence.js', 'js/wins.js', 'js/homecard.js', 'js/periods.js', 'js/scoresync.js', 'js/season.js',
+  'js/evidence.js', 'js/wins.js', 'js/homecard.js', 'js/periods.js', 'js/scoresync.js', 'js/season.js', 'js/boardstate.js',
   'js/combine/dropjump.js',
   'js/learn.js',
   'js/learn-ui.js',

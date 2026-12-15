@@ -57,7 +57,7 @@ export function homeSummary(ctx = {}) {
   // for THIS period, labelled with their time when older than a few hours.
   const wk = weekOf(now, tz), mo = season === 'calendar' ? monthOf(now, tz) : legacyMonthOf(now, tz);
   const standings = prefs.hideCompetition ? { hidden: true } : {
-    private: !connected || !!S.profile?.boardHidden && !!prefs.hideRank,
+    private: !connected || S.profile?.boardJoin === false || !!prefs.hideRank, // brief §3: private by default, rank can be hidden
     week: { points: week?.score ?? null, ...standing(S.board?.week, wk.id, now), period: wk.id, label: 'This week' },
     month: { ...standing(S.board?.month, mo.id, now), period: mo.id, label: 'This month' },
   };

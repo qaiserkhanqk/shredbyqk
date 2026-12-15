@@ -5,6 +5,7 @@
 // scores, app opens, and food totals with dish names (no photos). Never video.
 // The fetch function is injected, so this is unit tested without a network.
 
+import { boardPrivacy } from './boardstate.js';
 import { foodDayRows, foodWeekSummary, placeRows } from './foodsync.js';
 import { careSummary } from './dash.js';
 import { weekScore, weekStart, weekKey } from './leaderboard.js';
@@ -92,6 +93,15 @@ export class Cloud {
   saveLabTest(athleteId, summary) { return this.req('/rest/v1/lab_tests', { method: 'POST', body: { coach_id: this.uid, athlete_id: athleteId, at: new Date(summary.at || Date.now()).toISOString(), preset: summary.preset, cameras: summary.cameras || 2, summary }, headers: { Prefer: 'return=minimal' } }); }
   /** Leaderboard: this week's (or, with months = 1, this month's) top 50 plus my own row. */
   leaderboard(week, months = 0) { return this.req('/rest/v1/rpc/leaderboard', { method: 'POST', body: { wk: week, months } }); }
+  // Board v2 (supabase/migrations/20261215_board_privacy.sql): rows carry the period they were computed for. Servers
+  // without it answer 404; the caller then falls back to leaderboard(). Replies for another period are refused.
+  async boardFor(periodId, week, months) {
+    try {
+      const rows = await this.req('/rest/v1/rpc/leaderboard_v2', { method: 'POST', body: { period_id: periodId, page: 0, page_size: 50 } });
+      if (rows.some(r => r.period !== periodId)) throw Object.assign(new Error('board reply for another period'), { status: 409 });
+      return rows;
+    } catch (e) { if (e.status === 409) throw e; return this.leaderboard(week, months); }
+  }
   prizes() { return this.req('/rest/v1/rpc/my_prizes', { method: 'POST', body: {} }); }
   myRewards() { return this.req(`/rest/v1/rewards?client_id=eq.${this.uid}&select=month,place,prize,given_at&order=month.desc`); }
   /* ---- chat with QK (Muhammad, QK's AI assistant, answers straight away; QK reads everything) ---- */
@@ -214,7 +224,11 @@ export async function pushAll(cloud, S, mark = {}) {
   // Leaderboard: this week's and last week's score (last week settles on Monday), nickname, last training day.
   try {
     const now = Date.now(), lastT = Math.max(0, ...(S.sessions || []).filter(s => !s.demo).map(s => s.at), ...(S.classes || []).map(c => c.at));
-    await cloud.updateMe({ nickname: S.profile?.nickname || null, board_hidden: !!S.profile?.boardHidden, last_train: lastT ? new Date(lastT).toISOString().slice(0, 10) : null });
+    // Board privacy (brief §3): a member who has not joined is sent as hidden too, so an older server without the
+    // board_opt_in column (supabase/migrations/20261215_board_privacy.sql) still never shows them by name.
+    const joined = boardPrivacy(S).joined;
+    const me = { nickname: S.profile?.nickname || null, board_hidden: !!S.profile?.boardHidden || !joined, last_train: lastT ? new Date(lastT).toISOString().slice(0, 10) : null };
+    try { await cloud.updateMe({ ...me, board_opt_in: joined }); } catch (e) { if (!/board_opt_in/i.test(e.message || '')) throw e; await cloud.updateMe(me); }
     // Open weeks that changed, including corrections down to 0, with rule versions and a revision (js/scoresync.js,
     // brief §5.4, 15 Dec 2026). Closed months are never changed from here: differences wait for the coach's review.
     freezeTarget(S, now);

@@ -12,7 +12,9 @@ const D = 864e5;
 let X; // { state, cloud, toast }
 let board = { range: 'month', scores: [], rewards: [] };
 let unticked = new Set(); // clients the coach unticked from the current list
-const monthKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+// The board month (Thursday rule, same as the server leaderboard()), NOT the calendar month: on 1-3 January the
+// December board is still the one being decided, and its awards must be filed under December (brief §3, 15 Dec 2026).
+const monthKey = (t = Date.now()) => monthOfWeek(t);
 const medal = r => (r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : `#${r}`);
 
 export function initCoachExtra(x) {

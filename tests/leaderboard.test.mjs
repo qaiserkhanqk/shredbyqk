@@ -56,8 +56,10 @@ const mt = monthTotals([
 ], '2026-11', { asOf: '2026-11-23' });
 check('month: average a week from their first week, so a mid-month joiner can win', mt.map(r => `${r.client_id}${r.score}`).join() === 'late70,steady60,quit23', JSON.stringify(mt));
 const board = [{ rank: 1, name: 'Sara A.', score: 80 }, { rank: 2, name: 'Omar', score: 71 }, { rank: 3, name: 'Ali K.', score: 65, me: true }];
-check('gap: how far to the next place, in training days', gapLine(board, { perDay: 9 }) === '7 points to pass #2. One training day gets you there.', gapLine(board, { perDay: 9 }));
-check('gap: #1 sees their lead', /You're #1\. Omar is 9 points behind you/.test(gapLine([{ rank: 1, name: 'Sara', score: 80, me: true }, { rank: 2, name: 'Omar', score: 71 }])));
+// 15 Dec 2026 (brief §3): deliberate wording change. The gap is a fact, not a promise ("one training day gets you
+// there" ignored that others train too), and #1 no longer names the person behind them.
+check('gap: how far to the next place, no promise', /^6 points behind #2\.$/.test(gapLine(board)), gapLine(board));
+check('gap: #1 is told plainly', gapLine([{ rank: 1, name: 'Sara', score: 80, me: true }, { rank: 2, name: 'Omar', score: 71 }]) === "You're #1 right now.");
 check('gap: one training day is worth 30 ÷ planned days', pointsPerDay({ plan: { days: [1, 2, 3, 4, 5] } }) === 6 && pointsPerDay({}) === 8);
 // Food and steps
 const noFood = weekScore({ ...full, food: { log: [], steps: full.food.steps } }, WS, NOW);
