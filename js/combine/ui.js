@@ -25,6 +25,15 @@ export const combineView = m => m === 'c_slHop' ? null : m === 'c_dj_front' || m
 export const combineSecs = m => DJ_MODES.includes(m) ? DJ_VIEWS[viewOfMode(m)].secs : m === 'c_cmj' || m === 'c_slHop' || m === 'c_nordic' ? 15 : 12;
 export const combineIntro = (m, opts = {}) => DJ_INTRO[m]?.(opts?.side) || null;
 // Sprints, deliveries and punches cross the frame, so a partly visible body is expected there.
+/** Share of a check's frame rate below which its faults aren't flagged (our judgement: 3/4 keeps 60 fps uploads for the
+ *  checks that ask 60, and refuses phone-speed 30 fps video). */
+export const FPS_SHARE = 0.75;
+/** The reason a movement check refuses a video filmed too slowly for it, or null when the frame rate will do. */
+export function checkFpsRefusal(id, fps) {
+  const need = SCREENS[id]?.minFps;
+  if (!need || !fps || fps >= need * FPS_SHARE) return null;
+  return `This video is ${Math.round(fps)} frames a second. ${SCREENS[id].name} needs slow motion (${need} or more) to see the movement properly. Film it with Record in the Shred app, which switches to slow motion by itself, or upload a slow-motion video.`;
+}
 export const combineMoving = m => ['c_fly10', 'c_s505', 'c_chk_bowlSide', 'c_chk_sprint', 'c_chk_punch', 'c_chk_lunge', 'c_chk_kick', 'c_chk_mmaKick', 'c_chk_splitStep'].includes(m);
 /** Cone taps a test needs on the video before timing starts. */
 export const gatesFor = m => m === 'c_fly10' ? ['Tap the FIRST cone', 'Now tap the SECOND cone (10 m further)'] : m === 'c_s505' ? ['Tap the 5-metre cone line'] : [];
@@ -497,6 +506,11 @@ export function finishCombine(mode, frames, q, opts = {}) {
   if (mode.startsWith('c_chk_')) {
     const id = mode.slice(6), res = ANALYSE[id](frames, { heightCm: H.S.profile?.heightCm, sex: c.sex, arm: opts.arm });
     if (!res.ok) return fail(res.issues[0]);
+    // These checks time and angle a fast movement at its peak: well below the frame rate the check needs, the peak falls
+    // between frames and the faults are guesses (a 30 fps clip of a national badminton champion flagged 4 faults,
+    // 15 Dec 2026). Refuse instead of flagging. The iPhone app films in slow motion by itself, so this is for uploads.
+    const slow = checkFpsRefusal(id, res.fps);
+    if (slow) return fail(slow);
     c.checks[id] = { at: Date.now(), fps: res.fps, metrics: res.metrics, notes: res.notes,
       faults: res.faults.map(({ id: fid, title, basis, severity, why, muscles, ex, cue, value, unit, threshold }) => ({ id: fid, title, basis, severity, why, muscles, ex, cue, value, unit, threshold })) };
     H.persist(); renderCombine();

@@ -6,6 +6,7 @@ import { CAPACITIES, crossCheck, bodyReport, bodyDraft, bodyKeyNumbers, gymLab, 
 import * as P from '../js/perflab.js';
 import { BANNED, RETEST } from '../js/perflab-rules.js';
 import { LIB } from '../js/library.js';
+import { checkFpsRefusal, FPS_SHARE } from '../js/combine/ui.js';
 
 let fails = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || !extra ? '' : ' :: ' + extra}`); if (!ok) fails++; };
@@ -187,7 +188,13 @@ const fastBowler = { ...base, results: { cmj: { value: 28 }, slHop: { L: 30, R: 
   const g = gymLab(fastBowler.checks, fastBowler);
   check('programme: technique-only fault adds no exercises', !g.bowlSide.faults.some(f => f.id === 'sideBend'));
   check('programme: confirmed fault keeps its exercises', g.bowlSide.faults.some(f => f.id === 'frontKneeCollapse'));
-  check('programme: untested fault keeps its exercises', gymLab(fastBowler.checks, { ...fastBowler, results: {} }).bowlSide.faults.length === 2);
+  // Frame rate: a phone-speed clip is refused, not flagged (30 fps badminton final flagged 4 faults, 15 Dec 2026).
+  check('fps: 30 fps split-step refused, says slow motion', /needs slow motion \(60 or more\)/.test(checkFpsRefusal('splitStep', 30) || ''));
+  check('fps: 60 fps split-step accepted', checkFpsRefusal('splitStep', 60) === null && checkFpsRefusal('splitStep', 59) === null);
+  check('fps: 60 fps kick refused (needs 120), 240 fps accepted', !!checkFpsRefusal('kick', 60) && checkFpsRefusal('kick', 240) === null);
+  check('fps: unknown frame rate is not refused', checkFpsRefusal('kick', 0) === null && FPS_SHARE === 0.75);
+  check('fps: refusal text passes the banned-word list', !BANNED.test(checkFpsRefusal('bowlSide', 30)));
+  check('programme: untested fault waits for the test (no gym work yet)', gymLab(fastBowler.checks, { ...fastBowler, results: {} }).bowlSide.faults.length === 0);
 }
 {
   const empty = bodyReport({ ...base, results: {}, checks: {} }, { now: NOW });

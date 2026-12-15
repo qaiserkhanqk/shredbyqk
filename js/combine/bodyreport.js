@@ -139,14 +139,16 @@ export function bodyReport(c, { now = Date.now() } = {}) {
 function dedupeEx(ex) { const seen = new Set(); return ex.filter(([id]) => !seen.has(id) && seen.add(id)); }
 
 /**
- * The movement checks with technique-only faults taken out, for the weekly programme (combine.js programFocus via
- * screens.js topFixes). A fault whose matching tests are all normal is coaching, not gym work, so it adds no exercises.
- * Faults with no capacity (drop-jump screen) or no test yet keep their correctives, as before.
+ * The movement checks cut to confirmed body weaknesses, for the weekly programme (combine.js programFocus via
+ * screens.js topFixes). A fault whose matching tests are all normal is coaching, not gym work; a fault with no test yet
+ * waits for the test (the card says which). Faults with no capacity (drop-jump screen) keep their correctives.
  */
 export function gymLab(lab, c) {
   return Object.fromEntries(Object.entries(lab || {}).map(([id, r]) => [id, { ...r, faults: (r?.faults || []).filter(f => {
     const cap = f.capacity || FAULTS[f.id]?.capacity;
-    return !cap || crossCheck({ capacity: cap }, c).verdict !== 'technique';
+    // Gym work only for a fault the athlete's own tests back up ("confirmed"). Technique goes to the coach; a fault
+    // with no test yet asks for the test first (the brief: fault + no test = suggest the test).
+    return !cap || crossCheck({ capacity: cap }, c).verdict === 'confirmed';
   }) }]));
 }
 

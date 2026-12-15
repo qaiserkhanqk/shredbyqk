@@ -1267,7 +1267,11 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
       if (why === 'cancelled') return;
       if (why === 'camera-denied') { toast('Camera blocked. Allow camera access for Shred in the iPhone Settings, then try again.'); return; }
       console.warn('[fastcam] native recording failed, using the web camera', err);
+      toast(`Slow-motion camera didn't open (${why.slice(0, 80)}). Using the normal camera.`);
     }
+  } else if (source === 'camera' && fastMode(mode, auto) && globalThis.Capacitor?.isNativePlatform?.()) {
+    // In the iPhone app a fast test should always film in slow motion: say so when the native camera isn't there.
+    toast('Slow-motion camera not found in this build. Using the normal camera.');
   }
   await poseMod();
   keepAwake(true);
