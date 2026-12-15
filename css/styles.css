@@ -2667,3 +2667,5 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 
 /* "What got in the way?" answers (launch brief §09): full-size touch targets. */
 #barrierCard .mchip { min-height: 44px; }
+/* iPhone app: the app films and picks videos at real speed itself, so the "slowed down?" questions are not needed. */
+.native-fast .slow-pick { display: none !important; }

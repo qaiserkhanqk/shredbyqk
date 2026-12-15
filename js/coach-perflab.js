@@ -8,6 +8,7 @@ import { perfCloud } from './perflab-cloud.js';
 import { LIB } from './library.js';
 import { BANNED } from './perflab-rules.js';
 import { moveFlag } from './move-contract.js';
+import { bodyReportHTML } from './combine/bodyreport.js';
 
 /* ---------- Manual review of a retake (13 Dec 2026 review) ---------- */
 // A test whose rows were unusable (nothing tracked, key moment missing) gets a "retake" draft that Approve & send
@@ -152,6 +153,7 @@ const pm = (r, k) => { const x = r.deep?.reliability?.[k]; return x?.sd != null 
 
 function reportView(r) {
   if (!r) return '';
+  if (r.weaknesses) return `<details class="card stack" id="pfReport" open><summary><b>Full report</b> <span class="muted small">Whole-body report · phone tests and movement checks</span></summary>${bodyReportHTML(r, esc, id => LIB[id]?.name || id)}</details>`;
   return `<details class="card stack" id="pfReport" open><summary><b>Full report</b> <span class="muted small">${esc(r.engine)} · ${esc(r.presetName)}</span></summary>
     ${deepHead(r)}
     <div class="lab-row head"><span>Measurement</span><span>Min</span><span>Max</span><span>${esc(r.key?.label || 'Range')}</span></div>

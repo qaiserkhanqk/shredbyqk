@@ -15,7 +15,7 @@ import { ageNow } from './aigate.js';
 import { indexAtKneeBend } from './lab3d.js';
 
 export const PERF_KEY = 'shred_perflab_v1';
-export const PRESETS = { squat: 'Squat', sprint: 'Sprint', bowling: 'Fast bowling', kick: 'Kick', other: 'Other movement' };
+export const PRESETS = { squat: 'Squat', sprint: 'Sprint', bowling: 'Fast bowling', kick: 'Kick', body: 'Whole-body report', other: 'Other movement' };
 export const CONSENT_VERSION = 1;
 export const ADULT_CONSENT = 'Your side-on video is sent to the app’s server, turned into joint-angle estimates and deleted straight away. Your coach sees the full report first and sends you a short plan. These are coaching and screening estimates, not a medical test.';
 export const PARENT_CONSENT = 'Under 18: a parent or guardian must agree before any video is sent. The video is deleted after reading; the numbers go to the club coach only.';
@@ -319,6 +319,22 @@ export function addTest(db, { athleteId, by, result, preset = 'squat', arm = 'R'
   const gate = uploadGate(a, now); if (!gate.ok) throw new Error('Consent is needed before a test can be sent.');
   const report = buildReport(result, { preset, arm });
   const test = { id: newId('t'), clubId: a.clubId, athleteId, recordedBy: by, at: now, preset, engine: report.engine, keyNumbers: keyNumbers(report), report, draft: draftFor(report, { lib, now }), status: 'review', ...(report.sample ? { sample: true } : {}) };
+  return { db: { ...db, tests: [...db.tests, test] }, test };
+}
+
+/**
+ * Save a whole-body report (js/combine/bodyreport.js: bodyReport + bodyDraft) for coach review, preset 'body'.
+ * No video leaves the phone for this, so adults need no upload consent; under-18s still need the parent's or guardian's
+ * agreement before anything goes to a coach (Performance Lab rule for minors). Nothing reaches the athlete until approve().
+ */
+export function addBodyReport(db, { athleteId, by, report, draft, keyNumbers: keys = [], now = Date.now() }) {
+  const a = db.athletes.find(x => x.id === athleteId); if (!a) throw new Error('Athlete not found.');
+  if (!(a.userId === by || isStaff(db, by, a.clubId))) throw new Error('Only the athlete or their club staff can add a report.');
+  const age = ageOf(a, now);
+  if (age == null) throw new Error('The athlete\'s age is needed first.');
+  if (age < 18 && !(a.parentConsentAt > 0)) throw new Error('Under 18: a parent or guardian must agree first.');
+  if (!report || !draft) throw new Error('Nothing to send yet.');
+  const test = { id: newId('t'), clubId: a.clubId, athleteId, recordedBy: by, at: now, preset: 'body', engine: 'Phone tests and movement checks', keyNumbers: keys, report, draft: structuredClone(draft), status: 'review' };
   return { db: { ...db, tests: [...db.tests, test] }, test };
 }
 

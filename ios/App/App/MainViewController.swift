@@ -14,5 +14,6 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(RestActivityPlugin())
         bridge?.registerPluginInstance(ARBodyLivePlugin())
         bridge?.registerPluginInstance(TwoPhonePlugin())
+        bridge?.registerPluginInstance(FastCameraPlugin())
     }
 }
