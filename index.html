@@ -42,7 +42,24 @@
     </div>
     <!-- Daily name of Allah (js/dailyname.js, renderFaithCard in js/app.js): first card on Home, never folded (QK, 2026-12-11). -->
     <div class="card faith-card" id="faithCard" hidden></div>
-    <!-- Cycle on the front of Home for women who switched tracking on (QK, 13 Dec 2026: five tabs for everyone, Cycle
+    <details class="fold" id="qkHelp"><summary>Get help now</summary>
+      <p>If you are in immediate danger, call local emergency services. Do not wait for a coach reply.</p>
+      <p id="qkHelpLine"></p><p id="qkHelpUr" dir="rtl" lang="ur"></p></details>
+    <!-- Score card (Home, daily wins and leaderboard brief §2, 15 Dec 2026): always shown, straight under the greeting, the
+         daily name card (QK's rule: first card on Home) and Get help now. Summary: score ring, today's wins, this week's
+         points and ranks; details one tap away (js/homecard.js, js/scoreview.js renderScoreCard). Never hidden for lack
+         of data. -->
+    <section class="card stack" id="scoreCard" aria-label="Your progress"></section>
+    <!-- Quick-start card (js/quickstart-ui.js): today's choice, Why this?, Change, Undo. -->
+    <div class="card stack" id="qkToday" hidden></div>
+    <div id="guideSlot"></div>
+     <!-- Today card (QK, 2026-12-12): one sentence and one button that say what to do now (js/todaycard.js). On a
+          training or rest day the button is Home's Start button (#hwStart), moved up here from the training line. -->
+     <div class="card stack today-card" id="todayCard" hidden><span class="tc-done small" id="tcDone" role="status" hidden></span><span class="eyebrow" id="tcEyebrow"></span><b id="tcLine"></b>
+       <button type="button" class="cta hw-start" id="hwStart" hidden>Start today's workout</button>
+       <button type="button" class="cta hw-start" id="tcBtn" hidden></button></div>
+       <button type="button" class="linkbtn" id="tcChange" hidden>Change today's session</button>
+    <!-- Cycle on the front of Home (moved under the Today card, 15 Dec 2026: optional cards come after the score card and the one next action) for women who switched tracking on (QK, 13 Dec 2026: five tabs for everyone, Cycle
          here instead of a sixth tab). The line comes from the encrypted record via js/cycle/ui.js homeSummary(); nothing
          about her cycle is stored in the main app data. "Hide details" keeps only "Your cycle" on screen. -->
     <div class="card stack home-cycle" id="homeCycle" hidden>
@@ -50,25 +67,12 @@
       <button type="button" class="cta" id="hcAct" hidden></button>
       <button type="button" class="linkbtn small" id="hcHide">Hide details on Home</button>
     </div>
-    <details class="fold" id="qkHelp"><summary>Get help now</summary>
-      <p>If you are in immediate danger, call local emergency services. Do not wait for a coach reply.</p>
-      <p id="qkHelpLine"></p><p id="qkHelpUr" dir="rtl" lang="ur"></p></details>
-    <!-- Quick-start card (js/quickstart-ui.js): today's choice, Why this?, Change, Undo. -->
-    <div class="card stack" id="qkToday" hidden></div>
-    <div id="guideSlot"></div>
-     <!-- Today card (QK, 2026-12-12): one sentence and one button that say what to do now (js/todaycard.js). On a
-          training or rest day the button is Home's Start button (#hwStart), moved up here from the training line. -->
-     <div class="card stack today-card" id="todayCard" hidden><span class="eyebrow" id="tcEyebrow"></span><b id="tcLine"></b>
-       <button type="button" class="cta hw-start" id="hwStart" hidden>Start today's workout</button>
-       <button type="button" class="cta hw-start" id="tcBtn" hidden></button></div>
-       <button type="button" class="linkbtn" id="tcChange" hidden>Change today's session</button>
     <!-- Muhammad's first-day tour (guideCard in js/app.js), first under the greeting until it's finished (UX sweep #26). -->
      <div class="card stack later-q" id="laterQ" hidden></div>
     <!-- A-to-Z #4 (2026-12-06): first open of a new week, last week in 3 numbers and one thing for this week (showWeekMoment). -->
     <div class="card stack" id="weekMoment" hidden></div>
     <!-- Ramadan worship pinned from Mind (js/ramadanworship.js, renderRamadanHome in js/app.js): empty unless the person pins a card. -->
     <div class="card stack rh-card" id="ramadanHome" hidden></div>
-    <div class="card stack" id="scoreCard"></div>
     <div class="card stack" id="readyCard">
       <div class="ready-q"><span class="eyebrow">How do you feel today?</span><button type="button" class="linkbtn" id="readyChange" hidden>Change</button></div>
       <div class="feel" role="group" aria-label="How do you feel today?">
@@ -409,7 +413,7 @@
 
   <!-- LEADERBOARD -->
   <section class="screen" id="board">
-    <button type="button" class="back" data-tabgo="progress">‹ Progress</button>
+    <button type="button" class="back" data-back="progress">‹ Progress</button>
     <div class="page-head"><div><span class="eyebrow">Leaderboard</span><h1 class="display h1">Who's healthiest this week?</h1></div></div>
     <p class="muted" style="margin:0">Points for training, your Fitness Age compared with your own age, recovery, sleep and stress. Fair at any age: you're compared with yourself, and showing up earns the most.</p>
     <div class="card stack" id="bMine"></div>

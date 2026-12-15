@@ -9,6 +9,9 @@ let range = 'month'; // the prize board; points never drop to zero on a Monday
 const LABEL = { train: 'Training', food: 'Food plan', steps: 'Steps', fitness: 'Fitness Age', recovery: 'Recovery', sleep: 'Sleep', mind: 'Stress & mind' };
 const medal = r => (r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : `#${r}`);
 
+/** Open on a given tab (Home's score card: "This week" or "This month" opens that tab). */
+export function setRange(r) { if (r === 'week' || r === 'month') range = r; }
+
 export function initBoard(c) {
   ctx = c;
   document.addEventListener('click', e => {

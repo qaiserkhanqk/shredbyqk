@@ -8,6 +8,7 @@
 import { foodDayRows, foodWeekSummary, placeRows } from './foodsync.js';
 import { careSummary } from './dash.js';
 import { weekScore, weekStart, weekKey } from './leaderboard.js';
+import { planUploads, markSent, freezeTarget } from './scoresync.js';
 import { allWeights, daysToCheckin, checkinDue } from './adapt.js';
 import { notifyLevel, sleepBaseline } from './signals.js';
 import { ageNow } from './aigate.js';
@@ -214,8 +215,19 @@ export async function pushAll(cloud, S, mark = {}) {
   try {
     const now = Date.now(), lastT = Math.max(0, ...(S.sessions || []).filter(s => !s.demo).map(s => s.at), ...(S.classes || []).map(c => c.at));
     await cloud.updateMe({ nickname: S.profile?.nickname || null, board_hidden: !!S.profile?.boardHidden, last_train: lastT ? new Date(lastT).toISOString().slice(0, 10) : null });
-    const rows = [weekStart(now), weekStart(now) - 7 * 864e5].map(ws => { const r = weekScore(S, ws, now); return { client_id: uid, week: weekKey(ws), score: r.score, parts: r.parts, updated_at: new Date().toISOString() }; });
-    await cloud.upsert('scores', rows.filter(r => r.score > 0).map(r => ({ ...r, parts: coachParts(r.parts) })), 'client_id,week');
+    // Open weeks that changed, including corrections down to 0, with rule versions and a revision (js/scoresync.js,
+    // brief §5.4, 15 Dec 2026). Closed months are never changed from here: differences wait for the coach's review.
+    freezeTarget(S, now);
+    S.cloud ||= {};
+    const plan = planUploads(S, { now, uid, sent: S.cloud.sentScores || {} });
+    if (plan.corrections.length) S.scoreCorrections = [...(S.scoreCorrections || []), ...plan.corrections.map(c => ({ ...c, at: now }))].slice(-20);
+    if (plan.rows.length) {
+      const send = plan.rows.map(r => ({ ...r, parts: coachParts(r.parts) }));
+      // Servers without the 15 Dec 2026 migration don't have the version columns: send the old shape (still corrects to 0).
+      try { await cloud.upsert('scores', send, 'client_id,week'); }
+      catch (e) { if (!/column|rules_version|evidence_version|rev\b/i.test(e.message || '')) throw e; await cloud.upsert('scores', send.map(({ rules_version, evidence_version, rev, ...r }) => r), 'client_id,week'); }
+      S.cloud.sentScores = markSent(S.cloud.sentScores, plan.rows);
+    }
     const reps = Object.values(S.reports || {}).sort((a, b) => (a.week < b.week ? -1 : 1));
     if (reps.length) await cloud.updateMe({ week_report: coachWeek(reps[reps.length - 1]), lifetime_kg: Math.round(S.totals?.kg || 0) });
   } catch (e) { console.warn('leaderboard sync skipped:', e.message); }

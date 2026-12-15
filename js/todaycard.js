@@ -7,7 +7,17 @@
 // ctx = { step: {kind, eyebrow, title, sub}, hour, feelAnswered, weighDue, mealsToday, minutes, name }
 // Returns { eyebrow, line, cta, act } where act is one of:
 //   'start' (Home's Start button does it) | 'rehab' | 'feel' | 'weigh' | 'food' | 'calm' | 'week'
+// Completion is recognised on its own line (brief §3, 15 Dec 2026): the next action changes through the day (the morning
+// question, a meal, winding down) but "today's session is done" stays visible until midnight. A hold or a workout in
+// progress is never "done". ctx.trainedToday covers a session logged on a rest day.
+export const DONE_LINE = 'Today\'s session is done. Nice work.';
 export function pick(ctx = {}) {
+  const c = pickAction(ctx), s = ctx.step || {}, kind = String(s.kind || '');
+  const done = ['reviewDay', 'done'].includes(kind) || (kind === 'calm' && s.eyebrow === 'Done for today') || !!ctx.trainedToday;
+  if (!done || ['hold', 'continue'].includes(kind) || c.act === 'week') return c;
+  return { ...c, done: DONE_LINE };
+}
+function pickAction(ctx = {}) {
   const s = ctx.step || {}, kind = String(s.kind || ''), hour = ctx.hour ?? 12;
   // A safety hold (illness, urgent bloods; js/today.js) beats everything, a half-finished workout included: rest or
   // calm only, never Start or Continue (ChatGPT review 02B, 2026-12-12).

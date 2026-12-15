@@ -33,7 +33,8 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       shown: v('#todayCard'), eyebrow: q('#tcEyebrow').textContent, line: q('#tcLine').textContent,
       start: v('#hwStart') ? q('#hwStart').textContent : null, other: v('#tcBtn') ? q('#tcBtn').textContent : null,
       afterFaith: !!(q('#faithCard').compareDocumentPosition(q('#todayCard')) & 4),
-      beforeScores: !!(q('#todayCard').compareDocumentPosition(q('#scoreCard')) & 4),
+      // 15 Dec 2026 (brief §2): the score card moved above the Today card; the Today card now follows it directly.
+      afterScores: !!(q('#scoreCard').compareDocumentPosition(q('#todayCard')) & 4),
     };
   });
   const screenOn = p => p.evaluate(() => document.querySelector('.screen.on')?.id);
@@ -45,7 +46,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await p.evaluate(() => { const d = document.querySelector('#obMoreWrap'); if (d) d.open = true; }); /* 15 Dec 2026: days and week fold behind "Your week" */ for (let i = 0; i < 7 && await p.$('#obDays [data-day][aria-pressed=false]'); i++) await p.click('#obDays [data-day][aria-pressed=false]');
       await p.click('#obDone'); await p.waitForTimeout(900);
       const t = await card(p);
-      check('training day: the Today card sits under the faith card and above the scores', t.shown && t.afterFaith && t.beforeScores, JSON.stringify(t));
+      check('training day: the Today card sits under the faith card and the score card', t.shown && t.afterFaith && t.afterScores, JSON.stringify(t));
       check('…its one button is Start, even in the morning', /^Start (today's|optional) workout$/.test(t.start || '') && !t.other, JSON.stringify(t));
       check('…and the sentence names the session and its length', /about \d+ min\.$/.test(t.line), t.line);
       await p.click('#hwStart'); await p.waitForTimeout(700);
