@@ -13,7 +13,8 @@
 import { moveFlag, setMoveFlag } from './move-contract.js';
 export { moveFlag, setMoveFlag };
 import { BONES, segmentLengths, fitRig, viewLabel } from './anatomy-rig.js';
-import { createRenderer, solvePose, cameraFor, facingDeg, highlightSegments, focusOf, measureProportions, slowFrames, lighterLod, saveLod, INSPECT, rangeArc, toScreen } from './skeleton3d.js';
+import { createRenderer, solvePose, cameraFor, facingDeg, highlightSegments, focusOf, measureProportions, slowFrames, lighterLod, saveLod, INSPECT, rangeArc, toScreen, parseGLB } from './skeleton3d.js';
+import { musclesFor, muscleNote, loadMuscles } from './muscles3d.js';
 
 export const UI_VERSION = 'move-ui-1';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -132,7 +133,7 @@ export function mountViewer(root, frames, opts = {}) {
     </div>
     <p class="mv-note">Illustrative skeleton fitted to the camera's points. It is not a scan of your bones.</p>`;
   // Anatomical 3D skeleton (js/skeleton3d.js) when the bones are loaded and WebGL2 works; otherwise the 2D drawing.
-  let cv = root.querySelector('.mv-canvas'), r3 = null, sol = null, pitch = 8, face = 0, prop = null, insp = null;
+  let cv = root.querySelector('.mv-canvas'), r3 = null, sol = null, pitch = 8, face = 0, prop = null, insp = null, musc = null;
   const solve = opts.solve || solvePose; // opts.solve: solveFromAngles for the Performance Lab's server estimate
   if (opts.skeleton) {
     const c3 = doc.createElement('canvas');
@@ -155,8 +156,17 @@ export function mountViewer(root, frames, opts = {}) {
         t.textContent = `${INSPECT[jn].name} range this set: ${Math.round(Math.min(insp.lo, insp.hi))}° to ${Math.round(Math.max(insp.lo, insp.hi))}° (180° is straight), from the rep counter's measurements. The arc shows that range; the skeleton shows this moment.`;
         root.querySelectorAll('.mv-controls')[1].after(t); insp.text = t;
       }
+      // Muscle overlay (opts.muscles: the library's list, main target first). Meshes load only when switched on.
+      const pick = opts.muscles?.length ? musclesFor(opts.muscles) : null;
+      if (pick?.groups.main.length) {
+        musc = { pick, on: false, loaded: false };
+        const btn = doc.createElement('button'); btn.type = 'button'; btn.dataset.act = 'muscles'; btn.setAttribute('aria-pressed', 'false'); btn.textContent = 'Show muscles';
+        root.querySelectorAll('.mv-controls')[1].appendChild(btn); musc.btn = btn;
+        const t = doc.createElement('p'); t.className = 'mv-muscles'; t.hidden = true; t.setAttribute('aria-live', 'polite'); t.textContent = muscleNote(pick);
+        root.querySelector('.mv-note').before(t); musc.text = t;
+      }
       root.querySelector('.mv-note').innerHTML = (opts.note ? esc(opts.note) : 'Anatomical skeleton turned to follow the camera’s points. Bone shapes are a reference model, not a scan of your bones.') + (prop ? ' ' + prop.note : '')
-        + ' <span class="mv-credit">Bones: BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (simplified).</span>';
+        + ' <span class="mv-credit">' + (musc ? 'Bones and muscles' : 'Bones') + ': BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (simplified).</span>';
     }
   }
   const ctx = r3 ? null : cv.getContext?.('2d'), lab = root.querySelector('.mv-label'), tm = root.querySelector('.mv-time'), sc = root.querySelector('[data-act="scrub"]'), playBtn = root.querySelector('[data-act="play"]');
@@ -168,7 +178,8 @@ export function mountViewer(root, frames, opts = {}) {
       const near = Math.abs(((yaw % 360) + 540) % 360 - 180) < 15; // within 15° of the recording camera
       text = opts.labelText || (near ? 'Recorded view' : 'Estimated view (one camera)');
       const cam = cameraFor({ yaw, pitch, zoom, aspect: cv.width / cv.height, target: focusOf(sol) });
-      r3.draw(sol, cam, { highlight: highlightSegments(opts.highlight), isolate: insp?.on ? INSPECT[insp.joint].segs(insp.side) : null });
+      r3.draw(sol, cam, { highlight: highlightSegments(opts.highlight), isolate: insp?.on ? INSPECT[insp.joint].segs(insp.side) : null,
+        muscles: musc?.on && musc.loaded ? { main: musc.pick.main, also: musc.pick.also } : null });
       if (insp) drawArc(insp, sol, cam);
     } else {
       const px = project(f.px, { yawDeg: yaw, zoom, w: cv.width, h: cv.height });
@@ -197,6 +208,7 @@ export function mountViewer(root, frames, opts = {}) {
     else if (b.dataset.speed) { clock.setSpeed(+b.dataset.speed); root.querySelectorAll('[data-speed]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.speed === clock.speed))); }
     else if (b.dataset.view) setView(b.dataset.view);
     else if (a === 'isolate' && insp) { insp.on = !insp.on; b.setAttribute('aria-pressed', String(insp.on)); insp.text.hidden = !insp.on; }
+    else if (a === 'muscles' && musc) { toggleMuscles(); return; }
     draw();
   });
   sc.addEventListener('input', () => { clock.pause(); clock.scrub(+sc.value / 1000); draw(); });
@@ -205,12 +217,25 @@ export function mountViewer(root, frames, opts = {}) {
   cv.addEventListener('wheel', e => { if (!r3) return; e.preventDefault(); zoom = Math.max(0.5, Math.min(3, zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); draw(); }, { passive: false });
   ['pointerup', 'pointerleave'].forEach(ev => cv.addEventListener(ev, () => { drag = null; }));
   root.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { clock.step(1); draw(); } else if (e.key === 'ArrowLeft') { clock.step(-1); draw(); } });
+  async function toggleMuscles() {
+    if (!musc.loaded) {
+      musc.btn.disabled = true; musc.btn.textContent = 'Loading muscles…';
+      try {
+        const glb = await (opts.loadMuscles || (lod => loadMuscles({ lod, parse: parseGLB })))(opts.skeleton?.lod || 'high');
+        if (!r3.addMuscles(glb)) throw new Error('no muscle meshes');
+        musc.loaded = true;
+      } catch { musc.btn.disabled = false; musc.btn.textContent = 'Show muscles'; musc.text.hidden = false; musc.text.textContent = 'The muscles could not load. The skeleton still works.'; return; }
+      musc.btn.disabled = false;
+    }
+    musc.on = !musc.on; musc.btn.setAttribute('aria-pressed', String(musc.on)); musc.btn.textContent = musc.on ? 'Hide muscles' : 'Show muscles';
+    musc.text.hidden = !musc.on; musc.text.textContent = muscleNote(musc.pick); draw();
+  }
   // 3D: the recording camera is yaw 0; front / side / rear are worked out from which way the body faces.
   const yaw3 = v => (v === 'front' ? face : v === 'side' ? face - 90 : face + 180);
   function setView(v) { view = v; yaw = r3 ? (v === recorded ? 0 : yaw3(v)) : yawFor(v); root.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.view === v))); draw(); }
   if (r3 && opts.startView) setView(opts.startView); else draw(); // startView: e.g. side-on for a server replay
   if (opts.autoplay && !opts.reduceMotion) start(); // reduced motion: the person presses Play
-  return { clock, setView, draw, get view() { return view; }, get is3d() { return !!r3; }, get proportions() { return prop; }, setOrbit(y, p) { yaw = y; if (p != null) pitch = p; draw(); }, destroy() { if (raf) doc.defaultView.cancelAnimationFrame(raf); root.innerHTML = ''; } };
+  return { clock, setView, draw, get view() { return view; }, get is3d() { return !!r3; }, get proportions() { return prop; }, get muscles() { return musc && { on: musc.on, loaded: musc.loaded, groups: musc.pick.groups }; }, setOrbit(y, p) { yaw = y; if (p != null) pitch = p; draw(); }, destroy() { if (raf) doc.defaultView.cancelAnimationFrame(raf); root.innerHTML = ''; } };
 }
 
 /* ------------------------------ Cards ------------------------------ */

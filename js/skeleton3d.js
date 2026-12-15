@@ -41,12 +41,14 @@ export function parseGLB(buf) {
   const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen)));
   const binStart = 20 + jsonLen + 8;
   const typed = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array };
-  const size = { SCALAR: 1, VEC3: 3 };
+  const size = { SCALAR: 1, VEC2: 2, VEC3: 3 };
   const read = i => { const a = json.accessors[i], v = json.bufferViews[a.bufferView]; return new typed[a.componentType](buf, binStart + (v.byteOffset || 0) + (a.byteOffset || 0), a.count * size[a.type]); };
   const segments = {};
   for (const n of json.nodes) {
     const p = json.meshes[n.mesh].primitives[0];
     segments[n.name] = { pos: read(p.attributes.POSITION), nrm: read(p.attributes.NORMAL), idx: read(p.indices) };
+    // muscles (tools/build-muscles.mjs): two segment slots and a blend weight per vertex, slot names in extras.segs
+    if (p.attributes._SEGS != null) Object.assign(segments[n.name], { slots: read(p.attributes._SEGS), wt: read(p.attributes._WEIGHT), segs: n.extras?.segs || [] });
   }
   return { segments, copyright: json.asset?.copyright || '' };
 }
@@ -325,6 +327,13 @@ void main(){
   float fog = clamp((length(uEye - vW) - 2.2) / 6.0, 0.0, 0.35);
   o = vec4(mix(c, uBg, fog), uAlpha);
 }`;
+// Muscles: each vertex follows up to two bones (slots into uM), blended near a joint so the muscle bends with it.
+const MVS = `#version 300 es
+in vec3 aPos; in vec3 aNrm; in vec2 aSeg; in float aW; uniform mat4 uM[3]; uniform mat4 uVP; out vec3 vN; out vec3 vW;
+void main(){ mat4 m = uM[int(aSeg.x + 0.5)] * aW + uM[int(aSeg.y + 0.5)] * (1.0 - aW);
+  vec4 w = m * vec4(aPos,1.0); vW = w.xyz; vN = mat3(m) * aNrm; gl_Position = uVP * w; }`;
+/** Muscle colours: main target, and the other muscles the exercise trains (drawn see-through so the bones still show). */
+export const MUSCLE_COLORS = Object.freeze({ main: [0.86, 0.3, 0.25], also: [0.9, 0.52, 0.45] });
 const GVS = `#version 300 es
 in vec2 aP; uniform mat4 uVP; uniform vec2 uC; out vec2 vP; void main(){ vP = aP; gl_Position = uVP * vec4(aP.x*2.2+uC.x, 0.0, aP.y*2.2+uC.y, 1.0); }`;
 const GFS = `#version 300 es
@@ -357,6 +366,7 @@ export function createRenderer(canvas, glb) {
   };
   const P = prog(VS, FS), G = prog(GVS, GFS);
   const U = n => gl.getUniformLocation(P, n), GU = n => gl.getUniformLocation(G, n);
+  let MP = null, MU = null; const muscles = {}; // built on first addMuscles, so the bones-only viewer costs nothing extra
   const meshes = {};
   for (const [name, m] of Object.entries(glb.segments)) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -371,9 +381,44 @@ export function createRenderer(canvas, glb) {
   const gb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, gb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const gl0 = gl.getAttribLocation(G, 'aP'); gl.enableVertexAttribArray(gl0); gl.vertexAttribPointer(gl0, 2, gl.FLOAT, false, 0, 0);
   gl.bindVertexArray(null);
+  const ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  function drawMuscles(sol, cam, show) { // main target solid, the rest see-through over the bones
+    gl.useProgram(MP); gl.uniformMatrix4fv(MU('uVP'), false, cam.vp); gl.uniform3fv(MU('uEye'), cam.eye);
+    gl.uniform3fv(MU('uTint'), COLORS.lime); gl.uniform1f(MU('uTintK'), 0); gl.uniform3fv(MU('uBg'), COLORS.bg);
+    const one = (name, base, alpha) => {
+      const m = muscles[name]; if (!m) return;
+      const mats = [0, 1, 2].map(i => sol.mats[m.segs[i]] || sol.mats[m.segs[0]] || ID);
+      if (!sol.mats[m.segs[0]]) return;
+      gl.uniformMatrix4fv(MU('uM'), false, new Float32Array([...mats[0], ...mats[1], ...mats[2]]));
+      gl.uniform3fv(MU('uBase'), base); gl.uniform1f(MU('uAlpha'), alpha);
+      gl.uniform1f(MU('uDim'), m.segs.some(s => sol.estimated.has(s)) ? 1 : 0);
+      gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
+    };
+    for (const n of show.main || []) one(n, MUSCLE_COLORS.main, 1);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    for (const n of show.also || []) one(n, MUSCLE_COLORS.also, 0.5);
+    gl.depthMask(true); gl.disable(gl.BLEND);
+  }
   return {
     gl,
-    draw(sol, cam, { highlight = [], isolate = null } = {}) { // isolate: segment names drawn solid, the rest ghosted
+    /** Add muscle meshes (parseGLB of muscles-<lod>.glb). */
+    addMuscles(mglb) {
+      if (!MP) { MP = prog(MVS, FS); const L = {}; MU = n => (n in L ? L[n] : (L[n] = gl.getUniformLocation(MP, n))); }
+      for (const [name, m] of Object.entries(mglb.segments)) {
+        if (!m.slots) continue;
+        const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+        for (const [attr, data, k] of [['aPos', m.pos, 3], ['aNrm', m.nrm, 3], ['aSeg', m.slots, 2], ['aW', m.wt, 1]]) {
+          const loc = gl.getAttribLocation(MP, attr), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, k, gl.FLOAT, false, 0, 0);
+        }
+        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
+        muscles[name] = { vao, n: m.idx.length, type: m.idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, segs: m.segs };
+      }
+      gl.bindVertexArray(null);
+      return Object.keys(muscles).length;
+    },
+    hasMuscles: () => Object.keys(muscles).length > 0,
+    draw(sol, cam, { highlight = [], isolate = null, muscles: show = null } = {}) { // isolate: segment names drawn solid, the rest ghosted; show: {main, also} muscle mesh names
       const w = canvas.width, h = canvas.height; gl.viewport(0, 0, w, h);
       gl.clearColor(...COLORS.bg, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       // ground glow and contact shadow
@@ -402,6 +447,7 @@ export function createRenderer(canvas, glb) {
         pass(all.filter(n => !solid.has(n)), 0.13);
         gl.depthMask(true); gl.disable(gl.BLEND);
       }
+      if (show && MP) drawMuscles(sol, cam, show);
       gl.bindVertexArray(null);
     },
   };

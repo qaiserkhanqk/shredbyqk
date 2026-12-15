@@ -26,6 +26,15 @@ Built on 15 Dec 2026 by `tools/build-skeleton.mjs` from BodyParts3D 4.0 (`partof
    (about 78,000, 2.2 MB) are the same bones, segments and joint centres, simplified further (every per-bone triangle
    cap × 0.45 and × 0.18, and no bone above 2,600). Phones with fewer cores or little memory load them
    (`js/skeleton3d.js` `pickLod`). Same licence and attribution.
+9. **Muscles (15 Dec 2026).** `muscles-high.glb`, `muscles-medium.glb` and `muscles-low.glb` hold 42 muscles on
+   each side (84 meshes) from the BodyParts3D 4.0 is-a set (`isa_BP3D_4.0_obj_99.zip`; only the 84 files listed in
+   `js/muscles3d.js` were taken, by byte-range requests, the rest of the archive was not downloaded). Same body, axes
+   and units as the bones, so no refitting. Vertices repeated along seams were joined, each muscle was simplified with
+   meshoptimizer (at most 1,100 / 600 / 330 triangles; target error 8 % / 20 % / 35 %; 562,336 → 91,140 / 50,330 /
+   27,662 triangles; 2.3 / 1.3 / 0.8 MB) and normals recomputed. Each vertex carries the two body segments it follows
+   and a blend weight (custom glTF attributes `_SEGS`, `_WEIGHT`; segment names in the node's `extras.segs`), worked
+   out from its distance to the nearest bone of each segment, so a muscle that crosses a joint bends with it. Shapes
+   are not otherwise changed. Same licence and attribution; loaded only when someone turns "Show muscles" on.
 
 Rebuild:
 
@@ -33,6 +42,14 @@ Rebuild:
 node tools/build-skeleton.mjs <folder of FJ*.obj> tools/skeleton-bones.tsv <meshoptimizer/index.js>
 node tools/build-skeleton.mjs <same three> models/skeleton 2600 medium 0.45
 node tools/build-skeleton.mjs <same three> models/skeleton 2600 low 0.18
+```
+
+Muscles (needs `skeleton.glb` and `manifest.json` in place; folder of the 84 FJ*.obj files named in `js/muscles3d.js`):
+
+```bash
+node tools/build-muscles.mjs <folder of FJ*.obj> <meshoptimizer/index.js> models/skeleton high
+node tools/build-muscles.mjs <same two> models/skeleton medium
+node tools/build-muscles.mjs <same two> models/skeleton low
 ```
 
 The full model rebuilt on 15 Dec 2026 matched the committed `skeleton.glb` byte for byte.

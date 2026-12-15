@@ -10,7 +10,7 @@
 .mv-canvas { display: block; inline-size: 100%; block-size: auto; touch-action: none; cursor: grab; }
 .mv-video { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; inline-size: 30%; border-radius: 8px; opacity: .9; }
 .mv-arc { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none; }
-.mv-inspect { margin: 0; font-size: 14px; color: var(--mv-text); }
+.mv-inspect, .mv-muscles { margin: 0; font-size: 14px; color: var(--mv-text); }
 .mv-label { position: absolute; inset-block-end: 6px; inset-inline-start: 10px; margin: 0; font-size: 13px; color: var(--mv-muted); }
 .mv-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .mv-viewer button, .mv-card button, .mv-table button {

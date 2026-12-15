@@ -37,7 +37,7 @@ Environment: macOS 27.2.1, Node v26.12.1, unit tests need
 | 23 | Anatomy brief: licence register and skeleton spec (docs/anatomy), lighter skeleton levels per device, measurement isolation guard | done: anatomy-isolation 31, skeleton3d 83 |
 | 24 | Performance Lab 3D replay for coaches behind `anatomyViewer` (off): the stored server angles (OpenSim) drive the anatomical skeleton; side-on start; labelled "Server 3D estimate"; unsent and hidden angles held and dimmed; no server call | done: perflab-replay-ui 11; screenshot skeleton-3d/perflab-replay.png (made-up sample angles) |
 | 25 | Joint inspection in the set replay (rehab and workouts) behind `anatomyViewer`: "Isolate knee/hip/elbow" ghosts the rest and draws the rep counter's measured range as an arc in the joint's bending plane | done: skeleton3d 88, move-ui 53; screenshot skeleton-3d/isolated-knee.png (made-up squat) |
-| 26 | Muscles-targeted overlay | not built: MyoSuite atlas doesn't sit on our bones without per-muscle fitting (docs/anatomy/asset-register.md); next source is BodyParts3D's IS-A muscles |
+| 26 | Muscles-targeted overlay behind `anatomyViewer`: BodyParts3D is-a muscles (42 per side, three detail levels, 0.8–2.3 MB, fetched only on "Show muscles"), skinned to two bones near joints; exercise → muscles from the library's own list | done: muscles3d 228, move-ui 58 (5 new), anatomy-isolation 31 |
 | 27 | Feature status for the anatomy work | docs/anatomy/feature-status.md; full unit suite, e2e, move-app, train-flow, a11y pass |
 
 ## Next exact command (if interrupted)

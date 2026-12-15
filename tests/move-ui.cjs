@@ -93,6 +93,25 @@ const BANNED = /\b(accurate|validated|diagnos\w*|treat(ment|s|ed)?|cure[sd]?)\b/
         await p3.locator('#viewer .mv-stage').screenshot({ path: path.join(ROOT, 'docs/validation/2026-12-15-movement/skeleton-3d/isolated-knee.png') });
         await iso.click();
         check('3D isolate: off again clears the arc and the text', (await arcPx()) === 0 && await p3.evaluate(() => document.querySelector('#viewer .mv-inspect').hidden));
+        // Muscle overlay (15 Dec 2026): the library's Back Squat muscles, loaded only when switched on.
+        const red = () => p3.evaluate(() => { const g = document.querySelector('#viewer .mv-canvas3d'), c2 = document.createElement('canvas'); c2.width = g.width; c2.height = g.height;
+          const x = c2.getContext('2d'); x.drawImage(g, 0, 0); const d = x.getImageData(0, 0, g.width, g.height).data; let n = 0;
+          for (let i = 0; i < d.length; i += 4) if (d[i] > 110 && d[i] > d[i + 1] + 45 && d[i] > d[i + 2] + 45) n++; return n; });
+        const mb = await p3.$('#viewer [data-act="muscles"]');
+        const asked = () => p3.evaluate(() => performance.getEntriesByType('resource').filter(e => /muscles-\w+\.glb/.test(e.name)).length);
+        check('3D muscles: "Show muscles" offered, off, nothing downloaded yet', !!mb && /Show muscles/.test(await mb.textContent()) && (await mb.getAttribute('aria-pressed')) === 'false' && (await asked()) === 0);
+        const red0 = await red();
+        await mb.click(); await p3.waitForFunction(() => window.__mv.viewer.muscles?.loaded === true && window.__mv.viewer.muscles.on === true, null, { timeout: 15000 }).catch(() => {});
+        const red1 = await red(), mtxt = await t3('#viewer .mv-muscles');
+        check('3D muscles: on, one muscle file fetched', (await mb.getAttribute('aria-pressed')) === 'true' && /Hide muscles/.test(await mb.textContent()) && (await asked()) === 1);
+        check('3D muscles: red muscles drawn on the skeleton', red1 > 4000 && red1 > red0 * 4 + 1000, `${red0} → ${red1}`);
+        check('3D muscles: main and also named in words, from the library, not measured', /^Main: Quads\. Also: Glutes, Core\. These are the muscles this exercise trains, from the exercise library, not measured from your set\./.test(mtxt), mtxt);
+        await p3.click('#viewer [data-view="front"]');
+        await p3.locator('#viewer .mv-stage').screenshot({ path: path.join(ROOT, 'docs/validation/2026-12-15-movement/skeleton-3d/muscles-squat-front.png') });
+        await p3.evaluate(() => window.__mv.viewer.setOrbit(-35, 12));
+        await p3.locator('#viewer .mv-stage').screenshot({ path: path.join(ROOT, 'docs/validation/2026-12-15-movement/skeleton-3d/muscles-squat-three-quarter.png') });
+        await mb.click();
+        check('3D muscles: off again hides them and the note', (await red()) < red0 + 200 && await p3.evaluate(() => document.querySelector('#viewer .mv-muscles').hidden) && (await asked()) === 1);
       }
       await p3.close();
     }

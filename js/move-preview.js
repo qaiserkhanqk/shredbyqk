@@ -93,7 +93,8 @@ export function render(doc = document) {
     return Math.acos(Math.max(-1, Math.min(1, d / (Math.hypot(...u) * Math.hypot(...v))))) * 180 / Math.PI; };
   const knees = frames.map(kneeAt).filter(Number.isFinite);
   const inspect = knees.length ? { joint: 'knee', side: 'L', lo: Math.min(...knees), hi: Math.max(...knees) } : null;
-  const opts = { recordedView: 'side', highlight: 'kneeL', reduceMotion: reduce, inspect };
+  // Muscle overlay demo: the library's Back Squat list (tests/muscles3d.test.mjs checks it matches js/library.js).
+  const opts = { recordedView: 'side', highlight: 'kneeL', reduceMotion: reduce, inspect, muscles: ['Quads', 'Glutes', 'Core'] };
   const viewer = mountViewer($('#viewer', doc), frames, opts);
   doc.defaultView.__mv = { viewer, frames };
   if (!flat) doc.defaultView.__mv.ready = loadSkeleton().then(skeleton => {
