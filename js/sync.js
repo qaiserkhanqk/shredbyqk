@@ -103,7 +103,11 @@ export class Cloud {
     } catch (e) { if (e.status === 409) throw e; return this.leaderboard(week, months); }
   }
   prizes() { return this.req('/rest/v1/rpc/my_prizes', { method: 'POST', body: {} }); }
-  myRewards() { return this.req(`/rest/v1/rewards?client_id=eq.${this.uid}&select=month,place,prize,given_at&order=month.desc`); }
+  // With status where the server has it (awards migration), so review/withdrawn rows are never celebrated.
+  async myRewards() {
+    try { return await this.req(`/rest/v1/rewards?client_id=eq.${this.uid}&select=month,place,prize,given_at,status&order=month.desc`); }
+    catch (e) { if (!/status/i.test(e.message || '')) throw e; return this.req(`/rest/v1/rewards?client_id=eq.${this.uid}&select=month,place,prize,given_at&order=month.desc`); }
+  }
   /* ---- chat with QK (Muhammad, QK's AI assistant, answers straight away; QK reads everything) ---- */
   chat(limit = 60) { return this.req(`/rest/v1/chats?client_id=eq.${this.uid}&order=created_at.desc&limit=${limit}&select=id,sender,body,created_at,read_at`).then(r => (r || []).reverse()); }
   sendChat(body, coachId) { return this.req('/rest/v1/chats', { method: 'POST', body: { client_id: this.uid, coach_id: coachId, sender: 'client', body: String(body).slice(0, 2000) }, headers: { Prefer: 'return=minimal' } }); }
@@ -161,6 +165,12 @@ export class Cloud {
   setPrizes(prizes) { return this.updateMe({ prizes }); }
   rewards(month) { return this.req(`/rest/v1/rewards?coach_id=eq.${this.uid}&month=eq.${month}&select=*`); }
   setReward(row) { return this.upsert('rewards', [{ coach_id: this.uid, ...row }], 'client_id,month'); }
+  // Awards through the server's rules (supabase/migrations/20261215_awards.sql award_set). Absent on older servers.
+  async awardSet(body) {
+    try { return await this.req('/rest/v1/rpc/award_set', { method: 'POST', body }); }
+    catch (e) { if (e.status !== 404) throw e; const { p_client: client_id, p_month: month, p_place: place, p_prize: prize, p_action } = body;
+      await this.setReward({ client_id, month, place, prize, ...(p_action === 'fulfil' ? { given_at: new Date().toISOString() } : {}) }); return { client_id, month, place, prize, status: p_action === 'fulfil' ? 'fulfilled' : 'confirmed' }; }
+  }
   /** Coach: every client's chat since a date (oldest first). */
   chats(ids, fromIso) { return ids.length ? this.req(`/rest/v1/chats?client_id=in.(${ids.join(',')})&created_at=gte.${encodeURIComponent(fromIso)}&order=created_at.asc&limit=5000`) : Promise.resolve([]); }
   reply(clientId, body) { return this.req('/rest/v1/chats', { method: 'POST', body: { client_id: clientId, coach_id: this.uid, sender: 'coach', body: String(body).slice(0, 2000) }, headers: { Prefer: 'return=minimal' } }); }
