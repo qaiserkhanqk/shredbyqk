@@ -26,7 +26,7 @@ Environment: macOS 27.2.1, Node v26.12.1, unit tests need
 | 12 | coach.html Assessments queue behind pairCapture (js/coach-move.js); moveFlag per-device override | done: in move-ui.cjs + move-contract (35) |
 | 13 | Paired-upload contract server/body3d/body3d/paired.py + tests/test_paired.py (3D refused, not built) | done: 11 checks |
 | 14 | Re-check food tests + lab-twophone | done: all 5 food tests pass with the node_modules symlink; lab-twophone passes and exits |
-| 15 | Full browser suite on b507cca → browser-suite.md | see browser-suite.md |
+| 15 | Full browser suite → browser-suite.md | done: 9acfc11 104/106; ease-ui (known) and train-flow (passed alone, 130 checks) |
 
 ## Next exact command (if interrupted)
 

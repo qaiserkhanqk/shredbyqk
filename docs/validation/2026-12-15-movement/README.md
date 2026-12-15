@@ -11,6 +11,10 @@ athlete receipt (38 browser checks, including an accessibility audit with no WCA
 ships off**, so the app your clients use is unchanged except that one guess ("Reps left in the tank") is hidden. Nothing
 was tried on your iPhone, on two phones together, on a GPU server, or against a goniometer or motion capture.
 
+The whole existing browser suite was run on the final code: 104 of 106 pass. `ease-ui` fails as before (the sign-up
+plan step is 98 words, over its 40-word limit; yours to decide), and `train-flow` failed once under load but passed all
+130 checks when run on its own. Details in `browser-suite.md`.
+
 ### Evidence labels used below
 
 implemented · tested with fixtures · simulator verified · physically verified · externally validated · awaiting
