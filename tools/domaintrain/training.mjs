@@ -137,7 +137,10 @@ function progressionChecks(bad, stats) {
     if (!nx) { bad('prog.null', id, outcome); continue; }
     if (!(nx.kg > 0) || !Number.isFinite(nx.kg)) bad('prog.nan', id, JSON.stringify(nx));
     const step = PROG.stepKg(cls, unit), up = nx.kg - start;
-    if (up > step + 0.6) bad('prog.jump', `${id} ${unit}`, `${start} → ${nx.kg} (${outcome}, step ${step.toFixed(2)})`);
+    // 15 Dec 2026 (QK, 100k study): reps 3+ past the target ('top' on an 8-rep lift) may jump more than one step,
+    // up to 20% of the weight; every other outcome still moves at most one step.
+    const topJump = outcome === 'top' && !dbl;
+    if (up > (topJump ? Math.max(step, start * 0.2) : step) + 0.6) bad('prog.jump', `${id} ${unit}`, `${start} → ${nx.kg} (${outcome}, step ${step.toFixed(2)})`);
     if ((outcome === 'grind' || outcome === 'miss') && up > 0.01) bad('prog.add-after-hard', id, `${outcome}: ${start} → ${nx.kg}`);
     if (outcome === 'miss2' && nx.kg > start * 0.95) bad('prog.no-reset', id, `${start} → ${nx.kg}`);
     if (minor && up / start > YOUTH.maxStep + 1e-9 && up > 0) bad('youth.jump', `${id} ${unit}`, `${start} → ${nx.kg} (+${Math.round(up / start * 100)}%)`);

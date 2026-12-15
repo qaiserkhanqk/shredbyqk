@@ -66,8 +66,19 @@ enum Replay {
             switch o.type {
             case "start": if st.status == "none" { st.status = "active" }
             case "logSet":
-                if let sid = o.setId, !deleted.contains(sid), !st.sets.contains(where: { $0.id == sid }) {
+                guard let sid = o.setId, !deleted.contains(sid) else { break }
+                if let i = st.sets.firstIndex(where: { $0.id == sid }) {
+                    // A second record of the same set (15 Dec 2026 audit): later stamp wins per field, as for an edit.
+                    // The phone keeps the losing value as a conflict (js/workoutsync.js); the watch only shows the winner.
+                    for f in ["kg", "reps"] {
+                        let k = "\(sid):\(f)"
+                        if let p = stamp[k], (p.0, p.1) > (o.seq, o.device) { continue }
+                        stamp[k] = (o.seq, o.device)
+                        if f == "kg" { st.sets[i].kg = o.kg } else { st.sets[i].reps = o.reps }
+                    }
+                } else {
                     st.sets.append(LoggedSet(id: sid, exId: o.exId ?? "", kg: o.kg, reps: o.reps, at: o.at))
+                    stamp["\(sid):kg"] = (o.seq, o.device); stamp["\(sid):reps"] = (o.seq, o.device)
                 }
             case "editSet":
                 guard let sid = o.setId, let f = o.field, let i = st.sets.firstIndex(where: { $0.id == sid }) else { break }
@@ -77,7 +88,8 @@ enum Replay {
                 if f == "kg" { st.sets[i].kg = o.value } else if f == "reps" { st.sets[i].reps = o.value.map { Int($0) } }
             case "deleteSet": if let sid = o.setId { deleted.insert(sid); st.sets.removeAll { $0.id == sid } }
             case "swapExercise": if let e = o.exId, let n = o.name { st.swapped[e] = n }
-            case "rest": st.restDeadline = (o.clear ?? false) ? nil : o.deadline
+            // A finished workout stays finished: a late rest timer can't restart it (15 Dec 2026 audit, same rule as the phone).
+            case "rest": if st.status != "finished" { st.restDeadline = (o.clear ?? false) ? nil : o.deadline }
             case "pause": if st.status == "active" { st.status = "paused" }
             case "resume": if st.status == "paused" { st.status = "active" }
             case "finish": st.status = "finished"; st.restDeadline = nil

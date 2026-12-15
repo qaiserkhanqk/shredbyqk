@@ -33,6 +33,9 @@ export const catalogue = () => DISHES.map(d => ({ id: d.id, name: d.name, servin
 const median = xs => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const mode = xs => { const c = {}; let best = null; for (const x of xs) { c[x] = (c[x] || 0) + 1; if (best === null || c[x] > c[best]) best = x; } return best; };
 const half = v => Math.max(0.5, Math.round(v * 2) / 2);
+// Two answers whose amounts differ by this factor or more (largest / smallest) disagree on the portion. 1.6 means e.g.
+// 1 vs 1.5 naan still agrees but 1 vs 2 does not. Our judgement [J], kept here so it can be tuned on weighed meals.
+export const PORTION = { maxSpread: 1.6 };
 
 // samples: [{ items: [{ dish, servings, meat_share, oil, confidence, other_name }], setting }]
 // A dish is kept when at least half the samples saw it. Order follows the first sample that saw it.
@@ -67,12 +70,19 @@ export function consensus(samples) {
     alternative: g.alt.length ? mode(g.alt) : null,
     agree: g.servings.length / ok.length,
     support: g.servings.length, of: ok.length, // how many of the answers saw it, to show beside "please check"
+    // How much the answers agreed on the AMOUNT, kept apart from agreeing on the dish (15 Dec 2026 audit: three
+    // answers said naan with 0.5, 1 and 4 servings, and the app said "sure, 1 serving"). Spread = largest over smallest
+    // amount; one answer alone corroborates nothing, so its amount is never called agreed.
+    portionSpread: g.servings.length > 1 ? Math.max(...g.servings) / Math.min(...g.servings) : null,
+    portionUnsure: g.servings.length < 2 || Math.max(...g.servings) / Math.min(...g.servings) >= PORTION.maxSpread,
+    portions: g.servings.slice(0, 6),
   }));
   const setting = mode(ok.map(s => s.setting || 'unsure'));
   const scene = mode(ok.map(s => s.scene || 'plate'));
   // How much the samples agreed overall: shown to the user as "QK is sure" vs "please check".
   const agreement = items.length ? items.reduce((a, i) => a + i.agree, 0) / items.length : 0;
-  return { items, setting, scene, agreement };
+  // Agreement on the dish can't vouch for the amount: portionAgreed is its own flag, and false for a single answer.
+  return { items, setting, scene, agreement, samples: ok.length, portionAgreed: items.length > 0 && items.every(i => !i.portionUnsure) };
 }
 
 // Downscale to JPEG and hash it, so the same photo always maps to the same cache entry.
@@ -91,6 +101,7 @@ export async function prepareImage(file, maxSide = PHOTO_CONFIG.maxSide) {
 }
 
 const CACHE_KEY = 'shred_food_photo_v1';
+export const CACHE_VERSION = 'p2-' + DISHES.length; // prompt/consensus version + catalogue size
 const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}'); } catch { return {}; } };
 function writeCache(hash, result) {
   const c = readCache(); c[hash] = { at: Date.now(), result };
@@ -134,7 +145,9 @@ export async function recognise(file, ctx = {}, onRefined = null) {
   requireAdult(); // under 18 or age unknown: stop before anything is read or sent
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl, hash, quality } = await prepareImage(file);
-  const key = hash + '|' + (ctx.hint || '');
+  // Everything the request depends on is in the key (15 Dec 2026 audit: plate size and usual foods were sent but not
+  // keyed, so a changed plate size could return the old answer), plus a version so a new prompt or catalogue starts fresh.
+  const key = [CACHE_VERSION, ctx.account || '', hash, ctx.hint || '', ctx.plateCm || '', [...(ctx.usual || [])].sort().join(',')].join('|');
   const hit = readCache()[key];
   if (hit) return { ...hit.result, cached: true, dataUrl, hash, quality };
   const r = await postBusyAware(PHOTO_CONFIG.endpoint, { image: dataUrl, samples: PHOTO_CONFIG.samples, hint: ctx.hint || '', plateCm: ctx.plateCm || null, usual: ctx.usual || [] });

@@ -215,6 +215,10 @@ function sideView(frames, fps, mode, speed = null) {
   // The summary must agree with the numbers (ChatGPT review 02D, 2026-12-12): a side comparison needs both legs, a
   // metric with no value is not "in range", and the positive summary needs every metric in range and both legs seen.
   for (const x of metrics) if (/^–°? \/ –°?$|^–$/.test(x.value)) x.ok = null; // no value on either side: not judged
+  // One leg seen (15 Dec 2026 audit: a leg at 0.59 visibility was dropped, and "step length symmetry < 10%" was still ticked
+  // because a comparison that could not be made counted as "not over 10%"). A row that is only a left/right comparison is
+  // "not assessed", and no row carries a symmetry figure.
+  if (!both) for (const x of metrics) { if (x.label === 'Step length') { x.ok = null; x.norm = 'not assessed: only one leg seen clearly'; } x.si = null; }
   const outOf = metrics.filter(x => x.ok === false && !findings.some(f => f.title.toLowerCase().includes(x.label.toLowerCase().split(' ')[0])));
   if (outOf.length) findings.push({ title: `${outOf.map(x => x.label).join(', ')} outside the typical range`, why: 'This is a single film, so treat it as something to recheck rather than a conclusion. Film again on a flat path at your usual pace.', fix: [] });
   if (!findings.length && both && metrics.every(x => x.ok !== false)) findings.push({ ok: true, title: 'Balanced, efficient gait', why: 'All measures are inside typical ranges and your left and right sides are well matched.', fix: [] });

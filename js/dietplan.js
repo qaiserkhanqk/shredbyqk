@@ -41,6 +41,16 @@ const ING_TAGS = {
   honey: ['honey', 'granola'],
 };
 /** Allergen and diet tags a food's ingredients carry (dairy, egg, peanut, meat…). null when its ingredients are unknown. */
+// A title never names a food the meal no longer has (14 Dec: "Fruit and nuts"; 15 Dec, 100k study: 2,212 nut-free
+// options still titled "Chai and nuts" when the dates were kept instead).
+const NUTTY = ['nuts', 'peanutButter'];
+function titleFor(name, kept) {
+  const hasNut = kept.some(it => NUTTY.includes(it.id));
+  if (name === 'Fruit and nuts' && !hasNut) return 'Fruit snack';
+  if (name === 'Chai and nuts' && !hasNut) return kept.some(it => it.id === 'dates') ? 'Chai and dates' : 'Chai and a snack';
+  return name;
+}
+
 export function tagsOfIngredients(ings) {
   if (!Array.isArray(ings)) return null;
   const ids = ings.map(i => (Array.isArray(i) ? i[0] : i));
@@ -517,7 +527,7 @@ function buildPlan(a, T, seed = 0) {
         options.push({
           // 14 Dec 2026 (3-year study pilot): a title naming nuts when the plan keeps nuts out (allergy or dislike) read as
           // if they were in the meal. The items were already nut-free; now the title is too.
-          title: (tpl.name === 'Fruit and nuts' && !kept.some(it => ['nuts', 'peanutButter'].includes(it.id))) ? 'Fruit snack' : tpl.name, named: pref.size ? named(tpl) : false,
+          title: titleFor(tpl.name, kept), named: pref.size ? named(tpl) : false,
           items: kept.map(it => ({ id: it.id, amount: it.amount, name: (it.boost && !['eggWhites', 'whey'].includes(it.id) ? 'Extra: ' : '') + FOODS[it.id].name, amountLabel: describe(it), ref: FOODS[it.id].ref, opts: optsFor(it.id, it.amount), ...Object.fromEntries(KEYS.map(k => [k, perUnit(it.id)[k] * it.amount])) })),
           total, error,
         });

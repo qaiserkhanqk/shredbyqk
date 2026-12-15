@@ -187,13 +187,38 @@ function decide(o, energy) {
   const fewLogs = loggedDays != null && loggedDays < 4 ? ` (You logged food on ${loggedDays} of the last 14 days, so the app is reading the scale more than your meals. A photo a day makes this sharper.)`
     : !enoughLogs ? ` (You logged food on ${loggedDays} of the last 14 days. The app suggests eating less only once about half the days are in the log, so it can tell a real pause from meals that weren't logged.)` : '';
 
+  // What the log shows against the target (15 Dec 2026, 100k study: fat loss barely beat a fixed plan; changes were
+  // offered in the wrong direction 38% of the time because the scale reflects what was eaten, not the target). When
+  // the burn estimate knows the person's logged intake, a stall from eating above the target is named, and the target
+  // is NOT cut again (a deeper cut makes overeating more likely); a fast loss from eating under it is named too, and
+  // the target stays. Feedback on one's own logged eating is the core of self-monitoring, which is consistently linked
+  // with weight loss (Burke LE et al. J Am Diet Assoc 2011;111:92, PMID 21185970, doi:10.1016/j.jada.2010.10.008;
+  // evidence quality weak). The 10% and 15% margins are our judgement [J].
+  const ate = energy?.known && +energy.intake > 0 && +o.target?.kcal > 0 ? +energy.intake : null, offBy = ate != null ? ate - o.target.kcal : 0, offPct = ate != null ? offBy / o.target.kcal : 0;
+  const overT = ate != null && offPct > 0.10, underT = ate != null && offPct < -0.15;
+  const aboveMsg = `${said}. Your food log shows about ${fmt(Math.round(Math.abs(offBy) / 10) * 10)} kcal a day ${offBy > 0 ? 'above' : 'below'} your target of ${fmt(o.target.kcal)}.`;
+  if (goal === 'lose' && overT && pct > -0.15) return { kind: 'over-target', change, title: 'The target is right; the gap is the food',
+    message: `${aboveMsg} That gap is why the scale has paused, so the app keeps your target where it is rather than cutting it again. Pick one meal to bring back on plan this week (portions of rice or roti, oil, sweet chai and snacks are the usual places).`,
+    choices: pick({ id: 'keep', label: 'Keep my target and aim for it this week' }, moreSteps(1500)) };
+  if (goal === 'lose' && underT && pct < -1) return { kind: 'under-target', change, title: 'You\'re eating under your target',
+    message: `${aboveMsg} That's why you're losing faster than planned. Eat up to your target: it protects your muscle, your training and your energy, and it is easier to keep going.`,
+    choices: [{ id: 'keep', label: 'Keep my target and eat up to it' }] };
+  if (goal === 'gain' && underT && pct < 0.1) return { kind: 'under-target', change, title: 'You\'re eating under your target',
+    message: `${aboveMsg} That's why the scale isn't climbing yet. Eating up to your target is the step; the target can stay.`,
+    choices: [{ id: 'keep', label: 'Keep my target and eat up to it' }] };
+  if (goal === 'gain' && overT && pct > 0.6) return { kind: 'over-target', change, title: 'Gaining a bit fast',
+    message: `${aboveMsg} Coming back to your target keeps the gain lean; the target can stay.`,
+    choices: [{ id: 'keep', label: 'Keep my target and aim for it' }] };
+  // On plan and still stalled, with a known burn: the burn-based calorie step comes first (it is the measured answer).
+  const planFirst = c => (c[1]?.fromEnergy ? [c[1], c[0], ...c.slice(2)] : c);
+
   if (goal === 'lose') {
     if (pct > 0.25) return { kind: 'gaining', change, title: 'The scale went up',
       message: `${said}. On a cut that usually means some meals aren't in the log (chai, a few bites, weekend dinners, oil in shared salan) or extra water from salty food. Log every meal for one week so the app can see the full picture, or take a small step now.${fewLogs}`,
       choices: pick({ id: 'keep', label: 'Log every meal this week, then check again' }, lower(-150), moreSteps(2000)) };
     if (pct > -0.15) return { kind: 'stalled', change, title: 'Your weight has paused',
       message: `${said}. That's normal: your body gets used to a routine, and water and salt can hide fat loss for a while. The kindest next step is a little more movement. Your food can stay the same.${fewLogs}`,
-      choices: pick(moreSteps(2000), lower(-150), { id: 'keep', label: 'Give it two more weeks as it is' }, o.female ? { id: 'period', label: 'It\'s my period week', why: 'cycle' } : null) };
+      choices: planFirst(pick(moreSteps(2000), lower(-150), { id: 'keep', label: 'Give it two more weeks as it is' }, o.female ? { id: 'period', label: 'It\'s my period week', why: 'cycle' } : null)) };
     if (pct < -1) return { kind: 'fast', change, title: 'You\'re losing quickly',
       message: `${said}, more than 1% of your weight a week. Going this fast can cost muscle and energy. A little more food keeps the progress and protects your training.`,
       choices: pick(lower(150), keep) };

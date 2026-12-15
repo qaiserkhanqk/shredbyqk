@@ -29,6 +29,9 @@ function reportPdf() {
     await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
     await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
     const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+    // 15 Dec 2026: a fixed afternoon clock. Before noon the app first asks "Did you train yesterday?" (one question a day),
+    // so the Home question this test expects failed every morning; at 2 pm on a Wednesday that question is not due.
+    await p.clock.install({ time: new Date('2026-12-16T14:00:00+04:00') });
     return { c, p, errs };
   };
   const helpers = p => ({

@@ -43,7 +43,7 @@ export function merge(log, incoming, account) {
 export function replay(log) {
   const ops = [...log].sort((a, b) => (a.seq - b.seq) || String(a.device).localeCompare(String(b.device)) || String(a.opId).localeCompare(String(b.opId)));
   const W = {};
-  const get = o => (W[o.workoutId] ||= { workoutId: o.workoutId, account: o.account, name: null, unit: 'kg', exercises: {}, sets: {}, deleted: {}, conflicts: [], status: 'active', rest: null, owner: null, devices: new Set(), start: null, end: null, fieldStamp: {} });
+  const get = o => (W[o.workoutId] ||= { workoutId: o.workoutId, account: o.account, name: null, unit: 'kg', exercises: {}, sets: {}, deleted: {}, conflicts: [], status: 'active', rest: null, owner: null, devices: new Set(), start: null, end: null, fieldStamp: {}, logStamp: {} });
   for (const o of ops) {
     const w = get(o); w.devices.add(o.device);
     switch (o.type) {
@@ -52,7 +52,21 @@ export function replay(log) {
       case 'swapExercise': { const e = w.exercises[o.exId]; if (e) { e.swappedFrom ||= e.key; e.key = o.key; e.name = o.name; } break; }
       case 'logSet':
         if (w.deleted[o.setId]) break;
-        if (!w.sets[o.setId]) w.sets[o.setId] = { setId: o.setId, exId: o.exId, kg: o.kg ?? null, reps: o.reps ?? null, type: o.type2 || o.setType || '', at: o.at, device: o.device };
+        if (!w.sets[o.setId]) {
+          w.sets[o.setId] = { setId: o.setId, exId: o.exId, kg: o.kg ?? null, reps: o.reps ?? null, type: o.type2 || o.setType || '', at: o.at, device: o.device };
+          for (const f of ['kg', 'reps']) w.logStamp[`${o.setId}:${f}`] = { seq: o.seq, device: o.device, value: o[f] ?? null };
+        } else {
+          // A second record of the same set (15 Dec 2026 audit: 20 kg then 40 kg kept 20 kg with no conflict). An
+          // identical repeat changes nothing; different values are settled like an edit (later stamp wins) and the
+          // losing value is kept in conflicts, never silently dropped.
+          const s = w.sets[o.setId];
+          for (const f of ['kg', 'reps']) {
+            const v = o[f] ?? null, k = `${o.setId}:${f}`, prev = w.logStamp[k];
+            if (!prev || v === prev.value) continue;
+            if (later(o, prev)) { w.conflicts.push({ setId: o.setId, field: f, kept: v, lost: prev.value, from: prev.device }); w.logStamp[k] = { seq: o.seq, device: o.device, value: v }; if (!w.fieldStamp[k]) s[f] = v; }
+            else w.conflicts.push({ setId: o.setId, field: f, kept: prev.value, lost: v, from: o.device });
+          }
+        }
         break;
       case 'editSet': {
         const s = w.sets[o.setId]; if (!s || w.deleted[o.setId]) break;
@@ -62,7 +76,9 @@ export function replay(log) {
         break;
       }
       case 'deleteSet': w.deleted[o.setId] = true; delete w.sets[o.setId]; break;
-      case 'rest': w.rest = o.clear ? null : { deadline: o.deadline }; break;
+      // A finished workout stays finished: a rest timer, pause or resume that arrives late can't restart it (15 Dec 2026
+      // audit). Late sets and edits still count (they are real data); only the clock-like operations are ignored.
+      case 'rest': if (w.status !== 'finished') w.rest = o.clear ? null : { deadline: o.deadline }; break;
       case 'pause': if (w.status === 'active') w.status = 'paused'; break;
       case 'resume': if (w.status === 'paused') w.status = 'active'; break;
       case 'finish': w.status = 'finished'; w.end = Math.max(w.end || 0, o.at); w.rest = null; break;

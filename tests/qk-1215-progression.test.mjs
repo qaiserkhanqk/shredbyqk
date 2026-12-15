@@ -1,0 +1,46 @@
+// 15 Dec 2026 (QK + 100k study): strong lifters move up fast enough, and a fine workout never lowers the reps.
+import * as P from '../js/progression.js';
+
+let fail = 0;
+const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
+const DAY = 864e5, T0 = Date.UTC(2026, 8, 1);
+const BP = { id: 'benchPress', equipment: 'Barbell', pattern: 'bench' }, CURL = { id: 'curl', equipment: 'Dumbbells', pattern: 'curl' };
+const day = (ex, d, kg, reps, rirs = [], o = {}) => (Array.isArray(reps) ? reps : [reps, reps, reps]).map((r, i) => ({ ex, at: T0 + d * DAY + i * 6e4, kg, reps: r, rir: rirs[i], target: o.target ?? 8, planSets: 3 }));
+
+// 1. Bench 60 kg × 8, "easy" (4 left) on the first and last set: one 2.5 kg step is far too slow.
+let r = P.nextFor(BP, day('benchPress', 0, 60, 8, [4, undefined, 4]));
+check('easy sets jump more than one step', r.kg > 62.5 && r.kg <= 72, JSON.stringify(r));
+check('says why in plain words', /reps left/.test(r.why) && /too light/.test(r.why), r.why);
+// 2. Same, but "good" (2.5) or "hard": one step only.
+r = P.nextFor(BP, day('benchPress', 0, 60, 8, [2.5, undefined, 1]));
+check('good or hard sets add one step', r.kg === 62.5, JSON.stringify(r));
+// 3. 15 reps on an 8-rep target, no rating: the reps alone show it was light.
+r = P.nextFor(BP, day('benchPress', 0, 60, 15));
+check('15 reps on an 8 target jumps', r.kg > 62.5 && r.kg <= 72, JSON.stringify(r));
+// 4. Beginners: never more than 10%.
+r = P.nextFor(BP, day('benchPress', 0, 60, 12, [4, 4, 4]), { beginner: true });
+check('beginner jump capped at 10%', r.kg <= 66 + 1e-9 && r.kg > 60, JSON.stringify(r));
+// 5. Under 18: still at most 10%, whatever the answers.
+r = P.nextFor(BP, day('benchPress', 0, 60, 12, [4, 4, 4]), { youth: true });
+check('under 18 capped at 10%', r.kg <= 66 + 1e-9, JSON.stringify(r));
+// 6. A max-effort last set (0 left) never jumps.
+r = P.nextFor(BP, day('benchPress', 0, 60, 8, [4, 4, 0]));
+check('max last set: no jump', r.kg <= 62.5, JSON.stringify(r));
+
+// 7. QK's case: curls 12, 12 and a hard 9 at the same weight. The next target stays 12 on every set, not 10.
+const sc = { lo: 8, hi: 12, sets: 3 };
+r = P.nextFor(CURL, day('curl', 0, 12, [12, 12, 9], [], { target: 12 }), { scheme: sc });
+check('hard last set keeps the 12-rep target', r.kg === 12 && r.reps === 12, JSON.stringify(r));
+// 8. Target 10 reached on every set: up by one rep, never down.
+r = P.nextFor(CURL, day('curl', 0, 12, 10, [], { target: 10 }), { scheme: sc });
+check('target reached: one more rep', r.reps === 11, JSON.stringify(r));
+// 9. Form flagged by the camera: same weight, same target (no cut).
+const formSets = day('curl', 0, 12, 10, [], { target: 10 }).map(s => ({ ...s, good: 5 }));
+r = P.nextFor(CURL, formSets, { scheme: sc });
+check('form slip keeps the target, does not cut it', r.reps === 10 && r.kg === 12, JSON.stringify(r));
+// 10. Top of the range with 4+ left: a real jump, back to the bottom of the range.
+r = P.nextFor(CURL, day('curl', 0, 12, 12, [4, undefined, 4], { target: 12 }), { scheme: sc });
+check('top of range and easy: bigger jump', r.kg > 13 && r.reps === 8, JSON.stringify(r));
+
+console.log(fail ? `${fail} failed` : 'ALL PASS');
+process.exit(fail ? 1 : 0);

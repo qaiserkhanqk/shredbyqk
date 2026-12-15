@@ -17,6 +17,9 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+    // 15 Dec 2026: a fixed afternoon clock. Before noon the app first asks "Did you train yesterday?" (one question a day),
+    // so the Home question this test expects failed every morning; at 2 pm on a Wednesday that question is not due.
+    await p.clock.install({ time: new Date('2026-12-16T14:00:00+04:00') });
     const tap = async sel => { await p.click(sel); await p.waitForTimeout(150); };
     const text = async sel => (await p.textContent(sel)) || '';
     const answer = async (yes = () => false) => { for (let i = 0; ; i++) { const rows = await p.$$('#flagList .flag-q'); if (i >= rows.length) break; const id = await rows[i].getAttribute('data-i'); await (await rows[i].$(id === 'dx' || yes(id) ? '[data-v="1"]' : '[data-v="0"]')).click(); } };
@@ -82,7 +85,11 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     // Item 6: questions once. End the programme and start the same one again: straight to tests and plan.
     await p.evaluate(() => { const r = window.__shred.S.rehab; r.history.push({ ...r.active, endedAt: Date.now() }); r.active = null; window.__shred.renderRehab(); });
     await tap('#areaChips [data-area="Lower back"]'); await tap('#condList [data-cond=lbp]');
-    check('second visit: no safety questions, straight to tests and plan', !(await p.$('#flagList')) && await p.isVisible('#tfStart'));
+    // 15 Dec 2026: since the 13 Dec review (movement.md) saved answers never skip safety on their own: a repeat visit asks one
+    // question first ("Anything new since…?"), not the full list. "No, nothing new" then goes straight to tests and plan.
+    check('second visit: one quick safety question, not the full list', !(await p.$('#flagList')) && await p.isVisible('#rkNothing') && await p.isVisible('#rkNew'));
+    await tap('#rkNothing');
+    check('second visit: "nothing new" goes straight to tests and plan', !(await p.$('#flagList')) && await p.isVisible('#tfStart'));
     check('…with "Update my answers"', await p.isVisible('#updAnswers'));
     await tap('#updAnswers');
     check('"Update my answers" asks the questions again', !!(await p.$('#flagList')));

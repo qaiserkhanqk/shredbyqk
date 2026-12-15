@@ -18,6 +18,9 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
     await c.route(/supabase\.co/, r => r.fulfill({ status: 200, body: '' }));
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+    // 15 Dec 2026: a fixed afternoon clock. Before noon the app first asks "Did you train yesterday?" (one question a day),
+    // so the Home question this test expects failed every morning; at 2 pm on a Wednesday that question is not due.
+    await p.clock.install({ time: new Date('2026-12-16T14:00:00+04:00') });
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); return { c, p };
   }
   // complete brief 13 Dec 2026 §2: Welcome → about you (optional name) → height and weight → the route → the usual week

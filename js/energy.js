@@ -64,6 +64,11 @@ export const MISSING_SD_PCT = 0.13;
 export const WEIGH_SD_MIN = 0.4;
 // A logged day under this share of the person's own middle day is probably missing a meal: it is pointed out, never removed.
 export const LOW_DAY_SHARE = 0.5;
+// Photo meals whose amount the AI answers disagreed on and the person never confirmed (entry.askPortion, js/food.js) are
+// uncertain numbers. When they make up this share or more of the last 14 days' logged kcal, the burn estimate is not
+// made, so an uncertain portion can't drive a calorie change (15 Dec 2026 audit, cross-system measurement quality).
+// 20% is our judgement [J]; tune it on the weighed-meal study.
+export const UNSURE_SHARE = 0.2;
 // A figure outside this range means the inputs are wrong (a typo, a week of missing meals), not a body: unknown.
 const PLAUSIBLE = [900, 6000];
 const r10 = v => Math.round(v / 10) * 10;
@@ -173,7 +178,7 @@ function block({ log, incomplete, weights, end, upto, win, T, long = false }) {
  * o: { log, incomplete, weights, formulaTdee, now, windowDays }  (tune: back-test only, tools/energy-backtest.mjs)
  * Returns { known: true, kcal, band: [lo, hi], fromLog, formula, weightOnLog, intake, perWeek, trendKg, days, weighIns, spanDays, windowDays,
  *           weeksUsed, missingShare, lowDays, basis: 'as-logged' }
- * or { known: false, reason: 'days'|'recent'|'weighins'|'span'|'implausible', days, weighIns }.
+ * or { known: false, reason: 'days'|'recent'|'weighins'|'span'|'implausible'|'unsure', days, weighIns }.
  */
 export function estimateExpenditure({ log = [], incomplete = {}, weights = [], formulaTdee = null, now = Date.now(), windowDays = WINDOW_DAYS, tune = null } = {}) {
   const T = { logSd: LOG_SD_PCT, missSd: MISSING_SD_PCT, priorSd: Math.hypot(PRIOR_SD_PCT, UNLOGGED_SD_PCT), drift: DRIFT_SD_PER_DAY, long: LONG_WINDOWS, balance: true, recent: 'ours', gap: true, tWiden: true, ...(tune || {}) };
@@ -183,6 +188,9 @@ export function estimateExpenditure({ log = [], incomplete = {}, weights = [], f
   let b0 = block({ log, incomplete, weights, end: today, upto: now, win, T });
   const base = { known: false, days: b0.days, weighIns: b0.weighIns };
   if (b0.reason) return { ...base, reason: b0.reason };
+  { const recent = log.filter(e => e && e.at >= now - 14 * DAY && e.at <= now && Number.isFinite(+e.kcal)), all = recent.reduce((a, e) => a + +e.kcal, 0);
+    const unsure = recent.filter(e => e.askPortion).reduce((a, e) => a + +e.kcal, 0);
+    if (all > 0 && unsure / all >= UNSURE_SHARE) return { ...base, reason: 'unsure', unsureShare: Math.round(unsure / all * 100) / 100 }; }
   if (T.recent) { // the last fortnight must itself be logged well enough (back-test fix 3)
     const last7 = completeDays(log, incomplete, today - 7 * DAY, today).length, last14 = completeDays(log, incomplete, today - 14 * DAY, today).length;
     if ((T.recent === 'mf' && 7 - last7 > MAX_MISSING_7) || last14 < MIN_RECENT_14) return { ...base, reason: 'recent', days: last14 };
@@ -229,7 +237,9 @@ export function burnText(e, change = null) {
     const need = e?.reason === 'recent' ? `There is a gap in your food log (a week or more with nothing logged, or under ${MIN_RECENT_14} of the last 14 days logged), so there is no fresh estimate yet`
       : e?.reason === 'days' ? `Not enough fully logged days yet (${e.days ?? 0} of the ${MIN_DAYS} needed in the last 4 weeks)`
       : e?.reason === 'implausible' ? 'Your log and weigh-ins don\'t add up yet (a missed meal or a typo can do this)'
+      : e?.reason === 'unsure' ? 'Some photo meals from the last 2 weeks still need their amount checked (the app wasn\'t sure how much was on the plate). Tap those meals and pick how much you ate'
       : `Not enough weigh-ins yet (${MIN_WEIGHINS} or more, at least ${MIN_SPAN_DAYS} days apart, are needed)`;
+    if (e?.reason === 'unsure') return { known: false, text: `${need}. Your estimated burn comes back once they are checked; until then the app uses its formula.` };
     return { known: false, text: `${need}. Your estimated burn shows once there are ${MIN_DAYS} fully logged days and about 2 weeks of weigh-ins; until then the app uses its formula.`.replace('yet. Your estimated burn shows once', 'yet. It comes back after two weeks of logging without a long gap; it needs') };
   }
   const ch = change != null && Math.abs(change) >= 10 ? `, ${change > 0 ? 'up' : 'down'} ${fmt(Math.abs(change))} since your last check-in` : '';
