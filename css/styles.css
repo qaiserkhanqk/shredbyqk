@@ -2644,3 +2644,18 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 .plan-now > .stack, #planToday { gap: 6px; }
 .pt-next { padding-bottom: 6px; }
 #food.screen { gap: 8px; }
+
+/* Longevity, 15 Dec 2026 (launch brief §06): Your next step, What changed, then Your health records as labelled rows
+   instead of a grid of equal tiles. Rows keep their data-bio / data-go so every destination stays where it was. */
+.lg-next-btns { gap: 14px; align-items: center; flex-wrap: wrap; }
+.lg-next-btns .linkbtn { min-height: 44px; }
+.lg-change { display: grid; gap: 2px; text-align: left; padding: 8px 0; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; min-height: 44px; cursor: pointer; }
+.lg-change:last-of-type { border-bottom: 0; }
+.lg-sub { font-size: .95rem; font-weight: 600; margin: 6px 2px 0; }
+.lg-records.bio-grid { display: flex; flex-direction: column; gap: 6px; }
+.lg-records .bio-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; align-items: center; min-height: 56px; padding: 10px 14px; margin: 0; text-align: left; color: inherit; font: inherit; width: auto; cursor: pointer; }
+.lg-records .bio-row .bio-top { grid-column: 1; grid-row: 1; }
+.lg-records .bio-row > .muted { grid-column: 1; grid-row: 2; }
+.lg-records .bio-row .chev { grid-column: 2; grid-row: 1 / span 2; color: var(--muted); }
+.lg-records .bio-tile.soon { min-height: 0; padding: 10px 14px; }
+.bio-look { color: var(--warn); }

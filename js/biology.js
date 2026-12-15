@@ -23,7 +23,7 @@ function fitage(S) {
   // Same last confirmed value and date as the detail screen; silence never changes it, it only says an update is due.
   const due = a ? !!liveFitAge(xs, S.sessions || [])?.needsUpdate : false;
   return { id: 'fitage', title: 'Fitness age', go: 'fitage', at: a?.at ?? null,
-    value: a ? `${a.fitnessAge}` : null, unit: a ? 'years' : '', sub: a && a.age ? `Your age ${a.age}${due ? ' · update due' : ''}` : due ? 'Update due' : null, dir: a && b ? dir(b.fitnessAge, a.fitnessAge) : null };
+    value: a ? `${a.fitnessAge}` : null, unit: a ? 'years' : '', sub: a && a.age ? `Your age ${a.age}${due ? ' · update due' : ''}` : due ? 'Update due' : null, dir: a && b ? dir(b.fitnessAge, a.fitnessAge) : null, prevAt: a && b ? b.at : null, source: 'Your fitness tests' };
 }
 function heart(S) {
   const v = lastOf(S.vitals || []), hr = v.filter(x => (x.kind === 'hr' || x.kind === 'hrv') && x.bpm > 30 && x.bpm < 130), hrv = v.filter(x => x.kind === 'hrv' && x.rmssd > 0);
@@ -34,7 +34,7 @@ function heart(S) {
   const at = Math.max(p?.at || 0, h?.at || 0) || null;
   return { id: 'heart', title: 'Heart', go: 'vitals', at,
     value: p ? `${p.bpm}` : h ? `${Math.round(h.rmssd)}` : null, unit: p ? 'bpm resting pulse' : h ? 'ms HRV' : '',
-    sub: p && h ? `HRV ${Math.round(h.rmssd)} ms` : null, dir: p && pp ? dir(pp.bpm, p.bpm, 1) : null };
+    sub: p && h ? `HRV ${Math.round(h.rmssd)} ms` : null, dir: p && pp ? dir(pp.bpm, p.bpm, 1) : null, prevAt: p && pp ? pp.at : null, source: rs.length ? 'Apple Health and the phone camera' : 'The phone camera' };
 }
 const SKIN_SIGNS = ['shine', 'spots', 'redness', 'breakouts'];
 function skin(S) {
@@ -44,13 +44,13 @@ function skin(S) {
   return { id: 'skin', title: 'Skin', go: 'skin', at: a?.at ?? lastOf(S.skinCheck?.checks || []).pop()?.at ?? null,
     // Only two checks in similar light are compared, as on the Skin screen (13 Dec 2026 review, skin-genetics.md P1):
     // different light gives no arrow, just a prompt to retake in the same light.
-    ...(() => { const fair = a && b && similarLight(b.light, a.light); return { sub: a && b ? (fair ? 'Visible signs vs last check' : 'Retake in the same light to compare') : null, dir: fair ? dir(avg(b), avg(a), 8) : null }; })(),
+    ...(() => { const fair = a && b && similarLight(b.light, a.light); return { sub: a && b ? (fair ? 'Visible signs vs last check' : 'Retake in the same light to compare') : null, dir: fair ? dir(avg(b), avg(a), 8) : null, prevAt: fair ? b.at : null, source: 'Skin checks in similar light' }; })(),
     value: n ? `${n}` : null, unit: n ? (n === 1 ? 'skin check' : 'skin checks') : '' };
 }
 function hair(S) {
   const xs = lastOf(S.beauty?.hair?.counts || []), a = xs[xs.length - 1], b = xs[xs.length - 2];
   return { id: 'hair', title: 'Hair', go: 'hair', at: a?.at ?? null,
-    value: a ? `${a.n}` : null, unit: a ? 'hairs, comb count' : '', sub: null, dir: a && b ? dir(b.n, a.n, 5) : null };
+    value: a ? `${a.n}` : null, unit: a ? 'hairs, comb count' : '', sub: null, dir: a && b ? dir(b.n, a.n, 5) : null, prevAt: a && b ? b.at : null, source: 'Your comb counts' };
 }
 function bloods(S) {
   const log = S.longevity?.bloods || [], latest = latestAll(log, S.profile?.sex), look = latest.filter(r => ['urgent', 'review', 'outside'].includes(r.level)).length;
@@ -65,11 +65,11 @@ function bloods(S) {
 }
 function body(S) {
   const scans = lastOf((S.scans || []).filter(x => +x.bf > 0)), a = scans[scans.length - 1], b = scans[scans.length - 2];
-  if (a) return { id: 'body', title: 'Body composition', go: 'bodycomp', at: a.at, value: `${Math.round(a.bf * 10) / 10}`, unit: '% body fat', sub: null, dir: b ? dir(b.bf, a.bf, 0.3) : null };
+  if (a) return { id: 'body', title: 'Body composition', go: 'bodycomp', at: a.at, value: `${Math.round(a.bf * 10) / 10}`, unit: '% body fat', sub: null, dir: b ? dir(b.bf, a.bf, 0.3) : null, prevAt: b ? b.at : null, source: 'Your body scans' };
   const w = lastOf([...(S.food?.weights || []), ...(S.scans || []).filter(x => +x.weight > 0).map(x => ({ at: x.at, kg: +x.weight }))]).filter(x => +x.kg > 0);
   const c = w[w.length - 1], d = w[w.length - 2];
   if (!c) return null; // only when there is something to show
-  return { id: 'body', title: 'Body composition', go: 'bodycomp', at: c.at, value: `${Math.round(c.kg * 10) / 10}`, unit: 'kg', sub: 'Weight', dir: d ? dir(d.kg, c.kg, 0.2) : null };
+  return { id: 'body', title: 'Body composition', go: 'bodycomp', at: c.at, value: `${Math.round(c.kg * 10) / 10}`, unit: 'kg', sub: 'Weight', dir: d ? dir(d.kg, c.kg, 0.2) : null, prevAt: d ? d.at : null, source: 'Your weigh-ins' };
 }
 /** The tiles, in a fixed order. genes: true adds the "coming soon" placeholder (no data, never a value). */
 export function tiles(S = {}, { genes = true } = {}) {
