@@ -5,6 +5,7 @@ import * as athletes from '../athletes.js';
 import { QUALITIES, TESTS, testsFor, profile, valueOf, bandName, programFocus, SELF_Q, SELF_A } from './combine.js';
 import { analyseHops, analyseFlyingSprint, analyseShuttle, analyseNordic, peakPowerSayers } from './tests.js';
 import { SCREENS, ANALYSE, screensFor, topFixes } from './screens.js';
+import { bodyReport, bodyDraft, bodyKeyNumbers, bodyReportHTML, gymLab, crossCheck, CAPACITIES } from './bodyreport.js';
 import { analyseJumps } from '../jump.js';
 import { addJump, mergeJumps } from '../jumps.js';
 import { LAB_KINDS, kindById, importLab, manualLab, unitFor } from './plates.js';
@@ -20,11 +21,11 @@ const legName = s => (s === 'R' ? 'right' : s === 'L' ? 'left' : '');
 export const combineModeName = (m, opts = {}) => DJ_MODES.includes(m) ? `${DJ_NAME} · ${DJ_VIEWS[viewOfMode(m)].name.toLowerCase()}${legName(opts.side) ? ' · ' + legName(opts.side) : ''}` : m.startsWith('c_chk_') ? SCREENS[m.slice(6)].name : TESTS[m.slice(2)].name + (m === 'c_slHop' ? (opts.side === 'R' ? ' · right' : ' · left') : '');
 export const combineMinFps = m => DJ_MODES.includes(m) ? DJ_VIEWS[viewOfMode(m)].minFps : m.startsWith('c_chk_') ? SCREENS[m.slice(6)].minFps : m === 'c_nordic' ? 25 : 50;
 /** Which way the athlete faces the phone for a test (null = either), how long it records, and what the voice says first. */
-export const combineView = m => m === 'c_slHop' ? null : m === 'c_dj_front' || m === 'c_dj_sls' ? 'front' : 'side';
+export const combineView = m => m === 'c_slHop' ? null : m === 'c_dj_front' || m === 'c_dj_sls' ? 'front' : m.startsWith('c_chk_') ? (SCREENS[m.slice(6)]?.view || 'side') : 'side';
 export const combineSecs = m => DJ_MODES.includes(m) ? DJ_VIEWS[viewOfMode(m)].secs : m === 'c_cmj' || m === 'c_slHop' || m === 'c_nordic' ? 15 : 12;
 export const combineIntro = (m, opts = {}) => DJ_INTRO[m]?.(opts?.side) || null;
 // Sprints, deliveries and punches cross the frame, so a partly visible body is expected there.
-export const combineMoving = m => ['c_fly10', 'c_s505', 'c_chk_bowlSide', 'c_chk_sprint', 'c_chk_punch', 'c_chk_lunge'].includes(m);
+export const combineMoving = m => ['c_fly10', 'c_s505', 'c_chk_bowlSide', 'c_chk_sprint', 'c_chk_punch', 'c_chk_lunge', 'c_chk_kick', 'c_chk_mmaKick', 'c_chk_splitStep'].includes(m);
 /** Cone taps a test needs on the video before timing starts. */
 export const gatesFor = m => m === 'c_fly10' ? ['Tap the FIRST cone', 'Now tap the SECOND cone (10 m further)'] : m === 'c_s505' ? ['Tap the 5-metre cone line'] : [];
 
@@ -60,7 +61,7 @@ export function initCombine(host) {
 /** Programme focus for app.js (athletes.buildProgram), from the current combine and movement checks. */
 // The programme only changes when the athlete says yes (comparison doc 2026-12-06 fix #15: before, a new test result
 // silently rewrote their sessions). The first read keeps whatever focus the programme already had.
-const focusNow = c => programFocus(c, topFixes(labFor(c)));
+const focusNow = c => programFocus(c, topFixes(gymLab(labFor(c), c)));
 const focusSig = f => JSON.stringify(f ? [f.limiter?.name || '', (f.fixes || []).map(x => x.title)] : null);
 let focusBusy = false;
 export function currentFocus() {
@@ -179,7 +180,7 @@ function dashHTML(c) {
       ${(focus?.extra || []).map(x => `<div class="btn-row"><span class="small">Added by you: ${e(x.ex.map(id => H.lib[id]?.name || id).join(', '))} (${e(x.name.toLowerCase())})</span><button class="linkbtn" type="button" data-cact="rmWork" data-q="${e(x.quality)}">Remove</button></div>`).join('')}
       <button class="cta" type="button" data-cprog="ath-${c.sport}-${c.role}-${phase}">Open my programme</button>
       <button class="ghost" type="button" data-cact="share">Share my profile with QK</button>
-      ${p.done ? '<button class="ghost" type="button" data-cact="report">Print or save my report (PDF)</button>' : ''}</div>
+      ${p.done ? '<button class="ghost" type="button" data-cact="report">Print or save my report (PDF)</button><button class="ghost" type="button" data-cact="bodySend">Send my whole-body report to my coach</button>' : ''}</div>
     <p class="muted small" style="margin:0">Guide bands are provisional ranges from published team-sport testing, not a population norm, and are under review by QK. Camera readings are not yet checked against lab equipment. This is a performance screen. It doesn't diagnose injuries or medical conditions.</p>`;
 }
 
@@ -277,18 +278,27 @@ function labImport(name) {
 function checksHTML(c) {
   const ids = screensFor(c.sport, c.role); if (!ids.length) return '';
   return `<span class="eyebrow">Movement checks · one phone</span>
-    <div class="card"><p class="muted small" style="margin:0">Film the movement your sport depends on. The app estimates a few angles from your video and compares them with study ranges or coaching guides (each flag says which). These angles are not yet checked against lab equipment. Anything flagged gets matching training in your programme. For a two-camera 3D analysis, use the Biomechanics Lab in Tools.</p></div>
+    <div class="card"><p class="muted small" style="margin:0">Film the movement your sport depends on. It is a window into your body, not a technique lesson: each flag points to a physical quality (for example leg braking strength or trunk side strength), and the app checks it against your own test results. A flag your tests back up becomes gym work; a flag your tests don't back up goes to your coach as technique. These angles are not yet checked against lab equipment. Anything flagged gets matching training in your programme. For a two-camera 3D analysis, use the Biomechanics Lab in Tools.</p></div>
     <div class="stack">${ids.map(id => checkCard(id, c.checks[id])).join('')}</div>`;
+}
+/** What the athlete's own tests say about a movement flag (bodyreport.js crossCheck): body, technique, or not yet known. */
+function verdictLine(f) {
+  const cap = CAPACITIES[f.capacity || ''], x = cap ? crossCheck(f, C()) : null;
+  if (!x) return '';
+  const txt = x.verdict === 'confirmed' ? `Your tests back this up: ${cap.name.toLowerCase()} is a body weakness to train. ${x.reason}`
+    : x.verdict === 'technique' ? `Your tests say the strength is there (${cap.name.toLowerCase()}), so this is technique for your coach. These exercises stay out of your programme. ${x.reason}`
+    : `Body or technique? ${x.reason}`;
+  return `<p class="small body-verdict ${x.verdict}"><b>${x.verdict === 'confirmed' ? 'Body' : x.verdict === 'technique' ? 'Technique' : 'To confirm'}:</b> ${e(txt)}</p>`;
 }
 function checkCard(id, r) {
   const sc = SCREENS[id], badge = b => `<span class="pill ${b === 'study' ? 'cam' : 'voice'}">${b === 'study' ? 'study line' : 'coaching guide'}</span>`, faults = r?.faults || [];
   const name = x => H.lib[x]?.name || x;
   return `<details class="card"><summary style="display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none">
-      <span><b>${e(sc.name)}</b><br><span class="muted small">side-on · slow-motion</span></span>
+      <span><b>${e(sc.name)}</b><br><span class="muted small">${sc.view === 'front' ? 'facing the phone' : 'side-on'} · slow-motion</span></span>
       <span>${!r ? '<span class="pill voice">To do</span>' : faults.length ? `<span class="pill" style="color:var(--warn)">${faults.length} to work on</span>` : '<span class="pill cam">Nothing flagged</span>'}</span></summary>
     <div class="stack" style="margin-top:10px">
       ${r ? `<div class="kv">${r.metrics.map(m => `<span>${e(m.label)} ${badge(m.basis)}<br><span class="muted small">${e(m.target)}</span></span><span>${e(m.value)}${e(m.unit ? ' ' + m.unit : '')}</span>`).join('')}</div>
-        ${faults.map(f => `<div class="finding"><b>${e(f.title)}</b> ${badge(f.basis)}<p>${e(f.why)}</p><p class="muted small">Your value: ${e(f.value)} ${e(f.unit)}${f.threshold ? ` · flag line: ${e(f.threshold)}` : ''}</p>
+        ${faults.map(f => `<div class="finding"><b>${e(f.title)}</b> ${badge(f.basis)}<p>${e(f.why)}</p><p class="muted small">Your value: ${e(f.value)} ${e(f.unit)}${f.threshold ? ` · flag line: ${e(f.threshold)}` : ''}</p>${verdictLine(f)}
           <p class="small"><b>Strengthen:</b> ${e(f.muscles.join(', '))}</p><div class="fixes">${f.ex.map(([x, d]) => `<span>${e(name(x))} · ${e(d)}</span>`).join('')}</div><p class="small"><b>Cue:</b> ${e(f.cue)}</p></div>`).join('')}
         ${r.notes.map(n => `<p class="muted small" style="margin:0">${e(n)}</p>`).join('')}` : ''}
       <ol class="steps">${sc.how.map(x => `<li>${e(x)}</li>`).join('')}</ol>
@@ -399,6 +409,7 @@ function onClick(ev) {
   if (t.dataset.cact === 'share') return share();
   if (t.dataset.cact === 'djParentGo') return djParentAgree();
   if (t.dataset.cact === 'report') return printReport();
+  if (t.dataset.cact === 'bodySend') return sendBodyReport();
   if (t.dataset.cact === 'focusYes') { const ex = c.focusApplied?.extra; c.focusApplied = focusNow(c) || (ex ? { limiter: null, fixes: [] } : null); if (ex && c.focusApplied) c.focusApplied.extra = ex; delete c.focusDeclined; H.persist(); H.toast('Programme updated. Your next session starts with this work.'); return renderCombine(); }
   if (t.dataset.cact === 'focusNo') { c.focusDeclined = focusSig(focusNow(c)); H.persist(); H.toast('Kept as it is. Add the new work from this page any time.'); return renderCombine(); }
   if (t.dataset.cact === 'labsave') {
@@ -551,9 +562,24 @@ export function reportHTML(c = C(), now = Date.now()) {
     ${p.youth ? '<p>Under 16: results are compared with the athlete\'s own last test, not adult bands.</p>' : p.limiter ? `<h4>#1 limiter</h4><p>${e(QUALITIES[p.limiter.quality].name)}: ${e(bandName(p.limiter.score).toLowerCase())} for a ${e(r.name.toLowerCase())}${p.limiter.self ? ' (self-rated)' : ''}.</p>` : ''}
     ${p.strengths.length ? `<p>Strengths: ${p.strengths.map(q => e(QUALITIES[q.quality].short)).join(', ')}.</p>` : ''}
     ${checks ? `<h4>Movement checks</h4><ul>${checks}</ul>` : ''}
+    ${p.done ? `<h4>Whole-body report (for coach review)</h4>${bodyReportHTML(bodyReport(c, { now }), e, x => H?.lib?.[x]?.name || x)}` : ''}
     ${dj.length ? `<h4>${e(DJ_NAME)} (optional)</h4><ul>${dj.map(l => `<li>${e(l.text)}</li>`).join('')}</ul><p class="muted">Compared only with the athlete's own earlier screens and their other leg.</p>` : ''}
     <h4>Programme</h4><p>${focus ? `Each session opens with ${[focus.limiter && `work for the #1 limiter (${e(focus.limiter.name.toLowerCase())})`, focus.fixes?.length && `movement work for ${e(focus.fixes.map(x => x.title.toLowerCase()).join(' and '))}`].filter(Boolean).join(', then ')}.` : 'The sport programme runs without combine changes.'}</p>
     <p class="muted">Guide bands are provisional ranges from published team-sport testing, not a population norm. Camera readings are estimates and have not been checked against lab equipment. A performance screen, not a medical assessment.</p></div>`;
+}
+
+/** Whole-body report → the coach's review queue (Performance Lab, preset 'body'). The athlete sees nothing from it
+ *  until the coach approves. perflab.js is loaded on first use. Local device database for now (same as the Lab). */
+async function sendBodyReport() {
+  const c = C();
+  try {
+    PF = PF || await import('../perflab.js');
+    const { db, me } = pfMe();
+    const r = bodyReport(c);
+    const out = PF.addBodyReport(db, { athleteId: me.id, by: PF.LOCAL_ME, report: r, draft: bodyDraft(r, { lib: H.lib }), keyNumbers: bodyKeyNumbers(c) });
+    PF.saveDb(out.db);
+    H.toast?.('Sent to your coach for review. You\'ll see it once they approve it.');
+  } catch (err) { H.toast?.(err?.message || 'Couldn\'t send it. Try again.'); }
 }
 
 function printReport() {

@@ -30,63 +30,103 @@ const legLenPx = (px, j) => Math.hypot(px[j.h].x - px[j.a].x, px[j.h].y - px[j.a
 // muscles: what to strengthen; ex: [libraryId, dose]; cue: one thing to think about.
 export const FAULTS = {
   // Fast bowling (side-on)
-  frontKneeCollapse: { title: 'Front knee collapses after landing', basis: 'study', severity: 'watch',
+  frontKneeCollapse: { capacity: 'legBrake', title: 'Front knee collapses after landing', basis: 'study', severity: 'watch',
     why: 'Your front knee bends a lot between front-foot landing and release (a "flexor" pattern). Bowlers whose front knee stays firm or straightens bowl faster in studies (Portus 2004; Worthington 2013). Some knee bend is fine: a fully locked knee has its own trade-offs (Crewe 2013), so this is about not collapsing, not locking.',
     muscles: ['Quads (eccentric, braking)', 'Glutes', 'Calves'], ex: [['stepDown', '3×8 front leg, 3 s down'], ['bulgarian', '3×6 heavy, front leg'], ['dropStick', '5 bowling-stride stops']],
     cue: 'Land on a firm front leg and "post" over it.' },
-  shortPlant: { title: 'Front foot lands close under your body', basis: 'coaching', severity: 'watch',
+  shortPlant: { capacity: 'legBrake', title: 'Front foot lands close under your body', basis: 'coaching', severity: 'watch',
     why: 'Your front leg is fairly upright when it lands. A bigger plant angle (front foot further ahead) went with more braking, and more braking went with faster balls (Worthington 2013). A small plant with a flat-foot landing went with higher, faster-rising landing forces.',
     muscles: ['Quads and glutes (braking)', 'Hip flexors (reach)'], ex: [['lunge', '3×8 long stride'], ['dropStick', '4 stride-and-stick'], ['bulgarian', '3×8']],
     cue: 'Reach the front foot out and land heel-first on a long, firm leg.' },
-  longStride: { title: 'Delivery stride is very long', basis: 'study', severity: 'watch',
-    why: 'Your stride is over about 85% of your height. Above that, one study found no extra pace and worse accuracy (Spratford 2016). Target 75–85%.',
+  longStride: { capacity: 'trunkLateral', title: 'Delivery stride is very long', basis: 'study', severity: 'watch',
+    why: 'Your stride is over about 85% of your height. Above that, one study found no extra pace and less control of line and length (Spratford 2016). Target 75–85%.',
     muscles: ['Hip and trunk control'], ex: [['lunge', '3×8 controlled'], ['sidePlank', '3×30 s each']], cue: 'A slightly shorter, more balanced last stride.' },
-  shortStride: { title: 'Delivery stride is short', basis: 'coaching', severity: 'watch',
+  shortStride: { capacity: 'legPower', title: 'Delivery stride is short', basis: 'coaching', severity: 'watch',
     why: 'Your stride is under about 70% of your height, below the 75–85% range coaches aim for (Spratford 2016). A short stride often comes from a slow approach or a weak bound.',
     muscles: ['Hip flexors and glutes (power)'], ex: [['skaterBounds', '3×4'], ['yLateralBound', '3×5 each'], ['yFastSkipping', '3×20 m']], cue: 'Drive the bound forward, not up.' },
-  rearLegCollapse: { title: 'Back leg buckles at back-foot landing', basis: 'coaching', severity: 'watch',
+  rearLegCollapse: { capacity: 'singleLeg', title: 'Back leg buckles at back-foot landing', basis: 'coaching', severity: 'watch',
     why: 'Your back knee bends a lot as the back foot lands. In one study of fast bowlers, a higher, harder bound went with a more bent back leg at back-foot landing (Bull et al. 2026). Not a pass/fail line: a pattern to clean up.',
     muscles: ['Quads and glutes (single-leg landing)'], ex: [['yLateralBound', '3×5 stick each'], ['stepDown', '3×8 each'], ['yFrontBoxJump', '3×3 soft landing']], cue: 'A low, quick bound; land the back foot under your hips.' },
-  sideBend: { title: 'Big trunk side-bend at release', basis: 'coaching', severity: 'watch',
+  sideBend: { capacity: 'trunkLateral', title: 'Big trunk side-bend at release', basis: 'coaching', severity: 'watch',
     why: 'Your trunk bends sideways a lot at release (filmed from behind). Side-bend at release helps pace. Large amounts are something bowling coaches watch closely in young fast bowlers (Bayne et al. 2016). The aim is control, not removing it.',
     muscles: ['Obliques and trunk (both sides)', 'Hips'], ex: [['sidePlank', '3×40 s each'], ['pallof', '3×10 each'], ['mbShotPut', '3×5 each, controlled']], cue: 'Stay taller through release; let the hips turn rather than the spine bend.' },
   // Sprint, max velocity (side-on). S-MAS-style items, scored automatically: a screen, not the validated eye score.
-  overstride: { title: 'Foot lands well ahead of your hips', basis: 'coaching', severity: 'fix',
+  overstride: { capacity: 'hamstringHip', title: 'Foot lands well ahead of your hips', basis: 'coaching', severity: 'fix',
     why: 'At touch-down your foot is far in front of your body. In acceleration studies, a foot landing closer under the body went with a more horizontal push (King 2023). "Foot ahead of the body at touch-down" is also an item in the Sprint Mechanics Assessment Score (S-MAS), a coach-scored sprint checklist (Bramah 2026).',
     muscles: ['Hamstrings and glutes (hip extension)', 'Hip flexors'], ex: [['yFastSkipping', '3×20 m'], ['nordic', '3×5'], ['runSprints', '4×20 m, "step down under you"']], cue: 'Step down under your hips, pull the ground back.' },
-  poorFrontSide: { title: 'Swing knee is low at touch-down', basis: 'coaching', severity: 'fix',
+  poorFrontSide: { capacity: 'hipFlexSpeed', title: 'Swing knee is low at touch-down', basis: 'coaching', severity: 'fix',
     why: 'When your foot lands, the other thigh hasn\'t come through in front. Thigh separation at touch-down is one item in the Sprint Mechanics Assessment Score (S-MAS), a coach-scored sprint checklist (Bramah 2026).',
     muscles: ['Hip flexors', 'Hamstrings (fast switching)'], ex: [['yFastSkipping', '3×20 m'], ['pogoJumps', '3×15'], ['runSprints', '3×20 m, "knees up"']], cue: 'Knees up and switch fast: the free knee should be in front when the foot lands.' },
-  sprintCollapse: { title: 'Hips drop at mid-stance', basis: 'coaching', severity: 'watch',
+  sprintCollapse: { capacity: 'legSpring', title: 'Hips drop at mid-stance', basis: 'coaching', severity: 'watch',
     why: 'Your hips sink a lot while the foot is on the ground. "Vertical collapse at mid-stance" is an S-MAS item (Bramah 2026). Coaches often read this as legs that aren\'t stiff enough to bounce.',
     muscles: ['Calves and Achilles (stiffness)', 'Glutes'], ex: [['pogoJumps', '4×15'], ['singleCalf', '3×12 each'], ['yFrontBoxJump', '3×4']], cue: 'Run tall, "hot ground", bounce off it.' },
-  sprintLean: { title: 'Trunk leans forward at top speed', basis: 'coaching', severity: 'watch',
+  sprintLean: { capacity: 'trunkLateral', title: 'Trunk leans forward at top speed', basis: 'coaching', severity: 'watch',
     why: 'At top speed your trunk leans forward a lot. Forward lean belongs to the first steps of acceleration; at top speed coaches aim for tall posture so the legs can cycle in front.',
     muscles: ['Trunk', 'Hip flexors'], ex: [['deadBug', '3×8 each'], ['yFastSkipping', '3×20 m tall']], cue: 'Tall and proud at top speed.' },
   // Landing (drop jump)
-  kneeValgus: { title: 'Knees cave inward on landing', basis: 'coaching', severity: 'fix',
+  kneeValgus: { capacity: 'hipLateral', title: 'Knees cave inward on landing', basis: 'coaching', severity: 'fix',
     why: 'Your knees move inward when you land (front view). In lab studies, more knee-inward angle went with higher knee load (Sigward 2015). These angles are not yet checked against lab equipment, so compare with your own earlier videos filmed the same way.',
     muscles: ['Glute med and hip external rotators', 'Quads'], ex: [['bandedWalk', '3×12 each way'], ['yLateralBound', '3×5 stick'], ['stepDown', '3×8 knee over 2nd toe']], cue: 'Land with knees over your toes, "push the floor apart".' },
-  landTrunkLean: { title: 'Trunk tips sideways on landing', basis: 'coaching', severity: 'watch',
+  landTrunkLean: { capacity: 'trunkLateral', title: 'Trunk tips sideways on landing', basis: 'coaching', severity: 'watch',
     why: 'Your trunk leans to one side as you land. That is one of the Landing Error Scoring System items (Padua 2009).',
     muscles: ['Trunk', 'Hip abductors'], ex: [['sidePlank', '3×30 s each'], ['singleLegBalance', '3×30 s each']], cue: 'Chest over the knees, shoulders level.' },
-  stiffLanding: { title: 'Stiff landing', basis: 'coaching', severity: 'fix',
+  stiffLanding: { capacity: 'legBrake', title: 'Stiff landing', basis: 'coaching', severity: 'fix',
     why: 'Your knees are fairly straight at touch-down (under 30° bend) or bend less than 45° after it. Both are Landing Error Scoring System errors (Padua 2009). Stiff landings go with higher landing forces.',
     muscles: ['Quads (eccentric)', 'Glutes'], ex: [['yFrontBoxJump', '3×4, step down'], ['jumpSquat', '3×5 soft landing'], ['gobletSquat', '3×8, 3 s down']], cue: 'Land quietly, bend knees and hips like a spring.' },
   // Squash / lunge
-  shallowLunge: { title: 'Lunge is shallow', basis: 'coaching', severity: 'watch',
+  shallowLunge: { capacity: 'legBrake', title: 'Lunge is shallow', basis: 'coaching', severity: 'watch',
     why: 'Your front knee bends less than about 90° at the bottom of the lunge. A deeper, controlled lunge reaches further. Squash data are thin; badminton studies show skilled players land heel-first with lower peak forces (Lam 2018).',
     muscles: ['Quads and glutes', 'Hip mobility'], ex: [['lunge', '3×8 deep'], ['bulgarian', '3×8'], ['lateralLunge', '3×8 each']], cue: 'Sit into the lunge, heel first.' },
-  lungeFatigue: { title: 'Lunges get shallower as you tire', basis: 'coaching', severity: 'fix',
+  lungeFatigue: { capacity: 'legEndurance', title: 'Lunges get shallower as you tire', basis: 'coaching', severity: 'fix',
     why: 'Your last lunges bend about 10° or more less than your first. Under fatigue, studies found less knee bend and stiffer legs, with higher modelled knee load (Xie 2025; Chen 2026, badminton and recreational athletes).',
     muscles: ['Quad and glute endurance', 'Hip abductors'], ex: [['ghosting', '6 × 40 s'], ['bulgarian', '3×12'], ['wallSit', '3×45 s']], cue: 'Keep the same depth on the last lunge as the first.' },
-  lungeTrunk: { title: 'Trunk folds forward in the lunge', basis: 'coaching', severity: 'watch',
+  lungeTrunk: { capacity: 'hamstringHip', title: 'Trunk folds forward in the lunge', basis: 'coaching', severity: 'watch',
     why: 'Your trunk leans far forward (over about 45°) at the bottom of the lunge. Coaches aim for a more upright trunk so you can push back to the T.',
     muscles: ['Glutes and hamstrings', 'Trunk'], ex: [['rdl', '3×8'], ['gobletSquat', '3×8 upright'], ['pallof', '3×10 each']], cue: 'Chest up, push back to the T with the front heel.' },
   // Striking
-  leadLegLeak: { title: 'Lead knee gives way in the punch', basis: 'coaching', severity: 'watch',
+  leadLegLeak: { capacity: 'legBrake', title: 'Lead knee gives way in the punch', basis: 'coaching', severity: 'watch',
     why: 'Your lead knee bends further as the punch lands, so force leaks away. In one lab study of the jab, elite boxers produced about 50% more lead-leg force than juniors (Liu 2022). Coaches see a firm lead leg as the sign that force is reaching the punch.',
     muscles: ['Quads and glutes (lead leg)', 'Calves'], ex: [['pogoJumps', '3×20'], ['yLateralBound', '3×5 stick'], ['mbShotPut', '4×5 each']], cue: 'Plant and brace the lead leg as the punch lands.' },
+  // Fast bowling: forward weight transfer (side-on). Added 15 Dec 2026.
+  weightBack: { capacity: 'accelPower', title: 'Weight stays back at release', basis: 'coaching', severity: 'watch',
+    why: 'At release your hips are still well behind your front foot, so less of your run-up momentum carries on into the ball. Faster bowlers had a faster run-up and faster forward pelvis movement from back-foot landing to release (Kiely et al. 2021), and the front leg mostly brakes and controls rather than pushes (Ferdinands et al. 2026). The line used here is our judgement: no published value exists.',
+    muscles: ['Glutes and quads (braking over the front leg)', 'Sprint speed and leg drive'], ex: [['runSprints', '4×20 m acceleration'], ['trapBarJump', '3×5'], ['dropStick', '5 bowling-stride stops, hips over the front foot']],
+    cue: 'Run through the crease: let your hips travel over the front foot.' },
+  // Football kick (front-on): the standing leg and trunk. Added 15 Dec 2026.
+  kickSupportKneeIn: { capacity: 'hipLateral', title: 'Standing knee caves in as you strike', basis: 'coaching', severity: 'watch',
+    why: 'As your kicking foot meets the ball, your standing knee moves inward. The standing leg holds the whole body still while the other leg swings. In one study, ball speed from an angled approach went with the standing leg\'s hip extension and hip abduction strength (Masuda et al. 2005). The 10° line is a coaching guide.',
+    muscles: ['Glute med and hip abductors (standing leg)', 'Adductors'], ex: [['bandedWalk', '3×12 each way'], ['copenhagen', '3×20 s each'], ['singleLegRdl', '3×8 each']],
+    cue: 'Plant the standing foot and keep that knee over your toes.' },
+  kickTrunkLean: { capacity: 'trunkLateral', title: 'Trunk falls a long way sideways as you strike', basis: 'coaching', severity: 'watch',
+    why: 'Your trunk tips far to one side at ball contact. Some lean away from the ball is normal, so only a large lean is flagged (over 30°, a coaching guide). If your trunk tests strong, this is technique for your coach; if not, it is a strength job.',
+    muscles: ['Obliques and trunk (both sides)', 'Hip abductors (standing leg)'], ex: [['sidePlank', '3×40 s each'], ['pallof', '3×10 each'], ['singleLegBalance', '3×30 s each']],
+    cue: 'Stay tall over the standing leg.' },
+  // MMA kick (front-on): control on one leg and getting back to stance. Added 15 Dec 2026.
+  kickSway: { capacity: 'singleLeg', title: 'Hips wobble while you stand on one leg', basis: 'coaching', severity: 'watch',
+    why: 'While your kick is out, your hips move a lot from side to side over the standing foot. Balance in the kicking position is trainable: a week of one-leg kick-stance practice reduced sway in young karate athletes (Vando et al. 2021). The line used here is our judgement.',
+    muscles: ['Standing-leg glutes and foot', 'Trunk'], ex: [['singleLegBalance', '3×30 s in kick stance'], ['singleLegRdl', '3×8 each'], ['bandedWalk', '3×12 each way']],
+    cue: 'Root the standing foot; the kick moves, the hips don\'t.' },
+  kickRecovery: { capacity: 'singleLeg', title: 'Slow to get back to stance after the kick', basis: 'coaching', severity: 'watch',
+    why: 'After the kick it takes you a long time to land and settle back in stance. Being off balance after a kick leaves you open. The 1-second line is a coaching guide.',
+    muscles: ['Standing-leg control', 'Hip flexors and trunk (bringing the leg back)'], ex: [['singleLegBalance', '3×30 s each'], ['deadBug', '3×8 each'], ['yLateralBound', '3×5 stick each']],
+    cue: 'Kick and snap the leg back to stance in one move.' },
+  // Padel, squash, tennis (front-on): split-step and sideways push. Added 15 Dec 2026.
+  slowPushOff: { capacity: 'legSpring', title: 'Slow first push after the split-step', basis: 'coaching', severity: 'watch',
+    why: 'From landing your split-step to your first sideways push takes longer than about 0.4 s. In world-class badminton the gap from split-step to first step was about 0.25 s (Shishido & Nishijima 2025), though that included reacting to a real shot. If your hop test is strong, this is footwork for your coach.',
+    muscles: ['Calves and Achilles (spring)', 'Glutes (sideways drive)'], ex: [['pogoJumps', '3×15'], ['skaterBounds', '3×4 each'], ['yLateralBound', '3×5 each']],
+    cue: 'Land the split-step on the balls of your feet and push straight away.' },
+  pushKneeIn: { capacity: 'hipLateral', title: 'Pushing knee caves in on the side step', basis: 'coaching', severity: 'watch',
+    why: 'As you push sideways, the knee of your pushing leg moves inward. The hip muscles that hold the knee in line also drive you sideways. The 10° line is a coaching guide.',
+    muscles: ['Glute med and hip abductors', 'Adductors'], ex: [['bandedWalk', '3×12 each way'], ['lateralLunge', '3×8 each'], ['copenhagen', '3×20 s each']],
+    cue: 'Push through the whole foot, knee over the toes.' },
+  narrowSplit: { capacity: 'hipMobility', title: 'Narrow split-step stance', basis: 'coaching', severity: 'watch',
+    why: 'Your feet land closer than about a third of your height apart. World-class badminton players landed about half their height apart (Shishido & Nishijima 2025). A narrow base can be habit or stiff hips; your coach can tell which.',
+    muscles: ['Hip mobility (adductors)', 'Glutes'], ex: [['lateralLunge', '3×8 each'], ['gobletSquat', '3×8 wide stance']],
+    cue: 'Land wide and low, ready to go either way.' },
+  recoveryLean: { capacity: 'trunkLateral', title: 'Trunk tips sideways on the side step', basis: 'coaching', severity: 'watch',
+    why: 'Your trunk leans far to one side as you push off or come back (over 20°, a coaching guide). A trunk that stays over your feet lets you change direction sooner.',
+    muscles: ['Obliques and trunk', 'Hip abductors'], ex: [['sidePlank', '3×40 s each'], ['pallof', '3×10 each']],
+    cue: 'Keep your chest over your feet as you move.' },
 };
 
 /* ------------------------------------------------------------------ screens */
@@ -103,6 +143,13 @@ export const SCREENS = {
     how: ['Phone side-on, 3–4 m away, at hip height.', 'Lunge to a front corner and push back, 10 times, at match pace.', 'The lunge leg nearest the camera.'] },
   punch: { name: 'Straight punch · lead leg', sports: { mma: ['striker', 'allround'], boxing: '*' }, view: 'side', minFps: 120,
     how: ['Phone side-on at hip height, 3 m away, slow-motion.', 'Throw 5 full-power crosses at a bag or pads.', 'Whole body in view, lead leg nearest the camera.'] },
+  // Added 15 Dec 2026: windows into the body, not technique coaching. Each reads the standing leg and the trunk.
+  kick: { name: 'Kick · standing leg', sports: { football: '*' }, view: 'front', minFps: 120,
+    how: ['Phone upright at hip height, 4–5 m in front of you, facing you, behind the ball\'s line so the ball comes towards it.', 'Strike 5 firm passes or shots with your usual foot.', 'Whole body in view. The app films in slow-motion by itself in the iPhone app.'] },
+  mmaKick: { name: 'Round kick · balance', sports: { mma: ['striker', 'allround'] }, view: 'front', minFps: 60,
+    how: ['Phone upright at hip height, 3–4 m away, facing you (where your opponent would be).', 'Throw 5 full round kicks to body height, at a bag, pads or the air, and return to stance each time.', 'Whole body in view.'] },
+  splitStep: { name: 'Split-step and side push', sports: { padel: '*', squash: '*', tennis: '*' }, view: 'front', minFps: 60,
+    how: ['Phone upright at hip height, 4 m in front of you, facing you. A cone 2 m to each side.', 'Split-step, push to touch one cone, come back. Then the other side. 6 in all, at match pace.', 'Whole body in view.'] },
 };
 export const screensFor = (sport, role) => Object.entries(SCREENS).filter(([, s]) => { const r = s.sports[sport]; return r === '*' || (Array.isArray(r) && r.includes(role)); }).map(([id]) => id);
 
@@ -146,8 +193,18 @@ export function bowlSide(frames, { heightCm, sex, arm = null } = {}) {
     metric('Front-knee pattern', pattern, '', 'Portus 2004 categories', 'study'),
     metric('Front-leg plant angle', r0(plant), '°', 'bigger went with more braking and pace', 'study'),
   ];
+  // Forward weight transfer (QK, 15 Dec 2026: "is the weight transferred to the front?"). Side-on, the hips' forward
+  // travel and where they are against the planted front foot at release are ratios of leg length, so no calibration is
+  // needed. Front-leg angle at release: hip behind the front ankle, degrees from vertical (0 = hips right over the foot).
+  const legPx = median(frames.slice(ffc, rel + 1).map(f => legLenPx(f.px, F))), ankF = frames[ffc].px[F.a], hipR = frames[rel].px;
+  const legAtRel = Math.atan2(dir * (ankF.x - hipX(hipR)), ankF.y - hipY(hipR)) * 180 / Math.PI;
+  const travelFfc = dir * (hipX(hipR) - hipX(frames[ffc].px)) / legPx;
+  metrics.push(metric('Front leg at release (hips behind the front foot)', r0(legAtRel), '°', '0° = hips over the front foot; no published target', 'coaching'));
+  metrics.push(metric('Hip travel, front-foot landing → release', r0(travelFfc * 100), '% of leg length', 'more forward travel = more weight carried over the front foot', 'coaching'));
+  if (bfc > 0) metrics.push(metric('Hip travel, back-foot landing → release', r0(dir * (hipX(hipR) - hipX(frames[bfc].px)) / legPx * 100), '% of leg length', 'faster forward pelvis movement went with faster balls (Kiely 2021)', 'study'));
   const faults = [];
   let farLegNote = false;
+  if (Number.isFinite(legAtRel) && legAtRel > 25) faults.push(finding('weightBack', r0(legAtRel), '° behind the front foot', { threshold: 'hips more than 25° behind the front foot at release (our judgement; no published value)' }));
   if (pattern === 'flexor') faults.push(finding('frontKneeCollapse', r0(flex), '° bend after landing'));
   if (plant < 20) faults.push(finding('shortPlant', r0(plant), '° plant angle', { threshold: 'under 20° (coaching guide; no published target)' }));
   if (bfc > 0) {
@@ -167,7 +224,8 @@ export function bowlSide(frames, { heightCm, sex, arm = null } = {}) {
     }
   }
   const notes = ['A straighter front knee goes with pace, but also with more lower-back load (Crewe 2013), and uninjured bowlers kept a little more bend. The lab flags a collapse, not a bend.',
-    'Not measurable with one phone: shoulder counter-rotation, hip–shoulder separation, action type (side-on, front-on, mixed) and elbow legality. Have a bowling coach review your action. Elbow legality can only be tested at an ICC-accredited lab.'];
+    'Not measurable with one phone: shoulder counter-rotation, hip–shoulder separation, action type (side-on, front-on, mixed) and elbow legality. Have a bowling coach review your action. Elbow legality can only be tested at an ICC-accredited lab.',
+    'Weight transfer is read from the hips against the planted front foot, filmed side-on. Falling away to the side at release needs the phone behind the bowler; hip–shoulder separation and rotation need two phones (3D). None of these angles is yet checked against lab equipment.'];
   if (farLegNote) notes.push('The back knee and the stride use your back leg, which is furthest from the camera and partly hidden, so treat those two as rough.');
   if (fps < 100) notes.unshift(`Filmed at ${Math.round(fps)} fps. Fast bowling needs 120 fps or more to catch front-foot contact.`);
   if (sex === 'f') notes.unshift(FEMALE_BOWL);
@@ -334,8 +392,117 @@ export function punch(frames) {
     notes: ['A phone can\'t measure fist speed or the hip-to-shoulder rotation sequence reliably. This screen checks the lead-leg brace only.'] };
 }
 
+/* ---- front-on helpers (kick, round kick, split-step) */
+const shoulderMid = px => ({ x: (px[11].x + px[12].x) / 2, y: (px[11].y + px[12].y) / 2 });
+const trunkSide = px => Math.abs(fromVert(shoulderMid(px), { x: hipX(px), y: hipY(px) })); // trunk lean from vertical
+const legOf = frames => median(frames.map(f => (legLenPx(f.px, SIDE.L) + legLenPx(f.px, SIDE.R)) / 2));
+/** Speed of one ankle in leg lengths per second, per frame. */
+const ankleSpeed = (frames, k, leg) => frames.map((f, i) => i ? Math.hypot(f.px[SIDE[k].a].x - frames[i - 1].px[SIDE[k].a].x, f.px[SIDE[k].a].y - frames[i - 1].px[SIDE[k].a].y) / Math.max(1e-3, (f.t - frames[i - 1].t) / 1000) / leg : 0);
+/** Local peaks of a series above `min`, at least `gap` frames apart. */
+function peaks(v, min, gap) {
+  const out = [];
+  for (let i = 1; i < v.length - 1; i++) {
+    if (!(v[i] >= min)) continue;
+    const lo = Math.max(0, i - gap), hi = Math.min(v.length, i + gap + 1);
+    if (v.slice(lo, hi).every(x => x <= v[i]) && (!out.length || i - out[out.length - 1] > gap)) out.push(i);
+  }
+  return out;
+}
+const around = (frames, i, n = 2) => frames.slice(Math.max(0, i - n), i + n + 1);
+
+/* ---- football kick, front-on: the standing leg and trunk at ball contact (kicking ankle at its fastest) */
+export function kick(frames) {
+  if (frames.length < 20) return fail('Recording is too short. Film 5 kicks.');
+  const fps = measuredFps(frames.map(f => f.t)), leg = legOf(frames);
+  const sL = ankleSpeed(frames, 'L', leg), sR = ankleSpeed(frames, 'R', leg);
+  const kickSide = Math.max(...sL) >= Math.max(...sR) ? 'L' : 'R', stand = kickSide === 'L' ? 'R' : 'L', s = kickSide === 'L' ? sL : sR;
+  const hits = peaks(s, Math.max(4, Math.max(...s) * 0.6), Math.round(fps * 0.6));
+  if (!hits.length) return fail('No kicks found. Face the phone and kick with your whole body in view.');
+  const knee = median(hits.map(i => Math.max(...around(frames, i).map(f => fppa(f.px, stand)))));
+  const lean = median(hits.map(i => median(around(frames, i).map(f => trunkSide(f.px)))));
+  const metrics = [metric('Standing knee inward at contact', r0(knee), '°', 'under 10° (coaching guide)', 'coaching'), metric('Trunk side lean at contact', r0(lean), '°', 'under 30° (coaching guide; some lean is normal)', 'coaching')];
+  const faults = [];
+  if (knee > 10) faults.push(finding('kickSupportKneeIn', r0(knee), '° inward', { threshold: 'over 10° (coaching guide)', side: stand }));
+  if (lean > 30) faults.push(finding('kickTrunkLean', r0(lean), '°', { threshold: 'over 30° (coaching guide)' }));
+  const notes = ['This checks what your body does on the standing leg, not your kicking technique. Ball speed, foot speed and where you plant beside the ball are for your coach.', 'Front-view angles are rough: changes under about 8° between tests can be measurement noise (Munro 2012).'];
+  if (fps < 100) notes.unshift(`Filmed at ${Math.round(fps)} fps. Ball contact is over in a few thousandths of a second; slow-motion (120 fps or more) catches it.`);
+  return { ok: true, fps: Math.round(fps), reps: hits.length, side: stand, metrics, faults, notes };
+}
+
+/* ---- MMA round kick, front-on: sway over the standing foot while the kick is out, and time back to stance */
+export function mmaKick(frames) {
+  if (frames.length < 20) return fail('Recording is too short. Throw 5 kicks.');
+  const fps = measuredFps(frames.map(f => f.t)), leg = legOf(frames);
+  const floor = k => median(frames.map(f => f.px[SIDE[k].a].y).sort((a, b) => b - a).slice(0, Math.max(3, Math.round(frames.length / 4))));
+  const fl = { L: floor('L'), R: floor('R') }, ht = (f, k) => (fl[k] - f.px[SIDE[k].a].y) / leg;
+  const reps = [];
+  let i = 0;
+  while (i < frames.length) {
+    if (Math.max(ht(frames[i], 'L'), ht(frames[i], 'R')) < 0.5) { i++; continue; }
+    let j = i; while (j < frames.length && Math.max(ht(frames[j], 'L'), ht(frames[j], 'R')) >= 0.5) j++;
+    const ep = frames.slice(i, j), kk = median(ep.map(f => ht(f, 'L'))) > median(ep.map(f => ht(f, 'R'))) ? 'L' : 'R', st = kk === 'L' ? 'R' : 'L';
+    const rel = ep.map(f => (hipX(f.px) - f.px[SIDE[st].a].x) / leg);
+    const sway = Math.max(...rel) - Math.min(...rel);
+    const knee = Math.max(...ep.map(f => fppa(f.px, st)));
+    // Back in stance: both feet down and the hips nearly still for 3 frames running.
+    const peakI = i + ep.reduce((b, f, n) => (ht(f, kk) > ht(ep[b], kk) ? n : b), 0);
+    let back = -1;
+    for (let k = j; k < frames.length - 3; k++) {
+      const down = n => ht(frames[n], 'L') < 0.08 && ht(frames[n], 'R') < 0.08;
+      const still = n => Math.abs(hipX(frames[n + 1].px) - hipX(frames[n].px)) / leg / Math.max(1e-3, (frames[n + 1].t - frames[n].t) / 1000) < 0.4;
+      if ([k, k + 1, k + 2].every(n => down(n) && still(n))) { back = k; break; }
+    }
+    reps.push({ sway, knee, st, rec: back > 0 ? (frames[back].t - frames[peakI].t) / 1000 : null });
+    i = j + 1;
+  }
+  if (!reps.length) return fail('No kicks found. Face the phone and kick to body height with your whole body in view.');
+  const sway = median(reps.map(r => r.sway)), knee = median(reps.map(r => r.knee)), recs = reps.map(r => r.rec).filter(Number.isFinite), rec = recs.length ? median(recs) : null;
+  const metrics = [metric('Hip sway over the standing foot', r0(sway * 100), '% of leg length', 'small (our judgement: under 25%)', 'coaching'), metric('Standing knee inward', r0(knee), '°', 'under 10° (coaching guide)', 'coaching')];
+  if (rec != null) metrics.push(metric('Back to stance after the kick', +rec.toFixed(2), 's', 'under 1 s (coaching guide)', 'coaching'));
+  const faults = [];
+  if (sway > 0.25) faults.push(finding('kickSway', r0(sway * 100), '% of leg length', { threshold: 'over 25% of leg length (our judgement)' }));
+  if (knee > 10) faults.push(finding('kickSupportKneeIn', r0(knee), '° inward', { threshold: 'over 10° (coaching guide)', side: reps[0].st }));
+  if (rec != null && rec > 1) faults.push(finding('kickRecovery', +rec.toFixed(2), 's', { threshold: 'over 1 s (coaching guide)' }));
+  return { ok: true, fps: Math.round(fps), reps: reps.length, metrics, faults, notes: ['This checks balance and control on the standing leg, not kicking technique. Kick speed and hip turn need slow-motion and 3D, so they are for your coach.'] };
+}
+
+/* ---- padel / squash / tennis, front-on: split-step landing, then the first sideways push */
+export function splitStep(frames) {
+  if (frames.length < 30) return fail('Recording is too short. Do 6 split-steps and side pushes.');
+  const fps = measuredFps(frames.map(f => f.t)), leg = legOf(frames), stature = leg / 0.491;
+  const floor = median(frames.map(f => Math.max(f.px[27].y, f.px[28].y)).sort((a, b) => b - a).slice(0, Math.max(3, Math.round(frames.length / 4))));
+  const up = f => floor - Math.max(f.px[27].y, f.px[28].y) > leg * 0.03; // both feet off the floor
+  const reps = [], minGap = 0.8 * 1000;
+  for (let i = 1; i < frames.length; i++) {
+    if (!(up(frames[i - 1]) && !up(frames[i]))) continue;
+    if (reps.length && frames[i].t - frames[reps[reps.length - 1].i].t < minGap) continue;
+    const x0 = hipX(frames[i].px);
+    let j = i; while (j < frames.length && Math.abs(hipX(frames[j].px) - x0) < leg * 0.1 && frames[j].t - frames[i].t < 1500) j++;
+    if (j >= frames.length || frames[j].t - frames[i].t >= 1500) continue;
+    const d = Math.sign(hipX(frames[j].px) - x0);
+    // The pushing leg is the one away from the direction of travel.
+    const push = d * (frames[i].px[27].x - frames[i].px[28].x) < 0 ? 'L' : 'R';
+    const win = frames.slice(i, Math.min(frames.length, j + Math.round(fps * 0.3)));
+    reps.push({ i, width: Math.abs(frames[i].px[27].x - frames[i].px[28].x) / stature, push: (frames[j].t - frames[i].t) / 1000,
+      knee: Math.max(...win.map(f => fppa(f.px, push))), lean: Math.max(...frames.slice(i, Math.min(frames.length, j + Math.round(fps * 0.5))).map(f => trunkSide(f.px))) });
+  }
+  if (reps.length < 2) return fail('Fewer than 2 split-steps found. Face the phone, hop lightly, then push sideways to a cone.');
+  const m = k => median(reps.map(r => r[k]));
+  const width = m('width'), push = m('push'), knee = m('knee'), lean = m('lean');
+  const metrics = [metric('Split-step stance width', r0(width * 100), '% of height', 'top badminton players ≈ 50% (Shishido 2025)', 'study'),
+    metric('Split-step landing → first push', +push.toFixed(2), 's', 'under about 0.4 s (coaching guide)', 'coaching'),
+    metric('Pushing knee inward', r0(knee), '°', 'under 10° (coaching guide)', 'coaching'), metric('Trunk side lean on the step', r0(lean), '°', 'under 20° (coaching guide)', 'coaching')];
+  const faults = [];
+  if (push > 0.4) faults.push(finding('slowPushOff', +push.toFixed(2), 's', { threshold: 'over 0.4 s (coaching guide)' }));
+  if (knee > 10) faults.push(finding('pushKneeIn', r0(knee), '° inward', { threshold: 'over 10° (coaching guide)' }));
+  if (width < 0.33) faults.push(finding('narrowSplit', r0(width * 100), '% of height', { threshold: 'under a third of height (coaching guide)' }));
+  if (lean > 20) faults.push(finding('recoveryLean', r0(lean), '°', { threshold: 'over 20° (coaching guide)' }));
+  return { ok: true, fps: Math.round(fps), reps: reps.length, metrics, faults,
+    notes: ['This is a self-started drill: no ball to react to, so the times are a little quicker than in a match and read your legs, not your reading of the game.', 'Squash and padel research on the split-step is thin; the reference numbers come from badminton.'] };
+}
+
 function fail(msg) { return { ok: false, issues: [msg], metrics: [], faults: [], notes: [] }; }
-export const ANALYSE = { bowlSide, bowlBehind, sprint, landFront, landSide, lunge, punch }; // bowlBehind and landFront stay for tests and reuse
+export const ANALYSE = { bowlSide, bowlBehind, sprint, landFront, landSide, lunge, punch, kick, mmaKick, splitStep }; // bowlBehind and landFront stay for tests and reuse
 
 /** Fixes for the plan: the two most important faults across all screens ('fix' before 'watch'). */
 export function topFixes(lab = {}) {
