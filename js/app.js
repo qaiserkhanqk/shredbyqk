@@ -225,7 +225,7 @@ import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
 import { formScore, repsLine, setTally, cleanLabel, SetPraise } from './formscore.js';
-import { moveFlag } from './move-contract.js';
+import { moveFlag, newPoseBuffer, pushPose } from './move-contract.js';
 import { setReview } from './set-coach.js';
 import * as TM from './trainmode.js'; // the one programme Training shows (QK 2026-12-11)
 import { wireDeepKeySetting } from './deep-config.js';
@@ -1263,6 +1263,8 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   const rx = mode === 'form' && !auto ? curRx : null;
   live = { rx, mode, source, opts, gates: [], timeScale: 1, frames: [], t0: null, lost: 0, wrong: 0, setupFrames: 0, demo: null, done: false, steps: 0, mPerPx: null, standFrames: [], times: [],
     auto, det: auto ? new ExerciseDetector() : null, buf: [], sets: [], lastRepT: 0 };
+  // Movement brief replay (anatomyViewer switch, off): the set's skeleton points, memory only (js/move-contract.js pushPose).
+  dropSetPose(); live.pose = mode === 'form' && !auto && moveFlag('anatomyViewer') ? newPoseBuffer() : null;
   // The frame clock starts again for every recording. Before, a camera session left it at a large performance.now()
   // value, so every frame of the next uploaded video looked "old" and was skipped ("Recording is too short").
   lastTs = -1;
@@ -1542,6 +1544,7 @@ function formFrame(px, ctx, t) {
   }
   // Side-on, measured on the rep engine's locked side, so the smoothed angles don't jump to the far side's.
   const raw = ex.metrics(px, engine.view, engine.lockedSide?.()), m = { ...raw };
+  if (live.pose && !live.replaying) pushPose(live.pose, px, t);
   for (const k of ['knee', 'hip', 'elbow', 'torsoLean', 'heelLift', 'shY', 'hipY', 'spineBend', 'leanBack', 'shoulder']) if (raw[k] != null) m[k] = smooth.push(k, raw[k], t);
   // Per-joint gate: if a joint this exercise is judged on is hidden or blurry, count the rep but don't judge it.
   const vis = jointVisibility(px, ex.primary, engine.view);
@@ -1850,6 +1853,11 @@ function endSet() {
   $('#sReps').textContent = hold ? `${reps} s` : reps; $('#sClean').textContent = hold ? `${good} s in good position` : cleanLabel(tl);
   $('#sCompare').textContent = !reps ? 'No reps counted. Check the camera angle in the setup tips.' : prevScore == null ? 'First set logged. Next time you\'ll see your progress here.' : score > prevScore ? `Up from ${prevScore}% last time.` : `Last time: ${prevScore}%.`;
   if (live?.sets?.length) $('#sCompare').textContent += ` Also saved this session: ${live.sets.join(', ')} reps.`;
+  // The set's skeleton replay (anatomyViewer, off). The frames stay in memory and are dropped when the summary closes.
+  setPose = !hold && live?.pose?.frames.length >= 2 ? { frames: live.pose.frames, view: engine?.view === 'front' ? 'front' : 'side', reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })) } : null;
+  if (live) live.pose = null;
+  try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
+  $('#sReplayBox').hidden = !setPose; $('#sReplayBtn').hidden = false; $('#sReplay').innerHTML = ''; $('#sReplay').hidden = true;
   // Movement brief (15 Dec 2026), behind the setReview switch (ships off; moveFlag reads a per-device owner override): one short line, e.g. "10 reps completed. I could
   // check 8. Your last two were shallower." Range here is the rep engine's own range per rep (bigger = deeper).
   if (moveFlag('setReview') && !hold && reps) $('#sCompare').textContent = setReview({ completed: tl.reps, reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })), deeperIsLower: false }).text;
@@ -1921,6 +1929,19 @@ function endSet() {
   live = null;
 }
 
+// The last set's skeleton frames for "Watch replay" (memory only; dropped with the set summary).
+let setPose = null, setPoseViewer = null;
+function dropSetPose() {
+  setPose = null; try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
+  const b = document.getElementById('sReplayBox'); if (b) { b.hidden = true; document.getElementById('sReplay').innerHTML = ''; }
+}
+async function openSetReplay() {
+  if (!setPose) return;
+  const ui = await import('./move-ui.js'), box = $('#sReplay');
+  box.hidden = false;
+  if (!setPoseViewer) setPoseViewer = ui.mountViewer(box, setPose.frames, { recordedView: setPose.view, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  $('#sReplayBtn').hidden = true;
+}
 function stopLive() {
   cancelAnimationFrame(raf);
   arEnd(live);
@@ -2029,14 +2050,15 @@ $('#doneBtn').onclick = () => {
   // Set done never leaves training (QK, 2026-12-09: "ticking done set takes me to Home"): back to the open workout,
   // else the Training screen underneath.
   const back = wl && !wl.done && wl.day === todayKey() && (camFromWork || $('#workout').classList.contains('on')); camFromWork = false;
-  stopRest(); $('#summary').hidden = true;
+  stopRest(); dropSetPose(); $('#summary').hidden = true;
   // 14 Dec 2026 (QK): the list opened at the top after a form check; it now comes back to the exercise he is on.
   if (back) { tab('workout'); renderWorkLog(); return wlFocus(exKey); }
   flow = null; keepAwake(false);
   const under = $('.screen.on')?.id; tab(under && under !== 'workout' && hubOf(under) === 'train' ? under : 'train'); renderToday();
 };
 // After a camera set the phone is already placed, so the next set starts straight away.
-$('#nextSet').onclick = () => { if (flow) return nextInFlow(); stopRest(); $('#summary').hidden = true; if (lastSource === 'camera' && curEx()) startLive({ mode: 'form', source: 'camera' }); else openSetup(exKey); };
+$('#sReplayBtn').onclick = () => openSetReplay().catch(e => toast('Replay could not open: ' + e.message));
+$('#nextSet').onclick = () => { if (flow) return nextInFlow(); stopRest(); dropSetPose(); $('#summary').hidden = true; if (lastSource === 'camera' && curEx()) startLive({ mode: 'form', source: 'camera' }); else openSetup(exKey); };
 // Fix a miscount. The form score then leaves this set out, because the camera didn't see the added reps.
 function fixReps(d) {
   if (!lastSet) return;
@@ -2073,7 +2095,7 @@ $('#restBtn').onclick = () => {
 function startGuided() {
   const item = LIB[exKey], mode = coachOf(item), dose = sessionCap.withDose(item, (dayItems() || []).find(x => x[0] === exKey)); // today's minutes or rounds, as the intro line says
   const target = mode === 'hold' ? item.hold || 10 : mode === 'timer' ? (dose.mins || 20) * 60 : mode === 'intervals' ? dose.rounds : mode === 'stopwatch' ? 0 : item.reps || 10;
-  $('#setup').hidden = true; $('#summary').hidden = true; $('#live').hidden = false;
+  $('#setup').hidden = true; dropSetPose(); $('#summary').hidden = true; $('#live').hidden = false;
   live = { mode: 'guided', coach: mode, source: 'voice', done: false, reps: 0, secs: 0, timers: [], target };
   $('#formMeters').hidden = true; $('#gaitMeters').hidden = true; $('#repBig').hidden = false; $('#cueHint').hidden = true; $('#detectChip').hidden = true;
   $('#flipCam').hidden = true; $('#readout').innerHTML = ''; $('#status').textContent = ''; $('#recBadge').hidden = true;
@@ -2929,7 +2951,7 @@ function beginFlow(ids) {
 function nextInFlow(first, finish) {
   if (!flow) return;
   const k = flowNextId();
-  stopRest(); $('#summary').hidden = true; $('#flowNext').hidden = true;
+  stopRest(); dropSetPose(); $('#summary').hidden = true; $('#flowNext').hidden = true;
   // Workout list on: after a camera set or a coached exercise, go back to the list (the list finishes the workout).
   if (!finish && wl && wl.day === todayKey() && quickMode()) { $('#setup').hidden = true; tab('workout'); renderWorkLog(); return wlFocus(exKey); }
   if (!k || finish) return finishFlow();
@@ -4777,8 +4799,22 @@ function openScreenRunner(msg = '') {
 }
 
 function finishScreen() {
-  const ik = S.rehab.intake, done = ik.results.filter(x => !x.skipped);
-  showPlan(COND[ik.cond], ik.info, ik.a, screenFindings(ik.results), done, screenAdjust(ik.results));
+  const ik = S.rehab.intake, done = ik.results.filter(x => !x.skipped), findings = screenFindings(ik.results);
+  const plan = () => showPlan(COND[ik.cond], ik.info, ik.a, findings, done, screenAdjust(ik.results));
+  if (!moveFlag('rehabResults')) return plan();
+  // Movement brief (rehabResults switch, off): what we could check, the next step and when to check again, first.
+  import('./move-ui.js').then(ui => {
+    ui.ensureCss(document);
+    const names = Object.fromEntries(Object.keys(ROM_TESTS).map(k => [k, ROM_TESTS[k].name]));
+    openSheet(`${ui.rehabResultsCard(ui.rehabResultsData({ results: ik.results, findings, names }))}<div class="btn-row"><button class="cta" type="button" id="rrPlan">See my plan</button></div>`);
+    $('#rrPlan').onclick = plan;
+    document.querySelectorAll('#rsheetBody [data-retry]').forEach(b => b.onclick = () => {
+      const [test, side] = b.dataset.retry.split('|'), i = ik.results.findIndex(r => r.skipped && r.test === test && (r.side || '') === side);
+      if (i < 0) return;
+      ik.results.splice(i, 1); ik.queue.push({ test, side: side || null }); ik.idx = ik.queue.length - 1; persist(); openScreenRunner();
+    });
+    document.querySelectorAll('#rsheetBody [data-skip]').forEach(b => b.onclick = () => { b.closest('li').querySelectorAll('button').forEach(x => { x.hidden = true; }); });
+  }).catch(() => plan());
 }
 
 // 4. The plan, before the programme starts. Test first (QK, 2026-12-10 #1 and #7): a condition whose plan depends on

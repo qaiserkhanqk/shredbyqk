@@ -33,7 +33,7 @@ where it is named.
 | No silent person switch; no phantom reps; setup not counted | move-contract trackIdentity, measureReps | tested with fixtures (Q02) |
 | Filter timing shift and peak attenuation vs raw events | — | not run (needs labelled raw reference events) |
 | Anatomical viewer: rig mapping, stable segments, holds unseen bones, display-only, "Estimated view" label, asset contract | `js/anatomy-rig.js` | implemented, tested with fixtures; **no renderer screen, no licensed anatomical asset** (visual gap) |
-| Replay controls (play, frame step, scrub, 0.25×/0.5×/1×, zoom, drag, front/side/rear presets, clock kept across views) and skeleton renderer | `js/move-ui.js` mountViewer, ReplayClock, drawSkeleton; `move-preview.html` | implemented, tested with fixtures (tests/move-ui.cjs, browser); not yet opened from the real set summary. Live Coach overlay / Anatomical Mirror during a set: not built |
+| Replay controls (play, frame step, scrub, 0.25×/0.5×/1×, zoom, drag, front/side/rear presets, clock kept across views) and skeleton renderer | `js/move-ui.js` mountViewer, ReplayClock, drawSkeleton; `move-preview.html` | implemented, tested with fixtures (tests/move-ui.cjs; in the real app from the set summary behind `anatomyViewer`, tests/move-app.cjs; pose buffer bounded and memory-only, tests/move-screens.test.mjs). Live Coach overlay / Anatomical Mirror during a set: not built |
 | Muscles targeted, from reviewed metadata only | anatomy-rig musclesFor (library lists main groups only; secondary/stabilising left empty) | implemented; awaiting specialist review |
 | Coach-only records excluded server-side, not hidden by CSS | `js/pair-session.js` athletePayload (Lab); existing `coach-privacy` tests | implemented for Lab payloads |
 
@@ -64,7 +64,7 @@ where it is named.
 | Red flag, stop, skip, wrong placement, inconsistent sensor → no stored value | rehab-guard progressionGuard, sensorConsistency | tested with fixtures (R05) |
 | Clinical rule register | `clinical-rule-register.md` (579 rules; none signed off in code, so none may authorise progression on its own) | awaiting specialist review |
 | Validation sheets per measurement | `validation-templates.md` | blank templates only; not run |
-| Anatomical replay of the observed joint | `js/move-ui.js` mountViewer (joint highlight); rehab results page `rehabResultsCard` | implemented, tested with fixtures on the preview page; not shown after a real rehab test yet |
+| Anatomical replay of the observed joint | `js/move-ui.js` mountViewer (joint highlight); rehab results page `rehabResultsCard` | implemented; rehab results page shown in the real movement-check flow behind `rehabResults` (tests/move-app.cjs, move-screens); joint-highlighted replay of a rehab test not wired |
 
 ## Section 4 — Performance Lab
 
@@ -81,7 +81,7 @@ where it is named.
 | Demo / no GPU / rejected / timeout never shown as a result | pair-session serviceOutcome | tested with fixtures (P09) |
 | Inspect turn events with ambiguity and manual correction | `js/inspect-turn.js` | tested with fixtures (P10) |
 | Server paired-input contract, GPU timing, 2–3 minute benchmark, cost | `server/body3d/body3d/paired.py` + `tests/test_paired.py` | contract implemented, tested with fixtures (11 checks; thresholds proved equal to the phone; two-camera 3D refused as not built); not wired to an endpoint. GPU timing, benchmark, cost: blocked (no GPU server or representative clips) |
-| MacBook console screens, PDF export | `coach.html` Assessments section + `js/coach-move.js` (pairCapture, off); `js/move-ui.js` coachQueueTable, coachWorkspace, angleCurve; athleteReceiptCard | console and athlete receipt implemented, tested with fixtures (browser, demo club); PDF export not built |
+| MacBook console screens, PDF export | `coach.html` Assessments section + `js/coach-move.js` (pairCapture, off); `js/move-ui.js` coachQueueTable, coachWorkspace, angleCurve; athleteReceiptCard | console implemented, tested with fixtures (browser, demo club); athlete receipt in the real Performance Lab screen behind `athleteReceipt`, tested with fixtures after a real coach approval (tests/move-app.cjs); PDF export not built |
 
 ## Section 5 — performance and proof
 

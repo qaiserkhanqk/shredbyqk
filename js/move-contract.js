@@ -32,6 +32,8 @@ export const MOVEMENT_FLAGS = Object.freeze({
   // The set summary's "Reps left in the tank" row guessed reps in reserve from how much the reps slowed. The brief
   // treats velocity-loss thresholds as research-only until checked for each exercise, so the row is off (15 Dec 2026).
   videoRir: false,
+  rehabResults: false, // "What could we check? / next step / when again" page after a rehab movement check
+  athleteReceipt: false, // the athlete's plain-words receipt in Performance Lab (status until approved, then lines)
 });
 
 /** Per-device override of a switch (owner testing only, never synced). Shipped defaults above stay off. */
@@ -45,6 +47,25 @@ export function setMoveFlag(name, on, storage = globalThis.localStorage) {
   let f = {}; try { f = JSON.parse(storage?.getItem(MOVE_FLAGS_KEY) || '{}'); } catch {}
   f[name] = !!on; try { storage.setItem(MOVE_FLAGS_KEY, JSON.stringify(f)); } catch {}
   return f;
+}
+
+/**
+ * A set's pose frames for the replay (movement brief, 15 Dec 2026). Memory only: never stored, never sent, and the
+ * caller drops it when the set summary closes. Permitted data only: body landmark x, y and visibility, rounded; the
+ * eye and mouth points (ids 1-6, 9, 10) and any image are never kept. Bounded: about 15 frames a second and at most
+ * 900 frames (one minute); older frames are dropped first. [J] for both numbers.
+ */
+export const POSE_KEEP = Object.freeze({ hz: 15, maxFrames: 900 });
+const FACE_DROP = new Set([1, 2, 3, 4, 5, 6, 9, 10]);
+export const newPoseBuffer = () => ({ frames: [], lastT: -Infinity, dropped: 0 });
+export function pushPose(buf, px, t) {
+  if (!buf || !Array.isArray(px) || !Number.isFinite(t) || t - buf.lastT < 1000 / POSE_KEEP.hz) return false;
+  const r1 = v => Math.round(v * 10) / 10;
+  buf.frames.push({ t, px: px.slice(0, 33).map((p, i) => (p && !FACE_DROP.has(i) && Number.isFinite(p.x) && Number.isFinite(p.y)
+    ? { x: r1(p.x), y: r1(p.y), visibility: Math.round((p.visibility ?? p.v ?? 1) * 100) / 100 } : null)) });
+  buf.lastT = t;
+  if (buf.frames.length > POSE_KEEP.maxFrames) { buf.frames.shift(); buf.dropped++; }
+  return true;
 }
 
 /** Observation states for one joint in one frame. */

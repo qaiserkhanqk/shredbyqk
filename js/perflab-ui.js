@@ -7,6 +7,7 @@ import * as P from './perflab.js';
 import { SERVER3D_CONFIG, submitJob, pollJob } from './server3d.js';
 import { LIB } from './library.js';
 import { perfCloud } from './perflab-cloud.js';
+import { moveFlag } from './move-contract.js';
 import { deepOffered } from './deep.js';
 import { deepCard, wireDeep, findingCardsHtml, trendHtml } from './deep-ui.js';
 
@@ -46,8 +47,19 @@ export async function renderPerfLab() {
   if (JSON.stringify(cov) !== JSON.stringify(ctx.S.perflabCovers || { kinds: [], until: 0 })) { ctx.S.perflabCovers = cov; ctx.persist?.(); }
   if (!me) { root.innerHTML = joinCard(); wireJoin(st); return; }
   const gate = P.uploadGate(me);
+  // Movement brief (athleteReceipt switch, off): "Your coach is reviewing your assessment." until approval, then a
+  // plain-words receipt with the next check date. The screen code loads only when the switch is on.
+  let receipt = '';
+  if (moveFlag('athleteReceipt')) {
+    try {
+      const [ui, ps] = await Promise.all([import('./move-ui.js'), import('./pair-session.js')]);
+      ui.ensureCss(document);
+      receipt = `<div class="stack" id="pfReceipt">${ui.athleteReceiptHtml({ view, me, payload: ps.athletePayload, reviewing: ps.REVIEWING })}</div>`;
+    } catch (e) { console.warn('receipt:', e.message); }
+  }
   root.innerHTML = `
     ${mode === 'local' ? '<p class="muted small" style="margin:0"><b>Demo on this phone.</b> No club server yet: the coach review is on this device at <code>coach.html</code> (Performance Lab).</p>' : ''}
+    ${receipt}
     <div class="card stack" id="pfRecord">${recordCard(gate, me)}</div>
     ${gate.ok && deepOffered() ? deepCard(ctx.S.deep) : ''}
     <p class="muted small" id="pfStatus" role="status" ${sent ? '' : 'hidden'}>${sent ? P.SENT_LINE + ' You’ll see their notes here once they’ve looked at it.' : ''}</p>

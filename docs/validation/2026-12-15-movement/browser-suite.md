@@ -130,3 +130,20 @@ PASS 33s voicetier-ui.cjs
 PASS 10s weaklinks-ui.cjs
 PASS 19s worklog-ui.cjs
 ```
+
+## Affected suites after the in-app screens (replay, rehab results, athlete receipt)
+
+Run on the worktree (three at a time, same settings), then `git checkout -- docs/screenshots`. All pass:
+
+```
+PASS move-app.cjs (new: switches on and off, 24 checks)
+PASS move-ui.cjs
+PASS e2e.cjs
+PASS rehab-flow-ui.cjs
+PASS perflab-ui.cjs
+PASS camera-live.cjs
+PASS a11y.cjs
+PASS coach-perf-ui.cjs
+PASS train-flow.cjs
+syntax: all files parse · unit: move-screens 24, move-contract 35, sw, sport-priority 737, perflab-pairing 97
+```

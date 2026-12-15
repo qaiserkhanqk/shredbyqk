@@ -7,7 +7,9 @@ not installed on any phone. Offline cache `shred-qk-v259`.
 **The honest headline.** The rules that decide what may be measured, what may change and who must approve it are built
 and tested with made-up data (1,594 unit checks and 11 server checks, all passing). The screens are built too: the skeleton replay,
 the rest-timer line, the plan-change card with Undo, the rehab results page, the coach queue on the MacBook page and the
-athlete receipt (38 browser checks, including an accessibility audit with no WCAG A/AA violations). **Every new switch
+athlete receipt (38 browser checks, including an accessibility audit with no WCAG A/AA violations). Three of them
+now open inside the real app with their switch on: the replay from a real set, the rehab results page after a movement
+check, and the athlete receipt after coach approval (24 in-app checks, plus 24 unit checks). **Every new switch
 ships off**, so the app your clients use is unchanged except that one guess ("Reps left in the tank") is hidden. Nothing
 was tried on your iPhone, on two phones together, on a GPU server, or against a goniometer or motion capture.
 
@@ -46,10 +48,12 @@ exercises) · `validation-templates.md` (blank sheets) · `baseline-unit.md` and
   in a desktop browser on `move-preview.html` (38 checks: replay clock, labels, Accept/Keep/Edit/Undo, 44-pixel
   buttons, right-to-left, no banned words, axe WCAG A/AA clean). The rest-timer line inside the real app: *implemented*,
   *not run* with the switch on.
-- **Still blocked / not built.** The replay is not yet opened from the real set summary (the app does not keep the set's
-  pose frames for replay; that needs a small recorder change). The licensed anatomical skeleton: *blocked* (none
-  bundled; the generated stand-in is used). Equipment-occlusion checks on a real bench; speed and battery on your
-  iPhone: *not run*.
+- **Replay from the real set (`anatomyViewer`, off).** While a camera set runs, the app keeps the set's skeleton points
+  in memory only: about 15 a second for at most one minute, x/y/visibility only, no eye or mouth points, no video. The
+  set summary then offers "Watch replay"; leaving the summary drops the points, and nothing is ever written to storage.
+  *Tested with fixtures* in the real app with the demo lifter (tests/move-app.cjs) and in unit tests (move-screens).
+- **Still blocked / not built.** The licensed anatomical skeleton: *blocked* (none bundled; the generated stand-in is
+  used). Equipment-occlusion checks on a real bench; speed, memory and battery on your iPhone: *not run*.
 
 ## 2. Home Injury Rehabilitation (one phone)
 
@@ -65,7 +69,12 @@ exercises) · `validation-templates.md` (blank sheets) · `baseline-unit.md` and
 - **Offline.** The last approved routine stays available and restrictions still apply; no second phone or helper.
 - **Demonstrated.** Guard: *tested with fixtures* (R01–R05, 645 checks). Results page: *tested with fixtures* in the
   browser. Rule sign-off: *awaiting specialist review*. Goniometer comparison: *not run*.
-- **Still blocked.** The results page is not yet shown after a real rehab test in the app (preview only).
+- **In the real flow (`rehabResults`, off).** After the movement check, before the plan, the results page lists each
+  test: what it found (the same sentence the plan uses) or "Not checked" with the reason and Try again. Try again puts
+  that test back in the check; "See my plan" opens the usual plan. The next check is named as the weekly check-in a week
+  on. *Tested with fixtures* in the real app (every step skipped, one retried) and in unit tests (measured results).
+- **Still blocked.** A measured result shown on this page from a real camera or sensor test: *not run* (the browser can
+  only skip steps).
 
 ## 3. Performance Lab (two phones, MacBook review, athlete)
 
@@ -91,7 +100,10 @@ exercises) · `validation-templates.md` (blank sheets) · `baseline-unit.md` and
   the contract is not wired to it.
 - **Demonstrated.** Lifecycle, sync checks, approval, redaction, sport priorities, Inspect turn: *tested with fixtures*
   (97 + 737 checks). Coach queue in `coach.html` and athlete receipt: *tested with fixtures* in the browser (demo club).
-  Paired contract: *tested with fixtures* (11 server checks). Two real phones, GPU timing and cost: *not run*. Signed
+  In the real athlete screen (`athleteReceipt`, off): "Your coach is reviewing your assessment." while a test waits, then
+  after the coach approves on `coach.html` a receipt with the plain lines, any line with a raw angle dropped, and the
+  next check date: *tested with fixtures* in the real app (sample test, real approval). Paired contract: *tested with
+  fixtures* (11 server checks). Two real phones, GPU timing and cost: *not run*. Signed
   pairing codes: *blocked* (needs a server secret).
 
 ---
@@ -100,17 +112,20 @@ exercises) · `validation-templates.md` (blank sheets) · `baseline-unit.md` and
 
 1. `js/gait.js`: a heel strike on a frame where that leg was not really seen is now ignored (Q03). The test failed
    before the fix and passes after; the 0.6 threshold was not lowered.
-2. `js/app.js`: "Reps left in the tank" behind `videoRir` (off); the rest-timer line behind `setReview` (off).
+2. `js/app.js`: "Reps left in the tank" behind `videoRir` (off); the rest-timer line behind `setReview` (off); the set
+   replay behind `anatomyViewer` (off); the rehab results page behind `rehabResults` (off). `index.html`: one hidden
+   "Watch replay" card in the set summary. `js/perflab-ui.js`: the receipt behind `athleteReceipt` (off).
 3. `coach.html`: a hidden "Assessments" section and one script (`js/coach-move.js`) that does nothing while the switch
    is off. The screen code is not even downloaded then (checked in the browser test).
-4. `sw.js`: new files listed for offline use, cache v259. `package.json`: seven new unit test files.
+4. `sw.js`: new files listed for offline use, cache v259. `package.json`: eight new unit test files.
 
 ## Switches and rollback
 
 Shipped defaults are in `js/move-contract.js` `MOVEMENT_FLAGS`: `setReview`, `cueCoach`, `planLedger`,
-`anatomyViewer`, `rehabGuard`, `sportPriority`, `pairCapture`, `videoRir`, all `false`. For testing, one device can
+`anatomyViewer`, `rehabGuard`, `sportPriority`, `pairCapture`, `videoRir`, `rehabResults`, `athleteReceipt`, all
+`false`. For testing, one device can
 override a switch in its own storage (key `shred_move_flags_v1`; never synced). No database migration and no
-saved-data format change, so rollback is reverting the two commits.
+saved-data format change, so rollback is reverting this branch's commits.
 
 ## Try it yourself on your Mac
 
@@ -126,22 +141,26 @@ Assessments section appears with the demo club. Stop the server with Ctrl-C.
 
 ## Hands-on walkthrough for your devices (after the merge session installs a build)
 
-To turn the rest-timer line on, the same `shred_move_flags_v1` key with `{"setReview":true}` must be set on the phone.
-The merge session can do this in the Safari Web Inspector on a connected iPhone.
+To turn the screens on, the same `shred_move_flags_v1` key must be set on the phone, for example
+`{"setReview":true,"anatomyViewer":true,"rehabResults":true,"athleteReceipt":true}`. The merge session can do this in
+the Safari Web Inspector on a connected iPhone.
 
 **One gym set.** Back squat, phone side-on at hip height, whole body in view. Do 2 setup steps (they must not count),
 then 8 reps, making the last 2 shallower on purpose. Expect: 8 reps and a line saying how many were checked and that the
 last two were shallower. Then do 6 when 8 were planned and answer "0 left": expect a longer rest applied and a lighter
-load *offered*, with Keep as the default. Walk a friend through the frame mid-set: no extra reps. Write down the phone
-model, how hot it got, and the battery used over 10 minutes.
+load *offered*, with Keep as the default. Walk a friend through the frame mid-set: no extra reps. On the summary tap
+Watch replay: your own skeleton plays back, side view labelled "Recorded view"; tap Rear and it says "Estimated view".
+Tap Done: the replay is gone. Write down the phone model, how hot it got, and the battery used over 10 minutes.
 
 **One home rehab session.** Knee programme, phone propped, airplane mode on. Expect the routine to open. Deny the motion
 sensor: expect the camera or a reviewed alternative, never a request for a second phone. Report worse pain with a
-better knee bend: the programme must stay where it is.
+better knee bend: the programme must stay where it is. For a new knee movement check, do one test and skip the next:
+expect "What could we check?" with the measured one described and the skipped one "Not checked" with Try again.
 
 **One two-phone assessment.** Not possible end to end: the server takes one video and two-camera 3D is refused. What can
 be tried now: record with the existing two-phone Lab, then open `coach.html` on the MacBook with `pairCapture` on and
-check the test appears in Assessments. Note both phones' models and the frame rate each reports.
+check the test appears in Assessments. Approve it in Club tests; the athlete's phone should go from "Your coach is
+reviewing your assessment." to a receipt with no degrees. Note both phones' models and the frame rate each reports.
 
 ## Things only you (or your physio) can decide
 

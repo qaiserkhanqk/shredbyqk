@@ -184,6 +184,43 @@ export const rehabResultsCard = ({ checks = [], next = '', recheckOn = '' }) => 
   <h3 class="mv-h">When do I check again?</h3><p>${esc(recheckOn)}</p>
 </section>`;
 
+/**
+ * The results page data from a real rehab movement check. results: S.rehab.intake.results; findings: screenFindings();
+ * names: { testId: display name }. A skipped test is "Not checked" with its reason and Try again; a measured one shows
+ * the finding written for it (or "Recorded. This is your starting point."). Nothing is invented for a missing test.
+ */
+export function rehabResultsData({ results = [], findings = [], names = {}, now = Date.now(), recheckDays = 7 } = {}) {
+  const sideW = s => (s === 'L' ? 'left' : s === 'R' ? 'right' : '');
+  const checks = results.map(r => {
+    const name = names[r.test] || r.test, side = sideW(r.side);
+    if (r.skipped) return { name, side, status: 'not-checked', reason: r.reason === 'pain' ? 'Too painful to do today.' : 'You couldn’t get into position.', retry: `${r.test}|${r.side || ''}` };
+    const f = findings.find(x => x.test === r.test && !x.skipped && (x.side ? x.side === r.side : true));
+    return { name, side, status: 'checked', words: f?.text || 'Recorded. This is your starting point.' };
+  });
+  const missed = checks.some(c => c.status !== 'checked');
+  const when = new Date(now + recheckDays * 864e5).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  return { checks, next: missed ? 'Your plan is next. It starts gently where we could not check.' : 'Your plan is next, set from these checks.', recheckOn: `${when}, at your weekly check-in.` };
+}
+
+/**
+ * The athlete's receipt in the real Performance Lab screen, built from athleteView() (approved versions only).
+ * athletePayload (js/pair-session.js) decides what may be shown: only athlete lines for this athlete, no degrees.
+ * Each finding gives its sentence and why it matters; a line with a raw angle is dropped by the payload, not reworded.
+ */
+export function athleteReceiptHtml({ view, me, payload, reviewing, now = Date.now() }) {
+  if (!me) return '';
+  const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  let out = view?.waiting ? athleteReceiptCard({ status: reviewing }) : '';
+  const latest = view?.reports?.[0];
+  if (latest) {
+    const lines = latest.findings.flatMap(f => [f.text, f.matters].filter(Boolean)).map(text => ({ audience: 'athlete', text }));
+    const pl = payload({ id: latest.testId, athleteId: latest.athleteId, status: 'delivered' }, { assessmentId: latest.testId, lines }, { viewer: { athleteId: me.id } });
+    if (pl.status === 'ready' && !pl.lines.length) pl.lines.push('Your coach’s notes and drills are below.');
+    out += athleteReceiptCard(pl, { retest: latest.retestAt ? (latest.retestAt <= now ? `Due now (${day(latest.retestAt)})` : day(latest.retestAt)) : '' });
+  }
+  return out;
+}
+
 /** What the athlete gets. Before approval only the status; after, plain lines from the redacted payload. */
 export const athleteReceiptCard = (payload, { retest = '', coachMessage = '' } = {}) => payload.status !== 'ready'
   ? `<section class="mv-card" aria-label="Your assessment"><p class="mv-line">${esc(payload.status)}</p></section>`

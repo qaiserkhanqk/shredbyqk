@@ -27,6 +27,7 @@ Environment: macOS 27.2.1, Node v26.12.1, unit tests need
 | 13 | Paired-upload contract server/body3d/body3d/paired.py + tests/test_paired.py (3D refused, not built) | done: 11 checks |
 | 14 | Re-check food tests + lab-twophone | done: all 5 food tests pass with the node_modules symlink; lab-twophone passes and exits |
 | 15 | Full browser suite → browser-suite.md | done: 9acfc11 104/106; ease-ui (known) and train-flow (passed alone, 130 checks) |
+| 16 | In-app: set replay from real set (anatomyViewer), rehab results after movement check (rehabResults), athlete receipt after approval (athleteReceipt) | done: tests/move-app.cjs 24, tests/move-screens.test.mjs 24; affected suites re-run (see browser-suite.md) |
 
 ## Next exact command (if interrupted)
 
@@ -37,9 +38,7 @@ Then continue with the first milestone not marked done.
 
 ## What is left (next session)
 
-1. Open the replay from the real set summary (the recorder must keep the set's pose frames), show the rehab results
-   page after a real rehab test, show the athlete receipt in the athlete's Lab screen; then turn switches on one at a
-   time with browser tests.
+1. Turn the switches on one at a time on QK's phone (merge session) and run the device walkthrough in README.md.
 2. Call `js/plan-ledger.js` from the logger and the `js/set-coach.js` cue engine from the live camera screen.
 3. Server: two-camera calibration and reconstruction (then `RECONSTRUCTION_BUILT`), wire `paired.py` to an endpoint,
    signed pairing tokens with a server secret, `squadId` on staff rows. `numpy` is missing in this Mac's Python, so
