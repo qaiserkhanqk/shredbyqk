@@ -36,11 +36,13 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await go(p, 'food');
       const bar = await p.evaluate(() => {
         const q = s => document.querySelector(s), after = (a, z) => !!(q(a).compareDocumentPosition(q(z)) & 4), bar = q('#foodAddBar');
-        return { aboveNumbers: after('#foodAddBar', '#foodToday'), search: bar.contains(q('#foodSearch')), voice: bar.contains(q('#foodVoice')), scan: bar.contains(q('#foodScan')), photo: bar.contains(q('#foodPhotoBtn')),
-          resultsNext: after('#foodAddBar', '#foodResults') && after('#foodResults', '#foodToday'), top: Math.round(bar.getBoundingClientRect().top),
+        return { aboveNumbers: after('#foodAddBar', '#foodToday'), afterPlan: after('#planNow', '#foodAddBar') && after('#foodToday', '#planNow'), logTop: !!q('#planToday [data-logfood]'), search: bar.contains(q('#foodSearch')), voice: bar.contains(q('#foodVoice')), scan: bar.contains(q('#foodScan')), photo: bar.contains(q('#foodPhotoBtn')),
+          resultsNext: after('#foodAddBar', '#foodResults') && after('#foodResults', '#foodLog'), top: Math.round(bar.getBoundingClientRect().top),
           taps: [...bar.querySelectorAll('.add-ways > button')].filter(x => !x.hidden).map(x => Math.round(x.getBoundingClientRect().height)) };
       });
-      check('Nutrition: the add bar sits above the numbers, near the top', bar.aboveNumbers && bar.top < 260, JSON.stringify(bar));
+      // 15 Dec 2026 (launch brief §05 replaces QK 2026-12-12 "add bar on top"): the day's progress, My diet plan and My
+      // supplements lead; the add bar opens the logging part, and "+ Log food" at the top of the plan jumps to it.
+      check('Nutrition: progress, plan and supplements first, then the add bar; "+ Log food" at the top', !bar.aboveNumbers && bar.afterPlan && bar.logTop, JSON.stringify(bar));
       check('…with search, photo, voice and barcode all inside it', bar.search && bar.voice && bar.scan && bar.photo, JSON.stringify(bar));
       check('…results open directly under it', bar.resultsNext, JSON.stringify(bar));
       check('…and each way in is at least 44 px tall', bar.taps.length >= 2 && bar.taps.every(h => h >= 44), JSON.stringify(bar.taps));

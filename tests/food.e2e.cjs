@@ -142,9 +142,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.fill('#foodSearch', ''); await p.dispatchEvent('#foodSearch', 'input');
 
   // Water
-  await p.click('#foodToday [data-water="1"]'); await p.click('#foodToday [data-water="1"]');
+  // 15 Dec 2026 (launch brief §05): water and steps sit below the food log (#foodDaily), so the plan and supplements lead.
+  await p.click('#foodDaily [data-water="1"]'); await p.click('#foodDaily [data-water="1"]');
   check('water is in litres: two +250 ml taps → 0.5 L of 2.75 L', /0\.5 L \/ 2\.75 L/.test(await p.textContent('#waterNow')), await p.textContent('#waterNow'));
-  await p.click('#foodToday [data-water="2"]'); await p.click('#foodToday [data-water="2"]'); await p.click('#foodToday [data-water="1"]');
+  await p.click('#foodDaily [data-water="2"]'); await p.click('#foodDaily [data-water="2"]'); await p.click('#foodDaily [data-water="1"]');
   check('one water control only: no second box to type litres into', !(await p.$('#waterCustom')));
   check('water: +500 ml twice and +250 ml add up (1.75 L)', /1\.75 L \/ 2\.75 L/.test(await p.textContent('#waterNow')), await p.textContent('#waterNow'));
 
@@ -404,7 +405,9 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('diet plan card offers the questionnaire', /Breakfast you like/.test(await p.textContent('#foodPlan')));
   // 2026-12-04 (QK): no mic or free text in the plan form, just the questions; before a plan the card sits at the top.
   check('diet plan: the questions only, no mic or typing box', !(await p.$('#planVoiceText')) && !(await p.$('#planVoiceMic')));
-  check('diet plan: before a plan exists, it is the first card on Nutrition', await p.evaluate(() => ['foodCal', 'foodToday'].includes(document.querySelector('#foodPlan').closest('.plan-card').nextElementSibling?.id)));
+  // 15 Dec 2026 (launch brief §05): the plan card no longer jumps above the calendar. "My diet plan" at the top, right
+  // under the day's progress, offers "Make my diet plan" until a plan exists; the form itself opens in the plan card.
+  check('diet plan: before a plan exists, My diet plan at the top offers to make one', await p.evaluate(() => !!document.querySelector('#planToday [data-plan=start]') && document.querySelector('#planNow').previousElementSibling?.id === 'foodLeftBar'));
   await p.click('#foodPlan [data-pdiet=nobeef]'); await p.click('#foodPlan [data-pmeals="3"]'); await p.click('#foodPlan [data-plan=make]'); await p.waitForTimeout(300);
   { const fp = await p.textContent('#foodPlan');
     check('plan made: no "All meal options" list; the meals are in Today\'s food', !/All meal options/.test(fp) && !(await p.$('#foodPlan .plan-meal')) && /Today's food/.test(fp), fp.slice(0, 200));

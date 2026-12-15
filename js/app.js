@@ -355,7 +355,7 @@ async function scheduleWeekNote() {
   } catch (e) { console.warn('week note', e); }
 }
 if (S.profile) { lifestage.setBreastfeeding(S.profile, 'skin', lifestage.skinSays(S.beauty?.skin?.routine?.answers)); const st = lifestage.skinStage(S.beauty?.skin?.routine?.answers); if (st) lifestage.setLifeStage(S.profile, 'skin', st); } // an answer saved before this wiring (js/lifestage.js)
-initFood({ S, persist: () => persist(), fast: d => lifestage.fastHours(d, S.prefs?.prayer?.city ? prayerOpts() : null), toast: m => toast(m), rehab: () => !!S.rehab?.active, onSteps: () => walkNews(), sync: () => syncNow() });
+initFood({ S, persist: () => persist(), fast: d => lifestage.fastHours(d, S.prefs?.prayer?.city ? prayerOpts() : null), toast: m => toast(m), toastAct: (m, l, fn) => toastAct(m, l, fn), rehab: () => !!S.rehab?.active, onSteps: () => walkNews(), sync: () => syncNow() });
 const recorder2 = new SessionRecorder();
 const bar = new BarTracker();
 const VBT_EQUIP = ['Barbell', 'Dumbbell', 'Dumbbells', 'EZ bar', 'Kettlebell'];
@@ -709,7 +709,20 @@ const withSport = p => {
   const out = sportplay.addSportWork(p, pl, LIB); sportMemo = { p, sport: pl.sport, n: pl.perWeek, out }; return out;
 };
 const activeProgram = () => { const b = baseProgram(); return b ? withSport(daysView(b, S.program.days)) : b; };
-const trainSec = () => TM.trainSections(S, { athleteProgram: !!(S.program && (activeProgram()?.athlete || athletes.parseId(S.program.id))) });
+// One shared decision of who sees what (15 Dec 2026, launch brief §03): js/trainmode.js eligibility, a superset of
+// trainSections. Training, Home, the Performance lab line and the athlete checks all read it.
+const trainSec = () => TM.eligibility(S, { athleteProgram: !!(S.program && (activeProgram()?.athlete || athletes.parseId(S.program.id))) });
+/** Set profile.also and note when "sport" or "rehab" was turned on or off, so a stale value left in the profile, an
+ *  old sign-up area or an old athlete plan can't beat a later choice. Idempotent: the same list notes nothing. */
+function setAlso(next) {
+  const p = S.profile, before = p.also || [], now = Date.now();
+  for (const id of ['sport', 'rehab']) {
+    const was = before.includes(id), is = next.includes(id);
+    if (was && !is) (p.optOut ||= {})[id] = now;
+    if (!was && is) (p.alsoAt ||= {})[id] = now;
+  }
+  p.also = next;
+}
 // A missed training day: the more important of the missed session and the next one runs today, the other is left out
 // this week (programs.js missedSwap; QK, 2026-12-09). Only on the weekdays the person chose. "Keep the old order" undoes it.
 const dayWeight = dd => (dd?.items || []).reduce((a, it) => { const c = prog.liftClass(LIB[it[0]]) || ''; return a + (+it[1] || 1) * (c.startsWith('big') ? 3 : c ? 2 : 1); }, 0);
@@ -950,7 +963,7 @@ function renderLaterQ() {
       else if (q.id === 'style') S.profile.trainStyle = v;
       else if (q.id === 'sleep' || q.id === 'stress') { const n = +v; S.profile[q.id + 'Score'] = n; (S.mindLog ||= []).push({ at: Date.now(), sleep: q.id === 'sleep' ? n : null, stress: q.id === 'stress' ? n : null }); }
       else if (q.id === 'sport' && v !== 'none') {
-        S.profile.playsSport = sportplay.cleanPlay({ sport: v, perWeek: 2 }); S.profile.also = goalsMod.clean([...(S.profile.also || []), 'sport'], S.profile.goal); persist();
+        S.profile.playsSport = sportplay.cleanPlay({ sport: v, perWeek: 2 }); setAlso(goalsMod.clean([...(S.profile.also || []), 'sport'], S.profile.goal)); persist();
         box.innerHTML = `<span class="eyebrow">One quick question</span><b>How many times a week?</b><div class="ob-scale" role="group" aria-label="Times a week">${sportplay.PER_WEEK.map(n => `<button type="button" data-lq="w" data-lqweek="${n}">${n === 4 ? '4+' : n}</button>`).join('')}</div>`; return;
       }
     }
@@ -3591,7 +3604,7 @@ $('#rsheetBody').addEventListener('click', e => {
   const b = e.target.closest('[data-perf]'); if (!b) return;
   const k = b.dataset.perf;
   if (k === 'sport') return openAthlete('sport');
-  if (k === 'pin') { S.profile.also = goalsMod.toggle(S.profile.also || [], 'sport', S.profile.goal); S.profile.alsoAsked = true; persist(); try { applyToolPrefs(); renderAlsoSettings(); renderToday(); } catch {} return openPerfLab(); }
+  if (k === 'pin') { setAlso(goalsMod.toggle(S.profile.also || [], 'sport', S.profile.goal)); S.profile.alsoAsked = true; persist(); try { applyToolPrefs(); renderAlsoSettings(); renderToday(); } catch {} return openPerfLab(); }
   closeSheet(); cameFrom = 'train'; tab(k);
 });
 $('#rsheetBody').addEventListener('click', e => {
@@ -6270,8 +6283,8 @@ $('#obTrain').onclick = e => {
   else if (se && obAth) { obAth.phase = se.dataset.season; draftSet('plan', 'season', obAth.phase); }
   else if (pl) {
     if (pl.dataset.play === 'yes') { obPlaysOpen = true; drawObTrain(); return; }
-    if (pl.dataset.play === 'none') { obPlaysOpen = false; delete S.profile.playsSport; S.profile.also = (S.profile.also || []).filter(x => x !== 'sport'); }
-    else { S.profile.playsSport = sportplay.cleanPlay({ sport: pl.dataset.play, perWeek: S.profile.playsSport?.perWeek || 2 }); S.profile.also = goalsMod.clean([...(S.profile.also || []), 'sport'], S.profile.goal); }
+    if (pl.dataset.play === 'none') { obPlaysOpen = false; delete S.profile.playsSport; setAlso((S.profile.also || []).filter(x => x !== 'sport')); }
+    else { S.profile.playsSport = sportplay.cleanPlay({ sport: pl.dataset.play, perWeek: S.profile.playsSport?.perWeek || 2 }); setAlso(goalsMod.clean([...(S.profile.also || []), 'sport'], S.profile.goal)); }
   } else if (pw && S.profile.playsSport) S.profile.playsSport = sportplay.cleanPlay({ ...S.profile.playsSport, perWeek: +pw.dataset.perweek });
   else return;
   persist(); drawObTrain();
@@ -7731,7 +7744,7 @@ document.addEventListener('click', e => {
   if (act === 'recommit') { pickingWeek = true; return renderToday(); }
   if (act === 'nogames') { (S.prefs ||= {}).noGamesBeforeWork = !S.prefs.noGamesBeforeWork; persist(); renderToday(); return toast(S.prefs.noGamesBeforeWork ? `Done: no game suggestions before ${goalsMod.workStart(S)} on work days. Games stay on Mind.` : 'Games can be suggested before work again.'); }
   if (act === 'gotab') { return document.querySelector(`.tabs [data-tab="${b.dataset.tab}"]`)?.click(); }
-  if (act === 'also') { S.profile.also = goalsMod.toggle(S.profile.also || [], b.dataset.id, S.profile.goal); S.profile.alsoAsked = true; persist(); renderAlsoSettings(); try { applyToolPrefs(); } catch {} return renderToday(); }
+  if (act === 'also') { setAlso(goalsMod.toggle(S.profile.also || [], b.dataset.id, S.profile.goal)); S.profile.alsoAsked = true; persist(); renderAlsoSettings(); try { applyToolPrefs(); } catch {} return renderToday(); }
   if (act === 'hunger') { (F2.hunger ||= []).push({ at: now, level: +b.dataset.n }); F2.hunger = F2.hunger.slice(-60); F2.hungerOffer = null; persist(); return renderToday(); }
   if (act === 'hungeryes') { const d = Math.min(+b.dataset.n || 0, heavier.HUNGER_MAX - (F2.hungerEased || 0)); if (d > 0) { S.profile.kcalAdjust = (+S.profile.kcalAdjust || 0) + d; F2.hungerEased = (F2.hungerEased || 0) + d; } F2.hungerOffer = 'yes'; persist(); renderToday(); try { renderFood(); } catch {} return toast(`Added ${d} kcal a day.`); }
   if (act === 'hungerno') { F2.hungerOffer = 'no'; persist(); return renderToday(); }
@@ -7857,7 +7870,7 @@ function renderLiftFix(ex, reps, tally, drift) {
 // a gym programme (Mass Monster, fat loss) no longer counts, so that lifter sees no sport tools. (QK, 2026-12-04)
 // Or chose "Train for a sport" under Me → Profile → Also working on (QK, 2026-12-06: any client can reach the lab).
 // A function declaration (hoisted): the Combine asks this while the page is still starting up on ?tab=combine.
-function isAthlete() { return S.profile?.area === 'performance' || (S.profile?.also || []).includes('sport') || (S.program ? !!activeProgram()?.athlete : !!S.athlete); }
+function isAthlete() { return TM.eligibility(S, { athleteProgram: !!(S.program && (activeProgram()?.athlete || athletes.parseId(S.program.id))) }).athleteAccess; } // opt-outs respected (15 Dec 2026)
 const toolName = t => (t.querySelector('b')?.textContent || t.textContent || '').trim().slice(0, 40);
 const toolKey = t => t.dataset.go || t.id || toolName(t);
 /** Athlete-only buttons for athletes only. */

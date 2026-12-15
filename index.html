@@ -261,8 +261,15 @@
 
   <!-- FOOD -->
   <section class="screen" id="food">
-    <div class="page-head"><div><span class="eyebrow" data-t>Nutrition</span><h1 class="display h1" data-t>What did you eat?</h1></div><button type="button" class="lang-btn" id="foodLang" aria-label="Switch language">اردو</button></div>
+    <div class="page-head food-head"><div><span class="eyebrow" data-t>Nutrition</span><h1 class="display h1" data-t>What did you eat?</h1></div><button type="button" class="lang-btn" id="foodLang" aria-label="Switch language">اردو</button></div>
     <div class="food-cal" id="foodCal" aria-label="Days"></div>
+    <div class="card stack" id="foodToday"></div>
+    <div class="left-bar" id="foodLeftBar" hidden aria-live="off"></div>
+    <!-- 15 Dec 2026 (launch brief §05): the plan and supplements together, right under the day's progress. My diet plan:
+         the next meal with Ate it and Swap, the other meals as short rows with their status. My supplements: the client's
+         own saved items with Taken, Skip and Undo inline. No card between them; the guide sits behind "Manage supplements". -->
+    <div class="card stack plan-now" id="planNow"><div class="stack" id="planToday"></div><div class="stack supp-today" id="suppToday" hidden></div></div>
+    <!-- Logging (launch brief §05 order 4): one place to add food, then the food log and everything else. -->
     <!-- Add bar (QK, 2026-12-12; ux-benchmark nutrition 2d #1): one place to add food, whatever the method. Search on
          top; photo, voice and barcode under it with the same ids and handlers as before. Photo leads. -->
     <div class="card add-bar" id="foodAddBar">
@@ -274,8 +281,6 @@
     <div class="card stack quick-card" id="foodQuick" hidden></div>
     <div class="card stack add-panel" id="foodAdd" hidden></div>
     <div class="card" id="foodResults" hidden></div>
-    <div class="card stack" id="foodToday"></div>
-    <div class="left-bar" id="foodLeftBar" hidden aria-live="off"></div>
     <label class="check small" id="foodVoiceEn"><input type="checkbox" id="foodVoiceEnOn"> <span><b>Voice: English only</b> <span class="muted">Listens in English. A food it isn’t sure of asks you first, and nothing is added until you tap Log it.</span></span></label>
     <label class="check small" id="foodCloudVoice" hidden><input type="checkbox" id="foodCloudVoiceOn"> <span><b>Cloud voice recognition (AI)</b> <span class="muted">Your voice clip goes through Shred’s server to OpenAI (an AI company in the US), which writes down what you said. Neither keeps the clip afterwards. Off by default; turn it off any time. Off: your phone’s built-in speech recognition is used (Apple may process it).</span></span></label>
     <label class="check small" id="foodCloudAI" hidden><input type="checkbox" id="foodCloudAIOn"> <span><b>Food AI (photos and voice help)</b> <span class="muted">Photos and food descriptions are sent to our AI provider to identify food; we don’t keep the photos. Off: nothing is sent, and you log by search, barcode or your phone’s own voice typing.</span></span></label>
@@ -284,6 +289,7 @@
     <!-- A wedding or dawat today: one line above the day's food, which carries the adjusted meals (QK, 2026-12-05). -->
     <div class="card stack" id="foodOut" hidden></div>
     <div class="card"><div class="card-head day-head"><b id="foodDayTitle">Today’s food</b><div class="day-nav" id="foodDayNav"></div></div><div class="list" id="foodLog"></div></div>
+    <div class="card stack food-daily" id="foodDaily" hidden></div>
     <div class="card stack" id="foodTags"></div>
     <div class="card stack plan-card"><div class="stack" id="foodPlan"></div><div class="stack plan-supp" id="foodSupp"></div></div>
       <div class="card stack" id="suppCheck"></div>
