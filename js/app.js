@@ -99,6 +99,7 @@ import * as classes from './classes.js';
 import * as routines from './routines.js';
 import * as athletes from './athletes.js';
 import * as sportplay from './sportplay.js';
+import { fastMode, nativeFast, recordFast, routeUploads, uploadTimeScale, bestWebFps } from './fastcam.js'; // the app picks slow-motion itself
 import { initCombine, renderCombine, finishCombine, currentFocus, isCombineMode, combineModeName, combineMinFps, combineMoving, combineView, combineSecs, combineIntro, gatesFor, COMBINE_MODES } from './combine/ui.js';
 import { jumpCheck } from './combine/flow.js';
 import { analyseBowling, analyseLanding } from './sportsbio.js';
@@ -1215,6 +1216,8 @@ $('#startCam').onclick = () => { camFromWork = false; startLive({ mode: 'form', 
 $('#startDemo').onclick = () => startLive({ mode: 'form', source: 'demo' });
 $('#startGuided').onclick = () => startGuided();
 $('#formTestBtn').onclick = () => { $('#setup').hidden = true; gaitMode = 'run'; startLive({ mode: 'gait', source: 'camera' }); };
+// iPhone app: video uploads open the native picker (original file, real speed) and the "slowed down?" questions hide.
+if (routeUploads()) document.documentElement.classList.add('native-fast');
 $('#videoFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) startLive({ mode: 'form', source: 'file', file: f }); };
 
 /* ---------- Live session (form check + gait capture) ---------- */
@@ -1252,6 +1255,20 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && (!
 let lastSource = null, lastSet = null;
 
 async function startLive({ mode, source, file, auto = false, opts = {} }) {
+  // iPhone app, fast movement: film with the native camera in its fastest mode (slow-motion, set by the app), then read
+  // the real-speed file frame by frame like an upload. Cancel goes back; any other failure falls back to the web camera.
+  if (source === 'camera' && fastMode(mode, auto) && nativeFast()) {
+    try {
+      const T = TEST[mode], title = isCombineMode(mode) ? combineModeName(mode, opts) : T?.label || '';
+      file = await recordFast({ seconds: T?.secs || 10, facing, title });
+      source = 'file';
+    } catch (err) {
+      const why = String(err?.message || err);
+      if (why === 'cancelled') return;
+      if (why === 'camera-denied') { toast('Camera blocked. Allow camera access for Shred in the iPhone Settings, then try again.'); return; }
+      console.warn('[fastcam] native recording failed, using the web camera', err);
+    }
+  }
   await poseMod();
   keepAwake(true);
   $('#setup').hidden = true; $('#summary').hidden = true; $('#live').hidden = false;
@@ -1299,7 +1316,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
         // Real-time uploads of tests play at half speed so the pose model sees more of the frames.
         // Timed tests and measurements read the file frame by frame (stepFile, js/videostep.js), not by playing it.
         const slow = $(isCombineMode(mode) ? '#combSlow' : mode === 'rom' ? null : mode === 'sprint' ? '#sprintSlow' : '#gaitSlow');
-        live.timeScale = mode === 'form' ? 1 : +(slow?.value || 1) || 1;
+        live.timeScale = uploadTimeScale(file, slow?.value, mode); // a real-speed file from the app's own camera or picker is never slowed
         live.stepped = mode !== 'form';
         video.playbackRate = 1;
       }
@@ -1310,6 +1327,8 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
         const want = { width: { ideal: mode === 'form' ? 1280 : 1920 }, height: { ideal: mode === 'form' ? 720 : 1080 }, frameRate: { ideal: mode === 'form' ? 30 : 60 } };
         try { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: { exact: facing } }, audio: false }); }
         catch { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: facing }, audio: false }); }
+        // Fast movement: raise the camera to the fastest rate it offers (most browsers stop at 60; some phones give more).
+        if (fastMode(mode, auto)) { const tr = stream.getVideoTracks()[0], top = bestWebFps(tr?.getCapabilities?.()); if (top) await tr.applyConstraints({ frameRate: { ideal: top } }).catch(() => {}); }
         console.log(`[cam] opened ${facing}: ${stream.getVideoTracks()[0]?.label || '?'} ${JSON.stringify(stream.getVideoTracks()[0]?.getSettings?.() || {})}`);
         video.removeAttribute('src'); video.srcObject = stream;
         $('#viewport').classList.toggle('mirror', facing === 'user');

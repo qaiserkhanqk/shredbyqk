@@ -2539,3 +2539,6 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 .tone-bad { color: var(--bad); background: rgba(var(--bad-rgb), .12); }
 .sc-over { color: var(--warn); font-weight: 600; }
 .sc-restricted { color: var(--warn); border-left: 3px solid var(--warn); padding-left: 8px; }
+
+/* iPhone app: the app films and picks videos at real speed itself, so the "slowed down?" questions are not needed. */
+.native-fast .slow-pick { display: none !important; }

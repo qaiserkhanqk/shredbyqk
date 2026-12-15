@@ -31,7 +31,7 @@ export const gatesFor = m => m === 'c_fly10' ? ['Tap the FIRST cone', 'Now tap t
 const C = () => H.S.combine;
 /** One line on the test screens: which camera and mode give a precise timing (iPhone 12: back camera 60 fps or 240 fps
  *  slo-mo; front camera 30 fps, or 120 fps slo-mo). */
-export const CAMERA_TIP = 'Best: the back camera at 60 fps, or slow-motion. The front camera films at 30 fps, which still works but is less precise.';
+export const CAMERA_TIP = 'In the iPhone app, Record films in slow-motion by itself and uploads keep their real speed. In a browser: the back camera at 60 fps, or slow-motion; the front camera (30 fps) works but is less precise.';
 // Lab import in progress: the kind picked, and a file waiting for "which athlete is you?".
 const lab = { kind: 'cmj', text: null, names: [], device: '' };
 const e = s => H?.esc ? H.esc(s ?? '') : String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -164,7 +164,7 @@ function dashHTML(c) {
     ${limiterHTML(p, r)}
     ${p.done || p.labDone ? profileHTML(p) : ''}
     <p class="muted small" style="margin:0">${e(CAMERA_TIP)}</p>
-    <label class="field">Uploading a slow-motion video? <select id="combSlow" aria-label="Upload speed">
+    <label class="field slow-pick">Uploading a slow-motion video? <select id="combSlow" aria-label="Upload speed">
       ${[['1', 'It plays at normal speed'], ['4', 'It plays slowed down (120 fps slow-mo)'], ['8', 'It plays slowed down (240 fps slow-mo)']].map(([v, l]) => `<option value="${v}"${String(c.slow || 1) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
     <span class="eyebrow">${p.mode === 'quick' ? 'Your 3 tests' : 'The tests'}</span>
     <div class="stack">${p.tests.map(id => testCard(id, c)).join('')}</div>

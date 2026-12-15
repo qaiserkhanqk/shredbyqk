@@ -159,7 +159,7 @@ function sprintSheet() {
     <div class="card stack"><b>How to film it</b><ol class="small lf-todo">${FILMING.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>
     <label class="field">What are you filming?<select id="sprintPhase"><option value="auto">Let the app decide</option><option value="accel">My start (first 10 m)</option><option value="maxv">Top speed (flying)</option></select></label>
     <button type="button" class="cta" id="sprintRecord">Record with the camera</button>
-    <div class="grid2"><label class="field">Slow-motion video?<select id="sprintSlow"><option value="1">No, normal speed</option><option value="4">Yes, 120 fps</option><option value="8">Yes, 240 fps</option></select></label>
+    <div class="grid2"><label class="field slow-pick">Slow-motion video?<select id="sprintSlow"><option value="1">No, normal speed</option><option value="4">Yes, 120 fps</option><option value="8">Yes, 240 fps</option></select></label>
     <label class="field">Upload a video<input id="sprintFile" type="file" accept="video/*"></label></div>
     ${A.DEMO ? '<button type="button" class="ghost" id="sprintDemo">Watch a demo</button>' : ''}
     <button type="button" class="linkbtn" id="runBack">Back to running</button>`);
