@@ -22,8 +22,23 @@ an assertion changes only where the brief deliberately changes behaviour, with a
 |---|---|---|
 | Sign-up plan step under 40 words (was 98) | Done: today's plan in view; week, reasons, other plans, day picker and extras under one "Your week" fold | `b55b352` |
 | §04 Training order: date and Today, the week, the day's workout/steps/calories, today's workout and Start, then the programme; check tools under "More training tools" | Done, `tests/train-layout-1215.cjs` (390×844 and 320×568) | `1a79dc6` |
-| §05 Nutrition: date and progress, My diet plan (next meal, Ate it, Swap, other meals with status), My supplements inline (Taken, Skip, time, Undo), then logging, the food log, water and steps, and the rest | Done, `tests/nutrition-layout-1215.cjs` | pending commit |
-| §03 Role visibility through one shared decision (`js/trainmode.js` eligibility) | In progress | |
+| §05 Nutrition: date and progress, My diet plan (next meal, Ate it with Undo, Swap, other meals with status), My supplements inline (Taken, Skip, time, Undo), then logging, the food log, water and steps, and the rest | Done, `tests/nutrition-layout-1215.cjs` | `a2da68b` |
+| §03 Role visibility through one shared decision (`js/trainmode.js` eligibility): stale "sport", old sign-up area or old athlete plan never beats a later opt-out | Done, `tests/trainmode.test.mjs`, `tests/roles-1215.cjs` | `a2da68b` |
+| §06 Longevity items 1–3: Your next step (reason, Not now), What changed (≤2, period, freshness, source), Your health records | Done, `tests/lghome.test.mjs`, `tests/longevity-layout-1215.cjs` | `668ffc4` |
+| Offline shell includes the new module; cache v258 | Done | `3587ae8` |
+
+## Not done yet (next, in the brief's order)
+
+| Part | Why not yet |
+|---|---|
+| §06 Longevity item 4: coordinated insulin-resistance / inflammation review | Needs a clinician-reviewed rule; nothing to switch on |
+| §06 Mind: two named choices (Mental Health, Brain Optimisation), remembered | Larger restructure of the Mind screen; next session |
+| §06 Brain Optimisation: today's one practice first, library below, history last | Next session |
+| §07 Mental health check-in and shadow evaluation | Needs a qualified mental-health reviewer to set thresholds first; tooling can be built |
+| §08 Skin and hair calibration package | Tooling can be built; real calibration needs QK's iPhone captures |
+| §09 Retention moments and the acceptance-task automation | Next session |
+| §10 Scorecard | After the above |
+| Home screen order | The brief lists it after Training and Nutrition |
 
 ## Longevity route map (§06)
 
