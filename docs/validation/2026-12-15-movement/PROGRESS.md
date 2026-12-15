@@ -31,6 +31,7 @@ Environment: macOS 27.2.1, Node v26.12.1, unit tests need
 | 17 | Owner sign-off of every rehab rule (QK, 15 Dec 2026) in js/rehab-guard.js RULE_SIGNOFF; never lifts restrictions or clinician-tick criteria; physio review pending | done: rehab-guard 73, register regenerated (579 signed) |
 | 18 | DPT physiotherapist review (Pakistan) recorded; rehabResults + rehabGuard ship ON (QK, for Dubai physio demos); cache v260; e2e updated for the results page | done |
 | 19 | Two-phone path wired to the live Deep server (server/deep/deep/pairing.py + POST /pairing + paired /jobs; js/deep-pair.js behind pairCapture). Code only, not deployed; mocked contract test, no GPU spend (no test key available to this session) | done: test_pairing 12, deep-pair 22 |
+| 20 | Anatomical 3D skeleton: BodyParts3D (CC BY 4.0) 237 bones → 17 segments, 4.7 MB GLB in models/skeleton/ (licence, attribution, modification record), WebGL2 renderer js/skeleton3d.js, pose solver keeping bone lengths, 3D world points kept per set; behind anatomyViewer (off); raw download deleted | done: skeleton3d 58, move-ui 48, move-app 25, camera-live, a11y; screenshots skeleton-3d/ |
 
 ## Next exact command (if interrupted)
 

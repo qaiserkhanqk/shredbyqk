@@ -14,13 +14,15 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
 const BANNED = /\b(accurate|validated|diagnos\w*|treat(ment|s|ed)?|cure[sd]?)\b/i;
 
 (async () => {
-  const b = await launch(), errs = [];
+  const b = await launch({ chromiumArgs: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errs = []; // software WebGL2 for the 3D skeleton
   try {
     const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
     await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-    await p.goto('https://shred.local/move-preview.html'); await p.waitForSelector('.mv-canvas'); await p.waitForTimeout(300);
+    // 15 Dec 2026, deliberate change: the preview now opens the anatomical 3D skeleton. The 2D drawing is still what a
+    // phone without WebGL2 gets, so its checks run on ?flat; the 3D viewer has its own block below.
+    await p.goto('https://shred.local/move-preview.html?flat'); await p.waitForSelector('.mv-canvas'); await p.waitForTimeout(300);
     const text = async sel => (await p.textContent(sel)) || '';
 
     // Viewer + replay
@@ -43,6 +45,39 @@ const BANNED = /\b(accurate|validated|diagnos\w*|treat(ment|s|ed)?|cure[sd]?)\b/
     check('skeleton is said to be illustrative, not a scan', /not a scan of your bones/.test(await text('.mv-note')));
     const px = await p.evaluate(() => { const cv = document.querySelector('.mv-canvas'); const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 190) lit++; return lit; });
     check('skeleton is drawn (ivory pixels on the stage)', px > 500, `lit=${px}`);
+
+    // Anatomical 3D skeleton (BodyParts3D, js/skeleton3d.js)
+    {
+      const p3 = await c.newPage(); p3.on('pageerror', e => errs.push(e.message));
+      await p3.goto('https://shred.local/move-preview.html');
+      const is3d = await p3.evaluate(() => window.__mv.ready);
+      check('3D skeleton loads from the local files and draws with WebGL2', is3d === true);
+      if (is3d) {
+        const t3 = async sel => (await p3.textContent(sel)) || '';
+        check('3D: recording camera view labelled as recorded', /Recorded view/.test(await t3('#viewer .mv-label')));
+        check('3D: CC BY attribution under the viewer', /BodyParts3D, © The Database Center for Life Science/.test(await t3('#viewer .mv-note')) && /CC BY 4\.0/.test(await t3('#viewer .mv-note')));
+        check('3D: still says it is not a scan of your bones', /not a scan of your bones/.test(await t3('#viewer .mv-note')));
+        const pix = () => p3.evaluate(() => { const g = document.querySelector('#viewer .mv-canvas3d'), c2 = document.createElement('canvas'); c2.width = g.width; c2.height = g.height;
+          const x = c2.getContext('2d'); x.drawImage(g, 0, 0); const d = x.getImageData(0, 0, g.width, g.height).data; let ivory = 0, lime = 0, bg = 0;
+          for (let i = 0; i < d.length; i += 4) { const [r, gg, b] = [d[i], d[i + 1], d[i + 2]]; if (r > 170 && gg > 160 && b > 130 && Math.abs(r - gg) < 30) ivory++; else if (gg > 110 && gg > r + 6 && gg > b + 70) lime++; else if (r < 20 && gg < 22 && b < 28) bg++; }
+          return { ivory, lime, bg, n: d.length / 4 }; });
+        const a = await pix();
+        check('3D: ivory bones on the charcoal stage', a.ivory > 3000 && a.bg > a.n * 0.5, JSON.stringify(a));
+        await p3.click('#viewer [data-view="front"]'); const fr = await pix(); // from the side the left leg is behind the right one
+        check('3D: the highlighted knee is lime (front view)', fr.lime > 300, JSON.stringify(fr));
+        await p3.click('#viewer [data-act="reset"]');
+        const box = await p3.$('#viewer .mv-canvas3d'); await box.scrollIntoViewIfNeeded(); const bb = await box.boundingBox();
+        await p3.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p3.mouse.down(); await p3.mouse.move(bb.x + bb.width / 2 + 160, bb.y + bb.height / 2 + 40, { steps: 6 }); await p3.mouse.up();
+        check('3D: dragging turns the skeleton and the label says estimated', /Estimated view \(one camera\)/.test(await t3('#viewer .mv-label')));
+        await p3.click('#viewer [data-act="reset"]');
+        check('3D: Reset returns to the recorded view', /Recorded view/.test(await t3('#viewer .mv-label')));
+        await p3.click('#viewer [data-act="fwd"]'); await p3.click('#viewer [data-act="fwd"]');
+        check('3D: frame step works', (await p3.evaluate(() => window.__mv.viewer.clock.i)) === 2);
+        const before = await pix(); await p3.evaluate(() => { window.__mv.viewer.clock.scrub(0.25); window.__mv.viewer.draw(); }); const after = await pix();
+        check('3D: the picture changes through the squat', Math.abs(before.ivory - after.ivory) > 500, `${before.ivory} → ${after.ivory}`);
+      }
+      await p3.close();
+    }
 
     // Rest-timer review
     const rv = await text('#review');

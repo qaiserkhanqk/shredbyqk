@@ -61,8 +61,13 @@ export const newPoseBuffer = () => ({ frames: [], lastT: -Infinity, dropped: 0 }
 export function pushPose(buf, px, t) {
   if (!buf || !Array.isArray(px) || !Number.isFinite(t) || t - buf.lastT < 1000 / POSE_KEEP.hz) return false;
   const r1 = v => Math.round(v * 10) / 10;
-  buf.frames.push({ t, px: px.slice(0, 33).map((p, i) => (p && !FACE_DROP.has(i) && Number.isFinite(p.x) && Number.isFinite(p.y)
-    ? { x: r1(p.x), y: r1(p.y), visibility: Math.round((p.visibility ?? p.v ?? 1) * 100) / 100 } : null)) });
+  const fr = { t, px: px.slice(0, 33).map((p, i) => (p && !FACE_DROP.has(i) && Number.isFinite(p.x) && Number.isFinite(p.y)
+    ? { x: r1(p.x), y: r1(p.y), visibility: Math.round((p.visibility ?? p.v ?? 1) * 100) / 100 } : null)) };
+  // The pose model's 3D "world" points (metres, hip-centred), for the 3D skeleton replay: same face points dropped,
+  // rounded to the millimetre. Pose points only: no picture, no face mesh.
+  const mm = v => Math.round(v * 1000) / 1000;
+  if (Array.isArray(px.world)) fr.w = px.world.slice(0, 33).map((p, i) => (p && !FACE_DROP.has(i) && [p.x, p.y, p.z].every(Number.isFinite) ? [mm(p.x), mm(p.y), mm(p.z)] : null));
+  buf.frames.push(fr);
   buf.lastT = t;
   if (buf.frames.length > POSE_KEEP.maxFrames) { buf.frames.shift(); buf.dropped++; }
   return true;

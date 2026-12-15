@@ -1,0 +1,305 @@
+// Anatomical 3D skeleton for the movement replay (QK movement brief, 15 Dec 2026, "Premium anatomical viewer").
+//
+// Bones: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International
+// (models/skeleton/, built by tools/build-skeleton.mjs; changes listed in models/skeleton/MODIFICATIONS.md).
+//
+// How it moves: the 237 bones are grouped into 17 rigid segments (pelvis, lumbar spine, rib cage with shoulder girdle,
+// neck, skull, and upper arm / forearm / hand / thigh / shin / foot on each side). Each segment keeps the real shape
+// and length of its bones; only the joints rotate, so the pose model's points decide the DIRECTION of each segment and
+// never its size. It is display only, exactly like js/anatomy-rig.js: nothing here feeds measurement, scoring,
+// progression or clinical rules. A segment whose points were not seen holds its last pose and is drawn dimmed.
+//
+// Pure parts (parseGLB, solvePose) are tested in tests/skeleton3d.test.mjs; the WebGL2 renderer needs a browser.
+import { REQUIRED_GROUPS } from './anatomy-rig.js';
+
+export const SKELETON_URL = 'models/skeleton/skeleton.glb';
+export const MANIFEST_URL = 'models/skeleton/manifest.json';
+export const ATTRIBUTION = 'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International';
+export const VIS_MIN = 0.5; // [J] same gate as move-contract VIS_OK
+export const COLORS = Object.freeze({ bg: [0x08 / 255, 0x0a / 255, 0x0e / 255], bone: [0.93, 0.885, 0.79], lime: [0.78, 0.96, 0.2] });
+
+/** The asset descriptor checked by js/anatomy-rig.js checkAsset (rig bone names each segment covers). */
+export const SEGMENT_RIG = Object.freeze({
+  head: ['skull'], neck: ['cervicalSpine'], torso: ['thoracicSpine', 'ribcage', 'clavicleL', 'clavicleR', 'scapulaL', 'scapulaR'],
+  lumbar: ['lumbarSpine'], pelvis: ['pelvis'], humerusL: ['humerusL'], humerusR: ['humerusR'], forearmL: ['forearmL'], forearmR: ['forearmR'],
+  handL: ['handL'], handR: ['handR'], femurL: ['femurL'], femurR: ['femurR'], shankL: ['tibiaL'], shankR: ['tibiaR'], footL: ['footL'], footR: ['footR'],
+});
+export function assetDescriptor(manifest) {
+  return { name: manifest.name, source: manifest.source, license: manifest.license, attribution: manifest.attribution, modifications: manifest.modifications,
+    file: manifest.file, commercialUse: manifest.commercialUse, redistributable: manifest.redistributable, illustrative: true,
+    bones: manifest.segments.flatMap(s => SEGMENT_RIG[s.name] || []) };
+}
+export { REQUIRED_GROUPS };
+
+/* ---------------- GLB ---------------- */
+
+/** GLB → { segments: { name: { pos: Float32Array, nrm: Float32Array, idx: Uint16Array|Uint32Array } }, copyright }. */
+export function parseGLB(buf) {
+  const dv = new DataView(buf);
+  if (dv.getUint32(0, true) !== 0x46546c67 || dv.getUint32(4, true) !== 2) throw new Error('Not a glTF 2.0 binary.');
+  const jsonLen = dv.getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen)));
+  const binStart = 20 + jsonLen + 8;
+  const typed = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array };
+  const size = { SCALAR: 1, VEC3: 3 };
+  const read = i => { const a = json.accessors[i], v = json.bufferViews[a.bufferView]; return new typed[a.componentType](buf, binStart + (v.byteOffset || 0) + (a.byteOffset || 0), a.count * size[a.type]); };
+  const segments = {};
+  for (const n of json.nodes) {
+    const p = json.meshes[n.mesh].primitives[0];
+    segments[n.name] = { pos: read(p.attributes.POSITION), nrm: read(p.attributes.NORMAL), idx: read(p.indices) };
+  }
+  return { segments, copyright: json.asset?.copyright || '' };
+}
+
+/* ---------------- Small maths (3-vectors, 3×3 column-major as [x, y, z] columns) ---------------- */
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const scl = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = a => Math.hypot(a[0], a[1], a[2]);
+const nrm = a => { const l = len(a); return l > 1e-9 ? scl(a, 1 / l) : null; };
+const midp = (a, b) => scl(add(a, b), 0.5);
+export const M3 = {
+  I: () => [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+  mulV: (m, v) => add(add(scl(m[0], v[0]), scl(m[1], v[1])), scl(m[2], v[2])),
+  mul: (a, b) => b.map(col => M3.mulV(a, col)),
+  T: m => [[m[0][0], m[1][0], m[2][0]], [m[0][1], m[1][1], m[2][1]], [m[0][2], m[1][2], m[2][2]]],
+};
+/** Orthonormal frame from a lateral axis (x) and an up hint (y). */
+function frameXY(x, y) {
+  const X = nrm(x); if (!X) return null;
+  const Y = nrm(sub(y, scl(X, dot(X, y)))); if (!Y) return null;
+  return [X, Y, crs(X, Y)];
+}
+/** Orthonormal frame from a lateral axis (x) and a forward hint (z). */
+function frameXZ(x, z) {
+  const X = nrm(x); if (!X) return null;
+  const Z = nrm(sub(z, scl(X, dot(X, z)))); if (!Z) return null;
+  return [X, crs(Z, X), Z];
+}
+/** Smallest rotation taking unit a to unit b (Rodrigues). */
+function rotBetween(a, b) {
+  const v = crs(a, b), c = dot(a, b), s = len(v);
+  if (s < 1e-8) return c > 0 ? M3.I() : (() => { const ax = nrm(Math.abs(a[0]) < 0.9 ? crs(a, [1, 0, 0]) : crs(a, [0, 1, 0])); return rotAxis(ax, Math.PI); })();
+  return rotAxis(scl(v, 1 / s), Math.atan2(s, c));
+}
+function rotAxis(k, t) {
+  const c = Math.cos(t), s = Math.sin(t), C = 1 - c, [x, y, z] = k;
+  return [[c + x * x * C, y * x * C + z * s, z * x * C - y * s], [x * y * C - z * s, c + y * y * C, z * y * C + x * s], [x * z * C + y * s, y * z * C - x * s, c + z * z * C]];
+}
+const toQ = m => { // column-major 3×3 → quaternion [x, y, z, w]
+  const [a, b, c] = m, t = a[0] + b[1] + c[2];
+  if (t > 0) { const s = Math.sqrt(t + 1) * 2; return [(b[2] - c[1]) / s, (c[0] - a[2]) / s, (a[1] - b[0]) / s, s / 4]; }
+  if (a[0] > b[1] && a[0] > c[2]) { const s = Math.sqrt(1 + a[0] - b[1] - c[2]) * 2; return [s / 4, (b[0] + a[1]) / s, (c[0] + a[2]) / s, (b[2] - c[1]) / s]; }
+  if (b[1] > c[2]) { const s = Math.sqrt(1 + b[1] - a[0] - c[2]) * 2; return [(b[0] + a[1]) / s, s / 4, (c[1] + b[2]) / s, (c[0] - a[2]) / s]; }
+  const s = Math.sqrt(1 + c[2] - a[0] - b[1]) * 2; return [(c[0] + a[2]) / s, (c[1] + b[2]) / s, s / 4, (a[1] - b[0]) / s];
+};
+const fromQ = ([x, y, z, w]) => [[1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)], [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)], [2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)]];
+function slerpM(a, b, t) {
+  const qa = toQ(a); let qb = toQ(b), d = qa.reduce((s, v, i) => s + v * qb[i], 0);
+  if (d < 0) { qb = qb.map(v => -v); d = -d; }
+  let q;
+  if (d > 0.9995) q = qa.map((v, i) => v + (qb[i] - v) * t);
+  else { const th = Math.acos(d), s = Math.sin(th); q = qa.map((v, i) => (v * Math.sin((1 - t) * th) + qb[i] * Math.sin(t * th)) / s); }
+  const l = Math.hypot(...q); return fromQ(q.map(v => v / l));
+}
+
+/* ---------------- Pose points → viewer axes ---------------- */
+
+/**
+ * One frame's point i in viewer axes (+X body/image left-right, +Y up, +Z towards the camera) and whether it was seen.
+ * Uses the pose model's 3D world points (frame.w, metres) when present, otherwise the 2D picture points (flat).
+ */
+export function pointOf(frame, i) {
+  const p = frame?.px?.[i], vis = p ? (p.visibility ?? p.v ?? 1) : 0;
+  if (typeof i === 'string') { // 'mid:a,b'
+    const ids = i.slice(4).split(',').map(Number), ps = ids.map(k => pointOf(frame, k));
+    if (ps.some(q => !q.at)) return { at: null, seen: false };
+    return { at: scl(ps.reduce((s, q) => add(s, q.at), [0, 0, 0]), 1 / ps.length), seen: ps.every(q => q.seen) };
+  }
+  const w = frame?.w?.[i];
+  if (w) return { at: [w[0], -w[1], -w[2]], seen: vis >= VIS_MIN };
+  if (p && Number.isFinite(p.x)) return { at: [p.x / 400, -p.y / 400, -(p.z ?? 0) / 400], seen: vis >= VIS_MIN };
+  return { at: null, seen: false };
+}
+export const has3D = frames => frames.some(f => Array.isArray(f.w));
+
+/* ---------------- Solve one frame ---------------- */
+
+/**
+ * Rotations and world placement of every segment for one frame.
+ * Returns { R: {seg: 3×3}, W: {seg: pivot position}, mats: {seg: Float32Array(16)}, estimated: Set, joints: {...} }.
+ * prev: the previous result, so an unseen segment holds its pose instead of swinging.
+ */
+export function solvePose(manifest, frame, prev = null) {
+  const J = manifest.joints, segs = manifest.segments, R = {}, W = {}, estimated = new Set();
+  const g = i => pointOf(frame, i);
+  const restUp = sub(midp(J.shoulderL, J.shoulderR), midp(J.hipL, J.hipR));
+  const rest = {
+    pelvis: frameXY(sub(J.hipL, J.hipR), restUp),
+    torso: frameXY(sub(J.shoulderL, J.shoulderR), restUp),
+    head: frameXZ(sub(J.earL, J.earR), sub(J.nose, midp(J.earL, J.earR))),
+  };
+  const hl = g(23), hr = g(24), sl = g(11), sr = g(12), el = g(7), er = g(8), no = g(0);
+  const up = hl.at && hr.at && sl.at && sr.at ? sub(midp(sl.at, sr.at), midp(hl.at, hr.at)) : null;
+  const trunk = {
+    pelvis: up && hl.seen && hr.seen && sl.seen && sr.seen ? frameXY(sub(hl.at, hr.at), up) : null,
+    torso: up && hl.seen && hr.seen && sl.seen && sr.seen ? frameXY(sub(sl.at, sr.at), up) : null,
+    head: el.at && er.at && no.at && el.seen && er.seen && no.seen ? frameXZ(sub(el.at, er.at), sub(no.at, midp(el.at, er.at))) : null,
+  };
+  for (const k of ['pelvis', 'torso', 'head']) if (trunk[k] && rest[k]) R[k] = M3.mul(trunk[k], M3.T(rest[k]));
+  for (const s of segs) {
+    if (s.drive === 'limb') continue;
+    if (s.drive === 'blend') continue;
+    if (!R[s.name]) { R[s.name] = prev?.R?.[s.name] || (s.name === 'head' ? R.torso : null) || R.pelvis || M3.I(); estimated.add(s.name); }
+  }
+  for (const s of segs) {
+    if (s.drive === 'blend') { R[s.name] = slerpM(R[s.blend[0]], R[s.blend[1]], s.blend[2]); if (estimated.has(s.blend[0]) || estimated.has(s.blend[1])) estimated.add(s.name); }
+    else if (s.drive === 'limb') {
+      const Rp = R[s.parent], a = g(s.lm[0]), b = g(s.lm[1]);
+      const restDir = nrm(sub(s.to, s.restFrom || s.pivot)), poseDir = a.at && b.at && a.seen && b.seen ? nrm(sub(b.at, a.at)) : null;
+      if (poseDir && restDir) R[s.name] = M3.mul(rotBetween(nrm(M3.mulV(Rp, restDir)), poseDir), Rp);
+      else { R[s.name] = prev?.R?.[s.name] || Rp; estimated.add(s.name); }
+    }
+  }
+  // Forward kinematics: each segment hangs from its parent at its own pivot; lengths come from the bones.
+  const place = (name, v) => { const s = byName(manifest, name); return add(M3.mulV(R[name], sub(v, s.pivot)), W[name]); };
+  for (const s of segs) W[s.name] = s.parent ? place(s.parent, s.pivot) : [0, 0, 0];
+  // Stand on the ground: the lowest heel or toe sits on y = 0, between the ankles at x = z = 0.
+  const feet = ['L', 'R'].flatMap(k => [place('foot' + k, J['heel' + k]), place('foot' + k, J['toe' + k])]);
+  const ank = midp(place('footL', J.ankleL), place('footR', J.ankleR));
+  const shift = [-ank[0], -Math.min(...feet.map(p => p[1])) + 0.012, -ank[2]];
+  for (const k in W) W[k] = add(W[k], shift);
+  const mats = {};
+  for (const s of segs) {
+    const r = R[s.name], t = sub(W[s.name], M3.mulV(r, s.pivot));
+    mats[s.name] = new Float32Array([...r[0], 0, ...r[1], 0, ...r[2], 0, ...t, 1]);
+  }
+  const joints = {}; // world joint centres, for tests and the label
+  for (const [seg, key] of [['femurL', 'kneeL'], ['femurR', 'kneeR'], ['shankL', 'ankleL'], ['shankR', 'ankleR'], ['pelvis', 'hipL'], ['pelvis', 'hipR'], ['humerusL', 'elbowL'], ['humerusR', 'elbowR'], ['torso', 'shoulderL'], ['torso', 'shoulderR'], ['forearmL', 'wristL'], ['forearmR', 'wristR']])
+    joints[key] = place(seg, J[key]);
+  return { R, W, mats, estimated, joints };
+}
+const byName = (m, n) => (m._by ||= Object.fromEntries(m.segments.map(s => [s.name, s])))[n];
+
+/** Where the camera should look: follows the body down into a squat and keeps reaching hands in view. */
+export function focusOf(sol) {
+  // Centre of the box around feet, pelvis, skull top and hands, so reaching arms stay in the picture.
+  const ps = [sol.joints.ankleL, sol.joints.ankleR, sol.W.pelvis, add(sol.W.head, [0, 0.14, 0]), sol.joints.wristL, sol.joints.wristR].filter(Boolean);
+  const lo = [0, 1, 2].map(k => Math.min(...ps.map(p => p[k]))), hi = [0, 1, 2].map(k => Math.max(...ps.map(p => p[k])));
+  return [(lo[0] + hi[0]) / 2, Math.max(0.35, (lo[1] + hi[1]) / 2), (lo[2] + hi[2]) / 2];
+}
+
+/** Which way the body faces (degrees about the vertical) in a solved frame: 0 = facing the camera. */
+export const facingDeg = sol => { const f = M3.mulV(sol.R.pelvis, [0, 0, 1]); return Math.atan2(f[0], f[2]) * 180 / Math.PI; };
+
+/* ---------------- WebGL2 renderer ---------------- */
+
+const VS = `#version 300 es
+in vec3 aPos; in vec3 aNrm; uniform mat4 uModel; uniform mat4 uVP; out vec3 vN; out vec3 vW;
+void main(){ vec4 w = uModel * vec4(aPos,1.0); vW = w.xyz; vN = mat3(uModel) * aNrm; gl_Position = uVP * w; }`;
+const FS = `#version 300 es
+precision highp float; in vec3 vN; in vec3 vW; uniform vec3 uEye; uniform vec3 uBase; uniform vec3 uTint; uniform float uTintK; uniform float uDim; uniform vec3 uBg; out vec4 o;
+void main(){
+  vec3 n = normalize(vN); vec3 v = normalize(uEye - vW); if (dot(n,v) < 0.0) n = -n;
+  vec3 key = normalize(vec3(-0.45, 0.8, 0.55)), fill = normalize(vec3(0.7, 0.25, 0.45)), back = normalize(vec3(0.1, 0.35, -1.0));
+  float wrapK = max((dot(n,key)+0.25)/1.25, 0.0), wrapF = max((dot(n,fill)+0.4)/1.4, 0.0);
+  float hemi = 0.5 + 0.5*n.y;
+  vec3 h = normalize(key + v); float spec = pow(max(dot(n,h),0.0), 36.0) * 0.22;
+  float rim = pow(1.0 - max(dot(n,v),0.0), 3.0);
+  vec3 base = mix(uBase, uTint, uTintK);
+  vec3 c = base * (0.16 + 0.70*wrapK + 0.22*wrapF + 0.18*hemi) + vec3(spec) + rim * mix(vec3(0.55,0.62,0.75), uTint, uTintK) * (0.28 + 0.5*uTintK);
+  c += uTint * 0.22 * uTintK; // highlighted bones glow a little
+  c *= mix(1.0, 0.45, uDim);
+  float fog = clamp((length(uEye - vW) - 2.2) / 6.0, 0.0, 0.35);
+  o = vec4(mix(c, uBg, fog), 1.0);
+}`;
+const GVS = `#version 300 es
+in vec2 aP; uniform mat4 uVP; uniform vec2 uC; out vec2 vP; void main(){ vP = aP; gl_Position = uVP * vec4(aP.x*2.2+uC.x, 0.0, aP.y*2.2+uC.y, 1.0); }`;
+const GFS = `#version 300 es
+precision highp float; in vec2 vP; uniform vec3 uBg; out vec4 o;
+void main(){ float r = length(vP); float glow = smoothstep(1.0, 0.0, r) * 0.06; float sh = smoothstep(0.32, 0.0, length(vP*vec2(1.0,1.4))) * 0.55;
+  vec3 c = uBg + vec3(0.07,0.08,0.10)*glow*6.0; o = vec4(c*(1.0-sh), smoothstep(1.0, 0.6, r)); }`;
+
+const mat4 = {
+  persp(fov, asp, n, f) { const t = 1 / Math.tan(fov / 2); return [t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]; },
+  look(e, c, u) { const z = nrm(sub(e, c)), x = nrm(crs(u, z)), y = crs(z, x); return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1]; },
+  mul(a, b) { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; },
+};
+
+/** Camera from orbit angles. yaw 0 = looking from the recording camera's side (+Z). */
+export function cameraFor({ yaw = 0, pitch = 8, zoom = 1, target = [0, 0.82, 0], aspect = 0.75 } = {}) {
+  const a = yaw * Math.PI / 180, b = pitch * Math.PI / 180, d = 3.9 / zoom;
+  const eye = [target[0] + d * Math.sin(a) * Math.cos(b), target[1] + d * Math.sin(b), target[2] + d * Math.cos(a) * Math.cos(b)];
+  return { eye, vp: mat4.mul(mat4.persp(32 * Math.PI / 180, aspect, 0.05, 30), mat4.look(eye, target, [0, 1, 0])) };
+}
+
+/** Make a renderer on a canvas. Returns null when WebGL2 is not available (the caller falls back to the 2D viewer). */
+export function createRenderer(canvas, glb) {
+  const gl = canvas.getContext?.('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+  if (!gl) return null;
+  const prog = (vs, fs) => {
+    const p = gl.createProgram();
+    for (const [t, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); }
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  };
+  const P = prog(VS, FS), G = prog(GVS, GFS);
+  const U = n => gl.getUniformLocation(P, n), GU = n => gl.getUniformLocation(G, n);
+  const meshes = {};
+  for (const [name, m] of Object.entries(glb.segments)) {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    for (const [loc, data] of [[gl.getAttribLocation(P, 'aPos'), m.pos], [gl.getAttribLocation(P, 'aNrm'), m.nrm]]) {
+      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+    }
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
+    meshes[name] = { vao, n: m.idx.length, type: m.idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+  }
+  const gvao = gl.createVertexArray(); gl.bindVertexArray(gvao);
+  const gb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, gb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const gl0 = gl.getAttribLocation(G, 'aP'); gl.enableVertexAttribArray(gl0); gl.vertexAttribPointer(gl0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+  return {
+    gl,
+    draw(sol, cam, { highlight = [] } = {}) {
+      const w = canvas.width, h = canvas.height; gl.viewport(0, 0, w, h);
+      gl.clearColor(...COLORS.bg, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      // ground glow and contact shadow
+      gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(G); gl.uniformMatrix4fv(GU('uVP'), false, cam.vp); gl.uniform3fv(GU('uBg'), COLORS.bg); gl.uniform2fv(GU('uC'), [0, 0.05]);
+      gl.bindVertexArray(gvao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+      gl.useProgram(P); gl.uniformMatrix4fv(U('uVP'), false, cam.vp); gl.uniform3fv(U('uEye'), cam.eye);
+      gl.uniform3fv(U('uBase'), COLORS.bone); gl.uniform3fv(U('uTint'), COLORS.lime); gl.uniform3fv(U('uBg'), COLORS.bg);
+      for (const [name, m] of Object.entries(meshes)) {
+        const mat = sol.mats[name]; if (!mat) continue;
+        gl.uniformMatrix4fv(U('uModel'), false, mat);
+        gl.uniform1f(U('uTintK'), highlight.includes(name) ? 0.88 : 0);
+        gl.uniform1f(U('uDim'), sol.estimated.has(name) ? 1 : 0);
+        gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
+      }
+      gl.bindVertexArray(null);
+    },
+  };
+}
+
+/** Fetch and parse the bundled skeleton (local files only; cached by the service worker after first use). */
+export async function loadSkeleton({ fetchFn = globalThis.fetch, base = '' } = {}) {
+  const [g, m] = await Promise.all([fetchFn(base + SKELETON_URL), fetchFn(base + MANIFEST_URL)]);
+  if (!g.ok || !m.ok) throw new Error('Skeleton files missing.');
+  return { glb: parseGLB(await g.arrayBuffer()), manifest: await m.json() };
+}
+
+/** Rig groups from the brief's highlight names (e.g. ['leg']) → segment names to tint lime. */
+export function highlightSegments(groups = []) {
+  if (typeof groups === 'string') groups = [groups];
+  const JOINT = { knee: ['femur', 'shank'], hip: ['femur'], elbow: ['humerus', 'forearm'], shoulder: ['humerus'], ankle: ['shank', 'foot'], wrist: ['forearm', 'hand'] };
+  const joint = (groups || []).flatMap(k => { const m = /^(knee|hip|elbow|shoulder|ankle|wrist)([LR])$/.exec(k); return m ? JOINT[m[1]].map(x => x + m[2]) : []; });
+  if (joint.length) return joint;
+  const G = { head: ['head'], spine: ['neck', 'lumbar'], trunk: ['torso', 'pelvis'], shoulder: ['torso'], arm: ['humerusL', 'humerusR', 'forearmL', 'forearmR'],
+    hand: ['handL', 'handR'], leg: ['femurL', 'femurR', 'shankL', 'shankR'], foot: ['footL', 'footR'], hip: ['pelvis', 'femurL', 'femurR'], knee: ['femurL', 'femurR', 'shankL', 'shankR'] };
+  return [...new Set((groups || []).flatMap(k => G[k] || (SEGMENT_RIG[k] ? [k] : [])))];
+}

@@ -4,6 +4,7 @@ import { mountViewer, setReviewCard, planPreviewCard, rehabResultsCard, athleteR
 import { setReview, replayPicks, betweenSets } from './set-coach.js';
 import { athletePayload, REVIEWING } from './pair-session.js';
 import { turnEvents } from './inspect-turn.js';
+import { loadSkeleton } from './skeleton3d.js';
 
 /** A side-view squat drawn from simple trig: 33 points, 30 frames a second, the far arm hidden for a stretch. */
 export function sampleSquat({ seconds = 6, hz = 30 } = {}) {
@@ -20,6 +21,42 @@ export function sampleSquat({ seconds = 6, hz = 30 } = {}) {
     put([23, 24], hip); put([25, 26], knee); put([27, 28], ankle); put([29, 30], { x: 200, y: 446 }); put([31, 32], { x: 250, y: 448 });
     if (i > 60 && i < 90) { px[14] = { ...px[14], visibility: 0.1 }; px[16] = { ...px[16], visibility: 0.1 }; } // far arm hidden
     frames.push({ t, px });
+  }
+  return frames;
+}
+
+/**
+ * A squat with 3D "world" points (metres, hip-centred, y down, z away from the camera: the pose model's convention),
+ * filmed side-on with the body facing the picture's right. Made-up kinematics, not a real person.
+ */
+export function sampleSquat3d({ seconds = 4, hz = 30, yawDeg = 90 } = {}) {
+  const frames = [], R = Math.PI / 180, ya = yawDeg * R;
+  for (let i = 0; i < seconds * hz; i++) {
+    const t = i * (1000 / hz), d = (1 - Math.cos((i / hz) * Math.PI)) / 2; // one rep per 2 s
+    const B = {}; // body axes: x = body left, y = up, z = front
+    for (const [s, x] of [['L', 1], ['R', -1]]) {
+      const ank = [0.1 * x, 0.08, 0], shin = 38 * d * R, thigh = 108 * d * R;
+      const knee = [0.11 * x, ank[1] + 0.42 * Math.cos(shin), 0.42 * Math.sin(shin)];
+      B['ankle' + s] = ank; B['heel' + s] = [0.1 * x, 0.03, -0.06]; B['toe' + s] = [0.13 * x, 0.02, 0.17]; B['knee' + s] = knee;
+      B['hip' + s] = [0.09 * x, knee[1] + 0.43 * Math.cos(thigh), knee[2] - 0.43 * Math.sin(thigh)];
+    }
+    const hipMid = [0, B.hipL[1], B.hipL[2]], lean = 42 * d * R, tr = [0, Math.cos(lean), Math.sin(lean)];
+    const shMid = [0, hipMid[1] + 0.5 * tr[1], hipMid[2] + 0.5 * tr[2]], arm = (15 + 70 * d) * R, ad = [0, -Math.cos(arm), Math.sin(arm)];
+    for (const [s, x] of [['L', 1], ['R', -1]]) {
+      const sh = [0.18 * x, shMid[1], shMid[2]], el = [0.2 * x, sh[1] + 0.29 * ad[1], sh[2] + 0.29 * ad[2]], wr = [0.2 * x, el[1] + 0.25 * ad[1], el[2] + 0.25 * ad[2]];
+      Object.assign(B, { ['shoulder' + s]: sh, ['elbow' + s]: el, ['wrist' + s]: wr, ['index' + s]: [0.17 * x, wr[1] + 0.08 * ad[1], wr[2] + 0.08 * ad[2]], ['pinky' + s]: [0.23 * x, wr[1] + 0.07 * ad[1], wr[2] + 0.07 * ad[2]] });
+      B['ear' + s] = [0.075 * x, shMid[1] + 0.21 * tr[1], shMid[2] + 0.21 * tr[2] - 0.01];
+    }
+    B.nose = [0, shMid[1] + 0.23 * tr[1], shMid[2] + 0.23 * tr[2] + 0.1];
+    const ID = { nose: 0, earL: 7, earR: 8, shoulderL: 11, shoulderR: 12, elbowL: 13, elbowR: 14, wristL: 15, wristR: 16, pinkyL: 17, pinkyR: 18, indexL: 19, indexR: 20,
+      hipL: 23, hipR: 24, kneeL: 25, kneeR: 26, ankleL: 27, ankleR: 28, heelL: 29, heelR: 30, toeL: 31, toeR: 32 };
+    const w = Array.from({ length: 33 }, () => null), px = Array.from({ length: 33 }, () => null);
+    for (const [k, id] of Object.entries(ID)) {
+      const [x, y, z] = B[k], cx = x * Math.cos(ya) + z * Math.sin(ya), cz = -x * Math.sin(ya) + z * Math.cos(ya); // turn the body to face the picture's right
+      w[id] = [Math.round((cx) * 1000) / 1000, Math.round(-(y - hipMid[1]) * 1000) / 1000, Math.round(-cz * 1000) / 1000];
+      px[id] = { x: 180 + cx * 220, y: 450 - y * 220, visibility: cz < -0.05 && /L$/.test(k) ? 0.85 : 0.97 };
+    }
+    frames.push({ t, px, w });
   }
   return frames;
 }
@@ -42,9 +79,17 @@ export function render(doc = document) {
   const reduce = doc.defaultView.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   // 1. Viewer + replay
-  const frames = sampleSquat();
-  const viewer = mountViewer($('#viewer', doc), frames, { recordedView: 'side', highlight: 'kneeL', reduceMotion: reduce });
-  doc.defaultView.__mv = { viewer };
+  // The anatomical 3D skeleton loads after the page (about 4.7 MB, local); until then, and with ?flat, the 2D drawing.
+  const flat = /[?&]flat\b/.test(doc.defaultView.location?.search || '');
+  const frames = flat ? sampleSquat() : sampleSquat3d();
+  const opts = { recordedView: 'side', highlight: 'kneeL', reduceMotion: reduce };
+  const viewer = mountViewer($('#viewer', doc), frames, opts);
+  doc.defaultView.__mv = { viewer, frames };
+  if (!flat) doc.defaultView.__mv.ready = loadSkeleton().then(skeleton => {
+    doc.defaultView.__mv.viewer.destroy();
+    doc.defaultView.__mv.viewer = mountViewer($('#viewer', doc), frames, { ...opts, skeleton });
+    return doc.defaultView.__mv.viewer.is3d;
+  }).catch(() => false);
 
   // 2. Rest-timer review line (set coach output, fixture reps: 10 done, 8 checked, last two shallower)
   const reps = [92, 90, 91, 89, 90, 92, 104, 106].map((minAngle, i) => ({ rep: i + 1, assessed: true, minAngle }));

@@ -45,3 +45,7 @@
 .mv-ev line { stroke: var(--mv-hi); stroke-width: 1; }
 .mv-amb line { stroke: var(--mv-warn); stroke-dasharray: 2 3; }
 @media (prefers-reduced-motion: reduce) { .mv-viewer *, .mv-card * { transition: none !important; animation: none !important; } }
+/* 3D anatomical skeleton (js/skeleton3d.js) */
+.mv-3d .mv-canvas3d { aspect-ratio: 3 / 4; background: #080A0E; border-radius: 14px; }
+.mv-credit { display: block; margin-block-start: 4px; opacity: 0.75; }
+.mv-credit a { color: inherit; }

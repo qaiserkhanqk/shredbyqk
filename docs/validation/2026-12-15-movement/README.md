@@ -49,11 +49,20 @@ exercises) · `validation-templates.md` (blank sheets) · `baseline-unit.md` and
   buttons, right-to-left, no banned words, axe WCAG A/AA clean). The rest-timer line inside the real app: *implemented*,
   *not run* with the switch on.
 - **Replay from the real set (`anatomyViewer`, off).** While a camera set runs, the app keeps the set's skeleton points
-  in memory only: about 15 a second for at most one minute, x/y/visibility only, no eye or mouth points, no video. The
+  in memory only: about 15 a second for at most one minute, x/y/visibility plus the pose model's 3D points (rounded to
+  the millimetre), no eye or mouth points, no video. The
   set summary then offers "Watch replay"; leaving the summary drops the points, and nothing is ever written to storage.
   *Tested with fixtures* in the real app with the demo lifter (tests/move-app.cjs) and in unit tests (move-screens).
-- **Still blocked / not built.** The licensed anatomical skeleton: *blocked* (none bundled; the generated stand-in is
-  used). Equipment-occlusion checks on a real bench; speed, memory and battery on your iPhone: *not run*.
+- **Anatomical 3D skeleton (15 Dec 2026, `anatomyViewer`, off).** The replay now draws a real anatomical skeleton:
+  237 bones from BodyParts3D (Database Center for Life Science, CC BY 4.0, commercial use allowed with credit), skull
+  with jaw, full spine, rib cage with sternum, clavicles, scapulae, pelvis, arm, hand, leg and foot bones. It is lit
+  and shaded in WebGL2 (warm ivory bones on #080A0E, lime for the highlighted joint) and turns by drag. Bones keep their
+  real shape and length; only the joints rotate to follow the pose points. Simplified to 4.7 MB, bundled locally in
+  `models/skeleton/` (kept offline after first use), with the licence, attribution and modification record there and
+  in the app's credits line. Phones without WebGL2 get the 2D drawing. *Tested with fixtures* (skeleton3d 58 unit
+  checks; move-ui 3D block; move-app shows the 3D replay in the real app); screenshots in `skeleton-3d/`. Speed and
+  battery on your iPhone: *not run*.
+- **Still not run.** Equipment-occlusion checks on a real bench; speed, memory and battery on your iPhone.
 
 ## 2. Home Injury Rehabilitation (one phone)
 
@@ -157,7 +166,8 @@ the Safari Web Inspector on a connected iPhone.
 then 8 reps, making the last 2 shallower on purpose. Expect: 8 reps and a line saying how many were checked and that the
 last two were shallower. Then do 6 when 8 were planned and answer "0 left": expect a longer rest applied and a lighter
 load *offered*, with Keep as the default. Walk a friend through the frame mid-set: no extra reps. On the summary tap
-Watch replay: your own skeleton plays back, side view labelled "Recorded view"; tap Rear and it says "Estimated view".
+Watch replay: your own anatomical 3D skeleton plays back, labelled "Recorded view"; drag it round or tap Rear and it says
+"Estimated view". Check it turns smoothly and the phone doesn't get hot.
 Tap Done: the replay is gone. Write down the phone model, how hot it got, and the battery used over 10 minutes.
 
 **One home rehab session.** Knee programme, phone propped, airplane mode on. Expect the routine to open. Deny the motion
@@ -176,5 +186,4 @@ reviewing your assessment." to a receipt with no degrees. Note both phones' mode
   regulator file, add the physio's name and registration number. Dubai physio feedback can be recorded the same way.
 - Agreed "real change" margins for camera range readings (none exist, so no improvement labels are shown).
 - Whether "Reps left in the tank" should come back.
-- A licensed anatomical skeleton model for the viewer (none bundled; a generated stand-in is used).
 - Server work for two-camera calibration and reconstruction, and a server secret for signed pairing codes.

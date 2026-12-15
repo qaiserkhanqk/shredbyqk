@@ -1939,7 +1939,11 @@ async function openSetReplay() {
   if (!setPose) return;
   const ui = await import('./move-ui.js'), box = $('#sReplay');
   box.hidden = false;
-  if (!setPoseViewer) setPoseViewer = ui.mountViewer(box, setPose.frames, { recordedView: setPose.view, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  // The anatomical 3D skeleton (local files, about 4.7 MB, kept offline after first use); the 2D drawing if it can't load.
+  let skeleton = null;
+  try { skeleton = await (await import('./skeleton3d.js')).loadSkeleton(); } catch { skeleton = null; }
+  if (!setPose) return; // the summary was left while the bones loaded
+  if (!setPoseViewer) setPoseViewer = ui.mountViewer(box, setPose.frames, { recordedView: setPose.view, skeleton, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
   $('#sReplayBtn').hidden = true;
 }
 function stopLive() {

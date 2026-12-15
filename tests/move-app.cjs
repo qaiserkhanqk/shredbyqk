@@ -49,6 +49,9 @@ async function run(b, on) {
     check(`${tag}: frames kept in memory only, none in storage`, await p.evaluate(() => !Object.keys(localStorage).some(k => /"px"|visibility/.test(localStorage.getItem(k) || ''))));
     await p.click('#sReplayBtn'); await p.waitForSelector('#sReplay .mv-canvas', { timeout: 8000 });
     check(`${tag}: replay opens with the recorded view label`, /Recorded view/.test(await p.textContent('#sReplay .mv-label')));
+    const three = !!(await p.$('#sReplay .mv-canvas3d'));
+    console.log(`info ${tag}: replay drew ${three ? 'the anatomical 3D skeleton' : 'the 2D skeleton (no WebGL2)'}`);
+    check(`${tag}: 3D replay carries the BodyParts3D credit`, !three || /BodyParts3D, © The Database Center for Life Science/.test(await p.textContent('#sReplay .mv-note')));
     await p.click('#sReplay [data-act="fwd"]');
     check(`${tag}: replay steps through the set's own frames`, /0\.\d\d s/.test(await p.textContent('#sReplay .mv-time')) && (await p.textContent('#sReplay .mv-time')) !== '0.00 s');
     await p.click('#doneBtn'); await p.waitForTimeout(200);
@@ -114,7 +117,7 @@ async function run(b, on) {
 }
 
 (async () => {
-  const b = await launch();
+  const b = await launch({ chromiumArgs: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); // software WebGL2 for the 3D replay
   try { await run(b, true); await run(b, false); }
   catch (e) { fails++; console.log('FAIL crashed:', e.message); }
   finally { await b.close(); }

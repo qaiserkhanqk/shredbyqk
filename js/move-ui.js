@@ -13,6 +13,7 @@
 import { moveFlag, setMoveFlag } from './move-contract.js';
 export { moveFlag, setMoveFlag };
 import { BONES, segmentLengths, fitRig, viewLabel } from './anatomy-rig.js';
+import { createRenderer, solvePose, cameraFor, facingDeg, highlightSegments, focusOf } from './skeleton3d.js';
 
 export const UI_VERSION = 'move-ui-1';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -117,13 +118,34 @@ export function mountViewer(root, frames, opts = {}) {
       ${['front', 'side', 'back'].map(v => `<button type="button" data-view="${v}" aria-pressed="${v === recorded}">${v === 'back' ? 'Rear' : v[0].toUpperCase() + v.slice(1)}</button>`).join('')}
     </div>
     <p class="mv-note">Illustrative skeleton fitted to the camera's points. It is not a scan of your bones.</p>`;
-  const cv = root.querySelector('.mv-canvas'), ctx = cv.getContext?.('2d'), lab = root.querySelector('.mv-label'), tm = root.querySelector('.mv-time'), sc = root.querySelector('[data-act="scrub"]'), playBtn = root.querySelector('[data-act="play"]');
+  // Anatomical 3D skeleton (js/skeleton3d.js) when the bones are loaded and WebGL2 works; otherwise the 2D drawing.
+  let cv = root.querySelector('.mv-canvas'), r3 = null, sol = null, pitch = 8, face = 0;
+  if (opts.skeleton) {
+    const c3 = doc.createElement('canvas');
+    c3.className = 'mv-canvas mv-canvas3d'; c3.width = 720; c3.height = 960; c3.setAttribute('role', 'img'); c3.setAttribute('aria-label', '3D skeleton replay. Drag to turn it.');
+    try { r3 = createRenderer(c3, opts.skeleton.glb); } catch { r3 = null; }
+    if (r3) {
+      cv.replaceWith(c3); cv = c3; root.classList.add('mv-3d');
+      face = facingDeg(solvePose(opts.skeleton.manifest, frames[0] || { px: [] }));
+      root.querySelector('.mv-note').innerHTML = 'Anatomical skeleton turned to follow the camera’s points. Bone shapes are a reference model, not a scan of your bones.'
+        + ' <span class="mv-credit">Bones: BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (simplified).</span>';
+    }
+  }
+  const ctx = r3 ? null : cv.getContext?.('2d'), lab = root.querySelector('.mv-label'), tm = root.querySelector('.mv-time'), sc = root.querySelector('[data-act="scrub"]'), playBtn = root.querySelector('[data-act="play"]');
   const draw = () => {
     const f = frames[clock.i]; if (!f) return;
-    const px = project(f.px, { yawDeg: yaw, zoom, w: cv.width, h: cv.height });
-    rig = fitRig(px, lengths, rig);
-    const text = viewLabel(recorded, view) + (yaw && view === recorded ? ' (turned)' : '');
-    if (ctx) drawSkeleton(ctx, rig, px, { w: cv.width, h: cv.height, highlight: opts.highlight, label: text });
+    let text;
+    if (r3) {
+      sol = solvePose(opts.skeleton.manifest, f, sol);
+      const near = Math.abs(((yaw % 360) + 540) % 360 - 180) < 15; // within 15° of the recording camera
+      text = near ? 'Recorded view' : 'Estimated view (one camera)';
+      r3.draw(sol, cameraFor({ yaw, pitch, zoom, aspect: cv.width / cv.height, target: focusOf(sol) }), { highlight: highlightSegments(opts.highlight) });
+    } else {
+      const px = project(f.px, { yawDeg: yaw, zoom, w: cv.width, h: cv.height });
+      rig = fitRig(px, lengths, rig);
+      text = viewLabel(recorded, view) + (yaw && view === recorded ? ' (turned)' : '');
+      if (ctx) drawSkeleton(ctx, rig, px, { w: cv.width, h: cv.height, highlight: opts.highlight, label: text });
+    }
     lab.textContent = text; tm.textContent = `${((f.t - frames[0].t) / 1000).toFixed(2)} s`;
     sc.value = String(clock.duration ? Math.round((f.t - frames[0].t) / clock.duration * 1000) : 0);
     playBtn.textContent = clock.playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-label', clock.playing ? 'Pause' : 'Play');
@@ -137,20 +159,23 @@ export function mountViewer(root, frames, opts = {}) {
     if (a === 'play') { if (clock.playing) clock.pause(); else start(); }
     else if (a === 'back') clock.step(-1); else if (a === 'fwd') clock.step(1);
     else if (a === 'zin') zoom = Math.min(3, zoom * 1.2); else if (a === 'zout') zoom = Math.max(0.5, zoom / 1.2);
-    else if (a === 'reset') { zoom = 1; yaw = yawFor(view); }
+    else if (a === 'reset') { zoom = 1; pitch = 8; yaw = r3 ? 0 : yawFor(view); }
     else if (b.dataset.speed) { clock.setSpeed(+b.dataset.speed); root.querySelectorAll('[data-speed]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.speed === clock.speed))); }
     else if (b.dataset.view) setView(b.dataset.view);
     draw();
   });
   sc.addEventListener('input', () => { clock.pause(); clock.scrub(+sc.value / 1000); draw(); });
-  cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, yaw }; });
-  cv.addEventListener('pointermove', e => { if (drag) { yaw = drag.yaw + (e.clientX - drag.x) * 0.5; draw(); } });
+  cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, yaw, pitch }; cv.setPointerCapture?.(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (drag) { yaw = drag.yaw - (e.clientX - drag.x) * 0.5; if (r3) pitch = Math.max(-10, Math.min(60, drag.pitch + (e.clientY - drag.y) * 0.3)); draw(); } });
+  cv.addEventListener('wheel', e => { if (!r3) return; e.preventDefault(); zoom = Math.max(0.5, Math.min(3, zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); draw(); }, { passive: false });
   ['pointerup', 'pointerleave'].forEach(ev => cv.addEventListener(ev, () => { drag = null; }));
   root.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { clock.step(1); draw(); } else if (e.key === 'ArrowLeft') { clock.step(-1); draw(); } });
-  function setView(v) { view = v; yaw = yawFor(v); root.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.view === v))); draw(); }
+  // 3D: the recording camera is yaw 0; front / side / rear are worked out from which way the body faces.
+  const yaw3 = v => (v === 'front' ? face : v === 'side' ? face - 90 : face + 180);
+  function setView(v) { view = v; yaw = r3 ? (v === recorded ? 0 : yaw3(v)) : yawFor(v); root.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.view === v))); draw(); }
   draw();
   if (opts.autoplay && !opts.reduceMotion) start(); // reduced motion: the person presses Play
-  return { clock, setView, draw, get view() { return view; }, destroy() { if (raf) doc.defaultView.cancelAnimationFrame(raf); root.innerHTML = ''; } };
+  return { clock, setView, draw, get view() { return view; }, get is3d() { return !!r3; }, setOrbit(y, p) { yaw = y; if (p != null) pitch = p; draw(); }, destroy() { if (raf) doc.defaultView.cancelAnimationFrame(raf); root.innerHTML = ''; } };
 }
 
 /* ------------------------------ Cards ------------------------------ */

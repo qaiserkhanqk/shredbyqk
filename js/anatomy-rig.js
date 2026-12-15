@@ -1,8 +1,9 @@
 // The skeletal avatar's contract (QK movement brief, 15 Dec 2026, section 1 "Premium anatomical viewer").
 //
-// No licensed, redistributable anatomical model is bundled yet, so this file provides what the brief asks for in that
-// case: the rig mapping from the 33 pose landmarks to named bones, a locally generated articulated fallback (simple
-// capsules with stable lengths), and the asset replacement contract a real model must meet before it can be used.
+// This file provides the rig mapping from the 33 pose landmarks to named bones, a locally generated articulated
+// fallback (simple capsules with stable lengths, used when WebGL2 is not available), and the asset replacement
+// contract a real model must meet. Since 15 Dec 2026 the real model is BodyParts3D (CC BY 4.0), drawn in 3D by
+// js/skeleton3d.js from models/skeleton/; it passes checkAsset (tests/skeleton3d.test.mjs).
 //
 //  • Display only. The avatar's bones are FITTED to the measured landmarks with fixed segment lengths, so they may differ
 //    from the measurement; nothing here is ever fed back into measurement, scoring, progression or clinical rules.

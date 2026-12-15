@@ -67,14 +67,14 @@ ok(DP.pairedEvidence({}) === null, 'unpaired result → no label');
 
 // Cross-language: the server's own check reads the phone's body.
 const here = path.dirname(fileURLToPath(import.meta.url)), srv = path.join(here, '..', 'server', 'deep');
-const py = (job) => JSON.parse(execFileSync('python3', ['-I', '-c', `
+const py = (job) => JSON.parse(execFileSync('python3', ['-I', '-B', '-c', `
 import json, sys; sys.path.insert(0, ${JSON.stringify(srv)})
 from deep import pairing as P
 S = "test-secret-not-real-0123456789"
 b = json.loads(sys.stdin.read())
 b["pairing"]["code"] = P.issue_code(b["pairing"]["assessmentId"], b["pairing"]["athleteId"], 1000, S)
 ok, why, rec = P.check_paired_job(b, 1001, S)
-print(json.dumps({"ok": ok, "why": why, "rec": rec}))`], { input: JSON.stringify(job) }).toString());
+print(json.dumps({"ok": ok, "why": why, "rec": rec}))`], { input: JSON.stringify(job), env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } }).toString());
 let pyOk = true; try { execFileSync('python3', ['--version']); } catch { pyOk = false; }
 if (pyOk) {
   const a = py(body);
