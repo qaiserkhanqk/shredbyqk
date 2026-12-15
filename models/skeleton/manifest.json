@@ -722,5 +722,19 @@
    ]
   }
  ],
- "skipped": []
+ "skipped": [],
+ "lods": {
+  "medium": {
+   "file": "models/skeleton/skeleton-medium.glb",
+   "triangles": 131690,
+   "bytes": 3251076,
+   "capScale": 0.45
+  },
+  "low": {
+   "file": "models/skeleton/skeleton-low.glb",
+   "triangles": 78364,
+   "bytes": 2223292,
+   "capScale": 0.18
+  }
+ }
 }

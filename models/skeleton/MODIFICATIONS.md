@@ -22,9 +22,17 @@ Built on 15 Dec 2026 by `tools/build-skeleton.mjs` from BodyParts3D 4.0 (`partof
    metacarpal heads, toe tips, calcaneus, temporal and nasal bones, vertebral bodies) and stored in `manifest.json`.
 7. **Format.** Written as one glTF 2.0 binary (`skeleton.glb`, one mesh per segment, no extensions) with the CC BY
    attribution in `asset.copyright`.
+8. **Lighter levels (15 Dec 2026).** `skeleton-medium.glb` (about 132,000 triangles, 3.3 MB) and `skeleton-low.glb`
+   (about 78,000, 2.2 MB) are the same bones, segments and joint centres, simplified further (every per-bone triangle
+   cap × 0.45 and × 0.18, and no bone above 2,600). Phones with fewer cores or little memory load them
+   (`js/skeleton3d.js` `pickLod`). Same licence and attribution.
 
 Rebuild:
 
 ```bash
 node tools/build-skeleton.mjs <folder of FJ*.obj> tools/skeleton-bones.tsv <meshoptimizer/index.js>
+node tools/build-skeleton.mjs <same three> models/skeleton 2600 medium 0.45
+node tools/build-skeleton.mjs <same three> models/skeleton 2600 low 0.18
 ```
+
+The full model rebuilt on 15 Dec 2026 matched the committed `skeleton.glb` byte for byte.

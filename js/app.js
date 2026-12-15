@@ -76,7 +76,7 @@ const listClipIds = async (...a) => (await studioMod()).listClipIds(...a), start
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
 import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
 import { HipThrustDemo, SquatDemo, BenchDemo, WalkDemo, BodyMapDemo, BODYMAP_SECS, BODYMAP_DEMO_STEPS, DEMO_W, DEMO_H } from './demo.js';
-import { analyseBodyMap, personalFor, explainBodyMap, fitLines, bmParts, mergeBodyMap, BM_PARTS } from './bodymap.js';
+import { analyseBodyMap, personalFor, explainBodyMap, fitLines, bmParts, mergeBodyMap, BM_PARTS, TAPE, checkTape, withTape, cameraBody } from './bodymap.js';
 import { BodyMapCoach } from './bmcoach.js';
 import { BodyMapClock } from './bmclock.js';
 import { sportIntent, sportReply, isGreeting, athleteNoSport, rehabTalk, greetReply, athleteReply, rehabReply } from './pa.js';
@@ -1943,7 +1943,10 @@ async function openSetReplay() {
   let skeleton = null;
   try { skeleton = await (await import('./skeleton3d.js')).loadSkeleton(); } catch { skeleton = null; }
   if (!setPose) return; // the summary was left while the bones loaded
-  if (!setPoseViewer) setPoseViewer = ui.mountViewer(box, setPose.frames, { recordedView: setPose.view, skeleton, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  let bodyScale = null; // the scan's (or tape's) proportions draw the bones; display only, never a measurement
+  if (skeleton) try { bodyScale = (await import('./skeleton3d.js')).scaleFromBody(skeleton.manifest, S.profile?.body?.ok ? S.profile.body : null); } catch { bodyScale = null; }
+  if (!setPose) return;
+  if (!setPoseViewer) setPoseViewer = ui.mountViewer(box, setPose.frames, { recordedView: setPose.view, skeleton, bodyScale, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
   $('#sReplayBtn').hidden = true;
 }
 function stopLive() {
@@ -2310,7 +2313,8 @@ function finishBodyMap(frames, demo, why = null) {
       ${part ? `<p class="small" style="margin:0"><b>Measured:</b> ${esc(part.done.map(k => BM_PARTS[k]).join(', '))}.<br><b>Still to do:</b> ${esc(part.missing.map(k => BM_PARTS[k]).join(', '))}.</p><p class="muted small" style="margin:0">${prev?.ok ? 'Your earlier complete map stays in use until a new one finishes.' : 'Exercises use the standard limits until the map is finished.'}</p>` : ''}
       <div class="btn-row"><button class="ghost" type="button" data-bm="close">Not now</button><button class="cta" type="button" data-bm="again">${part ? 'Finish the map' : 'Try again'}</button></div>`);
   }
-  const b = demo ? b0 : mergeBodyMap(b0, prev);
+  let b = demo ? b0 : mergeBodyMap(cameraBody(b0), cameraBody(prev));
+  if (!demo && S.profile.tape && moveFlag('bodyTape')) b = withTape(b, S.profile.tape); // a saved tape keeps setting the proportions
   b.demo = demo || undefined;
   if (why) b.stopped = why;
   if (!demo) { S.profile.body = b; delete S.profile.bodyPartial; try { BS.recordScan(S, b, LIB); } catch (e) { console.warn('bioscan', e); } persist(); renderBodyMapTile(); try { wlUI.update(); bsUI.render(); } catch (e) { console.warn('weak links', e); } }
@@ -2337,9 +2341,30 @@ function showBodyMap(b) {
     ${find.map(f => `<div class="bm-find ${f.fix ? 'fix' : ''}"><b>${esc(f.title)}</b><span class="muted small">${esc(f.detail)}</span></div>`).join('')}
     ${(() => { const m = bmParts(b).missing, k = b.kept || []; return (m.length || k.length) ? `<p class="muted small" style="margin:0">${k.length ? `Kept from your last map: ${esc(k.map(x => BM_PARTS[x]).join(', '))}. ` : ''}${m.length ? `Not measured in this map: ${esc(m.map(x => BM_PARTS[x]).join(', '))}. Re-map to add ${m.length > 1 ? 'them' : 'it'}.` : ''}</p>` : ''; })()}
     <p class="muted small" style="margin:0">Re-map every few weeks: as your mobility improves, QK raises the bar with you.</p>
+    ${!b.demo && moveFlag('bodyTape') ? `<button class="ghost" type="button" data-bm="tape">${b.ratioSource === 'tape' ? 'Edit tape measurements' : 'Add tape measurements (more exact)'}</button>` : ''}
     <div class="btn-row"><button class="ghost" type="button" data-bm="again">${b.demo ? 'Map my body' : 'Re-map'}</button><button class="cta" type="button" data-bm="close">Done</button></div>`);
 }
-$('#rsheetBody').addEventListener('click', e => { const b = e.target.closest('[data-bm]'); if (!b) return; const a = b.dataset.bm; if (a === 'again') showBodyMapIntro(); else if (a === 'start') startBodyMap(); else if (a === 'demo') startBodyMap(true); else closeSheet(); });
+// Tape measurements (behind the bodyTape switch): typed in cm, checked, and saved beside the scan. Only the proportions
+// change (thigh : torso, shin : thigh, arm : torso); every range of motion stays as the camera measured it.
+function showBodyTape(issues = []) {
+  const t = S.profile.tape || {};
+  openSheet(`<div><span class="eyebrow">Your Biomechanics Scan</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Tape measurements</h2></div>
+    <p class="muted small" style="margin:0">Stand tall. A friend can help. Measure in centimetres between the bony points below. Thigh and torso are needed; the rest are optional.</p>
+    ${issues.length ? `<p class="small" role="alert" style="margin:0"><b>Check:</b> ${esc(issues.join('; '))}</p>` : ''}
+    <form id="bmTapeForm" novalidate class="stack" style="gap:10px">
+      ${Object.entries(TAPE).map(([k, f]) => `<label class="stack" style="gap:2px"><b class="small">${esc(f.label)} (cm)</b><span class="muted small">${esc(f.how)}</span><input name="${k}" type="number" inputmode="decimal" step="0.5" min="${f.min}" max="${f.max}" value="${t[k] ?? ''}"></label>`).join('')}
+      <div class="btn-row">${S.profile.tape ? '<button class="ghost" type="button" data-bm="tapeClear">Remove tape</button>' : '<button class="ghost" type="button" data-bm="tapeBack">Back</button>'}<button class="cta" type="submit">Save</button></div>
+    </form>`);
+  $('#bmTapeForm').onsubmit = e => {
+    e.preventDefault();
+    const c = checkTape(Object.fromEntries(new FormData(e.target)));
+    if (!c.ok) return showBodyTape(c.issues);
+    S.profile.tape = c.values;
+    if (S.profile.body?.ok) S.profile.body = withTape(S.profile.body, c.values);
+    persist(); renderBodyMapTile(); if (S.profile.body?.ok) showBodyMap(S.profile.body); else closeSheet();
+  };
+}
+$('#rsheetBody').addEventListener('click', e => { const b = e.target.closest('[data-bm]'); if (!b) return; const a = b.dataset.bm; if (a === 'again') showBodyMapIntro(); else if (a === 'start') startBodyMap(); else if (a === 'demo') startBodyMap(true); else if (a === 'tape') showBodyTape(); else if (a === 'tapeBack') showBodyMap(S.profile.body); else if (a === 'tapeClear') { delete S.profile.tape; if (S.profile.body?.ok) S.profile.body = cameraBody(S.profile.body); persist(); renderBodyMapTile(); showBodyMap(S.profile.body); } else closeSheet(); });
 renderBodyMapTile();
 
 $('#testLive').onclick = () => startLive({ mode: testMode, source: 'camera' });

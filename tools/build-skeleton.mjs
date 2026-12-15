@@ -16,7 +16,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [objDir, tsv, meshoptPath, outDir = 'models/skeleton', cap = '2600'] = process.argv.slice(2);
+const [objDir, tsv, meshoptPath, outDir = 'models/skeleton', cap = '2600', lodName = '', lodScale = '1'] = process.argv.slice(2);
+// Levels of detail (anatomy brief, 15 Dec 2026): with lodName, every cap is multiplied by lodScale and only
+// skeleton-<lodName>.glb is written. The segments, pivots and joint centres are those of the full model's
+// manifest.json (rigid segments, same model space), so one manifest drives every level.
+const LOD = lodName ? Math.max(0.05, Math.min(1, +lodScale)) : 1;
 if (!objDir || !tsv || !meshoptPath) { console.error('usage: node tools/build-skeleton.mjs <objDir> <bones.tsv> <meshoptimizer/index.js> [outDir] [max triangles per bone]'); process.exit(2); }
 const { MeshoptSimplifier } = await import(pathToFileURL(path.resolve(meshoptPath)).href);
 await MeshoptSimplifier.ready;
@@ -55,8 +59,8 @@ function readObj(file) {
 // Per-bone triangle cap: big flat bones (ribs, scapulae, skull plates) are simplified; long bones are already light in
 // the source and keep every triangle. Bones hidden inside the skull, and the discs, get a lower cap.
 const HIDDEN = /ethmoid|vomer|sphenoid|palatine|lacrimal|intervertebral|basicranium|hyoid/;
-const capFor = (name, cap) => (HIDDEN.test(name) ? Math.min(cap, 700) : /costal cartilage/.test(name) ? Math.min(cap, 500)
-  : /\brib$|vertebra|^atlas$|^axis$|phalanx|metacarpal|metatarsal/.test(name) ? Math.min(cap, 1100) : cap);
+const capFor = (name, cap) => LOD * (HIDDEN.test(name) ? Math.min(cap, 700) : /costal cartilage/.test(name) ? Math.min(cap, 500)
+  : /\brib$|vertebra|^atlas$|^axis$|phalanx|metacarpal|metatarsal/.test(name) ? Math.min(cap, 1100) : Math.min(cap, LOD < 1 ? 2600 : Infinity));
 function simplify(m, maxTris) {
   const target = Math.floor(maxTris) * 3;
   if (target >= m.idx.length) return m;
@@ -166,7 +170,15 @@ const bin = Buffer.concat(chunks);
 const header = Buffer.alloc(12); header.writeUInt32LE(0x46546c67, 0); header.writeUInt32LE(2, 4); header.writeUInt32LE(12 + 8 + json.length + 8 + bin.length, 8);
 const ch = (len, type) => { const b = Buffer.alloc(8); b.writeUInt32LE(len, 0); b.writeUInt32LE(type, 4); return b; };
 fs.mkdirSync(outDir, { recursive: true });
-fs.writeFileSync(path.join(outDir, 'skeleton.glb'), Buffer.concat([header, ch(json.length, 0x4e4f534a), json, ch(bin.length, 0x004e4942), bin]));
+const glbName = lodName ? `skeleton-${lodName}.glb` : 'skeleton.glb';
+fs.writeFileSync(path.join(outDir, glbName), Buffer.concat([header, ch(json.length, 0x4e4f534a), json, ch(bin.length, 0x004e4942), bin]));
+if (lodName) { // a lighter level: list it in the full model's manifest and stop (segments and joints stay the full model's)
+  const mf = path.join(outDir, 'manifest.json'), m = JSON.parse(fs.readFileSync(mf, 'utf8'));
+  m.lods = { ...(m.lods || {}), [lodName]: { file: `models/skeleton/${glbName}`, triangles: outTris, bytes: fs.statSync(path.join(outDir, glbName)).size, capScale: LOD } };
+  fs.writeFileSync(mf, JSON.stringify(m, null, 1));
+  console.log(`lod ${lodName}: triangles ${origTris} → ${outTris}, ${(fs.statSync(path.join(outDir, glbName)).size / 1e6).toFixed(2)} MB`);
+  process.exit(0);
+}
 
 const r4 = v => v.map(x => Math.round(x * 1e4) / 1e4);
 const manifest = {

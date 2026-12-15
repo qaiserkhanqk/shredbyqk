@@ -32,6 +32,8 @@ Environment: macOS 27.2.1, Node v26.12.1, unit tests need
 | 18 | DPT physiotherapist review (Pakistan) recorded; rehabResults + rehabGuard ship ON (QK, for Dubai physio demos); cache v260; e2e updated for the results page | done |
 | 19 | Two-phone path wired to the live Deep server (server/deep/deep/pairing.py + POST /pairing + paired /jobs; js/deep-pair.js behind pairCapture). Code only, not deployed; mocked contract test, no GPU spend (no test key available to this session) | done: test_pairing 12, deep-pair 22 |
 | 20 | Anatomical 3D skeleton: BodyParts3D (CC BY 4.0) 237 bones → 17 segments, 4.7 MB GLB in models/skeleton/ (licence, attribution, modification record), WebGL2 renderer js/skeleton3d.js, pose solver keeping bone lengths, 3D world points kept per set; behind anatomyViewer (off); raw download deleted | done: skeleton3d 58, move-ui 48, move-app 25, camera-live, a11y; screenshots skeleton-3d/ |
+| 21 | 3D skeleton follows each person's proportions (display only, ±15% clamp, whole-bone scaling) from the set's own 3D points; made-up long vs short femur squat demo | done: proportions 13; screenshots skeleton-3d/femur-*.png |
+| 22 | Body profile by proportions: tape-measure entry on the Biomechanics Scan behind `bodyTape` (off): thigh, shin, torso, upper arm, forearm (cm, typo-checked), sets thigh:torso, shin:thigh, arm:torso, camera values kept beside it, disagreement over 15% named; judging (squat/lunge lean, pressing depth) follows; 3D replay draws the scan's or tape's proportions; citations re-checked on PubMed and corrected | done: bodytape 26, bodytape-ui 12, bodymap, train-flow, move-app, a11y; ease-ui fails as in baseline (sign-up word count) |
 
 ## Next exact command (if interrupted)
 

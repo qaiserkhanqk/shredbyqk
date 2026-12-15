@@ -62,6 +62,21 @@ exercises) · `validation-templates.md` (blank sheets) · `baseline-unit.md` and
   in the app's credits line. Phones without WebGL2 get the 2D drawing. *Tested with fixtures* (skeleton3d 58 unit
   checks; move-ui 3D block; move-app shows the 3D replay in the real app); screenshots in `skeleton-3d/`. Speed and
   battery on your iPhone: *not run*.
+- **Your proportions (15 Dec 2026).** The 3D replay draws each person's own thigh, shin, arm and trunk lengths:
+  from their Biomechanics Scan, from tape measurements, or else from the set's own points. Bones are scaled whole
+  (shape kept), within ±15%, for the picture only. The scan already judged squat and lunge lean, pressing depth and
+  lockouts against the person's proportions and ranges; a tape-measure step (switch `bodyTape`, off) now lets those
+  proportions come from a tape instead of the camera. *Tested with fixtures* (bodytape 26, bodytape-ui 12,
+  proportions 13).
+  - Evidence, re-checked on PubMed: the long-femur lean allowance is a balance model with mixed studies. Fry et al.
+    2003 (more lean when knee travel is restricted) and Demers et al. 2018 (long thighs: a wider stance may help)
+    support parts of it; Fuglsang et al. 2017 (n = 11) found no significant link between segment ratios and trunk
+    lean, but did with ankle mobility. That is why the scan also uses the person's own lean at depth. Keith et al.
+    2023 (n = 11) found limb lengths did not predict deadlift kinematics, so no deadlift fault rule is built on
+    proportions.
+  - Not possible from one ordinary phone camera: "butt wink" (pelvis tucking at the bottom of a squat). The camera
+    sees the pelvis as two hip points with no lower-back curve. Only the iPhone's 3D body tracking feeds the existing
+    lower-back rounding check.
 - **Still not run.** Equipment-occlusion checks on a real bench; speed, memory and battery on your iPhone.
 
 ## 2. Home Injury Rehabilitation (one phone)

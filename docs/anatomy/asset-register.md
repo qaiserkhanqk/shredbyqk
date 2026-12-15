@@ -1,0 +1,20 @@
+# Anatomy asset register
+
+What is in the app, what was looked at and why it is or isn't used. Licences: `asset-licenses.md`. Updated 15 Dec 2026.
+
+| Asset | Status | In the bundle | Size | Used for | Notes |
+|---|---|---|---|---|---|
+| BodyParts3D v4.0 bones → `models/skeleton/skeleton.glb` | **Bundled** (switch `anatomyViewer`, off) | Yes, local, cache-first after first use | 4.7 MB (237 bones, 206k triangles) | 3D replay skeleton in workouts and rehab; Performance Lab replay | Built by `tools/build-skeleton.mjs` from `tools/skeleton-bones.tsv`; licence, attribution and change record in `models/skeleton/`. Reference male skeleton; proportions follow the person (display only, ±15%). |
+| BodyParts3D lighter levels of detail → `models/skeleton/skeleton-*.glb` | See `PROGRESS.md` | | | Lower-tier phones | Same source and licence, more simplified. |
+| BoneHub Visible Human male and female bones | Evaluated, **not bundled** | No | 890 files (STL, NURBS, CT volumes); would need the same conversion | A possible female reference skeleton (BodyParts3D has one male body only) | CC BY 4.0. Real donor CT, so the shapes are one person's, not an average. Worth adding as a second body type once QK decides; nothing downloaded beyond the file list. |
+| MyoSuite muscle atlas (`fullbody_atlas_light.glb`, 10 MB, 416 muscles) | Evaluated, **not bundled** | No | 10 MB light, 27 MB HD | "Muscles targeted" teaching highlight | CC BY 4.0 (BodyParts3D geometry). Skinned to the MyoSuite skeleton, not ours, so each muscle would need re-attaching to our 17 segments and further simplifying (aim under 3 MB). Educational only: never shows effort, load or recruitment. |
+| OrganUI skeleton-3d | Reference only | No | | Interaction ideas | Its model is the older CC BY-SA 2.1 JP release: not used. |
+| OpenSim models | Not used in the app | No | | | No clear repository licence; the server's OpenCap model is covered by OpenCap core (Apache-2.0). |
+| SAM 3D Body + MHR, ViTDet, Sapiens2 | Server only (Modal), Performance Lab only | No | | Performance Lab one-phone 3D (server estimate) | Never called from workouts or home rehab (each clip costs money). |
+
+## Visualisation is never measurement
+
+The skeleton is drawn from measured points; nothing drawn ever flows back. `js/skeleton3d.js` and `js/move-ui.js` read
+frames and never write them; the rep engine, form rules, rehab rules and plan writers never import the skeleton
+modules (checked by `tests/anatomy-isolation.test.mjs`). A segment the camera did not see is held and dimmed, never
+guessed into a number.

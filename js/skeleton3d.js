@@ -134,7 +134,7 @@ export const has3D = frames => frames.some(f => Array.isArray(f.w));
  * prev: the previous result, so an unseen segment holds its pose instead of swinging.
  */
 export function solvePose(manifest, frame, prev = null, { scale = null } = {}) {
-  const J = manifest.joints, segs = manifest.segments, R = {}, W = {}, estimated = new Set();
+  const J = manifest.joints, segs = manifest.segments, R = {}, estimated = new Set();
   const S = n => scale?.[SCALE_GROUP[n]] || 1; // display-only proportions (measureProportions), 1 = reference model
   const g = i => pointOf(frame, i);
   const restUp = sub(midp(J.shoulderL, J.shoulderR), midp(J.hipL, J.hipR));
@@ -165,6 +165,12 @@ export function solvePose(manifest, frame, prev = null, { scale = null } = {}) {
       else { R[s.name] = prev?.R?.[s.name] || Rp; estimated.add(s.name); }
     }
   }
+  return finishPose(manifest, R, estimated, S);
+}
+
+/** Forward kinematics from segment rotations: placement, ground contact, matrices and joint centres. */
+function finishPose(manifest, R, estimated, S) {
+  const J = manifest.joints, segs = manifest.segments, W = {};
   // Forward kinematics: each segment hangs from its parent at its own pivot; lengths come from the bones.
   const place = (name, v) => { const s = byName(manifest, name); return add(M3.mulV(R[name], scl(sub(v, s.pivot), S(name))), W[name]); };
   for (const s of segs) W[s.name] = s.parent ? place(s.parent, s.pivot) : [0, 0, 0];
@@ -184,6 +190,51 @@ export function solvePose(manifest, frame, prev = null, { scale = null } = {}) {
   return { R, W, mats, estimated, joints };
 }
 // Which proportion each segment takes. Unlisted segments (pelvis, spine, skull, hands, feet) keep the model's size.
+/**
+ * Pose from joint angles (degrees), for the Performance Lab's server estimate (server/deep `series`, OpenSim
+ * LaiUhlrich2022 coordinates plus trunk lean and side-bend), which sends angles rather than points. Display only.
+ * frame: { a: {kneeL, hipL, hipAddL, hipRotL, ankleL, elbowL, ...R, trunkLean, sideBend, separation, pelvisRot},
+ * hidden: [keys] }. Signs follow the server: flexion +, adduction (in) +, internal rotation +, ankle dorsiflexion +,
+ * trunk lean forward +, side-bend to the left +.
+ * Not sent by the server, so drawn as held and dimmed ("estimated"): shoulders (arms hang from the trunk), the head
+ * and the pelvis's forward tilt, which takes half the trunk lean [J] so a bent-over trunk doesn't fold at the waist.
+ * A missing or hidden main angle holds the previous frame's pose (or neutral) and dims that segment; a missing
+ * secondary angle (in/out, twist, side-bend, turn) is drawn neutral.
+ */
+export function solveFromAngles(manifest, frame, prev = null, { scale = null } = {}) {
+  const S = n => scale?.[SCALE_GROUP[n]] || 1, a = frame?.a || {}, hidden = new Set(frame?.hidden || []);
+  const R = {}, estimated = new Set(['humerusL', 'humerusR', 'head', 'neck']);
+  const deg = Math.PI / 180, X = t => rotAxis([1, 0, 0], t * deg), Y = t => rotAxis([0, 1, 0], t * deg), Z = t => rotAxis([0, 0, 1], t * deg);
+  // A segment is dimmed only when the angle that sets its main direction is missing (hip bend for the thigh, knee
+  // bend for the shin...). Secondary angles (hip in/out and twist, side-bend, turns) are drawn neutral when missing:
+  // the report already lists them as left out.
+  const val = (k, seg) => { const v = a[k]; if (Number.isFinite(v) && !hidden.has(k)) return v; seg.forEach(x => estimated.add(x)); return null; };
+  const held = (seg, Rp, f) => (f === null ? (prev?.R?.[seg] || Rp) : f);
+  const yaw = val('pelvisRot', []) ?? 0, lean = val('trunkLean', ['torso', 'lumbar']), side = val('sideBend', []) ?? 0, sep = val('separation', []) ?? 0;
+  estimated.add('pelvis'); // its forward tilt is never measured
+  R.pelvis = M3.mul(Y(yaw), X(0.5 * (lean ?? 0)));
+  R.torso = lean === null && prev?.R?.torso ? prev.R.torso : M3.mul(Y(yaw + sep), M3.mul(X(lean ?? 0), Z(-side)));
+  R.lumbar = slerpM(R.pelvis, R.torso, 0.5); R.neck = R.torso; R.head = R.torso;
+  for (const sd of ['L', 'R']) {
+    const m = sd === 'L' ? -1 : 1; // left leg: adduction and internal rotation turn towards -X
+    const fl = val('hip' + sd, ['femur' + sd]), ad = val('hipAdd' + sd, []) ?? 0, ro = val('hipRot' + sd, []) ?? 0;
+    R['femur' + sd] = held('femur' + sd, R.pelvis, fl === null ? null : M3.mul(R.pelvis, M3.mul(X(-fl), M3.mul(Z(m * ad), Y(m * ro)))));
+    const kn = val('knee' + sd, ['shank' + sd]);
+    R['shank' + sd] = held('shank' + sd, R['femur' + sd], kn === null ? null : M3.mul(R['femur' + sd], X(kn)));
+    const an = val('ankle' + sd, ['foot' + sd]);
+    R['foot' + sd] = held('foot' + sd, R['shank' + sd], an === null ? null : M3.mul(R['shank' + sd], X(-an)));
+    R['humerus' + sd] = R.torso; // shoulder angles aren't sent: arms hang
+    const el = val('elbow' + sd, ['forearm' + sd]);
+    R['forearm' + sd] = held('forearm' + sd, R.torso, el === null ? null : M3.mul(R.torso, X(-el)));
+    R['hand' + sd] = R['forearm' + sd]; if (estimated.has('forearm' + sd)) estimated.add('hand' + sd);
+  }
+  return finishPose(manifest, R, estimated, S);
+}
+/** Angle frames for solveFromAngles from stored curves ({ t: [s], key: [deg] }, js/perflab.js report.curves). */
+export function angleFrames(curves, hidden = []) {
+  const t = curves?.t || [], keys = Object.keys(curves || {}).filter(k => k !== 't' && Array.isArray(curves[k]));
+  return t.map((ts, i) => ({ t: Math.round(ts * 1000), px: [], hidden, a: Object.fromEntries(keys.map(k => [k, curves[k][i]])) }));
+}
 const SCALE_GROUP = { femurL: 'thigh', femurR: 'thigh', shankL: 'shin', shankR: 'shin', humerusL: 'upperArm', humerusR: 'upperArm', forearmL: 'forearm', forearmR: 'forearm', torso: 'trunk', lumbar: 'trunk' };
 export const PROPORTION_LIMITS = { min: 0.85, max: 1.15, minFrames: 10 }; // [J] display clamp: no cartoon limbs from noisy points
 const LEN_PAIRS = { thigh: [[23, 25], [24, 26]], shin: [[25, 27], [26, 28]], upperArm: [[11, 13], [12, 14]], forearm: [[13, 15], [14, 16]] };
@@ -222,6 +273,22 @@ export function measureProportions(manifest, frames) {
   const scale = {};
   for (const k in per) { const m = med(per[k]); scale[k] = m == null ? 1 : Math.min(PROPORTION_LIMITS.max, Math.max(PROPORTION_LIMITS.min, m)); }
   return { scale, frames: n, note: 'Limb lengths roughly matched to your camera points, for the picture only.' };
+}
+
+/**
+ * Display scales from a body scan's ratios (js/bodymap.js: femurTorso, tibiaFemur, armTorso; tape values when given).
+ * Torso, thigh and shin keep the reference skeleton's total height between them, so only the proportions change; arms
+ * keep the model's upper-arm/forearm split. Clamped like measureProportions. Display only.
+ */
+export function scaleFromBody(manifest, b) {
+  if (!b?.femurTorso) return null;
+  const J = manifest.joints, len = (a, c) => Math.hypot(...sub(a, c)), cl = v => Math.min(PROPORTION_LIMITS.max, Math.max(PROPORTION_LIMITS.min, v));
+  const mT = len(midp(J.hipL, J.hipR), midp(J.shoulderL, J.shoulderR)), mF = len(J.hipL, J.kneeL), mS = len(J.kneeL, J.ankleL);
+  const mU = len(J.shoulderL, J.elbowL), mA = len(J.elbowL, J.wristL);
+  const tf = b.tibiaFemur || mS / mF, torso = 1, thigh = b.femurTorso, shin = thigh * tf, k = (mT + mF + mS) / (torso + thigh + shin);
+  const scale = { trunk: cl(k * torso / mT), thigh: cl(k * thigh / mF), shin: cl(k * shin / mS), upperArm: 1, forearm: 1 };
+  if (b.armTorso) { const arm = cl((b.armTorso * k * torso) / (mU + mA)); scale.upperArm = arm; scale.forearm = arm; }
+  return { scale, source: b.ratioSource === 'tape' ? 'tape' : 'scan', note: b.ratioSource === 'tape' ? 'Limb lengths from your tape measurements, for the picture only.' : 'Limb lengths from your Biomechanics Scan, for the picture only.' };
 }
 
 const byName = (m, n) => (m._by ||= Object.fromEntries(m.segments.map(s => [s.name, s])))[n];
@@ -329,10 +396,41 @@ export function createRenderer(canvas, glb) {
 }
 
 /** Fetch and parse the bundled skeleton (local files only; cached by the service worker after first use). */
-export async function loadSkeleton({ fetchFn = globalThis.fetch, base = '' } = {}) {
-  const [g, m] = await Promise.all([fetchFn(base + SKELETON_URL), fetchFn(base + MANIFEST_URL)]);
-  if (!g.ok || !m.ok) throw new Error('Skeleton files missing.');
-  return { glb: parseGLB(await g.arrayBuffer()), manifest: await m.json() };
+/**
+ * Detail level for this device [J], 15 Dec 2026. 'high' (4.7 MB, 206k triangles), 'medium' (3.3 MB, 132k), 'low'
+ * (2.2 MB, 78k). From what the browser tells us: few cores or little memory → lower. iPhones don't report memory, so
+ * they start from the cores (an iPhone 12 has 6). A saved level wins: the viewer drops a level itself when frames run
+ * slow (slowFrames), and remembers it.
+ */
+export const LOD_ORDER = ['high', 'medium', 'low'];
+export function pickLod({ cores = 8, memoryGB = null, saved = null, reduceData = false } = {}) {
+  if (LOD_ORDER.includes(saved)) return saved;
+  if (reduceData) return 'low';
+  if ((memoryGB != null && memoryGB <= 2) || cores <= 2) return 'low';
+  if ((memoryGB != null && memoryGB <= 4) || cores <= 4) return 'medium';
+  return 'high';
+}
+/** The next lighter level, or null at the lightest. */
+export const lighterLod = lod => LOD_ORDER[LOD_ORDER.indexOf(lod) + 1] || null;
+/** Median frame time over a window above this (ms) means the device can't keep up: drop a level [J] (~40 fps). */
+export const SLOW_FRAME_MS = 25;
+export const slowFrames = ms => { const a = ms.filter(Number.isFinite).sort((x, y) => x - y); return a.length >= 20 && a[a.length >> 1] > SLOW_FRAME_MS; };
+const LOD_KEY = 'shred_skeleton_lod_v1';
+export const savedLod = () => { try { return globalThis.localStorage?.getItem(LOD_KEY) || null; } catch { return null; } };
+export const saveLod = lod => { try { globalThis.localStorage?.setItem(LOD_KEY, lod); } catch {} };
+export function deviceLod() {
+  const n = globalThis.navigator || {};
+  return pickLod({ cores: n.hardwareConcurrency || 8, memoryGB: n.deviceMemory ?? null, saved: savedLod(), reduceData: !!n.connection?.saveData });
+}
+
+export async function loadSkeleton({ fetchFn = globalThis.fetch, base = '', lod = null } = {}) {
+  const m = await fetchFn(base + MANIFEST_URL);
+  if (!m.ok) throw new Error('Skeleton files missing.');
+  const manifest = await m.json(), level = lod || deviceLod();
+  const file = level !== 'high' && manifest.lods?.[level]?.file ? manifest.lods[level].file : SKELETON_URL;
+  const g = await fetchFn(base + file);
+  if (!g.ok) throw new Error('Skeleton files missing.');
+  return { glb: parseGLB(await g.arrayBuffer()), manifest, lod: file === SKELETON_URL ? 'high' : level };
 }
 
 /** Rig groups from the brief's highlight names (e.g. ['leg']) → segment names to tint lime. */

@@ -69,5 +69,50 @@ const c0 = K.cameraFor({ yaw: 0 }), c90 = K.cameraFor({ yaw: 90 });
 ok(c0.eye[2] > 3 && Math.abs(c90.eye[0] - 3.9 * Math.cos(8 * Math.PI / 180)) < 1e-6, 'orbit camera');
 ok(K.highlightSegments(['leg']).join() === 'femurL,femurR,shankL,shankR' && K.highlightSegments(['nope']).length === 0, 'highlight groups');
 
+// Levels of detail (anatomy brief): lighter files, same segments, picked per device, dropped when frames run slow.
+for (const lod of ['medium', 'low']) {
+  const L = manifest.lods?.[lod];
+  ok(L && fs.existsSync(new URL('../' + L.file, import.meta.url)), `${lod} level listed and present`);
+  const b2 = fs.readFileSync(new URL('../' + L.file, import.meta.url)), g2 = K.parseGLB(b2.buffer.slice(b2.byteOffset, b2.byteOffset + b2.byteLength));
+  ok(Object.keys(g2.segments).sort().join() === Object.keys(glb.segments).sort().join(), `${lod}: same 17 segments as the full model`);
+  ok(g2.copyright === glb.copyright && /BodyParts3D/.test(g2.copyright), `${lod}: carries the CC BY attribution`);
+}
+ok(manifest.lods.medium.triangles < manifest.triangles.kept && manifest.lods.low.triangles < manifest.lods.medium.triangles, 'each level is lighter than the one above');
+ok(manifest.lods.low.bytes < 2.5e6, 'low level under 2.5 MB', manifest.lods.low.bytes);
+ok(K.pickLod({ cores: 6 }) === 'high' && K.pickLod({ cores: 4 }) === 'medium' && K.pickLod({ cores: 8, memoryGB: 2 }) === 'low', 'device tier from cores and memory');
+ok(K.pickLod({ cores: 8, saved: 'low' }) === 'low' && K.pickLod({ cores: 8, reduceData: true }) === 'low', 'a saved level or data saver wins');
+ok(K.lighterLod('high') === 'medium' && K.lighterLod('low') === null, 'lighter level steps down and stops');
+ok(K.slowFrames(Array(30).fill(33)) && !K.slowFrames(Array(30).fill(16.7)) && !K.slowFrames(Array(5).fill(50)), 'slow frames: median over 25 ms across 20+ frames');
+{ const asked = []; const fake = u => { asked.push(u); return Promise.resolve({ ok: true, json: async () => manifest, arrayBuffer: async () => fs.readFileSync(new URL('../' + u, import.meta.url)).buffer }); };
+  const r = await K.loadSkeleton({ fetchFn: fake, lod: 'low' });
+  ok(r.lod === 'low' && asked.includes(manifest.lods.low.file) && !asked.includes(K.SKELETON_URL), 'loader fetches only the chosen level', asked.join(', ')); }
+
+// Pose from joint angles (Performance Lab server estimate): known angles put joints where anatomy says they go.
+{ const A = a => K.solveFromAngles(manifest, { a }), Jn = x => x.joints;
+  const z = Jn(A({ kneeL: 0, kneeR: 0, hipL: 0, hipR: 0, trunkLean: 0, elbowL: 0, elbowR: 0, ankleL: 0, ankleR: 0 }));
+  ok(Math.abs(z.kneeL[2] - z.hipL[2]) < 0.05 && Math.abs(z.ankleL[2] - z.kneeL[2]) < 0.05 && z.ankleL[1] < z.kneeL[1] && z.kneeL[1] < z.hipL[1], 'all zero: standing, knee under hip, ankle under knee');
+  const sq = Jn(A({ kneeL: 90, kneeR: 90, hipL: 90, hipR: 90, trunkLean: 0, ankleL: 0, ankleR: 0 }));
+  ok(sq.kneeL[2] - sq.hipL[2] > 0.3 && Math.abs(sq.kneeL[1] - sq.hipL[1]) < 0.12, 'hip 90°: thigh points forward (knee ahead of the hip, about level)', JSON.stringify([sq.hipL, sq.kneeL]));
+  ok(sq.kneeL[1] - sq.ankleL[1] > 0.3 && Math.abs(sq.ankleL[2] - sq.kneeL[2]) < 0.12, 'then knee 90°: shin hangs straight down', JSON.stringify([sq.kneeL, sq.ankleL]));
+  const ad = Jn(A({ hipL: 0, kneeL: 0, hipAddL: 20 })), ab = Jn(A({ hipL: 0, kneeL: 0, hipAddL: -20 }));
+  ok(ad.kneeL[0] < z.kneeL[0] && ab.kneeL[0] > z.kneeL[0], 'left hip in (+) moves the left knee towards the midline, out (−) away');
+  const adR = Jn(A({ hipR: 0, kneeR: 0, hipAddR: 20 }));
+  ok(adR.kneeR[0] > z.kneeR[0], 'right hip in (+) moves the right knee towards the midline too');
+  const ln = Jn(A({ trunkLean: 45 })), mid = j => (j.shoulderL[2] + j.shoulderR[2]) / 2 - (j.hipL[2] + j.hipR[2]) / 2;
+  ok(mid(ln) > 0.2 && Math.abs(mid(z)) < 0.08, 'trunk lean 45° forward: shoulders ahead of the hips');
+  const sb = Jn(A({ sideBend: 20 }));
+  ok((sb.shoulderL[0] + sb.shoulderR[0]) / 2 > (z.shoulderL[0] + z.shoulderR[0]) / 2 + 0.05, 'side-bend to the left (+): shoulders shift to the body’s left (+X)');
+  const el = Jn(A({ elbowL: 90 }));
+  ok(el.wristL[2] - el.elbowL[2] > 0.15, 'elbow 90°: forearm points forward');
+  const prev = A({ kneeL: 60 }), hid = K.solveFromAngles(manifest, { a: { kneeL: 10 }, hidden: ['kneeL'] }, prev);
+  ok(hid.estimated.has('shankL') && JSON.stringify(hid.R.shankL) === JSON.stringify(prev.R.shankL), 'a hidden angle holds the last pose and is dimmed, never drawn from the hidden number');
+  const miss = A({ kneeR: 30 });
+  ok(miss.estimated.has('shankL') && miss.estimated.has('humerusL') && miss.estimated.has('pelvis') && !miss.estimated.has('shankR'), 'unsent angles (shoulders, pelvis tilt, a missing knee) are dimmed; a sent one is not');
+  const tw = K.solveFromAngles(manifest, { a: { hipL: 80, kneeL: 90, trunkLean: 40, hipRotL: 5 }, hidden: ['hipRotL', 'sideBend'] });
+  ok(!tw.estimated.has('femurL') && !tw.estimated.has('torso'), 'a hidden twist or side-bend is drawn neutral and does not dim a thigh or trunk whose main angle was measured');
+  const fr = K.angleFrames({ t: [0, 0.5], kneeL: [5, 80], trunkLean: [0, 30] }, ['hipRotL']);
+  ok(fr.length === 2 && fr[1].t === 500 && fr[1].a.kneeL === 80 && fr[0].hidden[0] === 'hipRotL', 'stored curves become angle frames (seconds → ms)');
+}
+
 if (fail) { console.log(`skeleton3d: ${fail} of ${n} failed`); process.exit(1); }
 console.log(`skeleton3d: ${n} checks passed`);

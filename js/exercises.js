@@ -209,9 +209,10 @@ function kneeCave(m, c, legs) {
 const roundedBack = (m, c) => m.spineBend != null && c?.top?.spineBend != null && m.spineBend - c.top.spineBend > ROUND_DEG;
 const bodySway = (m, c, lean = 12) => movedBy(m, c, 'torsoLean', lean) || movedBy(m, c, 'hipXn', 0.15);
 
-// Squat: forward lean is a consequence of femur length relative to torso (Fry et al. 2003;
-// Demers et al. 2018). Long-femur lifters MUST lean more to keep the bar over mid-foot,
-// so the allowed lean scales with their own proportions instead of one number for everyone.
+// Squat: a long femur for the torso puts the hips further back, so staying balanced over mid-foot takes more
+// forward lean. The allowed lean scales with the person's proportions instead of one number for everyone. This is a
+// balance model [J] with mixed evidence (bodymap.js top note: Fry 2003, Demers 2018 support it in part; Fuglsang
+// 2017 found ankle mobility, not segment ratios, linked to lean), so a body scan also uses the person's own lean.
 // Which library exercises a rule applies to is set by flags on each exercise (js/library.js):
 //   free: true      free-standing squat (not a leg press, hack squat or slant board)
 //   bench: 'feet'   lying on a bench with feet on the floor; bench: 'scap' = lying, feet hooked / on the floor

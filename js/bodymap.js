@@ -10,7 +10,13 @@
 //   facing    6 stand still        → natural knee width
 //             7 arms out and up    → shoulder abduction range
 //             8 2 slow squats      → knee tracking at depth
-// Proportions: thigh length vs torso changes squat lean (Fry et al. 2003; Demers et al. 2018).
+// Proportions: a longer thigh for the torso moves the hips back in a squat, so keeping the body balanced over the feet
+// takes more forward lean. That is a balance model [J]; the studies are mixed (checked on PubMed 15 Dec 2026):
+// Fry et al. 2003 (doi:10.1519/1533-4287(2003)017<0629:eokpoh>2.0.co;2) show restricting knee travel adds trunk lean;
+// Demers et al. 2018 (doi:10.70252/BWZE8275) link a long thigh-to-shin ratio to larger knee and ankle angles and suggest
+// a wider stance; Fuglsang et al. 2017 (doi:10.1519/JSC.0000000000001872, n = 11) found NO significant link between
+// segment ratios and trunk lean, while ankle mobility was linked. So the squat limit also takes the person's own lean
+// at depth from the scan (which carries their ankles), never the ratio alone.
 // Mobility: ankle dorsiflexion limits squat depth and adds trunk lean (Kim et al. 2015; Macrum et al.
 // 2012). Normal-range references for the explanations: AAOS / Norkin & White.
 import { angle, fromVertical, dist, bestSide, viewOf } from './angles.js';
@@ -41,6 +47,55 @@ export function mergeBodyMap(b, prev) {
   for (const [part, keys] of Object.entries(groups)) if (keys.every(k => out[k] == null) && keys.some(k => prev[k] != null)) { keys.forEach(k => { if (prev[k] != null) out[k] = prev[k]; }); kept.push(part); }
   if (kept.length) out.kept = kept;
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tape measurements (optional, 15 Dec 2026, QK: "map out their length and each and everything"). A tape is more exact
+// than the camera, so when given it sets the proportions; the camera's own ratios are kept beside it (b.camera).
+// Landmarks are the same joint centres the camera uses. Ranges only catch typos (adult, cm) [J].
+export const TAPE = Object.freeze({
+  thigh: { min: 30, max: 70, label: 'Thigh', how: 'Bony point on the side of your hip (where your leg turns) to the side of your knee joint' },
+  shin: { min: 25, max: 60, label: 'Shin', how: 'Side of your knee joint to the bony point on the outside of your ankle' },
+  torso: { min: 35, max: 75, label: 'Torso', how: 'Bony point on the side of your hip up to the top of your shoulder' },
+  upperArm: { min: 20, max: 45, label: 'Upper arm', how: 'Top of your shoulder to the point of your elbow' },
+  forearm: { min: 18, max: 40, label: 'Forearm', how: 'Point of your elbow to the bony bump on the little-finger side of your wrist' },
+});
+const TAPE_KEYS = ['femurTorso', 'tibiaFemur', 'armTorso'];
+/** Checks typed tape values (cm). Thigh and torso are needed; the rest are optional. */
+export function checkTape(t) {
+  const values = {}, issues = [];
+  for (const [k, f] of Object.entries(TAPE)) {
+    const v = t?.[k] === '' || t?.[k] == null ? null : Number(t[k]);
+    if (v == null) continue;
+    if (!Number.isFinite(v) || v < f.min || v > f.max) issues.push(`${f.label}: ${f.min}–${f.max} cm`);
+    else values[k] = Math.round(v * 10) / 10;
+  }
+  if (!issues.length && (values.thigh == null || values.torso == null)) issues.push('Thigh and torso are needed');
+  if (!issues.length && (values.upperArm == null) !== (values.forearm == null)) issues.push('Give both arm lengths, or neither');
+  return { ok: !issues.length, values, issues };
+}
+/** The camera's own ratios from a map that may already carry tape values. */
+export const cameraBody = b => (b?.camera ? { ...b, ...b.camera, camera: undefined, ratioSource: undefined, tape: undefined } : b);
+/**
+ * The map with the tape's proportions in place of the camera's (the camera's kept in b.camera). Returns the map
+ * unchanged when the tape values don't pass checkTape. Only ratios change; every range of motion stays as measured.
+ */
+export function withTape(b, tape) {
+  if (!b?.ok) return b;
+  const base = cameraBody(b), c = checkTape(tape);
+  if (!c.ok) return base;
+  const v = c.values, out = { ...base, camera: Object.fromEntries(TAPE_KEYS.map(k => [k, base[k] ?? null])), ratioSource: 'tape', tape: v };
+  out.femurTorso = r2(v.thigh / v.torso);
+  if (v.shin != null) out.tibiaFemur = r2(v.shin / v.thigh);
+  if (v.upperArm != null) out.armTorso = r2((v.upperArm + v.forearm) / v.torso);
+  return out;
+}
+/** Where tape and camera disagree by more than 15% [J]: one of them is probably off (a re-measure or a re-scan helps). */
+export function tapeVsCamera(b) {
+  if (b?.ratioSource !== 'tape' || !b.camera) return [];
+  const name = { femurTorso: 'thigh : torso', tibiaFemur: 'shin : thigh', armTorso: 'arm : torso' };
+  return TAPE_KEYS.filter(k => b[k] != null && b.camera[k] != null && Math.abs(b[k] / b.camera[k] - 1) > 0.15)
+    .map(k => `${name[k]}: tape ${b[k]}, camera ${b.camera[k]}`);
 }
 
 /** @param frames [{t, px}] covering the whole calibration (side then front) */
@@ -138,7 +193,8 @@ export function analyseBodyMap(frames) {
 // healthy lab squatters (AddBiomechanics, worse side 22.9°, P10–P90 16.1–26.2°). 17° signed off by QK, 11 Dec 2026.
 // docs/norms-addbiomechanics-2026-12-11.md.
 export const TIGHT_SHIN_DEG = 17;
-export const anthroLeanLimit = femurTorso => Math.min(60, Math.max(38, 45 + (femurTorso - 0.85) * 60));
+export const anthroLeanLimit = femurTorso => // [J] balance model, see the evidence note at the top
+  Math.min(60, Math.max(38, 45 + (femurTorso - 0.85) * 60));
 
 // Lockout: "straight" is judged against how straight THEIR joint goes, standing relaxed.
 const lockFrom = (straight, def, margin = 8) => (straight == null ? def : Math.min(def, straight - margin));
@@ -242,10 +298,13 @@ export function explainBodyMap(b) {
   const sq = personalFor('squat', b), out = [];
   const ft = b.femurTorso;
   out.push(ft >= 0.95
-    ? { title: 'Long thighs for your torso', detail: `Your thigh-to-torso ratio is ${ft} (about 0.85 is typical). To stay balanced over your feet you have to lean forward more in squats and lunges, so that's normal for you. QK allows you up to ${sq.sqLean}° of lean in a squat, more than the 45° starting point for typical proportions.` }
+    ? { title: 'Long thighs for your torso', detail: `Your thigh-to-torso ratio is ${ft} (about 0.85 is typical). To stay balanced over your feet you have to lean forward more in squats and lunges, so that's normal for you. QK allows you up to ${sq.sqLean}° of lean in a squat, more than the 45° starting point for typical proportions. A slightly wider stance often lets long-legged lifters sit deeper and more upright (Demers et al. 2018).` }
     : ft <= 0.78
       ? { title: 'Short thighs for your torso', detail: `Your thigh-to-torso ratio is ${ft}. You can squat quite upright, so QK expects your chest to stay tall (up to ${sq.sqLean}° of lean).` }
       : { title: 'Typical proportions', detail: `Your thigh-to-torso ratio is ${ft}. QK allows up to ${sq.sqLean}° of forward lean at the bottom of your squat.` });
+  out.push({ title: 'How your proportions were measured', detail: b.ratioSource === 'tape'
+    ? `From your tape measurements${tapeVsCamera(b).length ? `. The camera read some of them differently (${tapeVsCamera(b).join('; ')}), so a re-measure may help` : ', and the camera agreed'}.`
+    : 'From the camera, standing side-on. A tape measure is more exact: add your measurements to sharpen them.' });
   if (b.armTorso) out.push(b.armTorso >= 1.25
     ? { title: 'Long arms', detail: `Your arms are long for your torso (${b.armTorso}). Presses and push-ups travel further for you, so QK asks for a deeper elbow bend (${personalFor('bench', b).pressDepth}°).` }
     : b.armTorso <= 1.05

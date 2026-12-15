@@ -13,7 +13,7 @@
 import { moveFlag, setMoveFlag } from './move-contract.js';
 export { moveFlag, setMoveFlag };
 import { BONES, segmentLengths, fitRig, viewLabel } from './anatomy-rig.js';
-import { createRenderer, solvePose, cameraFor, facingDeg, highlightSegments, focusOf, measureProportions } from './skeleton3d.js';
+import { createRenderer, solvePose, cameraFor, facingDeg, highlightSegments, focusOf, measureProportions, slowFrames, lighterLod, saveLod } from './skeleton3d.js';
 
 export const UI_VERSION = 'move-ui-1';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -120,15 +120,17 @@ export function mountViewer(root, frames, opts = {}) {
     <p class="mv-note">Illustrative skeleton fitted to the camera's points. It is not a scan of your bones.</p>`;
   // Anatomical 3D skeleton (js/skeleton3d.js) when the bones are loaded and WebGL2 works; otherwise the 2D drawing.
   let cv = root.querySelector('.mv-canvas'), r3 = null, sol = null, pitch = 8, face = 0, prop = null;
+  const solve = opts.solve || solvePose; // opts.solve: solveFromAngles for the Performance Lab's server estimate
   if (opts.skeleton) {
     const c3 = doc.createElement('canvas');
     c3.className = 'mv-canvas mv-canvas3d'; c3.width = 720; c3.height = 960; c3.setAttribute('role', 'img'); c3.setAttribute('aria-label', '3D skeleton replay. Drag to turn it.');
     try { r3 = createRenderer(c3, opts.skeleton.glb); } catch { r3 = null; }
     if (r3) {
       cv.replaceWith(c3); cv = c3; root.classList.add('mv-3d');
-      prop = opts.proportions === false ? null : measureProportions(opts.skeleton.manifest, frames); // display only
-      face = facingDeg(solvePose(opts.skeleton.manifest, frames[0] || { px: [] }));
-      root.querySelector('.mv-note').innerHTML = 'Anatomical skeleton turned to follow the camera’s points. Bone shapes are a reference model, not a scan of your bones.' + (prop ? ' ' + prop.note : '')
+      // Display-only proportions: the body scan's (or tape's) when given, else estimated from this set's own points.
+      prop = opts.proportions === false ? null : (opts.bodyScale || measureProportions(opts.skeleton.manifest, frames));
+      face = facingDeg(solve(opts.skeleton.manifest, frames[0] || { px: [] }));
+      root.querySelector('.mv-note').innerHTML = (opts.note ? esc(opts.note) : 'Anatomical skeleton turned to follow the camera’s points. Bone shapes are a reference model, not a scan of your bones.') + (prop ? ' ' + prop.note : '')
         + ' <span class="mv-credit">Bones: BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (simplified).</span>';
     }
   }
@@ -137,9 +139,9 @@ export function mountViewer(root, frames, opts = {}) {
     const f = frames[clock.i]; if (!f) return;
     let text;
     if (r3) {
-      sol = solvePose(opts.skeleton.manifest, f, sol, { scale: prop?.scale });
+      sol = solve(opts.skeleton.manifest, f, sol, { scale: prop?.scale });
       const near = Math.abs(((yaw % 360) + 540) % 360 - 180) < 15; // within 15° of the recording camera
-      text = near ? 'Recorded view' : 'Estimated view (one camera)';
+      text = opts.labelText || (near ? 'Recorded view' : 'Estimated view (one camera)');
       r3.draw(sol, cameraFor({ yaw, pitch, zoom, aspect: cv.width / cv.height, target: focusOf(sol) }), { highlight: highlightSegments(opts.highlight) });
     } else {
       const px = project(f.px, { yawDeg: yaw, zoom, w: cv.width, h: cv.height });
@@ -152,7 +154,11 @@ export function mountViewer(root, frames, opts = {}) {
     playBtn.textContent = clock.playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-label', clock.playing ? 'Pause' : 'Play');
     opts.onFrame?.(clock.i, f);
   };
-  const loop = now => { const dt = last ? now - last : 0; last = now; clock.tick(dt); draw(); raf = clock.playing ? (doc.defaultView.requestAnimationFrame(loop)) : 0; if (!clock.playing) last = 0; };
+  // Frame pacing on the 3D skeleton: if playback runs slow, the next replay loads a lighter level (js/skeleton3d.js).
+  const gaps = [];
+  const pace = dt => { if (!r3 || !dt || slowSaved) return; gaps.push(dt); if (gaps.length > 60) gaps.shift(); if (slowFrames(gaps)) { const next = lighterLod(opts.skeleton.lod || 'high'); if (next) saveLod(next); slowSaved = true; } };
+  let slowSaved = false;
+  const loop = now => { const dt = last ? now - last : 0; last = now; pace(dt); clock.tick(dt); draw(); raf = clock.playing ? (doc.defaultView.requestAnimationFrame(loop)) : 0; if (!clock.playing) last = 0; };
   const start = () => { clock.play(); last = 0; if (!raf) raf = doc.defaultView.requestAnimationFrame(loop); };
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -174,7 +180,7 @@ export function mountViewer(root, frames, opts = {}) {
   // 3D: the recording camera is yaw 0; front / side / rear are worked out from which way the body faces.
   const yaw3 = v => (v === 'front' ? face : v === 'side' ? face - 90 : face + 180);
   function setView(v) { view = v; yaw = r3 ? (v === recorded ? 0 : yaw3(v)) : yawFor(v); root.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.view === v))); draw(); }
-  draw();
+  if (r3 && opts.startView) setView(opts.startView); else draw(); // startView: e.g. side-on for a server replay
   if (opts.autoplay && !opts.reduceMotion) start(); // reduced motion: the person presses Play
   return { clock, setView, draw, get view() { return view; }, get is3d() { return !!r3; }, get proportions() { return prop; }, setOrbit(y, p) { yaw = y; if (p != null) pitch = p; draw(); }, destroy() { if (raf) doc.defaultView.cancelAnimationFrame(raf); root.innerHTML = ''; } };
 }
