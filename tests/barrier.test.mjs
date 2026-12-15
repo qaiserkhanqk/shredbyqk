@@ -4,6 +4,7 @@ let fails = 0; const check = (n, ok, d = '') => { console.log(`${ok ? 'ok  ' : '
 const NOW = Date.parse('2026-12-15T14:00:00'), DAY = 864e5;
 const base = () => ({ plan: { days: [1, 3, 5], setAt: NOW - 30 * DAY }, sessions: [], profile: {} });
 
+check('no known plan start → never asks (days before sign-up were never planned)', BR.due({ plan: { days: [1, 3, 5] }, sessions: [], profile: {} }, NOW) === null);
 check('no plan days → never asks', BR.due({ plan: {}, sessions: [] }, NOW) === null);
 const S = base();
 check('missed planned days are counted from the last two weeks', BR.missedDays(S, NOW).length === 6, BR.missedDays(S, NOW).length);

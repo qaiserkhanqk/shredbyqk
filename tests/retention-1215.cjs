@@ -28,7 +28,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('busy day: "Short on time?" is a single tap away on today\'s plan', await p.evaluate(() => !!document.querySelector('#planTime [data-cap="30"]')));
   check('no question for a new account', !(await vis('#barrierCard')));
   // Repeated friction: plan on Mon/Wed/Fri made 30 days ago, nothing logged.
-  await p.evaluate(() => { const k = 'shred_qk_v1', S = JSON.parse(localStorage.getItem(k)); S.plan = { ...(S.plan || {}), days: [1, 3, 5], setAt: Date.now() - 30 * 864e5 }; S.sessions = []; delete S.barrier; localStorage.setItem(k, JSON.stringify(S)); });
+  await p.evaluate(() => { const k = 'shred_qk_v1', S = JSON.parse(localStorage.getItem(k)); S.plan = { ...(S.plan || {}), days: [1, 3, 5], setAt: Date.now() - 30 * 864e5 }; S.profile.startedAt = Date.now() - 30 * 864e5; if (S.program) S.program.start = Date.now() - 30 * 864e5; S.sessions = []; delete S.barrier; localStorage.setItem(k, JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(900); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(600);
   check('after missed planned sessions: one optional question, no blame', await vis('#barrierCard') && /What got in the way\?/.test(await p.innerText('#barrierCard')) && /Optional/i.test(await p.innerText('#barrierCard')) && !/streak|lazy|fail/i.test(await p.innerText('#barrierCard')));
   const before = await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('shred_qk_v1')).plan));

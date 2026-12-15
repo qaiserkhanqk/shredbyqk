@@ -24,7 +24,10 @@ export const OPTIONS = Object.freeze([
 export function missedDays(S, now = Date.now()) {
   const days = new Set(S?.plan?.days || []); if (!days.size) return [];
   const logged = new Set([...(S.sessions || []).filter(s => !s.demo), ...(S.runs || []), ...(S.classes || [])].map(s => d0(s.at)));
-  const start = Math.max(d0(now) - BARRIER.lookbackDays * DAY, d0(S.plan?.setAt || S.profile?.createdAt || 0)), out = [];
+  // Only count from when the plan (or the account, or the programme) is known to have started: days before that were
+  // never planned. With no known start, nothing counts as missed (unknown stays unknown).
+  const known = [S.plan?.setAt, S.profile?.startedAt, S.program?.start].filter(t => t > 0); if (!known.length) return [];
+  const start = Math.max(d0(now) - BARRIER.lookbackDays * DAY, d0(Math.max(...known))), out = [];
   for (let t = start; t < d0(now); t += DAY) { const t0 = d0(t + DAY / 2); if (days.has(new Date(t0).getDay()) && !logged.has(t0)) out.push(t0); }
   return [...new Set(out)];
 }
