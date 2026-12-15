@@ -87,4 +87,24 @@ const c = M.setCounts({ attempted: 11, completed: 10, assessed: 8 });
 ok(c.unassessed === 2 && c.final === 10, '10 completed, 8 assessed → 2 unassessed (not "bad")');
 ok(M.setCounts({ completed: 10, assessed: 8, manual: 12 }).final === 12, 'a manual correction is the final count and is kept apart');
 ok(Object.values(M.MOVEMENT_FLAGS).every(v => v === false), 'every movement-brief screen flag ships off');
+
+// Per-device owner override (15 Dec 2026): defaults stay off, an override is read, unknown names are always off.
+const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
+const st = mem();
+ok(Object.keys(M.MOVEMENT_FLAGS).every(k => M.moveFlag(k, st) === false), 'moveFlag: every switch off by default');
+M.setMoveFlag('setReview', true, st);
+ok(M.moveFlag('setReview', st) === true && M.moveFlag('videoRir', st) === false, 'moveFlag: an override turns on only that switch');
+ok(M.MOVEMENT_FLAGS.setReview === false, 'moveFlag: the shipped default is unchanged by an override');
+ok(M.moveFlag('nope', st) === false && M.moveFlag('setReview', { getItem: () => '{bad' }) === false, 'moveFlag: unknown name or broken storage reads off');
+assert.throws(() => M.setMoveFlag('nope', true, st)); n++;
+const { queueRows } = await import('../js/coach-move.js');
+const db = { athletes: [{ id: 'a', name: 'Sample A', team: 'U18' }], tests: [
+  { id: 't1', athleteId: 'a', preset: 'squat', at: 1, status: 'review', keyNumbers: [1, 2], draft: { retestAt: 5 } },
+  { id: 't2', athleteId: 'a', preset: 'kick', at: 2, status: 'released', keyNumbers: [], draft: {} },
+  { id: 't3', athleteId: 'a', preset: 'sprint', at: 3, status: 'review', keyNumbers: [1], draft: { retake: true } }] };
+const q = queueRows(db, 10);
+ok(q.map(r => r.id).join() === 't3,t2,t1', 'coach queue: newest first');
+ok(q[0].status === 'needs-retake' && q[1].status === 'delivered' && q[2].status === 'ready-for-review', 'coach queue: status from the test');
+ok(q[0].quality === 'partial' && q[1].quality === 'missing' && q[2].quality === 'complete', 'coach queue: data quality in three levels');
+ok(/due/.test(q[2].retestDue), 'coach queue: a retest date in the past says due');
 console.log(`move-contract: ${n} checks passed`);

@@ -34,6 +34,19 @@ export const MOVEMENT_FLAGS = Object.freeze({
   videoRir: false,
 });
 
+/** Per-device override of a switch (owner testing only, never synced). Shipped defaults above stay off. */
+const MOVE_FLAGS_KEY = 'shred_move_flags_v1';
+export function moveFlag(name, storage = globalThis.localStorage) {
+  if (!(name in MOVEMENT_FLAGS)) return false;
+  try { const v = JSON.parse(storage?.getItem(MOVE_FLAGS_KEY) || '{}')[name]; return typeof v === 'boolean' ? v : MOVEMENT_FLAGS[name]; } catch { return MOVEMENT_FLAGS[name]; }
+}
+export function setMoveFlag(name, on, storage = globalThis.localStorage) {
+  if (!(name in MOVEMENT_FLAGS)) throw new Error('unknown switch');
+  let f = {}; try { f = JSON.parse(storage?.getItem(MOVE_FLAGS_KEY) || '{}'); } catch {}
+  f[name] = !!on; try { storage.setItem(MOVE_FLAGS_KEY, JSON.stringify(f)); } catch {}
+  return f;
+}
+
 /** Observation states for one joint in one frame. */
 export const OBS = Object.freeze({ VISIBLE: 'visible', LOW: 'low', MISSING: 'missing', INFERRED: 'inferred', MANUAL: 'manual' });
 export const VIS_OK = 0.5; //  [J] tracking-quality gate, not an accuracy level
