@@ -69,6 +69,8 @@ const base = { weights: stall.weights, goal: 'lose', target: T, adapt: {}, avgSt
   const want = A.energyTarget(on.energy, T, 'lose'), expect = Math.max(-A.ENERGY_MAX_STEP, Math.round((want - T.kcal) / 10) * 10);
   check('with the log: stalled cut offers a step sized from the burn', on.kind === 'stalled' && c && c.fromEnergy && c.delta === expect && c.delta < 0, `${c?.delta} vs ${expect}`);
   check('…and never more than 300 kcal in one go', Math.abs(c.delta) <= 300);
+  // 15 Dec 2026 (QK: fat loss must not barely beat a fixed plan): the burn-based step is the first choice offered.
+  check('…and it is the first choice offered', on.choices[0]?.fromEnergy === true, JSON.stringify(on.choices.map(x => x.id)));
   check('…the offer says it in plain words', /Your log and weight trend suggest you burn about [\d,]+ kcal a day/.test(on.message) && /based on your burn/.test(c.label), on.message);
   check('…the person still chooses: steps and "keep" are still offered', on.choices.some(x => x.id === 'steps') && on.choices.some(x => x.id === 'keep'));
   const prof = { ...P }, ad = {}; A.applyChoice({ profile: prof, adapt: ad, decision: on, choiceId: 'keep', weight: 85, now: NOW });
@@ -101,7 +103,9 @@ check('7-of-14 logged days rule still applies before "eat less"', noCut(withLog(
   // direction, so the usual small step is offered instead.
   const bigLog = person({ eat: T.kcal * 1.5 }).log, up = person({ tdee: T.kcal - 300, eat: T.kcal });
   const d = A.evaluate({ ...base, weights: up.weights, log: bigLog, incomplete: {} });
-  check('when the burn disagrees with the scale, the usual step is used', d.kind === 'gaining' && !d.choices.some(c => c.fromEnergy), JSON.stringify(d.choices.map(c => c.delta))); }
+  // 15 Dec 2026 (100k study, fat loss): a log far above the target is now named ('over-target') and the target is not
+  // cut again; before, the usual -150 step was offered here.
+  check('log far above the target: named, no cut and no burn step', d.kind === 'over-target' && !d.choices.some(c => c.fromEnergy || c.delta < 0) && /above your target/.test(d.message), JSON.stringify([d.kind, d.choices.map(c => c.delta)])); }
 
 // ---- 4. Plant protein for no-dairy plans; exclusions never broken ----
 check('oil daal only stands in when the ghee daal is kept out', !D.allowed(D.FOODS.daalOil, { diet: 'all' }) && D.allowed(D.FOODS.daalOil, { diet: 'vegan' }) && D.allowed(D.FOODS.daalOil, { diet: 'all', avoid: ['dairy'] }));

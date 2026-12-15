@@ -114,7 +114,9 @@ check('pain re-check: after 14 days, ask once; not again for 14 days', P.painDue
 check('light week: 3 rough check-ins this week → offer, with why', P.lightWeekOffer([], [0, 1, 3].map(d => ({ at: NOW - d * DAY, level: 'easy' })), { now: NOW })?.why === 'fatigue');
 check('light week: 2 rough days, or rough days long ago → no', P.lightWeekOffer([], [{ at: NOW, level: 'rest' }, { at: NOW - DAY, level: 'easy' }, { at: NOW - 20 * DAY, level: 'rest' }], { now: NOW }) === null);
 const flat = [...lift('benchPress', 80, 80), ...lift('squat', 100, 100), ...lift('deadlift', 120, 121)];
-check('light week: every lift stalled 6 weeks → plateau offer', P.lightWeekOffer(flat, [], { now: NOW })?.why === 'plateau');
+// 15 Dec 2026 (100k study): a stall alone no longer offers a light week; it needs a tiredness sign in the last 2 weeks.
+check('light week: every lift stalled 6 weeks + a rough check-in → plateau offer', P.lightWeekOffer(flat, [{ at: NOW - 3 * DAY, level: 'easy' }], { now: NOW })?.why === 'plateau');
+check('light week: every lift stalled but no tiredness sign → no offer', P.lightWeekOffer(flat, [], { now: NOW }) === null);
 check('light week: one lift stalled, others rising → no plateau (that is a weak point)', P.lightWeekOffer(stall, [], { now: NOW }) === null);
 
 // 15. Travel and Ramadan

@@ -36,8 +36,9 @@ export const MIN_BASE = 14;                 // observations before a baseline is
 const SHORT_NIGHT_H = 6;
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
-const dayIndex = k => Math.round(Date.parse(`${k}T00:00:00Z`) / DAY);
-const keyOf = i => new Date(i * DAY).toISOString().slice(0, 10);
+const memo1 = (f, max = 4096) => { const m = new Map(); return x => { if (typeof x !== 'number' && typeof x !== 'string') return f(x); let v = m.get(x); if (v === undefined) { if (m.size >= max) m.clear(); v = f(x); m.set(x, v); } return v; }; }; // 14 Dec 2026: small cache for hot date helpers (same answers, much faster; profiled in tools/study3y)
+const dayIndex = memo1(k => Math.round(Date.parse(`${k}T00:00:00Z`) / DAY));
+const keyOf = memo1(i => new Date(i * DAY).toISOString().slice(0, 10));
 
 /** A fresh model. `since` is the first day it saw. */
 export function newModel(since = null) {

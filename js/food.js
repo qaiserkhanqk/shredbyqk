@@ -92,6 +92,7 @@ let mealPending = null, aiExtra = null, pendingPhoto = null, mealEdit = { q: nul
 let heldMeal = null;
 let wRange = '3m', decision = null; // weight chart range; the check-in being answered
 let planDraft = null; // questionnaire answers being edited, or null when the plan is showing
+const ASK_PORTION_KCAL = 150; // ask "how much?" only when the amounts disagree by this many kcal or more [J]
 let snap = null; // the last photo added: { dataUrl, ids, unsure, unknown, setting }
 let viewDays = 0; // 0 = today, 1 = yesterday… (log and copy earlier days); −1 = tomorrow… (see a coming day's calories)
 const CAL_BACK = 13, CAL_AHEAD = 7; // the day calendar: two weeks back, one week ahead
@@ -1271,6 +1272,7 @@ function editEntry(id) {
     const meal = extra.meal || it.meal, at = meal === it.meal ? it.at : timeFor(meal, days, Date.now(), ramadan(), fastOn(days));
     Object.assign(it, entryFrom(ref, o, extra), { id: it.id, at, meal });
     if (weigh && ref.id === it.ref.id) { if (extra.weighedG) it.weighedG = extra.weighedG; else delete it.weighedG; }
+    if (it.askPortion) { delete it.askPortion; it.portionConfirmed = true; } // saving the amount in the editor confirms it
     ctx.persist(); renderFood(); renderSnap();
   }, 'Save', { name: custom, official: it.official, weigh, weighedG: it.weighedG, meal: it.meal });
 }
@@ -1448,7 +1450,7 @@ async function runPhoto(file, hint = null) {
   box.hidden = false; box.innerHTML = '<div class="card snap-card"><b>Adding your meal…</b><p class="muted small" style="margin:6px 0 0">The app is naming each dish and counting portions.</p></div>';
   const readId = uid(); // which read this is: a late double-check of an earlier read must not replace it
   try {
-    const r = await recognise(file, { hint, plateCm: +F().plateCm || null, usual: usualDishes() }, better => {
+    const r = await recognise(file, { hint, plateCm: +F().plateCm || null, usual: usualDishes(), account: ctx.S?.ownerUid || '' }, better => {
       // QK's double-check came back. Swap it in only if it differs and they haven't touched the entries.
       if (snap?.file !== file || snap.readId !== readId || snap.touched || sameRead(snapRead, better)) return;
       removeEntries(snap.ids, true); place(better); ctx.toast('The app double-checked your plate and updated it');
@@ -1483,12 +1485,18 @@ async function runPhoto(file, hint = null) {
       const e = addEntry(ref, opts, 'photo', { photo: photoId, ...when, stage: true });
       e.photoServings = i.servings; e.photoG = N.estimate(ref, { ...opts, servings: i.servings }).grams; // the raw photo estimate, for calibration
       if (i.alternative && N.DISH[i.alternative]) e.alt = i.alternative;
+      // The answers disagreed on the amount (15 Dec 2026 audit: 0.5, 1 and 4 naan). Ask one short question, but only
+      // when the answer matters: the lowest and highest amounts differ by 150 kcal or more (our judgement [J]).
+      if (i.portionUnsure && (i.portions || []).length > 1) {
+        const lo = N.estimate(ref, { ...opts, servings: Math.min(...i.portions) }).kcal, hi = N.estimate(ref, { ...opts, servings: Math.max(...i.portions) }).kcal;
+        if (hi - lo >= ASK_PORTION_KCAL) e.askPortion = true;
+      }
       return e.id;
     });
     ctx.persist();
     const tot = ids.map(byId).reduce((a, e) => a + e.kcal, 0);
     const share = needsShareCheck(r.scene, ids.map(byId).map(e => ({ kind: N.DISH[e.ref.id].kind, servings: e.opts.servings })), tot);
-    snap = { file, hint, share, dataUrl: r.dataUrl, ids, quality: r.quality, unsure: r.agreement < 0.75 || r.items.some(i => i.confidence < 0.6), unknown: r.items.filter(i => !i.dish).map(i => i.otherName) };
+    snap = { file, hint, share, dataUrl: r.dataUrl, ids, quality: r.quality, unsure: r.agreement < 0.75 || (r.portionAgreed === false && r.samples > 1) || r.items.some(i => i.confidence < 0.6), unknown: r.items.filter(i => !i.dish).map(i => i.otherName) };
     snap.refining = !!r.refining; snap.readId = readId;
     renderFood(); renderSnap();
     box.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
@@ -1511,7 +1519,8 @@ function renderSnap() {
     <div class="list">${items.map(e => `<div class="row meal-item"><button type="button" class="food-hit" data-sedit="${e.id}"><div><b>${esc(e.name)}</b><div class="muted small">${esc(e.label)}${N.hasFatChoice(N.DISH[e.ref.id]) && !e.opts.styleKnown ? ' (guess)' : ''}</div></div></button>
       <span class="meal-step">${e.opts?.servings != null ? `<button type="button" class="ql-step" data-sstep="${e.id}:-1" aria-label="Less ${esc(e.name)}">−</button>` : ''}<span class="r data">${fmt(e.kcal)}</span>${e.opts?.servings != null ? `<button type="button" class="ql-step" data-sstep="${e.id}:1" aria-label="More ${esc(e.name)}">+</button>` : ''}</span>
       <button type="button" class="linkbtn del" data-sdel="${e.id}" aria-label="Remove ${esc(e.name)}">✕</button></div>
-      ${e.alt && N.DISH[e.alt] ? `<button type="button" class="alt-chip" data-salt="${e.id}">or ${esc(N.DISH[e.alt].name)}?</button>` : ''}`).join('')}</div>
+      ${e.alt && N.DISH[e.alt] ? `<button type="button" class="alt-chip" data-salt="${e.id}">or ${esc(N.DISH[e.alt].name)}?</button>` : ''}
+      ${e.askPortion ? `<div class="fq"><span class="eyebrow">How much ${esc(e.name.toLowerCase())} did you eat?</span><div class="seg fseg" role="group">${[[0.5, 'Half'], [1, 'One'], [2, 'Two']].map(([v, l]) => `<button type="button" data-sportion="${e.id}:${v}">${l}${N.DISH[e.ref.id]?.serve ? ` <span class="muted small">${esc(N.DISH[e.ref.id].serve)}</span>` : ''}</button>`).join('')}</div></div>` : ''}`).join('')}</div>
     ${snap.quality?.dark || snap.quality?.blurry ? `<p class="warn-note small">The photo looks ${snap.quality.dark ? 'dark' : 'blurry'}, so these are rougher guesses. A clear photo from above, in good light, works best.</p>` : ''}
     ${snap.share ? `<div class="fq share-q"><span class="eyebrow">Is all of this yours?</span><div class="seg fseg" role="group"><button type="button" data-share="1">All</button><button type="button" data-share="0.5">Half</button><button type="button" data-share="0.25">A quarter</button><button type="button" data-share="one">One serving</button></div></div>` : ''}
     <div class="snap-note"><input id="snapHint" placeholder="Add a note: restaurant karahi, 2 naan…" value="${esc(snap.hint || '')}" aria-label="Add a note about this meal"><button type="button" class="ghost" id="snapReread">Re-read</button></div>
@@ -1532,7 +1541,14 @@ function onSnapClick(e) {
     const [id, dir] = ss.dataset.sstep.split(':'), it = byId(id); if (!it) return;
     const sv = Math.max(0.5, Math.min(20, (it.opts.servings || 1) + 0.5 * +dir)); if (sv === it.opts.servings) return;
     Object.assign(it, entryFrom(it.ref, { ...it.opts, servings: sv }, { name: it.name !== N.lookup(it.ref)?.name ? it.name : null, official: it.official }), { id: it.id, at: it.at, meal: it.meal });
+    delete it.askPortion; it.portionConfirmed = true; // − or + on the card is the person setting the amount
     snap.touched = true; ctx.persist(); renderFood(); return renderSnap();
+  }
+  const sp = e.target.closest('[data-sportion]');
+  if (sp) { // the one portion question: their answer replaces the guess, and isn't asked again for this entry
+    const [id, v] = sp.dataset.sportion.split(':'), it = byId(id); if (!it) return;
+    Object.assign(it, entryFrom(it.ref, { ...it.opts, servings: +v }, { name: it.name !== N.lookup(it.ref)?.name ? it.name : null, official: it.official }), { id: it.id, at: it.at, meal: it.meal });
+    delete it.askPortion; it.portionConfirmed = true; snap.touched = true; ctx.persist(); renderFood(); return renderSnap();
   }
   const alt = e.target.closest('[data-salt]');
   if (alt) { // one tap: "naan" → "roghni naan", same portion; the old guess becomes the new alternative

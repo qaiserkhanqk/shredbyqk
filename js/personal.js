@@ -305,7 +305,8 @@ export const minutesFor = (budget = {}, cap = null, now = Date.now()) => cap || 
 // Maximal strength holds up fairly well over a few weeks off (lockdown studies: Washif et al. 2026,
 // doi:10.5114/biolsport.2026.153307), but jumping straight back to old weights invites soreness and strain.
 // QK starts lighter and ramps back over a few sessions (practical rule, not a research finding).
-const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const memo1 = (f, max = 4096) => { const m = new Map(); return x => { if (typeof x !== 'number' && typeof x !== 'string') return f(x); let v = m.get(x); if (v === undefined) { if (m.size >= max) m.clear(); v = f(x); m.set(x, v); } return v; }; }; // 14 Dec 2026: small cache for hot date helpers (same answers, much faster; profiled in tools/study3y)
+const dayStart = memo1(t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); });
 /** @returns null or { gapDays, session, of, load, setDelta, note } */
 export function welcomeBack(sessions = [], { now = Date.now() } = {}) {
   const days = [...new Set(sessions.filter(s => !s.demo && s.at <= now).map(s => dayStart(s.at)))].sort((a, b) => a - b);
@@ -372,7 +373,12 @@ export function lightWeekOffer(sessions = [], checks = [], { now = Date.now() } 
     const x = (g[s.ex] ||= { early: 0, late: 0 }); if (now - s.at < 3 * WEEK) x.late = Math.max(x.late, v); else x.early = Math.max(x.early, v);
   }
   const ch = Object.values(g).filter(x => x.early && x.late).map(x => (x.late - x.early) / x.early * 100);
-  if (ch.length >= 3 && ch.every(p => p <= 1)) return { why: 'plateau', note: `Your lifts have all stalled for 6 weeks. That usually means tiredness, sleep or food, not one weak lift. A light week now, then QK freshens the programme. Check your sleep and protein too.` };
+  // 15 Dec 2026 (100k study: only 25% of plateau light weeks were really due): a stall alone often means the weights
+  // went up too slowly, not tiredness, so the plateau offer also needs a tiredness sign in the last 2 weeks: a rough
+  // check-in, or 2+ working sets that missed their target or ended at max effort. Our judgement [J].
+  const tired = checks.some(c => now - c.at < 2 * WEEK && ['rest', 'easy'].includes(c.level))
+    || sessions.filter(s => !s.demo && s.kg && now - s.at < 2 * WEEK && (s.rir === 0 || (s.target && s.reps < s.target))).length >= 2;
+  if (ch.length >= 3 && ch.every(p => p <= 1) && tired) return { why: 'plateau', note: `Your lifts have all stalled for 6 weeks. That usually means tiredness, sleep or food, not one weak lift. A light week now, then QK freshens the programme. Check your sleep and protein too.` };
   return null;
 }
 

@@ -22,8 +22,7 @@ check('recomp goal starts its own programmes', CATALOGUE.recomp.includes(GOALS.f
 check('Anywhere Burn is in Lose fat as well as At home', CATALOGUE.lose.includes('anywhereBurn') && COLLECTIONS.find(c => c.key === 'home').ids.includes('anywhereBurn'));
 
 // ---- Weekly working sets: the brief's table ----
-// 14 Dec 2026: shredCircuit 64 → 68, a 2-set plank on Full body A and C (js/programs.js, QK's live-session feedback).
-const SETS = { shredCircuit: 68, anywhereBurn: 56, gainsEngine: 34, massMonster: 88, inferno: 104, hypertrophyLab: 94, elitePhysique: 100, firstSteps: 16, strengthFirst: 30, liftWalk: 24, foundation: 18, threeDayBalance: 30, homeProgression: 24, upperLower: 36, strengthBase: 33 };
+const SETS = { shredCircuit: 64, anywhereBurn: 56, gainsEngine: 34, massMonster: 88, inferno: 104, hypertrophyLab: 94, elitePhysique: 100, firstSteps: 16, strengthFirst: 30, liftWalk: 24, foundation: 18, threeDayBalance: 30, homeProgression: 24, upperLower: 36, strengthBase: 33 };
 for (const [id, n] of Object.entries(SETS)) {
   const p = byId(id), got = NEW.includes(id) ? liftSets(p, LIB) : weeklySets(p);
   check(`weekly sets: ${id} = ${n}`, got === n, got);

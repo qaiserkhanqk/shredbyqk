@@ -144,23 +144,45 @@ export function nextFor(item, sets, o = {}) {
   const setsNote = j.planSets && j.planSets < (sc?.sets || (dbl ? RANGE.sets : LINEAR.sets)) ? ` (${j.planSets} ${j.planSets === 1 ? 'set' : 'sets'} planned that day)` : '';
   const handNote = j.quality === 'measured' ? '' : ' Form wasn\'t checked by the camera on every set.';
   const shortWhy = `Only ${j.sets} of ${planned} sets logged last time. Same weight: log all ${planned} to move up.`;
+  // How easy the working sets were (15 Dec 2026, QK + 100k study: 41% of sets ended with 6+ reps left, because one
+  // small step a session is far too slow for a strong person). The person's own "how many more" answers (2.5 = "good",
+  // not a number) and reps well past the target both say how much is left; the hardest set counts. Auto-regulated
+  // loading beat fixed loading for maximum strength (Zhang X et al. Front Physiol 2021;12:651112, PMID 33776802,
+  // doi:10.3389/fphys.2021.651112). The jump caps (20% a session, 10% for beginners) are our judgement [J].
+  const prevT = Number.isFinite(+tgt) && +tgt > 0 ? +tgt : null;
+  const rirs = last.filter(s => s.kg >= j.kg * 0.95 && s.rir != null && s.rir !== 2.5).map(s => +s.rir);
+  const left = rirs.length ? Math.min(...rirs) : 0, extra = j.worst - (dbl ? R.hi : prevT ?? j.tReps);
+  const jumpTo = toReps => {
+    if (left < 3 && extra < 3) return null;
+    const want = Math.max(rirKgEst(j.kg, j.worst, left, toReps), left >= 4 ? Math.max(j.kg * 1.1, j.kg + 2 * step) : 0), cap = j.kg * (o.beginner ? 1.1 : 1.2);
+    const kg = floorLoad(Math.min(want, cap), cls, unit, o.micro);
+    return kg > j.kg + step + 1e-9 ? kg : null;
+  };
+  const jumpWhy = kg => `${left >= 3 ? `You had about ${left >= 4 ? '4 or more' : left} reps left` : `You did ${j.worst} reps against a target of ${dbl ? R.hi : prevT ?? j.tReps}`}, so this weight is too light for you. Up to ${fmtW(kg, unit)}.`;
 
   if (dbl) {
     nSets = R.sets;
     if (misses >= 2 && j.worst < R.lo) { base = round(j.kg * 0.9); reps = R.lo; action = 'reset'; why = `Missed ${R.lo} reps twice. Back off 10% and build up again.`; }
     else if (j.worst >= R.hi && j.cleanOk && !j.grind && !allSets) { base = j.kg; reps = R.hi; action = 'same'; why = shortWhy; }
-    else if (j.worst >= R.hi && j.cleanOk && !j.grind) { base = round(j.kg + step); reps = R.lo; action = 'add'; why = j.quality === 'measured' ? `Every set hit ${R.hi} clean reps${setsNote}. Time for more weight.` : `Every set hit ${R.hi} reps${setsNote}. Time for more weight.${handNote}`; }
+    else if (j.worst >= R.hi && j.cleanOk && !j.grind) { const jt = jumpTo(R.lo); base = jt ?? round(j.kg + step); reps = R.lo; action = 'add'; why = jt ? jumpWhy(jt) : j.quality === 'measured' ? `Every set hit ${R.hi} clean reps${setsNote}. Time for more weight.` : `Every set hit ${R.hi} reps${setsNote}. Time for more weight.${handNote}`; }
     else {
-      base = j.kg; reps = Math.min(R.hi, Math.max(R.lo, j.worst + 1)); action = 'reps';
-      why = !j.cleanOk ? 'Same weight: tidy up the form before adding reps.' : j.grind ? `Same weight, aim for ${reps} reps: the last reps slowed down a lot.` : `Same weight, aim for ${reps} reps on every set.`;
-      if (!j.cleanOk) { reps = Math.max(R.lo, j.worst); action = 'same'; }
+      // The target never drops below last time's while the weight stays the same: 12, 12 and a hard 9 means "12 on
+      // every set" again, not 10 (15 Dec 2026, QK: "the reps were fine, but you gave me fewer reps").
+      const keep = prevT != null && prevT >= R.lo && prevT <= R.hi ? prevT : R.lo;
+      base = j.kg; reps = Math.min(R.hi, Math.max(keep, j.worst + 1)); action = 'reps';
+      why = !j.cleanOk ? 'Same weight and reps: tidy up the form before adding reps.' : j.grind ? `Same weight, aim for ${reps} reps: the last reps slowed down a lot.` : `Same weight, aim for ${reps} reps on every set.`;
+      if (!j.cleanOk) { reps = keep; action = 'same'; }
     }
     day = undefined;
   } else {
     const sw = !sc && mode === 'wave' && !days.some(d => d[0].mode === 'wave');
     if (misses >= 2) { base = round(base * 0.9); action = 'reset'; why = 'Missed the target twice. Back off 10% and build up again.'; }
     else if (j.hit && j.cleanOk && !j.grind && !allSets) { action = 'same'; why = shortWhy; }
-    else if (j.hit && j.cleanOk && !j.grind) { base = base + step; action = 'add'; why = j.quality === 'measured' ? `All reps clean and the bar speed held up${setsNote}. Add ${fmtW(step, unit)}.` : `All reps done${setsNote}. Add ${fmtW(step, unit)}.${handNote}`; }
+    else if (j.hit && j.cleanOk && !j.grind) {
+      const toReps = sc ? sc.lo : mode === 'linear' ? LINEAR.reps : WAVE.medium.reps, jt = jumpTo(toReps);
+      if (jt) { base = base * (jt / j.kg); action = 'add'; why = jumpWhy(round(jt)); }
+      else { base = base + step; action = 'add'; why = j.quality === 'measured' ? `All reps clean and the bar speed held up${setsNote}. Add ${fmtW(step, unit)}.` : `All reps done${setsNote}. Add ${fmtW(step, unit)}.${handNote}`; }
+    }
     else if (j.hit) { action = 'same'; why = !j.cleanOk ? 'Reps done, but form slipped. Same weight until every rep is clean.' : 'Reps done, but they slowed down a lot. Same weight until it moves faster.'; }
     else { action = 'same'; why = `Missed ${j.tReps} reps once. Same weight, one more go.`; }
     if (sc) { reps = sc.lo; nSets = sc.sets; }
@@ -209,6 +231,9 @@ export function lightWeekDue(sets, { now = Date.now(), lastLight = 0, resets = [
   if (weeks.size >= every) return true;
   return new Set(resets.filter(r => now - r.at < 3 * W).map(r => r.ex)).size >= 2;
 }
+
+/** Weight for `target` reps with about 2 left, from a set of `reps` at `kg` with `rir` left (same formula as personal.rirKg). */
+function rirKgEst(kg, reps, rir, target) { return kg * (1 + (reps + rir) / 30) / (1 + (target + 2) / 30); }
 
 /** Estimated 1-rep max (Epley), trusted up to 12 reps. */
 export const e1rm = (kg, reps) => (kg > 0 && reps > 0 && reps <= 12 ? kg * (1 + reps / 30) : null);

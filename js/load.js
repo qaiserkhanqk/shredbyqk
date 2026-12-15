@@ -11,7 +11,8 @@
 // 4. Today's recommendation combines readiness, load spike, recent sleep, jump readiness and rehab pain.
 
 const DAY = 864e5;
-export const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const memo1 = (f, max = 4096) => { const m = new Map(); return x => { if (typeof x !== 'number' && typeof x !== 'string') return f(x); let v = m.get(x); if (v === undefined) { if (m.size >= max) m.clear(); v = f(x); m.set(x, v); } return v; }; }; // 14 Dec 2026: small cache for hot date helpers (same answers, much faster; profiled in tools/study3y)
+export const dayKey = memo1(t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
 
 /** Hooper index: sum of the four 1–7 items (4 = excellent, 28 = very poor). */
 export const hooper = c => c.sleepQ + c.fatigue + c.stress + c.soreness;
