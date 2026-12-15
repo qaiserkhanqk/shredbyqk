@@ -133,8 +133,9 @@ export const has3D = frames => frames.some(f => Array.isArray(f.w));
  * Returns { R: {seg: 3×3}, W: {seg: pivot position}, mats: {seg: Float32Array(16)}, estimated: Set, joints: {...} }.
  * prev: the previous result, so an unseen segment holds its pose instead of swinging.
  */
-export function solvePose(manifest, frame, prev = null) {
+export function solvePose(manifest, frame, prev = null, { scale = null } = {}) {
   const J = manifest.joints, segs = manifest.segments, R = {}, W = {}, estimated = new Set();
+  const S = n => scale?.[SCALE_GROUP[n]] || 1; // display-only proportions (measureProportions), 1 = reference model
   const g = i => pointOf(frame, i);
   const restUp = sub(midp(J.shoulderL, J.shoulderR), midp(J.hipL, J.hipR));
   const rest = {
@@ -165,7 +166,7 @@ export function solvePose(manifest, frame, prev = null) {
     }
   }
   // Forward kinematics: each segment hangs from its parent at its own pivot; lengths come from the bones.
-  const place = (name, v) => { const s = byName(manifest, name); return add(M3.mulV(R[name], sub(v, s.pivot)), W[name]); };
+  const place = (name, v) => { const s = byName(manifest, name); return add(M3.mulV(R[name], scl(sub(v, s.pivot), S(name))), W[name]); };
   for (const s of segs) W[s.name] = s.parent ? place(s.parent, s.pivot) : [0, 0, 0];
   // Stand on the ground: the lowest heel or toe sits on y = 0, between the ankles at x = z = 0.
   const feet = ['L', 'R'].flatMap(k => [place('foot' + k, J['heel' + k]), place('foot' + k, J['toe' + k])]);
@@ -174,7 +175,7 @@ export function solvePose(manifest, frame, prev = null) {
   for (const k in W) W[k] = add(W[k], shift);
   const mats = {};
   for (const s of segs) {
-    const r = R[s.name], t = sub(W[s.name], M3.mulV(r, s.pivot));
+    const k = S(s.name), r = R[s.name].map(row => scl(row, k)), t = sub(W[s.name], M3.mulV(r, s.pivot));
     mats[s.name] = new Float32Array([...r[0], 0, ...r[1], 0, ...r[2], 0, ...t, 1]);
   }
   const joints = {}; // world joint centres, for tests and the label
@@ -182,6 +183,47 @@ export function solvePose(manifest, frame, prev = null) {
     joints[key] = place(seg, J[key]);
   return { R, W, mats, estimated, joints };
 }
+// Which proportion each segment takes. Unlisted segments (pelvis, spine, skull, hands, feet) keep the model's size.
+const SCALE_GROUP = { femurL: 'thigh', femurR: 'thigh', shankL: 'shin', shankR: 'shin', humerusL: 'upperArm', humerusR: 'upperArm', forearmL: 'forearm', forearmR: 'forearm', torso: 'trunk', lumbar: 'trunk' };
+export const PROPORTION_LIMITS = { min: 0.85, max: 1.15, minFrames: 10 }; // [J] display clamp: no cartoon limbs from noisy points
+const LEN_PAIRS = { thigh: [[23, 25], [24, 26]], shin: [[25, 27], [26, 28]], upperArm: [[11, 13], [12, 14]], forearm: [[13, 15], [14, 16]] };
+
+/**
+ * Display-only body proportions from the camera's own 3D points: thigh, shin, upper-arm, forearm and trunk length, each
+ * relative to the person's hip-to-ankle-plus-trunk height and compared with the same ratio in the reference skeleton.
+ * A long femur gives thigh > 1, so the drawn squat leans forward the way the person's does. Left and right are averaged
+ * (the camera's noise is larger than most real side-to-side differences). Never used for any measurement or score.
+ * Returns { scale: {thigh, shin, upperArm, forearm, trunk}, frames, note } or null when there are too few good frames.
+ */
+export function measureProportions(manifest, frames) {
+  const J = manifest.joints, len = (a, b) => Math.hypot(...sub(a, b));
+  const model = {
+    thigh: (len(J.hipL, J.kneeL) + len(J.hipR, J.kneeR)) / 2, shin: (len(J.kneeL, J.ankleL) + len(J.kneeR, J.ankleR)) / 2,
+    upperArm: (len(J.shoulderL, J.elbowL) + len(J.shoulderR, J.elbowR)) / 2, forearm: (len(J.elbowL, J.wristL) + len(J.elbowR, J.wristR)) / 2,
+    trunk: len(midp(J.hipL, J.hipR), midp(J.shoulderL, J.shoulderR)),
+  };
+  const per = { thigh: [], shin: [], upperArm: [], forearm: [], trunk: [] };
+  for (const fr of frames || []) {
+    if (!fr?.w) continue;
+    const p = i => { const q = pointOf(fr, i); return q.seen && Array.isArray(fr.w) ? q.at : null; };
+    const L = {};
+    for (const [k, pairs] of Object.entries(LEN_PAIRS)) {
+      const v = pairs.map(([a, b]) => (p(a) && p(b) ? len(p(a), p(b)) : null)).filter(x => x != null);
+      if (v.length) L[k] = v.reduce((x, y) => x + y, 0) / v.length;
+    }
+    if (p(11) && p(12) && p(23) && p(24)) L.trunk = len(midp(p(23), p(24)), midp(p(11), p(12)));
+    if (!(L.thigh && L.shin && L.trunk)) continue; // need the height reference in this frame
+    const h = L.thigh + L.shin + L.trunk, hm = model.thigh + model.shin + model.trunk;
+    for (const k in L) per[k].push((L[k] / h) / (model[k] / hm));
+  }
+  const med = a => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1] : null; };
+  const n = per.thigh.length;
+  if (n < PROPORTION_LIMITS.minFrames) return null;
+  const scale = {};
+  for (const k in per) { const m = med(per[k]); scale[k] = m == null ? 1 : Math.min(PROPORTION_LIMITS.max, Math.max(PROPORTION_LIMITS.min, m)); }
+  return { scale, frames: n, note: 'Limb lengths roughly matched to your camera points, for the picture only.' };
+}
+
 const byName = (m, n) => (m._by ||= Object.fromEntries(m.segments.map(s => [s.name, s])))[n];
 
 /** Where the camera should look: follows the body down into a squat and keeps reaching hands in view. */

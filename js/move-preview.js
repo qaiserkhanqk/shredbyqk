@@ -29,18 +29,22 @@ export function sampleSquat({ seconds = 6, hz = 30 } = {}) {
  * A squat with 3D "world" points (metres, hip-centred, y down, z away from the camera: the pose model's convention),
  * filmed side-on with the body facing the picture's right. Made-up kinematics, not a real person.
  */
-export function sampleSquat3d({ seconds = 4, hz = 30, yawDeg = 90 } = {}) {
+// Made-up (synthetic) squat with world points. thigh/shin: segment lengths in metres. When either is given, the trunk
+// lean is chosen so the hips and shoulders balance over the feet (a long thigh pushes the hips back, so the trunk
+// leans further forward); otherwise the original fixed 42° lean is kept.
+export function sampleSquat3d({ seconds = 4, hz = 30, yawDeg = 90, thigh: TH, shin: SH } = {}) {
+  const thighLen = TH || 0.43, shinLen = SH || 0.42, balance = !!(TH || SH);
   const frames = [], R = Math.PI / 180, ya = yawDeg * R;
   for (let i = 0; i < seconds * hz; i++) {
     const t = i * (1000 / hz), d = (1 - Math.cos((i / hz) * Math.PI)) / 2; // one rep per 2 s
     const B = {}; // body axes: x = body left, y = up, z = front
     for (const [s, x] of [['L', 1], ['R', -1]]) {
       const ank = [0.1 * x, 0.08, 0], shin = 38 * d * R, thigh = 108 * d * R;
-      const knee = [0.11 * x, ank[1] + 0.42 * Math.cos(shin), 0.42 * Math.sin(shin)];
+      const knee = [0.11 * x, ank[1] + shinLen * Math.cos(shin), shinLen * Math.sin(shin)];
       B['ankle' + s] = ank; B['heel' + s] = [0.1 * x, 0.03, -0.06]; B['toe' + s] = [0.13 * x, 0.02, 0.17]; B['knee' + s] = knee;
-      B['hip' + s] = [0.09 * x, knee[1] + 0.43 * Math.cos(thigh), knee[2] - 0.43 * Math.sin(thigh)];
+      B['hip' + s] = [0.09 * x, knee[1] + thighLen * Math.cos(thigh), knee[2] - thighLen * Math.sin(thigh)];
     }
-    const hipMid = [0, B.hipL[1], B.hipL[2]], lean = 42 * d * R, tr = [0, Math.cos(lean), Math.sin(lean)];
+    const hipMid = [0, B.hipL[1], B.hipL[2]], lean = balance ? Math.asin(Math.min(0.85, Math.max(0, ((0.03 * d - 0.45 * hipMid[2]) / 0.55 - hipMid[2]) / 0.5))) : 42 * d * R, /* mass at hips 0.45, at shoulders 0.55 [J] */ tr = [0, Math.cos(lean), Math.sin(lean)];
     const shMid = [0, hipMid[1] + 0.5 * tr[1], hipMid[2] + 0.5 * tr[2]], arm = (15 + 70 * d) * R, ad = [0, -Math.cos(arm), Math.sin(arm)];
     for (const [s, x] of [['L', 1], ['R', -1]]) {
       const sh = [0.18 * x, shMid[1], shMid[2]], el = [0.2 * x, sh[1] + 0.29 * ad[1], sh[2] + 0.29 * ad[2]], wr = [0.2 * x, el[1] + 0.25 * ad[1], el[2] + 0.25 * ad[2]];
@@ -81,7 +85,8 @@ export function render(doc = document) {
   // 1. Viewer + replay
   // The anatomical 3D skeleton loads after the page (about 4.7 MB, local); until then, and with ?flat, the 2D drawing.
   const flat = /[?&]flat\b/.test(doc.defaultView.location?.search || '');
-  const frames = flat ? sampleSquat() : sampleSquat3d();
+  const q = new URLSearchParams(doc.defaultView.location?.search || ''), num = k => (q.get(k) ? Number(q.get(k)) : undefined);
+  const frames = flat ? sampleSquat() : sampleSquat3d({ thigh: num('thigh'), shin: num('shin') }); // e.g. ?thigh=0.49&shin=0.40 (made-up long femur)
   const opts = { recordedView: 'side', highlight: 'kneeL', reduceMotion: reduce };
   const viewer = mountViewer($('#viewer', doc), frames, opts);
   doc.defaultView.__mv = { viewer, frames };
