@@ -47,7 +47,13 @@ ok(G.progressionGuard({ rangeChange: better, symptoms: { now: 2 }, rule: signed 
 ok(G.progressionGuard({ rangeChange: better, symptoms: { now: 0, before: 0 }, rule: signed }).allowed, 'R04: pain of 0 is a value, not missing');
 const unsigned = G.progressionGuard({ rangeChange: better, symptoms: { now: 1, before: 2 }, rule: { signedOff: false } });
 ok(!unsigned.allowed && unsigned.route === 'clinician', 'R04: an unsigned rule can never authorise progression');
-ok(!G.progressionGuard({ rangeChange: better, symptoms: { now: 1, before: 2 }, rule: {} }).allowed, 'R04: a rule with no sign-off field cannot authorise');
+// 15 Dec 2026, deliberate change: QK signed off every rule himself (RULE_SIGNOFF). A rule with no sign-off field is now
+// covered by that owner sign-off; a rule marked signedOff: false still cannot authorise (checked just above).
+ok(G.RULE_SIGNOFF.active && G.RULE_SIGNOFF.by === 'Qaiser Khan' && G.RULE_SIGNOFF.physioReview === 'pending' && Object.isFrozen(G.RULE_SIGNOFF), 'owner sign-off recorded: who, and physio review still pending');
+ok(G.progressionGuard({ rangeChange: better, symptoms: { now: 1, before: 2 }, rule: {} }).allowed, 'R04: a rule with no sign-off field is covered by the owner sign-off');
+ok(!G.isSignedOff({ signedOff: false }) && G.isSignedOff({}) && G.isSignedOff({ signedOff: true }), 'a rule\'s own flag wins over the owner sign-off');
+ok(G.progressionGuard({ rangeChange: better, symptoms: { now: 1, before: 2 }, rule: {}, restrictions: [{ id: 'nwb', active: false, clearedBy: 'rule' }] }).route === 'restriction', 'the owner sign-off never lifts a restriction');
+ok(!G.progressionGuard({ rangeChange: better, symptoms: { now: 5, before: 2 }, rule: {} }).allowed, 'owner sign-off: worse symptoms still hold the programme');
 ok(!G.progressionGuard({ rangeChange: c1, symptoms: { now: 1, before: 1 }, rule: signed }).allowed, 'R04: "no-label" range never progresses');
 const restr = [{ id: 'flexionLimit', label: 'knee bend limit 90°', active: true }];
 const rb = G.progressionGuard({ rangeChange: better, symptoms: { now: 1, before: 2 }, rule: signed, restrictions: restr });
@@ -114,6 +120,11 @@ ok(count('gate:') === Object.values(TEST_GATES).reduce((s, g) => s + Object.keys
 ok(count('criterion:') === CONDITIONS.reduce((s, c) => s + c.phases.reduce((t, p) => t + p.criteria.length, 0), 0), 'register: every condition progression criterion');
 ok(new Set(reg.map(r => r.id)).size === reg.length, 'register ids are unique');
 for (const r of reg) if (!r.signedOff) ok(r.canAuthoriseProgression === false, `unsigned ${r.id} cannot authorise progression`);
+// 15 Dec 2026: with the owner sign-off every rule is signed, so the line above checks none; these keep the register honest.
+ok(reg.every(r => r.signedOff && r.signedBy === 'Qaiser Khan' && /physiotherapist review pending/.test(r.evidence)), 'every rule records who signed it and that physio review is pending');
+const tick = reg.filter(r => /progression criterion \(clinician\)/.test(r.kind));
+ok(tick.length > 0 && tick.every(r => r.canAuthoriseProgression === false), 'criteria met only by a clinician tick still cannot authorise by themselves');
+ok(reg.filter(r => !/\(clinician\)/.test(r.kind)).every(r => r.canAuthoriseProgression), 'every other signed rule can authorise');
 ok(reg.every(r => r.evidence && typeof r.active === 'boolean' && r.file), 'every row has evidence status, active and source file');
 const md = G.registerMarkdown(reg);
 ok(md.split('\n').filter(l => l.startsWith('| ') && !l.startsWith('| id')).length === reg.length, 'markdown has one row per rule');

@@ -15,7 +15,7 @@ Environment: macOS 27.2.1, Node v26.12.1, unit tests need
 | 1 | Baseline unit run (each test separately) → `baseline-unit.md` | done: 361 pass, 7 fail (causes recorded) |
 | 2 | Shared movement contract `js/move-contract.js` + tests (Q01, Q02) | done: 26 checks |
 | 3 | Everyday set coaching `js/set-coach.js` + plan ledger `js/plan-ledger.js` + tests (Q04–Q06) | done: 51 checks |
-| 4 | Rehab guard `js/rehab-guard.js` + rule register + tests (R01–R05) | done: 645 checks, 579 rules registered |
+| 4 | Rehab guard `js/rehab-guard.js` + rule register + tests (R01–R05) | done: 579 rules registered; 73 checks after the owner sign-off (was 645, mostly per-rule unsigned checks) |
 | 5 | Sport priority `js/sport-priority.js` + tests (P04–P06) | done: 737 checks |
 | 6 | Pair capture / queue / approval / redaction / inspect turn + tests (P01–P03, P07–P10) | done: 97 checks |
 | 7 | Anatomical rig contract `js/anatomy-rig.js` + tests; exercise matrix generated | done: 19 checks |
@@ -28,6 +28,7 @@ Environment: macOS 27.2.1, Node v26.12.1, unit tests need
 | 14 | Re-check food tests + lab-twophone | done: all 5 food tests pass with the node_modules symlink; lab-twophone passes and exits |
 | 15 | Full browser suite → browser-suite.md | done: 9acfc11 104/106; ease-ui (known) and train-flow (passed alone, 130 checks) |
 | 16 | In-app: set replay from real set (anatomyViewer), rehab results after movement check (rehabResults), athlete receipt after approval (athleteReceipt) | done: tests/move-app.cjs 24, tests/move-screens.test.mjs 24; affected suites re-run (see browser-suite.md) |
+| 17 | Owner sign-off of every rehab rule (QK, 15 Dec 2026) in js/rehab-guard.js RULE_SIGNOFF; never lifts restrictions or clinician-tick criteria; physio review pending | done: rehab-guard 73, register regenerated (579 signed) |
 
 ## Next exact command (if interrupted)
 

@@ -61,14 +61,18 @@ exercises) · `validation-templates.md` (blank sheets) · `baseline-unit.md` and
   plan) was checked in the browser and works. With the screens on: a results page answering "What could we check?",
   "What's my next step?" and "When do I check again?". A check that could not be done says why ("Your feet were out of
   the picture.") with Try again and Skip this check. No tears, damage or predictions are ever shown.
-- **What the coach / physio sees.** The clinical rule register: 579 rules found in the code, **none signed off**.
-- **What can change on its own.** Nothing that moves a patient on. Under the guard (`rehabGuard`, off), an unsigned rule
-  can never progress anyone; a range that went up while symptoms got worse never progresses; an active restriction stays.
-- **What needs approval.** Every progression rule needs physio sign-off before it may act. 115° then 118° gets no
-  "improved" label because no margin is agreed (only the physio-approved phone-sensor margins of 5° and 4° are used).
+- **What the coach / physio sees.** The clinical rule register: 579 rules, **all signed off by you** (15 Dec 2026, one
+  decision for every rule, recorded with your qualifications; a physiotherapist's review is marked pending).
+- **What can change on its own.** Under the guard (`rehabGuard`, off), a signed-off rule may move someone on when their
+  symptoms are steady and the range change is bigger than the measurement can tell apart. A range that went up while
+  symptoms got worse still never progresses, and an active restriction still stays.
+- **What still needs a clinician.** Your sign-off never lifts a restriction (weight-bearing, brace, surgeon's limits),
+  and criteria written as "met only when a clinician ticks it" still wait for that tick. 115° then 118° still gets no
+  "improved" label, because no camera margin is agreed (only the phone-sensor margins of 5° and 4° are used).
 - **Offline.** The last approved routine stays available and restrictions still apply; no second phone or helper.
-- **Demonstrated.** Guard: *tested with fixtures* (R01–R05, 645 checks). Results page: *tested with fixtures* in the
-  browser. Rule sign-off: *awaiting specialist review*. Goniometer comparison: *not run*.
+- **Demonstrated.** Guard: *tested with fixtures* (R01–R05, 73 checks; the old 579 per-rule "unsigned" checks became
+  aggregate checks once every rule was signed). Results page: *tested with fixtures* in the browser. Rule sign-off: your
+  owner sign-off recorded; physiotherapist review *awaiting specialist review*. Goniometer comparison: *not run*.
 - **In the real flow (`rehabResults`, off).** After the movement check, before the plan, the results page lists each
   test: what it found (the same sentence the plan uses) or "Not checked" with the reason and Try again. Try again puts
   that test back in the check; "See my plan" opens the usual plan. The next check is named as the weekly check-in a week
@@ -164,7 +168,8 @@ reviewing your assessment." to a receipt with no degrees. Note both phones' mode
 
 ## Things only you (or your physio) can decide
 
-- Physio sign-off for the rehab rules (none signed off in code today).
+- Rehab rules: signed off by you on 15 Dec 2026. A registered physiotherapist's review is still needed for the
+  medical-device file (UAE/FDA reviewers will ask who clinically reviewed each rule); it is marked pending.
 - Agreed "real change" margins for camera range readings (none exist, so no improvement labels are shown).
 - Whether "Reps left in the tank" should come back.
 - A licensed anatomical skeleton model for the viewer (none bundled; a generated stand-in is used).

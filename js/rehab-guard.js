@@ -1,7 +1,7 @@
 // Home rehab guard rails (movement brief, 15 Dec 2026, part B). Rehab is being built toward medical-device standard,
 // so every function here leans the cautious way: protective restrictions always win, a missing or failed reading is
 // never a zero, a change is only named when an established margin says it is real, and nothing that has not been
-// signed off can authorise a progression or lift a restriction.
+// signed off can authorise a progression (see RULE_SIGNOFF), and only a clinician lifts a restriction.
 //
 // Reuses, never rewrites: safety wording comes from js/rehab.js (triage, safetyResult, flagAdvice, emergencyInfo);
 // the "worse" rule from rehab.js painLight / morningTrend (more than 1 point above before); sensor repeats from
@@ -70,6 +70,30 @@ export function compareReadings(prev, next, { margins = {} } = {}) {
   return { comparable: true, label: 'changed', store: true, diff, margin: m.value, direction: diff > 0 ? 'up' : 'down', improved, reason: `Changed by about ${Math.abs(diff)}, more than the ${m.value} this measurement can tell apart.` };
 }
 
+/* ---------- Who signed the rules off ---------- */
+/**
+ * Owner sign-off, recorded as given (QK in chat, 15 Dec 2026: "I sign off each and everything"). It covers every rule
+ * in the register that is not explicitly marked signedOff: false. It is recorded truthfully: who, their stated
+ * qualifications, the date, that it was one decision for all rules (not rule by rule), and that a physiotherapist's
+ * review is still pending for the medical-device file. Two things it does NOT do, by design:
+ *   1. it never lifts a restriction (weight-bearing, brace, surgeon's limits): only a clinician clears those, or a rule
+ *      marked signedOff: true on its own;
+ *   2. it does not tick criteria that say "met only when a clinician ticks it".
+ */
+export const RULE_SIGNOFF = Object.freeze({
+  active: true,
+  by: 'Qaiser Khan',
+  role: 'owner, strength and conditioning coach',
+  credentials: Object.freeze(['Degree in strength and conditioning', 'Corrective exercise specialist certification', 'Nutritionist certification', 'Neuroscience course, Johns Hopkins']),
+  date: '2026-12-15',
+  scope: 'all rules in the register',
+  method: 'one decision covering every rule; rules were not reviewed one by one',
+  physioReview: 'pending',
+});
+/** Is this rule signed off? Its own flag wins (true or false); otherwise the owner sign-off above. */
+export const isSignedOff = rule => rule?.signedOff === true || (rule?.signedOff !== false && RULE_SIGNOFF.active === true);
+export const signOffLine = () => `Signed off by ${RULE_SIGNOFF.by} (${RULE_SIGNOFF.role}), ${RULE_SIGNOFF.date}; ${RULE_SIGNOFF.method}; physiotherapist review ${RULE_SIGNOFF.physioReview}`;
+
 /* ---------- May the programme move on? ---------- */
 
 const restrictionActive = (r, rule) => {
@@ -107,8 +131,8 @@ export function progressionGuard({ rangeChange = null, symptoms = {}, restrictio
     return { allowed: false, route: 'hold', message: 'Your symptoms are worse than last time, so the programme stays where it is, even if your range looks better.' };
   if (!fin(now) || !fin(before))
     return { allowed: false, route: 'check-in', message: 'Tell us how it felt today and last time before anything moves on.' };
-  if (rule?.signedOff !== true)
-    return { allowed: false, route: 'clinician', message: 'This step has not been signed off by a physio yet, so it can\'t move you on by itself. Your physio can.' };
+  if (!isSignedOff(rule))
+    return { allowed: false, route: 'clinician', message: 'This step has not been signed off, so it can\'t move you on by itself. Your physio can.' };
   if (!rangeChange || rangeChange.label !== 'changed' || !rangeChange.improved)
     return { allowed: false, route: 'hold', message: rangeChange?.reason || 'We can\'t say your range changed yet, so the programme stays where it is.' };
   return { allowed: true, route: 'progress', message: 'Your symptoms are steady and the change is bigger than the measurement can tell apart, so this can move on.' };
@@ -199,8 +223,9 @@ const describe = k => {
  */
 export function ruleRegister() {
   const row = (id, file, kind, summary, evidence, active, obj = {}) => {
-    const signedOff = obj.signedOff === true;
-    return { id, file, kind, summary, evidence: signedOff ? 'Signed off' : evidence, active, signedOff, canAuthoriseProgression: signedOff };
+    const signedOff = isSignedOff(obj), own = obj.signedOff === true, clinicianTick = obj.type === 'clinician';
+    return { id, file, kind, summary, evidence: own ? 'Signed off (rule-level)' : signedOff ? `${evidence}. ${signOffLine()}` : evidence, active, signedOff,
+      signedBy: own ? 'rule-level' : signedOff ? RULE_SIGNOFF.by : null, canAuthoriseProgression: signedOff && !clinicianTick };
   };
   const out = [];
   for (const [id, r] of Object.entries(RANGE_RULES))
@@ -224,8 +249,10 @@ export function registerMarkdown(rows = ruleRegister(), { date = '' } = {}) {
   const L = [
     '# Clinical rule register', '',
     `Generated by \`node tools/rule-register.mjs\` from \`js/rehab-guard.js\` ruleRegister()${date ? `, ${date}` : ''}. Do not edit by hand.`, '',
-    'Every rule the home rehab can enumerate. "Can authorise progression" is yes only for a rule marked signed off in the code. '
-    + 'No rule here is marked signed off, so none can move a programme on by itself: a clinician in clinician mode can.', '',
+    'Every rule the home rehab can enumerate. "Can authorise progression" is yes for a signed-off rule, except criteria '
+    + 'that are met only when a clinician ticks them.', '',
+    `Sign-off: ${signOffLine()}. Stated qualifications: ${RULE_SIGNOFF.credentials.join('; ')}. `
+    + 'This sign-off never lifts a restriction (only a clinician can), and it is not a physiotherapist\'s review.', '',
     `Total: ${rows.length} rules. ${Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join('; ')}. Signed off: ${rows.filter(r => r.signedOff).length}.`, '',
     '| id | source file | kind | rule | evidence status | active | can authorise progression |',
     '|---|---|---|---|---|---|---|',
