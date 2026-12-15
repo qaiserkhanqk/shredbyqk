@@ -2700,3 +2700,8 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 .hs-prefs { display: flex; flex-direction: column; gap: 6px; }
 .tc-done { color: var(--good, #6fcf97); font-weight: 650; }
 @media (max-width: 359px) { .hs-chev-t { display: none; } .hs-sum { gap: 10px; } }
+
+/* "Was this useful?" (js/feedback-ui.js, brief §8) */
+.fb-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.fb-ask .chip-wrap { width: 100%; }
+.fb-ask .field { width: 100%; }

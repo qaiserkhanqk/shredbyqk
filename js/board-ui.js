@@ -1,6 +1,7 @@
 // Leaderboard screen: this week's (or month's) board, your score and how to earn more, prizes, nickname.
 // Scoring: leaderboard.js. Ranking happens on the server (supabase/schema.sql leaderboard()), names only.
 import { weekScore, weekKey, MAX, displayName } from './leaderboard.js';
+import { track as trackUse } from './usage.js';
 import { boardPeriod, boardPrivacy, saveStanding, usable, gapText, requestGuard } from './boardstate.js';
 
 const $ = s => document.querySelector(s);
@@ -25,7 +26,7 @@ export function initBoard(c) {
   $('#bNick').onchange = e => { ctx.S.profile.nickname = e.target.value.trim().slice(0, 24); ctx.persist(); ctx.sync?.(); renderBoard(); };
   $('#bHide').onchange = e => { ctx.S.profile.boardHidden = e.target.checked; ctx.persist(); ctx.sync?.(); renderBoard(); };
   // Join / leave (brief §3: opt-in, private by default for new members, leave any time).
-  $('#bJoin').onchange = e => { ctx.S.profile.boardJoin = e.target.checked; ctx.S.profile.boardJoinAt = Date.now(); if (!e.target.checked) { (ctx.S.board ||= {}).week = null; ctx.S.board.month = null; } ctx.persist(); ctx.sync?.(); renderBoard(); };
+  $('#bJoin').onchange = e => { try { trackUse(ctx.S, e.target.checked ? 'board_join' : 'board_leave'); } catch {} ctx.S.profile.boardJoin = e.target.checked; ctx.S.profile.boardJoinAt = Date.now(); if (!e.target.checked) { (ctx.S.board ||= {}).week = null; ctx.S.board.month = null; } ctx.persist(); ctx.sync?.(); renderBoard(); };
   $('#bHideRank').onchange = e => { (ctx.S.prefs ||= {}).hideRank = e.target.checked; ctx.persist(); renderBoard(); };
 }
 
@@ -42,6 +43,7 @@ const connected = () => !!(ctx.cloud() && ctx.S.cloud?.coach);
 export async function renderBoard() {
   if (!ctx) return;
   const S = ctx.S, me = weekScore(S), priv = boardPrivacy(S), r0 = range, period = boardPeriod(r0);
+  try { trackUse(S, 'board_open'); } catch {}
   $$('[data-brange]').forEach(b => b.classList.toggle('on', b.dataset.brange === r0));
   $('#bNick').value = S.profile.nickname || ''; $('#bNick').placeholder = displayName({ name: S.profile.name });
   $('#bHide').checked = priv.anonymous; $('#bJoin').checked = priv.joined; $('#bHideRank').checked = priv.hideRank;

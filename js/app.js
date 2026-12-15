@@ -139,6 +139,8 @@ import { initBoard, renderBoard, renderBoardCard, setRange as setBoardRange } fr
 import { dayWins, winsLine, toCelebrate, remember as rememberWins } from './wins.js';
 import { homeSummary } from './homecard.js';
 import { applyRewards, freezeTarget } from './scoresync.js';
+import { track as trackUse } from './usage.js';
+import { mountFeedback } from './feedback-ui.js';
 import { initHabits } from './habits-ui.js';
 import { initUxFold } from './ux-fold.js'; // clean-and-easy pass: Home shows less, the rest under "More for today"
 import { initDone, showDone, updateBurn } from './done-ui.js';
@@ -1005,14 +1007,19 @@ function renderHomeScore() {
   const sum = safe('summary', () => homeSummary({ S, scores, week, winsLine: line, connected: !!(cloud && S.cloud?.coach) }), null);
   if (!sum) { el.innerHTML = '<span class="eyebrow">Your progress</span><p class="small muted" style="margin:0">Your scores will be back in a moment.</p>'; return; }
   const cheer = S.prefs?.celebrations === false ? null : safe('cheer', () => toCelebrate(wins, S.winsSeen || []), null);
-  if (cheer) { S.winsSeen = rememberWins(S.winsSeen, [cheer.id]); store.save(S); }
+  if (cheer) { S.winsSeen = rememberWins(S.winsSeen, [cheer.id]); safe('count', () => trackUse(S, 'win_celebrated')); store.save(S); }
+  // Usage counts (js/usage.js): Home opened, at most once a minute; they leave the phone only with consent.
+  if (Date.now() - hsCounted > 60e3) { hsCounted = Date.now(); safe('count', () => trackUse(S, 'home_open')); }
   renderScoreCard(el, S, sum, {
-    scores, week, winsOpen: hsWinsOpen, cheer: cheer?.id, onWins: v => { hsWinsOpen = v; },
+    scores, week, winsOpen: hsWinsOpen, cheer: cheer?.id, onWins: v => { hsWinsOpen = v; if (v) safe('count', () => trackUse(S, 'wins_open')); },
     onBoard: range => { setBoardRange(range); cameFrom = 'today'; tab('board'); },
-    onToggle: open => { (S.prefs ||= {}).scoreOpen = open; persist(); renderHomeScore(); },
+    onToggle: open => { (S.prefs ||= {}).scoreOpen = open; if (open) safe('count', () => trackUse(S, 'score_open')); persist(); renderHomeScore(); },
     onPref: (k, v) => { (S.prefs ||= {})[k] = v; persist(); renderHomeScore(); },
   });
+  // "Was this useful?" only after a real win today, at most once every 14 days (brief §8).
+  if (line.count > 0) safe('feedback', () => mountFeedback(el, S, 'home_wins', { save: persist, question: 'Was today\'s wins line useful?' }));
 }
+let hsCounted = 0;
 
 // Refresh on coming back to the app and when the local day changes (yesterday's wins must not linger as "today").
 let hsDay = dayKey(Date.now());

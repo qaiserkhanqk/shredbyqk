@@ -89,6 +89,7 @@ export function renderScoreCard(el, S, sum, opts = {}) {
         <p class="small muted" style="margin:6px 0 0">Brain, mood, symptoms and cycle stay private and add no points.</p></div>` : '')}
       <div class="hs-prefs small"><label class="check"><input type="checkbox" data-hpref="celebrations" ${S.prefs?.celebrations === false ? '' : 'checked'}> Celebrate wins</label>
         <label class="check"><input type="checkbox" data-hpref="hideCompetition" ${S.prefs?.hideCompetition ? 'checked' : ''}> Hide competition on Home</label>
+        <label class="check"><input type="checkbox" data-hpref="shareUsage" ${S.prefs?.shareUsage === true ? 'checked' : ''}> Share anonymous usage counts (how often screens are opened; never health data or what you log)</label>
         <span class="muted">Coach voice and sounds: the speaker button at the top.</span></div>
     </div>
     ${sum.open ? '<button type="button" class="linkbtn small hs-more" data-hs="open" aria-expanded="true">Hide details</button>' : ''}`;
