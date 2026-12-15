@@ -2664,3 +2664,6 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 .lg-records .bio-row .chev { grid-column: 2; grid-row: 1 / span 2; color: var(--muted); }
 .lg-records .bio-tile.soon { min-height: 0; padding: 10px 14px; }
 .bio-look { color: var(--warn); }
+
+/* "What got in the way?" answers (launch brief §09): full-size touch targets. */
+#barrierCard .mchip { min-height: 44px; }

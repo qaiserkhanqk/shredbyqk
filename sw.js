@@ -166,6 +166,8 @@ const SHELL = [
   'js/lgnext.js',
   'js/lghome.js',
   'js/mindview.js',
+  'js/barrier.js',
+  'js/barrier-ui.js',
   'js/todaycard.js',
   'js/combine/dropjump.js',
   'js/learn.js',
