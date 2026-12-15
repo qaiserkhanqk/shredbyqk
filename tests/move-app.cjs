@@ -52,8 +52,11 @@ async function run(b, on) {
     const three = !!(await p.$('#sReplay .mv-canvas3d'));
     console.log(`info ${tag}: replay drew ${three ? 'the anatomical 3D skeleton' : 'the 2D skeleton (no WebGL2)'}`);
     check(`${tag}: 3D replay carries the BodyParts3D credit`, !three || /BodyParts3D, © The Database Center for Life Science/.test(await p.textContent('#sReplay .mv-note')));
+    // The replay auto-plays; go back to the start (scrubbing pauses it) so one frame step is checked, not playback time.
+    await p.$eval('#sReplay [data-act="scrub"]', el => { el.value = '0'; el.dispatchEvent(new Event('input', { bubbles: true })); });
     await p.click('#sReplay [data-act="fwd"]');
-    check(`${tag}: replay steps through the set's own frames`, /0\.\d\d s/.test(await p.textContent('#sReplay .mv-time')) && (await p.textContent('#sReplay .mv-time')) !== '0.00 s');
+    const tStep = await p.textContent('#sReplay .mv-time');
+    check(`${tag}: replay steps through the set's own frames`, /0\.\d\d s/.test(tStep) && tStep !== '0.00 s', tStep);
     await p.click('#doneBtn'); await p.waitForTimeout(200);
     check(`${tag}: leaving the summary drops the replay`, !(await p.isVisible('#sReplayBox')) && (await p.$$('#sReplay .mv-canvas')).length === 0);
   }

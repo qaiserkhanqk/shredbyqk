@@ -225,7 +225,7 @@ import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
 import { formScore, repsLine, setTally, cleanLabel, SetPraise } from './formscore.js';
-import { moveFlag, newPoseBuffer, pushPose } from './move-contract.js';
+import { moveFlag, newPoseBuffer, pushPose, trimLeadGap } from './move-contract.js';
 import { setReview } from './set-coach.js';
 import * as TM from './trainmode.js'; // the one programme Training shows (QK 2026-12-11)
 import { wireDeepKeySetting } from './deep-config.js';
@@ -1281,7 +1281,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   live = { rx, mode, source, opts, gates: [], timeScale: 1, frames: [], t0: null, lost: 0, wrong: 0, setupFrames: 0, demo: null, done: false, steps: 0, mPerPx: null, standFrames: [], times: [],
     auto, det: auto ? new ExerciseDetector() : null, buf: [], sets: [], lastRepT: 0 };
   // Movement brief replay (anatomyViewer switch, off): the set's skeleton points, memory only (js/move-contract.js pushPose).
-  dropSetPose(); live.pose = mode === 'form' && !auto && moveFlag('anatomyViewer') ? newPoseBuffer() : null;
+  dropSetPose(); live.pose = ((mode === 'form' && !auto) || mode === 'rom') && moveFlag('anatomyViewer') ? newPoseBuffer() : null; // rom: rehab camera checks (romPoses)
   // The frame clock starts again for every recording. Before, a camera session left it at a large performance.now()
   // value, so every frame of the next uploaded video looked "old" and was skipped ("Recording is too short").
   lastTs = -1;
@@ -1874,7 +1874,8 @@ function endSet() {
   // Joint inspection in the replay: the main joint's range over the judged reps, as the rep counter measured it.
   const ends = roms.slice(0, tl.judged).flatMap(r => [r.top, r.bottom]).filter(Number.isFinite);
   const inspect = ends.length >= 2 && ex.primary ? { joint: ex.primary, lo: Math.min(...ends), hi: Math.max(...ends) } : null;
-  setPose = !hold && live?.pose?.frames.length >= 2 ? { frames: live.pose.frames, view: engine?.view === 'front' ? 'front' : 'side', inspect, muscles: LIB[exKey]?.muscles || null, reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })) } : null;
+  const poseFrames = trimLeadGap(live?.pose?.frames);
+  setPose = !hold && poseFrames.length >= 2 ? { frames: poseFrames, view: engine?.view === 'front' ? 'front' : 'side', inspect, muscles: LIB[exKey]?.muscles || null, reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })) } : null;
   if (live) live.pose = null;
   try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
   $('#sReplayBox').hidden = !setPose; $('#sReplayBtn').hidden = false; $('#sReplay').innerHTML = ''; $('#sReplay').hidden = true;
@@ -1951,6 +1952,24 @@ function endSet() {
 
 // The last set's skeleton frames for "Watch replay" (memory only; dropped with the set summary).
 let setPose = null, setPoseViewer = null;
+/* Rehab camera checks in 3D (anatomyViewer, off; 15 Dec 2026): each check's skeleton points stay in memory for this
+   movement check only, keyed "test|side", and are dropped when the plan opens or a new check starts. No video, and
+   nothing written to storage. The view draws the angle the check measured (romInspect); it measures nothing. */
+const romPoses = new Map(), romViewers = [];
+function keepRomPose(test, side, frames, view) { romPoses.set(`${test}|${side || ''}`, { frames, view: view === 'front' ? 'front' : 'side' }); }
+function dropRomPoses() { romPoses.clear(); while (romViewers.length) try { romViewers.pop().destroy(); } catch {} }
+async function mountRomView(box, key, rec) {
+  const P = romPoses.get(key); if (!P || box.dataset.on) return;
+  box.dataset.on = '1'; box.hidden = false;
+  const [ui, K] = await Promise.all([import('./move-ui.js'), import('./skeleton3d.js')]);
+  ui.ensureCss(document);
+  let skeleton = null, bodyScale = null;
+  try { skeleton = await K.loadSkeleton(); bodyScale = K.scaleFromBody(skeleton.manifest, S.profile?.body?.ok ? S.profile.body : null); } catch { skeleton = null; }
+  if (!romPoses.has(key)) return; // the screen was left while the bones loaded
+  box.insertAdjacentHTML('afterbegin', '<p class="muted small" style="margin:6px 0">Your skeleton from this check, held in this phone’s memory until your plan opens or you finish. No video is kept and nothing is saved.</p>');
+  const host = document.createElement('div'); box.appendChild(host);
+  romViewers.push(ui.mountViewer(host, P.frames, { recordedView: P.view, skeleton, bodyScale, inspect: ui.romInspect(rec.test, rec), reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }));
+}
 function dropSetPose() {
   setPose = null; try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
   const b = document.getElementById('sReplayBox'); if (b) { b.hidden = true; document.getElementById('sReplay').innerHTML = ''; }
@@ -2394,6 +2413,7 @@ const footTrails = { L: new MotionTracker(40), R: new MotionTracker(40) };
 
 function testFrame(px, ctx, t) {
   live.frames.push({ t, px }); recorder2.push(t, px);
+  if (live.pose && !live.replaying) pushPose(live.pose, px, t); // rehab camera checks: kept for the 3D view, memory only
   if (live.mode === 'gait') { footTrails.L.push(px[31], 1); footTrails.R.push(px[32], 1); footTrails.L.draw(ctx); footTrails.R.draw(ctx); }
   drawPose(ctx, px, { color: col('accent') });
   // Pro view on the lab and test screens too (QK, 2026-11-30: "I entered Pro but it's still the same").
@@ -2454,7 +2474,7 @@ function finishTest() {
   const q = demo ? { ok: true, score: 100, issues: [], notes: [], fps: 30 } : assessQuality(frames, { w, h, minFps: cfg.minFps, view: cfg.view, viewOf: cfg.viewOf || viewOf, joints: gateJoints(mode, cfg, frames) });
   q.notes = [...(live0.notes || []), ...(q.notes || [])]; // e.g. "this video already plays at real speed"
   if (live0.fileFps) q.fileFps = live0.fileFps;
-  if (mode === 'rom') { recorder2.finish({ mode, quality: q }); return finishRom(frames, q); }
+  if (mode === 'rom') { recorder2.finish({ mode, quality: q }); const rp = trimLeadGap(live0.pose?.frames); return finishRom(frames, q, rp.length >= 2 ? rp : null); }
   if (mode === 'bodymap') { recorder2.finish({ mode, quality: q }); return finishBodyMap(frames, demo, live0.bmStop || (live0.bmStep && live0.bmStep.i < live0.bmStep.n - 1 ? 'button' : null)); }
   if (mode === 'sprint') { // the runner crosses the frame, so only the frame-rate warning applies
     recorder2.finish({ mode, quality: q }); tab('gait'); const box = $('#gaitResult'); box.hidden = false; box.innerHTML = '<p class="muted small">Reading your sprint…</p>';
@@ -4844,7 +4864,7 @@ function openAssessment(c, info) {
     const a = collect(); if (!a) return;
     if (!info.screen) return showPlan(c, info, a);
     S.rehab.intake = { cond: c.id, info, a, queue: screenQueue(info.area), idx: 0, results: [], startedAt: Date.now() };
-    persist(); openScreenRunner();
+    dropRomPoses(); persist(); openScreenRunner();
   };
 }
 
@@ -4880,14 +4900,21 @@ function openScreenRunner(msg = '') {
 
 function finishScreen() {
   const ik = S.rehab.intake, done = ik.results.filter(x => !x.skipped), findings = screenFindings(ik.results);
-  const plan = () => showPlan(COND[ik.cond], ik.info, ik.a, findings, done, screenAdjust(ik.results));
+  const plan = () => { dropRomPoses(); return showPlan(COND[ik.cond], ik.info, ik.a, findings, done, screenAdjust(ik.results)); };
   if (!moveFlag('rehabResults')) return plan();
   // Movement brief (rehabResults switch, off): what we could check, the next step and when to check again, first.
   import('./move-ui.js').then(ui => {
     ui.ensureCss(document);
     const names = Object.fromEntries(Object.keys(ROM_TESTS).map(k => [k, ROM_TESTS[k].name]));
-    openSheet(`${ui.rehabResultsCard(ui.rehabResultsData({ results: ik.results, findings, names }))}<div class="btn-row"><button class="cta" type="button" id="rrPlan">See my plan</button></div>`);
+    const has3d = moveFlag('anatomyViewer') ? [...romPoses.keys()] : [];
+    openSheet(`${ui.rehabResultsCard(ui.rehabResultsData({ results: ik.results, findings, names, has3d }))}<div class="btn-row"><button class="cta" type="button" id="rrPlan">See my plan</button></div>`);
     $('#rrPlan').onclick = plan;
+    document.querySelectorAll('#rsheetBody [data-view3d]').forEach(b => b.onclick = () => { // a measured check, replayed in 3D
+      const key = b.dataset.view3d, [test, side] = key.split('|'), rec = [...ik.results].reverse().find(r => !r.skipped && r.test === test && (r.side || '') === side);
+      const box = document.querySelector(`#rsheetBody [data-r3d="${CSS.escape(key)}"]`); if (!box || !rec) return;
+      b.hidden = true; b.setAttribute('aria-expanded', 'true');
+      mountRomView(box, key, rec).catch(() => { box.textContent = 'The 3D view could not open. Your result is saved.'; });
+    });
     document.querySelectorAll('#rsheetBody [data-retry]').forEach(b => b.onclick = () => {
       const [test, side] = b.dataset.retry.split('|'), i = ik.results.findIndex(r => r.skipped && r.test === test && (r.side || '') === side);
       if (i < 0) return;
@@ -5534,12 +5561,14 @@ function startRomTest(id, { camera = false } = {}) {
   $('#romFile').onchange = e => { const f = e.target.files[0]; if (!f) return; readSide(); go('file', f); };
 }
 
-async function finishRom(frames, q) {
+async function finishRom(frames, q, pose = null) {
   const cfg = TEST.rom, d = ROM_TESTS[cfg.romId], p = plan();
   const mPerPx = scaleFromHeight(frames.slice(0, 20), (S.profile.heightCm || 0) / 100);
   const r = await runRomTest(cfg.romId, frames, { mPerPx, side: cfg.side });
   tab('rehab');
   const bad = q.score < 40 || !r.ok;
+  // The check's skeleton for the 3D view (anatomyViewer, off): memory only, keyed by test and side, never saved.
+  if (!bad && pose) keepRomPose(cfg.romId, cfg.side || r.side || null, pose, d.view);
   const msg = bad ? (q.score < 40 ? 'Recording quality was too low: ' + (q.issues[0] || 'check the camera view.') : r.issues[0]) : '';
   // During the movement check, results go into the check, and the next test follows.
   if (cfg.intake && S.rehab.intake) {
@@ -5611,15 +5640,19 @@ function romDoneSheet(cfg, r, unsure = '', rangeMsg = '') {
   const d = ROM_TESTS[cfg.romId], p = plan(), c = p && COND[p.cond];
   const shown = r.value != null ? `${r.value}${d.unit === '°' ? '°' : ' ' + d.unit}` : `Left ${r.L ?? '–'}${d.unit === '°' ? '°' : ''} · right ${r.R ?? '–'}${d.unit === '°' ? '°' : ''}`;
   const list = c?.tests || [], at = list.indexOf(cfg.romId), next = at >= 0 ? list.slice(at + 1).find(t => ROM_TESTS[t]) : null;
+  const k3d = `${cfg.romId}|${cfg.side || r.side || ''}`, has3d = moveFlag('anatomyViewer') && romPoses.has(k3d);
   openSheet(`<div><span class="eyebrow">Measurement saved</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}: about ${esc(shown)}</h2>
       <p class="muted small" style="margin:6px 0 0">${esc(d.norm ? 'Typical: ' + d.norm + '. ' : '')}Camera angles are estimates, not clinical measurements.${unsure ? ' ' + esc(unsure) : ''}</p></div>
     ${r.pastStraightNote ? `<p class="small" style="margin:0" id="pastStraightMsg">${esc(r.pastStraightNote)}</p>` : ''}
     ${rangeMsg ? `<p class="small" style="margin:0" id="rangeMsg"><b>Your plan:</b> ${esc(rangeMsg)}</p>` : ''}
     <p class="small" style="margin:0"><b>Next:</b> ${next ? `measure ${esc(ROM_TESTS[next].name.toLowerCase())}.` : p ? 'carry on with today\'s exercises in your programme. Measure again in about a week to see the trend.' : 'measure again in about a week, at the same time of day, to see the trend.'}</p>
+    ${has3d ? '<button class="ghost" type="button" id="rd3d" aria-expanded="false">View in 3D</button><div id="rd3dBox" hidden></div>' : ''}
     ${next ? `<button class="cta" type="button" id="rdNext">Next: ${esc(ROM_TESTS[next].name)}</button>` : ''}
     <button class="${next ? 'ghost' : 'cta'}" type="button" id="rdDone">${p ? 'Back to my programme' : 'Done'}</button>`);
-  $('#rdNext') && ($('#rdNext').onclick = () => startRomTest(next));
-  $('#rdDone').onclick = () => { closeSheet(); if (p) renderRehab(); };
+  $('#rd3d') && ($('#rd3d').onclick = () => { $('#rd3d').hidden = true; $('#rd3d').setAttribute('aria-expanded', 'true');
+    mountRomView($('#rd3dBox'), k3d, { test: cfg.romId, side: cfg.side || r.side || null, value: r.value }).catch(() => { $('#rd3dBox').textContent = 'The 3D view could not open. Your result is saved.'; }); });
+  $('#rdNext') && ($('#rdNext').onclick = () => { dropRomPoses(); startRomTest(next); });
+  $('#rdDone').onclick = () => { dropRomPoses(); closeSheet(); if (p) renderRehab(); };
 }
 
 // 8b. Phone on the limb: the phone's motion sensor used as an inclinometer. Published studies favour it over a
@@ -6700,6 +6733,13 @@ QSUI.init({
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__shred = { S, CONFIG, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
+// Demo devices only (qk_demo): feed one movement-check result with made-up skeleton frames, as a finished camera
+// check would, so the browser tests can reach the rehab 3D view without a camera. Same storeRom path as the camera.
+if (DEMO) window.__shred.romSample = (frames, value) => {
+  const ik = S.rehab.intake, step = ik?.queue[ik.idx]; if (!step) return false;
+  if (moveFlag('anatomyViewer') && frames?.length >= 2) keepRomPose(step.test, step.side, frames, ROM_TESTS[step.test].view);
+  storeRom({ romId: step.test, side: step.side, intake: true }, { ok: true, value, side: step.side }, 100); return true;
+};
 
 
 /* ---------- Make it yours: equipment, pain, age, time per day, check-in, voice, language ---------- */

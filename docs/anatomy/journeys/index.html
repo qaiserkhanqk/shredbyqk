@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D and plans by user</title>
+<meta name="claude:search" content="A walkthrough of a fitness app's 3D anatomical skeleton viewer as seen by three kinds of user: a gym-goer, an injury rehab client and a performance-lab athlete with their coach. Each section shows screenshots of the 3D replay and lists, step by step, how that user's training plan is made and changes over time. Dark pages with phone screenshots and numbered step lists, like a product walkthrough.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0d10;--band:#14171c;--ink:#ecedee;--dim:#a6abb3;--lime:#c6f04d;--bone:#e9e3d3;--warn:#f2b34a;--line:#262a31}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5.5vw,52px)}h2{font-size:clamp(28px,4vw,40px)}h3{font-size:19px;margin-block:28px 10px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+.alt{background:var(--band)}
+.wrap{max-width:1240px;margin-inline:auto}
+.scroll{display:flex;gap:18px;flex-wrap:nowrap;overflow-x:auto;padding-block:14px;border-block:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2;padding-inline:max(5vw,16px)}
+.scroll a{color:var(--ink);text-decoration:none;font-weight:600;white-space:nowrap;padding:8px 0}
+.scroll a:focus-visible,a:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+@media(max-width:900px){.scroll{position:static}}
+.lede{font-size:18px;color:var(--dim);margin-top:14px}
+.hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,2vw,24px);margin-top:28px;align-items:end}
+figure{margin:0}
+figure img{width:100%;height:auto;display:block;border-radius:18px;border:1px solid var(--line);background:#06080a}
+figcaption{font-size:14px;color:var(--dim);margin-top:8px}
+figcaption b{color:var(--ink)}
+.status{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:26px}
+.status div{border-top:2px solid var(--lime);padding-top:10px}
+.status div.off{border-color:var(--warn)}
+.status b{display:block;font-family:"Inter Tight";font-size:18px}
+.status span{color:var(--dim);font-size:15px}
+@media(max-width:700px){.hero,.status{grid-template-columns:minmax(0,1fr)}.hero figure{max-width:360px}}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(18px,4vw,48px);margin-top:22px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
+.shots figure.wide{grid-column:1/-1}
+ol.steps{list-style:none;counter-reset:s;padding:0;margin:0}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 16px 44px}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:30px;height:30px;border-radius:50%;background:#1f242b;color:var(--lime);font:600 14px/30px Inter;text-align:center}
+ol.steps b{color:var(--bone)}
+.note{border-left:3px solid var(--warn);padding:10px 14px;background:#1b1810;color:#efe3c8;margin-top:18px;max-width:72ch}
+.note p{margin:0 0 6px}
+.week{display:grid;gap:6px;margin:10px 0 4px}
+.week div{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px}
+.week .bars{display:grid;gap:3px}.week i{display:block;height:6px;border-radius:3px;background:var(--lime)}.week i:nth-child(1){opacity:.45}.week i:nth-child(2){opacity:.7}
+.week span:last-child{color:var(--dim);text-align:right}
+.small{font-size:13px;color:var(--dim)}
+a{color:var(--lime)}
+</style>
+</head>
+<body>
+<header class="band">
+<div class="wrap">
+<h1>What each user sees in 3D, and how their plan is made</h1>
+<p class="lede">One anatomical skeleton (237 bones, 84 muscles from BodyParts3D) drives three different screens. Below are the screens as they look today, then the plan each type of user gets, step by step, as the code builds it.</p>
+<div class="hero">
+<figure><img src="gym-muscles.png" alt="3D skeleton at the bottom of a squat, thigh and hip muscles shown in red, knee bones in lime"><figcaption><b>Gym-goer.</b> Replay after a camera set, with the muscles the squat usually works.</figcaption></figure>
+<figure><img src="rehab-check-3d.png" alt="Rehab check results on a phone with the 3D skeleton, the knee isolated and an arc for the measured bend"><figcaption><b>Rehab client.</b> "View in 3D" on a knee check: the knee on its own, with the bend the check measured.</figcaption></figure>
+<figure><img src="perflab-3d.png" alt="Skeleton bending forward in a squat on the coach's laptop screen, labelled Server 3D estimate"><figcaption><b>Coach, Performance Lab.</b> Replay drawn from the lab server's joint angles.</figcaption></figure>
+</div>
+<div class="status">
+<div class="off"><b>Gym: built, switched off</b><span>Appears on the set summary after any camera set. Ships off behind the anatomyViewer switch.</span></div>
+<div class="off"><b>Rehab: built, switched off</b><span>"View in 3D" on the movement-check results and after a single measurement. Knee and hip checks open isolated, with the measured number as an arc. Same switch.</span></div>
+<div class="off"><b>Performance Lab: built, coach only</b><span>On the coach's laptop for server results. The athlete never sees it. Off behind the same switch.</span></div>
+</div>
+<p class="small" style="margin-top:18px">Every movement on this page is made-up sample data. No real person or recording was used. Nothing here has run on a phone yet.</p>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections"><a href="#gym">Gym-goer</a><a href="#rehab">Injury rehab</a><a href="#lab">Performance Lab</a><a href="#gaps">Gaps to close</a></nav>
+
+<section class="band" id="gym">
+<div class="wrap">
+<h2>Gym-goer: the replay sits on the set summary</h2>
+<p class="lede">After a set filmed with the camera, "Watch replay" opens the skeleton. It can be turned, slowed to 0.25×, isolated to the main joint, or shown with muscles.</p>
+<div class="two">
+<div class="shots">
+<figure><img src="gym-side.png" alt="Skeleton side-on at mid squat"><figcaption>Side view, mid-squat. Drag to turn it; Front, Side and Rear jump to a view.</figcaption></figure>
+<figure><img src="gym-muscles.png" alt="Squat with quads, glutes and core muscles in red"><figcaption>"Show muscles": quads solid, glutes and core see-through. Labelled "muscles this exercise usually works", never measured.</figcaption></figure>
+<figure><img src="gym-femur-long.png" alt="Skeleton with a long thigh bone leaning further forward in the squat"><figcaption>Long thigh bone: the skeleton is drawn to the person's proportions, so the trunk leans more.</figcaption></figure>
+<figure><img src="gym-femur-short.png" alt="Skeleton with a shorter thigh bone squatting more upright"><figcaption>Short thigh bone: more upright. Proportions come from the scan, the tape step or the set's own 3D points.</figcaption></figure>
+</div>
+<div>
+<h3>How the plan is made</h3>
+<ol class="steps">
+<li><b>Sign-up.</b> Sex, age, height, weight; work type, experience, shift pattern, and any limits on exercise with the body area; goal; gym or home and the kit; days a week; food, sleep and stress. Bloods are optional.</li>
+<li><b>Programme picked.</b> The programmes are filtered by kit and experience. Ones with too many days are packed into fewer sessions, and ones that run too long are dropped. So is any programme where more than half the moves load the injured area. The rest are scored and the best is chosen.</li>
+<li><b>Each day is built in order:</b> readiness, fit to the time available, weak-link correctives, the bloods plan, then cardio. Under-18s get no heavy 1–5 rep sets.</li>
+<li><b>Weights go up only when it is earned.</b> That means every planned set hit its target, at least 80% of reps were clean, and the reps did not slow by 30% or more. The jump can be bigger (up to 20%, 10% for beginners) with 3+ reps in reserve. Two misses in a row means 10% off.</li>
+<li><b>Week 4 is a light week:</b> same weights, two-thirds of the sets.</li>
+<li><b>Readiness can lighten the day.</b> A score under 40 means recover, under 60 means lighter. Very sore muscles, a training-load spike or rehab pain also lighten it. The weights drop by 5% or 10%.</li>
+<li><b>Form faults add correctives.</b> A fault counts as confirmed when 2 sets in 28 days show it on 2+ reps and 30%+ of reps, counting only good-quality recordings. Then up to 3 corrective exercises join each session, and a clean retest after 3–4 weeks removes them.</li>
+<li><b>Body scan every 30 days.</b> It sets personal limits, for example how far forward a long-femur lifter may lean in a squat before it counts as a fault. This part is live today.</li>
+<li><b>The plan adapts.</b> If the person trains under or over the plan for 3 full weeks, the days change, with an undo. Every 4 weeks the accessories swap and the rep ranges rotate. A missed key day replaces the next one.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="rehab">
+<div class="wrap">
+<h2>Injury rehab: screened first, then gated phase by phase</h2>
+<p class="lede">The rehab plan is built from safety questions and measured tests, not from goals. After a camera check, "View in 3D" replays that check with the joint isolated and the measured number drawn as an arc. The frames stay in memory only and are dropped when the plan opens.</p>
+<div class="two">
+<div class="shots">
+<figure><img src="rehab-safety.png" alt="Phone screen asking knee warning-sign questions"><figcaption>Warning-sign questions for the knee, before anything else.</figcaption></figure>
+<figure><img src="rehab-results.png" alt="Phone screen listing which knee checks were done or skipped and why"><figcaption>Movement check results: what was checked, what wasn't, and why.</figcaption></figure>
+<figure><img src="rehab-plan.png" alt="Phone screen with See a physio before going further, starting level Gentle start, pain limit 2 out of 10, 3 sessions a week"><figcaption>The plan's start: gentle level, pain limit 2/10, 3 sessions a week, and a physio prompt.</figcaption></figure>
+<figure><img src="rehab-check-3d.png" alt="Knee check in 3D inside the rehab results, knee isolated, arc to 112 degrees of bend"><figcaption>"View in 3D" on the knee-bend result: about 112° from straight, as an arc (made-up frames).</figcaption></figure>
+</div>
+<div>
+<h3>How the plan is made</h3>
+<ol class="steps">
+<li><b>Sign-up asks only the injury area.</b> No food or gym questions, and no gym programme. It opens the Rehab tab.</li>
+<li><b>Pick the problem.</b> There are 13 body areas and 60 conditions (knee 13, ankle and foot 9, shoulder 7, hip 7, and more). The person either does a camera movement check, which gives no diagnosis, or names a condition. Only one programme runs at a time.</li>
+<li><b>Warning signs.</b> Each condition has its own flags, plus general questions, blood thinners, and an inflammatory group that needs 2 yeses. Levels are emergency, urgent, soon and assess. A yes shows advice, and the person continues only after "I understand", which is logged.</li>
+<li><b>Hard blocks.</b> Under 13. Ages 13–17 without a clinician check and a parent's agreement. Structural injuries without a diagnosis.</li>
+<li><b>Starting dose.</b> How easily the pain is stirred up sets the dose, the pain limit and sessions a week. Everyone starts in phase 1. The measured range trims exercises the joint can't do yet.</li>
+<li><b>Phase gates.</b> Each needs:
+<ul>
+<li>a minimum number of weeks;</li>
+<li>pain at or under the limit on the last 3 session days, next morning included;</li>
+<li>tests on the injured side, left–right symmetry, strength %, PSFS, self-checks under 14 days old, and clinician sign-offs where needed.</li>
+</ul>
+A near-miss inside the measuring error says "retest", not "failed".</li>
+<li><b>Extra stops.</b> After surgery, the surgeon's restrictions and approval are needed. A condition the person picked themselves stays in phase 1 until it is confirmed. Two red flare-ups in a row ask for a physio review.</li>
+<li><b>ACL example.</b> Phase 2 needs 130° knee bend and quad strength at 70% (clinician dynamometer). Phase 3 needs a single hop at 80%. Phase 4 needs 9 months, quad strength at 90%, four hop tests at 90%, and sport-readiness and PSFS scores. Hop tests stay hidden until phase 3 and 12 weeks.</li>
+<li><b>Measuring.</b> Phone camera, the phone strapped on the limb (inclinometer), or the clinician's goniometer and dynamometer readings.</li>
+<li><b>Every week.</b> The warning signs are asked again with a PSFS re-rating. Any yes pauses the programme. Some pauses only a clinician can clear, and a discharge screen runs at the end.</li>
+<li><b>Physio in the loop.</b> Clinician mode on the phone (PIN, audit log). With the patient's consent, the physio gets a read-only dashboard with CSV export. Reminders, and outcome scores such as KOOS or LEFS, are typed in with the minimal important change shown.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="lab">
+<div class="wrap">
+<h2>Performance Lab: the week follows sport, level and season</h2>
+<p class="lede">The athlete's gym week comes from tables by level and phase. Lab tests go to the server, and the coach approves every finding before the athlete sees it. The 3D replay is the coach's tool.</p>
+<div class="two">
+<div class="shots">
+<figure><img src="perflab-3d.png" alt="Coach's 3D replay of a squat, labelled Server 3D estimate"><figcaption>Coach replay from the server's joint angles. Arms hang because the server sends no shoulder angles; unmeasured parts are dimmed.</figcaption></figure>
+<figure><img src="perflab-queue.png" alt="Coach dashboard Performance Lab tab with an athlete waiting for review"><figcaption>Coach's queue on the laptop: athletes waiting for review.</figcaption></figure>
+</div>
+<div>
+<h3>How the plan is made</h3>
+<ol class="steps">
+<li><b>Sign-up.</b> Sport, position, level (pro, semi-pro, club, school, recreational), season (off, pre or in) and days. With no season picked, it starts in pre-season.</li>
+<li><b>Level sets the tier.</b> Semi-pro trains as a competitive amateur, because most also work. Sessions a week by level and phase sit inside the NSCA ranges:
+<div class="week" role="img" aria-label="Sessions a week (gym and conditioning) by level and phase: off-season recreational 3, amateur 4, pro 6; pre-season 3, 4, 5; in-season 2, 2, 3; taper 2, 2, 2">
+<div><span>Off-season</span><span class="bars"><i style="width:50%"></i><i style="width:67%"></i><i style="width:100%"></i></span><span>3 · 4 · 6</span></div>
+<div><span>Pre-season</span><span class="bars"><i style="width:50%"></i><i style="width:67%"></i><i style="width:83%"></i></span><span>3 · 4 · 5</span></div>
+<div><span>In-season</span><span class="bars"><i style="width:33%"></i><i style="width:33%"></i><i style="width:50%"></i></span><span>2 · 2 · 3</span></div>
+<div><span>Taper</span><span class="bars"><i style="width:33%"></i><i style="width:33%"></i><i style="width:33%"></i></span><span>2 · 2 · 2</span></div>
+</div><span class="small">Sessions a week, recreational · competitive amateur · professional (field, court and combat sports; endurance roles have their own table).</span></li>
+<li><b>Sets, reps and lifts by phase.</b> Doses come from the season block. Olympic lifts change by phase (hang power clean, clean pull in-season). Conditioning matches the sport.</li>
+<li><b>Season blocks run by date.</b> Off-season goes from general prep to max strength. Pre-season goes strength-speed, then speed-strength, then speed. In-season maintains, and there is a taper before an event. Every 4th week is a deload at 60% of sets.</li>
+<li><b>Match weeks.</b> Match day minus 4 heavy, minus 2 power, minus 1 primer. Taper is 2 "Sharpen" days at about half the work.</li>
+<li><b>Combine tests.</b> The athlete's #1 limiter gets work at the start of every gym day. Under-16s are not scored.</li>
+<li><b>Lab test.</b> The athlete joins the club with a code and date of birth, and an adult (or a parent for under-18s) agrees. The video goes to the analysis server, which returns joint angles.</li>
+<li><b>Draft, coach, athlete.</b> The app drafts 3–5 findings, each with drills (sets × reps × times a week), and a retest in 42 days, or 28 for a top-priority finding. The coach edits and taps Approve & send. The athlete sees only the approved version, and the app's own correctives pause until the retest.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="gaps">
+<div class="wrap">
+<h2>Gaps to close before showing physios</h2>
+<div class="note">
+<p><b>Rehab 3D covers camera checks, not exercises yet.</b> Knee bend, knee straightening and hip forward lift open isolated. Shoulder, ankle and back checks get the plain replay. The live camera path has not run with a person on a phone.</p>
+<p><b>The rehab progression guard is not connected.</b> It is built and tested, but no app screen uses it. The phase gates above are what runs today.</p>
+<p><b>Athlete correctives are only listed.</b> Lab correctives show on the Performance Lab screen but are not placed into the gym days. Changing season phase is manual, and the match-calendar week is built but unused.</p>
+<p><b>The in-app demo lifter's replay looks wrong.</b> Its one-camera points give an odd pose, so these pictures use the made-up 3D squat. A real phone test is still needed.</p>
+<p><b>All 3D is switched off</b> and has not run on an iPhone. Frame rate, memory and battery still need QK's phone.</p>
+</div>
+<p class="small" style="margin-top:16px">Bones and muscles: BodyParts3D, © The Database Center for Life Science, CC BY 4.0 (simplified). Built from the app's code on 15 December 2026.</p>
+</div>
+</section>
+</body>
+</html>

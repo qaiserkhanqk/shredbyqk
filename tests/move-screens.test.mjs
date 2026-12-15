@@ -2,10 +2,31 @@
 // the rehab results data from a real movement check, and the athlete receipt redaction. Synthetic data only.
 // Run: node tests/move-screens.test.mjs
 import assert from 'node:assert/strict';
-import { newPoseBuffer, pushPose, POSE_KEEP } from '../js/move-contract.js';
-import { rehabResultsData, rehabResultsCard, athleteReceiptHtml } from '../js/move-ui.js';
+import { newPoseBuffer, pushPose, POSE_KEEP, trimLeadGap } from '../js/move-contract.js';
+import { rehabResultsData, rehabResultsCard, athleteReceiptHtml, romInspect } from '../js/move-ui.js';
 import { athletePayload, REVIEWING } from '../js/pair-session.js';
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
+
+// Rehab checks in 3D: the joint to isolate draws the check's own number; nothing else is offered or invented.
+{ const k = romInspect('kneeFlexion', { value: 112, side: 'L' });
+  ok(k.joint === 'knee' && k.side === 'L' && k.lo === 68 && k.hi === 180 && k.startOn, 'rehab 3D: knee bend 112° draws 68°–180° (180 = straight), isolated from the start');
+  ok(/about 112° from straight/.test(k.text) && /estimates, not clinical measurements/.test(k.text) && !/diagnos|accurate|validated|treat|cure/i.test(k.text), 'rehab 3D: knee bend words');
+  const e = romInspect('kneeExtension', { value: 7, side: 'R' });
+  ok(e.joint === 'knee' && e.lo === 173 && e.hi === 180 && /7° short of straight/.test(e.text), 'rehab 3D: knee straightening draws the gap to straight');
+  ok(romInspect('hipFlexion', { value: 95, side: 'L' }).joint === 'hip', 'rehab 3D: hip forward lift isolates the hip');
+  ok(['shoulderFlexion', 'ankleDorsiflexion', 'trunkFlexion', 'chairStand30'].every(t => romInspect(t, { value: 40 }) === null), 'rehab 3D: joints the view cannot isolate get the plain replay');
+  ok(romInspect('kneeFlexion', { value: NaN }) === null && romInspect('kneeFlexion', { L: 100, R: 110 }) === null && romInspect('kneeFlexion', { value: 200 }) === null, 'rehab 3D: no number, no arc');
+  ok(romInspect('kneeFlexion', { value: 90, side: 'left' }).side === undefined, 'rehab 3D: unknown side left for the viewer to pick');
+  const d = rehabResultsData({ results: [{ test: 'kneeFlexion', side: 'L', value: 112 }, { test: 'kneeFlexion', side: 'R', skipped: true, reason: 'pain' }], has3d: ['kneeFlexion|L', 'kneeFlexion|R'] });
+  ok(d.checks[0].view3d === 'kneeFlexion|L' && !d.checks[1].view3d, 'rehab 3D: "View in 3D" only for a measured check that has frames');
+  ok(/data-view3d="kneeFlexion\|L"/.test(rehabResultsCard(d)) && !/data-view3d/.test(rehabResultsCard(rehabResultsData({ results: [{ test: 'kneeFlexion', side: 'L', value: 112 }] }))), 'rehab 3D: no frames, no button');
+}
+
+// A stray frame before a pause at the start (countdown) is dropped; pauses later in the set stay.
+{ const F = [0, 2500, 2567, 2633, 5000, 5067].map(t => ({ t }));
+  ok(trimLeadGap(F)[0].t === 2500 && trimLeadGap(F).length === 5, 'replay: lead frame before a 2.5 s pause dropped, later pause kept');
+  ok(trimLeadGap([{ t: 0 }, { t: 67 }]).length === 2 && trimLeadGap(null).length === 0, 'replay: nothing trimmed without a lead pause');
+}
 
 // Pose buffer
 const px = Array.from({ length: 33 }, (_, i) => ({ x: 100 + i + 0.123, y: 200 + i, z: -0.4, visibility: 0.876, presence: 0.9 }));
