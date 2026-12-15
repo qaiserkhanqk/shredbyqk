@@ -400,6 +400,9 @@ export function createRenderer(canvas, glb) {
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
   return {
+    // Release every buffer, shader and texture this renderer made: losing the context frees all of them at once
+    // (brief §9: a destroyed viewer must not keep GPU memory). Safe to call twice.
+    destroy() { try { gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch {} },
     gl,
     /** Add muscle meshes (parseGLB of muscles-<lod>.glb). */
     addMuscles(mglb) {
