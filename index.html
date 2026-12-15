@@ -45,11 +45,6 @@
     <details class="fold" id="qkHelp"><summary>Get help now</summary>
       <p>If you are in immediate danger, call local emergency services. Do not wait for a coach reply.</p>
       <p id="qkHelpLine"></p><p id="qkHelpUr" dir="rtl" lang="ur"></p></details>
-    <!-- Score card (Home, daily wins and leaderboard brief §2, 15 Dec 2026): always shown, straight under the greeting, the
-         daily name card (QK's rule: first card on Home) and Get help now. Summary: score ring, today's wins, this week's
-         points and ranks; details one tap away (js/homecard.js, js/scoreview.js renderScoreCard). Never hidden for lack
-         of data. -->
-    <section class="card stack" id="scoreCard" aria-label="Your progress"></section>
     <!-- Quick-start card (js/quickstart-ui.js): today's choice, Why this?, Change, Undo. -->
     <div class="card stack" id="qkToday" hidden></div>
     <div id="guideSlot"></div>
@@ -59,6 +54,11 @@
        <button type="button" class="cta hw-start" id="hwStart" hidden>Start today's workout</button>
        <button type="button" class="cta hw-start" id="tcBtn" hidden></button></div>
        <button type="button" class="linkbtn" id="tcChange" hidden>Change today's session</button>
+    <!-- Score card (Home, daily wins and leaderboard brief §2, 15 Dec 2026): always shown, never hidden for lack of data,
+         directly under the Today card so the one next action stays on the first screen (after screenshots, 15 Dec:
+         above it, the card pushed the Start button below the fold at 375 px). Summary: score ring, today's wins, this
+         week's points and ranks; details one tap away (js/homecard.js, js/scoreview.js renderScoreCard). -->
+    <section class="card stack" id="scoreCard" aria-label="Your progress"></section>
     <!-- Cycle on the front of Home (moved under the Today card, 15 Dec 2026: optional cards come after the score card and the one next action) for women who switched tracking on (QK, 13 Dec 2026: five tabs for everyone, Cycle
          here instead of a sixth tab). The line comes from the encrypted record via js/cycle/ui.js homeSummary(); nothing
          about her cycle is stored in the main app data. "Hide details" keeps only "Your cycle" on screen. -->

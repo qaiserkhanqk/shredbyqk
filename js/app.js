@@ -1011,13 +1011,15 @@ function renderHomeScore() {
   // Usage counts (js/usage.js): Home opened, at most once a minute; they leave the phone only with consent.
   if (Date.now() - hsCounted > 60e3) { hsCounted = Date.now(); safe('count', () => trackUse(S, 'home_open')); }
   renderScoreCard(el, S, sum, {
-    scores, week, winsOpen: hsWinsOpen, cheer: cheer?.id, onWins: v => { hsWinsOpen = v; if (v) safe('count', () => trackUse(S, 'wins_open')); },
+    scores, week, winsOpen: hsWinsOpen, cheer: cheer?.id, onWins: v => { hsWinsOpen = v; if (v) { safe('count', () => trackUse(S, 'wins_open')); setTimeout(askFb, 0); } }, // after the card re-renders
     onBoard: range => { setBoardRange(range); cameFrom = 'today'; tab('board'); },
     onToggle: open => { (S.prefs ||= {}).scoreOpen = open; if (open) safe('count', () => trackUse(S, 'score_open')); persist(); renderHomeScore(); },
     onPref: (k, v) => { (S.prefs ||= {})[k] = v; persist(); renderHomeScore(); },
   });
-  // "Was this useful?" only after a real win today, at most once every 14 days (brief §8).
-  if (line.count > 0) safe('feedback', () => mountFeedback(el, S, 'home_wins', { save: persist, question: 'Was today\'s wins line useful?' }));
+  // "Was this useful?" only after a real win today and once the member has opened their wins (a meaningful moment,
+  // not on the collapsed card, which must stay short), at most once every 14 days (brief §8).
+  askFb();
+  function askFb() { if (line.count > 0 && hsWinsOpen && !el.querySelector('.fb-ask')) safe('feedback', () => mountFeedback(el, S, 'home_wins', { save: persist, question: 'Were today\'s wins useful to see?' })); }
 }
 let hsCounted = 0;
 

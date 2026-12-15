@@ -25,13 +25,18 @@ score card top at y=1139 (viewport 700) at every width; new member: score card h
 "Check-in day · Weigh in" (completion displaced).
 
 ## Stages
-- [ ] 1 Home scorecard, daily wins, todaycard completion
-- [ ] 2 Evidence model, step-goal resolver, §5 regressions (tests first)
-- [ ] 3 Standings repairs, privacy defaults
-- [ ] 4 Monthly awards state machine, coach preview/confirm, migrations
-- [ ] 5 Satisfaction and retention measurement
-- [ ] 6 Movement replay leftovers (§9)
-- [ ] After screenshots, report, learnings
+- [x] 1 Home scorecard, daily wins, todaycard completion — ba0a5ce (shared with stage 2, see commit message)
+- [x] 2 Evidence model, step-goal resolver, §5 regressions (tests first) — ba0a5ce
+- [x] 3 Standings repairs, privacy defaults — fecda8d
+- [x] 4 Monthly awards state machine, coach preview/confirm, migrations — 13005d0
+- [x] 5 Satisfaction and retention measurement — b1bcbfa
+- [x] 6 Movement replay leftovers (§9): teardown + rehab side — 7975ab2 (mirroring, Lab overlays, close-up anatomy NOT done)
+- [x] After screenshots, report, learnings — see REPORT.md
 
 ## Log
 - 15 Dec 2026 night: map written, before screenshots taken.
+
+- 15 Dec night: stages 1–6 committed on claude/home-wins-board. Migrations written, NOT applied, NOT run against a
+  database (no Postgres/PGlite on this Mac). Owner decisions: owner-decisions.md. Final report: REPORT.md.
+- Mishap, fixed: js/measure.js (camera helpers) was overwritten for ~2 minutes by a new module; restored from git
+  before any commit; the new module is js/usage.js. No committed file was affected.

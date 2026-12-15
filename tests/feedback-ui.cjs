@@ -22,7 +22,10 @@ const NOW = new Date('2026-12-15T14:00:00+04:00').getTime(), DAY = 864e5;
   check('first days: no question', !(await p.$('#scoreCard .fb-ask')));
   // Ten days in, trained today: asked once.
   await set(() => { const S = window.__shred.S; S.profile.startedAt = Date.now() - 10 * 864e5; });
-  check('after a win, from day 4: "Was this useful?" shown', !!(await p.$('#scoreCard .fb-ask')), await p.textContent('#scoreCard'));
+  // 15 Dec 2026 (after screenshots): asked once the member opens their wins, never on the collapsed card.
+  check('after a win, from day 4: not on the collapsed card', !(await p.$('#scoreCard .fb-ask')));
+  await p.click('#scoreCard [data-hs=wins]'); await p.waitForTimeout(200);
+  check('opening today\'s wins: "Was this useful?" shown', !!(await p.$('#scoreCard .fb-ask')), await p.textContent('#scoreCard'));
   const openBefore = await p.evaluate(() => !!window.__shred.S.prefs?.scoreOpen);
   await p.click('#scoreCard [data-fb=no]'); await p.waitForTimeout(200);
   check('tapping it does not open the score card', (await p.evaluate(() => !!window.__shred.S.prefs?.scoreOpen)) === openBefore);
