@@ -33,3 +33,23 @@ for (const c of all) { assert.ok(c.line && c.cta && c.eyebrow && c.act, 'every c
 for (const h of [3, 8, 14, 22]) { const c = pick({ step: { kind: 'hold', title: 'Rest today' }, hour: h, feelAnswered: false, weighDue: true, mealsToday: 0 });
   assert.equal(c.act, 'calm'); assert.equal(c.cta, 'Calm now'); assert.ok(!/start|continue|workout/i.test(c.line + c.cta), 'no way into training on a hold day'); n++; }
 console.log(`todaycard: all pass (${n})`);
+
+// 15 Dec 2026 (Home, daily wins and leaderboard brief §3): a finished session stays recognised on Home whatever the
+// changing next action is (morning question, meals, wind-down). Tested at 08:00, 14:00 and 21:00 with no meals.
+{
+  for (const kind of ['reviewDay', 'done']) for (const hour of [8, 14, 21]) {
+    const c = pick({ step: { kind }, hour, feelAnswered: hour !== 8, weighDue: false, mealsToday: 0 });
+    eq(typeof c.done, 'string', `${kind} at ${hour}:00 keeps the completion line (next: ${c.act})`);
+  }
+  // today.js says "Done for today" with kind 'calm' after a session when no calm was done yet.
+  for (const hour of [8, 14, 21]) eq(typeof pick({ step: { kind: 'calm', eyebrow: 'Done for today' }, hour, mealsToday: 0 }).done, 'string', `trained, wind-down pending at ${hour}:00`);
+  eq(typeof pick({ step: { kind: 'restTrain' }, hour: 14, trainedToday: true }).done, 'string', 'a session logged on a rest day is recognised too');
+  // Urgent things are untouched: a hold still wins the card, and a workout in progress is not "done".
+  eq(pick({ step: { kind: 'hold' }, hour: 14, trainedToday: true }).act, 'calm', 'hold keeps the card');
+  eq(pick({ step: { kind: 'continue' }, hour: 14, trainedToday: true }).done, undefined, 'a workout in progress is not done');
+  eq(pick({ step: { kind: 'workout', eyebrow: 'Today' }, hour: 14 }).done, undefined, 'nothing done yet: no completion line');
+  // No double: when the card's own line already says it, there is no second line.
+  const own = pick({ step: { kind: 'done' }, hour: 14, mealsToday: 2, weighDue: false });
+  eq(own.act === 'week' ? own.done : undefined, undefined, 'the card line itself is the recognition');
+}
+console.log(`todaycard completion: ok`);

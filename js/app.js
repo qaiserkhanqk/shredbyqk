@@ -135,7 +135,12 @@ const loadSurah = async s => (await brainMod()).loadSurah(s), quranIndex = async
 import { WEIGHTED, lastLoad, weekSummary } from './share.js';
 import { initVitals, renderVitals, morningHrv, hrvDueThisMorning } from './vitals.js';
 import { initFitAge, renderFitAge } from './fitage-ui.js';
-import { initBoard, renderBoard, renderBoardCard } from './board-ui.js';
+import { initBoard, renderBoard, renderBoardCard, setRange as setBoardRange } from './board-ui.js';
+import { dayWins, winsLine, toCelebrate, remember as rememberWins } from './wins.js';
+import { homeSummary } from './homecard.js';
+import { applyRewards, freezeTarget } from './scoresync.js';
+import { track as trackUse } from './usage.js';
+import { mountFeedback } from './feedback-ui.js';
 import { initHabits } from './habits-ui.js';
 import { initUxFold } from './ux-fold.js'; // clean-and-easy pass: Home shows less, the rest under "More for today"
 import { initDone, showDone, updateBurn } from './done-ui.js';
@@ -180,7 +185,9 @@ import * as goalW from './goalweight.js';
 import * as routineMod from './routine.js';
 import * as OUT from './eatout.js';
 import { enablePush } from './push.js';
-import { renderScores } from './scoreview.js';
+import { renderScoreCard } from './scoreview.js';
+import { allScores } from './scores.js';
+import { weekScore } from './leaderboard.js';
 import { initChat, checkReplies, renderCard as renderChatCard } from './chatui.js';
 import { sanitizePlan } from './dietplan.js';
 import { PHOTO_CONFIG } from './foodphoto.js';
@@ -404,7 +411,8 @@ let cameFrom = null;
 const HUB_NAME = { today: 'Home', train: 'Training', food: 'Nutrition', longevity: 'Longevity', cycle: 'Cycle', brain: 'Mind', progress: 'Me' };
 function setBacks(id, from) {
   for (const b of $$(`#${id} > .back[data-back]`)) {
-    const to = from && hubOf(from) !== hubOf(id) ? from : b.dataset.back; // within one tab, back means that tab
+    // within one tab, back means that tab; the leaderboard opened from Home's score card goes back to Home (15 Dec 2026)
+    const to = from && (hubOf(from) !== hubOf(id) || (id === 'board' && from === 'today')) ? from : b.dataset.back;
     b.hidden = !to; if (!to) continue;
     b.dataset.to = to; b.textContent = `‹ ${HUB_NAME[to] || HUB_NAME[hubOf(to)] || 'Back'}`;
   }
@@ -982,6 +990,45 @@ function renderLaterQ() {
   };
 }
 
+/* ---------- Home's score card: ring, today's wins, standings (brief §2–§3, 15 Dec 2026) ---------- */
+// Drawn from the phone's own records first (no network). Each part is computed on its own so one failing module
+// never takes the card, the wins or the Today action with it.
+let hsWinsOpen = false;
+function renderHomeScore() {
+  const el = $('#scoreCard'); if (!el) return;
+  el.hidden = false;
+  const safe = (name, f, d) => { try { return f(); } catch (e) { console.warn('score card ' + name, e); return d; } };
+  const scores = safe('scores', () => allScores(S), {});
+  safe('freeze', () => { if (freezeTarget(S)) store.save(S); }); // this week's planned days, frozen on first sight (brief §5.3)
+  const week = safe('week', () => weekScore(S), null);
+  const wins = safe('wins', () => dayWins(S, { uid: S.ownerUid || 'local', exName: k => LIB[k]?.name || k }), []);
+  const rest = ['restTrain', 'rest'].includes(lastStep?.kind);
+  const line = safe('wins line', () => winsLine(wins, { rest, suggestion: rest ? '' : 'Your next step is below.' }), { count: 0, line: '', top: [] });
+  const sum = safe('summary', () => homeSummary({ S, scores, week, winsLine: line, connected: !!(cloud && S.cloud?.coach) }), null);
+  if (!sum) { el.innerHTML = '<span class="eyebrow">Your progress</span><p class="small muted" style="margin:0">Your scores will be back in a moment.</p>'; return; }
+  const cheer = S.prefs?.celebrations === false ? null : safe('cheer', () => toCelebrate(wins, S.winsSeen || []), null);
+  if (cheer) { S.winsSeen = rememberWins(S.winsSeen, [cheer.id]); safe('count', () => trackUse(S, 'win_celebrated')); store.save(S); }
+  // Usage counts (js/usage.js): Home opened, at most once a minute; they leave the phone only with consent.
+  if (Date.now() - hsCounted > 60e3) { hsCounted = Date.now(); safe('count', () => trackUse(S, 'home_open')); }
+  renderScoreCard(el, S, sum, {
+    scores, week, winsOpen: hsWinsOpen, cheer: cheer?.id, onWins: v => { hsWinsOpen = v; if (v) { safe('count', () => trackUse(S, 'wins_open')); setTimeout(askFb, 0); } }, // after the card re-renders
+    onBoard: range => { setBoardRange(range); cameFrom = 'today'; tab('board'); },
+    onToggle: open => { (S.prefs ||= {}).scoreOpen = open; if (open) safe('count', () => trackUse(S, 'score_open')); persist(); renderHomeScore(); },
+    onPref: (k, v) => { (S.prefs ||= {})[k] = v; persist(); renderHomeScore(); },
+  });
+  // "Was this useful?" only after a real win today and once the member has opened their wins (a meaningful moment,
+  // not on the collapsed card, which must stay short), at most once every 14 days (brief §8).
+  askFb();
+  function askFb() { if (line.count > 0 && hsWinsOpen && !el.querySelector('.fb-ask')) safe('feedback', () => mountFeedback(el, S, 'home_wins', { save: persist, question: 'Were today\'s wins useful to see?' })); }
+}
+let hsCounted = 0;
+
+// Refresh on coming back to the app and when the local day changes (yesterday's wins must not linger as "today").
+let hsDay = dayKey(Date.now());
+const hsRefresh = () => { if (!$('#today')?.classList.contains('on')) return; const d = dayKey(Date.now()); if (d !== hsDay) { hsDay = d; try { renderToday(); } catch {} } else try { renderHomeScore(); } catch {} };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) hsRefresh(); });
+setInterval(() => { if (dayKey(Date.now()) !== hsDay) hsRefresh(); }, 60e3);
+
 function renderToday() {
   try { QSUI.render(); } catch (e) { console.warn('quick start', e); }
   $('#qkHelpLine').textContent=localHelp('en');
@@ -991,9 +1038,7 @@ function renderToday() {
   try { renderBloodDue(); } catch (e) { console.warn('blood due', e); }
   try { renderPostureCard(); } catch (e) { console.warn('posture card', e); }
   try { renderLaterQ(); } catch (e) { console.warn('later question', e); }
-  renderScores($('#scoreCard'), S);
-  // Day 1: no wall of empty scores. They appear once there is something to score.
-  $('#scoreCard').hidden = !(S.sessions.some(x => !x.demo) || (S.checkins || []).length || (S.food?.log || []).length || (S.calm || []).length);
+  renderHomeScore(); // always shown (brief §2, 15 Dec 2026): the old rule hid it until sessions, food, check-ins or calm existed
   try { renderChatCard(); } catch {} // the Muhammad button's dot: a reply, or something he wants to say
   try { renderPrayerLine(); } catch {}
   try { renderFaithCard(); } catch (e) { console.warn('faith card', e); }
@@ -3368,8 +3413,8 @@ async function syncNow() {
     // A diet plan QK edited on the dashboard replaces the app's own.
     const cp = await cloud.coachPlan().catch(() => null);
     if (cp && applyCoachPlan(cp.plan, cp.note, cp.updated_at)) toast('QK updated your diet plan');
-    const won = await cloud.myRewards().catch(() => []);
-    if (won.length) { S.won = won; persist(); }
+    // §5.9: tell "the server said none" apart from "we could not ask" (js/scoresync.js applyRewards).
+    applyRewards(S, await cloud.myRewards().catch(() => null)); persist();
     const msgs = await cloud.unread();
     if (msgs.length) {
       const from = S.cloud.coach || 'Your coach';
@@ -5807,9 +5852,11 @@ $('#hcAct')?.addEventListener('click', async () => { const a = $('#hcAct').datas
 function renderTodayCard() {
   const box = $('#todayCard'); if (!box || !lastStep) return;
   const f = (() => { try { return foodLeftToday(); } catch { return null; } })();
-  const c = todayCard.pick({ step: lastStep, hour: new Date().getHours(), feelAnswered: !!todayCheck(), weighDue: !!$('#homeWeigh #hwKg'), mealsToday: f?.count || 0,
+  const tdk = dayKey(Date.now()), trainedToday = S.sessions.some(x => !x.demo && dayKey(x.at) === tdk) || (S.checkins || []).some(x => dayKey(x.at) === tdk);
+  const c = todayCard.pick({ step: lastStep, trainedToday, hour: new Date().getHours(), feelAnswered: !!todayCheck(), weighDue: !!$('#homeWeigh #hwKg'), mealsToday: f?.count || 0,
     name: lastStep.kind === 'workout' ? todayName() : '', minutes: lastStep.kind === 'workout' ? (it => (it ? warm.dayMinutes(it, warmCount(it)) : 0))(dayItems()) : 0 });
   box.hidden = false; $('#tcEyebrow').textContent = c.eyebrow; $('#tcLine').textContent = c.line;
+  const td = $('#tcDone'); if (td) { td.hidden = !c.done; td.textContent = c.done ? `✓ ${c.done}` : ''; } // completion stays visible (brief §3)
   // The Start button (Start, Continue, or Calm now on a rest day) shows only when the card says so and renderNext
   // armed it (data-on); this runs more than once a render, so it never reads the button's own hidden state.
   const hs = $('#hwStart'), tb = $('#tcBtn'), own = c.act === 'start' && hs.dataset.on === '1';

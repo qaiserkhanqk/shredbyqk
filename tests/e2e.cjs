@@ -1239,7 +1239,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('dashboard: untick someone → one fewer selected', /^(\d+) of (\d+)/.exec(await p.textContent('#bcCount'))[1] === String(+/^(\d+)/.exec(cntBefore)[1] - 1), `${cntBefore} → ${await p.textContent('#bcCount')}`);
   await p.selectOption('#bcAud', 'noopen'); await p.selectOption('#bcAway', '90'); await p.waitForTimeout(100);
   check('dashboard: "hasn\'t opened the app for 3 months" works too', /selected/.test(await p.textContent('#bcCount')));
-  check('dashboard: opens on the month board (the prize one), QK can record the top 3 (ties share a place)', (await p.$$('#cbList .b-row')).length >= 5 && await p.evaluate(() => { const rows = [...document.querySelectorAll('#cbList .b-row')]; const top = rows.filter(r => /🥇|🥈|🥉/.test(r.querySelector('.b-rank').textContent)); return top.length >= 3 && top.every(r => r.querySelector('[data-award]')) && rows.filter(r => r.querySelector('[data-award]')).length === top.length; }), await p.textContent('#cbList'));
+  // 15 Dec 2026 (brief §7): deliberate change. No "Record" buttons on the running month any more (ties gave two
+  // 1sts, and it could be pressed mid-month); awards are confirmed in "Month-end awards" after the month and grace.
+  check('dashboard: opens on the month board (the prize one); no mid-month Record buttons; month-end awards panel', (await p.$$('#cbList .b-row')).length >= 5 && (await p.$$('#cbList [data-award]')).length === 0 && /Month-end awards/.test(await p.textContent('#cbAwards')), await p.textContent('#cbAwards'));
   await p.click('[data-cbrange=week]'); await p.waitForTimeout(100);
   check('dashboard: week view offers a weekly MVP shout-out', await p.isVisible('#cbMvp'));
   await p.click('#cbMvp'); await p.waitForTimeout(150);

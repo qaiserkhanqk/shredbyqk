@@ -13,6 +13,7 @@ import { weekReport, dayKey } from './weekly.js';
 import { readiness } from './load.js';
 import { strength } from './signals.js';
 import * as FA from './fitnessage.js';
+import { stepGoal, trainGoal, normKey } from './evidence.js';
 
 const DAY = 864e5;
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
@@ -68,12 +69,16 @@ export function recoveryScore(S, now = Date.now()) {
 
 /** Activity: daily steps against the step goal. Needs 3 days of steps. */
 export function activityScore(S, now = Date.now()) {
-  const st = S.food?.steps || {}, keys = Array.from({ length: 7 }, (_, i) => dayKey(now - i * DAY));
-  const v = keys.map(k => +st[k]).filter(n => n > 0);
+  // One step goal for Home and the leaderboard (js/evidence.js stepGoal, 15 Dec 2026). 0 = steps are not their goal.
+  const sg = stepGoal(S);
+  if (!sg.eligible) return out(null, 'Steps are not one of your goals, so there is no Activity score.', 'Change it under your profile if that changes.');
+  const st = {}; for (const [k, n] of Object.entries(S.food?.steps || {})) { const key = normKey(k); if (key) st[key] = Math.max(st[key] || 0, +n || 0); }
+  const keys = Array.from({ length: 7 }, (_, i) => dayKey(now - i * DAY));
+  const v = keys.map(k => +st[k]).filter(n => n > 0 && n <= 100000);
   if (v.length < 3) return out(null, 'Needs 3 days of steps. In the Shred app they come in by themselves from Apple Health or Health Connect.', 'Use the Shred app on your phone, and allow it to read your steps.');
   // The check-in's step goal once set; until then 8,000 a day (around where the health benefit of steps levels off
   // for most adults, Paluch et al., Lancet Public Health 2022), not what they already walk.
-  const avg = mean(v), goal = S.food?.adapt?.stepGoal || 8000;
+  const avg = mean(v), goal = sg.goal;
   return out(avg / goal * 100, `About ${r0(avg).toLocaleString()} steps a day; goal ${goal.toLocaleString()}.`, avg >= goal ? 'Keep it up: a 10-minute walk after meals holds it there.' : `Walk ${r0((goal - avg) / 100) * 100} more steps a day: a 10–15 minute walk after lunch and dinner.`);
 }
 
@@ -82,7 +87,7 @@ export function workoutScore(S, now = Date.now()) {
   const sessions = (S.sessions || []).filter(s => !s.demo);
   const checkins = S.checkins || [];
   if (!sessions.length && !checkins.length) return out(null, 'Do your first workout in the app to see this.', 'Start today\'s workout on Today.');
-  const goal = +S.profile?.weeklyGoal || S.plan?.days?.length || 3;
+  const goal = trainGoal(S).perWeek || 3; // the plan's days first (js/evidence.js trainGoal, 15 Dec 2026)
   const days = new Set([...sessions, ...checkins].filter(s => s.at > now - 7 * DAY).map(s => dayKey(s.at))).size;
   const recent = sessions.filter(s => s.at > now - 14 * DAY && s.reps);
   const reps = recent.reduce((a, s) => a + s.reps, 0), good = recent.reduce((a, s) => a + Math.min(s.good ?? s.reps, s.reps), 0);

@@ -21,9 +21,11 @@ const full = {
   fitage: [{ at: NOW - 5 * DAY, fitnessAge: 30, age: 40 }],
   readiness: [0, 1, 2, 3, 4].map(d => ({ at: at(d, 7), sleepQ: 1, fatigue: 1, soreness: 1, stress: 1 })),
   calm: [{ at: at(2, 21) }],
+  // 15 Dec 2026: dinner moved from 19:00 to 17:00. The clock is Friday 18:00, so Friday's 19:00 dinner was in the
+  // future and no longer counts (brief §5.1: only events that have happened score).
   // 2026-11-28: food and steps count too. 5 days with 2 meals and protein met; 5 days at the step goal.
   profile: PROF,
-  food: { log: [0, 1, 2, 3, 4].flatMap(d => [{ at: at(d, 8), meal: 'Breakfast', kcal: KC * 0.4, protein: PR * 0.45, carbs: 50, fat: 20, low: 0, high: 0 }, { at: at(d, 19), meal: 'Dinner', kcal: KC * 0.6, protein: PR * 0.55, carbs: 80, fat: 30, low: 0, high: 0 }]),
+  food: { log: [0, 1, 2, 3, 4].flatMap(d => [{ at: at(d, 8), meal: 'Breakfast', kcal: KC * 0.4, protein: PR * 0.45, carbs: 50, fat: 20, low: 0, high: 0 }, { at: at(d, 17), meal: 'Dinner', kcal: KC * 0.6, protein: PR * 0.55, carbs: 80, fat: 30, low: 0, high: 0 }]),
     steps: Object.fromEntries([0, 1, 2, 3, 4].map(d => { const x = new Date(at(d)); return [`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`, 9000]; })) },
 };
 const f = weekScore(full, WS, NOW);
@@ -33,7 +35,7 @@ check('score: fair at any age: 10 years younger than your age = full fitness poi
   weekScore({ fitage: [{ at: NOW, fitnessAge: 50, age: 60 }] }, WS, NOW).parts.fitness === weekScore({ fitage: [{ at: NOW, fitnessAge: 20, age: 30 }] }, WS, NOW).parts.fitness && weekScore({ fitage: [{ at: NOW, fitnessAge: 20, age: 30 }] }, WS, NOW).parts.fitness > 0);
 check('score: Fitness Age older than you scores less', weekScore({ fitage: [{ at: NOW, fitnessAge: 45, age: 40 }] }, WS, NOW).parts.fitness === 3); // 5 years older: a quarter of the 10 points (2.5, rounded)
 check('score: a Fitness Age test over 45 days old earns nothing (retest monthly)', weekScore({ fitage: [{ at: NOW - 60 * DAY, fitnessAge: 30, age: 40 }] }, WS, NOW).parts.fitness === 0);
-check('score: training half the planned days → half the training points', weekScore({ plan: { days: [1, 3, 5, 0] }, sessions: [{ at: at(0) }, { at: at(1) }] }, WS, NOW).parts.train === Math.round(MAX.train / 2));
+check('score: training half the planned days → half the training points', weekScore({ plan: { days: [1, 3, 5, 0] }, sessions: [{ at: at(0), reps: 8 }, { at: at(1), reps: 8 }] }, WS, NOW).parts.train === Math.round(MAX.train / 2)); // 15 Dec 2026: a set needs some work in it (reps, time, distance, or a finished guided session) to count
 check('score: last week\'s sessions don\'t count this week', weekScore({ sessions: [{ at: WS - DAY }] }, WS, NOW).parts.train === 0);
 const poorSleep = weekScore({ ...full, readiness: full.readiness.map(r => ({ ...r, sleepQ: 7 })) }, WS, NOW);
 check('score: bad sleep all week → no sleep points, rest unchanged', poorSleep.parts.sleep === 0 && poorSleep.parts.train === MAX.train);
@@ -54,8 +56,10 @@ const mt = monthTotals([
 ], '2026-11', { asOf: '2026-11-23' });
 check('month: average a week from their first week, so a mid-month joiner can win', mt.map(r => `${r.client_id}${r.score}`).join() === 'late70,steady60,quit23', JSON.stringify(mt));
 const board = [{ rank: 1, name: 'Sara A.', score: 80 }, { rank: 2, name: 'Omar', score: 71 }, { rank: 3, name: 'Ali K.', score: 65, me: true }];
-check('gap: how far to the next place, in training days', gapLine(board, { perDay: 9 }) === '7 points to pass #2. One training day gets you there.', gapLine(board, { perDay: 9 }));
-check('gap: #1 sees their lead', /You're #1\. Omar is 9 points behind you/.test(gapLine([{ rank: 1, name: 'Sara', score: 80, me: true }, { rank: 2, name: 'Omar', score: 71 }])));
+// 15 Dec 2026 (brief §3): deliberate wording change. The gap is a fact, not a promise ("one training day gets you
+// there" ignored that others train too), and #1 no longer names the person behind them.
+check('gap: how far to the next place, no promise', /^6 points behind #2\.$/.test(gapLine(board)), gapLine(board));
+check('gap: #1 is told plainly', gapLine([{ rank: 1, name: 'Sara', score: 80, me: true }, { rank: 2, name: 'Omar', score: 71 }]) === "You're #1 right now.");
 check('gap: one training day is worth 30 ÷ planned days', pointsPerDay({ plan: { days: [1, 2, 3, 4, 5] } }) === 6 && pointsPerDay({}) === 8);
 // Food and steps
 const noFood = weekScore({ ...full, food: { log: [], steps: full.food.steps } }, WS, NOW);
