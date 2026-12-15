@@ -6441,20 +6441,32 @@ function drawObPlan(p) {
   const seasonNote = area === 'performance' && obAth && !obAth.phase ? ' Season not chosen: shown as pre-season. Go back to change it.' : '';
   const WELL_FIRST = { sleep: 'Tonight: a 10-minute wind-down in Mind.', stress: 'Today: a 3-minute breathing break in Mind.', focus: 'Today: a short focus session in Mind.', move: 'Today: a 10-minute easy walk.' };
   const training = h ? `Gym + running: ${h.gym} gym day${h.gym > 1 ? 's' : ''} and ${h.run} run${h.run > 1 ? 's' : ''} on ${h.active} separate days${h.doubles ? ' (doubles allowed)' : ''}.`
-    : p ? `${esc(p.name)}, ${nDays} day${nDays === 1 ? '' : 's'} a week${S.profile.minutesWanted ? `, about ${S.profile.minutesWanted} min` : ''}.${esc(seasonNote)}`
+    : p ? `${esc(p.name)}, ${nDays} day${nDays === 1 ? '' : 's'} a week.${esc(seasonNote)}`
     : area === 'rehab' ? 'Your rehab plan comes first: a few safety questions, then step-by-step exercises. Gym sessions open when rehab says you\'re ready.'
     : area === 'mental' ? 'No workout plan needed. Your plan is one small daily step.'
     : 'Choose a programme on the Training tab when you\'re ready.';
   const why = [S.profile.trainingAge && `${SD.EXPERIENCE.find(x => x[0] === S.profile.trainingAge)?.[1]} level`, S.profile.workType && `${SD.WORK.find(x => x[0] === S.profile.workType)?.[1].toLowerCase()} work`, p && S.profile.trainPlace && S.profile.trainPlace !== 'gym' ? 'home kit' : p && 'full gym', obAth && `${obAth.sport}${obAth.level ? ', ' + obAth.level : ''}`].filter(Boolean).join(' · ');
   const food = S.profile.noCalories ? 'No calorie numbers, as you asked. Meal ideas follow how you like to eat.'
-    : t ? `About ${t.kcal.toLocaleString()} kcal and ${t.protein} g protein a day (an estimate).`
+    : t ? `${t.kcal.toLocaleString()} kcal, ${t.protein} g protein daily (estimate).`
     : 'No calorie target yet: add your weight in Nutrition if you want one.';
   const first = lim ? `First: the safety check for your ${esc(lim.toLowerCase())} in Rehab, before any workout.`
     : area === 'mental' ? (WELL_FIRST[S.profile.wellbeing?.priority] || 'Today: pick one small step in Mind.')
     : area === 'rehab' ? 'First: the safety questions in Rehab.'
-    : (p || h) ? 'First: Home shows today\'s session or rest.' : 'First: look around; nothing is set up yet.';
-  const rows = [['Training', training], ...(why ? [['Why it fits', esc(why)]] : []), ...(area === 'rehab' || area === 'mental' ? [] : [['Food', food]]), ['Mind', journey.mindPlanLine(area, S.profile.sleepScore, S.profile.stressScore)], ['Next', first]];
+    : (p || h) ? obFirstSession() : 'First: look around; nothing is set up yet.';
+  // Visible: what, how much food, mind, and the first session's date and length. "Why it fits" sits behind one tap
+  // (15 Dec 2026 audit: the plan step read 98 words against the 40-word rule in tests/ease-ui.cjs).
+  const rows = [['Training', training], ...(area === 'rehab' || area === 'mental' ? [] : [['Food', food]]), ['Mind', journey.mindPlanLine(area, S.profile.sleepScore, S.profile.stressScore)], ['Next', first]];
   $('#obPlan').innerHTML = rows.map(([k, v]) => `<div class="ob-plan-row"><b>${k}</b><span>${v}</span></div>`).join('');
+  const wy = $('#obWhy'); if (wy) wy.innerHTML = why ? `<div class="ob-plan-row"><b>Why it fits</b><span>${esc(why)}</span></div>` : '';
+}
+/** "First session: Tue 16 Dec, about 45 min." from the chosen days (or "Today", or the next day in the week). */
+function obFirstSession() {
+  const days = obPreview?.hybrid ? OB_DOW.filter(d => !obPreview.hybrid.runDows.includes(d)).slice(0, obPreview.hybrid.gym).concat(obPreview.hybrid.runDows) : (obPreview?.days || []);
+  const mins = S.profile.minutesWanted ? `, about ${S.profile.minutesWanted} min` : '';
+  if (!days.length) return 'First: Home shows today\'s session or rest.';
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  for (let i = 0; i < 7; i++) { if (days.includes(d.getDay())) return `Starts ${i === 0 ? 'today' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}${mins}.`; d.setDate(d.getDate() + 1); }
+  return 'First: Home shows today\'s session or rest.';
 }
 // "I know my numbers": the program's big lifts, weight × reps. QK turns them into day-1 working weights.
 function drawObKnow(p) {

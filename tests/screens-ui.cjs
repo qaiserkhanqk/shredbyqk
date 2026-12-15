@@ -24,7 +24,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     // complete brief 13 Dec 2026 §2: nine-stage sign-up via the shared helper (route after body), stopping on the plan
     // review so a physical plan can train every day (today always has a workout).
     await walk(p, { route: area === 'mental' ? 'wellbeing' : area, gender: 'man', finish: false });
-    if (area === 'physical') for (let i = 0; i < 7 && await p.$('#obDays [data-day][aria-pressed=false]'); i++) await p.click('#obDays [data-day][aria-pressed=false]');
+    await p.evaluate(() => { const d = document.querySelector('#obMoreWrap'); if (d) d.open = true; }); /* 15 Dec 2026: days and week fold behind "Your week" */ if (area === 'physical') for (let i = 0; i < 7 && await p.$('#obDays [data-day][aria-pressed=false]'); i++) await p.click('#obDays [data-day][aria-pressed=false]');
     await p.click('#obDone'); await p.waitForTimeout(900);
     return { c, p };
   }

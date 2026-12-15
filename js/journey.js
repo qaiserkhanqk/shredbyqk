@@ -133,7 +133,7 @@ export function navIntent(text, { cycleOn = false, lang = 'en' } = {}) {
 export const AREA_PROGRAM = Object.freeze({ mental: 'coreControl', rehab: null });
 export const MIND_LINE = Object.freeze({
   mental: 'Mind first: a daily calm or brain session leads your Today screen.',
-  physical: 'Mind: 3 minutes of calm on rest days.',
+  physical: 'Mind: calm breaks on rest days.',
   rehab: 'Mind: a 3-minute calm session to help you relax and sleep.',
   performance: 'Mind: focus and reaction drills before you train, calm breathing after.',
 });

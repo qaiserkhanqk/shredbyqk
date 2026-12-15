@@ -24,7 +24,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 
   await p.goto('https://shred.local/');
   await signUp(p, { goal: 'muscle', name: 'Sara', finish: false }); /* complete brief 13 Dec 2026 §2: nine-stage sign-up via the shared helper; stops on the plan review */
-  await p.click('#obDays [data-day="1"]'); await p.click('#obDone');
+  await p.evaluate(() => { const d = document.querySelector('#obMoreWrap'); if (d) d.open = true; }); /* 15 Dec 2026: days and week fold behind "Your week" */ await p.click('#obDays [data-day="1"]'); await p.click('#obDone');
   await p.click('.tabs [data-tab=food]');
 
   check('English-only voice switch is there, off by default', await p.isVisible('#foodVoiceEnOn') && !(await p.isChecked('#foodVoiceEnOn')));
