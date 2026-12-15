@@ -119,6 +119,10 @@ export function guide(c = {}) {
   if (f.has('kidney')) notes.push('With kidney disease, creatine and magnesium are left out. Ask your kidney doctor before any supplement.');
   if (f.has('veg') || c.sex === 'female') notes.push('Iron: only with a blood test. Ask your doctor for a ferritin test if you are often tired; the app does not suggest iron without one.');
   notes.push('Supplements add to a good diet; they do not replace it, and none of these treats a condition. Buy products that are third-party tested.');
+  // QK's supplements rule (10 Dec 2026; scorecard sup-01, 16 Dec 2026): dosed suggestions only for people with no declared
+  // medicine. With a regular medicine the guide names the item and why, but the dose is the pharmacist's or doctor's call,
+  // matching fromBloods() ("declared medicine → food only, no dose").
+  if (f.has('meds')) for (const i of items) i.dose = 'No dose shown: you take a regular medicine, so your pharmacist or doctor sets it.';
   return { items, notes };
 }
 

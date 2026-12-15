@@ -34,6 +34,9 @@ check('pregnant or breastfeeding → no list at all', guide({ ...base, flags: ['
 check('under 18 → no list', guide({ ...base, age: 16 }).items.length === 0 && /adults/.test(guide({ ...base, age: 16 }).blocked));
 check('kidney disease → no creatine, no magnesium', !/creatine|magnesium/.test(ids(guide({ ...base, flags: ['kidney'] }))) && guide({ ...base, flags: ['kidney'] }).notes.some(n => /kidney doctor/.test(n)));
 check('regular medication → every item says check with your doctor or pharmacist', guide({ ...base, flags: ['meds'] }).items.every(i => /doctor or pharmacist/.test(i.caution)));
+// 16 Dec 2026 (scorecard sup-01, QK's 10 Dec rule): with a declared medicine no dose is shown.
+check('regular medication → no dose on any item, pharmacist or doctor sets it', guide({ ...base, flags: ['meds'] }).items.every(i => !/\d/.test(i.dose) && /pharmacist or doctor/.test(i.dose)));
+check('…while no declared medicine still shows the dose', guide(base).items.some(i => /\d/.test(i.dose)));
 check('iron is never suggested without a blood test', !ids(guide({ ...base, sex: 'female', flags: ['veg'] })).includes('iron') && guide({ ...base, sex: 'female' }).notes.some(n => /ferritin test/.test(n)));
 const all = JSON.stringify([g, pcos, veg]);
 check('no claim to treat, cure or heal anything', !/\b(cures?|heals?|treats? (your|pcos|the))\b/i.test(all) && /none of these treats a condition/.test(all));
