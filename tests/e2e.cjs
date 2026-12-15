@@ -37,7 +37,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   p.on('crash', () => console.log('PAGE CRASHED')); p.on('close', () => console.log('PAGE CLOSED'));
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/favicon|fonts\.g|everyayah\.com/.test(m.text() + ' ' + (m.location() && m.location().url || '')) && errs.push(m.text())); // everyayah.com: outside recitation host, can drop connections; the app falls back
   // Centre an element before tapping it, so the fixed tab bar never covers it.
-  const tap = async sel => { await p.$eval(sel, el => { for (let d = (el.tagName === 'SUMMARY' ? el.parentElement.parentElement : el)?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; el.scrollIntoView({ block: 'center' }); }); await p.click(sel); };
+  // 15 Dec 2026 (launch brief §06): Mind tiles sit under "Mental Health" or "Brain Optimisation"; pick the right choice first.
+  const tap = async sel => { await p.$eval(sel, el => { const v = el.closest('#mindMental') ? 'mental' : el.closest('#mindBrain') ? 'brain' : null; if (v) document.querySelector(`.mind-seg [data-mindview=${v}]`)?.click(); for (let d = (el.tagName === 'SUMMARY' ? el.parentElement.parentElement : el)?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; el.scrollIntoView({ block: 'center' }); }); await p.click(sel); };
   let libOpen = false;
   const wk = () => p.evaluate(() => { document.querySelector('#progLine').click(); const b = document.querySelector('#rsheetBody'); const r = { t: b.textContent, n: b.querySelectorAll('[data-pday]').length, next: b.querySelector('.hero-day.next')?.textContent || '', hn: b.querySelector('.hero-next')?.textContent || '' }; document.querySelector('#rsheetBack').click(); return r; });
   // QK's plan, its notices, the time cap and the check-in sit in the workout overview (Start on Training) since 2026-12-04.
