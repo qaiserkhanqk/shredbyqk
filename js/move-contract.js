@@ -58,6 +58,16 @@ export function setMoveFlag(name, on, storage = globalThis.localStorage) {
  */
 export const POSE_KEEP = Object.freeze({ hz: 15, maxFrames: 900 });
 const FACE_DROP = new Set([1, 2, 3, 4, 5, 6, 9, 10]);
+/**
+ * Drop stray frames kept before a pause at the start (e.g. one frame during the countdown), so a replay doesn't open
+ * on a frozen picture. Only the first few frames are looked at; later pauses are part of the set and stay.
+ */
+export function trimLeadGap(frames, gapMs = 1000, look = 3) {
+  if (!Array.isArray(frames)) return [];
+  let from = 0;
+  for (let i = 1; i < Math.min(frames.length, look); i++) if (frames[i].t - frames[i - 1].t > gapMs) from = i;
+  return from ? frames.slice(from) : frames;
+}
 export const newPoseBuffer = () => ({ frames: [], lastT: -Infinity, dropped: 0 });
 export function pushPose(buf, px, t) {
   if (!buf || !Array.isArray(px) || !Number.isFinite(t) || t - buf.lastT < 1000 / POSE_KEEP.hz) return false;

@@ -39,6 +39,7 @@ Environment: macOS 27.2.1, Node v26.12.1, unit tests need
 | 25 | Joint inspection in the set replay (rehab and workouts) behind `anatomyViewer`: "Isolate knee/hip/elbow" ghosts the rest and draws the rep counter's measured range as an arc in the joint's bending plane | done: skeleton3d 88, move-ui 53; screenshot skeleton-3d/isolated-knee.png (made-up squat) |
 | 26 | Muscles-targeted overlay behind `anatomyViewer`: BodyParts3D is-a muscles (42 per side, three detail levels, 0.8–2.3 MB, fetched only on "Show muscles"), skinned to two bones near joints; exercise → muscles from the library's own list | done: muscles3d 228, move-ui 58 (5 new), anatomy-isolation 31 |
 | 27 | Feature status for the anatomy work | docs/anatomy/feature-status.md; full unit suite, e2e, move-app, train-flow, a11y pass |
+| 28 | Rehab movement check in 3D behind `anatomyViewer` (off): "View in 3D" on the rehab check results and after a single measurement; knee bend, knee straightening and hip forward lift open isolated with the check's own number as an arc, other camera checks get the plain replay; frames in memory only, dropped when the plan opens. Walkthrough page of the 3D and plans by user (docs/anatomy/journeys) | move-screens 33, rehab-3d-ui 14 (on and off); live camera path not yet run with a person |
 
 ## Next exact command (if interrupted)
 

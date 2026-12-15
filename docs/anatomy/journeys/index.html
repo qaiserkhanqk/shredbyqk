@@ -58,12 +58,12 @@ a{color:var(--lime)}
 <p class="lede">One anatomical skeleton (237 bones, 84 muscles from BodyParts3D) drives three different screens. Below are the screens as they look today, then the plan each type of user gets, step by step, as the code builds it.</p>
 <div class="hero">
 <figure><img src="gym-muscles.png" alt="3D skeleton at the bottom of a squat, thigh and hip muscles shown in red, knee bones in lime"><figcaption><b>Gym-goer.</b> Replay after a camera set, with the muscles the squat usually works.</figcaption></figure>
-<figure><img src="rehab-knee-3d.png" alt="Ghosted skeleton in a squat with the knee bones in lime and an arc showing the knee's range"><figcaption><b>Rehab client.</b> The knee on its own, with the range the rep counter measured.</figcaption></figure>
+<figure><img src="rehab-check-3d.png" alt="Rehab check results on a phone with the 3D skeleton, the knee isolated and an arc for the measured bend"><figcaption><b>Rehab client.</b> "View in 3D" on a knee check: the knee on its own, with the bend the check measured.</figcaption></figure>
 <figure><img src="perflab-3d.png" alt="Skeleton bending forward in a squat on the coach's laptop screen, labelled Server 3D estimate"><figcaption><b>Coach, Performance Lab.</b> Replay drawn from the lab server's joint angles.</figcaption></figure>
 </div>
 <div class="status">
 <div class="off"><b>Gym: built, switched off</b><span>Appears on the set summary after any camera set. Ships off behind the anatomyViewer switch.</span></div>
-<div class="off"><b>Rehab: not on the rehab screens yet</b><span>The viewer can isolate a joint, but no rehab screen opens it. The picture above is the same viewer with a made-up movement.</span></div>
+<div class="off"><b>Rehab: built, switched off</b><span>"View in 3D" on the movement-check results and after a single measurement. Knee and hip checks open isolated, with the measured number as an arc. Same switch.</span></div>
 <div class="off"><b>Performance Lab: built, coach only</b><span>On the coach's laptop for server results. The athlete never sees it. Off behind the same switch.</span></div>
 </div>
 <p class="small" style="margin-top:18px">Every movement on this page is made-up sample data. No real person or recording was used. Nothing here has run on a phone yet.</p>
@@ -104,13 +104,13 @@ a{color:var(--lime)}
 <section class="band alt" id="rehab">
 <div class="wrap">
 <h2>Injury rehab: screened first, then gated phase by phase</h2>
-<p class="lede">The rehab plan is built from safety questions and measured tests, not from goals. The 3D knee view would sit after a filmed exercise or movement check, showing the joint and the range that was measured.</p>
+<p class="lede">The rehab plan is built from safety questions and measured tests, not from goals. After a camera check, "View in 3D" replays that check with the joint isolated and the measured number drawn as an arc. The frames stay in memory only and are dropped when the plan opens.</p>
 <div class="two">
 <div class="shots">
 <figure><img src="rehab-safety.png" alt="Phone screen asking knee warning-sign questions"><figcaption>Warning-sign questions for the knee, before anything else.</figcaption></figure>
 <figure><img src="rehab-results.png" alt="Phone screen listing which knee checks were done or skipped and why"><figcaption>Movement check results: what was checked, what wasn't, and why.</figcaption></figure>
 <figure><img src="rehab-plan.png" alt="Phone screen with See a physio before going further, starting level Gentle start, pain limit 2 out of 10, 3 sessions a week"><figcaption>The plan's start: gentle level, pain limit 2/10, 3 sessions a week, and a physio prompt.</figcaption></figure>
-<figure><img src="rehab-knee-3d.png" alt="Skeleton ghosted except the knee, with the measured range arc"><figcaption>The knee view the viewer can already draw. Not yet opened from rehab (made-up squat).</figcaption></figure>
+<figure><img src="rehab-check-3d.png" alt="Knee check in 3D inside the rehab results, knee isolated, arc to 112 degrees of bend"><figcaption>"View in 3D" on the knee-bend result: about 112° from straight, as an arc (made-up frames).</figcaption></figure>
 </div>
 <div>
 <h3>How the plan is made</h3>
@@ -174,7 +174,7 @@ A near-miss inside the measuring error says "retest", not "failed".</li>
 <div class="wrap">
 <h2>Gaps to close before showing physios</h2>
 <div class="note">
-<p><b>Rehab has no 3D yet.</b> Wiring the joint view into rehab movement checks and exercises is the next step.</p>
+<p><b>Rehab 3D covers camera checks, not exercises yet.</b> Knee bend, knee straightening and hip forward lift open isolated. Shoulder, ankle and back checks get the plain replay. The live camera path has not run with a person on a phone.</p>
 <p><b>The rehab progression guard is not connected.</b> It is built and tested, but no app screen uses it. The phase gates above are what runs today.</p>
 <p><b>Athlete correctives are only listed.</b> Lab correctives show on the Performance Lab screen but are not placed into the gym days. Changing season phase is manual, and the match-calendar week is built but unused.</p>
 <p><b>The in-app demo lifter's replay looks wrong.</b> Its one-camera points give an odd pose, so these pictures use the made-up 3D squat. A real phone test is still needed.</p>

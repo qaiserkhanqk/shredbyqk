@@ -147,13 +147,13 @@ export function mountViewer(root, frames, opts = {}) {
       // Joint inspection: isolate the set's main joint and draw the range the rep counter measured (opts.inspect).
       if (opts.inspect && INSPECT[opts.inspect.joint] && Number.isFinite(opts.inspect.lo) && Number.isFinite(opts.inspect.hi)) {
         const J0 = solve(opts.skeleton.manifest, frames[0] || { px: [] }).joints, jn = opts.inspect.joint;
-        insp = { ...opts.inspect, on: false, side: opts.inspect.side || ((J0[jn + 'L']?.[2] ?? 0) >= (J0[jn + 'R']?.[2] ?? 0) ? 'L' : 'R') };
+        insp = { ...opts.inspect, on: !!opts.inspect.startOn, side: opts.inspect.side || ((J0[jn + 'L']?.[2] ?? 0) >= (J0[jn + 'R']?.[2] ?? 0) ? 'L' : 'R') };
         const ov = doc.createElement('canvas'); ov.className = 'mv-arc'; ov.width = 720; ov.height = 960; ov.setAttribute('aria-hidden', 'true');
         root.querySelector('.mv-stage').appendChild(ov); insp.ctx = ov.getContext('2d');
-        const btn = doc.createElement('button'); btn.type = 'button'; btn.dataset.act = 'isolate'; btn.setAttribute('aria-pressed', 'false');
+        const btn = doc.createElement('button'); btn.type = 'button'; btn.dataset.act = 'isolate'; btn.setAttribute('aria-pressed', String(insp.on));
         btn.textContent = `Isolate ${INSPECT[jn].name.toLowerCase()}`; root.querySelectorAll('.mv-controls')[1].appendChild(btn);
-        const t = doc.createElement('p'); t.className = 'mv-inspect'; t.hidden = true; t.setAttribute('aria-live', 'polite');
-        t.textContent = `${INSPECT[jn].name} range this set: ${Math.round(Math.min(insp.lo, insp.hi))}° to ${Math.round(Math.max(insp.lo, insp.hi))}° (180° is straight), from the rep counter's measurements. The arc shows that range; the skeleton shows this moment.`;
+        const t = doc.createElement('p'); t.className = 'mv-inspect'; t.hidden = !insp.on; t.setAttribute('aria-live', 'polite');
+        t.textContent = opts.inspect.text || `${INSPECT[jn].name} range this set: ${Math.round(Math.min(insp.lo, insp.hi))}° to ${Math.round(Math.max(insp.lo, insp.hi))}° (180° is straight), from the rep counter's measurements. The arc shows that range; the skeleton shows this moment.`;
         root.querySelectorAll('.mv-controls')[1].after(t); insp.text = t;
       }
       // Muscle overlay (opts.muscles: the library's list, main target first). Meshes load only when switched on.
@@ -264,7 +264,7 @@ export function planPreviewCard(p, { accepted = false } = {}) {
  */
 export const rehabResultsCard = ({ checks = [], next = '', recheckOn = '' }) => `<section class="mv-card" aria-label="Your check">
   <h3 class="mv-h">What could we check?</h3>
-  <ul class="mv-list">${checks.map(c => `<li class="${c.status === 'checked' ? '' : 'mv-missing'}"><b>${esc(c.name)}${c.side ? ` (${esc(c.side)})` : ''}:</b> ${c.status === 'checked' ? esc(c.words) : `Not checked. ${esc(c.reason || '')}`}${c.retry ? ` <button type="button" data-retry="${esc(c.retry)}">Try again</button> <button type="button" data-skip="${esc(c.retry)}">Skip this check</button>` : ''}</li>`).join('')}</ul>
+  <ul class="mv-list">${checks.map(c => `<li class="${c.status === 'checked' ? '' : 'mv-missing'}"><b>${esc(c.name)}${c.side ? ` (${esc(c.side)})` : ''}:</b> ${c.status === 'checked' ? esc(c.words) : `Not checked. ${esc(c.reason || '')}`}${c.view3d ? ` <button type="button" data-view3d="${esc(c.view3d)}" aria-expanded="false">View in 3D</button><div class="mv-r3d" data-r3d="${esc(c.view3d)}" hidden></div>` : ''}${c.retry ? ` <button type="button" data-retry="${esc(c.retry)}">Try again</button> <button type="button" data-skip="${esc(c.retry)}">Skip this check</button>` : ''}</li>`).join('')}</ul>
   <h3 class="mv-h">What's my next step?</h3><p>${esc(next)}</p>
   <h3 class="mv-h">When do I check again?</h3><p>${esc(recheckOn)}</p>
 </section>`;
@@ -274,17 +274,35 @@ export const rehabResultsCard = ({ checks = [], next = '', recheckOn = '' }) => 
  * names: { testId: display name }. A skipped test is "Not checked" with its reason and Try again; a measured one shows
  * the finding written for it (or "Recorded. This is your starting point."). Nothing is invented for a missing test.
  */
-export function rehabResultsData({ results = [], findings = [], names = {}, now = Date.now(), recheckDays = 7 } = {}) {
+export function rehabResultsData({ results = [], findings = [], names = {}, now = Date.now(), recheckDays = 7, has3d = [] } = {}) {
   const sideW = s => (s === 'L' ? 'left' : s === 'R' ? 'right' : '');
   const checks = results.map(r => {
     const name = names[r.test] || r.test, side = sideW(r.side);
     if (r.skipped) return { name, side, status: 'not-checked', reason: r.reason === 'pain' ? 'Too painful to do today.' : 'You couldn’t get into position.', retry: `${r.test}|${r.side || ''}` };
     const f = findings.find(x => x.test === r.test && !x.skipped && (x.side ? x.side === r.side : true));
-    return { name, side, status: 'checked', words: f?.text || 'Recorded. This is your starting point.' };
+    const key = `${r.test}|${r.side || ''}`;
+    return { name, side, status: 'checked', words: f?.text || 'Recorded. This is your starting point.', ...(has3d.includes(key) ? { view3d: key } : {}) };
   });
   const missed = checks.some(c => c.status !== 'checked');
   const when = new Date(now + recheckDays * 864e5).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   return { checks, next: missed ? 'Your plan is next. It starts gently where we could not check.' : 'Your plan is next, set from these checks.', recheckOn: `${when}, at your weekly check-in.` };
+}
+
+/**
+ * The joint to isolate in the 3D replay of one rehab camera check, and the words under it. Draws the number the
+ * check already measured (rec.value, from js/rom.js); it measures nothing itself. Angles here are the joint's own
+ * angle, 180° = straight, which is what the arc uses. null for checks the 3D view can't isolate (shoulder, ankle,
+ * trunk, counts): those still get the plain replay.
+ */
+export function romInspect(test, rec) {
+  const v = Number(rec?.value), side = rec?.side === 'L' || rec?.side === 'R' ? rec.side : undefined;
+  if (!Number.isFinite(v) || v < 0 || v > 180) return null;
+  const tail = ' Camera angles are estimates, not clinical measurements. The skeleton shows this moment.';
+  const at = (joint, text) => ({ joint, side, lo: 180 - v, hi: 180, startOn: true, text: text + tail });
+  if (test === 'kneeFlexion') return at('knee', `Knee bend this check: about ${Math.round(v)}° from straight. The arc runs from straight to that bend.`);
+  if (test === 'kneeExtension') return at('knee', `Knee straightening this check: about ${Math.round(v)}° short of straight. The arc shows the gap to straight.`);
+  if (test === 'hipFlexion') return at('hip', `Hip forward lift this check: about ${Math.round(v)}° from the trunk line. The arc runs from standing straight to that lift.`);
+  return null;
 }
 
 /**
