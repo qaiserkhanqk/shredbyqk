@@ -1,0 +1,176 @@
+// The shared movement contract (QK movement brief, 15 Dec 2026, section 1): one engine, separate layers.
+//
+//   raw evidence (camera frames, sensor samples)  →  observations (each joint: visible / low / missing / inferred / manual)
+//   →  measurements (a metric is either measured or withheld, one at a time)  →  presentation (avatar, replay, words)
+//
+// Rules this file enforces, so every screen gets them for free:
+//  • Missing is not zero. A metric that could not be measured is { status: 'withheld', value: null, reason }.
+//  • A model's visibility score is a tracking-quality signal, NOT a measure of anatomical accuracy: it can only stop a
+//    measurement, never certify one. A visible skeleton alone never authorises a measurement: the view, the joints the
+//    metric needs and the sampling rate must all be right too.
+//  • One unsupported metric is withheld on its own; the others stay available.
+//  • Frames the app interpolated for display (frame.interpolated) are never counted or measured.
+//  • Mirroring (selfie camera) and phone rotation never change which side of the body a number belongs to.
+//  • Rates are recorded separately: acquisition (camera), inference (pose model), measurement, rendering, playback.
+//  • When the tracked person cannot be followed with confidence (another person enters, a jump in position or size),
+//    the app stops counting until it re-acquires the same person: no silent switch, no phantom reps.
+//
+// Pure: no DOM, storage or clock reads. Every number below is our judgement [J] unless marked otherwise; none of them
+// describes measurement error. Tested by tests/move-contract.test.mjs (scenarios Q01, Q02).
+
+export const CONTRACT_VERSION = 'move-contract-1';
+
+/** Feature switches for the movement brief. Pure logic is always available to tests; screens use it only when on. */
+export const MOVEMENT_FLAGS = Object.freeze({
+  setReview: false, //   the short "10 reps completed, I could check 8" line in the rest timer
+  cueCoach: false, //    one-cue-at-a-time coaching with effectiveness tracking
+  planLedger: false, //  versioned between-set plan proposals (Accept / Keep original / Edit / Undo)
+  anatomyViewer: false, // the skeletal avatar (rig contract only; no licensed anatomical asset yet)
+  rehabGuard: false, //  rehab comparison and progression guard
+  sportPriority: false, // Performance Lab Develop / Maintain / Monitor / Deprioritize
+  pairCapture: false, // two-phone assessment lifecycle, sync checks and approval workflow
+  // The set summary's "Reps left in the tank" row guessed reps in reserve from how much the reps slowed. The brief
+  // treats velocity-loss thresholds as research-only until checked for each exercise, so the row is off (15 Dec 2026).
+  videoRir: false,
+});
+
+/** Observation states for one joint in one frame. */
+export const OBS = Object.freeze({ VISIBLE: 'visible', LOW: 'low', MISSING: 'missing', INFERRED: 'inferred', MANUAL: 'manual' });
+export const VIS_OK = 0.5; //  [J] tracking-quality gate, not an accuracy level
+export const VIS_LOW = 0.3; // [J]
+
+/** One landmark → its observation state. Inferred (gap-filled or guessed) points are never treated as seen. */
+export function observe(p) {
+  if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return OBS.MISSING;
+  if (p.manual) return OBS.MANUAL;
+  if (p.inferred) return OBS.INFERRED;
+  const v = Number.isFinite(p.v) ? p.v : Number.isFinite(p.visibility) ? p.visibility : 0;
+  return v >= VIS_OK ? OBS.VISIBLE : v >= VIS_LOW ? OBS.LOW : OBS.MISSING;
+}
+
+// MediaPipe BlazePose ids (as js/angles.js LM). Left ids are the person's left as the model reports it.
+const SIDE_IDS = { L: { sh: 11, el: 13, wr: 15, hip: 23, kn: 25, an: 27 }, R: { sh: 12, el: 14, wr: 16, hip: 24, kn: 26, an: 28 } };
+const PAIRS = [[1, 4], [2, 5], [3, 6], [7, 8], [9, 10], [11, 12], [13, 14], [15, 16], [17, 18], [19, 20], [21, 22], [23, 24], [25, 26], [27, 28], [29, 30], [31, 32]];
+
+/**
+ * Bring a frame to one canonical form before anything is measured: undo a mirrored image (the pose model then
+ * labels the person's left as right) and undo a phone rotation (0/90/180/270 degrees clockwise). Angles and sides
+ * measured afterwards do not depend on how the phone was held.
+ */
+export function canonical(px, { mirrored = false, rotation = 0 } = {}) {
+  let pts = px.map(p => (p ? { ...p } : p));
+  const r = ((rotation % 360) + 360) % 360;
+  if (r) pts = pts.map(p => (p ? rotate(p, r) : p));
+  if (mirrored) {
+    pts = pts.map(p => (p ? { ...p, x: -p.x } : p));
+    for (const [a, b] of PAIRS) if (a < pts.length && b < pts.length) [pts[a], pts[b]] = [pts[b], pts[a]];
+  }
+  return pts;
+}
+// Undo a clockwise screen rotation (works on any units: only angles and relative positions matter afterwards).
+const rotate = (p, r) => (r === 90 ? { ...p, x: p.y, y: -p.x } : r === 180 ? { ...p, x: -p.x, y: -p.y } : r === 270 ? { ...p, x: -p.y, y: p.x } : p);
+
+const ang = (a, b, c) => {
+  const ux = a.x - b.x, uy = a.y - b.y, vx = c.x - b.x, vy = c.y - b.y, m = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+  return m ? Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / m))) * 180 / Math.PI : NaN;
+};
+
+/**
+ * What each metric needs before it may be measured. view: the camera views it is supported from; joints: the
+ * landmarks that must be seen (not inferred) in at least minSeen of the frames; minHz: the slowest usable inference
+ * rate. Timing metrics (tempo, rep duration) need only the moving joint, from any view.
+ */
+export const METRICS = Object.freeze({
+  kneeBend: { name: 'knee bend', units: 'deg', view: ['side'], joints: ['hip', 'kn', 'an'], minSeen: 0.8, minHz: 10, fallback: 'Film from the side to check knee bend, or log the set by hand.' }, // [J]
+  elbowBend: { name: 'elbow bend', units: 'deg', view: ['side', 'front'], joints: ['sh', 'el', 'wr'], minSeen: 0.8, minHz: 10, fallback: 'Keep your arm in view to check elbow bend.' }, // [J]
+  repTempo: { name: 'rep timing', units: 's', view: ['side', 'front', 'back'], joints: ['kn'], minSeen: 0.6, minHz: 10, fallback: 'Timing needs the moving joint in view.' }, // [J]
+});
+
+/**
+ * May this metric be measured from these frames? Returns { status:'ok'|'withheld', reason, seen }. The visibility
+ * score only ever withholds; passing this gate says the evidence is sufficient to try, not that the number is right.
+ */
+export function gateMetric(key, { view, frames = [], hz, side = 'L' } = {}) {
+  const m = METRICS[key];
+  if (!m) return { status: 'withheld', reason: 'This measurement is not supported.', seen: 0 };
+  if (!m.view.includes(view)) return { status: 'withheld', reason: m.fallback, seen: 0 };
+  if (!(hz >= m.minHz)) return { status: 'withheld', reason: 'The video was too slow or jerky to measure this.', seen: 0 };
+  const ids = (m.joints).map(j => SIDE_IDS[side][j]);
+  const usable = frames.filter(f => !f.interpolated);
+  const seen = usable.length ? usable.filter(f => ids.every(i => observe(f.px?.[i]) === OBS.VISIBLE)).length / usable.length : 0;
+  if (seen < m.minSeen) return { status: 'withheld', reason: m.fallback, seen };
+  return { status: 'ok', reason: null, seen };
+}
+
+/** A versioned identity for every assessment (account or club scope, mode, protocol, view, side, rates, provider). */
+export function makeAssessment(o = {}) {
+  const need = ['scope', 'mode', 'exercise', 'view', 'provider', 'modelRevision', 'capturedAt'];
+  const missing = need.filter(k => o[k] == null);
+  if (missing.length) return { ok: false, missing };
+  const a = {
+    v: CONTRACT_VERSION, scope: o.scope, mode: o.mode, protocol: o.protocol || null, exercise: o.exercise, variant: o.variant || null,
+    view: o.view, side: o.side || null, units: o.units || 'deg', calibration: o.calibration || null,
+    capturedAt: o.capturedAt, nativeTimestamps: !!o.nativeTimestamps, provider: o.provider, modelRevision: o.modelRevision,
+    rates: rates(o.rates),
+  };
+  a.id = `${a.scope}:${a.mode}:${a.exercise}:${a.view}:${a.capturedAt}`;
+  return { ok: true, assessment: Object.freeze(a) };
+}
+/** The five rates, kept apart. Unknown stays null: a display rate never stands in for a measurement rate. */
+export const rates = (r = {}) => Object.freeze({ acquisitionHz: r.acquisitionHz ?? null, inferenceHz: r.inferenceHz ?? null, measurementHz: r.measurementHz ?? null, renderHz: r.renderHz ?? null, playbackRate: r.playbackRate ?? 1 });
+
+/**
+ * Follow ONE person through a set. frames[i].people = [{ cx, cy, size }] (centre and torso size, same units as the
+ * frame width w). The tracked person is the one nearest the last confident position; the frame is marked lost when
+ * nobody is near enough, and uncertain when two people are about equally near or the nearest jumped. Counting
+ * resumes only after `settle` confident frames of the same person.
+ */
+export const TRACK = { jump: 0.25, sizeJump: 0.35, tie: 0.08, settle: 5 }; // [J] fractions of the frame width
+export function trackIdentity(frames, { w = 1 } = {}) {
+  let last = null, good = 0;
+  return frames.map(f => {
+    const ppl = f.people || [];
+    if (!ppl.length) { good = 0; return 'lost'; }
+    if (!last) { last = ppl[0]; good = 1; return ppl.length > 1 ? 'uncertain' : 'settling'; }
+    const d = ppl.map(p => Math.hypot(p.cx - last.cx, p.cy - last.cy) / w).map((x, i) => ({ x, p: ppl[i] })).sort((a, b) => a.x - b.x);
+    const best = d[0], tie = d[1] && d[1].x - best.x < TRACK.tie;
+    const sizeJump = Math.abs(best.p.size - last.size) / (last.size || 1) > TRACK.sizeJump;
+    if (best.x > TRACK.jump || sizeJump || tie) { good = 0; return 'uncertain'; } // keep `last`: never adopt the stranger
+    last = best.p; good++;
+    return good >= TRACK.settle ? 'tracked' : 'settling';
+  });
+}
+
+/**
+ * Reps of one joint from canonical frames. A rep counts only when every frame from its start to its end was
+ * really measured (not interpolated), the person was 'tracked' throughout, and it began after the set started
+ * (`readyAt`: setup movement is never counted). Reps the tracker could not follow are 'attempted', not completed.
+ * opts: { joint: 'knee'|'elbow', side: 'L'|'R', readyAt (ms), down/up thresholds in degrees }.
+ */
+export function measureReps(frames, { joint = 'knee', side = 'L', readyAt = -Infinity, down = 110, up = 150, identity = null, mirrored = false, rotation = 0 } = {}) { // [J] thresholds
+  const ids = SIDE_IDS[side], [a, b, c] = joint === 'knee' ? [ids.hip, ids.kn, ids.an] : [ids.sh, ids.el, ids.wr];
+  const states = identity || frames.map(() => 'tracked');
+  const reps = []; let cur = null, phase = 'up', attempted = 0;
+  frames.forEach((f, i) => {
+    if (f.interpolated) return; // display frames are never data
+    const p = canonical(f.px || [], { mirrored: f.mirrored ?? mirrored, rotation: f.rotation ?? rotation });
+    const seen = [a, b, c].every(k => observe(p[k]) === OBS.VISIBLE);
+    const v = seen ? ang(p[a], p[b], p[c]) : NaN;
+    const okFrame = seen && states[i] === 'tracked' && f.t >= readyAt;
+    if (phase === 'up' && v < down) { phase = 'down'; cur = { start: f.t, min: v, clean: okFrame }; }
+    else if (phase === 'down') {
+      if (cur) { if (Number.isFinite(v)) cur.min = Math.min(cur.min, v); if (!okFrame) cur.clean = false; }
+      if (v > up) { phase = 'up'; if (cur) { if (cur.start >= readyAt) { attempted++; if (cur.clean) reps.push({ start: cur.start, end: f.t, minAngle: Math.round(cur.min), side }); } } cur = null; }
+    }
+  });
+  return { side, attempted, completed: reps.length, reps };
+}
+
+/**
+ * The counts for a set, kept apart (brief section 2): attempted (movement looked like a rep), completed (counted),
+ * assessed (form could be checked), manual (the person corrected the count). Unassessed is never "poor".
+ */
+export function setCounts({ attempted = 0, completed = 0, assessed = 0, manual = null } = {}) {
+  const done = manual ?? completed;
+  return { attempted: Math.max(attempted, completed), completed, assessed: Math.min(assessed, completed), manual, final: done, unassessed: Math.max(0, Math.min(done, completed) - Math.min(assessed, completed)) };
+}

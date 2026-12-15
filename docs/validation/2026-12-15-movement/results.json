@@ -1,0 +1,21 @@
+{
+  "brief": "QK-Master-Claude-Code-Movement.md (15 Dec 2026)",
+  "branch": "claude/movement-brief-39ef33",
+  "base": "b5c889b7ee94e6b1fd7b83b3da0127313ec9bba0",
+  "remoteIntegrate": "42afdc7540aaa9c00c94d7b10be3944905e07d31",
+  "cache": "shred-qk-v258",
+  "environment": { "node": "v26.12.1", "macos": "27.2.1", "timezone": "Asia/Dubai", "devices": [], "gpu": null },
+  "dataProvenance": "synthetic fixtures only; no participant data",
+  "newTests": {
+    "tests/move-contract.test.mjs": { "checks": 26, "scenarios": ["Q01", "Q02"], "status": "tested with fixtures" },
+    "tests/set-coach.test.mjs": { "checks": 51, "scenarios": ["Q04", "Q05", "Q06"], "status": "tested with fixtures" },
+    "tests/q03-gait.test.mjs": { "checks": 10, "scenarios": ["Q03"], "status": "tested with fixtures", "note": "failed on b5c889b, fixed in js/gait.js" },
+    "tests/anatomy-rig.test.mjs": { "checks": 19, "scenarios": [], "status": "tested with fixtures" },
+    "tests/rehab-guard.test.mjs": { "checks": 645, "scenarios": ["R01", "R02", "R03", "R04", "R05"], "status": "tested with fixtures" },
+    "tests/sport-priority.test.mjs": { "checks": 737, "scenarios": ["P04", "P05", "P06"], "status": "tested with fixtures" },
+    "tests/perflab-pairing.test.mjs": { "checks": 97, "scenarios": ["P01", "P02", "P03", "P07", "P08", "P09", "P10"], "status": "tested with fixtures" }
+  },
+  "notRun": ["X01", "X02", "device benchmarks", "native build", "server paired-input", "GPU timing", "physical validation"],
+  "flags": { "setReview": false, "cueCoach": false, "planLedger": false, "anatomyViewer": false, "rehabGuard": false, "sportPriority": false, "pairCapture": false, "videoRir": false },
+  "clinicalRules": { "registered": 579, "signedOffInCode": 0 }
+}

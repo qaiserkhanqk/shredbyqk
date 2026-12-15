@@ -1,7 +1,7 @@
 // Offline support: the app shell and the default model are cached at install, so the app opens with no
 // signal at the gym. App code (HTML, JS, CSS) is network-first: online, every deploy reaches the phone on
 // its next open; offline, the cached copy is used. Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v257';
+const CACHE = 'shred-qk-v258';
 const SHELL = [
   './',
   'index.html',
@@ -211,6 +211,15 @@ const SHELL = [
   'js/owner.js',
   'js/signup-draft.js',
   'js/plan-change.js',
+  'js/anatomy-rig.js',
+  'js/capture-timing.js',
+  'js/inspect-turn.js',
+  'js/move-contract.js',
+  'js/pair-session.js',
+  'js/plan-ledger.js',
+  'js/rehab-guard.js',
+  'js/set-coach.js',
+  'js/sport-priority.js',
   'js/score-preview.js',
   'js/bloods-signup.js',
   'js/pdftext.js',
