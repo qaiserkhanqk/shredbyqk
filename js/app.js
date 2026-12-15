@@ -76,7 +76,7 @@ const listClipIds = async (...a) => (await studioMod()).listClipIds(...a), start
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
 import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
 import { HipThrustDemo, SquatDemo, BenchDemo, WalkDemo, BodyMapDemo, BODYMAP_SECS, BODYMAP_DEMO_STEPS, DEMO_W, DEMO_H } from './demo.js';
-import { analyseBodyMap, personalFor, explainBodyMap, fitLines, bmParts, mergeBodyMap, BM_PARTS } from './bodymap.js';
+import { analyseBodyMap, personalFor, explainBodyMap, fitLines, bmParts, mergeBodyMap, BM_PARTS, TAPE, checkTape, withTape, cameraBody } from './bodymap.js';
 import { BodyMapCoach } from './bmcoach.js';
 import { BodyMapClock } from './bmclock.js';
 import { sportIntent, sportReply, isGreeting, athleteNoSport, rehabTalk, greetReply, athleteReply, rehabReply } from './pa.js';
@@ -225,6 +225,8 @@ import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
 import { formScore, repsLine, setTally, cleanLabel, SetPraise } from './formscore.js';
+import { moveFlag, newPoseBuffer, pushPose } from './move-contract.js';
+import { setReview } from './set-coach.js';
 import * as TM from './trainmode.js'; // the one programme Training shows (QK 2026-12-11)
 import { wireDeepKeySetting } from './deep-config.js';
 import { initBarrier, renderBarrier } from './barrier-ui.js'; // "What got in the way?" after missed sessions (launch brief §09)
@@ -1278,6 +1280,8 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   const rx = mode === 'form' && !auto ? curRx : null;
   live = { rx, mode, source, opts, gates: [], timeScale: 1, frames: [], t0: null, lost: 0, wrong: 0, setupFrames: 0, demo: null, done: false, steps: 0, mPerPx: null, standFrames: [], times: [],
     auto, det: auto ? new ExerciseDetector() : null, buf: [], sets: [], lastRepT: 0 };
+  // Movement brief replay (anatomyViewer switch, off): the set's skeleton points, memory only (js/move-contract.js pushPose).
+  dropSetPose(); live.pose = mode === 'form' && !auto && moveFlag('anatomyViewer') ? newPoseBuffer() : null;
   // The frame clock starts again for every recording. Before, a camera session left it at a large performance.now()
   // value, so every frame of the next uploaded video looked "old" and was skipped ("Recording is too short").
   lastTs = -1;
@@ -1557,6 +1561,7 @@ function formFrame(px, ctx, t) {
   }
   // Side-on, measured on the rep engine's locked side, so the smoothed angles don't jump to the far side's.
   const raw = ex.metrics(px, engine.view, engine.lockedSide?.()), m = { ...raw };
+  if (live.pose && !live.replaying) pushPose(live.pose, px, t);
   for (const k of ['knee', 'hip', 'elbow', 'torsoLean', 'heelLift', 'shY', 'hipY', 'spineBend', 'leanBack', 'shoulder']) if (raw[k] != null) m[k] = smooth.push(k, raw[k], t);
   // Per-joint gate: if a joint this exercise is judged on is hidden or blurry, count the rep but don't judge it.
   const vis = jointVisibility(px, ex.primary, engine.view);
@@ -1865,6 +1870,17 @@ function endSet() {
   $('#sReps').textContent = hold ? `${reps} s` : reps; $('#sClean').textContent = hold ? `${good} s in good position` : cleanLabel(tl);
   $('#sCompare').textContent = !reps ? 'No reps counted. Check the camera angle in the setup tips.' : prevScore == null ? 'First set logged. Next time you\'ll see your progress here.' : score > prevScore ? `Up from ${prevScore}% last time.` : `Last time: ${prevScore}%.`;
   if (live?.sets?.length) $('#sCompare').textContent += ` Also saved this session: ${live.sets.join(', ')} reps.`;
+  // The set's skeleton replay (anatomyViewer, off). The frames stay in memory and are dropped when the summary closes.
+  // Joint inspection in the replay: the main joint's range over the judged reps, as the rep counter measured it.
+  const ends = roms.slice(0, tl.judged).flatMap(r => [r.top, r.bottom]).filter(Number.isFinite);
+  const inspect = ends.length >= 2 && ex.primary ? { joint: ex.primary, lo: Math.min(...ends), hi: Math.max(...ends) } : null;
+  setPose = !hold && live?.pose?.frames.length >= 2 ? { frames: live.pose.frames, view: engine?.view === 'front' ? 'front' : 'side', inspect, muscles: LIB[exKey]?.muscles || null, reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })) } : null;
+  if (live) live.pose = null;
+  try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
+  $('#sReplayBox').hidden = !setPose; $('#sReplayBtn').hidden = false; $('#sReplay').innerHTML = ''; $('#sReplay').hidden = true;
+  // Movement brief (15 Dec 2026), behind the setReview switch (ships off; moveFlag reads a per-device owner override): one short line, e.g. "10 reps completed. I could
+  // check 8. Your last two were shallower." Range here is the rep engine's own range per rep (bigger = deeper).
+  if (moveFlag('setReview') && !hold && reps) $('#sCompare').textContent = setReview({ completed: tl.reps, reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })), deeperIsLower: false }).text;
   const L = 2 * Math.PI * 50;
   $('#scoreRing').innerHTML = `<circle cx="60" cy="60" r="50" fill="none" style="stroke:var(--surface-2)" stroke-width="11"/><circle cx="60" cy="60" r="50" fill="none" stroke="url(#zoneStroke)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L * (1 - score / 100)}" transform="rotate(-90 60 60)"/><text x="60" y="64" text-anchor="middle" style="fill:var(--text)" font-family="Archivo, sans-serif" font-weight="800" font-size="26">${!hold && reps && tl.score == null ? '–' : score + '%'}</text><text x="60" y="81" text-anchor="middle" style="fill:var(--muted)" font-family="Figtree, sans-serif" font-size="10">form score</text>`;
   $('#scoreRing').setAttribute('aria-label', !hold && reps && tl.score == null ? 'Form score: not judged' : `Form score ${score} percent`);
@@ -1881,7 +1897,7 @@ function endSet() {
   $('#romNote').textContent = roms.length ? (rs.partial ? `${rs.partial} rep${rs.partial > 1 ? 's were' : ' was'} short of your full range (under 85% of your best ${Math.round(rs.best)}°).` : `Every rep hit full range. Best ${Math.round(rs.best)}°.`) : 'No reps yet.';
   const driftTxt = ['squat', 'rdl'].includes(ex.patternKey) ? `<span>Bar / hip path drift</span><span class="${drift > .25 ? 'hot' : 'ok'}">${Math.round(drift * 100)}% of torso</span>` : '';
   $('#sTable').innerHTML = `<span>Lowering time</span><span>${avg('ecc')} s</span><span>Lifting time</span><span>${avg('con')} s</span>
-    <span>Slowing down by the end</span><span class="${vl >= .3 ? 'hot' : ''}">${Math.round(vl * 100)}%</span><span>Reps left in the tank</span><span>${tempo.length >= 3 ? estimateRIR(vl) : '–'}</span>${driftTxt}`;
+    <span>Slowing down by the end</span><span class="${vl >= .3 ? 'hot' : ''}">${Math.round(vl * 100)}%</span>${moveFlag('videoRir') ? `<span>Reps left in the tank</span><span>${tempo.length >= 3 ? estimateRIR(vl) : '–'}</span>` : ''}${driftTxt}`;
   try { renderLiftFix(ex, reps, tally, drift); } catch (e) { console.warn('lift fix', e); }
   renderVBT(ex, reps);
   renderSetReward({ reps, good, hold, demo: live?.source === 'demo' });
@@ -1933,6 +1949,26 @@ function endSet() {
   live = null;
 }
 
+// The last set's skeleton frames for "Watch replay" (memory only; dropped with the set summary).
+let setPose = null, setPoseViewer = null;
+function dropSetPose() {
+  setPose = null; try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
+  const b = document.getElementById('sReplayBox'); if (b) { b.hidden = true; document.getElementById('sReplay').innerHTML = ''; }
+}
+async function openSetReplay() {
+  if (!setPose) return;
+  const ui = await import('./move-ui.js'), box = $('#sReplay');
+  box.hidden = false;
+  // The anatomical 3D skeleton (local files, about 4.7 MB, kept offline after first use); the 2D drawing if it can't load.
+  let skeleton = null;
+  try { skeleton = await (await import('./skeleton3d.js')).loadSkeleton(); } catch { skeleton = null; }
+  if (!setPose) return; // the summary was left while the bones loaded
+  let bodyScale = null; // the scan's (or tape's) proportions draw the bones; display only, never a measurement
+  if (skeleton) try { bodyScale = (await import('./skeleton3d.js')).scaleFromBody(skeleton.manifest, S.profile?.body?.ok ? S.profile.body : null); } catch { bodyScale = null; }
+  if (!setPose) return;
+  if (!setPoseViewer) setPoseViewer = ui.mountViewer(box, setPose.frames, { recordedView: setPose.view, skeleton, bodyScale, inspect: setPose.inspect, muscles: setPose.muscles, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  $('#sReplayBtn').hidden = true;
+}
 function stopLive() {
   cancelAnimationFrame(raf);
   arEnd(live);
@@ -2041,14 +2077,15 @@ $('#doneBtn').onclick = () => {
   // Set done never leaves training (QK, 2026-12-09: "ticking done set takes me to Home"): back to the open workout,
   // else the Training screen underneath.
   const back = wl && !wl.done && wl.day === todayKey() && (camFromWork || $('#workout').classList.contains('on')); camFromWork = false;
-  stopRest(); $('#summary').hidden = true;
+  stopRest(); dropSetPose(); $('#summary').hidden = true;
   // 14 Dec 2026 (QK): the list opened at the top after a form check; it now comes back to the exercise he is on.
   if (back) { tab('workout'); renderWorkLog(); return wlFocus(exKey); }
   flow = null; keepAwake(false);
   const under = $('.screen.on')?.id; tab(under && under !== 'workout' && hubOf(under) === 'train' ? under : 'train'); renderToday();
 };
 // After a camera set the phone is already placed, so the next set starts straight away.
-$('#nextSet').onclick = () => { if (flow) return nextInFlow(); stopRest(); $('#summary').hidden = true; if (lastSource === 'camera' && curEx()) startLive({ mode: 'form', source: 'camera' }); else openSetup(exKey); };
+$('#sReplayBtn').onclick = () => openSetReplay().catch(e => toast('Replay could not open: ' + e.message));
+$('#nextSet').onclick = () => { if (flow) return nextInFlow(); stopRest(); dropSetPose(); $('#summary').hidden = true; if (lastSource === 'camera' && curEx()) startLive({ mode: 'form', source: 'camera' }); else openSetup(exKey); };
 // Fix a miscount. The form score then leaves this set out, because the camera didn't see the added reps.
 function fixReps(d) {
   if (!lastSet) return;
@@ -2085,7 +2122,7 @@ $('#restBtn').onclick = () => {
 function startGuided() {
   const item = LIB[exKey], mode = coachOf(item), dose = sessionCap.withDose(item, (dayItems() || []).find(x => x[0] === exKey)); // today's minutes or rounds, as the intro line says
   const target = mode === 'hold' ? item.hold || 10 : mode === 'timer' ? (dose.mins || 20) * 60 : mode === 'intervals' ? dose.rounds : mode === 'stopwatch' ? 0 : item.reps || 10;
-  $('#setup').hidden = true; $('#summary').hidden = true; $('#live').hidden = false;
+  $('#setup').hidden = true; dropSetPose(); $('#summary').hidden = true; $('#live').hidden = false;
   live = { mode: 'guided', coach: mode, source: 'voice', done: false, reps: 0, secs: 0, timers: [], target };
   $('#formMeters').hidden = true; $('#gaitMeters').hidden = true; $('#repBig').hidden = false; $('#cueHint').hidden = true; $('#detectChip').hidden = true;
   $('#flipCam').hidden = true; $('#readout').innerHTML = ''; $('#status').textContent = ''; $('#recBadge').hidden = true;
@@ -2296,7 +2333,8 @@ function finishBodyMap(frames, demo, why = null) {
       ${part ? `<p class="small" style="margin:0"><b>Measured:</b> ${esc(part.done.map(k => BM_PARTS[k]).join(', '))}.<br><b>Still to do:</b> ${esc(part.missing.map(k => BM_PARTS[k]).join(', '))}.</p><p class="muted small" style="margin:0">${prev?.ok ? 'Your earlier complete map stays in use until a new one finishes.' : 'Exercises use the standard limits until the map is finished.'}</p>` : ''}
       <div class="btn-row"><button class="ghost" type="button" data-bm="close">Not now</button><button class="cta" type="button" data-bm="again">${part ? 'Finish the map' : 'Try again'}</button></div>`);
   }
-  const b = demo ? b0 : mergeBodyMap(b0, prev);
+  let b = demo ? b0 : mergeBodyMap(cameraBody(b0), cameraBody(prev));
+  if (!demo && S.profile.tape && moveFlag('bodyTape')) b = withTape(b, S.profile.tape); // a saved tape keeps setting the proportions
   b.demo = demo || undefined;
   if (why) b.stopped = why;
   if (!demo) { S.profile.body = b; delete S.profile.bodyPartial; try { BS.recordScan(S, b, LIB); } catch (e) { console.warn('bioscan', e); } persist(); renderBodyMapTile(); try { wlUI.update(); bsUI.render(); } catch (e) { console.warn('weak links', e); } }
@@ -2323,9 +2361,30 @@ function showBodyMap(b) {
     ${find.map(f => `<div class="bm-find ${f.fix ? 'fix' : ''}"><b>${esc(f.title)}</b><span class="muted small">${esc(f.detail)}</span></div>`).join('')}
     ${(() => { const m = bmParts(b).missing, k = b.kept || []; return (m.length || k.length) ? `<p class="muted small" style="margin:0">${k.length ? `Kept from your last map: ${esc(k.map(x => BM_PARTS[x]).join(', '))}. ` : ''}${m.length ? `Not measured in this map: ${esc(m.map(x => BM_PARTS[x]).join(', '))}. Re-map to add ${m.length > 1 ? 'them' : 'it'}.` : ''}</p>` : ''; })()}
     <p class="muted small" style="margin:0">Re-map every few weeks: as your mobility improves, QK raises the bar with you.</p>
+    ${!b.demo && moveFlag('bodyTape') ? `<button class="ghost" type="button" data-bm="tape">${b.ratioSource === 'tape' ? 'Edit tape measurements' : 'Add tape measurements (more exact)'}</button>` : ''}
     <div class="btn-row"><button class="ghost" type="button" data-bm="again">${b.demo ? 'Map my body' : 'Re-map'}</button><button class="cta" type="button" data-bm="close">Done</button></div>`);
 }
-$('#rsheetBody').addEventListener('click', e => { const b = e.target.closest('[data-bm]'); if (!b) return; const a = b.dataset.bm; if (a === 'again') showBodyMapIntro(); else if (a === 'start') startBodyMap(); else if (a === 'demo') startBodyMap(true); else closeSheet(); });
+// Tape measurements (behind the bodyTape switch): typed in cm, checked, and saved beside the scan. Only the proportions
+// change (thigh : torso, shin : thigh, arm : torso); every range of motion stays as the camera measured it.
+function showBodyTape(issues = []) {
+  const t = S.profile.tape || {};
+  openSheet(`<div><span class="eyebrow">Your Biomechanics Scan</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Tape measurements</h2></div>
+    <p class="muted small" style="margin:0">Stand tall. A friend can help. Measure in centimetres between the bony points below. Thigh and torso are needed; the rest are optional.</p>
+    ${issues.length ? `<p class="small" role="alert" style="margin:0"><b>Check:</b> ${esc(issues.join('; '))}</p>` : ''}
+    <form id="bmTapeForm" novalidate class="stack" style="gap:10px">
+      ${Object.entries(TAPE).map(([k, f]) => `<label class="stack" style="gap:2px"><b class="small">${esc(f.label)} (cm)</b><span class="muted small">${esc(f.how)}</span><input name="${k}" type="number" inputmode="decimal" step="0.5" min="${f.min}" max="${f.max}" value="${t[k] ?? ''}"></label>`).join('')}
+      <div class="btn-row">${S.profile.tape ? '<button class="ghost" type="button" data-bm="tapeClear">Remove tape</button>' : '<button class="ghost" type="button" data-bm="tapeBack">Back</button>'}<button class="cta" type="submit">Save</button></div>
+    </form>`);
+  $('#bmTapeForm').onsubmit = e => {
+    e.preventDefault();
+    const c = checkTape(Object.fromEntries(new FormData(e.target)));
+    if (!c.ok) return showBodyTape(c.issues);
+    S.profile.tape = c.values;
+    if (S.profile.body?.ok) S.profile.body = withTape(S.profile.body, c.values);
+    persist(); renderBodyMapTile(); if (S.profile.body?.ok) showBodyMap(S.profile.body); else closeSheet();
+  };
+}
+$('#rsheetBody').addEventListener('click', e => { const b = e.target.closest('[data-bm]'); if (!b) return; const a = b.dataset.bm; if (a === 'again') showBodyMapIntro(); else if (a === 'start') startBodyMap(); else if (a === 'demo') startBodyMap(true); else if (a === 'tape') showBodyTape(); else if (a === 'tapeBack') showBodyMap(S.profile.body); else if (a === 'tapeClear') { delete S.profile.tape; if (S.profile.body?.ok) S.profile.body = cameraBody(S.profile.body); persist(); renderBodyMapTile(); showBodyMap(S.profile.body); } else closeSheet(); });
 renderBodyMapTile();
 
 $('#testLive').onclick = () => startLive({ mode: testMode, source: 'camera' });
@@ -2941,7 +3000,7 @@ function beginFlow(ids) {
 function nextInFlow(first, finish) {
   if (!flow) return;
   const k = flowNextId();
-  stopRest(); $('#summary').hidden = true; $('#flowNext').hidden = true;
+  stopRest(); dropSetPose(); $('#summary').hidden = true; $('#flowNext').hidden = true;
   // Workout list on: after a camera set or a coached exercise, go back to the list (the list finishes the workout).
   if (!finish && wl && wl.day === todayKey() && quickMode()) { $('#setup').hidden = true; tab('workout'); renderWorkLog(); return wlFocus(exKey); }
   if (!k || finish) return finishFlow();
@@ -4820,8 +4879,22 @@ function openScreenRunner(msg = '') {
 }
 
 function finishScreen() {
-  const ik = S.rehab.intake, done = ik.results.filter(x => !x.skipped);
-  showPlan(COND[ik.cond], ik.info, ik.a, screenFindings(ik.results), done, screenAdjust(ik.results));
+  const ik = S.rehab.intake, done = ik.results.filter(x => !x.skipped), findings = screenFindings(ik.results);
+  const plan = () => showPlan(COND[ik.cond], ik.info, ik.a, findings, done, screenAdjust(ik.results));
+  if (!moveFlag('rehabResults')) return plan();
+  // Movement brief (rehabResults switch, off): what we could check, the next step and when to check again, first.
+  import('./move-ui.js').then(ui => {
+    ui.ensureCss(document);
+    const names = Object.fromEntries(Object.keys(ROM_TESTS).map(k => [k, ROM_TESTS[k].name]));
+    openSheet(`${ui.rehabResultsCard(ui.rehabResultsData({ results: ik.results, findings, names }))}<div class="btn-row"><button class="cta" type="button" id="rrPlan">See my plan</button></div>`);
+    $('#rrPlan').onclick = plan;
+    document.querySelectorAll('#rsheetBody [data-retry]').forEach(b => b.onclick = () => {
+      const [test, side] = b.dataset.retry.split('|'), i = ik.results.findIndex(r => r.skipped && r.test === test && (r.side || '') === side);
+      if (i < 0) return;
+      ik.results.splice(i, 1); ik.queue.push({ test, side: side || null }); ik.idx = ik.queue.length - 1; persist(); openScreenRunner();
+    });
+    document.querySelectorAll('#rsheetBody [data-skip]').forEach(b => b.onclick = () => { b.closest('li').querySelectorAll('button').forEach(x => { x.hidden = true; }); });
+  }).catch(() => plan());
 }
 
 // 4. The plan, before the programme starts. Test first (QK, 2026-12-10 #1 and #7): a condition whose plan depends on

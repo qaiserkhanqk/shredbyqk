@@ -1,0 +1,21 @@
+# Anatomy and body profile: feature status
+
+15 December 2026. Every item says how it was checked. "Fixtures" means made-up data in tests; nothing here has run
+on a real phone yet, and no real person's recording was used.
+
+| Feature | Status | Switch | How it was checked |
+|---|---|---|---|
+| Anatomical 3D skeleton in the set replay (BodyParts3D, 237 bones) | Built, **off** | `anatomyViewer` | skeleton3d unit tests; move-ui and move-app browser tests with software WebGL2; screenshots in `docs/validation/2026-12-15-movement/skeleton-3d/` |
+| Lighter skeleton levels (medium, low) picked per device, drop a level after slow playback | Built, off (part of the viewer) | `anatomyViewer` | Unit tests (level choice, slow-frame rule, loader fetches only the chosen file). **Not measured on a phone**: frame rate, memory and battery still need QK's iPhone |
+| Skeleton drawn to the person's proportions (scan, tape or the set's own 3D points), ±15%, display only | Built, off | `anatomyViewer` | proportions unit tests; long vs short femur screenshots (made-up) |
+| Tape-measure step on the Biomechanics Scan; judging limits follow the tape | Built, **off** | `bodyTape` | bodytape unit tests, bodytape-ui browser test (on and off) |
+| Proportion-aware judging (squat and lunge lean, pressing depth, lockouts) | **Live already** (from the existing scan) | none | bodymap, bioscan tests. Evidence mixed for the femur-lean link: labelled [J] with citations in `js/bodymap.js` |
+| Rehab and workout joint inspection: isolate the main joint, ghost the rest, draw the rep counter's measured range | Built, off | `anatomyViewer` | skeleton3d arc tests; move-ui browser test; screenshot `isolated-knee.png` (made-up squat) |
+| Performance Lab 3D replay for coaches from the server's stored angles | Built, off | `anatomyViewer` | skeleton3d angle-pose tests (joint positions for known angles); perflab-replay-ui (no network call, label, credit); screenshot `perflab-replay.png` (made-up angles) |
+| Measurement kept separate from drawing | Enforced by test | n/a | anatomy-isolation: no measuring module imports drawing code; drawing never changes frames or the scan |
+| Muscles-targeted overlay in the set replay: "Show muscles" draws "muscles this exercise usually works" from the library (main target solid, others see-through), named in words; never measured activation | Built, off | `anatomyViewer` | muscles3d unit tests (groups, words, file sizes, skin weights, muscles sit on their bones); move-ui browser test (on, one file fetched, red pixels, off); screenshots `muscles-*.png`: standing front, mid-squat side, deepest frame front and three-quarter (made-up squat). Lats and rectus abdominis are not in the model and are named as missing |
+| Female or second reference skeleton (BoneHub Visible Human) | **Not built** | n/a | Licence checked (CC BY 4.0); waits on QK's decision |
+| "Butt wink" (pelvic tuck) from one ordinary phone camera | **Not possible** with current trackers | n/a | MediaPipe gives two hip points and no lumbar curve; only the iPhone's 3D tracking feeds the existing lower-back rounding check |
+| Server (GPU) calls from workouts or home rehab | **None, by design** | n/a | perflab-replay-ui checks no server call during replay; the replay reads only the stored report |
+
+Licences: `asset-licenses.md`. Assets: `asset-register.md`. Mapping between trackers: `skeleton-spec.md`.

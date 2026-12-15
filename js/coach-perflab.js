@@ -7,6 +7,7 @@ import * as P from './perflab.js';
 import { perfCloud } from './perflab-cloud.js';
 import { LIB } from './library.js';
 import { BANNED } from './perflab-rules.js';
+import { moveFlag } from './move-contract.js';
 
 /* ---------- Manual review of a retake (13 Dec 2026 review) ---------- */
 // A test whose rows were unusable (nothing tracked, key moment missing) gets a "retake" draft that Approve & send
@@ -157,6 +158,7 @@ function reportView(r) {
     ${r.rows.map(x => `<div class="lab-row"><span>${esc(x.name)}</span><span>${ROWVAL(x.min, x.k)}</span><span>${ROWVAL(x.max, x.k)}</span><span><b>${r.key ? ROWVAL(x.at, x.k) : ROWVAL(x.range, x.k)}</b>${pm(r, x.k)}</span></div>`).join('')}
     ${r.sides.length ? `<span class="eyebrow" style="margin-top:8px">Left / right</span>${r.sides.map(s => `<div class="lab-row"><span>${esc(s.name)}</span><span>L ${ROWVAL(s.left)}</span><span>R ${ROWVAL(s.right)}</span><span>${Math.round(s.diff)}° (${s.pct}%)</span></div>`).join('')}` : ''}
     ${deepHidden(r)}
+    ${replayHtml(r)}
     ${r.flags.map(f => `<p class="fa-note low" style="margin:0">${esc(f)}</p>`).join('')}
     ${curves(r)}
     ${r.notes.map(n => `<p class="muted small" style="margin:0">${esc(n)}</p>`).join('')}</details>`;
@@ -172,6 +174,31 @@ function deepHead(r) {
   if (run && !run.available) bits.push(run.reason);
   return `<p class="small" style="margin:0"><b>Deep analysis.</b> ${esc(r.deep.methodText)} ${esc(r.deep.grade)}: each value shows its expected error, taken from published studies (not yet checked on Shred's own tests).</p>
     ${bits.length ? `<p class="muted small" style="margin:0">${esc(bits.join(' · '))}</p>` : ''}`;
+}
+
+/**
+ * 3D replay of a Deep analysis (server) result, behind anatomyViewer (15 Dec 2026, anatomy brief): the stored angle
+ * curves drive the anatomical skeleton (js/skeleton3d.js solveFromAngles). Coach review only; it reads the report
+ * already on this device and calls no server. Hidden angles and anything the server doesn't send are held and dimmed.
+ */
+export const canReplay = (r, storage) => !!(r?.deep && (r.curves?.t?.length || 0) > 1 && moveFlag('anatomyViewer', storage));
+function replayHtml(r) {
+  if (!canReplay(r)) return '';
+  return `<div class="stack" style="gap:6px"><button type="button" class="btn ghost" data-pf-replay>3D replay (server estimate)</button><div id="pfReplay"></div></div>`;
+}
+let replayView = null;
+async function openReplay(r) {
+  const box = $('#pfReplay'); if (!box || !canReplay(r)) return;
+  replayView?.destroy?.(); replayView = null;
+  box.innerHTML = '<p class="muted small" role="status">Loading the skeleton…</p>';
+  try {
+    const [K, U] = await Promise.all([import('./skeleton3d.js'), import('./move-ui.js')]);
+    const skeleton = await K.loadSkeleton();
+    const frames = K.angleFrames(r.curves, r.deep.hidden || []);
+    replayView = U.mountViewer(box, frames, { skeleton, solve: K.solveFromAngles, proportions: false, labelText: 'Server 3D estimate', recordedView: 'front', startView: 'side', // the angles face the body to +Z (the viewer's front)
+      note: 'Server 3D estimate from the angles in this report (OpenSim joint angles). Arms hang and the head follows the trunk because the server does not send shoulder or neck angles; dimmed parts were not measured or were left out as too uncertain, and turning angles left out are drawn straight.' });
+    if (!replayView.is3d) { replayView.destroy(); replayView = null; box.innerHTML = '<p class="muted small">3D replay needs WebGL2, which this browser does not offer.</p>'; }
+  } catch { box.innerHTML = '<p class="muted small">The 3D skeleton could not be loaded.</p>'; }
 }
 
 /** Deep analysis: angles left out because the cameras couldn't judge them well (no rule can fire on them). */
@@ -214,6 +241,7 @@ async function onClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.pfAth) { st.ath = b.dataset.pfAth; st.test = null; return render(); }
   if (b.dataset.pfTest) { pickTest(b.dataset.pfTest); return render(); }
+  if (b.dataset.pfReplay != null) { const t = (st.db?.tests || []).find(x => x.id === st.test); return openReplay(t?.report); }
   if (b.dataset.pfRm) { const [i, j] = b.dataset.pfRm.split(':').map(Number); st.draft = P.removeDrill(st.draft, i, j); return render(); }
   if (b.dataset.pfRmf != null) { st.draft = P.removeFinding(st.draft, +b.dataset.pfRmf); return render(); }
   const t = st.db.tests.find(x => x.id === st.test);

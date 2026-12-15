@@ -53,6 +53,18 @@ cd server/deep && DEEP_CPU_ONLY=1 ~/.local/bin/modal run modal_app.py::selftest
 | `POST /jobs` `{uploads:[{id,startS,endS}], preset, arm, heightCm, massKg, board, consent}` | checks consent and limits, starts the analysis → `{id}` |
 | `GET /jobs/{id}` | `{status, step, progress}` then `{status:'done', result}` or `{status:'failed', error}` |
 | `DELETE /jobs/{id}` | forgets the result (the app does this once it has it) |
+| `POST /pairing` `{assessmentId, athleteId}` | two-phone pairing code for one assessment and one athlete, valid 10 minutes; 503 until the secret below exists |
+| `POST /jobs` with `pairing:{assessmentId, athleteId, code, views, timing}` | a paired two-phone job: the code is checked, then the timing gates decide whether 3D angle rows are kept (labelled as an estimate) or dropped |
+
+### Two-phone pairing (15 Dec 2026, code only: not deployed yet)
+
+`deep/pairing.py` ties a two-phone job to one assessment and one athlete. Codes are HMAC-SHA256, keyed by
+`PAIRING_SECRET` from the Modal secret **`shred-pairing`**, which QK creates himself (any random string of 16 characters
+or more). Without it `/health` shows `paired: false`, `/pairing` answers 503 and paired jobs are refused; unpaired jobs
+are unchanged. The timing thresholds mirror `js/capture-timing.js` (all [J], our judgement). Tests:
+`cd server/deep && python3 -m unittest tests.test_pairing` (standard library only) and `node tests/deep-pair.test.mjs`
+(the phone's job body read by the server's own check). The phone side is `js/deep-pair.js`, behind the `pairCapture`
+switch (off). It goes live with the next `modal deploy` after QK has created the secret.
 
 ## Privacy
 

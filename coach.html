@@ -150,10 +150,17 @@
       <p class="muted small" style="margin:0">Each test arrives with a draft written by the app from the report. Check it, edit lightly, then Approve &amp; send. Athletes see nothing until you do. Coaching and screening estimates from one camera, not a medical test.</p>
       <div id="pfCoachRoot"></div>
     </section>
+    <!-- Movement brief (15 Dec 2026): squad assessment queue, behind the pairCapture switch (ships off; js/coach-move.js). -->
+    <section class="card stack cd-squad" id="cdMoveQueue" hidden aria-labelledby="mqH">
+      <div class="card-head" style="margin:0"><div><span class="eyebrow">Performance Lab · squad queue</span><h2 class="display h2" id="mqH">Assessments</h2></div></div>
+      <div id="mqRoot"></div>
+      <div id="mqWork" class="stack" aria-live="polite"></div>
+    </section>
   </section>
 </main>
 <div class="toast" id="toast" hidden></div>
 <script type="module" src="js/coach-page.js"></script>
 <script type="module" src="js/coach-jump.js"></script>
+<script type="module" src="js/coach-move.js"></script>
 </body>
 </html>

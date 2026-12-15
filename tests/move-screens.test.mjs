@@ -1,0 +1,57 @@
+// Pure parts of the in-app movement screens (15 Dec 2026): the set's pose buffer (bounded, permitted data only),
+// the rehab results data from a real movement check, and the athlete receipt redaction. Synthetic data only.
+// Run: node tests/move-screens.test.mjs
+import assert from 'node:assert/strict';
+import { newPoseBuffer, pushPose, POSE_KEEP } from '../js/move-contract.js';
+import { rehabResultsData, rehabResultsCard, athleteReceiptHtml } from '../js/move-ui.js';
+import { athletePayload, REVIEWING } from '../js/pair-session.js';
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
+
+// Pose buffer
+const px = Array.from({ length: 33 }, (_, i) => ({ x: 100 + i + 0.123, y: 200 + i, z: -0.4, visibility: 0.876, presence: 0.9 }));
+const b = newPoseBuffer();
+ok(pushPose(b, px, 0) && !pushPose(b, px, 20), 'pose: frames closer than 1/15 s are not kept');
+ok(pushPose(b, px, 70), 'pose: the next frame after 1/15 s is kept');
+const f = b.frames[0].px;
+ok([1, 2, 3, 4, 5, 6, 9, 10].every(i => f[i] === null), 'pose: eye and mouth points are never kept');
+ok([0, 7, 8, 11, 23, 32].every(i => f[i] && Object.keys(f[i]).sort().join() === 'visibility,x,y'), 'pose: only x, y and visibility; no depth or presence');
+ok(f[0].x === 100.1 && f[0].visibility === 0.88, 'pose: rounded to 0.1 px and 0.01');
+ok(!pushPose(b, null, 200) && !pushPose(null, px, 300) && !pushPose(b, px, NaN), 'pose: bad input stores nothing');
+const big = newPoseBuffer();
+for (let i = 0; i < POSE_KEEP.maxFrames + 50; i++) pushPose(big, px, i * 70);
+ok(big.frames.length === POSE_KEEP.maxFrames && big.dropped === 50 && big.frames[0].t === 50 * 70, 'pose: bounded, oldest frames dropped first');
+ok(POSE_KEEP.maxFrames / POSE_KEEP.hz === 60, 'pose: about one minute kept');
+
+// Rehab results data
+const NOW = Date.parse('2026-12-16T10:00:00Z');
+const results = [
+  { test: 'kneeFlexion', side: 'L', value: 110 }, { test: 'kneeFlexion', side: 'R', value: 135 },
+  { test: 'squatDepth', skipped: true, reason: 'pain' }, { test: 'lunge', side: 'L', skipped: true, reason: 'cant' }];
+const findings = [{ test: 'kneeFlexion', side: 'L', text: 'Left knee bend: about 110°, less than your right (about 135°).' }, { test: 'squatDepth', skipped: true, text: 'x' }];
+const d = rehabResultsData({ results, findings, names: { kneeFlexion: 'Knee bend' }, now: NOW });
+ok(d.checks.length === 4, 'rehab: one line per result, nothing added');
+ok(d.checks[0].status === 'checked' && /less than your right/.test(d.checks[0].words) && d.checks[0].side === 'left', 'rehab: the finding goes with its side');
+ok(d.checks[1].words === 'Recorded. This is your starting point.', 'rehab: a side with no finding is just recorded');
+ok(d.checks[2].status === 'not-checked' && d.checks[2].reason === 'Too painful to do today.' && d.checks[2].retry === 'squatDepth|', 'rehab: pain skip with reason and retry');
+ok(d.checks[3].reason === 'You couldn’t get into position.' && d.checks[3].retry === 'lunge|L', 'rehab: position skip keeps its side');
+ok(d.checks[2].name === 'squatDepth', 'rehab: unknown name falls back to the id, never invented');
+ok(/gently/.test(d.next) && /Wednesday 23 December, at your weekly check-in\./.test(d.recheckOn), 'rehab: next step and the date a week on');
+const html = rehabResultsCard(d);
+ok(/data-retry="lunge\|L"/.test(html) && !/tear|damage|diagnos|cure|treat/i.test(html), 'rehab: card has retry buttons and no clinical claims');
+ok(!/gently/.test(rehabResultsData({ results: results.slice(0, 2), findings, now: NOW }).next), 'rehab: all checked → plan set from the checks');
+
+// Athlete receipt
+const me = { id: 'ath-me' };
+const rep = { testId: 't1', athleteId: 'ath-me', retestAt: NOW + 20 * 864e5, findings: [{ text: 'Left knee bent about 14° less than your right.', matters: 'Even knees share the load.' }, { text: 'Hips stayed level.', matters: null }] };
+const r1 = athleteReceiptHtml({ view: { reports: [rep], waiting: 0 }, me, payload: athletePayload, reviewing: REVIEWING, now: NOW });
+ok(/Even knees share the load\./.test(r1) && /Hips stayed level\./.test(r1), 'receipt: athlete lines shown');
+ok(!/14°|°/.test(r1), 'receipt: a line with a raw angle is dropped');
+ok(/Next check:<\/b> 5 January/.test(r1) && !/reviewing/.test(r1), 'receipt: next check date, no reviewing line');
+const r2 = athleteReceiptHtml({ view: { reports: [], waiting: 1 }, me, payload: athletePayload, reviewing: REVIEWING, now: NOW });
+ok(r2.includes(REVIEWING) && !/Your assessment</.test(r2), 'receipt: before approval only the reviewing line');
+const r3 = athleteReceiptHtml({ view: { reports: [rep], waiting: 0 }, me: { id: 'someone-else' }, payload: athletePayload, reviewing: REVIEWING, now: NOW });
+ok(/Not available\./.test(r3) && !/Hips/.test(r3), 'receipt: another athlete\'s report is never shown');
+const r4 = athleteReceiptHtml({ view: { reports: [{ ...rep, findings: [{ text: 'Knee 12° in.', matters: null }] }], waiting: 0 }, me, payload: athletePayload, reviewing: REVIEWING, now: NOW });
+ok(/Your coach’s notes and drills are below\./.test(r4), 'receipt: all lines numeric → points to the notes, nothing invented');
+ok(athleteReceiptHtml({ view: { reports: [rep] }, me: null, payload: athletePayload }) === '', 'receipt: no athlete → nothing');
+console.log(`move-screens: ${n} checks passed`);

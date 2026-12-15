@@ -1109,7 +1109,7 @@
     </div>
     <a class="card coach-dash-link" href="privacy.html" id="privacyLink" data-privacy><span><b>Privacy policy</b><span class="muted small">What the app keeps, what it sends and how to delete it.</span></span><span aria-hidden="true">→</span></a>
     <!-- Credits (2026-12-11): RepDB's free licence needs this visible link for the exercise pictures. -->
-    <p class="muted small" id="creditsLine" style="margin:0 4px">Exercise data by <a href="https://repdb.co" target="_blank" rel="noopener nofollow">RepDB (repdb.co)</a>. Some exercise names and muscles from free-exercise-db (public domain).</p>
+    <p class="muted small" id="creditsLine" style="margin:0 4px">Exercise data by <a href="https://repdb.co" target="_blank" rel="noopener nofollow">RepDB (repdb.co)</a>. Some exercise names and muscles from free-exercise-db (public domain). 3D skeleton and muscles: BodyParts3D, © The Database Center for Life Science licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC Attribution 4.0 International</a> (simplified for mobile).</p>
     <!-- A-to-Z #8 (2026-12-06): one place to wipe everything this app keeps on the phone, with a typed confirm. -->
     <details class="card" id="wipeCard">
       <summary>Delete all my data</summary>
@@ -1259,6 +1259,8 @@
       <svg viewBox="0 0 120 120" role="img" id="scoreRing" aria-label="Form score"></svg>
       <div><div class="rep-fix" id="repFix"><button type="button" class="iconbtn" id="repMinus" aria-label="One rep fewer">−</button><div class="num" style="font-size:2.2rem" id="sReps">0</div><button type="button" class="iconbtn" id="repPlus" aria-label="One rep more">+</button></div><span class="muted">reps · <b id="sClean" style="color:var(--text)">0 clean</b></span><p class="muted small" style="margin:8px 0 0" id="sCompare"></p></div>
     </div>
+    <!-- Movement brief (15 Dec 2026): skeleton replay of this set, behind the anatomyViewer switch (off). Memory only. -->
+    <div class="card stack" id="sReplayBox" hidden><button type="button" class="ghost" id="sReplayBtn">Watch replay</button><p class="muted small" style="margin:0">Your skeleton from the camera, kept on this phone until you leave this screen. No video is kept.</p><div id="sReplay" hidden></div></div>
     <div class="card reward" id="sReward" hidden><div class="medal" id="sMedal">★</div><div><b id="sRewardTitle"></b><p class="muted small" id="sRewardSub"></p><div class="bar"><i id="sRewardBar"></i></div></div></div>
     <div class="card grid2" id="kgWrap" hidden><label class="field"><span id="setKgLbl">Weight used (kg)</span><input id="setKg" type="number" inputmode="decimal" step="0.5" min="0" placeholder="e.g. 40"></label><p class="muted small" style="margin:0;align-self:end" id="sLast"></p></div>
     <div class="card stack" id="rirBox" hidden><span class="eyebrow">First time on this one</span><b>How many more reps could you have done?</b><div class="seg" id="rirSeg"><button type="button" data-rir="0">0</button><button type="button" data-rir="1.5">1–2</button><button type="button" data-rir="3.5">3–4</button><button type="button" data-rir="6">5+</button></div><p class="muted small" style="margin:0" id="rirNote">The app sets your next set from your answer.</p></div>

@@ -1,13 +1,14 @@
 // Offline support: the app shell and the default model are cached at install, so the app opens with no
 // signal at the gym. App code (HTML, JS, CSS) is network-first: online, every deploy reaches the phone on
 // its next open; offline, the cached copy is used. Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v259';
+const CACHE = 'shred-qk-v264';
 const SHELL = [
   './',
   'index.html',
   'coach.html',
   'css/styles.css',
   'css/coach.css',
+  'css/move.css',
   'manifest.webmanifest',
   'icons/icon.svg',
   'icons/mark.svg',
@@ -215,6 +216,18 @@ const SHELL = [
   'js/owner.js',
   'js/signup-draft.js',
   'js/plan-change.js',
+  'js/anatomy-rig.js',
+  'js/capture-timing.js',
+  'js/inspect-turn.js',
+  'js/move-contract.js',
+  'js/pair-session.js',
+  'js/plan-ledger.js',
+  'js/move-ui.js', 'js/skeleton3d.js', 'js/muscles3d.js',
+  'js/coach-move.js',
+  'js/move-preview.js',
+  'js/rehab-guard.js',
+  'js/set-coach.js',
+  'js/sport-priority.js',
   'js/score-preview.js',
   'js/bloods-signup.js',
   'js/pdftext.js',
@@ -454,7 +467,7 @@ const SHELL = [
   'js/perflab-ui.js',
   'js/perflab-cloud.js',
   'js/deep-config.js',
-  'js/deep.js',
+  'js/deep.js', 'js/deep-pair.js',
   'js/deep-ui.js',
   'js/deep-upload.js',
   'js/deep-clip.js',

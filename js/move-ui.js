@@ -1,0 +1,350 @@
+// Screens for the movement brief (15 Dec 2026). Every screen here sits behind a runtime switch that ships off
+// (moveFlag(), defaults from MOVEMENT_FLAGS in js/move-contract.js) and is loaded only when a screen needs it.
+//
+//  • Anatomical viewer: the generated articulated skeleton from js/anatomy-rig.js on a charcoal stage. Illustrative only.
+//  • Replay: source timestamps drive the clock (0.25× / 0.5× / 1×, frame step, scrub). Frames are shown as recorded;
+//    nothing drawn here is counted or measured. Switching views keeps the clock, counts and timers.
+//  • Cards: rest-timer review line, plan-change preview (Accept / Keep original / Edit / Undo), rehab results
+//    ("What could we check? / What's my next step? / When do I check again?"), athlete receipt, coach queue and
+//    coach workspace (findings jump to their instant; "Inspect turn" events with ambiguity marked).
+//
+// Plain words, text labels on every control (no colour-only cues), reduced motion respected (no autoplay), logical CSS
+// properties so right-to-left layouts mirror. No raw degrees on athlete screens.
+import { moveFlag, setMoveFlag } from './move-contract.js';
+export { moveFlag, setMoveFlag };
+import { BONES, segmentLengths, fitRig, viewLabel } from './anatomy-rig.js';
+import { createRenderer, solvePose, cameraFor, facingDeg, highlightSegments, focusOf, measureProportions, slowFrames, lighterLod, saveLod, INSPECT, rangeArc, toScreen, parseGLB } from './skeleton3d.js';
+import { musclesFor, muscleNote, loadMuscles } from './muscles3d.js';
+
+export const UI_VERSION = 'move-ui-1';
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** Load the screen styles once, only when a movement screen first opens (keeps start-up untouched). */
+export function ensureCss(doc = globalThis.document, href = 'css/move.css') {
+  if (!doc || doc.querySelector(`link[data-move-css]`)) return;
+  const l = doc.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.dataset.moveCss = '1'; doc.head.appendChild(l);
+}
+
+/* ------------------------------ Replay clock (pure) ------------------------------ */
+export const SPEEDS = [0.25, 0.5, 1];
+/**
+ * Plays recorded frames by their own source timestamps (ms). Never invents a frame: show() is always a recorded one.
+ * tick(dtMs) advances source time by dt × speed. Changing the view never touches the clock.
+ */
+export class ReplayClock {
+  constructor(times) { this.times = [...times]; this.i = 0; this.t = this.times[0] ?? 0; this.speed = 1; this.playing = false; }
+  get length() { return this.times.length; }
+  get duration() { return this.length ? this.times[this.length - 1] - this.times[0] : 0; }
+  setSpeed(s) { if (SPEEDS.includes(s)) this.speed = s; return this.speed; }
+  play() { if (this.i >= this.length - 1) this.seekIndex(0); this.playing = true; }
+  pause() { this.playing = false; }
+  seekIndex(i) { this.i = Math.max(0, Math.min(this.length - 1, i)); this.t = this.times[this.i]; return this.i; }
+  step(d) { this.pause(); return this.seekIndex(this.i + d); }
+  scrub(frac) { const target = this.times[0] + Math.max(0, Math.min(1, frac)) * this.duration; return this.seekTime(target); }
+  seekTime(ms) { let j = 0; while (j + 1 < this.length && this.times[j + 1] <= ms) j++; this.i = j; this.t = ms; return j; }
+  tick(dtMs) {
+    if (!this.playing || !this.length) return this.i;
+    const j = this.seekTime(this.t + dtMs * this.speed);
+    if (j >= this.length - 1) this.playing = false;
+    return j;
+  }
+}
+
+/* ------------------------------ Skeleton renderer ------------------------------ */
+export const PALETTE = { stage: '#080A0E', stage2: '#11141C', bone: '#EDE6D6', boneDim: 'rgba(237,230,214,0.32)', joint: '#F6F1E6', hi: '#B8E05A', shadow: 'rgba(0,0,0,0.45)', text: '#E9EAEC' };
+const WIDTH = { skull: 0, ribcage: 0, pelvis: 9, femurL: 9, femurR: 9, tibiaL: 7, tibiaR: 7, humerusL: 7, humerusR: 7, forearmL: 5.5, forearmR: 5.5, handL: 4, handR: 4, footL: 5, footR: 5, clavicleL: 4, clavicleR: 4, scapulaL: 6, scapulaR: 6, cervicalSpine: 5, thoracicSpine: 6, lumbarSpine: 7 };
+/** Which landmark each selectable joint is (for the lime highlight). */
+export const JOINTS = { kneeL: 25, kneeR: 26, hipL: 23, hipR: 24, elbowL: 13, elbowR: 14, shoulderL: 11, shoulderR: 12, ankleL: 27, ankleR: 28 };
+
+/**
+ * Turn the recorded 2D (or 3D, when frames carry z) pose to a requested yaw for display. With no depth, only the
+ * recorded view is shown truly; other angles are flattened estimates and labelled so.
+ */
+export function project(px, { yawDeg = 0, zoom = 1, cx = 0, cy = 0, w = 360, h = 480 } = {}) {
+  const pts = px.filter(Boolean), mx = pts.reduce((s, p) => s + p.x, 0) / (pts.length || 1), my = pts.reduce((s, p) => s + p.y, 0) / (pts.length || 1);
+  const ys = pts.map(p => p.y), span = Math.max(1, Math.max(...ys) - Math.min(...ys)), k = (h * 0.78 / span) * zoom;
+  const a = yawDeg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return px.map(p => p && { ...p, x: w / 2 + cx + ((p.x - mx) * c + ((p.z ?? 0) * span) * s) * k, y: h / 2 + cy + (p.y - my) * k });
+}
+
+/** Draw one fitted rig. ctx: a 2D canvas context. Bones not seen are dimmed (held), never invented. */
+export function drawSkeleton(ctx, rig, px, { w = 360, h = 480, highlight = null, label = '' } = {}) {
+  const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, PALETTE.stage2); g.addColorStop(1, PALETTE.stage);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  const feet = [px[29], px[30], px[31], px[32]].filter(Boolean), gy = feet.length ? Math.max(...feet.map(p => p.y)) + 6 : h * 0.92;
+  ctx.fillStyle = PALETTE.shadow; ctx.beginPath(); ctx.ellipse(w / 2, Math.min(h - 8, gy), w * 0.22, 9, 0, 0, Math.PI * 2); ctx.fill(); // ground shadow
+  ctx.lineCap = 'round';
+  for (const b of BONES) {
+    const r = rig.bones[b.name]; if (!r) continue;
+    ctx.strokeStyle = r.estimated ? PALETTE.boneDim : PALETTE.bone; ctx.lineWidth = WIDTH[b.name] || 5;
+    if (b.name === 'skull') { const d = Math.hypot(r.to.x - r.from.x, r.to.y - r.from.y); ctx.fillStyle = r.estimated ? PALETTE.boneDim : PALETTE.bone; ctx.beginPath(); ctx.ellipse(r.from.x, r.from.y - d * 0.2, Math.max(9, d * 0.55), Math.max(11, d * 0.7), 0, 0, Math.PI * 2); ctx.fill(); continue; }
+    if (b.name === 'ribcage') { ctx.lineWidth = 2.5; for (let i = 1; i <= 5; i++) { const t = i / 6, x = r.from.x + (r.to.x - r.from.x) * t, y = r.from.y + (r.to.y - r.from.y) * t; ctx.beginPath(); ctx.ellipse(x, y, 18 - i, 5, 0, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke(); } continue; }
+    ctx.beginPath(); ctx.moveTo(r.from.x, r.from.y); ctx.lineTo(r.to.x, r.to.y); ctx.stroke();
+  }
+  for (const [name, i] of Object.entries(JOINTS)) {
+    const p = px[i]; if (!p) continue;
+    const on = highlight === name;
+    ctx.fillStyle = on ? PALETTE.hi : PALETTE.joint; ctx.beginPath(); ctx.arc(p.x, p.y, on ? 7 : 3.5, 0, Math.PI * 2); ctx.fill();
+    if (on) { ctx.strokeStyle = PALETTE.hi; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, Math.PI * 2); ctx.stroke(); }
+  }
+  if (label) { ctx.fillStyle = PALETTE.text; ctx.font = '600 13px system-ui, sans-serif'; ctx.fillText(label, 12, 22); }
+}
+
+/**
+ * Mount the viewer + replay into `root`. frames: [{ t (source ms), px }]. opts: { recordedView: 'side'|'front'|'back',
+ * video (url or null, only when replay is permitted), highlight, reduceMotion, onFrame }.
+ * Returns a controller { clock, setView, destroy }. The view presets change only the drawing, never the clock.
+ */
+/** The measured range as a lime wedge at the isolated joint (on the overlay canvas). Draws only numbers it is given. */
+function drawArc(insp, sol, cam) {
+  const g = insp.ctx, W = g.canvas.width, H = g.canvas.height; g.clearRect(0, 0, W, H);
+  if (!insp.on) return;
+  const arc = rangeArc(sol, insp.joint, insp.side, insp.lo, insp.hi); if (!arc) return;
+  const c = toScreen(cam.vp, arc.centre, W, H), pts = arc.points.map(p => toScreen(cam.vp, p, W, H));
+  if (!c || pts.some(p => !p)) return;
+  g.beginPath(); g.moveTo(...c); pts.forEach(p => g.lineTo(...p)); g.closePath();
+  g.fillStyle = 'rgba(199,245,51,0.22)'; g.fill();
+  g.beginPath(); g.moveTo(...pts[0]); pts.forEach(p => g.lineTo(...p)); g.lineWidth = 5; g.strokeStyle = 'rgba(199,245,51,0.95)'; g.stroke();
+  for (const p of [pts[0], pts.at(-1)]) { g.beginPath(); g.arc(p[0], p[1], 7, 0, 2 * Math.PI); g.fillStyle = 'rgb(199,245,51)'; g.fill(); }
+}
+
+export function mountViewer(root, frames, opts = {}) {
+  const doc = root.ownerDocument; ensureCss(doc);
+  const recorded = opts.recordedView || 'side', YAW = { side: 0, front: recorded === 'front' ? 0 : -90, back: recorded === 'back' ? 0 : 90 };
+  const clock = new ReplayClock(frames.map(f => f.t)), lengths = segmentLengths(frames.map(f => ({ px: project(f.px) })));
+  let view = recorded, yaw = 0, zoom = 1, rig = null, raf = 0, last = 0, drag = null;
+  const yawFor = v => (v === recorded ? 0 : v === 'side' ? (recorded === 'front' ? 90 : -90) : v === 'front' ? (recorded === 'side' ? -90 : 180) : (recorded === 'side' ? 90 : 180));
+  root.classList.add('mv-viewer');
+  root.innerHTML = `
+    <div class="mv-stage">${opts.video ? `<video class="mv-video" src="${esc(opts.video)}" muted playsinline preload="metadata" aria-label="Original video"></video>` : ''}
+      <canvas class="mv-canvas" width="360" height="480" role="img" aria-label="Skeleton replay"></canvas>
+      <p class="mv-label" aria-live="polite"></p></div>
+    <div class="mv-controls" role="group" aria-label="Replay controls">
+      <button type="button" data-act="play" aria-label="Play">Play</button>
+      <button type="button" data-act="back" aria-label="Previous frame">◀ Frame</button>
+      <button type="button" data-act="fwd" aria-label="Next frame">Frame ▶</button>
+      <label class="mv-scrub">Time <input type="range" min="0" max="1000" value="0" data-act="scrub" aria-label="Scrub through the recording"></label>
+      <span class="mv-time" aria-live="off">0.00 s</span>
+    </div>
+    <div class="mv-controls" role="group" aria-label="Speed and view">
+      ${SPEEDS.map(s => `<button type="button" data-speed="${s}" aria-pressed="${s === 1}">${s}×</button>`).join('')}
+      <button type="button" data-act="zin" aria-label="Zoom in">Zoom +</button><button type="button" data-act="zout" aria-label="Zoom out">Zoom −</button><button type="button" data-act="reset">Reset</button>
+      ${['front', 'side', 'back'].map(v => `<button type="button" data-view="${v}" aria-pressed="${v === recorded}">${v === 'back' ? 'Rear' : v[0].toUpperCase() + v.slice(1)}</button>`).join('')}
+    </div>
+    <p class="mv-note">Illustrative skeleton fitted to the camera's points. It is not a scan of your bones.</p>`;
+  // Anatomical 3D skeleton (js/skeleton3d.js) when the bones are loaded and WebGL2 works; otherwise the 2D drawing.
+  let cv = root.querySelector('.mv-canvas'), r3 = null, sol = null, pitch = 8, face = 0, prop = null, insp = null, musc = null;
+  const solve = opts.solve || solvePose; // opts.solve: solveFromAngles for the Performance Lab's server estimate
+  if (opts.skeleton) {
+    const c3 = doc.createElement('canvas');
+    c3.className = 'mv-canvas mv-canvas3d'; c3.width = 720; c3.height = 960; c3.setAttribute('role', 'img'); c3.setAttribute('aria-label', '3D skeleton replay. Drag to turn it.');
+    try { r3 = createRenderer(c3, opts.skeleton.glb); } catch { r3 = null; }
+    if (r3) {
+      cv.replaceWith(c3); cv = c3; root.classList.add('mv-3d');
+      // Display-only proportions: the body scan's (or tape's) when given, else estimated from this set's own points.
+      prop = opts.proportions === false ? null : (opts.bodyScale || measureProportions(opts.skeleton.manifest, frames));
+      face = facingDeg(solve(opts.skeleton.manifest, frames[0] || { px: [] }));
+      // Joint inspection: isolate the set's main joint and draw the range the rep counter measured (opts.inspect).
+      if (opts.inspect && INSPECT[opts.inspect.joint] && Number.isFinite(opts.inspect.lo) && Number.isFinite(opts.inspect.hi)) {
+        const J0 = solve(opts.skeleton.manifest, frames[0] || { px: [] }).joints, jn = opts.inspect.joint;
+        insp = { ...opts.inspect, on: false, side: opts.inspect.side || ((J0[jn + 'L']?.[2] ?? 0) >= (J0[jn + 'R']?.[2] ?? 0) ? 'L' : 'R') };
+        const ov = doc.createElement('canvas'); ov.className = 'mv-arc'; ov.width = 720; ov.height = 960; ov.setAttribute('aria-hidden', 'true');
+        root.querySelector('.mv-stage').appendChild(ov); insp.ctx = ov.getContext('2d');
+        const btn = doc.createElement('button'); btn.type = 'button'; btn.dataset.act = 'isolate'; btn.setAttribute('aria-pressed', 'false');
+        btn.textContent = `Isolate ${INSPECT[jn].name.toLowerCase()}`; root.querySelectorAll('.mv-controls')[1].appendChild(btn);
+        const t = doc.createElement('p'); t.className = 'mv-inspect'; t.hidden = true; t.setAttribute('aria-live', 'polite');
+        t.textContent = `${INSPECT[jn].name} range this set: ${Math.round(Math.min(insp.lo, insp.hi))}° to ${Math.round(Math.max(insp.lo, insp.hi))}° (180° is straight), from the rep counter's measurements. The arc shows that range; the skeleton shows this moment.`;
+        root.querySelectorAll('.mv-controls')[1].after(t); insp.text = t;
+      }
+      // Muscle overlay (opts.muscles: the library's list, main target first). Meshes load only when switched on.
+      const pick = opts.muscles?.length ? musclesFor(opts.muscles) : null;
+      if (pick?.groups.main.length) {
+        musc = { pick, on: false, loaded: false };
+        const btn = doc.createElement('button'); btn.type = 'button'; btn.dataset.act = 'muscles'; btn.setAttribute('aria-pressed', 'false'); btn.textContent = 'Show muscles';
+        root.querySelectorAll('.mv-controls')[1].appendChild(btn); musc.btn = btn;
+        const t = doc.createElement('p'); t.className = 'mv-muscles'; t.hidden = true; t.setAttribute('aria-live', 'polite'); t.textContent = muscleNote(pick);
+        root.querySelector('.mv-note').before(t); musc.text = t;
+      }
+      root.querySelector('.mv-note').innerHTML = (opts.note ? esc(opts.note) : 'Anatomical skeleton turned to follow the camera’s points. Bone shapes are a reference model, not a scan of your bones.') + (prop ? ' ' + prop.note : '')
+        + ' <span class="mv-credit">' + (musc ? 'Bones and muscles' : 'Bones') + ': BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (simplified).</span>';
+    }
+  }
+  const ctx = r3 ? null : cv.getContext?.('2d'), lab = root.querySelector('.mv-label'), tm = root.querySelector('.mv-time'), sc = root.querySelector('[data-act="scrub"]'), playBtn = root.querySelector('[data-act="play"]');
+  const draw = () => {
+    const f = frames[clock.i]; if (!f) return;
+    let text;
+    if (r3) {
+      sol = solve(opts.skeleton.manifest, f, sol, { scale: prop?.scale });
+      const near = Math.abs(((yaw % 360) + 540) % 360 - 180) < 15; // within 15° of the recording camera
+      text = opts.labelText || (near ? 'Recorded view' : 'Estimated view (one camera)');
+      const cam = cameraFor({ yaw, pitch, zoom, aspect: cv.width / cv.height, target: focusOf(sol) });
+      r3.draw(sol, cam, { highlight: highlightSegments(opts.highlight), isolate: insp?.on ? INSPECT[insp.joint].segs(insp.side) : null,
+        muscles: musc?.on && musc.loaded ? { main: musc.pick.main, also: musc.pick.also } : null });
+      if (insp) drawArc(insp, sol, cam);
+    } else {
+      const px = project(f.px, { yawDeg: yaw, zoom, w: cv.width, h: cv.height });
+      rig = fitRig(px, lengths, rig);
+      text = viewLabel(recorded, view) + (yaw && view === recorded ? ' (turned)' : '');
+      if (ctx) drawSkeleton(ctx, rig, px, { w: cv.width, h: cv.height, highlight: opts.highlight, label: text });
+    }
+    lab.textContent = text; tm.textContent = `${((f.t - frames[0].t) / 1000).toFixed(2)} s`;
+    sc.value = String(clock.duration ? Math.round((f.t - frames[0].t) / clock.duration * 1000) : 0);
+    playBtn.textContent = clock.playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-label', clock.playing ? 'Pause' : 'Play');
+    opts.onFrame?.(clock.i, f);
+  };
+  // Frame pacing on the 3D skeleton: if playback runs slow, the next replay loads a lighter level (js/skeleton3d.js).
+  const gaps = [];
+  const pace = dt => { if (!r3 || !dt || slowSaved) return; gaps.push(dt); if (gaps.length > 60) gaps.shift(); if (slowFrames(gaps)) { const next = lighterLod(opts.skeleton.lod || 'high'); if (next) saveLod(next); slowSaved = true; } };
+  let slowSaved = false;
+  const loop = now => { const dt = last ? now - last : 0; last = now; pace(dt); clock.tick(dt); draw(); raf = clock.playing ? (doc.defaultView.requestAnimationFrame(loop)) : 0; if (!clock.playing) last = 0; };
+  const start = () => { clock.play(); last = 0; if (!raf) raf = doc.defaultView.requestAnimationFrame(loop); };
+  root.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const a = b.dataset.act;
+    if (a === 'play') { if (clock.playing) clock.pause(); else start(); }
+    else if (a === 'back') clock.step(-1); else if (a === 'fwd') clock.step(1);
+    else if (a === 'zin') zoom = Math.min(3, zoom * 1.2); else if (a === 'zout') zoom = Math.max(0.5, zoom / 1.2);
+    else if (a === 'reset') { zoom = 1; pitch = 8; yaw = r3 ? 0 : yawFor(view); }
+    else if (b.dataset.speed) { clock.setSpeed(+b.dataset.speed); root.querySelectorAll('[data-speed]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.speed === clock.speed))); }
+    else if (b.dataset.view) setView(b.dataset.view);
+    else if (a === 'isolate' && insp) { insp.on = !insp.on; b.setAttribute('aria-pressed', String(insp.on)); insp.text.hidden = !insp.on; }
+    else if (a === 'muscles' && musc) { toggleMuscles(); return; }
+    draw();
+  });
+  sc.addEventListener('input', () => { clock.pause(); clock.scrub(+sc.value / 1000); draw(); });
+  cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, yaw, pitch }; cv.setPointerCapture?.(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (drag) { yaw = drag.yaw - (e.clientX - drag.x) * 0.5; if (r3) pitch = Math.max(-10, Math.min(60, drag.pitch + (e.clientY - drag.y) * 0.3)); draw(); } });
+  cv.addEventListener('wheel', e => { if (!r3) return; e.preventDefault(); zoom = Math.max(0.5, Math.min(3, zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); draw(); }, { passive: false });
+  ['pointerup', 'pointerleave'].forEach(ev => cv.addEventListener(ev, () => { drag = null; }));
+  root.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { clock.step(1); draw(); } else if (e.key === 'ArrowLeft') { clock.step(-1); draw(); } });
+  async function toggleMuscles() {
+    if (!musc.loaded) {
+      musc.btn.disabled = true; musc.btn.textContent = 'Loading muscles…';
+      try {
+        const glb = await (opts.loadMuscles || (lod => loadMuscles({ lod, parse: parseGLB })))(opts.skeleton?.lod || 'high');
+        if (!r3.addMuscles(glb)) throw new Error('no muscle meshes');
+        musc.loaded = true;
+      } catch { musc.btn.disabled = false; musc.btn.textContent = 'Show muscles'; musc.text.hidden = false; musc.text.textContent = 'The muscles could not load. The skeleton still works.'; return; }
+      musc.btn.disabled = false;
+    }
+    musc.on = !musc.on; musc.btn.setAttribute('aria-pressed', String(musc.on)); musc.btn.textContent = musc.on ? 'Hide muscles' : 'Show muscles';
+    musc.text.hidden = !musc.on; musc.text.textContent = muscleNote(musc.pick); draw();
+  }
+  // 3D: the recording camera is yaw 0; front / side / rear are worked out from which way the body faces.
+  const yaw3 = v => (v === 'front' ? face : v === 'side' ? face - 90 : face + 180);
+  function setView(v) { view = v; yaw = r3 ? (v === recorded ? 0 : yaw3(v)) : yawFor(v); root.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.view === v))); draw(); }
+  if (r3 && opts.startView) setView(opts.startView); else draw(); // startView: e.g. side-on for a server replay
+  if (opts.autoplay && !opts.reduceMotion) start(); // reduced motion: the person presses Play
+  return { clock, setView, draw, get view() { return view; }, get is3d() { return !!r3; }, get proportions() { return prop; }, get muscles() { return musc && { on: musc.on, loaded: musc.loaded, groups: musc.pick.groups }; }, setOrbit(y, p) { yaw = y; if (p != null) pitch = p; draw(); }, destroy() { if (raf) doc.defaultView.cancelAnimationFrame(raf); root.innerHTML = ''; } };
+}
+
+/* ------------------------------ Cards ------------------------------ */
+/** Rest-timer review: one line, Watch replay / Continue. Never blocks the rest timer. */
+export const setReviewCard = (review, picks = []) => `<section class="mv-card" aria-label="Set review">
+  <p class="mv-line">${esc(review.text)}</p>
+  ${picks.length ? `<div class="mv-actions">${picks.map(p => `<button type="button" data-replay="${p.rep}">Watch ${esc(p.why)} rep</button>`).join('')}<button type="button" data-act="continue">Continue</button></div>` : ''}
+</section>`;
+
+/** Plan-change preview: before and after, the reasons, and Accept / Keep original / Edit (then Undo once accepted). */
+export function planPreviewCard(p, { accepted = false } = {}) {
+  if (!p) return '';
+  if (p.kind === 'ask') return `<section class="mv-card" aria-label="One question"><p class="mv-line">${esc(p.question)}</p><div class="mv-actions">${p.options.map(o => `<button type="button" data-answer="${esc(o)}">${esc(o)}</button>`).join('')}</div></section>`;
+  const fmt = x => `${x.kg} kg × ${x.reps}`;
+  return `<section class="mv-card" aria-label="Suggested change">
+  <h3 class="mv-h">${accepted ? 'Changed for the next set' : 'Suggested for the next set'}</h3>
+  <dl class="mv-diff"><dt>Planned</dt><dd>${esc(fmt(p.from))}</dd><dt>${accepted ? 'Now' : 'Suggested'}</dt><dd>${esc(fmt(p.to))}</dd></dl>
+  ${p.why?.length ? `<p class="mv-why">Why: ${esc(p.why.join(', '))}.</p>` : ''}
+  <div class="mv-actions">${accepted ? '<button type="button" data-plan="undo">Undo</button>' : '<button type="button" data-plan="accept">Accept</button><button type="button" data-plan="keep" class="mv-default">Keep original</button><button type="button" data-plan="edit">Edit</button>'}</div>
+</section>`;
+}
+
+/**
+ * Rehab results. checks: [{ name, side, status: 'checked'|'not-checked', words (plain result), reason? , retry? }]
+ * next: string, recheckOn: string (date words). Never shows a tear, damage or a prediction.
+ */
+export const rehabResultsCard = ({ checks = [], next = '', recheckOn = '' }) => `<section class="mv-card" aria-label="Your check">
+  <h3 class="mv-h">What could we check?</h3>
+  <ul class="mv-list">${checks.map(c => `<li class="${c.status === 'checked' ? '' : 'mv-missing'}"><b>${esc(c.name)}${c.side ? ` (${esc(c.side)})` : ''}:</b> ${c.status === 'checked' ? esc(c.words) : `Not checked. ${esc(c.reason || '')}`}${c.retry ? ` <button type="button" data-retry="${esc(c.retry)}">Try again</button> <button type="button" data-skip="${esc(c.retry)}">Skip this check</button>` : ''}</li>`).join('')}</ul>
+  <h3 class="mv-h">What's my next step?</h3><p>${esc(next)}</p>
+  <h3 class="mv-h">When do I check again?</h3><p>${esc(recheckOn)}</p>
+</section>`;
+
+/**
+ * The results page data from a real rehab movement check. results: S.rehab.intake.results; findings: screenFindings();
+ * names: { testId: display name }. A skipped test is "Not checked" with its reason and Try again; a measured one shows
+ * the finding written for it (or "Recorded. This is your starting point."). Nothing is invented for a missing test.
+ */
+export function rehabResultsData({ results = [], findings = [], names = {}, now = Date.now(), recheckDays = 7 } = {}) {
+  const sideW = s => (s === 'L' ? 'left' : s === 'R' ? 'right' : '');
+  const checks = results.map(r => {
+    const name = names[r.test] || r.test, side = sideW(r.side);
+    if (r.skipped) return { name, side, status: 'not-checked', reason: r.reason === 'pain' ? 'Too painful to do today.' : 'You couldn’t get into position.', retry: `${r.test}|${r.side || ''}` };
+    const f = findings.find(x => x.test === r.test && !x.skipped && (x.side ? x.side === r.side : true));
+    return { name, side, status: 'checked', words: f?.text || 'Recorded. This is your starting point.' };
+  });
+  const missed = checks.some(c => c.status !== 'checked');
+  const when = new Date(now + recheckDays * 864e5).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  return { checks, next: missed ? 'Your plan is next. It starts gently where we could not check.' : 'Your plan is next, set from these checks.', recheckOn: `${when}, at your weekly check-in.` };
+}
+
+/**
+ * The athlete's receipt in the real Performance Lab screen, built from athleteView() (approved versions only).
+ * athletePayload (js/pair-session.js) decides what may be shown: only athlete lines for this athlete, no degrees.
+ * Each finding gives its sentence and why it matters; a line with a raw angle is dropped by the payload, not reworded.
+ */
+export function athleteReceiptHtml({ view, me, payload, reviewing, now = Date.now() }) {
+  if (!me) return '';
+  const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  let out = view?.waiting ? athleteReceiptCard({ status: reviewing }) : '';
+  const latest = view?.reports?.[0];
+  if (latest) {
+    const lines = latest.findings.flatMap(f => [f.text, f.matters].filter(Boolean)).map(text => ({ audience: 'athlete', text }));
+    const pl = payload({ id: latest.testId, athleteId: latest.athleteId, status: 'delivered' }, { assessmentId: latest.testId, lines }, { viewer: { athleteId: me.id } });
+    if (pl.status === 'ready' && !pl.lines.length) pl.lines.push('Your coach’s notes and drills are below.');
+    out += athleteReceiptCard(pl, { retest: latest.retestAt ? (latest.retestAt <= now ? `Due now (${day(latest.retestAt)})` : day(latest.retestAt)) : '' });
+  }
+  return out;
+}
+
+/** What the athlete gets. Before approval only the status; after, plain lines from the redacted payload. */
+export const athleteReceiptCard = (payload, { retest = '', coachMessage = '' } = {}) => payload.status !== 'ready'
+  ? `<section class="mv-card" aria-label="Your assessment"><p class="mv-line">${esc(payload.status)}</p></section>`
+  : `<section class="mv-card" aria-label="Your assessment"><h3 class="mv-h">Your assessment</h3>
+  <ul class="mv-list">${payload.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+  ${coachMessage ? `<p><b>From your coach:</b> ${esc(coachMessage)}</p>` : ''}${retest ? `<p><b>Next check:</b> ${esc(retest)}</p>` : ''}</section>`;
+
+const STATUS_WORDS = { 'ready-for-review': 'Awaiting review', 'needs-retake': 'Needs a new recording', processing: 'Processing', queued: 'Queued', uploading: 'Uploading', failed: 'Failed: try again', approved: 'Approved', delivered: 'Sent to athlete', restricted: 'Clinical restriction' };
+const NEXT = { 'ready-for-review': 'Review', 'needs-retake': 'Request retake', failed: 'Retry', approved: 'Send', restricted: 'Read restriction' };
+/** Squad queue. rows: [{ id, athlete, team, position, test, date, status, quality ('complete'|'partial'|'missing'), retestDue }] */
+export const coachQueueTable = rows => `<table class="mv-table"><caption>Squad assessments</caption>
+  <thead><tr><th scope="col">Athlete</th><th scope="col">Team · position</th><th scope="col">Test</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Data</th><th scope="col">Retest due</th><th scope="col">Next</th></tr></thead>
+  <tbody>${rows.map(r => `<tr data-id="${esc(r.id)}"><td>${esc(r.athlete)}</td><td>${esc(r.team)} · ${esc(r.position)}</td><td>${esc(r.test)}</td><td>${esc(r.date)}</td><td>${esc(STATUS_WORDS[r.status] || r.status)}</td><td>${esc({ complete: 'Complete', partial: 'Partial: some measures withheld', missing: 'Missing' }[r.quality] || r.quality)}</td><td>${esc(r.retestDue || '–')}</td><td>${NEXT[r.status] ? `<button type="button" data-next="${esc(r.id)}">${NEXT[r.status]}</button>` : ''}</td></tr>`).join('')}</tbody></table>`;
+
+/**
+ * An angle-time curve as SVG. series: [{ t (ms), v (deg or null) }]. Gaps (null) are drawn as gaps and shaded, never
+ * joined. baseline: optional same-protocol earlier series, dashed. events: [{ name, t, confidence }].
+ */
+export function angleCurve(series, { baseline = null, events = [], label = 'Angle', unit = '°', w = 520, h = 180 } = {}) {
+  const all = [...series, ...(baseline || [])].filter(p => p.v != null);
+  if (!all.length) return `<p class="mv-missing">No ${esc(label.toLowerCase())} could be measured in this recording.</p>`;
+  const t0 = series[0].t, t1 = series[series.length - 1].t, lo = Math.min(...all.map(p => p.v)), hi = Math.max(...all.map(p => p.v));
+  const X = t => 40 + (t - t0) / Math.max(1, t1 - t0) * (w - 50), Y = v => h - 24 - (v - lo) / Math.max(1, hi - lo) * (h - 40);
+  const path = s => { let d = '', pen = false; for (const p of s) { if (p.v == null) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`; pen = true; } return d; };
+  const gaps = []; let g0 = null; for (const p of series) { if (p.v == null && g0 == null) g0 = p.t; if (p.v != null && g0 != null) { gaps.push([g0, p.t]); g0 = null; } } if (g0 != null) gaps.push([g0, t1]);
+  return `<svg class="mv-curve" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)} over time${gaps.length ? `, ${gaps.length} part${gaps.length > 1 ? 's' : ''} not measured` : ''}">
+  ${gaps.map(([a, b]) => `<rect class="mv-gap" x="${X(a)}" y="8" width="${Math.max(2, X(b) - X(a))}" height="${h - 32}"><title>Not measured</title></rect>`).join('')}
+  ${baseline ? `<path class="mv-base" d="${path(baseline)}"/>` : ''}<path class="mv-line-path" d="${path(series)}"/>
+  ${events.filter(e => e.t != null).map(e => `<g class="mv-ev ${e.confidence === 'ambiguous' ? 'mv-amb' : ''}" data-t="${e.t}"><line x1="${X(e.t)}" x2="${X(e.t)}" y1="8" y2="${h - 24}"/><text x="${X(e.t) + 3}" y="18">${esc(e.name)}${e.confidence === 'ambiguous' ? ' ?' : ''}</text></g>`).join('')}
+  <text x="4" y="${Y(hi) + 4}">${Math.round(hi)}${unit}</text><text x="4" y="${Y(lo) + 4}">${Math.round(lo)}${unit}</text></svg>`;
+}
+
+const EV_WORDS = { approach: 'Approach', penultimate: 'Second-last step', plant: 'Plant', maxKneeBend: 'Deepest knee bend', redirection: 'Turn', pushOff: 'Push-off', exit: 'Exit' };
+/** Coach workspace for one assessment: findings that jump to their instant, inspect-turn events, quality gates. */
+export const coachWorkspace = ({ athlete, test, findings = [], events = [], gates = [], cannot = [] }) => `<section class="mv-card" aria-label="Assessment workspace">
+  <h3 class="mv-h">${esc(athlete)} · ${esc(test)}</h3>
+  ${gates.length ? `<p class="mv-why">Withheld: ${gates.map(g => `${esc(g.key)} (${esc(g.reason)})`).join('; ')}.</p>` : ''}
+  <h4 class="mv-h4">Findings</h4><ul class="mv-list">${findings.map(f => `<li>${esc(f.text)} <button type="button" data-jump="${f.t}">Show at ${(f.t / 1000).toFixed(2)} s</button> <span class="mv-q">Quality: ${esc(f.quality)}</span></li>`).join('') || '<li>No findings beyond what is listed as withheld.</li>'}</ul>
+  ${events.length ? `<h4 class="mv-h4">Inspect turn</h4><ol class="mv-list">${events.map(e => `<li>${esc(EV_WORDS[e.name] || e.name)}: ${e.t == null ? 'not detected' : `${(e.t / 1000).toFixed(2)} s, ${e.side === 'L' ? 'left' : e.side === 'R' ? 'right' : 'side unknown'}${e.confidence === 'ambiguous' ? ' — unclear, please check' : ''}${e.provenance === 'manual' ? ' (corrected by coach)' : ''}`}${e.t != null ? ` <button type="button" data-jump="${e.t}">Show</button>` : ''} <button type="button" data-correct="${esc(e.name)}">Correct</button></li>`).join('')}</ol>` : ''}
+  ${cannot.length ? `<h4 class="mv-h4">What this cannot tell us</h4><ul class="mv-list">${cannot.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
+  <div class="mv-actions"><button type="button" data-coach="draft">Save draft</button><button type="button" data-coach="approve-some">Approve selected changes</button><button type="button" data-coach="apply">Approve and apply</button><button type="button" data-coach="report-only">Send report only</button><button type="button" data-coach="retake">Request retake</button><button type="button" data-coach="refer">Refer for professional review</button></div>
+</section>`;

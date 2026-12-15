@@ -52,6 +52,8 @@ const NORMS = {
 //  - trunk lean 2–20° (15° flagged 8 of 16 lab runners).
 //  - overstride: ankle at heel strike more than OVERSTRIDE_LEG leg lengths ahead of the hips, or with a known speed,
 //    the lab median at that speed (0.21 at 2 m/s rising to 0.41 at 5 m/s) plus 0.06, kept between 0.30 and 0.50.
+/** A leg (hip, knee and ankle together) counts as seen at this tracker confidence or more. [J] audit B6 value, unchanged. */
+export const LEG_SEEN = 0.6;
 export const CADENCE_LOW_MIN_SPEED = 2.5, OVERSTRIDE_LEG = 0.40;
 /** Overstride line in leg lengths for a running speed in m/s (null or unknown speed: OVERSTRIDE_LEG). */
 export function overstrideLimit(speed) {
@@ -116,7 +118,10 @@ function sideView(frames, fps, mode, speed = null) {
     const knee = smooth(frames.map(f => 180 - angle(f.px[s.hip], f.px[s.knee], f.px[s.ankle])));
     // Thigh angle from vertical, + = in front of the body (hip flexion), − = behind (hip extension).
     const thigh = smooth(frames.map(f => Math.atan2(dir * (f.px[s.knee].x - f.px[s.hip].x), f.px[s.knee].y - f.px[s.hip].y) * 180 / Math.PI));
-    const hs = peaks(fwd, minGap, true).filter(i => fwd[i] > 0.05);
+    // 15 Dec 2026 (movement brief, Q03): a heel strike found on a frame where that leg's hip, knee or ankle was not seen
+    // (visibility under LEG_SEEN) is a guess, not a step: it is dropped even when the leg is seen well on most frames.
+    const legV = i => Math.min(frames[i].px[s.hip].v, frames[i].px[s.knee].v, frames[i].px[s.ankle].v);
+    const hs = peaks(fwd, minGap, true).filter(i => fwd[i] > 0.05 && legV(i) >= LEG_SEEN);
     const to = peaks(fwd, minGap, false).filter(i => fwd[i] < 0);
     per[k] = { fwd, knee, thigh, hs, to };
   }
@@ -125,7 +130,7 @@ function sideView(frames, fps, mode, speed = null) {
   // its hip, knee and ankle are seen at a median confidence of 0.6 or more; otherwise it gets no numbers and no
   // left/right comparison is made (a guessed leg produced asymmetries that were never there).
   const seen = {};
-  for (const [k, s] of Object.entries(SIDE)) seen[k] = median(frames.map(f => Math.min(f.px[s.hip].v, f.px[s.knee].v, f.px[s.ankle].v))) >= 0.6;
+  for (const [k, s] of Object.entries(SIDE)) seen[k] = median(frames.map(f => Math.min(f.px[s.hip].v, f.px[s.knee].v, f.px[s.ankle].v))) >= LEG_SEEN;
   if (!seen.L && !seen.R) return { ok: false, reason: 'I couldn\'t see your legs clearly. Film side-on in good light, with your whole body in view.' };
   // A clearly seen leg also needs its own steps (13 Dec 2026 review, movement.md): a far leg with high confidence but no
   // heel strikes (a still foot, a mobility aid, a tracker stuck on the wrong spot) still had its step length marked
@@ -157,7 +162,7 @@ function sideView(frames, fps, mode, speed = null) {
         hipExt.push(-Math.min(...p.thigh.slice(a, toe + 1)));
       }
       contactKnee.push(p.knee[a]);
-      if (both) stepLen.push(p.fwd[a] - q.fwd[a]); // needs the other leg's position
+      if (both && Math.min(frames[a].px[SIDE[o].hip].v, frames[a].px[SIDE[o].knee].v, frames[a].px[SIDE[o].ankle].v) >= LEG_SEEN) stepLen.push(p.fwd[a] - q.fwd[a]); // needs the other leg really seen at that moment
       strike.push(p.fwd[a]);
       // Knee curve over one gait cycle, resampled to 0–100 %.
       cycles.push(Array.from({ length: 51 }, (_, n) => { const x = a + (b - a) * n / 50, lo = Math.floor(x), hi = Math.min(b, lo + 1); return p.knee[lo] + (p.knee[hi] - p.knee[lo]) * (x - lo); }));
