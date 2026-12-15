@@ -16,6 +16,7 @@ import { targets, maintenance } from './nutrition.js';
 import { e1rm } from './bests.js';
 import { RULES } from './bloods-rules.js';
 import { brainSignal } from './trainload.js';
+import { lifeStage } from './lifestage.js';
 
 const DAY = 864e5;
 export const BASE_DAYS = 28;
@@ -459,7 +460,7 @@ export function gather(S, opts = {}) {
   for (const [src, v] of Object.entries(prefs.off || {})) if (v) ignored.push({ source: src, why: `${SOURCES[src]?.label || src}: switched off by you` });
   const ctx = {
     female: p.sex === 'female', minor: p.ageBand === 'under18' || (+p.age > 0 && +p.age < 18), goal: p.goal || null,
-    cycleOn: !!C && !prefs.off?.cycle, natural: C?.status === 'natural' && !prefs.off?.cycle, pregnant: C?.status === 'pregnant' || p.pregnant === true || !!health.pregnant || (p.healthFlags || []).some(f => /pregnan/i.test(f)),
+    cycleOn: !!C && !prefs.off?.cycle, natural: C?.status === 'natural' && !prefs.off?.cycle, pregnant: C?.status === 'pregnant' || p.pregnant === true || !!health.pregnant || (p.healthFlags || []).some(f => /pregnan/i.test(f)) || stagePregnant(S, C),
     weightGoal: /lose|recomp|gain|weight/i.test(p.goal || ''), hrMeds, meds: Object.keys(MEDS).filter(k => health[k]),
     ramadanSuggest: rd && !fasting && !prefs.ramadanNo ? rd : null,
     // Shift work [J]: said so in the profile, or a wake time that varies by 3+ hours (SD) over 14 nights, which is a
@@ -472,3 +473,8 @@ export function gather(S, opts = {}) {
   if (ctx.pregnant) out.pregnant = { key: 'pregnant', area: 'safety', label: 'Pregnancy', value: true, at: today, source: 'your profile', say: 'pregnancy mode is on', private: true };
   return { day: today, signals: out, ctx, ignored };
 }
+
+// One life stage everywhere (13 Dec 2026 review, R2): a pregnancy given in the skin questions or the cycle screen's
+// life-stage answer must reach today's safety rules too. Before 15 Dec 2026 (audit of v257) only the cycle status and
+// the health settings did, so pregnancy recorded elsewhere never blocked a harder session.
+function stagePregnant(S, C) { try { return lifeStage(S, { cycleStatus: C?.status || null, cycle: C }).pregnant === true; } catch { return false; } }

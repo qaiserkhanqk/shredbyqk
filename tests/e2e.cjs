@@ -87,7 +87,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('first run: physical health asks the goal (4 goals)', (await p.$$('#obGoals [data-goal]')).length === 4 && /recomposition/i.test(await p.textContent('#obGoals')));
   await p.click('[data-goal=muscle]');
   check('first run: training asks only gym or home and days a week (3–6); style, sport, level and season are not asked', await p.isVisible('#obTrain') && (await p.$$('#obWhere [data-where]')).length === 2 && (await p.$$('#obDaysN [data-daysn]')).length === 4 && (await p.$$eval('#obTrain .about-q', qs => qs.filter(q => !q.hidden).map(q => q.querySelector('b').textContent).join('|'))) === 'Where?|How many days a week?');
-  await p.click('#obDaysN [data-daysn="3"]'); await p.click('#obTrainNext');
+  await p.evaluate(() => { const d = document.querySelector('#obMoreWrap'); if (d) d.open = true; }); /* 15 Dec 2026: days and week fold behind "Your week" */ await p.click('#obDaysN [data-daysn="3"]'); await p.click('#obTrainNext');
   // complete brief 13 Dec 2026 §2: food (stage 6), optional health (stage 7) and bloods are sign-up steps again, each
   // skippable (was: the plan followed at once). Posture and the activity question are still not sign-up steps.
   const optional = [];
@@ -102,7 +102,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // for muscle building (was: Gains Engine or Hypertrophy Lab only).
   check('plan: picks a program for the goal', /Gains Engine|Hypertrophy Lab|Mass Monster/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
   check('plan: training days to choose', await p.isVisible('#obDays'));
-  await p.click('#obDays [data-day="1"]'); await p.click('#obDays [data-day="3"]'); await p.click('#obDays [data-day="2"]'); await p.click('#obDays [data-day="6"]'); // Tue, Fri, Sat (later checks rely on these days)
+  await p.evaluate(() => { const d = document.querySelector('#obMoreWrap'); if (d) d.open = true; }); /* 15 Dec 2026: days and week fold behind "Your week" */ await p.click('#obDays [data-day="1"]'); await p.click('#obDays [data-day="3"]'); await p.click('#obDays [data-day="2"]'); await p.click('#obDays [data-day="6"]'); // Tue, Fri, Sat (later checks rely on these days)
   await p.click('#obExtras summary'); await p.fill('#welcomeEmail', 'sara@example'); await p.click('#obDone'); // email sits under "Email, lifts" (2026-12-09)
   check('plan: a mistyped email is caught', await p.isVisible('#welcomeErr') && await p.isVisible('#obDone'));
   await p.fill('#welcomeEmail', 'sara@example.com'); await p.click('#obDone');
@@ -126,7 +126,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('today: shortcuts are Peace and Brain optimisation; no All tools page', /Peace/.test(await p.textContent('#today .quick [data-go=calm]')) && /Brain optimisation/.test(await p.textContent('#today [data-go=brain]')) && !(await p.$('#body')) && !(await p.$('#today #nextCard')));
   await p.click('#homeWorkout'); await p.waitForTimeout(200);
   check('training: today\'s workout card with one main button', await p.isVisible('#train #nextCard') && (await p.textContent('#nextCta')).length > 0, await p.textContent('#nextTitle'));
-  check('training: a general fitness sign-up sees no sport or rehab section, and no exercise library', await p.evaluate(() => ['#athleteTools', '#rehabTools', '#exLibTile'].every(x => document.querySelector(x)?.offsetParent === null)) && await p.isVisible('#bodyMapTile') && await p.isVisible('#train [data-go=gait]'));
+  // 15 Dec 2026 (launch brief §03/§04): the body map and movement check are one tap away under "More training tools".
+  check('training: a general fitness sign-up sees no sport or rehab section, and no exercise library', await p.evaluate(() => ['#athleteTools', '#rehabTools', '#exLibTile'].every(x => document.querySelector(x)?.offsetParent === null)) && !!(await p.$('#trainMore #bodyMapTile')) && !!(await p.$('#trainMore [data-go=gait]')) && await p.isVisible('#trainMore > summary'));
   await go('today');
   await p.click('[data-feel=great]');
   check('today: after the check-in the feel buttons fold away', !(await p.isVisible('[data-feel=ok]')) && await p.isVisible('#readyChange'));

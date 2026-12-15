@@ -1,6 +1,6 @@
 // One programme on Training (QK 2026-12-11): js/trainmode.js picks the active programme type, newest choice wins.
 // Run: node tests/trainmode.test.mjs
-import { activeKind, trainSections } from '../js/trainmode.js';
+import { activeKind, trainSections, eligibility } from '../js/trainmode.js';
 import { bodyComp } from '../js/bodycomp.js';
 import { normaliseBody } from '../js/healthsync.js';
 
@@ -62,6 +62,31 @@ check('Health lean mass kept in kg', hb.lean.length === 1 && hb.lean[0].kg === 6
 const bh = bodyComp({ food: { weights: [{ at: NOW - 2 * DAY, kg: 78 }] }, healthBody: hb }, NOW);
 check('Body composition fills in from Apple Health body fat', bh.bodyFat?.pct === 21.4 && bh.bodyFat.from === 'health', JSON.stringify(bh.bodyFat));
 check('…with the scale\'s lean mass as fat-free mass', bh.ffm?.kg === 61.3, JSON.stringify(bh.ffm));
+
+// --- one shared eligibility decision (15 Dec 2026, launch brief §03 role visibility)
+{ const E = (S, o) => eligibility(S, o);
+  const every = E({ profile: { goal: 'muscle', area: 'physical' }, program: { id: 'g', start: NOW } });
+  check('everyday gym: no athlete tools, no rehab, pain reporting kept', !every.athlete && !every.rehab && every.painReport, JSON.stringify(every));
+  check('running or hybrid alone: no athlete lab', !E({ profile: { goal: 'hybrid', also: ['run'] } }).athlete);
+  check('athlete opted in (Train for a sport): athlete tools', E({ profile: { area: 'physical', also: ['sport'], alsoAt: { sport: NOW - DAY } } }).athlete);
+  check('a sport programme: athlete tools', E({ program: { id: 'ath-x', start: NOW } }, { athleteProgram: true }).athlete);
+  check('a stale "sport" left in the profile does not beat a later opt-out',
+    !E({ profile: { also: ['sport'], alsoAt: { sport: NOW - 5 * DAY }, optOut: { sport: NOW - DAY } } }).athlete);
+  check('…but opting in again after the opt-out counts', E({ profile: { also: ['sport'], alsoAt: { sport: NOW }, optOut: { sport: NOW - DAY } } }).athlete);
+  check('an old sport sign-up (area) does not beat a later opt-out', !E({ profile: { area: 'performance', optOut: { sport: NOW - DAY } } }).athlete);
+  check('an old athlete plan kept in history does not make someone an athlete after an opt-out',
+    !E({ athlete: { sport: 'cricket' }, profile: { optOut: { sport: NOW - DAY } } }).athlete);
+  const ar = E({ program: { id: 'ath-x', start: NOW }, rehab: { active: { cond: 'knee' } } }, { athleteProgram: true });
+  check('athlete with active rehab: rehab first, athlete tools kept compatible, no competing Start', ar.athlete && ar.rehab && ar.restrictionsFirst && !ar.competingStart, JSON.stringify(ar));
+  check('a paused or hidden rehab plan never drops its restrictions', E({ rehab: { active: { cond: 'knee', paused: true }, restrictions: ['no deep knee flexion'] } }).restrictions.length === 1);
+  check('rehab chosen with no plan yet: rehab view', E({ profile: { area: 'rehab' } }).rehab);
+  check('mentioning discomfort never enrols in rehab', !E({ profile: { area: 'physical', pain: [{ area: 'knee', at: NOW }] } }).rehab);
+  check('nutrition only, no plan: no fabricated workout, no specialist upsell', (r => !r.athlete && !r.programParts)(E({ profile: { focus: 'food', area: 'nutrition' } })));
+  check('switching to hybrid takes the athlete tools away with the old sport plan (QK 2026-12-11)', !E({ program: { id: 'ath-x', start: NOW - 5 * DAY }, hybrid: { startedAt: NOW - DAY } }, { athleteProgram: true }).athlete);
+  check('"also rehab" in Profile alone adds no Rehab section (no plan running)', !E({ profile: { area: 'physical', also: ['rehab'] } }).rehab);
+  check('the Combine still counts an athlete sign-up as an athlete (athleteAccess), until an opt-out', E({ profile: { area: 'performance' }, program: { id: 'g', start: NOW } }).athleteAccess && !E({ profile: { area: 'performance', optOut: { sport: NOW } }, program: { id: 'g', start: NOW - DAY } }).athleteAccess);
+  check('pain reporting stays for everyone', [every, ar, E({ profile: { focus: 'food' } })].every(r => r.painReport));
+}
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

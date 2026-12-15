@@ -516,15 +516,15 @@ export function brainNext(S, quranSets = [], now = Date.now()) {
   // A brand-new user's first go is the shortest game (QK, 2026-12-12; ux-benchmark brain 2.4 #2): a first result in
   // under a minute. Speed Flash and its 10-session plan follow straight after, unchanged.
   if (!(B.drills || []).length && !(B.games || []).length)
-    return { kind: 'game', game: 'clash', first: true, title: 'Colour Clash · 45 seconds', sub: 'Tap the colour of the ink, not the word. A quick first go.', cta: 'Start Colour Clash' };
+    return { kind: 'game', game: 'clash', first: true, title: 'Colour Clash · 45 seconds', sub: 'Tap the colour of the ink, not the word. A quick first go.', dur: '45 seconds', cta: 'Start Colour Clash' };
   if (prog.due && !(B.drills || []).some(d => d.kind === 'speed' && dayKey(d.at) === today))
-    return { kind: 'speed', title: prog.phase === 'block' ? `Speed Flash · session ${prog.done + 1} of ${prog.of}` : `Booster · session ${prog.done + 1} of ${prog.of}`, sub: 'About 4 minutes. Trains how fast you take things in.', cta: 'Start Speed Flash' };
-  if (due) return { kind: 'quran', title: `Review ${due} verse${due === 1 ? '' : 's'}`, sub: 'Due today. Recite from memory, then check.', cta: 'Review now' };
+    return { kind: 'speed', title: prog.phase === 'block' ? `Speed Flash · session ${prog.done + 1} of ${prog.of}` : `Booster · session ${prog.done + 1} of ${prog.of}`, sub: 'About 4 minutes. Trains how fast you take things in.', dur: 'About 4 min', resume: prog.done > 0, cta: prog.done > 0 ? 'Continue Speed Flash' : 'Start Speed Flash' };
+  if (due) return { kind: 'quran', title: `Review ${due} verse${due === 1 ? '' : 's'}`, sub: 'Due today. Recite from memory, then check.', dur: `${due} verse${due === 1 ? '' : 's'}`, cta: 'Review now' };
   const { next } = lessonQueue(B.lessons, now);
-  if (next && !Object.values(B.lessons || {}).some(l => l.read && dayKey(l.read) === today)) return { kind: 'lesson', id: next.id, title: next.title, sub: `A ${next.mins}-minute lesson.`, cta: 'Read' };
+  if (next && !Object.values(B.lessons || {}).some(l => l.read && dayKey(l.read) === today)) return { kind: 'lesson', id: next.id, title: next.title, sub: `A ${next.mins}-minute lesson.`, dur: `${next.mins} min`, cta: 'Read' };
   // The main button always starts something (brain 2.4 #1): the game not played last, so the two take turns.
   if (!doneToday(B.games)) { const last = (B.games || []).filter(g => g.game === 'clash' || g.game === 'grid').slice(-1)[0]?.game, id = last === 'clash' ? 'grid' : 'clash', g = GAMES.find(x => x.id === id);
-    return { kind: 'game', game: id, title: g.name, sub: g.sub, cta: `Start ${g.name}` }; }
+    return { kind: 'game', game: id, title: g.name, sub: g.sub, dur: `${g.minutes} min`, cta: `Start ${g.name}` }; }
   if (S.prefs?.secularCalm) return { kind: 'done', title: 'Brain work done for today', sub: 'Read a lesson, or rest. Sleep is when it all sticks.', cta: 'See the games' };
   return { kind: 'done', title: 'Brain work done for today', sub: 'Learn a new verse, or rest. Sleep is when it all sticks.', cta: 'Learn a verse' };
 }

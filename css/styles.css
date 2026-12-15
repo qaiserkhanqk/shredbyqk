@@ -2452,7 +2452,12 @@ details.fold-more > .fold-body > .card, details.fold-more > .fold-body > .stack 
 details.fold-more > .fold-body > h2.lg-sec { display: none; } /* the fold's own summary names it */
 details.fold-more > .fold-body > #lgPicture { padding: 0; background: none; border: 0; }
 /* Mind (round 2): today's brain step, the one filled action, comes first; the order inside each block is unchanged. */
-#brain > .back, #brain > .scene-hero, #brain > .mind-quick { order: -3; }
+#brain > .back, #brain > .scene-hero, #brain > .mind-quick, #brain > .mind-seg { order: -3; }
+/* Mind: two plainly named choices, Mental Health and Brain Optimisation (launch brief §06, 15 Dec 2026). */
+.mind-seg { display: flex; gap: 4px; background: var(--surface-2); border-radius: 99px; padding: 4px; margin: 0 0 14px; }
+.mind-seg button { flex: 1 1 0; min-height: 44px; border: 0; background: none; color: var(--muted); font: 700 .9rem var(--f-data); border-radius: 99px; cursor: pointer; padding: 6px 8px; }
+.mind-seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(var(--scrim-rgb),.3); }
+.mind-seg button:focus-visible { outline: 2px solid var(--z1); outline-offset: 2px; }
 #brainMain { display: contents; }
 #brainMain > .next-brain { order: -2; }
 /* Contrast (round 2, measured with tools/ux-shots.cjs CONTRAST=1): the only normal text under AA was the faded
@@ -2539,3 +2544,126 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 .tone-bad { color: var(--bad); background: rgba(var(--bad-rgb), .12); }
 .sc-over { color: var(--warn); font-weight: 600; }
 .sc-restricted { color: var(--warn); border-left: 3px solid var(--warn); padding-left: 8px; }
+
+/* Training screen, 15 Dec 2026 (launch brief §04): a compact date line and Today control at the top, the week, then the
+   selected day's figures in one row, then the plan. Wraps at large text sizes rather than clipping. */
+.train-head { align-items: center; }
+.train-head .train-date { font-size: 1.15rem; line-height: 1.3; margin: 2px 0 0; font-weight: 600; }
+.train-head #trainTodayBtn { min-height: 44px; }
+.train-figs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.train-figs[hidden] { display: none; }
+.train-figs .tfig { flex: 1 1 96px; display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--surface, #11141C); min-width: 0; }
+.train-figs .tfig b { font-size: 0.98rem; overflow-wrap: anywhere; }
+.train-more { margin: 8px 0 12px; }
+.train-more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--muted, #A6A398); }
+.train-more[open] > summary { margin-bottom: 8px; }
+/* Narrow phones (320–359 px): three figures stay on one row and the legend on one line, so the plan heading starts on
+   the first screen. Large text sizes still wrap (flex-wrap), nothing is clipped. */
+.train-figs .tfig { flex-basis: 84px; }
+@media (max-width: 359px) {
+  .tcal-hint, .tcal-k.fut { display: none; }
+  .train-figs { gap: 6px; }
+  .train-figs .tfig { padding: 8px 9px; }
+  .train-figs .tfig b { font-size: 0.9rem; }
+}
+
+/* Nutrition, 15 Dec 2026 (launch brief §05): My diet plan and My supplements in one card under the day's progress.
+   Rows stay one line where they can and wrap at large text sizes; buttons keep a 44 px target. */
+.plan-now { gap: 10px; }
+.plan-now .card-head .linkbtn { min-height: 44px; }
+.pt-next { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); }
+.pt-next-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.pt-portions { color: var(--text-2); }
+.pt-btns { gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.pt-btns .cta { min-height: 44px; padding: 0 18px; }
+.pt-btns .linkbtn, .supp-manage, .plan-now [data-fullplan] { min-height: 44px; }
+.pt-row { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px 2px; border-bottom: 1px solid var(--line); }
+.pt-row:last-of-type { border-bottom: 0; }
+.pt-row .pt-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.pt-row.done .pt-st { color: var(--good); }
+.pt-row .pt-st { color: var(--muted); white-space: nowrap; }
+.supp-today { gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.supp-today[hidden] { display: none; }
+.supp-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 4px 0; }
+.supp-what { display: grid; gap: 1px; min-width: 0; }
+.supp-what b { overflow-wrap: anywhere; font-weight: 600; }
+.supp-act { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+.supp-act .ghost, .supp-act .linkbtn { min-height: 44px; min-width: 44px; }
+.supp-state { font-size: .85rem; }
+.supp-state.taken { color: var(--good); }
+.supp-state.skip { color: var(--muted); }
+.supp-warn { color: var(--warn); }
+@media (max-width: 359px) { .supp-row { flex-wrap: wrap; } .pt-row { grid-template-columns: 64px minmax(0, 1fr) auto; } }
+/* Nutrition head and progress, compact (15 Dec 2026, launch brief §05: the plan and first supplement on the first screen). */
+.food-head { align-items: center; }
+.food-head .display.h1 { font-size: 1.15rem; line-height: 1.3; margin-top: 2px; font-family: inherit; font-weight: 600; }
+#foodToday .kbig { font-size: 1.7rem; }
+#foodToday .food-sum .left .num { font-size: 1.25rem; }
+#foodToday { gap: 8px; }
+.plan-now > .stack { gap: 8px; }
+.plan-now .card-head { margin: 0; min-height: 44px; }
+.pt-next { padding: 8px 10px; gap: 2px; }
+.pt-portions { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pt-btns { margin-top: 2px; }
+.pt-btns .cta { width: auto; flex: 0 0 auto; }
+.pt-row { padding: 2px 2px; min-height: 28px; align-items: center; }
+.supp-today { padding-top: 6px; gap: 2px; }
+/* The warning spans the row under the name, so the buttons keep their width and the text isn't squeezed. */
+.supp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; padding: 2px 0; }
+.supp-row .supp-what { display: contents; }
+.supp-row .supp-what > b { grid-column: 1; grid-row: 1; align-self: end; }
+.supp-row .supp-what > .muted { grid-column: 1; grid-row: 2; }
+.supp-row .supp-act { grid-column: 2; grid-row: 1 / span 2; }
+.supp-row .supp-warn { grid-column: 1 / -1; }
+.plan-now, #foodToday { padding: 14px 14px 12px; }
+.pt-btns { display: flex; flex-wrap: nowrap; gap: 14px; }
+.pt-row { grid-template-columns: max-content minmax(0, 1fr) auto; }
+.pt-sum { display: flex; flex-wrap: wrap; gap: 6px; }
+.pt-chip { font-size: .8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--text-2); }
+.pt-chip.done { color: var(--good); border-color: rgba(var(--good-rgb), .4); }
+.pt-chip.miss { color: var(--muted); border-style: dashed; }
+/* One line for the day's total (15 Dec 2026): eaten and the likely range on the left, what's left on the right. */
+#foodToday .food-sum { align-items: baseline; }
+#foodToday .food-sum > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+#foodToday .food-sum > div:first-child > p { margin: 0 !important; }
+#foodToday .food-sum .left { display: flex; align-items: baseline; gap: 6px; }
+#foodToday .kbig { margin-top: 0; font-size: 1.45rem; }
+.food-head .display.h1 { margin-top: 0; }
+.plan-now .card-head { align-items: center; }
+.pt-portions b { color: var(--text); font-weight: 600; }
+.fcal-d { min-height: 58px; padding: 4px 0; }
+#foodToday .food-sum .left { flex-shrink: 0; white-space: nowrap; }
+/* The last few rows of the first screen (15 Dec 2026, measured at 390x844 with a four-meal plan and six supplements). */
+#food.screen { gap: 10px; }
+.supp-today { padding-top: 4px; }
+.supp-today .card-head { min-height: 0; }
+.plan-now { padding-top: 10px; }
+.plan-now .card-head b { font-size: .98rem; }
+#foodToday .food-sum .eyebrow { font-size: .68rem; }
+#foodToday .food-sum > div:first-child > p { font-size: .75rem; }
+#foodToday .kbig { font-size: 1.3rem; }
+#foodToday .food-sum .left .num { font-size: 1.15rem; }
+#foodToday .mcell { gap: 2px; }
+.food-head { padding-top: 0; }
+.pt-portions { -webkit-line-clamp: 1; }
+.plan-now > .stack, #planToday { gap: 6px; }
+.pt-next { padding-bottom: 6px; }
+#food.screen { gap: 8px; }
+
+/* Longevity, 15 Dec 2026 (launch brief §06): Your next step, What changed, then Your health records as labelled rows
+   instead of a grid of equal tiles. Rows keep their data-bio / data-go so every destination stays where it was. */
+.lg-next-btns { gap: 14px; align-items: center; flex-wrap: wrap; }
+.lg-next-btns .linkbtn { min-height: 44px; }
+.lg-change { display: grid; gap: 2px; text-align: left; padding: 8px 0; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; min-height: 44px; cursor: pointer; }
+.lg-change:last-of-type { border-bottom: 0; }
+.lg-sub { font-size: .95rem; font-weight: 600; margin: 6px 2px 0; }
+.lg-records.bio-grid { display: flex; flex-direction: column; gap: 6px; }
+.lg-records .bio-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; align-items: center; min-height: 56px; padding: 10px 14px; margin: 0; text-align: left; color: inherit; font: inherit; width: auto; cursor: pointer; }
+.lg-records .bio-row .bio-top { grid-column: 1; grid-row: 1; }
+.lg-records .bio-row > .muted { grid-column: 1; grid-row: 2; }
+.lg-records .bio-row .chev { grid-column: 2; grid-row: 1 / span 2; color: var(--muted); }
+.lg-records .bio-tile.soon { min-height: 0; padding: 10px 14px; }
+.bio-look { color: var(--warn); }
+
+/* "What got in the way?" answers (launch brief §09): full-size touch targets. */
+#barrierCard .mchip { min-height: 44px; }

@@ -42,7 +42,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     {
       const { c, p } = await signUp('physical', 9);
       // The row redraws on each tap, so find the next unpicked day afresh every time.
-      for (let i = 0; i < 7 && await p.$('#obDays [data-day][aria-pressed=false]'); i++) await p.click('#obDays [data-day][aria-pressed=false]');
+      await p.evaluate(() => { const d = document.querySelector('#obMoreWrap'); if (d) d.open = true; }); /* 15 Dec 2026: days and week fold behind "Your week" */ for (let i = 0; i < 7 && await p.$('#obDays [data-day][aria-pressed=false]'); i++) await p.click('#obDays [data-day][aria-pressed=false]');
       await p.click('#obDone'); await p.waitForTimeout(900);
       const t = await card(p);
       check('training day: the Today card sits under the faith card and above the scores', t.shown && t.afterFaith && t.beforeScores, JSON.stringify(t));

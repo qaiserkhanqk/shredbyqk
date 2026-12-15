@@ -5,7 +5,7 @@ import { visibleTests } from './fitnessage.js';
 import * as L from './longevity.js';
 import * as PU from './picture-ui.js';
 import * as BIO from './biology.js';
-import { nextStep } from './lgnext.js';
+import * as LH from './lghome.js'; // Your next step, What changed, Your health records (15 Dec 2026)
 import { initBloods, renderBloods } from './bloods-ui.js';
 import { initFamily, renderFamily } from './family-ui.js';
 
@@ -45,7 +45,15 @@ function leverHTML(S) {
     <details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${w.all.map(l => `<li class="small muted"><b>${esc(l.label)}</b>: ${esc(l.source)}</li>`).join('')}</ul><p class="muted small" style="margin:4px 0 0">${esc(L.LEVER_NOTE)}</p></details></div>`;
 }
 
-export function initLongevity(x) { X = x; initBloods(x); initFamily(x); }
+export function initLongevity(x) {
+  X = x; initBloods(x); initFamily(x);
+  // "Not now" on Your next step (15 Dec 2026): hides that step for a few days; a reading worth a look can't be put off.
+  document.getElementById('lgBio')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-lgdefer]'); if (!b) return;
+    const lg = (X.S.longevity ||= {}); (lg.deferred ||= {})[b.dataset.lgdefer] = Date.now() + LH.DEFER_DAYS * 864e5;
+    X.persist?.(); renderLongevity(); document.getElementById('lgNextBtn')?.focus({ preventScroll: true });
+  });
+}
 export { renderBloods, renderFamily };
 
 const tileHTML = t => {
@@ -57,13 +65,27 @@ const tileHTML = t => {
     : `<button type="button" class="card bio-tile" data-go="${t.go}" data-bio="${t.id}">${inner}</button>`;
 };
 
+// One record row: a labelled button to its screen, with the latest value, its note and when it was checked.
+const recordHTML = r => `<button type="button" class="card bio-row${r.bio ? ' bio-tile' : ''}" data-go="${r.go}"${r.bio ? ` data-bio="${r.bio}"` : ` data-rec="${r.id}"`}>
+    <span class="bio-top"><b>${esc(r.label)}</b>${r.look ? '<span class="small bio-look">Worth a look</span>' : ''}</span>
+    <span class="muted small">${esc([r.value, r.sub, r.when].filter(Boolean).join(' · ') || 'Open')}</span><span class="chev" aria-hidden="true">›</span></button>`;
+
 export function renderLongevity() {
   const S = X.S;
-  // "Your next step" leads (js/lgnext.js). The Genes tile is back after Family history (QK, 13 Dec 2026: "bring it back"):
-  // greyed out, not tappable, never a value, and never the next step.
-  const tiles = BIO.tiles(S), ns = nextStep(tiles);
-  $('#lgBio').innerHTML = `${ns ? `<div class="card stack" id="lgNext" data-kind="${ns.kind}"><span class="eyebrow">Your next step</span><b id="lgNextLine">${esc(ns.line)}</b>${ns.cta ? `<button type="button" class="cta" id="lgNextBtn" data-go="${ns.go}">${esc(ns.cta)}</button>` : ''}</div>` : ''}
-    <div class="bio-grid">${tiles.map(tileHTML).join('')}</div>
+  // Launch brief §06 (15 Dec 2026): one next step, at most two changes, then the records as labelled rows (js/lghome.js),
+  // replacing the grid of equal tiles. The Genes item stays after Family history (QK, 13 Dec 2026: "bring it back"):
+  // greyed out, information only, never a button, never a value, never the next step.
+  const tiles = BIO.tiles(S), ns = LH.startHere(tiles, { deferred: S.longevity?.deferred || {} }), ch = LH.whatChanged(tiles), rows = LH.records(tiles, S);
+  const genes = tiles.find(t => t.id === 'genes'), fam = rows.findIndex(r => r.id === 'family');
+  const list = rows.map(recordHTML);
+  if (genes) list.splice(fam >= 0 ? fam + 1 : list.length, 0, tileHTML(genes));
+  $('#lgBio').innerHTML = `${ns ? `<div class="card stack" id="lgNext" data-kind="${ns.kind}"><span class="eyebrow">Your next step</span><b id="lgNextLine">${esc(ns.line)}</b>${ns.why ? `<p class="small muted" id="lgNextWhy" style="margin:0">${esc(ns.why)}</p>` : ''}
+      ${ns.cta ? `<div class="row lg-next-btns"><button type="button" class="cta" id="lgNextBtn" data-go="${ns.go}">${esc(ns.cta)}</button>${ns.defer ? `<button type="button" class="linkbtn" id="lgNextLater" data-lgdefer="${esc(ns.id)}">Not now</button>` : ''}</div>` : ''}</div>` : ''}
+    <div class="card stack" id="lgChanged"><span class="eyebrow">What changed</span>
+      ${ch.items.length ? ch.items.map(x => `<button type="button" class="lg-change" data-go="${x.go}" data-change="${x.id}"><span class="bio-top"><b>${esc(x.title)}: ${esc(x.word.toLowerCase())}</b>${BIO.ARROWS[x.dir] ? `<span class="bio-arrow" aria-hidden="true">${BIO.ARROWS[x.dir][0]}</span>` : ''}</span><span class="small">${esc([x.value, x.unit].filter(Boolean).join(' '))}</span><span class="muted small">${esc(x.period)} · latest ${esc(x.fresh.toLowerCase())} · ${esc(x.source)}</span></button>`).join('')
+        : `<p class="muted small" style="margin:0" id="lgChangedMissing">${esc(ch.missing)}</p>`}</div>
+    <h3 class="lg-sub">Your health records</h3>
+    <div class="bio-grid lg-records">${list.join('')}</div>
     ${leverHTML(S)}
     <p class="muted small" style="margin:0">Patterns from your own readings. Not a diagnosis.</p>`;
   PU.renderPicture(S);

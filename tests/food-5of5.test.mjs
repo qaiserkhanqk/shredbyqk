@@ -75,6 +75,18 @@ const base = { weights: stall.weights, goal: 'lose', target: T, adapt: {}, avgSt
   check('…the person still chooses: steps and "keep" are still offered', on.choices.some(x => x.id === 'steps') && on.choices.some(x => x.id === 'keep'));
   const prof = { ...P }, ad = {}; A.applyChoice({ profile: prof, adapt: ad, decision: on, choiceId: 'keep', weight: 85, now: NOW });
   check('choosing "keep" changes nothing; the history keeps the burn estimate', !prof.kcalAdjust && ad.history[0].tdeeEst === on.energy.kcal); }
+// Audit of v257 (15 Dec 2026): with every logged meal's amount unconfirmed, the burn estimate said "unsure" but the
+// check-in still fell through to a fixed calorie cut. An uncertain log must never lead to a cut.
+const uncertain = { ...base, log: stall.log.map(row => ({ ...row, askPortion: true })) };
+check('uncertain estimate', A.energyFor(uncertain).reason === 'unsure');
+check('no cut while unresolved', !A.evaluate(uncertain).choices.some(c => c.delta < 0), JSON.stringify(A.evaluate(uncertain).choices));
+// …and at the edges of the 20% share of the last 14 days (UNSURE_SHARE in js/energy.js): mark meals from newest back until a share is reached.
+{ const rows = stall.log.filter(r => r.at >= NOW - 14 * DAY && r.at <= NOW).sort((a, b) => b.at - a.at), tot = rows.reduce((t, r) => t + r.kcal, 0);
+  const mark = share => { let acc = 0; const ids = new Set(); for (const r of rows) { if (acc / tot >= share) break; acc += r.kcal; ids.add(r); } return { ...base, log: stall.log.map(r => ids.has(r) ? { ...r, askPortion: true } : r) }; };
+  check('about 10% unchecked: estimate still used', A.energyFor(mark(0.1)).reason !== 'unsure');
+  check('20% or more unchecked: no cut', !A.evaluate(mark(0.21)).choices.some(c => c.delta < 0));
+  check('…and "Check meal amounts" is offered', A.evaluate(mark(0.21)).choices.some(c => c.id === 'portions'));
+  check('confirmed amounts lift the hold', A.energyFor({ ...base, log: stall.log.map(r => ({ ...r, portionConfirmed: true })) }).reason !== 'unsure'); }
 const withLog = x => A.evaluate({ ...base, log: stall.log, incomplete: {}, ...x });
 const noCut = d => !d.choices.some(c => c.delta < 0);
 check('hold: Ramadan wins (no change offered)', withLog({ ramadan: true }).kind === 'ramadan' && noCut(withLog({ ramadan: true })));

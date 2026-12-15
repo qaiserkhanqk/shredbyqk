@@ -18,7 +18,17 @@ import * as BLU from './bodyload-ui.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let host = null, last = null, lastAt = 0, busy = null, inputs = {};
+let host = null, last = null, lastAt = 0, busy = null, inputs = {}, lastSafety = '';
+/**
+ * Everything a tier-1 safety rule reads from the saved state (15 Dec 2026 audit of v257: telling the app about a
+ * pregnancy only saved the setting, so a decision made minutes earlier, possibly a harder session, stayed on screen for
+ * up to 10 minutes). Any change here recomputes today at once, whichever screen made it: life stage, health flags and
+ * medicines, illness and doctor notes, blood results, rehab.
+ */
+export function safetyKey(s) {
+  const p = s?.profile || {}, b = s?.longevity?.bloods || [];
+  try { return JSON.stringify([p.pregnant, p.lifeStageFrom, p.breastfeeding, p.health, p.healthFlags, p.meds, s?.illness, s?.doctorNote, b.length, b[b.length - 1]?.at, !!s?.rehab?.active, s?.rehab?.restrictions]); } catch { return String(Math.random()); }
+}
 const S = () => host.S();
 const fmtV = s => (typeof s.value === 'boolean' ? 'yes' : `${s.value}${s.unit && !/^of /.test(s.unit) ? (s.unit.startsWith('/') || s.unit === '%' || s.unit === '×' ? '' : ' ') + s.unit : s.unit ? ' ' + s.unit : ''}`);
 
@@ -39,13 +49,13 @@ async function coachRow() {
 export async function refresh({ force = false } = {}) {
   if (!host) return null;
   if (busy) return busy;
-  if (!force && last && Date.now() - lastAt < 10 * 60e3 && last.day === dayKey(Date.now())) return last;
+  if (!force && last && Date.now() - lastAt < 10 * 60e3 && last.day === dayKey(Date.now()) && safetyKey(S()) === lastSafety) return last;
   busy = (async () => {
     const s = S(), cycleOn = !!host.cycleOn?.();
     try { const row = await coachRow(); if (row) BT.applyCoach(s, row); } catch { /* keep the last one */ }
     inputs = { bloods: await BS.readBloods(s), cycle: cycleOn ? await BS.readCycle(s) : null, dna: await BS.readDna(s), rehabArea: host.rehabArea?.() || null, tempC: host.tempC?.() };
     const before = JSON.stringify(BT.planAdjust(last));
-    last = BT.decideToday(s, inputs); lastAt = Date.now();
+    last = BT.decideToday(s, inputs); lastAt = Date.now(); lastSafety = safetyKey(s);
     BT.applyToday(s, last);
     try { PMA.update(s, last); } catch (e) { console.warn('personal model', e); } // shadow learning; never changes the plan
     host.persist();

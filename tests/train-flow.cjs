@@ -102,7 +102,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('…the workout is closed: no Continue, and no second sheet afterwards', s.wl?.done === true && !/Continue/.test(await text('#nextBtn')) && await p.evaluate(() => document.querySelector('#rsheet').hidden));
   // Done today: the session stays in the programme, open to check or change; every session can be opened and started.
   check('done today: the programme still shows today\'s session: "Done today", Today\'s workout, no play icon', await vis('#nextCard') && /done today/i.test(await text('#nextEyebrow')) && /Today's workout/.test(await text('#nextBtn')) && !(await vis('#nextBtn svg')) && /Pick another session/.test(await text('#nextAlt')) && !/Open it to/.test(await text('#nextCard')));
-  check('…below the programme line, not above it', await p.evaluate(() => !!(document.querySelector('#progHero').compareDocumentPosition(document.querySelector('#nextCard')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+  // 15 Dec 2026 (launch brief §04): today's workout and its Start come first; the programme line follows it.
+  check('…above the programme line, so Start is on the first screen', await p.evaluate(() => !!(document.querySelector('#nextCard').compareDocumentPosition(document.querySelector('#progHero')) & Node.DOCUMENT_POSITION_FOLLOWING)));
   await tap('#nextBtn');
   check('"See or change" reopens today\'s sets, ticked and editable', await vis('#workout') && (await p.$$(`[data-wlex="${ex}"] .wl-row.done`)).length >= 2 && /Save changes/.test(await text('#wlFinish')));
   await p.fill(`[data-wlex="${ex}"] .wl-row[data-wln="1"] [data-wlf=reps]`, '7'); await p.dispatchEvent(`[data-wlex="${ex}"] .wl-row[data-wln="1"] [data-wlf=reps]`, 'change');
@@ -175,7 +176,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.plan = { ...(S.plan || {}), days: [1, 2, 3, 4, 5, 6, 0] }; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
   // Training redesign (v221, 2026-12-12): the programme leads and the day calendar sits below it.
-  check('the programme leads Training, with the day calendar below it', await vis('#trainCal') && await p.evaluate(() => { const c = document.querySelector('#trainCal'), h = document.querySelector('#progHero'); return !!(h.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING); }));
+  // 15 Dec 2026 (launch brief §04 replaces QK 2026-12-05): the week leads Training, the programme sits below today's workout.
+  check('the week leads Training, with the programme below it', await vis('#trainCal') && await p.evaluate(() => { const c = document.querySelector('#trainCal'), h = document.querySelector('#progHero'); return !!(c.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING); }));
   check('…21 days: two weeks back, today, one week ahead', (await p.$$('#trainCal .tcal-d')).length === 21, (await p.$$('#trainCal .tcal-d')).length);
   check('…today is selected and in view', await p.evaluate(() => { const t = document.querySelector('#trainCal .tcal-d.sel'), s = document.querySelector('#trainCal .tcal-strip'); if (!t || t.dataset.tcal !== '0' || !/Today/.test(t.innerText)) return false; const a = t.getBoundingClientRect(), b = s.getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1; }));
   check('…the date shows on every day', await p.evaluate(() => [...document.querySelectorAll('#trainCal .tcal-n')].every(n => /^\d{1,2}$/.test(n.textContent))));

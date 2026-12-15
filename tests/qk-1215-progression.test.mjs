@@ -20,6 +20,22 @@ check('15 reps on an 8 target jumps', r.kg > 62.5 && r.kg <= 72, JSON.stringify(
 // 4. Beginners: never more than 10%.
 r = P.nextFor(BP, day('benchPress', 0, 60, 12, [4, 4, 4]), { beginner: true });
 check('beginner jump capped at 10%', r.kg <= 66 + 1e-9 && r.kg > 60, JSON.stringify(r));
+// 4b. Audit (15 Dec 2026, v257): one ordinary step broke the beginner cap on light loads (10 → 12.5, 15 → 17.5, 20 → 22.5).
+// The cap applies to the FINAL recommendation, after rounding and equipment.
+for (const kg of [10, 15, 20, 25, 30, 60]) {
+  const x = P.nextFor(BP, day('benchPress', 0, kg, 12, [4, 4, 4]), { beginner: true });
+  check('beginner final cap at ' + kg, x.kg <= kg * 1.1 + 1e-9, JSON.stringify(x));
+}
+// 4c. The same cap with micro plates, a small dumbbell in a rep range, pounds and a light week.
+{ const x = P.nextFor(BP, day('benchPress', 0, 10, 12, [4, 4, 4]), { beginner: true, micro: true });
+  check('beginner + micro plates: small jump inside 10%', x.kg > 10 && x.kg <= 11 + 1e-9, JSON.stringify(x)); }
+{ const x = P.nextFor(CURL, day('curl', 0, 5, 12, [4, 4, 4], { target: 12 }), { beginner: true, scheme: { lo: 8, hi: 12, sets: 3 } });
+  check('beginner 5 kg dumbbell at top of range: no 7.5 kg jump', x.kg <= 5.5 + 1e-9, JSON.stringify(x));
+  check('…reps stay inside the 8–12 range', x.reps >= 8 && x.reps <= 12, JSON.stringify(x)); }
+{ const x = P.nextFor(BP, day('benchPress', 0, 45, 12, [4, 4, 4]), { beginner: true, unit: 'lb' });
+  check('beginner in pounds capped at 10%', x.kg <= 45 * 1.1 + 1e-9, JSON.stringify(x)); }
+{ const x = P.nextFor(BP, day('benchPress', 0, 20, 12, [4, 4, 4]), { beginner: true, light: true });
+  check('beginner light week never goes up', x.kg <= 20, JSON.stringify(x)); }
 // 5. Under 18: still at most 10%, whatever the answers.
 r = P.nextFor(BP, day('benchPress', 0, 60, 12, [4, 4, 4]), { youth: true });
 check('under 18 capped at 10%', r.kg <= 66 + 1e-9, JSON.stringify(r));

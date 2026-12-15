@@ -121,15 +121,20 @@
     <div class="quick" role="group" aria-label="Quick tools">
       <button type="button" class="quick-btn" id="snapMeal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Snap meal</button>
       <button type="button" class="quick-btn" data-go="calm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Peace</button>
-      <button type="button" class="quick-btn" data-go="brain" data-scrollto="#brainMain .next-brain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg>Brain optimisation</button>
+      <button type="button" class="quick-btn" data-go="brain" data-mindview="brain" data-scrollto="#brainMain .next-brain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg>Brain optimisation</button>
     </div>
     <button type="button" id="rehabToday" hidden></button>
   </section>
 
   <!-- TRAIN -->
   <section class="screen" id="train">
-    <div class="page-head"><div><span class="eyebrow">Train</span><h1 class="display h1" id="trainTitle">Your programme</h1></div></div>
-    <div id="progHero"></div>
+    <div class="page-head train-head"><div><span class="eyebrow">Train</span><h1 class="train-date" id="trainTitle">Today</h1></div><button type="button" class="ghost" id="trainTodayBtn" hidden>Today</button></div>
+    <!-- Day calendar (QK, 2026-12-05, like the Food tab's): two weeks back, one week ahead, the split on each training day -->
+    <div class="tcal" id="trainCal" hidden></div>
+    <!-- A past day tapped on the calendar opens here, under the strip, not in History (QK, 2026-12-05) -->
+    <div class="tday" id="trainDay" hidden></div>
+    <!-- 15 Dec 2026 (launch brief §04): the selected day's workout, steps and calories, compact, right under the week. -->
+    <div class="train-figs" id="trainFigs" role="group" aria-label="This day at a glance"></div>
     <!-- Today's workout sits inside the programme, under its line (QK, 2026-12-04: "today's workout should be visible in my program"). -->
     <div class="card next" id="nextCard">
       <span class="eyebrow" id="nextEyebrow"></span>
@@ -139,22 +144,13 @@
       <button class="linkbtn" type="button" id="nextAlt" hidden></button>
       <div class="time-cap plan-ans" id="planAns" hidden></div>
     </div>
+    <!-- Repeated friction (launch brief §09): one optional "What got in the way?" after missed planned sessions (js/barrier-ui.js). -->
+    <div class="card stack" id="barrierCard" hidden></div>
     <!-- Fixes the app added from what it noticed (js/weaklinks-ui.js), right under the programme (QK 2026-12-12). -->
     <div class="card stack" id="bsRemind" hidden></div>
     <div class="card stack" id="wlTrainTop" hidden></div>
     <div class="card stack home-posture" id="homePosture" hidden></div>
-    <!-- Check yourself (QK 2026-12-12: "below my programme I can map my body, test how I move"): always visible. -->
-    <div class="stack train-tools" id="checkTools" style="gap:10px">
-    <div class="prog-head"><span class="eyebrow">Check yourself</span><span class="muted small">Body map, movement and posture</span></div>
-      <button type="button" class="tile bodymap-tile" id="bodyMapTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v7M8 9h8M12 13l-3 7M12 13l3 7"/><circle cx="12" cy="13" r="1"/><circle cx="9" cy="20" r="1"/><circle cx="15" cy="20" r="1"/></svg></span><span><b id="bodyMapTitle">Map my body</b><span id="bodyMapSub">One minute on camera. The app learns your proportions and mobility, then judges every exercise against your body, not a textbook.</span></span></button>
-      <button type="button" class="tile" data-go="gait"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round"><path d="M8 4c2 0 3 2 3 4s-1 5-3 5-3-3-3-5 1-4 3-4zM16 9c2 0 3 2 3 4s-1 4-3 4-3-2-3-4 1-4 3-4z"/></svg></span><span><b>Test how you move</b><span>Walking and running, jump height, knee control.</span></span></button>
-      <button type="button" class="tile" data-go="scan" id="postureTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="M12 7v13M8 10h8M7 21h10"/></svg></span><span><b>Check how you stand</b><span>Posture: two photos, 1 minute. The app gives you a short daily routine for what it sees.</span></span></button>
-      <button type="button" class="tile" id="exLibTile" hidden><span class="tile-ic"></span><span><b>Exercise library</b><span>Any single exercise, with the camera checking your form.</span></span></button>
-    </div>
-    <!-- Day calendar (QK, 2026-12-05, like the Food tab's): two weeks back, one week ahead, the split on each training day -->
-    <div class="tcal" id="trainCal" hidden></div>
-    <!-- A past day tapped on the calendar opens here, under the strip, not in History (QK, 2026-12-05) -->
-    <div class="tday" id="trainDay" hidden></div>
+    <div id="progHero"></div>
     <!-- History, sets per muscle this week and recovery (2026-12-04, like Hevy and Fitbod) -->
     <button type="button" class="prog-line" id="histLine" hidden><span><span class="eyebrow">History</span><b>Calendar and muscles hit this week</b><span class="muted small" id="histSub"></span></span><span class="chev" aria-hidden="true">›</span></button>
     <!-- Where you train today: Gym / Home / Travel, each with its own equipment (2026-12-05, like Fitbod).
@@ -162,6 +158,15 @@
     <div class="setup-row" id="setupRow" hidden></div>
     <div class="stack" id="trainWeek" style="gap:10px"></div>
     <div class="card stack" id="energyCard" hidden></div>
+    <!-- Check yourself (QK 2026-12-12), folded under "More training tools" lower down (15 Dec 2026 launch brief §03/§04:
+         nothing above the calendar; specialist tools never on the everyday landing screen). -->
+    <details class="train-more" id="trainMore"><summary>More training tools</summary><div class="stack train-tools" id="checkTools" style="gap:10px">
+    <div class="prog-head"><span class="eyebrow">Check yourself</span><span class="muted small">Body map, movement and posture</span></div>
+      <button type="button" class="tile bodymap-tile" id="bodyMapTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v7M8 9h8M12 13l-3 7M12 13l3 7"/><circle cx="12" cy="13" r="1"/><circle cx="9" cy="20" r="1"/><circle cx="15" cy="20" r="1"/></svg></span><span><b id="bodyMapTitle">Map my body</b><span id="bodyMapSub">One minute on camera. The app learns your proportions and mobility, then judges every exercise against your body, not a textbook.</span></span></button>
+      <button type="button" class="tile" data-go="gait"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round"><path d="M8 4c2 0 3 2 3 4s-1 5-3 5-3-3-3-5 1-4 3-4zM16 9c2 0 3 2 3 4s-1 4-3 4-3-2-3-4 1-4 3-4z"/></svg></span><span><b>Test how you move</b><span>Walking and running, jump height, knee control.</span></span></button>
+      <button type="button" class="tile" data-go="scan" id="postureTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="M12 7v13M8 10h8M7 21h10"/></svg></span><span><b>Check how you stand</b><span>Posture: two photos, 1 minute. The app gives you a short daily routine for what it sees.</span></span></button>
+      <button type="button" class="tile" id="exLibTile" hidden><span class="tile-ic"></span><span><b>Exercise library</b><span>Any single exercise, with the camera checking your form.</span></span></button>
+    </div></details>
     <!-- Everfit-style Training (QK, 2026-12-04): one card with Start, a line for the programme, then tools.
          Start opens the workout overview (a sheet): QK's plan, the time cap, how you are today, warm-up, Log it.
          These parts live here, out of sight, and the overview borrows #qkPlan while it is open. -->
@@ -258,8 +263,15 @@
 
   <!-- FOOD -->
   <section class="screen" id="food">
-    <div class="page-head"><div><span class="eyebrow" data-t>Nutrition</span><h1 class="display h1" data-t>What did you eat?</h1></div><button type="button" class="lang-btn" id="foodLang" aria-label="Switch language">اردو</button></div>
+    <div class="page-head food-head"><div><span class="eyebrow" data-t>Nutrition</span><h1 class="display h1" data-t>What did you eat?</h1></div><button type="button" class="lang-btn" id="foodLang" aria-label="Switch language">اردو</button></div>
     <div class="food-cal" id="foodCal" aria-label="Days"></div>
+    <div class="card stack" id="foodToday"></div>
+    <div class="left-bar" id="foodLeftBar" hidden aria-live="off"></div>
+    <!-- 15 Dec 2026 (launch brief §05): the plan and supplements together, right under the day's progress. My diet plan:
+         the next meal with Ate it and Swap, the other meals as short rows with their status. My supplements: the client's
+         own saved items with Taken, Skip and Undo inline. No card between them; the guide sits behind "Manage supplements". -->
+    <div class="card stack plan-now" id="planNow"><div class="stack" id="planToday"></div><div class="stack supp-today" id="suppToday" hidden></div></div>
+    <!-- Logging (launch brief §05 order 4): one place to add food, then the food log and everything else. -->
     <!-- Add bar (QK, 2026-12-12; ux-benchmark nutrition 2d #1): one place to add food, whatever the method. Search on
          top; photo, voice and barcode under it with the same ids and handlers as before. Photo leads. -->
     <div class="card add-bar" id="foodAddBar">
@@ -271,8 +283,6 @@
     <div class="card stack quick-card" id="foodQuick" hidden></div>
     <div class="card stack add-panel" id="foodAdd" hidden></div>
     <div class="card" id="foodResults" hidden></div>
-    <div class="card stack" id="foodToday"></div>
-    <div class="left-bar" id="foodLeftBar" hidden aria-live="off"></div>
     <label class="check small" id="foodVoiceEn"><input type="checkbox" id="foodVoiceEnOn"> <span><b>Voice: English only</b> <span class="muted">Listens in English. A food it isn’t sure of asks you first, and nothing is added until you tap Log it.</span></span></label>
     <label class="check small" id="foodCloudVoice" hidden><input type="checkbox" id="foodCloudVoiceOn"> <span><b>Cloud voice recognition (AI)</b> <span class="muted">Your voice clip goes through Shred’s server to OpenAI (an AI company in the US), which writes down what you said. Neither keeps the clip afterwards. Off by default; turn it off any time. Off: your phone’s built-in speech recognition is used (Apple may process it).</span></span></label>
     <label class="check small" id="foodCloudAI" hidden><input type="checkbox" id="foodCloudAIOn"> <span><b>Food AI (photos and voice help)</b> <span class="muted">Photos and food descriptions are sent to our AI provider to identify food; we don’t keep the photos. Off: nothing is sent, and you log by search, barcode or your phone’s own voice typing.</span></span></label>
@@ -281,6 +291,7 @@
     <!-- A wedding or dawat today: one line above the day's food, which carries the adjusted meals (QK, 2026-12-05). -->
     <div class="card stack" id="foodOut" hidden></div>
     <div class="card"><div class="card-head day-head"><b id="foodDayTitle">Today’s food</b><div class="day-nav" id="foodDayNav"></div></div><div class="list" id="foodLog"></div></div>
+    <div class="card stack food-daily" id="foodDaily" hidden></div>
     <div class="card stack" id="foodTags"></div>
     <div class="card stack plan-card"><div class="stack" id="foodPlan"></div><div class="stack plan-supp" id="foodSupp"></div></div>
       <div class="card stack" id="suppCheck"></div>
@@ -335,13 +346,18 @@
     <div class="scene-hero neuro"><canvas class="hero-canvas" data-hero="neurons" aria-hidden="true"></canvas><div class="scene-copy"><span class="eyebrow">Mind</span><h1 class="display h1">Mind and brain</h1></div></div>
     <!-- Support is one tap from the top of Mind: the "Help now" button below (js/helpnow-ui.js). Peace keeps its own
          "Need support?" link (QK, 2026-12-12; ux-benchmark mental health 3.4 #2). -->
-    <div class="mind-quick" role="group" aria-label="Mind">
-      <!-- Three ways in (QK, 2026-12-04): Peace, Quran (reading and memory were two buttons), Brain optimisation.
-           Peace and Brain do the same here as on Home (optimise pass 2026-12-10): Peace opens Sukoon, Brain goes to the next brain step. -->
+    <!-- Help now, Peace and Quran stay above both choices (launch brief §06, 15 Dec 2026): support is never behind a choice,
+         and saved favourites need no detour. -->
+    <div class="mind-quick" role="group" aria-label="Mind shortcuts">
       <button type="button" class="quick-btn help-btn" data-go="help">Help now</button>
       <button type="button" class="quick-btn" data-go="calm">Peace</button>
       <button type="button" class="quick-btn" data-go="reader">Quran</button>
-      <button type="button" class="quick-btn" data-scrollto="#brainMain .next-brain">Brain optimisation</button>
+    </div>
+    <!-- One Mind tab, two plainly named choices (launch brief §06). The last one tapped is remembered on this phone only
+         (js/mindview.js); a first visit opens Mental Health. -->
+    <div class="mind-seg" role="group" aria-label="Choose a part of Mind">
+      <button type="button" data-mindview="mental" aria-pressed="true">Mental Health</button>
+      <button type="button" data-mindview="brain" aria-pressed="false">Brain Optimisation</button>
     </div>
     <!-- Ramadan worship (js/ramadanworship.js, renderRamadanMind in js/app.js): only while Ramadan mode is on or a khatam plan is open. Each card can be pinned to Home. -->
     <div class="stack" id="ramadanMind" hidden>
@@ -349,11 +365,17 @@
       <div class="card stack kh-card" id="khatamCard" hidden></div>
       <div class="card stack wk-card" id="worshipCard" hidden></div>
     </div>
-    <!-- "What would help right now?" (js/helpnow-ui.js, QK brief 12 Dec 2026 section 01): works offline, no questionnaire. -->
-    <div class="stack" id="mindHelp"></div>
-    <!-- Daily mood check-in, chart, patterns (14+ days) and the low-mood care card: js/moodui.js, logic in js/mood.js. -->
-    <div class="stack" id="moodMind"></div>
-    <div class="stack" id="brainMain"></div>
+    <div class="stack" id="mindMental">
+      <!-- "What would help right now?" (js/helpnow-ui.js, QK brief 12 Dec 2026 section 01): works offline, no questionnaire. -->
+      <div class="stack" id="mindHelp"></div>
+      <!-- Daily mood check-in, chart, patterns (14+ days) and the low-mood care card: js/moodui.js, logic in js/mood.js. -->
+      <div class="stack" id="moodMind"></div>
+      <!-- Worry time, grounding, journal: drawn by renderBrain in js/brainui.js. -->
+      <div class="stack" id="mindToolsHost"></div>
+    </div>
+    <div class="stack" id="mindBrain" hidden>
+      <div class="stack" id="brainMain"></div>
+    </div>
   </section>
 
   <!-- QURAN READER -->
@@ -1537,11 +1559,14 @@
   <div class="ob" id="ob3" hidden>
     <h2 class="display h2">Does this fit your week?</h2>
     <div class="ob-plan" id="obPlan"></div>
+    <!-- 15 Dec 2026 (audit of v257): the step showed 98 words against the 40-word rule. Today's plan stays in view;
+         the week, the reasons, other plans and the day picker sit behind one edit control. -->
+    <details class="ob-know" id="obMoreWrap"><summary>Your week</summary>
     <div class="ob-week" id="obWeek" aria-label="Your week"></div>
+    <div id="obWhy"></div>
     <details class="ob-know" id="obCompareWrap" hidden><summary>Compare plans</summary><div class="ob-pick" id="obCompare" role="group" aria-label="Other plans that fit"></div></details>
     <p class="note" style="margin:0" id="obDaysNote">Tap to change.</p>
     <div class="days" id="obDays" role="group" aria-label="Training days, tap to change"></div>
-    <label class="field" id="welcomeNameWrap" style="width:100%;text-align:left"><input id="welcomeName" aria-label="Your first name (optional)" placeholder="Your first name (optional)" autocomplete="given-name"></label>
     <!-- Optional extras folded (ease-of-use pass, 2026-12-09): the plan step reads in a few lines. -->
     <details class="ob-know" id="obExtras"><summary>More</summary>
     <details class="ob-know" id="obKnowWrap" hidden><summary>I know my numbers <span class="muted small">(optional)</span></summary>
@@ -1550,9 +1575,12 @@
     <label class="field" style="width:100%;text-align:left">Email (optional). Kept on this phone only for now.<input id="welcomeEmail" type="email" inputmode="email" placeholder="you@example.com" autocomplete="email" autocapitalize="off" spellcheck="false"></label>
     <button class="linkbtn" type="button" id="obSkip">Skip the email</button>
     </details>
+    <button class="ghost" type="button" id="obEdit">Edit my answers</button>
+    </details>
+    <label class="field" id="welcomeNameWrap" style="width:100%;text-align:left"><input id="welcomeName" aria-label="Your first name (optional)" placeholder="Your first name (optional)" autocomplete="given-name"></label>
     <p class="err small" id="welcomeErr" role="alert" hidden></p>
     <button class="cta" type="button" id="obDone">Use my plan</button>
-    <div class="row" style="gap:10px;justify-content:center"><button class="ghost" type="button" id="obEdit">Edit</button><button class="linkbtn" type="button" id="obLater">Decide later</button></div>
+    <div class="row" style="gap:10px;justify-content:center"><button class="linkbtn" type="button" id="obLater">Decide later</button></div>
   </div>
   <p class="note" id="obPrivacy">Camera video is analysed on your phone and is not uploaded.</p>
   <p class="note"><a class="linkbtn" href="privacy.html" id="obPrivacyLink" data-privacy>Privacy policy</a></p>

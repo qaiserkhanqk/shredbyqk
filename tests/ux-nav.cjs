@@ -73,6 +73,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // #20: Mind lists Peace and Quran once (the three buttons at the top); Quran memory keeps its tile.
   await p.click('.tabs [data-tab=brain]'); await p.waitForTimeout(500);
   check('#20 no duplicate "Read the Quran" or "Calm: Sukoon" tiles below the top buttons', !(await p.$('#brainMain .tile[data-go=reader], #brainMain .tile[data-go=calm]')) && await vis('#brain .mind-quick [data-go=calm]') && await vis('#brain .mind-quick [data-go=reader]'));
+  // 15 Dec 2026 (launch brief §06): Quran memory is in Brain Optimisation's practice library, one tap on that choice.
+  await p.click('#brain .mind-seg [data-mindview=brain]'); await p.waitForTimeout(200);
   check('#20 …Quran memory still has its way in', await vis('[data-brain=quran]'));
 
   check('no page errors', !errs.length, errs.join(' | '));

@@ -49,7 +49,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       check('…the week shows seven actual dates', (await p.$$('#obWeek .ob-week-row')).length === 7);
       check('no weight: no calorie number is made up', !/kcal/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
       const best = await p.textContent('#obPlan');
-      check('one recommended plan with why it fits', /Why it fits/i.test(best) && /Next/.test(best), best);
+      check('one recommended plan with why it fits (folded, 15 Dec 2026)', /Why it fits/i.test(await p.textContent('#ob3')) && /Next/.test(best), best);
       check('home dumbbells: the dumbbell plan is recommended', /Home Progression/i.test(best), best);
       check('Compare plans says why only one fits (equipment), never padded', (await p.$$('#obCompare [data-cmp]')).length === 0 && /equipment/i.test(await p.textContent('#obCompare')));
       await p.click('#obDone'); await p.click('#obDone').catch(() => {}); await p.waitForTimeout(400);
@@ -67,7 +67,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       const nOpt = (await p.$$('#obCompare [data-cmp]')).length;
       check('Compare plans lists real alternatives (up to four)', nOpt >= 1 && nOpt <= 4, String(nOpt));
       const alt = await p.getAttribute('#obCompare [data-cmp]', 'data-cmp');
-      await p.click('#obCompareWrap summary'); await p.click('#obCompare [data-cmp="' + alt + '"]'); await p.waitForTimeout(200);
+      await p.evaluate(() => { const d = document.querySelector('#obMoreWrap'); if (d) d.open = true; }); /* 15 Dec 2026: days and week fold behind "Your week" */ await p.click('#obCompareWrap summary'); await p.click('#obCompare [data-cmp="' + alt + '"]'); await p.waitForTimeout(200);
       await p.click('#obDone'); await p.waitForTimeout(400);
       check('...the compared plan is the one that opens after confirming', (await S(p)).program?.id === alt, alt);
       await c.close(); }

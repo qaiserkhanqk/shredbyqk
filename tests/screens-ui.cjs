@@ -24,7 +24,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     // complete brief 13 Dec 2026 §2: nine-stage sign-up via the shared helper (route after body), stopping on the plan
     // review so a physical plan can train every day (today always has a workout).
     await walk(p, { route: area === 'mental' ? 'wellbeing' : area, gender: 'man', finish: false });
-    if (area === 'physical') for (let i = 0; i < 7 && await p.$('#obDays [data-day][aria-pressed=false]'); i++) await p.click('#obDays [data-day][aria-pressed=false]');
+    await p.evaluate(() => { const d = document.querySelector('#obMoreWrap'); if (d) d.open = true; }); /* 15 Dec 2026: days and week fold behind "Your week" */ if (area === 'physical') for (let i = 0; i < 7 && await p.$('#obDays [data-day][aria-pressed=false]'); i++) await p.click('#obDays [data-day][aria-pressed=false]');
     await p.click('#obDone'); await p.waitForTimeout(900);
     return { c, p };
   }
@@ -36,11 +36,13 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await go(p, 'food');
       const bar = await p.evaluate(() => {
         const q = s => document.querySelector(s), after = (a, z) => !!(q(a).compareDocumentPosition(q(z)) & 4), bar = q('#foodAddBar');
-        return { aboveNumbers: after('#foodAddBar', '#foodToday'), search: bar.contains(q('#foodSearch')), voice: bar.contains(q('#foodVoice')), scan: bar.contains(q('#foodScan')), photo: bar.contains(q('#foodPhotoBtn')),
-          resultsNext: after('#foodAddBar', '#foodResults') && after('#foodResults', '#foodToday'), top: Math.round(bar.getBoundingClientRect().top),
+        return { aboveNumbers: after('#foodAddBar', '#foodToday'), afterPlan: after('#planNow', '#foodAddBar') && after('#foodToday', '#planNow'), logTop: !!q('#planToday [data-logfood]'), search: bar.contains(q('#foodSearch')), voice: bar.contains(q('#foodVoice')), scan: bar.contains(q('#foodScan')), photo: bar.contains(q('#foodPhotoBtn')),
+          resultsNext: after('#foodAddBar', '#foodResults') && after('#foodResults', '#foodLog'), top: Math.round(bar.getBoundingClientRect().top),
           taps: [...bar.querySelectorAll('.add-ways > button')].filter(x => !x.hidden).map(x => Math.round(x.getBoundingClientRect().height)) };
       });
-      check('Nutrition: the add bar sits above the numbers, near the top', bar.aboveNumbers && bar.top < 260, JSON.stringify(bar));
+      // 15 Dec 2026 (launch brief §05 replaces QK 2026-12-12 "add bar on top"): the day's progress, My diet plan and My
+      // supplements lead; the add bar opens the logging part, and "+ Log food" at the top of the plan jumps to it.
+      check('Nutrition: progress, plan and supplements first, then the add bar; "+ Log food" at the top', !bar.aboveNumbers && bar.afterPlan && bar.logTop, JSON.stringify(bar));
       check('…with search, photo, voice and barcode all inside it', bar.search && bar.voice && bar.scan && bar.photo, JSON.stringify(bar));
       check('…results open directly under it', bar.resultsNext, JSON.stringify(bar));
       check('…and each way in is at least 44 px tall', bar.taps.length >= 2 && bar.taps.every(h => h >= 44), JSON.stringify(bar.taps));
@@ -71,7 +73,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     { // Longevity, Brain, Mind
       const { c, p } = await signUp('mental');
       await go(p, 'longevity');
-      const lg = await p.evaluate(() => { const q = s => document.querySelector(s); return { line: q('#lgNextLine')?.textContent, btn: q('#lgNextBtn')?.textContent, first: q('#lgBio').firstElementChild?.id, genes: !!q('#lgBio div[data-bio=genes][aria-disabled=true]'), genesBtn: !!q('#lgBio button[data-bio=genes]'), genesAfterFamily: [...q('#lgBio .bio-grid').children].map(e => e.dataset.bio).join().endsWith('family,genes'), soon: /coming soon/i.test(q('#lgBio').textContent) }; });
+      const lg = await p.evaluate(() => { const q = s => document.querySelector(s); return { line: q('#lgNextLine')?.textContent, btn: q('#lgNextBtn')?.textContent, first: q('#lgBio').firstElementChild?.id, genes: !!q('#lgBio div[data-bio=genes][aria-disabled=true]'), genesBtn: !!q('#lgBio button[data-bio=genes]'), genesAfterFamily: [...q('#lgBio .bio-grid').children].map(e => e.dataset.bio).join().includes('family,genes') /* 15 Dec 2026 (brief §06): records list, Genes straight after Family history, not last */, soon: /coming soon/i.test(q('#lgBio').textContent) }; });
       check('Longevity: "Your next step" leads, with one sentence and one button', lg.first === 'lgNext' && /check yet\.$/.test(lg.line || '') && /^Start /.test(lg.btn || ''), JSON.stringify(lg));
       // Changed 13 Dec 2026 at QK's request: the Genes tile shows again, greyed out, after Family history, never a button.
       check('Longevity: Genes "coming soon" tile after Family history, greyed out and not a button', lg.genes && !lg.genesBtn && lg.genesAfterFamily && lg.soon, JSON.stringify(lg));

@@ -141,6 +141,9 @@ function decide(o, energy) {
     // Eating less is only offered when enough days are in the food log to tell a real stall from meals that never got
     // logged. Silence is not poor adherence, and a quiet log is not a reason to cut (13 Dec 2026 review, food.md F5).
     if (d < 0 && !enoughLogs) return null;
+    // An unfinished estimate is never a reason to eat less (15 Dec 2026 audit of v257: with every meal's amount
+    // unconfirmed the burn estimate said "unsure", yet a fixed −150 kcal step was still offered). Check the amounts first.
+    if (d < 0 && unsure) return null;
     const e = energySized(d);
     if (e) return e;
     // The check-in adjustment is capped at ±600 kcal (applyChoice): past the cap the button would do nothing.
@@ -169,6 +172,10 @@ function decide(o, energy) {
   const loggedDays = eng && eng.foodDays14 != null && Number.isFinite(+eng.foodDays14) ? +eng.foodDays14 : null;
   const enoughLogs = loggedDays == null || loggedDays >= MIN_LOG_DAYS_FOR_CUT;
   const flat = pct > -0.15;
+  const unsure = energy?.reason === 'unsure';
+  // With unchecked meal amounts, "Keep my plan" and "Check meal amounts" lead, and the message says why (same audit).
+  const portions = { id: 'portions', label: 'Check meal amounts', why: 'unsure' };
+  const unsureMsg = unsure ? ' Some meals from the last two weeks still need their amount checked, so the app won\'t suggest eating less until they are.' : '';
   if ((cyc?.inWindow || tagged7) && (goal === 'lose' ? flat : pct > 0)) return { kind: 'cycle', change, title: 'Days before your period',
     message: `${said}. ${tagged7 ? 'Some of this week\'s weigh-ins fall on the days before your period, and the' : 'The'} scale can read higher on these days. The app keeps your targets as they are; weigh in again next week.`,
     choices: [{ id: 'keep', label: 'Keep everything as it is' }] };
@@ -197,9 +204,9 @@ function decide(o, energy) {
   const ate = energy?.known && +energy.intake > 0 && +o.target?.kcal > 0 ? +energy.intake : null, offBy = ate != null ? ate - o.target.kcal : 0, offPct = ate != null ? offBy / o.target.kcal : 0;
   const overT = ate != null && offPct > 0.10, underT = ate != null && offPct < -0.15;
   const aboveMsg = `${said}. Your food log shows about ${fmt(Math.round(Math.abs(offBy) / 10) * 10)} kcal a day ${offBy > 0 ? 'above' : 'below'} your target of ${fmt(o.target.kcal)}.`;
-  if (goal === 'lose' && overT && pct > -0.15) return { kind: 'over-target', change, title: 'The target is right; the gap is the food',
-    message: `${aboveMsg} That gap is why the scale has paused, so the app keeps your target where it is rather than cutting it again. Pick one meal to bring back on plan this week (portions of rice or roti, oil, sweet chai and snacks are the usual places).`,
-    choices: pick({ id: 'keep', label: 'Keep my target and aim for it this week' }, moreSteps(1500)) };
+  if (goal === 'lose' && overT && pct > -0.15) return { kind: 'over-target', change, title: 'Your log looks above plan',
+    message: `${aboveMsg} Is anything missing or estimated? If the log is right, that gap would explain the pause, so the app keeps your target rather than cutting it again. Portions of rice or roti, oil, sweet chai and snacks are the usual places to look.`,
+    choices: pick({ id: 'keep', label: 'Keep my target and aim for it this week' }, unsure ? portions : { id: 'portions', label: 'Check my log' }, moreSteps(1500)) };
   if (goal === 'lose' && underT && pct < -1) return { kind: 'under-target', change, title: 'You\'re eating under your target',
     message: `${aboveMsg} That's why you're losing faster than planned. Eat up to your target: it protects your muscle, your training and your energy, and it is easier to keep going.`,
     choices: [{ id: 'keep', label: 'Keep my target and eat up to it' }] };
@@ -214,11 +221,12 @@ function decide(o, energy) {
 
   if (goal === 'lose') {
     if (pct > 0.25) return { kind: 'gaining', change, title: 'The scale went up',
-      message: `${said}. On a cut that usually means some meals aren't in the log (chai, a few bites, weekend dinners, oil in shared salan) or extra water from salty food. Log every meal for one week so the app can see the full picture, or take a small step now.${fewLogs}`,
-      choices: pick({ id: 'keep', label: 'Log every meal this week, then check again' }, lower(-150), moreSteps(2000)) };
+      message: `${said}. On a cut that usually means some meals aren't in the log (chai, a few bites, weekend dinners, oil in shared salan) or extra water from salty food. Log every meal for one week so the app can see the full picture, or take a small step now.${fewLogs}${unsureMsg}`,
+      choices: pick({ id: 'keep', label: 'Log every meal this week, then check again' }, unsure ? portions : null, lower(-150), moreSteps(2000)) };
     if (pct > -0.15) return { kind: 'stalled', change, title: 'Your weight has paused',
-      message: `${said}. That's normal: your body gets used to a routine, and water and salt can hide fat loss for a while. The kindest next step is a little more movement. Your food can stay the same.${fewLogs}`,
-      choices: planFirst(pick(moreSteps(2000), lower(-150), { id: 'keep', label: 'Give it two more weeks as it is' }, o.female ? { id: 'period', label: 'It\'s my period week', why: 'cycle' } : null)) };
+      message: `${said}. That's normal: your body gets used to a routine, and water and salt can hide fat loss for a while. The kindest next step is a little more movement. Your food can stay the same.${fewLogs}${unsureMsg}`,
+      choices: unsure ? pick({ id: 'keep', label: 'Keep my plan' }, portions, moreSteps(2000), o.female ? { id: 'period', label: 'It\'s my period week', why: 'cycle' } : null)
+        : planFirst(pick(moreSteps(2000), lower(-150), { id: 'keep', label: 'Give it two more weeks as it is' }, o.female ? { id: 'period', label: 'It\'s my period week', why: 'cycle' } : null)) };
     if (pct < -1) return { kind: 'fast', change, title: 'You\'re losing quickly',
       message: `${said}, more than 1% of your weight a week. Going this fast can cost muscle and energy. A little more food keeps the progress and protects your training.`,
       choices: pick(lower(150), keep) };
