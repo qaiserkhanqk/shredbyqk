@@ -107,7 +107,7 @@ export function musclesFor(muscles = []) {
 export function muscleNote(pick) {
   if (!pick || !pick.groups.main.length) return '';
   const g = pick.groups;
-  let s = `Main: ${g.main.join(', ')}${g.also.length ? `. Also: ${g.also.join(', ')}` : ''}. These are the muscles this exercise trains, from the exercise library, not measured from your set.`;
+  let s = `Main: ${g.main.join(', ')}${g.also.length ? `. Also: ${g.also.join(', ')}` : ''}. These are the muscles this exercise usually works, from the exercise library. Not measured from your set.`;
   if (pick.missing.length) s += ` Not drawn (not in the 3D model): ${pick.missing.join(', ')}.`;
   return s;
 }

@@ -105,7 +105,7 @@ const BANNED = /\b(accurate|validated|diagnos\w*|treat(ment|s|ed)?|cure[sd]?)\b/
         const red1 = await red(), mtxt = await t3('#viewer .mv-muscles');
         check('3D muscles: on, one muscle file fetched', (await mb.getAttribute('aria-pressed')) === 'true' && /Hide muscles/.test(await mb.textContent()) && (await asked()) === 1);
         check('3D muscles: red muscles drawn on the skeleton', red1 > 4000 && red1 > red0 * 4 + 1000, `${red0} → ${red1}`);
-        check('3D muscles: main and also named in words, from the library, not measured', /^Main: Quads\. Also: Glutes, Core\. These are the muscles this exercise trains, from the exercise library, not measured from your set\./.test(mtxt), mtxt);
+        check('3D muscles: main and also named in words, from the library, not measured', /^Main: Quads\. Also: Glutes, Core\. These are the muscles this exercise usually works, from the exercise library\. Not measured from your set\./.test(mtxt), mtxt);
         await p3.click('#viewer [data-view="front"]');
         await p3.locator('#viewer .mv-stage').screenshot({ path: path.join(ROOT, 'docs/validation/2026-12-15-movement/skeleton-3d/muscles-squat-front.png') });
         await p3.evaluate(() => window.__mv.viewer.setOrbit(-35, 12));

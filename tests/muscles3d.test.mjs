@@ -44,7 +44,7 @@ check('a single string works', musclesFor('Calves').main.length === 6);
 /* ---------- Words ---------- */
 const note = muscleNote(sq);
 check('note: main and also in words (not colour only)', /^Main: Quads\. Also: Glutes, Core\./.test(note), note);
-check('note: says the list is from the library, not measured', /from the exercise library, not measured from your set/.test(note));
+check('note: "muscles this exercise usually works", from the library, not measured', /muscles this exercise usually works, from the exercise library\. Not measured from your set\./.test(note));
 check('note: names what is not drawn', /Not drawn \(not in the 3D model\): rectus abdominis, internal oblique, transversus abdominis\./.test(note), note);
 check('note: empty pick gives no note', muscleNote(musclesFor([])) === '' && muscleNote(null) === '');
 const BANNED = /\b(accurate|validated|diagnos\w*|treat\w*|cure\w*|activation|EMG)\b/i;
