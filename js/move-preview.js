@@ -87,7 +87,13 @@ export function render(doc = document) {
   const flat = /[?&]flat\b/.test(doc.defaultView.location?.search || '');
   const q = new URLSearchParams(doc.defaultView.location?.search || ''), num = k => (q.get(k) ? Number(q.get(k)) : undefined);
   const frames = flat ? sampleSquat() : sampleSquat3d({ thigh: num('thigh'), shin: num('shin') }); // e.g. ?thigh=0.49&shin=0.40 (made-up long femur)
-  const opts = { recordedView: 'side', highlight: 'kneeL', reduceMotion: reduce };
+  // Joint inspection demo: the made-up squat's own left-knee range (hip–knee–ankle angle over its frames).
+  const kneeAt = f => { const [h, k, a] = [23, 25, 27].map(i => f.w?.[i]); if (!h || !k || !a) return null;
+    const u = h.map((v, i) => v - k[i]), v = a.map((x, i) => x - k[i]), d = u.reduce((s, x, i) => s + x * v[i], 0);
+    return Math.acos(Math.max(-1, Math.min(1, d / (Math.hypot(...u) * Math.hypot(...v))))) * 180 / Math.PI; };
+  const knees = frames.map(kneeAt).filter(Number.isFinite);
+  const inspect = knees.length ? { joint: 'knee', side: 'L', lo: Math.min(...knees), hi: Math.max(...knees) } : null;
+  const opts = { recordedView: 'side', highlight: 'kneeL', reduceMotion: reduce, inspect };
   const viewer = mountViewer($('#viewer', doc), frames, opts);
   doc.defaultView.__mv = { viewer, frames };
   if (!flat) doc.defaultView.__mv.ready = loadSkeleton().then(skeleton => {

@@ -36,6 +36,9 @@ Environment: macOS 27.2.1, Node v26.12.1, unit tests need
 | 22 | Body profile by proportions: tape-measure entry on the Biomechanics Scan behind `bodyTape` (off): thigh, shin, torso, upper arm, forearm (cm, typo-checked), sets thigh:torso, shin:thigh, arm:torso, camera values kept beside it, disagreement over 15% named; judging (squat/lunge lean, pressing depth) follows; 3D replay draws the scan's or tape's proportions; citations re-checked on PubMed and corrected | done: bodytape 26, bodytape-ui 12, bodymap, train-flow, move-app, a11y; ease-ui fails as in baseline (sign-up word count) |
 | 23 | Anatomy brief: licence register and skeleton spec (docs/anatomy), lighter skeleton levels per device, measurement isolation guard | done: anatomy-isolation 31, skeleton3d 83 |
 | 24 | Performance Lab 3D replay for coaches behind `anatomyViewer` (off): the stored server angles (OpenSim) drive the anatomical skeleton; side-on start; labelled "Server 3D estimate"; unsent and hidden angles held and dimmed; no server call | done: perflab-replay-ui 11; screenshot skeleton-3d/perflab-replay.png (made-up sample angles) |
+| 25 | Joint inspection in the set replay (rehab and workouts) behind `anatomyViewer`: "Isolate knee/hip/elbow" ghosts the rest and draws the rep counter's measured range as an arc in the joint's bending plane | done: skeleton3d 88, move-ui 53; screenshot skeleton-3d/isolated-knee.png (made-up squat) |
+| 26 | Muscles-targeted overlay | not built: MyoSuite atlas doesn't sit on our bones without per-muscle fitting (docs/anatomy/asset-register.md); next source is BodyParts3D's IS-A muscles |
+| 27 | Feature status for the anatomy work | docs/anatomy/feature-status.md; full unit suite, e2e, move-app, train-flow, a11y pass |
 
 ## Next exact command (if interrupted)
 

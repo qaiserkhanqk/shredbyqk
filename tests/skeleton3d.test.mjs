@@ -114,5 +114,19 @@ ok(K.slowFrames(Array(30).fill(33)) && !K.slowFrames(Array(30).fill(16.7)) && !K
   ok(fr.length === 2 && fr[1].t === 500 && fr[1].a.kneeL === 80 && fr[0].hidden[0] === 'hipRotL', 'stored curves become angle frames (seconds → ms)');
 }
 
+// Joint inspection arc: drawn in the joint's bending plane, from the numbers it is given.
+{ const sq = K.solveFromAngles(manifest, { a: { hipL: 90, kneeL: 90, trunkLean: 0 } }), kn = sq.joints.kneeL;
+  const arc = K.rangeArc(sq, 'knee', 'L', 90, 180, { radius: 0.1 }), d = p => p.map((x, i) => (x - kn[i]) / 0.1);
+  const at90 = d(arc.ends[0]), at180 = d(arc.ends[1]);
+  ok(at90[1] < -0.9, 'knee arc at 90°: along the shin (down) in a hip-90 knee-90 squat', JSON.stringify(at90));
+  ok(at180[2] > 0.9, 'knee arc at 180°: straight on from the thigh (forward)', JSON.stringify(at180));
+  const st = K.solveFromAngles(manifest, { a: { hipL: 0, kneeL: 0 } }), sarc = K.rangeArc(st, 'knee', 'L', 60, 175, { radius: 0.1 }), sk = st.joints.kneeL;
+  const span = Math.hypot(...sarc.ends[0].map((x, i) => x - sarc.ends[1][i]));
+  ok(span > 0.1 && Math.abs(sarc.ends[0][0] - sk[0]) < 0.02, 'straight leg: the arc still opens fully, front to back (no sideways sliver)', `${span}`);
+  ok(K.rangeArc(sq, 'knee', 'L', NaN, 120) === null && K.rangeArc(sq, 'wrist', 'L', 10, 20) === null, 'no arc without numbers or for an unknown joint');
+  const cam = K.cameraFor({ aspect: 0.75 }), px = K.toScreen(cam.vp, kn, 720, 960);
+  ok(px && px[0] > 0 && px[0] < 720 && px[1] > 0 && px[1] < 960, 'the knee projects onto the canvas');
+}
+
 if (fail) { console.log(`skeleton3d: ${fail} of ${n} failed`); process.exit(1); }
 console.log(`skeleton3d: ${n} checks passed`);

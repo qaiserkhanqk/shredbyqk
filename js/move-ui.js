@@ -13,7 +13,7 @@
 import { moveFlag, setMoveFlag } from './move-contract.js';
 export { moveFlag, setMoveFlag };
 import { BONES, segmentLengths, fitRig, viewLabel } from './anatomy-rig.js';
-import { createRenderer, solvePose, cameraFor, facingDeg, highlightSegments, focusOf, measureProportions, slowFrames, lighterLod, saveLod } from './skeleton3d.js';
+import { createRenderer, solvePose, cameraFor, facingDeg, highlightSegments, focusOf, measureProportions, slowFrames, lighterLod, saveLod, INSPECT, rangeArc, toScreen } from './skeleton3d.js';
 
 export const UI_VERSION = 'move-ui-1';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -94,6 +94,19 @@ export function drawSkeleton(ctx, rig, px, { w = 360, h = 480, highlight = null,
  * video (url or null, only when replay is permitted), highlight, reduceMotion, onFrame }.
  * Returns a controller { clock, setView, destroy }. The view presets change only the drawing, never the clock.
  */
+/** The measured range as a lime wedge at the isolated joint (on the overlay canvas). Draws only numbers it is given. */
+function drawArc(insp, sol, cam) {
+  const g = insp.ctx, W = g.canvas.width, H = g.canvas.height; g.clearRect(0, 0, W, H);
+  if (!insp.on) return;
+  const arc = rangeArc(sol, insp.joint, insp.side, insp.lo, insp.hi); if (!arc) return;
+  const c = toScreen(cam.vp, arc.centre, W, H), pts = arc.points.map(p => toScreen(cam.vp, p, W, H));
+  if (!c || pts.some(p => !p)) return;
+  g.beginPath(); g.moveTo(...c); pts.forEach(p => g.lineTo(...p)); g.closePath();
+  g.fillStyle = 'rgba(199,245,51,0.22)'; g.fill();
+  g.beginPath(); g.moveTo(...pts[0]); pts.forEach(p => g.lineTo(...p)); g.lineWidth = 5; g.strokeStyle = 'rgba(199,245,51,0.95)'; g.stroke();
+  for (const p of [pts[0], pts.at(-1)]) { g.beginPath(); g.arc(p[0], p[1], 7, 0, 2 * Math.PI); g.fillStyle = 'rgb(199,245,51)'; g.fill(); }
+}
+
 export function mountViewer(root, frames, opts = {}) {
   const doc = root.ownerDocument; ensureCss(doc);
   const recorded = opts.recordedView || 'side', YAW = { side: 0, front: recorded === 'front' ? 0 : -90, back: recorded === 'back' ? 0 : 90 };
@@ -119,7 +132,7 @@ export function mountViewer(root, frames, opts = {}) {
     </div>
     <p class="mv-note">Illustrative skeleton fitted to the camera's points. It is not a scan of your bones.</p>`;
   // Anatomical 3D skeleton (js/skeleton3d.js) when the bones are loaded and WebGL2 works; otherwise the 2D drawing.
-  let cv = root.querySelector('.mv-canvas'), r3 = null, sol = null, pitch = 8, face = 0, prop = null;
+  let cv = root.querySelector('.mv-canvas'), r3 = null, sol = null, pitch = 8, face = 0, prop = null, insp = null;
   const solve = opts.solve || solvePose; // opts.solve: solveFromAngles for the Performance Lab's server estimate
   if (opts.skeleton) {
     const c3 = doc.createElement('canvas');
@@ -130,6 +143,18 @@ export function mountViewer(root, frames, opts = {}) {
       // Display-only proportions: the body scan's (or tape's) when given, else estimated from this set's own points.
       prop = opts.proportions === false ? null : (opts.bodyScale || measureProportions(opts.skeleton.manifest, frames));
       face = facingDeg(solve(opts.skeleton.manifest, frames[0] || { px: [] }));
+      // Joint inspection: isolate the set's main joint and draw the range the rep counter measured (opts.inspect).
+      if (opts.inspect && INSPECT[opts.inspect.joint] && Number.isFinite(opts.inspect.lo) && Number.isFinite(opts.inspect.hi)) {
+        const J0 = solve(opts.skeleton.manifest, frames[0] || { px: [] }).joints, jn = opts.inspect.joint;
+        insp = { ...opts.inspect, on: false, side: opts.inspect.side || ((J0[jn + 'L']?.[2] ?? 0) >= (J0[jn + 'R']?.[2] ?? 0) ? 'L' : 'R') };
+        const ov = doc.createElement('canvas'); ov.className = 'mv-arc'; ov.width = 720; ov.height = 960; ov.setAttribute('aria-hidden', 'true');
+        root.querySelector('.mv-stage').appendChild(ov); insp.ctx = ov.getContext('2d');
+        const btn = doc.createElement('button'); btn.type = 'button'; btn.dataset.act = 'isolate'; btn.setAttribute('aria-pressed', 'false');
+        btn.textContent = `Isolate ${INSPECT[jn].name.toLowerCase()}`; root.querySelectorAll('.mv-controls')[1].appendChild(btn);
+        const t = doc.createElement('p'); t.className = 'mv-inspect'; t.hidden = true; t.setAttribute('aria-live', 'polite');
+        t.textContent = `${INSPECT[jn].name} range this set: ${Math.round(Math.min(insp.lo, insp.hi))}° to ${Math.round(Math.max(insp.lo, insp.hi))}° (180° is straight), from the rep counter's measurements. The arc shows that range; the skeleton shows this moment.`;
+        root.querySelectorAll('.mv-controls')[1].after(t); insp.text = t;
+      }
       root.querySelector('.mv-note').innerHTML = (opts.note ? esc(opts.note) : 'Anatomical skeleton turned to follow the camera’s points. Bone shapes are a reference model, not a scan of your bones.') + (prop ? ' ' + prop.note : '')
         + ' <span class="mv-credit">Bones: BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (simplified).</span>';
     }
@@ -142,7 +167,9 @@ export function mountViewer(root, frames, opts = {}) {
       sol = solve(opts.skeleton.manifest, f, sol, { scale: prop?.scale });
       const near = Math.abs(((yaw % 360) + 540) % 360 - 180) < 15; // within 15° of the recording camera
       text = opts.labelText || (near ? 'Recorded view' : 'Estimated view (one camera)');
-      r3.draw(sol, cameraFor({ yaw, pitch, zoom, aspect: cv.width / cv.height, target: focusOf(sol) }), { highlight: highlightSegments(opts.highlight) });
+      const cam = cameraFor({ yaw, pitch, zoom, aspect: cv.width / cv.height, target: focusOf(sol) });
+      r3.draw(sol, cam, { highlight: highlightSegments(opts.highlight), isolate: insp?.on ? INSPECT[insp.joint].segs(insp.side) : null });
+      if (insp) drawArc(insp, sol, cam);
     } else {
       const px = project(f.px, { yawDeg: yaw, zoom, w: cv.width, h: cv.height });
       rig = fitRig(px, lengths, rig);
@@ -169,6 +196,7 @@ export function mountViewer(root, frames, opts = {}) {
     else if (a === 'reset') { zoom = 1; pitch = 8; yaw = r3 ? 0 : yawFor(view); }
     else if (b.dataset.speed) { clock.setSpeed(+b.dataset.speed); root.querySelectorAll('[data-speed]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.speed === clock.speed))); }
     else if (b.dataset.view) setView(b.dataset.view);
+    else if (a === 'isolate' && insp) { insp.on = !insp.on; b.setAttribute('aria-pressed', String(insp.on)); insp.text.hidden = !insp.on; }
     draw();
   });
   sc.addEventListener('input', () => { clock.pause(); clock.scrub(+sc.value / 1000); draw(); });

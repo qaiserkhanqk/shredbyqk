@@ -1439,7 +1439,8 @@ export class RepEngine {
     const feetUnseen = heels && !unsure && (this.repBottom?.heelLift == null || this.base?.heelLift == null);
     if (feetUnseen) this.feetUnseenReps++;
     const rom = Math.abs(this.topSnap[ex.primary] - this.bottomSnap[ex.primary]);
-    this.roms.push({ rom, clean });
+    // top / bottom: the primary angle at each end of the rep (the 3D replay's joint inspection draws this range).
+    this.roms.push({ rom, clean, top: this.topSnap[ex.primary], bottom: this.bottomSnap[ex.primary] });
     const ev = { type: 'rep', reps: this.reps, faults, checks, unsure, clean, judged, always, streak: this.cleanStreak, goodReps: this.goodReps, feetUnseen: feetUnseen || undefined,
       live: this.repLive || [], tempo: this.tempo[this.tempo.length - 1], vl: this.velocityLoss(), rom, depth: this.repDepth || undefined,
       model: model || undefined, modelUnsure: modelUnsure || undefined, ruleFlag, modelRows: this.collect ? rows : undefined };

@@ -1854,7 +1854,10 @@ function endSet() {
   $('#sCompare').textContent = !reps ? 'No reps counted. Check the camera angle in the setup tips.' : prevScore == null ? 'First set logged. Next time you\'ll see your progress here.' : score > prevScore ? `Up from ${prevScore}% last time.` : `Last time: ${prevScore}%.`;
   if (live?.sets?.length) $('#sCompare').textContent += ` Also saved this session: ${live.sets.join(', ')} reps.`;
   // The set's skeleton replay (anatomyViewer, off). The frames stay in memory and are dropped when the summary closes.
-  setPose = !hold && live?.pose?.frames.length >= 2 ? { frames: live.pose.frames, view: engine?.view === 'front' ? 'front' : 'side', reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })) } : null;
+  // Joint inspection in the replay: the main joint's range over the judged reps, as the rep counter measured it.
+  const ends = roms.slice(0, tl.judged).flatMap(r => [r.top, r.bottom]).filter(Number.isFinite);
+  const inspect = ends.length >= 2 && ex.primary ? { joint: ex.primary, lo: Math.min(...ends), hi: Math.max(...ends) } : null;
+  setPose = !hold && live?.pose?.frames.length >= 2 ? { frames: live.pose.frames, view: engine?.view === 'front' ? 'front' : 'side', inspect, reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })) } : null;
   if (live) live.pose = null;
   try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
   $('#sReplayBox').hidden = !setPose; $('#sReplayBtn').hidden = false; $('#sReplay').innerHTML = ''; $('#sReplay').hidden = true;
@@ -1946,7 +1949,7 @@ async function openSetReplay() {
   let bodyScale = null; // the scan's (or tape's) proportions draw the bones; display only, never a measurement
   if (skeleton) try { bodyScale = (await import('./skeleton3d.js')).scaleFromBody(skeleton.manifest, S.profile?.body?.ok ? S.profile.body : null); } catch { bodyScale = null; }
   if (!setPose) return;
-  if (!setPoseViewer) setPoseViewer = ui.mountViewer(box, setPose.frames, { recordedView: setPose.view, skeleton, bodyScale, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  if (!setPoseViewer) setPoseViewer = ui.mountViewer(box, setPose.frames, { recordedView: setPose.view, skeleton, bodyScale, inspect: setPose.inspect, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
   $('#sReplayBtn').hidden = true;
 }
 function stopLive() {

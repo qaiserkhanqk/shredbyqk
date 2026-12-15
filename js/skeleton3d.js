@@ -310,7 +310,7 @@ const VS = `#version 300 es
 in vec3 aPos; in vec3 aNrm; uniform mat4 uModel; uniform mat4 uVP; out vec3 vN; out vec3 vW;
 void main(){ vec4 w = uModel * vec4(aPos,1.0); vW = w.xyz; vN = mat3(uModel) * aNrm; gl_Position = uVP * w; }`;
 const FS = `#version 300 es
-precision highp float; in vec3 vN; in vec3 vW; uniform vec3 uEye; uniform vec3 uBase; uniform vec3 uTint; uniform float uTintK; uniform float uDim; uniform vec3 uBg; out vec4 o;
+precision highp float; in vec3 vN; in vec3 vW; uniform vec3 uEye; uniform vec3 uBase; uniform vec3 uTint; uniform float uTintK; uniform float uDim; uniform vec3 uBg; uniform float uAlpha; out vec4 o;
 void main(){
   vec3 n = normalize(vN); vec3 v = normalize(uEye - vW); if (dot(n,v) < 0.0) n = -n;
   vec3 key = normalize(vec3(-0.45, 0.8, 0.55)), fill = normalize(vec3(0.7, 0.25, 0.45)), back = normalize(vec3(0.1, 0.35, -1.0));
@@ -323,7 +323,7 @@ void main(){
   c += uTint * 0.22 * uTintK; // highlighted bones glow a little
   c *= mix(1.0, 0.45, uDim);
   float fog = clamp((length(uEye - vW) - 2.2) / 6.0, 0.0, 0.35);
-  o = vec4(mix(c, uBg, fog), 1.0);
+  o = vec4(mix(c, uBg, fog), uAlpha);
 }`;
 const GVS = `#version 300 es
 in vec2 aP; uniform mat4 uVP; uniform vec2 uC; out vec2 vP; void main(){ vP = aP; gl_Position = uVP * vec4(aP.x*2.2+uC.x, 0.0, aP.y*2.2+uC.y, 1.0); }`;
@@ -373,7 +373,7 @@ export function createRenderer(canvas, glb) {
   gl.bindVertexArray(null);
   return {
     gl,
-    draw(sol, cam, { highlight = [] } = {}) {
+    draw(sol, cam, { highlight = [], isolate = null } = {}) { // isolate: segment names drawn solid, the rest ghosted
       const w = canvas.width, h = canvas.height; gl.viewport(0, 0, w, h);
       gl.clearColor(...COLORS.bg, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       // ground glow and contact shadow
@@ -383,19 +383,30 @@ export function createRenderer(canvas, glb) {
       gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
       gl.useProgram(P); gl.uniformMatrix4fv(U('uVP'), false, cam.vp); gl.uniform3fv(U('uEye'), cam.eye);
       gl.uniform3fv(U('uBase'), COLORS.bone); gl.uniform3fv(U('uTint'), COLORS.lime); gl.uniform3fv(U('uBg'), COLORS.bg);
-      for (const [name, m] of Object.entries(meshes)) {
-        const mat = sol.mats[name]; if (!mat) continue;
-        gl.uniformMatrix4fv(U('uModel'), false, mat);
-        gl.uniform1f(U('uTintK'), highlight.includes(name) ? 0.88 : 0);
-        gl.uniform1f(U('uDim'), sol.estimated.has(name) ? 1 : 0);
-        gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
+      const solid = isolate?.length ? new Set(isolate) : null;
+      const pass = (names, alpha) => {
+        gl.uniform1f(U('uAlpha'), alpha);
+        for (const name of names) {
+          const m = meshes[name], mat = sol.mats[name]; if (!m || !mat) continue;
+          gl.uniformMatrix4fv(U('uModel'), false, mat);
+          gl.uniform1f(U('uTintK'), highlight.includes(name) ? 0.88 : 0);
+          gl.uniform1f(U('uDim'), sol.estimated.has(name) ? 1 : 0);
+          gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
+        }
+      };
+      const all = Object.keys(meshes);
+      if (!solid) pass(all, 1);
+      else { // the isolated joint solid first, then the rest as a faint ghost that never hides it
+        pass(all.filter(n => solid.has(n)), 1);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+        pass(all.filter(n => !solid.has(n)), 0.13);
+        gl.depthMask(true); gl.disable(gl.BLEND);
       }
       gl.bindVertexArray(null);
     },
   };
 }
 
-/** Fetch and parse the bundled skeleton (local files only; cached by the service worker after first use). */
 /**
  * Detail level for this device [J], 15 Dec 2026. 'high' (4.7 MB, 206k triangles), 'medium' (3.3 MB, 132k), 'low'
  * (2.2 MB, 78k). From what the browser tells us: few cores or little memory → lower. iPhones don't report memory, so
@@ -423,6 +434,7 @@ export function deviceLod() {
   return pickLod({ cores: n.hardwareConcurrency || 8, memoryGB: n.deviceMemory ?? null, saved: savedLod(), reduceData: !!n.connection?.saveData });
 }
 
+/** Fetch and parse the bundled skeleton at this device's level (local files; cached by the service worker after first use). */
 export async function loadSkeleton({ fetchFn = globalThis.fetch, base = '', lod = null } = {}) {
   const m = await fetchFn(base + MANIFEST_URL);
   if (!m.ok) throw new Error('Skeleton files missing.');
@@ -431,6 +443,39 @@ export async function loadSkeleton({ fetchFn = globalThis.fetch, base = '', lod 
   const g = await fetchFn(base + file);
   if (!g.ok) throw new Error('Skeleton files missing.');
   return { glb: parseGLB(await g.arrayBuffer()), manifest, lod: file === SKELETON_URL ? 'high' : level };
+}
+
+/**
+ * Joint inspection (rehab, 15 Dec 2026): the segments shown solid when one joint is isolated, and the three joint
+ * centres that make its angle (end, centre, end). side: 'L' | 'R'.
+ */
+// bend: the segment whose own axis the joint bends towards (rest space: +Z front), so the arc lies in the joint's
+// bending plane even when the limb is straight (a hinge's plane can't be read from two nearly parallel lines).
+export const INSPECT = {
+  knee: { segs: s => ['femur' + s, 'shank' + s], pts: s => ['hip' + s, 'knee' + s, 'ankle' + s], bend: s => ['femur' + s, [0, 0, -1]], name: 'Knee' },
+  hip: { segs: s => ['pelvis', 'femur' + s], pts: s => ['shoulder' + s, 'hip' + s, 'knee' + s], bend: () => ['pelvis', [0, 0, 1]], name: 'Hip' },
+  elbow: { segs: s => ['humerus' + s, 'forearm' + s], pts: s => ['shoulder' + s, 'elbow' + s, 'wrist' + s], bend: s => ['humerus' + s, [0, 0, 1]], name: 'Elbow' },
+};
+/**
+ * The arc of a measured range at one joint, in world space, for drawing: points from the angle lo to hi (degrees,
+ * the angle between the two ends, 180 = straight), in the joint's bending plane. Draws numbers it is given; it
+ * measures nothing. null when the joint can't be placed.
+ */
+export function rangeArc(sol, joint, side, lo, hi, { radius = 0.13, steps = 24 } = {}) {
+  const J = INSPECT[joint]; if (!J || !sol?.joints || !Number.isFinite(lo) || !Number.isFinite(hi)) return null;
+  const [a, c] = J.pts(side).map(k => sol.joints[k]); if (!a || !c) return null;
+  const [seg, dir] = J.bend(side), Rb = sol.R?.[seg]; if (!Rb) return null;
+  const u = nrm(sub(a, c)), w = M3.mulV(Rb, dir); if (!u) return null;
+  const v = nrm(sub(w, scl(u, dot(u, w)))); if (!v) return null;
+  const pt = d => add(c, scl(add(scl(u, Math.cos(d * Math.PI / 180)), scl(v, Math.sin(d * Math.PI / 180))), radius));
+  const [l, h] = lo <= hi ? [lo, hi] : [hi, lo];
+  return { centre: c, points: Array.from({ length: steps + 1 }, (_, i) => pt(l + (h - l) * i / steps)), ends: [pt(l), pt(h)] };
+}
+/** World point → canvas pixels with a camera from cameraFor (null behind the camera). */
+export function toScreen(vp, p, w, h) {
+  const x = vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12], y = vp[1] * p[0] + vp[5] * p[1] + vp[9] * p[2] + vp[13], q = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15];
+  if (q <= 1e-6) return null;
+  return [(x / q + 1) / 2 * w, (1 - y / q) / 2 * h];
 }
 
 /** Rig groups from the brief's highlight names (e.g. ['leg']) → segment names to tint lime. */

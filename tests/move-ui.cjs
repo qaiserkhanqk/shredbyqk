@@ -75,6 +75,24 @@ const BANNED = /\b(accurate|validated|diagnos\w*|treat(ment|s|ed)?|cure[sd]?)\b/
         check('3D: frame step works', (await p3.evaluate(() => window.__mv.viewer.clock.i)) === 2);
         const before = await pix(); await p3.evaluate(() => { window.__mv.viewer.clock.scrub(0.25); window.__mv.viewer.draw(); }); const after = await pix();
         check('3D: the picture changes through the squat', Math.abs(before.ivory - after.ivory) > 500, `${before.ivory} → ${after.ivory}`);
+        // Joint inspection (15 Dec 2026): isolate the knee, ghost the rest, draw the made-up squat's measured knee range.
+        const iso = await p3.$('#viewer [data-act="isolate"]');
+        check('3D: "Isolate knee" offered, off at first', !!iso && /Isolate knee/.test(await iso.textContent()) && (await iso.getAttribute('aria-pressed')) === 'false');
+        await p3.evaluate(() => { // the deepest frame of the made-up squat (smallest left-knee angle), for the screenshot
+          const F = window.__mv.frames, ang = f => { const [h, k, a] = [23, 25, 27].map(i => f.w[i]), u = h.map((v, i) => v - k[i]), v = a.map((x, i) => x - k[i]);
+            return Math.acos(u.reduce((s, x, i) => s + x * v[i], 0) / (Math.hypot(...u) * Math.hypot(...v))); };
+          let m = 0; F.forEach((f, i) => { if (ang(f) < ang(F[m])) m = i; });
+          window.__mv.viewer.clock.scrub((F[m].t - F[0].t) / (F.at(-1).t - F[0].t)); window.__mv.viewer.draw(); });
+        const whole = await pix();
+        await iso.click();
+        const arcPx = () => p3.evaluate(() => { const g = document.querySelector('#viewer .mv-arc'); const d = g.getContext('2d').getImageData(0, 0, g.width, g.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; });
+        const isoPx = await pix(), arcN = await arcPx(), txt = await t3('#viewer .mv-inspect');
+        check('3D isolate: pressed, range text from the measurements shown', (await iso.getAttribute('aria-pressed')) === 'true' && /Knee range this set: \d+° to \d+° \(180° is straight\), from the rep counter's measurements/.test(txt), txt);
+        check('3D isolate: the rest of the skeleton is ghosted', isoPx.ivory < whole.ivory * 0.75, `${whole.ivory} → ${isoPx.ivory}`);
+        check('3D isolate: the range arc is drawn at the knee', arcN > 800, arcN);
+        await p3.locator('#viewer .mv-stage').screenshot({ path: path.join(ROOT, 'docs/validation/2026-12-15-movement/skeleton-3d/isolated-knee.png') });
+        await iso.click();
+        check('3D isolate: off again clears the arc and the text', (await arcPx()) === 0 && await p3.evaluate(() => document.querySelector('#viewer .mv-inspect').hidden));
       }
       await p3.close();
     }
