@@ -210,10 +210,20 @@ export function nextFor(item, sets, o = {}) {
   // Under 18 (js/youth.js), applied LAST so no formula, % wave or light week can get past it (13 Dec 2026 review, T01:
   // the week-3 90% option gave 30 kg against a 22 kg cap). Never more than 10% up from the last weight. Micro plates first; if even those jump
   // more, keep the weight and add a rep instead [J] (domain training, 10 Dec 2026).
-  if (o.youth && kg > j.kg && (kg - j.kg) / j.kg > 0.1 + 1e-9) {
-    const mk = roundLoad(j.kg + stepKg(cls, unit, true), cls, unit, true);
-    if (mk > j.kg && (mk - j.kg) / j.kg <= 0.1 + 1e-9) { kg = mk; why = `${why} Under 18: a small jump (micro plates).`; }
-    else { kg = j.kg; base = j.kg; action = 'reps'; reps = Math.min((reps || j.best) + 1, Math.max(reps || 0, j.best + 1)); why = 'Under 18: same weight, one more rep. The weight goes up when the jump is 10% or less.'; }
+  // Beginners get the same final 10% check (15 Dec 2026 audit of v257: on light loads ONE ordinary step broke the cap,
+  // 10 → 12.5 kg). Their reference is the comparable last load, so a planned heavy/medium/light wave day isn't read as a
+  // jump; under-18s keep the stricter plain last weight. The 10% is a product rule [J], not a clinical finding.
+  const ref = o.youth ? j.kg : o.beginner ? (day && lastDay ? j.kg / WAVE[lastDay].f * WAVE[day].f : j.kg) : null;
+  if (ref && kg > ref && (kg - ref) / ref > 0.1 + 1e-9) {
+    const who = o.youth ? 'Under 18' : 'New to lifting';
+    const mk = roundLoad(ref + stepKg(cls, unit, true), cls, unit, true);
+    if (mk > ref && (mk - ref) / ref <= 0.1 + 1e-9) { kg = mk; base = day ? mk / WAVE[day].f : mk; why = `${who}: a small jump to ${fmtW(mk, unit)} (micro plates), never more than 10% at a time.`; }
+    else {
+      kg = round(ref); base = day ? kg / WAVE[day].f : kg; action = 'reps';
+      const top = sc ? sc.hi : dbl ? R.hi : null; // stay inside the permitted rep range when there is one
+      reps = Math.min((reps || j.best) + 1, Math.max(reps || 0, j.best + 1)); if (top) reps = Math.min(reps, top);
+      why = `${who}: same weight, ${reps} reps. The weight goes up when the next jump is 10% or less.`;
+    }
   }
   return { kg, base: round(base), reps, sets: nSets, day, mode: dbl ? 'reps' : mode, action, why, cls };
 }

@@ -902,7 +902,7 @@ export function renderFood() {
       <button type="button" class="linkbtn" data-savemeal="${esc(m)}">Save meal</button>${today ? '' : `<button type="button" class="linkbtn" data-copy="${esc(m)}">Copy to today</button>`}</div>`;
     const extras = m === lastMeal ? extrasFor(its, m, myRules()) : [];
     return head + tools + its.map(e => `
-      <div class="row"><button type="button" class="food-hit" data-edit="${e.id}" aria-label="Change ${esc(e.name)}"><div><b>${esc(e.name)}</b><div class="muted small">${e.source === 'photo' ? '<span class="ftag">Photo</span> ' : ''}${esc(e.label)} · P ${m0(e.protein)} · C ${m0(e.carbs)} · F ${m0(e.fat)} g</div></div>
+      <div class="row"><button type="button" class="food-hit" data-edit="${e.id}" aria-label="Change ${esc(e.name)}"><div><b>${esc(e.name)}</b><div class="muted small">${e.source === 'photo' ? '<span class="ftag">Photo</span> ' : ''}${e.askPortion ? '<span class="ftag warn" data-unsure="1">Amount not checked</span> ' : ''}${esc(e.label)} · P ${m0(e.protein)} · C ${m0(e.carbs)} · F ${m0(e.fat)} g</div></div>
         <span class="r data">${fmt(e.kcal)}</span></button>
         <button type="button" class="linkbtn del" data-del="${e.id}" aria-label="Remove ${esc(e.name)}">✕</button></div>`).join('')
       + (extras.length ? `<div class="extras"><span class="small muted">${tr('Anything else?')}</span><div class="chips-scroll">${extras.map(x => `<button type="button" class="mchip" data-extra="${x.id}|${esc(m)}">${esc(tr(x.label))}</button>`).join('')}</div></div>` : '');
@@ -2118,8 +2118,20 @@ function onWeightClick(e) {
     decision = null; ctx.persist(); ctx.toast('Last weigh-in deleted'); return renderFood();
   }
   if (c && decision && c.dataset.choice === 'break') { const ch = decision.choices.find(x => x.id === 'break'), ws = allWeights(ctx.S); recordCheckin(); applyChoice({ profile: ctx.S.profile, adapt: adaptState(), decision, choiceId: 'break', weight: ws[ws.length - 1]?.kg }); return beginBreak(ch?.weeks || 1, ch?.kcal); }
+  // "Check meal amounts" (15 Dec 2026 audit): not a check-in answer. It takes the person to the meals whose amount the
+  // app wasn't sure of, so the estimate can be finished; the check-in stays open until they pick an answer.
+  if (c && decision && c.dataset.choice === 'portions') {
+    const hit = document.querySelector('#foodLog [data-unsure]')?.closest('.row')?.querySelector('[data-edit]');
+    (hit || $('#foodLog')).scrollIntoView({ block: 'center' }); hit?.focus();
+    ctx.toast(hit ? 'Meals marked "Amount not checked": tap one to set how much you ate.' : 'The meals to check are on earlier days: open a day with ‹ to see them.');
+    return;
+  }
   if (c && decision && decision.kind === 'on-break') { decision = null; adaptState().lastAt = Date.now(); ctx.persist(); return renderFood(); }
   if (c && decision) {
+    // A calorie cut is re-checked the moment it's accepted (15 Dec 2026 audit): a card left open while meal amounts
+    // became unsure, or a day was marked incomplete, must not apply a cut the app would no longer offer.
+    const pickedCut = (decision.choices.find(x => x.id === c.dataset.choice)?.delta || 0) < 0;
+    if (pickedCut) { const fresh = evaluateNow(); if (!fresh.choices.some(x => x.id === c.dataset.choice && x.delta < 0)) { decision = fresh; ctx.toast('Your log changed, so the options changed. Have a look again.'); return renderFood(); } }
     recordCheckin();
     if (decision.breakWhy) adaptState().breakSnoozeUntil = Date.now() + 14 * 864e5; // they chose something else: don't re-offer it today
     const why = c.dataset.choice === 'period';
