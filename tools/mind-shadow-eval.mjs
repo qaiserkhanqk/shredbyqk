@@ -5,7 +5,7 @@
 //   node tools/mind-shadow-eval.mjs --synthetic out/      → runs on the fixed synthetic sample (tests the code only)
 import fs from 'node:fs';
 import path from 'node:path';
-import { evaluate, syntheticSample, VERSION } from '../js/mind-shadow.js';
+import { evaluate, syntheticSample, VERSION } from './lib/mind-shadow.js';
 
 const [src, outDir = '.'] = process.argv.slice(2);
 if (!src) { console.error('usage: node tools/mind-shadow-eval.mjs <data.json | --synthetic> [outDir]'); process.exit(2); }

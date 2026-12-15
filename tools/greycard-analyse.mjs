@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { analyseSeries, summarise, VERSION } from '../js/greycard.js';
+import { analyseSeries, summarise, VERSION } from './lib/greycard.js';
 
 export const COLUMNS = ['capture_id', 'participant_id', 'consent', 'series_id', 'condition', 'file', 'device', 'camera', 'os', 'app_version', 'lux', 'iso', 'exposure_s', 'roi_x', 'roi_y', 'roi_w', 'roi_h', 'notes'];
 

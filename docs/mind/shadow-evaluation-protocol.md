@@ -38,7 +38,7 @@ Run it with:
 
 `node tools/mind-shadow-eval.mjs <data.json> <outDir>`
 
-- Logic: `js/mind-shadow.js`.
+- Logic: `tools/lib/mind-shadow.js`.
 - Tests: `tests/mind-shadow.test.mjs`.
 
 **Rules compared, at the same prompt budget per person-week:**

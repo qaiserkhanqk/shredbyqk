@@ -1,5 +1,5 @@
 // Grey-card calibration maths (launch brief §08). Synthetic captures with known noise. Run: node tests/greycard.test.mjs
-import * as GC from '../js/greycard.js';
+import * as GC from '../tools/lib/greycard.js';
 import { NOISE_SD } from '../js/skincheck.js';
 let fails = 0; const check = (n, ok, d = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); if (!ok) fails++; };
 

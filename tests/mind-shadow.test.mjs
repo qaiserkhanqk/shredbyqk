@@ -1,5 +1,5 @@
 // Mind shadow evaluation harness (launch brief §07). Run: node tests/mind-shadow.test.mjs
-import * as SH from '../js/mind-shadow.js';
+import * as SH from '../tools/lib/mind-shadow.js';
 let fails = 0; const check = (n, ok, d = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); if (!ok) fails++; };
 
 check('proposed rule is off in the app', SH.PROPOSED_RULE_ENABLED === false);

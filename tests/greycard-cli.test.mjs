@@ -1,7 +1,7 @@
 // Grey-card command end to end on synthetic BMP/PNG files (launch brief §08). Run: node tests/greycard-cli.test.mjs
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 import { run, readBmp, parseCsv } from '../tools/greycard-analyse.mjs';
-import { synthCapture } from '../js/greycard.js';
+import { synthCapture } from '../tools/lib/greycard.js';
 let fails = 0; const check = (n, ok, d = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); if (!ok) fails++; };
 
 function writeBmp(file, { rgba, width: w, height: h }) {

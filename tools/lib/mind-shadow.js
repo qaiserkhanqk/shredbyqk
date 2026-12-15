@@ -8,8 +8,8 @@
 // Labels come from opt-in self-report or a qualified independent assessment. A missing answer is UNKNOWN: it is
 // left out, never counted as "fine". Synthetic labels can test the code; they say nothing about real people.
 // THRESHOLDS stays null until a qualified mental-health reviewer sets them BEFORE a run; without them no rule passes.
-import { lowStreak, MOOD } from './mood.js';
-import { moodVsOwn, lowRun } from './mind-adapt.js';
+import { lowStreak, MOOD } from '../../js/mood.js';
+import { moodVsOwn, lowRun } from '../../js/mind-adapt.js';
 
 export const VERSION = 'mind-shadow 1.0.0 (2026-12-15)';
 export const PROPOSED_RULE_ENABLED = false; // the app never uses the proposed rule from this file
