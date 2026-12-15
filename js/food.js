@@ -2458,3 +2458,25 @@ export function foodLeftToday() {
   const d = N.dayTotals(F().log, Date.now());
   return { left: t.kcal - d.kcal, target: t.kcal, count: d.items.length };
 }
+
+/**
+ * The day's two figures for the Training screen (15 Dec 2026, launch brief §04): steps against the goal and calories eaten
+ * against the target, for one local date. Past days: what was eaten, and no target (the app keeps no record of an old
+ * day's target, so it never applies today's to it: "unknown"). Future days: planned target only, nothing eaten.
+ * Steps: the phone's count for that date; null = no data (different from 0). Calorie-free mode: no calorie figure.
+ */
+export function dayFigures(key, now = Date.now()) {
+  // back: days before today (0 = today, negative = a future date). Same convention as dayT().
+  const back = Math.round((Date.parse(dayKey(now) + 'T12:00') - Date.parse(key + 'T12:00')) / DAYMS);
+  const raw = F().steps?.[key], steps = back < 0 || raw == null || raw === '' || !Number.isFinite(+raw) ? null : +raw;
+  const noCal = NOCAL.on(ctx.S) || !!ctx.S.profile?.noCalories;
+  let kcal = null;
+  if (!noCal && N.targets(ctx.S.profile)) {
+    const eaten = back >= 0 ? Math.round(N.dayTotals(F().log, Date.parse(key + 'T12:00')).kcal) : null;
+    // Today and planned days: the target for that date. Past days: unknown (no stored record of an old target, and
+    // today's is never applied to an old day).
+    const target = back <= 0 ? dayT(back)?.kcal ?? null : null;
+    kcal = { eaten, target };
+  }
+  return { key, back, steps, stepGoal: stepGoal(adaptState(), avgStepsNow()), kcal };
+}

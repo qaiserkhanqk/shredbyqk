@@ -148,7 +148,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { applyShared, menuDecisions, initFood, renderFood, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
+import { applyShared, menuDecisions, initFood, renderFood, dayFigures, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
@@ -3715,7 +3715,7 @@ const tcalDate = (t, opt = { weekday: 'short', day: 'numeric', month: 'short' })
 function renderTrainCal() {
   const box = $('#trainCal'); if (!box) return;
   const p = activeProgram(), real = (S.sessions || []).filter(s => !s.demo);
-  if (!p && !real.length && !S.run?.plan) { box.hidden = true; box.innerHTML = ''; tcalCells = []; return; }
+  if (!p && !real.length && !S.run?.plan) { box.hidden = true; box.innerHTML = ''; tcalCells = []; renderTrainFigs(); return; }
   tcalCells = trainStrip(); box.hidden = false;
   let runs = {}; try { runs = tcalCells.length ? runMod.runningDays(S, tcalCells[0].at, tcalCells.at(-1).at) : {}; } catch (e) { console.warn('run days', e); } // planned runs sit alongside workouts
   const word = { done: 'trained', missed: 'planned, not logged', rest: 'rest day', plan: 'planned' };
@@ -3728,9 +3728,9 @@ function renderTrainCal() {
       <span class="tcal-w">${c.n === 0 ? 'Today' : tcalDate(c.at, { weekday: 'short' })}</span><b class="tcal-n num">${c.date}</b><span class="tcal-s">${esc(lab)}</span><i class="tcal-m" aria-hidden="true">${c.state === 'done' ? '✓' : ''}</i></button>`;
   }).join('');
   const mon = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-  box.innerHTML = `<div class="tcal-head"><button type="button" class="linkbtn tcal-month" data-tcalpick aria-label="Pick any day: month and year calendar">${esc(mon)} ▾</button><span class="muted small">Swipe back for earlier weeks</span></div>
+  box.innerHTML = `<div class="tcal-head"><button type="button" class="linkbtn tcal-month" data-tcalpick aria-label="Pick any day: month and year calendar">${esc(mon)} ▾</button><span class="muted small tcal-hint">Swipe back for earlier weeks</span></div>
     <div class="tcal-strip" role="group" aria-label="Training days: tap a day">${cells}</div>
-    <p class="muted small tcal-key"><span class="tcal-k done">✓ trained</span><span class="tcal-k missed">planned, not logged</span><span>dashed: coming up</span></p>`;
+    <p class="muted small tcal-key"><span class="tcal-k done">✓ trained</span><span class="tcal-k missed">planned, not logged</span><span class="tcal-k fut">dashed: coming up</span></p>`;
   const strip = box.querySelector('.tcal-strip'), sel = strip.querySelector('.sel');
   if (tcalKeep != null) { strip.scrollLeft = strip.scrollWidth - tcalKeep; tcalKeep = null; } // after loading earlier weeks: stay on the same day
   else if (sel && strip.clientWidth) {
@@ -3741,7 +3741,37 @@ function renderTrainCal() {
   // Swiping to the start loads two more weeks (up to about a year); the month calendar reaches any day.
   strip.addEventListener('scroll', () => { if (!strip.isConnected || strip.scrollLeft > 8 || tcalBack >= 371) return; tcalKeep = strip.scrollWidth - strip.scrollLeft; tcalBack += 14; renderTrainCal(); }, { passive: true });
   if (tdayKey) renderTrainDay(); // keep the open day's panel up to date
+  renderTrainFigs();
 }
+/* ---------- The selected day at a glance (15 Dec 2026, launch brief §04): the date and a Today control at the top, then
+   the day's workout state, steps against the goal and calories eaten against the target, compact, under the week.
+   Past days: eaten only (an old day's target isn't stored, so today's is never applied to it). Future days: planned
+   values only. No data shows as "no data", never as 0. No calorie figure in calorie-free mode. ---------- */
+function renderTrainFigs() {
+  const box = $('#trainFigs'); if (!box) return;
+  const today = dayKey(Date.now()), key = tdayKey || today, cell = tcalCells.find(c => c.key === key);
+  const dt = new Date(key + 'T12:00'), lab = dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const rel = key === today ? 'Today' : cell?.n === -1 ? 'Yesterday' : cell?.n === 1 ? 'Tomorrow' : '';
+  const t = $('#trainTitle'); if (t) t.textContent = rel ? `${lab} · ${rel}` : lab;
+  const tb = $('#trainTodayBtn'); if (tb) { tb.hidden = key === today; tb.onclick = () => closePastDay(); }
+  let f = null; try { f = dayFigures(key); } catch (e) { console.warn('day figures', e); }
+  const state = !cell ? null : cell.state === 'done' ? 'Done' : cell.state === 'rest' ? 'Rest day' : cell.state === 'missed' ? (key === today ? 'Planned' : 'Not logged') : cell.state === 'plan' ? 'Planned' : null;
+  const split = cell?.split ? HIST.splitShort(cell.split) || cell.split : '';
+  const items = [];
+  if (state) items.push(['Workout', `${split && cell.state !== 'rest' ? `${esc(split)} · ` : ''}${state}`, '']);
+  if (f) {
+    if (f.back < 0) items.push(['Steps', `Goal ${fmtN(f.stepGoal)}`, '']);
+    else items.push(['Steps', f.steps == null ? 'No data' : `${fmtN(f.steps)} / ${fmtN(f.stepGoal)}`, f.steps != null && f.back === 0 ? (f.steps >= f.stepGoal ? 'Goal reached' : `${fmtN(f.stepGoal - f.steps)} left`) : '']);
+    if (f.kcal) {
+      const { eaten, target } = f.kcal;
+      if (f.back < 0) { if (target) items.push(['Calories', `Target ${fmtN(target)} kcal`, '']); }
+      else items.push(['Calories', target ? `${fmtN(eaten)} / ${fmtN(target)} kcal` : `${fmtN(eaten)} kcal eaten`, target && f.back === 0 ? (eaten <= target ? `${fmtN(target - eaten)} left` : 'Above plan today') : '']);
+    }
+  }
+  box.hidden = !items.length;
+  box.innerHTML = items.map(([k, v, sub]) => `<div class="tfig"><span class="eyebrow">${k}</span><b class="num">${v}</b>${sub ? `<span class="muted small">${sub}</span>` : ''}</div>`).join('');
+}
+const fmtN = n => Math.round(+n || 0).toLocaleString('en-GB');
 /* ---------- A past day's panel under the calendar (QK, 2026-12-05: "When I tap on Friday… it should show me the workouts
    that I did. It takes me to the history page… I don't want that."). Tap the day again, ✕ or swipe down to close. ---------- */
 function renderTrainDay() {
