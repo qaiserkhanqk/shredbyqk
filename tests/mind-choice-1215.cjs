@@ -34,7 +34,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // Remembered on this phone after a reload.
   await p.reload(); await p.waitForTimeout(900); await go();
   check('last choice is remembered on this phone', await vis('#mindBrain .next-brain') && (await p.evaluate(() => localStorage.getItem('shred-mind-view'))) === 'brain');
-  check('…and never put in synced state', !(await p.evaluate(() => JSON.stringify(window.S || {}).includes('mindview'))));
+  check('…and never put in synced state', !(await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('shred_qk_v1') || '{}')).includes('mind-view'))));
   // The Home shortcut lands on Brain Optimisation even when Mental Health was last chosen.
   await p.click('.mind-seg [data-mindview=mental]'); await p.waitForTimeout(200);
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(400);

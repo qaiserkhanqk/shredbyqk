@@ -4,11 +4,18 @@
 import * as MD from './mood.js';
 import { crisisLine, NUMBERS } from './safety.js';
 import * as BC from './brain-checkin.js';
+import { isCrisis, isDistress } from './muhammad-safety.js';
+
+/** What a saved note said about safety, checked on the phone with the same rules as Muhammad's chat (launch brief §07).
+ *  The note itself never leaves the phone and nobody is notified: the person is shown help, nothing more. */
+export const noteSafety = text => (isCrisis(text) ? 'crisis' : isDistress(text) ? 'distress' : null);
+export const skippedToday = (S, now = Date.now()) => S?.moodSkip === MD.dayKey(now);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let ctx; // { S, persist, toast }
 let range = 7;
+let noteFlag = null; // 'crisis' | 'distress' after a saved note that sounds unsafe; cleared on the next note
 
 export function initMood(c) {
   ctx = c;
@@ -24,7 +31,13 @@ export function initMood(c) {
       S.moodLog = MD.logMood(S.moodLog, { energy: cur.energy === +arg ? null : +arg }, now); ctx.persist();
     } else if (act === 'note') {
       const inp = b.closest('.mood-card')?.querySelector('.mood-note'); if (!inp || !MD.todayEntry(S.moodLog, now)) return;
-      S.moodLog = MD.logMood(S.moodLog, { note: inp.value }, now); ctx.persist(); ctx.toast(inp.value.trim() ? 'Note saved. It stays on this phone.' : 'Note removed.');
+      S.moodLog = MD.logMood(S.moodLog, { note: inp.value }, now); ctx.persist(); noteFlag = noteSafety(inp.value);
+      if (!noteFlag) ctx.toast(inp.value.trim() ? 'Note saved. It stays on this phone.' : 'Note removed.');
+    } else if (act === 'skip') {
+      // Skip is "not answered", never "fine": nothing goes into the mood log, and Home won't ask again today.
+      S.moodSkip = MD.dayKey(now); ctx.persist(); ctx.toast('Skipped for today. You can still check in any time.');
+    } else if (act === 'unflag') {
+      noteFlag = null;
     } else if (act === 'x') {
       const [k, v] = arg.split('='), day = MD.todayEntry(S.moodLog, now)?.day; if (!day) return;
       S.moodLog = BC.setExtra(S.moodLog, day, k, v); ctx.persist(); ctx.onExtras?.();
@@ -61,7 +74,7 @@ function nextStepHTML(mood) {
 
 /** Muhammad's card after three lowest days in a row. */
 function careCard(st) {
-  const linked = !!ctx.S.cloud?.coach;
+  const linked = !!ctx.S.cloud?.coach && ctx.S.profile?.shareMoodLow === true; // a coach link alone is not consent (QK brief 12 Dec)
   return `<div class="card stack mood-care" id="moodCare" role="region" aria-label="A message from Muhammad">
     <span class="eyebrow">Muhammad</span>
     <b>The last ${st.days} days have felt really low</b>
@@ -84,19 +97,33 @@ function chart(log, days, now) {
   return { svg: `<svg viewBox="0 0 ${W} ${H + 2}" class="mood-chart" role="img" aria-label="Mood over the last ${days} days: ${a.n} days logged${a.avg != null ? `, average ${a.avg} out of 5` : ''}">${bars}${lab}</svg>`, a };
 }
 
+function noteSupportHTML(flag) {
+  if (!flag) return '';
+  return flag === 'crisis'
+    ? `<div class="card stack mood-care" id="moodNoteSupport" role="alert"><b>You don't have to go through this alone</b>
+        <p class="small" style="margin:0">If you're thinking about hurting yourself or ending your life, please call now: ${esc(crisisLine('en'))}.</p>
+        <p class="muted small" style="margin:0">Your note stays on this phone. Nobody has been told.</p>
+        <div class="btn-row"><button type="button" class="cta" data-go="help">Help now</button><button type="button" class="linkbtn" data-mood="unflag">Close</button></div></div>`
+    : `<div class="card stack" id="moodNoteSupport" role="status"><b>That sounds hard</b>
+        <p class="small" style="margin:0">Support is here if you want it, any time.</p>
+        <div class="btn-row"><button type="button" class="ghost" data-go="help">I need support</button><button type="button" class="linkbtn" data-mood="unflag">Not now</button></div></div>`;
+}
+
 export function renderMood() {
   const el = $('#moodMind'); if (!el || !ctx) return;
   const S = ctx.S, now = Date.now(), cur = MD.todayEntry(S.moodLog, now), st = MD.careDue(S, now), pt = MD.patterns(S, now);
   const logged = (S.moodLog || []).length, c = chart(S.moodLog, range, now);
   el.innerHTML = `${st ? careCard(st) : ''}
     <div class="card stack mood-card" id="moodCard">
-      <div class="card-head"><b>Today's mood</b><span class="muted small">${cur ? 'Saved · change it until midnight' : 'One tap, once a day'}</span></div>
+      <div class="card-head"><b>How are you feeling?</b><span class="muted small">${cur ? 'Saved · change it until midnight' : skippedToday(S, now) ? 'Skipped today · you can still answer' : 'Optional · one tap'}</span></div>
       ${faces(cur, 'mind')}
+      ${!cur ? `<div class="btn-row mood-optout">${skippedToday(S, now) ? '' : '<button type="button" class="linkbtn" data-mood="skip" id="moodSkip">Skip</button>'}<button type="button" class="ghost" data-go="help" id="moodNeedSupport">I need support</button></div>` : ''}
       ${cur ? `<div class="mood-energy" role="group" aria-label="Energy (optional)"><span class="muted small">Energy</span>${MD.ENERGY.map(x => `<button type="button" class="mood-chip${cur.energy === x.v ? ' on' : ''}" data-mood="energy:${x.v}" aria-pressed="${cur.energy === x.v}">${esc(x.word)}</button>`).join('')}</div>
       <div class="mood-note-row"><input type="text" class="mood-note" id="moodNote" maxlength="${MD.MOOD.noteMax}" placeholder="One line about today (optional)" aria-label="Note about today (optional)" value="${esc(cur.note || '')}"><button type="button" class="ghost" data-mood="note">Save</button></div>
       <p class="muted small" style="margin:0">Your note stays on this phone.</p>${BC.extrasHTML(cur, ctx.extras?.() || {})}` : ''}
-      ${cur && !st ? nextStepHTML(cur.mood) : ''}
+      ${cur && !st && !noteFlag ? nextStepHTML(cur.mood) : ''}
     </div>
+    ${noteSupportHTML(noteFlag)}
     ${!logged ? '<p class="muted small" style="margin:0 4px" id="moodChartEmpty">Your mood chart and patterns start after your first check-in.</p>' : `<div class="card stack" id="moodChartCard">
       <div class="card-head"><b>Your mood</b><div class="seg" role="group" aria-label="Chart range"><button type="button" class="${range === 7 ? 'on' : ''}" data-mood="range:7" aria-pressed="${range === 7}">7 days</button><button type="button" class="${range === 30 ? 'on' : ''}" data-mood="range:30" aria-pressed="${range === 30}">30 days</button></div></div>
       ${c.svg}
@@ -116,7 +143,7 @@ export function renderMoodHome() {
   const S = ctx.S, now = Date.now(), st = MD.careDue(S, now);
   if (st) { el.hidden = false; el.innerHTML = careCard(st).replace('id="moodCare"', 'id="moodCareHome"'); return; }
   const cur = MD.todayEntry(S.moodLog, now), justSet = cur && now - (cur.edited || cur.at) < 10 * 60e3 && el.dataset.shown === MD.dayKey(now);
-  if (!MD.eveningDue(S, now) && !justSet) { el.hidden = true; el.innerHTML = ''; return; }
+  if ((!MD.eveningDue(S, now) || skippedToday(S, now)) && !justSet) { el.hidden = true; el.innerHTML = ''; return; } // a skip means no second ask today
   el.hidden = false; el.dataset.shown = MD.dayKey(now);
   el.innerHTML = cur
     ? `<div class="card stack mood-card"><span class="eyebrow">Mood</span><b>Saved: ${esc(MD.MOODS[cur.mood - 1].word)}</b><span class="muted small">Add energy or a note, and see your week, on Mind.</span><button type="button" class="ghost" data-mood="open">Open Mind</button></div>`

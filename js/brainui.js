@@ -6,6 +6,8 @@ import * as M from './mind.js';
 import * as RF from './reflect.js';
 import * as RP from './readplay.js';
 import { band } from './scores.js';
+import { isCrisis, isDistress } from './muhammad-safety.js';
+import { crisisLine } from './safety.js';
 import { ayahUrls, RECITERS } from './sukoon.js';
 
 const $ = s => document.querySelector(s);
@@ -1149,7 +1151,13 @@ export function openJournal() {
       const jp = e.target.closest('[data-jp]'), del = e.target.closest('[data-jdel]');
       if (jp) { prompt = jp.dataset.jp; draw(); }
       if (del) { setRF(RF.deleteNote(getRF(), del.dataset.jdel)); draw(); }
-      if (e.target.id === 'jrSave') { try { setRF(RF.addNote(getRF(), $('#jrText').value, prompt)); ctx.toast('Saved. Only on this phone.'); draw(); } catch (err) { $('#jrErr').textContent = err.message; $('#jrErr').hidden = false; } }
+      if (e.target.id === 'jrSave') { try { const txt = $('#jrText').value; setRF(RF.addNote(getRF(), txt, prompt)); ctx.toast('Saved. Only on this phone.'); draw();
+        // A journal entry that sounds unsafe brings help up on the spot (launch brief §07). Nothing is sent or shared.
+        const flag = isCrisis(txt) ? 'crisis' : isDistress(txt) ? 'distress' : null;
+        if (flag) { const n = document.createElement('div'); n.className = 'card stack mood-care'; n.id = 'jrSupport'; n.setAttribute('role', flag === 'crisis' ? 'alert' : 'status');
+          n.innerHTML = flag === 'crisis' ? `<b>You don't have to go through this alone</b><p class="small" style="margin:0">If you're thinking about hurting yourself or ending your life, please call now: ${esc(crisisLine('en'))}.</p><div class="btn-row"><button type="button" class="cta" data-go="help">Help now</button></div>`
+            : '<b>That sounds hard</b><p class="small" style="margin:0">Support is here if you want it.</p><div class="btn-row"><button type="button" class="ghost" data-go="help">I need support</button></div>';
+          body().prepend(n); n.scrollIntoView({ block: 'nearest' }); } } catch (err) { $('#jrErr').textContent = err.message; $('#jrErr').hidden = false; } }
     };
   };
   draw();
