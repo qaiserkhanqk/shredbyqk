@@ -35,6 +35,12 @@ try:
     hf = [modal.Secret.from_name("shred-hf")]
 except Exception:  # noqa: BLE001
     hf = []
+# Two-phone pairing codes (deep/pairing.py): QK creates the secret `shred-pairing` (PAIRING_SECRET) himself. Without it
+# paired jobs are refused and everything else works as before.
+try:
+    pairing_secret = [modal.Secret.from_name("shred-pairing")]
+except Exception:  # noqa: BLE001
+    pairing_secret = []
 
 LIMITS = {"per_hour": int(os.environ.get("DEEP_JOBS_PER_HOUR", 6)), "per_day": int(os.environ.get("DEEP_JOBS_PER_DAY", 15)),
           "global_per_day": int(os.environ.get("DEEP_GLOBAL_PER_DAY", 40))}
@@ -302,7 +308,7 @@ def analyse(job_id, req, paths, pose_fn, body_fn, *, hf_ok):
 
 @app.function(image=cpu_img, cpu=2, memory=4096, timeout=1800, volumes={"/data": data}, secrets=hf)
 def process(job_id, req, owner):
-    from deep import uploads
+    from deep import pairing, uploads
 
     data.reload()
     keep = (req.get("consent") or {}).get("keepVideo")
@@ -312,6 +318,7 @@ def process(job_id, req, owner):
         data.commit()
         out = analyse(job_id, req, paths, pose_with_frontend(),
                       lambda *a: Body().run.remote(*a), hf_ok=bool(os.environ.get("HF_TOKEN")))
+        out = pairing.withhold(out, req.get("pairing"))  # paired jobs: 3D only when the timing gates passed, labelled
         _job_set(job_id, status="done", progress=1.0, step="Done", result=out)
     except Exception as ex:  # noqa: BLE001  (message only: never the video, never the request body)
         msg = str(ex) if isinstance(ex, (ValueError, uploads.UploadError)) else "The analysis failed. Try again later."
@@ -343,7 +350,7 @@ def sweep():
 
 # ---------- Web API ----------
 
-@app.function(image=web_img, volumes={"/data": data}, secrets=[keys, *hf], max_containers=1, scaledown_window=120)
+@app.function(image=web_img, volumes={"/data": data}, secrets=[keys, *hf, *pairing_secret], max_containers=1, scaledown_window=120)
 @modal.concurrent(max_inputs=32)
 @modal.asgi_app(label="shred-deep")
 def api():
@@ -352,7 +359,7 @@ def api():
     from fastapi import FastAPI, Header, HTTPException, Request
     from fastapi.middleware.cors import CORSMiddleware
 
-    from deep import security, uploads
+    from deep import pairing, security, uploads
 
     w = FastAPI(title="Shred Deep analysis", docs_url=None, redoc_url=None, openapi_url=None)
     origins = [o for o in os.environ.get("DEEP_ALLOW_ORIGINS", "capacitor://localhost,http://localhost,https://localhost,"
@@ -371,7 +378,19 @@ def api():
 
     @w.get("/health")
     def health():
-        return {"ok": True, "paths": {"twoPhone": True, "onePhone": bool(os.environ.get("HF_TOKEN"))}, "chunk": CHUNK}
+        return {"ok": True, "paths": {"twoPhone": True, "onePhone": bool(os.environ.get("HF_TOKEN")),
+                                      "paired": pairing.usable_secret(os.environ.get(pairing.SECRET_ENV))}, "chunk": CHUNK}
+
+    @w.post("/pairing")
+    async def new_pairing(req: Request, x_shred_key: str = Header(None)):
+        who(x_shred_key)
+        b = await req.json()
+        try:
+            code = pairing.issue_code(b.get("assessmentId"), b.get("athleteId"), time.time(),
+                                      os.environ.get(pairing.SECRET_ENV))
+        except ValueError as e:
+            raise HTTPException(503 if str(e) == "no-secret" else 400, pairing.REASONS[str(e)])
+        return {"code": code, "expiresInS": pairing.CODE_TTL_S}
 
     @w.post("/uploads")
     async def new_upload(req: Request, x_shred_key: str = Header(None)):
@@ -437,12 +456,19 @@ def api():
                 fail(e)
             if st["received"] != st["size"]:
                 raise HTTPException(409, "The upload isn't finished.")
+        paired = None
+        if b.get("pairing") is not None:
+            ok, why, paired = pairing.check_paired_job(b, time.time(), os.environ.get(pairing.SECRET_ENV))
+            if not ok:
+                raise HTTPException(503 if why == "no-secret" else 400, pairing.REASONS[why])
         limit = security.over_limit(counts, o, **LIMITS)
         if limit:
             raise HTTPException(429, limit)
         jid = pysecrets.token_urlsafe(12)
         allowed = {k: b.get(k) for k in ("uploads", "preset", "arm", "heightCm", "massKg", "offsetPriorS", "board",
                                          "alsoOnePhone", "consent")}
+        if paired:
+            allowed["pairing"] = paired
         jobs[jid] = {"owner": o, "status": "queued", "progress": 0.0, "created": time.time(), "updated": time.time()}
         process.spawn(jid, allowed, o)
         return {"id": jid, "status": "queued"}

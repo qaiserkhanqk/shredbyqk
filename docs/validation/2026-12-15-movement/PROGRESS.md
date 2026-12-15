@@ -30,6 +30,7 @@ Environment: macOS 27.2.1, Node v26.12.1, unit tests need
 | 16 | In-app: set replay from real set (anatomyViewer), rehab results after movement check (rehabResults), athlete receipt after approval (athleteReceipt) | done: tests/move-app.cjs 24, tests/move-screens.test.mjs 24; affected suites re-run (see browser-suite.md) |
 | 17 | Owner sign-off of every rehab rule (QK, 15 Dec 2026) in js/rehab-guard.js RULE_SIGNOFF; never lifts restrictions or clinician-tick criteria; physio review pending | done: rehab-guard 73, register regenerated (579 signed) |
 | 18 | DPT physiotherapist review (Pakistan) recorded; rehabResults + rehabGuard ship ON (QK, for Dubai physio demos); cache v260; e2e updated for the results page | done |
+| 19 | Two-phone path wired to the live Deep server (server/deep/deep/pairing.py + POST /pairing + paired /jobs; js/deep-pair.js behind pairCapture). Code only, not deployed; mocked contract test, no GPU spend (no test key available to this session) | done: test_pairing 12, deep-pair 22 |
 
 ## Next exact command (if interrupted)
 
