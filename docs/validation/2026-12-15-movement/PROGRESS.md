@@ -29,6 +29,7 @@ Environment: macOS 27.2.1, Node v26.12.1, unit tests need
 | 15 | Full browser suite → browser-suite.md | done: 9acfc11 104/106; ease-ui (known) and train-flow (passed alone, 130 checks) |
 | 16 | In-app: set replay from real set (anatomyViewer), rehab results after movement check (rehabResults), athlete receipt after approval (athleteReceipt) | done: tests/move-app.cjs 24, tests/move-screens.test.mjs 24; affected suites re-run (see browser-suite.md) |
 | 17 | Owner sign-off of every rehab rule (QK, 15 Dec 2026) in js/rehab-guard.js RULE_SIGNOFF; never lifts restrictions or clinician-tick criteria; physio review pending | done: rehab-guard 73, register regenerated (579 signed) |
+| 18 | DPT physiotherapist review (Pakistan) recorded; rehabResults + rehabGuard ship ON (QK, for Dubai physio demos); cache v260; e2e updated for the results page | done |
 
 ## Next exact command (if interrupted)
 

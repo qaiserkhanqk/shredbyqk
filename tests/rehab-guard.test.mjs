@@ -49,7 +49,7 @@ const unsigned = G.progressionGuard({ rangeChange: better, symptoms: { now: 1, b
 ok(!unsigned.allowed && unsigned.route === 'clinician', 'R04: an unsigned rule can never authorise progression');
 // 15 Dec 2026, deliberate change: QK signed off every rule himself (RULE_SIGNOFF). A rule with no sign-off field is now
 // covered by that owner sign-off; a rule marked signedOff: false still cannot authorise (checked just above).
-ok(G.RULE_SIGNOFF.active && G.RULE_SIGNOFF.by === 'Qaiser Khan' && G.RULE_SIGNOFF.physioReview === 'pending' && Object.isFrozen(G.RULE_SIGNOFF), 'owner sign-off recorded: who, and physio review still pending');
+ok(G.RULE_SIGNOFF.active && G.RULE_SIGNOFF.by === 'Qaiser Khan' && G.RULE_SIGNOFF.physioReview === 'done' && /DPT/.test(G.RULE_SIGNOFF.physio.qualification) && Object.isFrozen(G.RULE_SIGNOFF), 'owner sign-off recorded with the DPT physiotherapist review (15 Dec 2026)');
 ok(G.progressionGuard({ rangeChange: better, symptoms: { now: 1, before: 2 }, rule: {} }).allowed, 'R04: a rule with no sign-off field is covered by the owner sign-off');
 ok(!G.isSignedOff({ signedOff: false }) && G.isSignedOff({}) && G.isSignedOff({ signedOff: true }), 'a rule\'s own flag wins over the owner sign-off');
 ok(G.progressionGuard({ rangeChange: better, symptoms: { now: 1, before: 2 }, rule: {}, restrictions: [{ id: 'nwb', active: false, clearedBy: 'rule' }] }).route === 'restriction', 'the owner sign-off never lifts a restriction');
@@ -121,7 +121,7 @@ ok(count('criterion:') === CONDITIONS.reduce((s, c) => s + c.phases.reduce((t, p
 ok(new Set(reg.map(r => r.id)).size === reg.length, 'register ids are unique');
 for (const r of reg) if (!r.signedOff) ok(r.canAuthoriseProgression === false, `unsigned ${r.id} cannot authorise progression`);
 // 15 Dec 2026: with the owner sign-off every rule is signed, so the line above checks none; these keep the register honest.
-ok(reg.every(r => r.signedOff && r.signedBy === 'Qaiser Khan' && /physiotherapist review pending/.test(r.evidence)), 'every rule records who signed it and that physio review is pending');
+ok(reg.every(r => r.signedOff && r.signedBy === 'Qaiser Khan' && /physiotherapist review done by a Doctor of Physical Therapy/.test(r.evidence)), 'every rule records who signed it and the physiotherapist review');
 const tick = reg.filter(r => /progression criterion \(clinician\)/.test(r.kind));
 ok(tick.length > 0 && tick.every(r => r.canAuthoriseProgression === false), 'criteria met only by a clinician tick still cannot authorise by themselves');
 ok(reg.filter(r => !/\(clinician\)/.test(r.kind)).every(r => r.canAuthoriseProgression), 'every other signed rule can authorise');

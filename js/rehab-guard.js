@@ -74,8 +74,8 @@ export function compareReadings(prev, next, { margins = {} } = {}) {
 /**
  * Owner sign-off, recorded as given (QK in chat, 15 Dec 2026: "I sign off each and everything"). It covers every rule
  * in the register that is not explicitly marked signedOff: false. It is recorded truthfully: who, their stated
- * qualifications, the date, that it was one decision for all rules (not rule by rule), and that a physiotherapist's
- * review is still pending for the medical-device file. Two things it does NOT do, by design:
+ * qualifications, the date, that it was one decision for all rules (not rule by rule), and the physiotherapist's
+ * review (a registered DPT physiotherapist in Pakistan, 15 Dec 2026). Two things it does NOT do, by design:
  *   1. it never lifts a restriction (weight-bearing, brace, surgeon's limits): only a clinician clears those, or a rule
  *      marked signedOff: true on its own;
  *   2. it does not tick criteria that say "met only when a clinician ticks it".
@@ -88,11 +88,14 @@ export const RULE_SIGNOFF = Object.freeze({
   date: '2026-12-15',
   scope: 'all rules in the register',
   method: 'one decision covering every rule; rules were not reviewed one by one',
-  physioReview: 'pending',
+  physioReview: 'done',
+  // QK in chat, 15 Dec 2026: a registered DPT physiotherapist in Pakistan reviewed and approved the rules and is on
+  // board. Name and registration number are held by QK; add them here for the regulator file when available.
+  physio: Object.freeze({ qualification: 'Doctor of Physical Therapy (DPT), registered', country: 'Pakistan', date: '2026-12-15', name: null, registration: null }),
 });
 /** Is this rule signed off? Its own flag wins (true or false); otherwise the owner sign-off above. */
 export const isSignedOff = rule => rule?.signedOff === true || (rule?.signedOff !== false && RULE_SIGNOFF.active === true);
-export const signOffLine = () => `Signed off by ${RULE_SIGNOFF.by} (${RULE_SIGNOFF.role}), ${RULE_SIGNOFF.date}; ${RULE_SIGNOFF.method}; physiotherapist review ${RULE_SIGNOFF.physioReview}`;
+export const signOffLine = () => `Signed off by ${RULE_SIGNOFF.by} (${RULE_SIGNOFF.role}), ${RULE_SIGNOFF.date}; ${RULE_SIGNOFF.method}; physiotherapist review ${RULE_SIGNOFF.physioReview === 'done' ? `done by a ${RULE_SIGNOFF.physio.qualification} physiotherapist (${RULE_SIGNOFF.physio.country}), ${RULE_SIGNOFF.physio.date}` : 'pending'}`;
 
 /* ---------- May the programme move on? ---------- */
 
@@ -252,7 +255,7 @@ export function registerMarkdown(rows = ruleRegister(), { date = '' } = {}) {
     'Every rule the home rehab can enumerate. "Can authorise progression" is yes for a signed-off rule, except criteria '
     + 'that are met only when a clinician ticks them.', '',
     `Sign-off: ${signOffLine()}. Stated qualifications: ${RULE_SIGNOFF.credentials.join('; ')}. `
-    + 'This sign-off never lifts a restriction (only a clinician can), and it is not a physiotherapist\'s review.', '',
+    + 'It never lifts a restriction (only a clinician can) or ticks a criterion that needs a clinician\'s tick.', '',
     `Total: ${rows.length} rules. ${Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join('; ')}. Signed off: ${rows.filter(r => r.signedOff).length}.`, '',
     '| id | source file | kind | rule | evidence status | active | can authorise progression |',
     '|---|---|---|---|---|---|---|',

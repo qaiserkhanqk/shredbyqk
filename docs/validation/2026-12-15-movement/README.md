@@ -62,7 +62,11 @@ exercises) · `validation-templates.md` (blank sheets) · `baseline-unit.md` and
   "What's my next step?" and "When do I check again?". A check that could not be done says why ("Your feet were out of
   the picture.") with Try again and Skip this check. No tears, damage or predictions are ever shown.
 - **What the coach / physio sees.** The clinical rule register: 579 rules, **all signed off by you** (15 Dec 2026, one
-  decision for every rule, recorded with your qualifications; a physiotherapist's review is marked pending).
+  decision for every rule, recorded with your qualifications) and reviewed by a registered DPT physiotherapist in
+  Pakistan (name and registration number to be added to `js/rehab-guard.js` RULE_SIGNOFF for the regulator file).
+- **Live (15 Dec 2026, your decision for the Dubai physio demos).** `rehabResults` and `rehabGuard` now ship ON. The
+  results page appears after every movement check. The guard is on, but no app screen calls it yet: today's phase
+  changes still use the app's existing checks (criteria, stop rules, surgeon restrictions, clinician approval).
 - **What can change on its own.** Under the guard (`rehabGuard`, off), a signed-off rule may move someone on when their
   symptoms are steady and the range change is bigger than the measurement can tell apart. A range that went up while
   symptoms got worse still never progresses, and an active restriction still stays.
@@ -72,7 +76,7 @@ exercises) · `validation-templates.md` (blank sheets) · `baseline-unit.md` and
 - **Offline.** The last approved routine stays available and restrictions still apply; no second phone or helper.
 - **Demonstrated.** Guard: *tested with fixtures* (R01–R05, 73 checks; the old 579 per-rule "unsigned" checks became
   aggregate checks once every rule was signed). Results page: *tested with fixtures* in the browser. Rule sign-off: your
-  owner sign-off recorded; physiotherapist review *awaiting specialist review*. Goniometer comparison: *not run*.
+  owner sign-off and DPT physiotherapist review recorded (as you reported them). Goniometer comparison: *not run*.
 - **In the real flow (`rehabResults`, off).** After the movement check, before the plan, the results page lists each
   test: what it found (the same sentence the plan uses) or "Not checked" with the reason and Try again. Try again puts
   that test back in the check; "See my plan" opens the usual plan. The next check is named as the weekly check-in a week
@@ -126,8 +130,8 @@ exercises) · `validation-templates.md` (blank sheets) · `baseline-unit.md` and
 ## Switches and rollback
 
 Shipped defaults are in `js/move-contract.js` `MOVEMENT_FLAGS`: `setReview`, `cueCoach`, `planLedger`,
-`anatomyViewer`, `rehabGuard`, `sportPriority`, `pairCapture`, `videoRir`, `rehabResults`, `athleteReceipt`, all
-`false`. For testing, one device can
+`anatomyViewer`, `sportPriority`, `pairCapture`, `videoRir`, `athleteReceipt` ship `false`; `rehabGuard` and
+`rehabResults` ship `true` since 15 Dec 2026 (cache v260). Any switch can be turned off again in one line. For testing, one device can
 override a switch in its own storage (key `shred_move_flags_v1`; never synced). No database migration and no
 saved-data format change, so rollback is reverting this branch's commits.
 
@@ -168,8 +172,8 @@ reviewing your assessment." to a receipt with no degrees. Note both phones' mode
 
 ## Things only you (or your physio) can decide
 
-- Rehab rules: signed off by you on 15 Dec 2026. A registered physiotherapist's review is still needed for the
-  medical-device file (UAE/FDA reviewers will ask who clinically reviewed each rule); it is marked pending.
+- Rehab rules: signed off by you and reviewed by a registered DPT physiotherapist in Pakistan (15 Dec 2026). For the
+  regulator file, add the physio's name and registration number. Dubai physio feedback can be recorded the same way.
 - Agreed "real change" margins for camera range readings (none exist, so no improvement labels are shown).
 - Whether "Reps left in the tank" should come back.
 - A licensed anatomical skeleton model for the viewer (none bundled; a generated stand-in is used).

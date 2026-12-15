@@ -86,12 +86,16 @@ ok(!M.makeAssessment({ scope: 'x' }).ok, 'an assessment without provider, model 
 const c = M.setCounts({ attempted: 11, completed: 10, assessed: 8 });
 ok(c.unassessed === 2 && c.final === 10, '10 completed, 8 assessed → 2 unassessed (not "bad")');
 ok(M.setCounts({ completed: 10, assessed: 8, manual: 12 }).final === 12, 'a manual correction is the final count and is kept apart');
-ok(Object.values(M.MOVEMENT_FLAGS).every(v => v === false), 'every movement-brief screen flag ships off');
+// 15 Dec 2026, deliberate change: QK turned the rehab switches on for his Dubai physio demos (rules signed off, DPT
+// physiotherapist review done). Every other movement-brief switch still ships off.
+const ON = ['rehabGuard', 'rehabResults'];
+ok(Object.entries(M.MOVEMENT_FLAGS).every(([k, v]) => v === ON.includes(k)), 'rehab switches ship on; every other movement-brief switch ships off');
 
 // Per-device owner override (15 Dec 2026): defaults stay off, an override is read, unknown names are always off.
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 const st = mem();
-ok(Object.keys(M.MOVEMENT_FLAGS).every(k => M.moveFlag(k, st) === false), 'moveFlag: every switch off by default');
+ok(Object.keys(M.MOVEMENT_FLAGS).every(k => M.moveFlag(k, st) === M.MOVEMENT_FLAGS[k]), 'moveFlag: with no override every switch reads its shipped default'); // 15 Dec 2026: rehab ones now ship on
+ok(M.setMoveFlag('rehabResults', false, mem()) && M.moveFlag('rehabResults', (() => { const x = mem(); M.setMoveFlag('rehabResults', false, x); return x; })()) === false, 'moveFlag: a device can still turn a shipped-on switch off');
 M.setMoveFlag('setReview', true, st);
 ok(M.moveFlag('setReview', st) === true && M.moveFlag('videoRir', st) === false, 'moveFlag: an override turns on only that switch');
 ok(M.MOVEMENT_FLAGS.setReview === false, 'moveFlag: the shipped default is unchanged by an override');

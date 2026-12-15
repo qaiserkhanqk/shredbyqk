@@ -26,13 +26,13 @@ export const MOVEMENT_FLAGS = Object.freeze({
   cueCoach: false, //    one-cue-at-a-time coaching with effectiveness tracking
   planLedger: false, //  versioned between-set plan proposals (Accept / Keep original / Edit / Undo)
   anatomyViewer: false, // the skeletal avatar (rig contract only; no licensed anatomical asset yet)
-  rehabGuard: false, //  rehab comparison and progression guard
+  rehabGuard: true, //   rehab comparison and progression guard (ON 15 Dec 2026, QK: rules signed off, physio reviewed)
   sportPriority: false, // Performance Lab Develop / Maintain / Monitor / Deprioritize
   pairCapture: false, // two-phone assessment lifecycle, sync checks and approval workflow
   // The set summary's "Reps left in the tank" row guessed reps in reserve from how much the reps slowed. The brief
   // treats velocity-loss thresholds as research-only until checked for each exercise, so the row is off (15 Dec 2026).
   videoRir: false,
-  rehabResults: false, // "What could we check? / next step / when again" page after a rehab movement check
+  rehabResults: true, //  "What could we check? / next step / when again" page after a rehab movement check (ON 15 Dec 2026, QK)
   athleteReceipt: false, // the athlete's plain-words receipt in Performance Lab (status until approved, then lines)
 });
 

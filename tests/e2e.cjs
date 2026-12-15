@@ -267,6 +267,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#seePlan');
   check('movement check: first test is the left knee bend', /1 of 5/.test(await p.textContent('#rsheetBody')) && /Knee bend · left/.test(await p.textContent('#rsheetBody')));
   await p.click('#scrPain'); for (let i = 0; i < 4; i++) await p.click('#scrCant');
+  // 15 Dec 2026: the rehab results page is live (QK). It comes first and must say what could not be checked; then the plan.
+  await p.waitForSelector('#rrPlan', { timeout: 8000 });
+  check('movement check: results page first, skipped steps "Not checked"', /What could we check\?/.test(await p.textContent('#rsheetBody')) && /Not checked/.test(await p.textContent('#rsheetBody')));
+  await p.click('#rrPlan');
   const scrPlan = await p.textContent('#rsheetBody');
   check('movement check: plan lists what could not be done and names no diagnosis', /Step 4 of 4/.test(scrPlan) && /too painful to do/.test(scrPlan) && /couldn't get into position/.test(scrPlan) && !/ACL|meniscus|patellofemoral|tear/i.test(scrPlan));
   check("movement check: tests not done → gentle start and physio advised", /Gentle start/.test(scrPlan) && /See a physio before going further/.test(scrPlan));
