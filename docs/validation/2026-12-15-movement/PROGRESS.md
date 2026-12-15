@@ -22,6 +22,11 @@ Environment: macOS 27.2.1, Node v26.12.1, unit tests need
 | 8 | Verify Q03 and the rehab one-question repeat check | done: Q03 gap (hidden contacts) found, failing test first, fixed in js/gait.js; rehab-flow-ui.cjs all pass |
 | 9 | Wire tests into package.json, sw.js SHELL + CACHE bump, flags | done: v258, 7 tests added, flags off |
 | 10 | Evidence pack: ledger, traceability, founder summary, walkthrough | done (README.md) |
+| 11 | Screens: js/move-ui.js + css/move.css (replay, review line, plan card, rehab results, coach queue/workspace, receipt), move-preview.html, tests/move-ui.cjs | done: 38 browser checks, axe clean (b507cca) |
+| 12 | coach.html Assessments queue behind pairCapture (js/coach-move.js); moveFlag per-device override | done: in move-ui.cjs + move-contract (35) |
+| 13 | Paired-upload contract server/body3d/body3d/paired.py + tests/test_paired.py (3D refused, not built) | done: 11 checks |
+| 14 | Re-check food tests + lab-twophone | done: all 5 food tests pass with the node_modules symlink; lab-twophone passes and exits |
+| 15 | Full browser suite on b507cca → browser-suite.md | see browser-suite.md |
 
 ## Next exact command (if interrupted)
 
@@ -32,11 +37,12 @@ Then continue with the first milestone not marked done.
 
 ## What is left (next session)
 
-1. Screens: anatomical viewer renderer (rig contract is ready), replay player (0.25×/0.5×/1×, frame step, presets),
-   MacBook console queue and athlete workspace, PDF export with redaction.
-2. Call `js/plan-ledger.js` from the logger and `js/set-coach.js` cue engine from the live screen, then turn flags on
-   one at a time with browser tests.
-3. Server: paired two-video contract in `server/body3d/`, signed pairing tokens, `squadId` on staff rows.
+1. Open the replay from the real set summary (the recorder must keep the set's pose frames), show the rehab results
+   page after a real rehab test, show the athlete receipt in the athlete's Lab screen; then turn switches on one at a
+   time with browser tests.
+2. Call `js/plan-ledger.js` from the logger and the `js/set-coach.js` cue engine from the live camera screen.
+3. Server: two-camera calibration and reconstruction (then `RECONSTRUCTION_BUILT`), wire `paired.py` to an endpoint,
+   signed pairing tokens with a server secret, `squadId` on staff rows. `numpy` is missing in this Mac's Python, so
+   `npm run test:body3d` shows 3 import errors (environment); `tests.test_paired` runs on its own.
 4. Physical: device benchmarks, two-phone sync on real iPhones, validation sheets with the physio.
-5. `tests/lab-twophone.test.mjs` passes but never exits (pre-existing); `@anthropic-ai/sdk` missing in the shared
-   node_modules breaks 5 food tests (environment).
+5. Optional: PDF export with redaction from the coach workspace.

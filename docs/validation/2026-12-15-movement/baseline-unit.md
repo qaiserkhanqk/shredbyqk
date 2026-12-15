@@ -7,12 +7,12 @@ Result: 361 pass, 7 fail, of 368.
 | Test | First run | Cause | After this session |
 |---|---|---|---|
 | sw.test.mjs | FAIL | the nine new js modules were not yet in the offline list | PASS (listed, cache v258) |
-| photoserver.test.mjs | FAIL | environment: package `@anthropic-ai/sdk` missing from the shared node_modules (imported by tools/food-claude.mjs); not code, nutrition is out of scope | not re-run |
-| security.test.mjs | FAIL | environment: package `@anthropic-ai/sdk` missing from the shared node_modules (imported by tools/food-claude.mjs); not code, nutrition is out of scope | not re-run |
-| voicefood.test.mjs | FAIL | environment: package `@anthropic-ai/sdk` missing from the shared node_modules (imported by tools/food-claude.mjs); not code, nutrition is out of scope | not re-run |
-| foodclaude.test.mjs | FAIL | environment: package `@anthropic-ai/sdk` missing from the shared node_modules (imported by tools/food-claude.mjs); not code, nutrition is out of scope | not re-run |
-| voicetier.test.mjs | FAIL | environment: package `@anthropic-ai/sdk` missing from the shared node_modules (imported by tools/food-claude.mjs); not code, nutrition is out of scope | not re-run |
-| lab-twophone.test.mjs | FAIL (timeout 600 s) | prints "ALL PASS (11)" but the Node process never exits; file untouched by this branch; pre-existing | not fixed (reported) |
+| photoserver.test.mjs | FAIL | environment: ESM ignores NODE_PATH, so `@anthropic-ai/sdk` (imported by tools/food-claude.mjs) was not found from the worktree | re-run 15 Dec with a git-ignored `node_modules` symlink to the shared folder: PASS |
+| security.test.mjs | FAIL | environment: ESM ignores NODE_PATH, so `@anthropic-ai/sdk` (imported by tools/food-claude.mjs) was not found from the worktree | re-run 15 Dec with a git-ignored `node_modules` symlink to the shared folder: PASS |
+| voicefood.test.mjs | FAIL | environment: ESM ignores NODE_PATH, so `@anthropic-ai/sdk` (imported by tools/food-claude.mjs) was not found from the worktree | re-run 15 Dec with a git-ignored `node_modules` symlink to the shared folder: PASS |
+| foodclaude.test.mjs | FAIL | environment: ESM ignores NODE_PATH, so `@anthropic-ai/sdk` (imported by tools/food-claude.mjs) was not found from the worktree | re-run 15 Dec with a git-ignored `node_modules` symlink to the shared folder: PASS |
+| voicetier.test.mjs | FAIL | environment: ESM ignores NODE_PATH, so `@anthropic-ai/sdk` (imported by tools/food-claude.mjs) was not found from the worktree | re-run 15 Dec with a git-ignored `node_modules` symlink to the shared folder: PASS |
+| lab-twophone.test.mjs | FAIL (timeout 600 s) | prints "ALL PASS (11)" but the Node process never exits; file untouched by this branch; pre-existing | re-run 15 Dec with the same symlink: "ALL PASS (11)" and exits 0 within 60 s; the hang did not come back (cause not pinned down) |
 
 Browser: tests/rehab-flow-ui.cjs all pass; tests/e2e.cjs 373 checks, ALL PASS (exit 0) after this session's changes. The rest of test:e2e not run.
 

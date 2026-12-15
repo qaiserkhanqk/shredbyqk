@@ -1,112 +1,148 @@
 # Movement brief — report for Qaiser (15 Dec 2026, Dubai)
 
-Branch `claude/movement-brief-39ef33`, from `claude/qk-health-update` at b5c889b7. Not pushed, not deployed, not
-installed on any phone. Offline cache bumped to `shred-qk-v258`.
+Branch `claude/movement-brief-39ef33`, from `claude/qk-health-update` at b5c889b7. Two commits: f26c405 (the rules
+underneath) and b507cca (the screens and the paired-upload contract), plus this evidence pack. Not pushed, not deployed,
+not installed on any phone. Offline cache `shred-qk-v259`.
 
-**The honest headline.** This session built the *rules underneath* the three products, the part that decides what may be
-measured, what may change and who must approve it, and tested it with made-up data: 1,585 new checks, all passing. It did
-**not** build the new screens (anatomical skeleton viewer, replay player, MacBook console), and nothing was tried on a
-phone, a second phone, a GPU server or against a goniometer or motion capture. Every new screen switch ships **off**.
+**The honest headline.** The rules that decide what may be measured, what may change and who must approve it are built
+and tested with made-up data (1,594 unit checks and 11 server checks, all passing). The screens are built too: the skeleton replay,
+the rest-timer line, the plan-change card with Undo, the rehab results page, the coach queue on the MacBook page and the
+athlete receipt (38 browser checks, including an accessibility audit with no WCAG A/AA violations). **Every new switch
+ships off**, so the app your clients use is unchanged except that one guess ("Reps left in the tank") is hidden. Nothing
+was tried on your iPhone, on two phones together, on a GPU server, or against a goniometer or motion capture.
+
+### Evidence labels used below
+
+implemented · tested with fixtures · simulator verified · physically verified · externally validated · awaiting
+specialist review · failed · blocked · not run. Nothing in this report reaches "simulator verified" or beyond: the iOS
+build is installed only by the merge session, and no device or lab work was possible from here.
 
 Files in this folder: `PROGRESS.md` (resume point) · `requirement-ledger.md` (every brief item and its status) ·
 `traceability.md` (Q01–X02 → tests) · `clinical-rule-register.md` (579 rehab rules) · `exercise-matrix.md` (720
-exercises) · `validation-templates.md` (blank sheets) · `baseline-unit.md` (test run) · `results.json`.
+exercises) · `validation-templates.md` (blank sheets) · `baseline-unit.md` and `browser-suite.md` (test runs) ·
+`results.json`.
 
 ---
 
 ## 1. Workout with Qaiser Khan (one phone)
 
-- **What the client sees today:** the same as before, with one change: the set summary no longer shows "Reps left in the
-  tank" guessed from how much the reps slowed. Your brief says that guess is research-only, so it is switched off
-  (`MOVEMENT_FLAGS.videoRir`). Turn it back on in one line if you disagree.
-- **Ready but switched off:** the rest-timer line ("10 reps completed. I could check 8. Your last two were shallower.
-  Watch the replay or continue."), one-cue-at-a-time coaching that remembers cues that helped and drops ones that don't,
-  and between-set suggestions.
-- **What can change on its own:** only a longer rest (up to 2 extra minutes), and it can be undone.
-- **What needs the person's OK:** any load or rep change (Accept / Keep original / Edit), shown with the reasons. Keep is
-  the default. Nothing changes during a set; a late answer from the server is ignored.
-- **What the coach sees:** each change is recorded with its evidence, old and new values, who decided and how to undo
-  it. A blocked camera's evidence is dropped; a watch alone never changes a set; pain goes to the existing pain check.
-- **Offline:** all of this runs on the phone; no server needed.
-- **Demonstrated:** with made-up data only (Q01, Q02, Q04, Q05, Q06).
-- **Still blocked / not built:** the skeleton viewer and replay screens; an editable movement profile; equipment-occlusion
-  checks on a real bench or machine; speed and battery numbers on your iPhone.
+- **What the client sees.** Today: the same as before, except the set summary no longer shows "Reps left in the tank"
+  guessed from rep slowing (your brief says that guess is research-only; switch `videoRir`). With `setReview` on: one
+  line in the rest timer, e.g. "10 reps completed. I could check 8. Your last two were shallower. Watch the replay or
+  continue." With the screens on: a skeleton replay of the set (play, pause, frame step, scrub, 0.25× / 0.5× / 1×,
+  zoom, drag to turn, front / side / rear). The view the phone recorded is labelled "Recorded view"; any other angle is
+  labelled "Estimated view (one camera)", and the skeleton says it is not a scan of your bones.
+- **What the coach sees.** Each plan change with its evidence, old and new values, who decided, and how to undo it.
+- **What can change on its own.** Only a longer rest (up to 2 extra minutes), and it can be undone.
+- **What needs approval.** Any load or rep change: a card shows before and after and the reasons, with Accept, Keep
+  original (the default) and Edit; after Accept or Edit there is Undo. Nothing changes during a set; a late server answer
+  is ignored. A blocked camera's evidence is dropped; a watch alone never changes a set; pain goes to the pain check.
+- **Offline.** All of it runs on the phone.
+- **Demonstrated.** Rules: *tested with fixtures* (Q01, Q02, Q04–Q06; 51 + 35 checks). Screens: *tested with fixtures*
+  in a desktop browser on `move-preview.html` (38 checks: replay clock, labels, Accept/Keep/Edit/Undo, 44-pixel
+  buttons, right-to-left, no banned words, axe WCAG A/AA clean). The rest-timer line inside the real app: *implemented*,
+  *not run* with the switch on.
+- **Still blocked / not built.** The replay is not yet opened from the real set summary (the app does not keep the set's
+  pose frames for replay; that needs a small recorder change). The licensed anatomical skeleton: *blocked* (none
+  bundled; the generated stand-in is used). Equipment-occlusion checks on a real bench; speed and battery on your
+  iPhone: *not run*.
 
 ## 2. Home Injury Rehabilitation (one phone)
 
-- **What the client sees:** unchanged. I checked the one-question safety check on repeat visits in the browser test and
-  it works ("Anything new since…?", then straight to the plan).
-- **New guard (off):** a range that went up while symptoms got worse never moves the programme on; an active restriction
-  stays; a rule nobody has signed off can never move someone on by itself; 115° then 118° gets no "improved" label
-  because no margin has been agreed (only the physio-approved phone-sensor margins of 5° and 4° are used); front and side
-  recordings on the same phone stay separate; a stop, skip or shaky sensor reading stores nothing, never a zero.
-- **Offline:** the last approved routine stays available; restrictions still apply offline; no second phone or helper.
-- **Clinical rule register:** 579 rules found in the code. **None is marked as signed off by a physio**, so under the
-  new guard none could move a patient on by itself. That is the main job for your physio.
-- **Demonstrated:** with made-up data only (R01–R05). Nothing measured against a goniometer.
+- **What the client sees.** Unchanged today. The repeat-visit safety check ("Anything new since…?", then straight to the
+  plan) was checked in the browser and works. With the screens on: a results page answering "What could we check?",
+  "What's my next step?" and "When do I check again?". A check that could not be done says why ("Your feet were out of
+  the picture.") with Try again and Skip this check. No tears, damage or predictions are ever shown.
+- **What the coach / physio sees.** The clinical rule register: 579 rules found in the code, **none signed off**.
+- **What can change on its own.** Nothing that moves a patient on. Under the guard (`rehabGuard`, off), an unsigned rule
+  can never progress anyone; a range that went up while symptoms got worse never progresses; an active restriction stays.
+- **What needs approval.** Every progression rule needs physio sign-off before it may act. 115° then 118° gets no
+  "improved" label because no margin is agreed (only the physio-approved phone-sensor margins of 5° and 4° are used).
+- **Offline.** The last approved routine stays available and restrictions still apply; no second phone or helper.
+- **Demonstrated.** Guard: *tested with fixtures* (R01–R05, 645 checks). Results page: *tested with fixtures* in the
+  browser. Rule sign-off: *awaiting specialist review*. Goniometer comparison: *not run*.
+- **Still blocked.** The results page is not yet shown after a real rehab test in the app (preview only).
 
 ## 3. Performance Lab (two phones, MacBook review, athlete)
 
-- **Built (off):** one assessment number from coach to athlete; an expiring pairing code; a check that both cameras were
-  really ready (one camera recorded is never called two); timing checks that catch unequal frame rates, unknown or
-  drifting offsets, swapped views, dropped frames and bad calibration, and withhold only the affected numbers; true
-  frame-rate reporting (a 30 fps clip doubled to 60 is reported as 30, so no false 240 Hz claims); a queue for 25
-  athletes where results attach by assessment number only, never by file name; consent withdrawal cancels and blocks
-  replay; deletion after analysis stays the default.
-- **Coach approval:** partial approval, report-only (never changes the programme), double taps apply once, a plan that
-  changed since the review re-opens the comparison, a failed notification never duplicates a plan.
-- **Athlete sees:** "Your coach is reviewing your assessment." until approval; then plain words only, no degrees, no
-  coach notes, nobody else's results.
-- **Sport and role:** every sport and role in the app is covered by tests. The role decides what to test; only a
-  measured gap of 10% or more (our judgement) can make something a "Develop" priority; missing data means "Monitor"; no
-  automatic extra core work. Wrestling, BJJ, taekwondo and Muay Thai are listed but inactive until reviewed.
-- **Inspect turn:** approach, plant, deepest knee bend, redirection, push-off and exit, each with its original time and
-  side, marked "ambiguous" when the feet were not seen, and correctable by the coach.
-- **Blocked:** the server does not yet accept two videos together, no GPU timing or cost was measured, and the MacBook
-  console screens are not built. The pairing code needs a real server signature before use.
+- **What the athlete sees.** "Your coach is reviewing your assessment." until approval; then only lines written for the
+  athlete, in plain words, with no degrees, no staff notes and nobody else's results, plus the coach's message and the
+  next check date.
+- **What the coach sees (MacBook, `coach.html`).** With `pairCapture` on, a new "Assessments" queue: athlete, team and
+  position, test, date, status in words (Awaiting review, Needs a new recording, Sent to athlete…), data quality
+  (Complete / Partial: some measures withheld / Missing), retest date (marked due), and a next-step button. Review opens a
+  workspace with findings that jump to their time, measures withheld and why, "What this cannot tell us", Inspect turn
+  (approach, second-last step, plant, deepest knee bend, turn, push-off, exit; unclear moments marked "please check",
+  each correctable), a knee-angle curve that leaves unmeasured parts as shaded gaps, and approval choices (save draft,
+  approve selected, approve and apply, report only, request retake, refer for professional review). Approve and send
+  stays in the existing Club tests section.
+- **What can change on its own.** Nothing reaches the athlete or their programme without the coach.
+- **What needs approval.** Everything sent to the athlete; partial approval and report-only are supported; a double tap
+  applies once; a plan that changed since review re-opens the comparison.
+- **Offline.** The phones record and queue offline; results attach by assessment number only, never by file name.
+- **Server contract.** `server/body3d/body3d/paired.py` checks a two-phone upload description with the same thresholds as
+  the phone (a test proves they match). It allows side-by-side review and per-camera measures, lines up timing only when
+  the clocks agree within one frame, and **refuses two-camera 3D angles** with the reason "not available on this server
+  yet", because calibration and two-view reconstruction are not built. The live server endpoint still takes one video;
+  the contract is not wired to it.
+- **Demonstrated.** Lifecycle, sync checks, approval, redaction, sport priorities, Inspect turn: *tested with fixtures*
+  (97 + 737 checks). Coach queue in `coach.html` and athlete receipt: *tested with fixtures* in the browser (demo club).
+  Paired contract: *tested with fixtures* (11 server checks). Two real phones, GPU timing and cost: *not run*. Signed
+  pairing codes: *blocked* (needs a server secret).
 
 ---
 
 ## What I changed in existing code
 
-1. `js/gait.js`: a heel strike on a frame where that leg was not really seen is now ignored. Before, a far leg hidden at
-   exactly its foot contacts (but well seen otherwise) still got compared left vs right. The test failed before the fix
-   and passes after; the 0.6 threshold was not lowered. All existing gait tests still pass.
-2. `js/app.js`: the "Reps left in the tank" row is behind a switch (off); the rest-timer line is wired behind a switch (off).
-3. `sw.js`: nine new files listed for offline use, cache v258. `package.json`: seven new test files in the unit run.
+1. `js/gait.js`: a heel strike on a frame where that leg was not really seen is now ignored (Q03). The test failed
+   before the fix and passes after; the 0.6 threshold was not lowered.
+2. `js/app.js`: "Reps left in the tank" behind `videoRir` (off); the rest-timer line behind `setReview` (off).
+3. `coach.html`: a hidden "Assessments" section and one script (`js/coach-move.js`) that does nothing while the switch
+   is off. The screen code is not even downloaded then (checked in the browser test).
+4. `sw.js`: new files listed for offline use, cache v259. `package.json`: seven new unit test files.
 
 ## Switches and rollback
 
-All in `js/move-contract.js` `MOVEMENT_FLAGS`: `setReview`, `cueCoach`, `planLedger`, `anatomyViewer`, `rehabGuard`,
-`sportPriority`, `pairCapture`, `videoRir`, all `false`. Everyday features can be switched on without the Lab or rehab
-ones. No database migration and no saved-data format change, so rolling back is reverting the commit.
+Shipped defaults are in `js/move-contract.js` `MOVEMENT_FLAGS`: `setReview`, `cueCoach`, `planLedger`,
+`anatomyViewer`, `rehabGuard`, `sportPriority`, `pairCapture`, `videoRir`, all `false`. For testing, one device can
+override a switch in its own storage (key `shred_move_flags_v1`; never synced). No database migration and no
+saved-data format change, so rollback is reverting the two commits.
 
-## Try it yourself (on your Mac, nothing to install on the phone)
+## Try it yourself on your Mac
 
-Each line below runs one group of checks and should end with "checks passed":
+```bash
+cd /Users/qaiserkhan/shredbyqk/.claude/worktrees/movement-brief-39ef33 && python3 -m http.server 8090
+```
 
-- Gym set: `NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules node tests/set-coach.test.mjs`
-- Home rehab: `NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules node tests/rehab-guard.test.mjs`
-- Two-phone assessment to athlete: `NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules node tests/perflab-pairing.test.mjs`
+Then open `http://localhost:8090/move-preview.html` in Chrome. Every screen is there with sample people. Things to try:
+press Play, then Frame ▶; tap Rear (the label changes to "Estimated view" and the time stays where it was); in Plan
+change tap Accept, then Undo, then Edit and type 55. For the coach queue, open `http://localhost:8090/coach.html`, then
+in Chrome's console run `localStorage.setItem('shred_move_flags_v1', '{"pairCapture":true}')` and reload; the
+Assessments section appears with the demo club. Stop the server with Ctrl-C.
 
-## Hands-on walkthrough for your devices (once the switches are turned on in a build)
+## Hands-on walkthrough for your devices (after the merge session installs a build)
+
+To turn the rest-timer line on, the same `shred_move_flags_v1` key with `{"setReview":true}` must be set on the phone.
+The merge session can do this in the Safari Web Inspector on a connected iPhone.
 
 **One gym set.** Back squat, phone side-on at hip height, whole body in view. Do 2 setup steps (they must not count),
-then 8 reps, making the last 2 shallower on purpose. Expect: 8 reps, a line saying how many were checked and that the
-last two were shallower. Then do a set of 6 when 8 were planned and answer "0 left": expect a longer rest applied and a
-lighter load *offered*, with Keep as the default. Walk a friend through the frame mid-set: no extra reps.
+then 8 reps, making the last 2 shallower on purpose. Expect: 8 reps and a line saying how many were checked and that the
+last two were shallower. Then do 6 when 8 were planned and answer "0 left": expect a longer rest applied and a lighter
+load *offered*, with Keep as the default. Walk a friend through the frame mid-set: no extra reps. Write down the phone
+model, how hot it got, and the battery used over 10 minutes.
 
 **One home rehab session.** Knee programme, phone propped, airplane mode on. Expect the routine to open. Deny the motion
 sensor: expect the camera or a reviewed alternative, never a request for a second phone. Report worse pain with a
 better knee bend: the programme must stay where it is.
 
-**One two-phone assessment.** Not possible end to end yet: the server and MacBook screens are missing. What can be tried
-now is the existing two-phone recording in Lab; note both phones' models and the frame rate each reports.
+**One two-phone assessment.** Not possible end to end: the server takes one video and two-camera 3D is refused. What can
+be tried now: record with the existing two-phone Lab, then open `coach.html` on the MacBook with `pairCapture` on and
+check the test appears in Assessments. Note both phones' models and the frame rate each reports.
 
 ## Things only you (or your physio) can decide
 
 - Physio sign-off for the rehab rules (none signed off in code today).
 - Agreed "real change" margins for camera range readings (none exist, so no improvement labels are shown).
 - Whether "Reps left in the tank" should come back.
-- A licensed anatomical skeleton model for the viewer (none bundled; a generated stand-in is ready).
-- Server work for paired two-phone analysis and signed pairing codes.
+- A licensed anatomical skeleton model for the viewer (none bundled; a generated stand-in is used).
+- Server work for two-camera calibration and reconstruction, and a server secret for signed pairing codes.

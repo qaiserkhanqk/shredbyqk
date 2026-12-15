@@ -33,7 +33,7 @@ where it is named.
 | No silent person switch; no phantom reps; setup not counted | move-contract trackIdentity, measureReps | tested with fixtures (Q02) |
 | Filter timing shift and peak attenuation vs raw events | — | not run (needs labelled raw reference events) |
 | Anatomical viewer: rig mapping, stable segments, holds unseen bones, display-only, "Estimated view" label, asset contract | `js/anatomy-rig.js` | implemented, tested with fixtures; **no renderer screen, no licensed anatomical asset** (visual gap) |
-| Live Coach overlay / Anatomical Mirror / Replay controls (0.25×, frame step, presets) | — | not built this session |
+| Replay controls (play, frame step, scrub, 0.25×/0.5×/1×, zoom, drag, front/side/rear presets, clock kept across views) and skeleton renderer | `js/move-ui.js` mountViewer, ReplayClock, drawSkeleton; `move-preview.html` | implemented, tested with fixtures (tests/move-ui.cjs, browser); not yet opened from the real set summary. Live Coach overlay / Anatomical Mirror during a set: not built |
 | Muscles targeted, from reviewed metadata only | anatomy-rig musclesFor (library lists main groups only; secondary/stabilising left empty) | implemented; awaiting specialist review |
 | Coach-only records excluded server-side, not hidden by CSS | `js/pair-session.js` athletePayload (Lab); existing `coach-privacy` tests | implemented for Lab payloads |
 
@@ -42,8 +42,8 @@ where it is named.
 | Requirement | Where | Status |
 |---|---|---|
 | Attempted / completed / assessed / manual counts; unassessed ≠ poor | move-contract setCounts; existing formscore setTally | tested with fixtures |
-| Rest-timer line "10 reps completed. I could check 8. Your last two were shallower." | `js/set-coach.js` setReview; wired into the set summary in `js/app.js` behind `MOVEMENT_FLAGS.setReview` (off) | implemented, tested with fixtures; screen not run with the flag on |
-| Replay picks: first, last, most consistent, most changed | set-coach replayPicks | tested with fixtures; no replay screen yet |
+| Rest-timer line "10 reps completed. I could check 8. Your last two were shallower." | `js/set-coach.js` setReview; wired into the set summary in `js/app.js` behind the `setReview` switch (off; per-device override via `moveFlag`) | implemented, tested with fixtures; screen not run with the flag on |
+| Replay picks: first, last, most consistent, most changed | set-coach replayPicks; `js/move-ui.js` setReviewCard (Watch … rep / Continue) | tested with fixtures (unit + browser) |
 | One cue at a time, judged on later comparable reps, remembered or dropped, tempo respected, modes | set-coach nextCue | tested with fixtures (Q04) |
 | Between-set changes: bounded automatic rest, load as a proposal, invalid evidence ignored, wearable alone never decides, discomfort → pain route | set-coach betweenSets | tested with fixtures (Q05) |
 | Late server reply never changes a set already begun | set-coach acceptReply | tested with fixtures |
@@ -64,7 +64,7 @@ where it is named.
 | Red flag, stop, skip, wrong placement, inconsistent sensor → no stored value | rehab-guard progressionGuard, sensorConsistency | tested with fixtures (R05) |
 | Clinical rule register | `clinical-rule-register.md` (579 rules; none signed off in code, so none may authorise progression on its own) | awaiting specialist review |
 | Validation sheets per measurement | `validation-templates.md` | blank templates only; not run |
-| Anatomical replay of the observed joint | — | not built |
+| Anatomical replay of the observed joint | `js/move-ui.js` mountViewer (joint highlight); rehab results page `rehabResultsCard` | implemented, tested with fixtures on the preview page; not shown after a real rehab test yet |
 
 ## Section 4 — Performance Lab
 
@@ -80,8 +80,8 @@ where it is named.
 | Athlete payload redaction, other coach/club, expired link, old consent, replay opt-in | pair-session athletePayload, canView, mediaLink | tested with fixtures (P08) |
 | Demo / no GPU / rejected / timeout never shown as a result | pair-session serviceOutcome | tested with fixtures (P09) |
 | Inspect turn events with ambiguity and manual correction | `js/inspect-turn.js` | tested with fixtures (P10) |
-| Server paired-input contract, GPU timing, 2–3 minute benchmark, cost | — | blocked: no GPU server or representative clips |
-| MacBook console screens, PDF export | — | not built this session |
+| Server paired-input contract, GPU timing, 2–3 minute benchmark, cost | `server/body3d/body3d/paired.py` + `tests/test_paired.py` | contract implemented, tested with fixtures (11 checks; thresholds proved equal to the phone; two-camera 3D refused as not built); not wired to an endpoint. GPU timing, benchmark, cost: blocked (no GPU server or representative clips) |
+| MacBook console screens, PDF export | `coach.html` Assessments section + `js/coach-move.js` (pairCapture, off); `js/move-ui.js` coachQueueTable, coachWorkspace, angleCurve; athleteReceiptCard | console and athlete receipt implemented, tested with fixtures (browser, demo club); PDF export not built |
 
 ## Section 5 — performance and proof
 
