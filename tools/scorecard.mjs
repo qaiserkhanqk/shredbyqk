@@ -34,7 +34,7 @@ export function validate(m) {
       if (!STATUSES.includes(c.status)) errs.push(`${d.id}/${c.id}: unknown status ${c.status}`);
       if (c.status === 'pass' && !(c.evidence && c.reviewer && c.date && c.build && c.denominator)) errs.push(`${d.id}/${c.id}: a pass needs evidence, reviewer, date, build and denominator`);
       if (c.status === 'pass' && c.kind !== 'auto' && /^claude/i.test(c.reviewer || '')) errs.push(`${d.id}/${c.id}: a human or external check can't be passed by Claude`);
-      if (c.status === 'pass' && c.kind === 'auto' && c.evidence.startsWith('tests/') && !fs.existsSync(path.join(ROOT, c.evidence.split(/[ #]/)[0]))) errs.push(`${d.id}/${c.id}: evidence file missing ${c.evidence}`);
+      if (c.status === 'pass' && c.kind === 'auto' && (c.evidence || '').startsWith('tests/') && !fs.existsSync(path.join(ROOT, c.evidence.split(/[ #]/)[0]))) errs.push(`${d.id}/${c.id}: evidence file missing ${c.evidence}`);
     }
     const dims = new Set(d.criteria.map(c => c.dim)); if (!d.structure && dims.size < 8) errs.push(`${d.id}: covers only ${dims.size} of 10 dimensions`);
   }
