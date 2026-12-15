@@ -78,7 +78,7 @@ For each series, the report gives:
 
 The **suggested** `NOISE_SD` comes from the dim series.
 
-- **The tool never changes the app.** A person reads the report, then changes `NOISE_SD` in `js/skincheck.js` in its own commit that names the report file, and runs `node tests/skincheck.test.mjs` and `node tests/skin-fairness.test.mjs`.
+- **The tool never changes the app.** A person reads the report, then changes `NOISE_SD` in `js/skincheck.js` in its own commit that names the report file, and runs `node tests/skincheck.test.mjs` (its skin-tone fairness checks included).
 - **Rollback:** revert that one commit, and `NOISE_SD` goes back to 1.5.
 
 ### Still needed before any visible skin claim
