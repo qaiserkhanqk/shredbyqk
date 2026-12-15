@@ -27,18 +27,25 @@ an assertion changes only where the brief deliberately changes behaviour, with a
 | §06 Longevity items 1–3: Your next step (reason, Not now), What changed (≤2, period, freshness, source), Your health records | Done, `tests/lghome.test.mjs`, `tests/longevity-layout-1215.cjs` | `668ffc4` |
 | Offline shell includes the new module; cache v258 | Done | `3587ae8` |
 
-## Not done yet (next, in the brief's order)
+| §06 Mind: one tab, "Mental Health" and "Brain Optimisation", last choice remembered on this phone; Help now, Peace and Quran above both | Done, `tests/mind-choice-1215.cjs` | `5ae806b` |
+| §06 Brain Optimisation: today's practice (purpose, duration, Start/Continue), programme and next session, practice library, history and habit score last; "Done for today" with one result | Done, same test | `5ae806b` |
+| §07 Check-in "How are you feeling?" with Skip and "I need support"; unsafe mood notes and journal entries bring help on the spot (no one told); care card claims coach visibility only with opt-in | Done, `tests/mind-checkin-1215.cjs` | `e4d0c2c` |
+| §07 Shadow evaluation tooling: person split, chronological, equal burden, unknown ≠ negative, subgroup tables; proposed rule off; thresholds null | Done, `tools/mind-shadow-eval.mjs`, `tests/mind-shadow.test.mjs`, `docs/mind/shadow-evaluation-protocol.md` | `e4d0c2c` |
+| §08 Grey-card calibration package: owner guide, collection sheet, data dictionary, quality checks with retake reasons, private analysis (sips, temp files deleted), versioned report, rollback; never edits NOISE_SD | Done, `tools/greycard-analyse.mjs`, `tests/greycard*.test.mjs`, `docs/skin/greycard-calibration.md` | `e904889` |
+| §09 Repeated friction: one optional "What got in the way?", one proposed change, Accept/Undo, Not now, Don't ask again | Done, `tests/barrier.test.mjs`, `tests/retention-1215.cjs` | `ef4de9e` |
+| §10 Scorecard: locked 20-criterion matrix for 23 departments, scoring rules, report | Done, `tools/scorecard.mjs`, `docs/launch/scorecard.md` | `be30ba5` |
 
-| Part | Why not yet |
+## Not done (and why)
+
+| Part | Why |
 |---|---|
 | §06 Longevity item 4: coordinated insulin-resistance / inflammation review | Needs a clinician-reviewed rule; nothing to switch on |
-| §06 Mind: two named choices (Mental Health, Brain Optimisation), remembered | Larger restructure of the Mind screen; next session |
-| §06 Brain Optimisation: today's one practice first, library below, history last | Next session |
-| §07 Mental health check-in and shadow evaluation | Needs a qualified mental-health reviewer to set thresholds first; tooling can be built |
-| §08 Skin and hair calibration package | Tooling can be built; real calibration needs QK's iPhone captures |
-| §09 Retention moments and the acceptance-task automation | Next session |
-| §10 Scorecard | After the above |
-| Home screen order | The brief lists it after Training and Nutrition |
+| §07 Real evaluation of prompt rules | Needs reviewer-set thresholds and opt-in labels from real people |
+| §08 Real calibration | Needs QK's grey-card photos (guide in `docs/skin/greycard-calibration.md`); skin/hair validation needs consented photos and a dermatologist reference |
+| §09 Week 1, weeks 2–4, 5–12, long break, goal achieved | Not checked against the brief's wording in this pass; pending in the scorecard |
+| §09 Human acceptance tasks (Pakistan, UAE) | Needs real participants; the developer can't be the tester |
+| Home screen order | Not changed in this pass |
+| Scorecard | Every department is blocked: most criteria need people, devices or specialist review |
 
 ## Longevity route map (§06)
 
