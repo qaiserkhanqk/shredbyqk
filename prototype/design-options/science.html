@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151A21">
+<title>Shred design 1 · Science and longevity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Amiri+Quran&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="proto.css">
+<style>
+  /* Science: a lab notebook. Slate glass, a faint measurement grid, mono read-outs, bracketed "specimen" panels,
+     ice-blue and lilac as the two strands. Everything shows its number and where it came from. */
+  :root { --f-head: "IBM Plex Sans", system-ui, sans-serif; --f-body: "IBM Plex Sans", system-ui, sans-serif; --f-data: "IBM Plex Mono", ui-monospace, monospace; --r-lg: 14px; --r-md: 10px; }
+  body { background:
+      radial-gradient(70% 40% at 80% -5%, color-mix(in srgb, var(--glow) 22%, transparent), transparent 70%),
+      radial-gradient(60% 40% at 0% 110%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%),
+      linear-gradient(var(--bg), var(--bg2)); background-attachment: fixed; }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .5;
+    background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size: 24px 24px; }
+  h1 { font-weight: 500; letter-spacing: -.02em; }
+  .eyebrow { font-family: var(--f-data); letter-spacing: .08em; font-weight: 500; }
+  .card { background: color-mix(in srgb, var(--surface) 78%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    border-color: color-mix(in srgb, var(--line) 90%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+  .spec { position: relative; } /* bracket corners: a specimen panel */
+  .spec::before, .spec::after { content: ""; position: absolute; width: 14px; height: 14px; border: 1.5px solid var(--accent); opacity: .7; }
+  .spec::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; border-radius: 6px 0 0 0; }
+  .spec::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; border-radius: 0 0 6px 0; }
+  .tag { font: 500 .68rem var(--f-data); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); color: var(--text2); }
+  .helix { display: grid; grid-template-columns: 1fr 1.05fr; align-items: center; min-height: 300px; }
+  .helix canvas { height: 300px; }
+  .readout b { display: block; font: 500 2.5rem/1 var(--f-data); margin-top: 8px; letter-spacing: -.03em; }
+  .readout .unit { font-size: 1rem; color: var(--muted); }
+  .dots { display: flex; gap: 5px; margin-top: 12px; } .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); transition: transform .3s var(--spring), background .2s; } .dots i.on { background: var(--glow); transform: scale(1.4); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .metric b { display: block; font: 500 1.5rem/1.1 var(--f-data); margin-top: 6px; } .metric .d { font: 500 .72rem var(--f-data); color: var(--good); }
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; font-family: var(--f-data); }
+  .wd { display: grid; justify-items: center; gap: 2px; padding: 8px 0; border-radius: 8px; background: color-mix(in srgb, var(--surface2) 70%, transparent); }
+  .wd.today { outline: 1.5px solid var(--accent); } .wd.done b { color: var(--good); }
+  .body { padding: 0; overflow: hidden; } .body canvas { height: 340px; }
+  .anno { position: absolute; font: 500 .7rem var(--f-data); color: var(--text2); padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, var(--bg) 70%, transparent); border: 1px solid var(--line); pointer-events: none; }
+  .anno b { color: var(--accent); font-weight: 600; }
+  .ex-n { font-family: var(--f-data); color: var(--muted); width: 24px; }
+  .sets { display: flex; gap: 5px; } .set { width: 24px; height: 24px; border-radius: 6px; border: 1.5px solid var(--line); transition: transform .3s var(--spring), background .2s; } .set.done { background: var(--accent); border-color: var(--accent); }
+  .vol { font: 500 .72rem var(--f-data); color: var(--muted); }
+  .macro { display: grid; gap: 5px; margin-top: 10px; } .macro .bar { height: 6px; border-radius: 3px; }
+  .comp { display: flex; height: 14px; border-radius: 4px; overflow: hidden; margin-top: 12px; gap: 2px; } .comp i { display: block; }
+  .rank .rk { font-family: var(--f-data); width: 26px; color: var(--muted); } .rank.me { background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 8px; padding-inline: 8px; }
+  .hbar { display: grid; grid-template-columns: 96px 1fr 44px; gap: 8px; align-items: center; font-size: .8rem; margin-top: 8px; }
+  .hbar .bar { height: 10px; border-radius: 3px; } .hbar span:last-child { font-family: var(--f-data); text-align: right; color: var(--text2); }
+  .kcal { font: 500 2.6rem/1 var(--f-data); letter-spacing: -.03em; }
+  @media (max-width: 340px) { .helix { grid-template-columns: 1fr; } .helix canvas { height: 240px; } .readout b { font-size: 2rem; } .hbar { grid-template-columns: 80px 1fr 40px; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="proto-bar"><a href="index.html">‹ All five designs</a><span>1 · Science and longevity</span><button type="button" id="motion">Motion: full</button></div>
+
+  <section class="screen" id="home">
+    <div class="top"><div><p class="eyebrow">WED 16 DEC · 07:42</p><h1 style="margin-top:6px">Morning, Usman.</h1></div><span class="avatar">U</span></div>
+    <div class="card spec helix">
+      <div><canvas class="stage" id="helix" aria-label="Your seven longevity measures as a 3D helix. Drag to turn, tap for the next measure."></canvas><p class="fallback muted small">3D needs a newer phone.</p></div>
+      <div class="readout" aria-live="polite"><p class="eyebrow" id="mLabel">Fitness Age</p><b id="mVal">29<span class="unit"> yrs</span></b><p class="t2 small" id="mNote" style="margin-top:8px"></p>
+        <div class="dots" id="dots"></div><p class="muted tiny" style="margin-top:10px">Tap the helix for the next measure</p></div>
+    </div>
+    <p class="muted tiny">Each rung is one of your measures in the app. A picture of your numbers, not genetic data.</p>
+    <div class="grid2">
+      <div class="card metric press" data-tilt><span class="eyebrow">READINESS</span><b>72<span class="unit muted" style="font-size:.8rem">/100</span></b><span class="d">HRV near your normal</span></div>
+      <div class="card metric press" data-tilt><span class="eyebrow">PROGRESS · 7D</span><b>75<span class="unit muted" style="font-size:.8rem">/100</span></b><span class="d">3 of 4 areas</span></div>
+    </div>
+    <div class="card" data-tilt="4"><div class="row between"><p class="eyebrow">PROTOCOL · TODAY</p><span class="tag">GAINS ENGINE · W3/4</span></div>
+      <h2 style="margin-top:8px">Day C · Squat · bench · hinge</h2><p class="muted small" style="margin-top:4px">4 exercises · 11 sets · est. 52 min · 4,530 kg planned</p>
+      <button type="button" class="btn main full" style="margin-top:14px;border-radius:10px" data-go="train">Begin session</button></div>
+    <div class="card row" data-tilt="3"><span class="tag" style="color:var(--good)">+1</span><p class="small grow">Win logged · Your sleep was as regular as your usual nights</p></div>
+    <div id="allah"></div>
+    <button type="button" class="card row between press" data-go="board" style="text-align:left"><span><span class="eyebrow">CONSISTENCY INDEX</span><b style="display:block;margin-top:4px;font-family:var(--f-data)">64 pts · rank 4/7</b></span><span class="muted">›</span></button>
+  </section>
+
+  <section class="screen" id="train">
+    <div><p class="eyebrow">PROTOCOL · GAINS ENGINE · M3 W3</p><h1 style="margin-top:6px">Day C</h1><p class="muted small" style="margin-top:4px">Squat · bench · hinge · novice linear progression</p></div>
+    <div id="week"></div>
+    <div class="card spec body" style="position:relative"><canvas class="stage" id="skel" aria-label="3D skeleton. Drag to turn, tap to see one squat."></canvas>
+      <span class="anno" style="left:12px;top:12px">TARGET DEPTH<br>hip <b>95°</b> · knee <b>110°</b></span>
+      <span class="anno" style="right:12px;top:12px" id="annoEx">BACK SQUAT<br>quads · glutes</span>
+      <span class="anno" style="left:12px;bottom:12px">drag ⟲ · tap ▶ 1 rep</span>
+      <p class="fallback muted small" style="padding:18px">3D needs a newer phone.</p></div>
+    <div class="card" id="exlist"></div>
+    <div class="card row between"><span class="eyebrow">SESSION VOLUME</span><span class="num" id="volDone">0 / 4,530 kg</span></div>
+    <p class="attrib" id="attrib"></p>
+  </section>
+
+  <section class="screen" id="food">
+    <div><p class="eyebrow">NUTRITION · INTAKE LOG</p><h1 style="margin-top:6px">What did you eat?</h1></div>
+    <div class="card spec">
+      <div class="row between"><p class="eyebrow">ENERGY IN · TODAY</p><span class="tag">likely 2,350–3,060</span></div>
+      <div class="row" style="margin-top:10px;align-items:baseline;gap:8px"><span class="kcal">2,705</span><span class="muted num small">/ 2,670 kcal · +35</span></div>
+      <div class="comp" aria-label="Energy from protein, carbs and fat"><i style="flex:528;background:var(--accent)"></i><i style="flex:968;background:var(--glow)"></i><i style="flex:1215;background:var(--warn)"></i></div>
+      <div class="row tiny muted" style="gap:12px;margin-top:6px;font-family:var(--f-data)"><span>■ <span style="color:var(--accent)">P</span> 20%</span><span>■ <span style="color:var(--glow)">C</span> 36%</span><span>■ <span style="color:var(--warn)">F</span> 45%</span></div>
+      <div id="macros"></div>
+      <p class="muted small" style="margin-top:10px">35 kcal above target. The weekly average is what counts, not one day.</p>
+    </div>
+    <div class="row" style="gap:10px"><button type="button" class="btn main grow" style="border-radius:10px">+ Log food</button><button type="button" class="btn ghost" style="border-radius:10px">Scan barcode</button></div>
+    <div class="card" id="meals"></div>
+    <div class="card"><p class="eyebrow">QUICK ADD</p><div id="quick" style="margin-top:10px"></div></div>
+  </section>
+
+  <section class="screen" id="board">
+    <button type="button" class="back" data-go="home">‹ Home</button>
+    <div><p class="eyebrow">LEADERBOARD · WEEK OF 14 DEC</p><h1 style="margin-top:6px">Consistency index</h1><p class="muted small" style="margin-top:6px">Points for showing up for your own plan. Not a measure of health.</p></div>
+    <div class="card spec row" style="align-items:flex-end"><div class="grow"><p class="eyebrow">THIS WEEK</p><p class="kcal" style="margin-top:8px">64<span class="muted" style="font-size:1rem">/100</span></p></div><div class="center"><p class="eyebrow">RANK</p><p class="kcal" style="margin-top:8px;font-size:1.8rem">4<span class="muted" style="font-size:.9rem">/7</span></p></div></div>
+    <div class="card"><p class="eyebrow">BREAKDOWN</p><div id="cats"></div></div>
+    <div class="card" id="ranks"></div>
+    <div class="card"><p class="eyebrow">AVAILABLE THIS WEEK</p><div id="earn" style="margin-top:6px"></div></div>
+  </section>
+</div>
+<div id="tabs"></div>
+<script type="module">
+import { PALETTES } from './palettes.js';
+import { C } from './content.js';
+import { $, $$, applyPalette, initMotionSwitch, initNav, initTilt, TABS, toast, esc } from './ui.js';
+import * as P from './parts.js';
+import { helixHero, skeletonHero, rgb } from './heroes.js';
+import { ATTRIBUTION } from './engine.js';
+const pal = PALETTES.science; applyPalette(pal);
+$('#tabs').outerHTML = TABS; initMotionSwitch($('#motion'));
+$('#allah').outerHTML = P.allahCard();
+$('#week').innerHTML = P.weekStrip(); $('#exlist').innerHTML = P.exerciseList(); $('#macros').innerHTML = P.macroRows();
+$('#meals').innerHTML = P.meals(); $('#quick').innerHTML = P.quickAdds(); $('#ranks').innerHTML = P.boardRows(); $('#earn').innerHTML = P.earnMore();
+$('#cats').innerHTML = C.board.cats.map(([n, v, t]) => `<div class="hbar"><span class="t2">${n}</span><div class="bar"><i style="transform:scaleX(${v / t})"></i></div><span>${v}/${t}</span></div>`).join('');
+$('#attrib').textContent = ATTRIBUTION;
+$$('.ex').forEach(r => { const x = C.workout.items[+r.dataset.ex]; r.querySelector('.muted').insertAdjacentHTML('afterend', `<p class="vol">volume ${(x.sets * +x.reps * x.kg).toLocaleString('en-GB')} kg</p>`); });
+$$('.quick').forEach(b => b.onclick = () => b.classList.toggle('on'));
+// The seven measures on the helix: all from the app, none genetic.
+const MEAS = [
+  ['Fitness Age', '29', ' yrs', 'Five years under your real age (34), from your fitness tests.'],
+  ['Readiness', '72', '/100', 'Sleep and HRV close to your normal. Ready to train.'],
+  ['Progress · 7 days', '75', '/100', '3 of 4 areas on track this week.'],
+  ['Protein', '132', ' g', '96% of your 138 g target today.'],
+  ['Sleep regularity', 'usual', '', 'As regular as your usual nights.'],
+  ['Training', '1', ' of 3', 'Sessions done this week. Day C today.'],
+  ['Consistency', '64', ' pts', '4th of 7 in your group this week.'],
+];
+$('#dots').innerHTML = MEAS.map(() => '<i></i>').join('');
+const showM = i => { const [l, v, u, n] = MEAS[i]; $('#mLabel').textContent = l; $('#mVal').innerHTML = `${esc(v)}<span class="unit">${esc(u)}</span>`; $('#mNote').textContent = n; $$('#dots i').forEach((d, k) => d.classList.toggle('on', k === i)); };
+showM(0);
+const helix = helixHero($('#helix'), { a: rgb(pal.accent), b: rgb(pal.glow), rung: rgb('#8A97AA'), glow: rgb('#F2F5FA'), rim: rgb(pal.accent), onPick: showM });
+if (!helix) document.documentElement.classList.add('no3d');
+let skel;
+initNav({ onShow: async id => {
+  if (id === 'train' && !skel) skel = await skeletonHero($('#skel'), { bone: rgb(pal.bone), tint: rgb(pal.accent), rim: rgb(pal.glow), highlight: C.workout.items[0].muscles, dist: 3.3 });
+  initTilt();
+} });
+let vol = 0;
+P.wireSets($('#exlist'), {
+  onSet: (b, i) => { const x = C.workout.items[i]; vol += (b.classList.contains('done') ? 1 : -1) * +x.reps * x.kg; $('#volDone').textContent = `${vol.toLocaleString('en-GB')} / 4,530 kg`;
+    skel?.highlight(x.muscles); $('#annoEx').innerHTML = esc(x.name.toUpperCase()); },
+  onAll: i => toast(`${C.workout.items[i].name}: all sets logged.`),
+});
+initTilt();
+</script>
+</body>
+</html>

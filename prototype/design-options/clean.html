@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1211">
+<title>Shred design 5 · Clean and simple</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&family=Amiri+Quran&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="proto.css">
+<style>
+  /* Clean: one font, one accent, flat surfaces, hairlines. 3D only where it explains something (the score, the body). */
+  :root { --f-head: "Figtree", system-ui, sans-serif; --f-body: "Figtree", system-ui, sans-serif; --f-data: "IBM Plex Mono", ui-monospace, monospace; --r-lg: 20px; }
+  h1 { font-weight: 600; letter-spacing: -.02em; }
+  .card { background: var(--surface); box-shadow: none; }
+  .score { display: grid; grid-template-columns: 132px 1fr; gap: 14px; align-items: center; }
+  .score canvas { height: 132px; }
+  .score .big { font: 600 2.6rem/1 var(--f-data); }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .kpi { padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+  .kpi b { display: block; font: 600 1.35rem/1.1 var(--f-data); margin-top: 6px; }
+  .today-card .btn { margin-top: 14px; }
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .wd { display: grid; justify-items: center; gap: 4px; padding: 8px 0; border-radius: 12px; border: 1px solid var(--line); }
+  .wd.today { border-color: var(--accent); } .wd.done b { color: var(--good); }
+  .ex-n { width: 26px; color: var(--muted); }
+  .sets { display: flex; gap: 6px; }
+  .set { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line); transition: transform .3s var(--spring), background .2s; }
+  .set.done { background: var(--accent); border-color: var(--accent); transform: scale(1.08); }
+  .body canvas { height: 300px; }
+  .macro { display: grid; gap: 6px; margin-top: 10px; }
+  .kcal { font: 600 2.4rem/1 var(--f-data); }
+  .rank.me { background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 12px; padding-inline: 10px; border-top-color: transparent; }
+  .rk { width: 22px; color: var(--muted); }
+  .board-head canvas { height: 150px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="proto-bar"><a href="index.html">‹ All five designs</a><span>5 · Clean and simple</span><button type="button" id="motion">Motion: full</button></div>
+
+  <section class="screen" id="home">
+    <div class="top"><div><p class="eyebrow" id="date"></p><h1 style="margin-top:6px">Morning, Usman.</h1></div><span class="avatar">U</span></div>
+    <div class="card score" data-tilt="4">
+      <div><canvas class="stage" id="ring" aria-label="Your progress, 75 out of 100. Drag to tilt, tap to replay."></canvas><svg class="fallback" viewBox="0 0 100 100" width="120"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--surface2)" stroke-width="9"/><circle cx="50" cy="50" r="42" fill="none" stroke="var(--accent)" stroke-width="9" stroke-dasharray="198 264" transform="rotate(-90 50 50)" stroke-linecap="round"/></svg></div>
+      <div><p class="eyebrow">Your progress · 7 days</p><p class="big" style="margin-top:6px">75</p><p class="muted small" style="margin-top:4px">3 of 4 areas</p></div>
+    </div>
+    <div class="kpis">
+      <div class="kpi press" data-tilt="5"><span class="eyebrow">Ready</span><b>72</b></div>
+      <div class="kpi press" data-tilt="5"><span class="eyebrow">Fit age</span><b>29</b></div>
+      <div class="kpi press" data-go="board" data-tilt="5" role="button" tabindex="0"><span class="eyebrow">Points</span><b>64</b></div>
+    </div>
+    <div class="card today-card" data-tilt="4">
+      <p class="eyebrow">Today · Gains Engine</p><h2 style="margin-top:6px">Day C · Squat · bench · hinge</h2>
+      <p class="muted small" style="margin-top:4px">4 exercises · about 52 min</p>
+      <button type="button" class="btn main full" data-go="train">Start</button>
+    </div>
+    <div class="card row" data-tilt="3"><span style="color:var(--good)">✓</span><p class="small grow">1 win today · Your sleep was as regular as your usual nights</p></div>
+    <div id="allah"></div>
+    <button type="button" class="card row between press" data-go="board" style="text-align:left"><span><span class="eyebrow">Leaderboard</span><b style="display:block;margin-top:4px">64 points · 4th of 7</b></span><span class="muted">›</span></button>
+  </section>
+
+  <section class="screen" id="train">
+    <div><p class="eyebrow">Gains Engine · Month 3 · week 3 of 4</p><h1 style="margin-top:6px">Day C</h1><p class="muted small" style="margin-top:4px">Squat · bench · hinge · about 52 min</p></div>
+    <div id="week"></div>
+    <div class="card body"><canvas class="stage" id="skel" aria-label="3D skeleton. Drag to turn, tap to see one squat."></canvas><p class="fallback muted small center">3D needs a newer phone. The exercise list below has everything.</p>
+      <p class="hint" id="skelHint">Drag to turn · tap for one squat · muscles for the selected exercise</p></div>
+    <div class="card" id="exlist"></div>
+    <button type="button" class="btn main full">Start workout</button>
+    <p class="attrib" id="attrib"></p>
+  </section>
+
+  <section class="screen" id="food">
+    <div><p class="eyebrow">Nutrition · today</p><h1 style="margin-top:6px">What did you eat?</h1></div>
+    <div class="card" data-tilt="3">
+      <p class="eyebrow">Eaten today</p>
+      <div class="row between" style="margin-top:8px"><span class="kcal">2,705</span><span class="muted small num">/ 2,670 kcal</span></div>
+      <p class="muted small" style="margin-top:6px">35 kcal above today's target. That's fine: the weekly numbers count, not one day.</p>
+      <div id="macros"></div>
+    </div>
+    <div class="row" style="gap:10px"><button type="button" class="btn main grow">+ Log food</button><button type="button" class="btn ghost">Scan</button></div>
+    <div class="card" id="meals"></div>
+    <div class="card"><p class="eyebrow">Anything else?</p><div id="quick" style="margin-top:10px"></div></div>
+    <div class="card"><div class="row between"><span class="eyebrow">Water</span><span class="num small"><span id="water">1.25</span> / 2.75 L</span></div><div class="bar" style="margin-top:10px"><i id="waterBar" style="transform:scaleX(.45)"></i></div>
+      <div class="row" style="gap:8px;margin-top:12px"><button type="button" class="chip" data-w="0.25">+250 ml</button><button type="button" class="chip" data-w="0.5">+500 ml</button></div></div>
+  </section>
+
+  <section class="screen" id="board">
+    <button type="button" class="back" data-go="home">‹ Home</button>
+    <div><p class="eyebrow">Leaderboard</p><h1 style="margin-top:6px">Consistency</h1><p class="muted small" style="margin-top:6px">Points for showing up for your own plan. Points are not a measure of health.</p></div>
+    <div class="card score board-head" data-tilt="4"><div><canvas class="stage" id="ring2" aria-label="64 of 100 points this week"></canvas></div>
+      <div><p class="eyebrow">This week</p><p class="big" style="margin-top:6px">64</p><p class="muted small">of 100 · resets Monday</p></div></div>
+    <div class="card" id="ranks"></div>
+    <div class="card"><p class="eyebrow">Where your points came from</p><div id="cats"></div></div>
+    <div class="card"><p class="eyebrow">Earn more this week</p><div id="earn" style="margin-top:6px"></div></div>
+  </section>
+</div>
+<div id="tabs"></div>
+<script type="module">
+import { PALETTES } from './palettes.js';
+import { C } from './content.js';
+import { $, $$, applyPalette, initMotionSwitch, initNav, initTilt, TABS, toast } from './ui.js';
+import * as P from './parts.js';
+import { ringHero, skeletonHero, rgb } from './heroes.js';
+import { ATTRIBUTION } from './engine.js';
+const pal = PALETTES.clean; applyPalette(pal);
+$('#tabs').outerHTML = TABS; initMotionSwitch($('#motion'));
+$('#date').textContent = C.date; $('#allah').outerHTML = P.allahCard();
+$('#week').innerHTML = P.weekStrip(); $('#exlist').innerHTML = P.exerciseList(); $('#macros').innerHTML = P.macroRows();
+$('#meals').innerHTML = P.meals(); $('#quick').innerHTML = P.quickAdds(); $('#ranks').innerHTML = P.boardRows(); $('#cats').innerHTML = P.boardCats(); $('#earn').innerHTML = P.earnMore();
+$('#attrib').textContent = ATTRIBUTION;
+let water = 1.25; $$('[data-w]').forEach(b => b.onclick = () => { water = Math.min(2.75, water + +b.dataset.w); $('#water').textContent = water.toFixed(2); $('#waterBar').style.transform = `scaleX(${water / 2.75})`; });
+$$('.quick').forEach(b => b.onclick = () => { b.classList.toggle('on'); });
+const look = { track: rgb(pal.surface2), fill: rgb(pal.accent), rim: rgb(pal.accent) };
+let ring2, skel;
+const ring = ringHero($('#ring'), { score: 75, ...look }); if (!ring) document.documentElement.classList.add('no3d');
+initNav({ onShow: async id => {
+  if (id === 'board' && !ring2) ring2 = ringHero($('#ring2'), { score: 64, ...look });
+  if (id === 'train' && !skel) skel = await skeletonHero($('#skel'), { bone: rgb(pal.bone), tint: rgb(pal.accent), rim: rgb('#9FB8A8'), highlight: C.workout.items[0].muscles });
+  initTilt();
+} });
+P.wireSets($('#exlist'), { onSet: (b, i) => skel?.highlight(C.workout.items[i].muscles), onAll: i => toast(`${C.workout.items[i].name} done. Nice work.`) });
+$('#exlist').addEventListener('click', e => { const r = e.target.closest('.ex'); if (r && !e.target.closest('.set')) { skel?.highlight(C.workout.items[+r.dataset.ex].muscles); skel?.rep(); } });
+initTilt();
+</script>
+</body>
+</html>

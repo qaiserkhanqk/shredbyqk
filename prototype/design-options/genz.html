@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15122A">
+<title>Shred design 3 · Gen Z</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&family=Amiri+Quran&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="proto.css">
+<style>
+  /* Gen Z: soft candy on deep indigo. Chunky type, every card its own pastel, stickers, squishy springs everywhere,
+     swipe decks, a confetti pop when you finish. Colourful but never neon: every colour is a pastel, AA on the base. */
+  :root { --f-head: "Bricolage Grotesque", system-ui, sans-serif; --f-body: "Figtree", system-ui, sans-serif; --f-data: "Bricolage Grotesque", system-ui, sans-serif; --r-lg: 30px; }
+  body { background: radial-gradient(60% 35% at 15% 0%, color-mix(in srgb, var(--lilac) 26%, transparent), transparent 70%),
+    radial-gradient(50% 30% at 100% 30%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%), var(--bg); background-attachment: fixed; }
+  h1 { font-weight: 800; font-size: 2.2rem; letter-spacing: -.03em; } h2 { font-weight: 750; font-size: 1.35rem; letter-spacing: -.02em; }
+  .eyebrow { letter-spacing: .06em; font-weight: 700; }
+  .card { border: 0; border-radius: var(--r-lg); background: var(--surface); transition: transform .4s var(--spring); }
+  .c-coral { background: var(--accent); color: var(--on-accent); } .c-mint { background: var(--mint); color: #0B2A22; } .c-lilac { background: var(--lilac); color: #1E1240; } .c-butter { background: var(--butter); color: #2B2006; }
+  .c-coral .muted, .c-mint .muted, .c-lilac .muted, .c-butter .muted, .c-coral .eyebrow, .c-mint .eyebrow, .c-lilac .eyebrow, .c-butter .eyebrow { color: inherit; opacity: .78; }
+  .sticker { display: inline-block; padding: 5px 12px; border-radius: 99px; font: 700 .78rem var(--f-head); transform: rotate(-4deg); background: var(--butter); color: #2B2006; box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+  .btn { font-family: var(--f-head); font-weight: 750; box-shadow: 0 5px 0 rgba(0,0,0,.28); }
+  .btn:active { transform: translateY(4px) scale(.98); box-shadow: 0 1px 0 rgba(0,0,0,.28); }
+  .btn.dark { background: #1E1A38; color: var(--text); }
+  .blobs canvas { height: 230px; }
+  .blob-l { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; margin-top: -6px; }
+  .blob-l b { font: 800 1.6rem var(--f-head); display: block; }
+  .tabs { border: 0; background: color-mix(in srgb, #1E1A38 88%, transparent); } .tabs button.on { background: var(--accent); color: var(--on-accent); }
+  .deck > .card { min-height: 290px; display: flex; flex-direction: column; }
+  .deck .sets { margin-top: auto !important; display: flex; gap: 8px; }
+  .set.big { flex: 1; height: 54px; border-radius: 18px; font: 800 1.2rem var(--f-head); background: rgba(0,0,0,.16); color: inherit; box-shadow: 0 4px 0 rgba(0,0,0,.22); transition: transform .35s var(--spring), background .2s; }
+  .set.big:active { transform: translateY(3px); } .set.big.done { background: #1E1A38; color: var(--text); }
+  .set.big.done::after { content: " ✓"; }
+  .ex-card .num { font-family: var(--f-head); font-weight: 800; }
+  .ex-card .t2, .ex-card .muted { color: inherit; opacity: .8; }
+  .pager { display: flex; justify-content: center; gap: 6px; } .pager i { width: 8px; height: 8px; border-radius: 99px; background: var(--line); transition: width .35s var(--spring), background .2s; } .pager i.on { width: 22px; background: var(--accent); }
+  .mini canvas { height: 210px; }
+  .streak { display: flex; gap: 6px; } .streak i { flex: 1; height: 38px; border-radius: 12px; background: var(--surface2); display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: .78rem; color: var(--muted); }
+  .streak i.done { background: var(--mint); color: #0B2A22; } .streak i.today { background: var(--accent); color: var(--on-accent); transform: rotate(-3deg) scale(1.06); }
+  .bubbles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .bub { border-radius: 24px; padding: 14px; } .bub b { font: 800 1.5rem var(--f-head); display: block; margin-top: 4px; }
+  .quick-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .quick { min-height: 44px; padding: 0 16px; border-radius: 16px; background: var(--surface2); font-weight: 700; transition: transform .4s var(--spring), background .2s; }
+  .quick:active { transform: scale(.88) rotate(-3deg); } .quick.on { background: var(--butter); color: #2B2006; }
+  .podium { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 8px; align-items: end; perspective: 600px; }
+  .pod { border-radius: 20px 20px 8px 8px; text-align: center; padding: 12px 6px; transform: rotateX(8deg); transform-origin: bottom; transition: transform .5s var(--spring); }
+  .pod:active { transform: rotateX(0) scale(1.04); } .pod b { font: 800 1.4rem var(--f-head); display: block; }
+  .pod .who { font-weight: 700; } .pod .medal { font-size: 1.6rem; display: block; }
+  .rank { opacity: 0; transform: translateX(30px); animation: slide .5s var(--spring) forwards; }
+  @keyframes slide { to { opacity: 1; transform: none; } }
+  .rm .rank { opacity: 1; transform: none; animation: none; }
+  .rank.me { background: var(--accent); color: var(--on-accent); border-radius: 16px; padding-inline: 12px; border-top-color: transparent; } .rank .rk { width: 24px; font-weight: 800; }
+  .macro { display: grid; gap: 6px; margin-top: 10px; } .macro .bar { height: 12px; background: var(--surface2); } .macro:nth-child(1) .bar > i { background: var(--accent); } .macro:nth-child(2) .bar > i { background: var(--lilac); } .macro:nth-child(3) .bar > i { background: var(--butter); } .macro:nth-child(4) .bar > i { background: var(--mint); }
+  .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+  .confetti i { position: absolute; width: 10px; height: 14px; border-radius: 3px; animation: pop 1.1s cubic-bezier(.2,.7,.4,1) forwards; }
+  @keyframes pop { to { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; } }
+  @media (max-width: 340px) { h1 { font-size: 1.8rem; } .blobs canvas { height: 190px; } .blob-l b { font-size: 1.3rem; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="proto-bar"><a href="index.html">‹ All five designs</a><span>3 · Gen Z</span><button type="button" id="motion">Motion: full</button></div>
+
+  <section class="screen" id="home">
+    <div class="top"><div><p class="eyebrow">Wed 16 Dec</p><h1 style="margin-top:4px">Hey Usman 👋</h1></div><span class="avatar" style="background:var(--lilac);color:#1E1240;border:0">U</span></div>
+    <div class="card blobs" style="padding:12px 8px 16px">
+      <canvas class="stage" id="blobs" aria-label="Three 3D shapes for your progress, points and readiness. Tap one to squish it."></canvas><p class="fallback muted small center">3D needs a newer phone.</p>
+      <div class="blob-l"><span><b style="color:var(--accent)">75</b><span class="tiny muted">progress</span></span><span><b style="color:var(--mint)">64</b><span class="tiny muted">points</span></span><span><b style="color:var(--lilac)">72</b><span class="tiny muted">ready</span></span></div>
+    </div>
+    <div class="card c-coral" data-tilt="8"><span class="sticker" data-depth="10">Day C 🏋️</span>
+      <h2 style="margin-top:12px" data-depth="5">Squat · bench · hinge</h2><p class="muted small" style="margin-top:4px">4 moves · ~52 min · you've got this</p>
+      <button type="button" class="btn dark full" style="margin-top:16px" data-go="train">Let's go →</button></div>
+    <div class="card"><div class="row between"><p class="eyebrow">This week</p><span class="sticker" style="background:var(--mint);color:#0B2A22">🔥 1 win today</span></div>
+      <div class="streak" style="margin-top:12px" id="streak"></div><p class="muted small" style="margin-top:10px">Your sleep was as regular as your usual nights.</p></div>
+    <div class="bubbles">
+      <button type="button" class="bub c-lilac press" data-go="board" style="text-align:left"><span class="eyebrow">Leaderboard</span><b>#4</b><span class="small">64 pts ›</span></button>
+      <div class="bub c-butter press"><span class="eyebrow">Fitness age</span><b>29</b><span class="small">5 under your age</span></div>
+    </div>
+    <div id="allah"></div>
+  </section>
+
+  <section class="screen" id="train">
+    <div class="row between"><div><p class="eyebrow">Gains Engine · M3 W3</p><h1 style="margin-top:4px">Day C</h1></div><span class="sticker">4 moves</span></div>
+    <div class="deck" id="deck"></div>
+    <div class="pager" id="pager"></div>
+    <div class="card mini row" style="padding:8px 14px 8px 8px"><div style="width:44%"><canvas class="stage" id="skel" aria-label="3D skeleton. Drag to turn, tap for a squat."></canvas></div>
+      <div class="grow"><p class="eyebrow">Muscles in this move</p><h3 style="margin-top:6px;font-family:var(--f-head);font-size:1.2rem" id="musc">Quads & glutes</h3><p class="muted small" style="margin-top:6px">Tap the skeleton to watch one rep. Drag to spin.</p></div></div>
+    <p class="attrib" id="attrib"></p>
+  </section>
+
+  <section class="screen" id="food">
+    <div><p class="eyebrow">Food</p><h1 style="margin-top:4px">What did you eat? 🍛</h1></div>
+    <div class="card c-mint" data-tilt="6"><div class="row between"><span class="eyebrow">Eaten today</span><span class="sticker" data-depth="8">🔥 3-day logging streak</span></div>
+      <p style="font:800 2.6rem/1 var(--f-head);margin-top:10px" data-depth="4">2,705 <span style="font-size:1rem;opacity:.75">/ 2,670 kcal</span></p>
+      <p class="muted small" style="margin-top:6px">35 over, no stress. The week is what counts.</p></div>
+    <div class="card" id="macros"></div>
+    <div class="row" style="gap:10px"><button type="button" class="btn main grow">+ Log food</button><button type="button" class="btn dark">📷 Snap</button></div>
+    <div class="card"><p class="eyebrow">Tap to add</p><div class="quick-grid" style="margin-top:10px" id="quick"></div></div>
+    <div class="card" id="meals"></div>
+  </section>
+
+  <section class="screen" id="board">
+    <button type="button" class="back" data-go="home">‹ Home</button>
+    <div><p class="eyebrow">Consistency leaderboard</p><h1 style="margin-top:4px">You're #4 🔥</h1><p class="muted small" style="margin-top:6px">Points for showing up for your own plan. Not a health score.</p></div>
+    <div class="podium">
+      <div class="pod c-lilac" style="height:120px"><span class="medal">🥈</span><span class="who">Hamza</span><b>81</b></div>
+      <div class="pod c-butter" style="height:150px"><span class="medal">🥇</span><span class="who">Ayesha</span><b>88</b></div>
+      <div class="pod c-mint" style="height:100px"><span class="medal">🥉</span><span class="who">Zainab</span><b>77</b></div>
+    </div>
+    <div class="card" id="ranks"></div>
+    <div class="card c-coral"><p class="eyebrow">Catch Zainab: +13 pts</p><div id="earn" style="margin-top:6px"></div></div>
+    <div class="card"><p class="eyebrow">Your 64 points</p><div id="cats"></div></div>
+  </section>
+</div>
+<div id="tabs"></div>
+<script type="module">
+import { PALETTES } from './palettes.js';
+import { C } from './content.js';
+import { $, $$, applyPalette, initMotionSwitch, initNav, initTilt, TABS, toast, reduced, esc } from './ui.js';
+import * as P from './parts.js';
+import { blobHero, skeletonHero, rgb } from './heroes.js';
+import { ATTRIBUTION } from './engine.js';
+const pal = PALETTES.genz; applyPalette(pal);
+$('#tabs').outerHTML = TABS; initMotionSwitch($('#motion'));
+$('#allah').outerHTML = P.allahCard('card');
+const tint = ['c-coral', 'c-lilac', 'c-mint', 'c-butter'];
+$('#deck').innerHTML = C.workout.items.map((x, i) => P.exerciseCard(x, i, 'card ' + tint[i])).join('');
+$('#pager').innerHTML = C.workout.items.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('');
+$('#streak').innerHTML = C.workout.week.map(([d, , st], i) => `<i class="${st === 1 ? 'done' : ''} ${i === 2 ? 'today' : ''}">${d[0]}</i>`).join('');
+$('#macros').innerHTML = P.macroRows(); $('#meals').innerHTML = P.meals(); $('#ranks').innerHTML = P.boardRows(); $('#cats').innerHTML = P.boardCats(); $('#earn').innerHTML = P.earnMore();
+$('#quick').innerHTML = ['☕ Chai', '🥤 Cold drink', '🥣 Raita', '🫓 1 roti', '🍬 Mithai', '💧 Water'].map(q => `<button type="button" class="quick">${q}</button>`).join('');
+$$('#ranks .rank').forEach((r, i) => r.style.animationDelay = `${i * 60}ms`);
+$('#attrib').textContent = ATTRIBUTION;
+const confetti = (x = innerWidth / 2, y = innerHeight / 2) => {
+  if (reduced()) return; const box = document.createElement('div'); box.className = 'confetti'; const cols = [pal.accent, pal.mint, pal.lilac, pal.butter];
+  box.innerHTML = Array.from({ length: 28 }, (_, i) => { const a = Math.random() * Math.PI * 2, d = 80 + Math.random() * 140;
+    return `<i style="left:${x}px;top:${y}px;background:${cols[i % 4]};--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d + 120}px;--r:${Math.random() * 720 - 360}deg"></i>`; }).join('');
+  document.body.append(box); setTimeout(() => box.remove(), 1200);
+};
+$$('.quick').forEach(b => b.onclick = e => { b.classList.toggle('on'); if (b.classList.contains('on')) { const r = b.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top); toast(`${b.textContent} added`); } });
+const NAMES = ['Quads & glutes', 'Chest & triceps', 'Hamstrings & glutes', 'Upper back & rear shoulders'];
+const blobs = blobHero($('#blobs'), { colors: [rgb(pal.accent), rgb(pal.mint), rgb(pal.lilac)], rim: rgb('#FFFFFF'),
+  onTap: i => toast(['Progress 75: 3 of 4 areas on track 💪', 'Points 64: 4th in your group this week', 'Readiness 72: good to train today'][i]) });
+if (!blobs) document.documentElement.classList.add('no3d');
+let skel;
+const deck = $('#deck');
+deck.addEventListener('scroll', () => { const i = Math.round(deck.scrollLeft / (deck.firstElementChild.offsetWidth + 12)); $$('#pager i').forEach((p, k) => p.classList.toggle('on', k === i));
+  if (skel && deck._i !== i) { deck._i = i; skel.highlight(C.workout.items[i].muscles); $('#musc').textContent = NAMES[i]; } }, { passive: true });
+initNav({ onShow: async id => {
+  if (id === 'train' && !skel) skel = await skeletonHero($('#skel'), { bone: rgb(pal.bone), tint: rgb(pal.accent), rim: rgb(pal.lilac), highlight: C.workout.items[0].muscles, dist: 3.2 });
+  initTilt();
+} });
+P.wireSets(deck, { onAll: (i, b) => { const r = b.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top); toast(`${C.workout.items[i].name} smashed 🎉`);
+  const next = deck.children[i + 1]; if (next) setTimeout(() => deck.scrollTo({ left: next.offsetLeft - 16, behavior: reduced() ? 'auto' : 'smooth' }), 650); } });
+initTilt();
+</script>
+</body>
+</html>

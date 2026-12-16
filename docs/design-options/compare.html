@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shred: five design directions</title>
+<meta name="claude:search" content="A side-by-side comparison of five visual design directions for a fitness and health app: science and longevity, calm wellness, colourful Gen Z, fully 3D, and clean and simple. Each band shows the palette, typefaces, how the 3D and touch work, four phone screens, and a link to a working prototype you can tap through.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101113);--ink:light-dark(#141518,#eceef2);--soft:light-dark(#4a4f57,#b4b9c2);--rule:light-dark(#e3e5e9,#2a2d33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:40px 0 28px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;margin:0 0 14px;letter-spacing:-.02em}
+.lead{max-width:68ch;color:var(--soft);margin:0 0 22px}
+.pick{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;border:1px solid var(--rule);border-radius:18px;padding:22px;margin-bottom:26px}
+.pick h2{margin:0 0 8px;font-size:24px;line-height:1.15}
+.pick ul{margin:8px 0 0;padding-left:20px}.pick li{margin:4px 0}
+.pick img{width:100%;max-width:260px;border-radius:22px;display:block;margin:0 auto}
+.jump{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}
+.jump a{flex:none;padding:10px 14px;border:1px solid var(--rule);border-radius:99px;text-decoration:none;font-weight:600;font-size:15px}
+section.dir{padding:44px 0 40px;background:var(--b);color:var(--t)}
+.dir .head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end}
+.dir h2{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.05;font-weight:800}
+.dir .for{margin:8px 0 0;color:var(--t2);max-width:62ch}
+.open{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:99px;background:var(--a);color:var(--oa);font-weight:700;text-decoration:none;white-space:nowrap}
+.open:focus-visible,.jump a:focus-visible,.nav button:focus-visible{outline:3px solid var(--a,#2c6863);outline-offset:3px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:26px 0}
+.facts h3{margin:0 0 6px;font-size:15px;color:var(--t2);font-weight:600}
+.facts p{margin:0}
+.sw{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.sw i{width:34px;height:34px;border-radius:9px;border:1px solid color-mix(in srgb,var(--t) 22%,transparent)}
+.shots{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 12px;scrollbar-width:thin}
+.shots figure{flex:0 0 auto;width:220px;margin:0;scroll-snap-align:start}
+.shots img{width:100%;aspect-ratio:390/844;border-radius:20px;display:block;border:1px solid color-mix(in srgb,var(--t) 16%,transparent);background:color-mix(in srgb,var(--t) 6%,transparent)}
+.shots figcaption{font-size:14px;color:var(--t2);margin-top:6px}
+.nav{display:flex;gap:8px;margin-top:4px}
+.nav button{min-width:44px;min-height:44px;border-radius:99px;border:1px solid color-mix(in srgb,var(--t) 25%,transparent);background:transparent;color:var(--t);font:600 18px/1 inherit;cursor:pointer}
+.notes{padding:40px 0 60px}
+.notes h2{font-size:28px;line-height:1.1;margin:0 0 12px}
+.notes ul{max-width:80ch;padding-left:20px}.notes li{margin:8px 0}
+.small{font-size:14px;color:var(--soft)}
+@media(max-width:760px){.pick{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:minmax(0,1fr)}.dir .head{grid-template-columns:minmax(0,1fr)}.shots figure{width:180px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>Five ways Shred could look</h1>
+  <p class="lead">Five different apps, not five colour schemes: one scientific, one calm, one colourful and playful, one fully 3D, and one plain and quick. Each shows the same four screens with the app's real content (Home, today's workout, Nutrition and the Consistency board) and each has a working version to tap through on your phone.</p>
+  <div class="pick">
+    <div>
+      <h2>Recommendation: 4 · Fully 3D, with the plain lists from 5 · Clean</h2>
+      <p>It is the closest to what you asked for: everything you can move is 3D, and it still reads cleanly.</p>
+      <ul>
+        <li>The 3D skeleton sits at the centre, which suits form checks and rehab, the parts of Shred no other app has.</li>
+        <li>The time dial is the "4D" part: drag through your weeks and watch the pillars change.</li>
+        <li>Dark ink with brass looks premium and passes the contrast rules for text (5.3 to 1 or better).</li>
+        <li>Lists such as meals and the leaderboard stay flat and quick, as in Clean, so logging food never waits for 3D.</li>
+        <li>It is the heaviest on the battery, so it needs the low-power fallback (plain cards, no 3D) on older phones, which is already planned.</li>
+      </ul>
+      <p class="small">If you would rather have the fastest, most medical-looking app, pick 5 · Clean instead.</p>
+    </div>
+    <img src="screens/space-train.jpg" alt="The Fully 3D design: today's workout with a large 3D skeleton you can turn and tap" loading="lazy">
+  </div>
+  <nav class="jump" aria-label="Designs"></nav>
+</header>
+<main id="dirs"></main>
+<div class="wrap notes">
+  <h2>Good to know</h2>
+  <ul>
+    <li>Every screen here is a screenshot of the working prototype, not a drawing. Names on the leaderboard are samples.</li>
+    <li>On your iPhone, open a design with its button and try it: drag the 3D things, tap the skeleton, press the set buttons. "Motion: full" at the top switches to a calm version with no movement.</li>
+    <li>The 3D uses the app's own skeleton code and model, so nothing new has to be downloaded or paid for. This online copy leaves the skeleton model out (it is a large file), so its card shows a short note; the screenshots above show it, and it appears when the prototypes run from the project.</li>
+    <li>The double helix in design 1 is a picture of your own app numbers. It is not genetic data, and the screen says so.</li>
+    <li>Nothing in the real app has changed. Once you pick one, it goes in behind a switch, with a plain version for weaker phones.</li>
+  </ul>
+  <p class="small">Skeleton: BodyParts3D, © The Database Center for Life Science, CC BY 4.0.</p>
+</div>
+<script>
+{
+const D = [
+ {id:'science', n:'1 · Science and longevity', pal:'Helix Lab', b:'#151A21', t:'#EEF2F7', t2:'#C3CCD8', a:'#9CC3E6', oa:'#0D1A26', sw:['#151A21','#1F2631','#9CC3E6','#B9A8E0','#95CDB0','#E3BE7E'],
+  for:'For people who like their numbers. Reads like a calm lab report: precise figures, thin lines, measurements on everything.',
+  type:'IBM Plex Sans for words, IBM Plex Mono for every number.',
+  three:'A slowly turning double helix built from your seven measures; tap a rung to read one. The skeleton carries angle labels for squat depth.',
+  touch:'Tap rungs, tick sets, watch the session total climb. Glass cards with fine corner marks.'},
+ {id:'wellness', n:'2 · Wellness', pal:'Porcelain', b:'#F2EFEA', t:'#1E2321', t2:'#454C49', a:'#2C6863', oa:'#FFFFFF', sw:['#F2EFEA','#FBFAF7','#2C6863','#E3D6C2','#2D7550','#8E5A12'],
+  for:'The calm one, and the only light design. Soft porcelain, deep teal, gentle words. Good for rehab days and the Mind tab.',
+  type:'Instrument Serif for headings, Figtree for everything else.',
+  three:'A breathing orb: press and hold to breathe in, let go to breathe out. A soft clay-coloured skeleton.',
+  touch:'Tap water glasses to fill them, a food plate drawn as a ring, slow eased movement.'},
+ {id:'genz', n:'3 · Gen Z', pal:'Soft Candy', b:'#15122A', t:'#F4F1FF', t2:'#CFC8EE', a:'#FF9E8A', oa:'#2A0F08', sw:['#15122A','#FF9E8A','#7FE0C2','#C3A6FF','#FFD98A','#27224A'],
+  for:'Bright and playful without harsh neon: coral, mint, lilac and butter on deep violet. The most interactive of the five.',
+  type:'Bricolage Grotesque for headings, Figtree for body text.',
+  three:'Three jelly shapes (progress, points, readiness) that squish and bounce when tapped. A small skeleton names the muscles for each move.',
+  touch:'Swipe a deck of coloured workout cards, chunky set buttons, confetti when you finish, a podium on the leaderboard.'},
+ {id:'space', n:'4 · Fully 3D', pal:'Ink & Brass', b:'#0B1020', t:'#ECEEF4', t2:'#BCC3D6', a:'#CFB27A', oa:'#1A1408', sw:['#0B1020','#121931','#CFB27A','#F3E3BE','#5D6B93','#9CCBA9'],
+  for:'Everything you can move is 3D. Spin Home as a ring of cards, scrub through time, turn the skeleton full screen.',
+  type:'Archivo for headings, Figtree for body text.',
+  three:'A ring of cards you spin with a finger; your weeks, your food and your group as 3D pillars; a large skeleton that does a rep when tapped.',
+  touch:'A time dial on Home and on the board (the "4D" part), stacked exercise cards you flick through, springy snaps.'},
+ {id:'clean', n:'5 · Clean and simple', pal:'Graphite & Sage', b:'#0F1211', t:'#E8ECE6', t2:'#B9C1BA', a:'#A3C9AE', oa:'#0E1A13', sw:['#0F1211','#171B1A','#A3C9AE','#E6E0D2','#D7B07A','#DE958B'],
+  for:'Straight to the point. Few colours, big clear numbers, nothing extra. The fastest to use and the lightest on the battery.',
+  type:'Figtree for words, IBM Plex Mono for numbers.',
+  three:'One 3D score ring and one skeleton card. Everything else is flat on purpose.',
+  touch:'Tiles that tilt slightly under your finger, set circles to tick, quick water buttons.'}
+];
+const S = [['home','Home'],['train',"Today's workout"],['food','Nutrition'],['board','Consistency board']];
+document.getElementById('dirs').innerHTML = D.map(d => `
+<section class="dir" id="${d.id}" style="--b:${d.b};--t:${d.t};--t2:${d.t2};--a:${d.a};--oa:${d.oa}">
+ <div class="wrap">
+  <div class="head"><div><h2>${d.n}</h2><p class="for">${d.for}</p></div>
+   <a class="open" href="prototype/design-options/${d.id}.html">Open the working prototype</a></div>
+  <div class="facts">
+   <div><h3>Colours · ${d.pal}</h3><div class="sw">${d.sw.map(c => `<i style="background:${c}" title="${c}"></i>`).join('')}</div><p>${d.type}</p></div>
+   <div><h3>3D</h3><p>${d.three}</p></div>
+   <div><h3>Touch and movement</h3><p>${d.touch}</p></div>
+  </div>
+  <div class="shots" tabindex="0" aria-label="${d.n} screens">${S.map(([s, l]) => `<figure><img src="screens/${d.id}-${s}.jpg" alt="${d.n}: ${l}" loading="lazy" width="390" height="844"><figcaption>${l}</figcaption></figure>`).join('')}</div>
+  <div class="nav"><button type="button" data-d="-1" aria-label="Previous screen">‹</button><button type="button" data-d="1" aria-label="Next screen">›</button></div>
+ </div>
+</section>`).join('');
+document.querySelector('.jump').innerHTML = D.map(d => `<a href="#${d.id}">${d.n}</a>`).join('');
+for (const sec of document.querySelectorAll('section.dir')) {
+  const row = sec.querySelector('.shots');
+  const step = dir => row.scrollBy({left: dir * (row.querySelector('figure').offsetWidth + 14), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  sec.querySelectorAll('.nav button').forEach(b => b.addEventListener('click', () => step(+b.dataset.d)));
+  row.addEventListener('keydown', e => { if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); });
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1020">
+<title>Shred design 4 · Fully 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Figtree:wght@400;500;600;700&family=Amiri+Quran&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="proto.css">
+<style>
+  /* Fully 3D: the screen is a lit space, not a page. Cards sit on a carousel you spin with a finger, data stands up as
+     objects you can walk around, and a time scrubber (the fourth dimension) moves the scene through your weeks.
+     Ink navy, brass light, museum-plinth shadows. */
+  :root { --f-head: "Archivo", system-ui, sans-serif; --f-body: "Figtree", system-ui, sans-serif; --f-data: "Archivo", system-ui, sans-serif; --r-lg: 22px; }
+  body { background: radial-gradient(80% 45% at 50% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%), radial-gradient(70% 40% at 50% 100%, #1A2547, transparent 70%), var(--bg); background-attachment: fixed; }
+  h1 { font-stretch: 118%; font-weight: 750; letter-spacing: -.01em; } h2 { font-stretch: 112%; font-weight: 700; }
+  .card { background: linear-gradient(160deg, color-mix(in srgb, var(--surface2) 92%, #fff 3%), var(--surface)); border-color: #2E3A5E;
+    box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 30px 50px -24px rgba(0,0,0,.7); }
+  .card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(60% 50% at var(--gx, 50%) var(--gy, 30%), rgba(207,178,122,.12), transparent 70%); }
+  .num { font-family: var(--f-head); font-stretch: 110%; font-weight: 700; }
+  /* the carousel: cards on a cylinder */
+  .carousel { position: relative; height: 270px; perspective: 1000px; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+  .ring { position: absolute; inset: 0; transform-style: preserve-3d; }
+  .slot { position: absolute; left: 50%; top: 10px; width: 240px; height: 230px; margin-left: -120px; display: flex; flex-direction: column; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: opacity .3s; }
+  .slot .big { font: 700 3rem/1 var(--f-head); font-stretch: 115%; margin-top: auto; }
+  .plinth { height: 18px; margin: -6px auto 0; width: 70%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.6), transparent); }
+  .dotsrow { display: flex; justify-content: center; gap: 6px; } .dotsrow i { width: 6px; height: 6px; border-radius: 99px; background: var(--line); transition: width .35s var(--spring), background .2s; } .dotsrow i.on { width: 20px; background: var(--accent); }
+  .scene canvas { height: 240px; }
+  .scrub { display: grid; gap: 8px; margin-top: 6px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 36px; background: transparent; touch-action: pan-x; }
+  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: linear-gradient(90deg, var(--accent) var(--v, 100%), var(--surface2) 0); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F3E3BE, var(--accent)); box-shadow: 0 6px 14px rgba(0,0,0,.5); }
+  .when { font: 700 .9rem var(--f-head); font-stretch: 110%; }
+  .full3d { margin: 0 -16px; position: relative; } .full3d canvas { height: 440px; }
+  .full3d .lbl { position: absolute; left: 16px; bottom: 14px; right: 16px; display: flex; justify-content: space-between; align-items: end; pointer-events: none; }
+  .stack { position: relative; height: 210px; perspective: 900px; }
+  .stack .card { position: absolute; inset: 0 0 auto; height: 170px; transition: transform .55s var(--spring), opacity .4s; cursor: pointer; }
+  .sets { display: flex; gap: 8px; margin-top: 12px; } .set.big { width: 46px; height: 40px; border-radius: 12px; border: 1px solid var(--line); font-weight: 700; transition: transform .3s var(--spring), background .2s; } .set.big.done { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .ex-card .t2 { display: none; } .ex-card h2 { margin-top: 4px !important; } .ex-card .num { font-size: 1.6rem !important; margin-top: 6px !important; }
+  .legend { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; font-size: .74rem; }
+  .legend b { display: block; font: 700 1rem var(--f-head); }
+  .rank.me { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 12px; padding-inline: 10px; border-top-color: transparent; } .rank .rk { width: 24px; color: var(--muted); }
+  .macro { display: grid; gap: 6px; margin-top: 10px; }
+  @media (max-width: 340px) { .slot { width: 210px; margin-left: -105px; } .full3d canvas { height: 360px; } .legend { font-size: .66rem; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="proto-bar"><a href="index.html">‹ All five designs</a><span>4 · Fully 3D</span><button type="button" id="motion">Motion: full</button></div>
+
+  <section class="screen" id="home">
+    <div class="top"><div><p class="eyebrow">Wednesday 16 December</p><h1 style="margin-top:6px">Morning, Usman.</h1></div><span class="avatar">U</span></div>
+    <div class="carousel" id="carousel" aria-roledescription="carousel" aria-label="Today's cards. Swipe sideways to spin."><div class="ring" id="ring"></div></div>
+    <div class="dotsrow" id="cdots"></div>
+    <div class="card scene"><div class="row between"><p class="eyebrow">Your weeks in 3D</p><span class="when" id="when">This week</span></div>
+      <canvas class="stage" id="week3d" aria-label="Seven 3D pillars, one per day. Drag to walk round, tap a day."></canvas><p class="fallback muted small">3D needs a newer phone.</p>
+      <div class="scrub"><input type="range" id="scrub" min="1" max="12" value="12" aria-label="Move through the 12 weeks of your programme"><div class="row between tiny muted"><span>Week 1</span><span id="dayline">Drag the dial through time · tap a pillar</span><span>Now</span></div></div>
+      <p class="muted tiny" style="margin-top:6px">Sample history for this prototype.</p></div>
+  </section>
+
+  <section class="screen" id="train">
+    <div><p class="eyebrow">Gains Engine · month 3 · week 3</p><h1 style="margin-top:6px">Day C</h1></div>
+    <div class="full3d"><canvas class="stage" id="skel" aria-label="Large 3D skeleton. Drag to walk round it, tap for one squat."></canvas><p class="fallback muted small" style="padding:16px">3D needs a newer phone.</p>
+      <div class="lbl"><span class="eyebrow">Drag to walk round · tap for a rep</span><span class="when" id="exname">Back squat</span></div></div>
+    <div class="stack" id="stack" aria-label="Exercise cards. Tap the front card's title to send it to the back."></div>
+    <p class="attrib" id="attrib"></p>
+  </section>
+
+  <section class="screen" id="food">
+    <div><p class="eyebrow">Nutrition</p><h1 style="margin-top:6px">What did you eat?</h1></div>
+    <div class="card scene"><div class="row between"><p class="eyebrow">Today, as objects</p><span class="when">2,705 / 2,670 kcal</span></div>
+      <canvas class="stage" id="macro3d" aria-label="Protein, carbs, fat and fibre as 3D pillars, height is percent of target. Drag to turn."></canvas>
+      <div class="legend" id="legend"></div></div>
+    <div class="row" style="gap:10px"><button type="button" class="btn main grow">+ Log food</button><button type="button" class="btn ghost">Scan</button></div>
+    <div class="card" id="meals" data-tilt="4"></div>
+    <p class="muted small">35 kcal above today's target. That's fine: the weekly numbers count, not one day.</p>
+  </section>
+
+  <section class="screen" id="board">
+    <button type="button" class="back" data-go="home">‹ Home</button>
+    <div><p class="eyebrow">Consistency leaderboard</p><h1 style="margin-top:6px">Your group in 3D</h1><p class="muted small" style="margin-top:6px">Points for showing up for your own plan. Not a measure of health.</p></div>
+    <div class="card scene"><div class="row between"><p class="eyebrow" id="bwho">Tap a pillar</p><span class="when" id="bday">Up to Wednesday</span></div>
+      <canvas class="stage" id="board3d" aria-label="Seven people as 3D pillars by points. Drag to turn, tap a pillar."></canvas>
+      <div class="scrub"><input type="range" id="bscrub" min="1" max="3" value="3" aria-label="Move through this week, Monday to today"><div class="row between tiny muted"><span>Mon</span><span>Tue</span><span>Wed · today</span></div></div></div>
+    <div class="card" id="ranks"></div>
+    <div class="card"><p class="eyebrow">Earn more this week</p><div id="earn" style="margin-top:6px"></div></div>
+  </section>
+</div>
+<div id="tabs"></div>
+<script type="module">
+import { PALETTES } from './palettes.js';
+import { C } from './content.js';
+import { $, $$, applyPalette, initMotionSwitch, initNav, initTilt, TABS, toast, reduced, Spring, animate, esc } from './ui.js';
+import * as P from './parts.js';
+import { weekHero, skeletonHero, rgb } from './heroes.js';
+import { ATTRIBUTION } from './engine.js';
+const pal = PALETTES.space; applyPalette(pal);
+$('#tabs').outerHTML = TABS; initMotionSwitch($('#motion'));
+$('#meals').innerHTML = P.meals(); $('#ranks').innerHTML = P.boardRows(); $('#earn').innerHTML = P.earnMore();
+$('#attrib').textContent = ATTRIBUTION;
+
+/* ---- carousel of cards on a cylinder ---- */
+const SLOTS = [
+  `<p class="eyebrow">Today · Gains Engine</p><h2 style="margin-top:8px">Day C</h2><p class="muted small">Squat · bench · hinge · 52 min</p><button type="button" class="btn main" style="margin-top:auto" data-go="train">Start</button>`,
+  `<p class="eyebrow">Your progress · 7 days</p><p class="muted small" style="margin-top:6px">3 of 4 areas</p><span class="big">75</span>`,
+  `<p class="eyebrow">Readiness</p><p class="muted small" style="margin-top:6px">Sleep and HRV close to normal</p><span class="big">72</span>`,
+  `<p class="eyebrow">Name of Allah · 14 of 99</p><span lang="ar" style="font:600 2.2rem/1.3 'Amiri Quran',serif;margin-top:14px">${C.allah.ar}</span><b style="margin-top:auto">${C.allah.name}</b><span class="muted small">${C.allah.meaning}</span>`,
+  `<p class="eyebrow">Leaderboard</p><p class="muted small" style="margin-top:6px">4th of 7 this week</p><span class="big">64</span><button type="button" class="btn ghost" style="margin-top:10px;min-height:40px" data-go="board">Open ›</button>`,
+  `<p class="eyebrow">Win today</p><p style="margin-top:10px">Your sleep was as regular as your usual nights.</p><span class="big" style="color:var(--good)">+1</span>`,
+];
+const n = SLOTS.length, step = 360 / n, R = 300;
+$('#ring').innerHTML = SLOTS.map((h, i) => `<div class="card slot" style="transform:rotateY(${i * step}deg) translateZ(${R}px)">${h}</div>`).join('');
+$('#cdots').innerHTML = SLOTS.map(() => '<i></i>').join('');
+const rot = new Spring(0, { k: 90, c: 14 });
+const paintRing = () => {
+  $('#ring').style.transform = `translateZ(${-R}px) rotateY(${rot.v}deg)`;
+  const cur = ((Math.round(-rot.v / step) % n) + n) % n;
+  $$('#cdots i').forEach((d, i) => d.classList.toggle('on', i === cur));
+  $$('.slot').forEach((s, i) => { const a = ((i * step + rot.v) % 360 + 540) % 360 - 180; s.style.opacity = Math.max(0.15, 1 - Math.abs(a) / 120); s.inert = Math.abs(a) > 20; });
+};
+const goRing = animate(dt => { const m = rot.step(dt); paintRing(); return m; });
+{ const el = $('#carousel'); let x0 = 0, base = 0, drag = false, lx = 0, vx = 0;
+  el.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; drag = true; x0 = lx = e.clientX; base = rot.v; vx = 0; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', e => { if (!drag) return; vx = e.clientX - lx; lx = e.clientX; rot.snap(base + (e.clientX - x0) * 0.4); paintRing(); });
+  const up = () => { if (!drag) return; drag = false; const target = Math.round((rot.v + (reduced() ? 0 : vx * 3)) / step) * step; rot.set(target); goRing(); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.tabIndex = 0; el.addEventListener('keydown', e => { const d = { ArrowLeft: step, ArrowRight: -step }[e.key]; if (d) { rot.set(Math.round(rot.to / step) * step + d); goRing(); } });
+  paintRing(); }
+
+/* ---- the week pillars + the time dial (sample history) ---- */
+const hist = w => Array.from({ length: 7 }, (_, d) => { if (w === 12 && d > 2) return 2; const s = Math.sin(w * 7.3 + d * 1.9) * 0.5 + 0.5; return Math.round(25 + s * 55 + w * 1.5); });
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+let week = 12;
+const live = hist(12); // weekHero reads this array; the dial rewrites it in place and the springs move the pillars
+const w3 = weekHero($('#week3d'), { days: live, color: rgb('#5D6B93'), today: rgb(pal.accent), line: rgb(pal.surface2), rim: rgb(pal.accent),
+  onDay: i => { const v = live[i]; $('#dayline').textContent = week === 12 && i > 2 ? `${DAYS[i]}: still to come` : `${DAYS[i]}: ${v}% of the plan done`; } });
+if (!w3) document.documentElement.classList.add('no3d');
+const scrub = $('#scrub');
+scrub.addEventListener('input', () => { week = +scrub.value; scrub.style.setProperty('--v', `${(week - 1) / 11 * 100}%`); $('#when').textContent = week === 12 ? 'This week' : `Week ${week}`;
+  hist(week).forEach((v, k) => live[k] = v); w3?.upto(6); });
+
+/* ---- training: big skeleton + a 3D stack of exercise cards ---- */
+let skel, front = 0;
+const stack = $('#stack');
+stack.innerHTML = C.workout.items.map((x, i) => P.exerciseCard(x, i, 'card')).join('');
+const paintStack = () => $$('.ex-card', stack).forEach((c, i) => { const k = (i - front + 4) % 4;
+  c.style.transform = `translate3d(0, ${k * 12}px, ${-k * 60}px) rotateX(${k * 4}deg)`; c.style.zIndex = 10 - k; c.style.opacity = k > 2 ? 0 : 1 - k * 0.22; c.inert = k !== 0; });
+paintStack();
+stack.addEventListener('click', e => { if (e.target.closest('.set')) return; const c = e.target.closest('.ex-card'); if (!c || +c.dataset.ex !== front) return;
+  front = (front + 1) % 4; paintStack(); const x = C.workout.items[front]; $('#exname').textContent = x.name; skel?.highlight(x.muscles); });
+P.wireSets(stack, { onAll: i => { toast(`${C.workout.items[i].name} done. Next card.`); setTimeout(() => { front = (i + 1) % 4; paintStack(); $('#exname').textContent = C.workout.items[front].name; skel?.highlight(C.workout.items[front].muscles); }, 500); } });
+
+/* ---- nutrition: macros as pillars (height = % of target, capped at 150%) ---- */
+let m3, b3;
+const MAC = C.food.macros.map(([nm, v, t]) => Math.min(150, Math.round(v / t * 100)));
+$('#legend').innerHTML = C.food.macros.map(([nm, v, t, u], i) => `<span><b class="num">${v}${u}</b>${nm} · ${MAC[i]}%</span>`).join('');
+
+/* ---- board: people as pillars; the dial runs Monday → today ---- */
+const ppl = C.board.rows, share = [0.4, 0.7, 1];
+const bvals = d => ppl.map(r => Math.round(r[2] * share[d - 1]));
+const blive = bvals(3);
+
+initNav({ onShow: async id => {
+  if (id === 'train' && !skel) skel = await skeletonHero($('#skel'), { bone: rgb(pal.bone), tint: rgb(pal.accent), rim: rgb('#8FA5E0'), highlight: C.workout.items[0].muscles, dist: 3.25, yaw: 35 });
+  if (id === 'food' && !m3) m3 = weekHero($('#macro3d'), { days: MAC.map(v => v * 0.66), colors: [pal.accent, '#8FA5E0', pal.warn, pal.good].map(rgb), color: rgb(pal.accent), today: rgb('#F3E3BE'), line: rgb(pal.surface2), rim: rgb(pal.accent), gap: 1.1, dist: 7.5, yaw: -20,
+    onDay: i => toast(`${C.food.macros[i][0]}: ${C.food.macros[i][1]} of ${C.food.macros[i][2]} ${C.food.macros[i][3]}`) });
+  if (id === 'board' && !b3) {
+    b3 = weekHero($('#board3d'), { days: blive, colors: ppl.map(r => rgb(r[3] ? pal.accent : '#5D6B93')), color: rgb('#5D6B93'), today: rgb('#F3E3BE'), line: rgb(pal.surface2), rim: rgb(pal.accent), gap: 0.9, dist: 10, yaw: -20,
+      onDay: i => { $('#bwho').textContent = `${ppl[i][1]}${ppl[i][3] ? ' (you)' : ''} · ${blive[i]} pts`; } });
+    $('#bscrub').addEventListener('input', e => { const d = +e.target.value; bvals(d).forEach((v, k) => blive[k] = v); $('#bday').textContent = `Up to ${['Monday', 'Tuesday', 'Wednesday'][d - 1]}`; b3.upto(6); });
+  }
+  initTilt();
+} });
+initTilt();
+</script>
+</body>
+</html>
