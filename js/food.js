@@ -8,6 +8,7 @@
 //  - Water taps, weigh-ins, and QK's weekly report (js/weekly.js).
 import * as NOCAL from './nocal.js';
 import * as N from './nutrition.js';
+import * as VB from './valuebar.js'; // shared value/target/bar component (16 Dec 2026)
 import { initSuppCheck, renderSuppCheck } from './suppcheck-ui.js'; // "Check what I take" (14 Dec 2026; js/suppcheck.js, evidence in docs/research/supplement-check-evidence-2026-12-14.md)
 import * as CP from './calpick.js';
 import { hindiToRoman } from './translit.js';
@@ -910,16 +911,20 @@ export function renderFood() {
     return `<div class="mbar"><div class="row"><span>${label}</span><span class="data">${fmt(v)}${goal ? ` / ${fmt(goal)}` : ''} ${unit}</span></div><i><b style="width:${pct}%"></b></i></div>`;
   };
   const left = t ? t.kcal - d.kcal : null;
-  const cell = (label, v, goal, unit) => `<div class="mbar mcell"><div class="row"><span>${label}</span><span class="data">${fmt(v)}${goal ? `/${fmt(goal)}` : ''}${unit}</span></div><i><b style="width:${goal ? Math.min(100, v / goal * 100) : 0}%"></b></i></div>`;
+  // One calorie summary, then four macro bars in a 2 × 2 grid that becomes full-width rows when space runs out
+  // (UX master brief 16 Dec 2026, P0 §4; js/valuebar.js). The old fifth "Calories" cell repeated the summary above.
+  const cell = (label, v, goal, unit) => VB.valueBar({ label, value: v, target: goal, unit: unit.trim(), fmt });
   const trainedToday = (ctx.S.sessions || []).some(s => dayKey(s.at) === dayKey(Date.now()));
   const glasses = F().water[dayKey(Date.now())] || 0, wGoal = waterGoal(+p.weightKg, trainedToday);
   $('#foodToday').innerHTML = viewDays < 0 ? futureSum(t) : `
-    <div class="food-sum">
-      <div><span class="eyebrow">${today ? tr('Eaten today') : `Eaten · ${esc(dayName(viewDays))}`}</span><div class="kbig num">${fmt(d.kcal)}<small> kcal</small></div>
-        ${d.items.length ? `<p class="muted small" style="margin:2px 0 0">${tr('Likely')} <span class="data">${fmt(d.low)}–${fmt(d.high)}</span> kcal</p>` : ''}</div>
-      ${t ? `<div class="left"><span class="eyebrow">${tr(left >= 0 ? 'Left' : 'Above')}</span><div class="num">${fmt(Math.abs(left))}</div></div>` : ''}
+    <div class="food-sum fs-grid">
+      <div class="fs-eat"><span class="eyebrow">${today ? tr('Eaten today') : `Eaten · ${esc(dayName(viewDays))}`}</span><div class="kbig num"><bdi>${fmt(d.kcal)}</bdi><small> kcal</small></div></div>
+      ${t ? `<div class="left fs-left"><span class="eyebrow">${tr(left >= 0 ? 'Left' : 'Above')}</span><div class="num"><bdi>${fmt(Math.abs(left))}</bdi></div></div>` : ''}
+      ${d.items.length ? `<p class="muted small fs-likely">${tr('Likely')} <span class="data">${fmt(d.low)}–${fmt(d.high)}</span> kcal</p>` : '<span class="fs-likely"></span>'}
+      ${t ? `<span class="muted small fs-of">${tr('of')} <bdi>${fmt(t.kcal)}</bdi> kcal</span>` : ''}
     </div>
-    <div class="macro-line" id="macroLine">${cell(tr('Calories'), d.kcal, t?.kcal, '')}${cell(tr('Protein'), d.protein, t?.protein, ' g')}${cell(tr('Carbs'), d.carbs, t?.carbs, ' g')}${cell(tr('Fat'), d.fat, t?.fat, ' g')}${cell(tr('Fibre'), fibre, fibreTarget(t ? t.kcal : 2000), ' g')}</div>
+
+    <div class="macro-line" id="macroLine">${cell(tr('Protein'), d.protein, t?.protein, ' g')}${cell(tr('Carbs'), d.carbs, t?.carbs, ' g')}${cell(tr('Fat'), d.fat, t?.fat, ' g')}${cell(tr('Fibre'), fibre, fibreTarget(t ? t.kcal : 2000), ' g')}</div>
     ${t && left < 0 ? `<p class="muted small" style="margin:4px 0 0">${fmt(-left)} kcal above ${today ? 'today\'s' : 'that day\'s'} target. That's fine: the weekly numbers count, not one day. Keep logging.</p>` : ''}
     ${today ? dayWhy(t) : viewDays > 0 && t?.day && (t.day.event || t.day.big) ? dayWhy(t) : ''}
     ${t?.held && t.held !== 'break' ? `<p class="muted small" id="heldWhy" style="margin:4px 0">${esc(t.heldWhy)}</p>` : ''}

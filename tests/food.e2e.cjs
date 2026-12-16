@@ -75,7 +75,9 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('#foodTargets summary');
   await p.fill('#tWeight', '80'); await p.dispatchEvent('#tWeight', 'change');
   await p.fill('#tAge', '30'); await p.dispatchEvent('#tAge', 'change');
-  check('targets shown (sign-up goal: build muscle → +10%; "lightly active" step band, 2026-11-28)', /\/ ?2,610/.test(await p.textContent("#foodToday")), await p.textContent('#tSummary'));
+  // 16 Dec 2026: the target is read from the calorie summary ("of 2,610 kcal"); the "Calories x/2,610" cell was removed
+  // as a duplicate (UX master brief P0 §4). Same number, same rule.
+  check('targets shown (sign-up goal: build muscle → +10%; "lightly active" step band, 2026-11-28)', /of\s?2,610/.test(await p.textContent("#foodToday")), await p.textContent('#tSummary'));
   check('calories card: "Left" shows the number once, without repeating the target under it', !/\//.test(await p.textContent('#foodToday .food-sum .left')), await p.textContent('#foodToday .food-sum .left'));
   { await p.fill('#tHeight', '160'); await p.dispatchEvent('#tHeight', 'change');
     check('height changed under Your targets changes the calories and Profile', !/\/ ?2,610/.test(await p.textContent("#foodToday")) && await p.inputValue('#pHeight') === '160', await p.textContent('#tSummary'));
@@ -584,7 +586,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.fill('#foodSearch', 'pulao'); await p.waitForTimeout(250);
   check('your recipe is in search', /Your recipe/.test(await p.textContent('#foodResults')));
   await p.fill('#foodSearch', ''); await p.click('#foodDayTitle');
-  check('calories, protein, carbs, fat and fibre on one line, nothing folded away', (await p.$$('#macroLine .mcell')).length === 5 && !(await p.$('#foodToday .sum-more')) && /Calories.*Protein.*Carbs.*Fat.*Fibre/s.test(await p.textContent('#macroLine')));
+  // Changed 16 Dec 2026 (UX master brief P0 §4, deliberate): the fifth "Calories" cell repeated the calorie summary and
+  // overflowed its fifth of the card at 320–430 px (tests/nutrition-overlap.cjs). Calories now appear once, in the
+  // summary with eaten, target and left/above; protein, carbs, fat and fibre are four labelled bars, nothing folded.
+  check('one calorie summary, then protein, carbs, fat and fibre as four bars, nothing folded away', (await p.$$('#macroLine .vt')).length === 4 && !(await p.$('#foodToday .sum-more')) && /Protein.*Carbs.*Fat.*Fibre/s.test(await p.textContent('#macroLine')) && !/Calories/.test(await p.textContent('#macroLine')) && /of\s+[\d,]+\s*kcal/.test(await p.textContent('#foodToday .food-sum')));
   check('no nutrient picker on the Nutrition screen', !(await p.$('#foodToday [data-nutrient]')));
   if (await p.$('#foodPlan [data-plan=grocery]')) {
     await p.click('#foodPlan [data-plan=grocery]');

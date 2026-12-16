@@ -1,0 +1,20 @@
+// Shared value/target/bar component (js/valuebar.js), UX master brief 16 Dec 2026 P0 §3–4. Run: node tests/valuebar.test.mjs
+import { fillPct, standing, valueBar } from '../js/valuebar.js';
+let pass = 0, fail = 0; const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
+ok('fill caps at 100% above target (2,580 of 2,400)', fillPct(2580, 2400) === 100);
+ok('fill 2/3 of target', fillPct(2, 3) === 66.7);
+for (const t of [0, null, undefined, NaN, -5, 'x']) ok(`no fill for missing/zero/invalid target ${String(t)}`, fillPct(100, t) === 0);
+ok('zero intake: no fill, not negative', fillPct(0, 2400) === 0 && fillPct(-10, 2400) === 0);
+ok('decimal target', fillPct(1.5, 3) === 50);
+ok('above: 180 kcal above, never negative left', JSON.stringify(standing(2580, 2400)) === '{"state":"above","diff":180}');
+ok('under: 620 left', JSON.stringify(standing(1780, 2400)) === '{"state":"under","diff":620}');
+ok('rounds to met when the shown value equals the target', standing(2400.3, 2400).state === 'met');
+ok('no target: state none', standing(50, 0).state === 'none');
+const h = valueBar({ label: 'Protein', value: 185, target: 160, unit: 'g' });
+ok('value and target are isolated (<bdi>) and only break after the slash (<wbr>)', /<bdi>185<\/bdi><span class="vt-of">\/<wbr><bdi>160<\/bdi> g/.test(h), h);
+ok('screen readers hear one sentence with "above"', /aria-label="Protein: 185 g of 160 g, 25 above"/.test(h), h);
+ok('fill capped in the markup', /width:100%/.test(h));
+ok('large numbers comma-grouped', /<bdi>12,345<\/bdi>/.test(valueBar({ label: 'x', value: 12345, target: 2400 })));
+ok('missing target: value only, no slash, no fill', !/vt-of/.test(valueBar({ label: 'Fibre', value: 8, target: null, unit: 'g' })) && /width:0%/.test(valueBar({ label: 'Fibre', value: 8, target: null, unit: 'g' })));
+ok('labels are escaped', /&lt;b&gt;/.test(valueBar({ label: '<b>', value: 1, target: 2 })));
+console.log(fail ? `valuebar: ${fail} of ${pass + fail} FAILED` : `valuebar: all ${pass} pass`); process.exit(fail ? 1 : 0);
