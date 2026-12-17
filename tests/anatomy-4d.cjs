@@ -84,7 +84,7 @@ const overlayInk = `(sel) => { const g = document.querySelector(sel); if (!g) re
     await p.click('#viewer [data-act="measure"]');
     // Rehab default state: same viewer, the check's own number; nothing drawn until asked.
     const rehab = await p.evaluate(async c0 => { const U = await import('/js/move-ui.js'), K = await import('/js/skeleton3d.js'), sk = await K.loadSkeleton(), root = document.createElement('div'); document.body.appendChild(root);
-      const v = U.mountViewer(root, window.__mv.frames, { skeleton: sk, reduceMotion: true, inspect: U.romInspect('kneeFlexion', { value: 112, side: 'L' }), muscleLayer: 'combined', loadMuscles: () => Promise.reject(new Error('missing')) });
+      const v = U.mountViewer(root, window.__mv.frames, { skeleton: sk, reduceMotion: true, inspect: U.romInspect('kneeFlexion', { value: 112, side: 'L', units: 'deg', method: 'camera', level: 'good' }, { frames: window.__mv.frames }), /* 18 Dec 2026: §6 checks the record is a good camera measurement in degrees before drawing */ muscleLayer: 'combined', loadMuscles: () => Promise.reject(new Error('missing')) });
       await v.muscles.ready; v.draw(); const c = eval(c0)(`#${root.id = 'rehabRoot'} .mv-canvas3d`);
       const out = { c, arc: !!root.querySelector('.mv-arc'), on: v.measure.on, label: v.measure.label, failed: v.muscles.failed, layer: v.muscles.layer, note: root.querySelector('.mv-muscles').textContent };
       v.destroy(); out.cleared = root.innerHTML === '' && !root.classList.contains('mv-viewer'); root.remove(); return out; }, CENSUS);

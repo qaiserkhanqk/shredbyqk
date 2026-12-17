@@ -125,7 +125,9 @@ export function presenceGate(env, { dwellMs = PRESENT_DWELL_MS } = {}) {
   };
   return {
     offer(key, onSeen) { if (pending?.key === key) { pending.onSeen = onSeen; if (timer == null) arm(); return; } pending = { key, onSeen }; arm(); },
-    nudge: arm,
+    // 18 Dec 2026: a nudge (tab tap, app back in front) while the dwell is already running keeps it running; restarting
+    // it on every nudge could postpone a seen celebration indefinitely.
+    nudge() { if (timer != null && pending && env.visible() && env.shown()) return; arm(); },
     announced(key) { if (pending?.key === key && env.visible() && env.shown()) fire(); },
     drop(key) { if (key == null || pending?.key === key) { pending = null; stop(); } },
     get pending() { return pending?.key ?? null; },
