@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151A21">
+<title>Shred · 3D science designs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link id="fonts" rel="stylesheet" href="">
+<link rel="stylesheet" href="proto.css">
+<style>
+  /* Five "3D + science" options on one page (17 Dec 2026). Same content and screens; the look, fonts and 3D change with ?o=. */
+  :root { --r-lg: 14px; --r-md: 10px; }
+  body { background: radial-gradient(70% 40% at 85% -5%, color-mix(in srgb, var(--glow) 18%, transparent), transparent 70%),
+    radial-gradient(60% 40% at 0% 110%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%), linear-gradient(var(--bg), var(--bg2)); background-attachment: fixed; }
+  .eyebrow { font-family: var(--f-data); letter-spacing: .08em; font-weight: 500; }
+  h1 { font-weight: 500; letter-spacing: -.02em; }
+  .card { background: color-mix(in srgb, var(--surface) 84%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .tag { font: 500 .68rem var(--f-data); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); color: var(--text2); white-space: nowrap; }
+  .num, .kcal, .readout b, .metric b { font-family: var(--f-data); }
+  .pills { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; margin-inline: -2px; }
+  .pills a { flex: none; font: 500 .78rem var(--f-body); padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--text2); text-decoration: none; min-height: 34px; display: inline-flex; align-items: center; }
+  .pills a[aria-current] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .hero { padding: 0; overflow: hidden; position: relative; } .hero canvas { height: 330px; cursor: grab; touch-action: pan-y; }
+  .hero .readout { padding: 4px 16px 16px; }
+  .readout b { display: block; font-weight: 500; font-size: 2.3rem; line-height: 1; margin-top: 6px; letter-spacing: -.03em; } .readout .unit { font-size: 1rem; color: var(--muted); }
+  .anno { position: absolute; font: 500 .7rem var(--f-data); color: var(--text2); padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, var(--bg) 72%, transparent); border: 1px solid var(--line); pointer-events: none; }
+  .anno b { color: var(--accent); font-weight: 600; }
+  .ctl { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  .ctl input[type=range] { flex: 1; min-width: 160px; accent-color: var(--accent); height: 44px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .metric { cursor: pointer; } .metric b { display: block; font-weight: 500; font-size: 1.5rem; margin-top: 6px; } .metric .d { font: 500 .72rem var(--f-data); color: var(--good); }
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; font-family: var(--f-data); }
+  .wd { display: grid; justify-items: center; gap: 2px; padding: 8px 0; border-radius: 8px; background: color-mix(in srgb, var(--surface2) 70%, transparent); }
+  .wd.today { outline: 1.5px solid var(--accent); } .wd.done b { color: var(--good); }
+  .stage3d { padding: 0; overflow: hidden; position: relative; } .stage3d canvas { height: 300px; }
+  .ex-n { font-family: var(--f-data); color: var(--muted); width: 24px; }
+  .sets { display: flex; gap: 6px; } .set { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--line); transition: transform .3s var(--spring), background .2s; } .set.done { background: var(--accent); border-color: var(--accent); }
+  .vol { font: 500 .72rem var(--f-data); color: var(--muted); }
+  .macro { display: grid; gap: 5px; margin-top: 10px; } .macro .bar { height: 6px; border-radius: 3px; }
+  .rank .rk { font-family: var(--f-data); width: 26px; color: var(--muted); } .rank.me { background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 8px; padding-inline: 8px; }
+  .hbar { display: grid; grid-template-columns: 96px 1fr 44px; gap: 8px; align-items: center; font-size: .8rem; margin-top: 8px; }
+  .hbar .bar { height: 10px; border-radius: 3px; } .hbar span:last-child { font-family: var(--f-data); text-align: right; color: var(--text2); }
+  .kcal { font-weight: 500; font-size: 2.5rem; line-height: 1; letter-spacing: -.03em; }
+  .day { min-height: 168px; } .day.today { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); } .day.done .tag { color: var(--good); }
+  .clabels { position: absolute; left: 0; right: 0; bottom: 12px; height: 16px; pointer-events: none; font: 500 .66rem var(--f-data); color: var(--text2); }
+  .clabels span { position: absolute; transform: translateX(-50%); white-space: nowrap; } .clabels span.me { color: var(--accent); font-weight: 600; }
+  .flat { display: none; } .no3d .flat { display: grid; gap: 6px; padding: 16px; }
+  .flat .li { padding: 8px 0; }
+  /* --- 1 Helix Lab: lab notebook, measurement grid, bracketed specimen panels --- */
+  [data-o=helix] body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .5; background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size: 24px 24px; }
+  [data-o=helix] .spec { position: relative; } [data-o=helix] .spec::before, [data-o=helix] .spec::after { content: ""; position: absolute; width: 14px; height: 14px; border: 1.5px solid var(--accent); opacity: .7; z-index: 1; }
+  [data-o=helix] .spec::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; border-radius: 6px 0 0 0; } [data-o=helix] .spec::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; border-radius: 0 0 6px 0; }
+  /* --- 2 Anatomy Atlas: museum plates, serif titles, hairline rules --- */
+  [data-o=anatomy] h1, [data-o=anatomy] h2, [data-o=anatomy] .kcal, [data-o=anatomy] .readout b { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; letter-spacing: 0; }
+  [data-o=anatomy] h1 { font-size: 2.1rem; } [data-o=anatomy] .readout b { font-size: 2.8rem; } [data-o=anatomy] .kcal { font-size: 3rem; }
+  [data-o=anatomy] .card { border-radius: 4px; box-shadow: none; } [data-o=anatomy] .eyebrow { letter-spacing: .16em; }
+  [data-o=anatomy] .spec { border-top: 1px solid var(--bone); }
+  /* --- 3 Cell Studio: soft round cells, amber nucleus glow --- */
+  [data-o=cell] .card { border-radius: 26px; } [data-o=cell] .btn, [data-o=cell] .tag { border-radius: 999px; }
+  [data-o=cell] .spec { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent), 0 18px 40px -18px color-mix(in srgb, var(--accent) 35%, transparent); }
+  /* --- 4 Orbital Observatory: star field, brass hairlines --- */
+  [data-o=orbit] body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .55; background-image: radial-gradient(1px 1px at 20% 30%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 70% 12%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 85% 60%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 40% 80%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 10% 70%, #fff 50%, transparent 51%); background-size: 260px 260px; }
+  [data-o=orbit] h1, [data-o=orbit] h2 { font-family: "Archivo", sans-serif; font-weight: 600; letter-spacing: -.01em; }
+  [data-o=orbit] .spec { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  /* --- 5 Data Terrain: light lab, crisp white panels --- */
+  [data-o=terrain] .card { background: var(--surface); box-shadow: 0 1px 2px rgba(30,35,33,.06), 0 8px 24px -12px rgba(30,35,33,.18); }
+  [data-o=terrain] .spec { border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
+  @media (max-width: 340px) { .hero canvas { height: 270px; } .readout b { font-size: 1.9rem; } .hbar { grid-template-columns: 80px 1fr 40px; } .kcal { font-size: 2.1rem; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="proto-bar"><a href="index.html">‹ All designs</a><span id="optName">3D science</span><button type="button" id="motion">Motion: full</button></div>
+  <nav class="pills" id="pills" aria-label="Design options"></nav>
+
+  <section class="screen" id="home">
+    <div class="top"><div><p class="eyebrow">WED 16 DEC · 07:42</p><h1 style="margin-top:6px">Morning, Usman.</h1></div><span class="avatar">U</span></div>
+    <div class="card spec hero">
+      <canvas class="stage" id="hero"></canvas>
+      <span class="anno" style="left:12px;top:12px" id="heroTag"></span>
+      <div class="flat" id="flat"></div>
+      <div class="readout" aria-live="polite"><p class="eyebrow" id="rLabel"></p><b id="rVal"></b><p class="t2 small" id="rNote" style="margin-top:8px"></p>
+        <div class="ctl" id="ctl"></div><p class="muted tiny" id="hint" style="margin-top:10px"></p></div>
+    </div>
+    <p class="muted tiny" id="disclaim"></p>
+    <div class="grid2">
+      <div class="card metric" data-tilt data-m="1" role="button" tabindex="0" aria-label="Readiness 72, open details"><span class="eyebrow">READINESS</span><b>72<span class="unit muted" style="font-size:.8rem">/100</span></b><span class="d">Sleep and HRV near normal</span></div>
+      <div class="card metric" data-tilt data-m="2" role="button" tabindex="0" aria-label="Progress 75, open details"><span class="eyebrow">PROGRESS · 7D</span><b>75<span class="unit muted" style="font-size:.8rem">/100</span></b><span class="d">3 of 4 areas on track</span></div>
+    </div>
+    <div class="card" data-tilt="4"><div class="row between"><p class="eyebrow">TODAY</p><span class="tag">GAINS ENGINE · M3 W3</span></div>
+      <h2 style="margin-top:8px">Day C · Squat · bench · hinge</h2><p class="muted small" style="margin-top:4px">4 exercises · 11 sets · about 52 min · 4,530 kg planned</p>
+      <button type="button" class="btn main full" style="margin-top:14px" data-go="train">Start session</button></div>
+    <div class="card row" data-tilt="3"><span class="tag" style="color:var(--good)">+1</span><p class="small grow">Win logged · Your sleep was as regular as your usual nights</p></div>
+    <button type="button" class="card row between press" data-go="board" style="text-align:left"><span><span class="eyebrow">CONSISTENCY</span><b style="display:block;margin-top:4px;font-family:var(--f-data)">64 points · 4th of 7</b></span><span class="muted">›</span></button>
+  </section>
+
+  <section class="screen" id="train">
+    <div><p class="eyebrow">GAINS ENGINE · MONTH 3 WEEK 3</p><h1 style="margin-top:6px" id="dayTitle">Wed · Day C</h1><p class="muted small" style="margin-top:4px">Swipe the cards or tap a day.</p></div>
+    <div id="week"></div>
+    <div id="deck"></div>
+    <div class="card spec stage3d"><canvas class="stage" id="t3d"></canvas><span class="anno" style="left:12px;top:12px" id="tTag"></span>
+      <span class="anno" style="right:12px;top:12px" id="tHint"></span><div class="clabels" id="tL"></div><p class="fallback muted small" style="padding:18px">3D needs a newer phone.</p></div>
+    <div class="card" id="exlist"></div>
+    <div class="card row between"><span class="eyebrow">SESSION VOLUME</span><span class="num" id="volDone">0 / 4,530 kg</span></div>
+  </section>
+
+  <section class="screen" id="food">
+    <div><p class="eyebrow">NUTRITION · TODAY</p><h1 style="margin-top:6px">What did you eat?</h1></div>
+    <div class="card spec">
+      <div class="row between"><p class="eyebrow">ENERGY IN</p><span class="tag">likely 2,350–3,060</span></div>
+      <div class="row" style="margin-top:10px;align-items:baseline;gap:8px"><span class="kcal">2,705</span><span class="muted num small">/ 2,670 kcal</span></div>
+      <p class="muted small" style="margin-top:8px">35 kcal above target. The weekly average counts, not one day.</p>
+    </div>
+    <div class="card spec stage3d"><canvas class="stage" id="f3d" aria-label="Your four macros as 3D columns, as a share of target. Drag to turn, tap a column to open it."></canvas>
+      <span class="anno" style="left:12px;top:12px">% OF TARGET<br><b>tap a column</b></span><div class="clabels" id="fL"></div><p class="fallback muted small" style="padding:18px">3D needs a newer phone.</p></div>
+    <div class="card" id="macros"></div>
+    <div class="row" style="gap:10px"><button type="button" class="btn main grow">+ Log food</button><button type="button" class="btn ghost">Scan barcode</button></div>
+    <div class="card" id="meals"></div>
+    <div class="card row between"><span class="eyebrow">WATER</span><span class="num" id="water">1.25 / 2.75 L</span></div>
+    <div class="card"><p class="eyebrow">QUICK ADD</p><div id="quick" style="margin-top:10px"></div></div>
+  </section>
+
+  <section class="screen" id="board">
+    <button type="button" class="back" data-go="home">‹ Home</button>
+    <div><p class="eyebrow">THIS WEEK · SAMPLE NAMES</p><h1 style="margin-top:6px">Consistency</h1><p class="muted small" style="margin-top:6px">Points for showing up for your own plan. Not a measure of health.</p></div>
+    <div class="card spec stage3d"><canvas class="stage" id="b3d" aria-label="Your group's points as 3D columns. Drag to turn, tap a column to open that person."></canvas>
+      <span class="anno" style="left:12px;top:12px">YOU · <b>64 pts · 4th</b></span><div class="clabels" id="bL"></div><p class="fallback muted small" style="padding:18px">3D needs a newer phone.</p></div>
+    <div class="card" id="ranks"></div>
+    <div class="card"><p class="eyebrow">YOUR 64 POINTS</p><div id="cats"></div></div>
+    <div class="card"><p class="eyebrow">STILL AVAILABLE THIS WEEK</p><div id="earn" style="margin-top:6px"></div></div>
+  </section>
+</div>
+<div id="tabs"></div>
+<script type="module">
+import { PALETTES } from './palettes.js';
+import { C } from './content.js';
+import { $, $$, applyPalette, initMotionSwitch, initNav, initTilt, TABS, toast, esc, openSheet, wireExpand, haptic, pullToRefresh, sparkline } from './ui.js';
+import * as P from './parts.js';
+import { helixHero, weekHero, rgb } from './heroes.js';
+import { mannequinHero, networkHero, orbitSysHero, terrainHero } from './sci-heroes.js';
+
+/* ---------- the five options ---------- */
+const OPTS = {
+  helix:   { n: '1', name: 'Helix Lab', pal: 'science', fonts: 'IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500', head: '"IBM Plex Sans"', body: '"IBM Plex Sans"', data: '"IBM Plex Mono", ui-monospace, monospace', train: 'body', blurb: 'A 3D helix of your seven measures. Flick it; it snaps to one.' },
+  anatomy: { n: '2', name: 'Anatomy Atlas', pal: 'anatomy', fonts: 'Instrument+Serif&family=Figtree:wght@400;500;600', head: '"Instrument Serif"', body: 'Figtree', data: 'Figtree', train: 'week', blurb: 'A 3D figure you turn and zoom. Today’s muscles glow; tap a region.' },
+  cell:    { n: '3', name: 'Cell Studio', pal: 'cell', fonts: 'Space+Grotesk:wght@400;500;600', head: '"Space Grotesk"', body: '"Space Grotesk"', data: '"Space Grotesk"', train: 'body', blurb: 'Your habits as a 3D molecule. Each cell grows as it gets on track.' },
+  orbit:   { n: '4', name: 'Orbital Observatory', pal: 'space', fonts: 'Archivo:wght@500;600&family=Figtree:wght@400;500;600', head: 'Archivo', body: 'Figtree', data: 'Figtree', train: 'week', blurb: 'You at the centre, measures in orbit. Drag the dial through 12 weeks.' },
+  terrain: { n: '5', name: 'Data Terrain', pal: 'wellness', fonts: 'Inter:wght@400;500;600', head: 'Inter', body: 'Inter', data: 'Inter', train: 'body', blurb: '12 weeks of training as a 3D landscape. Tilt, pinch, tap a day.' },
+};
+const key = OPTS[new URLSearchParams(location.search).get('o')] ? new URLSearchParams(location.search).get('o') : 'helix';
+const O = OPTS[key], pal = PALETTES[O.pal];
+document.documentElement.dataset.o = key; applyPalette(pal);
+$('#fonts').href = `https://fonts.googleapis.com/css2?family=${O.fonts}&display=swap`;
+const rs = document.documentElement.style;
+rs.setProperty('--f-head', `${O.head}, system-ui, sans-serif`); rs.setProperty('--f-body', `${O.body}, system-ui, sans-serif`); rs.setProperty('--f-data', O.data.includes(',') ? O.data : `${O.data}, system-ui, sans-serif`);
+document.title = `Shred · ${O.n} ${O.name}`; $('#optName').textContent = `${O.n} · ${O.name}`;
+$('#pills').innerHTML = Object.entries(OPTS).map(([k, o]) => `<a href="?o=${k}" ${k === key ? 'aria-current="page"' : ''}>${o.n} ${o.name}</a>`).join('');
+$('#pills a[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+
+/* ---------- shared content ---------- */
+$('#tabs').outerHTML = TABS; initMotionSwitch($('#motion'));
+$('#week').innerHTML = P.weekStrip(); $('#deck').innerHTML = P.dayDeck(); $('#exlist').innerHTML = P.exerciseList(); $('#macros').innerHTML = `<p class="eyebrow">MACROS</p>${P.macroRows()}`;
+$('#meals').innerHTML = P.meals(); $('#quick').innerHTML = P.quickAdds(); $('#ranks').innerHTML = `<p class="eyebrow">THIS WEEK</p>${P.boardRows()}`; $('#earn').innerHTML = P.earnMore();
+$('#cats').innerHTML = C.board.cats.map(([n, v, t]) => `<div class="hbar"><span class="t2">${n}</span><div class="bar"><i style="transform:scaleX(${v / t})"></i></div><span>${v}/${t}</span></div>`).join('');
+$$('.ex').forEach(r => { const x = C.workout.items[+r.dataset.ex]; r.querySelector('.muted').insertAdjacentHTML('afterend', `<p class="vol">volume ${(x.sets * +x.reps * x.kg).toLocaleString('en-GB')} kg</p>`); });
+$$('.quick').forEach(b => b.onclick = () => { b.classList.toggle('on'); haptic('select'); });
+
+const MEAS = [
+  ['Fitness Age', '29', ' yrs', 'Five years under your real age (34), from your fitness tests.'],
+  ['Readiness', '72', '/100', 'Sleep and HRV close to your normal. Ready to train.'],
+  ['Progress · 7 days', '75', '/100', '3 of 4 areas on track this week.'],
+  ['Protein', '132', ' g', '96% of your 138 g target today.'],
+  ['Sleep regularity', 'usual', '', 'As regular as your usual nights.'],
+  ['Training', '1', ' of 3', 'Sessions done this week. Day C today.'],
+  ['Consistency', '64', ' pts', '4th of 7 in your group this week.'],
+];
+const openM = k => openSheet(P.measureSheet(MEAS[k]), { label: MEAS[k][0] });
+const read = (l, v, u, n) => { $('#rLabel').textContent = l.toUpperCase(); $('#rVal').innerHTML = `${esc(v)}<span class="unit">${esc(u)}</span>`; $('#rNote').textContent = n; };
+const showM = i => read(...MEAS[i]);
+$$('.metric[data-m]').forEach(c => { c.onclick = () => openM(+c.dataset.m); c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openM(+c.dataset.m); } }; });
+// Flat version of the hero for phones without 3D: the same seven numbers as a list.
+$('#flat').innerHTML = MEAS.map(([l, v, u], i) => `<button type="button" class="li row between" data-fm="${i}" style="text-align:left"><span class="small t2">${esc(l)}</span><b class="num">${esc(v)}<span class="muted">${esc(u)}</span></b></button>`).join('');
+$$('#flat [data-fm]').forEach(b => b.onclick = () => openM(+b.dataset.fm));
+
+/* ---------- muscles: the app's skeleton segment names → the figure's regions ---------- */
+const REGION_OF = { femurL: 'quads', femurR: 'quads', pelvis: 'glutes', torso: 'chest', humerusL: 'arms', humerusR: 'arms', lumbar: 'core' };
+const regionsFor = ms => [...new Set(ms.map(m => REGION_OF[m]).filter(Boolean))];
+const loadOf = r => Math.round(C.workout.items.filter(x => regionsFor(x.muscles).includes(r)).reduce((a, x) => a + x.sets * +x.reps * x.kg, 0));
+const REG_TEXT = { quads: 'Quads', glutes: 'Glutes', chest: 'Chest and upper back', arms: 'Arms and shoulders', core: 'Lower back and core', calves: 'Calves', head: 'Head and neck' };
+const REC = { quads: 'Mostly recovered from Monday', glutes: 'Mostly recovered from Monday', chest: 'Fresh', arms: 'Fresh', core: 'Fresh', calves: 'Fresh', head: '—' };
+const regionSheet = r => { const kg = loadOf(r), ex = C.workout.items.filter(x => regionsFor(x.muscles).includes(r)).map(x => x.name);
+  return `<p class="eyebrow">${esc(REG_TEXT[r].toUpperCase())}</p><p class="kcal" style="margin-top:8px">${kg ? kg.toLocaleString('en-GB') : '0'}<span class="muted" style="font-size:1rem"> kg today</span></p>
+    <p class="t2 small" style="margin-top:8px">${ex.length ? `From ${esc(ex.join(', '))}. Load = weight × reps planned.` : 'Not trained in today’s session.'}</p>
+    ${sparkline([r === 'quads' || r === 'glutes' ? 2600 : r === 'chest' || r === 'arms' ? 1420 : 900, 0, kg], { unit: ' kg', labels: ['Mon', 'today'] })}
+    <p class="small t2" style="margin-top:8px">Recovery: ${esc(REC[r])}.</p><p class="muted tiny" style="margin-top:6px">Monday\u2019s load and the recovery note are sample data for this prototype.</p>`; };
+
+/* ---------- sample histories (labelled as sample in the UI) ---------- */
+const NOW = [0.85, 0.72, 0.75, 0.96, 0.8, 0.33, 0.64]; // how on track each measure is this week (0..1)
+const hist = w => NOW.map((v, k) => Math.max(0.12, Math.min(1, v - (11 - w) * [0.025, 0.01, 0.03, 0.02, 0.015, -0.01, 0.02][k] + Math.sin(w * 1.7 + k) * 0.04)));
+const TER = { load: [], rec: [] };
+for (let w = 0; w < 12; w++) { TER.load.push([]); TER.rec.push([]); for (let d = 0; d < 7; d++) {
+  const train = [0, 2, 4].includes(d) && !(w === 11 && d === 4);
+  TER.load[w].push(train ? Math.round(3000 + w * 120 + ((w * 7 + d) * 37) % 380) : 0);
+  TER.rec[w].push(train ? 0.45 + ((w * 13 + d * 29) % 40) / 100 : 0.75 + ((w * 5 + d * 11) % 20) / 100);
+} }
+TER.load[11][0] = 4120; TER.load[11][2] = 4530;
+const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/* ---------- Home hero, per option ---------- */
+const cv = $('#hero'); let hero = null;
+const tag = (t, hint, dis) => { $('#heroTag').innerHTML = t; $('#hint').textContent = hint; $('#disclaim').textContent = dis; };
+if (key === 'helix') {
+  cv.setAttribute('aria-label', 'Your seven measures as a 3D helix. Drag or flick to turn, up and down arrows to step, Enter to open a measure.');
+  hero = helixHero(cv, { a: rgb(pal.accent), b: rgb(pal.glow), rung: rgb('#8A97AA'), glow: rgb('#F2F5FA'), rim: rgb(pal.accent), onPick: showM, onOpen: openM });
+  showM(0); tag('7 MEASURES<br><b>flick to turn</b>', 'Flick to turn · tap a rung to open it · pull down to refresh', 'A picture of your app numbers, not genetic data.');
+} else if (key === 'anatomy') {
+  cv.setAttribute('aria-label', 'A stylised 3D figure. Drag to turn, pinch to zoom, tap a body region. Enter steps through regions.');
+  hero = mannequinHero(cv, { body: rgb('#5E6E69'), hot: rgb(pal.accent), glow: rgb(pal.bone), rim: rgb(pal.accent), highlight: ['quads', 'glutes', 'chest'],
+    onRegion: r => { read(REG_TEXT[r], loadOf(r) ? loadOf(r).toLocaleString('en-GB') : '0', ' kg today', `Recovery: ${REC[r]}. Tap again for the week.`); if (hero?._last === r) openSheet(regionSheet(r), { label: REG_TEXT[r] }); if (hero) hero._last = r; } });
+  read('Today’s targets', 'Quads · glutes · chest', '', 'Lit up on the figure. Tap a region to see its load and recovery.');
+  $('#ctl').innerHTML = '<button type="button" class="btn ghost" id="zo" aria-label="Zoom out">−</button><button type="button" class="btn ghost" id="zi" aria-label="Zoom in">+</button><button type="button" class="btn ghost" id="rg">Open quads</button>';
+  $('#zi').onclick = () => hero?.zoom(1.2); $('#zo').onclick = () => hero?.zoom(1 / 1.2); $('#rg').onclick = () => openSheet(regionSheet('quads'), { label: 'Quads' });
+  tag('TODAY’S MUSCLES<br><b>quads · glutes · chest</b>', 'Drag to turn · pinch to zoom · tap a region', 'A stylised figure, not a medical model.');
+} else if (key === 'cell') {
+  const NODES = [['Sleep', 0.8, 'usual', '', 'As regular as your usual nights.'], ['Protein', 0.96, '132', ' g', '96% of 138 g today.'], ['Steps', 0.45, '4,480', '', 'About half your daily goal so far.'],
+    ['Training', 0.33, '1', ' of 3', 'Sessions this week. Day C today.'], ['Water', 0.45, '1.25', ' L', 'Of 2.75 L today.'], ['Stress', 0.6, 'medium', '', 'From your morning check-in.'], ['Recovery', 0.72, '72', '/100', 'Sleep and HRV close to normal.']];
+  const nodes = NODES.map(([l, v]) => ({ l, v }));
+  hero = networkHero(cv, { nodes, links: [[0, 6], [0, 5], [1, 3], [3, 6], [2, 3], [4, 6], [5, 6], [2, 5], [1, 6], [4, 1]], a: rgb(pal.accent), b: rgb(pal.glow), bond: rgb('#4E6159'), glow: rgb('#F4F7F5'), rim: rgb(pal.accent),
+    onPick: i => { const [l, v, val, u, n] = NODES[i]; read(l, val, u, `${n} ${Math.round(nodes[i].v * 100)}% on track.`); } });
+  cv.setAttribute('aria-label', 'Your seven habits as a 3D molecule; bigger cells are more on track. Drag to turn, tap a cell. Enter steps through cells.');
+  read('7 habits', `${nodes.filter(x => x.v >= 0.7).length} of 7`, ' on track', 'Bigger cells are more on track. Amber cells need attention.');
+  let water = 1.25;
+  $('#ctl').innerHTML = '<button type="button" class="btn main" id="addW">+ Glass of water</button>';
+  $('#addW').onclick = () => { water = Math.min(2.75, water + 0.25); nodes[4].v = water / 2.75; hero?.setValue(4, nodes[4].v); haptic('success'); NODES[4][2] = water.toFixed(2);
+    read('Water', water.toFixed(2), ' L', `Of 2.75 L today. ${Math.round(nodes[4].v * 100)}% on track.`); $('#water').textContent = `${water.toFixed(2)} / 2.75 L`; };
+  tag('YOUR HABITS<br><b>amber = needs attention</b>', 'Drag to turn · tap a cell · pull down to refresh', 'Cells show your app habits, not biology.');
+  hero && (hero._pulseTraining = () => hero.pulse(3));
+} else if (key === 'orbit') {
+  cv.setAttribute('aria-label', 'You at the centre, your seven measures as planets. Closer orbit means more on track. Drag to turn, tap a planet, use the dial to go back in time.');
+  hero = orbitSysHero(cv, { onTrack: NOW, colors: [rgb(pal.accent), rgb('#8FA5E0'), rgb(pal.good), rgb('#E9E2D3')], sun: rgb('#F3E3C0'), ring: rgb('#5D6B93'), glow: rgb('#FFF4DA'), rim: rgb(pal.accent),
+    onPick: showM });
+  showM(0);
+  $('#ctl').innerHTML = `<label class="tiny muted" for="dial" style="width:100%">TIME DIAL · <span id="dialL" style="color:var(--accent);font-weight:600">This week</span></label><input type="range" id="dial" min="0" max="11" value="11" step="1" aria-describedby="dialL"><button type="button" class="btn ghost" id="openP">Trend</button>`;
+  $('#dial').oninput = e => { const w = +e.target.value; hero?.set(hist(w)); $('#dialL').textContent = w === 11 ? 'This week' : `${11 - w} week${11 - w > 1 ? 's' : ''} ago (sample)`; haptic('select'); };
+  $('#openP').onclick = () => openM(+($('#rLabel').dataset.i ?? 0));
+  tag('YOU · 7 MEASURES<br><b>closer = more on track</b>', 'Drag to turn · tap a planet · drag the dial through 12 weeks', 'Past weeks on the dial are sample data in this prototype.');
+} else {
+  cv.setAttribute('aria-label', '12 weeks by 7 days as a 3D landscape. Height is training load, colour is recovery. Drag to tilt, pinch to zoom, tap a day.');
+  hero = terrainHero(cv, { load: TER.load, recovery: TER.rec, low: rgb('#C9A26B'), high: rgb(pal.accent), plate: rgb('#E2DDD4'), glow: rgb('#1E2321'), rim: rgb('#FFFFFF'),
+    onPick: (w, d) => { const kg = TER.load[w][d]; read(`${DAY[d]} · ${w === 11 ? 'this week' : `${11 - w} wk ago`}`, kg ? kg.toLocaleString('en-GB') : 'Rest', kg ? ' kg' : '', `Recovery ${Math.round(TER.rec[w][d] * 100)}%. ${w === 11 && d === 2 ? 'Today, planned.' : 'Sample history.'}`); } });
+  read('12 weeks of training', '3 days', ' a week', 'Taller = more load. Teal = well recovered, sand = less recovered.');
+  $('#ctl').innerHTML = '<button type="button" class="btn ghost" id="zo" aria-label="Zoom out">−</button><button type="button" class="btn ghost" id="zi" aria-label="Zoom in">+</button><button type="button" class="btn ghost" id="td">Today</button>';
+  $('#zi').onclick = () => hero?.zoom(1.2); $('#zo').onclick = () => hero?.zoom(1 / 1.2); $('#td').onclick = () => { hero?.select(11, 2); read('Wed · today', '4,530', ' kg planned', 'Day C. Recovery 72%.'); };
+  tag('LOAD × RECOVERY<br><b>12 weeks · sample</b>', 'Drag to tilt · pinch to zoom · tap a day', 'Weeks before this one are sample data in this prototype.');
+}
+// Remember which measure is shown, for the Orbital "Trend" button.
+new MutationObserver(() => { const i = MEAS.findIndex(m => m[0].toUpperCase() === $('#rLabel').textContent); if (i >= 0) $('#rLabel').dataset.i = i; }).observe($('#rLabel'), { childList: true, characterData: true, subtree: true });
+if (!hero) document.documentElement.classList.add('no3d');
+pullToRefresh($('#home'), async () => { await hero?.rebuild?.(); toast('Measures up to date.'); });
+
+/* Names under 3D columns: place each label where its column lands on screen (fov 30°, columns spaced by gap at camera distance dist). */
+const colLabels = (el, canvas, names, gap, dist, me = -1) => { if (!el || !canvas.clientHeight) return;
+  const hw = dist * Math.tan(15 * Math.PI / 180) * canvas.clientWidth / canvas.clientHeight;
+  el.innerHTML = names.map((t, i) => `<span class="${i === me ? 'me' : ''}" style="left:${50 + (i - (names.length - 1) / 2) * gap / (2 * hw) * 100}%">${esc(t)}</span>`).join(''); };
+
+/* ---------- Training ---------- */
+let t3, vol = 0, quiet = false; // quiet: a day chosen from the cards updates the 3D without scrolling the cards back
+const firstRegions = regionsFor(C.workout.items[0].muscles);
+const buildTrain = () => {
+  if (O.train === 'body') {
+    $('#tTag').innerHTML = `BACK SQUAT<br><b>${firstRegions.join(' · ')}</b>`; $('#tHint').textContent = 'drag ⟲ · pinch ±';
+    $('#t3d').setAttribute('aria-label', 'A stylised 3D figure showing the muscles for the current exercise. Drag to turn, pinch to zoom.');
+    t3 = mannequinHero($('#t3d'), { body: rgb(pal.mode === 'light' ? '#9AA6A1' : '#55606B'), hot: rgb(pal.accent), glow: rgb(pal.glow), rim: rgb(pal.mode === 'light' ? '#FFFFFF' : pal.accent), highlight: firstRegions, dist: 3.5, idle: false, yaw: 30,
+      onRegion: r => openSheet(regionSheet(r), { label: REG_TEXT[r] }) });
+  } else {
+    $('#tTag').innerHTML = 'THIS WEEK<br><b>load by day</b>'; $('#tHint').textContent = 'drag ⟲ · tap a day';
+    $('#t3d').setAttribute('aria-label', 'This week’s training load as 3D columns, one per day. Drag to turn, tap a day.');
+    const loads = TER.load[11].map(v => v / 46);
+    t3 = weekHero($('#t3d'), { days: loads, color: rgb(key === 'orbit' ? '#5D6B93' : '#4F625D'), today: rgb(pal.accent), line: rgb(pal.surface2), rim: rgb(pal.accent), gap: 0.9, dist: 12, yaw: 0,
+      onDay: i => { if (quiet) return; $$('#days .day')[i]?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); haptic('select'); } });
+    quiet = true; t3?.select(2); quiet = false; colLabels($('#tL'), $('#t3d'), DAY, 0.9, 12);
+  }
+};
+P.wireDays($('#week .week'), $('#days'), i => { const d = C.days[i]; $('#dayTitle').textContent = `${d.d} · ${d.name}`; haptic('select'); if (O.train === 'week') { quiet = true; t3?.select(i); quiet = false; } });
+P.wireSets($('#exlist'), {
+  onSet: (b, i) => { haptic('select'); const x = C.workout.items[i]; vol += (b.classList.contains('done') ? 1 : -1) * +x.reps * x.kg; $('#volDone').textContent = `${vol.toLocaleString('en-GB')} / 4,530 kg`;
+    if (O.train === 'body') { const r = regionsFor(x.muscles); t3?.highlight(r); $('#tTag').innerHTML = `${esc(x.name.toUpperCase())}<br><b>${r.join(' · ')}</b>`; }
+    hero?._pulseTraining?.(); },
+  onAll: i => toast(`${C.workout.items[i].name}: all sets logged.`),
+});
+
+/* ---------- Nutrition: macros as columns ---------- */
+let f3;
+const buildFood = () => {
+  const m = C.food.macros, pct = m.map(([, v, t]) => Math.min(150, v / t * 100));
+  f3 = weekHero($('#f3d'), { days: pct, colors: [rgb(pal.accent), rgb(pal.glow), rgb(pal.warn), rgb(pal.good)], color: rgb(pal.accent), today: rgb(pal.mode === 'light' ? '#1E2321' : '#F4F4F4'), line: rgb(pal.surface2), rim: rgb(pal.mode === 'light' ? '#FFFFFF' : pal.accent), gap: 1.3, dist: 10, yaw: 0,
+    onDay: i => { const row = $$('#macros .macro')[i]; if (row && row.getAttribute('aria-expanded') !== 'true') row.click(); row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
+  colLabels($('#fL'), $('#f3d'), m.map(([n, v, t]) => `${n} ${Math.round(v / t * 100)}%`), 1.3, 10);
+};
+wireExpand($('#macros'), '.macro', row => P.macroMore(row.querySelector('span').textContent));
+
+/* ---------- Consistency board: points as columns ---------- */
+let b3;
+const buildBoard = () => {
+  const rows = C.board.rows;
+  b3 = weekHero($('#b3d'), { days: rows.map(r => r[2]), colors: rows.map(r => rgb(r[3] ? pal.accent : (pal.mode === 'light' ? '#B9C2BE' : '#4A5563'))), color: rgb(pal.muted), today: rgb(pal.glow), line: rgb(pal.surface2), rim: rgb(pal.mode === 'light' ? '#FFFFFF' : pal.accent), gap: 0.95, dist: 13, yaw: 0,
+    onDay: i => { const row = $$('#ranks .rank')[i]; if (row && row.getAttribute('aria-expanded') !== 'true') row.click(); row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
+  colLabels($('#bL'), $('#b3d'), rows.map(r => r[1]), 0.95, 13, rows.findIndex(r => r[3]));
+};
+wireExpand($('#ranks'), '.rank', row => P.rankMore(row.querySelector('b').textContent.replace(' (you)', '')));
+
+initNav({ onShow: id => {
+  if (id === 'train' && !t3) buildTrain();
+  if (id === 'food' && !f3) buildFood();
+  if (id === 'board' && !b3) buildBoard();
+  initTilt();
+} });
+initTilt();
+</script>
+</body>
+</html>

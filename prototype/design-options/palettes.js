@@ -21,4 +21,12 @@ export const PALETTES = {
     bg: '#151A21', bg2: '#1C2430', surface: '#1F2631', surface2: '#28313E', line: '#384354',
     text: '#EEF2F7', text2: '#C3CCD8', muted: '#99A5B6', accent: '#9CC3E6', onAccent: '#0D1A26',
     good: '#95CDB0', warn: '#E3BE7E', bad: '#EBA0A0', bone: '#E7ECF2', glow: '#B9A8E0' },
+  anatomy: { name: 'Anatomy Atlas · Teal & Bone', mode: 'dark',
+    bg: '#0E1817', bg2: '#132120', surface: '#15211F', surface2: '#1C2B29', line: '#2A3B38',
+    text: '#ECE8DE', text2: '#C4C9BF', muted: '#94A09A', accent: '#A3C9AE', onAccent: '#0E1A13',
+    good: '#9CCBA9', warn: '#D7B07A', bad: '#DE958B', bone: '#E6E0D2', glow: '#E6E0D2' },
+  cell: { name: 'Cell Studio · Emerald & Amber', mode: 'dark',
+    bg: '#111614', bg2: '#161D1A', surface: '#18201D', surface2: '#202A26', line: '#2D3934',
+    text: '#EAF0EC', text2: '#BFCAC4', muted: '#92A099', accent: '#7FD3AE', onAccent: '#08201A',
+    good: '#8FD4AE', warn: '#E3BE7E', bad: '#E89C92', bone: '#E8EEEA', glow: '#E3BE7E' },
 };

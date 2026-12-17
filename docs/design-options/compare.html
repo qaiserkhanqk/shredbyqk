@@ -23,6 +23,12 @@ h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;margin:0 0 14
 .col h3{margin:0 0 6px;font-size:22px}
 .col ul{margin:8px 0 14px;padding-left:20px;color:var(--t2)}.col li{margin:5px 0}
 .col .shots figure{width:170px}
+.labs{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:34px}
+.lab{background:var(--b);color:var(--t);border-radius:20px;padding:20px}
+.lab .top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:end}
+.lab h3{margin:0 0 4px;font-size:22px}.lab p{margin:0;color:var(--t2)}
+.lab .shots figure{width:170px}
+@media(max-width:760px){.lab .top{grid-template-columns:minmax(0,1fr)}}
 .jump{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}
 .jump a{flex:none;padding:10px 14px;border:1px solid var(--rule);border-radius:99px;text-decoration:none;font-weight:600;font-size:15px}
 section.dir{padding:44px 0 40px;background:var(--b);color:var(--t)}
@@ -54,6 +60,11 @@ section.dir{padding:44px 0 40px;background:var(--b);color:var(--t)}
 <header class="wrap">
   <h1>Five ways Shred could look</h1>
   <p class="lead">Five different apps, not five colour schemes: one scientific, one calm, one colourful and playful, one fully 3D, and one plain and quick. Each shows the same four screens with the app's real content (Home, today's workout, Nutrition and the Consistency board) and each has a working version to tap through on your phone.</p>
+  <section class="duo" aria-label="New: fully 3D with science, five options">
+    <h2>New: fully 3D with science, five options</h2>
+    <p class="lead" style="margin-bottom:18px">Five premium looks that are all fully 3D and built around your measures. Same content, same screens. Open one on your phone, then use the pills at the top to jump between the five.</p>
+    <div class="labs"></div>
+  </section>
   <section class="duo" aria-label="Your two picks">
     <h2>Your picks, side by side: 1 · Science and 4 · Fully 3D</h2>
     <p class="lead" style="margin-bottom:18px">Both are now much more interactive, and stay calm. Open each on your phone and try: flick the 3D, tap a number, swipe the days, pinch the skeleton, pull Home down to refresh.</p>
@@ -103,6 +114,18 @@ const D = [
   three:'One 3D score ring and one skeleton card. Everything else is flat on purpose.',
   touch:'Tiles that tilt slightly under your finger, set circles to tick, quick water buttons.'}
 ];
+const LABS = [
+ {o:'helix', n:'1 · Helix Lab', b:'#151A21', t:'#EEF2F7', t2:'#C3CCD8', a:'#9CC3E6', oa:'#0D1A26', what:'A 3D helix of your seven measures. Flick it and it snaps to one; tap to open its trend. Lab-notebook grid and mono numbers.'},
+ {o:'anatomy', n:'2 · Anatomy Atlas', b:'#0E1817', t:'#ECE8DE', t2:'#C4C9BF', a:'#A3C9AE', oa:'#0E1A13', what:'A 3D figure you turn and pinch. Today\u2019s muscles glow; tap a body region for its load and recovery. Serif headings, museum calm.'},
+ {o:'cell', n:'3 · Cell Studio', b:'#111614', t:'#EAF0EC', t2:'#BFCAC4', a:'#7FD3AE', oa:'#08201A', what:'Your seven habits as a drifting 3D molecule. Cells grow as they get on track and pulse when you log something.'},
+ {o:'orbit', n:'4 · Orbital Observatory', b:'#0B1020', t:'#ECEEF4', t2:'#BCC3D6', a:'#CFB27A', oa:'#1A1408', what:'You at the centre, your measures in orbit: closer means more on track. Drag the time dial and the planets move through 12 weeks.'},
+ {o:'terrain', n:'5 · Data Terrain', b:'#F2EFEA', t:'#1E2321', t2:'#454C49', a:'#2C6863', oa:'#FFFFFF', what:'12 weeks of training as a 3D landscape: height is load, colour is recovery. Light, clean and precise. Tilt, pinch, tap a day.'},
+];
+document.querySelector('.labs').innerHTML = LABS.map(k => `
+<article class="lab" style="--b:${k.b};--t:${k.t};--t2:${k.t2};--a:${k.a};--oa:${k.oa}">
+ <div class="top"><div><h3>${k.n}</h3><p>${k.what}</p></div><a class="open" href="prototype/design-options/lab.html?o=${k.o}">Open it</a></div>
+ <div class="shots" style="margin-top:16px" tabindex="0" aria-label="${k.n} screens">${[['home','Home'],['train',"Today's workout"],['food','Nutrition'],['board','Consistency board']].map(([s, l]) => `<figure><img src="screens/lab-${k.o}-${s}.jpg" alt="${k.n}: ${l}" loading="lazy" width="390" height="844"><figcaption>${l}</figcaption></figure>`).join('')}</div>
+</article>`).join('');
 const S = [['home','Home'],['train',"Today's workout"],['food','Nutrition'],['board','Consistency board']];
 const PICKS = [
  {id:'science', n:'1 · Science and longevity', what:['Flick the helix: it turns and settles on one measure, with a soft click on phones that support it.','Tap a step, or the Readiness and Progress cards, to open the number with its trend.','Pull Home down: the helix rebuilds from your latest numbers.','Swipe between days on Training; pinch or use + and − on the skeleton (also on Home).','Tap a macro to see what is left and which meal it came from; tap a person on the board to see their week.'],

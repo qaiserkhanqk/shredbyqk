@@ -194,9 +194,9 @@ export function weekHero(canvas, { days, color, today, line, rim, onDay, colors 
   let mb, mg;
   const h = days.map(() => new Spring(0.02, { k: 120, c: 13 }));
   const st = { yaw, pitch: 24 };
-  let upto = days.length - 1, sel = -1;
+  let upto = days.length - 1, sel = -1, lastVP = null;
   const stage = makeStage(canvas, (t, aspect) => {
-    const cam = orbitCam({ yaw: st.yaw, pitch: st.pitch, dist, aspect, fov: 30, target: [0, 0.6, 0] });
+    const cam = orbitCam({ yaw: st.yaw, pitch: st.pitch, dist, aspect, fov: 30, target: [0, 0.6, 0] }); lastVP = cam.vp;
     const items = [{ mesh: mg, model: M.chain(M.T(0, -0.06, 0), M.S(n * gap + 0.5, 0.08, 1.6)), color: line, gloss: 0.1 }];
     days.forEach((d, i) => {
       const x = (i - (n - 1) / 2) * gap, v = Math.max(0.04, h[i].v);
@@ -214,7 +214,11 @@ export function weekHero(canvas, { days, color, today, line, rim, onDay, colors 
     select(i) { sel = i; stage.dirty(); onDay?.(i); },
   };
   orbit(canvas, { yaw, pitch: st.pitch, minPitch: 5, maxPitch: 60, onRotate: s => { st.yaw = s.yaw; st.pitch = s.pitch; stage.dirty(); }, onTap: e => {
-    const r = canvas.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n))); api.select(i);
+    const r = canvas.getBoundingClientRect(); if (e.clientX == null) return api.select((sel + 1) % n);
+    // nearest column on screen (by its projected centre), so taps land right from any angle
+    let i = 0, bd = Infinity; days.forEach((d, k) => { const p = [(k - (n - 1) / 2) * gap, Math.max(0.04, h[k].v) * 0.8, 0], v = lastVP;
+      const q = v[3] * p[0] + v[7] * p[1] + v[11] * p[2] + v[15], x = ((v[0] * p[0] + v[4] * p[1] + v[8] * p[2] + v[12]) / q * 0.5 + 0.5) * r.width; const dd = Math.abs(x - (e.clientX - r.left)); if (dd < bd) { bd = dd; i = k; } });
+    api.select(i);
   } });
   api.upto(upto);
   return api;
