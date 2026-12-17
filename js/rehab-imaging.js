@@ -12,6 +12,9 @@
 
 export const IMAGING_FLAGS = Object.freeze({
   imagingReport: { default: false, label: 'Add an imaging report in rehab intake', note: 'off until QK approves (17 Dec 2026)' },
+  // The tick-list rules (js/rehab-scan-rules.js) apply to the programme only with this on AND the form signed by QK and
+  // the physio (SIGNOFF there). With it off, ticks are still saved and shown to the clinician, but change nothing.
+  scanRules: { default: false, label: 'Scan tick-list rules change the programme (cautious direction only)', note: 'off until QK and the physio sign docs/scan-rules-evidence.html' },
 });
 const FLAG_KEY = 'shred_imaging_flags_v1';
 export function readImagingFlags(storage = globalThis.localStorage) {
@@ -25,6 +28,7 @@ export function setImagingFlag(name, on, storage = globalThis.localStorage) {
   return f;
 }
 export const imagingOn = (storage = globalThis.localStorage) => readImagingFlags(storage).imagingReport;
+export const scanRulesOn = (storage = globalThis.localStorage) => { const f = readImagingFlags(storage); return f.imagingReport && f.scanRules; };
 
 export const SCAN_KINDS = Object.freeze([['xray', 'X-ray'], ['mri', 'MRI'], ['ct', 'CT scan'], ['ultrasound', 'Ultrasound'], ['other', 'Other']]);
 export const STATUS = Object.freeze({ needsReview: 'needs-review', reviewed: 'reviewed' });
@@ -80,10 +84,19 @@ export const removeImaging = (list, id) => (Array.isArray(list) ? list.filter(x 
  * A clinician marks the report read (clinician mode only; not built yet, see the build plan). Needs a name and a
  * role. It records that a person read it; it does not change the programme.
  */
-export function markReviewed(item, { name = '', role = '', note = '' } = {}, now = Date.now()) {
+export function markReviewed(item, { name = '', role = '', note = '', clears = false } = {}, now = Date.now()) {
   const n = String(name).trim(), r = String(role).trim();
   if (!n || !r) return { error: 'A clinician\'s name and role are needed to mark a report as read.' };
-  return { item: { ...item, status: STATUS.reviewed, review: { at: now, name: n.slice(0, 80), role: r.slice(0, 60), note: String(note).trim().slice(0, 600) }, affectsPlan: false } };
+  // clears: the clinician lifts the tick-list holds that say "until a clinician clears it". Time floors and the
+  // doctor's own instructions stay (js/rehab-scan-rules.js decide). It never moves the programme on by itself.
+  return { item: { ...item, status: STATUS.reviewed, review: { at: now, name: n.slice(0, 80), role: r.slice(0, 60), note: String(note).trim().slice(0, 600), clears: !!clears }, affectsPlan: false } };
+}
+
+/** Save the tick-list answers on an item (ids from js/rehab-scan-rules.js ROWS). Unknown ids are dropped. */
+export function setTicks(item, ticks, known) {
+  const out = {};
+  for (const [id, det] of Object.entries(ticks || {})) if (!known || known.includes(id)) out[id] = { ...(det || {}) };
+  return { ...item, ticks: out };
 }
 
 const kindName = k => (SCAN_KINDS.find(x => x[0] === k) || SCAN_KINDS[4])[1];

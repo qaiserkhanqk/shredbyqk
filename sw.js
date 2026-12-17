@@ -32,6 +32,8 @@ const SHELL = [
   'js/talk-ui.js',
   'js/rehab-imaging.js',
   'js/rehab-imaging-ui.js',
+  'js/rehab-scan-rules.js',
+  'js/rehab-scan-ui.js',
   'js/summary-reword.js',
   'js/coach-habits.js',
   'js/coachperf.js',

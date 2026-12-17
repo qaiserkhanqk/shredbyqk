@@ -402,7 +402,7 @@ section('Thresholds', () => {
   check('patellar tendon: heavy slow phase is 6 weeks, jumping is its own phase, and a decline-squat next-day check gates progress', COND.patellarTendon.phases.length === 4 && COND.patellarTendon.phases[1].minWeeks === 6 && COND.patellarTendon.phases.slice(1).every(p => p.criteria.some(k => k.id === 'declineOk')));
   // Ankle
   const sp = COND.ankleSprain;
-  check('ankle sprain: balance and side-hop goals in phase 2; a hop battery at return', sp.phases[1].criteria.some(k => k.test === 'slBalanceEC' && k.both) && sp.phases[1].criteria.some(k => k.test === 'sideHop') && ['hopSingle', 'sideHop', 'figure8Hop'].every(t => sp.phases[2].criteria.some(k => k.test === t && k.min === 90)) && /8 weeks/.test(sp.maintenance));
+  check('ankle sprain: balance goal in phase 2, no hops before the last phase (JOSPT 2021, 17 Dec); a hop battery at return', sp.phases[1].criteria.some(k => k.test === 'slBalanceEC' && k.both) && !sp.phases[1].criteria.some(k => k.test === 'sideHop') && !sp.phases.slice(0, 2).some(ph => ph.exercises.some(([id]) => /hop/i.test(id))) && ['hopSingle', 'sideHop', 'figure8Hop'].every(t => sp.phases[2].criteria.some(k => k.test === t && k.min === 90)) && /8 weeks/.test(sp.maintenance));
   ev = evaluatePhase(sp, 2, plan('ankleSprain', 2, { checkins: goodDays(3, 0, 0), strength: [both('hopSingle', 140, 150), both('sideHop', 28, 30), both('figure8Hop', 11, 10)] }), now);
   check('ankle sprain return: single hop 93%, side hop 93%, figure-of-8 91% pass', ev.allMet, unmet(ev));
   ev = evaluatePhase(sp, 2, plan('ankleSprain', 2, { checkins: goodDays(3, 0, 0), strength: [both('hopSingle', 140, 150), both('sideHop', 20, 30), both('figure8Hop', 11, 10)] }), now);
