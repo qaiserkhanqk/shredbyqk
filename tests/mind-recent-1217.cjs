@@ -31,6 +31,20 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const txt = await p.textContent('#mindRecent').catch(() => '');
   check('Mind shows Recent changes with the mood line', await vis('#mindRecent .hh-recent') && /Mood up to 4\.0\/5 this week/.test(txt) && /3\.0\/5 the week before/.test(txt), txt);
   check('it sits inside Mental Health, after the mood check-in', await p.evaluate(() => { const m = document.querySelector('#moodMind'), r = document.querySelector('#mindRecent'); return !!(m && r && r.closest('#mindMental') && (m.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING)); }));
+  // 17 Dec 2026 (owner's brief §5A): typed check-in hours keep their line when old watch nights exist. Before, seven
+  // watch nights from 40+ days ago outnumbered six typed hours all-time, so the watch was picked and the line vanished.
+  await p.evaluate(() => {
+    const k = 'shred_qk_v1', s = JSON.parse(localStorage.getItem(k) || '{}'), now = Date.now(), d = 864e5;
+    s.moodLog = [];
+    s.readiness = [0, 1, 2].map(n => ({ at: now - n * d, sleepH: 8 })).concat([7, 8, 9].map(n => ({ at: now - n * d, sleepH: 7 })));
+    const nights = {}; for (const n of [40, 41, 42, 43, 44, 45, 46]) { const end = now - n * d - 6 * 3600e3, x = new Date(end - d); nights[`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`] = { asleepMin: 360, start: end - 6 * 3600e3, end, source: 'watch', sourceName: 'Apple Watch' }; }
+    s.health = { ...(s.health || {}), data: { ...(s.health?.data || {}), nights } };
+    localStorage.setItem(k, JSON.stringify(s));
+  });
+  await p.reload(); await p.waitForTimeout(800);
+  await p.click('.tabs [data-tab=brain]'); await p.waitForTimeout(600);
+  const txt2 = await p.textContent('#mindRecent').catch(() => '');
+  check('typed sleep this week and last still shows with old watch nights, labelled as typed', /Sleep up to 8\.0 h this week/.test(txt2) && /7\.0 h the week before/.test(txt2) && /typed in check-ins/.test(txt2), txt2);
   if (process.argv[2]) { await p.evaluate(() => document.querySelector('#mindRecent').scrollIntoView({ block: 'center' })); await p.screenshot({ path: process.argv[2] }); }
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();
