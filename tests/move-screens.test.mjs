@@ -3,11 +3,29 @@
 // Run: node tests/move-screens.test.mjs
 import assert from 'node:assert/strict';
 import { newPoseBuffer, pushPose, POSE_KEEP, trimLeadGap } from '../js/move-contract.js';
-import { rehabResultsData, rehabResultsCard, athleteReceiptHtml, romInspect } from '../js/move-ui.js';
+import { rehabResultsData, rehabResultsCard, athleteReceiptHtml, romInspect as romInspect0, romInspectWhy } from '../js/move-ui.js';
 import { athletePayload, REVIEWING } from '../js/pair-session.js';
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 
 // Rehab checks in 3D: the joint to isolate draws the check's own number; nothing else is offered or invented.
+// 17 Dec 2026 (brief §6): a deliberate change. romInspect now also needs units, a recording-quality level, a camera
+// recording and its frames. The cases below give a complete record (REC) so they keep testing what they tested.
+const FR = [{ t: 0, px: [] }, { t: 67, px: [] }], REC = { units: '°', level: 'good', method: 'camera' };
+const romInspect = (test, rec, ctx = { frames: FR }) => romInspect0(test, rec && typeof rec === 'object' ? { ...REC, ...rec } : rec, ctx);
+{ // Checks before any conversion: a genuine 0° is kept; everything else that is not a real angle is refused.
+  ok(romInspect('kneeExtension', { value: 0, side: 'R' })?.lo === 180, 'rehab 3D: a genuine 0° is kept (fully straight)');
+  for (const bad of [null, '', ' ', '  \t', true, false, '112', '0', NaN, Infinity, -Infinity, -1, 181, undefined, {}, []])
+    ok(romInspect('kneeFlexion', { value: bad, side: 'L' }) === null, `rehab 3D: value ${JSON.stringify(bad)} refused`);
+  ok(romInspectWhy('kneeFlexion', { ...REC, value: '' }, { frames: FR }) === 'no measured angle' && romInspectWhy('kneeFlexion', { ...REC, value: false }, { frames: FR }) === 'no measured angle', 'rehab 3D: empty text and booleans are not read as 0°');
+  ok(romInspect('kneeFlexion', { value: 90, side: 'L', units: 'cm' }) === null && romInspect('kneeFlexion', { value: 90, side: 'L', units: undefined }) === null, 'rehab 3D: units must be degrees');
+  ok(romInspect('kneeExtension', { value: 7, side: 'L', units: '° short of straight' }) !== null, 'rehab 3D: "° short of straight" is degrees');
+  ok(romInspect('kneeFlexion', { value: 90, side: 'L', level: 'poor' }) === null && romInspect('kneeFlexion', { value: 90, side: 'L', level: undefined }) === null && romInspect('kneeFlexion', { value: 90, side: 'L', level: undefined, quality: 30 }) === null, 'rehab 3D: poor or unknown recording quality draws nothing');
+  ok(romInspect('kneeFlexion', { value: 90, side: 'L', level: undefined, quality: 85 }) !== null, 'rehab 3D: a good 0–100 quality score is accepted');
+  ok(romInspect('kneeFlexion', { value: 90, side: 'L', method: 'sensor' }) === null, 'rehab 3D: a phone-on-limb number is not drawn on a camera replay');
+  ok(romInspect('kneeFlexion', { value: 90, side: 'L' }, { frames: [] }) === null && romInspect('kneeFlexion', { value: 90, side: 'L' }, {}) === null, 'rehab 3D: no recording, nothing drawn');
+  ok(romInspect('kneeFlexion', { value: 90, side: 'L', test: 'hipFlexion' }) === null, 'rehab 3D: the record must be for this test');
+  ok(romInspect('kneeFlexion', { value: 90, side: 'L' }).requireSide === true && romInspect('kneeFlexion', { value: 90 }).side === undefined, 'rehab 3D: the side is never guessed (the viewer withholds the line)');
+}
 { const k = romInspect('kneeFlexion', { value: 112, side: 'L' });
   // 17 Dec 2026, QK master brief rev 3: the measurement is off until asked for (no arc in any default state), and one
   // wording everywhere: bend from straight, "Knee bend: about 112° (0° = straight)".
@@ -43,7 +61,10 @@ ok(f[0].x === 100.1 && f[0].visibility === 0.88, 'pose: rounded to 0.1 px and 0.
 ok(!pushPose(b, null, 200) && !pushPose(null, px, 300) && !pushPose(b, px, NaN), 'pose: bad input stores nothing');
 const big = newPoseBuffer();
 for (let i = 0; i < POSE_KEEP.maxFrames + 50; i++) pushPose(big, px, i * 70);
-ok(big.frames.length === POSE_KEEP.maxFrames && big.dropped === 50 && big.frames[0].t === 50 * 70, 'pose: bounded, oldest frames dropped first');
+// 17 Dec 2026 (brief §6): a deliberate change. Frames are now dropped from the middle, not the start, so the first rep
+// of a long set can still be replayed; the first frame after the dropped stretch is marked as a gap.
+ok(big.frames.length === POSE_KEEP.maxFrames && big.dropped === 50 && big.frames[0].t === 0 && big.frames.at(-1).t === (POSE_KEEP.maxFrames + 49) * 70, 'pose: bounded, the start and the newest frames kept');
+ok(big.frames[POSE_KEEP.head].gapBefore === true && big.frames[POSE_KEEP.head].t - big.frames[POSE_KEEP.head - 1].t === 51 * 70 && big.frames.filter(f => f.gapBefore).length === 1, 'pose: one explicit gap where the middle was dropped');
 ok(POSE_KEEP.maxFrames / POSE_KEEP.hz === 60, 'pose: about one minute kept');
 
 // Rehab results data

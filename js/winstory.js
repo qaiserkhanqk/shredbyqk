@@ -11,7 +11,7 @@
 //   • A first or partial month says "Since you joined" with the dates.
 //   • The current month is a preview, marked as such.
 //   • Up to three wins, each from a different area; the same walks are never counted as a second achievement.
-import { dayEvidence, addDays, keyOf, trainGoal, weekday } from './evidence.js';
+import { dayEvidence, addDays, keyOf } from './evidence.js';
 import { habitOf, walks, weeksOfMonth, times, inWords } from './acts.js';
 
 export const STORY_VERSION = 1;
@@ -101,14 +101,19 @@ export function monthStory(S = {}, mk, opts = {}) {
     wins.push({ id: `${uid}:month:${mk}:walks`, cat: 'activity', text: text + cmp, value: wm.count, unit: wm.dinner ? 'evenings' : 'walks', goal: habit?.perWeek ?? null,
       dates: wm.entries.map(e => e.date), quality: wm.entries.some(e => e.devices.includes('watch')) ? 'recorded' : 'mixed', scope: 'private' });
   }
-  // Strength sessions against the written plan (planned days that had a logged session; self-reports kept apart).
-  const tg = trainGoal(S);
-  if (tg.days?.length) {
-    const planned = days.filter(d => tg.days.includes(weekday(d.key)));
-    const done = planned.filter(d => d.training.met && d.training.source === 'logged');
-    if (planned.length >= MIN_MONTH.strength && done.length > 0)
-      wins.push({ id: `${uid}:month:${mk}:strength`, cat: 'training', text: `You completed ${done.length} of ${planned.length} planned strength sessions.`, value: done.length, unit: 'sessions', goal: planned.length,
-        dates: done.map(d => d.key), quality: 'recorded', scope: 'shareable' });
+  // Strength sessions against the plan IN FORCE each day (17 Dec 2026, owner's brief §2: was today's weekly plan, so a
+  // mid-month change rewrote the past). Hold days are not opportunities. Only finished strength sessions, or an
+  // approved replacement that names what it replaces, are "completed"; a run on a strength day is not one of them.
+  // Older records with sets but no finish record say what is known ("logged strength sets on"), never "completed".
+  const sched = days.filter(d => d.training.scheduled && !d.training.hold);
+  if (sched.length >= MIN_MONTH.strength) {
+    const done = sched.filter(d => d.training.planDone > 0);
+    const logged = sched.filter(d => !d.training.planDone && d.training.sessions.some(x => x.kind === 'strength' && x.sets > 0));
+    const text = done.length && !logged.length ? `You completed ${done.length} of ${sched.length} planned strength sessions.`
+      : done.length ? `You completed ${done.length} of ${sched.length} planned strength sessions, and logged sets on ${logged.length} more.`
+      : logged.length ? `You logged strength sets on ${logged.length} of ${sched.length} planned strength days.` : null;
+    if (text) wins.push({ id: `${uid}:month:${mk}:strength`, cat: 'training', text, value: done.length || logged.length, unit: done.length ? 'sessions' : 'days', goal: sched.length,
+      dates: [...done, ...logged].map(d => d.key).sort(), quality: done.length ? 'recorded' : 'logged', scope: 'shareable', completed: done.length, logged: logged.length });
   }
   // Sleep regularity on recorded nights (against your own usual; never good or bad sleep).
   const reg = days.filter(d => d.sleep.met && d.sleep.usual != null);
@@ -116,14 +121,15 @@ export function monthStory(S = {}, mk, opts = {}) {
     dates: reg.map(d => d.key), quality: 'self-reported', scope: 'private' });
   // A verified return in a difficult month: acknowledged, never dressed up.
   if (!wins.length) {
-    const trained = days.filter(d => d.training.met);
+    // Days with real training: a session or a completed rehab session. A symptom note alone is not training.
+    const trained = days.filter(d => d.training.sessions.length > 0 || d.training.rehabSession === 'completed');
     if (trained.length) wins.push({ id: `${uid}:month:${mk}:effort`, cat: 'training', text: `You trained on ${trained.length} day${trained.length === 1 ? '' : 's'}${w.partial ? ' since you joined' : ' this month'}.`, value: trained.length, unit: 'days', goal: null, dates: trained.map(d => d.key), quality: 'mixed', scope: 'shareable' });
   }
 
   const top = wins.slice(0, 3);
   const headline = !top.length ? null
     : wm.weeks >= 3 && wm.count >= MIN_MONTH.walks ? `You kept walking through ${name}.`
-    : top[0].cat === 'training' && top[0].goal && top[0].value / top[0].goal >= 0.75 ? `You kept to your strength plan in ${name}.`
+    : top[0].cat === 'training' && top[0].goal && (top[0].completed || 0) / top[0].goal >= 0.75 ? `You kept to your strength plan in ${name}.` // finished sessions only (17 Dec 2026)
     : `${name} in a few lines.`;
   const perWeek = wm.count / Math.max(1, wm.bars.length);
   // Next focus: the goal, or what the month actually managed if that was lower (an achievable version, never more).

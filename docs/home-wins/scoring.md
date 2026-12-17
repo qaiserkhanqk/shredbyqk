@@ -37,3 +37,26 @@ In the current season, recovery and sleep points depend on the *answers* (feelin
 run (`docs/home-wins/fairness.md`) shows a member reporting "perfect" wellbeing gets 76 against 70 for the same
 actions. The proposed version fixes this (answering counts, the value does not). Changing it mid-season would move
 existing scores, so it waits for QK's decision.
+
+## What the person did: descriptions and scores (17 Dec 2026)
+
+Home's daily wins, the monthly story, "meaningful days" and "back after a break" now read one set of session facts
+(`js/evidence.js` `sessionIndex`, `rehabOn`, `scheduleOn`, `calmFinished`; fixtures in `tests/activity-facts.test.mjs`).
+A session with sets and no finish record is "started", never "completed"; a run is a run, not one of the planned
+strength sessions, unless an approved replacement names what it replaces; a past day is judged against the plan in
+force that day (`S.opps.revs`); a symptom note alone is not a rehab session; a calm break counts once finished.
+
+Scoring was not changed. Where the description and the score now differ, the difference is deliberate and waits for a
+versioned rule change:
+
+| Situation | Description (private progress) | Current season v1 | Proposed v2 (off) / v3 shadow |
+|---|---|---|---|
+| One set, session not finished | "You logged a set today" | training day, 10 pts | planned day met |
+| A run on a strength day | "You went for a run" | training day | planned day met |
+| Symptom or morning note alone | nothing | 0 | planned rehab day met (30 pts in the fixture) |
+| Session later marked deleted (sets kept) | nothing | still a training day | still met |
+| Session that crossed midnight / travel | on the day it started | by set time in today's zone | by set time |
+| Plan changed mid-month | judged by the plan in force | frozen weekly targets | today's plan |
+| Calm break ended early | no mind win | counted | counted |
+
+Locked snapshots, historic awards and the v1 rules are untouched.

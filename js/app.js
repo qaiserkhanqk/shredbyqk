@@ -139,13 +139,13 @@ const loadSurah = async s => (await brainMod()).loadSurah(s), quranIndex = async
 import { WEIGHTED, lastLoad, weekSummary } from './share.js';
 import { initVitals, renderVitals, morningHrv, hrvDueThisMorning } from './vitals.js';
 import { initFitAge, renderFitAge } from './fitage-ui.js';
-import { initBoard, renderBoard, renderBoardCard, setRange as setBoardRange } from './board-ui.js';
+import { initBoard, renderBoard, renderBoardCard, setRange as setBoardRange, resetBoard, leaveBoardScreen } from './board-ui.js';
 import { dayWins, winsLine, toCelebrate, remember as rememberWins } from './wins.js';
 import { homeSummary } from './homecard.js';
 import * as ACTS from './acts.js';
 import { winsHistoryHTML, handleWinsEvent } from './winstory-ui.js';
 import { applyRewards, freezeTarget } from './scoresync.js';
-import { track as trackUse, homeVisit, milestone, setSharing } from './usage.js';
+import { track as trackUse, homeVisit, milestone, setSharing, accountChanged as usageAccount } from './usage.js';
 import { mountFeedback } from './feedback-ui.js';
 import { initHabits } from './habits-ui.js';
 import { initUxFold } from './ux-fold.js'; // clean-and-easy pass: Home shows less, the rest under "More for today"
@@ -246,6 +246,7 @@ import * as TM from './trainmode.js'; // the one programme Training shows (QK 20
 import { wireDeepKeySetting } from './deep-config.js';
 import { initBarrier, renderBarrier } from './barrier-ui.js'; // "What got in the way?" after missed sessions (launch brief §09)
 import * as OPP from './opportunity.js';
+import * as WEV from './workout-evidence.js'; // session outcome records (S.opportunities), 17 Dec 2026
 import * as BRK from './barrier.js';
 import { initChanged, openChanged } from './changed-ui.js'; // "Something changed?" on the Today card (17 Dec 2026) // plan revisions + dated one-off changes; confirmed misses only (QK master prompt rev 3, 17 Dec 2026)
 import { initMindView } from './mindview.js'; // Mind: Mental Health / Brain Optimisation, last choice remembered on this phone (launch brief §06)
@@ -453,6 +454,7 @@ function tab(id) {
   id = HH.canonicalTab(id); if (!document.getElementById(id)) id = 'today'; // an old or unknown link never leaves a blank screen
   const from = cameFrom; cameFrom = null;
   backnav.leave($('.screen.on')?.id);
+  if (id !== 'board') leaveBoardScreen(); // a board reply still loading may not render or save once the screen has gone (17 Dec 2026)
   if (id !== 'train') document.body.classList.remove('ex-open');
   if (id !== 'today') $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); // Home's tour spotlight only on Home
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
@@ -1070,7 +1072,7 @@ function renderHomeScore() {
     onHistory: e => handleWinsEvent(e, { S: () => S, persist, rerender: renderHomeScore, toast, tz: tzNow, uid: S.ownerUid || 'local' }),
     onAction: id => { if (id === 'plan-walk') planNextWalk(); },
     onToggle: open => { (S.prefs ||= {}).scoreOpen = open; if (open) safe('count', () => trackUse(S, 'score_open')); persist(); renderHomeScore(); },
-    onPref: (k, v) => { if (k === 'shareUsage') setSharing(S, v); else (S.prefs ||= {})[k] = v; persist(); renderHomeScore(); },
+    onPref: (k, v) => { if (k === 'shareUsage') setSharing(S, v, Date.now(), { uid: cloud?.uid || null }); else (S.prefs ||= {})[k] = v; persist(); renderHomeScore(); },
   });
   // "Was this useful?" only after a real win today and once the member has opened their wins (a meaningful moment,
   // not on the collapsed card, which must stay short), at most once every 14 days (brief §8).
@@ -2117,7 +2119,7 @@ async function mountRomView(box, key, rec) {
   if (!romPoses.has(key)) return; // the screen was left while the bones loaded
   box.insertAdjacentHTML('afterbegin', '<p class="muted small" style="margin:6px 0">Your skeleton from this check, held in this phone’s memory until your plan opens or you finish. No video is kept and nothing is saved.</p>');
   const host = document.createElement('div'); box.appendChild(host);
-  romViewers.push(ui.mountViewer(host, P.frames, { recordedView: P.view, skeleton, bodyScale, inspect: ui.romInspect(rec.test, rec), mirrored: P.mirrored, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }));
+  romViewers.push(ui.mountViewer(host, P.frames, { recordedView: P.view, skeleton, bodyScale, inspect: ui.romInspect(rec.test, { ...rec, units: rec.units || ROM_TESTS[rec.test]?.unit }, { frames: P.frames }), mirrored: P.mirrored, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }));
 }
 function dropSetPose() {
   setPose = null; try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
@@ -3542,12 +3544,13 @@ if (!cloud) { demoInbox(); document.addEventListener('visibilitychange', () => {
 if (cloud) {
   $('#clSend').onclick = async () => { const e = $('#clEmail').value.trim(); if (!e) return; try { await cloud.sendCode(e); $('#clStep2').hidden = false; toast('Code sent. Check your email.'); } catch (err) { toast(err.message); } };
   $('#clVerify').onclick = async () => { try { await cloud.verify($('#clEmail').value, $('#clCode').value);
-    if (owner.claim(S, cloud.uid, { vault: await cycleVault() }) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
+    resetBoard('account'); if (owner.claim(S, cloud.uid, { vault: await cycleVault() }) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
   $('#clJoin').onclick = async () => {
-    try { const name = await cloud.joinCoach($('#clInvite').value.trim()); if (!name) throw new Error('No coach with that code'); (S.cloud ||= {}).coach = name; if (S.rehab?.active?.share?.on) setShare(S.rehab.active, false); persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
+    try { const name = await cloud.joinCoach($('#clInvite').value.trim()); if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) setShare(S.rehab.active, false); persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
   };
-  $('#clOut').onclick = () => { cloud.signOut(); S.cloud = {}; persist(); renderCoachLink(); };
+  // Signing out forgets the board standing and ends usage sharing for that account (17 Dec 2026, brief §1B).
+  $('#clOut').onclick = () => { resetBoard('logout'); cloud.signOut(); S.cloud = {}; usageAccount(S, null); persist(); renderCoachLink(); };
   // Delete the server account and everything stored with it (Apple 5.1.1(v)). Data on this phone stays; Settings > Delete all my data removes that.
   $('#clDelete').onclick = async () => {
     if (!confirm('Delete your coach account? This deletes your account and everything stored with it on the coach server: training, food, check-ins, chats, scores and shared rehab records. It cannot be undone. Data on this phone is not deleted.')) return;
@@ -5821,7 +5824,7 @@ function romDoneSheet(cfg, r, unsure = '', rangeMsg = '') {
     ${next ? `<button class="cta" type="button" id="rdNext">Next: ${esc(ROM_TESTS[next].name)}</button>` : ''}
     <button class="${next ? 'ghost' : 'cta'}" type="button" id="rdDone">${p ? 'Back to my programme' : 'Done'}</button>`);
   $('#rd3d') && ($('#rd3d').onclick = () => { $('#rd3d').hidden = true; $('#rd3d').setAttribute('aria-expanded', 'true');
-    mountRomView($('#rd3dBox'), k3d, { test: cfg.romId, side: cfg.side || r.side || null, value: r.value }).catch(() => { $('#rd3dBox').textContent = 'The 3D view could not open. Your result is saved.'; }); });
+    mountRomView($('#rd3dBox'), k3d, { test: cfg.romId, side: cfg.side || r.side || null, value: r.value, method: r.method || 'camera', ...(r.quality?.level ? { level: r.quality.level } : {}) }).catch(() => { $('#rd3dBox').textContent = 'The 3D view could not open. Your result is saved.'; }); });
   $('#rdNext') && ($('#rdNext').onclick = () => { dropRomPoses(); startRomTest(next); });
   $('#rdDone').onclick = () => { dropRomPoses(); closeSheet(); if (p) renderRehab(); };
 }
@@ -7896,6 +7899,13 @@ $('#wlFinish').onclick = () => {
   const done = wl?.ids.some(k => WL.todaySets(WL.forWorkout(S.sessions, wl), k, Date.now(), WL.workoutSince(wl)).length > 0);
   if (!done) return toast('Log at least one set first, or go back to Today.');
   clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); RA.endRest();
+  // How the session ended (17 Dec 2026, owner's brief §2): every exercise at its prescribed sets is 'completed'
+  // (a one-set prescription done is complete); finishing with work left is a deliberate 'stopped'. Read by Home's wins,
+  // the monthly story and the coach through js/evidence.js, so nothing there guesses completion from one set.
+  if (wl?.identity) { try {
+    const sets = k => WL.todaySets(WL.forWorkout(S.sessions, wl), k, Date.now(), WL.workoutSince(wl)).filter(s => s.type !== 'W').length;
+    WEV.recordOutcome(S, wl.identity, wl.ids.every(k => sets(k) >= (plannedSets(k) || 1)) ? 'completed' : 'stopped', Date.now(), { kind: 'strength' });
+  } catch (e) { console.warn('session outcome', e); } }
   if (wl) { wl.done = true; S.wl = wl; persist(); }
   if (flow) { flow.items = flow.items.filter(k => setsToday(k) > 0); nextInFlow(false, true); } else { tab('train'); renderToday(); }
 };
