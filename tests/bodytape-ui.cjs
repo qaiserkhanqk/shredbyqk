@@ -24,6 +24,9 @@ async function run(b, on) {
   await signUp(p, { route: 'physical', name: 'Test' }); await p.waitForTimeout(600);
   await p.evaluate(s => { const S = window.__shred.S; S.profile.age = 30; S.profile.ageSetAt = Date.now(); S.profile.body = s; }, SCAN);
   await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(300);
+  // 17 Dec 2026: "Map my body" now lives inside the "More training tools" fold (Training redesign 1a79dc6), so open it
+  // first, as a person would. The test only reached the tile while the fold did not exist.
+  await p.$eval('#trainMore', d => { d.open = true; }); await p.waitForTimeout(100);
   await p.$eval('#bodyMapTile', el => el.scrollIntoView({ block: 'center' })); await p.click('#bodyMapTile'); await p.waitForTimeout(300);
   const btn = await p.$('#rsheetBody [data-bm="tape"]');
   if (!on) { check(`${tag}: no tape button on the scan results`, !btn); await c.close(); return errs; }

@@ -22,7 +22,9 @@ const OWN = ['shred_owner_preview', 'shred_owner_preview_on'];
   // The real stored bytes, read through a same-origin frame (its Storage is not the preview's in-memory layer).
   const rawSnapshot = () => p.evaluate(own => { const f = document.createElement('iframe'); document.body.append(f); const L = f.contentWindow.localStorage, o = {}; for (let i = 0; i < L.length; i++) { const k = L.key(i); if (!own.includes(k)) o[k] = L.getItem(k); } f.remove(); return o; }, OWN);
   // The daily plan stamps the time it was worked out at every start; a plain restart changes that stamp too.
-  const restartStamp = o => { try { const S = JSON.parse(o.shred_qk_v1); for (const d of Object.values(S.dayBrain?.days || {})) delete d.at; return { ...o, shred_qk_v1: JSON.stringify(S) }; } catch { return o; } };
+  // 17 Dec 2026: the local usage counters (S.measure, js/usage.js, added after this test) count the restart's Home view,
+  // like the restart time stamp below. They are bookkeeping about the restart, not the plan or settings this test guards.
+  const restartStamp = o => { try { const S = JSON.parse(o.shred_qk_v1); for (const d of Object.values(S.dayBrain?.days || {})) delete d.at; delete S.measure; return { ...o, shred_qk_v1: JSON.stringify(S) }; } catch { return o; } };
   const diffOf = (a, b) => Object.keys({ ...a, ...b }).filter(k => a[k] !== b[k]);
   const snapshot = () => p.evaluate(own => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!own.includes(k)) o[k] = localStorage.getItem(k); } return o; }, OWN);
   const settle = async () => { await p.waitForLoadState('load'); await p.waitForTimeout(1200); };
