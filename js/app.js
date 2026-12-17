@@ -2117,7 +2117,7 @@ async function mountRomView(box, key, rec) {
   if (!romPoses.has(key)) return; // the screen was left while the bones loaded
   box.insertAdjacentHTML('afterbegin', '<p class="muted small" style="margin:6px 0">Your skeleton from this check, held in this phone’s memory until your plan opens or you finish. No video is kept and nothing is saved.</p>');
   const host = document.createElement('div'); box.appendChild(host);
-  romViewers.push(ui.mountViewer(host, P.frames, { recordedView: P.view, skeleton, bodyScale, inspect: ui.romInspect(rec.test, rec), mirrored: P.mirrored, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }));
+  romViewers.push(ui.mountViewer(host, P.frames, { recordedView: P.view, skeleton, bodyScale, inspect: ui.romInspect(rec.test, { ...rec, units: rec.units || ROM_TESTS[rec.test]?.unit }, { frames: P.frames }), mirrored: P.mirrored, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }));
 }
 function dropSetPose() {
   setPose = null; try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
@@ -5821,7 +5821,7 @@ function romDoneSheet(cfg, r, unsure = '', rangeMsg = '') {
     ${next ? `<button class="cta" type="button" id="rdNext">Next: ${esc(ROM_TESTS[next].name)}</button>` : ''}
     <button class="${next ? 'ghost' : 'cta'}" type="button" id="rdDone">${p ? 'Back to my programme' : 'Done'}</button>`);
   $('#rd3d') && ($('#rd3d').onclick = () => { $('#rd3d').hidden = true; $('#rd3d').setAttribute('aria-expanded', 'true');
-    mountRomView($('#rd3dBox'), k3d, { test: cfg.romId, side: cfg.side || r.side || null, value: r.value }).catch(() => { $('#rd3dBox').textContent = 'The 3D view could not open. Your result is saved.'; }); });
+    mountRomView($('#rd3dBox'), k3d, { test: cfg.romId, side: cfg.side || r.side || null, value: r.value, method: r.method || 'camera', ...(r.quality?.level ? { level: r.quality.level } : {}) }).catch(() => { $('#rd3dBox').textContent = 'The 3D view could not open. Your result is saved.'; }); });
   $('#rdNext') && ($('#rdNext').onclick = () => { dropRomPoses(); startRomTest(next); });
   $('#rdDone').onclick = () => { dropRomPoses(); closeSheet(); if (p) renderRehab(); };
 }

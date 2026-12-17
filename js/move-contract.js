@@ -54,9 +54,12 @@ export function setMoveFlag(name, on, storage = globalThis.localStorage) {
  * A set's pose frames for the replay (movement brief, 15 Dec 2026). Memory only: never stored, never sent, and the
  * caller drops it when the set summary closes. Permitted data only: body landmark x, y and visibility, rounded; the
  * eye and mouth points (ids 1-6, 9, 10) and any image are never kept. Bounded: about 15 frames a second and at most
- * 900 frames (one minute); older frames are dropped first. [J] for both numbers.
+ * 900 frames (one minute). [J] for both numbers.
+ * Longer sets (17 Dec 2026, brief §6): the first `head` frames (20 s) are kept so the first rep can still be replayed,
+ * and the newest frames after them; frames are dropped from the middle. The first frame after the dropped stretch is
+ * marked gapBefore, so the replay shows an explicit gap and says coverage is partial. Nothing is filled in.
  */
-export const POSE_KEEP = Object.freeze({ hz: 15, maxFrames: 900 });
+export const POSE_KEEP = Object.freeze({ hz: 15, maxFrames: 900, head: 300 });
 const FACE_DROP = new Set([1, 2, 3, 4, 5, 6, 9, 10]);
 /**
  * Drop stray frames kept before a pause at the start (e.g. one frame during the countdown), so a replay doesn't open
@@ -80,7 +83,10 @@ export function pushPose(buf, px, t) {
   if (Array.isArray(px.world)) fr.w = px.world.slice(0, 33).map((p, i) => (p && !FACE_DROP.has(i) && [p.x, p.y, p.z].every(Number.isFinite) ? [mm(p.x), mm(p.y), mm(p.z)] : null));
   buf.frames.push(fr);
   buf.lastT = t;
-  if (buf.frames.length > POSE_KEEP.maxFrames) { buf.frames.shift(); buf.dropped++; }
+  if (buf.frames.length > POSE_KEEP.maxFrames) { // drop from the middle: keep the start and the newest frames
+    const h = POSE_KEEP.head; buf.frames.splice(h, 1); buf.dropped++;
+    buf.frames[h] = { ...buf.frames[h], gapBefore: true };
+  }
   return true;
 }
 
