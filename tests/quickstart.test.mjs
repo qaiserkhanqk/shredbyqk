@@ -39,6 +39,8 @@ ok('days start today', daysFrom(5, 3)[0] === 5 && new Set(daysFrom(5, 3)).size =
   ok('shortcut: an existing programme is never replaced', QSM.tempStrength && QSM.tempStrength(keep, { id: 'anywhereBurn', nd: 3, today: T, days: [3] }) === false && keep.program.id === 'ppl');
   const S2 = JSON.parse(JSON.stringify(S));
   ok('reopen with Remember off: no inferred routine left', QSM.expireTemp && QSM.expireTemp(S2, { today: T, remember: false }) === true && !S2.program && S2.plan.days.join() === '1,3' && S2.profile.weeklyGoal === 2, S2);
+  { const S3 = { plan: { days: [1, 3] }, profile: {} }; QSM.tempStrength(S3, { id: 'anywhereBurn', nd: 3, today: T, days: [3, 5, 0] }); S3.plan.days = [2, 4]; QSM.expireTemp(S3, { today: T, remember: false });
+    ok('17 Dec 2026 (brief §4): ending the temporary session never overwrites days the person edited since', S3.plan.days.join() === '2,4', S3.plan.days); }
   const S3 = JSON.parse(JSON.stringify(S));
   ok('Remember on, same day: kept for today', QSM.expireTemp && QSM.expireTemp(S3, { today: T, remember: true }) === false && S3.program?.temp);
   ok('Remember on, next day: expired', QSM.expireTemp && QSM.expireTemp(S3, { today: 'Thu Dec 17 2026', remember: true }) === true && !S3.program);

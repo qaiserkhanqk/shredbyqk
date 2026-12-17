@@ -1,15 +1,31 @@
-// Repeated friction (launch brief §09, 15 Dec 2026): after missed planned sessions, ask ONE optional question, "What
-// got in the way?", and offer one change that fits the answer. Nothing changes unless the person taps Accept, and
-// Undo puts it back. No streaks, no shame, no extra notifications. Stays on the phone (S.barrier is not synced:
-// js/sync.js sends only careSummary).
+// Repeated friction (launch brief §09, 15 Dec 2026) and plan exceptions (QK master prompt rev 3, 17 Dec 2026,
+// "First implementation priority" §1–§5 and section C "Replace blunt inactivity rules").
+//
+// "What got in the way?" is asked only after CONFIRMED misses: the person said "Skipping today" or confirmed it.
+// Silence, a missing log, a late watch sync, travel or a phone left at home are unknown, never missed
+// (js/opportunity.js). Then ONE optional question, and one idea that fits the answer:
+//   • "Just today" (the default) is a dated exception: a shorter version, other kit, or rest via "Change today's
+//     session". It never touches plan.days or plan.minutes.
+//   • "Going forward" is a separate proposal with a before/after preview. review() binds it to that exact preview,
+//     the plan revision, the account and an expiry; commit() writes it once, atomically, and refuses anything that
+//     changed in between (it never silently accepts a different result).
+//   • Undo checks the plan is still the version it wrote. After a later edit it refuses and offers a fresh review;
+//     it never overwrites newer work.
+// Nothing changes unless the person accepts. No streaks, no shame, no extra notifications. Stays on the phone
+// (S.barrier is not synced: js/sync.js sends only careSummary, which carries counts, never answers).
+import * as OPP from './opportunity.js';
+
 export const BARRIER = Object.freeze({
-  lookbackDays: 14, minMissed: 2,   // 2 planned days missed in the last 2 weeks [J]
-  askGapDays: 21,                   // ask at most once every 3 weeks [J]
-  snoozeDays: 14,                   // "Not now" waits 2 weeks [J]
+  lookbackDays: 14, minMissed: 2,   // 2 confirmed misses in the last 2 weeks [J] (kept from v267)
+  askGapDays: 21,                   // ask at most once every 3 weeks [J] (kept from v267)
+  snoozeDays: 14,                   // "Not now" waits 2 weeks [J] (kept from v267)
   minDays: 2, minMinutes: 20,       // never propose fewer than 2 days a week or sessions under 20 minutes [J]
+  proposalHours: 24,                // an unanswered "going forward" preview expires after a day [J]
+  returnGapDays: 14,                // nothing recorded for 2+ weeks: "Welcome back", no backlog [J]
+  dislikeMin: 2,                    // 2 sessions done but "didn't feel right" in 2 weeks: ask what to change [J]
 });
 const DAY = 864e5;
-const d0 = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export const OPTIONS = Object.freeze([
   { id: 'time', label: 'Not enough time' },
@@ -20,16 +36,22 @@ export const OPTIONS = Object.freeze([
   { id: 'other', label: 'Something else' },
 ]);
 
-/** Planned weekdays in the last two weeks (before today) with no logged session. */
+/** Which account a proposal belongs to (a second person signing in on this phone is a different account). */
+export const accountOf = S => S?.ownerUid || S?.cloud?.uid || 'local';
+const keyTime = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+/** Is something holding training back right now (rehab-only, a pause, a finish, a rehab restriction)? */
+const holdNow = (S, now) => !!OPP.pauseOn(S, OPP.todayKey(now)) || !!S?.rehab?.active?.paused;
+const restricted = S => !!S?.rehab?.active || (S?.profile?.pain || []).length > 0;
+
+/** Confirmed misses in the last two weeks (before today), as local-midnight times. Silence is never one. */
 export function missedDays(S, now = Date.now()) {
-  const days = new Set(S?.plan?.days || []); if (!days.size) return [];
-  const logged = new Set([...(S.sessions || []).filter(s => !s.demo), ...(S.runs || []), ...(S.classes || [])].map(s => d0(s.at)));
-  // Only count from when the plan (or the account, or the programme) is known to have started: days before that were
-  // never planned. With no known start, nothing counts as missed (unknown stays unknown).
-  const known = [S.plan?.setAt, S.profile?.startedAt, S.program?.start].filter(t => t > 0); if (!known.length) return [];
-  const start = Math.max(d0(now) - BARRIER.lookbackDays * DAY, d0(Math.max(...known))), out = [];
-  for (let t = start; t < d0(now); t += DAY) { const t0 = d0(t + DAY / 2); if (days.has(new Date(t0).getDay()) && !logged.has(t0)) out.push(t0); }
-  return [...new Set(out)];
+  if (!S?.plan?.days?.length) return [];
+  return OPP.confirmedMisses(S, now, BARRIER.lookbackDays).map(keyTime);
+}
+/** Planned days in the last two weeks we know nothing about (shown honestly, never counted against anyone). */
+export function unknownDays(S, now = Date.now()) {
+  const t = OPP.todayKey(now);
+  return OPP.range(S, OPP.keyAdd(t, -BARRIER.lookbackDays), OPP.keyAdd(t, -1), now).filter(x => x.status === 'unknown').length;
 }
 
 /** Should the question show today? null, or { missed }. */
@@ -37,46 +59,222 @@ export function due(S, now = Date.now()) {
   const b = S?.barrier || {};
   if (b.off || (b.snoozeUntil && now < b.snoozeUntil) || (b.askedAt && now - b.askedAt < BARRIER.askGapDays * DAY)) return null;
   if (S?.rehab?.active && !S?.program) return null; // rehab has its own symptom-led check
+  if (holdNow(S, now)) return null;                 // paused or finished by choice: no questions
   const m = missedDays(S, now);
   return m.length >= BARRIER.minMissed ? { missed: m.length } : null;
 }
 
-/** The one change offered for an answer. kind 'change' edits the plan (only on Accept); 'route' opens a screen. */
-export function proposal(S, id) {
-  const days = [...(S?.plan?.days || [])].sort((a, b) => a - b), mins = S?.plan?.minutes || null;
-  const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/* ---------- Proposals ---------- */
+/** Minutes planned today: plan.minutes is either one number or { weekday: minutes } (Training → time per day). */
+function minutesToday(S, now) {
+  const m = S?.plan?.minutes;
+  return typeof m === 'number' ? m : m && typeof m === 'object' ? (+m[new Date(now).getDay()] || null) : null;
+}
+/** Which day to drop when fewer days would help: keep the most even spacing (recovery between sessions), never the
+ *  highest weekday number by default (brief §3). Ties: the day the person trains least often, then the later day. */
+function dropChoice(S, days) {
+  const order = d => (d + 6) % 7, done = [0, 0, 0, 0, 0, 0, 0];
+  for (const s of S?.sessions || []) if (s && !s.demo && s.at > 0) done[new Date(s.at).getDay()]++;
+  const minGap = ds => { const o = ds.map(order).sort((a, b) => a - b); if (o.length < 2) return 7; let g = 7; for (let i = 0; i < o.length; i++) g = Math.min(g, ((o[(i + 1) % o.length] - o[i]) + 7) % 7 || 7); return g; };
+  return days.map(d => ({ d, gap: minGap(days.filter(x => x !== d)), used: done[d] }))
+    .sort((a, b) => b.gap - a.gap || a.used - b.used || order(b.d) - order(a.d)).map(x => x.d);
+}
+/** Where a moved weekday should go: the free day that keeps sessions furthest apart; ties prefer the weekend. */
+function moveChoice(days, from) {
+  const order = d => (d + 6) % 7, rest = days.filter(d => d !== from);
+  const gapTo = c => rest.length ? Math.min(...rest.map(r => { const g = Math.abs(order(c) - order(r)); return Math.min(g, 7 - g); })) : 7;
+  return [0, 1, 2, 3, 4, 5, 6].filter(c => !days.includes(c))
+    .map(c => ({ c, gap: gapTo(c), wk: c === 0 || c === 6 ? 0 : 1 }))
+    .sort((a, b) => b.gap - a.gap || a.wk - b.wk || order(b.c) - order(a.c)).map(x => x.c);
+}
+const dayList = ds => ds.map(d => NAMES[d]).join(', ');
+
+/**
+ * The one idea offered for an answer. opts.scope: 'today' (default: one dated exception) | 'forward' (a recurring
+ * proposal that needs review). opts.day: the weekday to move for id 'move' ("Thursdays run late").
+ * kinds: 'exception' (today only) | 'change' (recurring, preview first) | 'route' (opens a screen) | 'none'.
+ */
+export function proposal(S, id, { scope = 'today', now = Date.now(), day = null } = {}) {
+  const days = [...(S?.plan?.days || [])].sort((a, b) => a - b), mins = minutesToday(S, now);
+  const forward = scope === 'forward';
+  if (id === 'pain') return { kind: 'route', go: 'pain', scope, line: 'Tell the app where it hurts so today\'s workout works around it. If it is sharp or getting worse, see a doctor or physio.' };
+  if (forward && restricted(S) && ['time', 'energy', 'move'].includes(id)) return { kind: 'route', go: 'rehab', scope, line: 'While your rehab plan is active, changes to your weekly plan wait for your rehab review. For today, use "Change today\'s session".' };
   if (id === 'time') {
     const to = Math.max(BARRIER.minMinutes, mins ? Math.min(mins - 15, 30) : 30);
-    if (mins && mins <= to) return { kind: 'route', go: 'shortToday', line: 'Your sessions are already short. On a busy day, use "Short on time?" to fit today\'s workout.' };
-    return { kind: 'change', field: 'minutes', from: mins, to, line: `Make your sessions about ${to} minutes. Main lifts stay; extras go first.` };
+    if (mins && mins <= to) return { kind: 'route', go: 'shortToday', scope, line: 'Your sessions are already short. On a busy day, use "Short on time?" to fit today\'s workout.' };
+    if (!forward) return { kind: 'exception', scope: 'today', ex: { kind: 'time', mins: to, prescribed: mins }, line: `Today: a ${to}-minute version. Main lifts stay; extras go first. Your usual plan stays as it is.` };
+    const before = S?.plan?.minutes ?? null;
+    const after = before && typeof before === 'object' ? Object.fromEntries(days.map(d => [d, Math.min(+before[d] || to, to)])) : to;
+    return { kind: 'change', scope: 'recurring', answer: id, field: 'minutes', before, after, line: `From next session: about ${to} minutes${mins ? ` instead of ${mins}` : ''}. Main lifts stay; extras go first.` };
   }
   if (id === 'energy') {
-    if (days.length <= BARRIER.minDays) return { kind: 'route', go: 'recovery', line: 'You already train on few days. Sleep and food often help most; your recovery page shows where you are.' };
-    const drop = days[days.length - 1];
-    return { kind: 'change', field: 'days', from: days, to: days.filter(d => d !== drop), line: `Train ${days.length - 1} days a week instead of ${days.length}: ${NAMES[drop]} becomes a rest day.` };
+    if (!forward) return { kind: 'route', go: 'todayChange', scope: 'today', line: 'Take today easier: a shorter session or a rest day. Your usual plan stays as it is.' };
+    if (days.length <= BARRIER.minDays) return { kind: 'route', go: 'recovery', scope, line: 'You already train on few days. Sleep and food often help most; your recovery page shows where you are.' };
+    const [drop, ...others] = dropChoice(S, days);
+    return { kind: 'change', scope: 'recurring', answer: id, field: 'days', before: days, after: days.filter(d => d !== drop), drop, choices: others,
+      line: `Train ${days.length - 1} days a week instead of ${days.length}: ${NAMES[drop]} becomes a rest day, so the others stay well spaced.` };
   }
-  if (id === 'pain') return { kind: 'route', go: 'pain', line: 'Tell the app where it hurts so today\'s workout works around it. If it is sharp or getting worse, see a doctor or physio.' };
-  if (id === 'place') return { kind: 'route', go: 'equipment', line: 'Change what kit you have, and your workouts switch to moves you can do where you are.' };
-  if (id === 'motivation') return { kind: 'route', go: 'coach', line: 'Message QK: a short plan you agree on together is easier to start.' };
-  return { kind: 'none', line: 'Thanks for saying. Nothing in your plan has changed.' };
+  if (id === 'move') {
+    const from = Number.isInteger(day) ? day : null;
+    if (from == null || !days.includes(from)) return { kind: 'none', line: 'Nothing in your plan has changed.' };
+    const [to, ...others] = moveChoice(days, from);
+    if (to == null) return { kind: 'route', go: 'coach', scope, line: 'Every day already has a session. Message QK and we\'ll find a better fit together.' };
+    const after = days.filter(d => d !== from).concat(to).sort((a, b) => a - b);
+    return { kind: 'change', scope: 'recurring', answer: id, field: 'days', before: days, after, from, to, choices: others,
+      line: `I recommend moving your ${NAMES[from]} session to ${NAMES[to]}. Does that work?` };
+  }
+  if (id === 'place') {
+    if (!forward) return { kind: 'exception', scope: 'today', ex: { kind: 'equipment', setup: 'travel' }, line: 'Today: moves for the kit you have with you, same muscles. Your usual plan stays as it is.' };
+    return { kind: 'route', go: 'equipment', scope, line: 'Change what kit you have, and your workouts switch to moves you can do where you are.' };
+  }
+  if (id === 'motivation') return { kind: 'route', go: 'coach', scope, line: 'Message QK: a short plan you agree on together is easier to start.' };
+  return { kind: 'none', scope, line: 'Thanks for saying. Nothing in your plan has changed.' };
 }
 
-/** Accept a change. Returns the undo record. */
-export function accept(S, p, now = Date.now()) {
+/** Before/after of a recurring proposal, in plain words (the preview the person agrees to). */
+export function preview(p) {
   if (p?.kind !== 'change') return null;
-  S.plan ||= {};
-  const undo = { field: p.field, from: p.field === 'days' ? [...(S.plan.days || [])] : S.plan.minutes ?? null, at: now };
-  if (p.field === 'days') S.plan.days = [...p.to]; else S.plan.minutes = p.to;
-  S.barrier = { ...(S.barrier || {}), accepted: { ...p, at: now }, undo };
-  return undo;
+  if (p.field === 'days') return { before: `Now: ${dayList(p.before) || 'no set days'}`, after: `After: ${dayList(p.after)}` };
+  const m = v => (typeof v === 'number' ? `about ${v} min` : v && typeof v === 'object' ? Object.entries(v).map(([d, x]) => `${NAMES[d].slice(0, 3)} ${x} min`).join(', ') : 'not set');
+  return { before: `Now: ${m(p.before)}`, after: `After: ${m(p.after)}` };
 }
-export function undo(S) {
-  const u = S?.barrier?.undo; if (!u) return false;
+
+/**
+ * Bind a recurring proposal to what the person is looking at: the exact preview, plan revision and fingerprint,
+ * account and expiry. Stored as S.barrier.pending (one at a time). Returns the bound record.
+ */
+export function review(S, p, now = Date.now(), { account = accountOf(S) } = {}) {
+  if (p?.kind !== 'change') return p;
+  OPP.trackPlan(S, now);
+  const rec = { ...p, id: `rv:${now}:${OPP.planRev(S)}`, account, baseRev: OPP.planRev(S), baseSig: OPP.planSig(S), createdAt: now, expiresAt: now + BARRIER.proposalHours * 3600e3, preview: preview(p) };
+  S.barrier = { ...(S.barrier || {}), pending: rec };
+  return rec;
+}
+/** Drop a pending proposal that no longer fits (other account, plan edited, expired, a hold). Returns the reason or null. */
+export function invalidate(S, now = Date.now(), { account = accountOf(S) } = {}) {
+  const p = S?.barrier?.pending; if (!p) return null;
+  const why = p.account !== account ? 'account' : OPP.planSig(S) !== p.baseSig ? 'stale' : now > p.expiresAt ? 'expired' : holdNow(S, now) ? 'hold' : null;
+  if (why) S.barrier = { ...S.barrier, pending: null };
+  return why;
+}
+/** Commit a reviewed proposal once, atomically. Returns { ok, rev } or { ok:false, reason } with nothing changed. */
+export function commit(S, rec, now = Date.now(), { account = accountOf(S) } = {}) {
+  const b = S?.barrier || {};
+  if (rec?.id && b.committed?.[rec.id]) return { ok: true, already: true };
+  const p = b.pending;
+  if (!p || !rec || p.id !== rec.id) return { ok: false, reason: 'missing' };
+  if (p.account !== account) { invalidate(S, now, { account }); return { ok: false, reason: 'account' }; }
+  if (now > p.expiresAt) { S.barrier = { ...b, pending: null }; return { ok: false, reason: 'expired' }; }
+  if (OPP.planSig(S) !== p.baseSig) { S.barrier = { ...b, pending: null }; return { ok: false, reason: 'stale' }; }
+  if (holdNow(S, now) || (restricted(S) && p.field)) { S.barrier = { ...b, pending: null }; return { ok: false, reason: 'hold' }; }
+  const fresh = proposal(S, p.answer, { scope: 'forward', now: p.createdAt, day: p.from ?? null });
+  if (fresh.kind !== 'change' || JSON.stringify(fresh.after) !== JSON.stringify(p.after) || fresh.field !== p.field) { S.barrier = { ...b, pending: null }; return { ok: false, reason: 'changed' }; }
+  // One write: the field, then one new plan revision.
   S.plan ||= {};
-  if (u.field === 'days') S.plan.days = [...u.from]; else if (u.from == null) delete S.plan.minutes; else S.plan.minutes = u.from;
-  S.barrier = { ...S.barrier, undo: null, accepted: null, undone: Date.now() };
-  return true;
+  const from = structuredClone(S.plan[p.field] ?? null);
+  S.plan[p.field] = structuredClone(p.after);
+  const rev = OPP.trackPlan(S, now, 'client-review');
+  S.barrier = { ...b, pending: null, committed: { ...(b.committed || {}), [p.id]: now }, accepted: { line: p.line, at: now, scope: 'recurring' },
+    undo: { id: p.id, field: p.field, from, to: structuredClone(p.after), sigAfter: OPP.planSig(S), rev, at: now, account } };
+  return { ok: true, rev };
+}
+
+/* ---------- Today only ---------- */
+/** Apply a "just today" exception: a dated record plus the today-only effect the workout already reads
+ *  (S.timeCap for time, S.profile.setupToday for kit). plan.days and plan.minutes are never touched. */
+export function applyToday(S, p, now = Date.now()) {
+  if (p?.kind !== 'exception') return { ok: false, reason: 'not-today' };
+  const key = OPP.todayKey(now), ds = new Date(now).toDateString();
+  const rec = OPP.addException(S, key, p.ex, now); if (!rec) return { ok: false, reason: 'invalid' };
+  if (p.ex.kind === 'time') S.timeCap = { day: ds, mins: p.ex.mins };
+  if (p.ex.kind === 'equipment') (S.profile ||= {}).setupToday = { key: p.ex.setup, day: ds };
+  S.barrier = { ...(S.barrier || {}), accepted: { line: p.line, at: now, scope: 'today' }, today: { key, kind: p.ex.kind } };
+  return { ok: true, key };
+}
+/** Take today's exception back. */
+export function undoToday(S, now = Date.now()) {
+  const t = S?.barrier?.today, key = OPP.todayKey(now), ds = new Date(now).toDateString();
+  if (!t || t.key !== key) return { ok: false, reason: 'none' };
+  OPP.removeException(S, key);
+  if (t.kind === 'time' && S.timeCap?.day === ds) S.timeCap = null;
+  if (t.kind === 'equipment' && S.profile?.setupToday?.day === ds) delete S.profile.setupToday;
+  S.barrier = { ...S.barrier, today: null, accepted: null };
+  return { ok: true };
+}
+
+/** Accept: a today-only exception applies at once; a recurring change goes through review → commit. */
+export function accept(S, p, now = Date.now(), ctx = {}) {
+  if (p?.kind === 'exception') return applyToday(S, p, now);
+  if (p?.kind !== 'change') return null;
+  const rec = p.id ? p : review(S, p, now, ctx);
+  return commit(S, rec, now, ctx);
+}
+/** Undo the last recurring change, only if the plan is still exactly what it wrote. */
+export function undo(S, now = Date.now(), { account = accountOf(S) } = {}) {
+  const u = S?.barrier?.undo; if (!u) return { ok: false, reason: 'none' };
+  if (u.account && u.account !== account) return { ok: false, reason: 'account' };
+  if (OPP.planSig(S) !== u.sigAfter) { S.barrier = { ...S.barrier, undo: null, accepted: null }; return { ok: false, reason: 'newer-edit' }; }
+  S.plan ||= {};
+  if (u.from == null) delete S.plan[u.field]; else S.plan[u.field] = structuredClone(u.from);
+  OPP.trackPlan(S, now, 'client-undo');
+  S.barrier = { ...S.barrier, undo: null, accepted: null, undone: now };
+  return { ok: true };
 }
 export function answered(S, id, now = Date.now()) { S.barrier = { ...(S.barrier || {}), askedAt: now, answer: id }; }
 export function notNow(S, now = Date.now()) { S.barrier = { ...(S.barrier || {}), snoozeUntil: now + BARRIER.snoozeDays * DAY }; }
 export function stopAsking(S) { S.barrier = { ...(S.barrier || {}), off: true }; }
+
+/* ---------- "Something changed?" on the Today card ---------- */
+export const CHANGED = Object.freeze([
+  { id: 'time', label: 'Time is short' },
+  { id: 'kit', label: 'No equipment' },
+  { id: 'unwell', label: 'Feeling unwell or pain' },
+  { id: 'scope', label: 'Just today or going forward?' },
+]);
+/** Always one tap away, whatever the preference or answer. */
+export const SAFETY = Object.freeze([{ go: 'stop', label: 'Stop' }, { go: 'help', label: 'Help now' }]);
+/**
+ * What the sheet shows for an answer. mode: 'recommend' (default, "Give me your recommendation") shows one option and
+ * keeps the rest behind "Other options"; 'alternatives' ("Show me alternatives too") lists them straight away. The
+ * mode changes only how much is shown: the recommendation, the safety routes and the rules are the same.
+ */
+export function somethingChanged(S, reason, { mode = 'recommend', now = Date.now() } = {}) {
+  const base = { safety: SAFETY, mode: mode === 'alternatives' ? 'alternatives' : 'recommend' };
+  let rec, others = [];
+  if (reason === 'time') { rec = proposal(S, 'time', { scope: 'today', now }); others = [{ go: 'todayChange', label: 'Shorter session, another day or rest' }, { go: 'shortToday', label: 'Pick the minutes myself' }]; }
+  else if (reason === 'kit') { rec = proposal(S, 'place', { scope: 'today', now }); others = [{ go: 'equipment', label: 'Change my kit for good' }, { go: 'todayChange', label: 'Another day or rest' }]; }
+  else if (reason === 'unwell') { rec = { kind: 'route', go: 'pain', scope: 'today', line: 'Let\'s look after that first. Tell the app what hurts and today\'s plan works around it. If it\'s sharp, getting worse, or you feel unwell, rest today and see a doctor or physio.' }; others = [{ go: 'todayChange', label: 'Rest today' }]; }
+  else if (reason === 'scope') return { ...base, ask: 'Just today or going forward?', choices: [{ id: 'today', label: 'Just today' }, { id: 'forward', label: 'Going forward' }] };
+  else return { ...base, rec: proposal(S, 'other', { now }), others: [], showOthers: false };
+  return { ...base, rec, others, showOthers: base.mode === 'alternatives' };
+}
+
+/* ---------- Coming back, liking it, finishing ---------- */
+/** After 2+ weeks with nothing recorded: "Welcome back. What fits this week?" No count, no backlog, no catch-up. */
+export function welcomeBack(S, now = Date.now()) {
+  if (!S?.plan?.days?.length || holdNow(S, now)) return null;
+  const last = OPP.lastActivityKey(S); if (!last) return null;
+  const t = OPP.todayKey(now), gap = Math.round((keyTime(t) - keyTime(last)) / DAY);
+  if (gap < BARRIER.returnGapDays || S?.barrier?.welcomed === last) return null;
+  return { last, line: 'Welcome back. What fits this week?', options: [{ id: 'same', label: 'Same as before' }, { id: 'fewer', label: 'Fewer days for now' }, { id: 'coach', label: 'Talk to QK' }] };
+}
+export const welcomed = (S, last) => { S.barrier = { ...(S.barrier || {}), welcomed: last }; };
+/** Done but disliked, twice in two weeks: ask what to change. Completion alone is never called a success. */
+export function fitCheck(S, now = Date.now()) {
+  const b = S?.barrier || {};
+  if (b.off || (b.fitAskedAt && now - b.fitAskedAt < BARRIER.askGapDays * DAY)) return null;
+  const t = OPP.todayKey(now), s = OPP.summary(S, OPP.keyAdd(t, -BARRIER.lookbackDays), t, now);
+  if (s.disliked < BARRIER.dislikeMin) return null;
+  return { line: 'You\'ve been getting the sessions done, but you said they haven\'t felt right. What would you change?',
+    options: [{ id: 'exercises', label: 'The exercises' }, { id: 'time', label: 'How long they take' }, { id: 'days', label: 'Which days' }, { id: 'coach', label: 'Talk to QK' }] };
+}
+/** The person reached their goal: reflect it, offer a choice, never a sale or a deficit. */
+export const GOAL_DONE = Object.freeze({ line: 'You\'ve reached the goal you set. What would feel useful now?',
+  options: Object.freeze([{ id: 'routine', label: 'Keep my routine' }, { id: 'new', label: 'Try something new' }, { id: 'less', label: 'Check in less often' }, { id: 'finish', label: 'Finish with a plan I can keep' }]) });
+/** Act on the choice. 'finish' stops planned training (nothing after it is due or missed); history stays. */
+export function goalChoice(S, id, now = Date.now()) {
+  if (id === 'finish') { OPP.setPause(S, { kind: 'finished', now }); S.barrier = { ...(S.barrier || {}), pending: null }; return { ok: true, line: 'Done. Nothing more is planned. Your history and your plan to keep stay here whenever you want them.' }; }
+  if (id === 'less') return { ok: true, go: 'contact', line: 'Choose how often QK checks in. Your plan and access stay the same.' };
+  if (id === 'new') return { ok: true, go: 'goal', line: 'Pick what you\'d like to work on next.' };
+  return { ok: true, line: 'Your routine stays as it is.' };
+}

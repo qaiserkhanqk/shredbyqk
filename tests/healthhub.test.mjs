@@ -1,5 +1,6 @@
 // Health hub and four-tab routing (js/healthhub.js), UX & retention master brief 16 Dec 2026 P0 §1.
 // Run: node tests/healthhub.test.mjs
+import * as HHM from '../js/healthhub.js';
 import { hubOf, canonicalTab, healthView, TABS, HEALTH_SCREENS } from '../js/healthhub.js';
 let pass = 0, fail = 0; const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
 ok('four destinations: Home, Training, Nutrition, Health', TABS.join() === 'today,train,food,health');
@@ -18,4 +19,25 @@ const hold = healthView({ rehabActive: true, rehabHold: true, cycleOn: true, blo
 ok('a rehab hold is first, and "for you now" never exceeds two rows', hold.now[0].go === 'rehab' && /hold/.test(hold.now[0].title) && hold.now.length === 2, hold.now);
 ok('old blood results are not "new"', !healthView({ bloodsAt: Date.now() - 30 * 864e5 }).now.length);
 ok('support is always in the list', [base, hold, healthView({ cycleOn: true })].every(v => v.rows.some(r => r.go === 'help')));
+
+/* ---- Recent changes (UX & retention brief P0 §2, 17 Dec 2026): Health starts with priorities and recent changes ----
+ * This week (today and the 6 days before) against the 7 days before that. Self-reported mood is labelled as such;
+ * at least 3 days in each week, otherwise nothing is shown (never a made-up trend). At most two lines. */
+{
+  const rc = HHM.recentChanges || (() => null);
+  const day = n => { const d = new Date(2026, 11, 17 - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const today = day(0);
+  const moods = [0, 1, 2, 3].map(n => ({ day: day(n), mood: 4 })).concat([7, 8, 9, 10].map(n => ({ day: day(n), mood: 3 })));
+  const sleep = [0, 1, 2].map(n => ({ day: day(n), h: 7.5 })).concat([7, 8, 9].map(n => ({ day: day(n), h: 6.5 })));
+  const r = rc({ moods, sleep, today }) || [];
+  ok('recent changes: mood this week against last week, labelled as your own check-ins', r.some(l => /mood/i.test(l.title) && /check-ins/i.test(l.sub) && /4\.0/.test(l.title) && /3\.0/.test(l.sub)), r);
+  ok('recent changes: sleep this week against last week, in hours', r.some(l => /sleep/i.test(l.title) && /7\.5 h/.test(l.title) && /6\.5 h/.test(l.sub)), r);
+  ok('recent changes: at most two lines', r.length <= 2, r);
+  ok('recent changes: under 3 days in either week shows nothing (no made-up trend)', (rc({ moods: moods.slice(0, 2).concat(moods.slice(4)), sleep: [], today }) || []).length === 0);
+  ok('recent changes: no data at all shows nothing', (rc({ moods: [], sleep: [], today }) || []).length === 0);
+  ok('recent changes: a day outside the two weeks is ignored', (rc({ moods: [0, 1, 2].map(n => ({ day: day(n), mood: 5 })).concat([14, 15, 16].map(n => ({ day: day(n), mood: 1 }))), sleep: [], today }) || []).length === 0);
+  const same = rc({ moods: [0, 1, 2, 7, 8, 9].map(n => ({ day: day(n), mood: 3 })), sleep: [], today }) || [];
+  ok('recent changes: no change is said plainly, not hidden', same.length === 1 && /about the same/i.test(same[0].title), same);
+  ok('recent changes: no "better" or "worse" judgement words', !JSON.stringify(r).match(/better|worse|improv|declin/i), r);
+}
 console.log(fail ? `healthhub: ${fail} of ${pass + fail} FAILED` : `healthhub: all ${pass} pass`); process.exit(fail ? 1 : 0);

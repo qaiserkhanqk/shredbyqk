@@ -50,6 +50,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
     if (['gait', 'rehab', 'lab', 'combine', 'scan'].includes(id)) { await go('train'); await p.evaluate(() => ['#rehabTools', '#athleteTools'].forEach(s => { const e = document.querySelector(s); if (e) e.hidden = false; })); await tap(`#train .train-tools [data-go=${id}]`); }
     else if (['vitals', 'fitage', 'skin', 'bloods'].includes(id)) { await go('longevity'); await p.waitForSelector(`#lgBio [data-go=${id}]`, { timeout: 5000 }); await tap(`#lgBio [data-go=${id}]`); }
     else if (['calm', 'reader'].includes(id)) { await go('brain'); await tap(`#brain .mind-quick [data-go=${id}]`); }
+    // 17 Dec 2026 (four tabs): Mind, Longevity and Cycle open from the Health hub, not from their own bottom tabs.
+    else if (['brain', 'longevity', 'cycle'].includes(id)) { await p.click('.tabs [data-tab=health]'); await tap(`#health [data-hub=${id}]`); }
     else if (id === 'progress') await p.click('#meBtn'); else await p.click(`.tabs [data-tab=${id}]`);
     if (id === 'train' && libOpen) await p.evaluate(() => { const l = document.querySelector('#trainLibrary'); if (l) l.hidden = false; });
   };
@@ -928,10 +930,13 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   }, REVIEW_SEEN);
   await p.reload(); await p.waitForTimeout(600); await go('train'); // QK's plan card lives in Training since #71
   await ov();
-  check('days: QK spots 3 sessions a week for 3 weeks and moves to 3 days, saying why', await p.isVisible('#daysNews') && /3, 3, 3 days the last 3 weeks/.test(await p.textContent('#daysNews')), await p.textContent('#daysNews'));
+  // 17 Dec 2026 (QK master prompt rev 3, §4 and section B "Canonical event, opportunity and plan model"): deliberate
+  // change. A weekly change is now a suggestion with a before and after; the programme keeps 5 days until the person
+  // says "Sounds good". Was: "moves to 3 days" and "the program now has 3 sessions" before any answer.
+  check('days: QK spots 3 sessions a week for 3 weeks and suggests 3 days, saying why', await p.isVisible('#daysNews') && /3, 3, 3 days the last 3 weeks/.test(await p.textContent('#daysNews')) && /Now: 5 days · After: 3 days/.test(await p.textContent('#daysNews')), await p.textContent('#daysNews'));
   await ovClose();
   await go('train');
-  check('days: the program now has 3 sessions', await (async () => { const w = await wk(); return /3 days a week/.test(w.t) && w.n === 3; })());
+  check('days: nothing changes before the person answers (still 5 sessions)', await (async () => { const w = await wk(); return /5 days a week/.test(w.t) && w.n === 5; })());
   await tap('#progHero [data-daysundo]'); await p.waitForTimeout(200);
   check('days: one tap keeps 5 days', /5 days a week/.test((await wk()).t) && !(await p.isVisible('#heroDaysNews')));
   await p.reload(); await p.waitForTimeout(500); await go('train');

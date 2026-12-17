@@ -16,7 +16,9 @@ export const SKELETON_URL = 'models/skeleton/skeleton.glb';
 export const MANIFEST_URL = 'models/skeleton/manifest.json';
 export const ATTRIBUTION = 'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International';
 export const VIS_MIN = 0.5; // [J] same gate as move-contract VIS_OK
-export const COLORS = Object.freeze({ bg: [0x08 / 255, 0x0a / 255, 0x0e / 255], bone: [0.93, 0.885, 0.79], lime: [0.78, 0.96, 0.2] });
+// 17 Dec 2026 (QK master brief rev 3): graphite studio, warm ivory bone, neutral pearl for an explicit highlight. No lime in
+// the body viewport (the brand accent stays on the controls outside it).
+export const COLORS = Object.freeze({ bg: [0.071, 0.078, 0.09], bone: [0.90, 0.85, 0.745], pearl: [0.70, 0.74, 0.80] });
 
 /** The asset descriptor checked by js/anatomy-rig.js checkAsset (rig bone names each segment covers). */
 export const SEGMENT_RIG = Object.freeze({
@@ -198,14 +200,14 @@ function finishPose(manifest, R, estimated, S) {
  * frame: { a: {kneeL, hipL, hipAddL, hipRotL, ankleL, elbowL, ...R, trunkLean, sideBend, separation, pelvisRot},
  * hidden: [keys] }. Signs follow the server: flexion +, adduction (in) +, internal rotation +, ankle dorsiflexion +,
  * trunk lean forward +, side-bend to the left +.
- * Not sent by the server, so drawn as held and dimmed ("estimated"): shoulders (arms hang from the trunk), the head
+ * Not sent by the server, so drawn as held and dimmed ("estimated"): shoulders (arms hang straight down, illustrative), the head
  * and the pelvis's forward tilt, which takes half the trunk lean [J] so a bent-over trunk doesn't fold at the waist.
  * A missing or hidden main angle holds the previous frame's pose (or neutral) and dims that segment; a missing
  * secondary angle (in/out, twist, side-bend, turn) is drawn neutral.
  */
 export function solveFromAngles(manifest, frame, prev = null, { scale = null } = {}) {
   const S = n => scale?.[SCALE_GROUP[n]] || 1, a = frame?.a || {}, hidden = new Set(frame?.hidden || []);
-  const R = {}, estimated = new Set(['humerusL', 'humerusR', 'head', 'neck']);
+  const R = {}, estimated = new Set(['humerusL', 'humerusR', 'head', 'neck']), illustrative = new Set();
   const deg = Math.PI / 180, X = t => rotAxis([1, 0, 0], t * deg), Y = t => rotAxis([0, 1, 0], t * deg), Z = t => rotAxis([0, 0, 1], t * deg);
   // A segment is dimmed only when the angle that sets its main direction is missing (hip bend for the thigh, knee
   // bend for the shin...). Secondary angles (hip in/out and twist, side-bend, turns) are drawn neutral when missing:
@@ -225,12 +227,19 @@ export function solveFromAngles(manifest, frame, prev = null, { scale = null } =
     R['shank' + sd] = held('shank' + sd, R['femur' + sd], kn === null ? null : M3.mul(R['femur' + sd], X(kn)));
     const an = val('ankle' + sd, ['foot' + sd]);
     R['foot' + sd] = held('foot' + sd, R['shank' + sd], an === null ? null : M3.mul(R['shank' + sd], X(-an)));
-    R['humerus' + sd] = R.torso; // shoulder angles aren't sent: arms hang
+    // Shoulders (17 Dec 2026, QK master brief rev 3): a sent shoulder flexion is used; otherwise the upper arm hangs
+    // straight down under gravity (not glued to a leaning trunk) and is labelled illustrative. No motion is invented.
+    const sh = a['shoulder' + sd];
+    if (Number.isFinite(sh) && !hidden.has('shoulder' + sd)) { R['humerus' + sd] = M3.mul(R.torso, X(-sh)); estimated.delete('humerus' + sd); }
+    else {
+      const seg = byName(manifest, 'humerus' + sd), rd = nrm(sub(seg.to, seg.restFrom || seg.pivot)), now = rd && nrm(M3.mulV(R.torso, rd));
+      R['humerus' + sd] = now ? M3.mul(rotBetween(now, [0, -1, 0]), R.torso) : R.torso; illustrative.add('humerus' + sd);
+    }
     const el = val('elbow' + sd, ['forearm' + sd]);
-    R['forearm' + sd] = held('forearm' + sd, R.torso, el === null ? null : M3.mul(R.torso, X(-el)));
+    R['forearm' + sd] = held('forearm' + sd, R['humerus' + sd], el === null ? null : M3.mul(R['humerus' + sd], X(-el)));
     R['hand' + sd] = R['forearm' + sd]; if (estimated.has('forearm' + sd)) estimated.add('hand' + sd);
   }
-  return finishPose(manifest, R, estimated, S);
+  return Object.assign(finishPose(manifest, R, estimated, S), { illustrative });
 }
 /** Angle frames for solveFromAngles from stored curves ({ t: [s], key: [deg] }, js/perflab.js report.curves). */
 export function angleFrames(curves, hidden = []) {
@@ -308,38 +317,65 @@ export const facingDeg = sol => { const f = M3.mulV(sol.R.pelvis, [0, 0, 1]); re
 
 /* ---------------- WebGL2 renderer ---------------- */
 
+// Studio look (QK master brief rev 3, 17 Dec 2026): dark graphite studio with a faint horizon and floor rings for
+// scale, warm ivory bones, deep natural red muscle with a faint fibre grain, soft key and fill, a restrained cool rim
+// and a contact shadow. Matte, not plastic: low, broad specular. No lime or neon inside the body viewport; the only
+// tint (an explicit educational highlight) is a neutral pearl.
 const VS = `#version 300 es
-in vec3 aPos; in vec3 aNrm; uniform mat4 uModel; uniform mat4 uVP; out vec3 vN; out vec3 vW;
-void main(){ vec4 w = uModel * vec4(aPos,1.0); vW = w.xyz; vN = mat3(uModel) * aNrm; gl_Position = uVP * w; }`;
+in vec3 aPos; in vec3 aNrm; uniform mat4 uModel; uniform mat4 uVP; out vec3 vN; out vec3 vW; out vec3 vL;
+void main(){ vec4 w = uModel * vec4(aPos,1.0); vW = w.xyz; vL = aPos; vN = mat3(uModel) * aNrm; gl_Position = uVP * w; }`;
 const FS = `#version 300 es
-precision highp float; in vec3 vN; in vec3 vW; uniform vec3 uEye; uniform vec3 uBase; uniform vec3 uTint; uniform float uTintK; uniform float uDim; uniform vec3 uBg; uniform float uAlpha; out vec4 o;
+precision highp float; in vec3 vN; in vec3 vW; in vec3 vL; uniform vec3 uEye; uniform vec3 uBase; uniform vec3 uTint; uniform float uTintK; uniform float uDim;
+uniform vec3 uBg; uniform float uAlpha; uniform float uMuscle; uniform float uGrey; out vec4 o;
 void main(){
   vec3 n = normalize(vN); vec3 v = normalize(uEye - vW); if (dot(n,v) < 0.0) n = -n;
-  vec3 key = normalize(vec3(-0.45, 0.8, 0.55)), fill = normalize(vec3(0.7, 0.25, 0.45)), back = normalize(vec3(0.1, 0.35, -1.0));
-  float wrapK = max((dot(n,key)+0.25)/1.25, 0.0), wrapF = max((dot(n,fill)+0.4)/1.4, 0.0);
-  float hemi = 0.5 + 0.5*n.y;
-  vec3 h = normalize(key + v); float spec = pow(max(dot(n,h),0.0), 36.0) * 0.22;
-  float rim = pow(1.0 - max(dot(n,v),0.0), 3.0);
+  vec3 key = normalize(vec3(-0.45, 0.85, 0.6)), fill = normalize(vec3(0.75, 0.2, 0.5)), rimL = normalize(vec3(0.2, 0.4, -1.0));
+  float ndk = dot(n,key);
+  float wrapK = max((ndk + 0.3) / 1.3, 0.0), wrapF = max((dot(n,fill) + 0.5) / 1.5, 0.0), hemi = 0.5 + 0.5 * n.y;
+  vec3 h = normalize(key + v);
+  float spec = pow(max(dot(n,h),0.0), mix(22.0, 14.0, uMuscle)) * mix(0.10, 0.05, uMuscle); // broad and low: matte
+  float rim = pow(1.0 - max(dot(n,v),0.0), 3.5) * max(dot(-v, rimL) * 0.5 + 0.5, 0.25);
   vec3 base = mix(uBase, uTint, uTintK);
-  vec3 c = base * (0.16 + 0.70*wrapK + 0.22*wrapF + 0.18*hemi) + vec3(spec) + rim * mix(vec3(0.55,0.62,0.75), uTint, uTintK) * (0.28 + 0.5*uTintK);
-  c += uTint * 0.22 * uTintK; // highlighted bones glow a little
+  // muscle: faint fibre grain running along the limb (model-space, no UVs) and a little light let through the edge
+  float fib = sin(vL.x * 620.0 + vL.z * 470.0 + sin(vL.y * 30.0) * 2.5);
+  base *= 1.0 - uMuscle * 0.07 * (0.5 + 0.5 * fib);
+  vec3 sss = uMuscle * vec3(0.20, 0.03, 0.02) * max(0.0, 0.35 - ndk);
+  vec3 c = base * (0.13 + 0.68*wrapK + 0.20*wrapF + 0.14*hemi) + sss + vec3(spec) + rim * vec3(0.42,0.50,0.62) * 0.30;
+  c = mix(c, vec3(dot(c, vec3(0.3,0.59,0.11))), uGrey * 0.85); // "tracking unsure": greyed, never drawn as fact
   c *= mix(1.0, 0.45, uDim);
-  float fog = clamp((length(uEye - vW) - 2.2) / 6.0, 0.0, 0.35);
+  float fog = clamp((length(uEye - vW) - 2.4) / 7.0, 0.0, 0.3);
   o = vec4(mix(c, uBg, fog), uAlpha);
 }`;
 // Muscles: each vertex follows up to two bones (slots into uM), blended near a joint so the muscle bends with it.
 const MVS = `#version 300 es
-in vec3 aPos; in vec3 aNrm; in vec2 aSeg; in float aW; uniform mat4 uM[3]; uniform mat4 uVP; out vec3 vN; out vec3 vW;
+in vec3 aPos; in vec3 aNrm; in vec2 aSeg; in float aW; uniform mat4 uM[3]; uniform mat4 uVP; out vec3 vN; out vec3 vW; out vec3 vL;
 void main(){ mat4 m = uM[int(aSeg.x + 0.5)] * aW + uM[int(aSeg.y + 0.5)] * (1.0 - aW);
-  vec4 w = m * vec4(aPos,1.0); vW = w.xyz; vN = mat3(m) * aNrm; gl_Position = uVP * w; }`;
-/** Muscle colours: main target, and the other muscles the exercise trains (drawn see-through so the bones still show). */
-export const MUSCLE_COLORS = Object.freeze({ main: [0.86, 0.3, 0.25], also: [0.9, 0.52, 0.45] });
+  vec4 w = m * vec4(aPos,1.0); vW = w.xyz; vL = aPos; vN = mat3(m) * aNrm; gl_Position = uVP * w; }`;
+/**
+ * Muscle colours. neutral: the whole-body layer (deep natural red, the default). target: muscles the exercise usually
+ * works, shown only when asked; other: the rest while targets are shown (muted, not hidden). Never activation.
+ */
+export const MUSCLE_COLORS = Object.freeze({ neutral: [0.50, 0.11, 0.09], target: [0.62, 0.14, 0.11], other: [0.36, 0.25, 0.24], main: [0.62, 0.14, 0.11], also: [0.50, 0.11, 0.09] });
+// Studio backdrop: graphite gradient with a soft horizon band (screen space).
+const BVS = `#version 300 es
+in vec2 aP; out vec2 vS; void main(){ vS = aP; gl_Position = vec4(aP, 0.999, 1.0); }`;
+const BFS = `#version 300 es
+precision highp float; in vec2 vS; uniform vec3 uBg; uniform float uHz; out vec4 o;
+void main(){ float y = vS.y; vec3 top = uBg * 1.35, low = uBg * 0.8;
+  vec3 c = mix(low, top, smoothstep(-1.0, 1.0, y));
+  c += vec3(0.022, 0.024, 0.028) * exp(-pow((y - uHz) * 9.0, 2.0)); // horizon
+  c *= 1.0 - 0.25 * pow(length(vS * vec2(0.8, 0.6)), 2.0); // vignette
+  o = vec4(c, 1.0); }`;
 const GVS = `#version 300 es
-in vec2 aP; uniform mat4 uVP; uniform vec2 uC; out vec2 vP; void main(){ vP = aP; gl_Position = uVP * vec4(aP.x*2.2+uC.x, 0.0, aP.y*2.2+uC.y, 1.0); }`;
+in vec2 aP; uniform mat4 uVP; uniform vec2 uC; out vec2 vP; void main(){ vP = aP; gl_Position = uVP * vec4(aP.x*2.4+uC.x, 0.0, aP.y*2.4+uC.y, 1.0); }`;
+// Floor: faint rings every half metre for scale, and a soft contact shadow under the feet.
 const GFS = `#version 300 es
 precision highp float; in vec2 vP; uniform vec3 uBg; out vec4 o;
-void main(){ float r = length(vP); float glow = smoothstep(1.0, 0.0, r) * 0.06; float sh = smoothstep(0.32, 0.0, length(vP*vec2(1.0,1.4))) * 0.55;
-  vec3 c = uBg + vec3(0.07,0.08,0.10)*glow*6.0; o = vec4(c*(1.0-sh), smoothstep(1.0, 0.6, r)); }`;
+void main(){ float r = length(vP), m = r * 2.4;
+  float ring = (1.0 - smoothstep(0.0, 0.012, abs(fract(m * 2.0 + 0.5) - 0.5) / 2.0)) * 0.05 * smoothstep(1.0, 0.3, r);
+  float sh = smoothstep(0.17, 0.0, length(vP*vec2(1.0,1.25))) * 0.6;
+  vec3 c = uBg * 1.25 + vec3(ring);
+  o = vec4(c * (1.0 - sh), smoothstep(1.0, 0.55, r) * 0.95); }`;
 
 const mat4 = {
   persp(fov, asp, n, f) { const t = 1 / Math.tan(fov / 2); return [t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]; },
@@ -347,11 +383,35 @@ const mat4 = {
   mul(a, b) { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; },
 };
 
-/** Camera from orbit angles. yaw 0 = looking from the recording camera's side (+Z). */
-export function cameraFor({ yaw = 0, pitch = 8, zoom = 1, target = [0, 0.82, 0], aspect = 0.75 } = {}) {
-  const a = yaw * Math.PI / 180, b = pitch * Math.PI / 180, d = 3.9 / zoom;
+export const FOV_DEG = 32;
+/** Camera from orbit angles. yaw 0 = looking from the recording camera's side (+Z). dist: distance at zoom 1. */
+export function cameraFor({ yaw = 0, pitch = 8, zoom = 1, target = [0, 0.82, 0], aspect = 0.75, dist = 3.9 } = {}) {
+  const a = yaw * Math.PI / 180, b = pitch * Math.PI / 180, d = dist / zoom;
   const eye = [target[0] + d * Math.sin(a) * Math.cos(b), target[1] + d * Math.sin(b), target[2] + d * Math.cos(a) * Math.cos(b)];
-  return { eye, vp: mat4.mul(mat4.persp(32 * Math.PI / 180, aspect, 0.05, 30), mat4.look(eye, target, [0, 1, 0])) };
+  return { eye, target, vp: mat4.mul(mat4.persp(FOV_DEG * Math.PI / 180, aspect, 0.05, 30), mat4.look(eye, target, [0, 1, 0])) };
+}
+
+/**
+ * One fixed framing for a whole recording (17 Dec 2026): the box around every frame's feet, hands and head, so the
+ * camera stays still across reps and nothing is clipped. Returns { target, dist } for cameraFor at zoom 1 [J]: 8%
+ * margin, the box's horizontal reach counted for any orbit angle. sols: solved frames.
+ */
+export function fitView(sols, { aspect = 0.75, margin = 1.08, pitch = 8 } = {}) {
+  const ps = [];
+  for (const s of sols || []) {
+    if (!s?.joints) continue;
+    for (const k of ['ankleL', 'ankleR', 'kneeL', 'kneeR', 'hipL', 'hipR', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'wristL', 'wristR']) if (s.joints[k]) ps.push(s.joints[k]);
+    if (s.W?.head) ps.push(add(s.W.head, M3.mulV(s.R.head, [0, 0.16, 0])));
+    for (const k of ['wristL', 'wristR']) { const seg = k === 'wristL' ? 'forearmL' : 'forearmR'; if (s.joints[k] && s.R?.[seg]) ps.push(add(s.joints[k], M3.mulV(s.R[seg], [0, -0.17, 0]))); } // fingertips
+  }
+  if (!ps.length) return { target: [0, 0.85, 0], dist: 3.9 };
+  ps.push([ps[0][0], 0, ps[0][2]]); // the floor
+  const lo = [0, 1, 2].map(k => Math.min(...ps.map(p => p[k]))), hi = [0, 1, 2].map(k => Math.max(...ps.map(p => p[k])));
+  const c = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+  const reach = Math.max(...ps.map(p => Math.hypot(p[0] - c[0], p[2] - c[2]))), halfH = (hi[1] - lo[1]) / 2;
+  const t = Math.tan(FOV_DEG * Math.PI / 360), tilt = Math.cos(pitch * Math.PI / 180);
+  const dist = Math.max(halfH * margin / (t * tilt), reach * margin / (t * aspect)) + reach * 0.3; // nearer parts sit closer to the camera
+  return { target: c, dist };
 }
 
 /** Make a renderer on a canvas. Returns null when WebGL2 is not available (the caller falls back to the 2D viewer). */
@@ -364,8 +424,9 @@ export function createRenderer(canvas, glb) {
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     return p;
   };
-  const P = prog(VS, FS), G = prog(GVS, GFS);
-  const U = n => gl.getUniformLocation(P, n), GU = n => gl.getUniformLocation(G, n);
+  const P = prog(VS, FS), G = prog(GVS, GFS), B = prog(BVS, BFS);
+  const cache = p => { const L = {}; return n => (n in L ? L[n] : (L[n] = gl.getUniformLocation(p, n))); };
+  const U = cache(P), GU = cache(G), BU = cache(B);
   let MP = null, MU = null; const muscles = {}; // built on first addMuscles, so the bones-only viewer costs nothing extra
   const meshes = {};
   for (const [name, m] of Object.entries(glb.segments)) {
@@ -377,36 +438,34 @@ export function createRenderer(canvas, glb) {
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
     meshes[name] = { vao, n: m.idx.length, type: m.idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
   }
-  const gvao = gl.createVertexArray(); gl.bindVertexArray(gvao);
-  const gb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, gb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  const gl0 = gl.getAttribLocation(G, 'aP'); gl.enableVertexAttribArray(gl0); gl.vertexAttribPointer(gl0, 2, gl.FLOAT, false, 0, 0);
+  const quad = prog0 => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const l = gl.getAttribLocation(prog0, 'aP'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); return vao; };
+  const gvao = quad(G), bvao = quad(B);
   gl.bindVertexArray(null);
   const ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-  function drawMuscles(sol, cam, show) { // main target solid, the rest see-through over the bones
-    gl.useProgram(MP); gl.uniformMatrix4fv(MU('uVP'), false, cam.vp); gl.uniform3fv(MU('uEye'), cam.eye);
-    gl.uniform3fv(MU('uTint'), COLORS.lime); gl.uniform1f(MU('uTintK'), 0); gl.uniform3fv(MU('uBg'), COLORS.bg);
-    const one = (name, base, alpha) => {
-      const m = muscles[name]; if (!m) return;
+  const common = (u, cam, grey) => { gl.uniformMatrix4fv(u('uVP'), false, cam.vp); gl.uniform3fv(u('uEye'), cam.eye); gl.uniform3fv(u('uTint'), COLORS.pearl); gl.uniform3fv(u('uBg'), COLORS.bg); gl.uniform1f(u('uGrey'), grey ? 1 : 0); };
+  function drawMuscles(sol, cam, { names, colour, alpha, grey }) {
+    gl.useProgram(MP); common(MU, cam, grey); gl.uniform1f(MU('uTintK'), 0); gl.uniform1f(MU('uMuscle'), 1);
+    const see = alpha < 0.999;
+    if (see) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
+    gl.uniform1f(MU('uAlpha'), alpha);
+    for (const name of names) {
+      const m = muscles[name]; if (!m || !sol.mats[m.segs[0]]) continue;
       const mats = [0, 1, 2].map(i => sol.mats[m.segs[i]] || sol.mats[m.segs[0]] || ID);
-      if (!sol.mats[m.segs[0]]) return;
       gl.uniformMatrix4fv(MU('uM'), false, new Float32Array([...mats[0], ...mats[1], ...mats[2]]));
-      gl.uniform3fv(MU('uBase'), base); gl.uniform1f(MU('uAlpha'), alpha);
-      gl.uniform1f(MU('uDim'), m.segs.some(s => sol.estimated.has(s)) ? 1 : 0);
+      gl.uniform3fv(MU('uBase'), colour(name)); gl.uniform1f(MU('uDim'), m.segs.some(s => sol.estimated.has(s)) ? 1 : 0);
       gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
-    };
-    for (const n of show.main || []) one(n, MUSCLE_COLORS.main, 1);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    for (const n of show.also || []) one(n, MUSCLE_COLORS.also, 0.5);
-    gl.depthMask(true); gl.disable(gl.BLEND);
+    }
+    if (see) { gl.depthMask(true); gl.disable(gl.BLEND); }
   }
   return {
     // Release every buffer, shader and texture this renderer made: losing the context frees all of them at once
     // (brief §9: a destroyed viewer must not keep GPU memory). Safe to call twice.
     destroy() { try { gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch {} },
     gl,
-    /** Add muscle meshes (parseGLB of muscles-<lod>.glb). */
+    /** Add muscle meshes (parseGLB of muscles-<lod>.glb). Returns how many muscle meshes are ready. */
     addMuscles(mglb) {
-      if (!MP) { MP = prog(MVS, FS); const L = {}; MU = n => (n in L ? L[n] : (L[n] = gl.getUniformLocation(MP, n))); }
+      if (!MP) { MP = prog(MVS, FS); MU = cache(MP); }
       for (const [name, m] of Object.entries(mglb.segments)) {
         if (!m.slots) continue;
         const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -421,36 +480,52 @@ export function createRenderer(canvas, glb) {
       return Object.keys(muscles).length;
     },
     hasMuscles: () => Object.keys(muscles).length > 0,
-    draw(sol, cam, { highlight = [], isolate = null, muscles: show = null } = {}) { // isolate: segment names drawn solid, the rest ghosted; show: {main, also} muscle mesh names
+    muscleNames: () => Object.keys(muscles),
+    /**
+     * Draw one frame. layer: 'combined' (bones under muscles; muscles hide what they cover), 'bones', 'muscles'.
+     * muscleAlpha: 1 opaque … lower lets the bones show through (the see-through control). targets: { main, also }
+     * mesh names drawn in the target colour with the rest muted, only when the person asked for them.
+     * highlight: bone segments tinted pearl (explicit only). isolate: segments solid, the rest ghosted.
+     * unsure: the whole body greyed ("tracking unsure here").
+     */
+    draw(sol, cam, { highlight = [], isolate = null, layer = 'combined', muscleAlpha = 1, targets = null, unsure = false, muscles: legacy = null } = {}) {
       const w = canvas.width, h = canvas.height; gl.viewport(0, 0, w, h);
       gl.clearColor(...COLORS.bg, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      // ground glow and contact shadow
-      gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.DEPTH_TEST);
+      const hz = toScreen(cam.vp, add(cam.eye, scl(nrm([cam.target[0] - cam.eye[0], 0, cam.target[2] - cam.eye[2]]) || [0, 0, -1], 25)).map((v, i) => (i === 1 ? 0 : v)), 2, 2);
+      gl.useProgram(B); gl.uniform3fv(BU('uBg'), COLORS.bg); gl.uniform1f(BU('uHz'), hz ? 1 - hz[1] : 0); gl.bindVertexArray(bvao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(G); gl.uniformMatrix4fv(GU('uVP'), false, cam.vp); gl.uniform3fv(GU('uBg'), COLORS.bg); gl.uniform2fv(GU('uC'), [0, 0.05]);
       gl.bindVertexArray(gvao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
-      gl.useProgram(P); gl.uniformMatrix4fv(U('uVP'), false, cam.vp); gl.uniform3fv(U('uEye'), cam.eye);
-      gl.uniform3fv(U('uBase'), COLORS.bone); gl.uniform3fv(U('uTint'), COLORS.lime); gl.uniform3fv(U('uBg'), COLORS.bg);
-      const solid = isolate?.length ? new Set(isolate) : null;
-      const pass = (names, alpha) => {
-        gl.uniform1f(U('uAlpha'), alpha);
-        for (const name of names) {
-          const m = meshes[name], mat = sol.mats[name]; if (!m || !mat) continue;
-          gl.uniformMatrix4fv(U('uModel'), false, mat);
-          gl.uniform1f(U('uTintK'), highlight.includes(name) ? 0.88 : 0);
-          gl.uniform1f(U('uDim'), sol.estimated.has(name) ? 1 : 0);
-          gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
+      const haveM = !!MP && Object.keys(muscles).length > 0, lay = haveM ? layer : 'bones';
+      if (lay !== 'muscles') {
+        gl.useProgram(P); common(U, cam, unsure); gl.uniform3fv(U('uBase'), COLORS.bone); gl.uniform1f(U('uMuscle'), 0);
+        const solid = isolate?.length ? new Set(isolate) : null;
+        const pass = (names, alpha) => {
+          gl.uniform1f(U('uAlpha'), alpha);
+          for (const name of names) {
+            const m = meshes[name], mat = sol.mats[name]; if (!m || !mat) continue;
+            gl.uniformMatrix4fv(U('uModel'), false, mat);
+            gl.uniform1f(U('uTintK'), highlight.includes(name) ? 0.55 : 0);
+            gl.uniform1f(U('uDim'), sol.estimated.has(name) ? 1 : 0);
+            gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
+          }
+        };
+        const all = Object.keys(meshes);
+        if (!solid) pass(all, 1);
+        else { // the isolated joint solid first, then the rest as a faint ghost that never hides it
+          pass(all.filter(n => solid.has(n)), 1);
+          gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+          pass(all.filter(n => !solid.has(n)), 0.13);
+          gl.depthMask(true); gl.disable(gl.BLEND);
         }
-      };
-      const all = Object.keys(meshes);
-      if (!solid) pass(all, 1);
-      else { // the isolated joint solid first, then the rest as a faint ghost that never hides it
-        pass(all.filter(n => solid.has(n)), 1);
-        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-        pass(all.filter(n => !solid.has(n)), 0.13);
-        gl.depthMask(true); gl.disable(gl.BLEND);
       }
-      if (show && MP) drawMuscles(sol, cam, show);
+      if (haveM && lay !== 'bones') {
+        const tg = targets || legacy, main = new Set(tg?.main || []), also = new Set(tg?.also || []);
+        const colour = !tg ? () => MUSCLE_COLORS.neutral : n => (main.has(n) ? MUSCLE_COLORS.target : also.has(n) ? MUSCLE_COLORS.neutral : MUSCLE_COLORS.other);
+        drawMuscles(sol, cam, { names: Object.keys(muscles), colour, alpha: lay === 'muscles' ? 1 : Math.max(0.15, Math.min(1, muscleAlpha)), grey: unsure });
+      }
       gl.bindVertexArray(null);
     },
   };
@@ -519,6 +594,14 @@ export function rangeArc(sol, joint, side, lo, hi, { radius = 0.13, steps = 24 }
   const pt = d => add(c, scl(add(scl(u, Math.cos(d * Math.PI / 180)), scl(v, Math.sin(d * Math.PI / 180))), radius));
   const [l, h] = lo <= hi ? [lo, hi] : [hi, lo];
   return { centre: c, points: Array.from({ length: steps + 1 }, (_, i) => pt(l + (h - l) * i / steps)), ends: [pt(l), pt(h)] };
+}
+/**
+ * The thin neutral measurement line at one joint (17 Dec 2026, replaces the drawn arc): the three joint centres the
+ * angle is taken between (end, joint, end), in world space. Draws the bones' own positions; it measures nothing.
+ */
+export function measureLine(sol, joint, side) {
+  const J = INSPECT[joint]; if (!J || !sol?.joints) return null;
+  const pts = J.pts(side).map(k => sol.joints[k]); return pts.every(Boolean) ? pts : null;
 }
 /** World point → canvas pixels with a camera from cameraFor (null behind the camera). */
 export function toScreen(vp, p, w, h) {

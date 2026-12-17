@@ -40,6 +40,9 @@ export function initDone(c) {
     if (ra && rateCtx?.restAsk) { const f = rateCtx.restAsk; rateCtx.restAsk = null; $('#doneRestAsk')?.remove(); return f(ra.dataset.restask === 'yes'); }
     const b = e.target.closest('[data-feelr]');
     if (b && rateCtx) { rateCtx.rated = true; markOverall(b.dataset.feelr); return rateCtx.onRate?.(b.dataset.feelr); }
+    // Liking is kept apart from effort (QK master prompt rev 3, 17 Dec 2026): done but disliked is not a success.
+    const dl = e.target.closest('[data-dislike]');
+    if (dl && rateCtx?.onDislike) { dl.setAttribute('aria-pressed', 'true'); dl.textContent = 'Noted. We\'ll ask what to change.'; dl.disabled = true; return rateCtx.onDislike(); }
     if (e.target.closest('#doneStretch') && rateCtx) { const go = rateCtx.onStretch; close(); go?.(); }
   });
 }
@@ -111,6 +114,7 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
     ${rateCtx ? `<div class="done-rate stack">
       <span class="eyebrow">How was today's workout?</span>
       <div class="seg" id="feelSeg">${[['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard']].map(([v, l]) => `<button type="button" data-feelr="${v}">${l}</button>`).join('')}</div>
+      ${rateCtx.onDislike ? '<button type="button" class="linkbtn small" data-dislike aria-pressed="false">It didn\'t feel right for me</button>' : ''}
       ${rateCtx.muscles?.length ? `<details class="fold mf"><summary class="small"><b>How did each muscle feel?</b> <span class="muted">Optional</span></summary>
       <p class="muted small" style="margin:6px 0">One tap each. The app adds or takes away a set for that muscle next time.</p>
       <div class="mf-rows" id="mfRows">${rateCtx.muscles.map(m => `<div class="mf-row"><span>${esc(m)}</span><div class="seg">${FEEL.map(f => `<button type="button" data-feelm="${esc(m)}" data-v="${f.v}">${f.label}</button>`).join('')}</div></div>`).join('')}</div></details>` : ''}

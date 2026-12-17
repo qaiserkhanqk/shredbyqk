@@ -8,6 +8,7 @@
 import { boardPrivacy } from './boardstate.js';
 import { foodDayRows, foodWeekSummary, placeRows } from './foodsync.js';
 import { careSummary } from './dash.js';
+import { withShared } from './remember.js'; // only "Share with my coach" memory leaves the phone (17 Dec 2026 brief)
 import { weekScore, weekStart, weekKey } from './leaderboard.js';
 import { planUploads, markSent, freezeTarget } from './scoresync.js';
 import { allWeights, daysToCheckin, checkinDue } from './adapt.js';
@@ -296,7 +297,7 @@ export async function pushAll(cloud, S, mark = {}) {
     ...(food ? { food_week: food } : {}),
     name: S.profile?.name || null, goal: S.profile?.goal || null, sex: S.profile?.sex || null, area: S.profile?.area || null, weekly_goal: S.profile?.weeklyGoal || null,
     plan: S.plan || null, program: S.program ? { id: S.program.id, name: (S.customPrograms || []).find(p => p.id === S.program.id)?.name, block: S.program.block || 1, start: S.program.start, blockStart: S.program.blockStart } : null,
-    care: careSummary(S),
+    care: withShared(careSummary(S), S, Date.now()),
     last_seen: new Date().toISOString(),
   });
   return {
