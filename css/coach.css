@@ -20,7 +20,7 @@ body.coach-page { background: var(--ink); color: var(--text); min-height: 100vh;
 .cd-row { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; text-align: left; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
 .cd-row.sel { border-color: var(--good); box-shadow: 0 0 0 2px rgba(var(--good-rgb),.25); }
 .cd-dot { width: 12px; height: 12px; border-radius: 50%; grid-row: span 2; }
-.cd-dot.inactive { background: var(--bad); } .cd-dot.slipping { background: var(--warn); } .cd-dot.on-track { background: var(--good); }
+.cd-dot.inactive { background: var(--bad); } .cd-dot.slipping { background: var(--warn); } .cd-dot.on-track { background: var(--good); } .cd-dot.quiet { background: var(--muted, #8a8f98); } /* no recent data, not started, paused: neutral (17 Dec 2026) */
 .cd-row b { font-size: 1rem; }
 .cd-row .why { grid-column: 2; font-size: .8rem; color: var(--muted); }
 .cd-row .nums { grid-row: span 2; text-align: right; font: 600 .78rem var(--f-data); color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
@@ -31,7 +31,7 @@ body.coach-page { background: var(--ink); color: var(--text); min-height: 100vh;
 .cd-kv span:nth-child(odd) { color: var(--muted); }
 .cd-kv span:nth-child(even) { font-family: var(--f-data); font-weight: 600; text-align: right; }
 .cd-badge { display: inline-block; font: 700 .7rem var(--f-body); letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 99px; }
-.cd-badge.inactive { background: rgba(var(--bad-rgb),.15); color: var(--bad); } .cd-badge.slipping { background: rgba(var(--warn-rgb),.16); color: var(--warn); } .cd-badge.on-track { background: rgba(var(--good-rgb),.14); color: var(--good); }
+.cd-badge.inactive { background: rgba(var(--bad-rgb),.15); color: var(--bad); } .cd-badge.quiet { background: rgba(138,143,152,.16); color: var(--muted, #8a8f98); } .cd-badge.slipping { background: rgba(var(--warn-rgb),.16); color: var(--warn); } .cd-badge.on-track { background: rgba(var(--good-rgb),.14); color: var(--good); }
 .cd-msg { display: flex; flex-direction: column; gap: 8px; }
 .cd-msg textarea { min-height: 70px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; resize: vertical; }
 .cd-tpl { display: flex; flex-wrap: wrap; gap: 6px; }
