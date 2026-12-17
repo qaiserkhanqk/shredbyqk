@@ -1,4 +1,4 @@
-# Hand-over: UX & retention brief (17 December 2026)
+# Hand-over: UX & retention brief (updated 17 December 2026, afternoon)
 
 Brief: `QK-UX-Retention-Master-Prompt.md` (QK's Downloads folder; not in the repo). Branch `claude/ux-retention`,
 cut from `claude/integrate` at `6dc7480`. Not merged into `claude/integrate`. Resume file: `docs/ux-retention/PROGRESS.md`.
@@ -18,31 +18,37 @@ cut from `claude/integrate` at `6dc7480`. Not merged into `claude/integrate`. Re
    - fairer check-in rules v1.1 and the shadow next-season model are built but OFF.
    Owner decisions O1–O6: `docs/ux-retention/owner-decisions.md`.
 
+4. **69393e4 Home around one decision + onboarding.** One primary card (quick-start or Today card, never both), tour
+   under the action, one-line reason, "Building your baseline", completion line with what counted / what remains /
+   next session (accepted plans only). Strength shortcut is a temporary session (`js/quickstart.js` tempStrength /
+   expireTemp / acceptTemp, 30 checks). A mistyped optional email no longer lets the plan commit.
+   `tests/home-first-screen.cjs` reproduced 10 failures at baseline; all pass now. Owner decision O7 added.
+5. **Next commit: test fixes and the Health hub contrast fix** (see the Log in PROGRESS.md).
+
 ## Test status (honest)
 
-- Passing after the changes: valuebar, healthhub, comprules, boardstate, wins (single runs), scoresync, leaderboard,
-  nutrition-overlap, nutrition-layout-1215, food.e2e, ux-nav, nav-fixes, longevity-layout-1215, picture-ui, hair-ui,
-  skinroutine-ui, skincheck-ui, bloodsplan-ui, labs-ui, sw, syntax (earlier run).
-- **Already failing on the untouched start commit `6dc7480` too** (same failure): `mood-ui` ("evening check-in shown")
-  and `e2e` (timeout after "rehab: failed measurement"). Not caused by this work; still need fixing or a note.
-- **Not yet checked on this branch:** `ease-ui` failed once in a crowded run but passes at baseline: rerun alone.
-  Also rerun `onboarding-ui`, `a11y`, `mind-choice-1215`, `mind-checkin-1215`, `sukoon-fallback`, `phonefix-ui`,
-  `signup-branches`, `camera-pulse`, `ferritin-ui` with full output.
-- Full `test:unit` (401 commands) in one run: 29 failed. Several are environment only (`@anthropic-ai/sdk` missing
-  from the borrowed node_modules). Others (`wins` in the Karachi pass, `usage`, `learn`, `lifestage`, `urdu-address`,
-  `syntax`…) must be compared against `6dc7480` before assuming either way. Do this first.
+- Unit tests touched by this work pass in Asia/Dubai and Asia/Karachi: valuebar, healthhub, comprules, boardstate, wins,
+  scoresync, leaderboard, homeplan, quickstart, todaycard, sw, syntax.
+- The 29 failures in one 401-command run were load/timeouts: compared one by one against `6dc7480`, every one checked
+  behaves the same on both (foodvoice and domaintrain-perf fail on both; platetrack is just slow, >110 s).
+- Browser suites passing on this branch: nutrition-overlap, nutrition-layout-1215, food.e2e, home-first-screen, ux-nav,
+  nav-fixes, todaycard-ui, ux-fold-ui, qk-firstlaunch, care-ui, signup-short, signup-branches, sport-levels,
+  bloodsplan-ui, onboarding-ui, ease-ui, a11y (after the Health hub contrast fix), longevity-layout-1215, picture-ui,
+  hair-ui, skinroutine-ui, skincheck-ui, labs-ui.
+- **Already failing on the start commit `6dc7480` too:** `mood-ui` (evening check-in folded on Home) and `e2e`
+  (timeout after "rehab: failed measurement"). `tests/screens-flow.cjs` still clicks a Cycle tab that no longer exists.
+- Fixed test bugs: bloodsplan-ui compared a fixed page clock (16 Dec) with the real date, so it broke once the date
+  passed; it now compares with the page clock.
 
 ## Left to do, in brief order
 
-1. Finish test triage above; fix anything this branch broke.
-2. P0 §2 Home around one decision: one shared next-action function (safety hold > resume > agreed action or rest >
-   optional), tour/readiness never above the primary action, one compact secondary update, score visible with
-   "Building your baseline". Training/Nutrition/Health first screenful.
+1. Look at the two failures that predate this work (mood-ui, e2e) and screens-flow.
+2. P0 §2 rest: Training, Nutrition and Health first screenful; saved / pending sync / retry / offline / undo states.
 3. Competition rest: server side of consent (private/anonymous/named) and Global competition independent of
    `coach_id`, with migrations + rollback steps (never run on live Supabase); award per place, concurrency safe.
-4. Onboarding: the strength shortcut writes `S.program`, `S.plan.days`, `S.profile.weeklyGoal` before consent
-   (`quickstart-ui.js` → `setupStrength()` in app.js ~6789): make it a temporary session, atomic acceptance,
-   validate email, separate timestamps.
+4. Onboarding rest: first seven days preview with Start today / Edit / Save weekly plan / Decide later; "What usually
+   gets in your way?"; separate first-visit, onboarding-complete and first-meaningful-action timestamps
+   (planAcceptedAt exists).
 5. Goal loop, first 90 days, friction and dissatisfaction handling.
 6. Monthly report: share privacy allowlist, smallest wins.
 7. Retention measurement: versioned events in `usage.js`, cohort report (no production telemetry).

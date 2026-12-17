@@ -98,7 +98,7 @@ function reportPdf() {
       // day-7 reminder counts from that choice (was: no such choice; the count started from ask.since only).
       const since = st.longevity?.signup?.at || st.bloodPlan?.ask?.since || 0;
       check('no results: normal plan, no bloods changes, no card', !Object.keys(st.bloodPlan?.changes || {}).length && !(await h.vis('#bpHome .bp-card')) && (!st.longevity?.signup || st.longevity.signup.choice === 'later'));
-      check('no results: no reminder before day 7, and the count starts at sign-up', !(await h.vis('#bpNudge')) && Date.now() - since < 60000, JSON.stringify({ ask: st.bloodPlan?.ask || null, signup: st.longevity?.signup || null }));
+      check('no results: no reminder before day 7, and the count starts at sign-up', !(await h.vis('#bpNudge')) && (await p.evaluate(() => Date.now())) - since < 60000, /* 17 Dec 2026: the page clock is fixed, so compare with it, not the real date */ JSON.stringify({ ask: st.bloodPlan?.ask || null, signup: st.longevity?.signup || null }));
       await h.setS(`S.profile.sex = 'female'; S.bloodPlan.ask.since = Date.now() - 7 * ${DAY} - 1000; if (S.longevity?.signup) S.longevity.signup.at = Date.now() - 7 * ${DAY} - 1000;`); await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
       const nudge = await h.text('#bpNudge');
       check('day 7: the reminder on Home, tied to what bloods unlock for her', /We can link your cycle, cramps, mood and energy to your results/.test(nudge) && /CBC/.test(nudge) && /TSH/.test(nudge) && /Prolactin/.test(nudge), nudge);

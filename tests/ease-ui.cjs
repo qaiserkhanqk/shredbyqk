@@ -82,7 +82,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     check('Mind: every game and lesson is still in the page', (await p.$$('#brain .game-card')).length === 7 && (await p.$$('.lesson-row')).length === 10);
 
     // Tap targets of at least 44 px on the four main tabs.
-    for (const t of ['today', 'train', 'food', 'brain']) {
+    for (const t of ['today', 'train', 'food', 'health']) { // four tabs since 16 Dec 2026 (Mind is inside Health)
       await p.click(`.tabs [data-tab=${t}]`); await p.waitForTimeout(500);
       const small = await p.evaluate(tab => { const root = document.querySelector('#' + tab);
         const vis = n => { const r = n.getBoundingClientRect(), cs = getComputedStyle(n); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && !n.closest('[hidden]'); };

@@ -1557,6 +1557,9 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .lf-tiles b { font-size: 1.3rem; } .lf-tiles span { font-size: .74rem; color: var(--muted); }
 .lf-row { display: flex; justify-content: space-between; gap: 10px; font-size: .9rem; padding: 6px 0; border-top: 1px solid var(--line); }
 .lf-row .up { color: var(--good); } .lf-row .down { color: var(--muted); }
+/* Health hub rows are buttons (17 Dec 2026): inherit the theme's text colour (browser default is dark on dark), full width, 44 px targets. */
+.hh-row { width: 100%; min-height: 44px; align-items: center; background: none; border: 0; border-top: 1px solid var(--line); color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.hh-row:first-of-type { border-top: 0; }
 .lf-bars { display: flex; align-items: flex-end; gap: 3px; height: 84px; overflow-x: auto; }
 .lf-bars > span { flex: 1 0 14px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
 .lf-bars i { width: 100%; background: var(--z2); border-radius: 3px 3px 0 0; display: block; }

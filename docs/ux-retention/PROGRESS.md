@@ -34,3 +34,6 @@ A parallel session ("3D premium design options") owns visual theme; this branch 
 - 17 Dec 2026: resumed after the travel break. mood-ui and e2e fail identically on 6dc7480 (pre-existing). Home first
   screen: 9 failures reproduced (tour above the action, Start off-screen at 375×667, two primary cards for quick start,
   no reason, wording) → all pass. Strength shortcut now temporary (10 failing-first checks → 30/30).
+- 17 Dec 2026 (later): 69393e4 Home + onboarding. Then test fixes: tab loops in ease-ui, mobile-layout, screens-flow
+  go-helper, tools/screens.cjs and signup-branches still clicked the old Longevity/Mind tabs; bloodsplan-ui date bug;
+  Health hub rows failed colour contrast (buttons kept the browser's dark text) → .hh-row rule, a11y passes.

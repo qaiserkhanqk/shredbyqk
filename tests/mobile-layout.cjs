@@ -76,7 +76,7 @@ function measure() {
     // Merge 2026-11-27: the first launch is a multi-step sign-up and the tabs are Today, Train, Food, Me (+ Cycle when on);
     // Body is reached from Today.
     await finishSignUp(p, { tap: 'tap' });
-    for (const tab of ['today', 'train', 'food', 'longevity', 'brain', 'progress']) { await p.tap((tab === 'progress' ? '#meBtn' : `.tabs [data-tab=${tab}]`)); await screen(`${tab} tab`); }
+    for (const tab of ['today', 'train', 'food', 'health', 'longevity', 'brain', 'progress']) { /* four tabs since 16 Dec 2026: Longevity and Mind open from Health */ if (tab === 'longevity' || tab === 'brain') { await p.tap('.tabs [data-tab=health]'); await p.tap(`#health [data-hub=${tab}]`); } else await p.tap((tab === 'progress' ? '#meBtn' : `.tabs [data-tab=${tab}]`)); await screen(`${tab} tab`); }
     await p.tap('.tabs [data-tab=train]'); await p.evaluate(() => document.querySelector('#train .train-tools:not([hidden])').scrollIntoView()); await screen('training tools');
     await openCycle(p, { tap: 'tap' }); await screen('cycle consent');
     await p.check('#cyAgree'); await p.tap('[data-act=consent]'); await p.waitForTimeout(400);
