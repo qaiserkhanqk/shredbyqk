@@ -85,8 +85,9 @@ export const ROWS = Object.freeze([
         { refer: ['The knee gives way: stop and see a knee specialist.'], src: ['Panther Symposium 2020'] }],
       ankle: [{ cap: 0, until: until(c.scanAt, 2), why: 'Phase 1 while the ankle is protected (a brace or boot for up to about 10 days is common).', src: ['CAST trial, Lancet 2009'], j: true },
         { block: ['jumping', 'pivoting'], until: 'phase2', why: 'Hops and cutting only in phase 3.', src: ['JOSPT ankle sprain CPG 2021'] }],
-      mcl: [{ cap: 0, until: until(c.scanAt, 2), why: 'Phase 1 for at least 2 weeks.', j: true },
-        { block: ['jumping', 'pivoting'], until: until(c.scanAt, 8), why: 'No agility or pivoting for at least 8 weeks after a full MCL tear.', j: true }],
+      mcl: [{ cap: 0, until: until(c.scanAt, 3), why: 'Phase 1 for at least 3 weeks.', j: true },
+        { cap: 1, until: until(c.scanAt, 6), why: 'Phase 3 not before 6 weeks.', j: true },
+        { block: ['jumping', 'pivoting'], until: until(c.scanAt, 6), why: 'No agility or pivoting for at least 6 weeks after a full MCL tear.', j: true }],
     }[d.which] || [{ stop: { level: 'assess', why: 'This injury needs a specialist to see it before a programme starts.' }, src: ['Edson 2006'] }]) },
   { id: 'surgery', label: 'I had surgery', ask: { op: [['aclr', 'ACL reconstruction'], ['meniscusRepair', 'Meniscus repair'], ['meniscectomy', 'Meniscus trim (partial meniscectomy)'], ['cuffRepair', 'Rotator cuff repair'], ['ankleRepair', 'Ankle ligament repair'], ['other', 'Another operation']], opDate: 'date' },
     rule: (d, c) => {

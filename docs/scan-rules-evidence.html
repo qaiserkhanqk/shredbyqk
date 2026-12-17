@@ -59,16 +59,16 @@ button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radi
 <li><b>Teunis 2014 (rotator cuff findings):</b> cuff changes rise with age at a similar rate in people with and without pain. That is not "the same rate". It isn't used in the rules.</li>
 <li><b>NICE NG100 (inflammatory arthritis):</b> the urgent sign is a wait of 3 months or more between symptoms starting and seeing a doctor, not 3 months of symptoms. The app only uses NG100 to send people to their rheumatology team.</li>
 <li><b>Grindem 2016 (ACL return to sport):</b> "passing" meant scoring over 90% on all tests, questionnaires included. The 9-month gate is well supported; the 90% pass difference was borderline (p = 0.075).</li>
-<li><b>Numbers with no source</b> are now marked <span class="j">J</span>: the 8-week MCL pivoting limit and the pain-down-the-leg 6-week lifting limit. The Ottawa "4 steps" sign now cites Stiell 1992.</li>
+<li><b>Numbers with no source</b> are now marked <span class="j">J</span>: the 6-week MCL pivoting limit and the pain-down-the-leg 6-week lifting limit. The Ottawa "4 steps" sign now cites Stiell 1992.</li>
 </ul>
 
-<h2 id="today">Things the research found in today's programmes (not changed)</h2>
+<h2 id="today">Problems found in today's programmes: fixed 17 Dec</h2>
 <ul class="fix">
-<li>After a meniscus repair, the hop test unlocks at 16 weeks. The HSS protocol hops from week 21. Suggest 20 weeks.</li>
-<li>The MCL programme reaches agility by week 3, which is too fast for a full (grade 3) tear. It needs a time gate by grade.</li>
-<li>A meniscus tear from an injury goes into the programme written for wear-related tears. It should see a specialist first (ESSKA 2019).</li>
-<li>The ankle sprain evidence note cites PMID 33789430 (a patient-views paper). The guideline itself is 33789434.</li>
-<li>The ankle sprain hop drill unlocks in phase 1, and there is no high-ankle-sprain flag.</li>
+<li>Meniscus repair: hop tests now open at 20 weeks, not 16 (HSS: hop testing from week 21).</li>
+<li>MCL: new question at the start. A complete (grade 3) or combined tear, or a knee that feels loose on the inner side, goes to a specialist first. Hop tests wait for phase 3 and 3 weeks <span class="j">J</span>.</li>
+<li>Meniscus: new question at the start. A tear from an injury goes to a knee specialist first (ESSKA 2019); the programme stays for wear-related tears.</li>
+<li>Ankle sprain: side hops and hop tests moved to the last phase; a balance reach drill takes their place in phase 2. New high-ankle-sprain question sends those people for a check first.</li>
+<li>Ankle evidence note now cites the guideline itself (PMID 33789434).</li>
 </ul>
 
 <h2 id="sign">Sign off</h2>
@@ -113,8 +113,8 @@ const R = [
    refer:'The joint gives way, or you can\'t take 4 steps on it (Ottawa rules, Stiell 1992).', src:'JOSPT ankle sprain guideline 2021 (PMID 33789434); PAASS 2021; Vuurberg 2018 BJSM.', conf:'High for criteria-led return; low for the 1-week floor.' },
  { id:'ligamentFull', t:'Ligament fully torn, no surgery', tick:'Asks: ACL, ankle (grade 3), MCL on its own, more than one ligament, other.',
    start:'ACL, ankle, MCL alone: start. More than one ligament, or another ligament: do not start; specialist first (Edson 2006).',
-   block:'ACL: cutting, pivoting, jumping until a physio or surgeon clears it. Ankle: hops and cutting until phase 3. MCL: agility and pivoting for 8 weeks <span class="j">J</span>.',
-   long:'Ankle: phase 1 for 2 weeks (a brace or boot up to about 10 days is common: CAST, Lancet 2009) <span class="j">J</span>. MCL: phase 1 for 2 weeks <span class="j">J</span>.',
+   block:'ACL: cutting, pivoting, jumping until a physio or surgeon clears it. Ankle: hops and cutting until phase 3. MCL: agility and pivoting for 6 weeks <span class="j">J</span>.',
+   long:'Ankle: phase 1 for 2 weeks (a brace or boot up to about 10 days is common: CAST, Lancet 2009) <span class="j">J</span>. MCL: phase 1 for 3 weeks, phase 3 not before 6 weeks <span class="j">J</span>.',
    refer:'ACL: the knee gives way. Stop and see a knee specialist.', src:'Panther Symposium ACL consensus 2020; KANON trial 2013 (Frobell); CAST 2009; Edson 2006.', conf:'High for "giving way means refer"; low for the week figures.' },
  { id:'surgery', t:'I had surgery', tick:'Asks: which operation and its date (no date counts from today).',
    start:'Phase 1 until the surgeon or physio reads the report and clears it. Any other operation: surgeon\'s plan first, do not start.',
