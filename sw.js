@@ -271,6 +271,7 @@ const SHELL = [
   'js/suppcheck-ui.js',
   'js/beauty/focus.js',
   'js/suppcheck.js',
+  'js/quantity.js',
   'js/brain-report.js',
   'js/brain-checkin.js',
   'js/brain-today-ui.js',
