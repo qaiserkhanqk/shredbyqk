@@ -40,6 +40,59 @@ export const GROUP_FACTS = Object.freeze({
   Calves: { does: 'Points the foot and lifts the heel, as in walking and jumping.', exercises: ['Calf raise'] },
   Core: { does: 'Turns and side-bends the trunk and helps hold it steady.', exercises: ['Side plank', 'Pallof press'] },
 });
+/**
+ * What a muscle outside the exercise groups does, in plain words (17 Dec 2026, for the 55 added BodyParts3D muscles).
+ * Standard actions from OpenStax Anatomy and Physiology 2e, ch. 11 "The Muscular System" (Betts et al., 2022, CC BY 4.0,
+ * https://openstax.org/books/anatomy-and-physiology-2e/pages/11-introduction). Shown as reference, pending review.
+ */
+export const MUSCLE_FACTS = Object.freeze({
+  'sternocleidomastoid': 'Turns the head to the opposite side and bends the neck forward.',
+  'scalenus anterior': 'Bends the neck to the side and lifts the first rib when you breathe hard.',
+  'scalenus medius': 'Bends the neck to the side and lifts the first rib when you breathe hard.',
+  'scalenus posterior': 'Bends the neck to the side and lifts the second rib when you breathe hard.',
+  'splenius capitis': 'Tips the head back and turns it to the same side.',
+  'levator scapulae': 'Lifts the shoulder blade, as in a shrug.',
+  'serratus anterior': 'Pulls the shoulder blade forward around the rib cage, as in a punch, and holds it against the ribs.',
+  'pectoralis minor': 'Draws the shoulder blade forward and down.',
+  'coracobrachialis': 'Brings the arm forward and in towards the body.',
+  'psoas major': 'Bends the hip, lifting the thigh, as in a knee raise.',
+  'iliacus': 'Bends the hip, lifting the thigh, as in a knee raise.',
+  'tensor fasciae latae': 'Helps bend the hip and lift the thigh out to the side; tightens the band down the outer thigh.',
+  'piriformis': 'Turns the thigh outwards at the hip.',
+  'obturator internus': 'Turns the thigh outwards at the hip.',
+  'quadratus femoris': 'Turns the thigh outwards at the hip.',
+  'pectineus': 'Brings the thigh in towards the other leg and helps bend the hip.',
+  'adductor longus': 'Brings the thigh in towards the other leg.',
+  'adductor brevis': 'Brings the thigh in towards the other leg.',
+  'adductor magnus': 'Brings the thigh in towards the other leg; its back part helps extend the hip.',
+  'gracilis': 'Brings the thigh in and helps bend the knee.',
+  'sartorius': 'Bends the hip and knee and turns the thigh outwards, as when you sit cross-legged.',
+  'pronator quadratus': 'Turns the palm down.',
+  'abductor pollicis longus': 'Moves the thumb away from the palm.',
+  'extensor pollicis longus': 'Straightens the thumb.',
+  'abductor pollicis brevis': 'Moves the thumb away from the palm.',
+  'flexor pollicis brevis': 'Bends the thumb.',
+  'opponens pollicis': 'Brings the thumb across the palm to meet the fingers.',
+  'adductor pollicis': 'Brings the thumb in towards the index finger, as in a key grip.',
+  'abductor digiti minimi of hand': 'Moves the little finger away from the others.',
+  'dorsal interossei of hand': 'Spread the fingers apart.',
+  'palmar interossei of hand': 'Bring the fingers together.',
+  'lumbricals of hand': 'Bend the knuckles while keeping the fingers straight.',
+  'tibialis anterior': 'Lifts the front of the foot and turns the sole inwards.',
+  'tibialis posterior': 'Points the foot, turns the sole inwards and supports the arch.',
+  'fibularis longus': 'Turns the sole outwards and helps point the foot.',
+  'fibularis brevis': 'Turns the sole outwards and helps point the foot.',
+  'extensor digitorum longus': 'Lifts the toes and the front of the foot.',
+  'extensor hallucis longus': 'Lifts the big toe and the front of the foot.',
+  'flexor digitorum longus': 'Bends the toes and helps point the foot.',
+  'flexor hallucis longus': 'Bends the big toe and helps push off when walking.',
+  'popliteus': 'Unlocks the straightened knee so it can start to bend.',
+  'plantaris': 'Helps the calf point the foot; a small muscle.',
+  'abductor hallucis': 'Moves the big toe away from the others and supports the arch.',
+  'flexor digitorum brevis': 'Bends the toes.',
+  'abductor digiti minimi of foot': 'Moves the little toe away from the others.',
+  'extensor hallucis brevis': 'Lifts the big toe.',
+});
 const groupOf = muscle => Object.entries(MUSCLE_GROUPS).find(([, ms]) => ms.includes(muscle))?.[0] || null;
 const SIDE = { L: 'left', R: 'right' };
 
@@ -59,14 +112,17 @@ export function structures({ boneSegments = Object.keys(BONE_NAMES), muscleMeshe
 const boneRegion = id => (/^(head|neck)/.test(id) ? 'head and neck' : /^(torso|lumbar)/.test(id) ? 'trunk' : /pelvis/.test(id) ? 'pelvis and hip' : /humerus/.test(id) ? 'upper arm' : /forearm/.test(id) ? 'forearm' : /hand/.test(id) ? 'hand' : /femur/.test(id) ? 'thigh' : /shank/.test(id) ? 'lower leg' : /foot/.test(id) ? 'foot' : 'other');
 
 // Everyday words people search with → anatomical names.
-const SYNONYMS = Object.freeze({ quads: 'Quads', quadriceps: 'Quads', thigh: 'thigh', hamstring: 'Hamstrings', glute: 'Glutes', bum: 'Glutes', butt: 'Glutes', calf: 'Calves', chest: 'Chest', pec: 'pectoralis', lats: 'latissimus', traps: 'trapezius', delts: 'deltoid', shoulder: 'Shoulders', bicep: 'Biceps', tricep: 'Triceps', abs: 'Core', oblique: 'oblique', knee: 'knee', hip: 'hip', spine: 'spine', back: 'Back' });
+const SYNONYMS = Object.freeze({ quads: 'Quads', quadriceps: 'Quads', thigh: 'thigh', hamstring: 'Hamstrings', glute: 'Glutes', bum: 'Glutes', butt: 'Glutes', calf: 'Calves', chest: 'Chest', pec: 'pectoralis', lats: 'latissimus', traps: 'trapezius', delts: 'deltoid', shoulder: 'Shoulders', bicep: 'Biceps', tricep: 'Triceps', abs: 'Core', oblique: 'oblique', knee: 'knee', hip: 'hip', spine: 'spine', back: 'Back',
+  // 17 Dec 2026, for the added muscles
+  'hip flexor': ['psoas', 'iliacus'], groin: ['adductor', 'pectineus', 'gracilis'], shin: 'tibialis anterior', 'rotator cuff': ['supraspinatus', 'infraspinatus', 'subscapularis', 'teres minor'],
+  neck: ['sternocleidomastoid', 'scalen', 'splenius'], 'it band': 'tensor fasciae latae', thumb: 'pollicis', 'big toe': 'hallucis', grip: 'flexor digitorum', peroneal: 'fibularis', serratus: 'serratus', forearm: 'Forearms' });
 /**
  * Search structures by name, group, region or an everyday word. Missing structures come back separately, so a search
  * for "vastus intermedius" says it is not in the model instead of returning nothing.
  */
 export function search(q, list = structures()) {
   const t = String(q || '').trim().toLowerCase(); if (!t) return { found: [], missing: [] };
-  const syn = Object.entries(SYNONYMS).filter(([k]) => t.includes(k)).map(([, v]) => v.toLowerCase());
+  const syn = Object.entries(SYNONYMS).filter(([k]) => t.includes(k)).flatMap(([, v]) => [].concat(v).map(x => x.toLowerCase()));
   const terms = [t, ...syn];
   const found = list.filter(s => terms.some(x => s.name.toLowerCase().includes(x) || (s.group || '').toLowerCase() === x || s.region.includes(x) || (x === 'knee' && /femur|shank|vastus|rectus femoris|gastrocnemius|biceps femoris|semi/.test(s.id)) || (x === 'hip' && /pelvis|femur|glute/.test(s.id))));
   const missing = [...Object.values(MISSING_BY_REGION).flat(), ...Object.values(NOT_IN_MODEL).flat()].filter(m => terms.some(x => m.toLowerCase().includes(x)));
@@ -135,7 +191,7 @@ export function infoFor(id, { S = {}, lib = {} } = {}) {
   const progress = st.group ? groupProgress(S, lib, st.group) : null;
   return {
     id, name: st.name, kind: KINDS.reference, layer: st.layer, region: st.region,
-    does: st.layer === 'bone' ? 'Part of the skeleton your muscles pull on.' : facts?.does || null,
+    does: st.layer === 'bone' ? 'Part of the skeleton your muscles pull on.' : facts?.does || MUSCLE_FACTS[st.muscle] || null,
     review: REVIEW.status,
     progress: progress ? (progress.sets ? `${progress.sets} logged set${progress.sets === 1 ? '' : 's'} for ${st.group} in the last 28 days (the whole group, not this one muscle).` : `No sets logged for ${st.group} in the last 28 days.`) : null,
     todo: facts ? facts.exercises : [],

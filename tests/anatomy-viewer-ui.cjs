@@ -47,8 +47,9 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.locator('.av-sheet').screenshot({ path: path.join(OUT, 'viewer-rehab-knee.png') });
 
     // Search, missing deep muscle, list selection.
-    await p.fill('.av-sheet [data-av=q]', 'vastus intermedius');
-    check('a deep muscle not in the model is said to be missing', /vastus intermedius: not in the bundled model/.test(await p.textContent('.av-list')));
+    // 17 Dec 2026: vastus intermedius is now in the bundled file; the missing case is latissimus dorsi (not in BodyParts3D 4.0).
+    await p.fill('.av-sheet [data-av=q]', 'latissimus dorsi');
+    check('a muscle not in the model is said to be missing', /latissimus dorsi: not in the bundled model/.test(await p.textContent('.av-list')));
     await p.fill('.av-sheet [data-av=q]', 'glutes');
     await p.click('.av-list [data-id="gluteus maximus|L"]'); await p.waitForTimeout(200);
     check('picking from the list selects it', /Left gluteus maximus/.test(await p.textContent('.av-info h3')));
@@ -66,8 +67,15 @@ fs.mkdirSync(OUT, { recursive: true });
     const before = await lit();
     await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await p.mouse.down(); await p.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(300);
     check('dragging turns the body', (await lit()) !== before);
+    await p.fill('.av-sheet [data-av=q]', ''); await p.click('.av-sheet [data-layer=muscles]'); await p.waitForTimeout(200);
+    const mlist = await p.evaluate(() => [...document.querySelectorAll('.av-list [data-id]')].map(b => b.dataset.id));
+    check('Muscles layer, no search: hand, foot and neck muscles listed once each', mlist.length === 99 && ['dorsal interossei of hand|L', 'abductor hallucis|L', 'sternocleidomastoid|L'].every(i => mlist.includes(i)), `${mlist.length} ${mlist.filter(i => !i.endsWith('|L')).join()}`);
     await p.click('.av-sheet [data-av=reset]'); await p.waitForTimeout(300);
     await p.click('.av-sheet [data-layer=bones]'); await p.waitForTimeout(300);
+    // 17 Dec 2026: with 99 muscles the empty list is grouped by region and follows the layer, so bones are never cut off.
+    await p.fill('.av-sheet [data-av=q]', '');
+    check('Bones layer, no search: every bone listed, no muscles', await p.evaluate(() => { const ids = [...document.querySelectorAll('.av-list [data-id]')].map(b => b.dataset.id); return ids.length === 17 && !ids.some(i => i.includes('|')); }));
+    check('the list has region headings', (await p.$$('.av-list .av-region')).length >= 8);
     await p.fill('.av-sheet [data-av=q]', ''); await p.click('.av-list [data-id="femurL"]'); // select something else first, so the tap has to change it
     await p.locator('.av-canvas').scrollIntoViewIfNeeded(); const box2 = await p.locator('.av-canvas').boundingBox(); // the list click scrolls the sheet
     await p.mouse.click(box2.x + box2.width / 2, box2.y + box2.height / 2); await p.waitForTimeout(300);

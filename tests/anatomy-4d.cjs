@@ -32,7 +32,8 @@ const overlayInk = `(sel) => { const g = document.querySelector(sel); if (!g) re
     check('real BodyParts3D bone meshes load and draw with WebGL2', ready === true && await p.evaluate(() => window.__mv.viewer.is3d));
     await p.evaluate(() => window.__mv.viewer.muscles?.ready);
     const m = await p.evaluate(() => window.__mv.viewer.muscles);
-    check('real muscle meshes load by default (84: 42 muscles, both sides), no toggle', m.loaded && m.count === 84 && m.layer === 'combined', JSON.stringify(m));
+    // 17 Dec 2026: 55 muscles added from the full BodyParts3D is-a archive, 84 → 198 meshes.
+    check('real muscle meshes load by default (198: 99 muscles, both sides), no toggle', m.loaded && m.count === 198 && m.layer === 'combined', JSON.stringify(m));
     const fetched = await p.evaluate(() => performance.getEntriesByType('resource').map(e => new URL(e.name).pathname).filter(x => /\.glb$/.test(x)));
     check('bone and muscle GLB files fetched from the local models folder', fetched.some(x => /skeleton.*\.glb/.test(x)) && fetched.some(x => /muscles-\w+\.glb/.test(x)), fetched.join(','));
     const d0 = await p.evaluate(`(${CENSUS})('#viewer .mv-canvas3d')`);

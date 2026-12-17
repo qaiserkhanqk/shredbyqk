@@ -17,10 +17,12 @@ for (const [g, ms] of Object.entries(MUSCLE_GROUPS)) for (const m of ms) check(`
 const manifest = JSON.parse(readFileSync(join(ROOT, 'models/skeleton/manifest.json'), 'utf8'));
 const SEGS = new Set(manifest.segments.map(s => s.name));
 for (const [m, p] of Object.entries(MUSCLE_PARTS)) {
-  check(`${m}: BodyParts3D element id`, /^FJ\d{4}$/.test(p.fj), p.fj);
+  // 17 Dec 2026: a muscle may span two element files (two heads) and name its left file (fjL); every id is still checked.
+  check(`${m}: BodyParts3D element id`, [...[].concat(p.fj), ...[].concat(p.fjL || [])].every(f => /^FJ\d{4}M?$/.test(f)), p.fj);
   for (const side of ['L', 'R']) check(`${m} ${side}: follows real rig segments`, sideSegs(p.segs, side).every(s => SEGS.has(s)), sideSegs(p.segs, side).join(','));
 }
-check('ids are unique', new Set(Object.values(MUSCLE_PARTS).map(p => p.fj)).size === Object.keys(MUSCLE_PARTS).length);
+const allIds = Object.values(MUSCLE_PARTS).flatMap(p => [...[].concat(p.fj), ...[].concat(p.fjL || [])]); // 17 Dec 2026: arrays and fjL
+check('ids are unique', new Set(allIds).size === allIds.length);
 check('sideSegs keeps midline segments', sideSegs(['pelvis', 'femur', 'shank'], 'L').join() === 'pelvis,femurL,shankL');
 check('mesh names carry the side', meshName('soleus', 'R') === 'soleus|R');
 // Every exercise in the library resolves to groups the overlay knows (no typo'd group silently drawing nothing).
@@ -31,7 +33,8 @@ check('the preview demo uses the library\'s Back Squat list', JSON.stringify(LIB
 /* ---------- Picking ---------- */
 const sq = musclesFor(['Quads', 'Glutes', 'Core']);
 check('squat: Quads are the main target', JSON.stringify(sq.groups) === JSON.stringify({ main: ['Quads'], also: ['Glutes', 'Core'] }), JSON.stringify(sq.groups));
-check('squat: both sides of each quad muscle', sq.main.length === 6 && sq.main.includes('rectus femoris|L') && sq.main.includes('vastus medialis|R'), sq.main.join());
+// 17 Dec 2026: vastus intermedius added to Quads (now in the bundled file), so 4 quad muscles × 2 sides.
+check('squat: both sides of each quad muscle', sq.main.length === 8 && sq.main.includes('vastus intermedius|L') && sq.main.includes('rectus femoris|L') && sq.main.includes('vastus medialis|R'), sq.main.join());
 check('squat: glutes and the external oblique drawn as "also"', sq.also.includes('gluteus maximus|L') && sq.also.includes('external oblique|R') && !sq.also.some(x => sq.main.includes(x)));
 check('squat: Core says what the model lacks', sq.missing.includes('rectus abdominis'), sq.missing.join());
 const row = musclesFor(['Back', 'Biceps']);
@@ -61,7 +64,9 @@ check('URL per level', MUSCLES_URL('low') === 'models/skeleton/muscles-low.glb' 
 }
 
 /* ---------- Built files ---------- */
-const CAPS = { high: 1100, medium: 600, low: 330 }, MB = { high: 2.6, medium: 1.6, low: 1 }; // tools/build-muscles.mjs caps
+const CAPS = { high: 1100, medium: 600, low: 330 }, MB = { high: 3.5, medium: 2.1, low: 1.25 }; // tools/build-muscles.mjs caps
+// 17 Dec 2026: 42 → 99 muscles. High budget 3.5 MB is the one docs/anatomy/asset-register.md set for adding muscles;
+// medium and low scaled by the same factor [J]. The new muscles use reduced capScale to fit (js/muscles3d.js).
 const bones = parseGLB(readFileSync(join(ROOT, 'models/skeleton/skeleton.glb')).buffer.slice(0));
 const bbox = p => { const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[i + k]); mx[k] = Math.max(mx[k], p[i + k]); } return { mn, mx }; };
 const centre = p => { const c = [0, 0, 0]; for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) c[k] += p[i + k]; return c.map(v => v / (p.length / 3)); };

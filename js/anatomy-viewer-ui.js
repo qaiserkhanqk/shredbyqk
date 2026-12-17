@@ -9,6 +9,7 @@ import { createRenderer, loadSkeleton, solveFromAngles, cameraFor, toScreen, dev
 import { loadMuscles } from './muscles3d.js';
 import { ensureCss, esc } from './move-ui.js';
 import { structures, search, openFor, infoFor, pick, samples, applyMat, KINDS, REVIEW } from './anatomy-viewer.js';
+const REGION_ORDER = ['head and neck', 'shoulder girdle', 'trunk', 'upper arm', 'forearm', 'hand', 'pelvis and hip', 'thigh', 'lower leg', 'foot'];
 
 const TAP_PX = 8;          // [J] a pointer that moves less than this between down and up is a tap, not a drag
 const ZOOM = [0.8, 4];     // [J] zoom limits (framing only)
@@ -74,8 +75,17 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
       ${i.todo.length ? `<details><summary>What can I do?</summary><p>Exercises in the library that train this group: ${i.todo.map(esc).join(', ')}.</p></details>` : ''}`;
   }
   function renderList() {
-    const r = st.q ? search(st.q, list) : { found: list.filter(s => s.layer === 'bone' || s.side === 'L'), missing: [] };
-    $('.av-list').innerHTML = r.found.slice(0, 60).map(s => `<li><button type="button" data-av="pick" data-id="${esc(s.id)}" aria-pressed="${s.id === st.sel}">${esc(s.name)}</button></li>`).join('')
+    // 17 Dec 2026: 99 muscles. With no search the list follows the layer and is grouped by body region (bones first), so
+    // nothing falls off the end; muscles are listed once (left side), the right side is picked on the body.
+    const item = s => `<li><button type="button" data-av="pick" data-id="${esc(s.id)}" aria-pressed="${s.id === st.sel}">${esc(s.name)}</button></li>`;
+    if (!st.q) {
+      const show = s => (s.layer === 'bone' ? st.layer !== 'muscles' : st.layer !== 'bones' && s.side === 'L');
+      $('.av-list').innerHTML = REGION_ORDER.map(rg => { const xs = list.filter(s => s.region === rg && show(s)).sort((a, b) => (a.layer === b.layer ? 0 : a.layer === 'bone' ? -1 : 1));
+        return xs.length ? `<li class="av-region" role="presentation">${esc(rg[0].toUpperCase() + rg.slice(1))}</li>` + xs.map(item).join('') : ''; }).join('');
+      return;
+    }
+    const r = search(st.q, list);
+    $('.av-list').innerHTML = r.found.slice(0, 120).map(item).join('')
       + r.missing.map(m => `<li class="av-missing">${esc(m)}: not in the bundled model, so it can't be shown.</li>`).join('')
       + (!r.found.length && !r.missing.length ? '<li class="av-muted">Nothing matches.</li>' : '');
   }
@@ -130,7 +140,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     const b = e.target.closest('[data-av]'); if (!b) return;
     const a = b.dataset.av;
     if (a === 'close') return close();
-    if (a === 'layer') { st.layer = b.dataset.layer; el.querySelectorAll('[data-av="layer"]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }
+    if (a === 'layer') { st.layer = b.dataset.layer; el.querySelectorAll('[data-av="layer"]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); renderList(); }
     if (a === 'isolate') { st.isolate = !st.isolate; b.setAttribute('aria-pressed', String(st.isolate)); }
     if (a === 'zin') st.zoom = clamp(st.zoom * 1.2, ...ZOOM);
     if (a === 'zout') st.zoom = clamp(st.zoom / 1.2, ...ZOOM);

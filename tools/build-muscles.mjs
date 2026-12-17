@@ -20,7 +20,7 @@ import { MUSCLE_PARTS, sideSegs, meshName } from '../js/muscles3d.js';
 
 const [objDir, meshoptPath, outDir = 'models/skeleton', lod = 'high'] = process.argv.slice(2);
 if (!objDir || !meshoptPath) { console.error('usage: node tools/build-muscles.mjs <objDir> <meshoptimizer/index.js> [outDir] [high|medium|low]'); process.exit(2); }
-const CAP = { high: 1100, medium: 600, low: 330 }[lod]; // [J] triangles per muscle; 84 meshes, loaded only when switched on
+const CAP = { high: 1100, medium: 600, low: 330 }[lod]; // [J] triangles per muscle (× capScale for small hand and foot muscles); loaded only when switched on
 const ERR = { high: 0.08, medium: 0.2, low: 0.35 }[lod]; // [J] meshoptimizer target error (fraction of each muscle's size)
 if (!CAP) { console.error('lod must be high, medium or low'); process.exit(2); }
 const { MeshoptSimplifier } = await import(pathToFileURL(path.resolve(meshoptPath)).href);
@@ -45,6 +45,12 @@ function weld(m) {
   }
   const idx = []; for (let i = 0; i < m.idx.length; i += 3) { const a = remap[m.idx[i]], b = remap[m.idx[i + 1]], c = remap[m.idx[i + 2]]; if (a !== b && b !== c && a !== c) idx.push(a, b, c); }
   return { pos: new Float32Array(pos), idx: new Uint32Array(idx) };
+}
+function join(ms) {
+  if (ms.length === 1) return ms[0];
+  let nv = 0; const pos = [], idx = [];
+  for (const m of ms) { pos.push(...m.pos); for (const i of m.idx) idx.push(i + nv); nv += m.pos.length / 3; }
+  return weld({ pos: new Float32Array(pos), idx: new Uint32Array(idx) });
 }
 function simplify(m, maxTris) {
   const target = Math.floor(maxTris) * 3;
@@ -111,10 +117,14 @@ function skinWeights(pos, idx, segs, boneOf) {
 const parts = [];
 let origTris = 0, outTris = 0;
 for (const [muscle, p] of Object.entries(MUSCLE_PARTS)) for (const side of ['R', 'L']) {
-  const file = path.join(objDir, `${p.fj}${side === 'L' ? 'M' : ''}.obj`);
-  if (!fs.existsSync(file)) throw new Error(`missing ${file} (${muscle}, ${side})`);
-  const raw = readObj(file); origTris += raw.idx.length / 3;
-  const m = simplify(raw, CAP), segs = sideSegs(p.segs, side);
+  // fj: the right side's element file(s); the left is the same id + 'M' unless fjL names it (17 Dec 2026: the neck
+  // muscles ship a separate left file). A muscle in
+  // two files (two heads, e.g. pronator teres) is joined into one mesh.
+  const ids = side === 'R' ? [].concat(p.fj) : p.fjL ? [].concat(p.fjL) : [].concat(p.fj).map(f => f + 'M');
+  const files = ids.map(f => path.join(objDir, `${f}.obj`));
+  for (const file of files) if (!fs.existsSync(file)) throw new Error(`missing ${file} (${muscle}, ${side})`);
+  const raw = join(files.map(readObj)); origTris += raw.idx.length / 3;
+  const m = simplify(raw, CAP * (p.capScale || 1)), segs = sideSegs(p.segs, side);
   for (const s of segs) if (!bones[s]) throw new Error(`no bone segment ${s} for ${muscle}`);
   const { slots, wt } = skinWeights(m.pos, m.idx, segs, s => bones[s]);
   const idx = m.pos.length / 3 > 65535 ? m.idx : new Uint16Array(m.idx);
@@ -144,7 +154,7 @@ const ch = (len, type) => { const b = Buffer.alloc(8); b.writeUInt32LE(len, 0); 
 const out = path.join(outDir, `muscles-${lod}.glb`);
 fs.writeFileSync(out, Buffer.concat([header, ch(json.length, 0x4e4f534a), json, ch(bin.length, 0x004e4942), bin]));
 const mf = path.join(outDir, 'manifest.json'), man = JSON.parse(fs.readFileSync(mf, 'utf8'));
-man.muscles = { ...(man.muscles || {}), source: 'https://dbarchive.biosciencedbc.jp/en/bodyparts3d/ (isa_BP3D_4.0_obj_99.zip, downloaded 15 Dec 2026)',
+man.muscles = { ...(man.muscles || {}), source: 'https://dbarchive.biosciencedbc.jp/en/bodyparts3d/ (isa_BP3D_4.0_obj_99.zip, downloaded 15 Dec 2026; again 17 Dec 2026, same archive, for the added muscles)',
   [lod]: { file: `models/skeleton/muscles-${lod}.glb`, meshes: parts.length, triangles: outTris, bytes: fs.statSync(out).size, cap: CAP, error: ERR } };
 fs.writeFileSync(mf, JSON.stringify(man, null, 1));
 console.log(`muscles ${lod}: ${parts.length} meshes, triangles ${origTris} → ${outTris}, ${(fs.statSync(out).size / 1e6).toFixed(2)} MB`);

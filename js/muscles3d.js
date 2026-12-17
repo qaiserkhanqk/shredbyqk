@@ -8,8 +8,8 @@
 //
 // Which muscles make up each library group is anatomy, not a threshold: the group definitions below follow the
 // Foundational Model of Anatomy (FMA) names BodyParts3D carries (e.g. quadriceps femoris = rectus femoris + vastus
-// lateralis, medialis and intermedius). Deep muscles fully hidden under others (vastus intermedius, gluteus minimus,
-// pectoralis minor, the deep rotator cuff) are left out of the drawing only, because they can't be seen.
+// lateralis, medialis and intermedius). 17 Dec 2026: the deep members (vastus intermedius, gluteus minimus, the rest of
+// the rotator cuff, the deep forearm muscles) are now drawn too; the anatomy viewer's see-through setting shows them.
 //
 // Not in BodyParts3D 4.0, so not drawn (checked against isa_element_parts.txt, 15 Dec 2026): latissimus dorsi,
 // rectus abdominis, internal oblique, transversus abdominis. The viewer says so when the exercise trains Back or Core.
@@ -19,14 +19,16 @@ export const MUSCLE_GROUPS = Object.freeze({
   Chest: ['sternocostal part of pectoralis major', 'clavicular part of pectoralis major', 'abdominal part of pectoralis major'],
   Back: ['descending part of trapezius', 'transverse part of trapezius', 'ascending part of trapezius', 'rhomboid major', 'rhomboid minor',
     'teres major', 'iliocostalis lumborum', 'iliocostalis thoracis', 'longissimus thoracis'],
-  Shoulders: ['clavicular part of deltoid', 'acromial part of deltoid', 'spinal part of deltoid', 'infraspinatus muscle'],
+  Shoulders: ['clavicular part of deltoid', 'acromial part of deltoid', 'spinal part of deltoid', 'infraspinatus muscle',
+    'supraspinatus', 'subscapularis', 'teres minor'],
   Biceps: ['long head of biceps brachii', 'short head of biceps brachii', 'brachialis'],
   Triceps: ['long head of triceps brachii', 'lateral head of triceps brachii', 'medial head of triceps brachii'],
   Forearms: ['brachioradialis', 'flexor carpi radialis', 'palmaris longus', 'humeral head of flexor carpi ulnaris', 'extensor carpi radialis longus',
-    'extensor carpi radialis brevis', 'extensor digitorum'],
-  Quads: ['rectus femoris', 'vastus lateralis', 'vastus medialis'],
+    'extensor carpi radialis brevis', 'extensor digitorum', 'flexor digitorum superficialis', 'flexor digitorum profundus', 'flexor pollicis longus',
+    'extensor carpi ulnaris', 'pronator teres', 'supinator'],
+  Quads: ['rectus femoris', 'vastus lateralis', 'vastus medialis', 'vastus intermedius'],
   Hamstrings: ['long head of biceps femoris', 'short head of biceps femoris', 'semitendinosus', 'semimembranosus'],
-  Glutes: ['gluteus maximus', 'gluteus medius'],
+  Glutes: ['gluteus maximus', 'gluteus medius', 'gluteus minimus'],
   Calves: ['lateral head of gastrocnemius', 'medial head of gastrocnemius', 'soleus'],
   Core: ['external oblique'],
 });
@@ -82,6 +84,68 @@ export const MUSCLE_PARTS = Object.freeze({
   'medial head of gastrocnemius': { fj: 'FJ1397', segs: ['femur', 'shank'] },
   'soleus': { fj: 'FJ1437', segs: ['shank', 'foot'] },
   'external oblique': { fj: 'FJ1452', segs: ['torso', 'lumbar', 'pelvis'] },
+  // Added 17 Dec 2026 from the same BodyParts3D 4.0 is-a archive (QK: fill head/neck, trunk, hip, hands and feet).
+  // capScale [J]: share of the per-muscle triangle cap, so 55 more muscles stay inside the 3.5 MB high budget
+  // (docs/anatomy/asset-register.md): 0.5 large surface muscles, 0.35 deep or small ones, 0.25 hand and foot muscles.
+  'sternocleidomastoid': { fj: 'FJ1595', fjL: 'FJ1573', segs: ['neck', 'head', 'torso'], capScale: 0.5 },
+  'scalenus anterior': { fj: 'FJ1592', fjL: 'FJ1570', segs: ['neck', 'torso'], capScale: 0.35 },
+  'scalenus medius': { fj: 'FJ1593', fjL: 'FJ1571', segs: ['neck', 'torso'], capScale: 0.35 },
+  'scalenus posterior': { fj: 'FJ1594', fjL: 'FJ1572', segs: ['neck', 'torso'], capScale: 0.35 },
+  'splenius capitis': { fj: 'FJ1545', segs: ['neck', 'head', 'torso'], capScale: 0.35 },
+  'levator scapulae': { fj: 'FJ1532', segs: ['neck', 'torso'], capScale: 0.35 },
+  'serratus anterior': { fj: 'FJ1459', segs: ['torso'], capScale: 0.5 },
+  'pectoralis minor': { fj: 'FJ1456', segs: ['torso'], capScale: 0.35 },
+  'supraspinatus': { fj: 'FJ1506', segs: ['torso', 'humerus'], capScale: 0.35 },
+  'subscapularis': { fj: 'FJ1504', segs: ['torso', 'humerus'], capScale: 0.35 },
+  'teres minor': { fj: 'FJ1508', segs: ['torso', 'humerus'], capScale: 0.35 },
+  'coracobrachialis': { fj: 'FJ1488', segs: ['torso', 'humerus'], capScale: 0.35 },
+  'psoas major': { fj: 'FJ1431', segs: ['lumbar', 'pelvis', 'femur'], capScale: 0.5 },
+  'iliacus': { fj: 'FJ1422', segs: ['pelvis', 'femur'], capScale: 0.5 },
+  'gluteus minimus': { fj: 'FJ1420', segs: ['pelvis', 'femur'], capScale: 0.5 },
+  'tensor fasciae latae': { fj: 'FJ1438', segs: ['pelvis', 'femur'], capScale: 0.5 },
+  'piriformis': { fj: 'FJ1428', segs: ['pelvis', 'femur'], capScale: 0.35 },
+  'obturator internus': { fj: 'FJ1426', segs: ['pelvis', 'femur'], capScale: 0.35 },
+  'quadratus femoris': { fj: 'FJ1432', segs: ['pelvis', 'femur'], capScale: 0.35 },
+  'pectineus': { fj: 'FJ1427', segs: ['pelvis', 'femur'], capScale: 0.35 },
+  'adductor longus': { fj: 'FJ1402', segs: ['pelvis', 'femur'], capScale: 0.5 },
+  'adductor brevis': { fj: 'FJ1401', segs: ['pelvis', 'femur'], capScale: 0.35 },
+  'adductor magnus': { fj: 'FJ1403', segs: ['pelvis', 'femur'], capScale: 0.5 },
+  'gracilis': { fj: 'FJ1421', segs: ['pelvis', 'femur', 'shank'], capScale: 0.5 },
+  'sartorius': { fj: 'FJ1434', segs: ['pelvis', 'femur', 'shank'], capScale: 0.5 },
+  'vastus intermedius': { fj: 'FJ1441', segs: ['femur', 'shank'], capScale: 0.5 },
+  'pronator teres': { fj: ['FJ1474', 'FJ1516'], segs: ['humerus', 'forearm'], capScale: 0.35 },
+  'supinator': { fj: 'FJ1505', segs: ['humerus', 'forearm'], capScale: 0.35 },
+  'pronator quadratus': { fj: 'FJ1503', segs: ['forearm'], capScale: 0.35 },
+  'flexor digitorum superficialis': { fj: ['FJ1475', 'FJ1499'], segs: ['humerus', 'forearm', 'hand'], capScale: 0.5 },
+  'flexor digitorum profundus': { fj: 'FJ1497', segs: ['forearm', 'hand'], capScale: 0.35 },
+  'flexor pollicis longus': { fj: 'FJ1498', segs: ['forearm', 'hand'], capScale: 0.35 },
+  'extensor carpi ulnaris': { fj: ['FJ1472', 'FJ1517'], segs: ['humerus', 'forearm', 'hand'], capScale: 0.35 },
+  'abductor pollicis longus': { fj: 'FJ1484', segs: ['forearm', 'hand'], capScale: 0.35 },
+  'extensor pollicis longus': { fj: 'FJ1495', segs: ['forearm', 'hand'], capScale: 0.35 },
+  'abductor pollicis brevis': { fj: 'FJ1483', segs: ['hand'], capScale: 0.25 },
+  // isa_element_parts.txt labels FJ1469M "right", but its geometry sits on the body's left (+X); placed by geometry
+  // (tools side check, 17 Dec 2026), so the usual pairing applies.
+  'flexor pollicis brevis': { fj: 'FJ1469', segs: ['hand'], capScale: 0.25 },
+  'opponens pollicis': { fj: 'FJ1501', segs: ['hand'], capScale: 0.25 },
+  'adductor pollicis': { fj: ['FJ1481', 'FJ1515'], segs: ['hand'], capScale: 0.25 },
+  'abductor digiti minimi of hand': { fj: 'FJ1466', segs: ['hand'], capScale: 0.25 },
+  'dorsal interossei of hand': { fj: 'FJ1509', segs: ['hand'], capScale: 0.25 },
+  'palmar interossei of hand': { fj: 'FJ1511', segs: ['hand'], capScale: 0.25 },
+  'lumbricals of hand': { fj: 'FJ1510', segs: ['hand'], capScale: 0.25 },
+  'tibialis anterior': { fj: 'FJ1439', segs: ['shank', 'foot'], capScale: 0.5 },
+  'tibialis posterior': { fj: 'FJ1440', segs: ['shank', 'foot'], capScale: 0.35 },
+  'fibularis longus': { fj: 'FJ1410', segs: ['shank', 'foot'], capScale: 0.35 },
+  'fibularis brevis': { fj: 'FJ1409', segs: ['shank', 'foot'], capScale: 0.35 },
+  'extensor digitorum longus': { fj: 'FJ1406', segs: ['shank', 'foot'], capScale: 0.35 },
+  'extensor hallucis longus': { fj: 'FJ1408', segs: ['shank', 'foot'], capScale: 0.35 },
+  'flexor digitorum longus': { fj: 'FJ1414', segs: ['shank', 'foot'], capScale: 0.35 },
+  'flexor hallucis longus': { fj: 'FJ1415', segs: ['shank', 'foot'], capScale: 0.35 },
+  'popliteus': { fj: 'FJ1430', segs: ['femur', 'shank'], capScale: 0.35 },
+  'plantaris': { fj: 'FJ1429', segs: ['femur', 'shank', 'foot'], capScale: 0.35 },
+  'abductor hallucis': { fj: 'FJ1400', segs: ['foot'], capScale: 0.25 },
+  'flexor digitorum brevis': { fj: 'FJ1413', segs: ['foot'], capScale: 0.25 },
+  'abductor digiti minimi of foot': { fj: 'FJ1390', segs: ['foot'], capScale: 0.25 },
+  'extensor hallucis brevis': { fj: 'FJ1407', segs: ['foot'], capScale: 0.25 },
 });
 
 const MIDLINE = new Set(['torso', 'lumbar', 'pelvis', 'neck', 'head']);
@@ -139,19 +203,36 @@ export const MUSCLE_REGION = Object.freeze({
   'rectus femoris': 'thigh', 'vastus lateralis': 'thigh', 'vastus medialis': 'thigh', 'long head of biceps femoris': 'thigh', 'short head of biceps femoris': 'thigh',
   'semitendinosus': 'thigh', 'semimembranosus': 'thigh', 'gluteus maximus': 'pelvis and hip', 'gluteus medius': 'pelvis and hip',
   'lateral head of gastrocnemius': 'lower leg', 'medial head of gastrocnemius': 'lower leg', 'soleus': 'lower leg',
+  // 17 Dec 2026 additions
+  'sternocleidomastoid': 'head and neck', 'scalenus anterior': 'head and neck', 'scalenus medius': 'head and neck', 'scalenus posterior': 'head and neck',
+  'splenius capitis': 'head and neck', 'levator scapulae': 'shoulder girdle', 'serratus anterior': 'trunk', 'pectoralis minor': 'shoulder girdle',
+  'supraspinatus': 'shoulder girdle', 'subscapularis': 'shoulder girdle', 'teres minor': 'shoulder girdle', 'coracobrachialis': 'upper arm',
+  'psoas major': 'pelvis and hip', 'iliacus': 'pelvis and hip', 'gluteus minimus': 'pelvis and hip', 'tensor fasciae latae': 'pelvis and hip',
+  'piriformis': 'pelvis and hip', 'obturator internus': 'pelvis and hip', 'quadratus femoris': 'pelvis and hip',
+  'pectineus': 'thigh', 'adductor longus': 'thigh', 'adductor brevis': 'thigh', 'adductor magnus': 'thigh', 'gracilis': 'thigh', 'sartorius': 'thigh', 'vastus intermedius': 'thigh',
+  'pronator teres': 'forearm', 'supinator': 'forearm', 'pronator quadratus': 'forearm', 'flexor digitorum superficialis': 'forearm',
+  'flexor digitorum profundus': 'forearm', 'flexor pollicis longus': 'forearm', 'extensor carpi ulnaris': 'forearm', 'abductor pollicis longus': 'forearm', 'extensor pollicis longus': 'forearm',
+  'abductor pollicis brevis': 'hand', 'flexor pollicis brevis': 'hand', 'opponens pollicis': 'hand', 'adductor pollicis': 'hand', 'abductor digiti minimi of hand': 'hand',
+  'dorsal interossei of hand': 'hand', 'palmar interossei of hand': 'hand', 'lumbricals of hand': 'hand',
+  'tibialis anterior': 'lower leg', 'tibialis posterior': 'lower leg', 'fibularis longus': 'lower leg', 'fibularis brevis': 'lower leg', 'extensor digitorum longus': 'lower leg',
+  'extensor hallucis longus': 'lower leg', 'flexor digitorum longus': 'lower leg', 'flexor hallucis longus': 'lower leg', 'popliteus': 'lower leg', 'plantaris': 'lower leg',
+  'abductor hallucis': 'foot', 'flexor digitorum brevis': 'foot', 'abductor digiti minimi of foot': 'foot', 'extensor hallucis brevis': 'foot',
 });
 /** Notable muscles each region still lacks in the bundled file (checked against BodyParts3D 4.0 names, 17 Dec 2026). */
 export const MISSING_BY_REGION = Object.freeze({
-  'head and neck': ['sternocleidomastoid', 'scalenes', 'muscles of the face and jaw'],
-  trunk: ['latissimus dorsi', 'rectus abdominis', 'internal oblique', 'transversus abdominis', 'serratus anterior', 'deep spinal muscles'],
-  'pelvis and hip': ['iliopsoas', 'adductors', 'gluteus minimus', 'tensor fasciae latae', 'deep hip rotators'],
-  'shoulder girdle': ['supraspinatus', 'subscapularis', 'teres minor', 'levator scapulae', 'pectoralis minor'],
-  'upper arm': ['coracobrachialis'],
-  forearm: ['deep forearm flexors and extensors', 'pronators and supinator'],
-  hand: ['all intrinsic hand muscles'],
-  thigh: ['sartorius', 'gracilis', 'vastus intermedius'],
-  'lower leg': ['tibialis anterior', 'fibularis (peroneal) muscles', 'tibialis posterior', 'toe flexors and extensors'],
-  foot: ['all intrinsic foot muscles'],
+  // 17 Dec 2026: rechecked after adding 55 muscles. These have no mesh in BodyParts3D 4.0 (latissimus dorsi, rectus
+  // abdominis, internal oblique, transversus abdominis, masseter, temporalis, multifidus, quadratus lumborum) or were not
+  // added yet (face; remaining deep hip rotators; small foot muscles: quadratus plantae, lumbricals and interossei of the foot).
+  'head and neck': ['muscles of the face and jaw'],
+  trunk: ['latissimus dorsi', 'rectus abdominis', 'internal oblique', 'transversus abdominis', 'deep spinal muscles (multifidus, quadratus lumborum)'],
+  'pelvis and hip': ['gemelli and obturator externus'],
+  'shoulder girdle': [],
+  'upper arm': [],
+  forearm: [],
+  hand: [],
+  thigh: [],
+  'lower leg': [],
+  foot: ['quadratus plantae, lumbricals and interossei of the foot'],
 });
 /**
  * Inventory of muscle mesh names ('muscle|L'): per region, the muscles on each side; which regions have none; whether

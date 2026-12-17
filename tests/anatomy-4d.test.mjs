@@ -47,9 +47,12 @@ ok(elapsedWords(1230, 0, 4000) === '1.23 s of 4.00 s', 'true elapsed time');
 const man = JSON.parse(readFileSync(new URL('../models/skeleton/manifest.json', import.meta.url)));
 const mglb = parseGLB(readFileSync(new URL('../models/skeleton/muscles-high.glb', import.meta.url)).buffer.slice(0));
 const names = Object.keys(mglb.segments);
-ok(names.length === 84 && ALL_MUSCLE_MESHES.every(m => names.includes(m)), `real muscle GLB: 84 meshes, every listed muscle on both sides (${names.length})`);
+// 17 Dec 2026: 55 muscles added (head and neck, hip, hand, foot, deep forearm and leg), 84 → 198 meshes.
+ok(names.length === 198 && ALL_MUSCLE_MESHES.every(m => names.includes(m)), `real muscle GLB: 198 meshes, every listed muscle on both sides (${names.length})`);
 const inv = muscleInventory(names);
-ok(inv.fullAnatomy === false && inv.empty.includes('hand') && inv.empty.includes('foot') && inv.empty.includes('head and neck'), 'full-anatomy gate stays failed: head/neck, hand and foot have no muscles');
+// 17 Dec 2026: every region now has muscles on both sides; the gate still fails because the trunk lacks latissimus
+// dorsi and the abdominal wall (not in BodyParts3D 4.0), and face, deep hip rotators and small foot muscles are listed missing.
+ok(inv.fullAnatomy === false && !inv.empty.length && inv.partial.includes('trunk') && inv.partial.includes('foot'), 'full-anatomy gate stays failed: trunk and foot still partial, no region empty');
 ok(inv.bothSides && REQUIRED_REGIONS.every(r => r in inv.regions), 'every region reported, every muscle both sides');
 
 // Framing: one fixed view fits every frame, feet and head inside the picture.

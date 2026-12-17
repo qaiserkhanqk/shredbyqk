@@ -89,4 +89,5 @@
 .av-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 40vh; overflow-y: auto; }
 .av-list button { width: 100%; text-align: start; }
 .av-missing { color: #A4A8B0; font-size: .85rem; padding: 6px 2px; }
+.av-region { color: #A4A8B0; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; padding: 8px 2px 0; }
 @media (prefers-reduced-motion: reduce) { .av-sheet * { transition: none !important; } }

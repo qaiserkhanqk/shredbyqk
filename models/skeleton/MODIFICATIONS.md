@@ -35,6 +35,24 @@ Built on 15 Dec 2026 by `tools/build-skeleton.mjs` from BodyParts3D 4.0 (`partof
    and a blend weight (custom glTF attributes `_SEGS`, `_WEIGHT`; segment names in the node's `extras.segs`), worked
    out from its distance to the nearest bone of each segment, so a muscle that crosses a joint bends with it. Shapes
    are not otherwise changed. Same licence and attribution; loaded only when someone turns "Show muscles" on.
+10. **More muscles (17 Dec 2026).** 55 muscles added on each side (198 meshes in all), from the full BodyParts3D 4.0
+   is-a archive downloaded 17 Dec 2026 (142,717,267 bytes, SHA-256 `ac7d9ab0…504793`, server date 27 Nov 2026; full
+   record in `docs/anatomy/asset-licenses.md`). Head and neck (sternocleidomastoid, three scalenes, splenius capitis),
+   shoulder (levator scapulae, serratus anterior, pectoralis minor, supraspinatus, subscapularis, teres minor,
+   coracobrachialis), hip and thigh (psoas major, iliacus, gluteus minimus, tensor fasciae latae, piriformis, obturator
+   internus, quadratus femoris, pectineus, three adductors, gracilis, sartorius, vastus intermedius), forearm and hand
+   (pronator teres, supinator, pronator quadratus, the deep finger and thumb flexors, extensor carpi ulnaris, two thumb
+   extensors, four thumb muscles, abductor digiti minimi, dorsal and palmar interossei, lumbricals), lower leg and foot
+   (tibialis anterior and posterior, both fibulares, long toe flexors and extensors, popliteus, plantaris, abductor
+   hallucis, flexor digitorum brevis, abductor digiti minimi, extensor hallucis brevis). Same steps as item 9, plus:
+   a muscle stored as two files (two heads: pronator teres, flexor digitorum superficialis, extensor carpi ulnaris,
+   adductor pollicis) is joined into one mesh; the neck muscles' left sides come from their own files (not the
+   mirrored `M` file); smaller triangle budgets for the added muscles (× 0.5 large, × 0.35 deep or small, × 0.25 hand
+   and foot) keep the files at 3.49 / 2.02 / 1.20 MB (136,460 / 75,100 / 41,088 triangles). Checks: the 84 meshes from
+   item 9 came out byte-identical; every left mesh lies on the body's left and mirrors its right within 2 cm. One
+   source label was wrong: `isa_element_parts.txt` calls FJ1469M the *right* flexor pollicis brevis, but its geometry
+   is on the left, so it is placed by geometry. Not in BodyParts3D 4.0, so still not drawn: latissimus dorsi, rectus
+   abdominis, internal oblique, transversus abdominis, masseter, temporalis, multifidus, quadratus lumborum.
 
 Rebuild:
 
@@ -44,7 +62,7 @@ node tools/build-skeleton.mjs <same three> models/skeleton 2600 medium 0.45
 node tools/build-skeleton.mjs <same three> models/skeleton 2600 low 0.18
 ```
 
-Muscles (needs `skeleton.glb` and `manifest.json` in place; folder of the 84 FJ*.obj files named in `js/muscles3d.js`):
+Muscles (needs `skeleton.glb` and `manifest.json` in place; folder of the 206 FJ*.obj files named in `js/muscles3d.js`, from the is-a archive):
 
 ```bash
 node tools/build-muscles.mjs <folder of FJ*.obj> <meshoptimizer/index.js> models/skeleton high

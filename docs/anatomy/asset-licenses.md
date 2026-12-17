@@ -18,3 +18,18 @@ advice: have a lawyer read anything marked **lawyer** before a paid launch. Noth
 
 Not used, on purpose: Z-Anatomy and the SimTK full-body models (QK's instruction, 15 Dec 2026), SMPL/SMPL-X based
 bodies (non-commercial), OpenPose (non-commercial).
+
+## Downloads, 17 Dec 2026 (QK's go-ahead, relayed by the "App integration testing" session)
+
+| What | Source | Size | SHA-256 | Licence | Kept | Imported into the app |
+|---|---|---|---|---|---|---|
+| BodyParts3D 4.0 is-a set, `isa_BP3D_4.0_obj_99.zip` (server date 27 Nov 2026) | https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/ (official DBCLS archive) | 142,717,267 bytes | `ac7d9ab0b3d75b4c75445f0f39e3782f309bbb321d2191f449773107ae504793` | CC BY 4.0, rechecked at https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html on 17 Dec 2026 (page saved with the archive) | Outside the repo, in its own folder: `~/shredbyqk-assets/bodyparts3d-isa-4.0/` (zip, parts lists, licence page, `SHA256SUMS`, `README.md`) | 206 OBJ files (99 muscles, both sides), converted by `tools/build-muscles.mjs` into `models/skeleton/muscles-*.glb`; changes in `models/skeleton/MODIFICATIONS.md` items 9 and 10 |
+| `isa_element_parts.txt`, `isa_parts_list_e.txt` | same | 1,142,159 and 128,086 bytes | `a3de7442…0cbeaf`, `ab7796de…780513` (full values in `SHA256SUMS`) | CC BY 4.0 | same folder | Used to look up the file IDs; not shipped |
+
+Nothing ambiguous was imported: every file comes from the one archive under one licence, with the exact credit already in
+the app (viewer footer and the GLB `copyright` field). One label in the parts list is wrong (flexor pollicis brevis,
+left and right swapped); the mesh was placed by its geometry and the fix is recorded in `MODIFICATIONS.md` item 10.
+
+Text, not an asset: the plain "What it does" lines for the added muscles (`MUSCLE_FACTS` in `js/anatomy-viewer.js`) are
+written in our own words from OpenStax *Anatomy and Physiology 2e*, chapter 11 (Betts et al., 2022, CC BY 4.0,
+https://openstax.org/books/anatomy-and-physiology-2e/pages/11-introduction). Shown as reference, pending physiotherapist review.

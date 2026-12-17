@@ -28,8 +28,13 @@ check('midline bones have no side', list.find(s => s.id === 'pelvis').side === n
 // Search: everyday words, deep muscles that are missing, joints.
 const glutes = AV.search('glutes', list);
 check('"glutes" finds both sides of both glute muscles', ['gluteus maximus|L', 'gluteus maximus|R', 'gluteus medius|L', 'gluteus medius|R'].every(id => glutes.found.some(s => s.id === id)), glutes.found.map(s => s.id));
+// 17 Dec 2026: vastus intermedius is now in the bundled file; the missing-muscle case moves to latissimus dorsi.
 const vi = AV.search('vastus intermedius', list);
-check('a deep muscle not in the model is reported missing, not silently empty', vi.missing.includes('vastus intermedius') && !vi.found.some(s => /intermedius/.test(s.id)), vi);
+check('vastus intermedius is now found on both sides', ['vastus intermedius|L', 'vastus intermedius|R'].every(id => vi.found.some(s => s.id === id)) && !vi.missing.length, vi);
+const lat = AV.search('latissimus dorsi', list);
+check('a muscle not in the model is reported missing, not silently empty', lat.missing.includes('latissimus dorsi') && !lat.found.length, lat);
+check('everyday words reach the added muscles', ['hip flexor', 'groin', 'shin', 'rotator cuff', 'thumb'].every(q => AV.search(q, list).found.length));
+check('every added muscle has a plain "what it does" line', list.filter(s => s.layer === 'muscle').every(s => AV.infoFor(s.id).does));
 const knee = AV.search('knee', list);
 check('"knee" finds the thigh and shin bones', ['femurL', 'femurR', 'shankL', 'shankR'].every(id => knee.found.some(s => s.id === id)));
 check('empty search returns nothing', AV.search('  ', list).found.length === 0);
@@ -91,7 +96,9 @@ check('applyMat translates', JSON.stringify(AV.applyMat([1, 0, 0, 0, 0, 1, 0, 0,
 // Coverage table.
 const cov = AV.coverage();
 check('coverage: every bundled muscle is selectable on both sides under CC BY 4.0', cov.rows.filter(r => !r.missing).every(r => r.selectable && r.bothSides && r.licence === 'CC BY 4.0'));
-check('coverage: the deep muscles the brief names are listed as missing', AV.BRIEF_DEEP.every(m => cov.rows.some(r => r.muscle === m && r.missing && !r.selectable)), AV.BRIEF_DEEP.filter(m => !cov.rows.some(r => r.muscle === m && r.missing)));
+// 17 Dec 2026: the six deep muscles the brief names are now in the bundled file, so they must be selectable on both sides.
+check('coverage: the deep muscles the brief names are selectable on both sides', AV.BRIEF_DEEP.every(m => cov.rows.some(r => r.muscle === m && !r.missing && r.selectable && r.bothSides)), AV.BRIEF_DEEP.filter(m => !cov.rows.some(r => r.muscle === m && r.selectable)));
+check('coverage: latissimus dorsi and rectus abdominis still listed missing', ['latissimus dorsi', 'rectus abdominis'].every(m => cov.rows.some(r => r.muscle === m && r.missing && !r.selectable)));
 check('coverage: full anatomy is not claimed', cov.complete === false);
 check('coverage: no unlicensed rows are selectable', cov.rows.every(r => r.selectable ? r.licence : true));
 
