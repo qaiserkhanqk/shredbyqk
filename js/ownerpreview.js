@@ -13,9 +13,10 @@
 // server. Turning it off reloads the app, and the real data, which was never written, is exactly as before.
 import { PERSONAS, personaById, applyPersona, personaFlags, demoCycle, localDay } from './ownerpreview-personas.js';
 import { readFlags } from './cycle/flags.js';
+import { imagingOn, setImagingFlag } from './rehab-imaging.js';
 
 const PREVIEW = 'shred_owner_preview', SWITCH = 'shred_owner_preview_on';
-const PASS = new Set([PREVIEW, SWITCH]); // the preview's own settings are real, so turning it off works
+const PASS = new Set([PREVIEW, SWITCH, 'shred_imaging_flags_v1']); // the preview's own settings are real, so turning it off works; owner test switches too
 const MAIN = 'shred_qk_v1', FLAGS = 'shred_flags_v2';
 const IDB_SUFFIX = '__ownerpreview';
 const HEALTH_WRITES = new Set(['saveWorkout', 'saveWeight', 'saveMeals', 'deleteMeals']);
@@ -85,7 +86,8 @@ export function cardHTML({ on = switchOn(), active = ACTIVE } = {}) {
     <label class="check"><input type="checkbox" id="opSwitch" ${on ? 'checked' : ''}> Owner preview</label>
     ${on ? `<label class="field">View as<select id="opPick"><option value="">Choose a person</option>${PERSONAS.map(p => `<option value="${p.id}" ${p.id === active ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>
     <p class="muted small" style="margin:0">See every screen and card this person would see, filled with made-up data. Your own data, plan and Apple Health are not changed, and nothing is sent to the coach server.</p>
-    ${active ? '<button type="button" class="ghost full" data-op="exit">Back to my data</button>' : ''}` : ''}`;
+    ${active ? '<button type="button" class="ghost full" data-op="exit">Back to my data</button>' : ''}` : ''}
+    <label class="check"><input type="checkbox" id="opImaging" ${imagingOn() ? 'checked' : ''}> Scan reports in rehab (test, this phone only)</label>`;
 }
 
 /* ---------- On screen ---------- */
@@ -126,5 +128,6 @@ export function initOwnerPreview({ toast = () => {} } = {}) {
       renderCard();
     }
     if (e.target.id === 'opPick' && e.target.value) enterPreview(e.target.value);
+    if (e.target.id === 'opImaging') { setImagingFlag('imagingReport', e.target.checked); toast(e.target.checked ? 'Scan reports on for this phone. Open Rehab to see it.' : 'Scan reports off.'); }
   });
 }
