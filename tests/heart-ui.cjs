@@ -17,7 +17,7 @@ async function run(b, flagOn) {
   if (flagOn) await p.evaluate(() => localStorage.setItem('shred_proto_flags_v1', JSON.stringify({ heartIllustration: true })));
   await signUp(p, { goal: 'lose', name: 'T' });
   // Five tabs (Longevity is its own tab) or the older four (Longevity inside Health): works with either.
-  if (await p.$('.tabs [data-tab=longevity]')) await p.click('.tabs [data-tab=longevity]'); else { await p.click('.tabs [data-tab=health]'); await p.click('#health [data-hub=longevity]'); }
+  await p.click('.tabs [data-tab=longevity]');
   await p.click('#longevity [data-go=vitals]');
   await p.click('#vHr'); await p.waitForSelector('#mRing:not([hidden])', { timeout: 30000 }); await p.waitForTimeout(9000);
   const sizes = []; const cv = await p.$('#mHeart canvas.hb-3d');
