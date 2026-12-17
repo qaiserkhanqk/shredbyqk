@@ -120,3 +120,55 @@ export async function loadMuscles({ fetchFn = globalThis.fetch, base = '', lod =
   if (!r.ok) throw new Error(`Muscles not available (${r.status}).`);
   return parse(await r.arrayBuffer());
 }
+
+/* ---------------- Whole-body inventory (QK master brief rev 3, 17 Dec 2026) ---------------- */
+// The default view draws every muscle mesh in the file in one neutral colour, independent of the exercise. This is
+// the region check the brief asks for: which body regions have muscle meshes on both sides. A region with none stays
+// missing and the "full anatomy" gate stays failed until real BodyParts3D meshes fill it. Nothing is invented.
+export const REQUIRED_REGIONS = Object.freeze(['head and neck', 'trunk', 'pelvis and hip', 'shoulder girdle', 'upper arm', 'forearm', 'hand', 'thigh', 'lower leg', 'foot']);
+export const MUSCLE_REGION = Object.freeze({
+  'sternocostal part of pectoralis major': 'trunk', 'clavicular part of pectoralis major': 'trunk', 'abdominal part of pectoralis major': 'trunk',
+  'descending part of trapezius': 'shoulder girdle', 'transverse part of trapezius': 'shoulder girdle', 'ascending part of trapezius': 'shoulder girdle',
+  'rhomboid major': 'shoulder girdle', 'rhomboid minor': 'shoulder girdle', 'teres major': 'shoulder girdle', 'infraspinatus muscle': 'shoulder girdle',
+  'clavicular part of deltoid': 'shoulder girdle', 'acromial part of deltoid': 'shoulder girdle', 'spinal part of deltoid': 'shoulder girdle',
+  'iliocostalis lumborum': 'trunk', 'iliocostalis thoracis': 'trunk', 'longissimus thoracis': 'trunk', 'external oblique': 'trunk',
+  'long head of biceps brachii': 'upper arm', 'short head of biceps brachii': 'upper arm', 'brachialis': 'upper arm',
+  'long head of triceps brachii': 'upper arm', 'lateral head of triceps brachii': 'upper arm', 'medial head of triceps brachii': 'upper arm',
+  'brachioradialis': 'forearm', 'flexor carpi radialis': 'forearm', 'palmaris longus': 'forearm', 'humeral head of flexor carpi ulnaris': 'forearm',
+  'extensor carpi radialis longus': 'forearm', 'extensor carpi radialis brevis': 'forearm', 'extensor digitorum': 'forearm',
+  'rectus femoris': 'thigh', 'vastus lateralis': 'thigh', 'vastus medialis': 'thigh', 'long head of biceps femoris': 'thigh', 'short head of biceps femoris': 'thigh',
+  'semitendinosus': 'thigh', 'semimembranosus': 'thigh', 'gluteus maximus': 'pelvis and hip', 'gluteus medius': 'pelvis and hip',
+  'lateral head of gastrocnemius': 'lower leg', 'medial head of gastrocnemius': 'lower leg', 'soleus': 'lower leg',
+});
+/** Notable muscles each region still lacks in the bundled file (checked against BodyParts3D 4.0 names, 17 Dec 2026). */
+export const MISSING_BY_REGION = Object.freeze({
+  'head and neck': ['sternocleidomastoid', 'scalenes', 'muscles of the face and jaw'],
+  trunk: ['latissimus dorsi', 'rectus abdominis', 'internal oblique', 'transversus abdominis', 'serratus anterior', 'deep spinal muscles'],
+  'pelvis and hip': ['iliopsoas', 'adductors', 'gluteus minimus', 'tensor fasciae latae', 'deep hip rotators'],
+  'shoulder girdle': ['supraspinatus', 'subscapularis', 'teres minor', 'levator scapulae', 'pectoralis minor'],
+  'upper arm': ['coracobrachialis'],
+  forearm: ['deep forearm flexors and extensors', 'pronators and supinator'],
+  hand: ['all intrinsic hand muscles'],
+  thigh: ['sartorius', 'gracilis', 'vastus intermedius'],
+  'lower leg': ['tibialis anterior', 'fibularis (peroneal) muscles', 'tibialis posterior', 'toe flexors and extensors'],
+  foot: ['all intrinsic foot muscles'],
+});
+/**
+ * Inventory of muscle mesh names ('muscle|L'): per region, the muscles on each side; which regions have none; whether
+ * every left mesh has its right; and the full-anatomy gate (passes only when every required region is present on both
+ * sides and nothing listed as missing remains).
+ */
+export function muscleInventory(names) {
+  const by = Object.fromEntries(REQUIRED_REGIONS.map(r => [r, { L: [], R: [] }])), unknown = [];
+  for (const n of names || []) {
+    const [m, s] = String(n).split('|'), r = MUSCLE_REGION[m];
+    if (!r || !by[r] || !['L', 'R'].includes(s)) { unknown.push(n); continue; }
+    by[r][s].push(m);
+  }
+  const sides = REQUIRED_REGIONS.every(r => [...by[r].L].sort().join() === [...by[r].R].sort().join());
+  const empty = REQUIRED_REGIONS.filter(r => !by[r].L.length || !by[r].R.length);
+  const partial = REQUIRED_REGIONS.filter(r => !empty.includes(r) && MISSING_BY_REGION[r]?.length);
+  return { regions: by, empty, partial, bothSides: sides, unknown, meshes: (names || []).length, fullAnatomy: !empty.length && !partial.length && sides && !unknown.length };
+}
+/** Every muscle mesh name in the file, for the neutral whole-body layer. */
+export const ALL_MUSCLE_MESHES = Object.freeze(Object.keys(MUSCLE_PARTS).flatMap(m => ['L', 'R'].map(s => meshName(m, s))));

@@ -53,7 +53,8 @@ const check = (name, ok, detail = '') => { n++; if (!ok) fails++; console.log(`$
       await p.waitForSelector('#pfReplay .mv-canvas3d', { timeout: 15000 });
       const txt = await p.textContent('#pfReplay');
       check('labelled a server 3D estimate, not the recorded view', /Server 3D estimate/.test(await p.textContent('#pfReplay .mv-label')), await p.textContent('#pfReplay .mv-label'));
-      check('says what is held and dimmed (arms, head; hidden angles)', /Arms hang/.test(txt) && /dimmed parts were not measured/.test(txt), txt.slice(0, 300));
+      // 17 Dec 2026, QK master brief rev 3: arms hang straight down (not along the trunk) and are called illustrative.
+      check('says what is held and dimmed (arms illustrative, head; hidden angles)', /Arms are illustrative: no shoulder angles were sent/.test(txt) && /dimmed parts were not measured/.test(txt), txt.slice(0, 300));
       check('BodyParts3D CC BY credit shown', /BodyParts3D/.test(txt) && /CC BY 4\.0/.test(txt));
       check('no call to any server while replaying', outside.length === before, outside.slice(before).join(', '));
       const px = () => p.evaluate(() => { const c = document.querySelector('#pfReplay .mv-canvas3d'), g = document.createElement('canvas'); g.width = 90; g.height = 120; const x = g.getContext('2d'); x.drawImage(c, 0, 0, 90, 120); return Array.from(x.getImageData(0, 0, 90, 120).data).join(','); });
