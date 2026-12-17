@@ -20,8 +20,8 @@ A parallel session ("3D premium design options") owns visual theme; this branch 
 - [ ] 5 P0 Global competition independent of coaches (client + migration with rollback)
 - [~] 6 P0 onboarding first outcome (done: strength shortcut is a temporary session, js/quickstart.js tempStrength/expireTemp/acceptTemp; left: email validation, atomic acceptance, timestamps) (strength shortcut temporary session, atomic acceptance, separate timestamps)
 - [ ] 7 P0 goal-achievement loop, first 90 days, friction and dissatisfaction
-- [ ] 8 P0 monthly report privacy (share payload allowlist) and P1 wins ranking
-- [ ] 9 P0 retention measurement (versioned event contract, cohort report, Karachi fixture for usage.test.mjs)
+- [~] 8 P0 monthly report privacy: done (7a15ee0, share card allowlist + preview, full report private PDF). Left: P1 wins ranking
+- [~] 9 P0 retention measurement: done (usage.js v2 visible Home visits, milestones, meaningful days, sharing from opt-in day; js/cohort.js report; Karachi fixture; docs/ux-retention/measurement.md). Left: feedback/resolution/reminder-opt-out in the report, server table
 - [ ] 10 P1 Friends and direct challenges, share cards, accountability partner
 - [ ] 11 P1 memory/continuity and coach support queue
 - [ ] 12 UX audit route walk, defect register, acceptance checklist, pilot script + blank sheet, final report
@@ -37,3 +37,7 @@ A parallel session ("3D premium design options") owns visual theme; this branch 
 - 17 Dec 2026 (later): 69393e4 Home + onboarding. Then test fixes: tab loops in ease-ui, mobile-layout, screens-flow
   go-helper, tools/screens.cjs and signup-branches still clicked the old Longevity/Mind tabs; bloodsplan-ui date bug;
   Health hub rows failed colour contrast (buttons kept the browser's dark text) → .hh-row rule, a11y passes.
+- 17 Dec 2026 (evening): 7899b10 evening mood check-in takes the one secondary Home slot from 18:00 (mood-ui passes; it failed on 6dc7480 too). Owner decision O8.
+- 17 Dec 2026: 7a15ee0 monthly report share card: allowlist + preview; private departments, weight, calories and coach lines never on a shared card.
+- 17 Dec 2026: retention measurement (next commit): usage.js v2, js/cohort.js, tests/cohort.test.mjs (20 checks, Dubai + Karachi), sharing label no longer says "anonymous".
+- e2e on 6dc7480 stops at "#gaitResult" (a gait camera step) after 47 checks; on this branch it gets further (57 checks) and stops at a "#toast" wait. Still open; not caused by this work.

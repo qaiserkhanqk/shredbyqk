@@ -12,7 +12,7 @@ let rows = uploadRows(S, { uid: 'u', now: at('2026-12-14', 20) }); ok(rows.lengt
 rows = uploadRows(S, { uid: 'u', now: at('2026-12-15') });
 ok(rows.length === 1 && rows[0].id === 'u:2026-12-14:home_open' && rows[0].count === 2, 'closed day, stable id');
 markUploaded(S, rows); ok(uploadRows(S, { uid: 'u', now: at('2026-12-15') }).length === 0, 'sent once');
-track(S, 'home_open', { now: at('2026-12-14', 23) }); ok(uploadRows(S, { uid: 'u', now: at('2026-12-15') })[0].count === 3, 'a late count re-sends the same id with the new total (upsert, no double count)');
+/* 17 Dec 2026: 22:00 Dubai (was 23:00, which is already the 15th in Karachi; same intent: late on the 14th) */ track(S, 'home_open', { now: at('2026-12-14', 22) }); ok(uploadRows(S, { uid: 'u', now: at('2026-12-15') })[0].count === 3, 'a late count re-sends the same id with the new total (upsert, no double count)');
 track(S, 'home_open', { now: at('2026-12-15') }); track(S, 'home_open', { now: at('2027-03-01') });
 ok(!S.measure.days['2026-12-14'] && KEEP_DAYS === 60, 'old days dropped after 60 days');
 

@@ -23,7 +23,14 @@ cut from `claude/integrate` at `6dc7480`. Not merged into `claude/integrate`. Re
    next session (accepted plans only). Strength shortcut is a temporary session (`js/quickstart.js` tempStrength /
    expireTemp / acceptTemp, 30 checks). A mistyped optional email no longer lets the plan commit.
    `tests/home-first-screen.cjs` reproduced 10 failures at baseline; all pass now. Owner decision O7 added.
-5. **Next commit: test fixes and the Health hub contrast fix** (see the Log in PROGRESS.md).
+5. **bd0017d Test fixes and the Health hub contrast fix** (see the Log in PROGRESS.md).
+6. **7899b10 Evening Home.** From 18:00 the evening mood check-in takes the one secondary slot (`homeplan.homeOrder`).
+   `mood-ui` now passes; it failed on the start commit too. Owner decision O8.
+7. **7a15ee0 Monthly report sharing.** "Share a card…" opens a preview built from an allowlist (training ticked;
+   form, cardio, nutrition, habits, biomechanics optional). Mind, sleep, cycle, bloods, rehab, skin, hair, weight,
+   calories, notes and coach lines can never be on a shared card. The full report is a separate private PDF.
+8. **Retention measurement** (commit after 7a15ee0). `js/usage.js` v2 and new `js/cohort.js`; definitions and pilot
+   plan in `docs/ux-retention/measurement.md`. No real results exist; nothing is uploaded.
 
 ## Test status (honest)
 
@@ -35,14 +42,16 @@ cut from `claude/integrate` at `6dc7480`. Not merged into `claude/integrate`. Re
   nav-fixes, todaycard-ui, ux-fold-ui, qk-firstlaunch, care-ui, signup-short, signup-branches, sport-levels,
   bloodsplan-ui, onboarding-ui, ease-ui, a11y (after the Health hub contrast fix), longevity-layout-1215, picture-ui,
   hair-ui, skinroutine-ui, skincheck-ui, labs-ui.
-- **Already failing on the start commit `6dc7480` too:** `mood-ui` (evening check-in folded on Home) and `e2e`
-  (timeout after "rehab: failed measurement"). `tests/screens-flow.cjs` still clicks a Cycle tab that no longer exists.
+- **Already failing on the start commit `6dc7480` too:** `e2e` (stops at a camera step on the start commit; gets
+  further here and stops at a toast wait). `mood-ui` is now fixed.
+- Also failing the same on the start commit: `lifestage` in Karachi, `domaintrain-perf`, `foodvoice` (timeout).
+  `platetrack` passes but takes 6–8 minutes, so it times out in a busy full run. `tests/screens-flow.cjs` still clicks a Cycle tab that no longer exists.
 - Fixed test bugs: bloodsplan-ui compared a fixed page clock (16 Dec) with the real date, so it broke once the date
   passed; it now compares with the page clock.
 
 ## Left to do, in brief order
 
-1. Look at the two failures that predate this work (mood-ui, e2e) and screens-flow.
+1. Look at the failures that predate this work (e2e, lifestage in Karachi) and screens-flow.
 2. P0 §2 rest: Training, Nutrition and Health first screenful; saved / pending sync / retry / offline / undo states.
 3. Competition rest: server side of consent (private/anonymous/named) and Global competition independent of
    `coach_id`, with migrations + rollback steps (never run on live Supabase); award per place, concurrency safe.
@@ -50,8 +59,8 @@ cut from `claude/integrate` at `6dc7480`. Not merged into `claude/integrate`. Re
    gets in your way?"; separate first-visit, onboarding-complete and first-meaningful-action timestamps
    (planAcceptedAt exists).
 5. Goal loop, first 90 days, friction and dissatisfaction handling.
-6. Monthly report: share privacy allowlist, smallest wins.
-7. Retention measurement: versioned events in `usage.js`, cohort report (no production telemetry).
+6. Monthly report: smallest wins and ranking (P1). Share privacy is done.
+7. Retention measurement rest: feedback, resolution and reminder opt-outs in the report; server table (QK decides).
 8. P1: Friends and challenges, share cards, accountability partner; memory and coach support queue.
 9. Route walk, defect register, acceptance checklist, pilot script and blank results sheet, final plain-English
    report, refresh launch scorecard (locked criteria stay locked), full Dubai and Karachi runs.

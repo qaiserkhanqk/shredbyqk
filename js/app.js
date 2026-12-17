@@ -139,7 +139,7 @@ import { initBoard, renderBoard, renderBoardCard, setRange as setBoardRange } fr
 import { dayWins, winsLine, toCelebrate, remember as rememberWins } from './wins.js';
 import { homeSummary } from './homecard.js';
 import { applyRewards, freezeTarget } from './scoresync.js';
-import { track as trackUse } from './usage.js';
+import { track as trackUse, homeVisit, milestone, setSharing } from './usage.js';
 import { mountFeedback } from './feedback-ui.js';
 import { initHabits } from './habits-ui.js';
 import { initUxFold } from './ux-fold.js'; // clean-and-easy pass: Home shows less, the rest under "More for today"
@@ -1018,11 +1018,13 @@ function renderHomeScore() {
   if (cheer) { S.winsSeen = rememberWins(S.winsSeen, [cheer.id]); safe('count', () => trackUse(S, 'win_celebrated')); store.save(S); }
   // Usage counts (js/usage.js): Home opened, at most once a minute; they leave the phone only with consent.
   if (Date.now() - hsCounted > 60e3) { hsCounted = Date.now(); safe('count', () => trackUse(S, 'home_open')); }
+  // A visible Home visit (v2, 17 Dec 2026): Home on screen and the app in front; background renders don't count.
+  safe('count', () => homeVisit(S, { visible: !document.hidden && !!$('#today')?.classList.contains('on') }));
   renderScoreCard(el, S, sum, {
     scores, week, winsOpen: hsWinsOpen, cheer: cheer?.id, onWins: v => { hsWinsOpen = v; if (v) { safe('count', () => trackUse(S, 'wins_open')); setTimeout(askFb, 0); } }, // after the card re-renders
     onBoard: range => { setBoardRange(range); cameFrom = 'today'; tab('board'); },
     onToggle: open => { (S.prefs ||= {}).scoreOpen = open; if (open) safe('count', () => trackUse(S, 'score_open')); persist(); renderHomeScore(); },
-    onPref: (k, v) => { (S.prefs ||= {})[k] = v; persist(); renderHomeScore(); },
+    onPref: (k, v) => { if (k === 'shareUsage') setSharing(S, v); else (S.prefs ||= {})[k] = v; persist(); renderHomeScore(); },
   });
   // "Was this useful?" only after a real win today and once the member has opened their wins (a meaningful moment,
   // not on the collapsed card, which must stay short), at most once every 14 days (brief §8).
@@ -6767,7 +6769,7 @@ $('#obDone').onclick = () => {
   const res = SD.commit(obDraft, { rev: obPreview?.rev ?? obDraft.rev, programId: obPreview?.id || (obPreview?.hybrid ? 'hybrid' : null) }, { owner: obDraft.owner, liveWorkout: live });
   if (!res.ok && res.reason === 'stale') { toPlan(); toast('Your answers changed, so the plan was rebuilt. Check it again.'); return; }
   if (!res.ok && res.reason === 'live-workout') { toast('Finish or end the workout in progress first. Your plan is saved for later.'); return; }
-  if (res.ok && !res.already) applyObPreview();
+  if (res.ok && !res.already) { applyObPreview(); try { milestone(S, 'signup'); milestone(S, 'onboarding_done'); } catch {} }
   if (res.ok) { obDraft = res.draft; saveObDraft(); }
   S.profile.startedAt ||= Date.now(); // the day they joined, whichever questions they skipped (first-day guide, learning and the lifelong record start from it)
   if (em) { S.profile.email = em.toLowerCase(); persist(); } // kept on this phone; used to sign in once accounts are on
@@ -6812,7 +6814,7 @@ QSUI.init({
   S: () => S, persist: () => persist(), renderToday: () => renderToday(), tab: t => tab(t), toast: t => toast(t),
   leadsHome: () => homeLead() === 'qkToday', // one primary card on Home (js/homeplan.js)
   tempPlan: () => !!S.program?.temp,
-  keepPlan: () => { if (acceptTemp(S)) { persist(); toast('Saved as your weekly plan. You can change it in Training.'); renderToday(); } },
+  keepPlan: () => { if (acceptTemp(S)) { try { milestone(S, 'plan_accepted'); } catch {} persist(); toast('Saved as your weekly plan. You can change it in Training.'); renderToday(); } },
   closeWelcome: () => { $('#welcome').hidden = true; bindPlan(); renderPrograms(); tab('today'); },
   // Strength with no programme yet: a no-equipment session today (asks nothing about kit; the full set-up refines it).
   setupStrength: () => {
@@ -6821,6 +6823,7 @@ QSUI.init({
     const id = homeProgramFor('none', 'muscle') || 'anywhereBurn', p = programById(id); if (!p) return;
     const nd = freq.canAdapt(p) ? 3 : p.days;
     tempStrength(S, { id, nd: freq.canAdapt(p) ? nd : 0, today: todayKey(), days: QS_days(new Date().getDay(), nd) });
+    try { milestone(S, 'quick_start'); } catch {}
   },
   session: () => { const it = dayItems(); if (!it) return null; const m = Math.max(...sessionCap.sessionsOf(it).map(x => warm.dayMinutes(x, warmCount(x), LIB))); return { name: todayName(), minutes: m }; },
   // Read the hold itself, not whichever card Home picked (13 Dec 2026 review: a rehab card hid the hold from quick start).
