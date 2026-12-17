@@ -1,10 +1,13 @@
-// Health hub and four-tab routing (js/healthhub.js), UX & retention master brief 16 Dec 2026 P0 §1.
+// Health hub data and five-tab routing (four tabs 16–17 Dec 2026, then back to five) (js/healthhub.js), UX & retention master brief 16 Dec 2026 P0 §1.
 // Run: node tests/healthhub.test.mjs
 import * as HHM from '../js/healthhub.js';
 import { hubOf, canonicalTab, healthView, TABS, HEALTH_SCREENS } from '../js/healthhub.js';
 let pass = 0, fail = 0; const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
-ok('four destinations: Home, Training, Nutrition, Health', TABS.join() === 'today,train,food,health');
-for (const id of ['brain', 'calm', 'quran', 'reader', 'help', 'longevity', 'bloods', 'skin', 'hair', 'family', 'fitage', 'vitals', 'bodycomp', 'skincheck', 'skinroutine', 'cycle']) ok(`${id} lights Health`, hubOf(id) === 'health');
+// 17 Dec 2026: QK's five tabs are back (Training · Nutrition · Home in the middle · Longevity · Mind); the four-tab change was undone.
+ok('five tabs, Home in the middle', TABS.join() === 'train,food,today,longevity,brain');
+for (const id of ['brain', 'calm', 'quran', 'reader', 'help']) ok(`${id} lights Mind`, hubOf(id) === 'brain');
+for (const id of ['longevity', 'bloods', 'skin', 'hair', 'family', 'fitage', 'vitals', 'bodycomp', 'skincheck', 'skinroutine', 'cycle']) ok(`${id} lights Longevity`, hubOf(id) === 'longevity');
+ok('a remembered or linked Health tab opens Longevity', canonicalTab('health') === 'longevity');
 for (const id of ['train', 'rehab', 'lab', 'perflab', 'combine', 'hybrid', 'workout', 'gait', 'scan']) ok(`${id} lights Training`, hubOf(id) === 'train');
 ok('food lights Nutrition', hubOf('food') === 'food');
 for (const id of ['today', 'progress', 'board', 'report', 'unknown']) ok(`${id} lights Home (Progress, Competition and reports open from Home)`, hubOf(id) === 'today');

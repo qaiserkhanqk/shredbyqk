@@ -18,7 +18,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const text = s => p.evaluate(q => document.querySelector(q)?.innerText || '', s);
   await p.evaluate(() => { const S = window.__shred.S; S.profile.shopsIn = 'ae'; S.profile.sex = 'female'; S.profile.age = 30; delete S.profile.ageBand; });
 
-  await p.click('.tabs [data-tab=health]').then(() => p.click('#health [data-hub=longevity]')) /* 4 tabs since 16 Dec 2026 */; await p.waitForTimeout(300);
+  await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300);
   // 14 Dec 2026: the Longevity tab can now hold more than one Hair button (the biology tile and the new focus/lever
   // cards), so any one of them being visible counts.
   check('Longevity shows a Hair button', await p.evaluate(() => [...document.querySelectorAll('#longevity [data-go=hair]')].some(b => b.offsetParent)));

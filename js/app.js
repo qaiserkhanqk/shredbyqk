@@ -264,7 +264,7 @@ let pickingWeek = false; // the number chips under "This week" are open (declare
 const GUIDE = [
   { text: 'This is Home. Your scores, how you feel, and today\'s training in one line. Start here every day.', spot: '.tabs [data-tab="today"]' },
   { text: 'This round button is me. Tap to type, hold to talk. Tell me what you ate, ask what to do, or ask where anything is.', spot: '#chatFab' },
-  { text: 'Four tabs at the bottom: Home, Training, Nutrition and Health. Mind and Longevity are inside Health. That\'s all you need to know for now.', spot: '.tabs' },
+  { text: 'Every tool sits in its own tab at the bottom: Training, Nutrition, Longevity and Mind. That\'s all you need to know for now.', spot: '.tabs' },
 ];
 renderScenBanner(); // a loaded scenario says so from the first frame (js/scenarios.js)
 OP.initOwnerPreview({ toast: m => toast(m) }); // owner preview banner and Settings switch (js/ownerpreview.js)
@@ -418,7 +418,7 @@ function mountOrbs() {
 $('#meBtn').onclick = () => tab('progress');
 $('#exLibTile').onclick = () => { document.body.classList.add('ex-open'); tab('train'); setTimeout(() => $('#exArea')?.scrollIntoView({ block: 'start' }), 150); };
 function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial').textContent = n ? n[0].toUpperCase() : 'Me'; $('#meBtn').classList.toggle('named', !!n); } // a small "Me" under the initial (UX sweep #16)
-// Four tabs since 16 Dec 2026 (js/healthhub.js): Mind and Longevity screens light Health; training tools light Training.
+// Five tabs (QK, restored 17 Dec 2026; js/healthhub.js): Mind screens light Mind, Longevity screens light Longevity.
 const hubOf = id => HH.hubOf(id);
 // Back goes to the screen you came from (QK, 2026-12-04), else to the tab the screen belongs to.
 let cameFrom = null;
