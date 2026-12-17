@@ -55,7 +55,8 @@ export function walkMonth(S, mk, opts = {}) {
   const dinner = habit?.after === 'Dinner' && inMonth.length > 0 && inMonth.every(x => x.afterMeal);
   const occ = x => (dinner ? x.localDate : x.id); // after-dinner habit counts evenings; otherwise each walk
   const count = new Set(inMonth.map(occ)).size;
-  const bars = weeksOfMonth(mk).map(wk => {
+  // Only weeks that touch the counted days: a preview never draws empty future weeks as if they were missed.
+  const bars = weeksOfMonth(mk).filter(wk => wk <= w.to && addDays(wk, 6) >= w.from).map(wk => {
     const xs = inMonth.filter(x => x.week === wk);
     return { week: wk, label: `w/c ${nice(wk)}`, count: new Set(xs.map(occ)).size };
   });
@@ -124,10 +125,11 @@ export function monthStory(S = {}, mk, opts = {}) {
     : wm.weeks >= 3 && wm.count >= MIN_MONTH.walks ? `You kept walking through ${name}.`
     : top[0].cat === 'training' && top[0].goal && top[0].value / top[0].goal >= 0.75 ? `You kept to your strength plan in ${name}.`
     : `${name} in a few lines.`;
-  const perWeek = wm.weeks ? wm.count / Math.max(1, wm.bars.length) : 0;
+  const perWeek = wm.count / Math.max(1, wm.bars.length);
   // Next focus: the goal, or what the month actually managed if that was lower (an achievable version, never more).
-  const keepN = habit ? Math.max(1, Math.min(habit.perWeek, Math.round(perWeek) || habit.perWeek)) : 0;
-  const next = habit ? { text: `Keep ${inWords(keepN)} ${habit.after === 'Dinner' ? 'after-dinner walk' : 'walk'}${keepN === 1 ? '' : 's'} each week.`, perWeek: keepN, actions: ['keep', 'adjust', 'details'] } : null;
+  // Mid-month (preview) the goal is kept as it is: half a month is too early to lower it.
+  const keepN = habit ? (w.preview ? habit.perWeek : Math.max(1, Math.min(habit.perWeek, Math.round(perWeek)))) : 0;
+  const next = habit ? { label: w.preview ? 'Rest of the month' : 'Next month', text: `Keep ${inWords(keepN)} ${habit.after === 'Dinner' ? 'after-dinner walk' : 'walk'}${keepN === 1 ? '' : 's'} each week.`, perWeek: keepN, actions: ['keep', 'adjust', 'details'] } : null;
   const chart = wm.walks ? { title: wm.dinner ? 'Walks after dinner, by week' : 'Walks, by week', bars: wm.bars, unit: wm.dinner ? 'evenings' : 'walks', alt: wm.bars.map(b => `${b.label}: ${b.count}`).join(', ') } : null;
   return {
     month: mk, title, preview: w.preview, sinceJoined: w.partial ? `Since you joined on ${nice(w.from)}` : null, empty: !top.length,
@@ -142,7 +144,7 @@ export function monthStory(S = {}, mk, opts = {}) {
 export function storyLines(st) {
   if (!st || st.empty) return [];
   return [st.headline, ...(st.preview ? [`${st.title} so far (the month isn't finished)`] : []), ...(st.sinceJoined ? [st.sinceJoined] : []),
-    ...st.wins.map(w => w.text), ...(st.next ? [`Next month · ${st.next.text}`] : [])].filter(Boolean);
+    ...st.wins.map(w => w.text), ...(st.next ? [`${st.next.label} · ${st.next.text}`] : [])].filter(Boolean);
 }
 
 /** The week in plan terms for the Monday review: "Walks after dinner: 2 of 3 planned." null without a record. */

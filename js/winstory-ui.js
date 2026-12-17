@@ -27,7 +27,7 @@ export function storyHTML(st) {
     ${st.preview ? '<p class="small muted" style="margin:0">The month isn\'t finished: this is a preview and it will change.</p>' : ''}
     <ul class="ws-wins">${st.wins.map(w => `<li>${esc(w.text)}</li>`).join('')}</ul>
     ${chart}
-    ${st.next ? `<p style="margin:0"><span class="eyebrow">Next month</span> ${esc(st.next.text)}</p>
+    ${st.next ? `<p style="margin:0"><span class="eyebrow">${esc(st.next.label || 'Next month')}</span> ${esc(st.next.text)}</p>
       <div class="btn-row"><button type="button" class="cta" data-ws="keep:${st.next.perWeek}">Keep this goal</button><button type="button" class="ghost" data-ws="adjust">Adjust</button></div>
       <div class="ws-adjust" hidden><label class="small">Walks a week <select data-ws-goal>${[1, 2, 3, 4, 5, 6, 7].map(n => `<option value="${n}"${n === st.next.perWeek ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>` : ''}
     <details class="ws-details"><summary>View details</summary>

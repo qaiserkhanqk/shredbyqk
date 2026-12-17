@@ -77,10 +77,11 @@ export function renderScoreCard(el, S, sum, opts = {}) {
     </button>
     <button type="button" class="hs-wins${cheer ? ' hs-cheer' : ''}${S.prefs?.celebrations === false ? ' no-anim' : ''}" data-hs="wins" aria-expanded="${!!opts.winsOpen}"><span class="hs-wins-n" aria-hidden="true">${w.count ? '✓' : '·'}</span><span>${esc(w.line)}</span><span class="hs-see small muted">${opts.winsOpen ? 'Hide my wins' : 'See my wins'}</span></button>
     ${cheer ? `<span class="sr-only" role="status">Win: ${esc(cheer.title)}</span>` : ''}
-    ${sum.ack ? `<div class="hs-ack"><p class="small" style="margin:0" data-hs-ack="${esc(sum.ack.key || '')}">${esc(sum.ack.text)}</p>
+    ${sum.ack && !w.top.some(x => x.title === sum.ack.text) ? `<div class="hs-ack"><p class="small" style="margin:0" data-hs-ack="${esc(sum.ack.key || '')}">${esc(sum.ack.text)}</p>
       ${sum.ack.why ? `<details class="hs-why small"><summary>Why?</summary><span class="muted">${esc(sum.ack.why)}</span></details>` : ''}
-      ${sum.ack.action ? `<button type="button" class="ghost small" data-hs="act:${esc(sum.ack.action.id)}">${esc(sum.ack.action.label)}</button>` : ''}</div>` : ''}
-    <div class="hs-winlist" ${opts.winsOpen ? '' : 'hidden'}>${w.top.map(x => `<div class="hs-win"><b>${esc(x.title)}</b><span class="small muted">${esc(x.why)}${x.selfReport ? ' Self-reported.' : ''}</span></div>`).join('')}
+      ${sum.ack.action ? `<button type="button" class="ghost small" data-hs="act:${esc(sum.ack.action.id)}">${esc(sum.ack.action.label)}</button>` : ''}</div>`
+      : sum.ack && (sum.ack.why || sum.ack.action) ? `<div class="hs-ack">${sum.ack.why ? `<details class="hs-why small"><summary>Why?</summary><span class="muted">${esc(sum.ack.why)}</span></details>` : ''}${sum.ack.action ? `<button type="button" class="ghost small" data-hs="act:${esc(sum.ack.action.id)}">${esc(sum.ack.action.label)}</button>` : ''}</div>` : ''}
+    <div class="hs-winlist" ${opts.winsOpen ? '' : 'hidden'}>${(opts.history ? [] : w.top).map(x => `<div class="hs-win"><b>${esc(x.title)}</b><span class="small muted">${esc(x.why)}${x.selfReport ? ' Self-reported.' : ''}</span></div>`).join('')}
       ${opts.winsOpen && opts.history ? part('history', () => opts.history()) : ''}</div>
     ${txt ? `<div class="hs-stand" role="group" aria-label="Your standings">
       <button type="button" class="hs-st" data-board="week" aria-label="${esc(txt.week)}. Open this week's leaderboard">${esc(txt.week)}</button>
