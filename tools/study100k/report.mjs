@@ -56,7 +56,7 @@ async function summarise(tag) {
   const all = blank(), ord = blank(), str = blank(), members = [];
   for await (const o of rowsOf(tag)) {
     add(all, o); add(o.panel === 'stress' ? str : ord, o);
-    if (o.entryAt && o.funnel?.started) members.push({ start: dk(o.entryAt), days: (o.actDays || []).map(d => dk(o.entryAt - (o.entryAt % 864e5) + d * 864e5 + 15 * 3600e3)), route: o.funnel.route || 'unknown', onboarded: !!(o.funnel.accepted || o.funnel.deferred), at: o.entryAt, firstH: o.firstActionHours });
+    if (o.entryAt && o.funnel?.started) members.push({ start: dk(o.entryAt), startAt: o.entryAt, firstActionAt: o.firstActionHours == null ? null : o.entryAt + o.firstActionHours * 3600e3, days: (o.actDays || []).map(d => dk(o.entryAt - (o.entryAt % 864e5) + d * 864e5 + 15 * 3600e3)), route: o.funnel.route || 'unknown', onboarded: !!(o.funnel.accepted || o.funnel.deferred), at: o.entryAt, firstH: o.firstActionHours });
   }
   // The app's own measure (its real js/cohort.js) next to the true elapsed-time answer.
   const config = JSON.parse(fs.readFileSync(path.join(OUT, 'runs', tag, 'config.json')));

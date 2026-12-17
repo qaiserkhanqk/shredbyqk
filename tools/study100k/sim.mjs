@@ -207,8 +207,11 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {} } 
         }
       }
       // App recognition of an outcome goal: only weight goals have an app check (adapt.goalReached); others: none.
-      if (recognisedDay == null && g.what === 'body weight' && achievedDay != null && day === achievedDay + 7) {
-        const kg = g.baseline + g.targetDelta; S.food.weights.push({ at: clock - 6 * DAY, kg: kg + 0.2 }, { at: clock - 3 * DAY, kg }, { at: clock, kg: kg - 0.1 });
+      // 18 Dec 2026: the earlier fixture averaged 0.03 kg ABOVE the target (not yet reached by the app's 7-day rule) and was
+      // applied to gain goals too, which the app reviews through gainReview, not goalReached. Now: loss goals only, a week
+      // clearly at the target.
+      if (recognisedDay == null && g.what === 'body weight' && g.targetDelta < 0 && achievedDay != null && day === achievedDay + 7) {
+        const kg = g.baseline + g.targetDelta; S.food.weights.push({ at: clock - 6 * DAY, kg: kg + 0.1 }, { at: clock - 3 * DAY, kg: kg - 0.1 }, { at: clock, kg: kg - 0.2 });
         const rec = call('adapt', () => A.AD.goalReached(S.food.weights, kg, clock));
         if (rec) recognisedDay = day; ora(rec ? 'ok:goal-recognised' : 'gap:goal-not-recognised');
       }
