@@ -257,6 +257,24 @@ export function summaryLines(s) {
 export function shareLines(r) {
   return [`Shred · ${r.title}`, ...r.lines, ...(r.features.length ? ['This month by feature'] : []), ...r.features.map(f => `${f.title}: ${f.headline.label} ${f.headline.text}${f.headline.arrow && f.headline.change && f.headline.change !== 'new' ? ` ${f.headline.arrow} ${f.headline.change}` : ''}`)];
 }
+/* Social share card (UX & retention brief, monthly report P0, 17 Dec 2026). The share image used to be the whole
+ * private report (shareLines: summary line, coach line, every department's headline, Mind, cycle, bloods and rehab
+ * included). Now a social card is built only from areas the person picks, from this allowlist, and never carries the
+ * summary line, the coach line, notes, weight or calories. The full report stays a separate private save (PDF). */
+export const SHAREABLE = Object.freeze(['training', 'form', 'cardio', 'nutrition', 'habits', 'biomech']);
+export const NEVER_SHARE = Object.freeze(['mind', 'recovery', 'cycle', 'bloods', 'rehab', 'skin', 'hair']); // health-sensitive: private only
+const PRIVATE_METRIC = /weight|kcal|calorie|body fat|waist/i;
+export function shareCard(r, { areas = ['training'] } = {}) {
+  const pick = areas.filter(a => SHAREABLE.includes(a) && !NEVER_SHARE.includes(a));
+  const lines = [`Shred · ${r.title}`], used = [];
+  for (const f of r.features || []) {
+    if (!pick.includes(f.id)) continue;
+    const ms = [f.headline, ...(f.metrics || [])].filter((m, i, a) => m && !PRIVATE_METRIC.test(`${m.label} ${m.text}`) && a.findIndex(x => x?.label === m.label) === i).slice(0, 2);
+    if (!ms.length) continue;
+    used.push(f.id); lines.push(f.title, ...ms.map(m => `• ${m.label}: ${m.text}`));
+  }
+  return { lines, areas: used, alt: lines.join('. ') };
+}
 /** Save a compact copy (for the coach and history); keeps the last 13. */
 export function saveReport(S, r) {
   const b = (S.dayBrain ||= {}); b.reports ||= {};

@@ -76,13 +76,13 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(600);
     const fd = await measure('#food');
     check(`Nutrition: under 350 words (${fd.words})`, fd.words < 350);
-    await p.click('.tabs [data-tab=brain]'); await p.waitForTimeout(800);
+    await p.click('.tabs [data-tab=health]').then(() => p.click('#health [data-hub=brain]')) /* 4 tabs since 16 Dec 2026 */; await p.waitForTimeout(800);
     const mb = await measure('#brain');
     check(`Mind: under 2.5 phone screens tall (${mb.tall.toFixed(2)})`, mb.tall < 2.5);
     check('Mind: every game and lesson is still in the page', (await p.$$('#brain .game-card')).length === 7 && (await p.$$('.lesson-row')).length === 10);
 
     // Tap targets of at least 44 px on the four main tabs.
-    for (const t of ['today', 'train', 'food', 'brain']) {
+    for (const t of ['today', 'train', 'food', 'health']) { // four tabs since 16 Dec 2026 (Mind is inside Health)
       await p.click(`.tabs [data-tab=${t}]`); await p.waitForTimeout(500);
       const small = await p.evaluate(tab => { const root = document.querySelector('#' + tab);
         const vis = n => { const r = n.getBoundingClientRect(), cs = getComputedStyle(n); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && !n.closest('[hidden]'); };

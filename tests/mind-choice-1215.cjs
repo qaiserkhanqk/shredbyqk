@@ -17,7 +17,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.clock.install({ time: new Date('2026-12-15T14:00:00+04:00') });
   await p.goto('https://shred.local/'); await p.waitForTimeout(800);
   for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
-  const go = async () => { await p.click('.tabs [data-tab=brain]'); await p.waitForTimeout(600); };
+  const go = async () => { await p.click('.tabs [data-tab=health]').then(() => p.click('#health [data-hub=brain]')) /* 4 tabs since 16 Dec 2026 */; await p.waitForTimeout(600); };
   await go();
   const vis = s => p.isVisible(s).catch(() => false);
   check('Mind: two plainly named choices', (await p.$$eval('.mind-seg [data-mindview]', xs => xs.map(x => x.innerText.trim()))).join('|') === 'Mental Health|Brain Optimisation');

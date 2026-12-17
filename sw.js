@@ -1,7 +1,7 @@
 // Offline support: the app shell and the default model are cached at install, so the app opens with no
 // signal at the gym. App code (HTML, JS, CSS) is network-first: online, every deploy reaches the phone on
 // its next open; offline, the cached copy is used. Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v267';
+const CACHE = 'shred-qk-v269';
 const SHELL = [
   './',
   'index.html',
@@ -137,6 +137,10 @@ const SHELL = [
   'js/fitage-ui.js',
   'js/fitnessage.js',
   'js/food-ur.js',
+  'js/valuebar.js',
+  'js/healthhub.js',
+  'js/comprules.js',
+  'js/homeplan.js',
   'js/food.js',
   'js/foodmemory.js',
   'js/foodphoto.js',
@@ -171,7 +175,7 @@ const SHELL = [
   'js/barrier.js',
   'js/barrier-ui.js',
   'js/todaycard.js',
-  'js/evidence.js', 'js/wins.js', 'js/homecard.js', 'js/periods.js', 'js/scoresync.js', 'js/season.js', 'js/boardstate.js', 'js/awards.js', 'js/usage.js', 'js/feedback-ui.js',
+  'js/evidence.js', 'js/wins.js', 'js/homecard.js', 'js/periods.js', 'js/scoresync.js', 'js/season.js', 'js/boardstate.js', 'js/awards.js', 'js/usage.js', 'js/cohort.js', 'js/feedback-ui.js',
   'js/combine/dropjump.js',
   'js/learn.js',
   'js/learn-ui.js',

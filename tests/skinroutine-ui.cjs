@@ -18,7 +18,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('https://shred.local/'); await finishSignUp(p);
     await p.evaluate(() => { const S = window.__shred.S; S.profile.age = 30; S.profile.ageBand = '18+'; S.profile.healthFlags = []; });
-    await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300);
+    await p.click('.tabs [data-tab=health]').then(() => p.click('#health [data-hub=longevity]')) /* 4 tabs since 16 Dec 2026 */; await p.waitForTimeout(300);
     await p.click('#longevity [data-go="skin"]'); await p.waitForTimeout(400);
     check('Skin page: default routine with "Make it yours"', await p.isVisible('#srStart') && /Today's routine/.test(await p.textContent('#skRoutine')));
     await p.click('#srStart'); await p.waitForTimeout(400);

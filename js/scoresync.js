@@ -12,9 +12,9 @@
 //   • a week in a month that has closed (past the sync grace) is NOT changed: the difference is recorded as a
 //     correction for review instead (js/awards.js), never silently applied to a confirmed month;
 //   • bounded: at most MAX_WEEKS weeks are looked at.
-import { weekScore, weekStart, weekKey, targetFor } from './leaderboard.js';
+import { weekScore, targetFor } from './leaderboard.js';
 import { EVIDENCE_VERSION } from './evidence.js';
-import { legacyMonthOf } from './periods.js';
+import { legacyMonthOf, compWeekKey, compWeekStart } from './periods.js';
 
 export const RULES_VERSION = 1;      // current season rules (js/leaderboard.js weekScore, with the 15 Dec 2026 fixes)
 export const MAX_WEEKS = 9;          // [J] two board months of weeks plus one: enough for the grace period
@@ -23,9 +23,9 @@ const DAY = 864e5;
 
 /** Freeze this week's planned-days target the first time the week is scored (brief §5.3). Returns true if it changed S. */
 export function freezeTarget(S, now = Date.now()) {
-  const k = weekKey(now); S.weekTargets ||= {};
+  const k = compWeekKey(now); S.weekTargets ||= {};
   if (S.weekTargets[k]) return false;
-  S.weekTargets[k] = targetFor(S, weekStart(now));
+  S.weekTargets[k] = targetFor(S, compWeekStart(now));
   const keep = Object.keys(S.weekTargets).sort().slice(-20); // bounded
   for (const x of Object.keys(S.weekTargets)) if (!keep.includes(x)) delete S.weekTargets[x];
   return true;
@@ -40,7 +40,7 @@ export function planUploads(S, { now = Date.now(), uid, sent = {}, tz } = {}) {
   const open = legacyMonthOf(now, tz), prev = legacyMonthOf(new Date(`${open.start}T12:00:00Z`).getTime() - 3 * DAY, tz);
   const prevOpen = now < prev.closesAt + GRACE_MS; // last month still inside its grace window
   for (let i = 0; i < MAX_WEEKS; i++) {
-    const ws = weekStart(now) - i * 7 * DAY, wk = weekKey(ws);
+    const ws = compWeekStart(now - i * 7 * DAY, tz), wk = compWeekKey(ws, tz); // community clock, not the phone's
     const inOpen = open.weeks.includes(wk) || (prevOpen && prev.weeks.includes(wk)) || i < 2; // this and last week always
     const r = weekScore(S, ws, now), was = sent[wk];
     if (was && was.score === r.score) continue;

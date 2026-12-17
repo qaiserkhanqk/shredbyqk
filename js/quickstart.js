@@ -84,3 +84,35 @@ export function observation(choice, remember, now = Date.now()) {
 
 /** Days for a quick-start strength plan: today first, then spread out (n days a week). */
 export function daysFrom(today, n = 3) { const gap = Math.max(1, Math.floor(7 / n)); return Array.from({ length: n }, (_, i) => (today + i * gap) % 7); }
+
+/* ---------- Strength shortcut: a temporary session, not a plan (UX & retention brief, onboarding, 16 Dec 2026) ----------
+ * At baseline the shortcut wrote a programme, training days and a weekly goal before the person had agreed to any
+ * plan, so an unaccepted schedule could later count as missed sessions. Now today gets a session; the programme is
+ * marked temp with what it replaced; it ends on reopening with Remember off or on the next day (never during a live
+ * workout); keeping it as a weekly plan is its own explicit step (acceptTemp). Completed sessions are never touched. */
+/** S: app state. o = { id, nd (days a week), today (Date#toDateString), days (weekdays, today first) }. */
+export function tempStrength(S, { id, nd, today, days = [] } = {}) {
+  if (S.program || !id) return false; // an existing programme is never replaced
+  S.plan ||= {}; S.profile ||= {};
+  S.program = { id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(nd ? { days: nd } : {}),
+    temp: { day: today, via: 'quickstart', days: days.slice(), prev: { days: (S.plan.days || []).slice(), goal: S.profile.weeklyGoal ?? null } } };
+  S.plan.days = days.slice(); // today is a training day for today's session only; restored when it ends
+  return true;
+}
+/** End a temporary programme when it no longer applies. Returns true if something changed. */
+export function expireTemp(S, { today, remember = false, live = false } = {}) {
+  const t = S.program?.temp; if (!t || live) return false;
+  if (remember && t.day === today) return false;
+  S.plan ||= {}; S.plan.days = (t.prev?.days || []).slice();
+  if (t.prev && t.prev.goal != null) (S.profile ||= {}).weeklyGoal = t.prev.goal;
+  S.program = null;
+  return true;
+}
+/** The person chose "Keep this as my weekly plan". Idempotent (double taps, retries). */
+export function acceptTemp(S, now = Date.now()) {
+  const t = S.program?.temp; if (!t) return false;
+  S.profile ||= {}; S.profile.weeklyGoal = (S.plan?.days || t.days || []).length || S.program.days || null;
+  S.profile.planAcceptedAt ??= now;
+  delete S.program.temp;
+  return true;
+}

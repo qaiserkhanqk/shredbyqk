@@ -59,7 +59,7 @@ let fails = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAI
     check('camera mode: Done lands on Training, not Home', await screen() === 'train', await screen());
 
     // ---- 3: reaction test back button ----
-    await p.click('[data-tab="brain"]'); await p.waitForTimeout(600);
+    await p.click('.tabs [data-tab=health]'); await p.click('#health [data-hub=brain]'); /* 4 tabs since 16 Dec 2026 */ await p.waitForTimeout(600);
     await p.evaluate(() => document.querySelector('[data-brain="gonogo"]').click()); await p.waitForTimeout(500);
     const back = await p.evaluate(() => { const b = document.querySelector('#brainPlay .back'); return b && b.offsetParent ? b.textContent.trim() : null; });
     check('reaction test shows a back button like other test screens', back === '‹ Mind', back);

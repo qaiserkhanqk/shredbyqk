@@ -94,6 +94,13 @@ export function validSet(s, now = Date.now()) {
   return !!s && !s.demo && !s.preview && !s.aborted && !s.invalid && s.type !== 'W' && ok(s.at, now)
     && (s.guided === true || (num(s.reps) || 0) > 0 || (num(s.secs) || 0) > 0 || (num(s.mins) || 0) > 0 || (num(s.km) || 0) > 0);
 }
+/** Any other logged record (class, run, calm session, "did you train?" answer, recovery action, food entry) that may
+ *  count: not demo, preview, aborted, invalid or deleted, and dated at a real time that has happened. Classes were
+ *  never checked for demo before 16 Dec 2026: a demo class in the default fixture earned 8 training points
+ *  (UX & retention master brief, competition integrity 1; tests/comprules.test.mjs). */
+export function validRecord(x, now = Date.now()) {
+  return !!x && typeof x === 'object' && !x.demo && !x.preview && !x.aborted && !x.invalid && !x.deleted && !x.deletedAt && x.status !== 'deleted' && ok(x.at, now);
+}
 // Hooper-style morning items are 1–7 (1 best). A value outside that, or missing, is not an answer.
 const hooper = v => { const n = num(v); return n != null && n >= 1 && n <= 7 ? n : null; };
 /** A morning check-in's answers, each validated on its own: { at, sleepH, sleepQ, fatigue, stress, soreness, answered }. */
@@ -115,8 +122,8 @@ export function dayEvidence(S = {}, key, { now = Date.now(), tz } = {}) {
   const tg = trainGoal(S), planned = tg.days ? tg.days.includes(weekday(key)) : null;
   // Training: distinct valid camera/manual sets, classes and runs today, and a "Did you train?" yes (self-report).
   const sets = (S.sessions || []).filter(s => validSet(s, now) && inDay(s.at));
-  const classes = (S.classes || []).filter(c => c && inDay(c.at)), runs = (S.runs || []).filter(r => r && !r.demo && inDay(r.at));
-  const told = (S.checkins || []).filter(c => c && inDay(c.at));
+  const classes = (S.classes || []).filter(c => validRecord(c, now) && inDay(c.at)), runs = (S.runs || []).filter(r => validRecord(r, now) && inDay(r.at));
+  const told = (S.checkins || []).filter(c => validRecord(c, now) && inDay(c.at));
   // Rehab: the active plan's session check-in today (js/app.js openCheckin; one per day, the worst pain kept).
   const rehabDone = (S.rehab?.active?.checkins || []).some(k => k && inDay(k.at));
   const trained = sets.length > 0 || classes.length > 0 || runs.length > 0;
@@ -156,12 +163,12 @@ export function dayEvidence(S = {}, key, { now = Date.now(), tz } = {}) {
 
   // Recovery: a morning check-in answered (any one item: the answer's value never earns points) or a recovery
   // activity (S.recovery: mobility, stretching, a rest-day walk logged as recovery). Sleep is NOT counted again here.
-  const recActs = (S.recovery || []).filter(x => x && inDay(x.at));
+  const recActs = (S.recovery || []).filter(x => validRecord(x, now) && inDay(x.at));
   const recAns = check ? check.answered.filter(k => k !== 'sleepH' && k !== 'sleepQ') : [];
   const recovery = { eligible: true, checkIn: recAns.length > 0, actions: recActs.length, met: recAns.length > 0 || recActs.length > 0 };
 
   // Mind: a calm / breathing / mind practice done today (distinct day; ten sessions in a day are still one day).
-  const calm = (S.calm || []).filter(c => c && !c.demo && inDay(c.at));
+  const calm = (S.calm || []).filter(c => validRecord(c, now) && inDay(c.at));
   const mind = { eligible: true, sessions: calm.length, met: calm.length > 0 };
 
   // Fitness Age: a dated, confirmed assessment taken today (the age itself stays private).
@@ -175,9 +182,8 @@ export function dayEvidence(S = {}, key, { now = Date.now(), tz } = {}) {
 export function activeDays(S = {}, { now = Date.now(), tz, from } = {}) {
   const keys = new Set(), add = t => { if (ok(t, now)) { const k = keyOf(t, tz); if (!from || k >= from) keys.add(k); } };
   (S.sessions || []).filter(s => validSet(s, now)).forEach(s => add(s.at));
-  (S.classes || []).forEach(c => c && add(c.at)); (S.runs || []).forEach(r => r && !r.demo && add(r.at));
-  (S.checkins || []).forEach(c => c && add(c.at)); (S.calm || []).forEach(c => c && !c.demo && add(c.at));
+  for (const k of ['classes', 'runs', 'checkins', 'calm']) (S[k] || []).forEach(x => validRecord(x, now) && add(x.at));
   (S.readiness || []).forEach(r => { const a = checkAnswers(r, now); if (a?.answered.length) add(a.at); });
-  (S.food?.log || []).forEach(e => e && !e.demo && e.at != null && add(e.at));
+  (S.food?.log || []).forEach(e => validRecord(e, now) && add(e.at));
   return [...keys].sort();
 }

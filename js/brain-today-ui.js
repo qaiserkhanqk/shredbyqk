@@ -143,7 +143,8 @@ export function reportHTML(r) {
   const feats = r.features.map(f => `<details class="card bx-feat" data-bxfeat="${f.id}"><summary><b>${esc(f.title)}</b> <span class="muted small">${esc(f.headline.label)}: ${esc(f.headline.text)} ${esc(f.headline.arrow || '')}</span></summary>
     <table class="bx-table"><tbody>${f.metrics.map(m => `<tr><td>${esc(m.label)}</td><td><b>${esc(m.text)}</b></td><td class="muted small">${esc(m.arrow || '')} ${esc(m.change && m.change !== 'new' ? `${m.change} vs last month` : m.change === 'new' ? 'first month' : '')}</td></tr>`).join('')}</tbody></table></details>`).join('');
   return `<div class="stack" id="bxReport"><h3 style="margin:0">${esc(r.title)}</h3>${sum}${feats ? `<b>By feature</b>${feats}` : ''}
-    <div class="btn-row"><button type="button" class="ghost" data-bx="pdf">Save as PDF</button><button type="button" class="cta" data-bx="share" id="bxShare">Share image</button></div></div>`;
+    <div class="btn-row"><button type="button" class="ghost" data-bx="pdf">Save full report (private PDF)</button><button type="button" class="cta" data-bx="share" id="bxShare">Share a card…</button></div>
+    <div id="bxSharePrev" hidden></div></div>`;
 }
 let report = null;
 export async function openReport() {
@@ -154,17 +155,32 @@ export async function openReport() {
   BR.saveReport(s, report); host.persist();
   host.openSheet(reportHTML(report));
 }
-/** The share image: summary plus one headline line per feature, drawn on a canvas (no network). */
-export function shareCanvas(r = report) {
-  const lines = BR.shareLines(r), W = 1080, lh = 44, c = document.createElement('canvas');
+/** The share image, drawn from exactly the lines the preview shows (no network). Default: the social card
+ *  (BR.shareCard, training only), never the private full report (UX & retention brief, monthly report P0). */
+let shareAreas = ['training'];
+export function shareCanvas(r = report, lines = BR.shareCard(r, { areas: shareAreas }).lines) {
+  const W = 1080, lh = 44, c = document.createElement('canvas');
   c.width = W; c.height = 120 + lines.length * lh;
   const g = c.getContext('2d'); g.fillStyle = '#0f1115'; g.fillRect(0, 0, W, c.height);
   lines.forEach((l, i) => { g.fillStyle = i === 0 ? '#ffffff' : /^•/.test(l) ? '#c9ccd3' : '#ffffff'; g.font = `${i === 0 ? 'bold 44px' : /^(What|Small|Work|Coming|This month)/.test(l) ? 'bold 34px' : '30px'} -apple-system, system-ui, sans-serif`; g.fillText(l.slice(0, 70), 60, 90 + i * lh); });
   return c;
 }
+/** Preview first: what will be shared, with the allowed areas this report has as tick-boxes (training ticked). */
+function drawSharePreview() {
+  const box = document.getElementById('bxSharePrev'); if (!box || !report) return;
+  const card = BR.shareCard(report, { areas: shareAreas }), have = report.features.filter(f => BR.SHAREABLE.includes(f.id));
+  box.hidden = false;
+  box.innerHTML = `<div class="card stack" style="gap:6px"><b>What will be shared</b>
+    <p class="muted small" style="margin:0">Only what you tick. Mind, sleep, cycle, bloods, rehab, skin, hair, weight, calories and coach notes are never on a shared card.</p>
+    <div class="chips-scroll" role="group" aria-label="Areas to share">${have.map(f => `<label class="chip"><input type="checkbox" data-bxarea="${f.id}" ${shareAreas.includes(f.id) ? 'checked' : ''}> ${esc(f.title)}</label>`).join('')}</div>
+    <div class="bx-share-preview" role="img" aria-label="${esc(card.alt)}">${card.lines.map((l, i) => `<p style="margin:0" class="${i ? 'small' : ''}">${esc(l)}</p>`).join('')}</div>
+    <button type="button" class="cta" data-bx="sharego" ${card.areas.length ? '' : 'disabled'}>Share this card</button></div>`;
+  box.onchange = e => { const a = e.target.dataset?.bxarea; if (!a) return; shareAreas = e.target.checked ? [...new Set([...shareAreas, a])] : shareAreas.filter(x => x !== a); drawSharePreview(); };
+}
 async function share() {
   if (!report) return;
-  const c = shareCanvas(report), blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const card = BR.shareCard(report, { areas: shareAreas }); if (!card.areas.length) return;
+  const c = shareCanvas(report, card.lines), blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const file = blob && typeof File !== 'undefined' ? new File([blob], `shred-${report.month}.png`, { type: 'image/png' }) : null;
   try { if (file && navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: report.title }); } catch { return; }
   const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = `shred-${report.month}.png`; a.click();
@@ -185,7 +201,8 @@ async function onClick(e) {
   else if (act === 'explain') openExplain();
   else if (act === 'prefs') host.openSheet(prefsHTML());
   else if (act === 'report') { (s.dayBrain ||= {}).reportOpen = dayKey(Date.now()).slice(0, 7); await openReport(); }
-  else if (act === 'share') await share();
+  else if (act === 'share') drawSharePreview();
+  else if (act === 'sharego') await share();
   else if (act === 'pdf') window.print();
   else if (act === 'go') host.go?.(a1);
   else if (act === 'habit' && k) { ((s.dayBrain ||= {}).habits ||= {})[k] = { ...(s.dayBrain.habits[k] || {}), [a1]: a2 === '1' }; host.persist(); host.toast(a2 === '1' ? 'Nice. Ticked for today.' : 'No problem.'); }

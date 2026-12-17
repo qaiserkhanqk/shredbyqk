@@ -139,7 +139,7 @@ import { initBoard, renderBoard, renderBoardCard, setRange as setBoardRange } fr
 import { dayWins, winsLine, toCelebrate, remember as rememberWins } from './wins.js';
 import { homeSummary } from './homecard.js';
 import { applyRewards, freezeTarget } from './scoresync.js';
-import { track as trackUse } from './usage.js';
+import { track as trackUse, homeVisit, milestone, setSharing } from './usage.js';
 import { mountFeedback } from './feedback-ui.js';
 import { initHabits } from './habits-ui.js';
 import { initUxFold } from './ux-fold.js'; // clean-and-easy pass: Home shows less, the rest under "More for today"
@@ -207,10 +207,11 @@ import * as journey from './journey.js';
 import * as laterq from './laterq.js';
 import * as ASK from './askbudget.js';
 import * as HEAR from './hear.js';
-import { daysFrom as QS_days } from './quickstart.js';
+import { daysFrom as QS_days, tempStrength, expireTemp, acceptTemp } from './quickstart.js';
 import * as WX from './weather.js';
 import * as QSUI from './quickstart-ui.js';
 import * as todayCard from './todaycard.js';
+import * as HP from './homeplan.js';
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
 let longevityUI = null;
@@ -239,6 +240,7 @@ import * as TM from './trainmode.js'; // the one programme Training shows (QK 20
 import { wireDeepKeySetting } from './deep-config.js';
 import { initBarrier, renderBarrier } from './barrier-ui.js'; // "What got in the way?" after missed sessions (launch brief §09)
 import { initMindView } from './mindview.js'; // Mind: Mental Health / Brain Optimisation, last choice remembered on this phone (launch brief §06)
+import * as HH from './healthhub.js'; // Health tab: Mind and Longevity in one place (UX & retention master brief, 16 Dec 2026)
 import { initHelp, renderHelp, renderMindHelp } from './helpnow-ui.js'; // Help now + "What would help right now?" (offline, QK brief 12 Dec) // Settings → Deep analysis key (hidden unless switched on)
 
 const $ = s => document.querySelector(s);
@@ -254,7 +256,7 @@ let pickingWeek = false; // the number chips under "This week" are open (declare
 const GUIDE = [
   { text: 'This is Home. Your scores, how you feel, and today\'s training in one line. Start here every day.', spot: '.tabs [data-tab="today"]' },
   { text: 'This round button is me. Tap to type, hold to talk. Tell me what you ate, ask what to do, or ask where anything is.', spot: '#chatFab' },
-  { text: 'Every tool sits in its own tab at the bottom: Training, Nutrition, Longevity and Mind. That\'s all you need to know for now.', spot: '.tabs' },
+  { text: 'Four tabs at the bottom: Home, Training, Nutrition and Health. Mind and Longevity are inside Health. That\'s all you need to know for now.', spot: '.tabs' },
 ];
 renderScenBanner(); // a loaded scenario says so from the first frame (js/scenarios.js)
 OP.initOwnerPreview({ toast: m => toast(m) }); // owner preview banner and Settings switch (js/ownerpreview.js)
@@ -401,14 +403,11 @@ function mountOrbs() {
 $('#meBtn').onclick = () => tab('progress');
 $('#exLibTile').onclick = () => { document.body.classList.add('ex-open'); tab('train'); setTimeout(() => $('#exArea')?.scrollIntoView({ block: 'start' }), 150); };
 function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial').textContent = n ? n[0].toUpperCase() : 'Me'; $('#meBtn').classList.toggle('named', !!n); } // a small "Me" under the initial (UX sweep #16)
-// Every tool lives in its tab (QK, 2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
-const hubOf = id => ['train', 'hybrid', 'gait', 'rehab', 'lab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id) ? 'train'
-  : id === 'cycle' ? 'cycle' // its own tab for women who track periods (QK, 2026-12-06)
-  : ['longevity', 'bodycomp', 'family', 'fitage', 'vitals', 'skin', 'skincheck', 'skinroutine', 'hair', 'bloods'].includes(id) ? 'longevity'
-  : ['brain', 'calm', 'quran', 'reader', 'help'].includes(id) ? 'brain' : id === 'food' ? 'food' : 'today';
+// Four tabs since 16 Dec 2026 (js/healthhub.js): Mind and Longevity screens light Health; training tools light Training.
+const hubOf = id => HH.hubOf(id);
 // Back goes to the screen you came from (QK, 2026-12-04), else to the tab the screen belongs to.
 let cameFrom = null;
-const HUB_NAME = { today: 'Home', train: 'Training', food: 'Nutrition', longevity: 'Longevity', cycle: 'Cycle', brain: 'Mind', progress: 'Me' };
+const HUB_NAME = { today: 'Home', train: 'Training', food: 'Nutrition', health: 'Health', longevity: 'Longevity', cycle: 'Cycle', brain: 'Mind', progress: 'Me' };
 function setBacks(id, from) {
   for (const b of $$(`#${id} > .back[data-back]`)) {
     // within one tab, back means that tab; the leaderboard opened from Home's score card goes back to Home (15 Dec 2026)
@@ -417,7 +416,14 @@ function setBacks(id, from) {
     b.dataset.to = to; b.textContent = `‹ ${HUB_NAME[to] || HUB_NAME[hubOf(to)] || 'Back'}`;
   }
 }
+function renderHealthHub() {
+  let rehabHold = false; try { rehabHold = !!todayAdjust()?.hold; } catch {}
+  const bl = S.longevity?.bloods || [], bloodsAt = bl.length ? Math.max(...bl.map(b => +b.at || 0)) : null;
+  const moodToday = (S.moodLog || []).some(m => new Date(m.at).toDateString() === new Date().toDateString());
+  HH.render($('#healthHub'), { cycleOn: !!readFlags().cycleTracking, rehabActive: !!S.rehab?.active, rehabHold, lastHealth: S.prefs?.lastHealth || null, bloodsAt, moodToday }, g => { cameFrom = 'health'; tab(g); });
+}
 function tab(id) {
+  id = HH.canonicalTab(id); if (!document.getElementById(id)) id = 'today'; // an old or unknown link never leaves a blank screen
   const from = cameFrom; cameFrom = null;
   backnav.leave($('.screen.on')?.id);
   if (id !== 'train') document.body.classList.remove('ex-open');
@@ -431,6 +437,8 @@ function tab(id) {
   const tabFor = hubOf(id);
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tabFor));
   if (id === 'today') renderToday();
+  if (id === 'health') renderHealthHub();
+  if (id === 'brain' || id === 'longevity') { const ph = (S.prefs ||= {}); if (ph.lastHealth !== id) { ph.lastHealth = id; persist(); } }
   if (id === 'train') { renderPrograms(); renderEnergyCard(); }
   if (id === 'progress') { renderProgress(); renderLoad(); renderToday(); $('#youName').textContent = S.profile.name || 'You'; renderBoardCard(); showCoachLink(); }
   if (id === 'rehab') { renderRehab(); jointsMod().then(m => m.renderJoints()).catch(e => console.warn('joints', e)); }
@@ -1010,11 +1018,13 @@ function renderHomeScore() {
   if (cheer) { S.winsSeen = rememberWins(S.winsSeen, [cheer.id]); safe('count', () => trackUse(S, 'win_celebrated')); store.save(S); }
   // Usage counts (js/usage.js): Home opened, at most once a minute; they leave the phone only with consent.
   if (Date.now() - hsCounted > 60e3) { hsCounted = Date.now(); safe('count', () => trackUse(S, 'home_open')); }
+  // A visible Home visit (v2, 17 Dec 2026): Home on screen and the app in front; background renders don't count.
+  safe('count', () => homeVisit(S, { visible: !document.hidden && !!$('#today')?.classList.contains('on') }));
   renderScoreCard(el, S, sum, {
     scores, week, winsOpen: hsWinsOpen, cheer: cheer?.id, onWins: v => { hsWinsOpen = v; if (v) { safe('count', () => trackUse(S, 'wins_open')); setTimeout(askFb, 0); } }, // after the card re-renders
     onBoard: range => { setBoardRange(range); cameFrom = 'today'; tab('board'); },
     onToggle: open => { (S.prefs ||= {}).scoreOpen = open; if (open) safe('count', () => trackUse(S, 'score_open')); persist(); renderHomeScore(); },
-    onPref: (k, v) => { (S.prefs ||= {})[k] = v; persist(); renderHomeScore(); },
+    onPref: (k, v) => { if (k === 'shareUsage') setSharing(S, v); else (S.prefs ||= {})[k] = v; persist(); renderHomeScore(); },
   });
   // "Was this useful?" only after a real win today and once the member has opened their wins (a meaningful moment,
   // not on the collapsed card, which must stay short), at most once every 14 days (brief §8).
@@ -5850,13 +5860,25 @@ async function drawHomeCycle() {
 }
 $('#hcHide')?.addEventListener('click', () => { try { localStorage.getItem(HC_HIDE) === '1' ? localStorage.removeItem(HC_HIDE) : localStorage.setItem(HC_HIDE, '1'); } catch { /* blocked */ } drawHomeCycle(); });
 $('#hcAct')?.addEventListener('click', async () => { const a = $('#hcAct').dataset.act; if (await cycleMod().then(m => m.homeAct(a)).catch(() => false)) drawHomeCycle(); });
+// Which card leads Home, from the data (not from what is drawn: the quick-start card can draw after this one).
+const homeLead = () => HP.primaryCard({ qkShown: !!S.profile?.quickStart && !S.profile?.fullSetup, kind: lastStep?.kind });
 function renderTodayCard() {
   const box = $('#todayCard'); if (!box || !lastStep) return;
   const f = (() => { try { return foodLeftToday(); } catch { return null; } })();
   const tdk = dayKey(Date.now()), trainedToday = S.sessions.some(x => !x.demo && dayKey(x.at) === tdk) || (S.checkins || []).some(x => dayKey(x.at) === tdk);
-  const c = todayCard.pick({ step: lastStep, trainedToday, hour: new Date().getHours(), feelAnswered: !!todayCheck(), weighDue: !!$('#homeWeigh #hwKg'), mealsToday: f?.count || 0,
+  // What counted and what remains (brief, onboarding): only for an accepted weekly plan, never a quick-start session.
+  const accepted = !!S.profile?.planAcceptedAt && !S.program?.temp && +S.profile?.weeklyGoal > 0;
+  const nextPlanned = () => { const d = S.plan?.days || [], wd = new Date().getDay(); for (let i = 1; i <= 7; i++) { const k = (wd + i) % 7; if (d.includes(k)) return i === 1 ? 'Tomorrow' : new Date(Date.now() + i * 864e5).toLocaleDateString('en-GB', { weekday: 'long' }); } return null; };
+  const week = accepted ? { done: store.thisWeek(S), goal: +S.profile.weeklyGoal, next: nextPlanned() } : null;
+  const c = todayCard.pick({ week, step: lastStep, trainedToday, hour: new Date().getHours(), feelAnswered: !!todayCheck(), weighDue: !!$('#homeWeigh #hwKg'), mealsToday: f?.count || 0,
     name: lastStep.kind === 'workout' ? todayName() : '', minutes: lastStep.kind === 'workout' ? (it => (it ? warm.dayMinutes(it, warmCount(it)) : 0))(dayItems()) : 0 });
+  // One primary card (UX & retention brief P0 §2): the quick-start card leads for quick-start members, unless a hold,
+  // a workout in progress or rehab says what to do now (js/homeplan.js).
+  const qk = $('#qkToday'), lead = homeLead();
+  if (lead === 'qkToday') { box.hidden = true; $('#tcChange') && ($('#tcChange').hidden = true); return; }
+  if (qk) qk.hidden = true;
   box.hidden = false; $('#tcEyebrow').textContent = c.eyebrow; $('#tcLine').textContent = c.line;
+  const why = $('#tcWhy'); if (why) why.textContent = HP.reasonFor(c.act, lastStep.kind, { optional: /^optional/i.test(lastStep.eyebrow || ''), sub: lastStep.kind === 'hold' ? lastStep.sub || '' : '' });
   const td = $('#tcDone'); if (td) { td.hidden = !c.done; td.textContent = c.done ? `✓ ${c.done}` : ''; } // completion stays visible (brief §3)
   // The Start button (Start, Continue, or Calm now on a rest day) shows only when the card says so and renderNext
   // armed it (data-on); this runs more than once a render, so it never reads the button's own hidden state.
@@ -6225,7 +6247,7 @@ if (joined()) {
 if (new URLSearchParams(location.search).has('calm') || location.hash === '#calm') { $('#welcome').hidden = true; tab('calm'); startCalmNow(); }
 // A notification tap: ?tab=food opens Food (check-in day, or a plan the app updated); the reminders in js/localnotify.js
 // open their own screen the same way.
-else if (['food', 'train', 'today', 'progress', 'calm', 'brain', 'combine', 'cycle', 'rehab'].includes(new URLSearchParams(location.search).get('tab')) && joined()) { $('#welcome').hidden = true; tab(new URLSearchParams(location.search).get('tab')); }
+else if (['food', 'train', 'today', 'progress', 'calm', 'brain', 'mind', 'health', 'longevity', 'combine', 'cycle', 'rehab'].includes(new URLSearchParams(location.search).get('tab')) && joined()) { $('#welcome').hidden = true; tab(new URLSearchParams(location.search).get('tab')); }
 // "Log a meal" shortcut and photos shared from the gallery/WhatsApp open Food (js/food.js reads the shared photo).
 if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')) && joined()) { $('#welcome').hidden = true; tab('food'); }
 // From a calendar reminder or the app-icon shortcut: ?start=today opens straight into today's workout.
@@ -6720,6 +6742,7 @@ $('#obDays').onclick = e => { const b = e.target.closest('[data-day]'); if (!b |
 // Applies the accepted preview to the live state, once (SD.commit says whether this acceptance is new).
 function applyObPreview() {
   const pv = obPreview || {}; S.profile.planAcceptedAt = Date.now();
+  if (S.program?.temp) expireTemp(S, { today: todayKey(), remember: false }); // the full set-up replaces a quick-start session
   if (obArea === 'performance' && obAth) {
     S.athlete = { sport: obAth.sport, role: obAth.role, ...(obAth.level ? { level: obAth.level } : {}), phase: obAth.phase || 'pre', season: { start: Date.now(), matchDays: [] } };
     S.combine = { ...(S.combine || {}), sport: obAth.sport, role: obAth.role };
@@ -6737,16 +6760,19 @@ function applyObPreview() {
 }
 $('#obDone').onclick = () => {
   // Commit once (js/signup-draft.js): a double tap, restart or retried save keeps one plan; a live workout is never replaced.
+  // Validate every field (the optional email too) BEFORE anything is committed (UX & retention brief, onboarding,
+  // 17 Dec 2026). Before, the plan was applied and marked accepted first, and only then was a mistyped email caught.
+  const em = $('#welcomeEmail').value.trim();
+  if (!journey.emailOk(em)) { if ($('#obExtras')) $('#obExtras').open = true; $('#welcomeErr').hidden = false; $('#welcomeErr').textContent = 'That email doesn\'t look right. Check it, or leave it empty for now.'; return; }
+  $('#welcomeErr').hidden = true;
   obDraft ||= SD.blankDraft(obOwner());
   const live = !!(S.live || S.session?.live || S.workout?.live);
   const res = SD.commit(obDraft, { rev: obPreview?.rev ?? obDraft.rev, programId: obPreview?.id || (obPreview?.hybrid ? 'hybrid' : null) }, { owner: obDraft.owner, liveWorkout: live });
   if (!res.ok && res.reason === 'stale') { toPlan(); toast('Your answers changed, so the plan was rebuilt. Check it again.'); return; }
   if (!res.ok && res.reason === 'live-workout') { toast('Finish or end the workout in progress first. Your plan is saved for later.'); return; }
-  if (res.ok && !res.already) applyObPreview();
+  if (res.ok && !res.already) { applyObPreview(); try { milestone(S, 'signup'); milestone(S, 'onboarding_done'); } catch {} }
   if (res.ok) { obDraft = res.draft; saveObDraft(); }
   S.profile.startedAt ||= Date.now(); // the day they joined, whichever questions they skipped (first-day guide, learning and the lifelong record start from it)
-  const em = $('#welcomeEmail').value.trim();
-  if (!journey.emailOk(em)) { if ($('#obExtras')) $('#obExtras').open = true; $('#welcomeErr').hidden = false; $('#welcomeErr').textContent = 'That email doesn\'t look right. Check it, or leave it empty for now.'; return; }
   if (em) { S.profile.email = em.toLowerCase(); persist(); } // kept on this phone; used to sign in once accounts are on
   finishWelcome();
 };
@@ -6783,16 +6809,22 @@ function resumeObDraft(d) {
   if (d0 && d0.screen && !d0.accepted) { $('#obResume').hidden = false; $('#obResume').onclick = () => resumeObDraft(d0); }
 }
 // Quick start (js/quickstart-ui.js): the first screen's "What would you like help with today?".
+// A quick-start session that was never kept as a plan ends on reopening with Remember off, or the next day.
+try { if (expireTemp(S, { today: todayKey(), remember: S.prefs?.remember === true, live: !!(S.live || S.session?.live || S.workout?.live) })) persist(); } catch (e) { console.warn('temp plan', e); }
 QSUI.init({
   S: () => S, persist: () => persist(), renderToday: () => renderToday(), tab: t => tab(t), toast: t => toast(t),
+  leadsHome: () => homeLead() === 'qkToday', // one primary card on Home (js/homeplan.js)
+  tempPlan: () => !!S.program?.temp,
+  keepPlan: () => { if (acceptTemp(S)) { try { milestone(S, 'plan_accepted'); } catch {} persist(); toast('Saved as your weekly plan. You can change it in Training.'); renderToday(); } },
   closeWelcome: () => { $('#welcome').hidden = true; bindPlan(); renderPrograms(); tab('today'); },
   // Strength with no programme yet: a no-equipment session today (asks nothing about kit; the full set-up refines it).
   setupStrength: () => {
+    // A temporary session for today, not a plan (UX & retention brief, onboarding): js/quickstart.js tempStrength.
     if (S.program) return;
     const id = homeProgramFor('none', 'muscle') || 'anywhereBurn', p = programById(id); if (!p) return;
     const nd = freq.canAdapt(p) ? 3 : p.days;
-    S.program = { id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(freq.canAdapt(p) ? { days: nd } : {}) };
-    S.plan ||= {}; S.plan.days = QS_days(new Date().getDay(), nd); S.profile.weeklyGoal = nd;
+    tempStrength(S, { id, nd: freq.canAdapt(p) ? nd : 0, today: todayKey(), days: QS_days(new Date().getDay(), nd) });
+    try { milestone(S, 'quick_start'); } catch {}
   },
   session: () => { const it = dayItems(); if (!it) return null; const m = Math.max(...sessionCap.sessionsOf(it).map(x => warm.dayMinutes(x, warmCount(x), LIB))); return { name: todayName(), minutes: m }; },
   // Read the hold itself, not whichever card Home picked (13 Dec 2026 review: a rehab card hid the hold from quick start).

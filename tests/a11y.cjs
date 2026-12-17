@@ -81,14 +81,15 @@ const ALL = { cycleTracking: true, phaseEducation: true, patternInsights: true, 
       await audit(p, 'sign-up: bloods'); await cl('#obBloodsLater');
       await audit(p, 'sign-up: plan'); await cl('#obDone'); await p.waitForTimeout(600);
       await p.goto('https://shred.local/'); await p.waitForTimeout(900);
-      for (const [t, label] of [['today', 'Home'], ['train', 'Training'], ['food', 'Nutrition'], ['brain', 'Mind']]) {
+      for (const [t, label] of [['today', 'Home'], ['train', 'Training'], ['food', 'Nutrition'], ['health', 'Health']]) { // 4 tabs since 16 Dec 2026; Mind is audited from Health below
         await p.click(`.tabs [data-tab=${t}]`); await p.waitForTimeout(600); await audit(p, `${label} tab`);
       }
+      await p.click('#health [data-hub=brain]'); await p.waitForTimeout(600); await audit(p, 'Mind (from Health)');
       // Longevity overview and its sub-pages (QK 2026-12-10: biology tiles, Bloods screen, Skin and Hair).
       await p.evaluate(() => { const S = window.__shred.S, n = Date.now(); S.longevity = { bloods: [{ id: 'vitd', si: 40, unit: 'nmol/L', at: n - 9e8 }, { id: 'hba1c', si: 6.1, unit: '%', at: n - 9e8 }] }; });
-      await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(600); await audit(p, 'Longevity tab');
+      await p.click('.tabs [data-tab=health]').then(() => p.click('#health [data-hub=longevity]')) /* 4 tabs since 16 Dec 2026 */; await p.waitForTimeout(600); await audit(p, 'Longevity tab');
       for (const [id, label] of [['bloods', 'Bloods'], ['skin', 'Skin'], ['hair', 'Hair']]) {
-        await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click(`#lgBio [data-bio=${id}]`); await p.waitForTimeout(600); await audit(p, `${label} page`);
+        await p.click('.tabs [data-tab=health]').then(() => p.click('#health [data-hub=longevity]')) /* 4 tabs since 16 Dec 2026 */; await p.waitForTimeout(300); await p.click(`#lgBio [data-bio=${id}]`); await p.waitForTimeout(600); await audit(p, `${label} page`);
       }
       await c.close();
     }

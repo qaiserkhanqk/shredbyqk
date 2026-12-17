@@ -1,0 +1,63 @@
+// Home around one decision (UX & retention brief P0 §2, 16 Dec 2026). Pure; js/app.js and js/ux-fold.js apply it;
+// tests/homeplan.test.mjs and tests/home-first-screen.cjs check it.
+//
+// Before: two primary cards could show at once (the quick-start card #qkToday and the Today card #todayCard, each with
+// its own Start button), the first-day tour sat above both, and #laterQ and #weekMoment were not in the fold's list, so
+// on some days a tour, a question and a weekly report all stacked above or around the one thing to do.
+// Now one card is primary, chosen in this order (brief): a safety hold, then work in progress, then the agreed action
+// or rest, then optional suggestions. Exactly one compact secondary update sits under the score card; the rest wait in
+// "More for today", where nothing is lost.
+
+/** Which of the two "what now" cards leads. f = { qkShown, kind } (kind: today.js step kind). */
+export function primaryCard({ qkShown = false, kind = '' } = {}) {
+  const k = String(kind || '');
+  // Safety, a workout in progress and rehab always beat the quick-start choice: they say what to do (or not do) now.
+  if (k === 'hold' || k === 'continue' || k.startsWith('rehab')) return 'todayCard';
+  return qkShown ? 'qkToday' : 'todayCard';
+}
+
+// Secondary updates, most important first, in QK's order (2026-12-04: scores, then how you feel, lead Home). The
+// score card is not here: it always shows under the primary card (brief: the visible score and daily progress).
+// Low-mood care, the tour and the Cycle card are never folded (js/ux-fold.js ALWAYS). QK's "one question a day"
+// (#laterQ, 13 Dec 2026) is not folded either: it sits under the action, not above it (owner decision O7).
+export const SECONDARY = Object.freeze([
+  'readyCard',   // how do you feel today
+  'moodHome',    // evening mood check-in
+  'chatCard',    // QK's check-in ("How's the hip today?")
+  'bpHome',      // new blood results to confirm
+  'homeWeigh',   // weigh-in day
+  'homeFood', 'weekMoment', 'ramadanHome', 'healthNudge', 'habitsCard', 'assignCard', 'worryDue',
+  'bloodDue', 'recoverCard', 'memCard', 'backupNudge', 'wlHome', 'lifeCards',
+]);
+export const HOME_ORDER = Object.freeze(['scoreCard', ...SECONDARY]);
+/** The order for this hour (17 Dec 2026). From 18:00 to 04:00 the evening mood check-in comes before the morning
+ *  "How do you feel today?", so the one secondary slot holds the question that fits the time. Before, the morning
+ *  card always won and the evening check-in was folded away every evening (tests/mood-ui.cjs failed). */
+export function homeOrder(hour = new Date().getHours()) {
+  if (!(hour >= 18 || hour < 4)) return HOME_ORDER.slice();
+  const rest = HOME_ORDER.filter(id => id !== 'moodHome');
+  rest.splice(rest.indexOf('readyCard'), 0, 'moodHome');
+  return rest;
+}
+/** The secondary cards allowed on the first screen, given which ones have something to show. At most `keep`. */
+export function secondaryShown(visible = [], keep = 1) {
+  return SECONDARY.filter(id => visible.includes(id)).slice(0, keep);
+}
+
+/** One short reason for the Today card's action (brief: "one next action with time and reason"). */
+export function reasonFor(act, kind = '', { optional = false, sub = '' } = {}) {
+  const k = String(kind || '');
+  if (k === 'hold') return sub || 'A health hold is on today, so training waits.';
+  if (k === 'continue') return 'You started it and it is not finished yet.';
+  if (k.startsWith('rehab')) return 'Rehab comes before gym training.';
+  if (act === 'start' && (k === 'restTrain' || k === 'rest')) return 'Your plan has rest today. Muscles rebuild between sessions.';
+  if (act === 'start') return optional ? 'Not one of your training days, so only if you feel like it.' : 'It is on your plan for today.';
+  return {
+    feel: 'Your answer adjusts today\'s plan.',
+    calm: 'It is late, and sleep comes next.',
+    weigh: 'It is your check-in day.',
+    food: 'Nothing is logged yet today.',
+    week: 'Today\'s session is done.',
+    rehab: 'Rehab comes before gym training.',
+  }[act] || '';
+}

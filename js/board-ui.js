@@ -3,6 +3,7 @@
 import { weekScore, weekKey, MAX, displayName } from './leaderboard.js';
 import { track as trackUse } from './usage.js';
 import { boardPeriod, boardPrivacy, saveStanding, usable, gapText, requestGuard } from './boardstate.js';
+import { setConsent, compWeekKey } from './comprules.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -24,9 +25,11 @@ export function initBoard(c) {
     range = r.dataset.brange; renderBoard();
   });
   $('#bNick').onchange = e => { ctx.S.profile.nickname = e.target.value.trim().slice(0, 24); ctx.persist(); ctx.sync?.(); renderBoard(); };
-  $('#bHide').onchange = e => { ctx.S.profile.boardHidden = e.target.checked; ctx.persist(); ctx.sync?.(); renderBoard(); };
+  // Each tap is an explicit consent choice (js/comprules.js setConsent): named, anonymous or private.
+  const choose = (join, hidden) => { const p = ctx.S.profile; p.boardHidden = hidden; p.boardJoin = join; p.boardJoinAt = Date.now(); p.boardJoinVia = 'choice'; setConsent(p, !join ? 'private' : hidden ? 'anonymous' : 'named'); };
+  $('#bHide').onchange = e => { const j = boardPrivacy(ctx.S).joined; choose(j, e.target.checked); ctx.persist(); ctx.sync?.(); renderBoard(); };
   // Join / leave (brief §3: opt-in, private by default for new members, leave any time).
-  $('#bJoin').onchange = e => { try { trackUse(ctx.S, e.target.checked ? 'board_join' : 'board_leave'); } catch {} ctx.S.profile.boardJoin = e.target.checked; ctx.S.profile.boardJoinAt = Date.now(); if (!e.target.checked) { (ctx.S.board ||= {}).week = null; ctx.S.board.month = null; } ctx.persist(); ctx.sync?.(); renderBoard(); };
+  $('#bJoin').onchange = e => { try { trackUse(ctx.S, e.target.checked ? 'board_join' : 'board_leave'); } catch {} choose(e.target.checked, !!ctx.S.profile.boardHidden); if (!e.target.checked) { (ctx.S.board ||= {}).week = null; ctx.S.board.month = null; } ctx.persist(); ctx.sync?.(); renderBoard(); };
   $('#bHideRank').onchange = e => { (ctx.S.prefs ||= {}).hideRank = e.target.checked; ctx.persist(); renderBoard(); };
 }
 
@@ -53,12 +56,12 @@ export async function renderBoard() {
   $('#bPeriod').textContent = r0 === 'week' ? `This week · from ${weekLabel()}` : `${monthLabel(period)} · average points a week`;
   const list = $('#bList');
   if (!connected()) { list.innerHTML = '<p class="muted small" style="margin:0">Connect to your coach (Me → Profile → Your coach) to join the leaderboard. Your score is counted here already.</p>'; $('#bPrizes').hidden = true; return; }
-  if (!priv.joined) { list.innerHTML = '<p class="muted small" style="margin:0">You are private: your points are counted for you only and nobody sees you. Turn on "Show me on the board" below to take part.</p>'; $('#bPrizes').hidden = true; renderBoardCard(); return; }
+  if (!priv.joined) { list.innerHTML = `<p class="muted small" style="margin:0">${priv.needsAsk ? 'You were on the board before we asked. We now keep everyone private until they choose. ' : ''}You are private: your points are counted for you only and nobody sees you. Turn on "Show me on the board" below to take part.</p>`; $('#bPrizes').hidden = true; renderBoardCard(); return; }
   const ticket = guard.take(r0);
   list.innerHTML = '<p class="muted small" style="margin:0">Loading…</p>';
   try {
     await ctx.sync?.();
-    const cloud = ctx.cloud(), rows = cloud.boardFor ? await cloud.boardFor(period.id, weekKey(Date.now()), r0 === 'month' ? 1 : 0) : await cloud.leaderboard(weekKey(Date.now()), r0 === 'month' ? 1 : 0);
+    const cloud = ctx.cloud(), rows = cloud.boardFor ? await cloud.boardFor(period.id, compWeekKey(), r0 === 'month' ? 1 : 0) : await cloud.leaderboard(compWeekKey(), r0 === 'month' ? 1 : 0); // community week (Asia/Dubai), not the phone's
     if (!guard.current(ticket, range)) return; // the person switched tab or a newer request is on its way
     const mine = rows.find(r => r.me);
     const unit = r0 === 'month' ? 'points a week' : 'points';

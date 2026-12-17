@@ -67,6 +67,32 @@ function person({ goal = 'muscle', age = 30, food = false, weights = false } = {
   ok('no coach line for another month', !BR.buildReport(S, { now: Date.parse('2026-12-31T10:00:00') }).lines.some(l => /From your coach/.test(l)));
 }
 
+/* ---- Share card privacy (UX & retention brief, monthly report P0, 17 Dec 2026) ----
+ * Baseline: the share image was the whole private report (summary line, coach line, every department headline,
+ * Mind, cycle, bloods and rehab included). Now the social card is built only from fields the person picks, from an
+ * allowlist; the full report stays a separate private save. */
+{
+  const S = person({ food: true });
+  S.dayBrain = { coach: { reportLine: { '2026-11': 'Private coach note.' } } };
+  const r = BR.buildReport(S, { now: NOW });
+  r.features.push({ id: 'mind', title: 'Mind', headline: { label: 'Average mood', text: '2/5' }, metrics: [{ label: 'Average mood', text: '2/5' }] },
+    { id: 'cycle', title: 'Cycle', headline: { label: 'Cycle length', text: '29 days' }, metrics: [] },
+    { id: 'bloods', title: 'Bloods', headline: { label: 'Markers in range', text: '7' }, metrics: [] },
+    { id: 'rehab', title: 'Rehab and Performance Lab', headline: { label: 'Average pain', text: '4/10' }, metrics: [] });
+  const card = BR.shareCard ? BR.shareCard(r) : null;
+  const txt = card ? card.lines.join('\n') : '';
+  ok('share card exists and is separate from the full report', !!card && Array.isArray(card.lines) && card.lines.length > 1);
+  ok('default share: training only, no private department', !!card && !/Mind|mood|Cycle|Bloods|Markers|Rehab|pain/i.test(txt), txt);
+  ok('default share: no coach line and no month summary', !!card && !/Private coach note|From your coach/.test(txt) && !txt.includes(r.lines[0]), txt);
+  ok('default share: names the areas it covers', !!card && card.areas.join() === 'training', card?.areas);
+  ok('mental wellbeing, cycle, bloods and rehab can never be added to a social card', !!card && !/Mind|Cycle|Bloods|Rehab/.test(BR.shareCard(r, { areas: ['training', 'mind', 'cycle', 'bloods', 'rehab'] }).lines.join('\n')));
+  const withFood = BR.shareCard ? BR.shareCard(r, { areas: ['training', 'nutrition'] }) : null;
+  ok('an allowed area is added only when picked', !!withFood && /Nutrition/.test(withFood.lines.join('\n')) && !/Nutrition/.test(txt));
+  ok('no weight or calories on a social card', !!withFood && !/Weight|kcal|calorie/i.test(withFood.lines.join('\n')), withFood?.lines);
+  ok('the preview text and the image text are the same lines (alt text too)', !!card && card.alt === card.lines.join('. '));
+  ok('the full private report still has everything for the PDF', BR.shareLines(r).some(l => /Mind/.test(l)));
+}
+
 /* ---- Share export and saving ---- */
 {
   const r = BR.buildReport(person({ food: true }), { now: NOW }), sh = BR.shareLines(r);

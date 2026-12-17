@@ -67,7 +67,13 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     check('no empty values', !/undefined|NaN|null/.test(await text('#bxReport')));
     const dl = p.waitForEvent('download', { timeout: 5000 }).catch(() => null);
     await p.evaluate(() => { navigator.canShare = undefined; });
-    await p.click('#bxShare');
+    // 17 Dec 2026 (UX & retention brief, monthly report P0): Share opens a preview of exactly what is shared first.
+    await p.click('#bxShare'); await p.waitForTimeout(200);
+    const prev = await text('#bxSharePrev');
+    check('share: a preview first, training only by default, nothing private', await vis('#bxSharePrev') && /Training/.test(prev) && !/From your coach|Mind ·|Average mood|Cycle length|Markers in range|Average pain|kcal|Weight/.test(prev.split('What will be shared')[1].split('Share this card')[0].replace(/Mind, sleep, cycle.*?shared card\./, '')), prev);
+    const alt = await p.getAttribute('#bxSharePrev .bx-share-preview', 'aria-label');
+    check('share: the preview has a text alternative matching its lines', !!alt && alt.startsWith('Shred · '), alt);
+    await p.click('[data-bx=sharego]');
     const d = await dl;
     check('share exports an image', !!d && /\.png$/.test(d.suggestedFilename()), d && d.suggestedFilename());
   } catch (e) { check('run completed', false, e.message); }
