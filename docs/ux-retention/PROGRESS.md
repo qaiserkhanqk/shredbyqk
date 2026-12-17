@@ -2,7 +2,7 @@
 
 Brief: `~/Downloads/QK-UX-Retention-Master-Prompt.md` (QK, 16 Dec 2026, attached with no other words).
 Branch `claude/ux-retention`, worktree `.claude/worktrees/ux-retention`, from `claude/integrate` 6dc7480 (shell v267).
-Not pushed. Nothing deployed. No live Supabase touched. No client contacted. No prize issued. No telemetry enabled.
+Not pushed (a push attempt on 17 Dec was blocked by auto mode; QK decides). Nothing deployed. No live Supabase touched. No client contacted. No prize issued. No telemetry enabled.
 A parallel session ("3D premium design options") owns visual theme; this branch changes structure and behaviour only.
 
 ## How to resume
@@ -14,11 +14,11 @@ A parallel session ("3D premium design options") owns visual theme; this branch 
 
 ## Stages (brief order: every P0 before P1)
 - [x] 1 P0 §4 Nutrition overlap: failing regression first (tests/nutrition-overlap.cjs), shared value component (js/valuebar.js), fix
-- [ ] 2 P0 §1 Navigation: inventory, four destinations (Home, Training, Nutrition, Health), redirects for old tab ids, nav maps
-- [ ] 3 P0 §2 Home around one decision (shared next-action decision function), Training/Nutrition/Health first screenful
-- [ ] 4 P0 competition integrity (eligibility, symptom fairness, community timezone, consent states, shadow season model)
+- [x] 2 P0 §1 Navigation: inventory, four destinations (Home, Training, Nutrition, Health), redirects for old tab ids, nav maps
+- [~] 3 P0 §2 Home around one decision: one primary card, tour below it, reason line, "Building your baseline" (js/homeplan.js, tests/home-first-screen.cjs). Left: Training/Nutrition/Health first screenful, completion acknowledgement
+- [~] 4 P0 competition integrity (eligibility, symptom fairness, community timezone, consent states, shadow season model)
 - [ ] 5 P0 Global competition independent of coaches (client + migration with rollback)
-- [ ] 6 P0 onboarding first outcome (strength shortcut temporary session, atomic acceptance, separate timestamps)
+- [~] 6 P0 onboarding first outcome (done: strength shortcut is a temporary session, js/quickstart.js tempStrength/expireTemp/acceptTemp; left: email validation, atomic acceptance, timestamps) (strength shortcut temporary session, atomic acceptance, separate timestamps)
 - [ ] 7 P0 goal-achievement loop, first 90 days, friction and dissatisfaction
 - [ ] 8 P0 monthly report privacy (share payload allowlist) and P1 wins ranking
 - [ ] 9 P0 retention measurement (versioned event contract, cohort report, Karachi fixture for usage.test.mjs)
@@ -29,3 +29,8 @@ A parallel session ("3D premium design options") owns visual theme; this branch 
 ## Log
 - 16 Dec 2026: brief read in full; worktree made. Nutrition overlap reproduced at 320–430 px, 125–200% text and Urdu
   (before shots: docs/ux-retention/shots/before, taken from a clean 6dc7480 copy). Fix in progress.
+- 16 Dec 2026: 71eeb44 nutrition overlap; 17b9f95 four tabs + Health hub; d676baf competition integrity (eligibility,
+  Dubai week, explicit consent; v1.1 + shadow off; owner decisions O1–O6); 6c4f98b HANDOVER.md.
+- 17 Dec 2026: resumed after the travel break. mood-ui and e2e fail identically on 6dc7480 (pre-existing). Home first
+  screen: 9 failures reproduced (tour above the action, Start off-screen at 375×667, two primary cards for quick start,
+  no reason, wording) → all pass. Strength shortcut now temporary (10 failing-first checks → 30/30).

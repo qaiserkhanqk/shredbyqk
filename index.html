@@ -47,13 +47,14 @@
       <p id="qkHelpLine"></p><p id="qkHelpUr" dir="rtl" lang="ur"></p></details>
     <!-- Quick-start card (js/quickstart-ui.js): today's choice, Why this?, Change, Undo. -->
     <div class="card stack" id="qkToday" hidden></div>
-    <div id="guideSlot"></div>
      <!-- Today card (QK, 2026-12-12): one sentence and one button that say what to do now (js/todaycard.js). On a
           training or rest day the button is Home's Start button (#hwStart), moved up here from the training line. -->
-     <div class="card stack today-card" id="todayCard" hidden><span class="tc-done small" id="tcDone" role="status" hidden></span><span class="eyebrow" id="tcEyebrow"></span><b id="tcLine"></b>
+     <div class="card stack today-card" id="todayCard" hidden><span class="tc-done small" id="tcDone" role="status" hidden></span><span class="eyebrow" id="tcEyebrow"></span><b id="tcLine"></b><span class="small muted tc-why" id="tcWhy"></span>
        <button type="button" class="cta hw-start" id="hwStart" hidden>Start today's workout</button>
        <button type="button" class="cta hw-start" id="tcBtn" hidden></button></div>
        <button type="button" class="linkbtn" id="tcChange" hidden>Change today's session</button>
+    <!-- First-day tour: under the one next action, never above it (UX & retention brief P0 §2, 16 Dec 2026). -->
+    <div id="guideSlot"></div>
     <!-- Score card (Home, daily wins and leaderboard brief §2, 15 Dec 2026): always shown, never hidden for lack of data,
          directly under the Today card so the one next action stays on the first screen (after screenshots, 15 Dec:
          above it, the card pushed the Start button below the fold at 375 px). Summary: score ring, today's wins, this

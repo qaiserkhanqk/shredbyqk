@@ -15,7 +15,16 @@ export function pick(ctx = {}) {
   const c = pickAction(ctx), s = ctx.step || {}, kind = String(s.kind || '');
   const done = ['reviewDay', 'done'].includes(kind) || (kind === 'calm' && s.eyebrow === 'Done for today') || !!ctx.trainedToday;
   if (!done || ['hold', 'continue'].includes(kind) || c.act === 'week') return c;
-  return { ...c, done: DONE_LINE };
+  return { ...c, done: doneLine(ctx.week) };
+}
+/** After a real completion (UX & retention brief, onboarding): what counted, what remains, when next. Only from an
+ *  accepted weekly plan (w.goal); with no plan, or no count, the plain line. Never invents a target. */
+export function doneLine(w) {
+  const n = +w?.done, g = +w?.goal;
+  if (!(n >= 1) || !(g >= 1)) return DONE_LINE;
+  const head = `Today's session is saved. That's ${Math.min(n, g)} of ${g} this week.`;
+  if (n >= g) return `${head} Your planned sessions for the week are done.`;
+  return w.next ? `${head} ${w.next} is your next planned session.` : head;
 }
 function pickAction(ctx = {}) {
   const s = ctx.step || {}, kind = String(s.kind || ''), hour = ctx.hour ?? 12;

@@ -7,23 +7,15 @@
 //  • Other screens (FOLDS): named blocks always sit under one "More" fold at the end of the screen.
 // Tests and screenshots that need everything open set localStorage qk_unfold = 1 (as for the other folds).
 
+import { HOME_ORDER } from './homeplan.js';
 const $ = q => document.querySelector(q);
 // qk_openfolds opens these folds without the rest of qk_unfold (for browser tests that check a card on Home).
 const unfold = () => { try { return localStorage.getItem('qk_unfold') === '1' || localStorage.getItem('qk_openfolds') === '1'; } catch { return false; } };
 
 // Home slots, most important first. Only these move; the greeting, workout line, Start button and quick tools stay.
 // Scores, then how you feel, lead Home (QK, 2026-12-04), so they are the 2 kept on a normal day.
-const HOME_PRIORITY = [
-  'scoreCard',    // the scores
-  'readyCard',    // how do you feel today
-  'moodHome',     // evening mood check-in
-  'chatCard',     // QK's check-in ("How's the hip today?")
-  'bpHome',       // new blood results to confirm
-  'guideSlot',    // first-day tour
-  'homeWeigh',    // weigh-in day
-  'homeFood', 'weekMoment', 'ramadanHome', 'healthNudge', 'habitsCard', 'assignCard', 'worryDue',
-  'bloodDue', 'recoverCard', 'memCard', 'backupNudge', 'wlHome', 'lifeCards',
-];
+// 16 Dec 2026: one list, shared with the Home decision rules (js/homeplan.js).
+const HOME_PRIORITY = [...HOME_ORDER, 'guideSlot'];
 // Safety first: Muhammad's low-mood card is never folded and does not count towards the 2.
 // The daily name of Allah (#faithCard) is not in this list at all: it sits first on Home and is never folded (QK, 2026-12-11).
 // The first-day tour is never folded either: in the evening the mood check-in used to take its place and push it into

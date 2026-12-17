@@ -48,7 +48,7 @@ export function homeSummary(ctx = {}) {
   const prefs = S.prefs || {}, todayAsked = (S.readiness || []).some(r => r && occurred(r.at, now) === 'ok' && keyOf(r.at) === keyOf(now));
   const ring = h.score != null
     ? { state: 'score', score: h.score, band: h.band?.id || 'none', title: 'Your progress · 7 days', coverage: `${have.length} of ${AREAS.length} areas` }
-    : { state: 'starting', score: null, band: 'none', title: 'Your score is taking shape', coverage: `${have.length} of ${AREAS.length} areas`,
+    : { state: 'starting', score: null, band: 'none', title: 'Building your baseline', coverage: `${have.length} of ${AREAS.length} areas`,
       start: !todayAsked ? 'Answer “How do you feel today?” below' : !(S.food?.log || []).length ? 'Log one meal today' : 'Log a meal or a workout: two areas give you a score' };
   ring.updated = ago(lastUpdate(S, now), now);
   ring.pending = pendingCount(S, now);

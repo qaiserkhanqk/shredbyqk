@@ -1,6 +1,6 @@
 // Home's Today card (js/todaycard.js): one sentence, one button.
 import assert from 'node:assert/strict';
-import { pick } from '../js/todaycard.js';
+import { doneLine, pick } from '../js/todaycard.js';
 let n = 0; const eq = (a, b, m) => { assert.equal(a, b, m); n++; };
 const base = { hour: 9, feelAnswered: false, weighDue: true, mealsToday: 0 };
 eq(pick({ ...base, step: { kind: 'continue' } }).cta, 'Continue workout', 'a workout in progress wins');
@@ -53,3 +53,11 @@ console.log(`todaycard: all pass (${n})`);
   eq(own.act === 'week' ? own.done : undefined, undefined, 'the card line itself is the recognition');
 }
 console.log(`todaycard completion: ok`);
+// What counted, what remains, when next (UX & retention brief, onboarding, 17 Dec 2026). Synthetic data only.
+eq(doneLine({ done: 1, goal: 3, next: 'Wednesday' }), "Today's session is saved. That's 1 of 3 this week. Wednesday is your next planned session.", 'counted, remaining, next');
+eq(doneLine({ done: 3, goal: 3 }), "Today's session is saved. That's 3 of 3 this week. Your planned sessions for the week are done.", 'week complete');
+eq(doneLine({ done: 4, goal: 3 }), "Today's session is saved. That's 3 of 3 this week. Your planned sessions for the week are done.", 'an extra session never shows "4 of 3"');
+eq(doneLine({ done: 1 }), "Today's session is done. Nice work.", 'no accepted plan: no invented target');
+eq(doneLine(null), "Today's session is done. Nice work.", 'no data: the plain line');
+eq(pick({ step: { kind: 'done' }, hour: 14, mealsToday: 0, week: { done: 2, goal: 4, next: 'Friday' } }).done, "Today's session is saved. That's 2 of 4 this week. Friday is your next planned session.", 'pick passes the week through');
+console.log(`todaycard week line: ok (${n})`);

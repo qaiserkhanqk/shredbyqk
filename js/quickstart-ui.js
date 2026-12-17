@@ -83,6 +83,7 @@ export function init(c) {
       if (k === 'calm') return ctx.startCalm();
       if (k === 'walk') return ctx.tab('train');
       if (k === 'setup') return ctx.openSetup();
+      if (k === 'keep') return ctx.keepPlan?.();
     }
   };
   const ob2 = $('#ob2'), ttl = $('#obFocusTitle');
@@ -93,7 +94,7 @@ export function init(c) {
 /** Home's quick-start card. Shown to people who started with the quick start, until they set up a full plan. */
 export function render() {
   const el = $('#qkToday'); if (!el || !ctx) return;
-  const S = ctx.S(), show = !!S.profile?.quickStart && !S.profile?.fullSetup;
+  const S = ctx.S(), show = !!S.profile?.quickStart && !S.profile?.fullSetup && (ctx.leadsHome ? ctx.leadsHome() : true);
   el.hidden = !show; if (!show) return;
   const cur = current(), c = QS.card(cur, { hold: ctx.hold(), session: cur?.intent === 'strength' ? ctx.session() : null });
   const minBtns = c.change ? `<div class="chips-scroll" role="group" aria-label="Change today's time">${QS.MINUTES.map(m => `<button type="button" class="chip ${cur?.mins === m ? 'on' : ''}" data-qk-min="${m}" aria-pressed="${cur?.mins === m}">${m} min</button>`).join('')}</div>` : '';
@@ -105,5 +106,6 @@ export function render() {
     <div class="row" style="gap:8px;flex-wrap:wrap">${startLbl ? `<button type="button" class="cta" data-qk-act="${c.start}">${startLbl}</button>` : ''}
     ${c.alt ? `<button type="button" class="chip" data-qk-intent="${c.alt}">${cur?.mins || 10}-minute walk or stretch</button>` : ''}
     ${c.undo ? '<button type="button" class="linkbtn" data-qk-undo>Undo</button>' : ''}
+    ${ctx.tempPlan?.() ? '<button type="button" class="linkbtn" data-qk-act="keep">Keep this as my weekly plan</button>' : ''}
     <button type="button" class="linkbtn" data-qk-act="setup">Set up my full plan</button></div>`;
 }

@@ -207,10 +207,11 @@ import * as journey from './journey.js';
 import * as laterq from './laterq.js';
 import * as ASK from './askbudget.js';
 import * as HEAR from './hear.js';
-import { daysFrom as QS_days } from './quickstart.js';
+import { daysFrom as QS_days, tempStrength, expireTemp, acceptTemp } from './quickstart.js';
 import * as WX from './weather.js';
 import * as QSUI from './quickstart-ui.js';
 import * as todayCard from './todaycard.js';
+import * as HP from './homeplan.js';
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
 let longevityUI = null;
@@ -5856,13 +5857,25 @@ async function drawHomeCycle() {
 }
 $('#hcHide')?.addEventListener('click', () => { try { localStorage.getItem(HC_HIDE) === '1' ? localStorage.removeItem(HC_HIDE) : localStorage.setItem(HC_HIDE, '1'); } catch { /* blocked */ } drawHomeCycle(); });
 $('#hcAct')?.addEventListener('click', async () => { const a = $('#hcAct').dataset.act; if (await cycleMod().then(m => m.homeAct(a)).catch(() => false)) drawHomeCycle(); });
+// Which card leads Home, from the data (not from what is drawn: the quick-start card can draw after this one).
+const homeLead = () => HP.primaryCard({ qkShown: !!S.profile?.quickStart && !S.profile?.fullSetup, kind: lastStep?.kind });
 function renderTodayCard() {
   const box = $('#todayCard'); if (!box || !lastStep) return;
   const f = (() => { try { return foodLeftToday(); } catch { return null; } })();
   const tdk = dayKey(Date.now()), trainedToday = S.sessions.some(x => !x.demo && dayKey(x.at) === tdk) || (S.checkins || []).some(x => dayKey(x.at) === tdk);
-  const c = todayCard.pick({ step: lastStep, trainedToday, hour: new Date().getHours(), feelAnswered: !!todayCheck(), weighDue: !!$('#homeWeigh #hwKg'), mealsToday: f?.count || 0,
+  // What counted and what remains (brief, onboarding): only for an accepted weekly plan, never a quick-start session.
+  const accepted = !!S.profile?.planAcceptedAt && !S.program?.temp && +S.profile?.weeklyGoal > 0;
+  const nextPlanned = () => { const d = S.plan?.days || [], wd = new Date().getDay(); for (let i = 1; i <= 7; i++) { const k = (wd + i) % 7; if (d.includes(k)) return i === 1 ? 'Tomorrow' : new Date(Date.now() + i * 864e5).toLocaleDateString('en-GB', { weekday: 'long' }); } return null; };
+  const week = accepted ? { done: store.thisWeek(S), goal: +S.profile.weeklyGoal, next: nextPlanned() } : null;
+  const c = todayCard.pick({ week, step: lastStep, trainedToday, hour: new Date().getHours(), feelAnswered: !!todayCheck(), weighDue: !!$('#homeWeigh #hwKg'), mealsToday: f?.count || 0,
     name: lastStep.kind === 'workout' ? todayName() : '', minutes: lastStep.kind === 'workout' ? (it => (it ? warm.dayMinutes(it, warmCount(it)) : 0))(dayItems()) : 0 });
+  // One primary card (UX & retention brief P0 §2): the quick-start card leads for quick-start members, unless a hold,
+  // a workout in progress or rehab says what to do now (js/homeplan.js).
+  const qk = $('#qkToday'), lead = homeLead();
+  if (lead === 'qkToday') { box.hidden = true; $('#tcChange') && ($('#tcChange').hidden = true); return; }
+  if (qk) qk.hidden = true;
   box.hidden = false; $('#tcEyebrow').textContent = c.eyebrow; $('#tcLine').textContent = c.line;
+  const why = $('#tcWhy'); if (why) why.textContent = HP.reasonFor(c.act, lastStep.kind, { optional: /^optional/i.test(lastStep.eyebrow || ''), sub: lastStep.kind === 'hold' ? lastStep.sub || '' : '' });
   const td = $('#tcDone'); if (td) { td.hidden = !c.done; td.textContent = c.done ? `✓ ${c.done}` : ''; } // completion stays visible (brief §3)
   // The Start button (Start, Continue, or Calm now on a rest day) shows only when the card says so and renderNext
   // armed it (data-on); this runs more than once a render, so it never reads the button's own hidden state.
@@ -6726,6 +6739,7 @@ $('#obDays').onclick = e => { const b = e.target.closest('[data-day]'); if (!b |
 // Applies the accepted preview to the live state, once (SD.commit says whether this acceptance is new).
 function applyObPreview() {
   const pv = obPreview || {}; S.profile.planAcceptedAt = Date.now();
+  if (S.program?.temp) expireTemp(S, { today: todayKey(), remember: false }); // the full set-up replaces a quick-start session
   if (obArea === 'performance' && obAth) {
     S.athlete = { sport: obAth.sport, role: obAth.role, ...(obAth.level ? { level: obAth.level } : {}), phase: obAth.phase || 'pre', season: { start: Date.now(), matchDays: [] } };
     S.combine = { ...(S.combine || {}), sport: obAth.sport, role: obAth.role };
@@ -6743,6 +6757,11 @@ function applyObPreview() {
 }
 $('#obDone').onclick = () => {
   // Commit once (js/signup-draft.js): a double tap, restart or retried save keeps one plan; a live workout is never replaced.
+  // Validate every field (the optional email too) BEFORE anything is committed (UX & retention brief, onboarding,
+  // 17 Dec 2026). Before, the plan was applied and marked accepted first, and only then was a mistyped email caught.
+  const em = $('#welcomeEmail').value.trim();
+  if (!journey.emailOk(em)) { if ($('#obExtras')) $('#obExtras').open = true; $('#welcomeErr').hidden = false; $('#welcomeErr').textContent = 'That email doesn\'t look right. Check it, or leave it empty for now.'; return; }
+  $('#welcomeErr').hidden = true;
   obDraft ||= SD.blankDraft(obOwner());
   const live = !!(S.live || S.session?.live || S.workout?.live);
   const res = SD.commit(obDraft, { rev: obPreview?.rev ?? obDraft.rev, programId: obPreview?.id || (obPreview?.hybrid ? 'hybrid' : null) }, { owner: obDraft.owner, liveWorkout: live });
@@ -6751,8 +6770,6 @@ $('#obDone').onclick = () => {
   if (res.ok && !res.already) applyObPreview();
   if (res.ok) { obDraft = res.draft; saveObDraft(); }
   S.profile.startedAt ||= Date.now(); // the day they joined, whichever questions they skipped (first-day guide, learning and the lifelong record start from it)
-  const em = $('#welcomeEmail').value.trim();
-  if (!journey.emailOk(em)) { if ($('#obExtras')) $('#obExtras').open = true; $('#welcomeErr').hidden = false; $('#welcomeErr').textContent = 'That email doesn\'t look right. Check it, or leave it empty for now.'; return; }
   if (em) { S.profile.email = em.toLowerCase(); persist(); } // kept on this phone; used to sign in once accounts are on
   finishWelcome();
 };
@@ -6789,16 +6806,21 @@ function resumeObDraft(d) {
   if (d0 && d0.screen && !d0.accepted) { $('#obResume').hidden = false; $('#obResume').onclick = () => resumeObDraft(d0); }
 }
 // Quick start (js/quickstart-ui.js): the first screen's "What would you like help with today?".
+// A quick-start session that was never kept as a plan ends on reopening with Remember off, or the next day.
+try { if (expireTemp(S, { today: todayKey(), remember: S.prefs?.remember === true, live: !!(S.live || S.session?.live || S.workout?.live) })) persist(); } catch (e) { console.warn('temp plan', e); }
 QSUI.init({
   S: () => S, persist: () => persist(), renderToday: () => renderToday(), tab: t => tab(t), toast: t => toast(t),
+  leadsHome: () => homeLead() === 'qkToday', // one primary card on Home (js/homeplan.js)
+  tempPlan: () => !!S.program?.temp,
+  keepPlan: () => { if (acceptTemp(S)) { persist(); toast('Saved as your weekly plan. You can change it in Training.'); renderToday(); } },
   closeWelcome: () => { $('#welcome').hidden = true; bindPlan(); renderPrograms(); tab('today'); },
   // Strength with no programme yet: a no-equipment session today (asks nothing about kit; the full set-up refines it).
   setupStrength: () => {
+    // A temporary session for today, not a plan (UX & retention brief, onboarding): js/quickstart.js tempStrength.
     if (S.program) return;
     const id = homeProgramFor('none', 'muscle') || 'anywhereBurn', p = programById(id); if (!p) return;
     const nd = freq.canAdapt(p) ? 3 : p.days;
-    S.program = { id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(freq.canAdapt(p) ? { days: nd } : {}) };
-    S.plan ||= {}; S.plan.days = QS_days(new Date().getDay(), nd); S.profile.weeklyGoal = nd;
+    tempStrength(S, { id, nd: freq.canAdapt(p) ? nd : 0, today: todayKey(), days: QS_days(new Date().getDay(), nd) });
   },
   session: () => { const it = dayItems(); if (!it) return null; const m = Math.max(...sessionCap.sessionsOf(it).map(x => warm.dayMinutes(x, warmCount(x), LIB))); return { name: todayName(), minutes: m }; },
   // Read the hold itself, not whichever card Home picked (13 Dec 2026 review: a rehab card hid the hold from quick start).

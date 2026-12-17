@@ -32,11 +32,11 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await setS(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.startedAt = Date.now(); S.prefs.guided = false; S.prefs.guideStep = 0; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(800);
   // The daily name of Allah sits first on Home (QK, 2026-12-11), so the tour is the first card after it.
-  const firstCard = await p.evaluate(() => { const c = [...document.querySelectorAll('#today > *')].filter(e => e.offsetHeight > 0 && !e.classList.contains('hero') && e.id !== 'faithCard' && e.id !== 'qkHelp' && e.id !== 'scoreCard')[0]; // "Get help now" sits above the tour (first-launch quick start)
+  const firstCard = await p.evaluate(() => { const c = [...document.querySelectorAll('#today > *')].filter(e => e.offsetHeight > 0 && !e.classList.contains('hero') && e.id !== 'faithCard' && e.id !== 'qkHelp' && e.id !== 'scoreCard' && e.id !== 'todayCard' && e.id !== 'qkToday' && e.id !== 'tcChange')[0]; /* 17 Dec 2026 (UX & retention brief P0 §2): the tour sits right under the one next action, never above it */ // "Get help now" sits above the tour (first-launch quick start)
     // 15 Dec 2026 (Home, daily wins and leaderboard brief §2): the always-visible score card now sits straight under the
     // greeting too, so the tour is the first card after the daily name, Get help now and the score card.
     return c?.querySelector('.guide-card, #guideCard')?.id || c?.id; });
-  check('#26 Muhammad\'s tour card is right under the greeting (after the daily name of Allah and the score card)', firstCard === 'guideCard', firstCard);
+  check('#26 Muhammad\'s tour card is the first card after the one next action (changed 17 Dec 2026)', firstCard === 'guideCard', firstCard);
   check('#26 …and above the scores and the workout line', await p.evaluate(() => { const g = document.querySelector('#guideCard'), w = document.querySelector('#homeWorkout'); return !!g && !!(g.compareDocumentPosition(w) & Node.DOCUMENT_POSITION_FOLLOWING); }));
   await tap('#guideCard [data-guide=skip]');
   check('#26 …Skip removes it', !(await p.$('#guideCard')));

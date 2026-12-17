@@ -79,7 +79,7 @@ eq(remember(Array.from({ length: 100 }, (_, i) => 'x' + i), ['y']).length, 60, '
 // --- Home summary
 const wk = weekOf(NOW).id, mo = legacyMonthOf(NOW).id;
 let sum = homeSummary({ S: {}, scores: { health: { score: null } }, now: NOW });
-eq(sum.ring.state, 'starting'); eq(sum.ring.title, 'Your score is taking shape'); ok(/How do you feel/.test(sum.ring.start), 'first step is the easiest one');
+eq(sum.ring.state, 'starting'); eq(sum.ring.title, 'Building your baseline'); /* wording from the UX & retention brief P0 §2, 16 Dec 2026 */ ok(/How do you feel/.test(sum.ring.start), 'first step is the easiest one');
 eq(sum.standings.private, true, 'no coach: private, points only'); eq(standingsText(sum.standings).month, 'Private · points only');
 // 16 Dec 2026: a rank shows only after an explicit choice to take part (UX & retention brief, competition integrity 3).
 sum = homeSummary({ S: { profile: { compConsent: 'named' }, board: { week: { period: wk, rank: 18, players: 240, at: NOW - H }, month: { period: mo, rank: 24, at: NOW - 8 * H } } }, scores: { health: { score: 82, band: { id: 'good' } }, nutrition: { score: 80 }, workout: { score: 70 }, recovery: { score: null }, activity: { score: 90 } }, week: { score: 68 }, now: NOW, connected: true });
