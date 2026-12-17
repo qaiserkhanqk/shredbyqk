@@ -139,13 +139,13 @@ const loadSurah = async s => (await brainMod()).loadSurah(s), quranIndex = async
 import { WEIGHTED, lastLoad, weekSummary } from './share.js';
 import { initVitals, renderVitals, morningHrv, hrvDueThisMorning } from './vitals.js';
 import { initFitAge, renderFitAge } from './fitage-ui.js';
-import { initBoard, renderBoard, renderBoardCard, setRange as setBoardRange } from './board-ui.js';
+import { initBoard, renderBoard, renderBoardCard, setRange as setBoardRange, resetBoard, leaveBoardScreen } from './board-ui.js';
 import { dayWins, winsLine, toCelebrate, remember as rememberWins } from './wins.js';
 import { homeSummary } from './homecard.js';
 import * as ACTS from './acts.js';
 import { winsHistoryHTML, handleWinsEvent } from './winstory-ui.js';
 import { applyRewards, freezeTarget } from './scoresync.js';
-import { track as trackUse, homeVisit, milestone, setSharing } from './usage.js';
+import { track as trackUse, homeVisit, milestone, setSharing, accountChanged as usageAccount } from './usage.js';
 import { mountFeedback } from './feedback-ui.js';
 import { initHabits } from './habits-ui.js';
 import { initUxFold } from './ux-fold.js'; // clean-and-easy pass: Home shows less, the rest under "More for today"
@@ -454,6 +454,7 @@ function tab(id) {
   id = HH.canonicalTab(id); if (!document.getElementById(id)) id = 'today'; // an old or unknown link never leaves a blank screen
   const from = cameFrom; cameFrom = null;
   backnav.leave($('.screen.on')?.id);
+  if (id !== 'board') leaveBoardScreen(); // a board reply still loading may not render or save once the screen has gone (17 Dec 2026)
   if (id !== 'train') document.body.classList.remove('ex-open');
   if (id !== 'today') $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); // Home's tour spotlight only on Home
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
@@ -1071,7 +1072,7 @@ function renderHomeScore() {
     onHistory: e => handleWinsEvent(e, { S: () => S, persist, rerender: renderHomeScore, toast, tz: tzNow, uid: S.ownerUid || 'local' }),
     onAction: id => { if (id === 'plan-walk') planNextWalk(); },
     onToggle: open => { (S.prefs ||= {}).scoreOpen = open; if (open) safe('count', () => trackUse(S, 'score_open')); persist(); renderHomeScore(); },
-    onPref: (k, v) => { if (k === 'shareUsage') setSharing(S, v); else (S.prefs ||= {})[k] = v; persist(); renderHomeScore(); },
+    onPref: (k, v) => { if (k === 'shareUsage') setSharing(S, v, Date.now(), { uid: cloud?.uid || null }); else (S.prefs ||= {})[k] = v; persist(); renderHomeScore(); },
   });
   // "Was this useful?" only after a real win today and once the member has opened their wins (a meaningful moment,
   // not on the collapsed card, which must stay short), at most once every 14 days (brief §8).
@@ -3543,12 +3544,13 @@ if (!cloud) { demoInbox(); document.addEventListener('visibilitychange', () => {
 if (cloud) {
   $('#clSend').onclick = async () => { const e = $('#clEmail').value.trim(); if (!e) return; try { await cloud.sendCode(e); $('#clStep2').hidden = false; toast('Code sent. Check your email.'); } catch (err) { toast(err.message); } };
   $('#clVerify').onclick = async () => { try { await cloud.verify($('#clEmail').value, $('#clCode').value);
-    if (owner.claim(S, cloud.uid, { vault: await cycleVault() }) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
+    resetBoard('account'); if (owner.claim(S, cloud.uid, { vault: await cycleVault() }) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
   $('#clJoin').onclick = async () => {
-    try { const name = await cloud.joinCoach($('#clInvite').value.trim()); if (!name) throw new Error('No coach with that code'); (S.cloud ||= {}).coach = name; if (S.rehab?.active?.share?.on) setShare(S.rehab.active, false); persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
+    try { const name = await cloud.joinCoach($('#clInvite').value.trim()); if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) setShare(S.rehab.active, false); persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
   };
-  $('#clOut').onclick = () => { cloud.signOut(); S.cloud = {}; persist(); renderCoachLink(); };
+  // Signing out forgets the board standing and ends usage sharing for that account (17 Dec 2026, brief §1B).
+  $('#clOut').onclick = () => { resetBoard('logout'); cloud.signOut(); S.cloud = {}; usageAccount(S, null); persist(); renderCoachLink(); };
   // Delete the server account and everything stored with it (Apple 5.1.1(v)). Data on this phone stays; Settings > Delete all my data removes that.
   $('#clDelete').onclick = async () => {
     if (!confirm('Delete your coach account? This deletes your account and everything stored with it on the coach server: training, food, check-ins, chats, scores and shared rehab records. It cannot be undone. Data on this phone is not deleted.')) return;

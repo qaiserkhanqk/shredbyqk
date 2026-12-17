@@ -1,16 +1,20 @@
 // Usage counts and "Was this useful?" (js/usage.js, brief §8). Run: TZ=Asia/Dubai node tests/usage.test.mjs
 import assert from 'node:assert/strict';
-import { track, uploadRows, markUploaded, canAsk, answer, summary, consented, KEEP_DAYS } from '../js/usage.js';
+import { track, uploadRows, markUploaded, canAsk, answer, summary, consented, KEEP_DAYS, setSharing } from '../js/usage.js';
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const at = (k, h = 10) => new Date(`${k}T${String(h).padStart(2, '0')}:00:00+04:00`).getTime();
 let S = { profile: { startedAt: at('2026-11-01') }, prefs: {} };
 ok(track(S, 'home_open', { now: at('2026-12-14') }) === 1 && track(S, 'home_open', { now: at('2026-12-14', 11) }) === 2, 'counts per day');
 ok(track(S, 'weight_kg', { now: at('2026-12-14') }) === 0 && !S.measure.days['2026-12-14'].weight_kg, 'only whitelisted kinds (no health values)');
 ok(!consented(S) && uploadRows(S, { uid: 'u', now: at('2026-12-15') }).length === 0, 'nothing leaves the phone without consent');
-S.prefs.shareUsage = true;
+// 17 Dec 2026 (brief §1B): changed deliberately. Sharing is turned on through setSharing at a moment, for an account,
+// and only counts made after that moment are uploaded: the two Home opens at 10:00 and 11:00 above stay on the phone.
+// The id now carries the consent period (epoch) so a second phone never overwrites this one.
+setSharing(S, true, at('2026-12-14', 12), { uid: 'u' });
+track(S, 'home_open', { now: at('2026-12-14', 13) }); track(S, 'home_open', { now: at('2026-12-14', 14) });
 let rows = uploadRows(S, { uid: 'u', now: at('2026-12-14', 20) }); ok(rows.length === 0, 'today is still counting');
 rows = uploadRows(S, { uid: 'u', now: at('2026-12-15') });
-ok(rows.length === 1 && rows[0].id === 'u:2026-12-14:home_open' && rows[0].count === 2, 'closed day, stable id');
+ok(rows.length === 1 && rows[0].id === `u:${S.measure.share.epoch}:2026-12-14:home_open` && rows[0].count === 2 && S.measure.days['2026-12-14'].home_open === 4, 'closed day, stable id, only after consent');
 markUploaded(S, rows); ok(uploadRows(S, { uid: 'u', now: at('2026-12-15') }).length === 0, 'sent once');
 /* 17 Dec 2026: 22:00 Dubai (was 23:00, which is already the 15th in Karachi; same intent: late on the 14th) */ track(S, 'home_open', { now: at('2026-12-14', 22) }); ok(uploadRows(S, { uid: 'u', now: at('2026-12-15') })[0].count === 3, 'a late count re-sends the same id with the new total (upsert, no double count)');
 track(S, 'home_open', { now: at('2026-12-15') }); track(S, 'home_open', { now: at('2027-03-01') });
