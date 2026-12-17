@@ -125,6 +125,8 @@ const R = {
     { unchecked: true, q: 'Could you not take 4 steps straight after the injury, or is it tender on the back edge or tip of either ankle bone (the lower 6 cm)?', level: 'urgent', why: 'This can be a fracture and needs an X-ray (Ottawa ankle rules).' },
     { unchecked: true, q: 'After an injury, is it tender on the bony bump on the outside middle of the foot, or on the bone at the inside top of the foot?', level: 'urgent', why: 'This can be a fracture in the middle of the foot and needs an X-ray (Ottawa foot rules).' },
     { unchecked: true, q: 'Did you feel or hear a snap at the back of the ankle, like being kicked?', level: 'emergency', why: 'This can be an Achilles tendon rupture, which needs medical care within days.' },
+    // High ankle (syndesmosis) sprain: slower return, sometimes surgery (Salameh 2022: about 39 days back without surgery, 71 with).
+    { q: 'Is the pain mainly above the ankle, worse when the foot turns outwards or when you squeeze the two shin bones together halfway up?', level: 'assess', alwaysAsk: true, why: 'This can be a high ankle sprain, which takes longer and sometimes needs a specialist. Get it checked before this programme.' },
     GOUT,
     DVT,
   ],
@@ -778,7 +780,7 @@ export const CONDITIONS = [
       P('Strength', 6, 'Quad strength; squats to about 70° knee bend.', [['legPress', '3×10 to 70°'], ['stepUp', '3×10'], ['gluteBridge', '3×12'], ['singleLegBalance', '3×30 s']], [pain(2), test('kneeFlexion', '>=', 125, 'Knee bends 125°+')]),
       P('Power and return to sport', 6, 'Full-range strength, then running and jumping.', [['gobletSquat', '3×10'], ['lunge', '3×10'], ['singleLegRdl', '3×8'], ['hopDrill', '3×20 s']], [pain(1), str('hopSingle', 90, 'Single hop 90%+ of your other leg (tape-measured)'), psfs(9)]),
     ] },
-  { id: 'meniscus', name: 'Meniscus tear (degenerative)', area: 'Knee', flags: R.knee, painLimit: 3, tests: ['kneeFlexion', 'kneeExtension'], minSessions: 2,
+  { id: 'meniscus', name: 'Meniscus tear (degenerative)', area: 'Knee', flags: [{ q: 'Did the tear start with a clear injury, such as a twist in sport or a fall, rather than coming on gradually?', level: 'assess', alwaysAsk: true, why: 'A tear from an injury is sometimes best repaired early (ESSKA meniscus consensus 2019). See a knee specialist before this programme, which is for wear-related tears.' }, ...R.knee], painLimit: 3, tests: ['kneeFlexion', 'kneeExtension'], minSessions: 2,
     about: 'Wear-related meniscus tears are very common in adults over 40, often painless. Exercise is usually the first approach.',
     evidence: 'Exercise therapy matched arthroscopic partial meniscectomy for degenerative tears in middle-aged adults at 2 years (Kise et al., BMJ 2016). ESCAPE trial (321 adults): 16 exercise sessions over 8 weeks did no worse than keyhole surgery at 2 and 5 years; 29% later had surgery. A knee that LOCKS needs assessment.',
     phases: [
@@ -796,7 +798,7 @@ export const CONDITIONS = [
       P('Graded return to running', 4, 'Flat walk-run, adding 10% a week; consider 5–10% more steps per minute.', [['runEasy', 'walk-run, flat'], ['singleLegRdl', '3×8'], ['hopDrill', '3×20 s']],
         [pain(1), ask('run30', 'A 30-minute easy run with no outer-knee pain, done twice'), psfs(9)]),
     ] },
-  { id: 'mcl', name: 'Inner knee ligament sprain (MCL)', area: 'Knee', flags: R.knee, painLimit: 3, needsDiagnosis: true, tests: ['kneeFlexion', 'kneeExtension'],
+  { id: 'mcl', name: 'Inner knee ligament sprain (MCL)', area: 'Knee', flags: [{ q: 'Were you told it is a complete (grade 3) tear or that another knee ligament is torn too, or does the inner side of the knee feel loose or open up?', level: 'assess', alwaysAsk: true, why: 'A complete or combined tear needs a specialist plan: side-to-side movement comes back much later (no agility before about 6 weeks). This programme is for grade 1 and 2 sprains.' }, ...R.knee], painLimit: 3, needsDiagnosis: true, tests: ['kneeFlexion', 'kneeExtension'],
     about: 'A sprain of the ligament on the inner side of the knee, usually from a blow to the outside of the knee or a twist. Milder sprains are managed with early protected movement and progressive strength. A complete tear or a combined injury needs specialist review.',
     evidence: 'Grade I–II sprains: early protected movement and progressive strength without surgery; return to sport is roughly 1–4 weeks for grade I and 3–8 weeks for grade II. Criteria matter more than time.',
     phases: [
@@ -857,9 +859,9 @@ export const CONDITIONS = [
     phases: [
       P('Protect and move', 1, 'Walk as able, reduce swelling, regain movement.', [['ankleAlphabet', '2× daily'], ['calfStretch', '3×30 s'], ['calfRaise', '3×15 two legs'], ['walk', 'as able']],
         [pain(3), sym('ankleDorsiflexion', 85, 'Ankle bend 85%+ of the other side (phone on shin, or knee-to-wall with a tape)', { sensorOnly: true, alt: 'kneeToWall' })]),
-      P('Balance and strength', 2, 'Single-leg balance and calf strength.', [['singleLegBalance', '3×30 s, then eyes closed'], ['singleCalf', '3×12'], ['bandedWalk', '3×10 each way'], ['stepUp', '3×10'], ['sideHopDrill', '3×15 s, two feet first']],
-        [pain(2), count('slBalanceEC', 30, 'Single-leg balance with eyes closed for 30 seconds, on each leg', { both: true }), str('sideHop', 90, 'Side hops in 30 seconds: 90%+ of your other leg')]),
-      P('Hops and return to sport', 2, 'Hopping, cutting and sport drills.', [['hopDrill', '3×20 s'], ['figure8HopDrill', '3 rounds each leg'], ['lunge', '3×10'], ['jumpSquat', '3×6']],
+      P('Balance and strength', 2, 'Single-leg balance and calf strength.', [['singleLegBalance', '3×30 s, then eyes closed'], ['singleCalf', '3×12'], ['bandedWalk', '3×10 each way'], ['stepUp', '3×10'], ['starReachDrill', '3 rounds each leg']],
+        [pain(2), count('slBalanceEC', 30, 'Single-leg balance with eyes closed for 30 seconds, on each leg', { both: true })]),
+      P('Hops and return to sport', 2, 'Hopping, cutting and sport drills.', [['sideHopDrill', '3×15 s, two feet first'], ['hopDrill', '3×20 s'], ['figure8HopDrill', '3 rounds each leg'], ['lunge', '3×10'], ['jumpSquat', '3×6']],
         [pain(1), str('hopSingle', 90, 'Single hop 90%+ of your other leg (tape-measured)'), str('sideHop', 90, 'Side hops in 30 seconds: 90%+ of your other leg'), str('figure8Hop', 90, 'Figure-of-8 hop time 90%+ of your other leg')]),
     ] },
   { id: 'cai', name: 'Ankle that keeps giving way (chronic ankle instability)', area: 'Ankle & foot', painLimit: 3, tests: ['ankleDorsiflexion'],
@@ -1256,7 +1258,7 @@ const gate = (ids, g) => Object.fromEntries(ids.map(id => [id, g]));
 export const TEST_GATES = {
   acl: { ...gate(HOPS, { minPhase: 2, minWeeks: 12 }), landingFPPA: { minPhase: 2, minWeeks: 12 } },
   pcl: { ...gate(HOPS, { minPhase: 2, minWeeks: 16 }), kneeFlexion: { minPhase: 1, minWeeks: 6 } },
-  postMeniscusRepair: { ...gate(HOPS, { minWeeks: 16 }), kneeFlexion: { minWeeks: 6 } },
+  postMeniscusRepair: { ...gate(HOPS, { minWeeks: 20 }), kneeFlexion: { minWeeks: 6 } }, // HSS meniscus repair protocol: hop tests in phase 4, week 21+ (2026-12-17)
   postTKR: gate(['chairStand30', 'slSitToStand', 'stepDown30', ...HOPS], { minWeeks: 6 }),
   postTHR: gate(['chairStand30', 'slSitToStand', 'stepDown30', ...HOPS], { minWeeks: 6 }),
   postCuffRepair: { shoulderFlexion: { minWeeks: 6 }, shoulderAbduction: { minWeeks: 6 }, armHold: { minWeeks: 12 } },
@@ -1266,7 +1268,8 @@ export const TEST_GATES = {
   calfStrain: { calfRaiseEndurance: { minPhase: 1 }, calfRaiseCount: { minPhase: 1 } },
   achilles: gate(HOPS, { minPhase: 2 }),
   achillesInsertional: gate(HOPS, { minPhase: 2 }),
-  ankleSprain: gate(HOPS, { minPhase: 1 }),
+  ankleSprain: gate(HOPS, { minPhase: 2 }), // JOSPT 2021 / PAASS: hop tests in the last phase only (2026-12-17)
+  mcl: gate(HOPS, { minPhase: 2, minWeeks: 3 }), // grade I-II return roughly 1-4 / 3-8 weeks; no hop test before 3 weeks [J]
 };
 /**
  * Can this check be offered now? { ok, why?, cap? }. cap = the surgeon's knee-bend limit in degrees, shown as "stop at".

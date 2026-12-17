@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scan report rules: review form</title>
+<meta name="claude:search" content="A review and sign-off form for a rehab app's scan-report tick-list. Each of 13 rows shows what the app does when a client ticks it, the guideline sources behind it and which numbers are judgement, with Agree or Change and a notes box. Ends with sign-off fields for the owner and a physiotherapist.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#101420,#e8ecf8);--mut:light-dark(#4a5268,#9aa3bd);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dcf2,#262f4d);--blue:#1240e0;--warn:light-dark(#a3260f,#ff8a70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.1;margin:0}
+.strip{background:var(--blue);color:#fff;padding:28px 16px 24px}
+.strip h1{font-size:clamp(30px,5vw,46px);max-width:1240px;margin:0 auto}
+.strip p{max-width:1240px;margin:10px auto 0;font-size:17px;opacity:.92}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 60px}
+.top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:8px 0 24px}
+.box{background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:14px}
+.box b.big{display:block;font:600 34px/1 'Space Grotesk',sans-serif;color:var(--blue)}
+:root[data-theme=dark] .box b.big{color:#7d9bff}
+.row{border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 14px}
+.row h3{font-size:21px}
+.tick{color:var(--mut);font-size:14px;margin:4px 0 10px}
+dl{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:6px 14px;margin:0}
+dt{font-weight:600;font-size:14px}dd{margin:0}
+@media(max-width:600px){dl{grid-template-columns:minmax(0,1fr)}dd{margin-bottom:6px}}
+.j{display:inline-block;font-size:12px;font-weight:600;border:1px solid var(--warn);color:var(--warn);border-radius:4px;padding:0 4px;margin-left:4px}
+.src{font-size:14px;color:var(--mut);margin-top:10px}
+.conf{font-size:14px;margin-top:4px}
+.decide{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.decide label{display:flex;gap:6px;align-items:center;min-height:44px;font-weight:600}
+input,textarea,select{font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+input[type=radio],input[type=checkbox]{width:20px;height:20px}
+textarea{width:100%;min-height:60px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding:8px 0;margin-bottom:12px}.scroll a{flex:none;color:var(--blue);font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:20px;padding:6px 12px}
+:root[data-theme=dark] .scroll a{color:#9fb4ff}
+.fix li{margin-bottom:6px}
+h2{font-size:28px;margin:34px 0 10px}
+.sign{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.sign label{display:grid;gap:4px;font-weight:600;font-size:14px}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:0;background:var(--blue);color:#fff;cursor:pointer}
+.note{font-size:14px;color:var(--mut)}
+</style></head><body>
+<div class="strip"><h1>Scan report rules: 13 rows to check and sign</h1>
+<p>When a client ticks what their scan report or doctor said, the app holds the programme back to match. Nothing goes live until QK and the physio agree each row below and sign at the end.</p></div>
+<main>
+<div class="top">
+<div class="box"><b class="big">13</b>tick-list rows, each built from guidelines and consensus statements (JOSPT, NICE, ESSKA, Aspetar, IOC, BMJ, NHS, hospital protocols)</div>
+<div class="box"><b class="big">72 of 91</b>sources checked line by line by an independent reviewer. 3 were wrong (fixed below), 16 could not be opened (paywall)</div>
+<div class="box"><b class="big">Cautious only</b>Rules can hide exercises, hold the phase down, or stop the start and send to a doctor. They never move anyone on.</div>
+</div>
+<p><b>How it works:</b> if more than one row is ticked, the strictest answer wins on every point. A question left blank counts as the most protected answer (for example, weight-bearing not given counts as no weight). A report over 6 months old counts as no report. A clinician who marks the report as read can lift the holds marked "until cleared"; time limits and the doctor's own instructions stay. <span class="j">J</span> means a judgement number: no guideline gives one, so a cautious figure was chosen. These need your agreement most.</p>
+<nav class="scroll" id="nav"></nav>
+<div id="rows"></div>
+
+<h2 id="fixes">What the source check changed</h2>
+<ul class="fix">
+<li><b>ESSKA 2016 (degenerative meniscus):</b> 3 to 6 months of exercise first is a Grade B recommendation, not Grade A, and has no "non-locked" condition. The app says "at least 3 months", which matches.</li>
+<li><b>Teunis 2014 (rotator cuff findings):</b> cuff changes rise with age at a similar rate in people with and without pain. That is not "the same rate". It isn't used in the rules.</li>
+<li><b>NICE NG100 (inflammatory arthritis):</b> the urgent sign is a wait of 3 months or more between symptoms starting and seeing a doctor, not 3 months of symptoms. The app only uses NG100 to send people to their rheumatology team.</li>
+<li><b>Grindem 2016 (ACL return to sport):</b> "passing" meant scoring over 90% on all tests, questionnaires included. The 9-month gate is well supported; the 90% pass difference was borderline (p = 0.075).</li>
+<li><b>Numbers with no source</b> are now marked <span class="j">J</span>: the 6-week MCL pivoting limit and the pain-down-the-leg 6-week lifting limit. The Ottawa "4 steps" sign now cites Stiell 1992.</li>
+</ul>
+
+<h2 id="today">Problems found in today's programmes: fixed 17 Dec</h2>
+<ul class="fix">
+<li>Meniscus repair: hop tests now open at 20 weeks, not 16 (HSS: hop testing from week 21).</li>
+<li>MCL: new question at the start. A complete (grade 3) or combined tear, or a knee that feels loose on the inner side, goes to a specialist first. Hop tests wait for phase 3 and 3 weeks <span class="j">J</span>.</li>
+<li>Meniscus: new question at the start. A tear from an injury goes to a knee specialist first (ESSKA 2019); the programme stays for wear-related tears.</li>
+<li>Ankle sprain: side hops and hop tests moved to the last phase; a balance reach drill takes their place in phase 2. New high-ankle-sprain question sends those people for a check first.</li>
+<li>Ankle evidence note now cites the guideline itself (PMID 33789434).</li>
+</ul>
+
+<h2 id="sign">Sign off</h2>
+<p class="note">Your answers stay in this browser until you send them. When both of you have signed, tell Claude, and the rules are switched on in the app with your names and the date recorded.</p>
+<div class="sign">
+<label>QK: full name<input id="sQk" autocomplete="name"></label>
+<label>Physiotherapist: full name<input id="sPhysio"></label>
+<label>Physio registration (council and number)<input id="sReg"></label>
+<label>Date<input id="sDate" type="date"></label>
+</div>
+<p><label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="sAgree"> <span>We have read every row, marked Agree or Change, and agree that rows marked Agree can go live behind the scan-report feature.</span></label></p>
+<button type="button" id="copy">Copy my answers</button> <span class="note" id="copied"></span>
+<p class="note" style="margin-top:30px">Full research notes, with every citation and link: scan-rules-A-fractures.md, scan-rules-B-ligament-surgery.md, scan-rules-C-tendon-disc-oa.md and scan-rules-verification.md in the shared notes folder. The rules in code: js/rehab-scan-rules.js.</p>
+</main>
+<script>
+{
+const R = [
+ { id:'fractureHealing', t:'Broken bone, still healing', tick:'Asks: which bone (arm, leg, or spine/pelvis/hip/ribs/skull, or open wound / nerve damage).',
+   start:'Arm or leg: phase 1. Spine, pelvis, hip, ribs, skull, open fractures or nerve/vessel damage, or bone not given: do not start; doctor\'s plan first.',
+   block:'Arm: weight through the arm, arm strength, overhead. Leg: jumping and running. Until a clinician says the bone has joined.',
+   long:'Phase 1 until cleared, and never before 6 weeks <span class="j">J</span>. No impact on a leg bone before 12 weeks <span class="j">J</span>. NHS: typical healing 6 to 12 weeks.',
+   refer:'Pain, swelling or numbness getting worse in a cast; fingers or toes blue, pale or cold; the bone or metalwork feels like it has moved.',
+   src:'NHS broken arm/wrist and broken leg pages (opened). App rule: spinal fracture already goes to the osteoporosis programme.', conf:'High for the stop signs and "doctor clears it"; low for the 6- and 12-week floors (judgement).' },
+ { id:'fractureHealed', t:'Broken bone, now healed', tick:'Doctor discharged them.',
+   start:'Normal start. Phase moves on only by its own checks.', block:'Jumping and sprinting until at least 10 weeks after the break <span class="j">J</span>. Contact sport only when the doctor says so.',
+   long:'10-week floor <span class="j">J</span>, then the programme\'s own strength checks.', refer:'New pain on the old break that gets worse with load or lasts to the next day; a limp comes back <span class="j">J</span>.',
+   src:'NHS broken leg page ("Ask your doctor when you can return to contact sports").', conf:'Moderate.' },
+ { id:'stressFracture', t:'Stress fracture or bone stress', tick:'Asks: low-risk site (inner shin, outer shin bone, mid-foot, heel, rib, arm), high-risk site (hip/upper thigh, front of shin, navicular, base of 5th toe bone, kneecap, lower back) or not sure.',
+   start:'Low-risk: start. High-risk: urgent, sports doctor sets the plan first; deep groin pain when standing, see a doctor today. Not sure: do not start.',
+   block:'Low-risk: running and jumping until 5 pain-free days of everyday life and the physio clears it. Phase 3 waits for clearance <span class="j">J</span>.',
+   long:'Symptom-led. Pooled return to sport: inner shin about 44 days, femoral neck about 107, navicular about 127 (Hoenig 2023). The app does not promise these.',
+   refer:'Pain at rest or at night, or a limp. Periods stopped or irregular, or eating less than you burn: sports doctor before running again (no score, no label).',
+   src:'Warden 2021 JOSPT return-to-run; Hoenig 2022 Nat Rev Dis Primers; Hoenig 2023 BJSM meta-analysis; IOC REDs consensus 2023 (Mountjoy).', conf:'High for the high-risk list and the energy questions; moderate for the 5-day rule.' },
+ { id:'weightBearing', t:'Doctor said how much weight I can put through it', tick:'Asks: no weight, toe-touch, partial, as comfortable, full; arm or leg.',
+   start:'No weight, toe-touch or partial: phase 1. As comfortable or full: up to phase 2. Not given: counts as no weight <span class="j">J</span>.',
+   block:'Leg, no/toe-touch/partial: all standing work. As comfortable: running, jumping, deep knee loading. Full: jumping (full weight is not clearance to jump). Arm versions block push-ups, planks and lifting.',
+   long:'Exactly as the doctor said, until a clinician changes it. Never moves on by date alone <span class="j">J</span>.', refer:'Can\'t keep to the instruction, falls or nearly falls.',
+   src:'Thompson 2018 (patients and clinicians read weight-bearing terms differently); Kunz 2026 (partial weight is hard to keep).', conf:'High that blanks must be most protected; the exercise groupings are judgement.' },
+ { id:'ligamentPartial', t:'Ligament sprain or partial tear', tick:'Asks: grade 1, 2 or not sure; ankle, high ankle, inner knee, other.',
+   start:'Start. High ankle sprain: see a sports doctor or physio first (about 39 days back without surgery, 71 with: Salameh 2022).',
+   block:'Hops and cutting until phase 3 and its checks.', long:'Grade 2 or not sure: at least a week in phase 1 <span class="j">J</span>. Then criteria-led.',
+   refer:'The joint gives way, or you can\'t take 4 steps on it (Ottawa rules, Stiell 1992).', src:'JOSPT ankle sprain guideline 2021 (PMID 33789434); PAASS 2021; Vuurberg 2018 BJSM.', conf:'High for criteria-led return; low for the 1-week floor.' },
+ { id:'ligamentFull', t:'Ligament fully torn, no surgery', tick:'Asks: ACL, ankle (grade 3), MCL on its own, more than one ligament, other.',
+   start:'ACL, ankle, MCL alone: start. More than one ligament, or another ligament: do not start; specialist first (Edson 2006).',
+   block:'ACL: cutting, pivoting, jumping until a physio or surgeon clears it. Ankle: hops and cutting until phase 3. MCL: agility and pivoting for 6 weeks <span class="j">J</span>.',
+   long:'Ankle: phase 1 for 2 weeks (a brace or boot up to about 10 days is common: CAST, Lancet 2009) <span class="j">J</span>. MCL: phase 1 for 3 weeks, phase 3 not before 6 weeks <span class="j">J</span>.',
+   refer:'ACL: the knee gives way. Stop and see a knee specialist.', src:'Panther Symposium ACL consensus 2020; KANON trial 2013 (Frobell); CAST 2009; Edson 2006.', conf:'High for "giving way means refer"; low for the week figures.' },
+ { id:'surgery', t:'I had surgery', tick:'Asks: which operation and its date (no date counts from today).',
+   start:'Phase 1 until the surgeon or physio reads the report and clears it. Any other operation: surgeon\'s plan first, do not start.',
+   block:'ACL reconstruction: no running before 12 weeks; no sport, cutting or jump drills before 9 months. Meniscus repair: no deep squats or running for 12 weeks, no hopping before week 21. Meniscus trim: running and sport around 7 weeks <span class="j">J</span>. Rotator cuff repair: no arm strengthening or weight through the arm before 12 weeks. Ankle ligament repair: running and sport from 13 weeks.',
+   long:'Time floors as above, plus the programme\'s own strength checks (ACL: strength 90% of the other leg).',
+   refer:'Wound red, hot, weeping or opening; pain getting worse instead of better.',
+   src:'Aspetar ACL return-to-sport consensus 2023; Grindem 2016 BJSM; HSS meniscus repair protocol (rev. 2023); Lee 2019; ASSET 2016 (UK; AAOS 2025 allows earlier); Goru 2022; Kulwin 2021.', conf:'High for surgeon-first and the 9-month ACL gate; moderate for meniscus repair and cuff timings.' },
+ { id:'meniscus', t:'Meniscus or cartilage tear', tick:'Asks: wear-related or from an injury; does the knee straighten fully.',
+   start:'Locks or won\'t straighten: urgent, see a knee specialist. From an injury: see a knee specialist first (early repair is often better). Wear-related: start; exercise first for at least 3 months.',
+   block:'Hops and cutting until phase 3 <span class="j">J</span>.', long:'Exercise first for at least 3 months (ESSKA 2016, Grade B; Kise 2016 BMJ).', refer:'The knee locks.',
+   src:'ESSKA degenerative meniscus consensus 2016 (Beaufils); ESSKA traumatic meniscus consensus 2019 (Kopf); Kise 2016 BMJ; BMJ Rapid Recommendation 2017 (Siemieniuk).', conf:'High.' },
+ { id:'tendon', t:'Tendon problem', tick:'Asks: tendinopathy, partial tear, full tear.',
+   start:'Full tear: urgent, see a doctor (often the same day for the Achilles or knee tendons). Otherwise start.',
+   block:'Jumping and sprinting for 12 weeks <span class="j">J</span>. No strong stretching of the painful tendon. Partial tear: heavy and fast loading waits for a clinician <span class="j">J</span>.',
+   long:'Phase 1 for at least 2 weeks (tendinopathy) or 4 weeks (partial tear) <span class="j">J</span>.', refer:'Common signs only.',
+   src:'ICON 2019 tendinopathy consensus (BJSM); JOSPT Achilles guideline 2018; Silbernagel pain-monitoring model.', conf:'High for loading-based rehab; low for the week figures.' },
+ { id:'disc', t:'Disc bulge or slipped disc', tick:'Asks: pain down an arm or leg; does the report mention the spinal cord, myelopathy, cauda equina or severe narrowing.',
+   start:'Cord, myelopathy, cauda equina or severe narrowing in the report: urgent, doctor first. Otherwise start; disc findings alone don\'t stop exercise.',
+   block:'With arm or leg symptoms: heavy loaded bending and lifting for at least 6 weeks <span class="j">J</span>.',
+   long:'Bulges are common without pain (about 30% at age 20, 84% at 80) and most large ones shrink by themselves.',
+   refer:'No better after 6 weeks. Numbness around the bottom or genitals, or new bladder or bowel trouble: A&E now. Weakness getting worse, clumsy hands, unsteady walking.',
+   src:'Brinjikji 2015 AJNR; Chiu 2015 Clin Rehabil; NICE NG59; GIRFT cauda equina pathway 2023; AO Spine myelopathy guideline.', conf:'High.' },
+ { id:'arthritis', t:'Arthritis or "wear and tear"', tick:'Asks: osteoarthritis or inflammatory (rheumatoid and others).',
+   start:'Osteoarthritis: start; how bad the scan looks (even "bone on bone") does not change the start. Inflammatory: rheumatology team\'s plan first; the app has separate programmes once diagnosed.',
+   block:'Impact only in phase 3 <span class="j">J</span>.', long:'Exercise is the main approach.',
+   refer:'Hot, swollen joint or several swollen joints; locking or quick worsening; morning stiffness over 30 minutes.',
+   src:'NICE NG226 (2022); OARSI 2019; Culvenor 2019 BJSM; NICE NG100.', conf:'High.' },
+ { id:'noRunning', t:'Doctor said no running or sport for a set time', tick:'Asks: how many weeks (1 to 52; blank counts as 6).',
+   start:'Start.', block:'Running, jumping and pivoting for exactly that time. The app never shortens it. Phase 3 waits until it ends.',
+   long:'As the doctor said. After that, the programme\'s own checks (running: quad strength over 80% of the other leg; sport: 90% plus clinician sign-off).',
+   refer:'Common signs only.', src:'The doctor\'s instruction; Aspetar 2023, MGB and HSS return-to-run criteria.', conf:'High.' },
+ { id:'other', t:'Something else, or I don\'t understand my report', tick:'No questions.',
+   start:'Do not start. Ask a doctor or physio to explain the report, then add it again with what they said <span class="j">J</span>.', block:'Everything until then.', long:'Until it is explained.',
+   refer:'Common signs only.', src:'Judgement: an app can\'t safely guess at a report it doesn\'t understand.', conf:'Judgement.' },
+];
+const ALL = 'For every row, also: calf pain, swelling or warmth, chest pain or breathlessness (get help now); fever or a hot red area or scar; new numbness or weakness; night or rest pain getting worse; a new injury or fall.';
+const row = (r, i) => `<section class="row" id="r-${r.id}"><h3>${i + 1}. ${r.t}</h3><p class="tick">${r.tick}</p>
+ <dl><dt>Start</dt><dd>${r.start}</dd><dt>Not allowed</dt><dd>${r.block}</dd><dt>For how long</dt><dd>${r.long}</dd><dt>Stop and refer</dt><dd>${r.refer}</dd></dl>
+ <p class="src"><b>Sources:</b> ${r.src}</p><p class="conf"><b>Confidence:</b> ${r.conf}</p>
+ <div class="decide"><label><input type="radio" name="d-${r.id}" id="ok-${r.id}" value="agree"> Agree</label><label><input type="radio" name="d-${r.id}" id="ch-${r.id}" value="change"> Change</label>
+ <textarea id="n-${r.id}" aria-label="What to change in row ${i + 1}" placeholder="What to change, and why"></textarea></div></section>`;
+document.getElementById('rows').innerHTML = `<p class="note">${ALL}</p>` + R.map(row).join('');
+document.getElementById('nav').innerHTML = R.map((r, i) => `<a href="#r-${r.id}">${i + 1}. ${r.t}</a>`).join('') + '<a href="#fixes">Source fixes</a><a href="#sign">Sign off</a>';
+document.getElementById('copy').onclick = async () => {
+  const v = id => document.getElementById(id)?.value || '';
+  const lines = R.map((r, i) => `${i + 1}. ${r.t}: ${document.getElementById('ok-' + r.id).checked ? 'AGREE' : document.getElementById('ch-' + r.id).checked ? 'CHANGE' : 'not marked'}${v('n-' + r.id) ? ' — ' + v('n-' + r.id) : ''}`);
+  const txt = `Scan report rules review (scan-rules-draft-1)\n${lines.join('\n')}\nQK: ${v('sQk')}\nPhysio: ${v('sPhysio')} (${v('sReg')})\nDate: ${v('sDate')}\nAgreed: ${document.getElementById('sAgree').checked ? 'yes' : 'no'}`;
+  try { await navigator.clipboard.writeText(txt); document.getElementById('copied').textContent = 'Copied. Paste it to Claude.'; } catch { document.getElementById('copied').textContent = 'Copy was blocked: select and copy the page text instead.'; }
+};
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body></html>

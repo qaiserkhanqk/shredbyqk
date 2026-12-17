@@ -27,7 +27,8 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.setViewportSize({ width: 390, height: Math.max(844, h) }); await p.waitForTimeout(300); await p.screenshot({ path: path.join(OUT, name + '.png') });
     await p.setViewportSize({ width: 390, height: 844 }); console.log('saved', name); };
   // Longevity and Mind open from Health since 16 Dec 2026 (four tabs).
-  const go = async (p, t) => { if (t === 'longevity' || t === 'brain' || t === 'cycle') { /* 17 Dec 2026: Cycle opens from Health too (four tabs) */ await p.click('.tabs [data-tab=health]'); await p.click(`#health [data-hub=${t}]`); } else await p.click(`.tabs [data-tab=${t}]`); await p.waitForTimeout(500); await p.evaluate(() => window.scrollTo(0, 0)); };
+  // 17 Dec 2026 (five tabs restored, QK): Longevity and Mind are bottom tabs again; Cycle opens from its Home card.
+  const go = async (p, t) => { if (t === 'cycle') { await p.click('.tabs [data-tab=today]'); await p.evaluate(() => { const c = document.querySelector('#homeCycle'); if (c) c.hidden = false; }); await p.click('#homeCycle .hc-open'); } else await p.click(`.tabs [data-tab=${t}]`); await p.waitForTimeout(500); await p.evaluate(() => window.scrollTo(0, 0)); };
   try {
     if (!ONLY || ONLY === 'cycle') { // A woman who tracks her periods
       const { c, p } = await fresh();
