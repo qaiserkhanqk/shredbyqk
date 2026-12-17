@@ -5,7 +5,8 @@ const idOK = x => typeof x === 'string' && /^[\w.:~-]{1,128}$/.test(x);
 const dateOK = k => /^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isFinite(Date.parse(k)) && new Date(k).toISOString().slice(0,10) === k;
 const validTime = n => Number.isFinite(n) && n>0 && n<8640000000000000;
 const slotOK = x => x==='am' || x==='pm';
-const statuses = new Set(['scheduled','offered','accepted','rescheduled','cancelled','blocked','partial','confirmed-missed','completed','unknown','deleted']);
+// 17 Dec 2026: 'stopped' (a deliberate early finish), 'interrupted' and 'safety-stop' added, so js/evidence.js can tell them apart.
+const statuses = new Set(['scheduled','offered','accepted','rescheduled','cancelled','blocked','partial','confirmed-missed','completed','unknown','deleted','stopped','interrupted','safety-stop']);
 const eligible = new Set(['scheduled','accepted','offered','rescheduled']);
 const final = new Set(['confirmed-missed','completed']);
 export function workoutFacts(sets, now) {
@@ -32,6 +33,12 @@ export function opportunityFacts(changes,now) {
       || !statuses.has(x.status) || !Number.isSafeInteger(x.rev) || x.rev<1) continue;
     const {id,day,slot,status,at,rev}=x;
     const next={id,day,slot,status,at,rev,plannedAt:validTime(x.plannedAt)?x.plannedAt:null};
+    // Optional links (17 Dec 2026): the session it describes, its kind, a confirmed lighter version, and an approved
+    // replacement naming what it replaces. Kept only when well formed.
+    if (idOK(x.workoutId)) next.workoutId=x.workoutId;
+    if (typeof x.kind==='string' && /^[a-z-]{1,20}$/.test(x.kind)) next.kind=x.kind;
+    if (x.adjusted===true) next.adjusted=true;
+    if (idOK(x.replaces) && x.approved===true) { next.replaces=x.replaces; next.approved=true; }
     const old=out.get(id);
     if (!old || rev>old.rev) out.set(id,next);
     else if (rev===old.rev && JSON.stringify(next)!==JSON.stringify(old)) {
@@ -62,4 +69,19 @@ export function recordHistory(m,events,from,now,off) {
       m.evaluations.push({id,day,rev,status,forecastRev:prev.rev,recordedAt:now});
     }
   }
+}
+// Record how a session ended (17 Dec 2026, owner's brief §2): one revisioned change in S.opportunities, read back by
+// opportunityFacts (newest revision wins; a 'deleted' revision removes the session everywhere). The intended day and
+// slot come from the workout's own stamp (js/worklog.js workoutStamp), never from the clock at the time of writing.
+export function recordOutcome(S, w, status, now = Date.now(), extra = {}) {
+  const id = w?.opportunityId, day = w?.workoutDay, slot = w?.workoutSlot;
+  if (!S || !idOK(id) || !dateOK(day) || !slotOK(slot) || !statuses.has(status) || !validTime(now)) return null;
+  const list = (S.opportunities ||= []);
+  const rev = Math.max(0, ...list.filter(x => x?.id === id && Number.isSafeInteger(x.rev)).map(x => x.rev)) + 1;
+  const rec = { id, day, slot, status, at: now, rev, ...(idOK(w.workoutId) ? { workoutId: w.workoutId } : {}),
+    ...(extra.kind ? { kind: extra.kind } : {}), ...(extra.adjusted ? { adjusted: true } : {}),
+    ...(idOK(extra.replaces) && extra.approved === true ? { replaces: extra.replaces, approved: true } : {}) };
+  list.push(rec);
+  if (list.length > 400) list.splice(0, list.length - 400); // bounded on the phone
+  return rec;
 }

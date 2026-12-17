@@ -6,7 +6,7 @@
 // Wins are recomputed from the evidence every time, so an edited or deleted record retracts its win by itself, and a
 // re-import, reinstall or a second device can never create a second one (same id). Only TODAY's wins are ever
 // celebrated, and each id once: backfilled or imported days show in history, quietly.
-import { dayEvidence, activeDays, keyOf, addDays, validSet } from './evidence.js';
+import { dayEvidence, activeDays, keyOf, addDays, validSet, isDone, countsForPlan } from './evidence.js';
 import { newBests } from './bests.js';
 import { habitOf, walkWin } from './acts.js';
 
@@ -26,13 +26,14 @@ export function dayWins(S = {}, { now = Date.now(), key, uid = 'local', tz, exNa
   const ev = dayEvidence(S, key, { now, tz }), out = [];
   const add = (cat, title, why, extra = {}) => out.push({ id: `${uid}:${key}:${cat}`, day: key, cat, title, why, provenance: extra.provenance || [], selfReport: !!extra.selfReport, v: WINS_VERSION });
 
-  if (ev.training.rehab) add('rehab', 'You did today\'s rehab exercises', 'Your rehab check-in for today is logged. Extra repetitions don\'t add anything.', { provenance: ['rehab check-in'], selfReport: true });
-  if (ev.training.met && ev.training.source !== 'rehab') {
-    const planned = ev.training.planned === true;
-    add('training', planned ? 'You completed your planned session' : 'You trained today',
-      ev.training.selfReport ? 'You told the app you trained today.' : `${ev.training.sets} logged set${ev.training.sets === 1 ? '' : 's'} today.`,
-      { provenance: [ev.training.source], selfReport: ev.training.selfReport });
-  }
+  // 17 Dec 2026 (owner's brief §2): every line below comes from the session facts in js/evidence.js. A logged set is
+  // acknowledged without saying the day is finished; "completed your planned session" needs a finished strength
+  // session (or an approved, named replacement) on a day the plan in force had training. A run on a strength day is a
+  // run. A pain or morning note alone never says rehab exercises were done.
+  const T = ev.training;
+  if (T.rehabSession === 'completed') add('rehab', 'You did today\'s rehab exercises', 'Your rehab check-in for today is logged. Extra repetitions don\'t add anything.', { provenance: ['rehab check-in'], selfReport: true });
+  const t = trainingWin(T);
+  if (t) add('training', t.title, t.why, { provenance: t.provenance, selfReport: t.selfReport });
   // A better set than a comparable earlier one (same exercise; heavier, or more reps at the same weight). One a day.
   const todays = (S.sessions || []).filter(s => validSet(s, now) && keyOf(s.at, tz) === key).sort((a, b) => a.at - b.at);
   for (const s of todays) {
@@ -45,7 +46,7 @@ export function dayWins(S = {}, { now = Date.now(), key, uid = 'local', tz, exNa
   // undone) or the person's own "easier" answer to an offer, AND a session actually done today.
   const db = S.dayBrain || {}, dd = db.days?.[key], chose = Object.values(db.offers?.[key] || {}).includes('easier')
     || Object.entries(dd?.set || {}).some(([k, v]) => !dd.undone?.[k] && (LIGHTER[k] || []).includes(v));
-  if (chose && ev.training.met && ev.training.source !== 'rehab') add('adapt', 'You chose the lighter session and finished it', 'That\'s progress. Today\'s plan was lightened and you still trained.', { provenance: ['today\'s plan', ev.training.source] });
+  if (chose && T.sessions.some(x => isDone(x.outcome) && x.kind !== 'self-report')) add('adapt', 'You chose the lighter session and finished it', 'That\'s progress. Today\'s plan was lightened and you still trained.', { provenance: ['today\'s plan', ev.training.source] });
   // A walk toward the person's own walk habit (js/acts.js): one canonical walk, however many devices saw it. Its id is
   // the walk's own, so an edited date, a late watch copy or a re-import can never earn it twice.
   const hb = habitOf(S);
@@ -55,12 +56,49 @@ export function dayWins(S = {}, { now = Date.now(), key, uid = 'local', tz, exNa
   // Sleep shows once, on the morning you woke up, and only as regularity against your own usual nights.
   if (ev.sleep.met && ev.sleep.usual != null) add('sleep', 'Your sleep was as regular as your usual nights', `About ${ev.sleep.hours} hours, close to your usual ${ev.sleep.usual}.`, { provenance: ['morning check-in'], selfReport: true });
   if (ev.recovery.actions > 0) add('recovery', 'You did a recovery session', 'Logged as recovery today.', { provenance: ['recovery log'] });
-  if (ev.mind.met) add('mind', 'You took time for a calm practice', 'One practice a day counts; more is fine, it just doesn\'t add points.', { provenance: ['calm session'] });
+  if (ev.mind.finished > 0) add('mind', 'You took time for a calm practice', 'One practice a day counts; more is fine, it just doesn\'t add points.', { provenance: ['calm session'] });
   if (ev.fitness.tested) add('fitness', 'You completed your Fitness Age check', 'A dated check you can compare with next time. It estimates fitness, not cellular age.', { provenance: ['Fitness Age test'] });
   // Back after a break: quiet recognition only when there was an earlier active day at least a week before.
   const days = activeDays(S, { now, tz, from: addDays(key, -120) }).filter(d => d <= key);
   if (days.at(-1) === key && days.length >= 2) { const prev = days.at(-2); if (prev <= addDays(key, -RETURN_GAP_DAYS)) add('return', 'Welcome back', 'You picked up where you left off. Nothing to make up.', { provenance: ['activity'] }); }
   return out.sort((a, b) => ORDER.indexOf(a.cat) - ORDER.indexOf(b.cat));
+}
+
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+/**
+ * The training line for one day, from the day's sessions (js/evidence.js sessionIndex). Most specific first:
+ * a finished planned session, a finished replacement, a finished session, a run, other finished activity, sets
+ * logged without a finish ("Activity logged" for older records), a self-report. null when nothing was done.
+ * Exported so the calendar, the coach and the tests read the same sentence.
+ */
+export function trainingWin(T) {
+  const xs = (T?.sessions || []).filter(x => x.kind !== 'self-report'), done = xs.filter(x => isDone(x.outcome));
+  const runs = xs.filter(x => x.kind === 'run'), km = runs.reduce((a, x) => a + (x.km || 0), 0);
+  const runWhy = runs.length ? (km ? `${Math.round(km * 10) / 10} km run logged.` : 'Run logged.') : '';
+  const also = (why, skip) => [why, ...(skip !== 'run' && runWhy ? [runWhy] : [])].join(' ');
+  const plan = done.find(x => countsForPlan(x));
+  if (plan) {
+    const adj = plan.outcome === 'completed-adjusted', rep = plan.kind !== 'strength';
+    const title = T.scheduled && !T.hold ? (rep ? 'You completed your replacement session' : adj ? 'You completed the lighter version of your session' : 'You completed your planned session')
+      : rep ? 'You completed your replacement session' : 'You completed a training session';
+    const why = plan.kind === 'run' ? `${runWhy} Approved in place of your planned session.`
+      : rep ? `Approved in place of your planned session.` : also(`${plural(plan.sets, 'set')} logged and the session finished.${adj ? ' The lighter version you chose.' : ''}`);
+    return { title, why, provenance: [plan.kind === 'run' ? 'run' : 'logged set'], selfReport: false };
+  }
+  if (runs.length) return { title: runs.length > 1 ? `You went for ${runs.length} runs` : 'You went for a run', why: runWhy + (xs.some(x => x.kind === 'strength') ? ` ${plural(xs.filter(x => x.kind === 'strength').reduce((a, x) => a + x.sets, 0), 'strength set')} logged too.` : ''), provenance: ['run'], selfReport: false };
+  const other = done.find(x => x.kind !== 'strength');
+  if (other) return { title: other.kind === 'class' ? 'You finished a class' : 'You finished a guided session', why: 'Saved when you finished it.', provenance: [other.kind], selfReport: false };
+  const n = xs.reduce((a, x) => a + x.sets, 0);
+  if (n) {
+    const legacy = xs.every(x => x.legacy);
+    const stop = xs.find(x => ['stopped', 'interrupted', 'safety-stop', 'partial'].includes(x.outcome));
+    const why = stop?.outcome === 'safety-stop' ? 'You stopped when something felt wrong. That was the right call.'
+      : stop?.outcome === 'stopped' ? 'You ended the session early. What you did still counts.'
+      : stop ? 'Part of the session is logged.' : legacy ? `${plural(n, 'set')} logged.` : 'Every set counts. This session isn\'t marked as finished.';
+    return { title: legacy ? 'Activity logged' : `You logged ${n === 1 ? 'a set' : `${n} sets`} today`, why, provenance: ['logged set'], selfReport: false };
+  }
+  if ((T?.sessions || []).some(x => x.kind === 'self-report')) return { title: 'You trained today', why: 'You told the app you trained today.', provenance: ['self'], selfReport: true };
+  return null;
 }
 
 /**

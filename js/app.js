@@ -246,6 +246,7 @@ import * as TM from './trainmode.js'; // the one programme Training shows (QK 20
 import { wireDeepKeySetting } from './deep-config.js';
 import { initBarrier, renderBarrier } from './barrier-ui.js'; // "What got in the way?" after missed sessions (launch brief §09)
 import * as OPP from './opportunity.js';
+import * as WEV from './workout-evidence.js'; // session outcome records (S.opportunities), 17 Dec 2026
 import * as BRK from './barrier.js';
 import { initChanged, openChanged } from './changed-ui.js'; // "Something changed?" on the Today card (17 Dec 2026) // plan revisions + dated one-off changes; confirmed misses only (QK master prompt rev 3, 17 Dec 2026)
 import { initMindView } from './mindview.js'; // Mind: Mental Health / Brain Optimisation, last choice remembered on this phone (launch brief §06)
@@ -7896,6 +7897,13 @@ $('#wlFinish').onclick = () => {
   const done = wl?.ids.some(k => WL.todaySets(WL.forWorkout(S.sessions, wl), k, Date.now(), WL.workoutSince(wl)).length > 0);
   if (!done) return toast('Log at least one set first, or go back to Today.');
   clearInterval(wlTimer); clearInterval(wlClock); $('#wlRest').hidden = true; restAlert(0); RA.endRest();
+  // How the session ended (17 Dec 2026, owner's brief §2): every exercise at its prescribed sets is 'completed'
+  // (a one-set prescription done is complete); finishing with work left is a deliberate 'stopped'. Read by Home's wins,
+  // the monthly story and the coach through js/evidence.js, so nothing there guesses completion from one set.
+  if (wl?.identity) { try {
+    const sets = k => WL.todaySets(WL.forWorkout(S.sessions, wl), k, Date.now(), WL.workoutSince(wl)).filter(s => s.type !== 'W').length;
+    WEV.recordOutcome(S, wl.identity, wl.ids.every(k => sets(k) >= (plannedSets(k) || 1)) ? 'completed' : 'stopped', Date.now(), { kind: 'strength' });
+  } catch (e) { console.warn('session outcome', e); } }
   if (wl) { wl.done = true; S.wl = wl; persist(); }
   if (flow) { flow.items = flow.items.filter(k => setsToday(k) > 0); nextInFlow(false, true); } else { tab('train'); renderToday(); }
 };

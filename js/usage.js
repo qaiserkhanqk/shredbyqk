@@ -2,7 +2,7 @@
 // member turns on "Share usage counts with Shred" (linked to the account, so not anonymous; renamed 17 Dec 2026) (S.prefs.shareUsage, off by default). What is counted is how often
 // a screen was opened or a card answered, never what was logged, never health values, never free text.
 // Pure; tests/usage.test.mjs. Definitions and the experiment plan: docs/home-wins/measurement.md.
-import { keyOf, addDays, validSet, validRecord } from './evidence.js';
+import { keyOf, addDays, validRecord, calmFinished, rehabOn, rehabSessionTimes, sessionDays } from './evidence.js';
 
 // v2 (17 Dec 2026, UX & retention brief): visible Home visits apart from renders, lifecycle milestones, meaningful
 // action days derived from real records, and uploads only from the day sharing was turned on.
@@ -48,9 +48,12 @@ export function homeVisit(S, { now = Date.now(), visible = true, tz } = {}) {
  *  same on every phone and after offline retries. Returns sorted day keys; nothing about what was done. */
 export function meaningfulDays(S, { now = Date.now(), tz } = {}) {
   const days = new Set(), add = t => days.add(keyOf(t, tz));
-  for (const s of S.sessions || []) if (validSet(s, now)) add(s.at);
+  for (const k of sessionDays(S, { now, tz })) days.add(k); // by the session's intended day, deletions applied
   for (const e of S.food?.log || []) if (validRecord(e, now) && e.ref) add(e.at);
-  for (const c of S.calm || []) if (validRecord(c, now)) add(c.at);
+  // 17 Dec 2026 (owner's brief §2): a calm break needs evidence it finished (not ended early), and a completed
+  // prescribed rehab session is a meaningful day; a pain or morning note alone is not. Same helpers as Home's wins.
+  for (const c of S.calm || []) if (calmFinished(c, now)) add(c.at);
+  for (const t of rehabSessionTimes(S, now)) if (rehabOn(S, keyOf(t, tz), { now, tz }) === 'completed') add(t);
   return [...days].sort();
 }
 
