@@ -97,7 +97,7 @@ float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
              mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
 void main() {
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
-  vec3 V = normalize(vec3(0.0, 0.0, 0.36) - vP);
+  vec3 V = normalize(vec3(0.0, 0.0, 0.30) - vP);
   vec3 L1 = normalize(vec3(-0.4, 0.7, 0.8)), L2 = normalize(vec3(0.7, -0.2, 0.4));
   float grain = n3(vObj * 260.0) * 0.6 + n3(vObj * 700.0) * 0.4;           // muscle fibre mottling
   float fat = smoothstep(0.25, 0.9, vFat + 0.25 * (n3(vObj * 180.0) - 0.5));       // yellow groove fat
@@ -114,20 +114,70 @@ function persp(fovY, aspect, near, far) { const f = 1 / Math.tan(fovY / 2), nf =
 function rotY(a, tilt) { const c = Math.cos(a), s = Math.sin(a), ct = Math.cos(tilt), st = Math.sin(tilt); // Ry then Rx (column-major)
   return new Float32Array([c, s * st, -s * ct, 0, ct, st, s, -c * st, c * ct]); }
 
+// ---- Time (the "4D" part, QK 17 Dec 2026: "make the heart bigger and 4D"; same sense as js/anatomy-4d.js) ----
+
+/** Words for what the drawing is doing `ms` after a beat (follows cycle(): atria, then ventricles, then rest). */
+export function phaseAt(ms, gapMs = 1000) {
+  const pr = Math.min(PR_MS, 0.15 * gapMs), sys = Math.min(0.33 * (gapMs - pr), 320);
+  return ms < pr ? 'Top chambers squeeze' : ms < pr + sys ? 'Main chambers squeeze' : 'Relax and refill';
+}
+
+/** Beats (ms, ascending) inside the last `windowMs` before `now`, as 0..1 positions across the strip (1 = now). */
+export function beatTicks(beats, now, windowMs = 10000) {
+  return beats.filter(b => b <= now && b > now - windowMs).map(b => 1 - (now - b) / windowMs);
+}
+
+/** Replay of recorded beats at recording time `t`: { ms since the last beat, gap to the next, index }. */
+export function replayAt(beats, t) {
+  if (!beats.length) return { ms: -1, gap: 1000, index: -1 };
+  let i = -1; for (let k = 0; k < beats.length && beats[k] <= t; k++) i = k;
+  if (i < 0) return { ms: -1, gap: beats.length > 1 ? beats[1] - beats[0] : 1000, index: -1 };
+  const gap = i + 1 < beats.length ? beats[i + 1] - beats[i] : i > 0 ? beats[i] - beats[i - 1] : 1000;
+  return { ms: t - beats[i], gap, index: i };
+}
+
+/** CSS size of the heart [J]: as big as fits the phone width, up to `max` px. */
+export function heartSize(viewW = globalThis.innerWidth || 390, max = 280) { return Math.max(150, Math.min(max, Math.round(viewW * 0.72))); }
+
 /**
- * Mounts the 3D heart in `el`. Returns { beat(gapMs), stop(), ready: Promise<boolean> } like mountHeart in
- * js/heartbeat.js. If WebGL or the model is unavailable it falls back to the flat drawing there.
+ * Mounts the 3D heart in `el`. Returns { beat(gapMs), replay(beatsMs), stop(), ready: Promise<boolean> } like mountHeart in
+ * js/heartbeat.js (which it falls back to without WebGL or the model).
+ * - Live: each beat() plays one cycle; a caption names the phase and a strip shows the last 10 s of beats.
+ * - replay(beats): plays the recorded beat times again, with play/pause, a scrubber and quarter speed.
+ * - Drag to turn the heart; the slow sway comes back a few seconds after letting go.
  */
-export function mountHeart3D(el, { reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, url = HEART_URL } = {}) {
-  if (!el) return { beat() {}, stop() {}, ready: Promise.resolve(false) };
-  el.innerHTML = `<canvas class="hb-3d" width="300" height="300" style="width:150px;height:150px" role="img" aria-label="3D model of a human heart that moves with each pulse beat"></canvas><p class="hb-label muted small">${HEART_LABEL}</p><p class="hb-credit muted">Heart model: BodyParts3D, © DBCLS, CC BY 4.0</p>`;
+export function mountHeart3D(el, { reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, url = HEART_URL, size = heartSize() } = {}) {
+  if (!el) return { beat() {}, replay() {}, stop() {}, ready: Promise.resolve(false) };
+  el.innerHTML = `<canvas class="hb-3d" style="width:${size}px;height:${size}px" role="img" aria-label="3D model of a human heart that moves with each pulse beat. Drag to turn it."></canvas>
+    <p class="hb-phase" aria-live="off"></p><canvas class="hb-strip" style="width:${size}px;height:28px" aria-hidden="true"></canvas>
+    <div class="hb-replay" hidden><button type="button" class="ghost hb-play">Pause</button><input type="range" class="hb-scrub" min="0" max="1000" value="0" aria-label="Move through your recorded beats"><button type="button" class="ghost hb-speed">¼ speed</button></div>
+    <p class="hb-label muted small">${HEART_LABEL}</p><p class="hb-credit muted">Heart model: BodyParts3D, © DBCLS, CC BY 4.0</p>`;
   el.hidden = false;
-  const canvas = el.querySelector('canvas');
-  const dpr = Math.min(globalThis.devicePixelRatio || 1, 2); canvas.width = canvas.height = Math.round(150 * dpr);
+  const canvas = el.querySelector('.hb-3d'), strip = el.querySelector('.hb-strip'), phaseEl = el.querySelector('.hb-phase');
+  const dpr = Math.min(globalThis.devicePixelRatio || 1, 2); canvas.width = canvas.height = Math.round(size * dpr);
+  strip.width = Math.round(size * dpr); strip.height = Math.round(28 * dpr);
   const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true });
   let fallback = null, stopped = false, raf = 0, beatAt = -1e9, gap = 1000, draw = () => {};
-  const toFlat = () => { if (stopped || fallback) return; fallback = mountHeart(el, { reducedMotion }); };
-  if (!gl) { toFlat(); return { beat: g => fallback?.beat(g), stop: () => fallback?.stop(), ready: Promise.resolve(false) }; }
+  const live = [], t0 = performance.now(); // live beat times (ms since mount) for the strip
+  let rep = null; // { beats, dur, t, speed, playing, last }
+  const toFlat = () => { if (stopped || fallback) return; strip.hidden = true; phaseEl.hidden = true; fallback = mountHeart(el, { reducedMotion }); };
+  if (!gl) { toFlat(); return { beat: g => fallback?.beat(g), replay() {}, stop: () => fallback?.stop(), ready: Promise.resolve(false) }; }
+
+  // Turning by touch: yaw/tilt follow the finger; the sway fades out while held and back in 3 s after release [J].
+  let yaw = 0.35, tilt = 0.12, drag = null, lastTouch = -1e9, sway = reducedMotion ? 0 : 1;
+  canvas.style.touchAction = 'none';
+  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; lastTouch = performance.now(); canvas.setPointerCapture?.(e.pointerId); });
+  canvas.addEventListener('pointermove', e => { if (!drag) return; yaw += (e.clientX - drag.x) * 0.012; tilt = Math.max(-1.2, Math.min(1.2, tilt + (e.clientY - drag.y) * 0.012)); drag = { x: e.clientX, y: e.clientY }; lastTouch = performance.now(); });
+  const up = () => { drag = null; lastTouch = performance.now(); };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+
+  const sctx = strip.getContext('2d');
+  const drawStrip = (ticks, cur) => {
+    if (!sctx) return; const W = strip.width, H = strip.height; sctx.clearRect(0, 0, W, H);
+    sctx.fillStyle = 'rgba(255,255,255,.12)'; sctx.fillRect(0, H / 2 - dpr / 2, W, dpr);
+    for (const x of ticks) { sctx.fillStyle = `rgba(230,60,70,${0.35 + 0.65 * x})`; sctx.fillRect(Math.round(x * (W - 2 * dpr)), 3 * dpr, 2 * dpr, H - 6 * dpr); }
+    if (cur != null) { sctx.fillStyle = 'rgba(255,255,255,.85)'; sctx.fillRect(Math.round(cur * (W - dpr)), 0, dpr, H); }
+  };
 
   const ready = (async () => {
     const buf = await (await fetch(url)).arrayBuffer();
@@ -150,14 +200,22 @@ export function mountHeart3D(el, { reducedMotion = globalThis.matchMedia?.('(pre
     gl.uniform3fv(U('uApex'), frame.apex); gl.uniform3fv(U('uAxis'), frame.axis); gl.uniform3fv(U('uAtr'), frame.atrium); gl.uniform1f(U('uLen'), frame.length);
     gl.uniform4f(U('uK'), reducedMotion ? 0 : SHORTEN.length, reducedMotion ? 0 : SHORTEN.width, reducedMotion ? 0 : SHORTEN.atrium, reducedMotion ? 0 : SHORTEN.twistRad);
     gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
-    const t0 = performance.now(), DIST = 0.36;
+    const DIST = 0.30; let lastPhase = '';
     draw = () => {
       if (stopped) return;
-      const now = performance.now(), s = cycle(now - beatAt, gap);
-      // Slow sway so it reads as a solid object [J]; no sway when reduced motion is on.
-      const yaw = reducedMotion ? 0.35 : 0.35 + 0.45 * Math.sin((now - t0) / 2600);
+      const now = performance.now(); let ms, g;
+      if (rep) { // replaying the recording
+        const dt = Math.min(100, now - rep.last); rep.last = now;
+        if (rep.playing) { rep.t += dt * rep.speed; if (rep.t > rep.dur) rep.t = rep.beats[0]; rep.scrub.value = String(Math.round(1000 * rep.t / rep.dur)); }
+        const r = replayAt(rep.beats, rep.t); ms = r.ms < 0 ? 1e9 : r.ms; g = r.gap;
+        drawStrip(beatTicks(rep.beats, rep.t + 5000, 10000), 0.5);
+      } else { ms = now - beatAt; g = gap; drawStrip(beatTicks(live, now - t0), null); }
+      const s = cycle(ms, g), ph = ms > g * 1.6 ? '' : phaseAt(ms, g);
+      if (ph !== lastPhase) { phaseEl.textContent = ph; lastPhase = ph; }
+      if (!reducedMotion) sway += ((drag || now - lastTouch < 3000 ? 0 : 1) - sway) * 0.03;
+      const y = yaw + sway * 0.45 * Math.sin((now - t0) / 2600);
       gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      const R = rotY(yaw, 0.12); gl.uniformMatrix3fv(U('uRot'), false, R);
+      gl.uniformMatrix3fv(U('uRot'), false, rotY(y, tilt));
       gl.uniform2f(U('uS'), s.a, s.v); gl.uniform1f(U('uPulse'), reducedMotion ? s.v : 0);
       for (const p of parts) {
         attr(A('aPos'), p.pos, 3); attr(A('aNrm'), p.nrm, 3); attr(A('aBeat'), p.beat, 2); attr(A('aFat'), p.fat, 1);
@@ -173,11 +231,23 @@ export function mountHeart3D(el, { reducedMotion = globalThis.matchMedia?.('(pre
     return true;
   })().catch(() => { toFlat(); return false; });
 
-  const onVis = () => { if (document.hidden) cancelAnimationFrame(raf); else if (!fallback && !stopped) { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); } };
+  const onVis = () => { if (document.hidden) cancelAnimationFrame(raf); else if (!fallback && !stopped) { cancelAnimationFrame(raf); if (rep) rep.last = performance.now(); raf = requestAnimationFrame(draw); } };
   document.addEventListener('visibilitychange', onVis);
   return {
     ready,
-    beat(gapMs = 1000) { if (fallback) return fallback.beat(gapMs); const now = performance.now(); if (now - beatAt < 250) return; beatAt = now; gap = gapMs; },
+    beat(gapMs = 1000) { if (fallback) return fallback.beat(gapMs); const now = performance.now(); if (now - beatAt < 250) return; beatAt = now; gap = gapMs; live.push(now - t0); if (live.length > 200) live.shift(); },
+    /** Play recorded beat times (ms, ascending, at least 2) again, with controls. */
+    replay(beats) {
+      if (fallback || !beats || beats.length < 2) return false;
+      const b = beats.map(x => x - beats[0]), box = el.querySelector('.hb-replay'), scrub = box.querySelector('.hb-scrub');
+      const play = box.querySelector('.hb-play'), speed = box.querySelector('.hb-speed');
+      rep = { beats: b, dur: b[b.length - 1] + 400, t: 0, speed: 1, playing: !reducedMotion, last: performance.now(), scrub };
+      box.hidden = false; play.textContent = rep.playing ? 'Pause' : 'Play';
+      play.onclick = () => { rep.playing = !rep.playing; play.textContent = rep.playing ? 'Pause' : 'Play'; };
+      speed.onclick = () => { rep.speed = rep.speed === 1 ? 0.25 : 1; speed.textContent = rep.speed === 1 ? '¼ speed' : 'Normal speed'; };
+      scrub.oninput = () => { rep.t = rep.dur * Number(scrub.value) / 1000; };
+      return true;
+    },
     stop() { stopped = true; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); if (fallback) fallback.stop(); else { el.hidden = true; el.innerHTML = ''; } gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
 }

@@ -3,7 +3,9 @@
 import { col } from './theme.js';
 import { readProtoFlags } from './proto-flags.js';
 import { createBeatFinder } from './heartbeat.js';
-import { mountHeart3D } from './heart3d.js';
+import { mountHeart3D, heartSize } from './heart3d.js';
+// The larger replay heart on the result screen (js/heart3d.js replay), stopped when the result closes.
+let replayHeart = null;
 import { fingerOn, fingerCheck, placementScore, FINGER_SPOT, fingerSpot, torchSaturated, ppgHeartRate, ppgHrv, ppgBest, signalQuality, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, nextDelay, PVT } from './hr.js';
 
 const $ = s => document.querySelector(s);
@@ -97,8 +99,10 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     // Beating-heart drawing (prototype, OFF unless the heartIllustration flag is on): one contraction per pulse beat the
     // live beat finder confirms. It only draws; the saved numbers still come from js/hr.js.
     // The heart is the BodyParts3D anatomical model (js/heart3d.js), or the flat drawing in js/heartbeat.js without WebGL.
-    const heartOn = !!readProtoFlags().heartIllustration; let heart = null, finder = null, lastBeat = null;
-    const guide = on => { $('#mGuide').hidden = !on; $('#mRing').hidden = on; $('#mWave').hidden = on; const h = $('#mHeart'); if (h) h.hidden = on || !heart; if (on) { finder = null; lastBeat = null; } };
+    const heartOn = !!readProtoFlags().heartIllustration; let heart = null, finder = null, lastBeat = null, beatLog = [];
+    // After the check the result screen replays these beat times (ms) on a larger heart: the "4D" view (QK 17 Dec 2026).
+    replayHeart?.stop(); replayHeart = null;
+    const guide = on => { $('#mGuide').hidden = !on; $('#mRing').hidden = on; $('#mWave').hidden = on; const h = $('#mHeart'); if (h) h.hidden = on || !heart; if (on) { finder = null; lastBeat = null; beatLog = []; } };
     const found = on => { const f = $('#mFound'); f.textContent = on ? 'Finger detected. Keep it there and stay still.' : 'Looking for your fingertip…'; f.className = 'm-found' + (on ? ' good' : ''); fingerChip(on); if (!on) qbar(0); };
     guide(true); found(false);
     // A short log of what the camera saw, kept on the phone so a failed reading can be looked at afterwards.
@@ -114,7 +118,11 @@ export function measureCamera({ mode = 'hr', title } = {}) {
       if (done) return; done = true; stopAll();
       keepLog(r === undefined ? 'cancelled' : r.ok ? 'ok' : r.reason);
       if (r === undefined) { ov.hidden = true; resolve(null); }
-      else if (r.ok || r.hrOnly) { r = showResult(mode, r); $('#mDone').onclick = () => { ov.hidden = true; saveValidation(mode, r); resolve(r); }; }
+      else if (r.ok || r.hrOnly) {
+        r = showResult(mode, r);
+        if (heartOn && beatLog.length >= 3) { replayHeart = mountHeart3D($('#mHeartReplay'), { size: heartSize(globalThis.innerWidth, 340) }); replayHeart.ready.then(okd => okd && replayHeart?.replay(beatLog)); }
+        $('#mDone').onclick = () => { replayHeart?.stop(); replayHeart = null; ov.hidden = true; saveValidation(mode, r); resolve(r); };
+      }
       else { $('#mStatus').textContent = r.reason; $('#mRetry').hidden = false; $('#mRetry').onclick = () => { ov.hidden = true; measureCamera({ mode, title }).then(resolve); }; }
     };
     const retryLater = msg => {
@@ -172,7 +180,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
           if (heartOn) {
             heart ||= mountHeart3D($('#mHeart')); finder ||= createBeatFinder();
             const b = finder.push(now, rgb.r > 245 ? rgb.g : rgb.r);
-            if (b != null) { heart.beat(lastBeat != null ? (b - lastBeat) * 1000 : 1000); lastBeat = b; }
+            if (b != null) { heart.beat(lastBeat != null ? (b - lastBeat) * 1000 : 1000); lastBeat = b; beatLog.push(b * 1000); }
           }
           setProg((t - settle) / secs);
           waveRaf ||= requestAnimationFrame(() => { waveRaf = 0; if (!done) drawWave(g, wave, samples, rgb.r > 245 ? 'g' : 'r'); });

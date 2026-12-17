@@ -1,6 +1,6 @@
 // Tests for the anatomical pulse-check heart (js/heart3d.js, models/heart/heart.glb). Run: node tests/heart3d.test.mjs
 import { readFileSync } from 'node:fs';
-import { parseHeartGLB, heartFrame, cycle, deform, SHORTEN, PR_MS, HEART_ATTRIBUTION } from '../js/heart3d.js';
+import { parseHeartGLB, heartFrame, cycle, deform, SHORTEN, PR_MS, HEART_ATTRIBUTION, phaseAt, beatTicks, replayAt, heartSize } from '../js/heart3d.js';
 import { PROTO_FLAGS } from '../js/proto-flags.js';
 
 let fails = 0;
@@ -42,6 +42,18 @@ const top = meshes.artery; let hi = 0; for (let i = 0; i < top.pos.length / 3; i
 const q0 = at(top, hi), q1 = deform(q0, wt(top, hi), { a: 1, v: 1 }, f);
 ok(Math.hypot(q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2]) < 0.002, 'top of the aortic arch barely moves');
 ok(meshes.muscle.fat && Math.max(...meshes.muscle.fat) > 0.8 && meshes.muscle.fat.reduce((s, x) => s + (x > 0.5), 0) / meshes.muscle.fat.length < 0.25, 'groove fat covers the grooves, not the whole heart');
+
+// Time ("4D"): phase words follow the cycle, the beat strip, replay of recorded beats, size
+for (const bpm of [45, 72, 150]) { const g = 60000 / bpm;
+  ok(phaseAt(10, g) === 'Top chambers squeeze' && cycle(10, g).a > 0, `${bpm} bpm: starts with the top chambers`);
+  const mid = [...Array(Math.ceil(g)).keys()].find(t => phaseAt(t, g) === 'Main chambers squeeze');
+  ok(mid != null && cycle(mid + 5, g).v > 0, `${bpm} bpm: main chambers squeeze while the ventricles move`);
+  ok(phaseAt(g - 1, g) === 'Relax and refill', `${bpm} bpm: ends relaxed`); }
+ok(JSON.stringify(beatTicks([1000, 5000, 9000, 12000], 10000, 10000).map(x => +x.toFixed(3))) === JSON.stringify([0.1, 0.5, 0.9]), 'strip: only past beats in the window, newest on the right');
+const rec = [0, 800, 1650, 2400];
+ok(replayAt(rec, 900).index === 1 && replayAt(rec, 900).ms === 100 && replayAt(rec, 900).gap === 850, 'replay: last beat, time since it and the real gap to the next');
+ok(replayAt(rec, 2500).gap === 750 && replayAt([], 5).index === -1, 'replay: last beat keeps the previous gap; empty recording is safe');
+ok(heartSize(428) === 280 && heartSize(428, 340) === 308 && heartSize(200) === 150, 'size: about 72% of the screen width, 150 to 280 px live');
 
 // Wording, flag, offline shell
 const src = readFileSync(new URL('../js/heart3d.js', import.meta.url), 'utf8');
