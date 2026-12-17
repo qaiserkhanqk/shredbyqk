@@ -41,6 +41,8 @@ ok(SHORTEN.length < 0.197, 'drawn shortening is below real healthy strain (about
 const top = meshes.artery; let hi = 0; for (let i = 0; i < top.pos.length / 3; i++) if (top.pos[3 * i + 1] > top.pos[3 * hi + 1]) hi = i;
 const q0 = at(top, hi), q1 = deform(q0, wt(top, hi), { a: 1, v: 1 }, f);
 ok(Math.hypot(q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2]) < 0.002, 'top of the aortic arch barely moves');
+ok(Object.values(meshes).every(m => m.ao && m.ao.length === m.pos.length / 3 && Math.min(...m.ao) >= 0 && Math.max(...m.ao) <= 1), 'every tissue has baked shadows (_AO, 0..1)');
+{ const ao = [...meshes.muscle.ao].sort((x, y) => x - y); ok(ao[Math.floor(ao.length * 0.9)] > 0.6 && ao[Math.floor(ao.length * 0.05)] < 0.15, 'shadows: open surfaces stay light, creases go dark'); }
 ok(meshes.muscle.fat && Math.max(...meshes.muscle.fat) > 0.8 && meshes.muscle.fat.reduce((s, x) => s + (x > 0.5), 0) / meshes.muscle.fat.length < 0.25, 'groove fat covers the grooves, not the whole heart');
 
 // Time ("4D"): phase words follow the cycle, the beat strip, replay of recorded beats, size

@@ -19,7 +19,10 @@ the ascending aorta, arch of aorta, pulmonary trunk and superior vena cava. The 
    nearest ventricle and atrium surface, so surface vessels move with the muscle and the great vessels only near their
    roots.
 6. **Groove fat.** Each muscle vertex carries `_FAT` (0-1), from its distance to the vessels in the atrioventricular and
-   interventricular grooves, used only to tint those grooves yellow as epicardial fat looks on a real heart.
+   interventricular grooves, used only to tint those grooves yellow as epicardial fat looks on a real heart. Fall-off 6 mm
+   (was 4 mm until 17 Dec 2026).
+6b. **Baked shadows.** Each vertex carries `_AO` (0-1): how open it is to light, from 32 rays marched 25 mm through a
+   1 mm voxel copy of the model (ambient occlusion). Used only for shading; shapes are unchanged.
 7. **Grouping and format.** Parts merged into six display meshes by tissue (muscle, artery, pulmonary, vein,
    coronaryArtery, coronaryVein) and written as one glTF 2.0 binary with the CC BY attribution in `asset.copyright`.
    Shapes are not otherwise changed.

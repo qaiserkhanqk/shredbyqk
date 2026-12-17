@@ -14,6 +14,7 @@
 //   5. gives every vertex two beat weights, _BEAT = [ventricle, atrium], from its distance to the nearest ventricle and
 //      atrium surface, so coronary vessels ride on the muscle and the great vessels move only near their roots;
 //   5b. tints the muscle towards yellow fat along the coronary grooves (_FAT, 0..1);
+//   5c. bakes how open each point is to light (ambient occlusion, _AO, 0..1) so creases read as creases;
 //   6. writes one GLB with one mesh per tissue (muscle, artery, pulmonary, vein, coronaryArtery, coronaryVein).
 // The raw download is not kept in the repo.
 import fs from 'node:fs';
@@ -133,18 +134,51 @@ for (const p of parts) {
 /* ---------- Groove fat (step 5b) ---------- */
 // Real hearts carry yellow fat along the grooves where the coronary vessels run (epicardial fat). The muscle is tinted
 // towards fat by distance to the vessels that run in the grooves: the atrioventricular groove (right coronary trunk,
-// circumflex, coronary sinus, great and small cardiac veins) and the two interventricular grooves [J: 4 mm fall-off].
+// circumflex, coronary sinus, great and small cardiac veins) and the two interventricular grooves [J: 6 mm fall-off;
+// was 4 mm, widened 17 Dec 2026 because photos of adult hearts show broad fat bands, not thin lines].
+const FAT_MM = 0.006;
 const GROOVE = /^(trunk of (left|right) coronary artery|circumflex branch of left coronary artery|trunk of anterior interventricular branch of left coronary artery|posterior interventricular branch of right coronary artery|coronary sinus|great cardiac vein|small cardiac vein)$/;
 const SC = (() => { const o = []; for (const p of parts.filter(q => GROOVE.test(q.name))) for (let i = 0; i < p.pos.length; i += 3) o.push(p.pos[i], p.pos[i + 1], p.pos[i + 2]); return new Float32Array(o); })();
-for (const p of parts) { const nv = p.pos.length / 3; p.fat = new Float32Array(nv); if (p.group !== 'muscle') continue; for (let v = 0; v < nv; v++) p.fat[v] = Math.exp(-nearest(SC, p.pos[3 * v], p.pos[3 * v + 1], p.pos[3 * v + 2]) / 0.004); }
+for (const p of parts) { const nv = p.pos.length / 3; p.fat = new Float32Array(nv); if (p.group !== 'muscle') continue; for (let v = 0; v < nv; v++) p.fat[v] = Math.exp(-nearest(SC, p.pos[3 * v], p.pos[3 * v + 1], p.pos[3 * v + 2]) / FAT_MM); }
+
+/* ---------- Baked shadows: ambient occlusion (step 5c) ---------- */
+// Creases and grooves get less light than open surfaces. Each vertex stores how open it is (_AO, 0 = closed in,
+// 1 = open), so the phone can shade crevices without any extra work. Method: the whole heart is drawn into a 1 mm voxel
+// grid; from each vertex 32 rays go out over the half of the sky its normal faces, each marched up to 25 mm; the share
+// of rays that escape is its openness [J: grid size, ray count and reach]. BodyParts3D normals do not all face outwards,
+// so both halves of the sky are tried and the more open one is kept.
+{
+  const VOX = 0.001, R = 0.025, NR = 32; let mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  for (const p of parts) for (let i = 0; i < p.pos.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p.pos[i + k]); mx[k] = Math.max(mx[k], p.pos[i + k]); }
+  mn = mn.map(v => v - R); const dim = [0, 1, 2].map(k => Math.ceil((mx[k] + R - mn[k]) / VOX) + 1), grid = new Uint8Array(dim[0] * dim[1] * dim[2]);
+  const cell = (x, y, z) => { const i = Math.floor((x - mn[0]) / VOX), j = Math.floor((y - mn[1]) / VOX), k = Math.floor((z - mn[2]) / VOX); return i < 0 || j < 0 || k < 0 || i >= dim[0] || j >= dim[1] || k >= dim[2] ? -1 : i + dim[0] * (j + dim[1] * k); };
+  for (const p of parts) for (let t = 0; t < p.idx.length; t += 3) { // draw every triangle into the grid
+    const a = p.idx[t] * 3, b = p.idx[t + 1] * 3, c = p.idx[t + 2] * 3, P = p.pos;
+    const L = Math.max(Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]), Math.hypot(P[a] - P[c], P[a + 1] - P[c + 1], P[a + 2] - P[c + 2]), Math.hypot(P[b] - P[c], P[b + 1] - P[c + 1], P[b + 2] - P[c + 2]));
+    const n = Math.max(1, Math.ceil(L / (VOX * 0.5)));
+    for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) { const w = n - u - v; const q = [0, 1, 2].map(k => (P[a + k] * u + P[b + k] * v + P[c + k] * w) / n); const ci = cell(q[0], q[1], q[2]); if (ci >= 0) grid[ci] = 1; }
+  }
+  const dirs = []; for (let i = 0; i < NR; i++) { const y = 1 - (i + 0.5) / NR, r = Math.sqrt(1 - y * y), ph = i * 2.399963; dirs.push([Math.cos(ph) * r, y, Math.sin(ph) * r]); } // Fibonacci half-sphere around +Y
+  const open = (x, y, z, nx, ny, nz) => { // share of rays that escape in the half-sphere around n
+    const up = Math.abs(ny) < 0.9 ? [0, 1, 0] : [1, 0, 0], tx = [ny * up[2] - nz * up[1], nz * up[0] - nx * up[2], nx * up[1] - ny * up[0]], tl = Math.hypot(...tx), T = tx.map(v => v / tl), B = [ny * T[2] - nz * T[1], nz * T[0] - nx * T[2], nx * T[1] - ny * T[0]];
+    let esc = 0;
+    for (const d of dirs) { const rx = T[0] * d[0] + nx * d[1] + B[0] * d[2], ry = T[1] * d[0] + ny * d[1] + B[1] * d[2], rz = T[2] * d[0] + nz * d[1] + B[2] * d[2]; let hit = false;
+      for (let s2 = 0.0025; s2 <= R; s2 += VOX) { const ci = cell(x + rx * s2, y + ry * s2, z + rz * s2); if (ci >= 0 && grid[ci]) { hit = true; break; } }
+      if (!hit) esc++; }
+    return esc / NR;
+  };
+  for (const p of parts) { const nv = p.pos.length / 3, N = normals(p.pos, p.idx); p.ao = new Float32Array(nv);
+    for (let v = 0; v < nv; v++) { const x = p.pos[3 * v], y = p.pos[3 * v + 1], z = p.pos[3 * v + 2], nx = N[3 * v], ny = N[3 * v + 1], nz = N[3 * v + 2];
+      p.ao[v] = (Math.hypot(nx, ny, nz) < 0.5) ? 1 : Math.max(open(x, y, z, nx, ny, nz), open(x, y, z, -nx, -ny, -nz)); } }
+}
 
 /* ---------- Merge per tissue and write ---------- */
 const GROUPS = ['muscle', 'artery', 'pulmonary', 'vein', 'coronaryArtery', 'coronaryVein'];
 const merged = GROUPS.map(g => {
   const ps = parts.filter(p => p.group === g); let nv = 0;
-  const pos = [], beat = [], idx = [], nrm = [], fat = [];
-  for (const p of ps) { pos.push(...p.pos); beat.push(...p.beat); fat.push(...p.fat); nrm.push(...normals(p.pos, p.idx)); for (const i of p.idx) idx.push(i + nv); nv += p.pos.length / 3; }
-  return { name: g, pos: new Float32Array(pos), nrm: new Float32Array(nrm), beat: new Float32Array(beat), fat: new Float32Array(fat), idx: nv > 65535 ? new Uint32Array(idx) : new Uint16Array(idx) };
+  const pos = [], beat = [], idx = [], nrm = [], fat = [], ao = [];
+  for (const p of ps) { pos.push(...p.pos); beat.push(...p.beat); fat.push(...p.fat); ao.push(...p.ao); nrm.push(...normals(p.pos, p.idx)); for (const i of p.idx) idx.push(i + nv); nv += p.pos.length / 3; }
+  return { name: g, pos: new Float32Array(pos), nrm: new Float32Array(nrm), beat: new Float32Array(beat), fat: new Float32Array(fat), ao: new Float32Array(ao), idx: nv > 65535 ? new Uint32Array(idx) : new Uint16Array(idx) };
 }).filter(m => m.idx.length);
 
 const chunks = []; let off = 0; const bufferViews = [], accessors = [], meshes = [], nodes = [];
@@ -156,9 +190,10 @@ for (const m of merged) {
   accessors.push({ bufferView: put(m.nrm, 34962), componentType: 5126, count: n, type: 'VEC3' });
   accessors.push({ bufferView: put(m.beat, 34962), componentType: 5126, count: n, type: 'VEC2' });
   accessors.push({ bufferView: put(m.fat, 34962), componentType: 5126, count: n, type: 'SCALAR' });
+  accessors.push({ bufferView: put(m.ao, 34962), componentType: 5126, count: n, type: 'SCALAR' });
   accessors.push({ bufferView: put(m.idx, 34963), componentType: m.idx instanceof Uint32Array ? 5125 : 5123, count: m.idx.length, type: 'SCALAR' });
   const a = accessors.length; outTris += m.idx.length / 3;
-  meshes.push({ name: m.name, primitives: [{ attributes: { POSITION: a - 5, NORMAL: a - 4, _BEAT: a - 3, _FAT: a - 2 }, indices: a - 1, mode: 4 }] });
+  meshes.push({ name: m.name, primitives: [{ attributes: { POSITION: a - 6, NORMAL: a - 5, _BEAT: a - 4, _FAT: a - 3, _AO: a - 2 }, indices: a - 1, mode: 4 }] });
   nodes.push({ name: m.name, mesh: meshes.length - 1 });
 }
 const ATTRIBUTION = 'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International';
