@@ -57,7 +57,9 @@ check('squeeze: stays within 0..1', Array.from({ length: 200 }, (_, i) => squeez
 
 // Honesty and safety: label, flag default and banned words.
 check('label says it is an illustration, not your heart', /Illustration/.test(HEART_LABEL) && /not an image of your heart/.test(HEART_LABEL));
-check('flag exists and is OFF by default', FLAG_DEFS.heartIllustration && FLAG_DEFS.heartIllustration.default === false && readFlags({ getItem: () => null }).heartIllustration === false);
+// 17 Dec 2026, QK: "turn on the heart illustration": ON by default; a phone that switched it off keeps it off.
+check('flag exists and is ON by default', FLAG_DEFS.heartIllustration && FLAG_DEFS.heartIllustration.default === true && readFlags({ getItem: () => null }).heartIllustration === true);
+check('a phone can still switch it off', readFlags({ getItem: () => JSON.stringify({ heartIllustration: false }) }).heartIllustration === false);
 const src = readFileSync(new URL('../js/heartbeat.js', import.meta.url), 'utf8');
 const userText = [HEART_LABEL, FLAG_DEFS.heartIllustration?.label, FLAG_DEFS.heartIllustration?.desc].join(' ');
 check('no banned claim words in user-facing text', !/\b(diagnos\w*|treat\w*|cure\w*|accurate|validated)\b/i.test(userText), userText);
