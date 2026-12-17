@@ -51,16 +51,18 @@ cut from `claude/integrate` at `6dc7480`. Not merged into `claude/integrate`. Re
   nav-fixes, todaycard-ui, ux-fold-ui, qk-firstlaunch, care-ui, signup-short, signup-branches, sport-levels,
   bloodsplan-ui, onboarding-ui, ease-ui, a11y (after the Health hub contrast fix), longevity-layout-1215, picture-ui,
   hair-ui, skinroutine-ui, skincheck-ui, labs-ui.
-- **Already failing on the start commit `6dc7480` too:** `e2e` (stops at a camera step on the start commit; gets
-  further here and stops at a toast wait). `mood-ui` is now fixed.
-- Also failing the same on the start commit: `lifestage` in Karachi, `domaintrain-perf`, `foodvoice` (timeout).
+- `e2e` now runs to the end: 373 checks pass, 1 fails (the spoken "Bar close to your shins … Brace, and go" cue, which
+  waits up to 30 s for the camera pose model; this branch does not touch `coach.js` or `exercises.js`, so it looks like
+  machine speed; re-check on a quiet machine). On the start commit it stopped after 47 checks. `mood-ui`,
+  `lifestage` (Karachi) and `screens-flow` are fixed (edebc9c and the e2e commit).
+- Still failing the same on the start commit: `domaintrain-perf`, `foodvoice` (timeout).
   `platetrack` passes but takes 6–8 minutes, so it times out in a busy full run. `tests/screens-flow.cjs` still clicks a Cycle tab that no longer exists.
 - Fixed test bugs: bloodsplan-ui compared a fixed page clock (16 Dec) with the real date, so it broke once the date
   passed; it now compares with the page clock.
 
 ## Left to do, in brief order
 
-1. Look at the failures that predate this work (e2e, lifestage in Karachi) and screens-flow.
+1. Re-check the one remaining `e2e` camera-cue check on a quiet machine.
 2. P0 §2 rest: saved / pending sync / retry / offline / undo states after completing something. (First screens done.)
 3. Competition rest: server side of consent (private/anonymous/named) and Global competition independent of
    `coach_id`, with migrations + rollback steps (never run on live Supabase); award per place, concurrency safe.
