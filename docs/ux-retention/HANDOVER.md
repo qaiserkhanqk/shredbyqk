@@ -31,7 +31,7 @@ cut from `claude/integrate` at `6dc7480`. Not merged into `claude/integrate`. Re
    calories, notes and coach lines can never be on a shared card. The full report is a separate private PDF.
 8. **Retention measurement** (commit after 7a15ee0). `js/usage.js` v2 and new `js/cohort.js`; definitions and pilot
    plan in `docs/ux-retention/measurement.md`. No real results exist; nothing is uploaded.
-9. **Training, Nutrition and Health first screens** (commit after 80ea038). `tests/first-screens.cjs` (10 failures at
+9. **Training, Nutrition and Health first screens** (0d67deb). `tests/first-screens.cjs` (10 failures at
    the last commit, plus 3 chat-button overlaps found from the screenshots; all pass after), at 375 × 667 and 390 × 844:
    - Training: Start (and the rest-day button) now sit above the tab bar; the rest-day text is one short line.
    - Nutrition: the date strip shows before calorie targets are set.
