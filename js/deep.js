@@ -118,6 +118,10 @@ export function deepEvents(result) {
     out.push({ k: 'shin', label: 'Shin angle at landing', text: `about ${Math.round(r.shinDeg)}°` });
     if (r.cadence) out.push({ k: 'cadence', label: 'Cadence', text: `about ${r.cadence} steps a minute` });
   } else if (r && !r.available) out.push({ k: 'running', label: 'Running numbers', text: r.reason });
+  // Frame timing (server deep-timing/2): say when a jump was withheld or only part of the clip was analysed.
+  if (ev.jumpWithheld) out.push({ k: 'jumpWithheld', label: 'Flight time', text: ev.jumpWithheld.reason || 'Withheld: the frames could not support it.' });
+  if (ev.clippedReps?.length) out.push({ k: 'clippedReps', label: 'Reps cut off', text: `${ev.clippedReps.length} at the end of the analysed part (not counted)` });
+  if (result?.info?.timing?.truncated) out.push({ k: 'truncated', label: 'Part of the clip', text: 'Only part of the clip was analysed (frame limit). Trim the video to the movement and send it again.' });
   return out;
 }
 

@@ -1,0 +1,2 @@
+# BLANK TEMPLATE (Appendix A.7) - NOT observed data. Physical validation: NOT RUN - no physical data. Pseudonyms only; a withheld value stays blank and needs a reason.
+task,metric_plane_side,system_version,n_people,n_attempted_usable,coverage_pct,mae_rmse,bias_sd,loa95_with_ci,icc_ci,sem_mdc95,qk_vs_sdk_delta_ci,ux_cost,gate_outcome,action

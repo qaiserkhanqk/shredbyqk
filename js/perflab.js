@@ -13,6 +13,7 @@
 import { MATTERS, RULES, RETEST, FINDINGS, GOOD_LINES, BANNED, WEAK_LINK, COVER_GRACE_DAYS } from './perflab-rules.js';
 import { ageNow } from './aigate.js';
 import { indexAtKneeBend } from './lab3d.js';
+import { fromDeepResult } from './measure-envelope.js';
 
 export const PERF_KEY = 'shred_perflab_v1';
 export const PRESETS = { squat: 'Squat', sprint: 'Sprint', bowling: 'Fast bowling', kick: 'Kick', body: 'Whole-body report', other: 'Other movement' };
@@ -73,6 +74,9 @@ export function buildReport(result, { preset = 'squat', arm = 'R' } = {}) {
     info: result?.info ? { frames: result.info.frames, duration: result.info.duration, trackedFraction: result.info.trackedFraction } : null,
     ...deepPart(result?.deep),
   };
+  // Measurement envelope (js/measure-envelope.js): per-value source, timing, uncertainty method and use permissions.
+  // Additive; only for Deep analysis results. Older servers send no timing record, which reads as 'unknown'.
+  if (result?.deep) { const env = fromDeepResult(result); if (env) out.measurement = env; }
   if (out.runRows) { out.rows.push(...out.runRows); delete out.runRows; }
   return out;
 }

@@ -140,12 +140,12 @@ class Pose:
         weights.commit()
 
     @modal.method()
-    def run(self, path, preset, start_s=0.0, end_s=None):
+    def run(self, path, preset, start_s=0.0, end_s=None, opts=None):
         from deep import video
 
         data.reload()
         bench_vol.reload()
-        out = self.m.video(video.read(path, preset, start_s, end_s))
+        out = self.m.video(video.read(path, preset, start_s, end_s, **(opts or {})))
         return {k: (v.tolist() if hasattr(v, "tolist") else v) for k, v in out.items()}
 
 
@@ -161,11 +161,11 @@ class Detect:
         weights.commit()
 
     @modal.method()
-    def run(self, path, preset, start_s=0.0, end_s=None):
+    def run(self, path, preset, start_s=0.0, end_s=None, opts=None):
         from deep import video
 
         data.reload()
-        out = self.m.video(video.read(path, preset, start_s, end_s))
+        out = self.m.video(video.read(path, preset, start_s, end_s, **(opts or {})))
         return {k: (v.tolist() if hasattr(v, "tolist") else v) for k, v in out.items()}
 
 
@@ -186,13 +186,13 @@ class Keypoints:
         weights.commit()
 
     @modal.method()
-    def run(self, path, preset, boxes, start_s=0.0, end_s=None):
+    def run(self, path, preset, boxes, start_s=0.0, end_s=None, opts=None):
         """Keypoints inside the person boxes the RTMDet pass (Detect, or Pose on the bench) found for the same frames."""
         from deep import video
 
         data.reload()
         bench_vol.reload()
-        out = self.m.video(video.read(path, preset, start_s, end_s), boxes)
+        out = self.m.video(video.read(path, preset, start_s, end_s, **(opts or {})), boxes)
         return {k: (v.tolist() if hasattr(v, "tolist") else v) for k, v in out.items()}
 
 
@@ -203,11 +203,11 @@ def pose_with_frontend(frontend=None, timing=None):
     if frontend not in ("sapiens2", "sapiens2-1b"):  # same list as deep.frontends.LIVE_OK (numpy-free here)
         raise ValueError(f"keypoint front-end {frontend!r} is bench-only")
 
-    def run(path, preset, start_s=0.0, end_s=None):
+    def run(path, preset, start_s=0.0, end_s=None, opts=None):
         t0 = time.time()
-        c = Detect().run.remote(path, preset, start_s, end_s)
+        c = Detect().run.remote(path, preset, start_s, end_s, opts)
         t1 = time.time()
-        out = Keypoints(frontend=frontend).run.remote(path, preset, c["boxes"], start_s, end_s)
+        out = Keypoints(frontend=frontend).run.remote(path, preset, c["boxes"], start_s, end_s, opts)
         if timing is not None:
             timing["detectS"] = round(t1 - t0, 1)
             timing["keypointsS"] = round(time.time() - t1, 1)
@@ -228,14 +228,14 @@ class Body:
         weights.commit()
 
     @modal.method()
-    def run(self, path, preset, boxes, K, start_s=0.0, end_s=None):
+    def run(self, path, preset, boxes, K, start_s=0.0, end_s=None, opts=None):
         import numpy as np
 
         from deep import video
 
         data.reload()
         bench_vol.reload()
-        frames = list(video.read(path, preset, start_s, end_s))
+        frames = list(video.read(path, preset, start_s, end_s, **(opts or {})))
         b = np.asarray(boxes, float)
         if len(b) != len(frames):
             raise ValueError("frame count changed between passes")
@@ -273,10 +273,16 @@ def analyse(job_id, req, paths, pose_fn, body_fn, *, hf_ok):
     metas = [video.meta(p) for p in paths]
     trims = [(u.get("startS", 0.0), u.get("endS")) for u in ups]
     focal = [u.get("focalPx") for u in ups]
+    # Frame timing (deep-timing/2): real frame times, repeated pictures, slow-motion mapping and the frame cap, per
+    # video. Optional new request fields: uploads[].captureFps (the phone's stated filming rate) and framePolicy
+    # ('truncate' default, 'segments', 'reject'). Old clients send neither and get the old behaviour, now reported.
+    opts = [{"policy": req.get("framePolicy") if req.get("framePolicy") in video.POLICIES else "truncate",
+             "capture_fps": u.get("captureFps")} for u in ups]
+    timing = [video.timing_report(p, preset, s, e, **o) for p, (s, e), o in zip(paths, trims, opts)]
     _job_set(job_id, status="running", progress=0.1, step="Finding the athlete in each video")
     cams = []
-    for p, (s, e), mt, f in zip(paths, trims, metas, focal):
-        c = pose_fn(p, preset, s, e)
+    for p, (s, e), mt, f, o in zip(paths, trims, metas, focal, opts):
+        c = pose_fn(p, preset, s, e, o)
         c = {k: (np.asarray(v, float) if isinstance(v, list) else v) for k, v in c.items()}
         c["focal_px"] = f
         cams.append(c)
@@ -294,7 +300,7 @@ def analyse(job_id, req, paths, pose_fn, body_fn, *, hf_ok):
         _job_set(job_id, progress=0.6, step="Estimating 3D from one video")
         try:
             K = G.intrinsics(cams[0]["w"], cams[0]["h"], focal_px=focal[0])
-            r = body_fn(paths[0], preset, cams[0]["boxes"].tolist(), K.tolist(), *trims[0])
+            r = body_fn(paths[0], preset, cams[0]["boxes"].tolist(), K.tolist(), *trims[0], opts[0])
             b = pipeline.path_b(r["ts"], np.asarray(r["k70"], float), height_m=h, mass_kg=m, preset=preset,
                                 setup_dir="/assets/opensim")
         except Exception as ex:  # noqa: BLE001
@@ -302,7 +308,8 @@ def analyse(job_id, req, paths, pose_fn, body_fn, *, hf_ok):
     if a is None and b is None:
         raise ValueError(errors[0] if errors else "One-phone analysis isn't switched on yet. Send two videos.")
     _job_set(job_id, progress=0.9, step="Writing the report")
-    out = pipeline.combine(a, b, preset=preset, bowl_arm=arm, extra_info={"warnings": errors} if errors else None)
+    out = pipeline.combine(a, b, preset=preset, bowl_arm=arm, extra_info={"warnings": errors} if errors else None,
+                           timing=timing)
     return out
 
 
