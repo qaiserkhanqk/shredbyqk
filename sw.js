@@ -138,6 +138,8 @@ const SHELL = [
   'js/fitnessage.js',
   'js/food-ur.js',
   'js/valuebar.js',
+  'js/healthhub.js',
+  'js/comprules.js',
   'js/food.js',
   'js/foodmemory.js',
   'js/foodphoto.js',

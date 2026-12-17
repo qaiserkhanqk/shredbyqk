@@ -81,11 +81,13 @@ const wk = weekOf(NOW).id, mo = legacyMonthOf(NOW).id;
 let sum = homeSummary({ S: {}, scores: { health: { score: null } }, now: NOW });
 eq(sum.ring.state, 'starting'); eq(sum.ring.title, 'Your score is taking shape'); ok(/How do you feel/.test(sum.ring.start), 'first step is the easiest one');
 eq(sum.standings.private, true, 'no coach: private, points only'); eq(standingsText(sum.standings).month, 'Private · points only');
-sum = homeSummary({ S: { board: { week: { period: wk, rank: 18, players: 240, at: NOW - H }, month: { period: mo, rank: 24, at: NOW - 8 * H } } }, scores: { health: { score: 82, band: { id: 'good' } }, nutrition: { score: 80 }, workout: { score: 70 }, recovery: { score: null }, activity: { score: 90 } }, week: { score: 68 }, now: NOW, connected: true });
+// 16 Dec 2026: a rank shows only after an explicit choice to take part (UX & retention brief, competition integrity 3).
+sum = homeSummary({ S: { profile: { compConsent: 'named' }, board: { week: { period: wk, rank: 18, players: 240, at: NOW - H }, month: { period: mo, rank: 24, at: NOW - 8 * H } } }, scores: { health: { score: 82, band: { id: 'good' } }, nutrition: { score: 80 }, workout: { score: 70 }, recovery: { score: null }, activity: { score: 90 } }, week: { score: 68 }, now: NOW, connected: true });
 eq(sum.ring.coverage, '3 of 4 areas'); const t = standingsText(sum.standings);
 eq(t.week, 'This week 68 pts · #18 of 240'); ok(/^This month #24 \(as of/.test(t.month), 'an old month rank says how old');
 eq(standing({ period: 'W2026-12-07', rank: 3, at: NOW }, wk, NOW).rank, null, 'last week\'s rank is never shown as this week\'s');
 eq(homeSummary({ S: { prefs: { hideCompetition: true } }, scores: {}, now: NOW }).standings.hidden, true, 'competition can be hidden from Home');
+eq(homeSummary({ S: { profile: { boardJoin: true, boardJoinVia: 'existing' }, board: { week: { period: wk, rank: 18, players: 240, at: NOW } } }, scores: {}, week: { score: 68 }, now: NOW, connected: true }).standings.private, true, 'a cached rank without consent stays private');
 eq(homeSummary({ S: { sessions: [{ at: NOW + 2 * 60e3, reps: 5 }] }, scores: {}, now: NOW }).ring.pending, 1, 'pending entries are shown as waiting');
 
 console.log(`wins + evidence + homecard: all pass (${n})`);

@@ -13,8 +13,11 @@ ok(boardPeriod('month', T, { season: 'calendar' }).id === 'M2026-12', 'calendar 
 ok(boardPeriod('month', new Date('2027-01-01T10:00:00+04:00').getTime()).id === 'LM2026-12', 'Thursday rule at a month edge');
 
 // Privacy defaults: new = private; people already on the board stay on; explicit choices are kept.
-let S = { profile: {} }; ok(boardPrivacy(S).joined === false && S.profile.boardJoinVia === 'default-private', 'new members start private');
-S = { profile: {}, cloud: { sentScores: { '2026-12-07': 1 } } }; ok(boardPrivacy(S).joined === true && S.profile.boardJoinVia === 'existing', 'existing members are not removed without asking');
+let S = { profile: {} }; ok(boardPrivacy(S).joined === false && S.profile.compConsentVia === 'default-private', 'new members start private (provenance field renamed 16 Dec 2026)');
+// Changed deliberately 16 Dec 2026 (UX & retention brief, competition integrity 3): uploads are not consent.
+S = { profile: {}, cloud: { sentScores: { '2026-12-07': 1 } } }; ok(boardPrivacy(S).joined === false, 'uploaded scores are not consent: private');
+S = { profile: { boardJoin: true, boardJoinVia: 'existing' } }; { const b = boardPrivacy(S); ok(!b.joined && b.needsAsk, 'a member placed on the board without asking is private and asked once'); ok(!boardPrivacy(S).needsAsk || S.profile.compConsentVia === 'ask-existing', 'migration is stable on rerun'); }
+S = { profile: { boardJoin: true, boardJoinVia: 'default-private', boardJoinAt: 5, boardHidden: true } }; ok(boardPrivacy(S).joined && boardPrivacy(S).anonymous, 'an earlier tap to join (boardJoinAt) is kept, anonymous');
 S = { profile: { boardJoin: false }, cloud: { sentScores: { a: 1 } } }; ok(boardPrivacy(S).joined === false, 'a choice to leave is kept');
 S = { profile: { boardJoin: true }, prefs: { hideRank: true } }; ok(boardPrivacy(S).hideRank, 'hide rank');
 

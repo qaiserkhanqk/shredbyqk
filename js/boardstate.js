@@ -1,6 +1,7 @@
 // Leaderboard state rules (brief §3, 15 Dec 2026): which period a board reply belongs to, what the phone may keep
 // and show, privacy defaults, and the gap line. Pure; tests/boardstate.test.mjs. Screen: js/board-ui.js.
 import { weekOf, legacyMonthOf, monthOf, DEFAULT_TZ } from './periods.js';
+import { consentOf, migrateConsent } from './comprules.js';
 
 /** The period a board tab shows now. The current season ranks months by the Thursday rule (server leaderboard()). */
 export function boardPeriod(range, now = Date.now(), { tz = DEFAULT_TZ, season = 'legacy' } = {}) {
@@ -9,17 +10,18 @@ export function boardPeriod(range, now = Date.now(), { tz = DEFAULT_TZ, season =
 }
 
 /**
- * Privacy (brief §3): joining is a choice. Members who were already on the board before 15 Dec 2026 stay on it
- * (nothing changes for them without asking); everyone else starts private. Fills S.profile.boardJoin once.
- * Returns { joined, anonymous, hideRank }.
+ * Privacy: joining is a choice the person makes in Competition, never inferred. Until 16 Dec 2026 members whose
+ * phone had uploaded scores (sentScores) or held a rank were kept on the board as 'existing'; the UX & retention
+ * brief (competition integrity 3) says consent may not be inferred from uploads or cached ranks, so they are now
+ * private and asked once (needsAsk). Explicit taps are kept. Rules: js/comprules.js consentOf / migrateConsent.
+ * Returns { joined, anonymous, hideRank, state, needsAsk }.
  */
 export function boardPrivacy(S) {
   const p = (S.profile ||= {});
-  if (p.boardJoin == null) {
-    const wasOn = !!(S.board?.week?.rank || S.board?.month?.rank || Object.keys(S.cloud?.sentScores || {}).length);
-    p.boardJoin = wasOn; p.boardJoinVia = wasOn ? 'existing' : 'default-private';
-  }
-  return { joined: !!p.boardJoin, anonymous: !!p.boardHidden, hideRank: !!S.prefs?.hideRank };
+  const before = consentOf(p); migrateConsent(p);
+  const state = p.compConsent, joined = state === 'anonymous' || state === 'named';
+  p.boardJoin = joined; // older readers (homecard.js, sync.js board_opt_in) see the same answer
+  return { joined, anonymous: state === 'anonymous', hideRank: !!S.prefs?.hideRank, state, needsAsk: p.compConsentVia === 'ask-existing' && !before.explicit };
 }
 
 /** Keep one board reply for its period and account only. mine: the server row with me = true (or null). */

@@ -38,6 +38,10 @@ export function weekOf(t = Date.now(), tz = DEFAULT_TZ) {
   const s = mondayOf(keyOf(t, tz)), e = addDays(s, 7);
   return make('week', `W${s}`, s, e, tz, { label: `${nice(s)} – ${nice(addDays(e, -1))}` });
 }
+/** Competition week (UX & retention brief, competition integrity 5): one community clock for week keys, scoring
+ *  boundaries, frozen targets and uploads. Personal day activities stay on the phone's own day. */
+export const compWeekKey = (t = Date.now(), tz = DEFAULT_TZ) => weekOf(t, tz).start;
+export const compWeekStart = (t = Date.now(), tz = DEFAULT_TZ) => startOf(weekOf(t, tz).start, tz);
 /** The calendar month containing t (next season). */
 export function monthOf(t = Date.now(), tz = DEFAULT_TZ) {
   const k = keyOf(t, tz), s = k.slice(0, 8) + '01', [y, m] = s.split('-').map(Number);

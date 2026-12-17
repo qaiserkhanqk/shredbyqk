@@ -20,12 +20,14 @@ export const MAX = { train: 30, food: 20, steps: 10, fitness: 10, recovery: 10, 
 const FOOD_DAYS = 5, STEP_DAYS = 5;
 
 import { dayTotals, targets } from './nutrition.js';
-import { occurred, validSet, checkAnswers, stepGoal, trainGoal, normKey, keyOf, MAX_STEPS } from './evidence.js';
+import { compWeekKey, compWeekStart } from './periods.js';
+import { occurred, validSet, validRecord, checkAnswers, stepGoal, trainGoal, normKey, keyOf, MAX_STEPS } from './evidence.js';
 /** Planned training days a week: the plan, else the program, else 4 (current season; js/evidence.js trainGoal). */
 const target = S => { const g = trainGoal(S); return Math.max(2, Math.min(6, g.perWeek || 4)); };
 /** The target a past week was scored against: frozen the first time that week was scored (S.weekTargets, written by
  *  js/sync.js), so a plan edit can never raise a week that has already happened (brief §5.3, 15 Dec 2026). */
-export const targetFor = (S, ws) => +S.weekTargets?.[weekKey(ws)] || target(S);
+// Frozen targets are keyed by the community week since 16 Dec 2026; older phones saved the local key (same date in Dubai).
+export const targetFor = (S, ws) => +S.weekTargets?.[compWeekKey(ws)] || +S.weekTargets?.[weekKey(ws)] || target(S);
 
 /**
  * Score for the week starting at ws (default this week). Returns { score, parts, tips }.
@@ -38,9 +40,10 @@ export const targetFor = (S, ws) => +S.weekTargets?.[weekKey(ws)] || target(S);
  * - recovery, sleep, mind (10 each): the morning check (Hooper 1–7 scale: 1 best) scored for quality, times how many
  *   days that item was answered (5 days = full). Calm days add 2 each to mind.
  */
-export function weekScore(S, ws = weekStart(), now = Date.now()) {
+export function weekScore(S, ws = null, now = Date.now()) {
+  ws ??= compWeekStart(now); // competition week on the community clock (Asia/Dubai), brief competition integrity 5
   const we = ws + 7 * DAY, inWeek = t => occurred(t, now) === 'ok' && t >= ws && t < we;
-  const trainDays = new Set([...(S.sessions || []).filter(s => validSet(s, now) && inWeek(s.at)), ...(S.classes || []).filter(c => c && inWeek(c.at))].map(s => dayKey(s.at))).size;
+  const trainDays = new Set([...(S.sessions || []).filter(s => validSet(s, now) && inWeek(s.at)), ...(S.classes || []).filter(c => validRecord(c, now) && inWeek(c.at))].map(s => dayKey(s.at))).size;
   const tgt = targetFor(S, ws);
   const parts = { train: Math.round(MAX.train * Math.min(1, trainDays / tgt)) };
 
@@ -56,7 +59,7 @@ export function weekScore(S, ws = weekStart(), now = Date.now()) {
   const pts = (max, it) => Math.round(max * Math.min(1, it.n / 5) * it.q);
   parts.recovery = pts(MAX.recovery, item('fatigue', 'soreness'));
   parts.sleep = pts(MAX.sleep, item('sleepQ'));
-  const calmDays = new Set((S.calm || []).filter(c => c && !c.demo && inWeek(c.at)).map(c => dayKey(c.at))).size;
+  const calmDays = new Set((S.calm || []).filter(c => validRecord(c, now) && inWeek(c.at)).map(c => dayKey(c.at))).size;
   parts.mind = Math.min(MAX.mind, pts(MAX.mind, item('stress')) + calmDays * 2);
   const answered = days.filter(d => d.answered.length).length, cover = Math.min(1, answered / 5);
 
