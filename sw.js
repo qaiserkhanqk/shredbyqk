@@ -1,7 +1,7 @@
 // Offline support: the app shell and the default model are cached at install, so the app opens with no
 // signal at the gym. App code (HTML, JS, CSS) is network-first: online, every deploy reaches the phone on
 // its next open; offline, the cached copy is used. Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v269';
+const CACHE = 'shred-qk-v270';
 const SHELL = [
   './',
   'index.html',
@@ -174,6 +174,8 @@ const SHELL = [
   'js/mindview.js',
   'js/barrier.js',
   'js/barrier-ui.js',
+  'js/opportunity.js', // canonical opportunities: confirmed misses only (17 Dec 2026)
+  'js/changed-ui.js', // "Something changed?" on the Today card (17 Dec 2026)
   'js/todaycard.js',
   'js/evidence.js', 'js/wins.js', 'js/homecard.js', 'js/periods.js', 'js/scoresync.js', 'js/season.js', 'js/boardstate.js', 'js/awards.js', 'js/usage.js', 'js/cohort.js', 'js/feedback-ui.js',
   'js/combine/dropjump.js',
