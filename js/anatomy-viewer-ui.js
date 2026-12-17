@@ -1,0 +1,176 @@
+// The shared anatomy viewer sheet (Connected coaching brief §6, 17 Dec 2026). Opened from inside a feature (an exercise
+// in Daily Gym, the active rehab plan), never from a tab of its own. Loaded with import() only when someone opens it,
+// so start-up is unchanged. Display only: it reads the bundled BodyParts3D model and the person's logged sets for
+// "My progress"; it writes nothing and feeds no measurement, score, plan or rule (tests/anatomy-isolation.test.mjs).
+//
+// Draws with the existing renderer (js/skeleton3d.js createRenderer) on a still reference pose. Only redraws when
+// something changes (no animation loop), and gives the GPU back on close (destroy → loseContext).
+import { createRenderer, loadSkeleton, solveFromAngles, cameraFor, toScreen, deviceLod, parseGLB, ATTRIBUTION } from './skeleton3d.js';
+import { loadMuscles } from './muscles3d.js';
+import { ensureCss, esc } from './move-ui.js';
+import { structures, search, openFor, infoFor, pick, samples, applyMat, KINDS, REVIEW } from './anatomy-viewer.js';
+
+const TAP_PX = 8;          // [J] a pointer that moves less than this between down and up is a tap, not a drag
+const ZOOM = [0.8, 4];     // [J] zoom limits (framing only)
+const PITCH = [-40, 70];   // [J] orbit limits so the body never flips upside down
+
+/** Open the viewer. ctx: as openFor (js/anatomy-viewer.js). opts: { doc, S, lib, fetchFn, onClose }. Returns { close }. */
+export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, fetchFn = globalThis.fetch, onClose } = {}) {
+  ensureCss(doc);
+  doc.querySelector('.av-sheet')?.__avClose?.();
+  const start = openFor(ctx), list = structures();
+  const st = { layer: start.layer, alpha: 1, sel: start.select, isolate: !!start.isolate, yaw: 0, pitch: 8, zoom: start.zoom || 1, pan: [0, 0], q: '' };
+  let focusAt = null; // the joint the camera looks at (rehab), set once the pose is solved
+  const ac = new AbortController(), on = (el, ev, fn, o = {}) => el.addEventListener(ev, fn, { ...o, signal: ac.signal });
+  const back = doc.activeElement;
+  const el = doc.createElement('div');
+  el.className = 'av-sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'avTitle');
+  el.innerHTML = `
+    <div class="av-head"><div><span class="av-kind">${esc(KINDS[start.kind])}</span><h2 id="avTitle">${esc(start.title)}</h2></div>
+      <button type="button" class="av-close" data-av="close" aria-label="Close the anatomy viewer">Close</button></div>
+    <div class="av-stage"><canvas class="av-canvas" width="720" height="900" role="img" aria-label="3D reference anatomy. Drag to turn, pinch or scroll to zoom, two fingers or Shift-drag to move, tap a part to select it."></canvas>
+      <p class="av-fallback" role="status" hidden></p></div>
+    <div class="av-row" role="group" aria-label="Layers">
+      ${[['combined', 'Both'], ['muscles', 'Muscles'], ['bones', 'Bones']].map(([k, w]) => `<button type="button" data-av="layer" data-layer="${k}" aria-pressed="${st.layer === k}">${w}</button>`).join('')}
+      <label class="av-see">See-through <input type="range" min="0" max="85" value="0" data-av="see" aria-label="Make the muscles see-through to show the bones"></label></div>
+    <div class="av-row" role="group" aria-label="View">
+      <button type="button" data-av="isolate" aria-pressed="${st.isolate}">Show only the selected part</button>
+      <button type="button" data-av="zin" aria-label="Zoom in">Zoom +</button><button type="button" data-av="zout" aria-label="Zoom out">Zoom −</button>
+      <button type="button" data-av="reset">Reset view</button></div>
+    <section class="av-info" aria-live="polite"></section>
+    <label class="av-search">Find a muscle or bone <input type="search" data-av="q" autocomplete="off" placeholder="e.g. glutes, knee, deltoid"></label>
+    <ul class="av-list" aria-label="Parts you can select"></ul>
+    <p class="av-note">${esc(start.note)} Cross-sections and cut-away slices are not available in this viewer. ${esc(REVIEW.note)}</p>
+    <p class="av-credit">${esc(ATTRIBUTION)}</p>`;
+  doc.body.appendChild(el);
+  const $ = s => el.querySelector(s), cv = $('.av-canvas'), fb = $('.av-fallback');
+  let r3 = null, sk = null, mglb = null, sol = null, raf = 0, dead = false;
+  const centres = {}; // structure id → { pts: rest-space sample points, mat }
+  const fallback = text => { fb.hidden = false; fb.textContent = text; cv.hidden = true; };
+
+  function draw() {
+    if (raf || dead) return;
+    raf = globalThis.requestAnimationFrame(() => {
+      raf = 0; if (!r3 || !sol || dead) return;
+      const cam = camera(), sel = list.find(s => s.id === st.sel);
+      const muscleSel = sel?.layer === 'muscle' ? sel.id : null, boneSel = sel?.layer === 'bone' ? sel.id : null;
+      // The exercise's group stays lit until the person picks another part; the opening joint isolates as a whole.
+      const targets = start.targets && (!sel || st.sel === start.select) ? start.targets : muscleSel ? { main: [muscleSel], also: [] } : null;
+      const isolate = st.isolate ? (start.isolate && (!sel || start.isolate.includes(st.sel)) ? start.isolate : boneSel ? [boneSel] : null) : null;
+      r3.draw(sol, cam, { layer: st.layer, muscleAlpha: st.isolate && muscleSel ? 0.35 : st.alpha, targets, isolate, highlight: boneSel ? [boneSel] : [] });
+    });
+  }
+  const camera = () => {
+    const f = focusAt || [0, 0.85, 0], t = [f[0] + st.pan[0], f[1] + st.pan[1], f[2]];
+    return cameraFor({ yaw: st.yaw, pitch: st.pitch, zoom: st.zoom, target: t, aspect: cv.width / cv.height, dist: 4.2 });
+  };
+
+  function renderInfo() {
+    const i = st.sel && infoFor(st.sel, { S, lib });
+    $('.av-info').innerHTML = !i ? '<p class="av-muted">Tap a part, or pick one from the list below.</p>' : `
+      <h3>${esc(i.name)}</h3><p class="av-muted">${esc(i.kind)} · ${esc(i.region)}</p>
+      <details open><summary>What it does</summary><p>${esc(i.does || 'Not described yet.')}</p><p class="av-muted">Plain-language summary, ${esc(i.review)} by a physiotherapist.</p></details>
+      ${i.progress ? `<details><summary>My progress</summary><p>${esc(i.progress)}</p></details>` : ''}
+      ${i.todo.length ? `<details><summary>What can I do?</summary><p>Exercises in the library that train this group: ${i.todo.map(esc).join(', ')}.</p></details>` : ''}`;
+  }
+  function renderList() {
+    const r = st.q ? search(st.q, list) : { found: list.filter(s => s.layer === 'bone' || s.side === 'L'), missing: [] };
+    $('.av-list').innerHTML = r.found.slice(0, 60).map(s => `<li><button type="button" data-av="pick" data-id="${esc(s.id)}" aria-pressed="${s.id === st.sel}">${esc(s.name)}</button></li>`).join('')
+      + r.missing.map(m => `<li class="av-missing">${esc(m)}: not in the bundled model, so it can't be shown.</li>`).join('')
+      + (!r.found.length && !r.missing.length ? '<li class="av-muted">Nothing matches.</li>' : '');
+  }
+  function select(id) { st.sel = id; renderInfo(); renderList(); draw(); }
+
+  // Pointer: drag turns, Shift-drag or two fingers moves, pinch or wheel zooms, a tap selects.
+  const pts = new Map(); let down = null, pinch0 = null;
+  on(cv, 'pointerdown', e => { cv.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); down = { x: e.clientX, y: e.clientY, moved: 0, shift: e.shiftKey };
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: st.zoom, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; } });
+  on(cv, 'pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p || !down) return;
+    const dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]); down.moved += Math.abs(dx) + Math.abs(dy);
+    if (pts.size === 2 && pinch0) {
+      const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      st.zoom = clamp(pinch0.z * d / (pinch0.d || 1), ...ZOOM); st.pan = [st.pan[0] - (c[0] - pinch0.c[0]) * 0.002 / st.zoom, st.pan[1] + (c[1] - pinch0.c[1]) * 0.002 / st.zoom]; pinch0.c = c;
+    } else if (down.shift) st.pan = [st.pan[0] - dx * 0.003 / st.zoom, st.pan[1] + dy * 0.003 / st.zoom];
+    else { st.yaw -= dx * 0.5; st.pitch = clamp(st.pitch + dy * 0.3, ...PITCH); }
+    draw();
+  });
+  const up = e => {
+    pts.delete(e.pointerId); if (pts.size < 2) pinch0 = null;
+    if (down && down.moved < TAP_PX && !pts.size && sol) {
+      const b = cv.getBoundingClientRect(), x = (e.clientX - b.left) * cv.width / b.width, y = (e.clientY - b.top) * cv.height / b.height;
+      const id = pick(projected(), x, y, { maxPx: 44 * cv.width / Math.max(1, b.width) });
+      if (id) select(id);
+    }
+    if (!pts.size) down = null;
+  };
+  on(cv, 'pointerup', up); on(cv, 'pointercancel', e => { pts.delete(e.pointerId); down = null; pinch0 = null; });
+  on(cv, 'wheel', e => { e.preventDefault(); st.zoom = clamp(st.zoom * (e.deltaY < 0 ? 1.1 : 0.9), ...ZOOM); draw(); }, { passive: false });
+  cv.tabIndex = 0;
+  on(cv, 'keydown', e => {
+    const k = { ArrowLeft: () => (st.yaw += 10), ArrowRight: () => (st.yaw -= 10), ArrowUp: () => (st.pitch = clamp(st.pitch - 6, ...PITCH)), ArrowDown: () => (st.pitch = clamp(st.pitch + 6, ...PITCH)),
+      '+': () => (st.zoom = clamp(st.zoom * 1.15, ...ZOOM)), '=': () => (st.zoom = clamp(st.zoom * 1.15, ...ZOOM)), '-': () => (st.zoom = clamp(st.zoom / 1.15, ...ZOOM)) }[e.key];
+    if (k) { e.preventDefault(); k(); draw(); }
+  });
+  // The parts visible in this layer, projected to canvas pixels, nearest first.
+  function projected() {
+    const cam = camera(), out = [], show = st.layer === 'bones' ? 'bone' : st.layer === 'muscles' ? 'muscle' : null;
+    for (const s of list) {
+      if (show && s.layer !== show) continue;
+      const c = centres[s.id]; if (!c) continue;
+      for (const q of c.pts) {
+        const w = applyMat(c.mat, q), px = toScreen(cam.vp, w, cv.width, cv.height); if (!px) continue;
+        out.push({ id: s.id, x: px[0], y: px[1], depth: Math.hypot(w[0] - cam.eye[0], w[1] - cam.eye[1], w[2] - cam.eye[2]) - (s.layer === 'muscle' && st.layer === 'combined' ? 0.05 : 0) });
+      }
+    }
+    return out;
+  }
+
+  on(el, 'click', e => {
+    const b = e.target.closest('[data-av]'); if (!b) return;
+    const a = b.dataset.av;
+    if (a === 'close') return close();
+    if (a === 'layer') { st.layer = b.dataset.layer; el.querySelectorAll('[data-av="layer"]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }
+    if (a === 'isolate') { st.isolate = !st.isolate; b.setAttribute('aria-pressed', String(st.isolate)); }
+    if (a === 'zin') st.zoom = clamp(st.zoom * 1.2, ...ZOOM);
+    if (a === 'zout') st.zoom = clamp(st.zoom / 1.2, ...ZOOM);
+    if (a === 'reset') Object.assign(st, { yaw: 0, pitch: 8, zoom: start.zoom || 1, pan: [0, 0], alpha: 1, layer: start.layer, isolate: !!start.isolate, sel: start.select }) && ($('[data-av="see"]').value = 0, el.querySelectorAll('[data-av="layer"]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.layer === st.layer))), renderInfo(), renderList());
+    if (a === 'pick') return select(b.dataset.id);
+    draw();
+  });
+  on(el, 'input', e => {
+    const t = e.target;
+    if (t.dataset.av === 'see') { st.alpha = 1 - Number(t.value) / 100; draw(); }
+    if (t.dataset.av === 'q') { st.q = t.value; renderList(); }
+  });
+  on(el, 'keydown', e => { if (e.key === 'Escape') close(); });
+  on(cv, 'webglcontextlost', e => { e.preventDefault(); r3 = null; fallback('The 3D view stopped (the device needed the graphics memory). The list and the facts below still work. Close and reopen to try again.'); });
+
+  function close() {
+    if (dead) return; dead = true; ac.abort(); if (raf) globalThis.cancelAnimationFrame?.(raf);
+    try { r3?.destroy(); } catch {}
+    r3 = null; el.remove(); back?.focus?.(); onClose?.();
+  }
+  el.__avClose = close;
+  renderInfo(); renderList(); $('.av-close').focus();
+
+  // Load the model after the sheet is on screen. Bones first; muscles follow on capable devices.
+  (async () => {
+    try {
+      const lod = deviceLod();
+      sk = await loadSkeleton({ fetchFn, lod }); if (dead) return;
+      try { r3 = createRenderer(cv, sk.glb); } catch { r3 = null; }
+      if (!r3) return fallback('3D needs WebGL 2, which this device or browser does not offer. The list and the facts below still work.');
+      sol = solveFromAngles(sk.manifest, { a: {} }); sol.estimated.clear(); // a still reference pose: nothing is "held"
+      if (start.focus) focusAt = start.focus.startsWith('W:') ? sol.W[start.focus.slice(2)] || null : sol.joints[start.focus] || null;
+      for (const [name, m] of Object.entries(sk.glb.segments)) { const pts = samples(m.pos); if (pts.length && sol.mats[name]) centres[name] = { pts, mat: sol.mats[name] }; }
+      draw();
+      mglb = await loadMuscles({ fetchFn, lod: sk.lod || lod, parse: parseGLB }); if (dead || !r3) return;
+      r3.addMuscles(mglb);
+      for (const [name, m] of Object.entries(mglb.segments || {})) { const pts = samples(m.pos), seg = m.segs?.[0]; if (pts.length && seg && sol.mats[seg]) centres[name] = { pts, mat: sol.mats[seg] }; }
+      draw();
+    } catch { if (!dead && !r3) fallback('The anatomy model could not be loaded. The list and the facts below still work.'); }
+  })();
+  return { close, state: st, projected: () => projected() }; // projected: for tests (tap targets on screen)
+}
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));

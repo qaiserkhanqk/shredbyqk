@@ -1072,6 +1072,22 @@ function renderHomeScore() {
   function askFb() { if (line.count > 0 && hsWinsOpen && !el.querySelector('.fb-ask')) safe('feedback', () => mountFeedback(el, S, 'home_wins', { save: persist, question: 'Were today\'s wins useful to see?' })); }
 }
 let hsCounted = 0;
+/* Shared anatomy viewer (Connected coaching brief §6, 17 Dec 2026): opened from inside Daily Gym and the rehab plan, behind
+   the anatomyViewer switch. Loaded with import() on first open so start-up is unchanged. Reference anatomy only. */
+const ANAT_GROUPS = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Core']; // js/muscles3d.js MUSCLE_GROUPS keys
+const ANAT_AREAS = new Set(['Knee', 'Hip', 'Pelvis', 'Thigh', 'Ankle & foot', 'Shin', 'Shoulder', 'Elbow', 'Wrist & hand', 'Lower back', 'Upper back', 'Neck']); // js/anatomy-viewer.js AREA_JOINT keys
+const areaJointOf = area => (ANAT_AREAS.has(area) ? area : null);
+function anatBtn(k, it) {
+  if (!moveFlag('anatomyViewer') || !(it.muscles || []).some(g => ANAT_GROUPS.includes(g))) return '';
+  return `<button type="button" class="linkbtn wl-anat" data-anat="${esc(k)}">Explore the muscles in 3D</button>`;
+}
+async function openAnat(ctx) {
+  try {
+    const [{ openAnatomy }, AV] = await Promise.all([import('./anatomy-viewer-ui.js'), import('./anatomy-viewer.js')]);
+    if (ctx.feature === 'rehab') ctx = { ...ctx, joint: AV.areaJoint(ctx.joint) };
+    openAnatomy(ctx, { S, lib: LIB });
+  } catch { toast('The anatomy viewer could not open. Check your connection and try again.'); }
+}
 // "Plan my next walk": one local reminder, only when the person taps it (no new push by default), at the time they
 // usually walk after dinner (median of their recent walks), or 8:30 p.m. [J] without history.
 async function planNextWalk() {
@@ -5177,7 +5193,7 @@ function renderRehabDashboard() {
         ${doneToday ? '' : `<button class="cta" type="button" id="rsStart" data-train="${first}">Start with ${esc(LIB[first].name)}</button>`}
         <button class="linkbtn" type="button" id="rsList" style="align-self:flex-start;min-height:44px">See all ${n} exercises</button></div>`; })()}
     <div class="card stack patient-file">
-      <div class="card-head" style="margin:0"><div><span class="eyebrow">Your programme · phase ${p.phase + 1} of ${c.phases.length}${p.postOp ? ' · after surgery: follow your physio\'s plan' : ''}</span><h2 class="display h2">${esc(ph.name)}</h2><span class="muted small">${esc(ph.goal)}</span></div></div>
+      <div class="card-head" style="margin:0"><div><span class="eyebrow">Your programme · phase ${p.phase + 1} of ${c.phases.length}${p.postOp ? ' · after surgery: follow your physio\'s plan' : ''}</span><h2 class="display h2">${esc(ph.name)}</h2><span class="muted small">${esc(ph.goal)}</span></div></div>${moveFlag('anatomyViewer') && areaJointOf(c.area) ? `<button type="button" class="linkbtn" data-anatrehab="1">See the ${esc(c.area.toLowerCase())} in 3D (reference anatomy)</button>` : ''}
       <div class="phase-track">${c.phases.map((_, i) => `<i class="${i < p.phase ? 'done' : i === p.phase ? 'now' : ''}"></i>`).join('')}</div>
       ${(() => { // Comparison doc fix #17: the patient sees their adherence this week (Monday to Sunday).
         const { done, want } = rehabWeek(p);
@@ -5254,6 +5270,7 @@ function renderRehabDashboard() {
   $('#rerate').onclick = openReassess;
   $('#goKneeTest') && ($('#goKneeTest').onclick = () => { tab('gait'); $('[data-test=sls]').click(); });
   $$('#rehabActive [data-romtest]').forEach(b => b.onclick = () => startRomTest(b.dataset.romtest));
+  $$('#rehabActive [data-anatrehab]').forEach(b => b.onclick = () => openAnat({ feature: 'rehab', joint: areaJointOf(c.area), side: p.injured === 'L' || p.injured === 'R' ? p.injured : 'L' }));
   $$('#rehabActive [data-strength]').forEach(b => b.onclick = () => openStrength(b.dataset.strength));
   $('#rateOverall').onclick = () => openRating();
   $$('#rehabActive [data-outcome]').forEach(b => b.onclick = () => openOutcome(b.dataset.outcome));
@@ -7594,7 +7611,7 @@ function renderWorkLog() {
       <div class="wl-tools"><button type="button" class="cta" data-wlcoach="${e.k}">${e.complete ? 'Do it again' : 'Start with QK'}</button></div></div>`;
     return `<div class="wl-ex${e.complete ? ' complete' : ''}" data-wlex="${e.k}">
       <div class="wl-exhead"><button type="button" class="wl-name" data-wlhist="${e.k}" aria-label="${esc(it.name)}: history"><b>${esc(it.name)}</b><span class="chev" aria-hidden="true">›</span></button><div class="wl-tools">${tools}</div></div>
-      ${note ? `<p class="muted small" style="margin:0">${esc(note.trim())}</p>` : ''}${exNote(e.k)}${jointLine(e)}${stallLine(e)}${warmLine(e, first)}${how}
+      ${note ? `<p class="muted small" style="margin:0">${esc(note.trim())}</p>` : ''}${exNote(e.k)}${jointLine(e)}${stallLine(e)}${warmLine(e, first)}${how}${anatBtn(e.k, it)}
       <div class="wl-grid head"><span>Set</span><span>Previous</span><span>${e.plan.cls ? u : ''}</span><span>Reps</span><span>✓</span></div>
       ${e.rows.map(r => `<div class="wl-grid wl-row${r.done ? ' done' : ''}${r.type ? ' ty-' + r.type : ''}" data-wlk="${e.k}" data-wln="${r.n}" ${r.done ? `data-wlat="${r.at}"` : ''} ${r.n === e.lastN && !r.type ? `data-wllast="${e.rule.mode}"` : ''}>
         <span class="n wl-type${r.type ? ' t-' + r.type : ''}" aria-hidden="true">${r.type || r.wn || r.n}</span><span class="prev">${r.prev ? (r.prev.kg != null ? `${show(r.prev.kg)} ${u} × ${r.prev.reps}` : `${r.prev.reps} reps`) : '–'}</span>
@@ -7811,6 +7828,7 @@ $('#wlList').addEventListener('click', e => {
   }
   const coach = t.closest('[data-wlcoach]'); if (coach) { camFromWork = true; return openSetup(coach.dataset.wlcoach); }
   const sw = t.closest('[data-wlswap]'); if (sw) { exKey = sw.dataset.wlswap; return $('#busyBtn').onclick(); }
+  const anb = t.closest('[data-anat]'); if (anb) { const x = LIB[anb.dataset.anat]; return openAnat({ feature: 'gym', muscles: x?.muscles || [], exercise: x?.name }); }
   const hist = t.closest('[data-wlhist]'); if (hist) return showExHistory(hist.dataset.wlhist);
 });
 /** One exercise's past sessions (newest first) and best set; the charts live in Progress. */
