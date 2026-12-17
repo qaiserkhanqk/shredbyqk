@@ -6,7 +6,7 @@ import { keyOf, addDays, validSet, validRecord } from './evidence.js';
 
 // v2 (17 Dec 2026, UX & retention brief): visible Home visits apart from renders, lifecycle milestones, meaningful
 // action days derived from real records, and uploads only from the day sharing was turned on.
-export const MEASURE_VERSION = 2;
+export const MEASURE_VERSION = 3; // 3 (17 Dec 2026): presentation-gated visits and wins, separate lifecycle events
 export const KEEP_DAYS = 60;                 // [J] local counts kept for two months
 export const FEEDBACK_GAP_DAYS = 14;         // [J] at most one "Was this useful?" every 14 days (brief §8 budget)
 export const FEEDBACK_SETTLE_DAYS = 3;       // [J] never in someone's first 3 days
@@ -24,34 +24,121 @@ export function setSharing(S, on, now = Date.now()) {
   return p.shareUsage;
 }
 
-/* Lifecycle milestones: each recorded once, first time wins (retries and a second phone don't move it). */
-export const MILESTONES = Object.freeze(['first_visit', 'signup', 'quick_start', 'onboarding_done', 'plan_accepted', 'first_action', 'goal_complete']);
+/* Lifecycle events (17 Dec 2026, owner's brief §5B): each recorded once, first time wins, so a retry, a double tap or a
+ * second phone never moves or doubles it. Existing names are kept; what each one means is in
+ * docs/launch/analytics-dictionary.md. Before 17 Dec 2026 'signup' and 'onboarding_done' were written together when the
+ * plan was committed, so abandonment could only be seen as "neither"; now 'signup' is the start of sign-up and the
+ * steps in between are their own events.
+ *   first_start         first eligible start: sign-up begun or a quick start, whichever came first (cohort day 0)
+ *   signup              sign-up begun ("Make my plan")            quick_start      temporary start (a quick-start session)
+ *   route_selected      a route chosen                            draft_saved      the sign-up draft first saved
+ *   preview_shown       the plan preview shown                    deferred         "Decide later" chosen deliberately
+ *   onboarding_done     sign-up finished                          plan_accepted    a plan accepted (sign-up or quick start)
+ *   second_opportunity  the first visible Home visit on a later calendar day than first_start
+ *   goal_complete       outcome: a programme run to its end       exit             voluntary exit: the member stopped their programme
+ * first_action (first completed action) and maintenance are not written here: they are derived from the records
+ * (lifecycle()), so they are the same on every phone and after offline retries. 'first_action' stays a valid name
+ * for older rows. */
+export const MILESTONES = Object.freeze(['first_visit', 'first_start', 'signup', 'quick_start', 'route_selected', 'draft_saved', 'preview_shown', 'deferred', 'onboarding_done', 'plan_accepted', 'first_action', 'second_opportunity', 'goal_complete', 'exit']);
+const STARTS = ['signup', 'quick_start'];
 export function milestone(S, name, now = Date.now()) {
-  if (!MILESTONES.includes(name)) return false;
+  if (!MILESTONES.includes(name) || !Number.isFinite(now)) return false;
   const m = (S.measure ||= { v: MEASURE_VERSION, days: {}, sent: {} }); m.milestones ||= {};
+  if (STARTS.includes(name) && m.milestones.first_start == null) m.milestones.first_start = now;
   if (m.milestones[name] != null) return false;
   m.milestones[name] = now; return true;
 }
 
-/** A visible Home visit: Home on screen and the app in front. Background renders and refreshes within 5 minutes
- *  are not new visits (home_open counted renders and stays only for older rows). Returns today's visit count. */
+/** A visible Home visit: Home on screen and the app in front. Call it once Home has been presented (presenceGate
+ *  below), never from a render: background renders, opening Progress and timer refreshes are not visits. A second
+ *  presentation within 5 minutes is the same visit. Returns today's visit count. */
 export const VISIT_GAP_MS = 5 * 60e3; // [J]
 export function homeVisit(S, { now = Date.now(), visible = true, tz } = {}) {
   const m = (S.measure ||= { v: MEASURE_VERSION, days: {}, sent: {} }), day = keyOf(now, tz);
   if (!visible || (m.lastVisit && now - m.lastVisit < VISIT_GAP_MS && now >= m.lastVisit)) return m.days[day]?.home_visit || 0;
   m.lastVisit = now;
+  const fs = m.milestones?.first_start;
+  if (fs != null && day > keyOf(fs, tz)) milestone(S, 'second_opportunity', now);
   return track(S, 'home_visit', { now, tz });
+}
+
+/**
+ * Presentation gate (17 Dec 2026): something counts as seen (a Home visit, a win celebrated) only once it has been in
+ * front of the person: the app visible AND the screen showing, for at least dwellMs, or announced to a screen reader
+ * from a visible live region. Renders alone never mark anything. env = { visible(), shown(), later(fn, ms) -> handle,
+ * cancel(handle) }. offer(key, onSeen) waits for presentation (offering the same key again, as a re-render does, keeps
+ * the one wait); nudge() re-checks after a screen switch or a visibility change; drop() forgets the offer (celebrations
+ * turned off, a new day, nothing to celebrate any more). onSeen runs at most once per offer.
+ */
+export const PRESENT_DWELL_MS = 600; // [J] long enough to have been on screen, shorter than a glance at Home
+export function presenceGate(env, { dwellMs = PRESENT_DWELL_MS } = {}) {
+  let pending = null, timer = null;
+  const stop = () => { if (timer != null) { env.cancel?.(timer); timer = null; } };
+  const fire = () => { const p = pending; pending = null; stop(); try { p?.onSeen(); } catch { /* counting never breaks the screen */ } };
+  const arm = () => {
+    stop(); if (!pending || !(env.visible() && env.shown())) return;
+    const key = pending.key;
+    timer = env.later(() => { timer = null; if (pending?.key === key && env.visible() && env.shown()) fire(); }, dwellMs);
+  };
+  return {
+    offer(key, onSeen) { if (pending?.key === key) { pending.onSeen = onSeen; if (timer == null) arm(); return; } pending = { key, onSeen }; arm(); },
+    nudge: arm,
+    announced(key) { if (pending?.key === key && env.visible() && env.shown()) fire(); },
+    drop(key) { if (key == null || pending?.key === key) { pending = null; stop(); } },
+    get pending() { return pending?.key ?? null; },
+  };
 }
 
 /** Days with a meaningful action: a valid completed session, a genuine meal log or a finished calm break. Page views,
  *  leaderboard views, notifications and wearable imports alone never count. Derived from the records, so it is the
  *  same on every phone and after offline retries. Returns sorted day keys; nothing about what was done. */
+function meaningfulTimes(S, now) {
+  const out = [];
+  for (const s of S.sessions || []) if (validSet(s, now)) out.push(+s.at);
+  for (const e of S.food?.log || []) if (validRecord(e, now) && e.ref) out.push(+e.at);
+  for (const c of S.calm || []) if (validRecord(c, now)) out.push(+c.at);
+  return out.filter(Number.isFinite).sort((a, b) => a - b);
+}
 export function meaningfulDays(S, { now = Date.now(), tz } = {}) {
-  const days = new Set(), add = t => days.add(keyOf(t, tz));
-  for (const s of S.sessions || []) if (validSet(s, now)) add(s.at);
-  for (const e of S.food?.log || []) if (validRecord(e, now) && e.ref) add(e.at);
-  for (const c of S.calm || []) if (validRecord(c, now)) add(c.at);
-  return [...days].sort();
+  return [...new Set(meaningfulTimes(S, now).map(t => keyOf(t, tz)))].sort();
+}
+
+/**
+ * The member's lifecycle as timestamps (ms) or null, for the cohort report. first_action is the earliest meaningful
+ * record at or after first_start (records made before the start, such as a restored backup, are not a first action).
+ * maintenance [J]: meaningful actions in at least 3 of the 4 weeks from day 28 to day 55 after first_start; null until
+ * that window has ended, false when it ended without.
+ */
+export const MAINTAIN = Object.freeze({ fromDay: 28, weeks: 4, need: 3 }); // [J]
+const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+export function lifecycle(S, { now = Date.now(), tz } = {}) {
+  const ms = S.measure?.milestones || {};
+  const start = Number.isFinite(ms.first_start) ? ms.first_start : (STARTS.map(k => ms[k]).filter(Number.isFinite).sort((a, b) => a - b)[0] ?? null);
+  const times = meaningfulTimes(S, now), first = start == null ? null : times.find(t => t >= start) ?? null;
+  let maintenance = null;
+  if (start != null) {
+    const d0 = keyOf(start, tz), from = addDays(d0, MAINTAIN.fromDay), end = addDays(d0, MAINTAIN.fromDay + MAINTAIN.weeks * 7 - 1);
+    if (keyOf(now, tz) > end) maintenance = new Set(times.map(t => keyOf(t, tz)).filter(k => k >= from && k <= end).map(k => Math.floor(daysBetween(from, k) / 7))).size >= MAINTAIN.need;
+  }
+  const pick = k => (Number.isFinite(ms[k]) ? ms[k] : null);
+  return {
+    first_start: start, signup: pick('signup'), quick_start: pick('quick_start'), route_selected: pick('route_selected'), draft_saved: pick('draft_saved'),
+    preview_shown: pick('preview_shown'), deferred: pick('deferred'), onboarding_done: pick('onboarding_done'), plan_accepted: pick('plan_accepted'),
+    first_action: first, second_opportunity: pick('second_opportunity'), goal_complete: pick('goal_complete'), maintenance, exit: pick('exit'),
+  };
+}
+/** Sign-up steps in order; the last one reached by someone who did not finish is their drop-off point. */
+export const FUNNEL = Object.freeze(['signup', 'route_selected', 'draft_saved', 'preview_shown', 'deferred']);
+/** One member as the cohort report reads them (js/cohort.js cohortReport). Elapsed times are kept so a true 24-hour
+ *  activation can be measured; day keys are in tz. Only counts and times, never what was done. */
+export function cohortMember(S, { now = Date.now(), tz } = {}) {
+  const L = lifecycle(S, { now, tz }); if (L.first_start == null) return null;
+  const done = L.onboarding_done != null || L.plan_accepted != null, reached = FUNNEL.filter(k => L[k] != null), d0 = keyOf(L.first_start, tz);
+  return {
+    start: d0, startAt: L.first_start, firstActionAt: L.first_action,
+    days: meaningfulDays(S, { now, tz }).filter(k => k >= d0),
+    route: S.profile?.area || null, onboarded: done, droppedAt: done ? null : reached[reached.length - 1] || null,
+  };
 }
 
 /** Count one thing that happened (whitelisted kinds only). Returns the day's count for that kind. */
@@ -84,6 +171,15 @@ export function uploadRows(S, { uid, now = Date.now(), tz } = {}) {
   }
   return out;
 }
+/** Lifecycle rows to upload (consented members only, events from the day sharing was turned on): one row per event,
+ *  id member:m:event, so retries and a second phone upsert the same row; the first time is kept. */
+export function milestoneRows(S, { uid } = {}) {
+  if (!consented(S) || !uid) return [];
+  const since = S.prefs?.shareUsageAt ?? Infinity;
+  return Object.entries(S.measure?.milestones || {}).filter(([k, t]) => MILESTONES.includes(k) && Number.isFinite(t) && t >= since && S.measure.sent?.[`m:${k}`] !== t)
+    .map(([k, t]) => ({ id: `${uid}:m:${k}`, client_id: uid, kind: k, at: t, v: MEASURE_VERSION }));
+}
+export function markMilestonesUploaded(S, rows) { const s = (S.measure.sent ||= {}); for (const r of rows) s[`m:${r.kind}`] = r.at; }
 export function markUploaded(S, rows) { const s = (S.measure.sent ||= {}); for (const r of rows) s[`${r.day}:${r.kind}`] = r.count; }
 
 /** May we ask "Was this useful?" on this surface now? Returns { ok, why }. */
@@ -113,7 +209,8 @@ export function answer(S, surface, ans, { now = Date.now(), tz, reason, note } =
  * active days in the last 7 and 28, whether they came back in week 2 after starting, and their answers.
  */
 export function summary(S, { now = Date.now(), tz } = {}) {
-  const today = keyOf(now, tz), days = Object.keys(S.measure?.days || {}).filter(d => d <= today && (S.measure.days[d].home_open || 0) > 0);
+  // A day counts when Home was visibly visited (home_visit, 17 Dec 2026) or, for days counted before then, opened.
+  const today = keyOf(now, tz), days = Object.keys(S.measure?.days || {}).filter(d => d <= today && ((S.measure.days[d].home_visit || 0) + (S.measure.days[d].home_open || 0)) > 0);
   const inLast = n => days.filter(d => d > addDays(today, -n)).length;
   const start = S.profile?.startedAt ? keyOf(S.profile.startedAt, tz) : days.sort()[0] || null;
   const week2 = start ? days.some(d => d >= addDays(start, 7) && d < addDays(start, 14)) : null;

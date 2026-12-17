@@ -145,7 +145,8 @@ import { homeSummary } from './homecard.js';
 import * as ACTS from './acts.js';
 import { winsHistoryHTML, handleWinsEvent } from './winstory-ui.js';
 import { applyRewards, freezeTarget } from './scoresync.js';
-import { track as trackUse, homeVisit, milestone, setSharing } from './usage.js';
+import { track as trackUse, homeVisit, milestone, setSharing, presenceGate } from './usage.js';
+import * as DIN from './daily-inputs.js';
 import { mountFeedback } from './feedback-ui.js';
 import { initHabits } from './habits-ui.js';
 import { initUxFold } from './ux-fold.js'; // clean-and-easy pass: Home shows less, the rest under "More for today"
@@ -433,14 +434,13 @@ function setBacks(id, from) {
     b.dataset.to = to; b.textContent = `‹ ${HUB_NAME[to] || HUB_NAME[hubOf(to)] || 'Back'}`;
   }
 }
-// Recent changes (17 Dec 2026): mood check-ins and sleep by day, read the same way as the monthly report
-// (js/brain-report.js recovery/mind): watch nights when there are at least as many as typed check-in hours.
+// Recent changes (17 Dec 2026): mood check-ins and sleep by wake date, from js/daily-inputs.js (the same reading the
+// monthly report uses). Both sleep inputs go in; js/healthhub.js recentChanges picks one inside the fortnight shown
+// (before 17 Dec 2026 the pick compared all-time counts, so old watch nights hid two weeks of typed hours).
 // Shown in Mind (#mindRecent) since the five tabs came back; the Health screen keeps it too.
 function recentFacts() {
-  const moods = (S.moodLog || []).filter(m => m.mood).map(m => ({ day: m.day || dayKey(m.at), mood: +m.mood }));
-  const nights = Object.entries(S.health?.data?.nights || {}).map(([day, n]) => ({ day, h: nightSleepMin(n) / 60 }));
-  const typed = (S.readiness || []).filter(r => +r.sleepH > 0).map(r => ({ day: dayKey(r.at), h: +r.sleepH }));
-  return { moods, sleep: nights.length >= typed.length ? nights : typed, today: dayKey(Date.now()) };
+  const now = Date.now(), sl = DIN.sleepByWakeDay(S, { now });
+  return { moods: DIN.moodByDay(S.moodLog, { now }).moods, sleep: [...sl.recorded, ...sl.reported], today: dayKey(now) };
 }
 function renderHealthHub() {
   let rehabHold = false; try { rehabHold = !!todayAdjust()?.hold; } catch {}
@@ -463,7 +463,7 @@ function tab(id) {
   // Five tabs (six with Cycle for women who track periods): each screen lights the tab it belongs to (Me belongs to Home).
   const tabFor = hubOf(id);
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tabFor));
-  if (id === 'today') renderToday();
+  if (id === 'today') { renderToday(); homeShown(); } else try { hsGatesCheck(); } catch {} // a screen switch cancels an unfinished presentation
   if (id === 'health') renderHealthHub();
   if (id === 'brain' || id === 'longevity') { const ph = (S.prefs ||= {}); if (ph.lastHealth !== id) { ph.lastHealth = id; persist(); } }
   if (id === 'train') { renderPrograms(); renderEnergyCard(); }
@@ -1058,11 +1058,13 @@ function renderHomeScore() {
   const sum = safe('summary', () => homeSummary({ S, scores, week, winsLine: line, walk, connected: !!(cloud && S.cloud?.coach) }), null);
   if (!sum) { el.innerHTML = '<span class="eyebrow">Your progress</span><p class="small muted" style="margin:0">Your scores will be back in a moment.</p>'; return; }
   const cheer = S.prefs?.celebrations === false ? null : safe('cheer', () => toCelebrate(wins, S.winsSeen || []), null);
-  if (cheer) { S.winsSeen = rememberWins(S.winsSeen, [cheer.id], cheer.members || []); safe('count', () => trackUse(S, 'win_celebrated')); store.save(S); }
-  // Usage counts (js/usage.js): Home opened, at most once a minute; they leave the phone only with consent.
-  if (Date.now() - hsCounted > 60e3) { hsCounted = Date.now(); safe('count', () => trackUse(S, 'home_open')); }
-  // A visible Home visit (v2, 17 Dec 2026): Home on screen and the app in front; background renders don't count.
-  safe('count', () => homeVisit(S, { visible: !document.hidden && !!$('#today')?.classList.contains('on') }));
+  // 17 Dec 2026 (owner's brief §5B): a win is remembered as celebrated, and counted, only once it has been on screen
+  // (app in front, Home showing, js/usage.js presenceGate). Before, any render marked it: a background render, opening
+  // Progress (which renders Home's card) or the day-change refresh used up the celebration unseen. Renders also no longer
+  // count Home visits or home_open; a visit is counted when Home is presented (homeShown below).
+  const cheerKey = cheer ? `${dayKey(Date.now())}:${cheer.id}` : null;
+  if (cheer) hsGates().cheer.offer(cheerKey, () => { S.winsSeen = rememberWins(S.winsSeen, [cheer.id], cheer.members || []); safe('count', () => trackUse(S, 'win_celebrated')); store.save(S); });
+  else hsGates().cheer.drop(); // celebrations off, nothing new, or a new day: an unseen win is never marked later
   renderScoreCard(el, S, sum, {
     scores, week, winsOpen: hsWinsOpen, cheer: cheer?.id, onWins: v => { hsWinsOpen = v; if (v) { safe('count', () => trackUse(S, 'wins_open')); setTimeout(askFb, 0); } }, // after the card re-renders
     onBoard: range => { setBoardRange(range); cameFrom = 'today'; tab('board'); },
@@ -1077,7 +1079,15 @@ function renderHomeScore() {
   askFb();
   function askFb() { if (line.count > 0 && hsWinsOpen && !el.querySelector('.fb-ask')) safe('feedback', () => mountFeedback(el, S, 'home_wins', { save: persist, question: 'Were today\'s wins useful to see?' })); }
 }
-let hsCounted = 0;
+// Presentation gates (js/usage.js presenceGate): Home is "shown" when its screen is on and sign-up is not covering it.
+// Built on first use (a function declaration, so a render during start-up never meets an uninitialised binding).
+function hsGates() {
+  if (!hsGates.v) { const env = { visible: () => !document.hidden, shown: () => !!$('#today')?.classList.contains('on') && $('#welcome')?.hidden !== false, later: (fn, ms) => setTimeout(fn, ms), cancel: h => clearTimeout(h) }; hsGates.v = { cheer: presenceGate(env), visit: presenceGate(env), seq: 0 }; }
+  return hsGates.v;
+}
+/** Home came into view (tab switch, app back in front, start-up): one visit, counted once presented. */
+function homeShown() { const g = hsGates(); g.visit.offer(`visit:${++g.seq}`, () => { try { homeVisit(S); store.save(S); } catch (e) { console.warn('count', e); } }); g.cheer.nudge(); }
+function hsGatesCheck() { const g = hsGates(); g.visit.nudge(); g.cheer.nudge(); }
 /* Shared anatomy viewer (Connected coaching brief §6, 17 Dec 2026): opened from inside Daily Gym and the rehab plan, behind
    the anatomyViewer switch. Loaded with import() on first open so start-up is unchanged. Reference anatomy only. */
 const ANAT_GROUPS = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Core']; // js/muscles3d.js MUSCLE_GROUPS keys
@@ -1106,7 +1116,8 @@ async function planNextWalk() {
 // Refresh on coming back to the app and when the local day changes (yesterday's wins must not linger as "today").
 let hsDay = dayKey(Date.now());
 const hsRefresh = () => { if (!$('#today')?.classList.contains('on')) return; const d = dayKey(Date.now()); if (d !== hsDay) { hsDay = d; try { renderToday(); } catch {} } else try { renderHomeScore(); } catch {} };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) hsRefresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { hsRefresh(); if ($('#today')?.classList.contains('on')) homeShown(); } else hsGatesCheck(); });
+setTimeout(() => { if ($('#today')?.classList.contains('on')) homeShown(); }, 0); // start-up on Home
 setInterval(() => { if (dayKey(Date.now()) !== hsDay) hsRefresh(); }, 60e3);
 
 function renderToday() {
@@ -4498,7 +4509,8 @@ function startAssigned(id) {
   persist(); renderPrograms(); renderToday();
   const p = activeProgram(); toast(`${p?.name || 'Your programme'} started. Day 1 is on your Today screen.`); say(`QK set your programme. Day one is ready on your Today screen.`, { priority: 'high' });
 }
-function stopProgram() { S.program = null; persist(); closeSheet(); renderPrograms(); renderToday(); toast('Programme stopped.'); }
+// Stopping a programme is a voluntary exit (lifecycle event 'exit', 17 Dec 2026).
+function stopProgram() { try { milestone(S, 'exit'); } catch {} S.program = null; persist(); closeSheet(); renderPrograms(); renderToday(); toast('Programme stopped.'); }
 
 // The month lock: a programme runs for 4 weeks so progress is measured on the same lifts. Changing early asks why.
 // Pain or missing equipment: swap the exercise and keep the month. Too hard: QK already lightens weights from how sets feel.
@@ -5539,6 +5551,7 @@ function openDischarge() {
     const sm = r.summary;
     note(p, `Discharged: all checks met, no warning signs.${sm.psfs != null ? ` Daily activities ${sm.psfs}/10.` : ''}${sm.sane != null ? ` Overall ${sm.sane}% of normal.` : ''}`);
     S.rehab.history.push({ ...p, discharge: sm, endedAt: sm.at }); S.rehab.active = null;
+    try { milestone(S, 'goal_complete'); } catch {} // outcome: a programme finished (17 Dec 2026)
     persist();
     openSheet(`<div class="alert assess" id="disDone"><b>Programme complete</b><span class="small">Keep the strength work going 2× a week.</span><span class="small">${esc(FLARE_ADVICE)}</span></div><button class="ghost full" type="button" id="disOk">OK</button>`);
     $('#disOk').onclick = () => { closeSheet(); renderRehab(); renderToday(); };
@@ -6369,7 +6382,7 @@ let obRoute = null; // 'cycle' when she chose to track her periods (js/onboardin
 const OB_DRAFT_KEY = 'shred_signup_draft';
 const obOwner = () => { try { return cloud?.uid || cycleLocalUserId(); } catch { return null; } };
 let obDraft = null;
-function saveObDraft() { try { if (obDraft) localStorage.setItem(OB_DRAFT_KEY, JSON.stringify(obDraft)); } catch { /* storage blocked: the draft lives for this session */ } }
+function saveObDraft() { try { if (obDraft) { localStorage.setItem(OB_DRAFT_KEY, JSON.stringify(obDraft)); if (milestone(S, 'draft_saved')) persist(); } } catch { /* storage blocked: the draft lives for this session */ } }
 function loadObDraft() { try { return SD.loadDraft(localStorage.getItem(OB_DRAFT_KEY), obOwner()); } catch { return null; } }
 const draftSet = (sec, k, v) => { if (!obDraft) obDraft = SD.blankDraft(obOwner()); obDraft = SD.setAnswer(obDraft, sec, k, v); saveObDraft(); };
 let obAth = null; // the sport, role, level and season being chosen: becomes S.athlete only on Use my plan
@@ -6405,12 +6418,13 @@ function drawObAreas() { $('#obAreas').innerHTML = SD.ROUTES.map(r => `<button t
 function drawObAreasOld() { $('#obAreas').innerHTML = [...journey.AREAS.filter(a => a.id !== 'mental'), ...journey.AREAS.filter(a => a.id === 'mental')].map(a => `<button type="button" data-area="${a.id}" data-focus="${a.focus}"><b>${esc(a.label)}</b><span>${esc(a.sub)}</span></button>${a.id === 'performance' ? OB_HYBRID : ''}`).join(''); }
 const toAbout = () => { renderAbout(); if ($('#aboutName') && S.profile.name) $('#aboutName').value = S.profile.name; obStep('obAbout'); };
 const toRoute = () => { drawObAreas(); obStep('obRoute'); };
-$('#obMake').onclick = () => { obDraft ||= loadObDraft() || SD.blankDraft(obOwner()); saveObDraft(); toAbout(); };
+$('#obMake').onclick = () => { try { milestone(S, 'signup'); } catch {} obDraft ||= loadObDraft() || SD.blankDraft(obOwner()); saveObDraft(); toAbout(); }; // sign-up begun (17 Dec 2026)
 // Sign in: the existing email code in Me › Your coach. Nothing is set up or invented for them meanwhile.
 $('#obSignIn').onclick = () => { $('#welcome').hidden = true; bindPlan(); renderToday(); tab('progress'); setTimeout(() => { const c = $('#coachLink'); if (c) { c.hidden = false; c.open = true; c.scrollIntoView?.({ block: 'center' }); } }, 300); };
 $('#obExplore').onclick = () => { $('#qkStart').hidden = false; $('#obStart').hidden = true; $('#qkStart').scrollIntoView?.({ block: 'start' }); };
 $('#obRoute').onclick = e => {
   const b = e.target.closest('[data-area]'); if (!b) return;
+  try { milestone(S, 'route_selected'); } catch {}
   obDraft = SD.chooseRoute(obDraft || SD.blankDraft(obOwner()), b.dataset.route || (b.dataset.area === 'hybrid' ? 'hybrid' : b.dataset.area === 'performance' ? 'sport' : b.dataset.area === 'mental' ? 'wellbeing' : b.dataset.area)); saveObDraft();
   obAth = obDraft.route === 'sport' ? obAth : null; obHyb = obDraft.route === 'hybrid' ? obHyb : null; // a new route clears the old route's choices
   obHybrid = b.dataset.area === 'hybrid'; obArea = obHybrid ? 'physical' : b.dataset.area;
@@ -6740,6 +6754,7 @@ function toPlan() {
     $('#obDaysNote').textContent = 'Tap to change your days.';
   } else obPreview = { id: null, hybrid: obHybrid ? { ...(obHyb ||= obHybDefault()) } : null, days: [], rev: obDraft?.rev ?? 0 };
   $('#obDays').hidden = $('#obDaysNote').hidden = !p; if (!p) $('#obKnowWrap').hidden = true;
+  try { milestone(S, 'preview_shown'); } catch {}
   persist(); drawObPlan(p); drawObWeek(p); drawObCompare(); obStep(3);
 }
 let obPreview = null, obRec = null;
@@ -6871,7 +6886,9 @@ $('#obDone').onclick = () => {
   const res = SD.commit(obDraft, { rev: obPreview?.rev ?? obDraft.rev, programId: obPreview?.id || (obPreview?.hybrid ? 'hybrid' : null) }, { owner: obDraft.owner, liveWorkout: live });
   if (!res.ok && res.reason === 'stale') { toPlan(); toast('Your answers changed, so the plan was rebuilt. Check it again.'); return; }
   if (!res.ok && res.reason === 'live-workout') { toast('Finish or end the workout in progress first. Your plan is saved for later.'); return; }
-  if (res.ok && !res.already) { applyObPreview(); try { milestone(S, 'signup'); milestone(S, 'onboarding_done'); } catch {} }
+  // 17 Dec 2026: sign-up finished and the plan accepted. 'signup' is written when sign-up begins (Make my plan); here
+  // only as a fallback for older drafts that began before that event existed (first time wins, so it never moves).
+  if (res.ok && !res.already) { applyObPreview(); try { milestone(S, 'signup'); milestone(S, 'onboarding_done'); milestone(S, 'plan_accepted'); } catch {} }
   if (res.ok) { obDraft = res.draft; saveObDraft(); }
   S.profile.startedAt ||= Date.now(); // the day they joined, whichever questions they skipped (first-day guide, learning and the lifelong record start from it)
   if (em) { S.profile.email = em.toLowerCase(); persist(); } // kept on this phone; used to sign in once accounts are on
@@ -6879,7 +6896,7 @@ $('#obDone').onclick = () => {
 };
 $('#obSkip').onclick = () => finishWelcome();
 // Decide later: Home opens with no plan invented; the draft waits and Home offers to finish it.
-$('#obLater').onclick = () => { if (obDraft) { obDraft = { ...obDraft, screen: 'ob3', deferred: Date.now() }; saveObDraft(); } S.profile.planDeferred = Date.now(); finishWelcome(); };
+$('#obLater').onclick = () => { try { milestone(S, 'deferred'); } catch {} if (obDraft) { obDraft = { ...obDraft, screen: 'ob3', deferred: Date.now() }; saveObDraft(); } S.profile.planDeferred = Date.now(); finishWelcome(); };
 $('#obEdit').onclick = () => { const prev = obHist.pop(); if (prev) obStep(prev, true); };
 function finishWelcome() {
   const nm = $('#welcomeName').value.trim(); if (nm && !S.profile.name) { S.profile.name = nm; $('#pName').value = nm; }
@@ -6930,8 +6947,8 @@ QSUI.init({
   session: () => { const it = dayItems(); if (!it) return null; const m = Math.max(...sessionCap.sessionsOf(it).map(x => warm.dayMinutes(x, warmCount(x), LIB))); return { name: todayName(), minutes: m }; },
   // Read the hold itself, not whichever card Home picked (13 Dec 2026 review: a rehab card hid the hold from quick start).
   hold: () => { try { return !!todayAdjust()?.hold; } catch { return lastStep?.kind === 'hold'; } },
-  startWorkout: () => { tab('today'); if (activeProgram()) startFlow(); else tab('train'); },
-  startCalm: () => { tab('calm'); startCalmNow(); },
+  startWorkout: () => { try { milestone(S, 'quick_start'); } catch {} tab('today'); if (activeProgram()) startFlow(); else tab('train'); },
+  startCalm: () => { try { milestone(S, 'quick_start'); } catch {} tab('calm'); startCalmNow(); },
   openSetup: () => { $('#welcome').hidden = false; $('#qkStart').hidden = true; $('#ob2').classList.remove('qk-first'); $('#obFocusTitle').textContent = 'What\'s your main focus?'; drawObAreas(); obStep('ob2'); },
 });
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
