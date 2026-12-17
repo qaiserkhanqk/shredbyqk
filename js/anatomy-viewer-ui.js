@@ -9,18 +9,25 @@ import { createRenderer, loadSkeleton, solveFromAngles, cameraFor, toScreen, dev
 import { loadMuscles } from './muscles3d.js';
 import { ensureCss, esc } from './move-ui.js';
 import { structures, search, openFor, infoFor, pick, samples, applyMat, KINDS, REVIEW } from './anatomy-viewer.js';
+import { ORGAN_FLAGS, ORGAN_ASSETS, canShow } from './organs.js';
+import { loadOrgans, organOf } from './organs3d.js';
 const REGION_ORDER = ['head and neck', 'shoulder girdle', 'trunk', 'upper arm', 'forearm', 'hand', 'pelvis and hip', 'thigh', 'lower leg', 'foot'];
 
 const TAP_PX = 8;          // [J] a pointer that moves less than this between down and up is a tap, not a drag
 const ZOOM = [0.8, 4];     // [J] zoom limits (framing only)
 const PITCH = [-40, 70];   // [J] orbit limits so the body never flips upside down
 
-/** Open the viewer. ctx: as openFor (js/anatomy-viewer.js). opts: { doc, S, lib, fetchFn, onClose }. Returns { close }. */
-export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, fetchFn = globalThis.fetch, onClose } = {}) {
+/**
+ * Open the viewer. ctx: as openFor (js/anatomy-viewer.js). opts: { doc, S, lib, fetchFn, onClose, flags }. Returns { close }.
+ * flags: js/organs.js ORGAN_FLAGS (organViews is OFF). Only with organViews on, and only for organs marked available, is
+ * there an Organs button and is the organ file fetched; otherwise the sheet is exactly as before the organ layer.
+ */
+export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, fetchFn = globalThis.fetch, onClose, flags = ORGAN_FLAGS } = {}) {
   ensureCss(doc);
   doc.querySelector('.av-sheet')?.__avClose?.();
   const start = openFor(ctx), list = structures();
-  const st = { layer: start.layer, alpha: 1, sel: start.select, isolate: !!start.isolate, yaw: 0, pitch: 8, zoom: start.zoom || 1, pan: [0, 0], q: '' };
+  const organList = Object.keys(ORGAN_ASSETS).filter(o => o !== 'muscle' && canShow(o, flags)), organsOn = organList.length > 0;
+  const st = { layer: start.layer, alpha: 1, sel: start.select, isolate: !!start.isolate, yaw: 0, pitch: 8, zoom: start.zoom || 1, pan: [0, 0], q: '', organs: false };
   let focusAt = null; // the joint the camera looks at (rehab), set once the pose is solved
   const ac = new AbortController(), on = (el, ev, fn, o = {}) => el.addEventListener(ev, fn, { ...o, signal: ac.signal });
   const back = doc.activeElement;
@@ -33,6 +40,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
       <p class="av-fallback" role="status" hidden></p></div>
     <div class="av-row" role="group" aria-label="Layers">
       ${[['combined', 'Both'], ['muscles', 'Muscles'], ['bones', 'Bones']].map(([k, w]) => `<button type="button" data-av="layer" data-layer="${k}" aria-pressed="${st.layer === k}">${w}</button>`).join('')}
+      ${organsOn ? '<button type="button" data-av="organs" aria-pressed="false">Organs</button>' : ''}
       <label class="av-see">See-through <input type="range" min="0" max="85" value="0" data-av="see" aria-label="Make the muscles see-through to show the bones"></label></div>
     <div class="av-row" role="group" aria-label="View">
       <button type="button" data-av="isolate" aria-pressed="${st.isolate}">Show only the selected part</button>
@@ -41,6 +49,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     <section class="av-info" aria-live="polite"></section>
     <label class="av-search">Find a muscle or bone <input type="search" data-av="q" autocomplete="off" placeholder="e.g. glutes, knee, deltoid"></label>
     <ul class="av-list" aria-label="Parts you can select"></ul>
+    ${organsOn ? `<p class="av-note av-organ-note" hidden>Organs: ${esc(organList.map(o => ORGAN_ASSETS[o].name.toLowerCase()).join(', '))}. Reference anatomy, not a picture of your organs; the muscles turn see-through so the organs show.</p>` : ''}
     <p class="av-note">${esc(start.note)} Cross-sections and cut-away slices are not available in this viewer. ${esc(REVIEW.note)}</p>
     <p class="av-credit">${esc(ATTRIBUTION)}</p>`;
   doc.body.appendChild(el);
@@ -58,7 +67,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
       // The exercise's group stays lit until the person picks another part; the opening joint isolates as a whole.
       const targets = start.targets && (!sel || st.sel === start.select) ? start.targets : muscleSel ? { main: [muscleSel], also: [] } : null;
       const isolate = st.isolate ? (start.isolate && (!sel || start.isolate.includes(st.sel)) ? start.isolate : boneSel ? [boneSel] : null) : null;
-      r3.draw(sol, cam, { layer: st.layer, muscleAlpha: st.isolate && muscleSel ? 0.35 : st.alpha, targets, isolate, highlight: boneSel ? [boneSel] : [] });
+      r3.draw(sol, cam, { layer: st.layer, muscleAlpha: st.isolate && muscleSel ? 0.35 : st.alpha, targets, isolate, highlight: boneSel ? [boneSel] : [], ...(organsOn ? { organs: st.organs } : {}) });
     });
   }
   const camera = () => {
@@ -142,6 +151,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     if (a === 'close') return close();
     if (a === 'layer') { st.layer = b.dataset.layer; el.querySelectorAll('[data-av="layer"]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); renderList(); }
     if (a === 'isolate') { st.isolate = !st.isolate; b.setAttribute('aria-pressed', String(st.isolate)); }
+    if (a === 'organs') { st.organs = !st.organs; b.setAttribute('aria-pressed', String(st.organs)); const n = $('.av-organ-note'); if (n) n.hidden = !st.organs; }
     if (a === 'zin') st.zoom = clamp(st.zoom * 1.2, ...ZOOM);
     if (a === 'zout') st.zoom = clamp(st.zoom / 1.2, ...ZOOM);
     if (a === 'reset') Object.assign(st, { yaw: 0, pitch: 8, zoom: start.zoom || 1, pan: [0, 0], alpha: 1, layer: start.layer, isolate: !!start.isolate, sel: start.select }) && ($('[data-av="see"]').value = 0, el.querySelectorAll('[data-av="layer"]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.layer === st.layer))), renderInfo(), renderList());
@@ -179,6 +189,11 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
       r3.addMuscles(mglb);
       for (const [name, m] of Object.entries(mglb.segments || {})) { const pts = samples(m.pos), seg = m.segs?.[0]; if (pts.length && seg && sol.mats[seg]) centres[name] = { pts, mat: sol.mats[seg] }; }
       draw();
+      if (organsOn) { // organ layer (organViews on): only the organs marked available
+        const oglb = await loadOrgans({ fetchFn, lod: sk.lod || lod, parse: parseGLB }); if (dead || !r3) return;
+        r3.addOrgans({ ...oglb, segments: Object.fromEntries(Object.entries(oglb.segments).filter(([n]) => organList.includes(organOf(n)))) });
+        draw();
+      }
     } catch { if (!dead && !r3) fallback('The anatomy model could not be loaded. The list and the facts below still work.'); }
   })();
   return { close, state: st, projected: () => projected() }; // projected: for tests (tap targets on screen)

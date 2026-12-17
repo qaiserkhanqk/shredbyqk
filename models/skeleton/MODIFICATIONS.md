@@ -54,6 +54,26 @@ Built on 15 Dec 2026 by `tools/build-skeleton.mjs` from BodyParts3D 4.0 (`partof
    is on the left, so it is placed by geometry. Not in BodyParts3D 4.0, so still not drawn: latissimus dorsi, rectus
    abdominis, internal oblique, transversus abdominis, masseter, temporalis, multifidus, quadratus lumborum.
 
+11. **Organs (17 Dec 2026), behind the `organViews` switch (off).** `organs-high.glb`, `organs-medium.glb` and
+   `organs-low.glb` hold eight organs from the BodyParts3D 4.0 part-of set (`partof_BP3D_4.0_obj_99.zip`, 64,785,437
+   bytes, SHA-256 `1fba9424…ccee11`, server date 27 Nov 2026; kept outside the repo with checksums, see
+   `docs/anatomy/asset-licenses.md`): liver (caudate lobe and seven hepatovenous subsectors), gallbladder, stomach,
+   pancreas, left and right kidney, small intestine (duodenum and 54 jejunum and ileum zones), large intestine
+   (ascending, transverse and descending colon, rectum, ileocaecal junction) and the main arteries (ascending aorta, arch,
+   brachiocephalic trunk, common carotid and subclavian arteries; descending aorta; common, external and internal iliac
+   arteries), 87 element files named in `js/organs3d.js` `ORGAN_MESHES`. Outer surfaces only: duplicate shells in the
+   part-of set were left out (liver FJ2409 repeats FJ2822; large-intestine FJ2568–FJ2570 repeat the colon segments;
+   pancreas FJ2629 repeats FJ1895), and so were vessels and ducts inside an organ. Same steps as item 9: axes and units
+   as the bones (no refitting), seam vertices joined, each organ's files joined into one mesh (two for the kidneys, two
+   for the arteries: chest and neck, abdomen and pelvis), simplified with meshoptimizer (a per-level budget of about
+   42,000 / 24,000 / 13,000 triangles shared by size; target error 5 % / 12 % / 25 %; 174,100 →
+   41,988 / 23,982 / 12,988 triangles; 1.02 / 0.59 / 0.33 MB), normals
+   recomputed, and per-vertex segment slots and blend weights (`_SEGS`, `_WEIGHT`) towards the trunk segments only
+   (rib cage, lumbar spine, pelvis, neck), so the organs move with the trunk. Side check: every file labelled left or
+   right (kidneys, carotid, subclavian and iliac arteries) was checked against its geometry (+X is the body's left);
+   all 12 agreed. Not built: the thyroid gland (not in BodyParts3D 4.0, neither set) and the heart (built separately on
+   another branch, `models/heart/`). Same licence and attribution. Fetched only while `organViews` is on.
+
 Rebuild:
 
 ```bash
@@ -68,6 +88,14 @@ Muscles (needs `skeleton.glb` and `manifest.json` in place; folder of the 206 FJ
 node tools/build-muscles.mjs <folder of FJ*.obj> <meshoptimizer/index.js> models/skeleton high
 node tools/build-muscles.mjs <same two> models/skeleton medium
 node tools/build-muscles.mjs <same two> models/skeleton low
+```
+
+Organs (needs `skeleton.glb` in place; folder of the 87 FJ*.obj files named in `js/organs3d.js`, from the part-of archive):
+
+```bash
+node tools/build-organs.mjs <folder of FJ*.obj> <meshoptimizer/index.js> models/skeleton high
+node tools/build-organs.mjs <same two> models/skeleton medium
+node tools/build-organs.mjs <same two> models/skeleton low
 ```
 
 The full model rebuilt on 15 Dec 2026 matched the committed `skeleton.glb` byte for byte.

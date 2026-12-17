@@ -5,7 +5,7 @@ advice: have a lawyer read anything marked **lawyer** before a paid launch. Noth
 
 | Asset | Licence (as published) | Where checked | Commercial use | Redistribute in the app | Conditions |
 |---|---|---|---|---|---|
-| **BodyParts3D v4.0**, PART-OF set (`partof_BP3D_4.0_obj_99.zip`, bones) and IS-A set (`isa_BP3D_4.0_obj_99.zip`, muscles), DBCLS | **CC BY 4.0** | https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html ("Last updated 2025/02/27") | Yes | Yes | Exact credit: "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International"; link the licence; say what was changed (`models/skeleton/MODIFICATIONS.md`). **Bundled.** |
+| **BodyParts3D v4.0**, PART-OF set (`partof_BP3D_4.0_obj_99.zip`, bones and, since 17 Dec 2026, organs) and IS-A set (`isa_BP3D_4.0_obj_99.zip`, muscles), DBCLS | **CC BY 4.0** | https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html ("Last updated 2025/02/27") | Yes | Yes | Exact credit: "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International"; link the licence; say what was changed (`models/skeleton/MODIFICATIONS.md`). **Bundled.** |
 | Older BodyParts3D releases (as bundled by OrganUI, see below) | CC BY-SA 2.1 Japan (share-alike) | OrganUI README credit line | Yes, with share-alike | Only under share-alike | **Not used.** The app's bones are converted from v4.0 directly, never from a third party's GLB. |
 | **BoneHub Visible Human 3D models** (huggingface.co/datasets/BoneHub/visible-human-3d-models) | CC BY 4.0 (dataset card); source CT from the NLM Visible Human Project via University of Denver (CC BY 4.0, Andreassen et al. 2023, doi:10.1038/s41597-022-01905-2) | Hugging Face API card data and README | Yes | Yes | Credit BoneHub and the University of Denver source. CT of two real (deceased) donors: treat with the respect due to donor material; never present as the user's bones. **Evaluated, not bundled** (see register). |
 | **MyoSuite rendering assets** (huggingface.co/datasets/myohub/myosuite-assets): muscle atlas GLBs | CC BY 4.0 (dataset card); geometry from BodyParts3D (CC BY 4.0) via human-atlas (MIT); skin in `composite/` from MakeHuman/MPFB (CC0) | Hugging Face API card data and README | Yes | Yes | Keep the BodyParts3D attribution plus the MyoSuite credit; list changes. **Evaluated, not bundled yet** (see register). |
@@ -33,3 +33,14 @@ left and right swapped); the mesh was placed by its geometry and the fix is reco
 Text, not an asset: the plain "What it does" lines for the added muscles (`MUSCLE_FACTS` in `js/anatomy-viewer.js`) are
 written in our own words from OpenStax *Anatomy and Physiology 2e*, chapter 11 (Betts et al., 2022, CC BY 4.0,
 https://openstax.org/books/anatomy-and-physiology-2e/pages/11-introduction). Shown as reference, pending physiotherapist review.
+
+## Organ layer, 17 Dec 2026 (part-of archive kept, behind `organViews`, off)
+
+| What | Source | Size | SHA-256 | Licence | Kept | Imported into the app |
+|---|---|---|---|---|---|---|
+| BodyParts3D 4.0 part-of set, `partof_BP3D_4.0_obj_99.zip` (server date 27 Nov 2026) | https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/ (official DBCLS archive). The copy is the one downloaded on 15 Dec 2026 for the bones; its size matched the server's on 17 Dec 2026 and `unzip -t` found no errors | 64,785,437 bytes | `1fba9424c85fafa28ccebf939fd4a6b36cce216f51ae5936f790b0419cccee11` | CC BY 4.0, rechecked at https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html on 17 Dec 2026 ("Last updated : 2025/02/27"; page saved with the archive) | Outside the repo, in its own folder: `~/shredbyqk-assets/bodyparts3d-partof-4.0/` (zip, parts lists, licence page, `SHA256SUMS`, `README.md`) | 87 OBJ files (8 organs), converted by `tools/build-organs.mjs` into `models/skeleton/organs-*.glb` (1.02 / 0.59 / 0.33 MB); changes in `models/skeleton/MODIFICATIONS.md` item 11 |
+| `partof_element_parts.txt`, `partof_parts_list_e.txt` | same (sizes match the server) | 651,179 and 59,351 bytes | `3f5f6df1…bf88ea`, `92240805…eebd` (full values in `SHA256SUMS`) | CC BY 4.0 | same folder | Used to look up the file IDs; not shipped |
+
+Same archive, licence and credit as the bones. Every left/right file was checked against its geometry; none was
+mislabelled. The thyroid gland is not in BodyParts3D 4.0, so it is not drawn; a source for it is still to find.
+The organ layer is reference anatomy only and stays behind `organViews` (off) until clinical review.
