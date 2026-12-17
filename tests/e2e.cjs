@@ -122,7 +122,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('today: greets by name', /Sara/.test(await p.textContent('#hello')));
   // Merge 2026-11-27: the bar also holds a Cycle tab, hidden unless she chose to track her periods, so this counts the
   // visible tabs and checks the Cycle tab stays hidden for this user.
-  check('navigation: 5 tabs (Training, Nutrition, Home, Longevity, Mind), Home in the middle; Me is the avatar', (await p.$$eval('.tabs button:not([hidden])', bs => bs.map(b => b.textContent.trim()).join())) === 'Training,Nutrition,Home,Longevity,Mind' && await p.isVisible('#meBtn'));
+  // Changed 16 Dec 2026 (UX & retention master brief P0 §1, deliberate): four tabs; Mind and Longevity open from Health.
+  check('navigation: 4 tabs (Home, Training, Nutrition, Health); Me is the avatar', (await p.$$eval('.tabs button:not([hidden])', bs => bs.map(b => b.textContent.trim()).join())) === 'Home,Training,Nutrition,Health' && await p.isVisible('#meBtn'));
   check('today: scores lead, then how you feel, and one line about today\'s training (QK, 2026-12-04)', await p.evaluate(() => { const ids = [...document.querySelectorAll('#today > [id]')].map(e => e.id); return ids.indexOf('scoreCard') < ids.indexOf('readyCard') && ids.indexOf('readyCard') < ids.indexOf('homeWorkout'); }) && await p.isVisible('#homeWorkout') && /this week/.test(await p.textContent('#homeWorkout')));
   check('today: shortcuts are Peace and Brain optimisation; no All tools page', /Peace/.test(await p.textContent('#today .quick [data-go=calm]')) && /Brain optimisation/.test(await p.textContent('#today [data-go=brain]')) && !(await p.$('#body')) && !(await p.$('#today #nextCard')));
   await p.click('#homeWorkout'); await p.waitForTimeout(200);

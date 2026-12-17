@@ -17,7 +17,7 @@ const DAY = 864e5;
   const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p); await p.waitForTimeout(500);
   const text = s => p.evaluate(q => document.querySelector(q)?.innerText || '', s);
-  const longevity = async () => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(500); };
+  const longevity = async () => { await p.click('.tabs [data-tab=health]').then(() => p.click('#health [data-hub=longevity]')) /* 4 tabs since 16 Dec 2026 */; await p.waitForTimeout(500); };
   const bloods = async () => { await longevity(); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(500); };
 
   await p.evaluate(() => { const S = window.__shred.S; S.profile.sex = 'male'; S.readiness = []; S.food.weights = []; S.longevity = {}; S.fitage = []; });

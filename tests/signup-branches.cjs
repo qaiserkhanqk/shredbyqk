@@ -117,7 +117,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       const todayTxt = await p.evaluate(() => { window.__shred.openOverview(); const t = document.querySelector('#rsheetBody')?.textContent || ''; document.querySelector('#rsheetBack').click(); return t; });
       check('fat loss: today\'s workout ends with 20 min easy cardio', /Easy Cardio · 20 min/.test(todayTxt), todayTxt.slice(0, 300));
       const tabs = await p.$$eval('.tabs button:not([hidden])', bs => bs.map(b => b.textContent.trim()));
-      check('five tabs: Training, Nutrition, Home, Longevity, Mind', tabs.join() === 'Training,Nutrition,Home,Longevity,Mind', tabs.join());
+      check('four tabs (16 Dec 2026): Home, Training, Nutrition, Health', tabs.join() === 'Home,Training,Nutrition,Health', tabs.join());
       for (const [t, screen] of [['train', 'train'], ['food', 'food'], ['longevity', 'longevity'], ['brain', 'brain'], ['today', 'today']]) {
         await p.click(`.tabs [data-tab=${t}]`); await p.waitForTimeout(250);
         check(`tab ${t} opens ${screen}`, (await screenOn(p)) === screen);

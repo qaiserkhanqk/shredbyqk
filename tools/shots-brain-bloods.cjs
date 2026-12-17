@@ -35,7 +35,7 @@ const DAY = 864e5;
   await p.goto('https://shred.local/'); await p.waitForTimeout(2000);
   await shot('1-home-brain-card.png', '#brainHome');
 
-  await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(900);
+  await p.click('.tabs [data-tab=health]').then(() => p.click('#health [data-hub=longevity]')) /* 4 tabs since 16 Dec 2026 */; await p.waitForTimeout(300); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(900);
   await p.evaluate(() => window.scrollTo(0, 0)); await shot('2-bloods-page.png');
   await p.evaluate(() => { const d = document.getElementById('bdWhat'); if (d) d.open = true; }); await p.waitForTimeout(300);
   await shot('3-tests-to-request.png', '#bdLabCard');

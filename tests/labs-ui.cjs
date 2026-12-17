@@ -32,7 +32,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     await signUp(p, { goal: 'muscle', name: 'Omar' }); await p.waitForTimeout(150);
     await p.evaluate(k => { const S = JSON.parse(localStorage.getItem(k)); S.profile.sex = 'male'; localStorage.setItem(k, JSON.stringify(S)); }, K);
     await p.goto('https://shred.local/'); await p.waitForTimeout(600);
-    const bloods = async () => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(300); };
+    const bloods = async () => { await p.click('.tabs [data-tab=health]').then(() => p.click('#health [data-hub=longevity]')) /* 4 tabs since 16 Dec 2026 */; await p.waitForTimeout(300); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(300); };
     // The Bloods page keeps the upload choices behind "Upload results" (simplified page).
     const scanTap = async () => { if (!(await p.isVisible('[data-lgbscan]'))) await tap('[data-bdup]'); await tap('[data-lgbscan]'); };
     await bloods();
