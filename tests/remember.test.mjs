@@ -155,7 +155,7 @@ const fresh = () => ({ profile: { name: 'Sara' } });
   check('no billing integration: honest unavailable line', !none.available && none.text === "Membership details aren't available in the app yet. Ask QK.");
   const bad = M.view({ membership: { name: 'Gold', price: { amount: 1, currency: 'AED' } } }, T0);
   check('a record without a real source is ignored, never shown', !bad.available);
-  const fx = JSON.parse(readFileSync(new URL('./fixtures/membership-monthly.json', import.meta.url), 'utf8'));
+  const fx = JSON.parse(readFileSync(new URL('./fixtures/membership/monthly.json', import.meta.url), 'utf8'));
   const v = M.view({ membership: fx }, fx.fetchedAt + H);
   const rows = Object.fromEntries(v.rows);
   check('fixture: shows name, exact price and currency, renewal, reviews', v.available && rows['Your membership'] === fx.name && rows.Price === 'AED 600.00 a month' && /next charge/.test(rows.Renews) && rows.Reviews === '1 of 4 used', JSON.stringify(rows));

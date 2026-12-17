@@ -4,7 +4,7 @@
 // The app has no billing integration yet (checked 17 Dec 2026: no Stripe, store or entitlement code; the assistant
 // already tells people "There's no price, subscription or payment in the app yet", js/muhammad-knowledge.js). So:
 //  • The only entitlement source is S.membership, written by a real billing integration when one exists, or by a test
-//    fixture (tests/fixtures/membership-*.json). Nothing here makes up a name, price, offer or date. A missing field
+//    fixture (tests/fixtures/membership/*.json). Nothing here makes up a name, price, offer or date. A missing field
 //    says "Not shown in the app yet".
 //  • With no entitlement: "Membership details aren't available in the app yet. Ask QK." and the existing contact route.
 //  • "Change how often we check in" (S.contactPrefs, no price change) is separate from "Change my membership".
@@ -71,11 +71,9 @@ export function setCheckIn(S, id, now) {
 export const checkIn = S => S?.contactPrefs?.checkIn || 'agreed';
 
 /* ---------- Change my membership: explained, never done silently ---------- */
-export function changeText(S) {
-  return entitlement(S)
-    ? 'To change, pause or cancel your membership, ask QK. The app shows your membership but can\'t change it yet. Nothing changes until you confirm with QK.'
-    : 'To ask about or change your membership, ask QK. The app can\'t show or change it yet.';
-}
+export const CHANGE_TEXT = 'To ask about, change, pause or cancel your membership, ask QK. The app can\'t change it yet, and nothing changes until you confirm with QK.';
+/** The same words for every client, whatever their membership (paired tests). */
+export const changeText = () => CHANGE_TEXT;
 
 /* ---------- Goal reached ---------- */
 export const GOAL_REACHED = Object.freeze({

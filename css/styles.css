@@ -2739,3 +2739,6 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 /* Urdu: Nastaliq labels need their own line height and room above the value; two bars per row. */
 .ur .macro-line { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr)); }
 .ur .vt-row { row-gap: .3rem; }
+/* "Talk to QK" in the top bar (js/talk-ui.js, 17 Dec 2026): a small pill, never hidden behind a tab. */
+.talk-btn { flex: 0 0 auto; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(var(--glow-rgb), .45); background: rgba(var(--glow-rgb), .12); color: var(--text); font: 700 .78rem var(--f-body); cursor: pointer; white-space: nowrap; }
+#talk .chip.on, #memberCard .chip.on, #rememberCard .chip.on { background: rgba(var(--glow-rgb), .22); border-color: rgba(var(--glow-rgb), .7); }

@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 
 let fails = 0, n = 0;
 const check = (name, ok, d = '') => { n++; if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && d ? '  — ' + d : ''}`); };
-const fx = f => JSON.parse(readFileSync(new URL(`./fixtures/membership-${f}.json`, import.meta.url), 'utf8'));
+const fx = f => JSON.parse(readFileSync(new URL(`./fixtures/membership/${f}.json`, import.meta.url), 'utf8'));
 const NOW = Date.parse('2026-12-17T10:00:00+04:00'), H = 36e5, D = 864e5;
 const MEMBERSHIPS = { none: null, monthly: fx('monthly'), weekly: fx('weekly') };
 

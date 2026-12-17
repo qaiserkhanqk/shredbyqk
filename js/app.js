@@ -241,6 +241,7 @@ import { wireDeepKeySetting } from './deep-config.js';
 import { initBarrier, renderBarrier } from './barrier-ui.js'; // "What got in the way?" after missed sessions (launch brief §09)
 import { initMindView } from './mindview.js'; // Mind: Mental Health / Brain Optimisation, last choice remembered on this phone (launch brief §06)
 import * as HH from './healthhub.js'; // Health tab: Mind and Longevity in one place (UX & retention master brief, 16 Dec 2026)
+import { initTalk, renderTalk, renderRemember, renderMembership } from './talk-ui.js'; // Talk to QK, What QK remembers, Membership (17 Dec 2026)
 import { initHelp, renderHelp, renderMindHelp } from './helpnow-ui.js'; // Help now + "What would help right now?" (offline, QK brief 12 Dec) // Settings → Deep analysis key (hidden unless switched on)
 
 const $ = s => document.querySelector(s);
@@ -384,6 +385,8 @@ const noWebGL = e => e?.message === 'webgl_unavailable';
 try { initMindView(); } catch (e) { console.warn('mind view', e); }
 initBarrier({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), refresh: () => { try { renderToday(); } catch (e) { console.warn('refresh', e); } } });
 initHelp({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), brain: () => brainMod(), syncNow: () => syncNow() });
+// "Change my plan" hands over to today's Keep / Shorter / Move / Rest sheet (openTodayChange); with no session today, Training.
+initTalk({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), syncNow: () => syncNow(), changePlan: () => { const d = S.program && programDay(); if (d?.day && !d.doneToday) { tab('today'); openTodayChange(d); return true; } tab('train'); toast('No session planned today. Change your training days in Me › Settings.'); return false; } });
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2600); }
 
 /* ---------- Coach avatar ---------- */
@@ -446,6 +449,8 @@ function tab(id) {
   if (id === 'hybrid') hybridMod().then(m => m.renderHybrid()).catch(e => console.warn('hybrid', e));
   if (id === 'calm') renderCalm();
   if (id === 'help') try { renderHelp(); } catch (e) { console.warn('help', e); }
+  if (id === 'talk') try { renderTalk(); } catch (e) { console.warn('talk', e); }
+  if (id === 'progress') try { renderMembership(); renderRemember(); } catch (e) { console.warn('remember', e); }
   if (id === 'vitals') renderVitals();
   if (id === 'brain') { try { renderMindHelp(); } catch (e) { console.warn('mind help', e); } try { renderMood(); } catch (e) { console.warn('mood', e); } brainMod().then(m => m.renderBrain()); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
   if (id === 'quran') brainMod().then(m => m.renderQuran());
