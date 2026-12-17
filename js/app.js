@@ -221,6 +221,7 @@ import * as ENTRY from './entry-ui.js'; // the two starts, campaign links and th
 import { entitlement as billingOf } from './membership.js';
 import * as todayCard from './todaycard.js';
 import * as HP from './homeplan.js';
+import * as HCX from './homecontext.js'; // Home's one current context, built before anything on Home is drawn
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
 let longevityUI = null;
@@ -1045,16 +1046,25 @@ function renderHomeScore() {
   const scores = safe('scores', () => allScores(S), {});
   safe('freeze', () => { if (freezeTarget(S)) store.save(S); }); // this week's planned days, frozen on first sight (brief §5.3)
   const week = safe('week', () => weekScore(S), null);
-  const wins = safe('wins', () => dayWins(S, { uid: S.ownerUid || 'local', exName: k => LIB[k]?.name || k }), []);
-  const rest = ['restTrain', 'rest'].includes(lastStep?.kind);
+  // Today's context, never a step left over from another render or another day (owner's brief §4, 17 Dec 2026).
+  if (!homeCtx || !HCX.fresh(homeCtx.step, HCX.dayIn(Date.now(), homeCtx.tz))) safe('context', () => buildHomeCtx(readyLevelNow()));
+  const mode = HCX.walkMode(homeCtx), rest = mode.rest;
+  const tzNow = safe('tz', () => Intl.DateTimeFormat().resolvedOptions().timeZone, undefined);
+  safe('acts tz', () => { if (ACTS.ingest(S, { tz: tzNow })) store.save(S); });
+  // Today's wins are facts. On a recovery or hold day, or in rehab, a walk win keeps its facts and drops the "N more to
+  // reach your goal" push (the same rule as the walk line below; tests/home-context.cjs).
+  const wins = safe('wins', () => {
+    const w = dayWins(S, { uid: S.ownerUid || 'local', exName: k => LIB[k]?.name || k });
+    if (!mode.recovery && !mode.restricted) return w;
+    const hw = ACTS.habitWeek(S, ACTS.habitOf(S), ACTS.mondayOfNow(tzNow), { uid: S.ownerUid || 'local', tz: tzNow }), facts = ACTS.walkLine(hw, { recovery: true, restricted: true });
+    return facts ? w.map(x => /^walk\.[a-z-]+\.(more|one-more)$/.test(x.key || '') ? { ...x, title: facts.text, key: facts.key } : x) : w;
+  }, []);
   const line = safe('wins line', () => winsLine(wins, { rest, suggestion: rest ? '' : 'Your next step is below.' }), { count: 0, line: '', top: [] });
   // This week's walks, from canonical walk records (js/acts.js): one walk counted once whichever device saw it. On a
   // recovery or safety-hold day, or while a rehab plan is active, the sentence keeps the facts and never pushes a walk.
-  const tzNow = safe('tz', () => Intl.DateTimeFormat().resolvedOptions().timeZone, undefined);
-  safe('acts tz', () => { if (ACTS.ingest(S, { tz: tzNow })) store.save(S); });
   const walk = safe('walk', () => {
     const uid = S.ownerUid || 'local', hb = ACTS.habitOf(S), hw = ACTS.habitWeek(S, hb, ACTS.mondayOfNow(tzNow), { uid, tz: tzNow });
-    const recovery = rest || lastStep?.eyebrow === 'Recovery day' || lastStep?.kind === 'hold', restricted = lastStep?.kind === 'hold' || !!S.rehab?.active;
+    const { recovery, restricted } = mode;
     const wl = ACTS.walkLine(hw, { recovery, restricted, canPlan: LNX.isNative() });
     if (wl) wl.why = `${hw.walks.length} walk${hw.walks.length === 1 ? '' : 's'} recorded this week (${[...new Set(hw.walks.flatMap(x => x.devices))].join(', ')}).${hb?.after === 'Dinner' ? ` "After dinner" is used only when a dinner was logged up to ${ACTS.AFTER_MEAL_MIN / 60} hours before the walk.` : ''}`;
     return wl;
@@ -1125,6 +1135,8 @@ setTimeout(() => { if ($('#today')?.classList.contains('on')) homeShown(); }, 0)
 setInterval(() => { if (dayKey(Date.now()) !== hsDay) hsRefresh(); }, 60e3);
 
 function renderToday() {
+  // One current context before anything on Home is drawn (owner's brief §4): never yesterday's step, never none.
+  try { buildHomeCtx(readyLevelNow()); } catch (e) { console.warn('home context', e); }
   try { QSUI.render(); } catch (e) { console.warn('quick start', e); }
   $('#qkHelpLine').textContent=localHelp('en');
   $('#qkHelpUr').textContent=localHelp('ur');
@@ -6047,7 +6059,9 @@ function undoTodayChange(id) {
   if (!r.ok && r.reason === 'reconfirm') { if (!confirm('You have logged sets since the change. Undo anyway? Your logged sets stay.')) return; r = PC.undo(S.planChange || {}, id, { loggedSince: logged, confirm: true }); }
   if (r.ok) { S.planChange = r.state; rawMemo.key = null; persist(); renderToday(); toast('Back to the original session.'); }
 }
-function renderNext(level) {
+/* Today's step without touching the screen (owner's brief §4, 17 Dec 2026): Home builds its one context from this
+   before drawing anything, and renderNext draws the same step. level: readiness level, or undefined to work it out. */
+function stepNow(level) {
   const today = dayKey(Date.now()), now = new Date();
   const p = S.rehab?.active, c = p && COND[p.cond];
   const morningDue = p ? p.checkins.find(k => k.nextMorning == null && Date.now() - k.at > 8 * 3600e3 && Date.now() - k.at < 48 * 3600e3) : null;
@@ -6081,6 +6095,39 @@ function renderNext(level) {
   // 17 Dec 2026 (UX & retention brief P0 §2): one short line, so "Train anyway" sits above the tab bar on a 667 px phone.
   // It used to repeat Home's three-sentence rest paragraph after the next session (5 lines on a 375 px screen).
   if (step.kind === 'rest') Object.assign(step, { kind: 'restTrain', sub: `Next: ${todayName()}${todayItems().length ? `, ${todayItems().length} exercises` : ''}. A walk or a calm session is plenty today.`, cta: 'Train anyway', secondary: 'Calm now' });
+  return { step, morningDue, level, noTraining };
+}
+/** Home's one current context: hold, rehab, a session in progress, readiness, goals, minutes, time zone and plan. */
+let homeCtx = null;
+function buildHomeCtx(level, ns = stepNow(level)) {
+  const tdk = dayKey(Date.now()), it = (() => { try { return dayItems(); } catch { return null; } })();
+  let tz; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* device day */ }
+  homeCtx = HCX.homeContext({
+    now: Date.now(), tz, step: ns.step, hold: ns.step.kind === 'hold' ? ns.step.sub || true : null,
+    rehab: S.rehab?.active ? { name: COND[S.rehab.active.cond]?.name } : null, inProgress: !!wlOpen(), readiness: ns.level ?? null,
+    goals: [S.profile?.goal, ...(S.profile?.goals || [])].filter(x => typeof x === 'string'),
+    minutes: ns.step.kind === 'workout' && it ? warm.dayMinutes(it, warmCount(it)) : null,
+    plan: { days: S.plan?.days || [], accepted: !!S.profile?.planAcceptedAt },
+    trainedToday: S.sessions.some(x => !x.demo && dayKey(x.at) === tdk) || (S.checkins || []).some(x => dayKey(x.at) === tdk),
+  });
+  lastStep = homeCtx.step;
+  return homeCtx;
+}
+/** The readiness level renderReady uses (check-in, jump, rehab light, Health band), without drawing the card. */
+function readyLevelNow() {
+  if (!S.readiness) return null;
+  const c = todayCheck(), band = bandToday(S);
+  if (!c) return band.lighter ? 'adjust' : null;
+  const lastJump = (S.jumps || []).slice(-1)[0], jr = lastJump && dayKey(lastJump.at) === dayKey(Date.now()) ? jumpReadiness(lastJump.cm, (S.jumps || []).slice(0, -1).map(j => j.cm)) : null;
+  const rk = S.rehab?.active?.checkins?.slice(-1)[0], rl = rk ? painLight({ ...rk, usualMorning: S.rehab.active.usualMorning }, COND[S.rehab.active.cond].painLimit).light : null;
+  return recommendToday({ check: c, history: S.readiness.filter(x => x !== c), sessions: S.loads, jumpStatus: jr?.status, rehabLight: rl, band }).level;
+}
+function renderNext(level) {
+  const ns = stepNow(level), { step, morningDue } = ns;
+  // One context for Home (owner's brief §4): renderNext and the score card read the same step, stamped with today.
+  const before = JSON.stringify(HCX.walkMode(homeCtx)), fresh = homeCtx && HCX.fresh(homeCtx.step, HCX.dayIn(Date.now(), homeCtx.tz));
+  buildHomeCtx(ns.level, ns);
+  if (!fresh || JSON.stringify(HCX.walkMode(homeCtx)) !== before) try { renderHomeScore(); } catch (e) { console.warn('score card', e); }
   $('#nextBtn').classList.toggle('no-ic', step.kind === 'reviewDay');
   $('#nextCard').dataset.kind = step.kind;
   // QK 2026-12-04: Training shows training. "Done for today" and calm cards are not here; calm lives in Mind.
@@ -6107,7 +6154,7 @@ function renderNext(level) {
     hs.textContent = rest ? (step.kind === 'hold' ? 'Calm now' : step.secondary || 'Calm now') : step.kind === 'continue' ? 'Continue workout' : /^optional/i.test(step.eyebrow || '') ? 'Start optional workout' : 'Start today\'s workout';
     hs.onclick = rest ? () => { tab('calm'); startCalmNow(); } : () => { tab('train'); go[step.kind](); };
   }
-  lastStep = step; try { renderTodayCard(); } catch (e) { console.warn('today card', e); }
+  try { renderTodayCard(); } catch (e) { console.warn('today card', e); }
   $('#nextAlt').onclick = step.kind === 'continue' || step.kind === 'hold' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : step.kind === 'restTrain' ? () => { tab('calm'); startCalmNow(); } : () => openOverview();
 }
 // Home's one line about food (UX sweep #25): the same "left" number as Nutrition's calories card.
@@ -6120,7 +6167,11 @@ function renderHomeFood() {
     $('#hfTitle').textContent = S.prefs?.noCalories === true ? 'Log a meal' : f.left >= 0 ? `${n} kcal left` : `${n} kcal above today`; // calorie-free mode (js/nocal.js)
     $('#hfSub').textContent = f.count ? `${f.count} logged today · log a meal` : 'Nothing logged yet · log a meal';
   }
-  { const x = $('#hfExtra'), line = homeFoodLine(); if (x) { x.textContent = line; x.hidden = !line; } }
+  // Steps against today's target from Home (brief §4): a count that was never read says so, it is never shown as 0.
+  { const x = $('#hfExtra'); let fig = null; try { fig = dayFigures(dayKey(Date.now())); } catch { /* no figures yet */ }
+    const tags = String(homeFoodLine() || '').split(' · ').filter(t => t && !/ steps today$/.test(t));
+    const line = [fig ? HCX.stepLine(fig.steps, fig.stepGoal) : String(homeFoodLine() || '').split(' · ').find(t => / steps today$/.test(t)), ...tags].filter(Boolean).join(' · ');
+    if (x) { x.textContent = line; x.hidden = !line; } }
   el.setAttribute('aria-label', `Nutrition: ${$('#hfTitle').textContent}. ${$('#hfSub').textContent}. Opens Nutrition.`);
   renderHomeWeigh();
 }
@@ -6954,6 +7005,8 @@ QSUI.init({
   hold: () => { try { return !!todayAdjust()?.hold; } catch { return lastStep?.kind === 'hold'; } },
   startWorkout: () => { try { milestone(S, 'quick_start'); } catch {} tab('today'); if (activeProgram()) startFlow(); else tab('train'); },
   startCalm: () => { try { milestone(S, 'quick_start'); } catch {} tab('calm'); startCalmNow(); },
+  // "A walk or easy movement" opens the Brisk Walk entry (QK times it), never the general Training list (brief §4).
+  walk: () => { try { milestone(S, 'quick_start'); } catch {} tab('train'); openSetup('walk'); },
   openSetup: () => { $('#welcome').hidden = false; $('#qkStart').hidden = true; $('#ob2').classList.remove('qk-first'); $('#obFocusTitle').textContent = 'What\'s your main focus?'; drawObAreas(); obStep('ob2'); },
 });
 // Entry links and the two starts (js/entry-ui.js, docs/launch/link-contract.md). Owner: the signed-in account, never a

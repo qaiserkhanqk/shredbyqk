@@ -148,7 +148,7 @@ const SHELL = [
   'js/valuebar.js',
   'js/healthhub.js', 'js/daily-inputs.js',
   'js/comprules.js',
-  'js/homeplan.js',
+  'js/homeplan.js', 'js/homecontext.js',
   'js/food.js',
   'js/foodmemory.js',
   'js/foodphoto.js',
