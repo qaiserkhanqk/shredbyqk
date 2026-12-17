@@ -217,6 +217,8 @@ import * as HEAR from './hear.js';
 import { daysFrom as QS_days, tempStrength, expireTemp, acceptTemp } from './quickstart.js';
 import * as WX from './weather.js';
 import * as QSUI from './quickstart-ui.js';
+import * as ENTRY from './entry-ui.js'; // the two starts, campaign links and the optional invitation (owner's brief §3)
+import { entitlement as billingOf } from './membership.js';
 import * as todayCard from './todaycard.js';
 import * as HP from './homeplan.js';
 import * as prayer from './prayer.js';
@@ -3192,7 +3194,7 @@ function nextInFlow(first, finish) {
     const b = workoutBurn();
     const doneIds = [...new Set(S.sessions.filter(s => !s.demo && dayKey(s.at) === dayKey(Date.now()) && s.type !== 'W').map(s => s.ex))];
     const mus = MF.mainMuscles(doneIds, LIB), joints = doneIds.filter(id => LIB[id] && (LIB[id].kind || 'gym') === 'gym' && !CARDIO.isCardio(id, LIB[id])).map(id => ({ id, name: LIB[id].name }));
-    if (showDone({ burn: b.now, rate: { stretch: `${classes.minutes(st)} min`, onRate: r => saveFeel(r, true), onDislike: () => { OPP.recordFelt(S, dayKey(Date.now()), 'disliked'); persist(); }, onNote: saveWorkoutNote, onStretch: () => startClass(st), muscles: mus, onMuscle: saveMuscleFeel, joints, onJoint: saveJointFlag, restAsk: restAskDue() ? answerRestAsk : null } })) { b.later(); return; }
+    if (showDone({ burn: b.now, rate: { stretch: `${classes.minutes(st)} min`, onRate: r => saveFeel(r, true), onDislike: () => { OPP.recordFelt(S, dayKey(Date.now()), 'disliked'); persist(); }, onNote: saveWorkoutNote, onStretch: () => startClass(st), muscles: mus, onMuscle: saveMuscleFeel, joints, onJoint: saveJointFlag, restAsk: restAskDue() ? answerRestAsk : null } })) { b.later(); try { ENTRY.offerAfterDone({ demo: !doneIds.length }); } catch (e) { console.warn('invite', e); } return; }
     say('Workout done. Every set is logged and your next session is already planned. Cool-down stretch? Six minutes.', { id: 'flow_done', priority: 'high' });
     toast('Workout done ✓ Next session is planned.');
     cooldownOffer(trained);
@@ -6952,6 +6954,16 @@ QSUI.init({
   hold: () => { try { return !!todayAdjust()?.hold; } catch { return lastStep?.kind === 'hold'; } },
   startWorkout: () => { try { milestone(S, 'quick_start'); } catch {} tab('today'); if (activeProgram()) startFlow(); else tab('train'); },
   startCalm: () => { try { milestone(S, 'quick_start'); } catch {} tab('calm'); startCalmNow(); },
+  openSetup: () => { $('#welcome').hidden = false; $('#qkStart').hidden = true; $('#ob2').classList.remove('qk-first'); $('#obFocusTitle').textContent = 'What\'s your main focus?'; drawObAreas(); obStep('ob2'); },
+});
+// Entry links and the two starts (js/entry-ui.js, docs/launch/link-contract.md). Owner: the signed-in account, never a
+// device ID, so a shared phone does not credit one person's link to another.
+ENTRY.init({
+  S: () => S, persist: () => persist(), toast: t => toast(t), tab: t => tab(t), joined: () => joined(),
+  hasPlan: () => !!(S.program && !S.program.temp) || !!S.profile?.area, owner: () => (cloud?.signedIn && cloud.uid) || S.ownerUid || null,
+  signedIn: () => !!cloud?.signedIn, billing: () => billingOf(S), hold: () => { try { return !!todayAdjust()?.hold; } catch { return false; } },
+  startCalm: () => { $('#welcome').hidden = true; tab('calm'); startCalmNow(); },
+  closeWelcome: () => { $('#welcome').hidden = true; bindPlan(); renderPrograms(); },
   openSetup: () => { $('#welcome').hidden = false; $('#qkStart').hidden = true; $('#ob2').classList.remove('qk-first'); $('#obFocusTitle').textContent = 'What\'s your main focus?'; drawObAreas(); obStep('ob2'); },
 });
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
