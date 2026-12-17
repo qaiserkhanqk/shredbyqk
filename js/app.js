@@ -140,6 +140,8 @@ import { initFitAge, renderFitAge } from './fitage-ui.js';
 import { initBoard, renderBoard, renderBoardCard, setRange as setBoardRange } from './board-ui.js';
 import { dayWins, winsLine, toCelebrate, remember as rememberWins } from './wins.js';
 import { homeSummary } from './homecard.js';
+import * as ACTS from './acts.js';
+import { winsHistoryHTML, handleWinsEvent } from './winstory-ui.js';
 import { applyRewards, freezeTarget } from './scoresync.js';
 import { track as trackUse, homeVisit, milestone, setSharing } from './usage.js';
 import { mountFeedback } from './feedback-ui.js';
@@ -1036,10 +1038,21 @@ function renderHomeScore() {
   const wins = safe('wins', () => dayWins(S, { uid: S.ownerUid || 'local', exName: k => LIB[k]?.name || k }), []);
   const rest = ['restTrain', 'rest'].includes(lastStep?.kind);
   const line = safe('wins line', () => winsLine(wins, { rest, suggestion: rest ? '' : 'Your next step is below.' }), { count: 0, line: '', top: [] });
-  const sum = safe('summary', () => homeSummary({ S, scores, week, winsLine: line, connected: !!(cloud && S.cloud?.coach) }), null);
+  // This week's walks, from canonical walk records (js/acts.js): one walk counted once whichever device saw it. On a
+  // recovery or safety-hold day, or while a rehab plan is active, the sentence keeps the facts and never pushes a walk.
+  const tzNow = safe('tz', () => Intl.DateTimeFormat().resolvedOptions().timeZone, undefined);
+  safe('acts tz', () => { if (ACTS.ingest(S, { tz: tzNow })) store.save(S); });
+  const walk = safe('walk', () => {
+    const uid = S.ownerUid || 'local', hb = ACTS.habitOf(S), hw = ACTS.habitWeek(S, hb, ACTS.mondayOfNow(tzNow), { uid, tz: tzNow });
+    const recovery = rest || lastStep?.eyebrow === 'Recovery day' || lastStep?.kind === 'hold', restricted = lastStep?.kind === 'hold' || !!S.rehab?.active;
+    const wl = ACTS.walkLine(hw, { recovery, restricted, canPlan: LNX.isNative() });
+    if (wl) wl.why = `${hw.walks.length} walk${hw.walks.length === 1 ? '' : 's'} recorded this week (${[...new Set(hw.walks.flatMap(x => x.devices))].join(', ')}).${hb?.after === 'Dinner' ? ` "After dinner" is used only when a dinner was logged up to ${ACTS.AFTER_MEAL_MIN / 60} hours before the walk.` : ''}`;
+    return wl;
+  }, null);
+  const sum = safe('summary', () => homeSummary({ S, scores, week, winsLine: line, walk, connected: !!(cloud && S.cloud?.coach) }), null);
   if (!sum) { el.innerHTML = '<span class="eyebrow">Your progress</span><p class="small muted" style="margin:0">Your scores will be back in a moment.</p>'; return; }
   const cheer = S.prefs?.celebrations === false ? null : safe('cheer', () => toCelebrate(wins, S.winsSeen || []), null);
-  if (cheer) { S.winsSeen = rememberWins(S.winsSeen, [cheer.id]); safe('count', () => trackUse(S, 'win_celebrated')); store.save(S); }
+  if (cheer) { S.winsSeen = rememberWins(S.winsSeen, [cheer.id], cheer.members || []); safe('count', () => trackUse(S, 'win_celebrated')); store.save(S); }
   // Usage counts (js/usage.js): Home opened, at most once a minute; they leave the phone only with consent.
   if (Date.now() - hsCounted > 60e3) { hsCounted = Date.now(); safe('count', () => trackUse(S, 'home_open')); }
   // A visible Home visit (v2, 17 Dec 2026): Home on screen and the app in front; background renders don't count.
@@ -1047,6 +1060,9 @@ function renderHomeScore() {
   renderScoreCard(el, S, sum, {
     scores, week, winsOpen: hsWinsOpen, cheer: cheer?.id, onWins: v => { hsWinsOpen = v; if (v) { safe('count', () => trackUse(S, 'wins_open')); setTimeout(askFb, 0); } }, // after the card re-renders
     onBoard: range => { setBoardRange(range); cameFrom = 'today'; tab('board'); },
+    history: () => winsHistoryHTML(S, { uid: S.ownerUid || 'local', tz: tzNow, exName: k => LIB[k]?.name || k }),
+    onHistory: e => handleWinsEvent(e, { S: () => S, persist, rerender: renderHomeScore, toast, tz: tzNow, uid: S.ownerUid || 'local' }),
+    onAction: id => { if (id === 'plan-walk') planNextWalk(); },
     onToggle: open => { (S.prefs ||= {}).scoreOpen = open; if (open) safe('count', () => trackUse(S, 'score_open')); persist(); renderHomeScore(); },
     onPref: (k, v) => { if (k === 'shareUsage') setSharing(S, v); else (S.prefs ||= {})[k] = v; persist(); renderHomeScore(); },
   });
@@ -1056,6 +1072,14 @@ function renderHomeScore() {
   function askFb() { if (line.count > 0 && hsWinsOpen && !el.querySelector('.fb-ask')) safe('feedback', () => mountFeedback(el, S, 'home_wins', { save: persist, question: 'Were today\'s wins useful to see?' })); }
 }
 let hsCounted = 0;
+// "Plan my next walk": one local reminder, only when the person taps it (no new push by default), at the time they
+// usually walk after dinner (median of their recent walks), or 8:30 p.m. [J] without history.
+async function planNextWalk() {
+  const at = ACTS.nextWalkAt(S, Date.now());
+  if (!(await LNX.askPermission())) return toast('Reminders are off for Shred. You can turn them on in Settings.');
+  const ok = await LNX.syncChannel('habit', [{ key: 'walk:' + at, at, title: 'Your walk', body: 'A short walk after dinner, as planned.', url: './?tab=today' }], { force: true });
+  toast(ok ? `Reminder set for ${new Date(at).toLocaleString('en-GB', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.` : 'Couldn\'t set the reminder just now.');
+}
 
 // Refresh on coming back to the app and when the local day changes (yesterday's wins must not linger as "today").
 let hsDay = dayKey(Date.now());

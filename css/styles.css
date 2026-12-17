@@ -2755,3 +2755,25 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
   #train.screen { gap: 10px; }
   #train .tcal { gap: 4px; }
 }
+
+/* Connected coaching: walk acknowledgement, "See my wins" history, the month's story (17 Dec 2026). */
+.hs-ack { display: flex; flex-direction: column; gap: 4px; padding: 2px 4px; }
+.hs-ack button { align-self: flex-start; min-height: 44px; }
+.hs-why summary { cursor: pointer; min-height: 32px; }
+.hs-see { margin-left: auto; flex: none; align-self: center; }
+.ws-history { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; }
+.ws-day { display: flex; flex-direction: column; gap: 2px; }
+.ws-walks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ws-walk { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+.ws-walk-btns { display: flex; gap: 6px; align-items: center; }
+.ws-walk-btns input, .ws-log input, .ws-history select { min-height: 44px; background: var(--surface-2); color: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; font: inherit; }
+.ws-walk-btns .linkbtn, .ws-log button { min-height: 44px; }
+.ws-log { flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.ws-story { gap: 10px; }
+.ws-wins { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.ws-chart { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.ws-bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; align-items: end; height: 96px; }
+.ws-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; height: 100%; }
+.ws-fill { width: 70%; min-height: 2px; border-radius: 6px 6px 2px 2px; background: var(--accent, #c8a96a); opacity: .85; }
+.ws-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.ws-dates { margin: 0; padding-left: 18px; }

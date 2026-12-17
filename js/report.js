@@ -8,6 +8,7 @@ import { allScores, scoreSummary } from './scores.js';
 import { weekScore, weekStart } from './leaderboard.js';
 import { weekReport as foodReport } from './weekly.js';
 import { liveFitAge } from './fitnessage.js';
+import { weekWalkLine } from './winstory.js';
 
 const DAY = 864e5;
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -61,6 +62,9 @@ export function buildReport(S, ws = lastWeekStart(), { lib = {} } = {}) {
   if (fitness && fitness.fitnessAge < fitness.age && !fitness.lapsed) wins.push(`Fitness Age ${fitness.fitnessAge}, younger than your ${fitness.age} years.`);
   if (mind.sleep != null && mind.sleep <= 3 && mind.checkDays >= 3) wins.push('You slept well most nights.');
   if (mind.calm) wins.push(`${mind.calm} calm session${mind.calm > 1 ? 's' : ''} for your mind.`);
+  // Walks, counted once from canonical walks (js/acts.js via js/winstory.js), in plan terms. 17 Dec 2026.
+  const walksLine = (() => { try { const d = new Date(ws); return weekWalkLine(S, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, { now: end, uid: S.ownerUid || 'local' }); } catch { return null; } })();
+  if (walksLine) wins.push(walksLine);
   if (food?.enough && food.wins[0]) wins.push(food.wins[0]);
   if (days === 0 && all.length) wins.unshift('A quiet week happens. Your plan is ready and QK has kept your weights, so jumping back in is easy.');
   if (!wins.length) wins.push('You showed up and opened the app. That is where it starts.');

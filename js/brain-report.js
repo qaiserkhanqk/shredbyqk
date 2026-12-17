@@ -13,6 +13,7 @@ import { nightSleepMin } from './health.js';
 import { targets } from './nutrition.js';
 import { mindSessions } from './brain-signals.js';
 import { isDue as bioScanDue } from './bioscan.js';
+import { monthStory } from './winstory.js';
 
 const DAY = 864e5;
 const pad = n => String(n).padStart(2, '0');
@@ -204,11 +205,16 @@ export function buildReport(S, opts = {}) {
   const F = Object.fromEntries(features.map(f => [f.id, f]));
   // What improved: the biggest real improvements against last month (only metrics with a direction).
   const improved = features.flatMap(f => f.metrics.filter(m => m.good === true).map(m => ({ f: f.title, m }))).slice(0, 3).map(({ m }) => `${m.label}: ${m.text}, ${m.change} on ${monthName(pm)}`);
-  // Small wins: kept habits and streaks.
+  // Small wins (Connected coaching brief §5, 17 Dec 2026): first the shared month story (js/winstory.js), which counts
+  // from the same day facts and canonical walks as Home and the weekly review, so a walk or a session is never chosen
+  // or counted differently here. Then the legitimate historic milestones only this report knows (a new best, a run of
+  // weeks), then the kept habits. The story's own lines are not repeated by a second wording.
   const dim = daysIn(mk), wins = [];
-  const hb = F.habits?.raw; if (hb?.caffeine) wins.push(`Coffee before 1 p.m. on ${hb.caffeine} of ${dim} days`); if (hb?.light) wins.push(`Morning light on ${hb.light}${unitFor(hb.light, ' days')}`);
-  if (F.training?.raw.streakWeeks >= 3) wins.push(`Trained every week for ${F.training.raw.streakWeeks} weeks running`);
+  const story = (() => { try { return monthStory(S, mk, { now, uid: S.ownerUid || 'local' }); } catch { return null; } })();
+  for (const w of story?.wins || []) if (w.cat !== 'sleep' || !ctx.minor) wins.push(w.text.replace(/\.$/, ''));
   const pr = F.training?.metrics.find(m => m.pr); if (pr) wins.push(`New best: ${pr.label.replace('Best ', '')} ${pr.text}`);
+  if (F.training?.raw.streakWeeks >= 3) wins.push(`Trained every week for ${F.training.raw.streakWeeks} weeks running`);
+  const hb = F.habits?.raw; if (hb?.caffeine) wins.push(`Coffee before 1 p.m. on ${hb.caffeine} of ${dim} days`); if (hb?.light) wins.push(`Morning light on ${hb.light}${unitFor(hb.light, ' days')}`);
   if (F.mind?.raw.sessions >= 4) wins.push(`${F.mind.raw.sessions} Mind sessions`); // always 4+, so plural
   // Work on next month: up to 2 levers, each with one action.
   const next = [], n = F.nutrition?.raw, tr = F.training?.raw, rc = F.recovery?.raw;
@@ -234,7 +240,7 @@ export function buildReport(S, opts = {}) {
   const line = !features.length ? null : `${best ? 'Strongest month yet' : improved.length ? 'A good month' : 'Another month in the bank'}: ${bits.join(', ')}.`;
   const coachLine = S.dayBrain?.coach?.reportLine?.[mk] || opts.coachLine || null;
   const summary = { line, improved, wins: wins.slice(0, 3), next: next.slice(0, 2), coming: coming.slice(0, 2), coachLine };
-  return { month: mk, title: `${monthName(mk)} ${mk.slice(0, 4)}`, summary, features: features.map(({ raw, ...f }) => f), lines: summaryLines(summary) };
+  return { month: mk, title: `${monthName(mk)} ${mk.slice(0, 4)}`, summary, story, features: features.map(({ raw, ...f }) => f), lines: summaryLines(summary) };
 }
 /** The summary as text lines: at most 12, and never a section header without at least one item under it (sim100 B9).
  * When it would run over, the longest lists lose items first (improved and wins before next steps and coming up). */

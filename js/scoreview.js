@@ -75,9 +75,13 @@ export function renderScoreCard(el, S, sum, opts = {}) {
         ${r.pending ? `<span class="hs-meta small muted">${r.pending} new entr${r.pending === 1 ? 'y' : 'ies'} waiting for the phone's clock</span>` : ''}</span>
       <span class="hs-chev small muted" aria-hidden="true"><span class="hs-chev-t">${sum.open ? 'Less' : 'Details'}</span> ${sum.open ? '▴' : '▾'}</span>
     </button>
-    <button type="button" class="hs-wins${cheer ? ' hs-cheer' : ''}${S.prefs?.celebrations === false ? ' no-anim' : ''}" data-hs="wins" aria-expanded="${!!opts.winsOpen}"><span class="hs-wins-n" aria-hidden="true">${w.count ? '✓' : '·'}</span><span>${esc(w.line)}</span></button>
+    <button type="button" class="hs-wins${cheer ? ' hs-cheer' : ''}${S.prefs?.celebrations === false ? ' no-anim' : ''}" data-hs="wins" aria-expanded="${!!opts.winsOpen}"><span class="hs-wins-n" aria-hidden="true">${w.count ? '✓' : '·'}</span><span>${esc(w.line)}</span><span class="hs-see small muted">${opts.winsOpen ? 'Hide my wins' : 'See my wins'}</span></button>
     ${cheer ? `<span class="sr-only" role="status">Win: ${esc(cheer.title)}</span>` : ''}
-    <div class="hs-winlist" ${opts.winsOpen && w.top.length ? '' : 'hidden'}>${w.top.map(x => `<div class="hs-win"><b>${esc(x.title)}</b><span class="small muted">${esc(x.why)}${x.selfReport ? ' Self-reported.' : ''}</span></div>`).join('')}</div>
+    ${sum.ack ? `<div class="hs-ack"><p class="small" style="margin:0" data-hs-ack="${esc(sum.ack.key || '')}">${esc(sum.ack.text)}</p>
+      ${sum.ack.why ? `<details class="hs-why small"><summary>Why?</summary><span class="muted">${esc(sum.ack.why)}</span></details>` : ''}
+      ${sum.ack.action ? `<button type="button" class="ghost small" data-hs="act:${esc(sum.ack.action.id)}">${esc(sum.ack.action.label)}</button>` : ''}</div>` : ''}
+    <div class="hs-winlist" ${opts.winsOpen ? '' : 'hidden'}>${w.top.map(x => `<div class="hs-win"><b>${esc(x.title)}</b><span class="small muted">${esc(x.why)}${x.selfReport ? ' Self-reported.' : ''}</span></div>`).join('')}
+      ${opts.winsOpen && opts.history ? part('history', () => opts.history()) : ''}</div>
     ${txt ? `<div class="hs-stand" role="group" aria-label="Your standings">
       <button type="button" class="hs-st" data-board="week" aria-label="${esc(txt.week)}. Open this week's leaderboard">${esc(txt.week)}</button>
       <button type="button" class="hs-st" data-board="month" aria-label="${esc(txt.month)}. Open this month's leaderboard">${esc(txt.month)}</button></div>` : ''}
@@ -95,12 +99,15 @@ export function renderScoreCard(el, S, sum, opts = {}) {
     ${sum.open ? '<button type="button" class="linkbtn small hs-more" data-hs="open" aria-expanded="true">Hide details</button>' : ''}`;
   if (sum.open) part('details', () => renderScores(el.querySelector('.hs-scores'), S, Date.now(), opts.scores));
   el.onclick = e => {
+    if (opts.onHistory?.(e)) return; // "See my wins" history: log, move or delete a walk (js/winstory-ui.js)
     const b = e.target.closest('[data-hs],[data-board]'); if (!b || !el.contains(b) || b.closest('.hs-scores')) return;
+    if (b.dataset.hs?.startsWith('act:')) return opts.onAction?.(b.dataset.hs.slice(4));
     if (b.dataset.board) return opts.onBoard?.(b.dataset.board);
     if (b.dataset.hs === 'open') return opts.onToggle?.(!sum.open);
     if (b.dataset.hs === 'wins') { opts.winsOpen = !opts.winsOpen; opts.onWins?.(opts.winsOpen); renderScoreCard(el, S, sum, opts); el.querySelector('[data-hs=wins]')?.focus(); }
   };
-  el.onchange = e => { const i = e.target.closest('[data-hpref]'); if (i) opts.onPref?.(i.dataset.hpref, i.checked); };
+  el.onchange = e => { if (opts.onHistory?.(e)) return; const i = e.target.closest('[data-hpref]'); if (i) opts.onPref?.(i.dataset.hpref, i.checked); };
+  el.onsubmit = e => { opts.onHistory?.(e); };
 }
 
 /** One line for the coach: chips coloured by band. */

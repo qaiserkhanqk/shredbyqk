@@ -21,6 +21,7 @@ export const CHANNELS = Object.freeze({
   bloods: { base: 8280, max: 3 },    // optional bloods reminder (js/bloodsplan.js nudgePlan): one at a time, 3 in all
   bbt: { base: 8290, max: 7 },       // morning temperature reminder she switched on (js/cycle/evidence.js bbtReminders)
   report: { base: 8300, max: 2 },   // monthly report (js/brain-report.js reportReminders)
+  habit: { base: 8310, max: 1 },     // "Plan my next walk", only when tapped (js/acts.js nextWalkAt), 17 Dec 2026
   meds: { base: 8400, max: 40 },     // medicine reminders the person typed in (js/joints.js medPlan)
 });
 

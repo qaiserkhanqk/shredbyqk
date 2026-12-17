@@ -62,7 +62,9 @@ export function homeSummary(ctx = {}) {
     month: { ...standing(S.board?.month, mo.id, now), period: mo.id, label: 'This month' },
   };
   const wins = ctx.winsLine || { count: 0, line: '', top: [] };
-  return { ring, wins, standings, next: next ? { eyebrow: next.eyebrow, line: next.line } : null, open: !!prefs.scoreOpen };
+  // One acknowledgement computed from records (js/acts.js walkLine), folded into the card: never a new row of tiles.
+  const ack = ctx.walk?.text ? { text: ctx.walk.text, action: ctx.walk.action || null, key: ctx.walk.key, why: ctx.walk.why || null } : null;
+  return { ring, wins, ack, standings, next: next ? { eyebrow: next.eyebrow, line: next.line } : null, open: !!prefs.scoreOpen };
 }
 
 /** The standings row as words (used by the card and by VoiceOver labels). */

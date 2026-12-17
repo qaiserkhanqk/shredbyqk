@@ -10,6 +10,7 @@
 import * as BT from './brain-today.js';
 import * as BS from './brain-signals.js';
 import * as BR from './brain-report.js';
+import { storyHTML, handleWinsEvent } from './winstory-ui.js';
 import { crisisLine } from './safety.js';
 import { dayKey } from './load.js';
 import * as PMA from './personal-model-app.js';
@@ -138,11 +139,16 @@ export function prefsHTML() {
 
 /* ---------- Monthly report ---------- */
 export function reportHTML(r) {
+  // The month's story first (js/winstory.js): headline, up to three wins, one chart, one next focus. Its win lines are
+  // not repeated below under "Small wins" (one achievement, counted once on screen).
+  const story = storyHTML(r.story), told = new Set((r.story?.wins || []).map(w => `• ${w.text.replace(/\.$/, '')}`));
+  if (story) r = { ...r, lines: r.lines.filter(l => !told.has(l)).filter((l, i, a) => !(l === 'Small wins' && !/^• /.test(a[i + 1] || ''))) };
+  if (!r.lines.length && story) return `<div class="stack" id="bxReport">${story}</div>`;
   if (!r.lines.length) return '<div class="stack" id="bxReport"><h3 style="margin:0">Your month</h3><p class="muted">Not enough logged this month for a report yet. Keep going and it fills itself in.</p></div>';
   const sum = r.lines.map(l => (/^• /.test(l) ? `<li>${esc(l.slice(2))}</li>` : /^(What improved|Small wins|Work on next month|Coming up)$/.test(l) ? `<b>${esc(l)}</b>` : `<p style="margin:0">${esc(l)}</p>`)).join('').replace(/<\/b>((?:<li>.*?<\/li>)+)/g, '</b><ul class="bx-list">$1</ul>');
   const feats = r.features.map(f => `<details class="card bx-feat" data-bxfeat="${f.id}"><summary><b>${esc(f.title)}</b> <span class="muted small">${esc(f.headline.label)}: ${esc(f.headline.text)} ${esc(f.headline.arrow || '')}</span></summary>
     <table class="bx-table"><tbody>${f.metrics.map(m => `<tr><td>${esc(m.label)}</td><td><b>${esc(m.text)}</b></td><td class="muted small">${esc(m.arrow || '')} ${esc(m.change && m.change !== 'new' ? `${m.change} vs last month` : m.change === 'new' ? 'first month' : '')}</td></tr>`).join('')}</tbody></table></details>`).join('');
-  return `<div class="stack" id="bxReport"><h3 style="margin:0">${esc(r.title)}</h3>${sum}${feats ? `<b>By feature</b>${feats}` : ''}
+  return `<div class="stack" id="bxReport">${story}<h3 style="margin:0">${esc(story ? 'More from ' + r.title : r.title)}</h3>${sum}${feats ? `<b>By feature</b>${feats}` : ''}
     <div class="btn-row"><button type="button" class="ghost" data-bx="pdf">Save full report (private PDF)</button><button type="button" class="cta" data-bx="share" id="bxShare">Share a card…</button></div>
     <div id="bxSharePrev" hidden></div></div>`;
 }
@@ -187,7 +193,9 @@ async function share() {
 }
 
 /* ---------- Events ---------- */
+const wsCtx = () => ({ S, persist: () => host.persist(), rerender: () => {}, toast: m => host.toast(m), tz: undefined, uid: S()?.ownerUid || 'local' });
 async function onClick(e) {
+  if (host && e.target.closest?.('#bxReport [data-ws]') && handleWinsEvent(e, wsCtx())) return;
   const b = e.target.closest('[data-bx]'); if (!b || !host) return;
   const [act, a1, a2] = b.dataset.bx.split(':'), s = S(), k = last?.day;
   if (act === 'undo' && k) { BT.undo(s, k, a1); const c = last.changes.find(x => x.setting === a1); if (c) c.undone = true; host.persist(); host.toast('Undone. Today goes back to your plan for that.'); host.onChange?.(); }
@@ -211,6 +219,7 @@ async function onClick(e) {
   render();
 }
 async function onChange(e) {
+  if (host && e.target.closest?.('#bxReport') && e.target.matches?.('[data-ws-goal]') && handleWinsEvent(e, wsCtx())) return;
   const t = e.target; if (!host || !t.matches?.('[data-bxsrc],[data-bxmed]')) return;
   const s = S();
   if (t.dataset.bxsrc) { const p = (s.dayBrainPrefs ||= {}); (p.off ||= {})[t.dataset.bxsrc] = !t.checked; if (t.checked) delete p.off[t.dataset.bxsrc]; }
