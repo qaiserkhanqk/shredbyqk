@@ -1,0 +1,2 @@
+# BLANK TEMPLATE (Appendix A.7) - NOT observed data. Physical validation: NOT RUN - no physical data. Pseudonyms only; a withheld value stays blank and needs a reason.
+pseudonym,session,consent_scope,age_band,sex_optional,height_cm,mass_kg,clothing_light,footwear,activity_experience,setup_id,device_a_b_os,app_sdk_model_versions,examiner_code,notes_no_medical
