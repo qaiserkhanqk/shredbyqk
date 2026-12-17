@@ -30,6 +30,15 @@ export const SECONDARY = Object.freeze([
   'bloodDue', 'recoverCard', 'memCard', 'backupNudge', 'wlHome', 'lifeCards',
 ]);
 export const HOME_ORDER = Object.freeze(['scoreCard', ...SECONDARY]);
+/** The order for this hour (17 Dec 2026). From 18:00 to 04:00 the evening mood check-in comes before the morning
+ *  "How do you feel today?", so the one secondary slot holds the question that fits the time. Before, the morning
+ *  card always won and the evening check-in was folded away every evening (tests/mood-ui.cjs failed). */
+export function homeOrder(hour = new Date().getHours()) {
+  if (!(hour >= 18 || hour < 4)) return HOME_ORDER.slice();
+  const rest = HOME_ORDER.filter(id => id !== 'moodHome');
+  rest.splice(rest.indexOf('readyCard'), 0, 'moodHome');
+  return rest;
+}
 /** The secondary cards allowed on the first screen, given which ones have something to show. At most `keep`. */
 export function secondaryShown(visible = [], keep = 1) {
   return SECONDARY.filter(id => visible.includes(id)).slice(0, keep);

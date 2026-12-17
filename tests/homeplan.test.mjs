@@ -1,4 +1,5 @@
 // Home around one decision (UX & retention brief P0 §2). Run: node tests/homeplan.test.mjs
+import * as HPM from '../js/homeplan.js';
 import { primaryCard, secondaryShown, reasonFor, SECONDARY } from '../js/homeplan.js';
 let n = 0, f = 0; const ok = (m, c) => { n++; if (!c) { f++; console.log('FAIL', m); } else console.log('ok  ', m); };
 
@@ -20,4 +21,9 @@ ok('3c an optional session says it is optional', /only if you feel like it/.test
 ok('3d a rest day reads as part of the plan, not a miss', /rest today/.test(reasonFor('start', 'rest')));
 ok('3e no reason makes a medical claim', !['feel', 'calm', 'weigh', 'food', 'week', 'rehab', 'start'].some(a => /cure|treat|diagnos|validated|accurate/i.test(reasonFor(a))));
 
+const order = h => (HPM.homeOrder ? HPM.homeOrder(h) : []);
+ok('4a morning: "How do you feel today?" leads the secondary cards (QK 2026-12-04)', order(9).indexOf('readyCard') >= 0 && order(9).indexOf('readyCard') < order(9).indexOf('moodHome'));
+ok('4b evening: the evening mood check-in leads (QK mood check-in, tests/mood-ui.cjs)', order(20).indexOf('moodHome') >= 0 && order(20).indexOf('moodHome') < order(20).indexOf('readyCard'));
+ok('4c the score card is always first', order(9)[0] === 'scoreCard' && order(22)[0] === 'scoreCard');
+ok('4d same cards at every hour, only the order changes', [...order(9)].sort().join() === [...order(21)].sort().join());
 console.log(f ? `homeplan: ${f} FAILED of ${n}` : `homeplan: all ${n} pass`); if (f) process.exit(1);

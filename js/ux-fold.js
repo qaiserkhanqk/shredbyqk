@@ -7,7 +7,7 @@
 //  • Other screens (FOLDS): named blocks always sit under one "More" fold at the end of the screen.
 // Tests and screenshots that need everything open set localStorage qk_unfold = 1 (as for the other folds).
 
-import { HOME_ORDER } from './homeplan.js';
+import { HOME_ORDER, homeOrder } from './homeplan.js';
 const $ = q => document.querySelector(q);
 // qk_openfolds opens these folds without the rest of qk_unfold (for browser tests that check a card on Home).
 const unfold = () => { try { return localStorage.getItem('qk_unfold') === '1' || localStorage.getItem('qk_openfolds') === '1'; } catch { return false; } };
@@ -67,7 +67,7 @@ function arrangeHome() {
     }
     brainMore.hidden = !brainMore.childElementCount;
     let kept = 0, folded = brainMore.childElementCount;
-    for (const id of HOME_PRIORITY) {
+    for (const id of [...homeOrder(new Date().getHours()), 'guideSlot']) { // order fits the time of day (js/homeplan.js)
       const el = document.getElementById(id); if (!el) continue;
       park(el);
       if (!shown(el)) { restore(el); continue; }

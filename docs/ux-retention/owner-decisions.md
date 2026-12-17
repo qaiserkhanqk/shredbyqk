@@ -12,6 +12,7 @@ Nothing below is switched on for real people. Each line says what the app does u
 | O5 | **Mind and Longevity moved into Health.** The tab bar now has four tabs: Home, Training, Nutrition, Health. Mind is one tap further (2 instead of 1). Keep, or put Mind back as a fifth tab? | Four tabs. Old links (`?tab=brain`, `?tab=mind`, `?tab=longevity`) still open the right screen. |
 | O6 | **Classes and runs marked demo, preview, aborted, invalid or deleted no longer count** for points, active days or wins. This is a bug fix (a demo class earned 8 training points), but it can lower a past week by a few points if a member had such records. | Applied to open weeks only. Closed months are not recalculated; any difference shows in the coach's correction list. |
 | O7 | **"One quick question" on Home.** The brief allows one compact secondary update under the score. QK's one-question-a-day card (13 Dec 2026) can make it two on some days (with "How do you feel today?"). It always sits under the one next action, never above it. Fold it into "More for today" on those days? | It stays visible, as QK decided on 13 Dec. |
+| O8 | **Evening Home.** From 18:00 the evening mood check-in takes the one secondary slot and "How do you feel today?" folds into "More for today" (it is a morning question). Before, the morning card always won and the evening check-in never showed, so QK's own mood test failed. Keep? | On. Before 18:00 nothing changes. |
 
 ## Citations and labels
 
