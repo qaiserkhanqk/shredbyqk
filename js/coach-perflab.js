@@ -212,7 +212,10 @@ async function openReplay(r, t = null) {
     replayView = U.mountViewer(box, frames, { skeleton, solve: K.solveFromAngles, proportions: false, labelText: 'Server 3D estimate', recordedView: 'front', startView: 'side', // the angles face the body to +Z (the viewer's front)
       heldLabel: true, paths: ['ankleL', 'ankleR', 'kneeL', 'kneeR', 'wristL', 'wristR'],
       compare: before ? { frames: K.angleFrames(before.report.curves, before.report.deep.hidden || []), label: `the ${dateOf(before)} test` } : null,
-      note: 'Server 3D estimate from the angles in this report (OpenSim joint angles). Arms hang and the head follows the trunk because the server does not send shoulder or neck angles; dimmed parts were not measured or were left out as too uncertain, and turning angles left out are drawn straight. ' + confidenceLine(r) });
+      // 17 Dec 2026 (QK master brief rev 3): labelled an angle-driven illustration, squat phases from the knee curve;
+      // the viewer adds the "arms are illustrative" line when no shoulder angles are sent.
+      dataType: 'angles', movement: t?.preset || r.summary?.preset || '',
+      note: 'Server 3D estimate from the angles in this report (OpenSim joint angles). The head follows the trunk because the server does not send neck angles; dimmed parts were not measured or were left out as too uncertain, and turning angles left out are drawn straight. ' + confidenceLine(r) });
     if (!replayView.is3d) { replayView.destroy(); replayView = null; box.innerHTML = '<p class="muted small">3D replay needs WebGL2, which this browser does not offer.</p>'; }
   } catch { box.innerHTML = '<p class="muted small">The 3D skeleton could not be loaded.</p>'; }
 }

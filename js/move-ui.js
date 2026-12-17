@@ -199,7 +199,7 @@ export function mountViewer(root, frames, opts = {}) {
       const ill = solve(opts.skeleton.manifest, frames[0] || { px: [] }).illustrative;
       root.querySelector('.mv-note').innerHTML = (opts.note ? esc(opts.note) : 'Anatomical skeleton turned to follow the camera’s points. Bone shapes are a reference model, not a scan of your bones.') + (prop ? ' ' + prop.note : '')
         + (ill?.size ? ' Arms are illustrative: no shoulder angles were sent, so they hang straight down.' : '')
-        + ' <span class="mv-credit mv-credit-b">Bones: BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (simplified).</span>';
+        + ' <span class="mv-credit mv-credit-b"><span class="mv-credit-what">Bones</span>: BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (simplified).</span>';
     }
   }
   // Linked angle trace under the viewer (one clock): bend from straight at the measured joint, or the knee.
@@ -382,7 +382,7 @@ export function mountViewer(root, frames, opts = {}) {
     else if (musc.loaded && musc.layer !== 'bones') bits.push(`Muscles: ${musc.count} reference muscles over the bones, in neutral colours (not every muscle is in the model yet). Not measured from your movement.`);
     if (musc.targets && musc.pick) bits.push('Legend: brighter red = ' + muscleNote(musc.pick).replace(/^Main: /, 'main target: ').replace('. Also:', '; deep red = also:') + ' Muted = other muscles.');
     musc.text.hidden = !bits.length; musc.text.textContent = bits.join(' ');
-    const cr = root.querySelector('.mv-credit-b'); if (cr) cr.firstChild.textContent = musc.loaded ? 'Bones and muscles: ' : 'Bones: ';
+    const cr = root.querySelector('.mv-credit-what'); if (cr) cr.textContent = musc.loaded ? 'Bones and muscles' : 'Bones';
   }
   async function setLayer(k) {
     musc.layer = k; press('[data-act="layer"]', x => x.dataset.layer === k);
@@ -501,7 +501,7 @@ export function romInspect(test, rec) {
   const v = Number(rec?.value), side = rec?.side === 'L' || rec?.side === 'R' ? rec.side : undefined;
   if (!Number.isFinite(v) || v < 0 || v > 180) return null;
   const tail = ' Camera angles are estimates, not clinical measurements. The body shows this moment.';
-  const at = (joint, label, text) => ({ joint, side, requireSide: true, lo: 180 - v, hi: 180 - v, about: true, label, text: text + tail });
+  const at = (joint, label, text) => ({ joint, side, requireSide: true, lo: 180 - v, hi: 180, about: true, label, text: text + tail });
   if (test === 'kneeFlexion') return at('knee', bendLabel('knee', { at: v, about: true }), `${bendLabel('knee', { at: v, about: true, when: 'this check' })}, at its deepest.`);
   if (test === 'kneeExtension') return at('knee', bendLabel('knee', { at: v, about: true }), `${bendLabel('knee', { at: v, about: true, when: 'at its straightest' })} this check: that much short of straight.`);
   if (test === 'hipFlexion') return at('hip', bendLabel('hip', { at: v, about: true }), `${bendLabel('hip', { at: v, about: true, when: 'this check' })}, measured from the trunk line.`);

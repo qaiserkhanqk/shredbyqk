@@ -9,10 +9,13 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 
 // Rehab checks in 3D: the joint to isolate draws the check's own number; nothing else is offered or invented.
 { const k = romInspect('kneeFlexion', { value: 112, side: 'L' });
-  ok(k.joint === 'knee' && k.side === 'L' && k.lo === 68 && k.hi === 180 && k.startOn, 'rehab 3D: knee bend 112° draws 68°–180° (180 = straight), isolated from the start');
-  ok(/about 112° from straight/.test(k.text) && /estimates, not clinical measurements/.test(k.text) && !/diagnos|accurate|validated|treat|cure/i.test(k.text), 'rehab 3D: knee bend words');
+  // 17 Dec 2026, QK master brief rev 3: the measurement is off until asked for (no arc in any default state), and one
+  // wording everywhere: bend from straight, "Knee bend: about 112° (0° = straight)".
+  ok(k.joint === 'knee' && k.side === 'L' && k.lo === 68 && k.hi === 180 && !k.startOn, 'rehab 3D: knee bend 112° measured at 68° joint angle (180 = straight), off until asked');
+  ok(k.label === 'Knee bend: about 112° (0° = straight)', 'rehab 3D: the one label wording');
+  ok(/Knee bend this check: about 112° \(0° = straight\)/.test(k.text) && /estimates, not clinical measurements/.test(k.text) && !/diagnos|accurate|validated|treat|cure/i.test(k.text), 'rehab 3D: knee bend words');
   const e = romInspect('kneeExtension', { value: 7, side: 'R' });
-  ok(e.joint === 'knee' && e.lo === 173 && e.hi === 180 && /7° short of straight/.test(e.text), 'rehab 3D: knee straightening draws the gap to straight');
+  ok(e.joint === 'knee' && e.lo === 173 && e.hi === 180 && /Knee bend at its straightest: about 7° \(0° = straight\)/.test(e.text) && /short of straight/.test(e.text), 'rehab 3D: knee straightening draws the gap to straight');
   ok(romInspect('hipFlexion', { value: 95, side: 'L' }).joint === 'hip', 'rehab 3D: hip forward lift isolates the hip');
   ok(['shoulderFlexion', 'ankleDorsiflexion', 'trunkFlexion', 'chairStand30'].every(t => romInspect(t, { value: 40 }) === null), 'rehab 3D: joints the view cannot isolate get the plain replay');
   ok(romInspect('kneeFlexion', { value: NaN }) === null && romInspect('kneeFlexion', { L: 100, R: 110 }) === null && romInspect('kneeFlexion', { value: 200 }) === null, 'rehab 3D: no number, no arc');

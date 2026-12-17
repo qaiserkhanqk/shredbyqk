@@ -57,14 +57,19 @@ const BANNED = /\b(accurate|validated|diagnos\w*|treat(ment|s|ed)?|cure[sd]?)\b/
         check('3D: recording camera view labelled as recorded', /Recorded view/.test(await t3('#viewer .mv-label')));
         check('3D: CC BY attribution under the viewer', /BodyParts3D, © The Database Center for Life Science/.test(await t3('#viewer .mv-note')) && /CC BY 4\.0/.test(await t3('#viewer .mv-note')));
         check('3D: still says it is not a scan of your bones', /not a scan of your bones/.test(await t3('#viewer .mv-note')));
+        // 17 Dec 2026, QK master brief rev 3 (deliberate change): graphite studio instead of near-black, muscles and bones
+        // together by default with no lime, no ghosting and no arc; the measurement is a thin neutral line on request.
         const pix = () => p3.evaluate(() => { const g = document.querySelector('#viewer .mv-canvas3d'), c2 = document.createElement('canvas'); c2.width = g.width; c2.height = g.height;
-          const x = c2.getContext('2d'); x.drawImage(g, 0, 0); const d = x.getImageData(0, 0, g.width, g.height).data; let ivory = 0, lime = 0, bg = 0;
-          for (let i = 0; i < d.length; i += 4) { const [r, gg, b] = [d[i], d[i + 1], d[i + 2]]; if (r > 170 && gg > 160 && b > 130 && Math.abs(r - gg) < 30) ivory++; else if (gg > 110 && gg > r + 6 && gg > b + 70) lime++; else if (r < 20 && gg < 22 && b < 28) bg++; }
-          return { ivory, lime, bg, n: d.length / 4 }; });
+          const x = c2.getContext('2d'); x.drawImage(g, 0, 0); const d = x.getImageData(0, 0, g.width, g.height).data; let ivory = 0, lime = 0, bg = 0, red = 0;
+          for (let i = 0; i < d.length; i += 4) { const [r, gg, b] = [d[i], d[i + 1], d[i + 2]]; if (r > 170 && gg > 160 && b > 130 && Math.abs(r - gg) < 30) ivory++; else if (gg > 110 && gg > r + 6 && gg > b + 70) lime++; else if (r > 90 && r > gg + 45 && r > b + 45) red++; else if (r < 45 && gg < 48 && b < 54 && Math.abs(r - b) < 14) bg++; }
+          return { ivory, lime, bg, red, n: d.length / 4 }; });
+        const asked = () => p3.evaluate(() => performance.getEntriesByType('resource').filter(e => /muscles-\w+\.glb/.test(e.name)).length);
+        await p3.waitForFunction(() => window.__mv.viewer.muscles?.loaded === true, null, { timeout: 15000 }).catch(() => {});
         const a = await pix();
-        check('3D: ivory bones on the charcoal stage', a.ivory > 3000 && a.bg > a.n * 0.5, JSON.stringify(a));
-        await p3.click('#viewer [data-view="front"]'); const fr = await pix(); // from the side the left leg is behind the right one
-        check('3D: the highlighted knee is lime (front view)', fr.lime > 300, JSON.stringify(fr));
+        check('3D: ivory bones and red muscles on the graphite studio, by default', a.ivory > 1500 && a.red > 4000 && a.bg > a.n * 0.5 && (await asked()) === 1, JSON.stringify(a));
+        check('3D: muscles on by default, Combined pressed, one file fetched', (await p3.getAttribute('#viewer [data-layer="combined"]', 'aria-pressed')) === 'true' && (await p3.evaluate(() => window.__mv.viewer.muscles.layer)) === 'combined');
+        await p3.click('#viewer [data-view="front"]'); const fr = await pix();
+        check('3D: no lime inside the body viewport by default (front view)', fr.lime < 20, JSON.stringify(fr));
         await p3.click('#viewer [data-act="reset"]');
         const box = await p3.$('#viewer .mv-canvas3d'); await box.scrollIntoViewIfNeeded(); const bb = await box.boundingBox();
         await p3.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p3.mouse.down(); await p3.mouse.move(bb.x + bb.width / 2 + 160, bb.y + bb.height / 2 + 40, { steps: 6 }); await p3.mouse.up();
@@ -74,44 +79,46 @@ const BANNED = /\b(accurate|validated|diagnos\w*|treat(ment|s|ed)?|cure[sd]?)\b/
         await p3.click('#viewer [data-act="fwd"]'); await p3.click('#viewer [data-act="fwd"]');
         check('3D: frame step works', (await p3.evaluate(() => window.__mv.viewer.clock.i)) === 2);
         const before = await pix(); await p3.evaluate(() => { window.__mv.viewer.clock.scrub(0.25); window.__mv.viewer.draw(); }); const after = await pix();
-        check('3D: the picture changes through the squat', Math.abs(before.ivory - after.ivory) > 500, `${before.ivory} → ${after.ivory}`);
-        // Joint inspection (15 Dec 2026): isolate the knee, ghost the rest, draw the made-up squat's measured knee range.
-        const iso = await p3.$('#viewer [data-act="isolate"]');
-        check('3D: "Isolate knee" offered, off at first', !!iso && /Isolate knee/.test(await iso.textContent()) && (await iso.getAttribute('aria-pressed')) === 'false');
+        check('3D: the picture changes through the squat', Math.abs(before.ivory - after.ivory) + Math.abs(before.red - after.red) > 500, `${before.ivory}/${before.red} → ${after.ivory}/${after.red}`);
+        // Measurement (replaces "Isolate knee"): off at first, then a thin neutral line and the number outside the body.
+        const ms = await p3.$('#viewer [data-act="measure"]');
+        check('3D measure: "Measure knee" offered, off at first, nothing on the overlay', !!ms && /Measure knee/.test(await ms.textContent()) && (await ms.getAttribute('aria-pressed')) === 'false' && !(await p3.$('#viewer .mv-arc')));
         await p3.evaluate(() => { // the deepest frame of the made-up squat (smallest left-knee angle), for the screenshot
           const F = window.__mv.frames, ang = f => { const [h, k, a] = [23, 25, 27].map(i => f.w[i]), u = h.map((v, i) => v - k[i]), v = a.map((x, i) => x - k[i]);
             return Math.acos(u.reduce((s, x, i) => s + x * v[i], 0) / (Math.hypot(...u) * Math.hypot(...v))); };
           let m = 0; F.forEach((f, i) => { if (ang(f) < ang(F[m])) m = i; });
           window.__mv.viewer.clock.scrub((F[m].t - F[0].t) / (F.at(-1).t - F[0].t)); window.__mv.viewer.draw(); });
         const whole = await pix();
-        await iso.click();
-        const arcPx = () => p3.evaluate(() => { const g = document.querySelector('#viewer .mv-arc'); const d = g.getContext('2d').getImageData(0, 0, g.width, g.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; });
-        const isoPx = await pix(), arcN = await arcPx(), txt = await t3('#viewer .mv-inspect');
-        check('3D isolate: pressed, range text from the measurements shown', (await iso.getAttribute('aria-pressed')) === 'true' && /Knee range this set: \d+° to \d+° \(180° is straight\), from the rep counter's measurements/.test(txt), txt);
-        check('3D isolate: the rest of the skeleton is ghosted', isoPx.ivory < whole.ivory * 0.75, `${whole.ivory} → ${isoPx.ivory}`);
-        check('3D isolate: the range arc is drawn at the knee', arcN > 800, arcN);
+        await ms.click();
+        const arcPx = () => p3.evaluate(() => { const g = document.querySelector('#viewer .mv-arc'); if (!g) return 0; const d = g.getContext('2d').getImageData(0, 0, g.width, g.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; });
+        const msPx = await pix(), arcN = await arcPx(), txt = await t3('#viewer .mv-inspect');
+        check('3D measure: pressed, one wording from the measurements', (await ms.getAttribute('aria-pressed')) === 'true' && /Knee bend this set: \d+° to \d+° \(0° = straight\), from the rep counter's measurements/.test(txt) && !/180° is straight/.test(txt), txt);
+        check('3D measure: the body is not ghosted or tinted', Math.abs(msPx.ivory - whole.ivory) < whole.ivory * 0.05 + 50 && msPx.lime < 20, `${whole.ivory} → ${msPx.ivory}`);
+        check('3D measure: a thin line and its label drawn (not a wedge)', arcN > 300 && arcN < 40000, arcN);
+        check('3D measure: the label is outside the silhouette', await p3.evaluate(() => /Knee bend/.test(window.__mv.viewer.measure.drawn || '')));
         await p3.locator('#viewer .mv-stage').screenshot({ path: path.join(ROOT, 'docs/validation/2026-12-15-movement/skeleton-3d/isolated-knee.png') });
-        await iso.click();
-        check('3D isolate: off again clears the arc and the text', (await arcPx()) === 0 && await p3.evaluate(() => document.querySelector('#viewer .mv-inspect').hidden));
-        // Muscle overlay (15 Dec 2026): the library's Back Squat muscles, loaded only when switched on.
-        const red = () => p3.evaluate(() => { const g = document.querySelector('#viewer .mv-canvas3d'), c2 = document.createElement('canvas'); c2.width = g.width; c2.height = g.height;
-          const x = c2.getContext('2d'); x.drawImage(g, 0, 0); const d = x.getImageData(0, 0, g.width, g.height).data; let n = 0;
-          for (let i = 0; i < d.length; i += 4) if (d[i] > 110 && d[i] > d[i + 1] + 45 && d[i] > d[i + 2] + 45) n++; return n; });
-        const mb = await p3.$('#viewer [data-act="muscles"]');
-        const asked = () => p3.evaluate(() => performance.getEntriesByType('resource').filter(e => /muscles-\w+\.glb/.test(e.name)).length);
-        check('3D muscles: "Show muscles" offered, off, nothing downloaded yet', !!mb && /Show muscles/.test(await mb.textContent()) && (await mb.getAttribute('aria-pressed')) === 'false' && (await asked()) === 0);
-        const red0 = await red();
-        await mb.click(); await p3.waitForFunction(() => window.__mv.viewer.muscles?.loaded === true && window.__mv.viewer.muscles.on === true, null, { timeout: 15000 }).catch(() => {});
-        const red1 = await red(), mtxt = await t3('#viewer .mv-muscles');
-        check('3D muscles: on, one muscle file fetched', (await mb.getAttribute('aria-pressed')) === 'true' && /Hide muscles/.test(await mb.textContent()) && (await asked()) === 1);
-        check('3D muscles: red muscles drawn on the skeleton', red1 > 4000 && red1 > red0 * 4 + 1000, `${red0} → ${red1}`);
-        check('3D muscles: main and also named in words, from the library, not measured', /^Main: Quads\. Also: Glutes, Core\. These are the muscles this exercise usually works, from the exercise library\. Not measured from your set\./.test(mtxt), mtxt);
+        await ms.click();
+        check('3D measure: off again clears the line and the text', (await arcPx()) === 0 && await p3.evaluate(() => document.querySelector('#viewer .mv-inspect').hidden));
+        // Layers: Muscles / Bones / Combined. Exercise targets only on request, with a neutral legend.
+        await p3.click('#viewer [data-layer="bones"]'); const bonesOnly = await pix();
+        check('3D layers: Bones hides the muscles', bonesOnly.red < 300 && bonesOnly.ivory > whole.ivory, JSON.stringify(bonesOnly));
+        await p3.click('#viewer [data-layer="muscles"]'); const musOnly = await pix();
+        check('3D layers: Muscles shows the muscles without the bones under them', musOnly.red > 4000 && musOnly.ivory < bonesOnly.ivory, JSON.stringify(musOnly));
+        await p3.click('#viewer [data-layer="combined"]');
+        await p3.fill('#viewer [data-act="seethrough"]', '85'); await p3.dispatchEvent('#viewer [data-act="seethrough"]', 'input'); const see = await pix();
+        check('3D see-through: bones show through the muscles', see.ivory > whole.ivory * 1.1 && see.red < whole.red * 0.7 && see.lime < 20, `ivory ${whole.ivory} → ${see.ivory}, red ${whole.red} → ${see.red}`);
+        await p3.fill('#viewer [data-act="seethrough"]', '0'); await p3.dispatchEvent('#viewer [data-act="seethrough"]', 'input');
+        const tg = await p3.$('#viewer [data-act="targets"]');
+        check('3D targets: off by default', !!tg && (await tg.getAttribute('aria-pressed')) === 'false' && !/Legend/.test(await t3('#viewer .mv-muscles')));
+        await tg.click();
+        const mtxt = await t3('#viewer .mv-muscles');
+        check('3D targets: on request, neutral legend in words from the library, not measured', /Legend: brighter red = main target: Quads/.test(mtxt) && /Not measured from your movement/.test(mtxt) && (await pix()).lime < 20, mtxt);
         await p3.click('#viewer [data-view="front"]');
         await p3.locator('#viewer .mv-stage').screenshot({ path: path.join(ROOT, 'docs/validation/2026-12-15-movement/skeleton-3d/muscles-squat-front.png') });
         await p3.evaluate(() => window.__mv.viewer.setOrbit(-35, 12));
         await p3.locator('#viewer .mv-stage').screenshot({ path: path.join(ROOT, 'docs/validation/2026-12-15-movement/skeleton-3d/muscles-squat-three-quarter.png') });
-        await mb.click();
-        check('3D muscles: off again hides them and the note', (await red()) < red0 + 200 && await p3.evaluate(() => document.querySelector('#viewer .mv-muscles').hidden) && (await asked()) === 1);
+        await tg.click();
+        check('3D targets: off again, still one muscle file fetched', (await tg.getAttribute('aria-pressed')) === 'false' && (await asked()) === 1);
         // 17 Dec 2026 (brief §9): close-up regions, the selfie mirror, movement paths and a matched comparison.
         await p3.click('#viewer [data-view="front"]');
         const shot3 = () => p3.evaluate(() => document.querySelector('#viewer .mv-canvas3d').toDataURL());
@@ -129,11 +136,12 @@ const BANNED = /\b(accurate|validated|diagnos\w*|treat(ment|s|ed)?|cure[sd]?)\b/
         check('mirror: on flips only the drawing and says so; the label text is not flipped', /matrix\(-1/.test(flip) && /Mirrored, as you saw yourself/.test(await t3('#viewer .mv-label')) && (await p3.evaluate(() => getComputedStyle(document.querySelector('#viewer .mv-label')).transform)) === 'none', flip);
         await p3.click(mbtn);
         const ovPx = () => p3.evaluate(() => { const g = document.querySelector('#viewer .mv-arc'); if (!g) return 0; const d = g.getContext('2d').getImageData(0, 0, g.width, g.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; });
-        const isoOn = await p3.getAttribute('#viewer [data-act="isolate"]', 'aria-pressed'); if (isoOn === 'true') await p3.click('#viewer [data-act="isolate"]');
+        const isoOn = await p3.getAttribute('#viewer [data-act="measure"]', 'aria-pressed'); if (isoOn === 'true') await p3.click('#viewer [data-act="measure"]');
         const px0 = await ovPx();
         await p3.click('#viewer [data-act="paths"]');
         const px1 = await ovPx();
-        check('paths: on draws joint paths and explains the gaps', px1 > px0 + 500 && /where each joint travelled/.test(await t3('#viewer .mv-muscles:not([hidden])')), `${px0} → ${px1}`);
+        // 17 Dec 2026, QK master brief rev 3: the muscle note is shown by default now, so the legend is read from every note.
+        check('paths: on draws joint paths and explains the gaps', px1 > px0 + 500 && /where each joint travelled/.test(await p3.evaluate(() => [...document.querySelectorAll('#viewer .mv-muscles')].map(x => x.textContent).join(' '))), `${px0} → ${px1}`);
         await p3.locator('#viewer .mv-stage').screenshot({ path: path.join(ROOT, 'docs/validation/2026-12-15-movement/skeleton-3d/paths-squat.png') });
         await p3.click('#viewer [data-act="paths"]');
         await p3.click('#viewer [data-act="compare"]');

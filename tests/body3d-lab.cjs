@@ -95,7 +95,8 @@ const FAKE = () => {
     check('Apple 3D: no rotation rows from one camera', !/separation|rotation|side-bend/i.test(r.table), r.table);
     check('Apple 3D: deepest knee bend about 105°', /Knee bend, left[\s\S]*?10[3-7]°/.test(r.table), r.table);
     check('Apple 3D: no "accurate" or "validated" wording', !/accura|validat/i.test(r.all));
-    check('Apple 3D: frame readout says "about" and has no separation', /knees about/.test(r.now) && !/separation/.test(r.now), r.now);
+    // 17 Dec 2026, QK master brief rev 3: one wording, "knee bend about N° (0° = straight)".
+    check('Apple 3D: frame readout says "about" and has no separation', /knee bend about .*\(0° = straight\)/.test(r.now) && !/separation/.test(r.now), r.now);
     check('Apple 3D: no JavaScript errors', errs.length === 0, errs.join(' | '));
     await c.close();
   } catch (e) { check('Apple 3D run completed', false, e.stack); }

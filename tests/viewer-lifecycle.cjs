@@ -64,15 +64,16 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     const sd = await p.evaluate(async () => {
       const { mountViewer, romInspect } = await import('/js/move-ui.js'), { loadSkeleton } = await import('/js/skeleton3d.js');
       const skeleton = await loadSkeleton(), frames = window.__mv.frames, root = document.createElement('div'); document.body.appendChild(root);
-      const look = () => ({ arc: !!root.querySelector('.mv-arc'), text: root.querySelector('.mv-inspect')?.textContent || '' });
+      const look = () => ({ arc: !!root.querySelector('.mv-arc'), measure: !!root.querySelector('[data-act="measure"]'), text: root.querySelector('.mv-inspect')?.textContent || '' });
       let v = mountViewer(root, frames, { skeleton, reduceMotion: true, inspect: romInspect('kneeFlexion', { value: 120 }) }); const noSide = look(); v.destroy();
       v = mountViewer(root, frames, { skeleton, reduceMotion: true, inspect: romInspect('kneeFlexion', { value: 120, side: 'R' }) }); const right = look(); v.destroy();
       v = mountViewer(root, frames, { skeleton, reduceMotion: true, inspect: { joint: 'knee', lo: 80, hi: 170 } }); const workout = look(); v.destroy();
       return { noSide, right, workout };
     });
-    check('rehab, side not confirmed: no arc, and the reason is shown', !sd.noSide.arc && /isn't confirmed/.test(sd.noSide.text), JSON.stringify(sd.noSide));
-    check('rehab, confirmed side: arc drawn, no guess note', sd.right.arc && !/nearer the camera/.test(sd.right.text), JSON.stringify(sd.right));
-    check('workout without a side: arc drawn and it says which side', sd.workout.arc && /nearer the camera/.test(sd.workout.text), JSON.stringify(sd.workout));
+    // 17 Dec 2026, QK master brief rev 3: nothing is drawn by default; a measurement is offered ("Measure knee") instead.
+    check('rehab, side not confirmed: no measurement offered, and the reason is shown', !sd.noSide.arc && !sd.noSide.measure && /isn't confirmed/.test(sd.noSide.text), JSON.stringify(sd.noSide));
+    check('rehab, confirmed side: measurement offered (off), no guess note', sd.right.measure && !sd.right.arc && !/nearer the camera/.test(sd.right.text), JSON.stringify(sd.right));
+    check('workout without a side: measurement offered and it says which side', sd.workout.measure && !sd.workout.arc && /nearer the camera/.test(sd.workout.text), JSON.stringify(sd.workout));
   } else check('3D viewer available in this browser (software WebGL2)', false, 'WebGL2 not available; 3D checks not run');
   check('no page errors', errs.length === 0, errs.join(' | '));
   await b.close();

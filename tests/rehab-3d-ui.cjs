@@ -48,14 +48,17 @@ async function run(b, on) {
     await p.waitForSelector('#rsheetBody [data-r3d] .mv-canvas3d', { timeout: 20000 }).catch(() => {});
     const three = !!(await p.$('#rsheetBody [data-r3d] .mv-canvas3d'));
     check(`${tag}: the 3D skeleton opens inside the results page`, three);
-    const iso = await p.$('#rsheetBody [data-r3d] [data-act="isolate"]');
-    check(`${tag}: knee isolated from the start`, !!iso && (await iso.getAttribute('aria-pressed')) === 'true');
+    // 17 Dec 2026, QK master brief rev 3: no arc by default; "Measure knee" is offered and draws a thin neutral line,
+    // with the one wording "Knee bend: about 112° (0° = straight)".
+    const iso = await p.$('#rsheetBody [data-r3d] [data-act="measure"]');
+    check(`${tag}: knee measurement offered, off at first`, !!iso && (await iso.getAttribute('aria-pressed')) === 'false' && !(await p.$('#rsheetBody [data-r3d] .mv-arc')));
+    if (iso) await iso.click();
     const txt = (await p.textContent('#rsheetBody [data-r3d] .mv-inspect')) || '';
-    check(`${tag}: the check's own number in words, an estimate, nothing measured by the view`, /Knee bend this check: about 112° from straight/.test(txt) && /estimates, not clinical measurements/.test(txt), txt);
+    check(`${tag}: the check's own number in words, an estimate, nothing measured by the view`, /Knee bend this check: about 112° \(0° = straight\)/.test(txt) && /estimates, not clinical measurements/.test(txt), txt);
     check(`${tag}: no diagnosis or accuracy words`, !/diagnos|accurate|validated|treat|cure/i.test(await p.textContent('#rsheetBody [data-r3d]')));
     check(`${tag}: privacy line says memory only, no video`, /memory/.test(await p.textContent('#rsheetBody [data-r3d]')) && /No video is kept/.test(await p.textContent('#rsheetBody [data-r3d]')));
     const arc = await p.evaluate(() => { const g = document.querySelector('#rsheetBody [data-r3d] .mv-arc'); if (!g) return 0; const d = g.getContext('2d').getImageData(0, 0, g.width, g.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) k++; return k; });
-    check(`${tag}: the range arc is drawn at the knee`, arc > 500, arc);
+    check(`${tag}: the measurement line and label drawn at the knee`, arc > 300, arc);
     // Screenshot at the made-up movement's deepest point (one rep every 2 s, so 1 s in), whole phone screen.
     await p.$eval('#rsheetBody [data-r3d] [data-act="scrub"]', el => { el.value = '250'; el.dispatchEvent(new Event('input', { bubbles: true })); });
     await p.waitForTimeout(200);

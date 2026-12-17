@@ -12,6 +12,7 @@ import { pickTracker } from './arlive.js';
 import { DEEP_CONFIG } from './deep-config.js';
 import * as cal from './lab3d-calib.js';
 import { twoPhone, PAIR_PLACES, readPairClip, pairError, pairLags, pairTilts } from './lab-twophone.js';
+import { moveFlag } from './move-contract.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -20,7 +21,8 @@ let squad = []; // coach's athletes, when signed in as a coach
 let cur = null; // { rec, rep, meta }
 let sideFile = null; // the side-on video of the last analysis (for the optional server 3D analysis)
 let view = { yaw: -35, i: 0, playing: false, raf: 0 };
-let apple = { available: false, lidar: false }; // Apple 3D pose (iPhone app, iOS 17+): first choice when present
+let apple = { available: false, lidar: false };
+let shared = null; // the shared anatomy viewer (js/move-ui.js) when the anatomyViewer switch is on; the 2D canvas is the fallback // Apple 3D pose (iPhone app, iOS 17+): first choice when present
 
 export function initLab(c) {
   ctx = c;
@@ -325,7 +327,7 @@ async function present(rec, rep, meta, syncText, conf = null, inst = null) {
       : `<div class="lab-row"><span>${esc(r.name)}${conf?.[r.key] ? `<br><span class="muted small">${conf[r.key].estimate ? 'rough estimate, ' : ''}${esc(b3.CONFIDENCE_WORDS[conf[r.key].level])}</span>` : ''}</span><span>${f(r.min)}</span><span>${f(r.max)}</span><span><b>${rep.key ? f(r.at) : f(r.range)}</b></span></div>`).join('');
   $('#labFlags').innerHTML = flagsHTML(rep.flags, rep.notMeasured);
   $('#labTitle').textContent = `${meta.athlete} · ${rep.preset}`;
-  $('#labScrub').max = rec.frames.length - 1; view.i = rep.key?.i ?? 0; $('#labScrub').value = view.i; draw(); drawHistory();
+  $('#labScrub').max = rec.frames.length - 1; view.i = rep.key?.i ?? 0; $('#labScrub').value = view.i; draw(); drawHistory(); mountShared(cur).catch(() => {});
   ctx.say?.(`3D analysis ready for ${meta.athlete}. ${rep.flags.length ? `${rep.flags.length} thing${rep.flags.length > 1 ? 's' : ''} to look at.` : rep.notMeasured?.length ? 'Some joints were not measured, so check the notes.' : 'Nothing stands out.'}`, { priority: 'high' });
   const mine = cur;
   offerServer3D(ctx, { file: sideFile, preset: meta.preset, heightCm: meta.heightCm, athlete: meta.athlete, arm: $('#labArm').value,
@@ -365,9 +367,37 @@ function showFused(result) {
   return true;
 }
 
+/**
+ * Lab frames for the shared viewer (17 Dec 2026, QK master brief rev 3): the reconstruction's own points in metres
+ * (y up) become world points; times become milliseconds. Nothing is added or smoothed.
+ */
+export function labFrames(rec) {
+  return rec.frames.map(f => ({ t: Math.round(f.t * 1000), w: f.P.map(p => [p.x, -p.y, -p.z]), px: f.P.map(p => ({ x: p.x * 400, y: -p.y * 400, z: -p.z * 400, v: p.v ?? 1 })) }));
+}
+/** Route the lab result through the shared anatomy viewer where the data allow; keep the 2D drawing otherwise. */
+async function mountShared(mine) {
+  shared?.destroy?.(); shared = null;
+  const cv = $('#labCanvas'), row = $('#labPlay')?.parentElement;
+  const flat = () => { cv.hidden = false; if (row) row.hidden = false; document.getElementById('labViewer3d')?.remove(); };
+  if (!moveFlag('anatomyViewer') || !mine?.rec?.frames?.length || !mine.rec.frames[0].P) return flat();
+  const [K, U] = await Promise.all([import('./skeleton3d.js'), import('./move-ui.js')]);
+  const skeleton = await K.loadSkeleton(); if (cur !== mine) return;
+  let box = document.getElementById('labViewer3d'); if (!box) { box = document.createElement('div'); box.id = 'labViewer3d'; cv.before(box); }
+  const knee = mine.rep.rows.find(r => r.key === 'kneeL' && r.measured !== false && Number.isFinite(r.min) && Number.isFinite(r.max));
+  const calibrated = mine.meta.cameras >= 2 && !!cal.calibLine(mine.rec.info?.calib);
+  shared = U.mountViewer(box, labFrames(mine.rec), { skeleton, recordedView: 'front', reduceMotion: true, movement: mine.meta.preset,
+    dataType: calibrated ? 'twoView' : 'estimated', labelText: calibrated ? 'Two-camera 3D' : 'Estimated 3D',
+    inspect: knee ? { joint: 'knee', side: 'L', lo: 180 - knee.max, hi: 180 - knee.min, text: `Left knee bend in this test: ${Math.round(knee.min)}° to ${Math.round(knee.max)}° (0° = straight), from the table above.` } : null,
+    onFrame: i => { view.i = i; nowText(); } });
+  if (!shared.is3d) { shared.destroy(); shared = null; return flat(); }
+  cv.hidden = true; if (row) row.hidden = true;
+  shared.clock.seekIndex(view.i); shared.draw();
+}
+
 /* ---------- 3D viewer: drag to turn, play or scrub through the movement ---------- */
 function draw() {
   if (!cur) return;
+  if (shared) { nowText(); return; }
   const cv = $('#labCanvas'), g = cv.getContext('2d'), W = cv.width = cv.clientWidth * devicePixelRatio, H = cv.height = cv.clientHeight * devicePixelRatio;
   const fr = cur.rec.frames[view.i], P = fr.P, y = (view.yaw * Math.PI) / 180, pitch = 0.18;
   const pr = p => { const x = p.x * Math.cos(y) + p.z * Math.sin(y), z = -p.x * Math.sin(y) + p.z * Math.cos(y); return { u: W / 2 + x * H * 0.42, v: H * 0.92 - (p.y * Math.cos(pitch) + z * Math.sin(pitch)) * H * 0.42, d: z }; };
@@ -378,9 +408,12 @@ function draw() {
   const Q = P.map(pr);
   for (const [a, b] of SKELETON) { const left = [11, 13, 15, 23, 25, 27, 29, 31].includes(a); g.strokeStyle = left ? col('accent') : col('info'); g.beginPath(); g.moveTo(Q[a].u, Q[a].v); g.lineTo(Q[b].u, Q[b].v); g.stroke(); }
   g.fillStyle = col('text'); for (let i = 11; i < 33; i++) { g.beginPath(); g.arc(Q[i].u, Q[i].v, g.lineWidth * 0.8, 0, 7); g.fill(); }
-  const m = cur.rep.series[view.i];
+  nowText();
+}
+function nowText() {
+  const fr = cur.rec.frames[view.i], m = cur.rep.series[view.i]; if (!fr || !m) return;
   const a = v => (Number.isFinite(v) ? `${Math.round(v)}°` : '–');
-  $('#labNow').textContent = `${fr.t.toFixed(2)} s · knees about ${a(m.kneeL)} / ${a(m.kneeR)} · trunk about ${a(m.trunkLean)}${Number.isFinite(m.separation) ? ` · separation about ${a(m.separation)}` : ''}`;
+  $('#labNow').textContent = `${fr.t.toFixed(2)} s · knee bend about ${a(m.kneeL)} / ${a(m.kneeR)} (0° = straight) · trunk about ${a(m.trunkLean)}${Number.isFinite(m.separation) ? ` · separation about ${a(m.separation)}` : ''}`;
 }
 function loop() { if (!view.playing || !cur) return; view.i = (view.i + 1) % cur.rec.frames.length; $('#labScrub').value = view.i; draw(); view.raf = setTimeout(() => requestAnimationFrame(loop), 1000 / 30); }
 
