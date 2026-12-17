@@ -108,8 +108,11 @@ const KEY = 'shred_qk_v1';
       check('quick start "Easy movement": Home shows the walk button', !!go);
       if (go) {
         await go.click(); await p.waitForTimeout(700);
-        const s = await p.evaluate(() => ({ setup: !document.querySelector('#setup')?.hidden, title: document.querySelector('#setupEyebrow')?.textContent || '', on: document.querySelector('.screen.on')?.id }));
-        check('quick start walk: opens the walk entry (Brisk Walk), not the Training list', s.setup && /Walk/i.test(s.title), JSON.stringify(s));
+        // 17 Dec 2026: two helpers fixed this gap the same night; the merged app keeps the sign-up helper's version, a
+        // movement timer on Home with the chosen minutes and any hold or sore area (js/quickstart-ui.js startMove). Still
+        // not the general Training list, which is what this check guards.
+        const s = await p.evaluate(() => ({ text: document.querySelector('#qkToday')?.textContent || '', on: document.querySelector('.screen.on')?.id }));
+        check('quick start walk: opens a usable movement entry on Home, not the Training list', s.on !== 'train' && /Easy movement/i.test(s.text), JSON.stringify(s).slice(0, 200));
       }
       await c.close();
     }
