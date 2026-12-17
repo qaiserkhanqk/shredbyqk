@@ -64,7 +64,7 @@ import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQ
 import { ROM_TESTS, runRomTest, qualityJoints } from './rom.js';
 import { readiness, recommendToday, withBandSleep, sleepPrefill, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
 import { initHealthUI, bandToday, bandHTML, healthEmptyHTML, askWorkoutTypes, queueFoodSync } from './health-ui.js';
-import { readWorkout, saveWorkoutToHealth } from './health.js';
+import { readWorkout, saveWorkoutToHealth, nightSleepMin } from './health.js';
 import * as BURN from './burn.js';
 import * as HIST from './history.js';
 import * as CP from './calpick.js';
@@ -433,7 +433,13 @@ function renderHealthHub() {
   let rehabHold = false; try { rehabHold = !!todayAdjust()?.hold; } catch {}
   const bl = S.longevity?.bloods || [], bloodsAt = bl.length ? Math.max(...bl.map(b => +b.at || 0)) : null;
   const moodToday = (S.moodLog || []).some(m => new Date(m.at).toDateString() === new Date().toDateString());
-  HH.render($('#healthHub'), { cycleOn: !!readFlags().cycleTracking, rehabActive: !!S.rehab?.active, rehabHold, lastHealth: S.prefs?.lastHealth || null, bloodsAt, moodToday }, g => { cameFrom = 'health'; tab(g); });
+  // Recent changes (17 Dec 2026): mood check-ins and sleep by day, read the same way as the monthly report
+  // (js/brain-report.js recovery/mind): watch nights when there are at least as many as typed check-in hours.
+  const moods = (S.moodLog || []).filter(m => m.mood).map(m => ({ day: m.day || dayKey(m.at), mood: +m.mood }));
+  const nights = Object.entries(S.health?.data?.nights || {}).map(([day, n]) => ({ day, h: nightSleepMin(n) / 60 }));
+  const typed = (S.readiness || []).filter(r => +r.sleepH > 0).map(r => ({ day: dayKey(r.at), h: +r.sleepH }));
+  const recent = { moods, sleep: nights.length >= typed.length ? nights : typed, today: dayKey(Date.now()) };
+  HH.render($('#healthHub'), { cycleOn: !!readFlags().cycleTracking, rehabActive: !!S.rehab?.active, rehabHold, lastHealth: S.prefs?.lastHealth || null, bloodsAt, moodToday, recent }, g => { cameFrom = 'health'; tab(g); });
 }
 function tab(id) {
   id = HH.canonicalTab(id); if (!document.getElementById(id)) id = 'today'; // an old or unknown link never leaves a blank screen
@@ -6000,7 +6006,9 @@ function renderNext(level) {
   // A workout offered on a day that isn't one of their training days (first session, or a programme day falling on a
   // rest day): say so, so the card agrees with the calendar's "Rest" (UX sweep #24).
   if (step.kind === 'workout' && S.plan?.days?.length && !S.plan.days.includes(new Date().getDay())) step.eyebrow = /lighter/.test(step.eyebrow) ? 'Optional today · go a bit lighter' : 'Optional today · rest day'; // keep the readiness advice
-  if (step.kind === 'rest') Object.assign(step, { kind: 'restTrain', sub: `${todayName()} is next${todayItems().length ? ` · ${todayItems().length} exercises` : ''}. ${step.sub}`, cta: 'Train anyway', secondary: 'Calm now' });
+  // 17 Dec 2026 (UX & retention brief P0 §2): one short line, so "Train anyway" sits above the tab bar on a 667 px phone.
+  // It used to repeat Home's three-sentence rest paragraph after the next session (5 lines on a 375 px screen).
+  if (step.kind === 'rest') Object.assign(step, { kind: 'restTrain', sub: `Next: ${todayName()}${todayItems().length ? `, ${todayItems().length} exercises` : ''}. A walk or a calm session is plenty today.`, cta: 'Train anyway', secondary: 'Calm now' });
   $('#nextBtn').classList.toggle('no-ic', step.kind === 'reviewDay');
   $('#nextCard').dataset.kind = step.kind;
   // QK 2026-12-04: Training shows training. "Done for today" and calm cards are not here; calm lives in Mind.

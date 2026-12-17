@@ -43,12 +43,40 @@ export function healthView(f = {}) {
   return { now: out.slice(0, 2), rows };
 }
 
+/**
+ * Recent changes (UX & retention brief P0 §2, 17 Dec 2026): Health starts with the person's priorities, then what
+ * changed. This week (today and the 6 days before) against the 7 days before that, from what was logged:
+ *   moods [{ day: 'YYYY-MM-DD', mood: 1–5 }] (their own check-ins, so labelled as such)
+ *   sleep [{ day, h }] (hours; the app passes the same nightly figure the monthly report uses)
+ * A line needs at least 3 days in each week [J], so a trend is never drawn from one or two days. No better/worse
+ * words: a change is stated as a number, and "about the same" is said plainly. At most two lines.
+ */
+export const RECENT_MIN_DAYS = 3; // [J] judgement, the same floor the monthly report uses for its averages
+const dayNum = k => { const [y, m, d] = String(k).split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
+export function recentChanges({ moods = [], sleep = [], today } = {}) {
+  if (!today) return [];
+  const t = dayNum(today), weekOf = k => { const a = t - dayNum(k); return a >= 0 && a <= 6 ? 0 : a >= 7 && a <= 13 ? 1 : -1; };
+  const split = (xs, v) => { const byDay = [new Map(), new Map()]; for (const x of xs) { const w = weekOf(x.day), n = +x[v]; if (w >= 0 && Number.isFinite(n) && n > 0) byDay[w].set(x.day, n); } return byDay.map(m => [...m.values()]); };
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length, f1 = n => n.toFixed(1);
+  const out = [];
+  const line = (xs, v, name, unit, src, tiny) => {
+    const [now, before] = split(xs, v); if (now.length < RECENT_MIN_DAYS || before.length < RECENT_MIN_DAYS) return;
+    const a = mean(now), b = mean(before), d = a - b;
+    const head = Math.abs(d) < tiny ? `${name} about the same: ${f1(a)}${unit}` : `${name} ${d > 0 ? 'up' : 'down'} to ${f1(a)}${unit}`;
+    out.push({ title: `${head} this week`, sub: `${f1(b)}${unit} the week before · ${src}` });
+  };
+  line(moods, 'mood', 'Mood', '/5', 'from your mood check-ins', 0.25);
+  line(sleep, 'h', 'Sleep', ' h', 'average a night', 0.25);
+  return out.slice(0, 2);
+}
+
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** Draws #healthHub. go(id) opens a screen. */
 export function render(el, facts, go) {
   if (!el) return;
-  const v = healthView(facts);
+  const v = healthView(facts), rc = recentChanges(facts.recent || {});
+  const recent = rc.length ? `<div class="card stack hh-recent" role="group" aria-label="Recent changes"><span class="eyebrow">Recent changes</span>${rc.map(r => `<p class="hh-rc" style="margin:0"><b>${esc(r.title)}</b><span class="muted small" style="display:block">${esc(r.sub)}</span></p>`).join('')}</div>` : '';
   el.innerHTML = `${v.now.length ? `<div class="card stack hh-now"><span class="eyebrow">For you now</span>${v.now.map(r => `<button type="button" class="lf-row hh-row" data-hub="${r.go}"><span><b>${esc(r.title)}</b><span class="muted small" style="display:block">${esc(r.sub)}</span></span><span aria-hidden="true">›</span></button>`).join('')}</div>` : ''}
-    <div class="card stack hh-list" role="list">${v.rows.map(r => `<button type="button" role="listitem" class="lf-row hh-row" data-hub="${r.go}"><span><b>${esc(r.title)}</b><span class="muted small" style="display:block">${esc(r.sub)}</span></span><span aria-hidden="true">›</span></button>`).join('')}</div>`;
+    ${recent}<div class="card stack hh-list" role="list">${v.rows.map(r => `<button type="button" role="listitem" class="lf-row hh-row" data-hub="${r.go}"><span><b>${esc(r.title)}</b><span class="muted small" style="display:block">${esc(r.sub)}</span></span><span aria-hidden="true">›</span></button>`).join('')}</div>`;
   el.onclick = e => { const b = e.target.closest('[data-hub]'); if (b) go(b.dataset.hub); };
 }

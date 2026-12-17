@@ -41,3 +41,4 @@ A parallel session ("3D premium design options") owns visual theme; this branch 
 - 17 Dec 2026: 7a15ee0 monthly report share card: allowlist + preview; private departments, weight, calories and coach lines never on a shared card.
 - 17 Dec 2026: retention measurement (next commit): usage.js v2, js/cohort.js, tests/cohort.test.mjs (20 checks, Dubai + Karachi), sharing label no longer says "anonymous".
 - e2e on 6dc7480 stops at "#gaitResult" (a gait camera step) after 47 checks; on this branch it gets further (57 checks) and stops at a "#toast" wait. Still open; not caused by this work.
+- 17 Dec 2026: Training, Nutrition and Health first screens (tests/first-screens.cjs, healthhub recentChanges, chat button steps aside). Owner decisions O9, O10. Left in P0 §2: saved/pending/offline/undo states.

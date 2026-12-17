@@ -30,7 +30,10 @@ ok('answers read', skinSays({ preg: 'breastfeeding' }) === true && skinSays({ pr
 const dubai = city('Dubai'), opts = { lat: dubai.lat, lng: dubai.lng, ...methodFor(dubai.lat, dubai.lng), ramadan: true };
 const day = new Date(2027, 1, 20, 12); // 20 Feb 2027, in Ramadan
 const fh = fastHours(day, opts);
-ok('Dubai fasting hours look like Fajr and Maghrib', fh && fh.suhoorEnds > 4 && fh.suhoorEnds < 6 && fh.iftar > 17.5 && fh.iftar < 19, fh);
+// 17 Dec 2026: fastHours gives the phone's own clock hours. The ranges below are Dubai wall-clock times, so convert
+// from the machine's zone to Dubai (UTC+4) first; before, the check failed on any machine not set to UTC+4 (Karachi).
+const toDubai = -new Date(2027, 1, 20, 12).getTimezoneOffset() / 60 - 4, fhD = fh && { suhoorEnds: fh.suhoorEnds - toDubai, iftar: fh.iftar - toDubai };
+ok('Dubai fasting hours look like Fajr and Maghrib', fhD && fhD.suhoorEnds > 4 && fhD.suhoorEnds < 6 && fhD.iftar > 17.5 && fhD.iftar < 19, fhD);
 ok('no place, or not Ramadan → null (defaults)', fastHours(day, null) === null && fastHours(day, { ...opts, ramadan: false }) === null);
 const now = new Date(2027, 1, 21, 12).getTime(), hm = t => { const d = new Date(t); return d.getHours() + d.getMinutes() / 60; };
 const ift = timeFor('Iftar', 1, now, true, fh), seh = timeFor('Sehri', 1, now, true, fh);
