@@ -189,7 +189,18 @@ function replayHtml(r) {
   return `<div class="stack" style="gap:6px"><button type="button" class="btn ghost" data-pf-replay>3D replay (server estimate)</button><div id="pfReplay"></div></div>`;
 }
 let replayView = null;
-async function openReplay(r) {
+// The same athlete's previous replayable test of the same kind, for the matched comparison (newest first).
+function earlierReplay(t) {
+  if (!t || !st.db) return null;
+  const prev = P.history(st.db, t.athleteId).filter(x => x.id !== t.id && x.preset === t.preset && (x.at || 0) < (t.at || 0) && canReplay(x.report));
+  return prev.at(-1) || null;
+}
+// Confidence line from the server's reliability (± degrees per angle), shown under the replay, never hidden.
+function confidenceLine(r) {
+  const rel = r.deep?.reliability || {}, kept = Object.entries(rel).filter(([k, x]) => x?.sd != null && !(r.deep.hidden || []).includes(k));
+  return kept.length ? 'Confidence (typical error of each angle): ' + kept.map(([k, x]) => `${x.name || k} ± ${Math.round(x.sd)}°`).join(', ') + '.' : 'Confidence per angle was not sent with this report.';
+}
+async function openReplay(r, t = null) {
   const box = $('#pfReplay'); if (!box || !canReplay(r)) return;
   replayView?.destroy?.(); replayView = null;
   box.innerHTML = '<p class="muted small" role="status">Loading the skeleton…</p>';
@@ -197,8 +208,11 @@ async function openReplay(r) {
     const [K, U] = await Promise.all([import('./skeleton3d.js'), import('./move-ui.js')]);
     const skeleton = await K.loadSkeleton();
     const frames = K.angleFrames(r.curves, r.deep.hidden || []);
+    const before = earlierReplay(t), dateOf = x => new Date(x.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
     replayView = U.mountViewer(box, frames, { skeleton, solve: K.solveFromAngles, proportions: false, labelText: 'Server 3D estimate', recordedView: 'front', startView: 'side', // the angles face the body to +Z (the viewer's front)
-      note: 'Server 3D estimate from the angles in this report (OpenSim joint angles). Arms hang and the head follows the trunk because the server does not send shoulder or neck angles; dimmed parts were not measured or were left out as too uncertain, and turning angles left out are drawn straight.' });
+      heldLabel: true, paths: ['ankleL', 'ankleR', 'kneeL', 'kneeR', 'wristL', 'wristR'],
+      compare: before ? { frames: K.angleFrames(before.report.curves, before.report.deep.hidden || []), label: `the ${dateOf(before)} test` } : null,
+      note: 'Server 3D estimate from the angles in this report (OpenSim joint angles). Arms hang and the head follows the trunk because the server does not send shoulder or neck angles; dimmed parts were not measured or were left out as too uncertain, and turning angles left out are drawn straight. ' + confidenceLine(r) });
     if (!replayView.is3d) { replayView.destroy(); replayView = null; box.innerHTML = '<p class="muted small">3D replay needs WebGL2, which this browser does not offer.</p>'; }
   } catch { box.innerHTML = '<p class="muted small">The 3D skeleton could not be loaded.</p>'; }
 }
@@ -243,7 +257,7 @@ async function onClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.pfAth) { st.ath = b.dataset.pfAth; st.test = null; return render(); }
   if (b.dataset.pfTest) { pickTest(b.dataset.pfTest); return render(); }
-  if (b.dataset.pfReplay != null) { const t = (st.db?.tests || []).find(x => x.id === st.test); return openReplay(t?.report); }
+  if (b.dataset.pfReplay != null) { const t = (st.db?.tests || []).find(x => x.id === st.test); return openReplay(t?.report, t); }
   if (b.dataset.pfRm) { const [i, j] = b.dataset.pfRm.split(':').map(Number); st.draft = P.removeDrill(st.draft, i, j); return render(); }
   if (b.dataset.pfRmf != null) { st.draft = P.removeFinding(st.draft, +b.dataset.pfRmf); return render(); }
   const t = st.db.tests.find(x => x.id === st.test);

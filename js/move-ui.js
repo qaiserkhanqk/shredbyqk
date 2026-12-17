@@ -13,7 +13,7 @@
 import { moveFlag, setMoveFlag } from './move-contract.js';
 export { moveFlag, setMoveFlag };
 import { BONES, segmentLengths, fitRig, viewLabel } from './anatomy-rig.js';
-import { createRenderer, solvePose, cameraFor, facingDeg, highlightSegments, focusOf, measureProportions, slowFrames, lighterLod, saveLod, INSPECT, rangeArc, toScreen, parseGLB } from './skeleton3d.js';
+import { createRenderer, solvePose, cameraFor, facingDeg, highlightSegments, focusOf, measureProportions, slowFrames, lighterLod, saveLod, INSPECT, rangeArc, toScreen, parseGLB, REGIONS, regionFocus, jointPaths, matchFrame, heldWords, STICK } from './skeleton3d.js';
 import { musclesFor, muscleNote, loadMuscles } from './muscles3d.js';
 
 export const UI_VERSION = 'move-ui-1';
@@ -97,7 +97,7 @@ export function drawSkeleton(ctx, rig, px, { w = 360, h = 480, highlight = null,
  */
 /** The measured range as a lime wedge at the isolated joint (on the overlay canvas). Draws only numbers it is given. */
 function drawArc(insp, sol, cam) {
-  const g = insp.ctx, W = g.canvas.width, H = g.canvas.height; g.clearRect(0, 0, W, H);
+  const g = insp.ctx, W = g.canvas.width, H = g.canvas.height;
   if (!insp.on) return;
   const arc = rangeArc(sol, insp.joint, insp.side, insp.lo, insp.hi); if (!arc) return;
   const c = toScreen(cam.vp, arc.centre, W, H), pts = arc.points.map(p => toScreen(cam.vp, p, W, H));
@@ -140,6 +140,11 @@ export function mountViewer(root, frames, opts = {}) {
     <p class="mv-note">Illustrative skeleton fitted to the camera's points. It is not a scan of your bones.</p>`;
   // Anatomical 3D skeleton (js/skeleton3d.js) when the bones are loaded and WebGL2 works; otherwise the 2D drawing.
   let cv = root.querySelector('.mv-canvas'), r3 = null, sol = null, pitch = 8, face = 0, prop = null, insp = null, musc = null;
+  // 17 Dec 2026 (brief §9): close-up region, movement paths, a matched comparison and the selfie mirror. All drawing only.
+  let region = null, paths = null, cmp = null, cmpSol = null, ovCtx = null, mirrored = !!opts.mirrored;
+  const overlay = () => { if (ovCtx) return ovCtx; const ov = doc.createElement('canvas'); ov.className = 'mv-arc'; ov.width = 720; ov.height = 960; ov.setAttribute('aria-hidden', 'true'); root.querySelector('.mv-stage').appendChild(ov); return (ovCtx = ov.getContext('2d')); };
+  const row = () => { let r = root.querySelector('.mv-controls[data-row="more"]'); if (!r) { r = doc.createElement('div'); r.className = 'mv-controls'; r.dataset.row = 'more'; r.setAttribute('role', 'group'); r.setAttribute('aria-label', 'Close-up and comparison'); root.querySelectorAll('.mv-controls')[1].after(r); } return r; };
+  const addBtn = (act, text, pressed = false, extra = {}) => { const b = doc.createElement('button'); b.type = 'button'; b.dataset.act = act; b.setAttribute('aria-pressed', String(pressed)); b.textContent = text; Object.assign(b.dataset, extra); row().appendChild(b); return b; };
   const solve = opts.solve || solvePose; // opts.solve: solveFromAngles for the Performance Lab's server estimate
   if (opts.skeleton) {
     const c3 = doc.createElement('canvas');
@@ -162,8 +167,7 @@ export function mountViewer(root, frames, opts = {}) {
         const J0 = solve(opts.skeleton.manifest, frames[0] || { px: [] }).joints, jn = opts.inspect.joint;
         const near = (J0[jn + 'L']?.[2] ?? 0) >= (J0[jn + 'R']?.[2] ?? 0) ? 'L' : 'R';
         insp = { ...opts.inspect, on: !!opts.inspect.startOn, side: given || near, guessed: !given };
-        const ov = doc.createElement('canvas'); ov.className = 'mv-arc'; ov.width = 720; ov.height = 960; ov.setAttribute('aria-hidden', 'true');
-        root.querySelector('.mv-stage').appendChild(ov); insp.ctx = ov.getContext('2d');
+        insp.ctx = overlay();
         const btn = doc.createElement('button'); btn.type = 'button'; btn.dataset.act = 'isolate'; btn.setAttribute('aria-pressed', String(insp.on));
         btn.textContent = `Isolate ${INSPECT[jn].name.toLowerCase()}`; root.querySelectorAll('.mv-controls')[1].appendChild(btn);
         const t = doc.createElement('p'); t.className = 'mv-inspect'; t.hidden = !insp.on; t.setAttribute('aria-live', 'polite');
@@ -180,10 +184,22 @@ export function mountViewer(root, frames, opts = {}) {
         const t = doc.createElement('p'); t.className = 'mv-muscles'; t.hidden = true; t.setAttribute('aria-live', 'polite'); t.textContent = muscleNote(pick);
         root.querySelector('.mv-note').before(t); musc.text = t;
       }
+      // Close-up: the camera moves in on one region and follows it as the body moves (reference anatomy, not a scan).
+      addBtn('region', 'Whole body', true, { region: '' });
+      for (const [k, R] of Object.entries(REGIONS)) addBtn('region', R.name, false, { region: k });
+      // Movement paths (opts.paths: joint keys). Points from held or not-measured parts leave a gap.
+      if (opts.paths?.length) paths = { keys: opts.paths, on: false, data: null, btn: addBtn('paths', 'Show paths') };
+      // Matched comparison (opts.compare: { frames, label }): a dashed outline at the same share of its movement.
+      if (opts.compare?.frames?.length > 1) cmp = { ...opts.compare, on: false, btn: addBtn('compare', `Compare with ${opts.compare.label || 'earlier'}`) };
+      if (paths || cmp) { const t = doc.createElement('p'); t.className = 'mv-muscles'; t.setAttribute('aria-live', 'polite'); t.hidden = true; root.querySelector('.mv-note').before(t); (paths || cmp).legend = t; if (paths && cmp) cmp.legend = t; }
       root.querySelector('.mv-note').innerHTML = (opts.note ? esc(opts.note) : 'Anatomical skeleton turned to follow the camera’s points. Bone shapes are a reference model, not a scan of your bones.') + (prop ? ' ' + prop.note : '')
         + ' <span class="mv-credit">' + (musc ? 'Bones and muscles' : 'Bones') + ': BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (simplified).</span>';
     }
   }
+  // Selfie camera: the replay is shown mirrored, as the person saw themselves. Display only: left and right in every
+  // number and sentence stay the body's own (the measurement never sees the mirror, tests/move-contract Q01).
+  if (opts.mirrored != null) { const b = addBtn('mirror', 'Mirror view', mirrored); b.setAttribute('aria-label', 'Show the replay mirrored, as you saw yourself'); }
+  root.classList.toggle('mv-mirrored', mirrored);
   const ctx = r3 ? null : cv.getContext?.('2d'), lab = root.querySelector('.mv-label'), tm = root.querySelector('.mv-time'), sc = root.querySelector('[data-act="scrub"]'), playBtn = root.querySelector('[data-act="play"]');
   const draw = () => {
     const f = frames[clock.i]; if (!f) return;
@@ -192,16 +208,23 @@ export function mountViewer(root, frames, opts = {}) {
       sol = solve(opts.skeleton.manifest, f, sol, { scale: prop?.scale });
       const near = Math.abs(((yaw % 360) + 540) % 360 - 180) < 15; // within 15° of the recording camera
       text = opts.labelText || (near ? 'Recorded view' : 'Estimated view (one camera)');
-      const cam = cameraFor({ yaw, pitch, zoom, aspect: cv.width / cv.height, target: focusOf(sol) });
+      const rf = regionFocus(sol, region);
+      const cam = cameraFor({ yaw, pitch, zoom: zoom * (rf?.zoom || 1), aspect: cv.width / cv.height, target: rf?.target || focusOf(sol) });
       r3.draw(sol, cam, { highlight: highlightSegments(opts.highlight), isolate: insp?.on ? INSPECT[insp.joint].segs(insp.side) : null,
         muscles: musc?.on && musc.loaded ? { main: musc.pick.main, also: musc.pick.also } : null });
+      if (ovCtx) ovCtx.clearRect(0, 0, ovCtx.canvas.width, ovCtx.canvas.height);
       if (insp) drawArc(insp, sol, cam);
+      if (paths?.on) drawPaths(cam);
+      if (cmp?.on) drawCompare(cam);
+      if (opts.heldLabel) { const hw = heldWords(sol); if (hw.length) text += ` · Held or not measured: ${hw.join(', ')}`; }
+      if (region) text += ` · Close-up: ${REGIONS[region].name.toLowerCase()}`;
     } else {
       const px = project(f.px, { yawDeg: yaw, zoom, w: cv.width, h: cv.height });
       rig = fitRig(px, lengths, rig);
       text = viewLabel(recorded, view) + (yaw && view === recorded ? ' (turned)' : '');
       if (ctx) drawSkeleton(ctx, rig, px, { w: cv.width, h: cv.height, highlight: opts.highlight, label: text });
     }
+    if (mirrored) text += ' · Mirrored, as you saw yourself';
     lab.textContent = text; tm.textContent = `${((f.t - frames[0].t) / 1000).toFixed(2)} s`;
     sc.value = String(clock.duration ? Math.round((f.t - frames[0].t) / clock.duration * 1000) : 0);
     playBtn.textContent = clock.playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-label', clock.playing ? 'Pause' : 'Play');
@@ -224,14 +247,45 @@ export function mountViewer(root, frames, opts = {}) {
     else if (b.dataset.view) setView(b.dataset.view);
     else if (a === 'isolate' && insp) { insp.on = !insp.on; b.setAttribute('aria-pressed', String(insp.on)); insp.text.hidden = !insp.on; }
     else if (a === 'muscles' && musc) { toggleMuscles(); return; }
+    else if (a === 'region') { region = b.dataset.region || null; root.querySelectorAll('[data-act="region"]').forEach(x => x.setAttribute('aria-pressed', String((x.dataset.region || null) === region))); }
+    else if (a === 'mirror') { mirrored = !mirrored; b.setAttribute('aria-pressed', String(mirrored)); root.classList.toggle('mv-mirrored', mirrored); }
+    else if (a === 'paths' && paths) { paths.on = !paths.on; b.setAttribute('aria-pressed', String(paths.on)); b.textContent = paths.on ? 'Hide paths' : 'Show paths'; if (paths.on && !paths.data) paths.data = jointPaths(opts.skeleton.manifest, frames, paths.keys, { solve, scale: prop?.scale }); legend(); }
+    else if (a === 'compare' && cmp) { cmp.on = !cmp.on; b.setAttribute('aria-pressed', String(cmp.on)); cmpSol = null; legend(); }
     draw();
   });
   on(sc, 'input', () => { clock.pause(); clock.scrub(+sc.value / 1000); draw(); });
   on(cv, 'pointerdown', e => { drag = { x: e.clientX, y: e.clientY, yaw, pitch }; cv.setPointerCapture?.(e.pointerId); });
-  on(cv, 'pointermove', e => { if (drag) { yaw = drag.yaw - (e.clientX - drag.x) * 0.5; if (r3) pitch = Math.max(-10, Math.min(60, drag.pitch + (e.clientY - drag.y) * 0.3)); draw(); } });
+  on(cv, 'pointermove', e => { if (drag) { yaw = drag.yaw - (e.clientX - drag.x) * 0.5 * (mirrored ? -1 : 1); if (r3) pitch = Math.max(-10, Math.min(60, drag.pitch + (e.clientY - drag.y) * 0.3)); draw(); } });
   on(cv, 'wheel', e => { if (!r3) return; e.preventDefault(); zoom = Math.max(0.5, Math.min(3, zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); draw(); }, { passive: false });
   ['pointerup', 'pointerleave'].forEach(ev => on(cv, ev, () => { drag = null; }));
   on(root, 'keydown', e => { if (e.key === 'ArrowRight') { clock.step(1); draw(); } else if (e.key === 'ArrowLeft') { clock.step(-1); draw(); } });
+  function legend() {
+    const t = (paths || cmp)?.legend; if (!t) return;
+    const parts = [];
+    if (paths?.on) parts.push('Lime lines: where each joint travelled during the recording. Gaps are parts that were held or not measured.');
+    if (cmp?.on) parts.push(`Dashed outline: ${cmp.label || 'the earlier recording'}, matched by how far through the movement each one is, not by clock time.`);
+    t.hidden = !parts.length; t.textContent = parts.join(' ');
+  }
+  function drawPaths(cam) {
+    const g = overlay(), W = g.canvas.width, H = g.canvas.height;
+    g.save(); g.lineWidth = 3; g.strokeStyle = 'rgba(199,245,51,0.7)';
+    for (const k of paths.keys) {
+      const pts = paths.data?.[k] || []; g.beginPath(); let pen = false;
+      for (const q of pts) { const s = q && !q.est ? toScreen(cam.vp, q.p, W, H) : null; if (!s) { pen = false; continue; } if (pen) g.lineTo(...s); else { g.moveTo(...s); pen = true; } }
+      g.stroke();
+      const now = pts[clock.i]; const s = now && !now.est ? toScreen(cam.vp, now.p, W, H) : null;
+      if (s) { g.beginPath(); g.arc(s[0], s[1], 6, 0, 2 * Math.PI); g.fillStyle = 'rgb(199,245,51)'; g.fill(); }
+    }
+    g.restore();
+  }
+  function drawCompare(cam) {
+    const j = matchFrame(frames, clock.i, cmp.frames); if (j < 0) return;
+    cmpSol = (cmp.solve || solve)(opts.skeleton.manifest, cmp.frames[j], cmpSol, { scale: prop?.scale });
+    const g = overlay(), W = g.canvas.width, H = g.canvas.height;
+    g.save(); g.setLineDash([10, 8]); g.lineWidth = 4; g.strokeStyle = 'rgba(237,230,214,0.75)';
+    for (const [a, b] of STICK) { const pa = cmpSol.joints[a], pb = cmpSol.joints[b]; const sa = pa && toScreen(cam.vp, pa, W, H), sb = pb && toScreen(cam.vp, pb, W, H); if (!sa || !sb) continue; g.beginPath(); g.moveTo(...sa); g.lineTo(...sb); g.stroke(); }
+    g.restore();
+  }
   async function toggleMuscles() {
     if (!musc.loaded) {
       musc.btn.disabled = true; musc.btn.textContent = 'Loading muscles…';
@@ -252,7 +306,7 @@ export function mountViewer(root, frames, opts = {}) {
   if (r3 && opts.startView) setView(opts.startView); else draw(); // startView: e.g. side-on for a server replay
   if (opts.autoplay && !opts.reduceMotion) start(); // reduced motion: the person presses Play
   root.__mvDestroy = destroy;
-  return { clock, setView, draw, get view() { return view; }, get is3d() { return !!r3; }, get proportions() { return prop; }, get muscles() { return musc && { on: musc.on, loaded: musc.loaded, groups: musc.pick.groups }; }, setOrbit(y, p) { yaw = y; if (p != null) pitch = p; draw(); }, destroy };
+  return { clock, setView, draw, get view() { return view; }, get is3d() { return !!r3; }, get proportions() { return prop; }, get region() { return region; }, get mirrored() { return mirrored; }, get paths() { return paths && { on: paths.on, keys: paths.keys }; }, get compare() { return cmp && { on: cmp.on }; }, get muscles() { return musc && { on: musc.on, loaded: musc.loaded, groups: musc.pick.groups }; }, setOrbit(y, p) { yaw = y; if (p != null) pitch = p; draw(); }, destroy };
   function destroy() {
     if (dead) return; dead = true;
     if (raf) doc.defaultView.cancelAnimationFrame(raf); raf = 0; clock.pause?.();

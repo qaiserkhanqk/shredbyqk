@@ -527,6 +527,57 @@ export function toScreen(vp, p, w, h) {
   return [(x / q + 1) / 2 * w, (1 - y / q) / 2 * h];
 }
 
+/* ---------------- Close-up, movement paths, comparison (17 Dec 2026, brief §9) ---------------- */
+// Display only. None of these feeds a measurement, a score or a finding (tests/anatomy-isolation.test.mjs).
+const mid = (a, b) => (a && b ? midp(a, b) : a || b || null);
+/** Close-up regions: where the camera looks and how far it zooms in [J] (framing only). */
+export const REGIONS = Object.freeze({
+  head: { name: 'Skull and jaw', zoom: 3.2, at: sol => add(sol.W.head, [0, 0.05, 0]) },
+  spine: { name: 'Spine', zoom: 1.9, at: sol => mid(sol.W.lumbar, sol.W.neck) },
+  // One hand at a time: hands are often far apart (arms out, a press), and between them is only the chest.
+  handL: { name: 'Left hand', zoom: 3.4, at: sol => sol.joints.wristL && add(sol.joints.wristL, M3.mulV(sol.R.forearmL, [0, -0.07, 0])) },
+  handR: { name: 'Right hand', zoom: 3.4, at: sol => sol.joints.wristR && add(sol.joints.wristR, M3.mulV(sol.R.forearmR, [0, -0.07, 0])) },
+  feet: { name: 'Feet', zoom: 2.6, at: sol => add(mid(sol.joints.ankleL, sol.joints.ankleR), [0, -0.04, 0.05]) },
+});
+/** { target, zoom } for a close-up region, or null (whole body). Follows the body as it moves. */
+export function regionFocus(sol, region) {
+  const R = REGIONS[region]; if (!R || !sol?.W) return null;
+  const t = R.at(sol); return t ? { target: t, zoom: R.zoom } : null;
+}
+// Which segment a joint centre hangs from: a path point is "not measured" when that segment was held or dimmed.
+const JOINT_SEG = { kneeL: 'femurL', kneeR: 'femurR', ankleL: 'shankL', ankleR: 'shankR', hipL: 'pelvis', hipR: 'pelvis', elbowL: 'humerusL', elbowR: 'humerusR', wristL: 'forearmL', wristR: 'forearmR', shoulderL: 'torso', shoulderR: 'torso' };
+/**
+ * Movement paths: each joint's world position on every frame (frames from the same solve the viewer uses).
+ * Points from a held or not-measured segment are kept but marked est, so the drawing can leave a gap there
+ * instead of drawing a path that was never recorded.
+ */
+export function jointPaths(manifest, frames, keys, { solve = solvePose, scale = null } = {}) {
+  const out = Object.fromEntries(keys.map(k => [k, []])); let prev = null;
+  for (const f of frames) {
+    const sol = solve(manifest, f, prev, { scale }); prev = sol;
+    for (const k of keys) { const p = sol.joints[k]; out[k].push(p ? { t: f.t, p, est: sol.estimated.has(JOINT_SEG[k]) } : null); }
+  }
+  return out;
+}
+/** The frame of another recording at the same share of its movement (0–100%), for a matched comparison. */
+export function matchFrame(frames, i, other) {
+  if (!other?.length) return -1; if (frames.length < 2) return 0;
+  const t0 = frames[0].t, t1 = frames.at(-1).t, share = t1 > t0 ? (frames[i].t - t0) / (t1 - t0) : 0;
+  const o0 = other[0].t, o1 = other.at(-1).t, want = o0 + share * (o1 - o0);
+  let best = 0; for (let j = 1; j < other.length; j++) if (Math.abs(other[j].t - want) < Math.abs(other[best].t - want)) best = j;
+  return best;
+}
+const HELD_WORDS = [[['head', 'neck'], 'head and neck'], [['humerusL', 'humerusR'], 'upper arms'], [['forearmL', 'forearmR', 'handL', 'handR'], 'forearms and hands'],
+  [['torso', 'lumbar'], 'trunk'], [['pelvis'], 'pelvis tilt'], [['femurL', 'femurR'], 'thighs'], [['shankL', 'shankR'], 'shins'], [['footL', 'footR'], 'feet']];
+/** Plain words for the parts drawn held or not measured in this frame (the dimmed bones). */
+export function heldWords(sol) {
+  const e = sol?.estimated; if (!e?.size) return [];
+  return HELD_WORDS.filter(([segs]) => segs.some(s => e.has(s))).map(([, w]) => w);
+}
+/** Stick lines for a comparison pose: [joint, joint] pairs drawn as a dashed outline. */
+export const STICK = [['shoulderL', 'shoulderR'], ['hipL', 'hipR'], ['shoulderL', 'hipL'], ['shoulderR', 'hipR'], ['hipL', 'kneeL'], ['kneeL', 'ankleL'], ['hipR', 'kneeR'], ['kneeR', 'ankleR'],
+  ['shoulderL', 'elbowL'], ['elbowL', 'wristL'], ['shoulderR', 'elbowR'], ['elbowR', 'wristR']];
+
 /** Rig groups from the brief's highlight names (e.g. ['leg']) → segment names to tint lime. */
 export function highlightSegments(groups = []) {
   if (typeof groups === 'string') groups = [groups];

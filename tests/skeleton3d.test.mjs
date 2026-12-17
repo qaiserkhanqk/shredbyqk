@@ -128,5 +128,25 @@ ok(K.slowFrames(Array(30).fill(33)) && !K.slowFrames(Array(30).fill(16.7)) && !K
   ok(px && px[0] > 0 && px[0] < 720 && px[1] > 0 && px[1] < 960, 'the knee projects onto the canvas');
 }
 
+// 17 Dec 2026 (brief §9): close-up regions, movement paths, matched comparison, held-part words. Display only.
+{
+  const sol = K.solvePose(manifest, frames[Math.floor(frames.length / 2)]);
+  for (const r of ['head', 'spine', 'handL', 'handR', 'feet']) { const f = K.regionFocus(sol, r); ok(f && f.target.every(Number.isFinite) && f.zoom > 1, `close-up ${r}: a finite target and a zoom-in`); }
+  ok(K.regionFocus(sol, null) === null && K.regionFocus(sol, 'nope') === null, 'whole body: no region focus');
+  ok(K.regionFocus(sol, 'head').target[1] > K.regionFocus(sol, 'spine').target[1] && K.regionFocus(sol, 'spine').target[1] > K.regionFocus(sol, 'feet').target[1], 'head above spine above feet');
+  const P = K.jointPaths(manifest, frames, ['kneeL', 'ankleL']);
+  ok(P.kneeL.length === frames.length && P.kneeL.every(q => q && q.p.every(Number.isFinite) && q.est === false), 'paths: one point per frame, measured points not marked held');
+  const kneeY = P.kneeL.map(q => q.p[1]); ok(Math.max(...kneeY) - Math.min(...kneeY) > 0.05, 'paths: the knee moves during the squat');
+  const af = K.angleFrames({ t: [0, 0.1, 0.2], kneeL: [10, 40, 80], kneeR: [10, 40, 80], hipL: [5, 30, 60], hipR: [5, 30, 60], ankleL: [0, 10, 20], ankleR: [0, 10, 20], trunkLean: [0, 10, 20] });
+  const PA = K.jointPaths(manifest, af, ['kneeL', 'wristL'], { solve: K.solveFromAngles });
+  ok(PA.kneeL.every(q => !q.est) && PA.wristL.every(q => q.est), 'paths: a server replay marks the arms (not sent) as held, the knee as measured');
+  const half = [{ t: 0 }, { t: 500 }, { t: 1000 }], other = [{ t: 0 }, { t: 1000 }, { t: 2000 }, { t: 3000 }];
+  ok(K.matchFrame(half, 1, other) === 1 || K.matchFrame(half, 1, other) === 2, 'matched comparison: half-way matches half-way, not the same clock time');
+  ok(K.matchFrame(half, 2, other) === 3 && K.matchFrame(half, 0, other) === 0 && K.matchFrame(half, 1, []) === -1, 'matched comparison: ends match ends; no other recording gives -1');
+  const held = K.heldWords(K.solveFromAngles(manifest, af[1]));
+  ok(held.includes('head and neck') && held.includes('upper arms') && !held.includes('shins'), 'held words: server replay names head, neck and arms, not the measured shins', held.join(', '));
+  ok(K.heldWords(sol).length === 0 || !K.heldWords(sol).includes('shins'), 'held words: a camera frame with the legs seen does not call the shins held');
+}
+
 if (fail) { console.log(`skeleton3d: ${fail} of ${n} failed`); process.exit(1); }
 console.log(`skeleton3d: ${n} checks passed`);

@@ -1943,7 +1943,7 @@ function endSet() {
   const ends = roms.slice(0, tl.judged).flatMap(r => [r.top, r.bottom]).filter(Number.isFinite);
   const inspect = ends.length >= 2 && ex.primary ? { joint: ex.primary, lo: Math.min(...ends), hi: Math.max(...ends) } : null;
   const poseFrames = trimLeadGap(live?.pose?.frames);
-  setPose = !hold && poseFrames.length >= 2 ? { frames: poseFrames, view: engine?.view === 'front' ? 'front' : 'side', inspect, muscles: LIB[exKey]?.muscles || null, reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })) } : null;
+  setPose = !hold && poseFrames.length >= 2 ? { frames: poseFrames, view: engine?.view === 'front' ? 'front' : 'side', inspect, muscles: LIB[exKey]?.muscles || null, mirrored: $('#viewport').classList.contains('mirror'), reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })) } : null;
   if (live) live.pose = null;
   try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
   $('#sReplayBox').hidden = !setPose; $('#sReplayBtn').hidden = false; $('#sReplay').innerHTML = ''; $('#sReplay').hidden = true;
@@ -2024,7 +2024,8 @@ let setPose = null, setPoseViewer = null;
    movement check only, keyed "test|side", and are dropped when the plan opens or a new check starts. No video, and
    nothing written to storage. The view draws the angle the check measured (romInspect); it measures nothing. */
 const romPoses = new Map(), romViewers = [];
-function keepRomPose(test, side, frames, view) { romPoses.set(`${test}|${side || ''}`, { frames, view: view === 'front' ? 'front' : 'side' }); }
+// mirrored: recorded on the selfie camera, so the replay is shown as the person saw themselves (display only).
+function keepRomPose(test, side, frames, view, mirrored = $('#viewport')?.classList.contains('mirror') || false) { romPoses.set(`${test}|${side || ''}`, { frames, view: view === 'front' ? 'front' : 'side', mirrored }); }
 function dropRomPoses() { romPoses.clear(); while (romViewers.length) try { romViewers.pop().destroy(); } catch {} }
 async function mountRomView(box, key, rec) {
   const P = romPoses.get(key); if (!P || box.dataset.on) return;
@@ -2036,7 +2037,7 @@ async function mountRomView(box, key, rec) {
   if (!romPoses.has(key)) return; // the screen was left while the bones loaded
   box.insertAdjacentHTML('afterbegin', '<p class="muted small" style="margin:6px 0">Your skeleton from this check, held in this phone’s memory until your plan opens or you finish. No video is kept and nothing is saved.</p>');
   const host = document.createElement('div'); box.appendChild(host);
-  romViewers.push(ui.mountViewer(host, P.frames, { recordedView: P.view, skeleton, bodyScale, inspect: ui.romInspect(rec.test, rec), reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }));
+  romViewers.push(ui.mountViewer(host, P.frames, { recordedView: P.view, skeleton, bodyScale, inspect: ui.romInspect(rec.test, rec), mirrored: P.mirrored, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }));
 }
 function dropSetPose() {
   setPose = null; try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
@@ -2053,7 +2054,7 @@ async function openSetReplay() {
   let bodyScale = null; // the scan's (or tape's) proportions draw the bones; display only, never a measurement
   if (skeleton) try { bodyScale = (await import('./skeleton3d.js')).scaleFromBody(skeleton.manifest, S.profile?.body?.ok ? S.profile.body : null); } catch { bodyScale = null; }
   if (!setPose) return;
-  if (!setPoseViewer) setPoseViewer = ui.mountViewer(box, setPose.frames, { recordedView: setPose.view, skeleton, bodyScale, inspect: setPose.inspect, muscles: setPose.muscles, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  if (!setPoseViewer) setPoseViewer = ui.mountViewer(box, setPose.frames, { recordedView: setPose.view, skeleton, bodyScale, inspect: setPose.inspect, muscles: setPose.muscles, mirrored: setPose.mirrored, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
   $('#sReplayBtn').hidden = true;
 }
 function stopLive() {

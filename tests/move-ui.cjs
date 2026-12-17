@@ -112,6 +112,45 @@ const BANNED = /\b(accurate|validated|diagnos\w*|treat(ment|s|ed)?|cure[sd]?)\b/
         await p3.locator('#viewer .mv-stage').screenshot({ path: path.join(ROOT, 'docs/validation/2026-12-15-movement/skeleton-3d/muscles-squat-three-quarter.png') });
         await mb.click();
         check('3D muscles: off again hides them and the note', (await red()) < red0 + 200 && await p3.evaluate(() => document.querySelector('#viewer .mv-muscles').hidden) && (await asked()) === 1);
+        // 17 Dec 2026 (brief §9): close-up regions, the selfie mirror, movement paths and a matched comparison.
+        await p3.click('#viewer [data-view="front"]');
+        const shot3 = () => p3.evaluate(() => document.querySelector('#viewer .mv-canvas3d').toDataURL());
+        const wholePic = await shot3();
+        await p3.click('#viewer [data-act="region"][data-region="head"]');
+        check('close-up: Skull and jaw pressed, the picture changes, the label says close-up', (await p3.getAttribute('#viewer [data-region="head"]', 'aria-pressed')) === 'true' && (await shot3()) !== wholePic && /Close-up: skull and jaw/.test(await t3('#viewer .mv-label')), await t3('#viewer .mv-label'));
+        await p3.locator('#viewer .mv-stage').screenshot({ path: path.join(ROOT, 'docs/validation/2026-12-15-movement/skeleton-3d/closeup-skull.png') });
+        for (const r of ['spine', 'handL', 'handR', 'feet']) { await p3.click(`#viewer [data-region="${r}"]`); await p3.locator('#viewer .mv-stage').screenshot({ path: path.join(ROOT, `docs/validation/2026-12-15-movement/skeleton-3d/closeup-${r}.png`) }); }
+        await p3.click('#viewer [data-act="region"][data-region=""]');
+        check('close-up: Whole body returns to the full skeleton', (await p3.evaluate(() => window.__mv.viewer.region)) === null && !/Close-up/.test(await t3('#viewer .mv-label')));
+        const mbtn = '#viewer [data-act="mirror"]';
+        check('mirror: offered, off for a back-camera recording', !!(await p3.$(mbtn)) && (await p3.getAttribute(mbtn, 'aria-pressed')) === 'false' && !(await p3.evaluate(() => document.querySelector('#viewer').classList.contains('mv-mirrored'))));
+        await p3.click(mbtn);
+        const flip = await p3.evaluate(() => getComputedStyle(document.querySelector('#viewer .mv-canvas3d')).transform);
+        check('mirror: on flips only the drawing and says so; the label text is not flipped', /matrix\(-1/.test(flip) && /Mirrored, as you saw yourself/.test(await t3('#viewer .mv-label')) && (await p3.evaluate(() => getComputedStyle(document.querySelector('#viewer .mv-label')).transform)) === 'none', flip);
+        await p3.click(mbtn);
+        const ovPx = () => p3.evaluate(() => { const g = document.querySelector('#viewer .mv-arc'); if (!g) return 0; const d = g.getContext('2d').getImageData(0, 0, g.width, g.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; });
+        const isoOn = await p3.getAttribute('#viewer [data-act="isolate"]', 'aria-pressed'); if (isoOn === 'true') await p3.click('#viewer [data-act="isolate"]');
+        const px0 = await ovPx();
+        await p3.click('#viewer [data-act="paths"]');
+        const px1 = await ovPx();
+        check('paths: on draws joint paths and explains the gaps', px1 > px0 + 500 && /where each joint travelled/.test(await t3('#viewer .mv-muscles:not([hidden])')), `${px0} → ${px1}`);
+        await p3.locator('#viewer .mv-stage').screenshot({ path: path.join(ROOT, 'docs/validation/2026-12-15-movement/skeleton-3d/paths-squat.png') });
+        await p3.click('#viewer [data-act="paths"]');
+        await p3.click('#viewer [data-act="compare"]');
+        const px2 = await ovPx();
+        check('compare: dashed earlier outline drawn, matched by share of the movement', px2 > px0 + 300 && /matched by how far through the movement/.test(await p3.evaluate(() => [...document.querySelectorAll('#viewer .mv-muscles')].map(x => x.textContent).join(' '))), `${px0} → ${px2}`);
+        await p3.locator('#viewer .mv-stage').screenshot({ path: path.join(ROOT, 'docs/validation/2026-12-15-movement/skeleton-3d/compare-squat.png') });
+        await p3.click('#viewer [data-act="compare"]');
+        check('paths and compare off: overlay back to empty', (await ovPx()) <= px0);
+        // 100 mount/destroy cycles on one root: one click moves only the live viewer, once.
+        const cyc = await p3.evaluate(async () => {
+          const U = await import('/js/move-ui.js'), root = document.createElement('div'); document.body.appendChild(root);
+          const fr = window.__mv.frames; let v = null;
+          for (let i = 0; i < 100; i++) { v = U.mountViewer(root, fr, { recordedView: 'side' }); if (i < 99) v.destroy(); }
+          const i0 = v.clock.i; root.querySelector('[data-act="fwd"]').click(); const i1 = v.clock.i;
+          const n = root.querySelectorAll('.mv-canvas').length; v.destroy(); root.remove(); return { moved: i1 - i0, canvases: n };
+        });
+        check('100 mount/destroy cycles: one viewer left, one click moves it exactly one frame', cyc.moved === 1 && cyc.canvases === 1, JSON.stringify(cyc));
       }
       await p3.close();
     }

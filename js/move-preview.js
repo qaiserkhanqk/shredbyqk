@@ -94,7 +94,9 @@ export function render(doc = document) {
   const knees = frames.map(kneeAt).filter(Number.isFinite);
   const inspect = knees.length ? { joint: 'knee', side: 'L', lo: Math.min(...knees), hi: Math.max(...knees) } : null;
   // Muscle overlay demo: the library's Back Squat list (tests/muscles3d.test.mjs checks it matches js/library.js).
-  const opts = { recordedView: 'side', highlight: 'kneeL', reduceMotion: reduce, inspect, muscles: ['Quads', 'Glutes', 'Core'] };
+  // 17 Dec 2026: movement paths, a matched comparison (a second made-up squat with a longer thigh) and the selfie mirror.
+  const opts = { recordedView: 'side', highlight: 'kneeL', reduceMotion: reduce, inspect, muscles: ['Quads', 'Glutes', 'Core'],
+    paths: ['kneeL', 'ankleL', 'wristL'], mirrored: false, compare: flat ? null : { frames: sampleSquat3d({ thigh: 0.49 }), label: 'a made-up earlier squat' } };
   const viewer = mountViewer($('#viewer', doc), frames, opts);
   doc.defaultView.__mv = { viewer, frames };
   if (!flat) doc.defaultView.__mv.ready = loadSkeleton().then(skeleton => {
