@@ -103,7 +103,8 @@ export function tempStrength(S, { id, nd, today, days = [] } = {}) {
 export function expireTemp(S, { today, remember = false, live = false } = {}) {
   const t = S.program?.temp; if (!t || live) return false;
   if (remember && t.day === today) return false;
-  S.plan ||= {}; S.plan.days = (t.prev?.days || []).slice();
+  // Put the old days back only if nobody edited them since (17 Dec 2026, brief §4: never overwrite a later edit).
+  S.plan ||= {}; if (JSON.stringify(S.plan.days || []) === JSON.stringify(t.days || [])) S.plan.days = (t.prev?.days || []).slice();
   if (t.prev && t.prev.goal != null) (S.profile ||= {}).weeklyGoal = t.prev.goal;
   S.program = null;
   return true;
