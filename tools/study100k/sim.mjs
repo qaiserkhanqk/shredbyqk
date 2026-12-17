@@ -63,7 +63,10 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {} } 
     if (!skipsRequired) d = A.SD.setAnswer(d, sec, key, val, { source: 'user', now: clock });
     const missing = call('signup', () => A.SD.missingForPreview(d)) || [];
     // Oracle: the preview must report exactly the missing required answer.
-    ora(skipsRequired ? (missing.length ? 'ok:missing-detected' : 'defect:missing-not-detected') : (missing.length ? 'defect:false-missing' : 'ok:complete'));
+    // The wellbeing priority became optional in the candidate by design (17 Dec 2026, brief §1C: requiring it made the
+    // commit fail and fall through to Home). Recorded as information; whether the plan was then kept shows downstream.
+    if (route === 'wellbeing' && skipsRequired) ora(missing.length ? 'info:wellbeing-priority-required' : 'info:wellbeing-priority-optional');
+    else ora(skipsRequired ? (missing.length ? 'ok:missing-detected' : 'defect:missing-not-detected') : (missing.length ? 'defect:false-missing' : 'ok:complete'));
     let accepted = false, deferred = false;
     const willFinish = u(ST.setup, 2) < P('setupFinish');
     if (skipsRequired) {
@@ -271,7 +274,8 @@ function suppCheck(A, row, u, ora, ev, onErr) {
   const label = `Vitamin D3 ${grouped ? iu.toLocaleString('en-US') : iu} IU, magnesium 100 mg`;
   let tot; try { tot = A.SUPP.totals([{ name: 'Multivitamin', dose: '1 tablet', contains: label }], 0); } catch { ora('crash:supp'); return; }
   const d = tot.find(t => t.key === 'vitd');
-  const amt = d?.amount, unresolved = d && (d.unresolved || d.amount == null);
+  // 17 Dec 2026: the fixed reader returns unresolved as a list (empty when complete); the old one had no such field.
+  const amt = d?.amount, unresolved = d && ((Array.isArray(d.unresolved) ? d.unresolved.length > 0 : !!d.unresolved) || d.amount == null);
   const truthOver = iu > 4000, appOver = !!d?.over;
   if (unresolved) ora('ok:supp-asked-to-correct');
   else if (amt === iu) ora('ok:supp-amount-read');
