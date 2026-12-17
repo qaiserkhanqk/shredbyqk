@@ -54,6 +54,8 @@ import { rangeTests, rangeProfile, adaptExercises, rangeLine, changeWords, range
 import { savedAnswers, rememberAnswers, answersCheck, lastPlanFor, flagAck, flagBanner, ACK_WORDS } from './rehab-flow.js';
 import { rehabReminders, reminderDue, defaultDays as remindDefaultDays, validRemind, remindWords, WEEKDAYS, REMIND_ID_BASE, REMIND_MAX } from './rehab-remind.js';
 import { setShare, rehabRecord, recordCsv, exportName, programmeId } from './rehab-share.js';
+import { imagingOn } from './rehab-imaging.js'; // scan reports in rehab intake: flag OFF until QK approves (docs/medgemma2-recommendation.html)
+import * as IMG from './rehab-imaging-ui.js';
 import { OUTCOME_MEASURES, measuresFor, recordOutcome, outcomeTrend, trendWords, LICENCE_NOTE } from './outcomes.js';
 import { CONDITIONS, COND, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, evaluatePhase, psfsScore, checkinDays, needsReview, consult, carePlan, dose,
   screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER, grocLabel } from './rehab.js';
@@ -4940,6 +4942,7 @@ function openAssessment(c, info) {
       <label class="field slider">Ability <span class="val" id="actv${i}">5</span><input type="range" min="0" max="10" value="5" id="actr${i}"></label></div>`).join('')}
     ${slider('um', 'Pain or stiffness first thing in the morning (usual)', 2)}
     </div></details>
+    ${imagingOn() ? IMG.foldHtml() : ''}
     ${info.postOp ? '<div class="alert assess"><b>After surgery</b><span class="small">Follow your surgeon\'s and physio\'s protocol first: their timelines and restrictions override this programme. Use Shred to track your measurements and do the exercises they approve.</span></div>' : ''}
     ${!info.screen && !info.diagnosed ? '<div class="alert assess"><b>Not confirmed yet</b><span class="small">You picked this condition yourself, so it may not be the right match. A physio or doctor can confirm it. If you start meanwhile, you stay in phase 1, and stop if anything gets worse. The camera movement check is the other option: it doesn\'t need a diagnosis.</span></div>' : ''}
     <button class="cta" type="button" id="seePlan">${info.screen ? 'Next: movement check' : rangeTests(c).length ? 'Next: measure, then your plan' : 'See my plan'}</button>
@@ -4959,6 +4962,9 @@ function openAssessment(c, info) {
       duration: choiceOf('aDur'), goal: choiceOf('aGoal'), daysAvailable: +$('#aDays').value };
     const acts = [0, 1, 2].map(i => ({ name: $('#act' + i).value.trim(), v: +$('#actr' + i).value })).filter(a => a.name);
     const a = { answers, acts, side: limb ? choiceOf('sideSel') || null : null, dateAt: dateVal ? new Date(dateVal + 'T12:00').getTime() : null, usualMorning: +$('#um').value };
+    const im = imagingOn() ? IMG.readFold($('#rsheetBody'), { area: info.area, condId: c.id }) : { none: true }; // kept for the clinician; the plan ignores it
+    if (im.error) { $('#assessMsg').textContent = im.error; return; }
+    if (im.item) IMG.store(S, persist, im);
     if (info.key) { rememberAnswers(S.rehab, info.key, { cond2: c.id, info: { ...info, saved: undefined }, a }); persist(); }
     return a;
   };
@@ -5192,6 +5198,7 @@ function renderRehabDashboard() {
       <span class="muted small">${p.share?.on ? (cloud?.signedIn && S.cloud?.coach ? 'Updates each time the app syncs.' : 'Sign in and join your coach in Settings, so it can reach them.') : 'Lets the coach or physio you joined see this programme between visits.'}</span></div>` : '' /* no server yet: hide a share that would go nowhere (comparison doc fix #14) */}
     <div class="card" id="remindCard"><div class="card-head" style="margin:0"><div><span class="eyebrow">Reminders</span><br><span class="small">${p.paused ? 'Off while the programme is paused' : esc(p.remind?.on ? remindWords(p.remind) : 'Off')}</span></div><button type="button" class="ghost" id="remindBtn"${p.paused ? ' disabled' : ''}>${p.remind?.on ? 'Change' : 'Set up'}</button></div>
       <span class="muted small">On session days, the morning after, and when the weekly check-in is due. The lock screen only says "Rehab".</span></div>
+    ${imagingOn() ? '<div id="imagingCard"></div>' : ''}
     <details class="card"><summary>Programme log (${(p.notes || []).length})</summary><div class="notes">${[...(p.notes || [])].reverse().map(n => `<div class="note-row"><small>${fmtDate(n.at)}</small><span class="small">${esc(n.text)}</span></div>`).join('') || '<span class="muted small">Nothing logged yet.</span>'}</div></details>
     <details class="card"><summary>About ${esc(c.name.toLowerCase())}</summary><p class="small" style="margin:10px 0 0">${esc(c.about)}</p>
       <p class="muted small">Pain rule: up to ${limitOf(p)}/10 during exercise is OK if it settles by the next morning.</p></details>
@@ -5199,6 +5206,7 @@ function renderRehabDashboard() {
     <div class="btn-row">${p.phase > 0 ? '<button class="ghost" type="button" id="prevPhase">Step back a phase</button>' : ''}<button class="ghost" type="button" id="endPlan">End programme</button></div>
     <p class="muted small" style="margin:0">Shred supports rehab exercise. It doesn't diagnose or treat, and no clinician reviews your answers unless one uses clinician mode with you. If symptoms get worse, or a warning sign appears, stop and get checked.</p>`;
   if (c.classSessions || c.flareVersion || c.walkingPlan) progMod().then(m => m.fillProgrammeCards(c, p));
+  if (imagingOn()) IMG.mountImagingCard($('#imagingCard'), { S, persist, toast, fmtDate, area: c.area, condId: c.id, rerender: renderRehab });
   $('#checkinRehab').onclick = openCheckin;
   $('#sessionStop') && ($('#sessionStop').onclick = openSessionStop);
   $('#dischargeBtn') && ($('#dischargeBtn').onclick = openDischarge);
