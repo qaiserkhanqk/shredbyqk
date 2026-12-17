@@ -1,11 +1,12 @@
 // Beating-heart drawing (prototype) in a real browser with a fake fingertip camera. Not part of npm test (needs a
 // generated video, like tests/camera-pulse.cjs). Usage:
 //   python3 tools/make-pulse-video.py /tmp/p72.y4m 72 30 40 30 && node tests/heart-ui.cjs /tmp/p72.y4m [SCREENSHOT.png]
-// Checks: flag OFF → no heart; flag ON → heart shown with its label and it actually changes size between frames.
+// Checks: flag OFF → no heart; flag ON → the 3D BodyParts3D heart (js/heart3d.js) is shown with its label and credit,
+// and its picture changes between frames as it beats.
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
 const { signUp } = require('./lib/signup.cjs');
 const ROOT = path.resolve(__dirname, '..'), VID = process.argv[2], SHOT = process.argv[3];
-const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json' };
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json', '.glb': 'model/gltf-binary' };
 let fails = 0; const check = (n, ok, d = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${d ? '  — ' + d : ''}`); if (!ok) fails++; };
 async function run(b, flagOn) {
   const ctx = await b.newContext({ viewport: { width: 428, height: 926 }, serviceWorkers: 'block' });
@@ -17,19 +18,19 @@ async function run(b, flagOn) {
   await signUp(p, { goal: 'lose', name: 'T' });
   await p.click('.tabs [data-tab=health]'); await p.click('#health [data-hub=longevity]'); await p.click('#longevity [data-go=vitals]');
   await p.click('#vHr'); await p.waitForSelector('#mRing:not([hidden])', { timeout: 30000 }); await p.waitForTimeout(9000);
-  const sizes = [];
-  for (let i = 0; i < 12; i++) { sizes.push(await p.evaluate(() => { const g = document.querySelector('#mHeart .hb-heart'); return g ? Math.round(g.getBoundingClientRect().width * 10) / 10 : null; })); await p.waitForTimeout(70); }
-  const st = await p.evaluate(() => ({ hidden: document.querySelector('#mHeart')?.hidden, label: document.querySelector('#mHeart .hb-label')?.textContent || '' }));
+  const sizes = []; const cv = await p.$('#mHeart canvas.hb-3d');
+  for (let i = 0; i < 12; i++) { sizes.push(cv ? require('crypto').createHash('md5').update(await cv.screenshot()).digest('hex').slice(0, 8) : null); await p.waitForTimeout(70); }
+  const st = await p.evaluate(() => ({ hidden: document.querySelector('#mHeart')?.hidden, label: document.querySelector('#mHeart .hb-label')?.textContent || '', credit: document.querySelector('#mHeart .hb-credit')?.textContent || '' }));
   if (flagOn && SHOT) await p.screenshot({ path: SHOT });
   await ctx.close(); return { ...st, sizes, errs };
 }
 (async () => {
-  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${VID}`] });
+  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${VID}`, '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const off = await run(b, false);
   check('flag off: no heart drawn', off.hidden === true && off.sizes.every(s => s === null));
   const on = await run(b, true);
-  check('flag on: heart shown with its label', on.hidden === false && /not an image of your heart/.test(on.label), on.label);
-  check('flag on: heart contracts (size changes between frames)', new Set(on.sizes).size > 1, on.sizes.join(','));
+  check('flag on: 3D heart shown with its label and credit', on.hidden === false && /not an image of your heart/.test(on.label) && /BodyParts3D/.test(on.credit), on.label);
+  check('flag on: heart moves (picture changes between frames)', new Set(on.sizes).size > 1, on.sizes.join(','));
   check('no page errors', !off.errs.length && !on.errs.length, [...off.errs, ...on.errs].join(' | '));
   await b.close(); console.log(fails ? `${fails} FAILED` : 'ALL PASS'); process.exit(fails ? 1 : 0);
 })();

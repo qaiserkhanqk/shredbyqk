@@ -2743,3 +2743,5 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 /* Urdu: Nastaliq labels need their own line height and room above the value; two bars per row. */
 .ur .macro-line { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr)); }
 .ur .vt-row { row-gap: .3rem; }
+.hb-3d { display: block; width: 150px; height: 150px; }
+.hb-credit { margin: 2px 0 0; font-size: .62rem; opacity: .7; }

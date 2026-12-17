@@ -2,7 +2,8 @@
 // Everything stays on the phone. Maths lives in hr.js (unit tested); this file is the camera, timing and screens.
 import { col } from './theme.js';
 import { readProtoFlags } from './proto-flags.js';
-import { createBeatFinder, mountHeart } from './heartbeat.js';
+import { createBeatFinder } from './heartbeat.js';
+import { mountHeart3D } from './heart3d.js';
 import { fingerOn, fingerCheck, placementScore, FINGER_SPOT, fingerSpot, torchSaturated, ppgHeartRate, ppgHrv, ppgBest, signalQuality, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, nextDelay, PVT } from './hr.js';
 
 const $ = s => document.querySelector(s);
@@ -94,7 +95,8 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     setProg(0); ov.hidden = false;
     // The placement guide shows until the fingertip is found, and again if it comes off; the ring shows while measuring.
     // Beating-heart drawing (prototype, OFF unless the heartIllustration flag is on): one contraction per pulse beat the
-    // live beat finder confirms. It only draws; the saved numbers still come from js/hr.js. See js/heartbeat.js.
+    // live beat finder confirms. It only draws; the saved numbers still come from js/hr.js.
+    // The heart is the BodyParts3D anatomical model (js/heart3d.js), or the flat drawing in js/heartbeat.js without WebGL.
     const heartOn = !!readProtoFlags().heartIllustration; let heart = null, finder = null, lastBeat = null;
     const guide = on => { $('#mGuide').hidden = !on; $('#mRing').hidden = on; $('#mWave').hidden = on; const h = $('#mHeart'); if (h) h.hidden = on || !heart; if (on) { finder = null; lastBeat = null; } };
     const found = on => { const f = $('#mFound'); f.textContent = on ? 'Finger detected. Keep it there and stay still.' : 'Looking for your fingertip…'; f.className = 'm-found' + (on ? ' good' : ''); fingerChip(on); if (!on) qbar(0); };
@@ -168,7 +170,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
           if (!samples.length) guide(false);
           samples.push({ t: now, r: rgb.r, g: rgb.g });
           if (heartOn) {
-            heart ||= mountHeart($('#mHeart')); finder ||= createBeatFinder();
+            heart ||= mountHeart3D($('#mHeart')); finder ||= createBeatFinder();
             const b = finder.push(now, rgb.r > 245 ? rgb.g : rgb.r);
             if (b != null) { heart.beat(lastBeat != null ? (b - lastBeat) * 1000 : 1000); lastBeat = b; }
           }
