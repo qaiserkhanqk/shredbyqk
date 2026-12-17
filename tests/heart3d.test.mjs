@@ -1,6 +1,6 @@
 // Tests for the anatomical pulse-check heart (js/heart3d.js, models/heart/heart.glb). Run: node tests/heart3d.test.mjs
 import { readFileSync } from 'node:fs';
-import { parseHeartGLB, heartFrame, cycle, deform, SHORTEN, PR_MS, HEART_ATTRIBUTION, phaseAt, beatTicks, replayAt, heartSize, framePace } from '../js/heart3d.js';
+import { parseHeartGLB, heartFrame, cycle, deform, SHORTEN, PR_MS, HEART_ATTRIBUTION, phaseAt, beatTicks, replayAt, heartSize, framePace, camPace, CAM_MAX_SLOW } from '../js/heart3d.js';
 import { PROTO_FLAGS, readProtoFlags, setProtoFlag } from '../js/proto-flags.js';
 
 let fails = 0;
@@ -72,6 +72,17 @@ ok(framePace(1).interval >= 1000 / 30 - 0.01 && framePace(1).scale === 1 && !fra
 ok(framePace(10).interval >= 80 && framePace(10).scale === 0.5 && framePace(200).interval === 1000, 'pacing: slower and half resolution as drawing gets heavy, never under 1 fps');
 ok([1, 4, 7, 9, 12, 19, 30, 59].every(l => l / framePace(l).interval <= 0.125 + 1e-9 || framePace(l).interval === 1000 / 30), 'pacing: 3D frames use at most an eighth of the drawing thread');
 ok(framePace(61).flat && !framePace(59).flat, 'pacing: a device too slow for 3D gets the flat drawing');
+// Camera guard: the camera's own frame rate steers the heart (17 Dec 2026: the 3D heart cut the browser camera to 198 frames in 30 s from 707).
+{ const run = rs => rs.reduce((st, r) => camPace(st, r), undefined);
+  ok(run([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]).slow === 1, 'camera guard: starts cautious and reaches full speed while the camera keeps up');
+  ok(run([0.8]).slow > camPace(undefined, NaN).slow && run([0.22]).slow > run([0.8]).slow, 'camera guard: a camera falling behind slows the heart, faster the worse it is');
+  ok(run([0.22, 0.3, 0.5]).slow === CAM_MAX_SLOW && (1000 / 30) * CAM_MAX_SLOW >= 999, 'camera guard: slowest is once a second');
+  ok(run([0.5, 0.5, 0.5, 0.98, 0.98, 0.98]).slow < CAM_MAX_SLOW, 'camera guard: speeds up again after three good seconds');
+  ok(run([0.5, 0.5, 0.5, 0.5, 0.5, 0.5]).slow === CAM_MAX_SLOW, 'camera guard: a camera that stays behind keeps the heart at once a second (no flat switch: it costs the camera the same)');
+  ok(run([NaN, undefined]).slow === camPace(undefined, NaN).slow, 'camera guard: no reading changes nothing'); }
+const workerSrc = readFileSync(new URL('../js/heart3d-worker.js', import.meta.url), 'utf8'), vitalsSrc = readFileSync(new URL('../js/vitals.js', import.meta.url), 'utf8');
+ok(/case 'cam':[^\n]*camPace/.test(workerSrc) && /pace\.cam\.slow/.test(workerSrc), 'camera guard: the worker obeys it');
+ok(/heart\.camera\?\.\(/.test(vitalsSrc), 'camera guard: the pulse check reports the camera rate');
 { const w = readFileSync(new URL('../js/heart3d-worker.js', import.meta.url), 'utf8'), m = readFileSync(new URL('../js/heart3d.js', import.meta.url), 'utf8');
   ok(/transferControlToOffscreen/.test(m) && /new Worker\(new URL\('\.\/heart3d-worker\.js'/.test(m) && /getContext\('webgl'/.test(w) && !/getContext\('webgl'/.test(m), 'all WebGL drawing happens in the worker, none on the main thread');
   ok(/'js\/heart3d-worker\.js'/.test(readFileSync(new URL('../sw.js', import.meta.url), 'utf8')), 'the drawing worker is in the offline shell'); }

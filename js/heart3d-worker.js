@@ -5,16 +5,16 @@
 // readings came back empty. Frames are also paced by their measured cost (framePace) so a hot phone stays cool.
 //
 // Messages in:  init {canvas, strip, url, size, dpr, reducedMotion} · beat {gap} · replay {beats} · play {on}
-//               speed {v} · scrub {f 0..1} · turn {dx, dy} · release · pause {on}
+//               speed {v} · scrub {f 0..1} · turn {dx, dy} · release · pause {on} · cam {ratio} (camera guard, see camPace)
 // Messages out: ready {ok} · tick {phase, scrub, stats} (on change, at most 8 a second; at least 1 a second) · flat
-import { parseHeartGLB, heartFrame, cycle, phaseAt, beatTicks, replayAt, framePace, SHORTEN, TISSUE, VS, FS, persp, rotY } from './heart3d.js';
+import { parseHeartGLB, heartFrame, cycle, phaseAt, beatTicks, replayAt, framePace, camPace, SHORTEN, TISSUE, VS, FS, persp, rotY } from './heart3d.js';
 
 let gl, canvas, strip, sctx, size, dpr, reducedMotion, parts, U, A, render, raf = 0, paused = false, stopped = false;
 const t0 = performance.now();
 let beatAt = -1e9, gap = 1000; const live = [];
 let rep = null; // { beats, dur, t, speed, playing, last }
 let yaw = 0.35, tilt = 0.12, holding = false, lastTouch = -1e9, sway = 1;
-const pace = { load: 0, interval: 1000 / 30, scale: 1, frames: 0, flat: false, loops: 0 };
+const pace = { load: 0, interval: 1000 / 30, scale: 1, frames: 0, flat: false, loops: 0, cam: camPace(undefined, NaN) };
 let lastDraw = -1e9, lastPost = 0, sent = { phase: null, scrub: null };
 // Frames are scheduled with a timer at the paced interval. (Worker requestAnimationFrame fired only once in headless
 // Chromium and is missing on older iOS; the worker sets its own rate anyway.)
@@ -94,7 +94,7 @@ function loop() {
   pace.load = pace.frames === 1 ? cost : pace.load * 0.7 + cost * 0.3;
   const next = framePace(pace.load);
   if (next.flat && pace.frames >= 3) { pace.flat = true; postMessage({ type: 'flat', stats: { ...pace } }); return; } // too slow for 3D
-  pace.interval = next.interval;
+  pace.interval = Math.min(1000, Math.max(next.interval, (1000 / 30) * pace.cam.slow)); // the slower of: own cost, camera guard
   if (next.scale !== pace.scale) { pace.scale = next.scale; canvas.width = canvas.height = Math.max(64, Math.round(size * dpr * next.scale)); }
   raf = nextFrame(loop, Math.max(4, pace.interval - (performance.now() - now)));
 }
@@ -104,6 +104,7 @@ self.onmessage = ({ data: m }) => {
     case 'init': init(m).catch(() => postMessage({ type: 'ready', ok: false })); break;
     case 'beat': { const now = performance.now(); if (now - beatAt < 250) break; beatAt = now; gap = m.gap; live.push(now - t0); if (live.length > 200) live.shift(); break; }
     case 'replay': { const b = m.beats.map(x => x - m.beats[0]); rep = { beats: b, dur: b[b.length - 1] + 400, t: 0, speed: 1, playing: !reducedMotion, last: performance.now() }; break; }
+    case 'cam': pace.cam = camPace(pace.cam, m.ratio); break;
     case 'play': if (rep) rep.playing = m.on; break;
     case 'speed': if (rep) rep.speed = m.v; break;
     case 'scrub': if (rep) rep.t = rep.dur * m.f; break;

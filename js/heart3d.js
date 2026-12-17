@@ -163,6 +163,25 @@ export function framePace(load) {
   return { interval: Math.min(1000, Math.max(1000 / 30, load * 8)), scale: load > 6 ? 0.5 : 1, flat: load > FLAT_AT_MS };
 }
 
+/**
+ * Camera guard [J]. The heart and the browser camera share the phone's graphics work, so drawing the heart can make
+ * the camera hand over fewer frames: in headless Chromium the page got 707 frames in 30 s with the heart off, 198 with
+ * the 3D heart drawing 30 times a second, 648 at once a second, and 635 with the flat drawing (17 Dec 2026). Timing
+ * the drawing alone can't see this, so once a second the pulse check reports `ratio` = camera frames per second now ÷
+ * the best it has managed. Below CAM_SLOW_AT the heart draws less often (`slow` x the 30 fps frame time, down to once
+ * a second); after three good seconds it speeds up again. It starts cautious (CAM_START_SLOW: about 4 frames a second)
+ * and earns speed. There is no switch to the flat drawing here: at once a second the 3D heart costs the camera about
+ * what the flat drawing does. Thresholds are judgement, checked with tests/heart-ui.cjs.
+ */
+export const CAM_SLOW_AT = 0.9, CAM_OK_AT = 0.97, CAM_MAX_SLOW = 30, CAM_START_SLOW = 8;
+export function camPace(s = { slow: CAM_START_SLOW, good: 0 }, ratio) {
+  const n = { ...s };
+  if (!(ratio >= 0)) return n;
+  if (ratio < CAM_SLOW_AT) { n.good = 0; n.slow = Math.min(CAM_MAX_SLOW, n.slow * (ratio < 0.6 ? 4 : 2)); }
+  else if (ratio >= CAM_OK_AT && ++n.good >= 3) { n.good = 0; n.slow = Math.max(1, n.slow / 1.5); }
+  return n;
+}
+
 /** CSS size of the heart [J]: as big as fits the phone width, up to `max` px. */
 export function heartSize(viewW = globalThis.innerWidth || 390, max = 280) { return Math.max(150, Math.min(max, Math.round(viewW * 0.72))); }
 
@@ -222,6 +241,8 @@ export function mountHeart3D(el, { reducedMotion = globalThis.matchMedia?.('(pre
     /** Current pacing from the worker, for tests: { interval ms, load ms, scale, frames, flat }. */
     stats: () => stats,
     beat(gapMs = 1000) { if (fallback) return fallback.beat(gapMs); send({ type: 'beat', gap: gapMs }); },
+    /** Camera guard: camera frame rate now ÷ the best it has managed (see camPace). */
+    camera(ratio) { if (!fallback) send({ type: 'cam', ratio }); },
     /** Play recorded beat times (ms, ascending, at least 2) again, with controls. */
     replay(beats) {
       if (fallback || !worker || !beats || beats.length < 2) return false;
