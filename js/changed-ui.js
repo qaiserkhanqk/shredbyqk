@@ -18,7 +18,7 @@ export const choiceMode = S => (S?.profile?.choiceMode === 'alternatives' ? 'alt
 
 export function initChanged(ctx) { X = ctx; }
 
-const safetyRow = () => `<div class="btn-row" role="group" aria-label="Safety">${BR.SAFETY.map(s => `<button type="button" class="${s.go === 'help' ? 'ghost' : 'linkbtn'}" data-chg="${s.go}">${esc(s.label)}</button>`).join('')}</div>`;
+const safetyRow = () => `<div class="btn-row" role="group" aria-label="Safety" style="flex-wrap:wrap">${BR.SAFETY.map(s => `<button type="button" class="ghost" data-chg="${s.go}">${esc(s.label)}</button>`).join('')}</div>`;
 
 function html() {
   const S = X.S, mode = choiceMode(S);

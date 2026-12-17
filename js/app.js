@@ -5928,10 +5928,13 @@ function todaySession(d) {
   return { id: todaySessionId(d), date: todayKey(), kind: 'gym', minutes, items };
 }
 let pcOpen = null;
+// The offer is bound to the account that opened it and to the plan as it was (programme position + weekly plan revision,
+// js/opportunity.js), not the fixed owner 'me' (17 Dec 2026, brief §4): another account or any plan edit makes it stale.
+const pcRev = () => `${(S.program?.block || 0) * 1000 + (S.program?.log || []).length}.${OPP.planRev(S)}`;
 function openTodayChange(d) {
   const sess = todaySession(d), free = [1, 2, 3].map(i => dayKey(Date.now() + i * 864e5)).filter(k => !(S.plan?.days || []).includes(new Date(k + 'T12:00:00').getDay()));
-  pcOpen = PC.propose({ session: sess, planRev: S.program?.block * 1000 + (S.program?.log || []).length, signals: [{ level: 'choice', source: 'person' }], freeDates: free, now: Date.now() });
-  if (!pcOpen) return;
+  pcOpen = PC.propose({ session: sess, planRev: pcRev(), signals: [{ level: 'choice', source: 'person' }], freeDates: free, now: Date.now() });
+  if (!pcOpen) return; pcOpen.account = BRK.accountOf(S);
   const a = pcOpen.after.adjust, names = it => esc(LIB[it.id]?.name || it.id);
   const diff = a ? `<p class="small" style="margin:0"><b>Now:</b> about ${sess.minutes} min · ${sess.items.length} exercises</p><p class="small" style="margin:0"><b>Shorter:</b> about ${a.minutes} min · ${a.items.map(it => `${names(it)} ${it.sets}×`).join(', ')}</p>` : '';
   const LBL = { keep: 'Keep it as planned', adjust: 'Shorter session', move: `Move to ${pcOpen.after.move ? new Date(pcOpen.after.move + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long' }) : ''}`, rest: 'Rest today' };
@@ -5940,7 +5943,7 @@ function openTodayChange(d) {
   $('#rsheetBody').onclick = e => {
     const b = e.target.closest('[data-pc]'); if (!b || !pcOpen) return;
     const live = !!(S.live || S.session?.live);
-    const r = PC.apply(S.planChange || {}, pcOpen, b.dataset.pc, { planRev: S.program?.block * 1000 + (S.program?.log || []).length, owner: 'me', proposalOwner: 'me', now: Date.now(), started: live });
+    const r = PC.apply(S.planChange || {}, pcOpen, b.dataset.pc, { planRev: pcRev(), owner: BRK.accountOf(S), proposalOwner: pcOpen.account, now: Date.now(), started: live });
     if (!r.ok) { toast(r.reason === 'started' ? 'A workout is in progress; it was not changed.' : 'This offer is out of date. Open it again.'); closeSheet(); return; }
     S.planChange = r.state; if (r.change?.choice === 'move') S.planChange.moved = { from: todayKey(), to: r.change.after.date };
     rawMemo.key = null; persist(); closeSheet(); renderToday(); pcOpen = null;
