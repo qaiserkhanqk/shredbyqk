@@ -284,11 +284,13 @@ OP.initOwnerPreview({ toast: m => toast(m) }); // owner preview banner and Setti
   } }
 S.gaits ||= [];
 let persistAsked = false, wiping = false, trainSyncT = 0;
+let saveWarned = false;
 const persist = () => {
   if (wiping) return; // "Delete all my data" is running: nothing may be written back
   delete S.privateVisit; // the handoff's draft note (v241): the ferritin flow is js/connections.js
   try { if (S.plan?.days) OPP.trackPlan(S); } catch (e) { console.warn('plan rev', e); } // every writer of plan.days/minutes gets a revision (17 Dec 2026)
-  store.save(S);
+  // Storage full or blocked: say so once a session, so nobody believes a change was kept when it was not.
+  if (!store.save(S) && !saveWarned) { saveWarned = true; try { toast('Couldn\'t save on this phone: storage may be full. Free some space, then try again.'); } catch {} }
   clearTimeout(trainSyncT); trainSyncT = setTimeout(() => syncTrainReminders(), 400); // plan, time or a session may have changed
   queueFoodSync(); // meals to Apple Health, when the person turned that on (js/healthsync.js); nothing otherwise
   // Ask once for storage the browser won't clear on its own (Safari can wipe site data after 7 days unused).
@@ -4816,7 +4818,8 @@ $('#restoreFile').onchange = async e => {
   try {
     const data = JSON.parse(await f.text());
     if (!data || typeof data !== 'object' || !Array.isArray(data.sessions)) throw new Error('not a Shred backup');
-    store.save(data); toast('Restored. Reloading…'); setTimeout(() => location.reload(), 800);
+    if (!store.save(data)) { toast('Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.'); return; }
+    toast('Restored. Reloading…'); setTimeout(() => location.reload(), 800);
   } catch { toast('That file isn\'t a Shred backup.'); }
 };
 $('#sendWeek').onclick = async () => {
