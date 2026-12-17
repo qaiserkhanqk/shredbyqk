@@ -57,11 +57,12 @@ export function card(choice, ctx = {}) {
   const said = choice.mins ? `you said you have ${choice.mins} minutes` : '';
   if (choice.intent === 'quiet') {
     const m = Math.min(choice.mins || 5, 10);
-    return { eyebrow: 'Today', line: `A quiet break: ${m} minutes of slow breathing.`, why: `Because you asked for a quiet break${said ? ` and ${said}` : ''}.`, start: 'calm', change: false, undo: !!choice.prev, ask: false };
+    // minutes: the session's own length, passed to the breathing timer (17 Dec 2026), never saved as the default.
+    return { eyebrow: 'Today', line: `A quiet break: ${m} minutes of slow breathing.`, why: `Because you asked for a quiet break${said ? ` and ${said}` : ''}.`, start: 'calm', minutes: m, change: false, undo: !!choice.prev, ask: false };
   }
   if (choice.intent === 'move') {
     const m = choice.mins || 10;
-    return { eyebrow: 'Today', line: `Easy movement: a ${m}-minute walk or stretch.`, why: `Because you asked for easy movement${said ? ` and ${said}` : ''}.`, start: 'walk', change: true, undo: !!choice.prev, ask: false };
+    return { eyebrow: 'Today', line: `Easy movement: a ${m}-minute walk or stretch.`, why: `Because you asked for easy movement${said ? ` and ${said}` : ''}.`, start: 'walk', minutes: m, change: true, undo: !!choice.prev, ask: false };
   }
   const s = ctx.session;
   // Nothing eligible fits: say so and offer what does, rather than cutting the warm-up or the main lifts to hit the number.
@@ -116,4 +117,30 @@ export function acceptTemp(S, now = Date.now()) {
   S.profile.planAcceptedAt ??= now;
   delete S.program.temp;
   return true;
+}
+
+/* ---------- Easy movement: the activity itself (owner's brief, 17 Dec 2026) ----------
+ * Before, "Easy movement" only opened the Training tab: the minutes chosen and any limitation were lost on the way.
+ * Now the chosen minutes and the person's restrictions travel to a timed walk or stretch. Step counting is optional:
+ * when the phone's sensors are declined or not there, the timer is the manual way to do it. A timer stopped before its
+ * end records nothing, so it can never earn a win. */
+const listWords = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
+/** choice: today's quick-start choice. o = { hold, limitation (area label), pain (labels), sensors: 'none'|'ask'|'granted'|'declined' }. */
+export function moveSession(choice, { hold = false, limitation = null, pain = [], sensors = 'none' } = {}) {
+  const minutes = Number.isFinite(choice?.mins) && choice.mins >= 3 && choice.mins <= 60 ? Math.round(choice.mins) : 10;
+  const limits = [...new Set([limitation, ...(pain || [])].filter(Boolean).map(x => String(x).toLowerCase()))];
+  const notes = [];
+  if (hold) notes.push('A health hold is on today, so keep it gentle: an easy walk or slow stretches.');
+  if (limits.length) notes.push(`Go easy on your ${listWords(limits)}: flat ground, short steps, a pace you can talk at. Stop if it hurts more.`);
+  const sensorLine = sensors === 'granted' ? 'Steps are counted by your phone. The timer runs as well.'
+    : sensors === 'declined' ? 'Step counting is off, so the timer counts your minutes instead.'
+    : sensors === 'ask' ? 'You can let your phone count your steps, or just use the timer.'
+    : 'The timer counts your minutes.';
+  return { minutes, seconds: minutes * 60, limits, notes, sensors, counting: sensors === 'granted' ? 'steps' : 'timer', sensorLine, title: `Easy movement: ${minutes} minutes` };
+}
+/** The record of a finished easy-movement timer, or null when it was stopped before the end (nothing is counted). */
+export function moveRecord(session, { startedAt, endedAt } = {}) {
+  if (!session || !(startedAt > 0) || !(endedAt >= startedAt)) return null;
+  if (endedAt - startedAt < session.seconds * 1000 - 1000) return null; // stopped early: no record, no win
+  return { at: startedAt, minutes: session.minutes, kind: 'easy', via: 'quickstart', counting: session.counting, ...(session.limits.length ? { limits: session.limits.slice() } : {}) };
 }

@@ -80,6 +80,18 @@ export function milestone(S, name, now = Date.now()) {
   m.milestones[name] = now; return true;
 }
 
+/* Quick start (owner's brief, 17 Dec 2026): one shared record for strength, easy movement, a quiet break and the meal
+ * shortcut, with or without a programme. The quick_start milestone once (first wins) and the first time each kind was
+ * used. Choosing is not doing: nothing here is a session, a meaningful day or a win. Local only (never uploaded). */
+export const QUICK_KINDS = Object.freeze(['strength', 'move', 'quiet', 'meal']);
+export function quickStart(S, kind, now = Date.now()) {
+  if (!QUICK_KINDS.includes(kind)) return false;
+  milestone(S, 'quick_start', now);
+  const q = (S.measure.quickStart ||= {});
+  if (q[kind] != null) return false;
+  q[kind] = now; return true;
+}
+
 /** A visible Home visit: Home on screen and the app in front. Call it once Home has been presented (presenceGate
  *  below), never from a render: background renders, opening Progress and timer refreshes are not visits. A second
  *  presentation within 5 minutes is the same visit. Returns today's visit count. */

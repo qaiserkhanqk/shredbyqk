@@ -11,6 +11,7 @@ const today = () => new Date().toDateString();
 const remember = () => ctx.S().prefs?.remember === true;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let pending = { intent: null, mins: null, scope: null, beforeWork: false };
+let moving = null; // the easy-movement timer on Home: { session, startedAt, timer }
 
 export function current() {
   const S = ctx.S(), saved = S.qkToday?.day === today() ? S.qkToday : null;
@@ -36,6 +37,8 @@ function drawStart() {
 function commit(now = Date.now()) {
   const S = ctx.S(), choice = { day: today(), intent: pending.intent, mins: pending.mins, scope: pending.scope, beforeWork: pending.beforeWork, prev: null };
   if (choice.intent === 'strength') ctx.setupStrength(); // a no-equipment session today when there is no programme yet
+  // One shared record for every quick start, programme or not (17 Dec 2026). Choosing is not a completed session.
+  if (choice.intent) ctx.quickStarted?.(choice.intent);
   S.profile ||= {}; S.profile.signedUp = true; S.profile.quickStart ||= now; S.profile.startedAt ||= now;
   store(choice);
   const ob = QS.observation(choice, remember(), now);
@@ -43,7 +46,8 @@ function commit(now = Date.now()) {
   ctx.persist(); ctx.closeWelcome(); render(); ctx.renderToday();
 }
 
-/** Called once at start-up. c = { S, persist, renderToday, closeWelcome, setupStrength, session, hold, startWorkout, startCalm, openSetup, tab, toast } */
+/** Called once at start-up. c = { S, persist, renderToday, closeWelcome, setupStrength, session, hold, startWorkout, startCalm(minutes), openSetup, tab, toast,
+ *  quickStarted(kind), restrictions() → { hold, limitation, pain }, sensors: { available(), ask() }, recordMove(record) → saved } */
 export function init(c) {
   ctx = c;
   const box = $('#qkStart'); if (!box) return;
@@ -69,6 +73,8 @@ export function init(c) {
   const card = $('#qkToday');
   if (card) card.onclick = e => {
     const S = ctx.S(), cur = current();
+    const mv = e.target.closest('[data-qk-move]');
+    if (mv) { const k = mv.dataset.qkMove; return k === 'start' ? startTimer() : k === 'steps' ? askSteps() : stopMove(); }
     const m = e.target.closest('[data-qk-min]'), u = e.target.closest('[data-qk-undo]'), a = e.target.closest('[data-qk-intent]'), act = e.target.closest('[data-qk-act]');
     if (a) { pending = { intent: a.dataset.qkIntent, mins: cur?.mins ?? pending.mins, scope: 'today', beforeWork: false }; if (pending.intent === 'strength' && !pending.mins) pending.mins = 20; return commit(); }
     if (m && cur) { const next = { ...cur, mins: +m.dataset.qkMin, prev: { intent: cur.intent, mins: cur.mins } }; store(next); ctx.persist(); render(); ctx.renderToday(); return; }
@@ -80,8 +86,8 @@ export function init(c) {
     if (act) {
       const k = act.dataset.qkAct;
       if (k === 'workout') return ctx.startWorkout();
-      if (k === 'calm') return ctx.startCalm();
-      if (k === 'walk') return ctx.walk ? ctx.walk() : ctx.tab('train'); // a usable walk entry, not the Training list
+      if (k === 'calm') return ctx.startCalm(QS.card(cur, { hold: ctx.hold() }).minutes); // the chosen length, this time only
+      if (k === 'walk') return startMove();
       if (k === 'setup') return ctx.openSetup();
       if (k === 'keep') return ctx.keepPlan?.();
     }
@@ -91,15 +97,63 @@ export function init(c) {
   drawStart(); render();
 }
 
+/* ---------- Easy movement (17 Dec 2026): the chosen minutes and the person's restrictions go to the activity ---------- */
+function startMove() {
+  const r = ctx.restrictions?.() || {};
+  const sensors = ctx.sensors?.available?.() ? 'ask' : 'none';
+  moving = { session: QS.moveSession(current(), { ...r, sensors }), startedAt: null, timer: null };
+  render();
+}
+async function askSteps() {
+  if (!moving) return;
+  let granted = false;
+  try { const a = await ctx.sensors.ask(); granted = !!a?.ok && a.granted !== false; } catch { granted = false; }
+  if (!moving) return;
+  moving.session = QS.moveSession(current(), { ...(ctx.restrictions?.() || {}), sensors: granted ? 'granted' : 'declined' });
+  render();
+}
+function startTimer() {
+  if (!moving || moving.startedAt) return;
+  moving.startedAt = Date.now();
+  moving.timer = setInterval(tickMove, 1000);
+  render();
+}
+function tickMove() {
+  if (!moving?.startedAt) return;
+  const left = moving.session.seconds - Math.floor((Date.now() - moving.startedAt) / 1000);
+  if (left > 0) { const c = $('#qkMoveClock'); if (c) c.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; return; }
+  const rec = QS.moveRecord(moving.session, { startedAt: moving.startedAt, endedAt: Date.now() });
+  clearInterval(moving.timer); moving = null;
+  const saved = rec ? ctx.recordMove?.(rec) : false;
+  ctx.toast(rec ? (saved === false ? `${rec.minutes} minutes done, but it could not be saved on this phone.` : `Done: ${rec.minutes} minutes of easy movement.`) : 'Stopped.');
+  render(); ctx.renderToday();
+}
+function stopMove() {
+  if (!moving) return;
+  const started = !!moving.startedAt; clearInterval(moving.timer); moving = null;
+  ctx.toast(started ? 'Stopped before the end, so nothing was counted.' : 'Cancelled.');
+  render();
+}
+function moveHtml() {
+  const m = moving.session, run = !!moving.startedAt, left = run ? Math.max(0, m.seconds - Math.floor((Date.now() - moving.startedAt) / 1000)) : m.seconds;
+  return `<span class="eyebrow">Easy movement</span><b>${esc(m.title)}</b>
+    ${m.notes.map(n => `<p class="small" style="margin:0">${esc(n)}</p>`).join('')}
+    <p class="small muted" style="margin:0" id="qkMoveSensors">${esc(m.sensorLine)}</p>
+    <b class="num" id="qkMoveClock" role="timer" aria-live="off">${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${run ? '<button type="button" class="ghost" data-qk-move="stop">Stop</button>'
+      : `<button type="button" class="cta" data-qk-move="start">Start the timer</button>${m.sensors === 'ask' ? '<button type="button" class="chip" data-qk-move="steps">Count my steps</button>' : ''}<button type="button" class="linkbtn" data-qk-move="cancel">Cancel</button>`}</div>`;
+}
+
 /** Home's quick-start card. Shown to people who started with the quick start, until they set up a full plan. */
 export function render() {
   const el = $('#qkToday'); if (!el || !ctx) return;
+  if (moving) { el.hidden = false; el.innerHTML = moveHtml(); return; }
   const S = ctx.S(), show = !!S.profile?.quickStart && !S.profile?.fullSetup && (ctx.leadsHome ? ctx.leadsHome() : true);
   el.hidden = !show; if (!show) return;
   const cur = current(), c = QS.card(cur, { hold: ctx.hold(), session: cur?.intent === 'strength' ? ctx.session() : null });
   const minBtns = c.change ? `<div class="chips-scroll" role="group" aria-label="Change today's time">${QS.MINUTES.map(m => `<button type="button" class="chip ${cur?.mins === m ? 'on' : ''}" data-qk-min="${m}" aria-pressed="${cur?.mins === m}">${m} min</button>`).join('')}</div>` : '';
   const ask = c.ask ? `<div class="chips-scroll" role="group" aria-label="What would you like help with today?">${Object.entries(QS.INTENTS).map(([k, v]) => `<button type="button" class="chip" data-qk-intent="${k}">${esc(v.label)}</button>`).join('')}</div>` : '';
-  const startLbl = { workout: 'Start workout', calm: 'Start the quiet break', walk: 'Open Training' }[c.start];
+  const startLbl = { workout: 'Start workout', calm: 'Start the quiet break', walk: 'Start easy movement' }[c.start];
   el.innerHTML = `<span class="eyebrow">${esc(c.eyebrow)}</span><b>${esc(c.line)}</b>
     ${c.why ? `<details class="fold"><summary>Why this?</summary><p class="small">${esc(c.why)}</p><p class="small muted">${remember() ? 'Saved on this phone. You can turn this off in the first-day card or Settings.' : 'This choice won\'t be remembered after you close the app. The minutes you picked are kept on this phone until midnight.'}</p></details>` : ''}
     ${ask}${minBtns}

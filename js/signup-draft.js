@@ -130,7 +130,10 @@ export function missingForPreview(d) {
     case 'sport': if (!p('sport')) miss.push('sport'); break;
     case 'hybrid': if (!p('activeDays')) miss.push('activeDays'); break;
     case 'rehab': if (!p('injuryArea')) miss.push('injuryArea'); break;
-    case 'wellbeing': if (!p('priority')) miss.push('priority'); break;
+    // 17 Dec 2026: the wellbeing priority is optional. The screen has always let people go on without one and the
+    // review has its own first step for that case ("pick one small step in Mind"); requiring it here made every such
+    // sign-up fail to commit and fall through to Home. The route itself is the required answer.
+    case 'wellbeing': break;
     default: miss.push('route');
   }
   return miss;
@@ -144,11 +147,28 @@ export function missingForPreview(d) {
  * workout is live (an active workout is never overwritten).
  */
 export function commit(d, preview, { owner, liveWorkout = false, now = Date.now() } = {}) {
-  if (!d || d.owner !== owner) return { ok: false, reason: 'owner' };
+  if (!d || !owner || d.owner !== owner) return { ok: false, reason: 'owner' }; // 17 Dec 2026: no owner is never a match
   if (d.accepted && d.accepted.rev === preview?.rev) return { ok: true, draft: d, accepted: d.accepted, already: true };
-  if (!preview || preview.rev !== d.rev) return { ok: false, reason: 'stale' }; // edited after the preview was built
+  // Edited after the preview was built, or the preview was made for another route (17 Dec 2026: route checked too).
+  if (!preview || preview.rev !== d.rev || (preview.route !== undefined && preview.route !== d.route)) return { ok: false, reason: 'stale' };
   if (liveWorkout) return { ok: false, reason: 'live-workout' };
-  if (missingForPreview(d).length) return { ok: false, reason: 'incomplete' };
+  const missing = missingForPreview(d);
+  if (missing.length) return { ok: false, reason: 'incomplete', missing };
   const accepted = { rev: d.rev, at: now, route: d.route, summary: preview.summary || null, programId: preview.programId || null };
   return { ok: true, draft: { ...d, accepted, stage: 'home', updatedAt: now }, accepted, already: false };
+}
+
+/**
+ * "Decide later" (17 Dec 2026): the draft is kept for this owner with the time it was put off. It is never accepted,
+ * so nothing here can make a plan; a draft that was already accepted is returned unchanged.
+ */
+export function defer(d, { now = Date.now() } = {}) {
+  if (!d || d.accepted) return d;
+  return { ...d, deferred: now, screen: d.screen || 'ob3' };
+}
+/** Where an incomplete draft goes back to: the screen of its first missing answer (17 Dec 2026). */
+export const MISSING_SCREEN = Object.freeze({ route: 'obRoute', goal: 'obGoal', sport: 'obSport', activeDays: 'obHybridQ', injuryArea: 'obInjury', priority: 'obWell' });
+export function firstMissingScreen(d) {
+  const m = missingForPreview(d)[0];
+  return m ? MISSING_SCREEN[m] || 'obRoute' : null;
 }
