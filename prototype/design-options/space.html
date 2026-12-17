@@ -42,6 +42,14 @@
   .rank.me { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 12px; padding-inline: 10px; border-top-color: transparent; } .rank .rk { width: 24px; color: var(--muted); }
   .macro { display: grid; gap: 6px; margin-top: 10px; }
   @media (max-width: 340px) { .slot { width: 210px; margin-left: -105px; } .full3d canvas { height: 360px; } .legend { font-size: .66rem; } }
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .wd { display: grid; justify-items: center; gap: 2px; padding: 8px 0; border-radius: 12px; background: color-mix(in srgb, var(--surface2) 80%, transparent); }
+  .wd.today { outline: 1.5px solid var(--accent); } .wd.done b { color: var(--good); }
+  .day { min-height: 170px; } .day.today { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); } .day.done .tag { color: var(--good); }
+  .tag { font-size: .68rem; padding: 3px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--text2); letter-spacing: .06em; }
+  .slot [data-m] { cursor: pointer; }
+  .full3d .zoom { top: 10px; bottom: auto; }
+  :root { --split2: #8FA5E0; }
 </style>
 </head>
 <body>
@@ -54,14 +62,17 @@
     <div class="dotsrow" id="cdots"></div>
     <div class="card scene"><div class="row between"><p class="eyebrow">Your weeks in 3D</p><span class="when" id="when">This week</span></div>
       <canvas class="stage" id="week3d" aria-label="Seven 3D pillars, one per day. Drag to walk round, tap a day."></canvas><p class="fallback muted small">3D needs a newer phone.</p>
-      <div class="scrub"><input type="range" id="scrub" min="1" max="12" value="12" aria-label="Move through the 12 weeks of your programme"><div class="row between tiny muted"><span>Week 1</span><span id="dayline">Drag the dial through time · tap a pillar</span><span>Now</span></div></div>
+      <div class="scrub"><input type="range" id="scrub" min="1" max="12" value="12" aria-label="Move through the 12 weeks of your programme"><div class="row between tiny muted"><span>Week 1</span><span id="dayline">Drag the dial · tap a pillar</span><span>Now</span></div></div>
       <p class="muted tiny" style="margin-top:6px">Sample history for this prototype.</p></div>
   </section>
 
   <section class="screen" id="train">
-    <div><p class="eyebrow">Gains Engine · month 3 · week 3</p><h1 style="margin-top:6px">Day C</h1></div>
+    <div><p class="eyebrow">Gains Engine · month 3 · week 3</p><h1 style="margin-top:6px" id="dayTitle">Wed · Day C</h1><p class="muted small" style="margin-top:4px">Swipe the cards or tap a day to see the week.</p></div>
+    <div id="week"></div>
+    <div id="deck"></div>
+    <p class="eyebrow" style="margin-top:4px">Today's session · Day C</p>
     <div class="full3d"><canvas class="stage" id="skel" aria-label="Large 3D skeleton. Drag to walk round it, tap for one squat."></canvas><p class="fallback muted small" style="padding:16px">3D needs a newer phone.</p>
-      <div class="lbl"><span class="eyebrow">Drag to walk round · tap for a rep</span><span class="when" id="exname">Back squat</span></div></div>
+      <div class="lbl"><span class="eyebrow">Drag to walk round · pinch to zoom · tap for a rep</span><span class="when" id="exname">Back squat</span></div></div>
     <div class="stack" id="stack" aria-label="Exercise cards. Tap the front card's title to send it to the back."></div>
     <p class="attrib" id="attrib"></p>
   </section>
@@ -90,20 +101,20 @@
 <script type="module">
 import { PALETTES } from './palettes.js';
 import { C } from './content.js';
-import { $, $$, applyPalette, initMotionSwitch, initNav, initTilt, TABS, toast, reduced, Spring, animate, esc } from './ui.js';
+import { $, $$, applyPalette, initMotionSwitch, initNav, initTilt, TABS, toast, reduced, Spring, animate, esc, openSheet, pullToRefresh, wireExpand, haptic } from './ui.js';
 import * as P from './parts.js';
 import { weekHero, skeletonHero, rgb } from './heroes.js';
 import { ATTRIBUTION } from './engine.js';
 const pal = PALETTES.space; applyPalette(pal);
 $('#tabs').outerHTML = TABS; initMotionSwitch($('#motion'));
-$('#meals').innerHTML = P.meals(); $('#ranks').innerHTML = P.boardRows(); $('#earn').innerHTML = P.earnMore();
+$('#meals').innerHTML = P.meals(); $('#week').innerHTML = P.weekStrip(); $('#deck').innerHTML = P.dayDeck(); $('#ranks').innerHTML = P.boardRows(); $('#earn').innerHTML = P.earnMore();
 $('#attrib').textContent = ATTRIBUTION;
 
 /* ---- carousel of cards on a cylinder ---- */
 const SLOTS = [
   `<p class="eyebrow">Today · Gains Engine</p><h2 style="margin-top:8px">Day C</h2><p class="muted small">Squat · bench · hinge · 52 min</p><button type="button" class="btn main" style="margin-top:auto" data-go="train">Start</button>`,
-  `<p class="eyebrow">Your progress · 7 days</p><p class="muted small" style="margin-top:6px">3 of 4 areas</p><span class="big">75</span>`,
-  `<p class="eyebrow">Readiness</p><p class="muted small" style="margin-top:6px">Sleep and HRV close to normal</p><span class="big">72</span>`,
+  `<p class="eyebrow">Your progress · 7 days</p><p class="muted small" style="margin-top:6px">3 of 4 areas</p><span class="big">75</span><button type="button" class="btn ghost" style="margin-top:10px;min-height:40px" data-m="progress">Trend ›</button>`,
+  `<p class="eyebrow">Readiness</p><p class="muted small" style="margin-top:6px">Sleep and HRV close to normal</p><span class="big">72</span><button type="button" class="btn ghost" style="margin-top:10px;min-height:40px" data-m="readiness">Trend ›</button>`,
   `<p class="eyebrow">Name of Allah · 14 of 99</p><span lang="ar" style="font:600 2.2rem/1.3 'Amiri Quran',serif;margin-top:14px">${C.allah.ar}</span><b style="margin-top:auto">${C.allah.name}</b><span class="muted small">${C.allah.meaning}</span>`,
   `<p class="eyebrow">Leaderboard</p><p class="muted small" style="margin-top:6px">4th of 7 this week</p><span class="big">64</span><button type="button" class="btn ghost" style="margin-top:10px;min-height:40px" data-go="board">Open ›</button>`,
   `<p class="eyebrow">Win today</p><p style="margin-top:10px">Your sleep was as regular as your usual nights.</p><span class="big" style="color:var(--good)">+1</span>`,
@@ -122,10 +133,13 @@ const goRing = animate(dt => { const m = rot.step(dt); paintRing(); return m; })
 { const el = $('#carousel'); let x0 = 0, base = 0, drag = false, lx = 0, vx = 0;
   el.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; drag = true; x0 = lx = e.clientX; base = rot.v; vx = 0; el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', e => { if (!drag) return; vx = e.clientX - lx; lx = e.clientX; rot.snap(base + (e.clientX - x0) * 0.4); paintRing(); });
-  const up = () => { if (!drag) return; drag = false; const target = Math.round((rot.v + (reduced() ? 0 : vx * 3)) / step) * step; rot.set(target); goRing(); };
+  const up = () => { if (!drag) return; drag = false; const target = Math.round((rot.v + (reduced() ? 0 : vx * 3)) / step) * step; if (target !== Math.round(base / step) * step) haptic('select'); rot.set(target); goRing(); };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   el.tabIndex = 0; el.addEventListener('keydown', e => { const d = { ArrowLeft: step, ArrowRight: -step }[e.key]; if (d) { rot.set(Math.round(rot.to / step) * step + d); goRing(); } });
   paintRing(); }
+
+const M = { progress: ['Progress · 7 days', '75', '/100', '3 of 4 areas on track this week.'], readiness: ['Readiness', '72', '/100', 'Sleep and HRV close to your normal. Ready to train.'] };
+$('#ring').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) openSheet(P.measureSheet(M[b.dataset.m]), { label: M[b.dataset.m][0] }); });
 
 /* ---- the week pillars + the time dial (sample history) ---- */
 const hist = w => Array.from({ length: 7 }, (_, d) => { if (w === 12 && d > 2) return 2; const s = Math.sin(w * 7.3 + d * 1.9) * 0.5 + 0.5; return Math.round(25 + s * 55 + w * 1.5); });
@@ -133,10 +147,16 @@ const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
 let week = 12;
 const live = hist(12); // weekHero reads this array; the dial rewrites it in place and the springs move the pillars
 const w3 = weekHero($('#week3d'), { days: live, color: rgb('#5D6B93'), today: rgb(pal.accent), line: rgb(pal.surface2), rim: rgb(pal.accent),
-  onDay: i => { const v = live[i]; $('#dayline').textContent = week === 12 && i > 2 ? `${DAYS[i]}: still to come` : `${DAYS[i]}: ${v}% of the plan done`; } });
+  onDay: i => { const v = live[i], future = week === 12 && i > 2; $('#dayline').textContent = future ? `${DAYS[i]}: still to come` : `${DAYS[i]}: ${v}% done`;
+    const d = C.days[i]; openSheet(`<p class="eyebrow">${DAYS[i]} · ${week === 12 ? 'this week' : 'week ' + week}</p>${future ? '' : `<p class="big num" style="font-size:2.6rem;margin-top:8px">${v}%</p>`}
+      <p class="t2 small" style="margin-top:6px">${future ? 'Still to come.' : 'Of the day\'s plan done: training, food, sleep and recovery.'}</p>
+      ${week === 12 ? `<p class="eyebrow" style="margin-top:14px">${esc(d.name)} · ${esc(d.focus)}</p><ul class="small t2" style="padding-left:18px">${d.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+      <p class="muted tiny" style="margin-top:10px">Sample history for this prototype.</p>`, { label: DAYS[i] }); } });
+// Pull down on Home: the pillars rebuild from your latest numbers.
+pullToRefresh($('#home'), () => new Promise(res => { w3?.upto(-1); setTimeout(() => { w3?.upto(6); toast('Up to date.'); res(); }, reduced() ? 50 : 450); }));
 if (!w3) document.documentElement.classList.add('no3d');
 const scrub = $('#scrub');
-scrub.addEventListener('input', () => { week = +scrub.value; scrub.style.setProperty('--v', `${(week - 1) / 11 * 100}%`); $('#when').textContent = week === 12 ? 'This week' : `Week ${week}`;
+scrub.addEventListener('input', () => { haptic('select'); week = +scrub.value; scrub.style.setProperty('--v', `${(week - 1) / 11 * 100}%`); $('#when').textContent = week === 12 ? 'This week' : `Week ${week}`;
   hist(week).forEach((v, k) => live[k] = v); w3?.upto(6); });
 
 /* ---- training: big skeleton + a 3D stack of exercise cards ---- */
@@ -149,6 +169,9 @@ paintStack();
 stack.addEventListener('click', e => { if (e.target.closest('.set')) return; const c = e.target.closest('.ex-card'); if (!c || +c.dataset.ex !== front) return;
   front = (front + 1) % 4; paintStack(); const x = C.workout.items[front]; $('#exname').textContent = x.name; skel?.highlight(x.muscles); });
 P.wireSets(stack, { onAll: i => { toast(`${C.workout.items[i].name} done. Next card.`); setTimeout(() => { front = (i + 1) % 4; paintStack(); $('#exname').textContent = C.workout.items[front].name; skel?.highlight(C.workout.items[front].muscles); }, 500); } });
+
+P.wireDays($('#week .week'), $('#days'), i => { const d = C.days[i]; $('#dayTitle').textContent = `${d.d} · ${d.name}`; haptic('select'); });
+wireExpand($('#ranks'), '.rank', row => P.rankMore(row.querySelector('b').textContent.replace(' (you)', '')));
 
 /* ---- nutrition: macros as pillars (height = % of target, capped at 150%) ---- */
 let m3, b3;
@@ -163,11 +186,11 @@ const blive = bvals(3);
 initNav({ onShow: async id => {
   if (id === 'train' && !skel) skel = await skeletonHero($('#skel'), { bone: rgb(pal.bone), tint: rgb(pal.accent), rim: rgb('#8FA5E0'), highlight: C.workout.items[0].muscles, dist: 3.25, yaw: 35 });
   if (id === 'food' && !m3) m3 = weekHero($('#macro3d'), { days: MAC.map(v => v * 0.66), colors: [pal.accent, '#8FA5E0', pal.warn, pal.good].map(rgb), color: rgb(pal.accent), today: rgb('#F3E3BE'), line: rgb(pal.surface2), rim: rgb(pal.accent), gap: 1.1, dist: 7.5, yaw: -20,
-    onDay: i => toast(`${C.food.macros[i][0]}: ${C.food.macros[i][1]} of ${C.food.macros[i][2]} ${C.food.macros[i][3]}`) });
+    onDay: i => { const [nm, v, t, u] = C.food.macros[i]; openSheet(`<p class="eyebrow">${nm}</p><p class="big num" style="font-size:2.6rem;margin-top:8px">${v}<span class="muted" style="font-size:1rem"> / ${t} ${u}</span></p>${P.macroMore(nm)}`, { label: nm }); } });
   if (id === 'board' && !b3) {
     b3 = weekHero($('#board3d'), { days: blive, colors: ppl.map(r => rgb(r[3] ? pal.accent : '#5D6B93')), color: rgb('#5D6B93'), today: rgb('#F3E3BE'), line: rgb(pal.surface2), rim: rgb(pal.accent), gap: 0.9, dist: 10, yaw: -20,
-      onDay: i => { $('#bwho').textContent = `${ppl[i][1]}${ppl[i][3] ? ' (you)' : ''} · ${blive[i]} pts`; } });
-    $('#bscrub').addEventListener('input', e => { const d = +e.target.value; bvals(d).forEach((v, k) => blive[k] = v); $('#bday').textContent = `Up to ${['Monday', 'Tuesday', 'Wednesday'][d - 1]}`; b3.upto(6); });
+      onDay: i => { $('#bwho').textContent = `${ppl[i][1]}${ppl[i][3] ? ' (you)' : ''} · ${blive[i]} pts`; haptic('select'); const row = $$('#ranks .rank')[i]; if (row && row.getAttribute('aria-expanded') !== 'true') row.click(); } });
+    $('#bscrub').addEventListener('input', e => { haptic('select'); const d = +e.target.value; bvals(d).forEach((v, k) => blive[k] = v); $('#bday').textContent = `Up to ${['Monday', 'Tuesday', 'Wednesday'][d - 1]}`; b3.upto(6); });
   }
   initTilt();
 } });

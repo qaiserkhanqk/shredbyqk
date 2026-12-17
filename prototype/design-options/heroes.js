@@ -1,24 +1,32 @@
 // The touchable 3D heroes. Each returns null when the phone has no WebGL2, so the page shows its flat fallback.
 import { makeStage, orbitCam, M, hex, torus, sphere, box, rod, rodBetween, loadSkeletonInto, squatPose } from './engine.js';
-import { orbit, reduced, Spring, animate } from './ui.js';
+import { orbit, reduced, Spring, animate, haptic } from './ui.js';
 
 const ease = t => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
 
 /* ---------- anatomical skeleton: drag to turn, tap to play one squat rep ---------- */
-export async function skeletonHero(canvas, { bone, tint, rim, highlight = [], yaw = 25, dist = 3.5, onState } = {}) {
+export async function skeletonHero(canvas, { bone, tint, rim, highlight = [], yaw = 25, dist = 3.5, onState, zoom = true } = {}) {
   if (!canvas) return null;
+  const D0 = dist; let zoomK = 1; // pinch or +/- buttons: 0.6× to 1.6× closer
   let sol = null, sk = null, depth = 0, rep = null, hl = new Set(highlight);
   const st = { yaw, pitch: 6 };
   const stage = makeStage(canvas, (t, aspect) => {
     if (rep) { const p = (t - rep) / 2400; depth = p >= 1 ? 0 : ease(p < 0.5 ? p * 2 : 2 - p * 2); if (p >= 1) { rep = null; onState?.('idle'); } }
     if (!reduced() && !rep && !drag.dragging) st.yaw += 0.08; // slow idle turn (off when motion is reduced)
     if (sk && (!sol || sol.d !== depth)) { sol = squatPose(sk.manifest, depth); sol.d = depth; }
-    const cam = orbitCam({ yaw: st.yaw, pitch: st.pitch, dist, target: [0, 0.82 - depth * 0.12, 0], aspect });
+    const cam = orbitCam({ yaw: st.yaw, pitch: st.pitch, dist: D0 / zoomK, target: [0, 0.82 - depth * 0.12 + (zoomK - 1) * 0.12, 0], aspect });
     const items = sk ? Object.entries(sk.meshes).map(([k, mesh]) => ({ mesh, model: sol.mats[k], color: hl.has(k) ? tint : bone, gloss: 0.35, emit: hl.has(k) ? 0.12 : 0 })) : [];
     return { cam, items, shadows: [{ c: [0, 0.002, 0.05], r: 0.7, k: 0.35 }] };
   }, { rim });
   if (!stage) return null;
-  const drag = orbit(canvas, { yaw, pitch: 6, onRotate: s => { st.yaw = s.yaw; st.pitch = s.pitch; stage.dirty(); }, onTap: () => api.rep() });
+  const setZoom = k => { zoomK = Math.max(0.75, Math.min(1.8, k)); stage.dirty(); };
+  const drag = orbit(canvas, { yaw, pitch: 6, onRotate: s => { st.yaw = s.yaw; st.pitch = s.pitch; stage.dirty(); }, onTap: () => api.rep(), onPinch: zoom ? r => setZoom(zoomK * r) : null });
+  if (zoom && canvas.parentElement) {
+    const z = document.createElement('div'); z.className = 'zoom';
+    z.innerHTML = '<button type="button" aria-label="Zoom out">−</button><button type="button" aria-label="Zoom in">+</button>';
+    const [out, inn] = z.children; out.onclick = () => { setZoom(zoomK / 1.25); haptic('select'); }; inn.onclick = () => { setZoom(zoomK * 1.25); haptic('select'); };
+    canvas.after(z);
+  }
   try { sk = await loadSkeletonInto(stage, 'low'); }
   catch { // the model is missing (for example in the hosted preview): show a short note instead of an empty card
     stage.destroy();
@@ -30,7 +38,8 @@ export async function skeletonHero(canvas, { bone, tint, rim, highlight = [], ya
   addEventListener('motionchange', keep); keep();
   const api = {
     stage,
-    rep() { rep = performance.now(); onState?.('rep'); stage.run(2600); },
+    rep() { rep = performance.now(); onState?.('rep'); haptic('light'); stage.run(2600); },
+    zoom: setZoom,
     highlight(list) { hl = new Set(list); stage.dirty(); },
   };
   return api;
@@ -59,22 +68,27 @@ export function ringHero(canvas, { score = 75, track, fill, rim, knob = true, th
   return { stage, set(v) { score = v; fillS.set(v); go(); } };
 }
 
-/* ---------- DNA-style helix: 7 rungs are 7 longevity measures; tap the canvas to step through them ---------- */
-export function helixHero(canvas, { a, b, rung, glow, rim, count = 14, onPick } = {}) {
-  let ms, mr, pick = 0, spin = 0;
-  const st = { yaw: 0, pitch: 8 };
+/* ---------- DNA-style helix: 7 steps are 7 of your measures (not genetic data).
+   Drag or flick to turn it: it snaps so one step faces you. Tap a step to open it. Pull-to-refresh replays the build. ---------- */
+export function helixHero(canvas, { a, b, rung, glow, rim, count = 14, onPick, onOpen } = {}) {
+  let ms, mr, pick = 0;
+  const K = Math.floor(count / 2), TW = 0.55; // rung i sits at angle i*TW; step k = rungs 2k and 2k+1
+  const yawFor = k => -(2 * k + 0.5) * TW * 180 / Math.PI; // degrees that turn step k to face the viewer
+  const yawS = new Spring(yawFor(0), { k: 60, c: 13 }), grow = new Spring(1, { k: 40, c: 11 }), pitchS = new Spring(8, { k: 80, c: 14 });
+  const R = 0.62, H = 2.9, yOf = i => -H / 2 + H * i / (count - 1);
   const stage = makeStage(canvas, (t, aspect) => {
-    if (!reduced() && !drag.dragging) st.yaw += 0.12;
-    const cam = orbitCam({ yaw: 0, pitch: st.pitch, dist: 6.4, aspect, fov: 30, target: [0, 0, 0] });
-    const items = [], R = 0.62, H = 2.9;
+    const cam = orbitCam({ yaw: 0, pitch: pitchS.v, dist: 6.4, aspect, fov: 30, target: [0, 0, 0] });
+    const items = [], yw = yawS.v * Math.PI / 180;
     for (let i = 0; i < count; i++) {
-      const y = -H / 2 + H * i / (count - 1), ang = i * 0.55 + st.yaw * Math.PI / 180;
-      const p1 = [Math.cos(ang) * R, y, Math.sin(ang) * R], p2 = [-p1[0], y, -p1[2]];
-      const on = Math.floor(i / 2) === pick;
-      items.push({ mesh: ms, model: M.chain(M.T(...p1), M.S(on ? 0.11 : 0.085)), color: on ? glow : a, gloss: 0.8, emit: on ? 0.25 : 0 });
-      items.push({ mesh: ms, model: M.chain(M.T(...p2), M.S(on ? 0.11 : 0.085)), color: on ? glow : b, gloss: 0.8, emit: on ? 0.25 : 0 });
-      items.push({ mesh: mr, model: rodBetween(p1, p2, on ? 0.03 : 0.018), color: on ? glow : rung, gloss: 0.4, alpha: on ? 1 : 0.55, emit: on ? 0.2 : 0 });
-      if (i < count - 1) { const y2 = -H / 2 + H * (i + 1) / (count - 1), an2 = (i + 1) * 0.55 + st.yaw * Math.PI / 180;
+      const g = Math.max(0, Math.min(1, grow.v * count * 1.15 - i * 0.9)); // steps build up from the bottom on refresh
+      if (g <= 0) continue;
+      const y = yOf(i), ang = i * TW + yw, on = Math.floor(i / 2) === pick;
+      const p1 = [Math.cos(ang) * R * g, y, Math.sin(ang) * R * g], p2 = [-p1[0], y, -p1[2]];
+      const sz = (on ? 0.115 : 0.085) * g;
+      items.push({ mesh: ms, model: M.chain(M.T(...p1), M.S(sz)), color: on ? glow : a, gloss: 0.8, emit: on ? 0.25 : 0 });
+      items.push({ mesh: ms, model: M.chain(M.T(...p2), M.S(sz)), color: on ? glow : b, gloss: 0.8, emit: on ? 0.25 : 0 });
+      items.push({ mesh: mr, model: rodBetween(p1, p2, on ? 0.032 : 0.018), color: on ? glow : rung, gloss: 0.4, alpha: on ? 1 : 0.5, emit: on ? 0.2 : 0 });
+      if (i < count - 1 && g >= 1) { const y2 = yOf(i + 1), an2 = (i + 1) * TW + yw;
         items.push({ mesh: mr, model: rodBetween(p1, [Math.cos(an2) * R, y2, Math.sin(an2) * R], 0.03), color: a, gloss: 0.6 });
         items.push({ mesh: mr, model: rodBetween(p2, [-Math.cos(an2) * R, y2, -Math.sin(an2) * R], 0.03), color: b, gloss: 0.6 }); }
     }
@@ -82,10 +96,41 @@ export function helixHero(canvas, { a, b, rung, glow, rim, count = 14, onPick } 
   }, { rim });
   if (!stage) return null;
   ms = stage.mesh(sphere(1, 20, 14)); mr = stage.mesh(rod(12));
-  const drag = orbit(canvas, { onRotate: s => { st.yaw = s.yaw; st.pitch = Math.max(-20, Math.min(30, s.pitch)); stage.dirty(); }, onTap: () => api.pick((pick + 1) % Math.floor(count / 2)) });
-  const keep = () => { if (!reduced()) stage.run(1e9); else stage.dirty(); };
-  addEventListener('motionchange', keep); keep();
-  const api = { stage, pick(i) { pick = i; onPick?.(i); stage.dirty(); } };
+  const go = animate(dt => { const m = [yawS.step(dt), grow.step(dt), pitchS.step(dt)].some(Boolean); stage.dirty(); return m; });
+  // nearest snap to a yaw (degrees), over all steps and whole half-turns
+  const snapTo = target => { let best = null;
+    for (let k = 0; k < K; k++) { const base = yawFor(k), n = Math.round((target - base) / 180); const y = base + n * 180; if (!best || Math.abs(y - target) < Math.abs(best.y - target)) best = { y, k }; }
+    return best; };
+  const select = (k, { open = false, y = null } = {}) => {
+    const changed = k !== pick; pick = k; onPick?.(k);
+    const base = yawFor(k); yawS.set(y ?? base + Math.round((yawS.v - base) / 180) * 180); go();
+    if (changed) haptic('select'); if (open) onOpen?.(k);
+  };
+  let lastYaw = 0, lastT = 0, vel = 0;
+  orbit(canvas, {
+    onRotate: s => { // the shared drag gives total yaw; turn the helix by the change
+      const now = performance.now(), dy = s.yaw - lastYaw; lastYaw = s.yaw;
+      if (now - lastT < 120) vel = vel * 0.6 + (dy / Math.max(1, now - lastT)) * 0.4 * 16; else vel = 0; lastT = now;
+      yawS.snap(yawS.v + dy); pitchS.set(Math.max(-15, Math.min(25, s.pitch))); stage.dirty();
+      const k = snapTo(yawS.v).k; if (k !== pick) { pick = k; onPick?.(k); haptic('select'); }
+    },
+    onRelease: () => { const proj = yawS.v + (reduced() ? 0 : vel * 9); const s = snapTo(proj); pick = s.k; onPick?.(s.k); yawS.set(s.y); pitchS.set(8); vel = 0; go(); haptic('light'); },
+    onTap: e => { // tap a step: its height on screen picks it
+      const r = canvas.getBoundingClientRect(), f = e?.clientY ? (e.clientY - r.top) / r.height : 0.5;
+      const half = 6.4 * Math.tan(15 * Math.PI / 180), wy = (0.5 - f) * 2 * half; // world height under the finger
+      const i = Math.max(0, Math.min(count - 1, Math.round((wy + H / 2) / H * (count - 1))));
+      const k = e?.clientY ? Math.min(K - 1, Math.floor(i / 2)) : pick;
+      select(k, { open: true });
+    },
+  });
+  canvas.addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { select((pick + (e.key === 'ArrowUp' ? 1 : K - 1)) % K); e.preventDefault(); } });
+  addEventListener('motionchange', () => stage.dirty());
+  stage.dirty();
+  const api = {
+    stage,
+    pick: (k, open) => select(k, { open }),
+    rebuild: () => new Promise(res => { grow.snap(0); grow.set(1); go(); setTimeout(res, reduced() ? 50 : 1100); }),
+  };
   return api;
 }
 

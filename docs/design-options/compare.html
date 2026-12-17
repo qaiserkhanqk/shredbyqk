@@ -17,10 +17,12 @@ a{color:inherit}
 header{padding:40px 0 28px}
 h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;margin:0 0 14px;letter-spacing:-.02em}
 .lead{max-width:68ch;color:var(--soft);margin:0 0 22px}
-.pick{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;border:1px solid var(--rule);border-radius:18px;padding:22px;margin-bottom:26px}
-.pick h2{margin:0 0 8px;font-size:24px;line-height:1.15}
-.pick ul{margin:8px 0 0;padding-left:20px}.pick li{margin:4px 0}
-.pick img{width:100%;max-width:260px;border-radius:22px;display:block;margin:0 auto}
+.duo h2{margin:0 0 8px;font-size:clamp(24px,3vw,30px);line-height:1.15}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:26px}
+.col{background:var(--b);color:var(--t);border-radius:20px;padding:20px}
+.col h3{margin:0 0 6px;font-size:22px}
+.col ul{margin:8px 0 14px;padding-left:20px;color:var(--t2)}.col li{margin:5px 0}
+.col .shots figure{width:170px}
 .jump{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}
 .jump a{flex:none;padding:10px 14px;border:1px solid var(--rule);border-radius:99px;text-decoration:none;font-weight:600;font-size:15px}
 section.dir{padding:44px 0 40px;background:var(--b);color:var(--t)}
@@ -44,7 +46,7 @@ section.dir{padding:44px 0 40px;background:var(--b);color:var(--t)}
 .notes h2{font-size:28px;line-height:1.1;margin:0 0 12px}
 .notes ul{max-width:80ch;padding-left:20px}.notes li{margin:8px 0}
 .small{font-size:14px;color:var(--soft)}
-@media(max-width:760px){.pick{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:minmax(0,1fr)}.dir .head{grid-template-columns:minmax(0,1fr)}.shots figure{width:180px}}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:minmax(0,1fr)}.dir .head{grid-template-columns:minmax(0,1fr)}.shots figure{width:180px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
@@ -52,21 +54,11 @@ section.dir{padding:44px 0 40px;background:var(--b);color:var(--t)}
 <header class="wrap">
   <h1>Five ways Shred could look</h1>
   <p class="lead">Five different apps, not five colour schemes: one scientific, one calm, one colourful and playful, one fully 3D, and one plain and quick. Each shows the same four screens with the app's real content (Home, today's workout, Nutrition and the Consistency board) and each has a working version to tap through on your phone.</p>
-  <div class="pick">
-    <div>
-      <h2>Recommendation: 4 · Fully 3D, with the plain lists from 5 · Clean</h2>
-      <p>It is the closest to what you asked for: everything you can move is 3D, and it still reads cleanly.</p>
-      <ul>
-        <li>The 3D skeleton sits at the centre, which suits form checks and rehab, the parts of Shred no other app has.</li>
-        <li>The time dial is the "4D" part: drag through your weeks and watch the pillars change.</li>
-        <li>Dark ink with brass looks premium and passes the contrast rules for text (5.3 to 1 or better).</li>
-        <li>Lists such as meals and the leaderboard stay flat and quick, as in Clean, so logging food never waits for 3D.</li>
-        <li>It is the heaviest on the battery, so it needs the low-power fallback (plain cards, no 3D) on older phones, which is already planned.</li>
-      </ul>
-      <p class="small">If you would rather have the fastest, most medical-looking app, pick 5 · Clean instead.</p>
-    </div>
-    <img src="screens/space-train.jpg" alt="The Fully 3D design: today's workout with a large 3D skeleton you can turn and tap" loading="lazy">
-  </div>
+  <section class="duo" aria-label="Your two picks">
+    <h2>Your picks, side by side: 1 · Science and 4 · Fully 3D</h2>
+    <p class="lead" style="margin-bottom:18px">Both are now much more interactive, and stay calm. Open each on your phone and try: flick the 3D, tap a number, swipe the days, pinch the skeleton, pull Home down to refresh.</p>
+    <div class="cols"></div>
+  </section>
   <nav class="jump" aria-label="Designs"></nav>
 </header>
 <main id="dirs"></main>
@@ -77,7 +69,8 @@ section.dir{padding:44px 0 40px;background:var(--b);color:var(--t)}
     <li>On your iPhone, open a design with its button and try it: drag the 3D things, tap the skeleton, press the set buttons. "Motion: full" at the top switches to a calm version with no movement.</li>
     <li>The 3D uses the app's own skeleton code and model, so nothing new has to be downloaded or paid for. This online copy leaves the skeleton model out (it is a large file), so its card shows a short note; the screenshots above show it, and it appears when the prototypes run from the project.</li>
     <li>The double helix in design 1 is a picture of your own app numbers. It is not genetic data, and the screen says so.</li>
-    <li>Nothing in the real app has changed. Once you pick one, it goes in behind a switch, with a plain version for weaker phones.</li>
+    <li>Nothing in the real app has changed. Once you give the go-ahead, the chosen look goes in behind a switch, with a plain version for weaker phones.</li>
+    <li>Every movement has a calm version: switch "Motion" at the top of a prototype, or turn on Reduce Motion on the phone. Clicks you can feel work in the app and on Android; iPhone Safari has none.</li>
   </ul>
   <p class="small">Skeleton: BodyParts3D, © The Database Center for Life Science, CC BY 4.0.</p>
 </div>
@@ -111,6 +104,12 @@ const D = [
   touch:'Tiles that tilt slightly under your finger, set circles to tick, quick water buttons.'}
 ];
 const S = [['home','Home'],['train',"Today's workout"],['food','Nutrition'],['board','Consistency board']];
+const PICKS = [
+ {id:'science', n:'1 · Science and longevity', what:['Flick the helix: it turns and settles on one measure, with a soft click on phones that support it.','Tap a step, or the Readiness and Progress cards, to open the number with its trend.','Pull Home down: the helix rebuilds from your latest numbers.','Swipe between days on Training; pinch or use + and − on the skeleton (also on Home).','Tap a macro to see what is left and which meal it came from; tap a person on the board to see their week.'],
+  shots:[['sheet','A number opened, with its trend'],['train','Swipe through the week'],['food-open','A macro opened']]},
+ {id:'space', n:'4 · Fully 3D', what:['Spin Home as a ring of cards; Progress and Readiness open with their trend.','Tap a pillar to open that day, scrub the dial through 12 weeks, pull down to rebuild.','Swipe between days on Training, above a large skeleton you can turn and pinch.','Tap a food pillar to see what is left and where it came from.','Tap a person\'s pillar or row to see their week.'],
+  shots:[['sheet','A food pillar opened'],['train','Swipe through the week'],['board-open','A person opened']]},
+];
 document.getElementById('dirs').innerHTML = D.map(d => `
 <section class="dir" id="${d.id}" style="--b:${d.b};--t:${d.t};--t2:${d.t2};--a:${d.a};--oa:${d.oa}">
  <div class="wrap">
@@ -125,6 +124,12 @@ document.getElementById('dirs').innerHTML = D.map(d => `
   <div class="nav"><button type="button" data-d="-1" aria-label="Previous screen">‹</button><button type="button" data-d="1" aria-label="Next screen">›</button></div>
  </div>
 </section>`).join('');
+document.querySelector('.cols').innerHTML = PICKS.map(k => { const d = D.find(x => x.id === k.id); return `
+<article class="col" style="--b:${d.b};--t:${d.t};--t2:${d.t2};--a:${d.a};--oa:${d.oa}">
+ <h3>${k.n}</h3><ul>${k.what.map(w => `<li>${w}</li>`).join('')}</ul>
+ <a class="open" href="prototype/design-options/${k.id}.html">Open the working prototype</a>
+ <div class="shots" style="margin-top:16px" tabindex="0" aria-label="${k.n}: new interactions">${k.shots.map(([f, l]) => `<figure><img src="screens/${k.id}-${f}.jpg" alt="${k.n}: ${l}" loading="lazy" width="390" height="844"><figcaption>${l}</figcaption></figure>`).join('')}</div>
+</article>`; }).join('');
 document.querySelector('.jump').innerHTML = D.map(d => `<a href="#${d.id}">${d.n}</a>`).join('');
 for (const sec of document.querySelectorAll('section.dir')) {
   const row = sec.querySelector('.shots');

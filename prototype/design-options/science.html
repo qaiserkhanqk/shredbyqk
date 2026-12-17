@@ -48,6 +48,10 @@
   .hbar { display: grid; grid-template-columns: 96px 1fr 44px; gap: 8px; align-items: center; font-size: .8rem; margin-top: 8px; }
   .hbar .bar { height: 10px; border-radius: 3px; } .hbar span:last-child { font-family: var(--f-data); text-align: right; color: var(--text2); }
   .kcal { font: 500 2.6rem/1 var(--f-data); letter-spacing: -.03em; }
+  .helix canvas { touch-action: pan-y; cursor: grab; }
+  .day { min-height: 168px; } .day.today { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); } .day.done .tag { color: var(--good); } .day.rest { opacity: .85; }
+  .mini { padding: 0; overflow: hidden; position: relative; } .mini canvas { height: 230px; }
+  .metric { cursor: pointer; } .card[data-tilt]:active { box-shadow: 0 14px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); }
   @media (max-width: 340px) { .helix { grid-template-columns: 1fr; } .helix canvas { height: 240px; } .readout b { font-size: 2rem; } .hbar { grid-template-columns: 80px 1fr 40px; } }
 </style>
 </head>
@@ -58,30 +62,34 @@
   <section class="screen" id="home">
     <div class="top"><div><p class="eyebrow">WED 16 DEC · 07:42</p><h1 style="margin-top:6px">Morning, Usman.</h1></div><span class="avatar">U</span></div>
     <div class="card spec helix">
-      <div><canvas class="stage" id="helix" aria-label="Your seven longevity measures as a 3D helix. Drag to turn, tap for the next measure."></canvas><p class="fallback muted small">3D needs a newer phone.</p></div>
+      <div><canvas class="stage" id="helix" aria-label="Your seven measures as a 3D helix. Drag or flick to turn, up and down arrows to step, Enter to open a measure."></canvas><p class="fallback muted small">3D needs a newer phone.</p></div>
       <div class="readout" aria-live="polite"><p class="eyebrow" id="mLabel">Fitness Age</p><b id="mVal">29<span class="unit"> yrs</span></b><p class="t2 small" id="mNote" style="margin-top:8px"></p>
-        <div class="dots" id="dots"></div><p class="muted tiny" style="margin-top:10px">Tap the helix for the next measure</p></div>
+        <div class="dots" id="dots"></div><p class="muted tiny" style="margin-top:10px">Flick to turn · tap a step to open it</p><p class="muted tiny" id="stamp" style="margin-top:2px">Updated 07:42 · pull down to refresh</p></div>
     </div>
     <p class="muted tiny">Each rung is one of your measures in the app. A picture of your numbers, not genetic data.</p>
     <div class="grid2">
-      <div class="card metric press" data-tilt><span class="eyebrow">READINESS</span><b>72<span class="unit muted" style="font-size:.8rem">/100</span></b><span class="d">HRV near your normal</span></div>
-      <div class="card metric press" data-tilt><span class="eyebrow">PROGRESS · 7D</span><b>75<span class="unit muted" style="font-size:.8rem">/100</span></b><span class="d">3 of 4 areas</span></div>
+      <div class="card metric" data-tilt data-m="1" role="button" tabindex="0" aria-label="Readiness 72, open details"><span class="eyebrow">READINESS</span><b>72<span class="unit muted" style="font-size:.8rem">/100</span></b><span class="d">HRV near your normal</span></div>
+      <div class="card metric" data-tilt data-m="2" role="button" tabindex="0" aria-label="Progress 75, open details"><span class="eyebrow">PROGRESS · 7D</span><b>75<span class="unit muted" style="font-size:.8rem">/100</span></b><span class="d">3 of 4 areas</span></div>
     </div>
     <div class="card" data-tilt="4"><div class="row between"><p class="eyebrow">PROTOCOL · TODAY</p><span class="tag">GAINS ENGINE · W3/4</span></div>
       <h2 style="margin-top:8px">Day C · Squat · bench · hinge</h2><p class="muted small" style="margin-top:4px">4 exercises · 11 sets · est. 52 min · 4,530 kg planned</p>
       <button type="button" class="btn main full" style="margin-top:14px;border-radius:10px" data-go="train">Begin session</button></div>
+    <div class="card spec mini" id="homeBody"><canvas class="stage" id="skelHome" aria-label="3D skeleton with today's target muscles. Drag to turn, pinch or use the buttons to zoom, tap for one squat."></canvas>
+      <span class="anno" style="left:12px;top:12px">TODAY'S TARGETS<br><b>quads · glutes · chest</b></span><p class="fallback muted small" style="padding:18px">3D needs a newer phone.</p></div>
     <div class="card row" data-tilt="3"><span class="tag" style="color:var(--good)">+1</span><p class="small grow">Win logged · Your sleep was as regular as your usual nights</p></div>
     <div id="allah"></div>
     <button type="button" class="card row between press" data-go="board" style="text-align:left"><span><span class="eyebrow">CONSISTENCY INDEX</span><b style="display:block;margin-top:4px;font-family:var(--f-data)">64 pts · rank 4/7</b></span><span class="muted">›</span></button>
   </section>
 
   <section class="screen" id="train">
-    <div><p class="eyebrow">PROTOCOL · GAINS ENGINE · M3 W3</p><h1 style="margin-top:6px">Day C</h1><p class="muted small" style="margin-top:4px">Squat · bench · hinge · novice linear progression</p></div>
+    <div><p class="eyebrow">PROTOCOL · GAINS ENGINE · M3 W3</p><h1 style="margin-top:6px" id="dayTitle">Wed · Day C</h1><p class="muted small" style="margin-top:4px">Swipe the cards or tap a day to see the week.</p></div>
     <div id="week"></div>
+    <div id="deck"></div>
+    <p class="eyebrow" style="margin-top:6px">TODAY'S SESSION · DAY C</p>
     <div class="card spec body" style="position:relative"><canvas class="stage" id="skel" aria-label="3D skeleton. Drag to turn, tap to see one squat."></canvas>
       <span class="anno" style="left:12px;top:12px">TARGET DEPTH<br>hip <b>95°</b> · knee <b>110°</b></span>
       <span class="anno" style="right:12px;top:12px" id="annoEx">BACK SQUAT<br>quads · glutes</span>
-      <span class="anno" style="left:12px;bottom:12px">drag ⟲ · tap ▶ 1 rep</span>
+      <span class="anno" style="left:12px;bottom:12px">drag ⟲ · pinch ± · tap ▶ 1 rep</span>
       <p class="fallback muted small" style="padding:18px">3D needs a newer phone.</p></div>
     <div class="card" id="exlist"></div>
     <div class="card row between"><span class="eyebrow">SESSION VOLUME</span><span class="num" id="volDone">0 / 4,530 kg</span></div>
@@ -116,14 +124,14 @@
 <script type="module">
 import { PALETTES } from './palettes.js';
 import { C } from './content.js';
-import { $, $$, applyPalette, initMotionSwitch, initNav, initTilt, TABS, toast, esc } from './ui.js';
+import { $, $$, applyPalette, initMotionSwitch, initNav, initTilt, TABS, toast, esc, openSheet, pullToRefresh, wireExpand, haptic } from './ui.js';
 import * as P from './parts.js';
 import { helixHero, skeletonHero, rgb } from './heroes.js';
 import { ATTRIBUTION } from './engine.js';
 const pal = PALETTES.science; applyPalette(pal);
 $('#tabs').outerHTML = TABS; initMotionSwitch($('#motion'));
 $('#allah').outerHTML = P.allahCard();
-$('#week').innerHTML = P.weekStrip(); $('#exlist').innerHTML = P.exerciseList(); $('#macros').innerHTML = P.macroRows();
+$('#week').innerHTML = P.weekStrip(); $('#deck').innerHTML = P.dayDeck(); $('#exlist').innerHTML = P.exerciseList(); $('#macros').innerHTML = P.macroRows();
 $('#meals').innerHTML = P.meals(); $('#quick').innerHTML = P.quickAdds(); $('#ranks').innerHTML = P.boardRows(); $('#earn').innerHTML = P.earnMore();
 $('#cats').innerHTML = C.board.cats.map(([n, v, t]) => `<div class="hbar"><span class="t2">${n}</span><div class="bar"><i style="transform:scaleX(${v / t})"></i></div><span>${v}/${t}</span></div>`).join('');
 $('#attrib').textContent = ATTRIBUTION;
@@ -142,7 +150,18 @@ const MEAS = [
 $('#dots').innerHTML = MEAS.map(() => '<i></i>').join('');
 const showM = i => { const [l, v, u, n] = MEAS[i]; $('#mLabel').textContent = l; $('#mVal').innerHTML = `${esc(v)}<span class="unit">${esc(u)}</span>`; $('#mNote').textContent = n; $$('#dots i').forEach((d, k) => d.classList.toggle('on', k === i)); };
 showM(0);
-const helix = helixHero($('#helix'), { a: rgb(pal.accent), b: rgb(pal.glow), rung: rgb('#8A97AA'), glow: rgb('#F2F5FA'), rim: rgb(pal.accent), onPick: showM });
+const openM = k => openSheet(P.measureSheet(MEAS[k]), { label: MEAS[k][0] });
+const helix = helixHero($('#helix'), { a: rgb(pal.accent), b: rgb(pal.glow), rung: rgb('#8A97AA'), glow: rgb('#F2F5FA'), rim: rgb(pal.accent), onPick: showM, onOpen: openM });
+$$('.metric[data-m]').forEach(c => { c.onclick = () => openM(+c.dataset.m); c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openM(+c.dataset.m); } }; });
+// Pull down on Home: the helix rebuilds from your latest numbers.
+pullToRefresh($('#home'), async () => { await helix?.rebuild(); const t = new Date(); $('#stamp').textContent = `Updated ${t.toTimeString().slice(0, 5)} · pull down to refresh`; toast('Measures up to date.'); });
+// A small skeleton on Home, built only when it scrolls into view.
+new IntersectionObserver(([e], o) => { if (!e.isIntersecting) return; o.disconnect(); skeletonHero($('#skelHome'), { bone: rgb(pal.bone), tint: rgb(pal.accent), rim: rgb(pal.glow), highlight: ['femurL', 'femurR', 'pelvis', 'torso'], dist: 3.6, yaw: -25 }); }).observe($('#homeBody'));
+// Training: swipe between days.
+P.wireDays($('#week .week'), $('#days'), i => { const d = C.days[i]; $('#dayTitle').textContent = `${d.d} · ${d.name}`; haptic('select'); });
+// Nutrition and leaderboard rows open to show more.
+wireExpand($('#macros'), '.macro', row => P.macroMore(row.querySelector('span').textContent));
+wireExpand($('#ranks'), '.rank', row => P.rankMore(row.querySelector('b').textContent.replace(' (you)', '')));
 if (!helix) document.documentElement.classList.add('no3d');
 let skel;
 initNav({ onShow: async id => {
@@ -151,7 +170,7 @@ initNav({ onShow: async id => {
 } });
 let vol = 0;
 P.wireSets($('#exlist'), {
-  onSet: (b, i) => { const x = C.workout.items[i]; vol += (b.classList.contains('done') ? 1 : -1) * +x.reps * x.kg; $('#volDone').textContent = `${vol.toLocaleString('en-GB')} / 4,530 kg`;
+  onSet: (b, i) => { haptic('select'); const x = C.workout.items[i]; vol += (b.classList.contains('done') ? 1 : -1) * +x.reps * x.kg; $('#volDone').textContent = `${vol.toLocaleString('en-GB')} / 4,530 kg`;
     skel?.highlight(x.muscles); $('#annoEx').innerHTML = esc(x.name.toUpperCase()); },
   onAll: i => toast(`${C.workout.items[i].name}: all sets logged.`),
 });

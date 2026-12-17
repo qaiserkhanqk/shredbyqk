@@ -23,3 +23,12 @@ Notes for whoever implements the chosen one:
 - Weak-phone fallback is built in: no WebGL2 → flat `.fallback` cards; reduced motion via the system setting or the "Motion" switch.
 - The DNA helix in design 1 shows the app's own measures and is labelled "not genetic data".
 - The Figma file "Shred · five design directions" was created on the Starter plan but is empty: the plan's MCP call limit was reached (and it allows only one variable mode per collection).
+
+## 17 December: QK picked 1 · Science and also likes 4 · Fully 3D
+
+Both are now more interactive (shared code in `ui.js`, `parts.js`, `heroes.js`):
+- Science: the helix turns under a drag or flick and settles on one measure; tapping a step (or the Readiness/Progress cards) opens a sheet with the number and a small trend.
+- Fully 3D: tapping a pillar opens that day, food item or person.
+- Both: pull Home down to refresh, swipe between days on Training, pinch or +/− on the skeleton (also on Home in Science), macro and leaderboard rows that open on tap, spring presses, light haptics (native app and Android only), and everything calm under reduced motion.
+- Trend histories, per-meal splits and leaderboard days are sample data and say so on screen.
+The comparison page shows the two side by side at the top. Waiting for QK's go-ahead before the real app is restyled.
