@@ -66,6 +66,29 @@ are unchanged. The timing thresholds mirror `js/capture-timing.js` (all [J], our
 (the phone's job body read by the server's own check). The phone side is `js/deep-pair.js`, behind the `pairCapture`
 switch (off). It goes live with the next `modal deploy` after QK has created the secret.
 
+## Frame timing (deep-timing/2, 17 Dec 2026, code only: not deployed yet)
+
+`deep/video.py` times every frame from the decoder's own presentation timestamp (exact PTS × time base with PyAV
+when installed, else OpenCV's per-frame position in ms), never from `frame index / nominal fps`. Each upload keeps
+three clocks: source time (container), media time (from the first frame, what trims use) and capture time (media ×
+slow-motion scale, only when metadata or the phone states the filming rate). Repeated pictures are dropped, frames are
+never invented, and the rate is measured from the real pictures.
+
+- New optional request fields: `uploads[].captureFps` (the rate the phone filmed at) and `framePolicy`
+  (`truncate`, default, keeps the old behaviour but says so; `segments` reads up to 4 overlapping 1200-frame windows;
+  `reject` refuses a clip longer than the cap). Old clients send neither and keep working.
+- New result field `info.timing` = `{version, views[], fineTiming, truncated}`; each view has requested, verified,
+  nominal and container rates, unique and duplicate frames, gap sizes, clock mapping and its certainty, requested,
+  selected and processed windows (source and capture time), frame cap and truncation reason. Nothing old is removed.
+- Ground contact, flight and jump timings are withheld when the measured rate is under the event's need (120 Hz for
+  sprint, kick and bowling), when the clock is uncertain, or when a dropped-frame gap falls inside the event. Reps
+  that run into a truncated end move to `events.clippedReps`.
+- **Deploy step for QK (not done):** add `av` (PyAV) to the pose, keypoint and SAM images' pip lists, redeploy, then
+  check one real iPhone 240 fps and one slow-motion file with `python3 -m tools.validation.timestamps --video …`.
+  Until then the server uses OpenCV's millisecond positions (`mapping.certainty = decoder-ms`).
+- Reproduce the old defect locally: `python3 -m tools.timing_repro` (from `server/deep`). Tests:
+  `python3 -m unittest tests.test_video_timing tests.test_timing_events`.
+
 ## Privacy
 
 - **Consent first.** The phone sends nothing without the Performance Lab consent (adult, or a parent's for under-18s)
