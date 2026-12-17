@@ -1,0 +1,69 @@
+{
+  "label": "after",
+  "root": "(this checkout)",
+  "people": 200,
+  "now": "Thu Dec 17 2026 12:00:00 GMT+0400 (Gulf Standard Time)",
+  "modules": {
+    "js/barrier.js": "present",
+    "js/opportunity.js": "present",
+    "js/dash.js": "present"
+  },
+  "a_falseMissedDays": 0,
+  "a_peopleAskedWithoutRealSkips": 0,
+  "b_trueSkipsCaught": "104 of 104",
+  "b_trueSkipsCaughtCount": 104,
+  "b_trueSkipsTotal": 104,
+  "b_peopleWith2SkipsAsked": "34 of 34",
+  "c_peopleAskedFromSilence": 0,
+  "c_recurringChangesProposedFromSilence": 0,
+  "byKind": {
+    "regular": {
+      "people": 50,
+      "falseMissedDays": 0,
+      "askedWithoutRealSkips": 0,
+      "inactiveOrSlipping": 0
+    },
+    "rest-week": {
+      "people": 25,
+      "falseMissedDays": 0,
+      "askedWithoutRealSkips": 0,
+      "inactiveOrSlipping": 0
+    },
+    "travel": {
+      "people": 20,
+      "falseMissedDays": 0,
+      "askedWithoutRealSkips": 0,
+      "inactiveOrSlipping": 0
+    },
+    "late-sync": {
+      "people": 30,
+      "falseMissedDays": 0,
+      "askedWithoutRealSkips": 0,
+      "inactiveOrSlipping": 0
+    },
+    "empty-logs": {
+      "people": 25,
+      "falseMissedDays": 0,
+      "askedWithoutRealSkips": 0,
+      "inactiveOrSlipping": 0
+    },
+    "true-skips": {
+      "people": 35,
+      "falseMissedDays": 0,
+      "askedWithoutRealSkips": 0,
+      "inactiveOrSlipping": 0
+    },
+    "pain": {
+      "people": 15,
+      "falseMissedDays": 0,
+      "askedWithoutRealSkips": 0,
+      "inactiveOrSlipping": 0
+    }
+  },
+  "d_staleUndoOverwritesNewerEdit": "no",
+  "e_oneOffChangeMutatesBaseWeek": "no",
+  "f_dashFlagsForLateSyncRestOrTravel": "0 of 75",
+  "f_dashFlagCount": 0,
+  "f_dashNudgesSuggested": 0,
+  "f_population": 75
+}
