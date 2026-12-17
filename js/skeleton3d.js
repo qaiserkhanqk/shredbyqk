@@ -410,7 +410,7 @@ export function fitView(sols, { aspect = 0.75, margin = 1.08, pitch = 8 } = {}) 
   const c = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
   const reach = Math.max(...ps.map(p => Math.hypot(p[0] - c[0], p[2] - c[2]))), halfH = (hi[1] - lo[1]) / 2;
   const t = Math.tan(FOV_DEG * Math.PI / 360), tilt = Math.cos(pitch * Math.PI / 180);
-  const dist = Math.max(halfH * margin / (t * tilt), reach * margin / (t * aspect)) + reach * 0.6;
+  const dist = Math.max(halfH * margin / (t * tilt), reach * margin / (t * aspect)) + reach * 0.3; // nearer parts sit closer to the camera
   return { target: c, dist };
 }
 

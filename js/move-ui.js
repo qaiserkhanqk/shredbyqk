@@ -230,11 +230,12 @@ export function mountViewer(root, frames, opts = {}) {
   const camNow = () => {
     // Zoom aims at the selected region or the measured joint, not the body centre, so a zoomed knee stays in view.
     const rf = region === 'joint' && insp ? { target: sol.joints[insp.joint + insp.side], zoom: 2.4 } : regionFocus(sol, region);
-    const aim = rf?.target || (insp && sol.joints[insp.joint + insp.side]) || null, base = fit?.target || focusOf(sol);
+    const aim = rf?.target || (insp && sol.joints[insp.joint + insp.side]) || (trace && sol.joints[trace.joint + trace.side]) || focusOf(sol), base = fit?.target || focusOf(sol);
     const k = rf ? 1 : Math.max(0, Math.min(1, (zoom - 1) / 0.8));
     const target = aim ? base.map((v, i) => v + (aim[i] - v) * k) : base;
     return cameraFor({ yaw, pitch, zoom: zoom * (rf?.zoom || 1), aspect: cv.width / cv.height, target, dist: fit?.dist || 3.9 });
   };
+  let heldP = null; const heldPara = () => heldP || (heldP = (() => { const t = doc.createElement('p'); t.className = 'mv-held muted small'; t.setAttribute('aria-live', 'polite'); (root.querySelector('.mv-trace') || root.querySelector('.mv-stage')).after(t); return t; })());
   const draw = () => {
     const f = frames[clock.i]; if (!f) return;
     let text; const bad = unsure.flags[clock.i];
@@ -249,7 +250,7 @@ export function mountViewer(root, frames, opts = {}) {
       if (insp?.on) drawMeasure(cam, f);
       if (paths?.on) drawPaths(cam);
       if (cmp?.on) drawCompare(cam);
-      if (opts.heldLabel) { const hw = heldWords(sol); if (hw.length) text += ` · Held or not measured: ${hw.join(', ')}`; }
+      if (opts.heldLabel) { const hw = heldWords(sol), hp = heldPara(); hp.hidden = !hw.length; hp.textContent = hw.length ? `Held or not measured: ${hw.join(', ')}.` : ''; } // under the picture, never over the body
       if (region) text += ` · Close-up: ${(region === 'joint' ? `${insp.side === 'L' ? 'left' : 'right'} ${INSPECT[insp.joint].name}` : REGIONS[region].name).toLowerCase()}`;
     } else {
       const px = project(f.px || [], { yawDeg: yaw, zoom, w: cv.width, h: cv.height });

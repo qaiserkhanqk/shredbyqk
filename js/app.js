@@ -1953,7 +1953,7 @@ function endSet() {
   const ends = roms.slice(0, tl.judged).flatMap(r => [r.top, r.bottom]).filter(Number.isFinite);
   const inspect = ends.length >= 2 && ex.primary ? { joint: ex.primary, lo: Math.min(...ends), hi: Math.max(...ends) } : null;
   const poseFrames = trimLeadGap(live?.pose?.frames);
-  setPose = !hold && poseFrames.length >= 2 ? { frames: poseFrames, view: engine?.view === 'front' ? 'front' : 'side', inspect, muscles: LIB[exKey]?.muscles || null, mirrored: $('#viewport').classList.contains('mirror'), reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })) } : null;
+  setPose = !hold && poseFrames.length >= 2 ? { frames: poseFrames, view: engine?.view === 'front' ? 'front' : 'side', inspect, muscles: LIB[exKey]?.muscles || null, movement: exKey, mirrored: $('#viewport').classList.contains('mirror'), reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })) } : null;
   if (live) live.pose = null;
   try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
   $('#sReplayBox').hidden = !setPose; $('#sReplayBtn').hidden = false; $('#sReplay').innerHTML = ''; $('#sReplay').hidden = true;
@@ -2064,7 +2064,7 @@ async function openSetReplay() {
   let bodyScale = null; // the scan's (or tape's) proportions draw the bones; display only, never a measurement
   if (skeleton) try { bodyScale = (await import('./skeleton3d.js')).scaleFromBody(skeleton.manifest, S.profile?.body?.ok ? S.profile.body : null); } catch { bodyScale = null; }
   if (!setPose) return;
-  if (!setPoseViewer) setPoseViewer = ui.mountViewer(box, setPose.frames, { recordedView: setPose.view, skeleton, bodyScale, inspect: setPose.inspect, muscles: setPose.muscles, mirrored: setPose.mirrored, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  if (!setPoseViewer) setPoseViewer = ui.mountViewer(box, setPose.frames, { recordedView: setPose.view, skeleton, bodyScale, inspect: setPose.inspect, muscles: setPose.muscles, movement: setPose.movement, mirrored: setPose.mirrored, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
   $('#sReplayBtn').hidden = true;
 }
 function stopLive() {
