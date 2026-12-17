@@ -6,8 +6,10 @@ const blank = () => ({ profile: { name: '', sex: 'male', heightCm: '', weeklyGoa
 export function load() {
   try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return blank(); }
 }
+/** Saves the state on this phone. Returns true when it was written, false when storage refused (full or blocked),
+ *  so a caller that must not pretend can say so (17 Dec 2026, sign-up acceptance). */
 export function save(s) {
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { console.warn('save failed', e); }
+  try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { console.warn('save failed', e); return false; }
 }
 
 const day = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };

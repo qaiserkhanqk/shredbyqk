@@ -96,7 +96,8 @@ export function keep(S, { now = Date.now(), names = {}, goal = S.profile?.goal }
   let jb = null;
   for (const j of [...(S.jumps || [])].filter(j => j.cm > 0).sort((a, b) => a.at - b.at)) { if (jb != null && j.cm >= jb + 1) win('jump:' + monthKey(j.at), j.at, `Jump height: new best, ${r1(j.cm)} cm`, 'strength'); jb = Math.max(jb ?? 0, j.cm); }
   // Calm practice and sleep.
-  const calm = (S.calm || []).length; for (const n of [1, 10, 25, 50, 100, 250, 500]) if (calm >= n) win('calm' + n, S.calm[n - 1].at, n === 1 ? 'First calm session' : `${n} calm sessions`, 'mind');
+  const calmDone = (S.calm || []).filter(c => !c?.aborted), calm = calmDone.length; // a stopped timer earns no win (17 Dec 2026)
+  for (const n of [1, 10, 25, 50, 100, 250, 500]) if (calm >= n) win('calm' + n, calmDone[n - 1].at, n === 1 ? 'First calm session' : `${n} calm sessions`, 'mind');
   const months = Object.values(L.months).sort((a, b) => (a.m < b.m ? -1 : 1));
   for (let i = 1; i < months.length; i++) {
     const a = months[i - 1], b = months[i], end = new Date(b.m + '-28T12:00').getTime();

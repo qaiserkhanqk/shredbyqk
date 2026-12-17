@@ -66,7 +66,7 @@ import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQ
 import { ROM_TESTS, runRomTest, qualityJoints } from './rom.js';
 import { readiness, recommendToday, withBandSleep, sleepPrefill, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
 import { initHealthUI, bandToday, bandHTML, healthEmptyHTML, askWorkoutTypes, queueFoodSync } from './health-ui.js';
-import { readWorkout, saveWorkoutToHealth, nightSleepMin } from './health.js';
+import { readWorkout, saveWorkoutToHealth, nightSleepMin, canReadHealth, askHealth } from './health.js';
 import * as BURN from './burn.js';
 import * as HIST from './history.js';
 import * as CP from './calpick.js';
@@ -145,7 +145,7 @@ import { homeSummary } from './homecard.js';
 import * as ACTS from './acts.js';
 import { winsHistoryHTML, handleWinsEvent } from './winstory-ui.js';
 import { applyRewards, freezeTarget } from './scoresync.js';
-import { track as trackUse, homeVisit, milestone, setSharing } from './usage.js';
+import { track as trackUse, homeVisit, milestone, setSharing, quickStart as usageQuickStart } from './usage.js';
 import { mountFeedback } from './feedback-ui.js';
 import { initHabits } from './habits-ui.js';
 import { initUxFold } from './ux-fold.js'; // clean-and-easy pass: Home shows less, the rest under "More for today"
@@ -279,15 +279,17 @@ OP.initOwnerPreview({ toast: m => toast(m) }); // owner preview banner and Setti
   } }
 S.gaits ||= [];
 let persistAsked = false, wiping = false, trainSyncT = 0;
+// Returns whether the state reached storage (17 Dec 2026): sign-up acceptance must not report a plan it could not save.
 const persist = () => {
-  if (wiping) return; // "Delete all my data" is running: nothing may be written back
+  if (wiping) return false; // "Delete all my data" is running: nothing may be written back
   delete S.privateVisit; // the handoff's draft note (v241): the ferritin flow is js/connections.js
   try { if (S.plan?.days) OPP.trackPlan(S); } catch (e) { console.warn('plan rev', e); } // every writer of plan.days/minutes gets a revision (17 Dec 2026)
-  store.save(S);
+  const saved = store.save(S);
   clearTimeout(trainSyncT); trainSyncT = setTimeout(() => syncTrainReminders(), 400); // plan, time or a session may have changed
   queueFoodSync(); // meals to Apple Health, when the person turned that on (js/healthsync.js); nothing otherwise
   // Ask once for storage the browser won't clear on its own (Safari can wipe site data after 7 days unused).
   if (!persistAsked) { persistAsked = true; navigator.storage?.persist?.().catch(() => {}); }
+  return saved;
 };
 ErrorLog.install();
 initCalm({ S, persist: () => persist(), toast: m => toast(m) });
@@ -1111,6 +1113,7 @@ setInterval(() => { if (dayKey(Date.now()) !== hsDay) hsRefresh(); }, 60e3);
 
 function renderToday() {
   try { QSUI.render(); } catch (e) { console.warn('quick start', e); }
+  try { renderObFinish(); } catch (e) { console.warn('finish set-up', e); }
   $('#qkHelpLine').textContent=localHelp('en');
   $('#qkHelpUr').textContent=localHelp('ur');
   try { meInitial(); } catch {}
@@ -6039,7 +6042,7 @@ function renderNext(level) {
   const step = nextStep({
     hour: now.getHours(), weekday: now.getDay(), plan: hybridToday() ? { ...(S.plan || {}), days: hybridToday().planDays } : S.plan || { days: [] }, focus: S.profile.focus || 'train', readiness: level,
     trainedToday: S.sessions.some(s => !s.demo && dayKey(s.at) === today) || S.checkins.some(x => dayKey(x.at) === today),
-    calmedToday: (S.calm || []).some(x => dayKey(x.at) === today),
+    calmedToday: (S.calm || []).some(x => !x.aborted && dayKey(x.at) === today), // a stopped timer is not done (17 Dec 2026)
     // A week confirmed at sign-up (complete brief, stage 9): a rest day stays a rest day, even on day one.
     neverTrained: !S.profile.planAcceptedAt && !S.sessions.some(x => !x.demo),
     noTraining,
@@ -6345,12 +6348,13 @@ if (joined()) {
   document.addEventListener('pointerdown', () => { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {} getVideoLandmarker().catch(() => {}); }, { once: true });
 }
 // Home-screen shortcut or a shared link: ?calm=now opens Sukoon.
-if (new URLSearchParams(location.search).has('calm') || location.hash === '#calm') { $('#welcome').hidden = true; tab('calm'); startCalmNow(); }
+// 17 Dec 2026: both shortcuts are quick starts (the shared record in js/usage.js quickStart); opening one is not a session.
+if (new URLSearchParams(location.search).has('calm') || location.hash === '#calm') { $('#welcome').hidden = true; tab('calm'); startCalmNow(); try { usageQuickStart(S, 'quiet'); persist(); } catch {} }
 // A notification tap: ?tab=food opens Food (check-in day, or a plan the app updated); the reminders in js/localnotify.js
 // open their own screen the same way.
 else if (['food', 'train', 'today', 'progress', 'calm', 'brain', 'mind', 'health', 'longevity', 'combine', 'cycle', 'rehab'].includes(new URLSearchParams(location.search).get('tab')) && joined()) { $('#welcome').hidden = true; tab(new URLSearchParams(location.search).get('tab')); }
 // "Log a meal" shortcut and photos shared from the gallery/WhatsApp open Food (js/food.js reads the shared photo).
-if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')) && joined()) { $('#welcome').hidden = true; tab('food'); }
+if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')) && joined()) { $('#welcome').hidden = true; tab('food'); try { usageQuickStart(S, 'meal'); persist(); } catch {} }
 // From a calendar reminder or the app-icon shortcut: ?start=today opens straight into today's workout.
 if (new URLSearchParams(location.search).get('start') === 'today' && joined()) { $('#welcome').hidden = true; tab('today'); if (activeProgram()) setTimeout(startFlow, 500); }
 // First run (js/journey.js): name, main focus, goal (physical health only), about you, height and weight, daily
@@ -6735,10 +6739,10 @@ function toPlan() {
   if (p) {
     const nd = freq.canAdapt(p) && S.profile.daysWanted ? freq.clampDays(S.profile.daysWanted) : freq.defaultDaysFor(p);
     const want = freq.canAdapt(p) ? nd : p.days, keep = obPreview?.id === id && obPreview.days?.length === want ? obPreview.days : (S.plan.days.length === want ? S.plan.days.slice() : defaultDays(want));
-    obPreview = { id, nd, adapt: freq.canAdapt(p), days: keep, rev: obDraft?.rev ?? 0, pick: picked };
+    obPreview = { id, nd, adapt: freq.canAdapt(p), days: keep, rev: obDraft?.rev ?? 0, route: obDraft?.route ?? null, pick: picked };
     drawObDays(); drawObKnow(p);
     $('#obDaysNote').textContent = 'Tap to change your days.';
-  } else obPreview = { id: null, hybrid: obHybrid ? { ...(obHyb ||= obHybDefault()) } : null, days: [], rev: obDraft?.rev ?? 0 };
+  } else obPreview = { id: null, hybrid: obHybrid ? { ...(obHyb ||= obHybDefault()) } : null, days: [], rev: obDraft?.rev ?? 0, route: obDraft?.route ?? null };
   $('#obDays').hidden = $('#obDaysNote').hidden = !p; if (!p) $('#obKnowWrap').hidden = true;
   persist(); drawObPlan(p); drawObWeek(p); drawObCompare(); obStep(3);
 }
@@ -6841,9 +6845,12 @@ function drawObDays() { const sel = obPreview?.days || S.plan.days; $('#obDays')
 // Changing days on the review edits the preview, and the week list follows it at once (no stale preview).
 $('#obDays').onclick = e => { const b = e.target.closest('[data-day]'); if (!b || !obPreview) return; const L = obPreview.days, d = +b.dataset.day, i = L.indexOf(d); i >= 0 ? L.splice(i, 1) : L.push(d); drawObDays(); drawObWeek(obPreview.id && programById(obPreview.id)); };
 // Applies the accepted preview to the live state, once (SD.commit says whether this acceptance is new).
+// 17 Dec 2026 (owner's brief §1C): an existing programme is kept. The same programme keeps its start, block and log (only
+// the days follow the review); a route without a programme (wellbeing, rehab) leaves it alone. A quick-start session for
+// today ends here, never during a workout (acceptance is refused then anyway, obLiveWorkout).
 function applyObPreview() {
   const pv = obPreview || {}; S.profile.planAcceptedAt = Date.now();
-  if (S.program?.temp) expireTemp(S, { today: todayKey(), remember: false }); // the full set-up replaces a quick-start session
+  if (S.program?.temp) expireTemp(S, { today: todayKey(), remember: false, live: obLiveWorkout() }); // the full set-up replaces a quick-start session
   if (obArea === 'performance' && obAth) {
     S.athlete = { sport: obAth.sport, role: obAth.role, ...(obAth.level ? { level: obAth.level } : {}), phase: obAth.phase || 'pre', season: { start: Date.now(), matchDays: [] } };
     S.combine = { ...(S.combine || {}), sport: obAth.sport, role: obAth.role };
@@ -6853,40 +6860,30 @@ function applyObPreview() {
     S.hybrid = obHybCfg(h); // exactly what the preview showed: same solver, same preferences
     S.trainPick = { kind: 'hybrid', at: Date.now() };
   } else if (pv.id) {
-    const p = programById(pv.id);
-    S.program = { id: pv.id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(pv.adapt ? { days: pv.nd } : {}) };
+    const p = programById(pv.id), same = !!S.program && !S.program.temp && S.program.id === pv.id;
+    S.program = same ? { ...S.program, ...(pv.adapt ? { days: pv.nd } : {}) } : { id: pv.id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(pv.adapt ? { days: pv.nd } : {}) };
     S.plan.days = pv.days.slice(); S.profile.weeklyGoal = S.profile.trainDays = S.plan.days.length;
     if (p && S.trainPick?.kind === 'hybrid') delete S.trainPick;
   }
 }
-$('#obDone').onclick = () => {
-  // Commit once (js/signup-draft.js): a double tap, restart or retried save keeps one plan; a live workout is never replaced.
-  // Validate every field (the optional email too) BEFORE anything is committed (UX & retention brief, onboarding,
-  // 17 Dec 2026). Before, the plan was applied and marked accepted first, and only then was a mistyped email caught.
-  const em = $('#welcomeEmail').value.trim();
-  if (!journey.emailOk(em)) { if ($('#obExtras')) $('#obExtras').open = true; $('#welcomeErr').hidden = false; $('#welcomeErr').textContent = 'That email doesn\'t look right. Check it, or leave it empty for now.'; return; }
-  $('#welcomeErr').hidden = true;
-  obDraft ||= SD.blankDraft(obOwner());
-  const live = !!(S.live || S.session?.live || S.workout?.live);
-  const res = SD.commit(obDraft, { rev: obPreview?.rev ?? obDraft.rev, programId: obPreview?.id || (obPreview?.hybrid ? 'hybrid' : null) }, { owner: obDraft.owner, liveWorkout: live });
-  if (!res.ok && res.reason === 'stale') { toPlan(); toast('Your answers changed, so the plan was rebuilt. Check it again.'); return; }
-  if (!res.ok && res.reason === 'live-workout') { toast('Finish or end the workout in progress first. Your plan is saved for later.'); return; }
-  if (res.ok && !res.already) { applyObPreview(); try { milestone(S, 'signup'); milestone(S, 'onboarding_done'); } catch {} }
-  if (res.ok) { obDraft = res.draft; saveObDraft(); }
-  S.profile.startedAt ||= Date.now(); // the day they joined, whichever questions they skipped (first-day guide, learning and the lifelong record start from it)
-  if (em) { S.profile.email = em.toLowerCase(); persist(); } // kept on this phone; used to sign in once accounts are on
-  finishWelcome();
-};
-$('#obSkip').onclick = () => finishWelcome();
-// Decide later: Home opens with no plan invented; the draft waits and Home offers to finish it.
-$('#obLater').onclick = () => { if (obDraft) { obDraft = { ...obDraft, screen: 'ob3', deferred: Date.now() }; saveObDraft(); } S.profile.planDeferred = Date.now(); finishWelcome(); };
-$('#obEdit').onclick = () => { const prev = obHist.pop(); if (prev) obStep(prev, true); };
-function finishWelcome() {
+// A workout in progress (17 Dec 2026): the camera coach, a class or routine playing, or today's work log with sets logged
+// and not finished (wlOpen). The old S.live / S.session / S.workout fields were never written, so that check never fired.
+function obLiveWorkout() { try { return !!(live || cls || wlOpen() || S.live || S.session?.live || S.workout?.live); } catch { return false; } }
+// What acceptance may change, kept so a failed save can put it all back (nothing half-applied, nothing claimed).
+const OB_SNAP_KEYS = ['program', 'plan', 'profile', 'athlete', 'combine', 'hybrid', 'trainPick', 'measure', 'prog'];
+const obSnap = () => JSON.stringify(Object.fromEntries(OB_SNAP_KEYS.filter(k => S[k] !== undefined).map(k => [k, S[k]])));
+function obRestore(snap) { const o = JSON.parse(snap); for (const k of OB_SNAP_KEYS) { if (k in o) S[k] = o[k]; else delete S[k]; } }
+const obErr = t => { const e = $('#welcomeErr'); e.hidden = !t; e.textContent = t || ''; };
+const OB_SAVE_FAILED = 'Your plan could not be saved on this phone: storage is full or blocked. Nothing was changed. Try again.';
+// Finishing sign-up, state side. accepted: the reviewed plan was accepted; false: "Decide later" (no plan, no full set-up).
+function obFinishState({ accepted }) {
   const nm = $('#welcomeName').value.trim(); if (nm && !S.profile.name) { S.profile.name = nm; $('#pName').value = nm; }
-  S.profile.signedUp = true; S.profile.startedAt ||= Date.now(); if (S.profile.quickStart) S.profile.fullSetup = Date.now(); persist(); meInitial(); // signedUp, not the name, says sign-up is finished
-  saveObKnow();
-  if (S.program && S.plan?.days.length) setDays(freq.clampDays(S.plan.days.length), 'plan');
-  if (S.program || S.hybrid) delete S.profile.planDeferred;
+  S.profile.signedUp = true; S.profile.startedAt ||= Date.now(); // signedUp, not the name, says sign-up is finished (on this phone; not a paid account)
+  if (accepted) { if (S.profile.quickStart) S.profile.fullSetup = Date.now(); delete S.profile.planDeferred; }
+}
+function obFinishUi({ accepted }) {
+  meInitial();
+  if (accepted) { saveObKnow(); if (S.program && S.plan?.days.length) setDays(freq.clampDays(S.plan.days.length), 'plan'); }
   $('#welcome').hidden = true; bindPlan(); renderPrograms(); renderToday(); tab(obRoute === 'cycle' ? 'cycle' : 'today');
   if (obCycleNext === 'explore') setTimeout(exploreCycle, 400); // she asked to look: the Cycle screen asks for consent first and saves nothing before it
   else if (obCycleNext === 'sleep') setTimeout(() => tab('brain'), 400);
@@ -6895,20 +6892,90 @@ function finishWelcome() {
   else if (S.profile.postureNext && obRoute !== 'cycle') setTimeout(() => tab('scan'), 600);
   say(`${greeting(S.profile.name)} ${nudgeLine()}`, { id: 'greet', priority: 'high' });
 }
+// Use my plan (owner's brief §1C, 17 Dec 2026). Sign-up finishes only when this commit succeeds and is saved; every refusal
+// says why and stays here. Before: a refused commit (another owner, an incomplete route) fell through to Home anyway.
+let obAccepting = false;
+$('#obDone').onclick = () => {
+  if (obAccepting || $('#welcome').hidden) return; // a second tap once the plan is accepted does nothing
+  // Validate every field (the optional email too) BEFORE anything is committed (UX & retention brief, onboarding).
+  const em = $('#welcomeEmail').value.trim();
+  if (!journey.emailOk(em)) { if ($('#obExtras')) $('#obExtras').open = true; obErr('That email doesn\'t look right. Check it, or leave it empty for now.'); return; }
+  obErr('');
+  obAccepting = true;
+  try { obAccept(em); } finally { obAccepting = false; }
+};
+function obAccept(em) {
+  const owner = obOwner();
+  obDraft ||= SD.blankDraft(owner);
+  // Re-read the stored draft: another tab on this phone may have changed the same draft since this preview was built.
+  const stored = loadObDraft();
+  if (stored && stored.owner === obDraft.owner && stored.rev !== obDraft.rev && (stored.updatedAt || 0) > (obDraft.updatedAt || 0)) adoptDraft(stored);
+  const res = SD.commit(obDraft, { rev: obPreview?.rev, route: obPreview?.route, programId: obPreview?.id || (obPreview?.hybrid ? 'hybrid' : null) }, { owner, liveWorkout: obLiveWorkout() });
+  if (!res.ok) return obRefused(res);
+  const snap = obSnap();
+  if (!res.already) { applyObPreview(); try { milestone(S, 'signup'); milestone(S, 'onboarding_done'); milestone(S, 'plan_accepted'); } catch {} }
+  obFinishState({ accepted: true });
+  if (em) S.profile.email = em.toLowerCase(); // kept on this phone only; nothing is sent anywhere
+  if (!persist()) { obRestore(snap); obErr(OB_SAVE_FAILED); return; } // the plan and its milestones are saved together, or not at all
+  obDraft = res.draft; saveObDraft();
+  obFinishUi({ accepted: true });
+}
+function obRefused(res) {
+  if (res.reason === 'owner') {
+    // The draft was started on another account on this phone: none of its answers are used here.
+    obDraft = null; obPreview = null; obHist.length = 0; obAth = obHyb = null; obArea = obGoalKey = null; obHybrid = false;
+    $('#welcomeEmail').value = ''; $('#obResume').hidden = true; obStep('ob2', true);
+    toast('This set-up was started on another account on this phone, so it was not used. Start again for this account.');
+    return;
+  }
+  const missing = SD.firstMissingScreen(obDraft);
+  if (res.reason === 'incomplete' || (res.reason === 'stale' && missing)) { (OB_DRAW[missing] || toRoute)(); toast('This plan needs one more answer. Choose it here, then carry on.'); return; }
+  if (res.reason === 'stale') { toPlan(); obErr('Your answers changed, so the plan was rebuilt. Check it, then tap Use my plan again.'); return; }
+  if (res.reason === 'live-workout') { obErr('A workout is in progress. Finish or end it first, then tap Use my plan. Your answers are kept.'); return; }
+  obErr('Your plan could not be set up just now. Try again.');
+}
+// "Skip the email" clears the optional email only (17 Dec 2026). Before, it finished sign-up at once: no plan accepted
+// and the reviewed preview thrown away. The preview stays and the next step is Use my plan.
+$('#obSkip').onclick = () => { $('#welcomeEmail').value = ''; obErr(''); $('#obDone').focus(); };
+// Decide later: Home opens with no plan invented; the draft waits and Home offers to finish it (#obFinishSetup).
+// Nothing from the preview is applied, the quick-start card stays and no lift numbers are saved (17 Dec 2026).
+$('#obLater').onclick = () => {
+  if ($('#welcome').hidden) return;
+  const snap = obSnap();
+  obFinishState({ accepted: false }); S.profile.planDeferred = Date.now();
+  try { milestone(S, 'signup'); } catch {}
+  if (!persist()) { obRestore(snap); obErr('Could not save on this phone: storage is full or blocked. Try again.'); return; }
+  if (obDraft) { obDraft = { ...SD.defer(obDraft), screen: 'ob3' }; saveObDraft(); }
+  obFinishUi({ accepted: false });
+};
+$('#obEdit').onclick = () => { const prev = obHist.pop(); if (prev) obStep(prev, true); };
 if (!joined()) drawObAreas();
 // Resume a sign-up draft after a restart (same account only; js/signup-draft.js loadDraft checks the owner).
 const OB_DRAW = { obAbout: () => toAbout(), obBody: () => toBody(), obRoute: () => toRoute(), obLife: () => toLife(), obGoal: () => { drawObGoals(); obStep('obGoal'); }, obSport: () => { drawObSports(); obStep('obSport'); }, obInjury: () => { drawObInjuries(); obStep('obInjury'); }, obHybridQ: () => toHybridQ(), obWell: () => { drawObWell(); obStep('obWell'); }, obTrain: () => toTrain(), obFood: () => toFood(), obMind: () => toMind(), obBloods: () => obStep('obBloods'), ob3: () => toPlan() };
-function resumeObDraft(d) {
+// Takes a stored draft as the one in use: the route's working choices are rebuilt from its answers.
+function adoptDraft(d) {
   obDraft = d; const r = d.route, P = k => SD.answer(d, 'plan', k);
   obHybrid = r === 'hybrid'; obArea = r ? SD.route(r).area : null; obGoalKey = obHybrid ? 'hybrid' : P('goal') || null;
-  if (r === 'sport' && P('sport')) obAth = { sport: P('sport'), role: P('role'), level: P('level'), phase: P('season') };
+  obAth = r === 'sport' && P('sport') ? { sport: P('sport'), role: P('role'), level: P('level'), phase: P('season') } : null;
   if (r === 'hybrid' && P('split')) { const [g, rr] = String(P('split')).split(':').map(Number); obHyb = { ...obHybDefault(), active: P('activeDays') || g + rr, gym: g, run: rr, runDows: P('runDays') || [], doubles: !!P('doubles') }; }
-  (OB_DRAW[d.screen === 'obRole' ? 'obSport' : d.screen] || toAbout)();
+  else if (r !== 'hybrid') obHyb = null;
+  if (r) { S.profile.area = SD.route(r).area; S.profile.focus = SD.route(r).focus; if (obGoalKey) S.profile.goal = obGoalKey; }
 }
+function resumeObDraft(d) { adoptDraft(d); (OB_DRAW[d.screen === 'obRole' ? 'obSport' : d.screen] || toAbout)(); }
 {
   const d0 = !joined() || S.profile.planDeferred ? loadObDraft() : null;
   if (d0 && d0.screen && !d0.accepted) { $('#obResume').hidden = false; $('#obResume').onclick = () => resumeObDraft(d0); }
 }
+// Decide later, then Home (17 Dec 2026): the waiting plan is one tap away. Before, the only way back was the "Continue"
+// button on the welcome screen, which a member who had chosen Decide later never saw again.
+function renderObFinish() {
+  const b = $('#obFinishSetup'); if (!b) return;
+  const d = S.profile?.planDeferred ? loadObDraft() : null;
+  b.hidden = !(d && d.screen && !d.accepted);
+  b.onclick = () => { const d1 = loadObDraft(); if (!d1 || d1.accepted) { b.hidden = true; return; } $('#welcome').hidden = false; $('#qkStart').hidden = true; resumeObDraft(d1); };
+}
+// The first renderToday runs before this part of the file has loaded (the draft key is not set yet), so draw it again now.
+try { renderObFinish(); } catch (e) { console.warn('finish set-up', e); }
 // Quick start (js/quickstart-ui.js): the first screen's "What would you like help with today?".
 // A quick-start session that was never kept as a plan ends on reopening with Remember off, or the next day.
 try { if (expireTemp(S, { today: todayKey(), remember: S.prefs?.remember === true, live: !!(S.live || S.session?.live || S.workout?.live) })) persist(); } catch (e) { console.warn('temp plan', e); }
@@ -6925,13 +6992,18 @@ QSUI.init({
     const id = homeProgramFor('none', 'muscle') || 'anywhereBurn', p = programById(id); if (!p) return;
     const nd = freq.canAdapt(p) ? 3 : p.days;
     tempStrength(S, { id, nd: freq.canAdapt(p) ? nd : 0, today: todayKey(), days: QS_days(new Date().getDay(), nd) });
-    try { milestone(S, 'quick_start'); } catch {}
+    // quick_start is recorded once for every kind in the shared path (quickStarted below), not here (17 Dec 2026).
   },
+  quickStarted: kind => { try { usageQuickStart(S, kind); } catch {} },
+  // Easy movement carries the person's restrictions (a health hold, a limitation, a sore area) to the activity.
+  restrictions: () => ({ hold: (() => { try { return !!todayAdjust()?.hold; } catch { return false; } })(), limitation: S.profile.limitation?.area || null, pain: (S.profile.pain || []).map(k => personal.PAIN[k]?.label || k) }),
+  sensors: { available: () => { try { return canReadHealth(); } catch { return false; } }, ask: () => askHealth(['steps']) },
+  recordMove: rec => { (S.easyMoves ||= []).push(rec); return persist(); },
   session: () => { const it = dayItems(); if (!it) return null; const m = Math.max(...sessionCap.sessionsOf(it).map(x => warm.dayMinutes(x, warmCount(x), LIB))); return { name: todayName(), minutes: m }; },
   // Read the hold itself, not whichever card Home picked (13 Dec 2026 review: a rehab card hid the hold from quick start).
   hold: () => { try { return !!todayAdjust()?.hold; } catch { return lastStep?.kind === 'hold'; } },
   startWorkout: () => { tab('today'); if (activeProgram()) startFlow(); else tab('train'); },
-  startCalm: () => { tab('calm'); startCalmNow(); },
+  startCalm: minutes => { tab('calm'); startCalmNow({ minutes }); }, // this session's length only; the saved default stays
   openSetup: () => { $('#welcome').hidden = false; $('#qkStart').hidden = true; $('#ob2').classList.remove('qk-first'); $('#obFocusTitle').textContent = 'What\'s your main focus?'; drawObAreas(); obStep('ob2'); },
 });
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
