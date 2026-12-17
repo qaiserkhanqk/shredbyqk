@@ -149,4 +149,20 @@ A.forget(S); eq(A.walks(S, opts).length, 0, 'logout forgets this phone\'s walk l
 eq([A.times(1), A.times(2), A.times(9)], ['once', 'twice', '9 times']); eq([A.inWords(2), A.inWords(12)], ['two', '12']);
 eq(A.setHabit({}, { perWeek: 0 }), null, 'no goal set with 0');
 
+// 17 Dec 2026: two years of walks from phone and Watch (1,460 records) count once each and fast enough for Home.
+{
+  const { keyOf } = await import('../js/evidence.js');
+  const now2 = Date.parse('2026-12-17T21:00:00+04:00'), big = { acts: { log: [] }, outside: [], food: { log: [] } };
+  for (let d = 0; d < 730; d++) { const t = now2 - d * 864e5 - 30 * 60e3; big.acts.log.push({ id: 'l' + d, kind: 'walk', start: t, mins: 20 }); big.outside.push({ activity: 'walking', start: t + 60e3, end: t + 21 * 60e3, mins: 20, source: 'Apple Watch', uuid: 'u' + d }); big.food.log.push({ meal: 'Dinner', at: t - 3600e3 }); }
+  const t0 = performance.now(), ws = A.walks(big, { now: now2, tz: 'Asia/Dubai', uid: 'u1' }), ms = performance.now() - t0;
+  eq(ws.length, 730, 'two years: phone + Watch copies counted once each');
+  eq(ws.every(w => w.afterMeal), true, 'every walk linked to its dinner');
+  eq(ms < 1000, true, `two years of walks counted in ${Math.round(ms)} ms (budget 1000 ms on a slow machine)`);
+  // The per-15-minute day cache gives the same day as the formatter, across a DST change and odd offsets.
+  for (const [tz, iso] of [['Europe/London', '2026-03-29T00:59:00Z'], ['Europe/London', '2026-03-29T23:00:00Z'], ['Asia/Kathmandu', '2026-06-01T18:14:00Z'], ['Asia/Kathmandu', '2026-06-01T18:15:00Z'], ['America/St_Johns', '2026-11-01T02:29:00Z'], ['America/St_Johns', '2026-11-01T02:30:00Z']]) {
+    const f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+    eq(keyOf(Date.parse(iso), tz), f, `day key ${tz} ${iso}`);
+  }
+}
+
 console.log(`acts: ${n} checks passed`);

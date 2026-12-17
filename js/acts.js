@@ -86,11 +86,17 @@ function editFor(S, members) {
 export function walks(S = {}, { uid = 'local', now = Date.now(), tz, meals = true, includeDeleted = false } = {}) {
   const rows = sources(S, { now }).sort((a, b) => a.start - b.start || a.sid.localeCompare(b.sid));
   const groups = [];
+  // Rows are sorted by start, so only groups that end after this row starts (less slack) can hold the same walk;
+  // the same nativeId can match from anywhere, so those are looked up directly.
+  const byNative = new Map(), open = [];
   for (const r of rows) {
-    const g = groups.find(g => g.some(m => sameWalk(m, r)));
-    if (g) g.push(r); else groups.push([r]);
+    let g = r.nativeId != null ? byNative.get(r.nativeId) : null;
+    if (!g) { for (let i = open.length - 1; i >= 0; i--) { if (open[i].end < r.start - 2 * SLACK_MIN * MIN) { open.splice(i, 1); continue; } if (open[i].g.some(m => sameWalk(m, r))) { g = open[i].g; break; } } }
+    if (g) g.push(r); else { g = [r]; groups.push(g); open.push({ g, end: r.end }); }
+    const o = open.find(x => x.g === g); if (o) o.end = Math.max(o.end, r.end);
+    if (r.nativeId != null) byNative.set(r.nativeId, g);
   }
-  const out = [];
+  const out = [], dinners = meals ? dinnerIndex(S, now) : null; // dinners grouped by day once, not scanned per walk
   for (const g of groups) {
     const rec = g.filter(m => m.evidence === 'recorded'), base = (rec.length ? rec : g).slice().sort((a, b) => b.mins - a.mins)[0];
     const zone = g.map(m => m.tz).find(Boolean) || tz || undefined;
@@ -109,19 +115,32 @@ export function walks(S = {}, { uid = 'local', now = Date.now(), tz, meals = tru
       id, uid, members: g.map(m => m.sid), start, end: start + mins * MIN, mins, localDate, week: mondayOf(localDate), month: localDate.slice(0, 7),
       tz: zone || null, devices: [...new Set(g.map(m => m.device))], sources: [...new Set(g.map(m => m.source))],
       evidence: ed ? 'self-reported' : rec.length ? 'recorded' : 'self-reported', edited: !!ed, rev: ed?.rev || 0, deleted, v: ACTS_VERSION,
-      afterMeal: meals ? dinnerLink(S, start, localDate, zone, now) : null,
+      afterMeal: meals ? dinnerLink(S, start, localDate, zone, now, dinners) : null,
     });
   }
   return out.sort((a, b) => a.start - b.start);
 }
 
-/** The Dinner entry this walk followed, or null. Needs a dinner logged before the walk on the same local day. */
-export function dinnerLink(S, start, localDate, tz, now = Date.now()) {
-  let best = null;
+/**
+ * Dinner times by local day, built once: (localDate, zone) → [at]. Zones are indexed lazily, so a person who travelled
+ * still gets each walk's own zone.
+ */
+export function dinnerIndex(S, now = Date.now()) {
+  const ats = [];
   for (const e of S.food?.log || []) {
     if (!e || e.demo || !/^dinner$/i.test(String(e.meal || ''))) continue;
-    const at = num(e.eatenAt ?? e.at); if (at == null || occurred(at, now) !== 'ok') continue;
-    if (keyOf(at, tz) !== localDate) continue;
+    const at = num(e.eatenAt ?? e.at); if (at != null && occurred(at, now) === 'ok') ats.push(at);
+  }
+  const byZone = new Map();
+  return (localDate, tz) => {
+    let m = byZone.get(tz || ''); if (!m) { m = new Map(); for (const at of ats) { const k = keyOf(at, tz); (m.get(k) || m.set(k, []).get(k)).push(at); } byZone.set(tz || '', m); }
+    return m.get(localDate) || [];
+  };
+}
+/** The Dinner entry this walk followed, or null. Needs a dinner logged before the walk on the same local day. */
+export function dinnerLink(S, start, localDate, tz, now = Date.now(), index = null) {
+  let best = null;
+  for (const at of (index || dinnerIndex(S, now))(localDate, tz)) {
     const gap = (start - at) / MIN;
     if (gap >= 0 && gap <= AFTER_MEAL_MIN && (!best || at > best.at)) best = { meal: 'Dinner', at, gapMin: Math.round(gap) };
   }

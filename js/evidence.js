@@ -37,11 +37,17 @@ const ok = (t, now) => occurred(t, now) === 'ok';
 /* ---------- Calendar keys: YYYY-MM-DD in a time zone, and day arithmetic without millisecond maths ---------- */
 const pad = n => String(n).padStart(2, '0');
 /** YYYY-MM-DD of instant t in time zone tz (IANA, e.g. 'Asia/Dubai'); device time zone when tz is omitted. */
+const KEY_FMT = new Map(), KEY_SLOT = new Map();
 export function keyOf(t, tz) {
   const d = new Date(t);
   if (!tz) return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d).map(x => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}`;
+  // 17 Dec 2026: one formatter per zone (making one per call cost ~50 µs, which made two years of walks take seconds).
+  // Every zone's midnight falls on a 15-minute UTC boundary, so the day is the same across each 15-minute slot.
+  const slot = `${tz}|${Math.floor(d.getTime() / 9e5)}`, hit = KEY_SLOT.get(slot); if (hit) return hit;
+  let f = KEY_FMT.get(tz); if (!f) { f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }); KEY_FMT.set(tz, f); }
+  const p = Object.fromEntries(f.formatToParts(d).map(x => [x.type, x.value])), key = `${p.year}-${p.month}-${p.day}`;
+  if (KEY_SLOT.size > 20000) KEY_SLOT.clear(); KEY_SLOT.set(slot, key);
+  return key;
 }
 /** The key n calendar days after key (DST-proof: works on dates, not milliseconds). */
 export function addDays(key, n) { const [y, m, d] = key.split('-').map(Number); const u = new Date(Date.UTC(y, m - 1, d + n)); return `${u.getUTCFullYear()}-${pad(u.getUTCMonth() + 1)}-${pad(u.getUTCDate())}`; }
