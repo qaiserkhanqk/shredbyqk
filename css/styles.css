@@ -558,6 +558,10 @@ a.ghost { text-decoration: none; text-align: center; display: inline-flex; align
 .m-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .m-ring video { position: absolute; inset: 22%; width: 56%; height: 56%; object-fit: cover; border-radius: 50%; }
 #mWave { width: min(300px, 100%); height: 70px; }
+.hb-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.hb-wrap[hidden] { display: none; }
+.hb-wrap svg { width: 72px; height: 66px; overflow: visible; }
+.hb-label { margin: 0; max-width: 280px; font-size: .72rem; }
 /* Finger placement guide on the camera pulse screen: a finger slides over the camera block and flash, which glows red. */
 .m-guide { display: grid; justify-items: center; gap: 8px; max-width: 340px; }
 .m-guide svg { width: 130px; height: auto; }
@@ -2740,6 +2744,9 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 /* Urdu: Nastaliq labels need their own line height and room above the value; two bars per row. */
 .ur .macro-line { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr)); }
 .ur .vt-row { row-gap: .3rem; }
+.hb-3d { display: block; width: 150px; height: 150px; }
+.hb-credit { margin: 2px 0 0; font-size: .62rem; opacity: .7; }
+
 /* "Talk to QK" in the top bar (js/talk-ui.js, 17 Dec 2026): a small pill, never hidden behind a tab. */
 .talk-btn { flex: 0 0 auto; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(var(--glow-rgb), .45); background: rgba(var(--glow-rgb), .12); color: var(--text); font: 700 .78rem var(--f-body); cursor: pointer; white-space: nowrap; }
 #talk .chip.on, #memberCard .chip.on, #rememberCard .chip.on { background: rgba(var(--glow-rgb), .22); border-color: rgba(var(--glow-rgb), .7); }

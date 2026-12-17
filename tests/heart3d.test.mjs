@@ -1,0 +1,53 @@
+// Tests for the anatomical pulse-check heart (js/heart3d.js, models/heart/heart.glb). Run: node tests/heart3d.test.mjs
+import { readFileSync } from 'node:fs';
+import { parseHeartGLB, heartFrame, cycle, deform, SHORTEN, PR_MS, HEART_ATTRIBUTION } from '../js/heart3d.js';
+import { PROTO_FLAGS } from '../js/proto-flags.js';
+
+let fails = 0;
+const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) fails++; };
+const file = readFileSync(new URL('../models/heart/heart.glb', import.meta.url));
+const { meshes, copyright } = parseHeartGLB(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
+
+// Licence and size
+ok(copyright === HEART_ATTRIBUTION && /CC Attribution 4\.0/.test(copyright), 'GLB carries the BodyParts3D CC BY 4.0 attribution');
+ok(/creditsLine[^\n]*pulse-check heart: BodyParts3D/.test(readFileSync(new URL('../index.html', import.meta.url), 'utf8')), 'credits line names the heart');
+for (const f of ['LICENCE.md', 'MODIFICATIONS.md', 'parts.txt']) ok(readFileSync(new URL(`../models/heart/${f}`, import.meta.url), 'utf8').length > 100, `models/heart/${f} present`);
+const tris = Object.values(meshes).reduce((s, m) => s + m.idx.length / 3, 0);
+ok(tris < 30000 && file.byteLength < 1e6, `phone budget: ${tris} triangles, ${(file.byteLength / 1e6).toFixed(2)} MB`);
+ok(['muscle', 'artery', 'pulmonary', 'vein', 'coronaryArtery', 'coronaryVein'].every(n => meshes[n]), 'six tissue meshes');
+ok(!/valve|leaflet|cusp|papillary/.test(readFileSync(new URL('../models/heart/parts.txt', import.meta.url), 'utf8').split('# left out')[0]), 'nothing from inside the chambers is kept');
+
+// Anatomy sanity: model is heart-sized, apex below and to the body's left of the atria
+const f = heartFrame(meshes.muscle);
+ok(f.length > 0.07 && f.length < 0.16, `apex-to-atria length ${(f.length * 100).toFixed(1)} cm is heart-sized`);
+ok(f.axis[1] > 0.3, 'long axis points up from the apex');
+ok(f.apex[0] > f.atrium[0], 'apex sits to the body\'s left (+X) of the atria');
+
+// One cycle: atria first, then ventricles, finished before the next beat, at 40-180 bpm
+for (const bpm of [40, 60, 100, 180]) {
+  const gap = 60000 / bpm, aPeak = [...Array(400).keys()].reduce((b, t) => cycle(t, gap).a > cycle(b, gap).a ? t : b, 0);
+  const vStart = [...Array(Math.ceil(gap)).keys()].find(t => cycle(t, gap).v > 0);
+  ok(aPeak < vStart && vStart <= PR_MS + 1, `${bpm} bpm: atria peak (${aPeak} ms) before ventricles start (${vStart} ms)`);
+  ok(cycle(gap - 1, gap).v === 0 && cycle(gap - 1, gap).a === 0, `${bpm} bpm: relaxed again before the next beat`);
+}
+
+// Motion: ventricles shorten, atria shrink, far-away vessels stay put
+const at = (m, i) => [m.pos[3 * i], m.pos[3 * i + 1], m.pos[3 * i + 2]], wt = (m, i) => [m.beat[2 * i], m.beat[2 * i + 1]];
+const vi = [...Array(meshes.muscle.pos.length / 3).keys()].find(i => meshes.muscle.beat[2 * i] > 0.99 && at(meshes.muscle, i)[1] > f.apex[1] + 0.03);
+const p0 = at(meshes.muscle, vi), p1 = deform(p0, wt(meshes.muscle, vi), { a: 0, v: 1 }, f);
+const alongOf = p => (p[0] - f.apex[0]) * f.axis[0] + (p[1] - f.apex[1]) * f.axis[1] + (p[2] - f.apex[2]) * f.axis[2];
+ok(Math.abs(alongOf(p1) / alongOf(p0) - (1 - SHORTEN.length)) < 1e-6, 'ventricle shortens by SHORTEN.length along its axis');
+ok(SHORTEN.length < 0.197, 'drawn shortening is below real healthy strain (about 19.7%), so it never reads as a measurement');
+const top = meshes.artery; let hi = 0; for (let i = 0; i < top.pos.length / 3; i++) if (top.pos[3 * i + 1] > top.pos[3 * hi + 1]) hi = i;
+const q0 = at(top, hi), q1 = deform(q0, wt(top, hi), { a: 1, v: 1 }, f);
+ok(Math.hypot(q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2]) < 0.002, 'top of the aortic arch barely moves');
+ok(meshes.muscle.fat && Math.max(...meshes.muscle.fat) > 0.8 && meshes.muscle.fat.reduce((s, x) => s + (x > 0.5), 0) / meshes.muscle.fat.length < 0.25, 'groove fat covers the grooves, not the whole heart');
+
+// Wording, flag, offline shell
+const src = readFileSync(new URL('../js/heart3d.js', import.meta.url), 'utf8');
+ok(!/\b(diagnos|treat|cure|accurate|validated)/i.test(src.replace(/^\/\/.*$/gm, '')), 'no banned words in app strings');
+ok(/HEART_LABEL/.test(src) && /BodyParts3D, © DBCLS, CC BY 4\.0/.test(src), 'label and on-screen credit shown with the heart');
+ok(PROTO_FLAGS.heartIllustration.default === false, 'heartIllustration flag is OFF by default');
+ok(/'js\/heart3d\.js'/.test(readFileSync(new URL('../sw.js', import.meta.url), 'utf8')), 'js/heart3d.js is in the offline shell');
+
+console.log(fails ? `\n${fails} FAILED` : '\nall heart3d tests passed'); process.exit(fails ? 1 : 0);

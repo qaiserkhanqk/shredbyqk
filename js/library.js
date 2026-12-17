@@ -11,6 +11,8 @@ import { LIB_ENTRIES as RUN_DRILLS } from './rundrills.js';
 import { BODY_EXERCISES } from './bodybuild.js';
 import { HOWTO } from './library-howto.js';
 import { EX_IMG, IMG_DIR } from './library-img.js';
+import { GAPS } from './library-gaps.js';
+import { readProtoFlags } from './proto-flags.js';
 
 // Training types shown as extra filters next to the muscle groups.
 export const KINDS = { Plyometrics: 'plyo', Olympic: 'olympic', Stretching: 'stretch', Cardio: 'cardio', Running: 'run', HYROX: 'hyrox', Pilates: 'pilates' };
@@ -18,6 +20,9 @@ export const KINDS = { Plyometrics: 'plyo', Olympic: 'olympic', Stretching: 'str
 export const MUSCLES = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Core', 'Full body'];
 
 const X = (id, name, muscles, equipment, pattern, extra = {}) => ({ id, name, muscles, equipment, pattern, ...extra });
+
+// Only in a browser (node tests run without storage unless a test supplies one).
+function gapsOn() { try { return typeof window !== 'undefined' && !!readProtoFlags().libraryGaps; } catch { return false; } }
 
 export const LIBRARY = [
   // Chest
@@ -361,6 +366,8 @@ export const LIBRARY = [
   ...ATHLETE.map(([id, name, muscles, equipment, pattern, extra]) => X(id, name, muscles, equipment, pattern, extra)),
   ...BODY_EXERCISES.map(([id, name, muscles, equipment, pattern, extra]) => X(id, name, muscles, equipment, pattern, extra)), // home muscle building (js/bodybuild.js)
   ...RUN_DRILLS.map(d => ({ ...d })), // running drills not already in the library (js/rundrills.js)
+  // Gaps found 17 Dec 2026 (js/library-gaps.js), only when the libraryGaps flag is on (OFF until QK reviews the guides).
+  ...(gapsOn() ? GAPS : []).map(([id, name, muscles, equipment, pattern, extra]) => X(id, name, muscles, equipment, pattern, extra)),
 ];
 
 // Flags that decide which NSCA-based rules apply to an exercise (see exercises.js):
