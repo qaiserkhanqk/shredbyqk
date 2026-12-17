@@ -5,10 +5,11 @@
 //    most-forward point relative to the pelvis, toe-off = its most-backward point.
 //  - Side view (sagittal): cadence, stance %, step length, knee flexion at contact and in swing,
 //    hip extension in late stance, trunk lean, left/right symmetry (Robinson et al. 1987).
-//  - Front view (frontal): pelvic drop (Trendelenburg sign), knee alignment, step width.
+//  - Front view (frontal): pelvic drop (hips level or not), knee alignment, step width.
 //  - Norms: walking (Perry & Burnfield, Gait Analysis), running (Heiderscheit 2011 on cadence
 //    and overstriding). This is a movement screen, not a clinical gait lab.
 import { angle, dist, mid, viewOf, fromVertical } from './angles.js';
+import { poseQuality } from './measure-quality.js';
 
 const SIDE = {
   L: { hip: 23, knee: 25, ankle: 27, heel: 29, toe: 31 },
@@ -21,13 +22,18 @@ const smooth = (a, k = 2) => a.map((_, i) => { let s = 0, n = 0; for (let j = i 
 // Robinson symmetry index: 0 = perfect symmetry. >10% is usually considered clinically notable.
 export const symmetry = (l, r) => (Number.isFinite(l) && Number.isFinite(r) && (l + r)) ? Math.abs(l - r) / (0.5 * Math.abs(l + r)) * 100 : NaN;
 
+// Local maxima (or minima) at least minGap frames apart. Equal values are not extrema (13 Dec 2026 review, movement.md:
+// 300 identical frames counted 56 "steps"): an earlier equal value beats a later one, so a flat stretch gives no peak
+// and a flat top counts once, at its first frame.
 function peaks(sig, minGap, wantMax = true) {
   const out = [];
   for (let i = 1; i < sig.length - 1; i++) {
     const v = sig[i]; if (!Number.isFinite(v)) continue;
     let ok = true;
     for (let j = Math.max(0, i - minGap); j <= Math.min(sig.length - 1, i + minGap); j++) {
-      if (j !== i && Number.isFinite(sig[j]) && (wantMax ? sig[j] > v : sig[j] < v)) { ok = false; break; }
+      if (j === i || !Number.isFinite(sig[j])) continue;
+      const beats = wantMax ? sig[j] > v : sig[j] < v;
+      if (beats || (j < i && sig[j] === v)) { ok = false; break; }
     }
     if (ok && (!out.length || i - out[out.length - 1] >= minGap)) out.push(i);
   }
@@ -36,23 +42,69 @@ function peaks(sig, minGap, wantMax = true) {
 
 const NORMS = {
   walk: { cadence: [100, 125], stance: [57, 65], swingKnee: [55, 72], hipExt: [8, 25], trunk: [-5, 8] },
-  run: { cadence: [160, 190], stance: [25, 45], swingKnee: [80, 130], hipExt: [5, 30], trunk: [2, 15], contactKnee: [12, 30] },
+  run: { cadence: [160, 190], stance: [25, 45], swingKnee: [80, 130], hipExt: [5, 30], trunk: [2, 20], contactKnee: [12, 30] },
 };
+
+// Running lines signed off by QK, 11 Dec 2026, after checking them against AddBiomechanics lab running at 2–5 m/s
+// (docs/norms-addbiomechanics-2026-12-11.md). Cadence, trunk lean and how far the foot lands ahead all rise with speed:
+//  - cadence: never flagged for being over 190 (median 193 at 5 m/s); under 160 is flagged only above about 2.5 m/s
+//    (median 161 at 2 m/s). With no speed known the 160 line still applies.
+//  - trunk lean 2–20° (15° flagged 8 of 16 lab runners).
+//  - overstride: ankle at heel strike more than OVERSTRIDE_LEG leg lengths ahead of the hips, or with a known speed,
+//    the lab median at that speed (0.21 at 2 m/s rising to 0.41 at 5 m/s) plus 0.06, kept between 0.30 and 0.50.
+/** A leg (hip, knee and ankle together) counts as seen at this tracker confidence or more. [J] audit B6 value, unchanged. */
+export const LEG_SEEN = 0.6;
+export const CADENCE_LOW_MIN_SPEED = 2.5, OVERSTRIDE_LEG = 0.40;
+/** Overstride line in leg lengths for a running speed in m/s (null or unknown speed: OVERSTRIDE_LEG). */
+export function overstrideLimit(speed) {
+  if (!Number.isFinite(speed) || speed <= 0) return OVERSTRIDE_LEG;
+  return Math.round(Math.min(0.5, Math.max(0.3, 0.21 + (speed - 2) * 0.2 / 3 + 0.06)) * 100) / 100;
+}
 
 /**
  * frames: [{ t: ms, px: 33 landmarks in pixels {x,y,v} }]
+ * speed: running speed in m/s when known (treadmill setting or GPS); makes the cadence and overstride lines speed-aware.
  * returns { ok, reason?, view, mode, metrics:[...], findings:[...], curves:{L,R} }
  */
-export function analyseGait(frames, { mode = 'walk' } = {}) {
-  frames = frames.filter(f => f.px && [23, 24, 25, 26, 27, 28].every(i => f.px[i].v > 0.3));
+export function analyseGait(frames, { mode = 'walk', speed = null } = {}) {
+  // A frame is kept when at least ONE leg's hip, knee and ankle are seen (audit 2026-12-06: side-on, the far leg is hidden
+  // behind the body, so demanding both legs dropped every frame). Which legs get numbers is decided per leg below.
+  frames = frames.filter(f => f.px && Object.values(SIDE).some(s => [s.hip, s.knee, s.ankle].every(i => f.px[i]?.v > 0.3)));
   if (frames.length < 30) return { ok: false, reason: 'I need about 6 seconds of walking with your whole body in view. Try again a little further from the camera.' };
   const fps = (frames.length - 1) / ((frames[frames.length - 1].t - frames[0].t) / 1000);
+  // Real walking before any number (13 Dec 2026 review, movement.md): a person standing still filmed perfectly scored
+  // 100/100 with 337 "steps"/min. A clear picture is not proof of motion, so the feet must move against the hips first.
+  if (!(footTravel(frames) >= MIN_FOOT_TRAVEL)) return { ok: false, still: true, reason: NOT_WALKING };
   const views = frames.map(f => viewOf(f.px));
   const view = views.filter(v => v === 'side').length >= views.length / 2 ? 'side' : 'front';
-  return view === 'side' ? sideView(frames, fps, mode) : frontView(frames, fps, mode);
+  const r = view === 'side' ? sideView(frames, fps, mode, speed) : frontView(frames, fps, mode);
+  // good / fair / poor for this film (14 Dec 2026 5/5 work (measurement)): leg joints seen, frame rate, length, jitter.
+  // Side-on only the measured leg(s) count; front-on both legs.
+  if (r.ok) { const legs = r.legs === 'L' ? ['L'] : r.legs === 'R' ? ['R'] : ['L', 'R']; r.quality = poseQuality(frames, { joints: legs.flatMap(k => [SIDE[k].hip, SIDE[k].knee, SIDE[k].ankle]), kind: 'gait', fps }); }
+  return r;
 }
 
-function sideView(frames, fps, mode) {
+export const NOT_WALKING = 'We couldn\'t see you walking, so there is no result this time. Try again: walk at your usual pace for about 6 seconds with your whole body in view.';
+// How far the feet must move against the hips, in leg lengths (spread between the 10th and 90th percentile of the
+// ankle's position). Side-on walking moves the ankle about 0.5–1 leg length;
+// tracker wobble on a person standing still is a few hundredths.
+export const MIN_FOOT_TRAVEL = 0.06;
+const pct = (a, q) => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.round(q * (s.length - 1)))] : NaN; };
+/** Largest movement of either ankle against the middle of the hips, in leg lengths (only frames where that ankle is seen). */
+export function footTravel(frames) {
+  const legLen = median(frames.map(f => (dist(f.px[23], f.px[27]) + dist(f.px[24], f.px[28])) / 2));
+  if (!(legLen > 0)) return 0;
+  let best = 0;
+  for (const s of Object.values(SIDE)) {
+    const xs = [], ys = [];
+    for (const f of frames) { const a = f.px[s.ankle]; if (!(a?.v > 0.3)) continue; const h = mid(f.px[23], f.px[24]); xs.push((a.x - h.x) / legLen); ys.push((a.y - h.y) / legLen); }
+    if (xs.length < 10) continue;
+    best = Math.max(best, pct(xs, 0.9) - pct(xs, 0.1), pct(ys, 0.9) - pct(ys, 0.1));
+  }
+  return best;
+}
+
+function sideView(frames, fps, mode, speed = null) {
   const N = NORMS[mode];
   // Walking direction from the feet (toe ahead of heel) — works on a treadmill and overground.
   const dir = Math.sign(mean(frames.map(f => (f.px[31].x - f.px[29].x) + (f.px[32].x - f.px[30].x)))) || 1;
@@ -66,21 +118,39 @@ function sideView(frames, fps, mode) {
     const knee = smooth(frames.map(f => 180 - angle(f.px[s.hip], f.px[s.knee], f.px[s.ankle])));
     // Thigh angle from vertical, + = in front of the body (hip flexion), − = behind (hip extension).
     const thigh = smooth(frames.map(f => Math.atan2(dir * (f.px[s.knee].x - f.px[s.hip].x), f.px[s.knee].y - f.px[s.hip].y) * 180 / Math.PI));
-    const hs = peaks(fwd, minGap, true).filter(i => fwd[i] > 0.05);
+    // 15 Dec 2026 (movement brief, Q03): a heel strike found on a frame where that leg's hip, knee or ankle was not seen
+    // (visibility under LEG_SEEN) is a guess, not a step: it is dropped even when the leg is seen well on most frames.
+    const legV = i => Math.min(frames[i].px[s.hip].v, frames[i].px[s.knee].v, frames[i].px[s.ankle].v);
+    const hs = peaks(fwd, minGap, true).filter(i => fwd[i] > 0.05 && legV(i) >= LEG_SEEN);
     const to = peaks(fwd, minGap, false).filter(i => fwd[i] < 0);
     per[k] = { fwd, knee, thigh, hs, to };
   }
 
-  const allHS = [...per.L.hs.map(i => ({ i, s: 'L' })), ...per.R.hs.map(i => ({ i, s: 'R' }))].sort((a, b) => a.i - b.i);
-  if (allHS.length < 4) return { ok: false, reason: 'I couldn\'t pick out enough steps. Walk side-on to the camera for at least 6 seconds, or use a treadmill.' };
+  // Audit B6: side-on, the far leg is hidden behind the body and the tracker mostly guesses it. A leg counts only when
+  // its hip, knee and ankle are seen at a median confidence of 0.6 or more; otherwise it gets no numbers and no
+  // left/right comparison is made (a guessed leg produced asymmetries that were never there).
+  const seen = {};
+  for (const [k, s] of Object.entries(SIDE)) seen[k] = median(frames.map(f => Math.min(f.px[s.hip].v, f.px[s.knee].v, f.px[s.ankle].v))) >= LEG_SEEN;
+  if (!seen.L && !seen.R) return { ok: false, reason: 'I couldn\'t see your legs clearly. Film side-on in good light, with your whole body in view.' };
+  // A clearly seen leg also needs its own steps (13 Dec 2026 review, movement.md): a far leg with high confidence but no
+  // heel strikes (a still foot, a mobility aid, a tracker stuck on the wrong spot) still had its step length marked
+  // acceptable. Each side is measured only from its own events; a seen leg with fewer than 2 heel strikes gets no numbers.
+  const stepless = {};
+  for (const k of ['L', 'R']) { stepless[k] = seen[k] && per[k].hs.length < 2; if (stepless[k]) seen[k] = false; }
+  if (!seen.L && !seen.R) return { ok: false, still: true, reason: NOT_WALKING };
+  const both = seen.L && seen.R;
+  const allHS = [...(seen.L ? per.L.hs.map(i => ({ i, s: 'L' })) : []), ...(seen.R ? per.R.hs.map(i => ({ i, s: 'R' })) : [])].sort((a, b) => a.i - b.i);
+  if (allHS.length < (both ? 4 : 2)) return { ok: false, reason: 'I couldn\'t pick out enough steps. Walk side-on to the camera for at least 6 seconds, or use a treadmill.' };
 
-  const stepTimes = []; for (let j = 1; j < allHS.length; j++) stepTimes.push(T[allHS[j].i] - T[allHS[j - 1].i]);
+  // One leg seen: its heel strikes are a full stride apart, so steps per minute is twice the strides.
+  const stepTimes = []; for (let j = 1; j < allHS.length; j++) stepTimes.push((T[allHS[j].i] - T[allHS[j - 1].i]) / (both ? 1 : 2));
   const cadence = 60 / median(stepTimes.filter(x => x > 0.15 && x < 1.5));
 
   const stats = {};
   const curves = {};
   for (const k of ['L', 'R']) {
     const o = k === 'L' ? 'R' : 'L', p = per[k], q = per[o];
+    if (!seen[k]) { stats[k] = { stance: NaN, swingKnee: NaN, contactKnee: NaN, hipExt: NaN, stepLen: NaN, strike: NaN, n: 0 }; curves[k] = []; continue; }
     const stance = [], swingKnee = [], contactKnee = [], hipExt = [], stepLen = [], strike = [], cycles = [];
     for (let j = 0; j < p.hs.length - 1; j++) {
       const a = p.hs[j], b = p.hs[j + 1], dur = T[b] - T[a];
@@ -92,7 +162,7 @@ function sideView(frames, fps, mode) {
         hipExt.push(-Math.min(...p.thigh.slice(a, toe + 1)));
       }
       contactKnee.push(p.knee[a]);
-      stepLen.push(p.fwd[a] - q.fwd[a]);
+      if (both && Math.min(frames[a].px[SIDE[o].hip].v, frames[a].px[SIDE[o].knee].v, frames[a].px[SIDE[o].ankle].v) >= LEG_SEEN) stepLen.push(p.fwd[a] - q.fwd[a]); // needs the other leg really seen at that moment
       strike.push(p.fwd[a]);
       // Knee curve over one gait cycle, resampled to 0–100 %.
       cycles.push(Array.from({ length: 51 }, (_, n) => { const x = a + (b - a) * n / 50, lo = Math.floor(x), hi = Math.min(b, lo + 1); return p.knee[lo] + (p.knee[hi] - p.knee[lo]) * (x - lo); }));
@@ -109,32 +179,60 @@ function sideView(frames, fps, mode) {
   const inRange = (v, [lo, hi]) => v >= lo && v <= hi;
   const fmt = (v, d = 0) => Number.isFinite(v) ? v.toFixed(d) : '–';
   const avg = key => mean([stats.L[key], stats.R[key]].filter(Number.isFinite));
+  const lowest = key => Math.min(...[stats.L[key], stats.R[key]].filter(Number.isFinite));
   const m = (label, value, unit, norm, ok, si) => metrics.push({ label, value, unit, norm, ok, si });
 
-  m('Cadence', fmt(cadence), 'steps/min', `${N.cadence[0]}–${N.cadence[1]}`, inRange(cadence, N.cadence));
+  // Running: a high cadence is never a fault, and a low one only counts above about 2.5 m/s (or when speed is unknown).
+  const run = mode === 'run', slowJog = run && Number.isFinite(speed) && speed <= CADENCE_LOW_MIN_SPEED;
+  const cadenceLow = !slowJog && cadence < N.cadence[0];
+  const cadenceNorm = !run ? `${N.cadence[0]}–${N.cadence[1]}` : slowJog ? 'no target at a slow jog' : Number.isFinite(speed) ? `${N.cadence[0]}+` : `${N.cadence[0]}–${N.cadence[1]} (higher is fine at speed)`;
+  m('Cadence', fmt(cadence), 'steps/min', cadenceNorm, run ? !cadenceLow : inRange(cadence, N.cadence));
   const stSI = symmetry(stats.L.stance, stats.R.stance);
-  m('Stance time', `${fmt(stats.L.stance)} / ${fmt(stats.R.stance)}`, '% L / R', `${N.stance[0]}–${N.stance[1]}%`, inRange(avg('stance'), N.stance) && !(stSI > 10), stSI);
+  // Stance % from a phone camera rests on guessed foot-contact frames and reads a few points high (master brief, 13 Dec
+  // 2026: the neutral simulated walker read 67% and was flagged). The absolute value gets a 3-point margin; the left/right
+  // comparison, which is what a limp changes, keeps its strict 10% limit.
+  const STANCE_MARGIN = 3;
+  // 13 Dec 2026 review (movement.md): 67% sat under a "57–65%" label, marked in range, next to "Balanced, efficient
+  // gait". What is shown and what is judged must agree: a value outside the shown reference is never in range. Inside
+  // the camera margin it gets its own plain note (recheck, not a fault); beyond the margin it is outside the range.
+  const stAvg = avg('stance'), stIn = inRange(stAvg, N.stance), stNear = !stIn && inRange(stAvg, [N.stance[0] - STANCE_MARGIN, N.stance[1] + STANCE_MARGIN]);
+  m('Stance time', `${fmt(stats.L.stance)} / ${fmt(stats.R.stance)}`, '% L / R', `${N.stance[0]}–${N.stance[1]}% (camera estimate, ±${STANCE_MARGIN} margin)`, Number.isFinite(stAvg) ? stIn && !(stSI > 10) : null, stSI);
   const slSI = symmetry(stats.L.stepLen, stats.R.stepLen);
   m('Step length', `${fmt(stats.L.stepLen * 100)} / ${fmt(stats.R.stepLen * 100)}`, '% leg L / R', 'symmetry < 10%', !(slSI > 10), slSI);
   const skSI = symmetry(stats.L.swingKnee, stats.R.swingKnee);
   m('Knee bend in swing', `${fmt(stats.L.swingKnee)}° / ${fmt(stats.R.swingKnee)}°`, 'L / R', `${N.swingKnee[0]}–${N.swingKnee[1]}°`, inRange(avg('swingKnee'), N.swingKnee) && !(skSI > 10), skSI);
   const heSI = symmetry(stats.L.hipExt, stats.R.hipExt);
-  m('Hip extension', `${fmt(stats.L.hipExt)}° / ${fmt(stats.R.hipExt)}°`, 'L / R', `${N.hipExt[0]}°+`, Math.min(stats.L.hipExt, stats.R.hipExt) >= N.hipExt[0], heSI);
+  m('Hip extension', `${fmt(stats.L.hipExt)}° / ${fmt(stats.R.hipExt)}°`, 'L / R', `${N.hipExt[0]}°+`, lowest('hipExt') >= N.hipExt[0], heSI);
   m('Trunk lean', fmt(trunk), '° forward', `${N.trunk[0]}–${N.trunk[1]}°`, inRange(trunk, N.trunk));
   if (mode === 'run') m('Knee bend at landing', `${fmt(stats.L.contactKnee)}° / ${fmt(stats.R.contactKnee)}°`, 'L / R', `${N.contactKnee[0]}°+`, avg('contactKnee') >= N.contactKnee[0]);
 
-  const weaker = (a, b) => (stats.L[a] < stats.R[a] ? 'left' : 'right');
-  if (cadence < N.cadence[0]) findings.push(mode === 'run'
+  const weaker = a => (!both ? (seen.L ? 'left' : 'right') : stats.L[a] < stats.R[a] ? 'left' : 'right');
+  if (cadenceLow) findings.push(mode === 'run'
     ? { title: 'Low running cadence', why: 'Fewer, longer steps raise braking and impact loads at the knee and hip. A 5–10% cadence increase lowers them (Heiderscheit 2011).', fix: [`Run to a ${Math.round(cadence * 1.07)} bpm metronome`, 'Shorter, quicker steps', 'Land with the foot under the hip'] }
     : { title: 'Slow cadence', why: 'Slower stepping is linked to lower walking confidence and leg power.', fix: ['Brisk walking intervals', 'Calf raises 3×15', 'Step-ups'] });
-  if (mode === 'run' && (stats.L.strike > 0.32 || stats.R.strike > 0.32 || avg('contactKnee') < N.contactKnee[0])) findings.push({ title: 'Overstriding', why: 'The foot lands well ahead of the hips with a near-straight knee, which acts like a brake on every step.', fix: ['Raise cadence 5–10%', 'Think "land under you"', 'A-skips and quick-feet drills'] });
-  if (Math.min(stats.L.hipExt, stats.R.hipExt) < N.hipExt[0]) findings.push({ title: `Limited hip extension (${weaker('hipExt')} side)`, why: 'The thigh doesn\'t travel far enough behind the body at push-off. Common with tight hip flexors from sitting and under-active glutes; it shortens the stride.', fix: ['Half-kneeling hip-flexor stretch 2×45 s', 'Glute bridges and hip thrusts', 'Split squats'] });
+  const strikeMax = overstrideLimit(speed);
+  if (mode === 'run' && (stats.L.strike > strikeMax || stats.R.strike > strikeMax || avg('contactKnee') < N.contactKnee[0])) findings.push({ title: 'Overstriding', why: 'The foot lands well ahead of the hips with a near-straight knee, which acts like a brake on every step.', fix: ['Raise cadence 5–10%', 'Think "land under you"', 'A-skips and quick-feet drills'] });
+  if (lowest('hipExt') < N.hipExt[0]) findings.push({ title: `Limited hip extension (${weaker('hipExt')} side)`, why: 'The thigh doesn\'t travel far enough behind the body at push-off. Common with tight hip flexors from sitting and under-active glutes; it shortens the stride.', fix: ['Half-kneeling hip-flexor stretch 2×45 s', 'Glute bridges and hip thrusts', 'Split squats'] });
   if (avg('swingKnee') < N.swingKnee[0]) findings.push({ title: 'Stiff-knee swing', why: 'The knee doesn\'t bend enough while the leg swings through, which reduces toe clearance and can mean tight quads or weak hip flexors.', fix: ['Quad stretch', 'High-knee marching', 'Hamstring curls'] });
-  if (slSI > 10 || stSI > 10) findings.push({ title: `Uneven steps (${slSI > 10 ? 'step length' : 'stance time'} differs ${fmt(Math.max(slSI || 0, stSI || 0))}%)`, why: 'One leg is doing more work, or one side is being protected. Asymmetry over 10% is worth addressing, and over 15% after an injury suggests incomplete rehab.', fix: ['Single-leg work, weaker side first', 'Single-leg balance 3×30 s', 'See a physio if there was an injury'] });
+  if (slSI > 10 || stSI > 10) findings.push({ title: `Uneven steps (${slSI > 10 ? 'step length' : 'stance time'} differs ${fmt(Math.max(slSI || 0, stSI || 0))}%)`, why: 'Your two sides moved differently in this film. A difference over 10% is worth working on; after an injury, check it with your physio.' /* 14 Dec 2026 5/5 work (measurement): no rehab verdict from one film */, fix: ['Single-leg work, weaker side first', 'Single-leg balance 3×30 s', 'See a physio if there was an injury'] });
+  if (stNear && !(stSI > 10)) findings.push({ title: `Stance time outside the typical range, but only slightly (within the camera margin)`, why: `Your stance time read ${fmt(stAvg)}%, just outside the ${N.stance[0]}–${N.stance[1]}% reference. A phone camera reads this a few points high, so treat it as something to recheck rather than a fault.`, fix: [] });
   if (trunk > N.trunk[1]) findings.push({ title: 'Leaning forward', why: 'Extra forward trunk lean often compensates for weak glutes or limited hip extension.', fix: ['Tall posture cue: "head to the ceiling"', 'Glute and back-extensor strength'] });
-  if (!findings.length) findings.push({ ok: true, title: 'Balanced, efficient gait', why: 'All measures are inside typical ranges and your left and right sides are well matched.', fix: [] });
+  // The summary must agree with the numbers (ChatGPT review 02D, 2026-12-12): a side comparison needs both legs, a
+  // metric with no value is not "in range", and the positive summary needs every metric in range and both legs seen.
+  for (const x of metrics) if (/^–°? \/ –°?$|^–$/.test(x.value)) x.ok = null; // no value on either side: not judged
+  // One leg seen (15 Dec 2026 audit: a leg at 0.59 visibility was dropped, and "step length symmetry < 10%" was still ticked
+  // because a comparison that could not be made counted as "not over 10%"). A row that is only a left/right comparison is
+  // "not assessed", and no row carries a symmetry figure.
+  if (!both) for (const x of metrics) { if (x.label === 'Step length') { x.ok = null; x.norm = 'not assessed: only one leg seen clearly'; } x.si = null; }
+  const outOf = metrics.filter(x => x.ok === false && !findings.some(f => f.title.toLowerCase().includes(x.label.toLowerCase().split(' ')[0])));
+  if (outOf.length) findings.push({ title: `${outOf.map(x => x.label).join(', ')} outside the typical range`, why: 'This is a single film, so treat it as something to recheck rather than a conclusion. Film again on a flat path at your usual pace.', fix: [] });
+  if (!findings.length && both && metrics.every(x => x.ok !== false)) findings.push({ ok: true, title: 'Balanced, efficient gait', why: 'All measures are inside typical ranges and your left and right sides are well matched.', fix: [] });
+  else if (!findings.length && !both) findings.push({ ok: true, title: 'The leg we could see moved within typical ranges', why: 'Only one leg was filmed clearly, so nothing here compares your left and right sides.', fix: [] });
 
-  return { ok: true, view: 'side', mode, metrics, findings, curves, cadence, steps: allHS.length, cycles: stats.L.n + stats.R.n };
+  const quiet = stepless.L ? 'left' : stepless.R ? 'right' : null;
+  if (quiet) findings.push({ title: `No steps found for your ${quiet} leg`, why: `Your ${quiet} leg was in view but we couldn't find it stepping, so it has no numbers and nothing compares your two sides. This can happen with a walking aid or a prosthesis, or if the tracker lost that foot.`, fix: ['Film again side-on at your usual pace', `Walk the other way to film your ${quiet} leg from the near side`] });
+  else if (!both) findings.push({ title: `Only your ${seen.L ? 'left' : 'right'} leg was seen clearly`, why: 'Side-on, the far leg is hidden behind the body, so its numbers would be guesses. Left/right comparison is left out.', fix: [`Film again walking the other way to measure your ${seen.L ? 'right' : 'left'} leg, then compare`] });
+  return { ok: true, view: 'side', mode, metrics, findings, curves, cadence, steps: allHS.length, cycles: stats.L.n + stats.R.n, legs: both ? 'both' : seen.L ? 'L' : 'R' };
 }
 
 function frontView(frames, fps, mode) {
@@ -145,7 +243,9 @@ function frontView(frames, fps, mode) {
   }));
   const base = median(tiltSig);
   const dev = tiltSig.map(v => v - base);
-  const dropR = Math.max(...dev.filter(Number.isFinite)), dropL = -Math.min(...dev.filter(Number.isFinite));
+  // 90th percentile, not the maximum: a few glitchy frames set the maximum (audit 2026-12-06), a real drop repeats every step.
+  const fin = dev.filter(Number.isFinite), p90 = a => { const q = [...a].sort((x, y) => x - y); return q.length ? q[Math.min(q.length - 1, Math.round(0.9 * (q.length - 1)))] : NaN; };
+  const dropR = Math.max(0, p90(fin)), dropL = Math.max(0, p90(fin.map(x => -x)));
   const hipW = median(frames.map(f => dist(f.px[23], f.px[24])));
   const valgus = k => median(frames.map(f => {
     const s = SIDE[k], hip = f.px[s.hip], kn = f.px[s.knee], an = f.px[s.ankle];
@@ -160,19 +260,34 @@ function frontView(frames, fps, mode) {
   const diff = smooth(frames.map(f => f.px[27].y - f.px[28].y));
   const steps = peaks(diff, minGap, true).length + peaks(diff, minGap, false).length;
   const dur = (frames[frames.length - 1].t - frames[0].t) / 1000;
+  // Front-on, steps are counted from the ankles' alternating height. 13 Dec 2026 review (movement.md): this cadence was
+  // always marked acceptable, even at 337 steps/min from a person standing still. It now needs at least 4 counted steps
+  // and a rate a person can walk or run at; otherwise there is no front-view result.
+  if (steps < 4) return { ok: false, still: true, reason: NOT_WALKING };
   const cadence = steps / dur * 60;
+  const plausible = mode === 'run' ? [120, 240] : [40, 160];
+  if (!(cadence >= plausible[0] && cadence <= plausible[1])) return { ok: false, reason: 'We couldn\'t count your steps reliably from the front. Try again side-on to the camera, walking at your usual pace for about 6 seconds.' };
+  const cadNorm = mode === 'run' ? [160, 190] : [100, 125];
 
   const fmt = (v, d = 1) => Number.isFinite(v) ? v.toFixed(d) : '–';
   const metrics = [
     { label: 'Pelvic drop', value: `${fmt(dropL)}° / ${fmt(dropR)}°`, unit: 'L / R hip', norm: 'under 5°', ok: Math.max(dropL, dropR) < 5, si: symmetry(dropL, dropR) },
     { label: 'Knee alignment', value: `${fmt(vL)}% / ${fmt(vR)}%`, unit: 'in(+) L / R', norm: 'under 5%', ok: Math.max(vL, vR) < 5 },
     { label: 'Step width', value: fmt(width * 100, 0), unit: '% hip width', norm: '40–110%', ok: width > 0.4 && width < 1.1 },
-    { label: 'Cadence (estimate)', value: fmt(cadence, 0), unit: 'steps/min', norm: mode === 'run' ? '160–190' : '100–125', ok: true },
+    { label: 'Cadence (estimate)', value: fmt(cadence, 0), unit: 'steps/min', norm: `${cadNorm[0]}–${cadNorm[1]}`, ok: mode === 'run' ? cadence >= cadNorm[0] : cadence >= cadNorm[0] && cadence <= cadNorm[1] },
   ];
   const findings = [];
-  if (Math.max(dropL, dropR) >= 5) findings.push({ title: `Hip drop on the ${dropR > dropL ? 'right' : 'left'} (Trendelenburg sign)`, why: `When you stand on your ${dropR > dropL ? 'left' : 'right'} leg the opposite hip sinks, which points to a weak glute medius on the standing side. Linked to knee and lower-back pain.`, fix: [`Side-lying abduction, ${dropR > dropL ? 'left' : 'right'} side first`, 'Single-leg stance with level hips', 'Lateral band walks'] });
+  // 14 Dec 2026 5/5 work (measurement): one camera can't see a cause, so the finding says what was seen, not why (audit 3.2 wording).
+  if (Math.max(dropL, dropR) >= 5) findings.push({ title: `Hip drop on the ${dropR > dropL ? 'right' : 'left'}`, why: `When you stood on your ${dropR > dropL ? 'left' : 'right'} leg, your hips weren't level: the opposite hip sank. Hip strength work on the standing side is a common way to train this.`, fix: [`Side-lying abduction, ${dropR > dropL ? 'left' : 'right'} side first`, 'Single-leg stance with level hips', 'Lateral band walks'] });
   if (Math.max(vL, vR) >= 5) findings.push({ title: `Knee drifts inward (${vL > vR ? 'left' : 'right'})`, why: 'Dynamic knee valgus loads the inside of the knee and is linked to patellofemoral pain.', fix: ['Clamshells', 'Banded squats, knees out', 'Short-foot drill'] });
   if (width < 0.4) findings.push({ title: 'Narrow, crossover steps', why: 'Feet landing close to or across the midline increase hip and IT-band load.', fix: ['Run or walk along a line, feet either side', 'Hip abductor strength'] });
+  // The summary must agree with the numbers: a metric with no number is "not measured", and a red metric without its
+  // own finding (a wide step, a cadence outside the reference) gets a plain note, so the all-clear never sits beside it.
+  for (const x of metrics) if (!/\d/.test(x.value)) x.ok = null;
+  const covered = { 'Pelvic drop': /Hip drop/, 'Knee alignment': /Knee drifts/, 'Step width': /Narrow/ };
+  const unmeasured = metrics.filter(x => x.ok === null), outOf = metrics.filter(x => x.ok === false && !findings.some(f => covered[x.label]?.test(f.title)));
+  if (outOf.length) findings.push({ title: `${outOf.map(x => x.label).join(', ')} outside the typical range`, why: 'This is a single film from the front, so treat it as something to recheck rather than a conclusion. Filming side-on gives a fuller picture.', fix: [] });
+  if (unmeasured.length) findings.push({ title: `${unmeasured.map(x => x.label).join(', ')} not measured`, why: 'We couldn\'t read this clearly enough from this film, so there is no number for it.', fix: ['Film again in good light with your whole body in view'] });
   if (!findings.length) findings.push({ ok: true, title: 'Hips and knees stay well aligned', why: 'No pelvic drop or knee collapse beyond normal ranges.', fix: [] });
   return { ok: true, view: 'front', mode, metrics, findings, curves: null, cadence, steps };
 }
@@ -180,7 +295,7 @@ function frontView(frames, fps, mode) {
 // ---------- Simulated walker (demo mode + tests) ----------
 // Sagittal-plane forward kinematics with textbook joint-angle patterns. The right leg is given
 // reduced hip extension so the demo has something real to find.
-export function simulateWalker(t, { cycle = 1.1, w = 720, h = 600, asym = true } = {}) {
+export function simulateWalker(t, { cycle = 1.1, w = 720, h = 600, asym = true, farVis = 1 } = {}) {
   const g = (p, c, s) => { let d = Math.abs(p - c); d = Math.min(d, 1 - d); return Math.exp(-(d * d) / (2 * s * s)); };
   const T = 125, S = 120, Lt = 150;
   const H = { x: w * 0.45, y: h * 0.42 + 4 * Math.cos(4 * Math.PI * t / cycle) };
@@ -203,6 +318,6 @@ export function simulateWalker(t, { cycle = 1.1, w = 720, h = 600, asym = true }
   arm((p + 0.5) % 1, 13); arm(p, 14);
   px[23] = pt(H); px[24] = pt({ x: H.x + 3, y: H.y });
   px[25] = pt(L.K); px[27] = pt(L.A); px[29] = pt(L.heel); px[31] = pt(L.toe);
-  px[26] = pt(R.K); px[28] = pt(R.A); px[30] = pt(R.heel); px[32] = pt(R.toe);
+  px[26] = pt(R.K, farVis); px[28] = pt(R.A, farVis); px[30] = pt(R.heel, farVis); px[32] = pt(R.toe, farVis);
   return px;
 }

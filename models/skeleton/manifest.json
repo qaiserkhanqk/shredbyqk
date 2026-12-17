@@ -1,0 +1,767 @@
+{
+ "name": "BodyParts3D anatomical skeleton (simplified for mobile)",
+ "file": "models/skeleton/skeleton.glb",
+ "source": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/ (partof_BP3D_4.0_obj_99.zip, downloaded 15 Dec 2026)",
+ "license": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+ "licenseUrl": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+ "attribution": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+ "modifications": "models/skeleton/MODIFICATIONS.md",
+ "commercialUse": true,
+ "redistributable": true,
+ "illustrative": true,
+ "units": "metres; +X body left, +Y up, +Z front",
+ "triangles": {
+  "original": 581080,
+  "kept": 206172
+ },
+ "joints": {
+  "hipL": [
+   0.0808,
+   0.8128,
+   0.0783
+  ],
+  "kneeL": [
+   0.0734,
+   0.3723,
+   0.0769
+  ],
+  "ankleL": [
+   0.0708,
+   -0.0166,
+   0.0795
+  ],
+  "heelL": [
+   0.0595,
+   -0.0426,
+   0.03
+  ],
+  "toeL": [
+   0.1266,
+   -0.0667,
+   0.2257
+  ],
+  "shoulderL": [
+   0.1509,
+   1.31,
+   0.0781
+  ],
+  "elbowL": [
+   0.2098,
+   1.0404,
+   0.0672
+  ],
+  "wristL": [
+   0.2462,
+   0.8021,
+   0.1196
+  ],
+  "indexL": [
+   0.2841,
+   0.7243,
+   0.1363
+  ],
+  "pinkyL": [
+   0.2318,
+   0.7364,
+   0.1387
+  ],
+  "earL": [
+   0.0482,
+   1.5123,
+   0.0839
+  ],
+  "hipR": [
+   -0.0812,
+   0.812,
+   0.078
+  ],
+  "kneeR": [
+   -0.0717,
+   0.3724,
+   0.0769
+  ],
+  "ankleR": [
+   -0.071,
+   -0.0166,
+   0.0788
+  ],
+  "heelR": [
+   -0.062,
+   -0.0419,
+   0.03
+  ],
+  "toeR": [
+   -0.1267,
+   -0.0667,
+   0.2257
+  ],
+  "shoulderR": [
+   -0.1517,
+   1.3094,
+   0.0803
+  ],
+  "elbowR": [
+   -0.2093,
+   1.0408,
+   0.0667
+  ],
+  "wristR": [
+   -0.2451,
+   0.8026,
+   0.1179
+  ],
+  "indexR": [
+   -0.2839,
+   0.724,
+   0.1375
+  ],
+  "pinkyR": [
+   -0.2316,
+   0.7368,
+   0.1393
+  ],
+  "earR": [
+   -0.0498,
+   1.5125,
+   0.0839
+  ],
+  "nose": [
+   -0.0015,
+   1.5184,
+   0.1789
+  ],
+  "L5": [
+   -0.0014,
+   0.9336,
+   0.0545
+  ],
+  "L1": [
+   -0.0009,
+   1.0464,
+   0.0631
+  ],
+  "C7": [
+   -0.0001,
+   1.3788,
+   0.0665
+  ],
+  "C1": [
+   -0.0009,
+   1.4713,
+   0.0685
+  ]
+ },
+ "segments": [
+  {
+   "name": "pelvis",
+   "parent": null,
+   "pivot": [
+    -0.0002,
+    0.8124,
+    0.0782
+   ],
+   "drive": "pelvis",
+   "bones": [
+    "left hip bone",
+    "right hip bone",
+    "sacrum"
+   ]
+  },
+  {
+   "name": "lumbar",
+   "parent": "pelvis",
+   "pivot": [
+    -0.0014,
+    0.9336,
+    0.0545
+   ],
+   "drive": "blend",
+   "blend": [
+    "pelvis",
+    "torso",
+    0.5
+   ],
+   "bones": [
+    "fifth lumbar vertebra",
+    "first lumbar vertebra",
+    "fourth lumbar vertebra",
+    "intervertebral disk of fifth lumbar vertebra",
+    "intervertebral disk of first lumbar vertebra",
+    "intervertebral disk of fourth lumbar vertebra",
+    "intervertebral disk of second lumbar vertebra",
+    "intervertebral disk of third lumbar vertebra",
+    "second lumbar vertebra",
+    "third lumbar vertebra"
+   ]
+  },
+  {
+   "name": "torso",
+   "parent": "lumbar",
+   "pivot": [
+    -0.0009,
+    1.0464,
+    0.0631
+   ],
+   "drive": "torso",
+   "bones": [
+    "body of sternum",
+    "eighth thoracic vertebra",
+    "eleventh thoracic vertebra",
+    "fifth thoracic vertebra",
+    "first thoracic vertebra",
+    "fourth thoracic vertebra",
+    "intervertebral disk",
+    "intervertebral disk of eighth thoracic vertebra",
+    "intervertebral disk of eleventh thoracic vertebra",
+    "intervertebral disk of fifth thoracic vertebra",
+    "intervertebral disk of first thoracic vertebra",
+    "intervertebral disk of fourth thoracic vertebra",
+    "intervertebral disk of ninth thoracic vertebra",
+    "intervertebral disk of second thoracic vertebra",
+    "intervertebral disk of seventh thoracic vertebra",
+    "intervertebral disk of sixth thoracic vertebra",
+    "intervertebral disk of tenth thoracic vertebra",
+    "intervertebral disk of third thoracic vertebra",
+    "left clavicle",
+    "left eighth rib",
+    "left eleventh rib",
+    "left fifth costal cartilage",
+    "left fifth rib",
+    "left first costal cartilage",
+    "left first rib",
+    "left fourth costal cartilage",
+    "left fourth rib",
+    "left ninth rib",
+    "left scapula",
+    "left second costal cartilage",
+    "left second rib",
+    "left seventh costal cartilage",
+    "left seventh rib",
+    "left sixth costal cartilage",
+    "left sixth rib",
+    "left tenth rib",
+    "left third costal cartilage",
+    "left third rib",
+    "left twelfth rib",
+    "manubrium",
+    "ninth thoracic vertebra",
+    "right clavicle",
+    "right eighth rib",
+    "right eleventh rib",
+    "right fifth costal cartilage",
+    "right fifth rib",
+    "right first costal cartilage",
+    "right first rib",
+    "right fourth costal cartilage",
+    "right fourth rib",
+    "right ninth rib",
+    "right scapula",
+    "right second costal cartilage",
+    "right second rib",
+    "right seventh costal cartilage",
+    "right seventh rib",
+    "right sixth costal cartilage",
+    "right sixth rib",
+    "right tenth rib",
+    "right third costal cartilage",
+    "right third rib",
+    "right twelfth rib",
+    "second thoracic vertebra",
+    "seventh thoracic vertebra",
+    "sixth thoracic vertebra",
+    "tenth thoracic vertebra",
+    "third thoracic vertebra",
+    "twelfth thoracic vertebra",
+    "xiphoid process"
+   ]
+  },
+  {
+   "name": "neck",
+   "parent": "torso",
+   "pivot": [
+    -0.0001,
+    1.3788,
+    0.0665
+   ],
+   "drive": "blend",
+   "blend": [
+    "torso",
+    "head",
+    0.5
+   ],
+   "bones": [
+    "atlas",
+    "axis",
+    "fifth cervical vertebra",
+    "fourth cervical vertebra",
+    "intervertebral disk of axis",
+    "intervertebral disk of fifth cervical vertebra",
+    "intervertebral disk of fourth cervical vertebra",
+    "intervertebral disk of seventh cervical vertebra",
+    "intervertebral disk of sixth cervical vertebra",
+    "intervertebral disk of third cervical vertebra",
+    "seventh cervical vertebra",
+    "sixth cervical vertebra",
+    "third cervical vertebra"
+   ]
+  },
+  {
+   "name": "head",
+   "parent": "neck",
+   "pivot": [
+    -0.0009,
+    1.4713,
+    0.0685
+   ],
+   "drive": "head",
+   "bones": [
+    "ethmoid",
+    "frontal bone",
+    "hyoid bone",
+    "hyoid bone",
+    "left lacrimal bone",
+    "left maxilla",
+    "left nasal bone",
+    "left palatine bone",
+    "left parietal bone",
+    "left temporal bone",
+    "left zygomatic bone",
+    "mandible",
+    "occipital part of head",
+    "right lacrimal bone",
+    "right maxilla",
+    "right nasal bone",
+    "right palatine bone",
+    "right parietal bone",
+    "right temporal bone",
+    "right zygomatic bone",
+    "sphenoid bone",
+    "vomer"
+   ]
+  },
+  {
+   "name": "humerusL",
+   "parent": "torso",
+   "pivot": [
+    0.1509,
+    1.31,
+    0.0781
+   ],
+   "drive": "limb",
+   "to": [
+    0.2098,
+    1.0404,
+    0.0672
+   ],
+   "lm": [
+    11,
+    13
+   ],
+   "bones": [
+    "left humerus"
+   ]
+  },
+  {
+   "name": "forearmL",
+   "parent": "humerusL",
+   "pivot": [
+    0.2098,
+    1.0404,
+    0.0672
+   ],
+   "drive": "limb",
+   "to": [
+    0.2462,
+    0.8021,
+    0.1196
+   ],
+   "lm": [
+    13,
+    15
+   ],
+   "bones": [
+    "left radius",
+    "left ulna"
+   ]
+  },
+  {
+   "name": "handL",
+   "parent": "forearmL",
+   "pivot": [
+    0.2462,
+    0.8021,
+    0.1196
+   ],
+   "drive": "limb",
+   "to": [
+    0.2579,
+    0.7303,
+    0.1375
+   ],
+   "lm": [
+    15,
+    "mid:17,19"
+   ],
+   "bones": [
+    "distal phalanx of left index finger",
+    "distal phalanx of left little finger",
+    "distal phalanx of left middle finger",
+    "distal phalanx of left ring finger",
+    "distal phalanx of left thumb",
+    "left capitate",
+    "left fifth metacarpal bone",
+    "left first metacarpal bone",
+    "left fourth metacarpal bone",
+    "left hamate",
+    "left lunate",
+    "left pisiform",
+    "left scaphoid",
+    "left second metacarpal bone",
+    "left third metacarpal bone",
+    "left trapezium",
+    "left trapezoid",
+    "left triquetral",
+    "middle phalanx of left index finger",
+    "middle phalanx of left little finger",
+    "middle phalanx of left middle finger",
+    "middle phalanx of left ring finger",
+    "proximal phalanx of left index finger",
+    "proximal phalanx of left little finger",
+    "proximal phalanx of left middle finger",
+    "proximal phalanx of left ring finger",
+    "proximal phalanx of left thumb"
+   ]
+  },
+  {
+   "name": "femurL",
+   "parent": "pelvis",
+   "pivot": [
+    0.0808,
+    0.8128,
+    0.0783
+   ],
+   "drive": "limb",
+   "to": [
+    0.0734,
+    0.3723,
+    0.0769
+   ],
+   "lm": [
+    23,
+    25
+   ],
+   "bones": [
+    "left femur",
+    "left patella"
+   ]
+  },
+  {
+   "name": "shankL",
+   "parent": "femurL",
+   "pivot": [
+    0.0734,
+    0.3723,
+    0.0769
+   ],
+   "drive": "limb",
+   "to": [
+    0.0708,
+    -0.0166,
+    0.0795
+   ],
+   "lm": [
+    25,
+    27
+   ],
+   "bones": [
+    "left fibula",
+    "left tibia"
+   ]
+  },
+  {
+   "name": "footL",
+   "parent": "shankL",
+   "pivot": [
+    0.0708,
+    -0.0166,
+    0.0795
+   ],
+   "drive": "limb",
+   "to": [
+    0.1266,
+    -0.0667,
+    0.2257
+   ],
+   "lm": [
+    29,
+    31
+   ],
+   "restFrom": [
+    0.0595,
+    -0.0426,
+    0.03
+   ],
+   "bones": [
+    "distal phalanx of left big toe",
+    "distal phalanx of left fourth toe",
+    "distal phalanx of left little toe",
+    "distal phalanx of left second toe",
+    "distal phalanx of left third toe",
+    "left calcaneus",
+    "left cuboid bone",
+    "left fifth metatarsal bone",
+    "left first metatarsal bone",
+    "left fourth metatarsal bone",
+    "left intermediate cuneiform bone",
+    "left lateral cuneiform bone",
+    "left medial cuneiform bone",
+    "left second metatarsal bone",
+    "left talus",
+    "left third metatarsal bone",
+    "middle phalanx of left fourth toe",
+    "middle phalanx of left little toe",
+    "middle phalanx of left second toe",
+    "middle phalanx of left third toe",
+    "navicular bone of left foot",
+    "proximal phalanx of left big toe",
+    "proximal phalanx of left fourth toe",
+    "proximal phalanx of left little toe",
+    "proximal phalanx of left second toe",
+    "proximal phalanx of left third toe"
+   ]
+  },
+  {
+   "name": "humerusR",
+   "parent": "torso",
+   "pivot": [
+    -0.1517,
+    1.3094,
+    0.0803
+   ],
+   "drive": "limb",
+   "to": [
+    -0.2093,
+    1.0408,
+    0.0667
+   ],
+   "lm": [
+    12,
+    14
+   ],
+   "bones": [
+    "right humerus"
+   ]
+  },
+  {
+   "name": "forearmR",
+   "parent": "humerusR",
+   "pivot": [
+    -0.2093,
+    1.0408,
+    0.0667
+   ],
+   "drive": "limb",
+   "to": [
+    -0.2451,
+    0.8026,
+    0.1179
+   ],
+   "lm": [
+    14,
+    16
+   ],
+   "bones": [
+    "right radius",
+    "right ulna"
+   ]
+  },
+  {
+   "name": "handR",
+   "parent": "forearmR",
+   "pivot": [
+    -0.2451,
+    0.8026,
+    0.1179
+   ],
+   "drive": "limb",
+   "to": [
+    -0.2578,
+    0.7304,
+    0.1384
+   ],
+   "lm": [
+    16,
+    "mid:18,20"
+   ],
+   "bones": [
+    "distal phalanx of right index finger",
+    "distal phalanx of right little finger",
+    "distal phalanx of right middle finger",
+    "distal phalanx of right ring finger",
+    "distal phalanx of right thumb",
+    "middle phalanx of right index finger",
+    "middle phalanx of right little finger",
+    "middle phalanx of right middle finger",
+    "middle phalanx of right ring finger",
+    "proximal phalanx of right index finger",
+    "proximal phalanx of right little finger",
+    "proximal phalanx of right middle finger",
+    "proximal phalanx of right ring finger",
+    "proximal phalanx of right thumb",
+    "right capitate",
+    "right fifth metacarpal bone",
+    "right first metacarpal bone",
+    "right fourth metacarpal bone",
+    "right hamate",
+    "right lunate",
+    "right pisiform",
+    "right scaphoid",
+    "right second metacarpal bone",
+    "right third metacarpal bone",
+    "right trapezium",
+    "right trapezoid",
+    "right triquetral"
+   ]
+  },
+  {
+   "name": "femurR",
+   "parent": "pelvis",
+   "pivot": [
+    -0.0812,
+    0.812,
+    0.078
+   ],
+   "drive": "limb",
+   "to": [
+    -0.0717,
+    0.3724,
+    0.0769
+   ],
+   "lm": [
+    24,
+    26
+   ],
+   "bones": [
+    "right femur",
+    "right patella"
+   ]
+  },
+  {
+   "name": "shankR",
+   "parent": "femurR",
+   "pivot": [
+    -0.0717,
+    0.3724,
+    0.0769
+   ],
+   "drive": "limb",
+   "to": [
+    -0.071,
+    -0.0166,
+    0.0788
+   ],
+   "lm": [
+    26,
+    28
+   ],
+   "bones": [
+    "right fibula",
+    "right tibia"
+   ]
+  },
+  {
+   "name": "footR",
+   "parent": "shankR",
+   "pivot": [
+    -0.071,
+    -0.0166,
+    0.0788
+   ],
+   "drive": "limb",
+   "to": [
+    -0.1267,
+    -0.0667,
+    0.2257
+   ],
+   "lm": [
+    30,
+    32
+   ],
+   "restFrom": [
+    -0.062,
+    -0.0419,
+    0.03
+   ],
+   "bones": [
+    "distal phalanx of right big toe",
+    "distal phalanx of right fourth toe",
+    "distal phalanx of right little toe",
+    "distal phalanx of right second toe",
+    "distal phalanx of right third toe",
+    "middle phalanx of right fourth toe",
+    "middle phalanx of right little toe",
+    "middle phalanx of right second toe",
+    "middle phalanx of right third toe",
+    "navicular bone of right foot",
+    "proximal phalanx of right big toe",
+    "proximal phalanx of right fourth toe",
+    "proximal phalanx of right little toe",
+    "proximal phalanx of right second toe",
+    "proximal phalanx of right third toe",
+    "right calcaneus",
+    "right cuboid bone",
+    "right fifth metatarsal bone",
+    "right first metatarsal bone",
+    "right fourth metatarsal bone",
+    "right intermediate cuneiform bone",
+    "right lateral cuneiform bone",
+    "right medial cuneiform bone",
+    "right second metatarsal bone",
+    "right talus",
+    "right third metatarsal bone"
+   ]
+  }
+ ],
+ "skipped": [],
+ "lods": {
+  "medium": {
+   "file": "models/skeleton/skeleton-medium.glb",
+   "triangles": 131690,
+   "bytes": 3251076,
+   "capScale": 0.45
+  },
+  "low": {
+   "file": "models/skeleton/skeleton-low.glb",
+   "triangles": 78364,
+   "bytes": 2223292,
+   "capScale": 0.18
+  }
+ },
+ "muscles": {
+  "source": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/ (isa_BP3D_4.0_obj_99.zip, downloaded 15 Dec 2026)",
+  "high": {
+   "file": "models/skeleton/muscles-high.glb",
+   "meshes": 84,
+   "triangles": 91140,
+   "bytes": 2279312,
+   "cap": 1100,
+   "error": 0.08
+  },
+  "medium": {
+   "file": "models/skeleton/muscles-medium.glb",
+   "meshes": 84,
+   "triangles": 50330,
+   "bytes": 1300276,
+   "cap": 600,
+   "error": 0.2
+  },
+  "low": {
+   "file": "models/skeleton/muscles-low.glb",
+   "meshes": 84,
+   "triangles": 27662,
+   "bytes": 756196,
+   "cap": 330,
+   "error": 0.35
+  }
+ }
+}

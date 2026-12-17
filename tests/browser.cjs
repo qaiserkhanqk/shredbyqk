@@ -4,7 +4,13 @@
 //   npx playwright install firefox webkit
 // If the chosen browser is not installed, the test stops with exit code 1 and says so: it never silently falls back
 // to another browser or reports a skipped run as passed.
-const pw = require('playwright');
+// Playwright is a pinned devDependency (package.json). A new checkout or worktree needs `npm run test:setup` once.
+let pw;
+try { pw = require('playwright'); } catch (e) {
+  if (e.code !== 'MODULE_NOT_FOUND') throw e;
+  console.error('Playwright is not installed in this checkout. Run once:  npm run test:setup');
+  process.exit(1);
+}
 
 const NAMES = ['chromium', 'firefox', 'webkit'];
 function chosen() {
@@ -29,4 +35,23 @@ async function launch({ chromiumArgs, firefoxUserPrefs, ...opts } = {}) {
     throw e;
   }
 }
-module.exports = { launch, chosen, NAMES };
+
+/** Gets past the sign-up if it is showing and leaves the app on its first screen. Returning users skip it.
+ *  complete brief 13 Dec 2026 §2: the sign-up now opens on Welcome ("Make my plan"); the helper walks the nine-stage
+ *  flow on the General wellbeing route (the old "calm" focus) with the optional name "Test", skipping every optional
+ *  step, then "Use my plan". */
+// route: which sign-up route to take. Wellbeing (default) has no training plan since the complete brief (13 Dec 2026,
+// stage 3); tests of training features pass route: 'physical' so the member has a programme.
+async function finishSignUp(p, { tap = 'click', route = 'wellbeing' } = {}) {
+  // Right after goto the app may not have shown the sign-up yet; checking too early skipped it and left it covering the page.
+  await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(400);
+  if (!(await p.isVisible('#welcome').catch(() => false))) return;
+  if (await p.isVisible('#obMake').catch(() => false)) await require('./lib/signup.cjs').signUp(p, { route, name: 'Test', tap });
+  await p.waitForTimeout(200);
+}
+async function openCycle(p, { tap = 'click' } = {}) {
+  await finishSignUp(p, { tap });
+  // QK 13 Dec 2026: five tabs for everyone; Cycle opens from its card on the front of Home.
+  await p[tap]('.tabs [data-tab=today]'); await p.waitForTimeout(150); await p[tap]('#homeCycle .hc-open');
+}
+module.exports = { launch, chosen, NAMES, finishSignUp, openCycle };

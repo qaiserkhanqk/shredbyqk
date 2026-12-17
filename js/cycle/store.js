@@ -260,3 +260,19 @@ export async function openCycleRepo({ storage, keys, userId, lock = null, notify
     }),
   };
 }
+
+/**
+ * Is there an encrypted cycle record on this phone? Reads presence only: nothing is decrypted (complete brief, 13 Dec
+ * 2026: a phone holding only a Cycle record still belongs to its owner, js/owner.js). Fails closed: if storage cannot be
+ * read it says true, so another account is never connected on the assumption that the phone is empty.
+ */
+export async function hasCycleRecord({ ls = globalThis.localStorage, storage = null } = {}) {
+  try {
+    if (!ls) return false;
+    for (let i = 0; i < ls.length; i++) if ((ls.key(i) || '').startsWith(PREFIX)) return true; // older prototype copies
+    const uid = ls.getItem('shred_cycle_uid'); if (!uid) return false; // Cycle never opened on this phone
+    const st = storage || indexedDbStorage();
+    const snap = await st.snapshot(uid);
+    return !!(snap && snap.text);
+  } catch { return true; }
+}

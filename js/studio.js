@@ -8,16 +8,31 @@
 //      writes audio/cues/<id>.<ext> + manifest.json. Push to GitHub and every client hears QK's real voice.
 // Lines with live numbers ("Set done. 10 reps, 7 clean") stay synthetic: they can't be pre-recorded.
 import { EXERCISES, allRules } from './exercises.js';
+import { SPOKEN } from './studio-lines.js';
+import { toUrdu } from './coach-ur.js';
+import { fixedLines } from './assist-i18n.js';
+
+/** A stable id for a line with no cue id, from its words (case, spaces, emoji and end punctuation don't matter). */
+export function textId(text) {
+  const t = String(text || '').toLowerCase().replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').replace(/\s+/g, ' ').replace(/[.!?۔।\s]+$/u, '').trim();
+  if (!t) return null;
+  let h1 = 0x811c9dc5, h2 = 5381;
+  for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = (Math.imul(h2, 33) + c) >>> 0; }
+  return 't_' + h1.toString(36) + h2.toString(36);
+}
+/** A line with a live number or name in it can't be pre-recorded. */
+export const recordable = text => !!text && !/\d/.test(text) && String(text).trim().length >= 4 && String(text).length <= 220;
 
 const FIXED = [
   ['not_visible', 'I can\'t see you. Step back so your whole body is in the frame.'],
   ['wrong_view', 'Turn side-on to the camera for this one.'],
+  ['wrong_view_front', 'Face the camera for this one.'],
   ['ask_none', 'Do a couple of reps and ask me again.'],
   ['vl25', 'It\'s getting hard now. Two more strong reps.'],
   ['vl40', 'Your reps have slowed right down. That\'s a great place to end the set. Quality over quantity.'],
   ['tempo_ecc', 'Control the way down. Take two seconds.'],
   ['rest10', 'Ten seconds. Get set up.'],
-  ['rest0', 'Rest over. Let\'s go again.'],
+  ['rest0', 'Rest over. Go when you\'re ready.'],
   ['hold_go', 'Go. Hold it.'],
   ['hold_half', 'Halfway. Breathe.'],
   ['hold_10', 'Ten seconds left.'],
@@ -28,11 +43,19 @@ const FIXED = [
 ];
 
 /** Every recordable line: fixed phrases, rep counts, and each form correction plus its praise. */
-export function cueList() {
+export function cueList(extra = []) {
   const seen = new Set(), out = [];
   const add = (id, text, group) => { if (!seen.has(id)) { seen.add(id); out.push({ id, text, group }); } };
   FIXED.forEach(([id, t]) => add(id, t, /^n\d+$/.test(id) ? 'Rep counts' : /^praise/.test(id) ? 'Praise' : 'Coaching'));
   for (const [key, ex] of Object.entries(EXERCISES)) for (const r of allRules(ex)) { add(r.id, r.cue, ex.name); if (r.yes) add('yes_' + r.id, r.yes, ex.name); }
+  // Lines matched by their words: other spoken instructions, Muhammad, slang, and the Urdu version of every line that has one.
+  // A line already listed under a fixed id is not listed again under its words (review 04F: "Ten seconds" twice).
+  const byText = (text, group) => { const id = textId(text); if (id && recordable(text) && !out.some(c => c.text === text)) add(id, text, group); };
+  const english = out.map(c => c.text);
+  for (const [t, g] of SPOKEN) byText(t, g);
+  for (const l of fixedLines()) byText(l.text, l.kind === 'slang' ? 'Slang' : l.lang === 'ur' ? 'Muhammad (Urdu)' : l.lang === 'hi' ? 'Muhammad (Hindi)' : 'Muhammad');
+  for (const t of [...english, ...SPOKEN.map(x => x[0])]) { const ur = toUrdu(t); if (ur) byText(ur, 'Urdu: coaching'); }
+  for (const t of extra) byText(t, 'Heard in the app');
   return out;
 }
 

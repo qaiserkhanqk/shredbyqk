@@ -10,4 +10,11 @@ assert(Math.abs(r.cadence - 60 / 0.55) < 6, `cadence ≈ 109 (got ${r.cadence.to
 assert(r.findings.some(f => /hip extension \(right/.test(f.title)), 'finds the right hip restriction');
 const sym = analyseGait(Array.from({ length: 240 }, (_, i) => ({ t: i / 30 * 1000, px: simulateWalker(i / 30, { asym: false }) })), { mode: 'walk' });
 assert(!sym.findings.some(f => /hip extension/i.test(f.title)), 'symmetric walker: no hip finding');
+// Audit B6: the far leg guessed by the tracker (low confidence) gets no numbers and no left/right comparison.
+const far = analyseGait(Array.from({ length: 240 }, (_, i) => ({ t: i / 30 * 1000, px: simulateWalker(i / 30, { farVis: 0.4 }) })), { mode: 'walk' });
+assert(far.ok && far.legs === 'L', 'far leg unclear: near leg only');
+assert(Math.abs(far.cadence - r.cadence) < 4, `one-leg cadence matches both-leg cadence (${far.cadence.toFixed(1)} vs ${r.cadence.toFixed(1)})`);
+assert(far.metrics.every(m => !(m.si > 0)), 'no symmetry index from a guessed leg');
+assert(!far.findings.some(f => /Uneven steps|right side/.test(f.title)), 'no uneven-steps or right-side finding from a guessed leg');
+assert(far.findings.some(f => /Only your left leg/.test(f.title)), 'says to film the other way for the other leg');
 console.log('ALL PASS');

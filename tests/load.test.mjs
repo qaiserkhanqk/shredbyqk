@@ -1,5 +1,5 @@
 // Readiness, training load and Studio cue-list tests. Run: node tests/load.test.mjs
-import { hooper, readiness, sessionLoad, weekStats, loadSpike, recommendToday } from '../js/load.js';
+import { hooper, readiness, sessionLoad, weekStats, loadSpike, recommendToday, sleepPrefill } from '../js/load.js';
 import { cueList } from '../js/studio.js';
 let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  — ' + detail : ''}`); if (!ok) fails++; };
@@ -34,4 +34,8 @@ check('recommendation: no check-in asks for one', /check-in/.test(recommendToday
 const cues = cueList();
 check('studio: every cue has a unique id and text', new Set(cues.map(c => c.id)).size === cues.length && cues.every(c => c.text && /^[a-z0-9_]+$/i.test(c.id)));
 check('studio: includes rep counts, praise and form corrections', ['n1', 'n20', 'praise1', 'ht_feet_far', 'yes_ht_feet_far', 'sq_valgus'].every(id => cues.some(c => c.id === id)), `${cues.length} lines`);
+// Morning check-in hours slept (2026-12-10): no made-up 7.5; Apple Health's night when there is one.
+check('sleep box: typed hours win', sleepPrefill(6, 8.2) === 6);
+check('sleep box: Apple Health night, to the nearest half hour', sleepPrefill(null, 7.2) === 7);
+check('sleep box: nothing typed and no Health data → blank, not 7.5', sleepPrefill(null, null) === null && sleepPrefill(undefined, undefined) === null);
 console.log(fails ? `${fails} FAILED` : 'ALL PASS'); process.exit(fails ? 1 : 0);

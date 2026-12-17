@@ -58,9 +58,9 @@ Existing features were not changed. Changes to shared files are small:
 | `phaseEducation` | off | Phase card (settings inside the Cycle screen) |
 | `symptomForecast` | off | Experimental "you may want to check in about X" suggestions |
 | `companion` | off | Companion check-ins from **Zara** (`js/cycle/companion.js`; renamed from "QK" on 2026-11-25; she can give her companion another name in settings: letters, spaces, apostrophes and hyphens, up to 20 characters). On days 1–3 of a logged period, and from 2 days before her estimated range (including while it is late), Zara asks "How are you feeling today?". The one-tap answers cover only the categories she switched on. It saves only what she taps ("Fine" saves no symptom), shows at most one message a day, and "Not now" hides it for the day. Each card says "Your answers stay on this phone, encrypted. Nothing is uploaded or shared." It is silent in pregnancy. A heads-up from her own patterns appears only with the pattern research flag. There is an optional companion reminder with neutral lock-screen text; the opt-in detail reads "<name> has a check-in for you." with no health detail. **Wording awaiting clinician review.** |
-| `temperatureEstimate` | off | **Band-adjusted estimate (research)** (`js/cycle/adjust.js`, version `band-adjusted-0.2.0`). It shows a second card **next to** the dates-only estimate, never instead of it, and never logs a period: she still logs and confirms her own starts. It adjusts only when all of these hold: (a) a sustained skin-temperature rise in this cycle (`tempshift.js`) that newer usable nights have **not** shown going back to baseline; (b) at least 2 past cycles with a rise; (c) those past cycles come from the **same band identity** (device, model and firmware, all known) as the current rise, with unknown identity never counted as the same and no compatibility exceptions; (d) after a pregnancy, only cycles that start after it, the same boundary as the dates-only model. Otherwise it says why in plain words and shows the dates-only result, or "Not enough data yet." if neither model can estimate. The research evaluator (`eval.js` `sensorModel`) calls this same function, so both use the same eligibility rules. **Evidence, synthetic only:** in `docs/cycle-eval-synthetic.md`, average error 1–7 days ahead was 1.82 days vs 2.55 for dates only. That shows how the code behaves on made-up data. It is **not real-world accuracy** and must not be quoted as such. The synthetic group contains no pregnancies, no rises that go back to baseline and no band changes, so the 0.2.0 rules did not change those numbers; the regression tests (`tests/cycle-adjust-eligibility.test.mjs`) cover those cases instead. Not validated on real people or a real band. It never mentions ovulation or fertility and is not for contraception. |
-| `pregnancyMode` | off | **Pregnancy and postpartum modes** (`js/cycle/pregnancy.js`; evidence in `docs/pregnancy-postpartum-evidence.md`). She tells the app she is pregnant, with the due date from her midwife or doctor or her last period (+280 days, ACOG CO 700). The pregnancy card shows weeks and days, trimester, due date (an estimate), a note from 37 and from 42 weeks (ACOG CO 579), urgent warning signs (CDC Hear Her) and sources. Pregnancy symptom categories: nausea, heartburn, swelling, back or pelvic pain. **My baby was born** switches to the postpartum card: bleeding after birth is not a period; baby blues and when to talk to someone (NICE CG192); contact by 3 weeks and a full check by 12 weeks (ACOG CO 736); periods can take months and pregnancy is possible before the first one (Jackson & Glasier 2011); warning signs. Postpartum categories: bleeding after birth, healing pain; heavy bleeding shows an urgent alert. **My pregnancy ended** asks no reason, shows a gentle message and pauses Zara until her next period. Estimates and the learning stage restart from cycles after a pregnancy (`dates-only-1.2.0`). Zara checks in weekly in pregnancy and on days 3, 7, 10, 14, then weekly to 12 weeks after birth. All records can be deleted. **Wording awaiting clinician review.** |
-| `midlifeMode` | off | Perimenopause and menopause mode, shown only when she marks that situation herself. It adds six symptoms to track (hot flushes or night sweats, concentration and memory, joint and muscle aches, heart racing, vaginal dryness, bladder changes). It also gives plain descriptions of her logged bleeding pattern against the published STRAW+10 criteria (a repeated 7+ day change in cycle length within 10 cycles; 60+ days without a period; 12 months without a period). It warns her to see a doctor about bleeding after 12 months. It never diagnoses and gives no treatment advice, and nothing is shown with hormonal contraception, pregnancy or another condition. **Wording awaiting clinician review.** Sources: `docs/midlife-evidence.md`. |
+| `temperatureEstimate` | off | **Band-adjusted estimate (research)** (`js/cycle/adjust.js`, version `band-adjusted-0.3.0`). It shows a second card **next to** the dates-only estimate, never instead of it, and never logs a period: she still logs and confirms her own starts. It adjusts only when all of these hold: (0) **the band data is recent**: the last *usable* overnight reading (same quality rules as the temperature rule) is no more than 3 missing nights ago. This is judged by the night measured, never by when the band connected or synced, so late, duplicate or failed readings don't count. The 3-night limit (`ADJUST_PARAMS`) is a provisional, configurable data-continuity setting, not a clinical threshold, and must be validated with the actual band before a pilot (`docs/cycle-validation-plan.md`). When stale, the card says "No recent usable band data. This estimate is based on your logged periods." (or that there aren't enough logged periods), and it resumes only when new usable nights meet every rule; (a) a sustained skin-temperature rise in this cycle (`tempshift.js`) that newer usable nights have **not** shown going back to baseline; (b) at least 2 past cycles with a rise; (c) those past cycles come from the **same band identity** (device, model and firmware, all known) as the current rise, with unknown identity never counted as the same and no compatibility exceptions; (d) after a pregnancy, only cycles that start after it, the same boundary as the dates-only model. Otherwise it says why in plain words and shows the dates-only result, or "Not enough data yet." if neither model can estimate. The card always shows the date of the last usable overnight reading. If an estimated date has passed with no new period logged, it says it is overdue and asks her to log her period; dates are never rolled forward. The research evaluator (`eval.js` `sensorModel`) calls this same function, so both use the same eligibility rules. **Evidence, synthetic only:** in `docs/cycle-eval-synthetic.md`, average error 1–7 days ahead was 1.82 days vs 2.55 for dates only. That shows how the code behaves on made-up data. It is **not real-world accuracy** and must not be quoted as such. The synthetic group contains no pregnancies, no rises that go back to baseline and no band changes, so the 0.2.0 rules did not change those numbers; the regression tests (`tests/cycle-adjust-eligibility.test.mjs`) cover those cases instead. Not validated on real people or a real band. It never mentions ovulation or fertility and is not for contraception. |
+| `pregnancyMode` | off | **Pregnancy and postpartum modes** (`js/cycle/pregnancy.js`; evidence in `docs/pregnancy-postpartum-evidence.md`). She tells the app she is pregnant, with the due date from her midwife or doctor or her last period (+280 days, ACOG CO 700). A "last period" date earlier than a period she logged after it is refused with a request to check it (fixed after ec0c0f4). The pregnancy card shows weeks and days, trimester, due date (an estimate), a note from 37 and from 42 weeks (ACOG CO 579), urgent warning signs (CDC Hear Her) and sources. Pregnancy symptom categories: nausea, heartburn, swelling, back or pelvic pain. **My baby was born** switches to the postpartum card: bleeding after birth is not a period; baby blues and when to talk to someone (NICE CG192); contact by 3 weeks and a full check by 12 weeks (ACOG CO 736); periods can take months and pregnancy is possible before the first one (Jackson & Glasier 2011); warning signs. Postpartum categories: bleeding after birth, healing pain; heavy bleeding shows an urgent alert. **My pregnancy ended** asks no reason, shows a gentle message and pauses Zara until her next period. Estimates and the learning stage restart from cycles after a pregnancy (`dates-only-1.2.0`). Zara checks in weekly in pregnancy and on days 3, 7, 10, 14, then weekly to 12 weeks after birth. All records can be deleted. **Wording awaiting clinician review.** |
+| `midlifeMode` | off | Perimenopause and menopause mode, shown only when she marks that situation herself. After a pregnancy, months without a period are counted from the end of the pregnancy, gaps that contain a pregnancy are left out, and nothing is compared with the 12-month definition while she is marked as recently given birth or breastfeeding (fixed after ec0c0f4). It adds six symptoms to track (hot flushes or night sweats, concentration and memory, joint and muscle aches, heart racing, vaginal dryness, bladder changes). It also gives plain descriptions of her logged bleeding pattern against the published STRAW+10 criteria (a repeated 7+ day change in cycle length within 10 cycles; 60+ days without a period; 12 months without a period). It warns her to see a doctor about bleeding after 12 months. It never diagnoses and gives no treatment advice, and nothing is shown with hormonal contraception, pregnancy or another condition. **Wording awaiting clinician review.** Sources: `docs/midlife-evidence.md`. |
 | `comfortSuggestions` | off | After moderate or severe pain is logged: heat, gentle movement or a warm drink, each with its published evidence. Then "did it help?", and the options are ordered by her own answers. Warning signs are always shown. Never medicines, supplements, doses, diets, calories or weight. **Wording awaiting clinician review.** See `docs/competitor-gaps.md`. |
 | `temperatureResearch` | off | Retrospective temperature-rise display. Never feeds the period estimate. |
 | `patternInsights` | off | Symptom-pattern findings and the "around now" insight. **Research, unvalidated.** Synthetic false-pattern rates range from 1.5% to 94.5% depending on logging (`docs/cycle-fixes-29780c5.md`) |
@@ -84,7 +84,77 @@ Flags live in `localStorage['shred_flags_v1']` because they are not health data.
 - **Optional symptoms.** Pain, energy, mood, cravings and sleep are each off until switched on, and each has a one-line explanation. Turning one off stops collection and asks whether to delete past entries. Mood is self-reported only; nothing is inferred from sensors.
 - **History.** You can see and edit periods, cycle lengths (marked as used or not used), and day logs per cycle, including the current one.
 
+## Personalised sign-up (`js/onboarding.js`, product owner's flow, 2026-11-27)
+- **On first launch, the welcome screen asks "Which best describes you?"** Woman / Man / Other or prefer not to say. It is optional; skipping changes nothing and the question is offered again next time.
+- **Man:** no further questions. Period tracking, the Cycle tab, cycle reminders and Zara stay off. The switch is still in You > Profile; it is never shown to him on screen.
+- **Woman, or Other or prefer not to say:** "How old are you?" (Under 18 / 18 or over).
+  - **Under 18:** period tracking is never turned on (minimum raised from 13 to 18 by the product owner, 2026-11-27). A kind note says it is for ages 18 and over, and that a parent or guardian, a school nurse or a doctor can help with questions about periods. The Profile switch is disabled for her, with the same note.
+  - **No "my parent agreed" tick box:** anyone can tick it, so it would look like parental consent without being it. A real teen mode would need a verified parent (accounts) and legal advice first.
+  - **Limits:** the age is what she says; the app can't check it.
+  - **18 and over:** "Would you like to track your periods?"
+- **Her answers to "Would you like to track your periods?":**
+  - **Yes:** period tracking and Zara are turned on by her answer, and she goes straight to her cycle screen. A **Cycle** tab appears in the bottom bar.
+  - **Not right now, then pregnant, recently gave birth or menopause:** that mode is turned on, and after consent its form opens ready for her to fill in.
+  - **No, or just not now:** nothing is turned on. She is told she can turn it on in You > Profile.
+- **Zara introduces herself on screen** as "your cycle companion": never as clinical or medical, and never in a notification. The consent terms are shown, unchanged, before anything is stored.
+- **Zara's first question, after consent:** "When did your last period start?", plus the one before if she remembers. Only the dates she enters are saved, and two dates give her a first, early estimate.
+- **Privacy:** gender and age band are kept in the app's profile on the phone, and "Woman"/"Man" also pre-fills the body-fat formula's sex. The period answer is never stored with the profile; it only sets the switches. Nothing is uploaded.
+- **Tests:** `tests/onboarding.test.mjs` (23) and `tests/onboarding-ui.cjs` (27, Chromium, WebKit and Firefox). They were written first; the failing runs are in `docs/test-logs/`.
+- **Not built:** a teen mode (it needs verified parental consent, age-appropriate wording, clinician review and legal advice).
+
+## Her premenstrual pattern and the question budget (flag `premenstrualPatterns`, off; 2026-11-27)
+- **New optional symptoms:** appetite, bloating, breast tenderness and headache.
+- **The rule:** after 3 cycles with logs before and after her period, a symptom that was clearly stronger in the 7 days before her period than on cycle days 4 to 10 is "her pattern". This is adapted from the C-PASS rule (C-PASS used daily 1–6 ratings of set items; the app applies its windows and 30% rise to its own shorter scales, which has not been validated); the counts are always shown.
+- **In the 7 days before her expected period:** a gentle in-app note ("may be part of that pattern"; other causes named) and at most 3 one-tap questions.
+- **PMDD note:** shown for a mood pattern.
+- **Never:** labels, diets or calories.
+- **Question budget:** one check-in a day (Zara stays quiet on days "Has your period started?" or the premenstrual questions show); no new notifications; backs off after 3 "Not now" in a row; a "Light" setting.
+- **Synthetic comparison:**
+
+  | Method | False patterns | Patterns found |
+  |---|---|---|
+  | C-PASS (the app's rule) | 0.2–0.5% | 32–34% |
+  | Strict rule | 0.7% | 13–14% |
+  | Older finder | 32–33% | ~90% |
+
+- **More detail:** `docs/premenstrual-patterns.md`, `docs/premenstrual-eval-synthetic.md`.
+
+## Period-start check-ins (`js/cycle/checkins.js`, always on with cycle tracking)
+- **Why:** logging quality decides accuracy. On the real Marquette data, recording starts 1–3 days late (the day she remembered, not the real day) raised the dates-only error:
+
+  | Starts recorded late | Average error |
+  |---|---|
+  | none | 2.21 days |
+  | 1 in 3 | 2.68 days |
+  | 2 in 3 | 2.99 days |
+
+- **"Has your period started?"** appears from the first day of her range.
+  - It stays quiet about the period she has just logged: until its logged end, or her usual period length, or 7 days, and always ends before her typical date. (The first version assumed about 4-week cycles and never asked people with short or variable cycles; fixed after a531ff2.)
+  - The same "not about the period she has just logged" rule is shared by Zara's "period soon" check-in and the "Has your period started?" reminder (`inLatestPeriod`); both used to assume about 4-week cycles (fixed after ec0c0f4).
+  - It offers the **real start day**: Today, Yesterday, 2 days ago, or another date. It never offers a day on or before her last start.
+  - "Not yet" records no bleeding today only if she hasn't logged bleeding today (it never overwrites spotting she logged), and "Spotting only" also answers the question for the day.
+  - An unsaved "Another day" date survives a redraw. If it becomes impossible (for example her last start was corrected to a later day), it is cleared with a note saying so.
+  - It also offers "Spotting only" and "Not yet" ("Not yet" quiets it for the day).
+  - **If late:** it asks daily for 7 days after her range, then every 3 days. These are UI choices, not physiology, and the wording stays gentle.
+- **Zara's "My period started"** also asks which day.
+- **A possibly forgotten period:** if her latest gap is about two of her usual cycles (within max(3 days, her spread), and longer than any of her earlier cycles), it **asks** whether she missed logging one. It never assumes.
+  - "Yes" stops that gap being used as one long cycle.
+  - "No" keeps her dates exactly as entered. If the gap is outside the app's 15–90 day check (for example 96 days), it still isn't used in her estimate, and a card says so: her dates are saved, but the gap isn't used unless she confirms it. She can **review the dates**, **use this gap in her estimate** (her explicit tap), or **keep it out**. The same "Gap before is correct" box is in her history.
+  - **Not during or across a pregnancy:** no question while she is pregnant (pregnancy mode or the "Pregnant" tick), none for a gap that crosses a pregnancy, and after a pregnancy only cycles since then count as her usual cycle (the same restart the estimate uses). Her history can still be edited by hand.
+- **Never automatic:** nothing is logged without her tap.
+
 ## Next-period estimate: the algorithm
+
+> **Since `dates-only-2.0.0` (2026-11-26, product owner's decision): calibrated range.**
+> - The **date** is unchanged: last start + the median of the last ≤ 6 usable cycles.
+> - The **range** is the date ± 1.20 × her cycle-to-cycle spread, rounded to whole days. The spread is steadied by a population spread of 2.94 days, worth 3 cycles, so early ranges aren't falsely narrow.
+> - **How it was set:** both numbers were tuned on the development group of real data (Marquette, 44 women). On the held-out test group (100 women), the real next start fell inside the range **83.5%** of the time, and 80–85% at every history length. The old shortest-to-longest window managed 20% after one cycle and 69% overall (`docs/design-comparison-marquette.md`).
+> - **What users are told (reworded 2026-11-29, audit overclaim 1):** "In a research group of women with fairly regular cycles, about 8 in 10 periods started inside a range like this. Yours may come earlier or later." The figure is never shown without who it was measured on. When her cycles are labelled "variable", the card adds that we don't know how often it holds for her. The detail text and the disclaimer say the same, plus that it isn't validated for her or clinically.
+> - **The range does not update as the cycle goes on (audit gap 7, deliberately not built on 2026-11-29).** See "Flow logging and doctor checks" below for why.
+> - **What stays the same:** no population cycle length ever sets the date, and there is no date before one completed cycle.
+> - **On the result:** it carries `calibrated: true`, `intervalSource: 'calibrated-80'`, the settings, the source and the held-out coverage.
+> - **Not yet done:** confirmation on a second dataset, such as mcPHASES.
+> - The notes below describe earlier versions.
 
 > **Since 80ea40f (`dates-only-1.1.0`):**
 > - The dates come from past cycles only, with **no padding**. With 1–2 cycles there is no ±2 days.
@@ -100,7 +170,7 @@ Flags live in `localStorage['shred_flags_v1']` because they are not health data.
    - the user marked "missed a log before this", or
    - its length is outside 15–90 days and the user hasn't confirmed it. Such cycles are kept and shown, but marked "check this".
 2. **Take the recent ones.** Use the last ≤ 6 usable cycles. The **typical length** is their median.
-3. **Range** = last start + shortest … last start + longest.
+3. **Range** (since 2.0.0) = the date ± 1.20 × her spread, steadied by a population spread of 2.94 days. Before 2.0.0 it was shortest … longest.
 4. **States:**
 
 | State | When | Shown |
@@ -200,7 +270,34 @@ See [docs/wearable-sdk-requirements.md](docs/wearable-sdk-requirements.md).
 - Details: `docs/fixes-21317c5.md`.
 
 ## Summary for a doctor
-Settings → "Summary for a doctor" builds a plain-text summary of the person's own entries **only when they ask** (`js/cycle/summary.js`). It can be printed or saved as a local text file. Nothing is stored or sent. It contains no estimates, patterns, wearable or fertility content. Details and tests: `docs/cycle-summary-lh.md`.
+Settings → "Summary for a doctor" builds a plain-text summary of the person's own entries **only when they ask** (`js/cycle/summary.js`). It can be printed or saved as a local text file. Nothing is stored or sent. It contains no estimates, patterns, wearable or fertility content. Since 2026-11-29 it also lists flow by level, her answers to the two impact questions, and the "worth talking to a doctor" points with their figures (or says that none was met, or why they are paused). Details and tests: `docs/cycle-summary-lh.md`.
+
+## Flow logging and doctor checks (2026-11-29)
+
+Built from `docs/research/cycle-audit-2026-11-29.md` (gaps 2, 3, 5, 6 and the overclaim list). Always on with cycle tracking; no separate flag. **All wording and every threshold await the gynaecologists' review.** Details: `docs/cycle-doctor-checks.md`.
+
+- **Flow.** On any day she can log flow (light, medium, heavy, very heavy) and answer "Does your bleeding get in the way of your day?" (yes or no; NICE NG88 judges heavy bleeding by its effect on her life). Both are part of period logging (core consent), stored in the encrypted store like other day entries, with the same history, export and delete. They are not symptom categories, so pattern and forecast code never read them.
+- **Pain impact.** With the Pain category on, the log also asks "Did pain stop you doing your usual things?" (NICE NG73 uses impact, not severity). It is deleted with the Pain category.
+- **Checks** (`js/cycle/doctorchecks.js`, pure, `doctor-checks-0.1.0`). Over about the last 6 months of her own logs:
+
+  | Check | Rule | Source |
+  |---|---|---|
+  | Cycle length | 2 or more usable cycles shorter than 24 or longer than 38 days | FIGO 2018 |
+  | Variation | 3 or more usable cycles, shortest and longest more than 9 days apart | FIGO 2018 |
+  | No period | 90 days or more since her last logged start | ACOG CO 651; StatPearls NBK431055 |
+  | Long periods | 2 or more periods longer than 8 days (logged ends only) | FIGO 2018 |
+  | Spotting | spotting between periods in 2 or more cycles | Apple's "persistent spotting" |
+  | Heavy flow | heavy or very heavy flow that got in the way of her day, in 2 or more cycles | NICE NG88 |
+  | Pain | pain that stopped her usual things, in 2 or more cycles | NICE NG73 |
+
+  - Each says "This is worth talking to a doctor about" and what was seen, in numbers. No condition is named and nothing is diagnosed.
+  - **Paused** while she is pregnant, recently gave birth or breastfeeding, or using hormonal contraception. In perimenopause or menopause the three timing checks are off (the midlife card covers them).
+  - Gaps marked as a missed log, gaps that contain a pregnancy and logs from before her last pregnancy ended are not counted. A blank day is unknown; an unanswered impact question is never read as "yes".
+  - The card is calm (no alert styling), links its sources, offers the doctor summary, and has "Hide for now" (30 days, or until something new appears). The summary always lists the checks.
+- **Overdue next step.** When her period is later than her range: "If there's a chance you could be pregnant, a home pregnancy test can tell you", and to talk to a doctor if it has not come 3 months after her last one. From 90 days it says this is worth talking to a doctor about. The app never says or suggests she is pregnant. Not shown in pregnancy or postpartum.
+- **The day form now shows the chosen date's entries.** Picking another date in the log loads what is saved for that date. Before, saving another date could overwrite or clear that date's entries.
+- **Not built: a range that updates as the cycle goes on (audit gap 7).** The calibrated range (z = 1.20, 83.5% held-out coverage) was measured for a range fixed at her last start. Cutting it at today, or recomputing it on "no period yet", changes what the "8 in 10" figure means: once early days have passed without a period, fewer than 8 in 10 of the remaining starts fall inside what is left. A new conditional range needs its own tuning and held-out check on the Marquette data before any figure is shown, and `checkins.js`, reminders and the overdue flag all read the range's end. Doing it without that validation would break the calibration tests' meaning, so it was left out. Next step: evaluate a conditional range in `tools/` on the Marquette development group, then decide.
+- **Not built, by design:** phase-based training or calorie rules (the audit's evidence review does not support them).
 
 ## Reminders
 
@@ -331,6 +428,7 @@ It reports:
 - **Cycle-day alignment is coarse for variable cycles.** Patterns are aligned from day 1, so pre-period symptoms in variable cycles may be missed.
 - **Reminders can't arrive while the app is closed.**
 - **The UI is functional rather than polished,** and has not been through an accessibility audit.
+- **The doctor checks are unreviewed.** Thresholds (FIGO 24–38 days rather than 21–35; 2 or more times; 90 days; 6-month look-back), exclusions and wording are in one place (`THRESHOLDS` in `js/cycle/doctorchecks.js`) for the gynaecologists to change. Whether data-driven "talk to a doctor" prompts make this medical-device software in the UAE is not assessed (audit section 8, item 13).
 - **Some phrasing still needs review:** the "Not yet" check-in, the "usual range has passed" message and the consent copy need clinical, legal and plain-language review.
 
 ## Open items and blockers

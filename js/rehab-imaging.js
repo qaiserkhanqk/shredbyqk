@@ -1,0 +1,107 @@
+// Imaging reports in rehab intake (QK, 17 Dec 2026, MedGemma 2 request; recommendation: docs/medgemma2-recommendation.html).
+//
+// What this is: a place to keep a photo or PDF of a written scan report (X-ray, MRI, CT, ultrasound) next to the
+// rehab programme, with the person's own words about what they were told to avoid. It is for the physio or doctor
+// to read. What it is NOT: the app does not read the image or the report, and nothing here changes the programme.
+// Every item is saved as "needs clinician review"; only a named clinician can mark it reviewed, and even then the
+// programme changes only through the clinician's own edits in clinician mode.
+//
+// Behind a feature flag that is OFF by default. It stays off until QK says yes after reading the recommendation.
+// Not health data, so the flag lives in plain localStorage under its own key, like JOINT_FLAGS in js/joints.js.
+// Pure functions: js/rehab-imaging-ui.js draws the screens and keeps the file on the phone.
+
+export const IMAGING_FLAGS = Object.freeze({
+  imagingReport: { default: false, label: 'Add an imaging report in rehab intake', note: 'off until QK approves (17 Dec 2026)' },
+});
+const FLAG_KEY = 'shred_imaging_flags_v1';
+export function readImagingFlags(storage = globalThis.localStorage) {
+  let saved = {}; try { saved = JSON.parse(storage?.getItem(FLAG_KEY) || '{}') || {}; } catch { saved = {}; }
+  return Object.fromEntries(Object.entries(IMAGING_FLAGS).map(([k, d]) => [k, typeof saved[k] === 'boolean' ? saved[k] : d.default]));
+}
+export function setImagingFlag(name, on, storage = globalThis.localStorage) {
+  if (!(name in IMAGING_FLAGS)) throw new Error('Unknown flag: ' + name);
+  const f = readImagingFlags(storage); f[name] = !!on;
+  try { storage.setItem(FLAG_KEY, JSON.stringify(f)); } catch { /* storage blocked */ }
+  return f;
+}
+export const imagingOn = (storage = globalThis.localStorage) => readImagingFlags(storage).imagingReport;
+
+export const SCAN_KINDS = Object.freeze([['xray', 'X-ray'], ['mri', 'MRI'], ['ct', 'CT scan'], ['ultrasound', 'Ultrasound'], ['other', 'Other']]);
+export const STATUS = Object.freeze({ needsReview: 'needs-review', reviewed: 'reviewed' });
+
+// Files: a photo of the report, or the PDF. 10 MB is a long PDF or a phone photo with room to spare; the file stays
+// on the phone (IndexedDB), so the limit is about the phone's storage, not a server. [J]
+export const MAX_BYTES = 10 * 1024 * 1024;
+const OK_TYPES = ['image/jpeg', 'image/png', 'image/heic', 'image/heif', 'image/webp', 'application/pdf'];
+export const ACCEPT = OK_TYPES.join(',');
+export function checkFile(f) {
+  if (!f) return { ok: true, none: true };
+  if (!OK_TYPES.includes(String(f.type || '').toLowerCase())) return { ok: false, why: 'Add a photo (JPG, PNG or HEIC) or a PDF of the written report.' };
+  if (!(f.size > 0)) return { ok: false, why: 'That file is empty. Try taking the photo again.' };
+  if (f.size > MAX_BYTES) return { ok: false, why: 'That file is over 10 MB. Take a photo of the report page instead.' };
+  return { ok: true };
+}
+
+// The person's own words about what to avoid. Required: it is what the physio checks against the report.
+export const RESTRICTIONS_MIN = 10;
+export const RESTRICTIONS_MAX = 600;
+
+/**
+ * Build a new item from the intake fold. Returns { item } or { error }. Nothing is saved here.
+ * Required: their own words about what to avoid, and agreement to keep it on the phone. File optional (some people
+ * only have what the doctor told them).
+ */
+export function newImagingItem({ kind = 'other', takenOn = '', restrictions = '', area = null, condId = null, consent = false, file = null } = {}, now = Date.now()) {
+  const words = String(restrictions || '').trim().replace(/\s+/g, ' ');
+  if (words.length < RESTRICTIONS_MIN) return { error: 'In your own words, write what the report or your doctor said to avoid or be careful with. If nothing, write "Nothing to avoid".' };
+  if (words.length > RESTRICTIONS_MAX) return { error: `Keep it under ${RESTRICTIONS_MAX} characters: just the things to avoid.` };
+  if (!consent) return { error: 'Tick the box to keep this report on your phone.' };
+  const fc = checkFile(file); if (!fc.ok) return { error: fc.why };
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(takenOn) ? takenOn : null;
+  if (date && new Date(date + 'T12:00').getTime() > now) return { error: 'The scan date is in the future.' };
+  const kinds = SCAN_KINDS.map(k => k[0]);
+  return { item: {
+    id: 'im' + now.toString(36) + Math.random().toString(36).slice(2, 6),
+    at: now, kind: kinds.includes(kind) ? kind : 'other', takenOn: date, area, condId,
+    restrictions: words, // the person's words, shown as theirs: never rewritten or summarised by the app
+    file: file ? { name: String(file.name || 'report').slice(0, 80), type: String(file.type).toLowerCase(), size: file.size } : null,
+    status: STATUS.needsReview, review: null,
+    affectsPlan: false, // fixed: an imaging item never changes the programme by itself
+    consent: { at: now, where: 'phone' },
+  } };
+}
+
+/** Add an item to the person's list (S.rehab.imaging). Returns the list. */
+export function addImaging(list, item) { const l = Array.isArray(list) ? list : []; l.push(item); return l; }
+/** Remove one item. The UI deletes the file from the phone too. */
+export const removeImaging = (list, id) => (Array.isArray(list) ? list.filter(x => x.id !== id) : []);
+
+/**
+ * A clinician marks the report read (clinician mode only; not built yet, see the build plan). Needs a name and a
+ * role. It records that a person read it; it does not change the programme.
+ */
+export function markReviewed(item, { name = '', role = '', note = '' } = {}, now = Date.now()) {
+  const n = String(name).trim(), r = String(role).trim();
+  if (!n || !r) return { error: 'A clinician\'s name and role are needed to mark a report as read.' };
+  return { item: { ...item, status: STATUS.reviewed, review: { at: now, name: n.slice(0, 80), role: r.slice(0, 60), note: String(note).trim().slice(0, 600) }, affectsPlan: false } };
+}
+
+const kindName = k => (SCAN_KINDS.find(x => x[0] === k) || SCAN_KINDS[4])[1];
+/** Plain words for one item, for the card. */
+export function imagingLine(item, fmt = t => new Date(t).toLocaleDateString()) {
+  const when = item.takenOn ? `taken ${fmt(new Date(item.takenOn + 'T12:00').getTime())}` : 'date not given';
+  return {
+    title: `${kindName(item.kind)} report · ${when}`,
+    status: item.status === STATUS.reviewed && item.review ? `Read by ${item.review.name} (${item.review.role}) on ${fmt(item.review.at)}` : 'Needs clinician review',
+    words: `You wrote: "${item.restrictions}"`,
+    file: item.file ? `${item.file.type === 'application/pdf' ? 'PDF' : 'Photo'} kept on this phone` : 'No file added',
+  };
+}
+
+/** For the shared physio record and the export: the text only. The file itself never leaves the phone here. */
+export const imagingForRecord = list => (Array.isArray(list) ? list : []).map(x => ({
+  at: x.at, kind: x.kind, takenOn: x.takenOn, area: x.area, restrictions: x.restrictions, status: x.status,
+  review: x.review ? { at: x.review.at, name: x.review.name, role: x.review.role } : null, hasFile: !!x.file,
+}));
+
+export const NOTICE = 'Shred does not read scans or reports. Your physio or doctor reads them. Adding a report does not change your programme.';

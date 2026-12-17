@@ -1,0 +1,25 @@
+// How each muscle felt → sets next time; a stalled lift.
+import * as M from '../js/musclefeel.js';
+let fail = 0;
+const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
+const LIB = { bench: { muscles: ['Chest', 'Triceps'] }, fly: { muscles: ['Chest'] }, row: { muscles: ['Back', 'Biceps'] }, burpee: { muscles: ['Full body'] }, curl: { muscles: ['Biceps'] } };
+const D = 864e5, T = Date.UTC(2026, 11, 1, 9);
+check('main muscles: each exercise\'s first, no repeats, no "Full body"', M.mainMuscles(['bench', 'fly', 'row', 'burpee', 'curl'], LIB).join() === 'Chest,Back,Biceps');
+let L = M.record([], 'Chest', 1, T); L = M.record(L, 'Chest', 0, T + 3600e3);
+check('one answer per muscle per day: a second tap changes it', L.length === 1 && L[0].v === 0);
+L = [{ at: T, muscle: 'Chest', v: 1 }, { at: T + 2 * D, muscle: 'Chest', v: 1 }, { at: T + 4 * D, muscle: 'Chest', v: 1 }, { at: T + D, muscle: 'Back', v: -1 }, { at: T + 3 * D, muscle: 'Biceps', v: 0 }];
+const a = M.setAdjust(L, T - D);
+check('easy answers add up, capped at +2; too much takes one off; just right changes nothing', a.Chest === 2 && a.Back === -1 && !('Biceps' in a), JSON.stringify(a));
+check('only this month\'s answers count', !('Back' in M.setAdjust(L, T + 1.5 * D)) && M.setAdjust(L, T + 1.5 * D).Chest === 2);
+check('easy then too much: back to the plan', !('Chest' in M.setAdjust([{ at: T, muscle: 'Chest', v: 1 }, { at: T + D, muscle: 'Chest', v: -1 }])));
+const r = M.applyAdjust([['bench', 4, '6-8'], ['fly', 3, '12'], ['row', 1, '10']], { Chest: 2, Back: -1 }, LIB);
+check('the change goes on the first exercise for that muscle only; never below 1 set', r.items[0][1] === 6 && r.items[1][1] === 3 && r.items[2][1] === 1 && r.items[0][2] === '6-8' && r.changed.length === 1, JSON.stringify(r));
+check('overall feel from the muscles', M.overall({ Chest: 1, Back: 1 }) === 'easy' && M.overall({ Chest: 1, Back: -1 }) === 'hard' && M.overall({ Chest: 0 }) === 'right' && M.overall({}) === null);
+const s = (kg, reps, d, x = {}) => ({ ex: 'bench', kg, reps, at: T + d * D, ...x });
+const flat = [s(80, 5, 0), s(82.5, 5, 3), s(80, 5, 6), s(82.5, 4, 9), s(80, 6, 12)];
+check('stalled: three sessions without beating the best before them', !!M.stalled(flat, 'bench'));
+check('not stalled when a recent session beat it', !M.stalled([...flat.slice(0, 4), s(85, 5, 12)], 'bench'));
+check('not stalled with too little history', !M.stalled(flat.slice(0, 3), 'bench'));
+check('warm-ups and a day\'s lighter sets don\'t count', M.sessionBests([s(40, 8, 0, { type: 'W' }), s(80, 5, 0), s(70, 8, 0)], 'bench').length === 1);
+if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
+console.log('musclefeel: all pass');

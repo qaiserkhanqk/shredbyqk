@@ -1,0 +1,2 @@
+# BLANK TEMPLATE (Appendix A.7) - NOT observed data. Physical validation: NOT RUN - no physical data. Pseudonyms only; a withheld value stays blank and needs a reason.
+setup_id,system,board_pattern,measured_square_mm,calibration_method,lens_resolution_fps_a_b,unique_inference_event_hz,distance_height_angle,reprojection_px,one_m_check_cm,offset_residual_ms,drift_ms,missing_duplicate_pct,status,status_reason

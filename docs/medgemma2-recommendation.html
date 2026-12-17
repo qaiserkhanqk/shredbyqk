@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MedGemma 2 and Shred rehab</title>
+<meta name="claude:search" content="A recommendation on whether a fitness app's injury rehab section should use Google's MedGemma 2 medical AI model to read X-ray and MRI images. It gives the verdict first, a three-step plan, the model facts with sources, the regulatory and privacy limits, and a build plan. Looks like a medicine box: white with green and pink blocks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#111,#eaf5ef);--mut:light-dark(#4a4a4a,#a9c2b5);--em:#00a86b;--pk:light-dark(#ffd6e0,#4a2430);--pkink:light-dark(#111,#ffe3ea);--line:light-dark(#e3e3e3,#1d3a2c);--card:light-dark(#f6f8f7,#0a2218)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+a{color:inherit;text-underline-offset:3px}
+.w{max-width:1240px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,6vw,52px)}h2{font-size:clamp(24px,3.4vw,34px);margin-bottom:14px}h3{font-size:19px;margin:18px 0 6px}
+p{max-width:70ch;margin:0 0 12px}
+.top{background:var(--em);color:#fff;padding:36px 0 30px}
+.top .w{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:end}
+.top p{font-size:18px}.k{font-size:14px;opacity:.9;margin-bottom:10px}
+.verdict{background:#fff;color:#111;padding:20px;border-radius:4px}
+.verdict b{display:block;font-size:20px;margin-bottom:6px}
+.lanes{background:var(--pk);color:var(--pkink);padding:28px 0}
+.lanes .w{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.lane{border-top:6px solid currentColor;padding-top:12px}
+.lane .tag{font-weight:800;font-size:14px}
+.lane h3{margin-top:4px;font-size:22px}
+.nav{border-bottom:1px solid var(--line);background:var(--bg)}
+.nav .scroll{display:flex;gap:18px;white-space:nowrap;padding:12px 20px;max-width:1240px;margin:0 auto}
+.nav a{font-size:15px;text-decoration:none;font-weight:600}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:2}}
+section{padding:34px 0;border-bottom:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.card{background:var(--card);padding:16px 18px;border-radius:4px}
+.card b{font-size:15px}
+.big{font-size:34px;font-weight:800;line-height:1}
+.no{color:#d1335c}.yes{color:var(--em)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:800}
+.bar{display:grid;grid-template-columns:9em minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:15px;margin:6px 0}
+.bar i{display:block;height:14px;background:var(--em)}.bar i.old{background:var(--mut)}
+ol.steps{padding-left:22px}ol.steps li{margin-bottom:10px;max-width:75ch}
+.src li{font-size:14px;margin-bottom:4px;overflow-wrap:anywhere}
+.note{font-size:14px;color:var(--mut)}
+@media(max-width:760px){.top .w,.lanes .w{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<header class="top"><div class="w">
+  <div>
+    <div class="k">For QK · Shred injury rehab · 17 December 2026</div>
+    <h1>Use MedGemma 2 to read reports for your physio, not to read X-rays for your clients</h1>
+    <p style="margin-top:14px">MedGemma 2 is real, free to use commercially and strong on medical text. But Google never tested it on bone or joint X-rays or MRI, it will not run on your iPhone 12 Pro Max, and letting it choose a programme from a scan would make Shred a regulated imaging device in the UAE, the US and Pakistan.</p>
+  </div>
+  <div class="verdict"><b>My recommendation</b>Keep the safe step I built (switched off): clients add their scan <em>report</em> and write what they were told to avoid; it is marked "needs clinician review" and the programme does not change. Later, with your physio, a server copy of MedGemma 2 can <em>draft</em> a summary of the written report that a licensed physio must confirm. Never an automatic diagnosis or programme from an image.</div>
+</div></header>
+
+<div class="lanes"><div class="w">
+  <div class="lane"><span class="tag">NOW · built, flag off</span><h3>Keep the report</h3><p>Photo or PDF of the written report, the client's own words, "needs clinician review". On the phone only. No AI.</p></div>
+  <div class="lane"><span class="tag">NEXT · needs your yes and the physio</span><h3>Draft, then a physio confirms</h3><p>MedGemma 2 on your own Modal server reads the <em>text</em> of the radiologist's report and drafts restrictions. Nothing changes until a named physio confirms.</p></div>
+  <div class="lane"><span class="tag">NOT without regulator approval</span><h3>Read the image</h3><p>The app looking at an X-ray or MRI and choosing a programme. That is device software in every market you are in.</p></div>
+</div></div>
+
+<nav class="nav"><div class="scroll">
+  <a href="#what">What it is</a><a href="#fit">Does it fit</a><a href="#numbers">Accuracy</a><a href="#licence">Licence</a><a href="#rules">Regulators</a><a href="#privacy">Privacy</a><a href="#cost">Cost</a><a href="#plan">Build plan</a><a href="#sources">Sources</a>
+</div></nav>
+
+<main>
+<section id="what"><div class="w">
+  <h2>What MedGemma 2 is</h2>
+  <p>Google released MedGemma 2 on 3 December 2026. It is built on Gemma 4 and comes in two sizes. Both take images and text and answer in text.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Version</th><th>Size</th><th>Takes in</th><th>Download</th><th>Runs on</th></tr></thead>
+    <tbody>
+      <tr><td>E4B</td><td>about 8 billion parts, 4.5 billion active</td><td>text, images, audio</td><td>16 GB (full); 4.7 GB phone build</td><td>one 24 GB server GPU (about 18 GB used); phones with 12 GB+ memory</td></tr>
+      <tr><td>26B</td><td>25 billion parts, 3.8 billion active per word</td><td>text, images</td><td>52 GB</td><td>one 80 GB server GPU (about 58 GB used)</td></tr>
+    </tbody></table></div>
+  <p class="note" style="margin-top:10px">Image types Google tested: chest X-ray, pathology slides and skin. CT, MRI, ultrasound, mammograms, eye photos and ECGs were in the training data, but Google says their results are "not included" on the model card.</p>
+</div></section>
+
+<section id="fit"><div class="w">
+  <h2>Does it fit Shred's rehab? Not for images</h2>
+  <div class="grid">
+    <div class="card"><div class="big no">0</div><b>bone or joint tests published</b><p class="note">No knee, shoulder, ankle, spine or fracture X-ray results in MedGemma 1, 1.5 or 2. A knee X-ray set appears only in the training list. MURA, the usual limb X-ray test set, is not used.</p></div>
+    <div class="card"><div class="big no">6 GB</div><b>memory in your iPhone 12 Pro Max</b><p class="note">Google's phone build needs 4 to 5 GB while running and recommends phones with 12 GB or more. The only iPhone it tested is the 17 Pro. So on-device on your phone: no.</p></div>
+    <div class="card"><div class="big yes">Yes</div><b>reading written reports</b><p class="note">Its gains are in medical text (medical exam questions 82.3%, up from 69.1%). Pulling "avoid running for 6 weeks" out of a radiologist's written report is a text job, which suits it better than reading the picture.</p></div>
+  </div>
+  <h3>What would be safe</h3>
+  <ol class="steps">
+    <li><b>Store the report for the clinician.</b> No interpretation by the app. This is what I built (see the build plan).</li>
+    <li><b>Client states restrictions in their own words.</b> The app shows them as the client's words, never rewritten, and the physio checks them against the report.</li>
+    <li><b>Draft from the written report, physio confirms.</b> MedGemma reads the report text (not the image) and drafts a structured list. A licensed physio or doctor confirms or corrects it before it touches the programme, and their name and the time are logged.</li>
+  </ol>
+  <h3>What must never happen</h3>
+  <p>The app looking at an X-ray or MRI and, with no clinician, deciding what is wrong or which programme to give. It is untested on these images, it can invent findings, and in every market you are in it is regulated device software.</p>
+</div></section>
+
+<section id="numbers"><div class="w">
+  <h2>Published accuracy: chest X-ray, not limbs</h2>
+  <p>Scores from Google's model cards (macro F1, higher is better). MedGemma 2's small model is slightly <em>worse</em> on images than the older 1.5; its gains are in text and tool use.</p>
+  <div id="bars"></div>
+  <p class="note">MedGemma 2's card gives no report-writing score and no radiologist review. The one radiologist study (MedGemma 1, 306 chest X-rays) found 81% of its reports led to the same or better decisions as the original report. Nothing comparable exists for musculoskeletal imaging.</p>
+</div></section>
+
+<section id="licence"><div class="w">
+  <h2>Licence: commercial use allowed, with strings</h2>
+  <div class="grid">
+    <div class="card"><b>Allowed</b><p>Free for research and commercial use under Google's Health AI Developer Foundations terms. Download needs accepting the terms on Hugging Face.</p></div>
+    <div class="card"><b>You must</b><p>Pass Google's use restrictions on to anyone you give it to, and get health regulatory approval where your use needs it. You indemnify Google; it comes "as is".</p></div>
+    <div class="card"><b>Not allowed</b><p>Anything that is the unlicensed practice of medicine, automated healthcare decisions, misleading health-expertise claims, or use that would make Google a medical-device maker.</p></div>
+  </div>
+  <p style="margin-top:12px">Google's own words: a "starting point" that developers must adapt and validate, and not for directly informing clinical diagnosis, patient management or treatment recommendations.</p>
+</div></section>
+
+<section id="rules"><div class="w">
+  <h2>Regulators: reading images is device software everywhere you sell</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Market</th><th>What applies</th><th>What it means for Shred</th></tr></thead>
+    <tbody>
+      <tr><td>USA (FDA)</td><td>Clinical decision support guidance, revised 29 Jan 2026. Criterion 1: software that analyses a medical image is not exempt.</td><td>Image reading = regulated device software. Storing a report for a clinician is not.</td></tr>
+      <tr><td>UAE (MOHAP, DHA)</td><td>Software with a medical purpose must be registered with MOHAP. DHA AI policy (PP-09) asks for independent validation by a competent third party and disclosure of how the tool was validated.</td><td>Add image reading to your current UAE submission only with its own validation study.</td></tr>
+      <tr><td>Pakistan (DRAP)</td><td>Medical Devices Rules 2017: software is a device; standalone software is an "active device"; diagnostic active devices are Class B or higher. Software that only stores or displays images is Class A.</td><td>Storing reports: lowest class. Interpreting them: Class B or above (my reading; DRAP has not ruled on this case).</td></tr>
+    </tbody></table></div>
+  <p class="note">This is research, not legal advice. Your regulatory consultant should confirm it for your submission.</p>
+</div></section>
+
+<section id="privacy"><div class="w">
+  <h2>Privacy: scans are sensitive health data</h2>
+  <div class="grid">
+    <div class="card"><b>On the phone</b><p>The file stays in the phone's own storage. Only the text (scan type, date, their words, review status) sits with the programme.</p></div>
+    <div class="card"><b>Consent first</b><p>A tick to keep it on the phone, time-stamped. Any later sending to a server or physio asks again, in words, and is logged, like rehab sharing today.</p></div>
+    <div class="card"><b>Delete any time</b><p>Delete removes the text and the file. A server step would delete its copy straight after reading, keep no logs of the content, and run only on your own Modal account.</p></div>
+  </div>
+</div></section>
+
+<section id="cost"><div class="w">
+  <h2>Cost</h2>
+  <div class="grid">
+    <div class="card"><div class="big yes">Nothing</div><b>Now</b><p>The step I built uses no AI and no server.</p></div>
+    <div class="card"><div class="big">1 GPU</div><b>Next step</b><p>The small model fits one 24 GB card (L4 class) on your Modal server, inside the US$30 a month limit. Real cost per report is not measured yet: one trial job after your yes will measure it. The 16 GB model files live on Modal, not on your Mac.</p></div>
+    <div class="card"><div class="big">High</div><b>Image reading</b><p>A clinical validation study with radiologists, plus regulatory submissions in each market. Not worth it until rehab is approved and has paying users.</p></div>
+  </div>
+</div></section>
+
+<section id="plan"><div class="w">
+  <h2>Build plan inside the existing rehab area</h2>
+  <p>No new tab. It sits in rehab intake step 2 ("about your pain") as an optional fold, and as a "Scan reports" card on the programme screen.</p>
+  <h3>Phase 1 · done, switched off</h3>
+  <ol class="steps">
+    <li>Optional fold "Have an X-ray, MRI or scan report?": photo or PDF of the written report (10 MB limit), scan type, date, the client's own words about what to avoid, and a tick to keep it on the phone.</li>
+    <li>Saved as "Needs clinician review". The file stays on the phone; the text sits in the rehab record. The plan is identical with or without a report (tested).</li>
+    <li>Programme card lists reports, opens the file, deletes it. States: "Shred does not read scans or reports. Your physio or doctor reads them."</li>
+    <li>Feature flag <code>imagingReport</code>, off by default. Branch <code>claude/medgemma-imaging</code>, not pushed.</li>
+  </ol>
+  <h3>Phase 2 · needs your yes and the DPT physio's sign-off</h3>
+  <ol class="steps">
+    <li>Clinician mode: a named physio marks a report as read (name, role, time), and changes the programme by hand if needed. The logic is written; the screen is not.</li>
+    <li>Add reports (text only) to the shared physio record and export, with sharing consent as today.</li>
+    <li>Physio signs off the wording and the "what to avoid" categories.</li>
+  </ol>
+  <h3>Phase 3 · optional, needs your yes, a test budget and physio confirmation</h3>
+  <ol class="steps">
+    <li>On your Modal server: the small MedGemma 2 model, given the <em>written report text</em> only, drafts a structured list of restrictions with the exact sentence each came from.</li>
+    <li>The draft goes to the physio, not the client. Nothing reaches the programme until the physio confirms. Their edits are logged and counted to measure how often the draft was wrong.</li>
+    <li>Test on 50+ real, consented, anonymised reports reviewed by your physio before any client use, and record it for your device file.</li>
+  </ol>
+  <h3>Not planned</h3>
+  <p>Reading X-ray or MRI pictures, on the phone or the server, or any automatic programme change from a report.</p>
+  <h3>What needs a clinician or regulator</h3>
+  <ul>
+    <li>Your physio: wording, restriction categories, every report review, and the Phase 3 test.</li>
+    <li>Your regulatory consultant: whether storing reports changes your current rehab device class (expected: no), and Phase 3 before release.</li>
+    <li>Image reading: a full validation study and new submissions. Not recommended now.</li>
+  </ul>
+</div></section>
+
+<section id="sources"><div class="w">
+  <h2>Sources</h2>
+  <ul class="src">
+    <li><a href="https://research.google/blog/introducing-medgemma-2-our-most-capable-open-model-for-health-ai-developers/">Google Research: Introducing MedGemma 2</a></li>
+    <li><a href="https://blog.google/innovation-and-ai/technology/health/medgemma-2/">Google blog: MedGemma 2</a></li>
+    <li><a href="https://developers.google.com/health-ai-developer-foundations/medgemma/model-card">MedGemma 2 model card</a> · <a href="https://developers.google.com/health-ai-developer-foundations/medgemma/model-card-v1.5">1.5 card</a> · <a href="https://developers.google.com/health-ai-developer-foundations/medgemma/model-card-v1">1.0 card</a></li>
+    <li><a href="https://developers.google.com/edge/litert-lm/models/medgemma-2">LiteRT-LM phone build and device requirements</a></li>
+    <li><a href="https://huggingface.co/google/medgemma-2-E4B-it">Hugging Face: medgemma-2-E4B-it</a> · <a href="https://huggingface.co/google/medgemma-2-26B-A4B-it">26B</a> · <a href="https://huggingface.co/litert-community/medgemma-2-e4b-it-litert-lm">phone build</a></li>
+    <li><a href="https://arxiv.org/html/2507.05201">MedGemma technical report (radiologist evaluation)</a></li>
+    <li><a href="https://developers.google.com/health-ai-developer-foundations/terms">Health AI Developer Foundations terms</a> · <a href="https://developers.google.com/health-ai-developer-foundations/prohibited-use-policy">Prohibited use policy</a></li>
+    <li><a href="https://www.fda.gov/media/109618/download">FDA clinical decision support software guidance (January 2026)</a></li>
+    <li><a href="https://mohap.gov.ae/en/services/registration-of-a-medical-equipment">MOHAP medical equipment registration</a> · <a href="https://www.dha.gov.ae/uploads/082022/Artificial%20Intelligence%20Policy20228457.pdf">DHA AI policy</a></li>
+    <li><a href="https://www.dra.gov.pk/wp-content/uploads/2022/10/Medical-Devices-Rules-2017-updated-upto-april-2022-2.pdf">DRAP Medical Devices Rules 2017</a></li>
+  </ul>
+  <p class="note">Research checked live on 17 December 2026. No model files were downloaded and no paid jobs were run.</p>
+</div></section>
+</main>
+
+<script>
+{
+  const rows = [['Chest X-ray, 2 (small)', 86.3, ''], ['Chest X-ray, 1.5', 89.5, 'old'], ['Pathology, 2 (small)', 63.3, ''], ['Pathology, 1.5', 70.0, 'old'], ['Skin, 2 (small)', 68.5, ''], ['Skin, 1.5', 73.5, 'old'], ['Bone and joint X-ray', null, '']];
+  document.getElementById('bars').innerHTML = rows.map(([n, v, c]) => `<div class="bar"><span>${n}</span>${v == null ? '<span class="no" style="font-weight:800">Not tested</span><span></span>' : `<i class="${c}" style="width:${v}%"></i><b>${v}</b>`}</div>`).join('');
+}
+</script>
+</body>
+</html>

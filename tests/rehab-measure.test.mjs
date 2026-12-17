@@ -74,6 +74,17 @@ await section('Camera: repetitions and side-on check', async () => {
   check('limb turned towards the camera: not measured, says to turn side-on', !t.ok && /side-on/.test(t.issues[0]), t.issues?.[0]);
   const no3d = good.map(f => { const px = [...f.px]; return { t: f.t, px }; });
   check('recordings without 3D points (old uploads) still work', (await runRomTest('kneeFlexion', no3d)).ok);
+  // Audit B5: frames where the tracker is unsure of the knee no longer count (they used to inflate the result).
+  const clean = await runRomTest('kneeFlexion', good);
+  const guessy = good.map((f, i) => { if (i % 2) return f; const px = [...f.px]; px.world = f.px.world; px[25] = { x: 420, y: 500, v: 0.3 }; return { t: f.t, px }; });
+  const g = await runRomTest('kneeFlexion', guessy);
+  check('B5: low-confidence knee frames are ignored, result matches the clean recording within 3°', g.ok && Math.abs(g.value - clean.value) <= 3, `${g.value} vs ${clean.value}`);
+  const blind = good.map(f => { const px = [...f.px]; px.world = f.px.world; px[25] = { ...px[25], v: 0.4 }; return { t: f.t, px }; });
+  const b = await runRomTest('kneeFlexion', blind);
+  check('B5: knee never seen clearly: no number, asks to check the view', !b.ok, JSON.stringify(b));
+  const blindAnkle = await runRomTest('ankleDorsiflexion', blind);
+  check('B5: ankle test gated the same way', !blindAnkle.ok, JSON.stringify(blindAnkle));
+  check('B5: side is reported for the leg actually measured', clean.side === 'L', clean.side);
 });
 
 await section('Measurement error', () => {
@@ -149,7 +160,8 @@ await section('Clinician mode: dynamometer and goniometer', () => {
 
 await section('Wording', () => {
   const words = JSON.stringify([L.SENSOR_TESTS, A.STRENGTH_TESTS, A.GROC, A.saneQuestion('Knee')]);
-  check('every strength check has a stop rule that includes pain', Object.values(A.STRENGTH_TESTS).every(t => /Stop when/.test(t.how) && /pain goes above your limit/.test(t.how)));
+  // Checks that are only a number the person enters (a rating, a count of days) involve no movement, so they need no stop rule.
+  check('every strength check has a stop rule that includes pain', Object.values(A.STRENGTH_TESTS).filter(t => t.kind !== 'score').every(t => /Stop when/.test(t.how) && /pain goes above your limit/.test(t.how)));
   check('sensor steps say "comfortably" where the person pushes range', ['kneeFlexion', 'kneeExtension', 'ankleDorsiflexion', 'shoulderFlexion', 'shoulderAbduction'].every(id => L.SENSOR_TESTS[id].steps.some(s => /comfortabl/.test(s.say))));
   check('no diagnosis, treatment or cure wording in the new tests', !/diagnos|treat|cure|heal|fix/i.test(words));
 });

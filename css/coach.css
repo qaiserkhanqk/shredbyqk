@@ -1,0 +1,175 @@
+/* Coach dashboard (coach.html). Uses the app's tokens from styles.css. */
+body.coach-page { background: var(--ink); color: var(--text); min-height: 100vh; }
+.cd { max-width: 1180px; margin: 0 auto; padding: 24px 16px 60px; display: flex; flex-direction: column; gap: 16px; }
+.cd-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.cd-me { font-size: .85rem; color: var(--muted); text-align: right; }
+.cd-me code { font: 700 1rem var(--f-data); color: var(--text); background: var(--surface-2); padding: 3px 8px; border-radius: 8px; }
+.cd-demo { margin: 0; background: var(--surface-2); border: 1px dashed var(--line-strong); border-radius: 12px; padding: 10px 14px; font-size: .88rem; }
+.cd-err { margin: 0; color: var(--bad); font-size: .88rem; }
+.cd-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.cd-stat { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.cd-stat b { display: block; font: 800 1.8rem var(--f-display, inherit); }
+.cd-stat span { font-size: .78rem; color: var(--muted); }
+.cd-stat.bad b { color: var(--bad); } .cd-stat.warn b { color: var(--warn); } .cd-stat.good b { color: var(--good); }
+.cd-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.cd-tools .seg { flex: 1 1 320px; max-width: 460px; }
+.cd-tools input { flex: 1 1 180px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; }
+.cd-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 820px) { .cd-grid { grid-template-columns: 1fr; } }
+.cd-list { display: flex; flex-direction: column; gap: 8px; }
+.cd-row { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; text-align: left; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.cd-row.sel { border-color: var(--good); box-shadow: 0 0 0 2px rgba(var(--good-rgb),.25); }
+.cd-dot { width: 12px; height: 12px; border-radius: 50%; grid-row: span 2; }
+.cd-dot.inactive { background: var(--bad); } .cd-dot.slipping { background: var(--warn); } .cd-dot.on-track { background: var(--good); } .cd-dot.quiet { background: var(--muted, #8a8f98); } /* no recent data, not started, paused: neutral (17 Dec 2026) */
+.cd-row b { font-size: 1rem; }
+.cd-row .why { grid-column: 2; font-size: .8rem; color: var(--muted); }
+.cd-row .nums { grid-row: span 2; text-align: right; font: 600 .78rem var(--f-data); color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
+.cd-row .nums strong { color: var(--text); font-size: .95rem; }
+.cd-detail { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 12px; }
+.cd-detail h2 { margin: 0; }
+.cd-kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: .88rem; }
+.cd-kv span:nth-child(odd) { color: var(--muted); }
+.cd-kv span:nth-child(even) { font-family: var(--f-data); font-weight: 600; text-align: right; }
+.cd-badge { display: inline-block; font: 700 .7rem var(--f-body); letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 99px; }
+.cd-badge.inactive { background: rgba(var(--bad-rgb),.15); color: var(--bad); } .cd-badge.quiet { background: rgba(138,143,152,.16); color: var(--muted, #8a8f98); } .cd-badge.slipping { background: rgba(var(--warn-rgb),.16); color: var(--warn); } .cd-badge.on-track { background: rgba(var(--good-rgb),.14); color: var(--good); }
+.cd-msg { display: flex; flex-direction: column; gap: 8px; }
+.cd-msg textarea { min-height: 70px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; resize: vertical; }
+.cd-tpl { display: flex; flex-wrap: wrap; gap: 6px; }
+.cd-tpl button { font-size: .78rem; padding: 6px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); cursor: pointer; text-align: left; }
+.cd-sent { font-size: .8rem; color: var(--muted); margin: 0; }
+.cd-food { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.cd-food .cd-kv span:nth-child(even) { text-align: right; }
+
+/* What the coach should know: sore areas, rough days, travel, Ramadan */
+.cd-care { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.cd-care i { font-style: normal; font-size: .72rem; padding: 2px 8px; border-radius: 99px; background: rgba(var(--warn-rgb),.16); color: var(--text); }
+
+/* Diet plan editor */
+.cd-plan .cdp-meal { display: grid; gap: 6px; margin-top: 8px; }
+.cd-plan .cdp-opt { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; display: grid; gap: 4px; }
+.cd-plan .cdp-head { display: flex; justify-content: space-between; gap: 8px; font-weight: 650; }
+.cd-plan .cdp-item { display: grid; grid-template-columns: 1fr 72px 54px 40px 28px; gap: 6px; align-items: center; font-size: .88rem; }
+.cd-plan .cdp-item input { width: 100%; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.cd-plan .cdp-k { text-align: right; }
+.cd-plan .cdp-x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 1rem; }
+.cd-plan .cdp-add select { width: 100%; padding: 4px; border-radius: 8px; border: 1px dashed var(--line); background: transparent; color: var(--muted); font: inherit; }
+.cd-plan textarea { width: 100%; min-height: 54px; border-radius: 10px; border: 1px solid var(--line); padding: 8px; background: transparent; color: inherit; font: inherit; }
+
+/* Broadcast + leaderboard */
+.cd-extra { margin-top: 18px; align-items: start; }
+.cd-extra textarea { width: 100%; font: inherit; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); resize: vertical; }
+.bc-notif { display: grid; gap: 2px; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); font-size: .9rem; }
+.cb-won { font-size: .8rem; color: var(--good); font-weight: 700; }
+.bc-who { display: grid; gap: 2px; max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; }
+.bc-who .check { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.bc-who .check:first-child { border-top: 0; }
+.bc-who .check .small { grid-column: 2; }
+
+.cd-scores { margin: 6px 0 2px; }
+.sc-chip { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: .78rem; font-weight: 650; background: var(--surface-3); color: var(--text-2); margin: 2px 2px 0 0; }
+.sc-chip.good { background: rgba(var(--good-rgb),.14); color: var(--good); } .sc-chip.mid { background: rgba(var(--warn-rgb),.14); color: var(--warn); } .sc-chip.low { background: rgba(var(--bad-rgb),.14); color: var(--bad); }
+
+/* ---------- Chats ---------- */
+.cc-row { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.cc-row.needs { border-color: var(--warn); }
+.cc-flag { color: var(--warn); font-size: .78rem; font-weight: 700; }
+.cc-new { color: var(--good); font-size: .78rem; font-weight: 700; }
+.cc-count { font-weight: 700; color: var(--warn); }
+.cc-thread { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; margin: 8px 0; }
+.cc-chat textarea { width: 100%; min-height: 70px; }
+.cc-toggle { display: flex; gap: 8px; align-items: center; font-size: .9rem; }
+.chat-msg { max-width: 85%; padding: 8px 12px; border-radius: 16px; background: var(--surface-2); align-self: flex-start; }
+.chat-msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-msg time { display: block; font-size: .7rem; opacity: .6; margin-top: 2px; }
+.chat-msg.coach { align-self: flex-end; background: var(--cta); color: var(--on-cta); }
+.chat-msg.assistant { border: 1px dashed var(--line-strong); }
+.chat-who { display: block; font-size: .72rem; font-weight: 700; opacity: .75; margin-bottom: 2px; }
+/* On the dashboard QK is "me": the client's messages sit on the left, QK's on the right. */
+.cc-thread .chat-msg.client { align-self: flex-start; background: var(--surface-2); color: inherit; border-radius: 16px 16px 16px 4px; }
+.cc-thread .chat-msg.coach { border-radius: 16px 16px 4px 16px; }
+
+/* Squad · Biomechanics Lab */
+.cd-squad { margin-top: 18px; }
+.sq-flag { margin: 0; padding: 8px 10px; border-radius: 10px; border-left: 3px solid var(--warn); background: var(--surface-2); font-size: .85rem; }
+.sq-row { display: grid; grid-template-columns: 1.6fr 2fr .6fr .6fr; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: .85rem; }
+.sq-row.me { background: rgba(var(--accent-rgb),.08); border-radius: 8px; }
+.sq-bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.sq-bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.sq-out { font-size: .7rem; color: var(--on-accent); background: var(--warn); border-radius: 5px; padding: 1px 5px; }
+.sq-chart { width: 100%; height: 100px; }
+
+/* Section menu and "Needs you today" (2026-11-29) */
+.cd-nav { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; background: var(--ink); -webkit-overflow-scrolling: touch; }
+.cd-nav a { flex: none; padding: 9px 14px; min-height: 40px; display: inline-flex; align-items: center; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: inherit; text-decoration: none; font-weight: 650; font-size: .88rem; }
+.cd-today { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 12px; min-height: 48px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.cd-today > span:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cd-today .why { color: var(--muted); font-size: .86rem; }
+.cd-act { flex: none; font-weight: 700; color: var(--z1); font-size: .86rem; }
+#cdToday, #ccInboxCard, #cdClients, #cdBroadcast, #cdBoard, #cdSquad { scroll-margin-top: 64px; }
+.dictate { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.dictate-btn { min-height: 44px; padding: 0 14px; }
+.dictate-btn.listening { background: var(--bad); color: var(--on-accent); border-color: var(--bad); }
+.dictate-lang { min-height: 44px; font-size: 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: inherit; padding: 0 8px; }
+/* This week: weekly client summaries (js/coach-summary.js) */
+.ws-client { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); padding: 10px 12px; }
+.ws-client > summary { cursor: pointer; display: flex; flex-direction: column; gap: 2px; list-style: none; min-height: 44px; justify-content: center; }
+.ws-client > summary::-webkit-details-marker { display: none; }
+.ws-head { color: var(--muted); font-size: .86rem; }
+.ws-tag { font-size: .78rem; color: var(--text-2); }
+.ws-lines { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.ws-line > summary { cursor: pointer; font-size: .9rem; padding: 4px 0; list-style: none; display: flex; gap: 8px; align-items: baseline; }
+.ws-line > summary::-webkit-details-marker { display: none; }
+.ws-line .cd-kv { margin: 4px 0 8px 22px; }
+.ws-ic { display: inline-grid; place-items: center; min-width: 16px; height: 16px; border-radius: 99px; font-size: .7rem; font-weight: 700; background: var(--surface-3); color: var(--text-2); }
+.ws-line.bad .ws-ic { background: rgba(var(--bad-rgb),.16); color: var(--bad); }
+.ws-line.warn .ws-ic { background: rgba(var(--warn-rgb),.16); color: var(--warn); }
+.ws-line.good .ws-ic { background: rgba(var(--good-rgb),.16); color: var(--good); }
+/* Habits QK assigns (js/coach-habits.js) */
+.hb-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; font-size: .9rem; }
+.hb-add { display: flex; gap: 6px; flex-wrap: wrap; }
+.hb-add select, .hb-add input { flex: 1 1 120px; min-width: 0; font: inherit; padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface-2); color: inherit; }
+.cd-habits textarea { font: inherit; padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface-2); color: inherit; min-height: 52px; }
+
+/* Menus to approve (js/coach-menus.js) */
+.cm-items { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.cm-item { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 84px auto; gap: 8px; align-items: center; }
+.cm-item select, .cm-item input[type=number] { font: inherit; font-size: .85rem; padding: 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: inherit; min-width: 0; }
+.cm-item .cdp-x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 1rem; }
+.cm-name { min-width: 0; overflow-wrap: anywhere; }
+#cmVerified summary { cursor: pointer; padding: 6px 0; }
+@media (max-width: 560px) { .cm-item { grid-template-columns: 1fr 84px auto; } .cm-item select { grid-column: 1 / -1; grid-row: 2; } }
+/* Readiness, load, jumps and Combine (js/coach-perf.js) */
+.cd-alert { border-left: 3px solid var(--warn); }
+.cd-alert.readiness, .cd-alert.load { border-left-color: var(--bad); }
+.pf-alert { padding: 6px 8px; border-radius: var(--r-md); background: rgba(var(--warn-rgb),.10); }
+.pf-trend { display: flex; flex-direction: column; gap: 4px; }
+.pf-chart { color: var(--accent); display: block; }
+.pf-chart rect { fill: rgba(var(--accent-rgb),.55); } .pf-chart rect.hot { fill: var(--bad); }
+.pf-chart text { fill: var(--muted); font: 600 9px var(--f-body, sans-serif); }
+.cd-assign select { max-width: 100%; }
+
+/* Performance Lab review (js/coach-perflab.js) */
+.pf-badge { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--line, rgba(255,255,255,.08)); color: var(--muted); }
+.pf-badge.hot { background: var(--warn, #f4b740); color: #12201b; }
+.pf-test { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line, rgba(255,255,255,.1)); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pf-test.sel { border-color: var(--accent); }
+.pf-finding textarea { width: 100%; font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line, rgba(255,255,255,.15)); background: transparent; color: inherit; resize: vertical; }
+.pf-drills { margin: 0; padding-left: 16px; display: grid; gap: 4px; }
+.pf-drills select { font: inherit; font-size: 12px; margin-left: 4px; }
+.pf-x { padding: 2px 8px; font-size: 12px; }
+.pf-curves { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.pf-curves .pf-l, span.pf-l { stroke: var(--accent); color: var(--accent); }
+.pf-curves .pf-r, span.pf-r { stroke: var(--info, #6aa9ff); color: var(--info, #6aa9ff); }
+
+/* Clean and easy pass (docs/ux-clean-2026-12-11.md): names stay readable on a 320 px phone, small buttons get a
+   44 pt hit area, and the long page breathes a little more between cards. */
+.cd .b-row .ghost { flex: none; padding: 8px 12px; min-height: 40px; }
+.cd .b-name { flex: 1 1 90px; }
+.pf-x { position: relative; }
+.pf-x::after { content: ""; position: absolute; inset: -6px -4px; }
+@media (max-width: 360px) { .cd .b-row { gap: 6px; } .cd .b-row .ghost { font-size: .78rem; padding: 8px 10px; } }
+/* Jump row (round 2): 44 px chips, the one on screen filled, and every section lands below the sticky row. */
+.cd-nav a { min-height: 44px; }
+.cd-nav a[aria-current="true"] { background: var(--text); color: var(--ink); border-color: var(--text); }
+.cd-nav a[hidden] { display: none; }
+#cdMain section[id], #cdMain aside[id] { scroll-margin-top: 64px; }

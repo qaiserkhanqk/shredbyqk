@@ -8,13 +8,15 @@
 // iPhones and Android phones still need testing (docs/real-phone-testing.md). Synthetic data only.
 // Run: node tests/mobile-layout.cjs
 const { devices } = require('playwright');
-const { launch } = require('./browser.cjs');
+const { launch, finishSignUp, openCycle } = require('./browser.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream', '.webmanifest': 'application/manifest+json' };
 let fails = 0, count = 0;
 const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
-const PHONES = ['iPhone SE', 'iPhone 13', 'Pixel 7'];
+const PHONES = ['iPhone SE', 'iPhone 13', 'Pixel 7', '320 wide phone'];
+// The narrowest phone still in use (320 CSS px, e.g. iPhone SE first generation); added in the clean-and-easy pass (2026-12-11).
+const CUSTOM = { '320 wide phone': { ...devices['iPhone SE'], viewport: { width: 320, height: 568 }, screen: { width: 320, height: 568 } } };
 const dayStr = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const FLAGS = { cycleTracking: true, phaseEducation: true, patternInsights: true, symptomForecast: true, quickSuggestions: true, sensorPrompts: true, temperatureResearch: true, lhTests: true, comfortSuggestions: true, midlifeMode: true, companion: true, temperatureEstimate: true, pregnancyMode: true };
 
@@ -53,11 +55,12 @@ function measure() {
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
   const isFirefox = b.browserType().name() === 'firefox';
   for (const phone of PHONES) {
-    const d = { ...devices[phone] }; delete d.defaultBrowserType; if (isFirefox) delete d.isMobile; // Firefox has no mobile mode
+    const d = { ...(CUSTOM[phone] || devices[phone]) }; delete d.defaultBrowserType; if (isFirefox) delete d.isMobile; // Firefox has no mobile mode
     const c = await b.newContext({ ...d, serviceWorkers: 'block' });
     await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } })); // no network in tests
     await c.addInitScript(f => localStorage.setItem('shred_flags_v1', JSON.stringify(f)), FLAGS);
+    await c.addInitScript(() => { try { localStorage.setItem('qk_unfold', '1'); } catch {} });
     const p = await c.newPage(); p.on('pageerror', e => errs.push(`${phone}: ${e.message}`)); p.on('dialog', x => x.accept());
     const screen = async label => {
       await p.waitForTimeout(350);
@@ -70,9 +73,12 @@ function measure() {
     await p.goto('https://shred.local/'); await p.waitForTimeout(400);
     const first = await screen('welcome');
     check(`${phone}: pinch-zoom is not disabled`, first.zoomDisabled === false);
-    await p.tap('#welcomeBtn');
-    for (const tab of ['today', 'train', 'progress', 'body']) { await p.tap(`.tabs [data-tab=${tab}]`); await screen(`${tab} tab`); }
-    await p.tap('.tabs [data-tab=body]'); await p.tap('[data-go=cycle]'); await screen('cycle consent');
+    // Merge 2026-11-27: the first launch is a multi-step sign-up and the tabs are Today, Train, Food, Me (+ Cycle when on);
+    // Body is reached from Today.
+    await finishSignUp(p, { tap: 'tap' });
+    for (const tab of ['today', 'train', 'food', 'health', 'longevity', 'brain', 'progress']) { /* four tabs since 16 Dec 2026: Longevity and Mind open from Health */ if (tab === 'longevity' || tab === 'brain') { await p.tap('.tabs [data-tab=health]'); await p.tap(`#health [data-hub=${tab}]`); } else await p.tap((tab === 'progress' ? '#meBtn' : `.tabs [data-tab=${tab}]`)); await screen(`${tab} tab`); }
+    await p.tap('.tabs [data-tab=train]'); await p.evaluate(() => document.querySelector('#train .train-tools:not([hidden])').scrollIntoView()); await screen('training tools');
+    await openCycle(p, { tap: 'tap' }); await screen('cycle consent');
     await p.check('#cyAgree'); await p.tap('[data-act=consent]'); await p.waitForTimeout(400);
     await p.evaluate(async today => {
       const S = await import('/js/cycle/store.js'), M = await import('/js/cycle/model.js'), D = await import('/js/cycle/dates.js');
@@ -86,7 +92,7 @@ function measure() {
         M.setSituation(s, 'perimenopause', true); for (const k of ['hotFlushes', 'focus']) M.setCategory(s, k, true); // midlife card and its symptoms on screen too
       });
     }, dayStr(0));
-    await p.tap('.tabs [data-tab=today]'); await p.tap('.tabs [data-tab=body]'); await p.tap('[data-go=cycle]');
+    await p.tap('.tabs [data-tab=today]'); await openCycle(p, { tap: 'tap' });
     await screen('cycle screen with synthetic history');
     const sum = p.locator('[data-act=summary]:visible').first();
     // The summary button is only shown in some states.

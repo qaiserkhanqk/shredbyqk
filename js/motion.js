@@ -4,21 +4,24 @@
 //    should travel close to vertically over mid-foot; wandering wastes force and loads the back.
 //  - ROM consistency: a rep that is less than ~85% of the set's best range is a partial rep.
 import { dist } from './angles.js';
+import { col } from './theme.js';
 
 export class MotionTracker {
-  constructor(maxPoints = 75) { this.trail = []; this.max = maxPoints; this.repPath = []; this.drifts = []; }
-  reset() { this.trail = []; this.repPath = []; this.drifts = []; }
+  constructor(maxPoints = 75) { this.trail = []; this.max = maxPoints; this.repPath = []; this.drifts = []; this.paths = []; }
+  reset() { this.trail = []; this.repPath = []; this.drifts = []; this.paths = []; }
 
-  push(p, scale) {
+  /** t (ms, optional): when given, each rep's path is kept with its timing, for the sticking point (js/liftfix.js). */
+  push(p, scale, t = null) {
     if (!p || p.v < 0.5) return;
     this.trail.push({ x: p.x, y: p.y }); if (this.trail.length > this.max) this.trail.shift();
-    this.repPath.push({ x: p.x, y: p.y }); this.scale = scale;
+    this.repPath.push({ x: p.x, y: p.y, t }); this.scale = scale;
   }
 
   // Close the current rep's path; returns sideways drift as a fraction of torso length.
   endRep() {
     const xs = this.repPath.map(p => p.x);
     const d = xs.length > 4 ? (Math.max(...xs) - Math.min(...xs)) / (this.scale || 1) : 0;
+    if (this.repPath.length >= 8 && this.repPath[0].t != null) { this.paths.push(this.repPath.map(q => ({ t: q.t, y: q.y }))); if (this.paths.length > 30) this.paths.shift(); }
     this.drifts.push(d); this.repPath = [];
     return d;
   }
@@ -28,18 +31,20 @@ export class MotionTracker {
     const w = Math.max(3, ctx.canvas.width / 200);
     for (let i = 1; i < t.length; i++) {
       const a = i / t.length;
-      ctx.strokeStyle = `rgba(${Math.round(69 + a * 186)}, ${Math.round(195 - a * 88)}, ${Math.round(255 - a * 181)}, ${a * 0.9})`;
+      ctx.strokeStyle = `rgba(${Math.round(226 - a * 68)}, ${Math.round(212 - a * 74)}, ${Math.round(180 - a * 78)}, ${a * 0.9})`; // the accent, light → deep (css --z1 → --z3)
       ctx.lineWidth = w * (0.4 + a); ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(t[i - 1].x, t[i - 1].y); ctx.lineTo(t[i].x, t[i].y); ctx.stroke();
     }
     const e = t[t.length - 1];
-    ctx.fillStyle = '#ff6b4a'; ctx.beginPath(); ctx.arc(e.x, e.y, w * 1.8, 0, 7); ctx.fill();
+    ctx.fillStyle = col('z3'); ctx.beginPath(); ctx.arc(e.x, e.y, w * 1.8, 0, 7); ctx.fill();
   }
 }
 
-export function romSummary(roms) {
+/** typical: this lifter's usual full range on this exercise (median of earlier clean reps), so a whole set of
+ *  half reps is still caught as partial. */
+export function romSummary(roms, typical = 0) {
   if (!roms.length) return { best: 0, partial: 0, cv: 0 };
-  const v = roms.map(r => r.rom), best = Math.max(...v), m = v.reduce((a, b) => a + b, 0) / v.length;
+  const v = roms.map(r => r.rom), best = Math.max(...v, typical * 0.95), m = v.reduce((a, b) => a + b, 0) / v.length;
   const sd = Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length);
   return { best, partial: v.filter(x => x < best * 0.85).length, cv: m ? sd / m : 0 };
 }

@@ -1,0 +1,82 @@
+# Shred by QK — real iPhone Safari run, Sat Nov 28 2026 14:11:46 GMT+0400 (Gulf Standard Time)
+app: https://10.20.3.86:8443/  (served from this Mac over HTTPS on the local network; synthetic data only)
+safaridriver session capabilities: {"safari:deviceName":"QK","safari:platformVersion":"27.2.1","safari:automaticInspection":false,"webkit:WebRTC":{"DisableICECandidateFiltering":false,"DisableInsecureMediaCapture":false},"webkit:alwaysAllowAutoplay":false,"browserVersion":"27.2","safari:deviceType":"iPhone","strictFileInteractability":false,"browserName":"Safari","safari:useSimulator":false,"safari:platformBuildVersion":"24B156","setWindowRect":false,"safari:deviceUDID":"00008101-00156DD40105001E","safari:automaticProfiling":false,"acceptInsecureCerts":false,"safari:experimentalWebSocketUrl":false,"platformName":"iOS","safari:diagnose":false}
+device: {"secure":true,"crypto":true,"standalone":false,"ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","h":781,"dpr":3,"title":"Shred by QK","sw":true,"idb":true,"w":428,"notif":"undefined"}
+note tap self-test: a WebDriver tap did NOT deliver a click on this phone (events seen: touchstart). This is a safaridriver limitation, so taps below fall back to script clicks; finger taps are covered by the manual checklist instead.
+
+## Secure context
+ok   the app loaded over HTTPS with the local certificate trusted (secure context)
+ok   Web Crypto (crypto.subtle) is available
+
+## Sign-up journey on the iPhone
+ok   sign-up: 4 focus areas
+ok   sign-up: 4 physical goals
+ok   sign-up: about you, with an age box
+ok   sign-up: height and weight with unit switches
+ok   sign-up: 5 step bands plus "Not sure"
+ok   sign-up: the plan shows training, food (kcal) and mind
+ok   sign-up: saved 178 cm, 77.1 kg, age 30, steps, email, recomposition
+ok   Today: day 1 is a workout, not a rest day
+ok   Today: no wall of empty scores on day 1
+ok   Muhammad button above the tabs
+ok   Muhammad: chat opens from the button
+ok   Muhammad: "show me my workout" lists today's exercises
+ok   Muhammad: "add 2 roti and chicken karahi" logs it
+ok   Muhammad: "take me to quran" → the Open button opens the Quran reader
+ok   Today tab opens on the iPhone and shows content
+ok   Today tab: no sideways scrolling
+ok   Today tab: no JavaScript error
+ok   Train tab opens on the iPhone and shows content
+ok   Train tab: no sideways scrolling
+ok   Train tab: no JavaScript error
+ok   Food tab opens on the iPhone and shows content
+ok   Food tab: no sideways scrolling
+ok   Food tab: no JavaScript error
+ok   Me tab opens on the iPhone and shows content
+ok   Me tab: no sideways scrolling
+ok   Me tab: no JavaScript error
+ok   Body hub opens on the iPhone and shows content
+ok   Body hub: no sideways scrolling
+ok   Body hub: no JavaScript error
+ok   Rehab opens on the iPhone and shows content
+ok   Rehab: no sideways scrolling
+ok   Rehab: no JavaScript error
+ok   Athlete Combine opens on the iPhone and shows content
+ok   Athlete Combine: no sideways scrolling
+ok   Athlete Combine: no JavaScript error
+ok   Biomechanics Lab opens on the iPhone and shows content
+ok   Biomechanics Lab: no sideways scrolling
+ok   Biomechanics Lab: no JavaScript error
+ok   Posture scan opens on the iPhone and shows content
+ok   Posture scan: no sideways scrolling
+ok   Posture scan: no JavaScript error
+ok   Gait opens on the iPhone and shows content
+ok   Gait: no sideways scrolling
+ok   Gait: no JavaScript error
+ok   Calm opens on the iPhone and shows content
+ok   Calm: no sideways scrolling
+ok   Calm: no JavaScript error
+ok   Vitals opens on the iPhone and shows content
+ok   Vitals: no sideways scrolling
+ok   Vitals: no JavaScript error
+ok   Fitness age opens on the iPhone and shows content
+ok   Fitness age: no sideways scrolling
+ok   Fitness age: no JavaScript error
+ok   Brain opens on the iPhone and shows content
+ok   Brain: no sideways scrolling
+ok   Brain: no JavaScript error
+ok   Quran reader opens on the iPhone and shows content
+ok   Quran reader: no sideways scrolling
+ok   Quran reader: no JavaScript error
+ok   Leaderboard opens on the iPhone and shows content
+ok   Leaderboard: no sideways scrolling
+ok   Leaderboard: no JavaScript error
+ok   Weekly report opens on the iPhone and shows content
+ok   Weekly report: no sideways scrolling
+ok   Weekly report: no JavaScript error
+
+## Whole run
+ok   no JavaScript errors (collected after each page load)
+note 53 tap(s) used a script click after the WebDriver tap was refused (most likely the unfinished-tap limitation from the self-test above, not a covered button): #welcomeBtn (taps don't click on this iOS), [data-area=physical] (taps don't click on this iOS), [data-goal=recomp] (taps don't click on this iOS), #aboutYou [data-about=gender][data-val=man] (taps don't click on this iOS), #aboutNext (taps don't click on this iOS), [data-hu=ftin] (taps don't click on this iOS), [data-wu=lb] (taps don't click on this iOS), #obBodyNext (taps don't click on this iOS), [data-steps=very] (taps don't click on this iOS), #obDone (taps don't click on this iOS), #chatFab (taps don't click on this iOS), #chatThread [data-chatgo=reader] (taps don't click on this iOS), .tabs [data-tab=today] (taps don't click on this iOS), .tabs [data-tab=train] (taps don't click on this iOS), .tabs [data-tab=food] (taps don't click on this iOS), .tabs [data-tab=progress] (taps don't click on this iOS), [data-go=body] (taps don't click on this iOS), [data-go=rehab] (taps don't click on this iOS), [data-go=combine] (tile not on screen), [data-go=lab] (taps don't click on this iOS), [data-go=scan] (taps don't click on this iOS), [data-go=gait] (taps don't click on this iOS), [data-go=calm] (taps don't click on this iOS), [data-go=vitals] (taps don't click on this iOS), [data-go=fitage] (taps don't click on this iOS), [data-go=brain] (taps don't click on this iOS), [data-go=reader] (taps don't click on this iOS), [data-go=board] (tile not on screen), [data-go=report] (tile not on screen)
+
+ALL PASS (68) in 0.9 min

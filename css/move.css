@@ -1,0 +1,67 @@
+/* Movement brief screens (15 Dec 2026). Loaded only when a movement screen opens (js/move-ui.js ensureCss).
+   Graphite studio, warm ivory bones, neutral muscles. The lime brand accent stays on the controls, never inside the body
+   viewport (17 Dec 2026, QK master brief rev 3). Logical properties so right-to-left mirrors. */
+.mv-viewer, .mv-card, .mv-table {
+  --mv-ink: #080A0E; --mv-ink2: #11141C; --mv-bone: #EDE6D6; --mv-text: #E9EAEC; --mv-muted: #A4A8B0;
+  --mv-hi: #B8E05A; --mv-line: rgba(237,230,214,.14); --mv-warn: #F2C14E;
+  color: var(--mv-text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.mv-viewer { background: var(--mv-ink); border-radius: 18px; padding: 12px; display: grid; gap: 10px; }
+.mv-stage { position: relative; border-radius: 14px; overflow: hidden; background: linear-gradient(var(--mv-ink2), var(--mv-ink)); }
+.mv-canvas { display: block; inline-size: 100%; block-size: auto; touch-action: none; cursor: grab; }
+.mv-video { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; inline-size: 30%; border-radius: 8px; opacity: .9; }
+.mv-arc { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none; }
+.mv-inspect, .mv-muscles { margin: 0; font-size: 14px; color: var(--mv-text); }
+.mv-label { position: absolute; inset-block-end: 6px; inset-inline-start: 10px; margin: 0; font-size: 13px; color: var(--mv-muted); }
+.mv-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mv-viewer button, .mv-card button, .mv-table button {
+  min-block-size: 44px; min-inline-size: 44px; padding-block: 8px; padding-inline: 14px; border-radius: 12px;
+  border: 1px solid var(--mv-line); background: var(--mv-ink2); color: var(--mv-text); font: inherit; cursor: pointer;
+}
+.mv-viewer button[aria-pressed="true"] { border-color: var(--mv-hi); box-shadow: inset 0 -3px 0 var(--mv-hi); }
+.mv-viewer button:focus-visible, .mv-card button:focus-visible, .mv-table button:focus-visible, .mv-scrub input:focus-visible { outline: 3px solid var(--mv-hi); outline-offset: 2px; }
+.mv-scrub { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 160px; color: var(--mv-muted); }
+.mv-scrub input { flex: 1; accent-color: var(--mv-hi); min-block-size: 44px; }
+.mv-time { font-variant-numeric: tabular-nums; color: var(--mv-muted); min-inline-size: 5ch; }
+.mv-note, .mv-why, .mv-q { color: var(--mv-muted); font-size: 13px; margin: 0; }
+.mv-card { background: var(--mv-ink2); border: 1px solid var(--mv-line); border-radius: 16px; padding: 14px 16px; display: grid; gap: 10px; }
+.mv-h { margin: 0; font-size: 16px; font-weight: 650; }
+.mv-h4 { margin: 4px 0 0; font-size: 14px; font-weight: 650; color: var(--mv-bone); }
+.mv-line { margin: 0; font-size: 16px; }
+.mv-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mv-card button.mv-default { border-color: var(--mv-bone); }
+.mv-card button[data-plan="accept"] { background: var(--mv-hi); color: var(--mv-ink); border-color: var(--mv-hi); font-weight: 650; }
+.mv-diff { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+.mv-diff dt { color: var(--mv-muted); } .mv-diff dd { margin: 0; font-weight: 600; }
+.mv-list { margin: 0; padding-inline-start: 1.2em; display: grid; gap: 6px; }
+.mv-missing { color: var(--mv-warn); }
+.mv-missing::before { content: "⚠ "; } /* shape as well as colour */
+.mv-table { inline-size: 100%; border-collapse: collapse; background: var(--mv-ink2); border-radius: 12px; overflow: hidden; }
+.mv-table caption { text-align: start; padding: 10px 12px; font-weight: 650; }
+.mv-table th, .mv-table td { text-align: start; padding: 8px 12px; border-block-end: 1px solid var(--mv-line); vertical-align: middle; }
+.mv-table th { color: var(--mv-muted); font-weight: 600; font-size: 13px; }
+.mv-curve { inline-size: 100%; block-size: auto; background: var(--mv-ink); border-radius: 12px; }
+.mv-curve text { fill: var(--mv-muted); font-size: 11px; }
+.mv-line-path { fill: none; stroke: var(--mv-bone); stroke-width: 2; }
+.mv-base { fill: none; stroke: var(--mv-muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.mv-gap { fill: rgba(242,193,78,.12); stroke: rgba(242,193,78,.5); stroke-dasharray: 3 3; }
+.mv-ev line { stroke: var(--mv-hi); stroke-width: 1; }
+.mv-amb line { stroke: var(--mv-warn); stroke-dasharray: 2 3; }
+@media (prefers-reduced-motion: reduce) { .mv-viewer *, .mv-card * { transition: none !important; animation: none !important; } }
+/* 3D anatomical skeleton (js/skeleton3d.js) */
+.mv-3d .mv-canvas3d { aspect-ratio: 3 / 4; background: #121417; border-radius: 14px; }
+/* 17 Dec 2026 (QK master brief rev 3): data-type tag, "tracking unsure" badge, linked angle trace, layer row. */
+.mv-type { position: absolute; inset-block-start: 8px; inset-inline-start: 10px; margin: 0; font-size: 12px; color: var(--mv-muted); background: rgba(8,10,14,.6); padding: 2px 8px; border-radius: 8px; }
+.mv-unsure { position: absolute; inset-block-start: 36px; inset-inline-start: 10px; margin: 0; font-size: 13px; color: #E6E2D8; background: rgba(60,62,68,.85); border: 1px dashed #A4A8B0; padding: 3px 8px; border-radius: 8px; }
+.mv-unsure::before { content: "? "; font-weight: 700; }
+.mv-trace { touch-action: none; }
+.mv-tracesvg { cursor: ew-resize; }
+.mv-tracesvg .mv-cursor { stroke: #ECE8DE; stroke-width: 2; }
+.mv-tracesvg .mv-unsure-span { fill: rgba(164,168,176,.22); stroke: rgba(164,168,176,.6); stroke-dasharray: 3 3; }
+.mv-tracesvg .mv-loop { fill: rgba(237,230,214,.07); }
+.mv-see { flex: 1 1 200px; }
+@media (max-width: 520px) { .mv-viewer { padding: 6px; } .mv-stage { margin-inline: -2px; } }
+.mv-credit { display: block; margin-block-start: 4px; opacity: 0.75; }
+.mv-credit a { color: inherit; }
+/* Selfie replay shown as the person saw themselves (17 Dec 2026). Only the drawing flips; labels stay readable. */
+.mv-mirrored .mv-canvas, .mv-mirrored .mv-arc { transform: scaleX(-1); }

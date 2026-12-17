@@ -11,6 +11,8 @@
 // start (days 1–3, the first days of bleeding) and her own estimated range (predict.js), with two days' notice.
 import { addDays, diffDays, human } from './dates.js';
 import { CycleError, hasConsent, categoryOn, CATEGORIES, logDay, logPeriodStart } from './model.js';
+import { inLatestPeriod } from './checkins.js';
+import { askAllowed, recordNotNow, recordAnswer, askLevel } from './asks.js';
 
 export const COMPANION_VERSION = 'companion-0.2.0'; // 0.2.0: renamed from "QK" to "Zara"; her own name; privacy line
 export const DEFAULT_NAME = 'Zara';
@@ -57,11 +59,13 @@ function dayKind(s, date, estimate, patterns = []) {
   if (quiet && !starts.some(d => d > quiet)) return null;
   const birth = s.situation?.postpartum && s.postpartum?.birthDate;
   if (birth && !starts.some(d => d > birth) && POSTPARTUM_DAYS.includes(diffDays(birth, date))) return { kind: 'postpartum', day: diffDays(birth, date) };
-  if (last && diffDays(last, date) < PERIOD_DAYS) return { kind: 'periodDays', day: diffDays(last, date) + 1 };
+  const light = askLevel(s) === 'light'; // "Light": only before her period and on its first day (asks.js)
+  if (last && diffDays(last, date) < (light ? 1 : PERIOD_DAYS)) return { kind: 'periodDays', day: diffDays(last, date) + 1 };
   const e = estimate;
   // From two days before her estimated range, and on while it is late, until she logs a start (the estimate then moves on).
-  if (e?.rangeStart && date >= addDays(e.rangeStart, -NOTICE_DAYS) && !(last && last >= addDays(e.rangeStart, -10))) return { kind: 'periodSoon' };
-  if (patterns.length && last) {
+  // (Fix: the old guard, last >= rangeStart - 10, assumed ~4-week cycles; she was never asked with short cycles.)
+  if (e?.rangeStart && date >= addDays(e.rangeStart, -NOTICE_DAYS) && !inLatestPeriod(s, date, e)) return { kind: 'periodSoon' };
+  if (patterns.length && last && !light) {
     const cd = diffDays(last, date) + 1;
     const p = patterns.find(x => cd + NOTICE_DAYS >= x.from && cd <= x.to);
     if (p) return { kind: 'pattern', pattern: p, inDays: Math.max(0, p.from - cd) };
@@ -91,6 +95,7 @@ export function companionToday(s, today, { estimate = null, patternsOn = false, 
   if (!hasConsent(s)) return null;
   const c = s.companion || {};
   if (c.dismissed?.[today] || c.answered?.[today] || loggedToday(s, today)) return null;
+  if (!askAllowed(s, 'zara', today)) return null; // backs off after repeated "Not now" (asks.js)
   const k = dayKind(s, today, estimate, patternsOn ? patterns.filter(p => !s.dismissed?.[p.key]) : []);
   if (!k) return null;
   const name = companionName(s);
@@ -105,17 +110,22 @@ export function companionToday(s, today, { estimate = null, patternsOn = false, 
     why: `Your period started on ${human(startsUpTo(s, today).at(-1))}, so I'm checking in for the first few days.`, quick: quickFor(s, false) };
   if (k.kind === 'periodSoon') return { ...base, title: estimate.overdue ? 'Your period may be late' : 'Your period may start soon',
     text: estimate.overdue ? `Hi, it's ${name}. Your period hasn't been logged yet, and it is later than your past cycles. Cycles vary for many reasons. How are you feeling today?` : `Hi, it's ${name}. Based on your past cycles, your period may start around now. How are you feeling today?`,
-    why: `Your past cycles put your next period ${estimate.singleDate ? `on ${human(estimate.rangeStart)}` : `between ${human(estimate.rangeStart)} and ${human(estimate.rangeEnd)}`}. It's a description of your history, not a certain date.`, quick: quickFor(s, true) };
+    why: `Based on your past cycles, your next period is most likely ${estimate.singleDate ? `on ${human(estimate.rangeStart)}` : `between ${human(estimate.rangeStart)} and ${human(estimate.rangeEnd)}`}. It's an estimate, not a certain date.`, quick: quickFor(s, true) };
   const p = k.pattern, when = k.inDays === 0 ? 'around now' : `in about ${k.inDays} day${k.inDays === 1 ? '' : 's'}`;
   return { ...base, title: 'A heads-up from your own logs', text: `Hi, it's ${name}. In ${p.notable} of the ${p.observed} cycles with logs then, you logged ${CATEGORIES[p.category].notableLabel} around this point, ${when}. How are you feeling today?`,
     why: 'This comes only from your own logs. With few cycles it can be chance (it is an unvalidated research feature).', quick: quickFor(s, false) };
 }
 
 /** Her answer. Saves only what she chose; "fine" and "other" save no symptom. */
-export function answerCheckIn(s, today, answer, { severity, today: t = today, at = new Date().toISOString() } = {}) {
+export function answerCheckIn(s, today, answer, { severity, date, today: t = today, at = new Date().toISOString() } = {}) {
   if (!hasConsent(s)) throw new CycleError('NO_CONSENT');
   const q = QUICK[answer]; if (!q) throw new CycleError('INVALID_INPUT');
-  if (answer === 'periodStarted') logPeriodStart(s, today, { today: t, at, source: 'companion' });
+  if (answer === 'periodStarted') { // the real start day (checkins.js): today unless she picks an earlier day
+    const d = date || today, last = s.periods.map(p => p.start).filter(x => x <= t).sort().at(-1);
+    if (d > t) throw new CycleError('FUTURE_DATE');
+    if (last && d <= last) throw new CycleError('INVALID_DATE');
+    logPeriodStart(s, d, { today: t, at, source: 'companion' });
+  }
   else if (q.severities) { // cramps (pain) and the pregnancy symptoms: she chooses how strong
     const cat = q.category;
     if (!categoryOn(s, cat)) throw new CycleError('CATEGORY_OFF');
@@ -126,8 +136,9 @@ export function answerCheckIn(s, today, answer, { severity, today: t = today, at
     logDay(s, today, { [q.category]: q.value }, { today: t, at, source: 'companion' });
   }
   ((s.companion ||= {}).answered ||= {})[today] = answer;
+  recordAnswer(s, 'zara');
   return s;
 }
 
 /** "Not now": hidden for the rest of today. */
-export function dismissCompanion(s, today) { ((s.companion ||= {}).dismissed ||= {})[today] = true; return s; }
+export function dismissCompanion(s, today) { ((s.companion ||= {}).dismissed ||= {})[today] = true; recordNotNow(s, 'zara', today); return s; }

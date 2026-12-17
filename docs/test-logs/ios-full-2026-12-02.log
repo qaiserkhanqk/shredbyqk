@@ -1,0 +1,270 @@
+# Shred by QK — real iPhone Safari run, Sun Nov 29 2026 10:53:29 GMT+0400 (Gulf Standard Time)
+app: https://10.20.3.86:8443/  (served from this Mac over HTTPS on the local network; synthetic data only)
+safaridriver session capabilities: {"safari:deviceName":"QK","safari:platformVersion":"27.2.1","safari:automaticInspection":false,"webkit:WebRTC":{"DisableICECandidateFiltering":false,"DisableInsecureMediaCapture":false},"webkit:alwaysAllowAutoplay":false,"browserVersion":"27.2","safari:deviceType":"iPhone","strictFileInteractability":false,"browserName":"Safari","safari:useSimulator":false,"safari:platformBuildVersion":"24B156","setWindowRect":false,"safari:deviceUDID":"00008101-00156DD40105001E","safari:automaticProfiling":false,"acceptInsecureCerts":false,"safari:experimentalWebSocketUrl":false,"platformName":"iOS","safari:diagnose":false}
+device: {"secure":true,"crypto":true,"standalone":false,"ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","h":781,"dpr":3,"title":"Shred by QK","sw":true,"idb":true,"w":428,"notif":"undefined"}
+note tap self-test: a WebDriver tap did NOT deliver a click on this phone (events seen: touchstart). This is a safaridriver limitation, so taps below fall back to script clicks; finger taps are covered by the manual checklist instead.
+
+## Secure context
+ok   the app loaded over HTTPS with the local certificate trusted (secure context)
+ok   Web Crypto (crypto.subtle) is available
+
+## Sign-up journey on the iPhone
+ok   sign-up: 4 focus areas
+ok   sign-up: 4 physical goals
+ok   sign-up: about you, with an age box
+ok   sign-up: height and weight with unit switches
+ok   sign-up: 5 step bands plus "Not sure"
+ok   sign-up: sleep and stress, 1 to 10
+ok   sign-up: the plan shows training, food (kcal) and mind
+ok   sign-up: saved 178 cm, 77.1 kg, age 30, steps, email, recomposition
+ok   Today: day 1 is a workout, not a rest day
+ok   Today: no wall of empty scores on day 1
+ok   Muhammad button above the tabs
+ok   Muhammad: chat opens from the button
+ok   Muhammad: "show me my workout" lists today's exercises
+ok   Muhammad: "add 2 roti and chicken karahi" logs it
+ok   Muhammad: Hindi request → Hindi reply with the exercises
+ok   Muhammad: Urdu request → Urdu reply with calories
+ok   Muhammad: "make me a diet plan…" builds it, says what he heard
+ok   Muhammad: "I don't like daal" is remembered
+ok   Muhammad: "take me to quran" → the Open button opens the Quran reader
+ok   Food: plan meals still to eat today, with Ate it and Swap
+ok   Food: Swap offers meals with the same calories and protein
+ok   Food: What QK has learned shows "You don't eat: daal"
+ok   Today tab opens on the iPhone and shows content
+ok   Today tab: no sideways scrolling
+ok   Today tab: no JavaScript error
+ok   Train tab opens on the iPhone and shows content
+ok   Train tab: no sideways scrolling
+ok   Train tab: no JavaScript error
+ok   Food tab opens on the iPhone and shows content
+ok   Food tab: no sideways scrolling
+ok   Food tab: no JavaScript error
+ok   Me tab opens on the iPhone and shows content
+ok   Me tab: no sideways scrolling
+ok   Me tab: no JavaScript error
+ok   Body hub opens on the iPhone and shows content
+ok   Body hub: no sideways scrolling
+ok   Body hub: no JavaScript error
+ok   Rehab opens on the iPhone and shows content
+ok   Rehab: no sideways scrolling
+ok   Rehab: no JavaScript error
+ok   Athlete Combine opens on the iPhone and shows content
+ok   Athlete Combine: no sideways scrolling
+ok   Athlete Combine: no JavaScript error
+ok   Biomechanics Lab opens on the iPhone and shows content
+ok   Biomechanics Lab: no sideways scrolling
+ok   Biomechanics Lab: no JavaScript error
+ok   Posture scan opens on the iPhone and shows content
+ok   Posture scan: no sideways scrolling
+ok   Posture scan: no JavaScript error
+ok   Gait opens on the iPhone and shows content
+ok   Gait: no sideways scrolling
+ok   Gait: no JavaScript error
+ok   Calm opens on the iPhone and shows content
+ok   Calm: no sideways scrolling
+ok   Calm: no JavaScript error
+ok   Vitals opens on the iPhone and shows content
+ok   Vitals: no sideways scrolling
+ok   Vitals: no JavaScript error
+ok   Fitness age opens on the iPhone and shows content
+ok   Fitness age: no sideways scrolling
+ok   Fitness age: no JavaScript error
+ok   Brain opens on the iPhone and shows content
+ok   Brain: no sideways scrolling
+ok   Brain: no JavaScript error
+ok   Quran reader opens on the iPhone and shows content
+ok   Quran reader: no sideways scrolling
+ok   Quran reader: no JavaScript error
+ok   Leaderboard opens on the iPhone and shows content
+ok   Leaderboard: no sideways scrolling
+ok   Leaderboard: no JavaScript error
+ok   Weekly report opens on the iPhone and shows content
+ok   Weekly report: no sideways scrolling
+ok   Weekly report: no JavaScript error
+
+## Built on days 2 and 3: first-day guide, simpler tools, Muhammad, running, body, mind (real iPhone)
+ok   sign-up asked where they live (prefilled) and saved it
+ok   first-day guide: Muhammad's step 1 of 3 shows on Today
+ok   …and it goes away after three steps
+ok   a new client sees only a few tools, with the rest behind "Show more"
+ok   …tapping it shows the rest
+ok   the recording Studio is hidden from clients
+ok   Muhammad: an unrealistic goal is explained and options are offered
+ok   …choosing "the steady one" sets the plan and the food target
+ok   Muhammad: a meal out is planned with calories saved for it
+ok   Muhammad: a daily routine is understood and saved
+ok   Muhammad: fluids and salts answer
+ok   Muhammad: logging food still works
+ok   Muhammad: Roman Urdu "kal raat shaadi hai" is understood as a meal out
+ok   Today shows the goal card
+ok   diet plan shows clock times and "after training"
+ok   running: a 5 km time sets the paces
+ok   running: a 10K plan starts at week 1 with sessions to tick off
+ok   running sheet fits the screen
+ok   athlete-only "situations" button is hidden for a non-athlete
+ok   Progress: "Personal to you" and "Your journey" cards
+ok   body: the tape switches to inches
+ok   body: a known body-fat figure is used as given; the waist is saved in cm
+ok   mind tools are on the Brain screen
+ok   mind: three good things saves
+ok   reaction drills for athletes are hidden for a non-athlete
+note face lock: this iPhone supports the phone's own Face ID lock in Safari (secure page: true). Turning it on needs a real Face ID scan, which automation cannot do: test by hand in Settings → Face lock.
+ok   face lock: the switch is offered in Settings when the phone supports it
+ok   athlete: the situations sheet gives advice for their sport
+ok   cricket: fast-bowling workload guidance shows
+ok   no sideways scrolling anywhere in this run
+
+## Performance lab (3D biomechanics) on the iPhone
+ok   athlete sign-up: the sport picker opens by itself
+ok   lab: filming guide and 4 camera slots
+ok   lab demo: cameras synced by the movement
+ok   lab demo: 3D measurements (knee bend, hips, trunk)
+ok   lab demo: what QK found (flags) in plain words
+ok   lab demo: 3D skeleton drawn on the phone
+ok   lab demo: scrubbing moves the skeleton (a different frame)
+ok   lab demo: dragging turns the 3D view
+ok   lab demo: saved to the athlete history without any video
+
+## Athlete Combine on the iPhone
+ok   combine: the tests are listed
+
+## Injury rehab on the iPhone
+ok   rehab: safety check questions first
+ok   rehab: movement check after the safety check
+ok   rehab: a phased plan with a gentle start
+ok   rehab: programme at phase 1 with exercises
+ok   rehab: phase goals listed (what unlocks phase 2)
+ok   rehab: Today now leads with the rehab session
+
+## Cycle section of tests/e2e.cjs
+ok   cycle: hidden by default (flag off)
+ok   cycle: tile shown once the prototype flag is on
+ok   cycle: consent screen first, says no sharing and not contraception
+ok   cycle: consent needs the box ticked
+ok   cycle: no history → "not enough data", no range
+ok   cycle: 5 cycles → dates from past cycles, explained, never called a prediction interval
+ok   cycle: "may come earlier or later" is visible without opening any section
+ok   cycle: spotting logged without changing the estimate
+ok   cycle: correcting the latest start updates the estimate
+ok   cycle: optional symptom (energy) logged after switching it on
+ok   cycle: symptom-pattern findings hidden by default (research flag off)
+ok   cycle: research flag on → pattern card shown, labelled unvalidated
+ok   cycle: reminder added with its next time and reason
+ok   cycle: reminder paused
+ok   cycle: reminder deleted
+ok   cycle: demo wearable labelled synthetic, skin temp not core temp, DS07 unavailable
+ok   cycle: phase education (opt-in) has a "not enough data" state, no day-14 assumption
+ok   cycle: stored encrypted in IndexedDB (no dates or words in the stored value)
+ok   cycle: no cycle record left in localStorage
+ok   cycle: nothing cycle-related in the main store or error log
+ok   reload: every logged period start is still there after a full page reload
+ok   reload: the logged energy symptom is still there
+ok   reload: the estimate is unchanged
+ok   reload: still there after opening the address again (new page load)
+ok   cycle: export contains the user's data (file content handed to Safari)
+ok   cycle: delete all → data gone and consent asked again
+ok   cycle: after delete + reload, nothing comes back
+ok   unreadable data: a reset button is offered and returns to the consent screen
+note not ported from e2e.cjs: two-tab tests (one Safari tab per WebDriver session on iPhone) and the mood-purge export test.
+
+## tests/cycle-ui-pregnancy.cjs
+ok   flag off: no pregnancy mode form
+ok   pregnancy card: weeks today from her due date
+ok   …trimester and due date shown, described as an estimate
+ok   …urgent warning signs are one tap away
+ok   …sources shown
+ok   the dates-only estimate is paused
+ok   Zara checks in on the day a new week starts
+ok   pregnancy symptoms can be switched on in settings
+ok   reload: pregnancy card and due date still there after a full reload
+ok   "My baby was born": the pregnancy card is replaced by the postpartum card
+ok   postpartum card: bleeding after birth is not a period; mood; check-ups; warning signs
+ok   iPhone: postpartum card fits the screen
+ok   "My pregnancy ended": mode ends without asking why, and no postpartum card
+ok   a gentle message is shown
+ok   an impossible due date is refused and nothing starts
+ok   iPhone: pregnancy card (warning signs open) fits the screen
+
+## tests/cycle-ui-companion.cjs
+ok   flag off: no companion card
+ok   day 1 of a period: Zara asks how she is feeling (renamed from QK)
+ok   the card says her answers stay on her phone
+ok   the companion card is the first card on the screen (above the estimate)
+ok   it says why it is asking
+ok   "Cramps" asks how strong, in one tap
+ok   after answering, the check-in closes for today
+ok   her answer is saved in today's log
+ok   and what helped her before is offered (comfort card)
+ok   reload: the saved answer (pain moderate) is still there after reopening
+ok   she can rename her companion in settings
+ok   "Not now" hides it
+ok   …and it stays hidden for the rest of today
+
+## tests/cycle-ui-adjust.cjs
+ok   flag off: no band-adjusted card
+ok   flag on: the card is labelled research
+ok   with no band data it says why it cannot adjust (band not connected)
+ok   it states the evidence: synthetic only, not validated
+ok   the dates-only estimate is still shown
+ok   it never mentions ovulation or fertility
+ok   when neither model can estimate, the card says "Not enough data yet."
+
+## tests/privacy-check.cjs (every feature on)
+ok   flows ran: pregnancy card shown
+ok   the data was saved (read back after a full reload: pain, companion name, due date)
+ok   3. nothing she logged is readable in browser storage (encrypted at rest)
+ok   1. no requests to any other server (performance resource entries)
+note Google Fonts requested (fonts.googleapis.com): no health data, but it reveals the visit to Google. Self-hosting the fonts is an open decision.
+ok   2. nothing she logged appears in the console (output after page load)
+
+## tests/mobile-layout.cjs on the real iPhone screen
+ok   iPhone · welcome: nothing wider than the screen
+ok   iPhone · welcome: every control at least 24×24 px
+ok   iPhone · welcome: input text at least 16 px (no iOS zoom on focus)
+ok   iPhone: pinch-zoom is not disabled
+ok   iPhone · today tab: nothing wider than the screen
+ok   iPhone · today tab: every control at least 24×24 px
+ok   iPhone · today tab: input text at least 16 px (no iOS zoom on focus)
+ok   iPhone · train tab: nothing wider than the screen
+ok   iPhone · train tab: every control at least 24×24 px
+ok   iPhone · train tab: input text at least 16 px (no iOS zoom on focus)
+ok   iPhone · food tab: nothing wider than the screen
+ok   iPhone · food tab: every control at least 24×24 px
+ok   iPhone · food tab: input text at least 16 px (no iOS zoom on focus)
+ok   iPhone · progress tab: nothing wider than the screen
+ok   iPhone · progress tab: every control at least 24×24 px
+ok   iPhone · progress tab: input text at least 16 px (no iOS zoom on focus)
+ok   iPhone · body screen: nothing wider than the screen
+ok   iPhone · body screen: every control at least 24×24 px
+ok   iPhone · body screen: input text at least 16 px (no iOS zoom on focus)
+ok   iPhone · rehab screen: nothing wider than the screen
+ok   iPhone · rehab screen: every control at least 24×24 px
+ok   iPhone · rehab screen: input text at least 16 px (no iOS zoom on focus)
+ok   iPhone · combine screen: nothing wider than the screen
+ok   iPhone · combine screen: every control at least 24×24 px
+ok   iPhone · combine screen: input text at least 16 px (no iOS zoom on focus)
+ok   iPhone · lab screen: nothing wider than the screen
+ok   iPhone · lab screen: every control at least 24×24 px
+ok   iPhone · lab screen: input text at least 16 px (no iOS zoom on focus)
+ok   iPhone · brain screen: nothing wider than the screen
+ok   iPhone · brain screen: every control at least 24×24 px
+ok   iPhone · brain screen: input text at least 16 px (no iOS zoom on focus)
+ok   iPhone · reader screen: nothing wider than the screen
+ok   iPhone · reader screen: every control at least 24×24 px
+ok   iPhone · reader screen: input text at least 16 px (no iOS zoom on focus)
+ok   iPhone · cycle consent: nothing wider than the screen
+ok   iPhone · cycle consent: every control at least 24×24 px
+ok   iPhone · cycle consent: input text at least 16 px (no iOS zoom on focus)
+ok   iPhone · cycle screen with synthetic history: nothing wider than the screen
+ok   iPhone · cycle screen with synthetic history: every control at least 24×24 px
+ok   iPhone · cycle screen with synthetic history: input text at least 16 px (no iOS zoom on focus)
+ok   iPhone · cycle summary: nothing wider than the screen
+ok   iPhone · cycle summary: every control at least 24×24 px
+ok   iPhone · cycle summary: input text at least 16 px (no iOS zoom on focus)
+
+## Whole run
+ok   no JavaScript errors (collected after each page load)
+note 429 tap(s) used a script click after the WebDriver tap was refused (most likely the unfinished-tap limitation from the self-test above, not a covered button): #welcomeBtn (taps don't click on this iOS), [data-area=physical] (taps don't click on this iOS), [data-goal=recomp] (taps don't click on this iOS), #aboutYou [data-about=gender][data-val=man] (taps don't click on this iOS), #aboutNext (taps don't click on this iOS), [data-hu=ftin] (taps don't click on this iOS), [data-wu=lb] (taps don't click on this iOS), #obBodyNext (taps don't click on this iOS), [data-steps=very] (taps don't click on this iOS), #obSleep [data-sleep="5"] (taps don't click on this iOS), #obStress [data-stress="7"] (taps don't click on this iOS), #obMindNext (taps don't click on this iOS), #obDone (taps don't click on this iOS), #chatFab (taps don't click on this iOS), #chatThread [data-chatgo=reader] (taps don't click on this iOS), .tabs [data-tab=food] (taps don't click on this iOS), #foodLog [data-planswap] (taps don't click on this iOS), .tabs [data-tab=today] (taps don't click on this iOS), .tabs [data-tab=train] (taps don't click on this iOS), .tabs [data-tab=progress] (taps don't click on this iOS), [data-go=body] (taps don't click on this iOS), [data-go=rehab] (tile not on screen), [data-go=combine] (tile not on screen), [data-go=lab] (tile not on screen), [data-go=scan] (taps don't click on this iOS), [data-go=gait] (tile not on screen), [data-go=calm] (tile not on screen), [data-go=vitals] (tile not on screen), [data-go=fitage] (taps don't click on this iOS), [data-go=brain] (taps don't click on this iOS), [data-go=reader] (tile not on screen), [data-go=board] (tile not on screen), [data-go=report] (tile not on screen), [data-goal=lose] (taps don't click on this iOS), [data-steps=active] (taps don't click on this iOS), #obMindSkip (taps don't click on this iOS), [data-guide=next] (taps don't click on this iOS), #toolsMore (taps don't click on this iOS), #chatClose (taps don't click on this iOS), #runBtn (taps don't click on this iOS), #runTestSave (taps don't click on this iOS), #runPlanStart (taps don't click on this iOS), [data-tape=in] (taps don't click on this iOS), #calcBf (taps don't click on this iOS), #gtSave (taps don't click on this iOS), #gtFin (taps don't click on this iOS), #situationsBtn (taps don't click on this iOS), [data-area=performance] (taps don't click on this iOS), [data-go=lab] (taps don't click on this iOS), #labDemo (taps don't click on this iOS), [data-area=Knee] (taps don't click on this iOS), [data-cond=pfp] (taps don't click on this iOS), #safetyGo (taps don't click on this iOS), #aSettle [data-v=nextDay] (taps don't click on this iOS), #seePlan (taps don't click on this iOS), #startPlan (taps don't click on this iOS), #diagCard summary (taps don't click on this iOS), #flagCycle (taps don't click on this iOS), [data-go=cycle] (taps don't click on this iOS), [data-act=consent] (taps don't click on this iOS), #cyAgree (taps don't click on this iOS), [data-act=logStart] (taps don't click on this iOS), [data-act=logSpotting] (taps don't click on this iOS), #cyHistory summary (taps don't click on this iOS), #cySettings summary (taps don't click on this iOS), #cySettings [data-cat=energy] (taps don't click on this iOS), [data-act=saveDay] (taps don't click on this iOS), #cySettings [data-flag=patternInsights] (taps don't click on this iOS), [data-act=remindersOn] (taps don't click on this iOS), [data-act=addRem] (taps don't click on this iOS), #cyReminders [data-act=pauseRem] (taps don't click on this iOS), #cyReminders [data-act=delRem] (taps don't click on this iOS), [data-act=wearableOn] (taps don't click on this iOS), #cySettings [data-flag=phaseEducation] (taps don't click on this iOS), [data-act=export] (taps don't click on this iOS), [data-act=deleteAll] (taps don't click on this iOS), [data-act=resetStorage] (taps don't click on this iOS), #cySituation summary (taps don't click on this iOS), [data-act=pregStart] (taps don't click on this iOS), [data-act=pregBirth] (taps don't click on this iOS), #cyPpWarn summary (taps don't click on this iOS), [data-act=pregEnded] (taps don't click on this iOS), #cyPregWarn summary (taps don't click on this iOS), [data-cat=pain] (taps don't click on this iOS), #cyCompanion [data-act=companionAnswer][data-ans=cramps] (taps don't click on this iOS), #cyCompanion [data-act=companionSeverity][data-sev=moderate] (taps don't click on this iOS), [data-act=companionName] (taps don't click on this iOS), #cyCompanion [data-act=companionDismiss] (taps don't click on this iOS), [data-go=rehab] (taps don't click on this iOS), [data-go=reader] (taps don't click on this iOS), [data-qk-sum="1"] (taps don't click on this iOS)
+
+ALL PASS (233) in 6.2 min

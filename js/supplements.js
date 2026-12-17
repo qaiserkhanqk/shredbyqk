@@ -1,0 +1,485 @@
+import { lifeStage as lifeStageOf } from './lifestage.js';
+// Supplement guide: a short, personal list built from the client's goal, training, food log and what they tell the app.
+// Food first: every item says what in THEIR data led to it. Doses are the ones used in the research cited.
+//   creatine      3–5 g a day of creatine monohydrate (ISSN position stand, Kreider 2017)
+//   vitamin D     1,000–2,000 IU (25–50 µg) a day; the safe upper level for adults is 4,000 IU (EFSA 2012; IOM 2011)
+//   omega-3       about 500 mg to 1 g of EPA + DHA a day when fish is eaten less than twice a week (EFSA: 250 mg minimum)
+//   magnesium     200–250 mg of elemental magnesium in the evening (250 mg is the EU upper level from supplements,
+//                 350 mg the US one; the trial dose was 250 mg)
+//   protein       a 20–40 g serving when food falls short of the protein target (ISSN, Jäger 2017)
+//   B12           at least 10 µg a day or 2,000 µg once a week for vegetarians and vegans
+//   PCOS          myo-inositol 2 g twice a day (2023 International PCOS Guideline: "could be considered", limited
+//                 evidence); berberine 500 mg two or three times a day with meals has small trials for insulin resistance
+//                 but interacts with medicines, so it is "ask your doctor first", never a default
+//   caffeine      3 mg per kg about 30–60 min before training (ISSN; Norton 3–6 mg/kg, Huberman 1–3 mg/kg)
+//   magnesium     bisglycinate 200–250 mg in the evening: a small benefit for sleep (d≈0.2), mostly in people whose diet is
+//                 low in magnesium (RCT, 250 mg, n=155, PMID 40918053); Huberman's threonate + theanine + apigenin evening
+//                 stack did not beat placebo in a 2026 RCT (PMID 42829807), so apigenin is left out (that trial's morning
+//                 ashwagandha 600 mg + rhodiola arm did help stress and sleep)
+//   omega-3       above 1 g of EPA + DHA a day, trials found more atrial fibrillation (Gencer 2021, Circulation,
+//                 doi 10.1161/CIRCULATIONAHA.121.055654); the check notes it above 1 g and flags above 2 g
+//   creatine      3–5 g is the dose; no basis for higher "brain" doses (cognition benefit small, doi 10.3389/fnut.2024.1424972);
+//                 the check flags above 10 g a day
+//   vitamin D     2026 BMJ meta-analysis of 69 RCTs: little or no effect on falls or fractures (doi 10.1136/bmj-2025-088050),
+//                 so the copy never says it protects bones
+// (Re-checked 2026-12-05 against PubMed; Norton's and Huberman's pages were not re-opened that day.)
+//   L-theanine    200 mg for stress or sleep (small RCT, PMID 31623400); low risk
+//   glycine       3 g before bed for poor sleep (small trials); low risk
+//   ashwagandha   300–600 mg of a standardised extract for high stress (sleep SMD −0.59, PMID 34559859); liver injury and
+//                 thyroid cases reported, so never with liver or thyroid disease, and in 8-week blocks with a break
+// (Researched 2026-12-02 from Layne Norton's supplement tiers and Andrew Huberman's toolkit, checked against trials.)
+// Safety rules: nothing for under-18s; in pregnancy or breastfeeding the app gives no list (the doctor decides);
+// kidney disease removes creatine and magnesium; regular medication adds "check with your doctor or pharmacist".
+// A supplement supports a diet; none of these treats or cures a condition, and the wording never says so.
+// My supplements (added 2026-12-05): the client logs what they take; check() compares each one with the doses above.
+// The "above" line is the safe upper level where the header gives one (vitamin D 4,000 IU, magnesium 350 mg from
+// supplements), otherwise the top of the dose the research used. Anything not in this table: "the app doesn't have
+// enough research to judge this one, so ask QK". The same safety rules apply to the client's own list.
+// PROVISIONAL until the clinical team approves it. Pure; tested by tests/supplements.test.mjs.
+
+/** PCOS was renamed PMOS in 2026 (js/cycle/status-rules.js ALIASES): an answer saved as 'pcos' reads as 'pmos'. */
+export const cleanFlags = list => [...new Set((list || []).map(x => (x === 'pcos' ? 'pmos' : x)))];
+export const FLAGS = Object.freeze([
+  { id: 'pmos', label: 'PMOS (previously called PCOS), diagnosed' },
+  { id: 'veg', label: 'Vegetarian or vegan' },
+  { id: 'pregnant', label: 'Pregnant or breastfeeding' },
+  { id: 'kidney', label: 'Kidney disease' },
+  { id: 'meds', label: 'I take regular medication' },
+  { id: 'lowSun', label: 'Mostly indoors or covered up' },
+  { id: 'thyroid', label: 'Thyroid condition' },
+  { id: 'liver', label: 'Liver disease' },
+  { id: 'heart', label: 'Heart or blood pressure' },
+]);
+const EV = { strong: 'Strong evidence', moderate: 'Moderate evidence', limited: 'Limited evidence' };
+const FISH = /\b(fish|machli|machhli|salmon|tuna|sardine|mackerel|rohu|pomfret|hilsa|prawn|shrimp|trout|hammour)\b/i;
+
+/** Days with fish in the last 14 days of the food log. */
+export function fishDays(log = [], now = Date.now()) {
+  return new Set(log.filter(e => now - e.at <= 14 * 864e5 && e.at <= now && FISH.test(`${e.name || ''} ${e.ref?.id || ''}`)).map(e => new Date(e.at).toDateString())).size;
+}
+
+/**
+ * @param c { age, sex, goal, trainDays (a week), proteinAvg, proteinTarget, fishDays (last 14 days), loggedDays (last 14),
+ *            flags: string[], sleepPoor: boolean, vitD?: number (latest 25-OH vitamin D in nmol/L, from the blood log) }
+ * @returns { blocked?: string, items: [{ id, name, dose, when, why, evidence, caution? }], notes: string[] }
+ */
+export function guide(c = {}) {
+  const f = new Set(cleanFlags(c.flags)), items = [], notes = [];
+  if (c.age && c.age < 18) return { blocked: 'The supplement guide is for adults. Under 18, food comes first: ask a parent or your doctor before taking any supplement.', items, notes };
+  if (f.has('pregnant')) return { blocked: 'In pregnancy and while breastfeeding, your doctor or midwife decides what you take (folic acid and vitamin D are the usual ones). This guide stays off until then.', items, notes };
+  const meds = f.has('meds') ? ' You take regular medication: check with your doctor or pharmacist first.' : '';
+  // Master brief (13 Dec 2026): with a declared medicine, or no age on file, nothing here counts as a go-ahead; every
+  // surface that reads the guide (Food, chat, the supplement checker) treats the items as "ask first".
+  // Unanswered is not "none" (13 Dec 2026 review, clinical.md medication): without a confirmed "no conditions, no regular
+  // medicines" (c.confirmedNone), every item is "ask first" too.
+  const noAge = !(+c.age > 0), unconfirmed = !noAge && !f.has('meds') && c.confirmedNone !== true, askFirst = f.has('meds') || noAge || c.confirmedNone !== true;
+  const ageNote = noAge ? ' Your age is not on file, so treat this as general information and ask a pharmacist before starting.'
+    : unconfirmed ? ' You haven\'t yet told the app whether any health condition or regular medicine applies to you, so ask a pharmacist before starting.' : '';
+  const add = (id, name, dose, when, why, evidence, caution = '') => items.push({ id, name, dose, when, why, evidence: EV[evidence], caution: (caution + meds + ageNote).trim(), ...(askFirst ? { askFirst: true } : {}) });
+
+  // Creatine: anyone doing strength or power training.
+  if (((c.trainDays || 0) >= 2 || ['muscle', 'recomp', 'strength', 'athlete', 'power'].includes(c.goal)) && !f.has('kidney')) add('creatine', 'Creatine monohydrate', '3–5 g a day', 'Any time, every day (also on rest days). No loading needed.',
+    `${c.trainDays ? `You train ${c.trainDays} days a week.` : 'You are training for muscle and strength.'} Creatine is the best-studied supplement for strength, power and muscle.`, 'strong', 'Drink enough water. It can add 1–2 kg of water weight in muscle.');
+  // Vitamin D: most people in the Gulf and South Asia are low despite the sun; a known low level makes it the first item.
+  const lowD = c.vitD != null && c.vitD < 50;
+  if (c.vitD == null || c.vitD < 75) add('vitd', 'Vitamin D3', lowD ? '2,000 IU (50 µg) a day, and show your result to your doctor' : '1,000–2,000 IU (25–50 µg) a day', 'With a meal that has some fat.',
+    lowD ? `Your last vitamin D result was ${Math.round(c.vitD)} nmol/L, below the usual 50.` : f.has('lowSun') ? 'You are mostly indoors or covered up, so your skin makes little vitamin D.' : 'Low vitamin D is very common in the UAE and Pakistan, even with the sun. A blood test tells you your level.',
+    'moderate', 'Do not take more than 4,000 IU a day unless your doctor says so.');
+  // Omega-3: only when the log shows little fish.
+  if (((c.loggedDays || 0) < 5) || (c.fishDays || 0) < 2 || f.has('veg')) add('omega3', f.has('veg') ? 'Algae oil (EPA + DHA)' : 'Fish oil (EPA + DHA)', '500 mg to 1 g of EPA + DHA a day', 'With food.',
+    f.has('veg') ? 'You don\'t eat fish. Algae oil gives the same omega-3 fats.' : (c.loggedDays || 0) < 5 ? 'Unless you eat oily fish twice a week. Two fish meals a week cover this without a supplement.' : `Your food log shows fish on ${c.fishDays || 0} of the last 14 days. Two fish meals a week would cover this without a supplement.`,
+    'moderate', 'If you take blood-thinning medicine, ask your doctor first.');
+  // Protein powder: only when food is short.
+  if (c.proteinTarget && c.proteinAvg != null && c.proteinAvg < 0.8 * c.proteinTarget) add('protein', f.has('veg') ? 'Protein powder (pea or soy, or whey if you take dairy)' : 'Whey protein', `One 25–30 g serving a day (you are about ${Math.round(c.proteinTarget - c.proteinAvg)} g short)`, 'After training or with breakfast.',
+    `You average ${Math.round(c.proteinAvg)} g of protein against a target of ${Math.round(c.proteinTarget)} g. Food first: eggs, chicken, daal, yoghurt. A shake fills the gap.`, 'strong');
+  else if (c.proteinTarget && c.proteinAvg == null && ['muscle', 'recomp', 'lose', 'strength', 'athlete', 'power'].includes(c.goal)) add('protein', f.has('veg') ? 'Protein powder (pea or soy, or whey if you take dairy)' : 'Whey protein', 'One 25–30 g serving, on days food falls short', 'After training or with breakfast.',
+    `Your target is ${Math.round(c.proteinTarget)} g of protein a day. Food first; a shake helps on the days you can't reach it.`, 'strong');
+  // Caffeine before training (tea or coffee counts).
+  if ((c.trainDays || 0) >= 2 && !f.has('heart')) add('caffeine', 'Caffeine (coffee, tea or a tablet)', c.weightKg ? `About ${Math.round(c.weightKg * 3 / 10) * 10} mg (3 mg per kg)` : '3 mg per kg of body weight', '30–60 minutes before training. Not after mid-afternoon, so it doesn\'t spoil your sleep.',
+    'It makes hard sessions feel easier and helps strength and endurance. A strong coffee has about 100–150 mg.', 'strong', 'Skip it if it makes you anxious or jittery.');
+  // Magnesium: for poor sleep or hard training.
+  if ((c.sleepPoor || (c.trainDays || 0) >= 4) && !f.has('kidney')) add('magnesium', 'Magnesium bisglycinate (glycinate)', '200–250 mg of magnesium', '30–60 minutes before bed.',
+    c.sleepPoor ? 'Your check-ins show poor sleep. Magnesium may modestly help sleep, mainly if your diet is low in magnesium (nuts, seeds, beans, leafy greens).' : `You train ${c.trainDays} days a week, and hard training raises magnesium needs a little.`, 'limited', 'Glycinate is gentle on the stomach; citrate and oxide mostly loosen it. Not with kidney disease. Keep 2 hours apart from some antibiotics.');
+  // Sleep and stress: low-risk options first.
+  if (c.sleepPoor) add('glycine', 'Glycine', '3 g', 'Before bed.', 'For poor sleep: small trials show people fall asleep a little faster and feel less tired the next day.', 'limited');
+  if (c.stressHigh || c.sleepPoor) add('theanine', 'L-theanine', '200 mg', c.sleepPoor ? 'In the evening.' : 'When you feel stressed, or in the evening.', c.stressHigh ? 'Your check-ins show high stress. Theanine (found in tea) may help you feel calmer without making you sleepy.' : 'It may help you wind down before bed.', 'limited', 'Skip it if it gives you vivid dreams.');
+  if (c.stressHigh && !f.has('thyroid') && !f.has('liver')) add('ashwagandha', 'Ashwagandha (KSM-66 or Sensoril)', '300–600 mg a day of a standardised extract', 'With food, in the evening.', 'Your check-ins show high stress. In trials it lowered stress and helped sleep, more at 600 mg and after 8 weeks.', 'moderate', 'Take it for 8 weeks, then a 2-week break. Stop and see a doctor if your skin or eyes turn yellow or your urine darkens. Not with liver or thyroid disease, or with sedatives.');
+  // B12: vegetarians and vegans.
+  if (f.has('veg')) add('b12', 'Vitamin B12', 'At least 10 µg a day, or 2,000 µg once a week', 'Any time.', 'B12 comes almost only from animal foods, so vegetarians and vegans need a reliable source.', 'strong');
+  // PMOS (previously called PCOS), as the client reported it.
+  if (f.has('pmos')) {
+    add('inositol', 'Myo-inositol', '2 g twice a day (4 g a day)', 'Morning and evening.',
+      'You told the app about PMOS (previously called PCOS). The 2023 international guideline says inositol can be considered; it is well tolerated, and the evidence for cycles and insulin is limited.', 'limited', 'Tell the doctor who looks after your PMOS, especially if you are trying to conceive.');
+    items.push({ id: 'berberine', name: 'Berberine', dose: 'Only with your doctor: studies used 500 mg two or three times a day with meals', when: 'Ask first.',
+      why: 'Small trials in PMOS (then called PCOS) show better insulin and cholesterol numbers. It acts like a medicine and interacts with others (including metformin).', evidence: EV.limited,
+      caution: 'Ask your doctor before taking it. Never in pregnancy or while breastfeeding.', askFirst: true });
+    notes.push('With PMOS, the things with the strongest evidence are regular training, enough protein and a steady weight. Supplements come after those.');
+  }
+  if (c.stressHigh && (f.has('thyroid') || f.has('liver'))) notes.push('Ashwagandha is left out because of your thyroid or liver condition.');
+  if (f.has('kidney')) notes.push('With kidney disease, creatine and magnesium are left out. Ask your kidney doctor before any supplement.');
+  if (f.has('veg') || c.sex === 'female') notes.push('Iron: only with a blood test. Ask your doctor for a ferritin test if you are often tired; the app does not suggest iron without one.');
+  notes.push('Supplements add to a good diet; they do not replace it, and none of these treats a condition. Buy products that are third-party tested.');
+  // QK's supplements rule (10 Dec 2026; scorecard sup-01, 16 Dec 2026): dosed suggestions only for people with no declared
+  // medicine. With a regular medicine the guide names the item and why, but the dose is the pharmacist's or doctor's call,
+  // matching fromBloods() ("declared medicine → food only, no dose").
+  if (f.has('meds')) for (const i of items) i.dose = 'No dose shown: you take a regular medicine, so your pharmacist or doctor sets it.';
+  return { items, notes };
+}
+
+/* ---------- My supplements: the client's own list, checked against the research above ---------- */
+export const TIMES = Object.freeze([
+  { id: 'morning', label: 'Morning' }, { id: 'meal', label: 'With a meal' }, { id: 'evening', label: 'Evening' }, { id: 'training', label: 'Before training' },
+]);
+// unit: the one the dose is checked in. lo–hi: the dose the research used. max: above this, the app says so.
+const KNOWN = [
+  { id: 'berberine', re: /berberine/i, name: 'Berberine', askFirst: true },
+  { id: 'iron', re: /\biron\b|ferrous|ferric/i, name: 'Iron', ironRule: true },
+  { id: 'inositol', re: /inositol/i, name: 'Myo-inositol', unit: 'g', lo: 2, hi: 4, max: 4, used: '2–4 g a day, often 2 g twice a day' },
+  { id: 'magnesium', re: /magnes/i, name: 'Magnesium', unit: 'mg', lo: 200, hi: 250, max: 250, used: '200–250 mg of magnesium', maxWhy: 'Upper limits for magnesium from supplements are 250 mg a day (EU) to 350 mg (US). Check the label for elemental magnesium.' },
+  { id: 'ashwagandha', re: /ashwagandha|withania|ksm-?66|sensoril/i, name: 'Ashwagandha', unit: 'mg', lo: 300, hi: 600, max: 600, used: '300–600 mg a day of a standardised extract' },
+  { id: 'creatine', re: /creatine/i, name: 'Creatine', unit: 'g', lo: 3, hi: 5, max: 10, used: '3–5 g a day', noExtra: true },
+  { id: 'vitd', re: /vit(amin)?\.?\s*d\b|vit(amin)?\.?\s*d3|\bd3\b|cholecalciferol/i, name: 'Vitamin D3', unit: 'IU', lo: 1000, hi: 2000, max: 4000, used: '1,000–2,000 IU (25–50 µg) a day', maxWhy: '4,000 IU a day is the upper limit for adults set by health authorities. Stay under it unless your doctor tells you otherwise.' },
+  { id: 'omega3', re: /omega|fish oil|algae oil|\bepa\b|\bdha\b|cod liver/i, name: 'Omega-3 (EPA + DHA)', unit: 'mg', lo: 500, hi: 1000, max: 2000, used: '500 mg to 1 g of EPA + DHA a day', overNote: 'In trials, omega-3 supplements were linked to more atrial fibrillation (an irregular heartbeat), and the risk was higher above 1 g a day.', maxWhy: 'Count only the EPA + DHA on the label, not the capsule weight: a 1,000 mg fish oil capsule often has about 300 mg.' },
+  { id: 'folate', re: /\bfol(ic acid|ic|ate|inic acid)\b|methyl-?folate|\b5-?mthf\b/i, name: 'Folic acid', unit: 'µg', lo: 400, hi: 400, max: 1000, used: '400 µg a day', maxWhy: '1,000 µg a day of folic acid from supplements and fortified foods is the adult upper limit (NIH ODS folate fact sheet; EFSA 2006). Stay under it unless your doctor tells you otherwise.' },
+  { id: 'b12', re: /\bb[- ]?12\b|cobalamin/i, name: 'Vitamin B12', unit: 'µg', lo: 10, hi: 2000, max: 2000, used: 'at least 10 µg a day, or 2,000 µg once a week' },
+  { id: 'protein', re: /whey|casein|protein|isolate/i, name: 'Protein powder', unit: 'g', lo: 20, hi: 40, max: 40, used: 'a 20–40 g serving' },
+  { id: 'caffeine', re: /caffeine|coffee|espresso|pre-?workout/i, name: 'Caffeine', unit: 'mg', perKg: [3, 6], max: 200, used: '3 mg per kg of body weight, and up to 6 mg per kg in some studies', maxWhy: 'For most healthy adults, health authorities (EFSA) see no safety concern up to 200 mg at a time and 400 mg a day.' },
+  { id: 'theanine', re: /theanine/i, name: 'L-theanine', unit: 'mg', lo: 100, hi: 400, max: 400, used: '100–400 mg' },
+  { id: 'glycine', re: /\bglycine\b/i, name: 'Glycine', unit: 'g', lo: 3, hi: 3, max: 3, used: '3 g before bed' },
+];
+/** Which supplement in the research table a name matches, or null. */
+export function match(name = '') { return KNOWN.find(k => k.re.test(name)) || null; }
+/** The guide's items as choices for the add form (known ones only). */
+export const CHOICES = Object.freeze(KNOWN.filter(k => !k.ironRule).map(k => ({ id: k.id, name: k.name, unit: k.unit || '' })));
+
+/** "5 g", "2000iu", "50 mcg", "300" → { amount, unit } in the item's unit, or null. A bare number takes the item's unit. */
+export function parseDose(text = '', unit = '') {
+  const cup = String(text).match(/(\d+(?:\.\d+)?)?\s*(cups?|mugs?|shots?)\b/i);
+  if (cup && unit === 'mg') return { amount: (+cup[1] || 1) * (/shot/i.test(cup[2]) ? 65 : 100), unit: 'mg' };
+  const m = String(text).replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(mg|g|iu|µg|μg|mcg|ug)?\b/i);
+  if (!m) return null;
+  let amount = +m[1], u = (m[2] || unit || '').toLowerCase().replace(/^(μg|mcg|ug)$/, 'µg');
+  const want = unit.toLowerCase();
+  if (!want || u === want) return { amount, unit: unit || u };
+  const toMg = { g: 1000, mg: 1, 'µg': 0.001 };
+  if (want === 'iu' && u === 'µg') return { amount: amount * 40, unit: 'IU' };  // vitamin D: 1 µg = 40 IU
+  if (want === 'µg' && u === 'iu') return null;
+  if (toMg[u] && toMg[want]) return { amount: +(amount * toMg[u] / toMg[want]).toFixed(3), unit };
+  return null;
+}
+const n = x => x.toLocaleString('en', { maximumFractionDigits: 1 });
+
+/**
+ * Check one supplement the client added.
+ * @param s { name, dose (text from the label, like "5 g") }
+ * @param c the same context as guide()
+ * @returns { kind: 'ok'|'above'|'nodose'|'unknown'|'doctor'|'blocked', key, onGuide, text, caution }
+ */
+export function check(s = {}, c = {}) {
+  const f = new Set(cleanFlags(c.flags)), k = match(s.name);
+  const meds = f.has('meds') ? 'You take regular medication: check with your doctor or pharmacist before taking any of these.' : '';
+  const out = (kind, text, caution = '') => ({ kind, key: k?.id || null, onGuide, text, caution: [caution, meds].filter(Boolean).join(' ') });
+  let onGuide = false;
+  if (c.age && c.age < 18) return { kind: 'blocked', key: k?.id || null, onGuide, text: 'Supplement checks are for adults. Under 18, ask a parent or your doctor before taking any supplement.', caution: '' };
+  if (f.has('pregnant')) return out('doctor', 'In pregnancy and while breastfeeding, your doctor or midwife decides what you take and how much. The app does not check doses then.');
+  if (!k) return out('unknown', 'The app doesn\'t have enough research to judge this one. Ask a pharmacist or your doctor, or ask QK.');
+  if (k.ironRule) return out('doctor', 'Iron: only if your doctor advises it after a blood test. The app does not check iron doses.');
+  if (k.askFirst) return out('doctor', 'Berberine acts like a medicine and can interact with medicines, including metformin. Take it only if your doctor agrees.', 'Never in pregnancy or while breastfeeding.');
+  if (f.has('kidney') && ['creatine', 'magnesium'].includes(k.id)) return out('doctor', `With kidney disease, the app leaves ${k.id} out. Ask your kidney doctor before taking it.`);
+  if (k.id === 'ashwagandha' && (f.has('thyroid') || f.has('liver'))) return out('doctor', 'With a thyroid or liver condition, the app leaves ashwagandha out. Ask your doctor before taking it.');
+  if (k.id === 'caffeine' && f.has('heart')) return out('doctor', 'With a heart or blood pressure condition, ask your doctor about caffeine before training.');
+  const g = guide(c); onGuide = !!g.items?.some(i => i.id === k.id);
+  const where = onGuide ? 'On your guide' : 'Not on your guide right now';
+  // Caffeine: the research dose is per kg, but the flag is EFSA's 200 mg at a time, and no personal figure above 400 mg is shown.
+  const lo = k.perKg ? (c.weightKg ? k.perKg[0] * c.weightKg : null) : k.lo, max = k.max, studyTop = k.perKg && c.weightKg ? Math.min(400, Math.round(k.perKg[1] * c.weightKg / 10) * 10) : null;
+  const d = parseDose(s.dose, k.unit);
+  if (!d) return out('nodose', `${where}. Add the dose from the label to check it. The usual dose is ${k.used}.`);
+  const amt = `${n(d.amount)} ${d.unit}`;
+  if (d.amount > max) return out('above', `${amt} is above the usual dose, which is ${k.used}.${studyTop ? ` For your weight, up to about ${n(studyTop)} mg has been used.` : ''}${k.overNote ? ' ' + k.overNote : ''} ${k.maxWhy || 'Ask QK, or your doctor or pharmacist, before staying at this dose.'}`);
+  if (k.hi != null && d.amount > k.hi) return out('ok', `${where}. ${amt} is more than the usual dose (${k.used}).${k.noExtra ? ` Taking more than ${k.used} has not been shown to add benefit.` : ''}`, k.overNote || '');
+  if (lo == null) return out('nodose', `${where}. The usual dose is ${k.used}. Add your weight in your profile to check your dose.`);
+  if (d.amount < lo * 0.5 && k.id !== 'b12') return out('ok', `${where}. ${amt} is below the usual dose (${k.used}). Ask QK before changing your dose.`);
+  return out('ok', `${where}. ${amt} is a usual dose.`);
+}
+
+/* ---------- Daily totals across everything taken (QK, 2026-12-05) ----------
+   The same nutrient can come from more than one product: magnesium glycinate and a multivitamin, vitamin D3 and a
+   multivitamin, caffeine from coffee and a pre-workout. These are the usual daily upper limits for adults. */
+export const LIMITS = Object.freeze({
+  magnesium: { name: 'Magnesium', unit: 'mg', max: 350, why: 'from supplements (US limit; the EU uses 250 mg)' },
+  vitd: { name: 'Vitamin D', unit: 'IU', max: 4000, why: 'for adults' },
+  caffeine: { name: 'Caffeine', unit: 'mg', max: 400, why: 'for healthy adults (EFSA)' },
+  omega3: { name: 'Omega-3 (EPA + DHA)', unit: 'mg', max: 2000, why: 'above this, trials saw more heart-rhythm problems (atrial fibrillation)' },
+  // Folic acid: the adult UL is 1,000 µg a day from supplements and fortified foods (NIH ODS folate fact sheet;
+  // IOM 1998; EFSA 2006). Food folate doesn't count towards it.
+  folate: { name: 'Folic acid', unit: 'µg', max: 1000, why: 'from supplements and fortified foods (NIH ODS, EFSA)' },
+});
+/** "Magnesium 100 mg, vitamin D3 1000 IU" (a multivitamin's label) → [{ key, amount }] for the nutrients with a limit. */
+export function contents(text = '') {
+  return String(text).split(/[,;\n+]|\band\b/i).map(part => { const k = match(part); if (!k || !LIMITS[k.id]) return null;
+    const d = parseDose(part.replace(/\b(d3|d2|b12|omega-?3|5-?mthf)\b/gi, ''), LIMITS[k.id].unit); return d ? { key: k.id, amount: d.amount } : null; }).filter(Boolean); // "D3" isn't 3 IU
+}
+/**
+ * What the list adds up to in a day, against the upper limits. mine: [{ name, dose, contains? }].
+ * foodCaffeine: caffeine (mg) from drinks logged in Food today. Returns rows for each nutrient that has a source:
+ * [{ key, name, unit, amount, max, why, over, sources: [name] }], over-limit first.
+ */
+export function totals(mine = [], foodCaffeine = 0) {
+  const sum = {};
+  const put = (key, amount, src) => { (sum[key] ||= { amount: 0, sources: [] }); sum[key].amount += amount; if (!sum[key].sources.includes(src)) sum[key].sources.push(src); };
+  for (const m of mine) {
+    const k = match(m.name), inside = contents(m.contains || '');
+    if (inside.length) inside.forEach(x => put(x.key, x.amount, m.name));
+    else if (k && LIMITS[k.id]) { const d = parseDose(m.dose, LIMITS[k.id].unit); if (d) put(k.id, d.amount, m.name); }
+  }
+  if (foodCaffeine > 0) put('caffeine', foodCaffeine, 'drinks in your food log today');
+  return Object.entries(sum).map(([key, v]) => ({ key, ...LIMITS[key], amount: Math.round(v.amount), sources: v.sources, over: v.amount > LIMITS[key].max }))
+    .sort((a, b) => b.over - a.over);
+}
+/** Caffeine from today's logged drinks, roughly: brewed coffee 100 mg, espresso drinks 65, chai or tea 40, cola 35, energy drink 80. */
+export function foodCaffeine(entries = []) {
+  const per = [[/energy drink|red ?bull|monster/i, 80], [/espresso|latte|cappuccino|flat white|americano|cortado|macchiato/i, 65], [/coffee|nescafe/i, 100], [/chai|\btea\b/i, 40], [/cola|coke|pepsi/i, 35]];
+  return Math.round(entries.reduce((a, e) => { const hit = per.find(([re]) => re.test(e.name || '')); return a + (hit ? hit[1] * (+e.opts?.servings || 1) : 0); }, 0));
+}
+
+/* ---------- More clash checks for "My supplements" (QK, 2026-12-10) [J] ----------
+   Same idea as the skin-routine clash checker: what the client takes, checked against itself and against their day.
+   Sources: vitamin A upper limit 3,000 µg RAE (10,000 IU) a day for adults (NIH ODS fact sheet; EFSA 2006); iron and
+   calcium compete for absorption, so space them about 2 hours apart (NIH ODS iron fact sheet); tea and coffee
+   polyphenols cut non-haem iron absorption (Hurrell 1999, Br J Nutr); biotin can make thyroid and other immunoassay
+   results wrong, so the person tells the lab they take it (FDA safety communication 2019; no fixed pause time in the app); St John's wort and grapefruit
+   change how the liver handles many medicines (NIH NCCIH; FDA). Caffeine after mid-afternoon delays sleep (Drake 2013,
+   J Clin Sleep Med: 400 mg 6 hours before bed). Never blocks, never prescribes. */
+const EXTRA = {
+  vita: /vit(amin)?\.?\s*a\b|retinol|retinyl|cod liver/i,
+  calcium: /calcium|\bcal-?mag\b/i,
+  biotin: /biotin|\bb7\b|hair,? skin|hair & skin|hair and nails/i,
+  stjohn: /st\.? ?john'?s? ?wort|hypericum/i,
+  grapefruit: /grapefruit|seville orange|pomelo/i,
+  preworkout: /pre-?workout|c4\b|ghost|stim/i,
+  iron: /\biron\b|ferrous|ferric/i,
+};
+export const VITA_LIMIT = Object.freeze({ name: 'Vitamin A', unit: 'µg', max: 3000, maxIU: 10000, why: 'for adults (NIH ODS, EFSA)' });
+const has = (m, re) => re.test(`${m.name || ''} ${m.contains || ''}`);
+/**
+ * Clashes in the client's own list: [{ id, level: 'warn'|'info', text }].
+ * @param mine [{ name, dose, time, contains }]  @param ctx { foodToday: [names], testSoon: { tsh: boolean }, flags }
+ */
+export function clashes(mine = [], ctx = {}) {
+  const out = [], add = (id, level, text) => out.push({ id, level, text });
+  // Vitamin A across products (label in IU or µg RAE).
+  // A product with no readable amount is unknown, never zero: the app never says "under the limit" when it can't add
+  // them up (13 Dec 2026 review, clinical.md shared exclusions).
+  const aProd = mine.filter(m => has(m, EXTRA.vita)), vitA = aProd.map(m => { const part = (m.contains || '').split(/[,;\n]/).find(p => EXTRA.vita.test(p)) || m.dose || '';
+    const iu = /iu/i.test(part), d = String(part).replace(/,/g, '').match(/(\d+(?:\.\d+)?)/); return d ? (iu ? +d[1] * 0.3 : +d[1]) : null; });
+  const aTotal = Math.round(vitA.reduce((a, b) => a + (b || 0), 0)), aUnknown = aProd.filter((m, i) => vitA[i] == null).map(m => m.name || 'a product');
+  const lim = `${VITA_LIMIT.max.toLocaleString('en')} µg (${VITA_LIMIT.maxIU.toLocaleString('en')} IU)`;
+  if (aTotal > VITA_LIMIT.max) add('vita', 'warn', `Vitamin A adds up to ${aUnknown.length ? 'at least' : 'about'} ${aTotal.toLocaleString('en')} µg a day, above the adult upper limit of ${lim}. Drop one of the products.`);
+  else if (vitA.length > 1 && aUnknown.length) add('vita', 'info', `Vitamin A is in ${vitA.length} of your products, and the amount isn't known for ${aUnknown.join(', ')}. The app can't add them up, so it can't check them against the adult upper limit of ${lim}. Show the labels to your pharmacist.`);
+  else if (vitA.length > 1) add('vita', 'info', `Vitamin A is in ${vitA.length} of your products. From the amounts you entered, together they come to about ${aTotal.toLocaleString('en')} µg a day, under the adult upper limit of ${lim}.`);
+  // Vitamin D in more than one product, over the limit.
+  const d = totals(mine).find(x => x.key === 'vitd');
+  if (d?.over && d.sources.length > 1) add('vitd', 'warn', `Vitamin D from ${d.sources.join(' + ')} adds up to ${d.amount.toLocaleString('en')} IU a day, above the adult upper limit of ${LIMITS.vitd.max.toLocaleString('en')} IU (NIH ODS, EFSA). Drop one of them.`);
+  // Folic acid in more than one product, over the limit (one product over it gets the check's own "above" line).
+  const fo = totals(mine).find(x => x.key === 'folate');
+  if (fo?.over && fo.sources.length > 1) add('folate', 'warn', `Folic acid from ${fo.sources.join(' + ')} adds up to ${fo.amount.toLocaleString('en')} µg a day, above the adult upper limit of ${LIMITS.folate.max.toLocaleString('en')} µg (NIH ODS, EFSA). Drop one of them.`);
+  const iron = mine.filter(m => has(m, EXTRA.iron)), calcium = mine.filter(m => has(m, EXTRA.calcium));
+  if (iron.length && calcium.length) {
+    const same = iron.some(i => calcium.some(c => i !== c && (i.time || 'x') === (c.time || 'y'))) || iron.some(i => calcium.includes(i));
+    add('ironCalcium', same ? 'warn' : 'info', 'Iron and calcium block each other. Take them at least 2 hours apart.');
+  }
+  if (iron.length && ((ctx.foodToday || []).some(n => /\b(tea|chai|coffee|espresso|latte|cappuccino|nescafe)\b/i.test(n)) || mine.some(m => /coffee|caffeine/i.test(m.name || ''))))
+    add('ironTea', 'info', 'Tea and coffee cut how much iron you absorb. Keep them an hour away from your iron.');
+  // No fixed pause time: how long to stop depends on the dose and the lab's test, so the lab decides (13 Dec 2026 review).
+  if (mine.some(m => has(m, EXTRA.biotin)) && ctx.testSoon?.tsh) add('biotin', 'warn', 'Biotin (often in hair and skin supplements) can make thyroid and some other blood test results wrong. Tell the lab and your doctor that you take biotin before your blood test, and ask them whether to pause it.');
+  if (mine.some(m => has(m, EXTRA.stjohn) || has(m, EXTRA.grapefruit))) add('interact', 'warn', 'St John\'s wort and grapefruit change how the body handles many medicines. Check with your pharmacist.');
+  const stim = mine.filter(m => has(m, EXTRA.preworkout) || /caffeine/i.test(m.name || ''));
+  if (stim.length > 1) add('stim', 'info', `${stim.map(m => m.name).join(' and ')} both have caffeine. Count them together and stay under 400 mg a day.`);
+  if (stim.some(m => m.time === 'evening')) add('stimLate', 'warn', 'Caffeine in the evening delays sleep. Take stimulants before about 2 pm, or 8 hours before bed.');
+  // Against the medicines the person declared (ledger 17, 12 Dec 2026). Only well-documented pairs; never blocks, never
+  // tells anyone to stop a medicine. Sources: NHS levothyroxine page ("take iron, calcium or antacids at least 4 hours
+  // apart"); NIH ODS iron, calcium and magnesium fact sheets (levothyroxine absorption); NHS ramipril / losartan pages
+  // and NIH ODS potassium fact sheet (potassium with ACE inhibitors, ARBs, potassium-sparing diuretics); NIH NCCIH
+  // (berberine, chromium and cinnamon with diabetes medicines). Anything the app does not recognise is said plainly.
+  const meds = new Set(ctx.meds || []), flags = new Set(cleanFlags(ctx.flags));
+  if (meds.has('thyroidMeds')) {
+    const bind = mine.filter(m => has(m, EXTRA.iron) || has(m, EXTRA.calcium) || has(m, MEDX.magnesium) || has(m, MEDX.multi) || has(m, MEDX.antacid));
+    if (bind.length) add('medThyroid', 'warn', `${bind.map(m => m.name).join(', ')} can reduce how much of your thyroid medicine your body absorbs. Take them at least 4 hours apart from it, and check the timing with your pharmacist.`);
+    if (mine.some(m => has(m, EXTRA.biotin)) && !ctx.testSoon?.tsh) add('medBiotin', 'info', 'Biotin can make thyroid blood tests read wrong. Tell your doctor and the lab that you take biotin before a thyroid test.');
+  }
+  if (meds.has('bpMeds') && mine.some(m => has(m, MEDX.potassium))) add('medPotassium', 'warn', 'Potassium supplements with some blood-pressure medicines (for example ramipril, losartan or spironolactone) can push potassium too high. Check with your pharmacist before taking it.');
+  if (meds.has('diabetesMeds')) {
+    const sugar = mine.filter(m => has(m, MEDX.sugar));
+    if (sugar.length) add('medSugar', 'warn', `${sugar.map(m => m.name).join(', ')} may lower blood sugar on top of your diabetes medicine. Check with your doctor or pharmacist first.`);
+  }
+  if (meds.size || flags.has('meds')) {
+    const unknown = mine.filter(m => !match(m.name || '') && !Object.values(EXTRA).concat(Object.values(MEDX)).some(re => has(m, re)));
+    if (unknown.length) add('medUnknown', 'info', `The app has no interaction information for ${unknown.map(m => m.name).join(', ')}. You take a regular medicine, so show this list to your pharmacist.`);
+  }
+  return out;
+}
+const MEDX = {
+  magnesium: /magnesium|\bmag\b/i,
+  multi: /multi-?vit|multivitamin|multi-?mineral|centrum|supradyn/i,
+  antacid: /antacid|gaviscon|rennie|tums|aluminium hydroxide/i,
+  potassium: /potassium|\bk\+|salt substitute|lo-?salt/i,
+  sugar: /berberine|chromium|cinnamon|bitter melon|karela|gymnema|fenugreek|methi/i,
+};
+
+/* ---------- Supplements from blood results (QK, 2026-12-10; final rule) [J] ----------
+   REQUIRED before release: compliance-checker review of this whole table (UAE health-claim rules).
+   Food first, always: every card lists the food actions, then a supplement only as a second step ("If you'd rather
+   top up faster"). Doses stay at or under the adult tolerable upper limit (UL); never megadoses.
+     vitamin D3  normal 1,000–2,000 IU/day · low up to 4,000 IU/day (UL 4,000 IU: NIH ODS; EFSA 2012, 100 µg)
+     B12         normal: food is enough · low 500–1,000 µg/day by mouth (no UL set: NIH ODS, EFSA 2015; oral high
+                 dose works like injections for most people: Butler 2006, Fam Pract)
+     omega-3     normal 250–500 mg EPA+DHA/day or oily fish twice a week · low 1–2 g/day (EFSA 2012: up to 5 g/day no
+                 safety concern; the app stays at 2 g because AF was higher above 1 g: Gencer 2021, Circulation)
+     magnesium   normal: food is enough · low 250–350 mg/day from supplements (UL for supplemental magnesium 350 mg:
+                 IOM 1997, NIH ODS; EFSA uses 250 mg)
+     folate      normal: food is enough · low 400 µg/day folic acid (UL 1,000 µg from supplements: NIH ODS, EFSA)
+   Who gets a dose: only adults with no declared condition and no declared medicine (Food > "Anything the app should
+   know?", and the cycle status: PMOS, thyroid, pregnant, breastfeeding or after a baby). Everyone else: food only, plus
+   "Because of [X], check supplements with your pharmacist or doctor."
+   Red zone, unchanged, never dosed: iron (overload risk: food first, "talk to your doctor about iron"), hormones
+   (thyroid, testosterone and others), potassium, liver and kidney results, and any urgent result (doctor only).
+   After the retest: back in range → no dose, a line to ask the pharmacist about stopping. Every suggestion has a retest date.
+   13 Dec 2026 review (clinical.md): a dose shows only when the person has CONFIRMED no condition and no regular medicine
+   (contextOf().confirmedNone), is 18 or over, and is not pregnant, breastfeeding or trying; unanswered is never "none".
+   A result with no lab range, or inside it, gets no card and no dose ("maintenance" doses are gone).
+   Wording: supplements "support" or "help top up", never treat, cure or fix. No brands. */
+export const supplementsCommercialLink = null; // QK may add a partner shop later, always labelled "partner". Off.
+const W = 7 * 864e5;
+export const BLOOD_SUPPS = Object.freeze({
+  vitd: { supp: 'vitd', name: 'Vitamin D3', ul: '4,000 IU a day', unit: 'IU', ulAmount: 4000,
+    food: ['Oily fish (salmon, sardines, mackerel) twice a week', 'Eggs, with the yolk', 'Fortified milk or yoghurt', '10–20 minutes of midday sun on your arms when you can'],
+    normal: { dose: '1,000–2,000 IU a day with a meal', top: 2000 }, low: { dose: 'up to 4,000 IU a day with a meal', top: 4000 },
+    src: 'NIH ODS vitamin D fact sheet; EFSA 2012 (UL 100 µg = 4,000 IU)' },
+  b12: { supp: 'b12', name: 'Vitamin B12', ul: 'no upper limit set', unit: 'µg', ulAmount: null,
+    food: ['Eggs, milk, yoghurt and paneer', 'Meat, chicken or fish', 'Fortified cereal or nutritional yeast if you eat little animal food'],
+    normal: null, low: { dose: '500–1,000 µg a day by mouth', top: 1000 },
+    src: 'NIH ODS vitamin B12 fact sheet; EFSA 2015; Butler 2006, Fam Pract' },
+  omega3: { supp: 'omega3', name: 'Omega-3 (EPA + DHA)', ul: '5 g a day (EFSA); the app stays at 2 g', unit: 'mg', ulAmount: 2000,
+    food: ['Oily fish (salmon, sardines, mackerel, rohu) twice a week', 'Walnuts, chia or ground flaxseed every day'],
+    normal: { dose: '250–500 mg of EPA + DHA a day, or oily fish twice a week', top: 500 }, low: { dose: '1–2 g of EPA + DHA a day with food', top: 2000 },
+    src: 'EFSA 2012 (EPA+DHA up to 5 g/day); Gencer 2021, Circulation (AF above 1 g)' },
+  mg: { supp: 'magnesium', name: 'Magnesium (glycinate)', ul: '350 mg a day from supplements', unit: 'mg', ulAmount: 350,
+    food: ['Nuts and seeds (almonds, pumpkin seeds)', 'Beans, chickpeas and daal', 'Leafy greens and whole grains'],
+    normal: null, low: { dose: '250–350 mg a day in the evening', top: 350 },
+    src: 'NIH ODS magnesium fact sheet; IOM 1997 (UL 350 mg supplemental); EFSA 2015 (250 mg)' },
+  folate: { supp: 'folate', name: 'Folic acid', ul: '1,000 µg a day from supplements', unit: 'µg', ulAmount: 1000,
+    food: ['Leafy greens (spinach, methi)', 'Lentils, chickpeas and beans', 'Oranges and fortified bread'],
+    normal: null, low: { dose: '400 µg a day', top: 400 },
+    src: 'NIH ODS folate fact sheet; EFSA 2006 (UL 1 mg folic acid)' },
+});
+const RED_FOOD = {
+  ferritin: ['Red meat, chicken and fish', 'Lentils, chickpeas and spinach with something rich in vitamin C (lemon, guava, orange)', 'Tea and coffee an hour away from meals'],
+  hb: ['Red meat, chicken and fish', 'Lentils and beans with vitamin C'],
+};
+const RED = { ferritin: 'iron', hb: 'iron', iron: 'iron', tsh: 'hormone', ft4: 'hormone', ft3: 'hormone', testo: 'hormone', k: 'potassium',
+  alt: 'liver', ast: 'liver', ggt: 'liver', alp: 'liver', bili: 'liver', creat: 'kidney', egfr: 'kidney', urea: 'kidney' };
+const RED_LINE = {
+  iron: 'Talk to your doctor about iron. Too much iron builds up in the body, so the app never doses it.',
+  hormone: 'Hormone results are for your doctor. The app never suggests supplements for them.',
+  potassium: 'Potassium is for your doctor to look at. Don\'t take potassium supplements on your own.',
+  liver: 'Liver results are for your doctor. Don\'t add supplements for them.',
+  kidney: 'Kidney results are for your doctor. Don\'t add supplements for them.',
+  urgent: 'See your doctor soon about this result. No supplement suggestions for it.',
+};
+const lowOf = s => (['borderline', 'out'].includes(s.band) && s.side === 'low') || (s.band === 'outside' && s.side === 'below');
+const highOf = s => (['borderline', 'out'].includes(s.band) && s.side === 'high') || (s.band === 'outside' && s.side === 'above');
+const normalOf = s => ['optimal', 'within'].includes(s.band);
+/**
+ * Every medicine and condition the person has declared anywhere in the app, as supplement flags (sim100 B3, 2026-12-10):
+ *   Food → supplements settings (S.food.supp.flags), Today settings "Anything we should know?" (S.profile.health:
+ *   betaBlockers, bpMeds, thyroidMeds, diabetesMeds, pregnant, or any other medicine ticked), profile health flags,
+ *   and the cycle status (PMOS, thyroid, pregnant, postpartum). Any of them means food first plus the pharmacist line.
+ */
+const HEALTH_FLAG = { pregnant: 'pregnant', thyroidMeds: 'thyroid', bpMeds: 'heart', betaBlockers: 'heart' };
+const CYCLE_FLAG = { pmos: 'pmos', thyroid: 'thyroid', pregnant: 'pregnant', postpartum: 'pregnant' };
+export function declaredFlags(S = {}, cycleStatus = null) {
+  const p = S.profile || {}, h = p.health || {}, out = [...(S.food?.supp?.flags || []), ...(p.healthFlags || [])];
+  for (const [k, v] of Object.entries(h)) { if (!v) continue; if (k !== 'pregnant') out.push('meds'); if (HEALTH_FLAG[k]) out.push(HEALTH_FLAG[k]); }
+  if (p.pregnant === true) out.push('pregnant');
+  if (CYCLE_FLAG[cycleStatus]) out.push(CYCLE_FLAG[cycleStatus]);
+  return cleanFlags(out);
+}
+/** The context fromBloods() and the cards need, from the app state: one place, so every screen sees the same flags. */
+export function contextOf(S = {}, { cycleStatus = null } = {}) {
+  const p = S.profile || {}, preg = S.beauty?.skin?.routine?.answers?.preg;
+  return { age: +p.age || null, flags: declaredFlags(S, cycleStatus), cycleStatus: cycleStatus || null, mine: S.food?.supp?.mine || [], coached: !!S.cloud?.coach,
+    // Explicit "none of these" for conditions and medicines; nothing ticked is NOT the same (13 Dec 2026 review).
+    confirmedNone: S.food?.supp?.confirmedNone === true || p.healthConfirmedNone === true,
+    // Pregnancy, breastfeeding or trying, from any screen that asked.
+    lifeStage: p.breastfeeding === true || p.pregnant === true || p.tryingToConceive === true || (preg && preg !== 'no') || lifeStageOf(S, { cycleStatus }).restrictSupps ? true : false, // any screen (13 Dec 2026 review, R2)
+    minor: p.ageBand === 'under18' };
+}
+/** Why this person gets food-only advice, as words for "You told the app about [X]…", or null. */
+export function restrictedBy(c = {}) {
+  if ((c.age && c.age < 18) || c.minor) return 'your age';
+  if (c.lifeStage) return 'pregnancy, breastfeeding or trying for a baby';
+  const f = new Set(cleanFlags(c.flags)), names = { meds: 'a regular medicine', pregnant: 'pregnancy or breastfeeding', kidney: 'a kidney condition', liver: 'a liver condition', thyroid: 'a thyroid condition', heart: 'a heart or blood-pressure condition', pmos: 'PMOS (previously called PCOS)' };
+  const cyc = { pmos: 'PMOS (previously called PCOS)', thyroid: 'a thyroid condition', pregnant: 'pregnancy', postpartum: 'breastfeeding or a recent birth' };
+  const why = [...Object.keys(names).filter(k => f.has(k)).map(k => names[k]), ...(cyc[c.cycleStatus] ? [cyc[c.cycleStatus]] : [])];
+  return why.length ? [...new Set(why)].join(' and ') : null;
+}
+/**
+ * Supplement cards from blood results: food first, then (only for adults with nothing declared) a dose within the UL.
+ * @param signals getBloodsSignals() rows (with previousBand when known)
+ * @param c { age, flags, cycleStatus, mine: my supplements, coached }
+ * @returns [{ id, marker, name, kind: 'maintain'|'topup'|'stepdown'|'food'|'doctor', food: [], supplement: null | {
+ *   name, dose, ul, lead: "If you'd rather top up faster:" }, line: string|null, doctor: boolean, retestAt, why, src, clash? }]
+ */
+export function fromBloods(signals = [], c = {}) {
+  const out = [], restricted = restrictedBy(c), kid = (c.age && c.age < 18) || c.minor, stack = totals(c.mine || []), noAge = !(+c.age > 0);
+  for (const s of signals) {
+    const id = s.id, at = s.at || Date.parse(s.date) || Date.now();
+    const urgent = s.band === 'urgent', red = urgent ? 'urgent' : RED[id] || (s.hormone ? 'hormone' : null);
+    if (red) {
+      if (normalOf(s) && red !== 'urgent') continue;
+      out.push({ id: `${id}:${s.date}`, marker: id, name: s.name, kind: 'doctor', food: urgent ? [] : RED_FOOD[id] || [], supplement: null, doctor: true,
+        line: kid && !urgent ? 'Under 18: food first. Ask a parent and your doctor before any supplement.' : RED_LINE[red], retestAt: null, why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}`.trim() });
+      continue;
+    }
+    const t = BLOOD_SUPPS[id]; if (!t) continue;
+    // No lab range on the report (or a result that can't be read): nothing until it has one (13 Dec 2026 review).
+    if (!['borderline', 'out', 'outside', 'optimal', 'within', 'preferred'].includes(s.band)) continue;
+    // A result over a year old: one quiet retest card, no food or supplement change (master brief, 13 Dec 2026).
+    if (s.stale) { out.push({ id: `${id}:${s.date}`, marker: id, name: s.name, kind: 'retest', food: [], supplement: null, doctor: false, retestAt: Date.now(), src: t.src,
+      line: `This result is over a year old. A new test shows where you are now; nothing changes until then.`, why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}`.replace(/\s+/g, ' ').trim() }); continue; }
+    // "Back in range" only after a LOW result. Coming down from above the range is not a reason to step a dose down,
+    // and the app never assumes the person was taking anything.
+    const prevLow = s.previousBand ? ['borderline', 'out', 'outside'].includes(s.previousBand) && (s.previousSide ? s.previousSide === 'low' : s.previous && s.previous.value < s.value) : false;
+    let kind = null, tier = null;
+    if (lowOf(s)) { kind = 'topup'; tier = t.low; }
+    else if (normalOf(s) && prevLow) { kind = 'stepdown'; tier = null; }
+    // In range: no card and no "maintenance" dose (13 Dec 2026 review, clinical.md: D 100 inside 50–250 gave a dose).
+    else if (highOf(s)) { out.push({ id: `${id}:${s.date}`, marker: id, name: s.name, kind: 'food', food: [], supplement: null, doctor: false, line: `Your ${s.name.toLowerCase()} is above the range: don't add a ${t.name.toLowerCase()} supplement, and stop one if you take it. Retest to check.`, retestAt: at + 12 * W, why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}`.trim(), src: t.src }); continue; }
+    else continue;
+    const retestAt = at + (kind === 'topup' ? 10 : 26) * W; // top-up: retest in 8–12 weeks; maintenance: 6 months
+    const card = { id: `${id}:${s.date}`, marker: id, name: s.name, kind, food: kind === 'stepdown' ? [] : t.food, supplement: null, doctor: false, line: null, retestAt, src: t.src,
+      why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}${s.previous ? `, ${s.value > s.previous.value ? 'up' : s.value < s.previous.value ? 'down' : 'the same as'} ${s.value === s.previous.value ? '' : 'from '}${s.previous.value} on ${s.previous.date}` : ''}`.replace(/\s+/g, ' ').trim() };
+    if (kind === 'stepdown') { card.line = `Back inside your lab's range. If you started a ${t.name.toLowerCase()} supplement for this, ask your pharmacist or doctor whether to keep taking it.`; out.push(card); continue; }
+    // No age on file: food only, and a pharmacist for anything more. Never a reason to ask for the age to use the app.
+    if (noAge && !restricted) { card.line = (card.line ? card.line + ' ' : '') + 'Your age is not on file, so the app shows food only. A pharmacist can tell you whether a supplement suits you.'; card.restricted = true; out.push(card); continue; }
+    if (restricted) { card.line = kid ? 'Under 18: food first. Ask a parent and your doctor before any supplement.' : `You told the app about ${restricted}, so check supplements with your pharmacist or doctor.`; card.restricted = true; out.push(card); continue; }
+    // Nothing declared is not the same as "no conditions and no medicines": food only until the person confirms it.
+    if (c.confirmedNone !== true) { card.line = 'The app shows food only until you confirm that no health condition and no regular medicine applies to you. A pharmacist can tell you whether a supplement suits you.'; card.restricted = true; card.needsConfirm = true; out.push(card); continue; }
+    if (tier) {
+      // One number for the dose line and the clash line (sim100 B8): what fits under the upper limit after what they
+      // already take. Never a suggestion that would take the total over the limit (sim100 B4).
+      let dose = tier.dose, clash = null, top = tier.top;
+      const have = stack.find(x => x.key === t.supp);
+      if (have && t.ulAmount && have.amount + tier.top > t.ulAmount) {
+        const room = Math.max(0, t.ulAmount - have.amount);
+        clash = `You already take ${have.amount.toLocaleString('en')} ${t.unit} a day (${have.sources.join(' + ')}). Adding ${tier.top.toLocaleString('en')} ${t.unit} would go over the upper limit of ${t.ul}.${room > 0 ? ` Keep the total under it: at most ${room.toLocaleString('en')} ${t.unit} more.` : ' Don\'t add more.'}`;
+        top = room;
+        dose = room > 0 ? `up to ${room.toLocaleString('en')} ${t.unit} a day${(tier.dose.match(/ a day( .*)$/) || [])[1] || ''}` : null;
+      }
+      card.supplement = dose ? { name: t.name, dose, top, ul: t.ul, lead: kind === 'stepdown' ? 'Everyday dose:' : 'If you\'d rather top up faster:' } : null;
+      if (clash) card.clash = clash;
+    }
+    out.push(card);
+  }
+  return out;
+}

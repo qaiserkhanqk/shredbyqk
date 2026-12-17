@@ -1,0 +1,852 @@
+{
+ "version": "draft-2026-12-12",
+ "rows": [
+  {
+   "name": "Iron",
+   "status": "supported (partial)",
+   "dietaryInput": "Foods-high-in finder: 5 desi foods, mg per portion (USDA FDC SR Legacy), daily amount from NIH ODS adults 19–50. Not tracked per meal: the food log holds energy, protein, carbs, fat and fibre only.",
+   "reportedSymptom": "Tiredness, workouts feeling harder, hair shedding, heavier periods: ticked by the person, dated, untick removes it (js/connections.js). Collected for the appointment summary only, never a cause.",
+   "measuredTest": "Ferritin (ferritin; µg/L); Iron (serum) (iron; µmol/L, µg/dL); TIBC (tibc; µmol/L, µg/dL); Transferrin saturation (tsat; %); Transferrin (transferrin; g/L, mg/dL)",
+   "acceptedUnits": [
+    "µg/L",
+    "µmol/L",
+    "µg/dL",
+    "%",
+    "g/L",
+    "mg/dL"
+   ],
+   "intervalSource": "The lab's own printed range when entered; otherwise the app's typical range, labelled as such.",
+   "exclusions": "Under 18, pregnant or breastfeeding: no ferritin evaluation (js/connections.js).",
+   "supplement": "Iron: doctor-only. The app never suggests or doses iron.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "Ferritin: private flag against the lab's own range and an editable appointment summary. Nothing changes in training, meals or Today on its own.",
+   "draftDiet": "Check whether portions of daal and meat were logged.",
+   "draftLab": "Use the lab’s own range. Keep the ferritin result separate from any haemoglobin finding.",
+   "draftReported": "Collect reported fatigue, hair shedding or bleeding for a clinician only with permission.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Vitamin A",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Keep beta-carotene and preformed vitamin A separate until units and form are known.",
+   "draftLab": "Record the test name exactly. Ask a clinician to review the report and supplement list.",
+   "draftReported": "Record the concern separately. Do not assume that vision changes reflect diet.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Vitamin B1 · Thiamin",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Check whether the flour or cereal was enriched.",
+   "draftLab": "Keep the sample type and method beside a clinician-reviewed finding.",
+   "draftReported": "Log fatigue on its own timeline. A food record cannot explain it.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Vitamin B2 · Riboflavin",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Check whether the exact product lists riboflavin.",
+   "draftLab": "Confirm the test and laboratory range before discussing it.",
+   "draftReported": "Keep mouth symptoms separate from the dietary estimate.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Vitamin B3 · Niacin",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Check for duplicate product entries and niacin equivalents.",
+   "draftLab": "Keep the test separate from the supplement label.",
+   "draftReported": "If a reaction is reported, record product and timing for clinical review.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Vitamin B5 · Pantothenic acid",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Show unknown where the ingredient entry lacks B5 data.",
+   "draftLab": "Keep any report for clinical review. Do not create a test from a food estimate.",
+   "draftReported": "Record the concern without proposing a B5 cause.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Vitamin B6",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Compare the product names before adding repeated servings.",
+   "draftLab": "Save the specific test name and supplement history for review.",
+   "draftReported": "Keep reported tingling and any product history as separate dated notes.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Vitamin B7 · Biotin",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Check whether hair products and multivitamins list biotin.",
+   "draftLab": "Tell the testing team about biotin use before interpreting results.",
+   "draftReported": "Hair shedding alone cannot identify a biotin deficiency.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Vitamin B9 · Folate",
+   "status": "supported (partial)",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "Folate (folate; nmol/L, ng/mL)",
+   "acceptedUnits": [
+    "nmol/L",
+    "ng/mL"
+   ],
+   "intervalSource": "The lab's own printed range when entered; otherwise the app's typical range, labelled as such.",
+   "exclusions": "Hormone and doctor-only sides give no plan change.",
+   "supplement": "Folic acid: checked against the safe upper limit where one is set (js/supplements.js LIMITS); suggestions only for people with no declared condition or medicine.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "Describe only: the value, unit and the lab's own range. No automatic change.",
+   "draftDiet": "Keep the unit on fortified flour and the supplement label.",
+   "draftLab": "Confirm whether the laboratory lists serum or red cell folate.",
+   "draftReported": "Keep tiredness separate from folate and B12 findings.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Vitamin B12",
+   "status": "supported (partial)",
+   "dietaryInput": "Foods-high-in finder: 4 desi foods, µg per portion (USDA FDC SR Legacy), daily amount from NIH ODS adults 19–50. Not tracked per meal: the food log holds energy, protein, carbs, fat and fibre only.",
+   "reportedSymptom": "None.",
+   "measuredTest": "Vitamin B12 (b12; pmol/L, pg/mL)",
+   "acceptedUnits": [
+    "pmol/L",
+    "pg/mL"
+   ],
+   "intervalSource": "The lab's own printed range when entered; otherwise the app's typical range, labelled as such.",
+   "exclusions": "Hormone and doctor-only sides give no plan change.",
+   "supplement": "Vitamin B12: checked against the safe upper limit where one is set (js/supplements.js LIMITS); suggestions only for people with no declared condition or medicine.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "Vitamin B12: below the lab's own range, the plan offers Foods with B12; If you are thinking about B12 supplements, talk to your doctor first.; Ask your doctor about this result. (each can be undone). Inside the lab's range but under the app's preferred target: described only, nothing changes. Above range: see your doctor, no plan change.",
+   "draftDiet": "Check the label of plant milk before counting B12.",
+   "draftLab": "Keep the laboratory value and its range. Ask about follow-up if the lab flags it.",
+   "draftReported": "If reported, prepare a dated note about numbness or fatigue for review.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Vitamin C",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Confirm portions and whether the entry is raw or cooked.",
+   "draftLab": "Record the sample and date instead of estimating a blood value from meals.",
+   "draftReported": "Log gum concerns separately and offer a dental question.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Vitamin D",
+   "status": "supported (partial)",
+   "dietaryInput": "Foods-high-in finder: 3 desi foods, IU per portion (USDA FDC SR Legacy), daily amount from NIH ODS adults 19–50. Not tracked per meal: the food log holds energy, protein, carbs, fat and fibre only.",
+   "reportedSymptom": "None.",
+   "measuredTest": "Vitamin D (25-OH) (vitd; nmol/L, ng/mL)",
+   "acceptedUnits": [
+    "nmol/L",
+    "ng/mL"
+   ],
+   "intervalSource": "The lab's own printed range when entered; otherwise the app's typical range, labelled as such.",
+   "exclusions": "Hormone and doctor-only sides give no plan change.",
+   "supplement": "Vitamin D3: checked against the safe upper limit where one is set (js/supplements.js LIMITS); suggestions only for people with no declared condition or medicine.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "Vitamin D: below the lab's own range, the plan offers Foods with some vitamin D; A little daylight on your arms most days, outside the hottest hours; If you are thinking about vitamin D supplements, talk to your doctor first.; Ask your doctor about this result. (each can be undone). Inside the lab's range but under the app's preferred target: described only, nothing changes. Above range: see your doctor, no plan change.",
+   "draftDiet": "Confirm fortification on the actual milk label.",
+   "draftLab": "Check the 25-hydroxyvitamin D test and preserve ng/mL or nmol/L exactly.",
+   "draftReported": "Keep reported muscle symptoms separate. Do not infer a cause.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Vitamin E",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Check the product form before combining IU and mg.",
+   "draftLab": "Keep the test name and units. Ask the clinician to review any flagged result.",
+   "draftReported": "Record the concern and supplement list without suggesting treatment.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Vitamin K",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Ask about the recipe before counting greens.",
+   "draftLab": "Keep clotting results separate from vitamin K intake.",
+   "draftReported": "Record concerns and medications for clinical review. Never change a medicine.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Calcium",
+   "status": "supported (partial)",
+   "dietaryInput": "Foods-high-in finder: 5 desi foods, mg per portion (USDA FDC SR Legacy), daily amount from NIH ODS adults 19–50. Not tracked per meal: the food log holds energy, protein, carbs, fat and fibre only.",
+   "reportedSymptom": "None.",
+   "measuredTest": "Calcium (total) (ca; mmol/L, mg/dL)",
+   "acceptedUnits": [
+    "mmol/L",
+    "mg/dL"
+   ],
+   "intervalSource": "The lab's own printed range when entered; otherwise the app's typical range, labelled as such.",
+   "exclusions": "Hormone and doctor-only sides give no plan change.",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "Describe only: the value, unit and the lab's own range. No automatic change.",
+   "draftDiet": "Check the label for calcium per serving.",
+   "draftLab": "Distinguish total from ionised calcium. Keep the original range.",
+   "draftReported": "Do not infer bone density from pain or food logs.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Chloride",
+   "status": "supported (partial)",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "Chloride (cl; mmol/L)",
+   "acceptedUnits": [
+    "mmol/L"
+   ],
+   "intervalSource": "The lab's own printed range when entered; otherwise the app's typical range, labelled as such.",
+   "exclusions": "Hormone and doctor-only sides give no plan change.",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "Describe only: the value, unit and the lab's own range. No automatic change.",
+   "draftDiet": "Keep salt and chloride fields distinct. Leave incomplete data unknown.",
+   "draftLab": "Link the laboratory chloride entry to its electrolyte panel.",
+   "draftReported": "Record symptoms without recommending extra salt.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Chromium",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Leave missing chromium values unknown.",
+   "draftLab": "Keep any reported result for professional review.",
+   "draftReported": "Do not turn cravings into a chromium alert.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Copper",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Confirm product ingredients before totalling copper.",
+   "draftLab": "Bring the test name and zinc supplement history to review.",
+   "draftReported": "Record hair concerns separately without a copper diagnosis.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Fluoride",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Do not estimate water fluoride from location alone.",
+   "draftLab": "Distinguish a water-quality report from a personal lab report.",
+   "draftReported": "Offer a dental question for a reported concern.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Iodine",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Check whether the salt label explicitly says iodised.",
+   "draftLab": "Keep thyroid tests distinct from iodine measurements.",
+   "draftReported": "A symptom alone cannot identify iodine status.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Magnesium",
+   "status": "supported (partial)",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "Magnesium (mg; mmol/L, mg/dL)",
+   "acceptedUnits": [
+    "mmol/L",
+    "mg/dL"
+   ],
+   "intervalSource": "The lab's own printed range when entered; otherwise the app's typical range, labelled as such.",
+   "exclusions": "Hormone and doctor-only sides give no plan change.",
+   "supplement": "Magnesium: checked against the safe upper limit where one is set (js/supplements.js LIMITS); suggestions only for people with no declared condition or medicine.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "Describe only: the value, unit and the lab's own range. No automatic change.",
+   "draftDiet": "Use the labelled elemental amount if explicitly provided.",
+   "draftLab": "Preserve the measured specimen and the lab range.",
+   "draftReported": "Record cramps and timing without assigning a cause.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Manganese",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Check ingredient coverage before showing a total.",
+   "draftLab": "Keep lab and exposure records separate for review.",
+   "draftReported": "Do not infer manganese status from low energy.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Molybdenum",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Check whether the ingredient table covers molybdenum.",
+   "draftLab": "Preserve the report and ask a clinician about its relevance.",
+   "draftReported": "Leave the cause of a reported concern open.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Phosphorus",
+   "status": "supported (partial)",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "Phosphate (phos; mmol/L, mg/dL)",
+   "acceptedUnits": [
+    "mmol/L",
+    "mg/dL"
+   ],
+   "intervalSource": "The lab's own printed range when entered; otherwise the app's typical range, labelled as such.",
+   "exclusions": "Hormone and doctor-only sides give no plan change.",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "Describe only: the value, unit and the lab's own range. No automatic change.",
+   "draftDiet": "Check for a declared amount. Do not estimate from additive names.",
+   "draftLab": "Retain the phosphate result and unit as reported.",
+   "draftReported": "Keep a symptom separate from the estimated intake.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Potassium",
+   "status": "supported (partial)",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "Potassium (k; mmol/L)",
+   "acceptedUnits": [
+    "mmol/L"
+   ],
+   "intervalSource": "The lab's own printed range when entered; otherwise the app's typical range, labelled as such.",
+   "exclusions": "Hormone and doctor-only sides give no plan change.",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "Describe only: the value, unit and the lab's own range. No automatic change.",
+   "draftDiet": "Confirm the exact product. Avoid automatic food changes.",
+   "draftLab": "Keep the lab flag and clinician instructions visible. Do not issue automatic potassium advice.",
+   "draftReported": "Do not turn a cramp into a potassium target.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Selenium",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Confirm portion size and any separate supplements.",
+   "draftLab": "Record the laboratory finding separately from a product label.",
+   "draftReported": "Record changes in hair or nails without inferring high or low selenium.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Sodium",
+   "status": "supported (partial)",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "Sodium (na; mmol/L)",
+   "acceptedUnits": [
+    "mmol/L"
+   ],
+   "intervalSource": "The lab's own printed range when entered; otherwise the app's typical range, labelled as such.",
+   "exclusions": "Hormone and doctor-only sides give no plan change.",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "Describe only: the value, unit and the lab's own range. No automatic change.",
+   "draftDiet": "Keep unknown sauces and added salt visible in the estimate.",
+   "draftLab": "Separate blood sodium from dietary sodium. Preserve medical instructions.",
+   "draftReported": "Thirst alone cannot determine sodium needs.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Zinc",
+   "status": "supported (partial)",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "Zinc (zinc; µmol/L, µg/dL)",
+   "acceptedUnits": [
+    "µmol/L",
+    "µg/dL"
+   ],
+   "intervalSource": "The lab's own printed range when entered; otherwise the app's typical range, labelled as such.",
+   "exclusions": "Hormone and doctor-only sides give no plan change.",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "Describe only: the value, unit and the lab's own range. No automatic change.",
+   "draftDiet": "Check for duplicated zinc entries across both products.",
+   "draftLab": "Keep the test date and any concurrent illness in the review notes.",
+   "draftReported": "Record skin or hair concerns independently of zinc intake.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  },
+  {
+   "name": "Choline",
+   "status": "not supported",
+   "dietaryInput": "None. The food log does not track it.",
+   "reportedSymptom": "None.",
+   "measuredTest": "None.",
+   "acceptedUnits": [],
+   "intervalSource": "n/a",
+   "exclusions": "n/a",
+   "supplement": "None.",
+   "uncertainty": "Lab methods and ranges differ; one result is one moment. No accuracy or diagnostic claim.",
+   "allowedAction": "None: no supported path.",
+   "draftDiet": "Confirm serving size and recipe before estimating choline.",
+   "draftLab": "Keep any reported test distinct from a dietary target.",
+   "draftReported": "Do not attribute concentration problems to choline.",
+   "reviewOwner": "QK (coach) and a registered dietitian or clinician",
+   "reviewStatus": "NOT REVIEWED",
+   "version": "draft-2026-12-12"
+  }
+ ],
+ "otherMarkers": [
+  {
+   "id": "hba1c",
+   "name": "HbA1c",
+   "rule": "hba1c"
+  },
+  {
+   "id": "glucose",
+   "name": "Fasting glucose",
+   "rule": "glucose"
+  },
+  {
+   "id": "rglucose",
+   "name": "Glucose (fasting not stated)",
+   "rule": null
+  },
+  {
+   "id": "insulin",
+   "name": "Insulin (fasting)",
+   "rule": null
+  },
+  {
+   "id": "chol",
+   "name": "Total cholesterol",
+   "rule": null
+  },
+  {
+   "id": "ldl",
+   "name": "LDL cholesterol",
+   "rule": "ldl"
+  },
+  {
+   "id": "hdl",
+   "name": "HDL cholesterol",
+   "rule": "hdl"
+  },
+  {
+   "id": "nonhdl",
+   "name": "Non-HDL cholesterol",
+   "rule": null
+  },
+  {
+   "id": "tg",
+   "name": "Triglycerides",
+   "rule": "tg"
+  },
+  {
+   "id": "omega3",
+   "name": "Omega-3 index",
+   "rule": "omega3"
+  },
+  {
+   "id": "apob",
+   "name": "ApoB",
+   "rule": null
+  },
+  {
+   "id": "hb",
+   "name": "Haemoglobin",
+   "rule": "hb"
+  },
+  {
+   "id": "wbc",
+   "name": "White cells (WBC)",
+   "rule": null
+  },
+  {
+   "id": "rbc",
+   "name": "Red cells (RBC)",
+   "rule": null
+  },
+  {
+   "id": "hct",
+   "name": "Haematocrit",
+   "rule": null
+  },
+  {
+   "id": "mcv",
+   "name": "MCV",
+   "rule": null
+  },
+  {
+   "id": "mch",
+   "name": "MCH",
+   "rule": null
+  },
+  {
+   "id": "mchc",
+   "name": "MCHC",
+   "rule": null
+  },
+  {
+   "id": "rdw",
+   "name": "RDW",
+   "rule": null
+  },
+  {
+   "id": "plt",
+   "name": "Platelets",
+   "rule": null
+  },
+  {
+   "id": "neut",
+   "name": "Neutrophils (count)",
+   "rule": null
+  },
+  {
+   "id": "lymph",
+   "name": "Lymphocytes (count)",
+   "rule": null
+  },
+  {
+   "id": "tsh",
+   "name": "TSH",
+   "rule": "tsh"
+  },
+  {
+   "id": "ft4",
+   "name": "Free T4",
+   "rule": null
+  },
+  {
+   "id": "ft3",
+   "name": "Free T3",
+   "rule": null
+  },
+  {
+   "id": "alt",
+   "name": "ALT",
+   "rule": "alt"
+  },
+  {
+   "id": "ast",
+   "name": "AST",
+   "rule": "ast"
+  },
+  {
+   "id": "alp",
+   "name": "Alkaline phosphatase (ALP)",
+   "rule": null
+  },
+  {
+   "id": "ggt",
+   "name": "GGT",
+   "rule": null
+  },
+  {
+   "id": "bili",
+   "name": "Bilirubin (total)",
+   "rule": null
+  },
+  {
+   "id": "albumin",
+   "name": "Albumin",
+   "rule": null
+  },
+  {
+   "id": "tprot",
+   "name": "Total protein",
+   "rule": null
+  },
+  {
+   "id": "creat",
+   "name": "Creatinine",
+   "rule": "creat"
+  },
+  {
+   "id": "egfr",
+   "name": "eGFR",
+   "rule": "egfr"
+  },
+  {
+   "id": "urea",
+   "name": "Urea",
+   "rule": null
+  },
+  {
+   "id": "bun",
+   "name": "Urea nitrogen (BUN)",
+   "rule": null
+  },
+  {
+   "id": "urate",
+   "name": "Uric acid",
+   "rule": null
+  },
+  {
+   "id": "bicarb",
+   "name": "Bicarbonate",
+   "rule": null
+  },
+  {
+   "id": "crp",
+   "name": "CRP",
+   "rule": "crp"
+  },
+  {
+   "id": "hscrp",
+   "name": "hs-CRP",
+   "rule": "crp"
+  },
+  {
+   "id": "ck",
+   "name": "CK (creatine kinase)",
+   "rule": null
+  },
+  {
+   "id": "testo",
+   "name": "Testosterone (total)",
+   "rule": "testo"
+  },
+  {
+   "id": "ftesto",
+   "name": "Free testosterone",
+   "rule": null
+  },
+  {
+   "id": "shbg",
+   "name": "SHBG",
+   "rule": null
+  },
+  {
+   "id": "e2",
+   "name": "Oestradiol",
+   "rule": null
+  },
+  {
+   "id": "progesterone",
+   "name": "Progesterone",
+   "rule": null
+  },
+  {
+   "id": "lh",
+   "name": "LH",
+   "rule": null
+  },
+  {
+   "id": "fsh",
+   "name": "FSH",
+   "rule": null
+  },
+  {
+   "id": "amh",
+   "name": "AMH",
+   "rule": null
+  },
+  {
+   "id": "prolactin",
+   "name": "Prolactin",
+   "rule": null
+  },
+  {
+   "id": "cortisol",
+   "name": "Cortisol",
+   "rule": null
+  },
+  {
+   "id": "dheas",
+   "name": "DHEA-S",
+   "rule": null
+  }
+ ]
+}

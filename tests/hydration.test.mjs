@@ -1,0 +1,38 @@
+import * as Hy from '../js/hydration.js';
+import * as FC from '../js/fightcamp.js';
+let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
+check('a 45-minute gym session: water is enough', !Hy.electrolytes({ mins: 45 }).need && /Water is enough/.test(Hy.electrolytes({ mins: 45 }).text));
+check('an hour in mild weather: still water', !Hy.electrolytes({ mins: 60, hot: false }).need);
+let e = Hy.electrolytes({ mins: 90, hot: true });
+check('90 minutes in the heat: salts, 0.5–0.7 g sodium per litre', e.need && e.sodiumGPerL.join() === '0.5,0.7' && /0\.5–0\.7 g of sodium per litre/.test(e.text), e.text);
+check('cramp-prone in the heat: up to 1.5 g per litre', Hy.electrolytes({ mins: 90, hot: true, cramps: true }).sodiumGPerL[1] === 1.5);
+check('over two hours, or a heavy sweater, even when cool', Hy.electrolytes({ mins: 150 }).need && Hy.electrolytes({ mins: 50, sweatLph: 1.5 }).need);
+check('a stomach bug: oral rehydration solution, and see a doctor if it lasts', (e = Hy.electrolytes({ ill: true })).kind === 'ors' && /doctor/.test(e.text));
+check('kidney, heart or blood-pressure medicine: no salt prompt, ask the doctor', ['kidney', 'heart', 'bpMeds'].every(f => { const x = Hy.electrolytes({ mins: 180, hot: true, flags: { [f]: true } }); return x.blocked && !x.need && /doctor/.test(x.text); }));
+const f = Hy.sessionFluid({ kg: 80, mins: 90, hot: true });
+check('80 kg: 400–800 ml in the 2–4 hours before; 2% limit is 1.6 kg', f.before.ml.join() === '400,800' && f.limitKg === 1.6 && /1\.25–1\.5 litres/.test(f.after));
+let s = Hy.sweatTest({ beforeKg: 80, afterKg: 78.8, drankL: 0.5, mins: 90 });
+check('sweat test: 1.7 L in 90 min = 1.13 L/h, 1.5% lost, replace 1.5–1.8 L', s.sweatL === 1.7 && s.rateLph === 1.13 && s.lossPct === 1.5 && s.replaceL.join() === '1.5,1.8' && /on track/.test(s.text), JSON.stringify(s));
+s = Hy.sweatTest({ beforeKg: 80, afterKg: 77.6, drankL: 0.3, mins: 90 });
+check('sweat test: 3% lost is flagged, with how much to drink next time', s.lossPct === 3 && /Past 2%/.test(s.text) && s.heavy, s.text);
+check('sweat test: finishing heavier is called over-drinking', /drank more than you sweated/.test(Hy.sweatTest({ beforeKg: 70, afterKg: 70.4, drankL: 1.5, mins: 60 }).text));
+check('heat with a brain sign: one instruction only', /Call emergency services/.test(Hy.HEAT_EMERGENCY) && Hy.HEAT_SIGNS.length === 4);
+check('daily drinks: 2–3 L men, 1.6–2 L women, no "8 glasses"', Hy.dailyDrinks('male').litres.join() === '2,3' && Hy.dailyDrinks('female').litres.join() === '1.6,2' && !/glasses/.test(Hy.dailyDrinks('male').text));
+check('sweat rates are given only where measured', Hy.SPORT_SWEAT.football === 0.94 && Hy.SPORT_SWEAT.cricket === null && Hy.SPORT_SWEAT.mma === null);
+
+// Fight camp
+let p = FC.plan({ kg: 77, classKg: 70.3, daysToWeighIn: 56, recoveryHours: 24, age: 27 });
+check('77 → 70.3 kg in 8 weeks, day-before weigh-in: reachable, camp plus fight week', p.ok && p.camp && p.fightWeek && p.camp.ratePct <= 1 && Math.abs(p.camp.kg + p.fightWeek.kg - 6.7) < 0.25, JSON.stringify([p.camp, p.fightWeek.kg, p.fightWeek.pct]));
+check('…with 8 weeks, most of it comes off slowly in camp and fight week stays small', p.camp.kg > p.fightWeek.kg && p.fightWeek.pct <= 4 && p.camp.ratePct >= 0.5, JSON.stringify([p.camp.kg, p.camp.ratePct, p.fightWeek.kg, p.fightWeek.pct]));
+check('…the fight-week water part stays inside the range for a 24–36 h recovery (up to 6%)', p.fightWeek.waterPct <= 6 && p.fightWeek.pct <= 6.7);
+check('…water loading at 100 ml per kg, low fibre for 4 days, checkpoints at 72/48/24 h', p.fightWeek.steps.some(x => /7\.7 litres a day/.test(x.text)) && p.fightWeek.steps.some(x => /under 10 g fibre/.test(x.text)) && p.fightWeek.checkpoints.map(c => c.maxKg).join() === '75,74.3,73.4', p.fightWeek.checkpoints.map(c => c.maxKg).join());
+check('…refuel after weigh-in is sized to what was cut', p.refuel.fluidL[0] > 0 && /oral rehydration/.test(p.refuel.text));
+check('…the avoid list names diuretics and sauna suits; stop signs are listed', p.avoid.some(a => /Diuretics/.test(a)) && p.avoid.some(a => /Sauna suits/.test(a)) && p.stopSigns.length >= 4);
+p = FC.plan({ kg: 80, classKg: 70, daysToWeighIn: 14, recoveryHours: 24, age: 25 });
+check('80 → 70 kg in 2 weeks (12.5%): not planned; says what is realistic and offers a class or more time', !p.ok && /realistic/.test(p.why) && p.options.length === 2 && !p.fightWeek, JSON.stringify(p));
+p = FC.plan({ kg: 74, classKg: 70.3, daysToWeighIn: 30, recoveryHours: 2, age: 25 });
+check('same-day weigh-in: the water part is at most 3%', p.ok && p.fightWeek.waterPct <= 3, JSON.stringify([p.fightWeek.pct, p.fightWeek.waterPct]));
+check('under 18: no cut is planned at all', FC.plan({ kg: 60, classKg: 55, daysToWeighIn: 40, age: 16 }).minor === true);
+check('already at weight: no cut', /No cut needed/.test(FC.plan({ kg: 70, classKg: 70.3, daysToWeighIn: 20, age: 25 }).summary));
+check('camp never asks for more than 1% a week', [[84, 77.1, 70], [90, 84, 42], [66, 61.2, 49]].every(([kg, c, d]) => { const x = FC.plan({ kg, classKg: c, daysToWeighIn: d, recoveryHours: 24, age: 25 }); return !x.ok || !x.camp || x.camp.ratePct <= 1.001; }));
+console.log(fails ? `${fails} FAILED` : 'hydration + fightcamp: all pass'); if (fails) process.exit(1);

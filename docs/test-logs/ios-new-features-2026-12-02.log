@@ -1,0 +1,47 @@
+# Shred by QK — real iPhone Safari run, Sun Nov 29 2026 10:50:32 GMT+0400 (Gulf Standard Time)
+app: https://10.20.3.86:8443/  (served from this Mac over HTTPS on the local network; synthetic data only)
+safaridriver session capabilities: {"safari:deviceName":"QK","safari:platformVersion":"27.2.1","safari:automaticInspection":false,"webkit:WebRTC":{"DisableICECandidateFiltering":false,"DisableInsecureMediaCapture":false},"webkit:alwaysAllowAutoplay":false,"browserVersion":"27.2","safari:deviceType":"iPhone","strictFileInteractability":false,"browserName":"Safari","safari:useSimulator":false,"safari:platformBuildVersion":"24B156","setWindowRect":false,"safari:deviceUDID":"00008101-00156DD40105001E","safari:automaticProfiling":false,"acceptInsecureCerts":false,"safari:experimentalWebSocketUrl":false,"platformName":"iOS","safari:diagnose":false}
+device: {"secure":true,"crypto":true,"standalone":false,"ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","h":781,"dpr":3,"title":"Shred by QK","sw":true,"idb":true,"w":428,"notif":"undefined"}
+note tap self-test: a WebDriver tap did NOT deliver a click on this phone (events seen: touchstart). This is a safaridriver limitation, so taps below fall back to script clicks; finger taps are covered by the manual checklist instead.
+
+## Secure context
+ok   the app loaded over HTTPS with the local certificate trusted (secure context)
+ok   Web Crypto (crypto.subtle) is available
+
+## Built on days 2 and 3: first-day guide, simpler tools, Muhammad, running, body, mind (real iPhone)
+ok   sign-up asked where they live (prefilled) and saved it
+ok   first-day guide: Muhammad's step 1 of 3 shows on Today
+ok   …and it goes away after three steps
+ok   a new client sees only a few tools, with the rest behind "Show more"
+ok   …tapping it shows the rest
+ok   the recording Studio is hidden from clients
+ok   Muhammad: an unrealistic goal is explained and options are offered
+ok   …choosing "the steady one" sets the plan and the food target
+ok   Muhammad: a meal out is planned with calories saved for it
+ok   Muhammad: a daily routine is understood and saved
+ok   Muhammad: fluids and salts answer
+ok   Muhammad: logging food still works
+ok   Muhammad: Roman Urdu "kal raat shaadi hai" is understood as a meal out
+ok   Today shows the goal card
+ok   diet plan shows clock times and "after training"
+ok   running: a 5 km time sets the paces
+ok   running: a 10K plan starts at week 1 with sessions to tick off
+ok   running sheet fits the screen
+ok   athlete-only "situations" button is hidden for a non-athlete
+ok   Progress: "Personal to you" and "Your journey" cards
+ok   body: the tape switches to inches
+ok   body: a known body-fat figure is used as given; the waist is saved in cm
+ok   mind tools are on the Brain screen
+ok   mind: three good things saves
+ok   reaction drills for athletes are hidden for a non-athlete
+note face lock: this iPhone supports the phone's own Face ID lock in Safari (secure page: true). Turning it on needs a real Face ID scan, which automation cannot do: test by hand in Settings → Face lock.
+ok   face lock: the switch is offered in Settings when the phone supports it
+ok   athlete: the situations sheet gives advice for their sport
+ok   cricket: fast-bowling workload guidance shows
+ok   no sideways scrolling anywhere in this run
+
+## Whole run
+ok   no JavaScript errors (collected after each page load)
+note 34 tap(s) used a script click after the WebDriver tap was refused (most likely the unfinished-tap limitation from the self-test above, not a covered button): #welcomeBtn (taps don't click on this iOS), [data-area=physical] (taps don't click on this iOS), [data-goal=lose] (taps don't click on this iOS), #aboutNext (taps don't click on this iOS), #obBodyNext (taps don't click on this iOS), [data-steps=active] (taps don't click on this iOS), #obMindSkip (taps don't click on this iOS), #obDone (taps don't click on this iOS), [data-guide=next] (taps don't click on this iOS), .tabs [data-tab=today] (taps don't click on this iOS), [data-go=body] (taps don't click on this iOS), #toolsMore (taps don't click on this iOS), #chatFab (taps don't click on this iOS), #chatClose (taps don't click on this iOS), .tabs [data-tab=food] (taps don't click on this iOS), .tabs [data-tab=train] (taps don't click on this iOS), #runBtn (taps don't click on this iOS), #runTestSave (taps don't click on this iOS), #runPlanStart (taps don't click on this iOS), .tabs [data-tab=progress] (taps don't click on this iOS), [data-go=scan] (taps don't click on this iOS), [data-tape=in] (taps don't click on this iOS), #calcBf (taps don't click on this iOS), [data-go=brain] (taps don't click on this iOS), #gtSave (taps don't click on this iOS), #gtFin (taps don't click on this iOS), #situationsBtn (taps don't click on this iOS)
+
+ALL PASS (32) in 0.7 min

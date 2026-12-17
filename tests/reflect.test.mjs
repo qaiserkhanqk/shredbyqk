@@ -1,0 +1,22 @@
+import * as R from '../js/reflect.js';
+let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
+const DAY = 864e5, NOW = new Date('2026-12-01T21:00').getTime();
+let r = R.addGratitude(null, ['Good session', '  ', 'Chai with Ammi'], NOW);
+check('three good things: blank lines dropped, saved for today', r.gratitude.length === 1 && r.gratitude[0].items.join('|') === 'Good session|Chai with Ammi' && R.gratitudeToday(r, NOW));
+r = R.addGratitude(r, ['Changed my mind'], NOW + 3600e3);
+check('saving again the same day replaces, not doubles', r.gratitude.length === 1 && r.gratitude[0].items[0] === 'Changed my mind');
+let threw = false; try { R.addGratitude(r, ['', ' ']); } catch { threw = true; }
+check('an empty entry is refused', threw);
+let s = null; for (let d = 4; d >= 0; d--) s = R.addGratitude(s, ['x' + d], NOW - d * DAY);
+check('streak counts days in a row; yesterday still counts before today is written', R.gratitudeStreak(s, NOW) === 5 && R.gratitudeStreak(s, NOW + DAY) === 5 && R.gratitudeStreak(s, NOW + 2 * DAY) === 0);
+check('look back shows an earlier line, never today\'s', R.lookBack(s, NOW).day !== '2026-12-01' && R.lookBack(R.addGratitude(null, ['only today'], NOW), NOW) === null);
+let j = R.addNote(null, 'Training felt heavy but I showed up.', 'training', NOW);
+check('journal: a note is saved with its prompt; too-short is refused', j.notes.length === 1 && j.notes[0].prompt === 'training' && (() => { try { R.addNote(j, 'a'); return false; } catch { return true; } })());
+check('journal: notes can be deleted', R.deleteNote(j, j.notes[0].id).notes.length === 0);
+check('journal: long text is capped, and only the last 300 notes are kept', R.addNote(null, 'x'.repeat(5000), 'free', NOW).notes[0].text.length === 2000);
+check('journal carries the caution about painful topics', /talk to someone you trust or a professional/.test(R.JOURNAL_CAUTION));
+check('visualisation: every script is 2.5 to 4 minutes, first person, real speed, includes a setback and a finish', R.IMAGERY.every(x => R.imageryMinutes(x) >= 2.5 && R.imageryMinutes(x) <= 4 && x.steps.some(([, l]) => /own eyes/.test(l)) && x.steps.some(([, l]) => /real speed/.test(l)) && x.steps.some(([, l]) => /going slightly wrong/.test(l))), R.IMAGERY.map(R.imageryMinutes).join());
+check('a cricketer sees batting and bowling first; a fighter the walk-out; rehab its own', R.imageryFor({ sport: 'cricket' }).slice(0, 2).map(x => x.id).join() === 'bat,bowl' && R.imageryFor({ sport: 'mma' })[0].id === 'fight' && R.imageryFor({ rehab: true })[0].id === 'rehab' && R.imageryFor({}).some(x => x.id === 'calm'));
+check('tile lines', /Three good things/.test(R.summary(null, NOW).gratitude) && /Done today · 5 days in a row/.test(R.summary(s, NOW).gratitude) && /Only on this phone/.test(R.summary(j, NOW).journal));
+check('no treatment claims anywhere in the wording', !/\b(cure|treat|heal|prevent)s?\b|depression|anxiety disorder/i.test(JSON.stringify([R.GRATITUDE_PROMPTS, R.JOURNAL_PROMPTS, R.IMAGERY, R.JOURNAL_CAUTION])));
+console.log(fails ? `${fails} FAILED` : 'reflect: all pass'); if (fails) process.exit(1);

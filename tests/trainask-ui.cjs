@@ -1,0 +1,46 @@
+// Browser test: "Did you train today?" on Home (js/trainask-ui.js), with the clock fixed at 21:00 on a planned day.
+// Asked with nothing logged; "Yes, I trained" records a done day; "Not now" records nothing; not asked on other days.
+// Run: NODE_PATH=<playwright> node tests/trainask-ui.cjs  (SHOT=/path/prefix for screenshots)
+const { launch, finishSignUp } = require('./browser.cjs');
+const fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..'), K = 'shred_qk_v1', DAY = 864e5;
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+let fails = 0, count = 0;
+const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + String(detail).slice(0, 300) : ''}`); };
+(async () => {
+  const b = await launch(), errs = [];
+  const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+  await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u);
+    if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
+  await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
+  const p = await c.newPage(); await p.clock.install({ time: new Date('2026-12-14T21:00:00') }); // a Monday evening
+  p.on('pageerror', e => errs.push(e.message));
+  const S = () => p.evaluate(k => JSON.parse(localStorage.getItem(k)), K);
+  const setS = f => p.evaluate(([k, f]) => { const S = JSON.parse(localStorage.getItem(k)); new Function('S', f)(S); localStorage.setItem(k, JSON.stringify(S)); }, [K, f]);
+  const text = s => p.evaluate(s => document.querySelector(s)?.innerText || '', s);
+  const vis = s => p.evaluate(s => { const e = document.querySelector(s); if (!e || e.closest('[hidden]')) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, s);
+  const tap = async s => { await p.click(s); await p.waitForTimeout(250); };
+  const shot = async (n, sel) => { if (!process.env.SHOT) return; const el = sel && await p.$(sel); await (el || p).screenshot({ path: `${process.env.SHOT}-${n}.png`, ...(el ? {} : { fullPage: true }) }); };
+  try {
+    await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p); await p.waitForTimeout(800);
+    await setS(`S.plan ||= {}; S.plan.days = [1]; S.plan.time = '18:30'; S.sessions = (S.sessions || []).filter(x => x.demo); for (const k of ['quickStart', 'startedAt', 'signedUpAt']) if (S.profile[k]) S.profile[k] -= 864e5;`); // not day one (master brief)
+    await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
+    const t0 = await text('#trainAsk');
+    check('Monday 21:00, planned 18:30, nothing logged: Home asks "Did you train today?"', await vis('#trainAsk') && /Did you train today\?/.test(t0) && /Yes, I trained/.test(t0) && /Moved it/.test(t0) && /Skipped it/.test(t0) && /Not now/.test(t0), t0);
+    await shot('ask', '#trainAsk');
+    await tap('#trainAsk [data-trask=later]');
+    check('"Not now": the card goes, nothing is recorded', !(await vis('#trainAsk')) && !((await S()).oppLog || []).length && (await S()).trainAsk?.['2026-12-14'] === 'later');
+    await setS(`delete S.trainAsk;`); await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
+    await tap('#trainAsk [data-trask=completed]');
+    const s1 = await S();
+    check('"Yes, I trained": saved as done for today, card gone', s1.oppLog?.[0]?.status === 'completed' && s1.oppLog[0].day === '2026-12-14' && !(await vis('#trainAsk')), JSON.stringify(s1.oppLog));
+    check('…the learning model has today as done', (s1.pmodel?.rows?.['2026-12-14']?.opps || []).some(o => o.status === 'completed'), JSON.stringify(s1.pmodel?.rows?.['2026-12-14'] || null));
+    await setS(`S.oppLog = []; S.plan.days = [3];`); await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
+    check('not a planned day: no question', !(await vis('#trainAsk')));
+  } catch (e) { check('run completed', false, e.message); }
+  check('no JavaScript errors', errs.length === 0, errs.join(' | '));
+  await b.close();
+  console.log(fails ? `trainask-ui: ${fails} of ${count} FAILED` : `trainask-ui: all ${count} pass`);
+  process.exit(fails ? 1 : 0);
+})();
+

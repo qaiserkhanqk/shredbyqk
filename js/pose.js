@@ -7,6 +7,7 @@
 //                  where accuracy matters more than real-time speed.
 import { PoseLandmarker, FilesetResolver } from '../vendor/vision_bundle.mjs';
 import { SKELETON } from './angles.js';
+import { col, rgba } from './theme.js';
 
 const cache = {};
 let fileset;
@@ -22,11 +23,11 @@ export function hasWebGL() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
 }
 
-async function create(mode, model) {
+async function create(mode, model, masks = false) {
   fileset ||= await FilesetResolver.forVisionTasks(new URL('../vendor/wasm', import.meta.url).href);
   const opts = delegate => ({
     baseOptions: { modelAssetPath: new URL(`../models/pose_landmarker_${model}.task`, import.meta.url).href, delegate },
-    runningMode: mode, numPoses: 1,
+    runningMode: mode, numPoses: 1, outputSegmentationMasks: masks,
     minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
   });
   // MediaPipe's web tasks need WebGL even with the CPU delegate: without it, creation still "succeeds" and the first
@@ -39,24 +40,27 @@ async function create(mode, model) {
 
 /** @param {'lite'|'full'|'heavy'} [model] defaults to the device-appropriate live model */
 export function getVideoLandmarker(model = preferredLiveModel()) {
+  // Browser tests only (tests/video-upload.cjs): a stand-in pose model set on the page before the test runs.
+  if (globalThis.__qkFakePose) return Promise.resolve(globalThis.__qkFakePose);
   const key = 'VIDEO:' + model;
   return (cache[key] ||= create('VIDEO', model).catch(e => { delete cache[key]; throw e; }));
 }
-export function getImageLandmarker(model = 'heavy') {
-  const key = 'IMAGE:' + model;
-  return (cache[key] ||= create('IMAGE', model).catch(e => { delete cache[key]; throw e; }));
+/** @param masks also return a person-outline mask (the posture scan reads the back's outline from it). */
+export function getImageLandmarker(model = 'heavy', { masks = false } = {}) {
+  const key = 'IMAGE:' + model + (masks ? ':mask' : '');
+  return (cache[key] ||= create('IMAGE', model, masks).catch(e => { delete cache[key]; throw e; }));
 }
 export const liveModelName = () => preferredLiveModel();
 
 export function drawPose(ctx, px, opts = {}) {
-  const { good = '#c6ff3d', color = good, labels = [] } = opts;
+  const { good = col('accent'), color = good, labels = [] } = opts;
   ctx.lineWidth = Math.max(3, ctx.canvas.width / 220);
   ctx.strokeStyle = color; ctx.lineCap = 'round';
   for (const [a, b] of SKELETON) {
     if (px[a].v < 0.4 || px[b].v < 0.4) continue;
     ctx.beginPath(); ctx.moveTo(px[a].x, px[a].y); ctx.lineTo(px[b].x, px[b].y); ctx.stroke();
   }
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = col('text');
   for (let i = 11; i < 33; i++) {
     if (px[i].v < 0.4) continue;
     ctx.beginPath(); ctx.arc(px[i].x, px[i].y, ctx.lineWidth * 1.3, 0, Math.PI * 2); ctx.fill();
@@ -67,9 +71,9 @@ export function drawPose(ctx, px, opts = {}) {
     if (!l.at || l.value == null || Number.isNaN(l.value)) continue;
     const txt = l.text ?? `${Math.round(l.value)}°`;
     const w = ctx.measureText(txt).width + 12;
-    ctx.fillStyle = l.bad ? 'rgba(255,90,95,.92)' : 'rgba(10,13,20,.78)';
+    ctx.fillStyle = l.bad ? rgba('bad', .92) : rgba('ink', .78);
     ctx.fillRect(l.at.x + 10, l.at.y - fs, w, fs * 1.35);
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = l.bad ? col('on-accent') : col('text');
     ctx.fillText(txt, l.at.x + 16, l.at.y + fs * 0.1);
   }
 }

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#060708">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co">
+  <title>QK Coach</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/coach.css">
+</head>
+<body class="coach-page">
+<main class="cd">
+  <header class="cd-head">
+    <div><span class="eyebrow">Shred by QK</span><h1 class="display h1">Coach dashboard</h1></div>
+    <div class="cd-me" id="cdMe"></div>
+  </header>
+  <p class="cd-demo" id="cdDemo" hidden><b>Demo.</b> Your own training on this device is the first client; the rest are samples. Send yourself a cheer, then open the app: QK says it. Real clients appear once the server is connected (<code>supabase/README.md</code>).</p>
+
+  <section class="card stack" id="cdLogin" hidden>
+    <h2 class="display h2">Sign in</h2>
+    <p class="muted small" style="margin:0">We'll email you a 6-digit code. No password.</p>
+    <label class="field">Email<input id="cdEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
+    <button class="cta" type="button" id="cdSend">Email me a code</button>
+    <div id="cdCodeWrap" hidden class="stack"><label class="field">6-digit code<input id="cdCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><button class="cta" type="button" id="cdVerify">Sign in</button></div>
+    <p class="cd-err" id="cdErr" hidden></p>
+  </section>
+
+  <section id="cdMain" hidden>
+    <nav class="cd-nav" id="cdNav" aria-label="Sections">
+      <a href="#cdAlerts">Alerts</a><a href="#cdToday">Today</a><a href="#cdWeek">This week</a><a href="#cbTeamCard">Team</a><a href="#ccInboxCard">Messages</a><a href="#cdClients">Clients</a><a href="#cdBroadcast">Send</a><a href="#cdMenus">Menus</a><a href="#cdBoard">Leaderboard</a><a href="#cdSquad">Squad</a><a href="#cdPerfLab">Performance Lab</a>
+    </nav>
+    <section class="card stack" id="cdAlerts">
+      <div class="card-head"><div><span class="eyebrow">Readiness, load, jumps, check-ins</span><h2 class="display h2">Alerts</h2></div><span class="cc-count" id="cdAlertsCount"></span></div>
+      <p class="muted small" style="margin:0">Each client against their own usual numbers. Patterns worth a conversation, not a diagnosis. Tap one to open the client.</p>
+      <div class="stack" id="cdAlertsList" style="gap:6px"></div>
+    </section>
+    <section class="card stack" id="cdToday">
+      <div class="card-head"><div><span class="eyebrow">Today</span><h2 class="display h2">Needs you today</h2></div><span class="cc-count" id="cdTodayCount"></span></div>
+      <div class="stack" id="cdTodayList" style="gap:6px"></div>
+    </section>
+    <section class="card stack" id="cdWeek">
+      <div class="card-head"><div><span class="eyebrow">Last 7 days</span><h2 class="display h2">This week</h2></div><label class="cc-toggle"><input type="checkbox" id="wsReword"> Reword with Muhammad</label></div>
+      <p class="muted small" id="wsRewordNote" style="margin:0" aria-live="polite"></p>
+      <p class="muted small" style="margin:0">Built from what each client logged. Clients who need you most are first. Open a client, then tap a line to see the numbers behind it.</p>
+      <div class="stack" id="cdWeekList" style="gap:6px"></div>
+    </section>
+    <section class="card stack" id="cbTeamCard">
+      <div class="card-head"><div><span class="eyebrow">Monthly reports</span><h2 class="display h2">Team view</h2></div></div>
+      <p class="muted small" style="margin:0">Each client's headline number for the month. Tap a feature to sort, a name to open the client.</p>
+      <div class="stack" id="cbTeam" style="gap:6px"></div>
+    </section>
+    <div class="cd-stats" id="cdStats"></div>
+    <div class="cd-grid cd-extra cc-top">
+      <section class="card stack" id="ccInboxCard">
+        <div class="card-head"><div><span class="eyebrow">Chats</span><h2 class="display h2">Messages</h2></div><span class="cc-count" id="ccCount"></span></div>
+        <div class="stack" id="ccInbox" style="gap:6px"></div>
+      </section>
+      <section class="card stack" id="ccSettings">
+        <div><span class="eyebrow">Your assistant</span><h2 class="display h2">How he answers</h2></div>
+        <p class="muted small" style="margin:0">He answers clients straight away from their profile, in your style. Pain, injuries, medicine, pregnancy, eating problems, money and complaints come straight to you ("QK will reply to you himself"). He answers in each client's own language (Urdu, Roman Urdu, English, Arabic and more), and clients can play his replies aloud. He never says he's a person: if a client asks, he says he's your AI assistant and that you read every chat.</p>
+        <label class="field">Name<input id="ccName" maxlength="30"></label>
+        <label class="cc-toggle"><input type="checkbox" id="ccOn" checked> Answer clients' messages</label>
+        <label class="field">How you talk (he copies this, plus your own replies)<textarea id="ccStyle" rows="6" maxlength="1500"></textarea></label>
+        <button type="button" class="ghost" id="ccSave">Save</button>
+      </section>
+    </div>
+    <div class="cd-tools" id="cdClients">
+      <div class="seg" id="cdFilter" role="group" aria-label="Filter clients">
+        <button type="button" data-f="all" class="on">All</button><button type="button" data-f="needs">Needs you</button><button type="button" data-f="quiet">No recent data</button><button type="button" data-f="on track">On track</button>
+      </div>
+      <input id="cdSearch" type="search" placeholder="Search clients" aria-label="Search clients">
+    </div>
+    <div class="cd-grid">
+      <div class="cd-list" id="cdList" role="list"></div>
+      <aside class="card cd-detail" id="cdDetail" aria-live="polite"><p class="empty">Pick a client to see their week, lifts and form, and to send a message.</p></aside>
+    </div>
+    <div class="cd-grid cd-extra">
+      <section class="card stack" id="cdBroadcast">
+        <div><span class="eyebrow">Notification</span><h2 class="display h2">Send to everyone</h2></div>
+        <p class="muted small" style="margin:0">Lands on their phone as a notification (within the hour) and in the app. Use {name} for their first name.</p>
+        <div class="chip-wrap" id="bcTpl"></div>
+        <label class="field">Title<input id="bcTitle" maxlength="60" placeholder="Dr. Doom aa gaya"></label>
+        <label class="field">Message <span class="muted small" id="bcLeft">300</span><textarea id="bcBody" rows="3" maxlength="300" placeholder="Dr. Doom aa gaya lekin tum gym nahi aaye, {name}?"></textarea></label>
+        <span class="dictate"><button type="button" class="ghost dictate-btn" data-dictate="#bcBody" aria-label="Speak your message">🎤 Speak</button><select class="dictate-lang" data-dictlang aria-label="Language you will speak"><option value="en-IN">English</option><option value="ur-PK">اردو</option><option value="hi-IN">हिन्दी</option><option value="ar-AE">العربية</option></select><span class="muted small">Speak, check the text, then send.</span></span>
+        <label class="field">Who gets it<select id="bcAud"></select></label>
+        <label class="field" id="bcAwayWrap" hidden>For how long<select id="bcAway"></select></label>
+        <div class="stack" style="gap:6px"><span class="eyebrow" id="bcCount"></span><div id="bcWho"></div></div>
+        <div id="bcPreview"></div>
+        <button type="button" class="cta" id="bcSend">Send notification</button>
+      </section>
+      <section class="card stack" id="cdMenus">
+        <div class="card-head"><div><span class="eyebrow">Restaurants</span><h2 class="display h2">Menus to approve</h2></div><span class="cc-count" id="cmCount"></span></div>
+        <p class="muted small" style="margin:0">Menus clients photographed. Each item is tied to the closest dish. Fix anything odd, then approve: everyone using the app finds it in search, marked "Approved by QK".</p>
+        <div class="stack" id="cmList" style="gap:6px"></div>
+        <details class="stack" id="cmVerified">
+          <summary><b>Verified by the restaurant</b> <span class="muted small">· a restaurant sent its own calories</span></summary>
+          <p class="muted small">Paste the restaurant's sheet, one item a line: <code>Name, kcal, protein, carbs, fat</code> (protein, carbs and fat optional; copying from a spreadsheet works). The place gets a "✓ Verified by the restaurant" badge and its numbers replace the estimates. Template for restaurants: docs/RESTAURANT-VERIFIED.md.</p>
+          <div class="grid2"><label class="field">Restaurant<input id="cmPlace" maxlength="80" placeholder="e.g. Butt Karahi"></label><label class="field">City<input id="cmCity" maxlength="40" placeholder="e.g. Lahore"></label></div>
+          <label class="field">What they sent, and when<input id="cmSource" maxlength="120" placeholder="e.g. Nutrition sheet emailed by the owner, Dec 2026"></label>
+          <label class="field">Items<textarea id="cmSheet" rows="6" placeholder="Chicken Karahi (half), 980, 72, 12, 70&#10;Roghni Naan, 340, 9, 52, 10"></textarea></label>
+          <button type="button" class="ghost" id="cmRead">Read the sheet</button>
+          <div id="cmSheetRows"></div>
+          <button type="button" class="cta" id="cmPublish" hidden>Publish with the Verified badge</button>
+        </details>
+      </section>
+      <section class="card stack" id="cdAccuracy">
+        <div><span class="eyebrow">Camera coach</span><h2 class="display h2">How accurate is QK?</h2></div>
+        <p class="muted small" style="margin:0">From clients' one-tap "Was QK right?" after camera sets, last 90 days. Cues called wrong often are the ones to retune.</p>
+        <div id="accBody"></div>
+      </section>
+      <section class="card stack" id="cdBoard">
+        <div><span class="eyebrow">Leaderboard</span><h2 class="display h2">Consistency leaderboard</h2></div>
+        <div class="chip-wrap"><button type="button" class="chip on" data-cbrange="month">This month · prizes</button><button type="button" class="chip" data-cbrange="week">This week</button></div>
+        <button type="button" class="ghost" id="cbMvp" hidden>Shout out the weekly MVP to everyone</button>
+        <div class="stack" id="cbList" style="gap:0"></div>
+        <div class="stack" id="cbAwards" style="gap:6px"></div>
+        <details><summary><b>This month's prizes</b></summary>
+          <div class="stack" style="margin-top:10px">
+            <label class="field">🥇 1st<input id="cbPrize1" maxlength="80" placeholder="Free month of coaching"></label>
+            <label class="field">🥈 2nd<input id="cbPrize2" maxlength="80" placeholder="Shred shaker bottle"></label>
+            <label class="field">🥉 3rd<input id="cbPrize3" maxlength="80" placeholder="Shoutout on Instagram"></label>
+            <button type="button" class="ghost" id="cbSavePrizes">Save prizes</button>
+            <p class="muted small" style="margin:0">After the month ends (and 24 hours for late syncs), confirm each place in Month-end awards. Their app celebrates and shows the prize.</p>
+          </div>
+        </details>
+      </section>
+    </div>
+    <section class="card stack cd-squad" id="cdSquad">
+      <div class="card-head" style="margin:0"><div><span class="eyebrow">QK Athlete Biomechanics Lab</span><h2 class="display h2">Squad</h2></div><span class="muted small" id="sqCount"></span></div>
+      <div class="cd-tools"><select id="sqTeam" aria-label="Team"></select><button type="button" class="ghost" id="sqCsv">Export squad data (CSV)</button></div>
+      <div class="cd-grid">
+        <div class="cd-list" id="sqList" role="list"></div>
+        <aside class="card cd-detail stack" id="sqDetail">
+        </aside>
+      </div>
+      <div class="cd-tools"><label class="field">Movement<select id="sqPreset"></select></label><label class="field">Measurement<select id="sqMetric"></select></label></div>
+      <details><summary><b>Add an athlete</b></summary>
+        <div class="grid2" style="margin-top:10px"><label class="field">Name<input id="sqName" maxlength="80"></label><label class="field">Team<input id="sqTeamIn" placeholder="U19, Senior, Football…"></label>
+          <label class="field">Position<input id="sqPos" placeholder="Fast bowler, Forward…"></label><label class="field">Height (cm)<input id="sqH" type="number" inputmode="numeric"></label></div>
+        <button type="button" class="cta" id="sqAdd" style="margin-top:8px">Add to squad</button>
+        <p class="muted small" style="margin:6px 0 0">Athletes don't need the app. Test them with the app's 3D Lab on a laptop signed in as you: pick them under "Squad athlete" and results save here.</p>
+      </details>
+    </section>
+    <section class="card stack cd-squad" id="cdPerfLab">
+      <div class="card-head" style="margin:0"><div><span class="eyebrow">Performance Lab · coach review</span><h2 class="display h2">Club tests</h2></div><span class="muted small" id="pfCount"></span></div>
+      <p class="muted small" style="margin:0">Each test arrives with a draft written by the app from the report. Check it, edit lightly, then Approve &amp; send. Athletes see nothing until you do. Coaching and screening estimates from one camera, not a medical test.</p>
+      <div id="pfCoachRoot"></div>
+    </section>
+    <!-- Movement brief (15 Dec 2026): squad assessment queue, behind the pairCapture switch (ships off; js/coach-move.js). -->
+    <section class="card stack cd-squad" id="cdMoveQueue" hidden aria-labelledby="mqH">
+      <div class="card-head" style="margin:0"><div><span class="eyebrow">Performance Lab · squad queue</span><h2 class="display h2" id="mqH">Assessments</h2></div></div>
+      <div id="mqRoot"></div>
+      <div id="mqWork" class="stack" aria-live="polite"></div>
+    </section>
+  </section>
+</main>
+<div class="toast" id="toast" hidden></div>
+<script type="module" src="js/coach-page.js"></script>
+<script type="module" src="js/coach-jump.js"></script>
+<script type="module" src="js/coach-move.js"></script>
+</body>
+</html>

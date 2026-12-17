@@ -3,10 +3,11 @@
 // Measures the frontal plane projection angle (FPPA): the 2D angle between the thigh (hip→knee) and
 // the shin (knee→ankle) seen from the front. 0° = hip, knee and ankle in a straight line.
 // Positive = knee moves toward the midline (dynamic knee valgus). This single-camera measure is
-// widely used in clinics and research as a screen for patellofemoral pain and ACL injury risk
-// (Willson & Davis 2008; Munro et al. 2012). Typical healthy values are small (single digits);
-// thresholds here are screening values to discuss with a physio, not a diagnosis.
+// widely used in clinics and research to describe how the knee moves on one leg
+// (Willson & Davis 2008; Munro et al. 2012). Typical values are small (single digits);
+// thresholds here are movement lines to discuss with a physio, not a diagnosis.
 import { measuredFps } from './measure.js';
+import { poseQuality } from './measure-quality.js';
 
 export const SIDE = { L: { hip: 23, knee: 25, ankle: 27 }, R: { hip: 24, knee: 26, ankle: 28 } };
 
@@ -65,8 +66,8 @@ export function analyseSingleLegSquat(frames, { valgusFlagDeg = 10, asymFlagDeg 
   if (!legs.L && !legs.R) issues.push('No single-leg squats found. Face the camera and lift one foot clearly off the floor.');
   const findings = [], name = { L: 'left', R: 'right' };
   for (const [side, r] of Object.entries(legs)) {
-    if (r.meanFppa > valgusFlagDeg) findings.push({ title: `${cap(name[side])} knee collapses inward (${r.meanFppa}°)`, why: 'Dynamic knee valgus on a single leg is linked to patellofemoral pain and ACL injury risk. It usually comes from weak hip abductors and external rotators, or poor foot control.', fix: [`Side-lying abduction, ${name[side]} leg first`, 'Banded single-leg squats, knee pushed out', 'Short-foot drill'] });
-    if (r.pelvicDrop > 5) findings.push({ title: `Hip drops when standing on the ${name[side]} leg (${r.pelvicDrop}°)`, why: 'The opposite hip sinks, which points to glute medius weakness on the standing side.', fix: ['Single-leg stance with level hips', 'Lateral step-downs', 'Copenhagen plank'] });
+    if (r.meanFppa > valgusFlagDeg) findings.push({ title: `${cap(name[side])} knee collapses inward (${r.meanFppa}°)`, why: 'Knees caving inward on one leg is a pattern coaches and physios watch for. It usually comes from weak hip abductors and external rotators, or poor foot control.', fix: [`Side-lying abduction, ${name[side]} leg first`, 'Banded single-leg squats, knee pushed out', 'Short-foot drill'] });
+    if (r.pelvicDrop > 5) findings.push({ title: `Hip drops when standing on the ${name[side]} leg (${r.pelvicDrop}°)`, why: 'Your hips weren\'t level: the opposite hip sank. Hip strength work on the standing side is a common way to train this.' /* 14 Dec 2026 5/5 work (measurement): no cause named from one camera */, fix: ['Single-leg stance with level hips', 'Lateral step-downs', 'Copenhagen plank'] });
   }
   let asymmetry = null;
   if (legs.L && legs.R) {
@@ -74,7 +75,9 @@ export function analyseSingleLegSquat(frames, { valgusFlagDeg = 10, asymFlagDeg 
     if (asymmetry > asymFlagDeg) findings.push({ title: `Left and right knees differ by ${asymmetry}°`, why: 'A clear side-to-side difference suggests one leg has less control, often after an old injury.', fix: ['Train the weaker side first, extra set', 'Single-leg balance 3×30 s'] });
   } else if (legs.L || legs.R) issues.push('Only one leg was recorded. Test both legs to compare them.');
   if (!findings.length && (legs.L || legs.R)) findings.push({ ok: true, title: 'Good knee control', why: 'Your knee stays in line over your foot on a single leg.', fix: [] });
-  return { ok: !!(legs.L || legs.R), legs, asymmetry, findings, issues, fps: Math.round(fps) };
+  // good / fair / poor (14 Dec 2026 5/5 work (measurement)): front-on, both hips, knees and ankles.
+  const quality = poseQuality(frames, { joints: [23, 24, 25, 26, 27, 28], kind: 'angle', fps });
+  return { ok: !!(legs.L || legs.R), legs, asymmetry, findings, issues, fps: Math.round(fps), quality };
 }
 
 // Pelvic drop (°): how far the free-leg side of the pelvis sinks below the stance side.

@@ -1,0 +1,365 @@
+{
+ "signup": {
+  "taps": 14,
+  "landedOn": "today",
+  "steps": 9,
+  "path": [
+   "ob1",
+   "ob2",
+   "obGoal",
+   "obAbout",
+   "obBody",
+   "obPosture",
+   "obActivity",
+   "obMind",
+   "ob3"
+  ],
+  "wordsPerStep": [
+   6,
+   55,
+   41,
+   25,
+   42,
+   37,
+   64,
+   50,
+   75
+  ],
+  "totalWords": 395
+ },
+ "screens": {
+  "today": {
+   "reachable": true,
+   "taps": 0,
+   "path": [],
+   "words": 202,
+   "wordsAboveFold": 139,
+   "controls": 26,
+   "phoneScreensTall": 2,
+   "back": false,
+   "tabsVisible": true,
+   "deadEnd": false
+  },
+  "train": {
+   "reachable": true,
+   "taps": 1,
+   "path": [
+    ".tabs [data-tab=train]"
+   ],
+   "words": 1305,
+   "wordsAboveFold": 85,
+   "controls": 64,
+   "phoneScreensTall": 1.3,
+   "back": false,
+   "tabsVisible": true,
+   "deadEnd": false
+  },
+  "food": {
+   "reachable": true,
+   "taps": 1,
+   "path": [
+    ".tabs [data-tab=food]"
+   ],
+   "words": 689,
+   "wordsAboveFold": 132,
+   "controls": 37,
+   "phoneScreensTall": 1.7,
+   "back": false,
+   "tabsVisible": true,
+   "deadEnd": false
+  },
+  "body": {
+   "reachable": true,
+   "taps": 1,
+   "path": [
+    "[data-go=body]"
+   ],
+   "words": 253,
+   "wordsAboveFold": 83,
+   "controls": 16,
+   "phoneScreensTall": 2.8,
+   "back": true,
+   "tabsVisible": true,
+   "deadEnd": false
+  },
+  "brain": {
+   "reachable": true,
+   "taps": 1,
+   "path": [
+    "[data-go=brain]"
+   ],
+   "words": 792,
+   "wordsAboveFold": 70,
+   "controls": 35,
+   "phoneScreensTall": 3.9,
+   "back": false,
+   "tabsVisible": true,
+   "deadEnd": false
+  },
+  "reader": {
+   "reachable": true,
+   "taps": 2,
+   "path": [
+    "[data-go=brain]",
+    "[data-go=reader]"
+   ],
+   "error": "did not open on replay"
+  },
+  "quran": {
+   "reachable": true,
+   "taps": 2,
+   "path": [
+    "[data-go=brain]",
+    "[data-go=quran]"
+   ],
+   "words": 361,
+   "wordsAboveFold": 98,
+   "controls": 25,
+   "phoneScreensTall": 2.7,
+   "back": true,
+   "tabsVisible": true,
+   "deadEnd": false
+  },
+  "report": {
+   "reachable": false
+  },
+  "board": {
+   "reachable": false
+  },
+  "lab": {
+   "reachable": true,
+   "taps": 2,
+   "path": [
+    "[data-go=body]",
+    "[data-go=lab]"
+   ],
+   "words": 211,
+   "wordsAboveFold": 161,
+   "controls": 11,
+   "phoneScreensTall": 1.7,
+   "back": true,
+   "tabsVisible": true,
+   "deadEnd": false
+  },
+  "skin": {
+   "reachable": true,
+   "taps": 2,
+   "path": [
+    "[data-go=body]",
+    "[data-go=skin]"
+   ],
+   "words": 234,
+   "wordsAboveFold": 80,
+   "controls": 27,
+   "phoneScreensTall": 2.3,
+   "back": true,
+   "tabsVisible": true,
+   "deadEnd": false
+  },
+  "longevity": {
+   "reachable": true,
+   "taps": 1,
+   "path": [
+    ".tabs [data-tab=longevity]"
+   ],
+   "words": 172,
+   "wordsAboveFold": 79,
+   "controls": 18,
+   "phoneScreensTall": 2,
+   "back": false,
+   "tabsVisible": true,
+   "deadEnd": false
+  },
+  "fitage": {
+   "reachable": true,
+   "taps": 2,
+   "path": [
+    "[data-go=body]",
+    "[data-go=fitage]"
+   ],
+   "words": 298,
+   "wordsAboveFold": 112,
+   "controls": 10,
+   "phoneScreensTall": 1.2,
+   "back": true,
+   "tabsVisible": true,
+   "deadEnd": false
+  },
+  "vitals": {
+   "reachable": true,
+   "taps": 2,
+   "path": [
+    "[data-go=body]",
+    "[data-go=vitals]"
+   ],
+   "words": 295,
+   "wordsAboveFold": 112,
+   "controls": 6,
+   "phoneScreensTall": 1.5,
+   "back": true,
+   "tabsVisible": true,
+   "deadEnd": false
+  },
+  "calm": {
+   "reachable": true,
+   "taps": 1,
+   "path": [
+    "[data-go=calm-now]"
+   ],
+   "words": 363,
+   "wordsAboveFold": 86,
+   "controls": 25,
+   "phoneScreensTall": 2.2,
+   "back": true,
+   "tabsVisible": true,
+   "deadEnd": false
+  },
+  "cycle": {
+   "reachable": false
+  },
+  "gait": {
+   "reachable": true,
+   "taps": 2,
+   "path": [
+    "[data-go=body]",
+    "[data-go=gait]"
+   ],
+   "words": 81,
+   "wordsAboveFold": 81,
+   "controls": 12,
+   "phoneScreensTall": 1.2,
+   "back": true,
+   "tabsVisible": true,
+   "deadEnd": false
+  },
+  "combine": {
+   "reachable": true,
+   "taps": 2,
+   "path": [
+    "[data-go=body]",
+    "[data-go=combine]"
+   ],
+   "error": "did not open on replay"
+  },
+  "scan": {
+   "reachable": true,
+   "taps": 1,
+   "path": [
+    "[data-go=scan]"
+   ],
+   "words": 156,
+   "wordsAboveFold": 100,
+   "controls": 13,
+   "phoneScreensTall": 1.7,
+   "back": true,
+   "tabsVisible": true,
+   "deadEnd": false
+  },
+  "rehab": {
+   "reachable": true,
+   "taps": 2,
+   "path": [
+    "[data-go=body]",
+    "[data-go=rehab]"
+   ],
+   "words": 470,
+   "wordsAboveFold": 261,
+   "controls": 26,
+   "phoneScreensTall": 2.8,
+   "back": true,
+   "tabsVisible": true,
+   "deadEnd": false
+  },
+  "progress": {
+   "reachable": false
+  }
+ },
+ "tasks": {
+  "Ask Muhammad a question": {
+   "taps": 3,
+   "ok": true
+  },
+  "Log a meal by search": {
+   "taps": 3,
+   "ok": true
+  },
+  "Enter today's weight": {
+   "taps": 4,
+   "ok": true
+  },
+  "Start today's workout": {
+   "taps": 1,
+   "ok": true
+  },
+  "Open rehab": {
+   "taps": 2,
+   "ok": true
+  },
+  "Open cycle tracking": {
+   "taps": 0,
+   "ok": false
+  }
+ },
+ "errors": [],
+ "closedBy": [],
+ "pathTo": {
+  "today": [],
+  "scan": [
+   "[data-go=scan]"
+  ],
+  "calm": [
+   "[data-go=calm-now]"
+  ],
+  "brain": [
+   "[data-go=brain]"
+  ],
+  "body": [
+   "[data-go=body]"
+  ],
+  "train": [
+   ".tabs [data-tab=train]"
+  ],
+  "food": [
+   ".tabs [data-tab=food]"
+  ],
+  "longevity": [
+   ".tabs [data-tab=longevity]"
+  ],
+  "quran": [
+   "[data-go=brain]",
+   "[data-go=quran]"
+  ],
+  "reader": [
+   "[data-go=brain]",
+   "[data-go=reader]"
+  ],
+  "fitage": [
+   "[data-go=body]",
+   "[data-go=fitage]"
+  ],
+  "rehab": [
+   "[data-go=body]",
+   "[data-go=rehab]"
+  ],
+  "gait": [
+   "[data-go=body]",
+   "[data-go=gait]"
+  ],
+  "combine": [
+   "[data-go=body]",
+   "[data-go=combine]"
+  ],
+  "lab": [
+   "[data-go=body]",
+   "[data-go=lab]"
+  ],
+  "skin": [
+   "[data-go=body]",
+   "[data-go=skin]"
+  ],
+  "vitals": [
+   "[data-go=body]",
+   "[data-go=vitals]"
+  ]
+ }
+}

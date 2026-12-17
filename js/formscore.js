@@ -1,0 +1,69 @@
+// Form score and the "N clean" line for the Progress screen (js/app.js). Pure; tested by tests/formscore.test.mjs.
+// A set only counts when the camera judged it: it has a number of reps and a number of clean reps, and it wasn't
+// hand-logged, hand-corrected or guided. Sets saved by the app always have both numbers, but an imported backup, old
+// data or demo data can hold a set without a clean count; before this guard that showed "NaN%" and "undefined clean"
+// (uxclean round 2, 2026-12-11).
+
+const num = v => typeof v === 'number' && Number.isFinite(v);
+
+/** Sets the camera judged, so they can go into a form score. */
+export const judged = s => !!s && !s.guided && !s.edited && !s.manual && num(s.reps) && s.reps > 0 && num(s.good);
+
+/** Clean reps as a percentage of reps over the judged sets, or null when there are none (the screen shows "–"). */
+export function formScore(list) {
+  const xs = (list || []).filter(judged);
+  // 14 Dec 2026: reps the camera counted but could not judge (s.unsure) are left out of the score: unknown is not "bad".
+  const r = xs.reduce((a, s) => a + judgedReps(s), 0), g = xs.reduce((a, s) => a + Math.max(0, Math.min(s.good, judgedReps(s))), 0);
+  return r ? Math.round(g / r * 100) : null;
+}
+
+/** Reps of a saved set the camera judged: all reps minus the ones it counted but could not see well enough to judge. */
+export function judgedReps(s) {
+  const u = num(s?.unsure) && s.unsure > 0 ? s.unsure : 0;
+  return Math.max(0, (num(s?.reps) ? s.reps : 0) - u);
+}
+
+/**
+ * The ONE tally for a set, read from the rep engine (14 Dec 2026, QK: "it said 13 clean in a row, the summary said 1").
+ * The live label, the summary and the saved set all use these numbers: clean + faulty + notJudged = reps.
+ */
+export function setTally(engine) {
+  const reps = engine?.reps || 0, clean = Math.min(engine?.goodReps || 0, reps);
+  const notJudged = Math.min(reps - clean, (engine?.unsureReps || 0) + (engine?.modelUnsureReps || 0));
+  const judged = reps - notJudged;
+  return { reps, clean, notJudged, judged, faulty: judged - clean, score: judged ? Math.round(clean / judged * 100) : null };
+}
+
+/** "12 clean" or "12 clean · 3 not judged": the words under the rep counter and in the summary. */
+export function cleanLabel(t) {
+  return t.notJudged ? `${t.clean} clean · ${t.notJudged} not judged` : `${t.clean} clean`;
+}
+
+/**
+ * Praise said once per set (14 Dec 2026, QK: "25 reps, clean, good job" on five reps in a row). A milestone is only
+ * reached on a rep the engine judged clean, and each one (a lifetime tier such as 25 clean reps, or a streak of 5, 10,
+ * 15, 20 in a row) is handed out once; asking again for the same one in the same set gives nothing.
+ */
+export class SetPraise {
+  constructor(crossed) { this.crossed = crossed; this.said = new Set(); }
+  /** @returns {{tier?:object, streak?:number, first3?:boolean}|null} what to celebrate after this rep event */
+  after(ev, cleanBase = 0) {
+    if (!ev?.clean) return null;
+    const good = ev.goodReps ?? 0, tier = this.crossed ? this.crossed(cleanBase + good - 1, cleanBase + good) : null;
+    if (tier && this.once('tier_' + tier.n)) return { tier };
+    if (STREAK_CALLS.includes(ev.streak) && this.once('streak_' + ev.streak)) return { streak: ev.streak };
+    if (ev.streak === 3 && this.once('first3')) return { first3: true };
+    return null;
+  }
+  once(id) { if (this.said.has(id)) return false; this.said.add(id); return true; }
+}
+export const STREAK_CALLS = [5, 10, 15, 20];
+
+/** The activity line's end for a camera set: "8 reps, 7 clean", or just "8 reps" when it has no clean count. */
+export function repsLine(s) {
+  const reps = num(s?.reps) ? s.reps : null;
+  if (reps == null) return num(s?.good) ? `${s.good} clean` : '';
+  if (!num(s.good)) return `${reps} reps`;
+  const u = num(s.unsure) && s.unsure > 0 ? Math.min(s.unsure, reps - Math.min(s.good, reps)) : 0;
+  return u ? `${reps} reps, ${s.good} clean, ${u} not judged` : `${reps} reps, ${s.good} clean`;
+}

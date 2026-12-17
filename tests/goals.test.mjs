@@ -1,0 +1,24 @@
+// More than one goal: one main goal plus up to three extras. Run: node tests/goals.test.mjs
+import * as G from '../js/goals.js';
+let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
+const DAY = 864e5, NOW = new Date(2026, 10, 29, 18).getTime();
+check('seven extra goals, each with a label, a small daily step and somewhere to go', G.ALSO.length === 7 && G.ALSO.every(a => a.label && a.title && a.sub && (a.go || a.tab)));
+check('at most three, no repeats, unknown ids dropped', G.clean(['mind', 'mind', 'rehab', 'brain', 'fitness', 'nope']).join() === 'mind,rehab,brain');
+check('an extra that repeats the main goal is dropped', G.clean(['lose', 'mind'], 'lose').join() === 'mind' && G.clean(['lose'], 'muscle').join() === 'lose');
+check('toggle adds and removes', G.toggle([], 'mind').join() === 'mind' && G.toggle(['mind', 'rehab'], 'mind').join() === 'rehab' && G.toggle(['mind', 'rehab', 'brain'], 'fitness').length === 3);
+const p = { goal: 'muscle', also: ['mind', 'rehab'], pain: ['knee'], startedAt: NOW - 5 * DAY };
+let pl = G.plan(p, {}, NOW);
+check('physical + mental + injured: two small steps today, none done yet', pl.today.length === 2 && pl.left === 2 && pl.today[0].go === 'calm' && pl.today[1].go === 'rehab');
+check('injured: says training carries on around the sore area', /rest of your body still trains/.test(pl.today[1].fit));
+check('injured with no sore area set: told where to set it', /Me → sore areas/.test(G.fit('muscle', 'rehab', {})));
+pl = G.plan(p, { calm: [{ at: NOW - 3600e3 }] }, NOW);
+check('a calm session today ticks the mind step; yesterday\'s does not', pl.today[0].done && pl.left === 1 && !G.plan(p, { calm: [{ at: NOW - DAY }] }, NOW).today[0].done);
+check('a brain drill today ticks the brain step', G.plan({ goal: 'lose', also: ['brain'] }, { brain: { games: [{ at: NOW - 60e3 }] } }, NOW).today[0].done);
+check('three meals logged ticks "log your meals"; two do not', G.plan({ goal: 'muscle', also: ['lose'] }, { food: { log: [1, 2, 3].map(i => ({ at: NOW - i * 3600e3 })) } }, NOW).today[0].done && !G.plan({ goal: 'muscle', also: ['lose'] }, { food: { log: [1, 2].map(i => ({ at: NOW - i * 3600e3 })) } }, NOW).today[0].done);
+check('losing fat while building: honest that strength may hold rather than climb', /hold rather than climb/.test(G.fit('strength', 'lose')));
+check('"Train for a sport": goes to the Combine; a Combine test or an athlete session today ticks it', G.ALSO.some(a => a.id === 'sport' && a.go === 'combine') && G.plan({ goal: 'muscle', also: ['sport'] }, { combine: { history: { cmj: [{ at: NOW - 60e3 }] } } }, NOW).today[0].done && G.plan({ goal: 'muscle', also: ['sport'] }, { program: { id: 'ath-football-wide-pre', log: [{ at: NOW - 60e3 }] } }, NOW).today[0].done && !G.plan({ goal: 'muscle', also: ['sport'] }, { program: { id: 'strengthBuilder', log: [{ at: NOW - 60e3 }] } }, NOW).today[0].done);
+check('no extras → nothing added to the day', G.plan({ goal: 'lose' }, {}, NOW).today.length === 0);
+check('asked once, a day after sign-up, until they tap Done', !G.askDue({ startedAt: NOW - 3600e3 }, NOW) && G.askDue({ startedAt: NOW - 2 * DAY }, NOW) && G.askDue({ startedAt: NOW - 2 * DAY, also: ['mind'] }, NOW) && !G.askDue({ startedAt: NOW - 2 * DAY, alsoAsked: true }, NOW) && !G.askDue({}, NOW));
+const words = [G.ASK, ...G.ALSO.flatMap(a => [a.label, a.title, a.sub]), ...G.ALSO.map(a => G.fit('strength', a.id, { pain: ['knee'] }))].join(' ');
+check('no banned words, no promises', !/unlock|elevate|guarantee|\bcure|\bheal|treat|prevent|game-changer/i.test(words));
+console.log(fails ? `${fails} FAILED` : 'goals: all pass'); if (fails) process.exit(1);

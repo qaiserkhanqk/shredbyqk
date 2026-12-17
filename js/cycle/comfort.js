@@ -24,8 +24,10 @@ export const COMFORT_OPTIONS = {
     evidence: [{ label: 'Heat therapy for period pain: systematic review (Sci Rep 2018)', url: 'https://doi.org/10.1038/s41598-018-34303-z' }, { label: 'Non-drug options for period pain: network meta-analysis (BMJ EBM 2024)', url: 'https://doi.org/10.1136/bmjebm-2023-112434' }] },
   movement: { label: 'Gentle movement', text: 'Gentle stretching, yoga or a short easy walk, if you feel up to it. Regular exercise over several weeks has the most evidence.',
     evidence: [{ label: 'Exercise for period pain: network meta-analysis of 49 trials (BMC Women\'s Health 2024)', url: 'https://doi.org/10.1186/s12905-024-03453-w' }, { label: 'Non-drug options for period pain: network meta-analysis (BMJ EBM 2024)', url: 'https://doi.org/10.1136/bmjebm-2023-112434' }] },
-  warmDrink: { label: 'Warm drink', text: 'A warm drink, such as ginger tea, if you like it.',
-    evidence: [{ label: 'Ginger and period pain: systematic review (J Integr Complement Med 2024)', url: 'https://doi.org/10.1089/jicm.2023.0799' }] },
+  // Softened 2026-11-29 (cycle audit, overclaim 3): the ginger trials used set amounts of ginger powder, not tea, so
+  // they do not show that a warm drink eases pain. It is offered as a comfort only, and the evidence line says so.
+  warmDrink: { label: 'Warm drink', text: 'A warm drink you like, if you fancy one. Some people find it comforting. Studies have not tested warm drinks for period pain.',
+    evidence: [{ label: 'Comfort only. The nearest research was on ginger powder in set amounts, not drinks or tea (J Integr Complement Med 2024)', url: 'https://doi.org/10.1089/jicm.2023.0799' }] },
 };
 export const RED_FLAGS = [
   'Pain so bad you can\'t do your usual things, or pain that doesn\'t ease',

@@ -1,0 +1,14 @@
+cycle,length,status,width,inside,liveInside,liveWidth
+1,26,none,,,,
+2,34,early,9,no,,
+3,29,early,11,yes,yes,7
+4,38,estimate,9,no,,
+5,25,variable,12,no,,
+6,36,variable,13,no,yes,4
+7,31,variable,12,yes,yes,7
+8,27,variable,12,yes,,
+9,33,variable,11,yes,yes,5
+10,24,variable,11,no,,
+11,35,variable,11,no,yes,4
+12,30,variable,11,yes,yes,8
+13,28,variable,10,yes,yes,8
