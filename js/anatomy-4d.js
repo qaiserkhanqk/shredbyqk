@@ -89,7 +89,10 @@ export function squatPhases(series) {
   const s = (series || []).filter(p => Number.isFinite(p?.t));
   const known = s.filter(p => p.v != null);
   if (known.length < 8) return { reps: [], reason: 'Too few measured frames to find the phases.' };
-  const k = PHASE_LIMITS.smooth, v = s.map((p, i) => { const w = s.slice(Math.max(0, i - k), i + k + 1).map(q => q.v).filter(x => x != null); return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null; });
+  // A gap in the recording (p.gap: frames dropped or not recorded just before this one) is a boundary: smoothing never
+  // reaches across it and no rep may span it (17 Dec 2026, brief §6). Nothing is filled in.
+  const seg = []; s.forEach((p, i) => seg.push(i && p.gap ? seg[i - 1] + 1 : (seg[i - 1] ?? 0)));
+  const k = PHASE_LIMITS.smooth, v = s.map((p, i) => { const w = []; for (let j = Math.max(0, i - k); j <= Math.min(s.length - 1, i + k); j++) if (seg[j] === seg[i] && s[j].v != null) w.push(s[j].v); return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null; });
   const vals = v.filter(x => x != null), lo = Math.min(...vals), hi = Math.max(...vals);
   if (hi - lo < PHASE_LIMITS.minRange) return { reps: [], reason: 'The movement is too small to split into phases.' };
   const high = lo + 0.6 * (hi - lo), low = lo + 0.3 * (hi - lo);
@@ -107,6 +110,7 @@ export function squatPhases(series) {
     const thr = v[pk] - PHASE_LIMITS.bottomBand * (v[pk] - Math.min(v[st], v[en]));
     let b0 = pk; while (b0 > st && v[b0 - 1] != null && v[b0 - 1] >= thr) b0--;
     let b1 = pk; while (b1 < en && v[b1 + 1] != null && v[b1 + 1] >= thr) b1++;
+    if (seg[st] !== seg[en]) { i = Math.max(b, i + 1); continue; } // spans a gap: not a rep we saw
     reps.push({ start: st, end: en, rep: reps.length + 1, from: s[st].t, to: s[en].t, peak: s[pk].t,
       phases: { descent: [s[st].t, s[b0].t], bottom: [s[b0].t, s[b1].t], ascent: [s[b1].t, s[en].t] } });
     i = Math.max(b, i + 1);
