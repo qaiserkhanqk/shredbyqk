@@ -227,8 +227,11 @@ def path_b(ts, K70, *, height_m, mass_kg, preset, setup_dir, work_dir=None):
 
 # ---------- Both ----------
 
-def combine(a=None, b=None, *, preset="squat", bowl_arm="R", report_build=None, extra_info=None):
-    """a, b: outputs of path_a / path_b (either may be None). Returns the answer for the app."""
+def combine(a=None, b=None, *, preset="squat", bowl_arm="R", report_build=None, extra_info=None, timing=None):
+    """a, b: outputs of path_a / path_b (either may be None). Returns the answer for the app.
+    timing: deep.video timing records (one per uploaded video, deep-timing/2). When given, event timings the frames
+    can't support are withheld (events.apply_timing) and the records go to the app in info.timing; old callers
+    that pass nothing get the old answer."""
     names = None
     if report_build is None:
         from body3d.report import METRICS as names, build as report_build  # server image: the existing summary rules
@@ -239,9 +242,14 @@ def combine(a=None, b=None, *, preset="squat", bowl_arm="R", report_build=None, 
     sds = {"A": a["sd"] if a else None, "B": b["sd"] if b else None}
     S, rel = fuse.combine(ser, sds)
     hz = 1 / np.median(np.diff(ref["ts"]))
-    ev = events.all_events(ref["ts"], ref["X"], hz, preset)
+    ev = events.apply_timing(events.all_events(ref["ts"], ref["X"], hz, preset), timing, ref["ts"])
     info = {"frames": int(len(t)), "hz": round(float(hz), 1), "duration": round(float(t[-1] - t[0]), 2),
             "trackedFraction": min(r["quality"]["tracked"] for r in (a, b) if r),
             "paths": {p: r["quality"] for p, r in (("A", a), ("B", b)) if r}, **(extra_info or {})}
+    if timing:
+        views = timing if isinstance(timing, list) else [timing]
+        info["timing"] = {"version": views[0].get("version"), "views": views,
+                          "fineTiming": all((v.get("fineTiming") or {}).get("ok") for v in views),
+                          "truncated": any(v.get("truncated") for v in views)}
     return result.build(S, rel, preset=preset, bowl_arm=bowl_arm, paths=paths, info=info, events=ev,
                         report_build=report_build, names=names)

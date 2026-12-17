@@ -162,8 +162,8 @@ class SlowMotion(unittest.TestCase):
         self.assertAlmostEqual(flash_t(frames), 0.5, delta=1 / 480)
 
     def test_conflicting_metadata_withholds(self):
-        c = F.constant(30, 8, tags={"com.android.capture.fps": "240", "com.apple.quicktime.capture-fps": "120"})
-        _, rep = run(c, preset="sprint")
+        c = F.constant(30, 8, tags={"com.android.capture.fps": "240"})
+        _, rep = run(c, preset="sprint", capture_fps=120)  # the phone says 120, the file says 240: never pick one
         self.assertEqual(rep["mapping"]["certainty"], "conflict")
         self.assertEqual(rep["mapping"]["scale"], 1.0)
         self.assertFalse(rep["fineTiming"]["ok"])
@@ -181,7 +181,7 @@ class FrameCap(unittest.TestCase):
         self.assertEqual(rep["frameCap"], video.MAX_FRAMES)
         self.assertEqual(rep["processedFrames"], 1200)
         self.assertAlmostEqual(rep["window"]["processed"][1], 1199 / 240, places=6)
-        self.assertEqual(rep["window"]["selected"], [0.0, self.c.source_times()[-1]])
+        self.assertEqual(rep["window"]["selected"], [0.0, round(self.c.source_times()[-1], 6)])
 
     def test_caller_window_reaches_event(self):
         frames, rep = run(self.c, preset="sprint", start_s=6.0, end_s=8.0)

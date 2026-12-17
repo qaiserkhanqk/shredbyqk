@@ -147,3 +147,53 @@ def all_events(t, X, hz, preset):
     if preset == "sprint":
         ev["running"] = running(t, X, hz)
     return ev
+
+
+def _views(timing):
+    if not timing:
+        return []
+    return [v for v in (timing if isinstance(timing, list) else [timing]) if isinstance(v, dict)]
+
+
+def _spans_gap(a, b, views):
+    for v in views:
+        for g0, g1 in (v.get("gaps") or {}).get("intervals") or []:
+            if g0 < b and g1 > a:  # the event's interval contains a missing-frame gap
+                return True
+    return False
+
+
+def apply_timing(ev, timing, t):
+    """Withhold event timings the frames can't support (timing: deep.video timing record, or one per camera).
+    - running numbers need fine timing on every camera (real pictures a second, trustworthy clock);
+    - the jump needs a trustworthy clock and no missing frames between take-off and landing; it keeps its one-frame
+      size (frameMs) so the flight time is never shown finer than the frames allow;
+    - a rep cut off by the frame cap at the end of the analysed part is moved to clippedReps, not counted.
+    Without a timing record the events are returned unchanged (old behaviour)."""
+    views = _views(timing)
+    if not views:
+        return ev
+    ev = dict(ev)
+    fine_bad = [v["fineTiming"]["reason"] for v in views if not (v.get("fineTiming") or {}).get("ok", False)]
+    clock_bad = [v for v in views if (v.get("mapping") or {}).get("certainty") in ("conflict", "index-estimate")]
+    hz = min((v.get("verifiedHz") or 0) for v in views) or None
+    run = ev.get("running")
+    if run and run.get("available") and fine_bad:
+        ev["running"] = {"available": False, "withheld": True, "reason": fine_bad[0]}
+    j = ev.get("jump")
+    if j:
+        if clock_bad:
+            ev.pop("jump")
+            ev["jumpWithheld"] = {"reason": clock_bad[0]["mapping"].get("reason") or "The video's frame times couldn't be read reliably."}
+        elif _spans_gap(j["takeoff"], j["landing"], views):
+            ev.pop("jump")
+            ev["jumpWithheld"] = {"reason": "Frames are missing between take-off and landing, so the flight time is withheld."}
+        elif hz:
+            ev["jump"] = {**j, "frameMs": round(1000 / hz, 1)}
+    if any(v.get("truncated") for v in views) and ev.get("reps") and len(t):
+        last = float(t[-1])
+        keep = [r for r in ev["reps"] if r["end"] < last - 1e-6]
+        cut = [r for r in ev["reps"] if r["end"] >= last - 1e-6]
+        if cut:
+            ev["reps"], ev["clippedReps"] = keep, cut
+    return ev
