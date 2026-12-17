@@ -81,7 +81,7 @@ export function init(c) {
       const k = act.dataset.qkAct;
       if (k === 'workout') return ctx.startWorkout();
       if (k === 'calm') return ctx.startCalm();
-      if (k === 'walk') return ctx.tab('train');
+      if (k === 'walk') return ctx.walk ? ctx.walk() : ctx.tab('train'); // a usable walk entry, not the Training list
       if (k === 'setup') return ctx.openSetup();
       if (k === 'keep') return ctx.keepPlan?.();
     }

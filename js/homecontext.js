@@ -1,0 +1,74 @@
+// Home's ONE current context (owner's brief §4 "Attention, behaviour and the first fortnight", 17 Dec 2026). Pure: no
+// DOM, storage or clock reads (pass `now`); tests/homecontext.test.mjs checks it, js/app.js builds it once per Home
+// render, before anything is drawn.
+//
+// Before: renderToday drew the score card first and worked out today's step last, so the score card read the step left
+// over from the previous render (none on a fresh open, yesterday's after midnight). A fresh open on a rest day said
+// "No wins yet today. Your next step is below." and a recovery day could still push the walk goal
+// (tests/home-context.cjs reproduced both). Now one context holds the safety hold, active rehab, a session in
+// progress, readiness, stated goals, available minutes, the time zone and the actual plan, stamped with its day, and
+// every card on Home reads that. A step from another day is never used.
+
+const pad = n => String(n).padStart(2, '0');
+/** The calendar day of `now` in the member's time zone (falls back to the device's day). */
+export function dayIn(now, tz) {
+  if (tz) {
+    try {
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(now)).map(x => [x.type, x.value]));
+      if (p.year && p.month && p.day) return `${p.year}-${p.month}-${p.day}`;
+    } catch { /* unknown zone: device day */ }
+  }
+  const d = new Date(now); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Is a cached step still about today? A step without a day, or from another day, is stale. */
+export const fresh = (step, day) => !!step && !!day && step.day === day;
+
+/**
+ * x = { now, tz, step (js/today.js nextStep, after js/app.js's Training adjustments), hold (reason or null), rehab
+ *       ({ name } or null), inProgress (bool), readiness ('go'|'adjust'|'recover'|null), goals (string[]),
+ *       minutes (planned minutes today or null), plan ({ days, accepted }), trainedToday (bool) }
+ * Returns a frozen context. `step` carries its day; the flags below are what every Home card reads.
+ */
+export function homeContext(x = {}) {
+  const now = x.now ?? 0, day = dayIn(now, x.tz), s = x.step || null, kind = String(s?.kind || '');
+  const hold = !!x.hold || kind === 'hold';
+  const rest = kind === 'rest' || kind === 'restTrain';
+  // A recovery day: a hold, a check-in that says recover, or the step's own "Recovery day". Nothing on Home pushes a
+  // walk, a goal or extra training then; the facts still show.
+  const recovery = hold || rest || x.readiness === 'recover' || s?.eyebrow === 'Recovery day';
+  const restricted = hold || !!x.rehab;
+  const days = Array.isArray(x.plan?.days) ? x.plan.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6) : [];
+  const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
+  return Object.freeze({
+    day, tz: x.tz || null, kind,
+    step: s ? Object.freeze({ ...s, day }) : null,
+    hold, holdWhy: typeof x.hold === 'string' ? x.hold : null,
+    rehab: x.rehab ? { name: x.rehab.name || null } : null,
+    inProgress: !!x.inProgress, readiness: x.readiness ?? null,
+    goals: Object.freeze([...(x.goals || [])].filter(Boolean)),
+    minutes: Number.isFinite(+x.minutes) && +x.minutes > 0 ? Math.round(+x.minutes) : null,
+    plan: Object.freeze({ days: Object.freeze(days), accepted: !!x.plan?.accepted, trainingDay: days.includes(weekday) }),
+    trainedToday: !!x.trainedToday,
+    rest, recovery, restricted,
+  });
+}
+
+/** What the score card's wins and walk lines need, from the context (never from a leftover step). */
+export function walkMode(ctx) {
+  if (!ctx) return { rest: false, recovery: false, restricted: false };
+  return { rest: ctx.rest, recovery: ctx.recovery, restricted: ctx.restricted };
+}
+
+const fmt = n => Math.round(n).toLocaleString('en-GB');
+/**
+ * Home's step line. steps: today's count, or null when nothing has been read today (no sync is not zero steps).
+ * goal: the step target chosen at a check-in, or null. Returns '' when there is nothing true to say.
+ */
+export function stepLine(steps, goal) {
+  const g = Number.isFinite(+goal) && +goal > 0 ? Math.round(+goal) : null;
+  const n = steps == null || !Number.isFinite(+steps) ? null : Math.max(0, Math.round(+steps));
+  if (g == null) return n ? `${fmt(n)} steps today` : '';
+  if (n == null) return `Step target ${fmt(g)} · no steps read yet today`;
+  return n >= g ? `${fmt(n)} of ${fmt(g)} steps · target reached` : `${fmt(n)} of ${fmt(g)} steps today`;
+}
