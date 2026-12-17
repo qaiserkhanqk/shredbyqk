@@ -25,7 +25,7 @@ const DAY = 864e5;
     const read = () => p.evaluate(k => JSON.parse(localStorage.getItem(k) || '{}'), K);
     const setS = async src => { await p.evaluate(([k, s]) => { const S = JSON.parse(localStorage.getItem(k) || '{}'); new Function('S', s)(S); localStorage.setItem(k, JSON.stringify(S)); }, [K, src]); await p.goto('https://shred.local/'); await p.waitForTimeout(700); };
     const tap = async sel => { await p.$eval(sel, el => el.scrollIntoView({ block: 'center' })); await p.click(sel); await p.waitForTimeout(250); };
-    const mind = async () => { await p.click('.tabs [data-tab=health]').then(() => p.click('#health [data-hub=brain]')) /* 4 tabs since 16 Dec 2026 */; await p.waitForTimeout(400); };
+    const mind = async () => { await p.click('.tabs [data-tab=brain]'); await p.waitForTimeout(400); };
     const home = async () => { await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(400); };
 
     await p.goto('https://shred.local/'); await p.waitForTimeout(400);

@@ -117,12 +117,11 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       const todayTxt = await p.evaluate(() => { window.__shred.openOverview(); const t = document.querySelector('#rsheetBody')?.textContent || ''; document.querySelector('#rsheetBack').click(); return t; });
       check('fat loss: today\'s workout ends with 20 min easy cardio', /Easy Cardio · 20 min/.test(todayTxt), todayTxt.slice(0, 300));
       const tabs = await p.$$eval('.tabs button:not([hidden])', bs => bs.map(b => b.textContent.trim()));
-      check('four tabs (16 Dec 2026): Home, Training, Nutrition, Health', tabs.join() === 'Home,Training,Nutrition,Health', tabs.join());
-      // 17 Dec 2026: Longevity and Mind are inside Health (four tabs since 16 Dec 2026).
-      for (const [t, screen, hub] of [['train', 'train'], ['food', 'food'], ['health', 'longevity', 'longevity'], ['health', 'brain', 'brain'], ['today', 'today']]) {
+      // 17 Dec 2026: back to QK's five tabs (Home in the middle) after the four-tab change was undone.
+      check('five tabs: Training, Nutrition, Home, Longevity, Mind', tabs.join() === 'Training,Nutrition,Home,Longevity,Mind', tabs.join());
+      for (const [t, screen] of [['train', 'train'], ['food', 'food'], ['longevity', 'longevity'], ['brain', 'brain'], ['today', 'today']]) {
         await p.click(`.tabs [data-tab=${t}]`); await p.waitForTimeout(250);
-        if (hub) { await p.click(`#health [data-hub=${hub}]`); await p.waitForTimeout(250); }
-        check(`tab ${t}${hub ? ' → ' + hub : ''} opens ${screen}`, (await screenOn(p)) === screen);
+        check(`tab ${t} opens ${screen}`, (await screenOn(p)) === screen);
       }
       await p.click('#meBtn'); await p.waitForTimeout(250);
       check('the avatar opens Me (progress, profile, settings)', (await screenOn(p)) === 'progress');

@@ -19,7 +19,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.clock.install({ time: new Date('2026-12-15T14:00:00+04:00') });
   await p.goto('https://shred.local/'); await p.waitForTimeout(800);
   for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
-  const open = async () => { await p.click('.tabs [data-tab=health]').then(() => p.click('#health [data-hub=longevity]')) /* 4 tabs since 16 Dec 2026 */; await p.waitForTimeout(500); };
+  const open = async () => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(500); };
   await open();
   const order = await p.evaluate(() => ['#lgNext', '#lgChanged', '.lg-records'].map(s => { const e = document.querySelector(s); return e ? [...document.querySelectorAll('#lgBio *')].indexOf(e) : -1; }));
   check('order: Your next step, What changed, Your health records', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), JSON.stringify(order));

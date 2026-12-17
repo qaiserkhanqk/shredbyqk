@@ -95,17 +95,11 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
         check(`${w}×${h} Nutrition ${tag}: a Log food action is fully on the first screen`, !!log && log.bottom <= bar, JSON.stringify({ log, bar }));
         const fl = await fabClear(p, '#planNow [data-logfood]'); check(`${w}×${h} Nutrition ${tag}: the chat button does not cover Log food`, fl === true, fl);
         await c.close(); }
-      // Health: a member with two weeks of mood and sleep, and a new member.
-      { const { c, p } = await member(w, h, { history: true }); await go(p, 'health', `health-history-${w}`);
-        const bar = await barTop(p), rc = await rect(p, '#healthHub .hh-recent'), txt = rc ? await p.innerText('#healthHub .hh-recent') : '';
-        check(`${w}×${h} Health: recent changes on the first screen`, !!rc && rc.top < bar, JSON.stringify({ rc, bar }));
-        check(`${w}×${h} Health: mood and sleep against last week, mood labelled as check-ins`, /mood/i.test(txt) && /check-ins/i.test(txt) && /sleep/i.test(txt) && /7\.5 h/.test(txt), txt);
-        const order = await p.evaluate(() => { const a = document.querySelector('#healthHub .hh-recent'), l = document.querySelector('#healthHub .hh-list'); return !!a && !!l && !!(a.compareDocumentPosition(l) & 4); });
-        check(`${w}×${h} Health: recent changes come before the full list`, order);
-        await c.close(); }
-      { const { c, p } = await member(w, h, {}); await go(p, 'health');
-        check(`${w}×${h} Health new member: no recent changes block (no made-up trend)`, !(await rect(p, '#healthHub .hh-recent')));
-        check(`${w}×${h} Health new member: Mind and body rows still on the first screen`, !!(await rect(p, '#healthHub .hh-list')));
+      // 17 Dec 2026: the Health tab is gone again (QK's five tabs: Longevity and Mind are tabs), so its first-screen
+      // checks become the same checks on Longevity and Mind: each opens from its tab with its heading above the tab bar.
+      for (const t of ['longevity', 'brain']) { const { c, p } = await member(w, h, { history: true }); await go(p, t, `${t}-${w}`);
+        const bar = await barTop(p), hd = await rect(p, `#${t} h1`);
+        check(`${w}×${h} ${t === 'brain' ? 'Mind' : 'Longevity'}: opens from its own tab with its heading on the first screen`, (await p.evaluate(id => document.getElementById(id)?.classList.contains('on'), t)) && !!hd && hd.bottom <= bar, JSON.stringify({ hd, bar }));
         await c.close(); }
     }
   } catch (e) { check('run completed', false, e.message); }

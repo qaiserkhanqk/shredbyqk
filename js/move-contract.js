@@ -25,7 +25,7 @@ export const MOVEMENT_FLAGS = Object.freeze({
   setReview: false, //   the short "10 reps completed, I could check 8" line in the rest timer
   cueCoach: false, //    one-cue-at-a-time coaching with effectiveness tracking
   planLedger: false, //  versioned between-set plan proposals (Accept / Keep original / Edit / Undo)
-  anatomyViewer: false, // the anatomical 3D skeleton replay (BodyParts3D, js/skeleton3d.js)
+  anatomyViewer: true, // the anatomical 3D skeleton replay (BodyParts3D, js/skeleton3d.js); ON 17 Dec 2026 (QK: "turn on 3D anatomy")
   bodyTape: false, //     tape-measured limb lengths on the Biomechanics Scan (override the camera's proportions)
   rehabGuard: true, //   rehab comparison and progression guard (ON 15 Dec 2026, QK: rules signed off, physio reviewed)
   sportPriority: false, // Performance Lab Develop / Maintain / Monitor / Deprioritize

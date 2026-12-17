@@ -2755,3 +2755,6 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
   #train.screen { gap: 10px; }
   #train .tcal { gap: 4px; }
 }
+
+/* 17 Dec 2026: Longevity is a tab again, so its text links meet the 44 px tap size like the other tabs (ease-ui). */
+#longevity .linkbtn { min-height: 44px; display: inline-flex; align-items: center; }

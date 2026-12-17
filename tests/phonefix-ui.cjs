@@ -108,7 +108,7 @@ function fakeNative() {
 
     // 4. Longevity → Body composition opens body composition.
     await seed(S => { S.food = S.food || {}; S.food.weights = [{ at: Date.now() - 20 * 864e5, kg: 82 }, { at: Date.now() - 864e5, kg: 80.6 }]; S.scans = [{ at: Date.now() - 2 * 864e5, bf: 19.8, weight: 80.8, waistCm: 86 }]; });
-    await p.evaluate(() => (document.querySelector('.tabs [data-tab=health]').click(), document.querySelector('#health [data-hub=longevity]').click())); await p.waitForTimeout(700);
+    await p.evaluate(() => document.querySelector('.tabs [data-tab=longevity]').click()); await p.waitForTimeout(700);
     check('Longevity has the Body composition tile', await vis('#lgBio [data-bio=body]'));
     await p.click('#lgBio [data-bio=body]'); await p.waitForTimeout(700);
     const on = await p.evaluate(() => document.querySelector('.screen.on')?.id), bc = (await p.textContent('#bodycomp').catch(() => '')) || '';

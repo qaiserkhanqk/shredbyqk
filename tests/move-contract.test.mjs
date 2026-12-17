@@ -88,8 +88,9 @@ ok(c.unassessed === 2 && c.final === 10, '10 completed, 8 assessed → 2 unasses
 ok(M.setCounts({ completed: 10, assessed: 8, manual: 12 }).final === 12, 'a manual correction is the final count and is kept apart');
 // 15 Dec 2026, deliberate change: QK turned the rehab switches on for his Dubai physio demos (rules signed off, DPT
 // physiotherapist review done). Every other movement-brief switch still ships off.
-const ON = ['rehabGuard', 'rehabResults'];
-ok(Object.entries(M.MOVEMENT_FLAGS).every(([k, v]) => v === ON.includes(k)), 'rehab switches ship on; every other movement-brief switch ships off');
+// 17 Dec 2026: QK asked for the 3D anatomy viewer on ("turn on 3D anatomy"); it is replay only and never feeds a number.
+const ON = ['rehabGuard', 'rehabResults', 'anatomyViewer'];
+ok(Object.entries(M.MOVEMENT_FLAGS).every(([k, v]) => v === ON.includes(k)), 'rehab switches and the 3D anatomy viewer ship on; every other movement-brief switch ships off');
 
 // Per-device owner override (15 Dec 2026): defaults stay off, an override is read, unknown names are always off.
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };

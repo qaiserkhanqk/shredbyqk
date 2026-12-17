@@ -7,17 +7,20 @@
 
 /** Old tab ids and the hub each screen belongs to. Saved state, deep links and Back keep working through these. */
 export const HEALTH_SCREENS = ['health', 'brain', 'calm', 'quran', 'reader', 'help', 'longevity', 'bodycomp', 'family', 'fitage', 'vitals', 'skin', 'skincheck', 'skinroutine', 'hair', 'bloods', 'cycle'];
-export const TABS = ['today', 'train', 'food', 'health'];
+export const TABS = ['train', 'food', 'today', 'longevity', 'brain']; // QK's five tabs, Home in the middle (restored 17 Dec 2026)
 /** The bottom-bar tab a screen lights. Mind and Longevity screens light Health. */
 export function hubOf(id) {
   if (['train', 'hybrid', 'gait', 'rehab', 'lab', 'perflab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id)) return 'train';
-  if (HEALTH_SCREENS.includes(id)) return 'health';
+  // 17 Dec 2026: five tabs again (QK): Mind screens light Mind, Longevity screens (and cycle) light Longevity.
+  if (['brain', 'calm', 'quran', 'reader', 'help'].includes(id)) return 'brain';
+  if (HEALTH_SCREENS.includes(id)) return 'longevity';
   if (id === 'food') return 'food';
   return 'today';
 }
 /** A remembered or linked tab id from an older version: 'longevity' and 'brain' were tabs until 16 Dec 2026. */
 export function canonicalTab(id) {
   if (id === 'mind') return 'brain';
+  if (id === 'health') return 'longevity'; // the Health tab existed 16–17 Dec 2026; a remembered or linked 'health' opens Longevity
   if (id === 'me' || id === 'settings') return 'progress';
   return id;
 }
