@@ -17,7 +17,8 @@ globalThis.localStorage.setItem = () => { const e = new Error('The quota has bee
 ok('storage full: save reports failure instead of hiding it', store.save({ sessions: [{ at: 1 }, { at: 2 }] }) === false);
 ok('…and the last good copy is still there', store.load().sessions.length === 1);
 const app = read('js/app.js');
-ok('the app tells the person when a save fails (persist)', /if \(!store\.save\(S\) && !saveWarned\) \{ saveWarned = true; try \{ toast\(/.test(app));
+// 17 Dec 2026: persist now keeps the save result (const saved = store.save(S)) so sign-up can return it; same warning.
+ok('the app tells the person when a save fails (persist)', /const saved = store\.save\(S\);[\s\S]{0,200}if \(!saved && !saveWarned\) \{ saveWarned = true; try \{ toast\(/.test(app));
 ok('a restore that cannot be saved does not say "Restored"', /if \(!store\.save\(data\)\)/.test(app));
 // Offline shell: install is all or nothing (cache.addAll), so a missing asset keeps the previous version working.
 const sw = read('sw.js');
