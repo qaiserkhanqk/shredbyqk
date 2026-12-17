@@ -1,6 +1,8 @@
 // Body check: heart rate and HRV from a fingertip on the phone camera, and a 3-minute alertness test.
 // Everything stays on the phone. Maths lives in hr.js (unit tested); this file is the camera, timing and screens.
 import { col } from './theme.js';
+import { readProtoFlags } from './proto-flags.js';
+import { createBeatFinder, mountHeart } from './heartbeat.js';
 import { fingerOn, fingerCheck, placementScore, FINGER_SPOT, fingerSpot, torchSaturated, ppgHeartRate, ppgHrv, ppgBest, signalQuality, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, nextDelay, PVT } from './hr.js';
 
 const $ = s => document.querySelector(s);
@@ -91,7 +93,10 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     const placeBar = v => { qbar(v, v >= 0.7 ? 'good' : 'finding'); const h = $('#mPlace'); if (h) h.textContent = v >= 0.7 ? 'Right spot. Hold still.' : v >= 0.3 ? 'Nearly there: move your fingertip a little towards the flash.' : 'Slide your fingertip slowly over the lenses and the flash until this bar fills.'; };
     setProg(0); ov.hidden = false;
     // The placement guide shows until the fingertip is found, and again if it comes off; the ring shows while measuring.
-    const guide = on => { $('#mGuide').hidden = !on; $('#mRing').hidden = on; $('#mWave').hidden = on; };
+    // Beating-heart drawing (prototype, OFF unless the heartIllustration flag is on): one contraction per pulse beat the
+    // live beat finder confirms. It only draws; the saved numbers still come from js/hr.js. See js/heartbeat.js.
+    const heartOn = !!readProtoFlags().heartIllustration; let heart = null, finder = null, lastBeat = null;
+    const guide = on => { $('#mGuide').hidden = !on; $('#mRing').hidden = on; $('#mWave').hidden = on; const h = $('#mHeart'); if (h) h.hidden = on || !heart; if (on) { finder = null; lastBeat = null; } };
     const found = on => { const f = $('#mFound'); f.textContent = on ? 'Finger detected. Keep it there and stay still.' : 'Looking for your fingertip…'; f.className = 'm-found' + (on ? ' good' : ''); fingerChip(on); if (!on) qbar(0); };
     guide(true); found(false);
     // A short log of what the camera saw, kept on the phone so a failed reading can be looked at afterwards.
@@ -102,7 +107,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
       let all = []; try { all = JSON.parse(localStorage.getItem('pulseLogs') || '[]'); } catch {}
       localStorage.setItem('pulseLogs', JSON.stringify([...all, entry].slice(-5))); localStorage.setItem('pulseLog', JSON.stringify(entry));
     } catch {} };
-    const stopAll = () => { cancelAnimationFrame(raf); cancelAnimationFrame(waveRaf); clearTimeout(noSignal); stream?.getTracks().forEach(t => t.stop()); stopNative?.(); };
+    const stopAll = () => { heart?.stop(); heart = null; cancelAnimationFrame(raf); cancelAnimationFrame(waveRaf); clearTimeout(noSignal); stream?.getTracks().forEach(t => t.stop()); stopNative?.(); };
     const finish = r => {
       if (done) return; done = true; stopAll();
       keepLog(r === undefined ? 'cancelled' : r.ok ? 'ok' : r.reason);
@@ -162,6 +167,11 @@ export function measureCamera({ mode = 'hr', title } = {}) {
         if (t >= settle) {
           if (!samples.length) guide(false);
           samples.push({ t: now, r: rgb.r, g: rgb.g });
+          if (heartOn) {
+            heart ||= mountHeart($('#mHeart')); finder ||= createBeatFinder();
+            const b = finder.push(now, rgb.r > 245 ? rgb.g : rgb.r);
+            if (b != null) { heart.beat(lastBeat != null ? (b - lastBeat) * 1000 : 1000); lastBeat = b; }
+          }
           setProg((t - settle) / secs);
           waveRaf ||= requestAnimationFrame(() => { waveRaf = 0; if (!done) drawWave(g, wave, samples, rgb.r > 245 ? 'g' : 'r'); });
           if (pn - lastQ > 1000) { lastQ = pn; const q = signalQuality(samples, rgb.r > 245 ? 'g' : 'r'); $('#mQuality').textContent = q.tip; $('#mQuality').className = 'm-quality ' + q.level; qbar(q.score, q.level); $('#mStatus').textContent = ''; }

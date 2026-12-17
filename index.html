@@ -1365,6 +1365,8 @@
         </div>
         <div class="m-ring" id="mRing"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" style="stroke:var(--surface-2)" stroke-width="7"/><circle id="mArc" cx="50" cy="50" r="40" fill="none" stroke="url(#zoneStroke)" stroke-width="7" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="251" transform="rotate(-90 50 50)"/></svg><video id="mVideo" playsinline muted></video></div>
         <canvas id="mWave" width="300" height="70"></canvas>
+        <!-- Beating-heart drawing (prototype, flag heartIllustration, OFF by default): js/heartbeat.js. -->
+        <div class="hb-wrap" id="mHeart" hidden></div>
         <!-- Live state: is a finger on the camera, and how good is the signal (QK, 2026-12-09). -->
         <div class="m-live-state" aria-live="polite"><span class="m-finger-chip" id="mFinger">No finger on the camera</span>
           <div class="m-qbar" id="mQBar" role="img" aria-label="Signal quality"><span></span></div><span class="muted small">Signal quality</span></div>

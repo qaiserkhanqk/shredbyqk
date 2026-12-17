@@ -558,6 +558,10 @@ a.ghost { text-decoration: none; text-align: center; display: inline-flex; align
 .m-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .m-ring video { position: absolute; inset: 22%; width: 56%; height: 56%; object-fit: cover; border-radius: 50%; }
 #mWave { width: min(300px, 100%); height: 70px; }
+.hb-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.hb-wrap[hidden] { display: none; }
+.hb-wrap svg { width: 72px; height: 66px; overflow: visible; }
+.hb-label { margin: 0; max-width: 280px; font-size: .72rem; }
 /* Finger placement guide on the camera pulse screen: a finger slides over the camera block and flash, which glows red. */
 .m-guide { display: grid; justify-items: center; gap: 8px; max-width: 340px; }
 .m-guide svg { width: 130px; height: auto; }
