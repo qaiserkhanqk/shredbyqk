@@ -42,5 +42,11 @@ ok('support is always in the list', [base, hold, healthView({ cycleOn: true })].
   const same = rc({ moods: [0, 1, 2, 7, 8, 9].map(n => ({ day: day(n), mood: 3 })), sleep: [], today }) || [];
   ok('recent changes: no change is said plainly, not hidden', same.length === 1 && /about the same/i.test(same[0].title), same);
   ok('recent changes: no "better" or "worse" judgement words', !JSON.stringify(r).match(/better|worse|improv|declin/i), r);
+  // 17 Dec 2026 (QK: "move the recent changes panel into Mind"): the card is drawn into Mind's #mindRecent.
+  const el = { innerHTML: '', hidden: true };
+  HHM.renderRecent(el, { moods, sleep, today });
+  ok('Mind: Recent changes card shows when both weeks have 3+ days', !el.hidden && /Recent changes/.test(el.innerHTML) && /Mood/.test(el.innerHTML), el);
+  HHM.renderRecent(el, { moods: [], sleep: [], today });
+  ok('Mind: Recent changes card hides itself with no data', el.hidden && el.innerHTML === '', el);
 }
 console.log(fail ? `healthhub: ${fail} of ${pass + fail} FAILED` : `healthhub: all ${pass} pass`); process.exit(fail ? 1 : 0);
