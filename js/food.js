@@ -768,14 +768,15 @@ export function chatMakePlan(text) {
 const kShort = v => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v));
 function renderCal() {
   const box = $('#foodCal'); if (!box) return;
+  // 17 Dec 2026 (UX & retention brief P0 §2): the dates show before calorie targets exist too, so Nutrition always
+  // starts with the date. Without targets a day shows only what was logged; no planned calories are invented.
   const base = N.targets(ctx.S.profile);
-  if (!base) { box.innerHTML = ''; box.hidden = true; return; }
   box.hidden = false;
   const inc = F().incomplete || {}, cells = [];
   calBack = Math.max(calBack, viewDays + 3); // a day picked months back sits in the strip too
   for (let n = calBack; n >= -CAL_AHEAD; n--) {
     const at = Date.now() - n * DAYMS, dt = new Date(at), t = dayT(n), k = dayKeyOf(at);
-    const ev = (t?.day?.events || []).find(h => h.role === 'event'), moved = t && Math.abs(t.kcal - base.kcal) >= 50;
+    const ev = (t?.day?.events || []).find(h => h.role === 'event'), moved = !!(t && base && Math.abs(t.kcal - base.kcal) >= 50);
     let kc = '', st = '', say = '';
     if (n >= 0) {
       const d = N.dayTotals(F().log, at);

@@ -1479,6 +1479,7 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .plan-heard { padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px dashed var(--line); }
 .chat-fab { transition: transform .22s ease, opacity .22s ease; }
 .chat-fab.away { transform: translateY(140px); opacity: 0; pointer-events: none; }
+.chat-fab.tuck { transform: translateY(140px); opacity: 0; pointer-events: none; } /* main action underneath (js/chatui.js) */
 .planned { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .planned-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px; border: 1px dashed var(--line); border-radius: var(--r-md); }
 .planned-row > div:first-child { min-width: 0; }
@@ -2739,3 +2740,15 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 /* Urdu: Nastaliq labels need their own line height and room above the value; two bars per row. */
 .ur .macro-line { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr)); }
 .ur .vt-row { row-gap: .3rem; }
+
+/* Training's first screen on short phones (UX & retention brief P0 §2, 17 Dec 2026): date, week, the day, then today's
+   workout with its Start button above the tab bar at 375 × 667. The section gap alone separates the blocks (the extra
+   12 px margins doubled it), and the calendar key is read from each day's own label (aria-label) instead of a
+   visible key line. Taller screens keep the key. */
+@media (max-height: 740px) {
+  #train .tcal, #train .train-figs { margin-bottom: 0; }
+  #train .tcal-key { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #train #nextCard { padding-top: 14px; padding-bottom: 14px; }
+  #train.screen { gap: 10px; }
+  #train .tcal { gap: 4px; }
+}

@@ -59,6 +59,31 @@ export function initChat(x) {
       if (Math.abs(y - lastY) < 8) return;
       fab.classList.toggle('away', y > lastY && y > 80 && !atEnd); lastY = y;
     }, { passive: true });
+    // The main action of the screen on view is never under the button (UX & retention brief P0 §2, 17 Dec 2026): on a
+    // 375 × 667 phone Training's Start and Nutrition's Log food sit exactly where the button floats. While one is under
+    // it, the button steps aside ('tuck', the same slide as 'away'); it comes back as soon as the action moves.
+    // Checked on scroll, layout changes, taps and the end of a screen's slide-in only: no timers.
+    // Training and Nutrition only. Home keeps the button where it is: chat with Muhammad is one of Home's own actions
+    // (tests/food.e2e.cjs opens it from Home), so Home's overlap is a separate decision, not made here.
+    const MAIN = '#nextBtn, #planNow [data-logfood], #foodToday button.cta';
+    const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    let queued = false;
+    const steer = () => {
+      queued = false;
+      // Where the button rests, not where it is now: offsetLeft/Top ignore the slide-away transform, so stepping aside
+      // never makes it look clear and bring it straight back (that flip-flopped on every check).
+      const box = { left: fab.offsetLeft, top: fab.offsetTop, right: fab.offsetLeft + fab.offsetWidth, bottom: fab.offsetTop + fab.offsetHeight }, on = document.querySelector('.screen.on');
+      const hit = !!on && [...on.querySelectorAll(MAIN)].some(e => e.getClientRects().length && overlaps(box, e.getBoundingClientRect()));
+      fab.classList.toggle('tuck', hit);
+    };
+    const later = () => { if (!queued) { queued = true; requestAnimationFrame(steer); } };
+    addEventListener('scroll', later, { passive: true });
+    addEventListener('resize', later, { passive: true });
+    document.addEventListener('click', later, true);
+    document.addEventListener('animationend', later, true); // a screen slides in (.screen 'rise'): check where it settled
+    // The body and each screen: a card drawn after the slide-in moves the main button without changing the page height.
+    if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(later); ro.observe(document.body); document.querySelectorAll('.screen, .screen > .card').forEach(e => ro.observe(e)); }
+    later();
   }
   // Pull the chat down to close it (from the grab bar or the header).
   const sheet = $('#chatSheet .chat-sheet');

@@ -31,6 +31,15 @@ cut from `claude/integrate` at `6dc7480`. Not merged into `claude/integrate`. Re
    calories, notes and coach lines can never be on a shared card. The full report is a separate private PDF.
 8. **Retention measurement** (commit after 7a15ee0). `js/usage.js` v2 and new `js/cohort.js`; definitions and pilot
    plan in `docs/ux-retention/measurement.md`. No real results exist; nothing is uploaded.
+9. **Training, Nutrition and Health first screens** (commit after 80ea038). `tests/first-screens.cjs` (10 failures at
+   the last commit, plus 3 chat-button overlaps found from the screenshots; all pass after), at 375 × 667 and 390 × 844:
+   - Training: Start (and the rest-day button) now sit above the tab bar; the rest-day text is one short line.
+   - Nutrition: the date strip shows before calorie targets are set.
+   - Health: a "Recent changes" card (mood from check-ins and sleep, this week against last, needs 3+ days in each
+     week; `healthhub.recentChanges`).
+   - On Training and Nutrition, the floating chat button steps aside while the main button is under it (not Home:
+     check Home's main button against the chat button at 400 × 860 as a follow-up).
+   Owner decisions O9 and O10. Before/after pictures: `docs/ux-retention/shots/first-screens/`.
 
 ## Test status (honest)
 
@@ -52,7 +61,7 @@ cut from `claude/integrate` at `6dc7480`. Not merged into `claude/integrate`. Re
 ## Left to do, in brief order
 
 1. Look at the failures that predate this work (e2e, lifestage in Karachi) and screens-flow.
-2. P0 §2 rest: Training, Nutrition and Health first screenful; saved / pending sync / retry / offline / undo states.
+2. P0 §2 rest: saved / pending sync / retry / offline / undo states after completing something. (First screens done.)
 3. Competition rest: server side of consent (private/anonymous/named) and Global competition independent of
    `coach_id`, with migrations + rollback steps (never run on live Supabase); award per place, concurrency safe.
 4. Onboarding rest: first seven days preview with Start today / Edit / Save weekly plan / Decide later; "What usually
