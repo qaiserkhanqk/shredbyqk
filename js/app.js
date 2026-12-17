@@ -239,6 +239,9 @@ import { setReview } from './set-coach.js';
 import * as TM from './trainmode.js'; // the one programme Training shows (QK 2026-12-11)
 import { wireDeepKeySetting } from './deep-config.js';
 import { initBarrier, renderBarrier } from './barrier-ui.js'; // "What got in the way?" after missed sessions (launch brief §09)
+import * as OPP from './opportunity.js';
+import * as BRK from './barrier.js';
+import { initChanged, openChanged } from './changed-ui.js'; // "Something changed?" on the Today card (17 Dec 2026) // plan revisions + dated one-off changes; confirmed misses only (QK master prompt rev 3, 17 Dec 2026)
 import { initMindView } from './mindview.js'; // Mind: Mental Health / Brain Optimisation, last choice remembered on this phone (launch brief §06)
 import * as HH from './healthhub.js'; // Health tab: Mind and Longevity in one place (UX & retention master brief, 16 Dec 2026)
 import { initHelp, renderHelp, renderMindHelp } from './helpnow-ui.js'; // Help now + "What would help right now?" (offline, QK brief 12 Dec) // Settings → Deep analysis key (hidden unless switched on)
@@ -272,6 +275,7 @@ let persistAsked = false, wiping = false, trainSyncT = 0;
 const persist = () => {
   if (wiping) return; // "Delete all my data" is running: nothing may be written back
   delete S.privateVisit; // the handoff's draft note (v241): the ferritin flow is js/connections.js
+  try { if (S.plan?.days) OPP.trackPlan(S); } catch (e) { console.warn('plan rev', e); } // every writer of plan.days/minutes gets a revision (17 Dec 2026)
   store.save(S);
   clearTimeout(trainSyncT); trainSyncT = setTimeout(() => syncTrainReminders(), 400); // plan, time or a session may have changed
   queueFoodSync(); // meals to Apple Health, when the person turned that on (js/healthsync.js); nothing otherwise
@@ -382,7 +386,11 @@ let toastTimer;
 const NO_WEBGL = 'This browser can\'t run the pose analysis: it needs graphics acceleration (WebGL). Turn on hardware acceleration in your browser settings, or try another browser.';
 const noWebGL = e => e?.message === 'webgl_unavailable';
 try { initMindView(); } catch (e) { console.warn('mind view', e); }
-initBarrier({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), refresh: () => { try { renderToday(); } catch (e) { console.warn('refresh', e); } } });
+initBarrier({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), refresh: () => { try { renderToday(); } catch (e) { console.warn('refresh', e); } }, todayChange: () => { const d = S.program && programDay(); if (d?.day) openTodayChange(d); else tab('train'); } });
+initChanged({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), refresh: () => { rawMemo.key = null; try { renderToday(); } catch (e) { console.warn('refresh', e); } },
+  todayChange: () => { const d = S.program && programDay(); if (d?.day) openTodayChange(d); else { tab('train'); setTimeout(() => $('#planTime')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); } },
+  stop: () => { if (S.wl) endWorkout(); else toast('Nothing is running. Rest is always fine.'); },
+  forward: () => { tab('train'); setTimeout(() => { try { renderBarrier(); $('#barrierCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {} }, 60); } });
 initHelp({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), brain: () => brainMod(), syncNow: () => syncNow() });
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2600); }
 
@@ -536,7 +544,10 @@ $('#faithCard')?.addEventListener('change', async e => {
   toast(F.notify ? 'Done. When you open the app in the morning, today\'s name will pop up.' : 'Notifications are off on this phone.');
   checkFaithNotify();
 });
-function syncFaithSetting() { const c = $('#faithShow'); if (c) c.checked = S.faith?.hide !== true; const a = $('#askNone'); if (a) a.checked = !!S.prefs?.askNone; }
+function syncFaithSetting() { const c = $('#faithShow'); if (c) c.checked = S.faith?.hide !== true; const a = $('#askNone'); if (a) a.checked = !!S.prefs?.askNone; syncChoiceMode(); }
+// "Give me your recommendation" (default) or "Show me alternatives too" (17 Dec 2026): how much "Something changed?" shows, never safety.
+function syncChoiceMode() { const m = S.profile?.choiceMode === 'alternatives' ? 'alternatives' : 'recommend'; document.querySelectorAll('[data-choicemode]').forEach(b => { const on = b.dataset.choicemode === m; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); }
+$('#choiceModeSetting')?.addEventListener('click', e => { const b = e.target.closest('[data-choicemode]'); if (!b) return; S.profile.choiceMode = b.dataset.choicemode; persist(); syncChoiceMode(); toast(b.dataset.choicemode === 'alternatives' ? 'You\'ll see other options straight away.' : 'You\'ll see one recommendation, with other options a tap away.'); });
 wireDeepKeySetting();
 $('#faithShow')?.addEventListener('change', e => { (S.faith ||= {}).hide = !e.target.checked; persist(); renderFaithCard(); });
 // The zero option for optional questions (js/askbudget.js): Home questions and "Did you train?" stop until turned back on.
@@ -3109,7 +3120,7 @@ function nextInFlow(first, finish) {
     const b = workoutBurn();
     const doneIds = [...new Set(S.sessions.filter(s => !s.demo && dayKey(s.at) === dayKey(Date.now()) && s.type !== 'W').map(s => s.ex))];
     const mus = MF.mainMuscles(doneIds, LIB), joints = doneIds.filter(id => LIB[id] && (LIB[id].kind || 'gym') === 'gym' && !CARDIO.isCardio(id, LIB[id])).map(id => ({ id, name: LIB[id].name }));
-    if (showDone({ burn: b.now, rate: { stretch: `${classes.minutes(st)} min`, onRate: r => saveFeel(r, true), onNote: saveWorkoutNote, onStretch: () => startClass(st), muscles: mus, onMuscle: saveMuscleFeel, joints, onJoint: saveJointFlag, restAsk: restAskDue() ? answerRestAsk : null } })) { b.later(); return; }
+    if (showDone({ burn: b.now, rate: { stretch: `${classes.minutes(st)} min`, onRate: r => saveFeel(r, true), onDislike: () => { OPP.recordFelt(S, dayKey(Date.now()), 'disliked'); persist(); }, onNote: saveWorkoutNote, onStretch: () => startClass(st), muscles: mus, onMuscle: saveMuscleFeel, joints, onJoint: saveJointFlag, restAsk: restAskDue() ? answerRestAsk : null } })) { b.later(); return; }
     say('Workout done. Every set is logged and your next session is already planned. Cool-down stretch? Six minutes.', { id: 'flow_done', priority: 'high' });
     toast('Workout done ✓ Next session is planned.');
     cooldownOffer(trained);
@@ -3238,27 +3249,35 @@ function setDays(n, how, extra = {}) {
 function autoDays() {
   const P = S.program, def = P && programById(P.id); if (!def || !freq.canAdapt(def)) return;
   const cur = P.days || def.days, j = freq.judgeDays(P.log, { current: cur, since: P.daysSince || P.start, hold: P.daysHold || 0 });
-  if (!j) return;
-  setDays(j.days, 'auto', { daysNote: { from: cur, to: j.days, counts: j.counts, dir: j.dir, at: Date.now(), seen: false, planDays: [...(S.plan?.days || [])] } });
-  say(daysLine(S.program.daysNote, true), { id: 'days_' + j.days, priority: 'high' });
+  if (!j || (P.daysNote && !P.daysNote.seen && P.daysNote.pending)) return;
+  // 17 Dec 2026 (QK master prompt rev 3, §4 and section B): a weekly change is a proposal with a before and after,
+  // applied only on "Sounds good", bound to the plan revision it was made against. It never changes the week by itself.
+  P.daysNote = { from: cur, to: j.days, counts: j.counts, dir: j.dir, at: Date.now(), seen: false, pending: true, baseSig: OPP.planSig(S), account: BRK.accountOf(S) };
+  persist(); say(daysLine(P.daysNote, true), { id: 'days_' + j.days, priority: 'high' });
   renderPrograms();
 }
 const daysLine = (n, spoken) => n.dir === 'down'
-  ? `${spoken ? 'I' : 'QK'} moved you to ${n.to} days a week. You trained ${n.counts.join(', ')} days the last ${n.counts.length} weeks. Same weekly sets for every muscle, packed into ${n.to} sessions.`
-  : `${spoken ? 'I' : 'QK'} moved you up to ${n.to} days a week. You trained ${n.counts.join(', ')} days the last ${n.counts.length} weeks. Same weekly sets, shorter sessions.`;
+  ? `${spoken ? 'I' : 'QK'} suggest${spoken ? '' : 's'} ${n.to} days a week instead of ${n.from}. You trained ${n.counts.join(', ')} days the last ${n.counts.length} weeks. Same weekly sets for every muscle, packed into ${n.to} sessions. Nothing changes unless you say so.`
+  : `${spoken ? 'I' : 'QK'} suggest${spoken ? '' : 's'} going up to ${n.to} days a week. You trained ${n.counts.join(', ')} days the last ${n.counts.length} weeks. Same weekly sets, shorter sessions. Nothing changes unless you say so.`;
 function renderDaysNews() {
   const n = S.program?.daysNote, show = n && !n.seen;
   for (const box of [$('#daysNews'), $('#heroDaysNews')]) {
     if (!box) continue;
     box.hidden = !show; if (!show) continue;
-    box.innerHTML = `<b>Now ${n.to} days a week</b><p class="muted small">${esc(daysLine(n))}</p><div class="btn-row"><button class="ghost" type="button" data-daysundo>Keep ${n.from} days</button><button class="cta" type="button" data-daysok>Sounds good</button></div>`;
+    box.innerHTML = `<b>${n.pending ? `Try ${n.to} days a week?` : `Now ${n.to} days a week`}</b><p class="small" style="margin:0">Now: ${n.from} days · After: ${n.to} days</p><p class="muted small">${esc(daysLine(n))}</p><div class="btn-row"><button class="ghost" type="button" data-daysundo>Keep ${n.from} days</button><button class="cta" type="button" data-daysok>Sounds good</button></div>`;
   }
 }
 document.addEventListener('click', e => {
   const ok = e.target.closest('[data-daysok]'), undo = e.target.closest('[data-daysundo]'), n = S.program?.daysNote;
   if (!n || !(ok || undo)) return;
   n.seen = true;
-  if (undo) { setDays(n.from, 'undo', { daysHold: Date.now() + 28 * 864e5 }); if (n.planDays?.length) S.plan.days = n.planDays; persist(); toast(`Kept ${n.from} days a week. QK won't change it for 4 weeks.`); }
+  if (n.pending) { // a suggestion: "Sounds good" applies it once, if the plan and account are what it was made for
+    n.pending = false;
+    if (ok && n.baseSig === OPP.planSig(S) && (!n.account || n.account === BRK.accountOf(S))) { setDays(n.to, 'auto', { daysNote: { ...n } }); toast(`Done. ${n.to} days a week from now on.`); }
+    else if (ok) toast('Your plan changed since this suggestion, so nothing was changed.');
+    else { S.program.daysHold = Date.now() + 28 * 864e5; toast(`Kept ${n.from} days a week. QK won't suggest it again for 4 weeks.`); }
+  }
+  else if (undo) { setDays(n.from, 'undo', { daysHold: Date.now() + 28 * 864e5 }); if (n.planDays?.length && OPP.planSig(S) === n.sigAfter) S.plan.days = n.planDays; persist(); toast(`Kept ${n.from} days a week. QK won't change it for 4 weeks.`); }
   persist(); renderToday(); renderPrograms();
 });
 function rollMonth() {
@@ -5892,12 +5911,16 @@ function renderTodayCard() {
 }
 // "Change today's session": the person's own choice (never an unsolicited prompt). Preview before Apply; Undo after.
 const todaySessionId = d => `${todayKey()}:${S.program?.id || 'plan'}:${d?.index ?? 0}`;
+// 17 Dec 2026 (QK master prompt rev 3, "one decision at the point of need"): the same quiet link now reads "Something
+// changed?" and opens js/changed-ui.js (time, kit, unwell or pain, just today or going forward; Stop and Help always
+// there). "Change today's session" is one of its "Other options". A today-only change shows Undo here.
 function drawTcChange(startShown) {
   const b = $('#tcChange'); if (!b) return;
   const d = S.program && programDay(), id = d && todaySessionId(d), ch = id && S.planChange?.changes?.[id];
-  b.hidden = !(startShown && d?.day && !d.doneToday) && !ch;
-  b.textContent = ch ? 'Today was changed · Undo' : 'Change today\'s session';
-  b.onclick = () => ch ? undoTodayChange(id) : openTodayChange(d);
+  const ex = S.barrier?.today?.key === dayKey(Date.now()) && OPP.exceptionOn(S, dayKey(Date.now()));
+  b.hidden = !(startShown && (!d || (d.day && !d.doneToday))) && !ch && !ex;
+  b.textContent = ch || ex ? 'Today was changed · Undo' : 'Something changed?';
+  b.onclick = () => ch ? undoTodayChange(id) : ex ? (BRK.undoToday(S), persist(), renderToday(), toast('Back to your usual session.')) : openChanged();
 }
 function todaySession(d) {
   const items = (dayItemsRaw() || []).map(it => ({ id: it[0], sets: +it[1] || 1, main: (prog.liftClass(LIB[it[0]]) || '').startsWith('big'), optional: /finisher|burnout/i.test(LIB[it[0]]?.name || '') }));
@@ -5905,10 +5928,13 @@ function todaySession(d) {
   return { id: todaySessionId(d), date: todayKey(), kind: 'gym', minutes, items };
 }
 let pcOpen = null;
+// The offer is bound to the account that opened it and to the plan as it was (programme position + weekly plan revision,
+// js/opportunity.js), not the fixed owner 'me' (17 Dec 2026, brief §4): another account or any plan edit makes it stale.
+const pcRev = () => `${(S.program?.block || 0) * 1000 + (S.program?.log || []).length}.${OPP.planRev(S)}`;
 function openTodayChange(d) {
   const sess = todaySession(d), free = [1, 2, 3].map(i => dayKey(Date.now() + i * 864e5)).filter(k => !(S.plan?.days || []).includes(new Date(k + 'T12:00:00').getDay()));
-  pcOpen = PC.propose({ session: sess, planRev: S.program?.block * 1000 + (S.program?.log || []).length, signals: [{ level: 'choice', source: 'person' }], freeDates: free, now: Date.now() });
-  if (!pcOpen) return;
+  pcOpen = PC.propose({ session: sess, planRev: pcRev(), signals: [{ level: 'choice', source: 'person' }], freeDates: free, now: Date.now() });
+  if (!pcOpen) return; pcOpen.account = BRK.accountOf(S);
   const a = pcOpen.after.adjust, names = it => esc(LIB[it.id]?.name || it.id);
   const diff = a ? `<p class="small" style="margin:0"><b>Now:</b> about ${sess.minutes} min · ${sess.items.length} exercises</p><p class="small" style="margin:0"><b>Shorter:</b> about ${a.minutes} min · ${a.items.map(it => `${names(it)} ${it.sets}×`).join(', ')}</p>` : '';
   const LBL = { keep: 'Keep it as planned', adjust: 'Shorter session', move: `Move to ${pcOpen.after.move ? new Date(pcOpen.after.move + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long' }) : ''}`, rest: 'Rest today' };
@@ -5917,7 +5943,7 @@ function openTodayChange(d) {
   $('#rsheetBody').onclick = e => {
     const b = e.target.closest('[data-pc]'); if (!b || !pcOpen) return;
     const live = !!(S.live || S.session?.live);
-    const r = PC.apply(S.planChange || {}, pcOpen, b.dataset.pc, { planRev: S.program?.block * 1000 + (S.program?.log || []).length, owner: 'me', proposalOwner: 'me', now: Date.now(), started: live });
+    const r = PC.apply(S.planChange || {}, pcOpen, b.dataset.pc, { planRev: pcRev(), owner: BRK.accountOf(S), proposalOwner: pcOpen.account, now: Date.now(), started: live });
     if (!r.ok) { toast(r.reason === 'started' ? 'A workout is in progress; it was not changed.' : 'This offer is out of date. Open it again.'); closeSheet(); return; }
     S.planChange = r.state; if (r.change?.choice === 'move') S.planChange.moved = { from: todayKey(), to: r.change.after.date };
     rawMemo.key = null; persist(); closeSheet(); renderToday(); pcOpen = null;
@@ -7199,6 +7225,7 @@ function saveJointFlag(ex, area) {
 const jointStreaks = ({ beforeToday = false } = {}) => JF.streaks(S.jointFlags, (S.sessions || []).filter(s => !s.demo && (!beforeToday || dayKey(s.at) !== dayKey(Date.now()))).map(s => s.at));
 function saveFeel(rating, quiet = false) {
   S.feels = WL.rateWorkout(S.feels ||= [], rating, { workoutId: S.wl?.identity?.workoutId || null });
+  if (S.opps?.felt?.[dayKey(Date.now())]?.felt !== 'disliked') OPP.recordFelt(S, dayKey(Date.now()), rating); // how it felt, kept apart from what was done
   persist(); if (quiet) return;
   const f = memory.sessionFeel(S.feels);
   toast(f ? f.note : 'Got it. The app remembers how each workout felt.');

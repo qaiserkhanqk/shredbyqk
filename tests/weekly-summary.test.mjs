@@ -48,7 +48,8 @@ check('no sets, no goal: "No training logged."', line(empty, 'training')?.text =
 check('no food at all: "No food logged this week."', line(empty, 'food')?.text === 'No food logged this week.');
 check('no weigh-ins: says so', line(empty, 'weight')?.text === 'No weight trend yet (not enough weigh-ins).');
 check('no sleep: "No sleep logged."', line(empty, 'sleep')?.text === 'No sleep logged.');
-check('never opened: red line', line(empty, 'seen')?.level === 'bad');
+// 17 Dec 2026 (QK master prompt rev 3, section C): deliberate change. Was a red "Has not opened the app yet." line.
+check('never opened: a plain, neutral line (not red)', line(empty, 'seen')?.level === 'info' && line(empty, 'seen')?.text === 'Nothing recorded yet.');
 
 // Optional fields from other features are read when present.
 const opt = weeklySummary({ id: 'c', name: 'Omar', weeklyGoal: 3, sets: [...legDay(1), { at: at(2), ex: 'squat', name: 'Back Squat', pain: true, joint: 'knee' }], lastSeen: now,
@@ -95,7 +96,9 @@ check('no baseline synced → no line', !sl(null) && !sl(undefined));
 
 // Ranking: needs attention first.
 const ranked = rankSummaries([s, empty, opt, weeklySummary({ id: 'd', name: 'Ace', weeklyGoal: 1, sets: legDay(0), food: [{ at: dayKey(now), kcal: 2000, protein: 150 }], target: { protein: 140, kcal: 2000 }, weightPerWeek: 0, signals: { sleepH: 8 }, lastSeen: now }, { now })]);
-check('rank: never-opened client first, best week last', ranked[0].id === 'b' && ranked[ranked.length - 1].id === 'd', ranked.map(r => `${r.id}:${r.score}`).join(' '));
+// 17 Dec 2026 (section C): deliberate change. "Never opened" is no longer a red line, so it no longer jumps the queue on
+// its own; ranking still puts the most to look at first and the best week last.
+check('rank: most to look at first, best week last', ranked.every((r, i) => !i || ranked[i - 1].score >= r.score) && ranked[ranked.length - 1].id === 'd', ranked.map(r => `${r.id}:${r.score}`).join(' '));
 check('same input → same output (deterministic)', JSON.stringify(weeklySummary({ id: 'a', sets, food, lastSeen: now }, { now })) === JSON.stringify(weeklySummary({ id: 'a', sets, food, lastSeen: now }, { now })));
 const banned = /accurate|validated|approved|unlock|elevate|revolutionis|game-changer|guarantee/i;
 check('no banned or promise words in any line', ![s, empty, opt, weeklySummary({ sleep: bl, lastSeen: now }, { now })].some(x => x.lines.some(l => banned.test(l.text))));

@@ -32,7 +32,8 @@ const dk = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.g
   // Seven simultaneous requests plus eight routine lines: every request shown, first, oldest first; routine capped.
   const cards = [];
   for (let i = 0; i < 7; i++) { const s = {}; askSupport(s, NOW - (i + 1) * 60e3); cards.push({ id: 'r' + i, name: 'Req ' + i, status: 'on track', care: careSummary(s, NOW) }); }
-  for (let i = 0; i < 8; i++) cards.push({ id: 'q' + i, name: 'Quiet ' + i, status: 'inactive', daysAway: 4 + i, care: null });
+  // 17 Dec 2026 (QK master prompt rev 3, section C): "inactive" no longer exists; the routine lines are confirmed skips.
+  for (let i = 0; i < 8; i++) cards.push({ id: 'q' + i, name: 'Quiet ' + i, status: 'missed', daysAway: 1, care: { missed: 2 + i } });
   const ny = needsYou(cards);
   ok('C1 seven simultaneous requests: all seven shown, ahead of routine lines', ny.filter(x => x.support).length === 7 && ny.slice(0, 7).every(x => x.support), ny.map(x => x.id));
   ok('C1 oldest request first', ny[0].id === 'r6', ny[0]);

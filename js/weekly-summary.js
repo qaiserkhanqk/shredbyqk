@@ -196,10 +196,11 @@ export function weeklySummary(x = {}, { now = Date.now() } = {}) {
   const pats = (x.patterns || []).filter(pt => pt && (pt.line || pt.label)).slice(0, 4);
   if (pats.length) add('patterns', 'info', `${plural(pats.length, 'food pattern')} found in their logs.`, pats.map(pt => [String(pt.label || pt.tag || 'Pattern').slice(0, 40), String(pt.line || '').slice(0, 160) + (pt.outcome ? ` (${pt.outcome})` : '')]));
 
-  // 9. Gone quiet.
+  // 9. No recent data. 17 Dec 2026 (QK master prompt rev 3, section C): a gap in data is not a gap in training (late
+  // watch sync, travel, a phone left at home, a rest week), so it is said plainly and never marked red.
   const last = x.lastSeen == null ? null : ms(x.lastSeen);
-  if (last == null) add('seen', 'bad', 'Has not opened the app yet.', [['Last opened', 'never']]);
-  else { const away = Math.floor((now - last) / D); if (away >= 3) add('seen', 'bad', `Hasn't opened the app in ${away} days.`, [['Last opened', dayKey(last)]]); }
+  if (last == null) add('seen', 'info', 'Nothing recorded yet.', [['Last opened', 'never']]);
+  else { const away = Math.floor((now - last) / D); if (away >= 3) add('seen', 'info', `Nothing synced for ${away} days. Could be the phone, travel or a break.`, [['Last opened', dayKey(last)]]); }
 
   const score = lines.reduce((a, l) => a + LEVEL_WEIGHT[l.level], 0) + ((ci?.reasons || []).includes('sick') ? 1 : 0);
   const order = { bad: 0, warn: 1, info: 2, good: 3 };

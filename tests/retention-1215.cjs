@@ -27,27 +27,38 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(600);
   check('busy day: "Short on time?" is a single tap away on today\'s plan', await p.evaluate(() => !!document.querySelector('#planTime [data-cap="30"]')));
   check('no question for a new account', !(await vis('#barrierCard')));
-  // Repeated friction: plan on Mon/Wed/Fri made 30 days ago, nothing logged.
-  await p.evaluate(() => { const k = 'shred_qk_v1', S = JSON.parse(localStorage.getItem(k)); S.plan = { ...(S.plan || {}), days: [1, 3, 5], setAt: Date.now() - 30 * 864e5 }; S.profile.startedAt = Date.now() - 30 * 864e5; if (S.program) S.program.start = Date.now() - 30 * 864e5; S.sessions = []; delete S.barrier; localStorage.setItem(k, JSON.stringify(S)); });
+  // 17 Dec 2026 (QK master prompt rev 3, §4 and section B): deliberate change. Silence is not a miss: with nothing
+  // logged the question must NOT show. It shows only after confirmed skips ("Skipping today", S.oppLog 'missed').
+  // "Too tired" offers a today-only change first; a weekly change is a separate before/after preview, and the day
+  // dropped is the one that keeps the others spaced (Wednesday from Mon/Wed/Fri), not simply the last one.
+  const seed = skips => p.evaluate(sk => { const k = 'shred_qk_v1', S = JSON.parse(localStorage.getItem(k)); S.plan = { ...(S.plan || {}), days: [1, 3, 5], minutes: 60, setAt: Date.now() - 30 * 864e5 }; S.profile.startedAt = Date.now() - 30 * 864e5; if (S.program) S.program.start = Date.now() - 30 * 864e5; S.sessions = []; delete S.barrier; delete S.opps;
+    const keys = []; for (let i = 1; i <= 14; i++) { const d = new Date(Date.now() - i * 864e5); if ([1, 3, 5].includes(d.getDay())) keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`); }
+    S.oppLog = sk ? keys.map(day => ({ day, id: 'plan', status: 'missed', at: Date.now() - 864e5 })) : []; localStorage.setItem(k, JSON.stringify(S)); }, skips);
+  await seed(false);
+  await p.reload(); await p.waitForTimeout(900); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(600);
+  check('silence: two weeks with nothing logged → no question (unknown is not missed)', !(await vis('#barrierCard')));
+  await seed(true);
   await p.reload(); await p.waitForTimeout(900); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(600);
   check('after missed planned sessions: one optional question, no blame', await vis('#barrierCard') && /What got in the way\?/.test(await p.innerText('#barrierCard')) && /Optional/i.test(await p.innerText('#barrierCard')) && !/streak|lazy|fail/i.test(await p.innerText('#barrierCard')));
   const before = await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('shred_qk_v1')).plan));
   await p.click('#barrierCard [data-barrier="pick:energy"]'); await p.waitForTimeout(300);
-  check('answer → one proposed change shown, nothing changed yet', /rest day/.test(await p.innerText('#barrierCard')) && await p.evaluate(b => JSON.stringify(JSON.parse(localStorage.getItem('shred_qk_v1')).plan) === b, before));
-  await p.click('#barrierCard [data-barrier=accept]'); await p.waitForTimeout(400);
+  check('answer → one idea for today shown, nothing changed yet', /Take today easier/.test(await p.innerText('#barrierCard')) && await p.evaluate(b => JSON.stringify(JSON.parse(localStorage.getItem('shred_qk_v1')).plan) === b, before));
+  await p.click('#barrierCard [data-barrier=forward]'); await p.waitForTimeout(300);
+  check('going forward → a before and after preview, still nothing changed', /Now: Monday, Wednesday, Friday/.test(await p.innerText('#barrierCard')) && /After: Monday, Friday/.test(await p.innerText('#barrierCard')) && await p.evaluate(b => JSON.stringify(JSON.parse(localStorage.getItem('shred_qk_v1')).plan) === b, before), await p.innerText('#barrierCard'));
+  await p.click('#barrierCard [data-barrier=commit]'); await p.waitForTimeout(400);
   const daysAfter = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).plan.days);
-  check('Accept applies only that change', JSON.stringify(daysAfter) === '[1,3]', JSON.stringify(daysAfter));
+  check('Accept applies only that change', JSON.stringify(daysAfter) === '[1,5]', JSON.stringify(daysAfter));
   await p.click('#barrierCard [data-barrier=undo]'); await p.waitForTimeout(400);
   check('Undo puts the plan back', await p.evaluate(b => JSON.stringify(JSON.parse(localStorage.getItem('shred_qk_v1')).plan) === b, before));
   check('asked once: the question does not come straight back', !(await vis('#barrierCard [data-barrier^=pick]')));
   // "Don't ask again" path on a fresh state.
-  await p.evaluate(() => { const k = 'shred_qk_v1', S = JSON.parse(localStorage.getItem(k)); delete S.barrier; localStorage.setItem(k, JSON.stringify(S)); });
+  await seed(true);
   await p.reload(); await p.waitForTimeout(900); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(600);
   await p.click('#barrierCard [data-barrier=stop]'); await p.waitForTimeout(300);
   await p.reload(); await p.waitForTimeout(900); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(600);
   check('"Don\'t ask again" is respected after a reload', !(await vis('#barrierCard')));
   // 320 px: the card's buttons fit and stay 44 px tall.
-  await p.evaluate(() => { const k = 'shred_qk_v1', S = JSON.parse(localStorage.getItem(k)); delete S.barrier; localStorage.setItem(k, JSON.stringify(S)); });
+  await seed(true);
   await p.setViewportSize({ width: 320, height: 568 }); await p.reload(); await p.waitForTimeout(900); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(600);
   const box = await p.$eval('#barrierCard', e => ({ over: e.scrollWidth > e.clientWidth + 1, small: [...e.querySelectorAll('button')].filter(b => b.getBoundingClientRect().height < 44).map(b => b.innerText) }));
   check('320 px: no overflow, every button at least 44 px tall', !box.over && !box.small.length, JSON.stringify(box));
