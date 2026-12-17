@@ -1,8 +1,9 @@
-// Prototype switches outside cycle tracking (js/cycle/flags.js keeps the cycle ones). All OFF by default until QK
-// reviews them. Not health data, so plain localStorage under their own key.
+// Prototype switches outside cycle tracking (js/cycle/flags.js keeps the cycle ones). OFF by default until QK
+// reviews them, except heartIllustration, which QK switched on for everyone on 17 Dec 2026. Not health data, so plain localStorage under their own key.
 export const PROTO_FLAGS = {
-  // js/heartbeat.js, QK 17 Dec 2026.
-  heartIllustration: { default: false, label: 'Beating heart drawing during pulse checks (prototype)', desc: 'While the camera reads your pulse, a drawn heart moves once for each beat it picks up. It is an illustration, not an image of your heart, and it does not change your numbers.' },
+  // js/heartbeat.js + js/heart3d.js. ON by default since 17 Dec 2026 (QK: "turn on the heart illustration"); a phone can
+  // still switch it off (setProtoFlag). Drawing is paced so it never takes time from the pulse reading (framePace).
+  heartIllustration: { default: true, label: 'Beating heart drawing during pulse checks', desc: 'While the camera reads your pulse, a drawn heart moves once for each beat it picks up. It is an illustration, not an image of your heart, and it does not change your numbers.' },
   // js/library-gaps.js: 10 exercises from free-exercise-db (public domain), 17 Dec 2026.
   libraryGaps: { default: false, label: 'Extra exercises: pullover, glute-ham raise and more (prototype)', desc: 'Adds 10 common gym exercises the library was missing, with voice guidance. Off until the coaching text is reviewed.' },
 };

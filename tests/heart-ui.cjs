@@ -14,7 +14,8 @@ async function run(b, flagOn) {
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': T[path.extname(f)] || 'application/octet-stream' } }); });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('https://shred.local/');
-  if (flagOn) await p.evaluate(() => localStorage.setItem('shred_proto_flags_v1', JSON.stringify({ heartIllustration: true })));
+  // The heart is ON by default since 17 Dec 2026, so both runs set the flag explicitly.
+  await p.evaluate(on => localStorage.setItem('shred_proto_flags_v1', JSON.stringify({ heartIllustration: on })), !!flagOn);
   await signUp(p, { goal: 'lose', name: 'T' });
   // Five tabs (Longevity is its own tab) or the older four (Longevity inside Health): works with either.
   await p.click('.tabs [data-tab=longevity]');

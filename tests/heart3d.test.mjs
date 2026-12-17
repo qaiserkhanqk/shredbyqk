@@ -1,7 +1,7 @@
 // Tests for the anatomical pulse-check heart (js/heart3d.js, models/heart/heart.glb). Run: node tests/heart3d.test.mjs
 import { readFileSync } from 'node:fs';
-import { parseHeartGLB, heartFrame, cycle, deform, SHORTEN, PR_MS, HEART_ATTRIBUTION, phaseAt, beatTicks, replayAt, heartSize } from '../js/heart3d.js';
-import { PROTO_FLAGS } from '../js/proto-flags.js';
+import { parseHeartGLB, heartFrame, cycle, deform, SHORTEN, PR_MS, HEART_ATTRIBUTION, phaseAt, beatTicks, replayAt, heartSize, framePace } from '../js/heart3d.js';
+import { PROTO_FLAGS, readProtoFlags, setProtoFlag } from '../js/proto-flags.js';
 
 let fails = 0;
 const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) fails++; };
@@ -61,7 +61,20 @@ ok(heartSize(428) === 280 && heartSize(428, 340) === 308 && heartSize(200) === 1
 const src = readFileSync(new URL('../js/heart3d.js', import.meta.url), 'utf8');
 ok(!/\b(diagnos|treat|cure|accurate|validated)/i.test(src.replace(/^\/\/.*$/gm, '')), 'no banned words in app strings');
 ok(/HEART_LABEL/.test(src) && /BodyParts3D, © DBCLS, CC BY 4\.0/.test(src), 'label and on-screen credit shown with the heart');
-ok(PROTO_FLAGS.heartIllustration.default === false, 'heartIllustration flag is OFF by default');
+// 17 Dec 2026, QK: "turn on the heart illustration". ON for everyone; a phone can still switch it off.
+{ const mem = { v: null, getItem() { return this.v; }, setItem(k, x) { this.v = x; } };
+  ok(PROTO_FLAGS.heartIllustration.default === true && readProtoFlags(mem).heartIllustration === true, 'heartIllustration is ON by default');
+  setProtoFlag('heartIllustration', false, mem); ok(readProtoFlags(mem).heartIllustration === false, 'a phone can still switch the heart off, and it stays off'); }
+ok(!/prototype/i.test(PROTO_FLAGS.heartIllustration.label), 'label no longer says prototype');
+// Pacing: the heart must never take time from the pulse reading. Drawing runs in a worker (js/heart3d-worker.js), and
+// frames are spaced by their measured cost so a hot or slow phone does less.
+ok(framePace(1).interval >= 1000 / 30 - 0.01 && framePace(1).scale === 1 && !framePace(1).flat, 'pacing: at most 30 fps when drawing is cheap');
+ok(framePace(10).interval >= 80 && framePace(10).scale === 0.5 && framePace(200).interval === 1000, 'pacing: slower and half resolution as drawing gets heavy, never under 1 fps');
+ok([1, 4, 7, 9, 12, 19, 30, 59].every(l => l / framePace(l).interval <= 0.125 + 1e-9 || framePace(l).interval === 1000 / 30), 'pacing: 3D frames use at most an eighth of the drawing thread');
+ok(framePace(61).flat && !framePace(59).flat, 'pacing: a device too slow for 3D gets the flat drawing');
+{ const w = readFileSync(new URL('../js/heart3d-worker.js', import.meta.url), 'utf8'), m = readFileSync(new URL('../js/heart3d.js', import.meta.url), 'utf8');
+  ok(/transferControlToOffscreen/.test(m) && /new Worker\(new URL\('\.\/heart3d-worker\.js'/.test(m) && /getContext\('webgl'/.test(w) && !/getContext\('webgl'/.test(m), 'all WebGL drawing happens in the worker, none on the main thread');
+  ok(/'js\/heart3d-worker\.js'/.test(readFileSync(new URL('../sw.js', import.meta.url), 'utf8')), 'the drawing worker is in the offline shell'); }
 ok(/'js\/heart3d\.js'/.test(readFileSync(new URL('../sw.js', import.meta.url), 'utf8')), 'js/heart3d.js is in the offline shell');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall heart3d tests passed'); process.exit(fails ? 1 : 0);
