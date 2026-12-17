@@ -433,16 +433,20 @@ function setBacks(id, from) {
     b.dataset.to = to; b.textContent = `‹ ${HUB_NAME[to] || HUB_NAME[hubOf(to)] || 'Back'}`;
   }
 }
+// Recent changes (17 Dec 2026): mood check-ins and sleep by day, read the same way as the monthly report
+// (js/brain-report.js recovery/mind): watch nights when there are at least as many as typed check-in hours.
+// Shown in Mind (#mindRecent) since the five tabs came back; the Health screen keeps it too.
+function recentFacts() {
+  const moods = (S.moodLog || []).filter(m => m.mood).map(m => ({ day: m.day || dayKey(m.at), mood: +m.mood }));
+  const nights = Object.entries(S.health?.data?.nights || {}).map(([day, n]) => ({ day, h: nightSleepMin(n) / 60 }));
+  const typed = (S.readiness || []).filter(r => +r.sleepH > 0).map(r => ({ day: dayKey(r.at), h: +r.sleepH }));
+  return { moods, sleep: nights.length >= typed.length ? nights : typed, today: dayKey(Date.now()) };
+}
 function renderHealthHub() {
   let rehabHold = false; try { rehabHold = !!todayAdjust()?.hold; } catch {}
   const bl = S.longevity?.bloods || [], bloodsAt = bl.length ? Math.max(...bl.map(b => +b.at || 0)) : null;
   const moodToday = (S.moodLog || []).some(m => new Date(m.at).toDateString() === new Date().toDateString());
-  // Recent changes (17 Dec 2026): mood check-ins and sleep by day, read the same way as the monthly report
-  // (js/brain-report.js recovery/mind): watch nights when there are at least as many as typed check-in hours.
-  const moods = (S.moodLog || []).filter(m => m.mood).map(m => ({ day: m.day || dayKey(m.at), mood: +m.mood }));
-  const nights = Object.entries(S.health?.data?.nights || {}).map(([day, n]) => ({ day, h: nightSleepMin(n) / 60 }));
-  const typed = (S.readiness || []).filter(r => +r.sleepH > 0).map(r => ({ day: dayKey(r.at), h: +r.sleepH }));
-  const recent = { moods, sleep: nights.length >= typed.length ? nights : typed, today: dayKey(Date.now()) };
+  const recent = recentFacts();
   HH.render($('#healthHub'), { cycleOn: !!readFlags().cycleTracking, rehabActive: !!S.rehab?.active, rehabHold, lastHealth: S.prefs?.lastHealth || null, bloodsAt, moodToday, recent }, g => { cameFrom = 'health'; tab(g); });
 }
 function tab(id) {
@@ -472,7 +476,7 @@ function tab(id) {
   if (id === 'talk') try { renderTalk(); } catch (e) { console.warn('talk', e); }
   if (id === 'progress') try { renderMembership(); renderRemember(); } catch (e) { console.warn('remember', e); }
   if (id === 'vitals') renderVitals();
-  if (id === 'brain') { try { renderMindHelp(); } catch (e) { console.warn('mind help', e); } try { renderMood(); } catch (e) { console.warn('mood', e); } brainMod().then(m => m.renderBrain()); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
+  if (id === 'brain') { try { HH.renderRecent($('#mindRecent'), recentFacts()); } catch (e) { console.warn('recent changes', e); } try { renderMindHelp(); } catch (e) { console.warn('mind help', e); } try { renderMood(); } catch (e) { console.warn('mood', e); } brainMod().then(m => m.renderBrain()); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
   if (id === 'quran') brainMod().then(m => m.renderQuran());
   if (id !== 'reader') readerLoaded?.leaveReader();
   if (id === 'reader') readerMod().then(m => m.renderReader());

@@ -74,11 +74,21 @@ export function recentChanges({ moods = [], sleep = [], today } = {}) {
 }
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/** The Recent changes card, or '' when there is not enough data for a line. */
+export function recentHTML(recent) {
+  const rc = recentChanges(recent || {});
+  return rc.length ? `<div class="card stack hh-recent" role="group" aria-label="Recent changes"><span class="eyebrow">Recent changes</span>${rc.map(r => `<p class="hh-rc" style="margin:0"><b>${esc(r.title)}</b><span class="muted small" style="display:block">${esc(r.sub)}</span></p>`).join('')}</div>` : '';
+}
+/** Draws the Recent changes card into Mind (#mindRecent, 17 Dec 2026, QK: "move the recent changes panel into Mind"),
+ *  since the five tabs came back and the Health screen has no tab. Hidden when there is nothing to show. */
+export function renderRecent(el, recent) {
+  if (!el) return;
+  el.innerHTML = recentHTML(recent); el.hidden = !el.innerHTML;
+}
 /** Draws #healthHub. go(id) opens a screen. */
 export function render(el, facts, go) {
   if (!el) return;
-  const v = healthView(facts), rc = recentChanges(facts.recent || {});
-  const recent = rc.length ? `<div class="card stack hh-recent" role="group" aria-label="Recent changes"><span class="eyebrow">Recent changes</span>${rc.map(r => `<p class="hh-rc" style="margin:0"><b>${esc(r.title)}</b><span class="muted small" style="display:block">${esc(r.sub)}</span></p>`).join('')}</div>` : '';
+  const v = healthView(facts), recent = recentHTML(facts.recent);
   el.innerHTML = `${v.now.length ? `<div class="card stack hh-now"><span class="eyebrow">For you now</span>${v.now.map(r => `<button type="button" class="lf-row hh-row" data-hub="${r.go}"><span><b>${esc(r.title)}</b><span class="muted small" style="display:block">${esc(r.sub)}</span></span><span aria-hidden="true">›</span></button>`).join('')}</div>` : ''}
     ${recent}<div class="card stack hh-list" role="list">${v.rows.map(r => `<button type="button" role="listitem" class="lf-row hh-row" data-hub="${r.go}"><span><b>${esc(r.title)}</b><span class="muted small" style="display:block">${esc(r.sub)}</span></span><span aria-hidden="true">›</span></button>`).join('')}</div>`;
   el.onclick = e => { const b = e.target.closest('[data-hub]'); if (b) go(b.dataset.hub); };
