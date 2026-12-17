@@ -20,3 +20,13 @@ on a real phone yet, and no real person's recording was used.
 | Server (GPU) calls from workouts or home rehab | **None, by design** | n/a | perflab-replay-ui checks no server call during replay; the replay reads only the stored report |
 
 Licences: `asset-licenses.md`. Assets: `asset-register.md`. Mapping between trackers: `skeleton-spec.md`.
+
+## Added 17 December 2026 (brief §9 leftovers)
+
+| Feature | Status | Switch | How it was checked |
+|---|---|---|---|
+| Close-up: Skull and jaw, Spine, Left hand, Right hand, Feet; the camera follows the region as the body moves | Built, off | `anatomyViewer` | skeleton3d region tests; move-ui browser test; screenshots `skeleton-3d/closeup-*.png` (made-up squat) |
+| Selfie mirror: front-camera recordings replay mirrored, as the person saw themselves, with a toggle; left/right in all words and numbers stay the body's own | Built, off | `anatomyViewer` | move-ui browser test (drawing flipped, label not); measurement side unaffected (move-contract Q01) |
+| Performance Lab: joint movement paths with gaps where parts were held, dashed comparison with the athlete's previous test of the same kind (matched by share of the movement), per-frame "Held or not measured" label, per-angle confidence line | Built, off | `anatomyViewer` | skeleton3d paths/match/held tests; move-ui and perflab-replay-ui browser tests; screenshots `paths-squat.png`, `compare-squat.png` |
+| 100 mount/destroy cycles on one root leave one viewer; one click moves it one frame | Tested | n/a | move-ui browser test |
+| Better lighting and material for close-ups | **Not done** | n/a | The current shader is kept; close-ups use the existing high detail level |
