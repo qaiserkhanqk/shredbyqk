@@ -69,7 +69,6 @@ Once approved:
 - **`tests/rehab-measure.test.mjs`:** phone-on-limb geometry (the same answer whichever way the platform reports gravity), steady-reading and movement detection, the middle of 3 tries, camera rep peaks and the side-on check, measurement-error bands, strength side-to-side, SANE and GROC, Bland–Altman agreement and the study CSV, and the clinician dynamometer and goniometer actions.
 - **`tests/simulate.mjs`:** coach feedback timing on a scripted hip-thrust set: faded cues, praise after a fix, fatigue detection.
 - **`tests/gait.mjs`:** simulated walker: cadence, and finding a right-hip restriction built into it.
-- **`tests/rehab-measure.test.mjs`:** phone-on-limb geometry (the same answer whichever way the platform reports gravity), steady-reading and movement detection, the middle of 3 tries, camera rep peaks and the side-on check, measurement-error bands, strength side-to-side, SANE and GROC, Bland–Altman agreement and the study CSV, and the clinician dynamometer and goniometer actions.
 - **`tests/library.mjs`:** all 84 exercises map to a working movement pattern, and every muscle group has exercises.
 - **`tests/squatTracker.test.ts`:**
   - squat depth, knee caving and tempo
