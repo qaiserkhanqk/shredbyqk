@@ -86,7 +86,7 @@ export const MUSCLE_FACTS = Object.freeze({
   'extensor hallucis longus': 'Lifts the big toe and the front of the foot.',
   'flexor digitorum longus': 'Bends the toes and helps point the foot.',
   'flexor hallucis longus': 'Bends the big toe and helps push off when walking.',
-  'popliteus': 'Unlocks the straightened knee so it can start to bend.',
+  'popliteus': 'Turns the knee slightly so it can start to bend from fully straight.',
   'plantaris': 'Helps the calf point the foot; a small muscle.',
   'abductor hallucis': 'Moves the big toe away from the others and supports the arch.',
   'flexor digitorum brevis': 'Bends the toes.',
