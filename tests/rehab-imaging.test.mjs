@@ -11,10 +11,11 @@ const NOW = new Date('2026-12-17T10:00:00Z').getTime();
 
 // Flag
 const st = mem();
-check('flag is OFF by default', IM.imagingOn(st) === false && IM.IMAGING_FLAGS.imagingReport.default === false);
+// ON by default since 18 Dec 2026 (QK: "the image reporting in Rehab, I approve of that. Do it.").
+check('flag is ON by default (QK approved 18 Dec 2026)', IM.imagingOn(st) === true && IM.IMAGING_FLAGS.imagingReport.default === true);
 IM.setImagingFlag('imagingReport', true, st); check('flag can be switched on', IM.imagingOn(st) === true);
 IM.setImagingFlag('imagingReport', false, st); check('and off again', IM.imagingOn(st) === false);
-check('broken storage falls back to off', IM.imagingOn({ getItem: () => '{bad' }) === false);
+check('broken storage falls back to the default (on)', IM.imagingOn({ getItem: () => '{bad' }) === true);
 let threw = false; try { IM.setImagingFlag('autoRead', true, st); } catch { threw = true; }
 check('unknown flag refused', threw);
 

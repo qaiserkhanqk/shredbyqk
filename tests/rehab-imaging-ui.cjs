@@ -19,7 +19,8 @@ async function run(b, { flag, fill }) {
   const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
   p.on('request', r => { if (/\.pdf$/i.test(r.url()) || /No running|mri-report|%PDF/.test(r.postData() || '')) net.push(r.url()); });
   await p.clock.install({ time: new Date('2026-12-16T14:00:00+04:00') });
-  if (flag) await c.addInitScript(() => localStorage.setItem('shred_imaging_flags_v1', JSON.stringify({ imagingReport: true })));
+  // ON by default since 18 Dec 2026 (QK approved), so both runs set the switch explicitly.
+  await c.addInitScript(on => localStorage.setItem('shred_imaging_flags_v1', JSON.stringify({ imagingReport: on })), !!flag);
   const tap = async sel => { await p.click(sel); await p.waitForTimeout(150); };
   const text = async sel => (await p.textContent(sel)) || '';
   await p.goto('https://shred.local/'); await p.waitForTimeout(400);

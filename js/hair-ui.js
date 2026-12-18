@@ -7,7 +7,8 @@ import * as H from './hair.js';
 import * as B from './bloods.js';
 import { uvEstimate as UV } from './skin.js';
 import { beauty, isMinor } from './beauty/profile.js';
-import * as FO from './beauty/focus.js'; // today's focus and the red-flag sources (14 Dec 2026 5/5 work (hair))
+import * as FO from './beauty/focus.js';
+import { readProtoFlags } from './proto-flags.js'; // scalp scanner prototype (js/scalp-ui.js), OFF by default // today's focus and the red-flag sources (14 Dec 2026 5/5 work (hair))
 
 let X = null, editing = false, starts = null, sessionPhoto = '';
 const $ = q => document.querySelector(q);
@@ -139,7 +140,8 @@ export async function renderHair() {
     ${s.keepPhotos && first ? `<div class="sk-pair"><figure><img src="${u1}" alt="First photo, ${day(first.at)}"><figcaption class="muted small">${day(first.at)}</figcaption></figure>${u2 ? `<figure><img src="${u2}" alt="Latest photo, ${day(last.at)}"><figcaption class="muted small">${day(last.at)}</figcaption></figure>` : ''}</div>` : ''}
     ${!s.keepPhotos && sessionPhoto ? `<figure><img src="${sessionPhoto}" alt="The photo you just took"><figcaption class="muted small">Not saved. Turn on "keep my photos" to compare over time.</figcaption></figure>` : ''}
     <p class="small" style="margin:0" id="hrLight">${esc(X.hairLight || (s.keepPhotos ? 'Photos stay on this phone and are not in the backup file.' : 'Off: only the date and the light reading are saved, not the photo.'))}</p>
-    <label class="cta sk-file">Take a photo<input type="file" id="hrFile" accept="image/*" capture="environment" hidden></label>`;
+    <label class="cta sk-file">Take a photo<input type="file" id="hrFile" accept="image/*" capture="environment" hidden></label>
+    ${readProtoFlags().scalpScanner ? '<button type="button" class="ghost full" id="hrScalp" data-hrscalp>Scalp scanner: five guided views, compare months (prototype)</button>' : ''}`;
 
   // Patterns: only after enough weeks, always with the number of weeks behind them.
   const pat = s.counts.length >= H.PATTERN_MIN_WEEKS ? H.patterns(s.counts, sources()) : {};
@@ -178,6 +180,7 @@ function onClick(e) {
   const pl = e.target.closest('[data-hrpull]');
   if (pl) { s.pulls.push({ at: Date.now(), r: pl.dataset.hrpull }); if (s.pulls.length > 50) s.pulls.shift(); X.persist(); renderHair(); return X.toast(pl.dataset.hrpull === 'many' ? 'Saved. Please show your doctor rather than repeating the check.' : 'Saved.'); }
   if (e.target.closest('[data-hrbloods]')) return X.go?.('bloods');
+  if (e.target.closest('[data-hrscalp]')) return X.go?.('scalp');
 }
 async function onChange(e) {
   const s = st();
