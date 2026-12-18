@@ -1,0 +1,221 @@
+{
+ "runs": 5,
+ "viewport": "390x844 phone",
+ "fixture": "client-new",
+ "notes": [],
+ "coldStart": {
+  "domContentLoaded": {
+   "n": 5,
+   "median": 1127,
+   "worst": 1188,
+   "best": 1033
+  },
+  "homeShown": {
+   "n": 5,
+   "median": 1235,
+   "worst": 1292,
+   "best": 1146
+  },
+  "interactive": {
+   "n": 5,
+   "median": 1235,
+   "worst": 1292,
+   "best": 1146
+  },
+  "longTaskMsTotal": {
+   "n": 5,
+   "median": 423,
+   "worst": 434,
+   "best": 418
+  },
+  "definition": "interactive = Home on screen and window.__shred ready, then the end of the last long task (≥50 ms) once 500 ms pass with none"
+ },
+ "tabSwitch": {
+  "train": {
+   "handler": {
+    "n": 5,
+    "median": 21,
+    "worst": 24,
+    "best": 21
+   },
+   "firstFrame": {
+    "n": 5,
+    "median": 30,
+    "worst": 42,
+    "best": 28
+   },
+   "settled": {
+    "n": 5,
+    "median": 30,
+    "worst": 42,
+    "best": 28
+   }
+  },
+  "food": {
+   "handler": {
+    "n": 5,
+    "median": 23,
+    "worst": 25,
+    "best": 22
+   },
+   "firstFrame": {
+    "n": 5,
+    "median": 36,
+    "worst": 38,
+    "best": 35
+   },
+   "settled": {
+    "n": 5,
+    "median": 37,
+    "worst": 40,
+    "best": 36
+   }
+  },
+  "longevity": {
+   "handler": {
+    "n": 5,
+    "median": 2,
+    "worst": 2,
+    "best": 1
+   },
+   "firstFrame": {
+    "n": 5,
+    "median": 25,
+    "worst": 30,
+    "best": 19
+   },
+   "settled": {
+    "n": 5,
+    "median": 25,
+    "worst": 30,
+    "best": 19
+   }
+  },
+  "brain": {
+   "handler": {
+    "n": 5,
+    "median": 4,
+    "worst": 4,
+    "best": 3
+   },
+   "firstFrame": {
+    "n": 5,
+    "median": 26,
+    "worst": 29,
+    "best": 18
+   },
+   "settled": {
+    "n": 5,
+    "median": 26,
+    "worst": 29,
+    "best": 23
+   }
+  },
+  "today": {
+   "handler": {
+    "n": 5,
+    "median": 16,
+    "worst": 17,
+    "best": 16
+   },
+   "firstFrame": {
+    "n": 5,
+    "median": 32,
+    "worst": 43,
+    "best": 28
+   },
+   "settled": {
+    "n": 5,
+    "median": 49,
+    "worst": 59,
+    "best": 47
+   }
+  },
+  "definition": "tap handler = the synchronous click handler; first frame = two animation frames after the tap; settled = last change in the screen before 300 ms of quiet (cap 4 s). From Home (to Home: from Training). Warm: each tab opened once first."
+ },
+ "keyboard": {
+  "keystrokeToFrame": {
+   "n": 20,
+   "median": 33,
+   "worst": 513,
+   "best": 19
+  },
+  "resultsAfterLastKey": {
+   "n": 5,
+   "median": 49,
+   "worst": 564,
+   "best": 48
+  },
+  "tabFocusToFrame": {
+   "n": 19,
+   "median": 26,
+   "worst": 39,
+   "best": 19
+  },
+  "definition": "typing \"chai\" in food search at 120 ms per key: keydown to two frames later; results = time from the last key to #foodResults showing text; Tab = keydown to two frames after focus moved (Home). The phone keyboard opening itself cannot be emulated."
+ },
+ "leftovers": {
+  "before": {
+   "listeners": 167,
+   "intervals": 8,
+   "idleRafPerSec": 60,
+   "idleRafSources": [
+    "60/s frame"
+   ]
+  },
+  "after": {
+   "listeners": 175,
+   "intervals": 8,
+   "idleRafPerSec": 61,
+   "intervalScreens": [
+    "today",
+    "today",
+    "today",
+    "today",
+    "today",
+    "today",
+    "today",
+    "today"
+   ],
+   "audio": [],
+   "gl": [],
+   "liveTracks": 0
+  },
+  "growthOnSecondVisit": {},
+  "definition": "Each screen opened from Home and closed back to Home twice. Second-pass growth = window/document listeners, intervals, WebGL or audio contexts added by one more visit and not removed. Idle rAF = animation-frame callbacks per second on Home with nothing moving (0 when no loop runs)."
+ },
+ "camera": {
+  "start": {
+   "n": 5,
+   "median": 35,
+   "worst": 512,
+   "best": 29
+  },
+  "teardown": {
+   "n": 4,
+   "median": 273,
+   "worst": 448,
+   "best": 232
+  },
+  "runs": 5,
+  "notes": [
+   "run 1: page did not respond to End within 15 s (main thread busy)",
+   "run 1: a camera track was still live 8 s after End"
+  ],
+  "leaveWithoutEnd": {
+   "liveTracks": 1,
+   "liveOverlayShown": true,
+   "screen": "today"
+  },
+  "webglAfter": [
+   {
+    "screen": "train",
+    "attached": false,
+    "lost": false
+   }
+  ],
+  "pageErrors": [],
+  "rendererCrashes": 0,
+  "definition": "Training > squat setup > Start camera (Chromium fake camera, permission granted; Start and End pressed with a DOM click, this is a timing run, not a tap test). start = press to a live track with the live view shown; teardown = End to every track ended. leaveWithoutEnd: route change to Home while the camera runs (programmatic: the tabs are hidden during live view)."
+ }
+}
