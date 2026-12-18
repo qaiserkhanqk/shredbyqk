@@ -118,5 +118,24 @@ ok('no condition names on screen', !/alopecia|androgen|telogen|effluvium|areata|
 ok('estimates labelled as photo estimates, not a medical reading', /photo estimates? for your own tracking/i.test(SC.ESTIMATE_NOTE) && /not a medical reading/.test(SC.ESTIMATE_NOTE));
 ok('every cut-off is listed in the evidence file', (doc => Object.keys(SC.CUT).every(k => doc.includes(k)))(fs.readFileSync(new URL('../docs/research/scalp-scanner-evidence-2026-12-17.md', import.meta.url), 'utf8')));
 
+/* Shorter process (18 Dec 2026): focus areas, due photos, the automatic photo's checks. */
+{ const D = 864e5, now = Date.UTC(2026, 11, 18), at = (view, days) => ({ id: view + days, view, at: now - days * D });
+  ok('first time: all five views are due', SC.plan([], 'top', now).views.length === 5 && SC.plan([], 'top', now).full);
+  const done = SC.VIEWS.map(v => at(v.id, 30));
+  ok('thinning on top: a month later only crown and parting are due', JSON.stringify(SC.plan(done, 'top', now).views) === '["crown","parting"]', SC.plan(done, 'top', now).views);
+  ok('hairline: a month later only front and temples are due', JSON.stringify(SC.plan(done, 'front', now).views) === '["front","templeL","templeR"]');
+  ok('both or not sure: all five monthly, as before', SC.plan(done, 'both', now).views.length === 5 && SC.plan(done, undefined, now).views.length === 5);
+  ok('views outside the focus come back every 3 months', SC.plan(SC.VIEWS.map(v => at(v.id, 95)), 'top', now).views.length === 5);
+  ok('nothing due right after a full set', SC.plan(SC.VIEWS.map(v => at(v.id, 2)), 'top', now).views.length === 0);
+  const a = hairPhoto({ seed: 3 }), b = hairPhoto({ seed: 3 }), shifted = hairPhoto({ seed: 3, part: 0.3 });
+  const T = p => SC.thumb(p.data, p.w, p.h), ta = T(a), tb = T(b), ts = T(shifted), dark = T(hairPhoto({ seed: 3, gain: 0.6 }));
+  ok('still phone: no picture change', SC.motion(ta, tb) === 0 && SC.motion(ta, null) === Infinity);
+  ok('moved phone: picture change seen', SC.motion(ta, dark) > SC.CUT.stillMax, SC.motion(ta, dark));
+  ok('same framing lines up; a different one less so', SC.alignment(ta, tb) > 0.99 && SC.alignment(ts, ta) < SC.alignment(tb, ta), [SC.alignment(ts, ta)]);
+  ok('no earlier photo: nothing to line up with', SC.alignment(ta, null) === 1);
+  const good = { ok: true, issues: [] }, blur = { ok: false, issues: [{ id: 'blur', text: 'Blurred.' }] };
+  ok('automatic photo only when sharp, lit, still and lined up', SC.readiness(good, 1, 0.9).ready && !SC.readiness(blur, 1, 0.9).ready && !SC.readiness(good, 20, 0.9).ready && !SC.readiness(good, 1, 0.2).ready);
+  ok('it says what is missing', /still/i.test(SC.readiness(good, 20, 0.9).why) && /line up/i.test(SC.readiness(good, 1, 0.2).why) && SC.readiness(blur, 1, 1).why === 'Blurred.'); }
+
 console.log(`scalp: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
