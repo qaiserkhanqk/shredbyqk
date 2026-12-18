@@ -62,6 +62,11 @@ ok('framing: bedding or a shirt in the box is not read as scalp (QK real photo, 
   assert.equal(SC.framing(pic([205, 160, 135], 60), 240, 320).ok, true);
   // a close-up: hair fills the box
   assert.equal(SC.framing(pic([232, 222, 200], 200), 240, 320).ok, true);
+  // arm's length: the box is fine but half the picture is room and bedding, so flakes and shine are not read
+  const far = pic([232, 222, 200], 105);
+  assert.equal(SC.framing(far, 240, 320).ok, true); assert.equal(SC.scalpSkin(far, 240, 320, 'crown', 'darker').why, 'far');
+  const rf = SC.readout('crown', { share: 3 }, { why: 'far' });
+  assert.ok(rf.lines.some(l => l.id === 'far')); assert.ok(!/nothing stands out/.test(rf.summary)); assert.ok(/close-up/.test(rf.summary));
   // hairline views never measure, so no framing stop there
   assert.ok(!SC.quality(sheets, 240, 320, null, { view: 'front' }).issues.some(i => i.id === 'framing'));
 });

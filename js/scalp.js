@@ -174,29 +174,33 @@ export const FRAME_CUT = Object.freeze({
   bgMax: 0.05,        // [J] more than 5% of the box is background: retake closer
   hueLo: 25, hueHi: 68, // [J] CIELAB hue band read as skin (QK's photo: skin 46–50, warm-lit sheets 75–81)
   chromaMin: 10,      // [J] less colourful than this is cloth, wall or grey, not skin
+  nearBgMax: 0.10,    // [J] flakes and shine are read only from a close-up: at most 10% of the whole picture is background.
+                      // At arm's length (QK's photos: 40-55% background) one analysed pixel is over 1 mm of scalp, and a
+                      // flake is about 1 mm, so "none seen" would mean nothing.
 });
 export const FRAMING_TEXT = 'Hold the phone closer: bedding, clothes or the room are inside the circle. Only hair and scalp should fill it.';
 /** { ok, bg } where bg is the share (0–1) of the box taken up by light background joined to the picture's edge. */
 export function framing(data, w, h, tone = 'darker') {
-  if (tone !== 'darker') return { ok: true, bg: 0 };
+  if (tone !== 'darker') return { ok: true, bg: 0, bgAll: 0 };
   const grey = toGrey(data, w, h), b = boxOf(w, h), o = otsu(boxValues(grey, w, b));
-  if (!o || o.sep < CUT.sepMin || o.hi - o.lo < CUT.gapMin) return { ok: true, bg: 0 }; // no hair/light split: the contrast check speaks
+  if (!o || o.sep < CUT.sepMin || o.hi - o.lo < CUT.gapMin) return { ok: true, bg: 0, bgAll: 0 }; // no hair/light split: the contrast check speaks
   const cut = o.t + 0.5, n = w * h, comp = new Int32Array(n).fill(-1), stats = [];
   for (let s = 0; s < n; s++) {
     const sx = s % w, sy = (s / w) | 0;
     if (comp[s] >= 0 || grey[s] < cut || (sx > 0 && sx < w - 1 && sy > 0 && sy < h - 1)) continue; // seeds on the edge only
-    const id = stats.length, st = [s], hues = [], chromas = []; let inBox = 0; comp[s] = id;
+    const id = stats.length, st = [s], hues = [], chromas = []; let inBox = 0, size = 0; comp[s] = id;
     while (st.length) {
-      const j = st.pop(), x = j % w, y = (j / w) | 0;
+      const j = st.pop(), x = j % w, y = (j / w) | 0; size++;
       if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) inBox++;
       if ((x + y) % 3 === 0) { const i = j * 4, [, a, bb] = lab(data[i], data[i + 1], data[i + 2]); chromas.push(Math.hypot(a, bb)); hues.push((Math.atan2(bb, a) * 180 / Math.PI + 360) % 360); }
       for (const q of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) if (q >= 0 && q < n && comp[q] < 0 && grey[q] >= cut) { comp[q] = id; st.push(q); }
     }
     const med = v => (v.sort((p, q) => p - q), v[v.length >> 1] ?? 0), hue = med(hues), chroma = med(chromas);
-    stats.push({ inBox, skin: chroma >= FRAME_CUT.chromaMin && hue >= FRAME_CUT.hueLo && hue <= FRAME_CUT.hueHi });
+    stats.push({ inBox, size, skin: chroma >= FRAME_CUT.chromaMin && hue >= FRAME_CUT.hueLo && hue <= FRAME_CUT.hueHi });
   }
   const bgPx = stats.reduce((t, c) => t + (c.skin ? 0 : c.inBox), 0), bg = bgPx / (b.w * b.h);
-  return { ok: bg <= FRAME_CUT.bgMax, bg: Math.round(bg * 1000) / 1000 };
+  const bgAll = stats.reduce((t, c) => t + (c.skin ? 0 : c.size), 0) / n;
+  return { ok: bg <= FRAME_CUT.bgMax, bg: Math.round(bg * 1000) / 1000, bgAll: Math.round(bgAll * 1000) / 1000 };
 }
 
 /* ---------- Photo estimates ---------- */
@@ -361,7 +365,9 @@ export function scalpSkin(data, w, h, view, tone = 'darker') {
   if (tone !== 'darker') return { why: 'skinTone' };
   const grey = toGrey(data, w, h), b = boxOf(w, h), vals = boxValues(grey, w, b), o = otsu(vals);
   if (!o || o.sep < CUT.sepMin || o.hi - o.lo < CUT.gapMin) return { why: 'contrast' };
-  if (!framing(data, w, h, tone).ok) return { why: 'framing' };
+  const fr = framing(data, w, h, tone);
+  if (!fr.ok) return { why: 'framing' };
+  if (fr.bgAll > FRAME_CUT.nearBgMax) return { why: 'far' };
   const cut = o.t + 0.5, n = b.w * b.h, L = new Float32Array(n), C = new Float32Array(n), A = new Float32Array(n), scalp = new Uint8Array(n);
   let k = 0, ns = 0;
   for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++, k++) {
@@ -400,6 +406,7 @@ export const SKIN_WHY = Object.freeze({
   contrast: 'Scalp skin not read: hair and scalp were too alike in this photo.',
   littleScalp: 'Scalp skin not read: too little scalp showed in the box. A parting photo shows more.',
   framing: 'Scalp skin not read: the circle held bedding or clothes as well as your head. Hold the phone closer.',
+  far: 'Flakes and shine are read only from a close-up, with the phone a hand\'s width from your scalp. From arm\'s length a flake is smaller than what the photo can show. Ask someone to take it, or use the back camera with the timer.',
 });
 /** Plain-words change in the scalp-skin readings between an earlier (a) and later (b) scan. Never a cause. */
 export function skinChange(a, b) {
@@ -479,6 +486,7 @@ export function readout(view, est = null, skin = null, ratings = {}, { losing = 
   if (sk?.red != null) lines.push({ id: 'red', label: 'Redness reading', word: `${sk.red} (compare next month in the same light)` });
   const unread = est?.why === 'framing' || skin?.why === 'framing';
   if (unread) lines.push({ id: 'framing', label: 'Photo readings', word: 'Retake closer' });
+  else if (skin?.why === 'far') lines.push({ id: 'far', label: 'Flakes and shine', word: 'Need a close-up photo' });
   if (!lines.length) lines.push({ id: 'none', label: 'Photo readings', word: viewById(view)?.measure.length ? 'Not this time' : 'Compared by eye on this view' });
   if (ratings.flakes && !points.includes('flakes')) points.push('flakes');
   if (ratings.oil && !points.includes('oil')) points.push('oil');
@@ -486,7 +494,7 @@ export function readout(view, est = null, skin = null, ratings = {}, { losing = 
   if (ratings.tight) points.push('dry');
   const words = { flakes: 'flaking', oil: 'an oily scalp', itch: 'an itchy scalp', dry: 'a dry or tight scalp' };
   const list = points.map(p => words[p]), joined = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0];
-  let summary = list.length ? `In short: ${unread ? 'your answers' : 'this photo and your answers'} point to ${joined}. Your plan starts with that.` : unread ? 'In short: this photo could not be read. Retake it closer for the photo readings; your plan below is from your answers.' : 'In short: nothing stands out on your scalp skin in this photo. Your plan keeps your scalp and hair in good shape.';
+  let summary = list.length ? `In short: ${unread ? 'your answers' : 'this photo and your answers'} point to ${joined}. Your plan starts with that.` : unread ? 'In short: this photo could not be read. Retake it closer for the photo readings; your plan below is from your answers.' : skin?.why === 'far' ? 'In short: this photo is good for tracking how much scalp shows. Flakes and shine need a close-up; your plan below is from your answers.' : 'In short: nothing stands out on your scalp skin in this photo. Your plan keeps your scalp and hair in good shape.';
   if (losing) summary += ' You told us more hair is falling out, so the plan covers that too.';
   return { lines, summary, points };
 }

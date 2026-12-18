@@ -123,3 +123,11 @@ photo skin read 46–50°, warm-lit sheets 75–81°). More than 5% background i
 the phone closer", for the crown and parting views; the live camera waits for it too. Flakes and shine read 0 on that
 photo, which matched what the photo showed (no visible flakes), but the crown itself filled only part of the box, so
 no reading from it should be trusted. Next: a close-up crown photo to tune `SKIN_CUT` and `BANDS`.
+
+### Second real photo: distance limit for flakes (18 December 2026)
+QK's second photo (saved as a parting view, no parting made) passed the framing check (2.9% background in the box)
+and read 3% scalp showing, no parting line (correct). But it was again at arm's length: 48.5% of the whole picture was
+room and bedding. At that distance one analysed pixel (240×320) covers more than 1 mm of scalp, and a flake is about
+1 mm, so "no flakes" was meaningless. New rule (`FRAME_CUT.nearBgMax` 10% [J]): flakes and shine are read only from a
+close-up; otherwise the app says "Need a close-up photo" and suggests a helper or the back camera with the timer.
+Scalp-showing share is still given for tracking. Tuning `SKIN_CUT` and `BANDS` still needs a close-up photo.
