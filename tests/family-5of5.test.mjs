@@ -137,7 +137,9 @@ const item = (S, id, o) => F.doctorList(S, o).find(x => x.id === id);
   check('the daily brain\'s coach copy contains no family history', !/famil|grandparent|Diabetes|depression/i.test(sync), sync.slice(0, 300));
   const js = readdirSync(new URL('../js/', import.meta.url)).filter(f => f.endsWith('.js'));
   const senders = js.filter(f => /sync|cloud|coach|chat|muhammad/.test(f)).filter(f => /family\.js|S\.family|forCoach/.test(readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8')));
-  check('no sync, cloud, coach or chat file reads the family note (forCoach is not wired; the lead wires it behind the opt-in)', senders.length === 0, senders);
+  // 18 Dec 2026: F1 wired it behind the opt-in: sync.js sends only family.js shareForSync() (the approved preview
+  // snapshot; tests/family-share.test.mjs). No other sync, cloud, coach or chat file reads the family note.
+  check('only sync.js reads the family share, and only through shareForSync (the approved preview)', senders.join() === 'sync.js' && !/S\.family|forCoach/.test(readFileSync(new URL('../js/sync.js', import.meta.url), 'utf8')), senders);
 }
 
 /* ---------- bloods ↔ family ↔ food emphasis (phone only) ---------- */

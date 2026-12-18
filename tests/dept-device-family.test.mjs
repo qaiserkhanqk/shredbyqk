@@ -43,7 +43,10 @@ ok('no genetic result is inferred: no carrier, gene result, risk figure or score
 // Audit finding F1: the screen offers "Share the condition names with my coach" and js/family.js has forCoach(), but
 // no other file calls it, so nothing is sent. Safe (nothing leaks) but the switch does nothing yet.
 const callers = fs.readdirSync(new URL('../js/', import.meta.url)).filter(f => f.endsWith('.js') && f !== 'family.js' && /\b(F|FAM|FH|family)\.forCoach\(/.test(src(f)));
-ok('KNOWN GAP: family forCoach() exists but no file calls it (the share switch sends nothing)', /export function forCoach/.test(src('family.js')) && callers.length === 0, callers);
+// 18 Dec 2026: F1 fixed. The switch is now a preview (exact fields, destination) and an approval; sync.js sends the
+// approved snapshot through family.js shareForSync (tests/family-share.test.mjs). forCoach() is still only called
+// inside family.js.
+ok('F1 fixed: the approved share goes through the coach sync (shareForSync), forCoach stays inside family.js', /export function forCoach/.test(src('family.js')) && callers.length === 0 && /shareForSync\(S\)/.test(src('sync.js')) && /export function sharePreview/.test(src('family.js')), callers);
 const nullShare = (() => { const x = { profile: { age: 40 } }; F.save(x, 'reported', [{ who: 'mother', k: 'diabetes' }], { kept: true }); return F.forCoach(x); })();
 ok('forCoach() gives nothing while sharing is off', nullShare === null);
 ok('cycle information never goes to a coach: sync.js sends cycle_flag as null only', /cycle_flag: null/.test(src('sync.js')) && !/cycle_flag: (?!null)/.test(src('sync.js')));

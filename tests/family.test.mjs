@@ -55,9 +55,13 @@ check('tile is there before any answer, with no value', (t => t && t.go === 'fam
 const readers = readdirSync('js').filter(f => f.endsWith('.js')).filter(f => /S\.family|\bfamily\.js|from '\.\/family/.test(readFileSync(`js/${f}`, 'utf8')));
 // 14 Dec 2026 5/5 work (family): the Bloods screen (this phone only) now shows which saved results are worth taking to
 // the doctor because of the family note, so bloods-ui.js reads it too. Still no sync, coach, cloud, AI or plan file.
-check('only the family files, the Longevity tile and screen, and the Bloods screen read it', readers.sort().join() === 'biology.js,bloods-ui.js,family-ui.js,family.js,longevity-ui.js', readers);
+// 18 Dec 2026: finding F1. "Share the condition names with my coach" now delivers what the person approved in a
+// preview, so js/sync.js imports family.js's shareForSync/markShareSync (and nothing else). Every other reader is as before.
+check('only the family files, the Longevity tile and screen, the Bloods screen, and sync (approved share only) read it', readers.sort().join() === 'biology.js,bloods-ui.js,family-ui.js,family.js,longevity-ui.js,sync.js', readers);
+check('sync.js takes only the approved share from family.js', /import \{ shareForSync, markShareSync \} from '\.\/family\.js'/.test(readFileSync('js/sync.js', 'utf8')) && !/S\.family|forCoach/.test(readFileSync('js/sync.js', 'utf8')));
 const syncish = readdirSync('js').filter(f => /sync|cloud|coach|brain|ai|chat|muhammad|signals|adapt/i.test(f));
-check(`no sync, coach, cloud, AI or plan file touches it (${syncish.length} files checked)`, syncish.every(f => !/family/i.test(readFileSync(`js/${f}`, 'utf8').replace(/\/\/.*$/gm, '')) || !/S\.family|family\.js/.test(readFileSync(`js/${f}`, 'utf8'))), syncish.filter(f => /S\.family|family\.js/.test(readFileSync(`js/${f}`, 'utf8'))));
+// 18 Dec 2026: F1, sync.js is the one allowed sender (approved share only, checked just above).
+check(`no sync, coach, cloud, AI or plan file touches it except sync's approved share (${syncish.length} files checked)`, syncish.filter(f => f !== 'sync.js').every(f => !/family/i.test(readFileSync(`js/${f}`, 'utf8').replace(/\/\/.*$/gm, '')) || !/S\.family|family\.js/.test(readFileSync(`js/${f}`, 'utf8'))), syncish.filter(f => /S\.family|family\.js/.test(readFileSync(`js/${f}`, 'utf8'))));
 
 console.log(`family: ${n - fails} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);
