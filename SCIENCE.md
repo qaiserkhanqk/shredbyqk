@@ -570,6 +570,8 @@ A health score out of 100 for each week (Monday to Sunday). The month board aver
 
 Food and steps were added on 28 November 2026 (product owner: the score should use all the markers). The app shows the parts and the top ways to earn more this week.
 
+Proposed for a future competition period, off today (18 December 2026, owner's brief §2A): training version 2 counts only finished sessions (a stopped, partial, interrupted or safety-stopped session earns 0, and a planned day on a hold or with a safety stop is excused from the denominator). Only the training part changes. Rule, switch and rollback: `docs/launch/scoring-v2.md`.
+
 - **Ranking:** done on the server, among one coach's clients. It returns the top 50 plus your own row, so someone in 70th place sees "#70".
 - **Board name:** nickname, else first name + last initial, or "Anonymous" if hidden. Scores' health details are never visible to other clients.
 - **Month:** average points a week, counted from each person's first week on the board (see below).
