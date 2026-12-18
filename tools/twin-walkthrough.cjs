@@ -1,5 +1,7 @@
 // Walkthrough videos (QK's laboratory brief §27, 18 Dec 2026): four short screen recordings of the working build with a
-// synthetic person (no real data). Usage: NODE_PATH=<playwright> node tools/twin-walkthrough.cjs <app root> <out dir>
+// synthetic person (no real data). Usage: NODE_PATH=<playwright> node tools/twin-walkthrough.cjs <app root> <out dir> [only]
+// [only]: comma-separated clip numbers or names to record (e.g. "5,6"); all clips when left out.
+// 18 Dec 2026: clips 5 (My bowls) and 6 (the four combat sports) added, QK: "record walkthrough videos of My Bowl and the new sports".
 // Writes <out>/<name>.webm and, when ffmpeg is installed, <name>.mp4 (H.264, plays on any phone).
 const path = require('path'), fs = require('fs');
 const { launch } = require(path.join(__dirname, '..', 'tests', 'browser.cjs'));
@@ -33,12 +35,14 @@ const LAB = `(() => {
 
 const { execFileSync } = require('child_process');
 (async () => {
-  const [ROOT, OUT] = process.argv.slice(2); fs.mkdirSync(OUT, { recursive: true });
+  const [ROOT, OUT, ONLY] = process.argv.slice(2); fs.mkdirSync(OUT, { recursive: true });
+  const wanted = name => !ONLY || ONLY.split(',').some(o => name === o || name.startsWith(o + '-'));
   const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, decodeURIComponent(p));
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
   const b = await launch();
   const W = 390, H = 844, pause = ms => new Promise(r => setTimeout(r, ms));
   async function clip(name, cond, steps) {
+    if (!wanted(name)) return;
     const t0 = Date.now(); const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: W, height: H }, recordVideo: { dir: OUT, size: { width: W, height: H } } });
     await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
@@ -53,7 +57,11 @@ const { execFileSync } = require('child_process');
     const slide = async (sel, from, to, n = 24) => { for (let i = 0; i <= n; i++) { await R(`const s = r.querySelector('${sel}'); s.value = ${from} + (${to} - ${from}) * ${i} / ${n}; s.dispatchEvent(new Event('input'))`); await pause(70); } };
     await go('today'); await pause(600);
     const skip = ((Date.now() - t0) / 1000 - 0.3).toFixed(2); // the mp4 starts on Home, not on the sign-up
-    await steps({ p, go, R, openReview, scrollTo, slide });
+    // Main-page helpers for clips 5 and 6: open any fold around an element, scroll it to the middle, then tap or type slowly.
+    const show = async (sel, block = 'center') => { await p.$eval(sel, (el, b) => { for (let d = el.closest('details'); d; d = d.parentElement?.closest('details')) if (!el.closest('summary') || el.closest('summary').parentElement !== d) d.open = true; el.scrollIntoView({ behavior: 'smooth', block: b }); }, block); await pause(900); };
+    const tap = async (sel, wait = 700) => { await show(sel); await p.click(sel); await pause(wait); };
+    const type = async (sel, text) => { await show(sel); await p.click(sel); await p.type(sel, text, { delay: 90 }); await pause(250); };
+    await steps({ p, go, R, openReview, scrollTo, slide, show, tap, type, pause });
     await pause(800); const v = p.video(); await c.close();
     const webm = path.join(OUT, name + '.webm'); fs.renameSync(await v.path(), webm);
     try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', skip, '-i', webm, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(OUT, name + '.mp4')]); } catch { /* ffmpeg missing: webm only */ }
@@ -83,6 +91,39 @@ const { execFileSync } = require('child_process');
   });
   await clip('4-joints', 'cuff', async ({ openReview, scrollTo, slide, R, go }) => {
     await openReview(); await scrollTo('labJoint'); await slide('#labJoint input', 0, 180, 36); await slide('#labJoint input', 180, 60, 18);
+  });
+  await clip('5-my-bowl', 'pfp', async ({ p, go, show, tap, type, pause }) => {
+    await go('food'); await show('#foodBowls', 'start'); await pause(600);
+    await tap('#foodBowls summary'); await tap('[data-bwadd]');
+    await type('#bwName', "Ammi's katori"); await p.selectOption('#bwKind', 'katori'); await pause(500);
+    await tap('input[name=bwHow][value=marks]');
+    for (const [i, h, m] of [[0, 20, 60], [1, 40, 150], [2, 55, 230]]) { await type(`[data-mh="${i}"]`, String(h)); await type(`[data-mm="${i}"]`, String(m)); }
+    await tap('#bwForm button[type=submit]', 1500);
+    await type('#bwHeight', '30'); await tap('[data-bwcalc]', 2500); await show('#bwResult'); await pause(2500);
+    await type('#bwScale', '118'); await tap('[data-bwcalc]', 2500); await show('#bwResult'); await pause(2200);
+    await tap('[data-bwfull]', 2500);
+    // A mistake on a second bowl: shown in place, nothing typed is lost.
+    await tap('[data-bwadd]'); await type('#bwName', 'Steel bowl'); await tap('input[name=bwHow][value=marks]');
+    await type('[data-mh="0"]', '30'); await type('[data-mm="0"]', '200'); await type('[data-mh="1"]', '50'); await type('[data-mm="1"]', '120');
+    await tap('#bwForm button[type=submit]', 2800); await tap('[data-bwcancel]', 800); await show('#foodBowls', 'start'); await pause(1500);
+  });
+  await clip('6-combat-sports', 'pfp', async ({ p, go, show, tap, pause }) => {
+    await go('train'); await p.evaluate(() => { const d = document.querySelector('#progSwitch'); if (d) d.open = true; });
+    await show('#perfLabBtn'); await p.evaluate(() => document.querySelector('#perfLabBtn').click()); await pause(900);
+    await tap('#rsheet [data-perf=sport]', 1200);
+    await show('#rsheet [data-sport=wrestling]'); await pause(1500);                      // the four new sports in the list
+    await tap('#rsheet [data-sport=muayThai]', 1200); await tap('#rsheet [data-role=kicker]', 1200); await tap('#rsheet [data-phase=pre]', 1800);
+    await pause(800); await show('#rsheetBody .prog-day'); await pause(2200);
+    await tap('#sportDepth summary', 1200); await show('#sportDepth [data-dir]'); await pause(1800); await show('#sportDepth [data-seg]'); await pause(1800);
+    await show('#sportDepth [data-tref]'); await pause(2600);
+    await show('#rsheet .phase-seg'); await tap('#rsheet [data-athphase=rtp]', 1600);
+    await show('#rtpLadder'); await pause(3200);
+    for (const id of ['ath-wrestling-light-off', 'ath-bjj-gi-pre', 'ath-taekwondo-attacker-in']) {
+      await p.evaluate(i => window.__shred.showProgram(i), id); await pause(900);
+      await show('#rsheetTitle', 'start'); await pause(1400); await show('#rsheetBody .prog-day'); await pause(1800);
+      if (!(await p.$eval('#sportDepth', e => e.open).catch(() => true))) await tap('#sportDepth summary', 900);
+      await show('#sportDepth [data-tref]'); await pause(2000);
+    }
   });
   await b.close();
 })();
