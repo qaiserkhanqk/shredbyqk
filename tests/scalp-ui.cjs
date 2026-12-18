@@ -67,6 +67,10 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
   check('photos-stay-on-phone line shown', /stay on this phone/.test(await p.textContent('#spIntro')));
   await p.click('[data-sptone=darker]'); await p.waitForTimeout(300);
   check('tone answer saved', await p.evaluate(() => window.__shred.S.beauty.hair.scalp.setup.tone === 'darker'));
+  // Shorter process (18 Dec 2026): pick what to track; the first time is all five as a starting point.
+  await p.click('[data-spfocus=top]'); await p.waitForTimeout(300);
+  check('focus saved and first visit asks for all five', await p.evaluate(() => window.__shred.S.beauty.hair.scalp.setup.focus === 'top') && /Due now: 5 photos/.test(await p.textContent('#spPlan')) && /starting point/.test(await p.textContent('#spPlan')), await p.textContent('#spPlan'));
+  check('photo is taken by itself by default', await p.evaluate(() => document.querySelector('#spAuto').checked && !document.querySelector('#spTimer').checked));
   await p.evaluate(() => window.scrollTo(0, 0)); await shot(p, '1-start.png');
 
   // Live camera (Chromium's fake camera): guide drawn, live checks run.
@@ -76,7 +80,7 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
   check('camera starts and the guide is drawn', await p.evaluate(() => { const v = document.querySelector('#spVideo'); return v.videoWidth > 0 && !!document.querySelector('#spCam .sp-guide line'); }));
   check('live checks show sharp / light', /Sharp/.test(await p.textContent('#spChecks')) && /Light/.test(await p.textContent('#spChecks')), await p.textContent('#spChecks'));
   await p.locator('#spCapture').scrollIntoViewIfNeeded(); await shotEl(p, '#spCapture', '2-camera-guide.png');
-  await p.evaluate(() => document.querySelector('#spTimer').checked = false);
+  await p.evaluate(() => { document.querySelector('#spTimer').checked = false; document.querySelector('#spAuto').checked = false; });
   await p.click('#spSnap'); await p.waitForTimeout(1500);
   check('camera photo goes to the check step', await p.evaluate(() => !document.querySelector('#spReview').hidden));
   await p.click('[data-spretake]'); await p.waitForTimeout(200);
@@ -95,6 +99,8 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
   await p.fill('#spWash', '2'); await p.click('[data-sprate=itch]');
   await p.locator('#spReview').scrollIntoViewIfNeeded(); await shotEl(p, '#spReview', '4-photo-estimates.png');
   await p.click('[data-spsave]'); await p.waitForTimeout(800);
+  check('after saving it moves on to the next photo due', await p.evaluate(() => document.querySelector('[data-spview].on')?.dataset.spview === 'crown') && /Due now: 4 photos/.test(await p.textContent('#spPlan')), await p.textContent('#spPlan'));
+  await p.click('[data-spview=parting]'); await p.waitForTimeout(400);
   const s1 = await p.evaluate(() => window.__shred.S.beauty.hair.scalp.scans);
   check('saved: one scan with light, sharpness, estimate, wash day, rating', s1.length === 1 && s1[0].view === 'parting' && s1[0].measures.share > 0 && s1[0].wash === 2 && s1[0].ratings.itch === true, JSON.stringify(s1));
   check('picture kept in this phone\'s storage, not in the app data', await p.evaluate(async id => { const d = await new Promise(r => { const q = indexedDB.open('shred_scalp', 1); q.onsuccess = () => r(q.result); }); const v = await new Promise(r => { const q = d.transaction('photos').objectStore('photos').get(id); q.onsuccess = () => r(q.result); }); d.close(); return v instanceof Blob && !JSON.stringify(window.__shred.S).includes('data:image'); }, s1[0].id));
@@ -104,6 +110,7 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
   await p.evaluate(D => { window.__shred.S.beauty.hair.scalp.scans[0].at -= 91 * D; }, DAY);
   await upload(p, await photo(p, { part: 0.14, seed: 9 }), 'parting-mar.png');
   await p.fill('#spWash', '2'); await p.click('[data-spsave]'); await p.waitForTimeout(900);
+  await p.click('[data-spview=parting]'); await p.waitForTimeout(500);
   check('ghost of the last photo shown over the camera', await p.evaluate(() => !!document.querySelector('#spGhost')));
   const cmpText = await p.textContent('#spCompare');
   check('compare: slider with both dates', await p.evaluate(() => !!document.querySelector('#spSlide') && !!document.querySelector('#spRange') && document.querySelectorAll('#spSlide .sp-tag').length === 2));
@@ -119,7 +126,23 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
   // Different wash day → warned as not comparable.
   await upload(p, await photo(p, { part: 0.14, seed: 11 }), 'parting-wash.png');
   await p.fill('#spWash', '6'); await p.click('[data-spsave]'); await p.waitForTimeout(900);
+  await p.click('[data-spview=parting]'); await p.waitForTimeout(500);
   check('different wash day: warned, not "fair to compare"', /Different wash days/.test(await p.textContent('#spCompare')));
+
+  // Taken by itself: a still, sharp, well-lit camera picture is photographed without a tap.
+  await p.click('[data-spview=templeL]'); await p.waitForTimeout(400);
+  const still = await photo(p, { part: 0.02, seed: 21 });
+  await p.evaluate(async b64 => {
+    const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+    const c = document.createElement('canvas'); c.width = 600; c.height = 800; const g = c.getContext('2d');
+    const draw = () => g.drawImage(img, 0, 0, 600, 800); draw(); setInterval(draw, 100);
+    navigator.mediaDevices.getUserMedia = async () => c.captureStream(10);
+  }, still);
+  await p.click('[data-spcam=back]');
+  const auto = await p.waitForFunction(() => !document.querySelector('#spReview').hidden, null, { timeout: 15000 }).then(() => true, () => false);
+  check('still camera: photo taken by itself, no tap', auto, await p.textContent('#spCamMsg').catch(() => ''));
+  check('the automatic photo passed the checks', await p.evaluate(() => !!document.querySelector('#spGood') && !!document.querySelector('[data-spsave]')));
+  await p.click('[data-spretake]'); await p.waitForTimeout(200);
 
   // Red flag → doctor card here and on the Hair page.
   await p.click('[data-spview=crown]'); await p.waitForTimeout(400);

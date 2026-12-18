@@ -59,7 +59,56 @@ export const CUT = Object.freeze({
   sameWidth: 0.15,    // [J] parting width within 15% of the earlier one: "about the same"
   dueDays: 28,        // [J] once a month; hair changes slowly (Olsen 2012 compared photos months apart)
   pastDays: 91,       // [J] the default comparison: the photo nearest 3 months ago
+  fullDays: 91,       // [J] views outside your focus: once every 3 months, so a change there is not missed
+  stillMax: 6,        // [J] mean grey change between two looks 0.4 s apart (0–255, 30×40 picture) under which the phone counts as still
+  alignMin: 0.6,      // [J] picture-layout match with your last photo of this view (correlation −1…1) needed to take it automatically
+  readyTicks: 3,      // [J] all checks passing on 3 looks in a row (about 1.2 s) before the photo is taken automatically
 });
+
+/* ---------- What to track (QK 18 Dec 2026: shorter, with exactness first) ---------- */
+// Only the crown and parting photos give numbers; the front and temples are compared by eye for a hairline moving back
+// (Olsen 2012 views). So a person tracks their own concern every month and the rest every 3 months. Every view still
+// gets the same checks, so no photo is less exact than before; a first visit takes all five as the starting point.
+export const FOCUS = Object.freeze({
+  top: { label: 'Thinning on top', views: ['crown', 'parting'] },
+  front: { label: 'Hairline moving back', views: ['front', 'templeL', 'templeR'] },
+  both: { label: 'Both, or not sure', views: ['crown', 'parting', 'front', 'templeL', 'templeR'] },
+});
+/** The views due now, in order: focus views monthly, the others every 3 months, all of them the first time. */
+export function plan(scans = [], focus = 'both', now = Date.now()) {
+  const mine = (FOCUS[focus] || FOCUS.both).views;
+  const isDue = id => { const l = latestOf(scans, id); return !l || now - l.at >= (mine.includes(id) ? CUT.dueDays : CUT.fullDays) * DAY; };
+  const views = VIEWS.map(v => v.id).filter(isDue);
+  return { views, focus: mine, full: views.length === VIEWS.length };
+}
+
+/* ---------- Taking the photo automatically ---------- */
+/** Small grey picture (30×40) for the stillness and line-up checks. `data` is RGBA w×h. */
+export function thumb(data, w, h, tw = 30, th = 40) {
+  const out = new Float32Array(tw * th);
+  for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) {
+    let sum = 0, n = 0; const x0 = Math.floor(x * w / tw), x1 = Math.max(x0 + 1, Math.floor((x + 1) * w / tw)), y0 = Math.floor(y * h / th), y1 = Math.max(y0 + 1, Math.floor((y + 1) * h / th));
+    for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) { const i = (yy * w + xx) * 4; sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]; n++; }
+    out[y * tw + x] = sum / n;
+  }
+  return out;
+}
+/** Mean absolute change between two thumbs (0–255): small means the phone is being held still. */
+export const motion = (a, b) => { if (!a || !b || a.length !== b.length) return Infinity; let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
+/** How well the picture's layout matches the last photo (Pearson correlation of the thumbs, −1…1); 1 if there is none. */
+export function alignment(now, last) {
+  if (!last) return 1; if (!now || now.length !== last.length) return 0;
+  const n = now.length; let ma = 0, mb = 0; for (let i = 0; i < n; i++) { ma += now[i]; mb += last[i]; } ma /= n; mb /= n;
+  let sab = 0, saa = 0, sbb = 0; for (let i = 0; i < n; i++) { const a = now[i] - ma, b = last[i] - mb; sab += a * b; saa += a * a; sbb += b * b; }
+  return saa && sbb ? sab / Math.sqrt(saa * sbb) : 0;
+}
+/** One look at the camera → { ready, why }: sharp and well lit (quality), held still, and lined up with the last photo. */
+export function readiness(q, move, align) {
+  if (!q?.ok) return { ready: false, why: q?.issues?.[0]?.text || 'Fit the guide.' };
+  if (!(move <= CUT.stillMax)) return { ready: false, why: 'Hold the phone still.' };
+  if (!(align >= CUT.alignMin)) return { ready: false, why: 'Line up with the faint picture of your last photo.' };
+  return { ready: true, why: 'Ready. Hold still.' };
+}
 export const BOX = 0.5; // the fixed area: a centred square half the picture's width [J]
 
 /* ---------- Pixels ---------- */

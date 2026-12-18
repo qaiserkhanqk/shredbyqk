@@ -74,6 +74,10 @@ does not change the sharpness reading or move the estimate by more than 1 point.
 | sameWidth | 0.15 | Parting width within 15% = "about the same" |
 | dueDays | 28 | A view is "due" after 4 weeks |
 | pastDays | 91 | The default comparison: the photo nearest 3 months before the latest |
+| fullDays | 91 | Views outside the person's focus are due every 3 months (focus views monthly); judgement, added 18 Dec 2026 when QK asked for a shorter process |
+| stillMax | 6 | Mean grey change (0–255) between two 30×40 looks 0.4 s apart below which the phone counts as held still; judgement, set on synthetic pictures |
+| alignMin | 0.6 | Correlation of the 30×40 picture layout with the last photo of the view needed for the automatic photo; judgement, set on synthetic pictures, to re-check on real photos |
+| readyTicks | 3 | All checks pass on 3 looks in a row (about 1.2 s) before the photo is taken by itself; judgement |
 
 The light cut-offs (too dark, too bright, different light) are the shared ones in `js/skin.js`.
 

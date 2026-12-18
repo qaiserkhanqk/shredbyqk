@@ -8,7 +8,7 @@ import { beauty, isMinor } from './beauty/profile.js';
 import { readProtoFlags } from './proto-flags.js';
 import { SEE_WHO } from './beauty/focus.js';
 
-let X = null, view = 'crown', cam = null, shot = null, cmp = { a: null, b: null, mode: 'slide' }, urls = [];
+let X = null, view = 'crown', picked = false, cam = null, shot = null, cmp = { a: null, b: null, mode: 'slide' }, urls = [];
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -47,16 +47,20 @@ export async function renderScalp() {
   $('#spOff').innerHTML = kid ? '<p class="small" style="margin:0">The scalp scanner is for adults. Your Hair page has tips for you.</p>'
     : '<p class="small" style="margin:0" id="spOffText">The scalp scanner is a prototype and is switched off.</p>';
   if (!on || kid) return stopCam();
-  const s = st(), v = SC.viewById(view);
+  const s = st(), pl = SC.plan(s.scans, s.setup.focus || 'both');
+  if (!picked && pl.views.length) view = pl.views[0]; // open on the first photo due
+  const v = SC.viewById(view), names = ids => ids.map(id => SC.viewById(id).short.toLowerCase()).join(', ');
   $('#spIntro').innerHTML = `<div class="card-head"><b>Photos the same way each time</b><span class="muted small">prototype</span></div>
-    <p class="small" style="margin:0">Five views, once a month. Then slide between this month and 3 months ago.</p>
+    <div class="hr-q"><span class="small"><b>What do you want to track?</b></span><div class="chips-wrap" role="group" aria-label="What do you want to track">${Object.entries(SC.FOCUS).map(([id, f]) => `<button type="button" class="mchip${(s.setup.focus || 'both') === id ? ' on' : ''}" aria-pressed="${(s.setup.focus || 'both') === id}" data-spfocus="${id}">${esc(f.label)}</button>`).join('')}</div>
+    <p class="muted small" style="margin:0">Those photos once a month; the others every 3 months so nothing is missed.</p></div>
+    <p class="small" style="margin:0" id="spPlan">${pl.views.length ? `<b>Due now: ${pl.views.length} photo${pl.views.length === 1 ? '' : 's'}</b> (${esc(names(pl.views))})${pl.full && !s.scans.length ? '. The first time takes all five, as your starting point.' : '.'}` : '<b>Nothing due.</b> Your next photos are due next month.'} Each one is taken by itself once it is sharp, well lit, held still and lined up with last time.</p>
     <details class="small"><summary class="linkbtn small">Keep them comparable</summary><ul class="sk-list">${SC.SAME_EVERY_TIME.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul><p class="muted small" style="margin:4px 0 0">Source: ${esc(SC.SRC.imaging)}</p></details>
     <div class="hr-q"><span class="small"><b>Your hair against your scalp</b></span><div class="chips-wrap" role="group" aria-label="Your hair against your scalp">${[['darker', 'Hair darker than scalp'], ['lighter', 'Hair lighter than scalp'], ['same', 'They look alike']].map(([id, t]) => `<button type="button" class="mchip${s.setup.tone === id ? ' on' : ''}" aria-pressed="${s.setup.tone === id}" data-sptone="${id}">${t}</button>`).join('')}</div>
     <p class="muted small" style="margin:0">Used only to tell hair from scalp in the photo.</p></div>
     <p class="muted small" style="margin:0">Photos stay on this phone. They are not uploaded and not in the backup file.</p>`;
 
-  $('#spViews').innerHTML = `<div class="card-head"><b>Choose a view</b></div><div class="sp-views" role="group" aria-label="Views">${SC.VIEWS.map(x => { const l = SC.latestOf(s.scans, x.id), d = SC.due(s.scans, x.id);
-    return `<button type="button" class="mchip${x.id === view ? ' on' : ''}" aria-pressed="${x.id === view}" data-spview="${x.id}">${esc(x.short)} <span class="muted">${l ? (d ? 'due' : day(l.at).replace(/ \d{4}$/, '')) : 'new'}</span></button>`; }).join('')}</div>`;
+  $('#spViews').innerHTML = `<div class="card-head"><b>Choose a view</b></div><div class="sp-views" role="group" aria-label="Views">${SC.VIEWS.map(x => { const l = SC.latestOf(s.scans, x.id), d = pl.views.includes(x.id);
+    return `<button type="button" class="mchip${x.id === view ? ' on' : ''}" aria-pressed="${x.id === view}" data-spview="${x.id}">${esc(x.short)} <span class="muted">${d ? 'due' : l ? day(l.at).replace(/ \d{4}$/, '') : 'new'}</span></button>`; }).join('')}</div>`;
 
   const last = SC.latestOf(s.scans, view), ghost = last ? await urlOf(last.id) : '';
   $('#spCapture').innerHTML = `<div class="card-head"><b>${esc(v.title)}</b><span class="muted small">${last ? `last ${day(last.at)}` : 'first photo'}</span></div>
@@ -65,7 +69,8 @@ export async function renderScalp() {
     <ul class="sp-checks" id="spChecks"><li class="small">• Camera off</li></ul>
     <p class="small" style="margin:0" id="spCamMsg">${ghost ? 'The faint picture is your last photo. Line up with it.' : 'Start the camera and fit the guide.'}</p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="ghost" data-spcam="back">Back camera</button><button type="button" class="ghost" data-spcam="front">Front camera</button>
-      <label class="check"><input type="checkbox" id="spTimer" ${view === 'crown' || view === 'parting' ? 'checked' : ''}> 5-second timer with voice</label></div>
+      <label class="check"><input type="checkbox" id="spAuto" checked> Take it by itself when ready (with voice)</label>
+      <label class="check"><input type="checkbox" id="spTimer"> 5-second timer when I tap</label></div>
     <button type="button" class="cta" id="spSnap" data-spsnap disabled>Take photo</button>
     <label class="linkbtn sk-file small">Choose a photo instead<input type="file" id="spFile" accept="image/*" hidden></label>`;
   if (!shot) $('#spReview').hidden = true;
@@ -79,7 +84,8 @@ async function startCam(facing) {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing === 'back' ? 'environment' : 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
     vEl.srcObject = stream; vEl.classList.toggle('mirror', facing !== 'back'); await vEl.play();
-    cam = { stream, facing, timer: setInterval(tick, 400), busy: false, ok: false };
+    cam = { stream, facing, timer: setInterval(tick, 400), busy: false, ok: false, prev: null, last: null, readyN: 0, taking: false };
+    const g = $('#spGhost'); if (g) { try { await g.decode?.(); const c = crop(g, g.naturalWidth, g.naturalHeight, AW, AH); cam.last = SC.thumb(pixels(c), AW, AH); } catch { /* no line-up check */ } }
     $('#spCamMsg').textContent = facing === 'back' ? 'Back camera: a helper holds the phone, or use the timer.' : 'Front camera: you can see yourself; hold the phone where the guide fits.';
   } catch { $('#spCamMsg').textContent = 'The camera could not start. Allow camera access in Settings, or choose a photo instead.'; }
 }
@@ -95,20 +101,26 @@ function tick() {
   if (!cam || cam.busy) return; const v = $('#spVideo'); if (!v?.videoWidth) return;
   cam.busy = true;
   try {
-    const c = crop(v, v.videoWidth, v.videoHeight, AW, AH), q = SC.quality(pixels(c), AW, AH, SC.firstOf(st().scans, view));
+    const c = crop(v, v.videoWidth, v.videoHeight, AW, AH, cam.facing !== 'back'), px = pixels(c), q = SC.quality(px, AW, AH, SC.firstOf(st().scans, view));
+    const th = SC.thumb(px, AW, AH), move = SC.motion(th, cam.prev), align = SC.alignment(th, cam.last), r = SC.readiness(q, move, align); cam.prev = th;
     const has = id => q.issues.some(i => i.id === id);
     cam.ok = q.ok;
-    $('#spChecks').innerHTML = [['Sharp', !has('blur')], ['Light', !has('dark') && !has('bright')], ['Same light as your first photo', !has('different') && !has('colour')]].map(([t, y]) => `<li class="small ${y ? 'ok' : 'hot'}">${y ? '✓' : '•'} ${t}</li>`).join('');
-    if (!$('#spCount') || $('#spCount').hidden) $('#spCamMsg').textContent = q.ok ? 'Ready. Hold still.' : q.issues[0].text;
+    $('#spChecks').innerHTML = [['Sharp', !has('blur')], ['Light', !has('dark') && !has('bright')], ['Same light as your first photo', !has('different') && !has('colour')], ['Held still', move <= SC.CUT.stillMax],
+      ...(cam.last ? [['Lined up with last time', align >= SC.CUT.alignMin]] : [])].map(([t, y]) => `<li class="small ${y ? 'ok' : 'hot'}">${y ? '✓' : '•'} ${t}</li>`).join('');
+    if (!$('#spCount') || $('#spCount').hidden) $('#spCamMsg').textContent = r.why;
     $('#spSnap').disabled = false;
+    // Take it by itself once every check has passed on a few looks in a row.
+    cam.readyN = r.ready ? cam.readyN + 1 : 0;
+    if (cam.readyN >= SC.CUT.readyTicks && $('#spAuto')?.checked && !cam.taking) snap(true);
   } finally { if (cam) cam.busy = false; }
 }
 const say = t => { try { const u = new SpeechSynthesisUtterance(t); u.lang = 'en-GB'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { /* no voice on this phone */ } };
 const wait = ms => new Promise(r => setTimeout(r, ms));
-async function snap() {
-  const v = $('#spVideo'); if (!cam || !v?.videoWidth) return;
-  const btn = $('#spSnap'); btn.disabled = true;
-  if ($('#spTimer')?.checked) {
+async function snap(auto = false) {
+  const v = $('#spVideo'); if (!cam || !v?.videoWidth || cam.taking) return;
+  cam.taking = true; const btn = $('#spSnap'); btn.disabled = true;
+  if (auto) say('Hold still');
+  else if ($('#spTimer')?.checked) {
     const box = $('#spCount'); box.hidden = false; say('Hold still');
     for (let n = 5; n >= 1; n--) { box.textContent = n; if (n <= 3) say(String(n)); await wait(1000); if (!cam) return; }
     box.hidden = true;
@@ -116,8 +128,8 @@ async function snap() {
   // Take a short burst and keep the sharpest frame (a hand-held phone wobbles).
   let best = null;
   for (let i = 0; i < 5; i++) { const c = crop(v, v.videoWidth, v.videoHeight, W, Hh, cam.facing !== 'back'), small = crop(c, W, Hh, AW, AH), sh = SC.sharpness(SC.toGrey(pixels(small), AW, AH), AW, AH); if (!best || sh > best.sh) best = { c, sh }; await wait(120); }
-  if ($('#spTimer')?.checked) say('Done');
-  stopCam(); await review(best.c, 'camera');
+  if (auto || $('#spTimer')?.checked) say('Done');
+  stopCam(); await review(best.c, auto ? 'auto' : 'camera');
 }
 
 /* ---------- Review a photo ---------- */
@@ -152,8 +164,9 @@ async function save() {
   if (flags.length) { const h = beauty(X.S).hair; h.profile ||= {}; for (const f of flags) if (![].concat(h.profile.other || []).includes(f)) h.profile = H.toggle(h.profile, 'other', f); }
   X.persist(); shot = null; $('#spReview').hidden = true;
   cmp = { a: null, b: null, mode: cmp.mode };
+  const next = SC.plan(s.scans, s.setup.focus || 'both').views[0]; if (next) { view = next; picked = false; }
   await renderScalp();
-  X.toast(flags.length ? 'Saved. Please read the doctor note below.' : 'Saved on this phone.');
+  X.toast(flags.length ? 'Saved. Please read the doctor note below.' : next ? `Saved. Next: ${SC.viewById(next).short.toLowerCase()}.` : 'Saved. All photos for this month are done.');
 }
 
 /* ---------- Compare ---------- */
@@ -195,7 +208,8 @@ function renderHistory() {
 async function onClick(e) {
   const t = e.target, s = () => st();
   const tone = t.closest('[data-sptone]'); if (tone) { s().setup.tone = tone.dataset.sptone; X.persist(); return renderScalp(); }
-  const vw = t.closest('[data-spview]'); if (vw) { stopCam(); view = vw.dataset.spview; shot = null; cmp = { a: null, b: null, mode: cmp.mode }; return renderScalp(); }
+  const fo = t.closest('[data-spfocus]'); if (fo) { stopCam(); s().setup.focus = fo.dataset.spfocus; picked = false; shot = null; X.persist(); return renderScalp(); }
+  const vw = t.closest('[data-spview]'); if (vw) { stopCam(); view = vw.dataset.spview; picked = true; shot = null; cmp = { a: null, b: null, mode: cmp.mode }; return renderScalp(); }
   const c = t.closest('[data-spcam]'); if (c) return startCam(c.dataset.spcam);
   if (t.closest('[data-spsnap]')) return snap();
   if (t.closest('[data-spsave]')) return save();
