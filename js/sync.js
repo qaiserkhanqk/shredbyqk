@@ -173,6 +173,16 @@ export class Cloud {
   labels(ids, fromIso) { return ids.length ? this.req(`/rest/v1/form_labels?client_id=in.(${ids.join(',')})&at=gte.${encodeURIComponent(fromIso)}&select=*&limit=10000`) : Promise.resolve([]); }
   scores(ids, fromWeek) { return ids.length ? this.req(`/rest/v1/scores?client_id=in.(${ids.join(',')})&week=gte.${fromWeek}&select=client_id,week,score,parts`) : Promise.resolve([]); }
   setPrizes(prizes) { return this.updateMe({ prizes }); }
+  // Prizes per board month (supabase/migrations/20261219_prize_offers.sql). null from an older server (no per-month
+  // record): the caller then falls back to the single list, read as this month's only.
+  async prizeOffers(month) {
+    try { const rows = await this.req('/rest/v1/rpc/coach_prize_offers', { method: 'POST', body: { p_month: month } }); return Object.fromEntries((rows || []).map(r => [String(r.place), r.description])); }
+    catch (e) { if (e.status === 404) return null; throw e; }
+  }
+  async setPrizeOffers(month, prizes) {
+    try { for (const k of ['1', '2', '3']) await this.req('/rest/v1/rpc/prize_offer_set', { method: 'POST', body: { p_month: month, p_place: +k, p_description: prizes[k] || '' } }); }
+    catch (e) { if (e.status !== 404) throw e; await this.setPrizes(prizes); }
+  }
   rewards(month) { return this.req(`/rest/v1/rewards?coach_id=eq.${this.uid}&month=eq.${month}&select=*`); }
   setReward(row) { return this.upsert('rewards', [{ coach_id: this.uid, ...row }], 'client_id,month'); }
   // Awards through the server's rules (supabase/migrations/20261215_awards.sql award_set). Absent on older servers.

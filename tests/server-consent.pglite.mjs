@@ -30,7 +30,9 @@ try {
 
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const MIG = fs.readdirSync(path.join(ROOT, 'supabase/migrations')).filter(f => f.endsWith('.sql')).sort().map(f => `supabase/migrations/${f}`);
-const OLD = MIG.filter(f => !/20261218_/.test(f)), NEW = MIG.filter(f => /20261218_/.test(f));
+// 18 Dec 2026: OLD is the 15 Dec server, so files dated before 20261218 only (it used to be "every file that is not
+// 20261218", which would put the later 20261219_prize_offers.sql on the 15 Dec server). Parts 3-5 still run every file.
+const OLD = MIG.filter(f => path.basename(f) < '20261218'), NEW = MIG.filter(f => /20261218_/.test(f));
 let pass = 0, fail = 0, reproduced = 0;
 const ok = (name, cond, extra = '') => { if (cond) pass++; else { fail++; console.log('FAIL', name, extra); } };
 const defect = (name, cond) => { if (cond) reproduced++; else console.log('NOT REPRODUCED', name); };

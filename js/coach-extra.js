@@ -109,21 +109,29 @@ export async function loadAccuracy() {
     ${a.byExercise.length ? `<p class="muted small" style="margin:4px 0 0">Counting by exercise: ${a.byExercise.slice(0, 6).map(e => `${esc(e.ex)} ${e.exactPct}% (${e.n})`).join(' · ')}</p>` : ''}
     ${a.unclearShare ? `<p class="muted small" style="margin:4px 0 0">${a.unclearShare}% of sets had reps QK couldn't see clearly (not judged). Better phone placement fixes these.</p>` : ''}`;
 }
+// Demo prizes, one list per board month (18 Dec 2026). The old single list counts as this month's only.
+const demoPrizes = id => JSON.parse(localStorage.getItem(`qk_demo_prizes:${id}`) || (id === legacyMonthOf(Date.now()).id ? localStorage.getItem('qk_demo_prizes') : null) || 'null');
 export async function loadBoard() {
-  const { state } = X, ids = (state.raw?.profiles || []).map(p => p.id);
+  const { state } = X, ids = (state.raw?.profiles || []).map(p => p.id), cur = legacyMonthOf(Date.now()), t = awardTarget();
   if (state.demo) {
     // Sample scores from each sample client's week, so the panel can be tried.
     // Six weeks of sample scores (sample data, never real): enough for last month's awards preview to be tried.
     board.scores = state.cards.flatMap((c, i) => [0, 1, 2, 3, 4, 5].map(w => ({ client_id: c.id, week: weekKey(Date.now() - w * 7 * D),
       score: Math.max(0, Math.min(100, c.daysTrained * 14 + Math.round((c.form || 60) / 5) - w * (i % 3) - i)) })));
-    board.rewards = JSON.parse(localStorage.getItem('qk_demo_rewards') || '[]'); board.prizes = JSON.parse(localStorage.getItem('qk_demo_prizes') || 'null');
+    board.rewards = JSON.parse(localStorage.getItem('qk_demo_rewards') || '[]');
+    board.prizes = demoPrizes(cur.id); board.targetPrizes = demoPrizes(t.id);
   } else {
     const from = weekKey(Date.now() - 62 * D);
-    const t = awardTarget();
     [board.scores, board.rewards] = await Promise.all([X.cloud.scores(ids, from).catch(() => []), X.cloud.rewards(`${t.id.slice(2)}-01`).catch(() => [])]);
-    board.prizes = (await X.cloud.me().catch(() => null))?.prizes || null;
+    // Prizes belong to a board month (supabase/migrations/20261219_prize_offers.sql). An older server has one list, read
+    // as this month's only: never assumed for the month being awarded.
+    const [now, then] = await Promise.all([X.cloud.prizeOffers(`${cur.id.slice(2)}-01`).catch(() => null), X.cloud.prizeOffers(`${t.id.slice(2)}-01`).catch(() => null)]);
+    board.prizes = now ?? ((await X.cloud.me().catch(() => null))?.prizes || null);
+    board.targetPrizes = then;
   }
+  board.month = cur.id;
   ['1', '2', '3'].forEach(k => ($(`#cbPrize${k}`).value = board.prizes?.[k] || ''));
+  const sum = $('#cbPrize1')?.closest('details')?.querySelector('summary b'); if (sum) sum.textContent = `Prizes for ${cur.label}`;
   renderBoard();
 }
 const weekRows = () => ranked(board.scores.filter(s => s.week === weekKey(Date.now())).map(s => ({ ...s })));
@@ -165,7 +173,7 @@ function renderAwards(P) {
   const canConfirm = phase === 'review';
   const line = s => {
     const done = live.find(r => r.place === s.place);
-    if (done) return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">${nm(done.client_id)}</span><span class="cb-won">${stateOf(done) === 'fulfilled' ? 'Given ✓' : 'Confirmed'}</span>${stateOf(done) === 'confirmed' ? `<button type="button" class="ghost small" data-award="${esc(done.client_id)}" data-place="${s.place}" data-do="fulfil">Mark given</button>` : ''}</div>`;
+    if (done) return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">${nm(done.client_id)}${done.prize ? ` · ${esc(done.prize)}` : ''}${done.terms_status === 'needs_clarification' ? ' · <span class="muted small">prize terms need confirming</span>' : ''}</span><span class="cb-won">${stateOf(done) === 'fulfilled' ? 'Given ✓' : 'Confirmed'}</span>${stateOf(done) === 'confirmed' ? `<button type="button" class="ghost small" data-award="${esc(done.client_id)}" data-place="${s.place}" data-do="fulfil">Mark given</button>` : ''}</div>`;
     if (s.state === 'proposed') return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">${nm(s.client_id)}</span><b>${s.score}</b>${canConfirm ? `<button type="button" class="ghost small" data-award="${esc(s.client_id)}" data-place="${s.place}">Confirm ${medal(s.place)}</button>` : ''}</div>`;
     if (s.state === 'tie') return `<div class="stack" style="gap:4px"><div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">Tie on ${s.score}: ${s.candidates.map(nm).join(', ')}</span></div>${canConfirm ? s.candidates.map(id => `<button type="button" class="ghost small" data-award="${esc(id)}" data-place="${s.place}">Give ${medal(s.place)} to ${nm(id)}</button>`).join('') : ''}<p class="muted small" style="margin:0">Your published rules decide ties. The places below wait until this one is settled.</p></div>`;
     return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name muted">${esc(s.why || 'Waiting')}</span></div>`;
@@ -179,12 +187,15 @@ function renderAwards(P) {
 async function savePrizes() {
   const prizes = Object.fromEntries(['1', '2', '3'].map(k => [k, $(`#cbPrize${k}`).value.trim().slice(0, 80)]).filter(([, v]) => v));
   try {
-    if (X.state.demo) localStorage.setItem('qk_demo_prizes', JSON.stringify(prizes)); else await X.cloud.setPrizes(prizes);
-    board.prizes = prizes; X.toast('Prizes saved. Clients see them on their leaderboard.');
+    const id = board.month || legacyMonthOf(Date.now()).id;
+    if (X.state.demo) localStorage.setItem(`qk_demo_prizes:${id}`, JSON.stringify(prizes)); else await X.cloud.setPrizeOffers(`${id.slice(2)}-01`, prizes);
+    board.prizes = prizes; X.toast('Prizes saved for this month. Clients see them on their leaderboard; earlier months keep theirs.');
   } catch (e) { X.toast(`Not saved: ${e.message}`); }
 }
 async function award(clientId, place, action = 'confirm') {
-  const now = Date.now(), t = awardTarget(now), month = `${t.id.slice(2)}-01`, prize = board.prizes?.[String(place)] || '';
+  // 18 Dec 2026 (V300 audit, Phase 2): the prize is the one offered for THAT month (board.targetPrizes), never this
+  // month's list. The server takes it from its own record and ignores what is sent; nothing is sent when unknown.
+  const now = Date.now(), t = awardTarget(now), month = `${t.id.slice(2)}-01`, prize = board.targetPrizes?.[String(place)] || null;
   const mine = board.rewards.find(r => r.client_id === clientId);
   const current = action === 'confirm' ? { state: 'review', place, client_id: clientId } : { state: mine ? stateOf(mine) : 'none', place, client_id: clientId };
   const others = board.rewards.filter(r => r.client_id !== clientId).map(r => ({ state: stateOf(r), place: r.place, client_id: r.client_id }));
@@ -194,7 +205,7 @@ async function award(clientId, place, action = 'confirm') {
     const key = awardKey(X.cloud?.uid || 'demo', t.id, place);
     let row;
     if (X.state.demo) row = { client_id: clientId, month, place, prize, status: check.award.state, given_at: action === 'fulfil' ? new Date(now).toISOString() : mine?.given_at || null };
-    else if (X.cloud.awardSet) row = await X.cloud.awardSet({ p_client: clientId, p_month: month, p_place: place, p_action: action, p_prize: prize, p_request_key: action === 'confirm' ? key : null });
+    else if (X.cloud.awardSet) row = await X.cloud.awardSet({ p_client: clientId, p_month: month, p_place: place, p_action: action, p_prize: null, p_request_key: action === 'confirm' ? key : null });
     else row = (await X.cloud.setReward({ client_id: clientId, month, place, prize, ...(action === 'fulfil' ? { given_at: new Date(now).toISOString() } : {}) }), { client_id: clientId, month, place, prize, status: check.award.state });
     board.rewards = [...board.rewards.filter(r => r.client_id !== clientId), row];
     if (X.state.demo) localStorage.setItem('qk_demo_rewards', JSON.stringify(board.rewards));
