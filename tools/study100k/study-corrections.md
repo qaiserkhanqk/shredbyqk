@@ -11,7 +11,7 @@ Frozen code used: old app `0d95acb0`, first candidate `911d01fe`. Manifest: the 
 ## What changed in the evaluator, and why
 
 Each item has a test in `tests/study100k-evaluator.test.mjs` that fails on evaluator v1 (`STUDY_EVAL=v1`) and passes on
-v2. Results: v2 14 passed, 0 failed; v1 2 passed, 11 failed (every §9A item fails).
+v2. Results: v2 14 passed, 0 failed; v1 3 passed, 11 failed (every §9A item fails; the three that pass check build capabilities, not the evaluator).
 
 1. **Real save and read-back.** v1 wrote sets with `workoutSlot: 0`. The candidate's outcome writer accepts only `am`
    or `pm`, so every outcome write on 911d01fe was rejected and the reader returned "started", shown on Home as
