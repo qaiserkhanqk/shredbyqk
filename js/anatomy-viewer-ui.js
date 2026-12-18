@@ -23,7 +23,7 @@ const PITCH = [-40, 70];   // [J] orbit limits so the body never flips upside do
  * flags: js/organs.js ORGAN_FLAGS (organViews is OFF). Only with organViews on, and only for organs marked available, is
  * there an Organs button and is the organ file fetched; otherwise the sheet is exactly as before the organ layer.
  */
-export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, fetchFn = globalThis.fetch, onClose, flags = ORGAN_FLAGS, onGut = null, onPlan = null } = {}) {
+export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, fetchFn = globalThis.fetch, onClose, flags = ORGAN_FLAGS, onGut = null, onPlan = null, large = false, reduced = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches } = {}) {
   ensureCss(doc);
   doc.querySelector('.av-sheet')?.__avClose?.();
   const start = openFor(ctx), list = structures();
@@ -33,16 +33,19 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
   const gut = ctx.feature === 'gut' && organsOn;
   if (gut) Object.assign(start, { title: 'Your gut', layer: 'combined', focus: 'W:lumbar', zoom: 2.1, targets: null, isolate: null, select: organList.includes(ctx.organ) ? 'organ:' + ctx.organ : null, note: 'Reference anatomy, not a picture of your organs.' });
   const st = { layer: start.layer, alpha: 1, sel: start.select, isolate: !!start.isolate, yaw: 0, pitch: 8, zoom: start.zoom || 1, pan: [0, 0], q: '', organs: gut };
-  let focusAt = null; // the joint the camera looks at (rehab), set once the pose is solved
+  let focusAt = null, startFocus = null; // the joint the camera looks at (rehab), set once the pose is solved
   const ac = new AbortController(), on = (el, ev, fn, o = {}) => el.addEventListener(ev, fn, { ...o, signal: ac.signal });
   const back = doc.activeElement;
   const el = doc.createElement('div');
-  el.className = 'av-sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'avTitle');
+  el.className = 'av-sheet' + (large ? ' av-large' : ''); el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'avTitle');
   el.innerHTML = `
     <div class="av-head"><div><span class="av-kind">${esc(KINDS[start.kind])}</span><h2 id="avTitle">${esc(start.title)}</h2></div>
       <button type="button" class="av-close" data-av="close" aria-label="Close the anatomy viewer">Close</button></div>
     <div class="av-stage"><canvas class="av-canvas" width="720" height="900" role="img" aria-label="3D reference anatomy. Drag to turn, pinch or scroll to zoom, two fingers or Shift-drag to move, tap a part to select it. With the keyboard: arrow keys turn and tilt, plus and minus zoom."></canvas>
-      <p class="av-fallback" role="status" hidden></p></div>
+      <p class="av-fallback" role="status" hidden></p>${large ? '<span class="av-label" aria-hidden="true" hidden></span>' : ''}</div>
+    ${large ? `<div class="av-row av-views" role="group" aria-label="Viewpoint">${VIEWS.map(([k, w]) => `<button type="button" data-av="view" data-view="${k}" aria-pressed="${k === 'front'}">${w}</button>`).join('')}
+      <button type="button" data-av="full" aria-pressed="false">Full screen</button><button type="button" data-av="report" aria-pressed="false">Report view</button></div>
+    <details class="av-tools"><summary>Layers, zoom and search</summary>` : ''}
     <div class="av-row" role="group" aria-label="Layers">
       ${[['combined', 'Both'], ['muscles', 'Muscles'], ['bones', 'Bones']].map(([k, w]) => `<button type="button" data-av="layer" data-layer="${k}" aria-pressed="${st.layer === k}">${w}</button>`).join('')}
       ${organsOn ? `<button type="button" data-av="organs" aria-pressed="${gut}">Organs</button>` : ''}
@@ -55,14 +58,18 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     <p class="av-turn muted small" aria-live="polite"></p>
     <section class="av-info" aria-live="polite"></section>
     <label class="av-search">${organsOn ? 'Find a muscle, bone or organ' : 'Find a muscle or bone'} <input type="search" data-av="q" autocomplete="off" placeholder="e.g. glutes, knee, deltoid"></label>
-    <ul class="av-list" aria-label="Parts you can select"></ul>
-    <p class="av-note">${esc(start.note)} Cross-sections and cut-away slices are not available in this viewer. ${esc(REVIEW.note)}</p>
+    <ul class="av-list" aria-label="Parts you can select"></ul>${large ? '</details>' : ''}
+    <p class="av-note">${esc(start.note)} ${large ? 'Double-tap a part to show it on its own. ' : ''}Cross-sections and cut-away slices are not available in this viewer. ${esc(REVIEW.note)}</p>
     ${organsOn ? `<p class="av-note av-organ-note"${gut ? '' : ' hidden'}>Organs: ${esc(organList.map(o => ORGAN_ASSETS[o].name.toLowerCase()).join(', '))}. Reference anatomy, not a picture of your organs; the muscles turn see-through so the organs show. Tap an organ to see what it does.</p>` : ''}
     <p class="av-credit">${esc(ATTRIBUTION)}</p>`;
   doc.body.appendChild(el);
   const $ = s => el.querySelector(s), cv = $('.av-canvas'), fb = $('.av-fallback');
   let r3 = null, sk = null, mglb = null, sol = null, raf = 0, dead = false;
   const centres = {}; // structure id → { pts: rest-space sample points, mat }
+  // Larger viewer: the canvas fills its box (about three quarters of the height), so its pixel size follows the box and the
+  // camera's aspect follows the canvas. Capped at 2x device pixels to spare the GPU on small phones.
+  const fit = () => { if (!large || !cv.clientWidth) return; const k = Math.min(2, globalThis.devicePixelRatio || 1), w = Math.round(cv.clientWidth * k), h = Math.round(cv.clientHeight * k); if (w && h && (w !== cv.width || h !== cv.height)) { cv.width = w; cv.height = h; draw(); } };
+  const ro = large && globalThis.ResizeObserver ? new ResizeObserver(fit) : null; ro?.observe(cv);
   const fallback = text => { fb.hidden = false; fb.textContent = text; cv.hidden = true; };
 
   function draw() {
@@ -74,6 +81,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
       // The exercise's group stays lit until the person picks another part; the opening joint isolates as a whole.
       const targets = start.targets && (!sel || st.sel === start.select) ? start.targets : muscleSel ? { main: [muscleSel], also: [] } : null;
       const isolate = st.isolate ? (start.isolate && (!sel || start.isolate.includes(st.sel)) ? start.isolate : boneSel ? [boneSel] : null) : null;
+      if (large) globalThis.queueMicrotask?.(placeLabel);
       r3.draw(sol, cam, { layer: st.layer, muscleAlpha: st.isolate && muscleSel ? 0.35 : st.alpha, targets, isolate, highlight: boneSel ? [boneSel] : [], ...(organsOn ? { organs: st.organs, organFocus: st.organs ? organItems.find(o => o.id === st.sel)?.organ || null : null } : {}) });
     });
   }
@@ -119,10 +127,35 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
       + r.missing.map(m => `<li class="av-missing">${esc(m)}: not in the bundled model, so it can't be shown.</li>`).join('')
       + (!r.found.length && !r.missing.length ? '<li class="av-muted">Nothing matches.</li>' : '');
   }
-  function select(id) { st.sel = id; st.planMsg = ''; renderInfo(); renderList(); draw(); }
+  function select(id) { st.sel = id; st.planMsg = ''; renderInfo(); renderList(); if (large) frame(id); draw(); }
+  // Larger viewer (viewerLarge, 18 Dec 2026): frame the selected part, move smoothly unless reduced motion, name it on
+  // the canvas inside the stage's edges.
+  function centroid(id) { const c = centres[id]; if (!c?.pts.length) return null; const w = c.pts.map(q => applyMat(c.mat, q)); return [0, 1, 2].map(i => w.reduce((a, p) => a + p[i], 0) / w.length); }
+  let tween = 0;
+  function moveTo(to) {
+    if (tween) globalThis.cancelAnimationFrame?.(tween), (tween = 0);
+    const from = { yaw: st.yaw, pitch: st.pitch, zoom: st.zoom, f: focusAt || [0, 0.85, 0] }, goal = { yaw: to.yaw ?? st.yaw, pitch: to.pitch ?? st.pitch, zoom: to.zoom ?? st.zoom, f: to.f || from.f };
+    const set = k => { st.yaw = from.yaw + (goal.yaw - from.yaw) * k; st.pitch = from.pitch + (goal.pitch - from.pitch) * k; st.zoom = from.zoom + (goal.zoom - from.zoom) * k; focusAt = from.f.map((v, i) => v + (goal.f[i] - v) * k); };
+    if (to.pan) st.pan = to.pan;
+    if (reduced || !globalThis.requestAnimationFrame) { set(1); return draw(); }
+    const t0 = globalThis.performance?.now?.() ?? Date.now(), D = 320; // [J] focus transition length
+    const step = () => { const k = Math.min(1, ((globalThis.performance?.now?.() ?? Date.now()) - t0) / D), e = 1 - (1 - k) ** 3; set(e); draw(); tween = k < 1 ? globalThis.requestAnimationFrame(step) : 0; };
+    tween = globalThis.requestAnimationFrame(step);
+  }
+  function frame(id) { const c = centroid(id); if (c) moveTo({ f: c, zoom: Math.max(st.zoom, FRAME_ZOOM), pan: [0, 0] }); }
+  function placeLabel() {
+    const lab = el.querySelector('.av-label'); if (!lab) return;
+    const sel = [...list, ...organItems].find(s => s.id === st.sel), c = sel && centroid(sel.id), px = c && toScreen(camera().vp, c, cv.width, cv.height);
+    if (!px || st.report) { lab.hidden = true; return; }
+    const b = cv.getBoundingClientRect(), sx = b.width / cv.width, M = 8; // keep the label inside the stage's edges
+    lab.textContent = sel.name; lab.hidden = false;
+    const w = lab.offsetWidth || 120, h = lab.offsetHeight || 28;
+    lab.style.left = Math.round(clamp(px[0] * sx - w / 2, M, b.width - w - M)) + 'px';
+    lab.style.top = Math.round(clamp(px[1] * sx - h - 14, M, b.height - h - M)) + 'px';
+  }
 
   // Pointer: drag turns, Shift-drag or two fingers moves, pinch or wheel zooms, a tap selects.
-  const pts = new Map(); let down = null, pinch0 = null;
+  const pts = new Map(); let down = null, pinch0 = null, lastTap = null;
   on(cv, 'pointerdown', e => { cv.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); down = { x: e.clientX, y: e.clientY, moved: 0, shift: e.shiftKey };
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: st.zoom, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; } });
   on(cv, 'pointermove', e => {
@@ -140,7 +173,12 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     if (down && down.moved < TAP_PX && !pts.size && sol) {
       const b = cv.getBoundingClientRect(), x = (e.clientX - b.left) * cv.width / b.width, y = (e.clientY - b.top) * cv.height / b.height;
       const id = pick(projected(), x, y, { maxPx: 44 * cv.width / Math.max(1, b.width) });
-      if (id) select(id);
+      if (id) {
+        const t = Date.now();
+        if (large && lastTap && lastTap.id === id && t - lastTap.t < DOUBLE_MS) { st.isolate = true; el.querySelector('[data-av="isolate"]')?.setAttribute('aria-pressed', 'true'); lastTap = null; }
+        else lastTap = { id, t };
+        select(id);
+      }
     }
     if (!pts.size) down = null;
   };
@@ -178,8 +216,11 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     if (a === 'zin') st.zoom = clamp(st.zoom * 1.2, ...ZOOM);
     if (a === 'zout') st.zoom = clamp(st.zoom / 1.2, ...ZOOM);
     if (a === 'turnl' || a === 'turnr') { st.yaw += a === 'turnl' ? 15 : -15; const d = Math.round((((st.yaw % 360) + 540) % 360) - 180); $('.av-turn').textContent = d ? `Turned ${Math.abs(d)}° ${d > 0 ? 'left' : 'right'} of the front view.` : 'Front view.'; } // keyboard and screen-reader turning (17 Dec 2026)
-    if (a === 'reset') Object.assign(st, { yaw: 0, pitch: 8, zoom: start.zoom || 1, pan: [0, 0], alpha: 1, layer: start.layer, isolate: !!start.isolate, sel: start.select }) && ($('[data-av="see"]').value = 0, el.querySelectorAll('[data-av="layer"]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.layer === st.layer))), renderInfo(), renderList());
+    if (a === 'reset') focusAt = startFocus, Object.assign(st, { yaw: 0, pitch: 8, zoom: start.zoom || 1, pan: [0, 0], alpha: 1, layer: start.layer, isolate: !!start.isolate, sel: start.select }) && ($('[data-av="see"]').value = 0, el.querySelectorAll('[data-av="layer"]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.layer === st.layer))), renderInfo(), renderList());
     if (a === 'pick') return select(b.dataset.id);
+    if (a === 'view') { const v = VIEWS.find(x => x[0] === b.dataset.view); el.querySelectorAll('[data-av="view"]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); $('.av-turn').textContent = v[1] + ' view.'; return moveTo({ yaw: v[2], pitch: v[3] }); }
+    if (a === 'full') { const f = !el.classList.contains('av-full'); el.classList.toggle('av-full', f); b.setAttribute('aria-pressed', String(f)); try { f ? el.requestFullscreen?.().catch(() => {}) : doc.fullscreenElement && doc.exitFullscreen?.(); } catch {} }
+    if (a === 'report') { st.report = !st.report; el.classList.toggle('av-report', st.report); b.setAttribute('aria-pressed', String(st.report)); b.textContent = st.report ? 'Back to controls' : 'Report view'; }
     draw();
   });
   on(el, 'input', e => {
@@ -191,7 +232,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
   on(cv, 'webglcontextlost', e => { e.preventDefault(); r3 = null; fallback('The 3D view stopped (the device needed the graphics memory). The list and the facts below still work. Close and reopen to try again.'); });
 
   function close() {
-    if (dead) return; dead = true; ac.abort(); if (raf) globalThis.cancelAnimationFrame?.(raf);
+    if (dead) return; dead = true; ac.abort(); ro?.disconnect(); if (raf) globalThis.cancelAnimationFrame?.(raf); if (tween) globalThis.cancelAnimationFrame?.(tween);
     try { r3?.destroy(); } catch {}
     r3 = null; el.remove(); back?.focus?.(); onClose?.();
   }
@@ -207,6 +248,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
       if (!r3) return fallback('3D needs WebGL 2, which this device or browser does not offer. The list and the facts below still work.');
       sol = solveFromAngles(sk.manifest, { a: {} }); sol.estimated.clear(); // a still reference pose: nothing is "held"
       if (start.focus) focusAt = start.focus.startsWith('W:') ? sol.W[start.focus.slice(2)] || null : sol.joints[start.focus] || null;
+      startFocus = focusAt;
       for (const [name, m] of Object.entries(sk.glb.segments)) { const pts = samples(m.pos); if (pts.length && sol.mats[name]) centres[name] = { pts, mat: sol.mats[name] }; }
       draw();
       mglb = await loadMuscles({ fetchFn, lod: sk.lod || lod, parse: parseGLB }); if (dead || !r3) return;
@@ -224,6 +266,10 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
       }
     } catch { if (!dead && !r3) fallback('The anatomy model could not be loaded. The list and the facts below still work.'); }
   })();
-  return { close, state: st, projected: () => projected() }; // projected: for tests (tap targets on screen)
+  return { close, state: st, projected: () => projected(), focus: () => focusAt }; // projected: for tests (tap targets on screen)
 }
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+// Larger viewer: [key, words, yaw, pitch]. Side is the body's right side; angled is a three-quarter front view.
+const VIEWS = [['front', 'Front', 0, 8], ['side', 'Side', -90, 6], ['back', 'Back', 180, 8], ['oblique', 'Angled', -40, 12]];
+const DOUBLE_MS = 350;  // [J] two taps on the same part within this time show it on its own
+const FRAME_ZOOM = 1.9; // [J] zoom used when a part is framed
