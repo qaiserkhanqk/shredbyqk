@@ -9,7 +9,7 @@
 //
 // host = { S, persist, go(tabId), toast, lib, persona (owner preview id or null), anatomyOn(), openAnat(ctx),
 //          atlasOn(), rehab() → { area, side } | null }. Nothing here sends anything anywhere: openReview only opens an existing screen.
-import { bodyReviewOn } from '../proto-flags.js';
+import { bodyReviewOn, twinLabOn, readProtoFlags } from '../proto-flags.js';
 import { sleepByWakeDay, pickSleepSource } from '../daily-inputs.js';
 import { summaryLines } from '../brain-report.js';
 import { bendSeries } from '../anatomy-4d.js';
@@ -156,9 +156,28 @@ function render(host, body, controller) {
       return () => { host.S.goalRecords = before; host.persist(); };
     },
     onRevoke: () => revoke(host),
+    lab: twinLabOn(host.S) ? labOpts(host) : null,
   };
   if (live) live.dispose = attach(body, ctx, { sleepByWakeDay, pickSleepSource, summaryLines: savedOrSummary(summaryLines), bendSeries, openFor }, mount, opts);
 }
+
+/** Twin lab options (twinLab switch). The joined-up week records the person's choice only; "Change it" opens Train. */
+function labOpts(host) {
+  const r = host.rehab?.();
+  return {
+    next: () => null, // the plan does not name muscle groups per day yet, so no next exposure is claimed
+    unwell: false,
+    knee: readProtoFlags().kneeModel === true && /^knee$/i.test(r?.area || '') ? { side: r.side } : null,
+    onRespond: (choice, co) => {
+      if (!isLive(host)) return;
+      const t = host.S.twin || (host.S.twin = {});
+      t.responses = [...(t.responses || []).slice(-19), { at: Date.now(), choice, signals: co.signals.map(x => x.key) }];
+      host.persist();
+      if (choice === 'edit') { close(); host.go('train'); }
+    },
+  };
+}
+const isLive = host => !!live && live.key === keyOf(host);
 
 /* ---------- Optional workout details on the finish screen ---------- */
 /** Adds a small "Workout details (optional)" block under the finish screen. Never required; Skip leaves nothing. */
@@ -174,6 +193,12 @@ export function doneContext(host, workoutId) {
   d.innerHTML = `<summary>Workout details (optional)</summary><div class="stack"><label class="field">How hard was it overall? (1 easy, 10 maximum)<input type="range" min="1" max="10" value="5" data-k="effort"><output data-o="effort">5</output></label>
   ${surfaces ? `<label class="field">Surface<select data-k="surface"><option value="">Not saying</option>${Object.entries(SURFACES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
   <label class="field">Shoes (a short name you will recognise, like "blue trainers")<input type="text" maxlength="24" data-k="shoe" autocomplete="off"></label>` : ''}
+  ${twinLabOn(host.S) ? `<fieldset class="stack" style="border:0;padding:0;margin:0"><legend class="small">Where and in what conditions (all optional)</legend>
+  <label class="field">Setting<select data-k="setting"><option value="">Not saying</option><option value="indoor">Indoors</option><option value="outdoor">Outdoors</option></select></label>
+  <label class="field">Temperature (°C)<input type="number" inputmode="numeric" min="-30" max="55" data-k="tempC"></label>
+  <label class="field">Humidity (%)<input type="number" inputmode="numeric" min="0" max="100" data-k="humidity"></label>
+  <label class="field">Altitude (metres, if you know it)<input type="number" inputmode="numeric" min="-500" max="6000" data-k="altitudeM"></label>
+  <label class="check"><input type="checkbox" data-k="travel"> I'm travelling</label></fieldset>` : ''}
   <div class="seg" role="group" aria-label="Muscles afterwards"><button type="button" data-feel="clear">No soreness</button><button type="button" data-feel="sore">Sore</button></div>
   <p class="muted small" style="margin:0">Pain in a joint? Use "This hurts" on that exercise, so it goes to your coach's pain check.</p>
   <div class="btn-row"><button type="button" class="cta" data-twin="save">Save details</button>${prev ? '<button type="button" class="ghost" data-twin="same">Same as last time</button>' : ''}<button type="button" class="ghost" data-twin="skip">Skip</button></div></div>`;
@@ -184,11 +209,18 @@ export function doneContext(host, workoutId) {
   d.querySelectorAll('[data-feel]').forEach(b => { b.onclick = () => { feel = b.dataset.feel; d.querySelectorAll('[data-feel]').forEach(x => x.classList.toggle('on', x === b)); }; });
   const save = c => {
     const shoe = String(c.shoe || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
-    (host.S.workoutContext ||= {})[workoutId] = { at: Date.now(), sport, effort: Number.isInteger(+c.effort) ? +c.effort : null, surface: SURFACES[c.surface] ? c.surface : null, shoe: shoe || null, feel: ['clear', 'sore'].includes(c.feel) ? c.feel : null };
+    (host.S.workoutContext ||= {})[workoutId] = { at: Date.now(), sport, effort: Number.isInteger(+c.effort) ? +c.effort : null, surface: SURFACES[c.surface] ? c.surface : null, shoe: shoe || null, feel: ['clear', 'sore'].includes(c.feel) ? c.feel : null, ...(c.env ? { env: c.env } : {}) };
     host.persist(); d.open = false; d.querySelector('summary').textContent = 'Workout details saved (edit any time by opening this again)';
   };
-  d.querySelector('[data-twin="save"]').onclick = () => save({ effort: val('effort'), surface: val('surface'), shoe: val('shoe'), feel });
-  d.querySelector('[data-twin="same"]')?.addEventListener('click', () => save({ effort: prev.effort, surface: prev.surface, shoe: prev.shoe, feel }));
+  // Training environment (laboratory brief §13, twinLab switch): every value optional, checked to a plausible range.
+  const num = (k, lo, hi) => { const v = val(k); return v === '' || v == null || !Number.isFinite(+v) || +v < lo || +v > hi ? null : Math.round(+v); };
+  const env = () => {
+    if (!d.querySelector('[data-k="setting"]')) return null;
+    const e = { setting: ['indoor', 'outdoor'].includes(val('setting')) ? val('setting') : null, tempC: num('tempC', -30, 55), humidity: num('humidity', 0, 100), altitudeM: num('altitudeM', -500, 6000), travel: d.querySelector('[data-k="travel"]').checked || null };
+    return Object.values(e).some(v => v != null) ? e : null;
+  };
+  d.querySelector('[data-twin="save"]').onclick = () => save({ effort: val('effort'), surface: val('surface'), shoe: val('shoe'), feel, env: env() });
+  d.querySelector('[data-twin="same"]')?.addEventListener('click', () => save({ effort: prev.effort, surface: prev.surface, shoe: prev.shoe, feel, env: prev.env || null }));
   d.querySelector('[data-twin="skip"]').onclick = () => d.remove();
 }
 
