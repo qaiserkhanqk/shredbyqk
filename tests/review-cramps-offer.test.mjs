@@ -29,7 +29,8 @@ const setOf = d => Object.fromEntries(d.changes.map(c => [c.setting, c.value]));
   const card = d.cards.find(c => c.id === ID);
   ok('offer card shown with three choices', card && JSON.stringify(card.offer) === '["keep","easier","skip"]', card);
   ok('no change before the tap', d.changes.length === 0 && T.planAdjust(d) === null, d.changes);
-  ok('CYCLE_AUTO_LIGHTER stays false', T.CYCLE_AUTO_LIGHTER === false);
+  // 18 Dec 2026, deliberate change: QK switched every feature on, so these switches now ship on; the off path is checked with an explicit off. Was: stays false.
+  ok('CYCLE_AUTO_LIGHTER ships on', T.CYCLE_AUTO_LIGHTER === true);
   ok('an unknown choice is refused', T.chooseOffer(S, day, ID, 'harder') === false && !S.dayBrain.offers[day]);
   ok('a card without an offer cannot be answered', T.chooseOffer(S, day, 'recovery.hrv-low', 'easier') === false);
 }

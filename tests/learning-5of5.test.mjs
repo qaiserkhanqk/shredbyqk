@@ -118,12 +118,13 @@ for (const id of ['sleep-done', 'load-sore', 'steps-mood', 'protein-feel']) {
 
 /* ---------- 8. The suggest path: off by default, complete when on ---------- */
 {
-  check('LEARN_FLAGS.suggest stays false', PM.LEARN_FLAGS.suggest === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on, so these switches now ship on; the off path is checked with an explicit off. Was: stays false.
+  check('LEARN_FLAGS.suggest ships on', PM.LEARN_FLAGS.suggest === true);
   // Mornings get done, evenings do not, for 8 weeks.
   const M = PM.newModel(null);
   for (let t = 0; t < 70; t++) { const am = t % 2 === 0; PM.observe(M, key(t), { slot: am ? 'am' : 'pm', done: am ? (t % 10 === 0 ? 0 : 1) : (t % 6 === 1 ? 1 : 0) }); }
   const day = key(70), ON = { enabled: true, shadow: true, suggest: true };
-  check('flag off: no suggestion at all', PM.suggestion(M, day) === null);
+  check('flag off: no suggestion at all', PM.suggestion(M, day, { ...ON, suggest: false }) === null);
   const o = PM.suggestion(M, day, ON);
   check('flag on: a morning time is offered with its evidence and three answers', o?.slot === 'am' && /morning/.test(o.text) && /of \d+ morning sessions/.test(o.evidence) && o.can.join() === 'accept,later,never', o);
   check('wording: an offer, never a health claim', o && !/will|diagnos|treat|cure|optimal|accurate|validated/i.test(o.text + o.evidence));
@@ -146,10 +147,11 @@ for (const id of ['sleep-done', 'load-sore', 'steps-mood', 'protein-feel']) {
   for (let i = 70; i >= 1; i--) { const am = i % 2 === 0; PM.observe(M, dayKey(now - i * 864e5), { slot: am ? 'am' : 'pm', done: am ? (i % 10 === 0 ? 0 : 1) : (i % 6 === 1 ? 1 : 0) }); }
   const S = { profile: { goal: 'strength' }, plan: { days: [1, 3, 5], time: '18:00' }, sessions: [], pmodel: M };
   let reminders = 0; const ctx = { S, persist: () => {}, names: () => ({}), faultLabels: () => ({}), areaOf: () => null, toast: () => {}, reminders: () => reminders++ };
+  ctx.learnFlags = { enabled: true, shadow: true, suggest: false }; // the off path, switched off explicitly (18 Dec 2026)
   L.initLearn(ctx);
   const click = v => { const target = { closest: sel => (sel === '[data-pmoffer]' ? { dataset: { pmoffer: v } } : null) }; for (const [type, fn] of handlers) if (type === 'click') fn({ target }); };
   L.renderLearn();
-  check('flag off (the real flag): no offer on Progress', !/id="pmOffer"/.test(els['#learnCard'].innerHTML) && L.suggestHTML(S) === '');
+  check('flag off: no offer on Progress', !/id="pmOffer"/.test(els['#learnCard'].innerHTML) && L.suggestHTML(S) === '');
   click('accept');
   check('flag off: a stray Accept changes nothing', S.plan.time === '18:00' && !M.lastOffer);
   ctx.learnFlags = { enabled: true, shadow: true, suggest: true }; L.renderLearn();

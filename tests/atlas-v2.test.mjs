@@ -13,15 +13,17 @@ const mem = (init = {}) => { const m = { ...init }; return { getItem: k => (k in
 const ROOT = new URL('..', import.meta.url).pathname;
 
 // --- Gate: off by default; ?atlas=1 for one tab; the atlasV2 switch for the native app.
-ok('atlasV2 switch exists and is OFF by default', PROTO_FLAGS.atlasV2?.default === false && readProtoFlags(mem()).atlasV2 === false);
-ok('off with no URL and no switch', atlasOn({ search: '' }, mem(), mem()) === false);
-ok('off with other query parameters', atlasOn({ search: '?tab=food&demo' }, mem(), mem()) === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on and confirmed the Atlas licences. Was: off by default.
+ok('atlasV2 switch exists and is ON by default', PROTO_FLAGS.atlasV2?.default === true && readProtoFlags(mem()).atlasV2 === true);
+ok('on with no URL and no switch set (the default)', atlasOn({ search: '' }, mem(), mem()) === true);
+ok('other query parameters do not change it', atlasOn({ search: '?tab=food&demo' }, mem(), mem()) === true);
+ok('switched off on this phone: off', atlasOn({ search: '' }, mem({ shred_proto_flags_v1: JSON.stringify({ atlasV2: false }) }), mem()) === false);
 const tab = mem();
 ok('?atlas=1 turns it on', atlasOn({ search: '?tab=train&atlas=1' }, mem(), tab) === true);
 ok('it stays on for this tab after the address bar is cleaned', atlasOn({ search: '' }, mem(), tab) === true);
-ok('?atlas=0 turns the tab latch off', atlasOn({ search: '?atlas=0' }, mem(), tab) === false && atlasOn({ search: '' }, mem(), tab) === false);
+ok('?atlas=0 turns it off for this tab, even with the default on, and the tab remembers', atlasOn({ search: '?atlas=0' }, mem(), tab) === false && atlasOn({ search: '' }, mem(), tab) === false);
 ok('the switch turns it on with no URL parameter', atlasOn({ search: '' }, mem({ shred_proto_flags_v1: '{"atlasV2":true}' }), mem()) === true);
-ok('blocked storage leaves it off', atlasOn({ search: '' }, { getItem() { throw new Error('blocked'); } }, { getItem() { throw new Error('blocked'); } }) === false);
+ok('blocked storage falls back to the shipped default (on)', atlasOn({ search: '' }, { getItem() { throw new Error('blocked'); } }, { getItem() { throw new Error('blocked'); } }) === true);
 
 // --- activity(): logged sets only; demos, deleted, warm-ups, empty and future records excluded; zero months show nothing.
 const now = new Date(2026, 11, 18, 13), s = { at: +now - 10, reps: 2 };

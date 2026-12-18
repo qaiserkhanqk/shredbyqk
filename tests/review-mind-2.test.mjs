@@ -125,7 +125,8 @@ const energyPattern = (S, now) => findPatterns(S, { now }).items.some(x => x.id 
   S2.pmodel = PM.forget(PM.newModel(), '2026-12-05');
   PMA.update(S2, null, Date.parse('2026-12-13T12:00:00'));
   check('learning: after "forget", older logs are not re-learned by the model', !S2.pmodel.rows['2026-12-01']);
-  check('LEARN_FLAGS.suggest stays off', PM.LEARN_FLAGS.suggest === false);
+  // 18 Dec 2026, deliberate change: QK switched every feature on, so these switches now ship on; the off path is checked with an explicit off. Was: stays false.
+  check('LEARN_FLAGS.suggest ships on', PM.LEARN_FLAGS.suggest === true);
 }
 
 /* ---- C3: check-ins off removes check-in sleep from every stored day; device sleep stays ---- */
