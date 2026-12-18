@@ -64,6 +64,7 @@ function serveFactory(remote) {
       return r.fulfill({ status: 200, body: u.host.includes('fonts.') ? '' : '{}', headers: { 'content-type': u.host.includes('fonts.') ? 'text/css' : 'application/json', 'access-control-allow-origin': '*' } });
     }
     let p = decodeURIComponent(u.pathname); if (p === '/') p = '/index.html';
+    if (p === '/__blank__') return r.fulfill({ status: 200, body: '<!doctype html><title>fixture</title>', headers: { 'content-type': 'text/html' } }); // the fixture edits storage with the app closed
     const f = path.join(ROOT, p);
     if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { (remote.missing ||= []).push({ path: p, at: remote.ctx?.() || 'fixture' }); return r.fulfill({ status: 404, body: '' }); }
     r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } });
