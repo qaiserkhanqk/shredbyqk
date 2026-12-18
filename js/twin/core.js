@@ -29,6 +29,9 @@ export const SPARSE = Object.freeze(['knee', 'waist', 'a1c', 'vo2est', 'vo2lab']
 export const groups = Object.freeze(['Quads', 'Hamstrings', 'Calves', 'Glutes', 'Back', 'Chest', 'Shoulders', 'Arms', 'Core']);
 export const HISTORY_DAYS = 730; // [J] two years, so the 365-day view has a year before it
 export const WINDOWS = Object.freeze([7, 28, 90, 365]);
+// Laboratory brief §8 (18 Dec 2026): the lab timeline also compares 30 and 180 days. 28 stays for the existing view.
+export const LAB_WINDOWS = Object.freeze([7, 30, 90, 180, 365]);
+const ALLOWED = new Set([...WINDOWS, ...LAB_WINDOWS]);
 export const STALE_DAYS = 14; // [J] a daily reading older than this is shown as out of date, never as today's value
 export const validDay = d => typeof d === 'string' && /^20\d\d-\d\d-\d\d$/.test(d) &&
   Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
@@ -97,7 +100,7 @@ export const needed = (key, n) => (SPARSE.includes(key) ? 1 : Math.ceil(n * fiel
  * { n, now: {from,to,count,avg}, before: {…}, delta|null, needed, withheld: reason|null, stale: bool, other }.
  */
 export function compare(s, key, n, end = s.day) {
-  if (!WINDOWS.includes(n) || !Object.hasOwn(fields, key) || !validDay(end) || end > s.day) throw Error('Invalid comparison');
+  if (!ALLOWED.has(n) || !Object.hasOwn(fields, key) || !validDay(end) || end > s.day) throw Error('Invalid comparison');
   const [, unit] = fields[key], { last, values, other } = comparable(s, key, end), need = needed(key, n);
   const win = (to) => { const from = shift(to, 1 - n), v = values.filter(r => r.day >= from && r.day <= to); return { from, to, count: v.length, avg: v.length >= need ? round(mean(v.map(r => r.value))) : null }; };
   const now = win(end), before = win(shift(end, -n));

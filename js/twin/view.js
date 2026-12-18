@@ -21,7 +21,7 @@ const signed = v => (v > 0 ? '+' : '') + v;
 const WHOLE = ['steps', 'pulse', 'load'];
 const rnd = (k, v) => v == null ? v : WHOLE.includes(k) ? Math.round(v) : Math.round(v * 10) / 10;
 
-export function mount(container, model, { onAction, onNav, onAnatomy, onGoal, onRevoke, anatomy = [], coaching = {}, replayWhy = '' } = {}) {
+export function mount(container, model, { onAction, onNav, onAnatomy, onGoal, onRevoke, anatomy = [], coaching = {}, replayWhy = '', lab = null } = {}) {
   if (!model) return () => {};
   const s = model.state, host = document.createElement('section');
   host.className = 'twin-host';
@@ -198,6 +198,8 @@ export function mount(container, model, { onAction, onNav, onAnatomy, onGoal, on
   put('foot', `Private to you, on this phone. ${s.conflicts ? `${s.conflicts} conflicting entr${s.conflicts === 1 ? 'y' : 'ies'} left out.` : ''}`);
   if (onNav) add('footLinks', 'button', 'Attention practice (in Mind)', () => onNav('brain'));
   if (onRevoke) add('footLinks', 'button', 'Turn this review off', () => onRevoke());
+  // twinLab switch (18 Dec 2026): timeline, muscle map, joined-up week, story, knee, brain. Loaded only when on.
+  if (lab) import('./lab.js').then(m => { if (!dead && host.isConnected) m.mountLab(root, s, { ...lab, have }); }).catch(e => console.warn('twin lab', e));
 
   const hide = () => { if (document.hidden) stop(); };
   document.addEventListener('visibilitychange', hide);

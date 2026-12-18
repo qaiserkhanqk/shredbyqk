@@ -124,7 +124,7 @@ import { initCalm, renderCalm, startCalmNow } from './calm.js';
 import { initMood, renderMood, renderMoodHome } from './moodui.js';
 import { atlasOn } from './proto-flags.js'; // QK Atlas staging gate (18 Dec 2026)
 import { urgentToday } from './urgent-note.js'; // help before celebrations (M1, 18 Dec 2026)
-import { bodyReviewOn } from './proto-flags.js'; // "Review my body" gate (js/twin/, 18 Dec 2026); the module loads only when on
+import { bodyReviewOn, readProtoFlags } from './proto-flags.js'; // "Review my body" gate (js/twin/, 18 Dec 2026); the module loads only when on
 import * as PROTO from './proto-flags.js'; // PROTO.atlasOn exists once the QK Atlas branch is merged; until then it is undefined
 let twinUI = null; // js/twin/twin-ui.js once loaded; null means nothing of the review exists on this page
 const twinMod = () => import('./twin/twin-ui.js').then(m => (twinUI = m));
@@ -1174,7 +1174,7 @@ async function openAnat(ctx) {
   try {
     const [{ openAnatomy }, AV] = await Promise.all([import('./anatomy-viewer-ui.js'), import('./anatomy-viewer.js')]);
     if (ctx.feature === 'rehab') ctx = { ...ctx, joint: AV.areaJoint(ctx.joint) };
-    openAnatomy(ctx, { S, lib: LIB, onGut: () => openGut(), onPlan: addPlanLike });
+    openAnatomy(ctx, { S, lib: LIB, onGut: () => openGut(), onPlan: addPlanLike, large: readProtoFlags().viewerLarge === true });
   } catch { toast('The anatomy viewer could not open. Check your connection and try again.'); }
 }
 /* Gut guide (18 Dec 2026): plants this week, fermented foods, build a plate; from Longevity's Gut health row. */
@@ -1233,6 +1233,7 @@ function renderToday() {
   if (S.readiness) renderReady(); else renderNext(null);
   const now = new Date();
   $('#dateLine').textContent = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  try { renderHomeCal(); } catch (e) { console.warn('home calendar', e); }
   const part = now.getHours() < 12 ? 'Morning' : now.getHours() < 18 ? 'Afternoon' : 'Evening';
   $('#hello').textContent = `${part}${S.profile.name ? ', ' + S.profile.name : ''}.`;
   $('#nudge').textContent = nudgeLine();
@@ -4061,6 +4062,19 @@ function trainStrip() {
   return HIST.dayStrip({ plan: p?.plan || [], log: S.program?.log || [], sessions: real, weekdays: p ? trainWeekdays(p) : (S.plan?.days || []), start: S.program?.start || 0, nextIndex: d?.index || 0, doneToday: !!d?.doneToday, after: afterToday(p, d), back: tcalBack ??= sinceMon() + 7, ahead: 13 - sinceMon() });
 }
 const tcalDate = (t, opt = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('en-GB', opt);
+/* ---------- This week on Home (laboratory brief §19, 18 Dec 2026; proto flag homeCalendar, off). The same cells as the
+   Training calendar (one source of truth), Monday to Sunday, no scrolling; a tap opens that day in Train. ---------- */
+function renderHomeCal() {
+  const box = $('#homeCal'); if (!box) return;
+  const p = activeProgram(), real = (S.sessions || []).filter(s => !s.demo);
+  if (!readProtoFlags().homeCalendar || (!p && !real.length)) { box.hidden = true; box.innerHTML = ''; return; }
+  const mon = -((new Date().getDay() + 6) % 7), week = trainStrip().filter(c => c.n >= mon && c.n <= mon + 6);
+  if (week.length !== 7) { box.hidden = true; box.innerHTML = ''; return; }
+  const word = { done: 'trained', missed: 'planned, not logged', rest: 'rest day', plan: 'planned' };
+  box.hidden = false;
+  box.innerHTML = `<div class="tcal-strip home-cal-strip" role="group" aria-label="This week: tap a day to open it in Train">${week.map(c => `<button type="button" class="tcal-d ${c.state}${c.n === 0 ? ' now sel' : ''}${c.n > 0 ? ' fut' : ''}" data-homecal="${c.key}" aria-label="${c.n === 0 ? 'Today, ' : ''}${tcalDate(c.at, { weekday: 'long', day: 'numeric', month: 'long' })}: ${word[c.state] || c.state}"><span class="tcal-w">${c.n === 0 ? 'Today' : tcalDate(c.at, { weekday: 'short' })}</span><b class="tcal-n num">${c.date}</b><i class="tcal-m" aria-hidden="true">${c.state === 'done' ? '✓' : ''}</i></button>`).join('')}</div>`;
+}
+$('#homeCal')?.addEventListener('click', e => { const b = e.target.closest('[data-homecal]'); if (!b) return; tab('train'); openTrainDay(b.dataset.homecal); });
 function renderTrainCal() {
   const box = $('#trainCal'); if (!box) return;
   const p = activeProgram(), real = (S.sessions || []).filter(s => !s.demo);
