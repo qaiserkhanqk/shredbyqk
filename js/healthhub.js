@@ -1,18 +1,22 @@
-// Health: one destination for Mind and Longevity (QK UX & retention master brief, 16 Dec 2026, P0 §1).
-// Four bottom tabs: Home, Training, Nutrition, Health. Mind (mood, stress, calm, focus, faith) and Longevity
-// (blood results, heart, body, skin, hair, family history) open from here with plain labels; Cycle only for
-// people who chose to track it. Not a wall of tiles: at most two "for you now" rows, then the short list.
-// The order follows what the person actually used last (stated by their own taps, never inferred interests).
-// Pure functions first (tested in tests/healthhub.test.mjs); render() is the only DOM code.
+// Five bottom tabs and the screens behind them (js/app.js tab()). Pure functions first (tested in tests/healthhub.test.mjs
+// and tests/nav-route.test.mjs); render() is the only DOM code.
+// History: 16 Dec 2026 (QK UX & retention master brief, P0 §1) the bar briefly had four tabs with a Health hub holding
+// Mind and Longevity; 17 Dec 2026 QK restored the five tabs: Training · Nutrition · Home (centre) · Longevity · Mind.
+// The Health screen (#health, render() below) has no tab and no route since then: canonicalTab sends 'health' to
+// Longevity. Its still-useful parts live on elsewhere: Recent changes is drawn in Mind (renderRecent), the rehab hold is
+// on Home and Training, new blood results and Cycle are tiles on Longevity. healthView stays tested until QK decides
+// whether to retire the section ([J], docs/review/ux-audit-2026-12-18/ux-nav.md).
 
 /** Old tab ids and the hub each screen belongs to. Saved state, deep links and Back keep working through these. */
 export const HEALTH_SCREENS = ['health', 'brain', 'calm', 'quran', 'reader', 'help', 'longevity', 'bodycomp', 'family', 'fitage', 'vitals', 'skin', 'skincheck', 'skinroutine', 'hair', 'scalp', 'gut', 'braincheck', 'senses', 'hearing', 'bloods', 'cycle'];
 export const TABS = ['train', 'food', 'today', 'longevity', 'brain']; // QK's five tabs, Home in the middle (restored 17 Dec 2026)
-/** The bottom-bar tab a screen lights. Mind and Longevity screens light Health. */
+/** The bottom-bar tab a screen lights when nothing else is known (a deep link, a reload, a notification).
+ *  A shared screen opened from inside the app lights the tab it was opened from instead (litTab below). */
 export function hubOf(id) {
   if (['train', 'hybrid', 'gait', 'rehab', 'lab', 'perflab', 'combine', 'workout', 'scan', 'live', 'setup', 'summary'].includes(id)) return 'train';
   // 17 Dec 2026: five tabs again (QK): Mind screens light Mind, Longevity screens (and cycle) light Longevity.
-  if (['brain', 'calm', 'quran', 'reader', 'help'].includes(id)) return 'brain';
+  // 19 Dec 2026: the brain and mood check belongs to Mind by default (its own Back said Mind, its hub said Longevity).
+  if (['brain', 'calm', 'quran', 'reader', 'help', 'braincheck'].includes(id)) return 'brain';
   if (HEALTH_SCREENS.includes(id)) return 'longevity';
   if (id === 'food') return 'food';
   return 'today';
@@ -23,6 +27,61 @@ export function canonicalTab(id) {
   if (id === 'health') return 'longevity'; // the Health tab existed 16–17 Dec 2026; a remembered or linked 'health' opens Longevity
   if (id === 'me' || id === 'settings') return 'progress';
   return id;
+}
+
+/* ---------- Routes, Back and the tab that lights (UX audit 18–19 Dec 2026, "Fix these first") ----------
+ * One map of screen titles for every Back label. The app's interface is English only (no UI translation layer), so this
+ * is the single place a translation would go; a Back label never invents a name: unknown → "Back". */
+export const ROUTE_TITLE = Object.freeze({
+  today: 'Home', train: 'Training', food: 'Nutrition', longevity: 'Longevity', brain: 'Mind', progress: 'Me',
+  reader: 'Quran', quran: 'Quran memory', report: 'Week in review', board: 'Leaderboard', hybrid: 'Hybrid',
+  perflab: 'Performance Lab', lab: 'Biomechanics Lab', skin: 'Skin', skinroutine: 'Skin routine', skincheck: 'Skin check',
+  braincheck: 'Brain and mood check', senses: 'Mouth, eyes and ears', hearing: 'Hearing', gut: 'Gut', hair: 'Hair',
+  scalp: 'Scalp photos', bloods: 'Blood results', help: 'Help now', talk: 'Talk to QK', family: 'Family history',
+  bodycomp: 'Body composition', fitage: 'Fitness Age', vitals: 'Body check', calm: 'Sukoon', cycle: 'Cycle',
+  gait: 'Movement tests', combine: 'Performance tests', scan: 'Body scan', rehab: 'Rehab', workout: 'Workout',
+});
+export const routeTitle = id => ROUTE_TITLE[id] || null;
+/** The five tab roots: arriving at one from the bar starts a fresh journey. */
+export const ROOTS = new Set(TABS.concat('progress'));
+/** Screens reached from more than one tab: they light the tab they were opened from, if it is one of these. */
+export const SHARED = Object.freeze({ braincheck: ['brain', 'longevity'] });
+/** The tab to light for screen id, given the in-app origin screen (null after a reload or deep link). */
+export function litTab(id, from) {
+  const own = hubOf(id), via = from ? hubOf(from) : null;
+  return SHARED[id]?.includes(via) ? via : own;
+}
+
+/**
+ * In-app history: a list of { from, to, y, focus, date } entries, newest last. Pure helpers; js/app.js keeps the list.
+ * - forward(stack, from, to, extra): record that `to` was opened from `from`. Opening a screen that is already an
+ *   origin in the list pops back to it (so "Done → back to Skin" never makes Skin's Back return to the finished step),
+ *   and arriving at a tab root starts again. Never holds field values: only screen ids, a scroll offset, a control
+ *   selector and the Training calendar's picked day. Capped at 20.
+ * - entryFor(stack, id): the entry that brought you to `id`, if it is the newest one.
+ * - back(stack, id): pop once; returns { stack, entry }.
+ */
+export const NAV_MAX = 20;
+export function forward(stack = [], from, to, extra = {}) {
+  if (!to || from === to) return stack.slice();
+  if (ROOTS.has(to) && to !== 'brain') return []; // Mind keeps one entry: it shows "‹ Home" when opened from Home's cards
+  const i = stack.findIndex(e => e.from === to);
+  if (i >= 0) return stack.slice(0, i); // going up to a screen already in the trail is a pop, not a new step
+  const out = (to === 'brain' ? [] : stack.slice());
+  if (from) out.push({ from, to, ...extra });
+  return out.slice(-NAV_MAX);
+}
+export const entryFor = (stack = [], id) => { const e = stack[stack.length - 1]; return e && e.to === id ? e : null; };
+export function back(stack = [], id) { const e = entryFor(stack, id); return { stack: e ? stack.slice(0, -1) : stack.slice(), entry: e }; }
+/**
+ * Where a screen's Back goes and what it says. staticBack is the button's own data-back (the screen's parent).
+ * The origin wins when the app knows it (Skin → Routine → "‹ Skin"); else the parent; the label names the real target.
+ */
+export function backTarget(id, staticBack, entry) {
+  const to = entry?.from && entry.from !== id ? entry.from : (staticBack || null);
+  if (!to) return null;
+  const title = routeTitle(to);
+  return { to, text: `‹ ${title || 'Back'}`, label: title ? `Back to ${title}` : 'Back' };
 }
 
 const DAY = 864e5;
