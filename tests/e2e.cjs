@@ -1018,8 +1018,11 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   { const st = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
     check('chat memory: "Worse" (no major-injury signs) offers a rehab plan, not a doctor, and works around the hip', /rehab plan/.test(await p.textContent('#toast').catch(() => '')) && !/doctor/.test(await p.textContent('#toast').catch(() => '')) && st.profile.pain.includes('hip') && st.care.heard[0].closed > 0, await p.textContent('#toast').catch(() => '')); }
   await go('today');
+  // 18 Dec 2026: the bloods check-in that used to fill this slot was retired (94784ed), so no card was due and the
+  // pause tap had nothing to press. A due chat follow-up (a knee mentioned 3 days ago) now provides the card; the
+  // bloods assertion below still holds (the card must not be the old "New blood work yet?").
   // Pause: one tap stops check-ins for a week; the switch in Make it yours turns them off.
-  await setS(`S.care.slot = null; S.longevity = { lastReportAt: Date.now() - 40 * 864e5 };`);
+  await setS(`S.care.slot = null; S.longevity = { lastReportAt: Date.now() - 40 * 864e5 }; S.care.heard = [{ id: 'pain-knee-1', kind: 'pain', key: 'knee', at: Date.now() - 3 * 864e5, nextAt: Date.now() - 3600e3, asks: 0 }];`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
   // The monthly "New blood work yet?" check-in was replaced by the Bloods plan's weekly reminder (docs/bloods-rules.md,
   // "Sign-up and reminders"; removed from js/care.js in 94784ed). It must not come back as a second bloods prompt.
