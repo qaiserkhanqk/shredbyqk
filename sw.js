@@ -1,7 +1,7 @@
 // Offline support: the app shell and the default model are cached at install, so the app opens with no
 // signal at the gym. App code (HTML, JS, CSS) is network-first: online, every deploy reaches the phone on
 // its next open; offline, the cached copy is used. Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v295';
+const CACHE = 'shred-qk-v296';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/goalrecord.js',
@@ -464,6 +464,8 @@ const SHELL = [
   'js/braincheck-ui.js',
   'js/senses.js',
   'js/senses-ui.js',
+  'js/hearing.js',
+  'js/hearing-ui.js',
   'js/bloodchart.js',
   'js/voicefood.js',
   'js/foodvoicematch.js',
@@ -485,6 +487,16 @@ const SHELL = [
   'vendor/wasm/vision_wasm_internal.wasm',
   'models/pose_landmarker_lite.task',
   'audio/cues/manifest.json',
+  'audio/din/d0.wav',
+  'audio/din/d1.wav',
+  'audio/din/d2.wav',
+  'audio/din/d3.wav',
+  'audio/din/d4.wav',
+  'audio/din/d5.wav',
+  'audio/din/d6.wav',
+  'audio/din/d8.wav',
+  'audio/din/d9.wav',
+  'audio/din/noise.wav',
   'data/quran-hifz.json',
   'data/quran/index.json',
   'data/quran/pages.json',

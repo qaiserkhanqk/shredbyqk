@@ -242,7 +242,9 @@ let hairUI = null;
 let bcUI = null, bcLoaded = null; // Brain and mood check (js/braincheck-ui.js)
 const bcMod = () => (bcUI ||= import('./braincheck-ui.js').then(m => { m.initBrainCheck({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return (bcLoaded = m); }));
 let seUI = null; // Mouth, eyes and ears (js/senses-ui.js)
-const seMod = () => (seUI ||= import('./senses-ui.js').then(m => { m.initSenses({ S, persist: () => persist(), toast: t => toast(t) }); return m; }));
+const seMod = () => (seUI ||= import('./senses-ui.js').then(m => { m.initSenses({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return m; }));
+let hrnUI = null, hrnLoaded = null; // Hearing in noise check (js/hearing-ui.js), behind proto flag hearingCheck
+const hrnMod = () => (hrnUI ||= import('./hearing-ui.js').then(m => { m.initHearing({ S, persist: () => persist(), toast: t => toast(t) }); return (hrnLoaded = m); }));
 let gutUI = null; // Gut check and plan (js/gut-ui.js), behind GUT_FLAGS.digestionView
 const gutMod = () => (gutUI ||= import('./gut-ui.js').then(m => { m.initGut({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return m; }));
 // Scalp scanner (prototype, flag scalpScanner in js/proto-flags.js): js/scalp-ui.js, opened from the Hair page.
@@ -526,6 +528,8 @@ function tab(id) {
   if (id === 'hair') hairMod().then(m => m.renderHair());
   if (id === 'gut') gutMod().then(m => m.renderGut());
   if (id === 'senses') seMod().then(m => m.renderSenses());
+  if (id === 'hearing') hrnMod().then(m => m.renderHearing());
+  if (id !== 'hearing') hrnLoaded?.leaveHearing();
   if (id !== 'scalp') scalpLoaded?.leaveScalp();
   if (id !== 'braincheck') bcLoaded?.leaveBrainCheck();
   if (id === 'braincheck') bcMod().then(m => m.renderBrainCheck());
