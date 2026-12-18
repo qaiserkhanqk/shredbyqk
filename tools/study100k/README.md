@@ -53,7 +53,10 @@ TZ=Asia/Dubai node tools/study100k/run.mjs --pair <baselineRoot> <candidateRoot>
 20261218 and 20261219, central at 1,095 days (the three-year extension), then the five one-at-a-time feature arms on the
 candidate (quick start, reminders, competition, recognition, lighter session switched off). That is 19 runs of 100,000
 people. It stops cleanly if free disk falls under 3 GB; rerunning the same command resumes from the last finished
-shard. The report goes to `<out>/reports/main-pair/`.
+shard. Reports go to `<out>/reports/main-pair/`: one folder per matched baseline/candidate pair (for example
+`central-365-s20261217/`, `central-1095-s20261217/`) and one per feature arm (`feature-quickstart/` and so on), each
+with the §16A CSVs and its own `dashboard.html`; `index.json` lists them. Runs are analysed two at a time because
+analysis holds about 0.5 GB per 100,000-person run.
 
 ## Namespaces, seeds and resume
 
@@ -81,8 +84,10 @@ Measured with `/usr/bin/time -l`; 4 worker threads; shards of 250 for the 1,000-
 | same again under another name (control) | 1,000 | 54 s | 21 s | 368 MB | 160 KB |
 | 911d01fe, evaluator v2, stratified | 1,000 | 36 s | 36 s | 506 MB | 168 KB |
 | 911d01fe, evaluator v1 (frozen), stratified | 1,000 | 11 s | 22 s | 549 MB | 72 KB |
-| 0d95acb, evaluator v2, full | 100,000 | 751 s | 847 s | 1.5 GB | 14 MB |
-| 911d01fe, evaluator v2, full | 100,000 | CAND_TIME | CAND_CPU | CAND_RSS | CAND_DISK |
+| 0d95acb, evaluator v2, full (final run, lighter machine load) | 100,000 | 437 s | 855 s | 1.8 GB | 14 MB |
+| 0d95acb, evaluator v2, full (earlier run, machine load about 24) | 100,000 | 751 s | 847 s | 1.5 GB | 14 MB |
+| 911d01fe, evaluator v2, full | 100,000 | 837 s | 2,154 s | 1.5 GB | 14 MB |
+| analysis of the pair (CSVs, bootstrap, dashboard) | 2 x 100,000 | 38 s | 36 s | under 6 GB heap | 17 MB |
 
 Checks done in the rehearsal:
 - Control: the baseline run twice under two names gives the same shard checksum (`7d20ee0f96d568dc`) and every paired
@@ -95,9 +100,11 @@ Checks done in the rehearsal:
 - Day-by-day reference: with and without pruning old records the output is identical (also a unit test), and the fast
   Dubai day key equals the `Intl` one on 2,000 timestamps.
 
-Expected time for the main pair (`--pair`, 19 runs; about 7 at baseline speed and 12 at candidate speed, two of them
-three-year runs): roughly 9,000 to 12,000 CPU-seconds per 100,000 people-years at candidate speed, so about 5 hours
-with 4 free cores and 8 to 12 hours on this Mac at today's load. About 450 MB of shards plus about 60 MB of reports.
+Expected time for the main pair (`--pair`): per arm, four assumption sets for one year, two more central seeds and
+one three-year central run (9 run-years), plus five one-year feature arms on the candidate: 23 run-years in all. At
+about 850 CPU-seconds per 100,000 person-years for the old app and about 2,150 for 911d01fe (the final candidate may
+differ), that is about 38,000 CPU-seconds: roughly 3 hours with 4 free cores, 4 to 6 hours at this Mac's usual load.
+Disk: about 14 MB per run-year, so about 350 MB of shards, plus about 20 MB of reports per analysis.
 
 ## Behaviour assumptions (model.mjs)
 

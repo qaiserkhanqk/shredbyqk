@@ -155,7 +155,10 @@ export async function analyze({ out, runs, pairs = null, name = 'report', legacy
   for (const r of R) for (const [g, rows] of groupBy(r.rows, ['family', 'panel', 'country'])) {
     const steps = [['exposed', p => true], ['started', p => p.funnel?.started === 1], ['accepted plan', p => p.funnel?.accepted === 1], ['first action within 24 h', p => p.funnel?.accepted === 1 && p.first24], ['active day 7', p => ACTIVE.has(p.st[7])], ['active day 30', p => ACTIVE.has(p.st[30])], ['active day 365', p => ACTIVE.has(p.st[365])]];
     let prior = rows.length;
-    for (const [s, f] of steps) { const n = rows.filter(f).length; fn.push([label(r), ...g.split('|'), s, n, prior]); if (!s.startsWith('active')) prior = n; }
+    // Active-day rows are statuses, not a chain after the first action (people who start late are active too), so
+    // their denominator is everyone who started.
+    const started = rows.filter(p => p.funnel?.started === 1).length;
+    for (const [s, f] of steps) { const n = rows.filter(f).length; fn.push([label(r), ...g.split('|'), s, n, s.startsWith('active') ? started : prior]); if (!s.startsWith('active')) prior = n; }
     fn.push([label(r), ...g.split('|'), 'deferred (not refused)', rows.filter(p => p.funnel?.deferred === 1).length, rows.filter(p => p.funnel?.started === 1).length]);
     fn.push([label(r), ...g.split('|'), 'commit refused then lost', rows.filter(p => p.funnel?.refusedLost === 1).length, rows.filter(p => p.funnel?.started === 1).length]);
   }
@@ -197,6 +200,11 @@ export async function analyze({ out, runs, pairs = null, name = 'report', legacy
   const da = [['run', 'department', 'module', 'reference', 'injected_fixture', 'decisions_executed', 'disagreements_with_reference', 'agreement_pct', 'note']];
   for (const r of R) for (const d of DEPARTMENTS) {
     let n = 0, bad = 0; for (const p of r.rows) { const t = p.trace?.[d.dept]; if (t) { n += t[0]; bad += t[1]; } }
+    if (d.dept === 'awards') { // run in the community pass; compared arm against arm, with no independent prize reference
+      const m = r.rows.filter(p => p.sc?.competitor).length;
+      da.push([label(r), d.dept, d.module, 'arm-vs-arm only', 'yes', r.rows[0]?.v2 ? m : 'not traced by evaluator v1', null, null, `${d.task}; executed for ${m} opted-in people (count is people, not decisions); no independent reference, so agreement is not scored`]);
+      continue;
+    }
     da.push([label(r), d.dept, d.module, d.reference, d.injected ? 'yes' : 'no', r.rows[0]?.v2 ? n : 'not traced by evaluator v1', r.rows[0]?.v2 ? bad : null, r.rows[0]?.v2 && n ? pct(n - bad, n) : null, d.task]);
   }
   fs.writeFileSync(path.join(dir, 'department-accuracy.csv'), csv(da));

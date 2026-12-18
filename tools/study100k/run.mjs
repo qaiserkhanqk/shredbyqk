@@ -157,8 +157,22 @@ async function main() {
     for (const p of plan) { const r = await runOne({ ...common, ...p }); done.push({ ...p, ...r }); if (!r.complete) { console.error(`stopped: ${r.dir} incomplete (${r.stopped || 'see progress.json'}). Rerun the same command to resume.`); break; } }
     fs.writeFileSync(path.join(OUT, `pair-plan-${Date.now()}.json`), JSON.stringify(done, null, 1));
     if (done.length === plan.length && done.every(d => d.complete)) {
+      // Analyse two runs at a time (about 0.5 GB of memory per 100,000-person run): one report per matched
+      // baseline/candidate pair, and one per feature arm against the candidate's own run with nothing switched off.
       const { analyze } = await import('./analyze.mjs');
-      await analyze({ out: OUT, runs: done.map(d => d.dir), name: arg('report', 'main-pair') });
+      const top = arg('report', 'main-pair'), index = [];
+      const isFeat = d => d.feature && Object.keys(d.feature).length;
+      const key = d => `${d.set}-${d.days}-s${d.bseed}`;
+      const bases = done.filter(d => d.root === base && !isFeat(d));
+      for (const b of bases) {
+        const c = done.find(d => d.root === cand && !isFeat(d) && key(d) === key(b)); if (!c) continue;
+        const name = `${top}/${key(b)}`; await analyze({ out: OUT, runs: [b.dir, c.dir], name }); index.push({ report: name, runs: [b.dir, c.dir] });
+      }
+      const ref = done.find(d => d.root === cand && !isFeat(d) && d.set === 'central' && d.days === days && d.bseed === seeds[0]);
+      for (const f of done.filter(isFeat)) {
+        const name = `${top}/feature-${Object.keys(f.feature).join('+')}`; await analyze({ out: OUT, runs: [ref.dir, f.dir], name }); index.push({ report: name, runs: [ref.dir, f.dir] });
+      }
+      fs.writeFileSync(path.join(OUT, 'reports', top, 'index.json'), JSON.stringify(index, null, 1));
     }
   } else if (cmd === 'analyze') {
     const { analyze } = await import('./analyze.mjs');
