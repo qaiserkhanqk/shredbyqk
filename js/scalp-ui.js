@@ -30,7 +30,7 @@ export function initScalp(x) {
   X = x;
   const el = $('#scalp'); el.addEventListener('click', onClick); el.addEventListener('change', onChange); el.addEventListener('input', onInput);
 }
-export function leaveScalp() { stopCam(); }
+export function leaveScalp() { stopCam(); shot = null; ratingsNow = {}; const r = $('#spReview'); if (r) r.hidden = true; } // an unsaved photo is dropped on leaving
 
 /* ---------- Drawing ---------- */
 const GUIDE = {
@@ -48,6 +48,7 @@ export async function renderScalp() {
   $('#spOff').innerHTML = kid ? '<p class="small" style="margin:0">The scalp scanner is for adults. Your Hair page has tips for you.</p>'
     : '<p class="small" style="margin:0" id="spOffText">The scalp scanner is a prototype and is switched off.</p>';
   if (!on || kid) return stopCam();
+  await reread();
   const s = st(), pl = SC.plan(s.scans, s.setup.focus || 'both');
   if (!picked && pl.views.length) view = pl.views[0]; // open on the first photo due
   const v = SC.viewById(view), names = ids => ids.map(id => SC.viewById(id).short.toLowerCase()).join(', ');
@@ -98,6 +99,24 @@ function crop(src, sw, sh, w, h, mirror = false) {
   g.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh); return c;
 }
 const pixels = c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+/** Read saved photos again when the reading rules have changed since they were saved, so no retake is needed. */
+let rereading = null;
+function reread() {
+  return (rereading ||= (async () => {
+    const s = st(), old = s.scans.filter(x => (x.rv || 0) < SC.RULES); let changed = false;
+    for (const sc of old) {
+      try {
+        const b = await get(sc.id); if (!b) continue;
+        const img = await createImageBitmap(b), small = crop(img, img.width, img.height, AW, AH), data = pixels(small), tone = s.setup.tone || 'darker';
+        const est = SC.estimate(data, AW, AH, sc.view, tone), skin = SC.scalpSkin(data, AW, AH, sc.view, tone);
+        sc.measures = { share: est.share ?? null, width: est.width ?? null }; sc.estWhy = est.why ?? null;
+        sc.skin = skin.why == null ? { flakes: skin.flakes ?? null, shine: skin.shine ?? null, red: skin.red ?? null } : null; sc.skinWhy = skin.why ?? null;
+        sc.rv = SC.RULES; changed = true;
+      } catch { /* leave it as saved */ }
+    }
+    if (changed) X.persist();
+  })().finally(() => { rereading = null; }));
+}
 function tick() {
   if (!cam || cam.busy) return; const v = $('#spVideo'); if (!v?.videoWidth) return;
   cam.busy = true;
@@ -200,6 +219,7 @@ function renderPlan() {
     part?.measures?.width != null && { id: 'partWidth', label: 'Parting width', value: part.measures.width, unit: '% of box' },
     last?.skin?.flakes != null && { id: 'flakes', label: 'Flake-like specks', value: last.skin.flakes, unit: 'per 1000', change: ch.flakes },
     last?.skin?.shine != null && { id: 'shine', label: 'Shine', value: last.skin.shine, unit: '%', change: ch.shine },
+    !last && ['far', 'framing'].includes(latest.skinWhy) && { id: 'closeup', label: 'Flakes and shine', value: 'Need a close-up', state: latest.skinWhy === 'far' ? 'Your photos were taken from arm\'s length' : 'Bedding or clothes were in the circle' },
   ].filter(Boolean);
   const hair = H; const prof = beauty(X.S).hair.profile || {};
   const recentFlags = s.scans.filter(x => Date.now() - x.at < 60 * 864e5).flatMap(x => x.flags || []);

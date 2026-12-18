@@ -6449,7 +6449,9 @@ const joined = () => !!(S.profile?.name || S.profile?.signedUp); // the short si
 if (joined()) {
   // Returning client: straight to Today. The first tap anywhere wakes the voice (phones need a tap before sound).
   $('#welcome').hidden = true;
-  document.addEventListener('pointerdown', () => { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {} getVideoLandmarker().catch(() => {}); }, { once: true });
+  // No pose-model warm-up here (QK 18 Dec 2026): building it makes a WebGL context on the main thread, which held the
+  // whole app for 3-7 s on a Mac and froze QK's iPhone on the Skin page. The camera screens load it when they open.
+  document.addEventListener('pointerdown', () => { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {} }, { once: true });
 }
 // Home-screen shortcut or a shared link: ?calm=now opens Sukoon.
 // 17 Dec 2026: both shortcuts are quick starts (the shared record in js/usage.js quickStart); opening one is not a session.
@@ -6525,7 +6527,7 @@ $('#obRoute').onclick = e => {
   obHybrid = b.dataset.area === 'hybrid'; obArea = obHybrid ? 'physical' : b.dataset.area;
   // A changed mind (Back, then another focus): drop what belonged to the earlier choice.
   if (obArea !== 'performance') delete S.athlete; if (obArea !== 'rehab') delete S.profile.injuryArea; if (!obHybrid) delete S.hybridOffer; delete S.profile.goal; obGoalKey = null;
-  try { getVideoLandmarker().catch(() => {}); } catch {} // warm the model up in the background; never block the next step
+  // (No pose-model warm-up here: it blocks the main thread for seconds; the camera screens load it when they open.)
   if (obHybrid) { S.profile.area = 'physical'; S.profile.focus = 'train'; obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; persist(); return toLife(); }
   S.profile.area = obArea; S.profile.focus = b.dataset.focus; persist();
   if (obArea !== 'physical' && obArea !== 'performance') { obGoalKey = journey.goalFor(obArea); if (obGoalKey) S.profile.goal = obGoalKey; persist(); }
