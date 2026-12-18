@@ -239,6 +239,17 @@ let hairUI = null;
 // Scalp scanner (prototype, flag scalpScanner in js/proto-flags.js): js/scalp-ui.js, opened from the Hair page.
 let scalpUI = null, scalpLoaded = null;
 const scalpMod = () => (scalpUI ||= import('./scalp-ui.js').then(m => { m.initScalp({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return (scalpLoaded = m); }));
+// 3D skin and scalp cross-section (prototype, flag skinTissue3D in js/proto-flags.js): js/skin3d.js, mounted once per
+// page into #skTissue / #hrTissue. Nothing is loaded while the flag is off.
+const tissueMounts = {};
+function mountTissue(id) {
+  import('./proto-flags.js').then(({ readProtoFlags }) => {
+    const el = $(id === 'hair' ? '#hrTissue' : '#skTissue'); if (!el) return;
+    if (!readProtoFlags().skinTissue3D) { tissueMounts[id]?.stop(); delete tissueMounts[id]; el.hidden = true; return; }
+    if (tissueMounts[id]) return;
+    import('./skin3d.js').then(m => { tissueMounts[id] = m.mountTissue3D(el, { kind: id === 'hair' ? 'scalp' : 'face', size: m.tissueSize(Math.min(innerWidth, el.parentElement?.clientWidth || innerWidth)) }); }).catch(e => console.warn('skin 3D', e));
+  }).catch(e => console.warn('proto flags', e));
+}
 // OA class, flare-day switch and brisk walking plan (js/programmes-ui.js, 2026-12-10).
 let progUI = null;
 const progMod = () => (progUI ||= import('./programmes-ui.js').then(m => { m.initProgrammes({ S, persist: () => persist(), toast: t => toast(t), rerender: () => renderRehab() }); return m; }));
@@ -506,6 +517,7 @@ function tab(id) {
   if (id === 'hair') hairMod().then(m => m.renderHair());
   if (id !== 'scalp') scalpLoaded?.leaveScalp();
   if (id === 'scalp') scalpMod().then(m => m.renderScalp());
+  if (id === 'skin' || id === 'hair') mountTissue(id); // 3D skin / scalp block (prototype flag skinTissue3D)
   if (id === 'combine') renderCombine();
   if (id === 'board') renderBoard();
   if (id === 'report') renderReport();
