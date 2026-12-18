@@ -62,12 +62,30 @@ async function openCycle(p, { tap = 'click' } = {}) {
  * The default is a fixed Wednesday afternoon in Dubai (afternoon: before noon the app asks about yesterday first).
  */
 const TEST_DATE = process.env.SHRED_TEST_DATE || '2026-12-16T14:00:00+04:00';
-async function fixClock(target, when = TEST_DATE) {
+// dateOnly: shift only the page's Date (Date.now and new Date()) by a fixed offset, leaving timers, animation frames
+// and performance.now real. For long runs with the live camera, where Playwright's fake timers starve the frame loop.
+async function fixClock(target, when = TEST_DATE, { dateOnly = false } = {}) {
   const t = new Date(when); if (!Number.isFinite(+t)) throw new Error(`SHRED_TEST_DATE is not a date: ${when}`);
-  await target.clock.install({ time: t });
+  if (dateOnly) {
+    await target.addInitScript(off => {
+      const Real = Date, now = () => Real.now() + off;
+      function TestDate(...a) { if (!new.target) return new Real(now()).toString(); return a.length ? new Real(...a) : new Real(now()); }
+      TestDate.prototype = Real.prototype; TestDate.now = now; TestDate.parse = Real.parse; TestDate.UTC = Real.UTC;
+      globalThis.Date = TestDate;
+    }, +t - Date.now());
+  } else await target.clock.install({ time: t });
   if (process.env.SHRED_TEST_DATE) console.log(`clock: ${t.toISOString()} (${t.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'Asia/Dubai' })})`);
   return t;
 }
 /** Waits until fn() (run in the page) is truthy: a readiness wait instead of a fixed sleep. */
 const until = (p, fn, arg, timeout = 10000) => p.waitForFunction(fn, arg, { timeout, polling: 50 });
-module.exports = { launch, chosen, NAMES, finishSignUp, openCycle, fixClock, until, TEST_DATE };
+/** Waits until the element sel has stopped changing for quietMs (no added, removed or re-hidden nodes): for screens
+ *  whose cards arrive one by one and are then re-arranged, where no single element says "done". */
+const settled = (p, sel, { quietMs = 400, timeout = 10000 } = {}) => p.evaluate(([sel, quietMs, timeout]) => new Promise(res => {
+  const el = document.querySelector(sel); if (!el) return res(false);
+  let t = setTimeout(done, quietMs); const end = setTimeout(done, timeout);
+  const obs = new MutationObserver(() => { clearTimeout(t); t = setTimeout(done, quietMs); });
+  obs.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+  function done() { obs.disconnect(); clearTimeout(t); clearTimeout(end); res(true); }
+}), [sel, quietMs, timeout]);
+module.exports = { launch, chosen, NAMES, finishSignUp, openCycle, fixClock, until, settled, TEST_DATE };

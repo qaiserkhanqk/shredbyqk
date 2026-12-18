@@ -2,7 +2,7 @@
 // picking another programme replaces the old one; Longevity → Body composition opens body composition (not the food
 // log); the fingertip HRV result explains RMSSD and no longer says the camera "reads HRV a little high".
 // Run: NODE_PATH=<playwright> node tests/phonefix-ui.cjs
-const { launch, finishSignUp } = require('./browser.cjs');
+const { launch, finishSignUp, fixClock } = require('./browser.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json' };
@@ -28,6 +28,7 @@ function fakeNative() {
   const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
   const ctx = async (init) => { const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
+    await fixClock(c); // 18 Dec 2026 (brief §8): every context starts at the same moment, whatever today is
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
     if (init) await c.addInitScript(init);
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept()); return p; };
@@ -62,10 +63,16 @@ function fakeNative() {
     shown = await progCards();
     check('…and no sport or rehab cards with it', shown.join() === '#hyTrainLine', shown.join(', '));
     // QK 2026-12-12 ("where is the workout?"): today's hybrid gym session starts the normal workout.
-    for (let dow = 0; dow < 7; dow++) {
-      const has = await p.evaluate(async d => { const m = await import('/js/hybrid-ui.js'); const { w } = m.currentWeek(); return w.days.find(x => x.dow === d)?.items.some(s => s.kind === 'gym' && s.items?.length); }, dow);
+    // 18 Dec 2026 (brief §8): this used to pick the gym day from the week as adjusted for the REAL today, then fake
+    // Date.prototype.getDay, so the adjusted week (and the result) changed with the weekday the suite ran on. Now the
+    // page clock is moved to each of the next seven days in turn and the first day whose own adjusted week has a gym
+    // session is used, then the clock goes back.
+    const t0 = await p.evaluate(() => Date.now()); let gymDay = false;
+    for (let i = 0; i < 7; i++) {
+      await p.clock.setSystemTime(new Date(t0 + i * 864e5));
+      const has = await p.evaluate(async () => { const m = await import('/js/hybrid-ui.js'); const { w } = m.currentWeek(), td = (new Date().getDay() + 6) % 7; return !!w.days.find(x => x.dow === td)?.items.some(s => s.kind === 'gym' && s.items?.length); });
       if (!has) continue;
-      await p.evaluate(d => { window.__realGetDay = Date.prototype.getDay; Date.prototype.getDay = function () { return (d + 1) % 7; }; }, dow); // hybrid days count from Monday
+      gymDay = true;
       await p.evaluate(() => { document.querySelector('.tabs [data-tab=today]').click(); document.querySelector('.tabs [data-tab=train]').click(); });
       await p.waitForSelector('#hyStartGym', { timeout: 4000 }).catch(() => {});
       check('hybrid gym day: Training has a Start button for today\'s workout', await vis('#hyStartGym'));
@@ -74,9 +81,10 @@ function fakeNative() {
         check('...and it opens today\'s workout with the hybrid gym session in it', await vis('#rsheet') && /Hybrid athlete/.test(await p.textContent('#rsheetTitle')) && (await p.$$('#planRows > *')).length > 0, await p.textContent('#rsheetTitle').catch(() => ''));
         await p.keyboard.press('Escape'); await p.waitForTimeout(300);
       }
-      await p.evaluate(() => { Date.prototype.getDay = window.__realGetDay; });
       break;
     }
+    check('the hybrid week has a gym day within the next seven days (so the check above ran)', gymDay);
+    await p.clock.setSystemTime(new Date(t0 + 1000));
     // Home's workout card reads the same programme (coordinator 2026-12-11): today's hybrid session, not the gym or cricket plan.
     const hyToday = (hero.match(/today: ([^\n·]+?)(?:\s{2,}|\n|$)/) || [])[1]?.replace(/[›\u203a]/g, '').trim() || '';
     await p.evaluate(() => document.querySelector('.tabs [data-tab=today]').click()); await p.waitForTimeout(600);
