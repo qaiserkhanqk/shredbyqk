@@ -14,6 +14,9 @@ const DAY = 864e5, NOW = Date.UTC(2026, 11, 10, 9), MARCH = Date.UTC(2026, 2, 15
 const e = (id, si, ago = 3, x = {}) => ({ id, si, unit: B.marker(id).units[0], at: NOW - ago * DAY, ...x });
 const S0 = (bloods, sex = 'female') => ({ profile: { sex }, longevity: { bloods } });
 const band = (rule, entry, sex = 'female') => BP.band(RULE[rule], entry, sex).band;
+// 18 Dec 2026 (department finding L1): new changes are proposed in one plan preview and apply only once the person
+// accepts them. The blocks below test the plan's effects, so they accept the preview first (accept = BP.decide).
+const accept = (S, t) => BP.decide(S, 'accept', null, {}, t);
 
 /* ---------- Bands per marker (lab range wins; defaults otherwise) ---------- */
 ok('ferritin 18 with lab range 30–400 → out (low)', band('ferritin', e('ferritin', 18, 3, { lo: 30, hi: 400 })) === 'out');
@@ -45,7 +48,7 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
 /* ---------- Update: low hb → changes, with a Why line ---------- */
 {
   const S = S0([e('hb', 142, 0, { at: MARCH }), e('hb', 110, 3, { lo: 120, hi: 155 })]);
-  const card = BP.update(S, NOW), ch = S.bloodPlan.changes;
+  const card = BP.update(S, NOW), ch = S.bloodPlan.changes; accept(S, NOW);
   ok('low hb: iron-rich food, a lighter day, watch tiredness, see the doctor', ['hb:ironFoods', 'hb:lighterDay', 'hb:watchFatigue', 'hb:seeDoctor'].every(k => ch[k]), Object.keys(ch));
   ok('one card per upload lists the changes', card && card.added.length >= 4);
   ok('"Why" line: value, the lab range and the previous value', /^Haemoglobin 110 g\/L \(lab range 120–155\), down from 142 in March$/.test(ch['hb:ironFoods'].why), ch['hb:ironFoods'].why);
@@ -104,14 +107,14 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
 /* ---------- Training into upcoming sessions ---------- */
 {
   // 13 Dec 2026 review: plan actions need the lab's range, so these results carry one (HbA1c lab up to 5.6).
-  const S = S0([e('hba1c', 6.0, 3, { hi: 5.6 })]); BP.update(S, NOW);
+  const S = S0([e('hba1c', 6.0, 3, { hi: 5.6 })]); BP.update(S, NOW); accept(S, NOW);
   const items = [['squat', 3, 8, 90], ['rdl', 3, 8, 90], ['lunge', 3, 10, 60], ['plank', 3, '30s', 45]];
   const days = [0, 1, 2, 3].map(d => BP.forSession(items, S.bloodPlan, LIB, { dayIndex: d, planLen: 4, have: ['bodyweight', 'dumbbell', 'barbell'] }));
   ok('high HbA1c: easy cardio added on 2 of 4 days', days.filter(r => r.cardio).length === 2, days.map(r => r.cardio));
   ok('…not for a rehab programme', !BP.forSession(items, S.bloodPlan, LIB, { dayIndex: 1, planLen: 4, rehabProgramme: true }).cardio);
   ok('…and nothing while rehab is paused', BP.forSession(items, S.bloodPlan, LIB, { dayIndex: 1, planLen: 4, rehabPaused: true }).items.length === items.length);
   ok('high HbA1c: a 10-minute walk after meals', BP.todayNotes(S.bloodPlan).some(t => /10-minute walk after/.test(t)));
-  const L = S0([e('hb', 112, 3, { lo: 120, hi: 155 })]); BP.update(L, NOW);
+  const L = S0([e('hb', 112, 3, { lo: 120, hi: 155 })]); BP.update(L, NOW); accept(L, NOW);
   const r = BP.forSession(items, L.bloodPlan, LIB, { dayIndex: 0, planLen: 4 });
   ok('low haemoglobin: one lighter day a week, main lifts keep their sets', r.lighter && r.items[0][1] === 3 && r.items[1][1] === 3 && r.items[2][1] === 2);
   const F = S0([e('ferritin', 18, 3, { lo: 30, hi: 400 })]); BP.update(F, NOW);

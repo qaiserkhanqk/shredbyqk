@@ -97,13 +97,13 @@ async function onClick(e) {
     const id = $('#obbId').value, r = B.readResult({ id, value: $('#obbVal').value, unit: $('#obbUnit').value });
     $('#obbErr').hidden = r.ok; $('#obbErr').textContent = r.error || ''; if (!r.ok) return;
     // Typed by the person: already confirmed.
-    const i = found.length; found.push({ id, name: B.marker(id).name, value: $('#obbVal').value, unit: $('#obbUnit').value, entry: r.entry });
+    const i = found.length; found.push({ id, name: B.marker(id).name, value: $('#obbVal').value, unit: $('#obbUnit').value, entry: { ...r.entry, via: 'typed' } });
     keep.add(i); day ||= B.dayKey(Date.now()); note = `${B.marker(id).name} added.`; render(); return;
   }
   if (b.dataset.obb === 'save') {
     const at = day ? new Date(day + 'T12:00').getTime() : null; if (!at || !keep.size) return;
     const S = X.S(), lg = (S.longevity ||= {});
-    const xs = found.filter((_, i) => keep.has(i)).map(f => ({ ...f.entry, at }));
+    const xs = found.filter((_, i) => keep.has(i)).map(f => ({ via: 'report', ...f.entry, at })); // via: typed or read from the report (18 Dec 2026, L1)
     const mg = B.mergeResults(lg.bloods || [], xs); lg.bloods = mg.log;
     (lg.reports ||= []).push({ at, savedAt: Date.now(), n: xs.length, added: mg.added, signup: true }); lg.lastReportAt = Date.now();
     lg.signup = { at: Date.now(), choice: 'upload', n: xs.length };
