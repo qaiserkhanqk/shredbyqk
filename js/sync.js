@@ -26,6 +26,7 @@ import { perfSummary } from './coachperf.js';
 import { forSync as correctivesForSync } from './weaklinks.js';
 import { forSync as bloodPlanForSync } from './bloodsplan.js';
 import { brainForSync } from './brain-today.js';
+import { shareForSync, markShareSync } from './family.js'; // only an approved share (F1)
 
 export class Cloud {
   /** @param o { url, anonKey, fetch, session: { access_token, refresh_token, expires_at, user } | null, onSession } */
@@ -319,6 +320,11 @@ export async function pushAll(cloud, S, mark = {}) {
     await cloud.sendMenus(subs.map(m => submissionRow(uid, m)));
     subs.forEach(m => { m.sent = true; });
   } catch (e) { console.warn('menu sync skipped:', e.message); }
+  // Family history: condition names only, and only the snapshot the person approved in the preview (js/family.js,
+  // F1 18 Dec 2026). null clears the coach copy after a withdrawal. Own try, so a server without the family_share
+  // column still syncs everything else, and the screen says "not available yet" instead of "sent".
+  { const fam = shareForSync(S); if (fam !== undefined) {
+    try { await cloud.updateMe({ family_share: fam }); markShareSync(S, fam, true); } catch (e) { markShareSync(S, fam, false, e.message); console.warn('family share sync skipped:', e.message); } } }
   // Age goes on its own: if the age column isn't on the server yet, only this fails, not the whole profile sync.
   try { await cloud.updateMe({ age: syncAge(ageNow(S.profile)) }) /* counted forward from when it was entered (js/aigate.js) */; } catch (e) { console.warn('age sync skipped:', e.message); }
   await cloud.updateMe({

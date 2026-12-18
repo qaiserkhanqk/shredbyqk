@@ -13,6 +13,7 @@ import * as EL from './entry-links.js';
 import * as ACQ from './acquisition.js';
 import { careDue, todayEntry } from './mood.js';
 import { isCrisis, isDistress } from './muhammad-safety.js';
+import { urgentToday } from './urgent-note.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -168,6 +169,7 @@ function distressNow(S, now = Date.now()) {
     if (careDue(S, now)) return true;
     const t = todayEntry(S.moodLog, now);
     if (t && (t.mood <= 1 || (t.note && (isCrisis(t.note) || isDistress(t.note))))) return true;
+    if (urgentToday(S, now)) return true; // any note today that sounded unsafe: workout, weekly, worry, journal, food box (M1)
   } catch {}
   return false;
 }

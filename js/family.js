@@ -84,13 +84,13 @@ export function save(S, status, rows = [], { now = Date.now(), kept = false } = 
   if (!isAdult(S)) return null;
   if (status === 'reported') { const clean = (rows || []).map(cleanRow).filter(Boolean); if (!kept || !clean.length) return null;
     const was = S.family || {}; // the two switches stay as the person left them when a row is added or removed
-    S.family = { status, rows: clean, at: now, kept: true, ...(was.usePlan === true ? { usePlan: true } : {}), ...(was.shareCoach === true ? { shareCoach: true } : {}) }; }
-  else if (['skipped', 'none', 'unknown', 'private'].includes(status)) S.family = { status, rows: [], at: now };
+    S.family = { status, rows: clean, at: now, kept: true, ...(was.usePlan === true ? { usePlan: true } : {}), ...(was.shareCoach === true ? { shareCoach: true } : {}), ...(was.share ? { share: was.share } : {}) }; }
+  else if (['skipped', 'none', 'unknown', 'private'].includes(status)) { const had = S.family?.share?.sent; S.family = { status, rows: [], at: now }; if (had) S.familyUnshare = true; }
   else return null;
   return history(S);
 }
 /** Delete everything about family history from this phone. */
-export function forget(S) { delete S.family; return true; }
+export function forget(S) { if (S?.family?.share?.sent) S.familyUnshare = true; /* the coach copy is cleared at the next sync (F1) */ delete S.family; return true; }
 
 const NAMES = Object.fromEntries(CONDITIONS.map(c => [c.k, c.label]));
 const ROLE = Object.fromEntries(ROLES);
@@ -251,14 +251,80 @@ export function markersToAsk(S, { bloods = [] } = {}) {
 }
 
 /* ---------- 4. Sharing with the coach (opt-in) and the read-only signal for the daily brain ---------- */
-export const sharesCoach = S => history(S).status === 'reported' && S?.family?.shareCoach === true;
-export function setShareCoach(S, on) { if (history(S).status !== 'reported') return false; if (on) S.family.shareCoach = true; else delete S.family.shareCoach; return true; }
-/** What the coach may see: null unless the person switched sharing on. Condition names only: never which relative,
- *  which side, a type or an age. */
+// 18 Dec 2026 (department finding F1, brief §7A "Private sharing"): the switch used to save a flag and say "Your coach
+// can now see the condition names" while nothing was sent. Now the person sees a preview (the exact fields and where
+// they go), approves or declines, and only the approved snapshot goes through the existing coach sync (js/sync.js
+// pushAll → profiles.family_share, which only the linked coach can read). Nothing is sent before approval, no free
+// text ever, a condition added later waits for a new approval, withdrawing (or deleting the history) clears the coach
+// copy at the next sync. S.family.share = { approved: [names], at, state: 'pending'|'delivered'|'unavailable'|
+// 'withdrawing', sent?: last payload sent, sentAt?, error? }.
+export const sharesCoach = S => history(S).status === 'reported' && S?.family?.shareCoach === true && Array.isArray(S.family.share?.approved);
+const currentNames = S => [...new Set(history(S).rows.map(r => NAMES[r.k]))];
+const coachOf = S => (typeof S?.cloud?.coach === 'string' && S.cloud.coach.trim()) || (S?.cloud?.coach ? 'your coach' : '');
+export const SHARE_NOT_SENT = 'Not sent: which relative, which side of the family, the type, the age it started, and any notes.';
+/** What approving would send and where. null when there is nothing to share (no history, or under 18). */
+export function sharePreview(S) {
+  const h = history(S); if (h.status !== 'reported') return null;
+  const coach = coachOf(S), available = !!coach;
+  return { fields: ['Condition names'], conditions: currentNames(S), available, notSent: SHARE_NOT_SENT,
+    destination: available ? `${coach}, your linked coach, through your Shred account, the next time the app syncs` : null,
+    status: available ? '' : 'Not available yet: you have no coach linked to this account. Nothing will be sent.' };
+}
+/** Approve the preview: a snapshot of today's names. Refused with no coach linked (nowhere to deliver). */
+export function approveShare(S, now = Date.now()) {
+  const p = sharePreview(S); if (!p?.available) return false;
+  const sent = S.family.share?.sent; setShareCoach(S, true, now); if (sent) S.family.share.sent = sent;
+  delete S.familyUnshare; return true;
+}
+/** Decline: nothing is set and nothing is sent. A share already delivered is withdrawn instead. */
+export function declineShare(S, now = Date.now()) { if (S?.family?.share?.sent) return withdrawShare(S, now); if (S?.family) { delete S.family.shareCoach; delete S.family.share; } return true; }
+/** Withdraw: off on the phone at once; the next sync clears the coach's copy. */
+export function withdrawShare(S, now = Date.now()) {
+  if (!S?.family) return false; delete S.family.shareCoach;
+  if (S.family.share?.sent) S.family.share = { state: 'withdrawing', at: now, sent: S.family.share.sent }; else delete S.family.share;
+  return true;
+}
+/** The bare state change (older tests use it): on = a snapshot of today's names, off = withdraw. The screen goes through
+ *  sharePreview + approveShare, which also needs a linked coach. */
+export function setShareCoach(S, on, now = Date.now()) {
+  if (history(S).status !== 'reported') return false;
+  if (!on) return withdrawShare(S, now);
+  S.family.shareCoach = true; S.family.share = { approved: currentNames(S), at: now, state: 'pending' }; return true;
+}
+/** What the coach may see: null unless the person approved. Only approved names that are still on the list: never which
+ *  relative, which side, a type or an age. */
 export function forCoach(S) {
   if (!sharesCoach(S)) return null;
-  const h = history(S);
-  return { at: h.at, conditions: [...new Set(h.rows.map(r => NAMES[r.k]))] };
+  const ok = new Set(S.family.share.approved);
+  return { at: S.family.share.at, conditions: currentNames(S).filter(n => ok.has(n)) };
+}
+/** For js/sync.js: undefined = leave the coach copy alone; null = clear it; an object = send it. */
+export function shareForSync(S) {
+  if (S?.familyUnshare || S?.family?.share?.state === 'withdrawing') return null;
+  const c = forCoach(S); if (!c) return undefined;
+  const last = S.family.share.sent;
+  return last && JSON.stringify(last) === JSON.stringify(c) && S.family.share.state === 'delivered' ? undefined : c;
+}
+/** After sync tried to send: ok, or the error message. A missing column means the server can't receive it yet. */
+export function markShareSync(S, payload, ok, err = '', now = Date.now()) {
+  if (payload === undefined) return;
+  if (payload === null) { if (ok) { delete S.familyUnshare; if (S.family?.share?.state === 'withdrawing') delete S.family.share; } return; }
+  const sh = S.family?.share; if (!sh) return;
+  if (ok) Object.assign(sh, { state: 'delivered', sent: payload, sentAt: now }), delete sh.error;
+  else if (/family_share|column|schema cache|PGRST204/i.test(err)) Object.assign(sh, { state: 'unavailable', error: 'server' });
+  // anything else (offline, a timeout): still pending, tried again next sync
+}
+const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+/** What the screen says about sharing, accurate to what has actually happened. */
+export function shareStatus(S) {
+  const sh = S?.family?.share, coach = coachOf(S) || 'your coach';
+  if (S?.familyUnshare || sh?.state === 'withdrawing') return { state: 'withdrawing', text: 'Sharing is off. Your coach\'s copy will be removed the next time the app syncs.' };
+  if (!sharesCoach(S)) return { state: 'off', text: 'Not shared. Nothing about your family history has been sent.' };
+  const extra = currentNames(S).filter(n => !sh.approved.includes(n));
+  if (extra.length) return { state: 'needs-approval', text: `You added ${extra.join(', ')}. It is not shared until you look at the preview again and approve it.` };
+  if (sh.state === 'delivered') return { state: 'delivered', text: `Sent to ${coach} on ${day(sh.sentAt)}: ${sh.sent.conditions.join(', ')}.` };
+  if (sh.state === 'unavailable') return { state: 'unavailable', text: 'Not available yet: your coach\'s side of the app can\'t receive this yet, so nothing was sent. It will go once it can, unless you withdraw.' };
+  return { state: 'pending', text: `Approved. Waiting to send to ${coach} the next time the app syncs (it needs a connection).` };
 }
 /** For the daily brain: emphasis ids only (never the conditions), and only when "use this for my tips" is on. */
 export function getFamilySignals(S, o = {}) {

@@ -120,6 +120,7 @@ import * as freq from './frequency.js';
 import { ExerciseDetector, PICK_LIST } from './detect.js';
 import { initCalm, renderCalm, startCalmNow } from './calm.js';
 import { initMood, renderMood, renderMoodHome } from './moodui.js';
+import { urgentToday } from './urgent-note.js'; // help before celebrations (M1, 18 Dec 2026)
 let brainUI = null, brainLoaded = false;
 const brainMod = () => (brainUI ||= import('./brainui.js').then(m => { m.initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), say: (t, o) => say(t, o) }); brainLoaded = true; return m; }));
 // A Mind tile ([data-brain], on the Mind and Sukoon screens) tapped before js/brainui.js has loaded: load it, then tap again.
@@ -225,7 +226,7 @@ import * as HCX from './homecontext.js'; // Home's one current context, built be
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
 let longevityUI = null;
-const longevityMod = () => (longevityUI ||= import('./longevity-ui.js').then(m => { m.initLongevity({ S, persist: () => persist(), toast: m => toast(m), onSaved: () => { try { bpUI.update(); dayBrainUI.refresh({force:true}).catch(()=>{}); } catch {} } }); return m; }));
+const longevityMod = () => (longevityUI ||= import('./longevity-ui.js').then(m => { m.initLongevity({ S, persist: () => persist(), toast: m => toast(m), sync: () => syncNow(), onSaved: () => { try { bpUI.update(); dayBrainUI.refresh({force:true}).catch(()=>{}); } catch {} } }); return m; }));
 import * as scen from './scenarios.js';
 import * as owner from './owner.js'; // two people on one phone (master brief, journey 10)
 import * as backnav from './backnav.js'; // Back returns to the same scroll position; edge swipe = Back (QK, 2026-12-10)
@@ -1093,7 +1094,8 @@ function renderHomeScore() {
   }, null);
   const sum = safe('summary', () => homeSummary({ S, scores, week, winsLine: line, walk, connected: !!(cloud && S.cloud?.coach) }), null);
   if (!sum) { el.innerHTML = '<span class="eyebrow">Your progress</span><p class="small muted" style="margin:0">Your scores will be back in a moment.</p>'; return; }
-  const cheer = S.prefs?.celebrations === false ? null : safe('cheer', () => toCelebrate(wins, S.winsSeen || []), null);
+  // A note today that sounded unsafe (js/urgent-note.js): no celebration on Home today; help comes first (M1, 18 Dec 2026).
+  const cheer = S.prefs?.celebrations === false || safe('urgent', () => urgentToday(S), null) ? null : safe('cheer', () => toCelebrate(wins, S.winsSeen || []), null);
   // 17 Dec 2026 (owner's brief §5B): a win is remembered as celebrated, and counted, only once it has been on screen
   // (app in front, Home showing, js/usage.js presenceGate). Before, any render marked it: a background render, opening
   // Progress (which renders Home's card) or the day-change refresh used up the celebration unseen. Renders also no longer
@@ -3470,7 +3472,7 @@ function coachCtx() {
   const t = N.targets(S.profile); let streak = 0;
   if (t) for (let i = 1; i <= 14; i++) { const d = N.dayTotals(S.food?.log || [], Date.now() - i * 864e5); if (d.items.length && d.protein >= t.protein * 0.9) streak++; else break; }
   return {
-    now, goal: S.profile.goal, weights: (S.food?.weights || []).map(w => ({ at: w.at, kg: +w.kg })),
+    now, goal: S.profile.goal, urgent: (() => { try { return !!urgentToday(S); } catch { return false; } })(), weights: (S.food?.weights || []).map(w => ({ at: w.at, kg: +w.kg })),
     week: { done: days.filter(k => k >= dayKey(wk.getTime())).length, goal: S.profile.weeklyGoal || S.plan?.days?.length || 0, key: dayKey(wk.getTime()) },
     sessionsTotal: days.length, proteinStreak: streak, checkins: (S.readiness || []).filter(r => r.from === 'workout'), feel: (S.readiness || []).filter(r => r.from !== 'workout'), workoutNotes: (S.workoutNotes || []).slice(-3), mind: (S.mindLog || []).slice(-1)[0] || null, usual: (() => { try { return chatUsual(); } catch { return null; } })(), water: (() => { const u = S.food?.water?.[dayKey(Date.now())] || 0, kg = +S.profile.weightKg; return kg > 30 ? { litres: Math.round(u * 25) / 100, goalL: Math.round(Math.min(16, Math.max(8, Math.round(kg * 35 / 250))) * 25) / 100 } : null; })(),
   };

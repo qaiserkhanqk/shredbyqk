@@ -9,6 +9,8 @@
 
 import { T } from './assist-i18n.js';
 import { holdLine, isUnusual } from './weeknote.js';
+import { noteSafety } from './urgent-note.js';
+import { crisisLine } from './safety.js';
 const has = (re, t) => re.test(t);
 const LOG = /^\s*((hey|hi|ok|okay|please|yaar|bhai|muhammad|plz|pls)[\s,]+){0,2}(add|log|track|i\s+(just\s+)?(ate|had)|i'?ve\s+(eaten|had)|ate|had|maine|mainay|main\s+ne)\b/i;
 const FOOD = /\b(what (do|should|can) i (need to )?eat|what('?s| is) for (breakfast|lunch|dinner|iftar|sehri|suhoor)|how (many|much) (calories|kcal|protein)|calories (left|remaining)|protein (left|remaining)|diet plan|my diet|what to eat|kya khaun|kya khana|kya khaana)\b/i;
@@ -58,9 +60,13 @@ function foodLine(f, L = 'en') {
   const left = kl >= 0 ? T(L, 'kcalLeft', n(kl)) : T(L, 'kcalOver', n(-kl));
   return `${left}${T(L, 'and')}${pl > 0 ? T(L, 'proteinToGo', n(pl)) : T(L, 'proteinDone')}${L === 'ur' || L === 'hi' ? (L === 'ur' ? '۔' : '।') : '.'}`;
 }
+export const URGENT_LINE = `Before anything about food or training: your note for this week sounded like things are hard. If you're thinking about hurting yourself, please call now: ${crisisLine('en')}. Help now has the numbers where you are.`;
+const urgentNote = w => !!(w?.text && noteSafety(w.text));
 /** This week's check-in note in one line (reasons and text; "period week" never reaches here). */
 function weekNoteLine(w) {
   if (!w || (!w.labels?.length && !w.text)) return '';
+  // A note that sounds unsafe is never quoted back or followed by coaching: help first (M1, 18 Dec 2026).
+  if (noteSafety(w.text)) return URGENT_LINE;
   const text = w.text ? ` Your note: "${String(w.text).slice(0, 120)}".` : '';
   return isUnusual(w) ? `${holdLine(w)}${text}` : text.trim();
 }
@@ -134,6 +140,7 @@ export function answer(intent, c, L = 'en') {
   }
   if (intent === 'patterns') {
     const N = f?.notes || {}, lines = N.patterns || [];
+    if (urgentNote(N.weekNote)) return { reply: URGENT_LINE, go: 'help', label: 'Help now' }; // help first (M1)
     const head = lines.length ? `Patterns in your own tags (patterns, not causes):\n${lines.map(x => `• ${x}`).join('\n')}`
       : 'No patterns in your tags yet. Tag your days on Nutrition; a pattern shows once a tag has at least 5 tagged and 5 untagged days.';
     return { reply: `${head}${weekNoteLine(N.weekNote) ? `\n${weekNoteLine(N.weekNote)}` : ''}`, go: 'food', label: 'Nutrition' };
@@ -149,6 +156,7 @@ export function answer(intent, c, L = 'en') {
     return { reply: t.join('\n') + (fix.length ? `\n${T(L, 'oneFix')}: ${fix[0]}` : ''), go: 'today', label: 'Today' };
   }
   if (intent === 'check') {
+    if (urgentNote(f?.notes?.weekNote)) return { reply: URGENT_LINE, go: 'help', label: 'Help now' }; // in every language, before any fix
     const fix = corrections(c, L), wn = L === 'en' ? weekNoteLine(f?.notes?.weekNote) : '';
     if (wn) return { reply: fix.length ? `${wn}\n${T(L, 'fixHead')}\n${fix.map((x, i) => `${i + 1}. ${x}`).join('\n')}` : wn, go: 'today', label: 'Today' };
     return fix.length ? { reply: `${T(L, 'fixHead')}\n${fix.map((x, i) => `${i + 1}. ${x}`).join('\n')}`, go: 'today', label: 'Today' }
@@ -165,7 +173,8 @@ const kg1 = x => (Math.round(Math.abs(x) * 10) / 10).toString();
 export const SESSION_MILESTONES = [1, 5, 10, 25, 50, 100, 200];
 /** New things to say, each with a key so it's only said once. */
 export function coachNotes(c, said = new Set()) {
-  const out = [], push = (key, text, kind) => { if (!said.has(key)) out.push({ key, text, kind }); };
+  // A note today that sounded unsafe (c.urgent, js/urgent-note.js urgentToday): no celebrations today; they wait.
+  const out = [], push = (key, text, kind) => { if (!said.has(key) && !(c.urgent && kind === 'win')) out.push({ key, text, kind }); };
   const w = (c.weights || []).filter(x => x.kg > 0).sort((a, b) => a.at - b.at);
   if (w.length >= 2) {
     const first = w[0].kg, last = w[w.length - 1].kg, d = last - first;

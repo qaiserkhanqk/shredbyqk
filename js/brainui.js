@@ -7,6 +7,7 @@ import * as RF from './reflect.js';
 import * as RP from './readplay.js';
 import { band } from './scores.js';
 import { isCrisis, isDistress } from './muhammad-safety.js';
+import * as UN from './urgent-note.js';
 import { crisisLine } from './safety.js';
 import { ayahUrls, RECITERS } from './sukoon.js';
 
@@ -835,7 +836,10 @@ export function openWorryTime() {
       <button class="ghost" type="button" id="wtClose">Close</button>`;
     $('#wtPark').onclick = () => {
       const text = $('#wtText').value.trim(); if (!text) return ctx.toast('Write the worry first.');
-      setWorry(M.parkWorry(getWorry(), text));
+      // A worry that sounds unsafe gets the help card first, not "park it till later" (M1, 18 Dec 2026, js/urgent-note.js).
+      const flag = UN.noteSafety(text);
+      let saved = true; try { setWorry(M.parkWorry(getWorry(), text)); } catch (e) { saved = false; console.warn('worry', e); }
+      if (flag) return home(UN.helpCardHTML(flag, { id: 'wtSupport', where: 'phone', text }) + (saved ? '' : '<p class="muted small" style="margin:0">It could not be saved on this phone.</p>'));
       home(`<div class="card stack" id="wtNote"><b>Parked.</b><p class="small" style="margin:0">It will be here at ${esc(M.worryState(getWorry()).slot)}. If it comes back before then, tell yourself: "Not now, later."</p></div>`);
     };
     $('#wtSlot').onchange = e => { setWorry(M.setWorrySlot(getWorry(), e.target.value)); ctx.toast(`Worry time set for ${getWorry().slot}.`); };

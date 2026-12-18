@@ -9,6 +9,7 @@ import { AREAS } from './jointflag.js';
 import { workoutSummary, rollup, milestones, dayKey, monthKey } from './volume.js';
 import { fmtKg } from './report.js';
 import { buildRewards } from './reward-loop.js';
+import { noteSafety, helpCardHTML } from './urgent-note.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -46,9 +47,23 @@ export function initDone(c) {
     if (e.target.closest('#doneStretch') && rateCtx) { const go = rateCtx.onStretch; close(); go?.(); }
   });
 }
-let after = null, last = null, lastR = null;
+let after = null, last = null, lastR = null, helpUp = false;
 function close() {
-  const r = rateCtx; rateCtx = null; r?.onNote?.($('#doneNote')?.value || '');
+  const r = rateCtx; rateCtx = null; const note = $('#doneNote')?.value || '';
+  // The note for QK is checked with the reviewed rules first (M1, 18 Dec 2026). If it sounds unsafe, the help card
+  // replaces the celebration and the share button, and what comes next (an invitation, the next screen) waits until
+  // the person taps Continue. A save that fails still shows the help.
+  let saveFailed = false;
+  try { r?.onNote?.(note); } catch (e) { saveFailed = true; console.warn('workout note', e); }
+  const flag = !helpUp && noteSafety(note);
+  if (flag) {
+    helpUp = true;
+    $('#doneShare') && ($('#doneShare').hidden = true);
+    $('#doneBody').innerHTML = `${helpCardHTML(flag, { id: 'doneNoteSupport', where: 'phone', text: note })}${saveFailed ? '<p class="muted small" style="margin:0">Your note could not be saved on this phone.</p>' : ''}`;
+    $('#doneClose') && ($('#doneClose').textContent = 'Continue');
+    $('#done').scrollTop = 0; return;
+  }
+  helpUp = false;
   $('#done').hidden = true; document.body.classList.remove('no-scroll'); const f = after; after = null; f?.();
 }
 
@@ -70,6 +85,7 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
   const S = ctx.S, w = todaySummary(S);
   if (!w) { then?.(); return false; }
   after = then; last = w; rateCtx = replay ? null : rate;
+  helpUp = false; if ($('#doneShare')) $('#doneShare').hidden = false;
   if (!replay) {
     S.workouts ||= [];
     const row = { at: Date.now(), day: dayKey(Date.now()), kg: w.kg, sets: w.sets, reps: w.reps, prs: w.prs.length, minutes: w.minutes, number: w.number };

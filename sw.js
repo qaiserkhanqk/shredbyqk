@@ -437,6 +437,7 @@ const SHELL = [
   'js/restactivity.js',
   'js/mood.js',
   'js/moodui.js',
+  'js/urgent-note.js',
   'privacy.html',
   'js/healthsync.js',
   'js/videostep.js',

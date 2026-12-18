@@ -15,7 +15,7 @@ import { scoreChips } from './scoreview.js';
 import { initCoachChat, loadChats, chatHTML } from './coach-chat.js';
 import { renderWeek, weekHTML, initReword } from './coach-summary.js';
 import { initCoachHabits, loadHabits, habitsHTML, habitChip } from './coach-habits.js';
-import { initCoachRehab, loadRehab, rehabHTML, reviewHTML } from './coach-rehab.js';
+import { initCoachRehab, loadRehab, rehabHTML, reviewHTML, familyShareHTML } from './coach-rehab.js';
 import { initCoachMenus, loadMenus } from './coach-menus.js';
 import { initCoachCorrectives, loadCorrectives, correctivesHTML } from './coach-correctives.js';
 import { initCoachBloodPlan, loadBloodPlan, bloodPlanHTML, cycleFlagHTML } from './coach-bloodplan.js';
@@ -156,6 +156,7 @@ function renderDetail() {
     ${bloodPlanHTML(c)}
     ${cycleFlagHTML(c)}
     ${reviewHTML(c, state.raw?.profiles.find(p => p.id === c.id))}
+    ${familyShareHTML(state.raw?.profiles.find(p => p.id === c.id))}
     ${rehabHTML(c)}
     <div class="cd-msg">
       <span class="eyebrow">${kind === 'cheer' ? 'Send a cheer' : 'Send a message'} · QK says it when they open the app</span>

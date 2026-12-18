@@ -651,6 +651,8 @@ create policy "client reads own correctives" on public.coach_correctives for sel
 -- results and changes go to profiles.blood_plan, and the coach can remove or edit a change (coach_bloodplan), same
 -- rules as coach_correctives.
 alter table public.profiles add column if not exists blood_plan jsonb;
+-- Family history condition names the client approved for their coach (js/family.js, F1 18 Dec 2026). Names only.
+alter table public.profiles add column if not exists family_share jsonb;
 -- The irregular-periods flag from the cycle screen (js/cycle/status.js): { irregular: true, at } or null. No cycle data.
 alter table public.profiles add column if not exists cycle_flag jsonb; -- { results: [{ rule, name, why, band, side, at, retestAt }], changes: [...], hold }
 create table if not exists public.coach_bloodplan (
