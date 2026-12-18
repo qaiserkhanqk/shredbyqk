@@ -155,7 +155,7 @@ function renderAwards(P) {
   const rows = monthTotals(board.scores, ym, { asOf: t.weeks.at(-1) });
   const weeksOf = id => board.scores.filter(s => s.client_id === id && t.weeks.includes(String(s.week).slice(0, 10)) && s.score > 0).length;
   const first = id => board.scores.filter(s => s.client_id === id).map(s => String(s.week).slice(0, 10)).sort()[0] || null;
-  const members = Object.fromEntries(rows.map(r => { const p = P.get(r.client_id) || {}; return [r.client_id, { role: p.role, optedIn: p.board_opt_in ?? true, joinedKey: first(r.client_id), activeWeeks: weeksOf(r.client_id) }]; }));
+  const members = Object.fromEntries(rows.map(r => { const p = P.get(r.client_id) || {}; return [r.client_id, { role: p.role, optedIn: p.board_opt_in === true, joinedKey: first(r.client_id), activeWeeks: weeksOf(r.client_id) }]; }));
   const { slots, skipped } = proposeAwards(rows, members, t);
   const live = board.rewards.filter(r => LIVE.includes(stateOf(r)));
   const nm = id => esc((P.get(id) || {}).name || 'Client');

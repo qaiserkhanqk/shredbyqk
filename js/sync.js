@@ -5,8 +5,8 @@
 // scores, app opens, and food totals with dish names (no photos). Never video.
 // The fetch function is injected, so this is unit tested without a network.
 
-import { boardPrivacy } from './boardstate.js';
-import { consentVersion, noteRemoval } from './comprules.js';
+import { boardPrivacy, clearStanding } from './boardstate.js';
+import { consentVersion, noteRemoval, boardChoice, serverPrivate } from './comprules.js';
 import { foodDayRows, foodWeekSummary, placeRows } from './foodsync.js';
 import { careSummary } from './dash.js';
 import { withShared } from './remember.js'; // only "Share with my coach" memory leaves the phone (17 Dec 2026 brief)
@@ -107,6 +107,11 @@ export class Cloud {
     } catch (e) { if (e.status === 409 || e.name === 'AbortError' || signal?.aborted) throw e; return this.leaderboard(week, months, { signal }); }
   }
   prizes({ signal } = {}) { return this.req('/rest/v1/rpc/my_prizes', { method: 'POST', body: {}, signal }); }
+  // The board choice with the moment it was made (supabase/migrations/20261218_board_consent.sql, 18 Dec 2026). Older
+  // servers answer 404 and pushAll falls back to the board_opt_in column.
+  boardConsent({ state, at, key }) {
+    return this.req('/rest/v1/rpc/board_consent', { method: 'POST', body: { p_state: state, p_choice_at: at != null ? new Date(at).toISOString() : null, p_key: key, p_version: 1 } });
+  }
   // With status where the server has it (awards migration), so review/withdrawn rows are never celebrated.
   async myRewards() {
     try { return await this.req(`/rest/v1/rewards?client_id=eq.${this.uid}&select=month,place,prize,given_at,status&order=month.desc`); }
@@ -245,10 +250,22 @@ export async function pushAll(cloud, S, mark = {}) {
     // Leaving (17 Dec 2026, brief §1B): the opt-out already holds on the phone; here the server is told, on every sync
     // until it accepts. Only an accepted board_opt_in = false confirms the removal, and only for the choice it was sent
     // under (a rejoin while this was in flight wins). An older server without the column cannot remove anyone.
-    let optIn = true;
-    try { await cloud.updateMe({ ...me, board_opt_in: joined }); } catch (e) { if (!/board_opt_in/i.test(e.message || '')) throw e; optIn = false; await cloud.updateMe(me); }
-    S.cloud ||= {}; S.cloud.boardOptIn = optIn;
-    if (!joined) noteRemoval(S.profile, optIn ? 'confirmed' : 'unsupported', { asked });
+    let optIn = true, server = null;
+    // 18 Dec 2026 (brief §1B): a server with 20261218_board_consent.sql keeps consent as a membership for this account
+    // and community, and takes the choice with when it was made, so a stale phone or an old reply never re-enrols
+    // anyone. A 404 means an older server: the board_opt_in column below, as before.
+    if (typeof cloud.boardConsent === 'function') {
+      try { server = await cloud.boardConsent(boardChoice(S.profile)); } catch (e) { if (e.status !== 404) throw e; }
+    }
+    if (typeof server === 'string') {
+      await cloud.updateMe(me);
+      if (!joined) { if (server === 'left') noteRemoval(S.profile, 'confirmed', { asked }); }
+      else if (serverPrivate(S.profile, server, { asked })) clearStanding(S);
+    } else {
+      try { await cloud.updateMe({ ...me, board_opt_in: joined }); } catch (e) { if (!/board_opt_in/i.test(e.message || '')) throw e; optIn = false; await cloud.updateMe(me); }
+      if (!joined) noteRemoval(S.profile, optIn ? 'confirmed' : 'unsupported', { asked });
+    }
+    S.cloud ||= {}; S.cloud.boardOptIn = optIn; if (typeof server === 'string') S.cloud.boardServer = server;
     // Open weeks that changed, including corrections down to 0, with rule versions and a revision (js/scoresync.js,
     // brief §5.4, 15 Dec 2026). Closed months are never changed from here: differences wait for the coach's review.
     freezeTarget(S, now);

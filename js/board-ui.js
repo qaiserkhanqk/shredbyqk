@@ -79,7 +79,7 @@ export async function renderBoard() {
   $('#bPeriod').textContent = r0 === 'week' ? `This week · from ${weekLabel()}` : `${monthLabel(period)} · average points a week`;
   const list = $('#bList');
   if (!connected()) { list.innerHTML = '<p class="muted small" style="margin:0">Connect to your coach (Me → Profile → Your coach) to join the leaderboard. Your score is counted here already.</p>'; noPrizes(); return; }
-  if (!priv.joined) { list.innerHTML = `<p class="muted small" style="margin:0">${priv.needsAsk ? 'You were on the board before we asked. We now keep everyone private until they choose. ' : ''}You are private: your points are counted for you only and nobody sees you. Turn on "Show me on the board" below to take part.${REMOVAL[removalState(S.profile)] || ''}</p>`; noPrizes(); renderBoardCard(); return; }
+  if (!priv.joined) { list.innerHTML = `<p class="muted small" style="margin:0">${priv.needsAsk ? 'You were on the board before we asked. We now keep everyone private until they choose. ' : ''}You are private: your points are counted for you only and nobody sees you. Turn on "Show me on the board" below to take part.${S.profile?.compConsentVia === 'server' ? FROM_SERVER : ''}${REMOVAL[removalState(S.profile)] || ''}</p>`; noPrizes(); renderBoardCard(); return; }
   list.innerHTML = '<p class="muted small" style="margin:0">Loading…</p>'; noPrizes();
   try {
     await ctx.sync?.();
@@ -106,6 +106,8 @@ export async function renderBoard() {
     list.innerHTML = `<p class="muted small" style="margin:0">Couldn't load the board just now.${keep && !priv.hideRank ? ` Your last rank: ${medal(b.rank)} of ${b.players}, as of ${hhmm(b.at)}.` : ''} Try again later.</p>`;
   }
 }
+// 18 Dec 2026 (brief §1B): the coach's server held a later or stricter answer, so this phone went private too.
+const FROM_SERVER = ' Your coach\'s server had you as private (a later choice on another phone, or a choice made before you joined this coach), so this phone is private too.';
 // What the private line adds about the server's copy (comprules.js removalState): never claims more than is known.
 const REMOVAL = {
   pending: ' You are off the board on this phone. We will tell your coach\'s server the next time the app syncs.',

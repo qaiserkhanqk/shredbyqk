@@ -131,6 +131,35 @@ const kinds = rows => rows.map(r => `${r.day}:${r.kind}=${r.count}`).sort().join
     ok('10b old server: not confirmed, and no weekly score rows go to its board', removalState(S.profile) === 'unsupported' && !c.tables.includes('scores'), c.tables.join());
     S = member(); c = fake({ offline: true }); await pushAll(c, S).catch(() => {});
     ok('10c offline: the phone stays private and the removal stays queued', S.profile.compConsent === 'private' && removalState(S.profile) === 'pending');
+
+    // 18 Dec 2026 (brief §1B, supabase/migrations/20261218_board_consent.sql): a server with board_consent() gets the
+    // choice with when it was made; a 404 from an older server falls back to the board_opt_in column above.
+    const rpc = (answer, opts) => { const c = fake(opts); c.calls = []; c.boardConsent = async b => { c.calls.push(b);
+      if (answer instanceof Error) throw answer; return typeof answer === 'function' ? answer(b) : answer; }; return c; };
+    const joinedMember = () => { const S = member(); setConsent(S.profile, 'named', 3); S.board = { week: { rank: 2 }, month: null }; return S; };
+    S = member(); c = rpc('left'); await pushAll(c, S);
+    ok('10d new server: leaving is sent with the choice and its moment, confirmed, and no board_opt_in column write',
+      c.calls[0]?.state === 'private' && c.calls[0]?.key === consentVersion(S.profile) && c.calls[0]?.at === S.profile.compConsentAt
+      && removalState(S.profile) === 'confirmed' && !c.me.some(f => 'board_opt_in' in f), JSON.stringify(c.calls));
+    S = joinedMember(); c = rpc('joined'); await pushAll(c, S);
+    ok('10e new server: joining stays joined and scores go up', S.profile.compConsent === 'named' && c.tables.includes('scores') && S.cloud.boardServer === 'joined');
+    for (const reason of ['stale', 'not_joined', 'clock', 'stale_version', 'no_community']) {
+      S = joinedMember(); c = rpc(reason); await pushAll(c, S);
+      ok(`10f server answer "${reason}": the phone goes private too, says why, and drops the cached rank`,
+        S.profile.compConsent === 'private' && S.profile.compConsentVia === 'server' && S.profile.compServerReason === reason && S.board.week === null);
+    }
+    S = joinedMember(); const before = consentVersion(S.profile);
+    c = rpc(() => { setConsent(S.profile, 'anonymous', 9); return 'stale'; }); await pushAll(c, S);
+    ok('10g a stale answer for a choice since changed is ignored (rejoin in flight wins)', S.profile.compConsent === 'anonymous' && consentVersion(S.profile) !== before);
+    const nf = Object.assign(new Error('Not found'), { status: 404 });
+    S = member(); c = rpc(nf, { old: true }); await pushAll(c, S);
+    ok('10h server without board_consent (404) and without the column: fails closed, no scores, not confirmed', removalState(S.profile) === 'unsupported' && !c.tables.includes('scores'));
+    S = member(); c = rpc(nf); await pushAll(c, S);
+    ok('10i server without board_consent (404) but with the column: the 15 Dec path still confirms', removalState(S.profile) === 'confirmed' && c.me.some(f => f.board_opt_in === false));
+    S = joinedMember(); c = rpc(Object.assign(new Error('server error'), { status: 500 }));
+    await pushAll(c, S);
+    ok('10j a server error is not read as an old server: no board write, no scores, the choice kept for the next sync',
+      !c.me.some(f => 'nickname' in f || 'board_opt_in' in f) && !c.tables.includes('scores') && S.profile.compConsent === 'named' && !S.cloud?.boardServer);
   } finally { console.warn = quiet; }
 }
 
