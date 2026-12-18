@@ -1915,6 +1915,16 @@ body::before { background: transparent; }
 .fcal-dot.on { background: var(--good); }
 .fcal-dot.over { background: var(--warn); }
 .fcal-key { margin: 0; }
+/* Nutrition tap targets (overnight UX audit, 18 Dec 2026): every control on the Food screen and its sheet reaches the
+   44 × 44 CSS px design target without shrinking any text. Measured before: Remove ✕ 19 × 44, food rows 40 high,
+   Recent/Favourites "+" 36 × 36, plate-check − / + 34 × 34, favourite star 40 × 40. Scoped to Nutrition only. */
+#food .list .row .linkbtn.del { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+#food .list .row > .food-hit, #food .add-row .food-hit { min-height: 44px; }
+#food .add-row .ql-step, #food .row-btns .ql-step, #foodSheet .row-btns .ql-step, #food .meal-step .ql-step, #foodSheet .meal-step .ql-step { width: 44px; height: 44px; }
+#foodSheet .star { width: 44px; height: 44px; }
+/* Safe spacing under the fixed "left" bar (18 Dec 2026): anything scrolled into view lands below it, not under it. */
+#foodAddBar, #foodResults, #foodAdd, #foodLog, #planNow { scroll-margin-top: 56px; }
+#food .mchip, #foodSheet .mchip, #foodSheet .fseg button { min-height: 44px; } /* sheet: drink family chips 40 high, meal choice 33 high */
 
 /* Session sheet: back to the week, previous and next session (QK, 2026-12-04) */
 .day-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
