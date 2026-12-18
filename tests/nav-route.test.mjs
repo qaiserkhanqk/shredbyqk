@@ -38,5 +38,15 @@ try {
   const e = forward([], 'train', 'hybrid', { y: 120, focus: '#x', date: '2026-12-15' })[0];
   ok('an entry keeps only ids, scroll, a selector and the picked day', Object.keys(e).sort().join() === 'date,focus,from,to,y', e);
   ok('opening the same screen again adds nothing', forward([], 'skin', 'skin').length === 0);
+  // 19 Dec 2026 (integrator, audit UXA-149E21 / UXA-A37A86): a screen seen earlier in the trail is only "gone back up to"
+  // when it is a real parent (data-back chain) of the screen you are on; otherwise a forward tap is a new step.
+  const PARENT = { skinroutine: 'skin', skincheck: 'skin', skin: 'longevity', lab: 'train', perflab: 'train', hybrid: 'train', help: 'brain', talk: 'today', bloods: 'longevity' };
+  const pOf = id => PARENT[id] || null;
+  let t2 = forward([], 'hybrid', 'perflab', {}, pOf); t2 = forward(t2, 'perflab', 'lab', {}, pOf); t2 = forward(t2, 'lab', 'perflab', {}, pOf);
+  ok('Hybrid → Perf Lab → Lab → Perf Lab: Back returns to Lab, not Hybrid', entryFor(t2, 'perflab')?.from === 'lab', t2);
+  let t3 = forward([], 'bloods', 'help', {}, pOf); t3 = forward(t3, 'help', 'talk', {}, pOf); t3 = forward(t3, 'talk', 'help', {}, pOf);
+  ok('Blood results → Help → Talk → Help now: Back returns to Talk', entryFor(t3, 'help')?.from === 'talk', t3);
+  let t4 = forward(forward(forward([], 'longevity', 'skin', {}, pOf), 'skin', 'skinroutine', {}, pOf), 'skinroutine', 'skincheck', {}, pOf); t4 = forward(t4, 'skincheck', 'skin', {}, pOf);
+  ok('Skin → Routine → Check → (Done) Skin: still a pop up to Skin', t4.length === 1 && entryFor(t4, 'skin')?.from === 'longevity', t4);
 } catch (e) { ok('routing helpers exist', false, e.message); }
 console.log(fail ? `\nnav-route: ${fail} FAILED, ${pass} pass` : `\nnav-route: all ${pass} pass`); process.exit(fail ? 1 : 0);

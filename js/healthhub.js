@@ -62,11 +62,15 @@ export function litTab(id, from) {
  * - back(stack, id): pop once; returns { stack, entry }.
  */
 export const NAV_MAX = 20;
-export function forward(stack = [], from, to, extra = {}) {
+export function forward(stack = [], from, to, extra = {}, parentOf = null) {
   if (!to || from === to) return stack.slice();
   if (ROOTS.has(to) && to !== 'brain') return []; // Mind keeps one entry: it shows "‹ Home" when opened from Home's cards
-  const i = stack.findIndex(e => e.from === to);
-  if (i >= 0) return stack.slice(0, i); // going up to a screen already in the trail is a pop, not a new step
+  // Going up to a screen already in the trail is a pop, not a new step, but only when that screen is a real parent of the
+  // one you are on (its data-back chain, given by parentOf). 19 Dec 2026: without that check a forward tap to a screen seen
+  // earlier (Talk → Help now) returned to the old visit, and Back went to whatever opened it then (audit UXA-A37A86).
+  const up = (() => { if (!parentOf) return true; const seen = new Set(); for (let p = parentOf(from); p && !seen.has(p); p = parentOf(p)) { if (p === to) return true; seen.add(p); } return false; })();
+  const i = up ? stack.findIndex(e => e.from === to) : -1;
+  if (i >= 0) return stack.slice(0, i);
   const out = (to === 'brain' ? [] : stack.slice());
   if (from) out.push({ from, to, ...extra });
   return out.slice(-NAV_MAX);

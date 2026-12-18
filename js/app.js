@@ -478,6 +478,8 @@ const hubOf = id => HH.hubOf(id);
 // Deep-link fallback: a link or notification (tab(id, 'link')) opens the screen with its parent as Back and lights the
 // screen's own tab (Brain check → Mind). Nothing typed on a screen is kept in the trail, the URL, history or analytics.
 let cameFrom = null, navStack = [];
+// A screen's static parent: its own Back button's data-back (the markup's hierarchy), used to tell "going up" from a new step.
+const staticParent = id => (id && document.querySelector(`#${CSS.escape(id)} > .back[data-back]`)?.dataset.back) || null;
 function setBacks(id) {
   const entry = HH.entryFor(navStack, id);
   for (const b of $$(`#${id} > .back[data-back]`)) {
@@ -542,7 +544,7 @@ function tab(id, how) {
   id = HH.canonicalTab(id); if (!document.getElementById(id)?.classList.contains('screen')) { if (id) console.warn('not a screen:', id); id = 'today'; }
   const cur = $('.screen.on')?.id || null, from = cameFrom || cur; cameFrom = null;
   if (how === 'tab' || how === 'link') navStack = [];
-  else if (how !== 'back' && id !== cur) navStack = HH.forward(navStack, from, id, { y: Math.round(globalThis.scrollY || 0), focus: focusToken(), ...(from === 'train' ? { date: tdayKey } : {}) });
+  else if (how !== 'back' && id !== cur) navStack = HH.forward(navStack, from, id, { y: Math.round(globalThis.scrollY || 0), focus: focusToken(), ...(from === 'train' ? { date: tdayKey } : {}) }, staticParent);
   backnav.leave(cur);
   twinUI?.onLeave(); if (id !== 'brain') twinUI?.brainLeave(); // "Review my body" never outlives its route (js/twin/twin-ui.js)
   if (id !== 'board') leaveBoardScreen(); // a board reply still loading may not render or save once the screen has gone (17 Dec 2026)
