@@ -469,16 +469,56 @@ $('#exLibTile').onclick = () => { document.body.classList.add('ex-open'); tab('t
 function meInitial() { const n = (S.profile?.name || '').trim(); $('#meInitial').textContent = n ? n[0].toUpperCase() : 'Me'; $('#meBtn').classList.toggle('named', !!n); } // a small "Me" under the initial (UX sweep #16)
 // Five tabs (QK, restored 17 Dec 2026; js/healthhub.js): Mind screens light Mind, Longevity screens light Longevity.
 const hubOf = id => HH.hubOf(id);
-// Back goes to the screen you came from (QK, 2026-12-04), else to the tab the screen belongs to.
-let cameFrom = null;
-const HUB_NAME = { today: 'Home', train: 'Training', food: 'Nutrition', health: 'Health', longevity: 'Longevity', cycle: 'Cycle', brain: 'Mind', progress: 'Me' };
-function setBacks(id, from) {
+// Back goes to the screen you came from (QK, 2026-12-04), else to the screen's parent (its data-back).
+// 19 Dec 2026 (UX audit, "Fix these first"): one in-app trail instead of a single "came from" (js/healthhub.js forward/back).
+// Every forward move records where it came from (screen id, scroll, the focused control, Training's picked day);
+// Back pops once; a tab-bar press or a link/notification starts a fresh trail. The label names the real target from one
+// title map (Skin → Routine says "‹ Skin", never "‹ Longevity"); an unknown target says "Back".
+// Deep-link fallback: a link or notification (tab(id, 'link')) opens the screen with its parent as Back and lights the
+// screen's own tab (Brain check → Mind). Nothing typed on a screen is kept in the trail, the URL, history or analytics.
+let cameFrom = null, navStack = [];
+function setBacks(id) {
+  const entry = HH.entryFor(navStack, id);
   for (const b of $$(`#${id} > .back[data-back]`)) {
-    // within one tab, back means that tab; the leaderboard opened from Home's score card goes back to Home (15 Dec 2026)
-    const to = from && (hubOf(from) !== hubOf(id) || (id === 'board' && from === 'today')) ? from : b.dataset.back;
-    b.hidden = !to; if (!to) continue;
-    b.dataset.to = to; b.textContent = `‹ ${HUB_NAME[to] || HUB_NAME[hubOf(to)] || 'Back'}`;
+    const t = HH.backTarget(id, b.dataset.back, entry);
+    b.hidden = !t; if (!t) { delete b.dataset.to; b.removeAttribute('aria-label'); continue; }
+    b.dataset.to = t.to; b.textContent = t.text; b.setAttribute('aria-label', t.label);
   }
+}
+/** A selector for the control that opened the next screen, so Back can put focus back on it (never a field value). */
+function focusToken() {
+  const a = document.activeElement; if (!a || a === document.body || !a.closest?.('.screen.on, .tabs')) return null;
+  if (a.id) return `#${CSS.escape(a.id)}`;
+  for (const k of ['go', 'bio', 'rec', 'tabgo', 'tab', 'homecal']) if (a.dataset?.[k]) return `[data-${k}="${CSS.escape(a.dataset[k])}"]`;
+  return null;
+}
+/** Back: pop the trail once, return to that screen at its old scroll, focus the control that opened the screen and,
+ *  on Training, the day that was picked. An open sheet closes first instead (js/backnav.js does the same for a swipe). */
+function goBack(btn) {
+  const cur = $('.screen.on')?.id, r = HH.back(navStack, cur), to = btn.dataset.to || btn.dataset.back || 'today';
+  navStack = r.stack; backnav.markBack(); tab(to, 'back');
+  if (to === 'train' && r.entry && 'date' in r.entry && r.entry.date !== tdayKey) { tdayKey = r.entry.date; try { renderTrainCal(); renderTrainDay(); } catch (e) { console.warn('train day', e); } }
+  const f = r.entry?.focus;
+  if (f) setTimeout(() => { const el = document.querySelector(`#${to} ${f}`) || document.querySelector(f); if (el && el.offsetParent && $(`#${to}`)?.classList.contains('on')) el.focus({ preventScroll: true }); }, 0);
+}
+/* Lazy screens (UX audit 19 Dec 2026): a screen whose module fails to load (offline, a blocked file) shows an inline
+   "didn't load" card with Try again and Back instead of an empty page. Only the newest request for a screen may draw,
+   and only while that screen is still showing: a late load never changes the route, takes focus or draws twice. */
+const routeTok = {};
+let bcOpen = null; // the mood form a "Weekly mood check" button asked for (data-bcopen), opened once Brain check has drawn
+function routeLoad(id, load, draw) {
+  const scr = document.getElementById(id); if (!scr) return;
+  const tok = routeTok[id] = (routeTok[id] || 0) + 1;
+  scr.querySelector(':scope > .route-err')?.remove();
+  const live = () => routeTok[id] === tok && scr.classList.contains('on');
+  Promise.resolve().then(load).then(m => { if (live()) return draw(m); }).catch(e => {
+    console.warn(`${id} did not load`, e); if (!live()) return;
+    const box = document.createElement('div'); box.className = 'card stack route-err'; box.setAttribute('role', 'alert');
+    box.innerHTML = '<b>This page didn\'t load.</b><p class="muted small" style="margin:0">Check your connection, then try again. Nothing you saved is lost.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta" data-routeretry>Try again</button><button type="button" class="ghost" data-routeback>Back</button></div>';
+    box.querySelector('[data-routeretry]').onclick = () => routeLoad(id, load, draw);
+    box.querySelector('[data-routeback]').onclick = () => { const b = scr.querySelector(':scope > .back:not([hidden])'); if (b) b.click(); else tab(hubOf(id) === id ? 'today' : hubOf(id), 'back'); };
+    const head = scr.querySelector(':scope > .page-head'); if (head) head.after(box); else scr.prepend(box);
+  });
 }
 // Recent changes (17 Dec 2026): mood check-ins and sleep by wake date, from js/daily-inputs.js (the same reading the
 // monthly report uses). Both sleep inputs go in; js/healthhub.js recentChanges picks one inside the fortnight shown
@@ -495,22 +535,28 @@ function renderHealthHub() {
   const recent = recentFacts();
   HH.render($('#healthHub'), { cycleOn: !!readFlags().cycleTracking, rehabActive: !!S.rehab?.active, rehabHold, lastHealth: S.prefs?.lastHealth || null, bloodsAt, moodToday, recent }, g => { cameFrom = 'health'; tab(g); });
 }
-function tab(id) {
-  id = HH.canonicalTab(id); if (!document.getElementById(id)) id = 'today'; // an old or unknown link never leaves a blank screen
-  const from = cameFrom; cameFrom = null;
-  backnav.leave($('.screen.on')?.id);
+// how: 'tab' (the bottom bar), 'back' (a Back button or swipe), 'link' (a link or notification), else a forward move.
+function tab(id, how) {
+  // An old, unknown or non-screen id (an element that is not a .screen) never leaves a blank page: Home instead (19 Dec 2026).
+  id = HH.canonicalTab(id); if (!document.getElementById(id)?.classList.contains('screen')) { if (id) console.warn('not a screen:', id); id = 'today'; }
+  const cur = $('.screen.on')?.id || null, from = cameFrom || cur; cameFrom = null;
+  if (how === 'tab' || how === 'link') navStack = [];
+  else if (how !== 'back' && id !== cur) navStack = HH.forward(navStack, from, id, { y: Math.round(globalThis.scrollY || 0), focus: focusToken(), ...(from === 'train' ? { date: tdayKey } : {}) });
+  backnav.leave(cur);
   twinUI?.onLeave(); if (id !== 'brain') twinUI?.brainLeave(); // "Review my body" never outlives its route (js/twin/twin-ui.js)
   if (id !== 'board') leaveBoardScreen(); // a board reply still loading may not render or save once the screen has gone (17 Dec 2026)
   if (id !== 'train') document.body.classList.remove('ex-open');
   if (id !== 'today') $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); // Home's tour spotlight only on Home
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
-  try { setBacks(id, from); } catch {}
+  try { setBacks(id); } catch (e) { console.warn('back buttons', e); }
   // Each part of the app glows in its own colour (css: body[data-sec]).
   document.body.dataset.sec = ['train', 'lab', 'combine', 'gait', 'scan', 'rehab', 'vitals'].includes(id) ? 'lab'
     : ['brain', 'calm', 'quran', 'reader', 'help'].includes(id) ? 'neuro' : id === 'food' ? 'food' : id === 'cycle' ? 'cycle' : 'genes';
-  // Five tabs (six with Cycle for women who track periods): each screen lights the tab it belongs to (Me belongs to Home).
-  const tabFor = hubOf(id);
-  $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tabFor));
+  // Five tabs: each screen lights the tab it belongs to (Me belongs to Home); a shared screen (Brain check) lights the tab
+  // it was opened from. Exactly one control says aria-current="page": the lit tab, or Me on the Me screen (19 Dec 2026).
+  const tabFor = HH.litTab(id, HH.entryFor(navStack, id)?.from);
+  $$('.tabs button').forEach(b => { const on = b.dataset.tab === tabFor; b.classList.toggle('on', on); if (on && id !== 'progress') b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  if (id === 'progress') $('#meBtn')?.setAttribute('aria-current', 'page'); else $('#meBtn')?.removeAttribute('aria-current');
   if (id === 'today') { renderToday(); homeShown(); } else try { hsGatesCheck(); } catch {} // a screen switch cancels an unfinished presentation
   nudgeBarrier(); // the Training goal card's presentation (js/barrier-ui.js): leaving Training cancels the wait, arriving starts it
   if (id === 'health') renderHealthHub();
@@ -518,8 +564,8 @@ function tab(id) {
   if (id === 'train') { renderPrograms(); renderEnergyCard(); }
   if (id === 'progress') { renderProgress(); renderLoad(); renderToday(); $('#youName').textContent = S.profile.name || 'You'; renderBoardCard(); showCoachLink(); }
   if (id === 'rehab') { renderRehab(); jointsMod().then(m => m.renderJoints()).catch(e => console.warn('joints', e)); }
-  if (id === 'cycle') cycleMod().then(m => m.renderCycle());
-  if (id === 'hybrid') hybridMod().then(m => m.renderHybrid()).catch(e => console.warn('hybrid', e));
+  if (id === 'cycle') routeLoad(id, cycleMod, m => m.renderCycle());
+  if (id === 'hybrid') routeLoad(id, hybridMod, m => m.renderHybrid());
   if (id === 'calm') renderCalm();
   if (id === 'help') try { renderHelp(); } catch (e) { console.warn('help', e); }
   if (id === 'talk') try { renderTalk(); } catch (e) { console.warn('talk', e); }
@@ -529,35 +575,36 @@ function tab(id) {
     else twinUI?.removeEntry();
   }
   if (id === 'vitals') renderVitals();
-  if (id === 'brain') { try { HH.renderRecent($('#mindRecent'), recentFacts()); } catch (e) { console.warn('recent changes', e); } try { renderMindHelp(); } catch (e) { console.warn('mind help', e); } try { renderMood(); } catch (e) { console.warn('mood', e); } brainMod().then(m => m.renderBrain()); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
-  if (id === 'quran') brainMod().then(m => m.renderQuran());
+  if (id === 'brain') { try { HH.renderRecent($('#mindRecent'), recentFacts()); } catch (e) { console.warn('recent changes', e); } try { renderMindHelp(); } catch (e) { console.warn('mind help', e); } try { renderMood(); } catch (e) { console.warn('mood', e); } routeLoad(id, brainMod, m => m.renderBrain()); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
+  if (id === 'quran') routeLoad(id, brainMod, m => m.renderQuran());
   if (id !== 'reader') readerLoaded?.leaveReader();
-  if (id === 'reader') readerMod().then(m => m.renderReader());
+  if (id === 'reader') routeLoad(id, readerMod, m => m.renderReader());
   if (id === 'fitage') renderFitAge();
-  if (id === 'longevity') longevityMod().then(m => m.renderLongevity());
-  if (id === 'bloods') longevityMod().then(m => m.renderBloods());
-  if (id === 'family') longevityMod().then(m => m.renderFamily()).catch(e => console.warn('family', e));
-  if (id === 'bodycomp') import('./bodycomp-ui.js').then(m => m.renderBodyComp(S)).catch(e => console.warn('body composition', e));
+  if (id === 'longevity') routeLoad(id, longevityMod, m => m.renderLongevity());
+  if (id === 'bloods') routeLoad(id, longevityMod, m => m.renderBloods());
+  if (id === 'family') routeLoad(id, longevityMod, m => m.renderFamily());
+  if (id === 'bodycomp') routeLoad(id, () => import('./bodycomp-ui.js'), m => m.renderBodyComp(S));
   if (id === 'progress') import('./picture-ui.js').then(m => m.renderSourcesSettings(S)).catch(e => console.warn('sources', e)); // Settings → Data sources
-  if (id === 'skin') skinMod().then(m => m.renderSkin());
-  if (id === 'skinroutine') skinMod().then(() => import('./skinroutine-ui.js')).then(m => m.renderSkinRoutine()).catch(e => console.warn('skin routine', e));
+  if (id === 'skin') routeLoad(id, skinMod, m => m.renderSkin());
+  if (id === 'skinroutine') routeLoad(id, () => skinMod().then(() => import('./skinroutine-ui.js')), m => m.renderSkinRoutine());
   if (id !== 'skincheck') skinCheckLoaded?.leaveSkinCheck();
-  if (id === 'skincheck') skinCheckMod().then(m => m.renderSkinCheck());
-  if (id === 'hair') hairMod().then(m => m.renderHair());
-  if (id === 'gut') gutMod().then(m => m.renderGut());
-  if (id === 'senses') seMod().then(m => m.renderSenses());
-  if (id === 'hearing') hrnMod().then(m => m.renderHearing());
+  if (id === 'skincheck') routeLoad(id, skinCheckMod, m => m.renderSkinCheck());
+  if (id === 'hair') routeLoad(id, hairMod, m => m.renderHair());
+  if (id === 'gut') routeLoad(id, gutMod, m => m.renderGut());
+  if (id === 'senses') routeLoad(id, seMod, m => m.renderSenses());
+  if (id === 'hearing') routeLoad(id, hrnMod, m => m.renderHearing());
   if (id !== 'hearing') hrnLoaded?.leaveHearing();
   if (id !== 'scalp') scalpLoaded?.leaveScalp();
   if (id !== 'braincheck') bcLoaded?.leaveBrainCheck();
-  if (id === 'braincheck') bcMod().then(m => m.renderBrainCheck());
-  if (id === 'scalp') scalpMod().then(m => m.renderScalp());
+  if (id === 'braincheck') routeLoad(id, bcMod, m => { m.renderBrainCheck(); const f = bcOpen; bcOpen = null; if (f) $(`#bcCheck [data-bcform="${f}"]`)?.click(); }); // "Weekly mood check: 4 questions" opens those questions (19 Dec 2026)
+  else bcOpen = null;
+  if (id === 'scalp') routeLoad(id, scalpMod, m => m.renderScalp());
   if (id === 'skin' || id === 'hair') mountTissue(id); // 3D skin / scalp block (prototype flag skinTissue3D)
   if (id === 'combine') renderCombine();
   if (id === 'board') renderBoard();
   if (id === 'report') renderReport();
-  if (id === 'lab') labMod().then(m => m.renderLab());
-  if (id === 'perflab') perflabMod().then(m => m.renderPerfLab());
+  if (id === 'lab') routeLoad(id, labMod, m => m.renderLab());
+  if (id === 'perflab') routeLoad(id, perflabMod, m => m.renderPerfLab());
   if (id === 'food') { renderFood(); import('./bowl-ui.js').then(m => m.renderBowls($('#foodBowls'), { S, persist: () => persist(), toast: m2 => toast(m2) })).catch(e => console.warn('My bowls', e)); }
   if (id === 'scan') $('#hipWrap').hidden = S.profile.sex === 'male';
   backnav.arrive(id);
@@ -807,13 +854,13 @@ async function checkFaithNotify() {
 }
 setTimeout(checkFaithNotify, 1500); setInterval(checkFaithNotify, 5 * 60e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkFaithNotify(); });
-$$('.tabs button').forEach(b => b.onclick = () => tab(b.dataset.tab));
+$$('.tabs button').forEach(b => b.onclick = () => tab(b.dataset.tab, 'tab'));
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
-  if (g) { cameFrom = $('.screen.on')?.id || null; if (g.dataset.go === 'calm-now') { tab('calm'); return startCalmNow(); } tab(g.dataset.go); if (g.dataset.scrollto) setTimeout(() => document.querySelector(g.dataset.scrollto)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300); return; }
-  const bk = e.target.closest('[data-back]'); if (bk) { backnav.markBack(); tab(bk.dataset.to || bk.dataset.back || 'today'); }
+  if (g) { cameFrom = $('.screen.on')?.id || null; if (g.closest('#rsheet')) closeSheet(); /* a sheet closes before its screen is left */ if (g.dataset.bcopen) bcOpen = g.dataset.bcopen; if (g.dataset.go === 'calm-now') { tab('calm'); return startCalmNow(); } tab(g.dataset.go); if (g.dataset.scrollto) setTimeout(() => document.querySelector(g.dataset.scrollto)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300); return; }
+  const bk = e.target.closest('[data-back]'); if (bk) goBack(bk);
   if (e.target.closest('[data-home]')) tab('today');
-  const tg = e.target.closest('[data-tabgo]'); if (tg) { if (tg.classList.contains('back')) backnav.markBack(); tab(tg.dataset.tabgo); }
+  const tg = e.target.closest('[data-tabgo]'); if (tg) { if (tg.classList.contains('back')) { backnav.markBack(); tab(tg.dataset.tabgo, 'back'); } else tab(tg.dataset.tabgo); }
   const st = e.target.closest('[data-scrollto]'); if (st) document.querySelector(st.dataset.scrollto)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
@@ -4084,12 +4131,15 @@ const tcalDate = (t, opt = { weekday: 'short', day: 'numeric', month: 'short' })
 function renderHomeCal() {
   const box = $('#homeCal'); if (!box) return;
   const p = activeProgram(), real = (S.sessions || []).filter(s => !s.demo);
-  if (!readProtoFlags().homeCalendar || (!p && !real.length)) { box.hidden = true; box.innerHTML = ''; return; }
+  // 19 Dec 2026 (UX audit P2): the same eligibility as the Training calendar, so a running plan alone shows the week here too.
+  if (!readProtoFlags().homeCalendar || (!p && !real.length && !S.run?.plan)) { box.hidden = true; box.innerHTML = ''; return; }
   const mon = -((new Date().getDay() + 6) % 7), week = trainStrip().filter(c => c.n >= mon && c.n <= mon + 6);
   if (week.length !== 7) { box.hidden = true; box.innerHTML = ''; return; }
+  let runs = {}; try { runs = runMod.runningDays(S, week[0].at, week[6].at); } catch (e) { console.warn('run days', e); }
   const word = { done: 'trained', missed: 'planned, not logged', rest: 'rest day', plan: 'planned' };
   box.hidden = false;
-  box.innerHTML = `<div class="tcal-strip home-cal-strip" role="group" aria-label="This week: tap a day to open it in Train">${week.map(c => `<button type="button" class="tcal-d ${c.state}${c.n === 0 ? ' now sel' : ''}${c.n > 0 ? ' fut' : ''}" data-homecal="${c.key}" aria-label="${c.n === 0 ? 'Today, ' : ''}${tcalDate(c.at, { weekday: 'long', day: 'numeric', month: 'long' })}: ${word[c.state] || c.state}"><span class="tcal-w">${c.n === 0 ? 'Today' : tcalDate(c.at, { weekday: 'short' })}</span><b class="tcal-n num">${c.date}</b><i class="tcal-m" aria-hidden="true">${c.state === 'done' ? '✓' : ''}</i></button>`).join('')}</div>`;
+  box.innerHTML = `<div class="tcal-strip home-cal-strip" role="group" aria-label="This week: tap a day to open it in Train">${week.map(c => { const run = (runs[c.key] || []).find(x => x.kind === 'run');
+    return `<button type="button" class="tcal-d ${c.state}${c.n === 0 ? ' now sel' : ''}${c.n > 0 ? ' fut' : ''}${run ? ' run' : ''}" data-homecal="${c.key}" aria-label="${c.n === 0 ? 'Today, ' : ''}${tcalDate(c.at, { weekday: 'long', day: 'numeric', month: 'long' })}: ${run ? `run: ${esc(run.title)}${run.done ? ', done' : ''}, ` : ''}${word[c.state] || c.state}"${c.n === 0 ? ' aria-current="date"' : ''}><span class="tcal-w">${c.n === 0 ? 'Today' : tcalDate(c.at, { weekday: 'short' })}</span><b class="tcal-n num">${c.date}</b><i class="tcal-m" aria-hidden="true">${c.state === 'done' ? '✓' : ''}</i></button>`; }).join('')}</div>`;
 }
 $('#homeCal')?.addEventListener('click', e => { const b = e.target.closest('[data-homecal]'); if (!b) return; tab('train'); openTrainDay(b.dataset.homecal); });
 function renderTrainCal() {
@@ -6530,7 +6580,7 @@ if (joined()) {
 if (new URLSearchParams(location.search).has('calm') || location.hash === '#calm') { $('#welcome').hidden = true; tab('calm'); startCalmNow(); try { usageQuickStart(S, 'quiet'); persist(); } catch {} }
 // A notification tap: ?tab=food opens Food (check-in day, or a plan the app updated); the reminders in js/localnotify.js
 // open their own screen the same way.
-else if (['food', 'train', 'today', 'progress', 'calm', 'brain', 'mind', 'health', 'longevity', 'combine', 'cycle', 'rehab'].includes(new URLSearchParams(location.search).get('tab')) && joined()) { $('#welcome').hidden = true; tab(new URLSearchParams(location.search).get('tab')); }
+else if (['food', 'train', 'today', 'progress', 'calm', 'brain', 'mind', 'health', 'longevity', 'combine', 'cycle', 'rehab'].includes(new URLSearchParams(location.search).get('tab')) && joined()) { $('#welcome').hidden = true; tab(new URLSearchParams(location.search).get('tab'), 'link'); }
 // "Log a meal" shortcut and photos shared from the gallery/WhatsApp open Food (js/food.js reads the shared photo).
 if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')) && joined()) { $('#welcome').hidden = true; tab('food'); try { usageQuickStart(S, 'meal'); persist(); } catch {} }
 // From a calendar reminder or the app-icon shortcut: ?start=today opens straight into today's workout.
@@ -7200,7 +7250,7 @@ ENTRY.init({
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
 loadBuildId().catch(() => {}); // the build ID for diagnostics and reports (js/build.js); never blocks start-up
-window.__shred = { S, CONFIG, tab: id => tab(id), twin: () => twinUI, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
+window.__shred = { S, CONFIG, tab: (id, how) => tab(id, how), nav: () => navStack.map(e => ({ ...e })), twin: () => twinUI, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
 // Demo devices only (qk_demo): feed one movement-check result with made-up skeleton frames, as a finished camera
 // check would, so the browser tests can reach the rehab 3D view without a camera. Same storeRom path as the camera.
 if (DEMO) window.__shred.romSample = (frames, value) => {
