@@ -11,7 +11,7 @@ let X = null, open = false, pick = '';
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
-const TONE = { fits: 'good', food: 'info', little: 'info', over: 'warn', doctor: 'warn', advised: 'info', unknown: 'muted' };
+const TONE = { fits: 'good', food: 'info', little: 'info', over: 'warn', doctor: 'warn', advised: 'info', unknown: 'muted', unclear: 'warn' };
 
 /** Everything assess() needs, from the app state. Exported for tests. deps: { now, MICRO (js/nutrition.js), cycleStatus } */
 export function context(S = {}, { now = Date.now(), MICRO = {}, cycleStatus = null } = {}) {
@@ -42,7 +42,7 @@ function productHTML(p, item) {
   const reason = SC.REASONS.find(r => r.id === p.reason)?.label || '';
   if (p.pending) return `<div class="card stack sc-product sc-pending" data-product="${esc(p.id)}"><div class="card-head"><b>${esc(p.product)}</b><span class="muted small">read from your photo</span></div>
     <p class="small" style="margin:0">Check each line against the label. The app has not judged anything yet.</p>
-    <ul class="small" style="margin:0;padding-left:18px">${(item?.ingredients || []).map(i => `<li>${esc(i.name)}${i.amount ? `: ${esc(i.amount)} ${esc(i.unit)}` : ': no amount read'}</li>`).join('')}</ul>
+    <ul class="small" style="margin:0;padding-left:18px">${(item?.ingredients || []).map(i => `<li>${esc(i.name)}${i.unclear ? `: "${esc(i.raw || '')}" can't be read for sure (${esc(i.unclear)})` : i.amount ? `: ${esc(i.amount)} ${esc(i.unit)}` : ': no amount read'}</li>`).join('')}</ul>
     <div class="row" style="gap:8px"><button type="button" class="cta" data-scconfirm="${esc(p.id)}">Yes, this matches my label</button><button type="button" class="ghost" data-scdel="${esc(p.id)}">Remove it, I'll type it</button></div></div>`;
   return `<div class="card stack sc-product" data-product="${esc(p.id)}"><div class="card-head"><b>${esc(p.product)}</b><span class="muted small">${esc(reason)}</span></div>
     ${p.rows.map(rowHTML).join('')}
@@ -52,7 +52,7 @@ function totalsHTML(totals) {
   const rows = totals.filter(t => t.max != null || t.sources.length > 1);
   if (!rows.length) return '';
   return `<div class="card stack" id="scTotals"><div class="card-head"><b>Added up across your products</b></div>
-    ${rows.map(t => `<p class="small${t.over ? ' sc-over' : ''}" style="margin:0" data-total="${t.key}"><b>${esc(t.name)}:</b> ${t.amount.toLocaleString('en')} ${esc(t.unit)} a day${t.sources.length > 1 ? ` (${esc(t.sources.join(' + '))})` : ''}${t.max != null ? `. Upper level ${t.max.toLocaleString('en')} ${esc(t.unit)} (${esc(t.who)}).${t.over ? ' Above it.' : ''}` : '.'}${t.gaps ? ' One amount could not be read and is not counted.' : ''}</p>`).join('')}</div>`;
+    ${rows.map(t => `<p class="small${t.over ? ' sc-over' : ''}" style="margin:0" data-total="${t.key}"><b>${esc(t.name)}:</b> ${t.amount.toLocaleString('en')} ${esc(t.unit)} a day${t.sources.length > 1 ? ` (${esc(t.sources.join(' + '))})` : ''}${t.max != null ? `. Upper level ${t.max.toLocaleString('en')} ${esc(t.unit)} (${esc(t.who)}).${t.over ? ' Above it.' : ''}` : '.'}${t.gaps ? ` Not complete: the amount in ${esc([...new Set((t.gapSources || []).map(g => g.product))].join(', ') || 'one product')} could not be read and is not counted.` : ''}</p>`).join('')}</div>`;
 }
 function formHTML() {
   const k = SC.TABLE.find(r => r.id === pick);
@@ -80,6 +80,7 @@ export function renderSuppCheck() {
     <summary class="card-head"><b>Check what I take</b><span class="muted small">private to this phone</span></summary>
     <p class="muted small" style="margin:0">Add the supplements you already take. For each ingredient the app says whether published studies support it for your reason, whether your food already covers it, and whether your total is above the upper level. It only uses a fixed table of studies; anything outside the table is "can't assess", never a guess.</p>
     ${res.restricted ? `<p class="small sc-restricted" id="scRestricted" style="margin:0">${esc(res.restricted)}</p>` : ''}
+    ${res.incomplete?.length ? `<p class="small sc-incomplete" id="scIncomplete" role="status" style="margin:0"><b>Not complete.</b> Correct ${res.incomplete.length > 1 ? 'these amounts' : 'this amount'} for a full check: ${esc(res.incomplete.map(g => `${g.name} in ${g.product}${g.raw ? ` ("${g.raw}")` : ''}`).join('; '))}. Remove the product and add it again with the amount as it reads on the label.</p>` : ''}
     ${totalsHTML(res.totals)}
     ${res.products.map(p => productHTML(p, items.find(i => i.id === p.id))).join('')}
     ${open ? formHTML() : `<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta" data-scadd>Add a supplement</button>${mine.length ? `<button type="button" class="ghost" data-scmine>Bring in the ${mine.length} on my list</button>` : ''}</div>`}
@@ -90,9 +91,10 @@ export function renderSuppCheck() {
 function save() {
   const k = SC.TABLE.find(r => r.id === $('#scPick').value), text = $('#scIngs').value.trim(), name = $('#scName').value.trim();
   let ingredients = SC.parseLabel(text);
-  if (k) { const one = SC.parseLabel(`${k.name} ${text}`)[0]; ingredients = [{ name: k.name, amount: one?.amount ?? null, unit: one?.unit || '' }]; }
+  // One picked ingredient: the box holds only its amount, so a number with no unit is asked about, not dropped.
+  if (k) ingredients = [{ name: k.name, ...SC.readAmount(text, k.name, { needUnit: true }), ...(text ? { raw: text } : {}) }];
   else if (!ingredients.length && name) ingredients = [{ name, amount: null, unit: '' }];
-  const item = SC.add(X.S, { product: name || k?.name, reason: $('#scReason').value, perDay: $('#scPerDay').value, ingredients, src: k ? 'list' : 'typed' });
+  const item = SC.add(X.S, { product: name || k?.name, reason: $('#scReason').value, perDay: $('#scPerDay').value, ingredients, src: k ? 'list' : 'typed', label: text });
   if (!item) return X.toast?.('Type the product name or pick one from the list');
   open = false; pick = ''; X.persist(); renderSuppCheck();
 }
@@ -114,7 +116,7 @@ export function initSuppCheck(x) {
     if (e.target.id === 'scPhoto' && X.readLabel && e.target.files?.[0]) {
       try {
         const read = await X.readLabel(e.target.files[0]); // { product, text } from the photo server
-        const item = SC.add(X.S, { product: read?.product || 'Product from photo', ingredients: SC.parseLabel(read?.text || ''), src: 'photo' });
+        const item = SC.add(X.S, { product: read?.product || 'Product from photo', ingredients: SC.parseLabel(read?.text || ''), src: 'photo', label: read?.text || '' });
         if (!item) return X.toast?.('The label could not be read. Type it in instead.');
         open = false; X.persist(); renderSuppCheck();
       } catch { X.toast?.('The label could not be read. Type it in instead.'); }

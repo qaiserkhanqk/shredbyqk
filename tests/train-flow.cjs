@@ -400,7 +400,9 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(400);
     check('#23 …and Home says the same number', /of 2 this week/.test(await text('#hwSub')), await text('#hwSub')); }
   { // UX sweep #24: a first workout offered on a day that isn't one of their training days says so.
-    await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')), wd = new Date().getDay(); S.plan = { ...(S.plan || {}), days: [(wd + 2) % 7, (wd + 4) % 7] }; S.sessions = []; S.classes = []; if (S.run) S.run.log = []; S.program.log = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+    // 17 Dec 2026: sign-up now really confirms the week (brief §1C), and a confirmed rest day stays a rest day (complete
+    // brief stage 9). This case is a week never confirmed (e.g. quick start), so the setup clears planAcceptedAt.
+    await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')), wd = new Date().getDay(); delete S.profile.planAcceptedAt; S.plan = { ...(S.plan || {}), days: [(wd + 2) % 7, (wd + 4) % 7] }; S.sessions = []; S.classes = []; if (S.run) S.run.log = []; S.program.log = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
     await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
     const eb = await text('#nextEyebrow');
     check('#24 a workout on a rest day says "Optional today", not "Today\'s workout"', /Optional today/i.test(eb), eb);

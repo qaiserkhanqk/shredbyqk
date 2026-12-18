@@ -1,7 +1,7 @@
 // Offline support: the app shell and the default model are cached at install, so the app opens with no
 // signal at the gym. App code (HTML, JS, CSS) is network-first: online, every deploy reaches the phone on
 // its next open; offline, the cached copy is used. Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v288';
+const CACHE = 'shred-qk-v289';
 const SHELL = [
   './',
   'index.html',
@@ -146,9 +146,9 @@ const SHELL = [
   'js/fitnessage.js',
   'js/food-ur.js',
   'js/valuebar.js',
-  'js/healthhub.js',
+  'js/healthhub.js', 'js/daily-inputs.js',
   'js/comprules.js',
-  'js/homeplan.js',
+  'js/homeplan.js', 'js/homecontext.js',
   'js/food.js',
   'js/foodmemory.js',
   'js/foodphoto.js',
@@ -171,6 +171,7 @@ const SHELL = [
   'js/hr.js',
   'js/heartbeat.js',
   'js/heart3d.js', 'js/heart3d-worker.js',
+  'js/skin3d.js', 'js/skin3d-worker.js',
   'js/proto-flags.js',
   'js/hud.js',
   'js/fightcamp.js',
@@ -228,6 +229,9 @@ const SHELL = [
   'js/nocal.js',
   'js/quickstart.js',
   'js/quickstart-ui.js',
+  'js/entry-links.js',
+  'js/entry-ui.js',
+  'js/acquisition.js',
   'js/weather.js',
   'js/weekreview.js',
   'js/experiment.js',
@@ -271,6 +275,7 @@ const SHELL = [
   'js/suppcheck-ui.js',
   'js/beauty/focus.js',
   'js/suppcheck.js',
+  'js/quantity.js',
   'js/brain-report.js',
   'js/brain-checkin.js',
   'js/brain-today-ui.js',

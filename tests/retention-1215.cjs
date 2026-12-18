@@ -31,7 +31,9 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // logged the question must NOT show. It shows only after confirmed skips ("Skipping today", S.oppLog 'missed').
   // "Too tired" offers a today-only change first; a weekly change is a separate before/after preview, and the day
   // dropped is the one that keeps the others spaced (Wednesday from Mon/Wed/Fri), not simply the last one.
-  const seed = skips => p.evaluate(sk => { const k = 'shred_qk_v1', S = JSON.parse(localStorage.getItem(k)); S.plan = { ...(S.plan || {}), days: [1, 3, 5], minutes: 60, setAt: Date.now() - 30 * 864e5 }; S.profile.startedAt = Date.now() - 30 * 864e5; if (S.program) S.program.start = Date.now() - 30 * 864e5; S.sessions = []; delete S.barrier; delete S.opps;
+  // 18 Dec 2026: sign-up now really confirms the plan (brief §1C) and stamps planAcceptedAt; skips before that do not
+  // count (js/opportunity.js), so the seed backdates it with the rest of the 30-day-old plan.
+  const seed = skips => p.evaluate(sk => { const k = 'shred_qk_v1', S = JSON.parse(localStorage.getItem(k)); S.plan = { ...(S.plan || {}), days: [1, 3, 5], minutes: 60, setAt: Date.now() - 30 * 864e5 }; S.profile.startedAt = Date.now() - 30 * 864e5; if (S.profile.planAcceptedAt) S.profile.planAcceptedAt = Date.now() - 30 * 864e5; if (S.program) S.program.start = Date.now() - 30 * 864e5; S.sessions = []; delete S.barrier; delete S.opps;
     const keys = []; for (let i = 1; i <= 14; i++) { const d = new Date(Date.now() - i * 864e5); if ([1, 3, 5].includes(d.getDay())) keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`); }
     S.oppLog = sk ? keys.map(day => ({ day, id: 'plan', status: 'missed', at: Date.now() - 864e5 })) : []; localStorage.setItem(k, JSON.stringify(S)); }, skips);
   await seed(false);

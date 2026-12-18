@@ -1,4 +1,5 @@
 import { lifeStage as lifeStageOf } from './lifestage.js';
+import { splitList, readQuantity, settle } from './quantity.js'; // one tokenizer for every amount and ingredient list (17 Dec 2026)
 // Supplement guide: a short, personal list built from the client's goal, training, food log and what they tell the app.
 // Food first: every item says what in THEIR data led to it. Doses are the ones used in the research cited.
 //   creatine      3–5 g a day of creatine monohydrate (ISSN position stand, Kreider 2017)
@@ -152,20 +153,38 @@ export function match(name = '') { return KNOWN.find(k => k.re.test(name)) || nu
 /** The guide's items as choices for the add form (known ones only). */
 export const CHOICES = Object.freeze(KNOWN.filter(k => !k.ironRule).map(k => ({ id: k.id, name: k.name, unit: k.unit || '' })));
 
-/** "5 g", "2000iu", "50 mcg", "300" → { amount, unit } in the item's unit, or null. A bare number takes the item's unit. */
-export function parseDose(text = '', unit = '') {
-  const cup = String(text).match(/(\d+(?:\.\d+)?)?\s*(cups?|mugs?|shots?)\b/i);
-  if (cup && unit === 'mg') return { amount: (+cup[1] || 1) * (/shot/i.test(cup[2]) ? 65 : 100), unit: 'mg' };
-  const m = String(text).replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(mg|g|iu|µg|μg|mcg|ug)?\b/i);
-  if (!m) return null;
-  let amount = +m[1], u = (m[2] || unit || '').toLowerCase().replace(/^(μg|mcg|ug)$/, 'µg');
-  const want = unit.toLowerCase();
-  if (!want || u === want) return { amount, unit: unit || u };
-  const toMg = { g: 1000, mg: 1, 'µg': 0.001 };
-  if (want === 'iu' && u === 'µg') return { amount: amount * 40, unit: 'IU' };  // vitamin D: 1 µg = 40 IU
-  if (want === 'µg' && u === 'iu') return null;
-  if (toMg[u] && toMg[want]) return { amount: +(amount * toMg[u] / toMg[want]).toFixed(3), unit };
+const toMg = { g: 1000, mg: 1, 'µg': 0.001 };
+/** An amount in unit u as the item's unit want, or null. Vitamin D only: 1 µg = 40 IU. Never IU → µg. */
+function convert(amount, u, want) {
+  const from = String(u || '').toLowerCase(), to = String(want || '').toLowerCase();
+  if (!to || from === to) return amount;
+  if (to === 'iu' && from === 'µg') return amount * 40; // vitamin D: 1 µg = 40 IU
+  if (to === 'µg' && from === 'iu') return null;
+  if (toMg[from] && toMg[to]) return +(amount * toMg[from] / toMg[to]).toFixed(3);
   return null;
+}
+/**
+ * The dose in a label line or dose box, with how sure the app is (js/quantity.js reads it).
+ * @returns { status: 'ok'|'missing'|'unclear', amount, unit, raw, why }. "unclear": the person is asked to correct it;
+ *   amount is null unless status is 'ok', never 0.
+ * o.guide: the text is the guide's own dose wording ("1,000–2,000 IU (25–50 µg) a day"): its range reads as the low
+ *   end, as it always has. Typed text with a range is "unclear".
+ */
+export function readDose(text = '', unit = '', { guide = false } = {}) {
+  const raw = String(text ?? '');
+  const cup = raw.match(/(\d+(?:\.\d+)?)?\s*(cups?|mugs?|shots?)\b/i);
+  if (cup && unit === 'mg') return { status: 'ok', amount: (+cup[1] || 1) * (/shot/i.test(cup[2]) ? 65 : 100), unit: 'mg', raw, why: null };
+  const q = settle(readQuantity(raw, { unit, range: guide ? 'low' : null }), (a, u) => convert(a, u, unit));
+  if (q.status === 'unclear') return { status: 'unclear', amount: null, unit, raw, why: q.why };
+  if (q.status !== 'ok') return { status: 'missing', amount: null, unit, raw, why: q.status === 'count' ? `"${raw.trim()}" is a number of ${q.unit || 'servings'}, not an amount` : 'no amount given' };
+  const amount = convert(q.amount, q.unit, unit);
+  if (amount == null) return { status: 'missing', amount: null, unit, raw, why: `${q.unit} can't be changed into ${unit}` };
+  return { status: 'ok', amount, unit: unit || q.unit, raw, why: null };
+}
+/** "5 g", "2000iu", "5,000 IU", "50 mcg", "300" → { amount, unit } in the item's unit, or null (missing or unclear). A bare number takes the item's unit. */
+export function parseDose(text = '', unit = '', o = {}) {
+  const d = readDose(text, unit, o);
+  return d.status === 'ok' ? { amount: d.amount, unit: d.unit } : null;
 }
 const n = x => x.toLocaleString('en', { maximumFractionDigits: 1 });
 
@@ -173,7 +192,8 @@ const n = x => x.toLocaleString('en', { maximumFractionDigits: 1 });
  * Check one supplement the client added.
  * @param s { name, dose (text from the label, like "5 g") }
  * @param c the same context as guide()
- * @returns { kind: 'ok'|'above'|'nodose'|'unknown'|'doctor'|'blocked', key, onGuide, text, caution }
+ * @returns { kind: 'ok'|'above'|'nodose'|'unclear'|'unknown'|'doctor'|'blocked', key, onGuide, text, caution }
+ *   unclear: the dose can be read two ways ("1,5 mg", "5,000" with no unit), so the app asks for a correction.
  */
 export function check(s = {}, c = {}) {
   const f = new Set(cleanFlags(c.flags)), k = match(s.name);
@@ -192,7 +212,8 @@ export function check(s = {}, c = {}) {
   const where = onGuide ? 'On your guide' : 'Not on your guide right now';
   // Caffeine: the research dose is per kg, but the flag is EFSA's 200 mg at a time, and no personal figure above 400 mg is shown.
   const lo = k.perKg ? (c.weightKg ? k.perKg[0] * c.weightKg : null) : k.lo, max = k.max, studyTop = k.perKg && c.weightKg ? Math.min(400, Math.round(k.perKg[1] * c.weightKg / 10) * 10) : null;
-  const d = parseDose(s.dose, k.unit);
+  const rd = readDose(s.dose, k.unit, { guide: !!s.guide }), d = rd.status === 'ok' ? rd : null;
+  if (rd.status === 'unclear') return out('unclear', `${where}. The app can't be sure of the dose "${String(s.dose).trim()}": ${rd.why}. Type it again as it reads on the label, with the unit, like ${k.unit === 'IU' ? '1000 IU' : `100 ${k.unit}`}.`);
   if (!d) return out('nodose', `${where}. Add the dose from the label to check it. The usual dose is ${k.used}.`);
   const amt = `${n(d.amount)} ${d.unit}`;
   if (d.amount > max) return out('above', `${amt} is above the usual dose, which is ${k.used}.${studyTop ? ` For your weight, up to about ${n(studyTop)} mg has been used.` : ''}${k.overNote ? ' ' + k.overNote : ''} ${k.maxWhy || 'Ask QK, or your doctor or pharmacist, before staying at this dose.'}`);
@@ -214,28 +235,52 @@ export const LIMITS = Object.freeze({
   // IOM 1998; EFSA 2006). Food folate doesn't count towards it.
   folate: { name: 'Folic acid', unit: 'µg', max: 1000, why: 'from supplements and fortified foods (NIH ODS, EFSA)' },
 });
-/** "Magnesium 100 mg, vitamin D3 1000 IU" (a multivitamin's label) → [{ key, amount }] for the nutrients with a limit. */
-export function contents(text = '') {
-  return String(text).split(/[,;\n+]|\band\b/i).map(part => { const k = match(part); if (!k || !LIMITS[k.id]) return null;
-    const d = parseDose(part.replace(/\b(d3|d2|b12|omega-?3|5-?mthf)\b/gi, ''), LIMITS[k.id].unit); return d ? { key: k.id, amount: d.amount } : null; }).filter(Boolean); // "D3" isn't 3 IU
+/**
+ * A multivitamin's label ("Magnesium 100 mg, vitamin D3 5,000 IU") for the nutrients with a limit.
+ * @returns { found: [{ key, amount, raw }], unresolved: [{ key, raw, why, status }] }: every part that names one of
+ *   them is in exactly one list, with its original text. Nothing is dropped and nothing is read as 0.
+ */
+export function readContents(text = '') {
+  const found = [], unresolved = [];
+  for (const part of splitList(text, { words: true })) { // "5,000" stays one number; "D3" isn't 3 IU (js/quantity.js)
+    const k = match(part); if (!k || !LIMITS[k.id]) continue;
+    const d = readDose(part, LIMITS[k.id].unit);
+    if (d.status === 'ok') found.push({ key: k.id, amount: d.amount, raw: part });
+    else unresolved.push({ key: k.id, raw: part, why: d.why, status: d.status });
+  }
+  return { found, unresolved };
 }
+/** "Magnesium 100 mg, vitamin D3 1000 IU" (a multivitamin's label) → [{ key, amount }] for the nutrients with a limit that could be read. */
+export function contents(text = '') { return readContents(text).found.map(({ key, amount }) => ({ key, amount })); }
 /**
  * What the list adds up to in a day, against the upper limits. mine: [{ name, dose, contains? }].
  * foodCaffeine: caffeine (mg) from drinks logged in Food today. Returns rows for each nutrient that has a source:
- * [{ key, name, unit, amount, max, why, over, sources: [name] }], over-limit first.
+ * [{ key, name, unit, amount, max, why, over, sources: [name], unresolved: [{ source, raw, why }], complete }],
+ * over-limit first. A product whose amount is missing or unclear is never counted as 0: it is listed in unresolved,
+ * complete is false, and amount is what the readable products add up to ("at least").
+ * The product's own nutrient (its name) counts from its dose unless its contents already list that nutrient, so it is
+ * neither dropped nor counted twice (17 Dec 2026).
  */
 export function totals(mine = [], foodCaffeine = 0) {
-  const sum = {};
-  const put = (key, amount, src) => { (sum[key] ||= { amount: 0, sources: [] }); sum[key].amount += amount; if (!sum[key].sources.includes(src)) sum[key].sources.push(src); };
+  const sum = {}, row = key => (sum[key] ||= { amount: 0, sources: [], unresolved: [] });
+  const put = (key, amount, src) => { const r = row(key); r.amount += amount; if (!r.sources.includes(src)) r.sources.push(src); };
+  const gap = (key, source, raw, why) => row(key).unresolved.push({ source, raw: String(raw || '').trim(), why });
   for (const m of mine) {
-    const k = match(m.name), inside = contents(m.contains || '');
-    if (inside.length) inside.forEach(x => put(x.key, x.amount, m.name));
-    else if (k && LIMITS[k.id]) { const d = parseDose(m.dose, LIMITS[k.id].unit); if (d) put(k.id, d.amount, m.name); }
+    const k = match(m.name), inside = readContents(m.contains || ''), name = m.name || 'a product';
+    inside.found.forEach(x => put(x.key, x.amount, name));
+    inside.unresolved.forEach(x => gap(x.key, name, x.raw, x.why));
+    const listed = new Set([...inside.found, ...inside.unresolved].map(x => x.key));
+    if (k && LIMITS[k.id] && !listed.has(k.id)) {
+      const d = readDose(m.dose || '', LIMITS[k.id].unit, { guide: !!m.guide });
+      if (d.status === 'ok') put(k.id, d.amount, name); else gap(k.id, name, m.dose, d.why);
+    }
   }
   if (foodCaffeine > 0) put('caffeine', foodCaffeine, 'drinks in your food log today');
-  return Object.entries(sum).map(([key, v]) => ({ key, ...LIMITS[key], amount: Math.round(v.amount), sources: v.sources, over: v.amount > LIMITS[key].max }))
+  return Object.entries(sum).map(([key, v]) => ({ key, ...LIMITS[key], amount: Math.round(v.amount), sources: v.sources, over: v.amount > LIMITS[key].max, unresolved: v.unresolved, complete: !v.unresolved.length }))
     .sort((a, b) => b.over - a.over);
 }
+/** "Multivitamin (\"1,5 µg\": why)" for a totals row's unresolved list: names each item and quotes what was typed. */
+export const unresolvedText = (u = []) => u.map(x => (x.raw ? `${x.source} ("${x.raw}")` : x.source)).filter((v, i, a) => a.indexOf(v) === i).join(', ');
 /** Caffeine from today's logged drinks, roughly: brewed coffee 100 mg, espresso drinks 65, chai or tea 40, cola 35, energy drink 80. */
 export function foodCaffeine(entries = []) {
   const per = [[/energy drink|red ?bull|monster/i, 80], [/espresso|latte|cappuccino|flat white|americano|cortado|macchiato/i, 65], [/coffee|nescafe/i, 100], [/chai|\btea\b/i, 40], [/cola|coke|pepsi/i, 35]];
@@ -270,19 +315,33 @@ export function clashes(mine = [], ctx = {}) {
   // Vitamin A across products (label in IU or µg RAE).
   // A product with no readable amount is unknown, never zero: the app never says "under the limit" when it can't add
   // them up (13 Dec 2026 review, clinical.md shared exclusions).
-  const aProd = mine.filter(m => has(m, EXTRA.vita)), vitA = aProd.map(m => { const part = (m.contains || '').split(/[,;\n]/).find(p => EXTRA.vita.test(p)) || m.dose || '';
-    const iu = /iu/i.test(part), d = String(part).replace(/,/g, '').match(/(\d+(?:\.\d+)?)/); return d ? (iu ? +d[1] * 0.3 : +d[1]) : null; });
+  // 17 Dec 2026: read with the shared tokenizer (js/quantity.js), so "10,000 IU" in a contents list is 3,000 µg, not 3.
+  // A bare number is µg, as before; IU → µg uses 0.3 (retinol); an amount that can be read two ways is "unclear".
+  const toVitA = (a, u) => ({ iu: a * 0.3, 'µg': a, mg: a * 1000, g: a * 1e6 })[String(u).toLowerCase()] ?? null;
+  const aProd = mine.filter(m => has(m, EXTRA.vita)), aRead = aProd.map(m => {
+    const text = splitList(m.contains || '').find(p => EXTRA.vita.test(p)) || m.dose || '';
+    const q = settle(readQuantity(text, { unit: 'µg' }), toVitA);
+    return { status: q.status, v: q.status === 'ok' ? toVitA(q.amount, q.unit) : null, raw: String(text).trim() };
+  }), vitA = aRead.map(r => r.v);
   const aTotal = Math.round(vitA.reduce((a, b) => a + (b || 0), 0)), aUnknown = aProd.filter((m, i) => vitA[i] == null).map(m => m.name || 'a product');
+  const aUnclear = aProd.map((m, i) => (aRead[i].status === 'unclear' ? `${m.name || 'a product'} ("${aRead[i].raw}")` : null)).filter(Boolean);
+  const fixA = aUnclear.length ? ` The amount in ${aUnclear.join(', ')} can be read more than one way: type it again as it reads on the label.` : '';
   const lim = `${VITA_LIMIT.max.toLocaleString('en')} µg (${VITA_LIMIT.maxIU.toLocaleString('en')} IU)`;
-  if (aTotal > VITA_LIMIT.max) add('vita', 'warn', `Vitamin A adds up to ${aUnknown.length ? 'at least' : 'about'} ${aTotal.toLocaleString('en')} µg a day, above the adult upper limit of ${lim}. Drop one of the products.`);
-  else if (vitA.length > 1 && aUnknown.length) add('vita', 'info', `Vitamin A is in ${vitA.length} of your products, and the amount isn't known for ${aUnknown.join(', ')}. The app can't add them up, so it can't check them against the adult upper limit of ${lim}. Show the labels to your pharmacist.`);
+  if (aTotal > VITA_LIMIT.max) add('vita', 'warn', `Vitamin A adds up to ${aUnknown.length ? 'at least' : 'about'} ${aTotal.toLocaleString('en')} µg a day, above the adult upper limit of ${lim}. Drop one of the products.${fixA}`);
+  else if (vitA.length > 1 && aUnknown.length) add('vita', 'info', `Vitamin A is in ${vitA.length} of your products, and the amount isn't known for ${aUnknown.join(', ')}. The app can't add them up, so it can't check them against the adult upper limit of ${lim}. Show the labels to your pharmacist.${fixA}`);
   else if (vitA.length > 1) add('vita', 'info', `Vitamin A is in ${vitA.length} of your products. From the amounts you entered, together they come to about ${aTotal.toLocaleString('en')} µg a day, under the adult upper limit of ${lim}.`);
   // Vitamin D in more than one product, over the limit.
-  const d = totals(mine).find(x => x.key === 'vitd');
-  if (d?.over && d.sources.length > 1) add('vitd', 'warn', `Vitamin D from ${d.sources.join(' + ')} adds up to ${d.amount.toLocaleString('en')} IU a day, above the adult upper limit of ${LIMITS.vitd.max.toLocaleString('en')} IU (NIH ODS, EFSA). Drop one of them.`);
+  // An amount that is missing or can't be read is never 0: "at least", and the item is named (17 Dec 2026).
+  const tot = totals(mine), stacked = (id, label, unit) => {
+    const t = tot.find(x => x.key === id); if (!t) return;
+    const gaps = t.unresolved || [], products = new Set([...t.sources, ...gaps.map(u => u.source)]);
+    const lim = `${LIMITS[id].max.toLocaleString('en')} ${unit}`, miss = gaps.length ? ` The amount for ${unresolvedText(gaps)} isn't counted: correct it in My supplements.` : '';
+    if (t.over && t.sources.length > 1) add(id, 'warn', `${label} from ${t.sources.join(' + ')} adds up to ${gaps.length ? 'at least ' : ''}${t.amount.toLocaleString('en')} ${unit} a day, above the adult upper limit of ${lim} (NIH ODS, EFSA). Drop one of them.${miss}`);
+    else if (!t.over && gaps.length && products.size > 1) add(id, 'info', `${label} is in ${products.size} of your products, but the amount for ${unresolvedText(gaps)} can't be read, so the app can't check the total against the adult upper limit of ${lim}. Correct it in My supplements, or show the labels to your pharmacist.`);
+  };
+  stacked('vitd', 'Vitamin D', 'IU');
   // Folic acid in more than one product, over the limit (one product over it gets the check's own "above" line).
-  const fo = totals(mine).find(x => x.key === 'folate');
-  if (fo?.over && fo.sources.length > 1) add('folate', 'warn', `Folic acid from ${fo.sources.join(' + ')} adds up to ${fo.amount.toLocaleString('en')} µg a day, above the adult upper limit of ${LIMITS.folate.max.toLocaleString('en')} µg (NIH ODS, EFSA). Drop one of them.`);
+  stacked('folate', 'Folic acid', 'µg');
   const iron = mine.filter(m => has(m, EXTRA.iron)), calcium = mine.filter(m => has(m, EXTRA.calcium));
   if (iron.length && calcium.length) {
     const same = iron.some(i => calcium.some(c => i !== c && (i.time || 'x') === (c.time || 'y'))) || iron.some(i => calcium.includes(i));
@@ -470,7 +529,11 @@ export function fromBloods(signals = [], c = {}) {
       // already take. Never a suggestion that would take the total over the limit (sim100 B4).
       let dose = tier.dose, clash = null, top = tier.top;
       const have = stack.find(x => x.key === t.supp);
-      if (have && t.ulAmount && have.amount + tier.top > t.ulAmount) {
+      // Part of what they take can't be read (17 Dec 2026): the room under the limit is unknown, so no dose to add.
+      if (have?.unresolved?.length && t.ulAmount) {
+        clash = `The app can't add up the ${t.name.toLowerCase()} you already take: the amount for ${unresolvedText(have.unresolved)} isn't known. Correct it in My supplements before adding more.`;
+        dose = null;
+      } else if (have && t.ulAmount && have.amount + tier.top > t.ulAmount) {
         const room = Math.max(0, t.ulAmount - have.amount);
         clash = `You already take ${have.amount.toLocaleString('en')} ${t.unit} a day (${have.sources.join(' + ')}). Adding ${tier.top.toLocaleString('en')} ${t.unit} would go over the upper limit of ${t.ul}.${room > 0 ? ` Keep the total under it: at most ${room.toLocaleString('en')} ${t.unit} more.` : ' Don\'t add more.'}`;
         top = room;

@@ -29,7 +29,7 @@ export const toggle = (also = [], id, main = '') => clean(also.includes(id) ? al
 /** Is this extra goal's small task done today? */
 function doneToday(id, S, now) {
   const today = dayOf(now), on = list => (list || []).some(x => x && x.at && dayOf(x.at) === today);
-  if (id === 'mind') return on(S.calm) || (S.reflect?.gratitude || []).some(g => g.day === new Date(now).toISOString().slice(0, 10) || (g.at && dayOf(g.at) === today));
+  if (id === 'mind') return on((S.calm || []).filter(c => !c?.aborted)) || /* a stopped timer is not a tick (17 Dec 2026) */ (S.reflect?.gratitude || []).some(g => g.day === new Date(now).toISOString().slice(0, 10) || (g.at && dayOf(g.at) === today));
   if (id === 'rehab') return on(S.rehab?.active?.sessions) || on(S.rehab?.active?.log);
   if (id === 'brain') return on(S.brain?.games) || on(S.brain?.drills);
   if (id === 'fitness') return on(S.classes) || on(S.run?.log) || on((S.sessions || []).filter(x => !x.demo));

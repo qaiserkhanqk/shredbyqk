@@ -562,15 +562,17 @@ function mySuppHTML(c) {
   const S = F().supp || {}, mine = S.mine || [], future = viewDays < 0, took = suppTook(), when = suppWhen();
   const guideIds = new Set(SUPP.guide(c).items.filter(i => !i.askFirst).map(i => i.id)), extra = mine.filter(m => !guideIds.has(SUPP.match(m.name)?.id));
   const dayFood = viewDays < 0 ? [] : N.dayTotals(F().log, viewT()).items;
-  const tot = SUPP.totals(mine, SUPP.foodCaffeine(dayFood)).filter(x => x.over || x.sources.length > 1);
+  // An amount that is missing or can be read two ways is never counted as 0: its row says "not complete" (17 Dec 2026).
+  const tot = SUPP.totals(mine, SUPP.foodCaffeine(dayFood)).filter(x => x.over || x.sources.length > 1 || (x.unresolved?.length && (x.sources.length + x.unresolved.length > 1 || x.unresolved.some(u => u.raw))));
   const names = [...new Set([...SUPP.CHOICES.map(x => x.name), ...SUPP.guide(c).items.filter(i => !i.askFirst).map(i => i.name)])];
   const rows = extra.map(m => { const v = SUPP.check(m, c), t = SUPP.TIMES.find(x => x.id === m.time);
     return `<div class="supp mine v-${v.kind}" data-mysupp="${esc(m.id)}"><div class="supp-top"><b>${esc(m.name)}</b>${future ? '' : `<button type="button" class="ghost supp-tick ${took.has(m.id) ? 'on' : ''}" data-supptick="${esc(m.id)}" aria-pressed="${took.has(m.id)}" aria-label="${esc(m.name)} taken ${esc(when)}">${took.has(m.id) ? '✓ ' + tr('Taken') : tr('Take')}</button>`}</div>
       <span class="data small">${esc([m.dose, t ? tr(t.label) : '', m.contains ? `${tr('Contains')}: ${m.contains}` : ''].filter(Boolean).join(' · '))}</span><span class="small supp-check">${esc(v.text)}</span>${v.caution ? `<span class="muted small">${esc(v.caution)}</span>` : ''}
       <button type="button" class="linkbtn" data-suppdel="${esc(m.id)}" aria-label="Remove ${esc(m.name)} from my supplements">${tr('Remove')}</button></div>`; }).join('');
-  const totHTML = tot.length ? `<div class="supp-totals" id="suppTotals"><span class="eyebrow">${tr('Daily totals')}</span>${tot.map(x => `<p class="small${x.over ? ' over' : ''}" style="margin:0" data-supptot="${x.key}"><b>${esc(x.name)}: ${fmt(x.amount)} ${x.unit}</b> from ${esc(x.sources.join(' + '))}. ${x.over
+  const gaps = x => x.unresolved?.length ? ` Not complete: the amount for ${esc(SUPP.unresolvedText(x.unresolved))} isn't counted. Correct it (remove the item and add it again with the amount and unit from the label).` : '';
+  const totHTML = tot.length ? `<div class="supp-totals" id="suppTotals"><span class="eyebrow">${tr('Daily totals')}</span>${tot.map(x => `<p class="small${x.over ? ' over' : ''}${x.unresolved?.length ? ' incomplete' : ''}" style="margin:0" data-supptot="${x.key}"${x.unresolved?.length ? ' data-suppincomplete="1"' : ''}><b>${esc(x.name)}: ${x.amount > 0 ? `${x.unresolved?.length ? 'at least ' : ''}${fmt(x.amount)} ${x.unit}` : 'amount not known'}</b>${x.sources.length ? ` from ${esc(x.sources.join(' + '))}` : ''}. ${x.over
       ? `That's above the usual daily upper limit of ${fmt(x.max)} ${x.unit} ${esc(x.why)}. Consider a lower dose, and check with your doctor or pharmacist.`
-      : `Under the usual daily limit of ${fmt(x.max)} ${x.unit}.`}</p>`).join('')}</div>` : '';
+      : x.unresolved?.length ? `The app can't say whether you are under the usual daily limit of ${fmt(x.max)} ${x.unit} yet.` : `Under the usual daily limit of ${fmt(x.max)} ${x.unit}.`}${gaps(x)}</p>`).join('')}</div>` : '';
   const cl = SUPP.clashes(mine, { foodToday: dayFood.map(x => x.name || ''), testSoon: { tsh: !!bloodTestDue(ctx.S) }, meds: Object.keys(ctx.S?.profile?.health || {}).filter(k => k !== 'pregnant' && ctx.S.profile.health[k]), flags: SUPP.declaredFlags(ctx.S) });
   const clHTML = cl.length ? `<div class="supp-totals" id="suppClashes"><span class="eyebrow">${tr('Worth knowing')}</span>${cl.map(x => `<p class="small${x.level === 'warn' ? ' over' : ''}" style="margin:0" data-suppclash="${x.id}">${esc(x.text)}</p>`).join('')}</div>` : '';
   return `<div class="stack" id="mySupp"><div class="card-head"><b>${tr('My supplements')}</b>${mine.length && !future ? `<span class="data small" id="suppTaken">${took.size ? [...took].filter(id => mine.some(m => m.id === id)).length : 0} / ${mine.length} ${viewDays === 0 ? tr('today') : esc(when)}</span>` : ''}</div>
@@ -619,7 +621,7 @@ function renderSuppToday(focusId) {
   const over = SUPP.totals(mine, SUPP.foodCaffeine(dayFood)).filter(x => x.over);
   const rows = mine.map(m => {
     const v = SUPP.check(m, c), t = SUPP.TIMES.find(x => x.id === m.time), mk = future ? null : suppMark(m.id, day);
-    const warns = [...(['above', 'doctor', 'blocked'].includes(v.kind) ? [v.text] : []),
+    const warns = [...(['above', 'doctor', 'blocked', 'unclear'].includes(v.kind) ? [v.text] : []),
       ...over.filter(x => x.sources.includes(m.name)).map(x => `${x.name}: ${fmt(x.amount)} ${x.unit} today, above the usual daily limit of ${fmt(x.max)} ${x.unit}.`)];
     const meta = [m.dose, t ? tr(t.label) : ''].filter(Boolean).join(' · ');
     const act = future ? '' : mk

@@ -36,11 +36,19 @@ const NON_MICRO_FOOD = new Set(['fibre']);
 const supported = new Set(Object.values(MAP).flatMap(m => m.markers || []));
 
 const ruleOf = id => R.RULES.find(r => r.markers.includes(id)) || null;
+// The supplement card a low blood result shows (js/supplements.js fromBloods, on screen via js/bloodsplan-ui.js
+// suppCards). Reported here so the register never says "describe only" for a marker that does show a dose
+// (department audit, 17 Dec 2026). Read from the live table; nothing is added.
+function suppCard(markers) {
+  const ids = markers.filter(id => SU.BLOOD_SUPPS[id]);
+  return ids.map(id => { const t = SU.BLOOD_SUPPS[id];
+    return ` Supplement card from a low blood result (${id}): food first (${t.food.length} ideas); then ${t.name}, ${t.low.dose}, upper limit ${t.ul} (${t.src}), only for an adult who has confirmed no health condition and no regular medicine; food only when under 18, pregnant, breastfeeding, trying for a baby, with a declared condition or medicine, or with no age on file. A result over a year old gives a retest card only.`; }).join('');
+}
 function allowed(markers) {
   const rules = [...new Set(markers.map(ruleOf).filter(Boolean))];
-  if (!rules.length) return markers.length ? 'Describe only: the value, unit and the lab\'s own range. No automatic change.' : 'None: no supported path.';
+  if (!rules.length) return markers.length ? `${suppCard(markers) ? 'No plan change from the lab rules.' : 'Describe only: the value, unit and the lab\'s own range. No automatic change.'}${suppCard(markers)}` : 'None: no supported path.';
   return rules.map(r => r.privateReview ? `${r.name}: private flag against the lab's own range and an editable appointment summary. Nothing changes in training, meals or Today on its own.`
-    : `${r.name}: below the lab's own range, the plan offers ${[...new Set([...(r.low?.out || [])].map(a => a.text?.split(':')[0] || a.id))].join('; ') || 'a doctor note'} (each can be undone). Inside the lab's range but under the app's preferred target: described only, nothing changes. Above range: ${(r.doctorOnly || []).includes('high') ? 'see your doctor, no plan change' : 'plan actions as written'}.`).join(' ');
+    : `${r.name}: below the lab's own range, the plan offers ${[...new Set([...(r.low?.out || [])].map(a => a.text?.split(':')[0] || a.id))].join('; ') || 'a doctor note'} (each can be undone). Inside the lab's range but under the app's preferred target: described only, nothing changes. Above range: ${(r.doctorOnly || []).includes('high') ? 'see your doctor, no plan change' : 'plan actions as written'}.`).join(' ') + suppCard(markers);
 }
 export function build() {
   const rows = draft.map(([name, , diet, lab, reported]) => {

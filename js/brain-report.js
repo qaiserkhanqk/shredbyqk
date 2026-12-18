@@ -9,7 +9,7 @@
 // js/lifelog.js monthSummary. Pure; tests/daybrain-report.test.mjs. Screen: js/brain-today-ui.js.
 import { monthSummary, monthKey } from './lifelog.js';
 import { measured } from './readyone.js';
-import { nightSleepMin } from './health.js';
+import { sleepByWakeDay, pickSleepSource, moodByDay } from './daily-inputs.js';
 import { targets } from './nutrition.js';
 import { mindSessions } from './brain-signals.js';
 import { isDue as bioScanDue } from './bioscan.js';
@@ -93,18 +93,20 @@ function nutrition(S, mk, ctx) {
   const weight = ctx.weightGoal && !ctx.minor && ws.length >= 2 ? r1(ws[ws.length - 1].kg - ws[0].kg) : null;
   return { days: days.length, kcal: Math.round(avg(days.map(d => d.kcal))), kcalTarget: t?.kcal || null, protein: Math.round(avg(days.map(d => d.protein))), proteinTarget: t?.protein || null, proteinHit: hit, weightChange: weight };
 }
-function recovery(S, mk) {
+function recovery(S, mk, o = {}) {
   const nights = Object.entries(S.health?.data?.nights || {}).filter(([k]) => k.startsWith(mk)).map(([, n]) => n);
-  const typed = (S.readiness || []).filter(r => monthKey(r.at) === mk && +r.sleepH > 0).map(r => +r.sleepH);
-  const hrs = nights.length >= typed.length ? nights.map(n => nightSleepMin(n) / 60) : typed;
+  // 17 Dec 2026: sleep by wake date from js/daily-inputs.js (the same reading as Mind's Recent changes): invalid and
+  // future readings dropped, one figure a day, and the input with more days in this month (a tie goes to recorded).
+  const sl = sleepByWakeDay(S, { now: o.now ?? Date.now() }), inMonth = d => d.startsWith(mk), src = pickSleepSource(sl, inMonth);
+  const hrs = src ? sl[src].filter(x => inMonth(x.day)).map(x => x.h) : [];
   const wake = nights.map(n => n.end).filter(Number.isFinite).map(t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); });
   const hrv = Object.entries(S.health?.data?.nightly?.hrv_sdnn || S.health?.data?.nightly?.hrv_rmssd || {}).filter(([k]) => k.startsWith(mk)).map(([, v]) => +v.value);
   const adjusted = Object.entries(S.dayBrain?.days || {}).filter(([k, d]) => k.startsWith(mk) && Object.keys(d.set || {}).length).length;
   if (hrs.length < 5 && hrv.length < 5) return null;
   return { sleepH: hrs.length >= 5 ? r1(avg(hrs)) : null, wakeSpread: wake.length >= 7 ? Math.round(sd(wake)) : null, hrv: hrv.length >= 5 ? Math.round(avg(hrv)) : null, adjusted: adjusted || null };
 }
-function mind(S, mk) {
-  const m = (S.moodLog || []).filter(e => e.day?.startsWith(mk) && e.mood), st = measured(S.readiness).filter(r => monthKey(r.at) === mk && r.stress > 0).map(r => r.stress);
+function mind(S, mk, o = {}) {
+  const m = moodByDay(S.moodLog, { now: o.now ?? Date.now() }).moods.filter(e => e.day.startsWith(mk)), st = measured(S.readiness).filter(r => monthKey(r.at) === mk && r.stress > 0).map(r => r.stress);
   const [y, mo] = mk.split('-').map(Number), a = new Date(y, mo - 1, 1).getTime() - 1, b = new Date(y, mo, 1).getTime() - 1, sess = mindSessions(S, a, b);
   if (m.length < 3 && !sess && st.length < 3) return null;
   return { mood: m.length >= 3 ? r1(avg(m.map(e => e.mood))) : null, stress: st.length >= 3 ? r1(avg(st)) : null, sessions: sess || null };

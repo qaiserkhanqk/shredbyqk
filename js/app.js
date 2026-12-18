@@ -66,7 +66,7 @@ import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQ
 import { ROM_TESTS, runRomTest, qualityJoints } from './rom.js';
 import { readiness, recommendToday, withBandSleep, sleepPrefill, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
 import { initHealthUI, bandToday, bandHTML, healthEmptyHTML, askWorkoutTypes, queueFoodSync } from './health-ui.js';
-import { readWorkout, saveWorkoutToHealth, nightSleepMin } from './health.js';
+import { readWorkout, saveWorkoutToHealth, nightSleepMin, canReadHealth, askHealth } from './health.js';
 import * as BURN from './burn.js';
 import * as HIST from './history.js';
 import * as CP from './calpick.js';
@@ -145,7 +145,8 @@ import { homeSummary } from './homecard.js';
 import * as ACTS from './acts.js';
 import { winsHistoryHTML, handleWinsEvent } from './winstory-ui.js';
 import { applyRewards, freezeTarget } from './scoresync.js';
-import { track as trackUse, homeVisit, milestone, setSharing, accountChanged as usageAccount } from './usage.js';
+import { track as trackUse, homeVisit, milestone, setSharing, accountChanged as usageAccount, presenceGate, quickStart as usageQuickStart } from './usage.js';
+import * as DIN from './daily-inputs.js';
 import { mountFeedback } from './feedback-ui.js';
 import { initHabits } from './habits-ui.js';
 import { initUxFold } from './ux-fold.js'; // clean-and-easy pass: Home shows less, the rest under "More for today"
@@ -216,8 +217,11 @@ import * as HEAR from './hear.js';
 import { daysFrom as QS_days, tempStrength, expireTemp, acceptTemp } from './quickstart.js';
 import * as WX from './weather.js';
 import * as QSUI from './quickstart-ui.js';
+import * as ENTRY from './entry-ui.js'; // the two starts, campaign links and the optional invitation (owner's brief §3)
+import { entitlement as billingOf } from './membership.js';
 import * as todayCard from './todaycard.js';
 import * as HP from './homeplan.js';
+import * as HCX from './homecontext.js'; // Home's one current context, built before anything on Home is drawn
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
 let longevityUI = null;
@@ -235,6 +239,17 @@ let hairUI = null;
 // Scalp scanner (prototype, flag scalpScanner in js/proto-flags.js): js/scalp-ui.js, opened from the Hair page.
 let scalpUI = null, scalpLoaded = null;
 const scalpMod = () => (scalpUI ||= import('./scalp-ui.js').then(m => { m.initScalp({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return (scalpLoaded = m); }));
+// 3D skin and scalp cross-section (prototype, flag skinTissue3D in js/proto-flags.js): js/skin3d.js, mounted once per
+// page into #skTissue / #hrTissue. Nothing is loaded while the flag is off.
+const tissueMounts = {};
+function mountTissue(id) {
+  import('./proto-flags.js').then(({ readProtoFlags }) => {
+    const el = $(id === 'hair' ? '#hrTissue' : '#skTissue'); if (!el) return;
+    if (!readProtoFlags().skinTissue3D) { tissueMounts[id]?.stop(); delete tissueMounts[id]; el.hidden = true; return; }
+    if (tissueMounts[id]) return;
+    import('./skin3d.js').then(m => { tissueMounts[id] = m.mountTissue3D(el, { kind: id === 'hair' ? 'scalp' : 'face', size: m.tissueSize(Math.min(innerWidth, el.parentElement?.clientWidth || innerWidth)) }); }).catch(e => console.warn('skin 3D', e));
+  }).catch(e => console.warn('proto flags', e));
+}
 // OA class, flare-day switch and brisk walking plan (js/programmes-ui.js, 2026-12-10).
 let progUI = null;
 const progMod = () => (progUI ||= import('./programmes-ui.js').then(m => { m.initProgrammes({ S, persist: () => persist(), toast: t => toast(t), rerender: () => renderRehab() }); return m; }));
@@ -283,15 +298,20 @@ OP.initOwnerPreview({ toast: m => toast(m) }); // owner preview banner and Setti
   } }
 S.gaits ||= [];
 let persistAsked = false, wiping = false, trainSyncT = 0;
+let saveWarned = false;
+// Returns whether the state reached storage (17 Dec 2026): sign-up acceptance must not report a plan it could not save.
 const persist = () => {
-  if (wiping) return; // "Delete all my data" is running: nothing may be written back
+  if (wiping) return false; // "Delete all my data" is running: nothing may be written back
   delete S.privateVisit; // the handoff's draft note (v241): the ferritin flow is js/connections.js
   try { if (S.plan?.days) OPP.trackPlan(S); } catch (e) { console.warn('plan rev', e); } // every writer of plan.days/minutes gets a revision (17 Dec 2026)
-  store.save(S);
+  const saved = store.save(S);
+  // Storage full or blocked: say so once a session, so nobody believes a change was kept when it was not.
+  if (!saved && !saveWarned) { saveWarned = true; try { toast('Couldn\'t save on this phone: storage may be full. Free some space, then try again.'); } catch {} }
   clearTimeout(trainSyncT); trainSyncT = setTimeout(() => syncTrainReminders(), 400); // plan, time or a session may have changed
   queueFoodSync(); // meals to Apple Health, when the person turned that on (js/healthsync.js); nothing otherwise
   // Ask once for storage the browser won't clear on its own (Safari can wipe site data after 7 days unused).
   if (!persistAsked) { persistAsked = true; navigator.storage?.persist?.().catch(() => {}); }
+  return saved;
 };
 ErrorLog.install();
 initCalm({ S, persist: () => persist(), toast: m => toast(m) });
@@ -437,14 +457,13 @@ function setBacks(id, from) {
     b.dataset.to = to; b.textContent = `‹ ${HUB_NAME[to] || HUB_NAME[hubOf(to)] || 'Back'}`;
   }
 }
-// Recent changes (17 Dec 2026): mood check-ins and sleep by day, read the same way as the monthly report
-// (js/brain-report.js recovery/mind): watch nights when there are at least as many as typed check-in hours.
+// Recent changes (17 Dec 2026): mood check-ins and sleep by wake date, from js/daily-inputs.js (the same reading the
+// monthly report uses). Both sleep inputs go in; js/healthhub.js recentChanges picks one inside the fortnight shown
+// (before 17 Dec 2026 the pick compared all-time counts, so old watch nights hid two weeks of typed hours).
 // Shown in Mind (#mindRecent) since the five tabs came back; the Health screen keeps it too.
 function recentFacts() {
-  const moods = (S.moodLog || []).filter(m => m.mood).map(m => ({ day: m.day || dayKey(m.at), mood: +m.mood }));
-  const nights = Object.entries(S.health?.data?.nights || {}).map(([day, n]) => ({ day, h: nightSleepMin(n) / 60 }));
-  const typed = (S.readiness || []).filter(r => +r.sleepH > 0).map(r => ({ day: dayKey(r.at), h: +r.sleepH }));
-  return { moods, sleep: nights.length >= typed.length ? nights : typed, today: dayKey(Date.now()) };
+  const now = Date.now(), sl = DIN.sleepByWakeDay(S, { now });
+  return { moods: DIN.moodByDay(S.moodLog, { now }).moods, sleep: [...sl.recorded, ...sl.reported], today: dayKey(now) };
 }
 function renderHealthHub() {
   let rehabHold = false; try { rehabHold = !!todayAdjust()?.hold; } catch {}
@@ -468,7 +487,7 @@ function tab(id) {
   // Five tabs (six with Cycle for women who track periods): each screen lights the tab it belongs to (Me belongs to Home).
   const tabFor = hubOf(id);
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tabFor));
-  if (id === 'today') renderToday();
+  if (id === 'today') { renderToday(); homeShown(); } else try { hsGatesCheck(); } catch {} // a screen switch cancels an unfinished presentation
   if (id === 'health') renderHealthHub();
   if (id === 'brain' || id === 'longevity') { const ph = (S.prefs ||= {}); if (ph.lastHealth !== id) { ph.lastHealth = id; persist(); } }
   if (id === 'train') { renderPrograms(); renderEnergyCard(); }
@@ -498,6 +517,7 @@ function tab(id) {
   if (id === 'hair') hairMod().then(m => m.renderHair());
   if (id !== 'scalp') scalpLoaded?.leaveScalp();
   if (id === 'scalp') scalpMod().then(m => m.renderScalp());
+  if (id === 'skin' || id === 'hair') mountTissue(id); // 3D skin / scalp block (prototype flag skinTissue3D)
   if (id === 'combine') renderCombine();
   if (id === 'board') renderBoard();
   if (id === 'report') renderReport();
@@ -1048,16 +1068,25 @@ function renderHomeScore() {
   const scores = safe('scores', () => allScores(S), {});
   safe('freeze', () => { if (freezeTarget(S)) store.save(S); }); // this week's planned days, frozen on first sight (brief §5.3)
   const week = safe('week', () => weekScore(S), null);
-  const wins = safe('wins', () => dayWins(S, { uid: S.ownerUid || 'local', exName: k => LIB[k]?.name || k }), []);
-  const rest = ['restTrain', 'rest'].includes(lastStep?.kind);
+  // Today's context, never a step left over from another render or another day (owner's brief §4, 17 Dec 2026).
+  if (!homeCtx || !HCX.fresh(homeCtx.step, HCX.dayIn(Date.now(), homeCtx.tz))) safe('context', () => buildHomeCtx(readyLevelNow()));
+  const mode = HCX.walkMode(homeCtx), rest = mode.rest;
+  const tzNow = safe('tz', () => Intl.DateTimeFormat().resolvedOptions().timeZone, undefined);
+  safe('acts tz', () => { if (ACTS.ingest(S, { tz: tzNow })) store.save(S); });
+  // Today's wins are facts. On a recovery or hold day, or in rehab, a walk win keeps its facts and drops the "N more to
+  // reach your goal" push (the same rule as the walk line below; tests/home-context.cjs).
+  const wins = safe('wins', () => {
+    const w = dayWins(S, { uid: S.ownerUid || 'local', exName: k => LIB[k]?.name || k });
+    if (!mode.recovery && !mode.restricted) return w;
+    const hw = ACTS.habitWeek(S, ACTS.habitOf(S), ACTS.mondayOfNow(tzNow), { uid: S.ownerUid || 'local', tz: tzNow }), facts = ACTS.walkLine(hw, { recovery: true, restricted: true });
+    return facts ? w.map(x => /^walk\.[a-z-]+\.(more|one-more)$/.test(x.key || '') ? { ...x, title: facts.text, key: facts.key } : x) : w;
+  }, []);
   const line = safe('wins line', () => winsLine(wins, { rest, suggestion: rest ? '' : 'Your next step is below.' }), { count: 0, line: '', top: [] });
   // This week's walks, from canonical walk records (js/acts.js): one walk counted once whichever device saw it. On a
   // recovery or safety-hold day, or while a rehab plan is active, the sentence keeps the facts and never pushes a walk.
-  const tzNow = safe('tz', () => Intl.DateTimeFormat().resolvedOptions().timeZone, undefined);
-  safe('acts tz', () => { if (ACTS.ingest(S, { tz: tzNow })) store.save(S); });
   const walk = safe('walk', () => {
     const uid = S.ownerUid || 'local', hb = ACTS.habitOf(S), hw = ACTS.habitWeek(S, hb, ACTS.mondayOfNow(tzNow), { uid, tz: tzNow });
-    const recovery = rest || lastStep?.eyebrow === 'Recovery day' || lastStep?.kind === 'hold', restricted = lastStep?.kind === 'hold' || !!S.rehab?.active;
+    const { recovery, restricted } = mode;
     const wl = ACTS.walkLine(hw, { recovery, restricted, canPlan: LNX.isNative() });
     if (wl) wl.why = `${hw.walks.length} walk${hw.walks.length === 1 ? '' : 's'} recorded this week (${[...new Set(hw.walks.flatMap(x => x.devices))].join(', ')}).${hb?.after === 'Dinner' ? ` "After dinner" is used only when a dinner was logged up to ${ACTS.AFTER_MEAL_MIN / 60} hours before the walk.` : ''}`;
     return wl;
@@ -1065,11 +1094,13 @@ function renderHomeScore() {
   const sum = safe('summary', () => homeSummary({ S, scores, week, winsLine: line, walk, connected: !!(cloud && S.cloud?.coach) }), null);
   if (!sum) { el.innerHTML = '<span class="eyebrow">Your progress</span><p class="small muted" style="margin:0">Your scores will be back in a moment.</p>'; return; }
   const cheer = S.prefs?.celebrations === false ? null : safe('cheer', () => toCelebrate(wins, S.winsSeen || []), null);
-  if (cheer) { S.winsSeen = rememberWins(S.winsSeen, [cheer.id], cheer.members || []); safe('count', () => trackUse(S, 'win_celebrated')); store.save(S); }
-  // Usage counts (js/usage.js): Home opened, at most once a minute; they leave the phone only with consent.
-  if (Date.now() - hsCounted > 60e3) { hsCounted = Date.now(); safe('count', () => trackUse(S, 'home_open')); }
-  // A visible Home visit (v2, 17 Dec 2026): Home on screen and the app in front; background renders don't count.
-  safe('count', () => homeVisit(S, { visible: !document.hidden && !!$('#today')?.classList.contains('on') }));
+  // 17 Dec 2026 (owner's brief §5B): a win is remembered as celebrated, and counted, only once it has been on screen
+  // (app in front, Home showing, js/usage.js presenceGate). Before, any render marked it: a background render, opening
+  // Progress (which renders Home's card) or the day-change refresh used up the celebration unseen. Renders also no longer
+  // count Home visits or home_open; a visit is counted when Home is presented (homeShown below).
+  const cheerKey = cheer ? `${dayKey(Date.now())}:${cheer.id}` : null;
+  if (cheer) hsGates().cheer.offer(cheerKey, () => { S.winsSeen = rememberWins(S.winsSeen, [cheer.id], cheer.members || []); safe('count', () => trackUse(S, 'win_celebrated')); store.save(S); });
+  else hsGates().cheer.drop(); // celebrations off, nothing new, or a new day: an unseen win is never marked later
   renderScoreCard(el, S, sum, {
     scores, week, winsOpen: hsWinsOpen, cheer: cheer?.id, onWins: v => { hsWinsOpen = v; if (v) { safe('count', () => trackUse(S, 'wins_open')); setTimeout(askFb, 0); } }, // after the card re-renders
     onBoard: range => { setBoardRange(range); cameFrom = 'today'; tab('board'); },
@@ -1084,7 +1115,15 @@ function renderHomeScore() {
   askFb();
   function askFb() { if (line.count > 0 && hsWinsOpen && !el.querySelector('.fb-ask')) safe('feedback', () => mountFeedback(el, S, 'home_wins', { save: persist, question: 'Were today\'s wins useful to see?' })); }
 }
-let hsCounted = 0;
+// Presentation gates (js/usage.js presenceGate): Home is "shown" when its screen is on and sign-up is not covering it.
+// Built on first use (a function declaration, so a render during start-up never meets an uninitialised binding).
+function hsGates() {
+  if (!hsGates.v) { const env = { visible: () => !document.hidden, shown: () => !!$('#today')?.classList.contains('on') && $('#welcome')?.hidden !== false, later: (fn, ms) => setTimeout(fn, ms), cancel: h => clearTimeout(h) }; hsGates.v = { cheer: presenceGate(env), visit: presenceGate(env), seq: 0 }; }
+  return hsGates.v;
+}
+/** Home came into view (tab switch, app back in front, start-up): one visit, counted once presented. */
+function homeShown() { const g = hsGates(); g.visit.offer(`visit:${++g.seq}`, () => { try { homeVisit(S); store.save(S); } catch (e) { console.warn('count', e); } }); g.cheer.nudge(); }
+function hsGatesCheck() { const g = hsGates(); g.visit.nudge(); g.cheer.nudge(); }
 /* Shared anatomy viewer (Connected coaching brief §6, 17 Dec 2026): opened from inside Daily Gym and the rehab plan, behind
    the anatomyViewer switch. Loaded with import() on first open so start-up is unchanged. Reference anatomy only. */
 const ANAT_GROUPS = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Core']; // js/muscles3d.js MUSCLE_GROUPS keys
@@ -1113,11 +1152,15 @@ async function planNextWalk() {
 // Refresh on coming back to the app and when the local day changes (yesterday's wins must not linger as "today").
 let hsDay = dayKey(Date.now());
 const hsRefresh = () => { if (!$('#today')?.classList.contains('on')) return; const d = dayKey(Date.now()); if (d !== hsDay) { hsDay = d; try { renderToday(); } catch {} } else try { renderHomeScore(); } catch {} };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) hsRefresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { hsRefresh(); if ($('#today')?.classList.contains('on')) homeShown(); } else hsGatesCheck(); });
+setTimeout(() => { if ($('#today')?.classList.contains('on')) homeShown(); }, 0); // start-up on Home
 setInterval(() => { if (dayKey(Date.now()) !== hsDay) hsRefresh(); }, 60e3);
 
 function renderToday() {
+  // One current context before anything on Home is drawn (owner's brief §4): never yesterday's step, never none.
+  try { buildHomeCtx(readyLevelNow()); } catch (e) { console.warn('home context', e); }
   try { QSUI.render(); } catch (e) { console.warn('quick start', e); }
+  try { renderObFinish(); } catch (e) { console.warn('finish set-up', e); }
   $('#qkHelpLine').textContent=localHelp('en');
   $('#qkHelpUr').textContent=localHelp('ur');
   try { meInitial(); } catch {}
@@ -3186,7 +3229,7 @@ function nextInFlow(first, finish) {
     const b = workoutBurn();
     const doneIds = [...new Set(S.sessions.filter(s => !s.demo && dayKey(s.at) === dayKey(Date.now()) && s.type !== 'W').map(s => s.ex))];
     const mus = MF.mainMuscles(doneIds, LIB), joints = doneIds.filter(id => LIB[id] && (LIB[id].kind || 'gym') === 'gym' && !CARDIO.isCardio(id, LIB[id])).map(id => ({ id, name: LIB[id].name }));
-    if (showDone({ burn: b.now, rate: { stretch: `${classes.minutes(st)} min`, onRate: r => saveFeel(r, true), onDislike: () => { OPP.recordFelt(S, dayKey(Date.now()), 'disliked'); persist(); }, onNote: saveWorkoutNote, onStretch: () => startClass(st), muscles: mus, onMuscle: saveMuscleFeel, joints, onJoint: saveJointFlag, restAsk: restAskDue() ? answerRestAsk : null } })) { b.later(); return; }
+    if (showDone({ burn: b.now, rate: { stretch: `${classes.minutes(st)} min`, onRate: r => saveFeel(r, true), onDislike: () => { OPP.recordFelt(S, dayKey(Date.now()), 'disliked'); persist(); }, onNote: saveWorkoutNote, onStretch: () => startClass(st), muscles: mus, onMuscle: saveMuscleFeel, joints, onJoint: saveJointFlag, restAsk: restAskDue() ? answerRestAsk : null } })) { b.later(); try { ENTRY.offerAfterDone({ demo: !doneIds.length }); } catch (e) { console.warn('invite', e); } return; }
     say('Workout done. Every set is logged and your next session is already planned. Cool-down stretch? Six minutes.', { id: 'flow_done', priority: 'high' });
     toast('Workout done ✓ Next session is planned.');
     cooldownOffer(trained);
@@ -4506,7 +4549,8 @@ function startAssigned(id) {
   persist(); renderPrograms(); renderToday();
   const p = activeProgram(); toast(`${p?.name || 'Your programme'} started. Day 1 is on your Today screen.`); say(`QK set your programme. Day one is ready on your Today screen.`, { priority: 'high' });
 }
-function stopProgram() { S.program = null; persist(); closeSheet(); renderPrograms(); renderToday(); toast('Programme stopped.'); }
+// Stopping a programme is a voluntary exit (lifecycle event 'exit', 17 Dec 2026).
+function stopProgram() { try { milestone(S, 'exit'); } catch {} S.program = null; persist(); closeSheet(); renderPrograms(); renderToday(); toast('Programme stopped.'); }
 
 // The month lock: a programme runs for 4 weeks so progress is measured on the same lifts. Changing early asks why.
 // Pain or missing equipment: swap the exercise and keep the month. Too hard: QK already lightens weights from how sets feel.
@@ -4795,7 +4839,8 @@ $('#restoreFile').onchange = async e => {
   try {
     const data = JSON.parse(await f.text());
     if (!data || typeof data !== 'object' || !Array.isArray(data.sessions)) throw new Error('not a Shred backup');
-    store.save(data); toast('Restored. Reloading…'); setTimeout(() => location.reload(), 800);
+    if (!store.save(data)) { toast('Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.'); return; }
+    toast('Restored. Reloading…'); setTimeout(() => location.reload(), 800);
   } catch { toast('That file isn\'t a Shred backup.'); }
 };
 $('#sendWeek').onclick = async () => {
@@ -5547,6 +5592,7 @@ function openDischarge() {
     const sm = r.summary;
     note(p, `Discharged: all checks met, no warning signs.${sm.psfs != null ? ` Daily activities ${sm.psfs}/10.` : ''}${sm.sane != null ? ` Overall ${sm.sane}% of normal.` : ''}`);
     S.rehab.history.push({ ...p, discharge: sm, endedAt: sm.at }); S.rehab.active = null;
+    try { milestone(S, 'goal_complete'); } catch {} // outcome: a programme finished (17 Dec 2026)
     persist();
     openSheet(`<div class="alert assess" id="disDone"><b>Programme complete</b><span class="small">Keep the strength work going 2× a week.</span><span class="small">${esc(FLARE_ADVICE)}</span></div><button class="ghost full" type="button" id="disOk">OK</button>`);
     $('#disOk').onclick = () => { closeSheet(); renderRehab(); renderToday(); };
@@ -6037,7 +6083,9 @@ function undoTodayChange(id) {
   if (!r.ok && r.reason === 'reconfirm') { if (!confirm('You have logged sets since the change. Undo anyway? Your logged sets stay.')) return; r = PC.undo(S.planChange || {}, id, { loggedSince: logged, confirm: true }); }
   if (r.ok) { S.planChange = r.state; rawMemo.key = null; persist(); renderToday(); toast('Back to the original session.'); }
 }
-function renderNext(level) {
+/* Today's step without touching the screen (owner's brief §4, 17 Dec 2026): Home builds its one context from this
+   before drawing anything, and renderNext draws the same step. level: readiness level, or undefined to work it out. */
+function stepNow(level) {
   const today = dayKey(Date.now()), now = new Date();
   const p = S.rehab?.active, c = p && COND[p.cond];
   const morningDue = p ? p.checkins.find(k => k.nextMorning == null && Date.now() - k.at > 8 * 3600e3 && Date.now() - k.at < 48 * 3600e3) : null;
@@ -6047,7 +6095,7 @@ function renderNext(level) {
   const step = nextStep({
     hour: now.getHours(), weekday: now.getDay(), plan: hybridToday() ? { ...(S.plan || {}), days: hybridToday().planDays } : S.plan || { days: [] }, focus: S.profile.focus || 'train', readiness: level,
     trainedToday: S.sessions.some(s => !s.demo && dayKey(s.at) === today) || S.checkins.some(x => dayKey(x.at) === today),
-    calmedToday: (S.calm || []).some(x => dayKey(x.at) === today),
+    calmedToday: (S.calm || []).some(x => !x.aborted && dayKey(x.at) === today), // a stopped timer is not done (17 Dec 2026)
     // A week confirmed at sign-up (complete brief, stage 9): a rest day stays a rest day, even on day one.
     neverTrained: !S.profile.planAcceptedAt && !S.sessions.some(x => !x.demo),
     noTraining,
@@ -6071,6 +6119,39 @@ function renderNext(level) {
   // 17 Dec 2026 (UX & retention brief P0 §2): one short line, so "Train anyway" sits above the tab bar on a 667 px phone.
   // It used to repeat Home's three-sentence rest paragraph after the next session (5 lines on a 375 px screen).
   if (step.kind === 'rest') Object.assign(step, { kind: 'restTrain', sub: `Next: ${todayName()}${todayItems().length ? `, ${todayItems().length} exercises` : ''}. A walk or a calm session is plenty today.`, cta: 'Train anyway', secondary: 'Calm now' });
+  return { step, morningDue, level, noTraining };
+}
+/** Home's one current context: hold, rehab, a session in progress, readiness, goals, minutes, time zone and plan. */
+let homeCtx = null;
+function buildHomeCtx(level, ns = stepNow(level)) {
+  const tdk = dayKey(Date.now()), it = (() => { try { return dayItems(); } catch { return null; } })();
+  let tz; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* device day */ }
+  homeCtx = HCX.homeContext({
+    now: Date.now(), tz, step: ns.step, hold: ns.step.kind === 'hold' ? ns.step.sub || true : null,
+    rehab: S.rehab?.active ? { name: COND[S.rehab.active.cond]?.name } : null, inProgress: !!wlOpen(), readiness: ns.level ?? null,
+    goals: [S.profile?.goal, ...(S.profile?.goals || [])].filter(x => typeof x === 'string'),
+    minutes: ns.step.kind === 'workout' && it ? warm.dayMinutes(it, warmCount(it)) : null,
+    plan: { days: S.plan?.days || [], accepted: !!S.profile?.planAcceptedAt },
+    trainedToday: S.sessions.some(x => !x.demo && dayKey(x.at) === tdk) || (S.checkins || []).some(x => dayKey(x.at) === tdk),
+  });
+  lastStep = homeCtx.step;
+  return homeCtx;
+}
+/** The readiness level renderReady uses (check-in, jump, rehab light, Health band), without drawing the card. */
+function readyLevelNow() {
+  if (!S.readiness) return null;
+  const c = todayCheck(), band = bandToday(S);
+  if (!c) return band.lighter ? 'adjust' : null;
+  const lastJump = (S.jumps || []).slice(-1)[0], jr = lastJump && dayKey(lastJump.at) === dayKey(Date.now()) ? jumpReadiness(lastJump.cm, (S.jumps || []).slice(0, -1).map(j => j.cm)) : null;
+  const rk = S.rehab?.active?.checkins?.slice(-1)[0], rl = rk ? painLight({ ...rk, usualMorning: S.rehab.active.usualMorning }, COND[S.rehab.active.cond].painLimit).light : null;
+  return recommendToday({ check: c, history: S.readiness.filter(x => x !== c), sessions: S.loads, jumpStatus: jr?.status, rehabLight: rl, band }).level;
+}
+function renderNext(level) {
+  const ns = stepNow(level), { step, morningDue } = ns;
+  // One context for Home (owner's brief §4): renderNext and the score card read the same step, stamped with today.
+  const before = JSON.stringify(HCX.walkMode(homeCtx)), fresh = homeCtx && HCX.fresh(homeCtx.step, HCX.dayIn(Date.now(), homeCtx.tz));
+  buildHomeCtx(ns.level, ns);
+  if (!fresh || JSON.stringify(HCX.walkMode(homeCtx)) !== before) try { renderHomeScore(); } catch (e) { console.warn('score card', e); }
   $('#nextBtn').classList.toggle('no-ic', step.kind === 'reviewDay');
   $('#nextCard').dataset.kind = step.kind;
   // QK 2026-12-04: Training shows training. "Done for today" and calm cards are not here; calm lives in Mind.
@@ -6097,7 +6178,7 @@ function renderNext(level) {
     hs.textContent = rest ? (step.kind === 'hold' ? 'Calm now' : step.secondary || 'Calm now') : step.kind === 'continue' ? 'Continue workout' : /^optional/i.test(step.eyebrow || '') ? 'Start optional workout' : 'Start today\'s workout';
     hs.onclick = rest ? () => { tab('calm'); startCalmNow(); } : () => { tab('train'); go[step.kind](); };
   }
-  lastStep = step; try { renderTodayCard(); } catch (e) { console.warn('today card', e); }
+  try { renderTodayCard(); } catch (e) { console.warn('today card', e); }
   $('#nextAlt').onclick = step.kind === 'continue' || step.kind === 'hold' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : step.kind === 'restTrain' ? () => { tab('calm'); startCalmNow(); } : () => openOverview();
 }
 // Home's one line about food (UX sweep #25): the same "left" number as Nutrition's calories card.
@@ -6110,7 +6191,11 @@ function renderHomeFood() {
     $('#hfTitle').textContent = S.prefs?.noCalories === true ? 'Log a meal' : f.left >= 0 ? `${n} kcal left` : `${n} kcal above today`; // calorie-free mode (js/nocal.js)
     $('#hfSub').textContent = f.count ? `${f.count} logged today · log a meal` : 'Nothing logged yet · log a meal';
   }
-  { const x = $('#hfExtra'), line = homeFoodLine(); if (x) { x.textContent = line; x.hidden = !line; } }
+  // Steps against today's target from Home (brief §4): a count that was never read says so, it is never shown as 0.
+  { const x = $('#hfExtra'); let fig = null; try { fig = dayFigures(dayKey(Date.now())); } catch { /* no figures yet */ }
+    const tags = String(homeFoodLine() || '').split(' · ').filter(t => t && !/ steps today$/.test(t));
+    const line = [fig ? HCX.stepLine(fig.steps, fig.stepGoal) : String(homeFoodLine() || '').split(' · ').find(t => / steps today$/.test(t)), ...tags].filter(Boolean).join(' · ');
+    if (x) { x.textContent = line; x.hidden = !line; } }
   el.setAttribute('aria-label', `Nutrition: ${$('#hfTitle').textContent}. ${$('#hfSub').textContent}. Opens Nutrition.`);
   renderHomeWeigh();
 }
@@ -6353,12 +6438,13 @@ if (joined()) {
   document.addEventListener('pointerdown', () => { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {} getVideoLandmarker().catch(() => {}); }, { once: true });
 }
 // Home-screen shortcut or a shared link: ?calm=now opens Sukoon.
-if (new URLSearchParams(location.search).has('calm') || location.hash === '#calm') { $('#welcome').hidden = true; tab('calm'); startCalmNow(); }
+// 17 Dec 2026: both shortcuts are quick starts (the shared record in js/usage.js quickStart); opening one is not a session.
+if (new URLSearchParams(location.search).has('calm') || location.hash === '#calm') { $('#welcome').hidden = true; tab('calm'); startCalmNow(); try { usageQuickStart(S, 'quiet'); persist(); } catch {} }
 // A notification tap: ?tab=food opens Food (check-in day, or a plan the app updated); the reminders in js/localnotify.js
 // open their own screen the same way.
 else if (['food', 'train', 'today', 'progress', 'calm', 'brain', 'mind', 'health', 'longevity', 'combine', 'cycle', 'rehab'].includes(new URLSearchParams(location.search).get('tab')) && joined()) { $('#welcome').hidden = true; tab(new URLSearchParams(location.search).get('tab')); }
 // "Log a meal" shortcut and photos shared from the gallery/WhatsApp open Food (js/food.js reads the shared photo).
-if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')) && joined()) { $('#welcome').hidden = true; tab('food'); }
+if (['snap', 'shared'].includes(new URLSearchParams(location.search).get('food')) && joined()) { $('#welcome').hidden = true; tab('food'); try { usageQuickStart(S, 'meal'); persist(); } catch {} }
 // From a calendar reminder or the app-icon shortcut: ?start=today opens straight into today's workout.
 if (new URLSearchParams(location.search).get('start') === 'today' && joined()) { $('#welcome').hidden = true; tab('today'); if (activeProgram()) setTimeout(startFlow, 500); }
 // First run (js/journey.js): name, main focus, goal (physical health only), about you, height and weight, daily
@@ -6377,7 +6463,7 @@ let obRoute = null; // 'cycle' when she chose to track her periods (js/onboardin
 const OB_DRAFT_KEY = 'shred_signup_draft';
 const obOwner = () => { try { return cloud?.uid || cycleLocalUserId(); } catch { return null; } };
 let obDraft = null;
-function saveObDraft() { try { if (obDraft) localStorage.setItem(OB_DRAFT_KEY, JSON.stringify(obDraft)); } catch { /* storage blocked: the draft lives for this session */ } }
+function saveObDraft() { try { if (obDraft) { localStorage.setItem(OB_DRAFT_KEY, JSON.stringify(obDraft)); if (milestone(S, 'draft_saved')) persist(); } } catch { /* storage blocked: the draft lives for this session */ } }
 function loadObDraft() { try { return SD.loadDraft(localStorage.getItem(OB_DRAFT_KEY), obOwner()); } catch { return null; } }
 const draftSet = (sec, k, v) => { if (!obDraft) obDraft = SD.blankDraft(obOwner()); obDraft = SD.setAnswer(obDraft, sec, k, v); saveObDraft(); };
 let obAth = null; // the sport, role, level and season being chosen: becomes S.athlete only on Use my plan
@@ -6413,12 +6499,13 @@ function drawObAreas() { $('#obAreas').innerHTML = SD.ROUTES.map(r => `<button t
 function drawObAreasOld() { $('#obAreas').innerHTML = [...journey.AREAS.filter(a => a.id !== 'mental'), ...journey.AREAS.filter(a => a.id === 'mental')].map(a => `<button type="button" data-area="${a.id}" data-focus="${a.focus}"><b>${esc(a.label)}</b><span>${esc(a.sub)}</span></button>${a.id === 'performance' ? OB_HYBRID : ''}`).join(''); }
 const toAbout = () => { renderAbout(); if ($('#aboutName') && S.profile.name) $('#aboutName').value = S.profile.name; obStep('obAbout'); };
 const toRoute = () => { drawObAreas(); obStep('obRoute'); };
-$('#obMake').onclick = () => { obDraft ||= loadObDraft() || SD.blankDraft(obOwner()); saveObDraft(); toAbout(); };
+$('#obMake').onclick = () => { try { milestone(S, 'signup'); } catch {} obDraft ||= loadObDraft() || SD.blankDraft(obOwner()); saveObDraft(); toAbout(); }; // sign-up begun (17 Dec 2026)
 // Sign in: the existing email code in Me › Your coach. Nothing is set up or invented for them meanwhile.
 $('#obSignIn').onclick = () => { $('#welcome').hidden = true; bindPlan(); renderToday(); tab('progress'); setTimeout(() => { const c = $('#coachLink'); if (c) { c.hidden = false; c.open = true; c.scrollIntoView?.({ block: 'center' }); } }, 300); };
 $('#obExplore').onclick = () => { $('#qkStart').hidden = false; $('#obStart').hidden = true; $('#qkStart').scrollIntoView?.({ block: 'start' }); };
 $('#obRoute').onclick = e => {
   const b = e.target.closest('[data-area]'); if (!b) return;
+  try { milestone(S, 'route_selected'); } catch {}
   obDraft = SD.chooseRoute(obDraft || SD.blankDraft(obOwner()), b.dataset.route || (b.dataset.area === 'hybrid' ? 'hybrid' : b.dataset.area === 'performance' ? 'sport' : b.dataset.area === 'mental' ? 'wellbeing' : b.dataset.area)); saveObDraft();
   obAth = obDraft.route === 'sport' ? obAth : null; obHyb = obDraft.route === 'hybrid' ? obHyb : null; // a new route clears the old route's choices
   obHybrid = b.dataset.area === 'hybrid'; obArea = obHybrid ? 'physical' : b.dataset.area;
@@ -6743,11 +6830,12 @@ function toPlan() {
   if (p) {
     const nd = freq.canAdapt(p) && S.profile.daysWanted ? freq.clampDays(S.profile.daysWanted) : freq.defaultDaysFor(p);
     const want = freq.canAdapt(p) ? nd : p.days, keep = obPreview?.id === id && obPreview.days?.length === want ? obPreview.days : (S.plan.days.length === want ? S.plan.days.slice() : defaultDays(want));
-    obPreview = { id, nd, adapt: freq.canAdapt(p), days: keep, rev: obDraft?.rev ?? 0, pick: picked };
+    obPreview = { id, nd, adapt: freq.canAdapt(p), days: keep, rev: obDraft?.rev ?? 0, route: obDraft?.route ?? null, pick: picked };
     drawObDays(); drawObKnow(p);
     $('#obDaysNote').textContent = 'Tap to change your days.';
-  } else obPreview = { id: null, hybrid: obHybrid ? { ...(obHyb ||= obHybDefault()) } : null, days: [], rev: obDraft?.rev ?? 0 };
+  } else obPreview = { id: null, hybrid: obHybrid ? { ...(obHyb ||= obHybDefault()) } : null, days: [], rev: obDraft?.rev ?? 0, route: obDraft?.route ?? null };
   $('#obDays').hidden = $('#obDaysNote').hidden = !p; if (!p) $('#obKnowWrap').hidden = true;
+  try { milestone(S, 'preview_shown'); } catch {}
   persist(); drawObPlan(p); drawObWeek(p); drawObCompare(); obStep(3);
 }
 let obPreview = null, obRec = null;
@@ -6849,9 +6937,12 @@ function drawObDays() { const sel = obPreview?.days || S.plan.days; $('#obDays')
 // Changing days on the review edits the preview, and the week list follows it at once (no stale preview).
 $('#obDays').onclick = e => { const b = e.target.closest('[data-day]'); if (!b || !obPreview) return; const L = obPreview.days, d = +b.dataset.day, i = L.indexOf(d); i >= 0 ? L.splice(i, 1) : L.push(d); drawObDays(); drawObWeek(obPreview.id && programById(obPreview.id)); };
 // Applies the accepted preview to the live state, once (SD.commit says whether this acceptance is new).
+// 17 Dec 2026 (owner's brief §1C): an existing programme is kept. The same programme keeps its start, block and log (only
+// the days follow the review); a route without a programme (wellbeing, rehab) leaves it alone. A quick-start session for
+// today ends here, never during a workout (acceptance is refused then anyway, obLiveWorkout).
 function applyObPreview() {
   const pv = obPreview || {}; S.profile.planAcceptedAt = Date.now();
-  if (S.program?.temp) expireTemp(S, { today: todayKey(), remember: false }); // the full set-up replaces a quick-start session
+  if (S.program?.temp) expireTemp(S, { today: todayKey(), remember: false, live: obLiveWorkout() }); // the full set-up replaces a quick-start session
   if (obArea === 'performance' && obAth) {
     S.athlete = { sport: obAth.sport, role: obAth.role, ...(obAth.level ? { level: obAth.level } : {}), phase: obAth.phase || 'pre', season: { start: Date.now(), matchDays: [] } };
     S.combine = { ...(S.combine || {}), sport: obAth.sport, role: obAth.role };
@@ -6861,40 +6952,30 @@ function applyObPreview() {
     S.hybrid = obHybCfg(h); // exactly what the preview showed: same solver, same preferences
     S.trainPick = { kind: 'hybrid', at: Date.now() };
   } else if (pv.id) {
-    const p = programById(pv.id);
-    S.program = { id: pv.id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(pv.adapt ? { days: pv.nd } : {}) };
+    const p = programById(pv.id), same = !!S.program && !S.program.temp && S.program.id === pv.id;
+    S.program = same ? { ...S.program, ...(pv.adapt ? { days: pv.nd } : {}) } : { id: pv.id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(pv.adapt ? { days: pv.nd } : {}) };
     S.plan.days = pv.days.slice(); S.profile.weeklyGoal = S.profile.trainDays = S.plan.days.length;
     if (p && S.trainPick?.kind === 'hybrid') delete S.trainPick;
   }
 }
-$('#obDone').onclick = () => {
-  // Commit once (js/signup-draft.js): a double tap, restart or retried save keeps one plan; a live workout is never replaced.
-  // Validate every field (the optional email too) BEFORE anything is committed (UX & retention brief, onboarding,
-  // 17 Dec 2026). Before, the plan was applied and marked accepted first, and only then was a mistyped email caught.
-  const em = $('#welcomeEmail').value.trim();
-  if (!journey.emailOk(em)) { if ($('#obExtras')) $('#obExtras').open = true; $('#welcomeErr').hidden = false; $('#welcomeErr').textContent = 'That email doesn\'t look right. Check it, or leave it empty for now.'; return; }
-  $('#welcomeErr').hidden = true;
-  obDraft ||= SD.blankDraft(obOwner());
-  const live = !!(S.live || S.session?.live || S.workout?.live);
-  const res = SD.commit(obDraft, { rev: obPreview?.rev ?? obDraft.rev, programId: obPreview?.id || (obPreview?.hybrid ? 'hybrid' : null) }, { owner: obDraft.owner, liveWorkout: live });
-  if (!res.ok && res.reason === 'stale') { toPlan(); toast('Your answers changed, so the plan was rebuilt. Check it again.'); return; }
-  if (!res.ok && res.reason === 'live-workout') { toast('Finish or end the workout in progress first. Your plan is saved for later.'); return; }
-  if (res.ok && !res.already) { applyObPreview(); try { milestone(S, 'signup'); milestone(S, 'onboarding_done'); } catch {} }
-  if (res.ok) { obDraft = res.draft; saveObDraft(); }
-  S.profile.startedAt ||= Date.now(); // the day they joined, whichever questions they skipped (first-day guide, learning and the lifelong record start from it)
-  if (em) { S.profile.email = em.toLowerCase(); persist(); } // kept on this phone; used to sign in once accounts are on
-  finishWelcome();
-};
-$('#obSkip').onclick = () => finishWelcome();
-// Decide later: Home opens with no plan invented; the draft waits and Home offers to finish it.
-$('#obLater').onclick = () => { if (obDraft) { obDraft = { ...obDraft, screen: 'ob3', deferred: Date.now() }; saveObDraft(); } S.profile.planDeferred = Date.now(); finishWelcome(); };
-$('#obEdit').onclick = () => { const prev = obHist.pop(); if (prev) obStep(prev, true); };
-function finishWelcome() {
+// A workout in progress (17 Dec 2026): the camera coach, a class or routine playing, or today's work log with sets logged
+// and not finished (wlOpen). The old S.live / S.session / S.workout fields were never written, so that check never fired.
+function obLiveWorkout() { try { return !!(live || cls || wlOpen() || S.live || S.session?.live || S.workout?.live); } catch { return false; } }
+// What acceptance may change, kept so a failed save can put it all back (nothing half-applied, nothing claimed).
+const OB_SNAP_KEYS = ['program', 'plan', 'profile', 'athlete', 'combine', 'hybrid', 'trainPick', 'measure', 'prog'];
+const obSnap = () => JSON.stringify(Object.fromEntries(OB_SNAP_KEYS.filter(k => S[k] !== undefined).map(k => [k, S[k]])));
+function obRestore(snap) { const o = JSON.parse(snap); for (const k of OB_SNAP_KEYS) { if (k in o) S[k] = o[k]; else delete S[k]; } }
+const obErr = t => { const e = $('#welcomeErr'); e.hidden = !t; e.textContent = t || ''; };
+const OB_SAVE_FAILED = 'Your plan could not be saved on this phone: storage is full or blocked. Nothing was changed. Try again.';
+// Finishing sign-up, state side. accepted: the reviewed plan was accepted; false: "Decide later" (no plan, no full set-up).
+function obFinishState({ accepted }) {
   const nm = $('#welcomeName').value.trim(); if (nm && !S.profile.name) { S.profile.name = nm; $('#pName').value = nm; }
-  S.profile.signedUp = true; S.profile.startedAt ||= Date.now(); if (S.profile.quickStart) S.profile.fullSetup = Date.now(); persist(); meInitial(); // signedUp, not the name, says sign-up is finished
-  saveObKnow();
-  if (S.program && S.plan?.days.length) setDays(freq.clampDays(S.plan.days.length), 'plan');
-  if (S.program || S.hybrid) delete S.profile.planDeferred;
+  S.profile.signedUp = true; S.profile.startedAt ||= Date.now(); // signedUp, not the name, says sign-up is finished (on this phone; not a paid account)
+  if (accepted) { if (S.profile.quickStart) S.profile.fullSetup = Date.now(); delete S.profile.planDeferred; }
+}
+function obFinishUi({ accepted }) {
+  meInitial();
+  if (accepted) { saveObKnow(); if (S.program && S.plan?.days.length) setDays(freq.clampDays(S.plan.days.length), 'plan'); }
   $('#welcome').hidden = true; bindPlan(); renderPrograms(); renderToday(); tab(obRoute === 'cycle' ? 'cycle' : 'today');
   if (obCycleNext === 'explore') setTimeout(exploreCycle, 400); // she asked to look: the Cycle screen asks for consent first and saves nothing before it
   else if (obCycleNext === 'sleep') setTimeout(() => tab('brain'), 400);
@@ -6903,20 +6984,90 @@ function finishWelcome() {
   else if (S.profile.postureNext && obRoute !== 'cycle') setTimeout(() => tab('scan'), 600);
   say(`${greeting(S.profile.name)} ${nudgeLine()}`, { id: 'greet', priority: 'high' });
 }
+// Use my plan (owner's brief §1C, 17 Dec 2026). Sign-up finishes only when this commit succeeds and is saved; every refusal
+// says why and stays here. Before: a refused commit (another owner, an incomplete route) fell through to Home anyway.
+let obAccepting = false;
+$('#obDone').onclick = () => {
+  if (obAccepting || $('#welcome').hidden) return; // a second tap once the plan is accepted does nothing
+  // Validate every field (the optional email too) BEFORE anything is committed (UX & retention brief, onboarding).
+  const em = $('#welcomeEmail').value.trim();
+  if (!journey.emailOk(em)) { if ($('#obExtras')) $('#obExtras').open = true; obErr('That email doesn\'t look right. Check it, or leave it empty for now.'); return; }
+  obErr('');
+  obAccepting = true;
+  try { obAccept(em); } finally { obAccepting = false; }
+};
+function obAccept(em) {
+  const owner = obOwner();
+  obDraft ||= SD.blankDraft(owner);
+  // Re-read the stored draft: another tab on this phone may have changed the same draft since this preview was built.
+  const stored = loadObDraft();
+  if (stored && stored.owner === obDraft.owner && stored.rev !== obDraft.rev && (stored.updatedAt || 0) > (obDraft.updatedAt || 0)) adoptDraft(stored);
+  const res = SD.commit(obDraft, { rev: obPreview?.rev, route: obPreview?.route, programId: obPreview?.id || (obPreview?.hybrid ? 'hybrid' : null) }, { owner, liveWorkout: obLiveWorkout() });
+  if (!res.ok) return obRefused(res);
+  const snap = obSnap();
+  if (!res.already) { applyObPreview(); try { milestone(S, 'signup'); milestone(S, 'onboarding_done'); milestone(S, 'plan_accepted'); } catch {} }
+  obFinishState({ accepted: true });
+  if (em) S.profile.email = em.toLowerCase(); // kept on this phone only; nothing is sent anywhere
+  if (!persist()) { obRestore(snap); obErr(OB_SAVE_FAILED); return; } // the plan and its milestones are saved together, or not at all
+  obDraft = res.draft; saveObDraft();
+  obFinishUi({ accepted: true });
+}
+function obRefused(res) {
+  if (res.reason === 'owner') {
+    // The draft was started on another account on this phone: none of its answers are used here.
+    obDraft = null; obPreview = null; obHist.length = 0; obAth = obHyb = null; obArea = obGoalKey = null; obHybrid = false;
+    $('#welcomeEmail').value = ''; $('#obResume').hidden = true; obStep('ob2', true);
+    toast('This set-up was started on another account on this phone, so it was not used. Start again for this account.');
+    return;
+  }
+  const missing = SD.firstMissingScreen(obDraft);
+  if (res.reason === 'incomplete' || (res.reason === 'stale' && missing)) { (OB_DRAW[missing] || toRoute)(); toast('This plan needs one more answer. Choose it here, then carry on.'); return; }
+  if (res.reason === 'stale') { toPlan(); obErr('Your answers changed, so the plan was rebuilt. Check it, then tap Use my plan again.'); return; }
+  if (res.reason === 'live-workout') { obErr('A workout is in progress. Finish or end it first, then tap Use my plan. Your answers are kept.'); return; }
+  obErr('Your plan could not be set up just now. Try again.');
+}
+// "Skip the email" clears the optional email only (17 Dec 2026). Before, it finished sign-up at once: no plan accepted
+// and the reviewed preview thrown away. The preview stays and the next step is Use my plan.
+$('#obSkip').onclick = () => { $('#welcomeEmail').value = ''; obErr(''); $('#obDone').focus(); };
+// Decide later: Home opens with no plan invented; the draft waits and Home offers to finish it (#obFinishSetup).
+// Nothing from the preview is applied, the quick-start card stays and no lift numbers are saved (17 Dec 2026).
+$('#obLater').onclick = () => {
+  if ($('#welcome').hidden) return;
+  const snap = obSnap();
+  obFinishState({ accepted: false }); S.profile.planDeferred = Date.now();
+  try { milestone(S, 'signup'); milestone(S, 'deferred'); } catch {}
+  if (!persist()) { obRestore(snap); obErr('Could not save on this phone: storage is full or blocked. Try again.'); return; }
+  if (obDraft) { obDraft = { ...SD.defer(obDraft), screen: 'ob3' }; saveObDraft(); }
+  obFinishUi({ accepted: false });
+};
+$('#obEdit').onclick = () => { const prev = obHist.pop(); if (prev) obStep(prev, true); };
 if (!joined()) drawObAreas();
 // Resume a sign-up draft after a restart (same account only; js/signup-draft.js loadDraft checks the owner).
 const OB_DRAW = { obAbout: () => toAbout(), obBody: () => toBody(), obRoute: () => toRoute(), obLife: () => toLife(), obGoal: () => { drawObGoals(); obStep('obGoal'); }, obSport: () => { drawObSports(); obStep('obSport'); }, obInjury: () => { drawObInjuries(); obStep('obInjury'); }, obHybridQ: () => toHybridQ(), obWell: () => { drawObWell(); obStep('obWell'); }, obTrain: () => toTrain(), obFood: () => toFood(), obMind: () => toMind(), obBloods: () => obStep('obBloods'), ob3: () => toPlan() };
-function resumeObDraft(d) {
+// Takes a stored draft as the one in use: the route's working choices are rebuilt from its answers.
+function adoptDraft(d) {
   obDraft = d; const r = d.route, P = k => SD.answer(d, 'plan', k);
   obHybrid = r === 'hybrid'; obArea = r ? SD.route(r).area : null; obGoalKey = obHybrid ? 'hybrid' : P('goal') || null;
-  if (r === 'sport' && P('sport')) obAth = { sport: P('sport'), role: P('role'), level: P('level'), phase: P('season') };
+  obAth = r === 'sport' && P('sport') ? { sport: P('sport'), role: P('role'), level: P('level'), phase: P('season') } : null;
   if (r === 'hybrid' && P('split')) { const [g, rr] = String(P('split')).split(':').map(Number); obHyb = { ...obHybDefault(), active: P('activeDays') || g + rr, gym: g, run: rr, runDows: P('runDays') || [], doubles: !!P('doubles') }; }
-  (OB_DRAW[d.screen === 'obRole' ? 'obSport' : d.screen] || toAbout)();
+  else if (r !== 'hybrid') obHyb = null;
+  if (r) { S.profile.area = SD.route(r).area; S.profile.focus = SD.route(r).focus; if (obGoalKey) S.profile.goal = obGoalKey; }
 }
+function resumeObDraft(d) { adoptDraft(d); (OB_DRAW[d.screen === 'obRole' ? 'obSport' : d.screen] || toAbout)(); }
 {
   const d0 = !joined() || S.profile.planDeferred ? loadObDraft() : null;
   if (d0 && d0.screen && !d0.accepted) { $('#obResume').hidden = false; $('#obResume').onclick = () => resumeObDraft(d0); }
 }
+// Decide later, then Home (17 Dec 2026): the waiting plan is one tap away. Before, the only way back was the "Continue"
+// button on the welcome screen, which a member who had chosen Decide later never saw again.
+function renderObFinish() {
+  const b = $('#obFinishSetup'); if (!b) return;
+  const d = S.profile?.planDeferred ? loadObDraft() : null;
+  b.hidden = !(d && d.screen && !d.accepted);
+  b.onclick = () => { const d1 = loadObDraft(); if (!d1 || d1.accepted) { b.hidden = true; return; } $('#welcome').hidden = false; $('#qkStart').hidden = true; resumeObDraft(d1); };
+}
+// The first renderToday runs before this part of the file has loaded (the draft key is not set yet), so draw it again now.
+try { renderObFinish(); } catch (e) { console.warn('finish set-up', e); }
 // Quick start (js/quickstart-ui.js): the first screen's "What would you like help with today?".
 // A quick-start session that was never kept as a plan ends on reopening with Remember off, or the next day.
 try { if (expireTemp(S, { today: todayKey(), remember: S.prefs?.remember === true, live: !!(S.live || S.session?.live || S.workout?.live) })) persist(); } catch (e) { console.warn('temp plan', e); }
@@ -6933,13 +7084,28 @@ QSUI.init({
     const id = homeProgramFor('none', 'muscle') || 'anywhereBurn', p = programById(id); if (!p) return;
     const nd = freq.canAdapt(p) ? 3 : p.days;
     tempStrength(S, { id, nd: freq.canAdapt(p) ? nd : 0, today: todayKey(), days: QS_days(new Date().getDay(), nd) });
-    try { milestone(S, 'quick_start'); } catch {}
+    // quick_start is recorded once for every kind in the shared path (quickStarted below), not here (17 Dec 2026).
   },
+  quickStarted: kind => { try { usageQuickStart(S, kind); } catch {} },
+  // Easy movement carries the person's restrictions (a health hold, a limitation, a sore area) to the activity.
+  restrictions: () => ({ hold: (() => { try { return !!todayAdjust()?.hold; } catch { return false; } })(), limitation: S.profile.limitation?.area || null, pain: (S.profile.pain || []).map(k => personal.PAIN[k]?.label || k) }),
+  sensors: { available: () => { try { return canReadHealth(); } catch { return false; } }, ask: () => askHealth(['steps']) },
+  recordMove: rec => { (S.easyMoves ||= []).push(rec); return persist(); },
   session: () => { const it = dayItems(); if (!it) return null; const m = Math.max(...sessionCap.sessionsOf(it).map(x => warm.dayMinutes(x, warmCount(x), LIB))); return { name: todayName(), minutes: m }; },
   // Read the hold itself, not whichever card Home picked (13 Dec 2026 review: a rehab card hid the hold from quick start).
   hold: () => { try { return !!todayAdjust()?.hold; } catch { return lastStep?.kind === 'hold'; } },
   startWorkout: () => { tab('today'); if (activeProgram()) startFlow(); else tab('train'); },
-  startCalm: () => { tab('calm'); startCalmNow(); },
+  startCalm: minutes => { tab('calm'); startCalmNow({ minutes }); }, // this session's length only; the saved default stays
+  openSetup: () => { $('#welcome').hidden = false; $('#qkStart').hidden = true; $('#ob2').classList.remove('qk-first'); $('#obFocusTitle').textContent = 'What\'s your main focus?'; drawObAreas(); obStep('ob2'); },
+});
+// Entry links and the two starts (js/entry-ui.js, docs/launch/link-contract.md). Owner: the signed-in account, never a
+// device ID, so a shared phone does not credit one person's link to another.
+ENTRY.init({
+  S: () => S, persist: () => persist(), toast: t => toast(t), tab: t => tab(t), joined: () => joined(),
+  hasPlan: () => !!(S.program && !S.program.temp) || !!S.profile?.area, owner: () => (cloud?.signedIn && cloud.uid) || S.ownerUid || null,
+  signedIn: () => !!cloud?.signedIn, billing: () => billingOf(S), hold: () => { try { return !!todayAdjust()?.hold; } catch { return false; } },
+  startCalm: () => { $('#welcome').hidden = true; tab('calm'); startCalmNow(); },
+  closeWelcome: () => { $('#welcome').hidden = true; bindPlan(); renderPrograms(); },
   openSetup: () => { $('#welcome').hidden = false; $('#qkStart').hidden = true; $('#ob2').classList.remove('qk-first'); $('#obFocusTitle').textContent = 'What\'s your main focus?'; drawObAreas(); obStep('ob2'); },
 });
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.

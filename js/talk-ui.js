@@ -8,8 +8,9 @@ import * as M from './membership.js';
 import { askSupport, supportState, SUPPORT_TOAST } from './dash.js';
 import { supportLine } from './helpnow.js';
 import { downloadJSON } from './diagnostics.js';
+import { PHYSICAL_GOALS } from './journey.js';
 
-let X = null, mode = 'listen', last = null, lastText = '', editing = null, goalOpen = null, goalReply = null;
+let X = null, mode = 'listen', last = null, lastText = '', editing = null, goalOpen = null, goalReply = null, goalPick = null, goalSummary = null;
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -102,11 +103,28 @@ function recHTML(r, now) {
       <button type="button" class="linkbtn small" data-memforget="${esc(r.id)}">Forget</button>
     </div></div>`;
 }
+// Goal reached (owner's brief §4, 17 Dec 2026): each choice shows what it will do first (a preview), and changes
+// nothing until the client confirms. "Finish" leaves a private plan summary to keep. Membership is never touched.
+const goalCtx = S => {
+  const g = R.list(S, Date.now()).find(r => r.type === 'goal' && r.id === (goalOpen || S.goalNext?.goalId)) || null, cur = S.profile?.goal;
+  return { synced: !!(S.cloud?.session && S.cloud?.coach), goalText: g?.wording || '', goalOptions: PHYSICAL_GOALS.filter(x => x.goal !== cur).map(x => ({ id: x.goal, label: x.label, sub: x.sub })) };
+};
 function goalHTML() {
   if (!goalOpen && !goalReply) return '';
-  return `<div class="card stack" id="goalReached">${goalReply ? `<p style="margin:0" id="goalReply">${esc(goalReply)}</p>` : `<h3 class="display" style="margin:0">${esc(M.GOAL_REACHED.title)}</h3>
+  const S = X.S;
+  if (goalReply) return `<div class="card stack" id="goalReached"><p style="margin:0" id="goalReply">${esc(goalReply)}</p>${goalSummary ? `<pre class="small" id="goalSummary" style="white-space:pre-wrap;margin:0;font:inherit">${esc(goalSummary)}</pre>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="ghost sm" id="goalSummarySave">Download my plan</button></div>` : ''}</div>`;
+  if (goalPick) {
+    const v = M.goalPreview(S, goalPick, Date.now(), goalCtx(S));
+    return `<div class="card stack" id="goalReached" data-preview="${esc(goalPick)}"><span class="eyebrow">Before anything changes</span><h3 class="display" style="margin:0">${esc(v.title)}</h3>
+      ${v.lines.map(l => `<p class="small" style="margin:0">${esc(l)}</p>`).join('')}
+      ${goalPick === 'new' && v.goalOptions.length ? `<ul class="small" id="goalOptions" style="margin:0;padding-left:18px">${v.goalOptions.map(o => `<li><b>${esc(o.label)}</b>: ${esc(o.sub)}</li>`).join('')}</ul>` : ''}
+      ${v.summary ? `<pre class="small" id="goalSummaryPreview" style="white-space:pre-wrap;margin:0;font:inherit">${esc(v.summary.text)}</pre>` : ''}
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta sm" data-goalok="${esc(goalPick)}">${esc(v.confirm)}</button><button type="button" class="ghost sm" data-goalback>Back</button></div></div>`;
+  }
+  return `<div class="card stack" id="goalReached"><h3 class="display" style="margin:0">${esc(M.GOAL_REACHED.title)}</h3>
     <div class="stack">${M.GOAL_REACHED.options.map(o => `<button type="button" class="ghost" data-goalnext="${o.id}">${esc(o.label)}</button>`).join('')}</div>
-    <p class="muted small" style="margin:0">${esc(M.GOAL_REACHED.note)}</p>`}</div>`;
+    <p class="muted small" style="margin:0">${esc(M.GOAL_REACHED.note)}</p></div>`;
 }
 export function renderRemember() {
   const root = $('#rememberRoot'); if (!root || !X) return;
@@ -141,13 +159,16 @@ export function renderMembership() {
       <p class="muted small" style="margin:0">${esc(M.CHECKIN_NOTE)}</p></div>
     <div class="stack" id="memberChange"><span class="eyebrow">Change my membership</span>
       <p class="small" style="margin:0">${esc(M.changeText(S))}</p>
-      <button type="button" class="ghost sm" id="memberAsk">Ask QK about my membership</button></div>`;
+      <button type="button" class="ghost sm" id="memberAsk">Ask QK about my membership</button></div>
+    <div class="stack" id="memberRoutes"><span class="eyebrow">Always here</span>
+      <p class="small" style="margin:0">Help, pausing, cancelling and your data never need a sales call.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="ghost sm" data-memroute="help">Get help now</button><button type="button" class="ghost sm" data-memroute="pause">Pause or cancel</button><button type="button" class="ghost sm" data-memroute="export">Export my data</button></div></div>`;
 }
 
 export function initTalk(x) {
   X = x;
   document.addEventListener('click', e => {
-    const t = e.target.closest?.('[data-tmode],#talkSend,[data-toffer],[data-tkeep],[data-presolve],[data-memedit],[data-memsave],[data-memcancel],[data-memscope],[data-memexpire],[data-memforget],[data-memwrong],[data-memgoal],[data-goalnext],[data-memadd],#memExport,[data-checkin],#memberAsk,#toMembership');
+    const t = e.target.closest?.('[data-tmode],#talkSend,[data-toffer],[data-tkeep],[data-presolve],[data-memedit],[data-memsave],[data-memcancel],[data-memscope],[data-memexpire],[data-memforget],[data-memwrong],[data-memgoal],[data-goalnext],[data-goalok],[data-goalback],#goalSummarySave,[data-memadd],#memExport,[data-checkin],#memberAsk,#toMembership,[data-memroute]');
     if (!t) return;
     const S = X.S, now = Date.now(), rid = t.closest('[data-rec]')?.dataset.rec;
     if (t.dataset.tmode) { mode = t.dataset.tmode; last = null; return renderTalk(); }
@@ -163,8 +184,14 @@ export function initTalk(x) {
     if (t.dataset.memexpire) { R.expire(S, t.dataset.memexpire, now); X.persist(); X.toast?.('QK has stopped using that.'); return renderRemember(); }
     if (t.dataset.memforget) { if (!confirm('Forget this? It is deleted from this phone, with anything worked out from it.')) return; R.forget(S, t.dataset.memforget); X.persist(); X.toast?.('Forgotten.'); return renderRemember(); }
     if (t.dataset.memwrong) { R.forget(S, t.dataset.memwrong, { wrong: true }); X.persist(); X.toast?.('Thanks. QK won\'t suggest that again.'); return renderRemember(); }
-    if (t.dataset.memgoal) { R.goalReached(S, t.dataset.memgoal, now); goalOpen = t.dataset.memgoal; goalReply = null; X.persist(); return renderRemember(); }
-    if (t.dataset.goalnext) { const r = M.afterGoal(S, t.dataset.goalnext, now); goalReply = r?.reply || null; goalOpen = null; X.persist(); renderRemember(); return renderMembership(); }
+    if (t.dataset.memgoal) { R.goalReached(S, t.dataset.memgoal, now); goalOpen = t.dataset.memgoal; goalReply = null; goalPick = null; goalSummary = null; X.persist(); return renderRemember(); }
+    if (t.dataset.goalnext) { goalPick = t.dataset.goalnext; return renderRemember(); } // preview first, nothing changes yet
+    if (t.dataset.goalback != null) { goalPick = null; return renderRemember(); }
+    if (t.dataset.goalok) {
+      const r = M.afterGoal(S, t.dataset.goalok, now, { goalText: goalCtx(S).goalText }); goalReply = r?.reply || null; goalSummary = t.dataset.goalok === 'finish' ? S.goalNext?.summary || null : null;
+      goalOpen = null; goalPick = null; X.persist(); renderRemember(); return renderMembership();
+    }
+    if (t.id === 'goalSummarySave') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([S.goalNext?.summary || ''], { type: 'text/plain' })); a.download = `my-plan-${new Date(now).toISOString().slice(0, 10)}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e3); return; }
     if (t.dataset.memadd) {
       const until = $('#memUntil')?.value ? new Date($('#memUntil').value + 'T23:59:59').getTime() : 0;
       const r = R.add(S, { type: $('#memType')?.value, wording: $('#memText')?.value, scope: t.dataset.memadd, until: until > now ? until : 0, via: 'settings', use: 'So QK can coach you the way you asked' }, now);
@@ -173,6 +200,12 @@ export function initTalk(x) {
     }
     if (t.id === 'memExport') return downloadJSON(`qk-remembers-${new Date(now).toISOString().slice(0, 10)}.json`, R.exportData(S, now));
     if (t.dataset.checkin) { M.setCheckIn(S, t.dataset.checkin, now); X.persist(); X.toast?.(`Check-ins: ${M.CHECKIN.find(c => c.id === t.dataset.checkin).label.toLowerCase()}. Your membership is unchanged.`); return renderMembership(); }
+    if (t.dataset.memroute) {
+      const r = t.dataset.memroute;
+      if (r === 'help') { X.go?.('today'); const h = $('#qkHelp'); if (h) { h.open = true; setTimeout(() => h.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); } return; }
+      if (r === 'export') { const b = $('#backupBtn'); if (b) { b.scrollIntoView({ behavior: 'smooth', block: 'center' }); b.focus(); } return; }
+      $('#chatFab')?.click(); setTimeout(() => { const a = $('#chatText'); if (a && !a.value) { a.value = 'I would like to pause or cancel my membership. What is the status?'; a.focus(); } }, 400); return; // the client sends it, not the app
+    }
     if (t.id === 'memberAsk') { $('#chatFab')?.click(); setTimeout(() => { const a = $('#chatText'); if (a && !a.value) { a.value = 'I have a question about my membership.'; a.focus(); } }, 400); }
   });
   document.addEventListener('change', e => {
