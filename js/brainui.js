@@ -4,6 +4,7 @@
 import * as B from './brain.js';
 import * as M from './mind.js';
 import * as RF from './reflect.js';
+import { distressed } from './mood.js';
 import * as RP from './readplay.js';
 import { band } from './scores.js';
 import { isCrisis, isDistress } from './muhammad-safety.js';
@@ -74,8 +75,10 @@ function openOverlay(title, html) {
   // A back button like every other test screen (QK, 2026-12-09: "the reaction test has no back button"),
   // named after the screen it returns to.
   const under = document.querySelector('.screen.on')?.id, to = under === 'brain' ? 'Mind' : /^(quran|reader)/.test(under || '') ? 'Quran' : 'Back';
-  ov().innerHTML = `<div class="live-inner scroll"><button type="button" class="back" id="bpClose">‹ ${to}</button><div class="live-top"><div><span class="eyebrow">${esc(title)}</span><div class="set num" id="bpClock"></div></div></div><div class="stack bp-body" id="bpBody">${html}</div></div>`;
+  ov().innerHTML = `<div class="live-inner scroll"><button type="button" class="back" id="bpClose">‹ ${to}</button><div class="live-top"><div><span class="eyebrow">${esc(title)}</span><div class="set num" id="bpClock"></div></div><button type="button" class="linkbtn support-top" id="bpHelp">Help now</button></div><div class="stack bp-body" id="bpBody">${html}</div></div>`;
   $('#bpClose').onclick = closeOverlay;
+  // Help now from every full-screen Mind tool (ux audit 18 Dec 2026): close the tool (stops its timers and audio), then Help.
+  $('#bpHelp').onclick = () => { closeOverlay(); ctx.go?.('help'); };
 }
 let overlayCleanup = null;
 function closeOverlay() { overlayCleanup?.(); overlayCleanup = null; stopAudio(); ov().hidden = true; ov().innerHTML = ''; renderBrain(); if ($('#quran')?.classList.contains('on')) renderQuran(); }
@@ -135,7 +138,7 @@ export async function renderBrain() {
     <details class="card fold" id="mindFold"><summary><b>Mind tools</b> <span class="muted small">worry time, grounding, journal</span></summary><div id="mindTools" class="stack" style="margin-top:10px">
       <button type="button" class="tile" data-brain="worry"><span class="tile-ic">${LAB_IC.worry}</span><span><b>Worry time</b><span id="worryLine">${esc(worryLine(now))}</span></span></button>
       <button type="button" class="tile" data-brain="ground"><span class="tile-ic">${LAB_IC.ground}</span><span><b>1-minute grounding</b><span>5-4-3-2-1: a simple attention reset, one sense at a time.</span></span></button>
-      <button type="button" class="tile" data-brain="gratitude"><span class="tile-ic">🙏</span><span><b>Three good things</b><span id="gratLine">${esc(RF.summary(ctx.S.reflect, now).gratitude)}</span></span></button>
+      <button type="button" class="tile" data-brain="gratitude"><span class="tile-ic">🙏</span><span><b>Three good things</b><span id="gratLine">${esc(distressed(ctx.S, now) ? (RF.gratitudeToday(ctx.S.reflect, now) ? 'Done today' : 'Three good things from today. Two minutes.') : RF.summary(ctx.S.reflect, now).gratitude)}</span></span></button>
       <button type="button" class="tile" data-brain="journal"><span class="tile-ic">📓</span><span><b>Journal</b><span>${esc(RF.summary(ctx.S.reflect, now).journal)}</span></span></button>
       <button type="button" class="tile" data-brain="imagery"><span class="tile-ic">🎯</span><span><b>Visualise</b><span>${esc(RF.summary(ctx.S.reflect, now).imagery)}</span></span></button></div></details>`;
   // Brain Optimisation order (launch brief §06, 15 Dec 2026): today's one practice → programme progress and the
@@ -1135,7 +1138,9 @@ export function openGratitude() {
   $('#gtSave').onclick = () => {
     try { setRF(RF.addGratitude(getRF(), [0, 1, 2].map(i => $('#gt' + i).value))); } catch (e) { $('#gtErr').textContent = e.message; $('#gtErr').hidden = false; return; }
     const st = RF.gratitudeStreak(getRF());
-    $('#gtBox').innerHTML = `<h2 class="display h2" style="margin:0">Saved</h2><p style="margin:0">${st > 1 ? `${st} days in a row.` : 'That is day one.'} Same time tomorrow.</p><button class="cta" type="button" id="gtFin">Done</button>`;
+    // On a hard day no run of days and no "same time tomorrow" (ux audit 18 Dec 2026: no streak pressure when distressed).
+    const line = distressed(ctx.S) ? 'Small things count. Come back to this whenever it helps.' : `${st > 1 ? `${st} days in a row.` : 'That is day one.'} Same time tomorrow.`;
+    $('#gtBox').innerHTML = `<h2 class="display h2" style="margin:0">Saved</h2><p style="margin:0">${line}</p><button class="cta" type="button" id="gtFin">Done</button>`;
     $('#gtFin').onclick = closeOverlay;
   };
 }

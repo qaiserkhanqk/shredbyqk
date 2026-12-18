@@ -29,7 +29,8 @@ function renderForm() {
     <p class="small" style="margin:0"><b>${esc(B.STEM)}</b></p>
     ${f.items.map((q, i) => `<div class="bc-q" data-bcq="${i}"><span class="small">${i + 1}. ${esc(q)}</span><div class="chips-wrap">${B.OPTIONS.map((o, v) => `<button type="button" class="mchip${ans[i] === v ? ' on' : ''}" aria-pressed="${ans[i] === v}" data-bcans="${i}" data-v="${v}">${esc(o)}</button>`).join('')}</div></div>`).join('')}
     <button type="button" class="cta" data-bcsave ${ans.filter(v => v != null).length === f.items.length ? '' : 'disabled'}>See my result</button>
-    <p class="muted small" style="margin:0">Questions © Pfizer, free to use (PHQ and GAD-7 screeners). Not a medical opinion.</p>`;
+    <p class="muted small" style="margin:0">Questions © Pfizer, free to use (PHQ and GAD-7 screeners). Not a medical opinion.</p>
+    <p class="muted small" style="margin:0">Struggling right now? <button type="button" class="linkbtn support-top" data-go="help">Help now</button></p>`;
 }
 function support() {
   $('#bcSupport').hidden = false;
