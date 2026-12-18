@@ -3,6 +3,7 @@
 // check in the last fortnight came out moderate or higher. Mind screens drop "N days in a row / same time tomorrow"
 // lines while it is true.
 import { distressed } from '../js/mood.js';
+import { readFileSync } from 'node:fs';
 let fails = 0, n = 0; const ok = (name, c) => { n++; if (!c) fails++; console.log(`${c ? 'ok  ' : 'FAIL'} ${name}`); };
 const NOW = new Date('2026-12-16T14:00:00+04:00').getTime(), D = 864e5;
 const k = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -15,4 +16,7 @@ ok('low two days ago, good today: today wins', distressed({ moodLog: [{ day: k(N
 ok('moderate mood check 5 days ago: distressed', distressed({ brainCheck: { mood: [{ at: NOW - 5 * D, form: 'phq9', band: 'moderate' }] } }, NOW) === true);
 ok('severe mood check 20 days ago: not counted (older than a fortnight)', distressed({ brainCheck: { mood: [{ at: NOW - 20 * D, form: 'phq9', band: 'severe' }] } }, NOW) === false);
 ok('mild mood check: not distressed', distressed({ brainCheck: { mood: [{ at: NOW - D, form: 'phq4', band: 'mild' }] } }, NOW) === false);
+// QK's word list on the coach page too (18 Dec 2026): no "accurate" in coach.html headings or text.
+const coach = readFileSync(new URL('../coach.html', import.meta.url), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+ok('coach page never says "accurate"', !/\baccurate\b/i.test(coach));
 console.log(fails ? `\n${fails} of ${n} FAILED` : `\nux-specialist unit: ${n} pass`); process.exit(fails ? 1 : 0);
