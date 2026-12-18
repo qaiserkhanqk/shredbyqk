@@ -114,3 +114,12 @@ photo card shows "What your photo shows" in plain words (bands in `BANDS`, our j
 question in the card; saving only keeps the photo for next month. Real-photo guard: a bright patch bordered mostly by
 hair (`onHairMax`) is light on a hair strand and is not counted as a flake or shine. Still to do: tune `SKIN_CUT` and
 `BANDS` on real scalp photos (none are saved on the phone yet).
+
+### First real photo: framing check (18 December 2026)
+QK's first saved crown photo was taken at arm's length: the measuring box held his hair plus white bedding and a
+T-shirt, and the app reported "29% scalp showing" — all of it cloth. New check (`framing`, `FRAME_CUT`): light areas
+joined to the picture's edge are background unless their CIELAB colour is skin (hue 25–68°, chroma ≥ 10 [J]; on his
+photo skin read 46–50°, warm-lit sheets 75–81°). More than 5% background in the box [J] stops the photo with "hold
+the phone closer", for the crown and parting views; the live camera waits for it too. Flakes and shine read 0 on that
+photo, which matched what the photo showed (no visible flakes), but the crown itself filled only part of the box, so
+no reading from it should be trusted. Next: a close-up crown photo to tune `SKIN_CUT` and `BANDS`.

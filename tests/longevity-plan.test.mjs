@@ -47,6 +47,24 @@ ok('scalpSkin ignores light glinting off hair strands (real-photo guard)', () =>
   for (let k = 0; k < 20; k++) { const x0 = 72 + (k % 5) * 4, y0 = 90 + Math.floor(k / 5) * 30; for (let x = x0; x < x0 + 3; x++) { const i = (y0 * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = 245; } }
   const r = SC.scalpSkin(d, w, h, 'parting', 'darker'); assert.equal(r.flakes, 0); assert.equal(r.shine, 0);
 });
+ok('framing: bedding or a shirt in the box is not read as scalp (QK real photo, 18 Dec 2026)', () => {
+  const pic = (bg, headR) => { const w = 240, h = 320, d = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, inHead = Math.hypot(x - 100, y - 170) < headR, v = inHead ? [38, 30, 26] : bg; d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2]; d[i + 3] = 255; }
+    return d; };
+  const sheets = pic([232, 222, 200], 60); // warm-lit white sheets around a head that does not fill the box
+  assert.equal(SC.framing(sheets, 240, 320).ok, false);
+  assert.equal(SC.estimate(sheets, 240, 320, 'crown', 'darker').why, 'framing');
+  assert.equal(SC.scalpSkin(sheets, 240, 320, 'crown', 'darker').why, 'framing');
+  assert.ok(SC.quality(sheets, 240, 320, null, { view: 'crown' }).issues.some(i => i.id === 'framing'));
+  const r = SC.readout('crown', SC.estimate(sheets, 240, 320, 'crown'), SC.scalpSkin(sheets, 240, 320, 'crown'));
+  assert.equal(r.lines[0].word, 'Retake closer'); assert.ok(/could not be read/.test(r.summary));
+  // a bald crown: scalp skin reaches the picture's edge, and is still read as scalp
+  assert.equal(SC.framing(pic([205, 160, 135], 60), 240, 320).ok, true);
+  // a close-up: hair fills the box
+  assert.equal(SC.framing(pic([232, 222, 200], 200), 240, 320).ok, true);
+  // hairline views never measure, so no framing stop there
+  assert.ok(!SC.quality(sheets, 240, 320, null, { view: 'front' }).issues.some(i => i.id === 'framing'));
+});
 ok('readout: plain words, never a condition; nothing found says so', () => {
   const r = SC.readout('parting', { share: 20, width: 5 }, { flakes: 4, shine: 7, red: 10, why: null }, { itch: true }, { losing: true });
   assert.equal(r.lines.find(l => l.id === 'flakes').word, 'Many specks'); assert.equal(r.lines.find(l => l.id === 'shine').word, 'A lot of shine');

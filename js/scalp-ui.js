@@ -102,7 +102,7 @@ function tick() {
   if (!cam || cam.busy) return; const v = $('#spVideo'); if (!v?.videoWidth) return;
   cam.busy = true;
   try {
-    const c = crop(v, v.videoWidth, v.videoHeight, AW, AH, cam.facing !== 'back'), px = pixels(c), q = SC.quality(px, AW, AH, SC.firstOf(st().scans, view));
+    const c = crop(v, v.videoWidth, v.videoHeight, AW, AH, cam.facing !== 'back'), px = pixels(c), q = SC.quality(px, AW, AH, SC.firstOf(st().scans, view), { view, tone: st().setup.tone || 'darker' });
     const th = SC.thumb(px, AW, AH), move = SC.motion(th, cam.prev), align = SC.alignment(th, cam.last), r = SC.readiness(q, move, align); cam.prev = th;
     const has = id => q.issues.some(i => i.id === id);
     cam.ok = q.ok;
@@ -139,7 +139,7 @@ async function snap(auto = false) {
 // question sits right here so a wrong guess is one tap to fix.
 let ratingsNow = {};
 async function review(canvas, source) {
-  const s = st(), tone = s.setup.tone || 'darker', small = crop(canvas, canvas.width, canvas.height, AW, AH), data = pixels(small), q = SC.quality(data, AW, AH, SC.firstOf(s.scans, view));
+  const s = st(), tone = s.setup.tone || 'darker', small = crop(canvas, canvas.width, canvas.height, AW, AH), data = pixels(small), q = SC.quality(data, AW, AH, SC.firstOf(s.scans, view), { view, tone });
   const est = q.ok ? SC.estimate(data, AW, AH, view, tone) : null;
   const skin = q.ok ? SC.scalpSkin(data, AW, AH, view, tone) : null;
   if (!shot || shot.canvas !== canvas) ratingsNow = {};
