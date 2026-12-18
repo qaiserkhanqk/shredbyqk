@@ -160,7 +160,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { applyShared, menuDecisions, initFood, renderFood, dayFigures, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
+import { addPlanLike, applyShared, menuDecisions, initFood, renderFood, dayFigures, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
@@ -1087,9 +1087,17 @@ async function openAnat(ctx) {
   try {
     const [{ openAnatomy }, AV] = await Promise.all([import('./anatomy-viewer-ui.js'), import('./anatomy-viewer.js')]);
     if (ctx.feature === 'rehab') ctx = { ...ctx, joint: AV.areaJoint(ctx.joint) };
-    openAnatomy(ctx, { S, lib: LIB });
+    openAnatomy(ctx, { S, lib: LIB, onGut: () => openGut(), onPlan: addPlanLike });
   } catch { toast('The anatomy viewer could not open. Check your connection and try again.'); }
 }
+/* Gut guide (18 Dec 2026): plants this week, fermented foods, build a plate; from Longevity's Gut health row. */
+async function openGut() {
+  try {
+    const { openGutGuide } = await import('./gutguide-ui.js');
+    openGutGuide({ S, save: () => persist(), onPlan: addPlanLike, on3d: organ => openAnat({ feature: 'gut', organ }), onClose: () => { if ($('#longevity.on')) import('./longevity-ui.js').then(m => m.renderLongevity()).catch(() => {}); } });
+  } catch { toast('The gut guide could not open. Check your connection and try again.'); }
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-gut="open"]')) openGut(); });
 // "Plan my next walk": one local reminder, only when the person taps it (no new push by default), at the time they
 // usually walk after dinner (median of their recent walks), or 8:30 p.m. [J] without history.
 async function planNextWalk() {

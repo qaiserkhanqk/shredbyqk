@@ -743,6 +743,25 @@ function planFromWords(text, t = N.targets(ctx.S.profile)) {
   F().planAnswers = answers; F().plan = personalPlan(answers, t, nextSeed()); F().planHeard = heard; planDraft = null; ctx.persist();
   return { heard, plan: F().plan };
 }
+/**
+ * Gut guide "Add to my plan" (QK, 18 Dec 2026): one tap puts a food the person chose into the choices their diet plan
+ * picks from, then rebuilds the plan the same way a new dislike does. Nothing is added on its own. Allergies, diet type
+ * and dislikes still win over it. A coach's plan is never rebuilt.
+ * Returns { ok, why: 'added' | 'already' | 'saved' (no plan yet) | 'choices' (allowed, not in today's options) | 'coach' | 'unknown' }.
+ */
+export function addPlanLike(meal, chip) {
+  if (!LIKES[meal]?.includes(chip)) return { ok: false, why: 'unknown' };
+  const a = F().planAnswers || freshAnswers(), likes = { ...DEFAULT_ANSWERS.likes, ...(a.likes || {}) };
+  if (likes[meal].includes(chip)) return { ok: true, why: 'already' };
+  if (F().plan?.byCoach) return { ok: false, why: 'coach' };
+  F().planAnswers = { ...a, likes: { ...likes, [meal]: [...likes[meal], chip] } };
+  const t = N.targets(ctx.S.profile);
+  if (!F().plan || !t) { ctx.persist(); return { ok: true, why: 'saved' }; }
+  F().plan = personalPlan(F().planAnswers, t, F().plan.seed || 0);
+  ctx.persist(); renderFood();
+  const used = F().plan?.meals?.some(m => m.options?.some(o => familyOf(o) === chip || o.items?.some(it => it.id === chip)));
+  return { ok: true, why: used ? 'added' : 'choices' };
+}
 /** For Muhammad: "I don't like daal" → remembered; the plan stops suggesting it. Returns the names added. */
 export function chatDislike(text) {
   const added = [...addRestrictions(text), ...addDislikes(refusedFoods(text))];

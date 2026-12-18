@@ -37,11 +37,12 @@ fs.mkdirSync(OUT, { recursive: true });
   try {
     await p.goto('https://shred.local/'); await p.waitForTimeout(600); await finishSignUp(p); await p.waitForTimeout(500);
 
-    // ---- Switch OFF (shipped state)
+    // ---- Switch OFF. 18 Dec 2026 (QK: "turn it on"): organ views now ship ON, so "off" is passed explicitly; turning
+    // the switch off must still give exactly the viewer from before the organ layer.
     const shipped = await p.evaluate(async () => (await import('/js/organs.js')).ORGAN_FLAGS.organViews);
-    check('organ views ship switched off', shipped === false);
+    check('organ views ship switched on (QK, 18 Dec 2026)', shipped === true);
     fetched.length = 0;
-    await open({ feature: 'gym', muscles: ['Core'], exercise: 'Side plank' });
+    await open({ feature: 'gym', muscles: ['Core'], exercise: 'Side plank' }, { organViews: false });
     await p.waitForTimeout(500); await settle(); await frameTrunk(); await redraw(); await settle();
     check('off: no Organs button', !(await p.$('.av-sheet [data-av=organs]')));
     check('off: no organ note', !(await p.$('.av-organ-note')));

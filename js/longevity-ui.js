@@ -8,6 +8,7 @@ import * as BIO from './biology.js';
 import * as LH from './lghome.js'; // Your next step, What changed, Your health records (15 Dec 2026)
 import { initBloods, renderBloods } from './bloods-ui.js';
 import { initFamily, renderFamily } from './family-ui.js';
+import * as GG from './gutguide.js'; // Gut health row (18 Dec 2026)
 
 let X = null;
 const $ = q => document.querySelector(q);
@@ -70,6 +71,14 @@ const recordHTML = r => `<button type="button" class="card bio-row${r.bio ? ' bi
     <span class="bio-top"><b>${esc(r.label)}</b>${r.look ? '<span class="small bio-look">Worth a look</span>' : ''}</span>
     <span class="muted small">${esc([r.value, r.sub, r.when].filter(Boolean).join(' · ') || 'Open')}</span><span class="chev" aria-hidden="true">›</span></button>`;
 
+/** Gut health row: this week's plants and fermented days, opening the gut guide (js/gutguide-ui.js via app.js). */
+function gutRow(S) {
+  if (!GG.GUIDE_FLAGS.gutGuide) return '';
+  const w = GG.week(S);
+  return `<button type="button" class="card bio-row" id="lgGut" data-gut="open"><span class="bio-top"><b>Gut health</b></span>
+    <span class="muted small">${w.count} of ${w.goal} plants this week · fermented food on ${w.fermentDays.length} day${w.fermentDays.length === 1 ? '' : 's'}</span><span class="chev" aria-hidden="true">›</span></button>`;
+}
+
 export function renderLongevity() {
   const S = X.S;
   // Launch brief §06 (15 Dec 2026): one next step, at most two changes, then the records as labelled rows (js/lghome.js),
@@ -85,7 +94,7 @@ export function renderLongevity() {
       ${ch.items.length ? ch.items.map(x => `<button type="button" class="lg-change" data-go="${x.go}" data-change="${x.id}"><span class="bio-top"><b>${esc(x.title)}: ${esc(x.word.toLowerCase())}</b>${BIO.ARROWS[x.dir] ? `<span class="bio-arrow" aria-hidden="true">${BIO.ARROWS[x.dir][0]}</span>` : ''}</span><span class="small">${esc([x.value, x.unit].filter(Boolean).join(' '))}</span><span class="muted small">${esc(x.period)} · latest ${esc(x.fresh.toLowerCase())} · ${esc(x.source)}</span></button>`).join('')
         : `<p class="muted small" style="margin:0" id="lgChangedMissing">${esc(ch.missing)}</p>`}</div>
     <h3 class="lg-sub">Your health records</h3>
-    <div class="bio-grid lg-records">${list.join('')}</div>
+    <div class="bio-grid lg-records">${list.join('')}${gutRow(S)}</div>
     ${leverHTML(S)}
     <p class="muted small" style="margin:0">Patterns from your own readings. Not a diagnosis.</p>`;
   PU.renderPicture(S);

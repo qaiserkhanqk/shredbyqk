@@ -1,10 +1,10 @@
 // Private organ views (Connected coaching brief, Longevity / Brain / Gut sections, 17 Dec 2026).
-// SWITCHED OFF (ORGAN_FLAGS.organViews = false): every view reports "not shown" and the app shows nothing. Organ meshes
-// are bundled since 17 Dec 2026 (models/skeleton/organs-*.glb, js/organs3d.js) for the anatomy viewer's organ layer,
-// drawn only with the switch on, which needs clinical review first. The rest of this file is the part that does not need meshes: which
+// SWITCHED ON 18 Dec 2026 (QK: "turn it on"). Organ meshes are bundled since 17 Dec 2026 (models/skeleton/organs-*.glb,
+// js/organs3d.js) for the anatomy viewer's organ layer; organs can be tapped, and the gut organs show foods that help
+// (js/gutguide.js). The wording is evidence-checked (docs/gut/evidence-check-2026-12-18.md) and still awaits clinical review. The rest of this file is the part that does not need meshes: which
 // reviewed blood results relate to which organ, shown as the person's actual results (value, unit, date, source),
 // kept apart from the anatomy. No inferred plaque, blockage, organ age, region growth or heat map, ever.
-export const ORGAN_FLAGS = Object.freeze({ organViews: false });
+export const ORGAN_FLAGS = Object.freeze({ organViews: true }); // QK, 18 Dec 2026
 
 /**
  * Organ assets. available is true only when a mesh is bundled with its licence checked. 17 Dec 2026: the BodyParts3D

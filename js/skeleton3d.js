@@ -12,7 +12,7 @@
 // Pure parts (parseGLB, solvePose) are tested in tests/skeleton3d.test.mjs; the WebGL2 renderer needs a browser.
 import { REQUIRED_GROUPS } from './anatomy-rig.js';
 
-import { organColour, MUSCLE_ALPHA_WITH_ORGANS } from './organs3d.js';
+import { organColour, organOf, MUSCLE_ALPHA_WITH_ORGANS } from './organs3d.js';
 export const SKELETON_URL = 'models/skeleton/skeleton.glb';
 export const MANIFEST_URL = 'models/skeleton/manifest.json';
 export const ATTRIBUTION = 'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International';
@@ -502,7 +502,7 @@ export function createRenderer(canvas, glb) {
      * their own colours, drawn after the bones; the muscles then become see-through (at most MUSCLE_ALPHA_WITH_ORGANS)
      * so the organs inside the trunk stay visible. With organs false the frame is unchanged.
      */
-    draw(sol, cam, { highlight = [], isolate = null, layer = 'combined', muscleAlpha = 1, targets = null, unsure = false, muscles: legacy = null, organs: showOrgans = false } = {}) {
+    draw(sol, cam, { highlight = [], isolate = null, layer = 'combined', muscleAlpha = 1, targets = null, unsure = false, muscles: legacy = null, organs: showOrgans = false, organFocus = null } = {}) {
       const w = canvas.width, h = canvas.height; gl.viewport(0, 0, w, h);
       gl.clearColor(...COLORS.bg, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.disable(gl.DEPTH_TEST);
@@ -536,7 +536,9 @@ export function createRenderer(canvas, glb) {
           gl.depthMask(true); gl.disable(gl.BLEND);
         }
       }
-      if (haveO) drawSkinned(organs, sol, cam, { names: Object.keys(organs), colour: organColour, alpha: 1, grey: unsure, muscle: 0 });
+      // organFocus (18 Dec 2026): the organ the person picked is lit and the others dimmed, so a tap shows where it is.
+      const oc = !organFocus ? organColour : n => { const c = organColour(n); return organOf(n) === organFocus ? c.map(v => Math.min(1, v * 1.35 + 0.08)) : c.map(v => v * 0.45); };
+      if (haveO) drawSkinned(organs, sol, cam, { names: Object.keys(organs), colour: oc, alpha: 1, grey: unsure, muscle: 0 });
       if (haveM && lay !== 'bones') {
         const tg = targets || legacy, main = new Set(tg?.main || []), also = new Set(tg?.also || []);
         const colour = !tg ? () => MUSCLE_COLORS.neutral : n => (main.has(n) ? MUSCLE_COLORS.target : also.has(n) ? MUSCLE_COLORS.neutral : MUSCLE_COLORS.other);

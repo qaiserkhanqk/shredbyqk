@@ -11,6 +11,7 @@ import { ensureCss, esc } from './move-ui.js';
 import { structures, search, openFor, infoFor, pick, samples, applyMat, KINDS, REVIEW } from './anatomy-viewer.js';
 import { ORGAN_FLAGS, ORGAN_ASSETS, canShow } from './organs.js';
 import { loadOrgans, organOf } from './organs3d.js';
+import { guideFor, planChip, planMessage, SOURCES as GUT_SOURCES } from './gutguide.js';
 const REGION_ORDER = ['head and neck', 'shoulder girdle', 'trunk', 'upper arm', 'forearm', 'hand', 'pelvis and hip', 'thigh', 'lower leg', 'foot'];
 
 const TAP_PX = 8;          // [J] a pointer that moves less than this between down and up is a tap, not a drag
@@ -22,12 +23,16 @@ const PITCH = [-40, 70];   // [J] orbit limits so the body never flips upside do
  * flags: js/organs.js ORGAN_FLAGS (organViews is OFF). Only with organViews on, and only for organs marked available, is
  * there an Organs button and is the organ file fetched; otherwise the sheet is exactly as before the organ layer.
  */
-export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, fetchFn = globalThis.fetch, onClose, flags = ORGAN_FLAGS } = {}) {
+export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, fetchFn = globalThis.fetch, onClose, flags = ORGAN_FLAGS, onGut = null, onPlan = null } = {}) {
   ensureCss(doc);
   doc.querySelector('.av-sheet')?.__avClose?.();
   const start = openFor(ctx), list = structures();
   const organList = Object.keys(ORGAN_ASSETS).filter(o => o !== 'muscle' && canShow(o, flags)), organsOn = organList.length > 0;
-  const st = { layer: start.layer, alpha: 1, sel: start.select, isolate: !!start.isolate, yaw: 0, pitch: 8, zoom: start.zoom || 1, pan: [0, 0], q: '', organs: false };
+  // 18 Dec 2026: organs are parts you can select (tap or list), each with what it does and, for the gut, which foods help.
+  const organItems = organList.map(o => ({ id: 'organ:' + o, name: ORGAN_ASSETS[o].name, layer: 'organ', region: 'organs', organ: o }));
+  const gut = ctx.feature === 'gut' && organsOn;
+  if (gut) Object.assign(start, { title: 'Your gut', layer: 'combined', focus: 'W:lumbar', zoom: 2.1, targets: null, isolate: null, select: organList.includes(ctx.organ) ? 'organ:' + ctx.organ : null, note: 'Reference anatomy, not a picture of your organs.' });
+  const st = { layer: start.layer, alpha: 1, sel: start.select, isolate: !!start.isolate, yaw: 0, pitch: 8, zoom: start.zoom || 1, pan: [0, 0], q: '', organs: gut };
   let focusAt = null; // the joint the camera looks at (rehab), set once the pose is solved
   const ac = new AbortController(), on = (el, ev, fn, o = {}) => el.addEventListener(ev, fn, { ...o, signal: ac.signal });
   const back = doc.activeElement;
@@ -40,17 +45,17 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
       <p class="av-fallback" role="status" hidden></p></div>
     <div class="av-row" role="group" aria-label="Layers">
       ${[['combined', 'Both'], ['muscles', 'Muscles'], ['bones', 'Bones']].map(([k, w]) => `<button type="button" data-av="layer" data-layer="${k}" aria-pressed="${st.layer === k}">${w}</button>`).join('')}
-      ${organsOn ? '<button type="button" data-av="organs" aria-pressed="false">Organs</button>' : ''}
+      ${organsOn ? `<button type="button" data-av="organs" aria-pressed="${gut}">Organs</button>` : ''}
       <label class="av-see">See-through <input type="range" min="0" max="85" value="0" data-av="see" aria-label="Make the muscles see-through to show the bones"></label></div>
     <div class="av-row" role="group" aria-label="View">
       <button type="button" data-av="isolate" aria-pressed="${st.isolate}">Show only the selected part</button>
       <button type="button" data-av="zin" aria-label="Zoom in">Zoom +</button><button type="button" data-av="zout" aria-label="Zoom out">Zoom −</button>
       <button type="button" data-av="reset">Reset view</button></div>
     <section class="av-info" aria-live="polite"></section>
-    <label class="av-search">Find a muscle or bone <input type="search" data-av="q" autocomplete="off" placeholder="e.g. glutes, knee, deltoid"></label>
+    <label class="av-search">${organsOn ? 'Find a muscle, bone or organ' : 'Find a muscle or bone'} <input type="search" data-av="q" autocomplete="off" placeholder="e.g. glutes, knee, deltoid"></label>
     <ul class="av-list" aria-label="Parts you can select"></ul>
-    ${organsOn ? `<p class="av-note av-organ-note" hidden>Organs: ${esc(organList.map(o => ORGAN_ASSETS[o].name.toLowerCase()).join(', '))}. Reference anatomy, not a picture of your organs; the muscles turn see-through so the organs show.</p>` : ''}
     <p class="av-note">${esc(start.note)} Cross-sections and cut-away slices are not available in this viewer. ${esc(REVIEW.note)}</p>
+    ${organsOn ? `<p class="av-note av-organ-note"${gut ? '' : ' hidden'}>Organs: ${esc(organList.map(o => ORGAN_ASSETS[o].name.toLowerCase()).join(', '))}. Reference anatomy, not a picture of your organs; the muscles turn see-through so the organs show. Tap an organ to see what it does.</p>` : ''}
     <p class="av-credit">${esc(ATTRIBUTION)}</p>`;
   doc.body.appendChild(el);
   const $ = s => el.querySelector(s), cv = $('.av-canvas'), fb = $('.av-fallback');
@@ -67,7 +72,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
       // The exercise's group stays lit until the person picks another part; the opening joint isolates as a whole.
       const targets = start.targets && (!sel || st.sel === start.select) ? start.targets : muscleSel ? { main: [muscleSel], also: [] } : null;
       const isolate = st.isolate ? (start.isolate && (!sel || start.isolate.includes(st.sel)) ? start.isolate : boneSel ? [boneSel] : null) : null;
-      r3.draw(sol, cam, { layer: st.layer, muscleAlpha: st.isolate && muscleSel ? 0.35 : st.alpha, targets, isolate, highlight: boneSel ? [boneSel] : [], ...(organsOn ? { organs: st.organs } : {}) });
+      r3.draw(sol, cam, { layer: st.layer, muscleAlpha: st.isolate && muscleSel ? 0.35 : st.alpha, targets, isolate, highlight: boneSel ? [boneSel] : [], ...(organsOn ? { organs: st.organs, organFocus: st.organs ? organItems.find(o => o.id === st.sel)?.organ || null : null } : {}) });
     });
   }
   const camera = () => {
@@ -76,6 +81,17 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
   };
 
   function renderInfo() {
+    const oi = organItems.find(o => o.id === st.sel);
+    if (oi) {
+      const g = guideFor(oi.organ);
+      $('.av-info').innerHTML = `<h3>${esc(oi.name)}</h3><p class="av-muted">Organ · reference anatomy</p>
+        ${g ? `<details open><summary>What it does</summary><p>${esc(g.does)}</p><p class="av-muted">Textbook summary (${esc(GUT_SOURCES.openstax.cite)}).</p></details>
+        ${g.foods.length || g.tips.length ? `<details open><summary>Foods that help</summary>${g.foods.length ? `<div class="av-foods">${g.foods.map(f => (onPlan && planChip(f.id) ? `<button type="button" data-av="plan" data-food="${esc(f.id)}" aria-label="Add ${esc(f.name)} to my diet plan">${esc(f.name)} <span aria-hidden="true">+</span></button>` : `<span>${esc(f.name)}</span>`)).join('')}</div>${onPlan && g.foods.some(f => planChip(f.id)) ? '<p class="av-muted">Tap a food with + to add it to your diet plan.</p>' : ''}<p class="av-muted" id="avPlanMsg" role="status" aria-live="polite">${esc(st.planMsg || '')}</p>` : ''}
+          ${g.tips.map(t => `<p>${esc(t.text)} ${t.source.doi ? `<a href="https://doi.org/${esc(t.source.doi)}" target="_blank" rel="noopener" class="av-muted">${esc(t.source.cite.split('.')[0])}</a>` : `<span class="av-muted">${esc(t.source.cite.split(',')[0])}</span>`}</p>`).join('')}
+          ${onGut ? '<button type="button" data-av="gut">Open the gut guide</button>' : ''}</details>` : '<p class="av-muted">No food advice for this organ: if it bothers you, a doctor is the right person to ask.</p>'}
+        <p class="av-muted">${esc(g.note)}</p>` : '<p class="av-muted">Reference anatomy, not a picture of your organs.</p>'}`;
+      return;
+    }
     const i = st.sel && infoFor(st.sel, { S, lib });
     $('.av-info').innerHTML = !i ? '<p class="av-muted">Tap a part, or pick one from the list below.</p>' : `
       <h3>${esc(i.name)}</h3><p class="av-muted">${esc(i.kind)} · ${esc(i.region)}</p>
@@ -88,17 +104,20 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     // nothing falls off the end; muscles are listed once (left side), the right side is picked on the body.
     const item = s => `<li><button type="button" data-av="pick" data-id="${esc(s.id)}" aria-pressed="${s.id === st.sel}">${esc(s.name)}</button></li>`;
     if (!st.q) {
+      const organHead = organsOn && st.organs ? '<li class="av-region" role="presentation">Organs</li>' + organItems.map(item).join('') : '';
       const show = s => (s.layer === 'bone' ? st.layer !== 'muscles' : st.layer !== 'bones' && s.side === 'L');
       $('.av-list').innerHTML = REGION_ORDER.map(rg => { const xs = list.filter(s => s.region === rg && show(s)).sort((a, b) => (a.layer === b.layer ? 0 : a.layer === 'bone' ? -1 : 1));
         return xs.length ? `<li class="av-region" role="presentation">${esc(rg[0].toUpperCase() + rg.slice(1))}</li>` + xs.map(item).join('') : ''; }).join('');
+      if (organHead) $('.av-list').insertAdjacentHTML('afterbegin', organHead);
       return;
     }
-    const r = search(st.q, list);
-    $('.av-list').innerHTML = r.found.slice(0, 120).map(item).join('')
+    const r = search(st.q, list), qo = st.q.trim().toLowerCase();
+    const orgs = organsOn && qo ? organItems.filter(o => o.name.toLowerCase().includes(qo) || o.organ.includes(qo) || (/gut|bowel|colon|digest|intestine/.test(qo) && /intestine|stomach/.test(o.organ))) : [];
+    $('.av-list').innerHTML = orgs.map(item).join('') + r.found.slice(0, 120).map(item).join('')
       + r.missing.map(m => `<li class="av-missing">${esc(m)}: not in the bundled model, so it can't be shown.</li>`).join('')
       + (!r.found.length && !r.missing.length ? '<li class="av-muted">Nothing matches.</li>' : '');
   }
-  function select(id) { st.sel = id; renderInfo(); renderList(); draw(); }
+  function select(id) { st.sel = id; st.planMsg = ''; renderInfo(); renderList(); draw(); }
 
   // Pointer: drag turns, Shift-drag or two fingers moves, pinch or wheel zooms, a tap selects.
   const pts = new Map(); let down = null, pinch0 = null;
@@ -134,12 +153,12 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
   // The parts visible in this layer, projected to canvas pixels, nearest first.
   function projected() {
     const cam = camera(), out = [], show = st.layer === 'bones' ? 'bone' : st.layer === 'muscles' ? 'muscle' : null;
-    for (const s of list) {
-      if (show && s.layer !== show) continue;
+    for (const s of [...list, ...(st.organs ? organItems : [])]) {
+      if (show && s.layer !== show && s.layer !== 'organ') continue;
       const c = centres[s.id]; if (!c) continue;
       for (const q of c.pts) {
         const w = applyMat(c.mat, q), px = toScreen(cam.vp, w, cv.width, cv.height); if (!px) continue;
-        out.push({ id: s.id, x: px[0], y: px[1], depth: Math.hypot(w[0] - cam.eye[0], w[1] - cam.eye[1], w[2] - cam.eye[2]) - (s.layer === 'muscle' && st.layer === 'combined' ? 0.05 : 0) });
+        out.push({ id: s.id, x: px[0], y: px[1], depth: Math.hypot(w[0] - cam.eye[0], w[1] - cam.eye[1], w[2] - cam.eye[2]) - (s.layer === 'muscle' && st.layer === 'combined' ? 0.05 : 0) - (s.layer === 'organ' ? 0.08 : 0) });
       }
     }
     return out;
@@ -151,7 +170,9 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     if (a === 'close') return close();
     if (a === 'layer') { st.layer = b.dataset.layer; el.querySelectorAll('[data-av="layer"]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); renderList(); }
     if (a === 'isolate') { st.isolate = !st.isolate; b.setAttribute('aria-pressed', String(st.isolate)); }
-    if (a === 'organs') { st.organs = !st.organs; b.setAttribute('aria-pressed', String(st.organs)); const n = $('.av-organ-note'); if (n) n.hidden = !st.organs; }
+    if (a === 'organs') { st.organs = !st.organs; b.setAttribute('aria-pressed', String(st.organs)); const n = $('.av-organ-note'); if (n) n.hidden = !st.organs; if (!st.organs && st.sel?.startsWith('organ:')) { st.sel = null; renderInfo(); } renderList(); }
+    if (a === 'plan') { const c = planChip(b.dataset.food); if (c && onPlan) { st.planMsg = planMessage(onPlan(c.meal, c.chip), c.label); renderInfo(); el.querySelector(`[data-av=plan][data-food="${b.dataset.food}"]`)?.focus(); } return; }
+    if (a === 'gut') { const o = organItems.find(x => x.id === st.sel)?.organ; close(); return onGut?.(o); }
     if (a === 'zin') st.zoom = clamp(st.zoom * 1.2, ...ZOOM);
     if (a === 'zout') st.zoom = clamp(st.zoom / 1.2, ...ZOOM);
     if (a === 'reset') Object.assign(st, { yaw: 0, pitch: 8, zoom: start.zoom || 1, pan: [0, 0], alpha: 1, layer: start.layer, isolate: !!start.isolate, sel: start.select }) && ($('[data-av="see"]').value = 0, el.querySelectorAll('[data-av="layer"]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.layer === st.layer))), renderInfo(), renderList());
@@ -192,6 +213,10 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
       if (organsOn) { // organ layer (organViews on): only the organs marked available
         const oglb = await loadOrgans({ fetchFn, lod: sk.lod || lod, parse: parseGLB }); if (dead || !r3) return;
         r3.addOrgans({ ...oglb, segments: Object.fromEntries(Object.entries(oglb.segments).filter(([n]) => organList.includes(organOf(n)))) });
+        for (const [name, m] of Object.entries(oglb.segments || {})) { // tap targets: an organ's meshes share one id
+          const o = organOf(name), seg = m.segs?.[0], pts = samples(m.pos); if (!organList.includes(o) || !pts.length || !seg || !sol.mats[seg]) continue;
+          const id = 'organ:' + o; centres[id] = centres[id] && centres[id].mat === sol.mats[seg] ? { ...centres[id], pts: [...centres[id].pts, ...pts] } : centres[id] || { pts, mat: sol.mats[seg] };
+        }
         draw();
       }
     } catch { if (!dead && !r3) fallback('The anatomy model could not be loaded. The list and the facts below still work.'); }

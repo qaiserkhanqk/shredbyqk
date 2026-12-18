@@ -14,8 +14,9 @@ const glb = f => { const b = read(f); return parseGLB(b.buffer.slice(b.byteOffse
 const BANNED = /\b(accurate|validated|diagnos\w*|treat\w*|cure\w*|unlock\w*|elevate\w*)\b/i;
 
 // ---- Switch and wiring
-check('organ views stay off', ORGAN_FLAGS.organViews === false);
-check('nothing can be shown while off', BUILT_ORGANS.every(o => !canShow(o)));
+// 18 Dec 2026 (QK: "turn it on"): switched on; off is checked by passing it off explicitly.
+check('organ views are on (QK, 18 Dec 2026)', ORGAN_FLAGS.organViews === true);
+check('nothing can be shown with the switch off', BUILT_ORGANS.every(o => !canShow(o, { organViews: false })));
 check('every built organ is in the asset list and marked available', BUILT_ORGANS.every(o => ORGAN_ASSETS[o]?.available === true), BUILT_ORGANS.filter(o => !ORGAN_ASSETS[o]?.available));
 check('every available organ (apart from muscle) is built', Object.entries(ORGAN_ASSETS).filter(([k, a]) => a.available && k !== 'muscle').every(([k]) => BUILT_ORGANS.includes(k)));
 check('the eight organs of the brief are built', ['kidneys', 'liver', 'pancreas', 'stomach', 'gallbladder', 'small intestine', 'large intestine', 'arteries'].every(o => BUILT_ORGANS.includes(o)), BUILT_ORGANS);
@@ -30,7 +31,7 @@ const sw = read('sw.js').toString();
 check('sw.js lists js/organs3d.js', sw.includes("'js/organs3d.js'"));
 check('no banned words in the organ files', !BANNED.test(read('js/organs3d.js').toString()) && !BANNED.test(read('js/organs.js').toString()));
 const ui = read('js/anatomy-viewer-ui.js').toString();
-check('the viewer only offers organs through canShow and the flags', /canShow\(o, flags\)/.test(ui) && /flags = ORGAN_FLAGS/.test(ui) && /organsOn \? '<button[^']*data-av="organs"/.test(ui));
+check('the viewer only offers organs through canShow and the flags', /canShow\(o, flags\)/.test(ui) && /flags = ORGAN_FLAGS/.test(ui) && /organsOn \? `<button[^`]*data-av="organs"/.test(ui)); // 18 Dec 2026: template string (the button starts pressed for the gut view)
 check('the viewer fetches organs only when they can be shown', /if \(organsOn\) \{[^}]*loadOrgans/.test(ui));
 check('no banned words in the viewer', !BANNED.test(ui));
 

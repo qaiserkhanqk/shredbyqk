@@ -1,7 +1,7 @@
 // Organ meshes for the anatomy viewer's organ layer (organ layer brief, 17 Dec 2026). Reference anatomy only:
 // BodyParts3D 4.0, part-of set (CC BY 4.0), built by tools/build-organs.mjs into models/skeleton/organs-<lod>.glb.
 //
-// Behind ORGAN_FLAGS.organViews (js/organs.js), which is OFF. While it is off the viewer never fetches the organ file,
+// Behind ORGAN_FLAGS.organViews (js/organs.js), ON since 18 Dec 2026 (QK). When it is turned off: While it is off the viewer never fetches the organ file,
 // offers no Organs button and draws exactly what it drew before. Organ views still need clinical review before the
 // switch can ever go on. Nothing here reads or writes a measurement, a result or a plan.
 //
