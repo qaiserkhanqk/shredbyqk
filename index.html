@@ -976,7 +976,10 @@
     <button class="cta" type="button" id="wlFinish">Finish workout</button>
   </section>
   <section class="screen" id="progress">
-    <div class="page-head"><div><span class="eyebrow" id="youName">You</span><h1 class="display h1">Your progress</h1></div><span class="btn-row" style="margin:0;gap:14px"><button type="button" class="linkbtn" id="toMembership">Membership</button><button type="button" class="linkbtn" id="toSettings" data-scrollto="#settingsHead">Settings</button></span></div>
+    <div class="page-head"><div><span class="eyebrow" id="youName">You</span><h1 class="display h1">Your progress</h1></div><span class="btn-row" style="margin:0;gap:14px"><button type="button" class="linkbtn" id="toMembership" data-meto="#memberCard">Membership</button><button type="button" class="linkbtn" id="toSettings" data-scrollto="#settingsHead">Settings</button></span></div>
+    <!-- 18 Dec 2026 (UX audit, Me → account control): one tap to the account rows people come here for, before any chart.
+         Each opens its card and moves focus to its heading (js/app.js [data-meto]). -->
+    <nav class="me-index" aria-label="Your data and account"><button type="button" class="linkbtn" data-meto="#sourcesCard">Data sources</button><button type="button" class="linkbtn" data-meto="#backupCard">Back up</button><button type="button" class="linkbtn" data-meto="#wipeCard">Delete data</button></nav>
     <div class="card stack" id="scenCard" hidden></div>
     <div class="card">
       <div class="card-head"><div><span class="eyebrow">This week</span><h2 class="display h2" id="weekTitle">Let's start</h2></div></div>
@@ -1082,9 +1085,6 @@
       <summary id="healthTitle">Apple Health / Health Connect</summary>
       <div class="stack" id="healthBody" style="margin-top:14px"></div>
     </details>
-    <details class="card" id="deepKeyCard" hidden><summary>Deep analysis key (test)</summary><div class="stack" style="margin-top:14px">
-      <p class="muted small" style="margin:0">QK gives testers a key for the Deep analysis server. It stays on this phone only.</p>
-      <label class="field">Key<input id="deepKey" type="password" autocomplete="off" spellcheck="false"></label></div></details>
     <label class="card check" id="faithSetting"><input type="checkbox" id="faithShow"> Show a name of Allah on Home each day</label>
     <label class="card check" id="askNoneSetting"><input type="checkbox" id="askNone"> Don't ask me optional questions <span class="muted small">Reminders you set and safety messages still come.</span></label>
     <div class="card stack" id="choiceModeSetting"><b>When something changes</b><span class="muted small">How much "Something changed?" shows. Safety options are the same either way.</span>
@@ -1212,7 +1212,7 @@
     <p class="muted small" id="creditsLine" style="margin:0 4px">Exercise data by <a href="https://repdb.co" target="_blank" rel="noopener nofollow">RepDB (repdb.co)</a>. Some exercise names and muscles from free-exercise-db (public domain). The 3D skin and scalp block is built in Shred from published measurements. 3D skeleton, muscles and pulse-check heart: BodyParts3D, © The Database Center for Life Science licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC Attribution 4.0 International</a> (simplified for mobile).</p>
     <!-- A-to-Z #8 (2026-12-06): one place to wipe everything this app keeps on the phone, with a typed confirm. -->
     <details class="card" id="wipeCard">
-      <summary>Delete all my data</summary>
+      <summary>Delete all data on this phone</summary>
       <div class="stack" style="margin-top:14px">
         <p class="muted small" style="margin:0">Deletes everything Shred keeps on this phone: workouts, food, check-ins, rehab, cycle data, photos and settings. It can't be undone, so save a backup file first if you might want it back. Workouts saved to Apple Health, calendar reminders and backup files you saved aren't removed; delete those where they are. Data you already sent to a coach is not deleted here: use Your coach &gt; Delete my coach account.</p>
         <label class="field">Type DELETE to confirm<input id="wipeConfirm" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
@@ -1223,6 +1223,10 @@
     <details class="card" id="diagCard">
       <summary>App health &amp; diagnostics</summary>
       <div class="stack" style="margin-top:14px">
+        <!-- 18 Dec 2026 (UX audit, Me): the testers' key sits under diagnostics, out of an ordinary client's settings list. -->
+        <details class="card" id="deepKeyCard" hidden><summary>Deep analysis key (test)</summary><div class="stack" style="margin-top:14px">
+          <p class="muted small" style="margin:0">QK gives testers a key for the Deep analysis server. It stays on this phone only.</p>
+          <label class="field">Key<input id="deepKey" type="password" autocomplete="off" spellcheck="false"></label></div></details>
         <label class="check"><input type="checkbox" id="flagCycle"> Period and cycle tracking</label>
         <label class="check"><input type="checkbox" id="flagBloodRemind" checked> Blood test reminders</label>
         <label class="field">Tracking precision<select id="precisionSel">

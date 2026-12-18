@@ -811,6 +811,9 @@ document.addEventListener('click', e => {
   const bk = e.target.closest('[data-back]'); if (bk) { backnav.markBack(); tab(bk.dataset.to || bk.dataset.back || 'today'); }
   if (e.target.closest('[data-home]')) tab('today');
   const tg = e.target.closest('[data-tabgo]'); if (tg) { if (tg.classList.contains('back')) backnav.markBack(); tab(tg.dataset.tabgo); }
+  // 18 Dec 2026 (UX audit, Me → account control): open the card, bring it to the top, focus its heading.
+  const mt = e.target.closest('[data-meto]'); if (mt && mt.id !== 'toMembership') { const d = document.querySelector(mt.dataset.meto);
+    if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); d.querySelector('summary')?.focus({ preventScroll: true }); } }
   const st = e.target.closest('[data-scrollto]'); if (st) document.querySelector(st.dataset.scrollto)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
