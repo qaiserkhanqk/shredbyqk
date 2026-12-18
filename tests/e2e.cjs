@@ -342,7 +342,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('[data-area="Lower back"]'); await p.click('[data-cond=lbp]');
   await answerAll(0); await p.click('#safetyGo');
   const alertText = await p.textContent('#rsheetBody');
-  check('rehab: cauda equina red flag → emergency advice with the local number', /Get emergency help now/.test(alertText) && /998|999|911/.test(alertText));
+  // 18 Dec 2026: the number follows the phone's region; this Mac is on Pakistan time, where the app rightly gives Rescue 1122.
+  check('rehab: cauda equina red flag → emergency advice with the local number', /Get emergency help now/.test(alertText) && /998|999|911|1122/.test(alertText), alertText.slice(0, 300));
   check('rehab: an emergency sign stops the flow, with no way to continue (QK, 2026-12-12)', !(await p.$('#flagContinue')));
   await p.click('#stopOk');
 
@@ -1029,7 +1030,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('labs: the old "New blood work yet?" check-in is gone (the Bloods plan reminds instead)', !/New blood work yet/.test(await p.textContent('#memCard').catch(() => '')));
   await tap('#memCard [data-mem="pause"]'); await p.waitForTimeout(200);
   check('pause: "Pause check-ins for a week" hides the card for 7 days', !(await p.isVisible('#memCard')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).care.pausedUntil > Date.now() + 6 * 864e5));
-  await setS(`S.care.pausedUntil = 0; S.care.slot = null; S.longevity = {}; S.profile.pain = (S.profile.pain || []).filter(a => a !== 'hip');`);
+  await setS(`S.care.pausedUntil = 0; S.care.slot = null; S.longevity = {}; S.care.heard = []; S.profile.pain = (S.profile.pain || []).filter(a => a !== 'hip');`);
   // Three rough days this week → an early light week offer.
   await setS(`S.checkinLog = [0, 1, 2].map(d => ({ at: Date.now() - d * 864e5 - 3600e3, level: 'easy' })); S.memory.done = Object.fromEntries([0,1,2,3].map(d => { const x = new Date(Date.now() - d * 864e5); x.setHours(0,0,0,0); return ['rough:' + x.getTime(), 1]; })); (S.prog ||= {}).lightAt = 0; S.prog.lightOfferAt = 0;`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500);
