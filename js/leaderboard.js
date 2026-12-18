@@ -21,6 +21,7 @@ const FOOD_DAYS = 5, STEP_DAYS = 5;
 
 import { dayTotals, targets } from './nutrition.js';
 import { compWeekKey, compWeekStart, DEFAULT_TZ } from './periods.js';
+import { launchFlag } from './launch-flags.js';
 import { occurred, validSet, validRecord, checkAnswers, stepGoal, trainGoal, normKey, keyOf, MAX_STEPS,
   sessionIndex, isDone, countsForPlan, rehabOn, holdOn, scheduleOn, addDays, weekday } from './evidence.js';
 /** Planned training days a week: the plan, else the program, else 4 (current season; js/evidence.js trainGoal). */
@@ -49,6 +50,7 @@ export const SCORING = {
   v2From: null, // ISO date of the first v2 competition week (a Monday); null = never. QK decides; see the doc above.
   /** The rule a week is scored under. opts.local:false ignores the phone-only test override (uploads use this). */
   ruleFor(S, ws, { local = true } = {}) {
+    if (!launchFlag('scoringV2')) return 'v1'; // R2 launch switch (docs/launch/flags.md): off = v1 for every week, whatever v2From says
     const own = local && MONDAY_KEY(S?.flags?.scoringV2From) ? S.flags.scoringV2From : null;
     const from = own || (MONDAY_KEY(SCORING.v2From) ? SCORING.v2From : null);
     if (!from || ws == null || !Number.isFinite(+ws)) return 'v1';

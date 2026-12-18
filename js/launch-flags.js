@@ -10,7 +10,7 @@
 //                 bar), no invitation is offered and no acquisition event is recorded. The two starts stay.
 //   scoringV2     hook for the new leaderboard scoring rule (SCORING.v2From in js/leaderboard.js, added separately).
 //                 Off: the scoring code should use the previous rule for every week. This file only defines the
-//                 switch; js/leaderboard.js must read launchFlag('scoringV2') before applying v2From.
+//                 switch; js/leaderboard.js reads it in SCORING.ruleFor (wired 18 Dec 2026).
 //   render3d      3D anatomy rendering. Not a new switch: it is MOVEMENT_FLAGS.anatomyViewer in js/move-contract.js,
 //                 read here under a launch name so there is one list.
 import { MOVEMENT_FLAGS, moveFlag } from './move-contract.js';

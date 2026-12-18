@@ -71,6 +71,11 @@ check('switched back on: counting resumes', U.track(S, 'home_open', { now: at('2
 globalThis.localStorage = prev;
 const eu = readFileSync(new URL('js/entry-ui.js', root), 'utf8');
 check('entryLinks off: no preview, no invitation, no acquisition events, address bar still cleaned', /if \(linksOn\(\)\) showPreview/.test(eu) && /if \(!ctx \|\| !linksOn\(\)\) return false/.test(eu) && /function scan\(\) \{\n  if \(!linksOn\(\)\) return;/.test(eu) && /const note = r => \{ if \(!linksOn\(\)\) return;/.test(eu) && eu.indexOf('history.replaceState') < eu.indexOf('if (linksOn()) showPreview'));
+// 18 Dec 2026: scoringV2 is now wired into SCORING.ruleFor (integration merge).
+{ const { SCORING } = await import('../js/leaderboard.js'); const p2 = globalThis.localStorage; globalThis.localStorage = mem();
+  const S2 = { flags: { scoringV2From: '2026-12-14' } }, ws2 = new Date('2026-12-16T12:00:00+04:00').getTime();
+  const on = SCORING.ruleFor(S2, ws2); setLaunchFlag('scoringV2', false, globalThis.localStorage); const off = SCORING.ruleFor(S2, ws2);
+  check('scoringV2 off forces v1 even with a v2 start date; on keeps the date in charge', on === 'v2' && off === 'v1'); globalThis.localStorage = p2; }
 const doc = readFileSync(new URL('docs/launch/flags.md', root), 'utf8');
 check('docs/launch/flags.md covers the build ID and every switch with a rollback', ['usageEvents', 'entryLinks', 'scoringV2', 'render3d', 'anatomyViewer', 'sw.js'].every(w => doc.includes(w)) && (doc.match(/Roll back/g) || []).length >= 4);
 
