@@ -385,6 +385,7 @@
       <div class="stack" id="mindHelp"></div>
       <!-- Daily mood check-in, chart, patterns (14+ days) and the low-mood care card: js/moodui.js, logic in js/mood.js. -->
       <div class="stack" id="moodMind"></div>
+      <button type="button" class="ghost full" data-go="braincheck" id="moodCheckGo">Weekly mood check: 4 questions, with your plan</button>
       <!-- Recent changes: mood and sleep this week against last week (js/healthhub.js renderRecent; moved here from the
            Health screen 17 Dec 2026 when the five tabs came back). Hidden until there are 3+ days in each week. -->
       <div class="stack" id="mindRecent" hidden></div>
@@ -392,6 +393,9 @@
       <div class="stack" id="mindToolsHost"></div>
     </div>
     <div class="stack" id="mindBrain" hidden>
+      <div class="card stack lp-check-card"><div class="lp-check"><span class="eyebrow">Brain and mood check</span><b class="lp-check-title">How quick and how well is your mind?</b>
+        <p class="small" style="margin:0">Two short brain-speed tasks and a 1-minute mood check, with your plan.</p>
+        <button type="button" class="cta full" data-go="braincheck" id="brainCheckGo">Open the brain check</button></div></div>
       <div class="stack" id="brainMain"></div>
     </div>
   </section>
@@ -556,6 +560,15 @@
     <div class="card stack" id="scWorry"></div>
     <div class="card stack" id="scIngr"></div>
     <div class="card stack" id="scHistory"></div>
+  </section>
+  <section class="screen" id="braincheck">
+    <button type="button" class="back" data-back="brain">‹ Mind</button>
+    <div class="page-head"><div><span class="eyebrow">Brain and mood</span><h1 class="display h1">Your mind, checked</h1></div></div>
+    <div class="card stack" id="bcSupport" role="alert" hidden></div>
+    <div class="card stack lp-check-card" id="bcCheck"></div>
+    <div class="card stack" id="bcForm" hidden></div>
+    <div class="card stack" id="bcTask" hidden></div>
+    <div class="stack" id="bcResultPlan"></div>
   </section>
   <section class="screen" id="gut">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>

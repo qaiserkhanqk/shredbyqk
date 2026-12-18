@@ -77,6 +77,7 @@ export function records(tiles = [], S = {}) {
     row('skin', 'Skin', 'skin', by('skin')),
     row('hair', 'Hair', 'hair', by('hair')),
     ...(GUT_FLAGS.digestionView ? [row('gut', 'Gut and digestion', 'gut', by('gut'))] : []),
+    row('braincheck', 'Brain and mood', 'braincheck', by('braincheck')),
     ...(by('fitage') ? [row('fitage', 'Fitness age', 'fitage', by('fitage'))] : []),
     ...(by('body') ? [row('body', 'Body composition', 'bodycomp', by('body'))] : []),
   ];

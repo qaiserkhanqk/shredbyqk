@@ -2827,3 +2827,11 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 .lp-head .muted { margin-left: auto; }
 .lp-icon { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: .8rem; background: rgba(var(--accent-mint-rgb), .14); color: var(--accent-mint); }
 .lp-doctor { padding: 10px 12px; border-radius: var(--r-sm); border: 1px solid rgba(var(--warn-rgb), .45); background: rgba(var(--warn-rgb), .08); display: flex; flex-direction: column; gap: 4px; }
+.bc-q { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); }
+.bc-big { font-family: var(--f-data); font-size: 3rem; text-align: center; min-height: 4.2rem; line-height: 4.2rem; color: var(--accent-mint); }
+.bc-key { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; text-align: center; }
+.bc-key span { display: flex; flex-direction: column; padding: 4px 0; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.bc-key small { color: var(--muted); }
+.bc-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bc-pad button { font-size: 1.3rem; padding: 14px 0; }
+#bcSupport { border-color: rgba(var(--warn-rgb), .6); background: rgba(var(--warn-rgb), .1); }
