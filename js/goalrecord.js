@@ -325,6 +325,26 @@ export function recognise(S, id, { now = Date.now(), tz, visible = false } = {})
   rec.recognised[k] = { at: now, evidenceAt: st.firstAchievedAt }; audit(rec, 'recognised', now);
   return { recognised: true, first: true };
 }
+/**
+ * Presentation (audit brief Phase 4, 18 Dec 2026). A render is not a presentation: js/barrier-ui.js offers the goal card
+ * to the presentation gate (js/usage.js presenceGate: app in front, Training showing, the card on screen for the 600 ms
+ * dwell, or reached by assistive technology) under presentKey(), and only presented() then recognises the goal and counts
+ * the prompt as shown. The key names the client, the goal, its revision, its corrections and the evidence that reached
+ * it, so another account, a new revision, a correction or a retracted set cancels a presentation still waiting.
+ * null: nothing to present (not achieved, withdrawn, a next choice already made for this revision).
+ */
+export function presentKey(S, id, { now = Date.now(), tz } = {}) {
+  const rec = find(S, id); if (!rec || rec.status === 'withdrawn' || (rec.next && rec.next.rev === rec.rev)) return null;
+  const st = goalStatus(S, id, { now, tz }); if (st.state !== 'achieved') return null;
+  return [uidOf(S), rec.id, rec.rev, (rec.corrections || []).length, st.firstAchievedAt].join('|');
+}
+/** The card was presented under `key`. A key that no longer matches (stale) changes nothing. */
+export function presented(S, id, key, { now = Date.now(), tz } = {}) {
+  if (!key || presentKey(S, id, { now, tz }) !== key) return { recognised: false, reason: 'stale' };
+  const r = recognise(S, id, { now, tz, visible: true }); promptShown(S, id, now); return r;
+}
+/** Shown on enough presented days with no answer: the card stops. Hidden renders never add to this (presented() only). */
+export const ignoredPrompt = (S, id) => { const r = find(S, id); return !!r && (r.prompts?.shown || []).length >= RULES.ignoredLimit && !r.prompts?.answeredAt; };
 const localMinutes = (t, tz) => {
   if (!tz) { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); }
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value]));
