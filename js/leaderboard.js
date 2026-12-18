@@ -20,8 +20,9 @@ export const MAX = { train: 30, food: 20, steps: 10, fitness: 10, recovery: 10, 
 const FOOD_DAYS = 5, STEP_DAYS = 5;
 
 import { dayTotals, targets } from './nutrition.js';
-import { compWeekKey, compWeekStart } from './periods.js';
-import { occurred, validSet, validRecord, checkAnswers, stepGoal, trainGoal, normKey, keyOf, MAX_STEPS } from './evidence.js';
+import { compWeekKey, compWeekStart, DEFAULT_TZ } from './periods.js';
+import { occurred, validSet, validRecord, checkAnswers, stepGoal, trainGoal, normKey, keyOf, MAX_STEPS,
+  sessionIndex, isDone, countsForPlan, rehabOn, holdOn, scheduleOn, addDays, weekday } from './evidence.js';
 /** Planned training days a week: the plan, else the program, else 4 (current season; js/evidence.js trainGoal). */
 const target = S => { const g = trainGoal(S); return Math.max(2, Math.min(6, g.perWeek || 4)); };
 /** The target a past week was scored against: frozen the first time that week was scored (S.weekTargets, written by
@@ -29,8 +30,79 @@ const target = S => { const g = trainGoal(S); return Math.max(2, Math.min(6, g.p
 // Frozen targets are keyed by the community week since 16 Dec 2026; older phones saved the local key (same date in Dubai).
 export const targetFor = (S, ws) => +S.weekTargets?.[compWeekKey(ws)] || +S.weekTargets?.[weekKey(ws)] || target(S);
 
+/* ---------- Versioned training rule (owner's brief §2A, 18 Dec 2026) ----------
+ * v1 (current season, live): a training day is any day with a valid logged set or a finished class.
+ * v2 (proposed for a future competition period, OFF): a training day needs a session that was genuinely finished
+ *   as prescribed or as an agreed adjustment (js/evidence.js sessionIndex outcomes), a finished class or guided
+ *   session, a finished prescribed rehab session, or an approved, named replacement. A stopped, partial,
+ *   interrupted, safety-stopped or unconfirmed session earns 0. A planned day on an approved hold (js/evidence.js
+ *   holdOn: chosen pause, ill day, medical hold) or with a safety stop is excused: it leaves the denominator, so it
+ *   is neither a point nor a miss. At most one training day per day. Only the training component differs.
+ * Not to be confused with js/season.js (a separate, also-off proposal that rebuilds every domain).
+ * Effective date: v2From is the Monday (YYYY-MM-DD, community clock Asia/Dubai, the same week key the server stores)
+ * of the first competition week scored under v2. null = never. Weeks before it, including every locked or past
+ * period, keep v1. Rollback: set v2From back to null. docs/launch/scoring-v2.md. */
+const MONDAY_KEY = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && addDays(k, 0) === k && weekday(k) === 1;
+export const SCORING = {
+  current: 'v1',
+  proposed: 'v2',
+  v2From: null, // ISO date of the first v2 competition week (a Monday); null = never. QK decides; see the doc above.
+  /** The rule a week is scored under. opts.local:false ignores the phone-only test override (uploads use this). */
+  ruleFor(S, ws, { local = true } = {}) {
+    const own = local && MONDAY_KEY(S?.flags?.scoringV2From) ? S.flags.scoringV2From : null;
+    const from = own || (MONDAY_KEY(SCORING.v2From) ? SCORING.v2From : null);
+    if (!from || ws == null || !Number.isFinite(+ws)) return 'v1';
+    return compWeekKey(+ws) >= from ? 'v2' : 'v1';
+  },
+};
+/** Does a described session earn v2 training credit? (A day needs one; see trainV2.) */
+function qualifiesV2(x) {
+  if (!isDone(x.outcome)) return false; // stopped, partial, interrupted, safety stop, started, self-reported: no
+  if (x.kind === 'self-report') return false;
+  if (countsForPlan(x)) return true; // a finished strength session (as prescribed or agreed lighter), or an approved replacement
+  // Classes and guided sessions are saved only when finished (js/app.js); rehab sets come from a prescribed programme.
+  if (x.kind === 'class' || x.kind === 'guided' || x.kind === 'rehab') return true; // [J] owner's brief §2A table
+  // A run or cardio session counts only as an approved, named replacement (countsForPlan above). An isolated run never
+  // fulfils a strength plan. Planned runs of a running or hybrid plan have no outcome record yet that says the run WAS
+  // the planned session (js/workout-evidence.js keeps 'kind' but not the plan's own kind), so they earn nothing under
+  // v2 until that record exists: a launch dependency listed in docs/launch/scoring-v2.md.
+  return false;
+}
+/**
+ * v2 training facts for the community week starting at ws: { days, excused, opportunities, logged }.
+ * days: qualifying days (one per day at most); excused: planned opportunities on an approved hold or with a safety
+ * stop and no qualifying session that day; opportunities = target − excused (never below 0).
+ */
+function trainV2(S, ws, now, tgt, tz = DEFAULT_TZ) {
+  const mon = compWeekKey(ws, tz), keys = Array.from({ length: 7 }, (_, i) => addDays(mon, i)), today = keyOf(now, tz);
+  const idx = sessionIndex(S, mon, keys[6], { now, tz });
+  let days = 0, known = 0, unknown = 0;
+  for (const k of keys) {
+    const xs = idx[k] || [], lived = k <= today, rehab = lived ? rehabOn(S, k, { now, tz }) : null;
+    if (lived && (xs.some(qualifiesV2) || rehab === 'completed')) { days++; continue; }
+    const safety = lived && (xs.some(x => x.outcome === 'safety-stop') || rehab === 'safety-stop');
+    if (!safety && !holdOn(S, k, tz)) continue;
+    const sched = scheduleOn(S, k);
+    if (Array.isArray(sched.days)) { if (sched.days.includes(weekday(k))) known++; }
+    // No weekdays in the plan (a number a week only): a safety stop is one opportunity; a held day is a
+    // pro-rata share of the week's target. [J] owner judgement, same pro-rata idea as js/season.js plannedOn.
+    else unknown += safety ? 1 : tgt / 7;
+  }
+  const excused = Math.min(tgt, known + Math.round(unknown));
+  return { days, excused, opportunities: Math.max(0, tgt - excused) };
+}
+/** Is the person restricted from training today (an approved hold, or a safety stop today)? Tips never push then. */
+function restrictedToday(S, now, tz = DEFAULT_TZ) {
+  const k = keyOf(now, tz);
+  if (holdOn(S, k, tz) || rehabOn(S, k, { now, tz }) === 'safety-stop') return true;
+  return (sessionIndex(S, k, k, { now, tz })[k] || []).some(x => x.outcome === 'safety-stop');
+}
+
 /**
  * Score for the week starting at ws (default this week). Returns { score, parts, tips }.
+ * opts.rule: 'v1' | 'v2'; omitted, the week's rule comes from SCORING.ruleFor (v1 for every period today).
+ * Also returns rule, trainDays (raw qualifying days under that rule), loggedDays (days with any logged training, for
+ * private recognition), excused and opportunities (v2: the denominator, explained by trainNote; v1: 0 and target).
  * Current season (v1) rules, with the 15 Dec 2026 corrections (brief §5.1–§5.3; tests/scoring-regressions.test.mjs):
  *   only events that have happened count (no future days, no invalid times or numbers); a blank or out-of-range
  *   check-in answer is missing, never "4"; calm counts once per day; demo, preview, aborted and empty sets never count;
@@ -40,12 +112,16 @@ export const targetFor = (S, ws) => +S.weekTargets?.[compWeekKey(ws)] || +S.week
  * - recovery, sleep, mind (10 each): the morning check (Hooper 1–7 scale: 1 best) scored for quality, times how many
  *   days that item was answered (5 days = full). Calm days add 2 each to mind.
  */
-export function weekScore(S, ws = null, now = Date.now()) {
+export function weekScore(S, ws = null, now = Date.now(), opts = {}) {
   ws ??= compWeekStart(now); // competition week on the community clock (Asia/Dubai), brief competition integrity 5
+  const rule = opts.rule === 'v1' || opts.rule === 'v2' ? opts.rule : SCORING.ruleFor(S, ws);
   const we = ws + 7 * DAY, inWeek = t => occurred(t, now) === 'ok' && t >= ws && t < we;
-  const trainDays = new Set([...(S.sessions || []).filter(s => validSet(s, now) && inWeek(s.at)), ...(S.classes || []).filter(c => validRecord(c, now) && inWeek(c.at))].map(s => dayKey(s.at))).size;
+  const loggedDays = new Set([...(S.sessions || []).filter(s => validSet(s, now) && inWeek(s.at)), ...(S.classes || []).filter(c => validRecord(c, now) && inWeek(c.at))].map(s => dayKey(s.at))).size;
   const tgt = targetFor(S, ws);
-  const parts = { train: Math.round(MAX.train * Math.min(1, trainDays / tgt)) };
+  let trainDays = loggedDays, excused = 0, opps = tgt;
+  if (rule === 'v2') ({ days: trainDays, excused, opportunities: opps } = trainV2(S, ws, now, tgt));
+  const parts = { train: opps > 0 ? Math.round(MAX.train * Math.min(1, trainDays / opps)) : 0 };
+  const trainNote = opps > 0 ? `${Math.min(trainDays, opps)} of ${opps} planned training day${opps === 1 ? '' : 's'}${excused ? ` (${excused} excused)` : ''}` : 'No training opportunities this week (all excused)';
 
   const fa = visibleTests(S, Math.min(now,we-1)).at(-1);
   const faFresh = fa && we - fa.at < 45 * DAY;
@@ -75,13 +151,15 @@ export function weekScore(S, ws = null, now = Date.now()) {
   parts.steps = Math.round(MAX.steps * Math.min(1, stepDays / STEP_DAYS));
   const score = Object.values(parts).reduce((a, b) => a + b, 0);
   const tips = [];
-  if (parts.train < MAX.train) tips.push({ part: 'train', text: `Train ${tgt - Math.min(tgt, trainDays)} more day${tgt - trainDays === 1 ? '' : 's'} this week`, pts: MAX.train - parts.train });
+  // Never urge training through a hold or a safety stop for points (owner's brief §2A; wording, both rules).
+  if (parts.train < MAX.train && opps > 0 && !restrictedToday(S, now)) tips.push({ part: 'train', text: `Train ${opps - Math.min(opps, trainDays)} more day${opps - trainDays === 1 ? '' : 's'} this week`, pts: MAX.train - parts.train });
   if (!faFresh) tips.push({ part: 'fitness', text: fa ? 'Retest your Fitness Age (it is over a month old)' : 'Find your Fitness Age', pts: Math.round(MAX.fitness / 2) });
   if (parts.food < MAX.food) tips.push({ part: 'food', text: `Eat to your plan (calories and protein) on ${FOOD_DAYS - Math.min(FOOD_DAYS, foodDays.length)} more day${FOOD_DAYS - foodDays.length === 1 ? '' : 's'}`, pts: MAX.food - parts.food });
   if (sg.eligible && parts.steps < MAX.steps) tips.push({ part: 'steps', text: `Reach ${goal.toLocaleString('en-GB')} steps on ${STEP_DAYS - Math.min(STEP_DAYS, stepDays)} more day${STEP_DAYS - stepDays === 1 ? '' : 's'}`, pts: MAX.steps - parts.steps });
   if (answered < 5) tips.push({ part: 'check', text: `Do the 10-second morning check on ${5 - answered} more day${5 - answered === 1 ? '' : 's'}`, pts: Math.round((MAX.recovery + MAX.sleep + MAX.mind) * (1 - cover) * 0.7) });
   if (!calmDays) tips.push({ part: 'mind', text: 'One calm session (2 points a day)', pts: 2 });
-  return { score, parts, tips: tips.filter(t => t.pts > 0).sort((a, b) => b.pts - a.pts).slice(0, 3), trainDays, checkDays: answered, foodDays: foodDays.length, stepDays, target: tgt };
+  return { score, parts, tips: tips.filter(t => t.pts > 0).sort((a, b) => b.pts - a.pts).slice(0, 3), trainDays, checkDays: answered, foodDays: foodDays.length, stepDays, target: tgt,
+    rule, loggedDays, excused, opportunities: opps, trainNote };
 }
 
 /** What shows on the board: their nickname, or first name + last initial. Never the full name or email. */
