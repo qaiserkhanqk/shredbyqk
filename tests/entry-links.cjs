@@ -37,6 +37,18 @@ const INVITE = `m${Math.floor(NOW.getTime() / 864e5).toString(36)}-abcdef`; // a
       check('Log one meal opens Nutrition, no sign-up', !(await p.isVisible('#welcome')) && (await p.evaluate(() => document.querySelector('.screen.on')?.id)) === 'food');
       const s = await S(p);
       check('the start is counted as a route, nothing else about the person', counts(s)['route|meal|-|guest'] === 1 && !JSON.stringify(s.acq).match(/@|uid/), JSON.stringify(counts(s)));
+      // 18 Dec 2026 (V300 audit, Phase 3): the meal shortcut is a quick start in the shared lifecycle record, and a
+      // genuine meal afterwards is one activation. Before the fix all four of these were empty.
+      const ms = s.measure?.milestones || {};
+      check('Log one meal is a start: first_start, quick_start and the meal quick start are recorded', ms.first_start > 0 && ms.quick_start === ms.first_start && s.measure?.quickStart?.meal === ms.first_start, JSON.stringify(s.measure || null));
+      check('…choosing it is not an activation (no success yet)', !counts(s)['success|-|-|guest']);
+      await p.evaluate(() => { const S = window.__shred.S; (S.food ||= {}).log ||= []; S.food.log.push({ id: 'g1', at: Date.now(), meal: 'Lunch', source: 'search', ref: { t: 'dish', i: 4 }, kcal: 500 }); });
+      await p.click('body'); await p.clock.runFor(1200); await p.waitForTimeout(100);
+      const life = await p.evaluate(async () => { const U = await import('/js/usage.js'); const S = window.__shred.S; return { L: U.lifecycle(S), m: U.cohortMember(S) }; });
+      const s2 = await S(p);
+      check('a genuine guest meal: one acquisition success, first_action set, a cohort member', counts(s2)['success|-|-|guest'] === 1 && life.L.first_action > 0 && !!life.m && life.m.firstActionAt === life.L.first_action, JSON.stringify({ n: counts(s2), life }));
+      await p.click('body'); await p.clock.runFor(1200); await p.waitForTimeout(100);
+      check('…and it is not counted twice', counts(await S(p))['success|-|-|guest'] === 1);
       await c.close(); }
     { const { c, p } = await fresh();
       await p.click('#obMake');
@@ -60,6 +72,7 @@ const INVITE = `m${Math.floor(NOW.getTime() / 864e5).toString(36)}-abcdef`; // a
       check('exposure, landing, route and consent (no) counted under "invite"', n['exposure|-|invite|guest'] === 1 && n['landing|-|invite|guest'] === 1 && n['route|strength|invite|guest'] === 1 && n['consent|no|invite|guest'] === 1, JSON.stringify(n));
       check('without permission no source is kept', !s.acq.src);
       check('the code itself is kept only to spot a repeat, never in the counts', !JSON.stringify(s.acq.days).includes(INVITE));
+      check('…and declined, the raw code is not stored anywhere on the phone (18 Dec 2026)', !(await p.evaluate(() => JSON.stringify(localStorage))).includes(INVITE.split('-')[1]));
       // Repeated: the same link again shows the preview but is not counted twice.
       await p.goto(`https://shred.local/?go=strength&c=${INVITE}`); await p.waitForTimeout(500);
       s = await S(p); n = counts(s);
@@ -112,13 +125,21 @@ const INVITE = `m${Math.floor(NOW.getTime() / 864e5).toString(36)}-abcdef`; // a
     // 5. The optional invitation after a workout: editable, native share, cancel records nothing; never in distress.
     { const { c, p } = await fresh('/', { init: () => { window.__shareCalls = 0; navigator.share = async () => { window.__shareCalls++; const e = new Error('cancel'); e.name = 'AbortError'; throw e; }; } });
       await signUp(p, { route: 'physical' }); await p.waitForTimeout(300);
-      const offered = await p.evaluate(async () => { document.querySelector('#done').hidden = false; const m = await import('/js/entry-ui.js'); return m.offerAfterDone({}); });
+      // 18 Dec 2026 (V300 audit, Phase 3): no public https address configured (the shipped default), or a localhost,
+      // device-only or capacitor one: no invitation, and the day's offer is not used up.
+      const off = await p.evaluate(async () => {
+        document.querySelector('#done').hidden = false; const m = await import('/js/entry-ui.js'), L = await import('/js/entry-links.js'), out = [];
+        for (const b of ['', 'capacitor://localhost', 'https://localhost', 'http://shred.example.com', 'https://shred.local']) { L.ENTRY.publicBase = b; out.push(m.offerAfterDone({}) === false && !document.querySelector('#inviteFold') && !window.__shred.S.acqShareAt); }
+        L.ENTRY.publicBase = 'https://shred.example.com/'; return out;
+      });
+      check('no valid public address: no invitation and no cooldown recorded (unset, capacitor, localhost, http, .local)', off.every(Boolean), JSON.stringify(off));
+      const offered = await p.evaluate(async () => { const m = await import('/js/entry-ui.js'); return m.offerAfterDone({}); });
       check('after a real workout the invitation sits folded at the bottom', offered && await p.isVisible('#inviteFold') && !(await p.evaluate(() => document.querySelector('#inviteFold').open)));
       await p.click('#inviteFold summary');
       check('default words are generic and editable', (await p.inputValue('#inviteWords')) === 'Try a short session with me');
       await p.fill('#inviteWords', 'Come try this with me');
       const pv = await p.textContent('#invitePreviewText');
-      check('the preview shows the edited words and a link with only go, c and l', /^Come try this with me\s*https:\/\/shred\.local\/\?go=try&c=m[a-z0-9]+-[a-z0-9]{6}$/.test(pv.trim()), pv);
+      check('the preview shows the edited words and a link with only go, c and l', /^Come try this with me\s*https:\/\/shred\.example\.com\/\?go=try&c=m[a-z0-9]+-[a-z0-9]{6}$/.test(pv.trim()), pv);
       check('…no member ID, coach code or results in the link', !/uid|coach|member|kg|score/i.test(pv.split('\n')[1] || pv));
       const before = JSON.stringify((await S(p)).acq || null);
       await p.click('#inviteShare'); await p.waitForTimeout(300);
@@ -132,6 +153,7 @@ const INVITE = `m${Math.floor(NOW.getTime() / 864e5).toString(36)}-abcdef`; // a
       await signUp(p, { route: 'physical' }); await p.waitForTimeout(300);
       const r = await p.evaluate(async () => {
         const raw = JSON.parse(localStorage.getItem('shred_qk_v1')); const m = await import('/js/entry-ui.js');
+        (await import('/js/entry-links.js')).ENTRY.publicBase = 'https://shred.example.com/'; // so only distress/pain can stop it
         const d = new Date(); const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         window.__shred.S.moodLog = [{ day, at: Date.now(), mood: 1 }]; const low = m.offerAfterDone({});
         window.__shred.S.moodLog = []; const adverse = m.offerAfterDone({ adverse: true });

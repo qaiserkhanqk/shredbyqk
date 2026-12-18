@@ -8,11 +8,13 @@
 //   l   the language of the preview: en, ur or roman
 // Everything else is dropped on arrival and removed from the address bar. A member ID, symptom, diagnosis, plan,
 // result, coach access code, email or phone number is never read, kept or passed on, whatever it is called.
-// The public address is not hard-coded: buildLink takes a base, and the app uses ENTRY.publicBase or, while that is
-// empty, the address the app itself was opened from (which is also how a local preview works).
+// The public address is not hard-coded: buildLink takes a base, and the app uses ENTRY.publicBase. 18 Dec 2026 (V300
+// audit, Phase 3): the app no longer falls back to the address it was opened from. On the phone that is capacitor://
+// or a localhost address, which nobody else can open, so a "shared" invitation went nowhere and still used up the
+// day's offer. publicBase() below accepts only a public https address; with none configured, invitations stay off.
 
 export const LINK_VERSION = 1;
-export const ENTRY = { publicBase: '' }; // set once the public domain is confirmed; empty = the app's own address
+export const ENTRY = { publicBase: '' }; // set once QK confirms the public domain; empty = invitations off (never guessed)
 export const PARAMS = Object.freeze(['go', 'c', 'l']);
 export const LANGS = Object.freeze(['en', 'ur', 'roman']);
 
@@ -121,13 +123,33 @@ export function cleanedSearch(search) {
   return ''; // every parameter on an entry link is either used once or dropped, so none stays
 }
 
-/** Build a link. Throws on anything outside the contract, so a bad link is never shared. */
+// Host names that only work on this device or a private network, or are reserved and never public (RFC 2606, 6761,
+// 6762, 8375). A single-label name ("shred") or an IP literal is never a configured public address either.
+const PRIVATE_HOST = /(?:^|\.)(?:localhost|local|internal|intranet|lan|home|home\.arpa|corp|test|invalid|example|onion|localdomain)$/i;
+/**
+ * The public address invitations and campaign links may be built on, or null. Accepts only https with a public DNS
+ * name: no localhost, device-only or private address, IP literal, capacitor://, file:, ionic:// or other app scheme,
+ * user name or password. A query or fragment is dropped. Never throws.
+ */
+export function publicBase(candidate) {
+  const raw = String(candidate ?? '').trim(); if (!raw) return null;
+  let u; try { u = new URL(raw); } catch { return null; }
+  if (u.protocol !== 'https:' || u.username || u.password) return null;
+  const h = u.hostname.toLowerCase().replace(/\.$/, '');
+  if (!h || !h.includes('.') || PRIVATE_HOST.test(h)) return null;
+  if (/^[\d.]+$/.test(h) || h.startsWith('[') || h.includes(':')) return null; // IPv4 or IPv6 literal
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h) || h.split('.').some(p => !p || p.startsWith('-') || p.endsWith('-'))) return null;
+  return `${u.origin}${u.pathname}`;
+}
+
+/** Build a link. Throws on anything outside the contract, so a bad link is never shared. The base must pass
+ *  publicBase (18 Dec 2026: an http, localhost or device-only base used to be accepted). */
 export function buildLink({ base, dest, code = null, lang = null } = {}) {
-  if (!base || !/^https?:\/\/[^\s?#]+$/i.test(String(base).replace(/[?#].*$/, ''))) throw new Error('buildLink: base must be an http(s) address');
+  const b = publicBase(base);
+  if (!b) throw new Error('buildLink: base must be a public https address');
   if (!Object.hasOwn(DESTINATIONS, dest)) throw new Error(`buildLink: unknown destination "${dest}"`);
   if (code != null && !channelOf(code)) throw new Error('buildLink: the campaign code is not in the contract format');
   if (lang != null && !LANGS.includes(lang)) throw new Error('buildLink: lang must be en, ur or roman');
-  const b = String(base).replace(/[?#].*$/, '');
   const q = new URLSearchParams({ go: dest }); if (code) q.set('c', clean(code)); if (lang && lang !== 'en') q.set('l', lang);
   return `${b}?${q}`;
 }

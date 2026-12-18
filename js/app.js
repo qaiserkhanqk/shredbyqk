@@ -7171,6 +7171,7 @@ ENTRY.init({
   signedIn: () => !!cloud?.signedIn, billing: () => billingOf(S), hold: () => { try { return !!todayAdjust()?.hold; } catch { return false; } },
   startCalm: () => { $('#welcome').hidden = true; tab('calm'); startCalmNow(); },
   closeWelcome: () => { $('#welcome').hidden = true; bindPlan(); renderPrograms(); },
+  quickStarted: kind => { try { usageQuickStart(S, kind); } catch {} }, // the shared lifecycle start (V300 audit, 18 Dec 2026)
   openSetup: () => { $('#welcome').hidden = false; $('#qkStart').hidden = true; $('#ob2').classList.remove('qk-first'); $('#obFocusTitle').textContent = 'What\'s your main focus?'; drawObAreas(); obStep('ob2'); },
 });
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.

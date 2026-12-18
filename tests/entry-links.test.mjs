@@ -2,6 +2,7 @@
 // Run: TZ=Asia/Dubai node tests/entry-links.test.mjs   (and TZ=Asia/Karachi: the results must not change)
 import * as EL from '../js/entry-links.js';
 import * as ACQ from '../js/acquisition.js';
+import * as FA from '../js/firstaction.js';
 import { readFileSync } from 'node:fs';
 let pass = 0, fail = 0;
 const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
@@ -45,8 +46,10 @@ const edge = Date.parse('2027-01-31T20:30:00Z'); // 01:30 on 1 Feb in Karachi, 0
 ok('a campaign ends on the same instant for Karachi and Dubai', EL.codeStatus('v-squat01', { now: edge, campaigns: CAMPAIGNS }) === 'ok' && EL.codeStatus('v-squat01', { now: Date.parse('2027-02-01T00:00:00Z'), campaigns: CAMPAIGNS }) === 'expired');
 
 // Building links: a configurable base, no hard-coded domain, nothing outside the contract
-const link = EL.buildLink({ base: 'http://localhost:8080/index.html', dest: 'try', code: inv, lang: 'roman' });
-ok('buildLink uses the given base and only go, c and l', link.startsWith('http://localhost:8080/index.html?') && [...new URL(link).searchParams.keys()].join() === 'go,c,l', link);
+// 18 Dec 2026 (V300 audit, Phase 3): buildLink now takes only a public https base, so the fixture base moved from
+// http://localhost:8080 (refused now) to a reserved public example name.
+const link = EL.buildLink({ base: 'https://shred.example.com/index.html', dest: 'try', code: inv, lang: 'roman' });
+ok('buildLink uses the given base and only go, c and l', link.startsWith('https://shred.example.com/index.html?') && [...new URL(link).searchParams.keys()].join() === 'go,c,l', link);
 ok('a built link parses back to the same thing', EL.parseEntry(link, { now: NOW }).dest === 'try' && EL.parseEntry(link, { now: NOW }).channel === 'invite');
 let threw = 0; for (const bad of [{ base: 'ftp://x', dest: 'try' }, { base: 'https://x.test', dest: 'nowhere' }, { base: 'https://x.test', dest: 'try', code: 'QK7F3A' }, { base: '', dest: 'try' }]) { try { EL.buildLink(bad); } catch { threw++; } }
 ok('buildLink refuses a bad base, destination or a coach-style code', threw === 4, threw);
@@ -93,11 +96,15 @@ ok('another account on the same phone is never credited', ACQ.sourceFor(S, 'uid-
   ok('signed out, an account\'s source is not used', ACQ.sourceFor(T, null, NOW + 1000) === null && T.acq.src !== null); }
 { const T = {}; ACQ.arrive(T, v, { now: NOW }); ACQ.consent(T, v, true, { now: NOW });
   ok('a remembered source is forgotten after 30 days', ACQ.sourceFor(T, null, NOW + 31 * 864e5) === null); }
-{ const T = { sessions: [{ at: NOW - 1000 }, { at: NOW + 5000, demo: true }], food: { log: [{ at: NOW + 6000 }] } };
+// 18 Dec 2026 (V300 audit, Phase 3): acquisition.firstSuccessIn was replaced by the shared selector
+// js/firstaction.js firstEligibleAction. The fixture's sets now carry reps and its meal names a food (ref), because the
+// shared selector counts real work only (the old check took any non-demo entry, aborted or empty ones included).
+{ const T = { sessions: [{ at: NOW - 1000, ex: 'squat', reps: 5 }, { at: NOW + 5000, ex: 'squat', reps: 5, demo: true }], food: { log: [{ at: NOW + 6000, ref: { t: 'dish' } }] } };
   ok('no success counted before anyone arrived', ACQ.success(T, 'meal', { now: NOW + 7000 }) === false);
   ACQ.begin(T, NOW);
-  ok('first success found from the phone\'s own records (demo sets and earlier sets ignored)', ACQ.firstSuccessIn(T, NOW) === 'meal');
-  ok('first success counted once per person', ACQ.success(T, 'meal', { now: NOW + 7000 }) === true && ACQ.success(T, 'workout', { now: NOW + 8000 }) === false); }
+  ok('first success found from the phone\'s own records (demo sets and earlier sets ignored)', FA.firstEligibleAction(T, { since: NOW, now: NOW + 7000 })?.kind === 'meal');
+  ok('first success counted once per person', ACQ.success(T, FA.firstEligibleAction(T, { since: NOW, now: NOW + 7000 }), { now: NOW + 7000 }) === true && ACQ.success(T, 'workout', { now: NOW + 8000 }) === false);
+  ok('acquisition.firstSuccessIn is gone (one selector only)', !('firstSuccessIn' in ACQ)); }
 ok('roles: guest, member, payer only with a billing record', ACQ.roleOf({}) === 'guest' && ACQ.roleOf({ signedIn: true }) === 'member' && ACQ.roleOf({ signedIn: true, billing: { source: 'fixture', status: 'active' } }) === 'member' && ACQ.roleOf({ billing: { source: 'billing', status: 'active' } }) === 'payer');
 ok('payment is unknown without billing, confirmed only with it', ACQ.paymentStatus(null) === 'unknown' && ACQ.paymentStatus({ source: 'billing', status: 'active' }) === 'confirmed');
 ok('Karachi (UTC+5) and Dubai (UTC+4) can fall on different days', ACQ.dayIn(Date.parse('2026-12-16T19:30:00Z'), 'Asia/Karachi') === '2026-12-17' && ACQ.dayIn(Date.parse('2026-12-16T19:30:00Z'), 'Asia/Dubai') === '2026-12-16');

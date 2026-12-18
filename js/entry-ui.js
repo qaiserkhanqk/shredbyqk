@@ -11,6 +11,7 @@
 //   a safety hold or a session with pain flagged, and nothing is ever rewarded for sharing.
 import * as EL from './entry-links.js';
 import * as ACQ from './acquisition.js';
+import * as FA from './firstaction.js';
 import { careDue, todayEntry } from './mood.js';
 import { isCrisis, isDistress } from './muhammad-safety.js';
 import { urgentToday } from './urgent-note.js';
@@ -24,11 +25,18 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const DAY = 864e5;
 let ctx = null, scanT = 0;
 const visitStart = Date.now(); // this app visit (a guest's remembered link can join their account only in the same visit)
-// ctx = { S, persist, toast, joined, hasPlan, owner, signedIn, billing, hold, startCalm, openSetup, closeWelcome, tab }
+// ctx = { S, persist, toast, joined, hasPlan, owner, signedIn, billing, hold, startCalm, openSetup, closeWelcome, tab,
+//         quickStarted(kind) (js/usage.js quickStart: the shared lifecycle start) }
 
 const role = () => ACQ.roleOf({ signedIn: !!ctx.signedIn?.(), billing: ctx.billing?.() });
 const lang = () => { const S = ctx.S(); return S.food?.lang === 'ur' ? 'ur' : 'en'; };
-export const base = () => EL.ENTRY.publicBase || (location.origin + location.pathname);
+// 18 Dec 2026 (V300 audit, Phase 3): only a configured public https address (js/entry-links.js publicBase); null = no
+// invitation. The app's own address is no longer used: on the phone it is capacitor:// or localhost.
+export const base = () => EL.publicBase(EL.ENTRY.publicBase);
+/** Choosing a route is a start (V300 audit, Phase 3): every quick start goes through the shared lifecycle record
+ *  (first_start, quick_start), whether or not campaign links are switched on. Doing it is the activation; opening a
+ *  screen is neither. */
+const started = route => { const k = FA.ROUTE_QUICK[route]; if (k) { try { ctx.quickStarted?.(k); } catch {} } };
 
 /** Called once at start-up, after the sign-up and quick start are wired. */
 export function init(c) {
@@ -55,10 +63,13 @@ function scan() {
   if (!linksOn()) return;
   try {
     const S = ctx.S(); if (!S.acq?.arrived) return;
-    const k = ACQ.firstSuccessIn(S, S.acq.arrived);
+    // 18 Dec 2026 (V300 audit, Phase 3): the one shared selector (js/firstaction.js), so an aborted set, an unfinished
+    // break, a deleted record or demo data can never be an acquisition success, and the action is the same one the
+    // lifecycle's first_action and the cohort report read.
+    const act = FA.firstEligibleAction(S, { since: S.acq.arrived });
     const owner = ctx.owner?.() || null;
     let changed = false;
-    if (k && ACQ.success(S, k, { owner, role: role(), visitStart })) {
+    if (act && ACQ.success(S, act, { owner, role: role(), visitStart })) {
       // The funnel's last step: 'unknown' while the app has no billing record (today), 'confirmed' once one exists.
       ACQ.record(S, 'payment', { value: ACQ.paymentStatus(ctx.billing?.()), channel: ACQ.sourceFor(S, owner, Date.now(), { visitStart })?.channel || null, role: role() });
       S.acq.paid = ACQ.paymentStatus(ctx.billing?.()) === 'confirmed'; changed = true;
@@ -74,16 +85,17 @@ function scan() {
 /* ---------- The two starts ---------- */
 function wireStarts() {
   const S = () => ctx.S();
-  const note = r => { if (!linksOn()) return; try { ACQ.begin(S()); ACQ.record(S(), 'route', { value: r, role: role() }); ctx.persist(); } catch {} };
+  const note = r => { started(r); if (!linksOn()) { ctx.persist(); return; } try { ACQ.begin(S(), Date.now(), { owner: ctx.owner?.() || null }); ACQ.record(S(), 'route', { value: r, role: role() }); ctx.persist(); } catch {} };
   $('#obExplore')?.addEventListener('click', () => note('try'));
   $('#obMake')?.addEventListener('click', () => note('plan'));
   const meal = $('#qkStartMeal');
-  if (meal) meal.onclick = () => { note('meal'); openMeal(); };
+  if (meal) meal.onclick = () => { note('meal'); openMeal({ noted: true }); };
 }
 
 /** One meal, no diet: a guest is let in the same way "Skip" lets them in, then Food opens on the photo button. */
-function openMeal() {
+function openMeal({ noted = false } = {}) {
   const S = ctx.S();
+  if (!noted) started('meal');
   if (!ctx.joined()) { S.profile ||= {}; S.profile.signedUp = true; S.profile.quickStart ||= Date.now(); S.profile.startedAt ||= Date.now(); ctx.persist(); }
   ctx.closeWelcome(); ctx.tab('food');
   setTimeout(() => { const b = $('#foodPhotoBtn'); b?.classList.add('pulse-once'); b?.focus?.(); }, 300);
@@ -110,7 +122,7 @@ export function showPreview(entry, { preview = false } = {}) {
   const S = ctx.S(), joined = ctx.joined(), hasPlan = !!ctx.hasPlan(), offline = navigator.onLine === false;
   const v = EL.preview(entry, { joined, hasPlan, offline }), w = EL.words(entry.lang);
   const r = role(), creditable = !preview && entry.status === 'ok' && !!entry.channel;
-  if (!preview) { try { ACQ.arrive(S, entry, { role: r }); ctx.persist(); } catch {} }
+  if (!preview) { try { ACQ.arrive(S, entry, { role: r, owner: ctx.owner?.() || null }); ctx.persist(); } catch {} }
   const dir = entry.lang === 'ur' ? ' dir="rtl" lang="ur"' : '';
   const buttons = !v.dest ? `<button type="button" class="cta" data-entry="close">${esc(w.go)}</button>`
     : v.ask === 'replace' ? `<button type="button" class="cta" data-entry="keep">${esc(w.keep)}</button><button type="button" class="ghost" data-entry="rebuild">${esc(w.rebuild)}</button>`
@@ -142,7 +154,7 @@ export function showPreview(entry, { preview = false } = {}) {
     if (act === 'rebuild') { closeSheet(); return ctx.openSetup(); }
     if (act === 'safe') return route(v.dest, { safe: true });
     if (act === 'unsafe') return holdCard(w);
-    if (act === 'calm') { closeSheet(); return ctx.startCalm(); }
+    if (act === 'calm') { closeSheet(); started('calm'); return ctx.startCalm(); }
     if (act === 'go') return route(v.dest, { w });
   };
 }
@@ -160,7 +172,7 @@ function route(dest, { safe = false, w = EL.words('en') } = {}) {
     if (acts) { acts.innerHTML = `<p id="entrySafetyQ"><b>${esc(w.safetyQ)}</b></p><button type="button" class="cta" data-entry="safe">${esc(w.safetyNo)}</button><button type="button" class="ghost" data-entry="unsafe">${esc(w.safetyYes)}</button>`; return; }
   }
   closeSheet();
-  if (dest === 'calm') return ctx.startCalm();
+  if (dest === 'calm') { started('calm'); return ctx.startCalm(); }
   if (dest === 'meal') return openMeal();
   if (dest === 'plan') { if (joined) return ctx.openSetup(); $('#welcome').hidden = false; return $('#obMake')?.click(); }
   if (!joined) return showQuick(dest === 'try' ? null : dest);
@@ -186,8 +198,12 @@ export function offerAfterDone(f = {}) {
   const S = ctx.S(), now = Date.now();
   const ok = EL.shareAllowed({ success: true, demo: !!f.demo, hold: !!ctx.hold?.(), distress: distressNow(S, now), adverse: !!f.adverse || adverseToday(S, now), lastOffered: S.acqShareAt || 0, now });
   const host = $('#doneBody'); if (!ok || !host) return false;
+  // 18 Dec 2026 (V300 audit, Phase 3): the link is built BEFORE the day's offer is used up. No public https address
+  // configured (or an invalid one): no invitation, and nothing is recorded, so a later valid set-up still offers it.
+  const b = base(); if (!b) return false;
+  let link; try { link = EL.buildLink({ base: b, dest: 'try', code: EL.inviteCode(now), lang: lang() === 'en' ? null : lang() }); } catch { return false; }
   S.acqShareAt = now; ctx.persist();
-  const w = EL.words(lang()), link = EL.buildLink({ base: base(), dest: 'try', code: EL.inviteCode(now), lang: lang() === 'en' ? null : lang() });
+  const w = EL.words(lang());
   const v = EL.preview({ dest: 'try', lang: lang(), status: 'ok', channel: 'invite' });
   const d = document.createElement('details'); d.className = 'fold invite-fold'; d.id = 'inviteFold';
   d.innerHTML = `<summary class="small">${esc(w.shareTitle)} <span class="muted">Optional</span></summary>
