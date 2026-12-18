@@ -2839,3 +2839,8 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 .sp-line { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--line); }
 .sp-line:last-of-type { border-bottom: 0; }
 #spNow .lp-plan { border: 0; padding: 0; background: none; }
+/* Hearing in noise (js/hearing-ui.js) */
+.hrn-typed { display: flex; gap: 10px; justify-content: center; }
+.hrn-slot { width: 52px; height: 60px; border-radius: var(--r-sm); border: 1px solid var(--line); display: grid; place-items: center; font: 700 1.8rem var(--f-display, inherit); }
+.hrn-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.hrn-pad button { min-height: 56px; font-size: 1.4rem; }

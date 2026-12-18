@@ -9,6 +9,9 @@ export const PROTO_FLAGS = {
   skinTissue3D: { default: false, label: '3D skin and scalp cross-section (prototype)', desc: 'Adds a 3D block of skin you can turn, on the Skin and Hair pages, with its layers, hair follicles and glands labelled. It is an illustration, not a picture of your skin.' },
   // js/library-gaps.js: 10 exercises from free-exercise-db (public domain), 17 Dec 2026.
   // js/scalp.js + js/scalp-ui.js: guided scalp photos, QK 17 Dec 2026. Photo estimates only; see the evidence file.
+  // js/hearing.js + js/hearing-ui.js: digits-in-noise hearing check (Smits 2013; antiphasic, De Sousa 2020), 18 Dec 2026.
+  // Off until QK reviews it: the recordings are not normed like the published versions (see hearing.js).
+  hearingCheck: { default: false, label: 'Hearing in noise check (prototype)', desc: 'Adds a 4-minute check on the Mouth, eyes and ears page: three digits in a hiss through headphones, repeated until the app finds the level where you hear half of them. Compared with your own earlier runs. Not a hearing test.' },
   scalpScanner: { default: false, label: 'Scalp scanner: guided hair and scalp photos (prototype)', desc: 'Guided photos of your crown, parting, hairline and temples, taken the same way each time, with a slider to compare months. Photos stay on this phone. Its numbers are photo estimates for your own tracking, not a medical reading.' },
   libraryGaps: { default: false, label: 'Extra exercises: pullover, glute-ham raise and more (prototype)', desc: 'Adds 10 common gym exercises the library was missing, with voice guidance. Off until the coaching text is reviewed.' },
 };

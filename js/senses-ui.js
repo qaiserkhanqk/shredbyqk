@@ -1,6 +1,7 @@
 // Mouth, eyes and ears screen (Longevity). Logic: js/senses.js. Answers in S.senses = { answers: { id: bool }, at }.
 import * as SE from './senses.js';
 import { planHTML, resultHTML, checkHTML } from './longevity-plan.js';
+import { readProtoFlags } from './proto-flags.js';
 
 let X = null;
 const $ = q => document.querySelector(q);
@@ -17,8 +18,11 @@ export function renderSenses() {
   $('#seResultPlan').innerHTML = (red.length ? '<div class="card lp-doctor" role="alert" id="seRed"><b>Something you ticked needs a professional soon. See the list at the bottom of your plan.</b></div>' : '')
     + resultHTML(tiles, { id: 'se', title: 'What stands out' })
     + planHTML(SE.sensesPlan(a, { minor: X.S.profile?.ageBand === 'under18', age: +X.S.profile?.age || null }), { id: 'se', title: 'Your mouth, eyes and ears plan', lead: done ? 'Built from your answers.' : 'The basics. Answer the questions to fit it to you.' });
+  const hc = $('#seHearing'); if (hc) { const on = !!readProtoFlags().hearingCheck; hc.hidden = !on;
+    hc.innerHTML = on ? `<div class="card-head"><b>Hearing in noise</b><span class="muted small">4 minutes · headphones</span></div><p class="small" style="margin:0">Digits in a hiss, to track how well you follow speech in noise over time.</p><button type="button" class="cta" data-sehearing>Check your hearing in noise</button>` : ''; }
 }
 function onClick(e) {
+  if (e.target.closest('[data-sehearing]')) return X.go?.('hearing');
   const q = e.target.closest('[data-seq]');
   if (q) { const s = st(), v = q.dataset.v === '1'; if (s.answers[q.dataset.seq] === v) delete s.answers[q.dataset.seq]; else s.answers[q.dataset.seq] = v; return renderSenses(); }
   if (e.target.closest('[data-sesave]')) { const s = st(); s.at = Date.now(); X.persist(); X.toast('Saved.'); return renderSenses(); }
