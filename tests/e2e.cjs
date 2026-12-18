@@ -1115,7 +1115,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
 
   // Athletes: sport → position → season builds a programme; mixed-action bowlers get a warning.
   await p.goto('https://shred.local/'); await go('train'); await p.evaluate(() => { document.querySelector('#trainLibrary').hidden = false; }); await tap('#athleteBtn');
-  check('athletes: every sport to choose from (10 with marathon and HYROX)', (await p.$$('#rsheetBody [data-sport]')).length === 10);
+  // 18 Dec 2026, deliberate change: wrestling, BJJ, taekwondo and Muay Thai added (QK: "build ... the four sport profiles"). Was: 10.
+  check('athletes: every sport to choose from (14 with marathon, HYROX and the four combat sports)', (await p.$$('#rsheetBody [data-sport]')).length === 14);
   await p.click('[data-sport=cricket]'); await p.click('[data-role=fastMixed]'); await p.click('[data-phase=off]'); await p.waitForTimeout(200);
   check('athletes: mixed-action fast bowler programme, with the back-injury warning', /Fast bowler: mixed action/.test(await p.textContent('#rsheetBody')) && /lumbar stress/.test(await p.textContent('#rsheetBody')) && /Trap-Bar Deadlift/.test(await p.textContent('#rsheetBody')));
   // Season planner: the season (macro), this block (meso), this week (micro), and the next block.
