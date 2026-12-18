@@ -18,6 +18,7 @@
     "sim:6mo": "node tools/simulate-6mo.mjs",
     "sim:scenarios": "node tools/simulate-6mo.mjs --scenarios",
     "audit:nav": "node tools/nav-audit.cjs",
+    "audit:ux": "node tools/ux-audit/inventory.mjs --out ${OUT:-/private/tmp/claude-501/s/487708574527/scratchpad/ux-coverage/run}/coverage && node tools/ux-audit/route-graph.mjs --out ${OUT:-/private/tmp/claude-501/s/487708574527/scratchpad/ux-coverage/run}/coverage && node tests/ux-audit-runtime.cjs",
     "research:start": "node research/server/server.js",
     "research:demo": "node research/tools/demo.mjs",
     "research:test": "node research/tests/ingest.test.mjs && node research/tests/analysis.test.mjs && node research/tests/extensions.test.mjs && node research/tests/api.test.mjs && node research/tests/regressions-b3d9589.test.mjs && node research/tests/regressions-f67000b.test.mjs && node research/tests/migration.test.mjs && node research/tests/regressions-21317c5.test.mjs && node research/tests/security.test.mjs && node research/tests/acceptance.test.mjs && node research/tests/https.test.mjs",
