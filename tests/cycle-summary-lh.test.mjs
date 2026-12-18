@@ -82,7 +82,8 @@ function person() {
 }
 
 /* ---------------- B. Ovulation-test (LH) results as a plain record ---------------- */
-check('B1 research flag lhTests exists and is off by default', FLAG_DEFS.lhTests?.default === false && readFlags({ getItem: () => null }).lhTests === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
+check('B1 research flag lhTests exists and is on by default', FLAG_DEFS.lhTests?.default === true && readFlags({ getItem: () => null }).lhTests === true);
 check('B1 LH is not a symptom category, so pattern, suggestion and forecast code never scan it', !('lh' in M.CATEGORIES));
 await guard('B2', async () => {
   const s = person();

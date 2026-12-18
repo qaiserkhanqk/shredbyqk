@@ -7,7 +7,9 @@ let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  — ' + detail : ''}`); if (!ok) fails++; };
 
 // Flag OFF by default: the library is unchanged.
-check('flag exists and is OFF by default', FLAG_DEFS.libraryGaps?.default === false && readFlags({ getItem: () => null }).libraryGaps === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
+check('flag exists and is ON by default', FLAG_DEFS.libraryGaps?.default === true && readFlags({ getItem: () => null }).libraryGaps === true);
+globalThis.localStorage = { getItem: k => k === PROTO_KEY ? JSON.stringify({ libraryGaps: false }) : null, setItem() {} };
 const off = await import('../js/library.js?off');
 check('flag off: none of the new exercises are in the library', GAPS.every(g => !off.LIB[g[0]]));
 

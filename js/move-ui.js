@@ -303,7 +303,7 @@ export function mountViewer(root, frames, opts = {}) {
   };
   // Frame pacing on the 3D skeleton: if playback runs slow, the next replay loads a lighter level (js/skeleton3d.js).
   const gaps = [];
-  const pace = dt => { if (!r3 || !dt || slowSaved) return; gaps.push(dt); if (gaps.length > 60) gaps.shift(); if (slowFrames(gaps)) { const next = lighterLod(opts.skeleton.lod || 'high'); if (next) saveLod(next); slowSaved = true; } };
+  const pace = dt => { if (!r3 || !dt || slowSaved) return; gaps.push(dt); if (gaps.length > 60) gaps.shift(); if (slowFrames(gaps)) { const next = lighterLod(opts.skeleton.lod || 'high'); if (next) saveLod(next); r3.setPbr?.(false); slowSaved = true; } };
   let slowSaved = false;
   const loop = now => { if (dead) return; const dt = last ? now - last : 0; last = now; pace(dt); clock.tick(dt); draw(); raf = clock.playing ? (doc.defaultView.requestAnimationFrame(loop)) : 0; if (!clock.playing) last = 0; };
   const start = () => { clock.play(); last = 0; if (!raf) raf = doc.defaultView.requestAnimationFrame(loop); };
@@ -603,9 +603,11 @@ export const athleteReceiptCard = (payload, { retest = '', coachMessage = '' } =
 const STATUS_WORDS = { 'ready-for-review': 'Awaiting review', 'needs-retake': 'Needs a new recording', processing: 'Processing', queued: 'Queued', uploading: 'Uploading', failed: 'Failed: try again', approved: 'Approved', delivered: 'Sent to athlete', restricted: 'Clinical restriction' };
 const NEXT = { 'ready-for-review': 'Review', 'needs-retake': 'Request retake', failed: 'Retry', approved: 'Send', restricted: 'Read restriction' };
 /** Squad queue. rows: [{ id, athlete, team, position, test, date, status, quality ('complete'|'partial'|'missing'), retestDue }] */
-export const coachQueueTable = rows => `<table class="mv-table"><caption>Squad assessments</caption>
+// Wrapped in its own sideways-scrolling box (18 Dec 2026): the table is wider than a phone, and unwrapped it widened the
+// whole coach page and the preview page (pushing the replay trace off screen).
+export const coachQueueTable = rows => `<div class="mv-scroll" role="region" aria-label="Squad assessments, scrolls sideways" tabindex="0"><table class="mv-table"><caption>Squad assessments</caption>
   <thead><tr><th scope="col">Athlete</th><th scope="col">Team · position</th><th scope="col">Test</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Data</th><th scope="col">Retest due</th><th scope="col">Next</th></tr></thead>
-  <tbody>${rows.map(r => `<tr data-id="${esc(r.id)}"><td>${esc(r.athlete)}</td><td>${esc(r.team)} · ${esc(r.position)}</td><td>${esc(r.test)}</td><td>${esc(r.date)}</td><td>${esc(STATUS_WORDS[r.status] || r.status)}</td><td>${esc({ complete: 'Complete', partial: 'Partial: some measures withheld', missing: 'Missing' }[r.quality] || r.quality)}</td><td>${esc(r.retestDue || '–')}</td><td>${NEXT[r.status] ? `<button type="button" data-next="${esc(r.id)}">${NEXT[r.status]}</button>` : ''}</td></tr>`).join('')}</tbody></table>`;
+  <tbody>${rows.map(r => `<tr data-id="${esc(r.id)}"><td>${esc(r.athlete)}</td><td>${esc(r.team)} · ${esc(r.position)}</td><td>${esc(r.test)}</td><td>${esc(r.date)}</td><td>${esc(STATUS_WORDS[r.status] || r.status)}</td><td>${esc({ complete: 'Complete', partial: 'Partial: some measures withheld', missing: 'Missing' }[r.quality] || r.quality)}</td><td>${esc(r.retestDue || '–')}</td><td>${NEXT[r.status] ? `<button type="button" data-next="${esc(r.id)}">${NEXT[r.status]}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
 
 /**
  * An angle-time curve as SVG. series: [{ t (ms), v (deg or null) }]. Gaps (null) are drawn as gaps and shaded, never

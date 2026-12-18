@@ -17,7 +17,9 @@ const consent = { consent: true, consentVersion: 1, ageYears: 30, parentConsent:
 
 // Switch and key gate
 const st = mem(); st.setItem('k', 'test-key');
-ok(!DP.pairedOffered({ storage: st, config: CFG }), 'off: pairCapture ships off');
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
+ok(DP.pairedOffered({ storage: st, config: CFG }), 'pairCapture ships on');
+setMoveFlag('pairCapture', false, st); ok(!DP.pairedOffered({ storage: st, config: CFG }), 'switched off on this phone: not offered');
 setMoveFlag('pairCapture', true, st);
 ok(DP.pairedOffered({ storage: st, config: CFG }), 'on with switch, endpoint and key');
 ok(!DP.pairedOffered({ storage: st, config: CFG, key: '' }), 'no key → not offered');

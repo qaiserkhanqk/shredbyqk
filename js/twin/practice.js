@@ -61,7 +61,7 @@ export function mountPractice(container) {
   card.className = 'card stack'; card.dataset.twinPractice = '1';
   card.innerHTML = `<span class="eyebrow">Practice</span><h2 class="display h2" style="margin:0">Six-cue attention practice</h2>
   <p class="muted small" style="margin:0">Tap the side you see, or hear with stereo headphones at a comfortable volume. Six cues, then it stops. Nothing is saved, and it is practice, not a test.</p>
-  <div class="btn-row"><select id="twp-mode" aria-label="Cue type"><option value="visual">Arrows</option><option value="audio">Stereo sound</option></select><button type="button" class="ghost" id="twp-go">Start</button><button type="button" class="ghost" id="twp-stop" hidden>Stop</button></div>
+  <div class="btn-row"><select id="twp-mode" aria-label="Cue type" style="min-height:44px"><option value="visual">Arrows</option><option value="audio">Stereo sound</option></select><button type="button" class="ghost" id="twp-go">Start</button><button type="button" class="ghost" id="twp-stop" hidden>Stop</button></div>
   <b id="twp-cue" role="status" aria-live="polite">Ready for six cues</b>
   <div class="btn-row"><button type="button" class="ghost" id="twp-Left">← Left</button><button type="button" class="ghost" id="twp-Right">Right →</button></div><output id="twp-result" class="muted small"></output>`;
   container.append(card);

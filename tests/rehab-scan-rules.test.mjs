@@ -17,7 +17,8 @@ const dec = (ticks, o = {}) => R.decide([item(ticks, o)], { now: NOW, phase: o.p
 
 // Off by default, unsigned
 const st = mem();
-check('scanRules flag is OFF by default', IM.IMAGING_FLAGS.scanRules.default === false && IM.scanRulesOn(st) === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
+check('scanRules flag is ON by default', IM.IMAGING_FLAGS.scanRules.default === true);
 IM.setImagingFlag('scanRules', true, st); IM.setImagingFlag('imagingReport', false, st);
 check('scanRules alone does nothing without the scan-report flag', IM.scanRulesOn(st) === false);
 IM.setImagingFlag('imagingReport', true, st);

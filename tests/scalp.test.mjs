@@ -32,7 +32,8 @@ function blur({ data, w, h }, rad = 3) {
 
 /* ---------- Flag ---------- */
 ok('flag exists', !!PROTO_FLAGS.scalpScanner);
-ok('flag OFF by default', PROTO_FLAGS.scalpScanner.default === false && readProtoFlags({ getItem: () => null }).scalpScanner === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
+ok('flag ON by default', PROTO_FLAGS.scalpScanner.default === true && readProtoFlags({ getItem: () => null }).scalpScanner === true);
 
 /* ---------- Views ---------- */
 ok('five standard views', SC.VIEWS.map(v => v.id).join() === 'crown,parting,front,templeL,templeR');

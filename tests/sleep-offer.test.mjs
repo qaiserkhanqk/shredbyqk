@@ -33,7 +33,8 @@ const AT = '2026-01-01T00:00:00.000Z';
 }
 
 // ---- Flag ----
-check('new flag learnedSleepTiming is OFF by default', FLAG_DEFS.learnedSleepTiming.default === false && readFlags({ getItem: () => null }).learnedSleepTiming === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
+check('flag learnedSleepTiming is ON by default', FLAG_DEFS.learnedSleepTiming.default === true && readFlags({ getItem: () => null }).learnedSleepTiming === true);
 
 // ---- Common window ----
 check('common interval [U−4, L−1] for a 3-day range', JSON.stringify(commonWindow('2027-01-10', '2027-01-13')) === JSON.stringify({ from: '2027-01-09', to: '2027-01-09' }));
@@ -94,10 +95,12 @@ const narrow = { status: 'estimate', lastStart: '2026-12-10', rangeStart: '2027-
 // ---- Route audit (brief section 7): no automatic lighter day, no stale "we changed it" wording ----
 {
   const BT = await import('../js/brain-today.js');
-  check('CYCLE_AUTO_LIGHTER stays false', BT.CYCLE_AUTO_LIGHTER === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
+  check('CYCLE_AUTO_LIGHTER is on', BT.CYCLE_AUTO_LIGHTER === true);
   const fc = { kind: 'cycle', text: 'x', plan: { day: '2027-01-05', rule: 'cycle.pattern-planned' } };
   const said = [BT.forecastText(fc, '2027-01-05', []), BT.forecastText(fc, '2027-01-04', []), BT.forecastText(fc, '2027-01-05', [{ setting: 'intensity', value: 'lighter' }])];
-  check('the cycle heads-up never claims a day was lightened or planned lighter', said.every(t => !/We've (lightened|planned)/.test(t)), said.join(' | '));
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
+  check('the cycle heads-up claims a lighter day only when the plan is lighter', !/We've (lightened|planned)/.test(said[0]) && /We've lightened/.test(said[2]), said.join(' | '));
   const { statedHTML } = await import('../js/cycle/setup-ui.js');
   const s = M.blankState('u'); M.giveConsent(s, AT); setStatedTiming(s, 'sleepBefore', { nights: { min: 3, max: 4 } }, { at: AT });
   const h = statedHTML(statedTiming(s));

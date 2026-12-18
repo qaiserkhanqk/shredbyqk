@@ -56,7 +56,8 @@ const LAB = `(() => {
     const R = (fn, arg) => p.evaluate(([f, a]) => new Function('r', 'a', f)(document.querySelector('.twin-host').shadowRoot, a), [fn, arg]);
 
     /* ---- 1. Review my body on, lab off: nothing new ---- */
-    await setFlags({ bodyReview: true }); await go('today');
+    // 18 Dec 2026: every switch now ships on, so the 'lab off' path turns the lab switches off explicitly.
+    await setFlags({ bodyReview: true, twinLab: false, kneeModel: false, homeCalendar: false, viewerLarge: false }); await go('today');
     check('lab off: no week calendar on Home', await p.evaluate(() => document.getElementById('homeCal')?.hidden !== false));
     await open();
     await p.waitForTimeout(400);
@@ -70,7 +71,7 @@ const LAB = `(() => {
     await go('today');
     if (process.env.DBG) console.log(await p.evaluate(async () => { const m = await import('/js/proto-flags.js'); return JSON.stringify({ f: m.readProtoFlags(), hid: document.getElementById('homeCal').hidden, html: document.getElementById('homeCal').innerHTML.length, prog: !!window.__shred.S.program, n: window.__shred.S.sessions.length }); }));
     const cal = await p.$$eval('#homeCal [data-homecal]', bs => bs.map(b => b.getAttribute('aria-label')));
-    check('Home: this week under the date, seven days, today marked', cal.length === 7 && cal.filter(l => /^Today,/.test(l)).length === 1 && await p.evaluate(() => { const d = document.getElementById('dateLine'), h = document.getElementById('homeCal'); return d.getBoundingClientRect().bottom <= h.getBoundingClientRect().top; }), cal.join(' | '));
+    check('Home: this week below the date (under today\'s workout since 18 Dec), seven days, today marked', cal.length === 7 && cal.filter(l => /^Today,/.test(l)).length === 1 && await p.evaluate(() => { const d = document.getElementById('dateLine'), h = document.getElementById('homeCal'); return d.getBoundingClientRect().bottom <= h.getBoundingClientRect().top; }), cal.join(' | '));
     await shot('lab-home-week');
     await p.click('#homeCal .tcal-d.now'); await p.waitForTimeout(300);
     check('Home: tapping a day opens it in Train', await p.evaluate(() => document.getElementById('train')?.classList.contains('on')));
@@ -125,7 +126,26 @@ const LAB = `(() => {
     await shot('lab-viewer-large');
     check('viewer, large: controls fold away under one summary', await p.evaluate(() => document.querySelector('.av-tools > summary')?.textContent === 'Layers, zoom and search'));
     await p.evaluate(() => window.__av.close());
+    // Pinch: two pointers spreading apart, centred right of the middle, zoom in and move the view towards that point.
+    await vopen(true); await p.waitForTimeout(800);
+    const pin = await p.evaluate(() => { const cv = document.querySelector('.av-canvas'), r = cv.getBoundingClientRect(), cx = r.left + r.width * 0.7, cy = r.top + r.height / 2;
+      const ev = (t, id, x) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: cy, bubbles: true, pointerType: 'touch', isPrimary: id === 1 }));
+      const z0 = window.__av.state.zoom, p0 = window.__av.state.pan[0];
+      ev('pointerdown', 1, cx - 30); ev('pointerdown', 2, cx + 30); ev('pointermove', 1, cx - 90); ev('pointermove', 2, cx + 90); ev('pointerup', 1, cx - 90); ev('pointerup', 2, cx + 90);
+      return { z0, z1: window.__av.state.zoom, p0, p1: window.__av.state.pan[0] }; });
+    check('pinch: spreading two fingers zooms in, towards the point between them', pin.z1 > pin.z0 * 1.5 && pin.p1 > pin.p0, JSON.stringify(pin));
+    await p.evaluate(() => window.__av.close());
     check('viewer closes cleanly', await p.evaluate(() => !document.querySelector('.av-sheet')));
+
+    /* ---- 3b. A shoulder plan shows the shoulder drawing ---- */
+    await p.evaluate(() => { const S = window.__shred.S; S.rehab.active = { ...S.rehab.active, cond: 'cuff' }; });
+    const shoulderCond = await p.evaluate(async () => (await import('/js/rehab.js')).COND.cuff?.area === 'Shoulder');
+    if (shoulderCond) {
+      await open(); await p.waitForFunction(() => document.querySelector('.twin-host')?.shadowRoot?.getElementById('labBrain'), null, { timeout: 5000 });
+      check('shoulder rehab: the shoulder drawing, moved by its slider, with its own legend', await R("const s = r.querySelector('#labJoint svg'); if (!s || s.dataset.joint !== 'shoulder') return false; const i = r.querySelector('#labJoint input'); i.value = 150; i.dispatchEvent(new Event('input')); return r.querySelector('#labJoint svg').dataset.angle === '150' && /150° raising the arm/.test(r.querySelector('#labJoint output').textContent) && !r.querySelector('#labKnee')"));
+      const h = await p.evaluateHandle(() => document.querySelector('.twin-host').shadowRoot.getElementById('labJoint')); await shot('lab-shoulder', h.asElement());
+      await go('today');
+    } else check('shoulder rehab condition (cuff) exists', false);
 
     /* ---- 4. Large screen ---- */
     await p.setViewportSize({ width: 1280, height: 900 }); await open(); await p.waitForTimeout(300);

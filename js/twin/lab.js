@@ -3,7 +3,7 @@
 // plan: the joined-up week is a suggestion the person accepts, edits, postpones or declines (onRespond records it).
 import { fields, SPARSE } from './core.js';
 import { timeline, beforeAfter, muscleMap, MAP_WORDS, coordinated, story, BRAIN_REGIONS, BRAIN_NOTE } from './lab-core.js';
-import { kneeSvg, KNEE_LEGEND, KNEE_NOTE, KNEE_MAX } from './knee.js';
+import { jointSvg, jointRange, jointLegend, jointNote, jointTitle, angleWords, jointForArea } from './joint-drawings.js';
 import { labCss } from './tokens.js';
 
 const fmt = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -19,9 +19,9 @@ const BODY = 'M60 8a12 12 0 1 1 0 24a12 12 0 1 1 0-24ZM44 36h32l14 16-6 56-8-2 4
 
 /**
  * Add the lab sections to the review. root: the review's shadow root. s: the twin snapshot.
- * opts: { next(group) → day|null, unwell, onRespond(choice, response), knee: { side } | null, have: field keys with data }
+ * opts: { next(group) → day|null, unwell, onRespond(choice, response), knee: { side } | null, joint: { id, side } | null, have: field keys with data }
  */
-export function mountLab(root, s, { next, unwell = false, onRespond, knee = null, have = [] } = {}) {
+export function mountLab(root, s, { next, unwell = false, onRespond, knee = null, joint = null, have = [] } = {}) {
   const style = h('style'); style.textContent = labCss(':host') + `
   .lab{border-color:var(--lab-line)!important;background:var(--lab-surface)!important}
   .lab .eb{color:var(--lab-lime)}.lab button[aria-pressed=true]{border-color:var(--lab-emerald);color:var(--lab-text)}
@@ -104,13 +104,16 @@ export function mountLab(root, s, { next, unwell = false, onRespond, knee = null
     draw();
   }
 
-  // §11 Knee: articulated drawing for knee rehab (kneeModel switch, needs physio review).
-  if (knee) {
-    const sec = section('labKnee', 'Knee', 'How a knee bends'), box = h('div', { class: 'knee' }), out = h('output', { 'aria-live': 'polite' });
-    const slide = h('input', { type: 'range', min: '0', max: String(KNEE_MAX), value: '30', 'aria-label': 'Bend the knee drawing' });
-    const draw = () => { box.innerHTML = kneeSvg(+slide.value, { side: knee.side }); out.textContent = `${slide.value}° bend`; };
+  // §11 Joints: articulated drawing for the rehab plan's joint (kneeModel switch). Knee: js/twin/knee.js; hip, ankle,
+  // shoulder, elbow, wrist, lower back and neck: js/twin/joint-drawings.js. `knee` is the older name for { side }.
+  const jt = joint ? { id: joint.id || jointForArea(joint.area), side: joint.side } : knee ? { id: 'knee', side: knee.side } : null, rg = jt?.id && jointRange(jt.id);
+  if (rg) {
+    const isKnee = jt.id === 'knee', word = jointTitle(jt.id).replace(/^How an? /, '').split(' ')[0];
+    const sec = section(isKnee ? 'labKnee' : 'labJoint', word[0].toUpperCase() + word.slice(1), jointTitle(jt.id)), box = h('div', { class: 'knee' }), out = h('output', { 'aria-live': 'polite' });
+    const slide = h('input', { type: 'range', min: String(rg.min), max: String(rg.max), value: String(rg.start), 'aria-label': `Move the ${word} drawing` });
+    const draw = () => { box.innerHTML = jointSvg(jt.id, +slide.value, { side: jt.side }); out.textContent = angleWords(jt.id, +slide.value); };
     slide.oninput = draw; draw();
-    sec.append(box, h('label', { text: 'Bend ' }, slide), out, h('div', { class: 'legend' }, ...KNEE_LEGEND.map(l => h('span', {}, h('i', { style: `background:${l.color}` }), l.words))), h('p', { class: 'muted', text: KNEE_NOTE }));
+    sec.append(box, h('label', { text: isKnee ? 'Bend ' : 'Move ' }, slide), out, h('div', { class: 'legend' }, ...jointLegend(jt.id).map(l => h('span', {}, h('i', { style: `background:${l.color}` }), l.words))), h('p', { class: 'muted', text: jointNote(jt.id) }));
   }
 
   // §14 Brain regions, for learning; practice tasks are named, nothing is measured.

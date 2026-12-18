@@ -21,6 +21,9 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     // Short sign-up (2026-12-12): focus first, no posture/activity/food/mind/bloods steps; the name is on the plan screen.
     // complete brief 13 Dec 2026 §2: sign-up is now Welcome → about you → body → route → week → route questions → food → optional health → plan (shared helper).
     await signUp(p, { route: 'rehab', injury: 'Knee', name: 'Test' }); await p.waitForTimeout(800);
+    // 18 Dec 2026, deliberate change: Oxford Scores and FRAX wording now ship on (QK confirmed the licences). This test
+    // checks the switched-off path first, so it turns both off on this phone; the on path is checked further down.
+    await p.evaluate(() => localStorage.setItem('shred_joint_flags_v1', JSON.stringify({ oxfordScores: false, fraxWording: false })));
     await p.evaluate(() => { window.__shred.S.profile.age = 30; window.__shred.S.profile.ageSetAt = Date.now(); });
     const appSrc = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
     check('the joints screens load lazily (no static import in app.js)', !/^import .*joints/m.test(appSrc) && /import\('\.\/joints-ui\.js'\)/.test(appSrc));
@@ -76,7 +79,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
 
     // 6. Knee and hip
     await tap('[data-jsec=fn]');
-    check('Oxford scores off and labelled as needing a licence', /needs licence \(Oxford University Innovation\)/.test(await text('#jfOxOff')) && !(await p.$('#jfOx')));
+    check('Oxford scores switched off here, with the licence holder named', /licence confirmed by QK, 18 Dec 2026 \(Oxford University Innovation\)/.test(await text('#jfOxOff')) && !(await p.$('#jfOx')));
     await tap('#jfSave');
     check('function rating saved', /Your last ratings: 5/.test(await text('#jfTrend')));
     await p.evaluate(() => localStorage.setItem('shred_joint_flags_v1', JSON.stringify({ oxfordScores: true })));
@@ -85,7 +88,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     for (let i = 0; i < 12; i++) await p.selectOption(`#jfOx [data-oxi="${i}"]`, '3');
     await tap('#jfOxSave');
     check('Oxford total worked out (36 of 48)', /36/.test(await text('#jfOx')));
-    await p.evaluate(() => localStorage.removeItem('shred_joint_flags_v1'));
+    await p.evaluate(() => localStorage.setItem('shred_joint_flags_v1', JSON.stringify({ oxfordScores: false, fraxWording: false })));
 
     // 5. Review request, server off
     await tap('[data-jsec=review]');
@@ -96,7 +99,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     // 7. About
     await tap('[data-jsec=about]');
     const about = await text('#jaAbout');
-    check('transparency page: maker, funding, evidence, data, contact, not a replacement, licences', ['Who made it', 'Who pays', 'Evidence', 'Your data', 'contact', 'Not a replacement', 'needs licence'].every(w => about.includes(w)));
+    check('transparency page: maker, funding, evidence, data, contact, not a replacement, licences', ['Who made it', 'Who pays', 'Evidence', 'Your data', 'contact', 'Not a replacement', 'licence confirmed by QK'].every(w => about.includes(w))); // 18 Dec 2026: licences confirmed by QK; was 'needs licence'
 
     // Export into the rehab report: start a programme, then the CSV holds the diary and joint map.
     await p.evaluate(() => { window.__shred.S.rehab.active = null; });

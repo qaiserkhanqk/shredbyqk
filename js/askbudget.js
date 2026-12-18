@@ -12,7 +12,8 @@
 //   • ASK_FLAGS.weekly (experiment, off until QK decides): at most one in any rolling 7 days.
 // Pure, apart from the small ledger it keeps in S.askLog (topic, day, time; never the question text or the answer).
 
-export const ASK_FLAGS = Object.freeze({ weekly: false });
+// QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included).
+export const ASK_FLAGS = Object.freeze({ weekly: true });
 const DAY = 864e5;
 export const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 

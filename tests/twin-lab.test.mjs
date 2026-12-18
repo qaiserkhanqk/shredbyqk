@@ -17,9 +17,12 @@ const mem = (o = {}) => { const m = new Map(Object.entries(o)); return { getItem
 const flags = o => mem({ shred_proto_flags_v1: JSON.stringify(o) });
 
 /* ---- Switches ---- */
-ok('L1 the four new switches exist and are off by default', ['twinLab', 'viewerLarge', 'kneeModel', 'homeCalendar'].every(k => PROTO_FLAGS[k]?.default === false) && ['twinLab', 'viewerLarge', 'kneeModel', 'homeCalendar'].every(k => readProtoFlags(mem())[k] === false));
-ok('L2 twinLab needs Review my body on, and stays off for a known under-18', !twinLabOn({}, flags({ twinLab: true })) && twinLabOn({}, flags({ twinLab: true, bodyReview: true })) && !twinLabOn({ profile: { age: 16 } }, flags({ twinLab: true, bodyReview: true })));
-ok('L3 turning the lab on turns nothing else on', !bodyReviewOn({}, flags({ twinLab: true })) && readProtoFlags(flags({ twinLab: true })).atlasV2 === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app") and confirmed the Atlas licences. Was: off by default / unverified.
+ok('L1 the four new switches exist and are on by default', ['twinLab', 'viewerLarge', 'kneeModel', 'homeCalendar'].every(k => PROTO_FLAGS[k]?.default === true) && ['twinLab', 'viewerLarge', 'kneeModel', 'homeCalendar'].every(k => readProtoFlags(mem())[k] === true));
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app") and confirmed the Atlas licences. Was: off by default / unverified.
+ok('L2 twinLab needs Review my body on, and stays off for a known under-18', !twinLabOn({}, flags({ twinLab: true, bodyReview: false })) && twinLabOn({}, flags({ twinLab: true, bodyReview: true })) && !twinLabOn({ profile: { age: 16 } }, flags({ twinLab: true, bodyReview: true })));
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app") and confirmed the Atlas licences. Was: off by default / unverified.
+ok('L3 turning the lab off turns nothing else off', bodyReviewOn({}, flags({ twinLab: false })) && readProtoFlags(flags({ twinLab: false })).atlasV2 === true);
 
 /* ---- Design tokens (§3) ---- */
 const texts = ['text', 'text2', 'muted', 'emerald', 'lime', 'good', 'warn', 'bad'], surfaces = ['bg', 'surface', 'surface2'];
@@ -39,7 +42,8 @@ const need = ['id', 'source', 'author', 'licence', 'licenceVerified', 'licenceCh
 ok('L9 every entry records source, author, licence, changes, review, identifiers, resolution and fallback', ASSETS.every(a => need.every(k => a[k] !== undefined && a[k] !== '')), ASSETS.filter(a => need.some(k => a[k] === undefined || a[k] === '')).map(a => a.id));
 ok('L10 nothing is labelled a clinical model (reference or illustration only)', ASSETS.every(a => ['reference', 'illustration'].includes(a.kind)));
 const risky = ASSETS.filter(a => !a.licenceVerified || a.review === 'rights');
-ok('L11 an unverified licence is never usable, and sits behind a switch that is off by default', risky.length && risky.every(a => !usable(a.id) && /\(off\)/.test(a.gate) && PROTO_FLAGS[a.gate.split(' ')[0]]?.default === false), risky.map(a => [a.id, a.gate]));
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app") and confirmed the Atlas licences. Was: off by default / unverified.
+ok('L11 an unverified licence is never usable, and sits behind a switch that is off by default (none left: QK confirmed the Atlas rights)', risky.every(a => !usable(a.id) && /\(off\)/.test(a.gate) && PROTO_FLAGS[a.gate.split(' ')[0]]?.default === false), risky.map(a => [a.id, a.gate]));
 ok('L12 code-drawn assets point at files that exist', ASSETS.filter(a => a.code).every(a => existsSync(join(ROOT, a.code))));
 ok('L13 lookup by path and by department', assetFor('models/heart/heart.glb')?.id === 'heart' && forDepartment('rehab').some(a => a.id === 'knee-drawing') && usable('skeleton'));
 ok('L14 the missing-structures record exists and names every gap the brief lists', (() => { const t = readFileSync(join(ROOT, 'docs/anatomy/missing-structures.md'), 'utf8'); return ['External body surface', 'fat', 'Tendons', 'Ligaments', 'nerves', 'Central nervous', 'Circulation', 'Brain regions', 'scalp'].every(w => t.includes(w)); })());
@@ -105,5 +109,19 @@ const strings = f => [...readFileSync(join(ROOT, f), 'utf8').replace(/^\s*\/\/.*
 const hits = ['js/twin/lab.js', 'js/twin/lab-core.js', 'js/twin/knee.js', 'js/twin/twin-ui.js', 'js/proto-flags.js', 'js/ownerpreview.js'].flatMap(fl => strings(fl).filter(t => BANNED.test(t)).map(t => fl + ': ' + t.slice(0, 80)));
 ok('L40 no banned words in the new app text', !hits.length, hits);
 
+
+/* ---- Joints beyond the knee (QK, 18 Dec 2026: "build ... joints other than the knee") ---- */
+{
+  const JD = await import('../js/twin/joint-drawings.js');
+  const AAOS = { hip: [-30, 120], ankle: [-20, 50], shoulder: [0, 180], elbow: [0, 150], wrist: [-70, 80], back: [-25, 80], neck: [-45, 45] };
+  ok('J1 seven joints, each moved through its AAOS typical range', Object.entries(AAOS).every(([id, [lo, hi]]) => JD.JOINTS[id].min === lo && JD.JOINTS[id].max === hi));
+  ok('J2 every angle in range draws a labelled SVG that says it is not the person\'s joint', Object.keys(AAOS).every(id => [JD.JOINTS[id].min, 0, JD.JOINTS[id].max].every(d => { const s = JD.jointSvg(id, d, { side: 'L' }); return s.startsWith('<svg') && s.includes(`data-joint="${id}"`) && /Educational drawing, not your/.test(s) && !/NaN|undefined/.test(s); })));
+  ok('J3 angles outside the range are held at its ends', JD.jointSvg('elbow', 400).includes('data-angle="150"') && JD.jointSvg('wrist', -200).includes('data-angle="-70"'));
+  ok('J4 words name the direction of movement', JD.angleWords('ankle', -10) === '10° toes up (dorsiflexion)' && JD.angleWords('ankle', 20) === '20° toes down (plantarflexion)' && JD.angleWords('neck', 0) === 'Neutral (0°)');
+  ok('J5 rehab areas map to the nearest drawn joint', JD.jointForArea('Knee') === 'knee' && JD.jointForArea('Lower back') === 'back' && JD.jointForArea('Shoulder') === 'shoulder' && JD.jointForArea('Shin') === 'ankle' && JD.jointForArea('recovery') === null);
+  ok('J6 the shoulder blade turns one degree for every two at the ball and socket', (() => { const s = JD.jointSvg('shoulder', 90); return s.includes('rotate(-30.0 150 150)') && s.includes('rotate(-60.0 150 110)'); })());
+  ok('J7 every legend colour is a named tissue, and no banned words', Object.keys(AAOS).every(id => JD.jointLegend(id).length >= 3 && !BANNED.test(JD.jointNote(id) + JD.jointTitle(id))));
+  ok('J8 the drawings are in the asset registry behind the joint switch', assetFor('js/twin/joint-drawings.js')?.gate === 'kneeModel (on)');
+}
 console.log(f ? `twin-lab: ${f} of ${n} FAILED` : `twin-lab: all ${n} pass`);
 if (f) process.exit(1);

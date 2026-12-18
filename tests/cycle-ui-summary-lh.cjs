@@ -37,7 +37,8 @@ const has = async (p, sel) => (await p.$(sel)) !== null;
 
   /* ---- Doctor summary (cycle tracking on, nothing else) ---- */
   {
-    const { c, p, offsite } = await open({ cycleTracking: true });
+    // 18 Dec 2026, deliberate change: QK switched every feature on, so the "off" path is now switched off explicitly here.
+    const { c, p, offsite } = await open({ cycleTracking: true, lhTests: false });
     check('S1 a "summary for a doctor" button is offered', await has(p, '[data-act=summary]'));
     check('S1 no summary is shown until the person asks', !(await has(p, '#cySummary')));
     if (await has(p, '[data-act=summary]')) {

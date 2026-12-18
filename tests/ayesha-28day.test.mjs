@@ -43,7 +43,8 @@ ok('variant (photos unavailable): notes-only checks still compare', K.trend([chk
 // ---------- Day 12: one optional focus round, then "No games before work" ----------
 const prof = { goal: 'strength', also: ['brain'] };
 const brain = (S, t) => G.plan(prof, S, t).today.find(x => x.id === 'brain');
-ok('real members: inferred suggestions stay off (LEARN_FLAGS.suggest)', PM.LEARN_FLAGS.suggest === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
+ok('real members: inferred suggestions are on (LEARN_FLAGS.suggest)', PM.LEARN_FLAGS.suggest === true);
 ok('day 12: she chose puzzles herself, so one optional round is offered', brain({}, at(12, '08:10'))?.go === 'brain' && !brain({}, at(12, '08:10')).deferred);
 const S12 = { prefs: { noGamesBeforeWork: true } };
 ok('day 12: "No games before work" applies at once', brain(S12, at(12, '08:10')).deferred === true);

@@ -16,7 +16,8 @@ const grid = (fn, { cell = 2, size = 320, conf = null, ...extra } = {}) => {
 
 // 18 Dec 2026 (QK: depth in the normal Snap, no setting): capture is on for LiDAR iPhones; using depth for the portion
 // stays off until the photo-versus-depth comparison passes (js/calibrate.js compareStudy).
-check('depth capture on for LiDAR iPhones only; depth portions still off', D.DEPTH_FLAGS.depthCapture === true && D.DEPTH_FLAGS.depthPortion === false && D.canScan({ native: true, lidar: true }) && !D.canScan({ native: true, lidar: false }) && !D.canScan({ native: false, lidar: true }) && !D.canScan({ native: true, lidar: true }, { depthCapture: false }));
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
+check('depth capture on for LiDAR iPhones only; depth portions on', D.DEPTH_FLAGS.depthCapture === true && D.DEPTH_FLAGS.depthPortion === true && D.canScan({ native: true, lidar: true }) && !D.canScan({ native: true, lidar: false }) && !D.canScan({ native: false, lidar: true }) && !D.canScan({ native: true, lidar: true }, { depthCapture: false }));
 
 // ---- Plate: a 260 mm plate 12 mm thick with a dome of rice, radius 60 mm, 40 mm high. Dome (spherical cap) volume.
 const capMl = (a, hh) => Math.PI * hh * (3 * a * a + hh * hh) / 6 / 1000;

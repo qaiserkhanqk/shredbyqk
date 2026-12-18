@@ -325,23 +325,63 @@ export const facingDeg = sol => { const f = M3.mulV(sol.R.pelvis, [0, 0, 1]); re
 const VS = `#version 300 es
 in vec3 aPos; in vec3 aNrm; uniform mat4 uModel; uniform mat4 uVP; out vec3 vN; out vec3 vW; out vec3 vL;
 void main(){ vec4 w = uModel * vec4(aPos,1.0); vW = w.xyz; vL = aPos; vN = mat3(uModel) * aNrm; gl_Position = uVP * w; }`;
+// Physically based look (QK's laboratory brief §5, 18 Dec 2026; on for everyone, QK: "build all those 3D materials").
+// uPbr 1: GGX microfacet highlight with Schlick Fresnel, energy-conserving diffuse, a sky/ground ambient term standing
+// in for an environment map, curvature-darkened creases (a cheap ambient-occlusion stand-in from screen-space normal
+// change), roughness that varies across the surface, a soft wet sheen on muscle, filmic (ACES) tone mapping and sRGB
+// output. uPbr 0 is the earlier studio look, kept for the lightest detail level so older phones keep their frame rate.
+// Roughness per tissue [J], chosen by eye against anatomy atlases: bone 0.62 (dry, porous), muscle 0.42 (moist fascia).
 const FS = `#version 300 es
 precision highp float; in vec3 vN; in vec3 vW; in vec3 vL; uniform vec3 uEye; uniform vec3 uBase; uniform vec3 uTint; uniform float uTintK; uniform float uDim;
-uniform vec3 uBg; uniform float uAlpha; uniform float uMuscle; uniform float uGrey; out vec4 o;
+uniform vec3 uBg; uniform float uAlpha; uniform float uMuscle; uniform float uGrey; uniform float uPbr; out vec4 o;
+const float PI = 3.14159265;
+float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vnoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
+  return mix(mix(mix(hash(i), hash(i+vec3(1,0,0)), f.x), mix(hash(i+vec3(0,1,0)), hash(i+vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash(i+vec3(0,0,1)), hash(i+vec3(1,0,1)), f.x), mix(hash(i+vec3(0,1,1)), hash(i+vec3(1,1,1)), f.x), f.y), f.z); }
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+float ggx(float nh, float a){ float a2 = a*a, d = nh*nh*(a2-1.0)+1.0; return a2 / (PI*d*d); }
+float smithG(float nv, float nl, float a){ float k = (a+1.0)*(a+1.0)/8.0; return (nv/(nv*(1.0-k)+k)) * (nl/(nl*(1.0-k)+k)); }
+vec3 lightPbr(vec3 n, vec3 v, vec3 l, vec3 col, vec3 alb, float r, float f0, float wrap){
+  vec3 h = normalize(l+v); float nl = max((dot(n,l)+wrap)/(1.0+wrap), 0.0), nv = max(dot(n,v),1e-3), nh = max(dot(n,h),0.0), vh = max(dot(v,h),0.0);
+  float a = r*r, F = f0 + (1.0-f0)*pow(1.0-vh, 5.0);
+  float spec = ggx(nh,a) * smithG(nv, max(dot(n,l),1e-3), r) * F / max(4.0*nv*max(dot(n,l),1e-3), 1e-3);
+  return col * (alb*(1.0-F)/PI*PI*nl + vec3(spec)*max(dot(n,l),0.0)); }
 void main(){
   vec3 n = normalize(vN); vec3 v = normalize(uEye - vW); if (dot(n,v) < 0.0) n = -n;
   vec3 key = normalize(vec3(-0.45, 0.85, 0.6)), fill = normalize(vec3(0.75, 0.2, 0.5)), rimL = normalize(vec3(0.2, 0.4, -1.0));
-  float ndk = dot(n,key);
-  float wrapK = max((ndk + 0.3) / 1.3, 0.0), wrapF = max((dot(n,fill) + 0.5) / 1.5, 0.0), hemi = 0.5 + 0.5 * n.y;
-  vec3 h = normalize(key + v);
-  float spec = pow(max(dot(n,h),0.0), mix(22.0, 14.0, uMuscle)) * mix(0.10, 0.05, uMuscle); // broad and low: matte
-  float rim = pow(1.0 - max(dot(n,v),0.0), 3.5) * max(dot(-v, rimL) * 0.5 + 0.5, 0.25);
   vec3 base = mix(uBase, uTint, uTintK);
-  // muscle: faint fibre grain running along the limb (model-space, no UVs) and a little light let through the edge
   float fib = sin(vL.x * 620.0 + vL.z * 470.0 + sin(vL.y * 30.0) * 2.5);
   base *= 1.0 - uMuscle * 0.07 * (0.5 + 0.5 * fib);
-  vec3 sss = uMuscle * vec3(0.20, 0.03, 0.02) * max(0.0, 0.35 - ndk);
-  vec3 c = base * (0.13 + 0.68*wrapK + 0.20*wrapF + 0.14*hemi) + sss + vec3(spec) + rim * vec3(0.42,0.50,0.62) * 0.30;
+  float ndk = dot(n,key);
+  vec3 c;
+  if (uPbr > 0.5) {
+    vec3 alb = pow(base, vec3(2.2));                                   // colours are authored in sRGB
+    float grain = vnoise(vL * 90.0) * 0.6 + vnoise(vL * 260.0) * 0.4;  // pores on bone, fascia texture on muscle
+    float r = clamp(mix(0.62, 0.42, uMuscle) + (grain - 0.5) * 0.16 + uMuscle * 0.10 * fib, 0.2, 0.9);
+    alb *= 1.0 - uMuscle * 0.22 * (0.5 + 0.5 * fib);                // fibre bundles read in the albedo too
+    float f0 = mix(0.035, 0.028, uMuscle);
+    alb *= 1.0 - (1.0 - uMuscle) * 0.10 * grain;                     // faint mottling of bone
+    float crease = clamp(length(fwidth(n)) * 6.0, 0.0, 1.0);           // sharp normal change = crease or contact
+    float ao = 1.0 - 0.45 * crease;
+    vec3 sky = vec3(0.55, 0.60, 0.68), ground = vec3(0.22, 0.19, 0.17);
+    vec3 amb = alb * mix(ground, sky, 0.5 + 0.5 * n.y) * 0.42 * ao;
+    vec3 rr = reflect(-v, n); float envSpec = mix(0.05, 0.22, smoothstep(-0.2, 0.8, rr.y)) * (1.0 - r) * (f0 + (1.0-f0)*pow(1.0-max(dot(n,v),0.0),5.0)) * 4.0;
+    c = amb + lightPbr(n, v, key, vec3(1.25, 1.18, 1.08), alb, r, f0, 0.25 * uMuscle)
+            + lightPbr(n, v, fill, vec3(0.32, 0.35, 0.42), alb, r, f0, 0.4)
+            + vec3(envSpec) * ao;
+    c += uMuscle * vec3(0.30, 0.03, 0.02) * alb.r * max(0.0, 0.35 - ndk) * 0.8;      // light let through the edge of muscle
+    c += pow(1.0 - max(dot(n,v),0.0), 4.0) * max(dot(-v, rimL) * 0.5 + 0.5, 0.25) * vec3(0.40,0.48,0.62) * 0.35;
+    c = pow(aces(c * 0.95), vec3(1.0/2.2));
+    c = mix(vec3(dot(c, vec3(0.3,0.59,0.11))), c, mix(1.0, 0.72, uMuscle)); // deep natural red, not cartoon red
+  } else {
+    float wrapK = max((ndk + 0.3) / 1.3, 0.0), wrapF = max((dot(n,fill) + 0.5) / 1.5, 0.0), hemi = 0.5 + 0.5 * n.y;
+    vec3 h = normalize(key + v);
+    float spec = pow(max(dot(n,h),0.0), mix(22.0, 14.0, uMuscle)) * mix(0.10, 0.05, uMuscle);
+    float rim = pow(1.0 - max(dot(n,v),0.0), 3.5) * max(dot(-v, rimL) * 0.5 + 0.5, 0.25);
+    vec3 sss = uMuscle * vec3(0.20, 0.03, 0.02) * max(0.0, 0.35 - ndk);
+    c = base * (0.13 + 0.68*wrapK + 0.20*wrapF + 0.14*hemi) + sss + vec3(spec) + rim * vec3(0.42,0.50,0.62) * 0.30;
+  }
   c = mix(c, vec3(dot(c, vec3(0.3,0.59,0.11))), uGrey * 0.85); // "tracking unsure": greyed, never drawn as fact
   c *= mix(1.0, 0.45, uDim);
   float fog = clamp((length(uEye - vW) - 2.4) / 7.0, 0.0, 0.3);
@@ -416,7 +456,8 @@ export function fitView(sols, { aspect = 0.75, margin = 1.08, pitch = 8 } = {}) 
 }
 
 /** Make a renderer on a canvas. Returns null when WebGL2 is not available (the caller falls back to the 2D viewer). */
-export function createRenderer(canvas, glb) {
+export function createRenderer(canvas, glb, { pbr: pbrOn = savedLod() !== 'low' } = {}) {
+  let pbr = pbrOn;
   const gl = canvas.getContext?.('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
   if (!gl) return null;
   const prog = (vs, fs) => {
@@ -444,7 +485,7 @@ export function createRenderer(canvas, glb) {
   const gvao = quad(G), bvao = quad(B);
   gl.bindVertexArray(null);
   const ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-  const common = (u, cam, grey) => { gl.uniformMatrix4fv(u('uVP'), false, cam.vp); gl.uniform3fv(u('uEye'), cam.eye); gl.uniform3fv(u('uTint'), COLORS.pearl); gl.uniform3fv(u('uBg'), COLORS.bg); gl.uniform1f(u('uGrey'), grey ? 1 : 0); };
+  const common = (u, cam, grey) => { gl.uniformMatrix4fv(u('uVP'), false, cam.vp); gl.uniform3fv(u('uEye'), cam.eye); gl.uniform3fv(u('uTint'), COLORS.pearl); gl.uniform3fv(u('uBg'), COLORS.bg); gl.uniform1f(u('uGrey'), grey ? 1 : 0); gl.uniform1f(u('uPbr'), pbr ? 1 : 0); };
   // Muscles and organs share one skinned path (two segment slots and a weight per vertex; same GLB format).
   // uMuscle: 1 adds the muscle fibre grain and edge glow; organs draw with 0 (smooth).
   function drawSkinned(store, sol, cam, { names, colour, alpha, grey, muscle = 1 }) {
@@ -477,6 +518,8 @@ export function createRenderer(canvas, glb) {
     return Object.keys(store).length;
   }
   return {
+    /** Physically based shading on or off (off at the lightest detail level). */
+    get pbr() { return pbr; }, setPbr(on) { pbr = !!on; },
     // Release every buffer, shader and texture this renderer made: losing the context frees all of them at once
     // (brief §9: a destroyed viewer must not keep GPU memory). Safe to call twice.
     destroy() { try { gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch {} },

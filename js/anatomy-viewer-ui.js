@@ -16,6 +16,7 @@ const REGION_ORDER = ['head and neck', 'shoulder girdle', 'trunk', 'upper arm', 
 
 const TAP_PX = 8;          // [J] a pointer that moves less than this between down and up is a tap, not a drag
 const ZOOM = [0.8, 4];     // [J] zoom limits (framing only)
+const ZOOM_LARGE = [0.8, 7]; // [J] the larger viewer lets you go closer, for small parts such as the menisci
 const PITCH = [-40, 70];   // [J] orbit limits so the body never flips upside down
 
 /**
@@ -38,6 +39,9 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
   const back = doc.activeElement;
   const el = doc.createElement('div');
   el.className = 'av-sheet' + (large ? ' av-large' : ''); el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'avTitle');
+  // What the selected part does (and, for the gut, foods that help with "Add to my plan"). In the larger viewer it sits
+  // above the folded tools, never inside them, so it is visible as soon as a part is selected (18 Dec 2026 fix).
+  const info = '<p class="av-turn muted small" aria-live="polite"></p><section class="av-info" aria-live="polite"></section>';
   el.innerHTML = `
     <div class="av-head"><div><span class="av-kind">${esc(KINDS[start.kind])}</span><h2 id="avTitle">${esc(start.title)}</h2></div>
       <button type="button" class="av-close" data-av="close" aria-label="Close the anatomy viewer">Close</button></div>
@@ -45,7 +49,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
       <p class="av-fallback" role="status" hidden></p>${large ? '<span class="av-label" aria-hidden="true" hidden></span>' : ''}</div>
     ${large ? `<div class="av-row av-views" role="group" aria-label="Viewpoint">${VIEWS.map(([k, w]) => `<button type="button" data-av="view" data-view="${k}" aria-pressed="${k === 'front'}">${w}</button>`).join('')}
       <button type="button" data-av="full" aria-pressed="false">Full screen</button><button type="button" data-av="report" aria-pressed="false">Report view</button></div>
-    <details class="av-tools"><summary>Layers, zoom and search</summary>` : ''}
+    ${info}<details class="av-tools"><summary>Layers, zoom and search</summary>` : ''}
     <div class="av-row" role="group" aria-label="Layers">
       ${[['combined', 'Both'], ['muscles', 'Muscles'], ['bones', 'Bones']].map(([k, w]) => `<button type="button" data-av="layer" data-layer="${k}" aria-pressed="${st.layer === k}">${w}</button>`).join('')}
       ${organsOn ? `<button type="button" data-av="organs" aria-pressed="${gut}">Organs</button>` : ''}
@@ -55,8 +59,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
       <button type="button" data-av="zin" aria-label="Zoom in">Zoom +</button><button type="button" data-av="zout" aria-label="Zoom out">Zoom −</button>
       <button type="button" data-av="turnl" aria-label="Turn the model 15 degrees to the left">Turn ◀</button><button type="button" data-av="turnr" aria-label="Turn the model 15 degrees to the right">Turn ▶</button>
       <button type="button" data-av="reset">Reset view</button></div>
-    <p class="av-turn muted small" aria-live="polite"></p>
-    <section class="av-info" aria-live="polite"></section>
+    ${large ? '' : info}
     <label class="av-search">${organsOn ? 'Find a muscle, bone or organ' : 'Find a muscle or bone'} <input type="search" data-av="q" autocomplete="off" placeholder="e.g. glutes, knee, deltoid"></label>
     <ul class="av-list" aria-label="Parts you can select"></ul>${large ? '</details>' : ''}
     <p class="av-note">${esc(start.note)} ${large ? 'Double-tap a part to show it on its own. ' : ''}Cross-sections and cut-away slices are not available in this viewer. ${esc(REVIEW.note)}</p>
@@ -155,15 +158,22 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
   }
 
   // Pointer: drag turns, Shift-drag or two fingers moves, pinch or wheel zooms, a tap selects.
+  const zoomRange = () => (large ? ZOOM_LARGE : ZOOM);
   const pts = new Map(); let down = null, pinch0 = null, lastTap = null;
-  on(cv, 'pointerdown', e => { cv.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); down = { x: e.clientX, y: e.clientY, moved: 0, shift: e.shiftKey };
+  // Zoom towards a screen point (pinch centre or mouse), so the part under the fingers stays under them (18 Dec 2026).
+  // PX_WORLD is the same screen-to-model scale the pan uses (0.002 per pixel at zoom 1).
+  const PX_WORLD = 0.002, zoomAt = (z, x, y) => {
+    const r = cv.getBoundingClientRect(), ox = x - (r.left + r.width / 2), oy = y - (r.top + r.height / 2), z0 = st.zoom, z1 = clamp(z, ...zoomRange());
+    st.pan = [st.pan[0] + ox * PX_WORLD * (1 / z0 - 1 / z1), st.pan[1] - oy * PX_WORLD * (1 / z0 - 1 / z1)]; st.zoom = z1;
+  };
+  on(cv, 'pointerdown', e => { try { cv.setPointerCapture?.(e.pointerId); } catch { /* pointer already gone */ } pts.set(e.pointerId, [e.clientX, e.clientY]); down = { x: e.clientX, y: e.clientY, moved: 0, shift: e.shiftKey };
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: st.zoom, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; } });
   on(cv, 'pointermove', e => {
     const p = pts.get(e.pointerId); if (!p || !down) return;
     const dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]); down.moved += Math.abs(dx) + Math.abs(dy);
     if (pts.size === 2 && pinch0) {
       const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      st.zoom = clamp(pinch0.z * d / (pinch0.d || 1), ...ZOOM); st.pan = [st.pan[0] - (c[0] - pinch0.c[0]) * 0.002 / st.zoom, st.pan[1] + (c[1] - pinch0.c[1]) * 0.002 / st.zoom]; pinch0.c = c;
+      zoomAt(pinch0.z * d / (pinch0.d || 1), c[0], c[1]); st.pan = [st.pan[0] - (c[0] - pinch0.c[0]) * PX_WORLD / st.zoom, st.pan[1] + (c[1] - pinch0.c[1]) * PX_WORLD / st.zoom]; pinch0.c = c;
     } else if (down.shift) st.pan = [st.pan[0] - dx * 0.003 / st.zoom, st.pan[1] + dy * 0.003 / st.zoom];
     else { st.yaw -= dx * 0.5; st.pitch = clamp(st.pitch + dy * 0.3, ...PITCH); }
     draw();
@@ -183,11 +193,11 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     if (!pts.size) down = null;
   };
   on(cv, 'pointerup', up); on(cv, 'pointercancel', e => { pts.delete(e.pointerId); down = null; pinch0 = null; });
-  on(cv, 'wheel', e => { e.preventDefault(); st.zoom = clamp(st.zoom * (e.deltaY < 0 ? 1.1 : 0.9), ...ZOOM); draw(); }, { passive: false });
+  on(cv, 'wheel', e => { e.preventDefault(); zoomAt(st.zoom * (e.deltaY < 0 ? 1.1 : 0.9), e.clientX, e.clientY); draw(); }, { passive: false });
   cv.tabIndex = 0;
   on(cv, 'keydown', e => {
     const k = { ArrowLeft: () => (st.yaw += 10), ArrowRight: () => (st.yaw -= 10), ArrowUp: () => (st.pitch = clamp(st.pitch - 6, ...PITCH)), ArrowDown: () => (st.pitch = clamp(st.pitch + 6, ...PITCH)),
-      '+': () => (st.zoom = clamp(st.zoom * 1.15, ...ZOOM)), '=': () => (st.zoom = clamp(st.zoom * 1.15, ...ZOOM)), '-': () => (st.zoom = clamp(st.zoom / 1.15, ...ZOOM)) }[e.key];
+      '+': () => (st.zoom = clamp(st.zoom * 1.15, ...zoomRange())), '=': () => (st.zoom = clamp(st.zoom * 1.15, ...zoomRange())), '-': () => (st.zoom = clamp(st.zoom / 1.15, ...zoomRange())) }[e.key];
     if (k) { e.preventDefault(); k(); draw(); }
   });
   // The parts visible in this layer, projected to canvas pixels, nearest first.
@@ -213,8 +223,8 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     if (a === 'organs') { st.organs = !st.organs; b.setAttribute('aria-pressed', String(st.organs)); const n = $('.av-organ-note'); if (n) n.hidden = !st.organs; if (!st.organs && st.sel?.startsWith('organ:')) { st.sel = null; renderInfo(); } renderList(); }
     if (a === 'plan') { const c = planChip(b.dataset.food); if (c && onPlan) { st.planMsg = planMessage(onPlan(c.meal, c.chip), c.label); renderInfo(); el.querySelector(`[data-av=plan][data-food="${b.dataset.food}"]`)?.focus(); } return; }
     if (a === 'gut') { const o = organItems.find(x => x.id === st.sel)?.organ; close(); return onGut?.(o); }
-    if (a === 'zin') st.zoom = clamp(st.zoom * 1.2, ...ZOOM);
-    if (a === 'zout') st.zoom = clamp(st.zoom / 1.2, ...ZOOM);
+    if (a === 'zin') st.zoom = clamp(st.zoom * 1.2, ...zoomRange());
+    if (a === 'zout') st.zoom = clamp(st.zoom / 1.2, ...zoomRange());
     if (a === 'turnl' || a === 'turnr') { st.yaw += a === 'turnl' ? 15 : -15; const d = Math.round((((st.yaw % 360) + 540) % 360) - 180); $('.av-turn').textContent = d ? `Turned ${Math.abs(d)}° ${d > 0 ? 'left' : 'right'} of the front view.` : 'Front view.'; } // keyboard and screen-reader turning (17 Dec 2026)
     if (a === 'reset') focusAt = startFocus, Object.assign(st, { yaw: 0, pitch: 8, zoom: start.zoom || 1, pan: [0, 0], alpha: 1, layer: start.layer, isolate: !!start.isolate, sel: start.select }) && ($('[data-av="see"]').value = 0, el.querySelectorAll('[data-av="layer"]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.layer === st.layer))), renderInfo(), renderList());
     if (a === 'pick') return select(b.dataset.id);

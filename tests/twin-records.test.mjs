@@ -19,11 +19,13 @@ const view = (S, persona = null) => { const subject = subjectOf(S, persona); ret
 
 /* ---- 1. Gate ---- */
 {
-  ok('G1 off by default', readProtoFlags(mem()).bodyReview === false && bodyReviewOn({}, mem()) === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app") and confirmed the Atlas licences. Was: off by default / unverified.
+  ok('G1 on by default, and switchable off on a phone', readProtoFlags(mem()).bodyReview === true && bodyReviewOn({}, mem()) === true && bodyReviewOn({}, mem({ [PROTO_KEY]: JSON.stringify({ bodyReview: false }) })) === false);
   const on = mem({ [PROTO_KEY]: JSON.stringify({ bodyReview: true }) });
   ok('G2 on when this phone switched it on', bodyReviewOn({ profile: {} }, on) === true);
   ok('G3 never for a known under-18 (age or age band)', bodyReviewOn({ profile: { age: 16 } }, on) === false && bodyReviewOn({ profile: { ageBand: 'under18' } }, on) === false);
-  ok('G4 switching it on turns no other prototype on', Object.entries(readProtoFlags(on)).filter(([k, v]) => v && k !== 'bodyReview' && k !== 'heartIllustration').length === 0, readProtoFlags(on));
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app") and confirmed the Atlas licences. Was: off by default / unverified.
+  ok('G4 switching it off turns no other prototype off', Object.entries(readProtoFlags(mem({ [PROTO_KEY]: JSON.stringify({ bodyReview: false }) }))).filter(([k, v]) => !v && k !== 'bodyReview').length === 0);
 }
 
 /* ---- 2. Subject: opaque, per person ---- */

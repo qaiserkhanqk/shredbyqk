@@ -95,7 +95,7 @@ export function cardHTML({ on = switchOn(), active = ACTIVE } = {}) {
     <label class="check"><input type="checkbox" id="opLab" ${readProtoFlags().twinLab ? 'checked' : ''}> Body lab extras in Review my body (prototype, this phone only)</label>
     <label class="check"><input type="checkbox" id="opViewer" ${readProtoFlags().viewerLarge ? 'checked' : ''}> Larger anatomy viewer (prototype, this phone only)</label>
     <label class="check"><input type="checkbox" id="opKnee" ${readProtoFlags().kneeModel ? 'checked' : ''}> Articulated knee drawing (needs physio review, this phone only)</label>
-    <label class="check"><input type="checkbox" id="opHomeCal" ${readProtoFlags().homeCalendar ? 'checked' : ''}> Week calendar at the top of Home (prototype, this phone only)</label>
+    <label class="check"><input type="checkbox" id="opHomeCal" ${readProtoFlags().homeCalendar ? 'checked' : ''}> Week calendar on Home (prototype, this phone only)</label>
     <label class="check"><input type="checkbox" id="opScanRules" ${readImagingFlags().scanRules ? 'checked' : ''}> Scan tick-list rules change the programme (draft, not signed off; this phone only)</label>`;
 }
 

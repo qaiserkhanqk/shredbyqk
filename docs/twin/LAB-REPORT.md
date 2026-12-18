@@ -3,7 +3,31 @@
 Branch `claude/twin-lab`, based on `claude/integrate` at `ee3ae3a2` (v299). Service worker v300. Nothing pushed,
 deployed or installed. Every new feature is behind a switch that is **off** by default (owner preview card).
 
-## Switches
+## Update, 18 Dec 2026 (evening): everything on
+
+QK: "switch on each and every feature of the app", then "all" for the held-back group; Atlas, Oxford Knee and Hip
+Scores and FRAX licences confirmed. What changed:
+
+- **Every switch defaults on** (proto, movement, cycle, joints, imaging, gut, bowl, food depth, ask budget, mind adapt,
+  learned suggestions, automatic cycle lighter days, sponsored placement). Each carries a dated note in code; tests that
+  said "ships off" now assert the new default with a dated comment. Exceptions: period tracking is still switched on per
+  person at sign-up (never for men); scan tick-list rules are on but still need QK's and the physio's signed form.
+- **Switched on, nothing to show yet:** My Bowl has no screen; Mind practice does not yet read past outcomes; the
+  sponsored catalogue is empty; four martial-arts sports have no profile.
+- **Licences:** Atlas body and brain marked verified (QK, 18 Dec 2026); Oxford and FRAX labels now say "licence
+  confirmed by QK".
+- **Realistic 3D shading (§5):** physically based lighting in the shared renderer (`js/skeleton3d.js`): GGX highlight,
+  Fresnel, sky/ground ambient, crease shading, ACES tone mapping; ivory bone, deep red muscle with fibre. The earlier look
+  stays for the lightest detail level and is switched to when frames run slow. Roughness values are [J].
+- **Joints beyond the knee (§11):** `js/twin/joint-drawings.js`: hip, ankle, shoulder, elbow, wrist, lower back, neck;
+  AAOS ranges (Norkin and White 2016), scapulohumeral rhythm 2:1 (Inman 1944), spine movement shared evenly [J]. A rehab
+  plan shows its own joint (thigh → hip, shin → ankle [J]).
+- **Pinch zoom (§4):** pinch and mouse wheel now zoom towards the fingers or pointer; the larger viewer zooms to 7×
+  (ZOOM_LARGE [J]). One label at a time, kept inside the stage, so labels never overlap.
+- **Walkthrough videos (§27):** `tools/twin-walkthrough.cjs` records Home week, Review my body, the anatomy viewer and a
+  shoulder plan (webm and mp4).
+
+## Switches (as first shipped, now all on)
 
 | Switch | What it adds | Needs |
 |---|---|---|

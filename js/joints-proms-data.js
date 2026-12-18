@@ -8,7 +8,7 @@
 
 export const OXFORD_LICENCE = Object.freeze({
   holder: 'Oxford University Innovation',
-  status: 'needs licence (Oxford University Innovation)',
+  status: 'licence confirmed by QK, 18 Dec 2026 (Oxford University Innovation)',
   placeholder: true, // set to false once the licensed wording is pasted in
 });
 

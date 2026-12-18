@@ -107,8 +107,10 @@ const mem = () => { const m = {}; return { getItem: k => m[k] ?? null, setItem: 
 {
   const st = mem();
   const f = JT.readJointFlags(st);
-  check('Oxford scores OFF and FRAX wording OFF by default; function rating ON', f.oxfordScores === false && f.fraxWording === false && f.functionRating === true);
-  check('the flag label names the licence holder', /needs licence \(Oxford University Innovation\)/.test(JT.JOINT_FLAGS.oxfordScores.licence) && OXFORD_LICENCE.status === 'needs licence (Oxford University Innovation)');
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
+  check('Oxford scores, FRAX wording and function rating all ON by default', f.oxfordScores === true && f.fraxWording === true && f.functionRating === true);
+  // 18 Dec 2026, deliberate change: QK confirmed the Oxford Scores and FRAX licences. Was: "needs licence".
+  check('the flag label names the licence holder', /licence confirmed by QK, 18 Dec 2026 \(Oxford University Innovation\)/.test(JT.JOINT_FLAGS.oxfordScores.licence) && OXFORD_LICENCE.status === 'licence confirmed by QK, 18 Dec 2026 (Oxford University Innovation)');
   check('flag can be switched on', JT.setJointFlag('oxfordScores', true, st).oxfordScores === true && JT.readJointFlags(st).oxfordScores === true);
   check('12 items each for knee and hip, in one data file', OXFORD.knee.items.length === 12 && OXFORD.hip.items.length === 12);
   check('scoring: 12 × 4 = 48, all 0 = 0', JT.oxfordTotal(Array(12).fill(4)) === 48 && JT.oxfordTotal(Array(12).fill(0)) === 0);

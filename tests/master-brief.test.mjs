@@ -122,7 +122,8 @@ const set = (st, t, ex = 'squat') => ({ ...st, at: t, ex, reps: 8, kg: 40 });
   const S2 = { profile: { quickStart: N - 5 * D }, prefs: {} }; K.mute(S2, 'later:diet');
   ok('a muted topic is never asked; others still can be', !K.allowed(S2, 'later:diet', N).ok && K.allowed(S2, 'later:sleep', N).ok);
   const S3 = { profile: { quickStart: N - 5 * D }, prefs: {} }; K.shown(S3, 'later:sleep', N - 3 * D);
-  ok('weekly experiment (off by default): when on, one in any 7 days', K.allowed(S3, 'trainAsk', N).ok && !K.allowed(S3, 'trainAsk', N, { flags: { weekly: true } }).ok);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
+  ok('weekly limit (on by default): one in any 7 days; switched off, one a day', !K.allowed(S3, 'trainAsk', N).ok && K.allowed(S3, 'trainAsk', N, { flags: { weekly: false } }).ok);
   ok('the ledger keeps topic and time only, never the question or the answer', Object.keys(S3.askLog[0]).sort().join() === 'at,day,topic');
 }
 

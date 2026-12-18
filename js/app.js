@@ -559,7 +559,10 @@ function tab(id) {
   // QK Atlas (staging, js/atlas-v2/): one Explore button on supported screens, only when atlasOn() (js/proto-flags.js).
   if (atlasOn()) {
     import('./atlas-v2/host.js').then(m => {
-      if (document.getElementById(id)?.classList.contains('on')) m.route(id, () => S);
+      if (!document.getElementById(id)?.classList.contains('on')) return;
+      m.route(id, () => S);
+      // "What the app has learned" stays the last card on Nutrition (UX sweep #11, QK 5 Dec): the Explore button goes above it.
+      if (id === 'food') { const b = $('#food > [data-qk-atlas]'), mem = $('#foodMemory'); if (b && mem) mem.before(b); }
     }).catch(e => console.warn('Atlas unavailable', e));
   }
 }
@@ -2113,7 +2116,6 @@ function endSet() {
   $('#scoreRing').hidden = false;
   $('#sReps').textContent = hold ? `${reps} s` : reps; $('#sClean').textContent = hold ? `${good} s in good position` : cleanLabel(tl);
   $('#sCompare').textContent = !reps ? 'No reps counted. Check the camera angle in the setup tips.' : prevScore == null ? 'First set logged. Next time you\'ll see your progress here.' : score > prevScore ? `Up from ${prevScore}% last time.` : `Last time: ${prevScore}%.`;
-  if (live?.sets?.length) $('#sCompare').textContent += ` Also saved this session: ${live.sets.join(', ')} reps.`;
   // The set's skeleton replay (anatomyViewer, off). The frames stay in memory and are dropped when the summary closes.
   // Joint inspection in the replay: the main joint's range over the judged reps, as the rep counter measured it.
   const ends = roms.slice(0, tl.judged).flatMap(r => [r.top, r.bottom]).filter(Number.isFinite);
@@ -2126,6 +2128,8 @@ function endSet() {
   // Movement brief (15 Dec 2026), behind the setReview switch (ships off; moveFlag reads a per-device owner override): one short line, e.g. "10 reps completed. I could
   // check 8. Your last two were shallower." Range here is the rep engine's own range per rep (bigger = deeper).
   if (moveFlag('setReview') && !hold && reps) $('#sCompare').textContent = setReview({ completed: tl.reps, reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })), deeperIsLower: false }).text;
+  // After the set review (18 Dec 2026 fix): the review replaced this line and dropped what else this session saved.
+  if (live?.sets?.length) $('#sCompare').textContent += ` Also saved this session: ${live.sets.join(', ')} reps.`;
   const L = 2 * Math.PI * 50;
   $('#scoreRing').innerHTML = `<circle cx="60" cy="60" r="50" fill="none" style="stroke:var(--surface-2)" stroke-width="11"/><circle cx="60" cy="60" r="50" fill="none" stroke="url(#zoneStroke)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L * (1 - score / 100)}" transform="rotate(-90 60 60)"/><text x="60" y="64" text-anchor="middle" style="fill:var(--text)" font-family="Archivo, sans-serif" font-weight="800" font-size="26">${!hold && reps && tl.score == null ? '–' : score + '%'}</text><text x="60" y="81" text-anchor="middle" style="fill:var(--muted)" font-family="Figtree, sans-serif" font-size="10">form score</text>`;
   $('#scoreRing').setAttribute('aria-label', !hold && reps && tl.score == null ? 'Form score: not judged' : `Form score ${score} percent`);

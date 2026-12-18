@@ -9,8 +9,9 @@ const research = readFileSync(new URL('../docs/research/skin3d-sources-2026-12-1
 const src = readFileSync(new URL('../js/skin3d.js', import.meta.url), 'utf8');
 
 // Flag: off by default
-ok(PROTO_FLAGS.skinTissue3D && PROTO_FLAGS.skinTissue3D.default === false, 'skinTissue3D flag exists and is OFF by default');
-ok(readProtoFlags({ getItem: () => null }).skinTissue3D === false, 'a new phone reads the flag as off');
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
+ok(PROTO_FLAGS.skinTissue3D && PROTO_FLAGS.skinTissue3D.default === true, 'skinTissue3D flag exists and is ON by default');
+ok(readProtoFlags({ getItem: () => null }).skinTissue3D === true, 'a new phone reads the flag as on');
 
 // Every number in SPEC carries a source tag or a judgement tag, and every source tag is in the research file
 const specBlock = src.slice(src.indexOf('export const SPEC'), src.indexOf('/** Hair growth cycle'));

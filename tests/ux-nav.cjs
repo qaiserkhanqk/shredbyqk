@@ -68,7 +68,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('#18 a new account has no 0-point leaderboard card on Progress (by design)', !(await vis('#progress [data-go=board]')));
   await setS(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.sessions.push({ ex: 'squat', name: 'Back Squat', at: Date.now() - 864e5, kg: 60, reps: 5, rir: 2, manual: true }); localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(800); await p.click('#meBtn'); await p.waitForTimeout(500);
-  check('#18 after a workout, Progress shows the Leaderboard card right after "This week"', await vis('#progress [data-go=board]') && await p.evaluate(() => { let n = document.querySelector('#weekTitle').closest('.card').nextElementSibling; while (n && (n.offsetHeight === 0 || n.dataset.go === 'report')) n = n.nextElementSibling; return n?.dataset.go === 'board'; }));
+  check('#18 after a workout, Progress shows the Leaderboard card right after "This week"', await vis('#progress [data-go=board]') && await p.evaluate(() => { let n = document.querySelector('#weekTitle').closest('.card').nextElementSibling; while (n && (n.offsetHeight === 0 || n.dataset.go === 'report' || n.hasAttribute('data-twin-entry'))) n = n.nextElementSibling; return n?.dataset.go === 'board'; })); // 18 Dec 2026: Review my body (now on) sits under the weekly report by design
   await tap('#progress [data-go=board]');
   check('#18 …and it opens the leaderboard', await p.evaluate(() => document.querySelector('#board')?.classList.contains('on')));
 

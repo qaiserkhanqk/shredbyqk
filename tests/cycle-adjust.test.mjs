@@ -34,7 +34,8 @@ function banded(first, n, { today, skip = () => false } = {}) {
 }
 
 run('flag', () => {
-  check('a separate research flag, off by default', FLAG_DEFS.temperatureEstimate?.default === false && readFlags({ getItem: () => null }).temperatureEstimate === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
+  check('a separate research flag, on by default', FLAG_DEFS.temperatureEstimate?.default === true && readFlags({ getItem: () => null }).temperatureEstimate === true);
 });
 
 run('adjusts', () => {

@@ -5,7 +5,8 @@
 // measurements, the volume at a fill level, grams only from a documented density, recipe portions without double oil,
 // and a result that is rounded, says its biggest uncertainty and is cached so a corrected recipe supersedes it.
 // Every number from here is "synthetic only" until the weighed-meal study in §7.6 passes its predefined criteria.
-export const BOWL_FLAGS = Object.freeze({ myBowl: false });
+// QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included).
+export const BOWL_FLAGS = Object.freeze({ myBowl: true });
 export const MODEL_VERSION = 'bowl-geom-1';
 export const VALIDATION = 'synthetic only: not checked against weighed meals';
 export const KINDS = Object.freeze({ bowl: 'Bowl', plate: 'Plate', cup: 'Cup or mug', katori: 'Katori' });

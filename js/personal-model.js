@@ -22,7 +22,8 @@ export const LEARN_VERSION = 3; // 2: opportunities per day, rebuild on change, 
                                 // 3: five links, false-discovery check, new-evidence confirmation (14 Dec 2026 5/5 work (learning))
 // enabled: the whole personal model (set false to switch it off: no learning, nothing shown; the plan never depended on it).
 // shadow: it may learn and show "What I've learned"; it never changes plans. suggest: client-facing offers (time of day).
-export const LEARN_FLAGS = Object.freeze({ enabled: true, shadow: true, suggest: false });
+// QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included).
+export const LEARN_FLAGS = Object.freeze({ enabled: true, shadow: true, suggest: true });
 const DAY = 864e5;
 
 /** Memory layers in days back from today (configurable; evaluated in tools/yearstudy). */

@@ -132,9 +132,12 @@ function feed(M, days, linkUntil = 1e9, from = 0) {
   const fc = { kind: 'cycle', text: 'x', plan: { day: '2026-06-03', rule: 'cycle.pattern-planned' } };
   check('no lighter change → no claim that today was lightened', !/lightened/.test(BT.forecastText(fc, '2026-06-03', [])));
   check('an undone lighter change does not count', !/lightened/.test(BT.forecastText(fc, '2026-06-03', [{ setting: 'intensity', value: 'lighter', undone: true }])));
-  check('heads-up only (QK 12 Dec): automatic lighter days are off', BT.CYCLE_AUTO_LIGHTER === false);
-  check('…the text never says a day was or will be lightened', [[], [{ setting: 'volume', value: 'less' }]].every(c => !/lightened|planned a lighter/.test(BT.forecastText(fc, '2026-06-03', c)) && !/planned a lighter/.test(BT.forecastText({ ...fc, plan: { day: '2026-06-05' } }, '2026-06-03', c))));
-  check('…and it leaves the choice to the person', /Go by how you feel/.test(BT.forecastText(fc, '2026-06-03', [])));
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
+  check('automatic lighter days are on', BT.CYCLE_AUTO_LIGHTER === true);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
+  check('…the text says "lightened" only when the plan really was lighter', !/lightened/.test(BT.forecastText(fc, '2026-06-03', [])) && /lightened/.test(BT.forecastText(fc, '2026-06-03', [{ setting: 'intensity', value: 'lighter' }])));
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
+  check('…and with no change it leaves the choice to the person', /go by how you feel/i.test(BT.forecastText(fc, '2026-06-03', [])));
 }
 
 // 12. Time-of-day offers: only with clear, consistent evidence; never twice within 8 weeks for the same time.

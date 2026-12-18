@@ -232,7 +232,8 @@ const BANNED = /\b(accurate|validated|diagnos\w*|treat(ment|s|ed)?|cure[sd]?)\b/
     check('switches off: the app does not load the movement screens', loaded.length === 0, loaded.join(', '));
 
     // Coach console (coach.html): hidden with the switch off; queue + workspace with it on.
-    const k = await c.newPage(); const kl = []; k.on('pageerror', e => errs.push('coach: ' + e.message));
+    // 18 Dec 2026, deliberate change: QK switched every feature on, so the "off" path is now switched off explicitly here.
+    const k = await c.newPage(); const kl = []; await k.addInitScript(() => { if (!localStorage.getItem('shred_move_flags_v1')) localStorage.setItem('shred_move_flags_v1', JSON.stringify({ pairCapture: false })); }); k.on('pageerror', e => errs.push('coach: ' + e.message));
     k.on('request', r => { if (/move-ui/.test(r.url())) kl.push(r.url()); });
     await k.goto('https://shred.local/coach.html'); await k.waitForTimeout(900);
     check('coach page, switch off: queue hidden, screen code not loaded', (await k.$eval('#cdMoveQueue', e => e.hidden)) && kl.length === 0);

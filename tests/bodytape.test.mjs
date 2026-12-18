@@ -10,7 +10,8 @@ const manifest = JSON.parse(readFileSync(new URL('../models/skeleton/manifest.js
 // A made-up (synthetic) camera scan with typical proportions.
 const scan = { ok: true, v: 2, at: 1, femurTorso: 0.85, tibiaFemur: 0.95, armTorso: 1.15, kneeMin: 70, leanAtDepth: 40, shinAtDepth: 23, kneeStraight: 180, hipStraight: 180, elbowStraight: 178, line: 178, hingeMin: 60 };
 
-check('switch ships off', MOVEMENT_FLAGS.bodyTape === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
+check('switch ships on', MOVEMENT_FLAGS.bodyTape === true);
 check('five landmarks, each with how-to-measure words', Object.keys(TAPE).length === 5 && Object.values(TAPE).every(f => f.how.length > 20));
 check('thigh and torso are required', !checkTape({ thigh: 48 }).ok && checkTape({ thigh: 48, torso: 50 }).ok);
 check('typos are caught (cm range)', !checkTape({ thigh: 480, torso: 50 }).ok && /Thigh: 30–70 cm/.test(checkTape({ thigh: 480, torso: 50 }).issues[0]));
