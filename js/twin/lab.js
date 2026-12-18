@@ -27,7 +27,7 @@ export function mountLab(root, s, { next, unwell = false, onRespond, knee = null
   .lab .eb{color:var(--lab-lime)}.lab button[aria-pressed=true]{border-color:var(--lab-emerald);color:var(--lab-text)}
   .lab table{border-collapse:collapse;width:100%;font-size:14px}.lab td,.lab th{padding:6px 4px;border-bottom:1px solid var(--lab-line);text-align:start;vertical-align:top}
   .lab .sym{font-weight:700;color:var(--lab-lime);min-inline-size:1.2em;display:inline-block}
-  .mapwrap{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}.mapwrap svg{inline-size:120px;block-size:240px;flex:none}
+  .mapwrap{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}.mapwrap svg{inline-size:120px;block-size:240px;flex:none}.mapwrap table{flex:1 1 240px}.mapwrap th{white-space:nowrap}
   .knee svg{inline-size:min(100%,280px);block-size:auto}.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
   .legend i{display:inline-block;inline-size:12px;block-size:12px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px}
   .ba{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ba div{background:var(--lab-surface2);border-radius:12px;padding:10px}`;

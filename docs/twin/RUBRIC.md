@@ -24,5 +24,6 @@ or an asset used without a verified licence.
 
 ## Reading the scores
 
-Without device runs (D) and professional review (E), the most any department can reach is 6/10. That is by design:
-the ambitions of 9.5-10 need evidence this session cannot produce.
+Without device runs (D) and professional review (E), the most any department can reach is 7/10 (E gives 1 for a
+register entry alone). That is by design: the ambitions of 9.5-10 need evidence this session cannot produce.
+(Arithmetic of this note corrected 18 Dec 2026 before scoring; the criteria are unchanged.)
