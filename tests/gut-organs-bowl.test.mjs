@@ -13,15 +13,26 @@ const BANNED = /\b(accurate|validated|diagnos\w*|treat\w*|cure\w*|unlock\w*|elev
 
 // ---- All three ship switched off, and nothing in the app turns them on or calls them yet.
 check('digestion view is off', G.GUT_FLAGS.digestionView === false);
-check('organ views are off', O.ORGAN_FLAGS.organViews === false);
+// 18 Dec 2026 (QK: "turn it on"): organ views are switched on; the digestion log and My Bowl stay off.
+check('organ views are on (QK, 18 Dec 2026)', O.ORGAN_FLAGS.organViews === true);
 check('My Bowl is off', B.BOWL_FLAGS.myBowl === false);
 const JS = new URL('../js/', import.meta.url);
 const users = readdirSync(JS).filter(f => f.endsWith('.js') && !['gut.js', 'organs.js', 'bowl.js'].includes(f) && /from '\.\/(gut|organs|bowl)\.js'/.test(readFileSync(new URL(f, JS), 'utf8')));
-// 18 Dec 2026 (QK: build the gut check and plan): only the gut screen and the Longevity list may use gut.js, and both
-// read GUT_FLAGS.digestionView first, so with the switch off nothing shows. organs.js and bowl.js stay unused.
-const allowed = { 'gut-ui.js': /GUT_FLAGS\.digestionView/, 'lghome.js': /GUT_FLAGS\.digestionView/ };
-const bad = users.filter(f => !(allowed[f] && allowed[f].test(readFileSync(new URL(f, JS), 'utf8')) && !/from '\.\/(organs|bowl)\.js'/.test(readFileSync(new URL(f, JS), 'utf8'))));
-check('only the flag-checked gut screen and Longevity list import them', bad.length === 0, bad);
+// 18 Dec 2026 (merge of wins-anatomy and integrate): both branches' users, each held to its own rule.
+// - anatomy-viewer-ui.js: organs.js only (ORGAN_FLAGS, ORGAN_ASSETS for the organ switch).
+// - gutguide.js: gut.js only, for the warning signs and the condition check; never the digestion log.
+// - fooddepth.js: bowl.js only (fillVolume for a saved, calibrated bowl); My Bowl itself stays off.
+// - gut-ui.js and lghome.js (QK: build the gut check and plan): read GUT_FLAGS.digestionView first, no organs or bowl.
+const src = f => readFileSync(new URL(f, JS), 'utf8');
+const rule = {
+  'anatomy-viewer-ui.js': s => !/from '\.\/(gut|bowl)\.js'/.test(s),
+  'gutguide.js': s => !/from '\.\/(organs|bowl)\.js'/.test(s) && !/logComfort|observation\(|oneChange|startChange/.test(s),
+  'fooddepth.js': s => !/from '\.\/(gut|organs)\.js'/.test(s),
+  'gut-ui.js': s => /GUT_FLAGS\.digestionView/.test(s) && !/from '\.\/(organs|bowl)\.js'/.test(s),
+  'lghome.js': s => /GUT_FLAGS\.digestionView/.test(s) && !/from '\.\/(organs|bowl)\.js'/.test(s),
+};
+const bad = users.filter(f => !(rule[f] && rule[f](src(f))));
+check('only the listed screens import gut, organs or bowl, each for its own purpose', bad.length === 0, bad);
 check('the flags are frozen', Object.isFrozen(G.GUT_FLAGS) && Object.isFrozen(O.ORGAN_FLAGS) && Object.isFrozen(B.BOWL_FLAGS));
 
 // ---- Gut: logging.
@@ -71,8 +82,11 @@ check('no elimination diet, fibre push, supplement or microbiome score in the wo
 check('no banned words in gut text', !BANNED.test(gtext), gtext.match(BANNED));
 
 // ---- Organs: nothing can be shown; results are the person's own, as reported.
-check('no organ can be shown while off', Object.keys(O.ORGAN_ASSETS).every(k => !O.canShow(k)));
-check('even switched on, an organ without a mesh is not shown', !O.canShow('liver', { organViews: true }) && O.canShow('muscle', { organViews: true }));
+// 18 Dec 2026: the switch is on, so "off" is checked by passing it off explicitly.
+check('no organ can be shown with the switch off', Object.keys(O.ORGAN_ASSETS).every(k => !O.canShow(k, { organViews: false })));
+// 17 Dec 2026 (organ layer): the liver now has a bundled mesh, so the no-mesh case is the thyroid (not in BodyParts3D
+// 4.0) and the heart (built on another branch). Off is still off for every organ (check above).
+check('even switched on, an organ without a mesh is not shown', !O.canShow('thyroid', { organViews: true }) && !O.canShow('heart', { organViews: true }) && O.canShow('liver', { organViews: true }) && O.canShow('muscle', { organViews: true }));
 check('every linked result id is a real blood marker', Object.keys(O.RESULT_LINKS).every(id => MARKERS.some(m => m.id === id)), Object.keys(O.RESULT_LINKS).filter(id => !MARKERS.some(m => m.id === id)));
 check('every linked organ is in the asset list', Object.values(O.RESULT_LINKS).every(v => v.organs.every(o => O.ORGAN_ASSETS[o])));
 const bloods = [{ id: 'ldl', at: at('2026-10-01T09:00:00+04:00'), value: 3.1, unit: 'mmol/L', source: 'Chughtai Lab report' }, { id: 'ldl', at: at('2026-12-01T09:00:00+04:00'), value: 2.8, unit: 'mmol/L' }, { id: 'creat', at: at('2026-12-01T09:00:00+04:00'), value: 80, unit: 'µmol/L' }];

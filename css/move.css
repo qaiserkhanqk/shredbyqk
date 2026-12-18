@@ -91,3 +91,55 @@
 .av-missing { color: #A4A8B0; font-size: .85rem; padding: 6px 2px; }
 .av-region { color: #A4A8B0; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; padding: 8px 2px 0; }
 @media (prefers-reduced-motion: reduce) { .av-sheet * { transition: none !important; } }
+
+/* Gut guide (js/gutguide-ui.js, 18 Dec 2026): reuses the anatomy sheet (.av-sheet); gut colours are the app's good/warn. */
+.gg-card { background: #11141C; border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
+.gg-card h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.gg-card summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.gg-banner { border: 1px solid #D9A05F; border-radius: 10px; padding: 10px 12px; margin: 8px 0; color: #E9EAEC; }
+.gg-top { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: center; }
+.gg-ring { width: 110px; height: 110px; }
+.gg-ring-bg { fill: none; stroke: #2A2F3A; stroke-width: 10; }
+.gg-ring-fg { fill: none; stroke: #8CC49F; stroke-width: 10; stroke-linecap: round; transition: stroke-dasharray .4s ease; }
+.gg-ring-n { fill: #E9EAEC; font-size: 30px; font-weight: 700; }
+.gg-ring-of { fill: #8E949C; font-size: 12px; }
+.gg-groups { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.gg-gchip { font-size: .8rem; padding: 3px 8px; border-radius: 999px; border: 1px solid #2A2F3A; color: #8E949C; }
+.gg-gchip.on { border-color: #8CC49F; color: #E9EAEC; }
+.gg-idea { border-left: 3px solid #8CC49F; padding: 6px 0 6px 10px; margin: 10px 0; }
+.gg-idea p { margin: 2px 0 8px; }
+.gg-tabs { overflow-x: auto; flex-wrap: nowrap; }
+.gg-sheet .gg-tabs button { white-space: nowrap; }
+.gg-sheet .gg-tabs button[aria-selected="true"] { border-color: #C9CFD8; background: #1B202B; }
+.gg-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.gg-sheet .gg-chip { border-radius: 999px; }
+.gg-sheet .gg-chip.have { border-color: #8CC49F; }
+.gg-sheet .gg-chip[aria-pressed="true"] { background: rgba(140,196,159,.18); border-color: #8CC49F; }
+.gg-sheet .gg-chip:disabled { opacity: 1; color: #B6BBC2; }
+.gg-src { font-size: .7rem; color: #8E949C; margin-left: 4px; }
+.gg-fine { font-size: .82rem; margin: 6px 0 0; }
+.gg-sheet a { color: #97AFD0; }
+.gg-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; list-style: none; padding: 0; margin: 8px 0; text-align: center; font-size: .78rem; color: #8E949C; }
+.gg-week li { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.gg-dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #2A2F3A; }
+.gg-week li.on .gg-dot { background: #8CC49F; border-color: #8CC49F; }
+.gg-week li.today { color: #E9EAEC; font-weight: 600; }
+.gg-week li.later .gg-dot { border-style: dashed; }
+.gg-plate-dish { min-height: 64px; border: 2px dashed #2A2F3A; border-radius: 999px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; padding: 10px 14px; }
+.gg-sheet .gg-on-plate { min-height: 36px; border-radius: 999px; background: #1B202B; }
+.gg-slots { list-style: none; padding: 0; margin: 10px 0 4px; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .88rem; color: #8E949C; }
+.gg-slots li.on { color: #8CC49F; }
+.gg-line { margin: 6px 0; font-weight: 600; }
+.gg-swap { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid #2A2F3A; font-size: .9rem; }
+.gg-src-list li { margin: 0 0 8px; }
+.gg-sheet .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.av-foods { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.av-foods span { font-size: .85rem; padding: 4px 10px; border-radius: 999px; border: 1px solid #8CC49F; }
+@media (prefers-reduced-motion: reduce) { .gg-ring-fg { transition: none; } }
+/* Add to my plan (18 Dec 2026) */
+.gg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.gg-planmsg:empty { display: none; }
+.gg-planmsg { margin: 8px 0 0; color: #8CC49F; font-size: .95rem; }
+.av-foods button { font: inherit; color: inherit; background: rgba(140, 196, 159, .12); border: 1px solid rgba(140, 196, 159, .45); border-radius: 999px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+.av-foods button:focus-visible { outline: 2px solid #97AFD0; outline-offset: 2px; }
+#avPlanMsg:empty { display: none; }

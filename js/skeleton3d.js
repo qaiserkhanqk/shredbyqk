@@ -12,6 +12,7 @@
 // Pure parts (parseGLB, solvePose) are tested in tests/skeleton3d.test.mjs; the WebGL2 renderer needs a browser.
 import { REQUIRED_GROUPS } from './anatomy-rig.js';
 
+import { organColour, organOf, MUSCLE_ALPHA_WITH_ORGANS } from './organs3d.js';
 export const SKELETON_URL = 'models/skeleton/skeleton.glb';
 export const MANIFEST_URL = 'models/skeleton/manifest.json';
 export const ATTRIBUTION = 'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International';
@@ -427,7 +428,7 @@ export function createRenderer(canvas, glb) {
   const P = prog(VS, FS), G = prog(GVS, GFS), B = prog(BVS, BFS);
   const cache = p => { const L = {}; return n => (n in L ? L[n] : (L[n] = gl.getUniformLocation(p, n))); };
   const U = cache(P), GU = cache(G), BU = cache(B);
-  let MP = null, MU = null; const muscles = {}; // built on first addMuscles, so the bones-only viewer costs nothing extra
+  let MP = null, MU = null; const muscles = {}, organs = {}; // built on first addMuscles/addOrgans, so the bones-only viewer costs nothing extra
   const meshes = {};
   for (const [name, m] of Object.entries(glb.segments)) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -444,13 +445,15 @@ export function createRenderer(canvas, glb) {
   gl.bindVertexArray(null);
   const ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   const common = (u, cam, grey) => { gl.uniformMatrix4fv(u('uVP'), false, cam.vp); gl.uniform3fv(u('uEye'), cam.eye); gl.uniform3fv(u('uTint'), COLORS.pearl); gl.uniform3fv(u('uBg'), COLORS.bg); gl.uniform1f(u('uGrey'), grey ? 1 : 0); };
-  function drawMuscles(sol, cam, { names, colour, alpha, grey }) {
-    gl.useProgram(MP); common(MU, cam, grey); gl.uniform1f(MU('uTintK'), 0); gl.uniform1f(MU('uMuscle'), 1);
+  // Muscles and organs share one skinned path (two segment slots and a weight per vertex; same GLB format).
+  // uMuscle: 1 adds the muscle fibre grain and edge glow; organs draw with 0 (smooth).
+  function drawSkinned(store, sol, cam, { names, colour, alpha, grey, muscle = 1 }) {
+    gl.useProgram(MP); common(MU, cam, grey); gl.uniform1f(MU('uTintK'), 0); gl.uniform1f(MU('uMuscle'), muscle);
     const see = alpha < 0.999;
     if (see) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
     gl.uniform1f(MU('uAlpha'), alpha);
     for (const name of names) {
-      const m = muscles[name]; if (!m || !sol.mats[m.segs[0]]) continue;
+      const m = store[name]; if (!m || !sol.mats[m.segs[0]]) continue;
       const mats = [0, 1, 2].map(i => sol.mats[m.segs[i]] || sol.mats[m.segs[0]] || ID);
       gl.uniformMatrix4fv(MU('uM'), false, new Float32Array([...mats[0], ...mats[1], ...mats[2]]));
       gl.uniform3fv(MU('uBase'), colour(name)); gl.uniform1f(MU('uDim'), m.segs.some(s => sol.estimated.has(s)) ? 1 : 0);
@@ -458,27 +461,35 @@ export function createRenderer(canvas, glb) {
     }
     if (see) { gl.depthMask(true); gl.disable(gl.BLEND); }
   }
+  function upload(store, glb) {
+    if (!MP) { MP = prog(MVS, FS); MU = cache(MP); }
+    for (const [name, m] of Object.entries(glb.segments)) {
+      if (!m.slots) continue;
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      for (const [attr, data, k] of [['aPos', m.pos, 3], ['aNrm', m.nrm, 3], ['aSeg', m.slots, 2], ['aW', m.wt, 1]]) {
+        const loc = gl.getAttribLocation(MP, attr), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, k, gl.FLOAT, false, 0, 0);
+      }
+      const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
+      store[name] = { vao, n: m.idx.length, type: m.idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, segs: m.segs };
+    }
+    gl.bindVertexArray(null);
+    return Object.keys(store).length;
+  }
   return {
     // Release every buffer, shader and texture this renderer made: losing the context frees all of them at once
     // (brief §9: a destroyed viewer must not keep GPU memory). Safe to call twice.
     destroy() { try { gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch {} },
     gl,
     /** Add muscle meshes (parseGLB of muscles-<lod>.glb). Returns how many muscle meshes are ready. */
-    addMuscles(mglb) {
-      if (!MP) { MP = prog(MVS, FS); MU = cache(MP); }
-      for (const [name, m] of Object.entries(mglb.segments)) {
-        if (!m.slots) continue;
-        const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-        for (const [attr, data, k] of [['aPos', m.pos, 3], ['aNrm', m.nrm, 3], ['aSeg', m.slots, 2], ['aW', m.wt, 1]]) {
-          const loc = gl.getAttribLocation(MP, attr), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-          gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, k, gl.FLOAT, false, 0, 0);
-        }
-        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
-        muscles[name] = { vao, n: m.idx.length, type: m.idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, segs: m.segs };
-      }
-      gl.bindVertexArray(null);
-      return Object.keys(muscles).length;
-    },
+    addMuscles(mglb) { return upload(muscles, mglb); },
+    /**
+     * Add organ meshes (parseGLB of organs-<lod>.glb, js/organs3d.js). Only called while ORGAN_FLAGS.organViews is on;
+     * with no organs added, draw() is exactly what it was before the organ layer existed.
+     */
+    addOrgans(oglb) { return upload(organs, oglb); },
+    hasOrgans: () => Object.keys(organs).length > 0,
+    organNames: () => Object.keys(organs),
     hasMuscles: () => Object.keys(muscles).length > 0,
     muscleNames: () => Object.keys(muscles),
     /**
@@ -487,8 +498,11 @@ export function createRenderer(canvas, glb) {
      * mesh names drawn in the target colour with the rest muted, only when the person asked for them.
      * highlight: bone segments tinted pearl (explicit only). isolate: segments solid, the rest ghosted.
      * unsure: the whole body greyed ("tracking unsure here").
+     * organs: draw the organ layer (only when addOrgans ran, i.e. ORGAN_FLAGS.organViews is on). Organs are opaque, in
+     * their own colours, drawn after the bones; the muscles then become see-through (at most MUSCLE_ALPHA_WITH_ORGANS)
+     * so the organs inside the trunk stay visible. With organs false the frame is unchanged.
      */
-    draw(sol, cam, { highlight = [], isolate = null, layer = 'combined', muscleAlpha = 1, targets = null, unsure = false, muscles: legacy = null } = {}) {
+    draw(sol, cam, { highlight = [], isolate = null, layer = 'combined', muscleAlpha = 1, targets = null, unsure = false, muscles: legacy = null, organs: showOrgans = false, organFocus = null } = {}) {
       const w = canvas.width, h = canvas.height; gl.viewport(0, 0, w, h);
       gl.clearColor(...COLORS.bg, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.disable(gl.DEPTH_TEST);
@@ -499,6 +513,7 @@ export function createRenderer(canvas, glb) {
       gl.bindVertexArray(gvao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
       const haveM = !!MP && Object.keys(muscles).length > 0, lay = haveM ? layer : 'bones';
+      const haveO = !!showOrgans && !!MP && Object.keys(organs).length > 0;
       if (lay !== 'muscles') {
         gl.useProgram(P); common(U, cam, unsure); gl.uniform3fv(U('uBase'), COLORS.bone); gl.uniform1f(U('uMuscle'), 0);
         const solid = isolate?.length ? new Set(isolate) : null;
@@ -521,10 +536,14 @@ export function createRenderer(canvas, glb) {
           gl.depthMask(true); gl.disable(gl.BLEND);
         }
       }
+      // organFocus (18 Dec 2026): the organ the person picked is lit and the others dimmed, so a tap shows where it is.
+      const oc = !organFocus ? organColour : n => { const c = organColour(n); return organOf(n) === organFocus ? c.map(v => Math.min(1, v * 1.35 + 0.08)) : c.map(v => v * 0.45); };
+      if (haveO) drawSkinned(organs, sol, cam, { names: Object.keys(organs), colour: oc, alpha: 1, grey: unsure, muscle: 0 });
       if (haveM && lay !== 'bones') {
         const tg = targets || legacy, main = new Set(tg?.main || []), also = new Set(tg?.also || []);
         const colour = !tg ? () => MUSCLE_COLORS.neutral : n => (main.has(n) ? MUSCLE_COLORS.target : also.has(n) ? MUSCLE_COLORS.neutral : MUSCLE_COLORS.other);
-        drawMuscles(sol, cam, { names: Object.keys(muscles), colour, alpha: lay === 'muscles' ? 1 : Math.max(0.15, Math.min(1, muscleAlpha)), grey: unsure });
+        const alpha = lay === 'muscles' ? 1 : Math.max(0.15, Math.min(1, muscleAlpha));
+        drawSkinned(muscles, sol, cam, { names: Object.keys(muscles), colour, alpha: haveO ? Math.min(alpha, MUSCLE_ALPHA_WITH_ORGANS) : alpha, grey: unsure });
       }
       gl.bindVertexArray(null);
     },

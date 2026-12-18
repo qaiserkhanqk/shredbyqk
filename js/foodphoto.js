@@ -11,12 +11,16 @@
 //   - the server asks the model several times and we keep the consensus (majority dish, median portion)
 //   - results are cached by a hash of the image, so the same photo always returns the same answer
 //   - the user confirms who cooked it, the one thing a camera can't see, and the app remembers it per dish
-import { DISHES, DISH } from './nutrition.js';
+import { DISHES, DISH, estimateDish } from './nutrition.js';
 import { requireAdult } from './aigate.js'; // Gemini terms: adults only (owner, 9 Dec 2026)
 import { CLOUD_FOOD_CONSENT, cloudFoodState, askCloudConsent } from './foodcloud.js';
+import { CLOUD } from './cloud-config.js';
 
 export const PHOTO_CONFIG = {
-  // Your server route (see tools/food-vision-server.mjs). Keep the AI key on the server, never in the app.
+  // Photo reading uses Google Gemini through the Supabase Edge Function supabase/functions/food-vision (QK's choice,
+  // 2026-12-03), which holds the Gemini key in its own secrets. The key must NEVER go in this file, the app bundle or
+  // any web JS: anything shipped to a phone can be read out of it. With the Supabase project set in js/cloud-config.js
+  // the address is filled in below; '' here means that. Set it only to use another server (tools/food-vision-server.mjs).
   endpoint: '',
   // Optional live fallback search (FatSecret) on the same server, e.g. 'https://your-server/food-search'.
   searchEndpoint: '',
@@ -26,6 +30,12 @@ export const PHOTO_CONFIG = {
   // Set by the app when the client is signed in: the server can require it (tools/food-vision-server.mjs).
   getToken: () => null, // smaller uploads faster on mobile data; plenty to count rotis and read a plate
 };
+
+// No address set but the Supabase project is: use its food-vision Edge Function.
+if (!PHOTO_CONFIG.endpoint && CLOUD.url && CLOUD.anonKey) PHOTO_CONFIG.endpoint = CLOUD.url.replace(/\/$/, '') + '/functions/v1/food-vision';
+const onSupabase = () => /\/functions\/v1\/food-vision$/.test(PHOTO_CONFIG.endpoint);
+/** Where meal text and menu photos go: /food-vision/text on Supabase, /food-text on the Node server. */
+export const routeFor = name => onSupabase() ? `${PHOTO_CONFIG.endpoint}/${name}` : PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-' + name);
 
 // The catalogue the model must choose from, with what one serving means, so portions come back in our units.
 export const catalogue = () => DISHES.map(d => ({ id: d.id, name: d.name, serving: `1 ${d.serve} ≈ ${d.cooked} g` }));
@@ -131,10 +141,10 @@ async function postBusyAware(url, body, { wait = ms => new Promise(r => setTimeo
   if (!aiConsent()) throw new Error('no-consent');
   for (let attempt = 0; ; attempt++) {
     const token = PHOTO_CONFIG.getToken?.();
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(onSupabase() && CLOUD.anonKey ? { apikey: CLOUD.anonKey } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
     if (r.ok) return r;
     if (r.status === 503 && attempt === 0) { await wait(Math.min(12, +r.headers.get('Retry-After') || 5) * 1000 * (0.8 + Math.random() * 0.4)); continue; }
-    throw new Error(r.status === 503 ? 'busy' : r.status === 504 ? 'timeout' : r.status === 422 ? 'not-read' : 'server ' + r.status); // all: offer search
+    throw new Error(r.status === 503 || r.status === 429 ? 'busy' : r.status === 504 ? 'timeout' : r.status === 422 ? 'not-read' : r.status === 401 ? 'sign-in' : 'server ' + r.status); // all but sign-in: offer search
   }
 }
 
@@ -150,6 +160,9 @@ export async function recognise(file, ctx = {}, onRefined = null) {
   const key = [CACHE_VERSION, ctx.account || '', hash, ctx.hint || '', ctx.plateCm || '', [...(ctx.usual || [])].sort().join(',')].join('|');
   const hit = readCache()[key];
   if (hit) return { ...hit.result, cached: true, dataUrl, hash, quality };
+  // No signal (the gym basement): say so at once instead of waiting for a timeout. The app offers search and voice,
+  // which work on the phone with no server; a photo read before is answered from the cache above.
+  if (globalThis.navigator && navigator.onLine === false) throw new Error('offline');
   const r = await postBusyAware(PHOTO_CONFIG.endpoint, { image: dataUrl, samples: PHOTO_CONFIG.samples, hint: ctx.hint || '', plateCm: ctx.plateCm || null, usual: ctx.usual || [] });
   const body = await r.json(), first = body.samples;
   const result = consensus(first);
@@ -190,7 +203,7 @@ export async function readMenuKcal(file, item) {
   requireAdult();
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl } = await prepareImage(file);
-  const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-menu'), { image: dataUrl, item });
+  const r = await postBusyAware(routeFor('menu'), { image: dataUrl, item });
   return r.json();
 }
 /** A whole menu off a photo: { place, items: [{ name, price, kcal, section }] } (kcal only where printed). */
@@ -212,7 +225,7 @@ export async function readLabel(file) {
 export async function askText(text) {
   requireAdult();
   if (!PHOTO_CONFIG.endpoint || !text.trim()) return [];
-  const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-text'), { text });
+  const r = await postBusyAware(routeFor('text'), { text });
   return consensus((await r.json()).samples).items.filter(i => i.dish);
 }
 
@@ -225,4 +238,64 @@ export function needsShareCheck(scene, items, totalKcal) {
   if (scene === 'shared') return true;
   if (totalKcal > 1600) return true;
   return items.some(i => (i.kind === 'bread' && i.servings > 4) || (['curry', 'rice'].includes(i.kind) && i.servings > 2.5) || i.servings > 6);
+}
+
+/* ---------- Check before logging ---------- */
+// The photo gives a list to check, never a finished log: each row shows what QK thinks it is, how much, and the
+// calories worked out from OUR dish data for that portion (never a number the AI made up), labelled as an estimate
+// with its likely range. Nothing is logged until the person taps "Log these".
+
+const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean);
+/**
+ * A food the model couldn't place in the catalogue ("chicken tikka masala") → the closest dish of ours, or null.
+ * Every word of the dish's own name (before any bracket) must appear in what the model said; the dish with the most such words wins.
+ * A one-word dish name needs 4+ letters, so "tea" can't swallow "green tea latte". Shown as a suggestion to check.
+ */
+export function matchByName(name) {
+  const said = words(name), have = new Set(said);
+  if (!said.length) return null;
+  let best = null, bestN = 0;
+  for (const d of DISHES) {
+    const w = words(d.name.split(/[(/]/)[0]); // "Chicken tikka (leg piece)" → chicken tikka
+    if (!w.length || !w.every(x => have.has(x) || have.has(x + 's') || have.has(x.replace(/s$/, '')))) continue;
+    if (w.length === 1 && w[0].length < 4) continue;
+    if (w.length > bestN) { best = d.id; bestN = w.length; }
+  }
+  return best;
+}
+
+const kcalFor = (dish, servings, meat, oil) => {
+  const e = estimateDish(DISH[dish], { servings, meat, oil, portionSd: 0.3 });
+  return { kcal: Math.round(e.kcal), low: e.low, high: e.high };
+};
+
+/**
+ * Consensus result → rows to check. Each row: { key, dish|null, name, servings, meat, oil, alternative, confidence,
+ * suggested (matched by name, please check), kcal, low, high, estimate: true, keep: true }.
+ * Rows with dish null are foods we have no data for: shown, never given calories, never logged.
+ */
+export function reviewRows(result) {
+  return (result?.items || []).map((i, n) => {
+    const matched = !i.dish && i.otherName ? matchByName(i.otherName) : null, dish = i.dish || matched;
+    const row = { key: 'r' + n, dish, name: dish ? DISH[dish].name : String(i.otherName || 'Unknown food'), saidName: i.otherName || null,
+      servings: i.servings, meat: i.meat, oil: i.oil, alternative: i.alternative || null, confidence: i.confidence, suggested: !!matched, estimate: true, keep: !!dish };
+    return dish ? { ...row, ...kcalFor(dish, row.servings, row.meat, row.oil) } : { ...row, kcal: null, low: null, high: null };
+  });
+}
+
+/** One edit to a row: { servings } (halves, 0.5 to 10), { swap: true } (to the runner-up), { keep: bool }. Returns a new row. */
+export function editRow(row, change) {
+  let r = { ...row };
+  if (change.servings != null) r.servings = Math.min(10, Math.max(0.5, Math.round(+change.servings * 2) / 2));
+  if (change.swap && r.alternative && DISH[r.alternative]) r = { ...r, dish: r.alternative, alternative: r.dish, name: DISH[r.alternative].name, suggested: false };
+  if (change.keep != null) r.keep = !!change.keep && !!r.dish;
+  return r.dish ? { ...r, ...kcalFor(r.dish, r.servings, r.meat, r.oil) } : r;
+}
+
+/** The checked rows → a result the app logs (only kept rows with a dish of ours; the rest stay "also saw"). */
+export function applyReview(result, rows) {
+  const items = rows.filter(r => r.keep && r.dish).map(r => ({ dish: r.dish, otherName: null, servings: r.servings, meat: r.meat || 'normal', oil: r.oil || 'normal',
+    confidence: r.confidence ?? 0.5, alternative: r.alternative && DISH[r.alternative] ? r.alternative : null, agree: 1 }));
+  const unknown = rows.filter(r => !r.dish).map(r => ({ dish: null, otherName: r.name, servings: r.servings, meat: 'normal', oil: 'normal', confidence: 0, alternative: null, agree: 1 }));
+  return { ...result, items: [...items, ...unknown], reviewed: true };
 }

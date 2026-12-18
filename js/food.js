@@ -30,7 +30,12 @@ import { prepareVocab, hardHints } from './voicevocab.js'; // iOS 17+: the dish 
 const photoOK = () => !!PHOTO_CONFIG.endpoint && aiAllowed() && !cloudFoodState().off;
 const photoMinor = () => !!PHOTO_CONFIG.endpoint && !aiAllowed();
 import { lookupBarcode, loadSaved, canScan, scanFrom, canScanNative, scanNative } from './barcode.js';
-import { portionFactor, factors, studyCSV, studySummary } from './calibrate.js';
+import { portionFactor, factors, studyCSV, studySummary, compareStudy, densityFor, DEPTH_PASS } from './calibrate.js';
+import { DEPTH_FLAGS, mealVolume, depthPortion, dishProfile, matchDish, shapeOf } from './fooddepth.js'; // depth from the LiDAR food camera
+import { depthCameraReady, openFoodCam } from './foodcam-ui.js';
+let depthCam = false; // this phone has the LiDAR food camera (checked once at start)
+let emptySnap = null; // an empty dish snapped with depth: kept so "Read the photo anyway" can still send it
+const MY_DISHES_MAX = 12; // dishes whose inside shape the app has learned ([J]: a household's katoris, bowls and plates)
 import { listen, listening, stopListening, canListen } from './listen.js';
 import { canSyncSteps, syncSteps, syncDue, stepsHelp, storeName, askPermission, healthStore } from './activity.js';
 import { searchFatSecret } from './fatsecret.js';
@@ -227,7 +232,15 @@ export function initFood(c) {
     }
     if (e.target.closest('#heldDrop')) { heldMeal = null; renderResults(); }
   };
-  const snapIt = () => { if (photoMinor()) return applyPhotoGate(); if (!PHOTO_CONFIG.endpoint) return showNoEndpoint(); $('#foodPhoto').click(); };
+  // An iPhone with LiDAR opens the depth camera: one tap gives the photo and how much food there is (QK, 18 Dec 2026:
+  // "when they turn on the camera to take a picture of their food"). Any other phone, or "Normal camera": as before.
+  // Whether the phone has LiDAR is checked once at start, so the normal camera still opens straight from the tap.
+  depthCameraReady().then(v => { depthCam = v; });
+  const snapIt = () => {
+    if (photoMinor()) return applyPhotoGate(); if (!PHOTO_CONFIG.endpoint) return showNoEndpoint();
+    if (depthCam) return openFoodCam({ onNormal: () => $('#foodPhoto').click() }).then(r => { if (r?.file) { if (!emptyDish(r)) runPhoto(r.file, null, r.depth); } else if (r === 'normal') $('#foodPhoto').click(); });
+    $('#foodPhoto').click();
+  };
   $('#foodPhotoBtn').onclick = snapIt;
   // No photo server yet (docs/SERVER-SETUP-CHECKLIST.md): hide Snap rather than show a button that does nothing useful
   // (QK's phone, 2026-11-30: "I'm tapping on it, but it's not working"). Under 18 or age unknown: hidden too, with one line.
@@ -750,6 +763,25 @@ function planFromWords(text, t = N.targets(ctx.S.profile)) {
   F().planAnswers = answers; F().plan = personalPlan(answers, t, nextSeed()); F().planHeard = heard; planDraft = null; ctx.persist();
   return { heard, plan: F().plan };
 }
+/**
+ * Gut guide "Add to my plan" (QK, 18 Dec 2026): one tap puts a food the person chose into the choices their diet plan
+ * picks from, then rebuilds the plan the same way a new dislike does. Nothing is added on its own. Allergies, diet type
+ * and dislikes still win over it. A coach's plan is never rebuilt.
+ * Returns { ok, why: 'added' | 'already' | 'saved' (no plan yet) | 'choices' (allowed, not in today's options) | 'coach' | 'unknown' }.
+ */
+export function addPlanLike(meal, chip) {
+  if (!LIKES[meal]?.includes(chip)) return { ok: false, why: 'unknown' };
+  const a = F().planAnswers || freshAnswers(), likes = { ...DEFAULT_ANSWERS.likes, ...(a.likes || {}) };
+  if (likes[meal].includes(chip)) return { ok: true, why: 'already' };
+  if (F().plan?.byCoach) return { ok: false, why: 'coach' };
+  F().planAnswers = { ...a, likes: { ...likes, [meal]: [...likes[meal], chip] } };
+  const t = N.targets(ctx.S.profile);
+  if (!F().plan || !t) { ctx.persist(); return { ok: true, why: 'saved' }; }
+  F().plan = personalPlan(F().planAnswers, t, F().plan.seed || 0);
+  ctx.persist(); renderFood();
+  const used = F().plan?.meals?.some(m => m.options?.some(o => familyOf(o) === chip || o.items?.some(it => it.id === chip)));
+  return { ok: true, why: used ? 'added' : 'choices' };
+}
 /** For Muhammad: "I don't like daal" → remembered; the plan stops suggesting it. Returns the names added. */
 export function chatDislike(text) {
   const added = [...addRestrictions(text), ...addDislikes(refusedFoods(text))];
@@ -951,10 +983,15 @@ export function renderFood() {
 ` : ''}
     ${today ? stepsCard() : ''}
 `.trim(); dly.hidden = !dly.innerHTML; } }
-  const cal = factors(F().log), sum = studySummary(F().log);
+  const cal = factors(F().log), sum = studySummary(F().log), cmp = compareStudy(F().log);
+  // Photo versus depth, from the same weighed meals (LiDAR iPhones only; shown once there is a weighed depth snap).
+  const cmpLine = !cmp.snaps ? '' : `<p class="muted small" id="calDepth" style="margin:0 0 8px"><b>Photo vs depth.</b> ${cmp.compared
+    ? `On ${cmp.compared} weighed meal${cmp.compared > 1 ? 's' : ''} (${cmp.dishes} dish${cmp.dishes > 1 ? 'es' : ''}), the photo was off by ${cmp.photoMedianPct}% and the depth by ${cmp.depthMedianPct}% (median; worst depth ${cmp.depthWorstPct}%). `
+    : `${cmp.snaps} weighed depth snap${cmp.snaps > 1 ? 's' : ''} so far. Depth needs 3 weighed meals of a kind before it can be compared. `}${
+    cmp.verdict === 'depth-better' ? 'Depth did better than the photo on this check.' : cmp.verdict === 'depth-not-better' ? 'Depth is not better than the photo yet, so the photo keeps setting your portions.' : `The full check needs ${DEPTH_PASS.minMeals} weighed meals across ${DEPTH_PASS.minDishes} dishes; until then the photo sets your portions.`}</p>`;
   $('#calInfo').innerHTML = sum ? `<span class="eyebrow">Your portions</span>
     <p class="muted small" style="margin:4px 0 8px">${sum.n} weighed photo meal${sum.n > 1 ? 's' : ''}; photo portions were off by ${sum.medianPortionError}% (median). ${Object.entries(cal).filter(([, v]) => v.factor !== 1).map(([k, v]) => `The app now adjusts your ${k} photos ×${v.factor.toFixed(2)}.`).join(' ') || 'Weigh 3 of a kind and the app starts adjusting.'}</p>
-    <button type="button" class="ghost" id="calExport">Export accuracy data (CSV)</button>` : '<p class="muted small" style="margin:0">Got a kitchen scale? Tap a photo meal and enter its weight. After 3 of a kind, the app learns your portion sizes.</p>';
+    ${cmpLine}<button type="button" class="ghost" id="calExport">Export accuracy data (CSV)</button>` : '<p class="muted small" style="margin:0">Got a kitchen scale? Tap a photo meal and enter its weight. After 3 of a kind, the app learns your portion sizes.</p>';
   // Sign-up can set these after the form was first filled in: keep the form showing what's saved.
   if ($('#tStyle')) $('#tStyle').value = p.dietStyle || 'balanced';
   if ($('#tHeight') && document.activeElement?.id !== 'tHeight') $('#tHeight').value = p.heightCm || '';
@@ -1598,7 +1635,25 @@ function usualDishes() {
   for (const e of F().log.slice(-300)) if (e.ref?.t === 'dish' && N.DISH[e.ref.id]) n[e.ref.id] = (n[e.ref.id] || 0) + 1;
   return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([id]) => N.DISH[id].name);
 }
-async function runPhoto(file, hint = null) {
+/**
+ * Learn my dishes: an empty bowl snapped with the depth camera teaches the app that dish's inside shape (kept on this
+ * phone), so meals in it are measured against the real shape instead of a guess from the rim. Nothing is sent to the
+ * photo server for an empty dish. Returns true when it handled the snap.
+ */
+function emptyDish({ file, depth }) {
+  if (!depth) return false;
+  const dishes = F().myDishes || [], sh = shapeOf(depth), p = dishProfile(depth, sh);
+  if (!p) return false;
+  const known = matchDish(sh, dishes);
+  if (!known) { F().myDishes = [...dishes, { ...p, at: Date.now() }].slice(-MY_DISHES_MAX); ctx.persist(); }
+  emptySnap = { file, depth };
+  const box = $('#foodPhotoBox'); box.hidden = false;
+  box.innerHTML = `<div class="card stack snap-card"><b>${known ? 'This dish looks empty' : 'Saved this dish’s shape'}</b>
+    <p class="muted small" style="margin:0">${known ? 'Snap it again with your food in it.' : 'Meals you snap in this dish are now measured against its real inside shape. The photo stayed on your phone.'}</p>
+    <div class="btn-row"><button type="button" class="ghost" id="dishAnyway">Read the photo anyway</button></div></div>`;
+  return true;
+}
+async function runPhoto(file, hint = null, depth = null) {
   const box = $('#foodPhotoBox');
   // Words typed or said before snapping ("restaurant karahi, 2 naan") go with the photo as a hint.
   if (hint === null) { hint = $('#foodSearch').value.trim(); if (hint) { $('#foodSearch').value = ''; renderResults(); } }
@@ -1616,12 +1671,13 @@ async function runPhoto(file, hint = null) {
     if (snap?.file === file) removeEntries(snap.ids, true); // re-reading the same photo with a note replaces the first try
     place(r);
   } catch (err) {
-    box.innerHTML = `<div class="card"><b>Couldn’t read the photo</b><p class="muted small" style="margin:6px 0 0">${esc(err.message === 'no-endpoint' ? 'Photo recognition isn’t switched on yet.' : err.message === 'no-consent' ? (cloudFoodState().off ? 'Food AI is off in Food settings, so nothing was sent. Search for the dish or say what you ate.' : 'Nothing was sent. Search for the dish or say what you ate instead.') : err.message === 'busy' ? 'Lots of people are snapping right now. Try again in a minute, or say or search what you ate.' : err.message === 'timeout' ? 'Reading the photo took too long. Search for the dish or say what you ate.' : err.message === 'not-read' ? 'Couldn’t name the food in this photo. Search for the dish or say what you ate.' : 'Check your connection and try again, or search for the dish.')}</p></div>`;
+    const why = { 'no-endpoint': 'Photo recognition isn’t switched on yet.', 'no-consent': cloudFoodState().off ? 'Food AI is off in Food settings, so nothing was sent. Search for the dish or say what you ate.' : 'Nothing was sent. Search for the dish or say what you ate instead.', 'sign-in': 'Reading photos needs you signed in to Shred (Me → Your coach). Until then, search or say what you ate.', offline: 'You’re offline, and reading a photo needs the internet. Search or say what you ate instead: that works without a signal.', busy: 'Lots of people are snapping right now (or today’s free photo limit is used up). Try again later, or search or say what you ate.', timeout: 'Reading the photo took too long. Search for the dish or say what you ate.', 'not-read': 'Couldn’t name the food in this photo. Search for the dish or say what you ate.' }[err.message] || 'Check your connection and try again, or search for the dish.';
+    box.innerHTML = `<div class="card stack"><b>Couldn’t read the photo</b><p class="muted small" style="margin:0">${esc(why)}</p><div class="btn-row"><button type="button" class="ghost" id="snapSearch">Search instead</button></div></div>`;
   }
   function place(r) {
     // Food on a stove or a stall's display isn't a meal yet: don't log it unless the person says so.
     if (['cooking_or_display', 'not_food'].includes(r.scene) && !snap?.force) {
-      pendingPhoto = { file, hint, r };
+      pendingPhoto = { file, hint, r, depth };
       box.innerHTML = `<div class="card stack snap-card"><div class="photo-head"><img src="${r.dataUrl}" alt="Your photo"><div><b>${r.scene === 'not_food' ? 'No ready-to-eat food here' : 'This looks like food being cooked or on display'}</b>
         <p class="muted small" style="margin:4px 0 0">Snap your own plate and the app logs it. ${r.items.length ? 'Or log what the app saw anyway.' : ''}</p></div></div>
         <div class="btn-row"><button type="button" class="ghost" id="snapCancel">OK</button>${r.items.length ? '<button type="button" class="ghost" id="snapForce">Log it anyway</button>' : ''}</div></div>`;
@@ -1630,17 +1686,24 @@ async function runPhoto(file, hint = null) {
     const guess = r.setting === 'restaurant' ? 'restaurant' : r.setting === 'home' ? 'home' : null;
     if (snap?.ids && snap.file !== file) removeEntries(snap.ids.filter(id => staged.some(x => x.id === id)), true); // an earlier photo never logged
     const photoId = uid();
-    const ids = r.items.filter(i => i.dish).map(i => {
+    // Depth from the LiDAR camera: the meal's food volume, kept on every entry of this snap. It changes the portions
+    // only with DEPTH_FLAGS.depthPortion on, which waits for the photo-versus-depth comparison (compareStudy).
+    const vol = depth ? mealVolume(depth, { plateMm: +F().plateCm ? +F().plateCm * 10 : null, dishes: F().myDishes || [] }) : null;
+    const dishes = r.items.filter(i => i.dish);
+    const byDepth = DEPTH_FLAGS.depthPortion && vol?.ml > 0 ? depthPortion(dishes.map(i => ({ dish: i.dish, kind: N.DISH[i.dish].kind, photoG: N.estimate({ t: 'dish', id: i.dish }, { ...defaultOpts({ t: 'dish', id: i.dish }), servings: i.servings }).grams, servings: i.servings })), vol.ml, kind => densityFor(F().log, kind)) : null;
+    const ids = dishes.map((i, di) => {
       const ref = { t: 'dish', id: i.dish }, pr = prefFor(ref);
       const style = pr.style || guess || F().style || 'home';
       // Learned from this person's weighings: e.g. the camera reads their katori 20% small.
-      const k = portionFactor(F().log, N.DISH[i.dish].kind), servings = Math.max(0.5, Math.round(i.servings * k * 2) / 2);
+      const k = portionFactor(F().log, N.DISH[i.dish].kind), d = byDepth?.[di];
+      const servings = Math.max(0.5, Math.round((d ? i.servings * d.scale : i.servings * k) * 2) / 2);
       const opts = { ...defaultOpts(ref), servings, meat: i.meat, oil: i.oil, style, styleKnown: !!pr.style, portionSd: k === 1 ? 0.3 : 0.2 };
       // A photo picked from the gallery was taken earlier: log it when it was taken (today or yesterday).
       const taken = file?.lastModified, ago = taken ? Date.now() - taken : 0;
       const when = !viewDays && ago > 20 * 60e3 && ago < 36 * 3600e3 ? { at: taken, meal: mealFor(taken, ramadan()) } : {};
       const e = addEntry(ref, opts, 'photo', { photo: photoId, ...when, stage: true });
       e.photoServings = i.servings; e.photoG = N.estimate(ref, { ...opts, servings: i.servings }).grams; // the raw photo estimate, for calibration
+      if (vol) { e.depthMl = vol.ml > 0 ? Math.round(vol.ml) : null; e.depthShape = vol.shape || null; e.depthMethod = vol.method || null; e.depthDishes = dishes.length; if (!(vol.ml > 0)) e.depthWhy = vol.why; if (d) e.portionFrom = 'depth'; }
       if (i.alternative && N.DISH[i.alternative]) e.alt = i.alternative;
       // The answers disagreed on the amount (15 Dec 2026 audit: 0.5, 1 and 4 naan). Ask one short question, but only
       // when the answer matters: the lowest and highest amounts differ by 150 kcal or more (our judgement [J]).
@@ -1653,7 +1716,7 @@ async function runPhoto(file, hint = null) {
     ctx.persist();
     const tot = ids.map(byId).reduce((a, e) => a + e.kcal, 0);
     const share = needsShareCheck(r.scene, ids.map(byId).map(e => ({ kind: N.DISH[e.ref.id].kind, servings: e.opts.servings })), tot);
-    snap = { file, hint, share, dataUrl: r.dataUrl, ids, quality: r.quality, unsure: r.agreement < 0.75 || (r.portionAgreed === false && r.samples > 1) || r.items.some(i => i.confidence < 0.6), unknown: r.items.filter(i => !i.dish).map(i => i.otherName) };
+    snap = { file, hint, depth, share, dataUrl: r.dataUrl, ids, quality: r.quality, unsure: r.agreement < 0.75 || (r.portionAgreed === false && r.samples > 1) || r.items.some(i => i.confidence < 0.6), unknown: r.items.filter(i => !i.dish).map(i => i.otherName) };
     snap.refining = !!r.refining; snap.readId = readId;
     renderFood(); renderSnap();
     box.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
@@ -1689,8 +1752,10 @@ function renderSnap() {
 }
 const pendingSnap = () => !!snap?.ids?.some(id => staged.some(x => x.id === id));
 function onSnapClick(e) {
+  if (e.target.closest('#dishAnyway')) { const s = emptySnap; emptySnap = null; if (s) runPhoto(s.file, null, s.depth); return; }
+  if (e.target.closest('#snapSearch')) { $('#foodPhotoBox').hidden = true; $('#foodSearch').focus(); return; }
   if (e.target.closest('#snapCancel')) { pendingPhoto = null; $('#foodPhotoBox').hidden = true; return; }
-  if (e.target.closest('#snapForce') && pendingPhoto) { const p = pendingPhoto; pendingPhoto = null; snap = { force: true, file: null }; return runPhoto(p.file, p.hint); }
+  if (e.target.closest('#snapForce') && pendingPhoto) { const p = pendingPhoto; pendingPhoto = null; snap = { force: true, file: null }; return runPhoto(p.file, p.hint, p.depth); }
   if (!snap) return;
   const ed = e.target.closest('[data-sedit]'); if (ed) return editEntry(ed.dataset.sedit);
   const ss = e.target.closest('[data-sstep]');
@@ -1721,7 +1786,7 @@ function onSnapClick(e) {
     }
     snap.share = false; ctx.persist(); renderFood(); return renderSnap();
   }
-  if (e.target.closest('#snapReread')) { const h = $('#snapHint').value.trim(); if (h && UN.noteSafety(h)) { showFoodHelp(h); $('#foodResults')?.scrollIntoView({ block: 'center' }); return; } if (h && snap.file) runPhoto(snap.file, h); return; }
+  if (e.target.closest('#snapReread')) { const h = $('#snapHint').value.trim(); if (h && UN.noteSafety(h)) { showFoodHelp(h); $('#foodResults')?.scrollIntoView({ block: 'center' }); return; } if (h && snap.file) runPhoto(snap.file, h, snap.depth); return; }
   const del = e.target.closest('[data-sdel]'); if (del) return removeEntries([del.dataset.sdel]);
   const u = e.target.closest('[data-usual]');
   if (u) {

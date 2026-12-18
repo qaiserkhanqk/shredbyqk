@@ -31,6 +31,26 @@ Signed-out visitors can read only the shared restaurant menus. `schema.sql` sets
 3. **You need your own email sender first.** On the free plan Supabase won't let you edit the template (step 2) until one is set under **Authentication → Emails → SMTP Settings**, and its built-in sender emails a link, not the code. Brevo or Resend have free plans.
    Supabase's built-in sender is rate-limited and meant for testing.
 
+**The email sender, step by step (checked 18 Dec 2026).** Both Resend and Brevo want a domain you own before they send
+codes to anyone: Resend's test sender (`onboarding@resend.dev`) only delivers to the address the Resend account was
+made with ([Resend docs](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain)), and Brevo asks for an
+authenticated sending domain for Supabase ([Brevo docs](https://developers.brevo.com/docs/supabase-smtp-integration)).
+So there are two stages:
+
+*Stage 1, now, sign-in for QK only (no domain needed, about 10 minutes):*
+1. Make a free account at resend.com **with the same email you'll sign in to Shred with**.
+2. Resend → API Keys → Create API key (permission: Sending access). Copy it. Don't paste it in chat or in any file.
+3. Supabase → Authentication → Emails → **SMTP Settings** → turn on custom SMTP, then:
+   sender email `onboarding@resend.dev`, sender name `Shred by QK`, host `smtp.resend.com`, port `465`,
+   username `resend`, password = the API key from step 2 ([Resend SMTP docs](https://resend.com/docs/send-with-supabase-smtp)). Save.
+4. Now the template (step 2 above) can be edited: subject `Your Shred by QK code`, body
+   `Your Shred by QK code is {{ .Token }}. It works for 1 hour. If you didn't ask for it, ignore this email.`
+5. Sign in on the app with that email: the 6-digit code arrives. Codes to any other address are refused until stage 2.
+
+*Stage 2, before clients sign in:* buy a domain (the app's name is still to be decided), add it in Resend → Domains,
+put the DNS records Resend shows at the domain seller, wait for "Verified", then change the sender email in Supabase to
+e.g. `codes@yourdomain`. Nothing in the app changes.
+
 ## 4. Make yourself the coach
 1. Open `coach.html` on the live site and sign in with your email. This creates your account.
 2. Back in **SQL Editor**, run this with your email:
@@ -148,3 +168,28 @@ Paste `schema.sql` into the SQL Editor and run it again (safe to re-run; added 1
   says "Your coach has seen it" only once this is set for that request. The client can still take a request back.
 - `food_days.incomplete`: days the client marked "I didn't log everything". The weekly summary never reads them as low days.
 Servers that haven't re-run the schema still sync food (without the mark); **Mark as seen** shows an error until it's run.
+
+## 12. Food from a photo, with Google Gemini (about 10 minutes)
+
+Photos (and meal sentences or menu boards the phone couldn't read) go to a Supabase Edge Function,
+`supabase/functions/food-vision`. It holds the Gemini key; the app never sees it. Only signed-in clients can use it.
+
+1. **Get a Gemini key**: aistudio.google.com → Get API key. The free tier is fine for your own testing. Turn on billing
+   (a paid key) before clients send photos: on the free tier Google may use what is sent to improve its products.
+2. **Install the Supabase CLI** on a computer (`brew install supabase/tap/supabase`), then in this folder:
+   ```bash
+   supabase login
+   supabase link --project-ref <your project ref>
+   supabase functions deploy food-vision --no-verify-jwt
+   supabase secrets set GEMINI_API_KEY=<your key>
+   ```
+   `--no-verify-jwt` is deliberate: the function checks the client's sign-in itself, and the browser's first
+   (CORS) request carries no token. Or paste the key in the dashboard: Edge Functions → Secrets.
+3. **Nothing to change in the app**: with `CLOUD.url` and `CLOUD.anonKey` set (step 5), the app sends photos to
+   `<Project URL>/functions/v1/food-vision` and the Snap button appears for signed-in clients.
+4. **Check it**: sign in on the app, snap a plate. The list to check should appear in a few seconds.
+   Edge Functions → food-vision → Logs shows each call (never the key).
+
+Optional secrets: `GEMINI_MODEL` (default `gemini-3.8-flash`, the double-check), `FAST_MODEL` (default
+`gemini-3.1-flash-lite`, the first answer), `RATE_PER_MIN` (default 20 per client). After changing dishes in
+`js/nutrition.js`, run `node tools/make-food-catalogue.mjs` and deploy again; `npm test` fails until you do.
