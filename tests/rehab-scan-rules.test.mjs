@@ -18,7 +18,7 @@ const dec = (ticks, o = {}) => R.decide([item(ticks, o)], { now: NOW, phase: o.p
 // Off by default, unsigned
 const st = mem();
 check('scanRules flag is OFF by default', IM.IMAGING_FLAGS.scanRules.default === false && IM.scanRulesOn(st) === false);
-IM.setImagingFlag('scanRules', true, st);
+IM.setImagingFlag('scanRules', true, st); IM.setImagingFlag('imagingReport', false, st);
 check('scanRules alone does nothing without the scan-report flag', IM.scanRulesOn(st) === false);
 IM.setImagingFlag('imagingReport', true, st);
 check('both on: rules apply', IM.scanRulesOn(st) === true);

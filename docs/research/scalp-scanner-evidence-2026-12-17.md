@@ -1,0 +1,91 @@
+# Scalp scanner: evidence, method and cut-offs
+
+17 December 2026. For `js/scalp.js` and `js/scalp-ui.js` (prototype, flag `scalpScanner` in `js/proto-flags.js`,
+**OFF by default**). Tests: `tests/scalp.test.mjs` (unit) and `tests/scalp-ui.cjs` (browser, 428 × 926).
+
+Marks: **[R]** the cited source says it · **[C]** convention · **[J]** our judgement.
+
+PubMed records were looked up with the PubMed tools on 17 December 2026 (title, journal and DOI copied from PubMed).
+The two computer-vision papers are not in PubMed; their DOIs are the publishers' (IEEE).
+
+## What it is, and what it is not
+
+- Guided photos of five standard views, taken the same way each time, so a person can compare their own scalp
+  over months with a slider or side by side.
+- Two **photo estimates** for the person's own tracking: how much scalp shows inside a fixed box (crown and
+  parting views), and the parting's width as a share of that box (parting view).
+- It does **not** name a condition, grade hair loss, or compare the person with anyone else. The estimates have
+  **not** been checked against a dermatologist's measurements or repeated, independently reviewed counts (the
+  greycard protocol's hair section lists what that check needs: `docs/skin/greycard-calibration.md`). That is why
+  the feature stays behind a prototype flag.
+- Photos stay on the phone (IndexedDB `shred_scalp`). Not uploaded, not in the backup file, cleared by "Delete all
+  my data" and by "Delete all my scalp photos". Under 18: not shown (the same rule as the Hair page's photos).
+
+## Sources
+
+| Used for | Source | Mark |
+|---|---|---|
+| The five views: crown (vertex), mid scalp (parting), front hairline, both temples | Olsen EA et al. Global photographic assessment of men aged 18 to 60 years with male pattern hair loss receiving finasteride 1 mg or placebo. J Am Acad Dermatol 2012;67(3):379-86. PMID 22325459. [doi:10.1016/j.jaad.2011.10.027](https://doi.org/10.1016/j.jaad.2011.10.027) | [R] standard photo regions |
+| Standard photos are an accepted, simple way to follow hair; their limits | Dhurat R, Saraogi P. Hair evaluation methods: merits and demerits. Int J Trichology 2009;1(2):108-19. PMID 20927232. [doi:10.4103/0974-7753.58553](https://doi.org/10.4103/0974-7753.58553) | [R] review |
+| Same view, same framing each time | Rubin A et al. Imaging Tools for Noninvasive Hair Assessment. Cutis 2023;112(1):E52-E57. PMID 37611291. [doi:10.12788/cutis.0834](https://doi.org/10.12788/cutis.0834) | [R] review |
+| "Share of a fixed area covered by hair", measured on standard photos | Nie J, Hou W. A semiquantitative grading scale for frontal and vertex of androgenetic alopecia. Int J Dermatol 2019;58(5):582-588. PMID 30592306. [doi:10.1111/ijd.14324](https://doi.org/10.1111/ijd.14324) | [R] the measure (hair coverage rate, there done by hand in Photoshop). The app's automatic split is ours [J] |
+| The midline parting is where clinicians look | Harries M et al. Towards a consensus on how to diagnose and quantify female pattern hair loss. J Eur Acad Dermatol Venereol 2016;30(4):667-76. PMID 26676524. [doi:10.1111/jdv.13455](https://doi.org/10.1111/jdv.13455) | [R] consensus. The app shows no score from it |
+| Splitting the box into darker and lighter parts | Otsu N. A threshold selection method from gray-level histograms. IEEE Trans Syst Man Cybern 1979;9(1):62-66. [doi:10.1109/TSMC.1979.4310076](https://doi.org/10.1109/TSMC.1979.4310076) | [R] method |
+| Is the photo sharp? (variance of the Laplacian) | Pech-Pacheco JL et al. Diatom autofocusing in brightfield microscopy: a comparative study. ICPR 2000. [doi:10.1109/ICPR.2000.903548](https://doi.org/10.1109/ICPR.2000.903548) | [R] method. Dividing by the picture's own variance is ours [J] |
+| Light: too dark, too bright, different from the first photo | the shared light helpers in `js/skin.js` (`photoLight`, `exposureIssue`, `lightDiffers`), signed off by QK 12 Dec 2026, fairness notes in `docs/skin-tone-fairness-2026-12-11.md` | as there |
+| Red flags → doctor lines | `js/hair.js` `DOCTOR_LINES` (patches, sudden, scalpSore), sources in `docs/research/hair-skin-evidence-2026-12-14.md` §4 | as there |
+
+Looked for and not found: a published, phone-based method for parting width with a known error; any study that
+shows home scalp photos change outcomes. A paper used in a first search (Cureus 2022, doi:10.7759/cureus.32123) is
+**retracted** and is not used.
+
+## How the estimates are worked out
+
+1. The photo is cropped to what the person saw on screen (3:4) and read at 240 × 320 pixels, the same every time.
+2. The fixed box is the centred square, half the picture's width (drawn as a dotted square on the guide). [J]
+3. The person says once whether their hair is darker or lighter than their scalp, or that they look alike. "Alike"
+   means no number at all. This keeps blond, grey and white hair, and deep scalp tones, from being misread. [J]
+4. Otsu's threshold splits the box's grey values into two groups. If the groups are not well apart (`sepMin`,
+   `gapMin`), no number is given and the screen says why.
+5. **Scalp showing** = the share of box pixels in the scalp group.
+6. **Parting width** = in each row of the box, the longest scalp run that crosses the middle half; the median over
+   rows, as % of the box width. Gaps of 1–2 pixels (stray hairs across the parting) are closed. No number if fewer
+   than half the rows show a run (`rowsMin`) or the run is wider than 60% of the box (`partMax`).
+7. Without a ruler in the picture, distance cannot be measured. The width is a share of the box, which only
+   compares when the photos were taken at the same distance; the faint copy of the last photo helps with that.
+
+Fairness checks in `tests/scalp.test.mjs`: the same synthetic parting gives the same numbers with dark hair on a
+light scalp, black hair on a deep scalp, and light hair on a darker scalp (when the person says so); half the light
+does not change the sharpness reading or move the estimate by more than 1 point.
+
+## Cut-offs (`SC.CUT`), all [J] unless marked, PROVISIONAL: set on synthetic pictures, to re-check on real photos
+
+| Key | Value | What it does |
+|---|---|---|
+| sharpMin | 0.06 | Laplacian variance ÷ picture variance below this = blurred (synthetic: sharp 1.3–4.2, 2-pixel blur 0.11, 3-pixel blur 0.05). Lenient on purpose |
+| clipMax | 0.3 | More than 30% of the picture burnt to white = washed out |
+| sepMin | 0.55 | Otsu separation (0–1) below this = hair and scalp too alike, no number |
+| gapMin | 28 | Grey levels between the two groups below this = no number |
+| rowsMin | 0.5 | Half the rows must show a parting |
+| partMax | 0.6 | A run wider than 60% of the box is not a parting |
+| castMax | 0.15 | Colour of the light (red ÷ blue in the lightest 10%) differs from the first photo by more than 15% = warn |
+| washMax | 1 | Wash days may differ by 1 and the photos still compare |
+| sameShare | 5 | Scalp showing within 5 percentage points = "about the same" |
+| sameWidth | 0.15 | Parting width within 15% = "about the same" |
+| dueDays | 28 | A view is "due" after 4 weeks |
+| pastDays | 91 | The default comparison: the photo nearest 3 months before the latest |
+
+The light cut-offs (too dark, too bright, different light) are the shared ones in `js/skin.js`.
+
+## Wording rules (tested)
+
+No "diagnose", "treat", "cure", "accurate" or "validated" anywhere in the scanner, and no condition names on screen.
+Numbers are always labelled "photo estimates for your own tracking, not a medical reading", and every change line
+ends with "show both photos to a dermatologist or your doctor" if it worries the person.
+
+## Before this can leave the prototype flag
+
+- Repeat photos from real phones across hair colours, textures and scalp tones, on separate days, to measure how
+  much the two estimates move when nothing has changed (this sets `sameShare` and `sameWidth` properly).
+- A dermatologist reviews the wording and the doctor lines.
+- Compliance review (UAE health-claims rules): the screen must read as tracking, not a test.

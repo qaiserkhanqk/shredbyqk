@@ -236,6 +236,9 @@ const skinCheckMod = () => (skinCheckUI ||= import('./skincheck-ui.js').then(m =
 let jointsUI = null; // joints, flares and medicines on the Rehab page (js/joints-ui.js), loaded the first time Rehab opens
 const jointsMod = () => (jointsUI ||= import('./joints-ui.js').then(m => { m.initJoints({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), cloud: () => cloud, syncNow: () => syncNow() }); return m; }));
 let hairUI = null;
+// Scalp scanner (prototype, flag scalpScanner in js/proto-flags.js): js/scalp-ui.js, opened from the Hair page.
+let scalpUI = null, scalpLoaded = null;
+const scalpMod = () => (scalpUI ||= import('./scalp-ui.js').then(m => { m.initScalp({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return (scalpLoaded = m); }));
 // OA class, flare-day switch and brisk walking plan (js/programmes-ui.js, 2026-12-10).
 let progUI = null;
 const progMod = () => (progUI ||= import('./programmes-ui.js').then(m => { m.initProgrammes({ S, persist: () => persist(), toast: t => toast(t), rerender: () => renderRehab() }); return m; }));
@@ -501,6 +504,8 @@ function tab(id) {
   if (id !== 'skincheck') skinCheckLoaded?.leaveSkinCheck();
   if (id === 'skincheck') skinCheckMod().then(m => m.renderSkinCheck());
   if (id === 'hair') hairMod().then(m => m.renderHair());
+  if (id !== 'scalp') scalpLoaded?.leaveScalp();
+  if (id === 'scalp') scalpMod().then(m => m.renderScalp());
   if (id === 'combine') renderCombine();
   if (id === 'board') renderBoard();
   if (id === 'report') renderReport();
@@ -4789,7 +4794,7 @@ document.addEventListener('click', e => {
 $('#privacyClose').onclick = () => { $('#privacySheet').hidden = true; };
 // Delete all my data (A-to-Z #8): everything this app keeps on the phone, after typing DELETE. localStorage belongs to
 // this app's origin only; IndexedDB holds photos, skin checks, hair photos, voice cues and the cycle's encrypted store.
-const APP_DBS = ['shred_photos', 'shred_skin', 'shred_hair', 'shred-studio', 'shred_cycle_keys'];
+const APP_DBS = ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred-studio', 'shred_cycle_keys'];
 $('#wipeConfirm').oninput = e => { $('#wipeBtn').disabled = e.target.value.trim().toUpperCase() !== 'DELETE'; };
 $('#wipeBtn').onclick = async () => {
   if ($('#wipeConfirm').value.trim().toUpperCase() !== 'DELETE') return;
@@ -8437,7 +8442,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-tape
 try { renderTape(); } catch {}
 
 /* ---------- Face lock (js/lock.js): photos by default; journal and cycle if switched on ---------- */
-const LOCK_FOR = { skin: 'photos', hair: 'photos', scan: 'photos', cycle: 'cycle' };
+const LOCK_FOR = { skin: 'photos', hair: 'photos', scalp: 'photos', scan: 'photos', cycle: 'cycle' };
 async function renderLock() {
   const ok = await lockMod.lockSupported(), on = lockMod.lockIsOn(), areas = lockMod.lockAreas(), wrap = $('#pLockWrap'); if (!wrap) return;
   $('#pLockNote').textContent = ok ? 'Keeps your photos behind this phone\'s own Face ID or fingerprint. The app never sees your face. Once opened, it stays open for 5 minutes.' : 'Face lock needs a phone with Face ID, a fingerprint reader or a screen lock, opened over a secure connection.';

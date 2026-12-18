@@ -2291,6 +2291,25 @@ body::before { background: transparent; }
 .hr-chart { width: 100%; height: auto; color: var(--accent, currentColor); }
 .hr-flags { border: 1px solid var(--warn); }
 #hrPhoto figure img { width: 100%; max-width: 320px; border-radius: var(--r-md); }
+/* Scalp scanner (js/scalp-ui.js, prototype). Same camera frame as the skin check (.sc-cam). */
+.sp-views { display: flex; flex-wrap: wrap; gap: 6px; }
+.sp-cam, .sp-shot, .sp-slide { position: relative; border-radius: var(--r-md); overflow: hidden; background: #000; aspect-ratio: 3 / 4; }
+.sp-cam video, .sp-shot img, .sp-slide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.sp-cam video.mirror { transform: scaleX(-1); }
+.sp-ghost { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .35; pointer-events: none; }
+.sp-guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.sp-g { fill: none; stroke: rgba(255,255,255,.85); stroke-width: 2.5; }
+.sp-dash { stroke-dasharray: 8 6; }
+.sp-box { fill: none; stroke: rgba(var(--glow-rgb), .9); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.sp-count { position: absolute; inset: 0; display: grid; place-items: center; font: 700 4.5rem var(--f-body); color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.7); }
+.sp-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.sp-checks .ok, #scalp .ok { color: var(--good); } .sp-checks .hot, #scalp .hot { color: var(--warn); }
+.sp-est { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); }
+.sp-tag { position: absolute; bottom: 8px; font: 600 .72rem var(--f-body); color: #fff; background: rgba(0,0,0,.55); padding: 3px 8px; border-radius: 99px; }
+.sp-l { left: 8px; } .sp-r { right: 8px; }
+#spRange { width: 100%; }
+.sp-div { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.6); pointer-events: none; }
+#spFlags { border: 1px solid var(--warn); }
 /* Longevity: numbered sections, "Your picture" and the bloods loop (js/picture-ui.js). Same night-lab tokens, with
    MYiOX-like restraint: hairline borders, a faint grid, mono detail text, one mint accent used only for small dots and
    the active step. */

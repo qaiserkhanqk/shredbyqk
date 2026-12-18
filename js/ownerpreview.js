@@ -14,9 +14,10 @@
 import { PERSONAS, personaById, applyPersona, personaFlags, demoCycle, localDay } from './ownerpreview-personas.js';
 import { readFlags } from './cycle/flags.js';
 import { imagingOn, setImagingFlag, readImagingFlags } from './rehab-imaging.js';
+import { readProtoFlags, setProtoFlag, PROTO_KEY } from './proto-flags.js';
 
 const PREVIEW = 'shred_owner_preview', SWITCH = 'shred_owner_preview_on';
-const PASS = new Set([PREVIEW, SWITCH, 'shred_imaging_flags_v1']); // the preview's own settings are real, so turning it off works; owner test switches too
+const PASS = new Set([PREVIEW, SWITCH, 'shred_imaging_flags_v1', PROTO_KEY]); // the preview's own settings are real, so turning it off works; owner test switches too
 const MAIN = 'shred_qk_v1', FLAGS = 'shred_flags_v2';
 const IDB_SUFFIX = '__ownerpreview';
 const HEALTH_WRITES = new Set(['saveWorkout', 'saveWeight', 'saveMeals', 'deleteMeals']);
@@ -88,6 +89,7 @@ export function cardHTML({ on = switchOn(), active = ACTIVE } = {}) {
     <p class="muted small" style="margin:0">See every screen and card this person would see, filled with made-up data. Your own data, plan and Apple Health are not changed, and nothing is sent to the coach server.</p>
     ${active ? '<button type="button" class="ghost full" data-op="exit">Back to my data</button>' : ''}` : ''}
     <label class="check"><input type="checkbox" id="opImaging" ${imagingOn() ? 'checked' : ''}> Scan reports in rehab (test, this phone only)</label>
+    <label class="check"><input type="checkbox" id="opScalp" ${readProtoFlags().scalpScanner ? 'checked' : ''}> Scalp scanner on the Hair page (prototype, this phone only)</label>
     <label class="check"><input type="checkbox" id="opScanRules" ${readImagingFlags().scanRules ? 'checked' : ''}> Scan tick-list rules change the programme (draft, not signed off; this phone only)</label>`;
 }
 
@@ -129,6 +131,7 @@ export function initOwnerPreview({ toast = () => {} } = {}) {
       renderCard();
     }
     if (e.target.id === 'opPick' && e.target.value) enterPreview(e.target.value);
+    if (e.target.id === 'opScalp') { setProtoFlag('scalpScanner', e.target.checked); toast(e.target.checked ? 'Scalp scanner on for this phone. Open Longevity, then Hair.' : 'Scalp scanner off.'); }
     if (e.target.id === 'opImaging') { setImagingFlag('imagingReport', e.target.checked); toast(e.target.checked ? 'Scan reports on for this phone. Open Rehab to see it.' : 'Scan reports off.'); }
     if (e.target.id === 'opScanRules') { setImagingFlag('scanRules', e.target.checked); toast(e.target.checked ? 'Draft scan rules on for this phone. They work only with scan reports on.' : 'Scan rules off.'); }
   });
