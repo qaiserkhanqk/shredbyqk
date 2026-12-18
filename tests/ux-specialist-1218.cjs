@@ -6,6 +6,8 @@
 //  3. App text never says "accurate" (QK's word list): the Heart and recovery screen.
 //  4. Hearing in noise: no hidden sound and no partial result. Leaving while the sounds load, or the app going to the
 //     background mid-test, leaves no noise looping and saves no score; Stop is a 44 px target.
+//  5. Cycle with tracking off: an adult woman gets one button to Cycle's own consent screen (nothing saved, tracking
+//     still off until she agrees); a man is not told to "turn it on in Profile" (the switch is hidden for men).
 // Run: NODE_PATH=<playwright> node tests/ux-specialist-1218.cjs
 const path = require('path'), fs = require('fs');
 const { launch, finishSignUp, fixClock } = require('./browser.cjs');
@@ -101,6 +103,20 @@ let fails = 0, count = 0; const check = (n, ok, got) => { count++; console.log(`
     await p.evaluate(() => { delete document.visibilityState; delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
     check('hearing: an interrupted test saved no result', await p.evaluate(() => (window.__shred.S.hearing?.runs || []).length) === 0);
     check('hearing: after an interruption the screen offers Start again (no stale keypad)', await p.evaluate(() => !!document.querySelector('#hearing [data-hrnstart]')?.offsetParent && !document.querySelector('#hearing [data-hrnstop]')?.offsetParent));
+
+    // ---- 5: Cycle, tracking off ----
+    await seed(`S => { S.profile.gender = 'woman'; S.profile.sex = 'female'; S.profile.age = 30; S.prefs = { ...(S.prefs || {}), cycleHidden: false }; }`);
+    await go('cycle'); await p.waitForTimeout(500);
+    const off = await p.evaluate(() => ({ text: document.querySelector('#cycleRoot').innerText, btn: !!document.querySelector('#cycleRoot [data-cyexplore]')?.offsetParent }));
+    check('Cycle off, adult woman: one button to see how it works', off.btn, off.text);
+    await p.evaluate(() => document.querySelector('#cycleRoot [data-cyexplore]')?.click()); await p.waitForTimeout(1200);
+    const cons = await p.evaluate(() => ({ text: document.querySelector('#cycleRoot').innerText, on: JSON.parse(localStorage.getItem('shred_flags_v2') || '{}').cycleTracking }));
+    check('…it opens Cycle\'s consent screen', /agree|consent|private|choose/i.test(cons.text) && !/switched off/i.test(cons.text), cons.text);
+    check('…and tracking stays off until she agrees', !cons.on, JSON.stringify(cons.on));
+    await seed(`S => { S.profile.gender = 'man'; S.profile.sex = 'male'; }`);
+    await go('cycle'); await p.waitForTimeout(500);
+    const man = await p.evaluate(() => ({ text: document.querySelector('#cycleRoot').innerText, btn: !!document.querySelector('#cycleRoot [data-cyexplore]') }));
+    check('Cycle off, man: no "turn it on in Profile" and no set-up button', !/turn it on/i.test(man.text) && !man.btn, man.text);
 
     check('no page errors', !errs.length, errs.join(' | '));
   } catch (e) { check('suite ran', false, e.stack); }
