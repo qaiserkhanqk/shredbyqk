@@ -3,6 +3,10 @@
 // a screen was opened or a card answered, never what was logged, never health values, never free text.
 // Pure; tests/usage.test.mjs. Definitions and the experiment plan: docs/home-wins/measurement.md.
 import { keyOf, addDays, validRecord, validSet, calmFinished, rehabOn, rehabSessionTimes, sessionDays } from './evidence.js';
+import { launchFlag } from './launch-flags.js';
+// 18 Dec 2026 (R2): the usageEvents launch switch. Off: nothing new is counted (track, homeVisit, milestone and
+// quickStart do nothing), so nothing new can reach an upload. Default on = the behaviour before the switch.
+const counting = () => launchFlag('usageEvents');
 
 // v2 (17 Dec 2026, UX & retention brief): visible Home visits apart from renders, lifecycle milestones, meaningful
 // action days derived from real records, and uploads only from the day sharing was turned on.
@@ -73,7 +77,7 @@ export function accountChanged(S, uid) {
 export const MILESTONES = Object.freeze(['first_visit', 'first_start', 'signup', 'quick_start', 'route_selected', 'draft_saved', 'preview_shown', 'deferred', 'onboarding_done', 'plan_accepted', 'first_action', 'second_opportunity', 'goal_complete', 'exit']);
 const STARTS = ['signup', 'quick_start'];
 export function milestone(S, name, now = Date.now()) {
-  if (!MILESTONES.includes(name) || !Number.isFinite(now)) return false;
+  if (!MILESTONES.includes(name) || !Number.isFinite(now) || !counting()) return false;
   const m = (S.measure ||= { v: MEASURE_VERSION, days: {}, sent: {} }); m.milestones ||= {};
   if (STARTS.includes(name) && m.milestones.first_start == null) m.milestones.first_start = now;
   if (m.milestones[name] != null) return false;
@@ -85,7 +89,7 @@ export function milestone(S, name, now = Date.now()) {
  * used. Choosing is not doing: nothing here is a session, a meaningful day or a win. Local only (never uploaded). */
 export const QUICK_KINDS = Object.freeze(['strength', 'move', 'quiet', 'meal']);
 export function quickStart(S, kind, now = Date.now()) {
-  if (!QUICK_KINDS.includes(kind)) return false;
+  if (!QUICK_KINDS.includes(kind) || !counting()) return false;
   milestone(S, 'quick_start', now);
   const q = (S.measure.quickStart ||= {});
   if (q[kind] != null) return false;
@@ -97,6 +101,7 @@ export function quickStart(S, kind, now = Date.now()) {
  *  presentation within 5 minutes is the same visit. Returns today's visit count. */
 export const VISIT_GAP_MS = 5 * 60e3; // [J]
 export function homeVisit(S, { now = Date.now(), visible = true, tz } = {}) {
+  if (!counting()) return 0;
   const m = (S.measure ||= { v: MEASURE_VERSION, days: {}, sent: {} }), day = keyOf(now, tz);
   if (!visible || (m.lastVisit && now - m.lastVisit < VISIT_GAP_MS && now >= m.lastVisit)) return m.days[day]?.home_visit || 0;
   m.lastVisit = now;
@@ -198,7 +203,7 @@ export function cohortMember(S, { now = Date.now(), tz } = {}) {
  *  private count). It also enters the shareable count only when sharing is on, the moment is at or after the consent
  *  started (a clock moved back before it is not counted) and, when uid is given, under the account that agreed. */
 export function track(S, kind, { now = Date.now(), tz, uid } = {}) {
-  if (!KINDS.includes(kind)) return 0;
+  if (!KINDS.includes(kind) || !counting()) return 0;
   const m = measureOf(S), day = keyOf(now, tz);
   const d = (m.days[day] ||= {}); d[kind] = (d[kind] || 0) + 1;
   const sh = shareOf(S, now);

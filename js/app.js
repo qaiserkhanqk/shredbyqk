@@ -78,6 +78,8 @@ const studioMod = () => import('./studio.js');
 const saveClip = async (...a) => (await studioMod()).saveClip(...a), getClip = async (...a) => (await studioMod()).getClip(...a), deleteClip = async (...a) => (await studioMod()).deleteClip(...a);
 const listClipIds = async (...a) => (await studioMod()).listClipIds(...a), startRecording = async (...a) => (await studioMod()).startRecording(...a), exportClips = async (...a) => (await studioMod()).exportClips(...a);
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
+import { buildId, loadBuildId } from './build.js'; // one build ID from sw.js CACHE (R2, 18 Dec 2026)
+import { launchState } from './launch-flags.js';
 import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
 import { HipThrustDemo, SquatDemo, BenchDemo, WalkDemo, BodyMapDemo, BODYMAP_SECS, BODYMAP_DEMO_STEPS, DEMO_W, DEMO_H } from './demo.js';
 import { analyseBodyMap, personalFor, explainBodyMap, fitLines, bmParts, mergeBodyMap, BM_PARTS, TAPE, checkTape, withTape, cameraBody } from './bodymap.js';
@@ -4756,7 +4758,7 @@ $('#scanSide').onchange = e => { guidedScan(e.target.files[0], 'side'); e.target
 /* ---------- Diagnostics ---------- */
 function renderDiag() {
   const errs = ErrorLog.read(), last = recorder2.toJSON();
-  $('#diagTable').innerHTML = `<span data-appver>App version</span><span data-appver>${APP_VERSION}</span><span>Live tracking model</span><span>${liveModelName()}</span>
+  $('#diagTable').innerHTML = `<span data-appver>App version</span><span data-appver>${APP_VERSION}</span><span>Build</span><span data-build>${esc(buildId())}</span><span>Live tracking model</span><span>${liveModelName()}</span>
     <span>Last session</span><span>${last.frames.length ? `${last.meta.kind} · ${last.frames.length} frames · ${Math.round(measuredFps(last.frames.map(f => f.t))) || '–'} fps` : 'none yet'}</span>
     ${last.meta?.result?.quality ? `<span>Last recording quality</span><span>${last.meta.result.quality.score}/100</span>` : ''}
     <span>Errors logged</span><span class="${errs.length ? 'hot' : 'ok'}">${errs.length}</span>
@@ -4835,7 +4837,7 @@ $('#sendWeek').onclick = async () => {
   try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into WhatsApp or a message to QK.'); }
   catch { $('#weekText').textContent = text; $('#weekText').hidden = false; toast('Select the text below and copy it.'); }
 };
-$('#exportErrors').onclick = () => downloadJSON(`shred-errors-${Date.now()}.json`, { app: APP_VERSION, ua: navigator.userAgent, errors: ErrorLog.read() });
+$('#exportErrors').onclick = () => downloadJSON(`shred-errors-${Date.now()}.json`, { app: APP_VERSION, build: buildId(), switches: launchState(), ua: navigator.userAgent, errors: ErrorLog.read() });
 
 /* ---------- Rehab ---------- */
 // Step-by-step rehab exercise programmes, two ways in:
@@ -7093,6 +7095,7 @@ ENTRY.init({
 });
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
+loadBuildId().catch(() => {}); // the build ID for diagnostics and reports (js/build.js); never blocks start-up
 window.__shred = { S, CONFIG, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
 // Demo devices only (qk_demo): feed one movement-check result with made-up skeleton frames, as a finished camera
 // check would, so the browser tests can reach the rehab 3D view without a camera. Same storeRom path as the camera.

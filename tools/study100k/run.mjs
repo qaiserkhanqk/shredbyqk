@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { buildManifest, coverage, SEED } from './manifest.mjs';
 import { jsDigest, loadApp } from './app.mjs';
 import { simulate } from './sim.mjs';
+import { buildIdFrom } from '../../js/build.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
@@ -75,6 +76,7 @@ if (cmd === 'manifest') {
     }
   });
   const missing = shards.filter(s => !fs.existsSync(file(s.shard))).length;
-  fs.writeFileSync(path.join(dir, 'progress.json'), JSON.stringify({ people: pick.length, shards: shards.length, missingShards: missing, seconds: (Date.now() - t0) / 1000, finishedAt: new Date().toISOString(), complete: missing === 0 }));
+  const build = (() => { try { return buildIdFrom(fs.readFileSync(path.join(root, 'sw.js'), 'utf8')); } catch { return null; } })(); // R2, 18 Dec 2026
+  fs.writeFileSync(path.join(dir, 'progress.json'), JSON.stringify({ build, people: pick.length, shards: shards.length, missingShards: missing, seconds: (Date.now() - t0) / 1000, finishedAt: new Date().toISOString(), complete: missing === 0 }));
   console.log(`\n${tag}: ${missing ? missing + ' shards missing (rerun the same command to resume)' : 'complete'} in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 } else { console.error('commands: manifest | run | replay'); process.exit(2); }
