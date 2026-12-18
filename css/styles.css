@@ -2835,3 +2835,7 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 .bc-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .bc-pad button { font-size: 1.3rem; padding: 14px 0; }
 #bcSupport { border-color: rgba(var(--warn-rgb), .6); background: rgba(var(--warn-rgb), .1); }
+.sp-now { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid rgba(var(--accent-mint-rgb), .3); }
+.sp-line { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.sp-line:last-of-type { border-bottom: 0; }
+#spNow .lp-plan { border: 0; padding: 0; background: none; }

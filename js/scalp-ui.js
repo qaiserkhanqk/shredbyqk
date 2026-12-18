@@ -133,29 +133,52 @@ async function snap(auto = false) {
   stopCam(); await review(best.c, auto ? 'auto' : 'camera');
 }
 
-/* ---------- Review a photo ---------- */
+/* ---------- Review a photo: what it shows and your plan, straight away (QK 18 Dec 2026) ---------- */
+// The result no longer waits for "Save": saving only keeps the photo for next month's comparison. With no answer yet to
+// "your hair against your scalp", the photo is read as dark hair on a lighter scalp (most people the app serves) and the
+// question sits right here so a wrong guess is one tap to fix.
+let ratingsNow = {};
 async function review(canvas, source) {
-  const s = st(), small = crop(canvas, canvas.width, canvas.height, AW, AH), data = pixels(small), q = SC.quality(data, AW, AH, SC.firstOf(s.scans, view));
-  const est = q.ok ? SC.estimate(data, AW, AH, view, s.setup.tone || 'unset') : null;
-  const skin = q.ok ? SC.scalpSkin(data, AW, AH, view, s.setup.tone || 'unset') : null;
-  shot = { canvas, q, est, skin, source, url: canvas.toDataURL('image/jpeg', 0.85) };
+  const s = st(), tone = s.setup.tone || 'darker', small = crop(canvas, canvas.width, canvas.height, AW, AH), data = pixels(small), q = SC.quality(data, AW, AH, SC.firstOf(s.scans, view));
+  const est = q.ok ? SC.estimate(data, AW, AH, view, tone) : null;
+  const skin = q.ok ? SC.scalpSkin(data, AW, AH, view, tone) : null;
+  if (!shot || shot.canvas !== canvas) ratingsNow = {};
+  shot = { canvas, q, est, skin, source, url: shot?.canvas === canvas ? shot.url : canvas.toDataURL('image/jpeg', 0.85) };
   const v = SC.viewById(view), el = $('#spReview'); el.hidden = false;
-  const tone = s.setup.tone ? '' : '<p class="small hot" style="margin:0" id="spToneNeed">Answer "your hair against your scalp" above to get the photo estimates.</p>';
-  el.innerHTML = `<div class="card-head"><b>Check this photo</b><span class="muted small">${esc(v.short)}</span></div>
+  const toneRow = `<div class="hr-q" id="spToneNow"><span class="small"><b>Your hair against your scalp</b>${s.setup.tone ? '' : ' <span class="muted">(we guessed: change it if wrong)</span>'}</span><div class="chips-wrap">${[['darker', 'Hair darker'], ['lighter', 'Hair lighter'], ['same', 'They look alike']].map(([k, l]) => `<button type="button" class="mchip${tone === k ? ' on' : ''}" aria-pressed="${tone === k}" data-sptonenow="${k}">${l}</button>`).join('')}</div></div>`;
+  el.innerHTML = `<div class="card-head"><b>Your scalp photo</b><span class="muted small">${esc(v.short)}</span></div>
     <div class="sp-shot"><img src="${shot.url}" alt="The photo you just took">${guideSVG(v)}</div>
     ${q.issues.length ? `<ul class="sk-list" id="spIssues">${q.issues.map(i => `<li class="small ${i.stop ? 'hot' : ''}" data-issue="${i.id}">${esc(i.text)}</li>`).join('')}</ul>` : '<p class="small ok" style="margin:0" id="spGood">✓ Sharp and well lit.</p>'}
-    ${q.ok ? `${v.measure.length ? (est.share != null ? `<div class="sp-est" id="spEst"><span class="eyebrow">Photo estimates</span><p class="small" style="margin:0">Scalp showing in the box: <b>${est.share}%</b></p>${est.width != null ? `<p class="small" style="margin:0">Parting width: <b>${est.width}%</b> of the box</p>` : ''}${est.why ? `<p class="muted small" style="margin:0">${esc(SC.WHY[est.why])}</p>` : ''}<p class="muted small" style="margin:0">${esc(SC.ESTIMATE_NOTE)}</p></div>` : tone || `<p class="muted small" style="margin:0" id="spNoEst">${esc(SC.WHY[est.why] || '')}</p>`) : `<p class="muted small" style="margin:0" id="spNoEst">${esc(SC.WHY.none)}</p>`}
-      ${skinLine(skin)}
+    ${q.ok ? `${toneRow}
+      ${v.measure.length ? (est.share != null ? `<div class="sp-est" id="spEst"><span class="eyebrow">Photo estimates</span><p class="small" style="margin:0">Scalp showing in the box: <b>${est.share}%</b></p>${est.width != null ? `<p class="small" style="margin:0">Parting width: <b>${est.width}%</b> of the box</p>` : ''}${est.why ? `<p class="muted small" style="margin:0">${esc(SC.WHY[est.why])}</p>` : ''}<p class="muted small" style="margin:0">${esc(SC.ESTIMATE_NOTE)}</p></div>` : `<p class="muted small" style="margin:0" id="spNoEst">${esc(SC.WHY[est.why] || '')}</p>`) : `<p class="muted small" style="margin:0" id="spNoEst">${esc(SC.WHY.none)}</p>`}
+      ${skinLine(skin)}` : '<p class="small" style="margin:0">Retake for the photo readings. Your plan from your answers is below meanwhile.</p>'}
+    <span class="eyebrow">Your scalp today (tap any)</span><div class="chips-wrap" role="group" aria-label="Your scalp today">${SC.RATINGS.map(r => `<button type="button" class="mchip${ratingsNow[r.id] ? ' on' : ''}" aria-pressed="${!!ratingsNow[r.id]}" data-sprate="${r.id}">${esc(r.label)}</button>`).join('')}</div>
+    <div class="stack" id="spNow"></div>
+    ${q.ok ? `<span class="eyebrow">Save it to compare next month</span>
       <label class="field">Days since you last washed your hair<input id="spWash" type="number" inputmode="numeric" min="0" max="14" step="1" value="${SC.latestOf(s.scans, view)?.wash ?? ''}"></label>
       ${view === 'parting' ? `<label class="field">How you made the parting<select id="spPart"><option value="centre">Centre, with a comb</option><option value="side">To the side</option></select></label>` : ''}
-      <span class="eyebrow">Your scalp today</span><div class="chips-wrap" role="group" aria-label="Your scalp today">${SC.RATINGS.map(r => `<button type="button" class="mchip" aria-pressed="false" data-sprate="${r.id}">${esc(r.label)}</button>`).join('')}</div>
-      <p class="muted small" style="margin:0">${esc(SC.RATING_NOTE)}</p>
       <span class="eyebrow">Since your last photos, have you noticed…</span><div class="stack" style="gap:4px">${SC.FLAG_QS.map(f => `<label class="check"><input type="checkbox" data-spflag="${f.id}"> ${esc(f.q)}</label>`).join('')}</div>
       <div class="row" style="gap:8px"><button type="button" class="cta" data-spsave>Save photo</button><button type="button" class="ghost" data-spretake>Retake</button></div>`
       : '<button type="button" class="cta" data-spretake>Retake</button>'}
     <p class="muted small" style="margin:0">Sharpness: ${esc(SC.SRC.sharp)}. Light: same rules as your skin and hair photos.</p>`;
+  renderNow();
   el.scrollIntoView?.({ block: 'start' });
 }
+/** What this photo shows in plain words, the short "start with" list, and the full plan, from this photo and the ticks. */
+function renderNow() {
+  const el = $('#spNow'); if (!el || !shot) return;
+  const old = $('#spResultPlan'); if (old) old.hidden = true; // one plan on screen at a time
+  const s = st(), ro = SC.readout(view, shot.q?.ok ? shot.est : null, shot.q?.ok ? shot.skin : null, ratingsNow);
+  const prof = beauty(X.S).hair.profile || {};
+  const plan = SC.scalpPlan({ ratings: ratingsNow, skin: shot.q?.ok && shot.skin && !shot.skin.why ? shot.skin : null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id] });
+  const first = SC.startWith(plan);
+  el.innerHTML = `<div class="sp-now" id="spReadout"><span class="eyebrow">What your photo shows</span>
+      ${ro.lines.map(l => `<div class="sp-line" data-ro="${l.id}"><span class="small">${esc(l.label)}</span><b class="small">${esc(l.word)}</b></div>`).join('')}
+      <p class="small" style="margin:4px 0 0"><b>${esc(ro.summary)}</b></p></div>
+    ${first.length ? `<div class="sp-now" id="spFirst"><span class="eyebrow">Start with</span><ol class="sk-list">${first.map(c => `<li class="small"><b>${esc(c.title)}.</b> ${esc(String(c.body || c.text || '').split(/(?<=[.!?])\s/)[0])}</li>`).join('')}</ol></div>` : ''}
+    ${planHTML(plan, { id: 'spNow', title: 'Your full scalp plan', lead: 'From this photo, what you ticked and your Hair page answers.' })}`;
+}
+
 const skinLine = sk => !sk ? '' : sk.why ? `<p class="muted small" style="margin:0" id="spSkinWhy">${esc(SC.SKIN_WHY[sk.why] || '')}</p>`
   : `<div class="sp-est" id="spSkin"><span class="eyebrow">Scalp skin in this photo</span>
     <p class="small" style="margin:0">Specks that look like flakes: <b>${sk.flakes}</b> per 1000 scalp pixels</p>
@@ -165,6 +188,7 @@ const skinLine = sk => !sk ? '' : sk.why ? `<p class="muted small" style="margin
 /* ---------- Your result and your plan (js/longevity-plan.js) ---------- */
 function renderPlan() {
   const s = st(), el = $('#spResultPlan'); if (!el) return;
+  el.hidden = !!shot;
   const withSkin = s.scans.filter(x => x.skin).sort((a, b) => a.at - b.at), last = withSkin[withSkin.length - 1] || null;
   const latest = [...s.scans].sort((a, b) => a.at - b.at).pop() || null;
   if (!latest) { el.innerHTML = ''; return; }
@@ -186,7 +210,8 @@ function renderPlan() {
 
 async function save() {
   const s = st(); if (!shot?.q?.ok) return;
-  const ratings = Object.fromEntries([...document.querySelectorAll('[data-sprate]')].map(b => [b.dataset.sprate, b.getAttribute('aria-pressed') === 'true']));
+  const ratings = Object.fromEntries(SC.RATINGS.map(r => [r.id, !!ratingsNow[r.id]]));
+  if (!s.setup.tone) s.setup.tone = 'darker';
   const flags = [...document.querySelectorAll('[data-spflag]:checked')].map(i => i.dataset.spflag);
   const id = `s${Date.now()}`, blob = await new Promise(r => shot.canvas.toBlob(r, 'image/jpeg', 0.85));
   try { await put(id, blob); } catch { return X.toast('Couldn\'t save the photo on this phone. Check there is free space.'); }
@@ -197,6 +222,7 @@ async function save() {
   cmp = { a: null, b: null, mode: cmp.mode };
   const next = SC.plan(s.scans, s.setup.focus || 'both').views[0]; if (next) { view = next; picked = false; }
   await renderScalp();
+  $('#spResultPlan')?.scrollIntoView?.({ block: 'start' });
   X.toast(flags.length ? 'Saved. Please read the doctor note below.' : next ? `Saved. Next: ${SC.viewById(next).short.toLowerCase()}.` : 'Saved. All photos for this month are done.');
 }
 
@@ -244,8 +270,9 @@ async function onClick(e) {
   const c = t.closest('[data-spcam]'); if (c) return startCam(c.dataset.spcam);
   if (t.closest('[data-spsnap]')) return snap();
   if (t.closest('[data-spsave]')) return save();
-  if (t.closest('[data-spretake]')) { shot = null; $('#spReview').hidden = true; return; }
-  const r = t.closest('[data-sprate]'); if (r) { const on = r.getAttribute('aria-pressed') !== 'true'; r.setAttribute('aria-pressed', on); r.classList.toggle('on', on); return; }
+  if (t.closest('[data-spretake]')) { shot = null; $('#spReview').hidden = true; $('#spResultPlan').hidden = false; return; }
+  const r = t.closest('[data-sprate]'); if (r) { const on = r.getAttribute('aria-pressed') !== 'true'; r.setAttribute('aria-pressed', on); r.classList.toggle('on', on); ratingsNow[r.dataset.sprate] = on; return renderNow(); }
+  const tn = t.closest('[data-sptonenow]'); if (tn && shot) { s().setup.tone = tn.dataset.sptonenow; X.persist(); return review(shot.canvas, shot.source); }
   const m = t.closest('[data-spmode]'); if (m) { cmp.mode = m.dataset.spmode; return renderCompare(); }
   if (t.closest('[data-sphair]')) return X.go?.('hair');
   if (t.closest('[data-spwipe]')) {

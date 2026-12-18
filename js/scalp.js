@@ -315,6 +315,7 @@ export const SKIN_CUT = Object.freeze({
   sameShine: 1.5,   // [J] shine within 1.5 percentage points: "about the same"
   sameRed: 2,       // [J] a* within 2 units: "about the same" (roughly what one light change moves it)
   scalpMin: 400,    // [J] fewer scalp pixels than this in the box: too little scalp showing to read
+  onHairMax: 0.4,   // [J] a bright patch with more than 40% of its edge on hair is shine on the hair, not on the scalp
 });
 export function scalpSkin(data, w, h, view, tone = 'darker') {
   const v = viewById(view);
@@ -338,12 +339,17 @@ export function scalpSkin(data, w, h, view, tone = 'darker') {
   const seen = new Uint8Array(n); let specks = 0, shinePx = 0;
   for (let i = 0; i < n; i++) {
     if (!bright[i] || seen[i]) continue;
-    const st = [i]; seen[i] = 1; let size = 0, hi = 0;
+    const st = [i]; seen[i] = 1; let size = 0, hi = 0, edgeHair = 0, edge = 0;
     while (st.length) {
       const j = st.pop(); size++; if (L[j] > SKIN_CUT.shineL && C[j] < SKIN_CUT.shineChroma) hi++;
       const x = j % b.w, nb = [x > 0 ? j - 1 : -1, x < b.w - 1 ? j + 1 : -1, j - b.w, j + b.w];
-      for (const q of nb) if (q >= 0 && q < n && bright[q] && !seen[q]) { seen[q] = 1; st.push(q); }
+      for (const q of nb) {
+        if (q < 0 || q >= n) continue;
+        if (bright[q]) { if (!seen[q]) { seen[q] = 1; st.push(q); } } else { edge++; if (!scalp[q]) edgeHair++; }
+      }
     }
+    // Light glinting off a hair strand is bordered by hair; a flake or oily patch sits on scalp skin (real-photo guard [J]).
+    if (edge && edgeHair / edge > SKIN_CUT.onHairMax) continue;
     if (size >= SKIN_CUT.speckMin && size <= SKIN_CUT.speckMax) specks++;
     else if (size > SKIN_CUT.speckMax) shinePx += hi;
   }
@@ -395,8 +401,8 @@ export function scalpPlan(latest = null, profile = {}, { region = null, minor = 
   const care = cards.filter(c => !isFood(c) && !isHabit(c)), food = cards.filter(isFood), habits = cards.filter(isHabit);
   const losing = p.concerns.includes('shedding') || p.concerns.includes('thinning');
   // What the photo showed, said as what the photo showed, with a non-medicine step.
-  if (sk.flakes != null && sk.flakes >= 3 && !r.flakes) care.push(pc('photoFlakes', 'The photo showed specks', 'If they are flakes, wash with an anti-dandruff shampoo (zinc pyrithione or selenium sulfide) and leave it on for the time on the bottle. Specks can also be dust, product or lint: brush and look again.', 'guidance', H.SRC.aadDandruff, `Your last photo showed ${sk.flakes} specks per 1000 scalp pixels.`));
-  if (sk.shine != null && sk.shine >= 4 && !r.oil) care.push(pc('photoShine', 'The photo showed shine', 'Shine on the scalp is usually oil or sweat. Wash after heavy sweating or the gym, and put shampoo on the scalp itself.', 'guidance', PLAN_SRC.sweat, `Your last photo showed shine on ${sk.shine}% of the scalp in the box.`));
+  if (sk.flakes != null && sk.flakes >= BANDS.flakes[0][0] && !r.flakes) care.push(pc('photoFlakes', 'The photo showed specks', 'If they are flakes, wash with an anti-dandruff shampoo (zinc pyrithione or selenium sulfide) and leave it on for the time on the bottle. Specks can also be dust, product or lint: brush and look again.', 'guidance', H.SRC.aadDandruff, `Your last photo showed ${sk.flakes} specks per 1000 scalp pixels.`));
+  if (sk.shine != null && sk.shine >= BANDS.shine[1][0] && !r.oil) care.push(pc('photoShine', 'The photo showed shine', 'Shine on the scalp is usually oil or sweat. Wash after heavy sweating or the gym, and put shampoo on the scalp itself.', 'guidance', PLAN_SRC.sweat, `Your last photo showed shine on ${sk.shine}% of the scalp in the box.`));
   // Food: the app's own dishes.
   const dishes = H.foods(p, hasDish).slice(0, 6);
   if (dishes.length && losing) food.push(pc('dishes', 'Dishes from your food list', `${dishes.map(d => d.name).join(', ')}. These give iron and protein, which hair needs to grow.`, 'moderate', PLAN_SRC.protein, 'Hair is mostly protein (keratin); low iron and low protein are linked with more shedding.'));
@@ -409,4 +415,42 @@ export function scalpPlan(latest = null, profile = {}, { region = null, minor = 
   const doctor = [...new Set([...flags, ...H.redFlags(p)])].map(id => DOCTOR_LINES[id]).filter(Boolean);
   if (!minor && losing) doctor.push('You would like to talk about medicines for hair loss: only a doctor can say if they suit you.');
   return { care, food, habits, moves, doctor };
+}
+
+/* ---------- Plain-words readout straight after a photo (QK 18 Dec 2026: "it did not tell me how my scalp is") ---------- */
+// Words for the photo readings, for the person's own photo only. Bands are our judgement [J] (no published phone
+// norms); they describe what the photo shows, never a condition, and never grade hair loss.
+export const BANDS = Object.freeze({
+  flakes: [[1, 'None seen'], [3, 'A few specks'], [Infinity, 'Many specks']],     // [J] specks per 1000 scalp pixels
+  shine: [[2, 'Little shine'], [6, 'Some shine'], [Infinity, 'A lot of shine']], // [J] % of scalp pixels
+});
+const bandOf = (kind, v) => BANDS[kind].find(([max]) => v < max)[1];
+/**
+ * readout(view, est, skin, ratings, { losing }) → { lines: [{ id, label, word }], summary, points: [ids] }.
+ * est/skin may be null (photo not usable or a hairline view): then the readout says so and leans on the answers.
+ */
+export function readout(view, est = null, skin = null, ratings = {}, { losing = false } = {}) {
+  const lines = [], points = [];
+  if (est?.share != null) lines.push({ id: 'share', label: 'Scalp showing in the box', word: `${est.share}% (your starting point)` });
+  if (est?.width != null) lines.push({ id: 'width', label: 'Parting width', word: `${est.width}% of the box` });
+  const sk = skin && !skin.why ? skin : null;
+  if (sk?.flakes != null) { const w = bandOf('flakes', sk.flakes); lines.push({ id: 'flakes', label: 'Flake-like specks', word: w }); if (w !== 'None seen') points.push('flakes'); }
+  if (sk?.shine != null) { const w = bandOf('shine', sk.shine); lines.push({ id: 'shine', label: 'Shine (oil or sweat)', word: w }); if (w === 'A lot of shine') points.push('oil'); }
+  if (sk?.red != null) lines.push({ id: 'red', label: 'Redness reading', word: `${sk.red} (compare next month in the same light)` });
+  if (!lines.length) lines.push({ id: 'none', label: 'Photo readings', word: viewById(view)?.measure.length ? 'Not this time' : 'Compared by eye on this view' });
+  if (ratings.flakes && !points.includes('flakes')) points.push('flakes');
+  if (ratings.oil && !points.includes('oil')) points.push('oil');
+  if (ratings.itch) points.push('itch');
+  if (ratings.tight) points.push('dry');
+  const words = { flakes: 'flaking', oil: 'an oily scalp', itch: 'an itchy scalp', dry: 'a dry or tight scalp' };
+  const list = points.map(p => words[p]), joined = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0];
+  let summary = list.length ? `In short: this photo and your answers point to ${joined}. Your plan starts with that.` : 'In short: nothing stands out on your scalp skin in this photo. Your plan keeps your scalp and hair in good shape.';
+  if (losing) summary += ' You told us more hair is falling out, so the plan covers that too.';
+  return { lines, summary, points };
+}
+/** The first three steps to show above the full plan: what the photo and answers raised first, then shedding steps. */
+export function startWith(plan = {}) {
+  const all = ['care', 'food', 'habits', 'moves'].flatMap(k => plan[k] || []);
+  const order = ['photoFlakes', 'flakes', 'photoShine', 'wash', 'trigger', 'stress', 'dishes', 'ironFood', 'massage', 'sleep', 'condition'];
+  return order.map(id => all.find(c => c.id === id)).filter(Boolean).slice(0, 3);
 }

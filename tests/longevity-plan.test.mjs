@@ -40,6 +40,25 @@ ok('scalpSkin counts specks as flakes and a big highlight as shine', () => {
   assert.equal(ra.why, null); assert.equal(ra.flakes, 0); assert.equal(ra.shine, 0);
   assert.ok(rb.flakes > ra.flakes, `flakes ${rb.flakes}`); assert.ok(rb.shine > 0, `shine ${rb.shine}`);
 });
+ok('scalpSkin ignores light glinting off hair strands (real-photo guard)', () => {
+  const w = 240, h = 320, d = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, sc = Math.abs(x - 120) < 30, v = sc ? [196, 160, 140] : [40, 30, 25]; d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2]; d[i + 3] = 255; }
+  // short bright glints sitting inside the dark hair, either side of the parting
+  for (let k = 0; k < 20; k++) { const x0 = 72 + (k % 5) * 4, y0 = 90 + Math.floor(k / 5) * 30; for (let x = x0; x < x0 + 3; x++) { const i = (y0 * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = 245; } }
+  const r = SC.scalpSkin(d, w, h, 'parting', 'darker'); assert.equal(r.flakes, 0); assert.equal(r.shine, 0);
+});
+ok('readout: plain words, never a condition; nothing found says so', () => {
+  const r = SC.readout('parting', { share: 20, width: 5 }, { flakes: 4, shine: 7, red: 10, why: null }, { itch: true }, { losing: true });
+  assert.equal(r.lines.find(l => l.id === 'flakes').word, 'Many specks'); assert.equal(r.lines.find(l => l.id === 'shine').word, 'A lot of shine');
+  assert.ok(/flaking, an oily scalp and an itchy scalp/.test(r.summary)); assert.ok(/falling out/.test(r.summary));
+  assert.ok(/nothing stands out/.test(SC.readout('crown', { share: 30 }, { flakes: 0, shine: 0, red: 9, why: null }).summary));
+  assert.equal(SC.readout('front', null, null).lines[0].word, 'Compared by eye on this view');
+  for (const bad of ['dandruff', 'seborrh', 'psoria', 'alopecia', 'diagnos']) assert.ok(!JSON.stringify(r).toLowerCase().includes(bad), bad);
+});
+ok('startWith picks what the photo and answers raised first', () => {
+  const p = SC.scalpPlan({ ratings: {}, skin: { flakes: 4, shine: 7 } }, { concerns: ['shedding'] }, { hasDish: () => true });
+  assert.deepEqual(SC.startWith(p).map(c => c.id), ['photoFlakes', 'photoShine', 'wash']);
+});
 ok('scalpSkin redness reading rises with a redder scalp', () => {
   const a = scalpPhoto(), b = scalpPhoto({ red: 30 });
   assert.ok(SC.scalpSkin(b.d, b.w, b.h, 'crown').red > SC.scalpSkin(a.d, a.w, a.h, 'crown').red);

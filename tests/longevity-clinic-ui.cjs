@@ -42,6 +42,23 @@ const shot = (p, name) => p.screenshot({ path: path.join(SHOTS, name), fullPage:
   check('Scalp result shows flakes and shine tiles', await p.evaluate(() => !!document.querySelector('[data-lpres=flakes]') && !!document.querySelector('[data-lpres=shine]')));
   check('Scalp plan includes scalp massage', await p.evaluate(() => !!document.querySelector('#spPlan [data-rec=massage]')));
   await p.evaluate(() => document.querySelector('#spResultPlan').scrollIntoView()); await shot(p, '02-scalp-plan.png');
+  // A fresh photo (no saved answer to the tone question): the readout, "Start with" and the plan show at once, before Save.
+  await p.evaluate(() => { const S = window.__shred.S; delete S.beauty.hair.scalp.setup.tone; });
+  await go(p, 'scalp'); await p.waitForSelector('#scalp.on #spFile', { state: 'attached', timeout: 15000 });
+  const png = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; const g = c.getContext('2d'); let s = 7; const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+    g.fillStyle = 'rgb(214,170,148)'; g.fillRect(0, 0, 600, 800); g.strokeStyle = 'rgb(34,24,20)'; g.lineWidth = 2;
+    for (let k = 0; k < 2400; k++) { const y = r() * 800, sd = r() < .5 ? -1 : 1, x0 = 300 + sd * 30, len = 60 + r() * 220; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + sd * len, y + (r() - .5) * 40); g.stroke(); }
+    g.fillStyle = 'rgb(250,250,248)'; for (let k = 0; k < 40; k++) g.fillRect(285 + r() * 30, 230 + r() * 340, 4, 4);
+    return c.toDataURL('image/png').split(',')[1]; });
+  await p.setInputFiles('#spFile', { name: 'scalp.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await p.waitForSelector('#spReview:not([hidden]) #spReadout', { timeout: 15000 });
+  check('Photo shows "What your photo shows" at once, before saving', await p.evaluate(() => /In short/.test(document.querySelector('#spReadout').textContent)));
+  check('Photo reads flake-like specks in plain words', await p.evaluate(() => /specks/i.test(document.querySelector('#spReadout [data-ro=flakes]')?.textContent || '')), await p.evaluate(() => document.querySelector('#spReadout')?.textContent));
+  check('"Start with" list and the full plan are under the photo', await p.evaluate(() => document.querySelectorAll('#spFirst li').length >= 1 && !!document.querySelector('#spNowPlan [data-lppart=care]')));
+  check('The tone question sits in the photo card with a guess', await p.evaluate(() => !!document.querySelector('#spToneNow [data-sptonenow=darker].on')));
+  await p.click('#spReview [data-sprate=itch]'); await p.waitForTimeout(150);
+  check('Ticking "Itch" updates the summary', await p.evaluate(() => /itchy/.test(document.querySelector('#spReadout').textContent)));
+  await p.evaluate(() => document.querySelector('#spReview').scrollIntoView()); await shot(p, '02b-scalp-photo-result.png');
   // Skin check: care plus food, habits and moves.
   await go(p, 'skincheck'); await p.waitForSelector('#scRecs [data-lppart=food]', { state: 'attached', timeout: 15000 }).catch(async e => { console.log('DBG', errs, await p.evaluate(() => [...document.querySelectorAll('#scRecs [data-lppart]')].map(e => e.dataset.lppart).join(',') + ' / ' + (document.querySelector('#scRecs')?.innerHTML || '').length + ' / ' + (document.querySelector('#scRecs')?.innerHTML.match(/lp-plan[^>]*>.{0,400}/s)?.[0] || 'no plan'))); throw e; });
   check('Skin plan has care, food, habits and moves', await p.evaluate(() => ['care', 'food', 'habits', 'moves'].every(k => document.querySelector(`#scRecs [data-lppart=${k}]`))));

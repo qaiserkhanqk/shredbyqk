@@ -105,3 +105,12 @@ with the greycard protocol before clients see it. The readings never name a cond
 adds a non-medicine step (wash after sweating; anti-dandruff shampoo with zinc pyrithione or selenium sulfide "if they
 are flakes"), never a medicine (compliance review 9 Dec 2026). Plan sources: `PLAN_SRC` in `js/scalp.js`; scalp
 massage evidence is weak (Koyama 2016, 9 men; English 2019, a self-report survey) and is marked "limited".
+
+### Result straight after the photo (18 December 2026, QK's real-phone test)
+QK took a scanner photo on his iPhone and got no result: nothing was saved (his phone's data showed no scan), because
+the readings waited for the tone question higher up the page and the plan only showed after "Save photo". Now the
+photo card shows "What your photo shows" in plain words (bands in `BANDS`, our judgement [J]), a one-line summary,
+"Start with" (three steps) and the full plan at once; the tone defaults to "hair darker than scalp" with the
+question in the card; saving only keeps the photo for next month. Real-photo guard: a bright patch bordered mostly by
+hair (`onHairMax`) is light on a hair strand and is not counted as a flake or shine. Still to do: tune `SKIN_CUT` and
+`BANDS` on real scalp photos (none are saved on the phone yet).
