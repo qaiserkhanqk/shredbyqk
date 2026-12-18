@@ -1,240 +1,191 @@
-# 100,000-person study: founder report
+# 100,000-person study: founder report (18 December 2026)
 
-**Synthetic simulation.** Every person here is invented. The app's real code ran for each of them, and a behaviour model made their choices. The model's numbers are assumptions, not measured facts. Nothing here is a sales forecast, real retention or a clinical result.
+**Synthetic simulation.** Every person here is invented. The app's own code ran for each of them, and a behaviour model made their choices. The behaviour numbers are assumptions, not measured facts. Nothing here is a sales forecast, a real retention figure or a clinical result.
 
-Run on 17–18 December 2026, from QK's brief `QK-Claude-Code-Master-100000-Scenarios.md`.
+From QK's brief `QK-Claude-Code-Full-Prompt-100000-Clients.md` (Stage B, §9–16). The earlier report from 17 December is kept unchanged as `study100k-founder-report-2026-12-17.md`.
 
-## One-page dashboard
+## What was run
 
-**The same 100,000 people, first year, "central" assumptions:**
+- **Builds compared:**
+  - **Starting tree:** `7119688c` (sw v287), frozen read-only at `.claude/worktrees/start-7119688c`.
+  - **Stage A candidate:** `dbdce363` (sw v290), frozen at `.claude/worktrees/candidate-dbdce363`.
+- **Evaluator:** the corrected simulator v2 (`tools/study100k/`, evaluator 2.0.0), with the locked manifest `6d1a6fe32e6dc921…`. The manifest was verified at start: 100,000 unique IDs and exact family quotas.
+- **Runs:** 19 complete runs, all 100,000 people in each, with 0 app exceptions and 0 harness errors in every run.
+  - Both builds, one year, under the neutral, conservative, central and favourable assumptions.
+  - The central year repeated with three behaviour seeds: 20261217, 20261218 and 20261219.
+  - The central assumptions continued to day 1,095 (three years).
+  - Five single-feature experiments on the candidate, each with one feature switched off.
+- **Paired intervals:** 1,000 bootstrap resamples of matched people.
+- **Outputs:** `~/shredbyqk-study100k/v2/reports/main-pair/`. There is one folder per comparison, each with an offline `dashboard.html`, the CSV tables and `summary.json`; `index.json` lists them all.
+- **Not run:**
+  - **Old versus proposed scoring inside the simulation.** The candidate keeps scoring v1 because the v2 switch is off. The mechanical difference is covered by `tests/scoring-v2.test.mjs` (60 checks) and the counts below.
+  - **The 13-row feature table in §12A.** Five of its rows were run as switch-off experiments; the other rows have no switch in the simulator yet.
 
-| | Last night's app (`0d95acb`) | Tonight's app (`911d01fe`) | Difference |
-|---|---:|---:|---:|
-| Started setup | 52,028 | 52,028 | 0 |
-| Accepted a plan | 39,654 | 39,943 | +289 |
-| First real action within 24 hours of arriving | 20,992 | 21,137 | +145 |
-| Active at day 30 | 24,048 | 24,451 | +403 |
-| Active at day 365 (on plan or maintaining) | 10,942 | 15,743 | +4,801 |
-| Had explicitly left by day 365 | 14,008 | 11,252 | −2,756 |
-| Inactive with no explained exit at day 365 | 11,995 | 9,655 | −2,340 |
-| Reached their goal by its deadline | 16,501 | 17,365 | +864 |
+## One-page dashboard (candidate `dbdce363`, central assumptions, first year)
 
-> Of 100,000 synthetic entrants, 52,028 started, 21,137 completed a first action within 24 hours, 24,451 were meaningfully active at day 30, 11,252 explicitly left, 9,655 became inactive without an explained exit and 17,365 achieved their primary goal by its deadline. These are modelled scenarios under the central assumptions, on tonight's app.
+> Of 100,000 synthetic entrants:
+> - 52,417 started;
+> - 20,942 completed a first action within 24 hours;
+> - 30,386 were meaningfully active at day 30;
+> - 20,972 explicitly left;
+> - 9,692 were inactive at day 365 without an explained exit;
+> - 9,310 achieved their primary goal by its deadline.
+>
+> These are modelled scenarios under the central assumptions.
 
-**How much of the gain comes from the assumptions.** The paired comparison counts people active at day 365 on one app version and not the other, per 1,000 people:
-
-| Assumption set | Active only on tonight's app | Active only on last night's | Net per 1,000 |
-|---|---:|---:|---:|
-| Neutral (app quality has no effect on behaviour) | 114 | 0 | **+1.1** |
-| Conservative | 1,203 | 22 | +11.8 |
-| Central | 4,963 | 162 | +48.0 |
-| Favourable | 8,561 | 258 | +83.0 |
-
-Read this carefully:
-
-- **Most of the day-365 gain is an assumption.** The model assumes that when the app congratulates someone for something they didn't do, they trust it less and drift away. Tonight's app stopped doing that.
-- **With that effect switched off, the gain is about 1 person in 1,000.** That smaller part comes from mechanical fixes, such as wellbeing sign-ups that used to fall through.
-- **So the software fixes are certain; the size of the retention effect is not.** Only real users can settle it.
-
-**What the app's real code did (no assumptions involved), distinct people affected in the first year:**
-
-| Problem | Last night | Tonight |
-|---|---:|---:|
-| Told an unfinished session was "completed" | 31,653 | 0 |
-| A run counted as a strength session | 251 | 0 |
-| Supplement label "5,000 IU" misread (nutrition journeys) | 1,683 | 0 |
-| Vitamin D above the upper limit with no warning | 829 | 0 |
-| Wellbeing sign-up refused because one optional answer was skipped | 1,555 | 0 (now allowed) |
-| A stopped or partial session still earns leaderboard points | 32,081 | 32,276 (not changed: owner decision) |
-| App's own "first action within 24 h" figure vs the truth | 22,041 vs 20,992 (5% over) | 21,137 vs 21,137 (exact) |
-
-## Direct answers
-
-### 1. How many distinct people did we simulate successfully, and for how long?
-
-- **All 100,000 people, on both app versions.** IDs run from QK000001 to QK100000, all from one locked list (seed 20261217).
-- **Horizons:** 3 years (1,095 days) under the central assumptions. One year for the neutral, conservative and favourable sets, and for four one-feature-off runs on tonight's app.
-- **Checks:** every run finished with 0 crashes, 0 harness errors and 0 app exceptions. The list matches the brief's exact quotas:
-  - 80,000 ordinary and 20,000 stress cases;
-  - 70,000 women;
-  - 60,000 in Pakistan, 25,000 in the UAE and 15,000 elsewhere.
-- **Simulated time:** 14 full runs, 1.4 million person-journeys in total. The longest run took 43 minutes.
-
-### 2. How many began, activated, stayed active, paused, left, returned or graduated at each point?
-
-Tonight's app, central assumptions. Each person has exactly one status at each point, and every column adds up to 100,000:
-
-| Status | Day 1 | Day 7 | Day 30 | Day 90 | Day 180 | Day 365 | Day 730 | Day 1,095 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Never started | 47,972 | 47,972 | 47,972 | 47,972 | 47,972 | 47,972 | 47,972 | 47,972 |
-| Started, never activated | 30,579 | 15,681 | 9,919 | 9,742 | 9,721 | 9,713 | 9,707 | 9,706 |
-| Active on plan | 20,779 | 30,569 | 23,113 | 12,233 | 10,176 | 11,642 | 12,844 | 13,552 |
-| Active, maintaining | 0 | 0 | 1,338 | 4,389 | 4,720 | 4,101 | 4,012 | 3,923 |
-| Paused | 0 | 1,203 | 1,838 | 1,159 | 949 | 1,031 | 1,078 | 1,156 |
-| Graduated (finished on purpose) | 0 | 0 | 1,133 | 4,612 | 5,755 | 4,634 | 2,756 | 1,689 |
-| Left | 369 | 2,476 | 7,922 | 10,521 | 10,993 | 11,252 | 11,564 | 11,758 |
-| Inactive, no exit given | 301 | 2,099 | 6,765 | 9,372 | 9,714 | 9,655 | 10,067 | 10,244 |
-
-- **Returns:** 31,545 people came back at least once after leaving in the first year (49,363 returns).
-- **Graduates:** 6,898 people graduated at some point in the first year. Some came back later, so the graduated count falls after day 180.
-- **Billing:** 14,383 subscribed, but only under a made-up billing adapter. The app has no real billing, so every payment figure is unknown.
-- **Last night's app, same people, day 365:**
-  - 8,618 active on plan and 2,324 maintaining;
-  - 14,008 left and 11,995 inactive with no exit given.
-
-### 3. How many reached their goal, stayed there, or lacked enough data?
-
-Tonight's app, first year, central assumptions:
-
-| Outcome | People |
+| Step (prior-step denominator) | People |
 |---|---:|
-| No goal set | 55,929 |
-| Reached by the deadline | 17,365 |
-| Reached late | 5,519 |
-| Missed the deadline | 13,386 |
-| Withdrew the goal | 5,034 |
-| Not enough evidence to say | 2,767 |
+| Reached the app | 100,000 |
+| Started setup | 52,417 (52.4%) |
+| Accepted a plan | 40,204 (76.7% of starters) |
+| Deferred setup, not refused | 4,203 |
+| Refused the commitment, then lost | 1,222 |
+| First real action within 24 hours | 20,942 |
+| Active at day 7 | 30,986 |
+| Active at day 30 | 30,386 |
+| Active at day 365 | 16,188 |
 
-On last night's app, 16,501 reached their goal by the deadline.
+**Status ledger.** Each person is counted once, by their status at that day. Inactivity uses the 28-day rule. The 14- and 60-day versions are in `status-ledger.csv`.
 
-**The app rarely tells anyone they've reached a goal.** The simulator knew when each person really reached their goal. The app only checks weight-loss goals automatically. Strength, 5 km time and habit goals have no automatic "you got there" check; people can only mark them in What QK remembers.
+| Status | Day 1 | Day 7 | Day 30 | Day 90 | Day 180 | Day 365 |
+|---|---:|---:|---:|---:|---:|---:|
+| Never started | 47,583 | 47,583 | 47,583 | 47,583 | 47,583 | 47,583 |
+| Started, never activated | 31,577 | 19,496 | 12,544 | 11,363 | 10,692 | 10,070 |
+| Active on plan | 20,744 | 30,986 | 30,258 | 16,654 | 13,273 | 13,809 |
+| Active in maintenance | 0 | 0 | 128 | 2,637 | 2,880 | 2,379 |
+| Paused | 96 | 547 | 1,765 | 1,266 | 974 | 1,007 |
+| Graduated | 0 | 0 | 94 | 2,425 | 3,275 | 2,626 |
+| Explicitly left | 0 | 1,388 | 6,833 | 10,709 | 12,287 | 12,834 |
+| Inactive, no explained exit | 0 | 0 | 795 | 7,363 | 9,017 | 9,692 |
+| Unknown | 0 | 0 | 0 | 0 | 19 | 0 |
 
-My simulator also counted 1,688 weight goals as "not recognised", but that came from a flaw in my own test weights. I checked the app's weight check directly and it works, and I've fixed the simulator for future runs.
+Every column totals 100,000.
 
-**Not measured:** "stayed at their goal" for 30, 90 and 180 days among the people who reached it. The simulator records whether they chose maintenance, but not whether the result held.
+## The main comparison: starting tree versus today's candidate
 
-### 4. Why did people leave or struggle, and how much of that answer is assumption?
+**The result is no difference. Every one of the 100,000 people ends the same way on both builds**, under all four assumption sets, all three seeds and the three-year run. Gained 0, lost 0 and 95% interval [0, 0] for being active, reaching a goal, early abandonment and maintenance. The goal, exit-reason and recognition tables also match row for row.
 
-- **The reasons for leaving are almost all assumption.** Each invented person was given a hidden reason; the table shows those reasons.
-- **The app hears very little.** Only 12,840 leavers answered the optional exit question, and 23,620 left without saying why.
+**This is a real result, not a broken comparison:**
+- The two runs used different code. The JavaScript fingerprints differ, and so do the run checksums (`3bdeecd7…` against `5f37d312…`).
+- The feature experiments, using the same pipeline, do find differences (below).
+- Nine of the modules the simulator calls differ between the two builds. Today's changes to them were safety wording, privacy, server consent, switched-off features (scoring v2, goal records, family share, blood plan preview) and test fixes. None of those changes anything the behaviour model responds to.
+- The goal-record module (`js/goalrecord.js`) is not one of the modules the simulator loads, so its effect is untested here.
 
-Hidden reasons on tonight's app, first year:
+So the candidate is **as good as the starting tree on every simulated outcome, and safer by the Stage A tests**, but this study cannot show that today's work kept more people.
 
-| Reason | People | Share |
+**Historical correction (§13A).** The 17 December report's headline was rerun on the corrected evaluator, with the same people. Comparing `0d95acb` with `911d01fe` at the central setting, active at day 365 was 12,354 against 16,188: +3.83 points, interval 3.71 to 3.96, with 4,051 gained and 217 lost. The old evaluator had said +4.80 points (10,942 against 15,743). The corrected goal count by deadline is 9,310, not 17,365, because 12,365 behaviour goals are now marked "not simulated" instead of being counted as reached. The full reconciliation is in `~/shredbyqk-study100k/v2/reports/historical/` (`reconcile.json`, `study-corrections.md`).
+
+## How much depends on the assumptions
+
+Active at day 365 on the candidate, out of 100,000:
+
+| Assumption set | Active (plan + maintenance) | Left | Inactive, no exit |
+|---|---:|---:|---:|
+| Conservative | 5,095 | 12,481 | 9,834 |
+| Neutral | 15,168 | 13,515 | 10,223 |
+| Central | 16,188 | 12,834 | 9,692 |
+| Favourable | 31,036 | 9,598 | 6,822 |
+
+The central year repeated on three behaviour seeds gave 16,188, 16,000 and 15,927 active: a spread of 261 people. Moving between assumption sets changes the answer about 100 times more than changing the seed does. **The assumptions decide the level. Only the paired differences are worth reading.**
+
+## Which features helped or hurt (central, first year, one switched off at a time)
+
+| Switched off | Active at day 365 | Goal by deadline | Not active by day 30 | Read as |
+|---|---|---|---|---|
+| Recognition of wins | **−2.07 pts** (−2.15 to −1.97) | −0.32 | +0.12 | Helps most, in the model |
+| Lighter sessions | −0.09 (−0.11 to −0.07) | −0.06 | +0.09 | Small help |
+| Quick Start | +0.01 (−0.01 to 0.02) | −0.02 | +0.06 | Helps early starts only |
+| Competition | **+0.40** (0.36 to 0.44) | +0.18 | −0.17 | Hurts slightly in the model |
+| Reminders | **+0.87** (0.80 to 0.94) | −0.09 | +0.11 | Mixed: helps the first month, then fatigue costs more |
+
+All five are **model-dependent**. Each effect exists only because the behaviour model gives that feature an effect. Treat them as hypotheses for a real pilot, not findings.
+
+## Why people left (central, candidate)
+
+38,624 people left at least once, 20,972 of them explicitly. 32,671 returned at least once, with 53,602 return events in all. The model's hidden cause is shown beside what the app actually heard:
+
+| Cause (model only; the app never sees this) | People | Said this reason when leaving |
 |---|---:|---:|
-| Lack of time | 24,016 | 66% |
-| Plan didn't fit | 6,373 | 18% |
-| Reminder fatigue | 2,886 | 8% |
-| Didn't want competition | 1,535 | 4% |
-| Travel or life change | 806 | 2% |
-| Cost | 453 | 1% |
-| Pain or illness | 391 | 1% |
+| Lack of time | 26,136 | 9,054 |
+| Plan mismatch | 6,941 | 2,397 |
+| Reminder fatigue | 2,617 | 944 |
+| Unwanted competition | 1,419 | 480 |
+| Travel or life change | 664 | 222 |
+| Affordability | 457 | 179 |
+| Pain or illness | 390 | 142 |
 
-On last night's app, the biggest single reason was "repeated irrelevant advice" (45% of leavers): being congratulated for things they hadn't done. That reason disappears on tonight's app. This is the same assumption as in the dashboard, so it is not evidence.
+25,206 leavers gave no reason, because they were not asked or did not answer. **Everything in the left column is an assumption of the model.** The right column is what an app would actually learn.
 
-### 5. Which functions helped, hurt, or made no visible difference?
+## Goals
 
-Each row switches one feature off on tonight's app, everything else the same. Figures are per 1,000 people:
+Of the 52,417 starters:
+- Outcome goals: 8,843 reached by deadline, 3,720 reached late, 7,347 missed the deadline, 2,830 withdrawn, 1,583 without enough evidence.
+- Behaviour goals: 467 reached by deadline, 183 late, 5,226 missed, 1,269 withdrawn, 574 without enough evidence, and 12,365 **not simulated**, because the simulator cannot yet see what counts as reaching them.
+- 8,010 set no goal.
 
-| Feature switched off | Active day 30 | Active day 90 | Active day 365 | Reached goal | What drives it |
-|---|---:|---:|---:|---:|---|
-| Reminders | −1.9 | −2.7 | **+11.5** | −1.6 | Model assumption: reminders bring people back early, then tire people who ignore them |
-| Competition (everyone private) | +2.6 | +3.6 | +5.0 | +2.5 | Model assumption: people in the bottom half of a ranking drift away |
-| Quick start | 0.0 | −0.1 | −0.1 | −0.2 | Inconclusive: the model only gives quick start one first-day action |
-| Recognising real wins | −2.8 | −7.6 | **−27.1** | −6.2 | Model assumption: correct recognition helps people keep going |
+**Recognition gap:** where the simulator could check, the app recognised 1,655 achievers (1,163 on time plus 492 late) and missed 585. Most achievers (10,721) were never checked, because the app has no goal check for their goal type in the modules the simulator loads.
 
-- **Verified working on the software side** (no assumption needed): correct completion wording, supplement amounts, the 24-hour activation figure, sign-up for wellbeing journeys, leaderboard privacy after opting out, and rehab red flags stopping progression (132 of 132).
-- **Model-dependent:** every retention number in the table above.
-- **No difference** between the two versions for the running and hybrid family, because my simulator does not judge how runs are recognised for runners. The same goes for Sleep, mind and brain goals: very few were reached (95 of 6,000) in both versions, which looks like a simulator limit. Not a finding about the app.
-- **Not exercised** by the simulation (checked by the department audit and tests instead): 3D replay, food photos, wearables, memory, cycle, skin, longevity and blood results.
+**Scoring (v1, now live):**
+- 34,428 people had at least one unfinished strength or rehab session.
+- 32,035 people, in 169,113 person-weeks, had weekly points that differ from a finished-sessions-only rule.
+- Among the 21,755 people who opted into a competition, 11,974 would have a different monthly award proposal: 4,573 would lose one and 4,663 would gain one.
 
-### 6. What did tonight's app change for the same people?
+This is the case for switching scoring v2 on at a period boundary. That remains your decision.
 
-**The software fixes:**
+## Answers to your seven questions
 
-- No false "completed" messages.
-- Supplement amounts read correctly, with the upper-limit warning shown.
-- Sign-up no longer drops wellbeing plans.
-- Home works from today's context.
-- A true 24-hour activation measure.
-- Replay and rehab angles that never fill in missing data.
-- Privacy for people who opt out of the leaderboard.
+1. **How many people, for how long?** 100,000 distinct synthetic people per run, all completed, for one year in each of 18 runs and three years in the central pair. Zero app crashes.
+2. **Began, activated, active, paused, left, returned, graduated?** At day 365 under the central assumptions:
 
-**The retention effect of those fixes:**
+   | Status | People |
+   |---|---:|
+   | Never started | 47,583 |
+   | Started but never activated | 10,070 |
+   | Active on plan | 13,809 |
+   | Active in maintenance | 2,379 |
+   | Paused | 1,007 |
+   | Graduated | 2,626 |
+   | Explicitly left | 12,834 |
+   | Inactive without saying why | 9,692 |
 
-- Central assumptions: +403 active at day 30 and +4,801 at day 365, out of 100,000.
-- Neutral control: +153 at day 30 and +114 at day 365.
+   Over the year, 32,671 came back at least once. The other horizons are in the status table above.
+3. **Goals?**
+   - **Reached:** 9,310 by the deadline and 3,903 late.
+   - **Missed:** 12,573 missed the deadline.
+   - **Not enough evidence:** 2,157.
+   - **Not simulated:** 12,365 behaviour goals.
+   - **Stayed there:** 7,598 achievers were still active at day 365.
+4. **Why did people leave, and how much is assumption?** In the model, mostly lack of time (26,136), then plan mismatch (6,941). The causes are 100% assumption. What the app actually heard: 9,054 said lack of time, and 25,206 said nothing.
+5. **What helped or hurt?** In the model:
+   - **Helped:** recognising wins helped most, and lighter sessions helped slightly.
+   - **Hurt:** reminders and competition slightly lowered year-one activity, through fatigue and unwanted pressure.
+   - **No clear effect:** Quick Start made no clear difference.
 
-The honest reading: tonight's app is measurably more correct, and whether that keeps more people depends on how much real clients care about being told the truth. I expect it matters, but this run can't prove it.
+   All of these are model-dependent.
+6. **What did today's build change for the same people?** Nothing measurable: 0 gained and 0 lost on every outcome. The changes were safety, privacy, server consent and switched-off features, and the simulator does not model any of those. The real improvement on record is the earlier one, `0d95acb` to `911d01fe`: +3.83 points active at one year on the corrected evaluator.
+7. **First five things to fix or test:**
 
-### 7. The first five things to fix or test next
+   | # | Fix or test | Test users affected | Confirm with |
+   |---|---|---:|---|
+   | 1 | Wire goal records (`js/goalrecord.js`) into recognition and into the simulator. | 10,721 achievers never checked; 585 missed | Pilot: share of confirmed goal achievers who get a correct "goal reached" |
+   | 2 | Offer a 10–15 minute version of every planned session (time pressure). | 26,136 (model cause); 9,054 said it | Pilot: completion of shortened sessions; return within 7 days |
+   | 3 | Ask one optional, non-leading question at exit. | 25,206 left without a reason | Pilot: response rate, and the reasons people give |
+   | 4 | Test reminder frequency caps, and a quiet mode after two ignored reminders. | 2,617 (model); +0.87 pts when off | A/B in the pilot: 7-day voluntary return, opt-outs |
+   | 5 | Keep rankings opt-in, and switch scoring v2 on at the next period. | 21,755 competitors; 32,035 with point differences | Pilot: bottom-half 4-week adherence, disputes |
 
-1. **Points for stopped sessions.** Today, 32,276 people would get leaderboard points for a session they stopped or only partly did. The words now say "not counted", but the points still count it, because the scoring rules were deliberately left alone for the prize system.
-   - **Decision for QK:** should a stopped session earn points?
-   - **Evidence it worked:** no stopped session in the points, and no rise in disputes.
-2. **Goal recognition beyond weight.** Strength, 5 km and habit goals are never automatically noticed when reached. 22,884 people reached a goal in the first year.
-   - **Fix:** add a check for each goal type using the records the app already has.
-   - **Evidence:** in a pilot, compare what the app says against what clients confirm.
-3. **Crisis check on free-text notes (department audit M1).** The weekly check-in note, which goes to QK, and food notes skip the crisis check that every chat mode has. Not simulated; found in code.
-   - **Fix:** run the same check on those notes.
-   - **Evidence:** a test that a crisis phrase in either note shows urgent help first.
-4. **Server privacy.**
-   - `20261215_board_privacy.sql` adds everyone with a score to the leaderboard, which assumes consent.
-   - `my_prizes()` doesn't check whether the person is on the board.
+## What this evidence supports
 
-   The app side is fixed; the server isn't. Affects every opted-out member: there were 719 opt-outs over the three simulated years.
-   - **Evidence:** a staging database test where an opted-out member never appears.
-5. **Reminders, competition and recognition in a small real pilot.** The simulation can't tell whether reminders and rankings help or hurt over a year: the answer depends entirely on assumptions. Test one change at a time in a consented pilot (below).
-   - **Evidence:** the real 4-week return rate and satisfaction, by rank band.
+The candidate is **ready for internal testing and a small consented pilot**, not wider release. The pilot plan is in `docs/launch/pilot-plan.md`, and the release gates are in `docs/launch/release-gates.md`. The synthetic results cannot show that anything retains real clients. The pilot is how to find out.
 
-## Small pilot proposal (not started; nobody was contacted)
-
-1. **Pakistan first.** Up to 50 consenting clients, 4 weeks, with no app changes at first. Compare what the app records (sessions, completions, returns) with what clients confirm in a short weekly yes/no. That shows how far the app's records can be trusted.
-2. **Then one change at a time,** each reversible, starting with the stopped-session points decision. Add an optional exit question with a "skip" option, and a separate "what got in the way of your goal" question.
-3. **UAE after that,** as a separate check, because time zones, language and habits differ.
-4. **Before using any of these numbers commercially,** compare the simulation's assumptions with the pilot's real figures.
-
-## What was asked but not done
-
-- **No uncertainty ranges.** Each assumption set ran once, with one seed, so there is no range from repeated runs or bootstrapping.
-- **No interactive dashboard.** There is a Markdown report, CSV tables and a JSON summary.
-- **No department-by-department table from the simulation,** with precision and recall. The department audit (`docs/launch/department-checks.md`) covers those functions with tests instead.
-- **Not reported:** satisfaction and non-response, median and p90 time through setup, and maintenance 30, 90 and 180 days after reaching a goal.
-- **Not modelled:** separate synthetic communities per version for leaderboard interactions.
-
-## Files and how to reproduce
-
-Everything is in `~/shredbyqk-study100k/`:
-
-- `report/report.md`: every run in full, all paired tables and the assumptions table;
-- `report/status-ledger.csv` and `report/summary.json`;
-- `runs/<tag>/shard-*.ndjson.gz`: one row for each of the 100,000 people per run, about 81 MB compressed in total;
-- `manifest.ndjson.gz` and `manifest-checks.json`: the locked list of people, digest `6d1a6fe32e6dc921`.
-
-**Versions:**
-
-| | Commit |
-|---|---|
-| Last night's app | `0d95acb0` (service worker v283) |
-| Tonight's app, as simulated | `911d01fe` (v284) |
-| Tonight's app, final | `a71a5f0b` (v285): the simulated version plus one fix to the "seen" timer (not used by the simulation) and test-only changes |
-
-The simulator code is in `tools/study100k/` on `claude/integrate`. Commands, run from the app folder with `TZ=Asia/Dubai`:
+## Reproduce
 
 ```bash
-# Build the locked list of 100,000 people (about 30 s)
-node tools/study100k/run.mjs manifest
-
-# Run one version (resumable: run the same command again after a stop; finished shards are kept)
-node tools/study100k/run.mjs run --arm candidate --root ../candidate-911d01fe --set central --days 1095 --workers 4 --tag candidate-central-1095
-
-# One feature off
-node tools/study100k/run.mjs run --arm candidate --root ../candidate-911d01fe --set central --days 365 --feature reminders=off --tag candidate-reminders-off-365
-
-# Replay one person
-node tools/study100k/run.mjs replay --root ../candidate-911d01fe --id QK000001   # prints that person's full record; matches the stored run
-
-# Rebuild the report
-node tools/study100k/report.mjs --runs <tags> --pair <a:b> --root-baseline ../baseline-0d95acb --root-candidate ../candidate-911d01fe
+cd .claude/worktrees/fix-everything
+TZ=Asia/Dubai NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules node tools/study100k/run.mjs pair ../start-7119688c ../candidate-dbdce363 --sets neutral,conservative,central,favourable --days 365 --seeds 20261217,20261218,20261219 --extend-central 1095 --features all
 ```
 
-**Tested resume:** 4 of 10 shards were deleted from a finished 1,000-person rehearsal and the same command was run again. The resumed result's checksum (`13a9fe196cfd0532`) matched the uninterrupted run.
+The command resumes from the last finished shard if stopped. To replay one person:
 
-**Simulator corrections made during the night.** None changes the app or the people's behaviour; each is in git:
-
-- read the fixed supplement reader's "unresolved" list correctly;
-- record a skipped wellbeing priority as information, because it is now optional by design;
-- pass exact times to the activation measure;
-- use fair weight-goal test weights.
-
-Runs before a correction keep the older labels, and the report says where.
+```bash
+TZ=Asia/Dubai node tools/study100k/run.mjs replay --root ../candidate-dbdce363 --id QK012345 --set central --days 365
+```

@@ -1,3 +1,44 @@
+# Stage A checkpoint, 18 December 2026 (second pass)
+
+Owner's brief: `QK-Claude-Code-Full-Prompt-100000-Clients.md`, §0–8. The 17 December checkpoint follows unchanged below.
+
+- **Audit start:** `7119688c` (sw v287), frozen at `.claude/worktrees/start-7119688c`.
+- **Study candidate:** `dbdce363` (sw v290), frozen at `.claude/worktrees/candidate-dbdce363`. This is the version the 100,000-person study compared. The results are in `study100k-founder-report.md`.
+- **Branch head after the study:** see `git log -1 claude/integrate`. Later merges were all behind default-off switches:
+  - QK Atlas;
+  - "Review my body" and the twin laboratory;
+  - the hearing check;
+  - the food depth scan;
+  - the Longevity clinic layout.
+- **Not done:** nothing was pushed, deployed, sent, billed or installed from these merges. `LEARN_FLAGS.suggest` and `CYCLE_AUTO_LIGHTER` are still false.
+
+## What changed for the candidate (merges `7119688c..dbdce363`)
+
+| Brief § | Change | Merge | Evidence |
+|---|---|---|---|
+| 1B server consent | The board needs explicit consent on the server, with prize eligibility and usage tables. The migrations are written but not applied. | `2b0c38ec` | `tests/server-consent.pglite.mjs` 149 pass; `docs/launch/server-consent.md` |
+| 1B urgent help | Urgent help appears first in the weekly note, food box, workout note and worry time. Coach share preview. Brain lesson wording (B1). Department findings M1, F1 and B1 closed. | `69756871` | urgent-notes, family-share, brain-claims, urgent-notes-ui |
+| 2A scoring | Scoring v2 rule written and kept off. The launch switch is wired so that off means v1 for every week (`72aa2993`). | `253f6525`, `72aa2993` | `scoring-v2` 60 checks (time-zone fix `dbac5c8c`); `docs/launch/scoring-v2.md` |
+| 5A goals | Auditable goal records, technique-checked personal bests (T1 closed) and a recurring time-conflict question. | `ef558c4d` | goal-record 100 checks |
+| 7 departments | Blood plan preview (L1). One build ID and launch switches (R2 closed). Deterministic browser tests. Cohort disclosure fix. | `c3f3dbe6` | launch-flags 27; `docs/launch/flags.md` |
+| 9A simulator | Corrected evaluator v2, runner, analysis and dashboard. | `84361f45` | `study100k-evaluator` 14 pass on v2; the old evaluator fails 11 of 14 |
+| Other | Scalp scanner and 3D skin (off); rehab imaging report on (QK approved). | `15fce331`, `63863226`, `b99021a0` | scalp 60, skin tests |
+| Regressions | Demo coach awards and the skin check card order fixed; e2e set-up fixes. | `dbdce363` | coach-awards-ui 11/11, skincheck-ui |
+
+## Tests on the candidate
+
+- **Unit:** 446 of 446 files pass on `7ea209ef`.
+- **Browser:** 105 of 109 pass. The 4 failures were 3 real regressions, now fixed in `dbdce363`, plus one load flake (`ux-nav`, which passes alone).
+- **Full browser suite:** while the study used half the Mac, `e2e.cjs` stopped at a different point on every run, the frozen candidate included. It is rerun on a quiet machine after the study; see the final report.
+
+## Rollback
+
+- Every merge reverts on its own with `git revert -m 1 <merge>`.
+- Every new feature after the candidate is a default-off switch in the owner preview card or `js/proto-flags.js`.
+- To go back entirely, set `claude/integrate` to `7119688c`.
+
+---
+
 # Stage A checkpoint: fixes before the 100,000-person study
 
 17 December 2026. Owner's brief: `QK-Claude-Code-Master-100000-Scenarios.md`, sections 0 to 8.
