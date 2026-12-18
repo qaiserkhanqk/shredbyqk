@@ -36,8 +36,8 @@ Uploaded rows use the id `member:m:event`, so the server upserts one row per eve
 | `deferred` | "Decide later" chosen. |
 | `onboarding_done` | Sign-up finished. |
 | `plan_accepted` | A plan accepted (sign-up, or "keep" after a quick start). |
-| `quick_start` | Temporary start: a quick-start session or calm break. |
-| first completed action | Derived: the earliest valid session, genuine meal log or finished calm break at or after `first_start`. |
+| `quick_start` | Temporary start: a quick start chosen (strength, easy movement, quiet break or one meal), from the first screen, the meal shortcut or a link. Choosing is a start, not an action. |
+| first completed action | Derived: the first eligible action at or after `first_start` (`js/firstaction.js firstEligibleAction`). The same selector gives acquisition success, so the two cannot disagree (18 Dec 2026). |
 | `second_opportunity` | The first presented Home visit on a later calendar day than `first_start`. |
 | `goal_complete` | Outcome: a programme finished (rehab discharge with all checks met). |
 | maintenance | Derived: meaningful actions in at least 3 of the 4 weeks from day 28 to day 55 [J]. Unknown until day 55 has passed. |
@@ -48,8 +48,11 @@ Drop-off point: for someone without `onboarding_done` or `plan_accepted`, the la
 
 ## Cohort report formulas
 
-- Meaningful action: a valid completed session, a genuine meal log or a finished calm break. Views, notifications and
-  wearable imports never count. Demo, preview, aborted, invalid and deleted records are excluded.
+- Meaningful action: an eligible action (`js/firstaction.js eligibleActions`, 18 Dec 2026): a valid logged set in a
+  session that was not deleted, a finished class, an easy-movement timer run to its end, a genuine meal log (it names a
+  food), a finished calm break or a completed rehab session. Views, route choices, notifications, self-reports and
+  wearable imports never count. Demo, preview, aborted, invalid and deleted records are excluded, and so is a session
+  that ended in a safety stop [J]. Acquisition success, `first_action`, meaningful days and this report read the same list.
 - Dn (D1, D7, D30, D90): members with a meaningful action on day n itself ÷ members of finished cohorts.
 - Week two: any meaningful action on days 7–13. Rolling month: days 28–34.
 - **activation24h** (elapsed): members whose first meaningful action came 0 to 24 h 00 min after `first_start`

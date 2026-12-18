@@ -2,7 +2,8 @@
 // member turns on "Share usage counts with Shred" (linked to the account, so not anonymous; renamed 17 Dec 2026) (S.prefs.shareUsage, off by default). What is counted is how often
 // a screen was opened or a card answered, never what was logged, never health values, never free text.
 // Pure; tests/usage.test.mjs. Definitions and the experiment plan: docs/home-wins/measurement.md.
-import { keyOf, addDays, validRecord, validSet, calmFinished, rehabOn, rehabSessionTimes, sessionDays } from './evidence.js';
+import { keyOf, addDays } from './evidence.js';
+import { eligibleActions, firstEligibleAction, actionDays } from './firstaction.js';
 import { launchFlag } from './launch-flags.js';
 // 18 Dec 2026 (R2): the usageEvents launch switch. Off: nothing new is counted (track, homeVisit, milestone and
 // quickStart do nothing), so nothing new can reach an upload. Default on = the behaviour before the switch.
@@ -139,27 +140,15 @@ export function presenceGate(env, { dwellMs = PRESENT_DWELL_MS } = {}) {
   };
 }
 
-/** Days with a meaningful action: a valid completed session, a genuine meal log or a finished calm break. Page views,
- *  leaderboard views, notifications and wearable imports alone never count. Derived from the records, so it is the
- *  same on every phone and after offline retries. Returns sorted day keys; nothing about what was done. */
-function meaningfulTimes(S, now) {
-  const out = [];
-  for (const s of S.sessions || []) if (validSet(s, now)) out.push(+s.at);
-  for (const e of S.food?.log || []) if (validRecord(e, now) && e.ref) out.push(+e.at);
-  // 17 Dec 2026 (brief §2, merged with §5): a calm break counts only when it finished; a completed prescribed rehab
-  // session counts; a pain or morning note alone does not.
-  for (const c of S.calm || []) if (calmFinished(c, now)) out.push(+c.at);
-  for (const t of rehabSessionTimes(S, now)) out.push(+t);
-  return out.filter(Number.isFinite).sort((a, b) => a - b);
-}
-export function meaningfulDays(S, { now = Date.now(), tz } = {}) {
-  const days = new Set(), add = t => days.add(keyOf(t, tz));
-  for (const k of sessionDays(S, { now, tz })) days.add(k); // by the session's intended day, deletions applied
-  for (const e of S.food?.log || []) if (validRecord(e, now) && e.ref) add(e.at);
-  for (const c of S.calm || []) if (calmFinished(c, now)) add(c.at);
-  for (const t of rehabSessionTimes(S, now)) if (rehabOn(S, keyOf(t, tz), { now, tz }) === 'completed') add(t);
-  return [...days].sort();
-}
+/** Days with a meaningful action: an eligible completed action (js/firstaction.js eligibleActions: a valid completed
+ *  session, a finished class, an easy-movement timer run to its end, a genuine meal log, a finished calm break or a
+ *  completed rehab session). Page views, leaderboard views, notifications, route choices and wearable imports alone
+ *  never count. Derived from the records, so it is the same on every phone and after offline retries.
+ *  18 Dec 2026 (V300 audit, Phase 3): one selector for acquisition success, first_action, meaningful days and the
+ *  cohort report, so they reconcile. Deleted sets no longer count here (they already did not in sessionDays) and a
+ *  safety-stopped session is not an action [J]. Returns sorted day keys; nothing about what was done. */
+const meaningfulTimes = (S, now, tz) => eligibleActions(S, { now, tz }).map(a => a.at);
+export function meaningfulDays(S, { now = Date.now(), tz } = {}) { return actionDays(S, { now, tz }); }
 
 /**
  * The member's lifecycle as timestamps (ms) or null, for the cohort report. first_action is the earliest meaningful
@@ -172,7 +161,7 @@ const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.pa
 export function lifecycle(S, { now = Date.now(), tz } = {}) {
   const ms = S.measure?.milestones || {};
   const start = Number.isFinite(ms.first_start) ? ms.first_start : (STARTS.map(k => ms[k]).filter(Number.isFinite).sort((a, b) => a - b)[0] ?? null);
-  const times = meaningfulTimes(S, now), first = start == null ? null : times.find(t => t >= start) ?? null;
+  const times = meaningfulTimes(S, now, tz), first = start == null ? null : firstEligibleAction(S, { since: start, now, tz })?.at ?? null;
   let maintenance = null;
   if (start != null) {
     const d0 = keyOf(start, tz), from = addDays(d0, MAINTAIN.fromDay), end = addDays(d0, MAINTAIN.fromDay + MAINTAIN.weeks * 7 - 1);

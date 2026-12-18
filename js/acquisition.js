@@ -6,7 +6,7 @@
 //   landing     the person continued to the destination
 //   route       which start they chose: try | plan | strength | move | calm | meal
 //   consent     whether they let the app remember which link brought them (yes | no)
-//   success     their first voluntary success after arriving (a workout, a meal logged or a quiet break)
+//   success     their first voluntary success after arriving: the first eligible action (js/firstaction.js)
 //   payment     confirmed | unknown (unknown whenever there is no billing record, which is the case today)
 // Who: 'guest' (no account), 'member' (signed in) or 'payer' (a billing record says so; never guessed).
 //
@@ -53,23 +53,51 @@ function prune(a, now, tz) {
   for (const d of Object.keys(a.days)) if (d < cut) delete a.days[d];
 }
 
-/** A link was opened. A code seen before on this phone is a repeat: shown again, counted once. Returns 'new'|'repeat'. */
-export function arrive(S, entry, { role = 'guest', now = Date.now(), tz } = {}) {
-  const a = box(S);
-  a.arrived ||= now;
-  if (entry?.code && a.seen[entry.code]) return 'repeat';
-  if (entry?.code) a.seen[entry.code] = dayIn(now, tz); // the code is kept only to spot a repeat; it is never sent
-  // seen codes are trimmed with the daily counts
-  const cut = dayIn(now - KEEP_DAYS * DAY, tz); for (const [c, d] of Object.entries(a.seen)) if (d < cut) delete a.seen[c];
+/* 18 Dec 2026 (V300 audit, Phase 3, referral privacy): the repeat check keeps a salted hash of the code, never the code
+ * itself, so no raw referral code is stored on the phone, whether attribution was accepted or declined. The salt is
+ * random per phone, so the same code gives a different hash on another phone. Expired records are pruned BEFORE the
+ * repeat check (they were pruned after it, so a code seen more than 90 days ago still counted as a repeat). */
+function salt(a) {
+  if (!a.salt) { try { const u = new Uint32Array(2); globalThis.crypto.getRandomValues(u); a.salt = u[0].toString(36) + u[1].toString(36); } catch { a.salt = Math.random().toString(36).slice(2, 12); } }
+  return a.salt;
+}
+/** FNV-1a over salt + code, twice with different offsets: 2 x 32 bits, base 36. Only for spotting a repeat. */
+export function codeHash(code, s = '') {
+  const str = `${s}|${String(code || '').trim().toLowerCase()}`;
+  const h = off => { let x = off >>> 0; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } return x.toString(36); };
+  return h(2166136261) + h(3332844101);
+}
+function pruneSeen(a, now, tz) { const cut = dayIn(now - KEEP_DAYS * DAY, tz); for (const [c, d] of Object.entries(a.seen || {})) if (d < cut || !/^h:/.test(c)) delete a.seen[c]; }
+
+/** A link was opened. A code seen before on this phone (within KEEP_DAYS) is a repeat: shown again, counted once.
+ *  owner: the account signed in when it was opened (null for a guest); the funnel belongs to that person.
+ *  Returns 'new'|'repeat'. */
+export function arrive(S, entry, { role = 'guest', owner = null, now = Date.now(), tz } = {}) {
+  const a = box(S); a.seen ||= {};
+  pruneSeen(a, now, tz); // expired and pre-v1.1 raw entries go first, so an old record never makes a new visit a repeat
+  if (!a.arrived) { a.arrived = now; a.by = owner || null; }
+  const key = entry?.code ? 'h:' + codeHash(entry.code, salt(a)) : null;
+  if (key && a.seen[key]) return 'repeat';
+  if (key) a.seen[key] = dayIn(now, tz); // a salted hash, kept only to spot a repeat; never the code, never sent
   record(S, 'exposure', { channel: entry?.channel || null, role, now, tz });
   return 'new';
 }
 
-/** The person chose whether to let the app remember the link (only offered when there is a creditable code). */
+/** The person chose whether to let the app remember the link (only offered when there is a creditable code). Only the
+ *  channel is ever remembered, never the code; a "no" (or a code that is not creditable) leaves nothing behind. */
 export function consent(S, entry, yes, { owner = null, role = 'guest', now = Date.now(), tz } = {}) {
   record(S, 'consent', { value: yes ? 'yes' : 'no', channel: entry?.channel || null, role, now, tz });
   const a = box(S);
   a.src = yes && entry?.channel && entry.status === 'ok' ? { channel: entry.channel, at: now, owner: owner || null } : null;
+}
+
+/** Consent withdrawn ("forget which link brought me"): the remembered source and the repeat records go. The anonymous
+ *  daily counts stay (they say nothing about the person). Returns true when something was forgotten. */
+export function withdraw(S) {
+  const a = S?.acq; if (!a) return false;
+  const had = !!a.src || Object.keys(a.seen || {}).length > 0;
+  a.src = null; a.seen = {}; delete a.salt;
+  return had;
 }
 
 /** The remembered source for this owner, or null (none, expired, or another person's). Drops what no longer applies. */
@@ -84,27 +112,38 @@ export function sourceFor(S, owner, now = Date.now(), { visitStart = 0 } = {}) {
   return s;
 }
 
-/** The person picked one of the two starts on the first screen (no link): the funnel starts here. */
-export function begin(S, now = Date.now()) { box(S).arrived ||= now; }
+/** The person picked one of the starts on the first screen (no link): the funnel starts here, for this owner. */
+export function begin(S, now = Date.now(), { owner = null } = {}) { const a = box(S); if (!a.arrived) { a.arrived = now; a.by = owner || null; } }
 
-/** First voluntary success after arriving, once per phone owner. kind: 'workout' | 'meal' | 'calm'. */
-export function success(S, kind, { owner = null, role = 'guest', now = Date.now(), tz, visitStart = 0 } = {}) {
-  if (!['workout', 'meal', 'calm'].includes(kind)) return false;
-  const a = box(S), who = owner || 'guest';
-  if (!a.arrived || a.done[who]) return false; // only people who came in through a start or a link are counted
-  a.done[who] = dayIn(now, tz);
+/**
+ * First voluntary success after arriving, once per person. action: an eligible action from js/firstaction.js
+ * firstEligibleAction ({ kind, at }) — or, for older callers, just its kind (then `now` is its time).
+ * Counted only when (18 Dec 2026, V300 audit Phase 3):
+ *   • the action happened at or after arrival (a restored backup or late-synced old record is not a success),
+ *   • this exact action was never credited before (a guest's meal is not counted again after they sign up),
+ *   • it belongs to the person whose funnel it is: a guest who signs up in the same visit takes their success with
+ *     them (not counted twice); a sign-in on a later visit, or another account on a shared phone, is never credited.
+ */
+export const SUCCESS_KINDS = Object.freeze(['workout', 'class', 'move', 'calm', 'meal', 'rehab']);
+export function success(S, action, { owner = null, role = 'guest', now = Date.now(), tz, visitStart = 0 } = {}) {
+  const act = typeof action === 'string' ? { kind: action, at: now } : action;
+  if (!act || !SUCCESS_KINDS.includes(act.kind) || !Number.isFinite(act.at)) return false;
+  const a = box(S); a.done ||= {};
+  if (!a.arrived || act.at < a.arrived) return false; // only people who came in through a start or a link, after it
+  const key = `${act.kind}:${act.at}`;
+  if (a.by && owner !== a.by) return false; // the funnel is another account's (shared phone), or they are signed out
+  if (!a.by && owner) {
+    // A guest's funnel. It becomes this account's only if they signed in during the visit they arrived in.
+    if (a.arrived < visitStart) return false;
+    a.by = owner;
+    if (a.done.guest) { a.done[owner] = a.done.guest; delete a.done.guest; return false; } // already counted as a guest
+  }
+  const who = owner || 'guest';
+  if (a.done[who] || a.key === key) return false;
+  a.done[who] = dayIn(now, tz); a.key = key;
   const src = sourceFor(S, owner, now, { visitStart });
   record(S, 'success', { value: null, channel: src?.channel || null, role, now, tz });
   return true;
-}
-
-/** Find the first success since the person arrived, from what S already holds (non-demo sets, meals, quiet breaks). */
-export function firstSuccessIn(S, since = 0) {
-  const after = x => x && !x.demo && (x.at || 0) >= since;
-  if ((S.sessions || []).some(after)) return 'workout';
-  if ((S.food?.log || []).some(after)) return 'meal';
-  if ((S.calm || []).some(after)) return 'calm';
-  return null;
 }
 
 /** Payment status for the funnel: 'confirmed' only with a billing record; otherwise 'unknown', never 'none'. */

@@ -5,7 +5,7 @@
 //
 // Definitions (also returned as r.definitions so every report carries them):
 //   day 0        the member's first eligible start (sign-up begun or a quick start), as a day key in the community clock.
-//   meaningful   a valid completed session, a genuine meal log or a finished calm break (js/usage.js meaningfulDays).
+//   meaningful   an eligible action (js/firstaction.js eligibleActions, via js/usage.js meaningfulDays).
 //   Dn           exact: a meaningful action on day n itself. Week two: any on days 7–13. Rolling month: days 28–34.
 //   activation24h  elapsed: the first meaningful action at most 24 h 00 min after the start (exactly 24 h 00 min counts).
 //                Needs start and action timestamps for every member; with dates only it is "unavailable" and
@@ -61,7 +61,7 @@ export function cohortReport(members = [], { now = Date.now(), tz = 'Asia/Dubai'
   const definitions = {
     day0: 'Day 0 is the first eligible start (sign-up begun or a quick start).',
     timezone: `${tz} calendar days`,
-    meaningful: 'A valid completed session, a genuine meal log or a finished calm break. Views, notifications and wearable imports do not count.',
+    meaningful: 'An eligible action (js/firstaction.js): a valid completed session, a finished class or easy-movement timer, a genuine meal log, a finished calm break or a completed rehab session. Views, route choices, notifications and wearable imports do not count.',
     numerator: 'members with a meaningful action in the window', denominator: 'members of finished enrolment cohorts',
     activation24h: 'First meaningful action at most 24 h 00 min after the start (inclusive), from timestamps; unavailable when any member has dates only.',
     activationDay01: 'A meaningful action on day 0 or day 1 (calendar days in the community clock).',
