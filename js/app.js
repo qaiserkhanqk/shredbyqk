@@ -861,6 +861,9 @@ document.addEventListener('click', e => {
   const bk = e.target.closest('[data-back]'); if (bk) goBack(bk);
   if (e.target.closest('[data-home]')) tab('today');
   const tg = e.target.closest('[data-tabgo]'); if (tg) { if (tg.classList.contains('back')) { backnav.markBack(); tab(tg.dataset.tabgo, 'back'); } else tab(tg.dataset.tabgo); }
+  // 18 Dec 2026 (UX audit, Me → account control): open the card, bring it to the top, focus its heading.
+  const mt = e.target.closest('[data-meto]'); if (mt && mt.id !== 'toMembership') { const d = document.querySelector(mt.dataset.meto);
+    if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); d.querySelector('summary')?.focus({ preventScroll: true }); } }
   const st = e.target.closest('[data-scrollto]'); if (st) document.querySelector(st.dataset.scrollto)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
@@ -1414,7 +1417,9 @@ function downscale(file, max) {
 let muted = false;
 try { muted = localStorage.getItem('qk_muted') === '1'; } catch {}
 const applyMute = () => {
-  setMuted(muted); $('#spk').style.opacity = muted ? .35 : 1; $('#muteBtn').setAttribute('aria-label', muted ? 'Unmute coach voice' : 'Mute coach voice');
+  // 18 Dec 2026 (UX audit, header): one fixed name and its state in aria-pressed, so a screen reader says "Mute coach
+  // voice, toggle button, pressed" when the voice is off. The name used to flip to "Unmute", which hid the state.
+  setMuted(muted); $('#spk').style.opacity = muted ? .35 : 1; $('#muteBtn').setAttribute('aria-pressed', String(muted));
   const lv = $('#liveVoice'); if (lv) { lv.setAttribute('aria-pressed', String(muted)); lv.querySelector('span').textContent = muted ? 'Voice off' : 'Voice'; lv.setAttribute('aria-label', muted ? 'Coach voice off. Tap to turn it on.' : 'Coach voice on. Tap to turn it off (play your music).'); }
 };
 $('#liveVoice').onclick = () => $('#muteBtn').click(); // the same switch, on the camera screen
@@ -7788,12 +7793,17 @@ function wlPlan(k) {
   // tap on ✓ logged the same reps every week, so double progression never reached the top and the weight never went up.
   return { sets: plannedSets(k), kg: cls ? (r?.kg ?? qlStartKg(k)) : null, reps: cls ? r?.reps ?? sc?.lo ?? 8 : bw?.reps ?? sc?.lo ?? 8, cls };
 }
+let wlTapGuard = { key: '', t: 0 }; // see the ✓ handler: one tap, one set
 const wlFirstTime = k => !!prog.liftClass(LIB[k]) && !S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo && new Date(s.at).toDateString() !== todayKey());
 function openWorkLog(ids) {
   if (wl && !wl.identity && !wl.done) wl.legacy = true;
   if (!wl || wl.day !== todayKey() || wl.done) wl = { day: todayKey(), start: Date.now(), extra: {}, edit: {}, next: {}, feel: null };
   WL.workoutStamp(wl); wl.ids = ids; S.wl = wl; persist(); tab('workout'); renderWorkLog(); keepAwake?.(true);
   if (wl.ids.some(k => S.sessions.some(x => x.ex === k && x.at >= wl.start))) wlFocus(); // a workout already under way reopens at the next set
+  // 18 Dec 2026 (UX audit, Home → first set): a fresh list opened with set 1's ✓ below the fold at 375 × 667. Bring
+  // the first set just into view ('nearest': the title and stats stay as far as they fit), after the screen settles.
+  else { const first = () => document.querySelector('#wlList .wl-row.wl-next'); const go = () => { if ($('#workout')?.classList.contains('on')) first()?.scrollIntoView({ block: 'nearest' }); };
+    globalThis.requestAnimationFrame?.(go); setTimeout(go, 200); }
   clearInterval(wlClock); wlClock = setInterval(() => { if (!$('#workout').classList.contains('on')) return; const s = Math.floor((Date.now() - wl.start) / 1000); $('#wlTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
 }
 /**
@@ -8061,6 +8071,12 @@ $('#wlList').addEventListener('click', e => {
   const tick = t.closest('[data-wltick]');
   if (tick) {
     const row = tick.closest('.wl-row'), k = row.dataset.wlk, at = +row.dataset.wlat || 0;
+    // 18 Dec 2026 (UX audit, log a set): a rapid double tap on ✓ used to log the set and undo it at once (the second
+    // tap landed on the same button, now "Undo set"). A second tap on the same row within 600 ms is the same tap; a
+    // deliberate tap after that still undoes.
+    const tapKey = `${k}:${row.dataset.wln}`;
+    if (wlTapGuard.key === tapKey && Date.now() - wlTapGuard.t < 600) return;
+    wlTapGuard = { key: tapKey, t: Date.now() };
     if (at) { // undo
       S.sessions = S.sessions.filter(s => !(s.ex === k && s.at === at)); persist(); setTimeout(() => syncNow?.(), 2000);
       if (wl.feel === at) wl.feel = null; restAlert(0); RA.endRest(); renderWorkLog(); return toast(`Set ${row.dataset.wln} undone.`);
@@ -8525,7 +8541,7 @@ const isRehab = () => S.profile?.area === 'rehab' || !!S.rehab?.active || (S.pro
 // programme (or "Train for a sport" in Profile), rehab only with a rehab plan running; the rest behind "Other programmes".
 function applyToolPrefs() {
   const sec = trainSec(), a = $('#athleteTools'), r = $('#rehabTools'), pl = $('#painLine'), perf = $('#perfLine');
-  if (a) a.hidden = !sec.sportTools; if (r) r.hidden = !sec.rehab; if (pl) pl.hidden = sec.rehab;
+  if (a) a.hidden = !sec.sportTools; if (r) r.hidden = !sec.rehab; if (pl) pl.hidden = sec.rehab; if ($('#painLink')) $('#painLink').hidden = sec.rehab;
   if (perf) perf.hidden = true; // athletes only (QK 2026-12-12): athletes get the Performance lab section itself
   const hl = $('#hybridLine'), pg = $('#pickGym'); if (hl) hl.hidden = sec.kind === 'hybrid'; if (pg) pg.hidden = sec.kind === 'gym';
   const t = r?.querySelector('[data-go=rehab]'), rp = S.rehab?.active, c = rp && COND[rp.cond];
