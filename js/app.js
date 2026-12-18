@@ -122,6 +122,7 @@ import * as freq from './frequency.js';
 import { ExerciseDetector, PICK_LIST } from './detect.js';
 import { initCalm, renderCalm, startCalmNow } from './calm.js';
 import { initMood, renderMood, renderMoodHome } from './moodui.js';
+import { atlasOn } from './proto-flags.js'; // QK Atlas staging gate (18 Dec 2026)
 import { urgentToday } from './urgent-note.js'; // help before celebrations (M1, 18 Dec 2026)
 let brainUI = null, brainLoaded = false;
 const brainMod = () => (brainUI ||= import('./brainui.js').then(m => { m.initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), say: (t, o) => say(t, o) }); brainLoaded = true; return m; }));
@@ -529,6 +530,12 @@ function tab(id) {
   if (id === 'food') renderFood();
   if (id === 'scan') $('#hipWrap').hidden = S.profile.sex === 'male';
   backnav.arrive(id);
+  // QK Atlas (staging, js/atlas-v2/): one Explore button on supported screens, only when atlasOn() (js/proto-flags.js).
+  if (atlasOn()) {
+    import('./atlas-v2/host.js').then(m => {
+      if (document.getElementById(id)?.classList.contains('on')) m.route(id, () => S);
+    }).catch(e => console.warn('Atlas unavailable', e));
+  }
 }
 backnav.initEdgeSwipe();
 // Prayer times (js/prayer.js): settings in Me > Profile. Today shows one line: the next prayer, or iftar and suhoor in Ramadan.
