@@ -41,7 +41,8 @@ Related 3D switches that stay where they are: `PROTO_FLAGS.heartIllustration` (b
 `js/proto-flags.js`), the organ, digestion and bowl views (`js/gut.js`, `js/bowl.js`, off).
 `PROTO_FLAGS.bodyReview` (off) is the "Review my body" page on Progress and the six-cue practice in Mind
 (`js/twin/`); off means no module is fetched and nothing is shown or stored. See `docs/twin/INTEGRATION.md`.
-Laboratory switches (18 Dec 2026, all off, owner preview card): `PROTO_FLAGS.twinLab` (timeline, before/after, muscle
+**18 Dec 2026: QK switched every feature on** ("switch on each and every feature of the app"; see docs/twin/LAB-REPORT.md, "Update").
+Laboratory switches (18 Dec 2026, now on, owner preview card can turn each off): `PROTO_FLAGS.twinLab` (timeline, before/after, muscle
 map, joined-up week, story and brain regions inside Review my body; needs bodyReview; lab code fetched only when on),
 `kneeModel` (articulated knee drawing on knee rehab plans; needs physio review), `viewerLarge` (larger anatomy viewer
 with views, report view and full screen) and `homeCalendar` (this week under the date on Home). See `docs/twin/LAB-REPORT.md`.

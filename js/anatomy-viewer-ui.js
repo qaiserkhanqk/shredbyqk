@@ -164,7 +164,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     const r = cv.getBoundingClientRect(), ox = x - (r.left + r.width / 2), oy = y - (r.top + r.height / 2), z0 = st.zoom, z1 = clamp(z, ...zoomRange());
     st.pan = [st.pan[0] + ox * PX_WORLD * (1 / z0 - 1 / z1), st.pan[1] - oy * PX_WORLD * (1 / z0 - 1 / z1)]; st.zoom = z1;
   };
-  on(cv, 'pointerdown', e => { cv.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); down = { x: e.clientX, y: e.clientY, moved: 0, shift: e.shiftKey };
+  on(cv, 'pointerdown', e => { try { cv.setPointerCapture?.(e.pointerId); } catch { /* pointer already gone */ } pts.set(e.pointerId, [e.clientX, e.clientY]); down = { x: e.clientX, y: e.clientY, moved: 0, shift: e.shiftKey };
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: st.zoom, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; } });
   on(cv, 'pointermove', e => {
     const p = pts.get(e.pointerId); if (!p || !down) return;
