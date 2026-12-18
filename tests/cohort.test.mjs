@@ -171,6 +171,16 @@ const at = (k, h = 10, tz = '+04:00') => new Date(`${k}T${String(h).padStart(2, 
   const mixed = ten.slice(0, 9).concat([{ start: '2026-12-01', days: ['2026-12-01'], route: 'physical', onboarded: true }]);
   const rm = C.cohortReport(mixed, { now: s0 + 3 * 864e5, minCohort: 10 });
   ok('8j one member with dates only: elapsed activation unavailable, day 0 or 1 still reported', rm.activation24h.status === 'unavailable' && rm.activationDay01.status === 'final', { a: rm.activation24h, d: rm.activationDay01 });
+  // 18 Dec 2026 (brief §5): the other clock change. Europe/London starts summer time on 29 Mar 2026, so 24 elapsed
+  // hours from 23:55 GMT on the 28th end at 00:55 BST on the 30th (25 h by the wall clock).
+  const sp = Date.parse('2026-03-28T23:55:00Z');
+  ok('8k DST (spring forward): 24 h elapsed counts though the wall clock shows 25 h; 24 h 01 min does not', A({ startAt: sp, firstActionAt: sp + 24 * H }) === true && A({ startAt: sp, firstActionAt: sp + 24 * H + M }) === false && new Date(sp + 24 * H).toLocaleString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', day: '2-digit' }).startsWith('30'));
+  // From the phone's own records (js/usage.js cohortMember), not hand-built members: a quick start at 23:55 and a
+  // real set at 00:05, or exactly 24 h 00 min later, or 24 h 01 min later.
+  const rec = delta => { const S = { profile: {} }; U.milestone(S, 'quick_start', s0); S.sessions = [{ at: s0 + delta, ex: 'squat', reps: 5, kg: 40 }]; return U.cohortMember(S, { now: s0 + 3 * 864e5, tz: 'Asia/Dubai' }); }; // the community clock, whatever the machine's
+  const r5 = rec(10 * M), r24 = rec(24 * H), r2401 = rec(24 * H + M);
+  ok('8l from real records: 00:05 after a 23:55 start is the next calendar day and counts', r5.startAt === s0 && r5.firstActionAt === s0 + 10 * M && r5.start === '2026-12-01' && r5.days[0] === '2026-12-02' && A(r5) === true, r5);
+  ok('8m from real records: exactly 24 h 00 min counts, 24 h 01 min does not', A(r24) === true && A(r2401) === false);
 }
 
 /* ---- 9. Enrolment cohorts: finished cohorts stay visible when someone new joins ---- */
@@ -216,5 +226,19 @@ const at = (k, h = 10, tz = '+04:00') => new Date(`${k}T${String(h).padStart(2, 
   const rows = C.cohortReport(W('2026-11-02', 12).concat(W('2026-11-09', 3)), { now, minCohort: 10 });
   const big = rows.cohorts.find(c => c.week === '2026-11-02'), little = rows.cohorts.find(c => c.week === '2026-11-09');
   ok('10j cohort rows: the 3-person cohort is hidden, and the 12-person row too (15 − 12 would give the 3 away)', little.suppressed && big.suppressed && big.D7.rate === null && rows.D7.den === 15, rows.cohorts);
+  // 18 Dec 2026 (brief §5): complementary disclosure through totals across reports. Rehab has 20 starters, 9 finished
+  // sign-up and 11 did not. The rehab report withholds "completed" (9 is a small cell), so a filtered report of the 11
+  // who did not finish must be refused too: 20 (published rehab total) − 11 would give the 9 away.
+  const lk = [...Array(20)].map(() => P('physical')).concat([...Array(9)].map(() => P('rehab')), [...Array(11)].map(() => P('rehab', false, 'deferred')));
+  const lAll = C.cohortReport(lk, { now, minCohort: 10 }), lRoute = C.cohortReport(lk, { now, minCohort: 10, filter: { route: 'rehab' } });
+  const lBoth = C.cohortReport(lk, { now, minCohort: 10, filter: { route: 'rehab', onboarded: false } });
+  ok('10k complementary totals: route + not onboarded (11) is refused when the route total (20) is published and 20 − 11 = 9 is a small cell', lAll.onboarding.byRoute.rehab.started === 20 && lAll.onboarding.byRoute.rehab.completed === null && lRoute.members === 20 && lBoth.suppressed === true && lBoth.members === null, { lBoth });
+  // The same check against the other parent: everyone not onboarded (11 rehab + 9 physical = 20) minus rehab's 11 = 9.
+  const lk2 = [...Array(11)].map(() => P('physical')).concat([...Array(9)].map(() => P('physical', false, 'deferred')), [...Array(9)].map(() => P('rehab')), [...Array(11)].map(() => P('rehab', false, 'deferred')));
+  const nb = C.cohortReport(lk2, { now, minCohort: 10, filter: { onboarded: false } });
+  ok('10l complementary totals: the other parent (all not onboarded, 20) also guards the combination', nb.members === 20 && C.cohortReport(lk2, { now, minCohort: 10, filter: { route: 'rehab', onboarded: false } }).suppressed === true);
+  // And a combination whose every parent differs by 0 or at least 10 is still published (no over-suppression).
+  const ok40 = C.cohortReport(lk2.concat([...Array(10)].map(() => P('rehab'))), { now, minCohort: 10, filter: { route: 'rehab', onboarded: true } });
+  ok('10m a combination that differs from each parent by 10 or more is published', ok40.suppressed === false && ok40.members === 19, ok40);
 }
 console.log(f ? `cohort: ${f} FAILED of ${n}` : `cohort: all ${n} pass`); if (f) process.exit(1);

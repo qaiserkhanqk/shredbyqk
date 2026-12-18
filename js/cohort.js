@@ -72,10 +72,15 @@ export function cohortReport(members = [], { now = Date.now(), tz = 'Asia/Dubai'
   const all = members.filter(m => m && DAY_RE.test(m.start || ''));
   let ms = all;
   if (filter && Object.keys(filter).length) {
-    const match = m => (filter.route == null || (m.route || 'unknown') === filter.route) && (filter.onboarded == null || !!m.onboarded === !!filter.onboarded) && (filter.week == null || weekOf(m.start) === filter.week);
-    ms = all.filter(match);
+    const keys = ['route', 'onboarded', 'week'].filter(x => filter[x] != null);
+    const matchOn = ks => m => ks.every(x => (x === 'route' ? (m.route || 'unknown') === filter.route : x === 'onboarded' ? !!m.onboarded === !!filter.onboarded : weekOf(m.start) === filter.week));
+    ms = all.filter(matchOn(keys));
     const rest = all.length - ms.length;
-    if (ms.length < Math.max(k, minCohort) || (rest > 0 && rest < k)) return { definitions, suppressed: true, reason: ms.length < Math.max(k, minCohort) ? 'small group' : 'what is left out would be a small group', members: null, onboarding: null };
+    // 18 Dec 2026 (brief §5, complementary disclosure): a combination is also compared with each coarser group that
+    // could be published on its own (the same filter with one condition dropped, e.g. the route's total). If the two
+    // differ by 1 to k−1 people, subtracting one report from the other would give that small group away.
+    const parentGap = keys.length > 1 && keys.some(drop => { const d = all.filter(matchOn(keys.filter(x => x !== drop))).length - ms.length; return d > 0 && d < k; });
+    if (ms.length < Math.max(k, minCohort) || (rest > 0 && rest < k) || parentGap) return { definitions, suppressed: true, reason: ms.length < Math.max(k, minCohort) ? 'small group' : parentGap ? 'a coarser published total would give a small group away' : 'what is left out would be a small group', members: null, onboarding: null };
   }
   if (ms.length < minCohort) return { definitions, suppressed: true, reason: 'small cohort', members: null, onboarding: null };
   const today = todayKey(now, tz), rel = m => (m.days || []).filter(d => DAY_RE.test(d)).map(d => dayNo(m.start, d)).filter(n => n >= 0);

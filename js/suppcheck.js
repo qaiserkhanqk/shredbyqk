@@ -376,10 +376,21 @@ export function assess(items = [], c = {}) {
   // An amount that is missing, can't be converted or is unclear is a gap: never 0, always named (gapSources).
   const sum = {}, slot = id => (sum[id] ||= { amount: 0, sources: [], gaps: 0, gapSources: [] });
   const relevant = k => !!(k?.unit && (k.ul || k.safe || (k.notes || []).some(n => n.above != null)));
-  const incomplete = [];
+  const incomplete = [], reread = [];
   for (const p of live) for (const i of p.ingredients || []) {
     const k = match(i.name); if (!k?.unit) continue;
-    const a = i.unclear ? null : toUnit(k, i.amount, i.unit);
+    let a = i.unclear ? null : toUnit(k, i.amount, i.unit);
+    // 18 Dec 2026 (brief §1A): an item saved by the old reader keeps its label line (raw). On reopening that line is
+    // read again for this check; when it gives a different amount with a unit ("Vitamin D3 5,000 IU" saved as 5 IU),
+    // the fresh reading is used and named in `reread`. The saved record is never changed. A line without a unit, or
+    // one that agrees, keeps the saved amount (new items are always saved from their own line, so they agree).
+    if (i.raw && !i.unclear) {
+      const f = readAmount(i.raw, i.name), fa = f.amount > 0 && f.unit ? toUnit(k, f.amount, f.unit) : null;
+      if (fa != null && (a == null || Math.abs(fa - a) > 1e-9 * Math.max(1, fa))) {
+        reread.push({ product: p.product, name: i.name, raw: i.raw, saved: i.amount ? `${i.amount} ${i.unit || ''}`.trim() : 'no amount', read: `${f.amount} ${f.unit}` });
+        a = fa;
+      }
+    }
     if (a == null) {
       const g = { product: p.product, name: i.name, raw: i.raw || (i.amount ? `${i.amount} ${i.unit || ''}`.trim() : ''), why: i.unclear || (i.amount ? `the app can't convert ${i.unit || 'that unit'} for ${k.name}` : 'no amount was given'), unclear: !!i.unclear };
       const t = slot(k.id); t.gaps++; t.gapSources.push(g);
@@ -404,9 +415,10 @@ export function assess(items = [], c = {}) {
     const overText = t?.over ? `Across your products you take ${t.gaps ? 'at least ' : ''}${fmt(t.amount, t.unit)} a day${t.sources.length > 1 ? ` (${t.sources.join(' + ')})` : ''}. The upper level is ${fmt(t.max, t.unit)} a day (${t.who}).` : '';
     if (t?.over) src.push(...(k.ul.src || []));
     if (t?.aboveLow) { notes.push(`Your total of ${fmt(t.amount, t.unit)} a day is above ${t.aboveLow.who} (${fmt(t.aboveLow.max, t.unit)}), and within ${t.who} (${fmt(t.max, t.unit)}).`); src.push(...(t.aboveLow.src || [])); }
-    const unclear = !!(k.unit && i.unclear);
+    const unclear = !!(k.unit && i.unclear), re = reread.find(x => x.product === p.product && x.name === i.name);
+    if (re) notes.push(`Read again from your label: "${re.raw}" is ${re.read}, not the ${re.saved} saved earlier. Your saved entry is unchanged; remove and add the product again to save the new reading.`);
     if (unclear) notes.push(`The amount "${i.raw || i.name}" can't be read for sure: ${i.unclear}. Type it again as it reads on the label, with its unit (mg, µg or IU).`);
-    else if (k.unit && k.ul && toUnit(k, i.amount, i.unit) == null) notes.push(i.amount ? `The app could not convert "${i.amount} ${i.unit || ''}" for ${k.name}, so this amount is not in your total. Type it in ${k.unit} from the label.` : `No amount was given, so the app could not check ${k.name} against the upper level.`);
+    else if (!re && k.unit && k.ul && toUnit(k, i.amount, i.unit) == null) notes.push(i.amount ? `The app could not convert "${i.amount} ${i.unit || ''}" for ${k.name}, so this amount is not in your total. Type it in ${k.unit} from the label.` : `No amount was given, so the app could not check ${k.name} against the upper level.`);
     // Another product's amount for the same nutrient is missing or unclear: this total is not complete (17 Dec 2026).
     const others = (sum[k.id]?.gapSources || []).filter(g => !(g.product === p.product && g.name === i.name));
     if (relevant(k) && others.length) notes.push(`Your total for ${k.name} is not complete: the amount in ${[...new Set(others.map(g => g.product))].join(', ')} ${others.some(g => g.unclear) ? 'needs correcting' : 'is not known'}, so the app can't say for sure where you are against the upper level.`);
@@ -451,7 +463,7 @@ export function assess(items = [], c = {}) {
   if (!all && c.confirmedNone !== true && ![...flags].some(f => FLAG_WORDS[f])) notes.push("You haven't told the app whether any health condition or regular medicine applies to you. Until you do, read the \"If you have…\" lines under each item.");
   const inc = minor ? [] : incomplete;
   if (inc.length) notes.unshift(`This check is not complete: ${inc.map(g => `${g.name} in ${g.product}${g.raw ? ` ("${g.raw}")` : ''} ${g.unclear ? 'needs correcting' : 'has no amount the app can use'}`).join('; ')}. The totals leave these out until you fix them.`);
-  return { products, totals: all && minor ? [] : totals, restricted: all, notes, incomplete: inc };
+  return { products, totals: all && minor ? [] : totals, restricted: all, notes, incomplete: inc, reread: minor ? [] : reread };
 }
 
 /** One line per verdict for a summary: { fits: n, little: n, … } over confirmed products. */
