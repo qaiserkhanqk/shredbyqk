@@ -118,8 +118,11 @@ const stopThenDone = merge(PLAN, { sessions: [set('e', THU, '07:00', { reps: 1 }
 ok('a stop and a valid completion on the same day: the completion counts once (8)', v2(stopThenDone).parts.train === 8 && v2(stopThenDone).trainDays === 1);
 
 // ---------- 9. Across midnight ----------
+// 18 Dec 2026: the two sets straddle the PHONE's midnight (v1 groups by the phone's day), so they are built in the
+// process's local time, not fixed at +04:00. The test now passes on a Mac set to Pakistan or UTC as well as Dubai.
+const atLocal = (key, hm) => new Date(`${key}T${hm}:00`).getTime();
 const late = { ...stamp('z', MON, '23:50') };
-const midnight = merge(PLAN, { sessions: [{ ...late, at: at(MON, '23:50'), ex: 'squat', reps: 5, kg: 60, setId: 'z1' }, { ...late, at: at(TUE, '00:10'), ex: 'squat', reps: 5, kg: 60, setId: 'z2' }],
+const midnight = merge(PLAN, { sessions: [{ ...late, at: atLocal(MON, '23:50'), ex: 'squat', reps: 5, kg: 60, setId: 'z1' }, { ...late, at: atLocal(TUE, '00:10'), ex: 'squat', reps: 5, kg: 60, setId: 'z2' }],
   opportunities: [{ ...outcome('z', MON), at: at(TUE, '00:20') }] });
 ok('cross-midnight: v1 counts two days (15), v2 one day on the day it started (8)', v1(midnight).parts.train === 15 && v2(midnight).parts.train === 8 && v2(midnight).trainDays === 1, [v1(midnight).parts.train, v2(midnight).parts.train]);
 
