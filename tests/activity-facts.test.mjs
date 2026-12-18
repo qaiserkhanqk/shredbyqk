@@ -141,7 +141,8 @@ const EXPECTED = {
   },
   "a session edit (finished, then corrected to stopped early)": {
     "wins": [
-      "training: You logged 2 sets today (You ended the session early. What you did still counts.)"
+      // 18 Dec 2026: owner's brief §2A wording for an ordinary stop: the work is saved, with one safe next step.
+      "training: You logged 2 sets today (Your work is saved. You can pick it up again from Training today.)"
     ],
     "story": [
       "You logged strength sets on 1 of 7 planned strength days."

@@ -179,7 +179,7 @@ function outcomeIndex(S, now) {
 }
 /**
  * Every session from `from` to `to` (YYYY-MM-DD, inclusive), by intended date: { [key]: [session] }. A session:
- * { id, kind, day, start, end, sets, setIds, devices, sources, evidence, outcome, rev, deleted, replaces, approved,
+ * { id, kind, day, start, end, sets, exercises (distinct), setIds, devices, sources, evidence, outcome, rev, deleted, replaces, approved,
  *   adjusted, legacy, km, scheduled }. Duplicates (a silent watch reconnect, a second device, a re-import) count once.
  */
 export function sessionIndex(S = {}, from, to, { now = Date.now(), tz } = {}) {
@@ -196,12 +196,12 @@ export function sessionIndex(S = {}, from, to, { now = Date.now(), tz } = {}) {
     const fallback = keyOf(ok(s.workoutStart, now) ? s.workoutStart : s.at, s.workoutZone || tz);
     const gk = wid ? 'w:' + wid : `legacy:${keyOf(s.at, tz)}:${kind}`;
     let g = groups.get(gk);
-    if (!g) groups.set(gk, g = { id: wid || gk, wid, kind, day: null, fallback, start: Infinity, end: 0, seen: new Set(), sets: 0, devices: new Set(), opp: null, km: 0, legacy: !wid, guided: false });
+    if (!g) groups.set(gk, g = { id: wid || gk, wid, kind, day: null, fallback, start: Infinity, end: 0, seen: new Set(), sets: 0, exercises: new Set(), devices: new Set(), opp: null, km: 0, legacy: !wid, guided: false });
     if (own && !idOK(s.sameWorkoutAs)) g.day = own; else if (own && !g.day) g.dayCopy = own;
     if (fallback < g.fallback) g.fallback = fallback;
     const sid = s.setId || s.importId || `${s.ex}|${s.at}|${s.reps ?? ''}|${s.kg ?? ''}|${s.secs ?? ''}|${s.km ?? ''}`;
     if (g.seen.has(sid)) continue; // the same set seen again (duplicate import, the watch copy of a phone set)
-    g.seen.add(sid); g.sets++;
+    g.seen.add(sid); g.sets++; if (typeof s.ex === 'string' && s.ex) g.exercises.add(s.ex);
     g.start = Math.min(g.start, ok(s.workoutStart, now) ? s.workoutStart : s.at); g.end = Math.max(g.end, s.at);
     g.devices.add(idOK(s.sameWorkoutAs) ? (s.device || 'watch') : (s.device || 'phone'));
     if (idOK(s.opportunityId)) g.opp ||= s.opportunityId;
@@ -219,7 +219,7 @@ export function sessionIndex(S = {}, from, to, { now = Date.now(), tz } = {}) {
     if (!outcome && g.guided) outcome = 'completed';
     if (!outcome) outcome = 'started'; // sets logged, no finish recorded: never guessed as complete
     if (outcome === 'completed' && (rec?.adjusted || (g.kind === 'strength' && confirmedChange(S, day)))) outcome = 'completed-adjusted';
-    add(day, { id: g.id, kind: g.kind, day, start: g.start, end: g.end, sets: g.sets, devices: [...g.devices].sort(), sources: ['sets'],
+    add(day, { id: g.id, kind: g.kind, day, start: g.start, end: g.end, sets: g.sets, exercises: g.exercises.size, devices: [...g.devices].sort(), sources: ['sets'],
       evidence: 'recorded', outcome, rev: rec?.rev || 0, replaces: rec?.replaces || null, approved: !!rec?.approved, legacy: g.legacy,
       km: g.km ? Math.round(g.km * 10) / 10 : null, open: outcome === 'started' && day === today });
   }
@@ -296,7 +296,7 @@ export function dayEvidence(S = {}, key, { now = Date.now(), tz } = {}) {
     rehab: !!rehabDone, selfReport: !trained && (told.length > 0 || !!rehabDone), sets: sets.length,
     source: trained ? 'logged' : told.length ? 'self' : rehabDone ? 'rehab' : null,
     // Descriptive facts (owner's brief §2). met/rehab above stay as the scoring rules read them.
-    sessions, scheduled: planned, scheduleKnown: sched.known, hold,
+    sessions, scheduled: planned, scheduleKnown: sched.known, hold, isToday: key === keyOf(now, tz),
     planDone: sessions.filter(x => countsForPlan(x) && isDone(x.outcome)).length,
     rehabSession: rehabOn(S, key, { now, tz }), setCount: sessions.reduce((a, x) => a + x.sets, 0) };
 

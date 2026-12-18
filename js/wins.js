@@ -24,7 +24,7 @@ const LIGHTER = { intensity: ['rest', 'lighter'], volume: ['less'] };
 export function dayWins(S = {}, { now = Date.now(), key, uid = 'local', tz, exName = x => x } = {}) {
   key ||= keyOf(now, tz);
   const ev = dayEvidence(S, key, { now, tz }), out = [];
-  const add = (cat, title, why, extra = {}) => out.push({ id: `${uid}:${key}:${cat}`, day: key, cat, title, why, provenance: extra.provenance || [], selfReport: !!extra.selfReport, v: WINS_VERSION });
+  const add = (cat, title, why, extra = {}) => out.push({ id: `${uid}:${key}:${cat}`, day: key, cat, title, why, provenance: extra.provenance || [], selfReport: !!extra.selfReport, ...(extra.option ? { option: extra.option } : {}), v: WINS_VERSION });
 
   // 17 Dec 2026 (owner's brief §2): every line below comes from the session facts in js/evidence.js. A logged set is
   // acknowledged without saying the day is finished; "completed your planned session" needs a finished strength
@@ -33,7 +33,7 @@ export function dayWins(S = {}, { now = Date.now(), key, uid = 'local', tz, exNa
   const T = ev.training;
   if (T.rehabSession === 'completed') add('rehab', 'You did today\'s rehab exercises', 'Your rehab check-in for today is logged. Extra repetitions don\'t add anything.', { provenance: ['rehab check-in'], selfReport: true });
   const t = trainingWin(T);
-  if (t) add('training', t.title, t.why, { provenance: t.provenance, selfReport: t.selfReport });
+  if (t) add('training', t.title, t.why, { provenance: t.provenance, selfReport: t.selfReport, option: t.option });
   // A better set than a comparable earlier one (same exercise; heavier, or more reps at the same weight). One a day.
   const todays = (S.sessions || []).filter(s => validSet(s, now) && keyOf(s.at, tz) === key).sort((a, b) => a.at - b.at);
   for (const s of todays) {
@@ -65,6 +65,9 @@ export function dayWins(S = {}, { now = Date.now(), key, uid = 'local', tz, exNa
 }
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+/** "three exercises", "12 exercises" (n >= 2). */
+const count = (n, w) => `${WORDS[n] || n} ${w}s`;
 /**
  * The training line for one day, from the day's sessions (js/evidence.js sessionIndex). Most specific first:
  * a finished planned session, a finished replacement, a finished session, a run, other finished activity, sets
@@ -91,10 +94,19 @@ export function trainingWin(T) {
   const n = xs.reduce((a, x) => a + x.sets, 0);
   if (n) {
     const legacy = xs.every(x => x.legacy);
-    const stop = xs.find(x => ['stopped', 'interrupted', 'safety-stop', 'partial'].includes(x.outcome));
-    const why = stop?.outcome === 'safety-stop' ? 'You stopped when something felt wrong. That was the right call.'
-      : stop?.outcome === 'stopped' ? 'You ended the session early. What you did still counts.'
-      : stop ? 'Part of the session is logged.' : legacy ? `${plural(n, 'set')} logged.` : 'Every set counts. This session isn\'t marked as finished.';
+    const safety = xs.find(x => x.outcome === 'safety-stop');
+    const stop = safety || xs.find(x => ['stopped', 'interrupted', 'partial'].includes(x.outcome));
+    // 18 Dec 2026 (owner's brief §2A): an ordinary stop or interruption saves the work and offers ONE next step when it
+    // is safe (resume today, else reschedule). A safety stop or a day on hold never gets a resume or catch-up prompt.
+    if (stop && !safety) {
+      const ex = xs.filter(x => x.outcome === stop.outcome).reduce((a, x) => a + (x.exercises || 0), 0);
+      const option = T.hold ? null : T.isToday ? { kind: 'resume', label: 'Pick it up again from Training' } : { kind: 'reschedule', label: 'Do the rest on another day' };
+      return { title: ex > 1 ? `You logged ${count(ex, 'exercise')} today` : `You logged ${n === 1 ? 'a set' : `${n} sets`} today`,
+        why: `Your work is saved.${option ? option.kind === 'resume' ? ' You can pick it up again from Training today.' : ' You can do the rest on another day.' : ''}`,
+        provenance: ['logged set'], selfReport: false, ...(option ? { option } : {}) };
+    }
+    const why = safety ? 'You stopped when something felt wrong. That was the right call.'
+      : legacy ? `${plural(n, 'set')} logged.` : 'Every set counts. This session isn\'t marked as finished.';
     return { title: legacy ? 'Activity logged' : `You logged ${n === 1 ? 'a set' : `${n} sets`} today`, why, provenance: ['logged set'], selfReport: false };
   }
   if ((T?.sessions || []).some(x => x.kind === 'self-report')) return { title: 'You trained today', why: 'You told the app you trained today.', provenance: ['self'], selfReport: true };

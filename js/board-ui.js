@@ -74,6 +74,7 @@ export async function renderBoard() {
   $('#bHide').checked = priv.anonymous; $('#bJoin').checked = priv.joined; $('#bHideRank').checked = priv.hideRank;
   $('#bMine').innerHTML = `<div class="fa-big"><span class="num">${me.score}</span><span><b>points this week</b><br><span class="muted small">out of 100 · week of ${esc(weekLabel())} · resets Monday</span></span></div>
     <div class="b-parts">${Object.entries(me.parts).map(([k, v]) => `<div><span>${LABEL[k]}</span><div class="bar"><i style="width:${Math.round(v / MAX[k] * 100)}%"></i></div><b>${v}/${MAX[k]}</b></div>`).join('')}</div>
+    ${me.rule === 'v2' ? `<p class="muted small" style="margin:0">Training: ${esc(me.trainNote)}. Finished sessions count; work you saved is still in your log.</p>` : ''}
     ${me.tips.length ? `<div class="stack" style="gap:4px"><span class="eyebrow">Earn more this week</span>${me.tips.map(t => `<div class="fa-lever"><span>${esc(t.text)}</span><b>+${t.pts}</b></div>`).join('')}</div>` : ''}`;
   $('#bPeriod').textContent = r0 === 'week' ? `This week · from ${weekLabel()}` : `${monthLabel(period)} · average points a week`;
   const list = $('#bList');
