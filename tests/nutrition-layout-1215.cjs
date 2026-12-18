@@ -78,6 +78,9 @@ const S = p => p.evaluate(() => window.__shred.S.food.supp);
     row = await p.innerText('#suppToday [data-suppitem=s3]'); st = await S(p);
     check('Skip: shows Skipped with Undo, not taken', /Skipped/.test(row) && !(st.ticks['2026-12-15'] || []).includes('s3') && st.marks['2026-12-15'].s3.s === 'skip', row);
     check('not yet marked is not shown as skipped', !/Skipped/.test(await p.innerText('#suppToday [data-suppitem=s4]')));
+    // 19 Dec 2026: the UX audit's double-tap guard (ux-food) ignores a second tap on the same supplement within 700 ms, so a Skip
+    // can no longer be undone by the same accidental double tap. A deliberate Undo comes later: wait past the guard.
+    await p.waitForTimeout(750);
     await p.click('#suppToday [data-suppmark="s3|undo"]'); await p.waitForTimeout(150);
     st = await S(p); check('Undo: back to not marked, the record removed', !st.marks?.['2026-12-15']?.s3 && !!(await p.$('#suppToday [data-suppmark="s3|taken"]')));
     // The guide's own list stays in step (same store).
