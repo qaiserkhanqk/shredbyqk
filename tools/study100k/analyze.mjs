@@ -13,8 +13,10 @@ const BOOT = 1000, BOOT_SEED = 20261218;
 
 /** Read a run directory into compact per-person rows (sorted by id). */
 export function loadRun(dir) {
-  const ns = JSON.parse(fs.readFileSync(path.join(dir, 'namespace.json'), 'utf8'));
-  const prog = JSON.parse(fs.readFileSync(path.join(dir, 'progress.json'), 'utf8'));
+  // Evaluator v1 run folders (the 17 Dec study) have config.json instead of namespace.json; read them as v1.
+  const nsFile = path.join(dir, 'namespace.json');
+  const ns = fs.existsSync(nsFile) ? JSON.parse(fs.readFileSync(nsFile, 'utf8')) : (c => ({ ns: 'v1-' + c.js, source: { name: c.arm, js: c.js }, evaluator: 'v1:sim.mjs', manifest: c.manifest, flags: c.feature || {}, arm: c.arm, set: c.set, bseed: null, days: c.days, subset: 'all' }))(JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')));
+  const prog = JSON.parse(fs.readFileSync(path.join(dir, 'progress.json'), 'utf8')); prog.planned ??= prog.people;
   const rows = [];
   for (const f of fs.readdirSync(dir).filter(f => /^shard-\d+\.ndjson\.gz$/.test(f)).sort()) {
     const body = zlib.gunzipSync(fs.readFileSync(path.join(dir, f))).toString('utf8');
@@ -166,7 +168,7 @@ export async function analyze({ out, runs, pairs = null, name = 'report', legacy
     const t = paired(a, b, o, h, panel === 'all' ? () => true : p => p.panel === panel);
     const fmt = x => (x == null ? null : Math.round(x * 10000) / 100);
     un.push([label(a), label(b), panel, o, h, t.n, t.a, t.b, t.both, t.gained, t.lost, t.neither, fmt(t.diff), fmt(t.lo), fmt(t.hi), t.resamples]);
-    pairTables.push({ a: label(a), b: label(b), panel, ...t });
+    pairTables.push({ ...t, runA: label(a), runB: label(b), panel });
   }
   fs.writeFileSync(path.join(dir, 'uncertainty.csv'), csv(un));
   // ---- features.csv: one-at-a-time arms vs the same build's arm with nothing switched off ----
@@ -225,9 +227,12 @@ function writeDashboard(dir, R, pairTables, label) {
   const data = { generated: new Date().toISOString(), runs: R.map(r => ({ run: label(r), build: r.ns.source.name, js: r.ns.source.js, set: r.ns.set, seed: r.ns.bseed, days: r.ns.days, ev: r.ns.evaluator, flags: r.ns.flags, people: r.rows.length, planned: r.prog.planned })), agg, goals, pairs: pairTables, statuses: STATUSES };
   fs.writeFileSync(path.join(dir, 'dashboard-data.js'), 'window.STUDY=' + JSON.stringify(data) + ';\n');
   // Exact ID lookup: one compact line per person per run, split in 10 files by the last digit (loaded on demand).
-  const parts = Array.from({ length: 10 }, () => ({}));
-  for (const r of R) for (const p of r.rows) { const b = parts[+p.id.slice(-1)]; (b[p.id] ||= { family: p.family, panel: p.panel, country: p.country, runs: {} }).runs[label(r)] = { s: CHECKS.filter(h => p.st[h]).map(h => `${h}:${p.st[h]}`).join(' '), goal: p.goal?.outcome ?? null, exit: p.exit ? `${p.exit.explicit ? 'explicit' : 'silent'} day ${p.exit.day}${p.exit.declared ? ' (' + p.exit.declared + ')' : ''}` : null, returns: p.life?.returnEvents ?? null, first24: p.first24 }; }
-  parts.forEach((b, i) => fs.writeFileSync(path.join(dir, `lookup-${i}.js`), `window.LOOKUP=window.LOOKUP||{};window.LOOKUP[${i}]=` + JSON.stringify(b) + ';\n'));
+  // Compact: [family, panel, country, per run [status letters (one per checkpoint, '-' = none), goal, exit, returns]].
+  const parts = Array.from({ length: 10 }, () => ({})), SL = 'abcdefghijklmnop';
+  R.forEach((r, ri) => { for (const p of r.rows) { const b = parts[+p.id.slice(-1)]; const e = (b[p.id] ||= [p.family, p.panel, p.country, []]);
+    e[3][ri] = [CHECKS.map(h => { const k = STATUSES.indexOf(p.st[h]); return p.st[h] == null ? '-' : k < 0 ? '?' : SL[k]; }).join(''), p.goal?.outcome ?? (p.funnel?.started ? 'no goal set' : 'not started'), p.exit ? `${p.exit.explicit ? 'explicit' : 'silent'} d${p.exit.day}${p.exit.declared ? ' ' + p.exit.declared : ''}` : null, p.life?.returnEvents ?? null]; } });
+  const meta = { runs: R.map(label), checks: CHECKS, statuses: STATUSES };
+  parts.forEach((b, i) => fs.writeFileSync(path.join(dir, `lookup-${i}.js`), `window.LOOKUP=window.LOOKUP||{};window.LOOKUP.meta=${JSON.stringify(meta)};window.LOOKUP[${i}]=` + JSON.stringify(b) + ';\n'));
   fs.writeFileSync(path.join(dir, 'dashboard.html'), DASHBOARD_HTML);
 }
 
@@ -272,9 +277,10 @@ $('den').textContent='Denominator: '+n.toLocaleString()+' synthetic people in th
 $('t-status').innerHTML='<tr><th>Status</th><th>People</th></tr>'+uniq([...D.statuses,...Object.keys(st)]).map(s=>'<tr><td>'+esc(s)+'</td><td class="n">'+(n?fmt(st[s]||0,n):'unknown')+'</td></tr>').join('');
 const g=D.goals.filter(pick),gn=g.reduce((s,a)=>s+a.n,0),go={};g.forEach(a=>{for(const[k,v]of Object.entries(a.o))go[k]=(go[k]||0)+v});
 $('t-goal').innerHTML='<tr><th>Outcome</th><th>People</th></tr>'+Object.keys(go).sort().map(k=>'<tr><td>'+esc(k)+'</td><td class="n">'+fmt(go[k],gn)+'</td></tr>').join('');
-const ps=D.pairs.filter(p=>(p.a===$('f-run').value||p.b===$('f-run').value)&&($('f-panel').value==='*'?p.panel==='all':p.panel===$('f-panel').value));
-$('t-pairs').innerHTML='<tr><th>First arm</th><th>Second arm</th><th>Outcome</th><th>Both</th><th>Gained only</th><th>Lost only</th><th>Neither</th><th>Difference (95% CI)</th></tr>'+ps.map(p=>'<tr><td>'+esc(p.a)+'</td><td>'+esc(p.b)+'</td><td>'+esc(p.outcome)+' (day '+p.horizon+')</td><td class="n">'+p.both.toLocaleString()+'</td><td class="n">'+p.gained.toLocaleString()+'</td><td class="n">'+p.lost.toLocaleString()+'</td><td class="n">'+p.neither.toLocaleString()+'</td><td class="n">'+(p.diff==null?'unknown':((p.diff*100).toFixed(2)+' pts ('+(p.lo*100).toFixed(2)+' to '+(p.hi*100).toFixed(2)+'), n='+p.n.toLocaleString()))+'</td></tr>').join('');}
-function look(){const id=$('f-id').value.trim().toUpperCase();if(!/^QK\\d{6}$/.test(id)){$('t-id').innerHTML='';return;}const b=+id.slice(-1);const show=()=>{const p=(window.LOOKUP[b]||{})[id];$('t-id').innerHTML=p?('<tr><th colspan=2>'+esc(id)+' — '+esc(p.family)+', '+esc(p.panel)+', '+esc(p.country??'unknown')+'</th></tr>'+Object.entries(p.runs).map(([r,x])=>'<tr><td>'+esc(r)+'</td><td>status '+esc(x.s||'unknown')+'<br>goal '+esc(x.goal??'unknown')+' · exit '+esc(x.exit??'none recorded')+' · return events '+esc(x.returns??'unknown')+'</td></tr>').join('')):'<tr><td>Not in these runs.</td></tr>'};
+const ps=D.pairs.filter(p=>(p.runA===$('f-run').value||p.runB===$('f-run').value)&&($('f-panel').value==='*'?p.panel==='all':p.panel===$('f-panel').value));
+$('t-pairs').innerHTML='<tr><th>First arm</th><th>Second arm</th><th>Outcome</th><th>Both</th><th>Gained only</th><th>Lost only</th><th>Neither</th><th>Difference (95% CI)</th></tr>'+ps.map(p=>'<tr><td>'+esc(p.runA)+'</td><td>'+esc(p.runB)+'</td><td>'+esc(p.outcome)+' (day '+p.horizon+')</td><td class="n">'+p.both.toLocaleString()+'</td><td class="n">'+p.gained.toLocaleString()+'</td><td class="n">'+p.lost.toLocaleString()+'</td><td class="n">'+p.neither.toLocaleString()+'</td><td class="n">'+(p.diff==null?'unknown':((p.diff*100).toFixed(2)+' pts ('+(p.lo*100).toFixed(2)+' to '+(p.hi*100).toFixed(2)+'), n='+p.n.toLocaleString()))+'</td></tr>').join('');}
+function look(){const id=$('f-id').value.trim().toUpperCase();if(!/^QK\\d{6}$/.test(id)){$('t-id').innerHTML='';return;}const b=+id.slice(-1);const show=()=>{const L=window.LOOKUP,M=L.meta,p=(L[b]||{})[id];const st=s=>[...s].map((c,i)=>c==='-'?'':'day '+M.checks[i]+': '+(c==='?'?'unknown':M.statuses['abcdefghijklmnop'.indexOf(c)])).filter(Boolean).join('; ');
+$('t-id').innerHTML=p?('<tr><th colspan=2>'+esc(id)+' — '+esc(p[0])+', '+esc(p[1])+', '+esc(p[2]??'unknown')+'</th></tr>'+p[3].map((x,ri)=>x?'<tr><td>'+esc(M.runs[ri])+'</td><td>'+esc(st(x[0])||'unknown')+'<br>goal '+esc(x[1]??'unknown')+' · exit '+esc(x[2]??'none recorded')+' · return events '+esc(x[3]??'unknown')+'</td></tr>':'').join('')):'<tr><td>Not in these runs.</td></tr>'};
 if(window.LOOKUP&&window.LOOKUP[b])return show();const s=document.createElement('script');s.src='lookup-'+b+'.js';s.onload=show;document.head.appendChild(s);}
 ['f-run'].forEach(i=>$(i).addEventListener('change',()=>{hs();draw()}));['f-h','f-set','f-fam','f-panel','f-c'].forEach(i=>$(i).addEventListener('change',draw));$('f-id').addEventListener('input',look);hs();draw();
 </script></body></html>

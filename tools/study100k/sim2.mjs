@@ -25,6 +25,12 @@ const ROUTE = { everyday: 'physical', strength: 'physical', running: 'hybrid', p
 const REQUIRED = { physical: ['plan', 'goal', 'lose'], sport: ['plan', 'sport', 'cricket'], hybrid: ['plan', 'activeDays', 4], rehab: ['plan', 'injuryArea', 'knee'], wellbeing: ['plan', 'priority', 'sleep'] };
 const planDaysFor = r => (['wellbeing', 'skin-hair', 'longevity', 'cycle'].includes(r.goal) ? [1, 4] : r.minutes <= 10 ? [1, 3, 5] : r.minutes >= 45 && r.experience === 'advanced' ? [1, 2, 4, 5] : [1, 3, 5]);
 
+// §9A.5 goal definitions: a behaviour goal is only judged when the journey model simulates that behaviour. Evaluator v1
+// counted logged SETS (and calm entries) in the last 7 days for every behaviour goal, so a three-set session counted as
+// three "planned sessions" and meal, routine, cycle and health-action goals were judged from training sets. v2 counts
+// days with a finished action (one per day) and labels the goals it does not simulate as "not-simulated".
+export const SIMULATED_BEHAVIOUR = new Set(['planned sessions a week', 'quiet breaks a week']);
+
 export function behaviourSeed(bseed, row) { return h32(bseed >>> 0, row.seed >>> 0, 0xB5); }
 
 /**
@@ -185,7 +191,7 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
       // ---- Goal truth ----
       if (achievedDay == null && day <= g.deadline + 60) {
         if (g.kind === 'outcome' && progress >= needSessions) achievedDay = day;
-        if (g.kind === 'behaviour' && dow === 0) {
+        if (g.kind === 'behaviour' && SIMULATED_BEHAVIOUR.has(g.what) && dow === 0) {
           // Behaviour goals count the person's real finished actions this week (truth), not the app's records.
           const wk = out.acts.filter(a => a > day - 7).length; behaviourStreak = wk >= g.target ? behaviourStreak + 1 : 0; if (behaviourStreak >= 4) achievedDay = day;
         }
@@ -215,7 +221,7 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
     // goal definition), not an app failure. Recorded as the goal barrier; the outcome itself is never forced.
     const barrier = g.kind === 'behaviour' && g.target > (S.plan.days.length || 0) ? 'unsuitable-initial-target' : null;
     out.goal = { kind: g.kind, what: g.what, achievedDay, recognisedDay, deadline: g.deadline, target: g.target ?? null, opportunities: S.plan.days.length, barrier,
-      outcome: achievedDay != null && achievedDay <= g.deadline ? 'achieved' : achievedDay != null ? 'achieved-late' : days < g.deadline ? 'not-yet-due' : progress < g.minEvidence ? 'insufficient-evidence' : out.exit && out.exit.day < g.deadline ? 'withdrawn' : 'missed-deadline' };
+      outcome: g.kind === 'behaviour' && !SIMULATED_BEHAVIOUR.has(g.what) ? 'not-simulated' : achievedDay != null && achievedDay <= g.deadline ? 'achieved' : achievedDay != null ? 'achieved-late' : days < g.deadline ? 'not-yet-due' : progress < g.minEvidence ? 'insufficient-evidence' : out.exit && out.exit.day < g.deadline ? 'withdrawn' : 'missed-deadline' };
     out.correctWins = correctWins; out.falseWins = falseWins; out.missedWins = missedWins; out.subscribed = subscribed;
     out.firstActionHours = firstActionAt == null ? null : (firstActionAt - entryAt) / 3600e3;
     // The app's own count over the last 60 days (records older than 60 days are pruned for bounded memory; a count over

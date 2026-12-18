@@ -73,7 +73,31 @@ Memory is bounded: the parent holds the manifest once; each worker holds one sha
 
 ## Rehearsal (18 Dec 2026, this Mac shared with other jobs; load average about 20 on 8 cores)
 
-REHEARSAL_TABLE
+Measured with `/usr/bin/time -l`; 4 worker threads; shards of 250 for the 1,000-person rehearsal, 1,000 for full runs.
+
+| Run | People | Wall time | CPU (user) | Peak memory (whole process) | Disk (compressed shards) |
+|---|---:|---:|---:|---:|---:|
+| 0d95acb, evaluator v2, central, 365 days, stratified | 1,000 | 62 s | 23 s | 369 MB | 160 KB |
+| same again under another name (control) | 1,000 | 54 s | 21 s | 368 MB | 160 KB |
+| 911d01fe, evaluator v2, stratified | 1,000 | 36 s | 36 s | 506 MB | 168 KB |
+| 911d01fe, evaluator v1 (frozen), stratified | 1,000 | 11 s | 22 s | 549 MB | 72 KB |
+| 0d95acb, evaluator v2, full | 100,000 | 751 s | 847 s | 1.5 GB | 14 MB |
+| 911d01fe, evaluator v2, full | 100,000 | CAND_TIME | CAND_CPU | CAND_RSS | CAND_DISK |
+
+Checks done in the rehearsal:
+- Control: the baseline run twice under two names gives the same shard checksum (`7d20ee0f96d568dc`) and every paired
+  table shows 0 gained, 0 lost, a 0.00 difference and a 0.00 to 0.00 interval.
+- Resume: a run stopped after one shard and restarted with the same command finished with the same checksum as an
+  uninterrupted run (`57174cacd03d2500`).
+- Reproducibility of the old evaluator: evaluator v1 re-run today on 1,000 IDs of 911d01fe matches the published
+  17 Dec shards byte for byte for 980 people; the other 20 differ only in the weight-goal recognition fixture, which was
+  corrected after that run (commit c96a0c85).
+- Day-by-day reference: with and without pruning old records the output is identical (also a unit test), and the fast
+  Dubai day key equals the `Intl` one on 2,000 timestamps.
+
+Expected time for the main pair (`--pair`, 19 runs; about 7 at baseline speed and 12 at candidate speed, two of them
+three-year runs): roughly 9,000 to 12,000 CPU-seconds per 100,000 people-years at candidate speed, so about 5 hours
+with 4 free cores and 8 to 12 hours on this Mac at today's load. About 450 MB of shards plus about 60 MB of reports.
 
 ## Behaviour assumptions (model.mjs)
 

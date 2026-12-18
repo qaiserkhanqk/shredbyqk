@@ -124,7 +124,7 @@ await ok('§9A.2 weekly training points come from the real weekScore, paired wit
   }
 });
 await ok('§9A.2 the v2 rule is detected only where the build exposes SCORING; older builds report v1 only', () => {
-  for (const [b, A] of Object.entries(apps)) { const c = E.capabilities(A); assert.deepEqual(c.rules, A.LB.SCORING ? ['v1', 'v2'] : ['v1'], b); assert.equal(E.scoreWeek(A, blank(), A.LB.weekStart(T0), T0, 'v2'), A.LB.SCORING ? E.scoreWeek(A, blank(), A.LB.weekStart(T0), T0, 'v2') : null); }
+  for (const [b, A] of Object.entries(apps)) { const c = E.capabilities(A); assert.deepEqual(c.rules, A.LB.SCORING ? ['v1', 'v2'] : ['v1'], b); const v2 = E.scoreWeek(A, blank(), A.LB.weekStart(T0), T0, 'v2'); if (A.LB.SCORING) assert.ok(v2 && Number.isFinite(v2.score), b); else assert.equal(v2, null, b); }
 });
 
 /* ---------- 3. affected populations kept apart ---------- */
