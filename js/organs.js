@@ -1,26 +1,28 @@
 // Private organ views (Connected coaching brief, Longevity / Brain / Gut sections, 17 Dec 2026).
-// SWITCHED OFF (ORGAN_FLAGS.organViews = false). No organ meshes are bundled yet, so nothing can be drawn: every view
-// reports "not available" and the app shows nothing. What is here is the part that does not need meshes: which
+// SWITCHED OFF (ORGAN_FLAGS.organViews = false): every view reports "not shown" and the app shows nothing. Organ meshes
+// are bundled since 17 Dec 2026 (models/skeleton/organs-*.glb, js/organs3d.js) for the anatomy viewer's organ layer,
+// drawn only with the switch on, which needs clinical review first. The rest of this file is the part that does not need meshes: which
 // reviewed blood results relate to which organ, shown as the person's actual results (value, unit, date, source),
 // kept apart from the anatomy. No inferred plaque, blockage, organ age, region growth or heat map, ever.
 export const ORGAN_FLAGS = Object.freeze({ organViews: false });
 
 /**
- * Organ assets. available stays false until a mesh is bundled with its licence checked (see the report's download
- * list for QK's OK). BodyParts3D 4.0 (CC BY 4.0, the same source as the bones) includes these organs in its
- * part-of set; the bundled build kept only bones and muscles.
+ * Organ assets. available is true only when a mesh is bundled with its licence checked. 17 Dec 2026: the BodyParts3D
+ * 4.0 part-of set (CC BY 4.0, the same source as the bones) is bundled for the organs below (models/skeleton/organs-*.glb,
+ * tools/build-organs.mjs). The thyroid gland is not in BodyParts3D 4.0 (neither set); the heart is built on its own
+ * branch (models/heart/) and stays unavailable here until that is merged.
  */
 export const ORGAN_ASSETS = Object.freeze({
-  heart: { name: 'Heart', available: false, candidate: 'BodyParts3D 4.0 partof set' },
-  arteries: { name: 'Main arteries', available: false, candidate: 'BodyParts3D 4.0 partof set' },
-  kidneys: { name: 'Kidneys', available: false, candidate: 'BodyParts3D 4.0 partof set' },
-  liver: { name: 'Liver', available: false, candidate: 'BodyParts3D 4.0 partof set' },
-  pancreas: { name: 'Pancreas', available: false, candidate: 'BodyParts3D 4.0 partof set' },
-  stomach: { name: 'Stomach', available: false, candidate: 'BodyParts3D 4.0 partof set' },
-  gallbladder: { name: 'Gallbladder', available: false, candidate: 'BodyParts3D 4.0 partof set' },
-  'small intestine': { name: 'Small intestine', available: false, candidate: 'BodyParts3D 4.0 partof set' },
-  'large intestine': { name: 'Large intestine', available: false, candidate: 'BodyParts3D 4.0 partof set' },
-  thyroid: { name: 'Thyroid', available: false, candidate: 'BodyParts3D 4.0 partof set' },
+  heart: { name: 'Heart', available: false, candidate: 'built on branch claude/sources-research-f2a0df (models/heart/), not merged here' },
+  arteries: { name: 'Main arteries', available: true, candidate: 'bundled (models/skeleton/organs-*.glb, BodyParts3D 4.0 partof set)' },
+  kidneys: { name: 'Kidneys', available: true, candidate: 'bundled (models/skeleton/organs-*.glb, BodyParts3D 4.0 partof set)' },
+  liver: { name: 'Liver', available: true, candidate: 'bundled (models/skeleton/organs-*.glb, BodyParts3D 4.0 partof set)' },
+  pancreas: { name: 'Pancreas', available: true, candidate: 'bundled (models/skeleton/organs-*.glb, BodyParts3D 4.0 partof set)' },
+  stomach: { name: 'Stomach', available: true, candidate: 'bundled (models/skeleton/organs-*.glb, BodyParts3D 4.0 partof set)' },
+  gallbladder: { name: 'Gallbladder', available: true, candidate: 'bundled (models/skeleton/organs-*.glb, BodyParts3D 4.0 partof set)' },
+  'small intestine': { name: 'Small intestine', available: true, candidate: 'bundled (models/skeleton/organs-*.glb, BodyParts3D 4.0 partof set)' },
+  'large intestine': { name: 'Large intestine', available: true, candidate: 'bundled (models/skeleton/organs-*.glb, BodyParts3D 4.0 partof set)' },
+  thyroid: { name: 'Thyroid', available: false, candidate: 'not in BodyParts3D 4.0 (checked 17 Dec 2026); source still to find' },
   brain: { name: 'Brain', available: false, candidate: 'Human Reference Atlas (HuBMAP), licence to check per organ' },
   muscle: { name: 'Skeletal muscle', available: true, candidate: 'bundled (models/skeleton/muscles-*.glb)' },
 });

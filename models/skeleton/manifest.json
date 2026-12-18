@@ -763,5 +763,32 @@
    "cap": 330,
    "error": 0.35
   }
+ },
+ "organs": {
+  "source": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/ (partof_BP3D_4.0_obj_99.zip, 64,785,437 bytes, downloaded 15 Dec 2026, kept 17 Dec 2026 with SHA256SUMS)",
+  "high": {
+   "file": "models/skeleton/organs-high.glb",
+   "meshes": 10,
+   "triangles": 41988,
+   "bytes": 1024224,
+   "budget": 42000,
+   "error": 0.05
+  },
+  "medium": {
+   "file": "models/skeleton/organs-medium.glb",
+   "meshes": 10,
+   "triangles": 23982,
+   "bytes": 592292,
+   "budget": 24000,
+   "error": 0.12
+  },
+  "low": {
+   "file": "models/skeleton/organs-low.glb",
+   "meshes": 10,
+   "triangles": 12988,
+   "bytes": 328412,
+   "budget": 13000,
+   "error": 0.25
+  }
  }
 }
