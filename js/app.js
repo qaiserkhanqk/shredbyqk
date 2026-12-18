@@ -126,13 +126,16 @@ import { atlasOn } from './proto-flags.js'; // QK Atlas staging gate (18 Dec 202
 import { urgentToday } from './urgent-note.js'; // help before celebrations (M1, 18 Dec 2026)
 import { bodyReviewOn, readProtoFlags } from './proto-flags.js'; // "Review my body" gate (js/twin/, 18 Dec 2026); the module loads only when on
 import * as PROTO from './proto-flags.js'; // PROTO.atlasOn exists once the QK Atlas branch is merged; until then it is undefined
+// A lazy screen module that failed to load (offline, a blocked chunk) is not remembered: the next try fetches it again.
+// Only the import is retried; a module that loaded is initialised once, so its listeners are never added twice (UX audit 19 Dec 2026).
+function retryImport(p, clear) { return p.catch(e => { clear(); throw e; }); }
 let twinUI = null; // js/twin/twin-ui.js once loaded; null means nothing of the review exists on this page
 const twinMod = () => import('./twin/twin-ui.js').then(m => (twinUI = m));
 const twinHost = () => ({ S, persist: () => persist(), go: id => tab(id), toast: m => toast(m), lib: LIB, persona: OP.previewOn() ? OP.previewPersona()?.id || 'preview' : null,
   anatomyOn: () => moveFlag('anatomyViewer'), openAnat: ctx => openAnat(ctx), atlasOn: () => { try { return typeof PROTO.atlasOn === 'function' && PROTO.atlasOn() === true; } catch { return false; } },
   rehab: () => { const p = S.rehab?.active, c = p && COND[p.cond]; return c?.area && areaJointOf(c.area) ? { area: areaJointOf(c.area), side: p.injured === 'R' ? 'R' : 'L' } : null; } });
 let brainUI = null, brainLoaded = false;
-const brainMod = () => (brainUI ||= import('./brainui.js').then(m => { m.initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), say: (t, o) => say(t, o) }); brainLoaded = true; return m; }));
+const brainMod = () => (brainUI ||= retryImport(import('./brainui.js'), () => { brainUI = null; }).then(m => { m.initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), say: (t, o) => say(t, o) }); brainLoaded = true; return m; }));
 // A Mind tile ([data-brain], on the Mind and Sukoon screens) tapped before js/brainui.js has loaded: load it, then tap again.
 document.addEventListener('click', e => { if (brainLoaded) return; const a = e.target.closest('[data-brain]'); if (!a) return; e.stopImmediatePropagation(); e.preventDefault(); brainMod().then(() => a.click()); }, true);
 import { initLearn, renderLearn, learnedNow } from './learn-ui.js';
@@ -143,7 +146,7 @@ import { GAMES as BRAIN_GAMES, LAB as BRAIN_LAB, speedProgram } from './brain.js
 import * as LNX from './localnotify.js';
 import * as RA from './restactivity.js';
 let readerUI = null, readerLoaded = null;
-const readerMod = () => (readerUI ||= brainMod().then(() => import('./reader.js')).then(m => { m.initReader({ S, persist: () => persist(), toast: m => toast(m) }); return (readerLoaded = m); }));
+const readerMod = () => (readerUI ||= retryImport(brainMod().then(() => import('./reader.js')), () => { readerUI = null; }).then(m => { m.initReader({ S, persist: () => persist(), toast: m => toast(m) }); return (readerLoaded = m); }));
 import * as dailyName from './dailyname.js';
 import * as worship from './ramadanworship.js';
 const loadSurah = async s => (await brainMod()).loadSurah(s), quranIndex = async () => (await brainMod()).quranIndex();
@@ -167,7 +170,7 @@ import { initReport, renderReport, weeklyTick } from './report-ui.js';
 import { buildReport, lastWeekStart, mondayMoment, nextMondayMorning } from './report.js';
 let labUI = null;
 const perflabMod = () => import('./perflab-ui.js').then(m => { m.initPerfLab({ S, persist: () => persist(), toast: t => toast(t), cloud: () => cloud }); return m; });
-const labMod = () => (labUI ||= import('./lab-ui.js').then(m => { m.initLab({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), cloud: () => cloud }); return m; }));
+const labMod = () => (labUI ||= retryImport(import('./lab-ui.js'), () => { labUI = null; }).then(m => { m.initLab({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), cloud: () => cloud }); return m; }));
 import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
@@ -218,8 +221,8 @@ import { LIGHTER as CYCLE_LIGHTER, lighterToday } from './cycle/energy.js';
 // Speed (2026-12-09): the cycle screen (js/cycle/ui.js and its modules) loads the first time it is needed.
 let cycleUI = null;
 let hybridUI = null; // hybrid athlete + run recording (js/hybrid-ui.js)
-const hybridMod = () => (hybridUI ||= import('./hybrid-ui.js').then(m => { m.initHybrid({ S, persist: () => persist(), toast: t => toast(t), say: t => say(t) }); return m; }));
-const cycleMod = () => (cycleUI ||= import('./cycle/ui.js').then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onTracking: () => applyCycleFlag(), onLifeStage: x => { if (lifestage.setBreastfeeding(S.profile, 'cycle', x.breastfeeding) | (x.stage ? lifestage.setLifeStage(S.profile, 'cycle', x.stage) : false)) { persist(); try { dayBrainUI.refresh({ force: true }).catch(() => {}); } catch {} } } /* one life stage everywhere (13 Dec 2026 review, R2) */ }); return m; }));
+const hybridMod = () => (hybridUI ||= retryImport(import('./hybrid-ui.js'), () => { hybridUI = null; }).then(m => { m.initHybrid({ S, persist: () => persist(), toast: t => toast(t), say: t => say(t) }); return m; }));
+const cycleMod = () => (cycleUI ||= retryImport(import('./cycle/ui.js'), () => { cycleUI = null; }).then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onTracking: () => applyCycleFlag(), onLifeStage: x => { if (lifestage.setBreastfeeding(S.profile, 'cycle', x.breastfeeding) | (x.stage ? lifestage.setLifeStage(S.profile, 'cycle', x.stage) : false)) { persist(); try { dayBrainUI.refresh({ force: true }).catch(() => {}); } catch {} } } /* one life stage everywhere (13 Dec 2026 review, R2) */ }); return m; }));
 import { readFlags, setFlag } from './cycle/flags.js';
 import * as journey from './journey.js';
 import * as laterq from './laterq.js';
@@ -237,28 +240,28 @@ import * as HCX from './homecontext.js'; // Home's one current context, built be
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
 let longevityUI = null;
-const longevityMod = () => (longevityUI ||= import('./longevity-ui.js').then(m => { m.initLongevity({ S, persist: () => persist(), toast: m => toast(m), sync: () => syncNow(), onSaved: () => { try { bpUI.update(); dayBrainUI.refresh({force:true}).catch(()=>{}); } catch {} } }); return m; }));
+const longevityMod = () => (longevityUI ||= retryImport(import('./longevity-ui.js'), () => { longevityUI = null; }).then(m => { m.initLongevity({ S, persist: () => persist(), toast: m => toast(m), sync: () => syncNow(), onSaved: () => { try { bpUI.update(); dayBrainUI.refresh({force:true}).catch(()=>{}); } catch {} } }); return m; }));
 import * as scen from './scenarios.js';
 import * as owner from './owner.js'; // two people on one phone (master brief, journey 10)
 import * as backnav from './backnav.js'; // Back returns to the same scroll position; edge swipe = Back (QK, 2026-12-10)
 let skinUI = null;
-const skinMod = () => (skinUI ||= import('./skin-ui.js').then(m => { m.initSkin(skinOpts()); return m; }));
+const skinMod = () => (skinUI ||= retryImport(import('./skin-ui.js'), () => { skinUI = null; }).then(m => { m.initSkin(skinOpts()); return m; }));
 let skinCheckUI = null, skinCheckLoaded = null;
-const skinCheckMod = () => (skinCheckUI ||= import('./skincheck-ui.js').then(m => { m.initSkinCheck({ S, N, persist: () => persist(), toast: m => toast(m), cycleTags: keys => cycleMod().then(c => c.cycleTagsFor(keys)) }); return (skinCheckLoaded = m); }));
+const skinCheckMod = () => (skinCheckUI ||= retryImport(import('./skincheck-ui.js'), () => { skinCheckUI = null; }).then(m => { m.initSkinCheck({ S, N, persist: () => persist(), toast: m => toast(m), cycleTags: keys => cycleMod().then(c => c.cycleTagsFor(keys)) }); return (skinCheckLoaded = m); }));
 let jointsUI = null; // joints, flares and medicines on the Rehab page (js/joints-ui.js), loaded the first time Rehab opens
-const jointsMod = () => (jointsUI ||= import('./joints-ui.js').then(m => { m.initJoints({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), cloud: () => cloud, syncNow: () => syncNow() }); return m; }));
+const jointsMod = () => (jointsUI ||= retryImport(import('./joints-ui.js'), () => { jointsUI = null; }).then(m => { m.initJoints({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), cloud: () => cloud, syncNow: () => syncNow() }); return m; }));
 let hairUI = null;
 let bcUI = null, bcLoaded = null; // Brain and mood check (js/braincheck-ui.js)
-const bcMod = () => (bcUI ||= import('./braincheck-ui.js').then(m => { m.initBrainCheck({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return (bcLoaded = m); }));
+const bcMod = () => (bcUI ||= retryImport(import('./braincheck-ui.js'), () => { bcUI = null; }).then(m => { m.initBrainCheck({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return (bcLoaded = m); }));
 let seUI = null; // Mouth, eyes and ears (js/senses-ui.js)
-const seMod = () => (seUI ||= import('./senses-ui.js').then(m => { m.initSenses({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return m; }));
+const seMod = () => (seUI ||= retryImport(import('./senses-ui.js'), () => { seUI = null; }).then(m => { m.initSenses({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return m; }));
 let hrnUI = null, hrnLoaded = null; // Hearing in noise check (js/hearing-ui.js), behind proto flag hearingCheck
-const hrnMod = () => (hrnUI ||= import('./hearing-ui.js').then(m => { m.initHearing({ S, persist: () => persist(), toast: t => toast(t) }); return (hrnLoaded = m); }));
+const hrnMod = () => (hrnUI ||= retryImport(import('./hearing-ui.js'), () => { hrnUI = null; }).then(m => { m.initHearing({ S, persist: () => persist(), toast: t => toast(t) }); return (hrnLoaded = m); }));
 let gutUI = null; // Gut check and plan (js/gut-ui.js), behind GUT_FLAGS.digestionView
-const gutMod = () => (gutUI ||= import('./gut-ui.js').then(m => { m.initGut({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return m; }));
+const gutMod = () => (gutUI ||= retryImport(import('./gut-ui.js'), () => { gutUI = null; }).then(m => { m.initGut({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return m; }));
 // Scalp scanner (prototype, flag scalpScanner in js/proto-flags.js): js/scalp-ui.js, opened from the Hair page.
 let scalpUI = null, scalpLoaded = null;
-const scalpMod = () => (scalpUI ||= import('./scalp-ui.js').then(m => { m.initScalp({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id), N }); return (scalpLoaded = m); }));
+const scalpMod = () => (scalpUI ||= retryImport(import('./scalp-ui.js'), () => { scalpUI = null; }).then(m => { m.initScalp({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id), N }); return (scalpLoaded = m); }));
 // 3D skin and scalp cross-section (prototype, flag skinTissue3D in js/proto-flags.js): js/skin3d.js, mounted once per
 // page into #skTissue / #hrTissue. Nothing is loaded while the flag is off.
 const tissueMounts = {};
@@ -272,8 +275,8 @@ function mountTissue(id) {
 }
 // OA class, flare-day switch and brisk walking plan (js/programmes-ui.js, 2026-12-10).
 let progUI = null;
-const progMod = () => (progUI ||= import('./programmes-ui.js').then(m => { m.initProgrammes({ S, persist: () => persist(), toast: t => toast(t), rerender: () => renderRehab() }); return m; }));
-const hairMod = () => (hairUI ||= import('./hair-ui.js').then(m => { m.initHair({ S, persist: () => persist(), toast: m => toast(m), N, go: id => tab(id), periodStarts: () => cycleMod().then(c => c.periodStartsForHair()), place: () => { const c = S.prefs?.prayer; if (!c?.city) return null; const x = c.city === 'My location' ? null : prayer.city(c.city); return x ? { name: x.name } : { name: c.city }; } }); return m; }));
+const progMod = () => (progUI ||= retryImport(import('./programmes-ui.js'), () => { progUI = null; }).then(m => { m.initProgrammes({ S, persist: () => persist(), toast: t => toast(t), rerender: () => renderRehab() }); return m; }));
+const hairMod = () => (hairUI ||= retryImport(import('./hair-ui.js'), () => { hairUI = null; }).then(m => { m.initHair({ S, persist: () => persist(), toast: m => toast(m), N, go: id => tab(id), periodStarts: () => cycleMod().then(c => c.periodStartsForHair()), place: () => { const c = S.prefs?.prayer; if (!c?.city) return null; const x = c.city === 'My location' ? null : prayer.city(c.city); return x ? { name: x.name } : { name: c.city }; } }); return m; }));
 import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
