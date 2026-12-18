@@ -47,6 +47,21 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     check('no banned or claim words on the screen', !/you will get|risk of|likely to|cure|prevent|unlock|elevate|game-changer|accurate|validated/i.test(t));
     const sync = await p.evaluate(async () => { const BT = await import('/js/brain-today.js'); return JSON.stringify(BT.forSync(window.__shred.S, BT.decideToday(window.__shred.S, {})) || {}); });
     check('family history is not in the coach copy', !/family|diabetes|Heart attack|grandparent/i.test(sync), sync.slice(0, 200));
+    // 18 Dec 2026: F1. Sharing with the coach is a preview (exact fields, destination), then approve or decline.
+    const share = () => p.evaluate(() => document.getElementById('famShare')?.textContent || '');
+    check('no coach linked: sharing says "not available yet", with no button to send', /Not available yet: you have no coach linked/.test(await share()) && !(await p.$('[data-famshareprev]')), (await share()).slice(0, 200));
+    await p.evaluate(() => { window.__shred.S.cloud = { ...(window.__shred.S.cloud || {}), coach: 'Coach Test' }; });
+    await go('longevity'); await go('family'); await p.waitForTimeout(400);
+    check('with a coach linked: not shared yet, nothing sent', /Not shared\. Nothing about your family history has been sent/.test(await share()));
+    await p.click('[data-famshareprev]'); await p.waitForTimeout(300);
+    const pv = await p.evaluate(() => document.getElementById('famSharePreview')?.textContent || '');
+    check('the preview lists the exact names, the destination and what is not sent', /Diabetes/.test(pv) && /Heart attack or heart disease/.test(pv) && /Coach Test, your linked coach, through your Shred account/.test(pv) && /Not sent: which relative/.test(pv) && !/Father|Grandparent|before 50|Type 2/.test(pv), pv);
+    await p.click('[data-famshareno]'); await p.waitForTimeout(300);
+    check('"Don\'t share" leaves it off', /Not shared/.test(await share()) && await p.evaluate(() => !window.__shred.S.family.shareCoach));
+    await p.click('[data-famshareprev]'); await p.waitForTimeout(200); await p.click('[data-famshareok]'); await p.waitForTimeout(300);
+    check('approving says it waits for the next sync (not "sent")', /Waiting to send to Coach Test/.test(await share()) && !/Sent to/.test(await share()), await share());
+    await p.click('[data-famsharewd]'); await p.waitForTimeout(300);
+    check('"Stop sharing" turns it off', /Not shared/.test(await share()) && await p.evaluate(() => !window.__shred.S.family.shareCoach));
     await go('longevity'); await p.waitForTimeout(500);
     check('the tile now shows "2 entries noted · Private to you"', /2\s*entries noted/.test(await p.$eval('#lgBio [data-bio="family"]', e => e.textContent)) && /Private to you/.test(await p.$eval('#lgBio [data-bio="family"]', e => e.textContent)));
     await go('family'); await p.waitForTimeout(400);

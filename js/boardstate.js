@@ -1,7 +1,8 @@
 // Leaderboard state rules (brief §3, 15 Dec 2026): which period a board reply belongs to, what the phone may keep
 // and show, privacy defaults, and the gap line. Pure; tests/boardstate.test.mjs. Screen: js/board-ui.js.
 import { weekOf, legacyMonthOf, monthOf, DEFAULT_TZ } from './periods.js';
-import { consentOf, migrateConsent } from './comprules.js';
+import { consentOf, migrateConsent, consentVersion } from './comprules.js';
+export { consentVersion };
 
 /** The period a board tab shows now. The current season ranks months by the Thursday rule (server leaderboard()). */
 export function boardPeriod(range, now = Date.now(), { tz = DEFAULT_TZ, season = 'legacy' } = {}) {
@@ -24,18 +25,31 @@ export function boardPrivacy(S) {
   return { joined, anonymous: state === 'anonymous', hideRank: !!S.prefs?.hideRank, state, needsAsk: p.compConsentVia === 'ask-existing' && !before.explicit };
 }
 
-/** Keep one board reply for its period and account only. mine: the server row with me = true (or null). */
-export function saveStanding(S, range, mine, { period, uid, now = Date.now(), gap = '' } = {}) {
+/** Keep one board reply for its period, account and coach community only. mine: the server row with me = true (or null). */
+export function saveStanding(S, range, mine, { period, uid, coach = null, now = Date.now(), gap = '' } = {}) {
   S.board ||= {};
   S.board[range] = mine && Number.isFinite(+mine.rank) && +mine.rank > 0
-    ? { period, uid: uid || null, rank: +mine.rank, players: +mine.players || null, score: Number.isFinite(+mine.score) ? +mine.score : null, gap, at: now }
-    : { period, uid: uid || null, rank: null, players: null, score: null, gap: '', at: now };
+    ? { period, uid: uid || null, coach: coach || null, rank: +mine.rank, players: +mine.players || null, score: Number.isFinite(+mine.score) ? +mine.score : null, gap, at: now }
+    : { period, uid: uid || null, coach: coach || null, rank: null, players: null, score: null, gap: '', at: now };
   return S.board[range];
 }
 
-/** A saved standing is usable only for the same period and the same account. */
-export function usable(b, { period, uid } = {}) {
-  return !!b && !!b.rank && b.period === period && (!uid || !b.uid || b.uid === uid);
+/**
+ * A saved standing is usable only for the same period, the same account and (when known) the same coach community,
+ * and only while the person is on the board. 17 Dec 2026 (brief §1B): fails closed. A standing saved without an
+ * account no longer matches a signed-in account, and joined: false (private) refuses any cached rank, so a rank is
+ * never read as consent.
+ */
+export function usable(b, { period, uid, coach, joined } = {}) {
+  if (joined === false || !b || !b.rank || b.period !== period) return false;
+  if (uid !== undefined && (b.uid || null) !== (uid || null)) return false;
+  return coach === undefined || !b.coach || !coach || b.coach === coach;
+}
+
+/** Forget every saved rank, player count and gap line (leave, private mode, sign-out, account or coach change). */
+export function clearStanding(S) {
+  S.board = { ...(S.board || {}), week: null, month: null };
+  return S.board;
 }
 
 /**
@@ -55,8 +69,29 @@ export function gapText(rows = [], { unit = 'points' } = {}) {
   return `${gap} ${unit} behind #${above.rank}.${cut}`;
 }
 
-/** Ignore late replies: each request takes a ticket; only the newest ticket for the current tab may render. */
+/**
+ * Ignore late replies. Each request takes a ticket BEFORE any early return, with what it was asked for: { uid, coach,
+ * period, tab, consent (version), screen (lifetime), joined }. A ticket is current only while it is the newest one, for
+ * the visible tab, nothing cancelled it (leave, private mode, sign-out, coach or account change, leaving the screen)
+ * and, when ctx is passed, the world still matches what it was asked under (so a period rollover or a new account
+ * also retires it). Taking a new ticket or cancelling aborts the old one's network work where the platform can.
+ */
+export const REQUEST_KEYS = Object.freeze(['uid', 'coach', 'period', 'tab', 'consent', 'screen', 'joined']);
+export function sameRequest(a, b) {
+  if (!a || !b) return a === b;
+  return REQUEST_KEYS.every(k => (a[k] ?? null) === (b[k] ?? null));
+}
 export function requestGuard() {
-  let n = 0;
-  return { take: key => ({ id: ++n, key }), current: (t, key) => t.id === n && t.key === key };
+  let n = 0, live = null;
+  const stop = (t, why) => { if (!t) return; t.dead = t.dead || why; try { t.ac?.abort(); } catch {} };
+  return {
+    take(key, ctx = null) {
+      stop(live, 'replaced');
+      const ac = typeof AbortController === 'function' ? new AbortController() : null;
+      live = { id: ++n, key, ctx, ac, signal: ac ? ac.signal : undefined, dead: null };
+      return live;
+    },
+    current: (t, key, ctx) => !!t && t.id === n && !t.dead && t.key === key && (ctx === undefined || sameRequest(t.ctx, ctx)),
+    cancel(why = 'cancelled') { stop(live, why); live = null; n++; },
+  };
 }

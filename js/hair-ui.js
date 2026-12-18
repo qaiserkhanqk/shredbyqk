@@ -7,7 +7,9 @@ import * as H from './hair.js';
 import * as B from './bloods.js';
 import { uvEstimate as UV } from './skin.js';
 import { beauty, isMinor } from './beauty/profile.js';
-import * as FO from './beauty/focus.js'; // today's focus and the red-flag sources (14 Dec 2026 5/5 work (hair))
+import * as FO from './beauty/focus.js';
+import { readProtoFlags } from './proto-flags.js';
+import { checkHTML } from './longevity-plan.js'; // scalp scanner prototype (js/scalp-ui.js), OFF by default // today's focus and the red-flag sources (14 Dec 2026 5/5 work (hair))
 
 let X = null, editing = false, starts = null, sessionPhoto = '';
 const $ = q => document.querySelector(q);
@@ -79,6 +81,7 @@ function focusHTML(s, kid) {
 }
 const FO_KEY = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
+const H_scans = () => X.S.beauty?.hair?.scalp?.scans || [];
 export async function renderHair() {
   const s = st(), p = s.profile, reg = region(), kid = minor();
   // Pre-fill the water answer for the UAE and the Gulf (they can change it).
@@ -94,6 +97,8 @@ export async function renderHair() {
     <details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${flags.map(f => `<li class="small muted">${esc(srcOf(f))}</li>`).join('')}</ul></details>
     <p class="small" style="margin:0">${kid ? 'Tell a parent or carer, and see a doctor. ' : ''}A dermatologist is usually the right person; a GP can start with blood tests.</p>` : '';
 
+  { const on = readProtoFlags().scalpScanner && !kid, sc = H_scans(), el = $('#hrCheck'); el.hidden = !on;
+    el.innerHTML = on ? checkHTML({ id: 'hr', eyebrow: 'Scalp check', title: 'Scan your scalp', line: 'Guided camera photos. See how much scalp shows, flakes and shine, then get your plan: care, food, habits and scalp drills.', button: sc.length ? 'Open the scalp scanner' : 'Start your first scan', attr: 'data-hrscalp', last: sc.length ? `Last scan ${new Date(Math.max(...sc.map(x => x.at))).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : '' }) : ''; }
   $('#hrMinor').hidden = !kid; $('#hrMinor').innerHTML = kid ? `<p class="small" style="margin:0">${esc(H.MINOR_NOTE)}</p>` : '';
 
   const open = editing || todo.length;
@@ -139,7 +144,8 @@ export async function renderHair() {
     ${s.keepPhotos && first ? `<div class="sk-pair"><figure><img src="${u1}" alt="First photo, ${day(first.at)}"><figcaption class="muted small">${day(first.at)}</figcaption></figure>${u2 ? `<figure><img src="${u2}" alt="Latest photo, ${day(last.at)}"><figcaption class="muted small">${day(last.at)}</figcaption></figure>` : ''}</div>` : ''}
     ${!s.keepPhotos && sessionPhoto ? `<figure><img src="${sessionPhoto}" alt="The photo you just took"><figcaption class="muted small">Not saved. Turn on "keep my photos" to compare over time.</figcaption></figure>` : ''}
     <p class="small" style="margin:0" id="hrLight">${esc(X.hairLight || (s.keepPhotos ? 'Photos stay on this phone and are not in the backup file.' : 'Off: only the date and the light reading are saved, not the photo.'))}</p>
-    <label class="cta sk-file">Take a photo<input type="file" id="hrFile" accept="image/*" capture="environment" hidden></label>`;
+    <label class="cta sk-file">Take a photo<input type="file" id="hrFile" accept="image/*" capture="environment" hidden></label>
+    ${readProtoFlags().scalpScanner ? '<button type="button" class="ghost full" id="hrScalp" data-hrscalp>Scalp scanner: five guided views, compare months (prototype)</button>' : ''}`;
 
   // Patterns: only after enough weeks, always with the number of weeks behind them.
   const pat = s.counts.length >= H.PATTERN_MIN_WEEKS ? H.patterns(s.counts, sources()) : {};
@@ -178,6 +184,7 @@ function onClick(e) {
   const pl = e.target.closest('[data-hrpull]');
   if (pl) { s.pulls.push({ at: Date.now(), r: pl.dataset.hrpull }); if (s.pulls.length > 50) s.pulls.shift(); X.persist(); renderHair(); return X.toast(pl.dataset.hrpull === 'many' ? 'Saved. Please show your doctor rather than repeating the check.' : 'Saved.'); }
   if (e.target.closest('[data-hrbloods]')) return X.go?.('bloods');
+  if (e.target.closest('[data-hrscalp]')) return X.go?.('scalp');
 }
 async function onChange(e) {
   const s = st();

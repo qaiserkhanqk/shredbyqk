@@ -231,6 +231,11 @@ eq(one('Shilajit', 1, 'g', { reason: 'advised' }).verdict, 'unknown', 'advised b
   ok(/private to this phone/.test(root.innerHTML), 'screen: says it is private'); ok(/Where this comes from/.test(root.innerHTML), 'screen: sources are one tap away');
   S.profile.age = 15; renderSuppCheck();
   ok(/id="scRestricted"/.test(root.innerHTML) && !/id="scTotals"/.test(root.innerHTML), 'screen: under 18 shows the reason and no totals');
+  // 17 Dec 2026 (brief §1A): an amount that can be read two ways shows "needs checking" and the check says it is not complete.
+  S.profile.age = 30; SC.add(S, { product: 'Multi', ingredients: SC.parseLabel('Vitamin D3 1,5 µg, zinc 10 mg'), label: 'Vitamin D3 1,5 µg, zinc 10 mg' }); renderSuppCheck();
+  ok(/data-verdict="unclear"/.test(root.innerHTML) && /Amount needs checking/.test(root.innerHTML), 'screen: the unclear amount is drawn as "needs checking"');
+  ok(/id="scIncomplete"/.test(root.innerHTML) && /Not complete/.test(root.innerHTML) && /Multi/.test(root.innerHTML.match(/id="scIncomplete"[\s\S]*?<\/p>/)?.[0] || ''), 'screen: the check says it is not complete and names the product');
+  ok(/data-total="vitd"[^>]*>[\s\S]*?Not complete: the amount in Multi/.test(root.innerHTML), 'screen: the vitamin D total says it is not complete');
   delete globalThis.document;
 }
 

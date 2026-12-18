@@ -136,7 +136,7 @@ export function mainSleeps(sessions) {
 /* ---------- Summaries ---------- */
 /**
  * Nightly and daily summaries from checked samples. Stored shape (all on the phone):
- *   { nights: { [night]: { asleepMin, start, end, source, sourceName } },
+ *   { nights: { [night]: { asleepMin, start, end, source, sourceName, tz? (minutes east of UTC) } },
  *     daily: { resting_hr: { [day]: { value, source, sourceName, n } } },
  *     nightly: { hrv_sdnn|hrv_rmssd|breathing_rate: { [night]: { value, source, sourceName, n } } } }
  * Overnight readings count for a night only when they fall inside that night's main sleep.
@@ -153,6 +153,7 @@ export function summariseHealth(samples) {
   const all = sleepSessions(samples);
   for (const s of main) {
     const n = res.nights[s.night] = { asleepMin: s.asleepMin, start: s.start, end: s.end, source: s.source, sourceName: s.sourceName };
+    if (Number.isFinite(s.tzOffsetMin)) n.tz = s.tzOffsetMin; // 17 Dec 2026: the zone it was recorded in, so the wake date survives travel (js/daily-inputs.js)
     const others = all.filter(o => o !== s && o.night === s.night && o.source === s.source && o.asleepMin > 0 && !(o.start === s.start && o.end === s.end));
     const split = others.filter(o => o.asleepMin >= 90).reduce((a, o) => a + o.asleepMin, 0), nap = others.filter(o => o.asleepMin < 90).reduce((a, o) => a + o.asleepMin, 0);
     if (split) n.splitMin = split; if (nap) n.napMin = nap;

@@ -30,7 +30,8 @@ let st = W.monthStory(S, '2026-12', opts);
 eq(st.preview, false, 'December is finished on 2 Jan');
 eq(st.headline, 'You kept walking through December.', 'headline from the walks');
 eq(st.wins[0].text, 'You walked after dinner 9 times across 3 weeks. Last month you logged 4.', 'the brief\'s sentence, from the records');
-eq(st.wins[1].text, 'You completed 7 of 9 planned strength sessions.', 'strength against the written plan');
+// 17 Dec 2026: these sets carry no finish record, so the line says what is known instead of "completed" (owner's brief §2).
+eq(st.wins[1].text, 'You logged strength sets on 7 of 9 planned strength days.', 'strength against the written plan');
 ok(/close to your usual on 31 recorded nights/.test(st.wins[2].text), 'sleep regularity on recorded nights');
 eq(st.wins.length, 3, 'at most three wins');
 eq(new Set(st.wins.map(w => w.cat)).size, 3, 'each from a different area');

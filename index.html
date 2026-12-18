@@ -55,6 +55,8 @@
        <button type="button" class="cta hw-start" id="hwStart" hidden>Start today's workout</button>
        <button type="button" class="cta hw-start" id="tcBtn" hidden></button></div>
        <button type="button" class="linkbtn" id="tcChange" hidden>Change today's session</button>
+       <!-- Decide later (17 Dec 2026): the plan waiting on this phone, one tap from Home (js/app.js renderObFinish). -->
+       <button type="button" class="linkbtn" id="obFinishSetup" hidden>Finish setting up your plan</button>
     <!-- First-day tour: under the one next action, never above it (UX & retention brief P0 §2, 16 Dec 2026). -->
     <div id="guideSlot"></div>
     <!-- Score card (Home, daily wins and leaderboard brief §2, 15 Dec 2026): always shown, never hidden for lack of data,
@@ -383,10 +385,17 @@
       <div class="stack" id="mindHelp"></div>
       <!-- Daily mood check-in, chart, patterns (14+ days) and the low-mood care card: js/moodui.js, logic in js/mood.js. -->
       <div class="stack" id="moodMind"></div>
+      <button type="button" class="ghost full" data-go="braincheck" id="moodCheckGo">Weekly mood check: 4 questions, with your plan</button>
+      <!-- Recent changes: mood and sleep this week against last week (js/healthhub.js renderRecent; moved here from the
+           Health screen 17 Dec 2026 when the five tabs came back). Hidden until there are 3+ days in each week. -->
+      <div class="stack" id="mindRecent" hidden></div>
       <!-- Worry time, grounding, journal: drawn by renderBrain in js/brainui.js. -->
       <div class="stack" id="mindToolsHost"></div>
     </div>
     <div class="stack" id="mindBrain" hidden>
+      <div class="card stack lp-check-card"><div class="lp-check"><span class="eyebrow">Brain and mood check</span><b class="lp-check-title">How quick and how well is your mind?</b>
+        <p class="small" style="margin:0">Two short brain-speed tasks and a 1-minute mood check, with your plan.</p>
+        <button type="button" class="cta full" data-go="braincheck" id="brainCheckGo">Open the brain check</button></div></div>
       <div class="stack" id="brainMain"></div>
     </div>
   </section>
@@ -513,7 +522,8 @@
   <section class="screen" id="skin">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Skin</span><h1 class="display h1">Your skin, week by week</h1></div></div>
-    <div class="card stack" id="skPhotoCheck"></div>
+    <div class="card stack lp-check-card" id="skPhotoCheck"></div>
+    <div class="card stack t3-card" id="skTissue" hidden></div>
     <div class="card stack" id="skRoutine"></div>
     <div class="card stack" id="skSun"></div>
     <div class="card stack" id="skRate"></div>
@@ -551,11 +561,37 @@
     <div class="card stack" id="scIngr"></div>
     <div class="card stack" id="scHistory"></div>
   </section>
+  <section class="screen" id="braincheck">
+    <button type="button" class="back" data-back="brain">‹ Mind</button>
+    <div class="page-head"><div><span class="eyebrow">Brain and mood</span><h1 class="display h1">Your mind, checked</h1></div></div>
+    <div class="card stack" id="bcSupport" role="alert" hidden></div>
+    <div class="card stack lp-check-card" id="bcCheck"></div>
+    <div class="card stack" id="bcForm" hidden></div>
+    <div class="card stack" id="bcTask" hidden></div>
+    <div class="stack" id="bcResultPlan"></div>
+  </section>
+  <section class="screen" id="senses">
+    <button type="button" class="back" data-back="longevity">‹ Longevity</button>
+    <div class="page-head"><div><span class="eyebrow">Mouth, eyes and ears</span><h1 class="display h1">The checks clinics add</h1></div></div>
+    <div class="card stack lp-check-card" id="seCheck"></div>
+    <div class="stack" id="seResultPlan"></div>
+  </section>
+  <section class="screen" id="gut">
+    <button type="button" class="back" data-back="longevity">‹ Longevity</button>
+    <div class="page-head"><div><span class="eyebrow">Gut</span><h1 class="display h1">How your digestion feels</h1></div></div>
+    <div class="card stack" id="gutOff" hidden></div>
+    <div class="stack" id="gutMain" hidden>
+      <div class="card stack lp-check-card" id="gutCheck"></div>
+      <div class="stack" id="gutResultPlan"></div>
+    </div>
+  </section>
   <section class="screen" id="hair">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Hair</span><h1 class="display h1">Your hair, week by week</h1></div></div>
+    <div class="card stack lp-check-card" id="hrCheck" hidden></div>
     <div class="card stack hr-flags" id="hrFlags" role="alert" hidden></div>
     <div class="card stack" id="hrMinor" hidden></div>
+    <div class="card stack t3-card" id="hrTissue" hidden></div>
     <div class="card stack" id="hrProfile"></div>
     <div class="card stack" id="hrPlan"></div>
     <div class="card stack" id="hrFood"></div>
@@ -564,6 +600,21 @@
     <div class="card stack" id="hrPhoto"></div>
     <div class="card stack" id="hrLinks"></div>
     <div class="card stack" id="hrDoctor"></div>
+  </section>
+  <section class="screen" id="scalp">
+    <button type="button" class="back" data-back="hair">‹ Hair</button>
+    <div class="page-head"><div><span class="eyebrow">Hair · prototype</span><h1 class="display h1">Scalp photos, month by month</h1></div></div>
+    <div class="card stack" id="spOff" hidden></div>
+    <div class="stack" id="spMain" hidden>
+      <div class="card stack" id="spFlags" role="alert" hidden></div>
+      <div class="card stack" id="spIntro"></div>
+      <div class="card stack" id="spViews"></div>
+      <div class="card stack" id="spCapture"></div>
+      <div class="card stack" id="spReview" hidden></div>
+      <div class="stack" id="spResultPlan"></div>
+      <div class="card stack" id="spCompare"></div>
+      <div class="card stack" id="spHistory"></div>
+    </div>
   </section>
   <section class="screen" id="longevity">
     <div class="page-head"><div><span class="eyebrow">Longevity</span><h1 class="display h1">Fit for the long run.</h1></div></div>
@@ -659,6 +710,7 @@
       <div id="vPvtLast"></div>
       <button class="cta" type="button" id="vPvt">Start alertness test</button>
     </div>
+    <div class="stack" id="vResultPlan"></div>
     <details class="card" id="valCard"><summary><b>Check it against a chest strap</b></summary>
       <div class="stack small" style="margin-top:10px">
         <p style="margin:0">To find out how accurate your phone is, and correct it: wear a chest strap (for example a Polar H10 with its free app) and take a Shred reading at the same moment. After each reading, type in the strap's number.</p>
@@ -1136,7 +1188,7 @@
     </div>
     <a class="card coach-dash-link" href="privacy.html" id="privacyLink" data-privacy><span><b>Privacy policy</b><span class="muted small">What the app keeps, what it sends and how to delete it.</span></span><span aria-hidden="true">→</span></a>
     <!-- Credits (2026-12-11): RepDB's free licence needs this visible link for the exercise pictures. -->
-    <p class="muted small" id="creditsLine" style="margin:0 4px">Exercise data by <a href="https://repdb.co" target="_blank" rel="noopener nofollow">RepDB (repdb.co)</a>. Some exercise names and muscles from free-exercise-db (public domain). 3D skeleton, muscles and pulse-check heart: BodyParts3D, © The Database Center for Life Science licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC Attribution 4.0 International</a> (simplified for mobile).</p>
+    <p class="muted small" id="creditsLine" style="margin:0 4px">Exercise data by <a href="https://repdb.co" target="_blank" rel="noopener nofollow">RepDB (repdb.co)</a>. Some exercise names and muscles from free-exercise-db (public domain). The 3D skin and scalp block is built in Shred from published measurements. 3D skeleton, muscles and pulse-check heart: BodyParts3D, © The Database Center for Life Science licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC Attribution 4.0 International</a> (simplified for mobile).</p>
     <!-- A-to-Z #8 (2026-12-06): one place to wipe everything this app keeps on the phone, with a typed confirm. -->
     <details class="card" id="wipeCard">
       <summary>Delete all my data</summary>
@@ -1392,6 +1444,8 @@
         <button class="linkbtn" type="button" id="mTap" hidden></button>
       </div>
       <div class="stack" id="mResult" hidden style="align-items:center;text-align:center">
+        <!-- Replay of the measured beats on the 3D heart (prototype, flag heartIllustration): js/heart3d.js replay(). -->
+        <div class="hb-wrap" id="mHeartReplay" hidden></div>
         <div class="num m-value" id="mValue"></div>
         <p class="muted small" id="mWhat" style="margin:0;max-width:340px"></p>
         <label class="field" id="mRef" hidden style="width:100%;max-width:300px;text-align:left"><span id="mRefLbl"></span><input id="mRefVal" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Leave empty to skip"></label>
@@ -1470,9 +1524,12 @@
     <!-- Stage 1 · Welcome (QK complete brief, 13 Dec 2026, section 2): make a plan, sign in, or explore first. -->
     <div class="stack ob-start" id="obStart">
       <button class="cta" type="button" id="obResume" hidden>Continue where you left off</button>
-      <button class="cta" type="button" id="obMake">Make my plan</button>
-      <button class="ghost" type="button" id="obSignIn">Sign in</button>
-      <button class="linkbtn" type="button" id="obExplore">Explore first</button>
+      <!-- Two starts (owner's brief §3, 17 Dec 2026, js/entry-ui.js): try something now, or build the plan. Sign in stays. -->
+      <button class="cta" type="button" id="obExplore" aria-describedby="obExploreWhy">Try something now</button>
+      <span class="small muted" id="obExploreWhy">A short session, a quiet break or one meal. No account needed.</span>
+      <button class="ghost" type="button" id="obMake" aria-describedby="obMakeWhy">Build my plan</button>
+      <span class="small muted" id="obMakeWhy">A few short questions, then your weekly plan.</span>
+      <button class="linkbtn" type="button" id="obSignIn">Sign in</button>
     </div>
     <!-- Quick start (QK intelligence brief, 2026-12-12, js/quickstart-ui.js): "Explore first", useful in one tap. -->
     <div class="qk-start stack" id="qkStart" hidden>
@@ -1486,6 +1543,7 @@
       <div class="row" style="gap:8px"><input id="qkStartText" type="text" aria-label="Or say it in your own words" placeholder="Or type it: I have 20 minutes before work" style="flex:1"><button type="button" class="chip" id="qkStartGo">Go</button></div>
       <p class="small muted" id="qkStartHint" role="status" aria-live="polite"></p>
       <label class="check small" title="Off: your choices last for this session only"><input type="checkbox" id="qkRemember" aria-describedby="qkRememberWhy"> Remember on this phone</label><span id="qkRememberWhy" hidden>Off: your choices last for this session only.</span>
+      <button type="button" class="ghost" id="qkStartMeal">Log one meal instead</button>
       <button type="button" class="linkbtn" id="qkStartSkip">Skip</button>
     </div>
   </div>

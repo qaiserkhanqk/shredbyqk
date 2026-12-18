@@ -5,7 +5,8 @@
 // scores, app opens, and food totals with dish names (no photos). Never video.
 // The fetch function is injected, so this is unit tested without a network.
 
-import { boardPrivacy } from './boardstate.js';
+import { boardPrivacy, clearStanding } from './boardstate.js';
+import { consentVersion, noteRemoval, boardChoice, serverPrivate } from './comprules.js';
 import { foodDayRows, foodWeekSummary, placeRows } from './foodsync.js';
 import { careSummary } from './dash.js';
 import { withShared } from './remember.js'; // only "Share with my coach" memory leaves the phone (17 Dec 2026 brief)
@@ -25,6 +26,7 @@ import { perfSummary } from './coachperf.js';
 import { forSync as correctivesForSync } from './weaklinks.js';
 import { forSync as bloodPlanForSync } from './bloodsplan.js';
 import { brainForSync } from './brain-today.js';
+import { shareForSync, markShareSync } from './family.js'; // only an approved share (F1)
 
 export class Cloud {
   /** @param o { url, anonKey, fetch, session: { access_token, refresh_token, expires_at, user } | null, onSession } */
@@ -34,11 +36,11 @@ export class Cloud {
   get uid() { return this.session?.user?.id || null; }
   get signedIn() { return !!this.session?.access_token; }
 
-  async req(path, { method = 'GET', body, auth = true, headers = {} } = {}) {
+  async req(path, { method = 'GET', body, auth = true, headers = {}, signal } = {}) {
     if (auth) await this.fresh();
     const h = { apikey: this.key, 'Content-Type': 'application/json', ...headers };
     if (auth && this.session) h.Authorization = `Bearer ${this.session.access_token}`;
-    const res = await this.f(this.url + path, { method, headers: h, body: body == null ? undefined : JSON.stringify(body) });
+    const res = await this.f(this.url + path, { method, headers: h, body: body == null ? undefined : JSON.stringify(body), ...(signal ? { signal } : {}) });
     const text = await res.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
     if (!res.ok) { const e = new Error(data?.msg || data?.message || data?.error_description || `HTTP ${res.status}`); e.status = res.status; throw e; }
     return data;
@@ -93,17 +95,24 @@ export class Cloud {
   labTests() { return this.req(`/rest/v1/lab_tests?coach_id=eq.${this.uid}&select=*&order=at.asc&limit=5000`); }
   saveLabTest(athleteId, summary) { return this.req('/rest/v1/lab_tests', { method: 'POST', body: { coach_id: this.uid, athlete_id: athleteId, at: new Date(summary.at || Date.now()).toISOString(), preset: summary.preset, cameras: summary.cameras || 2, summary }, headers: { Prefer: 'return=minimal' } }); }
   /** Leaderboard: this week's (or, with months = 1, this month's) top 50 plus my own row. */
-  leaderboard(week, months = 0) { return this.req('/rest/v1/rpc/leaderboard', { method: 'POST', body: { wk: week, months } }); }
+  leaderboard(week, months = 0, { signal } = {}) { return this.req('/rest/v1/rpc/leaderboard', { method: 'POST', body: { wk: week, months }, signal }); }
   // Board v2 (supabase/migrations/20261215_board_privacy.sql): rows carry the period they were computed for. Servers
   // without it answer 404; the caller then falls back to leaderboard(). Replies for another period are refused.
-  async boardFor(periodId, week, months) {
+  // signal (17 Dec 2026, brief §1B): the board screen aborts a request it no longer wants; an abort is never a reason
+  // to fall back to the old board.
+  async boardFor(periodId, week, months, { signal } = {}) {
     try {
-      const rows = await this.req('/rest/v1/rpc/leaderboard_v2', { method: 'POST', body: { period_id: periodId, page: 0, page_size: 50 } });
+      const rows = await this.req('/rest/v1/rpc/leaderboard_v2', { method: 'POST', body: { period_id: periodId, page: 0, page_size: 50 }, signal });
       if (rows.some(r => r.period !== periodId)) throw Object.assign(new Error('board reply for another period'), { status: 409 });
       return rows;
-    } catch (e) { if (e.status === 409) throw e; return this.leaderboard(week, months); }
+    } catch (e) { if (e.status === 409 || e.name === 'AbortError' || signal?.aborted) throw e; return this.leaderboard(week, months, { signal }); }
   }
-  prizes() { return this.req('/rest/v1/rpc/my_prizes', { method: 'POST', body: {} }); }
+  prizes({ signal } = {}) { return this.req('/rest/v1/rpc/my_prizes', { method: 'POST', body: {}, signal }); }
+  // The board choice with the moment it was made (supabase/migrations/20261218_board_consent.sql, 18 Dec 2026). Older
+  // servers answer 404 and pushAll falls back to the board_opt_in column.
+  boardConsent({ state, at, key }) {
+    return this.req('/rest/v1/rpc/board_consent', { method: 'POST', body: { p_state: state, p_choice_at: at != null ? new Date(at).toISOString() : null, p_key: key, p_version: 1 } });
+  }
   // With status where the server has it (awards migration), so review/withdrawn rows are never celebrated.
   async myRewards() {
     try { return await this.req(`/rest/v1/rewards?client_id=eq.${this.uid}&select=month,place,prize,given_at,status&order=month.desc`); }
@@ -237,16 +246,36 @@ export async function pushAll(cloud, S, mark = {}) {
     const now = Date.now(), lastT = Math.max(0, ...(S.sessions || []).filter(s => !s.demo).map(s => s.at), ...(S.classes || []).map(c => c.at));
     // Board privacy (brief §3): a member who has not joined is sent as hidden too, so an older server without the
     // board_opt_in column (supabase/migrations/20261215_board_privacy.sql) still never shows them by name.
-    const joined = boardPrivacy(S).joined;
+    const joined = boardPrivacy(S).joined, asked = consentVersion(S.profile);
     const me = { nickname: S.profile?.nickname || null, board_hidden: !!S.profile?.boardHidden || !joined, last_train: lastT ? new Date(lastT).toISOString().slice(0, 10) : null };
-    try { await cloud.updateMe({ ...me, board_opt_in: joined }); } catch (e) { if (!/board_opt_in/i.test(e.message || '')) throw e; await cloud.updateMe(me); }
+    // Leaving (17 Dec 2026, brief §1B): the opt-out already holds on the phone; here the server is told, on every sync
+    // until it accepts. Only an accepted board_opt_in = false confirms the removal, and only for the choice it was sent
+    // under (a rejoin while this was in flight wins). An older server without the column cannot remove anyone.
+    let optIn = true, server = null;
+    // 18 Dec 2026 (brief §1B): a server with 20261218_board_consent.sql keeps consent as a membership for this account
+    // and community, and takes the choice with when it was made, so a stale phone or an old reply never re-enrols
+    // anyone. A 404 means an older server: the board_opt_in column below, as before.
+    if (typeof cloud.boardConsent === 'function') {
+      try { server = await cloud.boardConsent(boardChoice(S.profile)); } catch (e) { if (e.status !== 404) throw e; }
+    }
+    if (typeof server === 'string') {
+      await cloud.updateMe(me);
+      if (!joined) { if (server === 'left') noteRemoval(S.profile, 'confirmed', { asked }); }
+      else if (serverPrivate(S.profile, server, { asked })) clearStanding(S);
+    } else {
+      try { await cloud.updateMe({ ...me, board_opt_in: joined }); } catch (e) { if (!/board_opt_in/i.test(e.message || '')) throw e; optIn = false; await cloud.updateMe(me); }
+      if (!joined) noteRemoval(S.profile, optIn ? 'confirmed' : 'unsupported', { asked });
+    }
+    S.cloud ||= {}; S.cloud.boardOptIn = optIn; if (typeof server === 'string') S.cloud.boardServer = server;
     // Open weeks that changed, including corrections down to 0, with rule versions and a revision (js/scoresync.js,
     // brief §5.4, 15 Dec 2026). Closed months are never changed from here: differences wait for the coach's review.
     freezeTarget(S, now);
     S.cloud ||= {};
     const plan = planUploads(S, { now, uid, sent: S.cloud.sentScores || {} });
     if (plan.corrections.length) S.scoreCorrections = [...(S.scoreCorrections || []), ...plan.corrections.map(c => ({ ...c, at: now }))].slice(-20);
-    if (plan.rows.length) {
+    // Fail closed on an older server: its leaderboard() ranks every score row, so a private member's weekly points are
+    // not sent to it at all (the coach still gets the weekly report below).
+    if (plan.rows.length && (joined || optIn)) {
       const send = plan.rows.map(r => ({ ...r, parts: coachParts(r.parts) }));
       // Servers without the 15 Dec 2026 migration don't have the version columns: send the old shape (still corrects to 0).
       try { await cloud.upsert('scores', send, 'client_id,week'); }
@@ -291,6 +320,11 @@ export async function pushAll(cloud, S, mark = {}) {
     await cloud.sendMenus(subs.map(m => submissionRow(uid, m)));
     subs.forEach(m => { m.sent = true; });
   } catch (e) { console.warn('menu sync skipped:', e.message); }
+  // Family history: condition names only, and only the snapshot the person approved in the preview (js/family.js,
+  // F1 18 Dec 2026). null clears the coach copy after a withdrawal. Own try, so a server without the family_share
+  // column still syncs everything else, and the screen says "not available yet" instead of "sent".
+  { const fam = shareForSync(S); if (fam !== undefined) {
+    try { await cloud.updateMe({ family_share: fam }); markShareSync(S, fam, true); } catch (e) { markShareSync(S, fam, false, e.message); console.warn('family share sync skipped:', e.message); } } }
   // Age goes on its own: if the age column isn't on the server yet, only this fails, not the whole profile sync.
   try { await cloud.updateMe({ age: syncAge(ageNow(S.profile)) }) /* counted forward from when it was entered (js/aigate.js) */; } catch (e) { console.warn('age sync skipped:', e.message); }
   await cloud.updateMe({

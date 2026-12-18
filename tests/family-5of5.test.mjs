@@ -137,7 +137,9 @@ const item = (S, id, o) => F.doctorList(S, o).find(x => x.id === id);
   check('the daily brain\'s coach copy contains no family history', !/famil|grandparent|Diabetes|depression/i.test(sync), sync.slice(0, 300));
   const js = readdirSync(new URL('../js/', import.meta.url)).filter(f => f.endsWith('.js'));
   const senders = js.filter(f => /sync|cloud|coach|chat|muhammad/.test(f)).filter(f => /family\.js|S\.family|forCoach/.test(readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8')));
-  check('no sync, cloud, coach or chat file reads the family note (forCoach is not wired; the lead wires it behind the opt-in)', senders.length === 0, senders);
+  // 18 Dec 2026: F1 wired it behind the opt-in: sync.js sends only family.js shareForSync() (the approved preview
+  // snapshot; tests/family-share.test.mjs). No other sync, cloud, coach or chat file reads the family note.
+  check('only sync.js reads the family share, and only through shareForSync (the approved preview)', senders.join() === 'sync.js' && !/S\.family|forCoach/.test(readFileSync(new URL('../js/sync.js', import.meta.url), 'utf8')), senders);
 }
 
 /* ---------- bloods ↔ family ↔ food emphasis (phone only) ---------- */
@@ -146,6 +148,9 @@ const item = (S, id, o) => F.doctorList(S, o).find(x => x.id === id);
   const S = adult([{ k: 'diabetes', who: 'mother', type: 'type2' }, { k: 'chol', who: 'father' }], 'female', { usePlan: true });
   S.longevity = { bloods: [e('ldl', 4.4, 120, { lo: 0, hi: 3.4 }), e('ldl', 3.9, 5, { lo: 0, hi: 3.4 })] };
   BP.update(S, NOW);
+  // 18 Dec 2026 (L1): bloods changes apply only after the person accepts the plan preview; "already in your plan" needs that.
+  check('before accepting, a proposed bloods change is not called "already in your plan"', BP.familyLink(S, { ask: [], emphasis: F.emphasis(S) }).overlap.length === 0);
+  BP.decide(S, 'accept', null, {}, NOW);
   const bloods = S.longevity.bloods.map(b => ({ id: b.id, at: b.at }));
   const link = BP.familyLink(S, { ask: F.markersToAsk(S, { bloods }), emphasis: F.emphasis(S) });
   const ldl = link.ask.find(a => a.id === 'ldl'), hb = link.ask.find(a => a.id === 'hba1c');

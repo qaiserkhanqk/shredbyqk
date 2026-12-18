@@ -14,6 +14,12 @@ names, steps, profile, pain and injury flags, weekly summaries and chats. Video 
 2. Paste the whole of `supabase/schema.sql` and press **Run**. It should say "Success". (Already set up before food tracking? Run it again: it adds the `food_days` and `places` tables and keeps your data.)
 
 3. Then paste and run each file in `supabase/migrations/`, oldest first (blood plan, running, Performance Lab). They are safe to run again.
+   **Whenever you re-run `schema.sql`, run every migration again straight after it**, in order, in the same sitting:
+   `schema.sql` on its own puts back the old board and prize functions, which show members who never joined.
+   Exception: `20261210_hybrid_runs.sql` stops with "policy already exists" the second time; skip it on a re-run.
+   The 18 Dec 2026 files (`20261218_board_consent.sql`, `20261218_usage_lifecycle.sql`) move board consent into
+   explicit memberships and add the usage tables. What they change, how to undo them and what was tested:
+   `docs/launch/server-consent.md`. Undo scripts are in `supabase/migrations/rollback/`.
 4. **Check the privacy rules on your real project** (optional, 2 minutes): run `node tools/rls-live.mjs some-folder`, paste each of the two files it writes into the SQL Editor and press Run, choosing **Run without RLS** if asked (that question is about the test's own temporary table). The run always ends in an "error" that carries the result, which is how it undoes its own throwaway users. A pass reads `LIVE-RESULT pass=99 fail=0` and `pass=26 fail=0`.
 
 Signed-out visitors can read only the shared restaurant menus. `schema.sql` sets this itself, so the **Data API** boxes you tick when creating the project don't matter.

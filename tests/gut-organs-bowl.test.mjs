@@ -18,16 +18,21 @@ check('organ views are on (QK, 18 Dec 2026)', O.ORGAN_FLAGS.organViews === true)
 check('My Bowl is off', B.BOWL_FLAGS.myBowl === false);
 const JS = new URL('../js/', import.meta.url);
 const users = readdirSync(JS).filter(f => f.endsWith('.js') && !['gut.js', 'organs.js', 'bowl.js'].includes(f) && /from '\.\/(gut|organs|bowl)\.js'/.test(readFileSync(new URL(f, JS), 'utf8')));
-// 17 Dec 2026 (organ layer): the anatomy viewer sheet now imports organs.js, but only to read ORGAN_FLAGS and
-// ORGAN_ASSETS (the Organs button exists only with organViews on). Nothing else may import gut, organs or bowl yet.
-// 18 Dec 2026 (gut guide): js/gutguide.js imports gut.js for the warning signs and the condition check only; it never
-// calls the digestion log (logComfort, observation, oneChange), which stays off. Nothing imports bowl.js.
-const gg = readFileSync(new URL('gutguide.js', JS), 'utf8');
-// 18 Dec 2026 (depth scan): js/fooddepth.js imports bowl.js for fillVolume only (a saved, calibrated bowl's fill, used
-// by bowlFill). The food camera's own bowl estimate (bowlGuess) does not use My Bowl, which stays off.
-check('only the viewer (organ switch), the gut guide (warning signs, conditions) and the depth scan (bowl fill) import them', users.length === 3 && users.includes('anatomy-viewer-ui.js') && users.includes('gutguide.js') && users.includes('fooddepth.js')
-  && !/from '\.\/(gut|bowl)\.js'/.test(readFileSync(new URL('anatomy-viewer-ui.js', JS), 'utf8'))
-  && !/from '\.\/bowl\.js'/.test(gg) && !/logComfort|observation\(|oneChange|startChange/.test(gg), users);
+// 18 Dec 2026 (merge of wins-anatomy and integrate): both branches' users, each held to its own rule.
+// - anatomy-viewer-ui.js: organs.js only (ORGAN_FLAGS, ORGAN_ASSETS for the organ switch).
+// - gutguide.js: gut.js only, for the warning signs and the condition check; never the digestion log.
+// - fooddepth.js: bowl.js only (fillVolume for a saved, calibrated bowl); My Bowl itself stays off.
+// - gut-ui.js and lghome.js (QK: build the gut check and plan): read GUT_FLAGS.digestionView first, no organs or bowl.
+const src = f => readFileSync(new URL(f, JS), 'utf8');
+const rule = {
+  'anatomy-viewer-ui.js': s => !/from '\.\/(gut|bowl)\.js'/.test(s),
+  'gutguide.js': s => !/from '\.\/(organs|bowl)\.js'/.test(s) && !/logComfort|observation\(|oneChange|startChange/.test(s),
+  'fooddepth.js': s => !/from '\.\/(gut|organs)\.js'/.test(s),
+  'gut-ui.js': s => /GUT_FLAGS\.digestionView/.test(s) && !/from '\.\/(organs|bowl)\.js'/.test(s),
+  'lghome.js': s => /GUT_FLAGS\.digestionView/.test(s) && !/from '\.\/(organs|bowl)\.js'/.test(s),
+};
+const bad = users.filter(f => !(rule[f] && rule[f](src(f))));
+check('only the listed screens import gut, organs or bowl, each for its own purpose', bad.length === 0, bad);
 check('the flags are frozen', Object.isFrozen(G.GUT_FLAGS) && Object.isFrozen(O.ORGAN_FLAGS) && Object.isFrozen(B.BOWL_FLAGS));
 
 // ---- Gut: logging.

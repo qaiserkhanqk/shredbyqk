@@ -1,0 +1,71 @@
+# Build ID and launch switches
+
+Department finding R2 (18 Dec 2026). One build identifier for every report, and one switch per launch feature so
+each can be turned off on its own. Code: `js/build.js`, `js/launch-flags.js`. Tests: `tests/launch-flags.test.mjs`.
+
+## The build ID
+
+There is one copy: the cache name in `sw.js`.
+
+```js
+const CACHE = 'shred-qk-v287';
+```
+
+The integrator bumps it once per release (helpers never do). Everything else reads it:
+
+| Where | How it gets the build ID |
+|---|---|
+| Service worker (website) | uses `CACHE` directly |
+| App on the website | `loadBuildId()` reads `sw.js` at start-up; the last value is kept for offline starts |
+| App on the phone (Capacitor) | `tools/build-native-web.mjs` writes `www/build.json` from the same line |
+| Settings → Diagnostics | "Build" row |
+| Recorded sessions and the error log | `build` field on every session and every logged error |
+| "Export errors" report | `build` plus the switches in force (`switches`) |
+| 100,000-person study | `build` in each run's `progress.json` and in the report heading |
+
+If it cannot be read (first start with no network, or a test page) it says `unknown`. It is never guessed.
+`APP_VERSION` in `js/diagnostics.js` is the store version label, not a build ID.
+
+## The switches
+
+Every default is the behaviour the app had before the switch existed. Turning one off changes nothing else.
+
+| Switch | Default | What it turns off | Where |
+|---|---|---|---|
+| `usageEvents` | on | Counting for measurement: Home visits, card opens, wins seen, lifecycle milestones, quick starts. Nothing new is counted, so nothing new can be uploaded. Records, plans and wins are untouched. | `js/usage.js` |
+| `entryLinks` | on | Campaign link previews, the invitation after a workout, and acquisition events. A link still opens the app and its code is still removed from the address bar. The two starts on the first screen stay. | `js/entry-ui.js` |
+| `scoringV2` | on | The new leaderboard scoring rule. Hook only: `js/leaderboard.js` (changed separately, `SCORING.v2From`) must read `launchFlag('scoringV2')` and use the previous rule for every week when it is off. Until that line exists, this switch does nothing. | `js/leaderboard.js` (to wire) |
+| `render3d` | on | 3D anatomy rendering. Not a new switch: it is `MOVEMENT_FLAGS.anatomyViewer` in `js/move-contract.js`, listed here so there is one list. | `js/move-contract.js` |
+
+Related 3D switches that stay where they are: `PROTO_FLAGS.heartIllustration` (beating heart during pulse checks,
+`js/proto-flags.js`), the organ, digestion and bowl views (`js/gut.js`, `js/bowl.js`, off).
+
+### Testing on one phone
+
+`localStorage['shred_launch_flags_v1'] = '{"entryLinks":false}'` turns a switch off on that phone only (owner testing,
+never synced). For `render3d` use `localStorage['shred_move_flags_v1'] = '{"anatomyViewer":false}'`.
+
+## Rolling back
+
+Each switch is a constant. Rolling one back is a one-line change and a normal release:
+
+1. Change the default in the file named below.
+2. Run the unit tests (`npm run test:unit`) and `node tests/launch-flags.test.mjs`.
+3. Bump `CACHE` in `sw.js` (integrator), deploy the website, and for the phone app run
+   `node tools/build-native-web.mjs`, `npx cap sync`, then build.
+4. Check Settings → Diagnostics shows the new build and the "Export errors" file lists the switch as off.
+
+**Roll back `usageEvents`:** `js/launch-flags.js`, set `usageEvents: false`. Counts already on phones stay there
+and nothing new is added. Turn it back on with `true`; counting resumes from that moment.
+
+**Roll back `entryLinks`:** `js/launch-flags.js`, set `entryLinks: false`. Links already shared still open the app,
+just without the preview card. Nothing a person has done is lost.
+
+**Roll back `scoringV2`:** `js/launch-flags.js`, set `scoringV2: false`. Effective only once `js/leaderboard.js`
+reads the switch (see above); check the leaderboard tests before relying on it.
+
+**Roll back `render3d`:** `js/move-contract.js`, set `anatomyViewer: false` in `MOVEMENT_FLAGS`. The 3D buttons and
+replays disappear; the 2D screens and all numbers are unchanged.
+
+**Roll back a whole release:** redeploy the previous commit. Its `CACHE` value differs, so phones replace the
+offline copy on their next open and every report afterwards names the older build.

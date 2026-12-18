@@ -73,6 +73,15 @@ export function reviewHTML(c, profile) {
     <p class="muted small" style="margin:0">The client was told this is not urgent care.</p></div>`;
 }
 
+/** Family history the client chose to share (the client's family screen, F1 18 Dec 2026): condition names only, read-only. '' when
+ *  nothing is shared or it was withdrawn. Never which relative or an age, so none can be shown. */
+export function familyShareHTML(profile) {
+  const f = profile?.family_share; if (!f || !Array.isArray(f.conditions) || !f.conditions.length) return '';
+  return `<div class="cd-food cd-family"><span class="eyebrow">Family history · shared by the client${f.at ? ` · ${day(+f.at || Date.parse(f.at))}` : ''}</span>
+    <p class="small" style="margin:0">${f.conditions.slice(0, 20).map(x => esc(String(x).slice(0, 60))).join(', ')}</p>
+    <p class="muted small" style="margin:0">Condition names in close relatives, as the client noted them. Not a diagnosis or a risk figure. The client can withdraw this at any time.</p></div>`;
+}
+
 /** The client's symptom diary and joint map inside a shared record (js/joints.js selfLogSummary). */
 export function selfLogHTML(s) {
   if (!s) return '';

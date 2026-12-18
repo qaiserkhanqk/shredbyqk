@@ -79,12 +79,51 @@ export function migrateConsent(p = {}, now = Date.now()) {
   p.compConsent = c.state; p.compConsentAt = c.explicit ? (p.boardJoinAt || now) : null; p.compConsentVia = c.explicit ? 'choice' : (c.needsAsk ? 'ask-existing' : 'default-private');
   return p;
 }
-/** Record a tap in Competition. Leaving takes effect locally at once; the server removal may be pending. */
+/** Record a tap in Competition. Leaving takes effect locally at once; the server removal may be pending. Every tap
+ *  bumps compConsentSeq, so a board reply asked for under an earlier choice can never be shown (js/board-ui.js). */
 export function setConsent(p, state, now = Date.now()) {
   if (!CONSENT.includes(state)) throw new Error('consent state');
-  p.compConsent = state; p.compConsentAt = now; p.compConsentVia = 'choice';
-  if (state === 'private') p.compRemovalPending = true; // cleared when the server confirms removal
+  p.compConsent = state; p.compConsentAt = now; p.compConsentVia = 'choice'; p.compConsentSeq = (+p.compConsentSeq || 0) + 1;
+  delete p.compRemovalServer;
+  if (state === 'private') { p.compRemovalPending = true; delete p.compRemovalConfirmedAt; } // cleared when the server confirms removal
+  else { delete p.compRemovalPending; delete p.compRemovalConfirmedAt; } // joining again: no removal is wanted any more
   return p;
+}
+/** The version of the person's choice a request was made under ('private#0' when nothing was ever chosen). */
+export const consentVersion = (p = {}) => `${CONSENT.includes(p.compConsent) ? p.compConsent : 'private'}#${+p.compConsentSeq || 0}@${p.compConsentAt ?? ''}`;
+
+/* Leaving the board (17 Dec 2026, brief §1B). The local opt-out takes effect at once and works offline; the server's
+ * removal is a separate fact. States: 'none' (on the board, or never joined), 'pending' (left here, the server has
+ * not confirmed yet: retried on every sync), 'confirmed' (the server accepted board_opt_in = false), 'unsupported'
+ * (the coach's server is older and has no board_opt_in column: it cannot take anyone off its board, so the app stops
+ * sending weekly points to it while the person is private: fail closed). Never read as consent to anything. */
+export function removalState(p = {}) {
+  if (p.compConsent === 'anonymous' || p.compConsent === 'named') return 'none';
+  if (p.compRemovalPending) return p.compRemovalServer === 'unsupported' ? 'unsupported' : 'pending';
+  return p.compRemovalConfirmedAt ? 'confirmed' : 'none';
+}
+/** What the server said about a removal sent under consent version `asked`. A reply for an older choice changes nothing. */
+export function noteRemoval(p, result, { asked = consentVersion(p), now = Date.now() } = {}) {
+  if (asked !== consentVersion(p) || !p.compRemovalPending) return removalState(p);
+  if (result === 'confirmed') { delete p.compRemovalPending; delete p.compRemovalServer; p.compRemovalConfirmedAt = now; }
+  else if (result === 'unsupported') { p.compRemovalPending = true; p.compRemovalServer = 'unsupported'; }
+  return removalState(p); // 'failed' (offline, server error): stays pending and is sent again next sync
+}
+/* The server's answer to a board choice (18 Dec 2026, brief §1B; supabase/migrations/20261218_board_consent.sql).
+ * The choice goes with the moment it was made (boardChoice). If the server holds a later or stricter answer (another
+ * phone left later, the choice was made before joining this coach, the phone's clock is far off, or the consent
+ * wording changed), the phone goes private too: the stricter answer wins, it is not counted as a tap, and the person
+ * can choose again. Only for the choice the reply was asked under (a rejoin while it was in flight wins). */
+export const SERVER_PRIVATE = Object.freeze(['not_joined', 'stale', 'clock', 'stale_version', 'no_community']);
+export function boardChoice(p = {}) {
+  const state = CONSENT.includes(p.compConsent) ? p.compConsent : 'private';
+  return { state, at: Number.isFinite(+p.compConsentAt) && p.compConsentAt != null ? +p.compConsentAt : null, key: consentVersion(p) };
+}
+export function serverPrivate(p, reason, { asked = consentVersion(p), now = Date.now() } = {}) {
+  if (asked !== consentVersion(p) || !SERVER_PRIVATE.includes(reason) || !(p.compConsent === 'anonymous' || p.compConsent === 'named')) return false;
+  p.compConsent = 'private'; p.compConsentAt = now; p.compConsentVia = 'server'; p.compConsentSeq = (+p.compConsentSeq || 0) + 1;
+  p.compServerReason = reason; delete p.compRemovalPending; delete p.compRemovalServer; delete p.compRemovalConfirmedAt;
+  return true;
 }
 /** May this row appear in lists, player counts, cutoffs and prizes? Only an explicit anonymous or named participant. */
 export const mayRank = row => !!row && (row.consent === 'anonymous' || row.consent === 'named');

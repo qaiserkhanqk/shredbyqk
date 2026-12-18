@@ -41,7 +41,8 @@ const base = { profile: { weight: 80 }, plan: { days: [2] }, sessions: [], food:
 let S = { ...base, sessions: [{ at: NOW - 3 * D, ex: 'squat', reps: 8, kg: 60 }, { at: NOW - 2 * H, ex: 'squat', reps: 8, kg: 65 }] };
 let w = dayWins(S, { now: NOW, uid: 'u1' });
 eq(w.map(x => x.cat), ['training', 'best'], 'planned Tuesday session + heavier comparable set');
-eq(w[0].title, 'You completed your planned session'); eq(w[0].id, 'u1:2026-12-15:training', 'stable account-scoped id');
+// 17 Dec 2026: an older set with no finish record no longer guesses "completed your planned session" (owner's brief §2).
+eq(w[0].title, 'Activity logged'); eq(w[0].why, '1 set logged.'); eq(w[0].id, 'u1:2026-12-15:training', 'stable account-scoped id');
 eq(dayWins(S, { now: NOW, uid: 'u1' }).map(x => x.id), w.map(x => x.id), 'deterministic');
 // a deleted session retracts the win
 eq(dayWins({ ...S, sessions: S.sessions.slice(0, 1) }, { now: NOW }).length, 0, 'evidence gone → win gone');
@@ -71,7 +72,7 @@ const self = dayWins({ ...base, checkins: [{ at: NOW - H }] }, { now: NOW }); eq
 
 // line, celebration once, never for an old day
 eq(winsLine([], { rest: true }).line, 'Rest is part of today\'s plan.'); ok(/^No wins yet today/.test(winsLine([]).line));
-eq(winsLine(w).line, '2 wins today · You completed your planned session');
+eq(winsLine(w).line, '2 wins today · Activity logged'); // 17 Dec 2026: no guessed completion (owner's brief §2)
 const c1 = toCelebrate(w, [], { now: NOW }); eq(c1.id, w[0].id); eq(toCelebrate(w, remember([], [c1.id]), { now: NOW }).id, w[1].id, 'each win once');
 eq(toCelebrate(dayWins(S, { now: NOW, key: '2026-12-12' }), [], { now: NOW }), null, 'a backfilled past day is never celebrated');
 eq(remember(Array.from({ length: 100 }, (_, i) => 'x' + i), ['y']).length, 60, 'bounded');

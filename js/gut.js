@@ -125,3 +125,30 @@ export function startChange(S, id, { now = Date.now(), tz } = {}) { if (!CHANGES
 
 /** Organs the digestive view would show. Not bundled yet (see js/organs.js ORGAN_ASSETS). */
 export const GUT_ORGANS = Object.freeze(['stomach', 'liver', 'gallbladder', 'pancreas', 'small intestine', 'large intestine']);
+
+/* ---------- The gut plan (Longevity clinic layout, js/longevity-plan.js; QK 18 Dec 2026) ----------
+ * Same rules as above: no elimination diet, no supplements, no blanket fibre push, no microbiome score. General,
+ * low-risk steps with their evidence; the one personal change (oneChange) leads the plan when there is one. */
+export const PLAN_SRC = Object.freeze({
+  nice: 'NICE CG61, irritable bowel syndrome in adults, diet and lifestyle advice: regular meals, take time to eat, enough fluids, up to 3 cups of tea or coffee, less alcohol and fizzy drinks (nice.org.uk)',
+  wastyk: 'Wastyk 2021, 10-week trial: more fermented foods (yoghurt, kefir, fermented vegetables) raised gut microbe variety and lowered inflammation markers (Cell 184:4137, doi:10.1016/j.cell.2021.06.019)',
+  johannesson: 'Johannesson 2011, trial: more physical activity eased IBS symptoms over 12 weeks (Am J Gastroenterol 106:915, doi:10.1038/ajg.2011.31)',
+  dainese: 'Dainese 2004: light exercise helped gas move through the gut in people with bloating (Am J Med 116:536, doi:10.1016/j.amjmed.2003.12.018)',
+  fodmap: 'Low-FODMAP diets are for IBS and need a dietitian; not a general plan (British Dietetic Association food fact sheet, bda.uk.com)',
+});
+const gc = (id, title, body, level, src, why) => ({ id, title, body, level, sources: [].concat(src).map(text => ({ text })), why: [].concat(why || []) });
+export function gutPlan(S = {}, obs = null, pick = null, { warn = null } = {}) {
+  const ctx = gutContext(S), plan = { care: [], food: [], habits: [], moves: [], doctor: [] };
+  if (warn?.stop) { plan.doctor.push(warn.advice, ...warn.hits); return plan; }
+  if (pick?.change) plan.care.push(gc('gutOne', pick.reason === 'trying' ? 'The change you are trying' : 'One change to try', pick.change.text, 'guidance', PLAN_SRC.nice, pick.reason === 'trying' ? `Look again on ${pick.followUp}.` : 'Picked from your own notes.'));
+  if (ctx.gutCondition) plan.care.push(gc('gutDoctorPlan', 'Your doctor\'s plan comes first', 'With a digestive condition, follow the plan from your doctor or dietitian. Show them your notes here.', 'guidance', PLAN_SRC.nice, 'You told the app you have a digestive condition.'));
+  plan.food.push(gc('regular', 'Regular meals, taken slowly', 'Eat at about the same times each day, sit down for meals and take your time.', 'guidance', PLAN_SRC.nice, 'The first step in gut-comfort advice.'));
+  plan.food.push(gc('drinks', 'Water first; go easy on tea, coffee and fizzy drinks', 'Drink water through the day. Up to about 3 cups of tea or coffee, and fewer fizzy drinks.', 'guidance', PLAN_SRC.nice, 'Caffeine and fizz can bring on discomfort for some people.'));
+  if (!ctx.minor && !ctx.gutCondition) plan.food.push(gc('fermented', 'Fermented foods most days', 'Dahi or yoghurt, lassi, kefir or pickled vegetables. Start small if your stomach is sensitive.', 'moderate', PLAN_SRC.wastyk, 'In a 10-week trial these raised the variety of gut microbes.'));
+  plan.habits.push(gc('lateMeal', 'Finish dinner a while before bed', 'Leave about 2 to 3 hours between dinner and lying down if late meals leave you uncomfortable.', 'limited', PLAN_SRC.nice, obs?.late?.linked ? 'Your notes link uncomfortable days with late meals.' : 'Late, heavy meals are a common trigger for discomfort.'));
+  plan.moves.push(gc('walkAfter', 'A 10-minute walk after meals', 'An easy walk after a meal, if you feel up to it.', 'limited', PLAN_SRC.dainese, 'Light movement helped gas move along in a small study.'));
+  if (!ctx.minor) plan.moves.push(gc('activeWeek', 'Active most days', '20 to 30 minutes of moderate activity on most days.', 'moderate', PLAN_SRC.johannesson, 'More activity eased gut symptoms in a 12-week trial.'));
+  plan.doctor.push(...WARNING_SIGNS.map(w => w.q + '.'));
+  plan.doctor.push('Before cutting out whole food groups, talk to a doctor or dietitian.');
+  return plan;
+}

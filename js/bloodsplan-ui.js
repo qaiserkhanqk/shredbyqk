@@ -21,6 +21,21 @@ export function initBloodsPlan(host) {
     if (sb && H && sb.dataset.bpsupp === 'confirmnone') { const S = H.S(); ((S.food ||= {}).supp ||= { flags: [] }).confirmedNone = true; S.food.supp.confirmedNoneAt = Date.now(); H.persist(); render(); return; }
     if (sb && H) { const w = H.S().bloodPlan || (H.S().bloodPlan = BP.blank()); w.suppHidden ||= {}; if (sb.dataset.bpsupp === 'hide') w.suppHidden[sb.dataset.id] = Date.now(); else delete w.suppHidden[sb.dataset.id]; H.persist(); render(); return; }
     const cb = e.target.closest('[data-bpcoach]'); if (cb) { messageCoach(cb.dataset.bpcoach); return; }
+    // The plan preview (18 Dec 2026, L1): accept the ticked lines (with any "fewer a week" choice), or decline them all.
+    const pv = e.target.closest('[data-bppreview]');
+    if (pv && H) {
+      const S = H.S(), box = pv.closest('.bp-preview'), how = pv.dataset.bppreview;
+      if (how === 'later') { H.toast?.('Your plan stays as it is. The suggestions wait here.'); return; }
+      if (how === 'decline') { const r = BP.decide(S, 'decline'); if (r.declined.length) H.toast?.('No changes made to your plan.'); }
+      if (how === 'accept') {
+        const ticked = [...(box?.querySelectorAll('input[data-bpitem]') || [])].filter(x => x.checked).flatMap(x => x.dataset.keys.split(' '));
+        const perWeek = {}; for (const sel of box?.querySelectorAll('select[data-bppw]') || []) perWeek[sel.dataset.bppw] = +sel.value;
+        if (!ticked.length) { H.toast?.('Tick at least one change, or choose "No thanks".'); return; }
+        const r = BP.decide(S, 'accept', ticked, { perWeek });
+        if (r.accepted.length) H.toast?.('Added to your plan. You can undo any of them on the Bloods page.');
+      }
+      H.persist(); render(); H.onChange?.(); return;
+    }
     const b = e.target.closest('[data-bp]'); if (!b || !H) return;
     const S = H.S(), how = b.dataset.bp;
     if (how === 'undo') { if (BP.undo(S, b.dataset.key)) H.toast?.('Taken out of your plan.'); }
@@ -79,6 +94,30 @@ function changeLi(c, undo = true) {
   return `<li class="bp-change" data-bpkey="${esc(c.key)}"><span class="small"><b>${esc(BP.changeText(c))}</b></span>
     <span class="muted small bp-why">Why: ${esc(c.why)}</span>${undo ? ` <button type="button" class="linkbtn" style="margin-left:6px" data-bp="undo" data-key="${esc(c.key)}" aria-label="Undo: ${esc(c.text)}">Undo</button>` : ''}</li>`;
 }
+/**
+ * The one plan preview (js/bloodsplan.js preview; 18 Dec 2026, department finding L1): every suggested change grouped by
+ * calories, meals, activity, strength, stress and recovery, each listed once with the results behind it. Nothing applies
+ * until the person accepts. She can untick a line or choose fewer sessions (change), accept, decline, or leave it.
+ */
+export function previewHTML(S) {
+  const P = BP.preview(S); if (!P) return '';
+  const item = i => `<li class="bp-pitem"><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" checked data-bpitem="${esc(i.id)}" data-keys="${esc(i.keys.join(' '))}" aria-label="Add: ${esc(i.text)}">
+      <span class="small"><b>${esc(i.text)}</b><span class="muted small bp-why"> Why: ${esc(i.reasons.join('; '))}.</span></span></label>
+      ${i.perWeek > 1 ? `<label class="small">How many a week <select data-bppw="${esc(i.action)}" aria-label="How many a week: ${esc(i.text)}">${Array.from({ length: i.perWeek }, (_, k) => k + 1).reverse().map(n => `<option value="${n}">${n}</option>`).join('')}</select></label>` : ''}
+      <span class="muted small" data-bpreview>Not reviewed</span></li>`;
+  const groups = P.groups.map(g => `<div class="bp-pgroup" data-domain="${g.id}"><span class="small"><b>${esc(g.label)}</b></span>
+      ${g.items.length ? `<ul class="bp-list">${g.items.map(item).join('')}</ul>` : `<p class="muted small" style="margin:0">${esc(g.none)}</p>`}</div>`).join('');
+  const src = P.sources.map(x => `<li class="small" data-bpsource="${esc(x.rule)}"><b>${esc(x.name)}</b> ${esc(x.value)} ${esc(x.unit)} · sample ${esc(x.date)} · ${esc(x.range)}.<br><span class="muted">${esc(x.extraction.text)}</span></li>`).join('');
+  return `<div class="card stack bp-preview" id="bpPreview" data-bppreviewid="${esc(P.id)}" style="gap:8px"><span class="eyebrow">Suggested from your blood results</span>
+    <b>A plan to review: ${P.count} change${P.count === 1 ? '' : 's'}</b>
+    <p class="small" style="margin:0">Nothing changes until you choose. Untick anything you don't want.</p>
+    <p class="small" style="margin:0" data-bpreviewstatus><b>${esc(P.review.text)}</b></p>
+    ${groups}
+    ${P.doctor.length ? `<p class="small" style="margin:0">For your doctor: ${esc(P.doctor.join(' '))}</p>` : ''}
+    <details class="more-list"><summary>The results behind this (${P.sources.length})</summary><ul class="bp-list">${src}</ul></details>
+    <p class="muted small" style="margin:0">Patterns to plan around, not a diagnosis.</p>
+    <div class="btn-row"><button type="button" class="ghost" data-bppreview="decline">No thanks</button><button type="button" class="ghost" data-bppreview="later">Decide later</button><button type="button" class="cta" data-bppreview="accept">Add the ticked changes</button></div></div>`;
+}
 /** The card for one upload. Pure apart from the state it reads (tests use it through the DOM). */
 export function cardHTML(w, card) {
   if (!card) return '';
@@ -87,16 +126,19 @@ export function cardHTML(w, card) {
     return `<div class="card stack bp-card" data-bpcard="${esc(card.id)}" style="gap:6px"><span class="eyebrow">Changed by your coach</span><ul class="bp-list">${xs || '<li class="small">Your coach changed your bloods plan.</li>'}</ul>
       <div class="btn-row">${H?.S().cloud?.coach ? '<button type="button" class="ghost" data-bpcoach="blood">Message your coach</button>' : ''}<button class="cta" type="button" data-bp="ok" data-card="${esc(card.id)}">OK</button></div></div>`;
   }
-  const added = (card.added || []).map(k => w.changes[k]).filter(c => c && !c.coachRemoved);
+  // 18 Dec 2026 (L1): suggestions still waiting are shown in the plan preview, not as changes already made.
+  const preview = H ? previewHTML(H.S()) : '';
+  const added = (card.added || []).map(k => w.changes[k]).filter(c => c && !c.coachRemoved && !c.pending && !(preview && c.area === 'nudge'));
   const urgent = (card.urgent || []).map(u => `<li class="small bp-urgent"><b>Please see your doctor soon about this result.</b> <span class="muted">${esc(u.why)}</span></li>`).join('');
   const doctor = (card.doctor || []).map(u => `<li class="small"><b>Please see your doctor about this result.</b> No change to your plan. <span class="muted">${esc(u.why)}</span></li>`).join('');
   const removed = (card.removed || []).map(r => `<li class="small bp-back">${r.back ? '<b>Back in range.</b> ' : ''}Taken out of your plan: ${esc(r.texts.join('; '))}. <span class="muted">${esc(r.why)}</span></li>`).join('');
   const hold = (card.urgent || []).length ? '<p class="small" style="margin:0">No increase in your training this week.</p>' : '';
   const n = added.length;
-  const head = n ? `${n} change${n === 1 ? '' : 's'} to your plan from your blood results` : removed ? 'Your plan, after your new results' : 'About your blood results';
+  const head = n ? `${n} change${n === 1 ? '' : 's'} to your plan from your blood results` : preview ? 'Your blood results: suggestions to review' : removed ? 'Your plan, after your new results' : 'About your blood results';
   return `<div class="card stack bp-card" data-bpcard="${esc(card.id)}" style="gap:6px"><span class="eyebrow">From your blood results</span>
     <b>${esc(head)}</b>${hold}
     ${urgent || doctor ? `<ul class="bp-list">${urgent}${doctor}</ul>` : ''}
+    ${preview}
     ${n ? foldList(added.map(c => changeLi(c))) : ''}
     ${removed ? `<ul class="bp-list">${removed}</ul>` : ''}
     ${n ? '<p class="muted small" style="margin:0">Patterns to plan around, not a diagnosis.</p>' : ''}
@@ -128,8 +170,9 @@ export function bloodsHTML() {
   if (!H) return '';
   const S = H.S(), w = S.bloodPlan, ch = w ? BP.active(w) : [], card = w && BP.openCard(w);
   const tips = BP.foodBias(S).tips;
+  const pv = card ? '' : previewHTML(S); // the open card already carries the preview
   return `<div class="card stack" id="bpPlan"><b>Your plan changes from bloods</b>
-    ${card ? cardHTML(w, card) : ''}
+    ${card ? cardHTML(w, card) : pv}
     ${ch.length ? (card ? `<details class="more-list"><summary>All ${ch.length} changes</summary><ul class="bp-list">${ch.map(c => changeLi(c)).join('')}</ul></details>` : foldList(ch.map(c => changeLi(c)))) : '<p class="muted small" style="margin:0" id="bpNone">No changes from your bloods right now.</p>'}
     ${tips.length ? `<p class="muted small" style="margin:0">${esc(tips.join(' '))}</p>` : ''}
     ${BP.holdActive(w) ? `<p class="small" style="margin:0">No increase in your training until you've seen your doctor about your result.</p>${Object.keys(w.urgentOpen || {}).length ? '<div class="btn-row"><button type="button" class="ghost" data-bp="resolve">I\'ve seen a doctor about this result</button></div>' : ''}` : ''}</div>

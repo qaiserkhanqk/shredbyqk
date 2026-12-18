@@ -62,6 +62,7 @@ import * as FP from './foodplus.js';
 import * as PLUS from './foodplus-ui.js';
 import * as TAGS from './daytags.js';
 import * as NOTE from './weeknote.js';
+import * as UN from './urgent-note.js'; // urgent help for the weekly note and the food box (M1, 18 Dec 2026)
 import * as MR from './mealremind.js';
 import { foodNotes } from './foodsync.js';
 
@@ -321,7 +322,11 @@ export function initFood(c) {
   $('#foodWeight').onclick = onWeightClick;
   // Scale weigh-ins that just came in from Apple Health (js/health-ui.js): redraw the weight card and its check-in.
   globalThis.addEventListener?.('shred:weights', () => { decision = null; try { renderWeight(); } catch (e) { console.warn('weight redraw', e); } });
-  $('#foodWeight').addEventListener('change', e => { if (e.target.id !== 'wkNoteText') return; NOTE.setText(adaptState(), e.target.value); decision = null; ctx.persist(); renderWeight(); });
+  // The weekly note's words are checked before anything else (M1, 18 Dec 2026): a failed save still shows the help.
+  $('#foodWeight').addEventListener('change', e => { if (e.target.id !== 'wkNoteText') return; NOTE.setText(adaptState(), e.target.value); decision = null; wnHelpClosed = null;
+    const g = UN.guardedSave(e.target.value, ctx.persist); if (!g.saved) ctx.toast('The note could not be saved on this phone. Help is still below.'); renderWeight(); });
+  // The food box: "Not what I meant" shows the foods for these exact words (the help stays one tap away on Mind).
+  $('#foodResults')?.addEventListener('click', e => { if (!e.target.closest('[data-foodhelp]')) return; foodHelpOk = $('#foodSearch').value; renderResults(); });
   setInterval(checkinNotice, 30 * 60e3); setTimeout(checkinNotice, 2000); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkinNotice(); });
   // Opening the app (start, or coming back to it) catches up on meal reminders missed while it was closed.
   setInterval(mealReminders, 5 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) mealReminders({ opened: true }); else F().remindSeen = Date.now(); }); // saved with the next save (saving here could overwrite a newer copy)
@@ -575,15 +580,17 @@ function mySuppHTML(c) {
   const S = F().supp || {}, mine = S.mine || [], future = viewDays < 0, took = suppTook(), when = suppWhen();
   const guideIds = new Set(SUPP.guide(c).items.filter(i => !i.askFirst).map(i => i.id)), extra = mine.filter(m => !guideIds.has(SUPP.match(m.name)?.id));
   const dayFood = viewDays < 0 ? [] : N.dayTotals(F().log, viewT()).items;
-  const tot = SUPP.totals(mine, SUPP.foodCaffeine(dayFood)).filter(x => x.over || x.sources.length > 1);
+  // An amount that is missing or can be read two ways is never counted as 0: its row says "not complete" (17 Dec 2026).
+  const tot = SUPP.totals(mine, SUPP.foodCaffeine(dayFood)).filter(x => x.over || x.sources.length > 1 || (x.unresolved?.length && (x.sources.length + x.unresolved.length > 1 || x.unresolved.some(u => u.raw))));
   const names = [...new Set([...SUPP.CHOICES.map(x => x.name), ...SUPP.guide(c).items.filter(i => !i.askFirst).map(i => i.name)])];
   const rows = extra.map(m => { const v = SUPP.check(m, c), t = SUPP.TIMES.find(x => x.id === m.time);
     return `<div class="supp mine v-${v.kind}" data-mysupp="${esc(m.id)}"><div class="supp-top"><b>${esc(m.name)}</b>${future ? '' : `<button type="button" class="ghost supp-tick ${took.has(m.id) ? 'on' : ''}" data-supptick="${esc(m.id)}" aria-pressed="${took.has(m.id)}" aria-label="${esc(m.name)} taken ${esc(when)}">${took.has(m.id) ? '✓ ' + tr('Taken') : tr('Take')}</button>`}</div>
       <span class="data small">${esc([m.dose, t ? tr(t.label) : '', m.contains ? `${tr('Contains')}: ${m.contains}` : ''].filter(Boolean).join(' · '))}</span><span class="small supp-check">${esc(v.text)}</span>${v.caution ? `<span class="muted small">${esc(v.caution)}</span>` : ''}
       <button type="button" class="linkbtn" data-suppdel="${esc(m.id)}" aria-label="Remove ${esc(m.name)} from my supplements">${tr('Remove')}</button></div>`; }).join('');
-  const totHTML = tot.length ? `<div class="supp-totals" id="suppTotals"><span class="eyebrow">${tr('Daily totals')}</span>${tot.map(x => `<p class="small${x.over ? ' over' : ''}" style="margin:0" data-supptot="${x.key}"><b>${esc(x.name)}: ${fmt(x.amount)} ${x.unit}</b> from ${esc(x.sources.join(' + '))}. ${x.over
+  const gaps = x => x.unresolved?.length ? ` Not complete: the amount for ${esc(SUPP.unresolvedText(x.unresolved))} isn't counted. Correct it (remove the item and add it again with the amount and unit from the label).` : '';
+  const totHTML = tot.length ? `<div class="supp-totals" id="suppTotals"><span class="eyebrow">${tr('Daily totals')}</span>${tot.map(x => `<p class="small${x.over ? ' over' : ''}${x.unresolved?.length ? ' incomplete' : ''}" style="margin:0" data-supptot="${x.key}"${x.unresolved?.length ? ' data-suppincomplete="1"' : ''}><b>${esc(x.name)}: ${x.amount > 0 ? `${x.unresolved?.length ? 'at least ' : ''}${fmt(x.amount)} ${x.unit}` : 'amount not known'}</b>${x.sources.length ? ` from ${esc(x.sources.join(' + '))}` : ''}. ${x.over
       ? `That's above the usual daily upper limit of ${fmt(x.max)} ${x.unit} ${esc(x.why)}. Consider a lower dose, and check with your doctor or pharmacist.`
-      : `Under the usual daily limit of ${fmt(x.max)} ${x.unit}.`}</p>`).join('')}</div>` : '';
+      : x.unresolved?.length ? `The app can't say whether you are under the usual daily limit of ${fmt(x.max)} ${x.unit} yet.` : `Under the usual daily limit of ${fmt(x.max)} ${x.unit}.`}${gaps(x)}</p>`).join('')}</div>` : '';
   const cl = SUPP.clashes(mine, { foodToday: dayFood.map(x => x.name || ''), testSoon: { tsh: !!bloodTestDue(ctx.S) }, meds: Object.keys(ctx.S?.profile?.health || {}).filter(k => k !== 'pregnant' && ctx.S.profile.health[k]), flags: SUPP.declaredFlags(ctx.S) });
   const clHTML = cl.length ? `<div class="supp-totals" id="suppClashes"><span class="eyebrow">${tr('Worth knowing')}</span>${cl.map(x => `<p class="small${x.level === 'warn' ? ' over' : ''}" style="margin:0" data-suppclash="${x.id}">${esc(x.text)}</p>`).join('')}</div>` : '';
   return `<div class="stack" id="mySupp"><div class="card-head"><b>${tr('My supplements')}</b>${mine.length && !future ? `<span class="data small" id="suppTaken">${took.size ? [...took].filter(id => mine.some(m => m.id === id)).length : 0} / ${mine.length} ${viewDays === 0 ? tr('today') : esc(when)}</span>` : ''}</div>
@@ -632,7 +639,7 @@ function renderSuppToday(focusId) {
   const over = SUPP.totals(mine, SUPP.foodCaffeine(dayFood)).filter(x => x.over);
   const rows = mine.map(m => {
     const v = SUPP.check(m, c), t = SUPP.TIMES.find(x => x.id === m.time), mk = future ? null : suppMark(m.id, day);
-    const warns = [...(['above', 'doctor', 'blocked'].includes(v.kind) ? [v.text] : []),
+    const warns = [...(['above', 'doctor', 'blocked', 'unclear'].includes(v.kind) ? [v.text] : []),
       ...over.filter(x => x.sources.includes(m.name)).map(x => `${x.name}: ${fmt(x.amount)} ${x.unit} today, above the usual daily limit of ${fmt(x.max)} ${x.unit}.`)];
     const meta = [m.dose, t ? tr(t.label) : ''].filter(Boolean).join(' · ');
     const act = future ? '' : mk
@@ -1140,6 +1147,15 @@ function onPlannedClick(e) {
 }
 
 /* ---------- Search: places first, then foods ---------- */
+// The food box is a note too: someone may type how they feel. Same check and card as the mood note (js/urgent-note.js).
+let foodHelpOk = null; // the exact words the person said were not meant that way ("Not what I meant: show foods")
+function showFoodHelp(text, box = $('#foodResults')) {
+  const fl = UN.noteSafety(text); if (!fl || foodHelpOk === text) return false;
+  UN.markSession(ctx.S.ownerUid, fl); // which account and day only, never the words
+  box.hidden = false;
+  box.innerHTML = UN.helpCardHTML(fl, { id: 'foodNoteSupport', where: 'none', text, close: 'data-foodhelp="ok"', closeLabel: 'Not what I meant: show foods' });
+  return true;
+}
 function renderResults() {
   N.setHomeCountry(shopsIn()); // their country's chain versions first, in search and voice ("zinger" → KFC Zinger (UAE))
   const raw = $('#foodSearch').value, q = voiceFoodText(raw), box = $('#foodResults');
@@ -1150,6 +1166,8 @@ function renderResults() {
   // Empty box: still show a meal that was read but not added (after searching and adding one food it missed).
   if (!q.trim()) { box.hidden = !heldMeal?.items.length; box.innerHTML = heldMeal?.items.length ? heldCard() : ''; return; }
   box.hidden = false;
+  // Words that sound unsafe get the help card first, and nothing is searched or sent to a server (M1, 18 Dec 2026).
+  if (showFoodHelp(raw)) return;
   // "take out sweet lassi": the foods named come off today's log, they aren't added again.
   const rm = removeRequest(q);
   let mealCard = '';
@@ -1639,6 +1657,8 @@ async function runPhoto(file, hint = null, depth = null) {
   const box = $('#foodPhotoBox');
   // Words typed or said before snapping ("restaurant karahi, 2 naan") go with the photo as a hint.
   if (hint === null) { hint = $('#foodSearch').value.trim(); if (hint) { $('#foodSearch').value = ''; renderResults(); } }
+  // A photo note that sounds unsafe: the help comes up and the words do not go with the photo (M1, 18 Dec 2026).
+  if (hint && UN.noteSafety(hint)) { showFoodHelp(hint); hint = ''; }
   box.hidden = false; box.innerHTML = '<div class="card snap-card"><b>Adding your meal…</b><p class="muted small" style="margin:6px 0 0">The app is naming each dish and counting portions.</p></div>';
   const readId = uid(); // which read this is: a late double-check of an earlier read must not replace it
   try {
@@ -1766,7 +1786,7 @@ function onSnapClick(e) {
     }
     snap.share = false; ctx.persist(); renderFood(); return renderSnap();
   }
-  if (e.target.closest('#snapReread')) { const h = $('#snapHint').value.trim(); if (h && snap.file) runPhoto(snap.file, h, snap.depth); return; }
+  if (e.target.closest('#snapReread')) { const h = $('#snapHint').value.trim(); if (h && UN.noteSafety(h)) { showFoodHelp(h); $('#foodResults')?.scrollIntoView({ block: 'center' }); return; } if (h && snap.file) runPhoto(snap.file, h, snap.depth); return; }
   const del = e.target.closest('[data-sdel]'); if (del) return removeEntries([del.dataset.sdel]);
   const u = e.target.closest('[data-usual]');
   if (u) {
@@ -1967,6 +1987,7 @@ async function cloudHeard(blob, before, session) {
 // allowed Food AI only; offline or any failure leaves the card exactly as the phone read it.
 async function cloudVoiceHelp() {
   const q = $('#foodSearch').value; if (!heardByVoice || !q.trim() || aiExtra?.q === q) return;
+  if (UN.noteSafety(q) && foodHelpOk !== q) return; // words that sound unsafe are not sent anywhere (M1)
   const endpoint = FOODCLOUD_CONFIG.voiceParseEndpoint || (PHOTO_CONFIG.endpoint ? PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-voice-parse') : '');
   // English only: each open question goes on its own (words only); an answer can tick a food only if it names one dish
   // in the app's list (js/voicetier.js cloudVerdict).
@@ -2259,7 +2280,7 @@ function renderWeight() {
       ${decision.choices.length ? '' : '<button type="button" class="ghost full" data-choice="ok">OK</button>'}</div>`
     : due ? `<div class="checkin"><span class="eyebrow">Weekly check-in</span><b>${ws.length ? 'Check-in day' : 'Your first weigh-in'}</b><p class="small">Weigh yourself in the morning, after the toilet and before breakfast, and enter it below. Every week the app reads your weight trend and suggests your next step.</p></div>` : '';
   const recentW = ws.slice(-7).reverse();
-  box.innerHTML = `<div class="card-head"><b>${tr('Your weight')}</b>${last ? `<span class="data">${last.kg} kg${trendNow != null ? ` <span class="muted">· trend ${trendNow}</span>` : ''}</span>` : ''}</div>
+  box.innerHTML = `${weekNoteHelpHTML(A)}<div class="card-head"><b>${tr('Your weight')}</b>${last ? `<span class="data">${last.kg} kg${trendNow != null ? ` <span class="muted">· trend ${trendNow}</span>` : ''}</span>` : ''}</div>
     ${ci}
     ${hkWeighHTML(ws)}
     ${weekNoteHTML(due)}
@@ -2281,6 +2302,14 @@ function hkWeighHTML(ws) {
   const hw = healthWeighIn(ws); if (!hw) return '';
   const when = new Date(hw.at).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   return `<p class="small" style="margin:0" id="wkFromHealth">${hw.kg} kg from Apple Health (${esc(hw.srcName || 'your scale')}), ${esc(when)}${hw.edited ? ', changed by you' : ''}. <button type="button" class="linkbtn" id="wkFix">Change it</button></p>`;
+}
+// The weekly note's words, checked with the reviewed rules (js/urgent-note.js). The help card goes above the check-in,
+// so it comes before any coaching. It is worked out from the note itself, so it is right after an edit, offline, after
+// a failed save and for whichever account is open. The note still goes to the coach only as before (when linked).
+let wnHelpClosed = null; // the note (by its time) whose help card was closed
+function weekNoteHelpHTML(A) {
+  const n = NOTE.currentNote(A), fl = UN.noteSafety(n?.text); if (!fl || wnHelpClosed === n.at) return '';
+  return UN.helpCardHTML(fl, { id: 'wkNoteSupport', where: ctx.S.cloud?.coach ? 'coach' : 'phone', text: n.text, close: `data-wnhelp="${n.at}"` });
 }
 // A note on this week's check-in (js/weeknote.js): quick reasons and a line of text. Any reason holds the targets.
 function weekNoteHTML(due) {
@@ -2306,6 +2335,7 @@ function onWeightClick(e) {
   if (e.target.closest('#cyUnmark')) { const k = FP.dayKey(Date.now()); F().preDays = (F().preDays || []).filter(x => x !== k); decision = null; ctx.persist(); return renderWeight(); }
   if (e.target.closest('#cyOff')) { F().cycleOn = false; decision = null; ctx.persist(); ctx.toast('Turned off'); return renderWeight(); }
   if (e.target.closest('#cyStart')) { (F().periods ||= []).push(Date.now()); ctx.persist(); ctx.toast('Noted. The app doesn\'t send this anywhere.'); return renderWeight(); }
+  const wh = e.target.closest('[data-wnhelp]'); if (wh) { wnHelpClosed = +wh.dataset.wnhelp; return renderWeight(); }
   const wn = e.target.closest('[data-wnote]');
   if (wn) { NOTE.toggleReason(adaptState(), wn.dataset.wnote); decision = null; ctx.persist(); return renderWeight(); }
   const r = e.target.closest('[data-range]'); if (r) { wRange = r.dataset.range; return renderWeight(); }

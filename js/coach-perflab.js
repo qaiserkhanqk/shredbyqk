@@ -205,13 +205,25 @@ async function openReplay(r, t = null) {
   replayView?.destroy?.(); replayView = null;
   box.innerHTML = '<p class="muted small" role="status">Loading the skeleton…</p>';
   try {
-    const [K, U] = await Promise.all([import('./skeleton3d.js'), import('./move-ui.js')]);
+    const [K, U, A, RP] = await Promise.all([import('./skeleton3d.js'), import('./move-ui.js'), import('./anatomy-4d.js'), import('./replay-pose.js')]);
     const skeleton = await K.loadSkeleton();
     const frames = K.angleFrames(r.curves, r.deep.hidden || []);
     const before = earlierReplay(t), dateOf = x => new Date(x.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    // 17 Dec 2026 (brief §6): two trials are drawn together only when protocol, athlete, frame timing, camera set-up
+    // and (for a squat) the phases match. Otherwise the comparison button is off and the reason is given.
+    const kneeSide = x => ((x.report.curves?.kneeR || []).filter(v => v != null).length > (x.report.curves?.kneeL || []).filter(v => v != null).length ? 'R' : 'L');
+    const phasesOf = x => A.squatPhases(A.bendSeries(K.angleFrames(x.report.curves, x.report.deep?.hidden || []), 'knee', kneeSide(x)));
+    const cmpOk = before && t ? RP.compareCheck(t, before, { phasesOf }) : null;
+    // Paths only where the angles that place the joint were sent: wrists need shoulder and elbow angles (otherwise the
+    // arms are illustrative), ankles need hip and knee angles. Unsupported paths are left out and said so.
+    const sent = k => (r.curves?.[k] || []).some(v => v != null) && !(r.deep.hidden || []).includes(k);
+    const NEED = { ankleL: ['hipL', 'kneeL'], ankleR: ['hipR', 'kneeR'], kneeL: ['hipL'], kneeR: ['hipR'], wristL: ['shoulderL', 'elbowL'], wristR: ['shoulderR', 'elbowR'] };
+    const pathKeys = Object.keys(NEED).filter(k => NEED[k].every(sent)), noPath = Object.keys(NEED).filter(k => !pathKeys.includes(k));
+    const PW = { ankleL: 'left ankle', ankleR: 'right ankle', kneeL: 'left knee', kneeR: 'right knee', wristL: 'left wrist', wristR: 'right wrist' };
     replayView = U.mountViewer(box, frames, { skeleton, solve: K.solveFromAngles, proportions: false, labelText: 'Server 3D estimate', recordedView: 'front', startView: 'side', // the angles face the body to +Z (the viewer's front)
-      heldLabel: true, paths: ['ankleL', 'ankleR', 'kneeL', 'kneeR', 'wristL', 'wristR'],
-      compare: before ? { frames: K.angleFrames(before.report.curves, before.report.deep.hidden || []), label: `the ${dateOf(before)} test` } : null,
+      heldLabel: true, paths: pathKeys,
+      compare: before ? (cmpOk?.ok ? { frames: K.angleFrames(before.report.curves, before.report.deep.hidden || []), label: `the ${dateOf(before)} test` } : { disabled: cmpOk?.reasons || ['The earlier test could not be checked.'], label: `the ${dateOf(before)} test` }) : null,
+      notes: noPath.length ? [`Paths left out (the angles that place them were not sent): ${noPath.map(k => PW[k]).join(', ')}.`] : [],
       // 17 Dec 2026 (QK master brief rev 3): labelled an angle-driven illustration, squat phases from the knee curve;
       // the viewer adds the "arms are illustrative" line when no shoulder angles are sent.
       dataType: 'angles', movement: t?.preset || r.summary?.preset || '',

@@ -405,16 +405,19 @@ export function chunks(ws, size = 8) {
 
 /* ---------- Lessons: one idea, one action, one recall question ---------- */
 export const LESSONS = [
-  { id: 'plastic', title: 'Your brain can change', mins: 2, go: 'speed',
-    body: ['Your brain changes every day. Connections you use get stronger; ones you don\'t, fade. This is called neuroplasticity, and it continues at every age.',
+  // 18 Dec 2026 (finding B1): lessons describe research, never a change in the reader's own brain (tests/brain-claims).
+  { id: 'plastic', title: 'How learning works in the brain', mins: 2, go: 'speed',
+    body: ['Research shows brains keep adapting at every age: connections that get used tend to strengthen, and ones that don\'t tend to fade. Scientists call this neuroplasticity.',
       'It needs three things: a challenge just beyond what\'s easy, repetition, and sleep to lock it in.'],
     action: 'Do one Speed Flash session today.',
     quiz: { q: 'What locks in what your brain learned today?', options: ['Coffee', 'Sleep', 'Scrolling'], answer: 1 } },
-  { id: 'exercise', title: 'Training grows your memory centre', mins: 2, go: 'train',
-    body: ['In a year-long trial, older adults who walked briskly 3 times a week grew their hippocampus (the brain\'s memory centre) by about 2%. The group that only stretched lost about 1.4%.',
-      'Exercise raises BDNF, a protein that helps brain cells grow and connect. Cardio and strength training both count.'],
+  // Erickson KI et al., "Exercise training increases size of hippocampus and improves memory", PNAS 2011;108(7):3017-3022
+  // (120 adults aged 55-80, one year of brisk walking 3x/week vs stretching; MRI). Reported as the trial's group average.
+  { id: 'exercise', title: 'Exercise and memory: what one trial found', mins: 2, go: 'train',
+    body: ['In a year-long trial (Erickson and colleagues, PNAS 2011), 120 older adults either walked briskly 3 times a week or only stretched. On research scans, the hippocampus (an area important for memory) was on average about 2% larger in the walking group after the year, and about 1.4% smaller in the stretching group. That is a group average from one study; this app does not measure your brain, and nothing you do here shows a change in it.',
+      'In studies, exercise raises BDNF, a protein involved in how brain cells connect. Regular cardio and strength training are both linked with better long-term brain health.'],
     action: 'Get your heart rate up for 20–30 minutes, three times this week.',
-    quiz: { q: 'In the trial, what happened to the memory centre of people who did cardio?', options: ['It grew', 'It shrank', 'No change'], answer: 0 } },
+    quiz: { q: 'In that trial, what did the scans show on average for the walking group?', options: ['A slightly larger memory area than at the start', 'A smaller memory area', 'No difference from stretching'], answer: 0 } },
   { id: 'sleep', title: 'Sleep saves what you learned', mins: 2, go: null,
     body: ['Sleep helps lock in what you learned: during deep sleep your brain replays the day and moves memories into long-term storage. After a short night, attention drops first.',
       'Adults need 7–9 hours. A fixed wake-up time helps most, even at weekends.'],
@@ -450,7 +453,7 @@ export const LESSONS = [
       'Hearing aids and glasses, when you need them, keep you hearing, seeing and taking part, and staying involved with people is one of the things on that list.'],
     action: 'If you haven\'t this year: get your eyes, hearing, blood pressure and cholesterol checked.',
     quiz: { q: 'Which of these can you do something about?', options: ['Untreated hearing loss', 'Your age', 'Your genes'], answer: 0 } },
-  { id: 'people', title: 'People keep your brain young', mins: 2, go: null,
+  { id: 'people', title: 'People and brain health', mins: 2, go: null,
     body: ['Loneliness is one of the 14 risk factors. Conversation, shared meals and helping others give the brain some of its richest workouts.',
       'Praying in congregation, visiting family and training with a friend all count. A structured, coached programme also beat going it alone in the US POINTER trial (2025).'],
     action: 'This week: train with a friend, or call someone you haven\'t spoken to in a while.',

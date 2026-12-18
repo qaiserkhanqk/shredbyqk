@@ -10,6 +10,7 @@
 //  • "Change how often we check in" (S.contactPrefs, no price change) is separate from "Change my membership".
 //  • Membership is never shown on scores, rankings or coaching messages, and never changes because of a goal, a miss,
 //    a preference or a request for help (the goal-reached flow below leaves it exactly as it was).
+import * as GR from './goalrecord.js';
 
 export const UNAVAILABLE = 'Membership details aren\'t available in the app yet. Ask QK.';
 export const MISSING = 'Not shown in the app yet';
@@ -86,17 +87,78 @@ export const GOAL_REACHED = Object.freeze({
     { id: 'finish', label: 'Finish with a plan I can keep' },
   ]),
 });
+const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const dayList = ds => ds.map(d => WEEKDAY[d]).filter(Boolean).join(', ');
+export const NO_BILLING = 'This does not change, pause or cancel any membership or payment.';
+/** The last progress the app can vouch for: real sessions (not demo), the newest one's date, the count in 28 days. */
+export function lastVerified(S, now) {
+  const real = (S?.sessions || []).filter(x => x && !x.demo && x.at > 0 && x.at <= now);
+  if (!real.length) return null;
+  const last = Math.max(...real.map(x => x.at)), days = new Set(real.filter(x => now - x.at < 28 * 864e5).map(x => new Date(x.at).toDateString())).size;
+  return { at: last, days28: days, text: `Last session logged ${day(last)}. ${days} training day${days === 1 ? '' : 's'} logged in the last 4 weeks.` };
+}
+/**
+ * What each goal-reached choice will do, shown BEFORE anything changes (owner's brief §4, 17 Dec 2026). Pure.
+ * opts: { synced (signed in and syncing), goalOptions ([{ id, label }] relevant next goals), goalText (their words) }
+ * Returns { choice, title, lines, confirm, summary? }. Every preview ends with NO_BILLING: a goal never changes billing.
+ */
+export function goalPreview(S, choice, now, { synced = false, goalOptions = [], goalText = '' } = {}) {
+  const days = [...(S?.plan?.days || [])].filter(d => Number.isInteger(d)).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  const mins = typeof S?.plan?.minutes === 'number' ? S.plan.minutes : null;
+  if (choice === 'keep') return { choice, title: 'Keep my routine', confirm: 'Keep my routine', lines: [
+    days.length ? `Your ${days.length} training day${days.length === 1 ? '' : 's'} stay the same: ${dayList(days)}${mins ? `, about ${mins} minutes each` : ''}.` : 'Your sessions stay as they are.',
+    'This is maintenance: keep doing what got you here. No new goal and no extra days are added.',
+    'Change it any time in Training.', NO_BILLING] };
+  if (choice === 'new') return { choice, title: 'Try something new', confirm: 'Show me', goalOptions, lines: [
+    goalText ? `You reached: "${goalText}".` : 'You reached the goal you set.',
+    goalOptions.length ? 'Here are goals that build on it. Pick one to see its plan before anything changes.' : 'Tell QK what you would enjoy next. Nothing changes until you pick.',
+    'Your history and progress stay.', NO_BILLING] };
+  if (choice === 'less') {
+    const cur = CHECKIN.find(c => c.id === checkIn(S))?.label || 'As agreed with QK';
+    return { choice, title: 'Check in less often', confirm: 'Change to monthly', lines: [
+      `Now: ${cur}. After: Monthly.`,
+      synced ? 'Saved on this phone, and QK\'s team sees the new preference after your next sync.' : 'Saved on this phone only. You are not signed in, so QK\'s team will not see it until you sign in, or tell QK yourself.',
+      'Help stays open whenever you ask.', NO_BILLING] };
+  }
+  if (choice === 'finish') {
+    const v = lastVerified(S, now), summary = planSummary(S, now, { goalText });
+    return { choice, title: 'Finish with a plan I can keep', confirm: 'Save my plan', summary, lines: [
+      v ? v.text : 'No sessions are logged in the app yet, so the summary has no progress figures.',
+      'You get a private summary to keep: what you reached, what to keep doing, and how to come back.',
+      'It stays on this phone unless you choose to share it.', NO_BILLING] };
+  }
+  return null;
+}
+/** A keepable, private plan summary (plain text). Only facts from the phone; nothing is invented. */
+export function planSummary(S, now, { goalText = '' } = {}) {
+  const v = lastVerified(S, now), days = [...(S?.plan?.days || [])].filter(d => Number.isInteger(d)).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  const lines = [
+    `Your plan to keep · ${day(now)}`,
+    goalText ? `Goal reached: ${goalText}` : 'Goal reached.',
+    v ? `Last verified progress: ${v.text}` : 'Last verified progress: no sessions logged in the app.',
+    'Next steps:',
+    days.length ? `• Keep training on ${dayList(days)}.` : '• Keep moving on the days that suit you.',
+    '• If a week goes off track, start again with one short session. Nothing needs making up.',
+    'Coming back: open Shred any time. Your history stays on this phone and Training starts from where you are.',
+    NO_BILLING,
+  ];
+  return { text: lines.join('\n'), lines, private: true };
+}
+
 /** The client's choice after a goal. Writes only their choice (and, for "less", their check-in preference). */
-export function afterGoal(S, choice, now) {
+export function afterGoal(S, choice, now, { goalText = '', goalId = null } = {}) {
   if (!GOAL_REACHED.options.some(o => o.id === choice)) return null;
   const before = S.membership ? JSON.stringify(S.membership) : null;
-  S.goalNext = { choice, at: now };
+  S.goalNext = { choice, at: now, ...(goalId ? { recordId: goalId } : {}) }; // recordId: js/goalrecord.js (goalId stays the memory goal's)
+  // 18 Dec 2026 (brief §5A): the goal record keeps the next choice and its follow-up date. It refuses an unmet goal.
+  if (goalId) GR.setNext(S, goalId, choice, now);
   if (choice === 'less') setCheckIn(S, 'monthly', now);
+  if (choice === 'finish') S.goalNext.summary = planSummary(S, now, { goalText }).text; // keepable: shown, saved and exportable
   if ((S.membership ? JSON.stringify(S.membership) : null) !== before) throw new Error('membership changed after a goal');
   return { choice, reply: {
     keep: 'Good. Your routine stays as it is. Change it any time.',
     new: 'Let\'s find something new together. Tell QK what you\'d enjoy, or pick a programme in Training.',
     less: 'Done: check-ins move to monthly. Help is still here whenever you ask.',
-    finish: 'Well done. Your plan and history stay in the app, and you can export them in Settings. Come back any time.',
+    finish: 'Well done. Your plan summary is saved below and on this phone. Your history stays in the app, and you can export it in Settings. Come back any time.',
   }[choice] };
 }

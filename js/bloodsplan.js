@@ -18,7 +18,7 @@
 // Wording: patterns, never causes; never a diagnosis or a treatment; supplements are "talk to your doctor".
 // Pure (no DOM); tests/bloodsplan.test.mjs.
 import * as B from './bloods.js';
-import { RULES, RULE, RETEST_WEEKS, HOLD_DAYS, NUDGE, dishFits } from './bloods-rules.js';
+import { RULES, RULE, RETEST_WEEKS, HOLD_DAYS, NUDGE, dishFits, RULES_REVIEW } from './bloods-rules.js';
 import * as BT from './bloods-tests.js';
 import { daysFor, usable, NOTE_PREFIX } from './weaklinks.js';
 
@@ -176,8 +176,11 @@ export function update(S, now = Date.now()) {
       const key = keyOf(rule.id, a.id);
       if (w.changes[key]) { Object.assign(w.changes[key], { why, sampleAt: e.at, band: b.band }); card.kept.push(key); continue; }
       if (w.undone[key] != null && w.undone[key] >= e.at) continue; // undone for this result: only a newer one brings it back
+      // 18 Dec 2026 (department finding L1): a new change is PROPOSED, not applied. It waits in the one plan preview
+      // (preview() below) until the person accepts, changes or declines it. "See your doctor" notes change nothing in the
+      // plan, so they are information from the start.
       w.changes[key] = { key, rule: rule.id, action: a.id, area: a.area, kind: a.kind || a.id, text: a.text, why, band: b.band, side: b.side,
-        sampleAt: e.at, since: now, ...(a.perWeek ? { perWeek: a.perWeek } : {}), startIndex: 0 };
+        sampleAt: e.at, since: now, ...(a.perWeek ? { perWeek: a.perWeek } : {}), startIndex: 0, ...(a.area === 'nudge' ? {} : { pending: true }) };
       card.added.push(key);
     }
     const retestAt = stale ? now : ['optimal', 'preferred', 'none'].includes(b.band) ? null : Math.max(e.at + (rule.retestWeeks || RETEST_WEEKS) * WEEK, now + 2 * WEEK);
@@ -198,11 +201,90 @@ export function undo(S, key) {
   for (const card of w.cards) if ((card.added || []).includes(key)) (card.undone ||= []).push(key);
   return true;
 }
+/* ---------- 2b. One plan preview (18 Dec 2026, department finding L1) ---------- */
+// Raised results used to add every rule's changes at once (HbA1c + glucose + triglycerides + CRP = 21 lines, "walk after
+// meals" three times, "see your doctor" four times), with no preview. Now every new change waits here, grouped by what
+// it touches, each one listed ONCE however many results asked for it, with the results behind it (date, value and unit,
+// the lab's printed range, how the number got into the app). Nothing in it applies until the person accepts; she can
+// untick any line or ask for fewer sessions first (change), or decline. No new thresholds: the same rules decide what
+// is suggested. Every rule in js/bloods-rules.js is coaching judgement still waiting for clinical review, and the
+// preview says so (RULES_REVIEW).
+export const DOMAINS = Object.freeze([
+  { id: 'calories', label: 'Calories', none: 'No change: your calorie and portion amounts stay the same.' },
+  { id: 'meals', label: 'Meals', none: 'No change.' },
+  { id: 'activity', label: 'Activity', none: 'No change.' },
+  { id: 'strength', label: 'Strength training', none: 'No change.' },
+  { id: 'stress', label: 'Stress', none: 'No change.' },
+  { id: 'recovery', label: 'Recovery and sleep', none: 'No change.' },
+]);
+const DOMAIN_OF = { easyCardio: 'activity', walkAfterMeals: 'activity', daylight: 'activity', lighterDay: 'strength', deloadCheck: 'strength', sleepUp: 'recovery', watchFatigue: 'recovery' };
+export const domainOf = c => (c.area === 'food' ? 'meals' : DOMAIN_OF[c.action] || DOMAIN_OF[c.kind] || (c.area === 'training' ? 'strength' : c.area === 'recovery' ? 'recovery' : null));
+/** How a saved result got into the app, for the preview (extraction quality). */
+export function extraction(e) {
+  const how = e?.via === 'report' ? 'Read from your report and confirmed by you' : e?.via === 'typed' ? 'Typed in by you' : 'How it was entered was not recorded';
+  const notes = [];
+  if (e?.q) notes.push(`the report printed "${e.q}", so the exact number is not known`);
+  if (e?.lo == null && e?.hi == null) notes.push('no lab range saved');
+  return { via: e?.via || null, text: notes.length ? `${how}; ${notes.join('; ')}.` : `${how}.`, exact: !e?.q, labRange: e?.lo != null || e?.hi != null };
+}
+/**
+ * The one plan preview, or null when nothing is waiting.
+ * @returns { id, review, groups: [{ id, label, items: [{ id, text, keys, reasons, perWeek, maxPerWeek }], none }],
+ *   doctor: [string], sources: [{ rule, name, value, unit, date, range, extraction }], count }
+ */
+export function preview(S) {
+  const w = S?.bloodPlan, waiting = pendingChanges(w); if (!waiting.length) return null;
+  const log = logOf(S), sex = sexOf(S), items = new Map();
+  for (const c of waiting) {
+    const d = domainOf(c); if (!d) continue;
+    const id = `${d}:${c.action}`, it = items.get(id) || { id, domain: d, action: c.action, text: c.text, keys: [], reasons: [], rules: [], perWeek: null, maxPerWeek: null };
+    it.keys.push(c.key); if (!it.reasons.includes(c.why)) it.reasons.push(c.why); if (!it.rules.includes(c.rule)) it.rules.push(c.rule);
+    // The same session asked for by several results is still one session (forSession applies it once): the largest ask.
+    if (c.perWeek) it.perWeek = it.maxPerWeek = Math.max(it.perWeek || 0, c.perWeek);
+    items.set(id, it);
+  }
+  const groups = DOMAINS.map(g => ({ id: g.id, label: g.label, items: [...items.values()].filter(i => i.domain === g.id), none: g.none }));
+  const ruleIds = [...new Set(waiting.map(c => c.rule))];
+  const doctor = [...new Set(active(w).filter(c => c.area === 'nudge' && ruleIds.includes(c.rule)).map(c => c.text))];
+  const sources = ruleIds.map(rid => {
+    const rule = RULE[rid], e = rule && latestFor(rule, log).last; if (!e) return null;
+    const r = rangeOf(rule, e, sex), v = B.shown(e);
+    return { rule: rid, name: rule.markers.length > 1 ? B.marker(e.id)?.name || rule.name : rule.name, value: v.value, unit: v.unit, at: e.at, date: fmtDay(e.at),
+      range: rangeText(e, r), rangeSource: r.source, extraction: extraction(e) };
+  }).filter(Boolean);
+  const keys = waiting.map(c => c.key).sort();
+  return { id: `bpp_${keys.join('|')}`, review: RULES_REVIEW, groups, doctor, sources, count: items.size, keys };
+}
+/**
+ * The person's answer to the preview. how: 'accept' (the keys she kept ticked), 'decline' (the keys), with optional
+ * edits { perWeek: { [action]: n } } for a training line ("change": fewer sessions than suggested, never more).
+ * Keys not named stay waiting. A declined change does not come back for the same result; a newer result can suggest it
+ * again (the same rule as Undo). @returns { accepted: [key], declined: [key] }
+ */
+export function decide(S, how, keys = null, edits = {}, now = Date.now()) {
+  const w = ensure(S), out = { accepted: [], declined: [] };
+  const pick = keys ? new Set(keys) : new Set(pendingChanges(w).map(c => c.key));
+  const lines = [];
+  for (const c of pendingChanges(w)) {
+    if (!pick.has(c.key)) continue;
+    if (how === 'accept') {
+      const pw = edits?.perWeek?.[c.action];
+      if (c.area === 'training' && pw != null && +pw >= 1 && +pw <= (c.perWeek || 1)) c.perWeek = Math.round(+pw);
+      delete c.pending; c.acceptedAt = now; out.accepted.push(c.key); lines.push({ kind: 'added', rule: c.rule, text: c.text, why: c.why });
+    } else if (how === 'decline') {
+      delete w.changes[c.key]; w.undone[c.key] = c.sampleAt; out.declined.push(c.key); lines.push({ kind: 'declined', rule: c.rule, text: c.text, why: c.why });
+    }
+  }
+  if (lines.length) { (w.history ||= []).push({ at: now, day: null, lines }); w.history = w.history.slice(-TRAJ.historyMax); }
+  return out;
+}
 export function closeCard(S, id) { const c = ensure(S).cards.find(x => x.id === id); if (c) c.done = true; return !!c; }
 /** The newest card still to show, or null. */
 export const openCard = w => [...(w?.cards || [])].reverse().find(c => !c.done) || null;
-/** Active changes (coach removals excluded). */
-export const active = w => Object.values(w?.changes || {}).filter(c => !c.coachRemoved);
+/** Active changes: accepted by the person (proposals still in the preview and coach removals excluded). */
+export const active = w => Object.values(w?.changes || {}).filter(c => !c.coachRemoved && !c.pending);
+/** Changes proposed from results and not yet accepted or declined (the plan preview). */
+export const pendingChanges = w => Object.values(w?.changes || {}).filter(c => c.pending && !c.coachRemoved);
 export const changeText = c => c.coachNote ? `${c.text}. Your coach: ${c.coachNote}` : c.text;
 
 /* ---------- 3a. Food: preferences for the existing diet plan ---------- */
@@ -307,7 +389,7 @@ export function forSync(S) {
   return {
     status: bloodsStatus(S),
     results: Object.entries(w.markers || {}).filter(([k])=>k!=="ferritin").map(([rule, m]) => ({ rule, name: RULE[rule]?.name || rule, why: m.why, band: m.band, side: m.side, at: m.sampleAt, retestAt: m.retestAt })),
-    changes: Object.values(w.changes || {}).filter(c=>c.rule!=="ferritin").map(c => ({ key: c.key, rule: c.rule, area: c.area, text: c.text, why: c.why, since: c.since, perWeek: c.perWeek || null, removed: !!c.coachRemoved, note: c.coachNote || null })),
+    changes: Object.values(w.changes || {}).filter(c=>c.rule!=="ferritin").map(c => ({ key: c.key, rule: c.rule, area: c.area, text: c.text, why: c.why, since: c.since, perWeek: c.perWeek || null, removed: !!c.coachRemoved, note: c.coachNote || null, pending: !!c.pending })), // pending: suggested, not yet accepted (18 Dec 2026, L1)
     hold: holdActive(w) ? w.holdUntil : null,
   };
 }
@@ -520,7 +602,8 @@ export const TRAJ_NOTE = 'Direction is judged against the range your own lab pri
 /** update() calls this for every card it makes: what this upload changed in the plan, kept with its date. */
 function remember(w, card, now) {
   const name = id => RULE[id]?.name || id, lines = [];
-  for (const k of card.added) { const c = w.changes[k]; if (c) lines.push({ kind: 'added', rule: c.rule, text: c.text, why: c.why }); }
+  // 18 Dec 2026 (L1): a proposal is recorded as proposed; 'added' is written when the person accepts it (decide()).
+  for (const k of card.added) { const c = w.changes[k]; if (c) lines.push({ kind: c.pending ? 'proposed' : 'added', rule: c.rule, text: c.text, why: c.why }); }
   for (const r of card.removed) for (const t of r.texts || []) lines.push({ kind: 'removed', rule: r.rule, text: t, why: r.why, back: !!r.back });
   for (const d of card.doctor) lines.push({ kind: 'doctor', rule: d.rule, text: `${name(d.rule)}: for your doctor, no change to your plan`, why: d.why });
   for (const u of card.urgent) lines.push({ kind: 'urgent', rule: u.rule, text: `${name(u.rule)}: please see your doctor soon; no harder training for ${HOLD_DAYS} days`, why: u.why });
@@ -534,7 +617,7 @@ function remember(w, card, now) {
  */
 export function planHistory(S) {
   return [...(S?.bloodPlan?.history || [])].sort((a, b) => b.at - a.at).map(h => ({ at: h.at, date: fmtDay(h.at), sample: h.day ? fmtDay(h.day) : null,
-    lines: h.lines.map(l => ({ kind: l.kind, rule: l.rule, why: l.why, text: l.kind === 'added' ? `Added: ${l.text}` : l.kind === 'removed' ? `${l.back ? 'Removed (back in range)' : 'Removed'}: ${l.text}` : l.text })) }));
+    lines: h.lines.map(l => ({ kind: l.kind, rule: l.rule, why: l.why, text: l.kind === 'added' ? `Added: ${l.text}` : l.kind === 'proposed' ? `Suggested: ${l.text}` : l.kind === 'declined' ? `Declined: ${l.text}` : l.kind === 'removed' ? `${l.back ? 'Removed (back in range)' : 'Removed'}: ${l.text}` : l.text })) }));
 }
 /** Every retest date, due ones first: [{ rule, name, at, due: boolean, date }]. A due retest stays until a newer result. */
 export function retestList(S, now = Date.now()) {

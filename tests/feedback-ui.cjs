@@ -34,7 +34,9 @@ const NOW = new Date('2026-12-15T14:00:00+04:00').getTime(), DAY = 864e5;
   await p.click('#scoreCard [data-fbsend]'); await p.waitForTimeout(200);
   const fb = await p.evaluate(() => window.__shred.S.feedback);
   check('answer saved with the reason and the private note', fb?.answers?.[0]?.reason === 'Score looks wrong' && fb.answers[0].note === 'my walk did not count', JSON.stringify(fb));
-  check('counts: Home opened, feedback no', await p.evaluate(() => { const d = Object.values(window.__shred.S.measure?.days || {})[0] || {}; return d.home_open >= 1 && d.feedback_no === 1; }));
+  // 17 Dec 2026 (owner's brief §5B): renders no longer count home_open; a visit is counted once Home has been on screen
+  // (home_visit). Was: d.home_open >= 1.
+  check('counts: Home visited, feedback no', await p.evaluate(() => { const d = Object.values(window.__shred.S.measure?.days || {})[0] || {}; return d.home_visit >= 1 && !d.home_open && d.feedback_no === 1; }));
   check('the note is not in anything that could be uploaded', await p.evaluate(() => !JSON.stringify(window.__shred.S.measure).includes('walk')));
   await p.reload(); await p.waitForTimeout(800);
   check('not asked again after answering', !(await p.$('#scoreCard .fb-ask')));

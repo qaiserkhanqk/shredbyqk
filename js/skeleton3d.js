@@ -653,12 +653,13 @@ const JOINT_SEG = { kneeL: 'femurL', kneeR: 'femurR', ankleL: 'shankL', ankleR: 
  * Points from a held or not-measured segment are kept but marked est, so the drawing can leave a gap there
  * instead of drawing a path that was never recorded.
  */
-export function jointPaths(manifest, frames, keys, { solve = solvePose, scale = null } = {}) {
+export function jointPaths(manifest, frames, keys, { solve = solvePose, scale = null, poses = null } = {}) {
+  // poses(i): the viewer's own chronological poses (js/replay-pose.js), so paths hold and lapse exactly as drawn.
   const out = Object.fromEntries(keys.map(k => [k, []])); let prev = null;
-  for (const f of frames) {
-    const sol = solve(manifest, f, prev, { scale }); prev = sol;
-    for (const k of keys) { const p = sol.joints[k]; out[k].push(p ? { t: f.t, p, est: sol.estimated.has(JOINT_SEG[k]) } : null); }
-  }
+  frames.forEach((f, i) => {
+    const sol = poses ? poses(i) : solve(manifest, f, prev, { scale }); prev = sol;
+    for (const k of keys) { const p = sol.joints[k]; out[k].push(p ? { t: f.t, p, est: sol.estimated.has(JOINT_SEG[k]), ...(sol.gapBefore ? { gap: true } : {}) } : null); }
+  });
   return out;
 }
 /** The frame of another recording at the same share of its movement (0–100%), for a matched comparison. */

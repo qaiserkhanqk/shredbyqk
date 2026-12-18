@@ -79,6 +79,14 @@ function reportPdf() {
       await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(1200);
       const st = await h.S();
       check('the plan has the bloods changes (haemoglobin below range: watch tiredness, see the doctor)', !!st.bloodPlan?.changes?.['hb:watchFatigue'] && !!st.bloodPlan.changes['hb:seeDoctor'], Object.keys(st.bloodPlan?.changes || {}));
+      // 18 Dec 2026 (department finding L1): the changes are suggested in ONE preview and apply only when accepted.
+      const pv = await h.text('#bpHome');
+      check('L1: the Home card is one plan preview (calories, meals, activity, strength, stress, recovery), marked not reviewed', await h.vis('#bpHome #bpPreview') && ['Calories', 'Meals', 'Activity', 'Strength training', 'Stress', 'Recovery and sleep'].every(x => pv.includes(x)) && /Not reviewed by a clinician yet/.test(pv) && /Nothing changes until you choose/.test(pv), pv);
+      check('L1: nothing is applied before accepting', Object.values((await h.S()).bloodPlan.changes).filter(c => c.area !== 'nudge').every(c => c.pending));
+      await p.evaluate(() => document.querySelectorAll('#bpPreview details').forEach(d => { d.open = true; }));
+      check('L1: the result behind it shows date, value and unit, lab range and how it was entered', /Haemoglobin 105 g\/L · sample/.test(await h.text('#bpPreview')) && /lab range 120–155/.test(await h.text('#bpPreview')) && /Typed in by you/.test(await h.text('#bpPreview')), await h.text('#bpPreview'));
+      await h.tap('#bpPreview [data-bppreview=accept]'); await p.waitForTimeout(400);
+      check('L1: "Add the ticked changes" applies them', Object.values((await h.S()).bloodPlan.changes).every(c => !c.pending));
       const card = await h.text('#bpHome');
       check('the Home card explains what changed, each with a Why line', await h.vis('#bpHome .bp-card') && /from your blood results/i.test(card) && /Why: Haemoglobin 105/.test(card), card);
       check('each change has Undo', (await p.$$('#bpHome [data-bp=undo]')).length >= 2);
@@ -130,6 +138,9 @@ function reportPdf() {
       const need = await h.text('#bdNeed');
       check('only the markers that need attention, plain names first, Low / High', /Iron stores \(ferritin\)/.test(need) && /Low/.test(need) && /Average blood sugar \(HbA1c\)/.test(need) && /High/.test(need), need);
       { const open = await p.$eval('#bdAll', d => d.open), seen = await p.$eval('#bdSearch', e => e.checkVisibility()); check('everything else is folded and closed (search inside it)', !open && !seen && !!(await p.$('#bdAll #bdSearch')), `open=${open} search=${seen}`); }
+      // 18 Dec 2026 (L1): suggestions wait in one preview on the Bloods page; accept them, then each has Undo.
+      check('L1: Bloods page shows the plan preview before anything applies', await h.vis('#bpPlan #bpPreview'), await h.text('#bpPlan'));
+      await h.tap('#bpPlan [data-bppreview=accept]'); await p.waitForTimeout(400);
       check('plan changes from bloods listed with Undo', /Your plan changes from bloods/.test(await h.text('#bpPlan')) && (await p.$$('#bpPlan [data-bp=undo]')).length >= 3);
       fs.mkdirSync(path.join(ROOT, 'docs/screenshots'), { recursive: true });
       await p.waitForTimeout(2500); await p.evaluate(() => { const r = document.querySelector('#bdHead').getBoundingClientRect(); window.scrollBy(0, r.top - 70); }); await p.waitForTimeout(300);

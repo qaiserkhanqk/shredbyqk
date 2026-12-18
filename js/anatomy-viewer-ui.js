@@ -41,7 +41,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
   el.innerHTML = `
     <div class="av-head"><div><span class="av-kind">${esc(KINDS[start.kind])}</span><h2 id="avTitle">${esc(start.title)}</h2></div>
       <button type="button" class="av-close" data-av="close" aria-label="Close the anatomy viewer">Close</button></div>
-    <div class="av-stage"><canvas class="av-canvas" width="720" height="900" role="img" aria-label="3D reference anatomy. Drag to turn, pinch or scroll to zoom, two fingers or Shift-drag to move, tap a part to select it."></canvas>
+    <div class="av-stage"><canvas class="av-canvas" width="720" height="900" role="img" aria-label="3D reference anatomy. Drag to turn, pinch or scroll to zoom, two fingers or Shift-drag to move, tap a part to select it. With the keyboard: arrow keys turn and tilt, plus and minus zoom."></canvas>
       <p class="av-fallback" role="status" hidden></p></div>
     <div class="av-row" role="group" aria-label="Layers">
       ${[['combined', 'Both'], ['muscles', 'Muscles'], ['bones', 'Bones']].map(([k, w]) => `<button type="button" data-av="layer" data-layer="${k}" aria-pressed="${st.layer === k}">${w}</button>`).join('')}
@@ -50,7 +50,9 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     <div class="av-row" role="group" aria-label="View">
       <button type="button" data-av="isolate" aria-pressed="${st.isolate}">Show only the selected part</button>
       <button type="button" data-av="zin" aria-label="Zoom in">Zoom +</button><button type="button" data-av="zout" aria-label="Zoom out">Zoom −</button>
+      <button type="button" data-av="turnl" aria-label="Turn the model 15 degrees to the left">Turn ◀</button><button type="button" data-av="turnr" aria-label="Turn the model 15 degrees to the right">Turn ▶</button>
       <button type="button" data-av="reset">Reset view</button></div>
+    <p class="av-turn muted small" aria-live="polite"></p>
     <section class="av-info" aria-live="polite"></section>
     <label class="av-search">${organsOn ? 'Find a muscle, bone or organ' : 'Find a muscle or bone'} <input type="search" data-av="q" autocomplete="off" placeholder="e.g. glutes, knee, deltoid"></label>
     <ul class="av-list" aria-label="Parts you can select"></ul>
@@ -175,6 +177,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     if (a === 'gut') { const o = organItems.find(x => x.id === st.sel)?.organ; close(); return onGut?.(o); }
     if (a === 'zin') st.zoom = clamp(st.zoom * 1.2, ...ZOOM);
     if (a === 'zout') st.zoom = clamp(st.zoom / 1.2, ...ZOOM);
+    if (a === 'turnl' || a === 'turnr') { st.yaw += a === 'turnl' ? 15 : -15; const d = Math.round((((st.yaw % 360) + 540) % 360) - 180); $('.av-turn').textContent = d ? `Turned ${Math.abs(d)}° ${d > 0 ? 'left' : 'right'} of the front view.` : 'Front view.'; } // keyboard and screen-reader turning (17 Dec 2026)
     if (a === 'reset') Object.assign(st, { yaw: 0, pitch: 8, zoom: start.zoom || 1, pan: [0, 0], alpha: 1, layer: start.layer, isolate: !!start.isolate, sel: start.select }) && ($('[data-av="see"]').value = 0, el.querySelectorAll('[data-av="layer"]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.layer === st.layer))), renderInfo(), renderList());
     if (a === 'pick') return select(b.dataset.id);
     draw();

@@ -3,7 +3,7 @@
 // 5/5 work (family)): "Use this for my tips" (general-advice emphasis) and "Share with my coach" (condition names only).
 import * as F from './family.js';
 
-let X = null, open = false;
+let X = null, open = false, preview = false; // preview: the coach-share preview is open
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const opts = list => list.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
@@ -42,10 +42,22 @@ export function initFamily(x) {
   X = x;
   document.addEventListener('change', e => {
     if (e.target.closest?.('#famForm') && ['famK', 'famWho'].includes(e.target.id)) return syncForm();
-    const t = e.target.closest?.('#famRoot [data-famuse],#famRoot [data-famshare]'); if (!t) return;
-    if (t.dataset.famuse != null) F.setUsePlan(X.S, t.checked); else F.setShareCoach(X.S, t.checked);
-    X.persist(); X.toast?.(t.dataset.famuse != null ? (t.checked ? 'Your tips now use this' : 'Your tips no longer use this') : (t.checked ? 'Your coach can now see the condition names' : 'No longer shared with your coach'));
+    const t = e.target.closest?.('#famRoot [data-famuse]'); if (!t) return;
+    F.setUsePlan(X.S, t.checked);
+    X.persist(); X.toast?.(t.checked ? 'Your tips now use this' : 'Your tips no longer use this');
     X.onFamily?.(); renderFamily();
+  });
+  // Sharing with the coach (F1, 18 Dec 2026): a preview with the exact fields and the destination, then approve or
+  // decline; withdraw at any time. Nothing is sent from here: js/sync.js sends only what was approved.
+  document.addEventListener('click', e => {
+    const t = e.target.closest?.('#famRoot [data-famshareprev],#famRoot [data-famshareok],#famRoot [data-famshareno],#famRoot [data-famsharewd]'); if (!t) return;
+    const S = X.S;
+    if (t.dataset.famshareprev != null) { preview = true; return renderFamily(); }
+    preview = false;
+    if (t.dataset.famshareok != null) { if (F.approveShare(S)) { X.persist(); X.toast?.('Approved. It goes to your coach the next time the app syncs.'); X.sync?.(); } }
+    else if (t.dataset.famshareno != null) { F.declineShare(S); X.persist(); X.toast?.('Not shared. Nothing was sent.'); }
+    else if (t.dataset.famsharewd != null) { F.withdrawShare(S); X.persist(); X.toast?.('Sharing is off.'); X.sync?.(); }
+    renderFamily();
   });
   document.addEventListener('click', e => {
     const t = e.target.closest?.('#famRoot [data-famadd],#famRoot [data-famans],#famRoot [data-famsave],#famRoot [data-famcancel],#famRoot [data-famdel],#famRoot [data-famchange],#famRoot [data-famforget]');
@@ -76,6 +88,25 @@ export function initFamily(x) {
   });
 }
 
+// "Share the condition names with my coach": what would go and where, then the person's choice; afterwards an
+// accurate status (waiting, sent on a date, not available yet, withdrawn).
+function shareHTML(S) {
+  const p = F.sharePreview(S); if (!p) return '';
+  const st = F.shareStatus(S), on = F.sharesCoach(S);
+  const pv = preview && p.available ? `<div class="stack" id="famSharePreview" role="group" aria-label="What would be shared">
+      <p class="small" style="margin:0"><b>What would be sent:</b> condition names only.</p>
+      <ul class="small" style="margin:0;padding-left:1.1em">${p.conditions.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+      <p class="small" style="margin:0"><b>Where it goes:</b> ${esc(p.destination)}.</p>
+      <p class="muted small" style="margin:0">${esc(p.notSent)} You can withdraw it at any time.</p>
+      <div class="btn-row"><button type="button" class="cta" data-famshareok>Share these with my coach</button><button type="button" class="ghost" data-famshareno>Don't share</button></div></div>` : '';
+  const btn = !p.available ? '' : on && st.state !== 'needs-approval' ? '<button type="button" class="linkbtn del" data-famsharewd>Stop sharing</button>'
+    : preview ? '' : `<button type="button" class="ghost" data-famshareprev>${st.state === 'needs-approval' ? 'Look at the preview again' : 'Preview what would be shared'}</button>`;
+  return `<div class="card stack" id="famShare">
+      <div class="card-head" style="margin:0"><div><span class="eyebrow">Your choice</span><h2 class="display h2">Share the condition names with my coach</h2></div></div>
+      <p class="small" style="margin:0" id="famShareStatus" role="status">${esc(p.available ? st.text : p.status)}</p>
+      ${pv}${btn ? `<p style="margin:0">${btn}</p>` : ''}
+    </div>`;
+}
 export function renderFamily() {
   const root = $('#famRoot'); if (!root || !X) return;
   const S = X.S;
@@ -124,8 +155,7 @@ export function renderFamily() {
       <label class="check"><input type="checkbox" data-famuse ${on ? 'checked' : ''}> Put the everyday habits that matter most for my family history first in my tips.</label>
       ${on && em.length ? `<ul class="small" style="margin:0;padding-left:1.1em">${em.map(x => `<li data-famtip="${x.id}">${esc(x.text)} <span class="muted">Because you noted: ${esc(x.because.join(', ').toLowerCase())}.</span><details class="muted"><summary>Where this comes from</summary>${esc(x.source)}</details></li>`).join('')}</ul>` : ''}
       <p class="muted small" style="margin:0">${esc(F.EMPHASIS_NOTE)}</p>
-      <label class="check"><input type="checkbox" data-famshare ${F.sharesCoach(S) ? 'checked' : ''}> Share the condition names with my coach. Never which relative or their age.</label>
-    </div>` : '';
+    </div>${shareHTML(S)}` : '';
   const forget = S.family ? '<p style="margin:0"><button type="button" class="linkbtn del" data-famforget>Delete my family history</button></p>' : '';
   root.innerHTML = intro + body + (open ? formHTML(h.status !== 'reported') : '') + doctor + asks + tips + forget;
   if (open) syncForm();

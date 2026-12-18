@@ -52,8 +52,8 @@ export function initCalm(c) {
   ctx = c; ctx.S.calm ||= [];
   goalId = GOAL[prefs().lastGoal] ? prefs().lastGoal : goalId;
   $('#calmGoals').onclick = e => { const b = e.target.closest('[data-goal]'); if (b) { goalId = prefs().lastGoal = b.dataset.goal; ctx.persist(); renderCalm(); } };
-  $('#calmStart').onclick = () => askBefore();
-  $('#calmNow').onclick = () => askBefore();
+  $('#calmStart').onclick = () => { once = null; askBefore(); };
+  $('#calmNow').onclick = () => { once = null; askBefore(); };
   // The screen lock is released whenever the page is hidden: take it again when the user comes back.
   document.addEventListener('visibilitychange', async () => {
     if (!document.hidden && run && run.step !== 'listen') try { run.lock = await navigator.wakeLock?.request('screen'); } catch {}
@@ -96,7 +96,11 @@ function offerReminder() {
 }
 
 // Opened from the home-screen shortcut or a ?calm=now link: go straight to the first question.
-export function startCalmNow() { askBefore(); }
+// o.minutes (17 Dec 2026, quick start): this session's length only. A quick-start "5 minutes" runs five minutes even when
+// the saved default is 10, and the saved default is not rewritten. Lengths the breathing offers: 2, 3, 5 and 10.
+export const CALM_MINUTES = Object.freeze([2, 3, 5, 10]);
+let once = null; // minutes for the next session only
+export function startCalmNow(o = {}) { once = CALM_MINUTES.includes(o?.minutes) ? o.minutes : null; askBefore(); }
 
 export function renderCalm() {
   const g = GOAL[goalId], p = prefs();
@@ -169,8 +173,8 @@ const scale = id => `<div class="scale" id="${id}" role="group" aria-label="Tens
 const onScale = (id, fn) => { $('#' + id).onclick = e => { const b = e.target.closest('[data-v]'); if (b) fn(+b.dataset.v); }; };
 
 function askBefore() {
-  const g = GOAL[goalId], p = prefs();
-  openSheet(`<div><span class="eyebrow">${esc(g.name)} · ${p.minutes} min</span><h2 class="display h2" id="calmSheetTitle" style="margin-top:6px;font-size:1.3rem">How tense do you feel right now?</h2></div>
+  const g = GOAL[goalId], p = prefs(), mins = once ?? p.minutes;
+  openSheet(`<div><span class="eyebrow">${esc(g.name)} · ${mins} min</span><h2 class="display h2" id="calmSheetTitle" style="margin-top:6px;font-size:1.3rem">How tense do you feel right now?</h2></div>
     ${scale('cBefore')}
     ${p.tones !== 'off' ? `<p class="muted small" style="margin:0">${p.mode === 'binaural' && !g.pulse ? 'Headphones in for the background tone. ' : ''}Keep the volume low. If pulsing sounds or lights have ever caused you a seizure, turn the tone off.</p>` : ''}
     <button class="linkbtn" type="button" id="cGo">Skip and start</button>`);
@@ -178,7 +182,7 @@ function askBefore() {
     unlockAudio(); // inside the tap: phones only allow sound that a tap started
     let hr0 = null;
     if (p.hr) { closeSheet(); hr0 = (await measureCamera({ mode: 'hr', title: 'Heart rate before you start' }))?.bpm ?? null; }
-    closeSheet(); begin(before, hr0);
+    closeSheet(); begin(before, hr0, mins);
   };
   const go = before => {
     if (needsSupport(before)) return showSupport(() => start(before));
@@ -204,10 +208,12 @@ function unlockAudio() {
   if (recitationOn(ctx.S, p) || faithUnchosen(ctx.S, p)) unlockPlayer();
 }
 
-async function begin(before, hr0 = null) {
+async function begin(before, hr0 = null, minutes = null) {
   const g = GOAL[goalId], p = prefs();
   unlockAudio(); // also runs inside a tap (the heart-rate Done button) when there was a measurement first
-  run = { g, p, before, hr0, at: Date.now(), step: null, t0: 0, raf: 0, audio: null, list: [], idx: 0, tonesOn: false };
+  // minutes: this session's length (a quick-start choice), else the saved default. breathDone: the timer ran to its end.
+  run = { g, p, before, hr0, at: Date.now(), step: null, t0: 0, raf: 0, audio: null, list: [], idx: 0, tonesOn: false, minutes: minutes || p.minutes, breathDone: false };
+  once = null;
   $('#calmLive').hidden = false;
   $('#calmLive').classList.toggle('night', g.id === 'sleep'); // dim, warm and no countdown for winding down
   try { run.lock = await navigator.wakeLock?.request('screen'); } catch {}
@@ -228,7 +234,7 @@ function breathe() {
   const cue = p.cue !== false, still = reducedMotion();
   setStep('breathe', `${g.name}${stepsOf(p) > 1 ? ` · step 1 of ${stepsOf(p)}` : ''}`, cue ? 'Breathe with the sound, eyes closed if you like' : 'Breathe with the circle');
   if (p.tones !== 'off') { const t = toneSpec(g, p.mode); run.tonesOn = tones.start({ beat: t.beat, carrier: t.carrier, mode: t.mode, volume: 0.6 }); } // g.pulse: too fast to hear as a binaural beat (toneSpec)
-  const total = p.minutes * 60, start = performance.now(), pat = PATTERNS[p.breath] || PATTERNS.slow, sigh = pat === PATTERNS.sigh;
+  const total = run.minutes * 60, start = performance.now(), pat = PATTERNS[p.breath] || PATTERNS.slow, sigh = pat === PATTERNS.sigh;
   const WORD = { in: sigh ? 'Breathe in through your nose' : 'Breathe in', top: 'Top up: one more short breath in', out: sigh ? 'Long, slow breath out' : 'Breathe out' };
   let phase = null;
   const tick = now => {
@@ -244,7 +250,7 @@ function breathe() {
     }
     const left = Math.max(0, Math.ceil(total - t));
     $('#calmClock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-    if (t >= total) return next();
+    if (t >= total) { run.breathDone = true; return next(); }
     run.raf = requestAnimationFrame(tick);
   };
   run.raf = requestAnimationFrame(tick);
@@ -363,11 +369,13 @@ function rateAfter(r, early, hr1) {
     <button class="linkbtn" type="button" id="cSave">Skip</button>`);
   const save = after => {
     const minutes = Math.round((Date.now() - r.at) / 6000) / 10;
-    ctx.S.calm.push({ at: r.at, goal: r.g.id, before: r.before, after, minutes, early, breath: r.p.breath, hr: r.hr0 && hr1 ? { before: r.hr0, after: hr1 } : undefined });
+    // 17 Dec 2026: a breathing timer stopped or skipped before its end is kept in the history but marked aborted, so it
+    // earns no win, goal tick or active day (js/evidence.js validRecord leaves aborted records out).
+    ctx.S.calm.push({ at: r.at, goal: r.g.id, before: r.before, after, minutes, planned: r.minutes, early, ...(r.breathDone ? {} : { aborted: true }), breath: r.p.breath, hr: r.hr0 && hr1 ? { before: r.hr0, after: hr1 } : undefined });
     ctx.persist(); closeSheet(); renderCalm();
     const d = r.before != null && after != null ? r.before - after : null;
     const hrTxt = r.hr0 && hr1 ? ` Heart rate ${r.hr0} → ${hr1}.` : '';
-    ctx.toast((d > 0 ? `Tension down ${d} point${d > 1 ? 's' : ''}.${faithOn(ctx.S, r.p) ? ' Alhamdulillah.' : ''}` : d === null ? 'Saved.' : 'Saved. Some days it takes longer, and that\'s normal.') + hrTxt);
+    ctx.toast((r.breathDone ? '' : 'Stopped before the end, so it is not counted. ') + (d > 0 ? `Tension down ${d} point${d > 1 ? 's' : ''}.${faithOn(ctx.S, r.p) ? ' Alhamdulillah.' : ''}` : d === null ? 'Saved.' : 'Saved. Some days it takes longer, and that\'s normal.') + hrTxt);
     if (after >= 9) showSupport();
     else if (!ctx.S.calmRemind) setTimeout(offerReminder, 2200); // after the toast has gone; asked again next time if she has moved on
   };

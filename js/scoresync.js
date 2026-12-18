@@ -12,11 +12,14 @@
 //   • a week in a month that has closed (past the sync grace) is NOT changed: the difference is recorded as a
 //     correction for review instead (js/awards.js), never silently applied to a confirmed month;
 //   • bounded: at most MAX_WEEKS weeks are looked at.
-import { weekScore, targetFor } from './leaderboard.js';
+import { weekScore, targetFor, SCORING } from './leaderboard.js';
 import { EVIDENCE_VERSION } from './evidence.js';
 import { legacyMonthOf, compWeekKey, compWeekStart } from './periods.js';
 
 export const RULES_VERSION = 1;      // current season rules (js/leaderboard.js weekScore, with the 15 Dec 2026 fixes)
+// 18 Dec 2026 (owner's brief §2A): the proposed training rule is rules version 2. It is only ever uploaded for weeks on
+// or after SCORING.v2From (null = never); the phone-only test override (S.flags.scoringV2From) is never uploaded.
+export const RULES_VERSION_OF = Object.freeze({ v1: RULES_VERSION, v2: 2 });
 export const MAX_WEEKS = 9;          // [J] two board months of weeks plus one: enough for the grace period
 export const GRACE_MS = 24 * 3600e3; // proposed sync grace after a month closes (brief §7); a community setting later
 const DAY = 864e5;
@@ -42,11 +45,11 @@ export function planUploads(S, { now = Date.now(), uid, sent = {}, tz } = {}) {
   for (let i = 0; i < MAX_WEEKS; i++) {
     const ws = compWeekStart(now - i * 7 * DAY, tz), wk = compWeekKey(ws, tz); // community clock, not the phone's
     const inOpen = open.weeks.includes(wk) || (prevOpen && prev.weeks.includes(wk)) || i < 2; // this and last week always
-    const r = weekScore(S, ws, now), was = sent[wk];
+    const r = weekScore(S, ws, now, { rule: SCORING.ruleFor(S, ws, { local: false }) }), was = sent[wk];
     if (was && was.score === r.score) continue;
     if (!was && r.score <= 0) continue; // never had points: nothing to correct
     if (!inOpen) { if (was) corrections.push({ week: wk, was: was.score, now: r.score }); continue; }
-    rows.push({ client_id: uid, week: wk, score: r.score, parts: r.parts, rules_version: RULES_VERSION, evidence_version: EVIDENCE_VERSION, rev: now, updated_at: new Date(now).toISOString() });
+    rows.push({ client_id: uid, week: wk, score: r.score, parts: r.parts, rules_version: RULES_VERSION_OF[r.rule] ?? RULES_VERSION, evidence_version: EVIDENCE_VERSION, rev: now, updated_at: new Date(now).toISOString() });
   }
   return { rows, corrections };
 }

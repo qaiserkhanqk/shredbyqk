@@ -1,7 +1,7 @@
 // End-to-end test: runs the real app in Chromium (fake camera) and clicks through every flow.
 // Serves the files via request interception, so no web server is needed.
 // Run: node tests/e2e.cjs   (needs Playwright + Chromium; not run in CI)
-const { launch, openCycle: openCycleScreen } = require('./browser.cjs'); // E2E_BROWSER=chromium|firefox|webkit
+const { launch, openCycle: openCycleScreen, fixClock, until } = require('./browser.cjs'); // E2E_BROWSER=chromium|firefox|webkit
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream', '.webmanifest': 'application/manifest+json' };
@@ -19,6 +19,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // through their fake-media options above). Without it the app correctly shows "Camera blocked".
   const camPerm = b.browserType().name() === 'webkit' ? { permissions: ['camera', 'microphone'] } : {};
   const ctx = await b.newContext({ viewport: { width: 400, height: 860 }, acceptDownloads: true, serviceWorkers: 'block', ...camPerm });
+  const clockAt = +(await fixClock(ctx, undefined, { dateOnly: true })), realAt = Date.now(); // 18 Dec 2026 (brief §8): same moment every run; SHRED_TEST_DATE picks another weekday
+  const pageNow = () => clockAt + (Date.now() - realAt); // the page's time (its clock runs on from clockAt), for dates built here in Node
   const serve = r => {
     let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html';
     const f = path.join(ROOT, p);
@@ -340,7 +342,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('[data-area="Lower back"]'); await p.click('[data-cond=lbp]');
   await answerAll(0); await p.click('#safetyGo');
   const alertText = await p.textContent('#rsheetBody');
-  check('rehab: cauda equina red flag → emergency advice with the local number', /Get emergency help now/.test(alertText) && /998|999|911/.test(alertText));
+  // 18 Dec 2026: the number follows the phone's region; this Mac is on Pakistan time, where the app rightly gives Rescue 1122.
+  check('rehab: cauda equina red flag → emergency advice with the local number', /Get emergency help now/.test(alertText) && /998|999|911|1122/.test(alertText), alertText.slice(0, 300));
   check('rehab: an emergency sign stops the flow, with no way to continue (QK, 2026-12-12)', !(await p.$('#flagContinue')));
   await p.click('#stopOk');
 
@@ -372,7 +375,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
 
   // 8. Cycle tracking prototype (synthetic data): off by default, consent-gated, encrypted, deletable
   p.on('dialog', d => d.accept());
-  const dayStr = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  /* 18 Dec 2026: the page's day, not this machine's */ const dayStr = n => { const d = new Date(pageNow()); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const cy = async (sel, ms = 350) => { await tap(sel); await p.waitForTimeout(ms); };
   /* QK 13 Dec 2026: five tabs for everyone; Cycle opens from the Home card */
   check('cycle: no Cycle tab, and no Home cycle card by default (flag off)', !(await p.isVisible('.tabs [data-tab=cycle]')) && await p.evaluate(() => document.getElementById('homeCycle').hidden));
@@ -1016,15 +1019,18 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   { const st = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
     check('chat memory: "Worse" (no major-injury signs) offers a rehab plan, not a doctor, and works around the hip', /rehab plan/.test(await p.textContent('#toast').catch(() => '')) && !/doctor/.test(await p.textContent('#toast').catch(() => '')) && st.profile.pain.includes('hip') && st.care.heard[0].closed > 0, await p.textContent('#toast').catch(() => '')); }
   await go('today');
+  // 18 Dec 2026: the bloods check-in that used to fill this slot was retired (94784ed), so no card was due and the
+  // pause tap had nothing to press. A due chat follow-up (a knee mentioned 3 days ago) now provides the card; the
+  // bloods assertion below still holds (the card must not be the old "New blood work yet?").
   // Pause: one tap stops check-ins for a week; the switch in Make it yours turns them off.
-  await setS(`S.care.slot = null; S.longevity = { lastReportAt: Date.now() - 40 * 864e5 };`);
+  await setS(`S.care.slot = null; S.longevity = { lastReportAt: Date.now() - 40 * 864e5 }; S.care.heard = [{ id: 'pain-knee-1', kind: 'pain', key: 'knee', at: Date.now() - 3 * 864e5, nextAt: Date.now() - 3600e3, asks: 0 }];`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
   // The monthly "New blood work yet?" check-in was replaced by the Bloods plan's weekly reminder (docs/bloods-rules.md,
   // "Sign-up and reminders"; removed from js/care.js in 94784ed). It must not come back as a second bloods prompt.
   check('labs: the old "New blood work yet?" check-in is gone (the Bloods plan reminds instead)', !/New blood work yet/.test(await p.textContent('#memCard').catch(() => '')));
   await tap('#memCard [data-mem="pause"]'); await p.waitForTimeout(200);
   check('pause: "Pause check-ins for a week" hides the card for 7 days', !(await p.isVisible('#memCard')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).care.pausedUntil > Date.now() + 6 * 864e5));
-  await setS(`S.care.pausedUntil = 0; S.care.slot = null; S.longevity = {}; S.profile.pain = (S.profile.pain || []).filter(a => a !== 'hip');`);
+  await setS(`S.care.pausedUntil = 0; S.care.slot = null; S.longevity = {}; S.care.heard = []; S.profile.pain = (S.profile.pain || []).filter(a => a !== 'hip');`);
   // Three rough days this week → an early light week offer.
   await setS(`S.checkinLog = [0, 1, 2].map(d => ({ at: Date.now() - d * 864e5 - 3600e3, level: 'easy' })); S.memory.done = Object.fromEntries([0,1,2,3].map(d => { const x = new Date(Date.now() - d * 864e5); x.setHours(0,0,0,0); return ['rough:' + x.getTime(), 1]; })); (S.prog ||= {}).lightAt = 0; S.prog.lightOfferAt = 0;`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500);

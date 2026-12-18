@@ -2294,6 +2294,25 @@ body::before { background: transparent; }
 .hr-chart { width: 100%; height: auto; color: var(--accent, currentColor); }
 .hr-flags { border: 1px solid var(--warn); }
 #hrPhoto figure img { width: 100%; max-width: 320px; border-radius: var(--r-md); }
+/* Scalp scanner (js/scalp-ui.js, prototype). Same camera frame as the skin check (.sc-cam). */
+.sp-views { display: flex; flex-wrap: wrap; gap: 6px; }
+.sp-cam, .sp-shot, .sp-slide { position: relative; border-radius: var(--r-md); overflow: hidden; background: #000; aspect-ratio: 3 / 4; }
+.sp-cam video, .sp-shot img, .sp-slide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.sp-cam video.mirror { transform: scaleX(-1); }
+.sp-ghost { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .35; pointer-events: none; }
+.sp-guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.sp-g { fill: none; stroke: rgba(255,255,255,.85); stroke-width: 2.5; }
+.sp-dash { stroke-dasharray: 8 6; }
+.sp-box { fill: none; stroke: rgba(var(--glow-rgb), .9); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.sp-count { position: absolute; inset: 0; display: grid; place-items: center; font: 700 4.5rem var(--f-body); color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.7); }
+.sp-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.sp-checks .ok, #scalp .ok { color: var(--good); } .sp-checks .hot, #scalp .hot { color: var(--warn); }
+.sp-est { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); }
+.sp-tag { position: absolute; bottom: 8px; font: 600 .72rem var(--f-body); color: #fff; background: rgba(0,0,0,.55); padding: 3px 8px; border-radius: 99px; }
+.sp-l { left: 8px; } .sp-r { right: 8px; }
+#spRange { width: 100%; }
+.sp-div { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.6); pointer-events: none; }
+#spFlags { border: 1px solid var(--warn); }
 /* Longevity: numbered sections, "Your picture" and the bloods loop (js/picture-ui.js). Same night-lab tokens, with
    MYiOX-like restraint: hairline borders, a faint grid, mono detail text, one mint accent used only for small dots and
    the active step. */
@@ -2747,7 +2766,13 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 /* Urdu: Nastaliq labels need their own line height and room above the value; two bars per row. */
 .ur .macro-line { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr)); }
 .ur .vt-row { row-gap: .3rem; }
-.hb-3d { display: block; width: 150px; height: 150px; }
+.hb-3d { display: block; width: 150px; height: 150px; cursor: grab; }
+.hb-phase { margin: 2px 0 0; min-height: 1.2em; font-size: .82rem; font-weight: 600; letter-spacing: .01em; }
+.hb-strip { display: block; max-width: 100%; }
+.hb-replay { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 340px; }
+.hb-replay[hidden] { display: none; }
+.hb-replay .hb-scrub { flex: 1; min-width: 0; }
+.hb-replay button { min-height: 40px; padding: 6px 10px; white-space: nowrap; }
 .hb-credit { margin: 2px 0 0; font-size: .62rem; opacity: .7; }
 
 /* "Talk to QK" in the top bar (js/talk-ui.js, 17 Dec 2026): a small pill, never hidden behind a tab. */
@@ -2807,3 +2832,30 @@ html.fc-live body > :not(#fcSheet) { visibility: hidden !important; }
 html.fc-live .fc-sheet { background: transparent; }
 html.fc-live .fc-cam { background: transparent; box-shadow: 0 0 0 200vmax var(--night); }
 html.fc-live .fc-tip, html.fc-live .fc-bar { position: relative; z-index: 1; }
+/* ---------- Longevity clinic layout: Check → Result → Plan (js/longevity-plan.js, 18 Dec 2026) ---------- */
+.lp-check-card { background: radial-gradient(120% 140% at 100% 0%, rgba(var(--accent-mint-rgb), .14), transparent 55%), var(--surface); border-color: rgba(var(--accent-mint-rgb), .35); }
+.lp-check { display: flex; flex-direction: column; gap: 8px; }
+.lp-check .eyebrow { color: var(--accent-mint); letter-spacing: .14em; }
+.lp-check-title { font-family: var(--f-display); font-size: 1.35rem; line-height: 1.15; }
+.lp-result .lp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.lp-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--line); }
+.lp-val { font-family: var(--f-data); font-size: 1.25rem; color: var(--text); }
+.lp-val small { font-size: .7rem; color: var(--muted); }
+.lp-plan { gap: 10px; }
+.lp-part { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.lp-head { display: flex; align-items: center; gap: 8px; }
+.lp-head .muted { margin-left: auto; }
+.lp-icon { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: .8rem; background: rgba(var(--accent-mint-rgb), .14); color: var(--accent-mint); }
+.lp-doctor { padding: 10px 12px; border-radius: var(--r-sm); border: 1px solid rgba(var(--warn-rgb), .45); background: rgba(var(--warn-rgb), .08); display: flex; flex-direction: column; gap: 4px; }
+.bc-q { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); }
+.bc-big { font-family: var(--f-data); font-size: 3rem; text-align: center; min-height: 4.2rem; line-height: 4.2rem; color: var(--accent-mint); }
+.bc-key { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; text-align: center; }
+.bc-key span { display: flex; flex-direction: column; padding: 4px 0; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.bc-key small { color: var(--muted); }
+.bc-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bc-pad button { font-size: 1.3rem; padding: 14px 0; }
+#bcSupport { border-color: rgba(var(--warn-rgb), .6); background: rgba(var(--warn-rgb), .1); }
+.sp-now { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid rgba(var(--accent-mint-rgb), .3); }
+.sp-line { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.sp-line:last-of-type { border-bottom: 0; }
+#spNow .lp-plan { border: 0; padding: 0; background: none; }

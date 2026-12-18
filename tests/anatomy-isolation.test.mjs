@@ -20,7 +20,7 @@ const importsOf = file => {
 };
 const closure = start => { const seen = new Set(), stack = [start]; while (stack.length) { const f = stack.pop(); if (seen.has(f)) continue; seen.add(f); stack.push(...importsOf(f)); } seen.delete(start); return seen; };
 
-const VISUAL = ['skeleton3d.js', 'anatomy-rig.js', 'move-ui.js', 'move-preview.js', 'muscles3d.js', 'anatomy-viewer.js', 'anatomy-viewer-ui.js', 'organs3d.js'] /* 17 Dec 2026: shared viewer added; organs3d.js (organ colours and loader, drawing only) added with the organ layer */.map(f => join(JS, f));
+const VISUAL = ['skeleton3d.js', 'anatomy-rig.js', 'move-ui.js', 'move-preview.js', 'muscles3d.js', 'anatomy-viewer.js', 'anatomy-viewer-ui.js', 'organs3d.js', 'replay-pose.js'] /* 18 Dec 2026 (merge): replay-pose.js from integrate and organs3d.js both visual. 17 Dec 2026: shared viewer added; organs3d.js (organ colours and loader, drawing only) added with the organ layer */.map(f => join(JS, f));
 // Measuring and deciding modules: the rep engine and form rules, scoring, the body scan, rehab rules and measurements,
 // progression and plan writers, Performance Lab rules.
 const MEASURE = readdirSync(JS).filter(f => /^(exercises|formscore|bodymap|progression|worklog|angles|pose|reprange|squatdepth|kneecave|rom|limb|rehab[\w-]*|perflab-rules|plan[\w-]*|move-contract|deep-pair|gait|sportdepth)\.js$/.test(f)).map(f => join(JS, f));
