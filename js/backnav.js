@@ -20,7 +20,7 @@ export function arrive(id) {
 }
 export const remembered = id => mem.get(id);
 
-// Screens where a stray swipe must not leave (a live camera or a workout in progress).
+// Screens where a stray swipe must not leave (a live camera or a workout in progress). Kept as they are (19 Dec 2026).
 const NO_SWIPE = new Set(['live', 'workout', 'setup']);
 /** Is this a back swipe? start/end: { x, y, t }. Starts within 24 px of the left edge, goes right 70+ px, mostly flat, quick. */
 export function isEdgeSwipe(start, end) {
@@ -32,9 +32,12 @@ export function initEdgeSwipe(doc = document) {
   let start = null;
   const backBtn = () => { const s = doc.querySelector('.screen.on'); if (!s || NO_SWIPE.has(s.id)) return null; const b = s.querySelector(':scope > .back'); return b && !b.hidden && (b.dataset.back !== undefined || b.dataset.tabgo || b.dataset.to) ? b : null; };
   doc.addEventListener('touchstart', e => { const t = e.touches[0]; start = e.touches.length === 1 && t.clientX <= 24 && backBtn() ? { x: t.clientX, y: t.clientY, t: Date.now() } : null; }, { passive: true });
+  // 19 Dec 2026 (UX audit): a sheet open over the screen closes first (Escape, the same way each sheet closes from the
+  // keyboard); the screen underneath is never left with a sheet still open on top of the next one.
+  const openSheet = () => [...doc.querySelectorAll('.sheet-wrap')].some(w => !w.hidden);
   doc.addEventListener('touchend', e => {
     if (!start) return; const t = e.changedTouches[0], end = { x: t.clientX, y: t.clientY, t: Date.now() };
-    if (isEdgeSwipe(start, end)) backBtn()?.click();
+    if (isEdgeSwipe(start, end)) { if (openSheet()) doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); else backBtn()?.click(); }
     start = null;
   }, { passive: true });
 }
