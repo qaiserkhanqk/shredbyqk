@@ -2874,3 +2874,11 @@ html.fc-live .fc-tip, html.fc-live .fc-bar { position: relative; z-index: 1; }
 .talk-btn { min-height: 44px; }
 /* Me: settings rows (Membership, Data sources, Profile, Backup, Delete…) were 24 px tall to tap. */
 #progress summary { min-height: 44px; }
+/* Large text (150 % / 200 % root size): tab labels and the header ran into each other ("TrainingNutrition", the
+   wordmark cut to "HEA", Me's label over the date). Like the iOS tab and navigation bars, this chrome stops growing at
+   a fixed size; page text still scales. Sizes at normal text are unchanged (the min() picks the rem value there). */
+.tabs nav button { font-size: min(.7rem, 12.5px, 3.5vw); }
+.topbar .talk-btn { font-size: min(.78rem, 13px); }
+.topbar .me-btn { font-size: min(.85rem, 14px); }
+.topbar .me-label { font-size: min(.6rem, 10px); }
+.topbar .wordmark.lab-mark { font-size: min(clamp(.72rem, 3.4vw, .98rem), 15.7px); }
