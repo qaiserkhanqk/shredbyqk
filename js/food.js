@@ -162,6 +162,7 @@ export function initFood(c) {
   // until a supplement-label reader exists on the server. Typed or picked entries only.
   try { initSuppCheck({ S: ctx.S, persist: () => ctx.persist(), toast: m => ctx.toast?.(m), MICRO: N.MICRO, cycleStatus: () => null }); } catch (e) { console.warn('supplement check', e); }
   NOCAL.watch($('#food'), () => NOCAL.on(ctx.S)); // calorie-free mode (js/nocal.js)
+  NOCAL.watch($('#foodSheet'), () => NOCAL.on(ctx.S)); // the portion sheet sits outside #food (18 Dec 2026: it showed calories)
   $('#tNoCal') && ($('#tNoCal').checked = NOCAL.on(ctx.S));
   $('#tNoCal') && ($('#tNoCal').onchange = e => { (ctx.S.prefs ||= {}).noCalories = e.target.checked; ctx.persist(); renderFood(); ctx.toast(e.target.checked ? 'Calorie-free: meals, portions and protein only. Your plan is unchanged.' : 'Calories are shown again.'); });
   onPlacesLoaded(() => { if ($('#foodSearch')?.value) renderResults(); }); // typed before the restaurant lists loaded: search again
@@ -811,13 +812,15 @@ function renderCal() {
   // starts with the date. Without targets a day shows only what was logged; no planned calories are invented.
   const base = N.targets(ctx.S.profile);
   box.hidden = false;
-  const inc = F().incomplete || {}, cells = [];
+  const inc = F().incomplete || {}, cells = [], noCal = NOCAL.on(ctx.S);
   calBack = Math.max(calBack, viewDays + 3); // a day picked months back sits in the strip too
   for (let n = calBack; n >= -CAL_AHEAD; n--) {
     const at = Date.now() - n * DAYMS, dt = new Date(at), t = dayT(n), k = dayKeyOf(at);
     const ev = (t?.day?.events || []).find(h => h.role === 'event'), moved = !!(t && base && Math.abs(t.kcal - base.kcal) >= 50);
     let kc = '', st = '', say = '';
-    if (n >= 0) {
+    if (noCal) { // calorie-free (18 Dec 2026): a day shows whether food was logged, never its calories or an over/on colour
+      if (n >= 0) { const c = N.dayTotals(F().log, at).items.length; kc = c ? '✓' : '–'; say = c ? 'food logged' : 'nothing logged'; }
+    } else if (n >= 0) {
       const d = N.dayTotals(F().log, at);
       if (d.items.length) {
         const r = t ? d.kcal / t.kcal : 1;
@@ -833,7 +836,7 @@ function renderCal() {
   const picker = calPick ? `<div class="cal-pick">${CP.render(calPick, { sel: dayKeyOf(viewT()), today: dayKeyOf(Date.now()), marks: logged, max: dayKeyOf(Date.now() + CAL_AHEAD * DAYMS), markLabel: 'food logged' })}</div>` : '';
   box.innerHTML = `<div class="cal-head"><button type="button" class="linkbtn cal-month" data-calpick aria-expanded="${!!calPick}" aria-label="Pick any day: month and year calendar">${esc(mon)} ${calPick ? '▴' : '▾'}</button></div>${picker}
     <div class="fcal-strip" role="group" aria-label="Pick a day">${cells.join('')}</div>
-    ${viewDays ? `<p class="muted small fcal-key">Past days: what you ate. Coming days: your calories for that day${(F().events || []).length || (ctx.S.profile.bigDays || []).length ? '; bigger days are marked' : ''}. <button type="button" class="linkbtn" data-calday="0">Back to today</button></p>` : ''}`; // the key shows once another day is picked (15 Dec 2026: today keeps the plan near the top)
+    ${viewDays ? `<p class="muted small fcal-key">Past days: what you ate${noCal ? '' : `. Coming days: your calories for that day`}${noCal ? '' : (F().events || []).length || (ctx.S.profile.bigDays || []).length ? '; bigger days are marked' : ''}. <button type="button" class="linkbtn" data-calday="0">Back to today</button></p>` : ''}`; // the key shows once another day is picked (15 Dec 2026: today keeps the plan near the top)
   const strip = box.querySelector('.fcal-strip'), sel = strip.querySelector('.sel');
   if (calKeep != null) { strip.scrollLeft = strip.scrollWidth - calKeep; calKeep = null; } // after loading earlier weeks: stay put
   else if (sel && strip.clientWidth) strip.scrollLeft = Math.max(0, sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2);
@@ -966,6 +969,7 @@ export function renderFood() {
   if (phaseTick({ profile: ctx.S.profile, adapt: adaptState(), weights: allWeights(ctx.S) }) === 'ended') { ctx.persist(); setTimeout(() => ctx.toast(`Diet break done. Back to ${fmt(N.targets(ctx.S.profile).kcal)} kcal a day: let's go.`), 300); }
   learnFromBreak();
   renderCal();
+  $('#tNoCal') && ($('#tNoCal').checked = NOCAL.on(ctx.S)); // the sign-up choice can arrive after start-up
   const p = ctx.S.profile, t = dayT(), d = N.dayTotals(F().log, viewT()), today = viewDays === 0;
   const fibre = d.items.reduce((a, e) => a + fibreOf(e), 0), pn = today && t ? proteinNudge(t.protein - d.protein, Date.now(), F().noIdeas || [], myRules()) : null;
   const bar = (label, v, goal, unit) => {
@@ -979,7 +983,7 @@ export function renderFood() {
   const trainedToday = (ctx.S.sessions || []).some(s => dayKey(s.at) === dayKey(Date.now()));
   const glasses = F().water[dayKey(Date.now())] || 0, wGoal = waterGoal(+p.weightKg, trainedToday);
   $('#foodToday').innerHTML = viewDays < 0 ? futureSum(t) : `
-    <div class="food-sum fs-grid">
+    <div class="food-sum fs-grid kc">
       <div class="fs-eat"><span class="eyebrow">${today ? tr('Eaten today') : `Eaten · ${esc(dayName(viewDays))}`}</span><div class="kbig num"><bdi>${fmt(d.kcal)}</bdi><small> kcal</small></div></div>
       ${t ? `<div class="left fs-left"><span class="eyebrow">${tr(left >= 0 ? 'Left' : 'Above')}</span><div class="num"><bdi>${fmt(Math.abs(left))}</bdi></div></div>` : ''}
       ${d.items.length ? `<p class="muted small fs-likely">${tr('Likely')} <span class="data">${fmt(d.low)}–${fmt(d.high)}</span> kcal</p>` : '<span class="fs-likely"></span>'}
@@ -987,7 +991,7 @@ export function renderFood() {
     </div>
 
     <div class="macro-line" id="macroLine">${cell(tr('Protein'), d.protein, t?.protein, ' g')}${cell(tr('Carbs'), d.carbs, t?.carbs, ' g')}${cell(tr('Fat'), d.fat, t?.fat, ' g')}${cell(tr('Fibre'), fibre, fibreTarget(t ? t.kcal : 2000), ' g')}</div>
-    ${t && left < 0 ? `<p class="muted small" style="margin:4px 0 0">${fmt(-left)} kcal above ${today ? 'today\'s' : 'that day\'s'} target. That's fine: the weekly numbers count, not one day. Keep logging.</p>` : ''}
+    ${t && left < 0 ? `<p class="muted small kc" style="margin:4px 0 0">${fmt(-left)} kcal above ${today ? 'today\'s' : 'that day\'s'} target. That's fine: the weekly numbers count, not one day. Keep logging.</p>` : ''}
     ${today ? dayWhy(t) : viewDays > 0 && t?.day && (t.day.event || t.day.big) ? dayWhy(t) : ''}
     ${t?.held && t.held !== 'break' ? `<p class="muted small" id="heldWhy" style="margin:4px 0">${esc(t.heldWhy)}</p>` : ''}
     ${(why => why ? `<p class="small" id="heldStillLosing" style="margin:4px 0">${esc(N.STILL_LOSING_TEXT[why])}</p>` : '')(N.stillLosingWhy(ctx.S.profile, weightTrend([...F().weights, ...(ctx.S.scans || []).filter(s => s.weight).map(s => ({ at: s.at, kg: +s.weight }))], Date.now(), 28)))}
@@ -1050,7 +1054,7 @@ export function renderFood() {
     const extras = m === lastMeal ? extrasFor(its, m, myRules()) : [];
     return head + tools + its.map(e => `
       <div class="row"><button type="button" class="food-hit" data-edit="${e.id}" aria-label="Change ${esc(e.name)}"><div><b>${esc(e.name)}</b><div class="muted small">${e.source === 'photo' ? '<span class="ftag">Photo</span> ' : ''}${e.askPortion ? '<span class="ftag warn" data-unsure="1">Amount not checked</span> ' : ''}${esc(e.label)} · P ${m0(e.protein)} · C ${m0(e.carbs)} · F ${m0(e.fat)} g</div></div>
-        <span class="r data">${fmt(e.kcal)}</span></button>
+        <span class="r data kc">${fmt(e.kcal)}</span></button>
         <button type="button" class="linkbtn del" data-del="${e.id}" aria-label="Remove ${esc(e.name)}">✕</button></div>`).join('')
       + (extras.length ? `<div class="extras"><span class="small muted">${tr('Anything else?')}</span><div class="chips-scroll">${extras.map(x => `<button type="button" class="mchip" data-extra="${x.id}|${esc(m)}">${esc(tr(x.label))}</button>`).join('')}</div></div>` : '');
   }).join('')
@@ -1198,7 +1202,7 @@ function renderResults() {
     const found = findToRemove(rm.items), add = (rm.add || []).map(it => ({ ...it, opts: { ...defaultOpts(it.ref), ...it.opts } }));
     removePending = found.map(e => e.id); addPending = add;
     const day = viewDays ? 'that day' : 'today';
-    const row = (name, sub, kcal, sign) => `<div class="row"><div><b>${esc(name)}</b><div class="muted small">${esc(sub || '')}</div></div><span class="r data">${sign}${fmt(kcal)}</span></div>`;
+    const row = (name, sub, kcal, sign) => `<div class="row"><div><b>${esc(name)}</b><div class="muted small">${esc(sub || '')}</div></div><span class="r data kc">${sign}${fmt(kcal)}</span></div>`;
     mealCard = `<div class="meal-card"><span class="eyebrow">${add.length ? 'Fix ' + day + '’s log' : 'Take out of ' + day}</span>
       ${found.length ? `<div class="list">${found.map(e => row(e.name, 'take out', e.kcal, '−')).join('')}</div>` : `<p class="muted small" style="margin:0">${rm.items.length ? `No ${esc(rm.items.map(i => i.name).join(', '))} in ${day}'s log.` : 'Say which food to take out, e.g. “take out sweet lassi”.'}</p>`}
       ${add.length ? `<div class="list">${add.map(it => row(it.name, 'add instead', N.estimate(it.ref, it.opts).kcal, '+')).join('')}</div>` : ''}
@@ -1233,7 +1237,7 @@ function renderResults() {
         ${voiceOn || heardByVoice ? `<p class="meal-heard"><span class="muted small">${tr('Heard')}</span> “${esc(raw.trim())}”</p>` : ''}
         <p class="muted small" style="margin:0">${voiceOn ? tr('Keep going: each food shows here as it’s heard. ✕ takes one off; tap the mic when you’re done.') : tr('Nothing is saved yet. Tap a food to fix it, use − and + for the amount, or ✕ to take it off.')}</p>
         <div class="list">${mealPending.map((it, i) => it.removed ? '' : `<div class="row meal-item"><button type="button" class="food-hit" data-mealedit="${i}" aria-label="Change ${esc(it.name)}"><div><b>${it.sure || it.picked ? '<span class="tier-tick" aria-label="Sure">✓</span> ' : ''}${esc(it.name)}</b><div class="muted small">${esc(amountLabel(it))}</div></div></button>
-          <span class="meal-step"><button type="button" class="ql-step" data-mealstep="${i}:-1" aria-label="Less ${esc(it.name)}">−</button><span class="r data">${fmt(kc(it))}</span><button type="button" class="ql-step" data-mealstep="${i}:1" aria-label="More ${esc(it.name)}">+</button></span>
+          <span class="meal-step"><button type="button" class="ql-step" data-mealstep="${i}:-1" aria-label="Less ${esc(it.name)}">−</button><span class="r data kc">${fmt(kc(it))}</span><button type="button" class="ql-step" data-mealstep="${i}:1" aria-label="More ${esc(it.name)}">+</button></span>
           <button type="button" class="linkbtn del" data-mealdel="${i}" aria-label="Take off ${esc(it.name)}">✕</button></div>`).join('')}</div>
         ${mealPending.people > 1 ? `<p class="muted small" style="margin:0">Shared by ${mealPending.people}: dishes from the pot are divided by ${mealPending.people}; rotis and pieces you counted are yours.</p>` : ''}
         ${tierRes ? VT.html(tierRes) + (tierRes.places.length ? `<p class="muted small" style="margin:0">Read as a place, not a food: ${tierRes.places.map(esc).join(', ')}</p>` : '') : ''}
@@ -1550,7 +1554,7 @@ function renderMenuReview() {
       <input type="checkbox" data-mnon="${i}" ${r.on ? 'checked' : ''} aria-label="Include ${esc(r.name)}">
       <div><b>${esc(r.name)}</b>${r.unsure && r.dish ? ' <span class="ftag">check</span>' : ''}${r.price ? ` <span class="muted small">Rs ${r.price.toLocaleString()}</span>` : ''}
         <select class="mn-dish" data-mndish="${i}" aria-label="Closest dish for ${esc(r.name)}">${opts(r)}</select></div>
-      <span class="r data">${r.dish || r.kcal ? (r.kcal ? `<b>${fmt(r.kcal)}</b>` : fmt(rowKcal(r))) : '–'}</span></div>`).join('')}</div>
+      <span class="r data kc">${r.dish || r.kcal ? (r.kcal ? `<b>${fmt(r.kcal)}</b>` : fmt(rowKcal(r))) : '–'}</span></div>`).join('')}</div>
     <label class="ghost full" id="mnMoreLab">+ Another page <input type="file" id="mnMore" accept="image/*" hidden></label>
     <button type="button" class="cta" id="mnSend" ${on && cur.name.trim() ? '' : 'disabled'}>Save and send to QK · ${on} item${on === 1 ? '' : 's'}</button>`;
 }
@@ -1604,7 +1608,7 @@ function renderSuggestions() {
       cur.meal = meal.items.map(it => ({ ...it, opts: { ...defaultOpts(it.ref), ...it.opts, ...(home ? { style: 'home', styleKnown: true } : {}) } }));
       const kc = it => N.estimate(it.ref, it.opts).kcal, tot = cur.meal.reduce((a, it) => a + kc(it), 0);
       mc.innerHTML = `<span class="eyebrow">${home ? 'Home-cooked' : 'What you had'}</span>
-        <div class="list">${cur.meal.map(it => `<div class="row"><div><b>${esc(it.name)}</b><div class="muted small">${esc(N.serveLabel(N.DISH[it.ref.id], it.opts.servings))}</div></div><span class="r data">${fmt(kc(it))}</span></div>`).join('')}</div>
+        <div class="list">${cur.meal.map(it => `<div class="row"><div><b>${esc(it.name)}</b><div class="muted small">${esc(N.serveLabel(N.DISH[it.ref.id], it.opts.servings))}</div></div><span class="r data kc">${fmt(kc(it))}</span></div>`).join('')}</div>
         ${meal.unknown.length ? `<p class="muted small" style="margin:0">Didn’t catch: ${meal.unknown.map(esc).join(', ')}</p>` : ''}
         <button type="button" class="cta" id="plAddMeal">Add ${cur.meal.length > 1 ? 'all' : 'it'} · ${fmt(tot)} kcal</button>`;
     } else cur.meal = null;
@@ -1759,7 +1763,7 @@ function renderSnap() {
     <div class="photo-head"><img src="${snap.dataUrl}" alt="Your meal"><div><span class="eyebrow">${pendingSnap() ? (snap.unsure ? 'Check your plate · the app is unsure' : 'Check your plate') : 'Added to ' + esc(items[0]?.meal?.toLowerCase() || 'today')}</span><div class="kbig num">${fmt(total)}<small> kcal</small></div>
       <span class="muted small">${pendingSnap() ? 'Nothing is saved yet. Check the amounts with − and +, tap a dish to fix it, or ✕ to take it off.' : 'Check the amounts with − and +, or tap a dish to fix it.'}</span></div></div>
     <div class="list">${items.map(e => `<div class="row meal-item"><button type="button" class="food-hit" data-sedit="${e.id}"><div><b>${esc(e.name)}</b><div class="muted small">${esc(e.label)}${N.hasFatChoice(N.DISH[e.ref.id]) && !e.opts.styleKnown ? ' (guess)' : ''}</div></div></button>
-      <span class="meal-step">${e.opts?.servings != null ? `<button type="button" class="ql-step" data-sstep="${e.id}:-1" aria-label="Less ${esc(e.name)}">−</button>` : ''}<span class="r data">${fmt(e.kcal)}</span>${e.opts?.servings != null ? `<button type="button" class="ql-step" data-sstep="${e.id}:1" aria-label="More ${esc(e.name)}">+</button>` : ''}</span>
+      <span class="meal-step">${e.opts?.servings != null ? `<button type="button" class="ql-step" data-sstep="${e.id}:-1" aria-label="Less ${esc(e.name)}">−</button>` : ''}<span class="r data kc">${fmt(e.kcal)}</span>${e.opts?.servings != null ? `<button type="button" class="ql-step" data-sstep="${e.id}:1" aria-label="More ${esc(e.name)}">+</button>` : ''}</span>
       <button type="button" class="linkbtn del" data-sdel="${e.id}" aria-label="Remove ${esc(e.name)}">✕</button></div>
       ${e.alt && N.DISH[e.alt] ? `<button type="button" class="alt-chip" data-salt="${e.id}">or ${esc(N.DISH[e.alt].name)}?</button>` : ''}
       ${e.askPortion ? `<div class="fq"><span class="eyebrow">How much ${esc(e.name.toLowerCase())} did you eat?</span><div class="seg fseg" role="group">${[[0.5, 'Half'], [1, 'One'], [2, 'Two']].map(([v, l]) => `<button type="button" data-sportion="${e.id}:${v}">${l}${N.DISH[e.ref.id]?.serve ? ` <span class="muted small">${esc(N.DISH[e.ref.id].serve)}</span>` : ''}</button>`).join('')}</div></div>` : ''}`).join('')}</div>
@@ -2565,9 +2569,9 @@ function renderQuick() {
   box.hidden = false;
   box.innerHTML = `<span class="eyebrow">${tr('One tap')} · ${esc(tr(meal))}</span>
     ${yDay.length ? `<button type="button" class="ghost full quick-day" data-qday="1">${tr('Same as yesterday, all day')} · ${yDay.length} items · ${fmt(yDayKcal)} kcal</button>` : ''}
-    <div class="chips-scroll quick-chips">${usualCache.map((u, i) => `<button type="button" class="mchip" data-qusual="${i}">${esc(u.label)}${u.kcal ? ` · ${fmt(u.kcal)}` : ''}</button>`).join('')}
+    <div class="chips-scroll quick-chips">${usualCache.map((u, i) => `<button type="button" class="mchip" data-qusual="${i}">${esc(u.label)}${u.kcal ? `<span class="kc"> · ${fmt(u.kcal)}</span>` : ''}</button>`).join('')}
       ${showY ? `<button type="button" class="mchip" data-qyest="1">${tr('Same as yesterday')} · ${esc(labelOf(y))}</button>` : ''}
-      ${saved.map(m => `<button type="button" class="mchip saved" data-qsaved="${esc(m.id)}">★ ${esc(m.name)} · ${fmt(m.kcal)}</button>`).join('')}
+      ${saved.map(m => `<button type="button" class="mchip saved" data-qsaved="${esc(m.id)}">★ ${esc(m.name)}<span class="kc"> · ${fmt(m.kcal)}</span></button>`).join('')}
       ${iftar.map(id => `<button type="button" class="mchip" data-qref="${id}">+ ${esc(N.DISH[id].name)}</button>`).join('')}</div>`;
 }
 function onQuickClick(e) {
@@ -2723,7 +2727,7 @@ export function dayFigures(key, now = Date.now()) {
   // back: days before today (0 = today, negative = a future date). Same convention as dayT().
   const back = Math.round((Date.parse(dayKey(now) + 'T12:00') - Date.parse(key + 'T12:00')) / DAYMS);
   const raw = F().steps?.[key], steps = back < 0 || raw == null || raw === '' || !Number.isFinite(+raw) ? null : +raw;
-  const noCal = NOCAL.on(ctx.S) || !!ctx.S.profile?.noCalories;
+  const noCal = NOCAL.on(ctx.S); // prefs or the sign-up "Hide calories" choice (js/nocal.js on())
   let kcal = null;
   if (!noCal && N.targets(ctx.S.profile)) {
     const eaten = back >= 0 ? Math.round(N.dayTotals(F().log, Date.parse(key + 'T12:00')).kcal) : null;
