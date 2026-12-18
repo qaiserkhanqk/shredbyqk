@@ -72,3 +72,16 @@ third-party mesh, texture or image is shipped, so there is nothing to attribute 
   the intro turn and the autoplay; a lost WebGL context swaps in the flat drawing.
 - It says nothing about the user's roots, collagen, hydration, regrowth or any condition.
 - Behind the proto flag `skinTissue3D`, off by default.
+
+## Face skin, cited apart from the scalp
+
+The Skin page shows a face block, not the scalp block made thinner. It has its own figures:
+
+- Dermis 1.75 mm, between forehead 1.72 mm and cheek 1.80 mm (Wang 2023, S3). Scalp uses Li 2024 instead.
+- Fine (vellus) hair at forehead density, 285 follicles/cm² (Jönsson 2017, S8); scalp uses 227/cm² (S6).
+- Sweat glands at forehead density, 155/cm² (Taylor 2013, S13); scalp 195/cm².
+- Bulbs stay in the dermis (fine-hair follicles are short, S9); oil glands drawn large beside the tiny hair (S12).
+- Epidermis 0.07 mm and stratum corneum 12 µm come from body-site histology (S1, S2), so for the face they are
+  **judgement**; face ultrasound (~116 µm) overstates the epidermis. Fat shown 0.8 mm is **judgement**.
+- Face skin differs a lot by site (eyelid skin is far thinner than cheek or forehead). The block draws forehead and
+  cheek skin only; eyelid and body skin are not drawn.
