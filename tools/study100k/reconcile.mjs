@@ -7,6 +7,7 @@ import { loadRun, paired, affectedCounts } from './analyze.mjs';
 
 const sum = (rows, f) => rows.reduce((a, p) => a + (f(p) || 0), 0);
 const cnt = (rows, f) => rows.filter(f).length;
+// Reads evaluator 2.0 status names (left / inactive-no-exit); 2.1.0 runs use analyze.mjs (exit-people.csv) instead.
 const ACTIVE = s => s === 'active-plan' || s === 'active-maintenance';
 
 export function figures(run) {

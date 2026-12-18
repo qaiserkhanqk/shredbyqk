@@ -141,3 +141,39 @@ assumptions; behavioural parameters are unchanged from v1 and listed with source
   coverage check, but this is a modelling choice to confirm before the main pair.
 - Awards are compared arm against arm only; there is no independent prize reference.
 - No build exposes `SCORING`, so the v2 scoring rule has not been measured yet.
+
+## Evaluator 2.1.0: every exit kept, goals judged by the app (18 Dec 2026, v300 audit phase 6)
+
+An independent smoke test (every 200th manifest row from 0, 500 people, 365 days, central, behaviour seed 20261217)
+found that 2.0 kept only the LAST exit and called any exit before a goal's deadline a "withdrawal". Reproduced on the
+2.0 code before any change, and re-run on 2.1.0 (same people, same draws; the exit process is unchanged):
+
+| Measure (500 people) | 2.0 report | 2.1.0 history |
+|---|---|---|
+| Started | 297 | 297 |
+| People who ever told the app they stopped | 156 (not reported) | 156 |
+| People whose last exit was one they told the app about | 116 | 116 |
+| Explicit exit hidden by a later silent exit | 40 lost | 40 kept (41 counting one silent membership cancellation) |
+| People who ever exited (any kind) / exit episodes | not reported | 217 / 422 |
+| Return episodes / people who returned | not reported | 290 / 186 |
+| Goals "withdrawn" | 22, of which 9 tied to a silent final exit | 0 withdrawn before a deadline; 11 "missed-then-withdrawn", every one with an explicit goal-withdrawn event |
+| App exceptions | 0 | 0 |
+
+QK002801 (silent exit day 2, return day 132, told the app "lack of time" day 143, return day 259, silent exit day
+280): 2.0 reported one silent exit; 2.1.0 keeps all three episodes and both returns. QK006201 (quiet-breaks goal of 3 a
+week with 2 planned opportunities, silent exit day 35): 2.0 said "withdrawn"; 2.1.0 says missed, reason "unrealistic
+target" (the plan offered fewer opportunities than the goal needed), with the silent exit kept as context.
+
+Goal coverage in the locked manifest: 55,198 of 100,000 goals can be judged by `js/goalrecord.js` in this study (squat
+17,465; body weight 11,014; quiet breaks 9,357; 5 km 9,354; planned sessions 8,008); 44,802 are reported as not
+simulated with the reason (pain-free range 9,841, cycle check-ins 7,943, jump 7,452, health actions 7,304, meal days
+6,361, routine days 5,901). Under-18s are never given a weight goal (reported as "not offered").
+
+Measured on 1,000 stratified people (one worker, this Mac shared with other jobs): 2.0 used 54 CPU seconds, 2.1.0 67
+CPU seconds (about 1.25x; the weekly goal checks). A 100,000-person 365-day run is about 1.9 CPU hours, about 30 minutes
+on 4 idle workers; under today's load (average 18-35) expect 1-2 hours per run.
+
+Limits of 2.1.0: the model never revises a goal mid-programme, never logs food, never simulates Performance Lab retests
+or clinical range checks; truth for strength and 5 km goals is a straight line from baseline to target over the sessions
+the goal needs; weigh-ins carry no day-to-day noise, so the weight comparison has no false "reached" from fluctuation.
+Goal withdrawal is modelled only after the app has shown a goal as missed (`goalWithdrawAfterMiss`, an assumption).

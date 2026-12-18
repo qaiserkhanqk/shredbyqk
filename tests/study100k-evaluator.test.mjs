@@ -239,19 +239,23 @@ await ok('§9A.6 department decisions are traced through the real module; depart
 /* ---------- 7. lifecycle accounting from ordered events ---------- */
 await ok('§9A.7 hand-calculated mini-cohort: never started, leave/return/leave, graduate then return, pause, missing sync', () => {
   const C = [1, 14, 30, 60, 90];
+  // 18 Dec 2026: evaluator 2.1.0 renamed statuses deliberately (v300 audit phase 6): an explicit exit is
+  // 'programme-stopped' (was 'left'; a stopped programme is never a cancelled membership), silence is
+  // 'inactive-unknown-reason' (was 'inactive-no-exit'), a known sync gap is 'sync-delayed' (was 'unknown', which now
+  // means an observation error only), and the first 4 weeks after a return are 'active-returning' (was 'active-plan').
   const cohort = {
     neverStarted: [[[0, 'exposed']], { 1: 'never-started', 90: 'never-started' }],
     startedOnly: [[[0, 'start'], [0, 'accept']], { 1: 'started-not-activated', 90: 'started-not-activated' }],
     // acts d0..d10, silent exit d12 (the app cannot see it): active until 28 days after d10, inactive from day 40 on.
-    silent: [[[0, 'start'], [0, 'act'], [10, 'act'], [12, 'left', { explicit: false }]], { 14: 'active-plan', 30: 'active-plan', 60: 'inactive-no-exit', 90: 'inactive-no-exit' }],
+    silent: [[[0, 'start'], [0, 'act'], [10, 'act'], [12, 'left', { explicit: false }]], { 14: 'active-plan', 30: 'active-plan', 60: 'inactive-unknown-reason', 90: 'inactive-unknown-reason' }],
     // leave (explicit) d5, return d40 + act, leave again (explicit) d70.
-    leaveReturnLeave: [[[0, 'start'], [1, 'act'], [5, 'left', { explicit: true }], [40, 'return'], [41, 'act'], [70, 'left', { explicit: true }]], { 1: 'started-not-activated', 14: 'left', 30: 'left', 60: 'active-plan', 90: 'left' }],
+    leaveReturnLeave: [[[0, 'start'], [1, 'act'], [5, 'left', { explicit: true }], [40, 'return'], [41, 'act'], [70, 'left', { explicit: true }]], { 1: 'started-not-activated', 14: 'programme-stopped', 30: 'programme-stopped', 60: 'active-returning', 90: 'programme-stopped' }],
     // graduate d20, return d50 + act on d50: active again.
-    gradReturn: [[[0, 'start'], [2, 'act'], [20, 'graduate'], [50, 'return'], [50, 'act']], { 14: 'active-plan', 30: 'graduated', 60: 'active-plan', 90: 'inactive-no-exit' }], // 89 - 50 = 39 > 28 days
+    gradReturn: [[[0, 'start'], [2, 'act'], [20, 'graduate'], [50, 'return'], [50, 'act']], { 14: 'active-plan', 30: 'graduated', 60: 'active-returning', 90: 'inactive-unknown-reason' }], // 89 - 50 = 39 > 28 days
     // pause d20..d34 after an act on d19; active again by d30? the pause covers day 29 -> paused at 30.
-    pause: [[[0, 'start'], [19, 'act'], [20, 'pause', { until: 34 }]], { 14: 'started-not-activated', 30: 'paused', 60: 'inactive-no-exit' }],
-    // last act d20, known sync gap until d58 -> unknown at 60 (not a fake lapse).
-    syncGap: [[[0, 'start'], [20, 'act'], [50, 'syncgap', { until: 60 }]], { 30: 'active-plan', 60: 'unknown' }],
+    pause: [[[0, 'start'], [19, 'act'], [20, 'pause', { until: 34 }]], { 14: 'started-not-activated', 30: 'paused', 60: 'inactive-unknown-reason' }],
+    // last act d20, known sync gap until d60 -> sync-delayed at 60 (not a fake lapse).
+    syncGap: [[[0, 'start'], [20, 'act'], [50, 'syncgap', { until: 60 }]], { 30: 'active-plan', 60: 'sync-delayed' }],
   };
   const counts = {};
   for (const [name, [ev, want]] of Object.entries(cohort)) {

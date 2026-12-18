@@ -1,14 +1,20 @@
 // study100k analysis (evaluator v2, 18 Dec 2026): paired tables, bootstrap intervals, status / goal / exit ledgers,
 // funnel, feature arms, scoring reconciliation, department accuracy, the CSVs of §16A and an offline dashboard.
+// 2.1.0 (18 Dec 2026): exit history from every episode (exit-people.csv, exit-episodes.csv, returns.csv; exit-reasons.csv
+// now counts every episode, not the last one), goal coverage and app-vs-truth goal classes (goal-coverage.csv, goals.csv),
+// statuses renamed (programme-stopped / membership-cancelled / sync-delayed / inactive-unknown-reason / active-returning).
+// 2.0 runs are still read: their history is "not recorded" (they kept only the last exit) and their old status names stay.
 // Reads finished run namespaces shard by shard and keeps one compact summary per person (bounded memory).
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { U } from '../study3y/rng.mjs';
-import { STATUSES, DEPARTMENTS } from './evaluator.mjs';
+import { STATUSES, DEPARTMENTS, GOAL_SUPPORT } from './evaluator.mjs';
 
 export const CHECKS = [1, 3, 7, 14, 30, 60, 90, 180, 365, 730, 1095];
-const ACTIVE = new Set(['active-plan', 'active-maintenance']);
+// 'active-returning' is 2.1.0; 'left' and 'inactive-no-exit' are the 2.0 names (old runs keep them, never relabelled).
+const ACTIVE = new Set(['active-plan', 'active-maintenance', 'active-returning']);
+export const ALL_STATUSES = [...STATUSES, 'left', 'inactive-no-exit'];
 const BOOT = 1000, BOOT_SEED = 20261218;
 
 /** Read a run directory into compact per-person rows (sorted by id). */
@@ -28,7 +34,7 @@ export function loadRun(dir) {
 
 /** The per-person facts the tables need (works for evaluator v1 and v2 records). */
 export function compact(r, ns = {}) {
-  const v2 = r.ver === '2.0.0';
+  const v2 = typeof r.ver === 'string' && r.ver.startsWith('2.');
   const wk = r.wk || [];
   const diff = (a, b) => wk.filter(w => w[a] !== w[b]);
   const sc = v2 ? {
@@ -45,7 +51,7 @@ export function compact(r, ns = {}) {
     id: r.id, family: r.family, panel: r.panel, country: r.country || null, harness: !!r.harnessError,
     st: r.status || {}, s14: r.s14 || r.inactive14 || null, s60: r.s60 || r.inactive60 || null,
     funnel: r.funnel || {}, first24: r.firstActionHours != null && r.firstActionHours <= 24, firstH: r.firstActionHours ?? null,
-    goal: r.goal || null, exit: r.exit || null, life: r.life || { returnEvents: r.returns || 0, returner: (r.returns || 0) > 0, everLeft: !!r.exit },
+    goal: r.goal || null, exit: r.exit || null, hist: r.hist || null, life: r.life || { returnEvents: r.returns || 0, returner: (r.returns || 0) > 0, everLeft: !!r.exit },
     rec: r.rec || null, ora: r.ora || {}, write: r.write || {}, trace: r.trace || {}, sc, v2, crash: r.crash || 0,
   };
 }
@@ -105,6 +111,69 @@ export function affectedCounts(rows) {
   return c;
 }
 
+/** Exit history for a group of people (2.1.0). Every person lands in exactly one of: history not recorded (2.0 run),
+ *  not started, started and never exited, ever exited; the sub-measures of "ever exited" are counted in people, with
+ *  their own stated denominator. Episodes (events) are counted separately from people. */
+export const HISTORY_MEASURES = [
+  ['people', 'people in the group', 'people'],
+  ['history_not_recorded', 'evaluator 2.0 kept only the last exit, so the history is unknown (not zero)', 'people'],
+  ['not_started', 'never started', 'people'],
+  ['started_never_exited', 'started, no exit episode', 'people'],
+  ['ever_exited', 'at least one exit episode (explicit or silent)', 'people'],
+  ['ever_explicit', 'at least one explicit exit (told the app, or a cancelled membership)', 'ever_exited'],
+  ['ever_silent', 'at least one silent exit (the app only sees inactivity)', 'ever_exited'],
+  ['explicit_and_silent', 'both kinds', 'ever_exited'],
+  ['ever_programme_stopped', 'told the app they stopped the programme', 'ever_exited'],
+  ['ever_membership_cancelled', 'synthetic billing adapter saw a cancellation', 'ever_exited'],
+  ['ever_declared_reason', 'gave a reason at least once', 'ever_exited'],
+  ['only_unknown_reasons', 'never gave a reason (reason unknown; model reasons are not findings)', 'ever_exited'],
+  ['explicit_hidden_by_later_silent', 'an explicit exit followed later by a silent one (hidden by a last-exit-only report)', 'ever_exited'],
+  ['latest_exit_explicit', 'latest exit was explicit', 'ever_exited'],
+  ['latest_exit_silent', 'latest exit was silent', 'ever_exited'],
+  ['returned_at_least_once', 'came back after an exit or a graduation at least once', 'ever_exited_or_graduated'],
+  ['ever_exited_or_graduated', 'at least one exit or graduation', 'people'],
+  ['ever_graduated', 'at least one graduation', 'people'],
+  ['exited_then_active_at_end', 'ever exited and active at the last horizon', 'ever_exited'],
+  ['goal_withdrawn_explicitly', 'explicit goal withdrawal (never inferred from silence)', 'people'],
+  ['exit_episodes', 'exit episodes (events)', 'events'],
+  ['explicit_exit_episodes', 'explicit exit episodes (events)', 'events'],
+  ['silent_exit_episodes', 'silent exit episodes (events)', 'events'],
+  ['return_episodes', 'return episodes (events)', 'events'],
+];
+export function historyCounts(rows, lastH) {
+  const c = Object.fromEntries(HISTORY_MEASURES.map(([k]) => [k, 0]));
+  for (const p of rows) {
+    c.people++;
+    const h = p.hist;
+    if (!h) { c.history_not_recorded++; continue; }
+    if (!p.funnel?.started) { c.not_started++; }
+    const x = h.x || [], r = h.r || [], g = h.g || [], ge = h.ge || [];
+    c.exit_episodes += x.length; c.return_episodes += r.length;
+    const exp = x.filter(e => e[1] !== 'silent'), sil = x.length - exp.length;
+    c.explicit_exit_episodes += exp.length; c.silent_exit_episodes += sil;
+    if (ge.some(e => e[1] === 'withdrawn')) c.goal_withdrawn_explicitly++;
+    if (g.length) c.ever_graduated++;
+    if (x.length || g.length) { c.ever_exited_or_graduated++; if (r.length) c.returned_at_least_once++; }
+    if (!x.length) { if (p.funnel?.started) c.started_never_exited++; continue; }
+    if (!p.funnel?.started) c.not_started--; // an exit implies a start; kept consistent if a build ever disagrees
+    c.ever_exited++;
+    if (exp.length) c.ever_explicit++;
+    if (sil) c.ever_silent++;
+    if (exp.length && sil) c.explicit_and_silent++;
+    if (x.some(e => e[1] === 'programme-stopped')) c.ever_programme_stopped++;
+    if (x.some(e => e[1] === 'membership-cancelled')) c.ever_membership_cancelled++;
+    if (x.some(e => e[2])) c.ever_declared_reason++; else c.only_unknown_reasons++;
+    const last = x.at(-1);
+    if (last[1] === 'silent') { c.latest_exit_silent++; if (exp.length) c.explicit_hidden_by_later_silent++; } else c.latest_exit_explicit++;
+    if (ACTIVE.has(p.st[lastH])) c.exited_then_active_at_end++;
+  }
+  // Reconciliation: the four person classes add up to the group.
+  c.reconciles = c.history_not_recorded + c.not_started + c.started_never_exited + c.ever_exited === c.people;
+  return c;
+}
+const GAP_BANDS = [[28, 'within 28 days'], [90, '29-90 days'], [180, '91-180 days'], [Infinity, 'over 180 days']];
+const gapBand = d => (d == null ? 'unknown' : GAP_BANDS.find(([m]) => d <= m)[1]);
+
 /** Status ledger: exactly one status per person per checkpoint; reconciles to the run's planned total. */
 export function statusLedger(run, rule = 28) {
   const key = rule === 14 ? 's14' : rule === 60 ? 's60' : 'st';
@@ -131,23 +200,67 @@ export async function analyze({ out, runs, pairs = null, name = 'report', legacy
   const sl = [['run', 'build', 'evaluator', 'set', 'seed', 'days', 'features', 'rule_days', 'horizon', 'family', 'panel', 'country', 'status', 'count', 'denominator']];
   for (const r of R) for (const rule of [14, 28, 60]) for (const [g, rows] of groupBy(r.rows, ['family', 'panel', 'country'])) {
     const [family, panel, country] = g.split('|');
-    for (const L of statusLedger({ ...r, rows }, rule)) for (const s of [...STATUSES, ...Object.keys(L.counts).filter(s => !STATUSES.includes(s))]) if (L.counts[s]) sl.push([label(r), r.ns.source.name, r.ns.evaluator, r.ns.set, r.ns.bseed, r.ns.days, JSON.stringify(r.ns.flags), rule, L.horizon, family, panel, country, s, L.counts[s], rows.length]);
+    for (const L of statusLedger({ ...r, rows }, rule)) for (const s of [...ALL_STATUSES, ...Object.keys(L.counts).filter(s => !ALL_STATUSES.includes(s))]) if (L.counts[s]) sl.push([label(r), r.ns.source.name, r.ns.evaluator, r.ns.set, r.ns.bseed, r.ns.days, JSON.stringify(r.ns.flags), rule, L.horizon, family, panel, country, s, L.counts[s], rows.length]);
   }
   fs.writeFileSync(path.join(dir, 'status-ledger.csv'), csv(sl));
   // ---- goals.csv ----
-  const gl = [['run', 'family', 'panel', 'country', 'goal_kind', 'outcome', 'barrier', 'app_recognised', 'count', 'denominator']];
+  // 2.1.0 adds the goal itself, whether the app can judge it (support), what the app concluded against the truth
+  // (TP/FP/FN/TN; blank = not judged) and why a goal was missed. 2.0 rows show support 'not recorded'.
+  const gl = [['run', 'family', 'panel', 'country', 'goal_kind', 'goal', 'support', 'outcome', 'barrier', 'miss_reason', 'app_vs_truth', 'app_recognised', 'count', 'denominator']];
   for (const r of R) for (const [g, rows] of groupBy(r.rows, ['family', 'panel', 'country'])) {
     const m = new Map();
-    for (const p of rows) { const k = [p.goal?.kind ?? 'none', p.goal?.outcome ?? (p.funnel?.started ? 'no-goal-set' : 'not-started'), p.goal?.barrier ?? '', p.goal?.recognisedDay != null ? 'yes' : p.goal?.what === 'body weight' ? 'no' : 'not-checked'].join('|'); m.set(k, (m.get(k) || 0) + 1); }
+    for (const p of rows) { const a = p.goal?.app; const k = [p.goal?.kind ?? 'none', p.goal?.what ?? '', a?.support ?? (p.goal ? 'not recorded' : ''), p.goal?.outcome ?? (p.funnel?.started ? 'no-goal-set' : 'not-started'), p.goal?.barrier ?? '', p.goal?.missReason ?? '', a?.cls ?? '', p.goal?.recognisedDay != null ? 'yes' : a?.created ? 'no' : 'not-checked'].join('|'); m.set(k, (m.get(k) || 0) + 1); }
     for (const [k, n] of m) gl.push([label(r), ...g.split('|'), ...k.split('|'), n, rows.length]);
   }
   fs.writeFileSync(path.join(dir, 'goals.csv'), csv(gl));
-  // ---- exit-reasons.csv: model-only latent reason vs reason the person declared; explicit vs silent ----
-  const ex = [['run', 'family', 'panel', 'latent_reason_model_only', 'declared_reason', 'explicit_exit', 'people', 'returners', 'return_events', 'denominator_started']];
+  // ---- goal-coverage.csv: which goals the app can judge in this study, and why not ----
+  const gc = [['run', 'goal', 'support', 'app_goal_kind', 'note', 'people_with_goal', 'started', 'goal_records_created', 'TP', 'FP', 'FN', 'TN', 'denominator_people']];
+  for (const r of R) {
+    const what = new Map(); for (const p of r.rows) if (p.goal) { const k = p.goal.what; (what.get(k) || what.set(k, []).get(k)).push(p); }
+    for (const [w, ps] of [...what].sort()) {
+      const s = GOAL_SUPPORT[w] || { support: 'not-simulated', kind: null, note: 'unknown goal' }, cl = { TP: 0, FP: 0, FN: 0, TN: 0 };
+      for (const p of ps) if (p.goal.app?.cls) cl[p.goal.app.cls]++;
+      gc.push([label(r), w, ps[0].goal.app ? s.support : 'not recorded (2.0)', s.kind ?? '', s.note, ps.length, ps.filter(p => p.funnel?.started).length, ps.filter(p => p.goal.app?.created).length, cl.TP, cl.FP, cl.FN, cl.TN, r.rows.length]);
+    }
+  }
+  fs.writeFileSync(path.join(dir, 'goal-coverage.csv'), csv(gc));
+  // ---- exit history (2.1.0): every exit episode, not just the last ----
+  const UNK = 'unknown (not asked or not answered)';
+  // exit-people.csv: people-level measures with their own denominators; the four person classes reconcile to the group.
+  const xp = [['run', 'family', 'panel', 'country', 'measure', 'count', 'unit', 'denominator_measure', 'denominator', 'meaning']];
+  const lastH = r => CHECKS.filter(h => h <= r.ns.days).at(-1);
+  for (const r of R) for (const [g, rows] of groupBy(r.rows, ['family', 'panel', 'country'])) {
+    const c = historyCounts(rows, lastH(r));
+    if (!c.reconciles) throw new Error(`exit history does not reconcile for ${label(r)} ${g}`);
+    for (const [k, mean, den] of HISTORY_MEASURES) xp.push([label(r), ...g.split('|'), k, c[k], den === 'events' ? 'events' : 'people', den === 'events' ? '' : den, den === 'events' ? '' : c[den], mean]);
+  }
+  fs.writeFileSync(path.join(dir, 'exit-people.csv'), csv(xp));
+  // exit-episodes.csv: one row per (episode order, kind, declared reason, model reason). Episodes are events; people
+  // counts people with at least one such episode.
+  const xe = [['run', 'family', 'panel', 'country', 'episode', 'exit_kind', 'told_app', 'declared_reason', 'latent_reason_model_only', 'episodes', 'people', 'denominator_people']];
+  for (const r of R) for (const [g, rows] of groupBy(r.rows, ['family', 'panel', 'country'])) {
+    const m = new Map();
+    for (const p of rows) { const seen = new Set(); (p.hist?.x || []).forEach((e, i) => { const k = [i === 0 ? 'first' : 'repeat', e[1], e[4] ? 'yes' : 'no', e[2] ?? UNK, e[3] ?? 'none'].join('|'); const v = m.get(k) || [0, 0]; v[0]++; if (!seen.has(k)) { v[1]++; seen.add(k); } m.set(k, v); }); }
+    for (const [k, v] of [...m].sort()) xe.push([label(r), ...g.split('|'), ...k.split('|'), ...v, rows.length]);
+  }
+  fs.writeFileSync(path.join(dir, 'exit-episodes.csv'), csv(xe));
+  // returns.csv: return episodes by what they ended and the gap.
+  const rt = [['run', 'family', 'panel', 'country', 'returned_after', 'gap', 'return_episodes', 'people', 'denominator_people']];
+  for (const r of R) for (const [g, rows] of groupBy(r.rows, ['family', 'panel', 'country'])) {
+    const m = new Map();
+    for (const p of rows) { const seen = new Set(); for (const e of p.hist?.r || []) { const k = [e[1], gapBand(e[2])].join('|'); const v = m.get(k) || [0, 0]; v[0]++; if (!seen.has(k)) { v[1]++; seen.add(k); } m.set(k, v); } }
+    for (const [k, v] of [...m].sort()) rt.push([label(r), ...g.split('|'), ...k.split('|'), ...v, rows.length]);
+  }
+  fs.writeFileSync(path.join(dir, 'returns.csv'), csv(rt));
+  // exit-reasons.csv: every episode (2.1.0); for a 2.0 run only its recorded last exit, marked as such.
+  const ex = [['run', 'family', 'panel', 'scope', 'latent_reason_model_only', 'declared_reason', 'exit_kind', 'episodes', 'people', 'denominator_started']];
   for (const r of R) for (const [g, rows] of groupBy(r.rows, ['family', 'panel'])) {
     const m = new Map(), started = rows.filter(p => p.funnel?.started).length;
-    for (const p of rows) if (p.exit) { const k = [p.exit.latent, p.exit.declared ?? 'unknown (not asked or not answered)', p.exit.explicit ? 'yes' : 'no'].join('|'); const v = m.get(k) || [0, 0, 0]; v[0]++; if (p.life?.returner) v[1]++; v[2] += p.life?.returnEvents || 0; m.set(k, v); }
-    for (const [k, v] of m) ex.push([label(r), ...g.split('|'), ...k.split('|'), ...v, started]);
+    for (const p of rows) {
+      const eps = p.hist ? (p.hist.x || []).map(e => ['all episodes', e[3] ?? 'none', e[2] ?? UNK, e[1]]) : p.exit ? [['last exit only (2.0)', p.exit.latent, p.exit.declared ?? UNK, p.exit.explicit ? 'explicit' : 'silent']] : [];
+      const seen = new Set(); for (const e of eps) { const k = e.join('|'); const v = m.get(k) || [0, 0]; v[0]++; if (!seen.has(k)) { v[1]++; seen.add(k); } m.set(k, v); }
+    }
+    for (const [k, v] of [...m].sort()) ex.push([label(r), ...g.split('|'), ...k.split('|'), ...v, started]);
   }
   fs.writeFileSync(path.join(dir, 'exit-reasons.csv'), csv(ex));
   // ---- funnel.csv (prior-step denominators) ----
@@ -214,7 +327,7 @@ export async function analyze({ out, runs, pairs = null, name = 'report', legacy
   fs.writeFileSync(path.join(dir, 'recognition.csv'), csv(rc));
   // ---- dashboard data + lookup + html ----
   writeDashboard(dir, R, pairTables, label);
-  const summary = { name, at: new Date().toISOString(), runs: R.map(r => ({ run: label(r), ns: r.ns, people: r.rows.length, planned: r.prog.planned, complete: r.prog.complete, harnessErrors: r.rows.filter(p => p.harness).length, appExceptions: r.rows.reduce((a, p) => a + p.crash, 0), affected: affectedCounts(r.rows), ledger365: statusLedger(r).find(x => x.horizon === Math.min(365, r.ns.days)) })), pairs: pairTables };
+  const summary = { name, at: new Date().toISOString(), runs: R.map(r => ({ run: label(r), ns: r.ns, people: r.rows.length, planned: r.prog.planned, complete: r.prog.complete, harnessErrors: r.rows.filter(p => p.harness).length, appExceptions: r.rows.reduce((a, p) => a + p.crash, 0), affected: affectedCounts(r.rows), exitHistory: historyCounts(r.rows, lastH(r)), ledger365: statusLedger(r).find(x => x.horizon === Math.min(365, r.ns.days)) })), pairs: pairTables };
   fs.writeFileSync(path.join(dir, 'summary.json'), JSON.stringify(summary, null, 1));
   return { dir, summary };
 }
@@ -230,16 +343,17 @@ function writeDashboard(dir, R, pairTables, label) {
       agg.push({ run: label(r), build: r.ns.source.name, set: r.ns.set, seed: r.ns.bseed, ev: r.ns.evaluator, h, family, panel, country, n: rows.length, st });
     }
   }
-  const goals = [];
-  for (const r of R) for (const [g, rows] of groupBy(r.rows, ['family', 'panel', 'country'])) { const [family, panel, country] = g.split('|'); const o = {}; for (const p of rows) { const k = p.goal?.outcome ?? (p.funnel?.started ? 'no goal set' : 'not started'); o[k] = (o[k] || 0) + 1; } goals.push({ run: label(r), set: r.ns.set, family, panel, country, n: rows.length, o }); }
-  const data = { generated: new Date().toISOString(), runs: R.map(r => ({ run: label(r), build: r.ns.source.name, js: r.ns.source.js, set: r.ns.set, seed: r.ns.bseed, days: r.ns.days, ev: r.ns.evaluator, flags: r.ns.flags, people: r.rows.length, planned: r.prog.planned })), agg, goals, pairs: pairTables, statuses: STATUSES };
+  const goals = [], hist = [];
+  for (const r of R) for (const [g, rows] of groupBy(r.rows, ['family', 'panel', 'country'])) { const [family, panel, country] = g.split('|'); const o = {}; for (const p of rows) { const k = p.goal?.outcome ?? (p.funnel?.started ? 'no goal set' : 'not started'); o[k] = (o[k] || 0) + 1; } goals.push({ run: label(r), set: r.ns.set, family, panel, country, n: rows.length, o });
+    const c = historyCounts(rows, CHECKS.filter(h => h <= r.ns.days).at(-1)); delete c.reconciles; hist.push({ run: label(r), set: r.ns.set, family, panel, country, n: rows.length, c }); }
+  const data = { generated: new Date().toISOString(), runs: R.map(r => ({ run: label(r), build: r.ns.source.name, js: r.ns.source.js, set: r.ns.set, seed: r.ns.bseed, days: r.ns.days, ev: r.ns.evaluator, flags: r.ns.flags, people: r.rows.length, planned: r.prog.planned })), agg, goals, hist, measures: HISTORY_MEASURES, pairs: pairTables, statuses: ALL_STATUSES };
   fs.writeFileSync(path.join(dir, 'dashboard-data.js'), 'window.STUDY=' + JSON.stringify(data) + ';\n');
   // Exact ID lookup: one compact line per person per run, split in 10 files by the last digit (loaded on demand).
   // Compact: [family, panel, country, per run [status letters (one per checkpoint, '-' = none), goal, exit, returns]].
   const parts = Array.from({ length: 10 }, () => ({})), SL = 'abcdefghijklmnop';
   R.forEach((r, ri) => { for (const p of r.rows) { const b = parts[+p.id.slice(-1)]; const e = (b[p.id] ||= [p.family, p.panel, p.country, []]);
-    e[3][ri] = [CHECKS.map(h => { const k = STATUSES.indexOf(p.st[h]); return p.st[h] == null ? '-' : k < 0 ? '?' : SL[k]; }).join(''), p.goal?.outcome ?? (p.funnel?.started ? 'no goal set' : 'not started'), p.exit ? `${p.exit.explicit ? 'explicit' : 'silent'} d${p.exit.day}${p.exit.declared ? ' ' + p.exit.declared : ''}` : null, p.life?.returnEvents ?? null]; } });
-  const meta = { runs: R.map(label), checks: CHECKS, statuses: STATUSES };
+    e[3][ri] = [CHECKS.map(h => { const k = ALL_STATUSES.indexOf(p.st[h]); return p.st[h] == null ? '-' : k < 0 ? '?' : SL[k]; }).join(''), p.goal?.outcome ?? (p.funnel?.started ? 'no goal set' : 'not started'), p.hist ? (p.hist.x.length || p.hist.r.length || p.hist.g.length ? [...p.hist.x.map(e => [e[0], `${e[1] === 'silent' ? 'silent exit' : e[1]} d${e[0]}${e[2] ? ' (' + e[2] + ')' : ''}`]), ...p.hist.r.map(e => [e[0], `returned d${e[0]}`]), ...p.hist.g.map(d => [d, `graduated d${d}`])].sort((a, b) => a[0] - b[0]).map(e => e[1]).join(', ') : 'no exits') : p.exit ? `last exit only (2.0): ${p.exit.explicit ? 'explicit' : 'silent'} d${p.exit.day}${p.exit.declared ? ' ' + p.exit.declared : ''}` : null, p.life?.returnEvents ?? null]; } });
+  const meta = { runs: R.map(label), checks: CHECKS, statuses: ALL_STATUSES };
   parts.forEach((b, i) => fs.writeFileSync(path.join(dir, `lookup-${i}.js`), `window.LOOKUP=window.LOOKUP||{};window.LOOKUP.meta=${JSON.stringify(meta)};window.LOOKUP[${i}]=` + JSON.stringify(b) + ';\n'));
   fs.writeFileSync(path.join(dir, 'dashboard.html'), DASHBOARD_HTML);
 }
@@ -269,6 +383,7 @@ th{font-size:12px;color:#6e6e73;font-weight:600}td.n{text-align:right}.card{back
 </div>
 <div class="card"><h2 style="font-size:17px;margin:0">Status at the horizon</h2><div class="note" id="den"></div><div class="wrap"><table id="t-status"></table></div></div>
 <div class="card"><h2 style="font-size:17px;margin:0">Goal outcome</h2><div class="wrap"><table id="t-goal"></table></div></div>
+<div class="card"><h2 style="font-size:17px;margin:0">Exits and returns (every episode)</h2><div class="note">People count once per line; each line states its denominator. Episodes are events. Model reasons are not shown as findings.</div><div class="wrap"><table id="t-hist"></table></div></div>
 <div class="card"><h2 style="font-size:17px;margin:0">Paired comparisons (same people in both arms)</h2><div class="note">Gained only = active in the second arm only; lost only = the reverse. 95% interval from 1,000 paired bootstrap resamples of matched people.</div><div class="wrap"><table id="t-pairs"></table></div></div>
 <div class="card"><h2 style="font-size:17px;margin:0">Look up one person</h2><label for="f-id">Exact ID, e.g. QK000123</label><input id="f-id" autocomplete="off" placeholder="QK000123"><div class="wrap"><table id="t-id"></table></div></div>
 </main>
@@ -285,10 +400,12 @@ $('den').textContent='Denominator: '+n.toLocaleString()+' synthetic people in th
 $('t-status').innerHTML='<tr><th>Status</th><th>People</th></tr>'+uniq([...D.statuses,...Object.keys(st)]).map(s=>'<tr><td>'+esc(s)+'</td><td class="n">'+(n?fmt(st[s]||0,n):'unknown')+'</td></tr>').join('');
 const g=D.goals.filter(pick),gn=g.reduce((s,a)=>s+a.n,0),go={};g.forEach(a=>{for(const[k,v]of Object.entries(a.o))go[k]=(go[k]||0)+v});
 $('t-goal').innerHTML='<tr><th>Outcome</th><th>People</th></tr>'+Object.keys(go).sort().map(k=>'<tr><td>'+esc(k)+'</td><td class="n">'+fmt(go[k],gn)+'</td></tr>').join('');
+const hh=D.hist.filter(pick),hc={};hh.forEach(a=>{for(const[k,v]of Object.entries(a.c))hc[k]=(hc[k]||0)+v});
+$('t-hist').innerHTML='<tr><th>Measure</th><th>Count</th></tr>'+D.measures.map(([k,m,d])=>'<tr><td>'+esc(m)+'</td><td class="n">'+(!hh.length?'unknown':d==='events'?(hc[k]||0).toLocaleString()+' events':fmt(hc[k]||0,hc[d]||0))+'</td></tr>').join('');
 const ps=D.pairs.filter(p=>(p.runA===$('f-run').value||p.runB===$('f-run').value)&&($('f-panel').value==='*'?p.panel==='all':p.panel===$('f-panel').value));
 $('t-pairs').innerHTML='<tr><th>First arm</th><th>Second arm</th><th>Outcome</th><th>Both</th><th>Gained only</th><th>Lost only</th><th>Neither</th><th>Difference (95% CI)</th></tr>'+ps.map(p=>'<tr><td>'+esc(p.runA)+'</td><td>'+esc(p.runB)+'</td><td>'+esc(p.outcome)+' (day '+p.horizon+')</td><td class="n">'+p.both.toLocaleString()+'</td><td class="n">'+p.gained.toLocaleString()+'</td><td class="n">'+p.lost.toLocaleString()+'</td><td class="n">'+p.neither.toLocaleString()+'</td><td class="n">'+(p.diff==null?'unknown':((p.diff*100).toFixed(2)+' pts ('+(p.lo*100).toFixed(2)+' to '+(p.hi*100).toFixed(2)+'), n='+p.n.toLocaleString()))+'</td></tr>').join('');}
 function look(){const id=$('f-id').value.trim().toUpperCase();if(!/^QK\\d{6}$/.test(id)){$('t-id').innerHTML='';return;}const b=+id.slice(-1);const show=()=>{const L=window.LOOKUP,M=L.meta,p=(L[b]||{})[id];const st=s=>[...s].map((c,i)=>c==='-'?'':'day '+M.checks[i]+': '+(c==='?'?'unknown':M.statuses['abcdefghijklmnop'.indexOf(c)])).filter(Boolean).join('; ');
-$('t-id').innerHTML=p?('<tr><th colspan=2>'+esc(id)+' — '+esc(p[0])+', '+esc(p[1])+', '+esc(p[2]??'unknown')+'</th></tr>'+p[3].map((x,ri)=>x?'<tr><td>'+esc(M.runs[ri])+'</td><td>'+esc(st(x[0])||'unknown')+'<br>goal '+esc(x[1]??'unknown')+' · exit '+esc(x[2]??'none recorded')+' · return events '+esc(x[3]??'unknown')+'</td></tr>':'').join('')):'<tr><td>Not in these runs.</td></tr>'};
+$('t-id').innerHTML=p?('<tr><th colspan=2>'+esc(id)+' — '+esc(p[0])+', '+esc(p[1])+', '+esc(p[2]??'unknown')+'</th></tr>'+p[3].map((x,ri)=>x?'<tr><td>'+esc(M.runs[ri])+'</td><td>'+esc(st(x[0])||'unknown')+'<br>goal '+esc(x[1]??'unknown')+' · history '+esc(x[2]??'none recorded')+' · return events '+esc(x[3]??'unknown')+'</td></tr>':'').join('')):'<tr><td>Not in these runs.</td></tr>'};
 if(window.LOOKUP&&window.LOOKUP[b])return show();const s=document.createElement('script');s.src='lookup-'+b+'.js';s.onload=show;document.head.appendChild(s);}
 ['f-run'].forEach(i=>$(i).addEventListener('change',()=>{hs();draw()}));['f-h','f-set','f-fam','f-panel','f-c'].forEach(i=>$(i).addEventListener('change',draw));$('f-id').addEventListener('input',look);hs();draw();
 </script></body></html>
