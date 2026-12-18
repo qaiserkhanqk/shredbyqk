@@ -8,6 +8,8 @@
 //     background mid-test, leaves no noise looping and saves no score; Stop is a 44 px target.
 //  5. Cycle with tracking off: an adult woman gets one button to Cycle's own consent screen (nothing saved, tracking
 //     still off until she agrees); a man is not told to "turn it on in Profile" (the switch is hidden for men).
+//  6. Mouth, eyes and ears: an area with only some questions answered is not summed up as "Nothing stands out"; it
+//     says how many are answered (an incomplete check stays incomplete).
 // Run: NODE_PATH=<playwright> node tests/ux-specialist-1218.cjs
 const path = require('path'), fs = require('fs');
 const { launch, finishSignUp, fixClock } = require('./browser.cjs');
@@ -103,6 +105,16 @@ let fails = 0, count = 0; const check = (n, ok, got) => { count++; console.log(`
     await p.evaluate(() => { delete document.visibilityState; delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
     check('hearing: an interrupted test saved no result', await p.evaluate(() => (window.__shred.S.hearing?.runs || []).length) === 0);
     check('hearing: after an interruption the screen offers Start again (no stale keypad)', await p.evaluate(() => !!document.querySelector('#hearing [data-hrnstart]')?.offsetParent && !document.querySelector('#hearing [data-hrnstop]')?.offsetParent));
+
+    // ---- 6: senses, partial answers ----
+    await go('senses');
+    const firstArea = await p.evaluate(() => { const b = document.querySelector('#seCheck [data-seq][data-v="0"]'); b?.click(); return !!b; }); await p.waitForTimeout(300);
+    const tilesTxt = await p.evaluate(() => document.querySelector('#seResultPlan')?.innerText || '');
+    check('senses: one "No" answered is not summed up as "Nothing stands out"', firstArea && !/Nothing stands out/i.test(tilesTxt) && /1 of \d+ answered/.test(tilesTxt), tilesTxt.slice(0, 300));
+    await p.evaluate(() => { for (let i = 0; i < 60; i++) { const q = [...document.querySelectorAll('#seCheck .bc-q')].find(x => !x.querySelector('.mchip.on')); if (!q) break; q.querySelector('[data-v="0"]').click(); } });
+    await p.waitForTimeout(300);
+    const allTxt = await p.evaluate(() => document.querySelector('#seResultPlan')?.innerText || '');
+    check('senses: with every question answered "No", areas say "Nothing stands out"', /Nothing stands out/.test(allTxt) && !/answered/.test(allTxt), allTxt.slice(0, 300));
 
     // ---- 5: Cycle, tracking off ----
     await seed(`S => { S.profile.gender = 'woman'; S.profile.sex = 'female'; S.profile.age = 30; S.prefs = { ...(S.prefs || {}), cycleHidden: false }; }`);
