@@ -4,6 +4,8 @@
 //  2. No streak pressure on distressed users: after a very low mood today, saving "Three good things" does not say
 //     "N days in a row" or "same time tomorrow"; on a good day the run is still shown.
 //  3. App text never says "accurate" (QK's word list): the Heart and recovery screen.
+//  4. Hearing in noise: no hidden sound and no partial result. Leaving while the sounds load, or the app going to the
+//     background mid-test, leaves no noise looping and saves no score; Stop is a 44 px target.
 // Run: NODE_PATH=<playwright> node tests/ux-specialist-1218.cjs
 const path = require('path'), fs = require('fs');
 const { launch, finishSignUp, fixClock } = require('./browser.cjs');
@@ -16,6 +18,9 @@ let fails = 0, count = 0; const check = (n, ok, got) => { count++; console.log(`
   await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
+  // count looping sound sources that are playing (the hearing test's noise), to catch sound with no screen
+  await c.addInitScript(() => { const L = window.__loops = new Set(), P = AudioBufferSourceNode.prototype, st = P.start, sp = P.stop;
+    P.start = function (...a) { if (this.loop) L.add(this); return st.apply(this, a); }; P.stop = function (...a) { L.delete(this); return sp.apply(this, a); }; });
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.dismiss());
   const screen = () => p.evaluate(() => document.querySelector('.screen.on')?.id);
   const go = async id => { await p.evaluate(i => window.__shred.tab(i), id); await p.waitForTimeout(900); };
@@ -76,6 +81,27 @@ let fails = 0, count = 0; const check = (n, ok, got) => { count++; console.log(`
     await go('vitals');
     const vt = await p.evaluate(() => document.querySelector('#vitals').textContent);
     check('Heart and recovery never says "accurate"', !/\baccurate\b/i.test(vt), (vt.match(/.{40}accurate.{20}/i) || [''])[0]);
+    // ---- 4: hearing in noise ----
+    let release; const gate = new Promise(r => { release = r; });
+    await c.route('**/audio/din/noise.wav', async r => { await gate; r.fallback(); });
+    await go('hearing');
+    const hasStart = await p.evaluate(() => !!document.querySelector('#hearing [data-hrnstart]'));
+    check('hearing: the Start button is there (feature on)', hasStart);
+    await p.evaluate(() => document.querySelector('#hearing [data-hrnstart]')?.click()); await p.waitForTimeout(200);
+    await go('longevity'); release(); await p.waitForTimeout(1500);
+    check('hearing: leaving while the sounds load starts no hidden noise', await p.evaluate(() => window.__loops.size) === 0, await p.evaluate(() => window.__loops.size));
+    await c.unroute('**/audio/din/noise.wav');
+    await go('hearing'); await p.evaluate(() => document.querySelector('#hearing [data-hrnstart]')?.click()); await p.waitForTimeout(1500);
+    const stopH = await p.evaluate(() => { const e = document.querySelector('#hearing [data-hrnstop]'); return e?.offsetParent ? Math.round(e.getBoundingClientRect().height) : 0; });
+    check('hearing: Stop is visible during the test and at least 44 px tall', stopH >= 44, stopH);
+    check('hearing: noise plays during the test', await p.evaluate(() => window.__loops.size) === 1, await p.evaluate(() => window.__loops.size));
+    await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await p.waitForTimeout(300);
+    check('hearing: the app going to the background stops the noise', await p.evaluate(() => window.__loops.size) === 0, await p.evaluate(() => window.__loops.size));
+    await p.evaluate(() => { delete document.visibilityState; delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+    check('hearing: an interrupted test saved no result', await p.evaluate(() => (window.__shred.S.hearing?.runs || []).length) === 0);
+    check('hearing: after an interruption the screen offers Start again (no stale keypad)', await p.evaluate(() => !!document.querySelector('#hearing [data-hrnstart]')?.offsetParent && !document.querySelector('#hearing [data-hrnstop]')?.offsetParent));
+
     check('no page errors', !errs.length, errs.join(' | '));
   } catch (e) { check('suite ran', false, e.stack); }
   await b.close();
