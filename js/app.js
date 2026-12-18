@@ -4104,7 +4104,7 @@ function renderTrainCal() {
     const run = (runs[c.key] || []).find(x => x.kind === 'run'), lab0 = out ? out.label.split(/[ /(]/)[0] : c.state === 'rest' ? 'Rest' : HIST.splitShort(c.split || (c.state === 'done' ? pastSplit(c.key) : '')) || (c.state === 'done' ? 'Trained' : '');
     const lab = run ? (lab0 && lab0 !== 'Rest' ? `${lab0} + run` : 'Run') : lab0;
     const label = `${c.n === 0 ? 'Today, ' : c.n === -1 ? 'Yesterday, ' : c.n === 1 ? 'Tomorrow, ' : ''}${tcalDate(c.at, { weekday: 'long', day: 'numeric', month: 'long' })}: ${c.split ? c.split + ', ' : ''}${run ? `run: ${run.title}${run.done ? ', done' : ''}, ` : ''}${word[c.state]}${out ? `, ${out.label} from Apple Health` : ''}`;
-    return `<button type="button" class="tcal-d ${c.state}${c.weekday === 1 ? ' mon' : ''}${out ? ' out' : ''}${c.n === 0 ? ' now' : ''}${(tdayKey ? c.key === tdayKey : c.n === 0) ? ' sel' : ''}${c.n > 0 ? ' fut' : ''}${run ? ' run' : ''}" data-tcal="${c.n}" aria-label="${esc(label)}"${c.n === 0 ? ' aria-current="date"' : ''}>
+    return `<button type="button" class="tcal-d ${c.state}${c.weekday === 1 ? ' mon' : ''}${out ? ' out' : ''}${c.n === 0 ? ' now' : ''}${(tdayKey ? c.key === tdayKey : c.n === 0) ? ' sel' : ''}${c.n > 0 ? ' fut' : ''}${run ? ' run' : ''}" data-tcal="${c.n}" aria-label="${esc(label)}"${c.n === 0 ? ' aria-current="date"' : ''} aria-pressed="${(tdayKey ? c.key === tdayKey : c.n === 0) ? 'true' : 'false'}">
       <span class="tcal-w">${c.n === 0 ? 'Today' : tcalDate(c.at, { weekday: 'short' })}</span><b class="tcal-n num">${c.date}</b><span class="tcal-s">${esc(lab)}</span><i class="tcal-m" aria-hidden="true">${c.state === 'done' ? '✓' : ''}</i></button>`;
   }).join('');
   const mon = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -5527,7 +5527,7 @@ try {
   const ln = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications;
   ln?.addListener?.('localNotificationActionPerformed', a => {
     const t = new URLSearchParams(String(a?.notification?.extra?.url || '').split('?')[1] || '').get('tab');
-    if (t && document.getElementById(t)?.classList.contains('screen') && (S.profile?.name || S.profile?.signedUp)) { $('#welcome').hidden = true; tab(t); }
+    if (t && document.getElementById(t)?.classList.contains('screen') && (S.profile?.name || S.profile?.signedUp)) { $('#welcome').hidden = true; tab(t, 'link'); }
   });
 } catch (e) { console.warn('reminder taps', e); }
 
