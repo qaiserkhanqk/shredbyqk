@@ -362,7 +362,7 @@ const MOVES = [
  */
 export function skinPlan(scores = {}, counts = {}, { minor = false } = {}) {
   const hit = habitsFor(scores, counts), ids = new Set(hit.map(h => h.id)), high = new Set(hit.flatMap(h => h.for));
-  ['sunDaily', 'sleep', 'gentle'].forEach(i => ids.add(i));
+  ['sunDaily', 'sleep', 'gentle', 'colourFood'].forEach(i => ids.add(i));
   const out = { food: [], habits: [], moves: [] };
   for (const h of HABITS) {
     if (!ids.has(h.id)) continue;

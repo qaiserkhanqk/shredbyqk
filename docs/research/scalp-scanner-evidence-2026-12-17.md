@@ -93,3 +93,15 @@ ends with "show both photos to a dermatologist or your doctor" if it worries the
   much the two estimates move when nothing has changed (this sets `sameShare` and `sameWidth` properly).
 - A dermatologist reviews the wording and the doctor lines.
 - Compliance review (UAE health-claims rules): the screen must read as tracking, not a test.
+
+## Scalp skin from the photo (added 18 December 2026)
+
+QK asked for the photo itself to show the scalp ("they take a picture … they check what their scalp is"). Three
+readings, crown and parting views only, dark hair only (light hairs look like flakes), for the person's own tracking:
+flake-like specks per 1000 scalp pixels, shine (% of scalp pixels in large colourless highlights) and a redness
+reading (mean CIELAB a*, compared only when the light colour matched). **No published phone method exists for any of
+the three**; every cut-off in `SKIN_CUT` is our judgement [J], set on synthetic pictures, to re-check on real photos
+with the greycard protocol before clients see it. The readings never name a condition. A photo reading alone only
+adds a non-medicine step (wash after sweating; anti-dandruff shampoo with zinc pyrithione or selenium sulfide "if they
+are flakes"), never a medicine (compliance review 9 Dec 2026). Plan sources: `PLAN_SRC` in `js/scalp.js`; scalp
+massage evidence is weak (Koyama 2016, 9 men; English 2019, a self-report survey) and is marked "limited".
