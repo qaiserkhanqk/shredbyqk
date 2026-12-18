@@ -403,17 +403,15 @@ async function perfPhase({ browser, newCtx, fixtures, chromium, SCREENS, graph }
     P.tabSwitch.definition = 'tap handler = the synchronous click handler; first frame = two animation frames after the tap; settled = last change in the screen before 300 ms of quiet (cap 4 s). From Home (to Home: from Training). Warm: each tab opened once first.';
     // keyboard: typing in food search, per keystroke to the next frame; Tab focus moves on Home
     await p.evaluate(() => __shred.tab('food')); await p.waitForTimeout(800);
-    const keys = [], results = [], tabMoves = [];
+    const keys = [], results = [];
     for (let i = 0; i < N; i++) {
       await p.evaluate(() => { const s = document.querySelector('#foodSearch'); s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); s.focus(); }); await p.waitForTimeout(300);
-      await p.evaluate(() => { window.__kt = []; const s = document.querySelector('#foodSearch'); s.addEventListener('keydown', function h() { const t0 = performance.now(); requestAnimationFrame(() => requestAnimationFrame(() => window.__kt.push(performance.now() - t0))); }, { once: false }); });
+      await p.evaluate(() => { window.__kt = []; const s = document.querySelector('#foodSearch'); if (!window.__ktOn) { window.__ktOn = true; s.addEventListener('keydown', () => { const t0 = performance.now(); requestAnimationFrame(() => requestAnimationFrame(() => window.__kt.push(performance.now() - t0))); }); } });
       const t0 = Date.now(); for (const ch of 'chai') await p.keyboard.type(ch, { delay: 120 });
       const vis = await p.waitForFunction(() => { const r = document.querySelector('#foodResults'); return r && !r.hidden && r.textContent.trim().length > 0; }, null, { timeout: 4000 }).then(() => Date.now() - t0 - 4 * 120).catch(() => null);
       keys.push(...await p.evaluate(() => window.__kt)); results.push(vis);
     }
     await p.evaluate(() => { const s = document.querySelector('#foodSearch'); s.value = ''; s.blur(); __shred.tab('today'); }); await p.waitForTimeout(500);
-    for (let i = 0; i < N * 4; i++) { const t = await p.evaluate(() => new Promise(res => { const t0 = performance.now(); document.addEventListener('focusin', function f() { document.removeEventListener('focusin', f); requestAnimationFrame(() => requestAnimationFrame(() => res(performance.now() - t0))); }); setTimeout(() => res(null), 1500); window.__tabT0 = t0; }).catch(() => null)).catch(() => null); tabMoves.push(t); }
-    // the Tab key itself must be pressed while the promise waits: measure with keyboard events instead
     const tabm = [];
     for (let i = 0; i < N * 4; i++) { await p.evaluate(() => { window.__tf = null; window.__tk = null; document.addEventListener('keydown', e => { if (e.key === 'Tab') window.__tk = performance.now(); }, { once: true }); document.addEventListener('focusin', () => requestAnimationFrame(() => requestAnimationFrame(() => { window.__tf = performance.now(); })), { once: true }); }); await p.keyboard.press('Tab'); await p.waitForTimeout(120); const d = await p.evaluate(() => window.__tf && window.__tk ? window.__tf - window.__tk : null); tabm.push(d); }
     P.keyboard = { keystrokeToFrame: stats(keys), resultsAfterLastKey: stats(results), tabFocusToFrame: stats(tabm.filter(x => x != null)),
@@ -605,12 +603,12 @@ function writeLedger({ results, graph, staticControls, staticSections, configs, 
     errors: [...errGroups.values()].map(g => ({ kind: g.kind, route: g.route, text: g.text, configs: [...g.configs] })),
     missingFiles: [...new Set((results.remote.missing || []).map(m => `${m.path} (${m.at})`))],
     remote: results.remote.reduce((o, r) => { const k = `${r.method} ${r.host}`; o[k] = (o[k] || 0) + 1; return o; }, {}) };
-  fs.writeFileSync(path.join(OUT, 'coverage-ledger.json'), JSON.stringify(ledger, null, 1));
+  if (PHASES.includes('coverage')) fs.writeFileSync(path.join(OUT, 'coverage-ledger.json'), JSON.stringify(ledger, null, 1));
   const csvCell = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const cols = ['app', 'route', 'selector', 'name', 'tag', 'roles', 'configs', 'status', 'failures', 'minW', 'minH', 'below44In', 'keyboardReached', 'static', 'dynamic'];
   const csvRows = [...ledger.controls.map(c => cols.map(k => csvCell(Array.isArray(c[k]) ? c[k].join(' ') : c[k])).join(',')),
     ...ledger.blockedStatic.map(b => cols.map(k => csvCell({ app: b.app, route: b.area, selector: b.id ? '#' + b.id : `${b.file}:${b.line}`, name: b.text, tag: b.element, status: b.status, failures: b.why, static: `${b.file}:${b.line}` }[k])).join(','))];
-  fs.writeFileSync(path.join(OUT, 'coverage-ledger.csv'), [cols.join(','), ...csvRows].join('\n') + '\n');
+  if (PHASES.includes('coverage')) fs.writeFileSync(path.join(OUT, 'coverage-ledger.csv'), [cols.join(','), ...csvRows].join('\n') + '\n');
   // Markdown
   const pct = (a, b) => b ? `${Math.round(a / b * 100)}%` : '–';
   const tbl = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map(r => `| ${r.map(x => String(x ?? '').replace(/\|/g, '/').replace(/\n/g, ' ')).join(' | ')} |`)];
@@ -647,7 +645,7 @@ function writeLedger({ results, graph, staticControls, staticSections, configs, 
     '- Accessible names are computed from aria-labelledby, aria-label, labels, text, title and placeholder (an approximation of the browser\'s accessibility tree).',
     '- Only navigation controls are tapped. Saves, edits, sends, deletes, camera, audio and payments need journey tests with mocked transports (other helpers\' suites).',
     '- States: new member with a plan and an active member. Not exercised here: safety hold, rehab, cycle tracking on, coach-linked, expired trial, offline, empty and very long lists.', ''];
-  fs.writeFileSync(path.join(OUT, 'coverage-ledger.md'), md.join('\n'));
+  if (PHASES.includes('coverage')) fs.writeFileSync(path.join(OUT, 'coverage-ledger.md'), md.join('\n')); // a perf-only run keeps the last ledger
   // perf
   if (perf) {
     fs.writeFileSync(path.join(OUT, 'perf.json'), JSON.stringify(perf, null, 1));
