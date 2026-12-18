@@ -1,4 +1,5 @@
 // First import on purpose: the owner preview sandbox must be in place before any module reads storage.
+import * as NOCAL from './nocal.js'; // 19 Dec 2026: one calorie-free rule (sign-up choice or settings)
 import { askSupport, supportState, supportDelivered, supportAcknowledged, ackCovers, SUPPORT_TOAST } from './dash.js'; // support request: 'sent' only after the server has it (13 Dec 2026 review, coach.md C1)
 import * as OP from './ownerpreview.js';
 import { crisisLine as localHelp } from './safety.js';
@@ -2817,7 +2818,7 @@ function finishTest() {
   const pn = practiceNote(r?.quality); // fair or poor camera view: practice feedback, never a plan change
   const qHTML = qualityHTML(q) + (pn ? `<p class="muted small" id="practiceNote" style="margin:6px 0">${esc(pn)}</p>` : '');
   const fail = msg => { box.innerHTML = `${qHTML}<div class="card"><b>No result yet</b><p class="muted small" style="margin:6px 0 0">${esc(msg)}</p></div>`; say(msg, { id: 'test_fail_' + Date.now(), priority: 'high' }); tab('gait'); };
-  if (q.score < 40) return fail('The recording quality was too low for an accurate result. ' + (q.issues[0] || ''));
+  if (q.score < 40) return fail('The recording quality was too low to give a reading. ' + (q.issues[0] || ''));
   if (mode === 'gait') {
     if (!r.ok) return fail(r.reason);
     const speed = tmKmh;
@@ -6329,7 +6330,7 @@ function renderHomeFood() {
   if (!f) { $('#hfTitle').textContent = 'How much to eat each day'; $('#hfSub').textContent = 'Add your weight, height and age'; }
   else {
     const n = Math.round(Math.abs(f.left)).toLocaleString('en-US');
-    $('#hfTitle').textContent = S.prefs?.noCalories === true ? 'Log a meal' : f.left >= 0 ? `${n} kcal left` : `${n} kcal above today`; // calorie-free mode (js/nocal.js)
+    $('#hfTitle').textContent = NOCAL.on(S) ? 'Log a meal' : f.left >= 0 ? `${n} kcal left` : `${n} kcal above today`; // calorie-free mode (js/nocal.js)
     $('#hfSub').textContent = f.count ? `${f.count} logged today · log a meal` : 'Nothing logged yet · log a meal';
   }
   // Steps against today's target from Home (brief §4): a count that was never read says so, it is never shown as 0.

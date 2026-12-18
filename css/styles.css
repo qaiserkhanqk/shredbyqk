@@ -180,7 +180,7 @@ details[open] > summary::after { content: "–"; }
   display: flex; flex-direction: column; gap: 14px; animation: up .35s cubic-bezier(.2,.8,.2,1); }
 @keyframes up { from { transform: translateY(40px); } to { transform: none; } }
 .grab { width: 40px; height: 5px; border-radius: 99px; background: var(--line); margin: 0 auto 4px; }
-.sheet-back { position: sticky; top: -1px; z-index: 3; display: block; width: 100%; text-align: left; margin: -4px 0 4px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--text); font-weight: 600; font-size: .95rem; font-family: inherit; cursor: pointer; }
+.sheet-back { min-height: 44px; position: sticky; top: -1px; z-index: 3; display: block; width: 100%; text-align: left; margin: -4px 0 4px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--text); font-weight: 600; font-size: .95rem; font-family: inherit; cursor: pointer; }
 #train.day-done #qkPlan { display: none; }
 .setup-fig { background: var(--surface-2); border-radius: var(--r-md); padding: 10px; }
 .setup-fig svg { width: 100%; height: auto; display: block; }

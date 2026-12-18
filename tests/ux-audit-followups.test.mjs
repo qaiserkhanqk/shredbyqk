@@ -1,0 +1,14 @@
+// 19 Dec 2026, overnight UX audit: cross-area findings the area helpers left for the integrator.
+import fs from 'fs';
+const app = fs.readFileSync('js/app.js', 'utf8'), html = fs.readFileSync('index.html', 'utf8'), css = fs.readFileSync('css/styles.css', 'utf8');
+let fails = 0; const check = (n, ok) => { console.log((ok ? 'ok   ' : 'FAIL ') + n); if (!ok) fails++; };
+// ux-food P1: a sign-up "Hide calories" client still saw "2,210 kcal left" on Home (only the settings flag was read).
+check('Home food card follows the shared calorie-free rule (sign-up choice or settings)', /hfTitle'\)\.textContent = NOCAL\.on\(S\) \?/.test(app));
+check('app.js imports the shared calorie-free module', /import \* as NOCAL from '\.\/nocal\.js'/.test(app));
+// ux-journeys: toasts such as "Set 3 undone." were never announced to screen readers.
+check('toast is a polite live status region', /id="toast"[^>]*role="status"/.test(html) && /id="toast"[^>]*aria-live="polite"/.test(html));
+// ux-specialist: banned word in a vitals failure message.
+check('vitals failure message avoids "accurate"', !/too low for an accurate result/.test(app));
+// ux-food: the shared sheet Back button measured 348×43.
+check('sheet Back button reaches 44 px', /\.sheet-back \{[^}]*min-height: 44px/.test(css));
+console.log(fails ? `${fails} FAILED` : 'ux-audit-followups: all pass'); process.exit(fails ? 1 : 0);
