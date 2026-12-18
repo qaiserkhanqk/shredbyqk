@@ -70,6 +70,18 @@ export function lowStreak(log, now = Date.now()) {
   return { days: n, since: n ? back(now, i + n - 1) : null };
 }
 
+/** No streak pressure on a hard day (ux audit 18 Dec 2026, QK's brief: "no streak pressure on distressed users"):
+ *  true when the latest mood logged in the last three days was Low or Very low, or the latest brain-and-mood check in
+ *  the last 14 days came out moderate or higher. Mind screens then leave out "days in a row" and "same time tomorrow".
+ *  Thresholds are a [J] judgement, not a clinical cut-off. */
+export function distressed(S, now = Date.now()) {
+  const recent = new Set([0, 1, 2].map(i => back(now, i)));
+  const last = (S?.moodLog || []).filter(e => recent.has(e.day) && okMood(e.mood)).sort((a, b) => (a.day < b.day ? 1 : -1))[0];
+  if (last && last.mood <= 2) return true;
+  const chk = (S?.brainCheck?.mood || []).filter(e => Number.isFinite(+e.at) && now - e.at <= 14 * 864e5 && now >= e.at).at(-1);
+  return !!chk && ['moderate', 'moderately severe', 'severe'].includes(chk.band);
+}
+
 /** The care card is due: 3+ lowest days in a row, unless they closed the card for this run already. */
 export function careDue(S, now = Date.now()) {
   const st = lowStreak(S?.moodLog, now);

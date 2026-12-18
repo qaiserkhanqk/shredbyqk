@@ -209,7 +209,16 @@ let exploring = false;
 export function exploreCycle() { exploring = true; }
 export async function renderCycle() {
   if (!root) return;
-  if (!flags().cycleTracking && !exploring) { root.innerHTML = '<p class="muted small">Period tracking is switched off. Turn it on in Profile.</p>'; return; }
+  // Tracking off (ux audit 18 Dec 2026): who may use Cycle is decided in js/app.js drawMeCycle (an adult woman who has
+  // not hidden it), which shows Me's "Private tools: Cycle" button. She gets the same way in here: one button to this
+  // screen's own consent step, where nothing is saved until she agrees. Anyone else is no longer told to "turn it on
+  // in Profile", where the switch is hidden (men) or locked (under 18).
+  if (!flags().cycleTracking && !exploring) {
+    const may = document.getElementById('meCycle') && !document.getElementById('meCycle').hidden;
+    root.innerHTML = may ? '<div class="stack"><p class="muted small" style="margin:0">Period tracking is off. Nothing about your cycle is saved.</p><button type="button" class="ghost" data-cyexplore>See how it works, then choose</button></div>'
+      : '<p class="muted small">Period tracking is off.</p>';
+    return;
+  }
   await ensureRepo();
   if (repo && !(await repo.refresh().catch(e => { openErr = e.code || 'UNKNOWN'; repo = null; return true; }))) { await reopen(); await ensureRepo(); }
   if (openErr) {
@@ -678,6 +687,7 @@ async function notifyDue() {
 /* ---------- Events ---------- */
 const val = sel => root.querySelector(sel)?.value;
 async function onClick(e) {
+  if (e.target.closest('[data-cyexplore]')) { exploring = true; return renderCycle(); }
   const cs = e.target.closest('[data-cysetup]');
   const cst2 = e.target.closest('[data-cystated]');
   if (cst2 && repo) { const k = cst2.dataset.cystated, span = STATED_SPANS[k]; // read now, not inside the transaction

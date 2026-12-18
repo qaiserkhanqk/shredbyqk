@@ -14,9 +14,19 @@ export const hearingOn = () => !!readProtoFlags().hearingCheck;
 const NOISE_GAIN = 0.2; // fixed noise level; the person sets the phone volume once with the sample [J]
 const BASE = new URL('../audio/din/', import.meta.url);
 
-export function initHearing(x) { X = x; $('#hearing').addEventListener('click', onClick); }
+let startTok = 0; // a newer start, or leaving, makes an earlier start that is still loading its sounds give up
+export function initHearing(x) {
+  X = x; $('#hearing').addEventListener('click', onClick);
+  // The app going to the background mid-test stops the sound and drops the unfinished run, like leaving the screen
+  // (ux audit 18 Dec 2026: no sound with no screen; an interrupted test stays unscored).
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || (!run && !noiseNode)) return;
+    const had = !!run; leaveHearing();
+    if (had) { if ($('#hearing')?.classList.contains('on')) renderHearing(); X.toast?.('The test stopped when you left the app. Start again when you are ready.'); }
+  });
+}
 /** Leaving the screen stops the sound and drops an unfinished run. */
-export function leaveHearing() { stopNoise(); run = null; typed = []; }
+export function leaveHearing() { startTok++; stopNoise(); run = null; typed = []; }
 
 /* ---------- Sound ---------- */
 async function loadSound() {
@@ -81,7 +91,7 @@ function renderRun() {
     <div class="hrn-typed" id="hrnTyped" aria-live="polite">${[0, 1, 2].map(i => `<span class="hrn-slot">${typed[i] ?? ''}</span>`).join('')}</div>
     <div class="hrn-pad" role="group" aria-label="Digits">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'del', 0, 'again'].map(k => k === 'del' ? `<button type="button" class="ghost" data-hrndel ${playing ? 'disabled' : ''}>⌫</button>`
       : k === 'again' ? '<span></span>' : `<button type="button" class="hrn-key" data-hrnkey="${k}" ${playing ? 'disabled' : ''}>${k}</button>`).join('')}</div>
-    <button type="button" class="linkbtn small" data-hrnstop>Stop</button>`;
+    <button type="button" class="linkbtn small" style="min-height:44px" data-hrnstop>Stop</button>`;
 }
 async function next() {
   playing = true; typed = []; renderRun();
@@ -89,7 +99,9 @@ async function next() {
   playing = false; if (run) renderRun();
 }
 async function start(practice) {
+  const tok = ++startTok;
   try { await loadSound(); } catch { return X.toast('Couldn\'t play the sound on this phone.'); }
+  if (tok !== startTok || !$('#hearing')?.classList.contains('on') || document.hidden) return; // left while the sounds loaded
   run = HR.newRun({ practice }); startNoise(); renderHearing(); $('#hrnRun').scrollIntoView?.({ block: 'start' }); next();
 }
 function finish() {
