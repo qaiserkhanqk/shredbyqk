@@ -455,6 +455,7 @@ const SHELL = [
   'js/scalp.js',
   'js/scalp-ui.js',
   'js/longevity-plan.js',
+  'js/heartplan.js',
   'js/bloodchart.js',
   'js/voicefood.js',
   'js/foodvoicematch.js',

@@ -4,6 +4,8 @@ import { col } from './theme.js';
 import { readProtoFlags } from './proto-flags.js';
 import { createBeatFinder } from './heartbeat.js';
 import { mountHeart3D, heartSize } from './heart3d.js';
+import { heartState, heartTiles, heartPlan } from './heartplan.js';
+import { planHTML, resultHTML } from './longevity-plan.js';
 // The larger replay heart on the result screen (js/heart3d.js replay), stopped when the result closes.
 let replayHeart = null;
 import { fingerOn, fingerCheck, placementScore, FINGER_SPOT, fingerSpot, torchSaturated, ppgHeartRate, ppgHrv, ppgBest, signalQuality, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, nextDelay, PVT } from './hr.js';
@@ -57,6 +59,9 @@ export function renderVitals() {
   $('#vHrvLast').innerHTML = trendLine('hrv', 'ln', v => `${v.rmssd} ms`) + (avg ? `<div class="hrv-avg"><b class="num">${avg.rmssd} ms</b> <span class="muted small">7-day average · the number to watch</span></div>` : '');
   renderValidation();
   $('#vPvtLast').innerHTML = trendLine('pvt', 'speed', v => `${v.meanRT} ms`);
+  const hs = heartState(ctx.S.vitals), el = $('#vResultPlan');
+  if (el) el.innerHTML = resultHTML(heartTiles(hs), { id: 'v', title: 'Your heart today', note: 'Camera readings, compared with your own normal.' })
+    + planHTML(heartPlan(hs, { minor: ctx.S.profile?.ageBand === 'under18' }), { id: 'v', title: 'Your heart plan', lead: hs.rhrN ? 'Built from your readings.' : 'The basics for every heart. Measure your heart rate to fit it to you.' });
 }
 
 /* ---------- Camera measurement ---------- */

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as LP from '../js/longevity-plan.js';
 import * as SC from '../js/scalp.js';
 import * as C from '../js/skincare.js';
+import * as HP from '../js/heartplan.js';
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('ok  ', name); };
 
 ok('tidy keeps valid cards, drops duplicates and bad ones', () => {
@@ -79,5 +80,16 @@ ok('skinPlan: breakouts and redness bring food, no-pick and training moves; basi
   assert.deepEqual(base.habits.map(c => c.id).sort(), ['sk-gentle', 'sk-sleep', 'sk-sunDaily']); assert.deepEqual(base.moves.map(c => c.id), ['sweatRinse']);
   for (const k of ['food', 'habits', 'moves']) for (const c of p[k]) assert.ok(LP.ok(c), `${k}/${c.id}`);
   assert.ok(!C.skinPlan({ tone: 80 }, {}, { minor: true }).moves.some(c => c.id === 'faceExercise'));
+});
+ok('heart: high resting readings bring cardio and breathing; over 100 twice goes to the doctor', () => {
+  const t0 = Date.UTC(2026, 11, 1), vit = [88, 92, 101, 104, 90].map((bpm, i) => ({ kind: 'hr', at: t0 + i * 864e5, bpm }));
+  const st = HP.heartState(vit, t0 + 6 * 864e5); assert.ok(st.high); assert.ok(st.veryHigh); assert.equal(st.rhr, 90);
+  const p = HP.heartPlan(st); assert.ok(p.moves.some(c => c.id === 'cardio')); assert.ok(p.moves.some(c => c.id === 'breathHrv'));
+  assert.ok(p.doctor.some(d => /over 100/.test(d)));
+  for (const k of ['care', 'food', 'habits', 'moves']) for (const c of p[k]) assert.ok(LP.ok(c), `${k}/${c.id}`);
+  const calm = HP.heartPlan(HP.heartState([{ kind: 'hr', at: t0, bpm: 62 }]));
+  assert.ok(!calm.doctor.some(d => /over 100/.test(d))); assert.ok(!calm.moves.some(c => c.id === 'breathHrv'));
+  assert.ok(!HP.heartPlan({}, { minor: true }).habits.some(c => c.id === 'alcohol'));
+  assert.equal(HP.heartTiles(st)[0].value, 90);
 });
 console.log(`longevity-plan: ${n} passed, 0 failed`);
