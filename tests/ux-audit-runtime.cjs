@@ -277,7 +277,7 @@ async function main() {
                 if (cfg.phone) await p.touchscreen.tap(pos.x, pos.y); else await p.mouse.click(pos.x, pos.y);
                 await p.waitForFunction(id => document.querySelector('.screen.on')?.id !== id, id, { timeout: 900 }).catch(() => {});
                 await p.waitForTimeout(250);
-                const land = await p.evaluate(() => ({ on: document.querySelector('.screen.on')?.id, sheet: !!document.querySelector('.sheet-wrap:not([hidden])'), tabsOn: [...document.querySelectorAll('.tabs button.on')].map(b => b.dataset.tab), ariaCurrent: [...document.querySelectorAll('.tabs [aria-current="page"]')].map(b => b.dataset.tab), back: (() => { const b = document.querySelector('.screen.on > .back'); return b && !b.hidden && b.offsetParent ? { label: b.textContent.replace(/\s+/g, ' ').trim(), to: b.dataset.to || b.dataset.back || b.dataset.tabgo || null } : null; })(), url: location.href }));
+                const land = await p.evaluate(() => ({ on: document.querySelector('.screen.on')?.id, sheet: !!document.querySelector('.sheet-wrap:not([hidden])'), tabsOn: [...document.querySelectorAll('.tabs button.on')].map(b => b.dataset.tab), ariaCurrent: [...document.querySelectorAll('.tabs [aria-current="page"], #meBtn[aria-current="page"]')].map(b => b.dataset.tab), back: (() => { const b = document.querySelector('.screen.on > .back'); return b && !b.hidden && b.offsetParent ? { label: b.textContent.replace(/\s+/g, ' ').trim(), to: b.dataset.to || b.dataset.back || b.dataset.tabgo || null } : null; })(), url: location.href }));
                 rec.actual = land.on; rec.tabsOn = land.tabsOn; rec.ariaCurrent = land.ariaCurrent; rec.backOnArrival = land.back;
                 rec.hubExpected = graph.hubs[land.on] || null;
                 if (land.on === id && exp.to !== id) rec.result = land.sheet ? 'opened-sheet' : 'no-change';
@@ -318,7 +318,7 @@ async function main() {
             const pos = await p.evaluate(sel => { const el = document.querySelector(sel); if (!el || !el.offsetParent) return null; const r = el.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; const h = document.elementFromPoint(x, y); return { x, y, ok: !!h && el.contains(h), by: h?.tagName }; }, sel);
             if (!pos) { rec.result = 'blocked'; rec.why = 'not visible'; } else if (!pos.ok) { rec.result = 'blocked'; rec.why = 'covered by ' + pos.by; }
             else { if (cfg.phone) await p.touchscreen.tap(pos.x, pos.y); else await p.mouse.click(pos.x, pos.y); await p.waitForTimeout(400);
-              const land = await p.evaluate(() => ({ on: document.querySelector('.screen.on')?.id, tabsOn: [...document.querySelectorAll('.tabs button.on')].map(b => b.dataset.tab), ariaCurrent: [...document.querySelectorAll('.tabs [aria-current="page"]')].map(b => b.dataset.tab) }));
+              const land = await p.evaluate(() => ({ on: document.querySelector('.screen.on')?.id, tabsOn: [...document.querySelectorAll('.tabs button.on')].map(b => b.dataset.tab), ariaCurrent: [...document.querySelectorAll('.tabs [aria-current="page"], #meBtn[aria-current="page"]')].map(b => b.dataset.tab) }));
               Object.assign(rec, { actual: land.on, tabsOn: land.tabsOn, ariaCurrent: land.ariaCurrent, result: land.on === rec.expected ? 'pass' : 'wrong-destination' }); }
           } catch (e) { rec.result = 'blocked'; rec.why = e.message.split('\n')[0]; }
           results.taps.push(rec);
@@ -535,6 +535,7 @@ function writeLedger({ results, graph, staticControls, staticSections, configs, 
       else add('ROUNDTRIP', `'${t.origin}' → '${t.actual}' → Back ("${rt.backLabel}") returned to '${rt.returnedTo}', not '${t.origin}'`, how2);
     }
     if (t.roundTrip && t.roundTrip.ok && t.roundTrip.scrollOk === false) add('SCROLL_NOT_RESTORED', `back on '${t.origin}' at scroll ${t.roundTrip.scrollAfter}, was ${t.roundTrip.scrollBefore}`, `, then Back on '${t.actual}'`);
+    // 19 Dec 2026 (integrator): on the Me screen the header's Me button, not a tab, is the one current page (ux-nav design).
     if (app === 'client' && t.result === 'pass' && t.tabsOn && (!t.ariaCurrent || t.ariaCurrent.length !== 1)) fail('NO_ARIA_CURRENT', { app, route: 'chrome', selector: '.tabs button.on', name: 'active tab', config: t.config, detail: `after landing on '${t.actual}' the lit tab is ${JSON.stringify(t.tabsOn)} and tabs with aria-current="page": ${JSON.stringify(t.ariaCurrent)}`, repro: reproBase(o, how + '; inspect .tabs buttons for aria-current="page"') });
   }
   // screens
