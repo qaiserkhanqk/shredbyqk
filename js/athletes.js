@@ -119,6 +119,60 @@ export const SPORTS = [
     gaps: 'No studies compare boxing styles; the styles are built from sport-level research.',
     season: { off: 'Strength and aerobic base.', pre: 'Fight camp: power and 3-minute rounds with 1-minute rest.', in: 'Between fights: short sessions hold strength around sparring.', peak: 'Taper the last 2 weeks; primers in fight week. No extreme weight cutting.', rtp: 'Back from injury, once cleared: roadwork and gym first, then bag and pads, then light sparring, then hard sparring.' },
   },
+  // Four combat sports added 18 Dec 2026 (QK: "build ... the four sport profiles"). Sport-level facts are from one
+  // review or study each (cited in js/sportdepth.js SOURCES); every style split below is our judgement [J].
+  {
+    id: 'wrestling', name: 'Wrestling', icon: '🤼',
+    intro: 'Matches need a good aerobic base to last and recover between periods. Anaerobic power and capacity, maximal and isometric strength, explosive strength and strength endurance separate higher-level wrestlers; flexibility does not.',
+    protect: ['neckIso', 'copenhagen'],
+    roles: [
+      role('light', 'Lighter weights', 'Speed in scrambles and shots: explosive and relative strength, repeat efforts.',
+        { power: ['trapBarJump', 'jumpSquat'], strength: ['frontSquat', 'pullUp'], trunk: ['pallof'], protect: ['towelPullUp', 'platePinch'], condition: 'bikeIntervals' }),
+      role('heavy', 'Heavier weights', 'Hand fighting, lifts and holding position: maximal and isometric strength, grip.',
+        { power: ['trapBarJump', 'mbShotPut'], strength: ['deadlift', 'imtp', 'frontSquat'], trunk: ['backExt'], protect: ['towelPullUp', 'farmerCarry'], condition: 'hyroxSledPush' }),
+    ],
+    gaps: 'The review found the same main qualities across styles and weight classes; the lighter/heavier split here is our judgement. Most studies are on men. Neck training is not proven to prevent neck injury.',
+    season: { off: 'Strength, isometric strength and the aerobic base; neck and grip all year.', pre: 'Strength turning into power; match-length efforts with short recoveries.', in: 'Short gym sessions hold strength and power around mat work.', peak: 'Taper before the event: cut volume by about half, keep it sharp. Making weight only with medical supervision.', rtp: 'Back from injury, once cleared: conditioning and gym first, then drilling, then live wrestling at low intensity, then full live.' },
+  },
+  {
+    id: 'bjj', name: 'Brazilian jiu-jitsu', icon: '🥋',
+    intro: 'Matches are stop-start: hard grip and power actions between moderate and easy work, often four to six matches in a competition day. Maximal, isometric and strength-endurance qualities go with success; aerobic fitness did not separate levels.',
+    protect: ['neckIso', 'towelPullUp'],
+    roles: [
+      role('gi', 'Gi', 'Long grip fights on the jacket: grip strength endurance, pulling strength.',
+        { power: ['trapBarJump'], strength: ['trapBarDeadlift', 'pullUp'], trunk: ['pallof'], protect: ['platePinch', 'bandER'], condition: 'bikeIntervals' }),
+      role('nogi', 'No-gi', 'Faster scrambles with fewer grips: lower-body power and pulling strength.',
+        { power: ['trapBarJump', 'mbShotPut'], strength: ['trapBarDeadlift', 'frontSquat', 'pullUp'], trunk: ['pallof'], protect: ['farmerCarry', 'bandER'], condition: 'bikeIntervals' }),
+    ],
+    gaps: 'No studies compare gi and no-gi; the two styles here differ by grip work only (our judgement). Few studies include women, and power in matches is not yet well described.',
+    season: { off: 'Strength, grip endurance and the aerobic base.', pre: 'Strength turning into power; rolls that match match length with short rests.', in: 'Short gym sessions hold strength around rolling.', peak: 'Taper before the competition: cut volume by about half, keep it sharp. Making weight only with medical supervision.', rtp: 'Back from injury, once cleared: conditioning and gym first, then drilling, then positional rolling, then full rolling.' },
+  },
+  {
+    id: 'taekwondo', name: 'Taekwondo', icon: '🦵',
+    intro: 'A kicking sport. High leg power, from jumps and the stretch-shortening cycle, goes with success internationally; moderate to high aerobic fitness supports fighting and recovery between matches; the legs need a high range of movement.',
+    protect: ['copenhagen', 'tibRaise'],
+    roles: [
+      role('attacker', 'Attacker', 'Repeated fast kicks and pressure: leg power, single-leg strength.',
+        { power: ['skaterBounds', 'yLateralBound', 'jumpSquat'], strength: ['bulgarian', 'frontSquat'], trunk: ['pallof'], protect: ['singleCalf', 'copenhagen'], condition: 'runSprints' }),
+      role('counter', 'Counter-fighter', 'Waits and counters: springy legs, balance on one leg, quick reactions.',
+        { power: ['pogoJumps', 'yFrontBoxJump'], strength: ['bulgarian', 'singleLegRdl'], trunk: ['cableChop'], protect: ['tibRaise', 'singleCalf'], condition: 'runIntervals' }),
+    ],
+    gaps: 'Most studies are on international athletes. No studies compare fighting styles; attacker and counter-fighter are our judgement.',
+    season: { off: 'Strength, leg power and the aerobic base; hip range of movement.', pre: 'Power and repeated bouts that match the round length.', in: 'Short gym sessions hold strength and power around sparring.', peak: 'Taper before the event: cut volume by about half, keep it sharp. Making weight only with medical supervision.', rtp: 'Back from injury, once cleared: conditioning and gym first, then kicking drills, then light sparring, then full sparring.' },
+  },
+  {
+    id: 'muayThai', name: 'Muay Thai', icon: '🥊',
+    intro: 'Fights work both the aerobic and anaerobic systems hard: a burst of anaerobic effort early, then more aerobic. Injuries to the legs are the most common, then head injuries in amateurs and professionals.',
+    protect: ['neckIso', 'tibRaise', 'copenhagen'],
+    roles: [
+      role('kicker', 'Kicker', 'Range fighting with kicks: rotational and leg power, single-leg strength, shins and calves.',
+        { power: ['skaterBounds', 'landmineRotation', 'mbShotPut'], strength: ['bulgarian', 'trapBarDeadlift'], trunk: ['pallof'], protect: ['tibRaise', 'singleCalf'], condition: 'runIntervals' }),
+      role('clinch', 'Clinch fighter', 'Knees and clinch work: pulling strength, neck and grip.',
+        { power: ['trapBarJump', 'landminePunch'], strength: ['deadlift', 'pullUp'], trunk: ['pallof'], protect: ['platePinch'], condition: 'bikeIntervals' }),
+    ],
+    gaps: 'The evidence is thin: one laboratory study of 10 men in a simulated fight and one injury survey. The kicker and clinch styles are our judgement.',
+    season: { off: 'Strength and the aerobic base; shins, calves and neck all year.', pre: 'Fight camp: power and rounds that match the fight.', in: 'Between fights: short gym sessions hold strength and power around sparring.', peak: 'Taper the last 2 weeks; primers in fight week. Making weight only with medical supervision.', rtp: 'Back from injury, once cleared: conditioning and gym first, then pads and bag, then light sparring, then hard sparring.' },
+  },
   {
     id: 'padel', name: 'Padel', icon: '🎾',
     intro: 'Rallies last about 10–15 seconds. Elbow, shoulder and ankle are the most injured areas. Wear eye protection.',
@@ -227,7 +281,7 @@ export const seasonChoices = () => PHASES.map(p => ({ id: p.id, name: p.name, su
 /* Sport search (brief section 3): the selector is built from SPORTS; common spellings find the right sport. */
 export const SPORT_ALIASES = Object.freeze({
   padel: ['paddle', 'paddle tennis', 'padel tennis', 'pádel'], football: ['soccer'], hockey: ['field hockey'],
-  mma: ['mixed martial arts', 'cage fighting'], marathon: ['running', 'road running'], hyrox: ['hyrox race', 'fitness racing'],
+  mma: ['mixed martial arts', 'cage fighting'], wrestling: ['freestyle', 'greco-roman', 'greco roman', 'kushti', 'folkstyle'], bjj: ['jiu-jitsu', 'jiu jitsu', 'jujitsu', 'grappling', 'gi', 'no-gi'], taekwondo: ['tae kwon do', 'tkd'], muayThai: ['muay thai', 'thai boxing', 'kickboxing'], marathon: ['running', 'road running'], hyrox: ['hyrox race', 'fitness racing'],
 });
 /** Sports matching a search, best match first: the name or id, then an alias. Empty query → every sport. */
 export function findSports(query = '') {
@@ -366,7 +420,7 @@ export function menuKeys(tier, phase, n, endurance = false) {
 
 /* Conditioning matched to each sport's energy demands (docs/athlete-programming-logic.md, section 4).
    C1/C2: the two conditioning days of the phase; C3: the in-season top-up. */
-const COND_GROUP = { football: 'field', hockey: 'field', cricket: 'cricket', tennis: 'racket', padel: 'racket', squash: 'squash', mma: 'mma', boxing: 'boxing' };
+const COND_GROUP = { football: 'field', hockey: 'field', cricket: 'cricket', tennis: 'racket', padel: 'racket', squash: 'squash', mma: 'mma', boxing: 'boxing', wrestling: 'mma', bjj: 'mma', taekwondo: 'kick', muayThai: 'kick' };
 export const CONDITIONING = {
   field: { off: { C1: ['cond4x4'], C2: ['cond3030'] }, pre: { C1: ['cond3030', 'condRSA'], C2: ['cond1515', 'turn505'] }, in: { C3: ['cond1515'] } },
   cricket: { off: { C1: ['cond4x4'], C2: ['cond3030'] }, pre: { C1: ['turn505', 'condRSA'], C2: ['cond1515', 'runSprints'] }, in: { C3: ['cond1515'] } },
@@ -374,6 +428,9 @@ export const CONDITIONING = {
   squash: { off: { C1: ['cond4x4'], C2: ['ghosting'] }, pre: { C1: ['ghosting', 'courtBursts'], C2: ['cond1515', 'turn505'] }, in: { C3: ['ghosting'] } },
   mma: { off: { C1: ['cond4x4'], C2: ['bikeIntervals'] }, pre: { C1: ['fightRounds'], C2: ['condSIT', 'sprawl'] }, in: { C3: ['fightRounds'] } },
   boxing: { off: { C1: ['cond4x4'], C2: ['bikeIntervals'] }, pre: { C1: ['boxRounds'], C2: ['condSIT', 'pogoJumps'] }, in: { C3: ['boxRounds'] } },
+  // Kicking sports (18 Dec 2026): 3-minute rounds on the bag or pads (Muay Thai rounds are 3 minutes; taekwondo's are
+  // shorter), sprint intervals and springy calves. [J]
+  kick: { off: { C1: ['cond4x4'], C2: ['bikeIntervals'] }, pre: { C1: ['boxRounds'], C2: ['condSIT', 'pogoJumps'] }, in: { C3: ['boxRounds'] } },
 };
 const condFor = (sportId, phase, day) => { const c = CONDITIONING[COND_GROUP[sportId]]?.[phase]; return c?.[day] || c?.C1 || c?.C3 || []; };
 

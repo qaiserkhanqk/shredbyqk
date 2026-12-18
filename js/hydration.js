@@ -11,7 +11,7 @@
 const r = (v, to) => Math.round(v / to) * to;
 
 /** Measured sweat rates (L per hour) where studies exist; null means none was found for that sport. */
-export const SPORT_SWEAT = Object.freeze({ football: 0.94, running: 1.28, basketball: 0.95, hockey: 1.5, squash: 1.11, cricket: null, padel: null, tennis: null, mma: null, boxing: null, bjj: null, volleyball: null, swimming: null });
+export const SPORT_SWEAT = Object.freeze({ football: 0.94, running: 1.28, basketball: 0.95, hockey: 1.5, squash: 1.11, cricket: null, padel: null, tennis: null, mma: null, boxing: null, bjj: null, wrestling: null, taekwondo: null, muayThai: null, volleyball: null, swimming: null });
 export const DAILY_DRINKS = Object.freeze({ female: [1.6, 2.0], male: [2.0, 3.0] }); // litres of fluids a day in mild weather (80% of EFSA/US total water)
 
 /** Should this person take salts with this session, and how much? */

@@ -553,7 +553,7 @@ function tab(id) {
   if (id === 'report') renderReport();
   if (id === 'lab') labMod().then(m => m.renderLab());
   if (id === 'perflab') perflabMod().then(m => m.renderPerfLab());
-  if (id === 'food') renderFood();
+  if (id === 'food') { renderFood(); import('./bowl-ui.js').then(m => m.renderBowls($('#foodBowls'), { S, persist: () => persist(), toast: m2 => toast(m2) })).catch(e => console.warn('My bowls', e)); }
   if (id === 'scan') $('#hipWrap').hidden = S.profile.sex === 'male';
   backnav.arrive(id);
   // QK Atlas (staging, js/atlas-v2/): one Explore button on supported screens, only when atlasOn() (js/proto-flags.js).
@@ -4009,7 +4009,7 @@ $('#athSportLine')?.addEventListener('click', () => openAthlete('sport'));
 function renderAthleteBtn() {
   try { renderAthSportLine(); } catch {}
   const a = athletes.parseId(S.program?.id), sp = a && athletes.sportById(a.sport), r = a && athletes.roleOf(a.sport, a.role);
-  $('#athleteSub').textContent = r ? `On ${sp.name}: ${r.name} · ${athletes.PHASES.find(p => p.id === a.phase).name}. Tap to change.` : 'Cricket, football, MMA, boxing, padel, tennis, hockey, squash. Built for your position.';
+  $('#athleteSub').textContent = r ? `On ${sp.name}: ${r.name} · ${athletes.PHASES.find(p => p.id === a.phase).name}. Tap to change.` : 'Cricket, football, MMA, boxing, wrestling, jiu-jitsu, taekwondo, Muay Thai, padel, tennis, hockey, squash. Built for your position.';
 }
 
 /* ---------- Programs ---------- */

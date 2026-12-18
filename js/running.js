@@ -360,7 +360,7 @@ function sprintPlan(o = {}) {
 /* ---------- Conditioning for field, court and combat athletes ---------- */
 /** Maximal aerobic speed (m/s) from a 2,000 m time trial. */
 export const masFrom2k = secs => (secs > 0 ? Math.round(2000 / secs * 100) / 100 : null);
-const SPORT_GROUP = { football: 'field', hockey: 'field', basketball: 'field', cricket: 'cricket', tennis: 'racket', padel: 'racket', squash: 'racket', volleyball: 'racket', mma: 'combat', bjj: 'combat', boxing: 'boxing', running: 'field', swimming: 'field' };
+const SPORT_GROUP = { football: 'field', hockey: 'field', basketball: 'field', cricket: 'cricket', tennis: 'racket', padel: 'racket', squash: 'racket', volleyball: 'racket', mma: 'combat', bjj: 'combat', wrestling: 'combat', taekwondo: 'combat', muayThai: 'combat', boxing: 'boxing', running: 'field', swimming: 'field' };
 /**
  * Conditioning sessions for a sport and season phase ('off' | 'pre' | 'in'), sized from the athlete's own test.
  * @returns { test, perWeek, sessions: [{ id, name, dose, why }], note }

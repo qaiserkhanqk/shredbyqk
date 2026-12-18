@@ -67,6 +67,9 @@ const T = 'cmj hops fly10 s505 nordic slHop yoyo';
 export const SPORT_TESTS = {
   cricket: `${T} sidePlank pushups`, football: `${T} copenhagen sidePlank`, hockey: 'cmj fly10 s505 nordic slHop yoyo copenhagen sidePlank',
   mma: 'cmj hops slHop yoyo pushups deadHang sidePlank', boxing: 'cmj hops slHop yoyo pushups sidePlank',
+  // Combat sports added 18 Dec 2026 (sources in js/sportdepth.js).
+  wrestling: 'cmj hops slHop yoyo pushups deadHang sidePlank', bjj: 'cmj slHop yoyo pushups deadHang sidePlank',
+  taekwondo: 'cmj hops slHop yoyo sidePlank copenhagen', muayThai: 'cmj hops slHop yoyo pushups sidePlank copenhagen',
   padel: 'cmj hops s505 slHop yoyo sidePlank',
   // Endurance and hybrid racing (2026-12-02): springiness and single-leg control for running economy, trunk, aerobic.
   marathon: 'cmj hops slHop fly10 yoyo sidePlank copenhagen', hyrox: 'cmj hops slHop yoyo pushups deadHang sidePlank', tennis: 'cmj hops s505 slHop yoyo sidePlank pushups', squash: 'cmj hops s505 slHop yoyo sidePlank copenhagen',
@@ -130,6 +133,15 @@ export const WEIGHTS = {
   'boxing:out': w('aerobic:3 reactive:3 symmetry:2 upper:2 trunk:1 power:1'),
   'boxing:pressure': w('aerobic:3 trunk:3 power:2 upper:2 reactive:1 symmetry:1'),
   'boxing:power': w('power:3 upper:3 trunk:2 reactive:2 aerobic:1 symmetry:1'),
+  // 18 Dec 2026, weights are our judgement [J] from each sport's review (js/sportdepth.js).
+  'wrestling:light': w('power:3 aerobic:3 grip:2 upper:2 trunk:2 reactive:2 symmetry:1'),
+  'wrestling:heavy': w('power:3 grip:3 upper:3 trunk:3 aerobic:2 symmetry:1'),
+  'bjj:gi': w('grip:3 upper:3 trunk:2 aerobic:2 power:2 symmetry:1'),
+  'bjj:nogi': w('power:3 upper:2 grip:2 trunk:2 aerobic:2 symmetry:1 reactive:1'),
+  'taekwondo:attacker': w('power:3 reactive:3 symmetry:3 aerobic:2 groin:2 trunk:1'),
+  'taekwondo:counter': w('reactive:3 symmetry:3 power:2 aerobic:2 groin:2 agility:2 trunk:1'),
+  'muayThai:kicker': w('power:3 symmetry:3 reactive:2 aerobic:3 groin:2 trunk:2 upper:1'),
+  'muayThai:clinch': w('upper:3 grip:2 trunk:3 power:2 aerobic:3 symmetry:2'),
   'padel:left': w('power:3 agility:2 reactive:2 trunk:2 symmetry:2 aerobic:1'),
   'padel:right': w('agility:3 aerobic:2 reactive:2 symmetry:2 trunk:1 power:1'),
   'padel:both': w('agility:3 power:2 reactive:2 symmetry:2 trunk:2 aerobic:1'), // balanced side (brief section 3, 13 Dec 2026)

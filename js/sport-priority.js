@@ -81,12 +81,9 @@ export const qualityName = q => QUALITIES[q]?.name || q;
  * Martial-arts profiles asked for in the brief that the registry does not have. Listed so they show up as missing,
  * never active: each needs a reviewed sport profile (directions, tests, programme) before it can be offered.
  */
-export const PENDING_SPORTS = Object.freeze([
-  { id: 'wrestling', name: 'Wrestling' },
-  { id: 'bjj', name: 'Brazilian jiu-jitsu' },
-  { id: 'taekwondo', name: 'Taekwondo' },
-  { id: 'muayThai', name: 'Muay Thai' },
-].map(s => Object.freeze({ ...s, active: false, status: 'reviewed-pending', roles: [] })));
+// 18 Dec 2026: the four martial-arts profiles (wrestling, Brazilian jiu-jitsu, taekwondo, Muay Thai) are now in the
+// registries (js/athletes.js, js/sportdepth.js, js/combine/combine.js), so none is pending.
+export const PENDING_SPORTS = Object.freeze([]);
 
 const DEFAULT_SOURCE = { depth: DEPTH, sports: SPORTS, pending: PENDING_SPORTS };
 const src = s => ({ ...DEFAULT_SOURCE, ...(s || {}) });

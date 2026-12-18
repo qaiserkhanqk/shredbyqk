@@ -30,6 +30,8 @@ const rule = {
   'anatomy-viewer-ui.js': s => !/from '\.\/(gut|bowl)\.js'/.test(s),
   'gutguide.js': s => !/from '\.\/(organs|bowl)\.js'/.test(s) && !/logComfort|observation\(|oneChange|startChange/.test(s),
   'fooddepth.js': s => !/from '\.\/(gut|organs)\.js'/.test(s),
+  // 18 Dec 2026 (QK: "build the My Bowl screen"): the screen reads BOWL_FLAGS.myBowl and uses bowl.js only.
+  'bowl-ui.js': s => /BOWL_FLAGS\.myBowl/.test(s) && !/from '\.\/(gut|organs)\.js'/.test(s),
   'gut-ui.js': s => /GUT_FLAGS\.digestionView/.test(s) && !/from '\.\/(organs|bowl)\.js'/.test(s),
   'lghome.js': s => /GUT_FLAGS\.digestionView/.test(s) && !/from '\.\/(organs|bowl)\.js'/.test(s),
 };
@@ -165,6 +167,25 @@ check('another account does not reuse it', B.cached(S, B.cacheKey({ uid: 'u2', c
 check('the model version is in the key', k1.endsWith(B.MODEL_VERSION));
 check('deleting a vessel drops its cached estimates', B.deleteVessel(S, kat2.id) && !Object.keys(S.bowls.cache).some(k => k.includes(kat2.id)));
 check('no banned words in bowl text', !BANNED.test(JSON.stringify([B.KINDS, B.VALIDATION, shown, B.fillVolume(capOnly, { heightMm: 40 }).why])));
+
+// ---- My Bowl screen (js/bowl-ui.js, 18 Dec 2026): the result line, never grams from volume.
+{
+  const U = await import('../js/bowl-ui.js');
+  const S2 = {};
+  const marked = B.saveVessel(S2, { nickname: 'Steel katori', kind: 'katori', marks: [{ heightMm: 20, ml: 60 }, { heightMm: 40, ml: 150 }, { heightMm: 55, ml: 230 }] }, NOW);
+  const cap = B.saveVessel(S2, { nickname: 'Mug', kind: 'cup', capacityMl: 300 }, NOW + 1);
+  const half = U.estimate(marked, { heightMm: 30 });
+  check('UI: a fill height on a marked katori gives rounded ml, a fair estimate, its uncertainty and the validation note', half.ok && half.ml === 110 && half.quality === 'fair estimate' && /how level/.test(half.uncertainty) && /Not yet checked against weighed meals/.test(half.validation), half);
+  check('UI: no grams from volume, it points to the scale or a household measure', half.g == null && /weigh it or use a household measure/.test(half.grams));
+  const full = U.estimate(cap, { full: true });
+  check('UI: a capacity-only cup gives its capacity when full', full.ok && full.ml === 300);
+  const part = U.estimate(cap, { heightMm: 40 });
+  check('UI: a capacity-only cup cannot do a part fill, and says why', !part.ok && /Capacity alone/.test(part.text));
+  const weighed = U.estimate(cap, { heightMm: 40, scaleG: 182 });
+  check('UI: a scale weight is shown as weighed, rounded to 10 g', weighed.ok && weighed.g === 180 && weighed.quality === 'weighed' && !weighed.validation, weighed);
+  check('UI: what each vessel was measured with, in plain words', U.measuredBy(marked) === 'fill marks (3)' && U.measuredBy(cap) === 'how much it holds (300 ml)');
+  check('UI: no banned words in the screen text', !BANNED.test(JSON.stringify([half, full, part, weighed, U.measuredBy(marked)])));
+}
 
 console.log(`gut-organs-bowl: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

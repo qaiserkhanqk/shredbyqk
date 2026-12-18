@@ -1,7 +1,8 @@
 import * as S from '../js/sportscenes.js';
 let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
 const txt = a => a.rows.map(r => r.text).join(' ') + ' ' + a.warnings.join(' ') + ' ' + a.unknown.join(' ');
-check('13 sports: the 8 with programmes plus running, swimming, jiu-jitsu, basketball, volleyball', S.SPORTS.length === 13 && S.SPORTS.filter(s => s.programmes).length === 8);
+// 18 Dec 2026, deliberate change: QK asked for the four martial-arts profiles (wrestling, BJJ, taekwondo, Muay Thai).
+check('16 sports: the 12 with programmes plus running, swimming, basketball, volleyball', S.SPORTS.length === 16 && S.SPORTS.filter(s => s.programmes).length === 12);
 check('every sport and situation gives advice with at least two rows (or a plan pointer)', S.SPORTS.every(sp => S.situationsFor(sp.id).every(si => { const a = S.advise({ sport: sp.id, situation: si.id, kg: 75, age: 25 }); return a && a.rows.length >= 1; })));
 check('fast-bowling workload is offered only for cricket; making weight only for combat sports', S.situationsFor('cricket').some(s => s.id === 'bowling') && !S.situationsFor('football').some(s => s.id === 'bowling') && S.situationsFor('mma').some(s => s.id === 'weightcut') && !S.situationsFor('tennis').some(s => s.id === 'weightcut'));
 let a = S.advise({ sport: 'football', situation: 'match', kg: 75, age: 25, mins: 90 });
