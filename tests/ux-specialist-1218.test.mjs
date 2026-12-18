@@ -4,6 +4,7 @@
 // lines while it is true.
 import { distressed } from '../js/mood.js';
 import { readFileSync } from 'node:fs';
+import { buildReport, lastWeekStart } from '../js/report.js';
 let fails = 0, n = 0; const ok = (name, c) => { n++; if (!c) fails++; console.log(`${c ? 'ok  ' : 'FAIL'} ${name}`); };
 const NOW = new Date('2026-12-16T14:00:00+04:00').getTime(), D = 864e5;
 const k = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -19,4 +20,10 @@ ok('mild mood check: not distressed', distressed({ brainCheck: { mood: [{ at: NO
 // QK's word list on the coach page too (18 Dec 2026): no "accurate" in coach.html headings or text.
 const coach = readFileSync(new URL('../coach.html', import.meta.url), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
 ok('coach page never says "accurate"', !/\baccurate\b/i.test(coach));
+// Weekly report wins are always true (brief: "no invented win"): a week before the account existed, or a week with
+// nothing logged, does not claim "you showed up and opened the app".
+{ const fresh = buildReport({ profile: { startedAt: NOW, weeklyGoal: 4 }, sessions: [] }, lastWeekStart(NOW));
+  ok('report: a week before sign-up claims no win', !fresh.wins.some(w => /showed up|opened the app/i.test(w)) && /before you joined/i.test(fresh.wins[0] || ''));
+  const quiet = buildReport({ profile: { startedAt: NOW - 30 * D, weeklyGoal: 4 }, sessions: [] }, lastWeekStart(NOW));
+  ok('report: a week with nothing logged says so plainly', !quiet.wins.some(w => /showed up|opened the app/i.test(w)) && quiet.wins.length === 1); }
 console.log(fails ? `\n${fails} of ${n} FAILED` : `\nux-specialist unit: ${n} pass`); process.exit(fails ? 1 : 0);

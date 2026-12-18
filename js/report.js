@@ -67,7 +67,9 @@ export function buildReport(S, ws = lastWeekStart(), { lib = {} } = {}) {
   if (walksLine) wins.push(walksLine);
   if (food?.enough && food.wins[0]) wins.push(food.wins[0]);
   if (days === 0 && all.length) wins.unshift('A quiet week happens. Your plan is ready and QK has kept your weights, so jumping back in is easy.');
-  if (!wins.length) wins.push('You showed up and opened the app. That is where it starts.');
+  // Always true (ux audit 18 Dec 2026, "no invented win"): an empty week no longer claims "you showed up and opened
+  // the app", which was said even for a week before the account existed.
+  if (!wins.length) wins.push(+S.profile?.startedAt > end ? 'This week was before you joined. Your wins start from your first week.' : 'Nothing logged this week. One session, check-in or meal next week starts this list.');
 
   /* ---------- One focus for next week: the thing that would move their health most ---------- */
   let focus;
