@@ -904,17 +904,35 @@ function initPlusUI() {
     }
   };
   // The thin "left" bar: shows once the numbers at the top scroll out of view (Carbon's remaining-macros bar).
-  const bar = $('#foodLeftBar');
-  if (bar && 'IntersectionObserver' in window) new IntersectionObserver(([en]) => { bar.hidden = en.isIntersecting; }, { threshold: 0 }).observe($('#foodToday'));
+  // 18 Dec 2026 (overnight UX audit, Nutrition regression risk): one place decides whether it shows. Only on the open
+  // Nutrition screen, only while the day summary is scrolled away, and not while a text field on the screen has focus
+  // (a phone keyboard is up: a fixed top bar can float over the field being typed into). One observer for the life of
+  // the page (initPlusUI runs once); focus listeners are on the screen itself, so nothing stacks on re-render.
+  const bar = $('#foodLeftBar'), screen = $('#food');
+  if (bar && 'IntersectionObserver' in window) {
+    let away = false, held = false;
+    const field = el => !!el?.closest?.('#food') && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(checkbox|radio|button)$/.test(el.type || '');
+    const typing = () => field(document.activeElement);
+    syncLeftBar = () => { bar.hidden = !away || held || !screen.classList.contains('on') || typing(); };
+    new IntersectionObserver(([en]) => { away = !en.isIntersecting; syncLeftBar(); }, { threshold: 0 }).observe($('#foodToday'));
+    // Leaving or reopening the screen does not always move the summary in or out of view, so watch the screen's own
+    // "on" class too: the bar is hidden in the same task the tab changes, never left showing for another screen.
+    if (typeof MutationObserver !== 'undefined') new MutationObserver(() => syncLeftBar()).observe(screen, { attributes: true, attributeFilter: ['class', 'hidden'] });
+    screen.addEventListener('focusin', () => syncLeftBar());
+    // Leaving a field (tapping Clear, Save, a result) must not make the bar appear under the finger between touch-down
+    // and touch-up: that lost the tap (found by tests/food.e2e.cjs, 18 Dec 2026). It comes back with the next scroll.
+    screen.addEventListener('focusout', e => { if (field(e.target)) held = true; });
+    window.addEventListener('scroll', () => { if (held) { held = false; syncLeftBar(); } }, { passive: true });
+  }
   $('#foodEvents') && ($('#foodEvents').onclick = e => PLUS.onEventsClick(e));
 }
-let addOpen = false;
+let addOpen = false, syncLeftBar = () => {};
 function renderAdd() {
   const box = $('#foodAdd'); if (!box) return;
   const show = (addOpen || addTarget) && !$('#foodSearch').value.trim();
   box.hidden = !show; if (!show) { box.innerHTML = addTarget ? addChip() : ''; box.hidden = !addTarget; return; }
   const favs = F().favs.slice(0, 6), recent = FP.recentFoods(F().log, 6);
-  const row = (f, kind, i) => `<div class="row add-row"><button type="button" class="food-hit" data-pick="${kind}:${i}"><div><b>${esc(f.name)}</b><div class="muted small">${esc(f.label || '')}</div></div><span class="r data">${fmt(f.kcal || 0)}</span></button><button type="button" class="ql-step" data-pick="${kind}:${i}" data-now="1" aria-label="Add ${esc(f.name)} now">+</button></div>`;
+  const row = (f, kind, i) => `<div class="row add-row"><button type="button" class="food-hit" data-pick="${kind}:${i}"><div><b>${esc(f.name)}</b><div class="muted small">${esc(f.label || '')}</div></div><span class="r data kc">${fmt(f.kcal || 0)}</span></button><button type="button" class="ql-step" data-pick="${kind}:${i}" data-now="1" aria-label="Add ${esc(f.name)} now">+</button></div>`;
   box.innerHTML = `${addChip()}
     <div class="chips-scroll add-tools"><button type="button" class="mchip" data-plus="quick">+ Quick add</button><button type="button" class="mchip" data-plus="recipes">My recipes</button><button type="button" class="mchip" data-plus="label">Scan a label</button></div>
     ${favs.length ? `<span class="eyebrow">★ ${tr('Favourites')}</span><div class="list">${favs.map((f, i) => row(f, 'fav', i)).join('')}</div>` : ''}
@@ -933,7 +951,11 @@ function renderLeftBar(t, d) {
   if (!t || viewDays) { bar.innerHTML = ''; bar.classList.add('off'); return; }
   bar.classList.remove('off');
   const k = t.kcal - d.kcal, g = (goal, v) => `${Math.max(0, r0(goal - v))}`;
-  bar.innerHTML = `<span><b class="data">${fmt(Math.abs(k))}</b> ${k >= 0 ? tr('left') : tr('above')}</span><span class="data small">P ${g(t.protein, d.protein)} · C ${g(t.carbs, d.carbs)} · F ${g(t.fat, d.fat)} g ${tr('left')}</span>`;
+  // Calorie-free mode (js/nocal.js): the bar keeps the macros and drops the calorie figure; the scrub can't see it
+  // because the figure carries no "kcal" word (calorie leak found 18 Dec 2026).
+  const kcalPart = NOCAL.on(ctx.S) ? '' : `<span><b class="data">${fmt(Math.abs(k))}</b> ${k >= 0 ? tr('left') : tr('above')}</span>`;
+  bar.innerHTML = `${kcalPart}<span class="data small">P ${g(t.protein, d.protein)} · C ${g(t.carbs, d.carbs)} · F ${g(t.fat, d.fat)} g ${tr('left')}</span>`;
+  syncLeftBar();
 }
 
 export function renderFood() {
