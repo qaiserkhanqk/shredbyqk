@@ -63,8 +63,15 @@ const big = newPoseBuffer();
 for (let i = 0; i < POSE_KEEP.maxFrames + 50; i++) pushPose(big, px, i * 70);
 // 17 Dec 2026 (brief §6): a deliberate change. Frames are now dropped from the middle, not the start, so the first rep
 // of a long set can still be replayed; the first frame after the dropped stretch is marked as a gap.
-ok(big.frames.length === POSE_KEEP.maxFrames && big.dropped === 50 && big.frames[0].t === 0 && big.frames.at(-1).t === (POSE_KEEP.maxFrames + 49) * 70, 'pose: bounded, the start and the newest frames kept');
-ok(big.frames[POSE_KEEP.head].gapBefore === true && big.frames[POSE_KEEP.head].t - big.frames[POSE_KEEP.head - 1].t === 51 * 70 && big.frames.filter(f => f.gapBefore).length === 1, 'pose: one explicit gap where the middle was dropped');
+// 18 Dec 2026 (V300 audit, phase 5): a deliberate change. A full buffer first thins the frames after the first 20 s
+// (about 5 a second, never a step longer than the replay hold), so a 63 s set keeps all of itself with no hole; only a
+// set past about 2 minutes 20 s still drops from the middle with one explicit gap. tests/replay-gap.test.mjs covers it.
+ok(big.frames.length <= POSE_KEEP.maxFrames && big.dropped === 0 && big.frames[0].t === 0 && big.frames.at(-1).t === (POSE_KEEP.maxFrames + 49) * 70, 'pose: bounded, the start and the newest frames kept');
+ok(big.frames.every((f, i) => !i || f.t - big.frames[i - 1].t <= 225) && !big.frames.some(f => f.gapBefore), 'pose: a 63 s set is thinned, not holed');
+const huge = newPoseBuffer();
+for (let i = 0; i < 2400; i++) pushPose(huge, px, i * 70);
+ok(huge.frames.length === POSE_KEEP.maxFrames && huge.dropped > 0 && huge.frames[0].t === 0 && huge.frames.at(-1).t === 2399 * 70, 'pose: a 168 s set: bounded, the start and the newest frames kept');
+ok(huge.frames[POSE_KEEP.head].gapBefore === true && huge.frames.filter(f => f.gapBefore).length === 1, 'pose: one explicit gap where the middle was dropped');
 ok(POSE_KEEP.maxFrames / POSE_KEEP.hz === 60, 'pose: about one minute kept');
 
 // Rehab results data

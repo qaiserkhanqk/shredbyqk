@@ -228,7 +228,11 @@ async function openReplay(r, t = null) {
       // the viewer adds the "arms are illustrative" line when no shoulder angles are sent.
       dataType: 'angles', movement: t?.preset || r.summary?.preset || '',
       note: 'Server 3D estimate from the angles in this report (OpenSim joint angles). The head follows the trunk because the server does not send neck angles; dimmed parts were not measured or were left out as too uncertain, and turning angles left out are drawn straight. ' + confidenceLine(r) });
-    if (!replayView.is3d) { replayView.destroy(); replayView = null; box.innerHTML = '<p class="muted small">3D replay needs WebGL2, which this browser does not offer.</p>'; }
+    if (!replayView.is3d) { // 18 Dec 2026 (V300 audit, phase 5): no WebGL2, so the same angles as a time-indexed table
+      replayView.destroy(); replayView = null; U.ensureCss();
+      const tbl = U.anglesTable(frames, { dtype: 'angles' });
+      box.innerHTML = '<p class="muted small">3D replay needs WebGL2, which this browser does not offer.' + (tbl ? ' The angles in this report are listed over time instead.</p>' + `<div class="mv-scroll" role="region" aria-label="Angles over time" tabindex="0">${tbl}</div><p class="muted small">${U.esc(confidenceLine(r))}</p>` : '</p>');
+    }
   } catch { box.innerHTML = '<p class="muted small">The 3D skeleton could not be loaded.</p>'; }
 }
 

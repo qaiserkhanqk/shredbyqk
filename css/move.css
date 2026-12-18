@@ -161,3 +161,16 @@
 .av-foods button { font: inherit; color: inherit; background: rgba(140, 196, 159, .12); border: 1px solid rgba(140, 196, 159, .45); border-radius: 999px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
 .av-foods button:focus-visible { outline: 2px solid #97AFD0; outline-offset: 2px; }
 #avPlanMsg:empty { display: none; }
+/* Unrecorded stretches, the angles table and a lost 3D view (V300 audit, phase 5, 18 Dec 2026). */
+.mv-gap-now .mv-canvas, .mv-gap-now .mv-arc, .mv-lost .mv-canvas3d, .mv-lost .mv-arc { visibility: hidden; }
+.mv-gapnow { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center; }
+.mv-gapnow[hidden] { display: none; }
+.mv-gaphead { margin: 0; font-weight: 700; font-size: 17px; color: #E9EAEC; }
+.mv-gaptext { margin: 0; max-inline-size: 34ch; font-size: 14px; color: #C9CDD4; }
+.mv-tracesvg .mv-gap { fill: rgba(164,168,176,.10); stroke: rgba(164,168,176,.55); stroke-dasharray: 2 4; }
+.mv-alt { margin-block: 8px; }
+.mv-alt summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
+.mv-alt summary:focus-visible { outline: 3px solid var(--mv-hi); outline-offset: 2px; }
+.mv-alt .mv-scroll { max-block-size: 320px; overflow-y: auto; }
+.mv-angles-table tr[aria-current] { background: rgba(201,207,216,.14); }
+.mv-angles-table .mv-gaprow td { font-style: italic; color: var(--mv-muted); }

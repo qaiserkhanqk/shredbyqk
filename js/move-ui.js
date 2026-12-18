@@ -35,7 +35,28 @@ export const SPEEDS = [0.25, 0.5, 1];
  * tick(dtMs) advances source time by dt × speed. Changing the view never touches the clock.
  */
 export class ReplayClock {
-  constructor(times) { this.times = [...times]; this.i = 0; this.t = this.times[0] ?? 0; this.speed = 1; this.playing = false; }
+  // 18 Dec 2026 (V300 audit, phase 5): unrecorded stretches. opts.breaks[i] marks frame i as the first after frames the
+  // set buffer dropped (gapBefore); a jump in the timestamps longer than holdMs is a gap too. Inside a gap, more than
+  // holdMs after the last recorded frame (the same hold rule as js/replay-pose.js), `gap` says so: the viewer then
+  // shows "no recording here" instead of presenting the earlier pose as the current movement. The clock time itself
+  // keeps running in source time, so the original timestamps and alignment are kept.
+  constructor(times, { holdMs = HOLD_MS, breaks = null } = {}) {
+    this.times = [...times]; this.i = 0; this.t = this.times[0] ?? 0; this.speed = 1; this.playing = false;
+    this.holdMs = holdMs; this.breaks = this.times.map((_, i) => !!breaks?.[i]);
+  }
+  /** Is there no recording between frame j and frame j + 1? */
+  isBreak(j) { return j >= 0 && j + 1 < this.length && (this.times[j + 1] - this.times[j] > this.holdMs || this.breaks[j + 1]); }
+  /** The unrecorded stretch at source time ms, or null: { from, to, ms (its length), next (index of the next recorded frame) }. */
+  gapAt(ms) {
+    let j = 0; while (j + 1 < this.length && this.times[j + 1] <= ms) j++;
+    if (!this.isBreak(j) || ms - this.times[j] <= this.holdMs || ms >= this.times[j + 1]) return null;
+    return { from: this.times[j], to: this.times[j + 1], ms: this.times[j + 1] - this.times[j], next: j + 1 };
+  }
+  get gap() { return this.gapAt(this.t); }
+  /** Skip to the next recorded part. Returns the new frame index, or null when not in a gap. */
+  skipGap() { const g = this.gap; return g ? this.seekIndex(g.next) : null; }
+  /** Recorded parts as [first index, last index] pairs, in order. */
+  segments() { const out = []; let a = 0; for (let j = 0; j < this.length; j++) if (j === this.length - 1 || this.isBreak(j)) { out.push([a, j]); a = j + 1; } return out; }
   get length() { return this.times.length; }
   get duration() { return this.length ? this.times[this.length - 1] - this.times[0] : 0; }
   setSpeed(s) { if (SPEEDS.includes(s)) this.speed = s; return this.speed; }
@@ -109,6 +130,41 @@ export function drawSkeleton(ctx, rig, px, { w = 360, h = 480, highlight = null,
  * video, the angle trace and its cursor, the phase loop and the time readout.
  */
 let CMP_ID = 0;
+/**
+ * One line on what each part of the replay is (V300 audit, phase 5, 18 Dec 2026): reference anatomy, what was
+ * measured, what is estimated and what is not measured at all. Never implies the phone saw bones, muscle activity or
+ * anything under the skin.
+ */
+export function keyWords(dtype) {
+  const ref = 'Bones and muscles: a reference model, the same for everyone, not your own.';
+  const not = 'Not measured: your own bones, what your muscles were doing, and anything under the skin.';
+  if (dtype === 'demo') return `${ref} Movement: made up for this demo; nothing here was measured. ${not}`;
+  if (dtype === 'angles') return `${ref} Measured: the joint angles the server worked out from the video. Angles it did not send are dimmed and not measured. Estimated: how the body is posed around those angles. ${not}`;
+  if (dtype === 'twoView') return `${ref} Measured: joint positions from two calibrated cameras. Estimated: the parts neither camera saw, dimmed. ${not}`;
+  return `${ref} Measured: the joint points the camera tracked. Estimated: depth and the turned views, worked out from one camera. ${not}`;
+}
+/**
+ * The replay as a time-indexed table (V300 audit, phase 5): for when 3D drawing is not available, and for anyone who
+ * prefers text. Recorded frames only (at most `maxRows`, evenly spread, never interpolated); unrecorded stretches are
+ * their own rows. Values are bend from straight in degrees, as recorded; a missing angle stays "not measured".
+ */
+export function anglesTable(frames, { breaks = null, maxRows = 120, dtype = 'flat', T0 = frames?.[0]?.t ?? 0 } = {}) {
+  const F = frames || []; if (F.length < 2) return null;
+  const cols = [['knee', 'L'], ['knee', 'R'], ['hip', 'L'], ['hip', 'R']].map(([j, sd]) => ({ j, sd, s: bendSeries(F, j, sd) })).filter(c => c.s.some(p => p.v != null));
+  if (!cols.length) return null;
+  const clock = new ReplayClock(F.map(f => f.t), { breaks }), every = Math.max(1, Math.ceil(F.length / maxRows));
+  const sec = t => ((t - T0) / 1000).toFixed(2), cell = v => (v == null ? 'not measured' : `about ${Math.round(v)}°`);
+  const src = dtype === 'angles' ? 'angles sent by the server' : dtype === 'demo' ? 'made-up demo movement' : dtype === 'twoView' ? 'two calibrated cameras' : 'estimated from the camera\'s points, one camera';
+  let rows = '';
+  for (let i = 0; i < F.length; i++) {
+    const brk = i > 0 && clock.isBreak(i - 1);
+    if (brk) rows += `<tr class="mv-gaprow"><th scope="row">${sec(F[i - 1].t)}–${sec(F[i].t)} s</th><td colspan="${cols.length}">No recording here (${((F[i].t - F[i - 1].t) / 1000).toFixed(2)} s). Nothing is drawn or measured for this part.</td></tr>`;
+    if (i % every && !brk && i !== F.length - 1) continue;
+    rows += `<tr data-t="${F[i].t}"><th scope="row">${sec(F[i].t)} s</th>${cols.map(c => `<td>${cell(c.s[i].v)}</td>`).join('')}</tr>`;
+  }
+  return `<table class="mv-table mv-angles-table"><caption>Joint bend over time (0° = straight), ${esc(src)}. Recorded frames only${every > 1 ? `, one row in every ${every}` : ''}; nothing is filled in.</caption>
+  <thead><tr><th scope="col">Time</th>${cols.map(c => `<th scope="col">${c.sd === 'L' ? 'Left' : 'Right'} ${JOINT_NAMES[c.j].toLowerCase()} bend</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
+}
 const MEASURE_INK = 'rgba(226,222,212,0.85)', MEASURE_SOFT = 'rgba(226,222,212,0.45)';
 export function mountViewer(root, frames, opts = {}) {
   const doc = root.ownerDocument; ensureCss(doc);
@@ -119,7 +175,7 @@ export function mountViewer(root, frames, opts = {}) {
   const ac = new AbortController(), on = (el, ev, fn, o = {}) => el.addEventListener(ev, fn, { ...o, signal: ac.signal });
   let dead = false;
   const recorded = opts.recordedView || 'side';
-  const clock = new ReplayClock(frames.map(f => f.t)), lengths = segmentLengths(frames.map(f => ({ px: project(f.px || []) })));
+  const clock = new ReplayClock(frames.map(f => f.t), { breaks: frames.map(f => !!f.gapBefore) }), lengths = segmentLengths(frames.map(f => ({ px: project(f.px || []) })));
   const T0 = frames[0]?.t ?? 0, T1 = frames.at(-1)?.t ?? 0;
   let view = recorded, yaw = 0, zoom = 1, rig = null, raf = 0, last = 0, drag = null;
   const yawFor = v => (v === recorded ? 0 : v === 'side' ? (recorded === 'front' ? 90 : -90) : v === 'front' ? (recorded === 'side' ? -90 : 180) : (recorded === 'side' ? 90 : 180));
@@ -131,7 +187,8 @@ export function mountViewer(root, frames, opts = {}) {
     <div class="mv-stage">${opts.video ? `<video class="mv-video" src="${esc(opts.video)}" muted playsinline preload="metadata" aria-label="Original video"></video>` : ''}
       <canvas class="mv-canvas" width="360" height="480" role="img" aria-label="Skeleton replay"></canvas>
       <p class="mv-label" aria-live="polite"></p><p class="mv-type">${esc(DATA_TYPES[dtype])}</p>
-      <p class="mv-unsure" role="status" hidden>Tracking unsure here: drawn greyed, not as fact.</p></div>
+      <p class="mv-unsure" role="status" hidden>Tracking unsure here: drawn greyed, not as fact.</p>
+      <div class="mv-gapnow" hidden><p class="mv-gaphead">No recording here</p><p class="mv-gaptext" role="status" aria-live="polite"></p><button type="button" data-act="skipgap">Skip to the next recorded part</button></div></div>
     <div class="mv-controls" role="group" aria-label="Replay controls">
       <button type="button" data-act="play" aria-label="Play">Play</button>
       <button type="button" data-act="back" aria-label="Previous frame">◀ Frame</button>
@@ -147,11 +204,17 @@ export function mountViewer(root, frames, opts = {}) {
     </div>
     <p class="mv-note">Illustrative skeleton fitted to the camera's points. It is not a scan of your bones.</p>`;
   if (cover.partial) root.querySelector('.mv-stage').insertAdjacentHTML('afterend', `<p class="mv-cover muted small" role="note">Partial coverage: ${esc(((cover.spanMs - cover.keptMs) / 1000).toFixed(1))} s in the middle of this set was not kept (memory limit). The start and the end are here; nothing is drawn for the missing part.</p>`);
+  // 18 Dec 2026 (V300 audit, phase 5): a long set may be kept at a lower frame rate after its first 20 s (js/move-contract.js).
+  if (cover.thinned) root.querySelector('.mv-stage').insertAdjacentHTML('afterend', `<p class="mv-cover mv-thin muted small" role="note">To stay within memory, this set after its first 20 seconds is kept at about ${esc(String(Math.round(1000 / cover.everyMs)))} frames a second instead of 15. Nothing is filled in between frames.</p>`);
+  // What each part of the picture is (V300 audit, phase 5): reference anatomy, measured, estimated and not measured.
+  root.querySelector('.mv-note').insertAdjacentHTML('afterend', `<p class="mv-key muted small">${esc(keyWords(dtype))}</p>`);
   const ctl = () => root.querySelectorAll('.mv-controls')[1];
   // Anatomical 3D skeleton (js/skeleton3d.js) when the bones are loaded and WebGL2 works; otherwise the 2D drawing.
   let cv = root.querySelector('.mv-canvas'), r3 = null, sol = null, tl = null, rigTl = null, rigKey = '', pitch = 8, face = 0, prop = null, insp = null, musc = null, fit = null;
   // 17 Dec 2026 (brief §9): close-up region, movement paths, a matched comparison and the selfie mirror. All drawing only.
   let region = null, paths = null, cmp = null, cmpSol = null, ovCtx = null, mirrored = !!opts.mirrored, trace = null, phases = null, loopSel = null;
+  let lost = false, alt = null; // lost: the WebGL context was taken back; alt: the table of angles (<details>)
+  const noGl = text => { if (alt) alt.open = true; const w = root.querySelector('.mv-nogl') || para('mv-why mv-nogl', '', false); w.hidden = false; w.textContent = text; };
   const overlay = () => { if (ovCtx) return ovCtx; const ov = doc.createElement('canvas'); ov.className = 'mv-arc'; ov.width = 720; ov.height = 960; ov.setAttribute('aria-hidden', 'true'); root.querySelector('.mv-stage').appendChild(ov); return (ovCtx = ov.getContext('2d')); };
   const row = (key, label) => { let r = root.querySelector(`.mv-controls[data-row="${key}"]`); if (!r) { r = doc.createElement('div'); r.className = 'mv-controls'; r.dataset.row = key; r.setAttribute('role', 'group'); r.setAttribute('aria-label', label); root.querySelector('.mv-note').before(r); } return r; };
   const addBtn = (act, text, pressed = false, extra = {}, where = ['more', 'Close-up and comparison']) => { const b = doc.createElement('button'); b.type = 'button'; b.dataset.act = act; b.setAttribute('aria-pressed', String(pressed)); b.textContent = text; Object.assign(b.dataset, extra); row(...where).appendChild(b); return b; };
@@ -176,6 +239,8 @@ export function mountViewer(root, frames, opts = {}) {
     try { r3 = createRenderer(c3, opts.skeleton.glb); } catch { r3 = null; }
     if (r3) {
       cv.replaceWith(c3); cv = c3; root.classList.add('mv-3d');
+      // The device can take the graphics memory back (V300 audit, phase 5): stop drawing, say so, open the table.
+      on(c3, 'webglcontextlost', e => { e.preventDefault(); lost = true; clock.pause(); root.classList.add('mv-lost'); noGl('The 3D view stopped (the device needed the graphics memory). The time readout and the table of angles still work. Close and reopen the replay to try again.'); draw(); });
       // Display-only proportions: the body scan's (or tape's) when given, else estimated from this set's own points.
       prop = opts.proportions === false ? null : (opts.bodyScale || measureProportions(opts.skeleton.manifest, frames));
       // Every pose comes from one chronological resolution (js/replay-pose.js, 17 Dec 2026): the framing pass below and
@@ -235,9 +300,10 @@ export function mountViewer(root, frames, opts = {}) {
   {
     const joint = insp?.joint || opts.trace?.joint || 'knee', side = insp?.side || opts.trace?.side || tracedSide(frames, joint);
     const series = bendSeries(frames, joint, side).map((p, i) => (gapAt(i) ? { ...p, gap: true } : p));
+    const holes = clock.segments().slice(1).map(([a]) => [frames[a - 1].t, frames[a].t]); // unrecorded stretches, shaded
     if (series.filter(p => p.v != null).length >= 8) {
       const src = dtype === 'angles' ? 'server angles' : 'from the camera points, picture only';
-      trace = { joint, side, series, ...traceSvg(series, { unsure: unsure.spans.map(([a, b]) => [frames[a].t, frames[b].t]), label: `${JOINT_NAMES[joint]} bend over time, ${side === 'L' ? 'left' : 'right'} (${src}). 0° = straight.` }) };
+      trace = { joint, side, series, ...traceSvg(series, { unsure: unsure.spans.map(([a, b]) => [frames[a].t, frames[b].t]), gaps: holes, label: `${JOINT_NAMES[joint]} bend over time, ${side === 'L' ? 'left' : 'right'} (${src}). 0° = straight.` }) };
       const box = doc.createElement('div'); box.className = 'mv-trace'; box.innerHTML = trace.html; root.querySelector('.mv-stage').after(box); trace.el = box.querySelector('svg'); trace.cursor = box.querySelector('.mv-cursor');
       if (/squat/i.test(opts.movement || '') || opts.phases) {
         phases = squatPhases(series);
@@ -250,6 +316,10 @@ export function mountViewer(root, frames, opts = {}) {
       }
     }
   }
+  // Time-indexed table of the angles (V300 audit, phase 5): always offered, closed; opened when 3D is not available.
+  const tblHtml = anglesTable(frames, { breaks: frames.map(f => !!f.gapBefore), dtype, T0 });
+  if (tblHtml) { alt = doc.createElement('details'); alt.className = 'mv-alt'; alt.innerHTML = `<summary>Angles over time as a table</summary><div class="mv-scroll" role="region" aria-label="Angles over time" tabindex="0">${tblHtml}</div>`; (root.querySelector('.mv-trace') || root.querySelector('.mv-stage')).after(alt); }
+  if (opts.skeleton && !r3) noGl('3D drawing is not available on this device, so this is the flat drawing.' + (alt ? ' The angles are also listed as a table below.' : ''));
   // Selfie camera: the replay is shown mirrored, as the person saw themselves. Display only: left and right in every
   // number and sentence stay the body's own (the measurement never sees the mirror, tests/move-contract Q01).
   if (opts.mirrored != null) { const b = addBtn('mirror', 'Mirror view', mirrored); b.setAttribute('aria-label', 'Show the replay mirrored, as you saw yourself'); }
@@ -266,10 +336,41 @@ export function mountViewer(root, frames, opts = {}) {
     return cameraFor({ yaw, pitch, zoom: zoom * (rf?.zoom || 1), aspect: cv.width / cv.height, target, dist: fit?.dist || 3.9 });
   };
   let heldP = null; const heldPara = () => heldP || (heldP = (() => { const t = doc.createElement('p'); t.className = 'mv-held muted small'; t.setAttribute('aria-live', 'polite'); (root.querySelector('.mv-trace') || root.querySelector('.mv-stage')).after(t); return t; })());
+  // Unrecorded stretches (V300 audit, phase 5): the earlier pose is not shown as the current movement. The picture,
+  // paths, measurement line and comparison are hidden; a plain panel says so and offers to skip to the next recorded part.
+  const gapBox = root.querySelector('.mv-gapnow'), gapText = gapBox.querySelector('.mv-gaptext'), skipBtn = gapBox.querySelector('[data-act="skipgap"]');
+  const secs = t => `${((t - T0) / 1000).toFixed(2)} s`;
+  let gapShown = null;
+  const showGap = g => {
+    root.classList.toggle('mv-gap-now', !!g); gapBox.hidden = !g;
+    const key = g ? g.next : null; if (key === gapShown) return; gapShown = key; // announced once per gap, not every frame
+    gapText.textContent = g ? `No movement was recorded for ${(g.ms / 1000).toFixed(2)} s, from ${secs(g.from)} to ${secs(g.to)}. Nothing is drawn or measured for this part.` : '';
+    if (g) skipBtn.textContent = `Skip to the next recorded part (${secs(g.to)})`;
+  };
+  const tableRows = () => alt?.querySelectorAll('tbody tr[data-t]') || [];
+  let curRow = null;
+  const markRow = t => { let r = null; for (const x of tableRows()) { if (+x.dataset.t <= t) r = x; else break; } if (r === curRow) return; curRow?.removeAttribute('aria-current'); curRow = r; r?.setAttribute('aria-current', 'time'); };
   const draw = () => {
     const f = frames[clock.i]; if (!f) return;
+    const g = clock.gap; showGap(g);
+    if (g) {
+      if (ovCtx) ovCtx.clearRect(0, 0, ovCtx.canvas.width, ovCtx.canvas.height);
+      if (!r3 && ctx) { const gr = ctx.createLinearGradient?.(0, 0, 0, cv.height); if (gr) { gr.addColorStop(0, PALETTE.stage2); gr.addColorStop(1, PALETTE.stage); ctx.fillStyle = gr; } else ctx.fillStyle = PALETTE.stage; ctx.fillRect(0, 0, cv.width, cv.height); }
+      if (heldP) heldP.hidden = true;
+      if (insp?.on) { insp.drawn = null; insp.hiddenWhy = 'Not recorded at this moment, so no line is drawn.'; insp.text.textContent = insp.baseText + ' ' + insp.hiddenWhy; }
+      badge.hidden = true; lab.textContent = 'No recording here' + (mirrored ? ' · Mirrored, as you saw yourself' : '');
+      tm.textContent = elapsedWords(clock.t, T0, T1);
+      sc.value = String(clock.duration ? Math.round((clock.t - T0) / clock.duration * 1000) : 0);
+      if (trace) { const x = trace.X(clock.t); trace.cursor.setAttribute('x1', x); trace.cursor.setAttribute('x2', x); }
+      markRow(-Infinity);
+      if (vid && Number.isFinite(vid.duration || NaN)) { const want = (clock.t - T0) / 1000; if (Math.abs((vid.currentTime || 0) - want) > 0.04) try { vid.currentTime = want; } catch {} }
+      playBtn.textContent = clock.playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-label', clock.playing ? 'Pause' : 'Play');
+      opts.onFrame?.(clock.i, f, { gap: g });
+      return;
+    }
     let text; const bad = unsure.flags[clock.i];
-    if (r3) {
+    if (lost) text = 'The 3D view stopped';
+    else if (r3) {
       sol = tl.at(clock.i); // chronological, never the last frame drawn
       const near = Math.abs(((yaw % 360) + 540) % 360 - 180) < 15; // within 15° of the recording camera
       text = opts.labelText || (near ? 'Recorded view' : 'Estimated view (one camera)');
@@ -282,7 +383,7 @@ export function mountViewer(root, frames, opts = {}) {
       if (cmp?.on) drawCompare(cam);
       if (opts.heldLabel) { const hw = heldWords(sol), hp = heldPara(), lw = heldWords({ estimated: sol.lapsed }); hp.hidden = !hw.length; hp.textContent = hw.length ? `Held or not measured: ${hw.join(', ')}.${lw.length ? ` Not measured for longer than ${(HOLD_MS / 1000).toFixed(2)} s, so not held: ${lw.join(', ')}.` : ''}` : ''; } // under the picture, never over the body
       if (region) text += ` · Close-up: ${(region === 'joint' ? `${insp.side === 'L' ? 'left' : 'right'} ${INSPECT[insp.joint].name}` : REGIONS[region].name).toLowerCase()}`;
-    } else {
+    } else if (!r3) {
       const view2 = { yawDeg: yaw, zoom, w: cv.width, h: cv.height }, px = project(f.px || [], view2);
       // Held bones come from the chronological pass for this view, never from the frame drawn last.
       if (!rigTl || rigKey !== `${yaw}|${zoom}`) { rigKey = `${yaw}|${zoom}`; rigTl = rigTimeline(frames, { fit: (q, prev) => fitRig(q, lengths, prev), project: i => project(frames[i].px || [], view2) }); }
@@ -297,9 +398,10 @@ export function mountViewer(root, frames, opts = {}) {
     lab.textContent = text; tm.textContent = elapsedWords(f.t, T0, T1);
     sc.value = String(clock.duration ? Math.round((f.t - T0) / clock.duration * 1000) : 0);
     if (trace) { const x = trace.X(f.t); trace.cursor.setAttribute('x1', x); trace.cursor.setAttribute('x2', x); }
+    markRow(f.t);
     if (vid && Number.isFinite(vid.duration || NaN)) { const want = (f.t - T0) / 1000; if (Math.abs((vid.currentTime || 0) - want) > 0.04) try { vid.currentTime = want; } catch {} }
     playBtn.textContent = clock.playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-label', clock.playing ? 'Pause' : 'Play');
-    opts.onFrame?.(clock.i, f);
+    opts.onFrame?.(clock.i, f, { gap: null });
   };
   // Frame pacing on the 3D skeleton: if playback runs slow, the next replay loads a lighter level (js/skeleton3d.js).
   const gaps = [];
@@ -322,6 +424,7 @@ export function mountViewer(root, frames, opts = {}) {
     const a = b.dataset.act;
     if (a === 'play') { if (clock.playing) clock.pause(); else start(); }
     else if (a === 'back') clock.step(-1); else if (a === 'fwd') clock.step(1);
+    else if (a === 'skipgap') { clock.skipGap(); draw(); playBtn.focus(); return; } // keyboard focus stays on the controls
     else if (a === 'zin') zoom = Math.min(4, zoom * 1.25); else if (a === 'zout') zoom = Math.max(0.5, zoom / 1.25);
     else if (a === 'turnl' || a === 'turnr') { yaw += (a === 'turnl' ? 15 : -15) * (mirrored ? -1 : 1); turned(); } // keyboard and screen-reader turning (brief §6)
     else if (a === 'reset') { zoom = 1; pitch = 8; yaw = r3 ? 0 : yawFor(view); }
@@ -472,14 +575,17 @@ export function mountViewer(root, frames, opts = {}) {
 const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
 /** Small linked angle trace (SVG): the series, greyed "tracking unsure" spans, gaps for unmeasured frames, a cursor. */
-export function traceSvg(series, { unsure = [], label = 'Angle over time', w = 600, h = 96 } = {}) {
+// 18 Dec 2026 (V300 audit, phase 5): gaps ([[t0, t1]], unrecorded stretches) are shaded and labelled "Not recorded",
+// and the line never crosses them.
+export function traceSvg(series, { unsure = [], gaps = [], label = 'Angle over time', w = 600, h = 96 } = {}) {
   const t0 = series[0].t, t1 = series.at(-1).t, vals = series.map(p => p.v).filter(v => v != null), lo = Math.min(0, ...vals), hi = Math.max(...vals, lo + 10);
   const X = t => (8 + (t - t0) / Math.max(1, t1 - t0) * (w - 16)).toFixed(1), Y = v => (h - 14 - (v - lo) / (hi - lo) * (h - 26)).toFixed(1);
   const T = x => t0 + Math.max(0, Math.min(1, (x - 8) / (w - 16))) * (t1 - t0);
   let d = '', pen = false; for (const p of series) { if (p.gap) pen = false; if (p.v == null) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${X(p.t)},${Y(p.v)}`; pen = true; }
-  const html = `<svg class="mv-curve mv-tracesvg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)} Drag along it to move the replay.">
+  const html = `<svg class="mv-curve mv-tracesvg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}${gaps.length ? ` ${gaps.length} part${gaps.length > 1 ? 's were' : ' was'} not recorded and ${gaps.length > 1 ? 'are' : 'is'} left blank.` : ''} Drag along it to move the replay.">
     <rect class="mv-loop" y="2" height="${h - 14}" x="0" width="0" hidden/>
     ${unsure.map(([a, b]) => `<rect class="mv-unsure-span" x="${X(a)}" y="2" width="${Math.max(3, X(b) - X(a))}" height="${h - 14}"><title>Tracking unsure here</title></rect>`).join('')}
+    ${gaps.map(([a, b]) => `<rect class="mv-gap" x="${X(a)}" y="2" width="${Math.max(3, X(b) - X(a))}" height="${h - 14}"><title>Not recorded</title></rect>`).join('')}
     <path class="mv-line-path" d="${d}"/><line class="mv-cursor" x1="8" x2="8" y1="2" y2="${h - 12}"/>
     <text x="10" y="${h - 2}">${esc(label)}</text><text x="${w - 8}" y="12" text-anchor="end">${Math.round(hi)}°</text></svg>`;
   return { html, X: t => +X(t), T, w };

@@ -60,7 +60,16 @@ export function setMoveFlag(name, on, storage = globalThis.localStorage) {
  * and the newest frames after them; frames are dropped from the middle. The first frame after the dropped stretch is
  * marked gapBefore, so the replay shows an explicit gap and says coverage is partial. Nothing is filled in.
  */
-export const POSE_KEEP = Object.freeze({ hz: 15, maxFrames: 900, head: 300 });
+// 18 Dec 2026 (V300 audit, phase 5): dropping from the middle left one growing hole (a 1,200-frame set at 70 ms lost
+// 21.07 s). Now, when the buffer is full, frames after the first 20 s are first thinned: a frame is kept only when it is
+// at least `thinMs` (190 ms) after the previous kept one, and never where that would leave a step longer than
+// `thinMaxMs` (below the 250 ms replay hold, js/replay-pose.js HOLD_MS), so thinning never opens a gap. One level only:
+// a stretch already thinned to 2 frames in 3 could not be thinned again without a step longer than the hold.
+// That keeps a whole set of up to about 2 minutes 20 s within the same 900 frames (300 at 15 a second, then 600 at
+// about 5 a second). Only when that is used up is the middle dropped, as before, with an explicit gapBefore mark.
+// Kept frames are never moved or changed except for an `every` mark (ms) saying they come from a thinned stretch.
+// Memory stays bounded at maxFrames. [J] for thinMs and thinMaxMs.
+export const POSE_KEEP = Object.freeze({ hz: 15, maxFrames: 900, head: 300, thinMs: 190, thinMaxMs: 225 });
 const FACE_DROP = new Set([1, 2, 3, 4, 5, 6, 9, 10]);
 /**
  * Drop stray frames kept before a pause at the start (e.g. one frame during the countdown), so a replay doesn't open
@@ -72,7 +81,18 @@ export function trimLeadGap(frames, gapMs = 1000, look = 3) {
   for (let i = 1; i < Math.min(frames.length, look); i++) if (frames[i].t - frames[i - 1].t > gapMs) from = i;
   return from ? frames.slice(from) : frames;
 }
-export const newPoseBuffer = () => ({ frames: [], lastT: -Infinity, dropped: 0 });
+export const newPoseBuffer = () => ({ frames: [], lastT: -Infinity, dropped: 0, thinned: 0, thinFrom: POSE_KEEP.head });
+/** Thin the frames after the head from buf.thinFrom on (see POSE_KEEP). In place; bounded work per call. */
+function thinPoses(buf, step) {
+  const F = buf.frames, i0 = Math.max(POSE_KEEP.head, buf.thinFrom || 0); if (i0 < 1 || i0 >= F.length - 1) return;
+  const out = F.slice(0, i0); let prev = F[i0 - 1];
+  for (let i = i0; i < F.length - 1; i++) {
+    const f = F[i], next = F[i + 1];
+    if (f.t - prev.t < step && next.t - prev.t <= POSE_KEEP.thinMaxMs && !f.gapBefore && !next.gapBefore) { buf.thinned++; continue; }
+    out.push(f.every >= step ? f : { ...f, every: step }); prev = out.at(-1);
+  }
+  out.push(F.at(-1)); buf.frames = out; buf.thinFrom = out.length - 1;
+}
 export function pushPose(buf, px, t) {
   if (!buf || !Array.isArray(px) || !Number.isFinite(t) || t - buf.lastT < 1000 / POSE_KEEP.hz) return false;
   const r1 = v => Math.round(v * 10) / 10;
@@ -84,9 +104,13 @@ export function pushPose(buf, px, t) {
   if (Array.isArray(px.world)) fr.w = px.world.slice(0, 33).map((p, i) => (p && !FACE_DROP.has(i) && [p.x, p.y, p.z].every(Number.isFinite) ? [mm(p.x), mm(p.y), mm(p.z)] : null));
   buf.frames.push(fr);
   buf.lastT = t;
-  if (buf.frames.length > POSE_KEEP.maxFrames) { // drop from the middle: keep the start and the newest frames
-    const h = POSE_KEEP.head; buf.frames.splice(h, 1); buf.dropped++;
-    buf.frames[h] = { ...buf.frames[h], gapBefore: true };
+  if (buf.frames.length > POSE_KEEP.maxFrames) {
+    const h = POSE_KEEP.head;
+    thinPoses(buf, POSE_KEEP.thinMs); // first thin the frames after the head (see POSE_KEEP)
+    if (buf.frames.length > POSE_KEEP.maxFrames) { // thinning used up: drop from the middle, with an explicit gap mark
+      buf.frames.splice(h, 1); buf.dropped++;
+      buf.frames[h] = { ...buf.frames[h], gapBefore: true }; buf.thinFrom = Math.max(h, buf.thinFrom - 1);
+    }
   }
   return true;
 }

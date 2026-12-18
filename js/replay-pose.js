@@ -101,13 +101,15 @@ export const heldFor = ms => `held ${(ms / 1000).toFixed(2)} s`;
 
 /**
  * Coverage of a kept recording: frames whose timestamps leave a gap longer than holdMs (or marked gapBefore by the
- * pose buffer) split it into stretches. Returns { partial, gaps: [{ at (index), ms }], keptMs, spanMs }.
+ * pose buffer) split it into stretches. Returns { partial, gaps: [{ at (index), ms }], keptMs, spanMs, thinned, everyMs }.
  */
 export function coverage(frames, { holdMs = HOLD_MS } = {}) {
   const F = frames || [], gaps = [];
   for (let i = 1; i < F.length; i++) { const d = F[i].t - F[i - 1].t; if (d > holdMs || F[i].gapBefore) gaps.push({ at: i, ms: d }); }
   const spanMs = F.length > 1 ? F.at(-1).t - F[0].t : 0;
-  return { partial: gaps.some(g => F[g.at].gapBefore), gaps, keptMs: spanMs - gaps.reduce((s, g) => s + g.ms, 0), spanMs };
+  // thinned / everyMs (18 Dec 2026): part of the set was kept at a lower frame rate to stay within memory (js/move-contract.js).
+  const everyMs = F.reduce((m, f) => Math.max(m, f.every || 0), 0);
+  return { partial: gaps.some(g => F[g.at].gapBefore), gaps, keptMs: spanMs - gaps.reduce((s, g) => s + g.ms, 0), spanMs, thinned: everyMs > 0, everyMs };
 }
 
 /* ---------------- Performance Lab: may two trials be compared? ---------------- */
@@ -128,6 +130,9 @@ export function compareCheck(a, b, { phasesOf = null } = {}) {
     const t = r.curves?.t || [];
     if (t.length < COMPARE_LIMITS.minFrames) reasons.push(`Too few frames in ${when} to compare.`);
     else if (t.some((x, i) => i && !(x > t[i - 1]))) reasons.push(`The frame times in ${when} are out of order.`);
+    // 18 Dec 2026 (V300 audit, phase 5): a stretch with no frames (longer than 3 normal steps [J]; curve times may be
+    // seconds, so no fixed limit) means part of the movement is missing, so its phases cannot be lined up with another test.
+    else { const step = medianStep(t); if (step > 0 && t.some((x, i) => i && x - t[i - 1] > 3 * step)) reasons.push(`Part of ${when} was not recorded, so the two cannot be matched.`); }
   }
   const sa = medianStep(ra.curves?.t || []), sb = medianStep(rb.curves?.t || []);
   if (sa > 0 && sb > 0 && Math.max(sa, sb) / Math.min(sa, sb) > COMPARE_LIMITS.stepRatio) reasons.push('The two tests were sampled at very different rates.');
