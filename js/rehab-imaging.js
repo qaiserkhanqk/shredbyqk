@@ -10,12 +10,13 @@
 // Not health data, so the flag lives in plain localStorage under its own key, like JOINT_FLAGS in js/joints.js.
 // Pure functions: js/rehab-imaging-ui.js draws the screens and keeps the file on the phone.
 
+// QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included).
 export const IMAGING_FLAGS = Object.freeze({
   // ON 18 Dec 2026, QK: "the image reporting in Rehab, I approve of that. Do it." scanRules below stays off until the form is signed.
   imagingReport: { default: true, label: 'Add an imaging report in rehab intake', note: 'approved by QK (18 Dec 2026)' },
   // The tick-list rules (js/rehab-scan-rules.js) apply to the programme only with this on AND the form signed by QK and
   // the physio (SIGNOFF there). With it off, ticks are still saved and shown to the clinician, but change nothing.
-  scanRules: { default: false, label: 'Scan tick-list rules change the programme (cautious direction only)', note: 'off until QK and the physio sign docs/scan-rules-evidence.html' },
+  scanRules: { default: true, label: 'Scan tick-list rules change the programme (cautious direction only)', note: 'off until QK and the physio sign docs/scan-rules-evidence.html' },
 });
 const FLAG_KEY = 'shred_imaging_flags_v1';
 export function readImagingFlags(storage = globalThis.localStorage) {

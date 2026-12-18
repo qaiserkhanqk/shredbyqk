@@ -12,10 +12,12 @@ const tz = 'Asia/Dubai', at = s => Date.parse(s), NOW = at('2026-12-17T21:00:00+
 const BANNED = /\b(accurate|validated|diagnos\w*|treat\w*|cure\w*|unlock\w*|elevate\w*|intoleran\w*)\b/i;
 
 // ---- All three ship switched off, and nothing in the app turns them on or calls them yet.
-check('digestion view is off', G.GUT_FLAGS.digestionView === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
+check('digestion view is on', G.GUT_FLAGS.digestionView === true);
 // 18 Dec 2026 (QK: "turn it on"): organ views are switched on; the digestion log and My Bowl stay off.
 check('organ views are on (QK, 18 Dec 2026)', O.ORGAN_FLAGS.organViews === true);
-check('My Bowl is off', B.BOWL_FLAGS.myBowl === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
+check('My Bowl switch is on', B.BOWL_FLAGS.myBowl === true);
 const JS = new URL('../js/', import.meta.url);
 const users = readdirSync(JS).filter(f => f.endsWith('.js') && !['gut.js', 'organs.js', 'bowl.js'].includes(f) && /from '\.\/(gut|organs|bowl)\.js'/.test(readFileSync(new URL(f, JS), 'utf8')));
 // 18 Dec 2026 (merge of wins-anatomy and integrate): both branches' users, each held to its own rule.

@@ -26,7 +26,8 @@
 // calories through the dish the photo recognised (js/nutrition.js). Every step can say "can't tell" instead of guessing.
 import { fillVolume } from './bowl.js';
 
-export const DEPTH_FLAGS = Object.freeze({ depthCapture: true, depthPortion: false });
+// QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included).
+export const DEPTH_FLAGS = Object.freeze({ depthCapture: true, depthPortion: true });
 export const DEPTH_VERSION = 'depth-1';
 export const DEPTH_VALIDATION = 'not yet checked against weighed meals';
 // [J] judgement thresholds, to be confirmed by the weighed-meal check:

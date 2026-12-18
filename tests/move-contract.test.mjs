@@ -89,18 +89,19 @@ ok(M.setCounts({ completed: 10, assessed: 8, manual: 12 }).final === 12, 'a manu
 // 15 Dec 2026, deliberate change: QK turned the rehab switches on for his Dubai physio demos (rules signed off, DPT
 // physiotherapist review done). Every other movement-brief switch still ships off.
 // 17 Dec 2026: QK asked for the 3D anatomy viewer on ("turn on 3D anatomy"); it is replay only and never feeds a number.
-const ON = ['rehabGuard', 'rehabResults', 'anatomyViewer'];
-ok(Object.entries(M.MOVEMENT_FLAGS).every(([k, v]) => v === ON.includes(k)), 'rehab switches and the 3D anatomy viewer ship on; every other movement-brief switch ships off');
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
+ok(Object.values(M.MOVEMENT_FLAGS).every(v => v === true), 'every movement-brief switch ships on');
 
 // Per-device owner override (15 Dec 2026): defaults stay off, an override is read, unknown names are always off.
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 const st = mem();
 ok(Object.keys(M.MOVEMENT_FLAGS).every(k => M.moveFlag(k, st) === M.MOVEMENT_FLAGS[k]), 'moveFlag: with no override every switch reads its shipped default'); // 15 Dec 2026: rehab ones now ship on
 ok(M.setMoveFlag('rehabResults', false, mem()) && M.moveFlag('rehabResults', (() => { const x = mem(); M.setMoveFlag('rehabResults', false, x); return x; })()) === false, 'moveFlag: a device can still turn a shipped-on switch off');
-M.setMoveFlag('setReview', true, st);
-ok(M.moveFlag('setReview', st) === true && M.moveFlag('videoRir', st) === false, 'moveFlag: an override turns on only that switch');
-ok(M.MOVEMENT_FLAGS.setReview === false, 'moveFlag: the shipped default is unchanged by an override');
-ok(M.moveFlag('nope', st) === false && M.moveFlag('setReview', { getItem: () => '{bad' }) === false, 'moveFlag: unknown name or broken storage reads off');
+// 18 Dec 2026, deliberate change: QK switched every feature on. Was: overrides turn one switch on; defaults off.
+M.setMoveFlag('setReview', false, st);
+ok(M.moveFlag('setReview', st) === false && M.moveFlag('videoRir', st) === true, 'moveFlag: an override turns off only that switch');
+ok(M.MOVEMENT_FLAGS.setReview === true, 'moveFlag: the shipped default is unchanged by an override');
+ok(M.moveFlag('nope', st) === false && M.moveFlag('setReview', { getItem: () => '{bad' }) === true, 'moveFlag: an unknown name reads off; broken storage reads the shipped default');
 assert.throws(() => M.setMoveFlag('nope', true, st)); n++;
 const { queueRows } = await import('../js/coach-move.js');
 const db = { athletes: [{ id: 'a', name: 'Sample A', team: 'U18' }], tests: [

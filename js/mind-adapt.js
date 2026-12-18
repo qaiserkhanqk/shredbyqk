@@ -22,7 +22,8 @@ const sd = xs => { if (xs.length < 2) return 0; const m = mean(xs); return Math.
 const r1 = v => Math.round(v * 10) / 10;
 const back = (now, i) => { const d = new Date(now); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i); return dayKey(d); };
 
-export const ADAPT_FLAGS = Object.freeze({ useOutcomes: false });
+// QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included).
+export const ADAPT_FLAGS = Object.freeze({ useOutcomes: true });
 export const ADAPT = Object.freeze({
   baseDays: 28, minBase: 7,        // own normal: the 28 days before today, at least 7 check-ins (same as js/brain-signals.js MIN_BASE.checkin) [J]
   z: 1.5, sdFloor: 0.5, minDev: 1, // "lower than your usual": 1.5 SD and at least one whole face lower (same as PERSONAL in js/brain-signals.js) [J]

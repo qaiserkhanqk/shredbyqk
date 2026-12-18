@@ -69,6 +69,9 @@ async function sheet(dir) {
   await go('today');
   await p.evaluate(async () => { const m = await import('/js/anatomy-viewer-ui.js'); const lg = (await import('/js/proto-flags.js')).readProtoFlags().viewerLarge === true; window.__av = m.openAnatomy({ feature: 'rehab', joint: 'Knee', side: 'R' }, { S: window.__shred.S, large: lg }); });
   await p.waitForTimeout(2500); await p.screenshot({ path: name('anatomy-knee') });
+  if (await p.$('.av-tools')) await p.evaluate(() => { document.querySelector('.av-tools').open = true; });
+  await p.evaluate(() => document.querySelector('[data-av=layer][data-layer=combined]')?.click()); await p.waitForTimeout(2500);
+  await p.screenshot({ path: name('anatomy-muscles') });
   await p.evaluate(() => window.__av.close());
   await go('brain'); await p.waitForTimeout(300); await p.screenshot({ path: name('mind') });
   await b.close();

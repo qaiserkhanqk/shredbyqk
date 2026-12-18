@@ -7,7 +7,8 @@ let pass = 0, fail = 0;
 const ok = (name, fn) => { try { fn(); pass++; console.log('ok  ', name); } catch (e) { fail++; console.log('FAIL', name, '—', e.message); } };
 const seq = xs => { let i = 0; return () => xs[i++ % xs.length]; };
 
-ok('switch exists and is off by default', () => assert.equal(PROTO_FLAGS.hearingCheck.default, false));
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
+ok('switch exists and is on by default', () => assert.equal(PROTO_FLAGS.hearingCheck.default, true));
 ok('triplets: three different digits, never 7, never the same as the last one', () => {
   let prev = null;
   for (let i = 0; i < 500; i++) { const t = HR.triplet(Math.random, prev); assert.equal(new Set(t).size, 3); assert.ok(!t.includes(7)); assert.notDeepEqual(t, prev); prev = t; }

@@ -64,7 +64,9 @@ export function sponsoredSlot(product) {
 // ---- Added by the hair feature ----
 export const valid = c => !!(c && c.id && c.title && (c.text || c.body) && LEVELS[c.level] && (c.source || c.sources?.length));
 // Compliance review, 9 Dec 2026: no paid placement until UAE advertising approval is confirmed (EDE / Media Council).
-export const SPONSORED_ON = false;
+// QK, 18 Dec 2026: "switch on each and every feature of the app", sponsored placement included (owner's decision,
+// against the 9 Dec compliance hold above; still never with a doctor card or on NO_SPONSOR cards).
+export const SPONSORED_ON = true;
 /** Cards that must never carry a sponsored product (health-adjacent: shedding, supplements, food, flakes). */
 export const NO_SPONSOR = Object.freeze(['flakes', 'trigger', 'supplements', 'biotin', 'ironFood', 'vitD', 'eatEnough']);
 export function sponsoredFor(recs = [], catalogue = PRODUCTS, { doctorCard = false, on = SPONSORED_ON } = {}) {

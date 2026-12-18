@@ -170,7 +170,8 @@ export function decideToday(S, opts = {}) {
  * gives the heads-up card only; it never lightens a day by itself (rule cycle.pattern-planned stays in the table,
  * unused). Set true to bring automatic lighter days back.
  */
-export const CYCLE_AUTO_LIGHTER = false;
+// QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included).
+export const CYCLE_AUTO_LIGHTER = true;
 /** What "Review an easier option" applies, per offer card: today only, the same lighter session the energy card uses. */
 export const OFFER_EASIER = Object.freeze({ 'cycle.period-cramps': Object.freeze({ intensity: 'lighter', volume: 'less' }), 'recovery.body-stress-run': Object.freeze({ intensity: 'lighter' }) });
 /**

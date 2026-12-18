@@ -9,7 +9,8 @@
 // says "linked with", never "intolerance". Warning signs skip all habit coaching and point to care.
 import { keyOf, addDays } from './evidence.js';
 
-export const GUT_FLAGS = Object.freeze({ digestionView: false });
+// QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included).
+export const GUT_FLAGS = Object.freeze({ digestionView: true });
 export const GUT_VERSION = 'gut-1';
 export const OBSERVE_DAYS = 14;      // [J] the brief's "optional two-week observation period"
 export const CLEARER_RECORD = 5;     // [J] days with an entry before trends are shown (the brief's five-day message)

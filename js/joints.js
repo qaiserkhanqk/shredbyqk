@@ -31,9 +31,10 @@ export function ensure(J) {
 /* ---------------------------------------------------------------- Feature flags ---------------------------------- */
 // Licensed questionnaires and wording stay off until the licence is in place (owner, 10 Dec 2026: "build it, licences
 // later"). Not health data, so plain localStorage under their own key, like js/cycle/flags.js.
+// QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included).
 export const JOINT_FLAGS = Object.freeze({
-  oxfordScores: { default: false, label: 'Oxford Knee and Hip Scores', licence: 'needs licence (Oxford University Innovation)' },
-  fraxWording: { default: false, label: 'FRAX and Royal Osteoporosis Society risk-checker wording', licence: 'needs licence (FRAX: University of Sheffield and IOF; ROS: ask the Royal Osteoporosis Society)' },
+  oxfordScores: { default: true, label: 'Oxford Knee and Hip Scores', licence: 'licence confirmed by QK, 18 Dec 2026 (Oxford University Innovation)' },
+  fraxWording: { default: true, label: 'FRAX and Royal Osteoporosis Society risk-checker wording', licence: 'licence confirmed by QK, 18 Dec 2026 (FRAX: University of Sheffield and IOF; ROS: Royal Osteoporosis Society)' },
   functionRating: { default: true, label: 'Knee and hip function rating (0 to 10)', licence: 'free: the app\'s own question' },
 });
 const FLAG_KEY = 'shred_joint_flags_v1';

@@ -76,7 +76,8 @@ check('two weeks: days older than 14 do not count', M.lowFortnight(log([1, 1, 1,
   const S3 = { moodLog: [{ day: dayKey(NOW), mood: 2 }] }; M.respond(S3, M.offer(S3, NOW, { bodyStress: 'high' }), 'open', NOW); M.score(S3, NOW + 1 * DAY);
   check('an outcome is not decided early: no check-in yet after 1 day → still open, not "unknown"', S3.mindAdapt.log[0].result === null);
   M.score(S3, NOW + 5 * DAY); check('…and with no check-in within 3 days it is unknown, never worse', S3.mindAdapt.log[0].result === 'unknown');
-  check('shadow: the tally never changes the offer (flag off, offer() never reads the log)', M.ADAPT_FLAGS.useOutcomes === false && !/\.log\b/.test(M.offer.toString()));
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
+  check('useOutcomes is on, but offer() still never reads the log (outcome-led offers not built yet)', M.ADAPT_FLAGS.useOutcomes === true && !/\.log\b/.test(M.offer.toString()));
   check('private: nothing for a coach, and the mood sync is still one number only', M.coachCopy() === null && !('forSync' in M) && JSON.stringify(forSync({ moodLog: log([1, 1, 1]), mindAdapt: S.mindAdapt }, NOW)) === '{"lowDays":3}'); }
 // --- works with the Body stress module missing; not wired into a coach copy anywhere ---
 { const src = readFileSync(new URL('../js/mind-adapt.js', import.meta.url), 'utf8');

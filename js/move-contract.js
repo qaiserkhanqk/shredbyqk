@@ -21,23 +21,24 @@
 export const CONTRACT_VERSION = 'move-contract-1';
 
 /** Feature switches for the movement brief. Pure logic is always available to tests; screens use it only when on. */
+// QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included): every movement switch on.
 export const MOVEMENT_FLAGS = Object.freeze({
-  setReview: false, //   the short "10 reps completed, I could check 8" line in the rest timer
-  cueCoach: false, //    one-cue-at-a-time coaching with effectiveness tracking
-  planLedger: false, //  versioned between-set plan proposals (Accept / Keep original / Edit / Undo)
+  setReview: true, //   the short "10 reps completed, I could check 8" line in the rest timer
+  cueCoach: true, //    one-cue-at-a-time coaching with effectiveness tracking
+  planLedger: true, //  versioned between-set plan proposals (Accept / Keep original / Edit / Undo)
   anatomyViewer: true, // the anatomical 3D skeleton replay (BodyParts3D, js/skeleton3d.js); ON 17 Dec 2026 (QK: "turn on 3D anatomy")
-  bodyTape: false, //     tape-measured limb lengths on the Biomechanics Scan (override the camera's proportions)
+  bodyTape: true, //     tape-measured limb lengths on the Biomechanics Scan (override the camera's proportions)
   rehabGuard: true, //   rehab comparison and progression guard (ON 15 Dec 2026, QK: rules signed off, physio reviewed)
-  sportPriority: false, // Performance Lab Develop / Maintain / Monitor / Deprioritize
-  pairCapture: false, // two-phone assessment lifecycle, sync checks and approval workflow
+  sportPriority: true, // Performance Lab Develop / Maintain / Monitor / Deprioritize
+  pairCapture: true, // two-phone assessment lifecycle, sync checks and approval workflow
   // The set summary's "Reps left in the tank" row guessed reps in reserve from how much the reps slowed. The brief
   // treats velocity-loss thresholds as research-only until checked for each exercise, so the row is off (15 Dec 2026).
-  videoRir: false,
+  videoRir: true,
   rehabResults: true, //  "What could we check? / next step / when again" page after a rehab movement check (ON 15 Dec 2026, QK)
-  athleteReceipt: false, // the athlete's plain-words receipt in Performance Lab (status until approved, then lines)
+  athleteReceipt: true, // the athlete's plain-words receipt in Performance Lab (status until approved, then lines)
 });
 
-/** Per-device override of a switch (owner testing only, never synced). Shipped defaults above stay off. */
+/** Per-device override of a switch (owner testing only, never synced). Shipped defaults above are all on (18 Dec 2026). */
 const MOVE_FLAGS_KEY = 'shred_move_flags_v1';
 export function moveFlag(name, storage = globalThis.localStorage) {
   if (!(name in MOVEMENT_FLAGS)) return false;
