@@ -14,7 +14,22 @@ export const PROTO_FLAGS = {
   hearingCheck: { default: false, label: 'Hearing in noise check (prototype)', desc: 'Adds a 4-minute check on the Mouth, eyes and ears page: three digits in a hiss through headphones, repeated until the app finds the level where you hear half of them. Compared with your own earlier runs. Not a hearing test.' },
   scalpScanner: { default: false, label: 'Scalp scanner: guided hair and scalp photos (prototype)', desc: 'Guided photos of your crown, parting, hairline and temples, taken the same way each time, with a slider to compare months. Photos stay on this phone. Its numbers are photo estimates for your own tracking, not a medical reading.' },
   libraryGaps: { default: false, label: 'Extra exercises: pullover, glute-ham raise and more (prototype)', desc: 'Adds 10 common gym exercises the library was missing, with voice guidance. Off until the coaching text is reviewed.' },
+  // js/atlas-v2/ (QK Atlas package, 18 Dec 2026): seven educational 3D views opened from one button per screen. Staging
+  // only, OFF until acceptance testing and the asset-rights review are done. Also on for one browser tab with ?atlas=1
+  // (atlasOn below), so a web preview needs no settings change; the native app has no address bar, so it uses this switch.
+  atlasV2: { default: false, label: 'QK Atlas 3D views (staging)', desc: 'Adds one "Explore" button to training, lab, rehab, skin, hair, brain, heart, food and progress screens. It opens educational 3D models. They are illustrations, not pictures of your body, and they change none of your numbers.' },
 };
+/** QK Atlas gate. ?atlas=1 turns it on for this tab (kept in sessionStorage, because a campaign link cleans the address
+ *  bar), ?atlas=0 turns that off; otherwise the atlasV2 switch above decides. Default: off. */
+export function atlasOn(loc = globalThis.location, storage = globalThis.localStorage, tab = globalThis.sessionStorage) {
+  try {
+    const q = new URLSearchParams(loc?.search || '').get('atlas');
+    if (q === '1') { try { tab?.setItem('qk_atlas', '1'); } catch {} return true; }
+    if (q === '0') { try { tab?.removeItem('qk_atlas'); } catch {} }
+    else if (tab?.getItem('qk_atlas') === '1') return true;
+  } catch {}
+  return readProtoFlags(storage).atlasV2 === true;
+}
 export const PROTO_KEY = 'shred_proto_flags_v1';
 export function readProtoFlags(storage = globalThis.localStorage) {
   let saved = {}; try { saved = JSON.parse(storage?.getItem(PROTO_KEY) || '{}') || {}; } catch { saved = {}; }

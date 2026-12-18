@@ -30,6 +30,9 @@ const ALLOW = [
   // "program badlo", "therapist counsellor counselor"). Muhammad's answers use "programme" and "counsellor".
   // 14 Dec 2026: "estrogen" added for the same reason (people type the US spelling; the answer says "oestrogen").
   { file: /^muhammad-knowledge\.js$/, re: /\b(program|counselor|estrogen)\b/ },
+  // QK Atlas viewer (18 Dec 2026): "color" is a GLSL identifier inside the shader source, and "colors" is in the
+  // supplied third-party credits text, kept as written. Neither is app prose; the viewer's own labels use "colour".
+  { file: /^viewer\.js$/, re: /\bcolors?\b/, when: /#version 300 es|BodyParts3D/ },
   // Roman Urdu: "program" is how پروگرام is written in Roman Urdu.
   { file: /^assist-i18n\.js$/, re: /\bprogram\b/, when: /\b(chunein|nahi|mein)\b/ },
 ];
