@@ -457,6 +457,15 @@ The actual training and food effects do not stack, but what the person reads doe
 - Clinician review of `bloods-rules.js`.
 - Check PDF extraction on real lab reports from the UAE and Pakistan.
 
+**Update 18 Dec 2026 (L1, code part fixed):** blood-result changes now arrive as one plan preview ("A plan to review")
+grouped into calories, meals, activity, strength, stress and recovery, with repeated advice shown once and its reasons
+listed. Nothing applies until the person ticks what they want and taps "Add the ticked changes"; they can lower how
+often a change runs (never above what was suggested), choose "Decide later", or decline (a declined change is not
+suggested again for the same sample). Each item says "Not reviewed", and the card shows the date, value, unit, lab
+range (or that none was given) and whether the result was read from a report or typed. No threshold changed.
+Still open: clinician review of `bloods-rules.js`, and PDF extraction on real UAE and Pakistan reports.
+Tests: `tests/dept-longevity.test.mjs`, `tests/bloodsplan.test.mjs`, `tests/bloodsplan-ui.cjs`.
+
 ## 9. Family and genetics
 
 **Modules:** `js/family.js` (`save`, `history`, `forget`, `sharesCoach`, `setShareCoach`, `forCoach`, `getFamilySignals`), `js/family-ui.js`, `js/remember.js` (coach summary), `js/sync.js`.
@@ -736,6 +745,12 @@ Rollback cannot be done separately for analytics or acquisition, because neither
 - One build ID shared by `sw.js`, diagnostics and error reports.
 - A switch for analytics and acquisition.
 - On a device: an update interrupted mid-install, and low storage.
+
+**Update 18 Dec 2026 (R2, fixed in code):** the cache name in `sw.js` is now the one build ID. The app reads it at
+start-up (`js/build.js`), the native copy step stamps it into `build.json`, and diagnostics, every logged error, the
+error report and the 100,000-person study carry it. Switches `usageEvents`, `entryLinks`, `scoringV2` (hook for
+`js/leaderboard.js`) and `render3d` (the existing anatomy viewer switch) are in `js/launch-flags.js`, each on by
+default. How to roll back each one: `docs/launch/flags.md`. Still open: the on-device update and low-storage checks.
 
 ## Commands run
 

@@ -325,7 +325,7 @@ function histHTML(r, tr) {
 /* ---------- Report photo: read on the phone, every value confirmed before saving ---------- */
 function pending() {
   const at = reading.day ? new Date(reading.day + 'T12:00').getTime() : null;
-  const xs = at ? reading.found.filter((_, i) => reading.keep.has(i)).map(f => ({ ...f.entry, at })) : [];
+  const xs = at ? reading.found.filter((_, i) => reading.keep.has(i)).map(f => ({ ...f.entry, at, via: 'report' })) : []; // via: shown in the plan preview (18 Dec 2026, L1)
   return { at, xs, merge: B.mergeResults(store().bloods, xs) };
 }
 const saveLabel = n => (n ? `Save ${n} confirmed` : 'Confirm a result to save');
@@ -421,7 +421,7 @@ function onClick(e) {
       ...($('#lgbPhaseRow').hidden ? {} : { phase: $('#lgbPhase').value, cycleDay: $('#lgbCday').value }), ...($('#lgbTimeRow').hidden ? {} : { time: $('#lgbTime').value }) });
     $('#lgbErr').hidden = r.ok; $('#lgbErr').textContent = r.error || '';
     if (!r.ok) return;
-    const mg = B.mergeResults(st.bloods, [r.entry]); st.bloods = mg.log; X.S.longevity.bloods = st.bloods; X.persist(); X.onSaved?.(); renderBloods();
+    const mg = B.mergeResults(st.bloods, [{ ...r.entry, via: 'typed' }]); st.bloods = mg.log; X.S.longevity.bloods = st.bloods; X.persist(); X.onSaved?.(); renderBloods();
     if (mg.same) X.toast('That result is already saved for that day.');
     else X.toast(`${B.marker(r.entry.id).name} saved`);
     if (B.assess(r.entry, X.S.profile?.sex).level === 'urgent') X.toast('This result needs medical attention today. See the card.');

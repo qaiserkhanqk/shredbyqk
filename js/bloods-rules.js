@@ -19,6 +19,10 @@
 // liver, kidney and testosterone always; iron and haemoglobin when high). A side with no actions behaves the same.
 // men: the rule applies to men only (testosterone).
 
+// Review status of every rule below (18 Dec 2026, department finding L1): none has had clinical review yet. The plan
+// preview (js/bloodsplan.js preview) shows this on every suggestion. Change it only when a named clinician has signed
+// the rules off (docs/bloods-rules.md), never in code alone.
+export const RULES_REVIEW = Object.freeze({ status: 'not-reviewed', text: 'Not reviewed by a clinician yet: these are coaching suggestions, not medical advice.' });
 export const RETEST_WEEKS = 10;      // default retest, 8–12 weeks
 export const HOLD_DAYS = 7;          // urgent result: no intensity increase for this long
 // Reminders (QK 2026-12-10, replaces "3 at most" and the monthly prompt): blood tests are a core part of coaching.

@@ -79,6 +79,9 @@ Drop-off point: for someone without `onboarding_done` or `plan_accepted`, the la
   Hidden routes are reported together as "other routes"; hidden drop-off steps as one combined figure.
 - Filters (route, onboarded, start week, and combinations): refused when the subgroup is under the floor, or when what
   it leaves out is 1 to minCell−1 people (total minus subgroup would reveal it).
+  A combination (for example route + not onboarded) is also refused when it differs by 1 to minCell−1 people from
+  any coarser group that can be published on its own (the same filter with one condition dropped, such as the route's
+  total), since subtracting one report from the other would give that small group away (18 Dec 2026).
 - A shown cohort row's rate is withheld when the hidden cohorts finished for the same measure add up to 1 to minCell−1.
 - Health-sensitive routes (rehab, wellbeing, cycle) use the same floor and are flagged `sensitive`.
 

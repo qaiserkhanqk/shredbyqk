@@ -153,6 +153,21 @@ ok(SU.parseDose('1/2 tablet', 'mg') === null, 'parseDose: half a tablet is not a
   eq(JSON.stringify(S), sBefore, 'old saved item is not overwritten by assess');
   ok(r.products[0].rows[0].amount !== 0 && r.totals.every(x => x.amount > 0), 'old item with no amount is never counted as 0');
   ok(r.incomplete?.some(x => x.product === 'Old multi'), 'old item with no vitamin D amount: the check says it is incomplete');
+  // 18 Dec 2026 (brief §1A): an OLD Check-what-I-take item saved by the old reader, with its label line kept: the line
+  // "Vitamin D3 5,000 IU" was stored as 5 IU. On reopening the line is read again for the check (125 µg, over the
+  // 100 µg upper level), the saved record is left exactly as it was, and the result says which line was re-read.
+  const O = { suppCheck: { items: [{ id: 'y', product: 'Old D3', reason: 'general', perDay: 1, src: 'typed', confirmed: true, at: 1, label: 'Vitamin D3 5,000 IU', ingredients: [{ name: 'Vitamin D3', amount: 5, unit: 'IU', raw: 'Vitamin D3 5,000 IU' }] }] } };
+  const oBefore = JSON.stringify(O);
+  const ro = SC.assess(SC.list(O), { age: 30, sex: 'male', flags: [], confirmedNone: true });
+  const d = ro.totals.find(x => x.key === 'vitd');
+  eq(d?.amount, 125, 'old saved label "Vitamin D3 5,000 IU" (stored as 5 IU) is re-read on reopening: 125 µg');
+  ok(d?.over === true, 'the re-read amount is checked against the upper level (125 µg is over 100 µg)');
+  eq(JSON.stringify(O), oBefore, 'the old saved item is not overwritten by the re-read');
+  ok(ro.reread?.length === 1 && ro.reread[0].product === 'Old D3' && ro.reread[0].raw === 'Vitamin D3 5,000 IU' && /5 IU/.test(ro.reread[0].saved) && /5000 IU/.test(ro.reread[0].read), `the result names the re-read line (${JSON.stringify(ro.reread)})`);
+  // A saved amount that agrees with its own line, or a line with no readable unit, is left alone.
+  const A2 = { suppCheck: { items: [{ id: 'z', product: 'New D3', reason: 'general', perDay: 1, src: 'typed', confirmed: true, at: 2, ingredients: [{ name: 'Vitamin D3', amount: 1000, unit: 'IU', raw: 'Vitamin D3 1,000 IU' }, { name: 'Zinc', amount: 10, unit: 'mg', raw: 'zinc 10' }] }] } };
+  const ra = SC.assess(SC.list(A2), { age: 30, sex: 'male', flags: [], confirmedNone: true });
+  ok(!ra.reread?.length && ra.totals.find(x => x.key === 'vitd')?.amount === 25 && ra.totals.find(x => x.key === 'zinc')?.amount === 10, 'agreeing or unit-less lines keep the saved amount');
 }
 
 console.log(`supp-quantities: ${pass} passed, ${fail} failed`);

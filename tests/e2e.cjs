@@ -1,7 +1,7 @@
 // End-to-end test: runs the real app in Chromium (fake camera) and clicks through every flow.
 // Serves the files via request interception, so no web server is needed.
 // Run: node tests/e2e.cjs   (needs Playwright + Chromium; not run in CI)
-const { launch, openCycle: openCycleScreen } = require('./browser.cjs'); // E2E_BROWSER=chromium|firefox|webkit
+const { launch, openCycle: openCycleScreen, fixClock, until } = require('./browser.cjs'); // E2E_BROWSER=chromium|firefox|webkit
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream', '.webmanifest': 'application/manifest+json' };
@@ -19,6 +19,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // through their fake-media options above). Without it the app correctly shows "Camera blocked".
   const camPerm = b.browserType().name() === 'webkit' ? { permissions: ['camera', 'microphone'] } : {};
   const ctx = await b.newContext({ viewport: { width: 400, height: 860 }, acceptDownloads: true, serviceWorkers: 'block', ...camPerm });
+  const clockAt = +(await fixClock(ctx, undefined, { dateOnly: true })), realAt = Date.now(); // 18 Dec 2026 (brief §8): same moment every run; SHRED_TEST_DATE picks another weekday
+  const pageNow = () => clockAt + (Date.now() - realAt); // the page's time (its clock runs on from clockAt), for dates built here in Node
   const serve = r => {
     let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html';
     const f = path.join(ROOT, p);
@@ -372,7 +374,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
 
   // 8. Cycle tracking prototype (synthetic data): off by default, consent-gated, encrypted, deletable
   p.on('dialog', d => d.accept());
-  const dayStr = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  /* 18 Dec 2026: the page's day, not this machine's */ const dayStr = n => { const d = new Date(pageNow()); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const cy = async (sel, ms = 350) => { await tap(sel); await p.waitForTimeout(ms); };
   /* QK 13 Dec 2026: five tabs for everyone; Cycle opens from the Home card */
   check('cycle: no Cycle tab, and no Home cycle card by default (flag off)', !(await p.isVisible('.tabs [data-tab=cycle]')) && await p.evaluate(() => document.getElementById('homeCycle').hidden));

@@ -173,6 +173,7 @@ const SHELL = [
   'js/heart3d.js', 'js/heart3d-worker.js',
   'js/skin3d.js', 'js/skin3d-worker.js',
   'js/proto-flags.js',
+  'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/hud.js',
   'js/fightcamp.js',
   'js/fueltiming.js',

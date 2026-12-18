@@ -3,7 +3,7 @@
 // still has one filled action. Skin, Hair, Longevity and Progress keep their extra blocks under one fold. The coach
 // dashboard's jump row marks the section a chip goes to.
 // Run: NODE_PATH=<playwright> node tests/ux-fold-ui.cjs
-const { launch, finishSignUp } = require('./browser.cjs');
+const { launch, finishSignUp, fixClock, until, settled } = require('./browser.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -15,6 +15,7 @@ const HOME = ['scoreCard', 'readyCard', 'moodHome', 'chatCard', 'bpHome', 'guide
   const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
   const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
+  await fixClock(c); // 18 Dec 2026 (brief §8): same moment every run; SHRED_TEST_DATE picks another weekday
   await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
   const p = await c.newPage(); p.on('pageerror', e => errs.push('app: ' + e.message)); p.on('dialog', d => d.accept());
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p); await p.waitForTimeout(800);
@@ -30,7 +31,8 @@ const HOME = ['scoreCard', 'readyCard', 'moodHome', 'chatCard', 'bpHome', 'guide
   }, HOME);
   // A busy day: a check-in from QK, habits, a weigh-in, the backup offer… more than 2 cards on Home.
   await p.evaluate(() => { const S = window.__shred.S; S.sessions = [{ at: Date.now() - 864e5, ex: 'squat', kg: 60, reps: 5, good: 5 }]; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
-  await p.reload(); await p.waitForTimeout(1200);
+  // 18 Dec 2026 (brief §8): Home's cards arrive one by one and are then re-arranged, so wait until Home stops changing.
+  await p.reload(); await until(p, () => !!window.__shred && !!document.getElementById('homeMore')); await settled(p, '#today');
   let h = await home();
   check('Home has one "More for today" fold, closed, above the quick tools', h.fold && !h.open && h.beforeQuick, JSON.stringify(h));
   check('at most 2 cards outside the fold (brain card and workout line apart)', h.out.length <= 2, h.out.join(', '));
@@ -56,8 +58,9 @@ const HOME = ['scoreCard', 'readyCard', 'moodHome', 'chatCard', 'bpHome', 'guide
 
   // Rest day: Home's Start button becomes the existing "Calm now", filled, so the screen still has one primary action.
   await p.evaluate(() => { const S = window.__shred.S; S.plan = { ...(S.plan || {}), days: [(new Date().getDay() + 3) % 7] }; S.readiness = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
-  await p.reload(); await p.waitForTimeout(1200);
+  await p.reload(); await until(p, () => !!window.__shred && !!document.getElementById('nextCard')?.dataset.kind); await settled(p, '#today');
   const hs = await p.evaluate(() => { const b = document.getElementById('hwStart'); return { shown: !b.hidden, text: b.textContent, kind: document.getElementById('nextCard')?.dataset.kind }; });
+  console.log(`  (rest-day branch: next card kind ${hs.kind})`);
   if (hs.kind === 'restTrain' || hs.kind === 'calm') {
     check('rest day: Home shows one filled action, "Calm now"', hs.shown && /calm now/i.test(hs.text), JSON.stringify(hs));
     await p.click('#hwStart'); await p.waitForTimeout(600);

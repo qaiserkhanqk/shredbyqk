@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { buildManifest, coverage, SEED } from './manifest.mjs';
 import { jsDigest, loadApp } from './app.mjs';
 import { SCHEMA_VERSION, EVALUATOR_VERSION } from './evaluator.mjs';
+import { buildIdFrom } from '../../js/build.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 let argv = process.argv.slice(2);
@@ -76,6 +77,7 @@ export async function runOne(o) {
   const file = s => path.join(dir, `shard-${String(s).padStart(4, '0')}.ndjson.gz`);
   const progFile = path.join(dir, 'progress.json');
   const prog = fs.existsSync(progFile) ? JSON.parse(fs.readFileSync(progFile, 'utf8')) : { shards: {}, runs: [] };
+  prog.build = (() => { try { return buildIdFrom(fs.readFileSync(path.join(root, 'sw.js'), 'utf8')); } catch { return null; } })(); // R2, 18 Dec 2026: one build ID
   const todo = shards.filter(s => !fs.existsSync(file(s.shard)));
   const stopAfter = o.stopAfter != null ? +o.stopAfter : Infinity;
   if (!o.quiet) console.log(`${path.basename(dir)}: ${pick.length} people, ${shards.length} shards (${shards.length - todo.length} done), ${Math.min(workers, todo.length)} workers, ${freeGB().toFixed(1)} GB free`);

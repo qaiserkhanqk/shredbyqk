@@ -14,6 +14,10 @@ import * as ACQ from './acquisition.js';
 import { careDue, todayEntry } from './mood.js';
 import { isCrisis, isDistress } from './muhammad-safety.js';
 import { urgentToday } from './urgent-note.js';
+import { launchFlag } from './launch-flags.js';
+// 18 Dec 2026 (R2): the entryLinks launch switch (docs/launch/flags.md). Off: links open the app normally, no
+// invitation, no acquisition events. The two starts on the first screen stay. Default on = behaviour before the switch.
+const linksOn = () => launchFlag('entryLinks');
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38,7 +42,7 @@ export function init(c) {
   if (entry.present) {
     // The address bar is cleaned straight away, so a reload, a bookmark or a screenshot never carries the code again.
     try { history.replaceState(history.state, '', location.pathname + (isPreview ? '' : location.hash)); } catch {}
-    showPreview(entry, { preview: isPreview });
+    if (linksOn()) showPreview(entry, { preview: isPreview }); // switched off: the app just opens, nothing recorded
   }
   // First success after arriving: checked from what the phone already holds, on taps and when the app returns.
   const later = () => { clearTimeout(scanT); scanT = setTimeout(scan, 800); };
@@ -48,6 +52,7 @@ export function init(c) {
 }
 
 function scan() {
+  if (!linksOn()) return;
   try {
     const S = ctx.S(); if (!S.acq?.arrived) return;
     const k = ACQ.firstSuccessIn(S, S.acq.arrived);
@@ -69,7 +74,7 @@ function scan() {
 /* ---------- The two starts ---------- */
 function wireStarts() {
   const S = () => ctx.S();
-  const note = r => { try { ACQ.begin(S()); ACQ.record(S(), 'route', { value: r, role: role() }); ctx.persist(); } catch {} };
+  const note = r => { if (!linksOn()) return; try { ACQ.begin(S()); ACQ.record(S(), 'route', { value: r, role: role() }); ctx.persist(); } catch {} };
   $('#obExplore')?.addEventListener('click', () => note('try'));
   $('#obMake')?.addEventListener('click', () => note('plan'));
   const meal = $('#qkStartMeal');
@@ -177,7 +182,7 @@ const adverseToday = (S, now = Date.now()) => (S.jointFlags || []).some(x => new
 
 /** Called by the app after the workout-done screen opens. f = { demo, adverse } */
 export function offerAfterDone(f = {}) {
-  if (!ctx) return false;
+  if (!ctx || !linksOn()) return false;
   const S = ctx.S(), now = Date.now();
   const ok = EL.shareAllowed({ success: true, demo: !!f.demo, hold: !!ctx.hold?.(), distress: distressNow(S, now), adverse: !!f.adverse || adverseToday(S, now), lastOffered: S.acqShareAt || 0, now });
   const host = $('#doneBody'); if (!ok || !host) return false;

@@ -1,0 +1,44 @@
+// Launch switches (department finding R2, 18 Dec 2026). Each one turns one launch feature off on its own without a
+// code change elsewhere. Every default is the behaviour the app had before the switch existed, so shipping this file
+// changes nothing. How to roll each one back: docs/launch/flags.md.
+//
+//   usageEvents   counting for measurement (js/usage.js): Home visits, card opens, wins seen, lifecycle milestones,
+//                 quick starts. Off: nothing new is counted (and so nothing can ever be uploaded). The member's own
+//                 records, plans and wins are untouched; only the counting stops.
+//   entryLinks    campaign links, the invitation after a workout and the acquisition events (js/entry-ui.js,
+//                 js/acquisition.js). Off: a link opens the app normally (its code is still wiped from the address
+//                 bar), no invitation is offered and no acquisition event is recorded. The two starts stay.
+//   scoringV2     hook for the new leaderboard scoring rule (SCORING.v2From in js/leaderboard.js, added separately).
+//                 Off: the scoring code should use the previous rule for every week. This file only defines the
+//                 switch; js/leaderboard.js must read launchFlag('scoringV2') before applying v2From.
+//   render3d      3D anatomy rendering. Not a new switch: it is MOVEMENT_FLAGS.anatomyViewer in js/move-contract.js,
+//                 read here under a launch name so there is one list.
+import { MOVEMENT_FLAGS, moveFlag } from './move-contract.js';
+
+export const LAUNCH_FLAGS = Object.freeze({
+  usageEvents: true,
+  entryLinks: true,
+  scoringV2: true,
+});
+export const LAUNCH_NAMES = Object.freeze([...Object.keys(LAUNCH_FLAGS), 'render3d']);
+
+/** Per-device override (owner testing only, never synced). The shipped defaults above are what everyone gets. */
+export const LAUNCH_KEY = 'shred_launch_flags_v1';
+const saved = storage => { try { return JSON.parse(storage?.getItem(LAUNCH_KEY) || '{}') || {}; } catch { return {}; } };
+
+export function launchFlag(name, storage = globalThis.localStorage) {
+  if (name === 'render3d') return moveFlag('anatomyViewer', storage);
+  if (!(name in LAUNCH_FLAGS)) return false;
+  const v = saved(storage)[name];
+  return typeof v === 'boolean' ? v : LAUNCH_FLAGS[name];
+}
+export function setLaunchFlag(name, on, storage = globalThis.localStorage) {
+  if (!LAUNCH_NAMES.includes(name)) throw new Error('unknown switch');
+  if (name === 'render3d') throw new Error('render3d is MOVEMENT_FLAGS.anatomyViewer: use setMoveFlag');
+  const f = saved(storage); f[name] = !!on;
+  try { storage.setItem(LAUNCH_KEY, JSON.stringify(f)); } catch {}
+  return f;
+}
+/** All switches with their current value, for diagnostics. */
+export const launchState = (storage = globalThis.localStorage) => Object.fromEntries(LAUNCH_NAMES.map(n => [n, launchFlag(n, storage)]));
+export const RENDER3D_DEFAULT = MOVEMENT_FLAGS.anatomyViewer;
