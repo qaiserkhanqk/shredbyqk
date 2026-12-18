@@ -13,5 +13,10 @@ const cases = [
 ];
 for (const [a, b] of cases) ok(`"${a}" → "${b}"`, noKcal(a) === b, noKcal(a));
 ok('off by default', !on({}) && !on({ prefs: {} }) && on({ prefs: { noCalories: true } }));
+// 18 Dec 2026 (overnight UX audit): the sign-up "Hide calories" (profile.noCalories) turns the mode on too; once the
+// Nutrition switch has been used (prefs.noCalories true or false), that latest choice wins.
+ok('sign-up "Hide calories" turns it on', on({ profile: { noCalories: true } }));
+ok('the Nutrition switch, unticked later, wins over the sign-up choice', !on({ profile: { noCalories: true }, prefs: { noCalories: false } }));
+ok('the Nutrition switch on, sign-up off: on', on({ profile: { noCalories: false }, prefs: { noCalories: true } }));
 console.log(fail ? `nocal: ${fail} of ${pass + fail} FAILED` : `nocal: all ${pass} pass`);
 process.exit(fail ? 1 : 0);
