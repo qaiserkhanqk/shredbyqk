@@ -51,9 +51,9 @@ const ROLE = { new: 'client-new', active: 'client-active' };
 // Owning area per route (the four teams in tonight's audit).
 const FOOD = new Set(['food']);
 const JOURNEYS = new Set(['today', 'train', 'workout', 'progress', 'report', 'board', 'talk', 'welcome', 'hybrid', 'coach']);
-const NAV_CODES = new Set(['BACK_LABEL', 'WRONG_DEST', 'ROUNDTRIP', 'SCROLL_NOT_RESTORED', 'NO_ARIA_CURRENT', 'NO_CHANGE', 'UNREACHABLE_SCREEN', 'SEL_STATE']);
+const NAV_CODES = new Set(['BACK_LABEL', 'WRONG_DEST', 'ROUNDTRIP', 'DEAD_BACK', 'BACK_TO_TAB', 'BACK_TWO_TAPS', 'SCROLL_NOT_RESTORED', 'NO_ARIA_CURRENT', 'NO_CHANGE', 'UNREACHABLE_SCREEN', 'SEL_STATE']);
 const ownerOf = (route, code) => NAV_CODES.has(code) || route === 'chrome' ? 'nav' : FOOD.has(route) ? 'food' : JOURNEYS.has(route) || route.startsWith('coach') ? 'journeys' : 'specialist';
-const SEV = { WRONG_DEST: 'P1', ROUNDTRIP: 'P1', BACK_LABEL: 'P1', NO_ARIA_CURRENT: 'P1', OBSCURED: 'P2', OFFSCREEN_X: 'P2', NO_NAME: 'P2', NO_CHANGE: 'P2', SCROLL_NOT_RESTORED: 'P2', FOCUS_HIDDEN: 'P2', NO_FOCUS_STYLE: 'P2', TARGET_24: 'P2', LABEL_CLIPPED: 'P3', PARTLY_COVERED: 'P3', UNREACHABLE_SCREEN: 'P3', PAGE_ERROR: 'P2', CONSOLE_ERROR: 'P3', H_SCROLL: 'P2', REMOTE_WRITE: 'P0' };
+const SEV = { WRONG_DEST: 'P1', ROUNDTRIP: 'P1', DEAD_BACK: 'P1', BACK_TO_TAB: 'P3', BACK_TWO_TAPS: 'P2', BACK_LABEL: 'P1', NO_ARIA_CURRENT: 'P1', OBSCURED: 'P2', OFFSCREEN_X: 'P2', NO_NAME: 'P2', NO_CHANGE: 'P2', SCROLL_NOT_RESTORED: 'P2', FOCUS_HIDDEN: 'P2', NO_FOCUS_STYLE: 'P2', TARGET_24: 'P2', LABEL_CLIPPED: 'P3', PARTLY_COVERED: 'P3', UNREACHABLE_SCREEN: 'P3', PAGE_ERROR: 'P2', CONSOLE_ERROR: 'P3', H_SCROLL: 'P2', REMOTE_WRITE: 'P0' };
 const fid = (...parts) => 'UXA-' + crypto.createHash('sha1').update(parts.join('|')).digest('hex').slice(0, 6).toUpperCase();
 
 function serveFactory(remote) {
@@ -65,7 +65,7 @@ function serveFactory(remote) {
     }
     let p = decodeURIComponent(u.pathname); if (p === '/') p = '/index.html';
     const f = path.join(ROOT, p);
-    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { (remote.missing ||= []).push({ path: p, at: remote.ctx?.() || 'fixture' }); return r.fulfill({ status: 404, body: '' }); }
     r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } });
   };
 }
@@ -81,7 +81,7 @@ const INSTRUMENT = () => {
   const si = window.setInterval, ci = window.clearInterval;
   window.setInterval = function (fn, ms, ...a) { const id = si.call(window, fn, ms, ...a); R.intervals.set(id, { ms, screen: document.querySelector('.screen.on')?.id || null }); return id; };
   window.clearInterval = function (id) { R.intervals.delete(id); return ci.call(window, id); };
-  const raf = window.requestAnimationFrame; window.requestAnimationFrame = function (cb) { R.raf++; return raf.call(window, cb); };
+  R.rafBy = new Map(); const raf = window.requestAnimationFrame; window.requestAnimationFrame = function (cb) { R.raf++; const k = (cb && (cb.name || String(cb).replace(/\s+/g, ' ').slice(0, 70))) || '?'; R.rafBy.set(k, (R.rafBy.get(k) || 0) + 1); return raf.call(window, cb); };
   for (const n of ['AudioContext', 'webkitAudioContext']) { const A = window[n]; if (!A) continue; window[n] = class extends A { constructor(...a) { super(...a); R.audio.push({ ctx: this, screen: document.querySelector('.screen.on')?.id || null }); } }; }
   const gc = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (t, ...a) { const c = gc.call(this, t, ...a); if (c && /webgl/.test(t) && !R.gl.some(g => g.ctx === c)) R.gl.push({ ctx: c, canvas: this, screen: document.querySelector('.screen.on')?.id || null }); return c; };
@@ -126,13 +126,15 @@ const COLLECT = async ({ scope, route, frames }) => {
   const group = el => { const a = anchor(el); return `${a ? '#' + a.id : ''}>${el.tagName.toLowerCase()}.${(typeof el.className === 'string' ? el.className : '').trim().split(/\s+/).sort().join('.')}[${Object.keys(dataAttrs(el)).sort().join(',')}]`; };
   const owner = el => { const s = el.closest('section.screen'); if (s) return s.id; for (const id of ['welcome', 'setup', 'live', 'summary']) if (el.closest('#' + id)) return id; if (el.closest('.sheet-wrap, .sheet, dialog')) return 'sheet:' + (el.closest('[id]')?.id || ''); if (el.closest('.tabs, header, .topbar, #chatFab, .chat-fab')) return 'chrome'; const cs = el.closest('main section[id], section[id]'); return cs ? cs.id : 'page'; };
   const els = [...root.querySelectorAll(SEL)].filter(el => !(el.tagName === 'LABEL'));
-  const out = []; let i = 0;
+  const out = []; let i = 0, rerendered = 0;
   const lab = el => (el.labels && el.labels[0] && el.labels[0].contains(el)) ? el.labels[0] : null;
   for (const el of els) {
     if (!vis(el)) continue;
     const id = 'u' + (++i); el.setAttribute('data-uxa', id);
     el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
     for (let f = 0; f < frames; f++) await raf();
+    // a screen that redraws itself while it is measured (food and training calendars) leaves detached nodes: not a control
+    if (!el.isConnected || !el.getClientRects().length) { el.removeAttribute('data-uxa'); rerendered++; continue; }
     const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight;
     // an inline link that wraps has several boxes; its bounding box centre can fall between them, so test the largest box
     const rs = [...el.getClientRects()], big = rs.length > 1 ? rs.reduce((a, b) => a.width * a.height >= b.width * b.height ? a : b) : r;
@@ -156,7 +158,7 @@ const COLLECT = async ({ scope, route, frames }) => {
   for (const c of out) if (c.small24) { const cx = c.rect[0] + c.rect[2] / 2, cy = c.rect[1] + c.rect[3] / 2; c.spaced = !out.some(o => o !== c && (() => { const nx = Math.max(o.rect[0], Math.min(cx, o.rect[0] + o.rect[2])), ny = Math.max(o.rect[1], Math.min(cy, o.rect[1] + o.rect[3])); return Math.hypot(nx - cx, ny - cy) < 12; })()); }
   scrollTo(0, 0);
   const se = document.scrollingElement;
-  return { controls: out, screen: { route, hScroll: se.scrollWidth > innerWidth + 1, height: se.scrollHeight, canvases: [...root.querySelectorAll('canvas')].filter(vis).length, rootFont: getComputedStyle(document.documentElement).fontSize,
+  return { controls: out, screen: { route, rerendered, hScroll: se.scrollWidth > innerWidth + 1, height: se.scrollHeight, canvases: [...root.querySelectorAll('canvas')].filter(vis).length, rootFont: getComputedStyle(document.documentElement).fontSize,
     tabsOn: [...document.querySelectorAll('.tabs button.on')].map(b => b.dataset.tab), ariaCurrentPage: [...document.querySelectorAll('[aria-current="page"]')].map(desc) } };
 };
 
@@ -286,12 +288,15 @@ async function main() {
                 }
                 // round trip: the destination's Back should return to where the tap was made, with the scroll kept
                 if (exp.kind !== 'back' && exp.kind !== 'tab' && land.on !== id && land.back) {
-                  const bpos = await p.evaluate(() => { const b = document.querySelector('.screen.on > .back'); const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { x: r.left + r.width / 2, y: r.top + r.height / 2, ok: !!h && b.contains(h) }; });
+                  // let any scroll the tap started (data-scrollto is smooth) come to rest first: the Back button moves with it
+                  const rest = () => p.waitForFunction(() => new Promise(r => { const y = scrollY; setTimeout(() => r(scrollY === y), 150); }), null, { timeout: 3000, polling: 50 }).catch(() => {});
+                  const where = () => p.evaluate(() => { const b = document.querySelector('.screen.on > .back'); if (!b || b.hidden) return { ok: false }; const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { x: r.left + r.width / 2, y: r.top + r.height / 2, ok: !!h && b.contains(h) }; });
+                  await rest(); let bpos = await where();
                   if (bpos.ok) {
-                    if (cfg.phone) await p.touchscreen.tap(bpos.x, bpos.y); else await p.mouse.click(bpos.x, bpos.y);
-                    await p.waitForTimeout(500);
-                    const back = await p.evaluate(() => ({ on: document.querySelector('.screen.on')?.id, y: scrollY }));
-                    rec.roundTrip = { backLabel: land.back.label, returnedTo: back.on, ok: back.on === id, scrollBefore: Math.round(y0), scrollAfter: Math.round(back.y), scrollOk: Math.abs(back.y - y0) <= 8 || y0 < 8 };
+                    const tapBack = async () => { if (cfg.phone) await p.touchscreen.tap(bpos.x, bpos.y); else await p.mouse.click(bpos.x, bpos.y); await p.waitForTimeout(600); return p.evaluate(() => ({ on: document.querySelector('.screen.on')?.id, y: scrollY })); };
+                    let back = await tapBack(), taps = 1;
+                    if (back.on === land.on) { await rest(); bpos = await where(); if (bpos.ok) { back = await tapBack(); taps = 2; } } // one retry tells a dead button from a missed tap
+                    rec.roundTrip = { backLabel: land.back.label, returnedTo: back.on, taps, ok: back.on === id, scrollBefore: Math.round(y0), scrollAfter: Math.round(back.y), scrollOk: Math.abs(back.y - y0) <= 8 || y0 < 8 };
                   } else rec.roundTrip = { blocked: 'Back covered' };
                 }
               } catch (e) { rec.result = 'blocked'; rec.why = e.message.split('\n')[0].slice(0, 160); }
@@ -415,10 +420,11 @@ async function perfPhase({ browser, newCtx, fixtures, chromium, SCREENS, graph }
     log('perf: tab switch and keyboard');
     // leftovers: every screen visited from Home twice; growth on the second pass is the leak signal
     const snap = () => p.evaluate(() => { const R = window.__uxa; return { listeners: Object.fromEntries(R.listeners), intervals: R.intervals.size, intervalScreens: [...R.intervals.values()].map(v => v.screen), audio: R.audio.map(a => ({ screen: a.screen, state: a.ctx.state })), gl: R.gl.map(g => ({ screen: g.screen, attached: g.canvas.isConnected, lost: g.ctx.isContextLost() })), tracks: R.streams.flatMap(s => s.s.getTracks().map(t => t.readyState)) }; });
-    const rafRate = () => p.evaluate(() => new Promise(r => { const a = window.__uxa.raf; setTimeout(() => r(window.__uxa.raf - a), 1000); }));
+    const rafRate = () => p.evaluate(() => new Promise(r => { const a = window.__uxa.raf; window.__uxa.rafBy.clear(); setTimeout(() => r(window.__uxa.raf - a), 1000); }));
+    const rafSources = () => p.evaluate(() => [...window.__uxa.rafBy].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${n}/s ${k}`));
     const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
     await p.evaluate(() => __shred.tab('today')); await p.waitForTimeout(600);
-    const before = await snap(); const idleRafBefore = await rafRate();
+    const before = await snap(); const idleRafBefore = await rafRate(); const idleRafBy = await rafSources();
     const perScreen = {};
     for (let pass = 1; pass <= 2; pass++) for (const id of SCREENS) {
       const a = await snap();
@@ -429,7 +435,7 @@ async function perfPhase({ browser, newCtx, fixtures, chromium, SCREENS, graph }
         listenerTypes: Object.entries(b.listeners).filter(([k, v]) => v !== (a.listeners[k] || 0)).map(([k, v]) => `${k} ${v - (a.listeners[k] || 0) > 0 ? '+' : ''}${v - (a.listeners[k] || 0)}`) };
     }
     const after = await snap(); const idleRafAfter = await rafRate();
-    P.leftovers = { before: { listeners: sum(before.listeners), intervals: before.intervals, idleRafPerSec: idleRafBefore }, after: { listeners: sum(after.listeners), intervals: after.intervals, idleRafPerSec: idleRafAfter, intervalScreens: after.intervalScreens, audio: after.audio, gl: after.gl, liveTracks: after.tracks.filter(t => t === 'live').length },
+    P.leftovers = { before: { listeners: sum(before.listeners), intervals: before.intervals, idleRafPerSec: idleRafBefore, idleRafSources: idleRafBy }, after: { listeners: sum(after.listeners), intervals: after.intervals, idleRafPerSec: idleRafAfter, intervalScreens: after.intervalScreens, audio: after.audio, gl: after.gl, liveTracks: after.tracks.filter(t => t === 'live').length },
       growthOnSecondVisit: Object.fromEntries(Object.entries(perScreen).filter(([, v]) => v.listeners > 0 || v.intervals > 0 || v.gl > 0 || v.audio > 0)),
       definition: 'Each screen opened from Home and closed back to Home twice. Second-pass growth = window/document listeners, intervals, WebGL or audio contexts added by one more visit and not removed. Idle rAF = animation-frame callbacks per second on Home with nothing moving (0 when no loop runs).' };
     log('perf: leftovers');
@@ -447,11 +453,11 @@ async function perfPhase({ browser, newCtx, fixtures, chromium, SCREENS, graph }
         if (p.isClosed() || crashed) { notes.push(`run ${i + 1}: page reopened after a renderer crash`); crashed = 0; await reopen(); }
         await p.evaluate(() => { document.querySelector('#summary').hidden = true; __shred.tab('train'); __shred.openSetup('squat'); }); await p.waitForTimeout(1500);
         await p.evaluate(() => document.querySelector('#startCam').scrollIntoView({ block: 'center' })); await p.waitForTimeout(200);
-        const t0 = Date.now(); await p.click('#startCam', { timeout: 10000 });
+        const t0 = Date.now(); await p.evaluate(() => document.querySelector('#startCam').click());
         const live = await p.waitForFunction(() => window.__uxa.streams.some(s => s.s.getTracks().some(t => t.readyState === 'live')) && !document.querySelector('#live').hidden, null, { timeout: 15000 }).then(() => Date.now() - t0).catch(() => null);
         if (live == null) { notes.push(`run ${i + 1}: camera did not start within 15 s`); await p.evaluate(() => { document.querySelector('#endLive')?.click(); }).catch(() => {}); continue; }
         start.push(live); await p.waitForTimeout(1500);
-        const t1 = Date.now(); await p.click('#endLive', { timeout: 10000 });
+        const t1 = Date.now(); const ended = await Promise.race([p.evaluate(() => { document.querySelector('#endLive').click(); return true; }), new Promise(r => setTimeout(() => r(false), 15000))]); if (!ended) notes.push(`run ${i + 1}: page did not respond to End within 15 s (main thread busy)`);
         const td = await p.waitForFunction(() => window.__uxa.streams.every(s => s.s.getTracks().every(t => t.readyState === 'ended')), null, { timeout: 8000 }).then(() => Date.now() - t1).catch(() => null);
         teardown.push(td); if (td == null) notes.push(`run ${i + 1}: a camera track was still live 8 s after End`);
         await p.evaluate(() => { document.querySelector('#summary').hidden = true; document.querySelector('#doneBtn')?.click?.(); }).catch(() => {}); await p.waitForTimeout(400);
@@ -461,7 +467,7 @@ async function perfPhase({ browser, newCtx, fixtures, chromium, SCREENS, graph }
     let leave = null;
     try {
       if (p.isClosed() || crashed) { crashed = 0; await reopen(); }
-      await p.evaluate(() => { document.querySelector('#summary').hidden = true; __shred.tab('train'); __shred.openSetup('squat'); }); await p.waitForTimeout(1500); await p.click('#startCam', { timeout: 10000 });
+      await p.evaluate(() => { document.querySelector('#summary').hidden = true; __shred.tab('train'); __shred.openSetup('squat'); }); await p.waitForTimeout(1500); await p.evaluate(() => document.querySelector('#startCam').click());
       await p.waitForFunction(() => window.__uxa.streams.some(s => s.s.getTracks().some(t => t.readyState === 'live')), null, { timeout: 15000 }); await p.waitForTimeout(1000);
       await p.evaluate(() => __shred.tab('today')); await p.waitForTimeout(2000);
       leave = await p.evaluate(() => ({ liveTracks: window.__uxa.streams.flatMap(s => s.s.getTracks()).filter(t => t.readyState === 'live').length, liveOverlayShown: !document.querySelector('#live').hidden, screen: document.querySelector('.screen.on')?.id }));
@@ -469,7 +475,7 @@ async function perfPhase({ browser, newCtx, fixtures, chromium, SCREENS, graph }
     } catch (e) { leave = { error: e.message.split('\n')[0] }; }
     const gl = await p.evaluate(() => window.__uxa.gl.map(g => ({ screen: g.screen, attached: g.canvas.isConnected, lost: g.ctx.isContextLost() }))).catch(() => 'page closed');
     P.camera = { start: stats(start), teardown: stats(teardown), runs: start.length, notes, leaveWithoutEnd: leave, webglAfter: gl, pageErrors: errs.slice(0, 5), rendererCrashes: notes.filter(n => /crash/.test(n)).length + crashed,
-      definition: 'Training > squat setup > Start camera (Chromium fake camera, permission granted). start = tap to a live track with the live view shown; teardown = End to every track ended. leaveWithoutEnd: route change to Home while the camera runs (programmatic: the tabs are hidden during live view).' };
+      definition: 'Training > squat setup > Start camera (Chromium fake camera, permission granted; Start and End pressed with a DOM click, this is a timing run, not a tap test). start = press to a live track with the live view shown; teardown = End to every track ended. leaveWithoutEnd: route change to Home while the camera runs (programmatic: the tabs are hidden during live view).' };
     log('perf: camera');
     await c.close();
   } else P.camera = { skipped: `fake camera is Chromium only (browser: ${BROWSER})` };
@@ -522,7 +528,13 @@ function writeLedger({ results, graph, staticControls, staticSections, configs, 
     if (t.result === 'no-change') add('NO_CHANGE', `tap left the screen unchanged (expected '${t.expected}')`);
     if (t.result === 'target-hidden') add('WRONG_DEST', `anchor target ${t.expected} is hidden in this state`);
     if (t.backLabelOk === false) add('BACK_LABEL', `Back says "${t.backLabel}" but goes to '${t.expected}'`);
-    if (t.roundTrip && t.roundTrip.ok === false) add('ROUNDTRIP', `'${t.origin}' → '${t.actual}' → Back ("${t.roundTrip.backLabel}") returned to '${t.roundTrip.returnedTo}', not '${t.origin}'`, `, then tap the Back button on '${t.actual}'`);
+    if (t.roundTrip && t.roundTrip.taps === 2 && t.roundTrip.returnedTo !== t.actual) add('BACK_TWO_TAPS', `the first tap on Back ("${t.roundTrip.backLabel}") on '${t.actual}' did nothing; the second worked`, `, then tap the Back button on '${t.actual}' once`);
+    if (t.roundTrip && t.roundTrip.ok === false) {
+      const rt = t.roundTrip, how2 = `, then tap the Back button on '${t.actual}'`;
+      if (rt.returnedTo === t.actual) add('DEAD_BACK', `the Back button on '${t.actual}' ("${rt.backLabel}") does nothing on two taps`, how2);
+      else if (graph.hubs[t.origin] === graph.hubs[t.actual] && rt.returnedTo === graph.hubs[t.actual]) add('BACK_TO_TAB', `'${t.origin}' → '${t.actual}' → Back ("${rt.backLabel}") goes to the tab '${rt.returnedTo}', not back to '${t.origin}' (both screens are in one tab; setBacks in js/app.js only returns to the origin across tabs)`, how2);
+      else add('ROUNDTRIP', `'${t.origin}' → '${t.actual}' → Back ("${rt.backLabel}") returned to '${rt.returnedTo}', not '${t.origin}'`, how2);
+    }
     if (t.roundTrip && t.roundTrip.ok && t.roundTrip.scrollOk === false) add('SCROLL_NOT_RESTORED', `back on '${t.origin}' at scroll ${t.roundTrip.scrollAfter}, was ${t.roundTrip.scrollBefore}`, `, then Back on '${t.actual}'`);
     if (app === 'client' && t.result === 'pass' && t.tabsOn && (!t.ariaCurrent || t.ariaCurrent.length !== 1)) fail('NO_ARIA_CURRENT', { app, route: 'chrome', selector: '.tabs button.on', name: 'active tab', config: t.config, detail: `after landing on '${t.actual}' the lit tab is ${JSON.stringify(t.tabsOn)} and tabs with aria-current="page": ${JSON.stringify(t.ariaCurrent)}`, repro: reproBase(o, how + '; inspect .tabs buttons for aria-current="page"') });
   }
@@ -590,6 +602,7 @@ function writeLedger({ results, graph, staticControls, staticSections, configs, 
     dynamicNotInStarter: dynamicRows.map(u => ({ route: u.route, selector: u.selector, name: u.name, tag: u.tag, group: u.group })),
     taps: taps.map(t => ({ config: t.config, role: t.role, origin: t.origin, selector: t.selector, name: t.name, kind: t.kind, expected: t.expected, actual: t.actual, result: t.result, why: t.why, groupPos: t.groupPos, groupSize: t.groupSize, backLabel: t.backLabel, backLabelOk: t.backLabelOk, roundTrip: t.roundTrip })),
     errors: [...errGroups.values()].map(g => ({ kind: g.kind, route: g.route, text: g.text, configs: [...g.configs] })),
+    missingFiles: [...new Set((results.remote.missing || []).map(m => `${m.path} (${m.at})`))],
     remote: results.remote.reduce((o, r) => { const k = `${r.method} ${r.host}`; o[k] = (o[k] || 0) + 1; return o; }, {}) };
   fs.writeFileSync(path.join(OUT, 'coverage-ledger.json'), JSON.stringify(ledger, null, 1));
   const csvCell = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -609,9 +622,10 @@ function writeLedger({ results, graph, staticControls, staticSections, configs, 
     'Per-role rows count runtime controls seen in that role (a control seen in two roles is in both rows); the **all roles** row is the reconciled total.', '',
     '### Reconciliation', '', ...tbl(['app', 'static rows', 'static seen at runtime', 'blocked', 'excluded', 'runtime controls', 'matched to markup', 'dynamic (drawn by JS)', 'check', 'ok'], Object.entries(recon).map(([a, r]) => [a, r.staticRows, r.staticExercised, r.staticBlocked, r.staticExcluded, r.runtimeUnique, r.runtimeMatchedToStatic, r.runtimeDynamic, r.check, r.ok ? 'yes' : '**no**'])), '',
     `Discovered (all roles) = static rows + dynamic runtime controls. Some static rows map to several runtime controls (a list row in the markup drawn once per item, the orb template cloned per slot) and some runtime controls share one static row, so "static seen" and "matched to markup" differ.`, '',
+    '### Root causes behind repeated findings', '', ...tbl(['code', 'covered by', 'controls', 'screens'], [...fl.filter(f => ['FOCUS_HIDDEN', 'OBSCURED', 'PARTLY_COVERED'].includes(f.code)).reduce((m, f) => { const by = (f.detail.match(/(?:covered by|hits?) (\S+)/) || [])[1] || '?'; const k = f.code + '|' + by; const v = m.get(k) || m.set(k, { n: 0, r: new Set() }).get(k); v.n++; v.r.add(f.route); return m; }, new Map())].sort((a, b) => b[1].n - a[1].n).map(([k, v]) => [k.split('|')[0], `\`${k.split('|')[1]}\``, v.n, v.r.size])), '',
     '### Navigation taps', '', ...tbl(['result', 'count'], Object.entries(tapSum).map(([k, v]) => [k, v])), '', `Keyboard focus stops recorded: ${results.keyboard.length} (375×667 and 1280×800).`, '',
     '### Findings', '', ...tbl(['severity', 'count'], Object.entries(ledger.totals.failuresBySeverity).sort()), '', ...tbl(['owner', 'count'], Object.entries(ledger.totals.failuresByOwner)), '', ...tbl(['code', 'count', 'meaning'], Object.entries(ledger.totals.failuresByCode).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, v, {
-      WRONG_DEST: 'a navigation tap landed somewhere other than the route graph says', ROUNDTRIP: 'Back after a navigation tap did not return to the screen the tap was made on', BACK_LABEL: 'the Back label names a different place than Back goes to', NO_ARIA_CURRENT: 'no single tab carries aria-current="page" after navigating',
+      WRONG_DEST: 'a navigation tap landed somewhere other than the route graph says', DEAD_BACK: 'a visible Back button that does nothing (two taps tried)', BACK_TWO_TAPS: 'Back needed a second tap', BACK_TO_TAB: 'Back goes to the tab root rather than the screen you came from (one-tab rule; a [J] question, not a defect)', ROUNDTRIP: 'Back after a navigation tap did not return to the screen the tap was made on', BACK_LABEL: 'the Back label names a different place than Back goes to', NO_ARIA_CURRENT: 'no single tab carries aria-current="page" after navigating',
       OBSCURED: 'something else is on top of the control centre when it is scrolled to the middle', PARTLY_COVERED: 'two or more inset corners are under another element', OFFSCREEN_X: 'the control runs past the side of the screen', NO_NAME: 'no accessible name', LABEL_CLIPPED: 'label text wider than its box',
       TARGET_24: 'under 24×24 px with another target within 12 px (WCAG 2.5.8 fails)', NO_FOCUS_STYLE: 'Tab focus shows no visible change', FOCUS_HIDDEN: 'Tab focus lands under a bar or sheet', NO_CHANGE: 'a navigation tap did nothing visible', SCROLL_NOT_RESTORED: 'Back returned to the right screen but not the same scroll position',
       UNREACHABLE_SCREEN: 'a screen section the router never shows', PAGE_ERROR: 'uncaught page error', CONSOLE_ERROR: 'console error', H_SCROLL: 'the page scrolls sideways', REMOTE_WRITE: 'a write request left the app' }[k] || ''])), '',
@@ -625,6 +639,7 @@ function writeLedger({ results, graph, staticControls, staticSections, configs, 
     '## Markup controls never visible in the tested states', '', `${ledger.blockedStatic.length} rows (full list in coverage-ledger.json → blockedStatic). By area:`, '',
     ...tbl(['app', 'area', 'blocked', 'excluded'], [...ledger.blockedStatic.reduce((m, b) => { const k = `${b.app}|${b.area}`; const v = m.get(k) || m.set(k, { blocked: 0, excluded: 0 }).get(k); v[b.status]++; return m; }, new Map())].map(([k, v]) => [...k.split('|'), v.blocked, v.excluded])), '',
     '## Console and page errors', '', ...(ledger.errors.length ? tbl(['kind', 'route', 'text', 'viewports'], ledger.errors.map(e => [e.kind, e.route, e.text.slice(0, 160), e.configs.length])) : ['None.']), '',
+    '## App files requested but missing (answered 404)', '', ...(ledger.missingFiles.length ? ledger.missingFiles.map(m => `- \`${m}\``) : ['None.']), '',
     '## Requests that left the app (all answered locally)', '', ...(Object.keys(ledger.remote).length ? tbl(['request', 'count'], Object.entries(ledger.remote)) : ['None.']), '',
     '## Not covered by this run', '', '- WebKit and Firefox: see perf.md → environment. Emulated viewports and touch do not certify iOS gestures, VoiceOver, Dynamic Type, the phone keyboard, camera hardware or a watch.',
     '- Larger text is simulated by raising the root font size (rem-based sizes grow; the 15 px body text does not), not by iOS Dynamic Type.',
@@ -641,7 +656,7 @@ function writeLedger({ results, graph, staticControls, staticSections, configs, 
       '## Warm tab switch', '', ...tbl(['tab', 'tap handler', 'first frame', 'settled'], Object.entries(perf.tabSwitch || {}).filter(([k]) => k !== 'definition').map(([t, v]) => [t, s(v.handler), s(v.firstFrame), s(v.settled)])), '', perf.tabSwitch?.definition || '', '',
       '## Keyboard', '', ...tbl(['measure', 'median / worst'], [['keystroke to frame (food search)', s(perf.keyboard?.keystrokeToFrame)], ['results shown after last key', s(perf.keyboard?.resultsAfterLastKey)], ['Tab focus move to frame (Home)', s(perf.keyboard?.tabFocusToFrame)]]), '', perf.keyboard?.definition || '', '',
       '## Camera start and teardown', '', perf.camera?.skipped ? perf.camera.skipped : [...tbl(['measure', 'median / worst'], [['start (tap to live track)', s(perf.camera.start)], ['teardown (End to all tracks ended)', s(perf.camera.teardown)]]), '', `Runs completed: ${perf.camera.runs}/${perf.runs}. ${perf.camera.notes.join(' ')}`, '', `Leaving without End (route change to Home while live): ${JSON.stringify(perf.camera.leaveWithoutEnd)}.`, '', `WebGL contexts after the camera runs: ${JSON.stringify(perf.camera.webglAfter)}.`, perf.camera.pageErrors?.length ? `Page errors: ${perf.camera.pageErrors.join(' / ')}` : '', '', perf.camera.definition].join('\n'), '',
-      '## Leftovers after leaving screens', '', `Before visiting screens: ${perf.leftovers?.before.listeners} window/document listeners, ${perf.leftovers?.before.intervals} intervals, ${perf.leftovers?.before.idleRafPerSec} animation frames per second on idle Home.`,
+      '## Leftovers after leaving screens', '', `Before visiting screens: ${perf.leftovers?.before.listeners} window/document listeners, ${perf.leftovers?.before.intervals} intervals, ${perf.leftovers?.before.idleRafPerSec} animation frames per second on idle Home (sources: ${(perf.leftovers?.before.idleRafSources || []).map(x => '`' + x.replace(/`/g, "'") + '`').join('; ') || 'none'}).`,
       `After two passes over every screen: ${perf.leftovers?.after.listeners} listeners, ${perf.leftovers?.after.intervals} intervals (started on: ${JSON.stringify((perf.leftovers?.after.intervalScreens || []).reduce((o, x) => { o[x] = (o[x] || 0) + 1; return o; }, {}))}), ${perf.leftovers?.after.idleRafPerSec} animation frames per second on idle Home, ${perf.leftovers?.after.liveTracks} live media tracks, audio contexts ${JSON.stringify(perf.leftovers?.after.audio)}, WebGL contexts ${JSON.stringify(perf.leftovers?.after.gl)}.`, '',
       'Growth on the second visit (a leak signal: the same screen opened once more added something that was not removed):', '',
       ...(Object.keys(perf.leftovers?.growthOnSecondVisit || {}).length ? tbl(['screen', 'listeners', 'intervals', 'WebGL', 'audio', 'listener types'], Object.entries(perf.leftovers.growthOnSecondVisit).map(([k, v]) => [k, v.listeners, v.intervals, v.gl, v.audio, v.listenerTypes.join(', ')])) : ['None.']), '', perf.leftovers?.definition || '', '',
