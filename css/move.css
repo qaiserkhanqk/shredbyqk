@@ -36,6 +36,8 @@
 .mv-list { margin: 0; padding-inline-start: 1.2em; display: grid; gap: 6px; }
 .mv-missing { color: var(--mv-warn); }
 .mv-missing::before { content: "⚠ "; } /* shape as well as colour */
+.mv-scroll { overflow-x: auto; inline-size: 0; min-inline-size: 100%; } /* width 0 + min 100%: the wide table never widens its parents */
+.mv-scroll:focus-visible { outline: 3px solid var(--mv-hi); outline-offset: 2px; }
 .mv-table { inline-size: 100%; border-collapse: collapse; background: var(--mv-ink2); border-radius: 12px; overflow: hidden; }
 .mv-table caption { text-align: start; padding: 10px 12px; font-weight: 650; }
 .mv-table th, .mv-table td { text-align: start; padding: 8px 12px; border-block-end: 1px solid var(--mv-line); vertical-align: middle; }

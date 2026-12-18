@@ -34,7 +34,8 @@ const dayStr = n => { const d = new Date(); d.setDate(d.getDate() + n); return `
     await go();
     const html = await p.content(); await c.close(); return html;
   }
-  const off = await run({ cycleTracking: true });
+  // 18 Dec 2026, deliberate change: QK switched every feature on, so the "off" path is now switched off explicitly here.
+  const off = await run({ cycleTracking: true, patternInsights: false });
   check('5 cycle tracking on, research flag off: no symptom-pattern finding is displayed', !/You logged lower energy around/.test(off) && !/id="cyPatterns"/.test(off) && !/id="cyInsight"/.test(off));
   const on = await run({ cycleTracking: true, patternInsights: true });
   // Tightened with the fix: on 29780c5 this control passed only because "research" appeared elsewhere on the page.

@@ -400,9 +400,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await tap('#cySettings summary'); await cy('#cySettings [data-cat=energy]', 500);
   await p.selectOption('#cyLog [data-sym=energy]', 'low'); await cy('[data-act=saveDay]');
   check('cycle: optional symptom (energy) logged after switching it on', /\(current\)[\s\S]*energy low/.test(await p.textContent('#cyHistory')));
-  check('cycle: symptom-pattern findings hidden by default (research flag off)', !(await p.$('#cyPatterns')) && !(await p.$('#cyInsight')));
-  await cy('#cySettings [data-flag=patternInsights]', 500);
-  check('cycle: research flag on → pattern card shown, labelled unvalidated', /Energy: not enough data/.test(await p.textContent('#cyPatterns')) && /unvalidated/.test(await p.textContent('#cyPatterns')));
+  // 18 Dec 2026, deliberate change: pattern findings now ship on (QK). The safety intent stays: one logged day never produces a finding.
+  check('cycle: one logged day gives no symptom-pattern finding', !/You logged (lower|more|less)/.test((await p.textContent('#cycle')) || ''));
+  // 18 Dec 2026: the research flag now ships on, so no tap is needed to switch it on (the tap would turn it off).
+  check('cycle: research flag on (default) → pattern card shown, labelled unvalidated', /Energy: not enough data/.test(await p.textContent('#cyPatterns')) && /unvalidated/.test(await p.textContent('#cyPatterns')));
   await cy('[data-act=remindersOn]', 500); await cy('[data-act=addRem]', 500);
   check('cycle: reminder added with its next time and reason', (await p.$$('#cyReminders [data-rid]')).length === 1 && /You asked for a daily reminder/.test(await p.textContent('#cyReminders')));
   await cy('#cyReminders [data-act=pauseRem]', 500);

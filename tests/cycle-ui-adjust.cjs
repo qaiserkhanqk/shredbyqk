@@ -25,7 +25,8 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const text = async (p, sel) => ((await p.textContent(sel).catch(() => '')) || '').replace(/\s+/g, ' ');
   try {
     {
-      const { c, p } = await page({ cycleTracking: true });
+      // 18 Dec 2026, deliberate change: QK switched every feature on, so the "off" path is now switched off explicitly here.
+      const { c, p } = await page({ cycleTracking: true, temperatureEstimate: false });
       check('flag off: no band-adjusted card', (await p.$('#cyAdjusted')) === null);
       await c.close();
     }

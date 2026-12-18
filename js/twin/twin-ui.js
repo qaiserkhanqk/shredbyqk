@@ -10,7 +10,6 @@
 // host = { S, persist, go(tabId), toast, lib, persona (owner preview id or null), anatomyOn(), openAnat(ctx),
 //          atlasOn(), rehab() → { area, side } | null }. Nothing here sends anything anywhere: openReview only opens an existing screen.
 import { bodyReviewOn, twinLabOn, readProtoFlags } from '../proto-flags.js';
-import { jointForArea } from './joint-drawings.js';
 import { sleepByWakeDay, pickSleepSource } from '../daily-inputs.js';
 import { summaryLines } from '../brain-report.js';
 import { bendSeries } from '../anatomy-4d.js';
@@ -168,7 +167,7 @@ function labOpts(host) {
   return {
     next: () => null, // the plan does not name muscle groups per day yet, so no next exposure is claimed
     unwell: false,
-    joint: readProtoFlags().kneeModel === true && jointForArea(r?.area) ? { id: jointForArea(r.area), side: r.side } : null,
+    joint: readProtoFlags().kneeModel === true && r?.area ? { area: r.area, side: r.side } : null, // lab.js (lazy) picks the drawing
     onRespond: (choice, co) => {
       if (!isLive(host)) return;
       const t = host.S.twin || (host.S.twin = {});

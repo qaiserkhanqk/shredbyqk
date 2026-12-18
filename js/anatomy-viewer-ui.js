@@ -39,6 +39,9 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
   const back = doc.activeElement;
   const el = doc.createElement('div');
   el.className = 'av-sheet' + (large ? ' av-large' : ''); el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'avTitle');
+  // What the selected part does (and, for the gut, foods that help with "Add to my plan"). In the larger viewer it sits
+  // above the folded tools, never inside them, so it is visible as soon as a part is selected (18 Dec 2026 fix).
+  const info = '<p class="av-turn muted small" aria-live="polite"></p><section class="av-info" aria-live="polite"></section>';
   el.innerHTML = `
     <div class="av-head"><div><span class="av-kind">${esc(KINDS[start.kind])}</span><h2 id="avTitle">${esc(start.title)}</h2></div>
       <button type="button" class="av-close" data-av="close" aria-label="Close the anatomy viewer">Close</button></div>
@@ -46,7 +49,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
       <p class="av-fallback" role="status" hidden></p>${large ? '<span class="av-label" aria-hidden="true" hidden></span>' : ''}</div>
     ${large ? `<div class="av-row av-views" role="group" aria-label="Viewpoint">${VIEWS.map(([k, w]) => `<button type="button" data-av="view" data-view="${k}" aria-pressed="${k === 'front'}">${w}</button>`).join('')}
       <button type="button" data-av="full" aria-pressed="false">Full screen</button><button type="button" data-av="report" aria-pressed="false">Report view</button></div>
-    <details class="av-tools"><summary>Layers, zoom and search</summary>` : ''}
+    ${info}<details class="av-tools"><summary>Layers, zoom and search</summary>` : ''}
     <div class="av-row" role="group" aria-label="Layers">
       ${[['combined', 'Both'], ['muscles', 'Muscles'], ['bones', 'Bones']].map(([k, w]) => `<button type="button" data-av="layer" data-layer="${k}" aria-pressed="${st.layer === k}">${w}</button>`).join('')}
       ${organsOn ? `<button type="button" data-av="organs" aria-pressed="${gut}">Organs</button>` : ''}
@@ -56,8 +59,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
       <button type="button" data-av="zin" aria-label="Zoom in">Zoom +</button><button type="button" data-av="zout" aria-label="Zoom out">Zoom −</button>
       <button type="button" data-av="turnl" aria-label="Turn the model 15 degrees to the left">Turn ◀</button><button type="button" data-av="turnr" aria-label="Turn the model 15 degrees to the right">Turn ▶</button>
       <button type="button" data-av="reset">Reset view</button></div>
-    <p class="av-turn muted small" aria-live="polite"></p>
-    <section class="av-info" aria-live="polite"></section>
+    ${large ? '' : info}
     <label class="av-search">${organsOn ? 'Find a muscle, bone or organ' : 'Find a muscle or bone'} <input type="search" data-av="q" autocomplete="off" placeholder="e.g. glutes, knee, deltoid"></label>
     <ul class="av-list" aria-label="Parts you can select"></ul>${large ? '</details>' : ''}
     <p class="av-note">${esc(start.note)} ${large ? 'Double-tap a part to show it on its own. ' : ''}Cross-sections and cut-away slices are not available in this viewer. ${esc(REVIEW.note)}</p>

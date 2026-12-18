@@ -33,8 +33,8 @@ export const PROTO_FLAGS = {
   // patella, ligaments, menisci) rolls and glides with the
   // bend angle, for knee rehab plans. Educational; waits for physiotherapist review before it can be switched on.
   kneeModel: { default: true, label: 'Articulated joint drawings for rehab (knee, hip, ankle, shoulder, elbow, wrist, back, neck)', desc: 'Shows the joint your rehab plan is about moving through its typical range, with its bones, cartilage, ligaments and tendons named. Educational drawing, not your joint; a physio review is still advised.' },
-  // homeCalendar: this week's days under the date at the top of Home (QK's brief section 19). Taps open Train on that day.
-  homeCalendar: { default: true, label: 'Week calendar at the top of Home (prototype)', desc: 'Shows this week under the date on Home, with trained days ticked. Tap a day to open it in Train.' },
+  // homeCalendar: this week's days on Home, under today's workout (moved 18 Dec so the name of Allah stays first) (QK's brief section 19). Taps open Train on that day.
+  homeCalendar: { default: true, label: 'Week calendar on Home (prototype)', desc: 'Shows this week under today\'s workout on Home, with trained days ticked. Tap a day to open it in Train.' },
 };
 /** QK Atlas gate. ?atlas=1 turns it on for this tab (kept in sessionStorage, because a campaign link cleans the address
  *  bar), ?atlas=0 turns that off; otherwise the atlasV2 switch above decides. Default: off. */

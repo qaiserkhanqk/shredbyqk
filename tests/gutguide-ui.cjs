@@ -80,6 +80,8 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
       check('a food already chosen says so', /Daal is already one of your plan's choices/.test(await p.textContent('#avPlanMsg')));
     } else check('a plan could be made for the test person', false, await p.evaluate(() => window.__planR));
     check('organs are listed as parts', await p.$$eval('.av-list [data-id^="organ:"]', es => es.length) === 8);
+    // 18 Dec 2026: the larger viewer now ships on, and its parts list sits in the "Layers, zoom and search" fold.
+    await p.evaluate(() => { const t = document.querySelector('.av-sheet:not(.gg-sheet) .av-tools'); if (t) t.open = true; });
     await tap('.av-list [data-id="organ:liver"]');
     check('picking the liver shows its guideline tip', /Mediterranean-style/.test(await p.textContent('.av-info')));
     await tap('.av-list [data-id="organ:pancreas"]');

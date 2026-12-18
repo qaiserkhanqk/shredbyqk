@@ -3,7 +3,7 @@
 // plan: the joined-up week is a suggestion the person accepts, edits, postpones or declines (onRespond records it).
 import { fields, SPARSE } from './core.js';
 import { timeline, beforeAfter, muscleMap, MAP_WORDS, coordinated, story, BRAIN_REGIONS, BRAIN_NOTE } from './lab-core.js';
-import { jointSvg, jointRange, jointLegend, jointNote, jointTitle, angleWords } from './joint-drawings.js';
+import { jointSvg, jointRange, jointLegend, jointNote, jointTitle, angleWords, jointForArea } from './joint-drawings.js';
 import { labCss } from './tokens.js';
 
 const fmt = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -106,7 +106,7 @@ export function mountLab(root, s, { next, unwell = false, onRespond, knee = null
 
   // §11 Joints: articulated drawing for the rehab plan's joint (kneeModel switch). Knee: js/twin/knee.js; hip, ankle,
   // shoulder, elbow, wrist, lower back and neck: js/twin/joint-drawings.js. `knee` is the older name for { side }.
-  const jt = joint || (knee ? { id: 'knee', side: knee.side } : null), rg = jt && jointRange(jt.id);
+  const jt = joint ? { id: joint.id || jointForArea(joint.area), side: joint.side } : knee ? { id: 'knee', side: knee.side } : null, rg = jt?.id && jointRange(jt.id);
   if (rg) {
     const isKnee = jt.id === 'knee', word = jointTitle(jt.id).replace(/^How an? /, '').split(' ')[0];
     const sec = section(isKnee ? 'labKnee' : 'labJoint', word[0].toUpperCase() + word.slice(1), jointTitle(jt.id)), box = h('div', { class: 'knee' }), out = h('output', { 'aria-live': 'polite' });

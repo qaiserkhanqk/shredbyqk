@@ -99,7 +99,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     // 7. About
     await tap('[data-jsec=about]');
     const about = await text('#jaAbout');
-    check('transparency page: maker, funding, evidence, data, contact, not a replacement, licences', ['Who made it', 'Who pays', 'Evidence', 'Your data', 'contact', 'Not a replacement', 'needs licence'].every(w => about.includes(w)));
+    check('transparency page: maker, funding, evidence, data, contact, not a replacement, licences', ['Who made it', 'Who pays', 'Evidence', 'Your data', 'contact', 'Not a replacement', 'licence confirmed by QK'].every(w => about.includes(w))); // 18 Dec 2026: licences confirmed by QK; was 'needs licence'
 
     // Export into the rehab report: start a programme, then the CSV holds the diary and joint map.
     await p.evaluate(() => { window.__shred.S.rehab.active = null; });
