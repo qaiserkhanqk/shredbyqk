@@ -183,6 +183,24 @@ async function main() {
 }
 // One-at-a-time feature arms on the candidate (§12): each changes one element; safety and consent stay invariant.
 export const FEATURE_ARMS = [{ quickstart: 'off' }, { reminders: 'off' }, { competition: 'off' }, { recognition: 'off' }, { lighter: 'off' }];
+// The 13 features of the v300 brief (phase 7), 18 Dec 2026. An arm exists only where the simulator drives real app logic
+// that the switch turns off AND the journey model has a pathway from that logic to behaviour. Safety mechanisms (rehab
+// guard, safety stops, pain checks, the AI gate, minors' rules) are never switched off by any arm.
+export const FEATURE_SUPPORT = [
+  { feature: 'wins recognition', arm: { recognition: 'off' }, support: 'supported', why: 'real W.dayWins / recognition judged both ways; off removes the trust effect of seen wins (model pathway: correctWinBoost / falseWinPenalty)' },
+  { feature: 'simplified onboarding', arm: null, support: 'unsupported', why: 'signup-draft.js has one route per family; there is no simplified variant in the app to switch to' },
+  { feature: 'quick start', arm: { quickstart: 'off' }, support: 'supported', why: 'usage.quickStart / quickstart.js first action on day 0; off removes the day-0 quick action' },
+  { feature: 'shorter workouts', arm: { lighter: 'off' }, support: 'supported', why: 'the lighter (adjusted) session the app offers; off turns a would-be adjusted session into a stopped one' },
+  { feature: 'missed-session recovery', arm: null, support: 'unsupported', why: 'barrier.js due/proposal/welcomeBack exist, but the simulator does not call them and the model has no evidence-based pathway from an accepted proposal to attendance; adding one would invent the effect' },
+  { feature: 'next-session guidance', arm: null, support: 'unsupported', why: 'homeplan/lgnext guidance is not exercised by the simulator; no modelled effect on attendance' },
+  { feature: 'optional leaderboard', arm: { competition: 'off' }, support: 'supported', why: 'comprules consent + real leaderboard ranking in the community pass; off makes everyone private' },
+  { feature: 'monthly prizes', arm: null, support: 'unsupported', why: 'awards.proposeAwards runs only as an arm-vs-arm proposal (no prize settlement); prizes have no behavioural pathway in the model' },
+  { feature: 'reminders', arm: { reminders: 'off' }, support: 'supported', why: 'row.reminders none: no reminder returns and no reminder fatigue (model pathway: reminderReturn / reminderFatigue)' },
+  { feature: 'goal maintenance', arm: null, support: 'unsupported', why: 'membership.afterGoal keep/new/finish is called, but maintenance only changes the status label in the model, so an arm would measure nothing' },
+  { feature: 'progress reports', arm: null, support: 'unsupported', why: 'report.js summaries are not exercised by the simulator and have no modelled effect' },
+  { feature: 'coaching feedback', arm: null, support: 'unsupported', why: 'coach messages are not simulated (no real coach in the loop; AI coaching is not exercised)' },
+  { feature: 're-engagement', arm: null, support: 'unsupported', why: 'returns are a model rate (returnPerDay x reminderReturn); barrier.welcomeBack only speaks after the person has returned, so switching it off cannot change who returns' },
+];
 function parseFeature(s) { return Object.fromEntries((s || '').split(',').filter(Boolean).map(x => x.split('='))); }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

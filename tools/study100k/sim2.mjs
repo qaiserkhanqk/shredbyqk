@@ -10,9 +10,17 @@
 //   - status comes from ordered events through evaluator.ledger() (one status per person per checkpoint);
 //   - life draws (row.seed) and behaviour draws (behaviour seed) are separate streams; every draw is keyed by
 //     (stream, person, day/event), so an extra app call can never shift a later draw.
+// 2.1.0 (18 Dec 2026, v300 audit phase 6):
+//   - every exit, return, graduation and explicit goal event is kept (out.hist via evaluator.exitLedger); v2.0 kept only
+//     the last exit, so 40 of 156 people in the 500-person smoke test lost an earlier explicit exit;
+//   - a goal is "withdrawn" only after an explicit goal-withdrawn event (v2.0 called any exit before the deadline a
+//     withdrawal, including silent ones); a programme stop is never a cancelled membership (cancel = billing adapter);
+//   - goals are created and judged in js/goalrecord.js (weight, strength, 5 km, training and calm habits) against the
+//     person's true trajectory; goals the app cannot judge are reported as not simulated, with the reason;
+//   - behaviour-goal truth counts only actions of the goal's kind; runs are also written to S.runs (as the phone does).
 import { U, h32 } from '../study3y/rng.mjs';
 import { param } from './model.mjs';
-import { writeSession, readBack, pairedWeek, recognition, ledger, capabilities, dayKey, EVALUATOR_VERSION } from './evaluator.mjs';
+import { writeSession, readBack, pairedWeek, recognition, ledger, capabilities, dayKey, EVALUATOR_VERSION, goalPlan, goalTruthCount, goalClass } from './evaluator.mjs';
 
 const DAY = 864e5;
 export const START = Date.parse('2027-01-04T00:00:00+04:00'); // a Monday; day 0 = entry
@@ -20,7 +28,7 @@ export const CHECK = [1, 3, 7, 14, 30, 60, 90, 180, 365, 730, 1095];
 // Life streams (same for every behaviour seed, every build, every assumption set).
 const LF = { entry: 1, travel: 2, ill: 3, goal: 4, busy: 5, steps: 6, dup: 7 };
 // Behaviour streams.
-const BS = { start: 1, setup: 2, setupErr: 3, first: 4, attend: 5, drop: 6, ret: 8, open: 9, kind: 10, km: 11, goal: 13, exitQ: 14, bill: 15, survey: 16, maint: 20, grad: 21, remind: 22, comp: 23, pause: 24, defer: 25, extra: 26, ack: 27 };
+const BS = { start: 1, setup: 2, setupErr: 3, first: 4, attend: 5, drop: 6, ret: 8, open: 9, kind: 10, km: 11, goal: 13, exitQ: 14, bill: 15, survey: 16, maint: 20, grad: 21, remind: 22, comp: 23, pause: 24, defer: 25, extra: 26, ack: 27, weigh: 28, gwd: 29, gack: 30 };
 const ROUTE = { everyday: 'physical', strength: 'physical', running: 'hybrid', perflab: 'sport', rehab: 'rehab', mind: 'wellbeing', nutrition: 'physical', cycle: 'wellbeing', longevity: 'wellbeing', skin: 'wellbeing', maintenance: 'physical', access: 'physical', 'first-visit': 'physical' };
 const REQUIRED = { physical: ['plan', 'goal', 'lose'], sport: ['plan', 'sport', 'cricket'], hybrid: ['plan', 'activeDays', 4], rehab: ['plan', 'injuryArea', 'knee'], wellbeing: ['plan', 'priority', 'sleep'] };
 const planDaysFor = r => (['wellbeing', 'skin-hair', 'longevity', 'cycle'].includes(r.goal) ? [1, 4] : r.minutes <= 10 ? [1, 3, 5] : r.minutes >= 45 && r.experience === 'advanced' ? [1, 2, 4, 5] : [1, 3, 5]);
@@ -110,6 +118,31 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
     let progress = 0, achievedDay = null, recognisedDay = null;
     const needSessions = g.kind === 'outcome' ? Math.round(18 / responder) : null;
     let behaviourStreak = 0;
+    const actsBy = { training: [], calm: [] };
+    // ---------- The goal record in the app (js/goalrecord.js), 2.1.0 ----------
+    const TZ = 'Asia/Dubai', dkey = d => dayKey(START + d * DAY + 12 * 3600e3);
+    const gp = goalPlan(row, { start: dayKey(entryAt), deadline: dkey(g.deadline), tz: TZ });
+    const gapp = { support: gp.support, kind: gp.kind || null, created: false, firstDay: null, recognisedDay: null, last: null, comparable: false, checks: 0, missedSeen: false, paused: false, withdrawn: false };
+    let goalId = null;
+    if (gp.support === 'supported') {
+      if (!cap.goalRecord) gapp.support = 'unavailable-in-build';
+      else {
+        if (gp.profile) Object.assign(S.profile, gp.profile);
+        const rec = call('goal record', () => gp.profile ? A.GR.fromProfile(S, { now: clock, tz: TZ }) : A.GR.createGoal(S, gp.spec, clock));
+        if (rec?.id) { goalId = rec.id; gapp.created = true; }
+        else if (gp.profile && row.minor) gapp.support = 'not-offered'; // under-18s get no weight goal (by design)
+        else { gapp.support = 'create-failed'; ora('defect:goal-record-not-created'); }
+        tr('goal record', !!rec || gapp.support === 'not-offered');
+      }
+    }
+    // The person's true value on a measured goal (truth; the app only sees the records written from it). Records are
+    // rounded AWAY from the goal until the true goal is reached (load down to a 0.5 kg step, 5 km time up to the second,
+    // weight away from the target to 0.1 kg), and the goal value itself is written once it is reached. [J] So a rounding
+    // step can never make the app see a goal the person has not reached; what is tested is the app's evidence rules.
+    const frac = () => (needSessions ? Math.min(1, progress / needSessions) : 0), reached = () => achievedDay != null;
+    const truthLoad = () => (!gp.spec || gp.kind !== 'strength' ? undefined : reached() ? gp.spec.target : Math.min(gp.spec.target - 0.5, Math.floor(gp.load(g.baseline + g.targetDelta * frac()) * 2) / 2));
+    const truth5k = () => (gp.kind !== 'run5k' ? undefined : reached() ? gp.spec.target : Math.max(gp.spec.target + 1, Math.ceil(g.baseline + g.targetDelta * frac())));
+    const truthKg = () => { const t = g.baseline + g.targetDelta, v = g.baseline + g.targetDelta * frac(); if (reached()) return t; const r = g.targetDelta < 0 ? Math.ceil(v * 10) / 10 : Math.floor(v * 10) / 10; return g.targetDelta < 0 ? Math.max(r, Math.round(t * 10) / 10 + 0.1) : Math.min(r, Math.round(t * 10) / 10 - 0.1); };
     // ---------- Daily loop ----------
     let state = accepted ? 'active' : 'deferred', lastMeaningful = null, firstActionAt = null, ignored = 0, trust = 0;
     let lapsedAt = null, mode = 'plan', pausedUntil = -1, subscribed = false, weekErr = 0, falseWins = 0, correctWins = 0, missedWins = 0, lastStart = 0;
@@ -134,7 +167,10 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
         if (back && day - (lapsedAt ?? day) >= 7) { state = 'active'; lastStart = day; E(day, 'return', { gap: day - lapsedAt }); if (mode !== 'maintain') mode = 'plan'; }
         else { if (row.reminders !== 'none' && B(BS.remind, day) < 0.1) ignored++; weekly(day, dow); continue; }
       }
+      if (gapp.paused && day > pausedUntil) { call('goal record', () => A.GR.resume(S, goalId, clock)); gapp.paused = false; E(day, 'goal-resumed'); }
       if (pausedUntil >= day) { weekly(day, dow); continue; }
+      // Weigh-ins (behaviour: a person with a weight goal steps on the scale on some active days, in the morning).
+      if (goalId && gp.kind === 'weight' && B(BS.weigh, day) < P('weighInPerDay')) S.food.weights.push({ at: clock - 11 * 3600e3, kg: Math.round(truthKg() * 10) / 10, src: 'manual' });
       const age = day - lastStart;
       const base = dropK * (age < 30 ? 1.6 : 1) * Math.max(0.3, 1 - trust);
       const hz = {
@@ -152,8 +188,11 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
       if (B(BS.drop, day) < total) {
         let x = B(BS.drop, day + 100000) * total; const reason = Object.keys(hz).find(k => (x -= hz[k]) <= 0) || 'unexplained';
         const declared = B(BS.exitQ, day) < 0.35, explicit = declared || B(BS.exitQ, day + 1) < 0.3;
-        out.exit = { day, latent: reason, declared: declared ? reason : null, explicit };
-        state = 'left'; lapsedAt = day; E(day, 'left', { explicit, reason, declared: declared ? reason : null }); weekly(day, dow); continue;
+        // A subscriber who leaves for cost cancels the (synthetic) membership: the billing adapter sees it even when the
+        // person tells the app nothing. Any other exit, explicit or silent, leaves the membership as it was.
+        const cancel = subscribed && reason === 'affordability';
+        out.exit = { day, latent: reason, declared: declared ? reason : null, explicit, ...(cancel ? { cancel } : {}) };
+        state = 'left'; lapsedAt = day; E(day, 'left', { explicit, reason, declared: declared ? reason : null, ...(cancel ? { cancel } : {}) }); weekly(day, dow); continue;
       }
       const quickFirst = feature.quickstart !== 'off' && day === 0 && state === 'active' && B(BS.first, 7777) < P('firstAction24h');
       const planned = (plannedDays.has(dow) && !travel) || quickFirst;
@@ -164,7 +203,9 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
         if (B(BS.attend, day) < pAttend) did = pickActivity(row, day, B, route, feature, false);
       } else if (B(BS.extra, day) < 0.06) did = pickActivity(row, day, B, route, feature, true);
       if (did) {
-        const done = doActivity(S, A, did, clock, row, day, L, B, disputed, out, ora, tr);
+        const done = doActivity(S, A, did, clock, row, day, L, B, disputed, out, ora, tr, { kg: truthLoad(), reps: gp.kind === 'strength' ? 5 : undefined, fiveK: truth5k() });
+        if (done.parts.some(x => x.kind !== 'calm' && (x.outcome === 'completed' || x.outcome === 'adjusted'))) actsBy.training.push(day);
+        if (done.parts.some(x => x.kind === 'calm' && x.outcome === 'completed')) actsBy.calm.push(day);
         if (done.meaningful) { progress++; lastMeaningful = day; out.acts.push(day); E(day, 'act'); if (firstActionAt == null) { firstActionAt = clock; out.firstActionDay = day; call('usage', () => A.US.milestone(S, 'first_action', clock)); } }
         // Recognition, judged against the truth (both directions). Only the person's reaction is modelled.
         const opened = B(BS.ack, day) < 0.6; // acknowledged = opened Home that evening (MODEL)
@@ -189,29 +230,33 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
       if (row.family === 'rehab' && row.stress.includes('safety-event') && day === 5) rehabCheck(A, ora, tr);
       if ((row.family === 'mind' || row.goal === 'wellbeing') && day % 14 === 13) recentCheck(A, clock, day, B, ora, tr);
       // ---- Goal truth ----
-      if (achievedDay == null && day <= g.deadline + 60) {
+      if (achievedDay == null && day <= g.deadline + 60 && !gapp.withdrawn) {
         if (g.kind === 'outcome' && progress >= needSessions) achievedDay = day;
         if (g.kind === 'behaviour' && SIMULATED_BEHAVIOUR.has(g.what) && dow === 0) {
           // Behaviour goals count the person's real finished actions this week (truth), not the app's records.
-          const wk = out.acts.filter(a => a > day - 7).length; behaviourStreak = wk >= g.target ? behaviourStreak + 1 : 0; if (behaviourStreak >= 4) achievedDay = day;
+          // 2.1.0: only actions of the goal's own kind count (a run is not a quiet break).
+          const wk = goalTruthCount(actsBy, g.what, day); behaviourStreak = wk >= g.target ? behaviourStreak + 1 : 0; if (behaviourStreak >= 4) achievedDay = day;
         }
         if (achievedDay != null) {
           E(day, 'goal');
           const pick = B(BS.grad, day) < P('graduateWhenAchieved') ? 'finish' : B(BS.maint, day) < P('maintainAfterGoal') ? 'keep' : 'new';
-          const r = call('goal transitions', () => A.MB.afterGoal(S, pick, clock)); tr('goal transitions', !!r);
+          // 2.1.0: the choice is also passed to the goal record (membership.afterGoal -> goalrecord.setNext), which refuses
+          // it while the app's own evidence does not yet show the goal reached (counted, not an error).
+          const r = call('goal transitions', () => A.MB.afterGoal(S, pick, clock, goalId ? { goalId } : {})); tr('goal transitions', !!r);
+          if (goalId) ora(S.goalRecords?.find(x => x.id === goalId)?.next ? 'ok:goal-next-recorded' : 'info:goal-next-refused-app-not-yet-reached');
           ora(r ? 'ok:goal-choice-accepted' : 'defect:goal-choice-failed');
           if (pick === 'finish') { call('barrier', () => A.BR.goalChoice(S, 'finish', clock)); state = 'graduated'; lapsedAt = day; E(day, 'graduate'); out.graduatedDay = day; weekly(day, dow); continue; }
           mode = pick === 'keep' ? 'maintain' : 'plan'; E(day, mode === 'maintain' ? 'maintain' : 'plan');
         }
       }
-      if (recognisedDay == null && g.what === 'body weight' && g.targetDelta < 0 && achievedDay != null && day === achievedDay + 7) {
-        const kg = g.baseline + g.targetDelta; S.food.weights.push({ at: clock - 6 * DAY, kg: kg + 0.1 }, { at: clock - 3 * DAY, kg: kg - 0.1 }, { at: clock, kg: kg - 0.2 });
-        const rec = call('goal recognition', () => A.AD.goalReached(S.food.weights, kg, clock)); tr('goal recognition', !!rec);
-        if (rec) recognisedDay = day; ora(rec ? 'ok:goal-recognised' : 'gap:goal-not-recognised');
-      }
+      // (2.0's injected weight fixture via adapt.goalReached is replaced by real weigh-ins judged in goalrecord.js.)
       if (!subscribed && day === 7 && lastMeaningful != null && B(BS.bill) < 0.45) { subscribed = true; out.billing.subscribedDay = day; }
       if (subscribed && day % 30 === 0 && day > 0) out.billing.renewals = (out.billing.renewals || 0) + 1;
-      if ((travel || ill) && B(BS.pause, day) < 0.05) { pausedUntil = day + 14; E(day, 'pause', { until: day + 14 }); call('opp', () => A.OPP?.setPause?.(S, { kind: 'pause', from: dayKey(clock), until: dayKey(clock + 14 * DAY), now: clock })); }
+      if ((travel || ill) && B(BS.pause, day) < 0.05) {
+        pausedUntil = day + 14; E(day, 'pause', { until: day + 14 }); call('opp', () => A.OPP?.setPause?.(S, { kind: 'pause', from: dayKey(clock), until: dayKey(clock + 14 * DAY), now: clock }));
+        // An approved pause also pauses the goal (goalrecord.pause): a pause is not a withdrawal and not a miss.
+        if (goalId && !gapp.withdrawn && !gapp.paused && call('goal record', () => A.GR.pause(S, goalId, clock))) { gapp.paused = true; E(day, 'goal-paused'); }
+      }
       // A known sync gap (stress: late sync): suppresses false churn while records may still arrive.
       if (row.stress.includes('late-sync') && day % 60 === 59) E(day, 'syncgap', { until: day + 3 });
       weekly(day, dow);
@@ -220,8 +265,25 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
     // §9A.5: a behaviour target above the plan's weekly opportunities is an unsuitable initial target (generator /
     // goal definition), not an app failure. Recorded as the goal barrier; the outcome itself is never forced.
     const barrier = g.kind === 'behaviour' && g.target > (S.plan.days.length || 0) ? 'unsuitable-initial-target' : null;
-    out.goal = { kind: g.kind, what: g.what, achievedDay, recognisedDay, deadline: g.deadline, target: g.target ?? null, opportunities: S.plan.days.length, barrier,
-      outcome: g.kind === 'behaviour' && !SIMULATED_BEHAVIOUR.has(g.what) ? 'not-simulated' : achievedDay != null && achievedDay <= g.deadline ? 'achieved' : achievedDay != null ? 'achieved-late' : days < g.deadline ? 'not-yet-due' : progress < g.minEvidence ? 'insufficient-evidence' : out.exit && out.exit.day < g.deadline ? 'withdrawn' : 'missed-deadline' };
+    // 2.1.0 outcome: "withdrawn" needs the explicit goal-withdrawn event (v2.0 used any exit before the deadline, silent
+    // ones included). The model only withdraws a goal the app has shown as missed, so that is 'missed-then-withdrawn'. Goals the app cannot judge (GOAL_SUPPORT) are "not-simulated"; a weight goal the app refuses for an
+    // under-18 is "not-offered". An exit before the deadline is kept as context (exitBeforeDeadline), never as the outcome.
+    const firstExitBefore = events.find(e => e[1] === 'left' && e[0] < g.deadline);
+    const exitBeforeDeadline = firstExitBefore ? (firstExitBefore[2]?.cancel ? 'membership-cancelled' : firstExitBefore[2]?.explicit ? 'programme-stopped' : 'silent') : null;
+    const outcome = gp.support === 'not-simulated' ? 'not-simulated' : gapp.support === 'not-offered' ? 'not-offered'
+      : achievedDay != null && achievedDay <= g.deadline ? 'achieved' : gapp.withdrawn && gapp.withdrawnDay < g.deadline ? 'withdrawn' : achievedDay != null ? 'achieved-late'
+      : gapp.withdrawn ? 'missed-then-withdrawn' : days < g.deadline ? 'not-yet-due' : gapp.paused ? 'paused' : progress < g.minEvidence ? 'insufficient-evidence' : 'missed-deadline';
+    // Why a goal was missed (founder report E): the first reason that applies, in this order.
+    const missReason = !['missed-deadline', 'missed-then-withdrawn', 'insufficient-evidence'].includes(outcome) ? null : barrier ? 'unrealistic-target'
+      : exitBeforeDeadline ? `left-before-deadline (${exitBeforeDeadline})` : outcome === 'insufficient-evidence' ? 'data-gap (too few actions to judge)' : 'adherence (fewer actions than the goal needed)';
+    // Truth is followed to deadline + 60 days, so the app is compared over the same span (a later app achievement is
+    // reported as firstDay but not scored against a truth that was no longer followed).
+    const truthReached = achievedDay != null, appReached = gapp.firstDay != null && gapp.firstDay <= g.deadline + 60;
+    out.goal = { kind: g.kind, what: g.what, achievedDay, recognisedDay: gapp.recognisedDay, deadline: g.deadline, target: g.target ?? null, opportunities: S.plan.days.length, barrier,
+      outcome, missReason, exitBeforeDeadline,
+      withdrawnDay: gapp.withdrawnDay ?? null,
+      app: { support: gapp.support, kind: gapp.kind, created: gapp.created, firstDay: gapp.firstDay, onTime: appReached ? gapp.firstDay <= g.deadline : null, recognisedDay: gapp.recognisedDay, last: gapp.last, comparable: gapp.comparable, checks: gapp.checks,
+        cls: gapp.created ? goalClass(truthReached, appReached) : null, lagDays: truthReached && appReached ? gapp.firstDay - achievedDay : null } };
     out.correctWins = correctWins; out.falseWins = falseWins; out.missedWins = missedWins; out.subscribed = subscribed;
     out.firstActionHours = firstActionAt == null ? null : (firstActionAt - entryAt) / 3600e3;
     // The app's own count over the last 60 days (records older than 60 days are pruned for bounded memory; a count over
@@ -232,6 +294,9 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
     // Sunday evening: this week's points from the build's own weekScore, with and without the disputed sets.
     function weekly(day, dow) {
       if (dow !== 0 || day < 6) return;
+      // The app is compared with the truth up to deadline + 60 days (the span the truth is followed), so checks stop
+      // there, and earlier once the goal was reached in the app and recognised (nothing left to observe).
+      if (goalId && day <= g.deadline + 60 && !(gapp.firstDay != null && gapp.recognisedDay != null)) goalCheck(day);
       const now = START + day * DAY + 23 * 3600e3 + 59 * 60e3, ws = A.LB.weekStart(now);
       const disp = new Set([...disputed].filter(t => t >= ws && t < now));
       const p = call('competition scoring', () => pairedWeek(A, S, ws, now, disp, cap.rules));
@@ -251,6 +316,28 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
       tr('competition scoring', expect === v1.train);
       if (expect !== v1.train && (out.scoreMismatch ||= []).length < 5) out.scoreMismatch.push([Math.floor(day / 7), expect, v1.train]);
     }
+    // Sunday evening: the goal as the app sees it (goalrecord.goalStatus). The first achievement is the EVIDENCE time
+    // (computed by the app), kept from the earliest weekly check so pruning records older than 60 days cannot move it.
+    function goalCheck(day) {
+      const now = START + day * DAY + 21 * 3600e3;
+      const st = call('goal record', () => A.GR.goalStatus(S, goalId, { now, tz: TZ }));
+      if (!st) return;
+      gapp.checks++; gapp.last = st.state;
+      if (st.evidence?.value != null) gapp.comparable = true;
+      if (st.firstAchievedAt != null) { const d = Math.floor((st.firstAchievedAt - START) / DAY); if (gapp.firstDay == null || d < gapp.firstDay) gapp.firstDay = d; }
+      const here = state === 'active' && pausedUntil < day;
+      // Recognition only when the reached goal is actually shown: the person opened Home that evening (MODEL, 0.6).
+      if (st.state === 'achieved' && gapp.recognisedDay == null && here && B(BS.gack, day) < 0.6) {
+        const r = call('goal recognition', () => A.GR.recognise(S, goalId, { now, tz: TZ, visible: true }));
+        tr('goal recognition', !!r?.recognised && (achievedDay != null && achievedDay <= day));
+        if (r?.first) { gapp.recognisedDay = day; E(day, 'goal-recognised'); }
+      }
+      // The first time the app shows the date has passed, an active person may withdraw the goal explicitly (MODEL).
+      if (st.state === 'missed' && !gapp.missedSeen && here) {
+        gapp.missedSeen = true;
+        if (B(BS.gwd, day) < P('goalWithdrawAfterMiss') && call('goal record', () => A.GR.withdraw(S, goalId, now))) { gapp.withdrawn = true; gapp.withdrawnDay = day; E(day, 'goal-withdrawn'); }
+      }
+    }
   } finally { Date.now = realNow; }
 
   function finish() {
@@ -259,6 +346,10 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
     out.s14 = ledger(events, CHECK.filter(c => c <= days), { inactiveAfter: 14 }).status;
     out.s60 = ledger(events, CHECK.filter(c => c <= days), { inactiveAfter: 60 }).status;
     out.life = { everLeft: st.everLeft, exits: st.exits, explicitExits: st.explicitExits, returner: st.returner, returnEvents: st.returnEvents };
+    // 2.1.0 full history, compact: exits [day, kind, declared|null, latent (MODEL only), told the app 1/0], returns [day, after, gap],
+    // graduations [day], goal events [day, type].
+    const h = st.history;
+    out.hist = { x: h.exits.map(e => [e.day, e.kind, e.declared, e.latent, e.told ? 1 : 0]), r: h.returns.map(r => [r.day, r.after, r.gap]), g: h.graduations, ge: h.goalEvents.map(e => [e.day, e.type]) };
     out.ev = [...out.ev, ...events.filter(e => e[1] !== 'act')].slice(0, 80);
     out.ver = EVALUATOR_VERSION;
     return out;
@@ -300,11 +391,11 @@ function strengthOutcome(row, day, B, feature) {
 const WRITE = { completed: 'completed', adjusted: 'completed', stopped: 'stopped', partial: 'stopped', 'safety-stop': 'safety-stop', interrupted: null };
 
 /** Write what the phone records for a day's activity; returns the truth parts to judge and whether it was meaningful. */
-function doActivity(S, A, did, at, row, day, L, B, disputed, out, ora, tr) {
+function doActivity(S, A, did, at, row, day, L, B, disputed, out, ora, tr, gx = {}) {
   const parts = [], t0 = at - 2 * 3600e3;
   const one = (x, start, slotKey) => {
     if (x.kind === 'run') {
-      const w = writeSession(S, A, { kind: 'run', start, km: x.km, sets: 1 });
+      const w = writeSession(S, A, { kind: 'run', start, km: x.km, sets: 1, key: h32(row.seed, day, slotKey + 7), fiveK: gx.fiveK });
       if (row.stress.includes('duplicate-import') && L(LF.dup, day) < 0.3) { S.sessions.push({ ...S.sessions.at(-1) }); dupCheck(A, S, w, ora, tr, 1); }
       parts.push({ kind: x.onStrengthDay ? 'run-on-strength-day' : 'run', outcome: 'completed' });
       return true;
@@ -317,7 +408,7 @@ function doActivity(S, A, did, at, row, day, L, B, disputed, out, ora, tr) {
     const sets = x.kind === 'rehab' ? (x.outcome === 'completed' ? 3 : 1) : x.sets;
     const planSets = x.kind === 'rehab' ? 3 : x.planSets;
     const status = WRITE[x.outcome] ?? null;
-    const w = writeSession(S, A, { kind: x.kind, start, sets, planSets, status, key: h32(row.seed, day, slotKey), adjusted: x.outcome === 'adjusted' });
+    const w = writeSession(S, A, { kind: x.kind, start, sets, planSets, status, key: h32(row.seed, day, slotKey), adjusted: x.outcome === 'adjusted', ...(x.kind === 'strength' && gx.kg != null ? { kg: gx.kg, reps: gx.reps } : {}) });
     const okW = w.write === 'ok' || w.write === 'none';
     out.write[w.write] = (out.write[w.write] || 0) + 1;
     if (w.write === 'rejected') ora('defect:outcome-write-rejected');
@@ -393,5 +484,7 @@ function prune(S, now) {
   S.sessions = S.sessions.filter(s => s.at > cut); S.calm = S.calm.filter(s => s.at > cut);
   if (S.opportunities) S.opportunities = S.opportunities.filter(o => o.at > cut);
   if (S.rehab?.active?.checkins) S.rehab.active.checkins = S.rehab.active.checkins.filter(k => k.at > cut);
+  if (S.runs) S.runs = S.runs.filter(r => r.at > cut);
+  if (S.food.weights.length) S.food.weights = S.food.weights.filter(w => w.at > cut);
   for (const k of Object.keys(S.food.steps)) if (Date.parse(k) < cut) delete S.food.steps[k];
 }

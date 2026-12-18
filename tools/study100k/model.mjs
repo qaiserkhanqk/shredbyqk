@@ -37,6 +37,9 @@ export const PARAMS = {
   graduateWhenAchieved: { v: { conservative: 0.25, central: 0.30, favourable: 0.35 }, src: 'assumption', note: 'Chance a goal achiever chooses to finish rather than maintain or set a new goal.' },
   maintainAfterGoal: { v: { conservative: 0.45, central: 0.55, favourable: 0.65 }, src: 'assumption', note: 'Chance an achiever keeps a maintenance routine (of those who do not graduate).' },
   priceExitPerMonth: { v: { conservative: 0.05, central: 0.035, favourable: 0.025 }, src: 'assumption', note: 'Monthly chance a high-price-sensitivity person cancels for cost (synthetic billing adapter).' },
+  // 2.1.0 (18 Dec 2026): goal evidence and explicit goal events.
+  weighInPerDay: { v: { conservative: 0.45, central: 0.45, favourable: 0.45 }, src: 'assumption', note: 'Daily chance a person with a weight goal weighs in while active (about 3 a week, the minimum js/goalrecord.js needs in 7 days). Same in every set.' },
+  goalWithdrawAfterMiss: { v: { conservative: 0.2, central: 0.15, favourable: 0.1 }, src: 'assumption', note: 'Chance an active person explicitly withdraws a goal the first time the app shows its date has passed. Silence is never a withdrawal.' },
   surveyResponse: { v: { conservative: 0.12, central: 0.18, favourable: 0.25 }, src: 'assumption', note: 'Chance a person answers a "Was this useful?" prompt; independent of satisfaction except as set below.' },
 };
 export const p = (name, set) => { const x = PARAMS[name].v; return typeof x[set] === 'number' ? x[set] : x.central ?? x; };

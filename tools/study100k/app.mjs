@@ -5,7 +5,9 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 
-export const MODULES = { SD: 'signup-draft', W: 'wins', EV: 'evidence', SUPP: 'supplements', CR: 'comprules', BST: 'boardstate', US: 'usage', CO: 'cohort', HH: 'healthhub', MB: 'membership', BR: 'barrier', AD: 'adapt', AG: 'aigate', RG: 'rehab-guard', OPP: 'opportunity', WE: 'workout-evidence', WL: 'worklog', LB: 'leaderboard', AW: 'awards' };
+export const MODULES = { SD: 'signup-draft', W: 'wins', EV: 'evidence', SUPP: 'supplements', CR: 'comprules', BST: 'boardstate', US: 'usage', CO: 'cohort', HH: 'healthhub', MB: 'membership', BR: 'barrier', AD: 'adapt', AG: 'aigate', RG: 'rehab-guard', OPP: 'opportunity', WE: 'workout-evidence', WL: 'worklog', LB: 'leaderboard', AW: 'awards', GR: 'goalrecord' };
+// GR (2.1.0, 18 Dec 2026): js/goalrecord.js. A build without it loads as null and its goals are reported as
+// 'unavailable-in-build', never judged by a stand-in.
 
 export async function loadApp(root) {
   const A = {};

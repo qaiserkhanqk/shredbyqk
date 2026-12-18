@@ -1,4 +1,4 @@
-# study100k: the 100,000-person synthetic study (evaluator v2)
+# study100k: the 100,000-person synthetic study (evaluator v2, version 2.1.0)
 
 Synthetic only: fictional people, no real identities, no live services, no messages, no money. Every number it
 produces is a modelled scenario under published assumptions, not a prediction.
@@ -14,17 +14,50 @@ Always run with `TZ=Asia/Dubai` from the repository root. Results are written ou
 | `verify.mjs` | Checks a locked manifest against the brief §9 and §10 (quotas, IDs, recomputed content hashes, near-duplicate templates, pairwise coverage, targeted high-risk triples, the eight scripts). Never rewrites it. |
 | `app.mjs` | Loads a frozen build's real `js/` modules (one copy per worker). |
 | `model.mjs` | The behaviour assumptions (table below). The app never reads this. |
-| `evaluator.mjs` | The measuring layer (v2): phone-stamp writes and real read-back, direct weekly points, recognition both ways, lifecycle ledger, department registry, labelled supplement fixtures. |
+| `evaluator.mjs` | The measuring layer (v2): phone-stamp writes and real read-back, direct weekly points, recognition both ways, lifecycle ledger, full exit/return history (`exitLedger`, 2.1.0), goal support table and goal plans for `js/goalrecord.js` (2.1.0), department registry, labelled supplement fixtures. |
 | `sim2.mjs` | One person's journey under evaluator v2. Life draws use the manifest seed; behaviour draws use a separate behaviour seed. |
 | `sim.mjs` | Evaluator v1, frozen for the historical comparison (only `writeActivity` is exported for the tests). |
 | `community.mjs` | Synthetic communities of 20 opted-in people per shard: real `ranked()`, `monthTotals()` and `proposeAwards()` with and without the disputed sets. |
 | `run.mjs` | Resumable sharded runner and the `pair` orchestrator. |
 | `worker.mjs` | Worker thread: one build, one shard at a time. |
-| `analyze.mjs` | Paired tables, bootstrap intervals, ledgers, the §16A CSVs and the offline dashboard. |
+| `analyze.mjs` | Paired tables, bootstrap intervals, ledgers, the §16A CSVs, exit history (`exit-people.csv`, `exit-episodes.csv`, `returns.csv`), goal coverage (`goal-coverage.csv`) and the offline dashboard. |
 | `report.mjs` | The v1 report writer (kept for the earlier study). |
 
 Tests: `tests/study100k-evaluator.test.mjs` (§9A items 1-7). With `STUDY_EVAL=v1` the same checks run against the old
-evaluator and fail, by design.
+evaluator and fail, by design. `tests/study100k-ledger.test.mjs` (2.1.0): exit/return history, goal events, goal
+evidence through `js/goalrecord.js`, and the reconciliation of the exit tables.
+
+## Evaluator 2.1.0 (18 Dec 2026)
+
+Runs are namespaced apart from 2.0 (evaluator version and code digest are in the namespace key). What changed:
+
+- **Every exit is kept.** `out.hist` holds every exit episode `[day, kind, declared reason or null, model reason, told
+  the app 1/0]`, every return `[day, what it ended, gap]`, graduations and explicit goal events. Kinds: `programme-stopped`
+  (the person told the app), `membership-cancelled` (the synthetic billing adapter saw a cancellation; a stopped
+  programme is never a cancelled membership) and `silent` (the app only ever sees inactivity). Model reasons are never
+  reported as findings. `out.exit` (the last exit) stays for compatibility only.
+- **Statuses:** `programme-stopped`, `membership-cancelled`, `active-returning` (first 28 days after a return),
+  `sync-delayed` (known sync gap; was `unknown`), `inactive-unknown-reason` (was `inactive-no-exit`). `unknown` now
+  means an observation error only. 2.0 runs keep their own names when analysed.
+- **Goals through `js/goalrecord.js`** (added to `app.mjs` MODULES; a build without it is reported as
+  `unavailable-in-build`). Weight (profile goal, real weigh-ins; never for under-18s), squat strength, 5 km, training
+  and calm habits are created, judged weekly with `goalStatus` and recognised only when shown. Pain-free range,
+  countermovement jump, meal logging, longevity actions, skin routines and cycle check-ins are `not-simulated`, with the
+  reason (`GOAL_SUPPORT`). "Withdrawn" needs an explicit goal-withdrawn event; silence never is one.
+- **Runs are written as the phone writes them** (S.runs record plus the guided set), so 5 km goals can be judged.
+- **Behaviour-goal truth counts only the goal's own activity** (a run is not a quiet break).
+
+Feature arms (`FEATURE_ARMS`, `FEATURE_SUPPORT` in `run.mjs`): an arm exists only where the simulator drives real app
+logic and the model has a pathway from it to behaviour; no arm switches off a safety mechanism.
+
+| Feature (brief) | Arm | Support |
+|---|---|---|
+| wins recognition | `recognition=off` | supported |
+| quick start | `quickstart=off` | supported |
+| shorter workouts | `lighter=off` | supported |
+| optional leaderboard | `competition=off` | supported |
+| reminders | `reminders=off` | supported |
+| simplified onboarding, missed-session recovery, next-session guidance, monthly prizes, goal maintenance, progress reports, coaching feedback, re-engagement | none | unsupported (reasons in `FEATURE_SUPPORT`) |
 
 ## Commands
 
@@ -119,6 +152,8 @@ that was not re-checked for this study.
 | startBySource |  | see note: video 1, partner-qr 1.1, friend 1.25, direct 1.15, search 0.9, coach-invite 1.4, invalid-link 0.35 |  | assumption | Relative start rate by entry source; invalid links lose most people unless the app recovers them. |
 | setupFinish | 0.7 | 0.8 | 0.88 | assumption | Chance a starter finishes setup when nothing goes wrong. |
 | setupErrorLoss | 0.55 | 0.45 | 0.35 | assumption | Chance of abandoning when setup misbehaves (lost plan, fall-through, error). |
+| weighInPerDay | 0.45 | 0.45 | 0.45 | assumption | 2.1.0: daily chance a person with a weight goal weighs in while active (about 3 a week, the minimum js/goalrecord.js needs in 7 days). |
+| goalWithdrawAfterMiss | 0.2 | 0.15 | 0.1 | assumption | 2.1.0: chance an active person explicitly withdraws a goal the first time the app shows its date has passed. Silence is never a withdrawal. |
 | firstAction24h | 0.45 | 0.58 | 0.7 | assumption | Chance of a first meaningful action within 24 h after accepting a plan. |
 | adherenceBase | 0.52 | 0.62 | 0.7 | memory | Typical early adherence to planned exercise sessions in app/coaching studies is roughly 50-70% (order of magnitude; no single source re-checked). |
 | dropHalfLifeDays | 75 | 110 | 150 | memory | Meyerowitz-Katz G et al. J Med Internet Res 2020;22:e20283 (PMID 32990635): health-app dropout is high and early. Half-lives are assumptions shaped to it. |
@@ -138,4 +173,6 @@ that was not re-checked for this study.
 
 Evaluator v2 constants (not behaviour): community size 20 [J]; inactivity first assignable 28 days after the last
 meaningful action, with 14 and 60 as sensitivities [J]; acknowledged = opened Home that evening with probability 0.6
-[J, modelled]; 1,000 paired bootstrap resamples, seed 20261218.
+[J, modelled]; 1,000 paired bootstrap resamples, seed 20261218. 2.1.0: "active-returning" for 28 days after a return
+[J]; goal recognition only when Home was opened that Sunday evening, probability 0.6 [J, modelled]; goals compared
+with the truth up to deadline + 60 days [J]; records rounded away from the goal until the true goal is reached [J].
