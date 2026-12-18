@@ -123,6 +123,13 @@ import { ExerciseDetector, PICK_LIST } from './detect.js';
 import { initCalm, renderCalm, startCalmNow } from './calm.js';
 import { initMood, renderMood, renderMoodHome } from './moodui.js';
 import { urgentToday } from './urgent-note.js'; // help before celebrations (M1, 18 Dec 2026)
+import { bodyReviewOn } from './proto-flags.js'; // "Review my body" gate (js/twin/, 18 Dec 2026); the module loads only when on
+import * as PROTO from './proto-flags.js'; // PROTO.atlasOn exists once the QK Atlas branch is merged; until then it is undefined
+let twinUI = null; // js/twin/twin-ui.js once loaded; null means nothing of the review exists on this page
+const twinMod = () => import('./twin/twin-ui.js').then(m => (twinUI = m));
+const twinHost = () => ({ S, persist: () => persist(), go: id => tab(id), toast: m => toast(m), lib: LIB, persona: OP.previewOn() ? OP.previewPersona()?.id || 'preview' : null,
+  anatomyOn: () => moveFlag('anatomyViewer'), openAnat: ctx => openAnat(ctx), atlasOn: () => { try { return typeof PROTO.atlasOn === 'function' && PROTO.atlasOn() === true; } catch { return false; } },
+  rehab: () => { const p = S.rehab?.active, c = p && COND[p.cond]; return c?.area && areaJointOf(c.area) ? { area: areaJointOf(c.area), side: p.injured === 'R' ? 'R' : 'L' } : null; } });
 let brainUI = null, brainLoaded = false;
 const brainMod = () => (brainUI ||= import('./brainui.js').then(m => { m.initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), say: (t, o) => say(t, o) }); brainLoaded = true; return m; }));
 // A Mind tile ([data-brain], on the Mind and Sukoon screens) tapped before js/brainui.js has loaded: load it, then tap again.
@@ -487,6 +494,7 @@ function tab(id) {
   id = HH.canonicalTab(id); if (!document.getElementById(id)) id = 'today'; // an old or unknown link never leaves a blank screen
   const from = cameFrom; cameFrom = null;
   backnav.leave($('.screen.on')?.id);
+  twinUI?.onLeave(); if (id !== 'brain') twinUI?.brainLeave(); // "Review my body" never outlives its route (js/twin/twin-ui.js)
   if (id !== 'board') leaveBoardScreen(); // a board reply still loading may not render or save once the screen has gone (17 Dec 2026)
   if (id !== 'train') document.body.classList.remove('ex-open');
   if (id !== 'today') $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); // Home's tour spotlight only on Home
@@ -510,6 +518,10 @@ function tab(id) {
   if (id === 'help') try { renderHelp(); } catch (e) { console.warn('help', e); }
   if (id === 'talk') try { renderTalk(); } catch (e) { console.warn('talk', e); }
   if (id === 'progress') try { renderMembership(); renderRemember(); } catch (e) { console.warn('remember', e); }
+  if (id === 'progress' || id === 'brain') { // "Review my body" (js/twin/): only when its switch is on; nothing loads otherwise
+    if (bodyReviewOn(S)) twinMod().then(m => { if (!document.getElementById(id)?.classList.contains('on')) return; if (id === 'progress') m.entry(twinHost()); else m.brainCard(twinHost()); }).catch(e => console.warn('body review', e));
+    else twinUI?.removeEntry();
+  }
   if (id === 'vitals') renderVitals();
   if (id === 'brain') { try { HH.renderRecent($('#mindRecent'), recentFacts()); } catch (e) { console.warn('recent changes', e); } try { renderMindHelp(); } catch (e) { console.warn('mind help', e); } try { renderMood(); } catch (e) { console.warn('mood', e); } brainMod().then(m => m.renderBrain()); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
   if (id === 'quran') brainMod().then(m => m.renderQuran());
@@ -3247,7 +3259,7 @@ function nextInFlow(first, finish) {
     const b = workoutBurn();
     const doneIds = [...new Set(S.sessions.filter(s => !s.demo && dayKey(s.at) === dayKey(Date.now()) && s.type !== 'W').map(s => s.ex))];
     const mus = MF.mainMuscles(doneIds, LIB), joints = doneIds.filter(id => LIB[id] && (LIB[id].kind || 'gym') === 'gym' && !CARDIO.isCardio(id, LIB[id])).map(id => ({ id, name: LIB[id].name }));
-    if (showDone({ burn: b.now, rate: { stretch: `${classes.minutes(st)} min`, onRate: r => saveFeel(r, true), onDislike: () => { OPP.recordFelt(S, dayKey(Date.now()), 'disliked'); persist(); }, onNote: saveWorkoutNote, onStretch: () => startClass(st), muscles: mus, onMuscle: saveMuscleFeel, joints, onJoint: saveJointFlag, restAsk: restAskDue() ? answerRestAsk : null } })) { b.later(); try { ENTRY.offerAfterDone({ demo: !doneIds.length }); } catch (e) { console.warn('invite', e); } return; }
+    if (showDone({ burn: b.now, rate: { stretch: `${classes.minutes(st)} min`, onRate: r => saveFeel(r, true), onDislike: () => { OPP.recordFelt(S, dayKey(Date.now()), 'disliked'); persist(); }, onNote: saveWorkoutNote, onStretch: () => startClass(st), muscles: mus, onMuscle: saveMuscleFeel, joints, onJoint: saveJointFlag, restAsk: restAskDue() ? answerRestAsk : null } })) { b.later(); if (bodyReviewOn(S)) { const wid = S.sessions.filter(s => !s.demo && s.workoutId && dayKey(s.at) === dayKey(Date.now())).at(-1)?.workoutId; twinMod().then(m => m.doneContext(twinHost(), wid)).catch(e => console.warn('body review', e)); } try { ENTRY.offerAfterDone({ demo: !doneIds.length }); } catch (e) { console.warn('invite', e); } return; }
     say('Workout done. Every set is logged and your next session is already planned. Cool-down stretch? Six minutes.', { id: 'flow_done', priority: 'high' });
     toast('Workout done ✓ Next session is planned.');
     cooldownOffer(trained);
@@ -3610,13 +3622,13 @@ if (!cloud) { demoInbox(); document.addEventListener('visibilitychange', () => {
 if (cloud) {
   $('#clSend').onclick = async () => { const e = $('#clEmail').value.trim(); if (!e) return; try { await cloud.sendCode(e); $('#clStep2').hidden = false; toast('Code sent. Check your email.'); } catch (err) { toast(err.message); } };
   $('#clVerify').onclick = async () => { try { await cloud.verify($('#clEmail').value, $('#clCode').value);
-    resetBoard('account'); if (owner.claim(S, cloud.uid, { vault: await cycleVault() }) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
+    twinUI?.onLeave(); resetBoard('account'); if (owner.claim(S, cloud.uid, { vault: await cycleVault() }) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
   $('#clJoin').onclick = async () => {
     try { const name = await cloud.joinCoach($('#clInvite').value.trim()); if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) setShare(S.rehab.active, false); persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
   };
   // Signing out forgets the board standing and ends usage sharing for that account (17 Dec 2026, brief §1B).
-  $('#clOut').onclick = () => { resetBoard('logout'); cloud.signOut(); S.cloud = {}; usageAccount(S, null); persist(); renderCoachLink(); };
+  $('#clOut').onclick = () => { twinUI?.onLeave(); resetBoard('logout'); cloud.signOut(); S.cloud = {}; usageAccount(S, null); persist(); renderCoachLink(); };
   // Delete the server account and everything stored with it (Apple 5.1.1(v)). Data on this phone stays; Settings > Delete all my data removes that.
   $('#clDelete').onclick = async () => {
     if (!confirm('Delete your coach account? This deletes your account and everything stored with it on the coach server: training, food, check-ins, chats, scores and shared rehab records. It cannot be undone. Data on this phone is not deleted.')) return;
@@ -7131,7 +7143,7 @@ ENTRY.init({
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
 loadBuildId().catch(() => {}); // the build ID for diagnostics and reports (js/build.js); never blocks start-up
-window.__shred = { S, CONFIG, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
+window.__shred = { S, CONFIG, tab: id => tab(id), twin: () => twinUI, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
 // Demo devices only (qk_demo): feed one movement-check result with made-up skeleton frames, as a finished camera
 // check would, so the browser tests can reach the rehab 3D view without a camera. Same storeRom path as the camera.
 if (DEMO) window.__shred.romSample = (frames, value) => {

@@ -39,6 +39,8 @@ Every default is the behaviour the app had before the switch existed. Turning on
 
 Related 3D switches that stay where they are: `PROTO_FLAGS.heartIllustration` (beating heart during pulse checks,
 `js/proto-flags.js`), the organ, digestion and bowl views (`js/gut.js`, `js/bowl.js`, off).
+`PROTO_FLAGS.bodyReview` (off) is the "Review my body" page on Progress and the six-cue practice in Mind
+(`js/twin/`); off means no module is fetched and nothing is shown or stored. See `docs/twin/INTEGRATION.md`.
 
 ### Testing on one phone
 
