@@ -136,3 +136,36 @@ Without PGlite it prints `SKIPPED` and passes, so `npm run test:unit` stays gree
 - The week a member joins counts in full on the board.
 - If two phones disagree, the most recent choice wins, and a leave is never undone by an older join.
 - Usage counts are capped at 10000 of one kind per day, and format versions at 1–100 (sanity limits).
+
+## Monthly prize offers (18 Dec 2026, V300 audit Phase 2)
+
+**The defect.** A coach had one prize list (`profiles.prizes`, "for this month"). When the coach confirmed last
+month's winners, the dashboard sent the current list's text, and `award_set` stored it. So a new month's description
+could become an older month's award terms. `tests/prize-offers.pglite.mjs` part 1 reproduces it.
+
+**What `supabase/migrations/20261219_prize_offers.sql` does.** It is additive, safe to re-run, and NOT applied.
+
+- `prize_offers` keeps one description per coach, board month and place, with a version and an audit trail (`prize_offer_audit`).
+- Coaches write offers through `prize_offer_set`.
+  - A closed month cannot be changed.
+  - A place that already has a confirmed or given award cannot be changed.
+- An older app that still writes `profiles.prizes` updates only the current month's offers.
+- `award_set` takes the prize from the offer for that month and place. The text the app sends is ignored.
+- A confirmation with no offer is recorded without a prize. If the app sent text, the award is marked `needs_clarification` and the text is kept in `terms_note`.
+- A direct write to `rewards` from an app cannot change the prize of a confirmed or given award.
+- Legacy records:
+  - The current `profiles.prizes` list is copied to the current board month only.
+  - Outstanding legacy awards (under review or confirmed) are flagged `needs_clarification`, and their text is kept.
+  - Given and withdrawn awards are kept as recorded.
+  - `award_terms_clarify` lets the coach record the real terms once, with an audit row.
+- `my_prizes()` returns this board month's offers, and only to members on the board.
+- These stay as they were: eligibility, the 24-hour grace, three places, one live award per place (so a second confirmation for a place fails), withdrawal and the audit trail.
+- Fulfilment is not blocked by unclear terms. [J] The flag stays until clarified.
+
+**Apply.** Run it after `20261218_board_consent.sql`, in the SQL editor, when QK decides.
+
+**Roll back.** Run `supabase/migrations/rollback/20261219_prize_offers_down.sql`.
+
+- It restores the 18 Dec `my_prizes` and `award_set` and removes the new triggers and functions.
+- It keeps the offers, their audit and the new `rewards` columns, so the migration can be applied again.
+- An optional block at the end drops the data. Export it first.
