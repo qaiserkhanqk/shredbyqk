@@ -4,11 +4,12 @@
 import * as MD from './mood.js';
 import { crisisLine, NUMBERS } from './safety.js';
 import * as BC from './brain-checkin.js';
-import { isCrisis, isDistress } from './muhammad-safety.js';
+import { noteSafety, guardedSave } from './urgent-note.js';
 
 /** What a saved note said about safety, checked on the phone with the same rules as Muhammad's chat (launch brief §07).
- *  The note itself never leaves the phone and nobody is notified: the person is shown help, nothing more. */
-export const noteSafety = text => (isCrisis(text) ? 'crisis' : isDistress(text) ? 'distress' : null);
+ *  The note itself never leaves the phone and nobody is notified: the person is shown help, nothing more.
+ *  18 Dec 2026: the check now lives in js/urgent-note.js so every note box shares it (M1); same rules, same answers. */
+export { noteSafety };
 export const skippedToday = (S, now = Date.now()) => S?.moodSkip === MD.dayKey(now);
 
 const $ = s => document.querySelector(s);
@@ -16,6 +17,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 let ctx; // { S, persist, toast }
 let range = 7;
 let noteFlag = null; // 'crisis' | 'distress' after a saved note that sounds unsafe; cleared on the next note
+let noteFlagUid = null; // the account it belongs to: another account signed in on this phone never sees it (18 Dec 2026)
 
 export function initMood(c) {
   ctx = c;
@@ -31,8 +33,8 @@ export function initMood(c) {
       S.moodLog = MD.logMood(S.moodLog, { energy: cur.energy === +arg ? null : +arg }, now); ctx.persist();
     } else if (act === 'note') {
       const inp = b.closest('.mood-card')?.querySelector('.mood-note'); if (!inp || !MD.todayEntry(S.moodLog, now)) return;
-      S.moodLog = MD.logMood(S.moodLog, { note: inp.value }, now); ctx.persist(); noteFlag = noteSafety(inp.value);
-      if (!noteFlag) ctx.toast(inp.value.trim() ? 'Note saved. It stays on this phone.' : 'Note removed.');
+      S.moodLog = MD.logMood(S.moodLog, { note: inp.value }, now); const g = guardedSave(inp.value, ctx.persist); noteFlag = g.flag; noteFlagUid = S.ownerUid || 'local';
+      if (!g.saved) ctx.toast('The note could not be saved on this phone.'); else if (!noteFlag) ctx.toast(inp.value.trim() ? 'Note saved. It stays on this phone.' : 'Note removed.');
     } else if (act === 'skip') {
       // Skip is "not answered", never "fine": nothing goes into the mood log, and Home won't ask again today.
       S.moodSkip = MD.dayKey(now); ctx.persist(); ctx.toast('Skipped for today. You can still check in any time.');
@@ -97,6 +99,7 @@ function chart(log, days, now) {
   return { svg: `<svg viewBox="0 0 ${W} ${H + 2}" class="mood-chart" role="img" aria-label="Mood over the last ${days} days: ${a.n} days logged${a.avg != null ? `, average ${a.avg} out of 5` : ''}">${bars}${lab}</svg>`, a };
 }
 
+const flagNow = () => (noteFlag && noteFlagUid === (ctx.S.ownerUid || 'local') ? noteFlag : null);
 function noteSupportHTML(flag) {
   if (!flag) return '';
   return flag === 'crisis'
@@ -121,9 +124,9 @@ export function renderMood() {
       ${cur ? `<div class="mood-energy" role="group" aria-label="Energy (optional)"><span class="muted small">Energy</span>${MD.ENERGY.map(x => `<button type="button" class="mood-chip${cur.energy === x.v ? ' on' : ''}" data-mood="energy:${x.v}" aria-pressed="${cur.energy === x.v}">${esc(x.word)}</button>`).join('')}</div>
       <div class="mood-note-row"><input type="text" class="mood-note" id="moodNote" maxlength="${MD.MOOD.noteMax}" placeholder="One line about today (optional)" aria-label="Note about today (optional)" value="${esc(cur.note || '')}"><button type="button" class="ghost" data-mood="note">Save</button></div>
       <p class="muted small" style="margin:0">Your note stays on this phone.</p>${BC.extrasHTML(cur, ctx.extras?.() || {})}` : ''}
-      ${cur && !st && !noteFlag ? nextStepHTML(cur.mood) : ''}
+      ${cur && !st && !flagNow() ? nextStepHTML(cur.mood) : ''}
     </div>
-    ${noteSupportHTML(noteFlag)}
+    ${noteSupportHTML(flagNow())}
     ${!logged ? '<p class="muted small" style="margin:0 4px" id="moodChartEmpty">Your mood chart and patterns start after your first check-in.</p>' : `<div class="card stack" id="moodChartCard">
       <div class="card-head"><b>Your mood</b><div class="seg" role="group" aria-label="Chart range"><button type="button" class="${range === 7 ? 'on' : ''}" data-mood="range:7" aria-pressed="${range === 7}">7 days</button><button type="button" class="${range === 30 ? 'on' : ''}" data-mood="range:30" aria-pressed="${range === 30}">30 days</button></div></div>
       ${c.svg}
