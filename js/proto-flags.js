@@ -18,6 +18,10 @@ export const PROTO_FLAGS = {
   // only, OFF until acceptance testing and the asset-rights review are done. Also on for one browser tab with ?atlas=1
   // (atlasOn below), so a web preview needs no settings change; the native app has no address bar, so it uses this switch.
   atlasV2: { default: false, label: 'QK Atlas 3D views (staging)', desc: 'Adds one "Explore" button to training, lab, rehab, skin, hair, brain, heart, food and progress screens. It opens educational 3D models. They are illustrations, not pictures of your body, and they change none of your numbers.' },
+  // js/twin/ (QK My Body kit, 18 Dec 2026): one "Review my body" button on Progress, a private side-by-side review of the
+  // person's own records, plus the six-cue practice in Mind. OFF until QK reviews it and the device checks are done.
+  // Turning it on turns nothing else on (3D still follows anatomyViewer and the Atlas switch). docs/twin/INTEGRATION.md.
+  bodyReview: { default: false, label: 'Review my body (prototype)', desc: 'Adds one "Review my body" button to Progress: your own steps, sleep, mood, pulse, waist, blood results and workouts side by side, with 7 to 365-day comparisons. Also adds a six-cue attention practice to Mind. Nothing leaves this phone and nothing in your plan changes.' },
 };
 /** QK Atlas gate. ?atlas=1 turns it on for this tab (kept in sessionStorage, because a campaign link cleans the address
  *  bar), ?atlas=0 turns that off; otherwise the atlasV2 switch above decides. Default: off. */
@@ -29,6 +33,13 @@ export function atlasOn(loc = globalThis.location, storage = globalThis.localSto
     else if (tab?.getItem('qk_atlas') === '1') return true;
   } catch {}
   return readProtoFlags(storage).atlasV2 === true;
+}
+/** The "Review my body" gate. Off unless this phone switched it on; never for a known under-18 [J] (the review shows
+ *  blood results and body measures, which the app keeps from under-18s elsewhere). */
+export function bodyReviewOn(S, storage = globalThis.localStorage) {
+  if (readProtoFlags(storage).bodyReview !== true) return false;
+  const p = S?.profile || {}, age = +p.age;
+  return !(p.ageBand === 'under18' || (age > 0 && age < 18));
 }
 export const PROTO_KEY = 'shred_proto_flags_v1';
 export function readProtoFlags(storage = globalThis.localStorage) {

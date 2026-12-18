@@ -91,6 +91,7 @@ export function cardHTML({ on = switchOn(), active = ACTIVE } = {}) {
     <label class="check"><input type="checkbox" id="opImaging" ${imagingOn() ? 'checked' : ''}> Scan reports in rehab (test, this phone only)</label>
     <label class="check"><input type="checkbox" id="opScalp" ${readProtoFlags().scalpScanner ? 'checked' : ''}> Scalp scanner on the Hair page (prototype, this phone only)</label>
     <label class="check"><input type="checkbox" id="opAtlas" ${readProtoFlags().atlasV2 ? 'checked' : ''}> QK Atlas 3D views (staging, this phone only)</label>
+    <label class="check"><input type="checkbox" id="opBody" ${readProtoFlags().bodyReview ? 'checked' : ''}> Review my body on Progress (prototype, this phone only)</label>
     <label class="check"><input type="checkbox" id="opScanRules" ${readImagingFlags().scanRules ? 'checked' : ''}> Scan tick-list rules change the programme (draft, not signed off; this phone only)</label>`;
 }
 
@@ -132,6 +133,7 @@ export function initOwnerPreview({ toast = () => {} } = {}) {
       renderCard();
     }
     if (e.target.id === 'opPick' && e.target.value) enterPreview(e.target.value);
+    if (e.target.id === 'opBody') { setProtoFlag('bodyReview', e.target.checked); toast(e.target.checked ? 'Review my body on for this phone. Open Progress.' : 'Review my body off.'); }
     if (e.target.id === 'opScalp') { setProtoFlag('scalpScanner', e.target.checked); toast(e.target.checked ? 'Scalp scanner on for this phone. Open Longevity, then Hair.' : 'Scalp scanner off.'); }
     if (e.target.id === 'opAtlas') { setProtoFlag('atlasV2', e.target.checked); toast(e.target.checked ? 'QK Atlas on for this phone. Look for the Explore button on Training, Rehab, Skin, Hair, Brain and Food.' : 'QK Atlas off.'); }
     if (e.target.id === 'opImaging') { setImagingFlag('imagingReport', e.target.checked); toast(e.target.checked ? 'Scan reports on for this phone. Open Rehab to see it.' : 'Scan reports off.'); }

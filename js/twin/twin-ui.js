@@ -1,0 +1,203 @@
+// "Review my body": Shred's side of the QK My Body kit (18 Dec 2026). Loaded with import() only when bodyReviewOn()
+// (js/proto-flags.js) is true, so with the switch off nothing here is fetched, drawn, stored or listened for.
+//
+//   entry(host)          one "Review my body" button on Progress, under the weekly report card
+//   open(host)           full-screen private dialog: a one-time consent, then js/twin/host.js attach()
+//   close()              abort + dispose (route exit, sign-out, account switch, switch off, consent withdrawn)
+//   doneContext(host,id) optional workout details on the finish screen (effort, surface, shoes; skip / same as last)
+//   brainCard(host)      the six-cue practice inside Mind
+//
+// host = { S, persist, go(tabId), toast, lib, persona (owner preview id or null), anatomyOn(), openAnat(ctx),
+//          atlasOn(), rehab() → { area, side } | null }. Nothing here sends anything anywhere: openReview only opens an existing screen.
+import { bodyReviewOn } from '../proto-flags.js';
+import { sleepByWakeDay, pickSleepSource } from '../daily-inputs.js';
+import { summaryLines } from '../brain-report.js';
+import { bendSeries } from '../anatomy-4d.js';
+import { openFor } from '../anatomy-viewer.js';
+import { dayIn } from '../homecontext.js';
+import * as GR from '../goalrecord.js';
+import { welcomeBack } from '../personal.js';
+import { attach } from './host.js';
+import { mount } from './view.js';
+import { mountPractice } from './practice.js';
+import { subjectOf, observationsFrom, sessionsFrom, sleepMethod, reportFor, savedOrSummary, lapse, SURFACE_SPORTS, SURFACES } from './records.js';
+
+export const CONSENT_VERSION = 1;
+export const CONSENT_TEXT = 'This page puts your own records side by side: steps, sleep, mood, resting pulse, waist, blood results you typed in, fitness estimates and completed workouts. It is worked out on this phone and nothing is sent anywhere. It does not change your plan, and it is not a medical assessment. You can turn it off at any time.';
+const MOVE_WHY = 'Performance Lab replays stay with your coach: the version released to you has your findings and plan, not the frame-by-frame angles, so no replay is shown here.';
+
+let live = null; // { controller, dialog, dispose, key }
+const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } };
+const consented = S => S?.twin?.consent?.v === CONSENT_VERSION && Number.isFinite(S.twin.consent.at);
+/** Who is looking, from the host's live state. Rechecked before every render and every action. */
+const keyOf = host => [subjectOf(host.S, host.persona), bodyReviewOn(host.S) ? 1 : 0, consented(host.S) ? 1 : 0].join('|');
+
+export function entry(host) {
+  const box = document.getElementById('progress');
+  if (!box || box.querySelector('[data-twin-entry]') || !bodyReviewOn(host.S)) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'card b-card'; b.dataset.twinEntry = '1';
+  b.innerHTML = '<span><span class="eyebrow">Your records</span><b class="display h2" style="display:block">Review my body</b><span class="muted small">Your own numbers side by side, private to you</span></span><span class="b-chev">›</span>';
+  b.onclick = () => open(host);
+  const after = box.querySelector('[data-go="report"]');
+  if (after) after.after(b); else box.append(b);
+}
+/** Remove the entry (switch turned off). */
+export function removeEntry() { document.querySelectorAll('[data-twin-entry]').forEach(b => b.remove()); }
+
+export function close() {
+  const l = live; live = null; if (!l) return;
+  try { l.controller.abort(); } catch {}
+  try { l.dispose?.(); } catch {}
+  if (l.dialog.open) l.dialog.close();
+  l.dialog.remove();
+  if (l.prev?.isConnected) l.prev.focus?.({ preventScroll: true });
+}
+/** Called by the app on any tab change, sign-in, sign-out or account switch: the review never outlives its route. */
+export const onLeave = () => close();
+
+export function open(host) {
+  close();
+  if (!bodyReviewOn(host.S)) return;
+  const dialog = document.createElement('dialog'), controller = new AbortController();
+  dialog.className = 'twin-dialog'; dialog.setAttribute('aria-label', 'Review my body');
+  dialog.style.cssText = 'position:fixed;inset:0;margin:0;inline-size:100%;block-size:100%;max-inline-size:100%;max-block-size:100%;padding:12px 12px 24px;border:0;background:var(--ink,#060708);color:var(--text,#e9eaec);overflow:auto;overscroll-behavior:contain';
+  const bar = document.createElement('div'); bar.className = 'btn-row'; bar.style.margin = '0';
+  const back = document.createElement('button'); back.type = 'button'; back.className = 'back'; back.textContent = '‹ Progress'; back.onclick = close;
+  bar.append(back);
+  const body = document.createElement('div');
+  dialog.append(bar, body); document.body.append(dialog);
+  dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  live = { controller, dialog, dispose: null, prev: document.activeElement, key: keyOf(host) };
+  try { dialog.showModal(); } catch { dialog.setAttribute('open', ''); }
+  if (!consented(host.S)) return consentStep(host, body);
+  render(host, body, controller);
+  back.focus({ preventScroll: true });
+}
+
+function consentStep(host, body) {
+  body.innerHTML = '<div class="card stack" style="max-inline-size:640px;margin:24px auto"><span class="eyebrow">Before you start</span><h1 class="display h1" style="margin:0">Review my body</h1><p></p><div class="btn-row"><button type="button" class="cta" data-twin="yes">Show my review</button><button type="button" class="ghost" data-twin="no">Not now</button></div></div>';
+  body.querySelector('p').textContent = CONSENT_TEXT;
+  body.querySelector('[data-twin="no"]').onclick = close;
+  body.querySelector('[data-twin="yes"]').onclick = () => {
+    host.S.twin = { ...(host.S.twin || {}), consent: { v: CONSENT_VERSION, at: Date.now() } }; host.persist();
+    const l = live; if (!l) return; l.key = keyOf(host); body.replaceChildren(); render(host, body, l.controller);
+  };
+  body.querySelector('[data-twin="yes"]').focus({ preventScroll: true });
+}
+
+/** Withdraw consent: the review closes and its own record (S.twin, S.workoutContext) is kept or removed as chosen. */
+export function revoke(host, { forget = false } = {}) {
+  const t = host.S.twin || {}; host.S.twin = { ...t, consent: null, withdrawnAt: Date.now() };
+  if (forget) delete host.S.workoutContext;
+  host.persist(); close();
+}
+
+/** Everything the review shows, from this person's own records only. Pure apart from reading host.S. */
+export function context(host, { now = Date.now(), signal } = {}) {
+  const S = host.S, subject = subjectOf(S, host.persona), day = dayIn(now, tz()), key = keyOf(host);
+  const sessions = sessionsFrom(S, { subject, day, lib: host.lib });
+  return {
+    enabled: bodyReviewOn(S), consent: consented(S), subject, day, now,
+    // The owner, the switch and consent at the time of opening must all still hold.
+    isCurrent: id => id === subjectOf(host.S, host.persona) && keyOf(host) === key && !!live && live.key === key,
+    scopedState: { health: { data: { nights: S.health?.data?.nights || {} } }, readiness: S.readiness || [] },
+    sleepAllowed: true, sleepMethod,
+    observations: observationsFrom(S, { subject, day, now }), sessions,
+    privateReportAllowed: true, reportOwner: subject, report: reportFor(S, day),
+    replayAllowed: false, replayOwner: null, frames: [], side: null, // see MOVE_WHY
+    signal, openReview: () => { close(); host.go('report'); },
+  };
+}
+
+/** Small win, restart and reached-goal choices, from the app's own rules (js/personal.js, js/goalrecord.js). */
+export function coaching(host, sessions, day, now = Date.now()) {
+  const out = {}, l = lapse(sessions, day);
+  if (l.returnedAfter) out.win = `You are back after ${l.returnedAfter} days off. That return counts.`;
+  const wb = welcomeBack((host.S.sessions || []).filter(s => !s.demo), { now });
+  if (l.since != null && l.since >= 14) out.restart = `Your last workout was ${l.since} days ago. ${wb ? 'The app already starts you lighter and builds back up over a few sessions.' : ''} A short session is a good restart.`;
+  if (l.since == null) out.restart = 'No completed workout yet. A short first session is a good start.';
+  const cg = GR.cardGoal(host.S, { now, tz: tz() });
+  if (cg) {
+    const wn = GR.winAndNext(host.S, cg.id, { now, tz: tz() });
+    const PREVIEW = { keep: 'Records that you will keep your routine. The app checks in with you in a few weeks.', new: 'Records that you want something new. Your current plan stays until you choose one.', less: 'Records that you want fewer check-ins. The app checks in again in a few weeks.', pause: 'Records a break. Nothing counts against you while you are on a break, and the app checks in later.', finish: 'Records that you are finishing with a plan you can keep. No follow-up is set.' };
+    out.goal = { id: cg.id, win: wn.win, choices: GR.NEXT.map(n => ({ id: n.id, label: n.label, preview: PREVIEW[n.id] || '' })) };
+  }
+  return out;
+}
+
+function anatomyFor(host, sessions) {
+  const list = [];
+  if (host.anatomyOn()) {
+    const r = host.rehab?.();
+    if (r?.area) list.push({ id: 'rehab', label: `Reference bones: ${r.side === 'R' ? 'right' : r.side === 'L' ? 'left' : ''} ${r.area.toLowerCase()}`.replace('  ', ' '), where: 'movement' });
+    if (sessions.length) list.push({ id: 'muscles', label: 'Muscles from your last workout in 3D', where: 'movement' });
+  }
+  if (host.atlasOn()) for (const [id, label] of [['atlas:5', 'Body systems'], ['atlas:4', 'Heart'], ['atlas:2', 'Brain'], ['atlas:6', 'A meal'], ['atlas:0', 'Movement']]) list.push({ id, label, where: 'systems' });
+  return list;
+}
+
+function render(host, body, controller) {
+  const ctx = context(host, { signal: controller.signal });
+  const lastGroups = [...ctx.sessions].reverse().find(s => s.groups.length)?.groups || [];
+  const opts = {
+    coaching: coaching(host, ctx.sessions, ctx.day), anatomy: anatomyFor(host, ctx.sessions), replayWhy: MOVE_WHY,
+    onNav: id => { close(); host.go(id); },
+    onAnatomy: id => {
+      if (id === 'rehab') { const r = host.rehab?.(); return r ? host.openAnat({ feature: 'rehab', joint: r.area, side: r.side }) : undefined; }
+      if (id === 'muscles') return host.openAnat({ feature: 'gym', muscles: lastGroups.map(g => (g === 'Arms' ? 'Biceps' : g)) });
+      if (id.startsWith('atlas:')) import('../atlas-v2/host.js').then(m => m.present(+id.slice(6), {})).catch(() => host.toast('3D views are not on this version of the app yet.'));
+    },
+    onGoal: (goalId, choice) => {
+      const before = structuredClone(host.S.goalRecords || []);
+      const r = GR.setNext(host.S, goalId, choice, Date.now(), { tz: tz() });
+      if (!r) return null;
+      host.persist();
+      return () => { host.S.goalRecords = before; host.persist(); };
+    },
+    onRevoke: () => revoke(host),
+  };
+  if (live) live.dispose = attach(body, ctx, { sleepByWakeDay, pickSleepSource, summaryLines: savedOrSummary(summaryLines), bendSeries, openFor }, mount, opts);
+}
+
+/* ---------- Optional workout details on the finish screen ---------- */
+/** Adds a small "Workout details (optional)" block under the finish screen. Never required; Skip leaves nothing. */
+export function doneContext(host, workoutId) {
+  const box = document.getElementById('doneBody');
+  if (!box || !workoutId || box.querySelector('[data-twin-ctx]') || !bodyReviewOn(host.S) || !consented(host.S)) return;
+  const sets = (host.S.sessions || []).filter(s => s.workoutId === workoutId && !s.demo);
+  const kinds = sets.map(s => String(s.kind || '').toLowerCase());
+  const sport = kinds.find(k => ['run', 'running'].includes(k)) ? 'run' : kinds.find(k => ['walk', 'walking'].includes(k)) ? 'walk' : 'gym';
+  const surfaces = SURFACE_SPORTS.includes(sport);
+  const prev = Object.values(host.S.workoutContext || {}).filter(c => c?.sport === sport).sort((a, b) => b.at - a.at)[0] || null;
+  const d = document.createElement('details'); d.dataset.twinCtx = '1'; d.className = 'card';
+  d.innerHTML = `<summary>Workout details (optional)</summary><div class="stack"><label class="field">How hard was it overall? (1 easy, 10 maximum)<input type="range" min="1" max="10" value="5" data-k="effort"><output data-o="effort">5</output></label>
+  ${surfaces ? `<label class="field">Surface<select data-k="surface"><option value="">Not saying</option>${Object.entries(SURFACES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+  <label class="field">Shoes (a short name you will recognise, like "blue trainers")<input type="text" maxlength="24" data-k="shoe" autocomplete="off"></label>` : ''}
+  <div class="seg" role="group" aria-label="Muscles afterwards"><button type="button" data-feel="clear">No soreness</button><button type="button" data-feel="sore">Sore</button></div>
+  <p class="muted small" style="margin:0">Pain in a joint? Use "This hurts" on that exercise, so it goes to your coach's pain check.</p>
+  <div class="btn-row"><button type="button" class="cta" data-twin="save">Save details</button>${prev ? '<button type="button" class="ghost" data-twin="same">Same as last time</button>' : ''}<button type="button" class="ghost" data-twin="skip">Skip</button></div></div>`;
+  box.append(d);
+  let feel = null;
+  const val = k => d.querySelector(`[data-k="${k}"]`)?.value;
+  d.querySelector('[data-k="effort"]').oninput = e => { d.querySelector('[data-o="effort"]').textContent = e.target.value; };
+  d.querySelectorAll('[data-feel]').forEach(b => { b.onclick = () => { feel = b.dataset.feel; d.querySelectorAll('[data-feel]').forEach(x => x.classList.toggle('on', x === b)); }; });
+  const save = c => {
+    const shoe = String(c.shoe || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
+    (host.S.workoutContext ||= {})[workoutId] = { at: Date.now(), sport, effort: Number.isInteger(+c.effort) ? +c.effort : null, surface: SURFACES[c.surface] ? c.surface : null, shoe: shoe || null, feel: ['clear', 'sore'].includes(c.feel) ? c.feel : null };
+    host.persist(); d.open = false; d.querySelector('summary').textContent = 'Workout details saved (edit any time by opening this again)';
+  };
+  d.querySelector('[data-twin="save"]').onclick = () => save({ effort: val('effort'), surface: val('surface'), shoe: val('shoe'), feel });
+  d.querySelector('[data-twin="same"]')?.addEventListener('click', () => save({ effort: prev.effort, surface: prev.surface, shoe: prev.shoe, feel }));
+  d.querySelector('[data-twin="skip"]').onclick = () => d.remove();
+}
+
+/* ---------- Mind ---------- */
+let practiceOff = null;
+export function brainCard(host) {
+  practiceOff?.(); practiceOff = null;
+  const box = document.getElementById('brain');
+  if (!box || !bodyReviewOn(host.S)) return;
+  practiceOff = mountPractice(box);
+}
+export function brainLeave() { practiceOff?.(); practiceOff = null; }

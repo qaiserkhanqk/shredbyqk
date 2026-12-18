@@ -1,7 +1,7 @@
 // Offline support: the app shell and the default model are cached at install, so the app opens with no
 // signal at the gym. App code (HTML, JS, CSS) is network-first: online, every deploy reaches the phone on
 // its next open; offline, the cached copy is used. Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v297';
+const CACHE = 'shred-qk-v298';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/goalrecord.js',
@@ -32,6 +32,13 @@ const SHELL = [
   'js/atlas-v2/host.js',
   'js/atlas-v2/reuse.js',
   'js/atlas-v2/viewer.js',
+  'js/twin/core.js',
+  'js/twin/bridge.js',
+  'js/twin/host.js',
+  'js/twin/view.js',
+  'js/twin/practice.js',
+  'js/twin/records.js',
+  'js/twin/twin-ui.js',
   'js/remember.js',
   'js/talk.js',
   'js/membership.js',
