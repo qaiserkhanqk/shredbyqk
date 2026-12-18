@@ -8485,7 +8485,7 @@ const isRehab = () => S.profile?.area === 'rehab' || !!S.rehab?.active || (S.pro
 // programme (or "Train for a sport" in Profile), rehab only with a rehab plan running; the rest behind "Other programmes".
 function applyToolPrefs() {
   const sec = trainSec(), a = $('#athleteTools'), r = $('#rehabTools'), pl = $('#painLine'), perf = $('#perfLine');
-  if (a) a.hidden = !sec.sportTools; if (r) r.hidden = !sec.rehab; if (pl) pl.hidden = sec.rehab;
+  if (a) a.hidden = !sec.sportTools; if (r) r.hidden = !sec.rehab; if (pl) pl.hidden = sec.rehab; if ($('#painLink')) $('#painLink').hidden = sec.rehab;
   if (perf) perf.hidden = true; // athletes only (QK 2026-12-12): athletes get the Performance lab section itself
   const hl = $('#hybridLine'), pg = $('#pickGym'); if (hl) hl.hidden = sec.kind === 'hybrid'; if (pg) pg.hidden = sec.kind === 'gym';
   const t = r?.querySelector('[data-go=rehab]'), rp = S.rehab?.active, c = rp && COND[rp.cond];
