@@ -4,6 +4,9 @@ export const PROTO_FLAGS = {
   // js/heartbeat.js + js/heart3d.js. ON by default since 17 Dec 2026 (QK: "turn on the heart illustration"); a phone can
   // still switch it off (setProtoFlag). Drawing is paced so it never takes time from the pulse reading (framePace).
   heartIllustration: { default: true, label: 'Beating heart drawing during pulse checks', desc: 'While the camera reads your pulse, a drawn heart moves once for each beat it picks up. It is an illustration, not an image of your heart, and it does not change your numbers.' },
+  // js/skin3d.js: 3D cut-away block of scalp (Hair page) and face skin (Skin page), built in code from published
+  // measurements (docs/research/skin3d-sources-2026-12-18.md), 18 Dec 2026. Off until QK reviews it.
+  skinTissue3D: { default: false, label: '3D skin and scalp cross-section (prototype)', desc: 'Adds a 3D block of skin you can turn, on the Skin and Hair pages, with its layers, hair follicles and glands labelled. It is an illustration, not a picture of your skin.' },
   // js/library-gaps.js: 10 exercises from free-exercise-db (public domain), 17 Dec 2026.
   libraryGaps: { default: false, label: 'Extra exercises: pullover, glute-ham raise and more (prototype)', desc: 'Adds 10 common gym exercises the library was missing, with voice guidance. Off until the coaching text is reviewed.' },
 };

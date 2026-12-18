@@ -236,6 +236,17 @@ const skinCheckMod = () => (skinCheckUI ||= import('./skincheck-ui.js').then(m =
 let jointsUI = null; // joints, flares and medicines on the Rehab page (js/joints-ui.js), loaded the first time Rehab opens
 const jointsMod = () => (jointsUI ||= import('./joints-ui.js').then(m => { m.initJoints({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), cloud: () => cloud, syncNow: () => syncNow() }); return m; }));
 let hairUI = null;
+// 3D skin and scalp cross-section (prototype, flag skinTissue3D in js/proto-flags.js): js/skin3d.js, mounted once per
+// page into #skTissue / #hrTissue. Nothing is loaded while the flag is off.
+const tissueMounts = {};
+function mountTissue(id) {
+  import('./proto-flags.js').then(({ readProtoFlags }) => {
+    const el = $(id === 'hair' ? '#hrTissue' : '#skTissue'); if (!el) return;
+    if (!readProtoFlags().skinTissue3D) { tissueMounts[id]?.stop(); delete tissueMounts[id]; el.hidden = true; return; }
+    if (tissueMounts[id]) return;
+    import('./skin3d.js').then(m => { tissueMounts[id] = m.mountTissue3D(el, { kind: id === 'hair' ? 'scalp' : 'face', size: m.tissueSize(Math.min(innerWidth, el.parentElement?.clientWidth || innerWidth)) }); }).catch(e => console.warn('skin 3D', e));
+  }).catch(e => console.warn('proto flags', e));
+}
 // OA class, flare-day switch and brisk walking plan (js/programmes-ui.js, 2026-12-10).
 let progUI = null;
 const progMod = () => (progUI ||= import('./programmes-ui.js').then(m => { m.initProgrammes({ S, persist: () => persist(), toast: t => toast(t), rerender: () => renderRehab() }); return m; }));
@@ -501,6 +512,7 @@ function tab(id) {
   if (id !== 'skincheck') skinCheckLoaded?.leaveSkinCheck();
   if (id === 'skincheck') skinCheckMod().then(m => m.renderSkinCheck());
   if (id === 'hair') hairMod().then(m => m.renderHair());
+  if (id === 'skin' || id === 'hair') mountTissue(id); // 3D skin / scalp block (prototype flag skinTissue3D)
   if (id === 'combine') renderCombine();
   if (id === 'board') renderBoard();
   if (id === 'report') renderReport();
