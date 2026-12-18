@@ -13,7 +13,7 @@
 //     correction for review instead (js/awards.js), never silently applied to a confirmed month;
 //   • bounded: at most MAX_WEEKS weeks are looked at.
 import { weekScore, targetFor, SCORING } from './leaderboard.js';
-import { EVIDENCE_VERSION } from './evidence.js';
+import { COMP_EVIDENCE_VERSION } from './compevidence.js'; // 18 Dec 2026: 2 = one competition-evidence layer, community days
 import { legacyMonthOf, compWeekKey, compWeekStart } from './periods.js';
 
 export const RULES_VERSION = 1;      // current season rules (js/leaderboard.js weekScore, with the 15 Dec 2026 fixes)
@@ -49,7 +49,7 @@ export function planUploads(S, { now = Date.now(), uid, sent = {}, tz } = {}) {
     if (was && was.score === r.score) continue;
     if (!was && r.score <= 0) continue; // never had points: nothing to correct
     if (!inOpen) { if (was) corrections.push({ week: wk, was: was.score, now: r.score }); continue; }
-    rows.push({ client_id: uid, week: wk, score: r.score, parts: r.parts, rules_version: RULES_VERSION_OF[r.rule] ?? RULES_VERSION, evidence_version: EVIDENCE_VERSION, rev: now, updated_at: new Date(now).toISOString() });
+    rows.push({ client_id: uid, week: wk, score: r.score, parts: r.parts, rules_version: RULES_VERSION_OF[r.rule] ?? RULES_VERSION, evidence_version: COMP_EVIDENCE_VERSION, rev: now, updated_at: new Date(now).toISOString() });
   }
   return { rows, corrections };
 }

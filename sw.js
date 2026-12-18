@@ -223,6 +223,8 @@ const SHELL = [
   'js/lab-twophone.js',
   'print/lab-board.pdf',
   'js/leaderboard.js',
+  'js/activity-gate.js', // 18 Dec 2026: one activity decision (V300 audit Phase 1)
+  'js/compevidence.js', // 18 Dec 2026: one competition-evidence layer (V300 audit Phase 2)
   'js/library-athlete.js',
   'js/library-extra.js',
   'js/library-gaps.js',

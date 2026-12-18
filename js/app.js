@@ -232,6 +232,7 @@ import * as ENTRY from './entry-ui.js'; // the two starts, campaign links and th
 import { entitlement as billingOf } from './membership.js';
 import * as todayCard from './todaycard.js';
 import * as HP from './homeplan.js';
+import { activityGate } from './activity-gate.js'; // one decision for every activity prompt (V300 audit, 18 Dec 2026)
 import * as HCX from './homecontext.js'; // Home's one current context, built before anything on Home is drawn
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
@@ -1106,7 +1107,7 @@ function renderHomeScore() {
   const safe = (name, f, d) => { try { return f(); } catch (e) { console.warn('score card ' + name, e); return d; } };
   const scores = safe('scores', () => allScores(S), {});
   safe('freeze', () => { if (freezeTarget(S)) store.save(S); }); // this week's planned days, frozen on first sight (brief §5.3)
-  const week = safe('week', () => weekScore(S), null);
+  const week = safe('week', () => weekScore(S, null, Date.now(), { readiness: readyLevelNow() }), null);
   // Today's context, never a step left over from another render or another day (owner's brief §4, 17 Dec 2026).
   if (!homeCtx || !HCX.fresh(homeCtx.step, HCX.dayIn(Date.now(), homeCtx.tz))) safe('context', () => buildHomeCtx(readyLevelNow()));
   const mode = HCX.walkMode(homeCtx), rest = mode.rest;
@@ -3345,7 +3346,7 @@ $('#remindNotify').onclick = async () => {
 async function checkReminder() {
   if (!S.profile.remind || !('Notification' in window) || Notification.permission !== 'granted') return;
   const trainedToday = S.sessions.some(x => new Date(x.at).toDateString() === new Date().toDateString());
-  if (!dueToday(S.plan, { trainedToday, notifiedOn: S.prog?.notifiedOn })) return;
+  if (!dueToday(S.plan, { trainedToday, notifiedOn: S.prog?.notifiedOn, skip: d => gateNow(d.getTime())?.exercise === false })) return;
   const rows = planToday().filter(r => r.rx);
   const body = rows.length ? rows.slice(0, 4).map(r => `${r.name}: ${r.line}`).join('\n') : `${todayName()}: ${todayItems().length} exercises. Your weights are set.`;
   const title = `Time to train${S.profile.name ? ', ' + S.profile.name : ''}`;
@@ -3366,7 +3367,7 @@ async function syncTrainReminders(force = false) {
   const LN = nativeLN(); if (!LN) return;
   if (wiping) return;
   const on = !!S.profile.remind && !!S.prog?.remindSince && notifyLevel(S) !== 'off';
-  const list = on ? upcomingTraining(S.plan, { trainedToday: trainedDaySet().has(new Date().toDateString()), misses: trainMisses(), leadMin: EXP.leadNow(S) }) : [];
+  const list = on ? upcomingTraining(S.plan, { trainedToday: trainedDaySet().has(new Date().toDateString()), misses: trainMisses(), leadMin: EXP.leadNow(S), skip: d => gateNow(d.getTime())?.exercise === false }) : [];
   const sig = JSON.stringify(list);
   if (!force && sig === trainSig) return;
   try {
@@ -6148,6 +6149,12 @@ function undoTodayChange(id) {
 }
 /* Today's step without touching the screen (owner's brief §4, 17 Dec 2026): Home builds its one context from this
    before drawing anything, and renderNext draws the same step. level: readiness level, or undefined to work it out. */
+// The one activity decision for a moment (js/activity-gate.js): paused rehab, safety stops, ill days, holds, pauses,
+// a chosen rest day and a "recover" check-in. Home, the score card, Today, the board tips and reminders all read it.
+function gateNow(t = Date.now(), level = null) {
+  let hold = null; try { hold = t === Date.now() || dayKey(t) === dayKey(Date.now()) ? (todayAdjust()?.hold ? 'Your check-in or health data says rest today.' : null) : null; } catch { /* no brain yet */ }
+  try { return activityGate(S, { now: t, readiness: level, hold }); } catch (e) { console.warn('activity gate', e); return null; }
+}
 function stepNow(level) {
   const today = dayKey(Date.now()), now = new Date();
   const p = S.rehab?.active, c = p && COND[p.cond];
@@ -6165,7 +6172,11 @@ function stepNow(level) {
     rehab: p ? { name: c.name, phase: p.phase, phases: c.phases.length, morningDue: !!morningDue } : null,
     workout: { name: todayName(), minutes: (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems()), count: todayItems().length },
     inProgress: wlOpen(),
-    hold: (() => { try { return todayAdjust()?.hold ? 'Your check-in or health data says rest today.' : null; } catch { return null; } })(),
+    // 18 Dec 2026 (V300 audit, Phase 1): a paused rehab programme, an ill day or a plan pause is a hold too, with no
+    // alternative activity suggested (holdStrict). It used to fall through to "Today's workout".
+    ...(g => g && !g.exercise && g.reason !== 'recover' && g.reason !== 'rest'
+      ? { hold: g.reason === 'hold' ? 'Your check-in or health data says rest today.' : g.text, holdStrict: ['safety-stop', 'medical', 'ill', 'pause'].includes(g.reason) }
+      : { hold: (() => { try { return todayAdjust()?.hold ? 'Your check-in or health data says rest today.' : null; } catch { return null; } })() })(gateNow(Date.now(), level)),
   });
   // Today's programme session already done: it stays in the programme, open to check or change (QK, 2026-12-04).
   const pd = S.program && programDay();
@@ -6190,7 +6201,7 @@ function buildHomeCtx(level, ns = stepNow(level)) {
   const tdk = dayKey(Date.now()), it = (() => { try { return dayItems(); } catch { return null; } })();
   let tz; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* device day */ }
   homeCtx = HCX.homeContext({
-    now: Date.now(), tz, step: ns.step, hold: ns.step.kind === 'hold' ? ns.step.sub || true : null,
+    now: Date.now(), tz, step: ns.step, hold: ns.step.kind === 'hold' ? ns.step.sub || true : null, gate: gateNow(Date.now(), ns.level ?? null),
     rehab: S.rehab?.active ? { name: COND[S.rehab.active.cond]?.name } : null, inProgress: !!wlOpen(), readiness: ns.level ?? null,
     goals: [S.profile?.goal, ...(S.profile?.goals || [])].filter(x => typeof x === 'string'),
     minutes: ns.step.kind === 'workout' && it ? warm.dayMinutes(it, warmCount(it)) : null,
