@@ -21,7 +21,9 @@ const KEY = 'shred_qk_v1';
 const state = p => p.evaluate(k => JSON.parse(localStorage.getItem(k) || '{}'), KEY);
 /** Change the saved state in place and reload, so the app starts from it. */
 async function seed(p, fn, arg) {
-  await p.evaluate(([src, k, a]) => { const S = JSON.parse(localStorage.getItem(k) || '{}'); new Function('S', 'a', src)(S, a); localStorage.setItem(k, JSON.stringify(S)); }, [`(${fn.toString()})(S, a)`, KEY, arg]);
+  // The live state when the app exposes it (window.__shred.S): writing only localStorage could be overwritten by the
+  // app's own save before the reload (seen once: a safety-hold seed lost, so Home showed a workout).
+  await p.evaluate(([src, k, a]) => { const S = window.__shred?.S || JSON.parse(localStorage.getItem(k) || '{}'); new Function('S', 'a', src)(S, a); localStorage.setItem(k, JSON.stringify(S)); }, [`(${fn.toString()})(S, a)`, KEY, arg]);
   await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForTimeout(1200);
 }
 /** Real hit area of an element: from its centre, walk out until elementFromPoint stops landing on it (pseudo-element
