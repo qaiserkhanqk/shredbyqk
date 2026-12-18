@@ -2882,3 +2882,5 @@ html.fc-live .fc-tip, html.fc-live .fc-bar { position: relative; z-index: 1; }
 .topbar .me-btn { font-size: min(.85rem, 14px); }
 .topbar .me-label { font-size: min(.6rem, 10px); }
 .topbar .wordmark.lab-mark { font-size: min(clamp(.72rem, 3.4vw, .98rem), 15.7px); }
+/* Workout list: a set brought into view (on open, after a tick) clears the fixed tab bar and the sticky header. */
+#wlList .wl-row { scroll-margin-bottom: calc(100px + env(safe-area-inset-bottom)); scroll-margin-top: 72px; }

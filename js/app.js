@@ -7737,12 +7737,17 @@ function wlPlan(k) {
   // tap on ✓ logged the same reps every week, so double progression never reached the top and the weight never went up.
   return { sets: plannedSets(k), kg: cls ? (r?.kg ?? qlStartKg(k)) : null, reps: cls ? r?.reps ?? sc?.lo ?? 8 : bw?.reps ?? sc?.lo ?? 8, cls };
 }
+let wlTapGuard = { key: '', t: 0 }; // see the ✓ handler: one tap, one set
 const wlFirstTime = k => !!prog.liftClass(LIB[k]) && !S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo && new Date(s.at).toDateString() !== todayKey());
 function openWorkLog(ids) {
   if (wl && !wl.identity && !wl.done) wl.legacy = true;
   if (!wl || wl.day !== todayKey() || wl.done) wl = { day: todayKey(), start: Date.now(), extra: {}, edit: {}, next: {}, feel: null };
   WL.workoutStamp(wl); wl.ids = ids; S.wl = wl; persist(); tab('workout'); renderWorkLog(); keepAwake?.(true);
   if (wl.ids.some(k => S.sessions.some(x => x.ex === k && x.at >= wl.start))) wlFocus(); // a workout already under way reopens at the next set
+  // 18 Dec 2026 (UX audit, Home → first set): a fresh list opened with set 1's ✓ below the fold at 375 × 667. Bring
+  // the first set just into view ('nearest': the title and stats stay as far as they fit), after the screen settles.
+  else { const first = () => document.querySelector('#wlList .wl-row.wl-next'); const go = () => { if ($('#workout')?.classList.contains('on')) first()?.scrollIntoView({ block: 'nearest' }); };
+    globalThis.requestAnimationFrame?.(go); setTimeout(go, 200); }
   clearInterval(wlClock); wlClock = setInterval(() => { if (!$('#workout').classList.contains('on')) return; const s = Math.floor((Date.now() - wl.start) / 1000); $('#wlTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
 }
 /**
@@ -8010,6 +8015,12 @@ $('#wlList').addEventListener('click', e => {
   const tick = t.closest('[data-wltick]');
   if (tick) {
     const row = tick.closest('.wl-row'), k = row.dataset.wlk, at = +row.dataset.wlat || 0;
+    // 18 Dec 2026 (UX audit, log a set): a rapid double tap on ✓ used to log the set and undo it at once (the second
+    // tap landed on the same button, now "Undo set"). A second tap on the same row within 600 ms is the same tap; a
+    // deliberate tap after that still undoes.
+    const tapKey = `${k}:${row.dataset.wln}`;
+    if (wlTapGuard.key === tapKey && Date.now() - wlTapGuard.t < 600) return;
+    wlTapGuard = { key: tapKey, t: Date.now() };
     if (at) { // undo
       S.sessions = S.sessions.filter(s => !(s.ex === k && s.at === at)); persist(); setTimeout(() => syncNow?.(), 2000);
       if (wl.feel === at) wl.feel = null; restAlert(0); RA.endRest(); renderWorkLog(); return toast(`Set ${row.dataset.wln} undone.`);
