@@ -22,6 +22,18 @@ export const PROTO_FLAGS = {
   // person's own records, plus the six-cue practice in Mind. OFF until QK reviews it and the device checks are done.
   // Turning it on turns nothing else on (3D still follows anatomyViewer and the Atlas switch). docs/twin/INTEGRATION.md.
   bodyReview: { default: false, label: 'Review my body (prototype)', desc: 'Adds one "Review my body" button to Progress: your own steps, sleep, mood, pulse, waist, blood results and workouts side by side, with 7 to 365-day comparisons. Also adds a six-cue attention practice to Mind. Nothing leaves this phone and nothing in your plan changes.' },
+  // Twin laboratory brief (QK, 18 Dec 2026), docs/twin/LAB-REPORT.md. All OFF until QK reviews them.
+  // twinLab: inside "Review my body" (needs bodyReview): 7-365-day timeline with custom dates and before/after,
+  // front/back muscle workload map, coordinated weekly response, monthly story, brain regions and environment details.
+  twinLab: { default: false, label: 'Body lab extras in Review my body (prototype)', desc: 'Adds the timeline, the front and back muscle map, one joined-up weekly suggestion, the monthly story and brain regions to Review my body. Needs Review my body on.' },
+  // viewerLarge: the shared anatomy viewer gets a larger stage, front/side/back/oblique views, double-tap to show one
+  // part, full screen, a name label on the selected part, collapsible controls and a clean report view.
+  viewerLarge: { default: false, label: 'Larger anatomy viewer (prototype)', desc: 'The 3D anatomy sheet fills most of the screen, with front, side, back and angled views, double-tap to show one part, full screen and a clean report view.' },
+  // kneeModel: an articulated knee drawing (femur, tibia, patella, ligaments, menisci) that rolls and glides with the
+  // bend angle, for knee rehab plans. Educational; waits for physiotherapist review before it can be switched on.
+  kneeModel: { default: false, label: 'Articulated knee drawing for knee rehab (needs physio review)', desc: 'Shows a knee that rolls and glides as it bends, with its ligaments and cartilage named, on knee rehab plans. Education only.' },
+  // homeCalendar: this week's days under the date at the top of Home (QK's brief section 19). Taps open Train on that day.
+  homeCalendar: { default: false, label: 'Week calendar at the top of Home (prototype)', desc: 'Shows this week under the date on Home, with trained days ticked. Tap a day to open it in Train.' },
 };
 /** QK Atlas gate. ?atlas=1 turns it on for this tab (kept in sessionStorage, because a campaign link cleans the address
  *  bar), ?atlas=0 turns that off; otherwise the atlasV2 switch above decides. Default: off. */
@@ -41,6 +53,8 @@ export function bodyReviewOn(S, storage = globalThis.localStorage) {
   const p = S?.profile || {}, age = +p.age;
   return !(p.ageBand === 'under18' || (age > 0 && age < 18));
 }
+/** Twin lab extras: only inside Review my body, so they follow its gate (age included). */
+export function twinLabOn(S, storage = globalThis.localStorage) { return bodyReviewOn(S, storage) && readProtoFlags(storage).twinLab === true; }
 export const PROTO_KEY = 'shred_proto_flags_v1';
 export function readProtoFlags(storage = globalThis.localStorage) {
   let saved = {}; try { saved = JSON.parse(storage?.getItem(PROTO_KEY) || '{}') || {}; } catch { saved = {}; }

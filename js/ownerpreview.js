@@ -92,6 +92,10 @@ export function cardHTML({ on = switchOn(), active = ACTIVE } = {}) {
     <label class="check"><input type="checkbox" id="opScalp" ${readProtoFlags().scalpScanner ? 'checked' : ''}> Scalp scanner on the Hair page (prototype, this phone only)</label>
     <label class="check"><input type="checkbox" id="opAtlas" ${readProtoFlags().atlasV2 ? 'checked' : ''}> QK Atlas 3D views (staging, this phone only)</label>
     <label class="check"><input type="checkbox" id="opBody" ${readProtoFlags().bodyReview ? 'checked' : ''}> Review my body on Progress (prototype, this phone only)</label>
+    <label class="check"><input type="checkbox" id="opLab" ${readProtoFlags().twinLab ? 'checked' : ''}> Body lab extras in Review my body (prototype, this phone only)</label>
+    <label class="check"><input type="checkbox" id="opViewer" ${readProtoFlags().viewerLarge ? 'checked' : ''}> Larger anatomy viewer (prototype, this phone only)</label>
+    <label class="check"><input type="checkbox" id="opKnee" ${readProtoFlags().kneeModel ? 'checked' : ''}> Articulated knee drawing (needs physio review, this phone only)</label>
+    <label class="check"><input type="checkbox" id="opHomeCal" ${readProtoFlags().homeCalendar ? 'checked' : ''}> Week calendar at the top of Home (prototype, this phone only)</label>
     <label class="check"><input type="checkbox" id="opScanRules" ${readImagingFlags().scanRules ? 'checked' : ''}> Scan tick-list rules change the programme (draft, not signed off; this phone only)</label>`;
 }
 
@@ -133,6 +137,10 @@ export function initOwnerPreview({ toast = () => {} } = {}) {
       renderCard();
     }
     if (e.target.id === 'opPick' && e.target.value) enterPreview(e.target.value);
+    if (e.target.id === 'opLab') { setProtoFlag('twinLab', e.target.checked); toast(e.target.checked ? 'Body lab extras on. They show inside Review my body.' : 'Body lab extras off.'); }
+    if (e.target.id === 'opViewer') { setProtoFlag('viewerLarge', e.target.checked); toast(e.target.checked ? 'Larger anatomy viewer on for this phone.' : 'Larger anatomy viewer off.'); }
+    if (e.target.id === 'opKnee') { setProtoFlag('kneeModel', e.target.checked); toast(e.target.checked ? 'Knee drawing on for this phone. It shows on knee rehab plans.' : 'Knee drawing off.'); }
+    if (e.target.id === 'opHomeCal') { setProtoFlag('homeCalendar', e.target.checked); toast(e.target.checked ? 'Week calendar on Home for this phone.' : 'Week calendar off.'); }
     if (e.target.id === 'opBody') { setProtoFlag('bodyReview', e.target.checked); toast(e.target.checked ? 'Review my body on for this phone. Open Progress.' : 'Review my body off.'); }
     if (e.target.id === 'opScalp') { setProtoFlag('scalpScanner', e.target.checked); toast(e.target.checked ? 'Scalp scanner on for this phone. Open Longevity, then Hair.' : 'Scalp scanner off.'); }
     if (e.target.id === 'opAtlas') { setProtoFlag('atlasV2', e.target.checked); toast(e.target.checked ? 'QK Atlas on for this phone. Look for the Explore button on Training, Rehab, Skin, Hair, Brain and Food.' : 'QK Atlas off.'); }

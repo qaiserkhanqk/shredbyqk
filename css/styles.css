@@ -2048,6 +2048,10 @@ body::before { background: transparent; }
 .tcal-d .tcal-s { font-size: 10.5px; line-height: 1.15; color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tcal-d .tcal-m { font-style: normal; font-size: 10px; line-height: 1; height: 10px; color: var(--good); }
 .tcal-d.mon { scroll-snap-align: start; }
+/* Home week (homeCalendar, 18 Dec 2026): seven days that always fit, shorter than Train's cells. */
+.home-cal { margin: 4px 0 12px; }
+.home-cal-strip { overflow: visible; }
+.home-cal-strip .tcal-d { flex: 1 1 0; min-width: 0; min-height: 60px; }
 .tcal-d.mon:not(:first-child) { margin-left: 6px; } /* a small gap between weeks: each week reads Monday to Sunday */
 .tcal-d.done { background: rgba(120,190,140,.10); }
 .tcal-d.done .tcal-s { color: var(--text); }
