@@ -54,4 +54,20 @@ async function openCycle(p, { tap = 'click' } = {}) {
   // QK 13 Dec 2026: five tabs for everyone; Cycle opens from its card on the front of Home.
   await p[tap]('.tabs [data-tab=today]'); await p.waitForTimeout(150); await p[tap]('#homeCycle .hc-open');
 }
-module.exports = { launch, chosen, NAMES, finishSignUp, openCycle };
+/**
+ * A fixed page clock (brief §8, 18 Dec 2026). Several files passed or failed by the real weekday: what Home shows on a
+ * gym day differs from a rest day, and the week-in-review card only shows Monday to Thursday. Install this on the
+ * context before the first page opens, so every page starts at the same moment and time then runs on normally.
+ * SHRED_TEST_DATE=<ISO time> runs the same file on another day, e.g. a Saturday, to show it does not depend on one.
+ * The default is a fixed Wednesday afternoon in Dubai (afternoon: before noon the app asks about yesterday first).
+ */
+const TEST_DATE = process.env.SHRED_TEST_DATE || '2026-12-16T14:00:00+04:00';
+async function fixClock(target, when = TEST_DATE) {
+  const t = new Date(when); if (!Number.isFinite(+t)) throw new Error(`SHRED_TEST_DATE is not a date: ${when}`);
+  await target.clock.install({ time: t });
+  if (process.env.SHRED_TEST_DATE) console.log(`clock: ${t.toISOString()} (${t.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'Asia/Dubai' })})`);
+  return t;
+}
+/** Waits until fn() (run in the page) is truthy: a readiness wait instead of a fixed sleep. */
+const until = (p, fn, arg, timeout = 10000) => p.waitForFunction(fn, arg, { timeout, polling: 50 });
+module.exports = { launch, chosen, NAMES, finishSignUp, openCycle, fixClock, until, TEST_DATE };
