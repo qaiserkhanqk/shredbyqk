@@ -142,3 +142,28 @@ Paste `schema.sql` into the SQL Editor and run it again (safe to re-run; added 1
   says "Your coach has seen it" only once this is set for that request. The client can still take a request back.
 - `food_days.incomplete`: days the client marked "I didn't log everything". The weekly summary never reads them as low days.
 Servers that haven't re-run the schema still sync food (without the mark); **Mark as seen** shows an error until it's run.
+
+## 12. Food from a photo, with Google Gemini (about 10 minutes)
+
+Photos (and meal sentences or menu boards the phone couldn't read) go to a Supabase Edge Function,
+`supabase/functions/food-vision`. It holds the Gemini key; the app never sees it. Only signed-in clients can use it.
+
+1. **Get a Gemini key**: aistudio.google.com → Get API key. The free tier is fine for your own testing. Turn on billing
+   (a paid key) before clients send photos: on the free tier Google may use what is sent to improve its products.
+2. **Install the Supabase CLI** on a computer (`brew install supabase/tap/supabase`), then in this folder:
+   ```bash
+   supabase login
+   supabase link --project-ref <your project ref>
+   supabase functions deploy food-vision --no-verify-jwt
+   supabase secrets set GEMINI_API_KEY=<your key>
+   ```
+   `--no-verify-jwt` is deliberate: the function checks the client's sign-in itself, and the browser's first
+   (CORS) request carries no token. Or paste the key in the dashboard: Edge Functions → Secrets.
+3. **Nothing to change in the app**: with `CLOUD.url` and `CLOUD.anonKey` set (step 5), the app sends photos to
+   `<Project URL>/functions/v1/food-vision` and the Snap button appears for signed-in clients.
+4. **Check it**: sign in on the app, snap a plate. The list to check should appear in a few seconds.
+   Edge Functions → food-vision → Logs shows each call (never the key).
+
+Optional secrets: `GEMINI_MODEL` (default `gemini-3.8-flash`, the double-check), `FAST_MODEL` (default
+`gemini-3.1-flash-lite`, the first answer), `RATE_PER_MIN` (default 20 per client). After changing dishes in
+`js/nutrition.js`, run `node tools/make-food-catalogue.mjs` and deploy again; `npm test` fails until you do.

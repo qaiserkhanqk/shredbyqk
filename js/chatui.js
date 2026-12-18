@@ -25,7 +25,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const $ = s => document.querySelector(s);
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const time = iso => { const d = new Date(iso), today = new Date().toDateString() === d.toDateString(); return today ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
-const base = () => CHAT.endpoint || (PHOTO_CONFIG.endpoint ? PHOTO_CONFIG.endpoint.replace(/\/food-vision.*$|\/?$/, '/chat') : '');
+// The photo server's /chat only exists on the Node server, not on the Supabase food-vision function.
+const base = () => CHAT.endpoint || (PHOTO_CONFIG.endpoint && !PHOTO_CONFIG.endpoint.includes('/functions/v1/') ? PHOTO_CONFIG.endpoint.replace(/\/food-vision.*$|\/?$/, '/chat') : '');
 export const chatEndpoint = base;
 /** The assistant's name: the client's own choice, or Muhammad. */
 const botName = () => (X?.S?.prefs?.botName || BOT_DEFAULT);

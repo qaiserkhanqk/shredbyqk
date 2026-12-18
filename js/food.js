@@ -1631,7 +1631,8 @@ async function runPhoto(file, hint = null, depth = null) {
     if (snap?.file === file) removeEntries(snap.ids, true); // re-reading the same photo with a note replaces the first try
     place(r);
   } catch (err) {
-    box.innerHTML = `<div class="card"><b>Couldn’t read the photo</b><p class="muted small" style="margin:6px 0 0">${esc(err.message === 'no-endpoint' ? 'Photo recognition isn’t switched on yet.' : err.message === 'no-consent' ? (cloudFoodState().off ? 'Food AI is off in Food settings, so nothing was sent. Search for the dish or say what you ate.' : 'Nothing was sent. Search for the dish or say what you ate instead.') : err.message === 'busy' ? 'Lots of people are snapping right now. Try again in a minute, or say or search what you ate.' : err.message === 'timeout' ? 'Reading the photo took too long. Search for the dish or say what you ate.' : err.message === 'not-read' ? 'Couldn’t name the food in this photo. Search for the dish or say what you ate.' : 'Check your connection and try again, or search for the dish.')}</p></div>`;
+    const why = { 'no-endpoint': 'Photo recognition isn’t switched on yet.', 'no-consent': cloudFoodState().off ? 'Food AI is off in Food settings, so nothing was sent. Search for the dish or say what you ate.' : 'Nothing was sent. Search for the dish or say what you ate instead.', 'sign-in': 'Reading photos needs you signed in to Shred (Me → Your coach). Until then, search or say what you ate.', offline: 'You’re offline, and reading a photo needs the internet. Search or say what you ate instead: that works without a signal.', busy: 'Lots of people are snapping right now (or today’s free photo limit is used up). Try again later, or search or say what you ate.', timeout: 'Reading the photo took too long. Search for the dish or say what you ate.', 'not-read': 'Couldn’t name the food in this photo. Search for the dish or say what you ate.' }[err.message] || 'Check your connection and try again, or search for the dish.';
+    box.innerHTML = `<div class="card stack"><b>Couldn’t read the photo</b><p class="muted small" style="margin:0">${esc(why)}</p><div class="btn-row"><button type="button" class="ghost" id="snapSearch">Search instead</button></div></div>`;
   }
   function place(r) {
     // Food on a stove or a stall's display isn't a meal yet: don't log it unless the person says so.
@@ -1711,6 +1712,7 @@ function renderSnap() {
 }
 const pendingSnap = () => !!snap?.ids?.some(id => staged.some(x => x.id === id));
 function onSnapClick(e) {
+  if (e.target.closest('#snapSearch')) { $('#foodPhotoBox').hidden = true; $('#foodSearch').focus(); return; }
   if (e.target.closest('#snapCancel')) { pendingPhoto = null; $('#foodPhotoBox').hidden = true; return; }
   if (e.target.closest('#snapForce') && pendingPhoto) { const p = pendingPhoto; pendingPhoto = null; snap = { force: true, file: null }; return runPhoto(p.file, p.hint, p.depth); }
   if (!snap) return;
