@@ -388,7 +388,8 @@ async function mountShared(mine) {
   shared = U.mountViewer(box, labFrames(mine.rec), { skeleton, recordedView: 'front', reduceMotion: true, movement: mine.meta.preset,
     dataType: calibrated ? 'twoView' : 'estimated', labelText: calibrated ? 'Two-camera 3D' : 'Estimated 3D',
     inspect: knee ? { joint: 'knee', side: 'L', lo: 180 - knee.max, hi: 180 - knee.min, text: `Left knee bend in this test: ${Math.round(knee.min)}° to ${Math.round(knee.max)}° (0° = straight), from the table above.` } : null,
-    onFrame: i => { view.i = i; nowText(); } });
+    // 18 Dec 2026 (V300 audit, phase 5): in an unrecorded stretch the readout says so instead of the last frame's angles.
+    onFrame: (i, f, s) => { view.i = i; if (s?.gap) $('#labNow').textContent = 'No recording at this moment: nothing is measured here.'; else nowText(); } });
   if (!shared.is3d) { shared.destroy(); shared = null; return flat(); }
   cv.hidden = true; if (row) row.hidden = true;
   shared.clock.seekIndex(view.i); shared.draw();

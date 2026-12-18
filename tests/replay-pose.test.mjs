@@ -101,11 +101,19 @@ const F = angleFrames({ t: [0, 0.12, 0.5], hipL: [0, 0, 0], kneeL: [10, null, 90
   check('compare refused for a squat without a complete rep in both (phases cannot be matched)', /phases cannot be matched/.test(compareCheck(test(), flat, { phasesOf }).reasons.join()));
 }
 
-{ // Everyday: a 90 s set at the nominal 15 Hz is more than 900 frames. The first and the last rep must both be reachable.
+{ // 18 Dec 2026 (V300 audit, phase 5): a deliberate change. A 90 s set is now thinned and kept whole (no hole).
   const sq = sampleSquat3d({ seconds: 4, hz: 15 }), buf = newPoseBuffer(), total = 90 * 15;
+  for (let i = 0; i < total; i++) { const src = sq[i % sq.length], px = src.px.map(p => (p ? { ...p } : p)); px.world = src.w.map(q => (q ? { x: q[0], y: q[1], z: q[2] } : q)); pushPose(buf, px, i * 67 + 1); }
+  const kept = buf.frames, cov = coverage(kept), ph = squatPhases(bendSeries(kept, 'knee', 'L'));
+  check('90 s set: bounded, kept whole (no gap), thinned and marked so', kept.length <= POSE_KEEP.maxFrames && !buf.dropped && !cov.gaps.length && cov.thinned && kept[0].t === 1 && kept.at(-1).t === (total - 1) * 67 + 1, JSON.stringify(cov));
+  check('90 s set: every rep is found, first and last included', ph.reps.length >= 20 && ph.reps[0].from < 2500 && ph.reps.at(-1).to > kept.at(-1).t - 2500, ph.reps.length);
+}
+{ // Everyday: a 4-minute set at the nominal 15 Hz is more than the buffer can hold even thinned. The first and the last
+  // rep must both be reachable. (18 Dec 2026: was a 90 s set, which is now kept whole; see the case above.)
+  const sq = sampleSquat3d({ seconds: 4, hz: 15 }), buf = newPoseBuffer(), total = 240 * 15;
   for (let i = 0; i < total; i++) { const src = sq[i % sq.length], px = src.px.map(p => (p ? { ...p } : p)); px.world = src.w.map(q => (q ? { x: q[0], y: q[1], z: q[2] } : q)); pushPose(buf, px, i * 67 + 1); } // 67 ms: the nominal 15 Hz limit
   const kept = buf.frames, cov = coverage(kept);
-  check(`long set: bounded at ${POSE_KEEP.maxFrames} frames, the middle dropped`, kept.length === POSE_KEEP.maxFrames && buf.dropped === total - POSE_KEEP.maxFrames && kept[0].t === 1);
+  check(`long set: bounded at ${POSE_KEEP.maxFrames} frames, the middle dropped`, kept.length === POSE_KEEP.maxFrames && buf.dropped + buf.thinned === total - POSE_KEEP.maxFrames && buf.dropped > 0 && kept[0].t === 1);
   check('long set: coverage is reported as partial, with the missing stretch', cov.partial && cov.gaps.length === 1 && cov.spanMs - cov.keptMs > 20000, JSON.stringify(cov));
   const series = bendSeries(kept, 'knee', 'L').map((p, i) => (kept[i].gapBefore ? { ...p, gap: true } : p)), ph = squatPhases(series);
   const gapT = kept[POSE_KEEP.head].t;
