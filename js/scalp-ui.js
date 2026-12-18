@@ -7,6 +7,7 @@ import * as H from './hair.js';
 import { beauty, isMinor } from './beauty/profile.js';
 import { readProtoFlags } from './proto-flags.js';
 import { SEE_WHO } from './beauty/focus.js';
+import { planHTML, resultHTML } from './longevity-plan.js';
 
 let X = null, view = 'crown', picked = false, cam = null, shot = null, cmp = { a: null, b: null, mode: 'slide' }, urls = [];
 const $ = q => document.querySelector(q);
@@ -74,7 +75,7 @@ export async function renderScalp() {
     <button type="button" class="cta" id="spSnap" data-spsnap disabled>Take photo</button>
     <label class="linkbtn sk-file small">Choose a photo instead<input type="file" id="spFile" accept="image/*" hidden></label>`;
   if (!shot) $('#spReview').hidden = true;
-  await renderCompare(); renderFlags(); renderHistory();
+  await renderCompare(); renderFlags(); renderHistory(); renderPlan();
 }
 
 /* ---------- Camera ---------- */
@@ -136,13 +137,15 @@ async function snap(auto = false) {
 async function review(canvas, source) {
   const s = st(), small = crop(canvas, canvas.width, canvas.height, AW, AH), data = pixels(small), q = SC.quality(data, AW, AH, SC.firstOf(s.scans, view));
   const est = q.ok ? SC.estimate(data, AW, AH, view, s.setup.tone || 'unset') : null;
-  shot = { canvas, q, est, source, url: canvas.toDataURL('image/jpeg', 0.85) };
+  const skin = q.ok ? SC.scalpSkin(data, AW, AH, view, s.setup.tone || 'unset') : null;
+  shot = { canvas, q, est, skin, source, url: canvas.toDataURL('image/jpeg', 0.85) };
   const v = SC.viewById(view), el = $('#spReview'); el.hidden = false;
   const tone = s.setup.tone ? '' : '<p class="small hot" style="margin:0" id="spToneNeed">Answer "your hair against your scalp" above to get the photo estimates.</p>';
   el.innerHTML = `<div class="card-head"><b>Check this photo</b><span class="muted small">${esc(v.short)}</span></div>
     <div class="sp-shot"><img src="${shot.url}" alt="The photo you just took">${guideSVG(v)}</div>
     ${q.issues.length ? `<ul class="sk-list" id="spIssues">${q.issues.map(i => `<li class="small ${i.stop ? 'hot' : ''}" data-issue="${i.id}">${esc(i.text)}</li>`).join('')}</ul>` : '<p class="small ok" style="margin:0" id="spGood">✓ Sharp and well lit.</p>'}
     ${q.ok ? `${v.measure.length ? (est.share != null ? `<div class="sp-est" id="spEst"><span class="eyebrow">Photo estimates</span><p class="small" style="margin:0">Scalp showing in the box: <b>${est.share}%</b></p>${est.width != null ? `<p class="small" style="margin:0">Parting width: <b>${est.width}%</b> of the box</p>` : ''}${est.why ? `<p class="muted small" style="margin:0">${esc(SC.WHY[est.why])}</p>` : ''}<p class="muted small" style="margin:0">${esc(SC.ESTIMATE_NOTE)}</p></div>` : tone || `<p class="muted small" style="margin:0" id="spNoEst">${esc(SC.WHY[est.why] || '')}</p>`) : `<p class="muted small" style="margin:0" id="spNoEst">${esc(SC.WHY.none)}</p>`}
+      ${skinLine(skin)}
       <label class="field">Days since you last washed your hair<input id="spWash" type="number" inputmode="numeric" min="0" max="14" step="1" value="${SC.latestOf(s.scans, view)?.wash ?? ''}"></label>
       ${view === 'parting' ? `<label class="field">How you made the parting<select id="spPart"><option value="centre">Centre, with a comb</option><option value="side">To the side</option></select></label>` : ''}
       <span class="eyebrow">Your scalp today</span><div class="chips-wrap" role="group" aria-label="Your scalp today">${SC.RATINGS.map(r => `<button type="button" class="mchip" aria-pressed="false" data-sprate="${r.id}">${esc(r.label)}</button>`).join('')}</div>
@@ -153,13 +156,41 @@ async function review(canvas, source) {
     <p class="muted small" style="margin:0">Sharpness: ${esc(SC.SRC.sharp)}. Light: same rules as your skin and hair photos.</p>`;
   el.scrollIntoView?.({ block: 'start' });
 }
+const skinLine = sk => !sk ? '' : sk.why ? `<p class="muted small" style="margin:0" id="spSkinWhy">${esc(SC.SKIN_WHY[sk.why] || '')}</p>`
+  : `<div class="sp-est" id="spSkin"><span class="eyebrow">Scalp skin in this photo</span>
+    <p class="small" style="margin:0">Specks that look like flakes: <b>${sk.flakes}</b> per 1000 scalp pixels</p>
+    <p class="small" style="margin:0">Shine: <b>${sk.shine}%</b> of the scalp${sk.red != null ? ` · Redness reading: <b>${sk.red}</b>` : ''}</p>
+    <p class="muted small" style="margin:0">For comparing with your own later photos taken the same way. ${esc(SC.ESTIMATE_NOTE.split('.')[0])}.</p></div>`;
+
+/* ---------- Your result and your plan (js/longevity-plan.js) ---------- */
+function renderPlan() {
+  const s = st(), el = $('#spResultPlan'); if (!el) return;
+  const withSkin = s.scans.filter(x => x.skin).sort((a, b) => a.at - b.at), last = withSkin[withSkin.length - 1] || null;
+  const latest = [...s.scans].sort((a, b) => a.at - b.at).pop() || null;
+  if (!latest) { el.innerHTML = ''; return; }
+  const prev = last ? withSkin.slice(0, -1).filter(x => x.view === last.view).pop() : null;
+  const ch = Object.fromEntries((prev ? SC.skinChange(prev, last) : []).map(c => [c.id, c.text.replace(/^[^:]+: /, '')]));
+  const crown = SC.latestOf(s.scans, 'crown'), part = SC.latestOf(s.scans, 'parting');
+  const tiles = [
+    crown?.measures?.share != null && { id: 'crownShare', label: 'Scalp showing, crown', value: crown.measures.share, unit: '%' },
+    part?.measures?.width != null && { id: 'partWidth', label: 'Parting width', value: part.measures.width, unit: '% of box' },
+    last?.skin?.flakes != null && { id: 'flakes', label: 'Flake-like specks', value: last.skin.flakes, unit: 'per 1000', change: ch.flakes },
+    last?.skin?.shine != null && { id: 'shine', label: 'Shine', value: last.skin.shine, unit: '%', change: ch.shine },
+  ].filter(Boolean);
+  const hair = H; const prof = beauty(X.S).hair.profile || {};
+  const recentFlags = s.scans.filter(x => Date.now() - x.at < 60 * 864e5).flatMap(x => x.flags || []);
+  const plan = SC.scalpPlan({ ...latest, skin: last?.skin || null }, prof, { region: hair.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], flags: [...new Set(recentFlags)] });
+  el.innerHTML = resultHTML(tiles, { id: 'sp', title: 'Your scalp today', note: 'From your photos, compared only with your own earlier photos taken the same way.' })
+    + planHTML(plan, { id: 'sp', title: 'Your scalp plan', lead: 'Built from your photos, what you ticked and your Hair page answers.' });
+}
+
 async function save() {
   const s = st(); if (!shot?.q?.ok) return;
   const ratings = Object.fromEntries([...document.querySelectorAll('[data-sprate]')].map(b => [b.dataset.sprate, b.getAttribute('aria-pressed') === 'true']));
   const flags = [...document.querySelectorAll('[data-spflag]:checked')].map(i => i.dataset.spflag);
   const id = `s${Date.now()}`, blob = await new Promise(r => shot.canvas.toBlob(r, 'image/jpeg', 0.85));
   try { await put(id, blob); } catch { return X.toast('Couldn\'t save the photo on this phone. Check there is free space.'); }
-  s.scans.push(SC.record({ id, view, q: shot.q, measures: shot.est || {}, wash: $('#spWash')?.value, partSide: $('#spPart')?.value || null, ratings, flags }));
+  s.scans.push(SC.record({ id, view, q: shot.q, measures: shot.est || {}, skin: shot.skin, wash: $('#spWash')?.value, partSide: $('#spPart')?.value || null, ratings, flags }));
   // Red flags also go into the hair profile, so the Hair page shows the same doctor card.
   if (flags.length) { const h = beauty(X.S).hair; h.profile ||= {}; for (const f of flags) if (![].concat(h.profile.other || []).includes(f)) h.profile = H.toggle(h.profile, 'other', f); }
   X.persist(); shot = null; $('#spReview').hidden = true;

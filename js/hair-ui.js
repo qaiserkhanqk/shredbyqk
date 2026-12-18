@@ -8,7 +8,8 @@ import * as B from './bloods.js';
 import { uvEstimate as UV } from './skin.js';
 import { beauty, isMinor } from './beauty/profile.js';
 import * as FO from './beauty/focus.js';
-import { readProtoFlags } from './proto-flags.js'; // scalp scanner prototype (js/scalp-ui.js), OFF by default // today's focus and the red-flag sources (14 Dec 2026 5/5 work (hair))
+import { readProtoFlags } from './proto-flags.js';
+import { checkHTML } from './longevity-plan.js'; // scalp scanner prototype (js/scalp-ui.js), OFF by default // today's focus and the red-flag sources (14 Dec 2026 5/5 work (hair))
 
 let X = null, editing = false, starts = null, sessionPhoto = '';
 const $ = q => document.querySelector(q);
@@ -80,6 +81,7 @@ function focusHTML(s, kid) {
 }
 const FO_KEY = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
+const H_scans = () => X.S.beauty?.hair?.scalp?.scans || [];
 export async function renderHair() {
   const s = st(), p = s.profile, reg = region(), kid = minor();
   // Pre-fill the water answer for the UAE and the Gulf (they can change it).
@@ -95,6 +97,8 @@ export async function renderHair() {
     <details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${flags.map(f => `<li class="small muted">${esc(srcOf(f))}</li>`).join('')}</ul></details>
     <p class="small" style="margin:0">${kid ? 'Tell a parent or carer, and see a doctor. ' : ''}A dermatologist is usually the right person; a GP can start with blood tests.</p>` : '';
 
+  { const on = readProtoFlags().scalpScanner && !kid, sc = H_scans(), el = $('#hrCheck'); el.hidden = !on;
+    el.innerHTML = on ? checkHTML({ id: 'hr', eyebrow: 'Scalp check', title: 'Scan your scalp', line: 'Guided camera photos. See how much scalp shows, flakes and shine, then get your plan: care, food, habits and scalp drills.', button: sc.length ? 'Open the scalp scanner' : 'Start your first scan', attr: 'data-hrscalp', last: sc.length ? `Last scan ${new Date(Math.max(...sc.map(x => x.at))).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : '' }) : ''; }
   $('#hrMinor').hidden = !kid; $('#hrMinor').innerHTML = kid ? `<p class="small" style="margin:0">${esc(H.MINOR_NOTE)}</p>` : '';
 
   const open = editing || todo.length;

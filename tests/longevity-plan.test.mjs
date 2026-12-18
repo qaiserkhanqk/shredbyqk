@@ -1,0 +1,74 @@
+// Shared Longevity plan layout (js/longevity-plan.js) and the scalp plan/readings (js/scalp.js).
+import assert from 'node:assert/strict';
+import * as LP from '../js/longevity-plan.js';
+import * as SC from '../js/scalp.js';
+let n = 0; const ok = (name, fn) => { fn(); n++; console.log('ok  ', name); };
+
+ok('tidy keeps valid cards, drops duplicates and bad ones', () => {
+  const t = LP.tidy({ care: [{ id: 'a', title: 'A', text: 'x.', level: 'moderate', source: 's' }, { id: 'a', title: 'A2', text: 'y.', level: 'moderate', source: 's' }, { id: 'b', title: 'B', text: 'z.', level: 'nope', source: 's' }], food: [], doctor: ['d', 'd'] });
+  assert.equal(t.care.length, 1); assert.deepEqual(t.doctor, ['d']); assert.equal(LP.count(t), 1);
+});
+ok('planHTML shows parts in order, skips empty ones, doctor last', () => {
+  const h = LP.planHTML({ moves: [{ id: 'm', title: 'M', text: 'm.', level: 'limited', source: 's' }], care: [{ id: 'c', title: 'C', text: 'c.', level: 'strong', source: 's' }], doctor: ['Go'] });
+  assert.ok(h.indexOf('data-lppart="care"') < h.indexOf('data-lppart="moves"'));
+  assert.ok(!h.includes('data-lppart="food"')); assert.ok(h.indexOf('data-lppart="doctor"') > h.indexOf('data-lppart="moves"'));
+});
+ok('resultHTML leaves out empty readings and returns nothing with none', () => {
+  assert.equal(LP.resultHTML([{ id: 'x', label: 'X', value: null }]), '');
+  assert.ok(LP.resultHTML([{ id: 'x', label: 'X', value: 3, unit: '%' }]).includes('data-lpres="x"'));
+});
+
+// Synthetic scalp: a parting photo, dark hair with a light scalp band, a few white specks and one big highlight.
+function scalpPhoto({ specks = 0, shine = false, red = 0 } = {}) {
+  const w = 240, h = 320, d = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, sc = Math.abs(x - 120) < 30;
+    const v = sc ? [196 + red, 160 - red / 2, 140 - red / 2] : [40, 30, 25];
+    d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2]; d[i + 3] = 255;
+  }
+  const dot = (cx, cy, r, c) => { for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) { const i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = c; } };
+  for (let k = 0; k < specks; k++) dot(105 + (k % 4) * 9, 110 + Math.floor(k / 4) * 9, 1, 250);
+  if (shine) dot(120, 200, 6, 253);
+  return { d, w, h };
+}
+ok('scalpSkin counts specks as flakes and a big highlight as shine', () => {
+  const a = scalpPhoto(), b = scalpPhoto({ specks: 12, shine: true });
+  const ra = SC.scalpSkin(a.d, a.w, a.h, 'parting', 'darker'), rb = SC.scalpSkin(b.d, b.w, b.h, 'parting', 'darker');
+  assert.equal(ra.why, null); assert.equal(ra.flakes, 0); assert.equal(ra.shine, 0);
+  assert.ok(rb.flakes > ra.flakes, `flakes ${rb.flakes}`); assert.ok(rb.shine > 0, `shine ${rb.shine}`);
+});
+ok('scalpSkin redness reading rises with a redder scalp', () => {
+  const a = scalpPhoto(), b = scalpPhoto({ red: 30 });
+  assert.ok(SC.scalpSkin(b.d, b.w, b.h, 'crown').red > SC.scalpSkin(a.d, a.w, a.h, 'crown').red);
+});
+ok('scalpSkin refuses light hair, hairline views and photos with too little scalp', () => {
+  const a = scalpPhoto();
+  assert.equal(SC.scalpSkin(a.d, a.w, a.h, 'parting', 'lighter').why, 'skinTone');
+  assert.equal(SC.scalpSkin(a.d, a.w, a.h, 'front').why, 'none');
+});
+ok('record keeps the skin readings; skinChange speaks in photo terms', () => {
+  const r1 = SC.record({ id: 'a', view: 'parting', q: null, measures: {}, skin: { flakes: 2, shine: 1, red: 10, why: null } });
+  const r2 = SC.record({ id: 'b', view: 'parting', q: null, measures: {}, skin: { flakes: 6, shine: 1.2, red: 10.5, why: null } });
+  assert.deepEqual(r1.skin, { flakes: 2, shine: 1, red: 10 });
+  const c = SC.skinChange(r1, r2); assert.equal(c.find(x => x.id === 'flakes').dir, 'more'); assert.equal(c.find(x => x.id === 'shine').dir, 'same');
+  assert.equal(SC.record({ id: 'c', view: 'front', measures: {}, skin: { why: 'none' } }).skin, null);
+});
+ok('scalpPlan: shedding brings food, sleep, stress, massage and a medicines-to-doctor line; never a medicine', () => {
+  const p = SC.scalpPlan({ ratings: { flakes: true }, skin: { flakes: 5, shine: 6 } }, { concerns: ['shedding'], diet: 'mixed' }, { hasDish: () => true });
+  const ids = k => p[k].map(c => c.id);
+  assert.ok(ids('moves').includes('massage')); assert.ok(ids('habits').includes('sleep')); assert.ok(ids('food').includes('dishes'));
+  assert.ok(ids('care').includes('flakes')); assert.ok(!ids('care').includes('photoFlakes'), 'ticked flakes already cover it');
+  assert.ok(ids('care').includes('photoShine'));
+  assert.ok(p.doctor.some(d => /medicines for hair loss/.test(d)));
+  const words = JSON.stringify(p).toLowerCase();
+  for (const bad of ['minoxidil', 'finasteride', 'ketoconazole', 'diagnose', 'treat', 'treatment', 'cure', 'cures', 'accurate', 'validated']) assert.ok(!new RegExp(`\\b${bad}\\b`).test(words), bad);
+});
+ok('scalpPlan for under-18s: no massage card and no medicines line', () => {
+  const p = SC.scalpPlan({ ratings: {} }, { concerns: ['shedding'] }, { minor: true });
+  assert.ok(!p.moves.some(c => c.id === 'massage')); assert.ok(!p.doctor.some(d => /medicines/.test(d)));
+});
+ok('every scalp plan card passes the shared layout check', () => {
+  const p = SC.scalpPlan({ ratings: { itch: true, oil: true }, skin: { flakes: 4, shine: 5 } }, { concerns: ['shedding', 'thinning'] }, { hasDish: () => true });
+  for (const k of ['care', 'food', 'habits', 'moves']) for (const c of p[k]) assert.ok(LP.ok(c), `${k}/${c.id}`);
+});
+console.log(`longevity-plan: ${n} passed, 0 failed`);

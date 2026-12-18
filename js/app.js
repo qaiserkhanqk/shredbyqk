@@ -238,7 +238,7 @@ const jointsMod = () => (jointsUI ||= import('./joints-ui.js').then(m => { m.ini
 let hairUI = null;
 // Scalp scanner (prototype, flag scalpScanner in js/proto-flags.js): js/scalp-ui.js, opened from the Hair page.
 let scalpUI = null, scalpLoaded = null;
-const scalpMod = () => (scalpUI ||= import('./scalp-ui.js').then(m => { m.initScalp({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return (scalpLoaded = m); }));
+const scalpMod = () => (scalpUI ||= import('./scalp-ui.js').then(m => { m.initScalp({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id), N }); return (scalpLoaded = m); }));
 // 3D skin and scalp cross-section (prototype, flag skinTissue3D in js/proto-flags.js): js/skin3d.js, mounted once per
 // page into #skTissue / #hrTissue. Nothing is loaded while the flag is off.
 const tissueMounts = {};

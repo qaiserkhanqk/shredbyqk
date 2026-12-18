@@ -6,7 +6,9 @@
 // Evidence and every cut-off, with its mark ([R] research, [C] convention, [J] our judgement):
 // docs/research/scalp-scanner-evidence-2026-12-17.md. Pure (no DOM); tested by tests/scalp.test.mjs.
 import { photoLight, exposureIssue, lightDiffers } from './skin.js';
-import { DOCTOR_LINES } from './hair.js';
+import * as H from './hair.js';
+import { lab } from './skincheck.js';
+const { DOCTOR_LINES } = H;
 
 const DAY = 864e5;
 
@@ -285,9 +287,126 @@ export const flagLines = (ids = []) => FLAG_QS.filter(f => ids.includes(f.id)).m
 
 /* ---------- Saving ---------- */
 /** A new scan record (no picture: the picture stays in this phone's own storage under the same id). */
-export function record({ id, at = Date.now(), view, q, measures, wash = null, partSide = null, ratings = {}, flags = [] }) {
+export function record({ id, at = Date.now(), view, q, measures, skin = null, wash = null, partSide = null, ratings = {}, flags = [] }) {
   return { id, at, view, light: q ? { mean: Math.round(q.light.mean), top: q.light.top, crushed: q.light.crushed, clipped: q.light.clipped } : null,
     cast: q?.cast ?? null, sharp: q?.sharp ?? null, measures: { share: measures?.share ?? null, width: measures?.width ?? null },
     wash: Number.isFinite(+wash) && wash !== '' && wash != null ? Math.max(0, Math.min(14, Math.round(+wash))) : null,
-    partSide: partSide || null, ratings: { ...ratings }, flags: [...flags] };
+    partSide: partSide || null, ratings: { ...ratings }, flags: [...flags],
+    skin: skin && skin.why == null ? { flakes: skin.flakes ?? null, shine: skin.shine ?? null, red: skin.red ?? null } : null };
+}
+
+/* ---------- Scalp skin read from the photo (QK 18 Dec 2026: "they take a picture and see what their scalp is") ----------
+ * Three readings, only on the crown and parting views and only when the hair is darker than the scalp (otherwise
+ * white or blond hair looks like flakes). Each is a share or count inside the scalp part of the fixed box, for the
+ * person's own tracking against their own earlier photos taken the same way. None names a condition.
+ *   flakes  small bright, colourless specks sitting on the scalp, per 1000 scalp pixels
+ *   shine   share of scalp pixels that are near-white highlights (light bouncing off oil or sweat), in larger patches
+ *   red     how red the scalp looks: mean CIELAB a* of the scalp pixels. Colour depends on the light, so it is only
+ *           ever compared with a photo whose light was the same colour (comparable() checks this).
+ * Method and every cut-off: our judgement [J], set on synthetic pictures; no published phone method exists
+ * (docs/research/scalp-scanner-evidence-2026-12-17.md, "Scalp skin from the photo"). */
+export const SKIN_CUT = Object.freeze({
+  speckDL: 22,      // [J] a speck is this many L* units brighter than the scalp's own median
+  speckChroma: 14,  // [J] and nearly colourless (flakes and scale are white to off-white)
+  speckMin: 2, speckMax: 30, // [J] pixels in one speck at the app's 360-px analysis size; bigger bright areas are shine
+  shineL: 88,       // [J] L* above which a pixel is a highlight
+  shineChroma: 10,  // [J] highlights from oil are colourless
+  sameFlakes: 1.5,  // [J] flake counts within this many per 1000 scalp pixels: "about the same"
+  sameShine: 1.5,   // [J] shine within 1.5 percentage points: "about the same"
+  sameRed: 2,       // [J] a* within 2 units: "about the same" (roughly what one light change moves it)
+  scalpMin: 400,    // [J] fewer scalp pixels than this in the box: too little scalp showing to read
+});
+export function scalpSkin(data, w, h, view, tone = 'darker') {
+  const v = viewById(view);
+  if (!v || !v.measure.length) return { why: 'none' };
+  if (tone !== 'darker') return { why: 'skinTone' };
+  const grey = toGrey(data, w, h), b = boxOf(w, h), vals = boxValues(grey, w, b), o = otsu(vals);
+  if (!o || o.sep < CUT.sepMin || o.hi - o.lo < CUT.gapMin) return { why: 'contrast' };
+  const cut = o.t + 0.5, n = b.w * b.h, L = new Float32Array(n), C = new Float32Array(n), A = new Float32Array(n), scalp = new Uint8Array(n);
+  let k = 0, ns = 0;
+  for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++, k++) {
+    const i = (y * w + x) * 4, [l, a, bb] = lab(data[i], data[i + 1], data[i + 2]);
+    L[k] = l; A[k] = a; C[k] = Math.hypot(a, bb); if (vals[k] >= cut) { scalp[k] = 1; ns++; }
+  }
+  if (ns < SKIN_CUT.scalpMin) return { why: 'littleScalp' };
+  const ls = []; let aSum = 0, aN = 0;
+  for (let i = 0; i < n; i++) if (scalp[i]) { ls.push(L[i]); if (L[i] < SKIN_CUT.shineL) { aSum += A[i]; aN++; } }
+  ls.sort((p, q) => p - q); const med = ls[ls.length >> 1];
+  // Bright colourless pixels on the scalp, grouped into 4-connected patches; small patches are specks, large are shine.
+  const bright = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (scalp[i] && C[i] < SKIN_CUT.speckChroma && L[i] > med + SKIN_CUT.speckDL) bright[i] = 1;
+  const seen = new Uint8Array(n); let specks = 0, shinePx = 0;
+  for (let i = 0; i < n; i++) {
+    if (!bright[i] || seen[i]) continue;
+    const st = [i]; seen[i] = 1; let size = 0, hi = 0;
+    while (st.length) {
+      const j = st.pop(); size++; if (L[j] > SKIN_CUT.shineL && C[j] < SKIN_CUT.shineChroma) hi++;
+      const x = j % b.w, nb = [x > 0 ? j - 1 : -1, x < b.w - 1 ? j + 1 : -1, j - b.w, j + b.w];
+      for (const q of nb) if (q >= 0 && q < n && bright[q] && !seen[q]) { seen[q] = 1; st.push(q); }
+    }
+    if (size >= SKIN_CUT.speckMin && size <= SKIN_CUT.speckMax) specks++;
+    else if (size > SKIN_CUT.speckMax) shinePx += hi;
+  }
+  return { flakes: +(1000 * specks / ns).toFixed(1), shine: +(100 * shinePx / ns).toFixed(1), red: aN ? +(aSum / aN).toFixed(1) : null, why: null };
+}
+export const SKIN_WHY = Object.freeze({
+  none: 'Scalp skin is read on the crown and parting photos only.',
+  skinTone: 'Scalp skin is not read when your hair is lighter than or like your scalp: light hairs look like flakes in a photo.',
+  contrast: 'Scalp skin not read: hair and scalp were too alike in this photo.',
+  littleScalp: 'Scalp skin not read: too little scalp showed in the box. A parting photo shows more.',
+});
+/** Plain-words change in the scalp-skin readings between an earlier (a) and later (b) scan. Never a cause. */
+export function skinChange(a, b) {
+  const out = [], sa = a?.skin, sb = b?.skin; if (!sa || !sb) return out;
+  const one = (id, label, same, more, less, unit = '') => {
+    const x = sa[id], y = sb[id]; if (x == null || y == null) return;
+    const d = y - x, s = Math.abs(d) <= same;
+    out.push({ id, dir: s ? 'same' : d > 0 ? 'more' : 'less', text: `${label}: ${s ? 'about the same' : d > 0 ? more : less} (${x}${unit} then, ${y}${unit} now).` });
+  };
+  one('flakes', 'Specks that look like flakes', SKIN_CUT.sameFlakes, 'more in the later photo', 'fewer in the later photo');
+  one('shine', 'Shine on the scalp', SKIN_CUT.sameShine, 'more in the later photo', 'less in the later photo', '%');
+  if (!castDiffers(a.cast, b.cast)) one('red', 'Redness', SKIN_CUT.sameRed, 'redder in the later photo', 'less red in the later photo');
+  return out;
+}
+
+/* ---------- Your scalp plan: Check → Result → Plan (js/longevity-plan.js) ---------- */
+export const PLAN_SRC = Object.freeze({
+  massage: 'Koyama 2016, standardised 4-minute daily scalp massage, 9 men, 24 weeks (Eplasty 16:e8, PMID 26904154); English and Barazesh 2019, survey of 327 people doing it at home (doi:10.1007/s13555-019-0281-6)',
+  te: 'Asghar 2020, review of shedding after stress, illness or diet (Cureus 12:e8320, doi:10.7759/cureus.8320); British Association of Dermatologists leaflet',
+  sleep: 'Watson 2015, joint consensus of the American Academy of Sleep Medicine and Sleep Research Society: 7 hours or more for adults (doi:10.5665/sleep.4716)',
+  breath: 'Zaccaro 2018, systematic review of slow breathing and stress (doi:10.3389/fnhum.2018.00353)',
+  protein: 'Almohanna 2019, review of nutrition in hair loss (doi:10.1007/s13555-018-0278-6)',
+  sweat: 'American Academy of Dermatology: dandruff advice and washing after heavy sweating (aad.org)',
+});
+const pc = (id, title, text, level, source, why) => ({ id, title, text, level, source, why });
+/**
+ * The plan for this scan. latest: the newest scan (with .skin and .ratings); profile: the Hair page answers
+ * (S.beauty.hair.profile); opts: { region, minor, lowFood, hasDish }. Returns { care, food, habits, moves, doctor }.
+ * Photo readings and the person's own ticks both feed it: a photo reading alone never adds a product.
+ */
+export function scalpPlan(latest = null, profile = {}, { region = null, minor = false, lowFood = false, hasDish = () => true, flags = [] } = {}) {
+  const r = latest?.ratings || {}, sk = latest?.skin || {};
+  // The person's own ticks shape the Hair-page profile the hair plan already understands.
+  const p = { ...profile, concerns: [...new Set([].concat(profile.concerns || [], r.flakes ? ['flaking'] : [], r.tight ? ['dryness'] : []))] };
+  if (r.oil && !p.scalp) p.scalp = 'oily';
+  const cards = H.plan(p, { region, minor, lowFood });
+  const isFood = c => ['ironFood', 'vitD', 'eatEnough', 'supplements', 'biotin'].includes(c.id);
+  const isHabit = c => ['sun', 'trigger', 'water', 'tight', 'heat'].includes(c.id);
+  const care = cards.filter(c => !isFood(c) && !isHabit(c)), food = cards.filter(isFood), habits = cards.filter(isHabit);
+  const losing = p.concerns.includes('shedding') || p.concerns.includes('thinning');
+  // What the photo showed, said as what the photo showed, with a non-medicine step.
+  if (sk.flakes != null && sk.flakes >= 3 && !r.flakes) care.push(pc('photoFlakes', 'The photo showed specks', 'If they are flakes, wash with an anti-dandruff shampoo (zinc pyrithione or selenium sulfide) and leave it on for the time on the bottle. Specks can also be dust, product or lint: brush and look again.', 'guidance', H.SRC.aadDandruff, `Your last photo showed ${sk.flakes} specks per 1000 scalp pixels.`));
+  if (sk.shine != null && sk.shine >= 4 && !r.oil) care.push(pc('photoShine', 'The photo showed shine', 'Shine on the scalp is usually oil or sweat. Wash after heavy sweating or the gym, and put shampoo on the scalp itself.', 'guidance', PLAN_SRC.sweat, `Your last photo showed shine on ${sk.shine}% of the scalp in the box.`));
+  // Food: the app's own dishes.
+  const dishes = H.foods(p, hasDish).slice(0, 6);
+  if (dishes.length && losing) food.push(pc('dishes', 'Dishes from your food list', `${dishes.map(d => d.name).join(', ')}. These give iron and protein, which hair needs to grow.`, 'moderate', PLAN_SRC.protein, 'Hair is mostly protein (keratin); low iron and low protein are linked with more shedding.'));
+  if (losing || r.itch) habits.push(pc('sleep', 'Sleep 7 hours or more', 'Go to bed and get up at the same times, and keep the phone out of bed.', 'guidance', PLAN_SRC.sleep, 'Poor sleep and stress go together, and stress is a common trigger for shedding a few months later.'));
+  if (losing) habits.push(pc('stress', 'Shedding often follows stress by about 3 months', 'If you had a hard time, an illness or a crash diet a few months ago, extra shedding usually settles by itself within about 6 months once the cause has passed.', 'moderate', PLAN_SRC.te, 'Hair roots move into a resting phase together after a shock, then fall a few months later.'));
+  const moves = [];
+  if (!minor) moves.push(pc('massage', 'Scalp massage, 4 minutes a day', 'Fingertips flat on the scalp, press and move the skin in small circles without rubbing the hair: front, sides, crown. 4 minutes, once a day.', 'limited', PLAN_SRC.massage, 'In one small study, men who did this every day had thicker hair after 24 weeks. Most people in a home survey said it helped them a little. It costs nothing and does no harm.'));
+  if (losing || r.itch) moves.push(pc('breath', 'Slow breathing, 5 minutes', 'Breathe in through the nose for 4 seconds and out for 6, for 5 minutes, once or twice a day. The Calm page has a timer.', 'moderate', PLAN_SRC.breath, 'Slow breathing lowers how stressed people feel in trials.'));
+  if (losing) moves.push(pc('move', 'Move most days', 'A brisk 30-minute walk or your normal training most days helps sleep and stress, both linked with shedding.', 'guidance', PLAN_SRC.sleep, 'Our advice: exercise improves sleep and mood, which matter for shedding after stress.'));
+  const doctor = [...new Set([...flags, ...H.redFlags(p)])].map(id => DOCTOR_LINES[id]).filter(Boolean);
+  if (!minor && losing) doctor.push('You would like to talk about medicines for hair loss: only a doctor can say if they suit you.');
+  return { care, food, habits, moves, doctor };
 }
