@@ -277,7 +277,11 @@ export function initFood(c) {
     const cp = e.target.closest('[data-copy]');
     if (cp) { const meal = cp.dataset.copy || null, its = copyOf(F().log, viewDays, meal || null, Date.now()); const back = viewDays; viewDays = 0; logItems(its, 'copy', !meal); renderFood(); ctx.toast(meal ? `${meal} copied to today` : `${dayName(back)} copied to today`); return; }
     const del = e.target.closest('[data-del]');
-    if (del) return removeEntries([del.dataset.del]);
+    if (del) { // 18 Dec 2026 (overnight UX audit): ✕ took a food off with no way back. Undo puts the same entry back once.
+      const it = byId(del.dataset.del), at = F().log.indexOf(it); removeEntries([del.dataset.del]);
+      if (it && ctx.toastAct) ctx.toastAct(`${it.name} removed.`, 'Undo', () => { if (byId(it.id)) return; F().log.splice(Math.max(0, Math.min(at, F().log.length)), 0, it); ctx.persist(); renderFood(); ctx.toast?.(`${it.name} is back`); });
+      return;
+    }
     const ed = e.target.closest('[data-edit]'); if (ed) editEntry(ed.dataset.edit);
   };
   $('#foodPhotoBox').onclick = onSnapClick;
@@ -661,6 +665,9 @@ function onSuppToday(e) {
     if (viewDays < 0) return true; // no ticks on a coming day
     const [id, s] = b.dataset.suppmark.split('|');
     if (!(F().supp?.mine || []).some(m => m.id === id)) return true; // removed meanwhile
+    // 18 Dec 2026 (overnight UX audit): Undo is drawn where Skip / Taken was, so a double tap marked and unmarked in one
+    // go. A second tap on the same supplement within 700 ms is the same intent and is ignored.
+    if (lastSupp.id === id && Date.now() - lastSupp.at < 700) return true; lastSupp = { id, at: Date.now() };
     setSuppMark(id, s === 'undo' ? null : s); ctx.persist();
     // Only this section changes; focus moves to the item's next control (Undo, or Taken after an undo), the page stays put.
     renderSuppToday(id);
@@ -929,7 +936,7 @@ function initPlusUI() {
   }
   $('#foodEvents') && ($('#foodEvents').onclick = e => PLUS.onEventsClick(e));
 }
-let addOpen = false, syncLeftBar = () => {};
+let addOpen = false, syncLeftBar = () => {}, voiceErr = false, lastAte = 0, lastSupp = {};
 function renderAdd() {
   const box = $('#foodAdd'); if (!box) return;
   const show = (addOpen || addTarget) && !$('#foodSearch').value.trim();
@@ -1159,6 +1166,9 @@ function onPlannedClick(e) {
   if (!a && !sw && !pk) return false;
   const plan = dayPlan();
   if (a) {
+    // 18 Dec 2026 (overnight UX audit): after one "Ate it" the next meal's "Ate it" is drawn in the same place, so a
+    // double tap logged two meals. A second tap within 700 ms is the same intent and is ignored.
+    if (Date.now() - lastAte < 700) return true; lastAte = Date.now();
     const m = plan.meals[+a.dataset.planate], o = m.options[0], before = new Set(F().log.map(e => e.id));
     o.items.forEach(it => addEntry(it.ref, it.opts, 'plan', { name: it.name, meal: m.name })); remember({ t: 'pick', meal: m.name, title: o.title }); swapOpen = null; ctx.persist(); renderFood();
     // One tap logs the planned meal at its portions; Undo takes exactly those entries back off (15 Dec 2026, brief §05).
@@ -1452,8 +1462,18 @@ function onSheetClick(e) {
     if (cur.menuKey && cur.official?.fromMenu) (F().menuKcal ||= {})[cur.menuKey] = { kcal: cur.official.kcal, place: cur.placeName, item: cur.itemName, dish: ref.id, at: Date.now() };
     const save = cur.onSave, extra = { name: cur.name, official: cur.official, weighedG: cur.weighedG, meal: cur.meal };
     if (save) save({ ...opts }, ref, extra); else { addEntry(ref, opts, cur.place ? 'place' : 'search', extra); ctx.toast('Added'); $('#foodSearch').value = ''; renderResults(); }
-    ctx.persist(); closeSheet(); renderFood();
+    ctx.persist(); closeSheet(); renderFood(); swallowNextTap(e);
   }
+}
+// 18 Dec 2026 (overnight UX audit): Add sits over the bottom tabs, so the second tap of a double tap on Add landed on
+// Home once the sheet had closed and took the client off Nutrition. Only a second tap on the same spot within 400 ms
+// is dropped; a tap anywhere else goes through as normal.
+function swallowNextTap(first, ms = 400) {
+  const until = Date.now() + ms, x = first?.clientX, y = first?.clientY;
+  const same = e => x == null || (Math.abs(e.clientX - x) < 30 && Math.abs(e.clientY - y) < 30);
+  const stop = e => { if (Date.now() > until) return off(); if (!same(e)) return off(); e.preventDefault(); e.stopPropagation(); off(); };
+  const off = () => document.removeEventListener('click', stop, true);
+  document.addEventListener('click', stop, true); setTimeout(off, ms + 50);
 }
 
 function entryFrom(ref, opts, extra = {}) {
@@ -1955,7 +1975,7 @@ function startVoice() {
   const before = input.value.trim(), session = ++voiceSession;
   // Said once, written twice ("pai pai, pai"): the repeats are dropped before reading.
   const join = t => collapseRepeats([before, t].filter(Boolean).join(', '));
-  heardByVoice = true;
+  heardByVoice = true; voiceErr = false;
   // Keep the box and the card in view (not a page that feels like another tab).
   input.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
   listen({
@@ -1982,9 +2002,15 @@ function startVoice() {
     },
     onEnd: heard => {
       clearTimeout(voiceTimer); voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); renderResults();
-      if (!heard) ctx.toast('Didn’t catch anything. Tap the mic and say it again.');
+      if (!heard && !voiceErr) ctx.toast('Didn’t catch anything. Tap the mic and say it again.');
     },
-    onError: () => ctx.toast('Couldn’t hear that. Try again, or type it.'),
+    // 18 Dec 2026 (overnight UX audit): a refused microphone was answered "Didn’t catch anything. Tap the mic and say it
+    // again", which can never work. Say what is wrong and move to typing; the end-of-listening toast no longer covers it.
+    onError: code => {
+      voiceErr = true;
+      if (/not-allowed|service-not-allowed|denied|permission/i.test(String(code))) { ctx.toast('The microphone is off for Shred. Type what you ate, or allow the microphone in your phone’s Settings.'); input.placeholder = 'Type it: do roti aur chicken karahi'; input.focus({ preventScroll: true }); }
+      else ctx.toast('Couldn’t hear that. Try again, or type it.');
+    },
   });
 }
 
