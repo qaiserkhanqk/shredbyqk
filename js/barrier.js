@@ -23,6 +23,9 @@ export const BARRIER = Object.freeze({
   proposalHours: 24,                // an unanswered "going forward" preview expires after a day [J]
   returnGapDays: 14,                // nothing recorded for 2+ weeks: "Welcome back", no backlog [J]
   dislikeMin: 2,                    // 2 sessions done but "didn't feel right" in 2 weeks: ask what to change [J]
+  recurringWindowDays: 14,          // after a "not enough time" answer, ask once within 2 weeks whether it keeps happening [J]
+  recurringShownMax: 2,             // shown on 2 days with no answer: stop asking (same as js/reminders.js MISS_LIMIT) [J]
+  quietStart: 23, quietEnd: 8,      // the app's quiet hours (js/reminders.js): no question then
 });
 const DAY = 864e5;
 const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -220,7 +223,41 @@ export function undo(S, now = Date.now(), { account = accountOf(S) } = {}) {
   S.barrier = { ...S.barrier, undo: null, accepted: null, undone: now };
   return { ok: true };
 }
-export function answered(S, id, now = Date.now()) { S.barrier = { ...(S.barrier || {}), askedAt: now, answer: id }; }
+export function answered(S, id, now = Date.now()) { S.barrier = { ...(S.barrier || {}), askedAt: now, answer: id }; if (id === 'time') timeConflict(S, now); }
+
+/* ---------- A time conflict: one interruption or a recurring barrier? (owner's brief §4/§5A, 18 Dec 2026) ----------
+ * When time is the problem the person first gets a shorter version, another day or rest for TODAY (somethingChanged).
+ * Afterwards the app may ask ONCE, never in quiet hours or on a planned break, whether it keeps happening. "Just this
+ * once" changes nothing; "It keeps happening" opens a going-forward preview that changes nothing until accepted.
+ * Shown on two days with no answer, or after "Don't ask again", it stops for good. */
+export function timeConflict(S, now = Date.now()) {
+  const r = S?.barrier?.recurring || {};
+  if (r.answer) return; // asked once already: a later conflict never re-asks
+  S.barrier = { ...(S.barrier || {}), recurring: { ...r, lastAt: now, count: (r.count || 0) + 1 } };
+}
+const quietHour = now => { const h = new Date(now).getHours(); return h >= BARRIER.quietStart || h < BARRIER.quietEnd; };
+export function recurringAsk(S, now = Date.now()) {
+  const b = S?.barrier || {}, r = b.recurring;
+  if (!r?.lastAt || r.answer || b.off || now - r.lastAt > BARRIER.recurringWindowDays * DAY) return null;
+  if ((r.shown || []).length >= BARRIER.recurringShownMax || quietHour(now) || holdNow(S, now)) return null;
+  return { line: 'Earlier you were short on time. Was that a one-off, or does it keep happening?',
+    options: [{ id: 'once', label: 'Just this once' }, { id: 'recurring', label: 'It keeps happening' }] };
+}
+/** The question was on screen today (counted once per day). */
+export function recurringShown(S, now = Date.now()) {
+  const r = S?.barrier?.recurring; if (!r) return;
+  const k = OPP.todayKey(now), shown = r.shown || [];
+  if (!shown.includes(k)) S.barrier = { ...S.barrier, recurring: { ...r, shown: [...shown, k] } };
+}
+/** 'once' → nothing changes. 'recurring' → a going-forward proposal (kind 'change') to preview with review(). */
+export function answerRecurring(S, id, now = Date.now()) {
+  if (!['once', 'recurring'].includes(id)) return { next: null };
+  const r = S?.barrier?.recurring || {};
+  S.barrier = { ...(S.barrier || {}), recurring: { ...r, answer: id, answeredAt: now } };
+  if (id === 'once') return { next: null, line: 'Thanks. Your plan stays as it is.' };
+  const p = proposal(S, 'time', { scope: 'forward', now });
+  return { next: p, line: p.kind === 'change' ? 'Here is a shorter plan to look at. Nothing changes until you accept.' : p.line };
+}
 export function notNow(S, now = Date.now()) { S.barrier = { ...(S.barrier || {}), snoozeUntil: now + BARRIER.snoozeDays * DAY }; }
 export function stopAsking(S) { S.barrier = { ...(S.barrier || {}), off: true }; }
 

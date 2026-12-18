@@ -10,6 +10,7 @@
 //  • "Change how often we check in" (S.contactPrefs, no price change) is separate from "Change my membership".
 //  • Membership is never shown on scores, rankings or coaching messages, and never changes because of a goal, a miss,
 //    a preference or a request for help (the goal-reached flow below leaves it exactly as it was).
+import * as GR from './goalrecord.js';
 
 export const UNAVAILABLE = 'Membership details aren\'t available in the app yet. Ask QK.';
 export const MISSING = 'Not shown in the app yet';
@@ -145,10 +146,12 @@ export function planSummary(S, now, { goalText = '' } = {}) {
 }
 
 /** The client's choice after a goal. Writes only their choice (and, for "less", their check-in preference). */
-export function afterGoal(S, choice, now, { goalText = '' } = {}) {
+export function afterGoal(S, choice, now, { goalText = '', goalId = null } = {}) {
   if (!GOAL_REACHED.options.some(o => o.id === choice)) return null;
   const before = S.membership ? JSON.stringify(S.membership) : null;
-  S.goalNext = { choice, at: now };
+  S.goalNext = { choice, at: now, ...(goalId ? { recordId: goalId } : {}) }; // recordId: js/goalrecord.js (goalId stays the memory goal's)
+  // 18 Dec 2026 (brief §5A): the goal record keeps the next choice and its follow-up date. It refuses an unmet goal.
+  if (goalId) GR.setNext(S, goalId, choice, now);
   if (choice === 'less') setCheckIn(S, 'monthly', now);
   if (choice === 'finish') S.goalNext.summary = planSummary(S, now, { goalText }).text; // keepable: shown, saved and exportable
   if ((S.membership ? JSON.stringify(S.membership) : null) !== before) throw new Error('membership changed after a goal');

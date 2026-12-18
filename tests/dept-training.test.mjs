@@ -19,7 +19,9 @@ ok('the estimated 1-rep max ignores sets above 12 reps', BE.e1rm(60, 15) === 0 &
 ok('a heavier set is "Heaviest weight"', BE.newBests(log, { ex: 'squat', at: T(5), kg: 105, reps: 3 })[0]?.kind === 'weight');
 ok('a different exercise id never sets a best on squat (front squat is its own record)', BE.newBests(log, { ex: 'frontSquat', at: T(5), kg: 140, reps: 3 }).length === 0);
 // Known limit (audit finding T1): technique is not considered. A camera set with 1 of 5 reps judged good still counts.
-ok('KNOWN LIMIT: a heavier camera set with mostly faulty reps still shows "Heaviest weight"', BE.newBests(log, { ex: 'squat', at: T(5), kg: 110, reps: 5, good: 1, faults: { depth: 4 } })[0]?.kind === 'weight');
+// 18 Dec 2026: finding T1 fixed (brief §5A). A camera set with technique faults no longer sets a personal best; the
+// would-be best is reported by BE.withheldBest for a neutral note. Was: 'KNOWN LIMIT ... still shows "Heaviest weight"'.
+ok('T1 fixed: a heavier camera set with mostly faulty reps does not show "Heaviest weight"', BE.newBests(log, { ex: 'squat', at: T(5), kg: 110, reps: 5, good: 1, faults: { depth: 4 } }).length === 0 && BE.withheldBest(log, { ex: 'squat', at: T(5), kg: 110, reps: 5, good: 1, faults: { depth: 4 } })?.kind === 'weight');
 
 /* ---------- Hybrid week: recovery conflicts and doubles ---------- */
 const week = [{ kind: 'run', type: 'long' }, { kind: 'run', type: 'interval', hard: true }, { kind: 'gym', legs: 'heavy', hard: true, title: 'Legs' }, { kind: 'gym', title: 'Upper' }];
