@@ -58,17 +58,33 @@ Until step 5 shows that it beats the photo guess, the app does not claim this im
 Xcode project. Build and install as usual (see the native app notes). The camera permission text already covers the
 camera. Nothing is recorded, and no depth data leaves the phone.
 
-## Owner test switch (18 Dec 2026)
+## In the normal Snap, automatically (18 Dec 2026, replaces the owner test screen)
 
-For running this check on QK's phone only. Me › Settings › App health & diagnostics: tap "App version" 7 times, then tick
-"Depth scan test for food portions (this phone only)" and tap "Open the depth scan test". The switch is kept on this
-phone (localStorage), never synced, and does not turn the real scan on (`DEPTH_FLAGS.depthScan` stays false).
+QK: "I don't want an additional step for my clients ... I wanted it when they turn on the camera to take a picture of
+their food." So there is no setting and no separate screen.
 
-- **Plate:** one scan per reading, food on a plate of known width.
-- **Before and after:** scan the empty bowl, katori or box, then the same dish with the food, without moving it. The
-  food is the difference, so the dish's own depth and walls cancel out. The second scan is lined up with the first
-  before subtracting.
-- Each test takes three scans of the same food, then the dish name and the kitchen-scale weight. The screen shows the
-  volume (ml), the highest point (mm) and how much the three scans differ; never calories.
-- "Copy results" gives a CSV (date, dish, mode, scale_g, the three scans, median_ml, spread, g_per_ml). The g_per_ml
-  column is the measured density that the calorie step needs.
+- On an iPhone with LiDAR the Snap button opens the depth camera (`js/foodcam-ui.js`). One tap takes the photo and the
+  depth together. "Normal camera" is always there; other phones open the normal camera as before.
+- The photo is recognised as before (`js/foodphoto.js`). The depth gives the meal's food volume: a plate or a bowl is told
+  apart from the rim's height (`shapeOf`); a bowl's inside is taken as round-bottomed (`bowlGuess`, the biggest unknown).
+- `depthCapture` is ON: the volume is kept on each entry (`depthMl`, `depthShape`, `depthDishes`). No image or depth map
+  is stored. `depthPortion` is OFF: the photo still sets the portion and the calories.
+
+### The comparison test: photo against depth
+
+It runs on the normal weighing flow, so it needs no extra screen: snap a meal with the depth camera, log it, tap it and
+enter "Weighed it?" grams. `compareStudy` (`js/calibrate.js`) then compares, for every weighed single-dish depth snap:
+
+- **photo error:** the photo's grams against the scale;
+- **depth error:** volume × a density learned from the person's OTHER weighed meals of the same kind (never the meal
+  being judged) against the scale.
+
+Me › Nutrition › Your portions shows both medians. The CSV export has `depth_ml`, `depth_shape` and `dishes_in_snap`
+columns at the end.
+
+**Pass mark ([J], `DEPTH_PASS`):** 30 compared meals across 10 dishes, depth's median error 15% or less, no meal worse
+than 25%, and depth's median lower than the photo's on the same meals. Only then is `depthPortion` switched on. With it
+on, the photo still names the dishes and splits a mixed plate; depth sets the total (`depthPortion`).
+
+**Needed first:** the photo path itself needs the recognition server (`PHOTO_CONFIG.endpoint`, Gemini key on the server).
+Without it, Snap says photo recognition isn't switched on, on every phone.

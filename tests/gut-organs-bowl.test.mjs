@@ -23,8 +23,8 @@ const users = readdirSync(JS).filter(f => f.endsWith('.js') && !['gut.js', 'orga
 // 18 Dec 2026 (gut guide): js/gutguide.js imports gut.js for the warning signs and the condition check only; it never
 // calls the digestion log (logComfort, observation, oneChange), which stays off. Nothing imports bowl.js.
 const gg = readFileSync(new URL('gutguide.js', JS), 'utf8');
-// 18 Dec 2026 (depth scan): js/fooddepth.js imports bowl.js for BOWL_FLAGS and fillVolume (a scanned bowl's fill). Its own
-// switch is off and canScan() also needs myBowl, so the scan cannot run while My Bowl stays off (checked in tests/fooddepth.test.mjs).
+// 18 Dec 2026 (depth scan): js/fooddepth.js imports bowl.js for fillVolume only (a saved, calibrated bowl's fill, used
+// by bowlFill). The food camera's own bowl estimate (bowlGuess) does not use My Bowl, which stays off.
 check('only the viewer (organ switch), the gut guide (warning signs, conditions) and the depth scan (bowl fill) import them', users.length === 3 && users.includes('anatomy-viewer-ui.js') && users.includes('gutguide.js') && users.includes('fooddepth.js')
   && !/from '\.\/(gut|bowl)\.js'/.test(readFileSync(new URL('anatomy-viewer-ui.js', JS), 'utf8'))
   && !/from '\.\/bowl\.js'/.test(gg) && !/logComfort|observation\(|oneChange|startChange/.test(gg), users);

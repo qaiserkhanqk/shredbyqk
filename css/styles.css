@@ -2786,3 +2786,21 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 .ws-dates { margin: 0; padding-left: 18px; }
 /* 17 Dec 2026: Longevity is a tab again, so its text links meet the 44 px tap size like the other tabs (ease-ui). */
 #longevity .linkbtn { min-height: 44px; display: inline-flex; align-items: center; }
+
+/* Food camera with depth (js/foodcam-ui.js): the camera runs behind the page, which is see-through inside the box
+   while html.fc-live is set; the rest of the app is hidden, as html.ar-live does for the ARKit live view. */
+.fc-sheet { position: fixed; inset: 0; z-index: 95; display: flex; flex-direction: column; gap: 10px; background: var(--night); color: var(--text); padding: max(env(safe-area-inset-top), 12px) 14px max(env(safe-area-inset-bottom), 14px); }
+.fc-cam { flex: 1; min-height: 50vh; border-radius: 18px; background: var(--media); position: relative; overflow: hidden; }
+.fc-ring { position: absolute; left: 50%; top: 50%; width: 72%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 2px dashed rgba(255,255,255,.85); border-radius: 50%; }
+.fc-tip { margin: 0; text-align: center; color: var(--text-2); font-size: .92rem; min-height: 2.6em; }
+.fc-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+.fc-bar .ghost { padding: 11px 10px; font-size: .9rem; }
+.fc-shutter { width: 74px; height: 74px; border-radius: 50%; border: 5px solid var(--text); background: rgba(var(--text-rgb), .9); cursor: pointer; }
+.fc-shutter:disabled { opacity: .5; }
+.fc-shutter:focus-visible { outline: 3px solid var(--info); outline-offset: 3px; }
+html.fc-live, html.fc-live body { background: transparent !important; }
+html.fc-live body::before { background: transparent; }
+html.fc-live body > :not(#fcSheet) { visibility: hidden !important; }
+html.fc-live .fc-sheet { background: transparent; }
+html.fc-live .fc-cam { background: transparent; box-shadow: 0 0 0 200vmax var(--night); }
+html.fc-live .fc-tip, html.fc-live .fc-bar { position: relative; z-index: 1; }

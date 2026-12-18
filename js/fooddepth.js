@@ -1,10 +1,18 @@
 // Depth scan for food portions (QK, 18 Dec 2026): "when they take the picture, the camera scans the food and tells the
 // calories, the depth of the bowl or food."
 //
-// SWITCHED OFF (DEPTH_FLAGS.depthScan = false, and it also needs BOWL_FLAGS.myBowl). It stays off until the
-// weighed-meal check in docs/food/depth-scan-validation.md passes: a depth number that looks exact but is not checked
-// is worse than the photo guess it replaces. The photo path (js/foodphoto.js) is unchanged and stays the default.
+// QK, 18 Dec 2026: "I don't want an additional step for my clients ... I wanted it when they turn on the camera to take
+// a picture of their food." So there is no separate screen and no setting: on an iPhone with LiDAR the normal Snap
+// button opens the depth camera (js/foodcam-ui.js), and one tap gives the photo AND the depth. Other phones keep the
+// normal camera.
 //
+// Two switches, so nothing unchecked reaches anyone's calories:
+//   • depthCapture (ON): the depth is measured with every snap on a LiDAR phone and kept on the log entry beside the
+//     photo's own estimate. It changes nothing the person sees.
+//   • depthPortion (OFF): the depth decides the portion. It goes on only when the photo-versus-depth comparison
+//     (compareStudy in js/calibrate.js, run from weighed meals) shows depth beats the photo; "if we can accurately
+//     guess the calories by scanning the depth ... then I want this feature" (QK). The criteria are in
+//     docs/food/depth-scan-validation.md.
 // How it works. iPhones with LiDAR (12 Pro and later Pro models, recent iPad Pros) give a depth map of the scene.
 // The native plugin (native/ios/FoodDepthPlugin.swift) finds the table with ARKit, then turns several depth frames
 // into a height map: a square grid around the food, each cell holding the height above the table in millimetres
@@ -16,9 +24,9 @@
 //     inside floor sits above the table (the part of a bowl's height that holds no food).
 // Millilitres become grams only with a documented density (bowl.js gramsFrom abstains without one), and grams become
 // calories through the dish the photo recognised (js/nutrition.js). Every step can say "can't tell" instead of guessing.
-import { BOWL_FLAGS, fillVolume } from './bowl.js';
+import { fillVolume } from './bowl.js';
 
-export const DEPTH_FLAGS = Object.freeze({ depthScan: false });
+export const DEPTH_FLAGS = Object.freeze({ depthCapture: true, depthPortion: false });
 export const DEPTH_VERSION = 'depth-1';
 export const DEPTH_VALIDATION = 'not yet checked against weighed meals';
 // [J] judgement thresholds, to be confirmed by the weighed-meal check:
@@ -30,7 +38,8 @@ export const LIMITS = Object.freeze({
   maxTiltDeg: 35,      // phone no more than 35° from looking straight down
 });
 
-export const canScan = (dev = {}, flags = { ...DEPTH_FLAGS, ...BOWL_FLAGS }) => !!(flags.depthScan && flags.myBowl && dev.native && dev.lidar);
+/** The depth camera replaces the normal one in the iPhone app on a phone with LiDAR. */
+export const canScan = (dev = {}, flags = DEPTH_FLAGS) => !!(flags.depthCapture && dev.native && dev.lidar);
 
 const ok = v => Number.isFinite(v);
 const median = a => { const s = a.filter(ok).sort((x, y) => x - y); if (!s.length) return NaN; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -130,9 +139,9 @@ export function kcalFrom(ml, { density = null, kcalPerG = null } = {}) {
 /** The native plugin's answer (plain arrays, null where unseen) → the grid the maths above uses. */
 export function fromNative(r = {}) {
   const n = (r.w || 0) * (r.h || 0);
-  if (!n || !Array.isArray(r.heights) || r.heights.length !== n) return { w: 0, h: 0, heights: null, cellMm: 0, planeFound: r.planeFound };
+  if (!n || !Array.isArray(r.heights) || r.heights.length !== n) return { w: 0, h: 0, heights: null, cellMm: 0, planeFound: r.planeFound, jpeg: typeof r.jpeg === 'string' ? r.jpeg : null };
   return { w: r.w, h: r.h, cellMm: r.cellMm, heights: Float32Array.from(r.heights, v => (v == null ? NaN : v)),
-    conf: Uint8Array.from(r.conf?.length === n ? r.conf : new Array(n).fill(2)), distMm: r.distMm, tiltDeg: r.tiltDeg, planeFound: r.planeFound, frames: r.frames };
+    conf: Uint8Array.from(r.conf?.length === n ? r.conf : new Array(n).fill(2)), distMm: r.distMm, tiltDeg: r.tiltDeg, planeFound: r.planeFound, frames: r.frames, jpeg: typeof r.jpeg === 'string' ? r.jpeg : null };
 }
 
 /** Call the phone: start the camera in a rectangle, scan around the tapped point, stop. Null outside the native app. */
@@ -190,30 +199,67 @@ export function diffVolume(empty, full, { maxShiftMm = 32, radiusMm = 150 } = {}
     shiftMm: [best.dx * c, best.dy * c], fitMm: best.fit, unknowns: coverage < 0.95 ? ['part of the food was hidden from the sensor'] : [] };
 }
 
-/* ---------- Owner test switch (QK, 18 Dec 2026: "add the test switch for the depth scan") ----------
- * For the weighed-meal check only. It lives in this phone's localStorage, never in S, so it never syncs and no one
- * else ever sees it; the shipped DEPTH_FLAGS above stay off. It opens a test screen (js/fooddepth-ui.js) that shows
- * the scan's volume, never calories, and keeps each test row (dish, scale weight, three scans) on this phone. */
-const TEST_KEY = 'shred_depth_test_v1', ROWS_KEY = 'shred_depth_test_rows_v1';
-export const DEPTH_TEST_KEYS = Object.freeze([TEST_KEY, ROWS_KEY]);
-export function depthTestOn(storage = globalThis.localStorage) { try { return storage?.getItem(TEST_KEY) === '1'; } catch { return false; } }
-export function setDepthTest(on, storage = globalThis.localStorage) { try { on ? storage.setItem(TEST_KEY, '1') : storage.removeItem(TEST_KEY); } catch { /* storage blocked */ } return depthTestOn(storage); }
-/** The test screen runs with the owner switch on, in the iPhone app, on a phone with LiDAR. Users never reach it. */
-export const canTestScan = (dev = {}, storage = globalThis.localStorage) => !!(depthTestOn(storage) && dev.native && dev.lidar);
-
-/** One weighed test: three scans of the same food, the scale weight, and the density they imply (grams per ml). */
-export function testRow({ dish = '', mode = 'plate', scaleG = null, scans = [], at = Date.now() } = {}) {
-  const a = agree(scans), g = Number(scaleG);
-  return { at, dish: String(dish).trim().slice(0, 60), mode, scaleG: g > 0 ? Math.round(g) : null, scans: scans.map(v => (ok(v) ? Math.round(v) : null)),
-    ml: a.ml == null ? null : Math.round(a.ml), spread: ok(a.spread) ? Math.round(a.spread * 1000) / 1000 : null,
-    gPerMl: a.ml > 0 && g > 0 ? Math.round(g / a.ml * 100) / 100 : null, why: a.ml == null ? a.why : null, version: DEPTH_VERSION };
+/**
+ * One snap, no questions: is the food on a plate or in a bowl? The rim decides. A plate's surface sits a few mm above
+ * the table; a bowl's rim stands 25 mm or more ([J]) above it with the food lower in the middle.
+ */
+export function shapeOf(g) {
+  if (scanProblem(g)) return null;
+  const c = (g.w - 1) / 2, cells = [];
+  for (const [i, j] of disc(g, 150)) { const z = at(g, i, j); if (ok(z)) cells.push({ r: Math.hypot(i - c, j - c) * g.cellMm, z }); }
+  // The dish's outer edge: the furthest point standing 3 mm above the table. The rim is the highest point within 15 mm
+  // inside that edge, so food heaped in the middle of a plate is never taken for a bowl's rim.
+  const dish = cells.filter(x => x.z >= 3); if (!dish.length) return null;
+  const edge = Math.max(...dish.map(x => x.r));
+  const ring = dish.filter(x => x.r >= edge - 15);
+  const top = Math.max(...ring.map(x => x.z));
+  if (top < 25) return { kind: 'plate', edgeMm: edge };
+  const rimR = Math.max(...ring.filter(x => x.z >= top * 0.8).map(x => x.r));
+  return { kind: 'bowl', rimMm: top, rimRadiusMm: rimR };
 }
-export function readTestRows(storage = globalThis.localStorage) { try { const r = JSON.parse(storage?.getItem(ROWS_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch { return []; } }
-export function saveTestRow(row, storage = globalThis.localStorage) { const r = [...readTestRows(storage), row].slice(-300); try { storage.setItem(ROWS_KEY, JSON.stringify(r)); } catch {} return r; }
-export function clearTestRows(storage = globalThis.localStorage) { try { storage.removeItem(ROWS_KEY); } catch {} return []; }
-/** Rows → CSV to send for the check (no names, no photos: dish, weights and volumes only). */
-export function testCsv(rows) {
-  const q = v => (v == null ? '' : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v));
-  return ['date,dish,mode,scale_g,scan1_ml,scan2_ml,scan3_ml,median_ml,spread,g_per_ml,version',
-    ...rows.map(r => [new Date(r.at).toISOString().slice(0, 16), r.dish, r.mode, r.scaleG, r.scans[0], r.scans[1], r.scans[2], r.ml, r.spread, r.gPerMl, r.version].map(q).join(','))].join('\n');
+
+/**
+ * Food in a bowl seen once, from above (no empty scan): the inside is taken as a round-bottomed bowl as deep as the rim
+ * stands above the table, less 5 mm for the base ([J], said as the biggest unknown). The food's surface in the middle
+ * gives the fill height; food heaped above the rim is added as a dome.
+ */
+export function bowlGuess(g, shape = shapeOf(g)) {
+  const bad = scanProblem(g); if (bad) return { ml: null, why: bad };
+  if (shape?.kind !== 'bowl') return { ml: null, why: 'Not a bowl.' };
+  const a = shape.rimRadiusMm * 0.95, D = shape.rimMm - 5; if (!(a > 20 && D > 10)) return { ml: null, why: 'The bowl was not clear. Snap again from straight above.' };
+  const mid = disc(g, a * 0.6), sure = mid.filter(([i, j]) => confAt(g, i, j) >= 1 && ok(at(g, i, j)));
+  if (sure.length < mid.length * LIMITS.minCoverage) return { ml: null, why: 'The food\'s surface was not clear to the sensor. Snap again from straight above.' };
+  const surf = median(sure.map(([i, j]) => at(g, i, j))), f = Math.min(D, surf - 5);
+  // Food settles flat; an empty bowl's floor dips in the middle. A centre 3 mm or more below the area around it ([J])
+  // is the bowl's own floor, not food.
+  const centre = median(disc(g, 15).map(([i, j]) => at(g, i, j)));
+  if (f < 3 || (ok(centre) && surf - centre >= 3)) return { ml: null, why: 'The bowl looks empty.' };
+  const R = (a * a + D * D) / (2 * D); // sphere through the rim and the bottom
+  let mm3 = Math.PI * f * f * (3 * R - f) / 3;
+  const over = surf - shape.rimMm; if (over > 3) mm3 += Math.PI * over * (3 * (a * 0.8) ** 2 + over * over) / 6; // heap above the rim
+  return { ml: mm3 / 1000, method: 'depth-bowl', label: 'fill height measured with the depth sensor; the bowl\'s inside shape is estimated', maxHeightMm: surf, unknowns: ['the bowl\'s inside shape is estimated from its rim'] };
+}
+
+/** The meal's food volume from one snap: plate or bowl, whichever it is. */
+export function mealVolume(g, { plateMm = null } = {}) {
+  const sh = shapeOf(g);
+  if (!sh) return { ml: null, why: scanProblem(g) || 'The scan came back empty.' };
+  const r = sh.kind === 'bowl' ? bowlGuess(g, sh) : heapVolume(g, { diameterMm: plateMm || 260 });
+  return { ...r, shape: sh.kind };
+}
+
+/**
+ * Depth → grams for each dish of a meal (used only with depthPortion on). The photo names the dishes and splits the
+ * amounts; depth measures the total. One dish: its grams are the volume × its density. Several: the photo's grams are
+ * scaled together so their total volume matches what depth measured. density(kind) → { gPerMl, source } or null;
+ * without a density for every dish the photo's own grams stand.
+ */
+export function depthPortion(items, ml, density) {
+  if (!(ml > 0) || !items?.length) return null;
+  const ds = items.map(i => density(i.kind));
+  if (ds.some(d => !(d?.gPerMl > 0))) return null;
+  const photoMl = items.reduce((t, i, k) => t + i.photoG / ds[k].gPerMl, 0);
+  if (!(photoMl > 0)) return null;
+  const f = ml / photoMl;
+  return items.map((i, k) => ({ ...i, grams: i.photoG * f, scale: f, source: ds[k].source }));
 }

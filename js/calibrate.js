@@ -33,13 +33,14 @@ export function factors(log) {
 
 /** Validation study CSV: one row per weighed photo entry. */
 export function studyCSV(log) {
-  const rows = [['date', 'dish', 'style', 'photo_servings', 'photo_grams', 'weighed_grams', 'portion_error_pct', 'kcal_from_photo', 'kcal_at_weighed_portion', 'kcal_error_pct', 'oil_weighed_g']];
+  // 18 Dec 2026: depth columns added at the end (depth camera on LiDAR iPhones), so older columns keep their places.
+  const rows = [['date', 'dish', 'style', 'photo_servings', 'photo_grams', 'weighed_grams', 'portion_error_pct', 'kcal_from_photo', 'kcal_at_weighed_portion', 'kcal_error_pct', 'oil_weighed_g', 'depth_ml', 'depth_shape', 'dishes_in_snap']];
   for (const w of weighings(log)) {
     const e = w.entry, d = DISH[e.ref.id];
     const atPhoto = estimate(e.ref, { ...e.opts, grams: undefined, servings: e.photoServings ?? e.opts.servings }).kcal;
     const atWeighed = estimate(e.ref, { ...e.opts, grams: e.weighedG }).kcal;
     rows.push([new Date(e.at).toISOString().slice(0, 10), d.name, e.opts.style || '', e.photoServings ?? '', Math.round(e.photoG), Math.round(e.weighedG),
-      Math.round((e.photoG - e.weighedG) / e.weighedG * 100), Math.round(atPhoto), Math.round(atWeighed), Math.round((atPhoto - atWeighed) / atWeighed * 100), e.oilG ?? '']);
+      Math.round((e.photoG - e.weighedG) / e.weighedG * 100), Math.round(atPhoto), Math.round(atWeighed), Math.round((atPhoto - atWeighed) / atWeighed * 100), e.oilG ?? '', e.depthMl ?? '', e.depthShape ?? '', e.depthDishes ?? '']);
   }
   return rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
 }
@@ -49,4 +50,38 @@ export function studySummary(log) {
   const w = weighings(log); if (!w.length) return null;
   const err = w.map(x => Math.abs(x.entry.photoG - x.entry.weighedG) / x.entry.weighedG); // relative to the true weight
   return { n: w.length, medianPortionError: Math.round(median(err) * 100), meanPortionError: Math.round(err.reduce((a, b) => a + b, 0) / err.length * 100) };
+}
+
+/* ---------- Photo versus depth (QK, 18 Dec 2026: "a comparison test between a normal picture versus this scanner") ----
+ * Uses the same weighed photo meals as above, when the snap came from the LiDAR camera and held one dish (so the
+ * measured volume is that dish's). Depth gives millilitres; grams need a density, and the density for a meal is learned
+ * ONLY from the person's other weighed meals of the same kind (leave one out), never from the meal being judged.
+ * Pass mark ([J], docs/food/depth-scan-validation.md): at least 30 compared meals across 10 dishes, depth's median
+ * error 15% or less, no meal worse than 25%, and a lower median error than the photo's on the same meals. */
+export const DEPTH_PASS = Object.freeze({ minMeals: 30, minDishes: 10, maxMedianPct: 15, maxWorstPct: 25 });
+const depthWeighings = log => weighings(log).filter(w => w.entry.depthMl > 0 && w.entry.depthDishes === 1);
+
+/** This person's density for a kind of food (grams per ml), from 3+ weighed single-dish depth snaps; else null. */
+export function densityFor(log, kind, min = 3, skip = null) {
+  const r = depthWeighings(log).filter(w => w.kind === kind && w.entry !== skip).map(w => w.entry.weighedG / w.entry.depthMl);
+  if (r.length < min) return null;
+  return { gPerMl: median(r.slice(-15)), source: `your ${r.length} weighed meals`, n: r.length };
+}
+
+export function compareStudy(log, pass = DEPTH_PASS) {
+  const rows = depthWeighings(log).map(w => {
+    const e = w.entry, photoErr = Math.abs(e.photoG - e.weighedG) / e.weighedG;
+    const d = densityFor(log, w.kind, 2, e); // the other meals of this kind only
+    const depthG = d ? e.depthMl * d.gPerMl : null;
+    return { dish: w.dish, kind: w.kind, weighedG: e.weighedG, photoG: e.photoG, depthG, photoErr, depthErr: depthG == null ? null : Math.abs(depthG - e.weighedG) / e.weighedG };
+  });
+  const both = rows.filter(r => r.depthErr != null);
+  const pct = x => Math.round(x * 100);
+  const out = { snaps: rows.length, compared: both.length, dishes: new Set(both.map(r => r.dish)).size, rows };
+  if (!both.length) return { ...out, verdict: 'need-more' };
+  Object.assign(out, { photoMedianPct: pct(median(both.map(r => r.photoErr))), depthMedianPct: pct(median(both.map(r => r.depthErr))), depthWorstPct: pct(Math.max(...both.map(r => r.depthErr))) });
+  const enough = both.length >= pass.minMeals && out.dishes >= pass.minDishes;
+  const good = out.depthMedianPct <= pass.maxMedianPct && out.depthWorstPct <= pass.maxWorstPct && out.depthMedianPct < out.photoMedianPct;
+  out.verdict = !enough ? 'need-more' : good ? 'depth-better' : 'depth-not-better';
+  return out;
 }

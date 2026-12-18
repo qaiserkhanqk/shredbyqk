@@ -14,7 +14,9 @@ const grid = (fn, { cell = 2, size = 320, conf = null, ...extra } = {}) => {
   return { w, h, cellMm: cell, heights, conf: c, distMm: 300, tiltDeg: 5, planeFound: true, ...extra };
 };
 
-check('switched off: both flags must be on, plus a native phone with LiDAR', D.DEPTH_FLAGS.depthScan === false && !D.canScan({ native: true, lidar: true }) && D.canScan({ native: true, lidar: true }, { depthScan: true, myBowl: true }) && !D.canScan({ native: true, lidar: false }, { depthScan: true, myBowl: true }));
+// 18 Dec 2026 (QK: depth in the normal Snap, no setting): capture is on for LiDAR iPhones; using depth for the portion
+// stays off until the photo-versus-depth comparison passes (js/calibrate.js compareStudy).
+check('depth capture on for LiDAR iPhones only; depth portions still off', D.DEPTH_FLAGS.depthCapture === true && D.DEPTH_FLAGS.depthPortion === false && D.canScan({ native: true, lidar: true }) && !D.canScan({ native: true, lidar: false }) && !D.canScan({ native: false, lidar: true }) && !D.canScan({ native: true, lidar: true }, { depthCapture: false }));
 
 // ---- Plate: a 260 mm plate 12 mm thick with a dome of rice, radius 60 mm, 40 mm high. Dome (spherical cap) volume.
 const capMl = (a, hh) => Math.PI * hh * (3 * a * a + hh * hh) / 6 / 1000;
@@ -93,28 +95,33 @@ check('before/after: nothing added → says so', /Nothing was added/.test(D.diff
 check('before/after: dish taken away → moved', D.diffVolume(E4, grid(() => 0, { cell: 4 })).ml === null);
 check('before/after: different grid sizes refused', /different sizes/.test(D.diffVolume(E4, grid(kat(30), { cell: 2 })).why));
 
-// ---- Owner test switch: off by default, this phone only, and the shipped switch stays off
-const mem = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
-const ls = mem();
-check('test switch: off by default', D.depthTestOn(ls) === false && !D.canTestScan({ native: true, lidar: true }, ls));
-D.setDepthTest(true, ls);
-check('test switch: on reaches the test screen only in the app on a LiDAR phone', D.canTestScan({ native: true, lidar: true }, ls) && !D.canTestScan({ native: false, lidar: true }, ls) && !D.canTestScan({ native: true, lidar: false }, ls));
-check('test switch: does not switch the real scan on', D.DEPTH_FLAGS.depthScan === false && !D.canScan({ native: true, lidar: true }));
-D.setDepthTest(false, ls);
-check('test switch: off again', D.depthTestOn(ls) === false);
-const row = D.testRow({ dish: ' Daal ', mode: 'diff', scaleG: '182', scans: [170, 176, 173], at: Date.UTC(2026, 11, 18, 10) });
-check('test row: median volume, spread and grams per ml', row.ml === 173 && row.dish === 'Daal' && row.scaleG === 182 && row.gPerMl === 1.05 && row.spread === 0.035, row);
-check('test row: scans that disagree keep no volume and say why', D.testRow({ scans: [100, 140, 120], scaleG: 100 }).ml === null);
-D.saveTestRow(row, ls);
-check('test rows: kept on this phone', D.readTestRows(ls).length === 1);
-const csv = D.testCsv(D.readTestRows(ls));
-check('test rows: CSV has a header and one line, no calories', csv.split('\n').length === 2 && /^date,dish,mode,scale_g/.test(csv) && !/kcal|calor/i.test(csv), csv);
-check('test rows: delete', D.clearTestRows(ls).length === 0 && D.readTestRows(ls).length === 0);
-const ui = (await import('node:fs')).readFileSync(new URL('../js/fooddepth-ui.js', import.meta.url), 'utf8');
-check('test screen never shows calories', !/kcal|calorie/i.test(ui.replace(/^\s*\/\/.*$/gm, '')));
+// ---- One snap, no questions: plate or bowl from the shape (18 Dec 2026)
+check('a plate is seen as a plate', D.shapeOf(grid(plate)).kind === 'plate');
+// A round-bottomed katori: rim 75 mm across the inside radius, 45 mm deep inside on a 5 mm base, 3 mm walls; daal
+// filled to 30 mm. Real bowls vary (flatter floors, straighter walls): the weighed comparison is what judges that.
+const RS = (75 * 75 + 45 * 45) / (2 * 45);
+const skat = (fill = 0) => (x, y) => { const r = Math.hypot(x, y); if (r > 78) return 0; if (r > 75) return 50; const floor = 5 + RS - Math.sqrt(RS * RS - r * r); return fill ? Math.max(floor, 5 + fill) : floor; };
+const sDaal = Math.PI * 30 * 30 * (3 * RS - 30) / 3 / 1000;
+const B4 = grid(skat(30), { cell: 4 });
+const sh = D.shapeOf(B4);
+check('a katori is seen as a bowl, with its rim height and radius', sh.kind === 'bowl' && near(sh.rimMm, 50, 0.02) && sh.rimRadiusMm > 70 && sh.rimRadiusMm <= 80, sh);
+const kg = D.bowlGuess(B4);
+check('daal in a round katori from one snap: within 15% (inside shape estimated, said so)', near(kg.ml, sDaal, 0.15) && kg.unknowns.length === 1 && /estimated/.test(kg.label), { got: kg.ml, want: sDaal });
+check('an empty katori is said to be empty', /empty/.test(D.bowlGuess(grid(skat(), { cell: 4 })).why));
+check('mealVolume picks the bowl method for a bowl and the plate method for a plate', D.mealVolume(B4).shape === 'bowl' && D.mealVolume(B4).method === 'depth-bowl' && D.mealVolume(grid(plate)).method === 'depth-heap');
+check('mealVolume uses the saved plate width', near(D.mealVolume(grid(plate), { plateMm: 260 }).ml, capMl(60, 40), 0.05));
+check('native photo is kept with the depth', D.fromNative({ w: 1, h: 1, cellMm: 4, heights: [1], jpeg: 'data:image/jpeg;base64,AA' }).jpeg === 'data:image/jpeg;base64,AA');
+
+// ---- Photo names and splits, depth measures the total (used only with depthPortion on)
+const dens = { rice: { gPerMl: 0.8, source: 't' }, curry: { gPerMl: 1.0, source: 't' } };
+const split = D.depthPortion([{ kind: 'rice', photoG: 160 }, { kind: 'curry', photoG: 200 }], 600, k => dens[k]);
+// photo volume = 200 + 200 = 400 ml; depth 600 ml → everything ×1.5
+check('two dishes: the photo\'s split is kept and scaled to the depth total', near(split[0].grams, 240, 0.001) && near(split[1].grams, 300, 0.001) && split[0].scale === 1.5);
+check('no density for a dish → depth is not used', D.depthPortion([{ kind: 'rice', photoG: 160 }, { kind: 'bread', photoG: 80 }], 600, k => dens[k]) === null);
+check('no volume → not used', D.depthPortion([{ kind: 'rice', photoG: 160 }], null, k => dens[k]) === null);
 
 // ---- Wording
-const src = (await import('node:fs')).readFileSync(new URL('../js/fooddepth.js', import.meta.url), 'utf8');
+const fsx = await import('node:fs'), src = ['../js/fooddepth.js', '../js/foodcam-ui.js'].map(f => fsx.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
 const strings = [...src.matchAll(/(['`])((?:(?!\1).){12,})\1/g)].map(m => m[2]);
 check('no claim words in user text', !strings.some(t => /\b(accurate|validated|exact|precise|diagnos\w*|unlock\w*|elevate\w*)\b/i.test(t)), strings.filter(t => /\b(accurate|validated|exact|precise)\b/i.test(t)));
 
