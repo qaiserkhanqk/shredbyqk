@@ -39,7 +39,7 @@ const { execFileSync } = require('child_process');
   const b = await launch();
   const W = 390, H = 844, pause = ms => new Promise(r => setTimeout(r, ms));
   async function clip(name, cond, steps) {
-    const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: W, height: H }, recordVideo: { dir: OUT, size: { width: W, height: H } } });
+    const t0 = Date.now(); const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: W, height: H }, recordVideo: { dir: OUT, size: { width: W, height: H } } });
     await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
     const p = await c.newPage(); p.on('dialog', d => d.accept());
@@ -52,10 +52,11 @@ const { execFileSync } = require('child_process');
     const scrollTo = async id => { await R(`r.getElementById('${id}')?.scrollIntoView({ behavior: 'smooth', block: 'start' })`); await pause(1600); };
     const slide = async (sel, from, to, n = 24) => { for (let i = 0; i <= n; i++) { await R(`const s = r.querySelector('${sel}'); s.value = ${from} + (${to} - ${from}) * ${i} / ${n}; s.dispatchEvent(new Event('input'))`); await pause(70); } };
     await go('today'); await pause(600);
+    const skip = ((Date.now() - t0) / 1000 - 0.3).toFixed(2); // the mp4 starts on Home, not on the sign-up
     await steps({ p, go, R, openReview, scrollTo, slide });
     await pause(800); const v = p.video(); await c.close();
     const webm = path.join(OUT, name + '.webm'); fs.renameSync(await v.path(), webm);
-    try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', webm, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(OUT, name + '.mp4')]); } catch { /* ffmpeg missing: webm only */ }
+    try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', skip, '-i', webm, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(OUT, name + '.mp4')]); } catch { /* ffmpeg missing: webm only */ }
     console.log('recorded', name);
   }
   await clip('1-home-week', 'pfp', async ({ p, go }) => {
