@@ -37,7 +37,7 @@ The safety check is one question: a doctor's advice not to exercise, or chest pa
 
 ## Base address
 
-No public domain is written into the app. `ENTRY.publicBase` in `js/entry-links.js` is empty; while it is empty, links use the address the app was opened from (`location.origin + location.pathname`). Set it once the domain is confirmed. `buildLink({ base, dest, code, lang })` refuses anything outside this contract.
+No public domain is written into the app. `ENTRY.publicBase` in `js/entry-links.js` is empty. Since 18 Dec 2026 (V300 audit, Phase 3), the app no longer falls back to the address it was opened from: on the phone that is `capacitor://` or a localhost address, which nobody else can open. `publicBase()` accepts only a public `https` name (no localhost, `.local`, private or IP addresses, reserved names such as `.test`, app schemes, or a user name and password). While no valid address is set, the invitation after a workout is not offered and no daily cooldown is recorded. Set `ENTRY.publicBase` once the domain is confirmed. `buildLink({ base, dest, code, lang })` refuses anything outside this contract.
 
 ### Local preview route
 
@@ -59,7 +59,7 @@ No public domain is written into the app. `ENTRY.publicBase` in `js/entry-links.
 | Expired | Same, plus "This link's offer has ended, but you can still start" | Nothing until Continue; not credited |
 | Unknown code | Same as valid, no source line | Not credited |
 | Invalid (`go` not allowed, malformed code) | "This link wasn't recognised, so nothing was changed" | Nothing |
-| Repeated (same code on this phone) | The preview again | Counted once |
+| Repeated (same code on this phone) | The preview again | Counted once. The phone keeps a salted hash of the code (never the code itself) for 90 days to spot the repeat; older records are removed before the check, so after 90 days the link counts as new |
 | Offline | The preview plus "You're offline. This still works, and nothing on this phone changes until you choose" | Nothing until Continue; every route works offline |
 | Returning client, `go=plan` | "You already have a plan. Keep it, or build a new one?" Keep is first | Keep: nothing. Build a new plan: the usual set-up |
 | Returning client, other routes | "This opens without changing it" | The matching screen opens; the plan is untouched |
@@ -86,10 +86,12 @@ Kept in `S.acq` on the phone, apart from the usage counts in `js/usage.js`. Noth
 | `landing` | | Continue was pressed |
 | `route` | `try` `plan` `strength` `move` `calm` `meal` | A start was chosen, from a link or the first screen |
 | `consent` | `yes` `no` | Whether the person let the app remember which link brought them (offered only for a creditable code, off by default) |
-| `success` | | The first workout, meal or quiet break after arriving, once per person |
+| `success` | | The first eligible action after arriving, once per person (`js/firstaction.js`: a completed workout set, class, easy-movement timer, quiet break, genuine meal or rehab session; never an aborted set, unfinished break, deleted record or demo data, and never a record dated before arriving). A guest who signs up in the same visit keeps their one success; it is not counted again |
 | `payment` | `confirmed` `unknown` | `unknown` while the app has no billing record (today); `confirmed` only from a billing record |
 
 Roles: `guest` (no account), `member` (signed in), `payer` (an active billing record; never guessed).
+
+Choosing a start (a quick start or the meal shortcut, from the first screen or a link) is also recorded as the lifecycle's `first_start` and `quick_start` (`js/usage.js quickStart`), whether or not links are switched on. Choosing is a start; the first eligible action is the activation; opening a screen is neither.
 
 Keeping the source through sign-up needs consent. Only the channel (video, partner, invite) is remembered, for 30 days, for the person who opened the link. A guest's remembered source joins their account only if they sign in during the same visit; a different account on the same phone is never credited, and a signed-out phone credits no one. Daily counts are kept for 90 days. Days are counted in the phone's time zone (Karachi UTC+5 and Dubai UTC+4 can fall on different days for the same moment).
 
@@ -97,7 +99,7 @@ Currency: no amount is recorded. When billing exists, prices stay in their own c
 
 ## Examples
 
-Replace `<base>` with `ENTRY.publicBase`, or the app's own address while that is empty.
+Replace `<base>` with `ENTRY.publicBase` (a public https address; nothing is built while it is empty).
 
 | Use | Link |
 |---|---|
