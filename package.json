@@ -35,7 +35,8 @@
     "research:demo:https": "node research/tools/demo.mjs --https",
     "eval:population": "node tools/synthetic-population-eval.mjs 3000 > docs/synthetic-population-eval.md",
     "test:db": "bash tests/rls.sh",
-    "test:cloud": "node tests/cloud-e2e.cjs"
+    "test:cloud": "node tests/cloud-e2e.cjs",
+    "photo-test": "node tools/photo-test-mac.mjs"
   },
   "keywords": [],
   "author": "",

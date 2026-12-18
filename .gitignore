@@ -16,3 +16,4 @@ tools/study3y/out/
 supabase/functions/.env
 supabase/.env
 .env
+.env.photo

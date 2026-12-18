@@ -25,6 +25,26 @@ Signed-out visitors can read only the shared restaurant menus. `schema.sql` sets
 3. **You need your own email sender first.** On the free plan Supabase won't let you edit the template (step 2) until one is set under **Authentication → Emails → SMTP Settings**, and its built-in sender emails a link, not the code. Brevo or Resend have free plans.
    Supabase's built-in sender is rate-limited and meant for testing.
 
+**The email sender, step by step (checked 18 Dec 2026).** Both Resend and Brevo want a domain you own before they send
+codes to anyone: Resend's test sender (`onboarding@resend.dev`) only delivers to the address the Resend account was
+made with ([Resend docs](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain)), and Brevo asks for an
+authenticated sending domain for Supabase ([Brevo docs](https://developers.brevo.com/docs/supabase-smtp-integration)).
+So there are two stages:
+
+*Stage 1, now, sign-in for QK only (no domain needed, about 10 minutes):*
+1. Make a free account at resend.com **with the same email you'll sign in to Shred with**.
+2. Resend → API Keys → Create API key (permission: Sending access). Copy it. Don't paste it in chat or in any file.
+3. Supabase → Authentication → Emails → **SMTP Settings** → turn on custom SMTP, then:
+   sender email `onboarding@resend.dev`, sender name `Shred by QK`, host `smtp.resend.com`, port `465`,
+   username `resend`, password = the API key from step 2 ([Resend SMTP docs](https://resend.com/docs/send-with-supabase-smtp)). Save.
+4. Now the template (step 2 above) can be edited: subject `Your Shred by QK code`, body
+   `Your Shred by QK code is {{ .Token }}. It works for 1 hour. If you didn't ask for it, ignore this email.`
+5. Sign in on the app with that email: the 6-digit code arrives. Codes to any other address are refused until stage 2.
+
+*Stage 2, before clients sign in:* buy a domain (the app's name is still to be decided), add it in Resend → Domains,
+put the DNS records Resend shows at the domain seller, wait for "Verified", then change the sender email in Supabase to
+e.g. `codes@yourdomain`. Nothing in the app changes.
+
 ## 4. Make yourself the coach
 1. Open `coach.html` on the live site and sign in with your email. This creates your account.
 2. Back in **SQL Editor**, run this with your email:
