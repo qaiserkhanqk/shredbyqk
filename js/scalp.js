@@ -329,8 +329,10 @@ export const flagLines = (ids = []) => FLAG_QS.filter(f => ids.includes(f.id)).m
 
 /* ---------- Saving ---------- */
 /** A new scan record (no picture: the picture stays in this phone's own storage under the same id). */
+/** Version of the photo-reading rules. Saved photos read with older rules are read again (no retake needed). */
+export const RULES = 3; // 3: framing check and close-up rule (18 Dec 2026)
 export function record({ id, at = Date.now(), view, q, measures, skin = null, wash = null, partSide = null, ratings = {}, flags = [] }) {
-  return { id, at, view, light: q ? { mean: Math.round(q.light.mean), top: q.light.top, crushed: q.light.crushed, clipped: q.light.clipped } : null,
+  return { id, at, view, rv: RULES, estWhy: measures?.why ?? null, skinWhy: skin?.why ?? null, light: q ? { mean: Math.round(q.light.mean), top: q.light.top, crushed: q.light.crushed, clipped: q.light.clipped } : null,
     cast: q?.cast ?? null, sharp: q?.sharp ?? null, measures: { share: measures?.share ?? null, width: measures?.width ?? null },
     wash: Number.isFinite(+wash) && wash !== '' && wash != null ? Math.max(0, Math.min(14, Math.round(+wash))) : null,
     partSide: partSide || null, ratings: { ...ratings }, flags: [...flags],

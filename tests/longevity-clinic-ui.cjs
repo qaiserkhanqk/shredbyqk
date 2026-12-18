@@ -59,6 +59,18 @@ const shot = (p, name) => p.screenshot({ path: path.join(SHOTS, name), fullPage:
   await p.click('#spReview [data-sprate=itch]'); await p.waitForTimeout(150);
   check('Ticking "Itch" updates the summary', await p.evaluate(() => /itchy/.test(document.querySelector('#spReadout').textContent)));
   await p.evaluate(() => document.querySelector('#spReview').scrollIntoView()); await shot(p, '02b-scalp-photo-result.png');
+  // A photo saved under older rules (arm's length, bedding round the head) is read again on opening: no retake asked.
+  await p.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 600; c.height = 800; const g = c.getContext('2d');
+    g.fillStyle = 'rgb(232,222,200)'; g.fillRect(0, 0, 600, 800); g.fillStyle = 'rgb(38,30,26)'; g.beginPath(); g.arc(250, 425, 200, 0, 7); g.fill();
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+    await new Promise((res, rej) => { const r = indexedDB.open('shred_scalp', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => { const t = r.result.transaction('photos', 'readwrite'); t.objectStore('photos').put(blob, 'old1'); t.oncomplete = res; t.onerror = rej; }; });
+    const S = window.__shred.S; S.beauty.hair.scalp.scans = [{ id: 'old1', at: Date.now() - 3600e3, view: 'crown', measures: { share: 29.4, width: null }, ratings: {}, flags: [], skin: { flakes: 0, shine: 0, red: 1.1 } }];
+  });
+  await go(p, 'hair'); await go(p, 'scalp'); await p.waitForSelector('#spResultPlan [data-lpres=closeup]', { timeout: 15000 });
+  const re = await p.evaluate(() => window.__shred.S.beauty.hair.scalp.scans[0]);
+  check('Old saved photo read again: no false 29% scalp, no zero flakes, reason kept', re.rv >= 3 && re.measures.share == null && re.skin == null && re.skinWhy === 'framing', JSON.stringify(re));
+  check('Result says flakes and shine need a close-up', await p.evaluate(() => /close-up/.test(document.querySelector('#spResultPlan [data-lpres=closeup]').textContent)));
   // Skin check: care plus food, habits and moves.
   await go(p, 'skincheck'); await p.waitForSelector('#scRecs [data-lppart=food]', { state: 'attached', timeout: 15000 }).catch(async e => { console.log('DBG', errs, await p.evaluate(() => [...document.querySelectorAll('#scRecs [data-lppart]')].map(e => e.dataset.lppart).join(',') + ' / ' + (document.querySelector('#scRecs')?.innerHTML || '').length + ' / ' + (document.querySelector('#scRecs')?.innerHTML.match(/lp-plan[^>]*>.{0,400}/s)?.[0] || 'no plan'))); throw e; });
   check('Skin plan has care, food, habits and moves', await p.evaluate(() => ['care', 'food', 'habits', 'moves'].every(k => document.querySelector(`#scRecs [data-lppart=${k}]`))));

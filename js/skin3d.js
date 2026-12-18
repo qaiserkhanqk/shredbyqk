@@ -545,7 +545,7 @@ export function mountTissue3D(el, { kind = 'scalp', reducedMotion = globalThis.m
   const legendIds = ['epidermis', 'dermis', 'fat', 'shaft', 'follicle', 'bulb', 'sebaceous', 'arrector', 'sweat', 'artery'];
   el.innerHTML = `<div class="card-head"><b>Explore layers</b><span class="muted small">drag or use arrow keys to turn</span></div>
     <div class="t3-stage" style="position:relative;width:${size}px;max-width:100%;height:${H}px;margin:0 auto">
-      <canvas class="t3-3d" tabindex="0" style="width:${size}px;height:${H}px;display:block;touch-action:none;border-radius:12px" role="img" aria-label="Anatomy example: 3D cut-away block of ${spec.name.toLowerCase()} skin showing its layers, hair follicles, oil and sweat glands and blood vessels. Drag or use the arrow keys to turn it."></canvas>
+      <canvas class="t3-3d" tabindex="0" style="width:${size}px;height:${H}px;display:block;touch-action:pan-y;border-radius:12px" role="img" aria-label="Anatomy example: 3D cut-away block of ${spec.name.toLowerCase()} skin showing its layers, hair follicles, oil and sweat glands and blood vessels. Drag or use the arrow keys to turn it."></canvas>
       <svg class="t3-labels" width="${size}" height="${H}" style="position:absolute;inset:0;pointer-events:none;overflow:visible" aria-hidden="true"></svg>
       <span class="t3-badge" style="position:absolute;left:8px;top:8px;padding:3px 9px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font:600 .72rem var(--f-body,system-ui);pointer-events:none">${ANATOMY_BADGE}</span>
     </div>
