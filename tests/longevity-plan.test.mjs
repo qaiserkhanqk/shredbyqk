@@ -4,6 +4,7 @@ import * as LP from '../js/longevity-plan.js';
 import * as SC from '../js/scalp.js';
 import * as C from '../js/skincare.js';
 import * as HP from '../js/heartplan.js';
+import * as G from '../js/gut.js';
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('ok  ', name); };
 
 ok('tidy keeps valid cards, drops duplicates and bad ones', () => {
@@ -91,5 +92,13 @@ ok('heart: high resting readings bring cardio and breathing; over 100 twice goes
   assert.ok(!calm.doctor.some(d => /over 100/.test(d))); assert.ok(!calm.moves.some(c => c.id === 'breathHrv'));
   assert.ok(!HP.heartPlan({}, { minor: true }).habits.some(c => c.id === 'alcohol'));
   assert.equal(HP.heartTiles(st)[0].value, 90);
+});
+ok('gut: warning signs stop the plan; condition puts the doctor first; no supplements or elimination', () => {
+  const warn = G.warningCheck({ blood: true }), stop = G.gutPlan({}, null, null, { warn });
+  assert.equal(LP.count(LP.tidy(stop)), 0); assert.ok(stop.doctor[0].includes('today'));
+  const cond = G.gutPlan({ profile: { conditions: ['IBS'] } });
+  assert.ok(cond.care.some(c => c.id === 'gutDoctorPlan')); assert.ok(!cond.food.some(c => c.id === 'fermented'));
+  const p = G.gutPlan({}); for (const k of ['care', 'food', 'habits', 'moves']) for (const c of p[k]) assert.ok(LP.ok(c), `${k}/${c.id}`);
+  const w = JSON.stringify(p).toLowerCase(); assert.ok(!/supplement|probiotic capsule|eliminat/.test(w.replace('before cutting out', '')));
 });
 console.log(`longevity-plan: ${n} passed, 0 failed`);

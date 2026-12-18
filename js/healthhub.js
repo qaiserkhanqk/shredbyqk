@@ -6,7 +6,7 @@
 // Pure functions first (tested in tests/healthhub.test.mjs); render() is the only DOM code.
 
 /** Old tab ids and the hub each screen belongs to. Saved state, deep links and Back keep working through these. */
-export const HEALTH_SCREENS = ['health', 'brain', 'calm', 'quran', 'reader', 'help', 'longevity', 'bodycomp', 'family', 'fitage', 'vitals', 'skin', 'skincheck', 'skinroutine', 'hair', 'scalp', 'bloods', 'cycle'];
+export const HEALTH_SCREENS = ['health', 'brain', 'calm', 'quran', 'reader', 'help', 'longevity', 'bodycomp', 'family', 'fitage', 'vitals', 'skin', 'skincheck', 'skinroutine', 'hair', 'scalp', 'gut', 'bloods', 'cycle'];
 export const TABS = ['train', 'food', 'today', 'longevity', 'brain']; // QK's five tabs, Home in the middle (restored 17 Dec 2026)
 /** The bottom-bar tab a screen lights. Mind and Longevity screens light Health. */
 export function hubOf(id) {

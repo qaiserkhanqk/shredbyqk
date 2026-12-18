@@ -236,6 +236,8 @@ const skinCheckMod = () => (skinCheckUI ||= import('./skincheck-ui.js').then(m =
 let jointsUI = null; // joints, flares and medicines on the Rehab page (js/joints-ui.js), loaded the first time Rehab opens
 const jointsMod = () => (jointsUI ||= import('./joints-ui.js').then(m => { m.initJoints({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), cloud: () => cloud, syncNow: () => syncNow() }); return m; }));
 let hairUI = null;
+let gutUI = null; // Gut check and plan (js/gut-ui.js), behind GUT_FLAGS.digestionView
+const gutMod = () => (gutUI ||= import('./gut-ui.js').then(m => { m.initGut({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return m; }));
 // Scalp scanner (prototype, flag scalpScanner in js/proto-flags.js): js/scalp-ui.js, opened from the Hair page.
 let scalpUI = null, scalpLoaded = null;
 const scalpMod = () => (scalpUI ||= import('./scalp-ui.js').then(m => { m.initScalp({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id), N }); return (scalpLoaded = m); }));
@@ -515,6 +517,7 @@ function tab(id) {
   if (id !== 'skincheck') skinCheckLoaded?.leaveSkinCheck();
   if (id === 'skincheck') skinCheckMod().then(m => m.renderSkinCheck());
   if (id === 'hair') hairMod().then(m => m.renderHair());
+  if (id === 'gut') gutMod().then(m => m.renderGut());
   if (id !== 'scalp') scalpLoaded?.leaveScalp();
   if (id === 'scalp') scalpMod().then(m => m.renderScalp());
   if (id === 'skin' || id === 'hair') mountTissue(id); // 3D skin / scalp block (prototype flag skinTissue3D)
