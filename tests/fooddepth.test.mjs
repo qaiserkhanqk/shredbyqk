@@ -79,6 +79,40 @@ check('native scan: no table → no grid', D.fromNative({ planeFound: false, w: 
 
 check('outside the native app there is no depth scanner', D.native({ isNativePlatform: () => false }) === null && D.native(undefined) === null);
 
+// ---- Before and after (18 Dec 2026): a 150 mm katori 50 mm deep, scanned empty, then with 30 mm of daal in it, with the
+// phone moved 8 mm right and 4 mm down between the scans. Real-world grid: 4 mm cells like the phone sends.
+const kat = (fill = 0) => (x, y) => { const r = Math.hypot(x, y); if (r > 80) return 0; if (r > 75) return 50; const floor = 5 + (r / 75) ** 2 * 10; return fill ? Math.max(floor, 5 + fill) : floor; };
+const shifted = (fn, sx, sy) => (x, y) => fn(x + sx, y + sy);
+const daalMl = (() => { let v = 0; for (let y = -80; y < 80; y += 0.5) for (let x = -80; x < 80; x += 0.5) v += (kat(30)(x, y) - kat()(x, y)) * 0.25; return v / 1000; })();
+const E4 = grid(kat(), { cell: 4 }), F4 = grid(shifted(kat(30), 8, -4), { cell: 4 });
+r = D.diffVolume(E4, F4);
+check('before/after: daal in a katori within 8%', near(r.ml, daalMl, 0.08), { got: r.ml, want: daalMl });
+check('before/after: the phone moving between scans is lined up', Math.abs(r.shiftMm[0] + 8) <= 4 && Math.abs(r.shiftMm[1] - 4) <= 4, r.shiftMm);
+check('before/after: says how high the food stands', r.maxHeightMm > 20 && r.method === 'depth-diff');
+check('before/after: nothing added → says so', /Nothing was added/.test(D.diffVolume(E4, grid(kat(), { cell: 4 })).why));
+check('before/after: dish taken away → moved', D.diffVolume(E4, grid(() => 0, { cell: 4 })).ml === null);
+check('before/after: different grid sizes refused', /different sizes/.test(D.diffVolume(E4, grid(kat(30), { cell: 2 })).why));
+
+// ---- Owner test switch: off by default, this phone only, and the shipped switch stays off
+const mem = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
+const ls = mem();
+check('test switch: off by default', D.depthTestOn(ls) === false && !D.canTestScan({ native: true, lidar: true }, ls));
+D.setDepthTest(true, ls);
+check('test switch: on reaches the test screen only in the app on a LiDAR phone', D.canTestScan({ native: true, lidar: true }, ls) && !D.canTestScan({ native: false, lidar: true }, ls) && !D.canTestScan({ native: true, lidar: false }, ls));
+check('test switch: does not switch the real scan on', D.DEPTH_FLAGS.depthScan === false && !D.canScan({ native: true, lidar: true }));
+D.setDepthTest(false, ls);
+check('test switch: off again', D.depthTestOn(ls) === false);
+const row = D.testRow({ dish: ' Daal ', mode: 'diff', scaleG: '182', scans: [170, 176, 173], at: Date.UTC(2026, 11, 18, 10) });
+check('test row: median volume, spread and grams per ml', row.ml === 173 && row.dish === 'Daal' && row.scaleG === 182 && row.gPerMl === 1.05 && row.spread === 0.035, row);
+check('test row: scans that disagree keep no volume and say why', D.testRow({ scans: [100, 140, 120], scaleG: 100 }).ml === null);
+D.saveTestRow(row, ls);
+check('test rows: kept on this phone', D.readTestRows(ls).length === 1);
+const csv = D.testCsv(D.readTestRows(ls));
+check('test rows: CSV has a header and one line, no calories', csv.split('\n').length === 2 && /^date,dish,mode,scale_g/.test(csv) && !/kcal|calor/i.test(csv), csv);
+check('test rows: delete', D.clearTestRows(ls).length === 0 && D.readTestRows(ls).length === 0);
+const ui = (await import('node:fs')).readFileSync(new URL('../js/fooddepth-ui.js', import.meta.url), 'utf8');
+check('test screen never shows calories', !/kcal|calorie/i.test(ui.replace(/^\s*\/\/.*$/gm, '')));
+
 // ---- Wording
 const src = (await import('node:fs')).readFileSync(new URL('../js/fooddepth.js', import.meta.url), 'utf8');
 const strings = [...src.matchAll(/(['`])((?:(?!\1).){12,})\1/g)].map(m => m[2]);

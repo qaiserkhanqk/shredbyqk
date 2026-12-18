@@ -14,9 +14,10 @@
 import { PERSONAS, personaById, applyPersona, personaFlags, demoCycle, localDay } from './ownerpreview-personas.js';
 import { readFlags } from './cycle/flags.js';
 import { imagingOn, setImagingFlag, readImagingFlags } from './rehab-imaging.js';
+import { depthTestOn, setDepthTest, DEPTH_TEST_KEYS } from './fooddepth.js';
 
 const PREVIEW = 'shred_owner_preview', SWITCH = 'shred_owner_preview_on';
-const PASS = new Set([PREVIEW, SWITCH, 'shred_imaging_flags_v1']); // the preview's own settings are real, so turning it off works; owner test switches too
+const PASS = new Set([PREVIEW, SWITCH, 'shred_imaging_flags_v1', ...DEPTH_TEST_KEYS]); // the preview's own settings are real, so turning it off works; owner test switches too
 const MAIN = 'shred_qk_v1', FLAGS = 'shred_flags_v2';
 const IDB_SUFFIX = '__ownerpreview';
 const HEALTH_WRITES = new Set(['saveWorkout', 'saveWeight', 'saveMeals', 'deleteMeals']);
@@ -88,7 +89,9 @@ export function cardHTML({ on = switchOn(), active = ACTIVE } = {}) {
     <p class="muted small" style="margin:0">See every screen and card this person would see, filled with made-up data. Your own data, plan and Apple Health are not changed, and nothing is sent to the coach server.</p>
     ${active ? '<button type="button" class="ghost full" data-op="exit">Back to my data</button>' : ''}` : ''}
     <label class="check"><input type="checkbox" id="opImaging" ${imagingOn() ? 'checked' : ''}> Scan reports in rehab (test, this phone only)</label>
-    <label class="check"><input type="checkbox" id="opScanRules" ${readImagingFlags().scanRules ? 'checked' : ''}> Scan tick-list rules change the programme (draft, not signed off; this phone only)</label>`;
+    <label class="check"><input type="checkbox" id="opScanRules" ${readImagingFlags().scanRules ? 'checked' : ''}> Scan tick-list rules change the programme (draft, not signed off; this phone only)</label>
+    <label class="check"><input type="checkbox" id="opDepth" ${depthTestOn() ? 'checked' : ''}> Depth scan test for food portions (this phone only)</label>
+    ${depthTestOn() ? '<button type="button" class="ghost full" data-op="depth">Open the depth scan test</button>' : ''}`;
 }
 
 /* ---------- On screen ---------- */
@@ -120,6 +123,7 @@ export function initOwnerPreview({ toast = () => {} } = {}) {
       return;
     }
     if (e.target.closest('[data-op="exit"]')) exitPreview();
+    if (e.target.closest('[data-op="depth"]')) import('./fooddepth-ui.js').then(m => m.openDepthTest({ toast }));
   }, true);
   document.addEventListener('change', e => {
     if (e.target.id === 'opSwitch') {
@@ -129,6 +133,7 @@ export function initOwnerPreview({ toast = () => {} } = {}) {
       renderCard();
     }
     if (e.target.id === 'opPick' && e.target.value) enterPreview(e.target.value);
+    if (e.target.id === 'opDepth') { setDepthTest(e.target.checked); renderCard(); toast(e.target.checked ? 'Depth scan test on for this phone.' : 'Depth scan test off.'); }
     if (e.target.id === 'opImaging') { setImagingFlag('imagingReport', e.target.checked); toast(e.target.checked ? 'Scan reports on for this phone. Open Rehab to see it.' : 'Scan reports off.'); }
     if (e.target.id === 'opScanRules') { setImagingFlag('scanRules', e.target.checked); toast(e.target.checked ? 'Draft scan rules on for this phone. They work only with scan reports on.' : 'Scan rules off.'); }
   });

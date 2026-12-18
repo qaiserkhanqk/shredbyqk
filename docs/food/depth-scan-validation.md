@@ -57,3 +57,18 @@ Until step 5 shows that it beats the photo guess, the app does not claim this im
 `native/ios/FoodDepthPlugin.swift` is in `ios/App/App/`, registered in `MainViewController.swift` and added to the
 Xcode project. Build and install as usual (see the native app notes). The camera permission text already covers the
 camera. Nothing is recorded, and no depth data leaves the phone.
+
+## Owner test switch (18 Dec 2026)
+
+For running this check on QK's phone only. Me › Settings › App health & diagnostics: tap "App version" 7 times, then tick
+"Depth scan test for food portions (this phone only)" and tap "Open the depth scan test". The switch is kept on this
+phone (localStorage), never synced, and does not turn the real scan on (`DEPTH_FLAGS.depthScan` stays false).
+
+- **Plate:** one scan per reading, food on a plate of known width.
+- **Before and after:** scan the empty bowl, katori or box, then the same dish with the food, without moving it. The
+  food is the difference, so the dish's own depth and walls cancel out. The second scan is lined up with the first
+  before subtracting.
+- Each test takes three scans of the same food, then the dish name and the kitchen-scale weight. The screen shows the
+  volume (ml), the highest point (mm) and how much the three scans differ; never calories.
+- "Copy results" gives a CSV (date, dish, mode, scale_g, the three scans, median_ml, spread, g_per_ml). The g_per_ml
+  column is the measured density that the calorie step needs.

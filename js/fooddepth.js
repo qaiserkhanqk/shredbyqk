@@ -64,18 +64,18 @@ export function heapVolume(g, { diameterMm = 260 } = {}) {
   const c = (g.w - 1) / 2, ring = inner.filter(([i, j]) => Math.hypot(i - c, j - c) * g.cellMm >= ringIn);
   const surface = median(ring.filter(([i, j]) => confAt(g, i, j) >= 1).map(([i, j]) => at(g, i, j)));
   if (!ok(surface)) return { ml: null, why: 'The plate\'s edge was not visible. Keep the whole plate in the frame.' };
-  let mm3 = 0, food = 0, sure = 0;
+  let mm3 = 0, food = 0, sure = 0, top = 0;
   for (const [i, j] of inner) {
     const z = at(g, i, j);
     if (!ok(z) || z - surface < LIMITS.minFoodMm) continue;
-    food++; if (confAt(g, i, j) >= 1) { sure++; mm3 += (z - surface) * g.cellMm * g.cellMm; }
+    food++; if (confAt(g, i, j) >= 1) { sure++; mm3 += (z - surface) * g.cellMm * g.cellMm; if (z - surface > top) top = z - surface; }
   }
   if (!food) return { ml: null, why: 'No food stood above the plate. Is the plate empty, or the food very flat (like roti)?' };
   const coverage = sure / food;
   if (coverage < LIMITS.minCoverage) return { ml: null, why: 'Too much of the food was hidden or shiny for the sensor. Try again from straight above.', coverage };
   // Cells the sensor was unsure of are filled at the average height of the sure ones (said as the biggest uncertainty).
   const ml = (mm3 / sure) * food / 1000;
-  return { ml, method: 'depth-heap', label: 'measured with the depth sensor', coverage, surfaceMm: surface, unknowns: coverage < 0.95 ? ['part of the food was hidden from the sensor'] : [] };
+  return { ml, method: 'depth-heap', label: 'measured with the depth sensor', coverage, surfaceMm: surface, maxHeightMm: top, unknowns: coverage < 0.95 ? ['part of the food was hidden from the sensor'] : [] };
 }
 
 /**
@@ -145,4 +145,75 @@ export function native(cap = globalThis.Capacitor) {
     scan: async ({ u = 0.5, v = 0.5, frames = 12 } = {}) => fromNative(await P.scan({ u, v, frames, sizeMm: 320, cellMm: 4 })),
     stop: () => P.stop(),
   };
+}
+
+/**
+ * Before and after: the same dish scanned empty, then with the food in. The food is what was added between the two
+ * scans, so a bowl's or box's own depth and wall thickness cancel out without knowing its shape. The phone will have
+ * moved a little between the scans, so the second height map is first lined up with the first: every small shift
+ * (up to maxShiftMm each way) is tried and the one where the two maps differ least wins. The food changes only a small
+ * part of the 32 cm grid, so the table and the dish's rim decide the fit. [J] maxShiftMm 32, a median fit within 3 mm.
+ */
+export function diffVolume(empty, full, { maxShiftMm = 32, radiusMm = 150 } = {}) {
+  const bad = scanProblem(empty) || scanProblem(full); if (bad) return { ml: null, why: bad };
+  if (empty.w !== full.w || empty.h !== full.h || empty.cellMm !== full.cellMm) return { ml: null, why: 'The two scans were different sizes. Scan the empty dish again.' };
+  const { w, h, cellMm: c } = empty, k = Math.round(maxShiftMm / c);
+  let best = { dx: 0, dy: 0, score: Infinity, fit: Infinity };
+  for (let dy = -k; dy <= k; dy++) for (let dx = -k; dx <= k; dx++) {
+    const d = [];
+    for (let j = 0; j < h; j += 2) for (let i = 0; i < w; i += 2) {
+      const i2 = i + dx, j2 = j + dy; if (i2 < 0 || j2 < 0 || i2 >= w || j2 >= h) continue;
+      const a = at(empty, i, j), b = at(full, i2, j2); if (ok(a) && ok(b)) d.push(Math.abs(b - a));
+    }
+    if (d.length < w * h / 16) continue;
+    // Each cell's difference is capped at 20 mm, so the food (which differs at every shift) can't outweigh the dish's rim
+    // and edges lining up; the smaller shift wins a tie.
+    const score = d.reduce((t, x) => t + Math.min(x, 20), 0) / d.length + Math.hypot(dx, dy) * 1e-6;
+    if (score < best.score) best = { dx, dy, score, fit: median(d) };
+  }
+  if (!(best.fit <= 3)) return { ml: null, why: 'The two scans did not line up. Keep the dish in the circle, don\'t move it, and scan again.' };
+  let mm3 = 0, food = 0, sure = 0, gone = 0, top = 0, n = 0;
+  for (const [i, j] of disc(empty, radiusMm)) {
+    const i2 = i + best.dx, j2 = j + best.dy; if (i2 < 0 || j2 < 0 || i2 >= w || j2 >= h) continue;
+    const a = at(empty, i, j), b = at(full, i2, j2); if (!ok(a) || !ok(b)) continue;
+    n++; const d = b - a;
+    if (d <= -LIMITS.minFoodMm) { gone++; continue; }
+    if (d < LIMITS.minFoodMm) continue;
+    food++;
+    if (confAt(empty, i, j) >= 1 && confAt(full, i2, j2) >= 1) { sure++; mm3 += d * c * c; if (d > top) top = d; }
+  }
+  if (n && gone / n > 0.05) return { ml: null, why: 'The dish seems to have moved between the scans. Scan it empty again.' };
+  if (!food) return { ml: null, why: 'Nothing was added between the two scans.' };
+  const coverage = sure / food;
+  if (coverage < LIMITS.minCoverage) return { ml: null, why: 'Too much of the food was hidden or shiny for the sensor. Try again from straight above.', coverage };
+  return { ml: (mm3 / sure) * food / 1000, method: 'depth-diff', label: 'measured with the depth sensor (empty, then with food)', coverage, maxHeightMm: top,
+    shiftMm: [best.dx * c, best.dy * c], fitMm: best.fit, unknowns: coverage < 0.95 ? ['part of the food was hidden from the sensor'] : [] };
+}
+
+/* ---------- Owner test switch (QK, 18 Dec 2026: "add the test switch for the depth scan") ----------
+ * For the weighed-meal check only. It lives in this phone's localStorage, never in S, so it never syncs and no one
+ * else ever sees it; the shipped DEPTH_FLAGS above stay off. It opens a test screen (js/fooddepth-ui.js) that shows
+ * the scan's volume, never calories, and keeps each test row (dish, scale weight, three scans) on this phone. */
+const TEST_KEY = 'shred_depth_test_v1', ROWS_KEY = 'shred_depth_test_rows_v1';
+export const DEPTH_TEST_KEYS = Object.freeze([TEST_KEY, ROWS_KEY]);
+export function depthTestOn(storage = globalThis.localStorage) { try { return storage?.getItem(TEST_KEY) === '1'; } catch { return false; } }
+export function setDepthTest(on, storage = globalThis.localStorage) { try { on ? storage.setItem(TEST_KEY, '1') : storage.removeItem(TEST_KEY); } catch { /* storage blocked */ } return depthTestOn(storage); }
+/** The test screen runs with the owner switch on, in the iPhone app, on a phone with LiDAR. Users never reach it. */
+export const canTestScan = (dev = {}, storage = globalThis.localStorage) => !!(depthTestOn(storage) && dev.native && dev.lidar);
+
+/** One weighed test: three scans of the same food, the scale weight, and the density they imply (grams per ml). */
+export function testRow({ dish = '', mode = 'plate', scaleG = null, scans = [], at = Date.now() } = {}) {
+  const a = agree(scans), g = Number(scaleG);
+  return { at, dish: String(dish).trim().slice(0, 60), mode, scaleG: g > 0 ? Math.round(g) : null, scans: scans.map(v => (ok(v) ? Math.round(v) : null)),
+    ml: a.ml == null ? null : Math.round(a.ml), spread: ok(a.spread) ? Math.round(a.spread * 1000) / 1000 : null,
+    gPerMl: a.ml > 0 && g > 0 ? Math.round(g / a.ml * 100) / 100 : null, why: a.ml == null ? a.why : null, version: DEPTH_VERSION };
+}
+export function readTestRows(storage = globalThis.localStorage) { try { const r = JSON.parse(storage?.getItem(ROWS_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch { return []; } }
+export function saveTestRow(row, storage = globalThis.localStorage) { const r = [...readTestRows(storage), row].slice(-300); try { storage.setItem(ROWS_KEY, JSON.stringify(r)); } catch {} return r; }
+export function clearTestRows(storage = globalThis.localStorage) { try { storage.removeItem(ROWS_KEY); } catch {} return []; }
+/** Rows → CSV to send for the check (no names, no photos: dish, weights and volumes only). */
+export function testCsv(rows) {
+  const q = v => (v == null ? '' : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v));
+  return ['date,dish,mode,scale_g,scan1_ml,scan2_ml,scan3_ml,median_ml,spread,g_per_ml,version',
+    ...rows.map(r => [new Date(r.at).toISOString().slice(0, 16), r.dish, r.mode, r.scaleG, r.scans[0], r.scans[1], r.scans[2], r.ml, r.spread, r.gPerMl, r.version].map(q).join(','))].join('\n');
 }
