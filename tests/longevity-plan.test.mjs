@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import * as LP from '../js/longevity-plan.js';
 import * as SC from '../js/scalp.js';
+import * as C from '../js/skincare.js';
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('ok  ', name); };
 
 ok('tidy keeps valid cards, drops duplicates and bad ones', () => {
@@ -70,5 +71,13 @@ ok('scalpPlan for under-18s: no massage card and no medicines line', () => {
 ok('every scalp plan card passes the shared layout check', () => {
   const p = SC.scalpPlan({ ratings: { itch: true, oil: true }, skin: { flakes: 4, shine: 5 } }, { concerns: ['shedding', 'thinning'] }, { hasDish: () => true });
   for (const k of ['care', 'food', 'habits', 'moves']) for (const c of p[k]) assert.ok(LP.ok(c), `${k}/${c.id}`);
+});
+ok('skinPlan: breakouts and redness bring food, no-pick and training moves; basics always there', () => {
+  const p = C.skinPlan({ redness: 70 }, { breakouts: 6 });
+  assert.ok(p.food.some(c => c.id === 'sk-lowGL')); assert.ok(p.habits.some(c => c.id === 'sk-noPick')); assert.ok(p.moves.some(c => c.id === 'calmSkin'));
+  const base = C.skinPlan();
+  assert.deepEqual(base.habits.map(c => c.id).sort(), ['sk-gentle', 'sk-sleep', 'sk-sunDaily']); assert.deepEqual(base.moves.map(c => c.id), ['sweatRinse']);
+  for (const k of ['food', 'habits', 'moves']) for (const c of p[k]) assert.ok(LP.ok(c), `${k}/${c.id}`);
+  assert.ok(!C.skinPlan({ tone: 80 }, {}, { minor: true }).moves.some(c => c.id === 'faceExercise'));
 });
 console.log(`longevity-plan: ${n} passed, 0 failed`);
