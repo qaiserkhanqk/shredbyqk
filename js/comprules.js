@@ -109,6 +109,22 @@ export function noteRemoval(p, result, { asked = consentVersion(p), now = Date.n
   else if (result === 'unsupported') { p.compRemovalPending = true; p.compRemovalServer = 'unsupported'; }
   return removalState(p); // 'failed' (offline, server error): stays pending and is sent again next sync
 }
+/* The server's answer to a board choice (18 Dec 2026, brief §1B; supabase/migrations/20261218_board_consent.sql).
+ * The choice goes with the moment it was made (boardChoice). If the server holds a later or stricter answer (another
+ * phone left later, the choice was made before joining this coach, the phone's clock is far off, or the consent
+ * wording changed), the phone goes private too: the stricter answer wins, it is not counted as a tap, and the person
+ * can choose again. Only for the choice the reply was asked under (a rejoin while it was in flight wins). */
+export const SERVER_PRIVATE = Object.freeze(['not_joined', 'stale', 'clock', 'stale_version', 'no_community']);
+export function boardChoice(p = {}) {
+  const state = CONSENT.includes(p.compConsent) ? p.compConsent : 'private';
+  return { state, at: Number.isFinite(+p.compConsentAt) && p.compConsentAt != null ? +p.compConsentAt : null, key: consentVersion(p) };
+}
+export function serverPrivate(p, reason, { asked = consentVersion(p), now = Date.now() } = {}) {
+  if (asked !== consentVersion(p) || !SERVER_PRIVATE.includes(reason) || !(p.compConsent === 'anonymous' || p.compConsent === 'named')) return false;
+  p.compConsent = 'private'; p.compConsentAt = now; p.compConsentVia = 'server'; p.compConsentSeq = (+p.compConsentSeq || 0) + 1;
+  p.compServerReason = reason; delete p.compRemovalPending; delete p.compRemovalServer; delete p.compRemovalConfirmedAt;
+  return true;
+}
 /** May this row appear in lists, player counts, cutoffs and prizes? Only an explicit anonymous or named participant. */
 export const mayRank = row => !!row && (row.consent === 'anonymous' || row.consent === 'named');
 /** The name a list may show: alias for named, a neutral label for anonymous, nothing for private. */
