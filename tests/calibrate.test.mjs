@@ -20,7 +20,8 @@ check('study summary: median portion error', sm.n === 4 && sm.medianPortionError
 
 // ---- Photo versus depth (18 Dec 2026): weighed meals snapped with the LiDAR camera.
 const Dp = (id, photoG, weighedG, depthMl, dishes = 1) => W(id, photoG, weighedG, { depthMl, depthDishes: dishes, depthShape: 'bowl' });
-check('depth columns are added at the end; older columns keep their places', /,depth_ml,depth_shape,dishes_in_snap$/.test(studyCSV([Dp('daal_masoor', 200, 250, 250)]).split('\n')[0]) && studyCSV([Dp('daal_masoor', 200, 250, 250)]).split('\n')[1].split(',')[6] === '-20');
+// 18 Dec 2026: depth_method added last (learned dish or guessed shape), so the comparison can be split by method.
+check('depth columns are added at the end; older columns keep their places', /,depth_ml,depth_shape,dishes_in_snap,depth_method$/.test(studyCSV([Dp('daal_masoor', 200, 250, 250)]).split('\n')[0]) && studyCSV([Dp('daal_masoor', 200, 250, 250)]).split('\n')[1].split(',')[6] === '-20');
 const three = [Dp('daal_masoor', 200, 250, 250), Dp('chicken_karahi', 240, 300, 300), Dp('aloo_gobi', 160, 200, 200)];
 check('no learned density before 3 weighed depth meals of a kind', densityFor(three.slice(0, 2), 'curry') === null && densityFor(three, 'curry').gPerMl === 1);
 let cs = compareStudy(three);

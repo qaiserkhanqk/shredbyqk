@@ -110,6 +110,31 @@ check('daal in a round katori from one snap: within 15% (inside shape estimated,
 check('an empty katori is said to be empty', /empty/.test(D.bowlGuess(grid(skat(), { cell: 4 })).why));
 check('mealVolume picks the bowl method for a bowl and the plate method for a plate', D.mealVolume(B4).shape === 'bowl' && D.mealVolume(B4).method === 'depth-bowl' && D.mealVolume(grid(plate)).method === 'depth-heap');
 check('mealVolume uses the saved plate width', near(D.mealVolume(grid(plate), { plateMm: 260 }).ml, capMl(60, 40), 0.05));
+// ---- Learn my dishes: one empty snap records the dish's real inside; meals in it are measured against that, not a guess.
+// A steel katori with a flat bottom and steep walls (not the round bowl the one-snap guess assumes).
+const steelFloor = r => r < 55 ? 3 : 3 + (r - 55) ** 2 * 42 / 400;
+const steel = (fill = 0) => (x, y) => { const r = Math.hypot(x, y); if (r > 78) return 0; if (r > 75) return 45; const f = steelFloor(r); return fill ? Math.max(f, 3 + fill) : f; };
+const trueMl = fill => { let s = 0; for (let x = -75; x <= 75; x += 0.5) for (let y = -75; y <= 75; y += 0.5) { const r = Math.hypot(x, y); if (r <= 75) s += Math.max(0, 3 + fill - steelFloor(r)) * 0.25; } return s / 1000; };
+const emptySteel = grid(steel(), { cell: 4 });
+const prof = D.dishProfile(emptySteel);
+check('an empty bowl gives its inside shape (rim, radius and floor by distance from the centre)', prof && near(prof.rimMm, 45, 0.03) && prof.rimRadiusMm > 70 && prof.floor.length > 10 && Math.abs(prof.floor[0] - 3) < 1.5, prof && { rim: prof.rimMm, r: prof.rimRadiusMm, f0: prof.floor[0] });
+check('a dish with food in it is not learned as empty', D.dishProfile(grid(steel(25), { cell: 4 })) === null);
+check('a plate is not learned (only bowls need their inside shape)', D.dishProfile(grid(plate)) === null);
+const full = grid(steel(25), { cell: 4 }), want = trueMl(25);
+const guessed = D.bowlGuess(full), known = D.mealVolume(full, { dishes: [prof] });
+check('the one-snap guess misses a flat-bottomed katori by more than 15% (why learning helps)', !near(guessed.ml, want, 0.15), { guess: guessed.ml, want });
+check('with the dish learned, the same meal is within 5%', near(known.ml, want, 0.05) && known.method === 'depth-bowl-known' && !known.unknowns?.length, { got: known.ml, want });
+check('a learned dish is matched only when its rim fits (a bigger bowl falls back to the guess)', D.matchDish({ kind: 'bowl', rimMm: 45, rimRadiusMm: 74 }, [prof]) === prof && D.matchDish({ kind: 'bowl', rimMm: 60, rimRadiusMm: 74 }, [prof]) === null && D.matchDish({ kind: 'bowl', rimMm: 45, rimRadiusMm: 95 }, [prof]) === null);
+check('mealVolume without learned dishes still guesses, and says the shape is estimated', D.mealVolume(full).method === 'depth-bowl');
+check('learned dish, empty again: said to be empty, not a meal', /empty/.test(D.mealVolume(emptySteel, { dishes: [prof] }).why || ''));
+// Real scans are noisy (about ±1.5 mm) and a dish is never set exactly in the middle of the circle.
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const jitter = (fn, s = 1.5) => (x, y) => fn(x, y) + (rnd() + rnd() + rnd() - 1.5) * s;
+const profN = D.dishProfile(grid(jitter(steel()), { cell: 4 }));
+check('learned from a noisy empty snap, a noisy meal is still within 5%', profN && near(D.mealVolume(grid(jitter(steel(25)), { cell: 4 }), { dishes: [profN] }).ml, want, 0.05));
+check('noise alone in a learned empty dish is not a meal', /empty/.test(D.mealVolume(grid(jitter(steel()), { cell: 4 }), { dishes: [profN] }).why || ''));
+const off = D.mealVolume(grid(jitter((x, y) => steel(25)(x - 16, y)), { cell: 4 }), { dishes: [profN] });
+check('a dish set 16 mm off-centre is measured from its own middle (within 5%)', off.method === 'depth-bowl-known' && near(off.ml, want, 0.05), { got: off.ml, want });
 check('native photo is kept with the depth', D.fromNative({ w: 1, h: 1, cellMm: 4, heights: [1], jpeg: 'data:image/jpeg;base64,AA' }).jpeg === 'data:image/jpeg;base64,AA');
 
 // ---- Photo names and splits, depth measures the total (used only with depthPortion on)

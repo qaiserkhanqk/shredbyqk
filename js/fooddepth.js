@@ -62,6 +62,14 @@ function disc(g, rMm, ci = (g.w - 1) / 2, cj = (g.h - 1) / 2) {
   return out;
 }
 
+/** The dish's own centre: the middle of everything standing 3 mm above the table, so a dish set off-centre in the guide
+ * circle is still measured from its middle. Falls back to the circle's centre. */
+function centreOf(g) {
+  let si = 0, sj = 0, n = 0;
+  for (const [i, j] of disc(g, 150)) { const z = at(g, i, j); if (ok(z) && z >= 3) { si += i; sj += j; n++; } }
+  return n ? { ci: si / n, cj: sj / n } : { ci: (g.w - 1) / 2, cj: (g.h - 1) / 2 };
+}
+
 /**
  * Plate or flat dish. The plate surface is the median height of a ring just inside the plate's rim (where no food
  * sits), so a plate's own thickness is never counted as food. Food = cells standing minFoodMm above that surface.
@@ -205,17 +213,17 @@ export function diffVolume(empty, full, { maxShiftMm = 32, radiusMm = 150 } = {}
  */
 export function shapeOf(g) {
   if (scanProblem(g)) return null;
-  const c = (g.w - 1) / 2, cells = [];
-  for (const [i, j] of disc(g, 150)) { const z = at(g, i, j); if (ok(z)) cells.push({ r: Math.hypot(i - c, j - c) * g.cellMm, z }); }
+  const { ci, cj } = centreOf(g), cells = [];
+  for (const [i, j] of disc(g, 150, ci, cj)) { const z = at(g, i, j); if (ok(z)) cells.push({ r: Math.hypot(i - ci, j - cj) * g.cellMm, z }); }
   // The dish's outer edge: the furthest point standing 3 mm above the table. The rim is the highest point within 15 mm
   // inside that edge, so food heaped in the middle of a plate is never taken for a bowl's rim.
   const dish = cells.filter(x => x.z >= 3); if (!dish.length) return null;
   const edge = Math.max(...dish.map(x => x.r));
   const ring = dish.filter(x => x.r >= edge - 15);
   const top = Math.max(...ring.map(x => x.z));
-  if (top < 25) return { kind: 'plate', edgeMm: edge };
+  if (top < 25) return { kind: 'plate', edgeMm: edge, ci, cj };
   const rimR = Math.max(...ring.filter(x => x.z >= top * 0.8).map(x => x.r));
-  return { kind: 'bowl', rimMm: top, rimRadiusMm: rimR };
+  return { kind: 'bowl', rimMm: top, rimRadiusMm: rimR, ci, cj };
 }
 
 /**
@@ -227,12 +235,12 @@ export function bowlGuess(g, shape = shapeOf(g)) {
   const bad = scanProblem(g); if (bad) return { ml: null, why: bad };
   if (shape?.kind !== 'bowl') return { ml: null, why: 'Not a bowl.' };
   const a = shape.rimRadiusMm * 0.95, D = shape.rimMm - 5; if (!(a > 20 && D > 10)) return { ml: null, why: 'The bowl was not clear. Snap again from straight above.' };
-  const mid = disc(g, a * 0.6), sure = mid.filter(([i, j]) => confAt(g, i, j) >= 1 && ok(at(g, i, j)));
+  const { ci = (g.w - 1) / 2, cj = (g.h - 1) / 2 } = shape, mid = disc(g, a * 0.6, ci, cj), sure = mid.filter(([i, j]) => confAt(g, i, j) >= 1 && ok(at(g, i, j)));
   if (sure.length < mid.length * LIMITS.minCoverage) return { ml: null, why: 'The food\'s surface was not clear to the sensor. Snap again from straight above.' };
   const surf = median(sure.map(([i, j]) => at(g, i, j))), f = Math.min(D, surf - 5);
   // Food settles flat; an empty bowl's floor dips in the middle. A centre 3 mm or more below the area around it ([J])
   // is the bowl's own floor, not food.
-  const centre = median(disc(g, 15).map(([i, j]) => at(g, i, j)));
+  const centre = median(disc(g, 15, ci, cj).map(([i, j]) => at(g, i, j)));
   if (f < 3 || (ok(centre) && surf - centre >= 3)) return { ml: null, why: 'The bowl looks empty.' };
   const R = (a * a + D * D) / (2 * D); // sphere through the rim and the bottom
   let mm3 = Math.PI * f * f * (3 * R - f) / 3;
@@ -240,11 +248,63 @@ export function bowlGuess(g, shape = shapeOf(g)) {
   return { ml: mm3 / 1000, method: 'depth-bowl', label: 'fill height measured with the depth sensor; the bowl\'s inside shape is estimated', maxHeightMm: surf, unknowns: ['the bowl\'s inside shape is estimated from its rim'] };
 }
 
-/** The meal's food volume from one snap: plate or bowl, whichever it is. */
-export function mealVolume(g, { plateMm = null } = {}) {
+/**
+ * Learn my dishes. An empty bowl seen from straight above shows its whole inside, so one snap of it records the floor's
+ * height at each distance from the centre (5 mm rings). Kept on the phone; null for a plate or a bowl with food in it.
+ */
+const RING_MM = 5;
+export function dishProfile(g, shape = shapeOf(g)) {
+  if (scanProblem(g) || shape?.kind !== 'bowl' || !/empty/.test(bowlGuess(g, shape).why || '')) return null;
+  const { ci, cj } = shape, rings = [];
+  for (const [i, j] of disc(g, shape.rimRadiusMm, ci, cj)) {
+    const z = at(g, i, j); if (!ok(z) || confAt(g, i, j) < 1) continue;
+    const k = Math.floor(Math.hypot(i - ci, j - cj) * g.cellMm / RING_MM); (rings[k] ||= []).push(z);
+  }
+  const floor = Array.from(rings, a => (a ? +median(a).toFixed(1) : null));
+  // A ring the sensor did not see takes the ring inside it, so the profile has no holes.
+  for (let k = 0; k < floor.length; k++) if (floor[k] == null) floor[k] = k ? floor[k - 1] : null;
+  if (floor[0] == null || floor.length < 6) return null;
+  return { id: 'dish-' + Math.round(shape.rimMm) + '-' + Math.round(shape.rimRadiusMm), rimMm: +shape.rimMm.toFixed(1), rimRadiusMm: +shape.rimRadiusMm.toFixed(1), ringMm: RING_MM, floor };
+}
+
+/** The learned dish this bowl is, by its rim: within 4 mm of height and 8 mm of radius [J]. Closest wins. */
+export function matchDish(shape, dishes = []) {
+  if (shape?.kind !== 'bowl') return null;
+  let best = null, bestD = Infinity;
+  for (const d of dishes || []) {
+    const dh = Math.abs(d.rimMm - shape.rimMm), dr = Math.abs(d.rimRadiusMm - shape.rimRadiusMm);
+    if (dh <= 4 && dr <= 8 && dh + dr < bestD) { best = d; bestD = dh + dr; }
+  }
+  return best;
+}
+
+/** The learned floor at a distance from the centre: read between ring middles, since walls rise steeply within a ring. */
+function floorAt(dish, rMm) {
+  const f = dish.floor, x = rMm / dish.ringMm - 0.5, k = Math.floor(x);
+  if (k < 0) return f[0]; if (k >= f.length - 1) return f[f.length - 1];
+  return f[k] + (f[k + 1] - f[k]) * (x - k);
+}
+
+/** Food in a learned dish: the food's surface minus the dish's own floor, point by point. Under 1.5 mm is sensor noise [J]. */
+export function bowlKnown(g, dish, shape = shapeOf(g)) {
+  const bad = scanProblem(g); if (bad) return { ml: null, why: bad };
+  const { ci, cj } = shape || centreOf(g), area = g.cellMm * g.cellMm, reach = dish.rimRadiusMm * 0.97;
+  let mm3 = 0, seen = 0, all = 0, top = -Infinity;
+  for (const [i, j] of disc(g, reach, ci, cj)) {
+    all++; const z = at(g, i, j); if (!ok(z) || confAt(g, i, j) < 1) continue; seen++;
+    const d = z - floorAt(dish, Math.hypot(i - ci, j - cj) * g.cellMm); if (d > 1.5) { mm3 += d * area; top = Math.max(top, z); }
+  }
+  if (seen < all * LIMITS.minCoverage) return { ml: null, why: 'The food\'s surface was not clear to the sensor. Snap again from straight above.' };
+  if (mm3 / 1000 < 15) return { ml: null, why: 'The bowl looks empty.' }; // under a tablespoon: sensor noise, not a meal [J]
+  return { ml: mm3 / 1000, method: 'depth-bowl-known', label: 'fill measured against this dish\'s own shape, learned from an empty snap', maxHeightMm: top, dishId: dish.id, unknowns: [] };
+}
+
+/** The meal's food volume from one snap: plate or bowl, whichever it is. A learned dish replaces the bowl guess. */
+export function mealVolume(g, { plateMm = null, dishes = [] } = {}) {
   const sh = shapeOf(g);
   if (!sh) return { ml: null, why: scanProblem(g) || 'The scan came back empty.' };
-  const r = sh.kind === 'bowl' ? bowlGuess(g, sh) : heapVolume(g, { diameterMm: plateMm || 260 });
+  const known = matchDish(sh, dishes);
+  const r = sh.kind === 'bowl' ? (known ? bowlKnown(g, known, sh) : bowlGuess(g, sh)) : heapVolume(g, { diameterMm: plateMm || 260 });
   return { ...r, shape: sh.kind };
 }
 

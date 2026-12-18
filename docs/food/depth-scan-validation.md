@@ -88,3 +88,23 @@ on, the photo still names the dishes and splits a mixed plate; depth sets the to
 
 **Needed first:** the photo path itself needs the recognition server (`PHOTO_CONFIG.endpoint`, Gemini key on the server).
 Without it, Snap says photo recognition isn't switched on, on every phone.
+
+## Learn my dishes (18 Dec 2026)
+
+The biggest unknown in a one-snap bowl reading is the bowl's inside shape, guessed from its rim as a round-bottomed
+bowl. In simulation a flat-bottomed steel katori (a common shape) was misread by 45–86% that way.
+
+- **Learning:** snapping a katori or bowl **empty** with the depth camera records its floor height at every distance
+  from its centre (5 mm rings). It is kept on the phone (`S.food.myDishes`, up to 12 [J]); no image is kept, and the
+  empty photo is not sent to the photo server. "Read the photo anyway" is offered in case the scan was wrong.
+- **Using it:** a later bowl whose rim matches (within 4 mm of height and 8 mm of radius [J]) is measured as the food's
+  surface minus that dish's own floor, point by point (`bowlKnown`, method `depth-bowl-known`). Under 1.5 mm is taken as
+  sensor noise [J]; under 15 ml is "empty" [J].
+- **Off-centre dishes:** every reading is measured from the dish's own middle (the centre of everything standing 3 mm
+  above the table), not the middle of the guide circle.
+- **Simulated results** (`tests/fooddepth.test.mjs`, ±1.5 mm noise): learned katori within about 1–3% at 10, 25 and
+  38 mm fill and when set 16 mm off-centre; the round-bowl guess on the same katori: −45% to −86%.
+  **These are simulations, not real scans.** Real ones add tilt, shiny steel and steam.
+- **The comparison:** each weighed meal records `depth_method` (learned dish, guessed bowl, or plate) in the study CSV,
+  so the weighed check can show learned dishes separately from guessed ones. Depth still does not set portions
+  (`depthPortion` stays off) until that check passes.

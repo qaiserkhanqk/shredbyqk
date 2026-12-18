@@ -34,7 +34,7 @@ export function openFoodCam({ doc = document, cap = globalThis.Capacitor, onNorm
   box.id = 'fcSheet'; box.className = 'fc-sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Food camera');
   box.innerHTML = `
     <div id="fcCam" class="fc-cam"><span class="fc-ring" aria-hidden="true"></span></div>
-    <p class="fc-tip" id="fcTip" role="status">Hold the phone about 30 cm above the food, looking straight down. Keep the plate or bowl inside the circle.</p>
+    <p class="fc-tip" id="fcTip" role="status">Hold the phone about 30 cm above the food, looking straight down. Keep the plate or bowl inside the circle. Snap a katori or bowl empty once and the app learns its shape.</p>
     <div class="fc-bar">
       <button type="button" class="ghost" data-fc="cancel">Cancel</button>
       <button type="button" class="fc-shutter" data-fc="snap" aria-label="Take the photo"></button>

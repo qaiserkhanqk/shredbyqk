@@ -31,9 +31,11 @@ const photoOK = () => !!PHOTO_CONFIG.endpoint && aiAllowed() && !cloudFoodState(
 const photoMinor = () => !!PHOTO_CONFIG.endpoint && !aiAllowed();
 import { lookupBarcode, loadSaved, canScan, scanFrom, canScanNative, scanNative } from './barcode.js';
 import { portionFactor, factors, studyCSV, studySummary, compareStudy, densityFor, DEPTH_PASS } from './calibrate.js';
-import { DEPTH_FLAGS, mealVolume, depthPortion } from './fooddepth.js'; // depth from the LiDAR food camera
+import { DEPTH_FLAGS, mealVolume, depthPortion, dishProfile, matchDish, shapeOf } from './fooddepth.js'; // depth from the LiDAR food camera
 import { depthCameraReady, openFoodCam } from './foodcam-ui.js';
 let depthCam = false; // this phone has the LiDAR food camera (checked once at start)
+let emptySnap = null; // an empty dish snapped with depth: kept so "Read the photo anyway" can still send it
+const MY_DISHES_MAX = 12; // dishes whose inside shape the app has learned ([J]: a household's katoris, bowls and plates)
 import { listen, listening, stopListening, canListen } from './listen.js';
 import { canSyncSteps, syncSteps, syncDue, stepsHelp, storeName, askPermission, healthStore } from './activity.js';
 import { searchFatSecret } from './fatsecret.js';
@@ -235,7 +237,7 @@ export function initFood(c) {
   depthCameraReady().then(v => { depthCam = v; });
   const snapIt = () => {
     if (photoMinor()) return applyPhotoGate(); if (!PHOTO_CONFIG.endpoint) return showNoEndpoint();
-    if (depthCam) return openFoodCam({ onNormal: () => $('#foodPhoto').click() }).then(r => { if (r?.file) runPhoto(r.file, null, r.depth); else if (r === 'normal') $('#foodPhoto').click(); });
+    if (depthCam) return openFoodCam({ onNormal: () => $('#foodPhoto').click() }).then(r => { if (r?.file) { if (!emptyDish(r)) runPhoto(r.file, null, r.depth); } else if (r === 'normal') $('#foodPhoto').click(); });
     $('#foodPhoto').click();
   };
   $('#foodPhotoBtn').onclick = snapIt;
@@ -1615,6 +1617,24 @@ function usualDishes() {
   for (const e of F().log.slice(-300)) if (e.ref?.t === 'dish' && N.DISH[e.ref.id]) n[e.ref.id] = (n[e.ref.id] || 0) + 1;
   return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([id]) => N.DISH[id].name);
 }
+/**
+ * Learn my dishes: an empty bowl snapped with the depth camera teaches the app that dish's inside shape (kept on this
+ * phone), so meals in it are measured against the real shape instead of a guess from the rim. Nothing is sent to the
+ * photo server for an empty dish. Returns true when it handled the snap.
+ */
+function emptyDish({ file, depth }) {
+  if (!depth) return false;
+  const dishes = F().myDishes || [], sh = shapeOf(depth), p = dishProfile(depth, sh);
+  if (!p) return false;
+  const known = matchDish(sh, dishes);
+  if (!known) { F().myDishes = [...dishes, { ...p, at: Date.now() }].slice(-MY_DISHES_MAX); ctx.persist(); }
+  emptySnap = { file, depth };
+  const box = $('#foodPhotoBox'); box.hidden = false;
+  box.innerHTML = `<div class="card stack snap-card"><b>${known ? 'This dish looks empty' : 'Saved this dish’s shape'}</b>
+    <p class="muted small" style="margin:0">${known ? 'Snap it again with your food in it.' : 'Meals you snap in this dish are now measured against its real inside shape. The photo stayed on your phone.'}</p>
+    <div class="btn-row"><button type="button" class="ghost" id="dishAnyway">Read the photo anyway</button></div></div>`;
+  return true;
+}
 async function runPhoto(file, hint = null, depth = null) {
   const box = $('#foodPhotoBox');
   // Words typed or said before snapping ("restaurant karahi, 2 naan") go with the photo as a hint.
@@ -1648,7 +1668,7 @@ async function runPhoto(file, hint = null, depth = null) {
     const photoId = uid();
     // Depth from the LiDAR camera: the meal's food volume, kept on every entry of this snap. It changes the portions
     // only with DEPTH_FLAGS.depthPortion on, which waits for the photo-versus-depth comparison (compareStudy).
-    const vol = depth ? mealVolume(depth, { plateMm: +F().plateCm ? +F().plateCm * 10 : null }) : null;
+    const vol = depth ? mealVolume(depth, { plateMm: +F().plateCm ? +F().plateCm * 10 : null, dishes: F().myDishes || [] }) : null;
     const dishes = r.items.filter(i => i.dish);
     const byDepth = DEPTH_FLAGS.depthPortion && vol?.ml > 0 ? depthPortion(dishes.map(i => ({ dish: i.dish, kind: N.DISH[i.dish].kind, photoG: N.estimate({ t: 'dish', id: i.dish }, { ...defaultOpts({ t: 'dish', id: i.dish }), servings: i.servings }).grams, servings: i.servings })), vol.ml, kind => densityFor(F().log, kind)) : null;
     const ids = dishes.map((i, di) => {
@@ -1663,7 +1683,7 @@ async function runPhoto(file, hint = null, depth = null) {
       const when = !viewDays && ago > 20 * 60e3 && ago < 36 * 3600e3 ? { at: taken, meal: mealFor(taken, ramadan()) } : {};
       const e = addEntry(ref, opts, 'photo', { photo: photoId, ...when, stage: true });
       e.photoServings = i.servings; e.photoG = N.estimate(ref, { ...opts, servings: i.servings }).grams; // the raw photo estimate, for calibration
-      if (vol) { e.depthMl = vol.ml > 0 ? Math.round(vol.ml) : null; e.depthShape = vol.shape || null; e.depthDishes = dishes.length; if (!(vol.ml > 0)) e.depthWhy = vol.why; if (d) e.portionFrom = 'depth'; }
+      if (vol) { e.depthMl = vol.ml > 0 ? Math.round(vol.ml) : null; e.depthShape = vol.shape || null; e.depthMethod = vol.method || null; e.depthDishes = dishes.length; if (!(vol.ml > 0)) e.depthWhy = vol.why; if (d) e.portionFrom = 'depth'; }
       if (i.alternative && N.DISH[i.alternative]) e.alt = i.alternative;
       // The answers disagreed on the amount (15 Dec 2026 audit: 0.5, 1 and 4 naan). Ask one short question, but only
       // when the answer matters: the lowest and highest amounts differ by 150 kcal or more (our judgement [J]).
@@ -1712,6 +1732,7 @@ function renderSnap() {
 }
 const pendingSnap = () => !!snap?.ids?.some(id => staged.some(x => x.id === id));
 function onSnapClick(e) {
+  if (e.target.closest('#dishAnyway')) { const s = emptySnap; emptySnap = null; if (s) runPhoto(s.file, null, s.depth); return; }
   if (e.target.closest('#snapSearch')) { $('#foodPhotoBox').hidden = true; $('#foodSearch').focus(); return; }
   if (e.target.closest('#snapCancel')) { pendingPhoto = null; $('#foodPhotoBox').hidden = true; return; }
   if (e.target.closest('#snapForce') && pendingPhoto) { const p = pendingPhoto; pendingPhoto = null; snap = { force: true, file: null }; return runPhoto(p.file, p.hint, p.depth); }

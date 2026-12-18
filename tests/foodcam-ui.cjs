@@ -15,16 +15,18 @@ const JPEG = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(ROOT, 'tests/
 
 // Installed before the app starts, so the app sees a LiDAR iPhone (lidar=false for the second run).
 const fakePhone = ({ jpeg, lidar }) => {
-  const w = 80, cell = 4, RS = (75 * 75 + 45 * 45) / (2 * 45), heights = [];
-  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
-    const x = (i - (w - 1) / 2) * cell, y = (j - (w - 1) / 2) * cell, r = Math.hypot(x, y);
-    heights.push(r > 78 ? 0 : r > 75 ? 50 : Math.max(5 + RS - Math.sqrt(RS * RS - r * r), 35));
-  }
-  window.__depthCalls = [];
+  // window.__fill: how deep the daal stands in the katori (mm); 0 = the katori empty.
+  const w = 80, cell = 4, RS = (75 * 75 + 45 * 45) / (2 * 45), katori = () => { const heights = [];
+    for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
+      const x = (i - (w - 1) / 2) * cell, y = (j - (w - 1) / 2) * cell, r = Math.hypot(x, y), floor = 5 + RS - Math.sqrt(RS * RS - r * r);
+      heights.push(r > 78 ? 0 : r > 75 ? 50 : window.__fill ? Math.max(floor, 5 + window.__fill) : floor);
+    }
+    return heights; };
+  window.__fill = 30; window.__depthCalls = [];
   window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { FoodDepth: {
     isSupported: async () => ({ supported: lidar, lidar }),
     start: async rect => { window.__depthCalls.push(['start', rect]); return { started: true }; },
-    scan: async () => { window.__depthCalls.push(['scan']); return { w, h: w, cellMm: cell, heights, conf: heights.map(() => 2), distMm: 300, tiltDeg: 4, planeFound: true, frames: 12, jpeg }; },
+    scan: async () => { window.__depthCalls.push(['scan']); const heights = katori(); return { w, h: w, cellMm: cell, heights, conf: heights.map(() => 2), distMm: 300, tiltDeg: 4, planeFound: true, frames: 12, jpeg }; },
     stop: async () => { window.__depthCalls.push(['stop']); },
   } } };
 };
@@ -97,6 +99,30 @@ async function run(lidar) {
     check(`${tag}: Your portions shows photo vs depth from the weighed meals`, /Photo vs depth\. On 3 weighed meals \(3 dishes\), the photo was off by 20% and the depth by 0%/.test(card), card);
     check(`${tag}: and says the photo keeps setting portions until the full check`, /needs 30 weighed meals across 10 dishes; until then the photo sets your portions/.test(card), card);
     check(`${tag}: no claim words`, !/accurate|validated|exact|precise/i.test(card + await p.textContent('#foodPhotoBox').catch(() => '')));
+    // Learn my dishes: the katori snapped empty → its shape is saved on the phone and nothing goes to the photo server.
+    const sent = vision;
+    await p.evaluate(() => { window.__fill = 0; });
+    await snap(); await p.waitForSelector('#fcSheet'); await p.click('[data-fc="snap"]');
+    await p.waitForSelector('#dishAnyway', { timeout: 10000 });
+    const said = await p.textContent('#foodPhotoBox');
+    check(`${tag}: an empty katori: its shape is saved, and the app says so`, /Saved this dish’s shape/.test(said) && (await p.evaluate(() => (window.__shred.S.food.myDishes || []).length)) === 1, said);
+    check(`${tag}: an empty dish is not sent to the photo server`, vision === sent, `${vision} vs ${sent}`);
+    check(`${tag}: the saved shape holds no image`, !/jpeg|data:image/.test(await p.evaluate(() => JSON.stringify(window.__shred.S.food.myDishes))));
+    // The same katori with daal again: now measured against its learned shape, not the guess.
+    await p.evaluate(() => { window.__fill = 30; });
+    await snap(); await p.waitForSelector('#fcSheet'); await p.click('[data-fc="snap"]');
+    await p.waitForSelector('#snapDone', { timeout: 10000 }); await p.click('#snapDone'); await p.waitForTimeout(200);
+    const e2 = await p.evaluate(() => window.__shred.S.food.log.at(-1));
+    check(`${tag}: the next meal in that katori uses its learned shape (within 5% of 212 ml)`, e2.depthMethod === 'depth-bowl-known' && Math.abs(e2.depthMl - 212) / 212 < 0.05, JSON.stringify({ ml: e2.depthMl, method: e2.depthMethod }));
+    // Empty again once learned: said, with the photo still on offer.
+    await p.evaluate(() => { window.__fill = 0; });
+    await snap(); await p.waitForSelector('#fcSheet'); await p.click('[data-fc="snap"]');
+    await p.waitForSelector('#dishAnyway', { timeout: 10000 });
+    check(`${tag}: a learned dish snapped empty again is not saved twice`, /looks empty/.test(await p.textContent('#foodPhotoBox')) && (await p.evaluate(() => window.__shred.S.food.myDishes.length)) === 1);
+    await p.click('#dishAnyway');
+    // The fake photo is the same picture every time, so the app answers from its photo cache: check the meal comes back.
+    const back = await p.waitForSelector('#snapDone', { timeout: 10000 }).then(() => true, () => false);
+    check(`${tag}: "Read the photo anyway" still reads it`, back && /Masoor/i.test(await p.textContent('#foodPhotoBox')));
     check(`${tag}: no page errors`, errs.length === 0, errs.join(' | '));
   } catch (err) { check(`${tag}: run completed`, false, err.message + ' | ' + errs.join(' | ')); }
   finally { await b.close(); }

@@ -34,13 +34,14 @@ export function factors(log) {
 /** Validation study CSV: one row per weighed photo entry. */
 export function studyCSV(log) {
   // 18 Dec 2026: depth columns added at the end (depth camera on LiDAR iPhones), so older columns keep their places.
-  const rows = [['date', 'dish', 'style', 'photo_servings', 'photo_grams', 'weighed_grams', 'portion_error_pct', 'kcal_from_photo', 'kcal_at_weighed_portion', 'kcal_error_pct', 'oil_weighed_g', 'depth_ml', 'depth_shape', 'dishes_in_snap']];
+  // depth_method: depth-bowl-known (a learned dish), depth-bowl (shape guessed from the rim) or depth-heap (a plate).
+  const rows = [['date', 'dish', 'style', 'photo_servings', 'photo_grams', 'weighed_grams', 'portion_error_pct', 'kcal_from_photo', 'kcal_at_weighed_portion', 'kcal_error_pct', 'oil_weighed_g', 'depth_ml', 'depth_shape', 'dishes_in_snap', 'depth_method']];
   for (const w of weighings(log)) {
     const e = w.entry, d = DISH[e.ref.id];
     const atPhoto = estimate(e.ref, { ...e.opts, grams: undefined, servings: e.photoServings ?? e.opts.servings }).kcal;
     const atWeighed = estimate(e.ref, { ...e.opts, grams: e.weighedG }).kcal;
     rows.push([new Date(e.at).toISOString().slice(0, 10), d.name, e.opts.style || '', e.photoServings ?? '', Math.round(e.photoG), Math.round(e.weighedG),
-      Math.round((e.photoG - e.weighedG) / e.weighedG * 100), Math.round(atPhoto), Math.round(atWeighed), Math.round((atPhoto - atWeighed) / atWeighed * 100), e.oilG ?? '', e.depthMl ?? '', e.depthShape ?? '', e.depthDishes ?? '']);
+      Math.round((e.photoG - e.weighedG) / e.weighedG * 100), Math.round(atPhoto), Math.round(atWeighed), Math.round((atPhoto - atWeighed) / atWeighed * 100), e.oilG ?? '', e.depthMl ?? '', e.depthShape ?? '', e.depthDishes ?? '', e.depthMethod ?? '']);
   }
   return rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
 }
