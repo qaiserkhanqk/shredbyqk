@@ -459,6 +459,8 @@ const SHELL = [
   'js/gut-ui.js',
   'js/braincheck.js',
   'js/braincheck-ui.js',
+  'js/senses.js',
+  'js/senses-ui.js',
   'js/bloodchart.js',
   'js/voicefood.js',
   'js/foodvoicematch.js',
