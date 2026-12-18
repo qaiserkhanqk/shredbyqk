@@ -125,7 +125,8 @@ function fakeNative() {
     check('…with a way back to Longevity', /Longevity/.test(await p.textContent('#bodycomp > .back')));
     check('…and no grades or diagnosis words', !/\b(diagnos(e|is)|healthy|unhealthy|obese|accurate|validated)\b/i.test(bc.replace('Not a diagnosis', '')));
     const tiles = await p.evaluate(() => [...document.querySelectorAll('#lgBio .bio-tile[data-go]')].map(b => [b.dataset.bio, b.dataset.go]));
-    const want = { fitage: 'fitage', heart: 'vitals', skin: 'skin', hair: 'hair', bloods: 'bloods', body: 'bodycomp', family: 'family' };
+    // 18 Dec 2026: the Longevity clinic layout (a0d793bb) added the brain check and senses tiles, each with its own screen.
+    const want = { fitage: 'fitage', heart: 'vitals', skin: 'skin', hair: 'hair', bloods: 'bloods', body: 'bodycomp', family: 'family', braincheck: 'braincheck', senses: 'senses' };
     check('every Longevity tile goes where its label says', tiles.every(([k, g]) => want[k] === g), JSON.stringify(tiles));
 
     // 5. HRV result: RMSSD explained; the removed sentence is gone.
