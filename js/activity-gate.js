@@ -1,0 +1,92 @@
+// One eligibility decision for every physical-activity suggestion (V300 audit, Phase 1, 18 Dec 2026). Pure; no DOM,
+// storage or clock reads (pass `now`). Tested in tests/activity-gate.test.mjs.
+//
+// Reproduced defect: a member whose rehab programme was paused after "Stop: something feels wrong" was still told
+// "Reach 8,000 steps on 5 more days" on the leaderboard, even on a Friday. Home already held back its walk push, but
+// the leaderboard, the Progress advice and the training reminders each had their own (or no) rule.
+// Now Home, daily wins, the leaderboard tips, Today's next step, the Progress "fix" lines and the training reminders
+// all ask this one function, and it answers for one calendar day:
+//   exercise  may the app suggest training (or training for points)?
+//   steps     may the app set a step or walk challenge?
+// A restriction never removes or rewrites anything already done: historical facts and points are untouched.
+//
+// Reasons, most serious first. Each comes from a record the app already keeps; nothing here is a new clinical rule.
+//   safety-stop  a rehab programme paused after a stopped session (js/app.js pauseForFlag 'Session stopped'), from the
+//                stop until a clinician restarts it; or a session recorded as safety-stopped today
+//   medical      a rehab programme paused after a warning sign (any other pause reason), until restarted
+//   ill          the member marked today as an ill day (js/daybrain.js)
+//   hold         a hold day (S.holdDays) or the day plan's own safety hold (check-in or health data says rest)
+//   pause        a pause of the training plan the member chose (S.opps.pause, js/opportunity.js)
+//   rest         a lighter day the member accepted as full rest (dayBrain set.intensity 'rest', not undone)
+//   recover      today's check-in says recover (js/readiness recommendToday level), passed in by the caller
+//   rehab        an active, unpaused rehab programme. [J] owner judgement, matching what Home already did since
+//                17 Dec 2026: no step or walk challenge on top of a rehab plan; training may still be suggested, as
+//                Today already says "Do your rehab first. Your workout is next."
+import { holdOn, rehabOn, sessionIndex, keyOf, addDays } from './evidence.js';
+import { DEFAULT_TZ } from './periods.js';
+
+export const GATE_VERSION = 1;
+const ORDER = ['safety-stop', 'medical', 'ill', 'hold', 'pause', 'rest', 'recover', 'rehab'];
+
+// What the member is told instead. Information only: no new exercise, walk or "gentle alternative" is prescribed.
+// Wording for the paused programme is the rehab screen's own ("See your physio or doctor before doing more").
+export const GATE_TEXT = Object.freeze({
+  'safety-stop': 'Your rehab programme is paused after a stopped session. See your physio or doctor before doing more. Activity challenges are off until it restarts; what you already did still counts.',
+  medical: 'Your rehab programme is paused after a safety check. See your physio or doctor before doing more. Activity challenges are off until it restarts; what you already did still counts.',
+  ill: 'You marked today as an ill day. The app sets no training or step challenges today; what you already did still counts.',
+  hold: 'Today is a rest day for safety. The app sets no training or step challenges today; what you already did still counts.',
+  pause: 'Your training plan is paused. The app sets no training or step challenges while it is paused; what you already did still counts.',
+  rest: 'Today is a rest day you chose. Rest is part of the plan; what you already did still counts.',
+  recover: 'Your check-in says recover today. Rest is part of the plan; what you already did still counts.',
+  rehab: 'You have a rehab plan running, so the app sets no step challenge on top of it. Follow your rehab plan.',
+});
+
+/** The plan lighter-day setting for a day: true when the member accepted full rest and did not undo it. */
+function restChosen(S, key) {
+  const dd = S.dayBrain?.days?.[key];
+  return !!dd && dd.set?.intensity === 'rest' && !dd.undone?.intensity;
+}
+
+/**
+ * The decision for the calendar day of `now` (in tz; the community zone by default).
+ * opts: { now, tz, readiness ('go'|'adjust'|'recover'|null), hold (the day plan's hold reason, or null) }.
+ * Returns a frozen { v, day, restricted, reason, reasons, exercise, steps, text }.
+ */
+export function activityGate(S = {}, { now = Date.now(), tz = DEFAULT_TZ, readiness = null, hold = null } = {}) {
+  const day = keyOf(now, tz), found = new Set();
+  const rp = S.rehab?.active?.paused;
+  if (rp) found.add(rp.where === 'Session stopped' ? 'safety-stop' : 'medical');
+  const h = holdOn(S, day, tz); // 'hold' | 'pause' | 'ill' | 'medical' | null
+  if (h === 'medical' && !rp) found.add('medical');
+  else if (h && h !== 'medical') found.add(h);
+  if (hold) found.add('hold');
+  if (rehabOn(S, day, { now, tz }) === 'safety-stop' || (sessionIndex(S, day, day, { now, tz })[day] || []).some(x => x.outcome === 'safety-stop')) found.add('safety-stop');
+  if (restChosen(S, day)) found.add('rest');
+  if (readiness === 'recover') found.add('recover');
+  if (S.rehab?.active && !rp) found.add('rehab');
+  const reasons = ORDER.filter(r => found.has(r)), reason = reasons[0] || null;
+  const blocksExercise = reasons.some(r => r !== 'rehab');
+  return Object.freeze({
+    v: GATE_VERSION, day, restricted: !!reason, reason, reasons: Object.freeze(reasons),
+    exercise: !blocksExercise, steps: !reason,
+    text: reason ? GATE_TEXT[reason] : '',
+  });
+}
+
+/**
+ * Days of the competition week starting at ws (an instant; its tz day is the Monday) on which a qualifying action
+ * can still happen: today (unless it is already done) up to Sunday. With opts.S, a later day already known to be
+ * restricted (a pause with an end date, a hold day, a paused rehab programme) is not available either.
+ * Never more qualifying days are suggested than this (owner's brief, Phase 1).
+ */
+export function daysLeft(ws, now = Date.now(), { tz = DEFAULT_TZ, todayDone = false, S = null } = {}) {
+  const mon = keyOf(ws, tz), sun = addDays(mon, 6), today = keyOf(now, tz);
+  if (today > sun) return 0;
+  let n = 0;
+  for (let k = today < mon ? mon : today; k <= sun; k = addDays(k, 1)) {
+    if (k === today && todayDone) continue;
+    if (S && k > today && (holdOn(S, k, tz) || S.rehab?.active?.paused)) continue;
+    n++;
+  }
+  return n;
+}

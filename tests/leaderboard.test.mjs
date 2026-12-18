@@ -63,7 +63,9 @@ check('gap: #1 is told plainly', gapLine([{ rank: 1, name: 'Sara', score: 80, me
 check('gap: one training day is worth 30 ÷ planned days', pointsPerDay({ plan: { days: [1, 2, 3, 4, 5] } }) === 6 && pointsPerDay({}) === 8);
 // Food and steps
 const noFood = weekScore({ ...full, food: { log: [], steps: full.food.steps } }, WS, NOW);
-check('food: nothing logged → no food points, and the top tip says how to earn them', noFood.parts.food === 0 && noFood.tips[0].part === 'food' && noFood.tips[0].pts === 20, JSON.stringify(noFood.tips));
+// 18 Dec 2026: V300 audit Phase 1. NOW is a Friday evening, so only 3 days are left (Fri, Sat, Sun): the food tip
+// asks for 3 more days worth 12 points, not 5 days worth 20 (deliberate: never more qualifying days than remain).
+check('food: nothing logged → no food points, and the tip says how to earn them in the days left', noFood.parts.food === 0 && noFood.suggestions.some(t => t.part === 'food' && /on 3 more days/.test(t.text) && t.pts === 12), JSON.stringify(noFood.suggestions));
 const lowProtein = weekScore({ ...full, food: { ...full.food, log: full.food.log.map(e => ({ ...e, protein: 20 })) } }, WS, NOW);
 check('food: meals logged but protein far short → no food points', lowProtein.parts.food === 0);
 const noSteps = weekScore({ ...full, food: { ...full.food, steps: {} } }, WS, NOW);

@@ -100,8 +100,10 @@ const EXPECTED = {
     "story": [],
     "meaningful": false,
     "active": false,
-    "v1": "1 training day(s), 10 pts",
-    "v2": "1 of 3 planned training days, 10 pts"
+    // 18 Dec 2026: V300 audit Phase 2 defect A. Every set here is deleted or invalid; both rules used to give a
+    // training day for them (v1 10 pts, season v2 1 of 3). Deliberate change: deleted workouts earn nothing.
+    "v1": "0 training day(s), 0 pts",
+    "v2": "0 of 3 planned training days, 0 pts"
   },
   "a medical hold (rehab paused after a warning sign) part-way through the month": {
     "wins": [

@@ -132,3 +132,56 @@ These are live in this build because they are not scoring:
 
 Tests: `tests/scoring-v2.test.mjs` (60 checks), plus the existing leaderboard, season, scoresync, weekly, wins, acts,
 awards, activity-facts and scoring-regressions tests.
+
+## Competition evidence (18 Dec 2026, V300 audit Phase 2)
+
+Both rules (v1, live; v2, off) now read their records through one filter: `js/compevidence.js`. The switch
+above is unchanged: `SCORING.v2From` is still `null`, so every period is still scored under v1.
+
+**What never counts, under either rule.** Each excluded record is counted by reason in `weekScore().excluded`.
+
+- demo, preview, aborted, invalid and warm-up records;
+- deleted records (a flag, a deletion time, or a `deleted` outcome record for the workout);
+- unconfirmed or pending records;
+- anything dated in the future;
+- a calm session that ended early or lasted zero minutes;
+- the same record seen twice, for example replayed after an offline sync. It counts once.
+
+**Fixed on 18 Dec 2026, reproduced first in `tests/comp-evidence.test.mjs`.**
+
+| Defect | Before (80ccedf4) | Now |
+|---|---|---|
+| A. A deleted one-rep workout | v1: 8 training points | 0 |
+| B. Two demo meals | 4 food points | 0 |
+| C. A zero-minute calm session ended early | 2 mind points | 0 |
+| D. The same records on phones set to Karachi, Dubai and UTC | Different scores (Dubai 36, the other two 24 in the first reproduction) | One score |
+
+**What still counts.**
+
+- A genuinely prescribed one-set session counts. A finished set with real work earns the day under v1. Under v2 it needs the finished outcome.
+- A stopped or abandoned workout earns no v2 completion. It stays in `loggedDays`, so the member sees their effort privately, and it is never ranked.
+
+### Personal dates and competition dates
+
+| What | Personal (Home, wins, history) | Competition (board, prizes) |
+|---|---|---|
+| Training sets, classes (v1) | the phone's own day | the community day (Asia/Dubai) of when it happened |
+| Training (v2) | the intended workout day (`workoutDay`, frozen at the start) | the same intended day: the published v2 rule keeps it |
+| Meals, check-ins, calm | the phone's own day | the community day (Asia/Dubai) |
+| Daily steps | the calendar date the phone stored them under | the same date (steps carry no time of day) |
+| The week and the month | the phone's calendar | community Monday 00:00 to Sunday 24:00, Asia/Dubai |
+
+A member in Karachi who eats dinner at 23:30 local time eats it at 22:30 Dubai time. Both views put it on the
+same day. A member in Karachi who logs a set at 00:30 local time on Tuesday logs it at 23:30 Dubai time on Monday.
+Their own history shows Tuesday; the board counts Monday. Nothing about the member's own history changes.
+
+Score uploads now carry `evidence_version` 2. A week in a closed month is never rewritten: a difference is listed
+as a correction for review (`js/scoresync.js`), so past awards keep the scores they were decided on.
+
+### Suggestions ("Earn more this week")
+
+These rules come from Phase 1 of the audit (`js/activity-gate.js`, `tests/activity-gate.test.mjs`).
+
+- A tip never asks for more qualifying days than are left in the week. Today counts only if it is not already done, then every day to Sunday. Its points are only what those days can still earn.
+- While a paused rehab programme, a safety stop, an ill day, a hold, a plan pause, a chosen rest day or a "recover" check-in restricts today, there is no training or step tip. One line says why, and the points already earned stay.
+- An active, unpaused rehab programme removes the step tip only. [J] This matches what Home already did.

@@ -62,6 +62,10 @@ const answer = async (p, pick = () => 'no') => {
     check('programme paused at emergency level', paused?.level === 'emergency' && /Session stopped/.test(paused.reason), JSON.stringify(paused));
     check('paused banner shown, stop button hidden', await p.isVisible('#rehabPaused') && !(await p.$('#sessionStop')));
     check('programme log records the pause', /Programme paused/.test(await p.textContent('#rehabActive')));
+    // 18 Dec 2026 (V300 audit, Phase 1): the paused member gets no step or training challenge for points.
+    const gate = await p.evaluate(async () => { const L = await import('/js/leaderboard.js'), G = await import('/js/activity-gate.js'); const S = window.__shred.S, r = L.weekScore(S);
+      return { parts: r.suggestions.map(t => t.part), why: r.restriction?.reason, gate: G.activityGate(S).reason }; });
+    check('paused programme: no step or training challenge on the board, and the reason is given', !gate.parts.includes('steps') && !gate.parts.includes('train') && gate.why === 'safety-stop' && gate.gate === 'safety-stop', JSON.stringify(gate));
     await c.close();
 
     // Session stop with no warning sign: logged, not paused.

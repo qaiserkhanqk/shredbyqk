@@ -286,7 +286,11 @@ export function dayEvidence(S = {}, key, { now = Date.now(), tz } = {}) {
   // Sessions by their intended date (owner's brief §2): kind, outcome, devices, duplicates once.
   const sessions = sessionIndex(S, key, key, { now, tz })[key] || [];
   // Training: distinct valid camera/manual sets, classes and runs today, and a "Did you train?" yes (self-report).
-  const sets = (S.sessions || []).filter(s => validSet(s, now) && inDay(s.at));
+  // 18 Dec 2026 (V300 audit, Phase 2 A): a deleted set, or a set whose workout was deleted through its outcome record,
+  // never makes a training day (it did here: the unpublished season rule read every logged set, deleted or not).
+  const outs = outcomeIndex(S, now), gone = s => !!s.deleted || s.deletedAt != null
+    || ((idOK(s.sameWorkoutAs) ? outs.get('w:' + s.sameWorkoutAs) : idOK(s.workoutId) ? outs.get('w:' + s.workoutId) : null) || (idOK(s.opportunityId) ? outs.get('o:' + s.opportunityId) : null))?.status === 'deleted';
+  const sets = (S.sessions || []).filter(s => validSet(s, now) && !gone(s) && inDay(s.at));
   const classes = (S.classes || []).filter(c => validRecord(c, now) && inDay(c.at)), runs = (S.runs || []).filter(r => validRecord(r, now) && inDay(r.at));
   const told = (S.checkins || []).filter(c => validRecord(c, now) && inDay(c.at));
   // Rehab: the active plan's session check-in today (js/app.js openCheckin; one per day, the worst pain kept).

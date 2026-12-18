@@ -40,9 +40,12 @@ export function icsFor(plan, { name = '', url = '', now = Date.now(), alarmMin =
 }
 
 /** Is today a training day that hasn't been trained yet, and is it time for the reminder? */
-export function dueToday(plan, { now = Date.now(), trainedToday = false, notifiedOn = '' } = {}) {
+// skip(date) (18 Dec 2026, V300 audit, Phase 1): true when js/activity-gate.js says no training may be suggested
+// that day (a paused rehab programme, an ill day, a hold, a pause). No reminder is shown or scheduled then.
+export function dueToday(plan, { now = Date.now(), trainedToday = false, notifiedOn = '', skip = null } = {}) {
   const d = new Date(now), key = d.toDateString();
   if (!plan?.days?.includes(d.getDay()) || trainedToday || notifiedOn === key) return false;
+  if (typeof skip === 'function' && skip(d)) return false;
   const [h, m] = (plan.time || '00:00').split(':').map(Number);
   return d.getHours() * 60 + d.getMinutes() >= h * 60 + (m || 0) - 60; // from an hour before the planned time
 }
@@ -88,13 +91,14 @@ export function missesInRow(plan, { trainedDays = new Set(), since = 0, now = Da
  * pause (MISS_LIMIT - misses), so someone who ignores them and stops opening the app gets at most 2, not a week's worth.
  * Opening the app (or training) schedules the next ones. Empty when paused or no days are planned.
  */
-export function upcomingTraining(plan, { now = Date.now(), trainedToday = false, misses = 0, leadMin = 30 } = {}) {
+export function upcomingTraining(plan, { now = Date.now(), trainedToday = false, misses = 0, leadMin = 30, skip = null } = {}) {
   if (!plan?.days?.length || misses >= MISS_LIMIT) return [];
   const out = [];
   for (let i = 0; i < TRAIN_MAX; i++) {
     const d = at0(now + i * DAY_MS); if (!plan.days.includes(d.getDay())) continue;
     if (i === 0 && trainedToday) continue;
     const t = remindAt(plan, d, leadMin); if (t == null || t <= now) continue;
+    if (typeof skip === 'function' && skip(new Date(t))) continue;
     out.push({ id: TRAIN_ID_BASE + i, at: t });
     if (out.length >= MISS_LIMIT - misses) break;
   }

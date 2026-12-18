@@ -9,7 +9,8 @@ const S0 = { plan: { days: [1, 3, 5] }, sessions: [{ at: NOW - H, ex: 'squat', r
 
 let p = planUploads(S0, { now: NOW, uid: 'u' });
 ok(p.rows.length === 1 && p.rows[0].week === WK && p.rows[0].score > 0, 'a new positive week is sent');
-ok(p.rows[0].rules_version === RULES_VERSION && p.rows[0].evidence_version === 1 && p.rows[0].rev === NOW, 'versions and revision on every row');
+// 18 Dec 2026: evidence_version 2 = the one competition-evidence layer (js/compevidence.js, V300 audit Phase 2).
+ok(p.rows[0].rules_version === RULES_VERSION && p.rows[0].evidence_version === 2 && p.rows[0].rev === NOW, 'versions and revision on every row');
 let sent = markSent({}, p.rows);
 ok(planUploads(S0, { now: NOW, uid: 'u', sent }).rows.length === 0, 'unchanged: nothing re-sent (retries are cheap and idempotent)');
 // The session was a mistake and is deleted: the week drops to 0 and the 0 IS sent.

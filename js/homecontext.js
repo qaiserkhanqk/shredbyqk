@@ -36,8 +36,13 @@ export function homeContext(x = {}) {
   const rest = kind === 'rest' || kind === 'restTrain';
   // A recovery day: a hold, a check-in that says recover, or the step's own "Recovery day". Nothing on Home pushes a
   // walk, a goal or extra training then; the facts still show.
-  const recovery = hold || rest || x.readiness === 'recover' || s?.eyebrow === 'Recovery day';
-  const restricted = hold || !!x.rehab;
+  // 18 Dec 2026 (V300 audit, Phase 1): x.gate is js/activity-gate.js activityGate for today, the one decision every
+  // activity prompt reads. A restriction there (a paused rehab programme, an ill day, a pause, a chosen rest day)
+  // makes Home restricted and a recovery day too, even when the day's step says otherwise.
+  const gate = x.gate && typeof x.gate === 'object' ? x.gate : null;
+  const gated = !!gate?.restricted && !gate.steps;
+  const recovery = hold || rest || x.readiness === 'recover' || s?.eyebrow === 'Recovery day' || (gated && gate.reason !== 'rehab');
+  const restricted = hold || !!x.rehab || gated;
   const days = Array.isArray(x.plan?.days) ? x.plan.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6) : [];
   const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
   return Object.freeze({
@@ -51,6 +56,7 @@ export function homeContext(x = {}) {
     plan: Object.freeze({ days: Object.freeze(days), accepted: !!x.plan?.accepted, trainingDay: days.includes(weekday) }),
     trainedToday: !!x.trainedToday,
     rest, recovery, restricted,
+    gate: gate ? Object.freeze({ reason: gate.reason, exercise: !!gate.exercise, steps: !!gate.steps, text: gate.text || '' }) : null,
   });
 }
 

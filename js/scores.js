@@ -13,7 +13,9 @@ import { weekReport, dayKey } from './weekly.js';
 import { readiness } from './load.js';
 import { strength } from './signals.js';
 import * as FA from './fitnessage.js';
-import { stepGoal, trainGoal, normKey } from './evidence.js';
+import { stepGoal, trainGoal, normKey, keyOf } from './evidence.js';
+import { activityGate, daysLeft } from './activity-gate.js';
+import { compWeekStart } from './periods.js';
 
 const DAY = 864e5;
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
@@ -95,7 +97,9 @@ export function workoutScore(S, now = Date.now()) {
   const st = strength(S, now).change, str = st == null ? null : clamp(100 + st * 10);
   const cons = clamp(days / goal * 100);
   const score = 0.5 * cons + 0.25 * (form ?? cons) + 0.25 * (str ?? 75);
-  const fix = days < goal ? `Train ${goal - days} more day${goal - days > 1 ? 's' : ''} this week: even a 20-minute session counts.`
+  // 18 Dec 2026 (V300 audit, Phase 1): never more days than are left in this week (today, if not trained yet, to Sunday).
+  const need = Math.min(goal - days, daysLeft(compWeekStart(now), now, { todayDone: sessions.some(s => s.at <= now && keyOf(s.at) === keyOf(now)) }));
+  const fix = days < goal && need > 0 ? `Train ${need} more day${need > 1 ? 's' : ''} this week: even a 20-minute session counts.`
     : form != null && form < 80 ? 'Slow down your reps and follow the camera\'s form cues: clean reps build more.'
       : str != null && st < 0 ? 'Lifts are dipping: sleep, eat your protein, and take a lighter week if you need it.' : 'Great consistency. Add a little weight when the camera says your reps are clean.';
   return out(score, `${days} of ${goal} training days${form != null ? `, ${r0(form)}% clean reps` : ''}${st != null ? `, strength ${st > 0 ? '+' : ''}${st}%` : ''}.`, fix);
@@ -128,7 +132,13 @@ function tested(S, now) {
 
 /** Everything for the Today card and the coach. */
 export function allScores(S, now = Date.now()) {
-  const nutrition = nutritionScore(S, now), recovery = recoveryScore(S, now), activity = activityScore(S, now), workout = workoutScore(S, now);
+  const nutrition = nutritionScore(S, now), recovery = recoveryScore(S, now);
+  let activity = activityScore(S, now), workout = workoutScore(S, now);
+  // 18 Dec 2026 (V300 audit, Phase 1): the advice line obeys the one activity decision (js/activity-gate.js). While it
+  // restricts today, no "walk more" or "train more" advice; the scores themselves (the facts) are unchanged.
+  const gate = activityGate(S, { now });
+  if (!gate.steps) activity = { ...activity, fix: gate.text };
+  if (!gate.exercise) workout = { ...workout, fix: gate.text };
   const W = { nutrition: 0.3, workout: 0.25, recovery: 0.25, activity: 0.2 };
   const have = Object.entries({ nutrition, recovery, activity, workout }).filter(([, v]) => v.score != null);
   const healthVal = have.length >= 2 ? have.reduce((a, [k, v]) => a + W[k] * v.score, 0) / have.reduce((a, [k]) => a + W[k], 0) : null;
