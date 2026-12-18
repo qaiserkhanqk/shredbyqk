@@ -1364,7 +1364,9 @@ function downscale(file, max) {
 let muted = false;
 try { muted = localStorage.getItem('qk_muted') === '1'; } catch {}
 const applyMute = () => {
-  setMuted(muted); $('#spk').style.opacity = muted ? .35 : 1; $('#muteBtn').setAttribute('aria-label', muted ? 'Unmute coach voice' : 'Mute coach voice');
+  // 18 Dec 2026 (UX audit, header): one fixed name and its state in aria-pressed, so a screen reader says "Mute coach
+  // voice, toggle button, pressed" when the voice is off. The name used to flip to "Unmute", which hid the state.
+  setMuted(muted); $('#spk').style.opacity = muted ? .35 : 1; $('#muteBtn').setAttribute('aria-pressed', String(muted));
   const lv = $('#liveVoice'); if (lv) { lv.setAttribute('aria-pressed', String(muted)); lv.querySelector('span').textContent = muted ? 'Voice off' : 'Voice'; lv.setAttribute('aria-label', muted ? 'Coach voice off. Tap to turn it on.' : 'Coach voice on. Tap to turn it off (play your music).'); }
 };
 $('#liveVoice').onclick = () => $('#muteBtn').click(); // the same switch, on the camera screen
