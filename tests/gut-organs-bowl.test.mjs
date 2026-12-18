@@ -13,14 +13,21 @@ const BANNED = /\b(accurate|validated|diagnos\w*|treat\w*|cure\w*|unlock\w*|elev
 
 // ---- All three ship switched off, and nothing in the app turns them on or calls them yet.
 check('digestion view is off', G.GUT_FLAGS.digestionView === false);
-check('organ views are off', O.ORGAN_FLAGS.organViews === false);
+// 18 Dec 2026 (QK: "turn it on"): organ views are switched on; the digestion log and My Bowl stay off.
+check('organ views are on (QK, 18 Dec 2026)', O.ORGAN_FLAGS.organViews === true);
 check('My Bowl is off', B.BOWL_FLAGS.myBowl === false);
 const JS = new URL('../js/', import.meta.url);
 const users = readdirSync(JS).filter(f => f.endsWith('.js') && !['gut.js', 'organs.js', 'bowl.js'].includes(f) && /from '\.\/(gut|organs|bowl)\.js'/.test(readFileSync(new URL(f, JS), 'utf8')));
 // 17 Dec 2026 (organ layer): the anatomy viewer sheet now imports organs.js, but only to read ORGAN_FLAGS and
 // ORGAN_ASSETS (the Organs button exists only with organViews on). Nothing else may import gut, organs or bowl yet.
-check('no app module imports them yet (the viewer only reads the organ switch)', users.length === 1 && users[0] === 'anatomy-viewer-ui.js'
-  && !/from '\.\/(gut|bowl)\.js'/.test(readFileSync(new URL('anatomy-viewer-ui.js', JS), 'utf8')), users);
+// 18 Dec 2026 (gut guide): js/gutguide.js imports gut.js for the warning signs and the condition check only; it never
+// calls the digestion log (logComfort, observation, oneChange), which stays off. Nothing imports bowl.js.
+const gg = readFileSync(new URL('gutguide.js', JS), 'utf8');
+// 18 Dec 2026 (depth scan): js/fooddepth.js imports bowl.js for BOWL_FLAGS and fillVolume (a scanned bowl's fill). Its own
+// switch is off and canScan() also needs myBowl, so the scan cannot run while My Bowl stays off (checked in tests/fooddepth.test.mjs).
+check('only the viewer (organ switch), the gut guide (warning signs, conditions) and the depth scan (bowl fill) import them', users.length === 3 && users.includes('anatomy-viewer-ui.js') && users.includes('gutguide.js') && users.includes('fooddepth.js')
+  && !/from '\.\/(gut|bowl)\.js'/.test(readFileSync(new URL('anatomy-viewer-ui.js', JS), 'utf8'))
+  && !/from '\.\/bowl\.js'/.test(gg) && !/logComfort|observation\(|oneChange|startChange/.test(gg), users);
 check('the flags are frozen', Object.isFrozen(G.GUT_FLAGS) && Object.isFrozen(O.ORGAN_FLAGS) && Object.isFrozen(B.BOWL_FLAGS));
 
 // ---- Gut: logging.
@@ -70,7 +77,8 @@ check('no elimination diet, fibre push, supplement or microbiome score in the wo
 check('no banned words in gut text', !BANNED.test(gtext), gtext.match(BANNED));
 
 // ---- Organs: nothing can be shown; results are the person's own, as reported.
-check('no organ can be shown while off', Object.keys(O.ORGAN_ASSETS).every(k => !O.canShow(k)));
+// 18 Dec 2026: the switch is on, so "off" is checked by passing it off explicitly.
+check('no organ can be shown with the switch off', Object.keys(O.ORGAN_ASSETS).every(k => !O.canShow(k, { organViews: false })));
 // 17 Dec 2026 (organ layer): the liver now has a bundled mesh, so the no-mesh case is the thyroid (not in BodyParts3D
 // 4.0) and the heart (built on another branch). Off is still off for every organ (check above).
 check('even switched on, an organ without a mesh is not shown', !O.canShow('thyroid', { organViews: true }) && !O.canShow('heart', { organViews: true }) && O.canShow('liver', { organViews: true }) && O.canShow('muscle', { organViews: true }));
