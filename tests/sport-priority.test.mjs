@@ -27,13 +27,15 @@ for (const s of reg.sports.filter(x => x.active)) {
     clean(SP.explainSelection({ sport: s.id, roles: [r.id] }), r.key);
   }
 }
-// Martial-arts profiles: stubs only, never active.
+// 18 Dec 2026, deliberate change: QK asked for the four martial-arts profiles (wrestling, BJJ, taekwondo, Muay Thai).
+// Martial-arts profiles: now real, active sports with their own demands (none borrowed from MMA), nothing pending.
+ok(SP.PENDING_SPORTS.length === 0, 'no sport is pending');
 for (const id of ['wrestling', 'bjj', 'taekwondo', 'muayThai']) {
   const s = reg.sports.find(x => x.id === id);
-  ok(s && s.active === false && s.status === 'reviewed-pending', `${id} is a reviewed-pending stub, not active`);
-  const L = SP.assessmentLayers({ sport: id, roles: ['any'] });
-  ok(L.unsupported && L.demands.length === 0, `${id}: foundations only, no borrowed MMA demands`);
-  if (!DEPTH[id]) missing.push(`${id} (sport)`);
+  ok(s && s.active !== false && s.status !== 'reviewed-pending' && DEPTH[id], `${id} is an active sport with its own profile`);
+  const roleId = s?.roles?.[0]?.id ?? s?.roles?.[0];
+  const L = SP.assessmentLayers({ sport: id, roles: [roleId] });
+  ok(!L.unsupported && L.demands.every(t => t.askedBy.every(a => a.key.startsWith(`${id}:`))), `${id}: its own demands, none borrowed from MMA`);
 }
 // Reused role ids are separate roles.
 ok(reg.roles['football:gk'] && reg.roles['hockey:gk'] && reg.roles['football:gk'] !== reg.roles['hockey:gk'], 'gk exists in football and hockey as two keys');
@@ -63,8 +65,10 @@ const fake = { depth: { ...DEPTH, kabaddi: { directions: { linear: 2, cod: 3, la
 const freg = SP.registry(fake);
 ok(freg.roles['kabaddi:raider'] && freg.roles['kabaddi:gk'] && freg.roles['football:gk'], 'injected sport and its roles are registered, keyed by sport');
 const kab = SP.assessmentLayers({ sport: 'kabaddi', roles: ['raider'] }, fake);
-ok(kab.supported && kab.demands.map(t => t.id).join() === 'kabaddiBreath', 'injected sport: its own new test is a demand');
-ok(kab.demands.every(t => !DEPTH.football.tests.some(f => f.id === t.id)), 'injected sport: no football tests leak in');
+// 18 Dec 2026, deliberate change: with four combat sports added, 5-0-5 is no longer used by half the sports, so it is a
+// demand of the sports that list it rather than a foundation. Was: demands === 'kabaddiBreath' only.
+ok(kab.supported && kab.demands.some(t => t.id === 'kabaddiBreath') && kab.demands.every(t => fake.depth.kabaddi.tests.some(x => x.id === t.id)), 'injected sport: its own new test is a demand, and only its own tests are');
+ok(kab.demands.every(t => fake.depth.kabaddi.tests.some(x => x.id === t.id) && (t.id === 's505' || !DEPTH.football.tests.some(f => f.id === t.id))), 'injected sport: no football tests leak in (5-0-5 is its own, 18 Dec 2026)');
 ok(!SP.assessmentLayers({ sport: 'kabaddi', roles: ['raider'] }).supported, 'without the injected source the fake sport is unsupported');
 ok(SP.assessmentLayers({ sport: 'football', roles: ['wide'] }, fake).demands.every(t => t.id !== 'kabaddiBreath'), 'football never picks up the injected sport\'s test');
 

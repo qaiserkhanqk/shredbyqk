@@ -43,7 +43,8 @@ const DAY = 864e5;
   ok('R1: an optional offer instead: Keep / Review an easier option / Skip', card && JSON.stringify(card.offer) === '["keep","easier","skip"]' && /plan stays as written/.test(card.text), card);
   ok('R1: the offer never mentions iron, bleeding or a cause', card && !/iron|bleed|period|cramp/i.test(card.text), card?.text);
   ok('R1: nothing reaches the coach', T.forSync(S, d).changes.length === 0);
-  ok('R1: CYCLE_AUTO_LIGHTER stays false', T.CYCLE_AUTO_LIGHTER === false);
+  // 18 Dec 2026, deliberate change: QK switched every feature on, so these switches now ship on; the off path is checked with an explicit off. Was: stays false.
+  ok('R1: CYCLE_AUTO_LIGHTER ships on', T.CYCLE_AUTO_LIGHTER === true);
   const cramps = x => x.d.explain.signals.some(s => s.key === 'cramps');
   ok('R1: cramps in the explanation while both sources are on', cramps(run()));
   ok('R1: cycle source off → cramps gone from the explanation', !cramps(run({ off: { cycle: true } })));

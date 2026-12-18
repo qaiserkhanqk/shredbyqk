@@ -7,7 +7,8 @@ import { scheme } from '../js/programs.js';
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
 
-check('sports: batch 1 plus marathon and HYROX (2026-12-02)', SPORTS.map(s => s.id).join() === 'cricket,football,hockey,mma,boxing,padel,tennis,squash,marathon,hyrox', SPORTS.map(s => s.id).join());
+// 18 Dec 2026, deliberate change: QK asked for the four martial-arts profiles (wrestling, BJJ, taekwondo, Muay Thai).
+check('sports: batch 1, marathon and HYROX (2026-12-02), four combat sports (2026-12-18)', SPORTS.map(s => s.id).join() === 'cricket,football,hockey,mma,boxing,wrestling,bjj,taekwondo,muayThai,padel,tennis,squash,marathon,hyrox', SPORTS.map(s => s.id).join());
 check('cricket has the three fast-bowling actions', ['fastSide', 'fastFront', 'fastMixed'].every(r => roleOf('cricket', r)));
 check('football has all eight positions (box-to-box and number 10 added 2026-12-06)', SPORTS.find(s => s.id === 'football').roles.length === 8);
 const missing = SPORTS.flatMap(s => [...(s.protect || []), ...s.roles.flatMap(r => [...(r.power || []), ...(r.strength || []), ...(r.trunk || []), ...(r.protect || []), r.condition])].filter(id => id && !LIB[id]).map(id => `${s.id}:${id}`));

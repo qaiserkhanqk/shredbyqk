@@ -137,11 +137,11 @@ export const SCREENS = {
     how: ['Tripod side-on to the popping crease, 8–10 m away, slow-motion (120–240 fps).', 'Film from your front-leg side (the left side for a right-arm bowler), so your front leg is nearest the camera.', 'Film the last 3 strides to the end of the follow-through, at full pace.', 'Wear fitted clothes so knees and hips are visible.'] },
   sprint: { name: 'Top-speed sprint', sports: { football: '*', hockey: '*', cricket: ['batPower', 'batClassic', ...FAST] }, view: 'side', minFps: 120,
     how: ['Tripod side-on at hip height, about 7 m from the lane, 240 fps slow-motion (this is how S-MAS is filmed).', 'Build up over 30 m and sprint flat out through the frame.', 'Shorts, so the knees are visible.'] },
-  landSide: { name: 'Drop-jump landing · side', sports: { football: '*', hockey: '*', squash: '*', padel: '*', tennis: '*', mma: '*', boxing: '*', cricket: [...FAST, 'keeper'] }, view: 'side', minFps: 60,
+  landSide: { name: 'Drop-jump landing · side', sports: { football: '*', hockey: '*', squash: '*', padel: '*', tennis: '*', mma: '*', boxing: '*', wrestling: '*', bjj: '*', taekwondo: '*', muayThai: '*', cricket: [...FAST, 'keeper'] }, view: 'side', minFps: 60,
     how: ['Box about 30 cm high. Phone side-on at hip height, 3 m away.', 'Step off, land on both feet and jump straight up as high as you can.', 'Do 3. Shorts, so the knees are visible.'] },
   lunge: { name: 'Court lunge', sports: { squash: '*', padel: '*', tennis: '*' }, view: 'side', minFps: 60,
     how: ['Phone side-on, 3–4 m away, at hip height.', 'Lunge to a front corner and push back, 10 times, at match pace.', 'The lunge leg nearest the camera.'] },
-  punch: { name: 'Straight punch · lead leg', sports: { mma: ['striker', 'allround'], boxing: '*' }, view: 'side', minFps: 120,
+  punch: { name: 'Straight punch · lead leg', sports: { mma: ['striker', 'allround'], boxing: '*', muayThai: '*' }, view: 'side', minFps: 120,
     how: ['Phone side-on at hip height, 3 m away, slow-motion.', 'Throw 5 full-power crosses at a bag or pads.', 'Whole body in view, lead leg nearest the camera.'] },
   // Added 15 Dec 2026: windows into the body, not technique coaching. Each reads the standing leg and the trunk.
   kick: { name: 'Kick · standing leg', sports: { football: '*' }, view: 'front', minFps: 120,

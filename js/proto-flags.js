@@ -42,8 +42,11 @@ export function atlasOn(loc = globalThis.location, storage = globalThis.localSto
   try {
     const q = new URLSearchParams(loc?.search || '').get('atlas');
     if (q === '1') { try { tab?.setItem('qk_atlas', '1'); } catch {} return true; }
-    if (q === '0') { try { tab?.removeItem('qk_atlas'); } catch {} }
-    else if (tab?.getItem('qk_atlas') === '1') return true;
+    // ?atlas=0 switches it off for this tab even though it now ships on (18 Dec 2026), and the tab remembers that.
+    if (q === '0') { try { tab?.setItem('qk_atlas', '0'); } catch {} return false; }
+    const latch = tab?.getItem('qk_atlas');
+    if (latch === '1') return true;
+    if (latch === '0') return false;
   } catch {}
   return readProtoFlags(storage).atlasV2 === true;
 }

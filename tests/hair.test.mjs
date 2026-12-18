@@ -63,7 +63,8 @@ check('no treat/cure/prevent/diagnose/accurate words, no condition names', !/\b(
 const cards = [{ id: 'a', title: 'A', text: 't', level: 'limited', source: 's', ingredients: ['x'] }, { id: 'b', title: 'B', text: 't', level: 'strong', source: 's' }, { id: 'bad', title: 'no source', text: 't', level: 'strong' }];
 check('rank: by evidence level; invalid cards dropped with valid()', E.rank(cards.filter(E.valid)).map(c => c.id).join() === 'b,a');
 const prods = [{ id: 'p1', brand: 'X', name: 'Y', ingredients: ['x'], sponsored: true }, { id: 'p2', brand: 'Z', name: 'W', ingredients: ['q'], sponsored: true }, { id: 'p3', brand: 'M', name: 'Med', ingredients: ['x', 'minoxidil'], sponsored: true }];
-check('sponsored slot is switched off by default and hidden with a doctor card', !E.SPONSORED_ON && E.sponsoredFor(cards, prods).length === 0 && E.sponsoredFor(cards, prods, { on: true, doctorCard: true }).length === 0);
+// 18 Dec 2026, deliberate change: QK switched every feature on, so these switches now ship on; the off path is checked with an explicit off. Was: stays false.
+check('sponsored slot ships on (QK), shows nothing with an empty catalogue, and is hidden with a doctor card', E.SPONSORED_ON && E.sponsoredFor(cards, []).length === 0 && E.sponsoredFor(cards, prods, { on: true, doctorCard: true }).length === 0);
 check('sponsored slot never attaches to supplement or biotin cards', E.sponsoredFor([{ id: 'biotin', title: 'B', text: 't', level: 'ifLow', source: 's', ingredients: ['x'] }], prods, { on: true }).length === 0);
 const sp = E.sponsoredFor(cards, prods, { on: true });
 check('sponsored slot: only matching ingredients, labelled Sponsored, ranking unchanged', sp.length === 1 && sp[0].label === 'Sponsored' && E.rank(cards.filter(E.valid)).map(c => c.id).join() === 'b,a');

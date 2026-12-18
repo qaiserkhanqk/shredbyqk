@@ -84,5 +84,6 @@ test('phone completions alone do not establish a probability of completing a pla
  const a=profile();a.sessions=Array.from({length:20},(_,i)=>({at:evening-i*D}));
  const m=Phone.update(a,null,evening);
  assert.equal(PM.predict(m,day,'pm').p,undefined);assert.equal(PM.timingOffer(m,day),null);
- assert.equal(PM.LEARN_FLAGS.suggest,false);
+ // 18 Dec 2026, deliberate change: the suggest switch now ships on (QK); phone completions still give no probability or offer.
+ assert.equal(PM.LEARN_FLAGS.suggest,true);
 });
