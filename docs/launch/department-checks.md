@@ -29,14 +29,14 @@ In the tables below, a number is the count of "ok" lines the test printed. "pass
 | # | Department | Result |
 |---|---|---|
 | 1 | Strength, running, hybrid | Verified working. One known limit: a personal best ignores technique (T1). |
-| 2 | Nutrition, digestion, portions | Verified working. Food notes have no crisis check (see Mind, M1). |
+| 2 | Nutrition, digestion, portions | Verified working. Food notes now get the crisis check (M1, fixed 18 Dec 2026). |
 | 3 | Supplements and the 29 nutrients | Defect found and fixed (register under-reporting). Needs clinical sign-off: all 29 rows are NOT REVIEWED. |
 | 4 | Sleep and recovery | Verified working. Needs device validation for real watch nights. |
-| 5 | Mental wellbeing and Mind | Defect found, not fixed: the weekly check-in note and food notes skip the crisis check (M1). |
-| 6 | Brain | Verified working. One wording risk: a study is summarised as "grew their hippocampus" (B1). |
+| 5 | Mental wellbeing and Mind | Defect M1 (the weekly check-in note and food notes skipped the crisis check) fixed 18 Dec 2026. |
+| 6 | Brain | Verified working. Wording risk B1 ("grew their hippocampus") reworded 18 Dec 2026. |
 | 7 | Menstrual health | Verified working. Needs clinical validation. |
 | 8 | Longevity, blood work, metabolic | Defect found, not fixed: related results add 21 separate changes at once, with no preview and no clinical approval (L1). |
-| 9 | Family and genetics | Verified working (nothing leaks). Defect found, not fixed: the share-with-coach switch does nothing (F1). |
+| 9 | Family and genetics | Verified working (nothing leaks). Defect F1 (the share-with-coach switch did nothing) fixed 18 Dec 2026: preview, approve, deliver or "not available yet". |
 | 10 | Skin, hair, organs, heartbeat | Verified working. Provisional noise coefficient kept. Needs device validation. |
 | 11 | Device and backend | Logic verified. Needs device validation. Migrations read but not run. |
 | 12 | Faith, coaching, support | Verified working. |
@@ -310,6 +310,8 @@ Weekly points are capped (dept-training), so there is no reward for extra work.
 
 **Result: defect found, not fixed (M1).** The weekly check-in note (`js/weeknote.js`, and `js/food.js` around line 2220, which is sent to the coach) and food notes take free text with no crisis check. Chat, the journal and the mood note all have one. Someone who writes a crisis sentence in the weekly note gets no help card. The note reaches the coach, but only when the coach reads it. It was not fixed here, because the fix is a UI change near Home and food screens owned by others.
 
+**Update 18 Dec 2026 (branch `claude/s1-urgent`): fixed.** Every note box now runs the mood note's reviewed check through `js/urgent-note.js` (no new trigger words): the weekly check-in note, the food box and photo note, the workout note for QK and worry time, as well as the mood note, journal and chat already did. The help card shows first, works offline, survives a failed save, and contacts nobody. Celebrations, Muhammad's win notes and share offers wait that day. Escalation table and pending expert-review items: `tests/urgent-notes.test.mjs`. Open for the psychologist: someone else's words ("my friend said she wanted to die") also bring up help, in all three languages.
+
 **Launch gate:** run `safetyCheck` on the weekly note and food notes before saving, and show the same help card as the mood note.
 
 ## 6. Brain
@@ -339,6 +341,8 @@ These cover:
 **Result:** verified working.
 
 **Finding B1 (wording, for review):** the `exercise` lesson in `js/brain.js` (line 414) summarises a year-long trial in which older adults "grew their hippocampus … by about 2%". It is a cited study result, not a promise to the user. Still, it is the only place the app talks about brain-structure change. The assistant's own rule (`muhammad-knowledge.js` line 484) bans "rewire your brain" claims.
+
+**Update 18 Dec 2026 (branch `claude/s1-urgent`): reworded.** The lesson now reports Erickson et al., PNAS 2011 as a group average seen on research scans, and says the app does not measure your brain. Two other lesson lines that spoke about the reader's brain changing were reworded to research framing. `tests/brain-claims.test.mjs` checks all app copy.
 
 **Launch gate:**
 
@@ -480,6 +484,8 @@ The actual training and food effects do not stack, but what the person reads doe
 **Result:** verified working (nothing leaks).
 
 **Finding F1, defect found, not fixed:** the screen offers "Share the condition names with my coach", and `forCoach()` exists, but no file calls it. Turning the switch on sends nothing. This is safe, but the screen promises something that does not happen. It is pinned as a KNOWN GAP.
+
+**Update 18 Dec 2026 (branch `claude/s1-urgent`): fixed.** The switch is now a preview (the exact condition names, the destination, what is never sent), then approve or decline. Only the approved snapshot goes through the existing coach sync to `profiles.family_share` (new migration `20261218_family_share.sql`, with a rollback). Withdrawing, or deleting the history, clears the coach's copy. With no coach linked, or a server without the column, the screen says "not available yet". Tests: `tests/family-share.test.mjs`.
 
 **Launch gate:**
 
