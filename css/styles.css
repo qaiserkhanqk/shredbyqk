@@ -2868,3 +2868,9 @@ html.fc-live .fc-tip, html.fc-live .fc-bar { position: relative; z-index: 1; }
 .hrn-slot { width: 52px; height: 60px; border-radius: var(--r-sm); border: 1px solid var(--line); display: grid; place-items: center; font: 700 1.8rem var(--f-display, inherit); }
 .hrn-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .hrn-pad button { min-height: 56px; font-size: 1.4rem; }
+
+/* ---------- 18 Dec 2026 UX audit (daily journeys): shared controls, header at large text, Me index ---------- */
+/* Talk to QK was 40 px tall on every screen: 44 px like the other header controls (hit area, text unchanged). */
+.talk-btn { min-height: 44px; }
+/* Me: settings rows (Membership, Data sources, Profile, Backup, Delete…) were 24 px tall to tap. */
+#progress summary { min-height: 44px; }
