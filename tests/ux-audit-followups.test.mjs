@@ -11,4 +11,8 @@ check('toast is a polite live status region', /id="toast"[^>]*role="status"/.tes
 check('vitals failure message avoids "accurate"', !/too low for an accurate result/.test(app));
 // ux-food: the shared sheet Back button measured 348×43.
 check('sheet Back button reaches 44 px', /\.sheet-back \{[^}]*min-height: 44px/.test(css));
+// ux-coverage UXA-B6206A / 631A0F: emergency call links ran past the screen edge at 200% text (white-space: nowrap).
+check('emergency call rows may wrap their label at large text', /\.help-calls \.help-call \{[^}]*white-space: normal/.test(css) && /\.help-calls \.help-call \.num \{[^}]*white-space: nowrap/.test(css));
+// ux-coverage: keyboard focus landed under the fixed tab bar on 255 controls (no scroll-padding-bottom).
+check('scrolling a focused control into view clears the tab bar', /html \{ scroll-padding-bottom: calc\(/.test(css));
 console.log(fails ? `${fails} FAILED` : 'ux-audit-followups: all pass'); process.exit(fails ? 1 : 0);

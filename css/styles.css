@@ -2858,3 +2858,11 @@ html.fc-live .fc-tip, html.fc-live .fc-bar { position: relative; z-index: 1; }
 #progress details.card { scroll-margin-top: 12px; }
 /* Workout list: a set brought into view (on open, after a tick) clears the fixed tab bar and the sticky header. */
 #wlList .wl-row { scroll-margin-bottom: calc(100px + env(safe-area-inset-bottom)); scroll-margin-top: 72px; }
+
+/* ---------- 19 Dec 2026 UX audit (integrator, from the coverage ledger) ---------- */
+/* UXA-B6206A / 631A0F: at 200 % text the emergency call rows ran past the screen edge. The label may wrap; the number stays whole. */
+.help-calls .help-call { white-space: normal; min-width: 0; }
+.help-calls .help-call .num { white-space: nowrap; flex: none; }
+/* Keyboard focus scrolled controls under the fixed tab bar on 255 controls (WCAG 2.4.11). The tab bar and its gap are about
+   88 px tall (the chat button sits just above it at the same offset). */
+html { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
