@@ -60,5 +60,13 @@ check('rep ranges feed the progression engine', scheme(4, '5-6') && off.plan[0].
   check('endurance roles keep their own plan (no weightlifting)', !ids(buildProgram('marathon', 'first', 'off', LIB)).includes('yHangPowerClean'));
 }
 
+// 18 Dec 2026: every programme id the app builds must parse back to its sport, role and phase, or the app cannot open
+// it (muayThai's capital T broke parseId once; the unit tests built programmes directly and never noticed).
+{
+  const bad = [];
+  for (const s of SPORTS) for (const r of s.roles) for (const ph of PHASES) { const id = `ath-${s.id}-${r.id}-${ph.id}`, g = parseId(id); if (!g || g.sport !== s.id || g.role !== r.id || g.phase !== ph.id) bad.push(id); }
+  check('every sport × role × phase id parses back to itself', bad.length === 0, bad.slice(0, 5));
+}
+
 if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
 console.log('athletes: all pass');

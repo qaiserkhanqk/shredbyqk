@@ -557,7 +557,8 @@ const focusNote = f => !f ? '' : ` From your Athlete Combine: ${[f.limiter && `y
 
 /** Parse an athlete programme id back into its parts (for saved state). */
 export function parseId(id) {
-  const m = /^ath-([a-z]+)-([A-Za-z]+)-(off|pre|in|peak|rtp)$/.exec(id || ''); return m ? { sport: m[1], role: m[2], phase: m[3] } : null;
+  // 18 Dec 2026: sport ids may have capitals (muayThai), like role ids; [a-z]+ left Muay Thai programmes unopenable.
+  const m = /^ath-([a-z][A-Za-z]*)-([A-Za-z]+)-(off|pre|in|peak|rtp)$/.exec(id || ''); return m ? { sport: m[1], role: m[2], phase: m[3] } : null;
 }
 
 /* ---------- One sport week on a calendar (QK brief 13 Dec 2026, section 3) ----------
