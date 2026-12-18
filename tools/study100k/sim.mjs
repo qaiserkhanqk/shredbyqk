@@ -256,7 +256,7 @@ function pickActivity(row, day, u, extra = false) {
   return { kind: 'strength', complete: !partial, sets: partial ? 1 : 3, reps: partial ? 1 : 8 };
 }
 /** Write what a phone would record. */
-function writeActivity(S, did, at, row, u, day, A) {
+export function writeActivity(S, did, at, row, u, day, A) {
   const t = at - 2 * 3600e3;
   if ((did.kind === 'strength' || did.kind === 'rehab') && A?.WE?.recordOutcome) {
     // The Finish button writes an outcome in builds that have it (js/app.js Finish handler -> workout-evidence.recordOutcome).

@@ -1,22 +1,23 @@
-// study100k worker: loads one build and the manifest once, then simulates shards on request.
+// study100k worker: loads one build once; the parent sends each shard's rows (bounded memory: a worker never holds the
+// whole manifest). Evaluator v1 = sim.mjs (kept unchanged for the historical comparison); v2 = sim2.mjs + community pass.
 import { parentPort, workerData } from 'node:worker_threads';
-import fs from 'node:fs';
-import zlib from 'node:zlib';
 import { loadApp } from './app.mjs';
-import { simulate } from './sim.mjs';
 
 const A = await loadApp(workerData.root);
-const rows = zlib.gunzipSync(fs.readFileSync(workerData.man)).toString('utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
+const v1 = workerData.evaluator === 'v1';
+const { simulate } = await import(v1 ? './sim.mjs' : './sim2.mjs');
+const { communityPass } = v1 ? {} : await import('./community.mjs');
 // Silence app console noise (warnings would flood the terminal at 100k people).
 console.warn = () => {}; console.log = () => {};
 parentPort.on('message', m => {
   if (m.type === 'stop') { parentPort.postMessage({ type: 'bye' }); return; }
-  const lines = []; let crashes = 0;
-  for (const i of m.idx) {
-    let o; try { o = simulate(rows[i], A, { set: m.set, days: m.days, feature: m.feature }); }
-    catch (e) { o = { id: rows[i].id, harnessError: String(e && e.message || e).slice(0, 200) }; }
-    crashes += o.crash || 0; lines.push(JSON.stringify(o));
+  const t0 = Date.now(), recs = []; let crashes = 0, harnessErrors = 0;
+  for (const row of m.rows) {
+    let o; try { o = simulate(row, A, { set: m.set, days: m.days, feature: m.feature, bseed: m.bseed }); }
+    catch (e) { harnessErrors++; o = { id: row.id, family: row.family, panel: row.panel, harnessError: String(e && e.message || e).slice(0, 200) }; }
+    crashes += o.crash || 0; recs.push(o);
   }
-  parentPort.postMessage({ type: 'shard', shard: m.shard, people: m.idx.length, crashes, body: lines.join('\n') + '\n' });
+  if (!v1) { try { communityPass(recs, m.rows, A, { days: m.days }); } catch (e) { harnessErrors++; recs[0].communityError = String(e?.message || e).slice(0, 200); } }
+  parentPort.postMessage({ type: 'shard', shard: m.shard, people: m.rows.length, crashes, harnessErrors, ms: Date.now() - t0, rss: process.memoryUsage().rss, body: recs.map(o => JSON.stringify(o)).join('\n') + '\n' });
 });
 parentPort.postMessage({ type: 'ready' });

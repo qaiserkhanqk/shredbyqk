@@ -5,7 +5,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 
-export const MODULES = { SD: 'signup-draft', W: 'wins', EV: 'evidence', SUPP: 'supplements', CR: 'comprules', BST: 'boardstate', US: 'usage', CO: 'cohort', HH: 'healthhub', MB: 'membership', BR: 'barrier', AD: 'adapt', AG: 'aigate', RG: 'rehab-guard', OPP: 'opportunity', WE: 'workout-evidence' };
+export const MODULES = { SD: 'signup-draft', W: 'wins', EV: 'evidence', SUPP: 'supplements', CR: 'comprules', BST: 'boardstate', US: 'usage', CO: 'cohort', HH: 'healthhub', MB: 'membership', BR: 'barrier', AD: 'adapt', AG: 'aigate', RG: 'rehab-guard', OPP: 'opportunity', WE: 'workout-evidence', WL: 'worklog', LB: 'leaderboard', AW: 'awards' };
 
 export async function loadApp(root) {
   const A = {};
