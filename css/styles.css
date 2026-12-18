@@ -2811,3 +2811,31 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 .ws-dates { margin: 0; padding-left: 18px; }
 /* 17 Dec 2026: Longevity is a tab again, so its text links meet the 44 px tap size like the other tabs (ease-ui). */
 #longevity .linkbtn { min-height: 44px; display: inline-flex; align-items: center; }
+
+/* ---------- Longevity clinic layout: Check → Result → Plan (js/longevity-plan.js, 18 Dec 2026) ---------- */
+.lp-check-card { background: radial-gradient(120% 140% at 100% 0%, rgba(var(--accent-mint-rgb), .14), transparent 55%), var(--surface); border-color: rgba(var(--accent-mint-rgb), .35); }
+.lp-check { display: flex; flex-direction: column; gap: 8px; }
+.lp-check .eyebrow { color: var(--accent-mint); letter-spacing: .14em; }
+.lp-check-title { font-family: var(--f-display); font-size: 1.35rem; line-height: 1.15; }
+.lp-result .lp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.lp-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--line); }
+.lp-val { font-family: var(--f-data); font-size: 1.25rem; color: var(--text); }
+.lp-val small { font-size: .7rem; color: var(--muted); }
+.lp-plan { gap: 10px; }
+.lp-part { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.lp-head { display: flex; align-items: center; gap: 8px; }
+.lp-head .muted { margin-left: auto; }
+.lp-icon { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: .8rem; background: rgba(var(--accent-mint-rgb), .14); color: var(--accent-mint); }
+.lp-doctor { padding: 10px 12px; border-radius: var(--r-sm); border: 1px solid rgba(var(--warn-rgb), .45); background: rgba(var(--warn-rgb), .08); display: flex; flex-direction: column; gap: 4px; }
+.bc-q { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); }
+.bc-big { font-family: var(--f-data); font-size: 3rem; text-align: center; min-height: 4.2rem; line-height: 4.2rem; color: var(--accent-mint); }
+.bc-key { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; text-align: center; }
+.bc-key span { display: flex; flex-direction: column; padding: 4px 0; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.bc-key small { color: var(--muted); }
+.bc-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bc-pad button { font-size: 1.3rem; padding: 14px 0; }
+#bcSupport { border-color: rgba(var(--warn-rgb), .6); background: rgba(var(--warn-rgb), .1); }
+.sp-now { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid rgba(var(--accent-mint-rgb), .3); }
+.sp-line { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.sp-line:last-of-type { border-bottom: 0; }
+#spNow .lp-plan { border: 0; padding: 0; background: none; }

@@ -93,3 +93,41 @@ ends with "show both photos to a dermatologist or your doctor" if it worries the
   much the two estimates move when nothing has changed (this sets `sameShare` and `sameWidth` properly).
 - A dermatologist reviews the wording and the doctor lines.
 - Compliance review (UAE health-claims rules): the screen must read as tracking, not a test.
+
+## Scalp skin from the photo (added 18 December 2026)
+
+QK asked for the photo itself to show the scalp ("they take a picture … they check what their scalp is"). Three
+readings, crown and parting views only, dark hair only (light hairs look like flakes), for the person's own tracking:
+flake-like specks per 1000 scalp pixels, shine (% of scalp pixels in large colourless highlights) and a redness
+reading (mean CIELAB a*, compared only when the light colour matched). **No published phone method exists for any of
+the three**; every cut-off in `SKIN_CUT` is our judgement [J], set on synthetic pictures, to re-check on real photos
+with the greycard protocol before clients see it. The readings never name a condition. A photo reading alone only
+adds a non-medicine step (wash after sweating; anti-dandruff shampoo with zinc pyrithione or selenium sulfide "if they
+are flakes"), never a medicine (compliance review 9 Dec 2026). Plan sources: `PLAN_SRC` in `js/scalp.js`; scalp
+massage evidence is weak (Koyama 2016, 9 men; English 2019, a self-report survey) and is marked "limited".
+
+### Result straight after the photo (18 December 2026, QK's real-phone test)
+QK took a scanner photo on his iPhone and got no result: nothing was saved (his phone's data showed no scan), because
+the readings waited for the tone question higher up the page and the plan only showed after "Save photo". Now the
+photo card shows "What your photo shows" in plain words (bands in `BANDS`, our judgement [J]), a one-line summary,
+"Start with" (three steps) and the full plan at once; the tone defaults to "hair darker than scalp" with the
+question in the card; saving only keeps the photo for next month. Real-photo guard: a bright patch bordered mostly by
+hair (`onHairMax`) is light on a hair strand and is not counted as a flake or shine. Still to do: tune `SKIN_CUT` and
+`BANDS` on real scalp photos (none are saved on the phone yet).
+
+### First real photo: framing check (18 December 2026)
+QK's first saved crown photo was taken at arm's length: the measuring box held his hair plus white bedding and a
+T-shirt, and the app reported "29% scalp showing" — all of it cloth. New check (`framing`, `FRAME_CUT`): light areas
+joined to the picture's edge are background unless their CIELAB colour is skin (hue 25–68°, chroma ≥ 10 [J]; on his
+photo skin read 46–50°, warm-lit sheets 75–81°). More than 5% background in the box [J] stops the photo with "hold
+the phone closer", for the crown and parting views; the live camera waits for it too. Flakes and shine read 0 on that
+photo, which matched what the photo showed (no visible flakes), but the crown itself filled only part of the box, so
+no reading from it should be trusted. Next: a close-up crown photo to tune `SKIN_CUT` and `BANDS`.
+
+### Second real photo: distance limit for flakes (18 December 2026)
+QK's second photo (saved as a parting view, no parting made) passed the framing check (2.9% background in the box)
+and read 3% scalp showing, no parting line (correct). But it was again at arm's length: 48.5% of the whole picture was
+room and bedding. At that distance one analysed pixel (240×320) covers more than 1 mm of scalp, and a flake is about
+1 mm, so "no flakes" was meaningless. New rule (`FRAME_CUT.nearBgMax` 10% [J]): flakes and shine are read only from a
+close-up; otherwise the app says "Need a close-up photo" and suggests a helper or the back camera with the timer.
+Scalp-showing share is still given for tracking. Tuning `SKIN_CUT` and `BANDS` still needs a close-up photo.

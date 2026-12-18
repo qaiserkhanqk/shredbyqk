@@ -385,6 +385,7 @@
       <div class="stack" id="mindHelp"></div>
       <!-- Daily mood check-in, chart, patterns (14+ days) and the low-mood care card: js/moodui.js, logic in js/mood.js. -->
       <div class="stack" id="moodMind"></div>
+      <button type="button" class="ghost full" data-go="braincheck" id="moodCheckGo">Weekly mood check: 4 questions, with your plan</button>
       <!-- Recent changes: mood and sleep this week against last week (js/healthhub.js renderRecent; moved here from the
            Health screen 17 Dec 2026 when the five tabs came back). Hidden until there are 3+ days in each week. -->
       <div class="stack" id="mindRecent" hidden></div>
@@ -392,6 +393,9 @@
       <div class="stack" id="mindToolsHost"></div>
     </div>
     <div class="stack" id="mindBrain" hidden>
+      <div class="card stack lp-check-card"><div class="lp-check"><span class="eyebrow">Brain and mood check</span><b class="lp-check-title">How quick and how well is your mind?</b>
+        <p class="small" style="margin:0">Two short brain-speed tasks and a 1-minute mood check, with your plan.</p>
+        <button type="button" class="cta full" data-go="braincheck" id="brainCheckGo">Open the brain check</button></div></div>
       <div class="stack" id="brainMain"></div>
     </div>
   </section>
@@ -518,7 +522,7 @@
   <section class="screen" id="skin">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Skin</span><h1 class="display h1">Your skin, week by week</h1></div></div>
-    <div class="card stack" id="skPhotoCheck"></div>
+    <div class="card stack lp-check-card" id="skPhotoCheck"></div>
     <div class="card stack t3-card" id="skTissue" hidden></div>
     <div class="card stack" id="skRoutine"></div>
     <div class="card stack" id="skSun"></div>
@@ -557,9 +561,34 @@
     <div class="card stack" id="scIngr"></div>
     <div class="card stack" id="scHistory"></div>
   </section>
+  <section class="screen" id="braincheck">
+    <button type="button" class="back" data-back="brain">‹ Mind</button>
+    <div class="page-head"><div><span class="eyebrow">Brain and mood</span><h1 class="display h1">Your mind, checked</h1></div></div>
+    <div class="card stack" id="bcSupport" role="alert" hidden></div>
+    <div class="card stack lp-check-card" id="bcCheck"></div>
+    <div class="card stack" id="bcForm" hidden></div>
+    <div class="card stack" id="bcTask" hidden></div>
+    <div class="stack" id="bcResultPlan"></div>
+  </section>
+  <section class="screen" id="senses">
+    <button type="button" class="back" data-back="longevity">‹ Longevity</button>
+    <div class="page-head"><div><span class="eyebrow">Mouth, eyes and ears</span><h1 class="display h1">The checks clinics add</h1></div></div>
+    <div class="card stack lp-check-card" id="seCheck"></div>
+    <div class="stack" id="seResultPlan"></div>
+  </section>
+  <section class="screen" id="gut">
+    <button type="button" class="back" data-back="longevity">‹ Longevity</button>
+    <div class="page-head"><div><span class="eyebrow">Gut</span><h1 class="display h1">How your digestion feels</h1></div></div>
+    <div class="card stack" id="gutOff" hidden></div>
+    <div class="stack" id="gutMain" hidden>
+      <div class="card stack lp-check-card" id="gutCheck"></div>
+      <div class="stack" id="gutResultPlan"></div>
+    </div>
+  </section>
   <section class="screen" id="hair">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Hair</span><h1 class="display h1">Your hair, week by week</h1></div></div>
+    <div class="card stack lp-check-card" id="hrCheck" hidden></div>
     <div class="card stack hr-flags" id="hrFlags" role="alert" hidden></div>
     <div class="card stack" id="hrMinor" hidden></div>
     <div class="card stack t3-card" id="hrTissue" hidden></div>
@@ -582,6 +611,7 @@
       <div class="card stack" id="spViews"></div>
       <div class="card stack" id="spCapture"></div>
       <div class="card stack" id="spReview" hidden></div>
+      <div class="stack" id="spResultPlan"></div>
       <div class="card stack" id="spCompare"></div>
       <div class="card stack" id="spHistory"></div>
     </div>
@@ -680,6 +710,7 @@
       <div id="vPvtLast"></div>
       <button class="cta" type="button" id="vPvt">Start alertness test</button>
     </div>
+    <div class="stack" id="vResultPlan"></div>
     <details class="card" id="valCard"><summary><b>Check it against a chest strap</b></summary>
       <div class="stack small" style="margin-top:10px">
         <p style="margin:0">To find out how accurate your phone is, and correct it: wear a chest strap (for example a Polar H10 with its free app) and take a Shred reading at the same moment. After each reading, type in the strap's number.</p>

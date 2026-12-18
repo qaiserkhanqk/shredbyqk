@@ -1,8 +1,11 @@
 // Offline support: the app shell and the default model are cached at install, so the app opens with no
 // signal at the gym. App code (HTML, JS, CSS) is network-first: online, every deploy reaches the phone on
 // its next open; offline, the cached copy is used. Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v290';
+const CACHE = 'shred-qk-v294';
 const SHELL = [
+  'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
+  'js/goalrecord.js',
+  'js/urgent-note.js',
   './',
   'index.html',
   'coach.html',
@@ -173,7 +176,6 @@ const SHELL = [
   'js/heart3d.js', 'js/heart3d-worker.js',
   'js/skin3d.js', 'js/skin3d-worker.js',
   'js/proto-flags.js',
-  'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/hud.js',
   'js/fightcamp.js',
   'js/fueltiming.js',
@@ -186,7 +188,6 @@ const SHELL = [
   'js/lghome.js',
   'js/mindview.js',
   'js/barrier.js',
-  'js/goalrecord.js',
   'js/barrier-ui.js',
   'js/opportunity.js', // canonical opportunities: confirmed misses only (17 Dec 2026)
   'js/changed-ui.js', // "Something changed?" on the Today card (17 Dec 2026)
@@ -438,7 +439,6 @@ const SHELL = [
   'js/restactivity.js',
   'js/mood.js',
   'js/moodui.js',
-  'js/urgent-note.js',
   'privacy.html',
   'js/healthsync.js',
   'js/videostep.js',
@@ -457,6 +457,13 @@ const SHELL = [
   'js/hair-ui.js',
   'js/scalp.js',
   'js/scalp-ui.js',
+  'js/longevity-plan.js',
+  'js/heartplan.js',
+  'js/gut-ui.js',
+  'js/braincheck.js',
+  'js/braincheck-ui.js',
+  'js/senses.js',
+  'js/senses-ui.js',
   'js/bloodchart.js',
   'js/voicefood.js',
   'js/foodvoicematch.js',

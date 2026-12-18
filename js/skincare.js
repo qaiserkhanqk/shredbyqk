@@ -340,3 +340,41 @@ export function habitsFor(scores = {}, counts = {}) {
   return HABITS.map(h => ({ id: h.id, text: h.text, source: h.source, for: h.signs.filter(s => high.has(s)) }))
     .filter(h => h.for.length).sort((a, b) => b.for.length - a.for.length).slice(0, 5);
 }
+
+/* ---------- 5. The full skin plan: food, habits, moves (Longevity clinic layout, js/longevity-plan.js; QK 18 Dec 2026) ---------- */
+// Care (routine + ingredients) stays in recommend(). This adds the other three parts. Each habit above becomes a card in
+// the part it belongs to; the signs a check showed decide which appear. No medicines (compliance review 9 Dec 2026).
+const HABIT_PART = { sunDaily: ['habits', 'strong'], noPick: ['habits', 'guidance'], lowGL: ['food', 'moderate'], dairyWatch: ['food', 'limited'],
+  sleep: ['habits', 'limited'], gentle: ['habits', 'guidance'], colourFood: ['food', 'limited'] };
+const HABIT_TITLE = { sunDaily: 'Sun protection every day', noPick: 'Hands off spots', lowGL: 'Fewer fast carbs and sugary drinks', dairyWatch: 'Watch milk, if spots follow it',
+  sleep: 'Sleep 7 to 9 hours', gentle: 'Gentle washing', colourFood: 'Colourful fruit and vegetables' };
+const MOVES = [
+  { id: 'sweatRinse', title: 'Train, then rinse', level: 'guidance', signs: ['breakouts', 'shine'], body: 'Exercise most days, then rinse your face and change out of sweaty clothes soon after. Sweat and oil left on the skin can bring on spots.',
+    sources: [{ text: 'AAD: "Acne: tips for managing" and caring for breakout-prone skin after sweating.' }] },
+  { id: 'faceExercise', title: 'Face exercises, 30 minutes a day', level: 'limited', signs: ['tone', 'texture'], body: 'Lift-and-hold exercises for the cheeks and around the mouth, about 30 minutes a day. In one small study, women\'s cheeks looked fuller after 20 weeks.',
+    sources: [{ text: 'Alam M et al. JAMA Dermatol 2018;154:365–7 (16 women, 20 weeks; small, uncontrolled).' }] },
+  { id: 'calmSkin', title: 'Slow breathing on stressful days', level: 'limited', signs: ['breakouts', 'redness'], body: 'Breathe in for 4 seconds and out for 6, for 5 minutes. The Calm page has a timer. Spots were worse at exam time in a student study.',
+    sources: [{ text: 'Chiu A et al. Arch Dermatol 2003;139:897–900 (students, stress and breakouts, observational); Zaccaro A et al. Front Hum Neurosci 2018;12:353 (slow breathing review).' }] },
+];
+/**
+ * Food, habits and moves for this person. scores: faceScores(); counts: faceCounts(); ctx: { minor }.
+ * Returns { food, habits, moves } of evidence cards. With no check yet: sun, sleep and gentle washing only.
+ */
+export function skinPlan(scores = {}, counts = {}, { minor = false } = {}) {
+  const hit = habitsFor(scores, counts), ids = new Set(hit.map(h => h.id)), high = new Set(hit.flatMap(h => h.for));
+  ['sunDaily', 'sleep', 'gentle', 'colourFood'].forEach(i => ids.add(i));
+  const out = { food: [], habits: [], moves: [] };
+  for (const h of HABITS) {
+    if (!ids.has(h.id)) continue;
+    const [part, level] = HABIT_PART[h.id] || ['habits', 'guidance'], why = hit.find(x => x.id === h.id)?.for || [];
+    out[part].push({ id: `sk-${h.id}`, title: HABIT_TITLE[h.id] || h.id, body: h.text, level, sources: [{ text: h.source }],
+      why: why.length ? [`your last check showed more ${why.map(s => SIGN_WORDS[s] || s).join(' and ')}`] : ['a basic step for every skin'] });
+  }
+  for (const m of MOVES) {
+    if (minor && m.id === 'faceExercise') continue;
+    const for_ = m.signs.filter(s => high.has(s)); if (!for_.length && m.id !== 'sweatRinse') continue;
+    out.moves.push({ ...m, why: for_.length ? [`your last check showed more ${for_.map(s => SIGN_WORDS[s] || s).join(' and ')}`] : ['a habit that suits every skin'] });
+  }
+  return out;
+}
+const SIGN_WORDS = { spots: 'dark spots', tone: 'uneven tone', redness: 'redness', texture: 'visible texture', breakouts: 'small red spots', shine: 'shine', underEye: 'under-eye shadow', pores: 'small dark dots' };

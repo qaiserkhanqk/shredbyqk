@@ -6,7 +6,9 @@
 // Evidence and every cut-off, with its mark ([R] research, [C] convention, [J] our judgement):
 // docs/research/scalp-scanner-evidence-2026-12-17.md. Pure (no DOM); tested by tests/scalp.test.mjs.
 import { photoLight, exposureIssue, lightDiffers } from './skin.js';
-import { DOCTOR_LINES } from './hair.js';
+import * as H from './hair.js';
+import { lab } from './skincheck.js';
+const { DOCTOR_LINES } = H;
 
 const DAY = 864e5;
 
@@ -150,8 +152,9 @@ const castDiffers = (now, first) => now != null && first != null && Math.abs(now
  * Returns { ok, issues: [{ id, text }], light, sharp, cast }. 'blur', 'dark', 'bright' stop the save; 'different' and
  * 'colour' only warn (the photo is kept, but marked as not comparable with the first one).
  */
-export function quality(data, w, h, first = null) {
+export function quality(data, w, h, first = null, { view = null, tone = null } = {}) {
   const light = photoLight(data), grey = toGrey(data, w, h), sharp = sharpness(grey, w, h), cast = lightCast(data), issues = [];
+  if (view && viewById(view)?.measure.length && !framing(data, w, h, tone || 'darker').ok) issues.push({ id: 'framing', stop: true, text: FRAMING_TEXT });
   if (sharp < CUT.sharpMin) issues.push({ id: 'blur', stop: true, text: 'Blurred. Hold the phone still (rest your elbows) and let it focus, or use the timer.' });
   const ex = exposureIssue(light) || (light.clipped > CUT.clipMax ? 'bright' : null);
   if (ex === 'dark') issues.push({ id: 'dark', stop: true, text: 'Too dark. Turn on the room light or face a window, and keep the flash off.' });
@@ -159,6 +162,45 @@ export function quality(data, w, h, first = null) {
   if (first && lightDiffers(light.mean, first.light?.mean)) issues.push({ id: 'different', stop: false, text: 'The light is brighter or dimmer than your first photo of this view. Same room and lamp next time.' });
   if (first && castDiffers(cast, first.cast)) issues.push({ id: 'colour', stop: false, text: 'The light is a different colour (for example a warm lamp instead of daylight). Use the same light next time.' });
   return { ok: !issues.some(i => i.stop), issues, light, sharp, cast };
+}
+
+/* ---------- Framing: is the box filled with head, not bedding or clothes? (QK's real photo, 18 Dec 2026) ---------- */
+// His first real crown photo was taken at arm's length: the box held hair plus white sheets and a T-shirt, and the
+// estimate counted the cloth as "scalp showing" (29%). Scalp that shows through hair is ringed by hair; background
+// reaches the picture's edge. So light areas joined to the picture's edge count as background, unless their colour is
+// skin (then it is scalp, as on a bald crown). Skin colour in CIELAB: hue roughly 25–68 degrees with some chroma
+// (skin hue angles cluster near 45–60 degrees across tones; Xiao 2017, doi:10.1111/srt.12295 [J] for the band edges).
+export const FRAME_CUT = Object.freeze({
+  bgMax: 0.05,        // [J] more than 5% of the box is background: retake closer
+  hueLo: 25, hueHi: 68, // [J] CIELAB hue band read as skin (QK's photo: skin 46–50, warm-lit sheets 75–81)
+  chromaMin: 10,      // [J] less colourful than this is cloth, wall or grey, not skin
+  nearBgMax: 0.10,    // [J] flakes and shine are read only from a close-up: at most 10% of the whole picture is background.
+                      // At arm's length (QK's photos: 40-55% background) one analysed pixel is over 1 mm of scalp, and a
+                      // flake is about 1 mm, so "none seen" would mean nothing.
+});
+export const FRAMING_TEXT = 'Hold the phone closer: bedding, clothes or the room are inside the circle. Only hair and scalp should fill it.';
+/** { ok, bg } where bg is the share (0–1) of the box taken up by light background joined to the picture's edge. */
+export function framing(data, w, h, tone = 'darker') {
+  if (tone !== 'darker') return { ok: true, bg: 0, bgAll: 0 };
+  const grey = toGrey(data, w, h), b = boxOf(w, h), o = otsu(boxValues(grey, w, b));
+  if (!o || o.sep < CUT.sepMin || o.hi - o.lo < CUT.gapMin) return { ok: true, bg: 0, bgAll: 0 }; // no hair/light split: the contrast check speaks
+  const cut = o.t + 0.5, n = w * h, comp = new Int32Array(n).fill(-1), stats = [];
+  for (let s = 0; s < n; s++) {
+    const sx = s % w, sy = (s / w) | 0;
+    if (comp[s] >= 0 || grey[s] < cut || (sx > 0 && sx < w - 1 && sy > 0 && sy < h - 1)) continue; // seeds on the edge only
+    const id = stats.length, st = [s], hues = [], chromas = []; let inBox = 0, size = 0; comp[s] = id;
+    while (st.length) {
+      const j = st.pop(), x = j % w, y = (j / w) | 0; size++;
+      if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) inBox++;
+      if ((x + y) % 3 === 0) { const i = j * 4, [, a, bb] = lab(data[i], data[i + 1], data[i + 2]); chromas.push(Math.hypot(a, bb)); hues.push((Math.atan2(bb, a) * 180 / Math.PI + 360) % 360); }
+      for (const q of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) if (q >= 0 && q < n && comp[q] < 0 && grey[q] >= cut) { comp[q] = id; st.push(q); }
+    }
+    const med = v => (v.sort((p, q) => p - q), v[v.length >> 1] ?? 0), hue = med(hues), chroma = med(chromas);
+    stats.push({ inBox, size, skin: chroma >= FRAME_CUT.chromaMin && hue >= FRAME_CUT.hueLo && hue <= FRAME_CUT.hueHi });
+  }
+  const bgPx = stats.reduce((t, c) => t + (c.skin ? 0 : c.inBox), 0), bg = bgPx / (b.w * b.h);
+  const bgAll = stats.reduce((t, c) => t + (c.skin ? 0 : c.size), 0) / n;
+  return { ok: bg <= FRAME_CUT.bgMax, bg: Math.round(bg * 1000) / 1000, bgAll: Math.round(bgAll * 1000) / 1000 };
 }
 
 /* ---------- Photo estimates ---------- */
@@ -194,6 +236,7 @@ export function estimate(data, w, h, view, tone = 'darker') {
   if (tone !== 'darker' && tone !== 'lighter') { out.why = 'tone'; return out; }
   const grey = toGrey(data, w, h), b = boxOf(w, h), vals = boxValues(grey, w, b), o = otsu(vals);
   if (!o || o.sep < CUT.sepMin || o.hi - o.lo < CUT.gapMin) { out.why = 'contrast'; return out; }
+  if (!framing(data, w, h, tone).ok) { out.why = 'framing'; return out; }
   const cut = o.t + 0.5, scalp = tone === 'darker' ? (g => g >= cut) : (g => g < cut); // bins up to t are the lower group
   let n = 0; for (const g of vals) if (scalp(g)) n++;
   out.share = Math.round(1000 * n / vals.length) / 10;
@@ -219,6 +262,7 @@ export const WHY = Object.freeze({
   none: 'No number for this view: the box takes in skin around the hairline, so compare these by eye.',
   tone: 'No number: you said your hair and scalp look alike in colour, so a photo cannot tell them apart.',
   contrast: 'No number for this photo: hair and scalp were too alike in it. Better light may help.',
+  framing: 'No number for this photo: the circle held bedding or clothes as well as your head. Hold the phone closer.',
   noParting: 'No parting width: the photo did not show one clear parting line along the dotted line.',
 });
 
@@ -285,9 +329,178 @@ export const flagLines = (ids = []) => FLAG_QS.filter(f => ids.includes(f.id)).m
 
 /* ---------- Saving ---------- */
 /** A new scan record (no picture: the picture stays in this phone's own storage under the same id). */
-export function record({ id, at = Date.now(), view, q, measures, wash = null, partSide = null, ratings = {}, flags = [] }) {
+export function record({ id, at = Date.now(), view, q, measures, skin = null, wash = null, partSide = null, ratings = {}, flags = [] }) {
   return { id, at, view, light: q ? { mean: Math.round(q.light.mean), top: q.light.top, crushed: q.light.crushed, clipped: q.light.clipped } : null,
     cast: q?.cast ?? null, sharp: q?.sharp ?? null, measures: { share: measures?.share ?? null, width: measures?.width ?? null },
     wash: Number.isFinite(+wash) && wash !== '' && wash != null ? Math.max(0, Math.min(14, Math.round(+wash))) : null,
-    partSide: partSide || null, ratings: { ...ratings }, flags: [...flags] };
+    partSide: partSide || null, ratings: { ...ratings }, flags: [...flags],
+    skin: skin && skin.why == null ? { flakes: skin.flakes ?? null, shine: skin.shine ?? null, red: skin.red ?? null } : null };
+}
+
+/* ---------- Scalp skin read from the photo (QK 18 Dec 2026: "they take a picture and see what their scalp is") ----------
+ * Three readings, only on the crown and parting views and only when the hair is darker than the scalp (otherwise
+ * white or blond hair looks like flakes). Each is a share or count inside the scalp part of the fixed box, for the
+ * person's own tracking against their own earlier photos taken the same way. None names a condition.
+ *   flakes  small bright, colourless specks sitting on the scalp, per 1000 scalp pixels
+ *   shine   share of scalp pixels that are near-white highlights (light bouncing off oil or sweat), in larger patches
+ *   red     how red the scalp looks: mean CIELAB a* of the scalp pixels. Colour depends on the light, so it is only
+ *           ever compared with a photo whose light was the same colour (comparable() checks this).
+ * Method and every cut-off: our judgement [J], set on synthetic pictures; no published phone method exists
+ * (docs/research/scalp-scanner-evidence-2026-12-17.md, "Scalp skin from the photo"). */
+export const SKIN_CUT = Object.freeze({
+  speckDL: 22,      // [J] a speck is this many L* units brighter than the scalp's own median
+  speckChroma: 14,  // [J] and nearly colourless (flakes and scale are white to off-white)
+  speckMin: 2, speckMax: 30, // [J] pixels in one speck at the app's 360-px analysis size; bigger bright areas are shine
+  shineL: 88,       // [J] L* above which a pixel is a highlight
+  shineChroma: 10,  // [J] highlights from oil are colourless
+  sameFlakes: 1.5,  // [J] flake counts within this many per 1000 scalp pixels: "about the same"
+  sameShine: 1.5,   // [J] shine within 1.5 percentage points: "about the same"
+  sameRed: 2,       // [J] a* within 2 units: "about the same" (roughly what one light change moves it)
+  scalpMin: 400,    // [J] fewer scalp pixels than this in the box: too little scalp showing to read
+  onHairMax: 0.4,   // [J] a bright patch with more than 40% of its edge on hair is shine on the hair, not on the scalp
+});
+export function scalpSkin(data, w, h, view, tone = 'darker') {
+  const v = viewById(view);
+  if (!v || !v.measure.length) return { why: 'none' };
+  if (tone !== 'darker') return { why: 'skinTone' };
+  const grey = toGrey(data, w, h), b = boxOf(w, h), vals = boxValues(grey, w, b), o = otsu(vals);
+  if (!o || o.sep < CUT.sepMin || o.hi - o.lo < CUT.gapMin) return { why: 'contrast' };
+  const fr = framing(data, w, h, tone);
+  if (!fr.ok) return { why: 'framing' };
+  if (fr.bgAll > FRAME_CUT.nearBgMax) return { why: 'far' };
+  const cut = o.t + 0.5, n = b.w * b.h, L = new Float32Array(n), C = new Float32Array(n), A = new Float32Array(n), scalp = new Uint8Array(n);
+  let k = 0, ns = 0;
+  for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++, k++) {
+    const i = (y * w + x) * 4, [l, a, bb] = lab(data[i], data[i + 1], data[i + 2]);
+    L[k] = l; A[k] = a; C[k] = Math.hypot(a, bb); if (vals[k] >= cut) { scalp[k] = 1; ns++; }
+  }
+  if (ns < SKIN_CUT.scalpMin) return { why: 'littleScalp' };
+  const ls = []; let aSum = 0, aN = 0;
+  for (let i = 0; i < n; i++) if (scalp[i]) { ls.push(L[i]); if (L[i] < SKIN_CUT.shineL) { aSum += A[i]; aN++; } }
+  ls.sort((p, q) => p - q); const med = ls[ls.length >> 1];
+  // Bright colourless pixels on the scalp, grouped into 4-connected patches; small patches are specks, large are shine.
+  const bright = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (scalp[i] && C[i] < SKIN_CUT.speckChroma && L[i] > med + SKIN_CUT.speckDL) bright[i] = 1;
+  const seen = new Uint8Array(n); let specks = 0, shinePx = 0;
+  for (let i = 0; i < n; i++) {
+    if (!bright[i] || seen[i]) continue;
+    const st = [i]; seen[i] = 1; let size = 0, hi = 0, edgeHair = 0, edge = 0;
+    while (st.length) {
+      const j = st.pop(); size++; if (L[j] > SKIN_CUT.shineL && C[j] < SKIN_CUT.shineChroma) hi++;
+      const x = j % b.w, nb = [x > 0 ? j - 1 : -1, x < b.w - 1 ? j + 1 : -1, j - b.w, j + b.w];
+      for (const q of nb) {
+        if (q < 0 || q >= n) continue;
+        if (bright[q]) { if (!seen[q]) { seen[q] = 1; st.push(q); } } else { edge++; if (!scalp[q]) edgeHair++; }
+      }
+    }
+    // Light glinting off a hair strand is bordered by hair; a flake or oily patch sits on scalp skin (real-photo guard [J]).
+    if (edge && edgeHair / edge > SKIN_CUT.onHairMax) continue;
+    if (size >= SKIN_CUT.speckMin && size <= SKIN_CUT.speckMax) specks++;
+    else if (size > SKIN_CUT.speckMax) shinePx += hi;
+  }
+  return { flakes: +(1000 * specks / ns).toFixed(1), shine: +(100 * shinePx / ns).toFixed(1), red: aN ? +(aSum / aN).toFixed(1) : null, why: null };
+}
+export const SKIN_WHY = Object.freeze({
+  none: 'Scalp skin is read on the crown and parting photos only.',
+  skinTone: 'Scalp skin is not read when your hair is lighter than or like your scalp: light hairs look like flakes in a photo.',
+  contrast: 'Scalp skin not read: hair and scalp were too alike in this photo.',
+  littleScalp: 'Scalp skin not read: too little scalp showed in the box. A parting photo shows more.',
+  framing: 'Scalp skin not read: the circle held bedding or clothes as well as your head. Hold the phone closer.',
+  far: 'Flakes and shine are read only from a close-up, with the phone a hand\'s width from your scalp. From arm\'s length a flake is smaller than what the photo can show. Ask someone to take it, or use the back camera with the timer.',
+});
+/** Plain-words change in the scalp-skin readings between an earlier (a) and later (b) scan. Never a cause. */
+export function skinChange(a, b) {
+  const out = [], sa = a?.skin, sb = b?.skin; if (!sa || !sb) return out;
+  const one = (id, label, same, more, less, unit = '') => {
+    const x = sa[id], y = sb[id]; if (x == null || y == null) return;
+    const d = y - x, s = Math.abs(d) <= same;
+    out.push({ id, dir: s ? 'same' : d > 0 ? 'more' : 'less', text: `${label}: ${s ? 'about the same' : d > 0 ? more : less} (${x}${unit} then, ${y}${unit} now).` });
+  };
+  one('flakes', 'Specks that look like flakes', SKIN_CUT.sameFlakes, 'more in the later photo', 'fewer in the later photo');
+  one('shine', 'Shine on the scalp', SKIN_CUT.sameShine, 'more in the later photo', 'less in the later photo', '%');
+  if (!castDiffers(a.cast, b.cast)) one('red', 'Redness', SKIN_CUT.sameRed, 'redder in the later photo', 'less red in the later photo');
+  return out;
+}
+
+/* ---------- Your scalp plan: Check → Result → Plan (js/longevity-plan.js) ---------- */
+export const PLAN_SRC = Object.freeze({
+  massage: 'Koyama 2016, standardised 4-minute daily scalp massage, 9 men, 24 weeks (Eplasty 16:e8, PMID 26904154); English and Barazesh 2019, survey of 327 people doing it at home (doi:10.1007/s13555-019-0281-6)',
+  te: 'Asghar 2020, review of shedding after stress, illness or diet (Cureus 12:e8320, doi:10.7759/cureus.8320); British Association of Dermatologists leaflet',
+  sleep: 'Watson 2015, joint consensus of the American Academy of Sleep Medicine and Sleep Research Society: 7 hours or more for adults (doi:10.5665/sleep.4716)',
+  breath: 'Zaccaro 2018, systematic review of slow breathing and stress (doi:10.3389/fnhum.2018.00353)',
+  protein: 'Almohanna 2019, review of nutrition in hair loss (doi:10.1007/s13555-018-0278-6)',
+  sweat: 'American Academy of Dermatology: dandruff advice and washing after heavy sweating (aad.org)',
+});
+const pc = (id, title, text, level, source, why) => ({ id, title, text, level, source, why });
+/**
+ * The plan for this scan. latest: the newest scan (with .skin and .ratings); profile: the Hair page answers
+ * (S.beauty.hair.profile); opts: { region, minor, lowFood, hasDish }. Returns { care, food, habits, moves, doctor }.
+ * Photo readings and the person's own ticks both feed it: a photo reading alone never adds a product.
+ */
+export function scalpPlan(latest = null, profile = {}, { region = null, minor = false, lowFood = false, hasDish = () => true, flags = [] } = {}) {
+  const r = latest?.ratings || {}, sk = latest?.skin || {};
+  // The person's own ticks shape the Hair-page profile the hair plan already understands.
+  const p = { ...profile, concerns: [...new Set([].concat(profile.concerns || [], r.flakes ? ['flaking'] : [], r.tight ? ['dryness'] : []))] };
+  if (r.oil && !p.scalp) p.scalp = 'oily';
+  const cards = H.plan(p, { region, minor, lowFood });
+  const isFood = c => ['ironFood', 'vitD', 'eatEnough', 'supplements', 'biotin'].includes(c.id);
+  const isHabit = c => ['sun', 'trigger', 'water', 'tight', 'heat'].includes(c.id);
+  const care = cards.filter(c => !isFood(c) && !isHabit(c)), food = cards.filter(isFood), habits = cards.filter(isHabit);
+  const losing = p.concerns.includes('shedding') || p.concerns.includes('thinning');
+  // What the photo showed, said as what the photo showed, with a non-medicine step.
+  if (sk.flakes != null && sk.flakes >= BANDS.flakes[0][0] && !r.flakes) care.push(pc('photoFlakes', 'The photo showed specks', 'If they are flakes, wash with an anti-dandruff shampoo (zinc pyrithione or selenium sulfide) and leave it on for the time on the bottle. Specks can also be dust, product or lint: brush and look again.', 'guidance', H.SRC.aadDandruff, `Your last photo showed ${sk.flakes} specks per 1000 scalp pixels.`));
+  if (sk.shine != null && sk.shine >= BANDS.shine[1][0] && !r.oil) care.push(pc('photoShine', 'The photo showed shine', 'Shine on the scalp is usually oil or sweat. Wash after heavy sweating or the gym, and put shampoo on the scalp itself.', 'guidance', PLAN_SRC.sweat, `Your last photo showed shine on ${sk.shine}% of the scalp in the box.`));
+  // Food: the app's own dishes.
+  const dishes = H.foods(p, hasDish).slice(0, 6);
+  if (dishes.length && losing) food.push(pc('dishes', 'Dishes from your food list', `${dishes.map(d => d.name).join(', ')}. These give iron and protein, which hair needs to grow.`, 'moderate', PLAN_SRC.protein, 'Hair is mostly protein (keratin); low iron and low protein are linked with more shedding.'));
+  if (losing || r.itch) habits.push(pc('sleep', 'Sleep 7 hours or more', 'Go to bed and get up at the same times, and keep the phone out of bed.', 'guidance', PLAN_SRC.sleep, 'Poor sleep and stress go together, and stress is a common trigger for shedding a few months later.'));
+  if (losing) habits.push(pc('stress', 'Shedding often follows stress by about 3 months', 'If you had a hard time, an illness or a crash diet a few months ago, extra shedding usually settles by itself within about 6 months once the cause has passed.', 'moderate', PLAN_SRC.te, 'Hair roots move into a resting phase together after a shock, then fall a few months later.'));
+  const moves = [];
+  if (!minor) moves.push(pc('massage', 'Scalp massage, 4 minutes a day', 'Fingertips flat on the scalp, press and move the skin in small circles without rubbing the hair: front, sides, crown. 4 minutes, once a day.', 'limited', PLAN_SRC.massage, 'In one small study, men who did this every day had thicker hair after 24 weeks. Most people in a home survey said it helped them a little. It costs nothing and does no harm.'));
+  if (losing || r.itch) moves.push(pc('breath', 'Slow breathing, 5 minutes', 'Breathe in through the nose for 4 seconds and out for 6, for 5 minutes, once or twice a day. The Calm page has a timer.', 'moderate', PLAN_SRC.breath, 'Slow breathing lowers how stressed people feel in trials.'));
+  if (losing) moves.push(pc('move', 'Move most days', 'A brisk 30-minute walk or your normal training most days helps sleep and stress, both linked with shedding.', 'guidance', PLAN_SRC.sleep, 'Our advice: exercise improves sleep and mood, which matter for shedding after stress.'));
+  const doctor = [...new Set([...flags, ...H.redFlags(p)])].map(id => DOCTOR_LINES[id]).filter(Boolean);
+  if (!minor && losing) doctor.push('You would like to talk about medicines for hair loss: only a doctor can say if they suit you.');
+  return { care, food, habits, moves, doctor };
+}
+
+/* ---------- Plain-words readout straight after a photo (QK 18 Dec 2026: "it did not tell me how my scalp is") ---------- */
+// Words for the photo readings, for the person's own photo only. Bands are our judgement [J] (no published phone
+// norms); they describe what the photo shows, never a condition, and never grade hair loss.
+export const BANDS = Object.freeze({
+  flakes: [[1, 'None seen'], [3, 'A few specks'], [Infinity, 'Many specks']],     // [J] specks per 1000 scalp pixels
+  shine: [[2, 'Little shine'], [6, 'Some shine'], [Infinity, 'A lot of shine']], // [J] % of scalp pixels
+});
+const bandOf = (kind, v) => BANDS[kind].find(([max]) => v < max)[1];
+/**
+ * readout(view, est, skin, ratings, { losing }) → { lines: [{ id, label, word }], summary, points: [ids] }.
+ * est/skin may be null (photo not usable or a hairline view): then the readout says so and leans on the answers.
+ */
+export function readout(view, est = null, skin = null, ratings = {}, { losing = false } = {}) {
+  const lines = [], points = [];
+  if (est?.share != null) lines.push({ id: 'share', label: 'Scalp showing in the box', word: `${est.share}% (your starting point)` });
+  if (est?.width != null) lines.push({ id: 'width', label: 'Parting width', word: `${est.width}% of the box` });
+  const sk = skin && !skin.why ? skin : null;
+  if (sk?.flakes != null) { const w = bandOf('flakes', sk.flakes); lines.push({ id: 'flakes', label: 'Flake-like specks', word: w }); if (w !== 'None seen') points.push('flakes'); }
+  if (sk?.shine != null) { const w = bandOf('shine', sk.shine); lines.push({ id: 'shine', label: 'Shine (oil or sweat)', word: w }); if (w === 'A lot of shine') points.push('oil'); }
+  if (sk?.red != null) lines.push({ id: 'red', label: 'Redness reading', word: `${sk.red} (compare next month in the same light)` });
+  const unread = est?.why === 'framing' || skin?.why === 'framing';
+  if (unread) lines.push({ id: 'framing', label: 'Photo readings', word: 'Retake closer' });
+  else if (skin?.why === 'far') lines.push({ id: 'far', label: 'Flakes and shine', word: 'Need a close-up photo' });
+  if (!lines.length) lines.push({ id: 'none', label: 'Photo readings', word: viewById(view)?.measure.length ? 'Not this time' : 'Compared by eye on this view' });
+  if (ratings.flakes && !points.includes('flakes')) points.push('flakes');
+  if (ratings.oil && !points.includes('oil')) points.push('oil');
+  if (ratings.itch) points.push('itch');
+  if (ratings.tight) points.push('dry');
+  const words = { flakes: 'flaking', oil: 'an oily scalp', itch: 'an itchy scalp', dry: 'a dry or tight scalp' };
+  const list = points.map(p => words[p]), joined = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0];
+  let summary = list.length ? `In short: ${unread ? 'your answers' : 'this photo and your answers'} point to ${joined}. Your plan starts with that.` : unread ? 'In short: this photo could not be read. Retake it closer for the photo readings; your plan below is from your answers.' : skin?.why === 'far' ? 'In short: this photo is good for tracking how much scalp shows. Flakes and shine need a close-up; your plan below is from your answers.' : 'In short: nothing stands out on your scalp skin in this photo. Your plan keeps your scalp and hair in good shape.';
+  if (losing) summary += ' You told us more hair is falling out, so the plan covers that too.';
+  return { lines, summary, points };
+}
+/** The first three steps to show above the full plan: what the photo and answers raised first, then shedding steps. */
+export function startWith(plan = {}) {
+  const all = ['care', 'food', 'habits', 'moves'].flatMap(k => plan[k] || []);
+  const order = ['photoFlakes', 'flakes', 'photoShine', 'wash', 'trigger', 'stress', 'dishes', 'ironFood', 'massage', 'sleep', 'condition'];
+  return order.map(id => all.find(c => c.id === id)).filter(Boolean).slice(0, 3);
 }

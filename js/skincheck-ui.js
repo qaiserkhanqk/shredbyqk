@@ -10,6 +10,7 @@ import * as BP from './beauty/profile.js';
 import * as PT from './beauty/patterns.js';
 import { evidenceCard, sponsoredSlot, productsFor } from './beauty/evidence.js';
 import { provider } from './skinface.js';
+import { planHTML } from './longevity-plan.js';
 
 let X = null, cam = null, last = null; // last: { check, image (canvas), polygons } for the check just taken
 const $ = q => document.querySelector(q);
@@ -143,12 +144,15 @@ function recContext() {
 }
 function renderRecs() {
   const ctx = recContext(), r = BP.forPlanning(C.recommend(ctx), X.S), sponsored = r.ingredients.flatMap(i => productsFor(i.id)).find(p => p.sponsored);
-  $('#scRecs').innerHTML = `<div class="card-head"><b>Suggested routine and ingredients</b><span class="muted small">ingredients, not brands</span></div>
+  const lc = latest(), okc = lc && lc.lightOk !== false, extra = C.skinPlan(okc ? K.faceScores(lc.zones) : {}, okc ? K.faceCounts(lc.zones) : {}, { minor: ctx.minor });
+  $('#scRecs').innerHTML = `<div class="card-head"><b>Your skin plan</b><span class="muted small">care, food, habits, moves</span></div>
+    <div class="lp-part" data-lppart="care"><div class="lp-head"><span class="lp-icon" aria-hidden="true">✦</span><b>Care</b><span class="muted small">ingredients, not brands</span></div>
     <span class="eyebrow">Every day</span>${r.routine.map(evidenceCard).join('')}
     ${r.ingredients.length ? `<span class="eyebrow">For what your check or answers showed</span>${r.ingredients.map(evidenceCard).join('')}` : `<p class="muted small" style="margin:0">${latest() ? 'Nothing in your last check or answers called for more than the basics.' : 'Take a check and answer the questions to see ingredient suggestions.'}</p>`}
     ${r.notes.map(n => `<p class="small" style="margin:0">${esc(n)}</p>`).join('')}
     ${sponsoredSlot(ctx.minor ? null : sponsored)}
-    <p class="muted small" style="margin:0">Try one new product at a time.</p>
+    <p class="muted small" style="margin:0">Try one new product at a time.</p></div>
+    ${planHTML({ ...extra }, { id: 'scx', title: 'Food, habits and moves', lead: okc ? 'Picked for what your last check showed.' : 'The basics. Take a check to fit these to your skin.' }).replace('class="card lp-plan"', 'class="lp-plan lp-inner"')}
     <p class="small" style="margin:0" id="scAlways"><b>${esc(C.ALWAYS)}</b></p>`;
 }
 

@@ -4,6 +4,7 @@
 // age estimate, no "better" or "worse", no cause, no diagnosis. Arrows show direction only.
 import { nextStep, RECHECK } from './lgnext.js';
 import { ago } from './biology.js';
+import { GUT_FLAGS } from './gut.js';
 
 const DAY = 864e5;
 // A change older than this is history, not "what changed". [J] our judgement, for a clinician to review.
@@ -75,6 +76,9 @@ export function records(tiles = [], S = {}) {
     ...(by('family') ? [row('family', 'Family history', 'family', by('family'))] : []),
     row('skin', 'Skin', 'skin', by('skin')),
     row('hair', 'Hair', 'hair', by('hair')),
+    ...(GUT_FLAGS.digestionView ? [row('gut', 'Gut and digestion', 'gut', by('gut'))] : []),
+    row('braincheck', 'Brain and mood', 'braincheck', by('braincheck')),
+    row('senses', 'Mouth, eyes and ears', 'senses', by('senses')),
     ...(by('fitage') ? [row('fitage', 'Fitness age', 'fitage', by('fitage'))] : []),
     ...(by('body') ? [row('body', 'Body composition', 'bodycomp', by('body'))] : []),
   ];

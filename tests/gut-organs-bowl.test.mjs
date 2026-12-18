@@ -17,7 +17,11 @@ check('organ views are off', O.ORGAN_FLAGS.organViews === false);
 check('My Bowl is off', B.BOWL_FLAGS.myBowl === false);
 const JS = new URL('../js/', import.meta.url);
 const users = readdirSync(JS).filter(f => f.endsWith('.js') && !['gut.js', 'organs.js', 'bowl.js'].includes(f) && /from '\.\/(gut|organs|bowl)\.js'/.test(readFileSync(new URL(f, JS), 'utf8')));
-check('no app module imports them yet', users.length === 0, users);
+// 18 Dec 2026 (QK: build the gut check and plan): only the gut screen and the Longevity list may use gut.js, and both
+// read GUT_FLAGS.digestionView first, so with the switch off nothing shows. organs.js and bowl.js stay unused.
+const allowed = { 'gut-ui.js': /GUT_FLAGS\.digestionView/, 'lghome.js': /GUT_FLAGS\.digestionView/ };
+const bad = users.filter(f => !(allowed[f] && allowed[f].test(readFileSync(new URL(f, JS), 'utf8')) && !/from '\.\/(organs|bowl)\.js'/.test(readFileSync(new URL(f, JS), 'utf8'))));
+check('only the flag-checked gut screen and Longevity list import them', bad.length === 0, bad);
 check('the flags are frozen', Object.isFrozen(G.GUT_FLAGS) && Object.isFrozen(O.ORGAN_FLAGS) && Object.isFrozen(B.BOWL_FLAGS));
 
 // ---- Gut: logging.
