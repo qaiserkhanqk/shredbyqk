@@ -2,8 +2,11 @@
 // Logic in js/barrier.js. Shown only after confirmed skips, never after silence. One optional question → one idea for
 // today → Accept or Keep my plan. "Going forward instead?" opens a separate before/after preview that is committed only
 // on Accept, and Undo refuses to overwrite a later edit. The same card welcomes someone back after a break, asks what
-// to change when sessions are done but disliked, and reflects a goal reached.
+// to change when sessions are done but disliked, and reflects a goal reached. 18 Dec 2026 (brief §5A): a goal reached
+// by its own evidence (js/goalrecord.js) shows one plain win and the same four next choices; after "Not enough time" it
+// asks ONCE whether that keeps happening (never in quiet hours, stops after two unanswered days).
 import * as BR from './barrier.js';
+import * as GR from './goalrecord.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let X; // { S, persist, toast, go, refresh, todayChange }
@@ -35,6 +38,8 @@ export function initBarrier(ctx) {
       if (arg === 'fewer') { picked = 'energy'; BR.review(S, BR.proposal(S, 'energy', { scope: 'forward', now }), now); X.persist(); }
       else if (arg === 'coach') route('coach'); else X.toast('Same plan. Start whenever suits you.'); }
     else if (act === 'fit') { S.barrier = { ...S.barrier, fitAskedAt: now, fitAnswer: arg }; X.persist(); route(arg === 'exercises' ? 'swap' : arg === 'time' ? 'shortToday' : arg === 'days' ? 'days' : 'coach'); }
+    else if (act === 'grgoal') { const id = b.closest('[data-gr]')?.dataset.gr; const r = BR.goalChoice(S, arg, now); if (id) GR.setNext(S, id, arg, now); X.persist(); X.toast(r.line); if (r.go) route(r.go); X.refresh?.(); }
+    else if (act === 'rec') { const r = BR.answerRecurring(S, arg, now); if (r.next?.kind === 'change') { picked = 'time'; BR.review(S, r.next, now); } X.persist(); X.toast(r.line); }
     else if (act === 'goal') { const r = BR.goalChoice(S, arg, now); S.barrier = { ...S.barrier, goalAnswered: now }; X.persist(); X.toast(r.line); if (r.go) route(r.go); X.refresh?.(); }
     renderBarrier();
   });
@@ -76,6 +81,25 @@ export function renderBarrier() {
   }
   if (S.profile?.goalReachedAt && !b.goalAnswered) return show(`<span class="eyebrow">Your goal</span><b>${esc(BR.GOAL_DONE.line)}</b>
       <div class="chips-wrap" role="group" aria-label="What next">${BR.GOAL_DONE.options.map(o => `<button type="button" class="mchip" data-barrier="goal:${o.id}">${esc(o.label)}</button>`).join('')}</div>`);
+  // A goal reached by its own evidence: one plain win and one next choice. Recognised (shown) once per revision.
+  const had = JSON.stringify(S.goalRecords || []);
+  GR.fromProfile(S, { now });
+  const cg = GR.cardGoal(S, { now }), rec = cg && (S.goalRecords || []).find(r => r.id === cg.id);
+  const ignored = rec && (rec.prompts?.shown || []).length >= GR.RULES.ignoredLimit && !rec.prompts?.answeredAt;
+  if (cg && !ignored) {
+    const wn = GR.winAndNext(S, cg.id, { now });
+    GR.recognise(S, cg.id, { now, visible: true }); GR.promptShown(S, cg.id, now); X.persist();
+    el.dataset.gr = cg.id;
+    return show(`<span class="eyebrow">Your goal</span><b>${esc(wn.win)}</b><p class="muted small" style="margin:0">What would feel useful now?</p>
+      <div class="chips-wrap" role="group" aria-label="What next">${BR.GOAL_DONE.options.map(o => `<button type="button" class="mchip" data-barrier="grgoal:${o.id}">${esc(o.label)}</button>`).join('')}</div>`);
+  }
+  if (JSON.stringify(S.goalRecords || []) !== had) X.persist();
+  // After "Not enough time": one question, once, whether it keeps happening.
+  const q = BR.recurringAsk(S, now);
+  if (q) { BR.recurringShown(S, now); X.persist();
+    return show(`<span class="eyebrow">Optional</span><b>${esc(q.line)}</b>
+      <div class="chips-wrap" role="group" aria-label="Does it keep happening?">${q.options.map(o => `<button type="button" class="mchip" data-barrier="rec:${o.id}">${esc(o.label)}</button>`).join('')}</div>
+      <div class="btn-row"><button type="button" class="linkbtn" data-barrier="stop">Don't ask again</button></div>`); }
   const w = BR.welcomeBack(S, now);
   if (w) return show(`<span class="eyebrow">Welcome back</span><b>${esc(w.line)}</b>
       <div class="chips-wrap" role="group" aria-label="What fits this week?">${w.options.map(o => `<button type="button" class="mchip" data-barrier="back:${o.id}">${esc(o.label)}</button>`).join('')}</div>`);

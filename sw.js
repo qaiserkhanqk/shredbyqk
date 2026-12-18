@@ -185,6 +185,7 @@ const SHELL = [
   'js/lghome.js',
   'js/mindview.js',
   'js/barrier.js',
+  'js/goalrecord.js',
   'js/barrier-ui.js',
   'js/opportunity.js', // canonical opportunities: confirmed misses only (17 Dec 2026)
   'js/changed-ui.js', // "Something changed?" on the Today card (17 Dec 2026)

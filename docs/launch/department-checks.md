@@ -103,6 +103,8 @@ In the tables below, a number is the count of "ok" lines the test printed. "pass
 
 **Launch gate:** decide whether a personal best needs clean form. Then change `newBests` and `wins.js` together.
 
+**Update 18 Dec 2026 (brief §5A):** fixed. `newBests` (js/bests.js) now needs clean technique on a camera-judged set (no flagged faults, no reps judged not good, no mismatch; reps the camera could not judge are not faults; manual sets count as before). `wins.js` uses `newBests`, so its "best" win follows. `withheldBest` gives the would-be best for a neutral retest offer. The dept-training assertion is changed with a dated comment. If QK prefers the old rule, it is one line in `techniqueOk`.
+
 ## 2. Nutrition, digestion, portions
 
 **Modules:** `js/nutrition.js` (DISH, portions), `js/foodtext.js`, `js/pkfoods.js`, `js/foodsync.js`, `js/voicefood.js` and `js/dietvoice.js`, `js/photo.js`, `js/barcode.js`, `js/dietplan.js`, `js/food.js` (energy estimate, `estimateExpenditure`), `js/gut-organs-bowl.js` (My Bowl).

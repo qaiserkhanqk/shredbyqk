@@ -55,7 +55,7 @@ function onClick(e) {
   if (act === 'stop') { X.closeSheet(); return X.stop?.(); }
   if (act === 'accept') {
     const rec = BR.somethingChanged(S, view, { mode: choiceMode(S), now }).rec;
-    const r = BR.applyToday(S, rec, now); X.persist(); X.closeSheet(); X.refresh?.();
+    const r = BR.applyToday(S, rec, now); if (view === 'time') BR.timeConflict(S, now); X.persist(); X.closeSheet(); X.refresh?.();
     return X.toast(r.ok ? (rec.ex.kind === 'time' ? `Today: about ${rec.ex.mins} minutes. Your usual plan stays as it is.` : 'Today: moves for the kit you have. Your usual plan stays as it is.') : 'Nothing changed.');
   }
   if (act === 'forward') { view = 'forward'; return draw(); }
