@@ -156,7 +156,7 @@ import { homeSummary } from './homecard.js';
 import * as ACTS from './acts.js';
 import { winsHistoryHTML, handleWinsEvent } from './winstory-ui.js';
 import { applyRewards, freezeTarget } from './scoresync.js';
-import { track as trackUse, homeVisit, milestone, setSharing, accountChanged as usageAccount, presenceGate, quickStart as usageQuickStart } from './usage.js';
+import { track as trackUse, homeVisit, milestone, setSharing, accountChanged as usageAccount, presenceGate, quickStart as usageQuickStart, returnGap } from './usage.js';
 import * as DIN from './daily-inputs.js';
 import { mountFeedback } from './feedback-ui.js';
 import { initHabits } from './habits-ui.js';
@@ -282,7 +282,7 @@ import { moveFlag, newPoseBuffer, pushPose, trimLeadGap } from './move-contract.
 import { setReview } from './set-coach.js';
 import * as TM from './trainmode.js'; // the one programme Training shows (QK 2026-12-11)
 import { wireDeepKeySetting } from './deep-config.js';
-import { initBarrier, renderBarrier } from './barrier-ui.js'; // "What got in the way?" after missed sessions (launch brief §09)
+import { initBarrier, renderBarrier, nudgeBarrier, cancelBarrierPresentation } from './barrier-ui.js'; // "What got in the way?" after missed sessions (launch brief §09)
 import * as OPP from './opportunity.js';
 import * as WEV from './workout-evidence.js'; // session outcome records (S.opportunities), 17 Dec 2026
 import * as BRK from './barrier.js';
@@ -509,6 +509,7 @@ function tab(id) {
   const tabFor = hubOf(id);
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tabFor));
   if (id === 'today') { renderToday(); homeShown(); } else try { hsGatesCheck(); } catch {} // a screen switch cancels an unfinished presentation
+  nudgeBarrier(); // the Training goal card's presentation (js/barrier-ui.js): leaving Training cancels the wait, arriving starts it
   if (id === 'health') renderHealthHub();
   if (id === 'brain' || id === 'longevity') { const ph = (S.prefs ||= {}); if (ph.lastHealth !== id) { ph.lastHealth = id; persist(); } }
   if (id === 'train') { renderPrograms(); renderEnergyCard(); }
@@ -1121,7 +1122,14 @@ function renderHomeScore() {
     const hw = ACTS.habitWeek(S, ACTS.habitOf(S), ACTS.mondayOfNow(tzNow), { uid: S.ownerUid || 'local', tz: tzNow }), facts = ACTS.walkLine(hw, { recovery: true, restricted: true });
     return facts ? w.map(x => /^walk\.[a-z-]+\.(more|one-more)$/.test(x.key || '') ? { ...x, title: facts.text, key: facts.key } : x) : w;
   }, []);
-  const line = safe('wins line', () => winsLine(wins, { rest, suggestion: rest ? '' : 'Your next step is below.' }), { count: 0, line: '', top: [] });
+  // What happens next, after a win (audit brief Phase 4, 18 Dec 2026): one line from the plan and this week's records.
+  const next = wins.length ? safe('next', () => {
+    const now = Date.now(), t = OPP.todayKey(now), mon = OPP.keyAdd(t, -((OPP.weekdayOf(t) + 6) % 7)), wk = OPP.range(S, mon, OPP.keyAdd(mon, 6), now).filter(x => !['void', 'rest', 'held'].includes(x.status));
+    const nx = OPP.range(S, OPP.keyAdd(t, 1), OPP.keyAdd(t, 14), now).find(x => x.status === 'planned');
+    return HCX.nextAfterWin({ ctx: homeCtx, returnedAfterDays: returnGap(S, { now, tz: tzNow }), nextKey: nx?.key || null,
+      week: { planned: wk.length, completed: wk.filter(x => x.status === 'completed').length, remaining: wk.filter(x => x.status === 'planned').length } });
+  }, '') : '';
+  const line = safe('wins line', () => winsLine(wins, { rest, suggestion: rest ? '' : 'Your next step is below.', next }), { count: 0, line: '', top: [] });
   // This week's walks, from canonical walk records (js/acts.js): one walk counted once whichever device saw it. On a
   // recovery or safety-hold day, or while a rehab plan is active, the sentence keeps the facts and never pushes a walk.
   const walk = safe('walk', () => {
@@ -3591,6 +3599,7 @@ async function syncNow() {
   try {
     const wasPending = supportState(S.mindShare) === 'pending';
     S.cloud.mark = await pushAll(cloud, S, S.cloud.mark || {});
+    S.cloud.lastSyncAt = Date.now(); // a completed push (js/usage.js reportState: data reaching us, not activity)
     if (wasPending && supportDelivered(S) === 'delivered') { toast(SUPPORT_TOAST.sent); helpRefresh(); } // confirmed by the server, not assumed
     // "Your coach has seen it": only when the server's ack (set by the coach, profiles.support_ack_at) covers this
     // request, never assumed (13 Dec 2026 review, coach.md C1 / mind.md M06). Older servers without the column skip it.
@@ -3643,17 +3652,17 @@ if (!cloud) { demoInbox(); document.addEventListener('visibilitychange', () => {
 if (cloud) {
   $('#clSend').onclick = async () => { const e = $('#clEmail').value.trim(); if (!e) return; try { await cloud.sendCode(e); $('#clStep2').hidden = false; toast('Code sent. Check your email.'); } catch (err) { toast(err.message); } };
   $('#clVerify').onclick = async () => { try { await cloud.verify($('#clEmail').value, $('#clCode').value);
-    twinUI?.onLeave(); resetBoard('account'); if (owner.claim(S, cloud.uid, { vault: await cycleVault() }) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
+    twinUI?.onLeave(); resetBoard('account'); if (owner.claim(S, cloud.uid, { vault: await cycleVault() }) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
   $('#clJoin').onclick = async () => {
     try { const name = await cloud.joinCoach($('#clInvite').value.trim()); if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) setShare(S.rehab.active, false); persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
   };
   // Signing out forgets the board standing and ends usage sharing for that account (17 Dec 2026, brief §1B).
-  $('#clOut').onclick = () => { twinUI?.onLeave(); resetBoard('logout'); cloud.signOut(); S.cloud = {}; usageAccount(S, null); persist(); renderCoachLink(); };
+  $('#clOut').onclick = () => { twinUI?.onLeave(); resetBoard('logout'); cloud.signOut(); S.cloud = {}; usageAccount(S, null); cancelBarrierPresentation(); persist(); renderCoachLink(); };
   // Delete the server account and everything stored with it (Apple 5.1.1(v)). Data on this phone stays; Settings > Delete all my data removes that.
   $('#clDelete').onclick = async () => {
     if (!confirm('Delete your coach account? This deletes your account and everything stored with it on the coach server: training, food, check-ins, chats, scores and shared rehab records. It cannot be undone. Data on this phone is not deleted.')) return;
-    try { await cloud.deleteAccount(); S.cloud = {}; persist(); renderCoachLink(); toast('Your coach account and its data on the server are deleted.'); }
+    try { await cloud.deleteAccount(); S.cloud = {}; S.serviceExit = { at: Date.now() }; /* the member's own explicit exit (js/usage.js reportState) */ persist(); renderCoachLink(); toast('Your coach account and its data on the server are deleted.'); }
     catch (err) { toast(`Couldn't delete it just now (${err.message}). Try again, or email us from the privacy policy.`); }
   };
   if (cloud.signedIn && S.cloud?.coach && !S.ownerUid) { S.ownerUid = cloud.uid; persist(); } // accounts from before this check own the data they made

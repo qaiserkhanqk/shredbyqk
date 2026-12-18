@@ -16,6 +16,7 @@
 //   suppressed   any group or cell of 1 to minCell−1 people is not shown, and neither is any other cell that would let it
 //                be worked out by subtracting from a total (secondary suppression).
 // Results only: the pilot ambitions in the brief are hypotheses and are kept out of this report on purpose.
+import { REPORT_STATES, CHURN_STATES } from './usage.js';
 const pad = n => String(n).padStart(2, '0');
 export function addDaysKey(key, n) { const [y, m, d] = key.split('-').map(Number); const u = new Date(Date.UTC(y, m - 1, d + n)); return `${u.getUTCFullYear()}-${pad(u.getUTCMonth() + 1)}-${pad(u.getUTCDate())}`; }
 const utc = k => { const [y, m, d] = k.split('-').map(Number); return Date.UTC(y, m - 1, d); };
@@ -68,6 +69,8 @@ export function cohortReport(members = [], { now = Date.now(), tz = 'Asia/Dubai'
     cohorts: 'Enrolment cohorts are start weeks (Monday to Sunday). Figures pool finished cohorts only.',
     cells: `Groups and cells of 1 to ${k - 1} people are suppressed, with secondary suppression so no total gives one away.`,
     exclusions: 'demo, preview, aborted, invalid and deleted records; members without a valid start day',
+    states: 'Where each member is now (js/usage.js reportState). Cancelled comes only from a billing record and left only from the member\'s own action; nothing recorded is "inactive, reason unknown" and data not arriving is "sync missing or late", never a cancellation.',
+    churn: 'Churn = membership cancelled + left the service. Graduated (goal reached, finished by choice) is reported separately and is not churn.',
   };
   const all = members.filter(m => m && DAY_RE.test(m.start || ''));
   let ms = all;
@@ -135,6 +138,16 @@ export function cohortReport(members = [], { now = Date.now(), tz = 'Asia/Dubai'
   const merged = dropCells.filter(c => dropHidden.has(c.key)).reduce((a, c) => a + c.n, 0);
   onboarding.dropOffOther = merged ? merged : null; // the hidden cells together (never fewer than minCell, or all of them)
 
+  // Reporting states (18 Dec 2026, audit brief Phase 4): one partition, small cells protected like the rest.
+  const stateN = {}; for (const m of ms) { const st = REPORT_STATES.includes(m.state) ? m.state : 'not recorded'; stateN[st] = (stateN[st] || 0) + 1; }
+  const stateCells = [...REPORT_STATES, 'not recorded'].map(key => ({ key, n: stateN[key] || 0 })), stateHidden = protectCells(stateCells, k);
+  const stateOf = key => (stateHidden.has(key) ? null : stateN[key] || 0);
+  const states = {
+    byState: Object.fromEntries(stateCells.map(c => [c.key, stateOf(c.key)])),
+    otherStates: stateHidden.size ? stateCells.filter(c => stateHidden.has(c.key)).reduce((a, c) => a + c.n, 0) : null,
+    churn: CHURN_STATES.some(x => stateHidden.has(x)) ? null : CHURN_STATES.reduce((a, x) => a + (stateN[x] || 0), 0),
+    graduated: stateOf('graduated'),
+  };
   const firsts = ms.map(m => Math.min(...rel(m))).filter(Number.isFinite).sort((a, b) => a - b);
   const median = !firsts.length ? null : firsts.length % 2 ? firsts[(firsts.length - 1) / 2] : (firsts[firsts.length / 2 - 1] + firsts[firsts.length / 2]) / 2;
   const never = ms.length - firsts.length;
@@ -142,6 +155,7 @@ export function cohortReport(members = [], { now = Date.now(), tz = 'Asia/Dubai'
     definitions, suppressed: false, members: ms.length, onboarding, cohorts,
     activation24h, activationDay01: measure(0, 1), D1: measure(1, 1), D7: measure(7, 7), D30: measure(30, 30), D90: measure(90, 90),
     week2: measure(7, 13), month1: measure(28, 34), medianDaysToFirst: median,
+    states,
     neverActed: protectCells([{ key: 'a', n: firsts.length }, { key: 'n', n: never }], k).size ? null : never,
   };
 }

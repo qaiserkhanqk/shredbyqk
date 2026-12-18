@@ -78,3 +78,39 @@ export function stepLine(steps, goal) {
   if (n == null) return `Step target ${fmt(g)} · no steps read yet today`;
   return n >= g ? `${fmt(n)} of ${fmt(g)} steps · target reached` : `${fmt(n)} of ${fmt(g)} steps today`;
 }
+
+/* ---------- What happens next, after a win (audit brief Phase 4, 18 Dec 2026) ----------
+   Home answers three things with the cards it already has: what have I achieved (the wins line), what should I do
+   today (the step card) and what happens next. This is the third: after an eligible win, one short line about the next
+   planned action, built only from records (the plan, this week's recorded sessions, the gap before today's activity).
+   No progress, cause or body change is ever claimed. During a safety hold or an active rehab plan it says nothing: those
+   screens own the message, and no exercise is suggested here (Phase 1 eligibility decides activity suggestions). */
+export const RETURN_DAYS = 7; // [J] a week or more with nothing meaningful recorded before today: "Welcome back"
+const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const keyMs = k => Date.parse(`${k}T12:00:00Z`);
+/** "tomorrow", a weekday within the week, or "Friday 25 Dec" further out. */
+export function whenText(key, today) {
+  const n = Math.round((keyMs(key) - keyMs(today)) / 864e5), d = new Date(keyMs(key));
+  if (!(n >= 1)) return null;
+  if (n === 1) return 'tomorrow';
+  if (n <= 6) return WEEKDAY[d.getUTCDay()];
+  return `${WEEKDAY[d.getUTCDay()]} ${d.getUTCDate()} ${d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}`;
+}
+const doneText = n => (n === 1 ? 'You completed your planned session this week.' : n === 2 ? 'You completed both planned sessions this week.' : `You completed all ${n} planned sessions this week.`);
+/**
+ * x = { ctx (homeContext), returnedAfterDays (days between the previous meaningful day and today, or null),
+ *       week: { planned, completed, remaining } (this week's planned sessions: due or done, completed, still to come),
+ *       nextKey (the next planned session after today, YYYY-MM-DD, from the plan with pauses, rests and moves applied) }
+ * Returns '' when nothing true and appropriate can be said.
+ */
+export function nextAfterWin(x = {}) {
+  const c = x.ctx; if (!c) return '';
+  if (c.hold || c.rehab) return '';
+  if (Number.isFinite(x.returnedAfterDays) && x.returnedAfterDays >= RETURN_DAYS) return 'Welcome back. Your previous progress is still here.';
+  if (c.recovery) return 'Today is your recovery day.';
+  const next = x.nextKey ? whenText(x.nextKey, c.day) : null;
+  const w = x.week || {}, all = w.planned > 0 && w.completed >= w.planned && !w.remaining ? doneText(w.planned) : '';
+  if (all) return next ? `${all} Your next session is ${next}.` : all;
+  if (c.plan?.trainingDay && !c.trainedToday) return ''; // today's session is the next step, already on Home
+  return next ? `Your next session is ${next}.` : '';
+}

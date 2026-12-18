@@ -129,7 +129,7 @@ function renderDetail() {
   const prog = c.program?.id ? programById(c.program.id) : null;
   const kind = c.status === 'on track' || c.status === 'paused' ? 'cheer' : ['not started', 'no recent data'].includes(c.status) ? 'hello' : 'nudge', sent = state.sent[c.id] || [];
   const fault = c.topFault ? (RULES_BY_ID[c.topFault.id] || c.topFault.id) : null;
-  box.innerHTML = `<div><span class="cd-badge ${statusCls(c.status)}">${c.status}</span><h2 class="display h2" style="margin-top:6px">${esc(c.name)}</h2><p class="muted small" style="margin:2px 0 0">${esc(c.reason)}</p></div>
+  box.innerHTML = `<div><span class="cd-badge ${statusCls(c.status)}">${c.status}</span><h2 class="display h2" style="margin-top:6px">${esc(c.name)}</h2><p class="muted small" style="margin:2px 0 0">${esc(c.reason)}${c.lifecycle ? ` · ${esc(c.lifecycle.label)}` : ''}</p></div>
     ${supportHTML(c)}
     <div class="cd-scores">${scoreChips(state.raw?.profiles.find(p => p.id === c.id)?.scores)}</div>
     ${state.extra ? chatHTML(c) : ''}

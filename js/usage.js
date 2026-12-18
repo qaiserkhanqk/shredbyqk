@@ -5,6 +5,7 @@
 import { keyOf, addDays } from './evidence.js';
 import { eligibleActions, firstEligibleAction, actionDays } from './firstaction.js';
 import { launchFlag } from './launch-flags.js';
+import { goalStatuses } from './goalrecord.js';
 // 18 Dec 2026 (R2): the usageEvents launch switch. Off: nothing new is counted (track, homeVisit, milestone and
 // quickStart do nothing), so nothing new can reach an upload. Default on = the behaviour before the switch.
 const counting = () => launchFlag('usageEvents');
@@ -174,6 +175,81 @@ export function lifecycle(S, { now = Date.now(), tz } = {}) {
     first_action: first, second_opportunity: pick('second_opportunity'), goal_complete: pick('goal_complete'), maintenance, exit: pick('exit'),
   };
 }
+/** Coming back (18 Dec 2026, audit brief Phase 4): days between the previous meaningful day and today, when today has a
+ *  meaningful action; otherwise null. Derived from the records, never from app opens. */
+export function returnGap(S, { now = Date.now(), tz } = {}) {
+  const days = meaningfulDays(S, { now, tz }), t = keyOf(now, tz);
+  if (days.length < 2 || days[days.length - 1] !== t) return null;
+  return daysBetween(days[days.length - 2], t);
+}
+/* ---------- Reporting states (audit brief Phase 4, 18 Dec 2026) ----------
+   Wherever the app reports where a member is (the cohort report, the coach's client card), it uses one of these and
+   says what it is based on. Silence alone is never read as a cancellation, an exit or dissatisfaction: a member with
+   nothing recorded is "inactive, reason unknown", and when their data is not reaching us it is "sync missing or late".
+   Cancellation comes only from a billing record; an exit only from the member's own explicit action. A goal reached and
+   finished by choice is a graduation, reported apart from churn. */
+export const REPORT_STATES = Object.freeze(['active-coaching', 'maintenance', 'approved-pause', 'returning', 'programme-stopped', 'goal-achieved',
+  'graduated', 'membership-cancelled', 'service-exit', 'inactive-unknown', 'sync-missing']);
+export const REPORT_LABELS = Object.freeze({
+  'active-coaching': 'Active coaching', maintenance: 'Maintenance', 'approved-pause': 'Paused by agreement', returning: 'Returning',
+  'programme-stopped': 'Programme stopped', 'goal-achieved': 'Goal achieved', graduated: 'Graduated', 'membership-cancelled': 'Membership cancelled',
+  'service-exit': 'Left the service', 'inactive-unknown': 'Inactive, reason unknown', 'sync-missing': 'Sync missing or late',
+});
+/** Churn is a cancellation or an explicit exit, nothing else. Graduation is a success; silence is unknown. */
+export const CHURN_STATES = Object.freeze(['membership-cancelled', 'service-exit']);
+export const REPORT_RULES = Object.freeze({
+  inactiveDays: 14,   // [J] nothing meaningful for 2 weeks: inactive (same as js/barrier.js returnGapDays), never "left"
+  returnGapDays: 7,   // [J] back after a week or more with nothing recorded (js/homecontext.js RETURN_DAYS)
+  returningDays: 14,  // [J] reported as returning for 2 weeks after coming back
+  syncLateDays: 3,    // [J] expected data not received for 3 days: late (same as js/dash.js QUIET_DAYS)
+});
+/**
+ * One reporting state from facts. f = { now, membership ('active'|'paused'|'cancelled'|'ended'|null, billing only),
+ *   serviceExitAt (ms, the member's explicit exit), pause ({ kind: 'pause'|'finished' } active today, or null),
+ *   programmeStopped (bool, stopped by the member), goalAchieved (bool, current revision), goalChoice (their answer
+ *   after reaching it), lastActiveDays (days since the last meaningful day, or null), returnedAfterDays (the gap before
+ *   the most recent active spell, when that spell began at most returningDays ago), returnedDaysAgo,
+ *   sync ({ expected, lastAt }) }
+ * Returns { state, label, basis }.
+ */
+export function reportState(f = {}) {
+  const R = REPORT_RULES, out = (state, basis) => ({ state, label: REPORT_LABELS[state], basis });
+  if (f.membership === 'cancelled') return out('membership-cancelled', 'billing record');
+  if (Number.isFinite(f.serviceExitAt)) return out('service-exit', 'the member left the service');
+  const choice = f.goalChoice || null, finished = f.pause?.kind === 'finished' || choice === 'finish';
+  if (finished && (f.goalAchieved || choice === 'finish')) return out('graduated', 'goal reached, finished by choice');
+  if (finished || f.programmeStopped) return out('programme-stopped', 'stopped by the member');
+  if (f.pause?.kind === 'pause' || choice === 'pause' || f.membership === 'paused') return out('approved-pause', f.membership === 'paused' ? 'billing record' : 'pause chosen by the member');
+  if (f.goalAchieved && !choice) return out('goal-achieved', 'goal evidence');
+  if (['keep', 'routine', 'less'].includes(choice)) return out('maintenance', 'chosen after reaching the goal');
+  const quiet = f.lastActiveDays == null || f.lastActiveDays >= R.syncLateDays;
+  const late = !!f.sync?.expected && (!Number.isFinite(f.sync.lastAt) || (f.now - f.sync.lastAt) / 864e5 >= R.syncLateDays);
+  if (quiet && late) return out('sync-missing', f.sync.lastAt ? 'no data received recently' : 'no data received yet');
+  if (Number.isFinite(f.returnedAfterDays) && f.returnedAfterDays >= R.returnGapDays && (f.returnedDaysAgo ?? 0) < R.returningDays) return out('returning', `back after ${f.returnedAfterDays} days`);
+  if (f.lastActiveDays == null || f.lastActiveDays >= R.inactiveDays) return out('inactive-unknown', f.lastActiveDays == null ? 'nothing recorded yet' : `nothing recorded for ${f.lastActiveDays} days`);
+  return out('active-coaching', 'recent activity');
+}
+/** The facts for reportState from the phone's own records. */
+export function memberFacts(S = {}, { now = Date.now(), tz } = {}) {
+  const today = keyOf(now, tz), days = meaningfulDays(S, { now, tz }).filter(k => k <= today), last = days[days.length - 1] || null;
+  // The start of the most recent active spell (no gap of returnGapDays or more inside it) and the gap before it.
+  let i = days.length - 1; while (i > 0 && daysBetween(days[i - 1], days[i]) < REPORT_RULES.returnGapDays) i--;
+  const spell = i > 0 ? days[i] : null;
+  const m = S.membership && ['billing', 'fixture'].includes(S.membership.source) ? S.membership.status || null : null;
+  const p = S.opps?.pause, pause = p && today >= p.from && (!p.until || today <= p.until) ? { kind: p.kind } : null;
+  let goalAchieved = !!S.profile?.goalReachedAt;
+  try { goalAchieved = goalAchieved || goalStatuses(S, { now, tz }).some(g => g.state === 'achieved'); } catch { /* reporting never breaks */ }
+  const recNext = (S.goalRecords || []).filter(r => r?.next && r.next.rev === r.rev).sort((a, b) => b.next.at - a.next.at)[0]?.next?.choice;
+  return {
+    now, membership: m, serviceExitAt: Number.isFinite(S.serviceExit?.at) ? S.serviceExit.at : null, pause,
+    programmeStopped: Number.isFinite(S.measure?.milestones?.exit) && !S.program && !(last && keyOf(S.measure.milestones.exit, tz) < last),
+    goalAchieved, goalChoice: recNext || S.goalNext?.choice || null,
+    lastActiveDays: last ? daysBetween(last, today) : null,
+    returnedAfterDays: spell ? daysBetween(days[i - 1], spell) : null, returnedDaysAgo: spell ? daysBetween(spell, today) : null,
+    sync: { expected: !!S.cloud?.uid, lastAt: Number.isFinite(S.cloud?.lastSyncAt) ? S.cloud.lastSyncAt : null },
+  };
+}
+export const memberState = (S, opts = {}) => reportState(memberFacts(S, opts));
 /** Sign-up steps in order; the last one reached by someone who did not finish is their drop-off point. */
 export const FUNNEL = Object.freeze(['signup', 'route_selected', 'draft_saved', 'preview_shown', 'deferred']);
 /** One member as the cohort report reads them (js/cohort.js cohortReport). Elapsed times are kept so a true 24-hour
@@ -185,6 +261,7 @@ export function cohortMember(S, { now = Date.now(), tz } = {}) {
     start: d0, startAt: L.first_start, firstActionAt: L.first_action,
     days: meaningfulDays(S, { now, tz }).filter(k => k >= d0),
     route: S.profile?.area || null, onboarded: done, droppedAt: done ? null : reached[reached.length - 1] || null,
+    state: memberState(S, { now, tz }).state, // 18 Dec 2026: where the member is now (reportState), reported apart from activity
   };
 }
 

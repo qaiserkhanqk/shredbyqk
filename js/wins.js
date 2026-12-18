@@ -117,10 +117,13 @@ export function trainingWin(T) {
  * The one line on Home. wins: today's; ctx: { rest (planned rest day), suggestion (a short next action from the
  * Today engine) }. Returns { count, line, top: up to three different wins }.
  */
-export function winsLine(wins = [], { rest = false, suggestion = '' } = {}) {
+// next (18 Dec 2026, audit brief Phase 4): after a win, the one line about what happens next (js/homecontext.js
+// nextAfterWin), built from records. Only after a win; an empty string adds nothing.
+export function winsLine(wins = [], { rest = false, suggestion = '', next = '' } = {}) {
   const top = wins.slice(0, 3);
   if (!wins.length) return { count: 0, top, line: rest ? 'Rest is part of today\'s plan.' : suggestion ? `No wins yet today. ${suggestion}` : 'No wins yet today. One small step counts.' };
-  return { count: wins.length, top, line: `${wins.length} win${wins.length === 1 ? '' : 's'} today · ${wins[0].title}` };
+  const base = `${wins.length} win${wins.length === 1 ? '' : 's'} today · ${wins[0].title}`;
+  return { count: wins.length, top, line: next ? `${base}. ${next}` : base, ...(next ? { next } : {}) };
 }
 
 /** Which win (if any) gets the one celebration: today's, not seen before. seen: array of ids. */

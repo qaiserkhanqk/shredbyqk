@@ -26,6 +26,7 @@ import { forSync as correctivesForSync } from './weaklinks.js';
 import { forSync as bloodPlanForSync } from './bloodsplan.js';
 import { brainForSync } from './brain-today.js';
 import { confirmedMisses, pauseOn, todayKey as oKey } from './opportunity.js';
+import { reportState } from './usage.js';
 
 const D = 864e5;
 export const weekStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; // Monday
@@ -81,6 +82,10 @@ export function clientCard(p, sets = [], opens = [], checks = [], { now = Date.n
     checkin: checks.length ? checks.map(c => ({ ...c, at: ms(c.at) })).sort((a, b) => b.at - a.at)[0] : null,
     food: foodCard(p.food_week, food, now),
     care,
+    // 18 Dec 2026 (audit brief Phase 4): the shared reporting state. On the coach's side every record arrives by sync,
+    // so a quiet client is "sync missing or late", never "left" or "cancelled"; cancellation needs a billing record.
+    lifecycle: reportState({ now, membership: p.membership_status || null, pause: care?.paused ? { kind: care.paused.kind === 'finished' ? 'finished' : 'pause' } : null,
+      goalChoice: care?.paused?.kind === 'finished' ? 'finish' : null, goalAchieved: !!p.goal_reached_at, lastActiveDays: daysAway, sync: { expected: true, lastAt: lastSeen } }),
   };
 }
 
