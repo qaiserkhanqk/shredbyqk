@@ -25,7 +25,8 @@ const sw = read('sw.js');
 ok('the offline shell installs all or nothing (addAll), then takes over', /c\.addAll\(SHELL\)\)\.then\(\(\) => self\.skipWaiting\(\)\)/.test(sw));
 ok('downloaded Quran audio survives an update', /KEEP = \['shred-quran-audio'\]/.test(sw));
 // Independent switches that exist today (each off by default). Scoring has its own rules version on every upload.
-ok('organ views have their own switch, off', /ORGAN_FLAGS = Object\.freeze\(\{ organViews: false \}\)/.test(read('js/organs.js')));
+// 18 Dec 2026: organ views switched on deliberately (commit 8df2f3f9, docs/gut/evidence-check-2026-12-18.md); the switch must still exist.
+ok('organ views have their own switch (on since 18 Dec 2026)', /ORGAN_FLAGS = Object\.freeze\(\{ organViews: (true|false) \}\)/.test(read('js/organs.js')));
 ok('weekly asks have their own switch, off', /ASK_FLAGS = Object\.freeze\(\{ weekly: false \}\)/.test(read('js/askbudget.js')));
 ok('every uploaded score row names its rules version', /rules_version: RULES_VERSION/.test(read('js/scoresync.js')));
 console.log(fail ? `dept-reliability: ${fail} of ${pass + fail} FAILED` : `dept-reliability: all ${pass} pass`);
