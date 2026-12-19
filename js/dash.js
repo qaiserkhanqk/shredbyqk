@@ -44,6 +44,10 @@ export function clientCard(p, sets = [], opens = [], checks = [], { now = Date.n
   sets = sets.filter(s => !s.deleted_at).map(s => ({ ...s, at: ms(s.at) })).sort((a, b) => a.at - b.at);
   const seenTimes = [...opens.map(e => ms(e.at)), ...sets.map(s => s.at), ...checks.map(c => ms(c.at)), p.last_seen ? ms(p.last_seen) : 0].filter(Boolean);
   const lastSeen = seenTimes.length ? Math.max(...seenTimes) : null;
+  // 19 Dec 2026 (follow-up brief, Phase 7): data arriving (a sync writes profiles.last_seen; sets and check-ins upload in
+  // the background) is not the person opening the app. Only an 'open' event (js/sync.js opened()) counts as an open.
+  const openTimes = opens.filter(e => (e?.kind || 'open') === 'open').map(e => ms(e.at)).filter(Boolean);
+  const lastOpened = openTimes.length ? Math.max(...openTimes) : null;
   const daysAway = lastSeen == null ? null : Math.floor((now - lastSeen) / D);
   const wk = weekStart(now), thisWeek = sets.filter(s => s.at >= wk), lastWeek = sets.filter(s => s.at >= wk - 7 * D && s.at < wk);
   const daysTrained = new Set(thisWeek.map(s => dayKey(s.at))).size, goal = p.weekly_goal || p.plan?.days?.length || 3;
@@ -76,7 +80,7 @@ export function clientCard(p, sets = [], opens = [], checks = [], { now = Date.n
   }[status] || (daysTrained >= goal ? 'Weekly goal hit' : `${daysTrained} of ${goal} days this week`);
   return {
     id: p.id, name: p.name || 'Client', goal: p.goal, program: p.program, status, reason,
-    lastSeen, daysAway, openedToday: lastSeen != null && dayKey(lastSeen) === dayKey(now),
+    lastSeen, lastOpened, daysAway, openedToday: lastOpened != null && dayKey(lastOpened) === dayKey(now),
     daysTrained, weeklyGoal: goal, sets: thisWeek.length, volume: Math.round(thisWeek.reduce((a, s) => a + (s.kg || 0) * (s.reps || 0), 0)),
     form, formPrev, prs, topFault: topFault && { id: topFault[0], n: topFault[1] },
     lastWorkout: lastSet ? { at: lastSet.at, exercises: [...new Set(lastDay.map(s => s.name || names[s.ex] || s.ex))] } : null,
@@ -89,6 +93,18 @@ export function clientCard(p, sets = [], opens = [], checks = [], { now = Date.n
     lifecycle: reportState({ now, membership: p.membership_status || null, pause: care?.paused ? { kind: care.paused.kind === 'finished' ? 'finished' : 'pause' } : null,
       goalChoice: care?.paused?.kind === 'finished' ? 'finish' : null, goalAchieved: !!p.goal_reached_at, lastActiveDays: daysAway, sync: { expected: true, lastAt: lastSeen } }),
   };
+}
+
+/** Ids of clients who must get no inactivity message: a pause still running (no end date, or ending today or later),
+ *  a finish by choice, or an open request for support (the coach answers that person directly). cards: clientCard()s. */
+export function outreachHeld(cards = [], { now = Date.now() } = {}) {
+  const d = new Date(now), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, out = new Set();
+  for (const c of cards) {
+    const p = c?.care?.paused;
+    if (p && (p.kind === 'finished' || !p.until || String(p.until) >= today)) out.add(c.id);
+    else if (c?.status === 'asked') out.add(c.id);
+  }
+  return out;
 }
 
 export const MISSED_MIN = 2;   // confirmed skips in 14 days before "missed" [J] (same rule as js/barrier.js)
@@ -329,7 +345,11 @@ export const AWAY = [[3, '3 days'], [4, '4 days'], [5, '5 days'], [7, '1 week'],
 export const awayText = days => (days === Infinity || days == null ? 'never' : days < 1 ? 'today' : days < 14 ? `${Math.floor(days)} day${Math.floor(days) === 1 ? '' : 's'}` : days < 60 ? `${Math.floor(days / 7)} weeks` : `${Math.floor(days / 30)} months`);
 /** Which clients a broadcast reaches, with how long each has been away (most away first for the "hasn't" groups).
  *  lastTrain / lastOpen: Map client → time (ms). top: Set of client ids. away: days for the "hasn't" groups. */
-export function audienceOf(clients = [], id = 'all', { lastTrain = new Map(), lastOpen = new Map(), top = new Set(), away = 7, now = Date.now() } = {}) {
+// held: client ids with a chosen pause, a finish by choice or an open support request (outreachHeld). They are left out
+// of the "hasn't trained / opened" and quiet groups (19 Dec 2026, Phase 7: no inactivity outreach during an approved
+// pause); groups that are not about inactivity still reach them.
+export function audienceOf(clients = [], id = 'all', { lastTrain = new Map(), lastOpen = new Map(), top = new Set(), away = 7, now = Date.now(), held = new Set() } = {}) {
+  if (['notrain', 'quiet', 'noopen'].includes(id)) clients = clients.filter(c => !held.has(c.id));
   const since = (m, c) => { const t = m.get(c.id); return t ? (now - t) / D : Infinity; };
   const days = c => since(lastTrain, c);
   const tag = list => list.map(c => ({ ...c, trainDays: days(c), openDays: since(lastOpen, c) }));

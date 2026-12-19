@@ -4,6 +4,8 @@
 // Rules: it uses the person's own numbers, never invented ones. No guilt and no fear. The ask after time off is always
 // the smallest useful step. A week is Monday to Sunday.
 // Pure; tested by tests/motivate.test.mjs. Notifications to a closed app need the server (tools/push-checkins.mjs).
+import { pauseOn, todayKey } from './opportunity.js';
+import { supportState } from './dash.js';
 const DAY = 864e5;
 const startOfDay = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 export const weekStart = t => { const d = new Date(startOfDay(t)); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
@@ -11,7 +13,7 @@ export const weekKey = t => { const d = new Date(weekStart(t)); return `${d.getF
 
 /** The days someone trained: gym sets (not demos), classes and runs. Returns sorted day-start times. */
 export function trainedDays(S = {}, now = Date.now()) {
-  const at = [...(S.sessions || []).filter(x => !x.demo), ...(S.classes || []), ...(S.run?.log || [])].map(x => x.at).filter(t => t > 0 && t <= now);
+  const at = [...(S.sessions || []).filter(x => !x.demo && !x.deleted && !x.deletedAt), ...(S.classes || []), ...(S.run?.log || [])].map(x => x.at).filter(t => t > 0 && t <= now);
   return [...new Set(at.map(startOfDay))].sort((a, b) => a - b);
 }
 const inWeek = (days, t) => { const a = weekStart(t), b = a + 7 * DAY; return days.filter(d => d >= a && d < b).length; };
@@ -59,12 +61,43 @@ export function weeksKept(S, now = Date.now()) {
  * The numbers in the text are the person's own (sessions so far, weeks kept).
  */
 export function comeback(S, now = Date.now()) {
-  const days = trainedDays(S, now); if (!days.length) return null;
+  // 19 Dec 2026 (follow-up brief, Phase 7): no "way back" message while there is nothing to come back from. A chosen
+  // pause or finish, a paused membership and an open request for help each hold it back (outreachHold), and recent
+  // training of any recorded kind counts, not only gym sets.
+  if (outreachHold(S, now)) return null;
+  const days = activeDays(S, now); if (!days.length) return null;
   const daysOff = Math.round((startOfDay(now) - days[days.length - 1]) / DAY); if (daysOff < 3) return null;
-  const total = days.length, own = total >= 5 ? ` You have ${total} sessions behind you: that work is still there.` : '';
+  // Rest days are not time off: someone who trained on their last planned day sees nothing until a planned day passes.
+  if (daysOff < 7 && !plannedDayMissed(S, days[days.length - 1], now)) return null;
+  const total = trainedDays(S, now).length, own = total >= 5 ? ` You have ${total} sessions behind you: that work is still there.` : '';
   if (daysOff < 7) return { daysOff, level: 1, title: `${daysOff} days since your last session`, text: `One short session today puts this week back on track.${own}`, cta: 'Start today\'s session' };
   if (daysOff < 14) return { daysOff, level: 2, title: 'A week off', text: `It happens to everyone. Do 10 minutes today: the first one back is the only hard one.${own}`, cta: 'Do 10 minutes' };
   return { daysOff, level: 3, title: `${Math.round(daysOff / 7)} weeks away`, text: `Welcome back whenever you are ready. Your first sessions back start lighter, then build up again.${own}`, cta: 'Start an easy session' };
+}
+
+/** Why no inactivity message may be shown now, or null. 'pause' | 'finished' | 'membership' | 'support'. */
+export function outreachHold(S = {}, now = Date.now()) {
+  const p = pauseOn(S, todayKey(now)); if (p) return p.kind === 'finished' ? 'finished' : 'pause';
+  if (S.membership?.status === 'paused') return 'membership';
+  const st = supportState(S.mindShare, now); if (st && st !== 'withdrawn') return 'support'; // a person is answering
+  return null;
+}
+
+/** Days with any recorded activity: training (trainedDays), recorded runs, outdoor workouts and finished easy moves.
+ *  Deleted and demo records never count. Used for "time off" only; the weekly promise still counts trainedDays. */
+export function activeDays(S = {}, now = Date.now()) {
+  const ok = x => x && !x.demo && !x.deleted && !x.deletedAt;
+  const at = [...(S.sessions || []), ...(S.classes || []), ...(S.run?.log || []), ...(S.runs || [])].filter(ok).map(x => +x.at || +x.start)
+    .concat((S.outside || []).filter(ok).map(w => +w.start || +w.at))
+    .concat((S.easyMoves || []).filter(m => ok(m) && +m.minutes > 0).map(m => +m.at));
+  return [...new Set(at.filter(t => t > 0 && t <= now).map(startOfDay))].sort((a, b) => a - b);
+}
+
+/** Has a planned training day (S.plan.days, 0 = Sunday) passed since `last` without training? No plan: any day counts. */
+function plannedDayMissed(S, last, now) {
+  const plan = S.plan?.days; if (!Array.isArray(plan) || !plan.length) return true;
+  for (let t = last + DAY; t < startOfDay(now); t += DAY) if (plan.includes(new Date(t).getDay())) return true;
+  return false;
 }
 
 /** One line for the coach's dashboard, or null: who needs a message from QK himself. */

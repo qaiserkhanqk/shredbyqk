@@ -111,7 +111,8 @@ function fakeSupabase(route) {
   await k.fill('#cdEmail', 'qk@coach.com'); await k.click('#cdSend'); await k.waitForTimeout(200);
   await k.fill('#cdCode', '123456'); await k.click('#cdVerify'); await k.waitForTimeout(800);
   check('coach: invite code shown', /QKTEST/.test(await k.textContent('#cdMe')));
-  check('coach: sees the client, trained today, on track', /Sara|sara/i.test(await k.textContent('#cdList')) && /seen today/.test(await k.textContent('#cdList')), (await k.textContent('#cdList')).replace(/\s+/g, ' '));
+  // 19 Dec 2026 (follow-up Phase 7): the row says "last update" (data received), not "seen": a sync is not an app open.
+  check('coach: sees the client, trained today, on track', /Sara|sara/i.test(await k.textContent('#cdList')) && /last update today/.test(await k.textContent('#cdList')), (await k.textContent('#cdList')).replace(/\s+/g, ' '));
   await k.click('[data-client=client-0]'); await k.waitForTimeout(200);
   { const d = (await k.textContent('#cdDetail')).replace(/\s+/g, ' ');
     check('coach: client detail shows program and sets', / · month 1/.test(d) && /Sets this week\s*2/.test(d), d.slice(0, 400)); }

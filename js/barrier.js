@@ -14,6 +14,7 @@
 // Nothing changes unless the person accepts. No streaks, no shame, no extra notifications. Stays on the phone
 // (S.barrier is not synced: js/sync.js sends only careSummary, which carries counts, never answers).
 import * as OPP from './opportunity.js';
+import { supportState } from './dash.js';
 
 export const BARRIER = Object.freeze({
   lookbackDays: 14, minMissed: 2,   // 2 confirmed misses in the last 2 weeks [J] (kept from v267)
@@ -63,6 +64,9 @@ export function due(S, now = Date.now()) {
   if (b.off || (b.snoozeUntil && now < b.snoozeUntil) || (b.askedAt && now - b.askedAt < BARRIER.askGapDays * DAY)) return null;
   if (S?.rehab?.active && !S?.program) return null; // rehab has its own symptom-led check
   if (holdNow(S, now)) return null;                 // paused or finished by choice: no questions
+  // 19 Dec 2026 (follow-up Phase 7): an open request for help (sent, delivered or seen, not withdrawn) overrides the
+  // routine "What got in the way?" question: a person is answering them.
+  const st = supportState(S?.mindShare, now); if (st && st !== 'withdrawn') return null;
   const m = missedDays(S, now);
   return m.length >= BARRIER.minMissed ? { missed: m.length } : null;
 }

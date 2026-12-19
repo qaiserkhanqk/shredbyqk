@@ -40,7 +40,11 @@ export function plan({ profiles, subs, plans, day }) {
     const lastNudge = (byClient.get(p.id) || []).map(s => s.last_nudge).filter(Boolean).sort().pop();
     const lapse = lapseMsg(p, day);
     if (lapse) offer(p.id, 'lapse', lapse);
-    if (nudgeDue({ level: p.notify || 'essential', daysSinceFood: quiet, lastNudge, checkinToday: checkin, today: day }))
+    // 19 Dec 2026 (follow-up Phase 7): the quiet-days nudge is inactivity outreach, so a chosen pause still running (no
+    // end date, or ending today or later) or a finish by choice gets none. profiles.care.paused is the phone's own
+    // pause (js/dash.js careSummary); an older phone without it sends no care.paused and is nudged as before.
+    const paused = p.care?.paused && (p.care.paused.kind === 'finished' || !p.care.paused.until || String(p.care.paused.until) >= day);
+    if (!paused && nudgeDue({ level: p.notify || 'essential', daysSinceFood: quiet, lastNudge, checkinToday: checkin, today: day }))
       offer(p.id, 'nudge', { title: `Hi${first(p.id) ? ' ' + first(p.id) : ''}, QK here`, body: 'Snap your next meal when you get a moment. One photo keeps your week on track.', url: './?tab=food', tag: 'qk-nudge' });
   }
   const out = [];
