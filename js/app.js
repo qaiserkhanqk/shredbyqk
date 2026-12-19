@@ -11,7 +11,9 @@ import * as PC from './plan-change.js'; // Keep / Adjust / Move / Rest, one gene
 import { RUN_GOALS } from './run-adapter.js';
 import * as HYB from './hybrid.js'; // the same calendar solver the Training tab uses, so the sign-up preview is the saved week // sign-up draft, kept apart from the live plan until Use my plan (complete brief, section 2)
 import { localUserId as cycleLocalUserId, hasCycleRecord } from './cycle/store.js';
-const cycleVault = () => hasCycleRecord(); // presence of the encrypted Cycle record, for the owner check (js/owner.js) // owner tag for sign-up cycle answers held in memory
+// What the owner check (js/owner.js) cannot see in S: the encrypted Cycle record (presence only), photos and imaging
+// files in IndexedDB, the private sign-up draft and other stores outside S. Fails closed (19 Dec 2026, PHASE 1).
+const ownerHeld = async () => ({ held: await owner.deviceHeld({ cycle: () => hasCycleRecord() }) });
 import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
 import * as personal from './personal.js';
 import * as R1 from './readyone.js';
@@ -317,6 +319,7 @@ OP.initOwnerPreview({ toast: m => toast(m) }); // owner preview banner and Setti
   } }
 S.gaits ||= [];
 let persistAsked = false, wiping = false, trainSyncT = 0;
+let ownerRefused = false; // the last sign-in was refused because this phone holds another person's records (js/owner.js)
 let saveWarned = false;
 // Returns whether the state reached storage (17 Dec 2026): sign-up acceptance must not report a plan it could not save.
 const persist = () => {
@@ -3553,7 +3556,8 @@ $('#rsheetBody').addEventListener('click', e => {
 /* ---------- Coach connection: sync numbers, hear the coach's messages ---------- */
 // Off unless the server is configured (js/cloud-config.js). Everything works offline; sync catches up later.
 // A loaded scenario (js/scenarios.js) is simulated data: no cloud client, so nothing of it reaches the coach server.
-const cloud = cloudOn() && !scen.scenarioOn() && !OP.previewOn() ? new Cloud({ url: CLOUD.url, anonKey: CLOUD.anonKey, session: S.cloud?.session || null, onSession: s => { (S.cloud ||= {}).session = s; persist(); } }) : null;
+const cloud = cloudOn() && !scen.scenarioOn() && !OP.previewOn() ? new Cloud({ url: CLOUD.url, anonKey: CLOUD.anonKey, session: S.cloud?.session || null, onSession: s => { owner.bumpIfChanged(s); (S.cloud ||= {}).session = s; persist(); } }) : null;
+owner.bumpIfChanged(cloud?.session || null); // the session this page starts with
 let syncing = false;
 PHOTO_CONFIG.getToken = () => cloud?.session?.access_token || null; // lets the photo server check it's a real client
 VOICE_CONFIG.getToken = () => cloud?.session?.access_token || null; // same for the voice server (js/voicecloud.js)
@@ -3646,13 +3650,23 @@ async function menusNow(force = false) {
   if (!cloud || !navigator.onLine) return;
   const f = (S.food ||= { log: [], prefs: {}, style: 'home' }), waiting = (f.menuSubs || []).some(m => m.status === 'pending' && m.sent);
   if (!force && !waiting && f.sharedPulled && Date.now() - f.sharedPulled < 6 * 36e5) return;
-  try { const ch = await pullMenus(cloud, S); f.sharedPulled = Date.now(); if (ch) { applyShared(); menuDecisions(); renderFood(); } persist(); }
+  // Signed in: the answer (with this account's menu decisions) is dropped after a sign-out or account change (js/owner.js pin).
+  const S0 = S, signed = cloud.signedIn, p = owner.pin(cloud, { also: () => S === S0 && !wiping });
+  try { const ch = await pullMenus(signed ? p.cloud : cloud, S); if (signed && !p.live()) return; f.sharedPulled = Date.now(); if (ch) { applyShared(); menuDecisions(); renderFood(); } persist(); }
   catch (e) { console.warn('shared menus skipped:', e.message); }
 }
 const helpRefresh = () => { try { if ($('#help')?.classList.contains('on')) renderHelp(); } catch (e) { console.warn('help', e); } };
-async function syncNow() {
+// Every request below goes through a client pinned to the account and session signed in when the sync began
+// (js/owner.js pin, 19 Dec 2026): after a sign-out, an account change or "Delete all my data", nothing more is sent
+// and no answer is applied. The ownership is checked before the sync and again once the check's own await is over.
+function syncNow() {
   if (!cloud?.signedIn || !S.cloud?.coach || syncing || !navigator.onLine) return;
-  if (owner.check(S, cloud.uid, { vault: await cycleVault() }) === 'other') return; // never send one person's history to another's account
+  const S0 = S, p = owner.pin(cloud, { also: () => S === S0 && !wiping });
+  return syncPinned(p.cloud, p).catch(e => { if (!owner.isStale(e)) console.warn('sync', e); });
+}
+async function syncPinned(cloud, pinned) {
+  if (owner.check(S, cloud.uid, await ownerHeld()) === 'other' || !pinned.live()) return; // never send one person's history to another's account
+  if (syncing) return;
   syncing = true;
   try {
     const wasPending = supportState(S.mindShare) === 'pending';
@@ -3675,15 +3689,16 @@ async function syncNow() {
     const cp = await cloud.coachPlan().catch(() => null);
     if (cp && applyCoachPlan(cp.plan, cp.note, cp.updated_at)) toast('QK updated your diet plan');
     // §5.9: tell "the server said none" apart from "we could not ask" (js/scoresync.js applyRewards).
-    applyRewards(S, await cloud.myRewards().catch(() => null)); persist();
+    const rewards = await cloud.myRewards().catch(() => null); pinned.guard(); // a stale answer is not "could not ask"
+    applyRewards(S, rewards); persist();
     const msgs = await cloud.unread();
     if (msgs.length) {
       const from = S.cloud.coach || 'Your coach';
-      msgs.forEach((m, i) => setTimeout(() => { const t = m.title ? `${m.title}. ${m.body}` : m.body; say(m.kind === 'broadcast' ? t : `Message from ${from}. ${t}`, { id: 'coachmsg_' + m.id, priority: 'high' }); toast(`${m.kind === 'broadcast' ? m.title || from : from}: ${m.body}`); }, 1500 + i * 6000));
+      msgs.forEach((m, i) => setTimeout(() => { if (!pinned.live()) return; /* signed out or another account since */ const t = m.title ? `${m.title}. ${m.body}` : m.body; say(m.kind === 'broadcast' ? t : `Message from ${from}. ${t}`, { id: 'coachmsg_' + m.id, priority: 'high' }); toast(`${m.kind === 'broadcast' ? m.title || from : from}: ${m.body}`); }, 1500 + i * 6000));
       await cloud.markRead(msgs.map(m => m.id));
     }
     await checkReplies();
-  } catch (e) { if (supportState(S.mindShare) === 'pending') toast(SUPPORT_TOAST.failed); if (e.status === 401) { S.cloud.session = null; persist(); renderCoachLink(); } }
+  } catch (e) { if (owner.isStale(e) || !pinned.live()) return; /* that session is over: say nothing, change nothing */ if (supportState(S.mindShare) === 'pending') toast(SUPPORT_TOAST.failed); if (e.status === 401) { S.cloud.session = null; persist(); renderCoachLink(); } }
   finally { syncing = false; }
 }
 function renderCoachLink() {
@@ -3695,7 +3710,7 @@ function renderCoachLink() {
   // Must match docs/PRIVACY-POLICY.md "Connecting to a coach" (compliance review 2026-12-09: "only numbers" was untrue).
   const shares = 'Connecting shares your training, food totals and dish names, steps, profile (name, age, sex, goals), pain and injury flags, average sleep, readiness, training load, jump and test scores and a weekly summary with your coach. A low-mood streak count is shared only if you turn it on in Mind, and your coach sees that you asked for support only if you tap "Let QK know". Your coach reads your chats, and an AI assistant answers them. Videos and photos are not sent.';
   $('#clStatus').textContent = coach ? `Connected to ${coach} ✓ Your data syncs automatically. ${shares}`
-    : signed ? `Signed in. Now enter your coach's invite code. ${shares}` : `Connect to your coach so they can see your training and cheer you on. ${shares}`;
+    : signed ? `Signed in. Now enter your coach's invite code. ${shares}` : ownerRefused ? owner.OTHER_TEXT : `Connect to your coach so they can see your training and cheer you on. ${shares}`;
 }
 function applyCoachPlan(plan, note, at) {
   if (!plan || !at || (S.food?.coachPlanAt && S.food.coachPlanAt >= at)) return false;
@@ -3713,10 +3728,12 @@ function demoInbox() {
 if (!cloud) { demoInbox(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { demoInbox(); applyShared(); renderFood(); } }); }
 if (cloud) {
   $('#clSend').onclick = async () => { const e = $('#clEmail').value.trim(); if (!e) return; try { await cloud.sendCode(e); $('#clStep2').hidden = false; toast('Code sent. Check your email.'); } catch (err) { toast(err.message); } };
-  $('#clVerify').onclick = async () => { try { await cloud.verify($('#clEmail').value, $('#clCode').value);
-    twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); resetBoard('account'); if (owner.claim(S, cloud.uid, { vault: await cycleVault() }) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
+  // What is on the phone is read before the code is checked, so the new account is accepted or refused in the same step
+  // as its sign-in: no await in between, so nothing can run for it while the phone holds someone else's records.
+  $('#clVerify').onclick = async () => { try { const held = await ownerHeld(); await cloud.verify($('#clEmail').value, $('#clCode').value);
+    twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); resetBoard('account'); ownerRefused = false; if (owner.claim(S, cloud.uid, held) === 'other') { cloud.signOut(); S.cloud = {}; ownerRefused = true; toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
   $('#clJoin').onclick = async () => {
-    try { const name = await cloud.joinCoach($('#clInvite').value.trim()); if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) decideShare(S.rehab, S.rehab.active, false, { owner: S.ownerUid || cloud.uid }); /* queued removal too, for servers whose join_coach predates the server-side delete (19 Dec 2026) */ persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
+    try { const pj = owner.pin(cloud), name = await pj.cloud.joinCoach($('#clInvite').value.trim()); if (!pj.live()) return; if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) decideShare(S.rehab, S.rehab.active, false, { owner: S.ownerUid || cloud.uid }); /* queued removal too, for servers whose join_coach predates the server-side delete (19 Dec 2026) */ persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
   };
   // Signing out forgets the board standing and ends usage sharing for that account (17 Dec 2026, brief §1B).
@@ -4948,7 +4965,7 @@ const APP_DBS = ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shr
 $('#wipeConfirm').oninput = e => { $('#wipeBtn').disabled = e.target.value.trim().toUpperCase() !== 'DELETE'; };
 $('#wipeBtn').onclick = async () => {
   if ($('#wipeConfirm').value.trim().toUpperCase() !== 'DELETE') return;
-  wiping = true; // first: no save and no reminder sync may run from here on
+  wiping = true; owner.bump(); // first: no save and no reminder sync may run from here on, and running work is obsolete
   $('#wipeBtn').disabled = true; $('#wipeBtn').textContent = 'Deleting…';
   let names = APP_DBS;
   try { const all = await indexedDB.databases?.(); if (all?.length) names = [...new Set([...APP_DBS, ...all.map(d => d.name).filter(Boolean)])]; } catch {}

@@ -3,10 +3,82 @@
 // with their own account would have the first person's sessions, food and check-ins sent to their account.
 // Rule: the first account that signs in owns the phone's data. Another account is refused while that data is here;
 // the way forward is to sign back in as the owner, or to delete the data on this phone first (Settings).
+//
+// 19 Dec 2026 (follow-up brief, PHASE 1): the check used to look at six hand-picked fields (sessions, check-ins, food
+// log, mood log, S.bloods, profile name). A phone holding only a rehab programme, joint history, blood results (kept in
+// S.longevity.bloods, not S.bloods), skin or hair records, family history, Apple Health imports, a coach's plan or a
+// menu photo waiting to upload counted as empty, so another account could claim it and those records would then sync
+// to the wrong person. Now the rule runs the other way round:
+//   • every key of S is personal unless it is listed in HARMLESS below (settings, "already shown" markers, caches of
+//     public data). A key nobody has classified yet is therefore protected, never leaked; forgetting to list a
+//     harmless key can only make the app over-protective (tests/owner-inventory.test.mjs makes a new key fail until
+//     someone puts it in HARMLESS or PERSONAL, so the choice is made on purpose);
+//   • a personal key counts once it holds something: a word, a number other than 0, a true switch or a list entry.
+//     Timestamps and version numbers on their own (keys named in BOOKKEEPING) and the few things the app fills in by
+//     itself at first start (BOOT) are not history, so a phone that was only opened stays usable;
+//   • records kept outside S (photos and imaging files in IndexedDB, the encrypted Cycle store, the private sign-up
+//     draft, Performance Lab tests kept on the phone…) are probed by deviceHeld() without decrypting anything, and an
+//     unreadable store counts as holding data (fails closed).
+// Async work (sync, message fetch, menus) is tied to the session it started in: pin() wraps the coach-server client so
+// that a request is never sent, and an answer never handed back, once the account has signed out, changed, signed
+// back in, or the phone's data was deleted (bump()).
 
-/** Is there personal history on the phone? */
-// `vault`: an encrypted Cycle record is on the phone (js/cycle/store.js hasCycleRecord), which S alone cannot show.
-export const hasData = (S, { vault = false } = {}) => !!(vault || S?.sessions?.length || S?.checkins?.length || S?.food?.log?.length || S?.moodLog?.length || S?.bloods?.length || S?.profile?.name);
+/** Keys of S that never hold a person's history. Everything else is personal (see PERSONAL for the inventory). */
+export const HARMLESS = {
+  ownerUid: 'who owns the data (this check itself)',
+  cloud: 'the sign-in session, coach name and upload watermarks; the owner check covers the account',
+  calmPrefs: 'Calm sound settings', prefs: 'app settings (prayer-time method and city, things to avoid in plans)',
+  chatMicLang: 'microphone language setting', chatSpeak: 'read-replies-aloud setting', chatUnread: 'unread counter (the messages stay on the server)',
+  measure: 'usage counters; js/usage.js binds sharing to one account itself', weekTargets: 'weekly target numbers worked out from the plan',
+  remindShown: 'reminders already shown', winsSeen: 'cheers already shown', liftSeen: 'lift notes already shown', walkSeen: 'walks already offered',
+  weather: 'cached public forecast', weatherAsk: 'which weather request is newest', privateVisit: 'a draft cleared before every save',
+  swapOff: '"not today" switch for the swap card', rescueOff: '"not today" switch for the rescue card', labServer3d: '3D Lab server address setting',
+  wonSync: 'when prizes were last checked (the prizes themselves are in won)',
+};
+/** Leaf names that are only bookkeeping (versions and timestamps), never history on their own. */
+export const BOOKKEEPING = ['v', 'at', 'since', 'remindSeen', 'shopsIn'];
+/** What the app writes by itself on first start, inside personal keys (tests/fixtures/owner-fresh-boot.json). */
+export const BOOT = ['food.style', 'opps.revs', 'pmodel.pred', 'pmodel.decisions', 'dayBrain.sync'];
+// The blank profile from js/store.js: these values are defaults, not answers.
+const BLANK_PROFILE = { name: '', sex: 'male', heightCm: '', weeklyGoal: 4 };
+
+/** Inventory of personal keys by department (documentation; anything not in HARMLESS is personal either way). */
+export const PERSONAL = {
+  'profile and goals': ['profile', 'goals', 'goalRecords', 'goalNext', 'pendingGoal', 'firstChoices', 'qkToday', 'commit', 'signature', 'contactPrefs', 'membership', 'acq', 'acqShareAt', 'serviceExit', 'feedback', 'senses', 'longevity'],
+  'training and classes': ['sessions', 'classes', 'program', 'customPrograms', 'plan', 'workouts', 'workoutNotes', 'workoutContext', 'exNotes', 'labels', 'loads', 'totals', 'trainPick', 'timeCap', 'todaySwap', 'planChange', 'easyMoves', 'hybrid', 'hybridOffer', 'hybridDraft', 'run', 'runs', 'runRamp', 'runSegments', 'runRoutes', 'runGear', 'runGearDefault', 'runWeekGoal', 'runPrivacy', 'runSocial', 'walking', 'outside', 'sprints', 'jumps', 'vbt', 'wl', 'fight', 'athlete', 'combine', 'lab', 'perflabCovers', 'muscleFeel', 'feels', 'burns', 'sweat', 'opps', 'oppLog', 'opportunities', 'trainAsk', 'experiment', 'prog', 'coachPhoto', 'weakLinks', 'posture', 'pelvicTilt', 'romTyp', 'knees', 'gaits', 'validation', 'deep', 'twin'],
+  'rehabilitation and joints': ['rehab', 'joints', 'jointFlags', 'jointKeep'],
+  'body measurements and scans': ['scans', 'bioScan', 'fitage', 'vitals', 'healthBody'],
+  'nutrition': ['food', 'mine', 'ticks', 'bowls', 'gut', 'gutGuide', 'suppCheck'],
+  'mind and wellbeing': ['moodLog', 'moodCare', 'moodSkip', 'mind', 'mindLog', 'mindReply', 'mindShare', 'mindTools', 'mindPending', 'mindAdapt', 'brain', 'brainCheck', 'worry', 'reflect', 'calm', 'calmRemind', 'help', 'memory', 'remember', 'barrier', 'care', 'reported'],
+  'sleep, recovery and daily check-ins': ['readiness', 'checkins', 'checkin', 'checkinLog', 'dayBrain', 'pmodel', 'modelCoverage', 'life', 'acts', 'habits'],
+  'blood biomarkers and longevity': ['bloods', 'bloodPlan', 'hormones', 'hearing'],
+  'skin, scalp and hair': ['beauty', 'skin', 'skinCheck'],
+  'family health': ['family', 'familyUnshare'],
+  'menstrual cycle (the records themselves are in the encrypted Cycle store)': ['cycleFlag'],
+  'device imports and exports': ['health', 'healthSaved'],
+  'faith practice': ['faith', 'worship', 'khatam', 'ramadanPins', 'reader'],
+  'coach communications and assigned plans': ['coachProgram', 'assistSaid', 'aiChat', 'askLog'],
+  'scores and board': ['board', 'won', 'scoreCorrections', 'reports'],
+};
+
+// Is this value something a person entered or that was recorded about them?
+const holds = (v, path = '') => {
+  if (v == null || v === '' || v === false || v === 0 || BOOT.includes(path)) return false;
+  if (typeof v === 'string') return v.trim() !== '';
+  if (typeof v === 'number') return Number.isFinite(v);
+  if (typeof v !== 'object') return true;
+  if (Array.isArray(v)) return v.length > 0;
+  return Object.entries(v).some(([k, x]) => !BOOKKEEPING.includes(k) && holds(x, path ? `${path}.${k}` : k));
+};
+const profileHolds = p => !!p && typeof p === 'object' && Object.entries(p).some(([k, v]) => !BOOKKEEPING.includes(k) && !(k in BLANK_PROFILE && v === BLANK_PROFILE[k]) && holds(v, `profile.${k}`));
+
+/** The keys of S that hold this person's records (for tests and diagnostics; never shown to another person). */
+export const personalKeys = S => (S && typeof S === 'object' ? Object.keys(S).filter(k => !(k in HARMLESS) && (k === 'profile' ? profileHolds(S[k]) : holds(S[k], k))) : []);
+
+/** Is there personal history on the phone?
+ *  `vault`: an encrypted Cycle record is on the phone (js/cycle/store.js hasCycleRecord), which S alone cannot show.
+ *  `held`: names of other stores holding records (deviceHeld below). */
+export const hasData = (S, { vault = false, held = [] } = {}) => !!(vault || held?.length || personalKeys(S).length);
 
 /** 'ok' (same person, or nothing to protect) | 'other' (someone else's data is here). */
 export function check(S, uid, o = {}) {
@@ -21,4 +93,95 @@ export function claim(S, uid, o = {}) {
   return r;
 }
 
+// Never names, describes or hints at whose data it is (19 Dec 2026 brief: "non-identifying explanation").
 export const OTHER_TEXT = 'This phone holds another person\'s training and health history, so your account was not connected here. Sign in as that person, or delete the data on this phone first (Settings › Delete all my data).';
+
+/* ---------- Records kept outside S ---------- */
+/** Every app storage name, classified. 'personal' localStorage keys count when they hold something; 'personal-db'
+ *  IndexedDB databases count when any store has a record; the rest are settings, caches, coach-dashboard demo data on
+ *  the same device, or names that are not storage at all (Cache Storage, channels, file names).
+ *  tests/owner-inventory.test.mjs fails when the code uses a storage name that is not listed here. */
+export const STORES = {
+  personal: ['shred_signup_draft', 'shred_perflab_v1', 'pulseLogs', 'pulseLog', 'qk_trackcompare_log', 'shred_food_photo_v1', 'qk_demo_chat', 'shred_onboard_intent', 'shred_cycle_setup_pending', 'shred_energy_lighter', 'shred_qk_v1_real'],
+  'personal-db': ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging'],
+  // The encrypted Cycle store (IndexedDB shred_cycle_keys, plus older 'shred_cycle_v1:' copies): presence is read by
+  // js/cycle/store.js hasCycleRecord, which fails closed.
+  cycle: ['shred_cycle_keys', 'shred_cycle_v1:', 'shred_cycle_gen:'],
+  harmless: ['shred_qk_v1', 'shred_build_v1', 'shred_cycle_uid', 'shred_flags_v1', 'shred_flags_v2', 'shred_launch_flags_v1', 'shred_proto_flags_v1', 'shred_move_flags_v1', 'shred_joint_flags_v1', 'shred_imaging_flags_v1',
+    'shred_skeleton_lod_v1', 'shred_barcodes_v1', 'shred_errors_v1', 'shred_deep_key', 'shred-mind-view', 'shred_scenario', 'shred_scenario_cycle', 'shred_scenarios_owner', 'shred_owner_preview', 'shred_owner_preview_on',
+    'shred_cycle_keys_scenario', 'shred-studio', 'qk_lock_v1', 'qk_precision', 'qk_voice', 'qk_voice_bad', 'qk_studio', 'qk_unfold', 'qk_openfolds', 'qk_muted', 'qk_dict_lang', 'qk_angles', 'qk_trackcompare', 'qk_atlas',
+    'qk_cycle_home_discreet', 'qk_heard', 'qk_ws_reword',
+    // consent switches for the device (cloud food matching, AI food photos): see the report, open item on consent per account
+    'shred_food_cloud_v1', 'shred_ai_food_ok_v1',
+    // the coach dashboard's demo and sign-in on the same device (coach.html), never a client's history
+    'qk_demo', 'qk_demo_inbox', 'qk_demo_plan', 'qk_demo_prizes', 'qk_demo_prizes:', 'qk_demo_rewards', 'qk_demo_shared', 'qk_demo_menu_status', 'qk_demo_habits', 'qk_demo_assistant', 'qk_demo_assistant_off', 'qk_demo_program',
+    'qk_coach_session', 'qk_coach_brain', 'qk_coach_correctives', 'qk_coach_bloodplan', 'qk_coach_programs', 'qk_coach_habits'],
+  // Cache Storage, a BroadcastChannel and the start of file names the person saves (backup, exports)
+  'not storage': ['shred-qk-vNNN', 'shred-quran-audio', 'shred-voice-1', 'shred-realspeed-', 'shred-cycle', 'shred-cycle-export', 'shred-pairing',
+    'shred-tracker-compare-', 'shred-session-', 'shred-backup-', 'shred-errors-', 'shred-accuracy-pairs-', 'shred-voice-', 'shred-cycle-', 'shred-cycle-export-', 'shred-diary-', 'shred-rehab-', 'shred-camera-vs-strap-'],
+};
+// A JSON store that parses to something empty ({}, [], { athletes: [] }) holds nothing.
+const lsHolds = raw => { if (raw == null || raw === '') return false; try { return holds(JSON.parse(raw)); } catch { return true; } };
+
+/** The browser's IndexedDB as { names, count } (count = records across every store; never creates a database). */
+export const browserIdb = (idb = globalThis.indexedDB) => ({
+  async names() { if (!idb?.databases) throw new Error('indexedDB.databases unavailable'); return (await idb.databases()).map(d => d.name).filter(Boolean); },
+  count: name => new Promise((res, rej) => {
+    const r = idb.open(name); // no version: opens what is there, never upgrades
+    r.onupgradeneeded = () => { try { r.transaction.abort(); } catch {} res(0); }; // did not exist after all: nothing kept
+    r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked'));
+    r.onsuccess = () => {
+      const db = r.result, names = [...db.objectStoreNames];
+      if (!names.length) { db.close(); return res(0); }
+      const tx = db.transaction(names, 'readonly'); let n = 0;
+      for (const s of names) { const q = tx.objectStore(s).count(); q.onsuccess = () => { n += q.result; }; }
+      tx.oncomplete = () => { db.close(); res(n); }; tx.onerror = tx.onabort = () => { db.close(); rej(tx.error || new Error('aborted')); };
+    };
+  }),
+});
+
+/** Names of stores outside S that hold this person's records. Fails closed: a store that cannot be read is listed. */
+export async function deviceHeld({ ls = globalThis.localStorage, idb = browserIdb(), cycle = null } = {}) {
+  const out = [];
+  try { for (const k of STORES.personal) if (lsHolds(ls?.getItem(k))) out.push(k); } catch { out.push('localStorage'); }
+  try {
+    const have = new Set(await idb.names());
+    for (const n of STORES['personal-db']) {
+      if (!have.has(n)) continue;
+      try { if ((await idb.count(n)) > 0) out.push(n); } catch { out.push(n); }
+    }
+  } catch { out.push('indexedDB'); }
+  try { if (await (cycle || (async () => (await import('./cycle/store.js')).hasCycleRecord({ ls })))()) out.push('cycle'); } catch { out.push('cycle'); }
+  return out;
+}
+
+/* ---------- Async work belongs to the session it started in ---------- */
+let EPOCH = 0, lastUid;
+/** The phone's data or account changed (sign-out, sign-in, local deletion): work started before this is obsolete. */
+export const bump = () => ++EPOCH;
+/** For Cloud's onSession: a new account or a sign-out ends the session; a token refresh for the same account does not. */
+export function bumpIfChanged(session) {
+  const uid = session?.user?.id || null;
+  if (lastUid === undefined) lastUid = uid; // first look (app start): nothing was running for another account yet
+  else if (uid !== lastUid || !uid) { lastUid = uid; bump(); }
+  return EPOCH;
+}
+export const epochNow = () => EPOCH;
+const staleError = () => Object.assign(new Error('The account changed while this was running, so its result was not used.'), { name: 'StaleSessionError', stale: true });
+export const isStale = e => !!(e && e.stale === true);
+
+/**
+ * Ties work to the account that is signed in now. Returns { uid, epoch, live(), guard(), cloud } where `cloud` is the
+ * same client, except that every request checks the session before it is sent and again before its answer is
+ * returned, and throws a stale error (isStale) instead. `also`: an extra condition, e.g. () => S === S0.
+ */
+export function pin(cloud, { also = null } = {}) {
+  const uid = cloud?.uid || null, epoch = EPOCH;
+  const live = () => !!uid && EPOCH === epoch && cloud?.uid === uid && (!also || !!also());
+  const guard = () => { if (!live()) throw staleError(); };
+  const wrapped = cloud && typeof cloud === 'object' ? new Proxy(cloud, {
+    get(t, k, r) { if (k === 'req') return async (...a) => { guard(); const out = await t.req(...a); guard(); return out; }; return Reflect.get(t, k, r); },
+    set(t, k, v) { return Reflect.set(t, k, v); },
+  }) : cloud;
+  return { uid, epoch, live, guard, cloud: wrapped };
+}
