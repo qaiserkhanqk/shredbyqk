@@ -22,7 +22,9 @@ ok('L1 the four new switches exist and are on by default', ['twinLab', 'viewerLa
 // 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app") and confirmed the Atlas licences. Was: off by default / unverified.
 ok('L2 twinLab needs Review my body on, and stays off for a known under-18', !twinLabOn({}, flags({ twinLab: true, bodyReview: false })) && twinLabOn({}, flags({ twinLab: true, bodyReview: true })) && !twinLabOn({ profile: { age: 16 } }, flags({ twinLab: true, bodyReview: true })));
 // 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app") and confirmed the Atlas licences. Was: off by default / unverified.
-ok('L3 turning the lab off turns nothing else off', bodyReviewOn({}, flags({ twinLab: false })) && readProtoFlags(flags({ twinLab: false })).atlasV2 === true);
+// 19 Dec 2026, deliberate change: the atlasV2 switch was retired (QK final brief, "Remove Atlas comprehensively"), so the
+// "nothing else off" check now uses switches that still exist. Was: ... && readProtoFlags(...).atlasV2 === true.
+ok('L3 turning the lab off turns nothing else off', bodyReviewOn({}, flags({ twinLab: false })) && readProtoFlags(flags({ twinLab: false })).viewerLarge === true && readProtoFlags(flags({ twinLab: false })).kneeModel === true);
 
 /* ---- Design tokens (§3) ---- */
 const texts = ['text', 'text2', 'muted', 'emerald', 'lime', 'good', 'warn', 'bad'], surfaces = ['bg', 'surface', 'surface2'];

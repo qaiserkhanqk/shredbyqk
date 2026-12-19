@@ -123,17 +123,15 @@ import * as freq from './frequency.js';
 import { ExerciseDetector, PICK_LIST } from './detect.js';
 import { initCalm, renderCalm, startCalmNow } from './calm.js';
 import { initMood, renderMood, renderMoodHome } from './moodui.js';
-import { atlasOn } from './proto-flags.js'; // QK Atlas staging gate (18 Dec 2026)
 import { urgentToday } from './urgent-note.js'; // help before celebrations (M1, 18 Dec 2026)
-import { bodyReviewOn, readProtoFlags } from './proto-flags.js'; // "Review my body" gate (js/twin/, 18 Dec 2026); the module loads only when on
-import * as PROTO from './proto-flags.js'; // PROTO.atlasOn exists once the QK Atlas branch is merged; until then it is undefined
+import { bodyReviewOn, readProtoFlags, retireLegacyFlags } from './proto-flags.js'; // "Review my body" gate (js/twin/, 18 Dec 2026); the module loads only when on
 // A lazy screen module that failed to load (offline, a blocked chunk) is not remembered: the next try fetches it again.
 // Only the import is retried; a module that loaded is initialised once, so its listeners are never added twice (UX audit 19 Dec 2026).
 function retryImport(p, clear) { return p.catch(e => { clear(); throw e; }); }
 let twinUI = null; // js/twin/twin-ui.js once loaded; null means nothing of the review exists on this page
 const twinMod = () => import('./twin/twin-ui.js').then(m => (twinUI = m));
 const twinHost = () => ({ S, persist: () => persist(), go: id => tab(id), toast: m => toast(m), lib: LIB, persona: OP.previewOn() ? OP.previewPersona()?.id || 'preview' : null,
-  anatomyOn: () => moveFlag('anatomyViewer'), openAnat: ctx => openAnat(ctx), atlasOn: () => { try { return typeof PROTO.atlasOn === 'function' && PROTO.atlasOn() === true; } catch { return false; } },
+  anatomyOn: () => moveFlag('anatomyViewer'), openAnat: ctx => openAnat(ctx),
   rehab: () => { const p = S.rehab?.active, c = p && COND[p.cond]; return c?.area && areaJointOf(c.area) ? { area: areaJointOf(c.area), side: p.injured === 'R' ? 'R' : 'L' } : null; } });
 let brainUI = null, brainLoaded = false;
 const brainMod = () => (brainUI ||= retryImport(import('./brainui.js'), () => { brainUI = null; }).then(m => { m.initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), say: (t, o) => say(t, o) }); brainLoaded = true; return m; }));
@@ -197,6 +195,7 @@ import { initBloodsSignup } from './bloods-signup.js'; // optional bloods step a
 import { initHormones, getCycleSignals as hormonesCycleSignals } from './hormones-ui.js'; // hormone results, home test strips and her own patterns (Bloods page)
 import * as runMod from './running.js';
 import * as lockMod from './lock.js';
+import { lockAreaFor } from './scanprivacy.js'; // one list of locked screens, checked inside tab() (QK final brief §5, 19 Dec 2026)
 import * as heavier from './heavier.js';
 import * as goalsMod from './goals.js';
 import * as depth from './sportdepth.js';
@@ -263,17 +262,6 @@ const gutMod = () => (gutUI ||= retryImport(import('./gut-ui.js'), () => { gutUI
 // Scalp scanner (prototype, flag scalpScanner in js/proto-flags.js): js/scalp-ui.js, opened from the Hair page.
 let scalpUI = null, scalpLoaded = null;
 const scalpMod = () => (scalpUI ||= retryImport(import('./scalp-ui.js'), () => { scalpUI = null; }).then(m => { m.initScalp({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id), N }); return (scalpLoaded = m); }));
-// 3D skin and scalp cross-section (prototype, flag skinTissue3D in js/proto-flags.js): js/skin3d.js, mounted once per
-// page into #skTissue / #hrTissue. Nothing is loaded while the flag is off.
-const tissueMounts = {};
-function mountTissue(id) {
-  import('./proto-flags.js').then(({ readProtoFlags }) => {
-    const el = $(id === 'hair' ? '#hrTissue' : '#skTissue'); if (!el) return;
-    if (!readProtoFlags().skinTissue3D) { tissueMounts[id]?.stop(); delete tissueMounts[id]; el.hidden = true; return; }
-    if (tissueMounts[id]) return;
-    import('./skin3d.js').then(m => { tissueMounts[id] = m.mountTissue3D(el, { kind: id === 'hair' ? 'scalp' : 'face', size: m.tissueSize(Math.min(innerWidth, el.parentElement?.clientWidth || innerWidth)) }); }).catch(e => console.warn('skin 3D', e));
-  }).catch(e => console.warn('proto flags', e));
-}
 // OA class, flare-day switch and brisk walking plan (js/programmes-ui.js, 2026-12-10).
 let progUI = null;
 const progMod = () => (progUI ||= retryImport(import('./programmes-ui.js'), () => { progUI = null; }).then(m => { m.initProgrammes({ S, persist: () => persist(), toast: t => toast(t), rerender: () => renderRehab() }); return m; }));
@@ -302,6 +290,7 @@ const $$ = s => [...document.querySelectorAll(s)];
 // 2026-12-03). The web version keeps pinch-zoom for people who need it.
 try { if (window.Capacitor?.isNativePlatform?.()) document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'); } catch { /* no native bridge */ }
 let S = store.load();
+retireLegacyFlags(); // QK Atlas and the skin cross-section are retired (19 Dec 2026): old switches and the ?atlas=1 tab latch are cleared
 setAgeSource(() => S.profile); // js/aigate.js: AI-server features (Gemini) are for 18 and over
 let pickingWeek = false; // the number chips under "This week" are open (declared early: renderLifeCards runs at boot)
 // Declared early: renderLifeCards runs at boot and reaches guideCard(), which reads GUIDE.
@@ -542,6 +531,9 @@ function renderHealthHub() {
 function tab(id, how) {
   // An old, unknown or non-screen id (an element that is not a .screen) never leaves a blank page: Home instead (19 Dec 2026).
   id = HH.canonicalTab(id); if (!document.getElementById(id)?.classList.contains('screen')) { if (id) console.warn('not a screen:', id); id = 'today'; }
+  // Face lock on EVERY way in (deep link, notification, restored route, window.__shred.tab, back), not only taps: a locked
+  // screen opens only after the phone's own check; until then the current screen stays (QK final brief §5, 19 Dec 2026).
+  { const area = lockAreaFor(id); if (area && lockMod.isLocked(area)) { if (!$('.screen.on')) tab('today'); lockMod.unlock().then(ok => { if (ok) tab(id, how); else toast('Locked. Use Face ID to open it.'); }).catch(() => toast('Locked. Use Face ID to open it.')); return; } } // nothing on screen yet (start-up): Home, never a blank page
   const cur = $('.screen.on')?.id || null, from = cameFrom || cur; cameFrom = null;
   if (how === 'tab' || how === 'link') navStack = [];
   else if (how !== 'back' && id !== cur) navStack = HH.forward(navStack, from, id, { y: Math.round(globalThis.scrollY || 0), focus: focusToken(), ...(from === 'train' ? { date: tdayKey } : {}) }, staticParent);
@@ -602,7 +594,6 @@ function tab(id, how) {
   if (id === 'braincheck') routeLoad(id, bcMod, m => { m.renderBrainCheck(); const f = bcOpen; bcOpen = null; if (f) $(`#bcCheck [data-bcform="${f}"]`)?.click(); }); // "Weekly mood check: 4 questions" opens those questions (19 Dec 2026)
   else bcOpen = null;
   if (id === 'scalp') routeLoad(id, scalpMod, m => m.renderScalp());
-  if (id === 'skin' || id === 'hair') mountTissue(id); // 3D skin / scalp block (prototype flag skinTissue3D)
   if (id === 'combine') renderCombine();
   if (id === 'board') renderBoard();
   if (id === 'report') renderReport();
@@ -611,15 +602,6 @@ function tab(id, how) {
   if (id === 'food') { renderFood(); import('./bowl-ui.js').then(m => m.renderBowls($('#foodBowls'), { S, persist: () => persist(), toast: m2 => toast(m2) })).catch(e => console.warn('My bowls', e)); }
   if (id === 'scan') $('#hipWrap').hidden = S.profile.sex === 'male';
   backnav.arrive(id);
-  // QK Atlas (staging, js/atlas-v2/): one Explore button on supported screens, only when atlasOn() (js/proto-flags.js).
-  if (atlasOn()) {
-    import('./atlas-v2/host.js').then(m => {
-      if (!document.getElementById(id)?.classList.contains('on')) return;
-      m.route(id, () => S);
-      // "What the app has learned" stays the last card on Nutrition (UX sweep #11, QK 5 Dec): the Explore button goes above it.
-      if (id === 'food') { const b = $('#food > [data-qk-atlas]'), mem = $('#foodMemory'); if (b && mem) mem.before(b); }
-    }).catch(e => console.warn('Atlas unavailable', e));
-  }
 }
 backnav.initEdgeSwipe();
 // Prayer times (js/prayer.js): settings in Me > Profile. Today shows one line: the next prayer, or iftar and suhoor in Ramadan.
@@ -3710,13 +3692,13 @@ if (!cloud) { demoInbox(); document.addEventListener('visibilitychange', () => {
 if (cloud) {
   $('#clSend').onclick = async () => { const e = $('#clEmail').value.trim(); if (!e) return; try { await cloud.sendCode(e); $('#clStep2').hidden = false; toast('Code sent. Check your email.'); } catch (err) { toast(err.message); } };
   $('#clVerify').onclick = async () => { try { await cloud.verify($('#clEmail').value, $('#clCode').value);
-    twinUI?.onLeave(); resetBoard('account'); if (owner.claim(S, cloud.uid, { vault: await cycleVault() }) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
+    twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); resetBoard('account'); if (owner.claim(S, cloud.uid, { vault: await cycleVault() }) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
   $('#clJoin').onclick = async () => {
     try { const name = await cloud.joinCoach($('#clInvite').value.trim()); if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) setShare(S.rehab.active, false); persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
   };
   // Signing out forgets the board standing and ends usage sharing for that account (17 Dec 2026, brief §1B).
-  $('#clOut').onclick = () => { twinUI?.onLeave(); resetBoard('logout'); cloud.signOut(); S.cloud = {}; usageAccount(S, null); cancelBarrierPresentation(); persist(); renderCoachLink(); };
+  $('#clOut').onclick = () => { twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); lockMod.lockNow(); resetBoard('logout'); cloud.signOut(); S.cloud = {}; usageAccount(S, null); cancelBarrierPresentation(); persist(); renderCoachLink(); };
   // Delete the server account and everything stored with it (Apple 5.1.1(v)). Data on this phone stays; Settings > Delete all my data removes that.
   $('#clDelete').onclick = async () => {
     if (!confirm('Delete your coach account? This deletes your account and everything stored with it on the coach server: training, food, check-ins, chats, scores and shared rehab records. It cannot be undone. Data on this phone is not deleted.')) return;
@@ -8613,7 +8595,6 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-tape
 try { renderTape(); } catch {}
 
 /* ---------- Face lock (js/lock.js): photos by default; journal and cycle if switched on ---------- */
-const LOCK_FOR = { skin: 'photos', hair: 'photos', scalp: 'photos', scan: 'photos', cycle: 'cycle' };
 async function renderLock() {
   const ok = await lockMod.lockSupported(), on = lockMod.lockIsOn(), areas = lockMod.lockAreas(), wrap = $('#pLockWrap'); if (!wrap) return;
   $('#pLockNote').textContent = ok ? 'Keeps your photos behind this phone\'s own Face ID or fingerprint. The app never sees your face. Once opened, it stays open for 5 minutes.' : 'Face lock needs a phone with Face ID, a fingerprint reader or a screen lock, opened over a secure connection.';
@@ -8630,7 +8611,7 @@ renderLock();
 // Opening a locked screen asks the phone to check first. Capture phase, so it runs before the screen opens.
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go], [data-tab], [data-brain]'); if (!g || g.dataset.unlocked) return;
-  const area = g.dataset.brain ? (['journal', 'gratitude'].includes(g.dataset.brain) ? 'journal' : null) : LOCK_FOR[g.dataset.go || g.dataset.tab];
+  const area = g.dataset.brain ? (['journal', 'gratitude'].includes(g.dataset.brain) ? 'journal' : null) : lockAreaFor(g.dataset.go || g.dataset.tab);
   if (!area || !lockMod.isLocked(area)) return;
   e.preventDefault(); e.stopPropagation();
   lockMod.unlock().then(ok => { if (!ok) return toast('Locked. Use Face ID to open it.'); g.dataset.unlocked = '1'; g.click(); delete g.dataset.unlocked; });

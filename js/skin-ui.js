@@ -7,6 +7,8 @@ import * as BP from './beauty/profile.js';
 import * as FO from './beauty/focus.js'; // today's focus and the red-flag sources (14 Dec 2026 5/5 work (skin))
 import * as BL from './bloods.js';
 import * as RU from './skinroutine-ui.js'; // personal routine, tracker and weak-link loop (2026-12-10)
+import * as SC from './skinscan.js'; // guided face scan: saved, good-quality scans only (19 Dec 2026)
+import { idbRequest, deleteAll } from './scanprivacy.js';
 
 let X = null;
 const $ = q => document.querySelector(q);
@@ -17,10 +19,11 @@ const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 /* ---------- Photo storage: IndexedDB on this phone ---------- */
-const db = () => new Promise((res, rej) => { const r = indexedDB.open('shred_skin', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-const put = async (id, blob) => { const d = await db(); await new Promise((res, rej) => { const t = d.transaction('photos', 'readwrite'); t.objectStore('photos').put(blob, id); t.oncomplete = res; t.onerror = () => rej(t.error); }); d.close(); };
-const get = async id => { const d = await db(); const v = await new Promise((res, rej) => { const r = d.transaction('photos').objectStore('photos').get(id); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); d.close(); return v; };
-const del = async id => { const d = await db(); await new Promise(res => { const t = d.transaction('photos', 'readwrite'); t.objectStore('photos').delete(id); t.oncomplete = res; t.onerror = res; }); d.close(); };
+// Errors reject (19 Dec 2026): a failed write or delete is never reported as done.
+const req = (mode, fn) => idbRequest('shred_skin', 'photos', mode, fn);
+const put = (id, blob) => req('readwrite', s => s.put(blob, id));
+const get = id => req('readonly', s => s.get(id));
+const del = id => req('readwrite', s => s.delete(id));
 /** Shrinks a photo to 480 px wide (about 40 KB) and measures its brightness. */
 async function shrink(file) {
   const img = await createImageBitmap(file), w = 480, h = Math.round(img.height / img.width * w), c = document.createElement('canvas');
@@ -114,25 +117,26 @@ function mapSVG(table) {
 }
 function renderPhotoCheck() {
   const el = $('#skPhotoCheck'); if (!el) return;
-  const checks = X.S.skinCheck?.checks || [], c = checks[checks.length - 1] || null, table = c ? Z.zoneTable(c.zones) : null;
+  // Only saved, good-quality scans feed the map, the table and the use / avoid list (QK final brief §5, 19 Dec 2026).
+  const c = SC.usableChecks(X.S.skinCheck?.checks || []).slice(-1)[0] || null, table = c ? Z.zoneTable(c.zones) : null;
   const t = BP.skinType(X.S), pregnant = BP.isPregnant(X.S);
-  const rec = C.recommend({ type: t.type, sensitive: t.sensitive, typeWhy: t.why, concerns: c && c.lightOk !== false ? C.concernsFrom(c.zones) : {}, pregnant, minor: BP.isMinor(X.S) });
+  const rec = C.recommend({ type: t.type, sensitive: t.sensitive, typeWhy: t.why, concerns: c ? C.concernsFrom(c.zones) : {}, pregnant, minor: BP.isMinor(X.S) });
   const ua = Z.useAvoid(rec, table, { pregnant, sensitive: t.sensitive, type: t.type });
   const cell = (row, col) => { if (!row || row[col.id] == null) return '<td class="muted">–</td>'; return `<td class="${LVL(row[col.id])}">${col.counted ? `${row.breakoutCount ?? 0}` : Z.word(row[col.id])}</td>`; };
-  el.innerHTML = `<div class="card-head"><b>Skin check</b><span class="muted small">${c ? new Date(c.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'on this phone'}</span></div>
-    <p class="small" style="margin:0">${c ? 'Oil, pigmentation, redness and breakouts, by zone.' : 'One face photo shows oil, pigmentation, redness and breakouts by zone.'}</p>
-    <div class="sk-zwrap">${mapSVG(table)}
-      ${table ? `<table class="sk-ztable" id="skZones"><thead><tr><th scope="col"><span class="sr-only">Zone</span></th>${Z.COLS.map(col => `<th scope="col">${esc(col.label)}</th>`).join('')}</tr></thead>
-        <tbody>${Z.MAP_ZONES.map(z => `<tr data-zone="${z.id}"><th scope="row">${esc(z.label)}</th>${Z.COLS.map(col => cell(table[z.id], col)).join('')}</tr>`).join('')}</tbody></table>`
-        : '<p class="muted small" style="margin:0">Your zones show here after your first photo.</p>'}</div>
-    ${c?.lightOk === false ? '<p class="small plan-short" style="margin:0">Light was not ideal in that photo. Try again by a window.</p>' : ''}
-    <button type="button" class="cta" data-go="skincheck" id="lgSkinCheck">${c ? 'Take a new skin photo' : 'Take a skin photo'}</button>
+  el.innerHTML = `<div class="card-head"><b>Scan face</b><span class="muted small">on this phone</span></div>
+    <button type="button" class="cta" data-go="skincheck" id="lgSkinCheck" data-scanface>Scan face</button>
+    <p class="small" id="skLast" style="margin:0">${c ? `Last scan ${day(c.at)}: ${esc(SC.resultLines(c.zones)[0])}` : 'No saved scans yet.'}</p>
+    <div class="btn-row sc-links"><button type="button" class="linkbtn small" data-go="skinroutine">Your routine ›</button><button type="button" class="linkbtn small" data-go="skincheck">History and skin type ›</button></div>
+    ${table ? `<details id="skZoneFold"><summary class="linkbtn small">Zones from your last scan</summary><div class="sk-zwrap">${mapSVG(table)}
+      <table class="sk-ztable" id="skZones"><thead><tr><th scope="col"><span class="sr-only">Zone</span></th>${Z.COLS.map(col => `<th scope="col">${esc(col.label)}</th>`).join('')}</tr></thead>
+        <tbody>${Z.MAP_ZONES.map(z => `<tr data-zone="${z.id}"><th scope="row">${esc(z.label)}</th>${Z.COLS.map(col => cell(table[z.id], col)).join('')}</tr>`).join('')}</tbody></table></div></details>` : ''}
     <div class="grid2 sk-ua"><div class="stack" style="gap:4px" id="skUse"><span class="eyebrow">Use</span><ul class="sk-list">${ua.use.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></div>
-      <div class="stack" style="gap:4px" id="skAvoid"><span class="eyebrow">Avoid</span><ul class="sk-list">${ua.avoid.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></div></div>
-    ${c ? '<button type="button" class="linkbtn" data-go="skincheck">More: full check, skin type and ingredients</button>' : ''}`;
+      <div class="stack" style="gap:4px" id="skAvoid"><span class="eyebrow">Avoid</span><ul class="sk-list">${ua.avoid.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></div></div>`;
 }
 
 function onClick(e) {
+  // "Scan face" opens the camera on arrival (js/skincheck-ui.js reads this once, within a few seconds of the tap).
+  if (e.target.closest('[data-scanface]')) globalThis.__qkScanIntent = { kind: 'face', at: Date.now() };
   if (RU.onCardClick(e)) return renderSkin();
   const s = st(), r = e.target.closest('[data-skrate]');
   if (r) { const [id, v] = r.dataset.skrate.split('|'); (X.draft ||= {})[id] = +v; return renderSkin(); }
@@ -142,7 +146,11 @@ function onClick(e) {
     X.draft = null; X.persist(); renderSkin(); return X.toast('Saved. See you next week.');
   }
   if (e.target.closest('[data-skdelall]') && (typeof confirm !== 'function' || confirm('Delete all your skin photos from this phone?'))) {
-    Promise.all(s.photos.map(p => del(p.id))).then(() => { s.photos = []; X.lightMsg = ''; X.persist(); renderSkin(); X.toast('Photos deleted'); });
+    // Only what was really deleted leaves the list; a failed delete says so (19 Dec 2026: it used to say "Photos deleted" anyway).
+    const keep = []; deleteAll(s.photos.map(p => () => del(p.id).catch(e => { keep.push(p); throw e; }))).then(r => {
+      s.photos = keep; X.lightMsg = ''; X.persist(); renderSkin();
+      X.toast(r.ok ? 'Photos deleted' : `${r.failed} photo${r.failed === 1 ? '' : 's'} could not be deleted. Try again.`);
+    });
   }
 }
 async function onChange(e) {

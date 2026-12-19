@@ -2,19 +2,23 @@
 // Flag OFF: no button, screen says it is off. Flag ON: Hair → scanner, tone question, live camera with guide (fake
 // camera), blurred photo refused, good photo gives photo estimates, save, a second photo 3 months later, slider and
 // side-by-side compare with change lines, red flag → doctor card here and on the Hair page, delete all.
-// Screenshots of each step go to docs/screenshots/scalp/ for QK.
+// Screenshots of each step go to docs/review/final-2026-12-19/shots/scan/ (scalp-*) for QK.
+// 19 Dec 2026 (QK final brief §5): updated for the guided scan. Deliberate changes, each marked below: Hair opens on a
+// "Scan scalp" card (no separate scanner button), one live instruction instead of a checklist, a poor photo gives one
+// reason and Retake, no scalp-showing / parting-width numbers anywhere, scalp skin read only after the tone answer.
 // Run: NODE_PATH=<folder with playwright> node tests/scalp-ui.cjs
 const { launch, finishSignUp } = require('./browser.cjs');
 const fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '..'), SHOTS = path.join(ROOT, 'docs/screenshots/scalp');
+const ROOT = path.resolve(__dirname, '..'), SHOTS = path.join(ROOT, 'docs/review/final-2026-12-19/shots/scan');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 let fails = 0, count = 0;
 const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
 const DAY = 864e5;
 
+// 19 Dec 2026: scalpScanner now defaults on (ec8a43c5), so the flag-off run sets it off explicitly.
 async function context(b, flagOn) {
   const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 428, height: 926 }, deviceScaleFactor: 2, permissions: ['camera'] });
-  await c.addInitScript(on => { try { localStorage.setItem('qk_openfolds', '1'); if (on) localStorage.setItem('shred_proto_flags_v1', JSON.stringify({ scalpScanner: true })); } catch {} }, flagOn);
+  await c.addInitScript(on => { try { localStorage.setItem('qk_openfolds', '1'); localStorage.setItem('shred_proto_flags_v1', JSON.stringify({ scalpScanner: !!on })); } catch {} }, flagOn);
   await c.route('https://shred.local/**', r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
   await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
@@ -40,8 +44,8 @@ const photo = (p, { part = 0.08, blur = 0, seed = 3 } = {}) => p.evaluate(({ par
   return c.toDataURL('image/png').split(',')[1];
 }, { part, blur, seed });
 const upload = async (p, b64, name = 'scalp.png') => { await p.setInputFiles('#spFile', { name, mimeType: 'image/png', buffer: Buffer.from(b64, 'base64') }); await p.waitForTimeout(700); };
-const shot = (p, name) => p.screenshot({ path: path.join(SHOTS, name), fullPage: false });
-const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHOTS, name) });
+const shot = (p, name) => p.screenshot({ path: path.join(SHOTS, 'scalp-' + name), fullPage: false });
+const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHOTS, 'scalp-' + name) });
 
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -50,7 +54,7 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
   /* ---------- Flag OFF ---------- */
   { const { c, p, errs } = await context(b, false);
     await openHair(p);
-    check('flag off: Hair page has no scanner button', await p.evaluate(() => !document.querySelector('#hrScalp')));
+    check('flag off: Hair page has no scanner button', await p.evaluate(() => !document.querySelector('#hair [data-hrscalp]'))); // 19 Dec 2026: the button lives on the Scan scalp card
     // Even if someone reaches the screen another way, it stays off.
     await p.evaluate(() => { const x = document.createElement('button'); x.dataset.go = 'scalp'; x.id = 'tmpGo'; document.querySelector('#hair').append(x); x.click(); }); await p.waitForTimeout(600);
     check('flag off: scanner screen says it is off', await p.evaluate(() => !document.querySelector('#spOff').hidden && document.querySelector('#spMain').hidden && /switched off/.test(document.querySelector('#spOff').textContent)));
@@ -60,25 +64,36 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
   /* ---------- Flag ON ---------- */
   const { c, p, errs } = await context(b, true);
   await openHair(p);
-  check('flag on: Hair page shows the scanner button', await p.waitForSelector('#hrScalp', { state: 'visible', timeout: 10000 }).then(() => true, () => false));
-  await p.click('#hrScalp'); await p.waitForTimeout(700);
+  // 19 Dec 2026: Hair opens on "Scan scalp" (first card, last result, routine and history links); one way in.
+  check('flag on: Hair page opens on a "Scan scalp" card', await p.waitForSelector('#hrCheck [data-scanscalp]', { state: 'visible', timeout: 10000 }).then(() => true, () => false) && /Scan scalp/.test(await p.textContent('#hrCheck')) && !(await p.$('#hrScalp')));
+  check('Hair: the Scan scalp card is the first card on the page', await p.evaluate(() => document.querySelector('#hair > .card:not([hidden])')?.id === 'hrCheck'));
+  await p.evaluate(() => window.scrollTo(0, 0)); await shot(p, '0-hair-390.png');
+  await p.click('#hrCheck .sc-links [data-hrscalp]'); await p.waitForTimeout(700);
   check('scanner screen opens', await p.evaluate(() => document.querySelector('#scalp').classList.contains('on') && !document.querySelector('#spMain').hidden));
   check('five views listed', await p.evaluate(() => document.querySelectorAll('[data-spview]').length === 5));
   check('photos-stay-on-phone line shown', /stay on this phone/.test(await p.textContent('#spIntro')));
+  check('scanner opens on "Scan scalp" with one button', /Scan scalp/.test(await p.textContent('#spIntro')) && await p.isVisible('#spStart'));
+  // 19 Dec 2026: without the hair-against-scalp answer, scalp skin is not read (no guessed contrast).
+  await p.click('[data-spview=parting]'); await p.waitForTimeout(300);
+  await upload(p, await photo(p, { part: 0.06 }), 'no-tone.png');
+  check('no tone answer yet: scalp skin is not read and it says why', /hair against your scalp/.test(await p.textContent('#spSkinWhy').catch(() => '')) && !(await p.$('[data-ro=flakes]')));
+  await p.click('[data-spdiscard]'); await p.waitForTimeout(200);
+  check('Discard keeps nothing', await p.evaluate(() => (window.__shred.S.beauty.hair.scalp.scans || []).length === 0));
   await p.click('[data-sptone=darker]'); await p.waitForTimeout(300);
   check('tone answer saved', await p.evaluate(() => window.__shred.S.beauty.hair.scalp.setup.tone === 'darker'));
   // Shorter process (18 Dec 2026): pick what to track; the first time is all five as a starting point.
+  await p.evaluate(() => document.querySelectorAll('#spIntro details').forEach(d => { d.open = true; })); // 19 Dec 2026: settings fold
   await p.click('[data-spfocus=top]'); await p.waitForTimeout(300);
-  check('focus saved and first visit asks for all five', await p.evaluate(() => window.__shred.S.beauty.hair.scalp.setup.focus === 'top') && /Due now: 5 photos/.test(await p.textContent('#spPlan')) && /starting point/.test(await p.textContent('#spPlan')), await p.textContent('#spPlan'));
+  check('focus saved and first visit asks for all five', await p.evaluate(() => window.__shred.S.beauty.hair.scalp.setup.focus === 'top') && /Due now: crown, parting, front, left temple, right temple\./.test(await p.textContent('#spPlan')), await p.textContent('#spPlan')); // 19 Dec 2026: names the views instead of a count
   check('photo is taken by itself by default', await p.evaluate(() => document.querySelector('#spAuto').checked && !document.querySelector('#spTimer').checked));
   await p.evaluate(() => window.scrollTo(0, 0)); await shot(p, '1-start.png');
 
   // Live camera (Chromium's fake camera): guide drawn, live checks run.
   await p.click('[data-spview=parting]'); await p.waitForTimeout(400);
   await p.click('[data-spcam=back]');
-  await p.waitForFunction(() => document.querySelector('#spVideo')?.videoWidth > 0 && /Sharp/.test(document.querySelector('#spChecks')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+  await p.waitForFunction(() => document.querySelector('#spVideo')?.videoWidth > 0 && !/Starting/.test(document.querySelector('#spCamMsg')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
   check('camera starts and the guide is drawn', await p.evaluate(() => { const v = document.querySelector('#spVideo'); return v.videoWidth > 0 && !!document.querySelector('#spCam .sp-guide line'); }));
-  check('live checks show sharp / light', /Sharp/.test(await p.textContent('#spChecks')) && /Light/.test(await p.textContent('#spChecks')), await p.textContent('#spChecks'));
+  check('one live instruction, no checklist', !(await p.$('#spChecks')) && (await p.textContent('#spCamMsg')).length > 5, await p.textContent('#spCamMsg')); // 19 Dec 2026
   await p.locator('#spCapture').scrollIntoViewIfNeeded(); await shotEl(p, '#spCapture', '2-camera-guide.png');
   await p.evaluate(() => { document.querySelector('#spTimer').checked = false; document.querySelector('#spAuto').checked = false; });
   await p.click('#spSnap'); await p.waitForTimeout(1500);
@@ -87,22 +102,24 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
 
   // A blurred photo is refused.
   await upload(p, await photo(p, { blur: 8 }), 'blurred.png');
-  check('blurred photo refused with a reason', await p.evaluate(() => !!document.querySelector('[data-issue=blur]') && !document.querySelector('[data-spsave]')));
+  check('blurred photo: one reason and Retake, nothing else', await p.evaluate(() => /Blurred/.test(document.querySelector('#spPoor')?.textContent || '') && !!document.querySelector('#spRetake') && !document.querySelector('[data-spsave]') && !document.querySelector('#spReadout') && !document.querySelector('#spNow'))); // 19 Dec 2026
   await p.locator('#spReview').scrollIntoViewIfNeeded(); await shotEl(p, '#spReview', '3-blurred-refused.png');
 
   // A good photo: estimates, labelled as photo estimates.
   await upload(p, await photo(p, { part: 0.06 }), 'parting-dec.png');
   const est = await p.textContent('#spReview');
-  check('good photo: sharp and well lit', /Sharp and well lit/.test(est), est.slice(0, 200));
-  check('good photo: scalp share and parting width shown', /Scalp showing in the box: \d/.test(est) && /Parting width: \d/.test(est), est.slice(0, 400));
-  check('estimates labelled "not a medical reading"', /not a medical reading/.test(est));
+  // 19 Dec 2026: no density-like numbers (scalp showing, parting width) and no redness reading; words and limits only.
+  check('good photo: not saved yet, with Save, Discard and Retake', /not saved yet/.test(est) && await p.isVisible('[data-spsave]') && await p.isVisible('[data-spdiscard]'), est.slice(0, 200));
+  check('good photo: no scalp-showing, parting-width or redness numbers', !/Scalp showing|Parting width|Redness/.test(est), est.slice(0, 400));
+  check('says what a photo cannot tell (density, loss, regrowth; lint, residue, glare)', /density, loss or regrowth/.test(est) && /lint/.test(est) && /glare/.test(est));
+  check('no shampoo or medicated care from the photo', !/shampoo|zinc|selenium|ketoconazole|medicated/i.test(await p.textContent('#spReadout') + await p.textContent('#spFirst').catch(() => '')));
   await p.fill('#spWash', '2'); await p.click('[data-sprate=itch]');
   await p.locator('#spReview').scrollIntoViewIfNeeded(); await shotEl(p, '#spReview', '4-photo-estimates.png');
   await p.click('[data-spsave]'); await p.waitForTimeout(800);
-  check('after saving it moves on to the next photo due', await p.evaluate(() => document.querySelector('[data-spview].on')?.dataset.spview === 'crown') && /Due now: 4 photos/.test(await p.textContent('#spPlan')), await p.textContent('#spPlan'));
+  check('after saving it moves on to the next photo due', await p.evaluate(() => document.querySelector('[data-spview].on')?.dataset.spview === 'crown') && /Due now: crown, front, left temple, right temple\./.test(await p.textContent('#spPlan')), await p.textContent('#spPlan'));
   await p.click('[data-spview=parting]'); await p.waitForTimeout(400);
   const s1 = await p.evaluate(() => window.__shred.S.beauty.hair.scalp.scans);
-  check('saved: one scan with light, sharpness, estimate, wash day, rating', s1.length === 1 && s1[0].view === 'parting' && s1[0].measures.share > 0 && s1[0].wash === 2 && s1[0].ratings.itch === true, JSON.stringify(s1));
+  check('saved: one scan with light, sharpness, wash day, rating', s1.length === 1 && s1[0].view === 'parting' && !!s1[0].light && s1[0].wash === 2 && s1[0].ratings.itch === true, JSON.stringify(s1));
   check('picture kept in this phone\'s storage, not in the app data', await p.evaluate(async id => { const d = await new Promise(r => { const q = indexedDB.open('shred_scalp', 1); q.onsuccess = () => r(q.result); }); const v = await new Promise(r => { const q = d.transaction('photos').objectStore('photos').get(id); q.onsuccess = () => r(q.result); }); d.close(); return v instanceof Blob && !JSON.stringify(window.__shred.S).includes('data:image'); }, s1[0].id));
   check('one photo: compare asks for a second', /After two photos/.test(await p.textContent('#spCompare')));
 
@@ -115,7 +132,7 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
   const cmpText = await p.textContent('#spCompare');
   check('compare: slider with both dates', await p.evaluate(() => !!document.querySelector('#spSlide') && !!document.querySelector('#spRange') && document.querySelectorAll('#spSlide .sp-tag').length === 2));
   check('compare: same light and wash day → fair to compare', /fair to compare/.test(cmpText), cmpText.slice(0, 300));
-  check('compare: change lines say wider / more', /Parting width: wider/.test(cmpText) && /Scalp showing in the box: more/.test(cmpText), cmpText);
+  check('compare: no parting-width or scalp-showing change lines (no density claims)', !/Parting width|Scalp showing/.test(cmpText), cmpText); // 19 Dec 2026: deliberate removal
   await p.fill('#spRange', '70'); await p.dispatchEvent('#spRange', 'input'); await p.waitForTimeout(100);
   check('slider moves the earlier photo', await p.evaluate(() => /inset\(0px 30%|inset\(0 30%/.test(document.querySelector('#spTop').style.clipPath)), await p.evaluate(() => document.querySelector('#spTop').style.clipPath));
   await p.locator('#spCompare').scrollIntoViewIfNeeded(); await shotEl(p, '#spCompare', '5-compare-slider.png');
@@ -135,13 +152,13 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
   await p.evaluate(async b64 => {
     const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
     const c = document.createElement('canvas'); c.width = 600; c.height = 800; const g = c.getContext('2d');
-    const draw = () => g.drawImage(img, 0, 0, 600, 800); draw(); setInterval(draw, 100);
+    let n = 0; const draw = () => { g.drawImage(img, 0, 0, 600, 800); g.fillStyle = `rgba(${n++ % 2 ? 255 : 0},128,0,0.02)`; g.fillRect(0, 0, 600, 800); }; draw(); setInterval(draw, 100); // 19 Dec 2026: a faint change per frame like real sensor noise; byte-identical frames now count as a frozen camera
     navigator.mediaDevices.getUserMedia = async () => c.captureStream(10);
   }, still);
   await p.click('[data-spcam=back]');
   const auto = await p.waitForFunction(() => !document.querySelector('#spReview').hidden, null, { timeout: 15000 }).then(() => true, () => false);
   check('still camera: photo taken by itself, no tap', auto, await p.textContent('#spCamMsg').catch(() => ''));
-  check('the automatic photo passed the checks', await p.evaluate(() => !!document.querySelector('#spGood') && !!document.querySelector('[data-spsave]')));
+  check('the automatic photo passed the checks', await p.evaluate(() => !document.querySelector('#spPoor') && !!document.querySelector('[data-spsave]')));
   await p.click('[data-spretake]'); await p.waitForTimeout(200);
 
   // Red flag → doctor card here and on the Hair page.
@@ -154,7 +171,10 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
   check('red flag also on the Hair page doctor card', await p.evaluate(() => !document.querySelector('#hrFlags').hidden && !!document.querySelector('#hrFlags [data-flag=patches]')));
 
   // Delete all.
-  await p.click('#hrScalp'); await p.waitForTimeout(600);
+  // Never merge an older readable reading into a newer unreadable scan (19 Dec 2026).
+  await p.evaluate(() => { const sc = window.__shred.S.beauty.hair.scalp.scans; sc.push({ id: 'old1', view: 'crown', at: Date.now() - 40 * 864e5, rv: 4, skin: { flakes: 5, shine: 8 }, skinWhy: null, measures: {}, ratings: {}, flags: [] }, { id: 'new1', view: 'crown', at: Date.now(), rv: 4, skin: null, skinWhy: 'far', measures: {}, ratings: {}, flags: [] }); });
+  await p.click('#hrCheck .sc-links [data-hrscalp]'); await p.waitForTimeout(600);
+  { const rp = await p.textContent('#spResultPlan'); check('newest scan unreadable: says so, and shows nothing from the older scan', /close-up/i.test(rp) && !/Many visible|A few visible/.test(rp), rp.slice(0, 300)); }
   await p.click('[data-spwipe]'); await p.waitForTimeout(600);
   check('delete all: no scans and storage empty', await p.evaluate(async () => { const d = await new Promise(r => { const q = indexedDB.open('shred_scalp', 1); q.onsuccess = () => r(q.result); }); const n = await new Promise(r => { const q = d.transaction('photos').objectStore('photos').count(); q.onsuccess = () => r(q.result); }); d.close(); return n === 0 && window.__shred.S.beauty.hair.scalp.scans.length === 0; }));
   const all = await p.textContent('#scalp');

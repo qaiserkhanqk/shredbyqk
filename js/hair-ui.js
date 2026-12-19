@@ -10,6 +10,7 @@ import { beauty, isMinor } from './beauty/profile.js';
 import * as FO from './beauty/focus.js';
 import { readProtoFlags } from './proto-flags.js';
 import { checkHTML } from './longevity-plan.js'; // scalp scanner prototype (js/scalp-ui.js), OFF by default // today's focus and the red-flag sources (14 Dec 2026 5/5 work (hair))
+import * as SC from './scalp.js'; // newest comparable scalp result for the Scan scalp card (19 Dec 2026)
 
 let X = null, editing = false, starts = null, sessionPhoto = '';
 const $ = q => document.querySelector(q);
@@ -25,7 +26,7 @@ const split = t => { const m = String(t || '').match(/^.*?[.!?](\s|$)/); const a
 const db = () => new Promise((res, rej) => { const r = indexedDB.open('shred_hair', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const put = async (id, blob) => { const d = await db(); await new Promise((res, rej) => { const t = d.transaction('photos', 'readwrite'); t.objectStore('photos').put(blob, id); t.oncomplete = res; t.onerror = () => rej(t.error); }); d.close(); };
 const get = async id => { const d = await db(); const v = await new Promise((res, rej) => { const r = d.transaction('photos').objectStore('photos').get(id); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); d.close(); return v; };
-const clearAll = async () => { const d = await db(); await new Promise(res => { const t = d.transaction('photos', 'readwrite'); t.objectStore('photos').clear(); t.oncomplete = res; t.onerror = res; }); d.close(); };
+const clearAll = async () => { const d = await db(); try { await new Promise((res, rej) => { const t = d.transaction('photos', 'readwrite'); t.objectStore('photos').clear(); t.oncomplete = res; t.onerror = () => rej(t.error); }); } finally { d.close(); } }; // rejects on failure (19 Dec 2026)
 async function shrink(file) {
   const img = await createImageBitmap(file), w = 480, h = Math.round(img.height / img.width * w), c = document.createElement('canvas');
   c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
@@ -97,8 +98,12 @@ export async function renderHair() {
     <details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${flags.map(f => `<li class="small muted">${esc(srcOf(f))}</li>`).join('')}</ul></details>
     <p class="small" style="margin:0">${kid ? 'Tell a parent or carer, and see a doctor. ' : ''}A dermatologist is usually the right person; a GP can start with blood tests.</p>` : '';
 
+  // Hair opens on "Scan scalp" (QK final brief §5, 19 Dec 2026): the newest comparable result, one button, and the
+  // routine and history one tap away. Same short flow as Skin's "Scan face".
   { const on = readProtoFlags().scalpScanner && !kid, sc = H_scans(), el = $('#hrCheck'); el.hidden = !on;
-    el.innerHTML = on ? checkHTML({ id: 'hr', eyebrow: 'Scalp check', title: 'Scan your scalp', line: 'Guided camera photos. See how much scalp shows, flakes and shine, then get your plan: care, food, habits and scalp drills.', button: sc.length ? 'Open the scalp scanner' : 'Start your first scan', attr: 'data-hrscalp', last: sc.length ? `Last scan ${new Date(Math.max(...sc.map(x => x.at))).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : '' }) : ''; }
+    const now = SC.skinNow(sc), last = now.scan ? `Last scan ${day(now.scan.at)}: ${now.skin ? SC.readout(now.scan.view, null, now.skin, {}).lines.map(l => `${l.label.toLowerCase()} ${l.word.toLowerCase()}`).join(', ') : 'scalp skin not readable in that photo'}.` : (sc.length ? `Last photo ${day(Math.max(...sc.map(x => x.at)))}.` : '');
+    el.innerHTML = on ? `${checkHTML({ id: 'hr', eyebrow: 'Hair', title: 'Scan scalp', line: 'Guided photos of your parting, hairline and crown, taken the same way each time.', button: 'Scan scalp', attr: 'data-hrscalp data-scanscalp', last })}
+      <div class="btn-row sc-links"><button type="button" class="linkbtn small" data-hrscroll="hrProfile">Hair routine</button><button type="button" class="linkbtn small" data-hrscalp>History</button></div>` : ''; }
   $('#hrMinor').hidden = !kid; $('#hrMinor').innerHTML = kid ? `<p class="small" style="margin:0">${esc(H.MINOR_NOTE)}</p>` : '';
 
   const open = editing || todo.length;
@@ -145,7 +150,7 @@ export async function renderHair() {
     ${!s.keepPhotos && sessionPhoto ? `<figure><img src="${sessionPhoto}" alt="The photo you just took"><figcaption class="muted small">Not saved. Turn on "keep my photos" to compare over time.</figcaption></figure>` : ''}
     <p class="small" style="margin:0" id="hrLight">${esc(X.hairLight || (s.keepPhotos ? 'Photos stay on this phone and are not in the backup file.' : 'Off: only the date and the light reading are saved, not the photo.'))}</p>
     <label class="cta sk-file">Take a photo<input type="file" id="hrFile" accept="image/*" capture="environment" hidden></label>
-    ${readProtoFlags().scalpScanner ? '<button type="button" class="ghost full" id="hrScalp" data-hrscalp>Scalp scanner: five guided views, compare months (prototype)</button>' : ''}`;
+`; // the scanner button lives on the Scan scalp card above (one way in, 19 Dec 2026)
 
   // Patterns: only after enough weeks, always with the number of weeks behind them.
   const pat = s.counts.length >= H.PATTERN_MIN_WEEKS ? H.patterns(s.counts, sources()) : {};
@@ -184,6 +189,8 @@ function onClick(e) {
   const pl = e.target.closest('[data-hrpull]');
   if (pl) { s.pulls.push({ at: Date.now(), r: pl.dataset.hrpull }); if (s.pulls.length > 50) s.pulls.shift(); X.persist(); renderHair(); return X.toast(pl.dataset.hrpull === 'many' ? 'Saved. Please show your doctor rather than repeating the check.' : 'Saved.'); }
   if (e.target.closest('[data-hrbloods]')) return X.go?.('bloods');
+  const sc = e.target.closest('[data-hrscroll]'); if (sc) return $('#' + sc.dataset.hrscroll)?.scrollIntoView?.({ block: 'start' });
+  if (e.target.closest('[data-scanscalp]')) globalThis.__qkScanIntent = { kind: 'scalp', at: Date.now() }; // Scalp opens the camera on arrival
   if (e.target.closest('[data-hrscalp]')) return X.go?.('scalp');
 }
 async function onChange(e) {
@@ -191,7 +198,7 @@ async function onChange(e) {
   if (e.target.matches('[data-hrkeep]')) {
     if (!e.target.checked && s.photos.some(p => p.kept) && typeof confirm === 'function' && !confirm('Delete your saved hair photos from this phone?')) { e.target.checked = true; return; }
     s.keepPhotos = e.target.checked;
-    if (!s.keepPhotos) { try { await clearAll(); } catch {} s.photos = s.photos.map(p => ({ id: p.id, at: p.at, light: p.light })); }
+    if (!s.keepPhotos) { try { await clearAll(); } catch { s.keepPhotos = true; X.persist(); renderHair(); return X.toast('Your hair photos could not be deleted. Nothing was removed. Try again.'); } s.photos = s.photos.map(p => ({ id: p.id, at: p.at, light: p.light })); }
     X.persist(); return renderHair();
   }
   if (e.target.matches('[data-hrcycle]')) { s.useCycle = e.target.checked; X.persist(); return renderHair(); }

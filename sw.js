@@ -29,9 +29,6 @@ const SHELL = [
   'js/arlive.js',
   'js/tracker-table.js',
   'js/app.js',
-  'js/atlas-v2/host.js',
-  'js/atlas-v2/reuse.js',
-  'js/atlas-v2/viewer.js',
   'js/twin/core.js',
   'js/twin/bridge.js',
   'js/twin/host.js',
@@ -184,7 +181,6 @@ const SHELL = [
   'js/hr.js',
   'js/heartbeat.js',
   'js/heart3d.js', 'js/heart3d-worker.js',
-  'js/skin3d.js', 'js/skin3d-worker.js',
   'js/proto-flags.js',
   'js/hud.js',
   'js/fightcamp.js',
@@ -459,6 +455,8 @@ const SHELL = [
   'js/reprange.js',
   'js/aigate.js',
   'js/skincheck.js',
+  'js/skinscan.js',
+  'js/scanprivacy.js',
   'js/skincheck-ui.js',
   'js/skincare.js',
   'js/skinface.js',
@@ -554,7 +552,12 @@ self.addEventListener('fetch', e => {
     return Response.redirect('./?food=shared', 303);
   })());
 });
+// Retired for clients (QK final brief, 19 Dec 2026): Atlas modules and models and the skin cross-section. A page from an
+// older cached build that still asks for them gets a 410 from here, with no network request and nothing cached. Same list
+// as RETIRED_PATHS in js/asset-registry.js (tests/atlas-retired.test.mjs checks both).
+const RETIRED = /\/(models\/atlas-v2\/|js\/atlas-v2\/|js\/skin3d(-worker)?\.js)/;
 self.addEventListener('fetch', e => {
+  if (e.request.method === 'GET' && e.request.url.startsWith(self.location.origin) && RETIRED.test(new URL(e.request.url).pathname)) { e.respondWith(new Response('', { status: 410, statusText: 'Retired' })); return; }
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) return;
   if (/\/media\//.test(e.request.url)) return; // demo videos: left to the browser (they load in parts, which the cache can't store)
   const heavy = /\/(models|audio|vendor|data\/quran)\//.test(e.request.url); // the Quran text never changes: cache-first

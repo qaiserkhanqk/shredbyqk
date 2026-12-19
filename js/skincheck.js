@@ -55,7 +55,7 @@ export const SCALE_PX = 160, MIN_PIXELS = 150;
 export const SIGNS = Object.freeze([
   { id: 'tone', label: 'Uneven tone', what: 'how much the colour varies across the area' },
   { id: 'redness', label: 'Redness', what: 'how much redder parts look than your face\'s own average' },
-  { id: 'shine', label: 'Shine', what: 'bright, light-reflecting patches' },
+  { id: 'shine', label: 'Visible shine', what: 'bright, light-reflecting patches on the surface (not a measure of oil)' }, // 19 Dec 2026: was "Shine"
   { id: 'texture', label: 'Visible texture', what: 'fine detail such as pores and lines, as the camera sees it' },
   { id: 'spots', label: 'Dark spots', what: 'small patches darker than the skin around them' },
   { id: 'underEye', label: 'Under-eye darkness', what: 'how much darker under the eye looks than the cheek' },

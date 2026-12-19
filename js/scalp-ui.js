@@ -8,8 +8,10 @@ import { beauty, isMinor } from './beauty/profile.js';
 import { readProtoFlags } from './proto-flags.js';
 import { SEE_WHO } from './beauty/focus.js';
 import { planHTML, resultHTML } from './longevity-plan.js';
+import * as P from './scanprivacy.js';
+import * as FS from './skinscan.js'; // raw-pixel repeated-frame test, shared with the face scan // camera session, auto-stop and clean-up shared with the face scan (QK final brief §5, 19 Dec 2026)
 
-let X = null, view = 'crown', picked = false, cam = null, shot = null, cmp = { a: null, b: null, mode: 'slide' }, urls = [];
+let X = null, view = 'crown', picked = false, cam = null, shot = null, session = null, stopper = null, cmp = { a: null, b: null, mode: 'slide' }, urls = [];
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -24,13 +26,19 @@ const put = (id, blob) => tx('readwrite', s => s.put(blob, id));
 const get = id => tx('readonly', s => s.get(id));
 const wipe = () => tx('readwrite', s => s.clear());
 async function urlOf(id) { try { const b = await get(id); if (!b) return ''; const u = URL.createObjectURL(b); urls.push(u); return u; } catch { return ''; } }
-const freeUrls = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; };
+const freeUrls = () => { P.wipeVisuals({ urls }); urls = []; };
 
 export function initScalp(x) {
   X = x;
   const el = $('#scalp'); el.addEventListener('click', onClick); el.addEventListener('change', onChange); el.addEventListener('input', onInput);
 }
-export function leaveScalp() { stopCam(); shot = null; ratingsNow = {}; const r = $('#spReview'); if (r) r.hidden = true; } // an unsaved photo is dropped on leaving
+/** Leaving, signing out or switching person: camera off; the unsaved photo, its canvas, previews and object URLs cleared. */
+export function leaveScalp() {
+  stopCam(); dropShot(); ratingsNow = {}; freeUrls();
+  const r = $('#spReview'); if (r) { r.innerHTML = ''; r.hidden = true; }
+  P.wipeVisuals({ images: [...document.querySelectorAll('#scalp img')] });
+}
+function dropShot() { if (shot) P.wipeVisuals({ canvases: [shot.canvas] }); shot = null; }
 
 /* ---------- Drawing ---------- */
 const GUIDE = {
@@ -52,13 +60,19 @@ export async function renderScalp() {
   const s = st(), pl = SC.plan(s.scans, s.setup.focus || 'both');
   if (!picked && pl.views.length) view = pl.views[0]; // open on the first photo due
   const v = SC.viewById(view), names = ids => ids.map(id => SC.viewById(id).short.toLowerCase()).join(', ');
-  $('#spIntro').innerHTML = `<div class="card-head"><b>Photos the same way each time</b><span class="muted small">prototype</span></div>
-    <div class="hr-q"><span class="small"><b>What do you want to track?</b></span><div class="chips-wrap" role="group" aria-label="What do you want to track">${Object.entries(SC.FOCUS).map(([id, f]) => `<button type="button" class="mchip${(s.setup.focus || 'both') === id ? ' on' : ''}" aria-pressed="${(s.setup.focus || 'both') === id}" data-spfocus="${id}">${esc(f.label)}</button>`).join('')}</div>
-    <p class="muted small" style="margin:0">Those photos once a month; the others every 3 months so nothing is missed.</p></div>
-    <p class="small" style="margin:0" id="spPlan">${pl.views.length ? `<b>Due now: ${pl.views.length} photo${pl.views.length === 1 ? '' : 's'}</b> (${esc(names(pl.views))})${pl.full && !s.scans.length ? '. The first time takes all five, as your starting point.' : '.'}` : '<b>Nothing due.</b> Your next photos are due next month.'} Each one is taken by itself once it is sharp, well lit, held still and lined up with last time.</p>
-    <details class="small"><summary class="linkbtn small">Keep them comparable</summary><ul class="sk-list">${SC.SAME_EVERY_TIME.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul><p class="muted small" style="margin:4px 0 0">Source: ${esc(SC.SRC.imaging)}</p></details>
+  // Opens straight on "Scan scalp" (QK final brief §5, 19 Dec 2026): the newest result, one button, the routine and
+  // history one tap away. The hair-against-scalp answer is asked here because scalp skin is not read without it.
+  const now = SC.skinNow(s.scans), lastLine = now.scan ? `Last scan ${day(now.scan.at)}: ${now.skin ? SC.readout(now.scan.view, null, now.skin, {}).lines.map(l => `${l.label.toLowerCase()} ${l.word.toLowerCase()}`).join(', ') : 'scalp skin not readable in that photo'}.` : 'No saved scans yet.';
+  $('#spIntro').innerHTML = `<div class="card-head"><b>Scan scalp</b><span class="muted small">on this phone</span></div>
+    <p class="small" style="margin:0" id="spLast">${esc(lastLine)}</p>
+    <button type="button" class="cta" data-spcam="back" data-sptimer id="spStart">Scan scalp</button>
+    <p class="small" style="margin:0" id="spPlan">${pl.views.length ? `Due now: ${esc(names(pl.views))}.` : 'Nothing due this month.'} Back camera with a 5-second timer; the photo is taken once it is sharp, well lit and still.</p>
     <div class="hr-q"><span class="small"><b>Your hair against your scalp</b></span><div class="chips-wrap" role="group" aria-label="Your hair against your scalp">${[['darker', 'Hair darker than scalp'], ['lighter', 'Hair lighter than scalp'], ['same', 'They look alike']].map(([id, t]) => `<button type="button" class="mchip${s.setup.tone === id ? ' on' : ''}" aria-pressed="${s.setup.tone === id}" data-sptone="${id}">${t}</button>`).join('')}</div>
-    <p class="muted small" style="margin:0">Used only to tell hair from scalp in the photo.</p></div>
+    <p class="muted small" style="margin:0">${s.setup.tone ? 'Used only to tell hair from scalp in the photo.' : 'Needed before scalp skin is read. Used only to tell hair from scalp in the photo.'}</p></div>
+    <div class="btn-row sc-links"><button type="button" class="linkbtn small" data-sphair>Hair routine</button><button type="button" class="linkbtn small" data-sphist>History</button></div>
+    <details class="small"><summary class="linkbtn small">What to track and how to keep photos comparable</summary>
+      <div class="chips-wrap" role="group" aria-label="What do you want to track">${Object.entries(SC.FOCUS).map(([id, f]) => `<button type="button" class="mchip${(s.setup.focus || 'both') === id ? ' on' : ''}" aria-pressed="${(s.setup.focus || 'both') === id}" data-spfocus="${id}">${esc(f.label)}</button>`).join('')}</div>
+      <ul class="sk-list">${SC.SAME_EVERY_TIME.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul><p class="muted small" style="margin:4px 0 0">Source: ${esc(SC.SRC.imaging)}</p></details>
     <p class="muted small" style="margin:0">Photos stay on this phone. They are not uploaded and not in the backup file.</p>`;
 
   $('#spViews').innerHTML = `<div class="card-head"><b>Choose a view</b></div><div class="sp-views" role="group" aria-label="Views">${SC.VIEWS.map(x => { const l = SC.latestOf(s.scans, x.id), d = pl.views.includes(x.id);
@@ -68,8 +82,7 @@ export async function renderScalp() {
   $('#spCapture').innerHTML = `<div class="card-head"><b>${esc(v.title)}</b><span class="muted small">${last ? `last ${day(last.at)}` : 'first photo'}</span></div>
     <ol class="small" style="margin:0;padding-left:18px">${v.how.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
     <div class="sp-cam" id="spCam"><video id="spVideo" playsinline muted></video>${ghost ? `<img class="sp-ghost" id="spGhost" src="${ghost}" alt="">` : ''}${guideSVG(v)}<div class="sp-count" id="spCount" hidden></div></div>
-    <ul class="sp-checks" id="spChecks"><li class="small">• Camera off</li></ul>
-    <p class="small" style="margin:0" id="spCamMsg">${ghost ? 'The faint picture is your last photo. Line up with it.' : 'Start the camera and fit the guide.'}</p>
+        <p class="small" style="margin:0" id="spCamMsg">${ghost ? 'The faint picture is your last photo. Line up with it.' : 'Start the camera and fit the guide.'}</p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="ghost" data-spcam="back">Back camera</button><button type="button" class="ghost" data-spcam="front">Front camera</button>
       <label class="check"><input type="checkbox" id="spAuto" checked> Take it by itself when ready (with voice)</label>
       <label class="check"><input type="checkbox" id="spTimer"> 5-second timer when I tap</label></div>
@@ -77,21 +90,35 @@ export async function renderScalp() {
     <label class="linkbtn sk-file small">Choose a photo instead<input type="file" id="spFile" accept="image/*" hidden></label>`;
   if (!shot) $('#spReview').hidden = true;
   await renderCompare(); renderFlags(); renderHistory(); renderPlan();
+  // Arrived from the Hair page's "Scan scalp" button: open the camera straight away (the tap was the request).
+  const intent = globalThis.__qkScanIntent;
+  if (intent?.kind === 'scalp' && Date.now() - intent.at < 4000 && $('#scalp')?.classList.contains('on')) { globalThis.__qkScanIntent = null; $('#spStart')?.click(); }
 }
 
 /* ---------- Camera ---------- */
 async function startCam(facing) {
   stopCam();
+  session ||= P.cameraSession({ onEnded: () => { stopCam(); dropShot(); const m = $('#spCamMsg'); if (m) m.textContent = 'Camera access ended. Nothing was saved.'; } });
   const vEl = $('#spVideo'); $('#spCamMsg').textContent = 'Starting the camera…';
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing === 'back' ? 'environment' : 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
-    vEl.srcObject = stream; vEl.classList.toggle('mirror', facing !== 'back'); await vEl.play();
-    cam = { stream, facing, timer: setInterval(tick, 400), busy: false, ok: false, prev: null, last: null, readyN: 0, taking: false };
-    const g = $('#spGhost'); if (g) { try { await g.decode?.(); const c = crop(g, g.naturalWidth, g.naturalHeight, AW, AH); cam.last = SC.thumb(pixels(c), AW, AH); } catch { /* no line-up check */ } }
-    $('#spCamMsg').textContent = facing === 'back' ? 'Back camera: a helper holds the phone, or use the timer.' : 'Front camera: you can see yourself; hold the phone where the guide fits.';
-  } catch { $('#spCamMsg').textContent = 'The camera could not start. Allow camera access in Settings, or choose a photo instead.'; }
+  let stream;
+  try { stream = await session.start({ video: { facingMode: facing === 'back' ? 'environment' : 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); }
+  catch { $('#spCamMsg').textContent = 'Camera not available. Allow camera access in Settings, or choose a photo instead.'; return; }
+  if (!stream) return; // left the screen while the permission prompt was open: already stopped
+  const my = session.generation;
+  vEl.srcObject = stream; vEl.classList.toggle('mirror', facing !== 'back');
+  try { await vEl.play(); } catch { /* frames still arrive */ }
+  if (!session.current(my)) return;
+  cam = { facing, timer: setInterval(tick, 400), busy: false, ok: false, prev: null, last: null, readyN: 0, taking: false };
+  stopper = P.autoStop(why => { stopCam(); dropShot(); const m = $('#spCamMsg'); if (m) m.textContent = why === 'timeout' ? 'The camera timed out. Nothing was saved.' : 'Camera stopped when the app went to the background. Nothing was saved.'; const r = $('#spReview'); if (r) r.hidden = true; }, { ms: 90000 }); // [J] 90 s without a photo
+  const g = $('#spGhost'); if (g) { try { await g.decode?.(); const c = crop(g, g.naturalWidth, g.naturalHeight, AW, AH); cam.last = SC.thumb(pixels(c), AW, AH); P.wipeVisuals({ canvases: [c] }); } catch { /* no line-up check */ } }
+  $('#spCamMsg').textContent = facing === 'back' ? 'Back camera: a helper holds the phone, or tick the 5-second timer.' : 'Front camera: hold the phone where the guide fits.';
 }
-function stopCam() { if (!cam) return; clearInterval(cam.timer); cam.stream?.getTracks().forEach(t => t.stop()); const v = $('#spVideo'); if (v) v.srcObject = null; cam = null; }
+function stopCam() {
+  if (cam) clearInterval(cam.timer); cam = null;
+  stopper?.dispose(); stopper = null;
+  session?.stop();
+  P.wipeVisuals({ videos: [$('#spVideo')] });
+}
 /** The part of the frame the person sees (3:4, like the guide), drawn at w × h. */
 function crop(src, sw, sh, w, h, mirror = false) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), k = Math.max(w / sw, h / sh), dw = sw * k, dh = sh * k;
@@ -107,8 +134,9 @@ function reread() {
     for (const sc of old) {
       try {
         const b = await get(sc.id); if (!b) continue;
-        const img = await createImageBitmap(b), small = crop(img, img.width, img.height, AW, AH), data = pixels(small), tone = s.setup.tone || 'darker';
-        const est = SC.estimate(data, AW, AH, sc.view, tone), skin = SC.scalpSkin(data, AW, AH, sc.view, tone);
+        const img = await createImageBitmap(b), small = crop(img, img.width, img.height, AW, AH), data = pixels(small), tone = s.setup.tone || null;
+        const est = SC.estimate(data, AW, AH, sc.view, tone || 'darker'), skin = tone ? SC.scalpSkin(data, AW, AH, sc.view, tone) : { why: 'tone' }; // no guessed tone (19 Dec 2026)
+        img.close?.(); P.wipeVisuals({ canvases: [small] });
         sc.measures = { share: est.share ?? null, width: est.width ?? null }; sc.estWhy = est.why ?? null;
         sc.skin = skin.why == null ? { flakes: skin.flakes ?? null, shine: skin.shine ?? null, red: skin.red ?? null } : null; sc.skinWhy = skin.why ?? null;
         sc.rv = SC.RULES; changed = true;
@@ -125,8 +153,7 @@ function tick() {
     const th = SC.thumb(px, AW, AH), move = SC.motion(th, cam.prev), align = SC.alignment(th, cam.last), r = SC.readiness(q, move, align); cam.prev = th;
     const has = id => q.issues.some(i => i.id === id);
     cam.ok = q.ok;
-    $('#spChecks').innerHTML = [['Sharp', !has('blur')], ['Light', !has('dark') && !has('bright')], ['Same light as your first photo', !has('different') && !has('colour')], ['Held still', move <= SC.CUT.stillMax],
-      ...(cam.last ? [['Lined up with last time', align >= SC.CUT.alignMin]] : [])].map(([t, y]) => `<li class="small ${y ? 'ok' : 'hot'}">${y ? '✓' : '•'} ${t}</li>`).join('');
+    void has; stopper?.touch(); P.wipeVisuals({ canvases: [c] }); // one live instruction at a time (below), no checklist (19 Dec 2026)
     if (!$('#spCount') || $('#spCount').hidden) $('#spCamMsg').textContent = r.why;
     $('#spSnap').disabled = false;
     // Take it by itself once every check has passed on a few looks in a row.
@@ -142,103 +169,115 @@ async function snap(auto = false) {
   if (auto) say('Hold still');
   else if ($('#spTimer')?.checked) {
     const box = $('#spCount'); box.hidden = false; say('Hold still');
-    for (let n = 5; n >= 1; n--) { box.textContent = n; if (n <= 3) say(String(n)); await wait(1000); if (!cam) return; }
+    for (let n = 5; n >= 1; n--) { box.textContent = n; if (n <= 3) say(String(n)); await wait(1000); if (!cam) { box.hidden = true; return; } }
     box.hidden = true;
   }
   // Take a short burst and keep the sharpest frame (a hand-held phone wobbles).
   let best = null;
-  for (let i = 0; i < 5; i++) { const c = crop(v, v.videoWidth, v.videoHeight, W, Hh, cam.facing !== 'back'), small = crop(c, W, Hh, AW, AH), sh = SC.sharpness(SC.toGrey(pixels(small), AW, AH), AW, AH); if (!best || sh > best.sh) best = { c, sh }; await wait(120); }
+  // Repeated frames (a frozen camera feed) are dropped: identical frames are one frame of evidence. Same raw-pixel test
+  // as the face scan (js/skinscan.js isRepeat, threshold [J]).
+  const burst = [];
+  for (let i = 0; i < 5; i++) {
+    if (!cam) break;
+    const c = crop(v, v.videoWidth, v.videoHeight, W, Hh, cam.facing !== 'back'), small = crop(c, W, Hh, AW, AH), px = pixels(small), sig = FS.signature(px, AW, AH), sh = SC.sharpness(SC.toGrey(px, AW, AH), AW, AH);
+    P.wipeVisuals({ canvases: [small] });
+    if (burst.some(b => FS.isRepeat(sig, b.sig))) P.wipeVisuals({ canvases: [c] });
+    else { const f = { c, sh, sig }; burst.push(f); if (!best || sh > best.sh) best = f; }
+    await wait(120);
+  }
+  if (!cam || !best) { for (const b of burst) P.wipeVisuals({ canvases: [b.c] }); return; }
+  for (const b of burst) if (b !== best) P.wipeVisuals({ canvases: [b.c] });
+  if (burst.length < 2) { stopCam(); P.wipeVisuals({ canvases: [best.c] }); return poorShot('The camera picture did not change. Close other camera apps and try again.'); }
   if (auto || $('#spTimer')?.checked) say('Done');
   stopCam(); await review(best.c, auto ? 'auto' : 'camera');
 }
 
-/* ---------- Review a photo: what it shows and your plan, straight away (QK 18 Dec 2026) ---------- */
-// The result no longer waits for "Save": saving only keeps the photo for next month's comparison. With no answer yet to
-// "your hair against your scalp", the photo is read as dark hair on a lighter scalp (most people the app serves) and the
-// question sits right here so a wrong guess is one tap to fix.
+/* ---------- Review a photo (QK final brief §5, 19 Dec 2026) ---------- */
+// A poor photo gives one reason and Retake, and nothing else: no reading, no plan, nothing to save.
+// A usable photo shows what is visible in a few words. Scalp skin is read only once the person has said how their hair
+// looks against their scalp (no guessing). Nothing is kept unless they tap Save.
 let ratingsNow = {};
+function poorShot(text) {
+  dropShot(); const el = $('#spReview'); el.hidden = false;
+  el.innerHTML = `<p class="small" role="status" id="spPoor" style="margin:0"><b>${esc(text)}</b></p><p class="muted small" style="margin:0">Nothing was saved.</p><button type="button" class="cta" data-spretake id="spRetake">Retake</button>`;
+  const rp = $('#spResultPlan'); if (rp) rp.hidden = false;
+  el.scrollIntoView?.({ block: 'start' });
+}
 async function review(canvas, source) {
-  const s = st(), tone = s.setup.tone || 'darker', small = crop(canvas, canvas.width, canvas.height, AW, AH), data = pixels(small), q = SC.quality(data, AW, AH, SC.firstOf(s.scans, view), { view, tone });
-  const est = q.ok ? SC.estimate(data, AW, AH, view, tone) : null;
-  const skin = q.ok ? SC.scalpSkin(data, AW, AH, view, tone) : null;
+  const s = st(), tone = s.setup.tone || null, small = crop(canvas, canvas.width, canvas.height, AW, AH), data = pixels(small), q = SC.quality(data, AW, AH, SC.firstOf(s.scans, view), { view, tone: tone || 'darker' });
+  if (!q.ok) { P.wipeVisuals({ canvases: [small, canvas] }); return poorShot((q.issues.find(i => i.stop) || q.issues[0]).text); }
+  const est = SC.estimate(data, AW, AH, view, tone || 'darker'); // kept with the scan for like-for-like checks; never shown as a number
+  const skin = tone ? SC.scalpSkin(data, AW, AH, view, tone) : { why: 'tone' };
+  P.wipeVisuals({ canvases: [small] });
   if (!shot || shot.canvas !== canvas) ratingsNow = {};
   shot = { canvas, q, est, skin, source, url: shot?.canvas === canvas ? shot.url : canvas.toDataURL('image/jpeg', 0.85) };
   const v = SC.viewById(view), el = $('#spReview'); el.hidden = false;
-  const toneRow = `<div class="hr-q" id="spToneNow"><span class="small"><b>Your hair against your scalp</b>${s.setup.tone ? '' : ' <span class="muted">(we guessed: change it if wrong)</span>'}</span><div class="chips-wrap">${[['darker', 'Hair darker'], ['lighter', 'Hair lighter'], ['same', 'They look alike']].map(([k, l]) => `<button type="button" class="mchip${tone === k ? ' on' : ''}" aria-pressed="${tone === k}" data-sptonenow="${k}">${l}</button>`).join('')}</div></div>`;
-  el.innerHTML = `<div class="card-head"><b>Your scalp photo</b><span class="muted small">${esc(v.short)}</span></div>
+  const toneRow = `<div class="hr-q" id="spToneNow"><span class="small"><b>Your hair against your scalp</b>${tone ? '' : ' <span class="muted">(needed to read scalp skin)</span>'}</span><div class="chips-wrap">${[['darker', 'Hair darker'], ['lighter', 'Hair lighter'], ['same', 'They look alike']].map(([k, l]) => `<button type="button" class="mchip${tone === k ? ' on' : ''}" aria-pressed="${tone === k}" data-sptonenow="${k}">${l}</button>`).join('')}</div></div>`;
+  const notes = q.issues.filter(i => !i.stop).slice(0, 1); // at most one "next time" note
+  el.innerHTML = `<div class="card-head"><b>Your scalp photo</b><span class="muted small">${esc(v.short)} · not saved yet</span></div>
     <div class="sp-shot"><img src="${shot.url}" alt="The photo you just took">${guideSVG(v)}</div>
-    ${q.issues.length ? `<ul class="sk-list" id="spIssues">${q.issues.map(i => `<li class="small ${i.stop ? 'hot' : ''}" data-issue="${i.id}">${esc(i.text)}</li>`).join('')}</ul>` : '<p class="small ok" style="margin:0" id="spGood">✓ Sharp and well lit.</p>'}
-    ${q.ok ? `${toneRow}
-      ${v.measure.length ? (est.share != null ? `<div class="sp-est" id="spEst"><span class="eyebrow">Photo estimates</span><p class="small" style="margin:0">Scalp showing in the box: <b>${est.share}%</b></p>${est.width != null ? `<p class="small" style="margin:0">Parting width: <b>${est.width}%</b> of the box</p>` : ''}${est.why ? `<p class="muted small" style="margin:0">${esc(SC.WHY[est.why])}</p>` : ''}<p class="muted small" style="margin:0">${esc(SC.ESTIMATE_NOTE)}</p></div>` : `<p class="muted small" style="margin:0" id="spNoEst">${esc(SC.WHY[est.why] || '')}</p>`) : `<p class="muted small" style="margin:0" id="spNoEst">${esc(SC.WHY.none)}</p>`}
-      ${skinLine(skin)}` : '<p class="small" style="margin:0">Retake for the photo readings. Your plan from your answers is below meanwhile.</p>'}
+    ${notes.map(i => `<p class="muted small" style="margin:0" data-issue="${i.id}">${esc(i.text)}</p>`).join('')}
+    ${toneRow}
+    ${skinLine(skin)}
     <span class="eyebrow">Your scalp today (tap any)</span><div class="chips-wrap" role="group" aria-label="Your scalp today">${SC.RATINGS.map(r => `<button type="button" class="mchip${ratingsNow[r.id] ? ' on' : ''}" aria-pressed="${!!ratingsNow[r.id]}" data-sprate="${r.id}">${esc(r.label)}</button>`).join('')}</div>
     <div class="stack" id="spNow"></div>
-    ${q.ok ? `<span class="eyebrow">Save it to compare next month</span>
-      <label class="field">Days since you last washed your hair<input id="spWash" type="number" inputmode="numeric" min="0" max="14" step="1" value="${SC.latestOf(s.scans, view)?.wash ?? ''}"></label>
-      ${view === 'parting' ? `<label class="field">How you made the parting<select id="spPart"><option value="centre">Centre, with a comb</option><option value="side">To the side</option></select></label>` : ''}
-      <span class="eyebrow">Since your last photos, have you noticed…</span><div class="stack" style="gap:4px">${SC.FLAG_QS.map(f => `<label class="check"><input type="checkbox" data-spflag="${f.id}"> ${esc(f.q)}</label>`).join('')}</div>
-      <div class="row" style="gap:8px"><button type="button" class="cta" data-spsave>Save photo</button><button type="button" class="ghost" data-spretake>Retake</button></div>`
-      : '<button type="button" class="cta" data-spretake>Retake</button>'}
-    <p class="muted small" style="margin:0">Sharpness: ${esc(SC.SRC.sharp)}. Light: same rules as your skin and hair photos.</p>`;
+    <span class="eyebrow">Keep it to compare next month?</span>
+    <label class="field">Days since you last washed your hair<input id="spWash" type="number" inputmode="numeric" min="0" max="14" step="1" value="${SC.latestOf(s.scans, view)?.wash ?? ''}"></label>
+    ${view === 'parting' ? `<label class="field">How you made the parting<select id="spPart"><option value="centre">Centre, with a comb</option><option value="side">To the side</option></select></label>` : ''}
+    <span class="eyebrow">Since your last photos, have you noticed…</span><div class="stack" style="gap:4px">${SC.FLAG_QS.map(f => `<label class="check"><input type="checkbox" data-spflag="${f.id}"> ${esc(f.q)}</label>`).join('')}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta" data-spsave>Save photo</button><button type="button" class="ghost" data-spdiscard>Discard</button><button type="button" class="ghost" data-spretake>Retake</button></div>
+    <p class="muted small" style="margin:0">${esc(SC.SPECKS_LIMIT)} No reading here measures hair density, loss or regrowth.</p>`;
   renderNow();
   el.scrollIntoView?.({ block: 'start' });
 }
-/** What this photo shows in plain words, the short "start with" list, and the full plan, from this photo and the ticks. */
+/** What this photo shows in plain words, the short "start with" list, and the plan. Photo pixels never add a product. */
 function renderNow() {
   const el = $('#spNow'); if (!el || !shot) return;
   const old = $('#spResultPlan'); if (old) old.hidden = true; // one plan on screen at a time
-  const s = st(), ro = SC.readout(view, shot.q?.ok ? shot.est : null, shot.q?.ok ? shot.skin : null, ratingsNow);
+  const ro = SC.readout(view, null, shot.skin, ratingsNow);
   const prof = beauty(X.S).hair.profile || {};
-  const plan = SC.scalpPlan({ ratings: ratingsNow, skin: shot.q?.ok && shot.skin && !shot.skin.why ? shot.skin : null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id] });
+  const plan = SC.scalpPlan({ ratings: ratingsNow, skin: shot.skin && !shot.skin.why ? shot.skin : null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id] });
   const first = SC.startWith(plan);
-  el.innerHTML = `<div class="sp-now" id="spReadout"><span class="eyebrow">What your photo shows</span>
-      ${ro.lines.map(l => `<div class="sp-line" data-ro="${l.id}"><span class="small">${esc(l.label)}</span><b class="small">${esc(l.word)}</b></div>`).join('')}
+  el.innerHTML = `<div class="sp-now" id="spReadout"><span class="eyebrow">What is visible in this photo</span>
+      ${ro.lines.map(l => `<div class="sp-line" data-ro="${l.id}"><span class="small">${esc(l.label)}</span><b class="small">${esc(l.word)}</b></div>${l.note ? `<p class="small" style="margin:0" data-ronote="${l.id}">${esc(l.note)}</p>` : ''}`).join('')}
       <p class="small" style="margin:4px 0 0"><b>${esc(ro.summary)}</b></p></div>
     ${first.length ? `<div class="sp-now" id="spFirst"><span class="eyebrow">Start with</span><ol class="sk-list">${first.map(c => `<li class="small"><b>${esc(c.title)}.</b> ${esc(String(c.body || c.text || '').split(/(?<=[.!?])\s/)[0])}</li>`).join('')}</ol></div>` : ''}
-    ${planHTML(plan, { id: 'spNow', title: 'Your full scalp plan', lead: 'From this photo, what you ticked and your Hair page answers.' })}`;
+    ${planHTML(plan, { id: 'spNow', title: 'Your full scalp plan', lead: 'From what you ticked and your Hair page answers. The photo only adds a look-again step.' })}`;
 }
 
-const skinLine = sk => !sk ? '' : sk.why ? `<p class="muted small" style="margin:0" id="spSkinWhy">${esc(SC.SKIN_WHY[sk.why] || '')}</p>`
-  : `<div class="sp-est" id="spSkin"><span class="eyebrow">Scalp skin in this photo</span>
-    <p class="small" style="margin:0">Specks that look like flakes: <b>${sk.flakes}</b> per 1000 scalp pixels</p>
-    <p class="small" style="margin:0">Shine: <b>${sk.shine}%</b> of the scalp${sk.red != null ? ` · Redness reading: <b>${sk.red}</b>` : ''}</p>
-    <p class="muted small" style="margin:0">For comparing with your own later photos taken the same way. ${esc(SC.ESTIMATE_NOTE.split('.')[0])}.</p></div>`;
+const skinLine = sk => !sk || !sk.why ? '' : `<p class="muted small" style="margin:0" id="spSkinWhy">${esc(SC.SKIN_WHY[sk.why] || '')}</p>`;
 
 /* ---------- Your result and your plan (js/longevity-plan.js) ---------- */
 function renderPlan() {
   const s = st(), el = $('#spResultPlan'); if (!el) return;
   el.hidden = !!shot;
-  const withSkin = s.scans.filter(x => x.skin).sort((a, b) => a.at - b.at), last = withSkin[withSkin.length - 1] || null;
   const latest = [...s.scans].sort((a, b) => a.at - b.at).pop() || null;
   if (!latest) { el.innerHTML = ''; return; }
-  const prev = last ? withSkin.slice(0, -1).filter(x => x.view === last.view).pop() : null;
-  const ch = Object.fromEntries((prev ? SC.skinChange(prev, last) : []).map(c => [c.id, c.text.replace(/^[^:]+: /, '')]));
-  const crown = SC.latestOf(s.scans, 'crown'), part = SC.latestOf(s.scans, 'parting');
+  // The newest crown or parting scan only. If it could not be read, say so; an older reading is never shown in its place.
+  const now = SC.skinNow(s.scans), prev = SC.skinBefore(s.scans, now.scan), ro = SC.readout(now.scan?.view || view, null, now.skin || (now.why ? { why: now.why } : null), {});
+  const ch = Object.fromEntries((prev ? SC.skinChange(prev, now.scan) : []).map(c => [c.id, `${c.text.replace(/^[^:]+: /, '').replace(/\.$/, '')} since ${day(prev.at)}`]));
   const tiles = [
-    crown?.measures?.share != null && { id: 'crownShare', label: 'Scalp showing, crown', value: crown.measures.share, unit: '%' },
-    part?.measures?.width != null && { id: 'partWidth', label: 'Parting width', value: part.measures.width, unit: '% of box' },
-    last?.skin?.flakes != null && { id: 'flakes', label: 'Flake-like specks', value: last.skin.flakes, unit: 'per 1000', change: ch.flakes },
-    last?.skin?.shine != null && { id: 'shine', label: 'Shine', value: last.skin.shine, unit: '%', change: ch.shine },
-    !last && ['far', 'framing'].includes(latest.skinWhy) && { id: 'closeup', label: 'Flakes and shine', value: 'Need a close-up', state: latest.skinWhy === 'far' ? 'Your photos were taken from arm\'s length' : 'Bedding or clothes were in the circle' },
+    ...ro.lines.filter(l => ['flakes', 'shine', 'tone'].includes(l.id)).map(l => ({ id: l.id, label: l.label, value: l.word, change: ch[l.id] })),
+    ['far', 'framing'].includes(now.why) && { id: 'closeup', label: 'Specks and shine', value: 'Need a close-up', state: now.why === 'far' ? 'Your newest photo was taken from arm\'s length' : 'Bedding or clothes were in the circle' },
   ].filter(Boolean);
-  const hair = H; const prof = beauty(X.S).hair.profile || {};
+  const prof = beauty(X.S).hair.profile || {};
   const recentFlags = s.scans.filter(x => Date.now() - x.at < 60 * 864e5).flatMap(x => x.flags || []);
-  const plan = SC.scalpPlan({ ...latest, skin: last?.skin || null }, prof, { region: hair.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], flags: [...new Set(recentFlags)] });
-  el.innerHTML = resultHTML(tiles, { id: 'sp', title: 'Your scalp today', note: 'From your photos, compared only with your own earlier photos taken the same way.' })
-    + planHTML(plan, { id: 'sp', title: 'Your scalp plan', lead: 'Built from your photos, what you ticked and your Hair page answers.' });
+  const plan = SC.scalpPlan({ ...latest, skin: now.skin || null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], flags: [...new Set(recentFlags)] });
+  el.innerHTML = resultHTML(tiles, { id: 'sp', title: now.scan ? `Your scalp, ${day(now.scan.at)}` : 'Your scalp', note: 'What was visible in your newest crown or parting photo, compared only with an earlier photo of the same view.' })
+    + planHTML(plan, { id: 'sp', title: 'Your scalp plan', lead: 'Built from what you ticked and your Hair page answers.' });
 }
 
 async function save() {
   const s = st(); if (!shot?.q?.ok) return;
   const ratings = Object.fromEntries(SC.RATINGS.map(r => [r.id, !!ratingsNow[r.id]]));
-  if (!s.setup.tone) s.setup.tone = 'darker';
   const flags = [...document.querySelectorAll('[data-spflag]:checked')].map(i => i.dataset.spflag);
   const id = `s${Date.now()}`, blob = await new Promise(r => shot.canvas.toBlob(r, 'image/jpeg', 0.85));
+  if (!blob) return X.toast('Couldn\'t save the photo on this phone. Try again.');
   try { await put(id, blob); } catch { return X.toast('Couldn\'t save the photo on this phone. Check there is free space.'); }
   s.scans.push(SC.record({ id, view, q: shot.q, measures: shot.est || {}, skin: shot.skin, wash: $('#spWash')?.value, partSide: $('#spPart')?.value || null, ratings, flags }));
   // Red flags also go into the hair profile, so the Hair page shows the same doctor card.
   if (flags.length) { const h = beauty(X.S).hair; h.profile ||= {}; for (const f of flags) if (![].concat(h.profile.other || []).includes(f)) h.profile = H.toggle(h.profile, 'other', f); }
-  X.persist(); shot = null; $('#spReview').hidden = true;
+  X.persist(); dropShot(); $('#spReview').hidden = true;
   cmp = { a: null, b: null, mode: cmp.mode };
   const next = SC.plan(s.scans, s.setup.focus || 'both').views[0]; if (next) { view = next; picked = false; }
   await renderScalp();
@@ -251,7 +290,7 @@ async function renderCompare() {
   const s = st(), xs = s.scans.filter(x => x.view === view).sort((a, b) => a.at - b.at), el = $('#spCompare');
   if (xs.length < 2) { el.innerHTML = `<div class="card-head"><b>Compare</b></div><p class="muted small" style="margin:0" id="spCmpNeed">After two photos of this view, slide between them here.${xs.length ? ' One saved so far.' : ''}</p>`; return; }
   const a = xs.find(x => x.id === cmp.a) || SC.pastFor(s.scans, view), b = xs.find(x => x.id === cmp.b) || xs[xs.length - 1];
-  const [ua, ub] = await Promise.all([urlOf(a.id), urlOf(b.id)]), c = SC.comparable(a, b), ch = SC.change(a, b);
+  const [ua, ub] = await Promise.all([urlOf(a.id), urlOf(b.id)]), c = SC.comparable(a, b), ch = c.ok ? SC.skinChange(a, b) : []; // words only; no scalp-showing or width numbers (19 Dec 2026)
   const opts = sel => xs.map(x => `<option value="${x.id}" ${x.id === sel.id ? 'selected' : ''}>${day(x.at)}</option>`).join('');
   el.innerHTML = `<div class="card-head"><b>Compare</b><span class="muted small">${esc(SC.viewById(view).short)}</span></div>
     <div class="row" style="gap:8px"><label class="field" style="flex:1">Earlier<select id="spA">${opts(a)}</select></label><label class="field" style="flex:1">Later<select id="spB">${opts(b)}</select></label></div>
@@ -260,8 +299,7 @@ async function renderCompare() {
       <input type="range" id="spRange" min="0" max="100" value="50" aria-label="Slide between the earlier and later photo">`
       : `<div class="sk-pair" id="spSide"><figure><img src="${ua}" alt="Earlier photo, ${day(a.at)}"><figcaption class="muted small">${day(a.at)}</figcaption></figure><figure><img src="${ub}" alt="Later photo, ${day(b.at)}"><figcaption class="muted small">${day(b.at)}</figcaption></figure></div>`}
     ${c.ok ? '<p class="small ok" style="margin:0" id="spCmpOk">✓ Taken the same way: fair to compare.</p>' : `<div id="spCmpWarn"><p class="small hot" style="margin:0">Not taken the same way, so differences may be the photo, not your hair:</p><ul class="sk-list">${c.reasons.map(r => `<li class="small">${esc(r)}</li>`).join('')}</ul></div>`}
-    ${ch.length ? `<div class="sp-est" id="spChange"><span class="eyebrow">Photo estimates</span>${ch.map(x => `<p class="small" style="margin:0" data-change="${x.id}">${esc(x.text)}</p>`).join('')}<p class="muted small" style="margin:0">${esc(SC.ESTIMATE_NOTE)}</p>
-      <details class="small"><summary class="linkbtn small">How these are worked out</summary><p class="muted small" style="margin:4px 0">The app splits the box into darker and lighter parts (${esc(SC.SRC.otsu)}) and counts the scalp part, like the hair-coverage share in ${esc(SC.SRC.coverage)}. The parting is the place clinicians watch: ${esc(SC.SRC.parting)}. "About the same" bands are our judgement.</p></details></div>` : ''}
+    ${ch.length ? `<div class="sp-est" id="spChange"><span class="eyebrow">What changed in view</span>${ch.map(x => `<p class="small" style="margin:0" data-change="${x.id}">${esc(x.text)}</p>`).join('')}<p class="muted small" style="margin:0">${esc(SC.SPECKS_LIMIT)} Light, wash day and styling change these too.</p></div>` : ''}
     <p class="small" style="margin:0">${esc(SC.CHANGE_NOTE)}</p>`;
 }
 
@@ -285,19 +323,23 @@ function renderHistory() {
 async function onClick(e) {
   const t = e.target, s = () => st();
   const tone = t.closest('[data-sptone]'); if (tone) { s().setup.tone = tone.dataset.sptone; X.persist(); return renderScalp(); }
-  const fo = t.closest('[data-spfocus]'); if (fo) { stopCam(); s().setup.focus = fo.dataset.spfocus; picked = false; shot = null; X.persist(); return renderScalp(); }
-  const vw = t.closest('[data-spview]'); if (vw) { stopCam(); view = vw.dataset.spview; picked = true; shot = null; cmp = { a: null, b: null, mode: cmp.mode }; return renderScalp(); }
-  const c = t.closest('[data-spcam]'); if (c) return startCam(c.dataset.spcam);
+  const fo = t.closest('[data-spfocus]'); if (fo) { stopCam(); s().setup.focus = fo.dataset.spfocus; picked = false; dropShot(); X.persist(); return renderScalp(); }
+  const vw = t.closest('[data-spview]'); if (vw) { stopCam(); view = vw.dataset.spview; picked = true; dropShot(); cmp = { a: null, b: null, mode: cmp.mode }; return renderScalp(); }
+  const c = t.closest('[data-spcam]'); if (c) { if (c.hasAttribute('data-sptimer')) { const tm = $('#spTimer'); if (tm) tm.checked = true; $('#spCapture')?.scrollIntoView?.({ block: 'start' }); } return startCam(c.dataset.spcam); }
+  if (t.closest('[data-sphist]')) return $('#spHistory')?.scrollIntoView?.({ block: 'start' });
   if (t.closest('[data-spsnap]')) return snap();
   if (t.closest('[data-spsave]')) return save();
-  if (t.closest('[data-spretake]')) { shot = null; $('#spReview').hidden = true; $('#spResultPlan').hidden = false; return; }
+  if (t.closest('[data-spretake]')) { dropShot(); $('#spReview').hidden = true; $('#spResultPlan').hidden = false; return startCam(cam?.facing || 'back'); }
+  if (t.closest('[data-spdiscard]')) { dropShot(); $('#spReview').hidden = true; $('#spResultPlan').hidden = false; return X.toast('Discarded. Nothing was saved.'); }
   const r = t.closest('[data-sprate]'); if (r) { const on = r.getAttribute('aria-pressed') !== 'true'; r.setAttribute('aria-pressed', on); r.classList.toggle('on', on); ratingsNow[r.dataset.sprate] = on; return renderNow(); }
   const tn = t.closest('[data-sptonenow]'); if (tn && shot) { s().setup.tone = tn.dataset.sptonenow; X.persist(); return review(shot.canvas, shot.source); }
   const m = t.closest('[data-spmode]'); if (m) { cmp.mode = m.dataset.spmode; return renderCompare(); }
   if (t.closest('[data-sphair]')) return X.go?.('hair');
   if (t.closest('[data-spwipe]')) {
     if (typeof confirm === 'function' && !confirm('Delete all your scalp photos from this phone? This cannot be undone.')) return;
-    try { await wipe(); } catch {} s().scans = []; X.persist(); renderScalp(); return X.toast('Scalp photos deleted.');
+    // Only a wipe that worked is reported as done; otherwise the list stays and the person is told (19 Dec 2026).
+    try { await wipe(); } catch { return X.toast('Your scalp photos could not be deleted. Nothing was removed. Try again.'); }
+    s().scans = []; X.persist(); renderScalp(); return X.toast('Scalp photos deleted.');
   }
 }
 async function onChange(e) {
@@ -312,4 +354,4 @@ async function onChange(e) {
 }
 function onInput(e) { if (e.target.id === 'spRange') { const top = $('#spTop'); if (top) top.style.clipPath = `inset(0 ${100 - +e.target.value}% 0 0)`; const d = $('#spDiv'); if (d) d.style.left = `${+e.target.value}%`; } }
 /** For "Delete all my data" and tests. */
-export async function deleteScalpPhotos() { try { await wipe(); } catch {} }
+export async function deleteScalpPhotos() { await wipe(); } // rejects on failure so the caller can say so

@@ -118,7 +118,7 @@ function renderQs() {
     const zone = Object.entries(r.concerns).filter(([, w]) => w === 'zone').map(([c]) => c);
     $('#srQs').innerHTML = `<div class="card-head"><b>About your skin</b><button type="button" class="linkbtn small" data-sr="edit">Change</button></div>
       <p class="small" style="margin:0" id="srAbout">${esc(R.TYPE_NAME[a.type] || '')}${a.sensitive === 'yes' ? ', sensitive' : ''}${cs.length ? ` · ${esc(cs.map(c => label('concerns', c)).join(', '))}` : ' · the basics'}${a.preg && a.preg !== 'no' ? ` · ${esc(label('preg', a.preg).toLowerCase())}` : ''}</p>
-      ${zone.length ? `<p class="muted small" style="margin:0">Also from your last skin check: ${esc(zone.map(z => ({ oil: 'shine', breakouts: 'breakouts', redness: 'redness', pigment: 'pigmentation' }[z])).join(', '))}.</p>` : ''}`;
+      ${zone.length ? `<p class="muted small" style="margin:0">Also from your last skin check: ${esc(zone.map(z => ({ oil: 'shine', breakouts: 'small red spots', redness: 'redness', pigment: 'pigmentation' }[z])).join(', '))}.</p>` : ''}`;
     return;
   }
   const q = R.QUESTIONS.map(Q => `<fieldset class="sc-q" data-q="${Q.id}"><legend class="small"><b>${esc(Q.q)}</b></legend><div class="chip-wrap">${Q.options.map(o => {

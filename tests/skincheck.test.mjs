@@ -86,8 +86,10 @@ check('oily answers → suggested oily', C.suggestType(A('all', 'rarely', 'all',
 check('T-zone answers → suggested combination', C.suggestType(A('tzone', 'sometimes', 'tzone', 'nose', 'rarely')).type === 'combination');
 check('neutral answers → normal', C.suggestType(A('fine', 'rarely', 'no', 'barely', 'rarely')).type === 'normal');
 check('"often stings" → sensitive; reasons listed', C.suggestType(A('fine', 'rarely', 'no', 'barely', 'often')).sensitive === true && C.suggestType(A('fine', 'rarely', 'no', 'barely', 'often')).why.length > 0);
-const camHint = C.suggestType(A('fine', 'rarely', 'tzone', 'barely', 'rarely'), z(shine));
-check('the camera\'s T-zone shine is a hint, not the decider: it tips borderline answers and says so', camHint.type === 'combination' && camHint.why.some(w => /skin check/.test(w)));
+// 19 Dec 2026, deliberate change (QK final brief §5: "questionnaire skin type separate"): the photo no longer tips the
+// questionnaire's skin type. Was: camHint.type === 'combination' && camHint.why mentions the skin check.
+const camHint = C.suggestType(A('fine', 'rarely', 'tzone', 'barely', 'rarely'), z(shine)), noCam = C.suggestType(A('fine', 'rarely', 'tzone', 'barely', 'rarely'));
+check('skin type comes from the answers only: photo shine does not change it or appear in the reasons', camHint.type === noCam.type && !camHint.why.some(w => /skin check|photo|scan/.test(w)));
 check('unanswered questions → no suggestion', C.suggestType({ feel: 'fine' }) === null);
 const S0 = { profile: {} };
 BP.setSkinAnswers(S0, A('tight', 'often', 'no', 'barely', 'rarely'), C.suggestType(A('tight', 'often', 'no', 'barely', 'rarely')));

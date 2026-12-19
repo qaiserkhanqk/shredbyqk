@@ -1,6 +1,6 @@
 // One anatomical asset registry (QK's laboratory brief §6, 18 Dec 2026). Every model file the app ships is listed here
 // once, with where it came from, its licence, what was changed, who reviewed it, what it shows and what to fall back to.
-// Training, Performance Lab, Rehab, body composition, brain, heart, longevity, nutrition, skin and hair all read from
+// Training, Performance Lab, Rehab, body composition, brain, heart, longevity and nutrition read from
 // this one list (assetFor / usable), so a licence or review change is made in one place.
 //
 // Records behind it: docs/anatomy/asset-licenses.md, docs/anatomy/asset-register.md, models/*/LICENCE.md,
@@ -43,13 +43,13 @@ export const ASSETS = Object.freeze([
     licence: 'CC BY 4.0 (BodyParts3D parts); original illustrations supplied with the package', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', licenceVerified: true, licenceChecked: '2026-12-18 (QK confirmed the rights, 18 Dec 2026)',
     identifiers: 'Segment indices only, no anatomical ids for the schematic parts', kind: 'illustration', structures: ['external surface', 'schematic organs and vessels', 'skin and scalp layers', 'food'],
     modification: 'models/atlas-v2/CREDITS.md "Atlas preview changes", "Atlas additions"', review: 'none', resolution: '5.4 / 5.4 / 3.0 MB packed', fallback: 'Atlas off: the app\'s own viewer',
-    gate: 'atlasV2 (on)', usedBy: ['skin', 'hair', 'nutrition', 'longevity'] },
+    gate: 'retired', usedBy: [] }, // retired 19 Dec 2026 (QK final brief): kept here for the licence record, never shipped
   { id: 'atlas-brain', files: ['models/atlas-v2/brain.bin', 'models/atlas-v2/deep.bin'],
     source: 'FreeSurfer fsaverage5 cortical surface (via nilearn) and ENIGMA Toolbox subcortical surfaces (fsa5_with_sctx)', author: 'FreeSurfer / nilearn developers; ENIGMA Toolbox (saratheriver)',
     licence: 'nilearn BSD-3 (redistribution of the data files); fsaverage template rights confirmed by QK on 18 Dec 2026. ENIGMA Toolbox BSD-3', licenceUrl: 'https://github.com/nilearn/nilearn/blob/main/LICENSE', licenceVerified: true, licenceChecked: '2026-12-18 (QK confirmed the rights, 18 Dec 2026)',
     identifiers: 'Approximate teaching regions from aparc / aparc_aseg labels', kind: 'illustration', structures: ['cortex (approximate regions)', 'deep brain structures'],
     modification: 'models/atlas-v2/CREDITS.md "Cortical surface"', review: 'none', resolution: '1.6 / 2.8 MB packed', fallback: 'Brain regions as a list with plain-language text',
-    gate: 'atlasV2 (on)', usedBy: ['brain'] },
+    gate: 'retired', usedBy: [] }, // retired 19 Dec 2026, as above
   { id: 'pose-models', files: ['models/pose_landmarker_lite.task', 'models/pose_landmarker_full.task', 'models/pose_landmarker_heavy.task'],
     source: 'Google MediaPipe Pose Landmarker', author: 'Google', licence: 'Apache-2.0', licenceUrl: 'https://www.apache.org/licenses/LICENSE-2.0', licenceVerified: true, licenceChecked: '2026-12-11',
     identifiers: '33 BlazePose landmarks', kind: 'reference', structures: ['body landmarks (tracking, not anatomy)'], modification: 'None (shipped as published)',
@@ -58,10 +58,6 @@ export const ASSETS = Object.freeze([
     source: 'Google MediaPipe Face Landmarker', author: 'Google', licence: 'Apache-2.0', licenceUrl: 'https://www.apache.org/licenses/LICENSE-2.0', licenceVerified: true, licenceChecked: '2026-12-11',
     identifiers: '478 face landmarks', kind: 'reference', structures: ['face landmarks (photo framing, not anatomy)'], modification: 'None (shipped as published)',
     review: 'none', resolution: '3.8 MB', fallback: 'Photo check without landmark framing', gate: 'none (skin photo check)', usedBy: ['skin'] },
-  { id: 'skin-block', files: [], code: 'js/skin3d.js',
-    source: 'Built in code from published layer measurements (docs/research/skin3d-sources-2026-12-18.md)', author: 'Shred', licence: 'Own work', licenceUrl: '', licenceVerified: true, licenceChecked: '2026-12-18',
-    identifiers: 'Layer names (epidermis, dermis, hypodermis; shaft, follicle, bulb, papilla, sebaceous gland, arrector pili)', kind: 'illustration', structures: ['skin microanatomy (face)', 'scalp and hair follicle'],
-    modification: 'Not applicable', review: 'none', resolution: 'Generated meshes', fallback: 'Labelled flat layers', gate: 'skinTissue3D (on)', usedBy: ['skin', 'hair'] },
   { id: 'knee-drawing', files: [], code: 'js/twin/knee.js',
     source: 'Drawn in code: sagittal knee with roll-and-glide from the bend angle', author: 'Shred', licence: 'Own work', licenceUrl: '', licenceVerified: true, licenceChecked: '2026-12-18',
     identifiers: 'Femur, tibia, patella, patellar and quadriceps tendons, ACL, PCL, menisci', kind: 'illustration', structures: ['joint', 'ligament', 'tendon', 'cartilage', 'meniscus'],
@@ -76,7 +72,15 @@ export const ASSETS = Object.freeze([
 export function assetFor(idOrPath) { return ASSETS.find(a => a.id === idOrPath || a.files.includes(idOrPath) || a.code === idOrPath) || null; }
 
 /** May this asset appear in a release build? Only with a verified licence and no open rights review. */
-export function usable(idOrPath) { const a = assetFor(idOrPath); return !!a && a.licenceVerified && a.review !== 'rights'; }
+export function usable(idOrPath) { const a = assetFor(idOrPath); return !!a && a.gate !== 'retired' && a.licenceVerified && a.review !== 'rights'; }
+
+/** Paths no client may load (QK final brief, 19 Dec 2026: Atlas and the generic skin/scalp cross-section are retired).
+ *  sw.js refuses them and tools/build-native-web.mjs leaves them out of the iPhone bundle. Shared models stay. */
+export const RETIRED_PATHS = Object.freeze(['models/atlas-v2/', 'js/atlas-v2/', 'js/skin3d.js', 'js/skin3d-worker.js']);
+export function isRetiredPath(p) {
+  const s = String(p || '').replace(/\\/g, '/').replace(/^\.?\//, '');
+  return RETIRED_PATHS.some(r => s.startsWith(r) || (r.endsWith('/') && s === r.slice(0, -1))); // a folder matches with or without its slash
+}
 
 /** Which assets a department may draw on. */
 export function forDepartment(dept) { return ASSETS.filter(a => a.usedBy.includes(dept)); }

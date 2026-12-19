@@ -1,5 +1,5 @@
 // The Skin page's first card (QK 2026-12-10, "take a picture" skin check): the latest check as a four-zone map
-// (forehead, nose, cheeks, chin) with oil, pigmentation, redness and breakouts per zone, and a short "use / avoid"
+// (forehead, nose, cheeks, chin) with visible shine, pigmentation, redness and small red spots per zone, and a short "use / avoid"
 // list. Pure; the pixel maths is js/skincheck.js, suggestions js/skincare.js. Cosmetic only: these are what the
 // camera sees in one photo, never a diagnosis. Tested by tests/skinzones.test.mjs.
 export const MAP_ZONES = Object.freeze([
@@ -10,10 +10,12 @@ export const MAP_ZONES = Object.freeze([
 ]);
 // Plain names people use. Pigmentation = dark spots or uneven tone, whichever shows more.
 export const COLS = Object.freeze([
-  { id: 'oil', label: 'Oil', signs: ['shine'] },
+  // ids kept for saved data; labels say what a camera sees (QK final brief, 19 Dec 2026: "Oil" → "Visible shine", and
+  // red spots are never called breakouts).
+  { id: 'oil', label: 'Visible shine', signs: ['shine'] },
   { id: 'pigment', label: 'Pigmentation', signs: ['spots', 'tone'] },
   { id: 'redness', label: 'Redness', signs: ['redness'] },
-  { id: 'breakouts', label: 'Breakouts', signs: ['breakouts'], counted: true },
+  { id: 'breakouts', label: 'Small red spots', signs: ['breakouts'], counted: true },
 ]);
 /** 0–100 score → a word. Same cut-offs as the skin check bars (25 / 50 / 75). */
 export const word = v => (v == null ? '–' : v >= 75 ? 'High' : v >= 50 ? 'Medium' : v >= 25 ? 'Some' : 'Low');

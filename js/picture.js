@@ -45,8 +45,8 @@ export const SOURCES = Object.freeze([
   // "Strength test" row removed with the "Your checks" card (QK 2026-12-10); saved results stay in S.longevity.tests.
   { id: 'fitage', relevant: S => !S.prefs?.hideFitnessAge, title: () => 'Fitness age', friction: 'Free. About 3 minutes.', staleDays: 90, go: 'fitage',
     last: (S,o) => lastAt(visibleTests(S,o.now)) },
-  { id: 'skin', title: () => 'Skin check', friction: 'Free. About 2 minutes, on this phone.', staleDays: 90, go: 'skincheck',
-    last: S => lastAt(S.skinCheck?.checks || []) },
+  { id: 'skin', title: () => 'Face scan', friction: 'Free. About 2 minutes, on this phone.', staleDays: 90, go: 'skincheck',
+    last: S => lastAt((S.skinCheck?.checks || []).filter(c => c.lightOk !== false && c.quality !== 'poor')) }, // a failed-quality check is not a scan (19 Dec 2026)
   { id: 'hair', title: () => 'Hair', friction: 'Free. About 2 minutes.', staleDays: 90, go: 'hair',
     last: S => { const h = S.beauty?.hair || {}; return lastAt([...(h.counts || []), ...(h.pulls || []), ...(h.photos || [])]); } },
   { id: 'cycle', title: () => 'Cycle', friction: 'Free. Turn it on in Settings, about 1 minute.', staleDays: null,

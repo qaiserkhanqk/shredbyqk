@@ -90,7 +90,6 @@ export function cardHTML({ on = switchOn(), active = ACTIVE } = {}) {
     ${active ? '<button type="button" class="ghost full" data-op="exit">Back to my data</button>' : ''}` : ''}
     <label class="check"><input type="checkbox" id="opImaging" ${imagingOn() ? 'checked' : ''}> Scan reports in rehab (test, this phone only)</label>
     <label class="check"><input type="checkbox" id="opScalp" ${readProtoFlags().scalpScanner ? 'checked' : ''}> Scalp scanner on the Hair page (prototype, this phone only)</label>
-    <label class="check"><input type="checkbox" id="opAtlas" ${readProtoFlags().atlasV2 ? 'checked' : ''}> QK Atlas 3D views (staging, this phone only)</label>
     <label class="check"><input type="checkbox" id="opBody" ${readProtoFlags().bodyReview ? 'checked' : ''}> Review my body on Progress (prototype, this phone only)</label>
     <label class="check"><input type="checkbox" id="opLab" ${readProtoFlags().twinLab ? 'checked' : ''}> Body lab extras in Review my body (prototype, this phone only)</label>
     <label class="check"><input type="checkbox" id="opViewer" ${readProtoFlags().viewerLarge ? 'checked' : ''}> Larger anatomy viewer (prototype, this phone only)</label>
@@ -143,7 +142,6 @@ export function initOwnerPreview({ toast = () => {} } = {}) {
     if (e.target.id === 'opHomeCal') { setProtoFlag('homeCalendar', e.target.checked); toast(e.target.checked ? 'Week calendar on Home for this phone.' : 'Week calendar off.'); }
     if (e.target.id === 'opBody') { setProtoFlag('bodyReview', e.target.checked); toast(e.target.checked ? 'Review my body on for this phone. Open Progress.' : 'Review my body off.'); }
     if (e.target.id === 'opScalp') { setProtoFlag('scalpScanner', e.target.checked); toast(e.target.checked ? 'Scalp scanner on for this phone. Open Longevity, then Hair.' : 'Scalp scanner off.'); }
-    if (e.target.id === 'opAtlas') { setProtoFlag('atlasV2', e.target.checked); toast(e.target.checked ? 'QK Atlas on for this phone. Look for the Explore button on Training, Rehab, Skin, Hair, Brain and Food.' : 'QK Atlas off.'); }
     if (e.target.id === 'opImaging') { setImagingFlag('imagingReport', e.target.checked); toast(e.target.checked ? 'Scan reports on for this phone. Open Rehab to see it.' : 'Scan reports off.'); }
     if (e.target.id === 'opScanRules') { setImagingFlag('scanRules', e.target.checked); toast(e.target.checked ? 'Draft scan rules on for this phone. They work only with scan reports on.' : 'Scan rules off.'); }
   });

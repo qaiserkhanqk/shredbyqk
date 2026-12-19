@@ -8,7 +8,6 @@
 //   Monthly report     summary, then one collapsed card per feature (tap to open); share as an image or save as PDF.
 // Everything runs on the phone. No AI or third-party calls (so under-18s get exactly the same, on-device only).
 import * as BT from './brain-today.js';
-import { atlasOn } from './proto-flags.js';
 import * as BS from './brain-signals.js';
 import * as BR from './brain-report.js';
 import { storyHTML, handleWinsEvent } from './winstory-ui.js';
@@ -161,12 +160,6 @@ export async function openReport() {
   report = BR.buildReport(s, { bloods: inputs.bloods, cycle: s.dayBrainPrefs?.off?.cycle ? null : inputs.cycle, ctx });
   BR.saveReport(s, report); host.persist();
   host.openSheet(reportHTML(report));
-  if (atlasOn()) { // QK Atlas staging (js/proto-flags.js): one 3D entry under the monthly report
-    const sheet = document.getElementById('bxReport');
-    import('./atlas-v2/host.js').then(m => {
-      if (sheet?.isConnected && sheet === document.getElementById('bxReport')) m.monthly(report);
-    }).catch(e => console.warn('Atlas unavailable', e));
-  }
 }
 /** The share image, drawn from exactly the lines the preview shows (no network). Default: the social card
  *  (BR.shareCard, training only), never the private full report (UX & retention brief, monthly report P0). */

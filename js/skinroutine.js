@@ -47,7 +47,9 @@ export function toggleMany(list = [], opt) {
 // breakouts = 3+ small red spots counted in that zone.
 export const ZONE_RULES = Object.freeze([
   { id: 'redness', concern: 'redness', label: 'redness on your cheeks', test: t => (t.cheeks?.redness ?? 0) >= 50, area: 'cheeks' },
-  { id: 'breakouts', concern: 'breakouts', label: 'breakouts', test: t => Object.values(t).some(r => (r?.breakoutCount ?? 0) >= 3), area: t => Z.MAP_ZONES.filter(z => (t[z.id]?.breakoutCount ?? 0) >= 3).map(z => z.label.toLowerCase()).join(' and ') },
+  // Observation only (19 Dec 2026, QK final brief §5): red spots counted in a photo never add a concern, a product or an
+  // automatic adjustment; a camera cannot tell what a red spot is. Only the person's own "Breakouts" answer does that.
+  { id: 'breakouts', concern: 'breakouts', observeOnly: true, label: 'small red spots', test: t => Object.values(t).some(r => (r?.breakoutCount ?? 0) >= 3), area: t => Z.MAP_ZONES.filter(z => (t[z.id]?.breakoutCount ?? 0) >= 3).map(z => z.label.toLowerCase()).join(' and ') },
   { id: 'tzoneOil', concern: 'oil', label: 'shine on your T-zone (forehead and nose)', test: t => Math.max(t.forehead?.oil ?? 0, t.nose?.oil ?? 0) >= 50, area: 'T-zone' },
   { id: 'pigment', concern: 'pigment', label: 'pigmentation', test: t => Object.values(t).some(r => (r?.pigment ?? 0) >= 50), area: 'face' },
 ]);
@@ -80,7 +82,7 @@ export function buildRoutine(a = {}, ctx = {}) {
   const concerns = {};
   for (const c of a.concerns || []) if (c !== 'none') concerns[c] = 'you';
   const zf = findings(ctx.check);
-  for (const R of ZONE_RULES) if (zf[R.id] && !concerns[R.concern]) concerns[R.concern] = 'zone';
+  for (const R of ZONE_RULES) if (zf[R.id] && !R.observeOnly && !concerns[R.concern]) concerns[R.concern] = 'zone';
   const want = id => !!concerns[id];
   const tzoneOnly = zf.tzoneOil && !(Z.zoneTable(ctx.check?.zones || {}).cheeks?.oil >= 50);
 
@@ -210,7 +212,7 @@ export function persistent(checks = [], now = Date.now(), min = ADJUST_MIN_CHECK
   const xs = usable(checks); if (xs.length < min) return [];
   const lastN = xs.slice(-min); if (now - lastN[lastN.length - 1].at > FRESH_DAYS * DAY) return [];
   const fs = lastN.map(findings);
-  return ZONE_RULES.filter(R => fs.every(f => f[R.id])).map(R => ({ rule: R.id, area: fs[fs.length - 1][R.id], checks: min }));
+  return ZONE_RULES.filter(R => !R.observeOnly && fs.every(f => f[R.id])).map(R => ({ rule: R.id, area: fs[fs.length - 1][R.id], checks: min }));
 }
 export const ADJUST_TEXT = Object.freeze({
   redness: 'so your routine is calmer: acids paused, retinoid on fewer nights, niacinamide in the morning.',
