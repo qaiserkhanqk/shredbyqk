@@ -120,3 +120,32 @@ tools at 74e95c67 still reproduce the earlier outputs.
 | tests/study100k-evaluator.test.mjs | 14 passed | needs Dubai (by design) |
 | tests/study100k-ledger.test.mjs | 11 passed | needs Dubai (by design) |
 | tests/study100k-habit-truth.test.mjs | 7 passed | 7 passed |
+
+### 19 Dec 2026, after the merge: one test for every build
+
+`tests/study100k-followup.test.mjs` reads which fixes a build carries from concrete markers in its `js/` (`FIX` in the
+test). These markers are:
+
+| Fix | Families | Marker |
+|---|---|---|
+| fu-wsync | HIST, DEL, WEAR, INT | `js/setsync.js` |
+| fu-food | NUTR | `js/fooddays.js` |
+| fu-rehab | PHYS | `joints.ackReview` |
+| fu-rehab | SHARE | `rehab-share.decideShare` |
+| fu-owner | ACCT | `owner.deviceHeld` |
+| fu-acq | ONB | `acquisition.decide` and the fu-acq mirror |
+| fu-msgs | MSG, ACK | `js/coachinbox.js` and the fu-msgs mirror |
+| fu-life | GRAD | `opportunity.latestGoalAt` |
+
+When a family's marker is absent, the test requires the defect to be found. When it is present, the test requires zero
+defects. The reference-implementation checks run on every build, and each forces the 74e95c67 mirror it was written
+for.
+
+Results, 24 checks:
+
+| Build | Fixes found | Asia/Dubai | Asia/Karachi |
+|---|---|---|---|
+| 74e95c67 | none | 24 passed | 24 passed |
+| merged `claude/followup-1219` (465b5f9b) | sets, food, review, share, owner, acq | 24 passed | 24 passed |
+| fu-msgs `js/` | msgs | 24 passed | 24 passed |
+| fu-life `js/` | life | 24 passed | 24 passed |

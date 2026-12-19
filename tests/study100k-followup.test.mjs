@@ -1,7 +1,8 @@
 // study100k evaluator 2.2.0: follow-up probes and separated outcome classes (follow-up brief phase 10, 19 Dec 2026).
 // Proves: (1) the scenario draw is seeded, stable and independent of the journey draws; (2) running the probes leaves
-// the journey record unchanged; (3) each probe finds the defect on this build AND reports zero against a reference
-// "fixed" implementation (so a candidate fix is credited, never assumed); (4) a missing module or a changed screen
+// the journey record unchanged; (3) each probe finds the defect on a build without that family's fix, reports zero
+// (credited as fixed) on a build with it, decided by a concrete marker of the fix in the build under test (FIX below),
+// AND reports zero against a reference "fixed" implementation; (4) a missing module or a changed screen
 // handler is reported as "not measurable", never as fixed; (5) the outcome classes and the summaries.
 //   NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules TZ=Asia/Dubai node tests/study100k-followup.test.mjs
 //   (also run with TZ=Asia/Karachi: the probes do their own calendar arithmetic)
@@ -18,6 +19,20 @@ import { EVALUATOR_VERSION } from '../tools/study100k/evaluator.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const A = await loadApp(ROOT, { fu: true });
 const GLUE_OK = FU.glueStatus(ROOT, fs, path);
+// 19 Dec 2026: which follow-up fixes this build carries, read from concrete markers in its js/ (not from probe results).
+// A family whose marker is present must report zero defects; without it, the defect must be found. 74e95c67 has none.
+const has = f => fs.existsSync(path.join(ROOT, f));
+const FIX = {
+  sets: has('js/setsync.js'),                                                   // fu-wsync: HIST, DEL, WEAR, INT
+  food: has('js/fooddays.js'),                                                  // fu-food: NUTR
+  review: typeof A.JT?.ackReview === 'function',                                // fu-rehab: physio request rev/ackRev (PHYS)
+  share: typeof A.RS?.decideShare === 'function',                               // fu-rehab: revisioned share decisions (SHARE)
+  owner: typeof A.OW?.deviceHeld === 'function',                                // fu-owner: default-personal ownership (ACCT)
+  acq: typeof A.ACQ?.decide === 'function' && GLUE_OK.entryContinue === 'fu-acq', // fu-acq: one decision per link (ONB)
+  msgs: !!A.IN && GLUE_OK.messages === 'fu-msgs',                               // fu-msgs: inbox, read on "Mark as read" (MSG, ACK)
+  life: typeof A.OPP?.latestGoalAt === 'function',                              // fu-life: a newer goal voids an old finish (GRAD)
+};
+const gotDefect = (fixed, n, what) => (fixed ? assert.equal(n, 0, `${what}: fix marker present, expected no defect`) : assert.ok(n > 0, `${what}: no fix marker, expected the defect`));
 console.warn = () => {};
 let pass = 0, fail = 0;
 const ok = async (name, fn) => { try { await fn(); pass++; console.log('ok', name); } catch (e) { fail++; console.log('FAIL', name, '\n   ', String(e.stack || e.message).split('\n').slice(0, 3).join('\n    ')); } };
@@ -25,7 +40,8 @@ const DAY = 864e5, T = Date.parse('2027-03-01T19:00:00+04:00');
 const iso = t => new Date(t).toISOString();
 
 /** Run one family's probe for a synthetic scenario with a fixed sub-seed (the variant is drawn from it). */
-async function probe(fam, seed, { app = A, glue = GLUE_OK, row = { id: 'QKTEST01', seed: 1, country: 'AE' } } = {}) {
+let CUR_GLUE = GLUE_OK;
+async function probe(fam, seed, { app = A, glue = CUR_GLUE, row = { id: 'QKTEST01', seed: 1, country: 'AE' } } = {}) {
   const realNow = Date.now; let clock = T; Date.now = () => clock;
   try { return await FU.PROBES[fam](app, { fam, id: `${fam}-T-${seed}`, seed }, { now: T, clock: t => { clock = t; }, glue }, row); }
   finally { Date.now = realNow; }
@@ -51,9 +67,11 @@ function idealSync(base) {
   } };
 }
 const FIXED = { ...A, SY: idealSync(A) };
-const withGlue = async (k, run, fn) => { const was = FU.GLUE[k].run; FU.GLUE[k].run = run; try { return await fn(); } finally { FU.GLUE[k].run = was; } };
+// Reference handlers replace the 74e95c67 mirror and force it to be the one used, whichever mirror this build matches.
+const withGlue = async (k, run, fn) => { const was = FU.GLUE[k].run, g = CUR_GLUE; FU.GLUE[k].run = run; CUR_GLUE = { ...g, [k]: 'base' }; try { return await fn(); } finally { FU.GLUE[k].run = was; CUR_GLUE = g; } };
 
 console.log(`evaluator ${EVALUATOR_VERSION}, follow-up ${FU.FU_VERSION}, TZ ${process.env.TZ}`);
+console.log('fixes in this build:', Object.entries(FIX).filter(([, v]) => v).map(([k]) => k).join(', ') || 'none', '| mirrors:', JSON.stringify(GLUE_OK));
 
 /* ---------- 1. The scenario generator ---------- */
 await ok('version bumped to 2.2.0', () => assert.equal(EVALUATOR_VERSION, '2.2.0'));
@@ -102,55 +120,58 @@ await ok('fakeServer: upsert on conflict, PATCH profile, DELETE, tombstones are 
   await assert.rejects(() => c.boardConsent?.({ joined: true }) ?? Promise.reject(new Error('no rpc')));
 });
 
-/* ---------- 3. Each probe: defect found on this build, zero against the reference ---------- */
-await ok('HIST: a back-dated workout after a sync never reaches the coach on this build; reference loses none', async () => {
-  const r = await probe('HIST', 7); assert.equal(r.m, 'yes'); assert.ok(r.c.lostSets > 0 && r.c.lostWorkouts === 1, JSON.stringify(r));
+/* ---------- 3. Each probe: defect found without the fix, none with it (FIX marker), zero against the reference ---------- */
+await ok(`HIST: a back-dated workout after a sync ${FIX.sets ? 'reaches the coach (fixed: js/setsync.js)' : 'never reaches the coach'}; reference loses none`, async () => {
+  const r = await probe('HIST', 7); assert.equal(r.m, 'yes'); gotDefect(FIX.sets, r.c.lostSets, 'lostSets'); assert.equal(r.c.lostWorkouts, FIX.sets ? 0 : 1, JSON.stringify(r));
   const f = await probe('HIST', 7, { app: FIXED }); assert.equal(f.c.lostSets, 0);
 });
-await ok('DEL: a set deleted after upload stays live on the coach server; tombstones fix it; deleting before upload is fine', async () => {
+await ok(`DEL: a set deleted after upload ${FIX.sets ? 'is removed (fixed: js/setsync.js)' : 'stays live on the coach server'}; tombstones fix it; deleting before upload is fine`, async () => {
   const s = (await seedsFor('DEL', r => r.v === 'after-upload', 1))[0], b = (await seedsFor('DEL', r => r.v === 'before-upload', 1))[0];
-  assert.equal((await probe('DEL', s)).c.resurrected, 1);
+  assert.equal((await probe('DEL', s)).c.resurrected, FIX.sets ? 0 : 1);
   assert.equal((await probe('DEL', b)).c.resurrected, 0);
   const fixed = await withGlue('deleteSet', (S, set) => { S.sessions = S.sessions.filter(x => !(x.ex === set.ex && x.at === set.at)); (S._tomb ||= []).push(set); }, () => probe('DEL', s, { app: FIXED }));
   assert.equal(fixed.c.resurrected, 0); assert.equal(fixed.c.lostSets, 0);
 });
-await ok('WEAR: a late watch session is lost on this build; reference keeps it', async () => {
-  const r = await probe('WEAR', 3); assert.ok(r.c.lostSets >= 1, JSON.stringify(r));
+await ok(`WEAR: a late watch session ${FIX.sets ? 'is kept (fixed: js/setsync.js)' : 'is lost'}; reference keeps it`, async () => {
+  const r = await probe('WEAR', 3); gotDefect(FIX.sets, r.c.lostSets, 'lostSets ' + JSON.stringify(r));
   assert.equal((await probe('WEAR', 3, { app: FIXED })).c.lostSets, 0);
 });
-await ok('NUTR: the coach average counts a day marked incomplete; an average over complete days only is not flagged', async () => {
+await ok(`NUTR: the coach average ${FIX.food ? 'leaves out a day marked incomplete (fixed: js/fooddays.js)' : 'counts a day marked incomplete'}; an average over complete days only is not flagged`, async () => {
   const s = (await seedsFor('NUTR', r => r.v === 'complete+incomplete', 1))[0];
-  const r = await probe('NUTR', s); assert.equal(r.c.misleadingNutrition, 1); assert.equal(r.x.app, 1100); assert.equal(r.x.truth, 2000);
+  const r = await probe('NUTR', s); gotDefect(FIX.food, r.c.misleadingNutrition, 'misleadingNutrition'); if (!FIX.food) { assert.equal(r.x.app, 1100); assert.equal(r.x.truth, 2000); }
   const goodCard = { ...A.FS, foodCard: (w, rows, now) => { const ok2 = rows.filter(x => x.kcal > 0 && !x.incomplete); return { avgKcal: ok2.length ? ok2.reduce((a, x) => a + x.kcal, 0) / ok2.length : null }; } };
   assert.equal((await probe('NUTR', s, { app: { ...A, FS: goodCard } })).c.misleadingNutrition, 0);
 });
-await ok('PHYS: an edit made while the request uploads is marked sent and never delivered; reference delivers it', async () => {
-  const r = await probe('PHYS', 5); assert.equal(r.m, 'yes'); assert.equal(r.c.undeliveredRevisions, 1);
+await ok(`PHYS: an edit made while the request uploads ${FIX.review ? 'is delivered (fixed: review rev/ackRev)' : 'is marked sent and never delivered'}; reference delivers it`, async () => {
+  const r = await probe('PHYS', 5); assert.equal(r.m, 'yes'); assert.equal(r.c.undeliveredRevisions, FIX.review ? 0 : 1);
   assert.equal((await probe('PHYS', 5, { app: FIXED })).c.undeliveredRevisions, 0);
 });
-await ok('SHARE: off-then-on before a sync deletes the re-shared record; reference keeps the latest choice', async () => {
+await ok(`SHARE: off-then-on before a sync ${FIX.share ? 'keeps the re-shared record (fixed: decideShare)' : 'deletes the re-shared record'}; reference keeps the latest choice`, async () => {
   const s = (await seedsFor('SHARE', r => r.v === 'on-sync-off-on-sync', 1))[0];
-  assert.equal((await probe('SHARE', s)).c.privacyConsent, 1);
-  for (let k = 1; k < 30; k++) assert.equal((await probe('SHARE', k, { app: FIXED })).c.privacyConsent, 0, 'seed ' + k);
+  assert.equal((await probe('SHARE', s)).c.privacyConsent, FIX.share ? 0 : 1);
+  if (FIX.share) { let n = 0; for (let k = 1; k < 30; k++) n += (await probe('SHARE', k)).c.privacyConsent; assert.equal(n, 0); }
+  // The reference sync pairs with the 74e95c67 toggle (setShare + R.unshare), so force that mirror for it.
+  for (let k = 1; k < 30; k++) assert.equal((await probe('SHARE', k, { app: FIXED, glue: { ...GLUE_OK, shareToggle: 'base' } })).c.privacyConsent, 0, 'seed ' + k);
 });
-await ok('ACCT: another account inherits a phone holding only one kind of personal record (no name); an owner check over every department refuses it and lets the owner and an empty phone in', async () => {
-  let leaks = 0; for (let k = 1; k < 80; k++) leaks += (await probe('ACCT', k)).c.privacyConsent; assert.ok(leaks > 0);
+await ok(`ACCT: another account ${FIX.owner ? 'is refused (fixed: owner.deviceHeld)' : 'inherits'} a phone holding only one kind of personal record (no name); an owner check over every department refuses it and lets the owner and an empty phone in`, async () => {
+  let leaks = 0, refused = 0; for (let k = 1; k < 80; k++) { const r = await probe('ACCT', k); leaks += r.c.privacyConsent; refused += r.c.falseRefusal; }
+  gotDefect(FIX.owner, leaks, 'privacyConsent'); assert.equal(refused, 0, 'the owner and an empty phone are never refused');
   const DEFAULTS = new Set(['ownerUid', 'profile', 'prefs', 'measure']);
   const strict = { ...A.OW, check: (S, uid, o = {}) => { if (!S.ownerUid || S.ownerUid === uid) return 'ok'; const personal = !!o.vault || Object.keys(S).some(k => !DEFAULTS.has(k) && S[k] != null) || Object.keys(S.profile || {}).length > 0; return personal ? 'other' : 'ok'; } };
   for (let k = 1; k < 80; k++) { const r = await probe('ACCT', k, { app: { ...A, OW: strict } }); assert.equal(r.c.privacyConsent + r.c.falseRefusal, 0, r.v); }
 });
-await ok('MSG/ACK: messages marked read before they are shown on this build; marking read on presentation gives none', async () => {
-  let n = 0; for (let k = 1; k < 10; k++) n += (await probe('MSG', k)).c.falseReadAcks; assert.ok(n > 0);
-  assert.ok((await probe('ACK', 1)).c.falseReadAcks === 2);
+await ok(`MSG/ACK: messages ${FIX.msgs ? 'marked read only when read (fixed: coach inbox)' : 'marked read before they are shown'}; marking read on presentation gives none`, async () => {
+  let n = 0; for (let k = 1; k < 10; k++) n += (await probe('MSG', k)).c.falseReadAcks; gotDefect(FIX.msgs, n, 'falseReadAcks');
+  const a0 = await probe('ACK', 1); assert.equal(a0.c.falseReadAcks, FIX.msgs ? 0 : 2); if (FIX.msgs) assert.equal(a0.c.lostReadReceipts, 0);
   const onShow = async (cloud, sched) => { const msgs = await cloud.unread(); msgs.forEach((m, i) => sched(m, 1500 + i * 6000)); return { read: ids => cloud.markRead(ids) }; };
   await withGlue('messages', onShow, async () => { for (let k = 1; k < 10; k++) assert.equal((await probe('MSG', k)).c.falseReadAcks, 0); const ack = await probe('ACK', 1); assert.equal(ack.c.falseReadAcks, 0); assert.equal(ack.c.lostReadReceipts, 0); });
 });
-await ok('ONB: one Continue to "make my plan" counts the route twice, a reopened link counts again; one decision per link is counted once', async () => {
+await ok(`ONB: ${FIX.acq ? 'each link decision is counted once (fixed: ACQ.decide)' : 'one Continue to "make my plan" counts the route twice, a reopened link counts again'}; one decision per link is counted once`, async () => {
   const plan = (await seedsFor('ONB', r => r.v === 'plan', 1))[0], other = (await seedsFor('ONB', r => r.v !== 'plan' && !r.v.endsWith('+reopened'), 1))[0];
-  assert.equal((await probe('ONB', plan)).c.wrongAcquisition, 1);
+  assert.equal((await probe('ONB', plan)).c.wrongAcquisition, FIX.acq ? 0 : 1);
   assert.equal((await probe('ONB', other)).c.wrongAcquisition, 0);
   const reopened = (await seedsFor('ONB', r => /\+reopened$/.test(r.v) && !r.v.startsWith('plan'), 1))[0];
-  assert.equal((await probe('ONB', reopened)).c.wrongAcquisition, 2, 'a reopened link counts the landing and route again');
+  assert.equal((await probe('ONB', reopened)).c.wrongAcquisition, FIX.acq ? 0 : 2, 'a reopened link counts the landing and route again unless decisions are kept');
   const seen = new Set(), once = (A2, S, { dest, channel, entry, now }) => { const k = entry.code + dest; if (seen.has(k)) return; seen.add(k); A2.ACQ.record(S, 'landing', { channel, role: 'guest', now }); A2.ACQ.record(S, 'route', { value: dest, channel, role: 'guest', now }); };
   assert.equal(await withGlue('entryContinue', once, async () => (await probe('ONB', plan)).c.wrongAcquisition + (await probe('ONB', reopened)).c.wrongAcquisition), 0);
 });
@@ -159,12 +180,15 @@ await ok('CAL: community weeks and months follow Dubai at a Karachi midnight; a 
   const utc = { ...A.BST, boardPeriod: (range, t) => { const d = new Date(t).toISOString().slice(0, 10); const m = new Date(d + 'T00:00:00Z'); const mon = new Date(m - ((m.getUTCDay() + 6) % 7) * DAY).toISOString().slice(0, 10); return { id: range === 'week' ? 'W' + mon : 'M' + d.slice(0, 7) }; } };
   let wrong = 0; for (let k = 1; k < 12; k++) wrong += (await probe('CAL', k, { app: { ...A, BST: utc }, row: { id: 'QKTEST', seed: 1, country: 'AE' } })).c.wrongCompetitionPeriod; assert.ok(wrong > 0);
 });
-await ok('INT: an interrupted sync loses sets on this build when the session upload fails; reference loses none', async () => {
-  let lost = 0; for (let k = 1; k < 20; k++) lost += (await probe('INT', k)).c.lostSets; assert.ok(lost > 0);
+await ok(`INT: an interrupted sync ${FIX.sets ? 'loses no sets (fixed: js/setsync.js)' : 'loses sets when the session upload fails'}; reference loses none`, async () => {
+  let lost = 0; for (let k = 1; k < 20; k++) lost += (await probe('INT', k)).c.lostSets; gotDefect(FIX.sets, lost, 'lostSets');
   for (let k = 1; k < 20; k++) assert.equal((await probe('INT', k, { app: FIXED })).c.lostSets, 0);
 });
-await ok('GRAD: coming back after graduating is not read as a return on this build; EXIT: pause, stop and leave read correctly', async () => {
-  const g = await probe('GRAD', 2); assert.ok(g.c.wrongLifecycle > 0, JSON.stringify(g)); assert.ok(g.x.every(s => s.startsWith('returning>')));
+await ok(`GRAD: coming back after graduating ${FIX.life ? 'with a new goal reads as a return (fixed: latestGoalAt)' : 'is not read as a return'}; EXIT: pause, stop and leave read correctly`, async () => {
+  const g = await probe('GRAD', 2); assert.ok(/new-goal$/.test(g.v), g.v); gotDefect(FIX.life, g.c.wrongLifecycle, 'wrongLifecycle ' + JSON.stringify(g));
+  if (!FIX.life) assert.ok(g.x.every(s => s.startsWith('returning>')));
+  // Without a choice, a graduate who trains again stays "graduated" on every build so far (open product question).
+  const nc = (await seedsFor('GRAD', r => /no-choice$/.test(r.v), 1))[0]; assert.ok((await probe('GRAD', nc)).c.wrongLifecycle > 0);
   for (let k = 1; k < 10; k++) { const e = await probe('EXIT', k); assert.equal(e.c.wrongLifecycle, 0, JSON.stringify(e)); }
 });
 await ok('FB: a declined answer is kept and not asked again inside the gap or after "never"', async () => {
