@@ -1,0 +1,55 @@
+QK client experience · Asia/Karachi
+GAP  01  Move finds the next available date
+   {"input":"Sat Dec 19 2026","move":null,"isoControl":"2026-12-20"}
+GAP  02  Accepted rest suppresses training suggestions and the evening train question
+   {"status":"rest","exercise":true,"ask":{"day":"2026-12-19","yesterday":false}}
+GAP  03  Accepting a shorter weekly plan caps the workout even without prior day budgets
+   {"preview":30,"appliedCap":null}
+GAP  04  Optional time follow-up honours the global opt-out
+   {"allowed":false,"followUp":"Earlier you were short on time. Was that a one-off, or does it keep happening?"}
+GAP  05  A calm-only afternoon keeps the chosen focus and acknowledges the meal already logged
+   {"selected":"Five minutes of calm","button":"Log a meal","why":"Nothing is logged yet today."}
+GAP  06  Four unlogged lighter days do not become four failures
+   {"knownStatuses":["unknown"],"line":"Last 4 lighter days: you finished 0 of 4"}
+GAP  07  Both finish paths save a private plan and retire future obligations
+   {"training":{"summary":false,"session":"void"},"membership":{"summary":true,"session":"planned"}}
+GAP  08  Two same-day workout IDs count as two sessions
+   {"sessions":1,"finishMinutes":542}
+GAP  09  Unassessed reps do not lower the finish score
+   {"progressPercent":100,"finishPercent":80}
+GAP  10  An unresolved urgent warning also blocks exercise prompts
+   {"progressionAllowed":false,"exerciseAllowed":true,"reason":"rehab"}
+GAP  11  Demo approval cannot look real or suppress coaching
+   {"inputSample":true,"visible":true,"labelledSample":false,"coachingSuppressedFor":["asymmetry"]}
+GAP  12  Gut suggestion honours Nutrition exclusions
+   {"blocked":["nuts","dahi","atta"],"idea":{"id":"almond","text":"Add a small handful of nuts, or a spoon of alsi seeds on your dahi.","group":"nut","why":"missing-group"}}
+GAP  13  Gut swaps honour Nutrition exclusions
+   {"blocked":["nuts","dahi","atta"],"swaps":[{"from":"naan","to":"atta","text":"Maida naan → chakki atta roti: same meal, more fibre."},{"from":"cola","to":"lassi","text":"Fizzy drink → lassi or water."}]}
+GAP  14  Under-18 age band with no exact age suppresses dose suggestions in the guide
+   {"reason":"your age","itemsWithDose":["vitd","omega3"]}
+GAP  15  Breastfeeding flag suppresses dose suggestions in the guide
+   {"reason":"pregnancy, breastfeeding or trying for a baby","itemsWithDose":["vitd","omega3"]}
+GAP  16  An urgent Senses answer takes priority over optional checks
+   {"level":"emergency","primary":"fitage","cta":"Start Fitness age"}
+GAP  17  Saved Senses answers have a consistent record status
+   {"saved":true,"flagged":true,"when":"Not checked yet"}
+GAP  18  Home uses seven recorded nights without manual re-entry
+   {"nights":7,"source":"recorded","home":"–","reason":"Enter your hours on at least 2 mornings this week to see this."}
+GAP  19  Longevity respects a hidden Cycle preference
+   {"cycleHidden":true,"rowVisible":true}
+GAP  20  A saved crown photo counts as Hair activity without a comb count
+   {"crownPhotos":1,"combCounts":0,"when":"Not checked yet"}
+GAP  21  A single wearable and single camera reading do not establish a like-for-like trend
+   {"direction":"up","source":"Apple Health and the phone camera"}
+GAP  22  Activation rejects a zero-portion meal just as the evidence rule does
+   {"eligibility":"invalid","activation":true}
+GAP  23  Home weekly totals exclude demo work
+   {"valid":false,"weekly":1}
+GAP  24  Unconfirmed and deleted meals are absent from appearance pattern inputs
+   {"unconfirmed":200,"deleted":200}
+GAP  25  One food ID contributes once to both Gut and appearance patterns
+   {"dairyGrams":400,"fibreGrams":10}
+PASS 26  Control • A confirmed meal counts once and 200 g of milk is recognised
+PASS 27  Control • A pending or deleted meal fails completion rules
+PASS 28  Control • An urgent proposal cannot suggest training
+28 checks · 3 pass · 25 gaps
