@@ -77,3 +77,47 @@ No server or schema change. Rollback: revert the two commits; stored data is unt
 | ux-journeys-1218.cjs (browser) | 92/92 | 92/92 |
 
 Before the fix: owner-guard 24 of 38 FAIL; owner-refusal on the base build: B was connected to A's rehab-only phone, and after a sign-out mid-sync 9+ requests were still sent and `lastSyncAt` was set.
+
+## Remaining async guards (fu-pin)
+
+Branch `claude/fu-pin` (from `claude/followup-1219` b20cb71b). Closes the open item "other async paths not pinned" and checks open item 3 (restore racing a save). No server, schema, consent-switch or clinical-rule change; sw.js CACHE not bumped; no new js file.
+
+| # | Finding | Reproduced? | Before | Fix | After | Test |
+|---|---|---|---|---|---|---|
+| P1 | Performance Lab screen: an answer for A arriving after B signed in was drawn (A's coach report shown to B). | Yes | FAIL | Each draw takes `owner.pin(cloud, { anon: true })`; all club-server calls go through it; a stale draw is redrawn for whoever is signed in now. | pass | `owner-async` §1a |
+| P2 | "Join the club" pressed on a screen drawn for A, after B signed in: `perf_join_club` sent with B's sign-in. | Yes | FAIL | Same pin; a stale join redraws quietly. Consent buttons (`save`) guarded the same way. | pass | §1b |
+| P3 | Club test through the 3D server: B signs in while A's video is worked out → A's test saved to `perf_tests` with B's sign-in. | Yes | FAIL | The 3D server upload and polls use `pin.fetch()`; the result is checked (`guard`) before anything is saved. | pass | §1c |
+| P4 | Deep capture: B signs in mid-upload → remaining chunks, the job, polls, the club test (B's sign-in) all still sent; A's kept-video list written. | Yes | 5 FAIL | `send` hands its pin to the deep card: upload transport, job start and polls use `pin.fetch()`; guard before the kept list and the job. | pass | §1d |
+| P5 | Upload/poll loops retried or swallowed any error, so a stale stop became 40 retries (`uploadResumable`), 6 polls (`pollJob`), 13 polls (`waitJob`). | Yes | 3 FAIL | `e.stale` is rethrown at once in `deep-upload.js`, `server3d.js pollJob`, `deep.js waitJob`. | pass | §6 |
+| P6 | 3D Lab server analysis (body video): a result for A added to the phone's lab history after B signed in, with B's token on the request. | Yes | 2 FAIL | `server3d-ui.js run` pins at start (`anon`), uses `pin.fetch()`, guards before saving; a stale stop clears the status quietly. | pass | §2 |
+| P7 | Coach habits / assigned programme answered after an account change were applied / offered; "Start it" on A's card after B signed in started A's programme and sent `accept_program` for B. | Yes | 3 FAIL | `owner.during()` for the fetches; the programme card keeps the pin it was fetched with and does nothing when stale. | pass | §3 |
+| P8 | Chat: A's message sent with B's sign-in when the account changed during the coach-id look-up; A's coach id stored for B. | Yes | 2 FAIL | All three send paths and the "ask Muhammad now" call use `pin`; stale → nothing sent, nothing stored, no error toast. | pass | §4 |
+| P9 | Coach edits for correctives, bloods plan, today's decision; 3D Lab squad save; push sign-up after joining; coach-dashboard link check. | By reading (same pattern) | — | `owner.during()` (correctives, bloods plan, brain, coach link), `squadPin` (squad save only with the session the squad list came from), `enablePush(pj.cloud)` / `owner.pin(cloud).cloud`. | pass | §5 (`during` behaviour + source checks — not end-to-end) |
+| R1 | **Restore from backup** (open item 3): a sync finishing in the 800 ms before the reload wrote the old in-memory data over the backup. "Restored" was shown; after the reload the backup was gone. Real data loss. | Yes (browser) | 2 FAIL | After a successful restore write: `wiping = true; owner.bump()` (the wipe's lock: no `persist`, running work stale). | pass | `tests/owner-restore.cjs` |
+
+New in `js/owner.js`: `pin(cloud, { anon, also })` (anon = work that may run signed out; stale once anyone signs in or out), `pin().fetch(f)` (guarded fetch for the 3D and deep servers), `during(cloud, fn)` (answer or `undefined` if the session changed or nobody is signed in).
+
+Call sites checked and left as they are: everything inside `syncNow` (scores/board uploads, rehab share, sets, check-ins, food, menus — already pinned); `board-ui.js` leaderboard reads (own ticket re-checks account, coach, period); `joints-ui.js` review request (goes through `syncNow`); `food.js` photo read (already drops answers for another account, `current()`); `foodphoto.js`, `chatui.js play()` (see open items). Skin, scalp, hair, body-scan and rehab imaging code has no upload path at all (§9 scans 24 files). Coach dashboard modules (`coach-*.js`, coach.html) not in scope.
+
+Files: `js/owner.js`, `js/perflab-ui.js`, `js/deep-ui.js`, `js/deep-upload.js`, `js/deep.js`, `js/server3d.js`, `js/server3d-ui.js`, `js/habits-ui.js`, `js/assign-ui.js`, `js/weaklinks-ui.js`, `js/bloodsplan-ui.js`, `js/brain-today-ui.js`, `js/chatui.js`, `js/lab-ui.js`, `js/app.js` (push pin, coach link, restore lock); tests `tests/owner-async.test.mjs` (new, unit), `tests/owner-restore.cjs` (new, browser); `package.json`.
+
+Migrations: none. Rollback: revert the two fu-pin commits; nothing stored changes shape.
+
+Not done / not verified:
+- `foodphoto.js`: after a "busy" answer it waits up to 12 s and sends the photo once more with whoever is signed in then (the answer is already dropped by `food.js`). Low risk; not changed.
+- `chatui.js play()`: the voice request for a message already on screen reads the token at tap time. Not changed.
+- Deep and 3D servers: when work goes stale, the clean-up DELETE for that job is not sent (it would carry the next sign-in for the 3D server). Jobs/results then wait for the servers' own expiry (3D: up to an hour; deep: per server/deep settings). Needs QK's server settings checked.
+- `board-ui.js` reads are not tied to "Delete all my data" by epoch (they check account, coach and period); the wipe signs out, so in practice covered.
+- §5 coach-edit fetchers (correctives, bloods plan, today's decision), the squad save and push are covered by the `during()` behaviour tests plus source checks, not end-to-end.
+- Consent switches per device (`shred_food_cloud_v1`, `shred_ai_food_ok_v1`) still carry over between accounts: unchanged, needs QK's decision.
+- No real phone used: sign-out during a deep upload, a 3D analysis and a restore on an iPhone (Capacitor shell) still to check.
+
+Tests run (19 Dec 2026, one file at a time):
+
+| Test | Asia/Dubai | Asia/Karachi |
+|---|---|---|
+| owner-async (new; before the fix 24 of 37 failed) | 40/40 | 40/40 |
+| owner-restore.cjs (new, browser; before: 2 FAIL) | 5/5 | 5/5 |
+| owner-guard 58, owner-inventory 9, owner 14, syntax (552 files) | pass | pass |
+| deep, deep-pair 23, server3d, perflab, perflab-server 7, perflab-pairing 97, perflab-weaklinks 27, habits, bloodsplan 89, weaklinks 75, chat-private 5, chatbot, push | pass | pass |
+| perflab-ui.cjs 19, server3d-ui.cjs 12, owner-refusal.cjs 16, habits-ui.cjs 26 (browser) | pass | pass |
