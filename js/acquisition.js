@@ -91,12 +91,38 @@ export function consent(S, entry, yes, { owner = null, role = 'guest', now = Dat
   a.src = yes && entry?.channel && entry.status === 'ok' ? { channel: entry.channel, at: now, owner: owner || null } : null;
 }
 
+/* 19 Dec 2026 (follow-up brief, Phase 6): one genuine route decision is one set of funnel events. Before this, the
+ * link flow recorded its route and then clicked "Build my plan" for the guest, whose own listener recorded the route a
+ * second time; a repeated tap, a Back-and-again or a returning referral counted again too. Now each decision has an id
+ * and its landing, route and consent are recorded only the first time that id is seen (kept as long as the counts).
+ * The ids hold no code and no account: a link decision is the salted code hash (the same one the repeat check uses)
+ * and its destination; a first-screen start is the route, the day and a salted hash of the account (or "guest"). */
+/** A decision id for a campaign link: one per code and destination on this phone (a link without a code: per day). */
+export function linkDecision(S, entry, dest, { now = Date.now(), tz } = {}) {
+  const a = box(S);
+  return `l:${dest || '-'}:${entry?.code ? 'h' + codeHash(entry.code, salt(a)) : 'd' + dayIn(now, tz)}`;
+}
+/** A decision id for a start chosen on the first screen: one per person, route and day. */
+export function startDecision(S, route, { owner = null, now = Date.now(), tz } = {}) {
+  const a = box(S);
+  return `s:${route}:${dayIn(now, tz)}:${owner ? 'o' + codeHash('owner:' + owner, salt(a)) : 'guest'}`;
+}
+/** True the first time this decision id is seen (and remembers it); false for a repeat, retry or reload. */
+export function decide(S, id, { now = Date.now(), tz } = {}) {
+  if (typeof id !== 'string' || !id) return false;
+  const a = box(S); a.once ||= {};
+  const cut = dayIn(now - KEEP_DAYS * DAY, tz);
+  for (const [k, d] of Object.entries(a.once)) if (d < cut) delete a.once[k];
+  if (a.once[id]) return false;
+  a.once[id] = dayIn(now, tz); return true;
+}
+
 /** Consent withdrawn ("forget which link brought me"): the remembered source and the repeat records go. The anonymous
  *  daily counts stay (they say nothing about the person). Returns true when something was forgotten. */
 export function withdraw(S) {
   const a = S?.acq; if (!a) return false;
   const had = !!a.src || Object.keys(a.seen || {}).length > 0;
-  a.src = null; a.seen = {}; delete a.salt;
+  a.src = null; a.seen = {}; a.once = {}; delete a.salt; // 19 Dec 2026: the decision ids use the same salt
   return had;
 }
 

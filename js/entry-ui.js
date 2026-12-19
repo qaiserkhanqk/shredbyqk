@@ -85,7 +85,17 @@ function scan() {
 /* ---------- The two starts ---------- */
 function wireStarts() {
   const S = () => ctx.S();
-  const note = r => { started(r); if (!linksOn()) { ctx.persist(); return; } try { ACQ.begin(S(), Date.now(), { owner: ctx.owner?.() || null }); ACQ.record(S(), 'route', { value: r, role: role() }); ctx.persist(); } catch {} };
+  // 19 Dec 2026 (follow-up brief, Phase 6): one route event per decision (js/acquisition.js startDecision), so tapping
+  // the same start again, Back and again, or after a reload the same day, is not a second choice.
+  const note = r => {
+    started(r); if (!linksOn()) { ctx.persist(); return; }
+    try {
+      const now = Date.now(), owner = ctx.owner?.() || null;
+      ACQ.begin(S(), now, { owner });
+      if (ACQ.decide(S(), ACQ.startDecision(S(), r, { owner, now }), { now })) ACQ.record(S(), 'route', { value: r, role: role(), now });
+      ctx.persist();
+    } catch {}
+  };
   $('#obExplore')?.addEventListener('click', () => note('try'));
   $('#obMake')?.addEventListener('click', () => note('plan'));
   const meal = $('#qkStartMeal');
@@ -142,12 +152,27 @@ export function showPreview(entry, { preview = false } = {}) {
     const b = e.target.closest('[data-entry]'); if (!b) { if (e.target === wrap) closeSheet(); return; }
     const act = b.dataset.entry;
     if (act === 'close' || act === 'keep') return closeSheet(); // nothing changes on this phone
+    // 19 Dec 2026 (follow-up brief, Phase 6): the development preview (#link-preview) is read-only all the way through.
+    // Its buttons used to route for real, so "Continue" there began a sign-up (and its draft) or let a guest in and
+    // recorded a start. Now any button on a preview card just closes it.
+    if (preview) { closeSheet(); ctx.toast?.('Preview only: nothing was started or recorded.'); return; }
     const owner = ctx.owner?.() || null;
-    if (!preview && !landed) { // counted once, on the first step past the preview (the safety answer is not a new landing)
+    if (!landed) { // once per card, on the first step past the preview (the safety answer is not a new landing)
       landed = true;
       try {
-        if (creditable) ACQ.consent(S, entry, !!$('#entryRemember')?.checked, { owner, role: r });
-        ACQ.record(S, 'landing', { channel: entry.channel, role: r }); ACQ.record(S, 'route', { value: v.dest, channel: entry.channel, role: r });
+        // …and once per decision (js/acquisition.js linkDecision): a returning referral, a reopened link or a retry is
+        // not a second landing, route or consent. On a repeat, a ticked box may still turn remembering on; an unticked
+        // one never forgets an earlier yes (only "forget which link brought me" does that).
+        // The route is also this person's start for the day (startDecision), so going Back and tapping the same start
+        // on the first screen is not a second choice either.
+        const now = Date.now(), ticked = !!$('#entryRemember')?.checked;
+        const fresh = ACQ.decide(S, ACQ.linkDecision(S, entry, v.dest, { now }), { now });
+        const newRoute = ACQ.ROUTES.includes(v.dest) && ACQ.decide(S, ACQ.startDecision(S, v.dest, { owner, now }), { now });
+        if (fresh) {
+          if (creditable) ACQ.consent(S, entry, ticked, { owner, role: r, now });
+          ACQ.record(S, 'landing', { channel: entry.channel, role: r, now });
+          if (newRoute) ACQ.record(S, 'route', { value: v.dest, channel: entry.channel, role: r, now });
+        } else if (creditable && ticked && !ACQ.sourceFor(S, owner, now, { visitStart })) S.acq.src = { channel: entry.channel, at: now, owner };
         ctx.persist();
       } catch (err) { console.warn('acq', err); }
     }
@@ -174,7 +199,10 @@ function route(dest, { safe = false, w = EL.words('en') } = {}) {
   closeSheet();
   if (dest === 'calm') { started('calm'); return ctx.startCalm(); }
   if (dest === 'meal') return openMeal();
-  if (dest === 'plan') { if (joined) return ctx.openSetup(); $('#welcome').hidden = false; return $('#obMake')?.click(); }
+  // 19 Dec 2026 (follow-up brief, Phase 6): the root of the double plan route. This used to click "Build my plan", whose
+  // first-screen listener recorded the route a second time. The sign-up is now opened directly (ctx.beginSignUp, the
+  // same function the button runs); the route was already recorded once, above.
+  if (dest === 'plan') { if (joined) return ctx.openSetup(); $('#welcome').hidden = false; return ctx.beginSignUp ? ctx.beginSignUp() : $('#obMake')?.click(); }
   if (!joined) return showQuick(dest === 'try' ? null : dest);
   // Signed up already: open the matching place without touching the plan.
   ctx.closeWelcome(); ctx.tab(dest === 'strength' ? 'train' : 'today');
