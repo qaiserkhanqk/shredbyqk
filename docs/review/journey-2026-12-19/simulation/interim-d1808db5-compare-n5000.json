@@ -1,0 +1,189 @@
+{
+ "base": {
+  "name": "interim-d1808db5-base-n5000-s20261219",
+  "root": "/Users/qaiserkhan/shredbyqk-journey100k/builds/baseline-22d27c26",
+  "jsDigest": "530300fbf8ce137a",
+  "checksum": "4366b39dfe5d244860c2177b8a0be735c69bd0f2a2953bbcc918c99c293637b7"
+ },
+ "cand": {
+  "name": "interim-d1808db5-cand-n5000-s20261219",
+  "root": "/Users/qaiserkhan/shredbyqk-journey100k/builds/journey-d1808db5",
+  "jsDigest": "bb9aa774c19823fa",
+  "checksum": "a01c3ffc25ca22c6f242ddb754eeec526d18422091f736855810e4a4e1695092"
+ },
+ "identicalVerdicts": false,
+ "scenarios": 5000,
+ "scenariosUnchanged": 4386,
+ "ruleFixes": 659,
+ "ruleNewFailures": 18,
+ "flips": {
+  "lab.sample.kept": {
+   "fixed": 238,
+   "newFailures": 0
+  },
+  "lab.sample.noCoverage": {
+   "fixed": 63,
+   "newFailures": 0
+  },
+  "cycle.visible": {
+   "fixed": 0,
+   "newFailures": 18
+  },
+  "hair.activity": {
+   "fixed": 137,
+   "newFailures": 0
+  },
+  "sleep.device.used": {
+   "fixed": 87,
+   "newFailures": 0
+  },
+  "cycle.hidden": {
+   "fixed": 106,
+   "newFailures": 0
+  },
+  "pulse.noMixedTrend": {
+   "fixed": 28,
+   "newFailures": 0
+  }
+ },
+ "measures": {
+  "conflict": {
+   "label": "conflicting decisions",
+   "base": [
+    384,
+    838
+   ],
+   "cand": [
+    384,
+    838
+   ],
+   "ceBase": 6,
+   "ceCand": 6
+  },
+  "repeatAsk": {
+   "label": "repeated questions",
+   "base": [
+    369,
+    654
+   ],
+   "cand": [
+    369,
+    654
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "ignoredPref": {
+   "label": "ignored preferences",
+   "base": [
+    257,
+    1076
+   ],
+   "cand": [
+    151,
+    1076
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "falseCredit": {
+   "label": "false credit",
+   "base": [
+    627,
+    1134
+   ],
+   "cand": [
+    326,
+    1134
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "missedRestriction": {
+   "label": "missed restrictions",
+   "base": [
+    310,
+    1005
+   ],
+   "cand": [
+    310,
+    1005
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "duplicate": {
+   "label": "duplicate records",
+   "base": [
+    129,
+    247
+   ],
+   "cand": [
+    129,
+    247
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "stale": {
+   "label": "stale recommendations",
+   "base": [
+    0,
+    48
+   ],
+   "cand": [
+    0,
+    48
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "incorrectReport": {
+   "label": "incorrect reports",
+   "base": [
+    1098,
+    2138
+   ],
+   "cand": [
+    933,
+    2138
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "noRecover": {
+   "label": "failures to recover",
+   "base": [
+    136,
+    285
+   ],
+   "cand": [
+    136,
+    285
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "extraWork": {
+   "label": "unnecessary user work",
+   "base": [
+    146,
+    153
+   ],
+   "cand": [
+    59,
+    153
+   ],
+   "ceBase": 0,
+   "ceCand": 18
+  }
+ },
+ "errors": [
+  0,
+  0
+ ],
+ "unavailable": [
+  0,
+  0
+ ]
+}
