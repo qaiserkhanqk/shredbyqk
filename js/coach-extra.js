@@ -2,9 +2,9 @@
 import { listen, listening, stopListening, canListen } from './listen.js';
 import { hindiToRoman } from './translit.js';
 import { AUDIENCES, AWAY, awayText, audienceOf, outreachHeld, BROADCAST_TEMPLATES, BROADCAST_MAX, fill } from './dash.js';
-import { weekKey, monthTotals, ranked, displayName, monthOfWeek } from './leaderboard.js';
+import { monthTotals, displayName, boardRows } from './leaderboard.js';
 import { phaseOf, proposeAwards, act as awardAct, awardKey, MIN_DAYS_JOINED, MIN_ACTIVE_WEEKS } from './awards.js';
-import { legacyMonthOf, startOf } from './periods.js';
+import { legacyMonthOf, startOf, compWeekKey } from './periods.js';
 import { accuracy, needsTuning } from './accuracy.js';
 import { WRONG as RULE_NAMES } from './exercises.js';
 
@@ -14,9 +14,6 @@ const D = 864e5;
 let X; // { state, cloud, toast }
 let board = { range: 'month', scores: [], rewards: [] };
 let unticked = new Set(); // clients the coach unticked from the current list
-// The board month (Thursday rule, same as the server leaderboard()), NOT the calendar month: on 1-3 January the
-// December board is still the one being decided, and its awards must be filed under December (brief §3, 15 Dec 2026).
-const monthKey = (t = Date.now()) => monthOfWeek(t);
 const medal = r => (r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : `#${r}`);
 
 export function initCoachExtra(x) {
@@ -118,12 +115,12 @@ export async function loadBoard() {
   if (state.demo) {
     // Sample scores from each sample client's week, so the panel can be tried.
     // Six weeks of sample scores (sample data, never real): enough for last month's awards preview to be tried.
-    board.scores = state.cards.flatMap((c, i) => [0, 1, 2, 3, 4, 5].map(w => ({ client_id: c.id, week: weekKey(Date.now() - w * 7 * D),
+    board.scores = state.cards.flatMap((c, i) => [0, 1, 2, 3, 4, 5].map(w => ({ client_id: c.id, week: compWeekKey(Date.now() - w * 7 * D),
       score: Math.max(0, Math.min(100, c.daysTrained * 14 + Math.round((c.form || 60) / 5) - w * (i % 3) - i)) })));
     board.rewards = JSON.parse(localStorage.getItem('qk_demo_rewards') || '[]');
     board.prizes = demoPrizes(cur.id); board.targetPrizes = demoPrizes(t.id);
   } else {
-    const from = weekKey(Date.now() - 62 * D);
+    const from = compWeekKey(Date.now() - 62 * D);
     [board.scores, board.rewards] = await Promise.all([X.cloud.scores(ids, from).catch(() => []), X.cloud.rewards(`${t.id.slice(2)}-01`).catch(() => [])]);
     // Prizes belong to a board month (supabase/migrations/20261219_prize_offers.sql). An older server has one list, read
     // as this month's only: never assumed for the month being awarded.
@@ -136,11 +133,13 @@ export async function loadBoard() {
   const sum = $('#cbPrize1')?.closest('details')?.querySelector('summary b'); if (sum) sum.textContent = `Prizes for ${cur.label}`;
   renderBoard();
 }
-const weekRows = () => ranked(board.scores.filter(s => s.week === weekKey(Date.now())).map(s => ({ ...s })));
+// 19 Dec 2026 (follow-up Phase 8): the community week and board month (js/leaderboard.js boardRows), never this
+// computer's own clock, so the coach's weekly board, MVP and "top ten" group match what members see.
+const weekRows = () => boardRows(board.scores, 'week');
 function renderBoard() {
   document.querySelectorAll('[data-cbrange]').forEach(b => b.classList.toggle('on', b.dataset.cbrange === board.range));
   const P = new Map((X.state.raw?.profiles || []).map(p => [p.id, p]));
-  const rows = board.range === 'week' ? weekRows() : monthTotals(board.scores, monthOfWeek(), { asOf: weekKey(Date.now()) });
+  const rows = boardRows(board.scores, board.range === 'week' ? 'week' : 'month');
   const mvp = board.range === 'week' && rows[0] ? P.get(rows[0].client_id) : null;
   $('#cbMvp').hidden = !mvp; if (mvp) $('#cbMvp').dataset.mvp = `${displayName(mvp)}|${rows[0].score}`;
   $('#cbList').innerHTML = rows.length ? rows.slice(0, 30).map(r => {

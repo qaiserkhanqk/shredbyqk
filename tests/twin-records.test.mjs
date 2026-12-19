@@ -101,9 +101,17 @@ const set = (at, ex, extra = {}) => ({ at, ex, reps: 8, kg: 40, ...extra });
   const m = connect({ enabled: true, consent: true, subject: 's', day: DAY, observations: [], sessions: [], report: rep, summaryLines: savedOrSummary(summaryLines) });
   ok('J4 monthly report: the same lines the report shows, this month only (no second report)', m.lines.length === 3 && m.lines[0] === 'You trained 9 times.', m.lines);
   ok('J5 no report this month: no lines, nothing invented', reportFor({ dayBrain: { reports: { '2026-11': { lines: ['x'] } } } }, DAY) === null);
-  // Time zones: a set at 23:30 Dubai time on 17 Dec is 17 Dec, not the UTC date.
-  const late = sessionsFrom({ sessions: [set(T('2026-12-17', 23.5), 'squat', { workoutId: 'w-late' })] }, { subject: 's', day: DAY, lib: LIB });
+  // Time zones: a set at 23:30 local time on 17 Dec is 17 Dec, not the UTC date.
+  // 19 Dec 2026 (follow-up Phase 8): fixture fix, not a behaviour change. The set was built at 23:30 *Dubai* (T() is
+  // UTC+4), which is 00:30 on 18 Dec for a phone in Karachi, so the case failed there although the rule (personal
+  // history uses the member's own local day) held. It now builds 23:30 on the running phone's own clock, and checks
+  // the Dubai and Karachi wall clocks explicitly. Was: T('2026-12-17', 23.5) only, Dubai-only.
+  const local = new Date(2026, 11, 17, 23, 30).getTime();
+  const late = sessionsFrom({ sessions: [set(local, 'squat', { workoutId: 'w-late' })] }, { subject: 's', day: DAY, lib: LIB });
   ok('J6 time zone: a late-evening workout belongs to the local day', late[0]?.day === '2026-12-17', late);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, at = Date.parse('2026-12-17T19:30:00Z'); // 23:30 Dubai · 00:30 Karachi
+  const here = sessionsFrom({ sessions: [set(at, 'squat', { workoutId: 'w-z' })] }, { subject: 's', day: DAY, lib: LIB })[0]?.day;
+  ok('J6b the same instant is 17 Dec on a Dubai phone and 18 Dec on a Karachi phone', zone === 'Asia/Dubai' ? here === '2026-12-17' : zone === 'Asia/Karachi' ? here === '2026-12-18' : true, { zone, here });
   // Travel: the workout keeps the day it was frozen to at start (js/worklog.js workoutStamp workoutDay).
   const trav = sessionsFrom({ sessions: [set(T('2026-12-17', 23.5), 'squat', { workoutId: 'w-t', workoutDay: '2026-12-16' })] }, { subject: 's', day: DAY, lib: LIB });
   ok('J7 travel: the workout\'s own start day wins over the phone\'s current zone', trav[0]?.day === '2026-12-16');

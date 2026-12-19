@@ -19,7 +19,7 @@ export const MAX = { train: 30, food: 20, steps: 10, fitness: 10, recovery: 10, 
 const FOOD_DAYS = 5, STEP_DAYS = 5;
 
 import { targets } from './nutrition.js';
-import { compWeekKey, compWeekStart, DEFAULT_TZ } from './periods.js';
+import { compWeekKey, compWeekStart, legacyMonthOf, DEFAULT_TZ } from './periods.js';
 import { launchFlag } from './launch-flags.js';
 import { stepGoal, trainGoal, normKey, keyOf, MAX_STEPS,
   sessionIndex, isDone, countsForPlan, rehabOn, holdOn, scheduleOn, addDays, weekday } from './evidence.js';
@@ -228,6 +228,19 @@ export function monthTotals(rows = [], month, { asOf } = {}) {
     const n = Math.max(1, weeks.filter(w => w >= first.get(client_id)).length);
     return { client_id, score: Math.round(total / n), total };
   }));
+}
+
+/**
+ * The coach's board, on the community clock (19 Dec 2026, follow-up Phase 8). range 'week': this competition week's
+ * rows, ranked; 'month': the current board month (Thursday rule) so far. Same week and month the members' phones ask
+ * the server for (js/board-ui.js compWeekKey), so a coach whose computer is in another zone (Karachi is an hour
+ * ahead of Dubai) sees the same ranking as the members, also between midnight and 01:00 on a Monday or month end.
+ * scores: [{ client_id, week, score }].
+ */
+export function boardRows(scores = [], range = 'week', { now = Date.now(), tz = DEFAULT_TZ } = {}) {
+  const wk = compWeekKey(now, tz);
+  if (range === 'week') return ranked(scores.filter(s => String(s.week).slice(0, 10) === wk).map(s => ({ ...s })));
+  return monthTotals(scores, legacyMonthOf(now, tz).id.slice(2), { asOf: wk });
 }
 
 /** The line under your score: how far the next place is, or how far ahead you are. rows from the board, ranked. */
