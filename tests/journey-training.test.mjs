@@ -14,6 +14,7 @@ import { activityGate } from '../js/activity-gate.js';
 import { dueToday } from '../js/reminders.js';
 import { runDone, runUndo } from '../js/run-ui.js';
 import { sessionIndex } from '../js/evidence.js';
+import * as PROG from '../js/progression.js';
 import { forgetHealth, FORGET_TEXT, healthCardHTML } from '../js/health-ui.js';
 
 let fail = 0, n = 0;
@@ -121,6 +122,20 @@ const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime();
     ok(`${label}: history and membership untouched`, JSON.stringify({ s: S.sessions, m: S.membership }) === before);
   }
   ok('control: "Keep my routine" retires nothing', (() => { const S = mk(); BR.goalChoice(S, 'routine', now); return OPP.range(S, OPP.keyAdd(day, 1), OPP.keyAdd(day, 1), now)[0]?.status === 'planned' && !S.goalNext; })());
+}
+
+/* ---------- Strength row: a poor camera view never holds back the next target; two sessions stay two ---------- */
+{
+  const SQ = { id: 'squat', equipment: 'Barbell', pattern: 'squat' }, t = at(10, 8);
+  const sets = (unsure, good = 8 - unsure) => [0, 1, 2].map(i => ({ ex: 'squat', at: t + i * 60e3, kg: 60, reps: 8, good, unsure, vl: 0.1, target: 8 }));
+  const clear = PROG.nextFor(SQ, sets(0)), poor = PROG.nextFor(SQ, sets(6)), faults = PROG.nextFor(SQ, sets(0, 4));
+  ok('control: all reps judged clean → weight goes up', clear.action === 'add' && clear.kg === 65, clear);
+  ok('a poor camera view (6 of 8 reps not judged) does not hold the weight back', poor.action === 'add' && poor.kg === 65, poor);
+  ok('…and the reason says form was not checked on every set', /wasn.t checked by the camera/.test(poor.why), poor.why);
+  ok('control: judged form faults still keep the same weight', faults.action === 'same' && faults.kg === 60, faults);
+  const two = [...[0, 1].map(i => ({ ex: 'squat', at: at(10, 8) + i * 60e3, kg: 60, reps: 8, good: 8, workoutId: 'w-am' })), ...[0, 1].map(i => ({ ex: 'squat', at: at(10, 18) + i * 60e3, kg: 40, reps: 12, good: 12, workoutId: 'w-pm' }))];
+  ok('two workouts with the same lift on one day are two sessions, not one', PROG.sessionsOf(two, 'squat').length === 2);
+  ok('legacy sets without ids still group by day', PROG.sessionsOf(two.map(({ workoutId, ...x }) => x), 'squat').length === 1);
 }
 
 /* ---------- Run completion: Done → Undo → Done (additional path) ---------- */
