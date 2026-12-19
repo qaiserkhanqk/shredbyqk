@@ -48,11 +48,14 @@ function restChosen(S, key) {
 }
 
 /**
- * The decision for the calendar day of `now` (in tz; the community zone by default).
+ * The decision for the member's OWN calendar day of `now`: the phone's time zone unless tz is given, the same day
+ * their check-ins, chosen rest, ill days and holds are dated with. 19 Dec 2026 (QK final brief §3, ported from the
+ * reference patch after review): it defaulted to the community clock, so a Karachi member's ill day stopped holding
+ * activity at 23:00 local (midnight in Dubai). Only competition periods use the community clock (daysLeft below).
  * opts: { now, tz, readiness ('go'|'adjust'|'recover'|null), hold (the day plan's hold reason, or null) }.
  * Returns a frozen { v, day, restricted, reason, reasons, exercise, steps, text }.
  */
-export function activityGate(S = {}, { now = Date.now(), tz = DEFAULT_TZ, readiness = null, hold = null } = {}) {
+export function activityGate(S = {}, { now = Date.now(), tz, readiness = null, hold = null } = {}) {
   const day = keyOf(now, tz), found = new Set();
   const rp = S.rehab?.active?.paused;
   if (rp) found.add(rp.where === 'Session stopped' ? 'safety-stop' : 'medical');

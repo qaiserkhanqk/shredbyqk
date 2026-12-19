@@ -14,6 +14,7 @@ import { targets } from './nutrition.js';
 import { mindSessions } from './brain-signals.js';
 import { isDue as bioScanDue } from './bioscan.js';
 import { monthStory } from './winstory.js';
+import { reportRecords } from './compevidence.js';
 
 const DAY = 864e5;
 const pad = n => String(n).padStart(2, '0');
@@ -196,6 +197,7 @@ FEATURES[0][2] = (c, p) => [
  */
 export function buildReport(S, opts = {}) {
   const now = opts.now ?? Date.now(), mk = opts.month || monthKey(now), pm = prevMonth(mk), p = S.profile || {};
+  S = reportRecords(S, now); // 19 Dec 2026 (QK final brief §3): the same eligible records as points, Home and the weekly report
   const ctx = { weightGoal: /lose|recomp|gain|weight/i.test(p.goal || ''), minor: p.ageBand === 'under18' || (+p.age > 0 && +p.age < 18), ...(opts.ctx || {}) };
   const o = { ...opts, ctx }, features = [];
   for (const [id, title, build] of FEATURES) {

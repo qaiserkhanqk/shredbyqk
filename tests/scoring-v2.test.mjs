@@ -120,7 +120,10 @@ ok('a stop and a valid completion on the same day: the completion counts once (8
 // ---------- 9. Across midnight ----------
 // 18 Dec 2026: the two sets straddle the PHONE's midnight (v1 groups by the phone's day), so they are built in the
 // process's local time, not fixed at +04:00. The test now passes on a Mac set to Pakistan or UTC as well as Dubai.
-const atLocal = (key, hm) => new Date(`${key}T${hm}:00`).getTime();
+// 19 Dec 2026: since the 18 Dec competition-evidence layer (js/compevidence.js) v1 groups by the COMMUNITY day
+// (Asia/Dubai), not the phone's, so the sets now straddle Dubai midnight. With phone-local times this check failed on a
+// Mac set to Asia/Karachi (both sets fell on Monday in Dubai). Test-only fix; the assertion is unchanged.
+const atLocal = (key, hm) => at(key, hm);
 const late = { ...stamp('z', MON, '23:50') };
 const midnight = merge(PLAN, { sessions: [{ ...late, at: atLocal(MON, '23:50'), ex: 'squat', reps: 5, kg: 60, setId: 'z1' }, { ...late, at: atLocal(TUE, '00:10'), ex: 'squat', reps: 5, kg: 60, setId: 'z2' }],
   opportunities: [{ ...outcome('z', MON), at: at(TUE, '00:20') }] });

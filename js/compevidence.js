@@ -16,40 +16,23 @@
 //     is used as it is (the only competition component on the personal date).
 //   • The v2 training rule keeps its published "intended workout day" (js/evidence.js sessionIndex) and is not read
 //     from here; v1 training days are the community day of each eligible set or finished class.
-import { occurred, checkAnswers, keyOf } from './evidence.js';
+import { checkAnswers, keyOf, recordWhy, mealSig, mealNumbers } from './evidence.js';
 import { opportunityFacts } from './workout-evidence.js';
 import { DEFAULT_TZ } from './periods.js';
 
-export const COMP_EVIDENCE_VERSION = 2; // 1 = the 15 Dec 2026 filters (js/evidence.js EVIDENCE_VERSION)
-const num = v => (v === null || v === undefined || v === '' || typeof v === 'boolean') ? null : (Number.isFinite(+v) ? +v : null);
-const deleted = x => !!x.deleted || x.deletedAt != null || x.status === 'deleted';
-const unconfirmed = x => x.unconfirmed === true || x.confirmed === false || x.status === 'unconfirmed' || x.status === 'pending';
+// 19 Dec 2026 (QK final brief §3): 3 = the competition reads the SAME eligibility rule as coaching (js/evidence.js
+// recordWhy): drafts, zero or negative portions, meals with blank or non-numeric values and unfinished classes no
+// longer count either. Only open weeks are re-scored and re-sent; closed weeks become corrections for review.
+export const COMP_EVIDENCE_VERSION = 3; // 1 = the 15 Dec 2026 filters; 2 = one competition layer, community days (18 Dec)
 
 /**
  * Why a record cannot count for the competition, or null if it can. kind: 'set' | 'class' | 'calm' | 'meal' | 'check'.
- * Reasons: demo, preview, aborted, deleted, unconfirmed, future, pending, invalid, warmup, unfinished.
+ * This IS the coaching rule (js/evidence.js recordWhy), so the two can never disagree about a record. Reasons: demo,
+ * preview, aborted, deleted, invalid, draft, unconfirmed, future, pending, warmup, unfinished.
  */
-export function compWhy(kind, x, now = Date.now()) {
-  if (!x || typeof x !== 'object') return 'invalid';
-  if (x.demo) return 'demo';
-  if (x.preview) return 'preview';
-  if (x.aborted) return 'aborted';
-  if (deleted(x)) return 'deleted';
-  if (x.invalid) return 'invalid';
-  if (unconfirmed(x)) return 'unconfirmed';
-  const o = occurred(x.at, now);
-  if (o !== 'ok') return o; // 'future' | 'pending' | 'invalid'
-  if (kind === 'set') {
-    if (x.type === 'W') return 'warmup';
-    if (!(x.guided === true || (num(x.reps) || 0) > 0 || (num(x.secs) || 0) > 0 || (num(x.mins) || 0) > 0 || (num(x.km) || 0) > 0)) return 'invalid';
-  }
-  if (kind === 'calm' && (x.early === true || num(x.minutes) === 0)) return 'unfinished';
-  if (kind === 'meal' && !(num(x.kcal) >= 0 && num(x.protein) >= 0)) return 'invalid';
-  return null;
-}
+export const compWhy = recordWhy;
 
 const setSig = s => s.setId || s.importId || `${s.ex}|${s.at}|${s.reps ?? ''}|${s.kg ?? ''}|${s.secs ?? ''}|${s.km ?? ''}`;
-const mealSig = e => (typeof e.id === 'string' || typeof e.id === 'number') ? `id:${e.id}` : `${e.at}|${e.name ?? ''}|${e.kcal}|${e.protein}`;
 
 /**
  * The eligible records from `from` to `to` (YYYY-MM-DD, inclusive, community days). Returns
@@ -88,8 +71,19 @@ export function compRecords(S = {}, { from, to, now = Date.now(), tz = DEFAULT_T
   const food = new Map();
   for (const e of meals) {
     const f = food.get(e.day) || { meals: new Set(), kcal: 0, protein: 0 };
-    f.meals.add(e.meal || e.at); f.kcal += num(e.kcal) || 0; f.protein += num(e.protein) || 0; food.set(e.day, f);
+    const v = mealNumbers(e); f.meals.add(e.meal || e.at); f.kcal += v.kcal; f.protein += v.protein; food.set(e.day, f);
   }
   return { tz, sets, classes, calm, meals, checks, food, excluded,
     trainDays: new Set([...sets, ...classes].map(x => x.day)), calmDays: new Set(calm.map(c => c.day)) };
+}
+
+/**
+ * Weekly and monthly reports read the same eligible records as points and Home (19 Dec 2026, QK final brief §3;
+ * ported from the reference patch after review). The person's own calendar (tz null = the phone's zone) and all valid
+ * history are kept for comparisons; saved records are never changed and raw check-ins are not collapsed.
+ * Reproduced on 5a617201: a deleted set, a demo meal and an unfinished calm session became reported wins and totals.
+ */
+export function reportRecords(S = {}, now = Date.now()) {
+  const { sets, classes, calm, meals } = compRecords(S, { now, tz: null });
+  return { ...S, sessions: sets, classes, calm, food: { ...(S.food || {}), log: meals.map(e => ({ ...e, ...mealNumbers(e) })) } };
 }
