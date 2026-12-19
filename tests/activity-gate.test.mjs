@@ -63,6 +63,29 @@ for (const rule of ['v1', 'v2']) {
 }
 
 // ---------- The shared decision ----------
+// Personal safety applies for the full local day. Keep the competition clock and earned totals unchanged.
+{
+  const saved = process.env.TZ;
+  try {
+    for (const [zone, stamp, date] of [
+      ['Asia/Karachi', '2026-12-19T00:10:00+05:00', SAT],
+      ['America/New_York', '2026-03-08T23:55:00-04:00', '2026-03-08'], // spring forward
+      ['America/New_York', '2026-11-01T23:55:00-05:00', '2026-11-01'], // fall back
+    ]) {
+      process.env.TZ = zone;
+      const now = Date.parse(stamp), held = { ...PLAN, ...progress, dayBrain: { days: { [date]: { ill: true } } } };
+      const gate = G.activityGate(held, { now }), result = weekScore(held, null, now);
+      ok(zone + ' ' + date + ' local hold blocks activity despite Dubai midnight',
+        gate.day === date && !gate.exercise && !gate.steps && gate.reason === 'ill' &&
+        result.restriction?.reason === 'ill' && !result.suggestions.some(phys));
+      ok(zone + ' ' + date + ' points use the community clock', result.score === weekScore({ ...PLAN, ...progress }, null, now).score);
+      const rest = G.activityGate({ dayBrain: { days: { [date]: { set: { intensity: 'rest' } } } } }, { now });
+      ok(zone + ' ' + date + ' a local rest day also blocks training', rest.reason === 'rest' && !rest.exercise);
+    }
+  } finally {
+    if (saved === undefined) delete process.env.TZ; else process.env.TZ = saved;
+  }
+}
 ok('gate: module exists with one decision function', typeof G.activityGate === 'function');
 if (G.activityGate) {
   const g = G.activityGate(S1, { now: FRI10, tz: 'Asia/Dubai' });

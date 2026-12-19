@@ -9,6 +9,7 @@ import { weekScore, weekStart } from './leaderboard.js';
 import { weekReport as foodReport } from './weekly.js';
 import { liveFitAge } from './fitnessage.js';
 import { weekWalkLine } from './winstory.js';
+import { reportRecords } from './compevidence.js';
 
 const DAY = 864e5;
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -22,9 +23,14 @@ export const lastWeekStart = (now = Date.now()) => weekStart(now) - 7 * DAY;
  * The report for the week starting ws (Monday 00:00). Returns sections ready to show:
  * { week, training, health, mind, food, fitness, board, wins, focus, history }.
  */
-export function buildReport(S, ws = lastWeekStart(), { lib = {} } = {}) {
+// 19 Dec 2026 (QK final brief §3): every section reads the shared eligible records (js/compevidence.js
+// reportRecords): deleted, demo, draft, unconfirmed or unfinished records never become a reported win or total.
+export function buildReport(S, ws = lastWeekStart(), opts = {}) {
+  return weeklyReport(reportRecords(S, opts.now), ws, opts);
+}
+function weeklyReport(S, ws, { lib = {} } = {}) {
   const we = ws + 7 * DAY, end = we - 1, inW = t => t >= ws && t < we;
-  const all = (S.sessions || []).filter(s => !s.demo);
+  const all = S.sessions || [];
   const sets = all.filter(s => inW(s.at)), before = all.filter(s => s.at < ws);
   const days = new Set([...sets, ...(S.classes || []).filter(c => inW(c.at))].map(s => new Date(s.at).toDateString())).size;
   const planned = Math.max(1, S.plan?.days?.length || S.program?.days || S.profile?.weeklyGoal || 4);
@@ -94,9 +100,11 @@ export function saveWeek(S, now = Date.now(), opts) {
   const ws = lastWeekStart(now), k = weekKey(ws);
   S.reports ||= {};
   if (S.reports[k]) return null;
-  const hadAnything = (S.sessions || []).some(s => !s.demo && s.at < ws + 7 * DAY) || (S.readiness || []).length || (S.food?.log || []).length;
+  const records = reportRecords(S, now);
+  const hadAnything = [records.sessions, records.classes, records.calm, records.readiness || [], records.food.log]
+    .some(rows => rows.some(x => x?.at < ws + 7 * DAY));
   if (!hadAnything) return null;
-  const r = buildReport(S, ws, opts); S.reports[k] = snapshot(r); rollup(S);
+  const r = weeklyReport(records, ws, opts); S.reports[k] = snapshot(r); S.totals = rollup(records);
   return r;
 }
 

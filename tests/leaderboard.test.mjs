@@ -1,5 +1,6 @@
 // Leaderboard score, mind check, Fitness Age lapse, broadcasts and the "Fitness Age went up" push.
 import { targets } from '../js/nutrition.js';
+import { compWeekStart } from '../js/periods.js';
 import { weekScore, weekStart, weekKey, displayName, ranked, monthTotals, weeksOfMonth, gapLine, pointsPerDay, MAX } from '../js/leaderboard.js';
 import { poorDays, mindDue, goodNews, reply } from '../js/mind.js';
 import { liveFitAge, ifStopped, daysSinceTraining } from '../js/fitnessage.js';
@@ -9,7 +10,10 @@ import { broadcastJobs, lapseMsg, plan } from '../tools/push-checkins.mjs';
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
 const DAY = 864e5, NOW = new Date(2026, 10, 27, 18).getTime(); // Friday evening
-const WS = weekStart(NOW);
+// 19 Dec 2026: the week is the COMPETITION week (Monday 00:00 Asia/Dubai, js/periods.js), as weekScore has used since
+// 16 Dec. The phone-local weekStart made this file fail on a Mac set to Asia/Karachi (Monday 00:00 PKT is Sunday 23:00
+// in Dubai, so the food tip saw 2 days left, not 3). Test-only fix; no app behaviour changed.
+const WS = compWeekStart(NOW);
 const at = (d, h = 9) => WS + d * DAY + h * 3600e3; // d = 0 Monday
 
 // ---- Weekly score ----

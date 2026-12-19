@@ -1,5 +1,6 @@
 // Weekly report: wins first, plan not "last week", kg lifted, health + mind + food, one focus, saved snapshots.
 import { buildReport, snapshot, saveWeek, history, lastWeekStart } from '../js/report.js';
+import { buildReport as monthlyReport } from '../js/brain-report.js';
 import { followUps } from '../js/memory.js';
 import { careSummary, careChips } from '../js/dash.js';
 
@@ -38,6 +39,33 @@ const S2 = structuredClone(S);
 check('saveWeek: saves last week once', saveWeek(S2, NOW) && !saveWeek(S2, NOW) && Object.keys(S2.reports).length === 1);
 check('history: snapshots oldest first', history({ reports: { '2026-11-16': { week: '2026-11-16' }, '2026-11-09': { week: '2026-11-09' } } }).map(h => h.week).join() === '2026-11-09,2026-11-16');
 check('saveWeek: nothing logged → no report', saveWeek({ sessions: [] }, NOW) === null);
+
+// 19 Dec 2026 (QK final brief §3; ported from the reference patch after review): a deleted set, a set whose workout
+// was deleted through its outcome record, an unfinished class, a demo meal and an unfinished calm session became
+// reported wins and totals. Reports now read the shared eligible records (js/compevidence.js reportRecords).
+{
+  const t = at(2), bad = {
+    profile: { age: 40 },
+    sessions: [{ at: t, ex: 'squat', reps: 10, kg: 50, deleted: true },
+      { at: t + 1000, ex: 'squat', reps: 5, kg: 80, workoutId: 'gone' }],
+    opportunities: [{ id: 'gone-slot', day: '2026-11-25', slot: 'pm', workoutId: 'gone', rev: 1, status: 'deleted', at: t + 2000 }],
+    classes: [{ at: t, minutes: 15, completed: false }],
+    food: { log: [{ at: t, kcal: 800, protein: 25, demo: true }, { at: t + 500, kcal: 700, protein: 30, status: 'pending' }] },
+    calm: [{ at: t, minutes: 0, early: true }],
+  };
+  const weekly = buildReport(bad, WS, { now: NOW }), monthly = monthlyReport(bad, { now: NOW });
+  check('weekly: no training, food or mind credit from excluded records', !weekly.training.days && !weekly.training.kg && !weekly.food && !weekly.mind.calm && !weekly.board.score, JSON.stringify([weekly.training.days, weekly.training.kg, weekly.food, weekly.mind.calm, weekly.board.score]));
+  check('monthly: no features from excluded records', !monthly.features.length, JSON.stringify(monthly.features));
+  check('excluded records alone never create a saved report', !saveWeek(bad, NOW));
+  bad.sessions.push({ at: t, ex: 'squat', reps: 5, kg: 40 });
+  bad.food.log.push({ at: t + 1000, kcal: 500, protein: 20 });
+  bad.calm.push({ at: t + 1000, minutes: 5 });
+  const clean = saveWeek(bad, NOW), cards = monthlyReport(bad, { now: NOW }).features;
+  const metric = label => cards.flatMap(f => f.metrics).find(m => m.label === label)?.value;
+  check('weekly: genuine records and new totals survive', clean?.training.kg === 200 && clean.mind.calm === 1 && bad.totals.kg === 200, JSON.stringify([clean?.training.kg, clean?.mind.calm, bad.totals?.kg]));
+  check('monthly: genuine records survive without inflated totals', metric('Total volume') === 200 && metric('Average calories') === 500 && metric('Mind sessions') === 1, JSON.stringify([metric('Total volume'), metric('Average calories'), metric('Mind sessions')]));
+  check('raw records are unchanged', bad.sessions.length === 3 && bad.food.log.length === 3 && bad.calm.length === 2);
+}
 
 const f = followUps({ ...S2, memory: { done: {} } }, { now: NOW + 3600e3 });
 check('Monday: "Your week in review is ready" card', f.some(x => x.kind === 'report' && /3 of 3 training days/.test(x.text)), JSON.stringify(f.map(x => x.kind)));

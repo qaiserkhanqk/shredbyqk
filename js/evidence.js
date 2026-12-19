@@ -11,7 +11,7 @@
 //   • Nothing here is a health verdict. Competition evidence is about actions in the person's control.
 //
 // Domain table (units, eligibility, source precedence, bounds, missing-data behaviour) is in docs/home-wins/scoring.md.
-import { dayTotals, targets } from './nutrition.js';
+import { targets } from './nutrition.js';
 import { visibleTests } from './fitnessage.js';
 import { opportunityFacts } from './workout-evidence.js';
 import { daysOn } from './opportunity.js';
@@ -106,9 +106,57 @@ export function validSet(s, now = Date.now()) {
  *  count: not demo, preview, aborted, invalid or deleted, and dated at a real time that has happened. Classes were
  *  never checked for demo before 16 Dec 2026: a demo class in the default fixture earned 8 training points
  *  (UX & retention master brief, competition integrity 1; tests/comprules.test.mjs). */
-export function validRecord(x, now = Date.now()) {
-  return !!x && typeof x === 'object' && !x.demo && !x.preview && !x.aborted && !x.invalid && !x.deleted && !x.deletedAt && x.status !== 'deleted' && ok(x.at, now);
+// 19 Dec 2026: the same test as recordWhy (below) for a generic record, so a draft or an unconfirmed entry is not a
+// completed action anywhere (QK final brief §3).
+export function validRecord(x, now = Date.now()) { return recordWhy('record', x, now) === null; }
+/* ---------- ONE eligibility rule for coaching and competition (QK final brief §3, 19 Dec 2026) ----------
+ * recordWhy(kind, x) says why a logged record cannot count as a COMPLETED action, or null when it can. Home's score
+ * card, daily wins, goal records, reports (this file) and the weekly competition (js/compevidence.js compWhy, which
+ * IS this function) all read it, so the same record can never count in one place and not the other.
+ * Reproduced on 5a617201: an early-ended calm timer gave mind.met = true, and two unconfirmed (pending) meals met a
+ * no-calorie day; drafts, deleted meals, zero or negative portions and unfinished classes also counted here.
+ * Reasons: demo, preview, aborted, deleted, invalid, draft, unconfirmed, future, pending (a few minutes ahead of the
+ * clock), warmup, unfinished. Intentional differences between coaching and competition are only about WHICH records
+ * each reads and on which calendar, never about eligibility: docs/launch/evidence-rules.md. */
+const isDeleted = x => !!x.deleted || x.deletedAt != null || x.status === 'deleted';
+const isDraft = x => x.draft === true || x.status === 'draft';
+const isUnconfirmed = x => x.unconfirmed === true || x.confirmed === false || x.status === 'unconfirmed' || x.status === 'pending';
+// Legacy imports can hold numeric strings; blank strings, booleans and containers are not numbers.
+const scalar = v => (typeof v === 'number' || (typeof v === 'string' && v.trim())) ? num(v) : null;
+/** A meal's calories and protein when both are real, non-negative numbers; otherwise null (missing, never 0). */
+export function mealNumbers(e) {
+  const kcal = scalar(e?.kcal), protein = scalar(e?.protein);
+  return kcal != null && protein != null && kcal >= 0 && protein >= 0 ? { kcal, protein } : null;
 }
+// A portion that is present must be above zero (servings, grams, qty); an absent one is fine (older entries).
+const portionOK = e => [e.qty, e.servings, e.grams, e.opts?.servings, e.opts?.grams].every(v => v === undefined || v === null || (scalar(v) ?? 0) > 0);
+/** A class or calm break with evidence it was finished. Older finished entries omitted the duration; a recorded one
+ *  must be above zero. Ended early, not completed, or still pending: not finished (the attempt stays in history). */
+export function finishedTimer(c) {
+  if (c.early === true || c.completed === false || ['unfinished', 'stopped', 'partial'].includes(c.status)) return false;
+  return (!('minutes' in c) || (scalar(c.minutes) ?? 0) > 0) && (!('mins' in c) || (scalar(c.mins) ?? 0) > 0);
+}
+export function recordWhy(kind, x, now = Date.now()) {
+  if (!x || typeof x !== 'object') return 'invalid';
+  if (x.demo) return 'demo';
+  if (x.preview) return 'preview';
+  if (x.aborted) return 'aborted';
+  if (isDeleted(x)) return 'deleted';
+  if (x.invalid) return 'invalid';
+  if (isDraft(x)) return 'draft';
+  if (isUnconfirmed(x)) return 'unconfirmed';
+  const o = occurred(x.at, now);
+  if (o !== 'ok') return o; // 'future' | 'pending' | 'invalid'
+  if (kind === 'set') {
+    if (x.type === 'W') return 'warmup';
+    if (!(x.guided === true || (num(x.reps) || 0) > 0 || (num(x.secs) || 0) > 0 || (num(x.mins) || 0) > 0 || (num(x.km) || 0) > 0)) return 'invalid';
+  }
+  if ((kind === 'calm' || kind === 'class') && !finishedTimer(x)) return 'unfinished';
+  if (kind === 'meal' && (!mealNumbers(x) || !portionOK(x))) return 'invalid';
+  return null;
+}
+/** The signature two copies of the same meal share (a stable id, else time, name and numbers). */
+export const mealSig = e => (typeof e.id === 'string' || typeof e.id === 'number') ? `id:${e.id}` : `${e.at}|${e.name ?? ''}|${e.kcal}|${e.protein}`;
 // Hooper-style morning items are 1–7 (1 best). A value outside that, or missing, is not an answer.
 const hooper = v => { const n = num(v); return n != null && n >= 1 && n <= 7 ? n : null; };
 /** A morning check-in's answers, each validated on its own: { at, sleepH, sleepQ, fatigue, stress, soreness, answered }. */
@@ -188,7 +236,7 @@ export function sessionIndex(S = {}, from, to, { now = Date.now(), tz } = {}) {
   for (const s of S.sessions || []) {
     // A set marked deleted (kept for sync) is gone from every description. validSet, which the current season's
     // scoring reads, is left as it was so v1 points cannot move (17 Dec 2026).
-    if (!validSet(s, now) || s.deleted || s.deletedAt) continue;
+    if (recordWhy('set', s, now)) continue; // 19 Dec 2026: the shared rule (also drops draft or unconfirmed sets)
     const kind = kindOf(s), wid = idOK(s.sameWorkoutAs) ? s.sameWorkoutAs : idOK(s.workoutId) ? s.workoutId : null;
     // The intended day: frozen at the workout's start in the zone it started in, so a session that crosses midnight
     // or a move from Dubai to Karachi keeps its date. Older sets: the day the set happened.
@@ -224,7 +272,7 @@ export function sessionIndex(S = {}, from, to, { now = Date.now(), tz } = {}) {
       km: g.km ? Math.round(g.km * 10) / 10 : null, open: outcome === 'started' && day === today });
   }
   // Classes and routines are saved only when finished (js/app.js finishClass).
-  for (const c of S.classes || []) if (validRecord(c, now)) add(keyOf(c.at, tz), { id: 'class:' + c.at, kind: 'class', day: keyOf(c.at, tz), start: c.at, end: c.at, sets: 0, devices: ['phone'], sources: ['class'], evidence: 'recorded', outcome: 'completed', rev: 0, replaces: null, approved: false, legacy: false, km: null });
+  for (const c of S.classes || []) if (recordWhy('class', c, now) === null) add(keyOf(c.at, tz), { id: 'class:' + c.at, kind: 'class', day: keyOf(c.at, tz), start: c.at, end: c.at, sets: 0, devices: ['phone'], sources: ['class'], evidence: 'recorded', outcome: 'completed', rev: 0, replaces: null, approved: false, legacy: false, km: null });
   // "Did you train?" yes: a self-report, never a recorded session.
   for (const c of S.checkins || []) if (validRecord(c, now)) add(keyOf(c.at, tz), { id: 'told:' + c.at, kind: 'self-report', day: keyOf(c.at, tz), start: c.at, end: c.at, sets: 0, devices: ['phone'], sources: ['answer'], evidence: 'self-reported', outcome: 'self-reported', rev: 0, replaces: null, approved: false, legacy: false, km: null });
   // An outcome record with no sets (rescheduled, stopped before a set) still describes the day; its own date is kept.
@@ -271,7 +319,7 @@ export function rehabSessionTimes(S = {}, now = Date.now()) {
   return out;
 }
 /** A calm break with evidence it finished (saved at the end, not ended early). App opens never count. */
-export const calmFinished = (c, now = Date.now()) => validRecord(c, now) && c.early !== true && !(num(c.minutes) === 0);
+export const calmFinished = (c, now = Date.now()) => recordWhy('calm', c, now) === null;
 
 /* ---------- One day ---------- */
 /**
@@ -287,17 +335,18 @@ export function dayEvidence(S = {}, key, { now = Date.now(), tz } = {}) {
   const sessions = sessionIndex(S, key, key, { now, tz })[key] || [];
   // Training: distinct valid camera/manual sets, classes and runs today, and a "Did you train?" yes (self-report).
   // 18 Dec 2026 (V300 audit, Phase 2 A): a deleted set, or a set whose workout was deleted through its outcome record,
-  // never makes a training day (it did here: the unpublished season rule read every logged set, deleted or not).
-  const outs = outcomeIndex(S, now), gone = s => !!s.deleted || s.deletedAt != null
-    || ((idOK(s.sameWorkoutAs) ? outs.get('w:' + s.sameWorkoutAs) : idOK(s.workoutId) ? outs.get('w:' + s.workoutId) : null) || (idOK(s.opportunityId) ? outs.get('o:' + s.opportunityId) : null))?.status === 'deleted';
-  const sets = (S.sessions || []).filter(s => validSet(s, now) && !gone(s) && inDay(s.at));
-  const classes = (S.classes || []).filter(c => validRecord(c, now) && inDay(c.at)), runs = (S.runs || []).filter(r => validRecord(r, now) && inDay(r.at));
+  // never makes a training day (sessionIndex drops them).
+  // 19 Dec 2026 (QK final brief §3): sets are counted by their session's INTENDED day (sessionIndex), duplicates once,
+  // so a workout that crossed midnight or was logged before a flight is one coaching training day, not two, and a watch
+  // copy of a phone set is one set. The competition keeps its own (v1) day rule: docs/launch/evidence-rules.md.
+  const setCount = sessions.filter(x => x.sources.includes('sets')).reduce((a, x) => a + x.sets, 0);
+  const classes = (S.classes || []).filter(c => recordWhy('class', c, now) === null && inDay(c.at)), runs = (S.runs || []).filter(r => validRecord(r, now) && inDay(r.at));
   const told = (S.checkins || []).filter(c => validRecord(c, now) && inDay(c.at));
   // Rehab: the active plan's session check-in today (js/app.js openCheckin; one per day, the worst pain kept).
-  const rehabDone = (S.rehab?.active?.checkins || []).some(k => k && inDay(k.at));
-  const trained = sets.length > 0 || classes.length > 0 || runs.length > 0;
+  const rehabDone = (S.rehab?.active?.checkins || []).some(k => k && !k.deleted && inDay(k.at));
+  const trained = setCount > 0 || classes.length > 0 || runs.length > 0;
   const training = { eligible: tg.perWeek > 0 || !!rehabDone, planned, met: trained || told.length > 0 || !!rehabDone,
-    rehab: !!rehabDone, selfReport: !trained && (told.length > 0 || !!rehabDone), sets: sets.length,
+    rehab: !!rehabDone, selfReport: !trained && (told.length > 0 || !!rehabDone), sets: setCount,
     source: trained ? 'logged' : told.length ? 'self' : rehabDone ? 'rehab' : null,
     // Descriptive facts (owner's brief §2). met/rehab above stay as the scoring rules read them.
     sessions, scheduled: planned, scheduleKnown: sched.known, hold, isToday: key === keyOf(now, tz),
@@ -319,10 +368,20 @@ export function dayEvidence(S = {}, key, { now = Date.now(), tz } = {}) {
   // Nutrition: a plan day is 2+ meals logged and, with a calorie target, calories within ±10% and protein 80%+ of it.
   // A no-calorie plan (profile.noCalories) counts 2+ meals logged as the equivalent action. Eating less never scores.
   const inc = S.food?.incomplete || {}, t = targets(S.profile || {});
-  const tot = future ? { items: [], kcal: 0, protein: 0 } : dayTotals((S.food?.log || []).filter(e => !e?.demo && (e?.at == null || ok(e.at, now))), noonOf(key));
-  const meals = new Set(tot.items.map(e => e.meal || e.at)).size;
+  // 19 Dec 2026 (QK final brief §3): each entry through the shared rule. A draft or an unconfirmed (pending) meal is
+  // partial progress (nutrition.pending), never a logged meal; deleted, demo, future, zero or negative portions and
+  // meals without real numbers are left out; the same meal seen twice counts once. Grouped on the requested day.
+  const tot = { kcal: 0, protein: 0 }, logged = new Set(), seen = new Set(), waiting = new Set();
+  for (const e of future ? [] : S.food?.log || []) {
+    if (!e || typeof e !== 'object' || !inDay(e.at)) continue;
+    const why = recordWhy('meal', e, now), sig = mealSig(e);
+    if (why === 'draft' || why === 'unconfirmed') { waiting.add(sig); continue; }
+    if (why || seen.has(sig)) continue;
+    seen.add(sig); const v = mealNumbers(e); logged.add(e.meal || e.at); tot.kcal += v.kcal; tot.protein += v.protein;
+  }
+  const meals = logged.size;
   const noCal = !!S.profile?.noCalories || S.prefs?.noCalories === true || !t;
-  const nutrition = { eligible: true, meals, mode: noCal ? 'meals' : 'targets', incomplete: !!inc[new Date(noonOf(key)).toDateString()] || !!inc[key],
+  const nutrition = { eligible: true, meals, pending: waiting.size, mode: noCal ? 'meals' : 'targets', incomplete: !!inc[new Date(noonOf(key)).toDateString()] || !!inc[key],
     met: meals >= 2 && (noCal || (tot.protein >= 0.8 * t.protein && Math.abs(tot.kcal - t.kcal) <= 0.1 * t.kcal)) };
 
   // Morning check-in (one per day; the last answer of the day wins). Sleep is the night before, shown on the wake date.
@@ -341,8 +400,10 @@ export function dayEvidence(S = {}, key, { now = Date.now(), tz } = {}) {
   const recovery = { eligible: true, checkIn: recAns.length > 0, actions: recActs.length, met: recAns.length > 0 || recActs.length > 0 };
 
   // Mind: a calm / breathing / mind practice done today (distinct day; ten sessions in a day are still one day).
-  const calm = (S.calm || []).filter(c => validRecord(c, now) && inDay(c.at));
-  const mind = { eligible: true, sessions: calm.length, met: calm.length > 0, finished: calm.filter(c => calmFinished(c, now)).length };
+  // 19 Dec 2026 (QK final brief §3): met needs a FINISHED practice. A started one (ended early) stays as partial
+  // progress (started), so the attempt is kept without awarding completion. (Reproduced: early end gave met true.)
+  const calm = (S.calm || []).filter(c => validRecord(c, now) && inDay(c.at)), finished = calm.filter(c => calmFinished(c, now)).length;
+  const mind = { eligible: true, sessions: calm.length, started: calm.length, met: finished > 0, finished };
 
   // Fitness Age: a dated, confirmed assessment taken today (the age itself stays private).
   const fa = (() => { try { return visibleTests(S, now).filter(x => x && inDay(x.at)); } catch { return []; } })();

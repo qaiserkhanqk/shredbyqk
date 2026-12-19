@@ -44,7 +44,11 @@ export function planUploads(S, { now = Date.now(), uid, sent = {}, tz } = {}) {
   const prevOpen = now < prev.closesAt + GRACE_MS; // last month still inside its grace window
   for (let i = 0; i < MAX_WEEKS; i++) {
     const ws = compWeekStart(now - i * 7 * DAY, tz), wk = compWeekKey(ws, tz); // community clock, not the phone's
-    const inOpen = open.weeks.includes(wk) || (prevOpen && prev.weeks.includes(wk)) || i < 2; // this and last week always
+    // 19 Dec 2026 (QK final brief §3): the `|| i < 2` shortcut ("this and last week always") is gone. Last week can
+    // belong to a board month that has already closed (week 2026-11-23 is November's last week; on 1 and 2 December
+    // it let a phone rewrite a closed 80 to 0). The current week is always in the open month, so nothing else changes.
+    // Same boundary server-side: supabase/migrations/20261219_closed_period_scores.sql.
+    const inOpen = open.weeks.includes(wk) || (prevOpen && prev.weeks.includes(wk));
     const r = weekScore(S, ws, now, { rule: SCORING.ruleFor(S, ws, { local: false }) }), was = sent[wk];
     if (was && was.score === r.score) continue;
     if (!was && r.score <= 0) continue; // never had points: nothing to correct

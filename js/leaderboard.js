@@ -158,7 +158,8 @@ export function weekScore(S, ws = null, now = Date.now(), opts = {}) {
 
   // Suggestions. Each asks for no more qualifying days than are left this week (a day already done today is not left),
   // and is worth only the points those days can still earn. Training and steps also obey the one activity decision.
-  const gate = activityGate(S, { now, tz, readiness: opts.readiness ?? null, hold: opts.hold ?? null });
+  // Safety follows the member's own day (19 Dec 2026), even when the points belong to yesterday on the Dubai clock.
+  const gate = activityGate(S, { now, readiness: opts.readiness ?? null, hold: opts.hold ?? null });
   const left = done => daysLeft(ws, now, { tz, todayDone: done, S });
   const need = (want, done) => Math.max(0, Math.min(want, left(done)));
   const word = n => `${n} more day${n === 1 ? '' : 's'}`;

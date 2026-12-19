@@ -11,7 +11,8 @@
 import { weekScore, monthTotals, ranked } from '../js/leaderboard.js';
 import { planUploads, markSent } from '../js/scoresync.js';
 import { compWeekStart, compWeekKey } from '../js/periods.js';
-import { sessionIndex } from '../js/evidence.js';
+import { sessionIndex, dayEvidence } from '../js/evidence.js';
+import { firstEligibleAction } from '../js/firstaction.js';
 
 let C = {};
 try { C = await import('../js/compevidence.js'); } catch { /* not built yet */ }
@@ -89,6 +90,24 @@ if (C.compWhy) {
   ok('layer: an unfinished calm is "unfinished"', C.compWhy('calm', { at: at(TUE, '21:00'), minutes: 0, early: true }, NOW) === 'unfinished');
   const recs = C.compRecords({ sessions: [set('d1', MON, '10:00'), set('d1', MON, '10:00')], calm: [{ at: at(TUE, '21:00'), minutes: 5 }, { at: at(TUE, '21:00'), minutes: 5 }] }, { from: MON, to: SUN, now: NOW });
   ok('layer: duplicates are dropped and counted', recs.sets.length === 1 && recs.calm.length === 1 && recs.excluded.duplicate === 2, recs.excluded);
+}
+
+// v304 repro. Invalid durations and two meal timestamps alone earned 14 unearned points.
+{
+  const t = at(SAT, '08:00'), bad = { ...PLAN, calm: [{ at: t, minutes: -5 }], classes: [{ at: t, minutes: 0 }],
+    food: { log: [{ at: t }, { at: t + 1000 }] } };
+  const opts = { now: NOW, tz: 'Asia/Dubai' }, day = dayEvidence(bad, SAT, opts);
+  ok('invalid records earn no weekly points in either rule', both(bad).every(r => r.score === 0));
+  ok('invalid records create no Home win or first action', !day.training.met && !day.nutrition.met && !day.mind.met && !firstEligibleAction(bad, opts));
+  ok('old weekly total can be corrected to zero at next sync', planUploads(bad, { now: NOW, uid: 'u1', sent: { [MON]: { score: 14 } } }).rows.some(row => row.week === MON && row.score === 0));
+  const broken = [null, undefined, false, ' ', 'oops', [], {}, NaN, Infinity, -1];
+  ok('bad meal numbers stay missing', broken.every(v => ['kcal', 'protein'].every(k => C.compWhy('meal', meal(SAT, '08:00', 'Breakfast', { [k]: v }), NOW) === 'invalid')));
+  ok('real zeros and numeric imports remain valid', C.compWhy('meal', { at: t, kcal: '30', protein: 0 }, NOW) === null);
+  ok('bad durations are rejected in either format', [...broken, 0].every(v => ['calm', 'class'].every(k => ['minutes', 'mins'].every(field => C.compWhy(k, { at: t, [field]: v }, NOW) === 'unfinished'))));
+  ok('older completed entries without duration still count', both({ ...PLAN, classes: [{ at: t, name: 'Spin' }], calm: [{ at: t }] }).every(r => r.trainDays === 1 && r.parts.mind === 2));
+  ok('pending or stopped classes are not finished', both({ ...PLAN, classes: [{ at: t, minutes: 10, status: 'pending' }, { at: t + 1000, minutes: 10, completed: false }] }).every(r => !r.trainDays));
+  const late = { ...PLAN, food: { log: [meal(FRI, '17:00', 'Lunch'), meal(FRI, '23:30', 'Dinner')] } };
+  ok('food on a selected community day agrees across phone zones', dayEvidence(late, FRI, opts).nutrition.meals === 2);
 }
 
 // ---------- Acceptance: offline sync, history, reconciliation ----------
