@@ -63,7 +63,8 @@ failed on the first pass and led to the two follow-up fixes noted under 05 and t
 `js/barrier.js`, `js/barrier-ui.js`, `js/todaycard.js`, `js/homeplan.js`, `js/app.js` (todaySession date, coach lock
 into the change sheet, `day` on apply, time-per-day map, Home reason from the card's decision, one post-set-up
 destination), `js/talk.js`, `js/talk-ui.js`, `js/helpnow.js`, `js/helpnow-ui.js`, `js/moodui.js`, `js/mind-adapt.js`,
-`tests/journey-plans.test.mjs`, `package.json`.
+`tests/journey-plans.test.mjs`, `tests/journey-plans-ui.cjs`, `tests/remember.test.mjs` (one dated assertion),
+`package.json`.
 
 Migrations: none. No stored shape is removed: old `planChange` entries (display-date ids, no `day`), a numeric
 `plan.minutes` and mind-adapt entries with only `used` are all still read.
