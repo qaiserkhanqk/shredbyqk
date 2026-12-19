@@ -22,6 +22,12 @@ let X = null, cam = null, scan = null, stopper = null;
 // pending: a good scan waiting for Save / Discard ({ outcome, canvas, at }); poor: { text } of a failed scan;
 // viewing: a saved check opened from History; view: 'zones' | 'original'; manual: camera unavailable.
 let pending = null, poor = null, viewing = null, view = 'zones', manual = null, zoneOpen = null;
+// 19 Dec 2026 (journey brief, additional paths): the "keep the photo" box is drawn again on every zone tap, overlay
+// switch, Back and retry, and used to be redrawn from the saved default, so an untick could silently come back ticked.
+// keepNow is this capture's own answer (null = not touched yet). An untick is also saved as the default at once, so an
+// explicit opt-out survives everything; a tick only ever counts for the capture it was given on.
+let keepNow = null;
+const keepChecked = () => keepNow ?? !!st().keepPhotos;
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -100,7 +106,7 @@ function renderResult() {
       <div id="scZoneDetail" class="stack" style="gap:2px"></div></div>
     <div class="stack" id="scTrend" style="gap:2px">${compareHTML(item)}</div>
     <p class="muted small" id="scLimit" style="margin:0">${esc(SC.SCAN_LIMIT)}</p>
-    ${pending ? `<label class="check small"><input type="checkbox" id="scKeepNow" ${st().keepPhotos ? 'checked' : ''}> Also keep the photo on this phone</label>
+    ${pending ? `<label class="check small"><input type="checkbox" id="scKeepNow" ${keepChecked() ? 'checked' : ''}> Also keep the photo on this phone</label>
       <div class="btn-row"><button type="button" class="cta" data-sc="save" id="scSave">Save</button><button type="button" class="ghost" data-sc="discard">Discard</button><button type="button" class="ghost" data-sc="front">Retake</button></div>`
       : `<div class="btn-row"><button type="button" class="ghost" data-sc="close">Close</button><button type="button" class="linkbtn del" data-sc="del" data-id="${item.id}">Delete this scan</button></div>`}`;
   if (zoneOpen) showZone(zoneOpen);
@@ -312,14 +318,14 @@ function finish(active) {
   active.looks = active.looks.filter(l => l.canvas !== show); // the shown frame is kept for the result; the rest are cleared below
   stopScan();
   if (!outcome.ok) { poor = outcome.reason; P.wipeVisuals({ canvases: [show] }); }
-  else pending = { outcome, canvas: show, at: Date.now() };
+  else { pending = { outcome, canvas: show, at: Date.now() }; keepNow = null; }
   renderResult();
   $('#scResult').scrollIntoView?.({ block: 'start' });
 }
 async function saveScan() {
   if (!pending || !SC.canSave(pending.outcome)) return; // a poor scan has no path to here
-  const s = st(), keep = !!$('#scKeepNow')?.checked, check = SC.toCheck(pending.outcome, { id: Date.now(), at: pending.at, provider: provider().id });
-  s.keepPhotos = keep;
+  const s = st(), keep = keepChecked() && !!$('#scKeepNow')?.checked, check = SC.toCheck(pending.outcome, { id: Date.now(), at: pending.at, provider: provider().id });
+  s.keepPhotos = keep; keepNow = null;
   let photoNote = '';
   if (keep) {
     try { const blob = await new Promise(res => pending.canvas.toBlob(res, 'image/jpeg', 0.8)); if (!blob) throw new Error('no blob'); await putPhoto(check.id, blob); check.photo = true; check.polygons = pending.outcome.polygons; }
@@ -379,5 +385,6 @@ async function onClick(e) {
 }
 async function onChange(e) {
   const s = st();
+  if (e.target.id === 'scKeepNow') { keepNow = !!e.target.checked; if (!keepNow && s.keepPhotos) { s.keepPhotos = false; X.persist(); } return; }
   if (e.target.dataset.worry) { s.worries[e.target.dataset.worry] = e.target.checked; BP.setConcerns(X.S, 'skin', s.worries); X.persist(); return renderWorry(); }
 }

@@ -197,6 +197,29 @@ async function snap(auto = false) {
 // A usable photo shows what is visible in a few words. Scalp skin is read only once the person has said how their hair
 // looks against their scalp (no guessing). Nothing is kept unless they tap Save.
 let ratingsNow = {};
+// 19 Dec 2026 (journey brief, additional paths). The red-flag answers in the review are health answers, not part of the
+// photo: a tick shows the hair page's doctor line at once and goes into the hair profile at once (as Save already did),
+// so the doctor note never depends on saving, discarding or retaking the photo. flagsAdded remembers which ticks this
+// review added, so an untick removes only those, never an answer given on the Hair page.
+const flagsAdded = new Set();
+const flagsTicked = () => [...document.querySelectorAll('[data-spflag]:checked')].map(i => i.dataset.spflag);
+function flagNow(id, on) {
+  const h = beauty(X.S).hair; h.profile ||= {};
+  const has = [].concat(h.profile.other || []).includes(id);
+  if (on && !has) { h.profile = H.toggle(h.profile, 'other', id); flagsAdded.add(id); }
+  if (!on && has && flagsAdded.has(id)) { h.profile = H.toggle(h.profile, 'other', id); flagsAdded.delete(id); }
+  X.persist();
+}
+// Unsaved answers in the review (wash days, parting, red-flag ticks) are read before it is drawn again for a tone
+// change, and put back afterwards: changing the tone never loses them.
+const reviewDraft = () => ({ wash: $('#spWash')?.value, part: $('#spPart')?.value, flags: flagsTicked() });
+function restoreDraft(d) {
+  if (!d) return;
+  if ($('#spWash') && d.wash != null) $('#spWash').value = d.wash;
+  if ($('#spPart') && d.part) $('#spPart').value = d.part;
+  for (const id of d.flags || []) { const b = document.querySelector(`[data-spflag="${id}"]`); if (b) b.checked = true; }
+  renderNow();
+}
 function poorShot(text) {
   dropShot(); const el = $('#spReview'); el.hidden = false;
   el.innerHTML = `<p class="small" role="status" id="spPoor" style="margin:0"><b>${esc(text)}</b></p><p class="muted small" style="margin:0">Nothing was saved.</p><button type="button" class="cta" data-spretake id="spRetake">Retake</button>`;
@@ -209,7 +232,7 @@ async function review(canvas, source) {
   const est = SC.estimate(data, AW, AH, view, tone || 'darker'); // kept with the scan for like-for-like checks; never shown as a number
   const skin = tone ? SC.scalpSkin(data, AW, AH, view, tone) : { why: 'tone' };
   P.wipeVisuals({ canvases: [small] });
-  if (!shot || shot.canvas !== canvas) ratingsNow = {};
+  if (!shot || shot.canvas !== canvas) { ratingsNow = {}; flagsAdded.clear(); }
   shot = { canvas, q, est, skin, source, url: shot?.canvas === canvas ? shot.url : canvas.toDataURL('image/jpeg', 0.85) };
   const v = SC.viewById(view), el = $('#spReview'); el.hidden = false;
   const toneRow = `<div class="hr-q" id="spToneNow"><span class="small"><b>Your hair against your scalp</b>${tone ? '' : ' <span class="muted">(needed to read scalp skin)</span>'}</span><div class="chips-wrap">${[['darker', 'Hair darker'], ['lighter', 'Hair lighter'], ['same', 'They look alike']].map(([k, l]) => `<button type="button" class="mchip${tone === k ? ' on' : ''}" aria-pressed="${tone === k}" data-sptonenow="${k}">${l}</button>`).join('')}</div></div>`;
@@ -236,9 +259,10 @@ function renderNow() {
   const old = $('#spResultPlan'); if (old) old.hidden = true; // one plan on screen at a time
   const ro = SC.readout(view, null, shot.skin, ratingsNow);
   const prof = beauty(X.S).hair.profile || {};
-  const plan = SC.scalpPlan({ ratings: ratingsNow, skin: shot.skin && !shot.skin.why ? shot.skin : null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id] });
+  const ticked = flagsTicked(), lines = SC.flagLines(ticked);
+  const plan = SC.scalpPlan({ ratings: ratingsNow, skin: shot.skin && !shot.skin.why ? shot.skin : null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], flags: ticked });
   const first = SC.startWith(plan);
-  el.innerHTML = `<div class="sp-now" id="spReadout"><span class="eyebrow">What is visible in this photo</span>
+  el.innerHTML = `${lines.length ? `<div class="card lp-doctor" id="spDoctorNow" role="alert">${lines.map(l => `<p class="small" style="margin:0" data-spdoc="${l.id}"><b>${esc(l.text)}</b></p>`).join('')}</div>` : ''}<div class="sp-now" id="spReadout"><span class="eyebrow">What is visible in this photo</span>
       ${ro.lines.map(l => `<div class="sp-line" data-ro="${l.id}"><span class="small">${esc(l.label)}</span><b class="small">${esc(l.word)}</b></div>${l.note ? `<p class="small" style="margin:0" data-ronote="${l.id}">${esc(l.note)}</p>` : ''}`).join('')}
       <p class="small" style="margin:4px 0 0"><b>${esc(ro.summary)}</b></p></div>
     ${first.length ? `<div class="sp-now" id="spFirst"><span class="eyebrow">Start with</span><ol class="sk-list">${first.map(c => `<li class="small"><b>${esc(c.title)}.</b> ${esc(String(c.body || c.text || '').split(/(?<=[.!?])\s/)[0])}</li>`).join('')}</ol></div>` : ''}
@@ -332,7 +356,7 @@ async function onClick(e) {
   if (t.closest('[data-spretake]')) { dropShot(); $('#spReview').hidden = true; $('#spResultPlan').hidden = false; return startCam(cam?.facing || 'back'); }
   if (t.closest('[data-spdiscard]')) { dropShot(); $('#spReview').hidden = true; $('#spResultPlan').hidden = false; return X.toast('Discarded. Nothing was saved.'); }
   const r = t.closest('[data-sprate]'); if (r) { const on = r.getAttribute('aria-pressed') !== 'true'; r.setAttribute('aria-pressed', on); r.classList.toggle('on', on); ratingsNow[r.dataset.sprate] = on; return renderNow(); }
-  const tn = t.closest('[data-sptonenow]'); if (tn && shot) { s().setup.tone = tn.dataset.sptonenow; X.persist(); return review(shot.canvas, shot.source); }
+  const tn = t.closest('[data-sptonenow]'); if (tn && shot) { const d = reviewDraft(); s().setup.tone = tn.dataset.sptonenow; X.persist(); await review(shot.canvas, shot.source); return restoreDraft(d); }
   const m = t.closest('[data-spmode]'); if (m) { cmp.mode = m.dataset.spmode; return renderCompare(); }
   if (t.closest('[data-sphair]')) return X.go?.('hair');
   if (t.closest('[data-spwipe]')) {
@@ -349,6 +373,7 @@ async function onChange(e) {
     catch { X.toast('Couldn\'t read that photo. Try again.'); }
     t.value = '';
   }
+  if (t.dataset?.spflag) { flagNow(t.dataset.spflag, t.checked); return renderNow(); }
   if (t.id === 'spA') { cmp.a = t.value; return renderCompare(); }
   if (t.id === 'spB') { cmp.b = t.value; return renderCompare(); }
 }
