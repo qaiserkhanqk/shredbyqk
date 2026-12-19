@@ -140,7 +140,9 @@ const fresh = () => ({ profile: { name: 'Sara' } });
   }
   check('chest pain: ambulance numbers', T.respond('decide', 'I have chest pain and feel faint').safety === 'urgent-body');
   check('a swollen knee: names a doctor or physio', /doctor or physiotherapist/.test(T.respond('listen', 'my knee is swollen and hurts').lines.join(' ')));
-  check('Help me decide asks, never answers for them', T.respond('decide', 'gym or rest?').questions.length === 3 && !T.respond('decide', 'gym or rest?').suggestions.length);
+  // 19 Dec 2026 (journey brief, additional paths): deliberate change. "Help me decide" asks one question per reply, the
+  // same three across the thread (it showed all three at once). The invariant stays: it asks and never answers.
+  check('Help me decide asks, never answers for them', [0, 1, 2].every(n => T.respond('decide', 'gym or rest?', { asked: n }).questions.length === 1 && !T.respond('decide', 'gym or rest?', { asked: n }).suggestions.length) && new Set([0, 1, 2].map(n => T.respond('decide', 'gym or rest?', { asked: n }).questions[0])).size === 3);
   check('Change my plan hands over to the plan flow', T.respond('plan', '').handoff === 'plan');
   check('Talk to a person: no made-up hours; says replies come when the team is available', T.STAFFING === null && /when the team is available/.test(T.respond('person', '').lines.join(' ')));
   check('real hours are shown when they exist', T.staffingLine({ text: 'Sun–Thu 9:00–17:00 Dubai time' }) === 'Sun–Thu 9:00–17:00 Dubai time');

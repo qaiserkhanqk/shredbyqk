@@ -6,6 +6,7 @@ import * as PM from './personal-model.js';
 import { dayKey } from './load.js';
 import { measured } from './readyone.js';
 import { nightSleepMin } from './health.js';
+import { dayPlan } from './plan-change.js';
 
 const DAY = 864e5;
 /** Which digest fields come from which data source (Settings → "What the brain uses" switches). Sleep belongs to the
@@ -220,6 +221,9 @@ export function trainAsk(S, now = Date.now()) {
     if (now < from) return null;
   }
   if (S.trainAsk?.[day]) return null;
+  // 19 Dec 2026 (journey brief §1, check 02): a rest the person chose (or a session they moved away) is an answer
+  // already; asking "Did you train?" that evening would contradict it. Undo brings the question back.
+  if (dayPlan(S, day).rest) return null;
   const o = (opportunities(S, day, day)[day] || []).find(x => x.id === 'plan');
   return o && o.status === 'unknown' ? { day, yesterday } : null;
 }

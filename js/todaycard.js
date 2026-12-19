@@ -10,9 +10,17 @@
 // Completion is recognised on its own line (brief §3, 15 Dec 2026): the next action changes through the day (the morning
 // question, a meal, winding down) but "today's session is done" stays visible until midnight. A hold or a workout in
 // progress is never "done". ctx.trainedToday covers a session logged on a rest day.
+import { reasonFor } from './homeplan.js';
+const CHOSEN_CALM = ['For you today', 'Recovery day']; // js/today.js eyebrows for a calm focus and a recovery check-in
 export const DONE_LINE = 'Today\'s session is done. Nice work.';
+// 19 Dec 2026 (journey brief §1 check 05, §3 "Render consistently"): the card's action, button, reason and destination
+// are ONE decision. pick() now returns the reason (js/homeplan.js reasonFor, given the same facts) and the destination
+// (`go`), and js/app.js draws exactly that, so the reason can no longer say "Nothing is logged yet today" under a
+// button chosen because a meal was logged, or "It is late" at two in the afternoon.
+export const GO = Object.freeze({ start: 'train', rehab: 'rehab', feel: 'readyCard', weigh: 'homeWeigh', food: 'food', calm: 'calm', week: 'progress' });
 export function pick(ctx = {}) {
-  const c = pickAction(ctx), s = ctx.step || {}, kind = String(s.kind || '');
+  const c0 = pickAction(ctx), s = ctx.step || {}, kind = String(s.kind || '');
+  const c = { ...c0, go: GO[c0.act] || null, why: reasonFor(c0.act, kind, { optional: /^optional/i.test(s.eyebrow || ''), sub: kind === 'hold' ? s.sub || '' : '', eyebrow: s.eyebrow || '', hour: ctx.hour, mealsToday: ctx.mealsToday }) };
   const done = ['reviewDay', 'done'].includes(kind) || (kind === 'calm' && s.eyebrow === 'Done for today') || !!ctx.trainedToday;
   if (!done || ['hold', 'continue'].includes(kind) || c.act === 'week') return c;
   return { ...c, done: doneLine(ctx.week) };
@@ -51,6 +59,10 @@ function pickAction(ctx = {}) {
   if (hour < 12 && hour >= 4 && !ctx.feelAnswered) return { eyebrow: 'This morning', line: 'How do you feel today? One tap shapes today\'s plan.', cta: 'Answer', act: 'feel' };
   if (hour >= 21 || hour < 4) return { eyebrow: 'Tonight', line: 'Time to wind down. Slow breathing is here if you want it.', cta: 'Calm now', act: 'calm' };
   if (ctx.weighDue) return { eyebrow: 'Check-in day', line: 'A quick weigh-in keeps your food plan on track.', cta: 'Weigh in', act: 'weigh' };
+  // The step chose calm on purpose (calm is the person's focus today, or their check-in says recover): once the morning
+  // question is answered and before night, that choice beats the meal prompt (journey brief check 05). The morning
+  // question, the night wind-down and a check-in day's weigh-in keep their places [J]. A plain quiet day still offers food.
+  if (kind === 'calm' && CHOSEN_CALM.includes(s.eyebrow)) return { eyebrow: s.eyebrow, line: `${s.title || 'Five minutes of calm'}.`, cta: s.cta || 'Calm now', act: 'calm' };
   if (!ctx.mealsToday) return { eyebrow: 'Today', line: 'Nothing logged yet today. Add what you\'ve eaten.', cta: 'Log a meal', act: 'food' };
   if (kind === 'reviewDay' || kind === 'done') return { eyebrow: 'Done today', line: 'Today\'s session is done. Nice work.', cta: 'See my week', act: 'week' };
   return { eyebrow: 'Today', line: 'You\'re up to date. Log your next meal when you eat.', cta: 'Log a meal', act: 'food' };

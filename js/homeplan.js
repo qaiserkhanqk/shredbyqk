@@ -50,8 +50,19 @@ export function secondaryShown(visible = [], keep = 1) {
 }
 
 /** One short reason for the Today card's action (brief: "one next action with time and reason"). */
-export function reasonFor(act, kind = '', { optional = false, sub = '' } = {}) {
+// 19 Dec 2026 (journey brief check 05): the reason now reads the same facts as the choice (eyebrow, hour, meals logged),
+// so a calm focus is never explained as "It is late" in the afternoon, and food after a logged meal never says
+// "Nothing is logged yet today". Without those facts the old wording is kept.
+export function reasonFor(act, kind = '', { optional = false, sub = '', eyebrow = '', hour, mealsToday } = {}) {
   const k = String(kind || '');
+  if (act === 'calm' && k === 'calm') {
+    if (eyebrow === 'Recovery day') return 'Your check-in says recover today.';
+    const night = Number.isFinite(hour) && (hour >= 21 || hour < 4);
+    if (eyebrow === 'Done for today') return Number.isFinite(hour) && !night ? 'Today\'s session is done. Winding down helps recovery.' : 'It is late, and sleep comes next.';
+    if (night) return 'It is late, and sleep comes next.'; // the card chose calm for the hour (js/todaycard.js)
+    return 'Calm is your focus today.';
+  }
+  if (act === 'food' && Number.isFinite(mealsToday) && mealsToday > 0) return 'Add each meal when you eat, and today\'s totals stay right.';
   if (k === 'hold') return sub || 'A health hold is on today, so training waits.';
   if (k === 'continue') return 'You started it and it is not finished yet.';
   if (k.startsWith('rehab')) return 'Rehab comes before gym training.';
@@ -65,4 +76,20 @@ export function reasonFor(act, kind = '', { optional = false, sub = '' } = {}) {
     week: 'Today\'s session is done.',
     rehab: 'Rehab comes before gym training.',
   }[act] || '';
+}
+
+/*
+ * Where the app goes once set-up is finished: ONE destination (19 Dec 2026, journey brief, additional paths). Before,
+ * up to four delayed screen changes were queued at once (Cycle at 400 ms, then Sport, Rehab or Posture at 600 ms), so
+ * the last timer won and could replace a screen the person had already tapped into. Order [J]: an injury's symptom
+ * check first (safety), then what the person explicitly chose during set-up (look at Cycle, or Sleep), then the sport
+ * set-up their goal needs, then the posture check they asked for, else their home screen (Cycle route or Home).
+ */
+export function afterSetup({ route = '', area = '', injuryArea = '', athleteGoal = false, hasAthlete = false, planDeferred = false, cycleNext = null, postureNext = false } = {}) {
+  if (area === 'rehab' && injuryArea) return { tab: 'rehab', open: 'rehab', area: injuryArea };
+  if (cycleNext === 'explore') return { tab: route === 'cycle' ? 'cycle' : 'today', open: 'cycle-explore' };
+  if (cycleNext === 'sleep') return { tab: 'brain', open: 'brain' };
+  if (athleteGoal && !hasAthlete && !planDeferred) return { tab: 'train', open: 'athlete' };
+  if (postureNext && route !== 'cycle') return { tab: 'scan', open: 'scan' };
+  return { tab: route === 'cycle' ? 'cycle' : 'today', open: null };
 }

@@ -6297,7 +6297,7 @@ function renderTodayCard() {
   if (lead === 'qkToday') { box.hidden = true; $('#tcChange') && ($('#tcChange').hidden = true); return; }
   if (qk) qk.hidden = true;
   box.hidden = false; $('#tcEyebrow').textContent = c.eyebrow; $('#tcLine').textContent = c.line;
-  const why = $('#tcWhy'); if (why) why.textContent = HP.reasonFor(c.act, lastStep.kind, { optional: /^optional/i.test(lastStep.eyebrow || ''), sub: lastStep.kind === 'hold' ? lastStep.sub || '' : '' });
+  const why = $('#tcWhy'); if (why) why.textContent = c.why || ''; // the card's own reason: one decision (js/todaycard.js)
   const td = $('#tcDone'); if (td) { td.hidden = !c.done; td.textContent = c.done ? `✓ ${c.done}` : ''; } // completion stays visible (brief §3)
   // The Start button (Start, Continue, or Calm now on a rest day) shows only when the card says so and renderNext
   // armed it (data-on); this runs more than once a render, so it never reads the button's own hidden state.
@@ -6310,6 +6310,9 @@ function renderTodayCard() {
   tb.onclick = { rehab: () => tab('rehab'), feel: () => see('#readyCard'), weigh: () => see('#homeWeigh'), food: () => tab('food'), calm: () => { tab('calm'); startCalmNow(); }, week: () => tab('progress') }[c.act];
 }
 // "Change today's session": the person's own choice (never an unsolicited prompt). Preview before Apply; Undo after.
+// Time per training day as { weekday: minutes }. An accepted weekly "about N minutes" (js/barrier.js) is stored as one
+// number for every day; it is shown and edited per day here (19 Dec 2026, journey brief check 03: it was read as a map).
+const minutesMap = () => { const m = S.plan?.minutes; return typeof m === 'number' ? Object.fromEntries((S.plan?.days || []).map(d => [d, m])) : { ...(m || {}) }; };
 const todaySessionId = d => `${todayKey()}:${S.program?.id || 'plan'}:${d?.index ?? 0}`;
 // 17 Dec 2026 (QK master prompt rev 3, "one decision at the point of need"): the same quiet link now reads "Something
 // changed?" and opens js/changed-ui.js (time, kit, unwell or pain, just today or going forward; Stop and Help always
@@ -6325,7 +6328,10 @@ function drawTcChange(startShown) {
 function todaySession(d) {
   const items = (dayItemsRaw() || []).map(it => ({ id: it[0], sets: +it[1] || 1, main: (prog.liftClass(LIB[it[0]]) || '').startsWith('big'), optional: /finisher|burnout/i.test(LIB[it[0]]?.name || '') }));
   const minutes = Math.max(20, Math.round(items.reduce((n, it) => n + it.sets, 0) * 2.6 / 5) * 5);
-  return { id: todaySessionId(d), date: todayKey(), kind: 'gym', minutes, items };
+  // 19 Dec 2026 (journey brief §1, check 01): the session's date is YYYY-MM-DD like the free dates it is compared with
+  // (it was the display date "Sat Dec 19 2026", so Move never appeared). The id keeps its old form so a change saved
+  // earlier today still matches; js/plan-change.js isoDay reads both.
+  return { id: todaySessionId(d), date: dayKey(Date.now()), kind: 'gym', minutes, items };
 }
 let pcOpen = null;
 // The offer is bound to the account that opened it and to the plan as it was (programme position + weekly plan revision,
@@ -6333,7 +6339,9 @@ let pcOpen = null;
 const pcRev = () => `${(S.program?.block || 0) * 1000 + (S.program?.log || []).length}.${OPP.planRev(S)}`;
 function openTodayChange(d) {
   const sess = todaySession(d), free = [1, 2, 3].map(i => dayKey(Date.now() + i * 864e5)).filter(k => !(S.plan?.days || []).includes(new Date(k + 'T12:00:00').getDay()));
-  pcOpen = PC.propose({ session: sess, planRev: pcRev(), signals: [{ level: 'choice', source: 'person' }], freeDates: free, now: Date.now() });
+  // A coach lock for today keeps the session as written (Keep only, with the coach's note); js/plan-change.js dayPlan.
+  const lock = PC.dayPlan(S, sess.date).coachLock;
+  pcOpen = PC.propose({ session: sess, planRev: pcRev(), signals: [{ level: 'choice', source: 'person' }], locks: lock ? { coach: 'Your coach' } : {}, freeDates: free, now: Date.now() });
   if (!pcOpen) return; pcOpen.account = BRK.accountOf(S);
   const a = pcOpen.after.adjust, names = it => esc(LIB[it.id]?.name || it.id);
   const diff = a ? `<p class="small" style="margin:0"><b>Now:</b> about ${sess.minutes} min · ${sess.items.length} exercises</p><p class="small" style="margin:0"><b>Shorter:</b> about ${a.minutes} min · ${a.items.map(it => `${names(it)} ${it.sets}×`).join(', ')}</p>` : '';
@@ -6343,15 +6351,17 @@ function openTodayChange(d) {
   $('#rsheetBody').onclick = e => {
     const b = e.target.closest('[data-pc]'); if (!b || !pcOpen) return;
     const live = !!(S.live || S.session?.live);
-    const r = PC.apply(S.planChange || {}, pcOpen, b.dataset.pc, { planRev: pcRev(), owner: BRK.accountOf(S), proposalOwner: pcOpen.account, now: Date.now(), started: live });
+    const r = PC.apply(S.planChange || {}, pcOpen, b.dataset.pc, { planRev: pcRev(), owner: BRK.accountOf(S), proposalOwner: pcOpen.account, now: Date.now(), day: dayKey(Date.now()), started: live });
     if (!r.ok) { toast(r.reason === 'started' ? 'A workout is in progress; it was not changed.' : 'This offer is out of date. Open it again.'); closeSheet(); return; }
-    S.planChange = r.state; if (r.change?.choice === 'move') S.planChange.moved = { from: todayKey(), to: r.change.after.date };
+    S.planChange = r.state; if (r.change?.choice === 'move') S.planChange.moved = { from: dayKey(Date.now()), to: r.change.after.date }; // both YYYY-MM-DD (19 Dec 2026)
     rawMemo.key = null; persist(); closeSheet(); renderToday(); pcOpen = null;
     if (r.change) toast(r.change.choice === 'rest' ? 'Rest today. Nothing counts against you.' : r.change.choice === 'move' ? 'Moved. Today is a rest day.' : 'Shorter session ready.');
   };
 }
 function undoTodayChange(id) {
-  const logged = (S.sessions || []).filter(x => x.at > (S.planChange?.changes?.[id]?.at || 0) && dayKey(x.at) === todayKey()).length;
+  // 19 Dec 2026 (journey brief check 01): compare like with like. dayKey is YYYY-MM-DD and todayKey() is the display date,
+  // so sets logged since the change were never counted and Undo never asked to reconfirm.
+  const logged = (S.sessions || []).filter(x => x.at > (S.planChange?.changes?.[id]?.at || 0) && dayKey(x.at) === dayKey(Date.now())).length;
   let r = PC.undo(S.planChange || {}, id, { loggedSince: logged });
   if (!r.ok && r.reason === 'reconfirm') { if (!confirm('You have logged sets since the change. Undo anyway? Your logged sets stay.')) return; r = PC.undo(S.planChange || {}, id, { loggedSince: logged, confirm: true }); }
   if (r.ok) { S.planChange = r.state; rawMemo.key = null; persist(); renderToday(); toast('Back to the original session.'); }
@@ -7262,12 +7272,24 @@ function obFinishState({ accepted }) {
 function obFinishUi({ accepted }) {
   meInitial();
   if (accepted) { saveObKnow(); if (S.program && S.plan?.days.length) setDays(freq.clampDays(S.plan.days.length), 'plan'); }
-  $('#welcome').hidden = true; bindPlan(); renderPrograms(); renderToday(); tab(obRoute === 'cycle' ? 'cycle' : 'today');
-  if (obCycleNext === 'explore') setTimeout(exploreCycle, 400); // she asked to look: the Cycle screen asks for consent first and saves nothing before it
-  else if (obCycleNext === 'sleep') setTimeout(() => tab('brain'), 400);
-  if (S.profile.goal === 'athlete' && !S.athlete && !S.profile.planDeferred) setTimeout(() => { tab('train'); openAthlete('sport'); }, 600);
-  if (obArea === 'rehab' && S.profile.injuryArea) setTimeout(() => { rehabArea = S.profile.injuryArea; tab('rehab'); }, 600);
-  else if (S.profile.postureNext && obRoute !== 'cycle') setTimeout(() => tab('scan'), 600);
+  $('#welcome').hidden = true; bindPlan(); renderPrograms(); renderToday();
+  // One destination after set-up (js/homeplan.js afterSetup, 19 Dec 2026): safety first, then the person's own choice.
+  // The home screen shows at once; the one onward screen follows after the welcome has closed, unless the person has
+  // already tapped or pressed a key, so no delayed screen ever replaces their first tap.
+  const dest = HP.afterSetup({ route: obRoute, area: obArea, injuryArea: S.profile.injuryArea, athleteGoal: S.profile.goal === 'athlete', hasAthlete: !!S.athlete, planDeferred: !!S.profile.planDeferred, cycleNext: obCycleNext, postureNext: !!S.profile.postureNext });
+  tab(obRoute === 'cycle' ? 'cycle' : 'today');
+  if (dest.open) {
+    let gone = false; const stop = () => { gone = true; }; const opt = { capture: true, once: true };
+    document.addEventListener('pointerdown', stop, opt); document.addEventListener('keydown', stop, opt);
+    setTimeout(() => {
+      document.removeEventListener('pointerdown', stop, opt); document.removeEventListener('keydown', stop, opt);
+      if (gone) return;
+      if (dest.open === 'cycle-explore') exploreCycle(); // she asked to look: the Cycle screen asks for consent first and saves nothing before it
+      else if (dest.open === 'athlete') { tab('train'); openAthlete('sport'); }
+      else if (dest.open === 'rehab') { rehabArea = dest.area; tab('rehab'); }
+      else tab(dest.tab);
+    }, 400);
+  }
   say(`${greeting(S.profile.name)} ${nudgeLine()}`, { id: 'greet', priority: 'high' });
 }
 // Use my plan (owner's brief §1C, 17 Dec 2026). Sign-up finishes only when this commit succeeds and is saved; every refusal
@@ -7422,7 +7444,7 @@ function bindPersonal() {
   const chips = () => {
     $('#eqChips').innerHTML = personal.EQUIP.map(e => `<button type="button" class="mchip ${(p.equip || []).includes(e.key) ? 'on' : ''}" data-eq="${e.key}" aria-pressed="${(p.equip || []).includes(e.key)}">${esc(e.label)}</button>`).join('');
     $('#painChips').innerHTML = Object.entries(personal.PAIN).map(([k, a]) => `<button type="button" class="mchip ${(p.pain || []).includes(k) ? 'on' : ''}" data-painarea="${k}" aria-pressed="${(p.pain || []).includes(k)}">${esc(a.label)}</button>`).join('');
-    const days = [...(S.plan?.days || [])].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)), mins = S.plan?.minutes || {};
+    const days = [...(S.plan?.days || [])].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)), mins = minutesMap();
     $('#dayMins').innerHTML = days.length ? days.map(d => `<label class="field inline-field">${WDAY_(d)}<select data-dmin="${d}">${['', 30, 45, 60, 75, 90].map(m => `<option value="${m}" ${String(mins[d] || '') === String(m) ? 'selected' : ''}>${m ? m + ' min' : 'No limit'}</option>`).join('')}</select></label>`).join('') : '<p class="muted small" style="margin:0">Pick your training days first (Training days, above).</p>';
   };
   chips();
@@ -7433,7 +7455,7 @@ function bindPersonal() {
     else { s.add(a); p.painSince = { ...(p.painSince || {}), [a]: Date.now() }; }
     p.pain = [...s]; persist(); chips(); renderToday(); renderClasses(); renderHome();
   };
-  $('#dayMins').onchange = e => { const sel = e.target.closest('[data-dmin]'); if (!sel) return; S.plan.minutes ||= {}; if (sel.value) S.plan.minutes[sel.dataset.dmin] = +sel.value; else delete S.plan.minutes[sel.dataset.dmin]; persist(); renderToday(); };
+  $('#dayMins').onchange = e => { const sel = e.target.closest('[data-dmin]'); if (!sel) return; S.plan.minutes = minutesMap(); if (sel.value) S.plan.minutes[sel.dataset.dmin] = +sel.value; else delete S.plan.minutes[sel.dataset.dmin]; persist(); renderToday(); };
   $('#meCard').ontoggle = () => { if ($('#meCard').open) bindPersonal(); };
   // Home weights ceiling, micro plates, travel, Ramadan.
   const max = p.maxKg || {};

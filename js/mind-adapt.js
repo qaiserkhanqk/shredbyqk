@@ -132,9 +132,38 @@ export function respond(S, o, action, now = Date.now()) {
   a.answered = { day: o.day, action };
   const before = (S.moodLog || []).find(x => x.day === o.day)?.mood ?? null;
   a.log = a.log.filter(x => x.day !== o.day);
-  a.log.push({ day: o.day, tool: o.tool, why: o.why, used, before, result: null });
+  // 19 Dec 2026 (journey brief, additional paths): opened, completed and helpful are three different facts. `used`
+  // (kept for older entries and the before/after tally) means opened. completed and helpful stay null until the person
+  // answers after the tool (see outcome() below); a tap on Open never counts as finishing or as help.
+  a.log.push({ day: o.day, tool: o.tool, why: o.why, used, opened: used, completed: null, helpful: null, before, result: null });
   const cut = dayKey(now - ADAPT.cap.days * DAY); a.log = a.log.filter(x => x.day >= cut).slice(-ADAPT.cap.entries);
   return a.answered;
+}
+
+/** Help now's tool ids (js/helpnow.js) → this module's tools. Breathing opens Help now's "Rest" (the Calm screen). */
+export const FROM_HELP = Object.freeze({ rest: 'breath', worry: 'worry', step: 'step' });
+/**
+ * The person's own answer after a tool opened from today's offer (Help now: better / same / worse / skip).
+ * completed: they came back and rated it (better, same or worse); 'skip' = opened, not finished.
+ * helpful: only their own "better" is true; "worse" is false; "same" and "skip" stay unknown (null). Never inferred.
+ * Returns the updated entry, or null when today's offer was not that tool or was not opened.
+ */
+export function outcome(S, helpId, answer, now = Date.now()) {
+  const tool = FROM_HELP[helpId]; if (!tool || !['better', 'same', 'worse', 'skip'].includes(answer)) return null;
+  const x = st(S).log.find(e => e.day === dayKey(now) && e.tool === tool && e.opened !== false && e.used);
+  if (!x) return null;
+  x.completed = answer !== 'skip';
+  x.helpful = answer === 'better' ? true : answer === 'worse' ? false : null;
+  return x;
+}
+/** { [tool]: { offered, opened, completed, helpful } } over the private log: three counts, never merged. */
+export function funnel(S) {
+  const out = {};
+  for (const x of st(S).log) {
+    const t = (out[x.tool] ||= { offered: 0, opened: 0, completed: 0, helpful: 0 });
+    t.offered++; if (x.opened ?? x.used) t.opened++; if (x.completed === true) t.completed++; if (x.helpful === true) t.helpful++;
+  }
+  return out;
 }
 
 /** Fill in outcomes once the next check-in exists: 'better' | 'same' | 'worse', or 'unknown' when no check-in came

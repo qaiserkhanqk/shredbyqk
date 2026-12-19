@@ -124,10 +124,11 @@ export function initHelp(x) {
       X.syncNow?.(); return renderHelp();
     }
     if (t.dataset.mhopen) return open(t.dataset.mhopen);
-    if (t.dataset.mhon) { H.answer(S, t.dataset.mhon, 'on'); X.persist(); return renderMindHelp(); }
+    if (t.dataset.mhon) { H.decline(S, t.dataset.mhon, false); X.persist(); return renderMindHelp(); } // any Mind surface's "don't suggest" (js/helpnow.js)
     if (t.dataset.mhans) {
       const id = t.closest('[data-mhpending]')?.dataset.mhpending, a = t.dataset.mhans; if (!id) return;
       const r = H.answer(S, id, a);
+      try { MA.outcome(S, id, a, Date.now()); } catch { /* never blocks the answer */ } // completed / helpful, kept apart from opened
       if (PM.LEARN_FLAGS.enabled && S.profile?.personalise !== false && a !== 'skip') try { PM.toolFeedback(model(S), id, a, dayKey(Date.now())); } catch {}
       X.persist(); stepShown = null; return renderMindHelp(a === 'worse' ? r.next : null);
     }

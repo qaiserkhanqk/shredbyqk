@@ -135,16 +135,20 @@ export function renderBarrier() {
       <div class="btn-row"><button type="button" class="linkbtn" data-barrier="stop">Don't ask again</button></div>`, rk);
     presentGate().offer(rk, () => { const S2 = X.S, t = Date.now(); if (`rec|${BR.accountOf(S2)}|${todayKey(t)}` !== rk || !BR.recurringAsk(S2, t)) return; BR.recurringShown(S2, t); X.persist(); });
     return; }
+  // 19 Dec 2026 (journey brief check 04): each optional question below is counted in the app's one daily allowance
+  // (js/askbudget.js) once it has been in front of the person, through the same presentation gate as the goal card.
+  const counted = (which, html) => { const k = `${which}|${BR.accountOf(S)}|${todayKey(now)}`; show(html, k);
+    presentGate().offer(k, () => { const S2 = X.S, t = Date.now(); if (`${which}|${BR.accountOf(S2)}|${todayKey(t)}` !== k) return; BR.markShown(S2, which, t); X.persist(); }); };
   const w = BR.welcomeBack(S, now);
-  if (w) return show(`<span class="eyebrow">Welcome back</span><b>${esc(w.line)}</b>
+  if (w) return counted('welcome', `<span class="eyebrow">Welcome back</span><b>${esc(w.line)}</b>
       <div class="chips-wrap" role="group" aria-label="What fits this week?">${w.options.map(o => `<button type="button" class="mchip" data-barrier="back:${o.id}">${esc(o.label)}</button>`).join('')}</div>`);
   const f = BR.fitCheck(S, now);
-  if (f) return show(`<span class="eyebrow">Optional</span><b>${esc(f.line)}</b>
+  if (f) return counted('fit', `<span class="eyebrow">Optional</span><b>${esc(f.line)}</b>
       <div class="chips-wrap" role="group" aria-label="What would you change?">${f.options.map(o => `<button type="button" class="mchip" data-barrier="fit:${o.id}">${esc(o.label)}</button>`).join('')}</div>
       <div class="btn-row"><button type="button" class="linkbtn" data-barrier="later">Not now</button></div>`);
   const d = BR.due(S, now);
   if (!d) { el.hidden = true; el.innerHTML = ''; delete el.dataset.present; presentGate().drop(); return; }
-  show(`<span class="eyebrow">Optional</span><b>You skipped ${d.missed} planned sessions lately. What got in the way?</b>
+  counted('due', `<span class="eyebrow">Optional</span><b>You skipped ${d.missed} planned sessions lately. What got in the way?</b>
     <p class="muted small" style="margin:0">No problem either way. Your answer stays on this phone.</p>
     <div class="chips-wrap" role="group" aria-label="What got in the way?">${BR.OPTIONS.map(o => `<button type="button" class="mchip" data-barrier="pick:${o.id}">${esc(o.label)}</button>`).join('')}</div>
     <div class="btn-row"><button type="button" class="linkbtn" data-barrier="later">Not now</button><button type="button" class="linkbtn" data-barrier="stop">Don't ask again</button></div>`);

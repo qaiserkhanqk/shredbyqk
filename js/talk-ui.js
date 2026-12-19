@@ -10,6 +10,7 @@ import { supportLine } from './helpnow.js';
 import { downloadJSON } from './diagnostics.js';
 import { PHYSICAL_GOALS } from './journey.js';
 
+let decideAsked = 0; // questions shown in this "Help me decide" thread (one at a time, js/talk.js)
 let X = null, mode = 'listen', last = null, lastText = '', editing = null, goalOpen = null, goalReply = null, goalPick = null, goalSummary = null;
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -60,7 +61,8 @@ export function renderTalk() {
 function sendTalk() {
   const S = X.S, now = Date.now(), text = ($('#talkText')?.value || '').trim();
   lastText = text;
-  last = T.respond(mode, text);
+  last = T.respond(mode, text, { asked: mode === 'decide' ? decideAsked : 0 });
+  if (mode === 'decide' && !last.safety) decideAsked += last.questions.length;
   if (!last.safety && mode === 'plan') { last = null; renderTalk(); return X.changePlan?.(); }
   if (!last.safety && mode === 'person') return askPerson();
   renderTalk();
@@ -171,7 +173,7 @@ export function initTalk(x) {
     const t = e.target.closest?.('[data-tmode],#talkSend,[data-toffer],[data-tkeep],[data-presolve],[data-memedit],[data-memsave],[data-memcancel],[data-memscope],[data-memexpire],[data-memforget],[data-memwrong],[data-memgoal],[data-goalnext],[data-goalok],[data-goalback],#goalSummarySave,[data-memadd],#memExport,[data-checkin],#memberAsk,#toMembership,[data-memroute]');
     if (!t) return;
     const S = X.S, now = Date.now(), rid = t.closest('[data-rec]')?.dataset.rec;
-    if (t.dataset.tmode) { mode = t.dataset.tmode; last = null; return renderTalk(); }
+    if (t.dataset.tmode) { mode = t.dataset.tmode; last = null; decideAsked = 0; return renderTalk(); }
     if (t.id === 'talkSend') return sendTalk();
     if (t.dataset.toffer) return offer(t.dataset.toffer);
     if (t.dataset.tkeep) { const r = R.add(S, { type: 'barrier', wording: lastText, scope: t.dataset.tkeep, use: 'So QK remembers what you said', via: 'talk' }, now); X.persist(); X.toast?.(r.error ? 'Nothing to keep.' : t.dataset.tkeep === 'now' ? 'Used just now, then deleted.' : 'Kept. You can change or forget it in Me › What QK remembers.'); return renderTalk(); }

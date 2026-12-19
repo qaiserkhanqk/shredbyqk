@@ -28,6 +28,7 @@
 import { holdOn, rehabOn, sessionIndex, keyOf, addDays } from './evidence.js';
 import { DEFAULT_TZ } from './periods.js';
 import { flagOpen } from './rehab-flow.js';
+import { dayPlan } from './plan-change.js';
 
 export const GATE_VERSION = 1;
 const ORDER = ['safety-stop', 'medical', 'warning', 'ill', 'hold', 'pause', 'rest', 'recover', 'rehab'];
@@ -48,11 +49,10 @@ export const GATE_TEXT = Object.freeze({
   rehab: 'You have a rehab plan running, so the app sets no step challenge on top of it. Follow your rehab plan.',
 });
 
-/** The plan lighter-day setting for a day: true when the member accepted full rest and did not undo it. */
-function restChosen(S, key) {
-  const dd = S.dayBrain?.days?.[key];
-  return !!dd && dd.set?.intensity === 'rest' && !dd.undone?.intensity;
-}
+/** A rest the member chose for the day and did not undo. 19 Dec 2026 (journey brief §1, check 02): read from the one
+ *  dated-plan answer (js/plan-change.js dayPlan), so "Rest today" in "Change today's session", a "just today" rest and
+ *  a moved-away session count too, not only the day plan's lighter-day setting. Undo removes it here as everywhere. */
+const restChosen = (S, key) => dayPlan(S, key).rest;
 
 /**
  * The decision for the member's OWN calendar day of `now`: the phone's time zone unless tz is given, the same day

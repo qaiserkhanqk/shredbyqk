@@ -88,7 +88,8 @@ export function rampAfter(store = {}, scaled = {}, now = Date.now()) {
 /** The weekday (0–6) among the training days with the most time, and its minutes (Infinity when no limit is set). */
 export function longestDay(budget = {}, days = []) {
   let best = null;
-  for (const d of days) { const m = budget?.[d] ? +budget[d] : Infinity; if (!best || m > best.minutes) best = { day: d, minutes: m }; }
+  // One number is the same limit every day (an accepted weekly "about N minutes", js/barrier.js; 19 Dec 2026).
+  for (const d of days) { const m = typeof budget === 'number' ? (budget > 0 ? budget : Infinity) : budget?.[d] ? +budget[d] : Infinity; if (!best || m > best.minutes) best = { day: d, minutes: m }; }
   return best;
 }
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

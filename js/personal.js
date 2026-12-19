@@ -298,8 +298,11 @@ export function rescue(today, next, lib, { maxMinutes = 80 } = {}) {
 }
 
 // ---------- 8. Time per day ----------
-/** Minutes allowed today: a one-off cap first, else the client's budget for this weekday. */
-export const minutesFor = (budget = {}, cap = null, now = Date.now()) => cap || budget[new Date(now).getDay()] || null;
+/** Minutes allowed today: a one-off cap first, else the client's budget for this weekday. The budget is either
+ *  { weekday: minutes } (Training → time per day) or one number for every day: 19 Dec 2026 (journey brief §1,
+ *  check 03) an accepted "about 30 minutes" weekly change (js/barrier.js commit) is stored as one number, and this
+ *  read it as a weekday map, so the accepted cap never reached the workout. */
+export const minutesFor = (budget = {}, cap = null, now = Date.now()) => cap || (typeof budget === 'number' ? (budget > 0 ? budget : null) : budget?.[new Date(now).getDay()]) || null;
 
 // ---------- 9. Coming back after a break ----------
 // Maximal strength holds up fairly well over a few weeks off (lockdown studies: Washif et al. 2026,
