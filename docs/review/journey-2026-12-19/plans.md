@@ -40,7 +40,22 @@ decision, after-set-up destination, Talk, declined tools and the Mind funnel.
 Run at base with a shim for the missing helpers: **22 passed, 39 failed** (first 61 cases) in both zones.
 After: **89 passed, 0 failed** in both zones.
 
-Related unit suites rerun in both zones after the change: see "Full unit suite" below.
+Browser test `tests/journey-plans-ui.cjs` (added to `test:e2e`): "Something changed?" → Not enough time → Other
+options → today's change sheet → Move to Friday → today is a rest day → Undo. At base it fails at the first step (sheet
+offers Keep, Shorter, Rest only); on this branch 7/7 pass in both zones.
+
+Full unit suite (`test:unit`, 491 files, Dubai), base vs branch run side by side on a shared, loaded Mac:
+base 480 pass, branch 484 pass. Files failing on the branch: `platetrack`, `foodvoice` (time-outs, also at base),
+`domaintrain-training`, `domaintrain-perf` (speed budgets, also at base), `foodtext`, `urdu-address` (pass on rerun),
+`remember` (one assertion expected all three "Help me decide" questions at once: changed on purpose with a dated
+comment, invariant kept; now 73/73 in both zones). Base-only failures (`photoserver`, `security`, `voicefood`,
+`foodclaude`, `voicetier`, `gemini-photo`) passed on the branch, so they are load-related.
+24 related suites rerun on the final head in both zones: all pass (48/48 runs).
+
+Existing browser tests run one at a time on the branch, both zones: something-changed, home-first-screen,
+todaycard-ui, trainask-ui, retention-1215, goal-present-1218, rehab-journey, onboarding-ui (41), signup-short,
+coach-intel-milestone (30), helpnow-ui, mood-ui, bloodsplan-ui — all pass. `todaycard-ui` (4) and `retention-1215` (1)
+failed on the first pass and led to the two follow-up fixes noted under 05 and the barrier pacing [J] below.
 
 ## Files changed
 
