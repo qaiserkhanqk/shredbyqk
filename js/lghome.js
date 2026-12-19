@@ -5,6 +5,7 @@
 import { nextStep, RECHECK } from './lgnext.js';
 import { ago } from './biology.js';
 import { GUT_FLAGS } from './gut.js';
+import { urgency as sensesUrgency } from './senses.js';
 
 const DAY = 864e5;
 // A change older than this is history, not "what changed". [J] our judgement, for a clinician to review.
@@ -78,7 +79,8 @@ export function records(tiles = [], S = {}) {
     row('hair', 'Hair', 'hair', by('hair')),
     ...(GUT_FLAGS.digestionView ? [row('gut', 'Gut and digestion', 'gut', by('gut'))] : []),
     row('braincheck', 'Brain and mood', 'braincheck', by('braincheck')),
-    row('senses', 'Mouth, eyes and ears', 'senses', by('senses')),
+    // A saved urgent eye or ear answer stays visible on the way in (QK final brief §3, 19 Dec 2026); never an all-clear.
+    ((r, u) => (u.items.length ? { ...r, sub: u.items[0].head, look: true } : r))(row('senses', 'Mouth, eyes and ears', 'senses', by('senses')), sensesUrgency(S.senses?.answers || {})),
     ...(by('fitage') ? [row('fitage', 'Fitness age', 'fitage', by('fitage'))] : []),
     ...(by('body') ? [row('body', 'Body composition', 'bodycomp', by('body'))] : []),
   ];

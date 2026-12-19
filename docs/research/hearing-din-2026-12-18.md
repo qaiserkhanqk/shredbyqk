@@ -1,5 +1,9 @@
 # Hearing in noise check (digits-in-noise), 18 December 2026
 
+> **Superseded in part, 19 December 2026 (QK final brief §3).** The switch is now `listeningPractice`, off for clients, and the
+> exercise is internal "Listening practice". The app no longer shows a score, a personal baseline, a better/worse change or a
+> referral from a number; the 0 dB and 2 dB rules below are kept here as history only. See `docs/validation/hearing-plan.md`.
+
 Prototype switch `hearingCheck`, off by default. Code: `js/hearing.js` (logic), `js/hearing-ui.js` (screen and sound),
 `tools/build-din-audio.mjs` (sound files), tests `tests/hearing.test.mjs`, `tests/hearing-ui.cjs`.
 

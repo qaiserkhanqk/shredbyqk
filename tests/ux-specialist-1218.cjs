@@ -22,6 +22,8 @@ let fails = 0, count = 0; const check = (n, ok, got) => { count++; console.log(`
   await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
+  // 19 Dec 2026: listening practice is off for clients (QK final brief §3); this audit switches it on for its own checks.
+  await c.addInitScript(() => { try { const k = 'shred_proto_flags_v1', f = JSON.parse(localStorage.getItem(k) || '{}'); f.listeningPractice = true; localStorage.setItem(k, JSON.stringify(f)); } catch {} });
   // count looping sound sources that are playing (the hearing test's noise), to catch sound with no screen
   await c.addInitScript(() => { const L = window.__loops = new Set(), P = AudioBufferSourceNode.prototype, st = P.start, sp = P.stop;
     P.start = function (...a) { if (this.loop) L.add(this); return st.apply(this, a); }; P.stop = function (...a) { L.delete(this); return sp.apply(this, a); }; });
@@ -91,11 +93,13 @@ let fails = 0, count = 0; const check = (n, ok, got) => { count++; console.log(`
     await go('hearing');
     const hasStart = await p.evaluate(() => !!document.querySelector('#hearing [data-hrnstart]'));
     check('hearing: the Start button is there (feature on)', hasStart);
-    await p.evaluate(() => document.querySelector('#hearing [data-hrnstart]')?.click()); await p.waitForTimeout(200);
+    // 19 Dec 2026: Start needs the three confirmations (headphones, volume, quiet place) first.
+    const tick = () => p.evaluate(() => { document.querySelectorAll('#hearing [data-hrnready]').forEach(x => { if (!x.checked) x.click(); }); });
+    await tick(); await p.evaluate(() => document.querySelector('#hearing [data-hrnstart]')?.click()); await p.waitForTimeout(200);
     await go('longevity'); release(); await p.waitForTimeout(1500);
     check('hearing: leaving while the sounds load starts no hidden noise', await p.evaluate(() => window.__loops.size) === 0, await p.evaluate(() => window.__loops.size));
     await c.unroute('**/audio/din/noise.wav');
-    await go('hearing'); await p.evaluate(() => document.querySelector('#hearing [data-hrnstart]')?.click()); await p.waitForTimeout(1500);
+    await go('hearing'); await tick(); await p.evaluate(() => document.querySelector('#hearing [data-hrnstart]')?.click()); await p.waitForTimeout(1500);
     const stopH = await p.evaluate(() => { const e = document.querySelector('#hearing [data-hrnstop]'); return e?.offsetParent ? Math.round(e.getBoundingClientRect().height) : 0; });
     check('hearing: Stop is visible during the test and at least 44 px tall', stopH >= 44, stopH);
     check('hearing: noise plays during the test', await p.evaluate(() => window.__loops.size) === 1, await p.evaluate(() => window.__loops.size));
@@ -114,7 +118,9 @@ let fails = 0, count = 0; const check = (n, ok, got) => { count++; console.log(`
     await p.evaluate(() => { for (let i = 0; i < 60; i++) { const q = [...document.querySelectorAll('#seCheck .bc-q')].find(x => !x.querySelector('.mchip.on')); if (!q) break; q.querySelector('[data-v="0"]').click(); } });
     await p.waitForTimeout(300);
     const allTxt = await p.evaluate(() => document.querySelector('#seResultPlan')?.innerText || '');
-    check('senses: with every question answered "No", areas say "Nothing stands out"', /Nothing stands out/.test(allTxt) && !/answered/.test(allTxt), allTxt.slice(0, 300));
+    // 19 Dec 2026, deliberate change (QK final brief §3: no reassurance): a complete area with nothing to act on says
+    // "All answered", never "Nothing stands out". Was: /Nothing stands out/.
+    check('senses: with every question answered "No", areas say "All answered" and nothing reassures', /All answered/.test(allTxt) && !/Nothing stands out/.test(allTxt) && !/\d+ of \d+ answered/.test(allTxt), allTxt.slice(0, 300));
 
     // ---- 5: Cycle, tracking off ----
     await seed(`S => { S.profile.gender = 'woman'; S.profile.sex = 'female'; S.profile.age = 30; S.prefs = { ...(S.prefs || {}), cycleHidden: false }; }`);

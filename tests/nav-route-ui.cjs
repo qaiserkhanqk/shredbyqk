@@ -12,6 +12,8 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
 const SHOTS = process.env.SHOTS_DIR || null; // before/after screenshots for the write-up
 (async () => {
   const b = await launch(), c = await b.newContext({ viewport: { width: 375, height: 667 }, serviceWorkers: 'block', timezoneId: 'Asia/Dubai' });
+  // 19 Dec 2026: listening practice (the senses → hearing route) is off for clients; switched on here to check its Back.
+  await c.addInitScript(() => { try { const k = 'shred_proto_flags_v1', f = JSON.parse(localStorage.getItem(k) || '{}'); f.listeningPractice = true; localStorage.setItem(k, JSON.stringify(f)); } catch {} });
   await fixClock(c);
   let block = null, delay = null; // a lazy file to fail or slow down
   await c.route('https://shred.local/**', async r => {
