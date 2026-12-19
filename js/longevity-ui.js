@@ -79,6 +79,19 @@ function gutRow(S) {
     <span class="muted small">${w.count} of ${w.goal} plants this week · fermented food on ${w.fermentDays.length} day${w.fermentDays.length === 1 ? '' : 's'}</span><span class="chev" aria-hidden="true">›</span></button>`;
 }
 
+/** One Gut entry (journey brief "Gut and digestion", 19 Dec 2026). There were two rows: "Gut and digestion" (the symptom
+ *  notes, js/gut-ui.js) and "Gut health" (the food guide). Now one card with the two things to do: Log a symptom, or
+ *  Review food patterns (this week's plants and fermented days, from real meals only). */
+function gutCard(S, r) {
+  const w = GG.GUIDE_FLAGS.gutGuide ? GG.week(S) : null;
+  const plants = w ? `${w.count} of ${w.goal} plants this week · fermented food on ${w.fermentDays.length} day${w.fermentDays.length === 1 ? '' : 's'}` : '';
+  return `<div class="card bio-row lg-gut stack" id="lgGutCard" data-rec="gut" role="group" aria-labelledby="lgGutTitle">
+    <span class="bio-top"><b id="lgGutTitle">Gut health and digestion</b>${r.look ? '<span class="small bio-look">Worth a look</span>' : ''}</span>
+    <span class="muted small">${esc([r.value, r.sub, r.when].filter(Boolean).join(' · ') || 'Private notes, no streaks')}</span>
+    <div class="row lg-gut-btns"><button type="button" class="ghost" data-go="${r.go}" id="lgGutLog">Log a symptom</button>${w ? `<button type="button" class="ghost" id="lgGut" data-gut="open" aria-describedby="lgGutPlants">Review food patterns</button>` : ''}</div>
+    ${w ? `<span class="muted small" id="lgGutPlants">${esc(plants)}</span>` : ''}</div>`;
+}
+
 export function renderLongevity() {
   const S = X.S;
   // Launch brief §06 (15 Dec 2026): one next step, at most two changes, then the records as labelled rows (js/lghome.js),
@@ -86,7 +99,7 @@ export function renderLongevity() {
   // greyed out, information only, never a button, never a value, never the next step.
   const tiles = BIO.tiles(S), ns = LH.startHere(tiles, { deferred: S.longevity?.deferred || {} }), ch = LH.whatChanged(tiles), rows = LH.records(tiles, S);
   const genes = tiles.find(t => t.id === 'genes'), fam = rows.findIndex(r => r.id === 'family');
-  const list = rows.map(recordHTML);
+  const list = rows.map(r => (r.id === 'gut' ? gutCard(S, r) : recordHTML(r)));
   if (genes) list.splice(fam >= 0 ? fam + 1 : list.length, 0, tileHTML(genes));
   $('#lgBio').innerHTML = `${ns ? `<div class="card stack" id="lgNext" data-kind="${ns.kind}"><span class="eyebrow">Your next step</span><b id="lgNextLine">${esc(ns.line)}</b>${ns.why ? `<p class="small muted" id="lgNextWhy" style="margin:0">${esc(ns.why)}</p>` : ''}
       ${ns.cta ? `<div class="row lg-next-btns"><button type="button" class="cta" id="lgNextBtn" data-go="${ns.go}">${esc(ns.cta)}</button>${ns.defer ? `<button type="button" class="linkbtn" id="lgNextLater" data-lgdefer="${esc(ns.id)}">Not now</button>` : ''}</div>` : ''}</div>` : ''}
@@ -94,7 +107,7 @@ export function renderLongevity() {
       ${ch.items.length ? ch.items.map(x => `<button type="button" class="lg-change" data-go="${x.go}" data-change="${x.id}"><span class="bio-top"><b>${esc(x.title)}: ${esc(x.word.toLowerCase())}</b>${BIO.ARROWS[x.dir] ? `<span class="bio-arrow" aria-hidden="true">${BIO.ARROWS[x.dir][0]}</span>` : ''}</span><span class="small">${esc([x.value, x.unit].filter(Boolean).join(' '))}</span><span class="muted small">${esc(x.period)} · latest ${esc(x.fresh.toLowerCase())} · ${esc(x.source)}</span></button>`).join('')
         : `<p class="muted small" style="margin:0" id="lgChangedMissing">${esc(ch.missing)}</p>`}</div>
     <h3 class="lg-sub">Your health records</h3>
-    <div class="bio-grid lg-records">${list.join('')}${gutRow(S)}</div>
+    <div class="bio-grid lg-records">${list.join('')}${rows.some(r => r.id === 'gut') ? '' : gutRow(S)}</div>
     ${leverHTML(S)}
     <p class="muted small" style="margin:0">Patterns from your own readings. Not a diagnosis.</p>`;
   PU.renderPicture(S);

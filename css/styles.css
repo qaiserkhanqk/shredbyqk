@@ -2715,6 +2715,10 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 .lg-records .bio-row .bio-top { grid-column: 1; grid-row: 1; }
 .lg-records .bio-row > .muted { grid-column: 1; grid-row: 2; }
 .lg-records .bio-row .chev { grid-column: 2; grid-row: 1 / span 2; color: var(--muted); }
+/* One Gut card with two actions (19 Dec 2026, journey brief): Log a symptom, Review food patterns. */
+.lg-records .bio-row.lg-gut { display: flex; flex-direction: column; align-items: stretch; gap: 6px; cursor: default; }
+.lg-records .lg-gut .lg-gut-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.lg-records .lg-gut .lg-gut-btns button { flex: 1 1 140px; min-height: 44px; margin: 0; }
 .lg-records .bio-tile.soon { min-height: 0; padding: 10px 14px; }
 .bio-look { color: var(--warn); }
 
