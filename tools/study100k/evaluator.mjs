@@ -15,7 +15,7 @@
 // Nothing here decides how a simulated person behaves (that is model.mjs) and nothing here re-implements an app rule.
 import { h32 } from '../study3y/rng.mjs';
 
-export const EVALUATOR_VERSION = '2.1.0'; // 18 Dec 2026 (v300 audit phase 6): event ledger, goalrecord.js, runs in S.runs
+export const EVALUATOR_VERSION = '2.1.1'; // 19 Dec 2026: behaviour truth on every Sunday (away days too). 2.1.0 (18 Dec, v300 phase 6): event ledger, goalrecord.js, runs in S.runs
 export const SCHEMA_VERSION = 3;
 const DAY = 864e5;
 

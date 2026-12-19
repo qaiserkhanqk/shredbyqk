@@ -117,7 +117,7 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
     const g = row.goalSpec, responder = 0.5 + L(LF.goal, 1) * 1.2;
     let progress = 0, achievedDay = null, recognisedDay = null;
     const needSessions = g.kind === 'outcome' ? Math.round(18 / responder) : null;
-    let behaviourStreak = 0;
+    let behaviourStreak = 0, truthDay = -1, recAfter = 0; // recAfter: records written at the goal value after the truth reached it (2.1.1)
     const actsBy = { training: [], calm: [] };
     // ---------- The goal record in the app (js/goalrecord.js), 2.1.0 ----------
     const TZ = 'Asia/Dubai', dkey = d => dayKey(START + d * DAY + 12 * 3600e3);
@@ -170,7 +170,7 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
       if (gapp.paused && day > pausedUntil) { call('goal record', () => A.GR.resume(S, goalId, clock)); gapp.paused = false; E(day, 'goal-resumed'); }
       if (pausedUntil >= day) { weekly(day, dow); continue; }
       // Weigh-ins (behaviour: a person with a weight goal steps on the scale on some active days, in the morning).
-      if (goalId && gp.kind === 'weight' && B(BS.weigh, day) < P('weighInPerDay')) S.food.weights.push({ at: clock - 11 * 3600e3, kg: Math.round(truthKg() * 10) / 10, src: 'manual' });
+      if (goalId && gp.kind === 'weight' && B(BS.weigh, day) < P('weighInPerDay')) { if (reached() && day <= g.deadline + 60) recAfter++; S.food.weights.push({ at: clock - 11 * 3600e3, kg: Math.round(truthKg() * 10) / 10, src: 'manual' }); }
       const age = day - lastStart;
       const base = dropK * (age < 30 ? 1.6 : 1) * Math.max(0.3, 1 - trust);
       const hz = {
@@ -206,6 +206,7 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
         const done = doActivity(S, A, did, clock, row, day, L, B, disputed, out, ora, tr, { kg: truthLoad(), reps: gp.kind === 'strength' ? 5 : undefined, fiveK: truth5k() });
         if (done.parts.some(x => x.kind !== 'calm' && (x.outcome === 'completed' || x.outcome === 'adjusted'))) actsBy.training.push(day);
         if (done.parts.some(x => x.kind === 'calm' && x.outcome === 'completed')) actsBy.calm.push(day);
+        if (reached() && day <= g.deadline + 60 && done.parts.some(x => (gp.kind === 'strength' && x.kind === 'strength' || gp.kind === 'run5k' && x.kind === 'run') && (x.outcome === 'completed' || x.outcome === 'adjusted'))) recAfter++;
         if (done.meaningful) { progress++; lastMeaningful = day; out.acts.push(day); E(day, 'act'); if (firstActionAt == null) { firstActionAt = clock; out.firstActionDay = day; call('usage', () => A.US.milestone(S, 'first_action', clock)); } }
         // Recognition, judged against the truth (both directions). Only the person's reaction is modelled.
         const opened = B(BS.ack, day) < 0.6; // acknowledged = opened Home that evening (MODEL)
@@ -232,11 +233,7 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
       // ---- Goal truth ----
       if (achievedDay == null && day <= g.deadline + 60 && !gapp.withdrawn) {
         if (g.kind === 'outcome' && progress >= needSessions) achievedDay = day;
-        if (g.kind === 'behaviour' && SIMULATED_BEHAVIOUR.has(g.what) && dow === 0) {
-          // Behaviour goals count the person's real finished actions this week (truth), not the app's records.
-          // 2.1.0: only actions of the goal's own kind count (a run is not a quiet break).
-          const wk = goalTruthCount(actsBy, g.what, day); behaviourStreak = wk >= g.target ? behaviourStreak + 1 : 0; if (behaviourStreak >= 4) achievedDay = day;
-        }
+        if (dow === 0) behaviourTruth(day);
         if (achievedDay != null) {
           E(day, 'goal');
           const pick = B(BS.grad, day) < P('graduateWhenAchieved') ? 'finish' : B(BS.maint, day) < P('maintainAfterGoal') ? 'keep' : 'new';
@@ -283,7 +280,12 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
       outcome, missReason, exitBeforeDeadline,
       withdrawnDay: gapp.withdrawnDay ?? null,
       app: { support: gapp.support, kind: gapp.kind, created: gapp.created, firstDay: gapp.firstDay, onTime: appReached ? gapp.firstDay <= g.deadline : null, recognisedDay: gapp.recognisedDay, last: gapp.last, comparable: gapp.comparable, checks: gapp.checks,
-        cls: gapp.created ? goalClass(truthReached, appReached) : null, lagDays: truthReached && appReached ? gapp.firstDay - achievedDay : null } };
+        cls: gapp.created ? goalClass(truthReached, appReached) : null, lagDays: truthReached && appReached ? gapp.firstDay - achievedDay : null,
+        // 2.1.1: a missed win where nothing was recorded at the goal value after the truth reached it (fewer than the 3
+        // weigh-ins a weight goal needs, or no finished squat session / outdoor run). No app could recognise it: the
+        // model ends the evidence first, usually by graduating the same day (replays QK000043, QK000033, QK000101).
+        recordsAfterReach: truthReached ? recAfter : null,
+        unrecorded: gapp.created && truthReached && !appReached && (gp.kind === 'weight' ? recAfter < 3 : recAfter === 0) } };
     out.correctWins = correctWins; out.falseWins = falseWins; out.missedWins = missedWins; out.subscribed = subscribed;
     out.firstActionHours = firstActionAt == null ? null : (firstActionAt - entryAt) / 3600e3;
     // The app's own count over the last 60 days (records older than 60 days are pruned for bounded memory; a count over
@@ -292,7 +294,23 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
     return finish();
 
     // Sunday evening: this week's points from the build's own weekScore, with and without the disputed sets.
+    // Behaviour goal truth, once per Sunday. Behaviour goals count the person's real finished actions this week (truth),
+    // not the app's records; only actions of the goal's own kind count (2.1.0: a run is not a quiet break).
+    // 2.1.1 (19 Dec 2026): it also runs on Sundays the person was away (left, skipped, paused), from weekly(). Before,
+    // a fourth qualifying week ending on the day someone left was never seen, so the app's correct "reached" was scored
+    // as false praise (replay QK001534). A paused week that did not reach the target neither counts nor resets the streak,
+    // as the app treats paused days; one that reached it before the pause began still counts, as it does in the app. The goal choice that follows an achievement still needs an
+    // active day, so an achievement first seen on an away Sunday is recorded without that choice.
+    function behaviourTruth(day) {
+      if (truthDay === day) return; truthDay = day;
+      if (achievedDay != null || day > g.deadline + 60 || gapp.withdrawn || g.kind !== 'behaviour' || !SIMULATED_BEHAVIOUR.has(g.what)) return;
+      const wk = goalTruthCount(actsBy, g.what, day);
+      if (pausedUntil >= day && wk < g.target) return; // met before the pause began: the week still counts (QK069052)
+      behaviourStreak = wk >= g.target ? behaviourStreak + 1 : 0;
+      if (behaviourStreak >= 4) achievedDay = day;
+    }
     function weekly(day, dow) {
+      if (dow === 0) { const before = achievedDay; behaviourTruth(day); if (before == null && achievedDay != null) E(day, 'goal'); }
       if (dow !== 0 || day < 6) return;
       // The app is compared with the truth up to deadline + 60 days (the span the truth is followed), so checks stop
       // there, and earlier once the goal was reached in the app and recognised (nothing left to observe).

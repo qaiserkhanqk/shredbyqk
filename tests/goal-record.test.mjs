@@ -211,6 +211,21 @@ const finished = (S, d, i = 0) => { const id = `w${d}${i}`; S.sessions.push({ ex
   ok('sleep routine from morning check-ins: a self-report, pending the client\'s confirmation', sst.evidence.selfReport === true && sst.state === 'pending', sst);
 }
 
+/* ---------- Withdrawal stops the evidence clock (study finding I, 19 Dec 2026) ---------- */
+// The 100k study found withdrawn goals still collecting an "achieved" date from sessions logged after the client gave
+// the goal up (replay QK000094: withdrawn day 62, "achieved" day 88). The screen said withdrawn, but the record kept a
+// date the client never earned while the goal was theirs.
+{
+  const S = base(), g = liftGoal(S);
+  GR.withdraw(S, g.id, T(4));
+  S.sessions.push(set(5, 100, 5));
+  const st = GR.goalStatus(S, g.id, { now: T(6) });
+  ok('a set after withdrawal never gives a withdrawn goal an achieved date', st.state === 'withdrawn' && st.firstAchievedAt === null, st);
+  const S2 = base(), g2 = liftGoal(S2);
+  S2.sessions.push(set(5, 100, 5)); GR.withdraw(S2, g2.id, T(7));
+  const st2 = GR.goalStatus(S2, g2.id, { now: T(8) });
+  ok('…but an achievement before withdrawal is kept', st2.state === 'withdrawn' && st2.firstAchievedAt === T(5, 18), st2);
+}
 /* ---------- Revisions, withdrawal, multiple goals ---------- */
 {
   const S = base(), g = liftGoal(S);

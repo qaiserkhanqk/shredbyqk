@@ -214,13 +214,13 @@ export async function analyze({ out, runs, pairs = null, name = 'report', legacy
   }
   fs.writeFileSync(path.join(dir, 'goals.csv'), csv(gl));
   // ---- goal-coverage.csv: which goals the app can judge in this study, and why not ----
-  const gc = [['run', 'goal', 'support', 'app_goal_kind', 'note', 'people_with_goal', 'started', 'goal_records_created', 'TP', 'FP', 'FN', 'TN', 'denominator_people']];
+  const gc = [['run', 'goal', 'support', 'app_goal_kind', 'note', 'people_with_goal', 'started', 'goal_records_created', 'TP', 'FP', 'FN', 'TN', 'FN_unrecorded_after_reach', 'denominator_people']];
   for (const r of R) {
     const what = new Map(); for (const p of r.rows) if (p.goal) { const k = p.goal.what; (what.get(k) || what.set(k, []).get(k)).push(p); }
     for (const [w, ps] of [...what].sort()) {
-      const s = GOAL_SUPPORT[w] || { support: 'not-simulated', kind: null, note: 'unknown goal' }, cl = { TP: 0, FP: 0, FN: 0, TN: 0 };
-      for (const p of ps) if (p.goal.app?.cls) cl[p.goal.app.cls]++;
-      gc.push([label(r), w, ps[0].goal.app ? s.support : 'not recorded (2.0)', s.kind ?? '', s.note, ps.length, ps.filter(p => p.funnel?.started).length, ps.filter(p => p.goal.app?.created).length, cl.TP, cl.FP, cl.FN, cl.TN, r.rows.length]);
+      const s = GOAL_SUPPORT[w] || { support: 'not-simulated', kind: null, note: 'unknown goal' }, cl = { TP: 0, FP: 0, FN: 0, TN: 0 }; let unrec = 0;
+      for (const p of ps) { if (p.goal.app?.cls) cl[p.goal.app.cls]++; if (p.goal.app?.unrecorded) unrec++; }
+      gc.push([label(r), w, ps[0].goal.app ? s.support : 'not recorded (2.0)', s.kind ?? '', s.note, ps.length, ps.filter(p => p.funnel?.started).length, ps.filter(p => p.goal.app?.created).length, cl.TP, cl.FP, cl.FN, cl.TN, unrec, r.rows.length]);
     }
   }
   fs.writeFileSync(path.join(dir, 'goal-coverage.csv'), csv(gc));

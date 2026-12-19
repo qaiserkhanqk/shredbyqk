@@ -104,7 +104,7 @@ export function revise(S, id, patch = {}, now = Date.now()) {
   audit(rec, 'revised', now, { changed: Object.keys(changed) });
   return rec;
 }
-export function withdraw(S, id, now = Date.now()) { const r = find(S, id); if (!r) return null; r.status = 'withdrawn'; audit(r, 'withdrawn', now); return r; }
+export function withdraw(S, id, now = Date.now()) { const r = find(S, id); if (!r) return null; r.status = 'withdrawn'; r.withdrawnAt ??= now; audit(r, 'withdrawn', now); return r; }
 export function pause(S, id, now = Date.now()) {
   const r = find(S, id); if (!r || r.status === 'withdrawn') return null;
   r.status = 'paused'; (r.pauses ||= []).push({ from: keyOf(now, r.tz || undefined), to: null }); audit(r, 'paused', now); return r;
@@ -276,7 +276,10 @@ export function goalStatus(S = {}, goalId, opts = {}) {
   if (!rec) return { id: goalId, rev: null, state: 'no-goal', firstAchievedAt: null, recognisedAt: null, evidence: null };
   const rev = Number.isInteger(opts.rev) ? opts.rev : rec.rev, w = revWindow(rec, rev);
   if (!w) return { id: goalId, rev, state: 'no-goal', firstAchievedAt: null, recognisedAt: null, evidence: null };
-  const tz = zoneOf(rec, opts), today = keyOf(now, tz), cap = Math.min(now, w.until);
+  // A withdrawn goal stops collecting evidence at the withdrawal (19 Dec 2026, study finding I): sessions logged after
+  // the client gave it up never earn it an achieved date. Older records without withdrawnAt use the audit entry.
+  const stop = rec.status === 'withdrawn' ? (rec.withdrawnAt ?? (rec.audit || []).findLast(a => a.event === 'withdrawn')?.at ?? Infinity) : Infinity;
+  const tz = zoneOf(rec, opts), today = keyOf(now, tz), cap = Math.min(now, w.until, stop);
   const e = EVAL[rec.kind](S, rec, w, cap, tz);
   // A self-reported checkpoint counts only with the client's yes (given at or after it) for this revision.
   const yes = (rec.confirmations || []).filter(c => c.rev === rev).sort((a, b) => a.at - b.at).at(-1);
