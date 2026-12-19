@@ -1,0 +1,46 @@
+Sign-up: {"taps":11,"landedOn":"today","via":"tests/lib/signup.cjs (short sign-up)","steps":null}
+| Screen | Taps from Today | Words | Words above the fold | Controls | Phone screens tall | Back link | Dead end |
+| today | 0 | 225 | 85 | 28 | 2.8 | no |  |
+| train | 1 | 167 | 143 | 31 | 1.7 | no |  |
+| food | 1 | 245 | 139 | 40 | 2.6 | no |  |
+| health | not reachable |  |  |  |  | no |  |
+| brain | 1 | 228 | 98 | 14 | 2.8 | yes |  |
+| reader | 2 | 1041 | 95 | 116 | 9.3 | yes |  |
+| quran | not reachable |  |  |  |  | no |  |
+| report | 2 | 96 | 58 | 4 | 1.5 | yes |  |
+| board | 3 | 147 | 111 | 3 | 1.4 | yes |  |
+| hybrid | not reachable |  |  |  |  | no |  |
+| perflab | not reachable |  |  |  |  | no |  |
+| lab | not reachable |  |  |  |  | no |  |
+| skin | 2 | 80 | 58 | 10 | 1.8 | yes |  |
+| skinroutine | 3 | 176 | 85 | 28 | 2.3 | yes |  |
+| skincheck | 2 | 488 | 85 | 32 | 4.8 | yes |  |
+| braincheck | 2 |  |  |  |  | no |  |
+| senses | 2 | 409 | 100 | 32 | 3.8 | yes |  |
+| hearing | not reachable |  |  |  |  | no |  |
+| gut | 2 | 298 | 68 | 15 | 2.7 | yes |  |
+| hair | 2 | 416 | 68 | 58 | 4.3 | yes |  |
+| scalp | not reachable |  |  |  |  | no |  |
+| longevity | 1 | 210 | 75 | 14 | 2.5 | no |  |
+| bloods | 2 | 255 | 122 | 5 | 2.3 | yes |  |
+| help | 2 | 190 | 65 | 18 | 1.9 | yes |  |
+| talk | not reachable |  |  |  |  | no |  |
+| family | 2 | 20 | 20 | 1 | 1 | yes |  |
+| bodycomp | not reachable |  |  |  |  | no |  |
+| fitage | 2 |  |  |  |  | no |  |
+| vitals | 2 | 363 | 68 | 6 | 3.5 | yes |  |
+| calm | 1 | 175 | 83 | 18 | 2.1 | yes |  |
+| cycle | not reachable |  |  |  |  | no |  |
+| gait | 2 | 83 | 81 | 13 | 1.3 | yes |  |
+| combine | not reachable |  |  |  |  | no |  |
+| scan | 2 | 118 | 100 | 7 | 1.7 | yes |  |
+| rehab | not reachable |  |  |  |  | no |  |
+| workout | not reachable |  |  |  |  | no |  |
+| progress | 1 | 276 | 59 | 17 | 3.7 | no |  |
+Ask Muhammad a question: 3 taps
+Log a meal by search: 3 taps
+Enter today's weight: 4 taps
+Start today's workout: FAILED after 1 taps 
+Open rehab: FAILED after 0 taps 
+Open cycle tracking: FAILED after 0 taps 
+exit 0

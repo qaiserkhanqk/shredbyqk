@@ -58,6 +58,16 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
     ob3: async () => tap('#obDone'),
   };
   try {
+    // 19 Dec 2026: the short sign-up (#obMake, tests/lib/signup.cjs) replaced the step-by-step one this script answered
+    // (it stuck on ob2: no [data-focus] any more), so nothing after sign-up was reachable. Use the shared helper there,
+    // counting its clicks, and keep the old path for builds that still have it.
+    if (await p.isVisible('#obMake').catch(() => false)) {
+      let clicks = 0; const count = () => { clicks++; }; await p.exposeFunction('__navAuditClick', count).catch(() => {});
+      await p.evaluate(() => document.addEventListener('click', () => window.__navAuditClick?.(), true));
+      await require('../tests/lib/signup.cjs').signUp(p, { route: 'physical', name: 'Ali', tap: 'click' }); await p.waitForTimeout(800);
+      taps = clicks; out.signup = { taps, landedOn: await screenOn(), via: 'tests/lib/signup.cjs (short sign-up)', steps: null };
+      throw { skip: true };
+    }
     let last = null, same = 0;
     for (let k = 0; k < 25; k++) {
       const st = await visibleStep(); if (!st) break;
@@ -68,7 +78,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
     }
     await p.waitForTimeout(600);
     out.signup = { taps, landedOn: await screenOn(), steps: steps.length, path: steps.map(x => x.id), wordsPerStep: steps.map(x => x.words), totalWords: steps.reduce((a, x) => a + x.words, 0) };
-  } catch (e) { out.signup = { taps, error: e.message.split('\n')[0], landedOn: await screenOn(), path: steps.map(x => x.id), wordsPerStep: steps.map(x => x.words) }; }
+  } catch (e) { if (!e?.skip) out.signup = { taps, error: e.message.split('\n')[0], landedOn: await screenOn(), path: steps.map(x => x.id), wordsPerStep: steps.map(x => x.words) }; }
   save();
   // Close anything left open (first-run tips, sheets)
   for (const s of ['#memCard .x', '.sheet.on .close', 'dialog[open] .close']) if (await p.isVisible(s).catch(() => false)) await p.click(s).catch(() => {});
