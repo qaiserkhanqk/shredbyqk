@@ -70,3 +70,17 @@ not got from this build is sent once (bounded backfill, ≤ 52 extra rows).
 - Day keys are the phone's local calendar day. A client who changes the phone's time zone between meals can see a
   meal move a day; not changed here (Phase 8 owns time zones).
 - Browser test of the coach dashboard food block not run (unit-tested HTML only). No physical-device check.
+
+## Tests run (19 Dec 2026)
+
+| Run | Asia/Dubai | Asia/Karachi |
+|---|---|---|
+| tests/fooddays.test.mjs (new) | 44/44 checks | 44/44 checks |
+| Before the fix (74e95c67, module absent) | 34 of 43 checks failed (saved output in the hand-back) | — |
+| 196 unit files touching food, sync, weekly, coach, scores, dash, chatbot (+ syntax) | 196/196 files pass | 193/196: study100k-evaluator and study100k-ledger refuse to run outside Dubai (by design); twin-records "J6 time zone" fails identically on 74e95c67 (pre-existing, not food) |
+| tests/food.e2e.cjs (browser) | passed (264 ok lines) | passed (264 ok lines) |
+| tests/coach-perf-ui.cjs (browser, coach dashboard loads with the moved food block, no page errors) | 26/26 | 26/26 |
+
+Six files (foodclaude, gemini-photo, photoserver, security, voicefood, voicetier) first failed only because the
+worktree had no node_modules (ES imports ignore NODE_PATH); with a gitignored symlink to the shared node_modules all
+six pass in both zones.
