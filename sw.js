@@ -171,6 +171,8 @@ const SHELL = [
   'js/formscore.js',
   'js/foods-indb.js',
   'js/foodsync.js',
+  'js/fooddays.js',
+  'js/coach-food.js',
   'js/foodtext.js',
   'js/frequency.js',
   'js/fuzzy.js',

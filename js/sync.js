@@ -7,7 +7,7 @@
 
 import { boardPrivacy, clearStanding } from './boardstate.js';
 import { consentVersion, noteRemoval, boardChoice, serverPrivate } from './comprules.js';
-import { foodDayRows, foodWeekSummary, placeRows } from './foodsync.js';
+import { foodDayRows, foodWeekSummary, placeRows, markFoodSent } from './foodsync.js';
 import { careSummary } from './dash.js';
 import { withShared } from './remember.js'; // only "Share with my coach" memory leaves the phone (17 Dec 2026 brief)
 import { weekScore, weekStart, weekKey } from './leaderboard.js';
@@ -256,6 +256,8 @@ export async function pushAll(cloud, S, mark = {}) {
     // A server set up before food_days.incomplete existed refuses the column: send the days without it.
     try { await cloud.upsert('food_days', days, 'client_id,at'); }
     catch (e) { if (!/incomplete/i.test(e.message || '')) throw e; await cloud.upsert('food_days', days.map(({ incomplete, ...d }) => d), 'client_id,at'); }
+    // Only once the server accepted them: an unchanged older day is not re-sent; a failed send is retried next time.
+    markFoodSent(S, days);
     await cloud.upsert('places', placeRows(uid, S), 'client_id,name');
   } catch (e) { console.warn('food sync skipped:', e.message); }
   // The next check-in date (for reminders while the app is closed) and the full diet plan (for QK to edit).

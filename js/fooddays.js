@@ -1,0 +1,131 @@
+// ONE definition of a food day's completeness (QK follow-up brief, Phase 5 "Nutrition data integrity", 19 Dec 2026).
+// Pure: no DOM, no imports, unit tested in tests/fooddays.test.mjs. Every place that averages intake or judges a day
+// (the member's weekly report, the coach dashboard card, the coach's weekly summary, Muhammad's coach brief and the
+// food sync) reads it, so the same day can never be "complete" in one place and "low" in another.
+//
+// Reproduced on 74e95c67 before this file: the coach dashboard card (js/foodsync.js foodCard) averaged every day with
+// food, so a day the client marked "I didn't log everything" (200 kcal) pulled 2,000 kcal down to 1,100 a day, and a
+// coach card with no complete day printed "– / 2,000 target (0%)".
+//
+// The six states of a day:
+//   complete     food logged, not marked "I didn't log everything", and enough to look like a whole day (below).
+//   partial      food logged and the client marked "I didn't log everything": kept and shown, never a full day.
+//   uncertain    food logged, not marked, but too little to look like a whole day; or a server row from an older
+//                server that cannot store the mark. Shown, never a full day, never a low day.
+//   none         nothing eaten is recorded (water or steps alone are not food). Never a 0 kcal day.
+//   deleted      entries existed for the day but every one is deleted, a draft or unconfirmed (phone side only:
+//                deletions are spliced out, so a server row for such a day is simply empty → none).
+//   unavailable  no data reached this reader for the day (coach side: no row synced). Never zero, never "none".
+// Only `complete` days feed anything presented as daily intake (averages, % of target, under-target warnings).
+// Calorie and nutrient targets never move on partial, uncertain, empty or unavailable days (js/energy.js already
+// reads only unmarked days, with its own minimums; this file never changes a target).
+
+export const STATUS = Object.freeze({ COMPLETE: 'complete', PARTIAL: 'partial', UNCERTAIN: 'uncertain', NONE: 'none', DELETED: 'deleted', UNAVAILABLE: 'unavailable' });
+/** Plain labels for each state, as shown to a coach or a member. */
+export const LABEL = Object.freeze({
+  complete: 'Complete day', partial: 'Partly logged', uncertain: 'May not be fully logged', none: 'Nothing logged',
+  deleted: 'Food removed', unavailable: 'Not synced',
+});
+// [J] A day "looks whole" at 45% of the calorie target, or 2+ meals and 25% of it: the rule js/weekly.js has used since
+// 12 Dec 2026 (judgement, chosen so a half-logged day cannot read as under-eating while real under-eating over two
+// or more meals still shows). Without a target, 2,000 kcal stands in only for this test, never as a target shown.
+export const WHOLE_SHARE = 0.45, TWO_MEAL_SHARE = 0.25, STAND_IN_TARGET = 2000;
+
+const num = v => (typeof v === 'number' && Number.isFinite(v)) ? v : (typeof v === 'string' && v.trim() && Number.isFinite(+v)) ? +v : null;
+
+/** Does a logged entry count as eaten? Not deleted, a draft, unconfirmed, demo or preview: the same flags
+ *  js/evidence.js recordWhy reads (parity is tested in tests/fooddays.test.mjs). Missing numbers still count as food
+ *  logged; they make the day uncertain rather than adding a zero. */
+export function entryCounts(e) {
+  if (!e || typeof e !== 'object') return false;
+  if (e.demo || e.preview || e.deleted || e.deletedAt != null || e.status === 'deleted') return false;
+  if (e.draft === true || e.status === 'draft') return false;
+  if (e.unconfirmed === true || e.confirmed === false || e.status === 'unconfirmed' || e.status === 'pending') return false;
+  return true;
+}
+
+/** Does a day's food look like a whole day against the calorie target ([J] rule above)? */
+export function looksWhole(kcal, meals, target) {
+  const t = num(target) > 0 ? num(target) : STAND_IN_TARGET, k = num(kcal) ?? 0;
+  return k >= t * WHOLE_SHARE || ((meals || 0) >= 2 && k >= t * TWO_MEAL_SHARE);
+}
+
+/** Is the "I didn't log everything" mark set for a day? incomplete: S.food.incomplete ({ dayKey: true }). */
+export const marked = (incomplete, key) => !!(incomplete && incomplete[key]);
+
+/**
+ * A day on the phone, from its log entries. entries: the S.food.log entries already grouped on that day.
+ * Returns { status, kcal, protein, meals, entries (counted ones), removed, unknownNumbers, marked }.
+ * kcal/protein are null when no counted entry carries a number (unknown, never zero).
+ */
+export function classifyDay(entries = [], { marked: m = false, target = null } = {}) {
+  const all = (entries || []).filter(e => e && typeof e === 'object');
+  const counted = all.filter(entryCounts), removed = all.length - counted.length;
+  const ks = counted.map(e => num(e.kcal)), ps = counted.map(e => num(e.protein));
+  const unknownNumbers = ks.some(v => v == null);
+  const kcal = ks.some(v => v != null) ? ks.reduce((a, v) => a + (v || 0), 0) : null;
+  const protein = ps.some(v => v != null) ? ps.reduce((a, v) => a + (v || 0), 0) : null;
+  const meals = new Set(counted.map(e => e.meal || 'Other')).size;
+  let status;
+  if (!counted.length) status = removed ? STATUS.DELETED : STATUS.NONE;
+  else if (m) status = STATUS.PARTIAL;
+  else if (unknownNumbers || !looksWhole(kcal, meals, target)) status = STATUS.UNCERTAIN;
+  else status = STATUS.COMPLETE;
+  return { status, kcal, protein, meals, entries: counted, removed, unknownNumbers, marked: !!m };
+}
+
+/**
+ * A day on the coach's side, from its food_days server row (js/foodsync.js foodDayRows). row null/undefined → the day
+ * never reached the server (unavailable). An older server without the food_days.incomplete column returns rows with no
+ * `incomplete` key: the mark is then unknown (flagKnown false) and only the amount rule can be applied; such a day is
+ * complete only when it clearly looks whole, otherwise uncertain.
+ */
+export function classifyRow(row, { target = null } = {}) {
+  if (!row || typeof row !== 'object') return { status: STATUS.UNAVAILABLE, kcal: null, protein: null, meals: 0, flagKnown: false, marked: false };
+  const items = Array.isArray(row.items) ? row.items : [];
+  const kcal = num(row.kcal), protein = num(row.protein), flagKnown = 'incomplete' in row && row.incomplete != null;
+  const meals = new Set(items.map(i => i?.meal || 'Other')).size;
+  const any = (kcal ?? 0) > 0 || items.length > 0;
+  let status;
+  if (!any) status = STATUS.NONE;
+  else if (row.incomplete === true) status = STATUS.PARTIAL;
+  else if (kcal == null || !looksWhole(kcal, meals, target)) status = STATUS.UNCERTAIN;
+  else status = STATUS.COMPLETE;
+  return { status, kcal: any ? kcal : null, protein: any ? protein : null, meals, flagKnown, marked: row.incomplete === true };
+}
+
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const avgOf = (xs, f) => { const v = xs.map(f).filter(x => x != null); return v.length ? v.reduce((a, x) => a + x, 0) / v.length : null; };
+
+/**
+ * The coverage of a set of classified days: counts per state, the full-day averages (complete days only; null when
+ * there are none) and one plain line, e.g. "1 complete day · 1 partly logged day · Average from 1 complete day".
+ * days: [{ key, status, kcal, protein, flagKnown? }].
+ */
+export function summarize(days = []) {
+  const n = s => days.filter(d => d.status === s).length;
+  const counts = { complete: n('complete'), partial: n('partial'), uncertain: n('uncertain'), none: n('none'), deleted: n('deleted'), unavailable: n('unavailable') };
+  const full = days.filter(d => d.status === STATUS.COMPLETE);
+  const avg = full.length ? { kcal: avgOf(full, d => d.kcal), protein: avgOf(full, d => d.protein) } : null;
+  const flagUnknown = days.some(d => d.flagKnown === false && d.status !== STATUS.UNAVAILABLE && d.status !== STATUS.NONE);
+  return { counts, basis: full.length, avg, flagUnknown, withFood: counts.complete + counts.partial + counts.uncertain, line: coverageLine(counts, flagUnknown) };
+}
+
+/** The coverage line on its own (see summarize). */
+export function coverageLine(c, flagUnknown = false) {
+  const parts = [];
+  if (c.complete) parts.push(plural(c.complete, 'complete day'));
+  if (c.partial) parts.push(plural(c.partial, 'partly logged day'));
+  if (c.uncertain) parts.push(plural(c.uncertain, 'day that may not be fully logged', 'days that may not be fully logged'));
+  if (c.unavailable) parts.push(`${plural(c.unavailable, 'day')} not synced`);
+  if (!parts.length) parts.push('No food logged');
+  parts.push(c.complete ? `Average from ${plural(c.complete, 'complete day')}` : 'No average: no complete day yet');
+  if (flagUnknown) parts.push('Partly logged marks are not stored on this server');
+  return parts.join(' · ');
+}
+
+/** A value as a whole-number % of a goal, or null when either is unknown or the goal is not above zero. */
+export function pctOf(v, goal) {
+  const a = num(v), g = num(goal);
+  return a == null || g == null || g <= 0 ? null : Math.round(a / g * 100);
+}
