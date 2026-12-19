@@ -712,6 +712,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200);
   // 15 Dec 2026 (Home, daily wins and leaderboard brief §2): the card shows a summary; the scores are one tap away.
   if (await p.$('#scoreCard .hs-sum[aria-expanded=false]')) { await p.click('#scoreCard .hs-sum'); await p.waitForTimeout(200); }
+  // 19 Dec 2026 (journey brief §2 step 4): Home shows a compact strip; the eight tiles are under "All scores", one tap away.
+  if (await p.$('#hsAllBtn[aria-expanded=false]')) { await p.click('#hsAllBtn'); await p.waitForTimeout(200); }
   const sc = await p.textContent('#scoreCard');
   // 19 Dec 2026 (final brief §4): one grid of eight tiles labelled Health, Nutrition, Activity, Workout, Sleep, Recovery,
   // Brain and Fitness age (no 'Health score' heading any more).
@@ -814,8 +816,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(200);
   // Chat: the client messages QK (preview mode on this phone); Muhammad answers or hands over to QK.
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200);
-  check('the chat button (on every screen) is for Muhammad', /Muhammad/.test(await p.getAttribute('#chatFab', 'aria-label')));
-  await p.click('#chatFab');
+  // 19 Dec 2026 (journey brief §2 step 5): Talk to QK is the one entry on every screen; Muhammad is opened from it.
+  await p.click('#talkBtn'); await p.waitForTimeout(400);
+  check('Talk to QK (on every screen) reaches Muhammad, labelled as the app\'s assistant', /Muhammad/.test(await p.textContent('#talkAssistant')) && /automated assistant/.test(await p.textContent('#talkAssistant')));
+  await p.click('#talkAssistant [data-talk-chat]');
   check('chat introduces Muhammad as QK\'s assistant', /Muhammad, QK's assistant/.test(await p.textContent('#chatNote')));
   check('mic languages: Urdu, English, Arabic…', /اردو/.test(await p.textContent('#chatMicLang')) && /العربية/.test(await p.textContent('#chatMicLang')));
   await p.fill('#chatText', 'My knee hurts when I squat'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
@@ -855,7 +859,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.fill('#chatText', 'salam Muhammad'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(900);
   { const th = await p.textContent('#chatThread');
     check('PA: "salam" gets Wa alaikum salam, their sport and the Performance Lab', /Wa alaikum salam/.test(th.slice(-400)) && /Cricket/.test(th.slice(-400)) && /Performance Lab/.test(th.slice(-300)), th.slice(-300)); }
-  check('the app never labels Muhammad "AI"', !/\bAI\b/.test(await p.textContent('#chatSheet')) && !/\bAI\b/.test(await p.getAttribute('#chatFab', 'aria-label')));
+  check('the app never labels Muhammad "AI"', !/\bAI\b/.test(await p.textContent('#chatSheet')) && !/\bAI\b/.test(await p.textContent('#talkAssistant')));
   await p.fill('#chatText', 'میرے گھٹنے میں درد ہے'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
   check('Urdu in → Urdu handover', /QK سے براہِ راست رابطہ کریں/.test(await p.textContent('#chatThread')));
   // Play a reply aloud: no server here, so the phone's own voice reads it in the message's language.
@@ -882,7 +886,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('QK can switch Muhammad off for one client', !(await p.$eval('#ccOff', b => b.checked)));
   await p.fill('#ccStyle', 'Short, Roman Urdu, call them champ.'); await p.click('#ccSave'); await p.waitForTimeout(100);
   check('Muhammad\'s style saves', /Short, Roman Urdu/.test(await p.evaluate(() => localStorage.getItem('qk_demo_assistant'))));
-  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.click('#chatFab'); await p.waitForTimeout(300);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.click('#talkBtn'); await p.waitForTimeout(400); await p.click('#talkAssistant [data-talk-chat]'); await p.waitForTimeout(300); // 19 Dec 2026: via Talk to QK
   check('client sees QK\'s own reply, labelled QK', /QK\s*Rest it 3 days/.test(await p.textContent('#chatThread')), (await p.textContent('#chatThread')).slice(-120));
   await p.click('#chatClose');
   await p.goto('https://shred.local/coach.html'); await p.waitForTimeout(800);

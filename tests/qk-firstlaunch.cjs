@@ -57,20 +57,23 @@ async function page(b) {
       await tap(p, '#qkStart [data-qs-intent=strength]');
       const t1 = Date.now();
       await tap(p, '#qkStart [data-qs-min="20"]');
-      await p.waitForFunction(() => /20 minutes/.test(document.querySelector('#qkToday')?.innerText || ''), null, { timeout: 5000 }).catch(() => {});
+      // 19 Dec 2026 (journey brief, Home fixture F1): the card now reads "20-minute strength session"; the reason ("you said you
+      // have 20 minutes") stays under Why this?, and the minutes sit behind Change. Same facts, shorter card.
+      await p.waitForFunction(() => /20[- ]minute/.test(document.querySelector('#qkToday')?.innerText || ''), null, { timeout: 5000 }).catch(() => {});
       timings.choiceToPlan.push(Date.now() - t1);
       await p.waitForFunction(k => JSON.parse(localStorage.getItem(k) || '{}')?.timeCap?.mins === 20, K, { timeout: 5000 }).catch(() => {});
       timings.choiceToSaved.push(Date.now() - t1);
       if (run) { await c.close(); continue; }
       const card = await text(p, '#qkToday');
       check('strength + 20: Home shows the sign-up is not needed first (welcome closed, Home open)', !(await vis(p, '#welcome')) && await vis(p, '#qkToday'), card);
-      check('…the reason repeats what she said ("20 minutes")', /20 minutes/.test(card), card);
+      check('…the reason repeats what she said ("20 minutes")', /20 minutes/.test(await p.evaluate(() => document.querySelector('#qkToday')?.textContent || '')), card);
       check('…no invented history (no "last time", no logged sessions)', !/last time|last session|you usually/i.test(card) && !((await S(p))?.sessions || []).some(x => !x.demo));
       await p.evaluate(() => document.querySelector('.tabs [data-tab=train]')?.click()); await p.waitForTimeout(400);
       const m20 = await mins(p);
       check('…the workout itself fits: 20 minutes or less on Training', m20 != null && m20 <= 20, m20);
       await p.evaluate(() => document.querySelector('.tabs [data-tab=today]')?.click()); await p.waitForTimeout(200);
       const n0 = await p.evaluate(() => document.querySelectorAll('#qkToday').length);
+      await tap(p, '#qkToday [data-qk-change]'); await p.waitForTimeout(100); // 19 Dec 2026: the minutes are behind Change
       await tap(p, '#qkToday [data-qk-min="10"]'); await p.waitForTimeout(150);
       const c10 = await text(p, '#qkToday'), s10 = await S(p);
       await p.evaluate(() => document.querySelector('.tabs [data-tab=train]')?.click()); await p.waitForTimeout(400);
@@ -79,11 +82,11 @@ async function page(b) {
       await p.evaluate(() => document.querySelector('.tabs [data-tab=today]')?.click()); await p.waitForTimeout(200);
       await tap(p, '#qkToday [data-qk-undo]'); await p.waitForTimeout(150);
       const su = await S(p);
-      check('Undo: back to 20 minutes, one card, no sets added', su?.timeCap?.mins === 20 && /20 minutes/.test(await text(p, '#qkToday')) && n0 === 1 && (await p.evaluate(() => document.querySelectorAll('#qkToday').length)) === 1 && !(su.sessions || []).some(x => !x.demo));
+      check('Undo: back to 20 minutes, one card, no sets added', su?.timeCap?.mins === 20 && /20[- ]minute/.test(await text(p, '#qkToday')) && n0 === 1 && (await p.evaluate(() => document.querySelectorAll('#qkToday').length)) === 1 && !(su.sessions || []).some(x => !x.demo));
       // ---- 5a: remember on: reopen offline keeps the choice and the first saved example ----
       await p.reload(); await p.waitForTimeout(1200); await explore(p);
       const sr = await S(p);
-      check('remember on: reopened offline, the choice is kept and the first example is saved', /20 minutes/.test(await text(p, '#qkToday')) && sr?.prefs?.remember === true && (sr?.firstChoices || []).some(x => x.intent === 'strength' && x.mins === 20 && x.kind === 'stated'), JSON.stringify([sr?.prefs, sr?.firstChoices]));
+      check('remember on: reopened offline, the choice is kept and the first example is saved', /20[- ]minute/.test(await text(p, '#qkToday')) && sr?.prefs?.remember === true && (sr?.firstChoices || []).some(x => x.intent === 'strength' && x.mins === 20 && x.kind === 'stated'), JSON.stringify([sr?.prefs, sr?.firstChoices]));
       // Memory controls: "What you told QK" lists the saved choice; Forget removes it everywhere on this phone.
       await p.evaluate(() => document.querySelector('#meBtn')?.click()); await p.waitForTimeout(500);
       const told = await p.evaluate(() => document.querySelector('#qkTold')?.textContent || 'none');
@@ -123,7 +126,7 @@ async function page(b) {
       await p.fill('#qkStartText', said); await tap(p, '#qkStartGo'); await p.waitForTimeout(300);
       await tap(p, '#qkStart [data-qs-intent=strength]'); await p.waitForTimeout(300);
       const s = await S(p), card = await text(p, '#qkToday');
-      check(`typed "${said}": ${want} minutes used at once, and strength after it keeps the time`, s?.timeCap?.mins === want && new RegExp(`${want} minutes`).test(card), JSON.stringify([s?.timeCap, card]));
+      check(`typed "${said}": ${want} minutes used at once, and strength after it keeps the time`, s?.timeCap?.mins === want && new RegExp(`${want}[- ]minute`).test(card), JSON.stringify([s?.timeCap, card]));
       await c.close();
     }
   } catch (e) { check('run completed', false, e.message); }

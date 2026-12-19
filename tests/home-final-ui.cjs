@@ -55,10 +55,14 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       await toHome(p);
       const l = await layout(p);
       check('A1 the daily name of Allah is the first thing on Home', l.first === 'faithCard', l.order.join());
-      const want = ['faithCard', 'scoreCard', 'homeStanding'];
-      check('A2 then the score grid, then My standing', l.order.slice(0, 3).join() === want.join(), l.order.join());
+      // 19 Dec 2026 (QK client-journey brief §2 step 4): deliberate order change. Was: daily name, score grid, My standing,
+      // then the primary card at index 3. Now: daily name, the date (the unnamed .hero), ONE primary card, then the compact
+      // measures strip (#scoreCard); My standing stays hidden until asked for (see B0). The tile, panel and focus checks
+      // below are unchanged; they open "All scores" first.
       const pri = l.order.indexOf('todayCard') >= 0 ? l.order.indexOf('todayCard') : l.order.indexOf('qkToday');
-      check('A3 then today\'s priorities (one primary card)', pri === 3 && ['todayCard', 'qkToday'].filter(id => l.order.includes(id)).length === 1, l.order.join());
+      check('A2 then the date and ONE primary card, with the measures strip after it and no standing until asked', pri === 1 && l.order.indexOf('scoreCard') > pri && !l.order.includes('homeStanding') && await p.evaluate(() => { const d = document.querySelector('#dateLine'), c = document.querySelector('#faithCard'); return !!d?.textContent && d.getBoundingClientRect().top > c.getBoundingClientRect().top; }), l.order.join());
+      check('A3 one primary card', ['todayCard', 'qkToday'].filter(id => l.order.includes(id)).length === 1, l.order.join());
+      await p.click('#hsAllBtn'); await wait(p, 250); // All scores: the eight tiles, one tap away
       check('A4 the Arabic name is marked Arabic and right-to-left', await p.evaluate(() => { const a = document.querySelector('#faithCard .ar'); return a?.getAttribute('dir') === 'rtl' && a?.getAttribute('lang') === 'ar'; }));
       const tiles = await p.$$eval('#scoreCard [data-score]', els => els.map(e => ({ k: e.dataset.score, label: e.getAttribute('aria-label'), text: e.textContent.replace(/\s+/g, ' ').trim(), h: Math.round(e.getBoundingClientRect().height) })));
       check('A5 eight score tiles in the brief\'s order', tiles.map(t => t.k).join() === 'health,nutrition,activity,workout,sleep,recovery,brain,fitness', tiles.map(t => t.k).join());
@@ -71,7 +75,7 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       check('A10 the tile says it is expanded and keeps the focus after the update', d.exp === 'true' && d.focus === 'sleep', JSON.stringify(d));
       await p.click('#scoreCard [data-score=fitness]'); await wait(p, 250);
       const fa = await p.evaluate(() => document.querySelector('#hsTileDetail')?.innerText || '');
-      check('A11 Fitness Age is an estimate in years; one panel at a time', /estimate in years/.test(fa) && (await p.$$eval('#scoreCard [aria-expanded=true]', e => e.length)) === 1, fa);
+      check('A11 Fitness Age is an estimate in years; one panel at a time', /estimate in years/.test(fa) && (await p.$$eval('#scoreCard [data-score][aria-expanded=true]', e => e.length)) === 1, fa); // 19 Dec 2026: tiles only; the open All scores link is expanded too
       await shot(p, 'after-390-tile-open.png');
       await p.click('#scoreCard [data-score=fitness]'); await wait(p, 200);
       check('A12 no permanent help card on Home', !(await p.$('#today #qkHelp')) && !/Get help now/.test(await p.textContent('#today')));
@@ -80,8 +84,10 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       await p.click('#brain [data-go=help]'); await wait(p, 600);
       const ur = await p.evaluate(() => { const e = document.querySelector('#helpUr'); return { on: document.querySelector('.screen.on')?.id, t: e?.textContent || '', dir: e?.getAttribute('dir'), lang: e?.getAttribute('lang') }; });
       check('A13 Mind › Help now keeps the Urdu crisis line (right-to-left)', ur.on === 'help' && ur.t.length > 10 && ur.dir === 'rtl' && ur.lang === 'ur', JSON.stringify(ur));
-      /* ---- B. My standing ---- */
+      /* ---- B. My standing (on request since 19 Dec 2026: the link under the strip opens it) ---- */
       await toHome(p);
+      check('B0 My standing is hidden until asked for; the link says what it is', await p.evaluate(() => document.querySelector('#homeStanding').hidden && /^My standing/.test(document.querySelector('#hsStandBtn')?.textContent || '')));
+      await p.click('#hsStandBtn'); await wait(p, 250);
       const st = await p.evaluate(() => ({ state: document.querySelector('#homeStanding')?.dataset.state, text: document.querySelector('#homeStanding')?.innerText.replace(/\s+/g, ' ') || '' }));
       check('B1 not linked to a coach: My standing says not ranked and how to join; points labelled as points', st.state === 'unlinked' && /Not ranked/.test(st.text) && /points/.test(st.text) && /not health scores/.test(st.text), JSON.stringify(st));
       check('B2 the periods are labelled', /Week · /.test(st.text) && /Month · /.test(st.text), st.text);
@@ -99,6 +105,7 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
         S.board = { week: { period: `W${mon}`, rank: 4, players: 30, score: 41, uid: null, coach: 'team', gap: '12 points behind #3.', at: now - 3600e3 } };
       };
       await reopen(p, seed);
+      if (await p.$('#hsStandBtn[aria-expanded=false]')) { await p.click('#hsStandBtn'); await wait(p, 250); }
       const st2 = await p.evaluate(() => ({ state: document.querySelector('#homeStanding')?.dataset.state, text: document.querySelector('#homeStanding')?.innerText.replace(/\s+/g, ' ') || '' }));
       // No coach link on this phone (the test app has no server): a saved rank is never shown, and none is invented.
       // The joined, offline, stale and other-account states are checked as data in tests/home-order.test.mjs §4.
@@ -171,7 +178,8 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       await signUp(p, { route: 'physical', gender: 'man', age: 30, name: 'Lee' }); await wait(p, 800);
       await toHome(p);
       const l = await layout(p);
-      check(`F ${v.tag}: daily name first, then scores, standing`, l.order.slice(0, 3).join() === 'faithCard,scoreCard,homeStanding', l.order.slice(0, 4).join());
+      // 19 Dec 2026 (journey brief): was 'faithCard,scoreCard,homeStanding'. Now the daily name, one action, then the strip.
+      check(`F ${v.tag}: daily name first, then one action, then the measures strip`, l.order[0] === 'faithCard' && ['todayCard', 'qkToday'].includes(l.order[1]) && l.order.indexOf('scoreCard') > 1 && !l.order.includes('homeStanding'), l.order.slice(0, 5).join());
       check(`F ${v.tag}: no sideways scroll`, l.overflow <= 1, String(l.overflow));
       check(`F ${v.tag}: Home and tab targets at least 44 px`, l.small.length === 0, l.small.slice(0, 4).join(' | '));
       if (!v.scale && v.h >= 800) check(`F ${v.tag}: the primary action is on the first screen`, await p.evaluate(h => { const b = [...document.querySelectorAll('#todayCard button.cta, #qkToday button.cta')].find(x => !x.hidden && x.getBoundingClientRect().height > 0); return !!b && b.getBoundingClientRect().bottom <= h - 56; }, v.h));

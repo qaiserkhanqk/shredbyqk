@@ -146,8 +146,9 @@ function fakeSupabase(route) {
   const ai = async p => { prompt = p; return '{"reply":"Sara, 2 ande nashte mein aur daal ki ek katori lunch pe: protein pura.","handover":false}'; };
   await c.click('.tabs [data-tab=today]'); await c.waitForTimeout(200);
   // The Today card went on 2026-11-30 (js/chatui.js renderCard): the floating chat button opens the chat from every screen.
-  check('client: the chat button is on Today once connected', await c.isVisible('#chatFab'));
-  await c.click('#chatFab'); /* Everyday questions (food, protein, today's workout) are answered on the phone now (js/chatui.js send); this one only QK can answer, so it goes to the server. */ await c.fill('#chatText', 'QK bhai, aap ka gym Dubai mein kis jagah hai?'); await c.click('#chatForm .cta'); await c.waitForTimeout(500);
+  // 19 Dec 2026 (journey brief §2 step 5): Muhammad is reached from Talk to QK; the floating button is retired.
+  check('client: Talk to QK is on Today once connected', await c.isVisible('#talkBtn'));
+  await c.click('#talkBtn'); await c.waitForTimeout(400); await c.click('#talkAssistant [data-talk-chat]'); /* Everyday questions (food, protein, today's workout) are answered on the phone now (js/chatui.js send); this one only QK can answer, so it goes to the server. */ await c.fill('#chatText', 'QK bhai, aap ka gym Dubai mein kis jagah hai?'); await c.click('#chatForm .cta'); await c.waitForTimeout(500);
   check('server: the message is stored for QK', DB.chats.length === 1 && DB.chats[0].sender === 'client' && DB.chats[0].coach_id === COACH);
   if (DB.profiles['client-0'] && DB.profiles['client-0'].age == null) DB.profiles['client-0'].age = 28; // the AI is adults only and needs a known age (13 Dec 2026 review, mind.md M03)
   check('Muhammad answers', (await answer('client-0', { db, ai })).kind === 'reply');
@@ -169,7 +170,7 @@ function fakeSupabase(route) {
   check('Muhammad stays quiet while QK is chatting', (await answer('client-0', { db: { ...db, history: async () => [...DB.chats, { id: 99, sender: 'client', body: 'ok thanks', created_at: new Date().toISOString() }] }, ai })).why === 'QK is chatting');
   await k.click('#ccOff'); await k.waitForTimeout(300);
   check('coach: Muhammad switched off for Sara', DB.off.length === 1 && DB.off[0].client_id === 'client-0');
-  await c.click('#chatFab'); await c.waitForTimeout(600);
+  await c.click('#talkBtn'); await c.waitForTimeout(400); await c.click('#talkAssistant [data-talk-chat]'); await c.waitForTimeout(600); // via Talk to QK
   check('client: sees QK\'s own reply', /QK\s*Sara, aaj rest karo/.test(await c.textContent('#chatThread')));
   check('client: replies marked read', DB.chats.filter(r => r.sender !== 'client').every(r => r.read_at));
   check('no JavaScript errors', !errs.length, errs.join(' | '));

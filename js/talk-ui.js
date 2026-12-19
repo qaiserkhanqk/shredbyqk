@@ -38,6 +38,12 @@ const keepHTML = () => `<details class="small" id="talkKeep"><summary>Keep your 
   <p class="muted" style="margin:4px 0">Only if you want. Nothing is kept unless you choose.</p>
   <div class="chip-wrap">${R.SCOPES.map(s => `<button type="button" class="chip" data-tkeep="${s}">${esc(R.SCOPE_LABEL[s])}</button>`).join('')}</div></details>`;
 
+// A coach's messages, kept apart from Muhammad (an assistant) and from the requests above (19 Dec 2026, journey brief).
+function coachHTML() {
+  const c = X.coach?.() || { n: 0 }; if (!c.n) return '';
+  return `<div class="card stack" id="talkCoachMsg"><span class="eyebrow">From your coach</span><b>${c.n} new message${c.n === 1 ? '' : 's'} from ${esc(c.from)}</b>
+    <button type="button" class="ghost" data-talk-coach>Read</button></div>`;
+}
 export function renderTalk() {
   const root = $('#talkRoot'); if (!root || !X) return;
   const S = X.S, now = Date.now();
@@ -47,6 +53,7 @@ export function renderTalk() {
     <div class="card stack" id="talkSafety"><p class="small" style="margin:0"><b>In danger, or might hurt yourself?</b> Don't wait for a reply.</p>
       <button type="button" class="ghost sm" data-go="help">Help now</button></div>
     ${promisesHTML(S, now)}
+    ${coachHTML()}
     <div class="card stack" id="talkModes">
       <div class="chip-wrap" role="group" aria-label="How can QK help?">${T.MODES.map(m => `<button type="button" class="chip${m.id === mode ? ' on' : ''}" data-tmode="${m.id}" aria-pressed="${m.id === mode}">${esc(m.label)}</button>`).join('')}</div>
       <p class="muted small" style="margin:0" id="talkNote">${esc(T.MODES.find(m => m.id === mode).note)}</p>
@@ -55,6 +62,9 @@ export function renderTalk() {
       <button type="button" class="cta" id="talkSend">${mode === 'plan' ? 'Open today\'s session' : mode === 'person' ? (st && st !== 'withdrawn' ? 'Send' : 'Ask a person to get back to me') : 'Send'}</button>
     </div>
     ${replyHTML(last)}
+    <div class="card stack" id="talkAssistant"><span class="eyebrow">The app's assistant</span><b>Muhammad</b>
+      <p class="muted small" style="margin:0">Muhammad is the app's automated assistant, not a person. He replies straight away about food, training and where things are in the app. Type, or talk out loud.</p>
+      <div class="btn-row" style="flex-wrap:wrap"><button type="button" class="ghost" data-talk-chat>Chat with Muhammad</button><button type="button" class="ghost" data-talk-voice>Talk out loud</button></div></div>
     <p class="muted small" style="margin:0 4px" id="talkMemLine">${shared ? `Your coach sees ${shared} thing${shared > 1 ? 's' : ''} you chose to share.` : 'Your coach sees nothing you write here unless you choose to share it.'} <button type="button" class="linkbtn small" data-go="progress" data-scrollto="#rememberCard" id="talkManage">What QK remembers</button></p>`;
 }
 
@@ -170,6 +180,9 @@ export function renderMembership() {
 export function initTalk(x) {
   X = x;
   document.addEventListener('click', e => {
+    // One support entry (19 Dec 2026): Muhammad and the coach's messages are opened from Talk to QK.
+    const a = e.target.closest?.('[data-talk-chat],[data-talk-voice],[data-talk-coach]');
+    if (a) { if (a.hasAttribute('data-talk-coach')) return X.openCoach?.(); return X.assistant?.({ talk: a.hasAttribute('data-talk-voice') }); }
     const t = e.target.closest?.('[data-tmode],#talkSend,[data-toffer],[data-tkeep],[data-presolve],[data-memedit],[data-memsave],[data-memcancel],[data-memscope],[data-memexpire],[data-memforget],[data-memwrong],[data-memgoal],[data-goalnext],[data-goalok],[data-goalback],#goalSummarySave,[data-memadd],#memExport,[data-checkin],#memberAsk,#toMembership,[data-memroute]');
     if (!t) return;
     const S = X.S, now = Date.now(), rid = t.closest('[data-rec]')?.dataset.rec;
@@ -206,9 +219,9 @@ export function initTalk(x) {
       const r = t.dataset.memroute;
       if (r === 'help') { X.go?.('help'); return; } // 19 Dec 2026: the Help now screen, not Home's old help card (gone)
       if (r === 'export') { const b = $('#backupBtn'); if (b) { b.scrollIntoView({ behavior: 'smooth', block: 'center' }); b.focus(); } return; }
-      $('#chatFab')?.click(); setTimeout(() => { const a = $('#chatText'); if (a && !a.value) { a.value = 'I would like to pause or cancel my membership. What is the status?'; a.focus(); } }, 400); return; // the client sends it, not the app
+      X.assistant?.(); setTimeout(() => { const a = $('#chatText'); if (a && !a.value) { a.value = 'I would like to pause or cancel my membership. What is the status?'; a.focus(); } }, 400); return; // the client sends it, not the app
     }
-    if (t.id === 'memberAsk') { $('#chatFab')?.click(); setTimeout(() => { const a = $('#chatText'); if (a && !a.value) { a.value = 'I have a question about my membership.'; a.focus(); } }, 400); }
+    if (t.id === 'memberAsk') { X.assistant?.(); setTimeout(() => { const a = $('#chatText'); if (a && !a.value) { a.value = 'I have a question about my membership.'; a.focus(); } }, 400); }
   });
   document.addEventListener('change', e => {
     if (e.target.id !== 'memOn') return;

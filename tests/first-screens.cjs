@@ -76,7 +76,9 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
         check(`${w}×${h} Training: the workout shows its duration`, /\d+\s*min/i.test(await p.innerText('#nextCard')), await p.innerText('#nextCard'));
         check(`${w}×${h} Training: one Start control in the card`, /Start workout/.test(await p.innerText('#nextBtn')));
         const fc = await fabClear(p, '#nextBtn'); check(`${w}×${h} Training: the chat button does not cover Start`, fc === true, fc);
-        if (h >= 800) check(`${w}×${h} Training: the chat button stays when nothing is under it`, await p.evaluate(() => { const f = document.querySelector('#chatFab'); return !!f && !f.classList.contains('tuck') && getComputedStyle(f).display !== 'none'; }));
+        // 19 Dec 2026 (journey brief §2 step 5): the floating chat button is retired; Talk to QK in the top bar is the one
+        // support entry on every screen (tests/talk-entry-ui.cjs). Was: the chat button stays when nothing is under it.
+        if (h >= 800) check(`${w}×${h} Training: Talk to QK is in reach and no floating button is left`, await p.evaluate(() => { const f = document.querySelector('#chatFab'), t = document.querySelector('#talkBtn'); return !!t && t.getClientRects().length > 0 && (!f || getComputedStyle(f).display === 'none'); }));
         await c.close(); }
       // Training on a rest day.
       { const { c, p } = await member(w, h, { restEveryDay: true }); await go(p, 'train', `train-rest-${w}`);

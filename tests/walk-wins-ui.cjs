@@ -43,7 +43,9 @@ const T0 = Date.parse('2026-12-17T21:00:00+04:00'), at = iso => Date.parse(iso);
       S.acts = { log: [{ id: 'tue', kind: 'walk', start: ${at('2026-12-15T20:10:00+04:00')}, mins: 25, tz: 'Asia/Dubai', at: ${at('2026-12-15T20:40:00+04:00')} }] };
       localStorage.setItem('shred_qk_v1', JSON.stringify(S)); })()`);
     await home();
-    check('score ring still on Home', await p.isVisible('#scoreCard .hs-ring'));
+    // 19 Dec 2026 (journey brief): Home shows a compact strip (rings only for measures with data, else an invitation)
+    // with All scores one tap away, where every ring still is.
+    check('score ring still on Home', await p.isVisible('#scoreCard') && (await p.isVisible('#scoreCard .hs-ring') || (await p.isVisible('#scoreCard .hs-invite') && await p.isVisible('#hsAllBtn'))));
     check('one walk so far: plain words from the record', /You walked after dinner once this week\. Two more to reach your goal\./.test(await card()), await card());
 
     // 1. Log the second walk (8 minutes at 20:40) from "See my wins".

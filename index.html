@@ -29,7 +29,9 @@
   <header class="topbar">
     <div class="wordmark lab-mark" aria-label="Health – Human Performance Lab"><i>HEALTH</i><span class="wm-dash">–</span><b>HUMAN PERFORMANCE LAB</b></div>
     <!-- "Talk to QK" from every screen (js/talk-ui.js, 17 Dec 2026 brief): Just listen, Help me decide, Change my plan, Talk to a person. -->
-    <button class="talk-btn" id="talkBtn" type="button" data-go="talk">Talk to QK</button>
+    <!-- 19 Dec 2026 (client-journey brief §2 step 5): the ONE persistent support entry. Muhammad (the app's assistant), a
+         coach's messages and a person are all reached from here; the floating chat button (#chatFab) is retired. -->
+    <button class="talk-btn" id="talkBtn" type="button" data-go="talk">Talk to QK<span class="talk-dot" id="talkBtnDot" hidden aria-hidden="true"></span></button>
     <button class="iconbtn me-btn" id="meBtn" type="button" aria-label="Me: your progress, profile and settings"><span id="meInitial">Me</span><small class="me-label" aria-hidden="true">Me</small></button>
     <button class="iconbtn" id="muteBtn" type="button" aria-label="Mute coach voice" aria-pressed="false">
       <svg id="spk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
@@ -38,39 +40,40 @@
 
   <!-- TODAY -->
   <section class="screen on" id="today">
-    <!-- Home's order (QK final brief §4, 19 Dec 2026): 1 the daily name of Allah, 2 one compact score grid, 3 My standing,
-         4 today's priorities (one primary action, at most two short ones). Everything else comes after. The permanent
-         help card is gone from ordinary Home: help lives in Mind, Talk and the urgent routes (#help). -->
+    <!-- Home's order (QK client-journey brief §2 step 4, 19 Dec 2026; was the final brief §4 order the same day): 1 the
+         daily name of Allah when it is on, 2 the date, 3 ONE current action with its time or amount and Change, 4 a
+         compact strip of at most three measures with data (a new client gets an invitation, not empty rings), with
+         "All scores" (the eight tiles and their explanations) and My standing one tap away. Everything else comes after.
+         Help lives in Mind, Talk to QK and the urgent routes (#help). -->
     <!-- 1. Daily name of Allah (js/dailyname.js, renderFaithCard in js/app.js): first card on Home, never folded (QK, 2026-12-11). -->
     <div class="card faith-card" id="faithCard" hidden></div>
-    <!-- 2. Score grid (js/scoreview.js renderScores, js/homecard.js scoreTiles): eight tappable tiles, a dash for missing. -->
-    <section class="card stack home-score" id="scoreCard" aria-labelledby="hsTitle"></section>
-    <!-- 3. My standing: competition points and rank, this week and this month, never mixed with health scores. -->
-    <section class="card stack home-standing" id="homeStanding" hidden></section>
-    <!-- 4. Today's priorities. -->
+    <!-- 2. The date (and greeting, prayer time): straight under the daily name, compact. -->
+    <div class="hero hero-compact">
+      <span class="orb-slot" data-size="44" id="heroOrb"></span>
+      <div><span class="eyebrow" id="dateLine"></span><h1 class="display h1" id="hello">Welcome.</h1><span class="prayer-line small" id="prayerLine" hidden></span></div>
+    </div>
+    <!-- 3. One current action. Right after an action, a receipt takes its place for a while (js/receipt.js). -->
+    <div class="card stack home-receipt" id="homeReceipt" role="status" hidden></div>
     <!-- Quick-start card (js/quickstart-ui.js): today's choice, Why this?, Change, Undo. -->
     <div class="card stack" id="qkToday" hidden></div>
-     <!-- Today card (QK, 2026-12-12): one sentence and one button that say what to do now (js/todaycard.js). On a
-          training or rest day the button is Home's Start button (#hwStart), moved up here from the training line. -->
+     <!-- Today card (QK, 2026-12-12): one sentence and one button that say what to do now (js/todaycard.js decides,
+          js/homeview.js words it). On a training or rest day the button is Home's Start button (#hwStart). -->
      <div class="card stack today-card" id="todayCard" hidden><span class="tc-done small" id="tcDone" role="status" hidden></span><span class="eyebrow" id="tcEyebrow"></span><b id="tcLine"></b><span class="small muted tc-why" id="tcWhy"></span>
        <button type="button" class="cta hw-start" id="hwStart" hidden>Start today's workout</button>
        <button type="button" class="cta hw-start" id="tcBtn" hidden></button></div>
        <button type="button" class="linkbtn" id="tcChange" hidden>Change today's session</button>
-       <!-- This week (QK's laboratory brief §19, 18 Dec 2026; proto flag homeCalendar, now on). Placed under today's workout,
-            not under the date: the daily name of Allah stays the first card (QK, 11 Dec) and "Start today's workout"
-            stays on the first screen of a 375×667 phone. -->
+       <!-- This week (QK's laboratory brief §19, 18 Dec 2026; proto flag homeCalendar, now on), under today's action. -->
        <div class="tcal home-cal" id="homeCal" hidden></div>
        <!-- Decide later (17 Dec 2026): the plan waiting on this phone, one tap from Home (js/app.js renderObFinish). -->
        <button type="button" class="linkbtn" id="obFinishSetup" hidden>Finish setting up your plan</button>
+    <!-- 4. The compact measures strip, "All scores" and the My standing link (js/scoreview.js renderScores). -->
+    <section class="card stack home-score" id="scoreCard" aria-label="Your measures"></section>
+    <!-- My standing, on request: competition points and rank, this week and this month, never mixed with health scores. -->
+    <section class="card stack home-standing" id="homeStanding" hidden></section>
     <!-- First-day tour: under the one next action, never above it (UX & retention brief P0 §2, 16 Dec 2026). -->
     <div id="guideSlot"></div>
     <!-- Today's wins, what happens next, and how points work (js/scoreview.js renderScoreCard), under the priorities. -->
     <section class="card stack home-wins" id="homeWins" aria-label="Today's wins"></section>
-    <!-- Greeting, date and prayer time: under the four main parts since 19 Dec 2026 (QK final brief §4: nothing above the daily name). -->
-    <div class="hero">
-      <span class="orb-slot" data-size="44" id="heroOrb"></span>
-      <div><span class="eyebrow" id="dateLine"></span><h1 class="display h1" id="hello">Welcome.</h1><span class="prayer-line small" id="prayerLine" hidden></span></div>
-    </div>
     <!-- Cycle on the front of Home (moved under the Today card, 15 Dec 2026: optional cards come after the score card and the one next action) for women who switched tracking on (QK, 13 Dec 2026: five tabs for everyone, Cycle
          here instead of a sixth tab). The line comes from the encrypted record via js/cycle/ui.js homeSummary(); nothing
          about her cycle is stored in the main app data. "Hide details" keeps only "Your cycle" on screen. -->
@@ -1575,12 +1578,14 @@
         <button type="button" data-qs-intent="strength" aria-pressed="false"><b>Strength</b></button>
         <button type="button" data-qs-intent="quiet" aria-pressed="false"><b>A quiet break</b></button>
         <button type="button" data-qs-intent="move" aria-pressed="false"><b>Easy movement</b></button>
+        <!-- 19 Dec 2026 (client-journey brief §2 step 3): Log a meal is the fourth equal choice. It opens Nutrition with
+             Snap, Search and Repeat; the camera never opens by itself and nothing about the body is asked (js/entry-ui.js). -->
+        <button type="button" id="qkStartMeal"><b>Log a meal</b></button>
       </div>
       <div class="chips-scroll" id="qkStartMins" role="group" aria-label="How long have you got?" hidden><button type="button" class="chip" data-qs-min="5" aria-pressed="false">5 min</button><button type="button" class="chip" data-qs-min="10" aria-pressed="false">10 min</button><button type="button" class="chip" data-qs-min="20" aria-pressed="false">20 min</button><button type="button" class="chip" data-qs-min="30" aria-pressed="false">30 min</button></div>
       <div class="row" style="gap:8px"><input id="qkStartText" type="text" aria-label="Or say it in your own words" placeholder="Or type it: I have 20 minutes before work" style="flex:1"><button type="button" class="chip" id="qkStartGo">Go</button></div>
       <p class="small muted" id="qkStartHint" role="status" aria-live="polite"></p>
       <label class="check small" title="Off: your choices last for this session only"><input type="checkbox" id="qkRemember" aria-describedby="qkRememberWhy"> Remember on this phone</label><span id="qkRememberWhy" hidden>Off: your choices last for this session only.</span>
-      <button type="button" class="ghost" id="qkStartMeal">Log one meal instead</button>
       <button type="button" class="linkbtn" id="qkStartSkip">Skip</button>
     </div>
   </div>

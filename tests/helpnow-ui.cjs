@@ -35,7 +35,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await p.click('[data-helpask]'); await p.waitForTimeout(300);
     check('"Let QK know" is honest: not yet seen by a person', /Not yet seen by a person/.test(await p.evaluate(() => document.getElementById('helpRoot').textContent)));
     // From chat.
-    await p.click('#chatFab'); await p.waitForTimeout(900);
+    /* 19 Dec 2026: Muhammad opens from Talk to QK (the floating button is retired) */ await p.click('#talkBtn'); await p.waitForTimeout(400); await p.click('#talkAssistant [data-talk-chat]'); await p.waitForTimeout(900);
     await p.click('#chatSheet [data-chatgo="help"]'); await p.waitForTimeout(500);
     check('"Help now" is one tap from chat', await p.evaluate(() => document.getElementById('help').classList.contains('on') && document.getElementById('chatSheet').hidden));
     // A tool, then "Did this help?"

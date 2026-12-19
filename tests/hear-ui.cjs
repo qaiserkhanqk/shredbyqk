@@ -23,7 +23,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     // complete brief 13 Dec 2026 §2: nine-stage sign-up (Welcome first, route after body, name on About you) via the shared helper.
     await signUp(p, { goal: 'muscle', name: 'Sara' }); await p.waitForTimeout(300);
     const say = async t => { await p.fill('#chatText', t); await p.press('#chatText', 'Enter'); await p.waitForTimeout(500); return p.evaluate(() => [...document.querySelectorAll('#chatThread .chat-msg')].at(-1)?.innerText || ''); };
-    await p.evaluate(() => { scrollTo(0, 0); }); await p.click('#chatFab'); await p.waitForTimeout(300);
+    await p.evaluate(() => { scrollTo(0, 0); }); /* 19 Dec 2026: Muhammad opens from Talk to QK */ await p.click('#talkBtn'); await p.waitForTimeout(400); await p.click('#talkAssistant [data-talk-chat]'); await p.waitForTimeout(300);
 
     let last = await say('Stop asking me about my weight.');
     let st = await read();

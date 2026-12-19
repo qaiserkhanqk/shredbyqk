@@ -188,7 +188,7 @@ const NOW = new Date('2026-12-16T14:00:00+04:00'); // a Wednesday afternoon: no 
       await p.click('#obExplore'); await p.fill('#qkStartText', 'an easy walk, 20 minutes'); await p.click('#qkStartGo'); await p.waitForTimeout(400);
       let s = await S(p);
       check('quick start (move): recorded once as a quick start, not as a session', ms(s).quick_start > 0 && s.measure.quickStart?.move > 0 && !(s.sessions || []).length && !(s.easyMoves || []).length && !ms(s).first_action);
-      check('…the Home card offers to start it (not just open Training)', /20-minute walk or stretch/.test(await p.textContent('#qkToday')) && await p.isVisible('#qkToday [data-qk-act=walk]') && /Start easy movement/.test(await p.textContent('#qkToday [data-qk-act=walk]')));
+      check('…the Home card offers to start it (not just open Training)', /20-minute walk or stretch/.test(await p.textContent('#qkToday')) && await p.isVisible('#qkToday [data-qk-act=walk]') && /Start easy movement/.test(await p.getAttribute('#qkToday [data-qk-act=walk]', 'aria-label'))); // 19 Dec 2026 (journey brief F1/F4): the button reads "Start"; its accessible name says what starts
       await p.click('#qkToday [data-qk-act=walk]'); await p.waitForTimeout(200);
       const card = await p.textContent('#qkToday');
       check('…the activity has the chosen 20 minutes and the knee restriction', /Easy movement: 20 minutes/.test(card) && /20:00/.test(card) && /Go easy on your knee/.test(card), card.replace(/\s+/g, ' '));
@@ -207,7 +207,7 @@ const NOW = new Date('2026-12-16T14:00:00+04:00'); // a Wednesday afternoon: no 
     const calmSeed = { shred_qk_v1: { profile: { name: '', sex: 'male', heightCm: '', weeklyGoal: 4 }, sessions: [], scans: [], checkins: [], plan: { days: [], time: '', place: '' }, calmPrefs: { v: 2, tones: 'off', mode: 'binaural', minutes: 10, quran: false, dua: false, cue: false, breath: 'slow', hr: false } } };
     { const { c, p } = await fresh(calmSeed);
       await p.click('#obExplore'); await p.fill('#qkStartText', 'a quiet break, 5 minutes'); await p.click('#qkStartGo'); await p.waitForTimeout(400);
-      check('quick start (quiet): the card says 5 minutes', /A quiet break: 5 minutes/.test(await p.textContent('#qkToday')));
+      check('quick start (quiet): the card says 5 minutes', /5 minutes of calm/.test(await p.textContent('#qkToday'))); // 19 Dec 2026 (journey brief F4): was "A quiet break: 5 minutes of slow breathing."
       await p.click('#qkToday [data-qk-act=calm]'); await p.waitForTimeout(300);
       check('…the session is 5 minutes', /· 5 min/.test(await p.textContent('#calmSheetBody')), await p.textContent('#calmSheetBody'));
       await p.click('#cGo'); await p.waitForTimeout(300);
