@@ -49,6 +49,22 @@ The brief's "3 assertion failures in Karachi" were not reproduced on 74e95c67 fo
   `lifecycle-1219` are written to mean the same in any zone (UTC instants with both wall clocks noted, or the running
   phone's own local clock where the rule is "the member's own day").
 
+## Test runs on this branch
+
+Whole `test:unit` list (479 runs), file by file:
+
+| Zone | Files passed | Files failed | Failures |
+|------|-------------|--------------|----------|
+| Asia/Dubai | 479 | 0 | — |
+| Asia/Karachi | 477 | 2 | `study100k-ledger`, `study100k-evaluator`: Dubai-only by design (exit 2, "Run with TZ=Asia/Dubai") |
+
+Notes: six files that import `@anthropic-ai/sdk` (photoserver, security, voicefood, foodclaude, voicetier,
+gemini-photo) need a `node_modules` folder in the worktree, because ES modules ignore NODE_PATH; with one linked
+for the run they pass in both zones (the link was removed). `domaintrain-perf` missed its 100 ms budget only while two
+full runs shared the machine; alone it passes 11/11 in both zones.
+
+New files: `lifecycle-1219` 72/72 and `competition-tz-1219` 30/30 in both zones; `twin-records` 31/31 in both.
+
 ## Files changed
 
 `js/motivate.js`, `js/dash.js`, `js/coach-page.js`, `js/coach-extra.js`, `js/barrier.js`, `js/opportunity.js`,
@@ -90,8 +106,10 @@ computed, the feedback list only keeps more "no" rows, the finish/goal rule is a
 
 ## Not done / not verified
 
-- Browser runs: `coach-awards-ui.cjs` and `coach-loop.cjs` pass. `e2e.cjs` stopped at the camera calibration click
-  (line 180, a 30 s timeout) while two full unit runs were using the machine; see the hand-back for the rerun result.
+- Browser runs (Dubai, one at a time): `e2e.cjs` ALL PASS (374), `coach-awards-ui.cjs` 11, `coach-loop.cjs` 19,
+  `helpnow-ui.cjs`, `feedback-ui.cjs` 12, `care-ui.cjs` all pass. One earlier `e2e.cjs` run under a 590 s cap, with the
+  machine busy, failed the light-week check and timed out; a clean rerun passed, as did the same file on 74e95c67.
+  `cloud-e2e.cjs` (needs a real server) was not run; its "last update today" wording was updated.
 - A Pakistan *community* would still be scored on Dubai days: `weekScore` fixes `DEFAULT_TZ` while periods, awards and
   uploads accept a zone. Not a defect today (no Karachi community is configured); needs a community-zone setting
   before one launches.
