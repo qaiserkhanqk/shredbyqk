@@ -6,6 +6,7 @@ import { nextStep, RECHECK } from './lgnext.js';
 import { ago } from './biology.js';
 import { GUT_FLAGS } from './gut.js';
 import { urgency as sensesUrgency } from './senses.js';
+import { cycleRowShown } from './cycle/visibility.js';
 
 const DAY = 864e5;
 // A change older than this is history, not "what changed". [J] our judgement, for a clinician to review.
@@ -52,11 +53,14 @@ export function startHere(tiles = [], { now = Date.now(), deferred = {}, recheck
  * a reading inside FRESH_DAYS. With none, says what is missing so the person can carry on.
  */
 export function whatChanged(tiles = [], now = Date.now()) {
-  const xs = tiles.filter(t => t && t.dir && t.at && t.prevAt && now - t.at <= FRESH_DAYS * DAY).sort((a, b) => b.at - a.at).slice(0, 2);
+  // A change runs between the two compared readings (changeAt, when the tile has other, newer activity such as a scalp
+  // photo or an HRV reading), never from an unrelated newer record (19 Dec 2026, journey brief checks 20-21).
+  const end = t => t.changeAt || t.at;
+  const xs = tiles.filter(t => t && t.dir && end(t) && t.prevAt && now - end(t) <= FRESH_DAYS * DAY).sort((a, b) => end(b) - end(a)).slice(0, 2);
   if (!xs.length) return { items: [], missing: 'A change shows once the same check has two readings, a few weeks apart.' };
   const word = { up: 'Up', down: 'Down', same: 'About the same' };
   return { items: xs.map(t => ({ id: t.id, title: t.title, go: t.go, dir: t.dir, word: word[t.dir], value: t.value, unit: t.unit,
-    period: `${date(t.prevAt)} to ${date(t.at)}`, fresh: ago(t.at, now), source: t.source || 'Your checks in the app' })), missing: null };
+    period: `${date(t.prevAt)} to ${date(end(t))}`, fresh: ago(end(t), now), source: t.source || 'Your checks in the app' })), missing: null };
 }
 
 /**
@@ -64,9 +68,11 @@ export function whatChanged(tiles = [], now = Date.now()) {
  * reachable (route map in docs/launch-brief-progress.md). Cycle only when it applies; family history follows its
  * own under-18 rule (no tile, no row). Genes has no data in the app: it never appears here as an action.
  */
-export function records(tiles = [], S = {}) {
+export function records(tiles = [], S = {}, { cycleTracking = false } = {}) {
   const by = id => tiles.find(t => t && t.id === id);
-  const p = S.profile || {}, cycle = p.sex === 'female' || !!S.cycle?.periods?.length || !!S.cycle?.on;
+  // Cycle follows the one visibility rule (js/cycle/visibility.js, journey brief check 19, 19 Dec 2026): a hidden
+  // feature, a man or anyone under 18 gets no row. "Hide details on Home" is separate and keeps this row.
+  const cycle = cycleRowShown(S, { tracking: cycleTracking });
   const row = (id, label, go, t) => ({ id, bio: t?.id || id, label, go, value: t?.value != null ? `${t.value} ${t.unit || ''}`.trim() : null, sub: t?.sub || null, when: t?.at ? ago(t.at) : 'Not checked yet', look: !!t?.look });
   const out = [
     // The Body check screen holds resting pulse and HRV, so the row says so; sleep itself is logged in the morning

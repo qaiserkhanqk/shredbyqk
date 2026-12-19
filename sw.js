@@ -134,6 +134,7 @@ const SHELL = [
   'js/cycle/summary.js',
   'js/cycle/tempshift.js',
   'js/cycle/ui.js',
+  'js/cycle/visibility.js',
   'js/cycle/wearables.js',
   'js/dash.js',
   'js/demo.js',
