@@ -205,7 +205,9 @@ function route(dest, { safe = false, w = EL.words('en') } = {}) {
   if (dest === 'plan') { if (joined) return ctx.openSetup(); $('#welcome').hidden = false; return ctx.beginSignUp ? ctx.beginSignUp() : $('#obMake')?.click(); }
   if (!joined) return showQuick(dest === 'try' ? null : dest);
   // Signed up already: open the matching place without touching the plan.
-  ctx.closeWelcome(); ctx.tab(dest === 'strength' ? 'train' : 'today');
+  // 19 Dec 2026 (journey brief check 10): on a held day (an open rehab warning sign, a paused programme, a health hold)
+  // a strength link opens Home, where the hold and its reason are shown, not the workout.
+  ctx.closeWelcome(); ctx.tab(dest === 'strength' && !ctx.hold?.() ? 'train' : 'today');
 }
 
 /* ---------- Optional invitation after a real success ---------- */

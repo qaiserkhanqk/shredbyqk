@@ -61,7 +61,7 @@ import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
 import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG, recordReading, clinicianWords } from './rehab.js';
 import { flareOn } from './rheum.js';
 import { rangeTests, rangeProfile, adaptExercises, rangeLine, changeWords, rangeDiff, RANGE_RULES } from './rehab-range.js';
-import { savedAnswers, rememberAnswers, answersCheck, lastPlanFor, flagAck, flagBanner, ACK_WORDS } from './rehab-flow.js';
+import { savedAnswers, rememberAnswers, answersCheck, lastPlanFor, flagAck, flagBanner, ACK_WORDS, flagOpen, resolveFlag, carryFlag } from './rehab-flow.js';
 import { rehabReminders, reminderDue, defaultDays as remindDefaultDays, validRemind, remindWords, WEEKDAYS, REMIND_ID_BASE, REMIND_MAX } from './rehab-remind.js';
 import { decideShare, shareStatus, rehabRecord, recordCsv, exportName } from './rehab-share.js';
 import { imagingOn, scanRulesOn } from './rehab-imaging.js'; // scan reports in rehab intake: flag OFF until QK approves (docs/medgemma2-recommendation.html)
@@ -3577,7 +3577,7 @@ function assistCtx() {
   return {
     now,
     workout: its ? { name: todayName(), items: its.map(([id, rx]) => `${LIB[id]?.name || id} ${rx}`), minutes: (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems()),
-      done, rest: !planned, nextDay: nextD != null ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][nextD] : null } : null,
+      done, rest: !planned || gateNow()?.exercise === false, nextDay: nextD != null ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][nextD] : null } : null,
     food: chatFoodToday(),
     week: { done: new Set(real.filter(x => x.at >= wk.getTime()).map(x => dayKey(x.at))).size, goal: S.profile.weeklyGoal || days.length || 0 },
     daysSinceWeighIn: weights.length ? Math.floor((Date.now() - Math.max(...weights)) / 864e5) : null,
@@ -5204,7 +5204,13 @@ function rangeQueue(c, side, stub) {
     return d.midline || d.bothSides ? [{ test: t, side: null }] : side ? [{ test: t, side }] : [{ test: t, side: 'L' }, { test: t, side: 'R' }];
   });
 }
-function flagBannerHtml(ack) { const b = flagBanner(ack, fmtDate); return b ? `<div class="alert assess" id="flagBanner"><b>${esc(b.title)}</b><span class="small">${esc(b.text)}</span></div>` : ''; }
+// 19 Dec 2026 (journey brief check 10): on the running programme an open warning offers its two resolution routes
+// (js/rehab-flow.js resolveFlag); a resolved one says when and how. Saying "I understand" never resolves it.
+function flagBannerHtml(ack, { onPlan = false } = {}) {
+  const b = flagBanner(ack, fmtDate); if (!b) return '';
+  const open = onPlan && flagOpen(ack), done = ack.resolved ? `Checked on ${fmtDate(ack.resolved.at)}${ack.resolved.by ? ` by ${ack.resolved.by}` : ''}.` : '';
+  return `<div class="alert assess" id="flagBanner"><b>${esc(b.title)}</b><span class="small">${esc(b.text)}</span>${done ? `<span class="small">${esc(done)}</span>` : ''}${open ? `<span class="small">Training and step challenges stay off until this is checked.</span><button class="ghost" type="button" id="flagRecheck">Answer the safety questions again</button>` : ''}</div>`;
+}
 
 // 1. Safety screen: every question must be answered.
 function openSafety(c, opts = {}) {
@@ -5246,6 +5252,14 @@ function openSafety(c, opts = {}) {
     // A warning sign used to end the flow here (QK, 2026-12-10 #3): now the advice, then an explicit, logged choice to continue.
     // Emergency-level signs (possible clot, cauda equina, aneurysm, neck artery) stop the flow again: a tickbox is not
     // medical clearance, and the app does not build a programme on top of them (QK, 2026-12-12, ChatGPT review 02B).
+    // 19 Dec 2026 (journey brief check 10): "Answer the safety questions again" from the programme's warning banner
+    // re-checks the open warning only; it never builds a new plan. A sign still present shows the same advice.
+    if (opts.recheck && S.rehab?.active) {
+      if (level) return showStop(level, hit);
+      const r = resolveFlag(S.rehab.active, 'safety-recheck', { level });
+      persist(); closeSheet(); renderRehab(); renderToday();
+      return toast(r.ok ? 'Thanks. No warning sign today, so training and step suggestions are back on.' : r.why === 'same-day' ? 'Please answer these again on a later day. Until then, training and step challenges stay off.' : 'Nothing to update.');
+    }
     if (level === 'emergency') return showStop(level, hit);
     if (level) return showFlagWarning(level, hit, go);
     go(null);
@@ -5442,6 +5456,7 @@ function showPlan(c, info, a, findings = [], baseline = [], adj = { gentle: fals
   $('#tfStart') && ($('#tfStart').onclick = () => { S.rehab.intake = { cond: c.id, info: { ...info, tested: true }, a, queue, idx: 0, results: [], startedAt: Date.now() }; persist(); openScreenRunner(); });
   $('#startPlan').onclick = () => {
     const now = Date.now(), cautious = untested || !!info.cautious;
+    const keptAck = carryFlag(S.rehab.active, info.flagAck || null, { now }); // 19 Dec 2026 (journey brief check 10)
     S.rehab.active = { cond: c.id, startedAt: now, phase: 0, phaseStartedAt: now, injured: side, postOp: info.postOp, diagnosed: info.diagnosed,
       acts: a.acts.map(x => x.name), psfs: a.acts.length ? [{ at: now, score: psfsScore(a.acts.map(x => x.v)), ratings: a.acts.map(x => x.v) }] : [],
       usualMorning: a.usualMorning, checkins: [], tests: baseline.map(t => ({ ...t })), kneeTests: [], notes: [],
@@ -5451,7 +5466,7 @@ function showPlan(c, info, a, findings = [], baseline = [], adj = { gentle: fals
       remind: { on: true, days: remindDefaultDays(cp.sessionsPerWeek), time: '18:00' },
       // Only the camera movement check (no diagnosis) turns findings into phase goals; a named programme keeps its own checks.
       screened: !!info.screen, tested: !!info.tested, findings: findings.map(f => ({ test: f.test, text: f.text, goal: !!f.criterion && !!info.screen })), extraCriteria: info.screen ? screenCriteria(findings) : [], physioAdvised: !!adj.physioAdvised,
-      ...(cautious ? { rangeCautious: true } : {}), ...(info.flagAck ? { flagAck: info.flagAck } : {}),
+      ...(cautious ? { rangeCautious: true } : {}), ...(keptAck ? { flagAck: keptAck } : {}),
       ...(a.dateAt ? (info.postOp ? { surgeryAt: a.dateAt } : { injuryAt: a.dateAt }) : {}), ...(info.minorNote ? { minor: true } : {}) };
     note(S.rehab.active, `Start: ${LEVEL_NAME[con.irritability].toLowerCase()}, pain limit ${cp.painLimit}/10, ${cp.sessionsPerWeek} sessions a week.${info.screen ? ` Movement check: ${baseline.length} measurement${baseline.length === 1 ? '' : 's'}, ${goals.length} goal${goals.length === 1 ? '' : 's'}.` : ''} Phase 1 started.${info.minorNote ? ' ' + info.minorNote : ''}`);
     if (prof.length) note(S.rehab.active, `${rangeLine(prof)}${rng.changes.length ? ` ${rng.changes.length} exercise${rng.changes.length === 1 ? '' : 's'} adjusted for range.` : ''}`);
@@ -5492,7 +5507,7 @@ function renderRehabDashboard() {
   const status = p.diagnosed ? (p.confirmedBy ? `Marked confirmed by ${esc(p.confirmedBy)} (clinician mode)` : 'You said a physio or doctor diagnosed this') : p.screened ? 'From your movement check' : c.general ? 'Not diagnosed yet' : 'Not confirmed';
   $('#rehabActive').innerHTML = `
     ${review ? `<div class="alert urgent"><b>Get your plan reviewed by a physio</b><span class="small">Your last 2 sessions were flare-ups. Ease off to the exercises that don't flare it, and ask a physiotherapist to review the plan before you progress. If anything new or worrying appears, repeat the safety check.</span><button class="ghost" type="button" id="reviewAgain">Repeat the safety check</button></div>` : ''}
-    ${p.flagAck ? flagBannerHtml(p.flagAck) : ''}
+    ${p.flagAck ? flagBannerHtml(p.flagAck, { onPlan: true }) : ''}
     ${firstTest ? `<div class="card stack" id="testFirstCard"><span class="eyebrow" style="color:var(--z1)">First: measure your range</span><b>Your exercises follow how far it moves</b>
       <span class="muted small">Until you measure, the list below uses cautious versions. ${notMeasured.length} short test${notMeasured.length === 1 ? '' : 's'}: ${esc(notMeasured.map(x => ROM_TESTS[x.test].name.toLowerCase()).join(', '))}.</span>
       <button class="cta" type="button" data-romtest="${notMeasured[0].test}" id="tfDash">Start the tests</button><button class="ghost" type="button" id="tfSkipDash">Skip and use a cautious plan</button></div>` : ''}
@@ -5579,6 +5594,7 @@ function renderRehabDashboard() {
   $('#morningBtn') && ($('#morningBtn').onclick = () => openMorning(pending));
   $('#reassessBtn') && ($('#reassessBtn').onclick = openReassess);
   $('#reviewAgain') && ($('#reviewAgain').onclick = () => openSafety(c, { area: c.area, screen: !!c.general }));
+  $('#flagRecheck') && ($('#flagRecheck').onclick = () => openSafety(c, { area: c.area, screen: !!c.general, recheck: true }));
   $('#tfSkipDash') && ($('#tfSkipDash').onclick = () => { p.rangeCautious = true; note(p, 'Range tests skipped: cautious versions kept until you measure.'); persist(); renderRehab(); });
   if ($('#rsList')) $('#rsList').onclick = () => $('#rehabExList')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   $('#shareReport').onclick = openReport;
@@ -5941,6 +5957,7 @@ function openClinicianPanel(rec, msg = '') {
     ${c.tests.length ? `<div class="cl-block"><b class="small">Joint angle (your goniometer)</b><select id="clRomT" aria-label="Measurement">${c.tests.map(t => `<option value="${t}">${esc(ROM_TESTS[t].name)}</option>`).join('')}</select>
       <div class="btn-row"><select id="clRomS" aria-label="Side"><option value="L"${p.injured === 'L' ? ' selected' : ''}>Left</option><option value="R"${p.injured === 'R' ? ' selected' : ''}>Right</option></select><label class="field">Degrees<input id="clRomV" type="number" inputmode="decimal" step="1"></label></div><button class="ghost" type="button" id="clRomSave">Save angle</button></div>` : ''}
     ${imagingOn() ? SCAN.clinicianBlockHtml(S.rehab.imaging || [], fmtDate) : ''}
+    ${flagOpen(p.flagAck) ? `<div class="cl-block"><b class="small">Warning sign reported at the start</b><span class="muted small">Mark it only after you have checked it. Training and step challenges stay off until then.</span><button class="ghost" type="button" id="clFlag">Warning sign checked</button></div>` : ''}
     <div class="cl-block"><b class="small">Note</b><textarea id="clNote" rows="3" aria-label="Note"></textarea><button class="ghost" type="button" id="clNoteSave">Add note</button></div>
     <p class="note" id="clMsg"></p>
     <button class="cta" type="button" id="clDone">Close clinician mode</button>`);
@@ -5951,6 +5968,7 @@ function openClinicianPanel(rec, msg = '') {
   $('#clPh').onclick = () => act({ type: 'setPhase', phase: +$('#clPhase').value, reason: $('#clReason').value }, 'Phase set.');
   $('#clDoseSave').onclick = () => act({ type: 'dose', doseLevel: choiceOf('clDose'), painLimit: +$('#clLimit').value }, 'Dose saved.');
   $('#clApprSave').onclick = () => act({ type: 'requireApproval', on: choiceOf('clAppr') === '1' }, 'Saved.');
+  $('#clFlag') && ($('#clFlag').onclick = () => { const r = resolveFlag(p, 'clinician', { by: `${rec.name}${rec.role ? ` (${rec.role})` : ''}` }); persist(); renderRehab(); renderToday(); openClinicianPanel(rec, r.ok ? 'Warning sign marked checked.' : 'Nothing to update.'); });
   $('#clNoteSave').onclick = () => act({ type: 'note', text: $('#clNote').value }, 'Note added.');
   SCAN.bindClinicianBlock($('#rsheetBody'), { S, persist, who, note: t => note(p, t), done: m => { renderRehab(); openClinicianPanel(rec, m); }, fail: m => { $('#clMsg').textContent = m; } });
   $('#clValCsv') && ($('#clValCsv').onclick = () => saveFile(`shred-accuracy-pairs-${new Date().toISOString().slice(0, 10)}.csv`, agreementCsv(p.validation), 'text/csv'));
@@ -6366,7 +6384,7 @@ function stepNow(level) {
     // 18 Dec 2026 (V300 audit, Phase 1): a paused rehab programme, an ill day or a plan pause is a hold too, with no
     // alternative activity suggested (holdStrict). It used to fall through to "Today's workout".
     ...(g => g && !g.exercise && g.reason !== 'recover' && g.reason !== 'rest'
-      ? { hold: g.reason === 'hold' ? 'Your check-in or health data says rest today.' : g.text, holdStrict: ['safety-stop', 'medical', 'ill', 'pause'].includes(g.reason) }
+      ? { hold: g.reason === 'hold' ? 'Your check-in or health data says rest today.' : g.text, holdStrict: ['safety-stop', 'medical', 'warning', 'ill', 'pause'].includes(g.reason) }
       : { hold: (() => { try { return todayAdjust()?.hold ? 'Your check-in or health data says rest today.' : null; } catch { return null; } })() })(gateNow(Date.now(), level)),
   });
   // Today's programme session already done: it stays in the programme, open to check or change (QK, 2026-12-04).
@@ -7361,7 +7379,9 @@ QSUI.init({
   recordMove: rec => { (S.easyMoves ||= []).push(rec); return persist(); },
   session: () => { const it = dayItems(); if (!it) return null; const m = Math.max(...sessionCap.sessionsOf(it).map(x => warm.dayMinutes(x, warmCount(x), LIB))); return { name: todayName(), minutes: m }; },
   // Read the hold itself, not whichever card Home picked (13 Dec 2026 review: a rehab card hid the hold from quick start).
-  hold: () => { try { return !!todayAdjust()?.hold; } catch { return lastStep?.kind === 'hold'; } },
+  // 19 Dec 2026 (journey brief check 10): the one activity decision too, so an open rehab warning sign or a paused
+  // programme holds quick start the way a health hold does.
+  hold: () => { if (gateNow()?.exercise === false && !['rest', 'recover'].includes(gateNow()?.reason)) return true; try { return !!todayAdjust()?.hold; } catch { return lastStep?.kind === 'hold'; } },
   startWorkout: () => { tab('today'); if (activeProgram()) startFlow(); else tab('train'); },
   startCalm: minutes => { tab('calm'); startCalmNow({ minutes }); }, // this session's length only; the saved default stays
   openSetup: () => { $('#welcome').hidden = false; $('#qkStart').hidden = true; $('#ob2').classList.remove('qk-first'); $('#obFocusTitle').textContent = 'What\'s your main focus?'; drawObAreas(); obStep('ob2'); },
@@ -7371,7 +7391,7 @@ QSUI.init({
 ENTRY.init({
   S: () => S, persist: () => persist(), toast: t => toast(t), tab: t => tab(t), joined: () => joined(),
   hasPlan: () => !!(S.program && !S.program.temp) || !!S.profile?.area, owner: () => (cloud?.signedIn && cloud.uid) || S.ownerUid || null,
-  signedIn: () => !!cloud?.signedIn, billing: () => billingOf(S), hold: () => { try { return !!todayAdjust()?.hold; } catch { return false; } },
+  signedIn: () => !!cloud?.signedIn, billing: () => billingOf(S), hold: () => { if (gateNow()?.exercise === false && !['rest', 'recover'].includes(gateNow()?.reason)) return true; try { return !!todayAdjust()?.hold; } catch { return false; } },
   startCalm: () => { $('#welcome').hidden = true; tab('calm'); startCalmNow(); },
   closeWelcome: () => { $('#welcome').hidden = true; bindPlan(); renderPrograms(); },
   quickStarted: kind => { try { usageQuickStart(S, kind); } catch {} }, // the shared lifecycle start (V300 audit, 18 Dec 2026)

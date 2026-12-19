@@ -164,7 +164,16 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
   // Red flag → doctor card here and on the Hair page.
   await p.click('[data-spview=crown]'); await p.waitForTimeout(400);
   await upload(p, await photo(p, { part: 0.02, seed: 5 }), 'crown.png');
-  await p.check('[data-spflag=patches]'); await p.click('[data-spsave]'); await p.waitForTimeout(900);
+  // 19 Dec 2026 (journey brief, additional paths): the doctor line shows as soon as the box is ticked, before any
+  // save; and changing the hair-against-scalp answer keeps the unsaved answers.
+  await p.fill('#spWash', '3');
+  await p.check('[data-spflag=patches]'); await p.waitForTimeout(200);
+  check('red flag ticked: the doctor line shows at once, before Save', await p.isVisible('#spDoctorNow') && /Bald patches or spots/.test(await p.textContent('#spDoctorNow')));
+  check('red flag ticked: it is in the hair profile without saving the photo', await p.evaluate(() => [].concat(window.__shred.S.beauty.hair.profile?.other || []).includes('patches')));
+  await p.click('[data-sptonenow=lighter]'); await p.waitForTimeout(400);
+  check('tone change keeps the unsaved answers (wash days and the ticked flag)', await p.inputValue('#spWash') === '3' && await p.isChecked('[data-spflag=patches]') && await p.isVisible('#spDoctorNow'));
+  await p.click('[data-sptonenow=darker]'); await p.waitForTimeout(400);
+  await p.click('[data-spsave]'); await p.waitForTimeout(900);
   check('red flag: doctor card shown with the hair doctor line', await p.evaluate(() => !document.querySelector('#spFlags').hidden && /Bald patches or spots/.test(document.querySelector('#spFlags').textContent) && /dermatologist/.test(document.querySelector('#spFlags').textContent)));
   await p.evaluate(() => window.scrollTo(0, 0)); await shot(p, '7-red-flag-doctor.png');
   await p.click('[data-sphair]'); await p.waitForTimeout(700);

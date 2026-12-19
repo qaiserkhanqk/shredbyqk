@@ -71,3 +71,55 @@ export const ACK_WORDS = {
   button: 'I understand — continue with the tests and plan',
   tick: 'I understand this could be serious and that I should get emergency help. I choose to continue for now.',
 };
+
+/* ---------- One unresolved warning sign, everywhere (journey brief, check 10, 19 Dec 2026) ----------
+ * Reproduced: an urgent warning sign the person acknowledged ("I understand — continue") blocked rehab progression
+ * (js/rehab-guard.js progressionGuard) but js/activity-gate.js still let Home, Training, reminders, quick start, links
+ * and the assistant suggest training. The SAME reviewed rule is now read everywhere: an acknowledgement of an
+ * emergency or urgent sign (REASK_LEVELS, already the rule answersCheck uses) is an open warning until it is resolved.
+ * Saying "I understand" is never resolution. Resolution is one of the two existing reviewed routes:
+ *   'safety-recheck'  the full safety questions answered again with no warning sign, on a LATER day than the
+ *                     acknowledgement (answersCheck already asks them again on a later day for exactly this reason);
+ *   'clinician'       marked checked in clinician mode, logged under the clinician's name.
+ * No new clinical threshold or wording: the levels and the re-ask rule are the reviewed ones above. Pure. */
+export const RESOLVE_ROUTES = Object.freeze(['safety-recheck', 'clinician']);
+const dayOf = t => new Date(t).toDateString();
+/** Is this acknowledgement an open (unresolved) emergency or urgent warning? */
+export function flagOpen(ack) {
+  if (!ack || !REASK_LEVELS.includes(ack.level)) return false;
+  const r = ack.resolved;
+  return !(r && RESOLVE_ROUTES.includes(r.how) && Number.isFinite(r.at));
+}
+/**
+ * Resolve the open warning on a programme. how: 'safety-recheck' (needs a later day than the acknowledgement and a
+ * clean answer set: level must be null) or 'clinician' (needs a name). Returns { ok, why } and, when ok, records
+ * ack.resolved and a log note. Never deletes the acknowledgement: the history stays on the programme and report.
+ */
+export function resolveFlag(plan, how, { now = Date.now(), level = null, by = null } = {}) {
+  const ack = plan?.flagAck;
+  if (!flagOpen(ack)) return { ok: false, why: 'none' };
+  if (how === 'safety-recheck') {
+    if (level) return { ok: false, why: 'still-flagged' };
+    if (dayOf(ack.at) === dayOf(now)) return { ok: false, why: 'same-day' };
+  } else if (how === 'clinician') {
+    if (!String(by || '').trim()) return { ok: false, why: 'no-clinician' };
+  } else return { ok: false, why: 'route' };
+  ack.resolved = { at: now, how, ...(by ? { by: String(by).trim() } : {}) };
+  (plan.notes ||= []).push({ at: now, kind: 'safety', text: how === 'clinician'
+    ? `Warning sign from ${dayOf(ack.at)} marked checked by ${String(by).trim()} (clinician mode).`
+    : `Safety questions answered again with no warning sign. The warning sign from ${dayOf(ack.at)} no longer holds back other activity.` });
+  return { ok: true, why: how };
+}
+/**
+ * Which acknowledgement a NEW programme keeps when it replaces the running one (the start questions answered again
+ * through "Update my answers" or "Review again"). An open warning from the same day is carried over: answering the
+ * questions differently minutes later is not a check. On a later day, clean answers resolve it ('safety-recheck'),
+ * and the resolved record is kept for the log. A new warning (newAck) always wins.
+ */
+export function carryFlag(prev, newAck, { now = Date.now() } = {}) {
+  if (newAck) return newAck;
+  const ack = prev?.flagAck;
+  if (!flagOpen(ack)) return null;
+  if (dayOf(ack.at) === dayOf(now)) return ack;
+  return { ...ack, resolved: { at: now, how: 'safety-recheck' } };
+}
