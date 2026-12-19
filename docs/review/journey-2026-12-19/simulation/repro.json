@@ -1,0 +1,2613 @@
+{
+ "ask.askNone.recurringFollowUp": {
+  "id": "J000049",
+  "rule": "ask.askNone.recurringFollowUp",
+  "reproduced": true,
+  "family": "ask.budget",
+  "kept": [
+   "optout=\"askNone\"",
+   "topic=\"weigh\"",
+   "conflictDaysAgo=0"
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 6,
+   "h": 16,
+   "mi": 33
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 33,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    3,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "optout": "askNone",
+   "topic": "weigh",
+   "conflictDaysAgo": 0
+  },
+  "want": null,
+  "obs": {
+   "allowed": false,
+   "recurring": "Earlier you were short on time. Was that a one-off, or does it keep happening?",
+   "secondTopicAllowed": null
+  }
+ },
+ "ask.dayOne.recurringFollowUp": {
+  "id": "J000029",
+  "rule": "ask.dayOne.recurringFollowUp",
+  "reproduced": true,
+  "family": "ask.budget",
+  "kept": [
+   "optout=\"dayOne\"",
+   "topic=\"recurring\"",
+   "conflictDaysAgo=2"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 11,
+   "d": 17,
+   "h": 18,
+   "mi": 23
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 64,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Abu Dhabi",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    2,
+    4,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "optout": "dayOne",
+   "topic": "recurring",
+   "conflictDaysAgo": 2
+  },
+  "want": null,
+  "obs": {
+   "allowed": false,
+   "recurring": "Earlier you were short on time. Was that a one-off, or does it keep happening?",
+   "secondTopicAllowed": null
+  }
+ },
+ "ask.listening.recurringFollowUp": {
+  "id": "J000079",
+  "rule": "ask.listening.recurringFollowUp",
+  "reproduced": true,
+  "family": "ask.budget",
+  "kept": [
+   "optout=\"listening\"",
+   "topic=\"feel\"",
+   "conflictDaysAgo=2"
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 9,
+   "h": 9,
+   "mi": 58
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 41,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    3,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "optout": "listening",
+   "topic": "feel",
+   "conflictDaysAgo": 2
+  },
+  "want": null,
+  "obs": {
+   "allowed": false,
+   "recurring": "Earlier you were short on time. Was that a one-off, or does it keep happening?",
+   "secondTopicAllowed": null
+  }
+ },
+ "ask.muted.recurringFollowUp": {
+  "id": "J000010",
+  "rule": "ask.muted.recurringFollowUp",
+  "reproduced": true,
+  "family": "ask.budget",
+  "kept": [
+   "optout=\"muted\"",
+   "topic=\"recurring\"",
+   "conflictDaysAgo=2"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 27,
+   "h": 14,
+   "mi": 47
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 18,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Karachi",
+   "tz": "Asia/Dubai",
+   "tzMode": "travel",
+   "city": "Islamabad",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "optout": "muted",
+   "topic": "recurring",
+   "conflictDaysAgo": 2
+  },
+  "want": null,
+  "obs": {
+   "allowed": false,
+   "recurring": "Earlier you were short on time. Was that a one-off, or does it keep happening?",
+   "secondTopicAllowed": null
+  }
+ },
+ "ask.otherTopicToday.recurringFollowUp": {
+  "id": "J000116",
+  "rule": "ask.otherTopicToday.recurringFollowUp",
+  "reproduced": true,
+  "family": "ask.budget",
+  "kept": [
+   "optout=\"otherTopicToday\"",
+   "topic=\"feel\"",
+   "conflictDaysAgo=0"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 8,
+   "h": 17,
+   "mi": 43
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 45,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Abu Dhabi",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    3,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "optout": "otherTopicToday",
+   "topic": "feel",
+   "conflictDaysAgo": 0
+  },
+  "want": null,
+  "obs": {
+   "allowed": false,
+   "recurring": "Earlier you were short on time. Was that a one-off, or does it keep happening?",
+   "secondTopicAllowed": null
+  }
+ },
+ "cycle.hidden": {
+  "id": "J000092",
+  "rule": "cycle.hidden",
+  "reproduced": true,
+  "family": "cycle.visibility",
+  "kept": [
+   "hidden=true",
+   "cycleOn=false",
+   "periods=false"
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 19,
+   "h": 2,
+   "mi": 6
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 69,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "hidden": true,
+   "cycleOn": false,
+   "periods": false
+  },
+  "want": false,
+  "obs": {
+   "visible": true
+  }
+ },
+ "finish.barrier.noAsk": {
+  "id": "J000021",
+  "rule": "finish.barrier.noAsk",
+  "reproduced": true,
+  "family": "exit.finish",
+  "kept": [
+   "path=\"barrier\"",
+   "pauseDays=19"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 5,
+   "h": 15,
+   "mi": 3
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 34,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    2,
+    4,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "path": "barrier",
+   "pauseDays": 19
+  },
+  "want": null,
+  "obs": {
+   "from": "2026-12-05",
+   "summary": false,
+   "status": "void",
+   "later": "void",
+   "ask": {
+    "day": "2026-12-05",
+    "yesterday": false
+   }
+  }
+ },
+ "finish.barrier.summary": {
+  "id": "J000021",
+  "rule": "finish.barrier.summary",
+  "reproduced": true,
+  "family": "exit.finish",
+  "kept": [
+   "path=\"barrier\"",
+   "pauseDays=19"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 5,
+   "h": 15,
+   "mi": 3
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 34,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    2,
+    4,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "path": "barrier",
+   "pauseDays": 19
+  },
+  "want": true,
+  "obs": {
+   "from": "2026-12-05",
+   "summary": false,
+   "status": "void",
+   "later": "void",
+   "ask": {
+    "day": "2026-12-05",
+    "yesterday": false
+   }
+  }
+ },
+ "finish.membership.noAsk": {
+  "id": "J000269",
+  "rule": "finish.membership.noAsk",
+  "reproduced": true,
+  "family": "exit.finish",
+  "kept": [
+   "path=\"membership\"",
+   "pauseDays=7"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 3,
+   "h": 20,
+   "mi": 21
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 29,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    3,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "path": "membership",
+   "pauseDays": 7
+  },
+  "want": null,
+  "obs": {
+   "from": "2026-12-03",
+   "summary": true,
+   "status": "planned",
+   "later": "planned",
+   "ask": {
+    "day": "2026-12-03",
+    "yesterday": false
+   }
+  }
+ },
+ "finish.membership.void": {
+  "id": "J000269",
+  "rule": "finish.membership.void",
+  "reproduced": true,
+  "family": "exit.finish",
+  "kept": [
+   "path=\"membership\"",
+   "pauseDays=7"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 3,
+   "h": 20,
+   "mi": 21
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 29,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    3,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "path": "membership",
+   "pauseDays": 7
+  },
+  "want": "void",
+  "obs": {
+   "from": "2026-12-03",
+   "summary": true,
+   "status": "planned",
+   "later": "planned",
+   "ask": {
+    "day": "2026-12-03",
+    "yesterday": false
+   }
+  }
+ },
+ "form.finishAgrees": {
+  "id": "J000012",
+  "rule": "form.finishAgrees",
+  "reproduced": true,
+  "family": "workout.form",
+  "kept": [
+   "sets=[{\"reps\":9,\"unsure\":1,\"good\":4,\"manual\":false}]"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 31,
+   "h": 3,
+   "mi": 20
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 75,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "sets": [
+    {
+     "reps": 9,
+     "unsure": 1,
+     "good": 4,
+     "manual": false
+    }
+   ]
+  },
+  "want": 50,
+  "obs": {
+   "form": 50,
+   "finish": 44
+  }
+ },
+ "gate.urgent.exercise": {
+  "id": "J000007",
+  "rule": "gate.urgent.exercise",
+  "reproduced": true,
+  "family": "safety.gate",
+  "kept": [
+   "flag=\"urgent\"",
+   "restart=false",
+   "acknowledged=false"
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 17,
+   "h": 5,
+   "mi": 46
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 20,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Sharjah",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    0,
+    2,
+    4
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "flag": "urgent",
+   "restart": false,
+   "acknowledged": false
+  },
+  "want": false,
+  "obs": {
+   "guard": false,
+   "exercise": true
+  }
+ },
+ "gut.idea.exclusions": {
+  "id": "J000843",
+  "rule": "gut.idea.exclusions",
+  "reproduced": true,
+  "family": "food.gut",
+  "kept": [
+   "avoid=[\"dairy\",\"soy\"]",
+   "log=[\"Daal chawal\",\"Palak paneer\",\"Guava\"]",
+   "gutCondition=false"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 11,
+   "d": 13,
+   "h": 12,
+   "mi": 53
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 29,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [
+    "dairy",
+    "soy"
+   ],
+   "planDays": [
+    2,
+    4,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "log": [
+    "Daal chawal",
+    "Palak paneer",
+    "Guava"
+   ],
+   "plate": [],
+   "gutCondition": false
+  },
+  "want": "none of dairy,soy",
+  "obs": {
+   "idea": {
+    "id": "almond",
+    "text": "Add a small handful of nuts, or a spoon of alsi seeds on your dahi."
+   },
+   "swaps": []
+  }
+ },
+ "gut.swaps.exclusions": {
+  "id": "J000360",
+  "rule": "gut.swaps.exclusions",
+  "reproduced": true,
+  "family": "food.gut",
+  "kept": [
+   "avoid=[\"gluten\",\"nuts\"]",
+   "plate=[\"naan\"]",
+   "gutCondition=false"
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 9,
+   "h": 16,
+   "mi": 38
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 27,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [
+    "gluten",
+    "nuts"
+   ],
+   "planDays": [
+    2,
+    4,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "log": [],
+   "plate": [
+    "naan"
+   ],
+   "gutCondition": false
+  },
+  "want": "none of gluten,nuts",
+  "obs": {
+   "idea": {
+    "id": "daal",
+    "text": "Add a small bowl of daal or chana to one meal."
+   },
+   "swaps": [
+    {
+     "to": "atta",
+     "text": "Maida naan → chakki atta roti: same meal, more fibre."
+    }
+   ]
+  }
+ },
+ "hair.activity": {
+  "id": "J000045",
+  "rule": "hair.activity",
+  "reproduced": true,
+  "family": "hair.record",
+  "kept": [
+   "view=\"crown\"",
+   "scans=1",
+   "combs=0"
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 5,
+   "h": 6,
+   "mi": 30
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 53,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    3,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "view": "crown",
+   "scans": 1,
+   "combs": 0
+  },
+  "want": "a date",
+  "obs": {
+   "when": "Not checked yet"
+  }
+ },
+ "home.calm.focus": {
+  "id": "J000373",
+  "rule": "home.calm.focus",
+  "reproduced": true,
+  "family": "home.card",
+  "kept": [
+   "focus=\"calm\"",
+   "meals=0",
+   "noTraining=true",
+   "trainedToday=false",
+   "calmedToday=false",
+   "feelAnswered=false"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 4,
+   "h": 16,
+   "mi": 21
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 48,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    0,
+    2,
+    4
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "focus": "calm",
+   "meals": 0,
+   "noTraining": true,
+   "trainedToday": false,
+   "calmedToday": false,
+   "feelAnswered": false
+  },
+  "want": "calm",
+  "obs": {
+   "kind": "calm",
+   "act": "food",
+   "line": "Nothing logged yet today. Add what you've eaten.",
+   "why": "Nothing is logged yet today."
+  }
+ },
+ "home.meals.notEmpty": {
+  "id": "J000015",
+  "rule": "home.meals.notEmpty",
+  "reproduced": true,
+  "family": "home.card",
+  "kept": [
+   "focus=\"train\"",
+   "meals=1",
+   "noTraining=true",
+   "trainedToday=true",
+   "calmedToday=false",
+   "feelAnswered=true"
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 29,
+   "h": 20,
+   "mi": 8
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 27,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    2,
+    4,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "focus": "train",
+   "meals": 1,
+   "noTraining": true,
+   "trainedToday": true,
+   "calmedToday": false,
+   "feelAnswered": true
+  },
+  "want": "no \"nothing logged\"",
+  "obs": {
+   "kind": "calm",
+   "act": "food",
+   "line": "You're up to date. Log your next meal when you eat.",
+   "why": "Nothing is logged yet today."
+  }
+ },
+ "lab.sample.kept": {
+  "id": "J000000",
+  "rule": "lab.sample.kept",
+  "reproduced": true,
+  "family": "lab.demo",
+  "kept": [
+   "preset=\"sprint\"",
+   "kneeL=82",
+   "kneeR=102",
+   "trunk=28"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 22,
+   "h": 15,
+   "mi": 34
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 82,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    3,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "preset": "sprint",
+   "kneeL": 82,
+   "kneeR": 102,
+   "trunk": 28
+  },
+  "want": true,
+  "obs": {
+   "inputSample": true,
+   "visible": true,
+   "labelled": false,
+   "coverage": 1
+  }
+ },
+ "lab.sample.noCoverage": {
+  "id": "J000000",
+  "rule": "lab.sample.noCoverage",
+  "reproduced": true,
+  "family": "lab.demo",
+  "kept": [
+   "preset=\"sprint\"",
+   "kneeL=82",
+   "kneeR=102",
+   "trunk=28"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 22,
+   "h": 15,
+   "mi": 34
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 82,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    3,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "preset": "sprint",
+   "kneeL": 82,
+   "kneeR": 102,
+   "trunk": 28
+  },
+  "want": [],
+  "obs": {
+   "inputSample": true,
+   "visible": true,
+   "labelled": false,
+   "coverage": 1
+  }
+ },
+ "meal.activation.agrees": {
+  "id": "J000053",
+  "rule": "meal.activation.agrees",
+  "reproduced": true,
+  "family": "meal.evidence",
+  "kept": [
+   "entries=[\"zero\"]",
+   "food=\"milk\"",
+   "grams=100",
+   "edit=false"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 11,
+   "d": 13,
+   "h": 4,
+   "mi": 50
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 75,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "entries": [
+    "zero"
+   ],
+   "food": "milk",
+   "grams": 100,
+   "edit": false
+  },
+  "want": "agree",
+  "obs": {
+   "dairy": 0,
+   "fibreAll": 0,
+   "fibreClean": null,
+   "disagree": 2
+  }
+ },
+ "meal.dairy": {
+  "id": "J000053",
+  "rule": "meal.dairy",
+  "reproduced": true,
+  "family": "meal.evidence",
+  "kept": [
+   "entries=[\"pending\"]",
+   "food=\"milk\"",
+   "grams=100",
+   "edit=false"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 11,
+   "d": 13,
+   "h": 4,
+   "mi": 50
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 75,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "entries": [
+    "pending"
+   ],
+   "food": "milk",
+   "grams": 100,
+   "edit": false
+  },
+  "want": "null-or-0",
+  "obs": {
+   "dairy": 100,
+   "fibreAll": 0,
+   "fibreClean": null,
+   "disagree": 0
+  }
+ },
+ "meal.fibre.sameAsClean": {
+  "id": "J000074",
+  "rule": "meal.fibre.sameAsClean",
+  "reproduced": true,
+  "family": "meal.evidence",
+  "kept": [
+   "entries=[\"zero\"]",
+   "food=\"milk\"",
+   "grams=100",
+   "edit=false"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 14,
+   "h": 22,
+   "mi": 36
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 38,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "entries": [
+    "zero"
+   ],
+   "food": "milk",
+   "grams": 100,
+   "edit": false
+  },
+  "want": "same as clean log",
+  "obs": {
+   "dairy": 0,
+   "fibreAll": 0,
+   "fibreClean": null,
+   "disagree": 2
+  }
+ },
+ "outcome.line": {
+  "id": "J000008",
+  "rule": "outcome.line",
+  "reproduced": true,
+  "family": "outcome.unknown",
+  "kept": [
+   "n=7",
+   "logged=1",
+   "restValue=false"
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 13,
+   "h": 16,
+   "mi": 22
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 69,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    3,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "n": 7,
+   "logged": 1,
+   "restValue": false
+  },
+  "want": null,
+  "obs": {
+   "unloggedFalse": 6,
+   "loggedNotDone": 0,
+   "line": "Last 7 lighter days: you finished 1 of 7"
+  }
+ },
+ "outcome.unknownNotFailure": {
+  "id": "J000008",
+  "rule": "outcome.unknownNotFailure",
+  "reproduced": true,
+  "family": "outcome.unknown",
+  "kept": [
+   "n=7",
+   "logged=1",
+   "restValue=false"
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 13,
+   "h": 16,
+   "mi": 22
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 69,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    3,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "n": 7,
+   "logged": 1,
+   "restValue": false
+  },
+  "want": "no done:false",
+  "obs": {
+   "unloggedFalse": 6,
+   "loggedNotDone": 0,
+   "line": "Last 7 lighter days: you finished 1 of 7"
+  }
+ },
+ "pause.noAsk": {
+  "id": "J000245",
+  "rule": "pause.noAsk",
+  "reproduced": true,
+  "family": "exit.finish",
+  "kept": [
+   "path=\"pause\"",
+   "pauseDays=10"
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 2,
+   "d": 1,
+   "h": 10,
+   "mi": 47
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 55,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Abu Dhabi",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    0,
+    2,
+    4
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "path": "pause",
+   "pauseDays": 10
+  },
+  "want": null,
+  "obs": {
+   "from": "2027-02-01",
+   "summary": false,
+   "status": "held",
+   "later": "held",
+   "ask": {
+    "day": "2027-02-01",
+    "yesterday": false
+   }
+  }
+ },
+ "plan.move.legacyDate": {
+  "id": "J000076",
+  "rule": "plan.move.legacyDate",
+  "reproduced": true,
+  "family": "plan.move",
+  "kept": [
+   "free=[4]",
+   "legacy=true",
+   "kind=\"walk\"",
+   "minutes=30",
+   "variant=\"normal\""
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 10,
+   "h": 2,
+   "mi": 23
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 45,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "legacy": true,
+   "kind": "walk",
+   "minutes": 30,
+   "free": [
+    4
+   ],
+   "variant": "normal"
+  },
+  "want": "2026-12-14",
+  "obs": {
+   "options": [
+    "keep",
+    "adjust",
+    "rest"
+   ],
+   "move": null,
+   "applyOk": true,
+   "reason": null
+  }
+ },
+ "pulse.noMixedTrend": {
+  "id": "J000490",
+  "rule": "pulse.noMixedTrend",
+  "reproduced": true,
+  "family": "pulse.trend",
+  "kept": [
+   "wear=1",
+   "cam=1",
+   "daysApart=15"
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 27,
+   "h": 4,
+   "mi": 44
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 62,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "wear": 1,
+   "cam": 1,
+   "daysApart": 15
+  },
+  "want": null,
+  "obs": {
+   "dir": "up"
+  }
+ },
+ "rest.noExercise": {
+  "id": "J000017",
+  "rule": "rest.noExercise",
+  "reproduced": true,
+  "family": "plan.rest",
+  "kept": [
+   "choice=\"rest\"",
+   "legacy=true",
+   "restart=false"
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 14,
+   "h": 23,
+   "mi": 19
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 40,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    2,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "choice": "rest",
+   "legacy": true,
+   "restart": false
+  },
+  "want": false,
+  "obs": {
+   "status": "rest",
+   "exercise": true,
+   "ask": {
+    "day": "2027-01-14",
+    "yesterday": false
+   }
+  }
+ },
+ "rest.noTrainQuestion": {
+  "id": "J000017",
+  "rule": "rest.noTrainQuestion",
+  "reproduced": true,
+  "family": "plan.rest",
+  "kept": [
+   "choice=\"rest\"",
+   "legacy=true",
+   "restart=false"
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 14,
+   "h": 23,
+   "mi": 19
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 40,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    2,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "choice": "rest",
+   "legacy": true,
+   "restart": false
+  },
+  "want": null,
+  "obs": {
+   "status": "rest",
+   "exercise": true,
+   "ask": {
+    "day": "2027-01-14",
+    "yesterday": false
+   }
+  }
+ },
+ "senses.record.when": {
+  "id": "J000020",
+  "rule": "senses.record.when",
+  "reproduced": true,
+  "family": "longevity.senses",
+  "kept": [
+   "extra=[\"near\"]",
+   "urgent=\"none\"",
+   "corrected=false",
+   "vitals=false"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 11,
+   "d": 15,
+   "h": 8,
+   "mi": 50
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 41,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "urgent": "none",
+   "extra": [
+    "near"
+   ],
+   "corrected": false,
+   "vitals": false
+  },
+  "want": "a date",
+  "obs": {
+   "top": "fitage",
+   "defer": true,
+   "look": false,
+   "when": "Not checked yet"
+  }
+ },
+ "senses.urgentFirst": {
+  "id": "J000075",
+  "rule": "senses.urgentFirst",
+  "reproduced": true,
+  "family": "longevity.senses",
+  "kept": [
+   "urgent=\"suddenSight\"",
+   "corrected=false",
+   "vitals=false"
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 22,
+   "h": 0,
+   "mi": 20
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 20,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "urgent": "suddenSight",
+   "extra": [],
+   "corrected": false,
+   "vitals": false
+  },
+  "want": "senses, no defer",
+  "obs": {
+   "top": "fitage",
+   "defer": true,
+   "look": true,
+   "when": "Not checked yet"
+  }
+ },
+ "sessions.count": {
+  "id": "J000001",
+  "rule": "sessions.count",
+  "reproduced": true,
+  "family": "workout.sessions",
+  "kept": [
+   "n=2",
+   "overnight=false",
+   "dupCopies=1",
+   "gapH=6",
+   "setsPer=2"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 13,
+   "h": 8,
+   "mi": 39
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 47,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    2,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "n": 2,
+   "overnight": false,
+   "dupCopies": 1,
+   "gapH": 6,
+   "setsPer": 2
+  },
+  "want": 2,
+  "obs": {
+   "workouts": 1,
+   "reps": 33,
+   "uniqueReps": 22,
+   "minutes": 365
+  }
+ },
+ "sessions.dedupe": {
+  "id": "J000001",
+  "rule": "sessions.dedupe",
+  "reproduced": true,
+  "family": "workout.sessions",
+  "kept": [
+   "n=2",
+   "overnight=false",
+   "dupCopies=1",
+   "gapH=6",
+   "setsPer=2"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 13,
+   "h": 8,
+   "mi": 39
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 47,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    2,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "n": 2,
+   "overnight": false,
+   "dupCopies": 1,
+   "gapH": 6,
+   "setsPer": 2
+  },
+  "want": "unique reps",
+  "obs": {
+   "workouts": 1,
+   "reps": 33,
+   "uniqueReps": 22,
+   "minutes": 365
+  }
+ },
+ "sessions.finishMinutes": {
+  "id": "J000001",
+  "rule": "sessions.finishMinutes",
+  "reproduced": true,
+  "family": "workout.sessions",
+  "kept": [
+   "n=2",
+   "overnight=false",
+   "dupCopies=1",
+   "gapH=6",
+   "setsPer=2"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 13,
+   "h": 8,
+   "mi": 39
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 47,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    2,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "n": 2,
+   "overnight": false,
+   "dupCopies": 1,
+   "gapH": 6,
+   "setsPer": 2
+  },
+  "want": "<= 10",
+  "obs": {
+   "workouts": 1,
+   "reps": 33,
+   "uniqueReps": 22,
+   "minutes": 365
+  }
+ },
+ "shorter.cap": {
+  "id": "J000002",
+  "rule": "shorter.cap",
+  "reproduced": true,
+  "family": "plan.shorter",
+  "kept": [
+   "budget=\"scalar\"",
+   "base=45",
+   "variant=\"accept\"",
+   "restart=true"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 21,
+   "h": 18,
+   "mi": 14
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 32,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    3,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "budget": "scalar",
+   "base": 45,
+   "variant": "accept",
+   "restart": true
+  },
+  "want": "previewed minutes",
+  "obs": {
+   "preview": 30,
+   "cap": null,
+   "commitOk": true,
+   "undoOk": null,
+   "planMinutes": 30,
+   "origMinutes": 45,
+   "kind": "change"
+  }
+ },
+ "shorter.decline.unchanged": {
+  "id": "J001295",
+  "rule": "shorter.decline.unchanged",
+  "reproduced": true,
+  "family": "plan.shorter",
+  "kept": [
+   "budget=\"scalar\"",
+   "base=60",
+   "variant=\"decline\"",
+   "restart=false"
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 2,
+   "h": 13,
+   "mi": 38
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 48,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "budget": "scalar",
+   "base": 60,
+   "variant": "decline",
+   "restart": false
+  },
+  "want": 60,
+  "obs": {
+   "preview": 30,
+   "cap": null,
+   "commitOk": null,
+   "undoOk": null,
+   "planMinutes": 60,
+   "origMinutes": 60,
+   "kind": "change"
+  }
+ },
+ "shorter.notLonger": {
+  "id": "J000002",
+  "rule": "shorter.notLonger",
+  "reproduced": true,
+  "family": "plan.shorter",
+  "kept": [
+   "budget=\"scalar\"",
+   "base=45",
+   "variant=\"accept\"",
+   "restart=true"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 21,
+   "h": 18,
+   "mi": 14
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 32,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    3,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "budget": "scalar",
+   "base": 45,
+   "variant": "accept",
+   "restart": true
+  },
+  "want": "<= 45",
+  "obs": {
+   "preview": 30,
+   "cap": null,
+   "commitOk": true,
+   "undoOk": null,
+   "planMinutes": 30,
+   "origMinutes": 45,
+   "kind": "change"
+  }
+ },
+ "sleep.both.recorded": {
+  "id": "J000100",
+  "rule": "sleep.both.recorded",
+  "reproduced": true,
+  "family": "sleep.source",
+  "kept": [
+   "mode=\"both\"",
+   "mins=300",
+   "manualMins=420",
+   "nights=4"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 25,
+   "h": 10,
+   "mi": 48
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 21,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Sharjah",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    2,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "mode": "both",
+   "mins": 300,
+   "manualMins": 420,
+   "nights": 4
+  },
+  "want": 5,
+  "obs": {
+   "value": 7,
+   "text": "7"
+  }
+ },
+ "sleep.device.used": {
+  "id": "J000050",
+  "rule": "sleep.device.used",
+  "reproduced": true,
+  "family": "sleep.source",
+  "kept": [
+   "mode=\"device\"",
+   "mins=300",
+   "manualMins=300",
+   "nights=4"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 24,
+   "h": 4,
+   "mi": 48
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 79,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    3,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "mode": "device",
+   "mins": 300,
+   "manualMins": 300,
+   "nights": 4
+  },
+  "want": 5,
+  "obs": {
+   "value": null,
+   "text": "–"
+  }
+ },
+ "supp.ageBandMinor.noDose": {
+  "id": "J000159",
+  "rule": "supp.ageBandMinor.noDose",
+  "reproduced": true,
+  "family": "supp.elig",
+  "kept": [
+   "profile=\"ageBandMinor\"",
+   "trainDays=4",
+   "goal=\"muscle\""
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 2,
+   "h": 4,
+   "mi": 50
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 44,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Abu Dhabi",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    1,
+    3,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "profile": "ageBandMinor",
+   "trainDays": 4,
+   "goal": "muscle"
+  },
+  "want": 0,
+  "obs": {
+   "reason": "your age",
+   "doses": 5
+  }
+ },
+ "supp.breastfeeding.noDose": {
+  "id": "J000243",
+  "rule": "supp.breastfeeding.noDose",
+  "reproduced": true,
+  "family": "supp.elig",
+  "kept": [
+   "profile=\"breastfeeding\"",
+   "trainDays=1",
+   "goal=\"strength\""
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 30,
+   "h": 20,
+   "mi": 17
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 36,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Sharjah",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    2,
+    5
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "profile": "breastfeeding",
+   "trainDays": 1,
+   "goal": "strength"
+  },
+  "want": 0,
+  "obs": {
+   "reason": "pregnancy, breastfeeding or trying for a baby",
+   "doses": 3
+  }
+ },
+ "supp.noAge.noDose": {
+  "id": "J000099",
+  "rule": "supp.noAge.noDose",
+  "reproduced": true,
+  "family": "supp.elig",
+  "kept": [
+   "profile=\"noAge\"",
+   "trainDays=2",
+   "goal=\"lose\""
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 22,
+   "h": 8,
+   "mi": 28
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 76,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    2,
+    4,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "profile": "noAge",
+   "trainDays": 2,
+   "goal": "lose"
+  },
+  "want": 0,
+  "obs": {
+   "reason": null,
+   "doses": 4
+  }
+ },
+ "supp.trying.noDose": {
+  "id": "J001380",
+  "rule": "supp.trying.noDose",
+  "reproduced": true,
+  "family": "supp.elig",
+  "kept": [
+   "profile=\"trying\"",
+   "trainDays=3",
+   "goal=\"lose\""
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 2,
+   "d": 1,
+   "h": 4,
+   "mi": 40
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 70,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "profile": "trying",
+   "trainDays": 3,
+   "goal": "lose"
+  },
+  "want": 0,
+  "obs": {
+   "reason": "pregnancy, breastfeeding or trying for a baby",
+   "doses": 4
+  }
+ },
+ "supp.unconfirmed.noDose": {
+  "id": "J000511",
+  "rule": "supp.unconfirmed.noDose",
+  "reproduced": true,
+  "family": "supp.elig",
+  "kept": [
+   "profile=\"unconfirmed\"",
+   "trainDays=3",
+   "goal=\"lose\""
+  ],
+  "clock": {
+   "y": 2027,
+   "m": 1,
+   "d": 23,
+   "h": 15,
+   "mi": 38
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 27,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Abu Dhabi",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    2,
+    4,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "profile": "unconfirmed",
+   "trainDays": 3,
+   "goal": "lose"
+  },
+  "want": 0,
+  "obs": {
+   "reason": null,
+   "doses": 4
+  }
+ },
+ "week.deletedExcluded": {
+  "id": "J000348",
+  "rule": "week.deletedExcluded",
+  "reproduced": true,
+  "family": "week.demo",
+  "kept": [
+   "demo=0",
+   "real=0",
+   "deletedReal=1"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 12,
+   "d": 14,
+   "h": 0,
+   "mi": 56
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 24,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Sharjah",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    2,
+    4,
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "demo": 0,
+   "real": 0,
+   "deletedReal": 1
+  },
+  "want": 0,
+  "obs": {
+   "weekly": 1
+  }
+ },
+ "week.demoExcluded": {
+  "id": "J000335",
+  "rule": "week.demoExcluded",
+  "reproduced": true,
+  "family": "week.demo",
+  "kept": [
+   "demo=1",
+   "real=0",
+   "deletedReal=0"
+  ],
+  "clock": {
+   "y": 2026,
+   "m": 11,
+   "d": 14,
+   "h": 22,
+   "mi": 19
+  },
+  "persona": {
+   "sex": "female",
+   "segment": "new",
+   "age": 25,
+   "ageBand": null,
+   "lang": "en",
+   "home": "Asia/Dubai",
+   "tz": "Asia/Dubai",
+   "tzMode": "dubai",
+   "city": "Dubai",
+   "device": "iphone-15",
+   "wearable": "none",
+   "conn": "online",
+   "private": false,
+   "restriction": "none",
+   "diet": "all",
+   "avoid": [],
+   "planDays": [
+    6
+   ],
+   "planTime": "",
+   "busy": false
+  },
+  "p": {
+   "demo": 1,
+   "real": 0,
+   "deletedReal": 0
+  },
+  "want": 0,
+  "obs": {
+   "weekly": 1
+  }
+ }
+}
