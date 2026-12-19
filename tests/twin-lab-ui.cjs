@@ -71,7 +71,9 @@ const LAB = `(() => {
     await go('today');
     if (process.env.DBG) console.log(await p.evaluate(async () => { const m = await import('/js/proto-flags.js'); return JSON.stringify({ f: m.readProtoFlags(), hid: document.getElementById('homeCal').hidden, html: document.getElementById('homeCal').innerHTML.length, prog: !!window.__shred.S.program, n: window.__shred.S.sessions.length }); }));
     const cal = await p.$$eval('#homeCal [data-homecal]', bs => bs.map(b => b.getAttribute('aria-label')));
-    check('Home: this week below the date (under today\'s workout since 18 Dec), seven days, today marked', cal.length === 7 && cal.filter(l => /^Today,/.test(l)).length === 1 && await p.evaluate(() => { const d = document.getElementById('dateLine'), h = document.getElementById('homeCal'); return d.getBoundingClientRect().bottom <= h.getBoundingClientRect().top; }), cal.join(' | '));
+    // 19 Dec 2026 (final brief §4): the greeting and date moved below the wins, so the strip is checked against today's
+    // workout card it sits under, not the date line.
+    check('Home: this week under today\'s workout (since 18 Dec), seven days, today marked', cal.length === 7 && cal.filter(l => /^Today,/.test(l)).length === 1 && await p.evaluate(() => { const d = document.getElementById('todayCard'), h = document.getElementById('homeCal'); return d.getBoundingClientRect().top <= h.getBoundingClientRect().top; }), cal.join(' | '));
     await shot('lab-home-week');
     await p.click('#homeCal .tcal-d.now'); await p.waitForTimeout(300);
     check('Home: tapping a day opens it in Train', await p.evaluate(() => document.getElementById('train')?.classList.contains('on')));

@@ -884,6 +884,12 @@ button.row.food-hit { padding: 11px 0; }
 /* Nutrition add bar: search on top, three ways in below it. Photo is the filled one. */
 .add-bar { display: grid; gap: 10px; padding: 14px; }
 .add-bar .add-search { margin: 0; }
+/* 19 Dec 2026 (final brief §6, first-screens at 375×667): on short screens the search box ended 5 px under the tab bar.
+   The eyebrow over it is hidden visually there (it stays the input's accessible name) and the bar's padding tightens. */
+@media (max-height: 700px) {
+  .add-bar { padding: 10px 14px; gap: 8px; }
+  .add-bar .add-search > .eyebrow { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 .add-ways { display: flex; flex-wrap: wrap; gap: 8px; }
 .add-ways > button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 64px; padding: 10px 6px; font-size: .8rem; line-height: 1.15; text-align: center; border-radius: var(--r-sm); width: auto; }
 .add-ways > button svg { width: 22px; height: 22px; flex: none; }
