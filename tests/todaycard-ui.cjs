@@ -35,7 +35,9 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       afterFaith: !!(q('#faithCard').compareDocumentPosition(q('#todayCard')) & 4),
       // 15 Dec 2026, later the same night (after screenshots): deliberate change. The score card sits directly UNDER the
       // Today card, so the one next action stays on the first screen; checked as "score card follows the Today card".
-      scoresBelow: !!(q('#todayCard').compareDocumentPosition(q('#scoreCard')) & 4),
+      // 19 Dec 2026 (QK final brief §4): deliberate change again. Home's order is now the daily name, the score grid,
+      // My standing, then today's priorities, so the score grid and My standing sit ABOVE the Today card.
+      scoresAbove: !!(q('#scoreCard').compareDocumentPosition(q('#todayCard')) & 4) && !!(q('#homeStanding').compareDocumentPosition(q('#todayCard')) & 4),
     };
   });
   const screenOn = p => p.evaluate(() => document.querySelector('.screen.on')?.id);
@@ -47,7 +49,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await p.evaluate(() => { const d = document.querySelector('#obMoreWrap'); if (d) d.open = true; }); /* 15 Dec 2026: days and week fold behind "Your week" */ for (let i = 0; i < 7 && await p.$('#obDays [data-day][aria-pressed=false]'); i++) await p.click('#obDays [data-day][aria-pressed=false]');
       await p.click('#obDone'); await p.waitForTimeout(900);
       const t = await card(p);
-      check('training day: the Today card sits under the faith card, with the score card under it', t.shown && t.afterFaith && t.scoresBelow, JSON.stringify(t));
+      check('training day: the Today card sits under the faith card, the score grid and My standing (changed 19 Dec 2026)', t.shown && t.afterFaith && t.scoresAbove, JSON.stringify(t));
       check('…its one button is Start, even in the morning', /^Start (today's|optional) workout$/.test(t.start || '') && !t.other, JSON.stringify(t));
       check('…and the sentence names the session and its length', /about \d+ min\.$/.test(t.line), t.line);
       await p.click('#hwStart'); await p.waitForTimeout(700);

@@ -30,7 +30,9 @@ function pickAction(ctx = {}) {
   const s = ctx.step || {}, kind = String(s.kind || ''), hour = ctx.hour ?? 12;
   // A safety hold (illness, urgent bloods; js/today.js) beats everything, a half-finished workout included: rest or
   // calm only, never Start or Continue (ChatGPT review 02B, 2026-12-12).
-  if (kind === 'hold') return { eyebrow: 'Recovery day', line: 'Rest today. A walk or gentle mobility is plenty.', cta: 'Calm now', act: 'calm' };
+  // 19 Dec 2026 (QK final brief §4): a strict medical hold (s.strict, js/today.js holdStrict) suggests no activity at
+  // all, as js/today.js already says; the card used to add "A walk or gentle mobility is plenty." regardless.
+  if (kind === 'hold') return { eyebrow: 'Recovery day', line: s.strict ? 'Rest today.' : 'Rest today. A walk or gentle mobility is plenty.', cta: 'Calm now', act: 'calm' };
   if (kind === 'continue') return { eyebrow: 'Today', line: 'You have a workout in progress.', cta: 'Continue workout', act: 'start' };
   if (kind.startsWith('rehab')) return { eyebrow: 'Today', line: `${s.title || 'Your rehab plan'}. Rehab comes first.`, cta: 'Open rehab', act: 'rehab' };
   if (kind === 'workout') {

@@ -38,15 +38,16 @@
 
   <!-- TODAY -->
   <section class="screen on" id="today">
-    <div class="hero">
-      <span class="orb-slot" data-size="64" id="heroOrb"></span>
-      <div><span class="eyebrow" id="dateLine"></span><h1 class="display h1" id="hello">Welcome.</h1><span class="prayer-line small" id="prayerLine" hidden></span></div>
-    </div>
-    <!-- Daily name of Allah (js/dailyname.js, renderFaithCard in js/app.js): first card on Home, never folded (QK, 2026-12-11). -->
+    <!-- Home's order (QK final brief §4, 19 Dec 2026): 1 the daily name of Allah, 2 one compact score grid, 3 My standing,
+         4 today's priorities (one primary action, at most two short ones). Everything else comes after. The permanent
+         help card is gone from ordinary Home: help lives in Mind, Talk and the urgent routes (#help). -->
+    <!-- 1. Daily name of Allah (js/dailyname.js, renderFaithCard in js/app.js): first card on Home, never folded (QK, 2026-12-11). -->
     <div class="card faith-card" id="faithCard" hidden></div>
-    <details class="fold" id="qkHelp"><summary>Get help now</summary>
-      <p>If you are in immediate danger, call local emergency services. Do not wait for a coach reply.</p>
-      <p id="qkHelpLine"></p><p id="qkHelpUr" dir="rtl" lang="ur"></p></details>
+    <!-- 2. Score grid (js/scoreview.js renderScores, js/homecard.js scoreTiles): eight tappable tiles, a dash for missing. -->
+    <section class="card stack home-score" id="scoreCard" aria-labelledby="hsTitle"></section>
+    <!-- 3. My standing: competition points and rank, this week and this month, never mixed with health scores. -->
+    <section class="card stack home-standing" id="homeStanding" hidden></section>
+    <!-- 4. Today's priorities. -->
     <!-- Quick-start card (js/quickstart-ui.js): today's choice, Why this?, Change, Undo. -->
     <div class="card stack" id="qkToday" hidden></div>
      <!-- Today card (QK, 2026-12-12): one sentence and one button that say what to do now (js/todaycard.js). On a
@@ -63,11 +64,13 @@
        <button type="button" class="linkbtn" id="obFinishSetup" hidden>Finish setting up your plan</button>
     <!-- First-day tour: under the one next action, never above it (UX & retention brief P0 §2, 16 Dec 2026). -->
     <div id="guideSlot"></div>
-    <!-- Score card (Home, daily wins and leaderboard brief §2, 15 Dec 2026): always shown, never hidden for lack of data,
-         directly under the Today card so the one next action stays on the first screen (after screenshots, 15 Dec:
-         above it, the card pushed the Start button below the fold at 375 px). Summary: score ring, today's wins, this
-         week's points and ranks; details one tap away (js/homecard.js, js/scoreview.js renderScoreCard). -->
-    <section class="card stack" id="scoreCard" aria-label="Your progress"></section>
+    <!-- Today's wins, what happens next, and how points work (js/scoreview.js renderScoreCard), under the priorities. -->
+    <section class="card stack home-wins" id="homeWins" aria-label="Today's wins"></section>
+    <!-- Greeting, date and prayer time: under the four main parts since 19 Dec 2026 (QK final brief §4: nothing above the daily name). -->
+    <div class="hero">
+      <span class="orb-slot" data-size="44" id="heroOrb"></span>
+      <div><span class="eyebrow" id="dateLine"></span><h1 class="display h1" id="hello">Welcome.</h1><span class="prayer-line small" id="prayerLine" hidden></span></div>
+    </div>
     <!-- Cycle on the front of Home (moved under the Today card, 15 Dec 2026: optional cards come after the score card and the one next action) for women who switched tracking on (QK, 13 Dec 2026: five tabs for everyone, Cycle
          here instead of a sixth tab). The line comes from the encrypted record via js/cycle/ui.js homeSummary(); nothing
          about her cycle is stored in the main app data. "Hide details" keeps only "Your cycle" on screen. -->
@@ -652,6 +655,8 @@
     <div class="page-head"><div><span class="eyebrow">Help now</span><h1 class="display h1">You don't have to handle this alone.</h1></div></div>
     <!-- js/helpnow-ui.js fills this; the line below is the fallback if the script has not loaded. -->
     <div class="stack" id="helpRoot"><div class="card"><p style="margin:0"><b>If you might hurt yourself, or you are in danger, call now.</b> UAE: <a href="tel:998">998</a> ambulance, <a href="tel:999">999</a> police. Pakistan: <a href="tel:1122">1122</a> rescue, <a href="tel:15">15</a> police.</p></div></div>
+    <!-- Urdu crisis line (js/safety.js crisisLine): moved here from Home's old "Get help now" card, 19 Dec 2026. -->
+    <p class="card small help-ur" id="helpUr" dir="rtl" lang="ur"></p>
   </section>
   <section class="screen" id="talk">
     <button type="button" class="back" data-back="today">‹ Home</button>

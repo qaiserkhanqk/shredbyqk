@@ -574,7 +574,7 @@ function tab(id, how) {
   if (id === 'cycle') routeLoad(id, cycleMod, m => m.renderCycle());
   if (id === 'hybrid') routeLoad(id, hybridMod, m => m.renderHybrid());
   if (id === 'calm') renderCalm();
-  if (id === 'help') try { renderHelp(); } catch (e) { console.warn('help', e); }
+  if (id === 'help') { try { renderHelp(); } catch (e) { console.warn('help', e); } const ur = $('#helpUr'); if (ur) ur.textContent = localHelp('ur'); } // Urdu line kept from Home's old help card (19 Dec 2026)
   if (id === 'talk') try { renderTalk(); } catch (e) { console.warn('talk', e); }
   if (id === 'progress') try { renderMembership(); renderRemember(); } catch (e) { console.warn('remember', e); }
   if (id === 'progress' || id === 'brain') { // "Review my body" (js/twin/): only when its switch is on; nothing loads otherwise
@@ -641,9 +641,9 @@ function renderFaithCard() {
   const F = (S.faith ||= {});
   el.hidden = F.hide === true || S.prefs?.secularCalm === true; if (el.hidden) return; // no faith text when they asked for none (13 Dec 2026 review, mind.md M04)
   const { day, name, verse } = dailyName.pickForDay(), open = F.openDay === day;
+  // 19 Dec 2026 (QK final brief §4): one compact row, first on Home; the help text and verse stay one tap away.
   el.innerHTML = `<button type="button" class="faith-head" data-faith="toggle" aria-expanded="${open}">
-      <span class="faith-top"><span class="eyebrow">Name of Allah · ${name.n} of 99</span><span class="faith-chev" aria-hidden="true">${open ? '−' : '+'}</span></span>
-      <span class="faith-name"><span class="ar" dir="rtl" lang="ar">${esc(name.ar)}</span><span><b>${esc(name.tr)}</b><span class="muted small">${esc(name.en)}</span></span></span>
+      <span class="faith-name"><span class="ar" dir="rtl" lang="ar">${esc(name.ar)}</span><span class="faith-txt"><span class="eyebrow">Name of Allah · ${name.n} of 99</span><b>${esc(name.tr)}</b><span class="muted small">${esc(name.en)}</span></span><span class="faith-chev" aria-hidden="true">${open ? '−' : '+'}</span></span>
     </button>
     <div class="faith-more"${open ? '' : ' hidden'}>
       <p class="faith-help">${esc(name.help)}</p>
@@ -1189,8 +1189,10 @@ function renderHomeScore() {
     if (wl) wl.why = `${hw.walks.length} walk${hw.walks.length === 1 ? '' : 's'} recorded this week (${[...new Set(hw.walks.flatMap(x => x.devices))].join(', ')}).${hb?.after === 'Dinner' ? ` "After dinner" is used only when a dinner was logged up to ${ACTS.AFTER_MEAL_MIN / 60} hours before the walk.` : ''}`;
     return wl;
   }, null);
-  const sum = safe('summary', () => homeSummary({ S, scores, week, winsLine: line, walk, connected: !!(cloud && S.cloud?.coach) }), null);
-  if (!sum) { el.innerHTML = '<span class="eyebrow">Your progress</span><p class="small muted" style="margin:0">Your scores will be back in a moment.</p>'; return; }
+  // 19 Dec 2026 (QK final brief §4): uid lets a rank saved under another account be refused (js/boardstate.js usable);
+  // online separates "offline" from "not available yet" on My standing.
+  const sum = safe('summary', () => homeSummary({ S, scores, week, winsLine: line, walk, connected: !!(cloud && S.cloud?.coach), uid: cloud?.uid || null, online: navigator.onLine !== false }), null);
+  if (!sum) { el.innerHTML = '<h2 class="eyebrow hs-title" id="hsTitle">Your scores</h2><p class="small muted" style="margin:0">Your scores will be back in a moment.</p>'; return; }
   // A note today that sounded unsafe (js/urgent-note.js): no celebration on Home today; help comes first (M1, 18 Dec 2026).
   const cheer = S.prefs?.celebrations === false || safe('urgent', () => urgentToday(S), null) ? null : safe('cheer', () => toCelebrate(wins, S.winsSeen || []), null);
   // 17 Dec 2026 (owner's brief §5B): a win is remembered as celebrated, and counted, only once it has been on screen
@@ -1201,6 +1203,7 @@ function renderHomeScore() {
   if (cheer) hsGates().cheer.offer(cheerKey, () => { S.winsSeen = rememberWins(S.winsSeen, [cheer.id], cheer.members || []); safe('count', () => trackUse(S, 'win_celebrated')); store.save(S); });
   else hsGates().cheer.drop(); // celebrations off, nothing new, or a new day: an unseen win is never marked later
   renderScoreCard(el, S, sum, {
+    standEl: $('#homeStanding'), winsEl: $('#homeWins'),
     scores, week, winsOpen: hsWinsOpen, cheer: cheer?.id, onWins: v => { hsWinsOpen = v; if (v) { safe('count', () => trackUse(S, 'wins_open')); setTimeout(askFb, 0); } }, // after the card re-renders
     onBoard: range => { setBoardRange(range); cameFrom = 'today'; tab('board'); },
     history: () => winsHistoryHTML(S, { uid: S.ownerUid || 'local', tz: tzNow, exName: k => LIB[k]?.name || k }),
@@ -1212,7 +1215,7 @@ function renderHomeScore() {
   // "Was this useful?" only after a real win today and once the member has opened their wins (a meaningful moment,
   // not on the collapsed card, which must stay short), at most once every 14 days (brief §8).
   askFb();
-  function askFb() { if (line.count > 0 && hsWinsOpen && !el.querySelector('.fb-ask')) safe('feedback', () => mountFeedback(el, S, 'home_wins', { save: persist, question: 'Were today\'s wins useful to see?' })); }
+  function askFb() { const box = $('#homeWins') || el; if (line.count > 0 && hsWinsOpen && !box.querySelector('.fb-ask')) safe('feedback', () => mountFeedback(box, S, 'home_wins', { save: persist, question: 'Were today\'s wins useful to see?' })); }
 }
 // Presentation gates (js/usage.js presenceGate): Home is "shown" when its screen is on and sign-up is not covering it.
 // Built on first use (a function declaration, so a render during start-up never meets an uninitialised binding).
@@ -1268,8 +1271,6 @@ function renderToday() {
   try { buildHomeCtx(readyLevelNow()); } catch (e) { console.warn('home context', e); }
   try { QSUI.render(); } catch (e) { console.warn('quick start', e); }
   try { renderObFinish(); } catch (e) { console.warn('finish set-up', e); }
-  $('#qkHelpLine').textContent=localHelp('en');
-  $('#qkHelpUr').textContent=localHelp('ur');
   try { meInitial(); } catch {}
   try { applyPhotoGate(); } catch {} // Snap meal: adults only (js/aigate.js); re-checked so an 18th birthday unlocks it
   try { renderBloodDue(); } catch (e) { console.warn('blood due', e); }
@@ -6140,7 +6141,7 @@ async function drawHomeCycle() {
 $('#hcHide')?.addEventListener('click', () => { try { localStorage.getItem(HC_HIDE) === '1' ? localStorage.removeItem(HC_HIDE) : localStorage.setItem(HC_HIDE, '1'); } catch { /* blocked */ } drawHomeCycle(); });
 $('#hcAct')?.addEventListener('click', async () => { const a = $('#hcAct').dataset.act; if (await cycleMod().then(m => m.homeAct(a)).catch(() => false)) drawHomeCycle(); });
 // Which card leads Home, from the data (not from what is drawn: the quick-start card can draw after this one).
-const homeLead = () => HP.primaryCard({ qkShown: !!S.profile?.quickStart && !S.profile?.fullSetup, kind: lastStep?.kind });
+const homeLead = () => HP.primaryCard({ qkShown: !!S.profile?.quickStart && !S.profile?.fullSetup, kind: lastStep?.kind, ...(c => ({ recovery: !!c?.recovery, restricted: !!c?.restricted }))((() => { try { return homeCtx; } catch { return null; } })()) }); // homeCtx is declared further down (start-up order)
 function renderTodayCard() {
   const box = $('#todayCard'); if (!box || !lastStep) return;
   const f = (() => { try { return foodLeftToday(); } catch { return null; } })();

@@ -41,7 +41,8 @@ const KEY = 'shred_qk_v1';
     const q = s => document.querySelector(s), vis = el => !!el && !el.hidden && el.getBoundingClientRect().height > 0;
     const btn = [q('#hwStart'), q('#tcBtn'), ...document.querySelectorAll('#qkToday button.cta')].find(vis);
     const r = btn?.getBoundingClientRect();
-    return { score: (q('#scoreCard')?.textContent || '').replace(/\s+/g, ' ').trim(), plan: !!q('#scoreCard [data-hs="act:plan-walk"]'),
+    // 19 Dec 2026 (QK final brief §4): the wins line moved from the score card into #homeWins; read both.
+    return { score: ((q('#scoreCard')?.textContent || '') + ' ' + (q('#homeWins')?.textContent || '')).replace(/\s+/g, ' ').trim(), plan: !!q('#homeWins [data-hs="act:plan-walk"]'),
       btn: btn ? { name: (btn.getAttribute('aria-label') || btn.textContent).trim(), bottom: Math.round(r.bottom), width: Math.round(r.width), height: Math.round(r.height) } : null,
       overflow: document.documentElement.scrollWidth - innerWidth, line: q('#tcLine')?.textContent || '' };
   });
@@ -82,7 +83,10 @@ const KEY = 'shred_qk_v1';
       check(`${w}px: one obvious action with an accessible name`, !!h.btn && h.btn.name.length > 2, JSON.stringify(h.btn));
       check(`${w}px: the action is at least 44 px tall`, !!h.btn && h.btn.height >= 44, JSON.stringify(h.btn));
       check(`${w}px${w === 320 ? ' (150% text)' : ''}: no sideways scroll on Home`, h.overflow <= 1, String(h.overflow));
-      if (w !== 320) check(`${w}px: the action is on the first screen`, !!h.btn && h.btn.bottom <= ht - 56, JSON.stringify(h.btn));
+      // 19 Dec 2026 (QK final brief §4): deliberate change. The score grid and My standing now sit above today's
+      // priorities, so on a 667 px screen the action is one short scroll away; from 844 px it stays on the first screen.
+      if (w !== 320 && ht >= 800) check(`${w}px: the action is on the first screen`, !!h.btn && h.btn.bottom <= ht - 56, JSON.stringify(h.btn));
+      if (w !== 320 && ht < 800) check(`${w}px: the action's card starts on the first screen (changed 19 Dec 2026)`, await p.evaluate(h => { const c = ['#qkToday', '#todayCard'].map(s => document.querySelector(s)).find(e => e && !e.hidden); return !!c && c.getBoundingClientRect().top < h - 96; }, ht));
       await c.close();
     }
     // D. Deep links: Home and Mind open from a link; Training opens with the calendar at the top.

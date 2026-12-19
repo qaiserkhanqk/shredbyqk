@@ -8,11 +8,16 @@
 // or rest, then optional suggestions. Exactly one compact secondary update sits under the score card; the rest wait in
 // "More for today", where nothing is lost.
 
-/** Which of the two "what now" cards leads. f = { qkShown, kind } (kind: today.js step kind). */
-export function primaryCard({ qkShown = false, kind = '' } = {}) {
+/** Which of the two "what now" cards leads. f = { qkShown, kind, recovery, restricted } (kind: today.js step kind;
+ *  recovery and restricted: js/homecontext.js homeContext flags for today). */
+export function primaryCard({ qkShown = false, kind = '', recovery = false, restricted = false } = {}) {
   const k = String(kind || '');
   // Safety, a workout in progress and rehab always beat the quick-start choice: they say what to do (or not do) now.
   if (k === 'hold' || k === 'continue' || k.startsWith('rehab')) return 'todayCard';
+  // 19 Dec 2026 (QK final brief §4): a recovery day (a check-in that says recover, a chosen rest day) or an activity
+  // restriction (js/activity-gate.js) also beats it. Before, the quick-start card led and, knowing only about a hold,
+  // offered "Strength … Start workout" on a recovery day (tests/home-order.test.mjs 5a–5b, tests/home-final-ui.cjs).
+  if (recovery || restricted) return 'todayCard';
   return qkShown ? 'qkToday' : 'todayCard';
 }
 

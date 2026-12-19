@@ -41,7 +41,7 @@ const SECONDARY = ['moodHome', 'chatCard', 'bpHome', 'readyCard', 'homeWeigh', '
     const fold = q('#homeMore') || q('details.fold-more');
     const sec = SEC.map(id => q('#' + id)).filter(el => vis(el) && !(fold && fold.contains(el))).map(el => el.id);
     return {
-      primaries: primaries.map(e => e.id), above, btnBottom: btn ? Math.round(btn.getBoundingClientRect().bottom + scrollY) : null,
+      primaries: primaries.map(e => e.id), above, primTop: prim ? Math.round(prim.getBoundingClientRect().top + scrollY) : null, btnBottom: btn ? Math.round(btn.getBoundingClientRect().bottom + scrollY) : null,
       btnText: btn?.textContent.trim() || null, why: (q('#tcWhy')?.textContent || '').trim(), whyShown: vis(q('#tcWhy')),
       score: (q('#scoreCard')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160), scoreShown: vis(q('#scoreCard')), sec,
     };
@@ -57,7 +57,11 @@ const SECONDARY = ['moodHome', 'chatCard', 'bpHome', 'readyCard', 'homeWeigh', '
         const s = await look(p, SECONDARY);
         check(`${w}×${h} new member: exactly one primary card`, s.primaries.length === 1, JSON.stringify(s.primaries));
         check(`${w}×${h} new member: no tour, question or report above the primary action`, s.above.length === 0, JSON.stringify(s.above));
-        check(`${w}×${h} new member: the primary button is on the first screen`, s.btnBottom != null && s.btnBottom <= h - 56, `${s.btnText} bottom ${s.btnBottom}`); // 56: tab bar
+        // 19 Dec 2026 (QK final brief §4): deliberate change. Home is now daily name → score grid → My standing → today's
+        // priorities. At 390 × 844 the primary button stays on the first screen; at 375 × 667 its card starts there and
+        // the button is one short scroll away.
+        if (h >= 800) check(`${w}×${h} new member: the primary button is on the first screen`, s.btnBottom != null && s.btnBottom <= h - 56, `${s.btnText} bottom ${s.btnBottom}`); // 56: tab bar
+        else check(`${w}×${h} new member: the primary card starts on the first screen (changed 19 Dec 2026)`, s.primTop != null && s.primTop <= h - 96, `${s.btnText} card top ${s.primTop}`);
         check(`${w}×${h} new member: the action says why`, s.whyShown && s.why.length > 5, s.why);
         check(`${w}×${h} new member: score card shown, "Building your baseline", no 0 for unknown`, s.scoreShown && /Building your baseline/.test(s.score) && !/\b0\s*\/\s*100\b/.test(s.score), s.score);
         check(`${w}×${h} new member: at most one secondary update outside "More for today"`, s.sec.length <= 1, JSON.stringify(s.sec));
