@@ -27,6 +27,7 @@
 //     never guesses, never counts it as 0, and says the check is not complete while it stays unclear.
 
 import { splitList, readQuantity, settle } from './quantity.js';
+import { doseGate } from './supplements.js';
 
 /** Short source labels for the screen. Full titles and DOIs are in the evidence file. */
 export const SRC = Object.freeze({
@@ -365,8 +366,10 @@ const srcs = ids => [...new Set(ids || [])].map(id => SRC[id]).filter(Boolean);
  */
 export function assess(items = [], c = {}) {
   const flags = new Set((c.flags || []).map(f => (f === 'pcos' ? 'pmos' : f)));
-  const age = +c.age || null, minor = !!c.minor || (age != null && age < 18), noAge = !minor && age == null && c.adult !== true; // c.adult: an adult age band with no exact age
-  const life = !!c.lifeStage || flags.has('pregnant');
+  // Minor and life stage come from js/supplements.js doseGate, the one rule every supplement screen asks (19 Dec 2026).
+  const gate = doseGate({ ...c, flags: [...flags] });
+  const age = +c.age || null, minor = gate?.why === 'age', noAge = !minor && age == null && c.adult !== true; // c.adult: an adult age band with no exact age
+  const life = gate?.why === 'lifeStage';
   const all = minor ? 'Under 18, ask a parent and your doctor before taking any supplement. The app does not check doses for under-18s.'
     : life ? 'In pregnancy, while breastfeeding or when trying for a baby, your doctor or midwife decides what you take and how much.'
     : noAge ? 'Your age is not on file, so the app cannot check this for you. Add your age in your profile, and ask a pharmacist meanwhile.' : null;

@@ -64,10 +64,28 @@ export function fishDays(log = [], now = Date.now()) {
  *            flags: string[], sleepPoor: boolean, vitD?: number (latest 25-OH vitamin D in nmol/L, from the blood log) }
  * @returns { blocked?: string, items: [{ id, name, dose, when, why, evidence, caution? }], notes: string[] }
  */
+/**
+ * The ONE check for whether personalised supplement doses may be shown at all (journey brief checks 14-15, 19 Dec 2026).
+ * Reproduced on v306: an under-18 age band with no exact age, or breastfeeding saved on the profile, still got vitamin D
+ * and omega-3 doses from guide(), while restrictedBy() on the same context already said "your age" / "pregnancy,
+ * breastfeeding or trying for a baby". The guide, the dose check, blood-result cards and the supplement checker
+ * (js/suppcheck.js) now all ask this. No new rule: it is exactly the two reasons restrictedBy and suppcheck already used.
+ * @returns { why: 'age'|'lifeStage', guide, check } (the guide and dose-check wording) or null
+ */
+export function doseGate(c = {}) {
+  const f = new Set(cleanFlags(c.flags));
+  if ((c.age && c.age < 18) || c.minor) return { why: 'age',
+    guide: 'The supplement guide is for adults. Under 18, food comes first: ask a parent or your doctor before taking any supplement.',
+    check: 'Supplement checks are for adults. Under 18, ask a parent or your doctor before taking any supplement.' };
+  if (c.lifeStage || f.has('pregnant')) return { why: 'lifeStage',
+    guide: f.has('pregnant') && !c.lifeStage ? 'In pregnancy and while breastfeeding, your doctor or midwife decides what you take (folic acid and vitamin D are the usual ones). This guide stays off until then.'
+      : 'In pregnancy, while breastfeeding or when trying for a baby, your doctor or midwife decides what you take (folic acid and vitamin D are the usual ones). This guide stays off until then.',
+    check: 'In pregnancy, while breastfeeding or when trying for a baby, your doctor or midwife decides what you take and how much. The app does not check doses then.' };
+  return null;
+}
 export function guide(c = {}) {
   const f = new Set(cleanFlags(c.flags)), items = [], notes = [];
-  if (c.age && c.age < 18) return { blocked: 'The supplement guide is for adults. Under 18, food comes first: ask a parent or your doctor before taking any supplement.', items, notes };
-  if (f.has('pregnant')) return { blocked: 'In pregnancy and while breastfeeding, your doctor or midwife decides what you take (folic acid and vitamin D are the usual ones). This guide stays off until then.', items, notes };
+  const gate = doseGate(c); if (gate) return { blocked: gate.guide, gate: gate.why, items, notes };
   const meds = f.has('meds') ? ' You take regular medication: check with your doctor or pharmacist first.' : '';
   // Master brief (13 Dec 2026): with a declared medicine, or no age on file, nothing here counts as a go-ahead; every
   // surface that reads the guide (Food, chat, the supplement checker) treats the items as "ask first".
@@ -200,8 +218,9 @@ export function check(s = {}, c = {}) {
   const meds = f.has('meds') ? 'You take regular medication: check with your doctor or pharmacist before taking any of these.' : '';
   const out = (kind, text, caution = '') => ({ kind, key: k?.id || null, onGuide, text, caution: [caution, meds].filter(Boolean).join(' ') });
   let onGuide = false;
-  if (c.age && c.age < 18) return { kind: 'blocked', key: k?.id || null, onGuide, text: 'Supplement checks are for adults. Under 18, ask a parent or your doctor before taking any supplement.', caution: '' };
-  if (f.has('pregnant')) return out('doctor', 'In pregnancy and while breastfeeding, your doctor or midwife decides what you take and how much. The app does not check doses then.');
+  const gate = doseGate(c); // the shared rule (19 Dec 2026): age band and life stage count, not only an exact age or a flag
+  if (gate?.why === 'age') return { kind: 'blocked', key: k?.id || null, onGuide, text: gate.check, caution: '' };
+  if (gate) return out('doctor', gate.check);
   if (!k) return out('unknown', 'The app doesn\'t have enough research to judge this one. Ask a pharmacist or your doctor, or ask QK.');
   if (k.ironRule) return out('doctor', 'Iron: only if your doctor advises it after a blood test. The app does not check iron doses.');
   if (k.askFirst) return out('doctor', 'Berberine acts like a medicine and can interact with medicines, including metformin. Take it only if your doctor agrees.', 'Never in pregnancy or while breastfeeding.');
@@ -261,6 +280,20 @@ export function contents(text = '') { return readContents(text).found.map(({ key
  * The product's own nutrient (its name) counts from its dose unless its contents already list that nutrient, so it is
  * neither dropped nor counted twice (17 Dec 2026).
  */
+/**
+ * One day of the client's own supplement list, kept apart (journey brief, 19 Dec 2026). Reproduced on v306: Food summed
+ * the whole saved list and showed it as "… today, above the usual daily limit" whatever had been taken or skipped.
+ *   projected: totals over the limit if everything on the list is taken (a plan, never called "today"). It does not
+ *              change with Skip or Undo, so a warning never disappears because an item was skipped.
+ *   taken:     totals over the limit from the items marked Taken that day (with that day's food caffeine).
+ *   counts:    taken, skipped and not marked (unknown: never shown as skipped, never counted as taken).
+ * @param mark id => { s: 'taken'|'skip' } | null for the day
+ */
+export function dayStatus(mine = [], mark = () => null, foodCaffeine = 0) {
+  const st = m => mark(m.id)?.s || null, taken = mine.filter(m => st(m) === 'taken');
+  return { projected: totals(mine, foodCaffeine).filter(x => x.over), taken: totals(taken, foodCaffeine).filter(x => x.over),
+    counts: { taken: taken.length, skipped: mine.filter(m => st(m) === 'skip').length, unknown: mine.filter(m => !st(m)).length } };
+}
 export function totals(mine = [], foodCaffeine = 0) {
   const sum = {}, row = key => (sum[key] ||= { amount: 0, sources: [], unresolved: [] });
   const put = (key, amount, src) => { const r = row(key); r.amount += amount; if (!r.sources.includes(src)) r.sources.push(src); };
@@ -475,8 +508,9 @@ export function contextOf(S = {}, { cycleStatus = null } = {}) {
 }
 /** Why this person gets food-only advice, as words for "You told the app about [X]…", or null. */
 export function restrictedBy(c = {}) {
-  if ((c.age && c.age < 18) || c.minor) return 'your age';
-  if (c.lifeStage) return 'pregnancy, breastfeeding or trying for a baby';
+  const gate = doseGate(c);
+  if (gate?.why === 'age') return 'your age';
+  if (gate && c.lifeStage) return 'pregnancy, breastfeeding or trying for a baby';
   const f = new Set(cleanFlags(c.flags)), names = { meds: 'a regular medicine', pregnant: 'pregnancy or breastfeeding', kidney: 'a kidney condition', liver: 'a liver condition', thyroid: 'a thyroid condition', heart: 'a heart or blood-pressure condition', pmos: 'PMOS (previously called PCOS)' };
   const cyc = { pmos: 'PMOS (previously called PCOS)', thyroid: 'a thyroid condition', pregnant: 'pregnancy', postpartum: 'breastfeeding or a recent birth' };
   const why = [...Object.keys(names).filter(k => f.has(k)).map(k => names[k]), ...(cyc[c.cycleStatus] ? [cyc[c.cycleStatus]] : [])];
@@ -490,7 +524,7 @@ export function restrictedBy(c = {}) {
  *   name, dose, ul, lead: "If you'd rather top up faster:" }, line: string|null, doctor: boolean, retestAt, why, src, clash? }]
  */
 export function fromBloods(signals = [], c = {}) {
-  const out = [], restricted = restrictedBy(c), kid = (c.age && c.age < 18) || c.minor, stack = totals(c.mine || []), noAge = !(+c.age > 0);
+  const out = [], restricted = restrictedBy(c), kid = doseGate(c)?.why === 'age', stack = totals(c.mine || []), noAge = !(+c.age > 0);
   for (const s of signals) {
     const id = s.id, at = s.at || Date.parse(s.date) || Date.now();
     const urgent = s.band === 'urgent', red = urgent ? 'urgent' : RED[id] || (s.hormone ? 'hormone' : null);

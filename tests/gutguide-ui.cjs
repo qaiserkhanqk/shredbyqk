@@ -26,9 +26,14 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     await p.evaluate(() => { const S = window.__shred.S; (S.food ||= {}).log ||= []; const now = Date.now();
       S.food.log.push({ id: 'g1', at: now - 3600e3, meal: 'lunch', name: 'Daal chawal', fibre: 9 }, { id: 'g2', at: now - 1800e3, meal: 'lunch', name: 'Dahi', fibre: 0 }); });
     await tap('.tabs [data-tab=longevity]'); await p.waitForTimeout(400);
-    const row = await p.$('#lgGut');
-    check('Longevity has a Gut health row with this week\'s plants', !!row && /Gut health/.test(await row.textContent()) && /2 of 30 plants this week/.test(await row.textContent()), row ? await row.textContent() : 'missing');
-    check('it shows fermented days', /fermented food on 1 day\b/.test(await row?.textContent() || ''));
+    // 19 Dec 2026 (journey brief "Gut and digestion"): the two Gut entries are one card. Same facts as before (title, this
+    // week's plants, fermented days, the guide opens from it); #lgGut is now its "Review food patterns" button, and the
+    // card also offers "Log a symptom". Exactly one Gut entry in the records.
+    const card = await p.$('#lgGutCard'), row = await p.$('#lgGut'), cardText = card ? await card.textContent() : 'missing';
+    check('Longevity has a Gut health card with this week\'s plants', !!card && !!row && /Gut health/.test(cardText) && /2 of 30 plants this week/.test(cardText), cardText);
+    check('it shows fermented days', /fermented food on 1 day\b/.test(cardText));
+    check('one Gut entry, with Log a symptom and Review food patterns', (await p.$$eval('.lg-records > *', xs => xs.filter(x => /gut/i.test(x.innerText.split('\n')[0])).length)) === 1
+      && /Log a symptom/.test(await p.textContent('#lgGutLog')) && /Review food patterns/.test(await row.textContent()));
     await row.click(); await p.waitForSelector('.gg-sheet', { timeout: 5000 }).catch(() => {});
     check('the gut guide opens', (await p.textContent('#ggTitle').catch(() => '')).trim() === 'Your gut');
     check('the ring counts the logged plants', /2 of 30 different plants/.test(await p.getAttribute('.gg-ring', 'aria-label') || ''));
@@ -95,7 +100,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     await tap('[data-av=gut]'); await p.waitForSelector('.gg-sheet', { timeout: 5000 }).catch(() => {});
     check('"Open the gut guide" goes back to the guide', !!(await p.$('.gg-sheet')) && !(await p.$('.av-sheet:not(.gg-sheet)')));
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-    check('closing refreshes the Longevity row', /3 of 30 plants/.test(await p.textContent('#lgGut')), await p.textContent('#lgGut'));
+    check('closing refreshes the Longevity card', /3 of 30 plants/.test(await p.textContent('#lgGutCard')), await p.textContent('#lgGutCard'));
 
     // Organ tap on the canvas: open the viewer directly and tap where the liver is drawn.
     const hit = await p.evaluate(async () => {

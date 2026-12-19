@@ -129,7 +129,7 @@ export function mealNumbers(e) {
   return kcal != null && protein != null && kcal >= 0 && protein >= 0 ? { kcal, protein } : null;
 }
 // A portion that is present must be above zero (servings, grams, qty); an absent one is fine (older entries).
-const portionOK = e => [e.qty, e.servings, e.grams, e.opts?.servings, e.opts?.grams].every(v => v === undefined || v === null || (scalar(v) ?? 0) > 0);
+// portionOK (a present portion must be above zero) is exported below with the food-pattern helpers.
 /** A class or calm break with evidence it was finished. Older finished entries omitted the duration; a recorded one
  *  must be above zero. Ended early, not completed, or still pending: not finished (the attempt stays in history). */
 export function finishedTimer(c) {
@@ -157,6 +157,27 @@ export function recordWhy(kind, x, now = Date.now()) {
 }
 /** The signature two copies of the same meal share (a stable id, else time, name and numbers). */
 export const mealSig = e => (typeof e.id === 'string' || typeof e.id === 'number') ? `id:${e.id}` : `${e.at}|${e.name ?? ''}|${e.kcal}|${e.protein}`;
+/* ---------- What was eaten, for food patterns and activation (journey brief checks 22, 24, 25; 19 Dec 2026) ----------
+ * foodWhy(e) says why a food entry cannot be read as food the person ate, or null. The same reasons as recordWhy (demo,
+ * preview, aborted, deleted, invalid, draft, unconfirmed, future) plus a zero or negative portion, which recordWhy('meal')
+ * already rejects. Calories are NOT required here: a deliberate log without numbers (calorie-free mode, a name-only
+ * entry) still says what was eaten, and no number is invented for it. recordWhy('meal') stays the stricter rule for
+ * anything that counts calories or protein. eatenFood(log) is the list every food pattern reads (Gut, appearance
+ * patterns): valid entries, each meal once by mealSig, so a synced or repeated copy never counts twice. */
+export const portionOK = e => [e.qty, e.servings, e.grams, e.opts?.servings, e.opts?.grams].every(v => v === undefined || v === null || (scalar(v) ?? 0) > 0);
+export function foodWhy(e, now = Date.now()) {
+  const why = recordWhy('record', e, now);
+  return why || (portionOK(e) ? null : 'invalid');
+}
+export function eatenFood(log = [], now = Date.now()) {
+  const seen = new Set(), out = [];
+  for (const e of Array.isArray(log) ? log : []) {
+    if (foodWhy(e, now)) continue;
+    const sig = mealSig(e); if (seen.has(sig)) continue;
+    seen.add(sig); out.push(e);
+  }
+  return out;
+}
 // Hooper-style morning items are 1–7 (1 best). A value outside that, or missing, is not an answer.
 const hooper = v => { const n = num(v); return n != null && n >= 1 && n <= 7 ? n : null; };
 /** A morning check-in's answers, each validated on its own: { at, sleepH, sleepQ, fatigue, stress, soreness, answered }. */

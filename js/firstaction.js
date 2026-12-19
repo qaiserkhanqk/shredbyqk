@@ -21,13 +21,15 @@
 //   rehab    a completed prescribed rehab session (the session check-in or logged rehab sets on a completed day)
 // Never an action: opening a screen, choosing a route, a notification, a wearable import alone, a self-report
 // ("did you train?" yes), a pain or morning note, demo or preview data.
-import { keyOf, validSet, validRecord, calmFinished, rehabOn, rehabSessionTimes, sessionIndex, kindOf } from './evidence.js';
+import { keyOf, validSet, validRecord, foodWhy, calmFinished, rehabOn, rehabSessionTimes, sessionIndex, kindOf } from './evidence.js';
 
 export const ACTION_KINDS = Object.freeze(['workout', 'class', 'move', 'calm', 'meal', 'rehab']);
 const NOT_ACTION = new Set(['safety-stop']); // [J] see above
 
-/** A genuine meal: a real, undeleted food entry that names a food. */
-export const genuineMeal = (e, now = Date.now()) => validRecord(e, now) && !!e.ref;
+/** A genuine meal: a real, undeleted food entry that names a food. 19 Dec 2026 (journey brief check 22): the same food
+ *  rule as js/evidence.js foodWhy, so a zero or negative portion is not an activation, as it is not evidence anywhere
+ *  else. Calories are not required: a deliberate calorie-free log still counts, with no invented numbers. */
+export const genuineMeal = (e, now = Date.now()) => foodWhy(e, now) === null && !!e.ref;
 /** An easy-movement timer that ran to its end. */
 export const finishedMove = (m, now = Date.now()) => validRecord(m, now) && Number(m.minutes) > 0;
 

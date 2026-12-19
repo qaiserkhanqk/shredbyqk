@@ -65,6 +65,7 @@ import * as TAGS from './daytags.js';
 import * as NOTE from './weeknote.js';
 import * as UN from './urgent-note.js'; // urgent help for the weekly note and the food box (M1, 18 Dec 2026)
 import * as MR from './mealremind.js';
+import { eatenFood } from './evidence.js'; // the food entries that count as eaten (19 Dec 2026)
 import { foodNotes } from './foodsync.js';
 
 const $ = s => document.querySelector(s);
@@ -276,7 +277,9 @@ export function initFood(c) {
     const sm = e.target.closest('[data-savemeal]');
     if (sm) { const its = dayItems().filter(i => i.meal === sm.dataset.savemeal); const name = typeof prompt === 'function' ? prompt('Name this meal (e.g. Ammi\'s daal chawal)', labelOf(its)) : labelOf(its); if (name === null) return; const m = saveMeal(name, its); if (m) { (F().meals ||= []).unshift(m); F().meals = F().meals.slice(0, 40); ctx.persist(); renderFood(); ctx.toast(`Saved. Search “${m.name}” or tap it on Food.`); } return; }
     const cp = e.target.closest('[data-copy]');
-    if (cp) { const meal = cp.dataset.copy || null, its = copyOf(F().log, viewDays, meal || null, Date.now()); const back = viewDays; viewDays = 0; logItems(its, 'copy', !meal); renderFood(); ctx.toast(meal ? `${meal} copied to today` : `${dayName(back)} copied to today`); return; }
+    // 19 Dec 2026 (journey brief): a copied meal keeps the slot it came from (yesterday's breakfast stays Breakfast when
+    // copied at 8 pm); it was put in the slot of the current hour. The client can still move it with the meal picker.
+    if (cp) { const meal = cp.dataset.copy || null, its = copyOf(F().log, viewDays, meal || null, Date.now()); const back = viewDays; viewDays = 0; logItems(its, 'copy', true); renderFood(); ctx.toast(meal ? `${meal} copied to today` : `${dayName(back)} copied to today`); return; }
     const del = e.target.closest('[data-del]');
     if (del) { // 18 Dec 2026 (overnight UX audit): ✕ took a food off with no way back. Undo puts the same entry back once.
       const it = byId(del.dataset.del), at = F().log.indexOf(it); removeEntries([del.dataset.del]);
@@ -562,27 +565,32 @@ function suppContext() {
   const S = ctx.S, p = S.profile || {}, now = Date.now(), t = N.targets(p);
   const days = [...new Set(F().log.filter(e => now - e.at <= 14 * 864e5).map(e => new Date(e.at).toDateString()))];
   const last7 = [0, 1, 2, 3, 4, 5, 6].map(i => N.dayTotals(F().log, now - i * 864e5)).filter(d => d.items.length);
-  const checks = [...(S.readiness || []), ...(S.checkinLog || [])].filter(c => now - c.at <= 4 * 864e5), vitD = (S.longevity?.bloods || []).filter(b => b.id === 'vitd').sort((a, b) => b.at - a.at)[0];
+  // Vitamin D through the bloods plan's freshness rule (19 Dec 2026, journey brief): a removed, unreadable or over-a-year-old
+  // result never sets the dose line; a corrected one replaces the old. Food and Muhammad both read this context.
+  const checks = [...(S.readiness || []), ...(S.checkinLog || [])].filter(c => now - c.at <= 4 * 864e5), vitD = BP.freshLatest(S, 'vitd', now);
   const veg = ['veg', 'eggetarian'].includes(F().planAnswers?.diet);
   return { age: +p.age || null, sex: p.sex, goal: p.goal, trainDays: S.plan?.days?.length || +p.trainDays || 0,
     proteinAvg: last7.length >= 3 ? last7.reduce((a, d) => a + d.protein, 0) / last7.length : null, proteinTarget: t?.protein || null,
     weightKg: +p.weightKg || null, stressHigh: (p.stressScore || 0) >= 7 || checks.filter(c => c.stress === 'high' || c.mood === 'stressed').length >= 2,
     fishDays: SUPP.fishDays(F().log, now), loggedDays: days.length, sleepPoor: checks.filter(c => c.sleep === 'bad').length >= 2 || (S.profile.sleepScore || 10) <= 4,
     vitD: vitD ? vitD.si : null, flags: [...new Set([...SUPP.declaredFlags(S), ...(veg ? ['veg'] : [])])],
-    confirmedNone: F().supp?.confirmedNone === true || p.healthConfirmedNone === true };
+    confirmedNone: F().supp?.confirmedNone === true || p.healthConfirmedNone === true,
+    // The shared dose rule needs the age band and the life stage too (js/supplements.js doseGate, checks 14-15).
+    minor: SUPP.contextOf(S).minor, lifeStage: SUPP.contextOf(S).lifeStage };
 }
+const noDoses = c => SUPP.doseGate(c)?.why === 'age'; // under 18 by age or age band: no list of their own either
 /** For Muhammad: the guide as a short list, and the client's own list with the app's check of each. */
 export function chatSupplements() {
   const c = suppContext(), g = SUPP.guide(c), took = new Set(F().supp?.ticks?.[dayKey(Date.now())] || []);
   const mine = (F().supp?.mine || []).map(m => { const v = SUPP.check(m, c); return { name: m.name, dose: m.dose || '', time: SUPP.TIMES.find(t => t.id === m.time)?.label || '', kind: v.kind, check: v.text, takenToday: took.has(m.id) }; });
-  return g.blocked ? { blocked: g.blocked, mine: c.age && c.age < 18 ? [] : mine } : { items: g.items.map(i => ({ name: i.name, dose: i.dose, askFirst: !!i.askFirst })), mine };
+  return g.blocked ? { blocked: g.blocked, mine: noDoses(c) ? [] : mine } : { items: g.items.map(i => ({ name: i.name, dose: i.dose, askFirst: !!i.askFirst })), mine };
 }
 /* My supplements: what they take, a daily tick (stored per day key, like water), and the app's check of each one. */
 const suppTook = () => new Set(viewDays < 0 ? [] : F().supp?.ticks?.[dayKey(viewT())] || []);
 const suppWhen = () => viewDays === 0 ? 'today' : dayName(viewDays).toLowerCase();
 let suppAddOpen = false;
 function mySuppHTML(c) {
-  if (c.age && c.age < 18) return '';
+  if (noDoses(c)) return '';
   const S = F().supp || {}, mine = S.mine || [], future = viewDays < 0, took = suppTook(), when = suppWhen();
   const guideIds = new Set(SUPP.guide(c).items.filter(i => !i.askFirst).map(i => i.id)), extra = mine.filter(m => !guideIds.has(SUPP.match(m.name)?.id));
   const dayFood = viewDays < 0 ? [] : N.dayTotals(F().log, viewT()).items;
@@ -637,24 +645,29 @@ function renderSuppToday(focusId) {
   const c = suppContext(), mine = F().supp?.mine || [], future = viewDays < 0, when = suppWhen(), day = dayKey(viewT());
   // Under 18: no supplement tracking or checks (the guide and My supplements follow the same rule). Before targets
   // and with nothing saved there is nothing to track yet (UX sweep #10), so the section stays out of the way.
-  if ((c.age && c.age < 18) || (!mine.length && !N.targets(ctx.S.profile))) { box.hidden = true; box.innerHTML = ''; return; }
+  if (noDoses(c) || (!mine.length && !N.targets(ctx.S.profile))) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
   const hhmm = at => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   // Safety first, at the item and above the buttons: a dose above the usual range, or a reason to ask a doctor first.
   const dayFood = future ? [] : N.dayTotals(F().log, viewT()).items;
-  const over = SUPP.totals(mine, SUPP.foodCaffeine(dayFood)).filter(x => x.over);
+  // Projected (everything on the list) and taken (marked Taken that day) are kept apart (js/supplements.js dayStatus,
+  // 19 Dec 2026): the list's total is never called "today", and its warning stays through Skip and Undo.
+  const ds = SUPP.dayStatus(mine, id => (future ? null : suppMark(id, day)), SUPP.foodCaffeine(dayFood));
   const rows = mine.map(m => {
     const v = SUPP.check(m, c), t = SUPP.TIMES.find(x => x.id === m.time), mk = future ? null : suppMark(m.id, day);
     const warns = [...(['above', 'doctor', 'blocked', 'unclear'].includes(v.kind) ? [v.text] : []),
-      ...over.filter(x => x.sources.includes(m.name)).map(x => `${x.name}: ${fmt(x.amount)} ${x.unit} today, above the usual daily limit of ${fmt(x.max)} ${x.unit}.`)];
+      ...ds.projected.filter(x => x.sources.includes(m.name)).map(x => `${x.name}: ${fmt(x.amount)} ${x.unit} a day if you take everything on your list, above the usual daily limit of ${fmt(x.max)} ${x.unit}.`),
+      ...ds.taken.filter(x => x.sources.includes(m.name)).map(x => `${x.name}: ${fmt(x.amount)} ${x.unit} from what you marked taken ${when}, above the usual daily limit of ${fmt(x.max)} ${x.unit}.`)];
     const meta = [m.dose, t ? tr(t.label) : ''].filter(Boolean).join(' · ');
     const act = future ? '' : mk
       ? `<span class="supp-state ${mk.s}">${mk.s === 'taken' ? '✓ ' + tr('Taken') : tr('Skipped')}${mk.at && viewDays === 0 ? ` <span class="data">${hhmm(mk.at)}</span>` : ''}</span><button type="button" class="linkbtn supp-undo" data-suppmark="${esc(m.id)}|undo" aria-label="${esc(tr('Undo'))}: ${esc(m.name)}, ${esc(mk.s === 'taken' ? tr('taken') : tr('skipped'))} ${esc(when)}">${tr('Undo')}</button>`
       : `<button type="button" class="ghost supp-take" data-suppmark="${esc(m.id)}|taken" aria-label="${esc(m.name)} taken ${esc(when)}">${tr('Taken')}</button><button type="button" class="linkbtn supp-skip" data-suppmark="${esc(m.id)}|skip" aria-label="Skip ${esc(m.name)} ${esc(when)}">${tr('Skip')}</button>`;
     return `<div class="supp-row${mk ? ' ' + mk.s : ''}" data-suppitem="${esc(m.id)}"><div class="supp-what"><b>${esc(m.name)}</b>${meta ? `<span class="muted small">${esc(meta)}</span>` : ''}${warns.map(w => `<span class="small supp-warn" role="note">${esc(w)}</span>`).join('')}</div><div class="supp-act" aria-live="polite">${act}</div></div>`;
   }).join('');
-  const done = future ? 0 : mine.filter(m => suppMark(m.id, day)).length;
-  box.innerHTML = `<div class="card-head"><b>${tr('My supplements')}</b>${mine.length && !future ? `<span class="data small">${done} / ${mine.length} ${tr('marked')}</span>` : ''}</div>
+  const n = ds.counts, done = future ? 0 : n.taken + n.skipped;
+  const tally = [n.taken ? `${n.taken} ${tr('taken')}` : '', n.skipped ? `${n.skipped} ${tr('skipped')}` : '', n.unknown ? `${n.unknown} ${tr('not marked')}` : ''].filter(Boolean).join(' · ');
+  box.innerHTML = `<div class="card-head"><b>${tr('My supplements')}</b>${mine.length && !future ? `<span class="data small" data-supptally aria-label="${esc(tally)}">${done} / ${mine.length} ${tr('marked')}</span>` : ''}</div>
+    ${mine.length && !future && done ? `<p class="muted small" style="margin:0" data-suppcounts>${esc(tally)}</p>` : ''}
     ${mine.length ? rows : `<p class="muted small" style="margin:0">${tr('None saved.')}</p>`}
     ${future && mine.length ? `<p class="muted small" style="margin:0">${tr('You can mark these on the day.')}</p>` : ''}
     <button type="button" class="linkbtn supp-manage" data-suppmanage>${tr('Manage supplements')}</button>`;
@@ -712,7 +725,7 @@ function renderSupp() {
   const c = suppContext(), g = SUPP.guide(c), mine = new Set(F().supp?.flags || []), took = suppTook(), future = viewDays < 0;
   const onList = id => (F().supp?.mine || []).find(m => SUPP.match(m.name)?.id === id);
   const takeBtn = i => { const m = onList(i.id), on = !!m && took.has(m.id);
-    return future || (c.age && c.age < 18) ? '' : `<button type="button" class="ghost supp-tick ${on ? 'on' : ''}" data-supptake="${esc(i.id)}" data-suppname="${esc(i.name)}" data-suppdose="${esc(i.dose)}" aria-pressed="${on}" aria-label="${esc(i.name)} taken ${esc(suppWhen())}">${on ? '✓ ' + tr('Taken') : tr('Take')}</button>`; };
+    return future || noDoses(c) ? '' : `<button type="button" class="ghost supp-tick ${on ? 'on' : ''}" data-supptake="${esc(i.id)}" data-suppname="${esc(i.name)}" data-suppdose="${esc(i.dose)}" aria-pressed="${on}" aria-label="${esc(i.name)} taken ${esc(suppWhen())}">${on ? '✓ ' + tr('Taken') : tr('Take')}</button>`; };
   // Folded until opened (QK, 2026-11-30: less on the Food page); stays open while they change their answers.
   box.innerHTML = `<details id="suppDet"${suppOpen || document.body.classList.contains('unfold') ? ' open' : ''}><summary class="card-head fold-sum"><b>Your supplement guide</b><span class="muted small">food first</span></summary>
     <div class="fq"><span class="eyebrow">Anything the app should know?</span><div class="chips-wrap">${SUPP.FLAGS.map(f => `<button type="button" class="mchip ${mine.has(f.id) || c.flags.includes(f.id) ? 'on' : ''}" data-suppflag="${f.id}" aria-pressed="${mine.has(f.id) || c.flags.includes(f.id)}">${esc(f.label)}</button>`).join('')}</div></div>
@@ -2591,7 +2604,10 @@ async function askNotify() {
   return false;
 }
 const mrOn = usual => MR.enabled(F().mealRemind, usual) && notifyLevel(ctx.S) !== 'off';
-const loggedSlots = t => new Set(F().log.filter(e => dayKeyOf(e.at) === dayKeyOf(t)).map(e => e.meal));
+// A meal counts once something other than a drink is logged in it (js/mealremind.js mealsEaten), from real entries only.
+const isDrinkEntry = e => (e.ref?.t === 'dish' && N.DISH[e.ref.id]?.kind === 'drink') || e.ref?.id === 'water';
+// Entries already put in for later that day still count, as before (end of that day); deleted, demo or unconfirmed ones never do.
+const loggedSlots = t => { const end = new Date(t); end.setHours(23, 59, 59, 999); return MR.mealsEaten(eatenFood(F().log, end.getTime()).filter(e => dayKeyOf(e.at) === dayKeyOf(t)), isDrinkEntry); };
 async function mealReminders({ opened = false } = {}) {
   if (!ctx) return;
   const now = Date.now(), today = dayKeyOf(now), f = F(), usual = MR.withStarter(MR.usualTimes(f.log, now), f.log, now);
