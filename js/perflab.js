@@ -21,6 +21,8 @@ export const CONSENT_VERSION = 1;
 export const ADULT_CONSENT = 'Your side-on video is sent to the app’s server, turned into joint-angle estimates and deleted straight away. Your coach sees the full report first and sends you a short plan. These are coaching and screening estimates, not a medical test.';
 export const PARENT_CONSENT = 'Under 18: a parent or guardian must agree before any video is sent. The video is deleted after reading; the numbers go to the club coach only.';
 export const SENT_LINE = 'Sent to your coach for review.';
+// A sample is never sent anywhere (review 04E): it says so, rather than implying a coach received it (19 Dec 2026).
+export const SAMPLE_LINE = 'Sample saved on this phone only. It was not sent to a club coach.';
 const DAY = 864e5;
 const SIDE = { L: 'left', R: 'right' };
 const round = v => Math.round(+v);
@@ -286,15 +288,23 @@ export function athleteVersion(test, draft, lib = null, { by = null, now = Date.
     findings: draft.findings.map(f => ({ text: String(f.text).trim(), matters: MATTERS[f.rule] || null, weakLink: WEAK_LINK[f.rule] || null, drills: (f.drills || []).map(d => ({ id: d.id, name: lib?.[d.id]?.name || d.id, sets: d.sets, reps: d.reps, perWeek: d.perWeek })) })),
     retestAt: draft.retestAt, keyNumbers: (test.keyNumbers || []).map(k => ({ k: k.k, label: k.label, v: k.v })),
     releasedBy: by, releasedAt: now,
+    // A sample keeps its origin through approval (journey brief check 11, 19 Dec 2026): the released version still
+    // says "invented numbers", so it never looks like a real measurement once a coach has passed it on.
+    ...(isSample(test) ? { sample: true } : {}),
   };
 }
+
+/** Invented demo numbers (sampleResult), at any stage: the test, its report or the released version. */
+export const isSample = x => !!(x && (x.sample || x.report?.sample));
 
 /**
  * The everyday weak links the coach's latest released programme already covers, and until when (its retest date plus
  * a grace period). { kinds: [], until: 0 } when there is none. reports: athleteView().reports (newest first).
  */
 export function coachCovers(reports = [], now = Date.now()) {
-  const r = [...(reports || [])].sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+  // A sample is a demonstration, not a programme: it never stands the app's own correctives down (journey brief check
+  // 11, 19 Dec 2026). Only real released programmes count.
+  const r = [...(reports || [])].filter(x => !isSample(x)).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
   const until = r?.retestAt ? r.retestAt + COVER_GRACE_DAYS * DAY : 0;
   if (!r || now >= until) return { kinds: [], until: 0 };
   const kinds = [...new Set((r.findings || []).filter(f => f.drills?.length).map(f => f.weakLink || null).filter(Boolean))];
@@ -385,7 +395,8 @@ export function compare(base, latest) {
 /** The athlete's own progress from approved versions only: per movement, first vs latest key numbers. */
 export function athleteProgress(reports) {
   const by = {};
-  for (const r of [...reports].sort((a, b) => a.at - b.at)) (by[r.preset] ||= []).push(r);
+  // Samples earn no progress (journey brief check 11, 19 Dec 2026): invented numbers are never a "first vs latest".
+  for (const r of [...reports].filter(x => !isSample(x)).sort((a, b) => a.at - b.at)) (by[r.preset] ||= []).push(r);
   return Object.entries(by).filter(([, rs]) => rs.length >= 2).map(([preset, rs]) => ({ preset, presetName: PRESETS[preset] || preset, tests: rs.length, from: rs[0].at, to: rs.at(-1).at, rows: compare(rs[0], rs.at(-1)) }));
 }
 
@@ -419,7 +430,7 @@ export function demoDb(profile = {}, now = Date.now()) {
   for (const [id, name, team, dob, c] of sample) db.athletes.push({ id, clubId: DEMO_CLUB, userId: null, name, team, dob, ...c });
   const t = (athleteId, days, preset, result, status) => {
     const report = buildReport(result, { preset }), at = now - days * DAY;
-    const test = { id: `demo-${athleteId}-${days}`, clubId: DEMO_CLUB, athleteId, recordedBy: LOCAL_COACH, at, preset, engine: report.engine, keyNumbers: keyNumbers(report), report, draft: draftFor(report, { now: at }), status };
+    const test = { id: `demo-${athleteId}-${days}`, clubId: DEMO_CLUB, athleteId, recordedBy: LOCAL_COACH, at, preset, engine: report.engine, keyNumbers: keyNumbers(report), report, draft: draftFor(report, { now: at }), status, ...(report.sample ? { sample: true } : {}) };
     db.tests.push(test);
     if (status === 'released') db.releases.push(athleteVersion(test, test.draft, null, { by: LOCAL_COACH, now: at }));
   };

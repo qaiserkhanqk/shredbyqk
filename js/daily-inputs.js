@@ -71,6 +71,28 @@ export function pickSleepSource({ recorded = [], reported = [] } = {}, inPeriod 
 }
 
 /**
+ * One sleep figure per wake day for a recent window (Home's Sleep tile and the Brain score's sleep habit; journey brief
+ * check 18, 19 Dec 2026). Same wake-day rules as sleepByWakeDay. Per day:
+ *   - hours the person typed for that day win: the morning card offers the device's hours and says "Change it if it's
+ *     wrong", so a typed figure is their own reading or their correction of the device;
+ *   - otherwise the recorded night;
+ *   - the two are never added.
+ * Returns { h (average, 1 decimal, or null below `min` days), nights, recorded, reported, corrected, days, from, to,
+ *   src: 'recorded' | 'reported' | 'mixed' | null }. corrected: days where a typed figure replaced a recorded night.
+ */
+export function sleepWindow(S, { now = Date.now(), days = 7, min = 2 } = {}) {
+  const sl = sleepByWakeDay(S, { now }), to = localDay(now), from = addDay(to, -(days - 1)), inP = d => d >= from && d <= to;
+  const by = new Map();
+  for (const x of sl.recorded) if (inP(x.day)) by.set(x.day, { ...x });
+  let corrected = 0;
+  for (const x of sl.reported) if (inP(x.day)) { if (by.has(x.day)) corrected++; by.set(x.day, { ...x }); }
+  const rows = [...by.values()], recorded = rows.filter(x => x.src === 'recorded').length, reported = rows.length - recorded;
+  const h = rows.length >= min ? Math.round(rows.reduce((a, x) => a + x.h, 0) / rows.length * 10) / 10 : null;
+  return { h, nights: rows.length, recorded, reported, corrected, days, from, to,
+    src: !rows.length ? null : !reported ? 'recorded' : !recorded ? 'reported' : 'mixed' };
+}
+
+/**
  * Self-reported mood, one per day: whole numbers 1–5 only, no future days, the later check-in when a day has two.
  * Returns { moods: [{ day, mood, at }], dropped: { invalid, future, duplicate } }.
  */

@@ -12,6 +12,8 @@
 //   they are fun and get people to come back; the app never claims they protect the brain.
 // - What protects the brain most is the rest of the app: exercise, sleep, calm, health checks and other people.
 
+import { sleepWindow } from './daily-inputs.js'; // one sleep figure per wake day (19 Dec 2026)
+
 const DAY = 864e5;
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -489,8 +491,10 @@ export function brainScore(S, now = Date.now()) {
   const B = S.brain || {};
   const ever = (B.drills || []).length + (B.games || []).length + Object.keys(B.lessons || {}).length + Object.keys(B.quran || {}).length;
   const moveDays = distinctDays([...within(S.sessions, now).filter(s => !s.demo), ...within(S.classes, now)]);
-  const sleeps = within(S.readiness, now).map(r => +r.sleepH).filter(h => h > 0);
-  const sleepH = sleeps.length >= 2 ? sleeps.reduce((a, b) => a + b, 0) / sleeps.length : null;
+  // Sleep hours by wake day from js/daily-inputs.js sleepWindow (journey brief check 18, 19 Dec 2026): recorded nights
+  // count, typed hours win on their own day, the two are never added. Before this only typed hours counted, so a
+  // watch wearer saw "–" on Home. Two days in the last seven are still needed.
+  const sleep = sleepWindow(S, { now }), sleepH = sleep.h;
   const calm = within(S.calm, now).length;
   const speed = within(B.drills, now).filter(d => d.kind === 'speed').length, games = within(B.games, now).filter(g => g.game !== 'speed').length;
   const learnDays = distinctDays([...within(B.reviews, now), ...Object.values(B.lessons || {}).filter(l => l.read).map(l => ({ at: l.read })).filter(x => x.at > now - 7 * DAY)]);
@@ -507,7 +511,7 @@ export function brainScore(S, now = Date.now()) {
   return {
     score, pillars: Object.fromEntries(Object.keys(p).map(k => [k, p[k] == null ? null : Math.round(p[k])])),
     fix: score == null ? 'Do one Speed Flash session to get your Brain score.' : p[low] >= 100 ? 'Everything is on track this week. Keep it going.' : (S.prefs?.secularCalm && PILLARS[low].fixSecular) || PILLARS[low].fix,
-    detail: { moveDays, sleepH: sleepH == null ? null : Math.round(sleepH * 10) / 10, calm, speed, games, learnDays },
+    detail: { moveDays, sleepH: sleepH == null ? null : Math.round(sleepH * 10) / 10, sleep, calm, speed, games, learnDays },
   };
 }
 

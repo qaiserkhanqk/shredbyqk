@@ -234,6 +234,7 @@ let hybridUI = null; // hybrid athlete + run recording (js/hybrid-ui.js)
 const hybridMod = () => (hybridUI ||= retryImport(import('./hybrid-ui.js'), () => { hybridUI = null; }).then(m => { m.initHybrid({ S, persist: () => persist(), toast: t => toast(t), say: t => say(t) }); return m; }));
 const cycleMod = () => (cycleUI ||= retryImport(import('./cycle/ui.js'), () => { cycleUI = null; }).then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onTracking: () => applyCycleFlag(), onLifeStage: x => { if (lifestage.setBreastfeeding(S.profile, 'cycle', x.breastfeeding) | (x.stage ? lifestage.setLifeStage(S.profile, 'cycle', x.stage) : false)) { persist(); try { dayBrainUI.refresh({ force: true }).catch(() => {}); } catch {} } } /* one life stage everywhere (13 Dec 2026 review, R2) */ }); return m; }));
 import { readFlags, setFlag } from './cycle/flags.js';
+import { cycleOffered, cycleHomeCard } from './cycle/visibility.js'; // one Cycle visibility rule (journey brief check 19, 19 Dec 2026)
 import * as journey from './journey.js';
 import * as laterq from './laterq.js';
 import * as ASK from './askbudget.js';
@@ -6634,9 +6635,9 @@ function applyCycleFlag() {
   if (man && readFlags().cycleTracking) setFlag('cycleTracking', false);
   $('#profileCycle').closest('label').hidden = man; drawMeCycle();
   $('#profileCycle').disabled = minor; $('#profileCycleNote').hidden = !minor; $('#profileCycleNote').textContent = minor ? ABOUT_NOTES.under18 : '';
-  const on = readFlags().cycleTracking; if (!on) LNX.syncChannel('cycle', []); /* tracking off: no period reminders left on the lock screen */ if ($('#homeCycle')) $('#homeCycle').hidden = !on; $('#cycle .back').hidden = false; /* five tabs for everyone; Cycle opens from the Home card (QK, 2026-12-13) */ drawHomeCycle(); if (!on && $('#cycle').classList.contains('on')) tab('today'); $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
+  const on = readFlags().cycleTracking; if (!on) LNX.syncChannel('cycle', []); /* tracking off: no period reminders left on the lock screen */ if ($('#homeCycle')) $('#homeCycle').hidden = !cycleHomeCard(S, { tracking: on }); /* a hidden feature hides the card too; 'Hide details on Home' only makes it plain (19 Dec 2026) */ $('#cycle .back').hidden = false; /* five tabs for everyone; Cycle opens from the Home card (QK, 2026-12-13) */ drawHomeCycle(); if (!on && $('#cycle').classList.contains('on')) tab('today'); $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
 // Availability is not tracking: opening it shows Cycle's own consent screen; nothing is saved before she agrees.
-function drawMeCycle() { const b = $('#meCycle'); if (b) b.hidden = !(S.profile.gender === 'woman' && +S.profile.age >= 18) || !!S.prefs?.cycleHidden; }
+function drawMeCycle() { const b = $('#meCycle'); if (b) b.hidden = !cycleOffered(S); } // one visibility rule (js/cycle/visibility.js, 19 Dec 2026)
 const exploreCycle = () => cycleMod().then(m => { m.exploreCycle(); tab('cycle'); });
 $('#meCycle')?.addEventListener('click', exploreCycle);
 $('#flagCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };
@@ -7038,7 +7039,7 @@ $('#obFood').onclick = e => {
   if (d || sh || pc) { persist(); drawObFood(); }
 };
 const cycleEligible = () => S.profile.gender === 'woman' && +S.profile.age >= 18; // 18+ policy; unknown age: not offered
-const toMind = () => { drawObMind(); $('#obCycleOffer').hidden = !cycleEligible() || S.prefs?.cycleHidden; obStep('obMind'); };
+const toMind = () => { drawObMind(); $('#obCycleOffer').hidden = !cycleEligible() || !cycleOffered(S); obStep('obMind'); };
 // "Explore Cycle" / "Sleep support" / "Maybe later": a choice of where to go after sign-up; nothing is saved or tracked.
 $('#obCycleOffer').onclick = e => { const b = e.target.closest('[data-cyoffer]'); if (!b) return; obCycleNext = b.dataset.cyoffer === 'later' ? null : b.dataset.cyoffer; $$('#obCycleOffer [data-cyoffer]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); };
 let obCycleNext = null;

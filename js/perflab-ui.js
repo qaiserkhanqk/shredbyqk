@@ -15,7 +15,7 @@ import * as OWN from './owner.js';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-let ctx = null, busy = false, sent = false;
+let ctx = null, busy = false, sent = false, sentSample = false; // sentSample: the last thing saved was a sample (never sent)
 
 export function initPerfLab(c) { ctx = c; }
 
@@ -69,7 +69,7 @@ export async function renderPerfLab() {
     ${receipt}
     <div class="card stack" id="pfRecord">${recordCard(gate, me)}</div>
     ${gate.ok && deepOffered() ? deepCard(ctx.S.deep) : ''}
-    <p class="muted small" id="pfStatus" role="status" ${sent ? '' : 'hidden'}>${sent ? P.SENT_LINE + ' You’ll see their notes here once they’ve looked at it.' : ''}</p>
+    <p class="muted small" id="pfStatus" role="status" ${sent ? '' : 'hidden'}>${sent ? (sentSample ? P.SAMPLE_LINE : P.SENT_LINE + ' You’ll see their notes here once they’ve looked at it.') : ''}</p>
     ${view.waiting ? `<div class="card"><p class="small" style="margin:0" id="pfWaiting"><b>${view.waiting} test${view.waiting > 1 ? 's' : ''} with your coach.</b> ${P.SENT_LINE}</p></div>` : ''}
     <div class="stack" id="pfReports">${view.reports.length ? view.reports.map(reportCard).join('') : '<div class="card"><p class="muted small" style="margin:0">No notes from your coach yet.</p></div>'}</div>
     ${progressCard(view.reports)}
@@ -153,7 +153,7 @@ function wire(st, gate) {
       // A sample stays on this phone: invented numbers never go to the coach's server (review 04E).
       else if (mode === 'cloud' && !result?.sample) await st.r.addTest(me, { result, preset, arm, lib: LIB });
       else { const { db } = P.addTest(P.loadDb(), { athleteId: me.id, by: P.LOCAL_ME, result, preset, arm, lib: LIB }); P.saveDb(db); }
-      sent = true; busy = false; await renderPerfLab(); // the result itself is never shown here
+      sent = true; sentSample = !!result?.sample; busy = false; await renderPerfLab(); // the result itself is never shown here
     } catch (e) { busy = false; if (btn) btn.disabled = false; if (OWN.isStale(e) || !st.p.live()) return renderPerfLab(); status(e.message || 'Sending failed. Try again.'); }
   };
   const go = $('#pfSend');
