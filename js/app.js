@@ -5091,6 +5091,9 @@ $('#restoreFile').onchange = async e => {
     const data = JSON.parse(await f.text());
     if (!data || typeof data !== 'object' || !Array.isArray(data.sessions)) throw new Error('not a Shred backup');
     if (!store.save(data)) { toast('Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.'); return; }
+    // 19 Dec 2026 (fu-pin): until the reload nothing may write the old in-memory data back over the backup (a sync or a
+    // coach answer finishing in these 800 ms did), and work started before the restore is obsolete. Same lock as the wipe.
+    wiping = true; owner.bump();
     toast('Restored. Reloading…'); setTimeout(() => location.reload(), 800);
   } catch { toast('That file isn\'t a Shred backup.'); }
 };
