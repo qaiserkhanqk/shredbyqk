@@ -63,8 +63,20 @@ None. No Supabase change, no stored-data change: all fixes read existing fields.
 - "Meal entry and repeats" beyond the copy slot and the eaten-food filter (one review / one save / one Undo for a batch,
   consolidating input tools, chai/daal/roti/mixed-dish portion tests) was not reworked.
 - Water and caffeine one-tap paths were read, not changed.
-- Browser checks: see the handback for which `.cjs` files were run; Urdu strings for the new "taken / skipped / not
-  marked" tally fall back to English (`food-ur.js` has no entry yet).
+- Urdu strings for the new "taken / skipped / not marked" tally fall back to English (`food-ur.js` has no entry yet).
+
+## Tests run (19–20 Dec 2026)
+
+- `tests/journey-nutrition.test.mjs`: 79 passed, 0 failed in Asia/Dubai and Asia/Karachi.
+- Full `test:unit` list (491 files) in both zones, run side by side: every file passes. Under that double load 12
+  (Dubai) and 14 (Karachi) files hit the 120 s limit or their own speed budgets (platetrack, foodvoice, motion-train,
+  kneecave, urdu-address, sim100, volume, domaintrain-*); each passed when run alone. The study100k pair needs Dubai
+  and passed there. The meal-phrases lines were a runner quoting slip; they pass with their arguments (135/135, 60/60,
+  40/40).
+- Browser, one file at a time: `gutguide-ui.cjs` 37/37, `nutrition-layout-1215.cjs` all pass,
+  `food-journeys-1218.cjs` 29/29, `longevity-layout-1215.cjs` all pass, `food.e2e.cjs` passed in Dubai and in Karachi.
+  A first `food.e2e.cjs` run, made while unit tests were still running, failed 3 checks (copy count 5 → 10 among them);
+  two later runs passed in full. Treat that as load flakiness to watch, not proven fixed.
 
 ## Needs QK, a clinician or a real phone
 
