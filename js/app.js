@@ -262,7 +262,7 @@ let bcUI = null, bcLoaded = null; // Brain and mood check (js/braincheck-ui.js)
 const bcMod = () => (bcUI ||= retryImport(import('./braincheck-ui.js'), () => { bcUI = null; }).then(m => { m.initBrainCheck({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return (bcLoaded = m); }));
 let seUI = null; // Mouth, eyes and ears (js/senses-ui.js)
 const seMod = () => (seUI ||= retryImport(import('./senses-ui.js'), () => { seUI = null; }).then(m => { m.initSenses({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return m; }));
-let hrnUI = null, hrnLoaded = null; // Hearing in noise check (js/hearing-ui.js), behind proto flag hearingCheck
+let hrnUI = null, hrnLoaded = null; // Listening practice (js/hearing-ui.js), behind proto flag listeningPractice (off for clients)
 const hrnMod = () => (hrnUI ||= retryImport(import('./hearing-ui.js'), () => { hrnUI = null; }).then(m => { m.initHearing({ S, persist: () => persist(), toast: t => toast(t) }); return (hrnLoaded = m); }));
 let gutUI = null; // Gut check and plan (js/gut-ui.js), behind GUT_FLAGS.digestionView
 const gutMod = () => (gutUI ||= retryImport(import('./gut-ui.js'), () => { gutUI = null; }).then(m => { m.initGut({ S, persist: () => persist(), toast: t => toast(t), go: id => tab(id) }); return m; }));
@@ -551,6 +551,9 @@ function tab(id, how) {
   // Leaving while the camera runs (a link, a notification or a stale route; the tabs are hidden in live view) ends the
   // session as End does, so the camera never keeps running behind another screen (19 Dec 2026, audit perf.md).
   if (live && !live.done && !$('#live').hidden) $('#endLive').click();
+  // Listening practice is internal (switch listeningPractice, off for clients): a link, bookmark or restored route to it
+  // opens Eye and ear symptoms instead (QK final brief §3, 19 Dec 2026). js/hearing-ui.js guards the screen too.
+  if (id === 'hearing' && !readProtoFlags().listeningPractice) id = 'senses';
   const cur = $('.screen.on')?.id || null, from = cameFrom || cur; cameFrom = null;
   if (how === 'tab' || how === 'link') navStack = [];
   else if (how !== 'back' && id !== cur) navStack = HH.forward(navStack, from, id, { y: Math.round(globalThis.scrollY || 0), focus: focusToken(), ...(from === 'train' ? { date: tdayKey } : {}) }, staticParent);

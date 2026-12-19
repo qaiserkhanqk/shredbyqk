@@ -10,7 +10,10 @@ ok('stand-out list speaks plainly and only from answers', () => {
 ok('red flags go to the doctor list first', () => {
   const p = SE.sensesPlan({ ulcer: true, suddenEye: true });
   assert.deepEqual(SE.redFlags({ ulcer: true, suddenEye: true }), ['ulcer', 'suddenEye']);
-  assert.ok(/3 weeks/.test(p.doctor[0])); assert.ok(/urgent eye care today/.test(p.doctor[1]));
+  // 19 Dec 2026, deliberate change (QK final brief §3): a saved answer to the old combined sudden-eye question is read
+  // as an emergency, because we cannot tell sight loss from floaters. Was: /urgent eye care today/.
+  assert.ok(/3 weeks/.test(p.doctor[0])); assert.ok(/Seek emergency care now/.test(p.doctor[1]));
+  assert.ok(/urgent eye care today/.test(SE.sensesPlan({ eyeUrgent: true }).doctor[0]));
 });
 ok('plan follows answers: bleeding gums, tobacco, screens, diabetes; minors get outdoor time', () => {
   const p = SE.sensesPlan({ bleed: true, tobacco: true, screens: true, diabetes: true });
