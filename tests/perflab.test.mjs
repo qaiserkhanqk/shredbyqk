@@ -80,8 +80,12 @@ threw = false; try { P.addTest(db, { athleteId: 'a2', by: 'u2', result: P.sample
 check('under-18 without parent consent: test refused', threw);
 threw = false; try { P.addTest(db, { athleteId: 'a1', by: 'u3', result: P.sampleResult('squat'), now: NOW }); } catch { threw = true; }
 check('someone else cannot add a test for an athlete', threw);
-let r = P.addTest(db, { athleteId: 'a1', by: 'u1', result: P.sampleResult('squat', { kneeL: 86, kneeR: 104, hipAddL: 14 }), preset: 'squat', lib: LIB, now: NOW }); db = r.db;
-const r2 = P.addTest(db, { athleteId: 'a1', by: 'analyst1', result: P.sampleResult('squat'), preset: 'squat', lib: LIB, now: NOW + 1 }); db = r2.db;
+// 19 Dec 2026 (journey brief check 11): a sample now keeps its origin through approval and earns no progress, so the
+// approval and progress checks below use the server-format fixture without its sample marker, as a real result would be.
+// The "samples earn nothing" side is checked in tests/journey-longevity.test.mjs.
+const real = x => { const { sample, ...rest } = x; return { ...rest, engine: { name: 'SAM 3D Body + OpenSim (server)' } }; };
+let r = P.addTest(db, { athleteId: 'a1', by: 'u1', result: real(P.sampleResult('squat', { kneeL: 86, kneeR: 104, hipAddL: 14 })), preset: 'squat', lib: LIB, now: NOW }); db = r.db;
+const r2 = P.addTest(db, { athleteId: 'a1', by: 'analyst1', result: real(P.sampleResult('squat')), preset: 'squat', lib: LIB, now: NOW + 1 }); db = r2.db;
 check('analyst can record for a club athlete', r2.test.recordedBy === 'analyst1');
 check('new test waits for review with the full report and an automatic draft', r.test.status === 'review' && r.test.report.rows.length > 3 && r.test.draft.findings.length >= 3);
 let av = P.athleteView(db, 'u1');
