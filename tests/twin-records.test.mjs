@@ -25,7 +25,10 @@ const view = (S, persona = null) => { const subject = subjectOf(S, persona); ret
   ok('G2 on when this phone switched it on', bodyReviewOn({ profile: {} }, on) === true);
   ok('G3 never for a known under-18 (age or age band)', bodyReviewOn({ profile: { age: 16 } }, on) === false && bodyReviewOn({ profile: { ageBand: 'under18' } }, on) === false);
 // 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app") and confirmed the Atlas licences. Was: off by default / unverified.
-  ok('G4 switching it off turns no other prototype off', Object.entries(readProtoFlags(mem({ [PROTO_KEY]: JSON.stringify({ bodyReview: false }) }))).filter(([k, v]) => !v && k !== 'bodyReview').length === 0);
+  // 19 Dec 2026 (final brief §3): listeningPractice now defaults OFF, so "no other flag off" is checked against each flag's
+  // own default instead of assuming every default is on. Same intent: switching bodyReview off changes nothing else.
+  { const base = readProtoFlags(mem({})), off = readProtoFlags(mem({ [PROTO_KEY]: JSON.stringify({ bodyReview: false }) }));
+    ok('G4 switching it off turns no other prototype off', Object.entries(off).filter(([k, v]) => k !== 'bodyReview' && v !== base[k]).length === 0); }
 }
 
 /* ---- 2. Subject: opaque, per person ---- */
