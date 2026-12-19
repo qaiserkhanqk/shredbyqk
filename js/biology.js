@@ -26,15 +26,26 @@ function fitage(S) {
     value: a ? `${a.fitnessAge}` : null, unit: a ? 'years' : '', sub: a && a.age ? `Your age ${a.age}${due ? ' · update due' : ''}` : due ? 'Update due' : null, dir: a && b ? dir(b.fitnessAge, a.fitnessAge) : null, prevAt: a && b ? b.at : null, source: 'Your fitness tests' };
 }
 function heart(S) {
-  const v = lastOf(S.vitals || []), hr = v.filter(x => (x.kind === 'hr' || x.kind === 'hrv') && x.bpm > 30 && x.bpm < 130), hrv = v.filter(x => x.kind === 'hrv' && x.rmssd > 0);
-  // Apple Health resting heart rate (S.health.data.daily.resting_hr: { day: { value } }), when the phone shares it.
-  const rs = Object.entries(S.health?.data?.daily?.resting_hr || {}).filter(([, x]) => x && x.value > 30).map(([k, x]) => ({ at: dayAt(k), bpm: Math.round(x.value) }));
-  const pulses = lastOf([...hr.map(x => ({ at: x.at, bpm: Math.round(x.bpm) })), ...rs]);
-  const p = pulses[pulses.length - 1], pp = pulses[pulses.length - 2], h = hrv[hrv.length - 1];
+  const v = lastOf(S.vitals || []), hrv = v.filter(x => x.kind === 'hrv' && x.rmssd > 0);
+  // Each pulse reading keeps its method (journey brief check 21, 19 Dec 2026): the phone camera (or the sensor named on
+  // the reading) and the resting heart rate a watch shares through Apple Health or Health Connect, per device. A
+  // direction is only ever drawn between two readings of the same series: a watch's overnight resting rate and a
+  // one-minute camera reading are measured differently, and a new sensor starts a new baseline.
+  const hr = v.filter(x => (x.kind === 'hr' || x.kind === 'hrv') && x.bpm > 30 && x.bpm < 130)
+    .map(x => ({ at: x.at, bpm: Math.round(x.bpm), series: `phone:${x.source || 'camera'}`, method: x.source && x.source !== 'camera' ? `Your ${x.source} reading` : 'The phone camera' }));
+  // Apple Health resting heart rate (S.health.data.daily.resting_hr: { day: { value, sourceName } }), when the phone shares it.
+  const rs = Object.entries(S.health?.data?.daily?.resting_hr || {}).filter(([, x]) => x && x.value > 30)
+    .map(([k, x]) => ({ at: dayAt(k), bpm: Math.round(x.value), series: `device:${x.sourceName || x.source || 'health'}`, method: x.sourceName ? `${x.sourceName} via Apple Health or Health Connect` : 'Apple Health or Health Connect' }));
+  const pulses = lastOf([...hr, ...rs]);
+  const p = pulses[pulses.length - 1], same = p ? pulses.filter(x => x.series === p.series) : [], pp = same[same.length - 2], h = hrv[hrv.length - 1];
+  const mixed = !!(p && pulses.some(x => x.series !== p.series));
   const at = Math.max(p?.at || 0, h?.at || 0) || null;
   return { id: 'heart', title: 'Heart', go: 'vitals', at,
     value: p ? `${p.bpm}` : h ? `${Math.round(h.rmssd)}` : null, unit: p ? 'bpm resting pulse' : h ? 'ms HRV' : '',
-    sub: p && h ? `HRV ${Math.round(h.rmssd)} ms` : null, dir: p && pp ? dir(pp.bpm, p.bpm, 1) : null, prevAt: p && pp ? pp.at : null, source: rs.length ? 'Apple Health and the phone camera' : 'The phone camera' };
+    sub: p && h ? `HRV ${Math.round(h.rmssd)} ms` : null, dir: p && pp ? dir(pp.bpm, p.bpm, 1) : null, prevAt: p && pp ? pp.at : null,
+    // The source names the series the latest reading (and any direction) comes from, not every source on file.
+    source: p ? p.method + (mixed ? '; other methods are kept as their own series' : '') : rs.length ? 'Apple Health and the phone camera' : 'The phone camera',
+    series: p?.series || null, changeAt: p && pp ? p.at : null };
 }
 const SKIN_SIGNS = ['shine', 'spots', 'redness', 'breakouts'];
 function skin(S) {
@@ -47,10 +58,18 @@ function skin(S) {
     ...(() => { const fair = a && b && similarLight(b.light, a.light); return { sub: a && b ? (fair ? 'Visible signs vs last check' : 'Retake in the same light to compare') : null, dir: fair ? dir(avg(b), avg(a), 8) : null, prevAt: fair ? b.at : null, source: 'Skin checks in similar light' }; })(),
     value: n ? `${n}` : null, unit: n ? (n === 1 ? 'skin check' : 'skin checks') : '' };
 }
+const VIEW_NAME = { crown: 'Crown', parting: 'Parting', front: 'Front hairline', templeL: 'Left temple', templeR: 'Right temple' }; // js/scalp.js VIEWS short names
 function hair(S) {
   const xs = lastOf(S.beauty?.hair?.counts || []), a = xs[xs.length - 1], b = xs[xs.length - 2];
-  return { id: 'hair', title: 'Hair', go: 'hair', at: a?.at ?? null,
-    value: a ? `${a.n}` : null, unit: a ? 'hairs, comb count' : '', sub: null, dir: a && b ? dir(b.n, a.n, 5) : null, prevAt: a && b ? b.at : null, source: 'Your comb counts' };
+  // A dated scalp photo is Hair activity too (journey brief check 20, 19 Dec 2026): the row shows when it was taken and
+  // which view, never a value, a direction or "assessed". Photo history stays separate from comb counts, and the
+  // direction still comes only from two comb counts.
+  const ph = lastOf(S.beauty?.hair?.scalp?.scans || []), last = ph[ph.length - 1];
+  const photo = last ? `${VIEW_NAME[last.view] || 'Scalp'} photo ${ago(last.at).toLowerCase()}` : null;
+  const at = Math.max(a?.at || 0, last?.at || 0) || null;
+  return { id: 'hair', title: 'Hair', go: 'hair', at,
+    value: a ? `${a.n}` : null, unit: a ? 'hairs, comb count' : '', sub: photo, dir: a && b ? dir(b.n, a.n, 5) : null, prevAt: a && b ? b.at : null,
+    source: 'Your comb counts', changeAt: a && b ? a.at : null, ...(last ? { photoAt: last.at, photoView: last.view || null } : {}) };
 }
 function bloods(S) {
   const log = S.longevity?.bloods || [], latest = latestAll(log, S.profile?.sex), look = latest.filter(r => ['urgent', 'review', 'outside'].includes(r.level)).length;
