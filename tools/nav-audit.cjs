@@ -129,7 +129,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
     const add = p.locator('button:visible', { hasText: /^\s*(Add|Log)/ }).first(); if (!(await add.count())) return false; await add.click(); taps++; return true; });
   await task('Enter today\'s weight', async () => { if (await p.isVisible('#hwKg').catch(() => false)) { await type('#hwKg', '72.4'); await tap('#hwKgSave'); return true; } // Home, on a check-in day
     await tap('.tabs [data-tab=food]'); if (!(await p.$eval('#foodMore', d => d.open).catch(() => true))) await tap('#foodMore > summary'); const k = await p.$('#wkKg'); if (!k) return false; await k.scrollIntoViewIfNeeded(); await type('#wkKg', '72.4'); await tap('#wkSave'); return true; });
-  await task('Start today\'s workout', async () => { for (const s of ['#nextBtn', '#heroStart', '#planStart']) if (await p.isVisible(s).catch(() => false)) { await tap(s); return true; }
+  await task('Start today\'s workout', async () => { for (const s of ['#hwStart', '#tcBtn', '#nextBtn', '#heroStart', '#planStart']) if (await p.isVisible(s).catch(() => false)) { await tap(s); return true; }
     await tap('.tabs [data-tab=train]'); for (const s of ['#planStart', '#startGuided', '#startCam']) if (await p.isVisible(s).catch(() => false)) { await tap(s); return true; } return false; });
   await task('Open rehab', async () => { for (const s of pathTo.rehab || []) await tap(`.screen.on ${s}, ${s}`); return (await screenOn()) === 'rehab'; });
   await task('Open cycle tracking', async () => { for (const s of pathTo.cycle || []) await tap(`.screen.on ${s}, ${s}`); return (await screenOn()) === 'cycle'; });
