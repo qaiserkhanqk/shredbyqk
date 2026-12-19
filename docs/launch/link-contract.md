@@ -41,7 +41,7 @@ No public domain is written into the app. `ENTRY.publicBase` in `js/entry-links.
 
 ### Local preview route
 
-`<app address>#link-preview?go=<dest>&c=<code>&l=<lang>` shows exactly the card a real link would show, marked "Preview only", and records nothing. Use it to check a code before printing a QR or publishing a video, e.g. `http://localhost:8080/#link-preview?go=strength&c=v-squat01`.
+`<app address>#link-preview?go=<dest>&c=<code>&l=<lang>` shows exactly the card a real link would show, marked "Preview only", and records nothing. Its buttons only close the card (19 Dec 2026: they used to route for real, so Continue there began a sign-up or let a guest in). Use it to check a code before printing a QR or publishing a video, e.g. `http://localhost:8080/#link-preview?go=strength&c=v-squat01`.
 
 ## Privacy rules
 

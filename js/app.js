@@ -6649,7 +6649,8 @@ function drawObAreas() { $('#obAreas').innerHTML = SD.ROUTES.map(r => `<button t
 function drawObAreasOld() { $('#obAreas').innerHTML = [...journey.AREAS.filter(a => a.id !== 'mental'), ...journey.AREAS.filter(a => a.id === 'mental')].map(a => `<button type="button" data-area="${a.id}" data-focus="${a.focus}"><b>${esc(a.label)}</b><span>${esc(a.sub)}</span></button>${a.id === 'performance' ? OB_HYBRID : ''}`).join(''); }
 const toAbout = () => { renderAbout(); if ($('#aboutName') && S.profile.name) $('#aboutName').value = S.profile.name; obStep('obAbout'); };
 const toRoute = () => { drawObAreas(); obStep('obRoute'); };
-$('#obMake').onclick = () => { try { milestone(S, 'signup'); } catch {} obDraft ||= loadObDraft() || SD.blankDraft(obOwner()); saveObDraft(); toAbout(); }; // sign-up begun (17 Dec 2026)
+const beginSignUp = () => { try { milestone(S, 'signup'); } catch {} obDraft ||= loadObDraft() || SD.blankDraft(obOwner()); saveObDraft(); toAbout(); }; // sign-up begun (17 Dec 2026)
+$('#obMake').onclick = beginSignUp; // 19 Dec 2026: also js/entry-ui.js for a plan link, without a synthetic click
 // Sign in: the existing email code in Me › Your coach. Nothing is set up or invented for them meanwhile.
 $('#obSignIn').onclick = () => { $('#welcome').hidden = true; bindPlan(); renderToday(); tab('progress'); setTimeout(() => { const c = $('#coachLink'); if (c) { c.hidden = false; c.open = true; c.scrollIntoView?.({ block: 'center' }); } }, 300); };
 $('#obExplore').onclick = () => { $('#qkStart').hidden = false; $('#obStart').hidden = true; $('#qkStart').scrollIntoView?.({ block: 'start' }); };
@@ -7257,6 +7258,7 @@ ENTRY.init({
   startCalm: () => { $('#welcome').hidden = true; tab('calm'); startCalmNow(); },
   closeWelcome: () => { $('#welcome').hidden = true; bindPlan(); renderPrograms(); },
   quickStarted: kind => { try { usageQuickStart(S, kind); } catch {} }, // the shared lifecycle start (V300 audit, 18 Dec 2026)
+  beginSignUp: () => beginSignUp(), // 19 Dec 2026 (follow-up brief, Phase 6): a plan link opens the sign-up directly
   openSetup: () => { $('#welcome').hidden = false; $('#qkStart').hidden = true; $('#ob2').classList.remove('qk-first'); $('#obFocusTitle').textContent = 'What\'s your main focus?'; drawObAreas(); obStep('ob2'); },
 });
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
