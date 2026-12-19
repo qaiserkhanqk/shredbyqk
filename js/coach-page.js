@@ -49,7 +49,8 @@ async function load() {
     $('#cdMe').innerHTML = `${esc(me.name || '')}<br>Client invite code: <code>${esc(me.invite_code)}</code>`;
     const profiles = await cloud.clients(), ids = profiles.map(p => p.id), from = new Date(now - 70 * D).toISOString();
     const [sets, opens, checks, sent, food] = await Promise.all([cloud.since('sessions', ids, from), cloud.since('events', ids, from), cloud.since('checkins', ids, from), cloud.sent(new Date(now - 14 * D).toISOString()), cloud.since('food_days', ids, new Date(now - 14 * D).toISOString().slice(0, 10)).catch(() => [])]);
-    state.raw = { profiles: profiles.map(cleanProfile), sets, opens, checks, food };
+    // Deleted sets (tombstones, 20261219_session_sync.sql) never reach any coach view (19 Dec 2026, Phase 2).
+    state.raw = { profiles: profiles.map(cleanProfile), sets: (sets || []).filter(r => !r.deleted_at), opens, checks, food };
     state.coachPlans = {}; for (const cp of await cloud.plans(ids).catch(() => [])) state.coachPlans[cp.client_id] = cp;
     state.sent = {}; for (const m of sent) (state.sent[m.client_id] ||= []).push(m);
   }

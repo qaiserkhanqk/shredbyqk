@@ -27,6 +27,8 @@ import { forSync as correctivesForSync } from './weaklinks.js';
 import { forSync as bloodPlanForSync } from './bloodsplan.js';
 import { brainForSync } from './brain-today.js';
 import { shareForSync, markShareSync } from './family.js'; // only an approved share (F1)
+import { pushSets, sessionRow, classSet } from './setsync.js'; // every set create, edit and delete (19 Dec 2026, Phase 2)
+export { sessionRow };
 
 export class Cloud {
   /** @param o { url, anonKey, fetch, session: { access_token, refresh_token, expires_at, user } | null, onSession } */
@@ -145,6 +147,16 @@ export class Cloud {
   /** Coach: "I have seen this client's support request" (ack_support() in supabase/schema.sql: own clients only, and only
    *  while a request is open). Returns the time the server stored (ISO); the client's app shows "seen" from it. */
   ackSupport(clientId) { return this.req('/rest/v1/rpc/ack_support', { method: 'POST', body: { cid: clientId } }); }
+  /** Set operations with revisions (supabase/migrations/20261219_session_sync.sql). 404 on an older server. */
+  syncSets(rows) { return this.req('/rest/v1/rpc/sync_sets', { method: 'POST', body: { p_rows: rows } }); }
+  /** Older servers: remove sets the person deleted ([{ at, ex }], at in ms). Own rows only (row-level security). */
+  async deleteSets(keys) {
+    const q = v => `"${String(v).replace(/["\\]/g, '')}"`;
+    for (let i = 0; i < keys.length; i += 50) {
+      const or = keys.slice(i, i + 50).map(k => `and(at.eq.${q(new Date(k.at).toISOString())},ex.eq.${q(k.ex)})`).join(',');
+      await this.req(`/rest/v1/sessions?client_id=eq.${this.uid}&or=${encodeURIComponent(`(${or})`)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+    }
+  }
   since(table, ids, fromIso) {
     if (!ids.length) return Promise.resolve([]);
     return this.req(`/rest/v1/${table}?client_id=in.(${ids.join(',')})&at=gte.${encodeURIComponent(fromIso)}&order=at.asc&limit=10000`);
@@ -208,11 +220,6 @@ export class Cloud {
 export const coachWeek = w => { if (!w) return w; const { stress, calm, ...rest } = w; return rest; };
 /** Score parts for the server: the mind part (stress and Sukoon use) stays on the phone; the total still counts it. */
 export const coachParts = p => { if (!p) return p; const { mind, ...rest } = p; return rest; };
-/** A local set → a server row (numbers only). */
-export const sessionRow = (uid, s) => ({
-  client_id: uid, at: new Date(s.at).toISOString(), ex: s.ex, name: s.name ?? null, reps: s.reps ?? null, good: s.good ?? null,
-  kg: s.kg ?? null, secs: s.secs ?? null, target: s.target ?? null, guided: !!s.guided, faults: s.faults || null, vl: s.vl ?? null,
-});
 
 /**
  * Push everything new since the last sync. Returns the new high-water marks.
@@ -225,10 +232,15 @@ export function syncAge(age) {
 }
 export async function pushAll(cloud, S, mark = {}) {
   const uid = cloud.uid; if (!uid) return mark;
-  const classSets = (S.classes || []).filter(c => c.at > (mark.classes || 0)).map(c => ({ at: c.at, ex: 'class:' + c.class, name: c.name, reps: 0, good: 0, secs: (c.minutes || 0) * 60, guided: true }));
-  const sets = [...(S.sessions || []).filter(s => !s.demo && s.at > (mark.sessions || 0)), ...classSets];
+  // Sets and classes (19 Dec 2026, follow-up brief Phase 2): every new, back-dated, edited and deleted set, from a
+  // ledger of revisions the server confirms (js/setsync.js). The old `s.at > mark.sessions` filter lost back-dated sets,
+  // edits and undos. The marks below are still returned for older code that reads them.
+  const setsRes = await pushSets(cloud, S);
+  S.cloud ||= {}; S.cloud.setsChanged = !!(S.cloud.setsChanged || setsRes.changedLocally);
+  if (setsRes.conflicts) S.cloud.setConflictsNew = (S.cloud.setConflictsNew || 0) + setsRes.conflicts;
+  const classSets = (S.classes || []).map(classSet);
+  const sets = (S.sessions || []).filter(s => !s.demo);
   const checks = (S.checkins || []).filter(c => c.at > (mark.checkins || 0));
-  await cloud.upsert('sessions', sets.map(s => sessionRow(uid, s)), 'client_id,at,ex');
   await cloud.upsert('checkins', checks.map(c => ({ client_id: uid, at: new Date(c.at).toISOString(), data: c })), 'client_id,at');
   // "Was QK right?" labels (re-sent for a day so an answer changed after the set still arrives).
   const labels = (S.labels || []).filter(l => l.at > (mark.labels || 0) - 864e5);
