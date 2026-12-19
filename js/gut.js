@@ -7,7 +7,8 @@
 // simple counts and at most ONE tolerable change from a short reviewed list, with a follow-up date. It never runs an
 // elimination diet, never raises fibre across the board, never suggests supplements, never scores a microbiome, and
 // says "linked with", never "intolerance". Warning signs skip all habit coaching and point to care.
-import { keyOf, addDays } from './evidence.js';
+import { keyOf, addDays, eatenFood } from './evidence.js';
+import { refAllowed, rulesOf } from './dietplan.js';
 
 // QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included).
 export const GUT_FLAGS = Object.freeze({ digestionView: true });
@@ -85,7 +86,9 @@ export function observation(S, { now = Date.now(), tz } = {}) {
     stool: Object.fromEntries(Object.keys(STOOL).map(k => [k, log.filter(e => e.stool === k).length])), entries: log.length };
   // Late meals: from the food log, the same records Nutrition uses. Linked only when both sides have enough entries.
   const hourOf = t => Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).format(t));
-  const meals = (S.food?.log || []).filter(m => Number.isFinite(m.at) && keyOf(m.at, tz) >= from && keyOf(m.at, tz) <= today);
+  // 19 Dec 2026 (journey brief): the food entries Gut reads are js/evidence.js eatenFood (no pending, deleted, demo or
+  // duplicate meal), the same list the gut guide and the appearance patterns use.
+  const meals = eatenFood(S.food?.log, now).filter(m => Number.isFinite(m.at) && keyOf(m.at, tz) >= from && keyOf(m.at, tz) <= today);
   const lateDays = new Set(meals.filter(m => hourOf(m.at) >= LATE_MEAL_HOUR).map(m => keyOf(m.at, tz)));
   const rough = [...days].filter(d => log.some(e => keyOf(e.at, tz) === d && (e.comfort >= 2 || e.bloating >= 2)));
   const roughLate = rough.filter(d => lateDays.has(d) || lateDays.has(addDays(d, -1))).length;
@@ -145,7 +148,12 @@ export function gutPlan(S = {}, obs = null, pick = null, { warn = null } = {}) {
   if (ctx.gutCondition) plan.care.push(gc('gutDoctorPlan', 'Your doctor\'s plan comes first', 'With a digestive condition, follow the plan from your doctor or dietitian. Show them your notes here.', 'guidance', PLAN_SRC.nice, 'You told the app you have a digestive condition.'));
   plan.food.push(gc('regular', 'Regular meals, taken slowly', 'Eat at about the same times each day, sit down for meals and take your time.', 'guidance', PLAN_SRC.nice, 'The first step in gut-comfort advice.'));
   plan.food.push(gc('drinks', 'Water first; go easy on tea, coffee and fizzy drinks', 'Drink water through the day. Up to about 3 cups of tea or coffee, and fewer fizzy drinks.', 'guidance', PLAN_SRC.nice, 'Caffeine and fizz can bring on discomfort for some people.'));
-  if (!ctx.minor && !ctx.gutCondition) plan.food.push(gc('fermented', 'Fermented foods most days', 'Dahi or yoghurt, lassi, kefir or pickled vegetables. Start small if your stomach is sensitive.', 'moderate', PLAN_SRC.wastyk, 'In a 10-week trial these raised the variety of gut microbes.'));
+  // Nutrition's exclusions (journey brief checks 12-13, 19 Dec 2026): the foods named must all be allowed for this
+  // person (js/dietplan.js refAllowed). Pickled vegetables have no ingredient record, so with any rule set they are left
+  // out of the line; with dairy kept out there is no checked option, so no line.
+  const rules = rulesOf(S), anyRule = rules.diet !== 'all' || rules.avoid.length || rules.noTags.length;
+  const dairyOK = [{ t: 'ing', id: 'dahi' }, { t: 'dish', id: 'salted_lassi' }, { t: 'ing', id: 'milk' }].every(r => refAllowed(r, rules));
+  if (!ctx.minor && !ctx.gutCondition && dairyOK) plan.food.push(gc('fermented', 'Fermented foods most days', anyRule ? 'Dahi or yoghurt, lassi or kefir. Start small if your stomach is sensitive.' : 'Dahi or yoghurt, lassi, kefir or pickled vegetables. Start small if your stomach is sensitive.', 'moderate', PLAN_SRC.wastyk, 'In a 10-week trial these raised the variety of gut microbes.'));
   plan.habits.push(gc('lateMeal', 'Finish dinner a while before bed', 'Leave about 2 to 3 hours between dinner and lying down if late meals leave you uncomfortable.', 'limited', PLAN_SRC.nice, obs?.late?.linked ? 'Your notes link uncomfortable days with late meals.' : 'Late, heavy meals are a common trigger for discomfort.'));
   plan.moves.push(gc('walkAfter', 'A 10-minute walk after meals', 'An easy walk after a meal, if you feel up to it.', 'limited', PLAN_SRC.dainese, 'Light movement helped gas move along in a small study.'));
   if (!ctx.minor) plan.moves.push(gc('activeWeek', 'Active most days', '20 to 30 minutes of moderate activity on most days.', 'moderate', PLAN_SRC.johannesson, 'More activity eased gut symptoms in a 12-week trial.'));

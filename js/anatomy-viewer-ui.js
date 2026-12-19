@@ -11,7 +11,7 @@ import { ensureCss, esc } from './move-ui.js';
 import { structures, search, openFor, infoFor, pick, samples, applyMat, KINDS, REVIEW } from './anatomy-viewer.js';
 import { ORGAN_FLAGS, ORGAN_ASSETS, canShow } from './organs.js';
 import { loadOrgans, organOf } from './organs3d.js';
-import { guideFor, planChip, planMessage, SOURCES as GUT_SOURCES } from './gutguide.js';
+import { guideFor, planChipFor, planMessage, SOURCES as GUT_SOURCES } from './gutguide.js';
 const REGION_ORDER = ['head and neck', 'shoulder girdle', 'trunk', 'upper arm', 'forearm', 'hand', 'pelvis and hip', 'thigh', 'lower leg', 'foot'];
 
 const TAP_PX = 8;          // [J] a pointer that moves less than this between down and up is a tap, not a drag
@@ -96,7 +96,8 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
   function renderInfo() {
     const oi = organItems.find(o => o.id === st.sel);
     if (oi) {
-      const g = guideFor(oi.organ);
+      const g = guideFor(oi.organ, S); // leaves out foods Nutrition keeps out for this person (19 Dec 2026)
+      const planChip = id => planChipFor(S, id);
       $('.av-info').innerHTML = `<h3>${esc(oi.name)}</h3><p class="av-muted">Organ · reference anatomy</p>
         ${g ? `<details open><summary>What it does</summary><p>${esc(g.does)}</p><p class="av-muted">Textbook summary (${esc(GUT_SOURCES.openstax.cite)}).</p></details>
         ${g.foods.length || g.tips.length ? `<details open><summary>Foods that help</summary>${g.foods.length ? `<div class="av-foods">${g.foods.map(f => (onPlan && planChip(f.id) ? `<button type="button" data-av="plan" data-food="${esc(f.id)}" aria-label="Add ${esc(f.name)} to my diet plan">${esc(f.name)} <span aria-hidden="true">+</span></button>` : `<span>${esc(f.name)}</span>`)).join('')}</div>${onPlan && g.foods.some(f => planChip(f.id)) ? '<p class="av-muted">Tap a food with + to add it to your diet plan.</p>' : ''}<p class="av-muted" id="avPlanMsg" role="status" aria-live="polite">${esc(st.planMsg || '')}</p>` : ''}
@@ -221,7 +222,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     if (a === 'layer') { st.layer = b.dataset.layer; el.querySelectorAll('[data-av="layer"]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); renderList(); }
     if (a === 'isolate') { st.isolate = !st.isolate; b.setAttribute('aria-pressed', String(st.isolate)); }
     if (a === 'organs') { st.organs = !st.organs; b.setAttribute('aria-pressed', String(st.organs)); const n = $('.av-organ-note'); if (n) n.hidden = !st.organs; if (!st.organs && st.sel?.startsWith('organ:')) { st.sel = null; renderInfo(); } renderList(); }
-    if (a === 'plan') { const c = planChip(b.dataset.food); if (c && onPlan) { st.planMsg = planMessage(onPlan(c.meal, c.chip), c.label); renderInfo(); el.querySelector(`[data-av=plan][data-food="${b.dataset.food}"]`)?.focus(); } return; }
+    if (a === 'plan') { const c = planChipFor(S, b.dataset.food); if (c && onPlan) { st.planMsg = planMessage(onPlan(c.meal, c.chip), c.label); renderInfo(); el.querySelector(`[data-av=plan][data-food="${b.dataset.food}"]`)?.focus(); } return; }
     if (a === 'gut') { const o = organItems.find(x => x.id === st.sel)?.organ; close(); return onGut?.(o); }
     if (a === 'zin') st.zoom = clamp(st.zoom * 1.2, ...zoomRange());
     if (a === 'zout') st.zoom = clamp(st.zoom / 1.2, ...zoomRange());

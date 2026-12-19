@@ -45,7 +45,7 @@ export function openGutGuide({ doc = globalThis.document, S = {}, save = () => {
       <div class="gg-top">${ring(wk.count, wk.goal)}
         <div><h3 id="ggPlantsH">Plants this week</h3><p class="av-muted">Different plant foods since Monday: grains, daal, vegetables, fruit, nuts, herbs. Each counts once.</p>
         <div class="gg-groups">${Object.entries(G.GROUPS).map(([k, g]) => `<span class="gg-gchip${wk.groups[k] ? ' on' : ''}" data-group-count="${k}"><span aria-hidden="true">${g.icon}</span> ${esc(g.name)} <b>${wk.groups[k]}</b></span>`).join('')}</div></div></div>
-      ${idea ? `<div class="gg-idea" data-why="${esc(idea.why)}"><span class="eyebrow">Next idea</span><p>${esc(idea.text)}</p><div class="gg-actions">${idea.id && !have.has(idea.id) ? `<button type="button" data-gg="tick" data-kind="plant" data-id="${esc(idea.id)}">I had this today</button>` : ''}${idea.id && onPlan && G.planChip(idea.id) ? `<button type="button" data-gg="plan" data-id="${esc(idea.id)}">Add to my plan</button>` : ''}</div></div>` : ''}
+      ${idea ? `<div class="gg-idea" data-why="${esc(idea.why)}"><span class="eyebrow">Next idea</span><p>${esc(idea.text)}</p><div class="gg-actions">${idea.id && !have.has(idea.id) ? `<button type="button" data-gg="tick" data-kind="plant" data-id="${esc(idea.id)}">I had this today</button>` : ''}${idea.id && onPlan && G.planChipFor(S, idea.id) ? `<button type="button" data-gg="plan" data-id="${esc(idea.id)}">Add to my plan</button>` : ''}</div></div>` : ''}
       <p class="gg-planmsg" id="ggPlanMsg" role="status" aria-live="polite">${esc(st.msg || '')}</p>
       <div class="av-row gg-tabs" role="tablist" aria-label="Plant groups">${Object.entries(G.GROUPS).map(([k, g]) => `<button type="button" role="tab" data-gg="group" data-g="${k}" aria-selected="${st.group === k}">${g.icon} ${esc(g.name)}</button>`).join('')}</div>
       <div class="gg-chips" role="group" aria-label="Tap what you ate today">${G.PLANTS.filter(p => p.group === st.group).map(p => {
@@ -98,9 +98,11 @@ export function openGutGuide({ doc = globalThis.document, S = {}, save = () => {
     if (a === 'group') st.group = b.dataset.g;
     if (a === 'plate') st.plate = st.plate.includes(b.dataset.id) ? st.plate.filter(x => x !== b.dataset.id) : [...st.plate, b.dataset.id];
     if (a === 'unplate') st.plate = st.plate.filter(x => x !== b.dataset.id);
-    if (a === 'swap') st.plate = b.dataset.add ? [...new Set([...st.plate, b.dataset.to])] : [...new Set(st.plate.map(x => (x === b.dataset.from ? b.dataset.to : x)))];
+    // Checked again at the tap (journey brief check 13, 19 Dec 2026): a swap still on screen after Nutrition's rules
+    // changed is not applied unless it is still the allowed swap for that food.
+    if (a === 'swap') { const ok = G.swapFor(S, b.dataset.from); if (ok && ok.to === b.dataset.to) st.plate = b.dataset.add ? [...new Set([...st.plate, b.dataset.to])] : [...new Set(st.plate.map(x => (x === b.dataset.from ? b.dataset.to : x)))]; }
     if (a === '3d') return on3d?.(b.dataset.organ);
-    if (a === 'plan') { const c = G.planChip(b.dataset.id); if (c && onPlan) st.msg = G.planMessage(onPlan(c.meal, c.chip), c.label); }
+    if (a === 'plan') { const c = G.planChipFor(S, b.dataset.id); if (c && onPlan) st.msg = G.planMessage(onPlan(c.meal, c.chip), c.label); else if (!c) st.msg = 'Nutrition keeps this food out for you, so it was not added.'; }
     render();
     // Keep focus on the control that was pressed (or its replacement) so keyboard and screen-reader users don't lose their place.
     const again = [...el.querySelectorAll('[data-gg]')].find(x => x.dataset.gg + (x.dataset.id || x.dataset.g || x.dataset.to || '') === keep);

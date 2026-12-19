@@ -170,6 +170,16 @@ export const dietRule = d => DIET_RULES[d || 'all'] || DIET_RULES.vegan;
  * Whether a food reference may be suggested to someone with these rules ({ diet, avoid, noTags }). Fails closed: when
  * any rule is set and the food's ingredients are unknown, it is not suggested. This never means a food is allergy-safe.
  */
+/**
+ * The person's confirmed food rules from the saved state: the plan's answers plus everything they told the app since
+ * (Nutrition's "Kept out of your plan": S.food.restrict). The one place every non-Food screen reads them (Gut guide,
+ * gut plan, organ viewer), so a screen can never miss an allergy Nutrition knows about (journey brief checks 12-13,
+ * 19 Dec 2026). js/food.js myRules() builds the same thing from the live Food state.
+ */
+export function rulesOf(S = {}) {
+  const a = S.food?.planAnswers || {}, r = S.food?.restrict || {};
+  return { diet: r.diet || a.diet || 'all', avoid: [...new Set([...(a.avoid || []), ...(r.avoid || [])])], noTags: [...new Set([...(a.noTags || []), ...(r.noTags || [])])] };
+}
 export function refAllowed(ref, rules = {}) {
   const keep = [...dietRule(rules.diet), ...(rules.avoid || []), ...(rules.noTags || [])];
   if (!keep.length) return true;

@@ -11,7 +11,8 @@
 // doctor's or dietitian's plan comes first and the app does not push more fibre. It never runs an elimination diet,
 // never suggests supplements or probiotics, never scores a microbiome, and never says a food cures or prevents anything.
 // Warning signs (js/gut.js WARNING_SIGNS) skip everything and point to care.
-import { keyOf, addDays, mondayOf } from './evidence.js';
+import { keyOf, addDays, mondayOf, eatenFood } from './evidence.js';
+import { refAllowed, rulesOf } from './dietplan.js';
 import { gutContext, WARNING_SIGNS, warningCheck } from './gut.js';
 import { fibreTarget } from './foodquick.js';
 import { targets } from './nutrition.js';
@@ -131,6 +132,31 @@ export function readFood(name = '') {
 export const plant = id => PLANTS.find(p => p.id === id) || null;
 export const ferment = id => FERMENTED.find(f => f.id === id) || null;
 
+/* ---------- Nutrition's exclusions (journey brief checks 12-13, 19 Dec 2026) ----------
+ * Reproduced on v306: with nuts, dairy and gluten kept out in Nutrition, the next idea still said "a handful of nuts ...
+ * on your dahi" and the plate swapped naan for atta and cola for lassi. Every food this guide SUGGESTS (the next idea,
+ * a swap, the organ viewer's "foods that help", "Add to my plan") now passes js/dietplan.js refAllowed with the person's
+ * rules (rulesOf: the plan's answers plus everything they told the app). Each gut food is read through the Nutrition
+ * table it maps to below; a food with no mapping has unknown ingredients, so with any rule set it is never suggested
+ * (refAllowed fails closed). No verified option means no suggestion. Recording what they actually ate (tapping a plant
+ * or a fermented food in, the food log, building a plate) is never filtered. */
+const ing = id => ({ t: 'ing', id }), dish = id => ({ t: 'dish', id });
+export const GUT_REF = Object.freeze({
+  atta: ing('atta'), oats: ing('oats'), brownrice: ing('rice'), bajra: ing('bajra'), barley: ing('barley'), rice: ing('rice'),
+  daal: ing('masoor'), chana: ing('chanaDal'), rajma: ing('rajma'), peas: ing('peas'),
+  spinach: ing('spinach'), okra: ing('okra'), cauliflower: ing('cauliflower'), cabbage: ing('cabbage'), carrot: ing('carrot'), tomato: ing('tomato'),
+  onion: ing('onion'), cucumber: ing('cucumber'), aubergine: dish('baingan_bharta'), gourd: ing('lauki'), potato: ing('potato'), turnip: ing('turnip'),
+  mushroom: ing('mushroom'), capsicum: ing('capsicum'),
+  banana: ing('banana'), apple: ing('apple'), guava: ing('guava'), orange: ing('orange'), mango: ing('mango'), dates: ing('dates'),
+  almond: ing('nuts'), walnut: ing('nuts'), peanut: ing('peanuts'), garlic: ing('garlic'),
+  dahi: ing('dahi'), lassi: dish('salted_lassi'), raita: dish('raita'), kanji: dish('kanji'), kefir: ing('milk'), idli: dish('idli'),
+});
+/** Whether this gut food may be suggested to this person. Nothing set: anything. Any rule set: only foods whose
+ *  ingredients Nutrition knows and that the rules allow. */
+export function suggestable(S, id, rules = rulesOf(S)) {
+  return refAllowed(GUT_REF[id] || null, rules);
+}
+
 /** Tap a food in (or out) for a day. kind: 'plant' | 'ferment'. Returns the new on/off state. */
 export function toggle(S, kind, id, { now = Date.now(), tz, on } = {}) {
   if (kind === 'plant' ? !plant(id) : !ferment(id)) return null;
@@ -152,7 +178,10 @@ export function week(S = {}, { now = Date.now(), tz } = {}) {
   const today = keyOf(now, tz), from = mondayOf(today);
   const inWeek = d => d >= from && d <= today;
   const seen = new Map(), fdays = new Map();
-  for (const e of S.food?.log || []) {
+  // 19 Dec 2026 (journey brief checks 24-25): what was eaten comes from js/evidence.js eatenFood, the same list the
+  // appearance patterns read: no pending, deleted, demo, draft, future or zero-portion entry, and each meal once.
+  const log = eatenFood(S.food?.log, now);
+  for (const e of log) {
     if (!Number.isFinite(e.at)) continue; const d = keyOf(e.at, tz); if (!inWeek(d)) continue;
     const r = readFood(e.name);
     for (const id of r.plants) if (!seen.has(id)) seen.set(id, 'log');
@@ -167,7 +196,7 @@ export function week(S = {}, { now = Date.now(), tz } = {}) {
   const groups = Object.fromEntries(Object.keys(GROUPS).map(g => [g, plants.filter(p => p.group === g).length]));
   // Fibre: the same figure Nutrition shows (food-log fibre against fibreTarget), averaged over days with any food logged.
   const byDay = new Map();
-  for (const e of S.food?.log || []) { if (!Number.isFinite(e.at)) continue; const d = keyOf(e.at, tz); if (!inWeek(d)) continue; byDay.set(d, (byDay.get(d) || 0) + (Number(e.fibre) || 0)); }
+  for (const e of log) { if (!Number.isFinite(e.at)) continue; const d = keyOf(e.at, tz); if (!inWeek(d)) continue; byDay.set(d, (byDay.get(d) || 0) + (Number(e.fibre) || 0)); }
   const fib = [...byDay.values()], kcal = (() => { try { return S.profile && targets(S.profile)?.kcal; } catch { return null; } })() || 2000;
   const days = Array.from({ length: 7 }, (_, i) => addDays(from, i));
   return { from, to: today, plants, groups, count: plants.length, goal: PLANT_GOAL, days,
@@ -186,23 +215,31 @@ export function context(S = {}) {
  * One next idea for this week, or null. Never "eat more fibre" for someone with a declared gut condition. Picks a
  * plant group with nothing in it yet, then an item from it that's easy to add to a usual meal. [J] order of groups.
  */
+// names: every food the line mentions. The line is shown only when all of them may be suggested (19 Dec 2026).
 const IDEAS = Object.freeze({
-  pulse: { id: 'daal', text: 'Add a small bowl of daal or chana to one meal.' },
-  veg: { id: 'spinach', text: 'Add a handful of palak or a side salad to one meal.' },
-  fruit: { id: 'guava', text: 'Have a piece of fruit, such as an amrood or a kinnow, as a snack.' },
-  grain: { id: 'oats', text: 'Swap one white bread or maida meal for chakki atta roti or oats.' },
-  nut: { id: 'almond', text: 'Add a small handful of nuts, or a spoon of alsi seeds on your dahi.' },
-  herb: { id: 'podina', text: 'Fresh podina, dhania or adrak count too: add some to a meal.' },
+  pulse: { id: 'daal', names: ['daal', 'chana'], text: 'Add a small bowl of daal or chana to one meal.' },
+  veg: { id: 'spinach', names: ['spinach', 'cucumber', 'tomato'], text: 'Add a handful of palak or a side salad to one meal.' },
+  fruit: { id: 'guava', names: ['guava', 'orange'], text: 'Have a piece of fruit, such as an amrood or a kinnow, as a snack.' },
+  grain: { id: 'oats', names: ['atta', 'oats'], text: 'Swap one white bread or maida meal for chakki atta roti or oats.' },
+  nut: { id: 'almond', names: ['almond', 'walnut', 'peanut', 'flax', 'dahi'], text: 'Add a small handful of nuts, or a spoon of alsi seeds on your dahi.' },
+  herb: { id: 'podina', names: ['podina', 'dhania', 'ginger'], text: 'Fresh podina, dhania or adrak count too: add some to a meal.' },
 });
+const tryLine = p => ({ id: p.id, group: p.group, text: `Try ${p.name.toLowerCase()} this week: one more different plant.` });
 export function nextIdea(S, wk = week(S), { now = Date.now() } = {}) {
   const ctx = context(S);
   if (ctx.gutCondition) return { text: 'Ask your doctor or dietitian which foods suit you right now.', id: null, why: 'condition' };
   if (wk.count >= PLANT_GOAL) return { id: null, text: 'Thirty different plants this week. Keep the variety going.', why: 'done' };
+  // Nutrition's exclusions first (journey brief check 12): a group's usual line only when every food it names may be
+  // suggested, else one allowed plant from that group, else the next empty group. Nothing allowed: no idea at all.
+  const rules = rulesOf(S), ok = id => suggestable(S, id, rules), have = new Set(wk.plants.map(p => p.id));
   const order = ['pulse', 'veg', 'fruit', 'grain', 'nut', 'herb'];
-  const g = order.find(k => !wk.groups[k]);
-  if (g) return { ...IDEAS[g], group: g, why: 'missing-group' };
-  if (wk.count < PLANT_GOAL) { const have = new Set(wk.plants.map(p => p.id)); const p = PLANTS.find(x => !have.has(x.id) && !x.refined && x.group !== 'herb'); return p ? { id: p.id, group: p.group, text: `Try ${p.name.toLowerCase()} this week: one more different plant.`, why: 'variety' } : null; }
-  return { id: null, text: 'Thirty different plants this week. Keep the variety going.', why: 'done' };
+  for (const g of order.filter(k => !wk.groups[k])) {
+    if (IDEAS[g].names.every(ok)) { const { names, ...idea } = IDEAS[g]; return { ...idea, group: g, why: 'missing-group' }; }
+    const p = PLANTS.find(x => x.group === g && !x.refined && !have.has(x.id) && ok(x.id));
+    if (p) return { ...tryLine(p), why: 'missing-group' };
+  }
+  const p = PLANTS.find(x => !have.has(x.id) && !x.refined && x.group !== 'herb' && ok(x.id));
+  return p ? { ...tryLine(p), why: 'variety' } : null;
 }
 
 /** A gentle line about the fibre figure. Never pushes for a declared gut condition. */
@@ -229,14 +266,22 @@ export const SLOTS = Object.freeze([
   { id: 'fruit', name: 'Fruit', test: p => p.group === 'fruit' },
   { id: 'ferment', name: 'Something fermented', test: p => p.kind === 'ferment' },
 ]);
+// Each swap lists its choices in order; names: every food the line mentions. The first choice whose foods may all be
+// suggested is shown; none: no swap for that food (journey brief check 13, 19 Dec 2026). Water needs no check.
 const SWAPS = Object.freeze({
-  naan: { to: 'atta', text: 'Maida naan → chakki atta roti: same meal, more fibre.' },
-  paratha: { to: 'atta', text: 'Paratha → a plain chakki atta roti on most days.' },
-  whitebread: { to: 'oats', text: 'White bread → chakki atta roti or oats.' },
-  rice: { to: 'daal', add: true, text: 'White rice → keep it, and add daal or chana alongside.' },
-  cola: { to: 'lassi', text: 'Fizzy drink → lassi or water.' },
-  sweet: { to: 'dates', text: 'Mithai → a few khajoor or a piece of fruit.' },
+  naan: [{ to: 'atta', names: ['atta'], text: 'Maida naan → chakki atta roti: same meal, more fibre.' }],
+  paratha: [{ to: 'atta', names: ['atta'], text: 'Paratha → a plain chakki atta roti on most days.' }],
+  whitebread: [{ to: 'oats', names: ['atta', 'oats'], text: 'White bread → chakki atta roti or oats.' }, { to: 'oats', names: ['oats'], text: 'White bread → oats.' }],
+  rice: [{ to: 'daal', add: true, names: ['daal', 'chana'], text: 'White rice → keep it, and add daal or chana alongside.' }, { to: 'daal', add: true, names: ['daal'], text: 'White rice → keep it, and add daal alongside.' }],
+  cola: [{ to: 'lassi', names: ['lassi'], text: 'Fizzy drink → lassi or water.' }, { to: 'water', names: [], text: 'Fizzy drink → water.' }],
+  sweet: [{ to: 'dates', names: ['dates'], text: 'Mithai → a few khajoor or a piece of fruit.' }],
 });
+/** The swap for one food on the plate, or null. Also the check the Swap button repeats before it changes the plate. */
+export function swapFor(S, from, rules = rulesOf(S)) {
+  const c = (SWAPS[from] || []).find(x => x.names.every(id => suggestable(S, id, rules)));
+  if (!c) return null;
+  const { names, ...swap } = c; return { from, ...swap };
+}
 export function itemOf(id) {
   const p = plant(id); if (p) return { ...p, kind: 'plant' };
   const f = ferment(id); if (f) return { ...f, kind: 'ferment', group: null };
@@ -245,7 +290,7 @@ export function itemOf(id) {
 export function plate(ids = [], S = {}) {
   const items = [...new Set(ids)].map(itemOf).filter(Boolean);
   const covered = SLOTS.filter(s => items.some(s.test)).map(s => s.id);
-  const swaps = items.filter(i => SWAPS[i.id]).map(i => ({ from: i.id, ...SWAPS[i.id] })).slice(0, 2);
+  const rules = rulesOf(S), swaps = items.map(i => swapFor(S, i.id, rules)).filter(Boolean).slice(0, 2);
   const plants = items.filter(i => i.kind === 'plant').length;
   const missing = SLOTS.filter(s => !covered.includes(s.id)).map(s => s.name.toLowerCase());
   const ctx = context(S);
@@ -275,9 +320,11 @@ export const ORGAN_GUIDE = Object.freeze({
   gallbladder: { does: 'Stores bile from the liver and squeezes it into the gut when a fatty meal arrives.', foods: [], tips: [] },
   pancreas: { does: 'Makes digestive enzymes for the gut, and insulin and glucagon that keep blood sugar steady.', foods: [], tips: [] },
 });
-export const guideFor = organ => {
+// S (optional): the person, so "foods that help" leaves out what Nutrition keeps out for them (19 Dec 2026).
+export const guideFor = (organ, S = null) => {
   const g = ORGAN_GUIDE[organ]; if (!g) return null;
-  return { organ, does: g.does, foods: g.foods.map(itemOf).filter(Boolean), tips: g.tips.map(t => ({ ...t, source: SOURCES[t.src] })),
+  const rules = S ? rulesOf(S) : null;
+  return { organ, does: g.does, foods: g.foods.filter(id => !rules || suggestable(S, id, rules)).map(itemOf).filter(Boolean), tips: g.tips.map(t => ({ ...t, source: SOURCES[t.src] })),
     note: 'Reference anatomy, not a picture of your organs. Everyday food habits for the gut in general, not medical care.' };
 };
 
@@ -295,6 +342,9 @@ export const PLAN_CHIP = Object.freeze({
   aubergine: ['main', 'sabzi', 'Sabzi'], gourd: ['main', 'sabzi', 'Sabzi'], turnip: ['main', 'sabzi', 'Sabzi'], peas: ['main', 'sabzi', 'Sabzi'],
 });
 export const planChip = id => { const c = PLAN_CHIP[id]; return c ? { meal: c[0], chip: c[1], label: c[2] } : null; };
+/** "Add to my plan", checked again at the tap (journey brief check 12, 19 Dec 2026): the chip, or null when the food
+ *  is kept out for this person. Pass S; without it the old, unchecked behaviour is kept for callers with no person. */
+export const planChipFor = (S, id) => (S && !suggestable(S, id) ? null : planChip(id));
 /** What to tell the person after "Add to my plan" (result from food.js addPlanLike). */
 export function planMessage(r, label) {
   const why = r?.why;
