@@ -15,6 +15,18 @@
 // (S.barrier is not synced: js/sync.js sends only careSummary, which carries counts, never answers).
 import * as OPP from './opportunity.js';
 import { supportState } from './dash.js';
+import { allowed as askAllowed, shown as askShown } from './askbudget.js';
+
+/* 19 Dec 2026 (journey brief §1 check 04, §3 "Ask only when the answer changes the next action"): every optional
+ * question here ("What got in the way?", "Does it keep happening?", "What would you change?", "Welcome back. What fits
+ * this week?") now asks the app's ONE allowance (js/askbudget.js) first: the global off switch, a muted topic, "just
+ * listen", day one and one optional question a day across the app. Before, the "keep happening?" follow-up still showed
+ * after "Don't ask me optional questions". The card's own stricter limits (3-week gap, snooze, two unanswered days) stay.
+ * A goal reached, Undo and an accepted change are not optional questions and are never held back by this. */
+export const ASK_TOPIC = Object.freeze({ due: 'barrier', recurring: 'barrier-recurring', fit: 'barrier-fit', welcome: 'barrier-welcome' });
+const mayAsk = (S, which, now) => askAllowed(S, ASK_TOPIC[which], now).ok;
+/** Count a barrier question as shown in the shared allowance (call once it was in front of the person). */
+export const markShown = (S, which, now = Date.now()) => { if (S && ASK_TOPIC[which]) askShown(S, ASK_TOPIC[which], now); };
 
 export const BARRIER = Object.freeze({
   lookbackDays: 14, minMissed: 2,   // 2 confirmed misses in the last 2 weeks [J] (kept from v267)
@@ -67,6 +79,7 @@ export function due(S, now = Date.now()) {
   // 19 Dec 2026 (follow-up Phase 7): an open request for help (sent, delivered or seen, not withdrawn) overrides the
   // routine "What got in the way?" question: a person is answering them.
   const st = supportState(S?.mindShare, now); if (st && st !== 'withdrawn') return null;
+  if (!mayAsk(S, 'due', now)) return null;
   const m = missedDays(S, now);
   return m.length >= BARRIER.minMissed ? { missed: m.length } : null;
 }
@@ -244,6 +257,7 @@ export function recurringAsk(S, now = Date.now()) {
   const b = S?.barrier || {}, r = b.recurring;
   if (!r?.lastAt || r.answer || b.off || now - r.lastAt > BARRIER.recurringWindowDays * DAY) return null;
   if ((r.shown || []).length >= BARRIER.recurringShownMax || quietHour(now) || holdNow(S, now)) return null;
+  if (!mayAsk(S, 'recurring', now)) return null;
   return { line: 'Earlier you were short on time. Was that a one-off, or does it keep happening?',
     options: [{ id: 'once', label: 'Just this once' }, { id: 'recurring', label: 'It keeps happening' }] };
 }
@@ -252,6 +266,7 @@ export function recurringShown(S, now = Date.now()) {
   const r = S?.barrier?.recurring; if (!r) return;
   const k = OPP.todayKey(now), shown = r.shown || [];
   if (!shown.includes(k)) S.barrier = { ...S.barrier, recurring: { ...r, shown: [...shown, k] } };
+  markShown(S, 'recurring', now);
 }
 /** 'once' → nothing changes. 'recurring' → a going-forward proposal (kind 'change') to preview with review(). */
 export function answerRecurring(S, id, now = Date.now()) {
@@ -297,6 +312,7 @@ export function welcomeBack(S, now = Date.now()) {
   const last = OPP.lastActivityKey(S); if (!last) return null;
   const t = OPP.todayKey(now), gap = Math.round((keyTime(t) - keyTime(last)) / DAY);
   if (gap < BARRIER.returnGapDays || S?.barrier?.welcomed === last) return null;
+  if (!mayAsk(S, 'welcome', now)) return null;
   return { last, line: 'Welcome back. What fits this week?', options: [{ id: 'same', label: 'Same as before' }, { id: 'fewer', label: 'Fewer days for now' }, { id: 'coach', label: 'Talk to QK' }] };
 }
 export const welcomed = (S, last) => { S.barrier = { ...(S.barrier || {}), welcomed: last }; };
@@ -306,6 +322,7 @@ export function fitCheck(S, now = Date.now()) {
   if (b.off || (b.fitAskedAt && now - b.fitAskedAt < BARRIER.askGapDays * DAY)) return null;
   const t = OPP.todayKey(now), s = OPP.summary(S, OPP.keyAdd(t, -BARRIER.lookbackDays), t, now);
   if (s.disliked < BARRIER.dislikeMin) return null;
+  if (!mayAsk(S, 'fit', now)) return null;
   return { line: 'You\'ve been getting the sessions done, but you said they haven\'t felt right. What would you change?',
     options: [{ id: 'exercises', label: 'The exercises' }, { id: 'time', label: 'How long they take' }, { id: 'days', label: 'Which days' }, { id: 'coach', label: 'Talk to QK' }] };
 }

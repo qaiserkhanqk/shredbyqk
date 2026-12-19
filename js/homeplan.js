@@ -50,8 +50,17 @@ export function secondaryShown(visible = [], keep = 1) {
 }
 
 /** One short reason for the Today card's action (brief: "one next action with time and reason"). */
-export function reasonFor(act, kind = '', { optional = false, sub = '' } = {}) {
+// 19 Dec 2026 (journey brief check 05): the reason now reads the same facts as the choice (eyebrow, hour, meals logged),
+// so a calm focus is never explained as "It is late" in the afternoon, and food after a logged meal never says
+// "Nothing is logged yet today". Without those facts the old wording is kept.
+export function reasonFor(act, kind = '', { optional = false, sub = '', eyebrow = '', hour, mealsToday } = {}) {
   const k = String(kind || '');
+  if (act === 'calm' && k === 'calm') {
+    if (eyebrow === 'Recovery day') return 'Your check-in says recover today.';
+    if (eyebrow === 'Done for today') return Number.isFinite(hour) && !(hour >= 21 || hour < 4) ? 'Today\'s session is done. Winding down helps recovery.' : 'It is late, and sleep comes next.';
+    return 'Calm is your focus today.';
+  }
+  if (act === 'food' && Number.isFinite(mealsToday) && mealsToday > 0) return 'Add each meal when you eat, and today\'s totals stay right.';
   if (k === 'hold') return sub || 'A health hold is on today, so training waits.';
   if (k === 'continue') return 'You started it and it is not finished yet.';
   if (k.startsWith('rehab')) return 'Rehab comes before gym training.';
