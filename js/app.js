@@ -3754,7 +3754,7 @@ function renderCoachInbox() {
       + (u ? `<button type="button" class="linkbtn small" data-ciread="${m.id}" aria-label="Mark as read: ${esc(shortMsg(m))}">Mark as read</button>` : `<span class="muted small">${m.ackAt ? 'Read' : 'Read on this phone. Your coach is told when you are online.'}</span>`) + '</li>'; }).join('');
   $('#clInboxAll').hidden = n < 2;
   $('#clMsgPop').checked = S.prefs?.coachMsgPop !== false; $('#clMsgVoice').checked = S.prefs?.coachMsgVoice === true;
-  if ($('#coachLink')?.open && !document.hidden) { let ch = false; for (const m of list) ch = INBOX.shown(S, uid, m.id) || ch; if (ch) persist(); } // the list is on screen
+  if ($('#coachLink')?.open && $('#progress')?.classList.contains('on') && !document.hidden) { let ch = false; for (const m of list) ch = INBOX.shown(S, uid, m.id) || ch; if (ch) persist(); } // the list is on screen
 }
 function openCoachInbox() {
   tab('progress'); const c = $('#coachLink'); if (!c) return;
