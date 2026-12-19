@@ -6334,13 +6334,15 @@ function openTodayChange(d) {
     const live = !!(S.live || S.session?.live);
     const r = PC.apply(S.planChange || {}, pcOpen, b.dataset.pc, { planRev: pcRev(), owner: BRK.accountOf(S), proposalOwner: pcOpen.account, now: Date.now(), day: dayKey(Date.now()), started: live });
     if (!r.ok) { toast(r.reason === 'started' ? 'A workout is in progress; it was not changed.' : 'This offer is out of date. Open it again.'); closeSheet(); return; }
-    S.planChange = r.state; if (r.change?.choice === 'move') S.planChange.moved = { from: todayKey(), to: r.change.after.date };
+    S.planChange = r.state; if (r.change?.choice === 'move') S.planChange.moved = { from: dayKey(Date.now()), to: r.change.after.date }; // both YYYY-MM-DD (19 Dec 2026)
     rawMemo.key = null; persist(); closeSheet(); renderToday(); pcOpen = null;
     if (r.change) toast(r.change.choice === 'rest' ? 'Rest today. Nothing counts against you.' : r.change.choice === 'move' ? 'Moved. Today is a rest day.' : 'Shorter session ready.');
   };
 }
 function undoTodayChange(id) {
-  const logged = (S.sessions || []).filter(x => x.at > (S.planChange?.changes?.[id]?.at || 0) && dayKey(x.at) === todayKey()).length;
+  // 19 Dec 2026 (journey brief check 01): compare like with like. dayKey is YYYY-MM-DD and todayKey() is the display date,
+  // so sets logged since the change were never counted and Undo never asked to reconfirm.
+  const logged = (S.sessions || []).filter(x => x.at > (S.planChange?.changes?.[id]?.at || 0) && dayKey(x.at) === dayKey(Date.now())).length;
   let r = PC.undo(S.planChange || {}, id, { loggedSince: logged });
   if (!r.ok && r.reason === 'reconfirm') { if (!confirm('You have logged sets since the change. Undo anyway? Your logged sets stay.')) return; r = PC.undo(S.planChange || {}, id, { loggedSince: logged, confirm: true }); }
   if (r.ok) { S.planChange = r.state; rawMemo.key = null; persist(); renderToday(); toast('Back to the original session.'); }
