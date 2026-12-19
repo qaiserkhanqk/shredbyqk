@@ -62,3 +62,18 @@ No server or schema change. Rollback: revert the two commits; stored data is unt
 - An owner whose server account was deleted elsewhere cannot connect a new account on this phone without "Delete all my data" (by design; no server check of "does that account still exist").
 - The IndexedDB probe relies on `indexedDB.databases()` (Safari 14+/iOS 14+); where missing it fails closed (refuses another account). Needs checking on a real iPhone, including the Capacitor shell.
 - Physical-device validation of the sign-in refusal and logout-during-sync paths: not done (no phone used).
+
+## Tests run (19 Dec 2026)
+
+| Test | Asia/Dubai | Asia/Karachi |
+|---|---|---|
+| owner-guard (new) | 58/58 | 58/58 |
+| owner-inventory (new) | 9/9 | 9/9 |
+| owner (existing) | 14/14 | 14/14 |
+| sync, review-food-2 (53), review-mind-a (95) | pass | pass |
+| syntax | 547 files parse | 547 files parse |
+| owner-refusal.cjs (new, browser) | 16/16 | 16/16 |
+| cloud-e2e.cjs (browser) | 28/28 | 28/28 |
+| ux-journeys-1218.cjs (browser) | 92/92 | 92/92 |
+
+Before the fix: owner-guard 24 of 38 FAIL; owner-refusal on the base build: B was connected to A's rehab-only phone, and after a sign-out mid-sync 9+ requests were still sent and `lastSyncAt` was set.
