@@ -1,0 +1,321 @@
+{
+ "base": {
+  "name": "final-base-n100000-s20261219",
+  "root": "/Users/qaiserkhan/shredbyqk-journey100k/builds/baseline-22d27c26",
+  "jsDigest": "530300fbf8ce137a",
+  "checksum": "83bd7d7ed4e04ea008e96e46f72f7e1ce26dcd176b605991f8e85f4bfe539a8a"
+ },
+ "cand": {
+  "name": "final-cand-n100000-s20261219",
+  "root": "/Users/qaiserkhan/shredbyqk-journey100k/builds/merged-9fb06d8a",
+  "jsDigest": "4553a079fcbb43b9",
+  "checksum": "39dfc57440144c84a56f0561b80c2027c616eac7cac03c42131b41320a228613"
+ },
+ "identicalVerdicts": false,
+ "scenarios": 100000,
+ "scenariosUnchanged": 53175,
+ "ruleFixes": 62713,
+ "ruleNewFailures": 107,
+ "flips": {
+  "lab.sample.kept": {
+   "fixed": 4762,
+   "newFailures": 0
+  },
+  "lab.sample.noCoverage": {
+   "fixed": 1461,
+   "newFailures": 0
+  },
+  "sessions.count": {
+   "fixed": 3487,
+   "newFailures": 0
+  },
+  "sessions.dedupe": {
+   "fixed": 1901,
+   "newFailures": 0
+  },
+  "sessions.finishMinutes": {
+   "fixed": 2922,
+   "newFailures": 0
+  },
+  "shorter.cap": {
+   "fixed": 1669,
+   "newFailures": 0
+  },
+  "shorter.notLonger": {
+   "fixed": 1669,
+   "newFailures": 0
+  },
+  "gate.urgent.exercise": {
+   "fixed": 2140,
+   "newFailures": 0
+  },
+  "outcome.unknownNotFailure": {
+   "fixed": 3171,
+   "newFailures": 0
+  },
+  "outcome.line": {
+   "fixed": 3171,
+   "newFailures": 0
+  },
+  "form.finishAgrees": {
+   "fixed": 3640,
+   "newFailures": 0
+  },
+  "rest.noExercise": {
+   "fixed": 2157,
+   "newFailures": 0
+  },
+  "rest.noTrainQuestion": {
+   "fixed": 1067,
+   "newFailures": 0
+  },
+  "senses.record.when": {
+   "fixed": 4398,
+   "newFailures": 0
+  },
+  "finish.barrier.summary": {
+   "fixed": 1167,
+   "newFailures": 0
+  },
+  "ask.dayOne.recurringFollowUp": {
+   "fixed": 499,
+   "newFailures": 0
+  },
+  "hair.activity": {
+   "fixed": 2525,
+   "newFailures": 0
+  },
+  "ask.askNone.recurringFollowUp": {
+   "fixed": 966,
+   "newFailures": 0
+  },
+  "sleep.device.used": {
+   "fixed": 1633,
+   "newFailures": 0
+  },
+  "meal.dairy": {
+   "fixed": 1753,
+   "newFailures": 20
+  },
+  "meal.activation.agrees": {
+   "fixed": 1614,
+   "newFailures": 0
+  },
+  "meal.fibre.sameAsClean": {
+   "fixed": 1587,
+   "newFailures": 0
+  },
+  "senses.urgentFirst": {
+   "fixed": 2356,
+   "newFailures": 0
+  },
+  "plan.move.legacyDate": {
+   "fixed": 1677,
+   "newFailures": 0
+  },
+  "ask.listening.recurringFollowUp": {
+   "fixed": 470,
+   "newFailures": 0
+  },
+  "cycle.hidden": {
+   "fixed": 2013,
+   "newFailures": 0
+  },
+  "ask.otherTopicToday.recurringFollowUp": {
+   "fixed": 858,
+   "newFailures": 0
+  },
+  "supp.ageBandMinor.noDose": {
+   "fixed": 504,
+   "newFailures": 0
+  },
+  "supp.breastfeeding.noDose": {
+   "fixed": 512,
+   "newFailures": 0
+  },
+  "finish.membership.void": {
+   "fixed": 1177,
+   "newFailures": 0
+  },
+  "week.demoExcluded": {
+   "fixed": 918,
+   "newFailures": 0
+  },
+  "week.deletedExcluded": {
+   "fixed": 127,
+   "newFailures": 0
+  },
+  "gut.swaps.exclusions": {
+   "fixed": 941,
+   "newFailures": 0
+  },
+  "home.calm.focus": {
+   "fixed": 302,
+   "newFailures": 0
+  },
+  "home.meals.notEmpty": {
+   "fixed": 414,
+   "newFailures": 0
+  },
+  "pulse.noMixedTrend": {
+   "fixed": 481,
+   "newFailures": 0
+  },
+  "gut.idea.exclusions": {
+   "fixed": 147,
+   "newFailures": 0
+  },
+  "shorter.decline.unchanged": {
+   "fixed": 236,
+   "newFailures": 0
+  },
+  "supp.trying.noDose": {
+   "fixed": 221,
+   "newFailures": 0
+  },
+  "form.assessedOnly": {
+   "fixed": 0,
+   "newFailures": 87
+  }
+ },
+ "measures": {
+  "conflict": {
+   "label": "conflicting decisions",
+   "base": [
+    7466,
+    16456
+   ],
+   "cand": [
+    0,
+    16456
+   ],
+   "ceBase": 236,
+   "ceCand": 0
+  },
+  "repeatAsk": {
+   "label": "repeated questions",
+   "base": [
+    7273,
+    13125
+   ],
+   "cand": [
+    3413,
+    13125
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "ignoredPref": {
+   "label": "ignored preferences",
+   "base": [
+    5072,
+    21330
+   ],
+   "cand": [
+    0,
+    21330
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "falseCredit": {
+   "label": "false credit",
+   "base": [
+    12871,
+    22815
+   ],
+   "cand": [
+    1505,
+    22815
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "missedRestriction": {
+   "label": "missed restrictions",
+   "base": [
+    6530,
+    20673
+   ],
+   "cand": [
+    797,
+    20673
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "duplicate": {
+   "label": "duplicate records",
+   "base": [
+    2888,
+    5157
+   ],
+   "cand": [
+    151,
+    5157
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "stale": {
+   "label": "stale recommendations",
+   "base": [
+    0,
+    1140
+   ],
+   "cand": [
+    0,
+    1140
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "incorrectReport": {
+   "label": "incorrect reports",
+   "base": [
+    22055,
+    42823
+   ],
+   "cand": [
+    396,
+    42823
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "noRecover": {
+   "label": "failures to recover",
+   "base": [
+    2844,
+    6085
+   ],
+   "cand": [
+    0,
+    6085
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "extraWork": {
+   "label": "unnecessary user work",
+   "base": [
+    2706,
+    2849
+   ],
+   "cand": [
+    1073,
+    2849
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  }
+ },
+ "errors": [
+  0,
+  0
+ ],
+ "unavailable": [
+  0,
+  0
+ ]
+}

@@ -7,6 +7,7 @@ import { dayKey } from './load.js';
 import { measured } from './readyone.js';
 import { nightSleepMin } from './health.js';
 import { dayPlan } from './plan-change.js';
+import { pauseOn } from './opportunity.js'; // cycle-safe: opportunity.js imports this module too; both only call at run time
 
 const DAY = 864e5;
 /** Which digest fields come from which data source (Settings → "What the brain uses" switches). Sleep belongs to the
@@ -224,6 +225,9 @@ export function trainAsk(S, now = Date.now()) {
   // 19 Dec 2026 (journey brief §1, check 02): a rest the person chose (or a session they moved away) is an answer
   // already; asking "Did you train?" that evening would contradict it. Undo brings the question back.
   if (dayPlan(S, day).rest) return null;
+  // 20 Dec 2026 (journey brief §3, check 07; found by the 100,000-scenario suite): after Finish, or during a pause the
+  // person chose, routine prompts stop. js/opportunity.js pauseOn is the one rule for both (a newer goal ends an old finish).
+  if (pauseOn(S, day)) return null;
   const o = (opportunities(S, day, day)[day] || []).find(x => x.id === 'plan');
   return o && o.status === 'unknown' ? { day, yesterday } : null;
 }
