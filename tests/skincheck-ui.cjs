@@ -71,11 +71,16 @@ const live = p => p.evaluate(() => window.__cam.tracks.filter(t => t.readyState 
     check('result: evidence limit is shown', /cannot measure oil, hydration or inflammation/.test(res));
     check('result: own capture with an overlay and an Original toggle', await p.isVisible('#scCanvas') && await p.isVisible('[data-view=original]'));
     check('nothing saved before the person chooses', (await p.evaluate(() => (window.__shred.S.skinCheck?.checks || []).length)) === 0);
+    // 19 Dec 2026 (journey brief, additional paths): an untick of "keep the photo" survives zone taps, the overlay
+    // switch and Retake, and is saved as the default at once.
+    await p.check('#scKeepNow'); await p.uncheck('#scKeepNow'); await p.waitForTimeout(100);
     await p.click('#scResult [data-zone]'); await p.waitForTimeout(150);
     const zd = await p.textContent('#scZoneDetail');
+    check('opt-out: still unticked after a zone tap, and saved as your choice', !(await p.isChecked('#scKeepNow')) && await p.evaluate(() => window.__shred.S.skinCheck.keepPhotos === false));
     check('tap a zone: one observation, its limit and one safe next step', /Next:/.test(zd) && zd.length < 600, zd);
     await p.click('[data-view=original]'); await p.waitForTimeout(150);
     check('toggle to the original photo', await p.getAttribute('[data-view=original]', 'aria-pressed') === 'true');
+    check('opt-out: still unticked after switching the overlay', !(await p.isChecked('#scKeepNow')));
     await p.screenshot({ path: path.join(SHOTS, 'face-result-390.png'), fullPage: false });
 
     // 3. Discard → nothing kept
@@ -84,6 +89,7 @@ const live = p => p.evaluate(() => window.__cam.tracks.filter(t => t.readyState 
 
     // 4. Retake → Save with the photo kept (a separate choice from camera permission)
     await p.click('#scStart'); await p.waitForSelector('#scSave', { timeout: 30000 });
+    check('opt-out: a retake starts unticked (no photo kept unless you tick it again)', !(await p.isChecked('#scKeepNow')));
     await p.check('#scKeepNow'); await p.click('#scSave'); await p.waitForTimeout(500);
     const saved = await p.evaluate(() => window.__shred.S.skinCheck.checks);
     check('Save: one check, quality ok, three frames, photo kept on this phone only by choice', saved.length === 1 && saved[0].quality === 'ok' && saved[0].frames >= 3 && saved[0].photo === true, JSON.stringify(saved[0]).slice(0, 200));
