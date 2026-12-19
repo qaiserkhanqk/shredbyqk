@@ -129,9 +129,13 @@ export function initChat(x) {
 const live = () => !!(X.cloud?.signedIn && X.S.cloud?.coach);
 const coachName = () => (live() ? X.S.cloud.coach : 'QK').split(' ')[0];
 
+/** Open Muhammad from "Talk to QK" (19 Dec 2026, client-journey brief §2 step 5: one support entry). talk: true opens
+ *  the chat and starts listening, as holding the old floating button did. */
+export async function openAssistant({ talk = false } = {}) { if (!X) return; if (!open) await openChat(); if (talk) listen(); }
 /** The Today card: shown when connected to a coach (or in preview with no server). */
 export function renderCard(unread = X?.S.chatUnread || 0) {
   if ($('#chatFabDot')) $('#chatFabDot').hidden = !unread && !pendingNotes().length;
+  if ($('#talkBtnDot')) $('#talkBtnDot').hidden = !unread && !pendingNotes().length; // the one entry shows the same dot
   const card = $('#chatCard'); if (!card || !X) return;
   card.hidden = true; // the floating chat button opens Muhammad from every screen (QK, 2026-11-30: less on Today)
   card.innerHTML = `<span class="eyebrow">Questions?</span><b>Message ${esc(coachName())}</b><span class="muted small">Type or send a voice message, in any language. ${botName()}, ${esc(coachName())}'s assistant, replies straight away; ${esc(coachName())} reads every chat.</span>${unread ? `<span class="chat-badge" aria-label="${unread} new">${unread}</span>` : ''}`;

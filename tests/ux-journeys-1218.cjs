@@ -135,8 +135,8 @@ const homeLook = p => p.evaluate(vis => {
       check(`C3 ${name}: nothing else covers the button's centre or edges`, s1.cover && !other.length, JSON.stringify(other));
       if (name === 'hold') check('C4 hold: no workout pitch anywhere on the first screen, rest or calm offered', !/start|workout/i.test(s.text) && !s.startVisible.length && /calm|rest/i.test(s.btn || ''), s.text + ' | ' + JSON.stringify(s.startVisible));
       if (name === 'new') check('C5 new: no invented win (nothing done yet, nothing celebrated)', !/✓\s*\d+\s*wins?/i.test(s.score) && /no wins yet|baseline/i.test(s.score), s.score);
-      if (name === 'completed') check('C6 completed: the saved session is acknowledged, no second Start', /session is (saved|done)/i.test(s.text) && !s.startVisible.length, s.text);
-      if (name === 'active') check('C7 active: Continue workout leads', /continue workout/i.test(s.btn || ''), s.btn);
+      if (name === 'completed') check('C6 completed: the saved session is acknowledged, no second Start', /session is (saved|done)|plan for today is complete/i.test(s.text) /* 19 Dec 2026 journey brief F6 wording */ && !s.startVisible.length, s.text);
+      if (name === 'active') check('C7 active: Continue workout leads', /continue workout|^resume$/i.test(s.btn || ''), s.btn); // 19 Dec 2026 (journey brief F2): "Continue set N of M" · Resume
       check(`C8 ${name}: no shame wording on Home`, !SHAME.test(s.today), (s.today.match(SHAME) || [])[0]);
       // [J] (ux-journeys write-up): the 30-day welcome-back card lives on Training (js/barrier.js); Home still leads with the
       // full session. Reported, not failed: where welcome-back shows is QK's call.
@@ -193,7 +193,7 @@ const homeLook = p => p.evaluate(vis => {
       check('D7 relaunch with the network down: both sets and the correction are still saved', (await sets()).length === 2 && (await sets()).some(s => s.reps === 7), JSON.stringify((await sets()).map(s => s.reps)));
       await J.home(p);
       const s = await homeLook(p);
-      check('D8 relaunch: Home leads with Continue workout', /continue workout/i.test(s.btn || ''), s.btn);
+      check('D8 relaunch: Home leads with Continue workout', /continue workout|^resume$/i.test(s.btn || ''), s.btn); // 19 Dec 2026: Resume (journey brief F2)
       await p.click('#hwStart'); await p.waitForTimeout(1000);
       const back = await p.evaluate(k => { const nav = document.querySelector('.tabs nav').getBoundingClientRect().top, row = document.querySelector(`#wlList .wl-row[aria-current=step]`), r = row?.getBoundingClientRect(); return { on: document.querySelector('.screen.on')?.id, k: row?.dataset.wlk, n: row?.dataset.wln, inView: !!r && r.top >= 0 && r.bottom <= nav }; }, k);
       check('D9 Continue goes straight back to the same exercise, next set on screen', back.on === 'workout' && back.k === k && back.n === '3' && back.inView, JSON.stringify(back));

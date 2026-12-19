@@ -159,7 +159,7 @@ const SHELL = [
   'js/valuebar.js',
   'js/healthhub.js', 'js/daily-inputs.js',
   'js/comprules.js',
-  'js/homeplan.js', 'js/homecontext.js', 'js/homestrip.js', 'js/homeview.js', // Home strip and wording (journey brief, 19 Dec 2026)
+  'js/homeplan.js', 'js/homecontext.js', 'js/homestrip.js', 'js/homeview.js', 'js/receipt.js', // Home strip and wording (journey brief, 19 Dec 2026)
   'js/food.js',
   'js/foodmemory.js',
   'js/foodphoto.js',

@@ -29,7 +29,9 @@
   <header class="topbar">
     <div class="wordmark lab-mark" aria-label="Health – Human Performance Lab"><i>HEALTH</i><span class="wm-dash">–</span><b>HUMAN PERFORMANCE LAB</b></div>
     <!-- "Talk to QK" from every screen (js/talk-ui.js, 17 Dec 2026 brief): Just listen, Help me decide, Change my plan, Talk to a person. -->
-    <button class="talk-btn" id="talkBtn" type="button" data-go="talk">Talk to QK</button>
+    <!-- 19 Dec 2026 (client-journey brief §2 step 5): the ONE persistent support entry. Muhammad (the app's assistant), a
+         coach's messages and a person are all reached from here; the floating chat button (#chatFab) is retired. -->
+    <button class="talk-btn" id="talkBtn" type="button" data-go="talk">Talk to QK<span class="talk-dot" id="talkBtnDot" hidden aria-hidden="true"></span></button>
     <button class="iconbtn me-btn" id="meBtn" type="button" aria-label="Me: your progress, profile and settings"><span id="meInitial">Me</span><small class="me-label" aria-hidden="true">Me</small></button>
     <button class="iconbtn" id="muteBtn" type="button" aria-label="Mute coach voice" aria-pressed="false">
       <svg id="spk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
@@ -50,7 +52,8 @@
       <span class="orb-slot" data-size="44" id="heroOrb"></span>
       <div><span class="eyebrow" id="dateLine"></span><h1 class="display h1" id="hello">Welcome.</h1><span class="prayer-line small" id="prayerLine" hidden></span></div>
     </div>
-    <!-- 3. One current action. -->
+    <!-- 3. One current action. Right after an action, a receipt takes its place for a while (js/receipt.js). -->
+    <div class="card stack home-receipt" id="homeReceipt" role="status" hidden></div>
     <!-- Quick-start card (js/quickstart-ui.js): today's choice, Why this?, Change, Undo. -->
     <div class="card stack" id="qkToday" hidden></div>
      <!-- Today card (QK, 2026-12-12): one sentence and one button that say what to do now (js/todaycard.js decides,

@@ -18,7 +18,7 @@ const { launch, fixClock } = require('./browser.cjs');
 const { signUp } = require('./lib/signup.cjs');
 const ROOT = process.env.SHRED_ROOT || path.resolve(__dirname, '..');
 const SHOTS = process.env.SHOTS || '', OUT = path.join(ROOT, 'docs/review/journey-2026-12-19/shots', SHOTS || 'x');
-const ONLY = process.env.ONLY || '123456S';
+const ONLY = process.env.ONLY || '123456RS';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const KEY = 'shred_qk_v1';
 let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : `  — ${String(got ?? '').slice(0, 400)}`}`); if (!ok) fails++; };
@@ -198,6 +198,37 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       check('F6c …with View progress', h.btns.some(t => /^View progress/.test(t)), h.btns.join(' | '));
       check('F6d nothing invented to keep scrolling: no "Did you train?", no new question on the first screen', !h.trainAsk && !/Did you train|How do you feel today/i.test(h.first), h.first);
       await shot(p, 'F6-complete-375x667.png');
+      await c.close();
+    }
+
+    /* ---- R. After an action: a receipt replaces the primary card; Edit, Undo, a stopping point; a failed save → Retry ---- */
+    if (ONLY.includes('R')) {
+      const { c, p } = await open(375, 667, { hour: 13 });
+      await p.click('#obExplore'); await wait(p, 300); await p.click('#qkStartMeal'); await wait(p, 900); // Log a meal, as a guest
+      const logKarahi = async () => { await p.fill('#foodSearch', 'karahi'); await wait(p, 300); await p.click('#foodResults [data-ref*=\'"id":"chicken_karahi"\']'); await wait(p, 300); await p.click('#fsSave'); await wait(p, 500); };
+      await logKarahi(); await toHome(p);
+      let h = await home(p);
+      const rc = await p.evaluate(() => { const e = document.querySelector('#homeReceipt'); return { shown: !!e && !e.hidden, line: e?.querySelector('#rcLine')?.textContent || '', btns: [...(e?.querySelectorAll('button') || [])].map(b => b.textContent.trim()), text: e?.innerText || '' }; });
+      check('R1 after logging a meal, a receipt replaces the primary card', rc.shown && h.lead.length === 0, JSON.stringify({ rc, lead: h.lead }));
+      check('R2 it says what was saved: "<Meal> saved · <what>"', /^(Breakfast|Lunch|Dinner|Snack|Meal) saved · .*karahi/i.test(rc.line), rc.line);
+      check('R3 …with Edit and Undo, one verified fact and a stopping point', ['Edit', 'Undo', 'Done'].every(b => rc.btns.includes(b)) && /1 meal in today's diary\. That's all for now\./.test(rc.text), JSON.stringify(rc));
+      await shot(p, 'R1-receipt-375x667.png');
+      await p.click('#homeReceipt [data-rc=undo]'); await wait(p, 500);
+      const after = await p.evaluate(() => ({ n: window.__shred.S.food?.log?.length || 0, receipt: !document.querySelector('#homeReceipt').hidden }));
+      check('R4 Undo removes it from the diary and the primary card comes back', after.n === 0 && !after.receipt && (await home(p)).lead.length === 1, JSON.stringify(after));
+      // A failed save: the phone's storage refuses the write. The meal stays in memory; Home never says "saved".
+      await p.click('.tabs [data-tab=food]'); await wait(p, 400);
+      await p.evaluate(() => { window.__realSet = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'shred_qk_v1') throw new Error('QuotaExceededError'); return window.__realSet.call(this, k, v); }; });
+      await logKarahi(); await toHome(p);
+      const bad = await p.evaluate(() => { const e = document.querySelector('#homeReceipt'); return { line: e?.querySelector('#rcLine')?.textContent || '', btns: [...(e?.querySelectorAll('button') || [])].map(b => b.textContent.trim()) }; });
+      check('R5 a failed save says "not saved on this phone yet" and offers Retry', /not saved on this phone yet/.test(bad.line) && bad.btns[0] === 'Retry', JSON.stringify(bad));
+      await shot(p, 'R2-receipt-failed-save-375x667.png');
+      await p.evaluate(() => { Storage.prototype.setItem = window.__realSet; });
+      await p.click('#homeReceipt [data-rc=retry]'); await wait(p, 500);
+      const ok2 = await p.evaluate(() => ({ line: document.querySelector('#rcLine')?.textContent || '', saved: (JSON.parse(localStorage.getItem('shred_qk_v1') || '{}').food?.log || []).length }));
+      check('R6 Retry with the draft saves it, and the receipt then says saved', / saved · /.test(ok2.line) && ok2.saved === 1, JSON.stringify(ok2));
+      await p.click('#homeReceipt [data-rc=done]'); await wait(p, 400);
+      check('R7 Done closes the receipt and the next action takes over', (await home(p)).lead.length === 1 && await p.evaluate(() => document.querySelector('#homeReceipt').hidden));
       await c.close();
     }
 

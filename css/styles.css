@@ -2964,3 +2964,10 @@ html { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 /* A safety hold or flag: no competition, points or exercise prompts on Home (journey brief Home fixture F5). */
 #today[data-restricted="1"] #hsStandBtn, #today[data-restricted="1"] #homeStanding, #today[data-restricted="1"] #homeWins,
 #today[data-restricted="1"] #trainAsk, #today[data-restricted="1"] #homeWorkout, #today[data-restricted="1"] #homeWeigh { display: none !important; }
+/* One support entry (client-journey brief §2 step 5, 19 Dec 2026): "Talk to QK" in the top bar reaches Muhammad (typed or
+   spoken), the coach's messages and a person on every screen, so the floating chat button is retired. It stays in the page
+   (hidden) because a few in-app routes still open Muhammad through it; <html data-chat-fab="on"> brings it back. This also
+   ends the Mind tab collision at 375×667 and 320×568 (coverage ledger UXA-ED0595, UXA-1B2135). */
+html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
+.talk-btn { position: relative; min-height: 44px; }
+.talk-dot { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--bad); border: 2px solid var(--ink); }

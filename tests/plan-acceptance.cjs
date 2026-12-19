@@ -207,7 +207,7 @@ const NOW = new Date('2026-12-16T14:00:00+04:00'); // a Wednesday afternoon: no 
     const calmSeed = { shred_qk_v1: { profile: { name: '', sex: 'male', heightCm: '', weeklyGoal: 4 }, sessions: [], scans: [], checkins: [], plan: { days: [], time: '', place: '' }, calmPrefs: { v: 2, tones: 'off', mode: 'binaural', minutes: 10, quran: false, dua: false, cue: false, breath: 'slow', hr: false } } };
     { const { c, p } = await fresh(calmSeed);
       await p.click('#obExplore'); await p.fill('#qkStartText', 'a quiet break, 5 minutes'); await p.click('#qkStartGo'); await p.waitForTimeout(400);
-      check('quick start (quiet): the card says 5 minutes', /A quiet break: 5 minutes/.test(await p.textContent('#qkToday')));
+      check('quick start (quiet): the card says 5 minutes', /5 minutes of calm/.test(await p.textContent('#qkToday'))); // 19 Dec 2026 (journey brief F4): was "A quiet break: 5 minutes of slow breathing."
       await p.click('#qkToday [data-qk-act=calm]'); await p.waitForTimeout(300);
       check('…the session is 5 minutes', /· 5 min/.test(await p.textContent('#calmSheetBody')), await p.textContent('#calmSheetBody'));
       await p.click('#cGo'); await p.waitForTimeout(300);

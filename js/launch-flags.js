@@ -11,6 +11,11 @@
 //   scoringV2     hook for the new leaderboard scoring rule (SCORING.v2From in js/leaderboard.js, added separately).
 //                 Off: the scoring code should use the previous rule for every week. This file only defines the
 //                 switch; js/leaderboard.js reads it in SCORING.ruleFor (wired 18 Dec 2026).
+//   shortPlan     "Build my plan" short path (QK client-journey brief §2 step 6, 19 Dec 2026): About you, the goal,
+//                 Lifestyle (it holds the injury or limitation question, a constraint that changes today's action),
+//                 the training questions, then the editable plan preview. Body measurements, food targets, the
+//                 health extras (Cycle offer, devices) and blood results are asked later, where they are used.
+//                 Off (the shipped default until QK decides): the full sign-up, unchanged.
 //   render3d      3D anatomy rendering. Not a new switch: it is MOVEMENT_FLAGS.anatomyViewer in js/move-contract.js,
 //                 read here under a launch name so there is one list.
 import { MOVEMENT_FLAGS, moveFlag } from './move-contract.js';
@@ -19,6 +24,7 @@ export const LAUNCH_FLAGS = Object.freeze({
   usageEvents: true,
   entryLinks: true,
   scoringV2: true,
+  shortPlan: false,
 });
 export const LAUNCH_NAMES = Object.freeze([...Object.keys(LAUNCH_FLAGS), 'render3d']);
 

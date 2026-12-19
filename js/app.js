@@ -89,7 +89,7 @@ const saveClip = async (...a) => (await studioMod()).saveClip(...a), getClip = a
 const listClipIds = async (...a) => (await studioMod()).listClipIds(...a), startRecording = async (...a) => (await studioMod()).startRecording(...a), exportClips = async (...a) => (await studioMod()).exportClips(...a);
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
 import { buildId, loadBuildId } from './build.js'; // one build ID from sw.js CACHE (R2, 18 Dec 2026)
-import { launchState } from './launch-flags.js';
+import { launchState, launchFlag } from './launch-flags.js';
 import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
 import { HipThrustDemo, SquatDemo, BenchDemo, WalkDemo, BodyMapDemo, BODYMAP_SECS, BODYMAP_DEMO_STEPS, DEMO_W, DEMO_H } from './demo.js';
 import { analyseBodyMap, personalFor, explainBodyMap, fitLines, bmParts, mergeBodyMap, BM_PARTS, TAPE, checkTape, withTape, cameraBody } from './bodymap.js';
@@ -184,7 +184,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { addPlanLike, applyShared, menuDecisions, initFood, renderFood, dayFigures, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, mealsLoggedToday, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
+import { addPlanLike, applyShared, menuDecisions, initFood, renderFood, dayFigures, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, mealsLoggedToday, removeLogged, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
@@ -219,7 +219,7 @@ import { enablePush } from './push.js';
 import { renderScoreCard } from './scoreview.js';
 import { allScores } from './scores.js';
 import { weekScore } from './leaderboard.js';
-import { initChat, checkReplies, renderCard as renderChatCard } from './chatui.js';
+import { initChat, checkReplies, renderCard as renderChatCard, openAssistant } from './chatui.js';
 import { sanitizePlan } from './dietplan.js';
 import { PHOTO_CONFIG } from './foodphoto.js';
 const bodyscanMod = () => import('./bodyscan.js'); // photo body scan (and the pose model it needs) loads on first use
@@ -246,6 +246,7 @@ import { entitlement as billingOf } from './membership.js';
 import * as todayCard from './todaycard.js';
 import * as HP from './homeplan.js';
 import * as HV from './homeview.js'; // Home's wording of the one decision (journey brief, 19 Dec 2026)
+import * as RC from './receipt.js'; // the receipt after an action replaces Home's primary card (journey brief, 19 Dec 2026)
 import { activityGate } from './activity-gate.js'; // one decision for every activity prompt (V300 audit, 18 Dec 2026)
 import * as HCX from './homecontext.js'; // Home's one current context, built before anything on Home is drawn
 import * as prayer from './prayer.js';
@@ -308,7 +309,7 @@ let pickingWeek = false; // the number chips under "This week" are open (declare
 /** Muhammad's first-day guide: three short steps on the Today screen, shown once to someone who has just signed up. */
 const GUIDE = [
   { text: 'This is Home. Your scores, how you feel, and today\'s training in one line. Start here every day.', spot: '.tabs [data-tab="today"]' },
-  { text: 'This round button is me. Tap to type, hold to talk. Tell me what you ate, ask what to do, or ask where anything is.', spot: '#chatFab' },
+  { text: 'Talk to QK, at the top, reaches me (Muhammad, the app\'s assistant), your coach and a person. Type or talk: tell me what you ate, ask what to do, or ask where anything is.', spot: '#talkBtn' }, // 19 Dec 2026: the one support entry
   { text: 'Every tool sits in its own tab at the bottom: Training, Nutrition, Longevity and Mind. That\'s all you need to know for now.', spot: '.tabs' },
 ];
 renderScenBanner(); // a loaded scenario says so from the first frame (js/scenarios.js)
@@ -325,11 +326,12 @@ let persistAsked = false, wiping = false, trainSyncT = 0;
 let ownerRefused = false; // the last sign-in was refused because this phone holds another person's records (js/owner.js)
 let saveWarned = false;
 // Returns whether the state reached storage (17 Dec 2026): sign-up acceptance must not report a plan it could not save.
+let saveOk = true; // the last save to this phone worked (Home's receipt offers Retry when it did not)
 const persist = () => {
   if (wiping) return false; // "Delete all my data" is running: nothing may be written back
   delete S.privateVisit; // the handoff's draft note (v241): the ferritin flow is js/connections.js
   try { if (S.plan?.days) OPP.trackPlan(S); } catch (e) { console.warn('plan rev', e); } // every writer of plan.days/minutes gets a revision (17 Dec 2026)
-  const saved = store.save(S);
+  const saved = store.save(S); saveOk = saved;
   // Storage full or blocked: say so once a session, so nobody believes a change was kept when it was not.
   if (!saved && !saveWarned) { saveWarned = true; try { toast('Couldn\'t save on this phone: storage may be full. Free some space, then try again.'); } catch {} }
   clearTimeout(trainSyncT); trainSyncT = setTimeout(() => syncTrainReminders(), 400); // plan, time or a session may have changed
@@ -449,7 +451,8 @@ initChanged({ get S() { return S; }, persist: () => persist(), toast: m => toast
   forward: () => { tab('train'); setTimeout(() => { try { renderBarrier(); $('#barrierCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {} }, 60); } });
 initHelp({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), brain: () => brainMod(), syncNow: () => syncNow() });
 // "Change my plan" hands over to today's Keep / Shorter / Move / Rest sheet (openTodayChange); with no session today, Training.
-initTalk({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), syncNow: () => syncNow(), changePlan: () => { const d = S.program && programDay(); if (d?.day && !d.doneToday) { tab('today'); openTodayChange(d); return true; } tab('train'); toast('No session planned today. Change your training days in Me › Settings.'); return false; } });
+initTalk({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), syncNow: () => syncNow(),
+  assistant: o => openAssistant(o), coach: () => { try { const uid = cloud?.signedIn ? cloud.uid : null; return { n: uid ? INBOX.unread(S, uid).length : 0, from: S.cloud?.coach || 'your coach' }; } catch { return { n: 0 }; } }, openCoach: () => openCoachInbox(), changePlan: () => { const d = S.program && programDay(); if (d?.day && !d.doneToday) { tab('today'); openTodayChange(d); return true; } tab('train'); toast('No session planned today. Change your training days in Me › Settings.'); return false; } });
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2600); }
 
 /* ---------- Coach avatar ---------- */
@@ -6263,7 +6266,30 @@ $('#hcHide')?.addEventListener('click', () => { try { localStorage.getItem(HC_HI
 $('#hcAct')?.addEventListener('click', async () => { const a = $('#hcAct').dataset.act; if (await cycleMod().then(m => m.homeAct(a)).catch(() => false)) drawHomeCycle(); });
 // Which card leads Home, from the data (not from what is drawn: the quick-start card can draw after this one).
 const homeLead = () => HP.primaryCard({ qkShown: !!S.profile?.quickStart && !S.profile?.fullSetup, kind: lastStep?.kind, ...(c => ({ recovery: !!c?.recovery, restricted: !!c?.restricted }))((() => { try { return homeCtx; } catch { return null; } })()) }); // homeCtx is declared further down (start-up order)
-function renderTodayCard() {
+function renderTodayCard() { renderTodayCard0(); try { renderReceipt(); } catch (e) { console.warn('receipt', e); } }
+// After an action (journey brief §2 step 7, 19 Dec 2026): a receipt replaces the primary card for a short while, with Edit,
+// Undo, one verified fact and a stopping point; a failed save says so and offers Retry (the meal is still in memory).
+// A hold, a workout in progress or rehab keep their own card: the receipt never hides a safety message.
+const receiptShut = [];
+function renderReceipt() {
+  const el = $('#homeReceipt'); if (!el) return;
+  const k = lastStep?.kind || '', g = (() => { try { return gateNow(); } catch { return null; } })();
+  const r = ['hold', 'continue'].includes(k) || k.startsWith('rehab') || g?.restricted ? null : RC.receipt(S, { saved: saveOk, dismissed: receiptShut });
+  el.hidden = !r; if (!r) { el.innerHTML = ''; return; }
+  ['#todayCard', '#qkToday', '#tcChange'].forEach(s => { const x = $(s); if (x) x.hidden = true; });
+  el.innerHTML = `<span class="eyebrow">${r.saved ? 'Saved' : 'Not saved yet'}</span><b id="rcLine">${esc(r.line)}</b>
+    <span class="small${r.saved ? ' muted' : ''}">${r.saved ? `${r.mealsToday} meal${r.mealsToday === 1 ? '' : 's'} in today's diary. That's all for now.` : 'Your meal is still here. Free some space on the phone, then try again.'}</span>
+    <div class="btn-row" style="flex-wrap:wrap">${r.saved ? '' : '<button type="button" class="cta" data-rc="retry">Retry</button>'}<button type="button" class="ghost" data-rc="edit">Edit</button><button type="button" class="ghost" data-rc="undo">Undo</button><button type="button" class="linkbtn" data-rc="done">Done</button></div>`;
+  el.onclick = e => {
+    const b = e.target.closest('[data-rc]'); if (!b) return;
+    const a = b.dataset.rc;
+    if (a === 'retry') { const ok = persist() !== false; toast(ok ? `${r.title} saved.` : 'Still not saved. Free some space on the phone, then try again.'); return renderToday(); }
+    if (a === 'edit') return tab('food');
+    if (a === 'undo') { removeLogged(r.ids); receiptShut.push(r.id); toast(`${r.title} removed from today's diary.`); return renderToday(); }
+    if (a === 'done') { receiptShut.push(r.id); renderToday(); return $('#todayCard:not([hidden]) button:not([hidden]), #qkToday:not([hidden]) button')?.focus({ preventScroll: true }); }
+  };
+}
+function renderTodayCard0() {
   const box = $('#todayCard'); if (!box || !lastStep) return;
   const f = (() => { try { return foodLeftToday(); } catch { return null; } })();
   const tdk = dayKey(Date.now()), trainedToday = S.sessions.some(x => !x.demo && dayKey(x.at) === tdk) || (S.checkins || []).some(x => dayKey(x.at) === tdk);
@@ -6881,7 +6907,7 @@ $('#obHybridNext').onclick = () => {
   draftSet('plan', 'activeDays', h.active); draftSet('plan', 'split', `${h.gym}:${h.run}`); draftSet('plan', 'runDays', h.runDows.slice());
   toFood();
 };
-const toFood = () => { drawObFood(); obStep('obFood'); };
+const toFood = () => { if (shortPlan()) return toPlan(); drawObFood(); obStep('obFood'); }; // short path: food, health extras and bloods later
 let obSportId = null;
 function drawObSports() { $('#obSports').innerHTML = athletes.SPORTS.map(sp => `<button type="button" data-obsport="${sp.id}"><b>${sp.icon || ''} ${esc(sp.name)}</b></button>`).join(''); }
 $('#obSports').onclick = e => {
@@ -6976,8 +7002,9 @@ $('#obTrainNext').onclick = () => {
 };
 $('#aboutNext').onclick = () => {
   const nm = ($('#aboutName')?.value || '').trim(); if (nm) { S.profile.name = nm; if ($('#pName')) $('#pName').value = nm; persist(); }
-  obRoute = applyAbout(); toBody();
+  obRoute = applyAbout(); if (shortPlan()) return toRoute(); toBody(); // short path: body data is asked later (journey brief)
 };
+const shortPlan = () => { try { return launchFlag('shortPlan'); } catch { return false; } };
 // Height and weight, in cm or ft + in, kg or lb.
 let obHU = 'cm', obWU = 'kg';
 function toBody() {
@@ -7051,7 +7078,7 @@ $('#obFood').onclick = e => {
   if (d || sh || pc) { persist(); drawObFood(); }
 };
 const cycleEligible = () => S.profile.gender === 'woman' && +S.profile.age >= 18; // 18+ policy; unknown age: not offered
-const toMind = () => { drawObMind(); $('#obCycleOffer').hidden = !cycleEligible() || S.prefs?.cycleHidden; obStep('obMind'); };
+const toMind = () => { if (shortPlan()) return toPlan(); drawObMind(); $('#obCycleOffer').hidden = !cycleEligible() || S.prefs?.cycleHidden; obStep('obMind'); };
 // "Explore Cycle" / "Sleep support" / "Maybe later": a choice of where to go after sign-up; nothing is saved or tracked.
 $('#obCycleOffer').onclick = e => { const b = e.target.closest('[data-cyoffer]'); if (!b) return; obCycleNext = b.dataset.cyoffer === 'later' ? null : b.dataset.cyoffer; $$('#obCycleOffer [data-cyoffer]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); };
 let obCycleNext = null;

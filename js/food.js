@@ -1536,6 +1536,8 @@ function editEntry(id) {
     ctx.persist(); renderFood(); renderSnap();
   }, 'Save', { name: custom, official: it.official, weigh, weighedG: it.weighedG, meal: it.meal });
 }
+/** Undo from Home's receipt (journey brief, 19 Dec 2026): the same removal as the diary's own delete. */
+export function removeLogged(ids) { removeEntries(ids); }
 function removeEntries(ids, quiet = false) {
   const L = F().log;
   if (!quiet && snap?.ids?.some(id => ids.includes(id))) snap.touched = true;
