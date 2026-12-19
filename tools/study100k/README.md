@@ -1,4 +1,4 @@
-# study100k: the 100,000-person synthetic study (evaluator v2, version 2.1.0)
+# study100k: the 100,000-person synthetic study (evaluator v2, version 2.2.0)
 
 Synthetic only: fictional people, no real identities, no live services, no messages, no money. Every number it
 produces is a modelled scenario under published assumptions, not a prediction.
@@ -21,6 +21,7 @@ Always run with `TZ=Asia/Dubai` from the repository root. Results are written ou
 | `run.mjs` | Resumable sharded runner and the `pair` orchestrator. |
 | `worker.mjs` | Worker thread: one build, one shard at a time. |
 | `analyze.mjs` | Paired tables, bootstrap intervals, ledgers, the §16A CSVs, exit history (`exit-people.csv`, `exit-episodes.csv`, `returns.csv`), goal coverage (`goal-coverage.csv`) and the offline dashboard. |
+| `followup.mjs` | 2.2.0: the fifteen follow-up failure families (seeded scenario ids, probes on the build's own modules against an in-memory coach server, screen-code mirrors with fingerprints), the data-correctness counts and the separated outcome classes. |
 | `report.mjs` | The v1 report writer (kept for the earlier study). |
 
 Tests: `tests/study100k-evaluator.test.mjs` (§9A items 1-7). With `STUDY_EVAL=v1` the same checks run against the old
@@ -58,6 +59,40 @@ logic and the model has a pathway from it to behaviour; no arm switches off a sa
 | optional leaderboard | `competition=off` | supported |
 | reminders | `reminders=off` | supported |
 | simplified onboarding, missed-session recovery, next-session guidance, monthly prizes, goal maintenance, progress reports, coaching feedback, re-engagement | none | unsupported (reasons in `FEATURE_SUPPORT`) |
+
+## Evaluator 2.2.0 (19 Dec 2026, follow-up brief phase 10)
+
+2.2.0 adds one record field, `fu`, and leaves every 2.1.2 field as it was (the journey code, its draws and its order are
+unchanged; the probes run after the journey and the community pass, on their own synthetic phone state).
+
+- **Scenarios.** Each person gets each of the fifteen families with probability 0.2 [J] from their own stream
+  `h32(20261219, personSeed, 0xF0)`, never from the life or behaviour streams. Scenario ids are stable
+  (`HIST-QK000123-3f2k`), so the same scenario is compared in both arms. Families: HIST (historical workout after a
+  sync), DEL (deletion), WEAR (late watch data), NUTR (day marked incomplete), PHYS (physio request edited during upload),
+  SHARE (sharing withdrawn and given again), ACCT (another account on a phone holding one kind of personal record),
+  MSG (messages fetched, app closed before showing them), ACK (read later, offline), ONB (one onboarding Continue),
+  CAL (Karachi/Dubai midnight at a week or month edge), INT (sync interrupted part-way), GRAD (return after graduating,
+  repeated), FB (declined feedback), EXIT (approved pause, programme stop, leaving the service).
+- **How a probe measures.** Through observable state: the build's own `js/sync.js` `pushAll` and `Cloud` class talk to
+  an in-memory coach server (`fakeServer`: any column, tombstones by `deleted`/`deleted_at`, unknown RPCs answer 404 and
+  are listed). Behaviour that lives in screen code (`js/app.js`, `js/entry-ui.js`) is mirrored line for line in `GLUE`
+  with a fingerprint of the mirrored line; when a candidate changes that handler the family reports
+  `not measurable: glue-changed` until the mirror is pointed at the new handler. A missing module is reported the same
+  way. Nothing is counted as fixed without a measurement.
+- **Counts** (`COUNTS` in `followup.mjs`): lost workouts and sets, resurrected deletions, wrong inactivity and lifecycle
+  classes, undelivered revisions, false read acknowledgements, wrong acquisition counts, privacy/consent discrepancies
+  (and false refusals as a control), misleading nutrition averages, wrong competition periods, wrong history days,
+  duplicate and missed achievements, lost or over-asked feedback.
+- **Outcome classes** (`outcomeClasses`, from the journey record): activation, meaningful retention, appropriate rest,
+  maintenance, explicit cancellation, silent inactivity, graduation, return, return after graduation, goal achievement,
+  goal recognition, false and missed recognition; each exit is attributed to a model assumption, to app behaviour
+  (technical failure, unearned wins) or unknown (`unexplained`). Each class is a separate yes/no; a person can be in several.
+- **Tables:** `followup.csv`, `followup-paired.csv` (matched by scenario id: fixed, regressed, defect in both,
+  not measurable on one side), `followup-not-measurable.csv`, `outcome-classes.csv`; `summary.json` carries the totals.
+- **Cost and scope.** Probes take about 85 ms a person on one core. They do not read the journey, so `--pair` runs them
+  once per arm, on the central reference run; every other run is the journey alone (`-nofu` in its folder name).
+  `--fu off` skips them in any run. 2.1.2 outputs are reproduced with the tools at 74e95c67.
+- Test: `tests/study100k-followup.test.mjs` (both time zones).
 
 ## Commands
 

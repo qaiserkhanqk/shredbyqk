@@ -82,6 +82,9 @@ export function scenariosFor(row, { fuSeed = FU_SEED } = {}) {
 // Accepts any column (a server with the candidate's migrations applied). Unknown RPCs answer 404 (as an older server
 // does) and are listed in `unknown`, so the integrator can see what a candidate expected. Rows with deleted = true,
 // deleted_at set or status 'deleted' are tombstones (not live).
+// RPCs the build asked for that this server does not know, per runFollowup (a candidate that needs a new server function
+// shows up here instead of silently passing or failing).
+let RPC_SEEN = null;
 export function fakeServer(uid) {
   const db = {}, log = [], unknown = new Set(), deleted = [];
   const hooks = { fail: null, gate: null };
@@ -100,7 +103,7 @@ export function fakeServer(uid) {
     if (op === 'neq') return String(x) !== val;
     return true;
   });
-  const live = r => !(r.deleted === true || r.deleted_at != null || r.status === 'deleted');
+  const live = r => !(r.deleted === true || r.deleted_at != null || r.status === 'deleted' || r.tombstone === true || r.removed === true);
   async function fetch(url, o = {}) {
     const method = o.method || 'GET', body = o.body ? JSON.parse(o.body) : null, { path, q } = parseQ(url);
     const req = { i: log.length, method, path, q, body, text: o.body || '' };
@@ -108,7 +111,7 @@ export function fakeServer(uid) {
     if (hooks.fail && hooks.fail(req)) throw new TypeError('Failed to fetch (simulated network loss)');
     if (hooks.gate) await hooks.gate(req);
     const res = (status, data) => ({ ok: status < 400, status, text: async () => (data == null ? '' : JSON.stringify(data)) });
-    if (path.startsWith('rpc/')) { unknown.add(path); return res(404, { message: `function ${path} not found` }); }
+    if (path.startsWith('rpc/')) { unknown.add(path); RPC_SEEN?.add(path); return res(404, { message: `function ${path} not found` }); }
     if (path.startsWith('auth/')) return res(400, { error_description: 'no auth in the probe server' });
     const rows = tab(path);
     if (method === 'GET') return res(200, rows.filter(r => match(r, q)));
@@ -178,7 +181,9 @@ function baseState(uid, now, seed, { days = 1, perDay = 3 } = {}) {
   for (let d = days - 1; d >= 0; d--) for (let i = 0; i < perDay; i++) S.sessions.push(setOf(now - d * DAY - 90 * 60e3 + i * 120e3, 'squat', 50 + Math.floor(R(seed, 10 + d * 10 + i) * 8) * 5));
   return S;
 }
-const onServer = (srv, s) => srv.liveRows('sessions').some(r => (r.set_id != null && s.id != null ? r.set_id === s.id : r.at === iso(s.at) && r.ex === s.ex));
+// A set is on the coach server when any table holds a live row for it (by set id, else by its time and exercise), so a
+// candidate that uploads through a new table (an outbox, an operation log) is still recognised.
+const onServer = (srv, s) => Object.keys(srv.db).some(t => srv.liveRows(t).some(r => (r.set_id != null && s.id != null ? r.set_id === s.id : (r.at === iso(s.at) || r.at === s.at) && (r.ex === s.ex || r.ex_key === s.ex))));
 function lostCount(srv, sets) { const lost = sets.filter(s => !onServer(srv, s)); return { lostSets: lost.length, lostWorkouts: new Set(lost.map(s => dayKey(s.at))).size }; }
 async function push(A, cloud, S, mark) { return A.SY.pushAll(cloud, S, mark); }
 const needSync = A => (typeof A.SY?.pushAll !== 'function' || typeof A.SY?.Cloud !== 'function') ? 'js/sync.js pushAll/Cloud missing in this build' : null;
@@ -479,6 +484,7 @@ export async function runFollowup(row, A, { glue = {}, fuSeed = FU_SEED } = {}) 
   const realNow = Date.now; let clock = T_BASE;
   const out = { v: FU_VERSION, s: [] };
   const scs = scenariosFor(row, { fuSeed });
+  RPC_SEEN = new Set();
   try {
     for (const sc of scs) {
       clock = T_BASE + Math.floor(U(sc.seed, 0x51, 0) * 300) * DAY; Date.now = () => clock;
@@ -486,7 +492,7 @@ export async function runFollowup(row, A, { glue = {}, fuSeed = FU_SEED } = {}) 
       let r; try { r = await PROBES[sc.fam](A, sc, ctx, row); } catch (e) { r = { m: 'no', why: 'probe-error: ' + String(e?.message || e).slice(0, 120) }; }
       out.s.push(r.m === 'yes' ? (r.x != null ? [sc.id, sc.fam, 1, r.v ?? null, r.c, r.x] : [sc.id, sc.fam, 1, r.v ?? null, r.c]) : [sc.id, sc.fam, 0, null, r.why]);
     }
-  } finally { Date.now = realNow; }
+  } finally { Date.now = realNow; if (RPC_SEEN.size) out.rpc404 = [...RPC_SEEN].sort(); RPC_SEEN = null; }
   return out;
 }
 
@@ -545,6 +551,7 @@ export function outcomeClasses(o) {
 /** Sum the follow-up block over records: per family, measured/not-measurable, and each count. */
 export function summariseFollowup(recs) {
   const fam = {}, why = {};
+  for (const o of recs) for (const r of o?.fu?.rpc404 || []) why['server function not on the probe server (404): ' + r] = (why['server function not on the probe server (404): ' + r] || 0) + 1;
   for (const o of recs) for (const [id, f, m, v, c] of o?.fu?.s || []) {
     const F = (fam[f] ||= { scenarios: 0, measured: 0, notMeasurable: 0, withDefect: 0, counts: {}, variants: {} });
     F.scenarios++;
