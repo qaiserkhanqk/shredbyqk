@@ -15,6 +15,9 @@ import { dueToday } from '../js/reminders.js';
 import { runDone, runUndo } from '../js/run-ui.js';
 import { sessionIndex } from '../js/evidence.js';
 import * as PROG from '../js/progression.js';
+import * as WALK from '../js/walking.js';
+import { stepGoal } from '../js/evidence.js';
+import { daysLeft } from '../js/activity-gate.js';
 import { forgetHealth, FORGET_TEXT, healthCardHTML } from '../js/health-ui.js';
 
 let fail = 0, n = 0;
@@ -138,6 +141,18 @@ const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime();
   ok('legacy sets without ids still group by day', PROG.sessionsOf(two.map(({ workoutId, ...x }) => x), 'squat').length === 1);
 }
 
+/* ---------- Steps row (controls: already right on 22d27c26, pinned so they stay right) ---------- */
+{
+  const m = WALK.minuteSteps([{ start: at(19, 7), end: at(19, 7, 10), value: 1200, source: { name: 'Watch' } }, { start: at(19, 7), end: at(19, 7, 10), value: 1150, source: { name: 'iPhone' } }]).minutes;
+  ok('control: a watch and a phone counting the same walk count once (highest per minute)', Math.round([...m.values()].reduce((a, v) => a + v, 0)) === 1200);
+  ok('control: a step goal of 0 is valid and not "failed"', stepGoal({ profile: { stepGoal: 0 } }).eligible === false);
+  const ill = { dayBrain: { days: { [OPP.todayKey(at(19, 9))]: { ill: true } } } };
+  ok('control: an ill day sets no step or training challenge', activityGate(ill, { now: at(19, 9) }).steps === false && activityGate(ill, { now: at(19, 9) }).exercise === false);
+  ok('control: days already on hold are not counted as days left to catch up', daysLeft(at(14, 0), at(17, 9), { S: { holdDays: ['2026-12-19', '2026-12-20'] } }) < daysLeft(at(14, 0), at(17, 9)));
+  const W = WALK.startWalking(null, at(1, 9));
+  ok('control: a week with no step record keeps the walking target (unknown is not zero)', WALK.walkingWeeks(W, at(9, 12)).at(-1).target === WALK.PLAN.start);
+}
+
 /* ---------- Run completion: Done → Undo → Done (additional path) ---------- */
 {
   const t0 = at(19, 7), S = { sessions: [], run: { plan: { id: '5k', startedAt: at(1, 9) }, done: {}, log: [] } };
@@ -152,6 +167,12 @@ const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime();
   const day = '2026-12-19', idx = sessionIndex({ sessions: [...S.sessions, { at: at(19, 18), workoutId: 'w-pm', ex: 'squat', reps: 5, kg: 50 }] }, day, day, { now: at(19, 20) })[day] || [];
   ok('a plan run and an evening lift are two sessions on one day', idx.length === 2 && idx.some(x => x.kind === 'run' && x.km === 5.4), idx.map(x => [x.kind, x.km]));
   ok('confirming the prescription is recorded as such', (() => { const X = { sessions: [], run: { done: {}, log: [] } }; runDone(X, '1-0', { km: 3, prescribedKm: 3, now: t0 }); return X.sessions[0].kmSource === 'prescribed'; })());
+  // GPS + plan: the plan session links to the recorded run instead of adding a second run; Undo keeps the run.
+  const G = { sessions: [{ at: t0, ex: 'run', kind: 'run', km: 5.2, guided: true, workoutId: 'r1', setId: 'r1', runId: 'r1', kmSource: 'gps' }], run: { plan: { id: '5k', startedAt: 1 }, done: {}, log: [] } };
+  runDone(G, '3-1', { linkRunId: 'r1', prescribedKm: 5, now: t0 + 600e3 });
+  ok('a plan session ticked for a GPS run links to it: one run, GPS distance, plan revision kept', G.sessions.length === 1 && G.sessions[0].runKey === '3-1' && G.sessions[0].km === 5.2 && G.sessions[0].planId === '5k' && G.run.done['3-1'].eventId === 'r1', G);
+  runUndo(G, '3-1');
+  ok('Undo on a linked GPS run removes the link, never the recorded run', G.sessions.length === 1 && !G.sessions[0].runKey && !G.run.done['3-1'] && !G.run.log.length);
   // Legacy: a run marked done before 19 Dec 2026 (done = a timestamp, no event id) is still undone cleanly.
   const L = { sessions: [{ at: t0 + 3, ex: 'run', name: 'Run', reps: 0, secs: 0, good: 0, guided: true, kind: 'run', km: 5 }, { at: t0 - 864e5, ex: 'run', kind: 'run', km: 5, guided: true }], run: { done: { '2-1': t0 }, log: [{ at: t0 + 1, km: 5, key: '2-1' }] } };
   ok('legacy run entry: Undo removes its session and keeps the older run', runUndo(L, '2-1') && L.sessions.length === 1 && L.sessions[0].at === t0 - 864e5 && !L.run.log.length && !L.run.done['2-1']);

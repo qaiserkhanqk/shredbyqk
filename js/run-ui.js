@@ -206,10 +206,18 @@ function drillsSheet() {
  * exactly those (js/setsync.js then sends the deletion); Done again makes a new event. The distance is what the person
  * says they ran, or the prescription they confirmed (kmSource 'actual' | 'prescribed'). Pure apart from S.run and
  * S.sessions; no DOM. Tested by tests/journey-training.test.mjs. */
-export function runDone(S, key, { km = 0, prescribedKm = 0, source = 'prescribed', now = Date.now() } = {}) {
+export function runDone(S, key, { km = 0, prescribedKm = 0, source = 'prescribed', now = Date.now(), linkRunId = null } = {}) {
   const R = (S.run ||= { test: null, plan: null, done: {}, log: [] }); R.done ||= {}; R.log ||= [];
   if (R.done[key]) return null; // already done: one confirmed run per plan session
   const eventId = `run-${key}-${now.toString(36)}`, planRev = R.plan ? { planId: R.plan.id || null, planStartedAt: R.plan.startedAt || null } : {};
+  // A run already recorded with GPS (or imported): the plan session points at it; no second run is added.
+  const rec = linkRunId ? (S.sessions || []).find(s => s.runId === linkRunId && !s.runKey) : null;
+  if (rec) {
+    rec.runKey = key; Object.assign(rec, planRev, prescribedKm > 0 ? { prescribedKm } : {});
+    R.done[key] = { at: now, eventId: rec.workoutId, runId: linkRunId, linked: true, ...planRev };
+    R.log.push({ at: rec.at, km: +rec.km || 0, key, eventId: rec.workoutId }); R.log = R.log.slice(-400);
+    return R.done[key];
+  }
   R.done[key] = { at: now, eventId, ...planRev };
   if (km > 0) {
     R.log.push({ at: now, km, key, eventId }); R.log = R.log.slice(-400);
@@ -225,7 +233,9 @@ export function runUndo(S, key) {
   const eventId = typeof d === 'object' ? d.eventId : null, at = typeof d === 'object' ? d.at : +d;
   const logs = (R.log || []).filter(x => x.key === key);
   R.log = (R.log || []).filter(x => x.key !== key);
-  if (eventId) S.sessions = (S.sessions || []).filter(s => s.workoutId !== eventId);
+  // A linked GPS run stays (the person really ran it); only its link to the plan session goes.
+  if (typeof d === 'object' && d.linked) { for (const s of S.sessions || []) if (s.runId === d.runId && s.runKey === key) { delete s.runKey; delete s.prescribedKm; delete s.planId; delete s.planStartedAt; } }
+  else if (eventId) S.sessions = (S.sessions || []).filter(s => s.workoutId !== eventId);
   else for (const l of logs) {
     const i = (S.sessions || []).reduce((best, s, j) => s.ex === 'run' && s.kind === 'run' && +s.km === +l.km && Math.abs(s.at - l.at) < 60e3 && (best < 0 || Math.abs(s.at - l.at) < Math.abs(S.sessions[best].at - l.at)) ? j : best, -1);
     if (i >= 0) S.sessions.splice(i, 1);
@@ -235,8 +245,11 @@ export function runUndo(S, key) {
 }
 /** Ask what was run: the prescription is one tap; another distance can be typed. */
 function runDoneSheet(key, km) {
+  const S = A.S, today = new Date(); today.setHours(0, 0, 0, 0);
+  const recorded = (S.sessions || []).filter(s => s.runId && !s.runKey && s.at >= today.getTime() && !s.deleted).slice(-2);
   A.openSheet(`<h2 class="display h2" id="rsheetTitle">How far did you run?</h2>
     <p class="small" style="margin:0">Planned: ${esc(km)} km.</p>
+    ${recorded.map(r => `<button type="button" class="cta" data-runlink="${esc(r.runId)}" data-key="${esc(key)}" data-km="${esc(km)}">Use the run I recorded: ${esc(r.km)} km</button>`).join('')}
     <button type="button" class="cta" id="runDoneAsPlanned" data-key="${esc(key)}" data-km="${esc(km)}">I ran ${esc(km)} km</button>
     <label class="small" for="runDoneKm">Or enter the distance you ran (km)</label>
     <input id="runDoneKm" type="number" inputmode="decimal" min="0.1" max="100" step="0.1" placeholder="${esc(km)}">
@@ -294,6 +307,8 @@ function onClick(e) {
   if (id === 'runBack') return renderRun();
   if (id === 'sprintRecord' || id === 'sprintDemo') { sprintPhase = $('#sprintPhase')?.value || 'auto'; A.closeSheet(); return A.startLive({ mode: 'sprint', source: id === 'sprintDemo' ? 'demo' : 'camera' }); }
   if (t.id === 'sprintPhase') sprintPhase = t.value;
+  const link = t.closest?.('[data-runlink]');
+  if (link) { runDone(S, link.dataset.key, { linkRunId: link.dataset.runlink, prescribedKm: +link.dataset.km || 0 }); A.persist(); renderRun(); try { A.renderToday(); } catch {} return A.toast('Linked to the run you recorded.'); }
   if (id === 'runDoneAsPlanned' || id === 'runDoneSave') {
     const key = t.dataset.key, plan = +t.dataset.km || 0, typed = id === 'runDoneSave' ? +String($('#runDoneKm')?.value || '').replace(',', '.') : plan;
     if (!(typed > 0 && typed <= 100)) return A.toast('Enter the distance you ran in km, like 5.2.');
