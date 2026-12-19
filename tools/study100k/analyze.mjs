@@ -349,7 +349,7 @@ export async function analyze({ out, runs, pairs = null, name = 'report', legacy
         const ks = Object.keys(F.counts); if (!ks.length) fc.push([label(r), f.code, f.name, F.scenarios, F.measured, F.notMeasurable, F.withDefect, '', null, 'not measurable on this build']);
         for (const k of ks.sort()) fc.push([label(r), f.code, f.name, F.scenarios, F.measured, F.notMeasurable, F.withDefect, k, F.counts[k], FU_COUNTS[k] || ''] ); } }
     fs.writeFileSync(path.join(dir, 'followup.csv'), csv(fc));
-    const nm = [['run', 'family: reason', 'scenarios']]; for (const r of R) for (const [k, n] of Object.entries(fuSum.get(r).notMeasurableReasons).sort()) nm.push([label(r), k, n]);
+    const nm = [['run', 'family: reason', 'count (scenarios; for a 404 server function: people records)']]; for (const r of R) for (const [k, n] of Object.entries(fuSum.get(r).notMeasurableReasons).sort()) nm.push([label(r), k, n]);
     fs.writeFileSync(path.join(dir, 'followup-not-measurable.csv'), csv(nm));
     // Paired by scenario id (identical in both arms): fixed = a defect in the baseline and none in the candidate.
     const fp = [['baseline_run', 'candidate_run', 'family', 'matched_scenarios', 'measured_in_both', 'baseline_with_defect', 'candidate_with_defect', 'fixed', 'regressed', 'defect_in_both', 'not_measurable_baseline_only', 'not_measurable_candidate_only']];
