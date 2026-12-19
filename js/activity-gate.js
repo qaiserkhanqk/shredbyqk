@@ -17,6 +17,9 @@
 //   ill          the member marked today as an ill day (js/daybrain.js)
 //   hold         a hold day (S.holdDays) or the day plan's own safety hold (check-in or health data says rest)
 //   pause        a pause of the training plan the member chose (S.opps.pause, js/opportunity.js)
+//   finished     the member chose "Finish with a plan I can keep" (js/membership.js finishPlan, journey brief check 07,
+//                19 Dec 2026): no routine training prompt, reminder or challenge after it, until a newer goal is set
+//                (js/opportunity.js pauseOn). They can still train and log whenever they like.
 //   rest         a lighter day the member accepted as full rest (dayBrain set.intensity 'rest', not undone)
 //   recover      today's check-in says recover (js/readiness recommendToday level), passed in by the caller
 //   rehab        an active, unpaused rehab programme. [J] owner judgement, matching what Home already did since
@@ -24,9 +27,10 @@
 //                Today already says "Do your rehab first. Your workout is next."
 import { holdOn, rehabOn, sessionIndex, keyOf, addDays } from './evidence.js';
 import { DEFAULT_TZ } from './periods.js';
+import { pauseOn } from './opportunity.js';
 
 export const GATE_VERSION = 1;
-const ORDER = ['safety-stop', 'medical', 'ill', 'hold', 'pause', 'rest', 'recover', 'rehab'];
+const ORDER = ['safety-stop', 'medical', 'ill', 'hold', 'pause', 'finished', 'rest', 'recover', 'rehab'];
 
 // What the member is told instead. Information only: no new exercise, walk or "gentle alternative" is prescribed.
 // Wording for the paused programme is the rehab screen's own ("See your physio or doctor before doing more").
@@ -36,6 +40,7 @@ export const GATE_TEXT = Object.freeze({
   ill: 'You marked today as an ill day. The app sets no training or step challenges today; what you already did still counts.',
   hold: 'Today is a rest day for safety. The app sets no training or step challenges today; what you already did still counts.',
   pause: 'Your training plan is paused. The app sets no training or step challenges while it is paused; what you already did still counts.',
+  finished: 'You finished your plan. The app sets no training or step challenges now; your history stays, and you can train or start a new goal whenever you like.',
   rest: 'Today is a rest day you chose. Rest is part of the plan; what you already did still counts.',
   recover: 'Your check-in says recover today. Rest is part of the plan; what you already did still counts.',
   rehab: 'You have a rehab plan running, so the app sets no step challenge on top of it. Follow your rehab plan.',
@@ -63,6 +68,7 @@ export function activityGate(S = {}, { now = Date.now(), tz, readiness = null, h
   if (h === 'medical' && !rp) found.add('medical');
   else if (h && h !== 'medical') found.add(h);
   if (hold) found.add('hold');
+  if (pauseOn(S, day)?.kind === 'finished') found.add('finished');
   if (rehabOn(S, day, { now, tz }) === 'safety-stop' || (sessionIndex(S, day, day, { now, tz })[day] || []).some(x => x.outcome === 'safety-stop')) found.add('safety-stop');
   if (restChosen(S, day)) found.add('rest');
   if (readiness === 'recover') found.add('recover');
