@@ -37,7 +37,7 @@ export const HARMLESS = {
 };
 /** Leaf names that are only bookkeeping (versions and timestamps), never history on their own. */
 export const BOOKKEEPING = ['v', 'at', 'since', 'remindSeen', 'shopsIn'];
-/** What the app writes by itself on first start, inside personal keys (tests/fixtures/owner-fresh-boot.json). */
+/** What the app writes by itself on first start, inside personal keys (tests/fixtures/owner/owner-fresh-boot.json). */
 export const BOOT = ['food.style', 'opps.revs', 'pmodel.pred', 'pmodel.decisions', 'dayBrain.sync'];
 // The blank profile from js/store.js: these values are defaults, not answers.
 const BLANK_PROFILE = { name: '', sex: 'male', heightCm: '', weeklyGoal: 4 };
