@@ -1,0 +1,61 @@
+ok   F1a one primary card: the quick-start card
+FAIL F1b it reads "10-minute strength session"  — Strength: the shortest safe version today is about 13 min, so it won't fit 10 minutes.
+FAIL F1c …with Start and Change  — 5 min | 10 min | 20 min | 30 min | Start workout | 10-minute walk or stretch | Keep this as my weekly plan | Set up my full plan
+FAIL F1d no second duration prompt (the minute chips wait behind Change)  — 5 min | 10 min | 20 min | 30 min | Start workout | 10-minute walk or stretch | Keep this as my weekly plan | Set up my full plan
+FAIL F1e no empty score rings: a concrete invitation instead  — {"invite":false,"rings":8,"strip":[]}
+FAIL F1f no rank enrolment on Home (My standing only on request)  — الْغَفَّارُ | Name of Allah · 14 of 99 | Al-Ghaffar | The Perpetual Forgiver | + | Your scores | Building your baseline | – | Health | – | Nutrition | – | Activity | – | Workout | – | Sleep | – | Recovery | – | Brain | – | Fitness age | My standing | Points, not health scores | Week · 14–20 Dec | 0 points | Month · Dec | Not ranked | Join through your coach to see a rank. | Today | Strength: the s
+FAIL F1g the primary button is above the tab bar on a 375×667 phone  — {"b":733,"t":568}
+FAIL F1h All scores is one tap away  — {"lead":["qkToday"],"btns":["5 min","10 min","20 min","30 min","Start workout","10-minute walk or stretch","Keep this as my weekly plan","Set up my full plan"],"line":"Strength: the shortest safe version today is about 13 min, so it won't fit 10 minutes.","kids":["faithCard","scoreCard","homeStanding","qkToday","homeCal","guideSlot","homeWins","hero","readyCard","homeWorkout","bsHome","homeMore","
+ok   F1i Change shows the minutes in place
+FAIL run completed  — page.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#hsAllBtn')
+
+    at /Users/qaiserkhan/shredbyqk/.claude/worktrees/j-home/tests/home-journey-ui.cjs:96:15
+home-journey-ui: 8 of 10 failed
+ok   F2a one primary card: the Today card
+FAIL F2b it reads "Continue set 3 of N"  — You have a workout in progress.
+FAIL F2c …with Resume  — Continue workout | Something changed?
+ok   F2d no competing workout prompt (one start button only)
+ok   F3a one primary card: the Today card
+FAIL F3b it reads "Rest today. Your next session is <the planned day>."  — Shred Circuit: Full body A, about 81 min. (want Saturday)
+ok   F3c …with Undo
+ok   F3d no "Did you train?", no missed-session label, no step challenge
+ok   F4a one primary card: the quick-start card
+FAIL F4b it reads "5 minutes of calm"  — A quiet break: 5 minutes of slow breathing.
+ok   F4c …with Start
+ok   F4d no empty-diary claim and no other meal request
+FAIL F5a one primary card: the Today card with the reviewed message  — todayCard Shred Circuit: Full body A, about 81 min.
+FAIL F5b no exercise prompt, routine check, competition or promotion on the first screen  — الْغَفَّارُ | Name of Allah · 14 of 99 | Al-Ghaffar | The Perpetual Forgiver | + | Your scores | Building your baseline | – | Health | – | Nutrition | – | Activity | – | Workout | – | Sleep | – | Recovery | – | Brain | – | Fitness age | My standing | Points, not health scores | Week · 14–20 Dec | 0 points | Month · Dec | Not ranked | Join through your coach to see a rank. | Today's workout | Shred
+FAIL F5c My standing and its link stay out  — {"lead":["todayCard"],"btns":["Start today's workout","Something changed?"],"line":"Shred Circuit: Full body A, about 81 min.","kids":["faithCard","scoreCard","homeStanding","todayCard","tcChange","homeCal","guideSlot","homeWins","hero","readyCard","homeWorkout","bsHome","homeMore","quick"],"ctaBottom":648,"tabsTop":568,"strip":[],"invite":false,"rings":8,"allBtn":false,"grid":false,"standing":tru
+ok   F6a one primary card
+FAIL F6b it reads "Your plan for today is complete."  — A quick weigh-in keeps your food plan on track.
+FAIL F6c …with View progress  — Weigh in
+ok   F6d nothing invented to keep scrolling: no "Did you train?", no new question on the first screen
+FAIL S 320x568: daily name, date, one action, then the compact strip  — faithCard,scoreCard,todayCard,hero
+ok   S 320x568: no sideways scroll
+FAIL S 320x568: the primary button is visible above the tab bar  — {"b":733,"t":469}
+ok   S 320x568: Home's action and strip targets are at least 44 px tall
+FAIL S 375x667: daily name, date, one action, then the compact strip  — faithCard,scoreCard,todayCard,hero
+ok   S 375x667: no sideways scroll
+FAIL S 375x667: the primary button is visible above the tab bar  — {"b":648,"t":568}
+ok   S 375x667: Home's action and strip targets are at least 44 px tall
+FAIL S 390x844: daily name, date, one action, then the compact strip  — faithCard,scoreCard,todayCard,hero
+ok   S 390x844: no sideways scroll
+ok   S 390x844: the primary button is visible above the tab bar
+ok   S 390x844: Home's action and strip targets are at least 44 px tall
+FAIL S 430x932: daily name, date, one action, then the compact strip  — faithCard,scoreCard,todayCard,hero
+ok   S 430x932: no sideways scroll
+ok   S 430x932: the primary button is visible above the tab bar
+ok   S 430x932: Home's action and strip targets are at least 44 px tall
+FAIL S 390-200pc-text: daily name, date, one action, then the compact strip  — faithCard,scoreCard,todayCard,hero
+ok   S 390-200pc-text: no sideways scroll
+ok   S 390-200pc-text: the primary button is not covered once scrolled to
+ok   S 390-200pc-text: no critical text cut off
+ok   S 390-200pc-text: Home's action and strip targets are at least 44 px tall
+FAIL S 390-rtl: daily name, date, one action, then the compact strip  — faithCard,scoreCard,todayCard,hero
+ok   S 390-rtl: no sideways scroll
+ok   S 390-rtl: the primary button is visible above the tab bar
+ok   S 390-rtl: Home's action and strip targets are at least 44 px tall
+ok   no page errors
+home-journey-ui: 17 of 45 failed
