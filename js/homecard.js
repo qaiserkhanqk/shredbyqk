@@ -126,13 +126,20 @@ export function scoreTiles(scores = {}, brain = {}, S = {}) {
   ring('nutrition', 'Nutrition', scores.nutrition, 'Meals you logged as eaten in Nutrition. A plan alone does not count.');
   ring('activity', 'Activity', scores.activity, 'Daily steps against your step goal.');
   ring('workout', 'Workout', scores.workout, 'Sessions and check-ins you logged, form from the camera, and your strength trend.');
-  // Sleep: hours, not a score. Average over the morning cards of the last 7 days that gave hours (2 nights needed).
-  const sh = finite(brain?.detail?.sleepH);
+  // Sleep: hours, not a score. One figure per wake day over the last 7 days (js/daily-inputs.js sleepWindow, via
+  // brain.detail.sleep; 2 days needed): a night your watch, ring or phone recorded counts without typing it again, hours
+  // you typed win on their own day (your correction), and the two are never added (journey brief check 18, 19 Dec 2026).
+  const sh = finite(brain?.detail?.sleepH), sw = brain?.detail?.sleep || null;
+  const n = sw?.nights ?? null, cover = n != null ? `${n} of the last ${sw.days || 7} nights` : 'the nights you entered';
+  const srcText = { recorded: 'Nights your watch, ring or phone recorded (Apple Health or Health Connect).', reported: 'Hours of sleep you typed on the morning card.',
+    mixed: 'Nights your device recorded, and hours you typed on the morning card. A typed figure replaces the device night for that day; they are never added.' }[sw?.src] || 'Hours of sleep you typed on the morning card, or nights your watch, ring or phone recorded.';
+  const how = { recorded: ' recorded by your device', reported: ' you entered', mixed: ' (device nights and hours you entered)' }[sw?.src] || '';
   tiles.push({ key: 'sleep', name: 'Sleep', value: sh, text: sh == null ? '–' : String(sh), unit: sh == null ? '' : 'h',
     label: `Sleep duration, ${sh == null ? 'no data yet' : `about ${sh} hours a night`}`, band: 'plain',
-    source: 'Hours of sleep you typed on the morning card. Duration only, not sleep quality.', window: 'Last 7 days, average of the nights you entered',
-    reason: sh == null ? 'Enter your hours on at least 2 mornings this week to see this.' : `About ${sh} hours a night on the mornings you entered.`,
-    action: { ...ROUTE.sleep, line: sh == null ? 'Add your hours on the morning card.' : '' }, fix: ROUTE.sleep.fix });
+    source: `${srcText} Duration only, not sleep quality.`, window: `Last 7 days, average of ${cover}`,
+    reason: sh == null ? 'Enter your hours on at least 2 mornings this week, or connect a watch, ring or phone that records sleep, to see this.' : `About ${sh} hours a night over ${cover}${how}.`,
+    action: { ...ROUTE.sleep, line: sh == null ? 'Add your hours on the morning card.' : '' },
+    fix: sw?.src === 'recorded' || sw?.src === 'mixed' ? 'If last night\'s recorded sleep is wrong, change the hours on the morning card (Add more detail): your figure replaces the device night for that day, never adds to it. Older nights come from Apple Health or Health Connect; correct them there.' : ROUTE.sleep.fix });
   ring('recovery', 'Recovery', scores.recovery, 'Your morning check-ins: sleep, tiredness, stress and soreness.');
   const bn = finite(brain?.score);
   tiles.push({ key: 'brain', name: 'Brain', value: bn, text: bn == null ? '–' : String(bn), unit: '', label: `Brain habits, ${bn == null ? 'no data yet' : `${bn} out of 100`}`,
