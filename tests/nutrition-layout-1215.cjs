@@ -55,7 +55,14 @@ const S = p => p.evaluate(() => window.__shred.S.food.supp);
     check('no card between the diet plan and supplements', await p.evaluate(() => document.querySelector('#planToday').parentElement === document.querySelector('#suppToday').parentElement));
     // The tab bar is fixed over the bottom of the screen, so "on screen" means above it, not above 844.
     const head = await box(p, '#suppToday .card-head'), first = await box(p, '#suppToday .supp-row'), bar = await p.evaluate(() => Math.round(document.querySelector('.tabs')?.getBoundingClientRect().top || innerHeight));
-    check('390×844, four meals, six supplements: the supplements heading and first item without scrolling (above the tab bar)', !!head && !!first && first.bottom <= bar, JSON.stringify({ head, first, bar }));
+    // 19 Dec 2026, deliberate change (QK final brief §6 puts "Snap your meal" right under the date and the day's numbers,
+    // then the plan and supplements): Snap is now the thing on screen without scrolling; the supplements follow the plan
+    // with no card between them and are reached with one short scroll. Was: supplements heading and first item above
+    // the tab bar without scrolling (15 Dec 2026, launch brief §05), which the newer order cannot also meet at 390 × 844.
+    // (This test has no photo server, so the Snap button itself is hidden; its row is the top of the add bar.)
+    const snapBox = await box(p, '#foodAddBar');
+    check('390×844, four meals, six supplements: the add bar where Snap your meal sits starts on screen without scrolling', !!snapBox && snapBox.top + 72 <= bar, JSON.stringify({ snapBox, bar }));
+    check('…and the supplements heading and first item are within one more screen', !!head && !!first && first.bottom <= bar + 844, JSON.stringify({ head, first, bar }));
     const pt = await p.innerText('#planToday');
     check('diet plan: the next meal is lunch, with Ate it and Swap', /Next/i.test(pt) && /lunch/i.test(pt) && !!(await p.$('#planToday .pt-next [data-planate]')) && !!(await p.$('#planToday .pt-next [data-planswap]')), pt.slice(0, 200));
     // Four meals: the next one, then the other three on one line with their status (brief: "a compact meal summary").

@@ -335,7 +335,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   // answer pressed, so it can be corrected; each answer applies to the photo's amount once. Was: hidden after one tap.
   check('"Half" scales the pan to 2 katori', /2 katori/.test(await p.textContent('#foodPhotoBox .list')) && (await p.getAttribute('[data-share="0.5"]', 'aria-pressed')) === 'true', await p.textContent('#foodPhotoBox .list'));
   await p.click('[data-share="0.25"]');
-  check('"A quarter" after "Half" is a quarter of the pan (1 katori), not of the half', /\b1 katori/.test(await p.textContent('#foodPhotoBox .list')), await p.textContent('#foodPhotoBox .list'));
+  check('"A quarter" after "Half" is a quarter of the pan (1 katori), not of the half', /(?<![\d½¼¾])1 katori/.test(await p.textContent('#foodPhotoBox .list')), await p.textContent('#foodPhotoBox .list'));
   // A stall's stack of naan: not logged unless the person says so.
   const beforeStall = (await rows()).length;
   await p.fill('#snapHint', 'naan stall'); await p.click('#snapReread');
@@ -416,7 +416,9 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('diet plan: the questions only, no mic or typing box', !(await p.$('#planVoiceText')) && !(await p.$('#planVoiceMic')));
   // 15 Dec 2026 (launch brief §05): the plan card no longer jumps above the calendar. "My diet plan" at the top, right
   // under the day's progress, offers "Make my diet plan" until a plan exists; the form itself opens in the plan card.
-  check('diet plan: before a plan exists, My diet plan at the top offers to make one', await p.evaluate(() => !!document.querySelector('#planToday [data-plan=start]') && document.querySelector('#planNow').previousElementSibling?.id === 'foodLeftBar'));
+  // 19 Dec 2026, deliberate change (QK final brief §6): Snap and the other ways to add come first under the day's
+  // progress; My diet plan follows them, still above the food log. Was: directly under the progress (#foodLeftBar).
+  check('diet plan: before a plan exists, My diet plan near the top offers to make one', await p.evaluate(() => { const all = [...document.querySelectorAll('#food > *')], at = id => all.indexOf(document.getElementById(id)); return !!document.querySelector('#planToday [data-plan=start]') && at('foodAddBar') < at('planNow') && at('planNow') < at('foodOut'); }));
   await p.click('#foodPlan [data-pdiet=nobeef]'); await p.click('#foodPlan [data-pmeals="3"]'); await p.click('#foodPlan [data-plan=make]'); await p.waitForTimeout(300);
   { const fp = await p.textContent('#foodPlan');
     check('plan made: no "All meal options" list; the meals are in Today\'s food', !/All meal options/.test(fp) && !(await p.$('#foodPlan .plan-meal')) && /Today's food/.test(fp), fp.slice(0, 200));
