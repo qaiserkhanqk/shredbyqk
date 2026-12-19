@@ -2885,6 +2885,9 @@ export function foodLeftToday() {
   const d = N.dayTotals(F().log, Date.now());
   return { left: t.kcal - d.kcal, target: t.kcal, count: d.items.length };
 }
+/** Meals in today's diary, with or without a calorie target (journey brief F6, 19 Dec 2026): Home must not say "Nothing
+ *  logged yet" to someone who logged lunch but set no food target. Same day totals as foodLeftToday. */
+export function mealsLoggedToday() { try { return N.dayTotals(F().log, Date.now()).items.length; } catch { return 0; } }
 
 /**
  * The day's two figures for the Training screen (15 Dec 2026, launch brief §04): steps against the goal and calories eaten

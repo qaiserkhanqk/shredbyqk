@@ -5,6 +5,7 @@
 // Remember off (default): the choice lives in memory for this session only; reopening the app starts neutral.
 // Remember on: the choice for today and one stated example (S.firstChoices) are saved on this phone.
 import * as QS from './quickstart.js';
+import { quickLine } from './homeview.js';
 let ctx = null, live = null; // live: today's choice when it is not saved (remember off)
 const $ = s => document.querySelector(s);
 const today = () => new Date().toDateString();
@@ -12,6 +13,7 @@ const remember = () => ctx.S().prefs?.remember === true;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let pending = { intent: null, mins: null, scope: null, beforeWork: false };
 let moving = null; // the easy-movement timer on Home: { session, startedAt, timer }
+let changing = false; // 19 Dec 2026 (journey brief F1): the minute chips wait behind Change; no second duration prompt
 
 export function current() {
   const S = ctx.S(), saved = S.qkToday?.day === today() ? S.qkToday : null;
@@ -75,9 +77,10 @@ export function init(c) {
     const S = ctx.S(), cur = current();
     const mv = e.target.closest('[data-qk-move]');
     if (mv) { const k = mv.dataset.qkMove; return k === 'start' ? startTimer() : k === 'steps' ? askSteps() : stopMove(); }
+    if (e.target.closest('[data-qk-change]')) { changing = !changing; render(); return card.querySelector(changing ? '[data-qk-min]' : '[data-qk-change]')?.focus({ preventScroll: true }); }
     const m = e.target.closest('[data-qk-min]'), u = e.target.closest('[data-qk-undo]'), a = e.target.closest('[data-qk-intent]'), act = e.target.closest('[data-qk-act]');
     if (a) { pending = { intent: a.dataset.qkIntent, mins: cur?.mins ?? pending.mins, scope: 'today', beforeWork: false }; if (pending.intent === 'strength' && !pending.mins) pending.mins = 20; return commit(); }
-    if (m && cur) { const next = { ...cur, mins: +m.dataset.qkMin, prev: { intent: cur.intent, mins: cur.mins } }; store(next); ctx.persist(); render(); ctx.renderToday(); return; }
+    if (m && cur) { changing = false; const next = { ...cur, mins: +m.dataset.qkMin, prev: { intent: cur.intent, mins: cur.mins } }; store(next); ctx.persist(); render(); ctx.renderToday(); return; }
     if (u && cur?.prev) {
       // Undo restores the earlier version only if it is still allowed now (a hold added since wins).
       if (ctx.hold()) { ctx.toast('Not now: a health hold is on today.'); return; }
@@ -151,13 +154,17 @@ export function render() {
   const S = ctx.S(), show = !!S.profile?.quickStart && !S.profile?.fullSetup && (ctx.leadsHome ? ctx.leadsHome() : true);
   el.hidden = !show; if (!show) return;
   const cur = current(), c = QS.card(cur, { hold: ctx.hold(), session: cur?.intent === 'strength' ? ctx.session() : null });
-  const minBtns = c.change ? `<div class="chips-scroll" role="group" aria-label="Change today's time">${QS.MINUTES.map(m => `<button type="button" class="chip ${cur?.mins === m ? 'on' : ''}" data-qk-min="${m}" aria-pressed="${cur?.mins === m}">${m} min</button>`).join('')}</div>` : '';
+  // 19 Dec 2026 (client-journey brief, Home fixtures F1 and F4): one short line ("10-minute strength session", "5 minutes
+  // of calm"), Start, and Change in reach; the minutes appear only after Change. An honest "won't fit" line is kept.
+  const minBtns = c.change && changing ? `<div class="chips-scroll" role="group" aria-label="Change today's time">${QS.MINUTES.map(m => `<button type="button" class="chip ${cur?.mins === m ? 'on' : ''}" data-qk-min="${m}" aria-pressed="${cur?.mins === m}">${m} min</button>`).join('')}</div>` : '';
   const ask = c.ask ? `<div class="chips-scroll" role="group" aria-label="What would you like help with today?">${Object.entries(QS.INTENTS).map(([k, v]) => `<button type="button" class="chip" data-qk-intent="${k}">${esc(v.label)}</button>`).join('')}</div>` : '';
-  const startLbl = { workout: 'Start workout', calm: 'Start the quiet break', walk: 'Start easy movement' }[c.start];
-  el.innerHTML = `<span class="eyebrow">${esc(c.eyebrow)}</span><b>${esc(c.line)}</b>
+  const what = { workout: 'Start the strength session', calm: 'Start the quiet break', walk: 'Start easy movement' }[c.start];
+  const line = quickLine(c, cur);
+  el.innerHTML = `<span class="eyebrow">${esc(c.eyebrow)}</span><b>${esc(line)}</b>
     ${c.why ? `<details class="fold"><summary>Why this?</summary><p class="small">${esc(c.why)}</p><p class="small muted">${remember() ? 'Saved on this phone. You can turn this off in the first-day card or Settings.' : 'This choice won\'t be remembered after you close the app. The minutes you picked are kept on this phone until midnight.'}</p></details>` : ''}
     ${ask}${minBtns}
-    <div class="row" style="gap:8px;flex-wrap:wrap">${startLbl ? `<button type="button" class="cta" data-qk-act="${c.start}">${startLbl}</button>` : ''}
+    <div class="row qk-actions" style="gap:8px;flex-wrap:wrap">${what ? `<button type="button" class="cta" data-qk-act="${c.start}" aria-label="${esc(what)}">Start</button>` : ''}
+    ${c.change ? `<button type="button" class="ghost" data-qk-change aria-expanded="${changing}">Change</button>` : ''}
     ${c.alt ? `<button type="button" class="chip" data-qk-intent="${c.alt}">${cur?.mins || 10}-minute walk or stretch</button>` : ''}
     ${c.undo ? '<button type="button" class="linkbtn" data-qk-undo>Undo</button>' : ''}
     ${ctx.tempPlan?.() ? '<button type="button" class="linkbtn" data-qk-act="keep">Keep this as my weekly plan</button>' : ''}

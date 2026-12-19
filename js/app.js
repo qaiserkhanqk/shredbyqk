@@ -184,7 +184,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { addPlanLike, applyShared, menuDecisions, initFood, renderFood, dayFigures, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
+import { addPlanLike, applyShared, menuDecisions, initFood, renderFood, dayFigures, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, mealsLoggedToday, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
@@ -245,6 +245,7 @@ import * as ENTRY from './entry-ui.js'; // the two starts, campaign links and th
 import { entitlement as billingOf } from './membership.js';
 import * as todayCard from './todaycard.js';
 import * as HP from './homeplan.js';
+import * as HV from './homeview.js'; // Home's wording of the one decision (journey brief, 19 Dec 2026)
 import { activityGate } from './activity-gate.js'; // one decision for every activity prompt (V300 audit, 18 Dec 2026)
 import * as HCX from './homecontext.js'; // Home's one current context, built before anything on Home is drawn
 import * as prayer from './prayer.js';
@@ -6270,25 +6271,37 @@ function renderTodayCard() {
   const accepted = !!S.profile?.planAcceptedAt && !S.program?.temp && +S.profile?.weeklyGoal > 0;
   const nextPlanned = () => { const d = S.plan?.days || [], wd = new Date().getDay(); for (let i = 1; i <= 7; i++) { const k = (wd + i) % 7; if (d.includes(k)) return i === 1 ? 'Tomorrow' : new Date(Date.now() + i * 864e5).toLocaleDateString('en-GB', { weekday: 'long' }); } return null; };
   const week = accepted ? { done: store.thisWeek(S), goal: +S.profile.weeklyGoal, next: nextPlanned() } : null;
-  const c = todayCard.pick({ week, step: lastStep, trainedToday, hour: new Date().getHours(), feelAnswered: !!todayCheck(), weighDue: !!$('#homeWeigh #hwKg'), mealsToday: f?.count || 0,
+  const c = todayCard.pick({ week, step: lastStep, trainedToday, hour: new Date().getHours(), feelAnswered: !!todayCheck(), weighDue: !!$('#homeWeigh #hwKg'), mealsToday: f?.count || (() => { try { return mealsLoggedToday(); } catch { return 0; } })(),
     name: lastStep.kind === 'workout' ? todayName() : '', minutes: lastStep.kind === 'workout' ? (it => (it ? warm.dayMinutes(it, warmCount(it)) : 0))(dayItems()) : 0 });
   // One primary card (UX & retention brief P0 §2): the quick-start card leads for quick-start members, unless a hold,
   // a workout in progress or rehab says what to do now (js/homeplan.js).
   const qk = $('#qkToday'), lead = homeLead();
   if (lead === 'qkToday') { box.hidden = true; $('#tcChange') && ($('#tcChange').hidden = true); return; }
   if (qk) qk.hidden = true;
-  box.hidden = false; $('#tcEyebrow').textContent = c.eyebrow; $('#tcLine').textContent = c.line;
-  const why = $('#tcWhy'); if (why) why.textContent = HP.reasonFor(c.act, lastStep.kind, { optional: /^optional/i.test(lastStep.eyebrow || ''), sub: lastStep.kind === 'hold' ? lastStep.sub || '' : '' });
-  const td = $('#tcDone'); if (td) { td.hidden = !c.done; td.textContent = c.done ? `✓ ${c.done}` : ''; } // completion stays visible (brief §3)
+  // 19 Dec 2026 (client-journey brief, Home fixtures): js/homeview.js words the decision from facts the client can check
+  // (sets logged today, an accepted rest day and the plan's next training day); the decision itself is unchanged.
+  const pd = S.program && programDay(), pcId = pd && todaySessionId(pd), restCh = pcId && S.planChange?.changes?.[pcId]?.after?.rest;
+  const v = HV.todayView(c, lastStep.kind, { inProgress: lastStep.kind === 'continue' ? wlOpen() : null,
+    rest: restCh ? { accepted: true, next: HV.nextPlannedDay(S.plan?.days, new Date().getDay(), d => new Date(Date.now() + ((d - new Date().getDay() + 7) % 7) * 864e5).toLocaleDateString('en-GB', { weekday: 'long' })) } : null });
+  try { const g = gateNow(); document.getElementById('today').dataset.restricted = g?.restricted || lastStep.kind === 'hold' ? '1' : ''; } catch { /* no gate yet */ }
+  box.hidden = false; $('#tcEyebrow').textContent = c.eyebrow; $('#tcLine').textContent = v.line;
+  const why = $('#tcWhy'); if (why) why.textContent = v.act === 'undo-rest' || v.act === 'week' && v.line !== c.line ? '' : HP.reasonFor(c.act, lastStep.kind, { optional: /^optional/i.test(lastStep.eyebrow || ''), sub: lastStep.kind === 'hold' ? lastStep.sub || '' : '' });
+  const td = $('#tcDone'); if (td) { td.hidden = !v.win; td.textContent = v.win ? `✓ ${v.win}` : ''; } // one verified win (brief §3)
+  if (v.act === 'undo-rest') { // an accepted rest day: Undo is the card's one button; no workout start competes with it
+    const hs0 = $('#hwStart'), tb0 = $('#tcBtn'); hs0.hidden = true; tb0.hidden = false; tb0.textContent = 'Undo'; tb0.setAttribute('aria-label', 'Undo rest today');
+    tb0.onclick = () => undoTodayChange(pcId); const tc = $('#tcChange'); if (tc) tc.hidden = true; return;
+  }
+  $('#tcBtn')?.removeAttribute('aria-label');
+  if (v.cta === 'Resume') { const hs1 = $('#hwStart'); if (hs1) hs1.textContent = 'Resume'; }
   // The Start button (Start, Continue, or Calm now on a rest day) shows only when the card says so and renderNext
   // armed it (data-on); this runs more than once a render, so it never reads the button's own hidden state.
   const hs = $('#hwStart'), tb = $('#tcBtn'), own = c.act === 'start' && hs.dataset.on === '1';
   drawTcChange(own);
   hs.hidden = !own; tb.hidden = own; if (own) return;
   if (c.act === 'start') { tb.textContent = 'Open Training'; tb.onclick = () => tab('train'); return; }
-  tb.textContent = c.cta;
+  tb.textContent = v.cta;
   const see = sel => { const el = $(sel); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); };
-  tb.onclick = { rehab: () => tab('rehab'), feel: () => see('#readyCard'), weigh: () => see('#homeWeigh'), food: () => tab('food'), calm: () => { tab('calm'); startCalmNow(); }, week: () => tab('progress') }[c.act];
+  tb.onclick = { rehab: () => tab('rehab'), feel: () => see('#readyCard'), weigh: () => see('#homeWeigh'), food: () => tab('food'), calm: () => { tab('calm'); startCalmNow(); }, week: () => tab('progress') }[v.act];
 }
 // "Change today's session": the person's own choice (never an unsolicited prompt). Preview before Apply; Undo after.
 const todaySessionId = d => `${todayKey()}:${S.program?.id || 'plan'}:${d?.index ?? 0}`;

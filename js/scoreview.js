@@ -6,12 +6,18 @@
 //  • renderScoreCard: draws all three into their own containers (#scoreCard, #homeStanding, #homeWins).
 // Before (15–18 Dec): one card held a large health ring, the wins, the standings and a hidden detail grid; Brain and
 // Fitness Age showed only after "Details", and Sleep not at all. The turning helix background is gone (no decoration).
+// 19 Dec 2026 (QK client-journey brief §2 step 4): Home is now the daily name, the date, ONE current action, then a
+// compact strip of at most three measures with usable data (js/homestrip.js; a new client gets an invitation, never
+// empty rings). The eight tiles and their explanations are one tap away under "All scores" (#hsAll), and My standing
+// shows only on request (#hsStandBtn), or as a compact link for a member with a current rank.
 import { scoreTiles, standingView } from './homecard.js';
 import { MAX as WMAX } from './leaderboard.js';
 import { brainScore } from './brain.js';
+import { strip as stripOf } from './homestrip.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let open = null; // the tile whose panel is open (one at a time)
+let allOpen = false, standOpen = false, lastStand = null; // All scores and My standing: closed until asked for
 
 const ringSmall = (r) => {
   const C = 2 * Math.PI * 42, v = r.score ?? 0;
@@ -21,15 +27,19 @@ const dial = t => t.band === 'plain'
   ? `<span class="hs-plain" aria-hidden="true"><b class="num">${esc(t.text)}</b>${t.unit ? `<small>${esc(t.unit)}</small>` : ''}</span>`
   : ringSmall({ score: t.value, band: t.band });
 
-/** The score grid. meta = { caption } (time window, coverage, last update). */
+/** The compact strip, then the score grid under "All scores". meta = { caption, pending, standing: link label|null }. */
 export function renderScores(el, S, now = Date.now(), pre = null, meta = {}) {
   if (!el) return;
   let br = {}; try { br = brainScore(S, now) || {}; } catch (e) { console.warn('brain score', e); }
-  const tiles = scoreTiles(pre || {}, br, S);
+  const tiles = scoreTiles(pre || {}, br, S), st = stripOf(tiles, S?.profile || {});
   if (open && !tiles.some(t => t.key === open)) open = null;
-  const cur = tiles.find(t => t.key === open);
-  const focused = el.contains(document.activeElement) ? document.activeElement?.dataset?.score : null;
-  el.innerHTML = `<div class="hs-head"><h2 class="eyebrow hs-title" id="hsTitle">Your scores</h2>${meta.caption ? `<span class="small muted hs-cap">${esc(meta.caption)}</span>` : ''}</div>
+  const cur = allOpen ? tiles.find(t => t.key === open) : null;
+  const act = document.activeElement, focused = el.contains(act) ? act?.dataset?.score || act?.dataset?.strip && 's:' + act.dataset.strip || act?.id : null;
+  const chip = t => `<button type="button" class="hs-chip ${t.band}" data-strip="${t.key}" aria-label="${esc(`${t.label}. Show where this comes from`)}" aria-controls="hsAll"><span class="hs-ring">${dial(t)}</span><span class="hs-name">${esc(t.name)}</span></button>`;
+  el.innerHTML = `<div class="hs-strip" role="group" aria-label="Your measures">${st.items.length ? st.items.map(chip).join('') : `<p class="small hs-invite" style="margin:0">${esc(st.invite)}</p>`}</div>
+    <div class="hs-links"><button type="button" class="linkbtn small hs-allbtn" id="hsAllBtn" aria-expanded="${allOpen}" aria-controls="hsAll">${allOpen ? 'Hide all scores' : 'All scores'}</button>${meta.standing ? `<button type="button" class="linkbtn small hs-standbtn" id="hsStandBtn" aria-expanded="${standOpen}" aria-controls="homeStanding">${esc(meta.standing)}</button>` : ''}</div>
+    <div class="hs-all" id="hsAll" ${allOpen ? '' : 'hidden'}>
+    <div class="hs-head"><h2 class="eyebrow hs-title" id="hsTitle">Your scores</h2>${meta.caption ? `<span class="small muted hs-cap">${esc(meta.caption)}</span>` : ''}</div>
     <div class="hs-grid" role="group" aria-label="Your scores">${tiles.map(t => `<button type="button" class="hs-metric ${t.band}" data-score="${t.key}" aria-label="${esc(t.label)}" aria-expanded="${open === t.key}" aria-controls="hsTileDetail">
       <span class="hs-ring">${dial(t)}</span><span class="hs-name">${esc(t.name)}</span></button>`).join('')}</div>
     ${meta.pending ? `<span class="small muted">${esc(meta.pending)}</span>` : ''}
@@ -39,21 +49,32 @@ export function renderScores(el, S, now = Date.now(), pre = null, meta = {}) {
       ${cur.reason ? `<p class="small">${esc(cur.reason)}</p>` : ''}
       ${cur.action?.line ? `<p class="small"><b>Next step:</b> ${esc(cur.action.line)}</p>` : ''}
       ${cur.action ? `<button type="button" class="ghost small hs-go" ${cur.action.attr}>${esc(cur.action.label)}</button>` : ''}
-      ${cur.fix ? `<p class="small muted">Something wrong? ${esc(cur.fix)}</p>` : ''}` : ''}</div>`;
+      ${cur.fix ? `<p class="small muted">Something wrong? ${esc(cur.fix)}</p>` : ''}` : ''}</div></div>`;
+  const again = () => renderScores(el, S, now, pre, meta);
   el.onclick = e => {
+    if (e.target.closest('#hsAllBtn')) { allOpen = !allOpen; if (!allOpen) open = null; again(); return el.querySelector('#hsAllBtn')?.focus({ preventScroll: true }); }
+    if (e.target.closest('#hsStandBtn')) { standOpen = !standOpen; again(); if (lastStand) renderStanding(lastStand.el, lastStand.st, lastStand.opts); return el.querySelector('#hsStandBtn')?.focus({ preventScroll: true }); }
+    const sp = e.target.closest('[data-strip]'); // a measure in the strip: open its explanation in All scores
+    if (sp && el.contains(sp)) { allOpen = true; open = sp.dataset.strip; again(); return el.querySelector(`#hsAll [data-score="${sp.dataset.strip}"]`)?.focus({ preventScroll: true }); }
     const b = e.target.closest('[data-score]'); if (!b || !el.contains(b)) return;
     open = open === b.dataset.score ? null : b.dataset.score;
-    renderScores(el, S, now, pre, meta);
+    again();
     el.querySelector(`[data-score="${b.dataset.score}"]`)?.focus({ preventScroll: true }); // focus stays on the tile
   };
-  if (focused) el.querySelector(`[data-score="${focused}"]`)?.focus({ preventScroll: true });
+  if (focused) (focused.startsWith?.('s:') ? el.querySelector(`[data-strip="${focused.slice(2)}"]`) : el.querySelector(`[data-score="${focused}"]`) || el.querySelector('#' + focused))?.focus({ preventScroll: true });
+}
+/** The compact My standing link: shown when competition is on; names the weekly rank only when it is current. */
+export function standingLink(st) {
+  const v = standingView(st); if (!v) return null;
+  return v.state === 'current' && /^#\d+/.test(v.week.line) ? `My standing · ${v.week.line.split(' · ')[0]} this week` : 'My standing';
 }
 
 /** "My standing": this week's and this month's points and rank together. st = homeSummary().standings. */
 export function renderStanding(el, st, opts = {}) {
   if (!el) return;
   const v = standingView(st);
-  el.hidden = !v; if (!v) { el.innerHTML = ''; return; }
+  lastStand = { el, st, opts };
+  el.hidden = !v || !standOpen; if (!v) { el.innerHTML = ''; return; } // on request only (journey brief, 19 Dec 2026)
   const focused = el.contains(document.activeElement) ? document.activeElement?.dataset?.board : null;
   el.dataset.state = v.state;
   el.innerHTML = `<div class="hs-head"><h2 class="eyebrow hs-title" id="hsStandTitle">My standing</h2><span class="small muted hs-cap">Points, not health scores</span></div>
@@ -84,7 +105,7 @@ export function renderScoreCard(el, S, sum, opts = {}) {
   el.classList.remove('dna-card'); el.classList.add('home-score');
   const gridEl = opts.standEl || opts.winsEl ? el : child(el, 'hs-scores');
   const caption = r.state === 'score' ? `Last 7 days · ${r.coverage}` : r.title; // the first step lives in each tile's panel
-  part('grid', () => renderScores(gridEl, S, Date.now(), opts.scores || {}, { caption, pending: r.pending ? `${r.pending} new entr${r.pending === 1 ? 'y' : 'ies'} waiting for the phone's clock` : '' }));
+  part('grid', () => renderScores(gridEl, S, Date.now(), opts.scores || {}, { caption, pending: r.pending ? `${r.pending} new entr${r.pending === 1 ? 'y' : 'ies'} waiting for the phone's clock` : '', standing: part('link', () => standingLink(sum.standings)) || null }));
   part('standing', () => renderStanding(opts.standEl || child(el, 'hs-standing'), sum.standings, { onBoard: opts.onBoard }));
   const wl = opts.winsEl || child(el, 'hs-winbox');
   wl.hidden = false;

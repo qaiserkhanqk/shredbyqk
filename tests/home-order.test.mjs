@@ -15,10 +15,13 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const html = read('index.html'), home = html.slice(html.indexOf('id="today"'), html.indexOf('<section class="screen" id="train"'));
 const at = id => home.indexOf(`id="${id}"`);
 
-// 1. Order: daily name, score grid, My standing, then today's priorities. Nothing above the daily name.
+// 1. Order (19 Dec 2026, journey brief): daily name, date, one action, measures strip, My standing. Nothing above the daily name.
 ok('1a the daily name is the first card on Home (no greeting or card above it)', at('faithCard') > 0 && ['heroOrb', 'hello', 'scoreCard', 'qkToday', 'todayCard', 'guideSlot', 'homeCal'].every(id => at(id) > at('faithCard')));
-ok('1b the score grid comes straight after the daily name', at('scoreCard') > at('faithCard') && at('scoreCard') < at('homeStanding'));
-ok('1c My standing comes before today\'s priorities', at('homeStanding') < at('qkToday') && at('homeStanding') < at('todayCard'));
+// 19 Dec 2026 (QK client-journey brief §2 step 4): deliberate order change. Home is now the daily name, the date, ONE
+// current action, then a compact strip of measures (#scoreCard) with My standing (#homeStanding) after it, on request.
+// Was: 1b score grid straight after the daily name; 1c My standing before today's priorities.
+ok('1b the date comes straight after the daily name, before the one action', at('dateLine') > at('faithCard') && at('dateLine') < at('qkToday') && at('dateLine') < at('todayCard'));
+ok('1c the one action comes before the measures strip, and the strip before My standing', at('todayCard') < at('scoreCard') && at('qkToday') < at('scoreCard') && at('scoreCard') < at('homeStanding'));
 ok('1d finishing set-up sits with the priorities, above the tour', at('obFinishSetup') > at('todayCard') && at('obFinishSetup') < at('guideSlot'));
 ok('1e today\'s wins sit under the priorities', at('homeWins') > at('todayCard'));
 

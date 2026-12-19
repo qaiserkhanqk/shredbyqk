@@ -2946,3 +2946,21 @@ html { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   .tabs nav button { min-height: 56px; width: 100%; font-size: .74rem; padding: 8px 4px; }
   .app { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); } /* centred 460 px column: clear of the 112 px rail from 900 px */
 }
+
+/* Home's compact measures strip (QK client-journey brief §2 step 4, 19 Dec 2026; js/scoreview.js renderScores).
+   At most three measures with data, an invitation for a new client, then "All scores" and My standing one tap away. */
+.hero-compact { padding: 2px 2px 0; gap: 10px; }
+#today .hero-compact .h1 { font-size: 1.35rem; }
+.hs-strip { display: flex; gap: 6px; flex-wrap: wrap; }
+.hs-chip { flex: 1 1 5.5rem; display: flex; align-items: center; gap: 6px; min-height: 44px; min-width: 0; padding: 4px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); color: inherit; font: inherit; cursor: pointer; }
+.hs-chip .hs-ring, .hs-chip .hs-ring .hs-ring-svg { width: 32px; height: 32px; flex: none; }
+.hs-chip .hs-name { overflow-wrap: anywhere; text-align: start; }
+.hs-invite { padding: 4px 2px; }
+.hs-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.hs-links .linkbtn { min-height: 44px; padding: 0 2px; white-space: normal; overflow-wrap: anywhere; text-align: start; max-width: 100%; }
+.hs-all { display: flex; flex-direction: column; gap: 6px; }
+.hs-all[hidden] { display: none; }
+.hs-chip:focus-visible, .hs-links .linkbtn:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
+/* A safety hold or flag: no competition, points or exercise prompts on Home (journey brief Home fixture F5). */
+#today[data-restricted="1"] #hsStandBtn, #today[data-restricted="1"] #homeStanding, #today[data-restricted="1"] #homeWins,
+#today[data-restricted="1"] #trainAsk, #today[data-restricted="1"] #homeWorkout, #today[data-restricted="1"] #homeWeigh { display: none !important; }
