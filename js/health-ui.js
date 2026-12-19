@@ -13,10 +13,40 @@ const H = () => (ctx.S.health ||= { data: {}, asked: {}, granted: null, at: 0, s
 /** What Today uses from Health right now (see healthSignals). */
 export const bandToday = (S, now = Date.now()) => healthSignals(S.health?.data, dayKey(now));
 
+/**
+ * "Disconnect and delete what this app copied" (journey brief, device data, 19 Dec 2026). Reproduced on 22d27c26: the
+ * delete cleared only the nightly readings; the next read (15 minutes later, every Android type) copied them straight
+ * back, and outside workouts, scale weigh-ins and body composition imported from Health stayed. The exact scope now:
+ *   disconnect   nothing is read again until the person presses Connect (asked, granted cleared; off: true; weight and
+ *                food links turned off)
+ *   remove       every copy this app made from Health: nightly and daily readings, outside workouts (S.outside), scale
+ *                weigh-ins marked from Health, body fat and lean mass (S.healthBody), and the learning window
+ *   keep         everything the person entered here: typed weigh-ins, meals, workouts, check-ins. The list of workouts this
+ *                app saved TO Health (S.healthSaved) stays, so they are never read back as outside workouts.
+ * Nothing is deleted from Apple Health or Health Connect: the app cannot, and never says it did. Pure apart from S.
+ */
+export function forgetHealth(S) {
+  const h = (S.health ||= {}), weights = S.food?.weights || [];
+  const removed = { readings: Object.values(h.data || {}).reduce((a, k) => a + Object.values(k || {}).reduce((b, v) => b + (v && typeof v === 'object' ? Object.keys(v).length : 1), 0), 0),
+    workouts: (S.outside || []).length, weighIns: weights.filter(w => w?.src === 'health').length, body: !!S.healthBody };
+  // An explicitly empty store (not a missing one) so the learning model drops these nights too (js/personal-model-app.js).
+  h.data = { nights: {}, daily: { resting_hr: {} }, nightly: { hrv_sdnn: {}, hrv_rmssd: {}, breathing_rate: {}, skin_temp: {} } };
+  h.asked = {}; h.granted = null; h.at = 0; h.status = null; h.off = true;
+  if (h.weight) h.weight = { ...h.weight, on: false, seen: [] };
+  if (h.food) h.food = { ...h.food, on: false };
+  S.outside = [];
+  if (S.food?.weights) S.food.weights = weights.filter(w => w?.src !== 'health');
+  delete S.healthBody;
+  delete S.modelCoverage?.health;
+  return removed;
+}
+export const FORGET_TEXT = 'Disconnected. The readings, outside workouts and scale weigh-ins this app copied from Health are deleted here; what you typed in yourself stays. Apple Health or Health Connect keeps its own copy; to remove it there, use that app.';
+
 /** Read again if the last read is older than 15 minutes (or when forced). */
 export async function refreshHealth(force = false) {
   if (!ctx || !canReadHealth() || busy) return;
-  const h = H(); if (!force && h.at && Date.now() - h.at < 15 * 60e3) return;
+  const h = H(); if (h.off) return; // disconnected: nothing is read until the person presses Connect
+  if (!force && h.at && Date.now() - h.at < 15 * 60e3) return;
   const types = typesFor(platform()).filter(t => platform() === 'android' ? true : h.asked[t]);
   const outside = platform() === 'ios' && OUTSIDE_TYPES.every(t => h.asked[t]);
   if (!types.length && !outside && !h.weight?.on) { queueFoodSync(0); return; } // nothing asked for yet: wait for the person to press Connect
@@ -36,6 +66,7 @@ export async function refreshHealth(force = false) {
 
 async function connect() {
   const p = platform(), types = typesFor(p), h = H(), extra = p === 'ios' ? [...WORKOUT_TYPES, ...OUTSIDE_TYPES] : [];
+  delete h.off; // Connect is the person's explicit choice to read again
   const r = await askHealth([...types, ...extra]);
   if (r.ok) { for (const t of [...types, ...extra]) h.asked[t] = true; if (r.granted) h.granted = r.granted; }
   if (p === 'ios' && (await askSaveWorkouts()).ok) h.asked.saveWorkout = true;
@@ -56,7 +87,7 @@ export function healthCardHTML(S, now = Date.now()) {
   const btns = p ? `<div class="btn-row"><button type="button" class="ghost" id="healthConnect">${Object.keys(h.asked || {}).length || h.granted?.length ? 'Choose what to share' : `Connect ${storeName(p)}`}</button><button type="button" class="ghost" id="healthSync">Read again</button></div>` : '';
   const err = h.status && h.status !== 'ok' ? `<p class="muted small" style="margin:0" id="healthErr">${esc(h.status === 'unavailable' ? (p === 'android' ? 'This phone needs the Health Connect app from the Play Store.' : 'Apple Health isn\'t available on this device.') : 'Couldn\'t read just now. It tries again next time you open the app.')}</p>` : '';
   const when = h.at ? `<p class="muted small" style="margin:0" id="healthLast">Last read: ${new Date(h.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${h.status && h.status !== 'ok' ? ' (that read did not work)' : ''}.</p>` : '';
-  const forget = Object.keys(h.data || {}).some(k => Object.keys(h.data[k] || {}).length) ? `<button type="button" class="linkbtn" id="healthForget">Delete the health data this app saved on this phone</button><p class="muted small" style="margin:0">To stop sharing, turn it off in ${p === 'android' ? 'Health Connect → App permissions' : 'Settings → Health → Data Access & Devices → Shred by QK'}. The app then keeps nothing new.</p>` : '';
+  const forget = (Object.keys(h.data || {}).some(k => Object.values(h.data[k] || {}).some(v => v && typeof v === 'object' ? Object.keys(v).length : v != null)) || Object.values(h.asked || {}).some(Boolean) || (S.outside || []).length) ? `<button type="button" class="linkbtn" id="healthForget">Disconnect and delete what this app copied from Health</button><p class="muted small" style="margin:0" id="healthForgetScope">Deletes the readings, outside workouts and scale weigh-ins copied into this app, and stops reading. What you typed in yourself stays. Nothing is deleted from ${p === 'android' ? 'Health Connect' : 'Apple Health'}.</p><p class="muted small" style="margin:0">To stop sharing, turn it off in ${p === 'android' ? 'Health Connect → App permissions' : 'Settings → Health → Data Access & Devices → Shred by QK'}. The app then keeps nothing new.</p>` : '';
   return head + when + `<div class="stack" style="gap:8px">${rows}</div>` + what + btns + err + forget + syncHTML(S);
 }
 
@@ -179,11 +210,9 @@ export function initHealthUI(c) {
     if (e.target.closest?.('#healthSync')) { refreshHealth(true); return; }
     const fg = e.target.closest?.('#healthForget');
     if (fg) { // two taps: deleting is not undoable
-      if (!fg.dataset.armed) { fg.dataset.armed = '1'; fg.textContent = 'Tap again to delete. This cannot be undone.'; return; }
-      // An explicitly empty store (not a missing one) so the learning model drops these nights too (js/personal-model-app.js).
-      H().data = { nights: {}, daily: { resting_hr: {} }, nightly: { hrv_sdnn: {}, hrv_rmssd: {}, breathing_rate: {}, skin_temp: {} } };
-      delete ctx.S.modelCoverage?.health; ctx.persist(); ctx.onChange?.(); renderHealthCard();
-      ctx.toast?.('Health data deleted from this app. Apple Health or Health Connect still has its own copy.'); return;
+      if (!fg.dataset.armed) { fg.dataset.armed = '1'; fg.textContent = 'Tap again to disconnect and delete the copies. This cannot be undone.'; return; }
+      forgetHealth(ctx.S); ctx.persist(); ctx.onChange?.(); renderHealthCard();
+      ctx.toast?.(FORGET_TEXT); return;
     }
     const ts = e.target.closest?.('[data-hsync-toggle]'); if (ts) toggleSync(ts.dataset.hsyncToggle);
   });

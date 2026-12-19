@@ -5,6 +5,7 @@
 // with years of history costs the same as one with a week. Pure functions, unit tested (tests/volume.test.mjs).
 import { e1rm } from './progression.js';
 import { biggest } from './lift-compare.js';
+import { formCoverage, FORM_COVERAGE } from './formscore.js';
 
 const DAY = 864e5;
 const real = s => s && !s.demo && s.type !== 'W'; // warm-up sets are not counted (2026-12-04)
@@ -24,7 +25,7 @@ export const equivalent = kg => biggest(kg);
  * last time they did this workout, and the number of this workout ever.
  */
 export function workoutSummary(sets = [], history = [], { lib = {}, workoutsBefore = 0 } = {}) {
-  sets = sets.filter(real); history = history.filter(real);
+  sets = uniqueSets(sets); history = uniqueSets(history);
   const kg = sets.reduce((a, s) => a + setKg(s), 0), reps = sets.reduce((a, s) => a + (s.reps || 0), 0);
   const exs = [...new Set(sets.map(s => s.ex))];
   const t0 = Math.min(...sets.map(s => s.at)), t1 = Math.max(...sets.map(s => s.at));
@@ -43,20 +44,23 @@ export function workoutSummary(sets = [], history = [], { lib = {}, workoutsBefo
       if (prevR && r > prevR) prs.push({ ex, name, kind: 'reps', text: `Most reps at ${top} kg: ${r}`, value: r, was: prevR });
     }
   }
-  // Same exercises last time → "+12% volume" (only when the comparison is like for like).
-  const lastDayOf = new Map();
-  for (const s of history) if (exs.includes(s.ex)) lastDayOf.set(s.ex, Math.max(lastDayOf.get(s.ex) || 0, s.at));
+  // Same exercises last time → "+12% volume" (only when the comparison is like for like). "Last time" is the last
+  // WORKOUT with that exercise (19 Dec 2026: was the last day, which merged a morning and an evening session).
+  const lastOf = new Map();
+  for (const s of history) if (exs.includes(s.ex) && s.at > (lastOf.get(s.ex)?.at || 0)) lastOf.set(s.ex, s);
   let prevKg = 0, compared = 0;
   for (const ex of exs) {
-    const t = lastDayOf.get(ex); if (!t) continue;
-    const d = dayKey(t); prevKg += history.filter(s => s.ex === ex && dayKey(s.at) === d).reduce((a, s) => a + setKg(s), 0);
+    const l = lastOf.get(ex); if (!l) continue;
+    const id = workoutOf(l); prevKg += history.filter(s => s.ex === ex && workoutOf(s) === id).reduce((a, s) => a + setKg(s), 0);
     compared++;
   }
   const change = compared === exs.length && prevKg > 0 && kg > 0 ? Math.round((kg / prevKg - 1) * 100) : null;
-  const clean = sets.reduce((a, s) => a + (s.good || 0), 0), cameraReps = sets.filter(s => !s.manual && s.good != null).reduce((a, s) => a + (s.reps || 0), 0);
+  // Form from judged reps only, with its coverage (journey brief check 09, 19 Dec 2026: the same tally as Progress,
+  // js/formscore.js formCoverage). No percentage when fewer than 5 reps, or fewer than half the counted reps, were judged.
+  const fc = formCoverage(sets, { minReps: FORM_COVERAGE.finishMinReps });
   return {
     kg: Math.round(kg), reps, sets: sets.length, exercises: exs.length, minutes, prs, change, number: workoutsBefore + 1,
-    form: cameraReps >= 5 ? Math.round(clean / cameraReps * 100) : null, equivalent: equivalent(kg),
+    form: fc.adequate ? fc.score : null, formCoverage: fc.counted ? { assessed: fc.assessed, counted: fc.counted } : null, equivalent: equivalent(kg),
   };
 }
 
@@ -70,29 +74,70 @@ export function milestones(before, after) {
   return out;
 }
 
+/* ---------- Workout identity (journey brief check 08, 19 Dec 2026) ----------
+ * A workout is its durable id (js/worklog.js identity.workoutId on every set; a watch or second-device copy names the
+ * phone's workout in sameWorkoutAs), not its date. Older sets without an id: one workout per day, as before. Two
+ * workouts on one day are two sessions and ONE active day. Before this, every same-day set was one workout, and the
+ * Finish screen timed 08:00 squats to 17:00 bench as a 542-minute session. A set seen twice (an offline retry, a
+ * restored copy) counts once by its sync key ex@at (js/setsync.js setKey). The day is the workout's intended day
+ * (workoutDay, frozen when it started), so a session that crosses midnight stays on one day. */
+const idOK = v => typeof v === 'string' && v.length > 0;
+export const workoutOf = s => idOK(s?.sameWorkoutAs) ? s.sameWorkoutAs : idOK(s?.workoutId) ? s.workoutId : `legacy:${dayKey(s.at)}`;
+export const setDay = s => (typeof s?.workoutDay === 'string' && /^\d{4}-\d\d-\d\d$/.test(s.workoutDay) ? s.workoutDay : dayKey(s.at));
+const setSig = s => `${s.ex}@${+s.at}`; // the same key as js/setsync.js setKey
+const noonOf = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12).getTime(); };
+/** Real sets with one copy per set (ex@at). */
+export function uniqueSets(list = []) {
+  const seen = new Set(), out = [];
+  for (const s of list) { if (!real(s)) continue; const k = setSig(s); if (seen.has(k)) continue; seen.add(k); out.push(s); }
+  return out;
+}
+/** Sets grouped by workout: [{ id, sets, start, end, day }], oldest first. */
+export function workoutsIn(list = []) {
+  const by = new Map();
+  for (const s of uniqueSets(list)) {
+    const id = workoutOf(s); let g = by.get(id);
+    if (!g) by.set(id, g = { id, sets: [], start: s.at, end: s.at, day: null });
+    g.sets.push(s); g.start = Math.min(g.start, s.at); g.end = Math.max(g.end, s.at);
+    if (!g.day && typeof s.workoutDay === 'string' && !idOK(s.sameWorkoutAs)) g.day = setDay(s);
+  }
+  for (const g of by.values()) g.day ||= dayKey(g.start);
+  return [...by.values()].sort((a, b) => a.start - b.start);
+}
+
+export const TOTALS_VERSION = 2;
 /**
- * Running totals, updated incrementally. S.totals = { upTo, kg, reps, sets, workouts, days: {dayKey: kg},
- * weeks: {weekKey: {kg, reps, sets, days}}, months: {monthKey: {kg, reps, sets, days}} }.
- * Only sets after `upTo` are read, so this is cheap to call after every set. A workout = a day with sets.
+ * Running totals, updated incrementally. S.totals = { v, upTo, kg, reps, sets, workouts, activeDays, days: {dayKey: kg},
+ * weeks: {weekKey: {kg, reps, sets, days, workouts}}, months: {monthKey: {kg, reps, sets, days, workouts}}, wids }.
+ * Only sets after `upTo` are read, so this is cheap to call after every set. workouts = distinct workout ids (see
+ * above); days / activeDays = days with sets. Totals from before version 2 (a workout was a day) are recounted once.
  * Returns the same object (mutated) for convenience.
  */
 export function rollup(S) {
-  const T = (S.totals ||= { upTo: 0, kg: 0, reps: 0, sets: 0, workouts: 0, days: {}, weeks: {}, months: {} });
-  const fresh = (S.sessions || []).filter(s => real(s) && s.at > T.upTo).sort((a, b) => a.at - b.at);
+  if (S.totals && S.totals.v !== TOTALS_VERSION) S.totals = null;
+  const T = (S.totals ||= { v: TOTALS_VERSION, upTo: 0, kg: 0, reps: 0, sets: 0, workouts: 0, activeDays: 0, days: {}, weeks: {}, months: {}, wids: {} });
+  T.wids ||= {};
+  const fresh = uniqueSets((S.sessions || []).filter(s => real(s) && s.at > T.upTo)).sort((a, b) => a.at - b.at);
+  const keysOf = new Map(); // day → [week, month], worked out once per day (20,000 sets stay fast)
   for (const s of fresh) {
-    const kg = setKg(s), d = dayKey(s.at), w = weekKey(s.at), m = monthKey(s.at), newDay = !(d in T.days);
+    const dk = dayKey(s.at), id = idOK(s.sameWorkoutAs) ? s.sameWorkoutAs : idOK(s.workoutId) ? s.workoutId : `legacy:${dk}`;
+    const known = id in T.wids, d = known ? T.wids[id] : (typeof s.workoutDay === 'string' && /^\d{4}-\d\d-\d\d$/.test(s.workoutDay) ? s.workoutDay : dk);
+    let wm = keysOf.get(d); if (!wm) { const t = noonOf(d); keysOf.set(d, wm = [weekKey(t), monthKey(t)]); }
+    const [w, m] = wm, newDay = !(d in T.days), kg = setKg(s);
     T.kg += kg; T.reps += s.reps || 0; T.sets++;
-    if (newDay) { T.days[d] = 0; T.workouts++; }
+    if (!known) { T.wids[id] = d; T.workouts++; }
+    if (newDay) { T.days[d] = 0; T.activeDays++; }
     T.days[d] += kg;
     for (const [bucket, k] of [[T.weeks, w], [T.months, m]]) {
-      const b = (bucket[k] ||= { kg: 0, reps: 0, sets: 0, days: 0 });
-      b.kg += kg; b.reps += s.reps || 0; b.sets++; if (newDay) b.days++;
+      const b = (bucket[k] ||= { kg: 0, reps: 0, sets: 0, days: 0, workouts: 0 });
+      b.kg += kg; b.reps += s.reps || 0; b.sets++; if (newDay) b.days++; if (!known) b.workouts = (b.workouts || 0) + 1;
     }
     T.upTo = s.at;
   }
-  // Keep day-level detail for a year only (weeks and months are kept forever: a few bytes each).
+  // Keep day-level detail (and the workout ids seen) for a year only; weeks and months are kept forever: a few bytes each.
   const cutoff = dayKey(Date.now() - 400 * DAY);
   for (const d of Object.keys(T.days)) if (d < cutoff) delete T.days[d];
+  for (const [id, d] of Object.entries(T.wids)) if (d < cutoff) delete T.wids[id];
   return T;
 }
 /** Recount from scratch (after a set is edited or deleted). */

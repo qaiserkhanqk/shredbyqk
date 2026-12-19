@@ -74,7 +74,15 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('Continue reopens the set list with the ticked sets', await vis('#workout') && (await p.$$(`[data-wlex="${ex}"] .wl-row.done`)).length === 2);
   await tap('#wlBack');
 
+  // 19 Dec 2026 (journey brief check 08, real UI path): an earlier workout today (its own id) is not part of this one.
+  const seeded = await p.evaluate(() => { const S = window.__shred.S, d0 = new Date().setHours(0, 0, 0, 0); if (Date.now() - d0 < 2 * 36e5) return false;
+    S.sessions.push({ at: d0 + 60e3, ex: 'squat', name: 'Squat', reps: 5, kg: 40, workoutId: 'w-earlier-today' }); return true; });
   await tap('#nextAlt'); await p.waitForTimeout(600);
+  if (seeded) {
+    const st = await S(), wid = st.wl?.identity?.workoutId, row = (st.workouts || []).find(x => x.workoutId === wid);
+    check('Finish summarises this workout only: its own row, "this session", not the earlier one', !!wid && !!row && row.minutes < 120 && /this session/.test(await text('#done')) && !(st.workouts || []).some(x => x.workoutId === 'w-earlier-today'), JSON.stringify({ wid, rows: st.workouts }));
+    await p.evaluate(() => { const S = window.__shred.S; S.sessions = S.sessions.filter(x => x.workoutId !== 'w-earlier-today'); }); // later steps use a clean history
+  }
   check('End workout: one finish screen with the rating, a note for QK and the cool-down', await vis('#done') && await vis('#done #feelSeg') && await vis('#doneNote') && await vis('#doneStretch'));
   check('…and about how many calories, saying where the number comes from (no watch here: an estimate)', await vis('#doneBurn') && /about \d+ kcal/.test(await text('#doneBurn')) && /Estimate from your weight, time and effort/.test(await text('#doneBurn')), await text('#doneBurn'));
   // How each muscle felt (QK, 2026-12-05): one row per main muscle trained; answers set next time's sets.

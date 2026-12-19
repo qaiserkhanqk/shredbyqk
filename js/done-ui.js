@@ -6,7 +6,7 @@
 // Confetti only for something real (a personal best or a badge), so it keeps meaning something. Maths: volume.js.
 import { FEEL, overall } from './musclefeel.js';
 import { AREAS } from './jointflag.js';
-import { workoutSummary, rollup, milestones, dayKey, monthKey } from './volume.js';
+import { workoutSummary, rollup, milestones, dayKey, monthKey, workoutsIn } from './volume.js';
 import { fmtKg } from './report.js';
 import { buildRewards } from './reward-loop.js';
 import { noteSafety, helpCardHTML } from './urgent-note.js';
@@ -67,29 +67,42 @@ function close() {
   $('#done').hidden = true; document.body.classList.remove('no-scroll'); const f = after; after = null; f?.();
 }
 
-/** Today's summary. Saves it once a day in S.workouts (small: one row per workout). */
-export function todaySummary(S, now = Date.now()) {
-  const today = dayKey(now), all = (S.sessions || []).filter(s => !s.demo);
-  const sets = all.filter(s => dayKey(s.at) === today), history = all.filter(s => dayKey(s.at) < today);
-  if (!sets.length) return null;
+/** A finished workout may still be summarised this long after its last set [J] (one that ran past midnight). */
+export const RECENT_MS = 6 * 36e5;
+/**
+ * The summary of ONE workout: the one with `workoutId` (js/worklog.js identity), else the latest workout. A workout is
+ * its durable id, not its date (journey brief check 08, 19 Dec 2026): a morning and an evening session are two
+ * summaries, never one 542-minute session; a session that crossed midnight keeps all its sets. Older sets without an
+ * id: today's sets are one workout, as before. Null when that workout is neither from today nor finished in the last
+ * RECENT_MS. Earlier workouts (including earlier today) are its history.
+ */
+export function todaySummary(S, now = Date.now(), { workoutId = null } = {}) {
+  const today = dayKey(now), all = (S.sessions || []).filter(s => !s.demo && s.at <= now);
+  const ws = workoutsIn(all), fresh = x => !!x && (x.day === today || dayKey(x.end) === today || (!x.id.startsWith('legacy:') && now - x.end < RECENT_MS));
+  // A stale identity (an older workout) never hides the one just finished.
+  const g = [workoutId && ws.find(x => x.id === workoutId), ws.at(-1)].find(fresh);
+  if (!g) return null;
+  const mine = new Set(g.sets), sets = g.sets, history = all.filter(s => !mine.has(s) && s.at < g.start);
   const T = rollup(S), workoutsBefore = Math.max(0, T.workouts - 1);
   const w = workoutSummary(sets, history, { lib: ctx?.lib || {}, workoutsBefore });
   const ms = milestones({ workouts: workoutsBefore, kg: T.kg - w.kg }, { workouts: T.workouts, kg: T.kg });
-  return { ...w, milestones: ms, workoutsTotal: T.workouts, lifetimeKg: Math.round(T.kg), weekKg: Math.round(T.weeks[Object.keys(T.weeks).sort().pop()]?.kg || 0), monthKg: Math.round(T.months[monthKey(now)]?.kg || 0) };
+  const sessionsToday = ws.filter(x => x.day === today).length;
+  return { ...w, workoutId: g.id.startsWith('legacy:') ? null : g.id, day: g.day, sessionsToday, milestones: ms, workoutsTotal: T.workouts, lifetimeKg: Math.round(T.kg), weekKg: Math.round(T.weeks[Object.keys(T.weeks).sort().pop()]?.kg || 0), monthKg: Math.round(T.months[monthKey(now)]?.kg || 0) };
 }
 
 /** Show the screen. then: what happens after "Continue". rate (after a workout): { stretch, onRate, onNote, onStretch }
  *  puts "How was today's workout?", a note for QK and the cool-down on this one screen (Everfit-style, 2026-12-04). */
 let rateCtx = null;
 export function showDone({ then, replay = false, rate = null, burn = null } = {}) {
-  const S = ctx.S, w = todaySummary(S);
+  const S = ctx.S, w = todaySummary(S, Date.now(), { workoutId: S.wl?.identity?.workoutId || null });
   if (!w) { then?.(); return false; }
   after = then; last = w; rateCtx = replay ? null : rate;
   helpUp = false; if ($('#doneShare')) $('#doneShare').hidden = false;
   if (!replay) {
     S.workouts ||= [];
-    const row = { at: Date.now(), day: dayKey(Date.now()), kg: w.kg, sets: w.sets, reps: w.reps, prs: w.prs.length, minutes: w.minutes, number: w.number };
-    const i = S.workouts.findIndex(x => x.day === row.day); if (i >= 0) S.workouts[i] = row; else S.workouts.push(row);
+    // One row per WORKOUT (19 Dec 2026): keyed by its id; a legacy workout (no id) keeps the one-row-per-day rule.
+    const row = { at: Date.now(), day: w.day || dayKey(Date.now()), ...(w.workoutId ? { workoutId: w.workoutId } : {}), kg: w.kg, sets: w.sets, reps: w.reps, prs: w.prs.length, minutes: w.minutes, number: w.number };
+    const i = S.workouts.findIndex(x => w.workoutId ? x.workoutId === w.workoutId : (!x.workoutId && x.day === row.day)); if (i >= 0) S.workouts[i] = row; else S.workouts.push(row);
     ctx.persist();
   }
   const u = ctx.unit(), kgTxt = v => `${Math.round(ctx.toUnit(v, u)).toLocaleString()}`;
@@ -107,13 +120,13 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
   $('#doneBody').innerHTML = `
     <span class="eyebrow">Workout #${w.number}${w.minutes ? ` · ${w.minutes} min` : ''}</span>
     <h1 class="display h1 done-title">${esc(title)}</h1>
-    ${w.kg > 0 ? `<div class="done-kg"><span class="num" id="doneKg" data-to="${Math.round(ctx.toUnit(w.kg, u))}">0</span><span>${u} lifted today</span></div>` : `<div class="done-kg"><span class="num">${w.reps}</span><span>reps today</span></div>`}
+    ${w.kg > 0 ? `<div class="done-kg"><span class="num" id="doneKg" data-to="${Math.round(ctx.toUnit(w.kg, u))}">0</span><span>${u} lifted ${w.sessionsToday > 1 ? 'this session' : 'today'}</span></div>` : `<div class="done-kg"><span class="num">${w.reps}</span><span>reps ${w.sessionsToday > 1 ? 'this session' : 'today'}</span></div>`}
     <div class="done-burn" id="doneBurn"${burn ? '' : ' hidden'}>${burn ? burnHTML(burn) : ''}</div>
     ${T ? `<div class="done-obj" title="${esc(T.thing.source)}"><span class="e" aria-hidden="true">${T.emoji}</span><p class="done-eq">That's ${esc(T.text)}</p><span class="muted small">${T.count} × ${T.kg.toLocaleString()} kg${T.count === 1 ? '' : ' each'}${T.count * T.kg < w.kg ? ' · and then some' : ''}</span></div>` : ''}
     <div class="done-stats">
       <div><b class="num">${w.sets}</b><span>sets</span></div>
       <div><b class="num">${w.reps}</b><span>reps</span></div>
-      ${w.form != null ? `<div><b class="num">${w.form}%</b><span>clean form</span></div>` : `<div><b class="num">${w.exercises}</b><span>exercises</span></div>`}
+      ${w.form != null ? `<div><b class="num">${w.form}%</b><span>clean form${w.formCoverage && w.formCoverage.assessed < w.formCoverage.counted ? ` · ${w.formCoverage.assessed} of ${w.formCoverage.counted} reps judged` : ''}</span></div>` : `<div><b class="num">${w.exercises}</b><span>exercises</span></div>`}
       ${w.change != null && w.change > 0 ? `<div class="up"><b class="num">+${w.change}%</b><span>vs last time</span></div>` : ''}
     </div>
     ${w.prs.length ? `<div class="done-prs"><span class="eyebrow">Personal bests</span>${w.prs.map(p => `<div class="done-pr"><span class="m">${medal(p)}</span><span><b>${esc(p.name)}</b><br><span class="small">${esc(p.text)}${p.was ? ` (was ${p.was}${p.kind === 'reps' ? '' : ' kg'})` : ''}</span></span></div>`).join('')}</div>` : ''}

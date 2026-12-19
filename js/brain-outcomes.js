@@ -1,8 +1,11 @@
 // Daily brain, step 4 (shadow): did the brain's changes go well? (14 Dec 2026 5/5 work, brain)
 // When the brain changes today's plan (js/brain-today.js applyToday), each change is written down: { day, rule, setting,
 // value }. Once the next day has passed, it is scored from data the app already has:
-//   done     a session logged that day (S.sessions / S.loads). No log on a planned training day (S.plan.days) is "not
-//            done"; no log on any other day is unknown. Unknown stays unknown: it is never counted as "not done".
+//   done     a session logged that day (S.sessions / S.loads), else the day's status in js/opportunity.js range():
+//            completed or partial is done, a CONFIRMED miss (the person said "Skipping today") is not done, and
+//            everything else (nothing logged, rest, held, moved, paused) is unknown. Unknown stays unknown: it is never
+//            counted as "not done" (journey brief check 06, 19 Dec 2026: four unlogged lighter days were read as four
+//            failures because a planned day with no log was "not done").
 //   feel     the session-feel rating that day (S.feels: easy / right / hard) and its effort score (S.loads rpe).
 //   nextFeel the rating of the next session after that day ("next time"), within a week.
 //   nextDay  the next day's morning check-in (the four answers added up, 4 good to 28 bad) against the person's own
@@ -17,6 +20,7 @@
 import { dayKey } from './load.js';
 import { addDays } from './health.js';
 import { isEstimate } from './readyone.js';
+import { range as oppRange } from './opportunity.js';
 
 const DAY = 864e5;
 /** Size caps [J]: at most this many changes kept, none older than this many days. */
@@ -52,7 +56,8 @@ function prune(o, now) {
 const sum4 = r => (['sleepQ', 'fatigue', 'stress', 'soreness'].every(k => Number.isFinite(r?.[k])) ? r.sleepQ + r.fatigue + r.stress + r.soreness : null);
 const realCheck = (S, key) => (S.readiness || []).find(r => r && dayKey(r.at) === key && !isEstimate(r)) || null;
 const sessionsOn = (S, key) => (S.sessions || []).filter(s => !s.demo && s.at && dayKey(s.at) === key).length + (S.loads || []).filter(l => l?.at && dayKey(l.at) === key).length;
-const plannedDay = (S, key) => { const ds = S.plan?.days; return Array.isArray(ds) && ds.length ? ds.includes(new Date(`${key}T12:00:00`).getDay()) : null; };
+// The day's resolved status from the one opportunity model (js/opportunity.js), or null when it was not a planned day.
+const oppStatus = (S, key, now) => { try { return oppRange(S, key, key, now)[0]?.status || null; } catch { return null; } };
 /** The person's usual check-in total, from the 28 days before `key` (real answers only, 7 or more). */
 function usual(S, key) {
   const from = addDays(key, -28), xs = (S.readiness || []).filter(r => r && !isEstimate(r)).map(r => ({ k: dayKey(r.at), v: sum4(r) })).filter(x => x.v != null && x.k >= from && x.k < key).map(x => x.v);
@@ -61,9 +66,10 @@ function usual(S, key) {
   return { mean: m, sd };
 }
 /** The evidence for one recorded change (null fields = unknown). */
-export function evidence(S, e) {
-  const n = sessionsOn(S, e.day), planned = plannedDay(S, e.day);
-  const done = n > 0 ? true : planned === true && !['rest', 'rest-day'].includes(e.value) ? false : null;
+export function evidence(S, e, now = Date.now()) {
+  const n = sessionsOn(S, e.day), st = n > 0 ? null : oppStatus(S, e.day, now);
+  const done = n > 0 || st === 'completed' || st === 'partial' ? true
+    : st === 'missed' && !['rest', 'rest-day'].includes(e.value) ? false : null;
   const feels = (S.feels || []).filter(f => f?.at && f.rating);
   const feel = feels.filter(f => dayKey(f.at) === e.day).pop()?.rating || null;
   const rpes = (S.loads || []).filter(l => l?.at && dayKey(l.at) === e.day && l.rpe > 0).map(l => +l.rpe);
@@ -88,7 +94,7 @@ export function score(S, now = Date.now()) {
   o.log = o.log.filter(e => e.result || !undone[e.day]?.undone?.[e.setting]);
   for (const e of o.log) {
     if (e.result || addDays(e.day, 1) >= today) continue; // the next day must be over
-    const ev = evidence(S, e), v = verdictOf(ev);
+    const ev = evidence(S, e, now), v = verdictOf(ev);
     // Final once there is a verdict, or a week has passed (late logs are still picked up until then).
     if (v || addDays(e.day, 7) < today) e.result = { v: v || 'unknown', done: ev.done, feel: ev.feel, nextDay: ev.nextDay };
   }
@@ -123,15 +129,17 @@ export function report(log) {
 const isLighter = c => c.setting === 'intensity' && c.value === 'lighter';
 /**
  * The plan card's small honest line, or null. Only on a day the brain made today lighter, and only when at least 4 earlier
- * lighter days have a known "done" (a session logged, or a planned day with none). Pure.
- * e.g. "Last 4 lighter days: you finished 4 of 4"
+ * lighter days have a known "done" (a session logged or reported, or a confirmed miss). Days whose outcome is unknown
+ * are never counted as finished or not finished; they are named separately. Pure.
+ * e.g. "Last 4 lighter days: you finished 4 of 4" or "Last 4 lighter days: you finished 3 of 4 · 2 not logged"
  */
 export function lighterLine(log, changes, today) {
   if (!(changes || []).some(c => !c.undone && !c.offer && isLighter(c))) return null;
-  const byDay = new Map();
-  for (const e of log || []) if (e.day < today && e.result && e.result.done != null && isLighter(e)) byDay.set(e.day, e.result.done);
+  const byDay = new Map(), unknown = new Set();
+  for (const e of log || []) if (e.day < today && e.result && isLighter(e)) { if (e.result.done != null) byDay.set(e.day, e.result.done); else unknown.add(e.day); }
   const days = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-8);
   if (days.length < LINE_MIN) return null;
-  const fin = days.filter(([, d]) => d).length;
-  return `Last ${days.length} lighter days: you finished ${fin} of ${days.length}`;
+  const fin = days.filter(([, d]) => d).length, since = days[0][0];
+  const gaps = [...unknown].filter(d => d >= since && !byDay.has(d)).length;
+  return `Last ${days.length} lighter days: you finished ${fin} of ${days.length}` + (gaps ? ` · ${gaps} not logged` : '');
 }

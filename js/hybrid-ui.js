@@ -274,7 +274,9 @@ function saveRun(points, { title, rpe, gearId = '', source = 'gps', extra = {} }
   if (points.length) { const z = Z.autoZone(S(), { points }); if (z) ctx.toast('Privacy zone added around where this run started. You can move it or change its size in Privacy.'); }
   // The rest of the app counts training: a run is a session with a load (effort × minutes).
   (S().loads ||= []).push({ at: run.at, rpe: rpe || 5, minutes: Math.round((run.movingSec || 0) / 60), kind: 'run' });
-  (S().sessions ||= []).push({ at: run.at, ex: 'run', name: 'Run', reps: 0, secs: run.movingSec || 0, good: 0, guided: true, kind: 'run', km: Math.round((run.distM || 0) / 100) / 10 });
+  // 19 Dec 2026 (journey brief, Running row): the session carries the run's id, so a plan session ticked for this run links
+  // to it instead of adding a second run (js/run-ui.js runDone linkRunId).
+  (S().sessions ||= []).push({ at: run.at, ex: 'run', name: 'Run', reps: 0, secs: run.movingSec || 0, good: 0, guided: true, kind: 'run', km: Math.round((run.distM || 0) / 100) / 10, workoutId: run.id, setId: run.id, runId: run.id, kmSource: source });
   ctx.persist(); return run;
 }
 

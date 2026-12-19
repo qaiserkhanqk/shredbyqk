@@ -14,6 +14,7 @@
 // Nothing changes unless the person accepts. No streaks, no shame, no extra notifications. Stays on the phone
 // (S.barrier is not synced: js/sync.js sends only careSummary, which carries counts, never answers).
 import * as OPP from './opportunity.js';
+import { finishPlan } from './membership.js';
 import { supportState } from './dash.js';
 import { allowed as askAllowed, shown as askShown } from './askbudget.js';
 
@@ -334,9 +335,11 @@ export function fitCheck(S, now = Date.now()) {
 /** The person reached their goal: reflect it, offer a choice, never a sale or a deficit. */
 export const GOAL_DONE = Object.freeze({ line: 'You\'ve reached the goal you set. What would feel useful now?',
   options: Object.freeze([{ id: 'routine', label: 'Keep my routine' }, { id: 'new', label: 'Try something new' }, { id: 'less', label: 'Check in less often' }, { id: 'finish', label: 'Finish with a plan I can keep' }]) });
-/** Act on the choice. 'finish' stops planned training (nothing after it is due or missed); history stays. */
-export function goalChoice(S, id, now = Date.now()) {
-  if (id === 'finish') { OPP.setPause(S, { kind: 'finished', now }); S.barrier = { ...(S.barrier || {}), pending: null }; return { ok: true, line: 'Done. Nothing more is planned. Your history and your plan to keep stay here whenever you want them.' }; }
+/** Act on the choice. 'finish' is the same exit as Me → goal reached (js/membership.js finishPlan, journey brief
+ *  check 07): planned training stops (nothing after it is due or missed), the private plan summary is saved, history
+ *  stays. opts: { goalText } for the summary's first line, { goalId } the reached goal record (js/goalrecord.js). */
+export function goalChoice(S, id, now = Date.now(), { goalText = '', goalId = null } = {}) {
+  if (id === 'finish') { finishPlan(S, now, { goalText, goalId }); return { ok: true, line: 'Done. Nothing more is planned. Your history and your plan to keep stay here whenever you want them.' }; }
   if (id === 'less') return { ok: true, go: 'contact', line: 'Choose how often QK checks in. Your plan and access stay the same.' };
   if (id === 'new') return { ok: true, go: 'goal', line: 'Pick what you\'d like to work on next.' };
   return { ok: true, line: 'Your routine stays as it is.' };

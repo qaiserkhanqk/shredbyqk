@@ -4,6 +4,7 @@ import { visibleTests } from './fitnessage.js';
 // Each week is saved as a small snapshot in S.reports (a few hundred bytes), so months of history cost nothing.
 // Pure, unit tested (tests/report.test.mjs). Why it's built this way: SCIENCE.md "Weekly report".
 import { setKg, workoutSummary, equivalent, weekKey, rollup } from './volume.js';
+import { formCoverage } from './formscore.js';
 import { allScores, scoreSummary } from './scores.js';
 import { weekScore, weekStart } from './leaderboard.js';
 import { weekReport as foodReport } from './weekly.js';
@@ -36,10 +37,11 @@ function weeklyReport(S, ws, { lib = {} } = {}) {
   const planned = Math.max(1, S.plan?.days?.length || S.program?.days || S.profile?.weeklyGoal || 4);
   const kg = sets.reduce((a, s) => a + setKg(s), 0);
   const w = sets.length ? workoutSummary(sets, before, { lib }) : null;
-  const camReps = sets.filter(s => !s.manual && s.good != null).reduce((a, s) => a + (s.reps || 0), 0);
+  // Form from judged reps only, with the shared coverage rule (journey brief check 09, 19 Dec 2026; js/formscore.js).
+  const fc = formCoverage(sets, { minReps: 10 });
   const training = {
     days, planned, kg: Math.round(kg), sets: sets.length, reps: sets.reduce((a, s) => a + (s.reps || 0), 0),
-    prs: w?.prs || [], equivalent: equivalent(kg), form: camReps >= 10 ? Math.round(sets.reduce((a, s) => a + (s.good || 0), 0) / camReps * 100) : null,
+    prs: w?.prs || [], equivalent: equivalent(kg), form: fc.adequate ? fc.score : null,
     classes: (S.classes || []).filter(c => inW(c.at)).length,
   };
 

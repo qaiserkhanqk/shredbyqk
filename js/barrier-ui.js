@@ -69,7 +69,7 @@ export function initBarrier(ctx) {
       if (arg === 'fewer') { picked = 'energy'; BR.review(S, BR.proposal(S, 'energy', { scope: 'forward', now }), now); X.persist(); }
       else if (arg === 'coach') route('coach'); else X.toast('Same plan. Start whenever suits you.'); }
     else if (act === 'fit') { S.barrier = { ...S.barrier, fitAskedAt: now, fitAnswer: arg }; X.persist(); route(arg === 'exercises' ? 'swap' : arg === 'time' ? 'shortToday' : arg === 'days' ? 'days' : 'coach'); }
-    else if (act === 'grgoal') { const id = b.closest('[data-gr]')?.dataset.gr; const r = BR.goalChoice(S, arg, now); if (id) GR.setNext(S, id, arg, now); X.persist(); X.toast(r.line); if (r.go) route(r.go); X.refresh?.(); }
+    else if (act === 'grgoal') { const id = b.closest('[data-gr]')?.dataset.gr; const r = BR.goalChoice(S, arg, now, { goalId: id }); if (id && arg !== 'finish') GR.setNext(S, id, arg, now); X.persist(); X.toast(r.line); if (r.go) route(r.go); X.refresh?.(); }
     else if (act === 'rec') { const r = BR.answerRecurring(S, arg, now); if (r.next?.kind === 'change') { picked = 'time'; BR.review(S, r.next, now); } X.persist(); X.toast(r.line); }
     else if (act === 'goal') { const r = BR.goalChoice(S, arg, now); S.barrier = { ...S.barrier, goalAnswered: now }; X.persist(); X.toast(r.line); if (r.go) route(r.go); X.refresh?.(); }
     renderBarrier();

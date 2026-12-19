@@ -1,5 +1,6 @@
 // Local persistence. In production replace with a backend (Supabase/Firebase) so QK can see
 // every client's sessions, streaks and scans from a coach dashboard.
+import { recordWhy } from './evidence.js';
 const KEY = 'shred_qk_v1';
 const blank = () => ({ profile: { name: '', sex: 'male', heightCm: '', weeklyGoal: 4 }, sessions: [], scans: [], checkins: [], coachPhoto: null, plan: { days: [], time: '', place: '' } });
 
@@ -14,8 +15,12 @@ export function save(s) {
 
 const day = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 
-export function activeDays(s) {
-  return new Set([...s.sessions.map(x => day(x.at)), ...s.checkins.map(x => day(x.at)), ...(s.classes || []).map(x => day(x.at))]);
+// 19 Dec 2026 (journey brief check 23): only work that may count makes an active day, by the shared rule in
+// js/evidence.js recordWhy. Demo, preview, deleted, draft, unconfirmed, warm-up and future entries used to fill Home's
+// weekly total and streak. Days here are ACTIVE DAYS, not sessions: two workouts on one day are one active day.
+export function activeDays(s, now = Date.now()) {
+  const ok = kind => x => recordWhy(kind, x, now) === null;
+  return new Set([...(s.sessions || []).filter(ok('set')).map(x => day(x.at)), ...(s.checkins || []).filter(ok('record')).map(x => day(x.at)), ...(s.classes || []).filter(ok('record')).map(x => day(x.at))]);
 }
 
 // Streak = consecutive days kept "on plan". Unplanned rest days don't break it (rest is part of
@@ -40,7 +45,7 @@ export function thisWeek(s) {
 }
 
 export function daysSinceLast(s) {
-  const all = [...s.sessions, ...s.checkins].map(x => x.at);
+  const all = [...(s.sessions || []).filter(x => recordWhy('set', x) === null), ...(s.checkins || []).filter(x => recordWhy('record', x) === null)].map(x => x.at);
   if (!all.length) return null;
   return Math.floor((Date.now() - Math.max(...all)) / 86400000);
 }

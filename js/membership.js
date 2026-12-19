@@ -11,6 +11,7 @@
 //  • Membership is never shown on scores, rankings or coaching messages, and never changes because of a goal, a miss,
 //    a preference or a request for help (the goal-reached flow below leaves it exactly as it was).
 import * as GR from './goalrecord.js';
+import * as OPP from './opportunity.js';
 
 export const UNAVAILABLE = 'Membership details aren\'t available in the app yet. Ask QK.';
 export const MISSING = 'Not shown in the app yet';
@@ -145,15 +146,35 @@ export function planSummary(S, now, { goalText = '' } = {}) {
   return { text: lines.join('\n'), lines, private: true };
 }
 
+/**
+ * The ONE exit: "Finish with a plan I can keep" (journey brief check 07, 19 Dec 2026). Home's goal card
+ * (js/barrier.js goalChoice) and Me → goal reached (afterGoal below) both call this, so either path:
+ *   • retires future commitments: a 'finished' pause from today (js/opportunity.js), so no later planned day is due,
+ *     missed or reminded (js/activity-gate.js 'pause' → js/reminders.js skip; js/motivate.js outreachHold);
+ *   • stops routine prompts: any pending check-in question is dropped;
+ *   • saves the private plan summary on the phone (S.goalNext.summary: shown, saved and exportable);
+ *   • keeps history: no session, meal, record or goal is removed, and membership is never touched.
+ * Before 19 Dec 2026 the Home path stopped the plan without a summary and the Me path saved a summary while every
+ * planned day stayed due. Returns { summary }.
+ */
+export function finishPlan(S, now, { goalText = '', goalId = null } = {}) {
+  OPP.setPause(S, { kind: 'finished', now });
+  S.barrier = { ...(S.barrier || {}), pending: null };
+  const summary = planSummary(S, now, { goalText }).text;
+  S.goalNext = { choice: 'finish', at: now, ...(goalId ? { recordId: goalId } : {}), summary };
+  if (goalId) GR.setNext(S, goalId, 'finish', now);
+  return { summary };
+}
+
 /** The client's choice after a goal. Writes only their choice (and, for "less", their check-in preference). */
 export function afterGoal(S, choice, now, { goalText = '', goalId = null } = {}) {
   if (!GOAL_REACHED.options.some(o => o.id === choice)) return null;
   const before = S.membership ? JSON.stringify(S.membership) : null;
   S.goalNext = { choice, at: now, ...(goalId ? { recordId: goalId } : {}) }; // recordId: js/goalrecord.js (goalId stays the memory goal's)
   // 18 Dec 2026 (brief §5A): the goal record keeps the next choice and its follow-up date. It refuses an unmet goal.
-  if (goalId) GR.setNext(S, goalId, choice, now);
+  if (goalId && choice !== 'finish') GR.setNext(S, goalId, choice, now); // finishPlan sets the record's 'finish'
   if (choice === 'less') setCheckIn(S, 'monthly', now);
-  if (choice === 'finish') S.goalNext.summary = planSummary(S, now, { goalText }).text; // keepable: shown, saved and exportable
+  if (choice === 'finish') finishPlan(S, now, { goalText, goalId }); // the one exit, shared with Home's goal card
   if ((S.membership ? JSON.stringify(S.membership) : null) !== before) throw new Error('membership changed after a goal');
   return { choice, reply: {
     keep: 'Good. Your routine stays as it is. Change it any time.',

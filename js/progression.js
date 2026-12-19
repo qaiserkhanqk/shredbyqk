@@ -15,6 +15,7 @@
 //  - No weight is added to a lift that was only finished with form faults.
 //  - Two misses in a row: back off 10% and build up again.
 //  - Light weeks cut sets by a third and keep the weight (a full week off cost strength in Coleman 2024).
+import { formCoverage } from './formscore.js';
 
 export const KG_PER_LB = 0.45359237;
 export const toUnit = (kg, unit) => (unit === 'lb' ? kg / KG_PER_LB : kg);
@@ -85,7 +86,9 @@ export function sessionsOf(sets, ex) {
   }
   rows.sort((a, b) => (a.at || 0) - (b.at || 0)); // Array.prototype.sort is stable: same-time sets keep their order
   const days = new Map();
-  for (const s of rows) { const k = dayKey(s.at); if (!days.has(k)) days.set(k, []); days.get(k).push(s); }
+  // One session per workout (19 Dec 2026, journey brief check 08): a set's durable workout id (js/worklog.js identity, or
+  // the phone workout a watch set names), else its day as before, so a morning and an evening session stay two.
+  for (const s of rows) { const k = s.sameWorkoutAs || s.workoutId || dayKey(s.at); if (!days.has(k)) days.set(k, []); days.get(k).push(s); }
   return [...days.values()];
 }
 
@@ -97,9 +100,13 @@ export function judge(day, target) {
   // Form quality only from sets that measured it (camera). A set logged by hand has no quality: it stays unknown,
   // never "clean" (13 Dec 2026 review, training.md T02). Unknown doesn't block progress (logging without a camera is
   // the person's choice), but the reason never claims clean reps.
-  const rated = work.filter(s => s.good != null);
-  const clean = rated.length ? rated.reduce((a, s) => a + Math.min(s.good, s.reps), 0) / (rated.reduce((a, s) => a + s.reps, 0) || 1) : null;
-  const quality = !rated.length ? 'unknown' : rated.length < work.length ? 'partial' : 'measured';
+  // 19 Dec 2026 (journey brief, Strength row and check 09): reps the camera counted but could not judge (s.unsure) are
+  // unknown, not faults. Clean share is of JUDGED reps, and only when enough were judged (js/formscore.js FORM_COVERAGE);
+  // otherwise it is unknown and does not hold the weight back. Reproduced: 2 of 8 reps judged (both clean) said
+  // "form slipped. Same weight" (tests/journey-training.test.mjs).
+  const rated = work.filter(s => s.good != null), fc = formCoverage(rated);
+  const clean = fc.adequate ? fc.clean / fc.assessed : null;
+  const quality = !rated.length ? 'unknown' : rated.length < work.length || !fc.adequate || fc.assessed < fc.counted ? 'partial' : 'measured';
   // Sets planned that day, when the app stored it (after time and readiness changes): the agreed count, not the template's.
   const planSets = Math.max(0, ...work.map(s => +s.planSets || 0)) || null;
   const slow = Math.max(0, ...work.map(s => s.vl || 0));
