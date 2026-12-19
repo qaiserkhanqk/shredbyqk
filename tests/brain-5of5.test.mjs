@@ -118,7 +118,15 @@ const base = (extra = {}) => ({ profile: { sex: 'male', age: 32, goal: 'muscle' 
   const U = { profile: {}, plan: { days: [] }, sessions: [], feels: [], loads: [], readiness: [], dayBrain: { days: {} } };
   ok('no log on an unplanned day: done unknown', BO.evidence(U, { day, value: 'lighter' }).done === null);
   U.plan.days = [new Date(`${day}T12:00:00`).getDay()];
-  ok('no log on a planned training day: not done', BO.evidence(U, { day, value: 'lighter' }).done === false);
+  // 19 Dec 2026 (journey brief check 06): a planned day with nothing logged is UNKNOWN, not "not done". The completion
+  // now comes from js/opportunity.js; only a confirmed miss ("Skipping today") is "not done". Invariant kept: unknown is
+  // never counted as a failure, and a real miss still is.
+  ok('no log on a planned training day: unknown, not a failure', BO.evidence(U, { day, value: 'lighter' }, NOW).done === null);
+  const UA = { ...U, profile: { planAcceptedAt: Date.parse(`${addDays(day, -30)}T12:00:00`) }, oppLog: [{ day, id: 'plan', status: 'missed' }] };
+  ok('a confirmed miss on a planned day: not done', BO.evidence(UA, { day, value: 'lighter' }, NOW).done === false);
+  ok('a confirmed miss on a rest change is still never "not done"', BO.evidence(UA, { day, value: 'rest' }, NOW).done === null);
+  const UP = { ...UA, oppLog: [{ day, id: 'plan', status: 'partial' }] };
+  ok('a reported partial session counts as done', BO.evidence(UP, { day, value: 'lighter' }, NOW).done === true);
   ok('a rest day with no session is never "not done"', BO.evidence(U, { day, value: 'rest' }).done === null);
   // One-tap answers are estimates: a "Rough" tap the next day is not used as the next day's check-in.
   const R = { ...S, readiness: [...checks, { at: at(addDays(day, 1)), feel: 'rough', est: true, sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 }] };
@@ -139,6 +147,7 @@ const base = (extra = {}) => ({ profile: { sex: 'male', age: 32, goal: 'muscle' 
   ok('card line needs 4 known lighter days', BO.lighterLine(mk(3, 'helped'), lighter, TODAY) === null);
   ok('card line with 4', BO.lighterLine(mk(4, 'helped'), lighter, TODAY) === 'Last 4 lighter days: you finished 4 of 4', BO.lighterLine(mk(4, 'helped'), lighter, TODAY));
   ok('card line counts not-done honestly', BO.lighterLine([...mk(3, 'helped'), ...mk(1, 'no-difference', false).map(e => ({ ...e, day: back(20) }))], lighter, TODAY) === 'Last 4 lighter days: you finished 3 of 4');
+  ok('unknown days are named separately, never as failures', BO.lighterLine([...mk(4, 'helped').map((e, i) => ({ ...e, day: back([2, 5, 6, 7][i]) })), ...mk(2, 'unknown', null).map((e, i) => ({ ...e, day: back(3 + i) }))], lighter, TODAY) === 'Last 4 lighter days: you finished 4 of 4 · 2 not logged', BO.lighterLine([...mk(4, 'helped').map((e, i) => ({ ...e, day: back([2, 5, 6, 7][i]) })), ...mk(2, 'unknown', null).map((e, i) => ({ ...e, day: back(3 + i) }))], lighter, TODAY));
   ok('unknown "done" never counted', BO.lighterLine([...mk(3, 'helped'), ...mk(3, 'unknown', null).map((e, i) => ({ ...e, day: back(30 + i) }))], lighter, TODAY) === null);
   ok('no line on a day that is not lighter', BO.lighterLine(mk(6, 'helped'), [{ setting: 'volume', value: 'more' }], TODAY) === null && BO.lighterLine(mk(6, 'helped'), [{ ...lighter[0], undone: true }], TODAY) === null);
   // Capped in size.
