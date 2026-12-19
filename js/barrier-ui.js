@@ -9,6 +9,7 @@ import * as BR from './barrier.js';
 import * as GR from './goalrecord.js';
 import { presenceGate } from './usage.js';
 import { todayKey } from './opportunity.js';
+import { openAssistant } from './chatui.js'; // one support entry: Talk to QK (journey brief §2 step 10; #chatFab is retired, 20 Dec 2026)
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let X; // { S, persist, toast, go, refresh, todayChange }
@@ -81,7 +82,7 @@ function route(go) {
   if (go === 'pain') return X.go('rehab');
   if (go === 'rehab') return X.go('rehab');
   if (go === 'recovery') return X.go('vitals');
-  if (go === 'coach') return $('#chatFab')?.click();
+  if (go === 'coach') return openAssistant();
   if (go === 'todayChange') return X.todayChange ? X.todayChange() : X.go('train');
   if (go === 'shortToday') return $('#planTime')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   if (go === 'days' || go === 'contact') { const c = $('#planCard'); if (c) { c.open = true; c.scrollIntoView({ behavior: 'smooth', block: 'center' }); } return; }

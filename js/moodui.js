@@ -6,6 +6,7 @@ import { crisisLine, NUMBERS } from './safety.js';
 import * as BC from './brain-checkin.js';
 import { noteSafety, guardedSave } from './urgent-note.js';
 import { declined, decline } from './helpnow.js';
+import { openAssistant } from './chatui.js'; // one support entry: Talk to QK (journey brief §2 step 10; #chatFab is retired, 20 Dec 2026)
 
 /** What a saved note said about safety, checked on the phone with the same rules as Muhammad's chat (launch brief §07).
  *  The note itself never leaves the phone and nobody is notified: the person is shown help, nothing more.
@@ -49,7 +50,7 @@ export function initMood(c) {
     } else if (act === 'range') {
       range = +arg === 30 ? 30 : 7;
     } else if (act === 'qk') {
-      $('#chatFab')?.click();
+      openAssistant();
     } else if (act === 'help') {
       window.open(`https://${NUMBERS.helplines}`, '_blank', 'noopener');
     } else if (act === 'close') {

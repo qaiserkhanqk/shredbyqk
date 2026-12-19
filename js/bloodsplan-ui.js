@@ -9,6 +9,7 @@
 import * as BP from './bloodsplan.js';
 import * as OWN from './owner.js';
 import * as SUPP from './supplements.js';
+import { openAssistant } from './chatui.js'; // one support entry: Talk to QK (journey brief §2 step 10; #chatFab is retired, 20 Dec 2026)
 
 const DEMO_KEY = 'qk_coach_bloodplan', LOCAL_ID = 'this-phone';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -213,7 +214,7 @@ function loadCycle() {
 }
 /** "Message your coach": open the chat with a starter line about this card. */
 function messageCoach(topic) {
-  document.getElementById('chatFab')?.click() || document.getElementById('chatCard')?.click();
+  openAssistant();
   setTimeout(() => { const t = document.getElementById('chatText'); if (t && !t.value) { t.value = `About my ${topic} result: `; t.focus?.(); } }, 300);
 }
 /** Changes for one rule (the detail under a result on the Bloods page). */

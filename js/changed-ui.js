@@ -9,6 +9,7 @@
 // What is recorded keeps four facts apart (js/opportunity.js): prescribed, the accepted adjustment, what was done, how
 // it felt. A shorter version is never counted as the full session.
 import * as BR from './barrier.js';
+import { openAssistant } from './chatui.js'; // one support entry: Talk to QK (journey brief §2 step 10; #chatFab is retired, 20 Dec 2026)
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let X; // { S, persist, toast, go, openSheet, closeSheet, refresh, todayChange, stop }
@@ -66,7 +67,7 @@ function onClick(e) {
     if (arg === 'todayChange') return X.todayChange?.();
     if (arg === 'shortToday') { X.go('train'); return setTimeout(() => document.getElementById('planTime')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); }
     if (arg === 'equipment') { X.go('train'); return; }
-    if (arg === 'coach') return document.getElementById('chatFab')?.click();
+    if (arg === 'coach') return openAssistant();
     return X.go(arg);
   }
 }
