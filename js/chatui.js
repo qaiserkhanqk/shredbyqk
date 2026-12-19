@@ -5,6 +5,7 @@
 // be played aloud: Muhammad's own voice from the server (tools/chat-assistant.mjs speak()), or the phone's voice.
 // With no server set up, the chat runs as a preview on this phone (the coach dashboard demo shows it too).
 import * as CFG from './cloud-config.js';
+import * as OWN from './owner.js'; // async answers tied to the session they were asked in
 const CHAT = CFG.CHAT || {}; // an older cloud-config.js without CHAT still works
 import { PHOTO_CONFIG } from './foodphoto.js';
 import { aiAllowed } from './aigate.js'; // Muhammad's AI and server voice run on Gemini by default: adults only
@@ -138,7 +139,10 @@ export function renderCard(unread = X?.S.chatUnread || 0) {
 
 async function load() {
   if (!live()) { rows = store.get(DEMO_CHAT) || []; return; }
-  rows = await X.cloud.chat();
+  // The thread belongs to the account signed in when it was asked for: an answer after a sign-out or an account change
+  // is dropped, never shown (js/owner.js pin, 19 Dec 2026). load() then ends quietly (callers already ignore errors).
+  const pin = OWN.pin(X.cloud), got = await pin.cloud.chat().catch(e => { if (OWN.isStale(e)) return null; throw e; }); if (!got || !pin.live()) return;
+  rows = got;
   const unread = rows.filter(r => r.sender !== 'client' && !r.read_at).map(r => r.id);
   if (open && unread.length) { X.cloud.chatRead(unread).catch(() => {}); rows.forEach(r => { if (unread.includes(r.id)) r.read_at = new Date().toISOString(); }); }
   X.S.chatUnread = open ? 0 : unread.length; X.persist(); renderCard();
