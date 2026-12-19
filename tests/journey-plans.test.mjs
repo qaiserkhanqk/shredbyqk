@@ -178,6 +178,10 @@ check('the proposal carries its day', offer(legacy).day === today);
   check('Help now itself can never be declined', HN.decline(S, 'help', true, now) === false && HN.options(S).some(o => o.id === 'help'));
   HN.answer(S, 'ground', 'on', now);
   check('"Suggest again" in Help now brings it back on the mood card', nextStepFor(3, S)?.tool === 'ground');
+  const R = {}; HN.decline(R, 'breath', true, now);
+  check('breathing declined on the mood card is listed in Help now to turn back on', HN.hidden(R).some(o => o.id === 'breath'));
+  HN.decline(R, 'breath', false, now);
+  check('…and "Suggest again" brings it back', !HN.declined(R, 'breath') && nextStepFor(1, R)?.tool === 'breath' && !HN.hidden(R).length);
   const B = {}; HN.decline(B, 'breath', true, now);
   check('mind-adapt honours the same declined breathing', MA.offer({ ...B, moodLog: [] }, now, { bodyStress: 'high' }) === null && !!MA.offer({ moodLog: [] }, now, { bodyStress: 'high' }));
 

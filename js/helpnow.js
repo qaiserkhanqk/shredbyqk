@@ -89,7 +89,8 @@ export function decline(S, id, on = true, now = Date.now()) {
 }
 /** Options in a fixed order; ones the person said not to suggest are left out (still reachable under "All tools"). */
 export function options(S) { return OPTIONS.filter(o => o.urgent || !declined(S, o.id)); }
-export const hidden = S => OPTIONS.filter(o => !o.urgent && tools(S)[o.id]?.off);
+// Slow breathing has no Help now row but can be declined from the mood card, so it is listed here to turn back on.
+export const hidden = S => [...OPTIONS.filter(o => !o.urgent && tools(S)[o.id]?.off), ...(declined(S, 'breath') ? [{ id: 'breath', label: 'Slow breathing' }] : [])];
 
 /** Note which tool was opened, so "Did this help?" can be asked once when the person comes back. */
 export function started(S, id, now = Date.now()) { if (OPTIONS.some(o => o.id === id && !o.urgent)) S.mindPending = { id, at: now }; }
