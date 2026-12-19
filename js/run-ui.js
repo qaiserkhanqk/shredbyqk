@@ -199,6 +199,51 @@ function drillsSheet() {
     <button type="button" class="linkbtn" id="runBack">Back to running</button>`);
 }
 
+/* ---------- A plan run marked done (journey brief, additional path, 19 Dec 2026) ----------
+ * Reproduced on 22d27c26: Done → Undo → Done left TWO run sessions in S.sessions (Undo removed only the run log), and
+ * the distance was always the prescription. Now each completion is one event with a durable id that links the plan
+ * revision (the plan's id and start), the plan session key, the run log row and the S.sessions entry. Undo removes
+ * exactly those (js/setsync.js then sends the deletion); Done again makes a new event. The distance is what the person
+ * says they ran, or the prescription they confirmed (kmSource 'actual' | 'prescribed'). Pure apart from S.run and
+ * S.sessions; no DOM. Tested by tests/journey-training.test.mjs. */
+export function runDone(S, key, { km = 0, prescribedKm = 0, source = 'prescribed', now = Date.now() } = {}) {
+  const R = (S.run ||= { test: null, plan: null, done: {}, log: [] }); R.done ||= {}; R.log ||= [];
+  if (R.done[key]) return null; // already done: one confirmed run per plan session
+  const eventId = `run-${key}-${now.toString(36)}`, planRev = R.plan ? { planId: R.plan.id || null, planStartedAt: R.plan.startedAt || null } : {};
+  R.done[key] = { at: now, eventId, ...planRev };
+  if (km > 0) {
+    R.log.push({ at: now, km, key, eventId }); R.log = R.log.slice(-400);
+    (S.sessions ||= []).push({ at: now, ex: 'run', name: 'Run', reps: 0, secs: 0, good: 0, guided: true, kind: 'run', km,
+      workoutId: eventId, setId: eventId, runKey: key, kmSource: source === 'actual' ? 'actual' : 'prescribed', ...(prescribedKm > 0 ? { prescribedKm } : {}), ...planRev });
+  }
+  return R.done[key];
+}
+/** Undo a plan run: removes its done mark, its log row and its session entry. An entry from before 19 Dec 2026 (no
+ *  event id) is matched by its plan key in the log and the closest run session within a minute of it. */
+export function runUndo(S, key) {
+  const R = S.run; const d = R?.done?.[key]; if (!d) return false;
+  const eventId = typeof d === 'object' ? d.eventId : null, at = typeof d === 'object' ? d.at : +d;
+  const logs = (R.log || []).filter(x => x.key === key);
+  R.log = (R.log || []).filter(x => x.key !== key);
+  if (eventId) S.sessions = (S.sessions || []).filter(s => s.workoutId !== eventId);
+  else for (const l of logs) {
+    const i = (S.sessions || []).reduce((best, s, j) => s.ex === 'run' && s.kind === 'run' && +s.km === +l.km && Math.abs(s.at - l.at) < 60e3 && (best < 0 || Math.abs(s.at - l.at) < Math.abs(S.sessions[best].at - l.at)) ? j : best, -1);
+    if (i >= 0) S.sessions.splice(i, 1);
+  }
+  delete R.done[key];
+  return true;
+}
+/** Ask what was run: the prescription is one tap; another distance can be typed. */
+function runDoneSheet(key, km) {
+  A.openSheet(`<h2 class="display h2" id="rsheetTitle">How far did you run?</h2>
+    <p class="small" style="margin:0">Planned: ${esc(km)} km.</p>
+    <button type="button" class="cta" id="runDoneAsPlanned" data-key="${esc(key)}" data-km="${esc(km)}">I ran ${esc(km)} km</button>
+    <label class="small" for="runDoneKm">Or enter the distance you ran (km)</label>
+    <input id="runDoneKm" type="number" inputmode="decimal" min="0.1" max="100" step="0.1" placeholder="${esc(km)}">
+    <button type="button" class="ghost" id="runDoneSave" data-key="${esc(key)}" data-km="${esc(km)}">Save this distance</button>
+    <button type="button" class="linkbtn" id="runBack">Back</button>`);
+}
+
 /* ---------- Clicks ---------- */
 function startPlan(p, addIds = []) {
   const R = RUN();
@@ -249,11 +294,19 @@ function onClick(e) {
   if (id === 'runBack') return renderRun();
   if (id === 'sprintRecord' || id === 'sprintDemo') { sprintPhase = $('#sprintPhase')?.value || 'auto'; A.closeSheet(); return A.startLive({ mode: 'sprint', source: id === 'sprintDemo' ? 'demo' : 'camera' }); }
   if (t.id === 'sprintPhase') sprintPhase = t.value;
+  if (id === 'runDoneAsPlanned' || id === 'runDoneSave') {
+    const key = t.dataset.key, plan = +t.dataset.km || 0, typed = id === 'runDoneSave' ? +String($('#runDoneKm')?.value || '').replace(',', '.') : plan;
+    if (!(typed > 0 && typed <= 100)) return A.toast('Enter the distance you ran in km, like 5.2.');
+    runDone(S, key, { km: Math.round(typed * 100) / 100, prescribedKm: plan, source: id === 'runDoneSave' && typed !== plan ? 'actual' : 'prescribed' });
+    A.persist(); renderRun(); try { A.renderToday(); } catch {}
+    return A.toast(`Run saved: ${Math.round(typed * 100) / 100} km.`);
+  }
   const d = t.closest?.('[data-rundone]');
   if (d) {
-    const key = d.dataset.rundone;
-    if (R.done[key]) { delete R.done[key]; R.log = R.log.filter(x => x.key !== key); }
-    else { R.done[key] = Date.now(); const km = +d.dataset.km || 0; if (km) { R.log.push({ at: Date.now(), km, key }); R.log = R.log.slice(-400); S.sessions.push({ at: Date.now(), ex: 'run', name: 'Run', reps: 0, secs: 0, good: 0, guided: true, kind: 'run', km }); } }
+    const key = d.dataset.rundone, km = +d.dataset.km || 0;
+    if (R.done[key]) { runUndo(S, key); A.toast('Marked not done. The run is removed from your log.'); }
+    else if (km > 0) return runDoneSheet(key, km); // a run: ask the distance (or confirm the plan) first
+    else runDone(S, key, { km: 0 }); // runner strength: done, no distance
     A.persist(); renderRun(); try { A.renderToday(); } catch {}
   }
 }

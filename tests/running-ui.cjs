@@ -78,8 +78,20 @@ const BANNED = /unlock|elevate|game-changer|prevents? injur|guarantee|\bcures?\b
 
     // 5. Done on a session logs it.
     await tap('[data-runweek="1"]');
-    await p.evaluate(() => document.querySelector('#runPlanCard [data-rundone]').click()); await p.waitForTimeout(300);
-    check('marking a run done logs it', await p.evaluate(() => Object.keys(window.__shred.S.run.done).length === 1));
+    // 19 Dec 2026 (journey brief, run completion): Done on a run now asks the distance (the plan's is one tap). Kept:
+    // one tap on "I ran N km" marks it done and logs it. Added: Done → Undo → Done leaves exactly one confirmed run.
+    const runKey = await p.evaluate(() => [...document.querySelectorAll('#runPlanCard [data-rundone]')].find(b => +b.dataset.km > 0).dataset.rundone);
+    const runBtn = `#runPlanCard [data-rundone="${runKey}"]`, runs = () => p.evaluate(() => window.__shred.S.sessions.filter(s => s.ex === 'run').map(s => ({ km: s.km, src: s.kmSource, id: s.workoutId })));
+    await p.evaluate(sel => document.querySelector(sel).click(), runBtn); await p.waitForTimeout(300);
+    check('Done on a run asks how far, with the plan\'s distance one tap away', /How far did you run\?/.test(await text('#rsheet')) && await p.$('#runDoneAsPlanned') !== null);
+    await tap('#runDoneAsPlanned'); await p.waitForTimeout(300);
+    check('marking a run done logs it', await p.evaluate(() => Object.keys(window.__shred.S.run.done).length === 1) && (await runs()).length === 1);
+    await p.evaluate(sel => document.querySelector(sel).click(), runBtn); await p.waitForTimeout(300);
+    check('Undo removes the run from the log and from training', await p.evaluate(() => Object.keys(window.__shred.S.run.done).length === 0) && (await runs()).length === 0, await runs());
+    await p.evaluate(sel => document.querySelector(sel).click(), runBtn); await p.waitForTimeout(300);
+    await p.fill('#runDoneKm', '5.4'); await tap('#runDoneSave'); await p.waitForTimeout(300);
+    const after = await runs(), done = await p.evaluate(k => window.__shred.S.run.done[k], runKey);
+    check('Done → Undo → Done: exactly one confirmed run, the distance typed, linked by one event id', after.length === 1 && after[0].km === 5.4 && after[0].src === 'actual' && after[0].id === done?.eventId, { after, done });
 
     // 6. Re-check due: after 4 weeks, film again and see before/after.
     await p.evaluate(() => { const R = window.__shred.S.run, S = window.__shred.S, old = Date.now() - 30 * 864e5; R.addons.forEach(a => { a.gaitAt = old; a.at = old; }); S.gaits.at(-1).at = old; S.gaits.at(-1).snap = { cadence: 150, hipExt: 9 }; });

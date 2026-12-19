@@ -12,6 +12,9 @@ import * as BR from '../js/barrier.js';
 import * as M from '../js/membership.js';
 import { activityGate } from '../js/activity-gate.js';
 import { dueToday } from '../js/reminders.js';
+import { runDone, runUndo } from '../js/run-ui.js';
+import { sessionIndex } from '../js/evidence.js';
+import { forgetHealth, FORGET_TEXT, healthCardHTML } from '../js/health-ui.js';
 
 let fail = 0, n = 0;
 const ok = (name, pass, extra) => { n++; if (!pass) fail++; console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${pass ? '' : ' ' + JSON.stringify(extra ?? '')}`); };
@@ -118,6 +121,47 @@ const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime();
     ok(`${label}: history and membership untouched`, JSON.stringify({ s: S.sessions, m: S.membership }) === before);
   }
   ok('control: "Keep my routine" retires nothing', (() => { const S = mk(); BR.goalChoice(S, 'routine', now); return OPP.range(S, OPP.keyAdd(day, 1), OPP.keyAdd(day, 1), now)[0]?.status === 'planned' && !S.goalNext; })());
+}
+
+/* ---------- Run completion: Done → Undo → Done (additional path) ---------- */
+{
+  const t0 = at(19, 7), S = { sessions: [], run: { plan: { id: '5k', startedAt: at(1, 9) }, done: {}, log: [] } };
+  runDone(S, '3-0', { km: 5, prescribedKm: 5, now: t0 });
+  runUndo(S, '3-0');
+  runDone(S, '3-0', { km: 5.4, prescribedKm: 5, source: 'actual', now: t0 + 60e3 });
+  const runs = S.sessions.filter(s => s.ex === 'run'), d = S.run.done['3-0'];
+  ok('Done → Undo → Done leaves exactly one confirmed run', runs.length === 1 && S.run.log.length === 1, { runs: runs.length, log: S.run.log.length });
+  ok('…linked by one event id to the plan revision, the plan session and the log row', runs[0].workoutId === d.eventId && S.run.log[0].eventId === d.eventId && runs[0].runKey === '3-0' && runs[0].planId === '5k' && runs[0].planStartedAt === at(1, 9), { run: runs[0], d });
+  ok('…with the distance the person ran, the prescription kept beside it', runs[0].km === 5.4 && runs[0].kmSource === 'actual' && runs[0].prescribedKm === 5);
+  ok('a second Done on a done session adds nothing', runDone(S, '3-0', { km: 5, now: t0 + 120e3 }) === null && S.sessions.length === 1);
+  const day = '2026-12-19', idx = sessionIndex({ sessions: [...S.sessions, { at: at(19, 18), workoutId: 'w-pm', ex: 'squat', reps: 5, kg: 50 }] }, day, day, { now: at(19, 20) })[day] || [];
+  ok('a plan run and an evening lift are two sessions on one day', idx.length === 2 && idx.some(x => x.kind === 'run' && x.km === 5.4), idx.map(x => [x.kind, x.km]));
+  ok('confirming the prescription is recorded as such', (() => { const X = { sessions: [], run: { done: {}, log: [] } }; runDone(X, '1-0', { km: 3, prescribedKm: 3, now: t0 }); return X.sessions[0].kmSource === 'prescribed'; })());
+  // Legacy: a run marked done before 19 Dec 2026 (done = a timestamp, no event id) is still undone cleanly.
+  const L = { sessions: [{ at: t0 + 3, ex: 'run', name: 'Run', reps: 0, secs: 0, good: 0, guided: true, kind: 'run', km: 5 }, { at: t0 - 864e5, ex: 'run', kind: 'run', km: 5, guided: true }], run: { done: { '2-1': t0 }, log: [{ at: t0 + 1, km: 5, key: '2-1' }] } };
+  ok('legacy run entry: Undo removes its session and keeps the older run', runUndo(L, '2-1') && L.sessions.length === 1 && L.sessions[0].at === t0 - 864e5 && !L.run.log.length && !L.run.done['2-1']);
+  ok('runner strength (no distance) marks done without a run session', (() => { const X = { sessions: [], run: { done: {}, log: [] } }; runDone(X, '1-s1', { km: 0, now: t0 }); return !!X.run.done['1-s1'] && !X.sessions.length; })());
+}
+
+/* ---------- Device data: delete states and honours its exact scope (additional path) ---------- */
+{
+  const S = {
+    health: { asked: { resting_hr: true, sleep: true }, granted: ['resting_hr'], at: 5, status: 'ok', data: { nights: { '2026-12-18': { hrs: 7 } }, daily: { resting_hr: { '2026-12-18': 58 } }, nightly: { hrv_sdnn: { '2026-12-18': 40 } } }, weight: { on: true, write: true, seen: [1] }, food: { on: true, since: 1 } },
+    outside: [{ id: 'cricket|1|2', activity: 'cricket', start: 1, end: 2, mins: 60 }],
+    healthBody: { fat: [{ at: 1, pct: 20 }], lean: [] }, modelCoverage: { health: '2026-11-01', sleep: 'x' },
+    food: { weights: [{ at: 1, kg: 80, src: 'health', hk: 1 }, { at: 2, kg: 79.5 }], log: [{ id: 'm1', at: 3, name: 'Oats' }] },
+    sessions: [{ at: 4, ex: 'squat', reps: 5 }], checkins: [{ at: 4, weight: 80 }], healthSaved: [99],
+  };
+  const keep = JSON.stringify({ s: S.sessions, c: S.checkins, m: S.food.log, saved: S.healthSaved });
+  const r = forgetHealth(S);
+  ok('delete disconnects: nothing asked or granted, reading switched off, weight and food links off', !Object.keys(S.health.asked).length && S.health.granted === null && S.health.off === true && !S.health.weight.on && !S.health.food.on);
+  ok('delete removes every imported copy: readings, outside workouts, scale weigh-ins, body composition, learning window',
+    !Object.keys(S.health.data.daily.resting_hr).length && !Object.keys(S.health.data.nights).length && !S.outside.length && !S.healthBody && !S.food.weights.some(w => w.src === 'health') && S.modelCoverage.health === undefined && S.modelCoverage.sleep === 'x', S);
+  ok('delete keeps manual records: typed weigh-in, meals, sessions, check-ins, saved-workout list', S.food.weights.length === 1 && S.food.weights[0].kg === 79.5 && JSON.stringify({ s: S.sessions, c: S.checkins, m: S.food.log, saved: S.healthSaved }) === keep);
+  ok('it reports what it removed', r.workouts === 1 && r.weighIns === 1 && r.body === true && r.readings >= 3, r);
+  ok('the message never claims deletion from the device store', /keeps its own copy/.test(FORGET_TEXT) && !/deleted from (Apple Health|Health Connect)/i.test(FORGET_TEXT));
+  ok('after delete, no "delete" button is offered for an empty store', !/healthForget"/.test(healthCardHTML(S)));
+  ok('control: connected with readings, the card states the exact scope', (() => { const h = healthCardHTML({ health: { asked: { resting_hr: true }, data: { daily: { resting_hr: { d: 1 } } } } }); return /id="healthForget"/.test(h) && /What you typed in yourself stays/.test(h) && /Nothing is deleted from/.test(h); })());
 }
 
 console.log(`\njourney-training: ${n - fail} of ${n} passed`);
