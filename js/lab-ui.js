@@ -13,11 +13,12 @@ import { DEEP_CONFIG } from './deep-config.js';
 import * as cal from './lab3d-calib.js';
 import { twoPhone, PAIR_PLACES, readPairClip, pairError, pairLags, pairTilts } from './lab-twophone.js';
 import { moveFlag } from './move-contract.js';
+import * as OWN from './owner.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let ctx; // { S, persist, toast, say, cloud: () => Cloud|null }
-let squad = []; // coach's athletes, when signed in as a coach
+let squad = [], squadPin = null; // coach's athletes, when signed in as a coach, and the session they were loaded in (js/owner.js)
 let cur = null; // { rec, rep, meta }
 let sideFile = null; // the side-on video of the last analysis (for the optional server 3D analysis)
 let view = { yaw: -35, i: 0, playing: false, raf: 0 };
@@ -55,8 +56,8 @@ export async function renderLab() {
   const cloud = ctx.cloud?.();
   if (cloud?.signedIn) {
     try {
-      const me = await cloud.me();
-      if (me?.role === 'coach') { squad = await cloud.athletes(); $('#labSquad').innerHTML = '<option value="">Not in the squad (just this phone)</option>' + squad.map(a => `<option value="${esc(a.id)}">${esc(a.name)}${a.team ? ' · ' + esc(a.team) : ''}</option>`).join(''); $('#labSquadWrap').hidden = false; }
+      const pin = OWN.pin(cloud), me = await pin.cloud.me();
+      if (me?.role === 'coach') { squad = await pin.cloud.athletes(); squadPin = pin; $('#labSquad').innerHTML = '<option value="">Not in the squad (just this phone)</option>' + squad.map(a => `<option value="${esc(a.id)}">${esc(a.name)}${a.team ? ' · ' + esc(a.team) : ''}</option>`).join(''); $('#labSquadWrap').hidden = false; }
     } catch {}
   }
   if (!$('#labName').value) $('#labName').value = p.name || '';
@@ -317,7 +318,7 @@ async function present(rec, rep, meta, syncText, conf = null, inst = null) {
   (S.lab ||= []).push(sum); if (S.lab.length > 60) S.lab.splice(0, S.lab.length - 60); ctx.persist();
   cur.histAt = sum.at;
   let saved = '';
-  if (athleteId) { try { await ctx.cloud().saveLabTest(athleteId, sum); saved = ' Saved to the squad dashboard.'; } catch (e) { saved = ` Not saved to the squad (${e.message}); kept on this phone.`; } }
+  if (athleteId) { try { if (!squadPin) throw new Error('not signed in'); await squadPin.cloud.saveLabTest(athleteId, sum); saved = ' Saved to the squad dashboard.'; } catch (e) { saved = ` Not saved to the squad (${OWN.isStale(e) ? 'the account changed' : e.message}); kept on this phone.`; } } // only with the session the squad list came from
   status(''); $('#labResult').hidden = false; $('#labSync').textContent = `${syncText}${saved}`;
   const f = v => (v == null || !Number.isFinite(v) ? '–' : `${Math.round(v)}°`);
   $('#labTable').dataset.engine = meta.engine;

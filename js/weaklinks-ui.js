@@ -3,6 +3,7 @@
 // coach's removals and edits (Supabase coach_correctives, or this device's demo dashboard) and puts the corrective
 // exercises into today's session (forToday, called from js/app.js dayItems).
 import * as WL from './weaklinks.js';
+import * as OWN from './owner.js';
 
 const DEMO_KEY = 'qk_coach_correctives', LOCAL_ID = 'this-phone';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -31,7 +32,7 @@ function ctx() {
 
 /** Coach edits: from the server when signed in, else the demo dashboard on this device. */
 async function coachRow() {
-  try { const cl = H.cloud?.(); if (cl?.signedIn && cl.coachCorrectives) return await cl.coachCorrectives(); } catch { return null; }
+  try { const cl = H.cloud?.(); if (cl?.signedIn && cl.coachCorrectives) return (await OWN.during(cl, c => c.coachCorrectives())) ?? null; } catch { return null; } // after an account change: nothing (js/owner.js)
   try { return JSON.parse(localStorage.getItem(DEMO_KEY) || 'null')?.[LOCAL_ID] || null; } catch { return null; }
 }
 

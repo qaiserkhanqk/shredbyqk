@@ -79,6 +79,7 @@ export async function pollJob(id, { config = SERVER3D_CONFIG, fetchFn = globalTh
       if (r.status === 404) throw new Error('gone');
       if (r.ok) j = await r.json(); else misses++;
     } catch (e) {
+      if (e?.stale) throw e; // the account changed (js/owner.js pin): stop at once, no clean-up with the new sign-in
       if (e.message === 'gone') throw new Error('The server lost this analysis. Try again.');
       misses++;
     }

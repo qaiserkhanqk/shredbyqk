@@ -73,19 +73,24 @@ export function wireDeep({ ctx, me, send, status }) {
     if (!gate.ok && gate.need !== 'deep') return ctx.toast('Agreement for club tests is needed first.');
     if (box) { ctx.S.deep = D.deepConsentOn(); ctx.persist?.(); }
     const keep = $('#dpKeep').checked, keepDays = +$('#dpKeepDays').value, board = !!$('#dpBoard')?.checked && !!b;
-    send(async (preset, arm) => {
-      const transport = modalTransport({ endpoint: D.DEEP_CONFIG.endpoint, key: D.accessKey() });
+    send(async (preset, arm, pinned) => {
+      // pinned: the session the screen was drawn in (js/owner.js). Every upload chunk, the job start and every poll
+      // re-check it, so after a sign-out, another account or "Delete all my data" nothing more is sent (19 Dec 2026).
+      const fetchFn = pinned?.fetch() || globalThis.fetch, guard = () => pinned?.guard();
+      const transport = modalTransport({ endpoint: D.DEEP_CONFIG.endpoint, key: D.accessKey(), fetchFn });
       const opts = { transport, onStep: status, onBytes: bar };
       const videos = [await prepare(a, 'side', num($('#dpAS')), num($('#dpAE')), opts)];
+      guard();
       if (b) videos.push(await prepare(b, $('#dpBRole').value, num($('#dpBS')), num($('#dpBE')), opts));
       $('#dpA').value = ''; if ($('#dpB')) $('#dpB').value = ''; // the app keeps no copy
       const p = ctx.S.profile || {};
       const req = D.jobRequest({ videos, preset, arm, heightCm: p.heightCm, massKg: p.weightKg, board, consent: D.consentPayload(me, { keepVideo: keep, keepDays }) });
       // Kept videos are remembered on the phone so the athlete can delete them early (ChatGPT review 04E, 2026-12-12).
+      guard(); // before anything is written to the phone or the job is started
       if (keep) { const until = Date.now() + keepDays * 864e5; ctx.S.deep = { ...(ctx.S.deep || {}), kept: [...(ctx.S.deep?.kept || []).filter(k => k.until > Date.now()), ...videos.map(v => ({ id: v.uploadId, until }))] }; ctx.persist?.(); }
-      const id = await D.startJob(req);
+      const id = await D.startJob(req, { fetchFn });
       status(keep ? `Uploaded. The server works it out and keeps the videos for ${keepDays} days.` : 'Uploaded. The server works it out, then deletes the videos. This can take a few minutes.');
-      const result = await D.waitJob(id, { onProgress: (step, f) => { status(`Working it out: ${esc(step)}`); bar(f, 1); } });
+      const result = await D.waitJob(id, { fetchFn, onProgress: (step, f) => { status(`Working it out: ${esc(step)}`); bar(f, 1); } });
       if (prog) prog.hidden = true;
       return result;
     });

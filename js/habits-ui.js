@@ -3,6 +3,7 @@
 // (coach_habits, supabase/schema.sql), or, with no server, from the dashboard demo on this same device
 // (localStorage 'qk_demo_habits'). Ticks go back to QK with the normal sync (profiles.habits, js/sync.js).
 import * as H from './habits.js';
+import * as OWN from './owner.js';
 import { canSyncSteps, storeName } from './activity.js';
 import * as N from './nutrition.js';
 import { habitCoverage } from './weekly-summary.js';
@@ -64,7 +65,7 @@ export async function refresh() {
   let a = null, cloud;
   try { cloud = ctx.cloud?.(); } catch { setTimeout(refresh, 500); return; } // not ready yet
   try {
-    if (cloud) { if (cloud.signedIn && ctx.S.cloud?.coach && cloud.coachHabits) a = await cloud.coachHabits(); else a = undefined; }
+    if (cloud) { if (cloud.signedIn && ctx.S.cloud?.coach && cloud.coachHabits) a = await OWN.during(cloud, c => c.coachHabits()); else a = undefined; } // undefined after an account change: keep what's on the phone (js/owner.js)
     else a = JSON.parse(localStorage.getItem(DEMO_HABITS) || 'null');
   } catch { a = undefined; } // offline or server error: keep what's on the phone
   if (a) {

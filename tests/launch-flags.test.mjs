@@ -70,9 +70,11 @@ setLaunchFlag('usageEvents', true, globalThis.localStorage);
 check('switched back on: counting resumes', U.track(S, 'home_open', { now: at('2026-12-15') }) === 1);
 globalThis.localStorage = prev;
 const eu = readFileSync(new URL('js/entry-ui.js', root), 'utf8');
+// 19 Dec 2026 (follow-up Phase 6): note() now spans several lines (one event per decision); the check still requires
+// the links-off return to come before ACQ.begin, with nothing but the try's own setup between them.
 // 18 Dec 2026: the v300 audit (Phase 3) records the shared quick start (lifecycle) even with links off;
 // acquisition events still stop before ACQ.begin, which is what this checks.
-check('entryLinks off: no preview, no invitation, no acquisition events, address bar still cleaned', /if \(linksOn\(\)\) showPreview/.test(eu) && /if \(!ctx \|\| !linksOn\(\)\) return false/.test(eu) && /function scan\(\) \{\n  if \(!linksOn\(\)\) return;/.test(eu) && /const note = r => \{ started\(r\); if \(!linksOn\(\)\) \{ ctx\.persist\(\); return; \} try \{ ACQ\.begin/.test(eu) && eu.indexOf('history.replaceState') < eu.indexOf('if (linksOn()) showPreview'));
+check('entryLinks off: no preview, no invitation, no acquisition events, address bar still cleaned', /if \(linksOn\(\)\) showPreview/.test(eu) && /if \(!ctx \|\| !linksOn\(\)\) return false/.test(eu) && /function scan\(\) \{\n  if \(!linksOn\(\)\) return;/.test(eu) && /const note = r => \{\s*started\(r\); if \(!linksOn\(\)\) \{ ctx\.persist\(\); return; \}\s*try \{[^}]*?ACQ\.begin/.test(eu) && eu.indexOf('history.replaceState') < eu.indexOf('if (linksOn()) showPreview'));
 // 18 Dec 2026: scoringV2 is now wired into SCORING.ruleFor (integration merge).
 { const { SCORING } = await import('../js/leaderboard.js'); const p2 = globalThis.localStorage; globalThis.localStorage = mem();
   const S2 = { flags: { scoringV2From: '2026-12-14' } }, ws2 = new Date('2026-12-16T12:00:00+04:00').getTime();

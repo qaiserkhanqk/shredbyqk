@@ -48,7 +48,7 @@ ok('only an encrypted Cycle record (menstrual vault): refused', O.check(owned({}
 ok('only records kept outside S (photos, drafts…): refused', typeof O.deviceHeld === 'function' && O.check(owned({}), 'uid-b', { held: ['shred_photos'] }) === 'other');
 
 // ---- 2. A genuinely empty phone stays usable ----
-const fresh = JSON.parse(fs.readFileSync(new URL('./fixtures/owner-fresh-boot.json', import.meta.url)));
+const fresh = JSON.parse(fs.readFileSync(new URL('./fixtures/owner/owner-fresh-boot.json', import.meta.url)));
 ok('a phone after first start only (app defaults, no answers): not personal', !O.hasData(fresh), O.personalKeys?.(fresh));
 ok('…so after an earlier sign-in the next account can connect', O.claim({ ...fresh, ownerUid: 'uid-a' }, 'uid-b') === 'ok');
 ok('blank store: empty', !O.hasData(blank()));

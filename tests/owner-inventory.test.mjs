@@ -12,11 +12,11 @@ const files = []; (function walk(d) { for (const f of fs.readdirSync(d)) { const
 const appFiles = files.filter(f => !/[\\/]coach[^\\/]*\.js$/.test(f)); // coach.html's own state is not the client's S
 
 // 1. Keys of S: anything the app assigns, appends to or deletes (S.x =, S.x ||=, S.x.push(, delete S.x), plus the
-//    blank store (js/store.js) and what a real first start writes (tests/fixtures/owner-fresh-boot.json).
+//    blank store (js/store.js) and what a real first start writes (tests/fixtures/owner/owner-fresh-boot.json).
 const keys = new Map();
 const re = /(?<![\w$])(?:[\w$]+\.)?S(?:\(\))?\??\.([A-Za-z_$][\w$]*)\s*(?:\|\|=|\?\?=|=(?![=>])|\.push\(|\.unshift\(|\.splice\()|\bdelete\s+(?:[\w$]+\.)?S\.([A-Za-z_$][\w$]*)/g;
 for (const f of appFiles) { const s = fs.readFileSync(f, 'utf8'); let m; while ((m = re.exec(s))) { const k = m[1] || m[2]; if (!keys.has(k)) keys.set(k, new Set()); keys.get(k).add(path.relative(ROOT, f)); } }
-const fresh = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/owner-fresh-boot.json'), 'utf8'));
+const fresh = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/owner/owner-fresh-boot.json'), 'utf8'));
 for (const k of [...Object.keys(fresh), 'profile', 'sessions', 'scans', 'checkins', 'coachPhoto', 'plan']) if (!keys.has(k)) keys.set(k, new Set(['store/boot']));
 const personal = new Set(Object.values(O.PERSONAL).flat()), harmless = new Set(Object.keys(O.HARMLESS));
 const unclassified = [...keys.keys()].filter(k => !personal.has(k) && !harmless.has(k));

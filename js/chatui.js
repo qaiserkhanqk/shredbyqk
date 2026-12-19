@@ -224,10 +224,11 @@ async function send() {
     rows.push(mine, {id:'local-help-'+Date.now(),sender:'assistant',body:answer.body,created_at:new Date().toISOString()});
     waitUntil=0;render();
     if (!live()) { store.set(DEMO_CHAT, rows.slice(-100)); return; }
+    const pin = OWN.pin(X.cloud); // sent for the account signed in now, never with the next person's sign-in
     try {
-      X.S.cloud.coachId ||= (await X.cloud.me())?.coach_id || null;
-      await X.cloud.sendChat(mine.body,X.S.cloud.coachId);
-    } catch { X.toast('Message not sent. The help above is available offline.'); }
+      const coachId = X.S.cloud.coachId || (await pin.cloud.me())?.coach_id || null; pin.guard(); X.S.cloud.coachId ||= coachId;
+      await pin.cloud.sendChat(mine.body,coachId);
+    } catch (e) { if (!OWN.isStale(e)) X.toast('Message not sent. The help above is available offline.'); }
     return;
   }
   // Being heard (js/hear.js, master brief section 2): "stop asking about my weight", "I hate running", "just listen"...
@@ -259,7 +260,7 @@ async function send() {
       const flag = needsQK(text); if (flag) mine.flagged = flag;
       rows.push(mine, { id: 'pa' + Date.now(), sender: 'assistant', body: tr0.reply, acts: tr0.acts, created_at: new Date().toISOString() });
       if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
-      if (live() && flag) { try { await X.cloud.sendChat(mine.body, X.S.cloud.coachId); } catch {} }
+      if (live() && flag) { try { await OWN.pin(X.cloud).cloud.sendChat(mine.body, X.S.cloud.coachId); } catch {} }
       return render();
     }
   }
@@ -334,15 +335,19 @@ async function send() {
   }
   rows.push(mine); waitUntil = Date.now() + 45e3; render();
   if (!live()) return demoReply(text);
+  // Tied to the account signed in now (js/owner.js, 19 Dec 2026): if it changes while the coach id is looked up, the
+  // message is not sent with the next person's sign-in, and the old coach id is not kept for them.
+  const pin = OWN.pin(X.cloud);
   try {
-    X.S.cloud.coachId ||= (await X.cloud.me())?.coach_id || null; X.persist();
-    await X.cloud.sendChat(mine.body, X.S.cloud.coachId);
-  } catch (e) { rows = rows.filter(r => r !== mine); waitUntil = 0; render(); $('#chatText').value = text; return X.toast(`Not sent: ${e.message}`); }
+    const coachId = X.S.cloud.coachId || (await pin.cloud.me())?.coach_id || null; pin.guard();
+    if (X.S.cloud.coachId !== coachId) { X.S.cloud.coachId = coachId; X.persist(); }
+    await pin.cloud.sendChat(mine.body, coachId);
+  } catch (e) { rows = rows.filter(r => r !== mine); waitUntil = 0; render(); if (OWN.isStale(e)) return; $('#chatText').value = text; return X.toast(`Not sent: ${e.message}`); }
   // Ask Muhammad to answer now (if the server isn't reachable, the safety-net job answers within a minute).
   // Under 18 or age unknown: the message still goes to QK, but the app never asks the AI (Gemini terms); the server's
   // safety-net job hands it to QK without the AI too (tools/chat-assistant.mjs).
-  const url = base(), token = X.cloud.session?.access_token;
-  if (url && token && aiAllowed() && aiChatOk()) fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' }).then(() => load()).then(render).catch(() => {});
+  const url = base(), token = pin.live() ? X.cloud.session?.access_token : null;
+  if (url && token && aiAllowed() && aiChatOk()) pin.fetch()(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' }).then(() => load()).then(render).catch(() => {});
 }
 
 /* ---------- AI replies: ask once (Apple 5.1.2(i), 14 Dec 2026) ---------- */
