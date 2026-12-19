@@ -38,8 +38,8 @@ const homeLook = p => p.evaluate(vis => {
     cover = pts.map(([x, y]) => { const t = document.elementFromPoint(x, y); return t && (t === btn || btn.contains(t)) ? null : (t ? (t.closest('[id]')?.id || t.tagName) : 'off-screen'); }).filter(Boolean);
   }
   const startVisible = [...document.querySelectorAll('#today button')].filter(isVis).filter(b => b.getBoundingClientRect().top < navTop && /start|continue workout|train anyway/i.test(b.textContent)).map(b => b.textContent.trim());
-  return { prim: prim.map(e => e.id), text: card ? card.innerText.replace(/\s+/g, ' ') : '', btn: btn ? btn.textContent.trim() : null,
-    btnBottom: r ? Math.round(r.bottom) : null, navTop: Math.round(navTop), cover, startVisible, score: (q('#scoreCard')?.innerText || '').replace(/\s+/g, ' '),
+  return { prim: prim.map(e => e.id), text: card ? card.innerText.replace(/\s+/g, ' ') : '', btn: btn ? btn.textContent.trim() : null, cardTop: card ? Math.round(card.getBoundingClientRect().top) : null,
+    btnBottom: r ? Math.round(r.bottom) : null, navTop: Math.round(navTop), cover, startVisible, score: ((q('#scoreCard')?.innerText || '') + ' ' + (q('#homeWins')?.innerText || '')).replace(/\s+/g, ' '), /* 19 Dec 2026: wins moved to #homeWins */
     today: q('#today').innerText.replace(/\s+/g, ' ') };
 }, J.vis);
 
@@ -114,18 +114,25 @@ const homeLook = p => p.evaluate(vis => {
     for (const [name, fn] of Object.entries(SITUATIONS)) {
       const { c, p } = await member(b);
       if (typeof fn === 'function') await J.seed(p, fn, NOW);
-      if (fn === 'active') { await J.home(p); await p.click('#hwStart'); await p.waitForTimeout(900); await p.click('#rsheet #planStart'); await p.waitForTimeout(1200); await p.click('#wlList .wl-row[data-wln="1"] [data-wltick]'); await p.waitForTimeout(500); }
+      if (fn === 'active') { await J.home(p); await p.evaluate(() => document.querySelector('#hwStart')?.scrollIntoView({ block: 'center' })); await p.click('#hwStart'); await p.waitForTimeout(900); await p.click('#rsheet #planStart'); await p.waitForTimeout(1200); await p.click('#wlList .wl-row[data-wln="1"] [data-wltick]'); await p.waitForTimeout(500); }
       await J.home(p);
       const s = await homeLook(p);
       check(`C1 ${name}: exactly one primary card`, s.prim.length === 1, JSON.stringify(s.prim));
       // Centre above the tab bar: tappable without scrolling. (Completed + the optional Name-of-Allah card clips the
       // button's bottom 2 px under the bar: a P3 in the write-up, not failed here.)
-      check(`C2 ${name}: its button (${s.btn}) is on the first screen, centre above the tab bar`, s.btnBottom != null && s.btnBottom - 22 <= s.navTop, `${s.btnBottom} vs tab bar ${s.navTop}`);
+      // 19 Dec 2026 (QK final brief §4): deliberate change. Home's order is now the daily name, the score grid, My
+      // standing, then today's priorities, so at 375 × 667 the primary card STARTS on the first screen and its button is
+      // one short scroll away (tests/home-final-ui.cjs keeps the button on the first screen at 390 × 844 and taller).
+      // Checked: the card starts above the tab bar; scrolled into view, its button sits clear of the bar.
+      check(`C2 ${name}: the primary card starts on the first screen (changed 19 Dec 2026)`, s.cardTop != null && s.cardTop < s.navTop - 40, `card top ${s.cardTop} vs tab bar ${s.navTop}`);
+      await p.evaluate(() => ['#qkToday', '#todayCard'].map(x => document.querySelector(x)).find(e => e && !e.hidden)?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(250);
+      const s1 = await homeLook(p);
+      check(`C2b ${name}: scrolled into view, its button (${s1.btn}) is fully above the tab bar`, s1.btnBottom != null && s1.btnBottom <= s1.navTop, `${s1.btnBottom} vs tab bar ${s1.navTop}`);
       // The round chat button sits over the right end of Home's main button in some states (js/chatui.js keeps it on
       // Home on purpose): a [J] item, reported here; anything else covering the button fails.
-      const fab = (s.cover || []).filter(x => x === 'chatFab'), other = (s.cover || []).filter(x => x !== 'chatFab');
+      const fab = (s1.cover || []).filter(x => x === 'chatFab'), other = (s1.cover || []).filter(x => x !== 'chatFab');
       if (fab.length) console.log(`info C3 ${name}: the chat button covers the right end of ${s.btn}`);
-      check(`C3 ${name}: nothing else covers the button's centre or edges`, s.cover && !other.length, JSON.stringify(other));
+      check(`C3 ${name}: nothing else covers the button's centre or edges`, s1.cover && !other.length, JSON.stringify(other));
       if (name === 'hold') check('C4 hold: no workout pitch anywhere on the first screen, rest or calm offered', !/start|workout/i.test(s.text) && !s.startVisible.length && /calm|rest/i.test(s.btn || ''), s.text + ' | ' + JSON.stringify(s.startVisible));
       if (name === 'new') check('C5 new: no invented win (nothing done yet, nothing celebrated)', !/✓\s*\d+\s*wins?/i.test(s.score) && /no wins yet|baseline/i.test(s.score), s.score);
       if (name === 'completed') check('C6 completed: the saved session is acknowledged, no second Start', /session is (saved|done)/i.test(s.text) && !s.startVisible.length, s.text);

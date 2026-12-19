@@ -202,7 +202,7 @@ export function initTalk(x) {
     if (t.dataset.checkin) { M.setCheckIn(S, t.dataset.checkin, now); X.persist(); X.toast?.(`Check-ins: ${M.CHECKIN.find(c => c.id === t.dataset.checkin).label.toLowerCase()}. Your membership is unchanged.`); return renderMembership(); }
     if (t.dataset.memroute) {
       const r = t.dataset.memroute;
-      if (r === 'help') { X.go?.('today'); const h = $('#qkHelp'); if (h) { h.open = true; setTimeout(() => h.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); } return; }
+      if (r === 'help') { X.go?.('help'); return; } // 19 Dec 2026: the Help now screen, not Home's old help card (gone)
       if (r === 'export') { const b = $('#backupBtn'); if (b) { b.scrollIntoView({ behavior: 'smooth', block: 'center' }); b.focus(); } return; }
       $('#chatFab')?.click(); setTimeout(() => { const a = $('#chatText'); if (a && !a.value) { a.value = 'I would like to pause or cancel my membership. What is the status?'; a.focus(); } }, 400); return; // the client sends it, not the app
     }

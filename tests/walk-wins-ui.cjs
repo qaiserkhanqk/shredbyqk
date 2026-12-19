@@ -1,4 +1,6 @@
 // The after-dinner walk slice in the real app (Connected coaching brief §1, 17 Dec 2026). Fictional data, frozen clock
+// 19 Dec 2026 (QK final brief §4): today's wins and their history moved from the score card into #homeWins under the
+// priorities; selectors read #homeWins (the score rings stay in #scoreCard). Behaviour checked is unchanged.
 // (Thursday 17 Dec 2026, 21:00 Dubai). Checks: Home keeps its ring and shows the computed sentence; a late watch copy
 // changes nothing and does not replay praise; a corrected date moves the walk to the right week; the monthly report
 // opens on the story from the same records. Screens: docs/coach-wins/.
@@ -28,8 +30,8 @@ const T0 = Date.parse('2026-12-17T21:00:00+04:00'), at = iso => Date.parse(iso);
   const store = () => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'));
   const seed = f => p.evaluate(f).then(() => p.reload()).then(() => p.waitForTimeout(900)).then(() => finishSignUp(p)).then(() => p.waitForTimeout(500));
   const home = async () => { await p.evaluate(() => scrollTo(0, 0)); await p.click('.tabs [data-tab=today]').catch(() => {}); await p.waitForTimeout(500); };
-  const card = () => p.evaluate(() => (document.querySelector('#scoreCard')?.textContent || '').replace(/\s+/g, ' ').trim());
-  const openWins = async () => { if ((await p.getAttribute('#scoreCard [data-hs=wins]', 'aria-expanded')) !== 'true') await p.click('#scoreCard [data-hs=wins]'); await p.waitForTimeout(200); };
+  const card = () => p.evaluate(() => (document.querySelector('#homeWins')?.textContent || '').replace(/\s+/g, ' ').trim());
+  const openWins = async () => { if ((await p.getAttribute('#homeWins [data-hs=wins]', 'aria-expanded')) !== 'true') await p.click('#homeWins [data-hs=wins]'); await p.waitForTimeout(200); };
 
   try {
     await p.goto('https://shred.local/'); await p.waitForTimeout(600); await finishSignUp(p); await p.waitForTimeout(600);
@@ -46,16 +48,16 @@ const T0 = Date.parse('2026-12-17T21:00:00+04:00'), at = iso => Date.parse(iso);
 
     // 1. Log the second walk (8 minutes at 20:40) from "See my wins".
     await openWins();
-    await p.fill('#scoreCard [data-ws-form] input[name=time]', '20:40'); await p.fill('#scoreCard [data-ws-form] input[name=mins]', '8');
-    await p.click('#scoreCard [data-ws-form] button[type=submit]'); await p.waitForTimeout(500);
+    await p.fill('#homeWins [data-ws-form] input[name=time]', '20:40'); await p.fill('#homeWins [data-ws-form] input[name=mins]', '8');
+    await p.click('#homeWins [data-ws-form] button[type=submit]'); await p.waitForTimeout(500);
     await home();
     let txt = await card();
     check('Home: "twice this week. One more and you\'ll reach your goal."', txt.includes('You walked after dinner twice this week. One more and you\'ll reach your goal.'), txt);
-    check('no "Plan my next walk" on the web (no reminders there)', !(await p.isVisible('#scoreCard [data-hs="act:plan-walk"]')));
+    check('no "Plan my next walk" on the web (no reminders there)', !(await p.isVisible('#homeWins [data-hs="act:plan-walk"]')));
     let S = await store();
     const praised = (S.winsSeen || []).filter(x => /:habit:walk-after-dinner:/.test(x));
     check('the walk was celebrated once', praised.length === 1, JSON.stringify(S.winsSeen));
-    await p.locator('#scoreCard').screenshot({ path: path.join(OUT, 'home-walk-twice.png') });
+    await p.locator('#homeWins').screenshot({ path: path.join(OUT, 'home-walk-twice.png') });
 
     // 2. The watch syncs the same walk later. Count stays two; no new praise.
     await seed(`(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1'));
@@ -64,14 +66,14 @@ const T0 = Date.parse('2026-12-17T21:00:00+04:00'), at = iso => Date.parse(iso);
     await home(); txt = await card();
     check('after the watch sync: still twice', txt.includes('You walked after dinner twice this week.'), txt);
     S = await store();
-    check('no second celebration', (S.winsSeen || []).filter(x => /:habit:walk-after-dinner:/.test(x)).length === 1 && !(await p.isVisible('#scoreCard .hs-cheer')));
+    check('no second celebration', (S.winsSeen || []).filter(x => /:habit:walk-after-dinner:/.test(x)).length === 1 && !(await p.isVisible('#homeWins .hs-cheer')));
     await openWins();
-    const rows = await p.$$eval('#scoreCard .ws-walk', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+    const rows = await p.$$eval('#homeWins .ws-walk', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
     check('history shows one Thursday walk (phone and watch)', rows.filter(r => /Today/.test(r)).length === 1 && rows.some(r => /phone and watch/.test(r)), JSON.stringify(rows));
-    await p.locator('#scoreCard').screenshot({ path: path.join(OUT, 'home-wins-history.png') });
+    await p.locator('#homeWins').screenshot({ path: path.join(OUT, 'home-wins-history.png') });
 
     // 3. The client corrects the date to last Tuesday (8 Dec): this week drops to once; praise doesn't replay.
-    const todayInput = await p.$('#scoreCard .ws-walk:has-text("Today") input[type=date]');
+    const todayInput = await p.$('#homeWins .ws-walk:has-text("Today") input[type=date]');
     await todayInput.evaluate(el => { el.value = '2026-12-08'; el.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(400);
     await home(); txt = await card();
     check('corrected date: this week is once again', txt.includes('You walked after dinner once this week.'), txt);

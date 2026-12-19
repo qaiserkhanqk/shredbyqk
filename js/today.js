@@ -26,7 +26,7 @@ export function nextStep(s) {
   // reason (a rehab programme paused after a stopped session or a warning sign, an ill day, a plan pause). Then the app
   // suggests no alternative activity at all: no walk, no mobility. Only the person's physio or doctor decides that.
   if (s.hold) return {
-    kind: 'hold', eyebrow: 'Recovery day', title: 'Rest today',
+    kind: 'hold', eyebrow: 'Recovery day', title: 'Rest today', strict: !!s.holdStrict, // 19 Dec 2026: js/todaycard.js reads it
     sub: `${s.hold} ${s.inProgress ? 'Today\'s workout is paused. ' : ''}${s.holdStrict ? '' : 'A walk or gentle mobility is plenty.'}${s.rehab?.morningDue ? ' Your rehab check is still in Rehab.' : ''}`,
     cta: 'Calm now', secondary: s.inProgress ? 'End workout' : null,
   };
