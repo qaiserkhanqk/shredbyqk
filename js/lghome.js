@@ -25,8 +25,15 @@ const WHY = {
  * A new account (no check done) gets one start that needs only the phone: no watch, no blood test.
  * Nothing due: "You're up to date", with the date the next check falls due when one is known.
  * deferred: { [id]: until } from S.longevity.deferred.
+ * S (19 Dec 2026, journey brief checks 16-17): with the app state, a saved urgent eye or ear answer (js/senses.js
+ * urgency, the reviewed rule and wording) is the next step before anything else, and it has no "Not now". It is read
+ * from the saved answers every time, so it survives a reload and goes away only when that answer is changed.
  */
-export function startHere(tiles = [], { now = Date.now(), deferred = {}, recheck = RECHECK } = {}) {
+export function startHere(tiles = [], { now = Date.now(), deferred = {}, recheck = RECHECK, S = null } = {}) {
+  const u = S ? sensesUrgency(S.senses?.answers || {}) : { items: [] };
+  // The existing urgent route, first and without deferral. The reviewed heading only: no symptom detail on this card.
+  if (u.items.length) return { kind: 'look', id: 'senses', go: 'senses', line: u.items[0].head,
+    why: 'From your saved answer in Mouth, eyes and ears. It stays first until you change that answer.', cta: 'Open', defer: false, urgent: u.level };
   const live = tiles.filter(t => t && !t.soon && t.go);
   if (!live.length) return null;
   const put = id => (+deferred[id] || 0) > now;
@@ -44,6 +51,15 @@ export function startHere(tiles = [], { now = Date.now(), deferred = {}, recheck
   // Up to date: when the next check falls due (the soonest re-check among checks already done).
   const due = live.filter(t => t.at).map(t => t.at + (recheck[t.id] ?? 30) * DAY).filter(x => x > now).sort((a, b) => a - b)[0];
   return { kind: 'none', id: null, go: null, line: "You're up to date.", why: due ? `Next check due ${date(due)}.` : '', cta: null, defer: false, nextAt: due || null };
+}
+
+/** When the eye and ear answers were last given: the last answer tap (answeredAt), else the last Save (at). Any saved
+ * answer with neither date (very old data) reads "Answered", never "Not checked yet". {} when nothing is answered. */
+export function sensesWhen(se) {
+  const answered = Object.values(se?.answers || {}).some(v => typeof v === 'boolean');
+  if (!answered) return {};
+  const at = Math.max(+se.answeredAt || 0, +se.at || 0);
+  return { when: at ? ago(at) : 'Answered', at: at || null };
 }
 
 /**
@@ -80,7 +96,9 @@ export function records(tiles = [], S = {}) {
     ...(GUT_FLAGS.digestionView ? [row('gut', 'Gut and digestion', 'gut', by('gut'))] : []),
     row('braincheck', 'Brain and mood', 'braincheck', by('braincheck')),
     // A saved urgent eye or ear answer stays visible on the way in (QK final brief §3, 19 Dec 2026); never an all-clear.
-    ((r, u) => (u.items.length ? { ...r, sub: u.items[0].head, look: true } : r))(row('senses', 'Mouth, eyes and ears', 'senses', by('senses')), sensesUrgency(S.senses?.answers || {})),
+    // 19 Dec 2026 (journey brief check 17): the row's date is when the answers were last given (sensesAnswered), not a
+    // tile it never had, so a saved and flagged record is never also "Not checked yet".
+    ((r, u) => (u.items.length ? { ...r, sub: u.items[0].head, look: true } : r))({ ...row('senses', 'Mouth, eyes and ears', 'senses', by('senses')), ...sensesWhen(S.senses) }, sensesUrgency(S.senses?.answers || {})),
     ...(by('fitage') ? [row('fitage', 'Fitness age', 'fitage', by('fitage'))] : []),
     ...(by('body') ? [row('body', 'Body composition', 'bodycomp', by('body'))] : []),
   ];

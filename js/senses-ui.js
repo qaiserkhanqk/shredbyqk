@@ -64,6 +64,7 @@ function onClick(e) {
   if (q) {
     const s = st(), id = q.dataset.seq, v = q.dataset.v === '1';
     if (s.answers[id] === v) delete s.answers[id]; else s.answers[id] = v;
+    s.answeredAt = Date.now(); // 19 Dec 2026 (journey brief check 17): the record's date is the last answer given
     X.persist(); // saved as tapped: an urgent answer survives a restart without pressing Save
     const urg = renderSenses({ fromTap: true });
     if (!(urg.items.length && s.answers[id] === true && SE.URGENT[id])) document.querySelector(`[data-seq="${id}"][data-v="${+v}"]`)?.focus?.({ preventScroll: true });

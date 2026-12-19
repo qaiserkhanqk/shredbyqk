@@ -84,7 +84,7 @@ export function renderLongevity() {
   // Launch brief §06 (15 Dec 2026): one next step, at most two changes, then the records as labelled rows (js/lghome.js),
   // replacing the grid of equal tiles. The Genes item stays after Family history (QK, 13 Dec 2026: "bring it back"):
   // greyed out, information only, never a button, never a value, never the next step.
-  const tiles = BIO.tiles(S), ns = LH.startHere(tiles, { deferred: S.longevity?.deferred || {} }), ch = LH.whatChanged(tiles), rows = LH.records(tiles, S);
+  const tiles = BIO.tiles(S), ns = LH.startHere(tiles, { deferred: S.longevity?.deferred || {}, S }), ch = LH.whatChanged(tiles), rows = LH.records(tiles, S);
   const genes = tiles.find(t => t.id === 'genes'), fam = rows.findIndex(r => r.id === 'family');
   const list = rows.map(recordHTML);
   if (genes) list.splice(fam >= 0 ? fam + 1 : list.length, 0, tileHTML(genes));
