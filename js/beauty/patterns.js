@@ -7,7 +7,7 @@
 // API
 //   FACTORS                         per factor: label, evidence level, plain evidence note, source, and "advice"
 //   dayKey(t)                       'YYYY-MM-DD' (local time)
-//   lifestyleDays(S, N, keys)       { [dayKey]: { water, glycaemic, dairy, training, sleep } } from the app's own logs.
+//   lifestyleDays(S, N, keys, {now}) { [dayKey]: { water, glycaemic, dairy, training, sleep } } from the app's own logs.
 //                                   N is js/nutrition.js (passed in so this module stays small and testable).
 //   readingRows(checks, days)       one row per check: { at, key, values, factors } (factor = mean of the check day and
 //                                   the 2 days before; sleep = the check day's own sleep entry)
@@ -15,6 +15,7 @@
 //   cyclePattern(rows, tags, signs) premenstrual-week checks vs other checks; tags: { [dayKey]: 'premenstrual'|'period'|'other' }
 //   MIN                             the minimum data before anything is shown
 import { LEVELS } from './evidence.js';
+import { eatenFood } from '../evidence.js';
 
 export const MIN = Object.freeze({ checks: 6, each: 3, days: 14, cycleEach: 2, change: 0.15 });
 const DAY = 864e5;
@@ -44,12 +45,14 @@ export const FACTORS = Object.freeze({
 });
 
 /** Each day's lifestyle values from the app's own logs. */
-export function lifestyleDays(S, N, keys) {
+// 19 Dec 2026 (journey brief checks 24, 25): food comes from js/evidence.js eatenFood, the same list Gut reads, so a
+// pending, deleted, demo, draft, future or zero-portion entry never feeds a pattern and one meal id counts once.
+export function lifestyleDays(S, N, keys, { now = Date.now() } = {}) {
   const want = new Set(keys), out = Object.fromEntries(keys.map(k => [k, { water: null, glycaemic: null, dairy: null, training: 0, sleep: null }]));
   const water = S.food?.water || {};
   for (const k of keys) if (water[k] != null) out[k].water = +water[k];
   const foodDays = new Set();
-  for (const e of S.food?.log || []) {
+  for (const e of eatenFood(S.food?.log, now)) {
     const k = dayKey(e.at); if (!want.has(k)) continue; foodDays.add(k);
     let parts = null; try { parts = N?.ingredientsOf?.(e.ref, e.opts || {}); } catch { parts = null; }
     for (const [ing, g] of parts || []) {
