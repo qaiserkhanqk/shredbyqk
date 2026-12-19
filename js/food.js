@@ -1971,7 +1971,7 @@ function onSnapClick(e) {
       return;
     }
     snap = null; $('#foodPhotoBox').hidden = true; $('#foodPhotoBox').innerHTML = '';
-    ghostTapGuard(); // the card just vanished: a second tap of a double tap must not land on what slid under the finger
+    ghostTapGuard(e); // the card just vanished: a second tap of a double tap must not land on what slid under the finger
     renderFood();
     const n = go.length, logged = go.map(x => x.id);
     if (ctx.toastAct) ctx.toastAct(n > 1 ? `${n} dishes logged` : 'Logged', 'Undo', () => { const L = F().log; for (let i = L.length - 1; i >= 0; i--) if (logged.includes(L[i].id)) L.splice(i, 1); ctx.persist(); renderFood(); ctx.toast('Removed'); });
@@ -1980,13 +1980,22 @@ function onSnapClick(e) {
 }
 // Ghost-tap guard (19 Dec 2026, final brief §6): a double tap on Log meal logged once, but the second tap then landed on
 // "Add by hand", which slides into the place of the closed review card, and opened Quick add (found by
-// tests/snap-review-1219.cjs after the final-brief merge). For 600 ms after the card closes, taps on Nutrition are
-// swallowed (one tap at most); the Undo toast sits outside #food and still works. 500 ms [J]: the usual double-tap window.
-let tapGuardUntil = 0, tapGuardOn = false;
-function ghostTapGuard() {
-  tapGuardUntil = performance.now() + 500;
+// tests/snap-review-1219.cjs after the final-brief merge). For 500 ms after the card closes, ONE pointer tap on
+// Nutrition that lands within 40 px of the Log meal tap is swallowed: that is the second half of a double tap.
+// A deliberate tap elsewhere (Snap again, a tab) and keyboard or scripted clicks (detail 0) are never swallowed,
+// and a keyboard press of Log meal arms nothing (tests/foodcam-ui.cjs opens the camera 200 ms after logging).
+// 500 ms and 40 px [J]: the usual double-tap window and a fingertip's width.
+let tapGuard = null, tapGuardOn = false;
+function ghostTapGuard(first) {
+  if (!first || !first.detail) return; // keyboard or scripted: no second finger tap is coming
+  tapGuard = { until: performance.now() + 500, x: first.clientX, y: first.clientY };
   if (tapGuardOn) return; tapGuardOn = true;
-  $('#food')?.addEventListener('click', e => { if (performance.now() < tapGuardUntil) { tapGuardUntil = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  $('#food')?.addEventListener('click', e => {
+    const g = tapGuard; if (!g || !e.detail) return;
+    if (performance.now() >= g.until) { tapGuard = null; return; }
+    if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 40) return;
+    tapGuard = null; e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
 }
 /**
  * The Snap button (Nutrition): shown only with the photo server AND an adult. Under 18 or age unknown, one plain
