@@ -57,6 +57,7 @@ export const COUNTS = Object.freeze({
   wrongLifecycle: 'any disagreement between the app\'s member state and the scenario truth (includes wrongInactivity)',
   undeliveredRevisions: 'a revised physio request whose latest text never reached the server',
   falseReadAcks: 'coach messages marked read on the server before (or without) being presented on the phone',
+  lostReadReceipts: 'messages the person read (online) whose read receipt never reached the server',
   wrongAcquisition: 'funnel events beyond one per genuine route decision (or a genuine decision not counted)',
   privacyConsent: 'data uploaded, kept or inherited against the latest consent or by another account',
   falseRefusal: 'the owner, an empty phone or a phone after deletion wrongly refused (control for over-blocking)',
@@ -90,18 +91,29 @@ export function fakeServer(uid) {
   const hooks = { fail: null, gate: null };
   const tab = t => (db[t] ||= []);
   const parseQ = url => { const u = new URL(url); return { path: u.pathname.replace(/^\/rest\/v1\//, '').replace(/^\//, ''), q: [...u.searchParams] }; };
+  // PostgREST filters: col=op.val (eq, is, in, gt, gte, lt, neq) and or=(cond,and(cond,cond),...) with "quoted" values.
+  // An operator this stand-in does not know matches nothing and is listed (never a silent match-all).
+  const split = t => { const out = []; let d = 0, q = false, cur = ''; for (const ch of t) { if (ch === '"') q = !q; if (!q && ch === '(') d++; if (!q && ch === ')') d--; if (!q && d === 0 && ch === ',') { out.push(cur); cur = ''; } else cur += ch; } if (cur) out.push(cur); return out; };
+  const unq = v => (v.startsWith('"') && v.endsWith('"') ? v.slice(1, -1) : v);
+  const test = (x, op, val) => {
+    if (op === 'eq') return String(x) === unq(val);
+    if (op === 'is') return val === 'null' ? x == null : String(x) === val;
+    if (op === 'in') return val.replace(/^\(|\)$/g, '').split(',').map(unq).includes(String(x));
+    if (op === 'gt') return String(x) > unq(val);
+    if (op === 'gte') return String(x) >= unq(val);
+    if (op === 'lt') return String(x) < unq(val);
+    if (op === 'neq') return String(x) !== unq(val);
+    RPC_SEEN?.add('filter:' + op); return false;
+  };
+  const cond = (row, c) => {
+    const m = /^(and|or)\((.*)\)$/.exec(c); if (m) { const parts = split(m[2]); return m[1] === 'and' ? parts.every(x => cond(row, x)) : parts.some(x => cond(row, x)); }
+    const [col, op, ...rest] = c.split('.'); return test(row[col], op, rest.join('.'));
+  };
   const match = (row, q) => q.every(([k, v]) => {
     if (['select', 'order', 'limit', 'on_conflict', 'offset'].includes(k)) return true;
-    const [op, ...rest] = v.split('.'), val = rest.join('.');
-    const x = row[k];
-    if (op === 'eq') return String(x) === val;
-    if (op === 'is') return val === 'null' ? x == null : String(x) === val;
-    if (op === 'in') return val.replace(/^\(|\)$/g, '').split(',').includes(String(x));
-    if (op === 'gt') return String(x) > val;
-    if (op === 'gte') return String(x) >= val;
-    if (op === 'lt') return String(x) < val;
-    if (op === 'neq') return String(x) !== val;
-    return true;
+    if (k === 'or' || k === 'and') return cond(row, k + v);
+    const [op, ...rest] = v.split('.');
+    return test(row[k], op, rest.join('.'));
   });
   const live = r => !(r.deleted === true || r.deleted_at != null || r.status === 'deleted' || r.tombstone === true || r.removed === true);
   async function fetch(url, o = {}) {
@@ -126,7 +138,7 @@ export function fakeServer(uid) {
     if (method === 'PATCH') {
       let hit = rows.filter(r => match(r, q));
       if (!hit.length && path === 'profiles') { const r = { id: uid }; rows.push(r); hit = rows.filter(x => match(x, q)); }
-      for (const r of hit) Object.assign(r, body);
+      for (const r of hit) { Object.assign(r, body); if (body && 'read_at' in body) r._readRecv = Date.now(); } // the probe clock (new Date() in the app reads the real clock)
       return res(204, null);
     }
     if (method === 'DELETE') { for (let i = rows.length - 1; i >= 0; i--) if (match(rows[i], q)) deleted.push({ table: path, row: rows.splice(i, 1)[0] }); return res(204, null); }
@@ -152,7 +164,7 @@ export const GLUE = {
     also: [{ file: 'js/entry-ui.js', re: /if \(dest === 'plan'\) \{ if \(joined\) return ctx\.openSetup\(\); \$\('#welcome'\)\.hidden = false; return \$\('#obMake'\)\?\.click\(\); \}/ },
       { file: 'js/entry-ui.js', re: /const note = r => \{ started\(r\);[^\n]*ACQ\.record\(S\(\), 'route', \{ value: r, role: role\(\) \}\)/ }],
     // Continue on a link preview: landing + route; for "plan" (not signed up) route() clicks #obMake, whose handler note('plan') records the route again.
-    run: (A, S, { dest, channel, joined, now }) => {
+    run: (A, S, { dest, channel, joined, now }) => { // 74e95c67: no decision ids, so a reopened link records again
       A.ACQ.record(S, 'landing', { channel, role: 'guest', now }); A.ACQ.record(S, 'route', { value: dest, channel, role: 'guest', now });
       if (dest === 'plan' && !joined) { A.ACQ.begin(S, now, { owner: null }); A.ACQ.record(S, 'route', { value: 'plan', role: 'guest', now }); }
     } },
@@ -161,13 +173,41 @@ export const GLUE = {
   leaveService: { file: 'js/app.js', re: /S\.serviceExit = \{ at: Date\.now\(\) \}/, where: 'js/app.js delete coach account (74e95c67 line ~3723)',
     run: (S, now) => { S.cloud = {}; S.serviceExit = { at: now }; } },
 };
-/** Which glue mirrors still match this build (read once per build root). */
+// Mirrors of the follow-up helpers' new handlers (branches of 19 Dec 2026), so the merged candidate is measured without
+// an edit. Each is tried after the 74e95c67 mirror; the first whose fingerprints all match is used.
+GLUE.messages.alt = [{ name: 'fu-msgs', file: 'js/app.js', re: /const rows = await cloud\.unread\(\);[\s\S]{0,400}?INBOX\.receive\(S, uid, rows\)/,
+  also: [{ file: 'js/app.js', re: /const ids = INBOX\.pendingAcks\(S, uid\);[^\n]*\n\s*try \{ await cloud\.markRead\(ids\); if \(msgLive\(uid, g\)\) \{ INBOX\.acked\(S, uid, ids\)/ },
+    { file: 'js/app.js', re: /if \(!INBOX\.markRead\(S, uid, ids\)\.length\) return;/ }],
+  // coachMsgsNow (receive, delivered receipts, pending read receipts, then present the due ones 1.5 s and 7.5 s apart);
+  // reading = "Mark as read" (readCoachMsgs: INBOX.markRead, then sendReadReceipts).
+  run: async (cloud, sched, { A, S, uid }) => {
+    const rows = await cloud.unread(); A.IN.receive(S, uid, rows);
+    const tell = A.IN.pendingDelivered(S, uid); if (tell.length) { const ok = await cloud.delivered(tell).catch(() => null); if (ok !== null) A.IN.deliveredSent(S, uid, tell); }
+    const acks = async () => { const ids = A.IN.pendingAcks(S, uid); if (ids.length) { try { await cloud.markRead(ids); A.IN.acked(S, uid, ids); } catch {} } };
+    await acks();
+    A.IN.due(S, uid).forEach((m, i) => sched(m, 1500 + i * 7500, () => A.IN.shown(S, uid, m.id)));
+    return { read: async ids => { if (A.IN.markRead(S, uid, ids).length) await acks(); } };
+  } }];
+GLUE.shareToggle.alt = [{ name: 'fu-rehab', file: 'js/app.js', re: /decideShare\(S\.rehab, p, !on, \{ owner: S\.ownerUid \|\| cloud\?\.uid \|\| null \}\)/,
+  run: (A, S, p) => { const on = !!p.share?.on; A.RS.decideShare(S.rehab, p, !on, { owner: S.ownerUid || null }); } }];
+GLUE.entryContinue.alt = [{ name: 'fu-acq', file: 'js/entry-ui.js', re: /const fresh = ACQ\.decide\(S, ACQ\.linkDecision\(S, entry, v\.dest, \{ now \}\), \{ now \}\);/,
+  also: [{ file: 'js/entry-ui.js', re: /if \(fresh\) \{\s*if \(creditable\)[^\n]*\n\s*ACQ\.record\(S, 'landing'[^\n]*\n\s*if \(newRoute\) ACQ\.record\(S, 'route'/ },
+    { file: 'js/entry-ui.js', re: /if \(dest === 'plan'\) \{ if \(joined\) return ctx\.openSetup\(\); \$\('#welcome'\)\.hidden = false; return ctx\.beginSignUp \? ctx\.beginSignUp\(\) : \$\('#obMake'\)\?\.click\(\); \}/ }],
+  run: (A, S, { dest, channel, entry, now }) => {
+    const fresh = A.ACQ.decide(S, A.ACQ.linkDecision(S, entry, dest, { now }), { now });
+    const newRoute = A.ACQ.ROUTES.includes(dest) && A.ACQ.decide(S, A.ACQ.startDecision(S, dest, { owner: null, now }), { now });
+    if (fresh) { A.ACQ.record(S, 'landing', { channel, role: 'guest', now }); if (newRoute) A.ACQ.record(S, 'route', { value: dest, channel, role: 'guest', now }); }
+  } }];
+const matches = (g, read) => [g, ...(g.also || [])].every(x => { const t = read(x.file); return t != null && x.re.test(t); });
+/** Which glue mirror matches this build (read once per build root): 'base' (74e95c67), a helper branch name, or false. */
 export function glueStatus(root, fs, path) {
   const cache = {}, read = f => (cache[f] ??= (() => { try { return fs.readFileSync(path.join(root, f), 'utf8'); } catch { return null; } })());
   const out = {};
-  for (const [k, g] of Object.entries(GLUE)) out[k] = [g, ...(g.also || [])].every(x => { const t = read(x.file); return t != null && x.re.test(t); });
+  for (const [k, g] of Object.entries(GLUE)) out[k] = matches(g, read) ? 'base' : (g.alt || []).find(a => matches(a, read))?.name || false;
   return out;
 }
+/** The mirror to run for this build. */
+const glueRun = (ctx, k) => (ctx.glue[k] === 'base' || ctx.glue[k] === true ? GLUE[k].run : (GLUE[k].alt || []).find(a => a.name === ctx.glue[k])?.run);
 
 /* ---------- Probe helpers ---------- */
 const iso = t => new Date(t).toISOString();
@@ -214,8 +254,8 @@ export const PROBES = {
     let mark = await push(A, cloud, S, {});
     const offlineFirst = R(sc.seed, 2) < 0.3; // variant: the set is deleted before its first upload
     const victim = S.sessions[S.sessions.length - 1 - Math.floor(R(sc.seed, 1) * 2)];
-    if (offlineFirst) { const extra = setOf(now + 30e3, 'squat', 80); S.sessions.push(extra); ctx.clock(now + 40e3); GLUE.deleteSet.run(S, extra); ctx.clock(now + 50e3); mark = await push(A, cloud, S, mark); return { m: 'yes', v: 'before-upload', c: { resurrected: onServer(srv, extra) ? 1 : 0, ...lostCount(srv, S.sessions) } }; }
-    ctx.clock(now + 60e3); GLUE.deleteSet.run(S, victim);
+    if (offlineFirst) { const extra = setOf(now + 30e3, 'squat', 80); S.sessions.push(extra); ctx.clock(now + 40e3); glueRun(ctx, 'deleteSet')(S, extra); ctx.clock(now + 50e3); mark = await push(A, cloud, S, mark); return { m: 'yes', v: 'before-upload', c: { resurrected: onServer(srv, extra) ? 1 : 0, ...lostCount(srv, S.sessions) } }; }
+    ctx.clock(now + 60e3); glueRun(ctx, 'deleteSet')(S, victim);
     mark = await push(A, cloud, S, mark); ctx.clock(now + DAY); mark = await push(A, cloud, S, mark);
     return { m: 'yes', v: 'after-upload', c: { resurrected: onServer(srv, victim) ? 1 : 0, ...lostCount(srv, S.sessions) } };
   },
@@ -285,7 +325,7 @@ export const PROBES = {
     for (const step of v.split('-')) {
       t += 60e3; ctx.clock(t);
       if (step === 'sync') { try { mark = await push(A, cloud, S, mark); } catch { /* a failed sync keeps the old mark */ } check(); }
-      else { const want = step === 'on'; if (!!plan.share?.on !== want) GLUE.shareToggle.run(A, S, plan); }
+      else { const want = step === 'on'; if (!!plan.share?.on !== want) glueRun(ctx, 'shareToggle')(A, S, plan); }
     }
     ctx.clock(t + DAY); try { await push(A, cloud, S, mark); } catch {} check(); // the next day's sync
     return { m: 'yes', v, c: { privacyConsent: wrong ? 1 : 0, consentWrongSyncs: wrong } };
@@ -310,10 +350,13 @@ export const PROBES = {
     if (typeof A.ACQ?.record !== 'function') return NM('js/acquisition.js missing');
     if (!ctx.glue.entryContinue) return NM('glue-changed: entry preview Continue (update GLUE.entryContinue)');
     const dest = pick(sc.seed, 1, ['plan', 'meal', 'strength', 'try', 'calm', 'move']), channel = pick(sc.seed, 2, ['video', 'partner', 'invite']), S = {};
-    GLUE.entryContinue.run(A, S, { dest, channel, joined: false, now: ctx.now });
+    // Variant: the same link is opened again later that day and Continue tapped again (one decision, still one route).
+    const again = R(sc.seed, 3) < 0.4, entry = { status: 'ok', channel, code: 'PROBE' + (sc.seed % 9973), lang: 'en' }, run = glueRun(ctx, 'entryContinue');
+    run(A, S, { dest, channel, entry, joined: false, now: ctx.now });
+    if (again) { ctx.clock(ctx.now + 3600e3); run(A, S, { dest, channel, entry, joined: false, now: ctx.now + 3600e3 }); }
     const sum = A.ACQ.summary(S), routes = Object.entries(sum).filter(([k]) => k.startsWith('route|')).reduce((a, [, v]) => a + v, 0);
     const landings = Object.entries(sum).filter(([k]) => k.startsWith('landing|')).reduce((a, [, v]) => a + v, 0);
-    return { m: 'yes', v: dest, c: { wrongAcquisition: Math.abs(routes - 1) + Math.abs(landings - 1) } };
+    return { m: 'yes', v: dest + (again ? '+reopened' : ''), c: { wrongAcquisition: Math.abs(routes - 1) + Math.abs(landings - 1) } };
   },
   // Moments near midnight at the end of a week or month, on a phone in Karachi or Dubai: the community period is Dubai's.
   async CAL(A, sc, ctx, row) {
@@ -355,7 +398,7 @@ export const PROBES = {
   // Train, reach the goal, finish by choice; come back after a seeded gap; repeat. Member state vs the truth.
   async GRAD(A, sc, ctx) {
     if (typeof A.US?.memberState !== 'function' || typeof A.MB?.afterGoal !== 'function') return NM('usage.memberState or membership.afterGoal missing');
-    const now0 = ctx.now - 200 * DAY, S = lifeState(now0), rounds = 1 + Math.floor(R(sc.seed, 1) * 3), explicitNew = R(sc.seed, 2) < 0.5;
+    const now0 = ctx.now - 200 * DAY, S = lifeState(now0); newGoal(A, S, now0); const rounds = 1 + Math.floor(R(sc.seed, 1) * 3), explicitNew = R(sc.seed, 2) < 0.5;
     let t = now0, c = { wrongInactivity: 0, wrongLifecycle: 0 }, checks = 0;
     const judge = (truth, at) => { checks++; let s; try { s = A.US.memberState(S, { now: at, tz: TZ }).state; } catch { s = 'error'; } tally(c, truth, s); };
     for (let r = 0; r < rounds; r++) {
@@ -364,7 +407,8 @@ export const PROBES = {
       const gap = 20 + Math.floor(R(sc.seed, 10 + r) * 50);
       judge('graduated', t + Math.floor(gap / 2) * DAY);
       t += gap * DAY; ctx.clock(t);
-      if (explicitNew) A.MB.afterGoal(S, 'new', t);
+      // "Try something new" opens goal setting (js/barrier.js goalChoice 'new' → go: 'goal'); the person sets a new goal.
+      if (explicitNew) { A.MB.afterGoal(S, 'new', t); try { A.BR?.goalChoice?.(S, 'new', t); } catch {} newGoal(A, S, t); }
       t = trainDays(A, S, t, 7, sc.seed + 100 + r);
       judge(gap >= 14 ? 'returning' : 'active-coaching', t);
     }
@@ -402,33 +446,42 @@ export const PROBES = {
       judge('approved-pause', t + Math.floor(len * 0.8) * DAY);
       const back = t + (len + 1) * DAY; ctx.clock(back); const t2 = trainDays(A, S, back, 3, sc.seed + 7);
       judge(len >= 14 ? 'returning' : 'active-coaching', t2);
-    } else if (kind === 'stop') { GLUE.stopProgram.run(A, S, t); judge('programme-stopped', t + len * DAY); }
-    else { GLUE.leaveService.run(S, t); judge('service-exit', t + len * DAY); }
+    } else if (kind === 'stop') { glueRun(ctx, 'stopProgram')(A, S, t); judge('programme-stopped', t + len * DAY); }
+    else { glueRun(ctx, 'leaveService')(S, t); judge('service-exit', t + len * DAY); }
     const { seen, ...cc } = c; return { m: 'yes', v: `${kind}${kind === 'pause' ? len : ''}`, c: cc, x: seen };
   },
 };
 
 /* ---- MSG / ACK: the coach server holds two unread messages; the phone fetches them (glue mirror of syncNow) ---- */
 async function msgProbe(A, sc, ctx, offline) {
-  const n = needSync(A) || (!ctx.glue.messages ? 'glue-changed: coach message fetch (update GLUE.messages)' : null); if (n) return NM(n);
-  const uid = 'u-' + sc.id, now = ctx.now, srv = fakeServer(uid), cloud = cloudOn(A, srv, uid);
-  srv.rows('messages').push({ id: 'm1-' + sc.id, client_id: uid, kind: 'note', title: null, body: 'Well done this week', created_at: iso(now - 3600e3), read_at: null },
-    { id: 'm2-' + sc.id, client_id: uid, kind: 'note', title: null, body: 'Try the lighter session tomorrow', created_at: iso(now - 1800e3), read_at: null });
-  // When the app stops running (seconds after the fetch): before the first presentation, between, or after both.
+  const n = needSync(A) || (!ctx.glue.messages ? 'glue-changed: coach message fetch (update GLUE.messages)' : null)
+    || (ctx.glue.messages === 'fu-msgs' && !A.IN ? 'js/coachinbox.js missing' : null); if (n) return NM(n);
+  const uid = 'u-' + sc.id, now = ctx.now, srv = fakeServer(uid), cloud = cloudOn(A, srv, uid), S = { ownerUid: uid, cloud: { uid } };
+  const mid = 2 * ((sc.seed >>> 0) % 1e9) + 1; // numeric, as the server's bigint ids
+  srv.rows('messages').push({ id: mid, client_id: uid, kind: 'note', title: null, body: 'Well done this week', created_at: iso(now - 3600e3), read_at: null },
+    { id: mid + 1, client_id: uid, kind: 'note', title: null, body: 'Try the lighter session tomorrow', created_at: iso(now - 1800e3), read_at: null });
+  // MSG: the app stops running (seconds after the fetch) before the first presentation, between, or after both; the
+  // person does not open the messages. ACK: the phone goes offline before any presentation; the person opens and reads
+  // them a day later. A read receipt is false when the server says "read" before the person saw (MSG) or read (ACK) it.
   const closeAt = offline ? 0 : pick(sc.seed, 1, [800, 4000, 20000]);
   const shown = new Set(), timers = [];
   ctx.clock(now);
-  await GLUE.messages.run(cloud, (m, ms) => timers.push([m.id, ms]));
-  for (const [id, ms] of timers) if (ms < closeAt) shown.add(id);
-  // ACK: offline when the timers would fire; the person opens the messages a day later (truthful presentation time).
-  if (offline) ctx.clock(now + DAY);
-  let falseAck = 0;
-  for (const r of srv.rows('messages')) if (r.read_at != null && (!shown.has(r.id) || offline)) falseAck++;
-  return { m: 'yes', v: offline ? 'offline-read-later' : `closed-after-${closeAt}ms`, c: { falseReadAcks: falseAck } };
+  const h = await glueRun(ctx, 'messages')(cloud, (m, ms, onShow) => timers.push([m.id, ms, onShow]), { A, S, uid });
+  for (const [id, ms, onShow] of timers) if (ms < closeAt) { shown.add(id); onShow?.(); }
+  let readAt = null;
+  if (offline) { readAt = now + DAY; ctx.clock(readAt); for (const r of srv.rows('messages')) shown.add(r.id); if (h?.read) await h.read(srv.rows('messages').map(r => r.id)); }
+  let falseAck = 0, lostReceipt = 0;
+  for (const r of srv.rows('messages')) {
+    if (r.read_at != null && (!shown.has(r.id) || (readAt != null && r._readRecv < readAt))) falseAck++;
+    if (readAt != null && r.read_at == null) lostReceipt++;
+  }
+  return { m: 'yes', v: offline ? 'offline-read-later' : `closed-after-${closeAt}ms`, c: { falseReadAcks: falseAck, ...(offline ? { lostReadReceipts: lostReceipt } : {}) } };
 }
 
 /* ---- Lifecycle helpers (GRAD / EXIT): real sessions written as the phone writes them (evaluator.writeSession) ---- */
 function lifeState(t0) { return { profile: { startedAt: t0, weeklyGoal: 3, trainDays: 3 }, plan: { days: [1, 3, 5] }, sessions: [], runs: [], calm: [], food: { log: [], weights: [], steps: {}, incomplete: {} }, measure: { milestones: { first_start: t0, signup: t0, plan_accepted: t0 } }, checkins: [] }; }
+/** A training-habit goal set by the person (js/goalrecord.js createGoal, the spec sim2.mjs uses). */
+function newGoal(A, S, t) { try { A.GR?.createGoal?.(S, { start: dayKey(t), deadline: dayKey(t + 56 * DAY), tz: TZ, source: 'client', kind: 'habit', habit: 'training', target: 3, weeks: 4, units: 'sessions' }, t); } catch {} }
 function trainDays(A, S, t0, days, seed) {
   let t = t0;
   for (let d = 0; d < days; d++) { t = t0 + d * DAY; if (d % 2 === 0) writeSession(S, A, { kind: 'strength', start: t, sets: 3, planSets: 3, status: 'completed', key: h32(seed, d, 0x5E) }); }
@@ -453,7 +506,7 @@ export const DEPARTMENTS = [
   { k: 'mental wellbeing', put: (S, t) => { S.moodLog = [{ at: t - DAY, mood: 2 }]; } },
   { k: 'mind journal', put: (S, t) => { S.mindLog = [{ at: t - DAY, text: 'hard week' }]; } },
   { k: 'sleep and recovery', put: (S, t) => { S.readiness = [{ at: t - DAY, score: 61, sleep: 5.5 }]; } },
-  { k: 'blood biomarkers', put: (S, t) => { S.bloods = [{ at: t - DAY, ferritin: 18 }]; } },
+  { k: 'blood biomarkers', put: (S, t) => { S.longevity = { bloods: [{ at: t - DAY, ferritin: 18 }] }; } }, // where js/ keeps them (S.longevity.bloods)
   { k: 'skin records', put: (S, t) => { S.skin = { feel: { [dayKey(t - DAY)]: 3 } }; } },
   { k: 'scalp and hair records', put: (S, t) => { S.beauty = { hair: { profile: { scalp: 'oily', type: 'curly' } } }; } },
   { k: 'family health', put: (S, t) => { S.family = { status: 'some', rows: [{ k: 'diabetes', who: 'mother' }], at: t - DAY, kept: true }; } },

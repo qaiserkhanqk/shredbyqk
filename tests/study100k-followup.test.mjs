@@ -142,15 +142,17 @@ await ok('ACCT: another account inherits a phone holding only one kind of person
 await ok('MSG/ACK: messages marked read before they are shown on this build; marking read on presentation gives none', async () => {
   let n = 0; for (let k = 1; k < 10; k++) n += (await probe('MSG', k)).c.falseReadAcks; assert.ok(n > 0);
   assert.ok((await probe('ACK', 1)).c.falseReadAcks === 2);
-  const onShow = async (cloud, sched) => { const msgs = await cloud.unread(); msgs.forEach((m, i) => sched(m, 1500 + i * 6000)); return msgs; };
-  await withGlue('messages', onShow, async () => { for (let k = 1; k < 10; k++) assert.equal((await probe('MSG', k)).c.falseReadAcks, 0); assert.equal((await probe('ACK', 1)).c.falseReadAcks, 0); });
+  const onShow = async (cloud, sched) => { const msgs = await cloud.unread(); msgs.forEach((m, i) => sched(m, 1500 + i * 6000)); return { read: ids => cloud.markRead(ids) }; };
+  await withGlue('messages', onShow, async () => { for (let k = 1; k < 10; k++) assert.equal((await probe('MSG', k)).c.falseReadAcks, 0); const ack = await probe('ACK', 1); assert.equal(ack.c.falseReadAcks, 0); assert.equal(ack.c.lostReadReceipts, 0); });
 });
-await ok('ONB: one Continue to "make my plan" counts the route twice; every other destination once', async () => {
-  const plan = (await seedsFor('ONB', r => r.v === 'plan', 1))[0], other = (await seedsFor('ONB', r => r.v !== 'plan', 1))[0];
+await ok('ONB: one Continue to "make my plan" counts the route twice, a reopened link counts again; one decision per link is counted once', async () => {
+  const plan = (await seedsFor('ONB', r => r.v === 'plan', 1))[0], other = (await seedsFor('ONB', r => r.v !== 'plan' && !r.v.endsWith('+reopened'), 1))[0];
   assert.equal((await probe('ONB', plan)).c.wrongAcquisition, 1);
   assert.equal((await probe('ONB', other)).c.wrongAcquisition, 0);
-  const once = (A2, S, { dest, channel, now }) => { A2.ACQ.record(S, 'landing', { channel, role: 'guest', now }); A2.ACQ.record(S, 'route', { value: dest, channel, role: 'guest', now }); };
-  assert.equal(await withGlue('entryContinue', once, async () => (await probe('ONB', plan)).c.wrongAcquisition), 0);
+  const reopened = (await seedsFor('ONB', r => /\+reopened$/.test(r.v) && !r.v.startsWith('plan'), 1))[0];
+  assert.equal((await probe('ONB', reopened)).c.wrongAcquisition, 2, 'a reopened link counts the landing and route again');
+  const seen = new Set(), once = (A2, S, { dest, channel, entry, now }) => { const k = entry.code + dest; if (seen.has(k)) return; seen.add(k); A2.ACQ.record(S, 'landing', { channel, role: 'guest', now }); A2.ACQ.record(S, 'route', { value: dest, channel, role: 'guest', now }); };
+  assert.equal(await withGlue('entryContinue', once, async () => (await probe('ONB', plan)).c.wrongAcquisition + (await probe('ONB', reopened)).c.wrongAcquisition), 0);
 });
 await ok('CAL: community weeks and months follow Dubai at a Karachi midnight; a UTC calendar is caught', async () => {
   for (let k = 1; k < 12; k++) assert.equal((await probe('CAL', k, { row: { id: 'QKTEST', seed: 1, country: 'PK' } })).c.wrongCompetitionPeriod, 0);
