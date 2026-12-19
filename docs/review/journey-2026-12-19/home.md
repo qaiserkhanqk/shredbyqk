@@ -63,6 +63,19 @@ Migrations: none.
 `shots/before/` (v307, before any change) and `shots/after/` (this branch): F1–F6 fixtures, receipt (R1, R2 failed
 save), All scores open, and Home at 320×568, 375×667, 390×844, 430×932, 200% text and RTL.
 
+## Tests run (20 Dec 2026, this branch)
+
+| Test | Result |
+|---|---|
+| `QK-Client-Journey-Checks.mjs` Asia/Dubai and Asia/Karachi | 28 checks · 3 pass · 25 gaps in both, line for line the same as the v307 baseline (controls 26–28 pass; the gaps belong to the selector and safety helpers) |
+| `tests/home-strip.test.mjs` Dubai and Karachi | 27/27 each |
+| `tests/home-order.test.mjs` Dubai and Karachi | 45/45 each |
+| `tests/home-journey-ui.cjs` (F1–F6, receipt, four sizes, 200% text, RTL) | 63/63 |
+| `tests/talk-entry-ui.cjs` | 38/38 |
+| `tests/plan-short-path-ui.cjs` | 11/11 (full 11 taps, short 7) |
+| `home-final-ui` 56/56, `todaycard-ui`, `walk-wins-ui` 14/14, `ux-fold-ui` 21/21, `home-context`, `home-first-screen`, `ux-nav`, `entry-links`, `acq-decisions`, `first-screens`, `care-ui`, `helpnow-ui`, `hear-ui`, `qk-firstlaunch` 21/21, `plan-acceptance`, `ux-journeys-1218`, `food.e2e` | all pass |
+| `tests/e2e.cjs` | 302 checks pass with none failing up to the quick-log section, then the file outruns the 10-minute command limit on this shared machine (the v307 base also stopped at 320 passing checks for the same reason). Two earlier runs lost the browser page mid-run while other agents' tests were running; a rerun of the same section passed. The tail of `e2e.cjs` was not reached on either branch. |
+
 ## Not done or not verified
 
 - 10 minutes of strength: the session planner's safe floor (~13 min) means Home says "won't fit" instead of
