@@ -68,7 +68,7 @@ export function rehabHTML(c) {
 /** "Ask my physio to review me" (js/joints.js), from the client's profile row. '' when none. */
 export function reviewHTML(c, profile) {
   const r = profile?.review_request; if (!r || !r.at) return '';
-  return `<div class="cd-food cd-review"><span class="eyebrow">Review asked for · ${day(Date.parse(r.at))}</span>
+  return `<div class="cd-food cd-review"><span class="eyebrow">Review asked for · ${day(Date.parse(r.at))}${r.rev > 1 ? ' · reason updated by the client' : ''}</span>
     <p class="small" style="margin:0">${r.reason ? esc(String(r.reason).slice(0, 300)) : 'No reason given.'}</p>
     <p class="muted small" style="margin:0">The client was told this is not urgent care.</p></div>`;
 }

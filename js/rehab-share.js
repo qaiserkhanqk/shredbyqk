@@ -13,14 +13,76 @@ import { selfLogRows } from './joints.js';
 export const SHARE_VERSION = 1;
 const iso = t => (t == null ? '' : new Date(t).toISOString());
 
-/** Turn sharing on or off, with the consent in the programme log. Returns the plan. */
-export function setShare(plan, on, now = Date.now()) {
-  const was = !!plan.share?.on;
-  plan.share = { on: !!on, at: now, ...(on ? { since: was ? plan.share.since : now } : {}) };
-  if (on !== was) (plan.notes ||= []).push({ at: now, kind: 'consent', text: on
+/** Turn sharing on or off, with the consent in the programme log. Returns the plan.
+ *  19 Dec 2026 (follow-up Phase 3): every change of decision raises share.rev, so an upload or a removal made under an
+ *  older decision is never taken for the current one. share.ack is what the server last confirmed ({ rev, on, at });
+ *  share.owner is the account the consent was given under (bound at the first confirmed upload when not signed in). */
+export function setShare(plan, on, now = Date.now(), { owner = null } = {}) {
+  const prev = plan.share || {}, was = !!prev.on, changed = !!on !== was;
+  plan.share = { on: !!on, at: now, ...(on ? { since: was ? prev.since : now } : {}), rev: (prev.rev || 0) + (changed ? 1 : 0),
+    ...(prev.ack ? { ack: prev.ack } : {}), owner: on && !was ? owner || null : prev.owner || null };
+  if (changed) (plan.notes ||= []).push({ at: now, kind: 'consent', text: on
     ? 'The patient agreed to share this programme with their coach or physio through the app\'s server.'
     : 'The patient stopped sharing this programme. The shared copy is deleted at the next sync.' });
   return plan;
+}
+
+/* ---- Reconciling the server with the latest decision (19 Dec 2026, follow-up brief Phase 3) ----
+ * R.unshare holds removals still to be confirmed by the server: one per programme and account, { id, rev, owner, at }
+ * (older versions stored a bare programme id; it still runs). The latest explicit decision controls: a removal made
+ * stale by a newer "share" is dropped instead of deleting the new record, and a "stop" stops any further upload. */
+const entry = e => (typeof e === 'string' ? { id: e, rev: 0, owner: null } : { id: String(e?.id ?? ''), rev: e?.rev || 0, owner: e?.owner || null, ...(e?.at ? { at: e.at } : {}) });
+const mine = (e, uid) => !e.owner || !uid || e.owner === uid;
+
+/** The patient's choice on the share screen: records the decision and, when sharing stops, queues one removal for the
+ *  programme (replacing an older one for the same account). Returns the plan. */
+export function decideShare(R, plan, on, { now = Date.now(), owner = null } = {}) {
+  const was = !!plan.share?.on;
+  setShare(plan, on, now, { owner });
+  if (was && !on) {
+    const id = programmeId(plan), who = plan.share.owner || owner || null;
+    R.unshare = [...(R.unshare || []).map(entry).filter(e => !(e.id === id && (!e.owner || !who || e.owner === who))), { id, rev: plan.share.rev, owner: who, at: now }];
+  }
+  return plan;
+}
+
+/** What the server must be told now, for this account: removals first, then the upload of a shared programme.
+ *  `stale` are removals a newer "share" decision replaced. Pure. */
+export function shareWork(R, uid) {
+  const a = R?.active, aid = a ? programmeId(a) : null, s = a?.share || {}, ops = [], stale = [];
+  for (const e of (R?.unshare || []).map(entry)) {
+    if (!e.id || !mine(e, uid)) continue; // another account's removal waits for that account
+    if (e.id === aid && s.on && (s.rev || 0) > e.rev) { stale.push(e); continue; }
+    ops.push({ op: 'delete', id: e.id, rev: e.rev, owner: e.owner });
+  }
+  if (a && s.on && (!s.owner || !uid || s.owner === uid)) ops.push({ op: 'upsert', id: aid, rev: s.rev || 0 });
+  return { ops, stale };
+}
+const same = (a, b) => a.id === b.id && a.rev === b.rev && (a.owner || null) === (b.owner || null);
+/** Forget removals a newer "share" decision replaced. */
+export function dropStale(R, stale) { if (stale?.length) R.unshare = (R.unshare || []).map(entry).filter(e => !stale.some(x => same(x, e))); }
+/** The server took an upload made under decision `op.rev`. Recorded only when that is still the current decision. */
+export function ackShareUpload(R, op, uid, now = Date.now()) {
+  const a = R?.active; if (!a || programmeId(a) !== op.id || !a.share?.on || (a.share.rev || 0) !== op.rev) return false;
+  a.share.ack = { rev: op.rev, on: true, at: now }; if (!a.share.owner && uid) a.share.owner = uid; return true;
+}
+/** The server confirmed a removal made under decision `op.rev`: that removal (and older ones for the programme) is
+ *  done. A newer decision made meanwhile is left for the next step. */
+export function ackShareRemoval(R, op, uid, now = Date.now()) {
+  R.unshare = (R.unshare || []).map(entry).filter(e => !(e.id === op.id && e.rev <= op.rev && mine(e, uid)));
+  const a = R?.active;
+  if (a && programmeId(a) === op.id && a.share && !a.share.on && (a.share.rev || 0) === op.rev) a.share.ack = { rev: op.rev, on: false, at: now };
+  return true;
+}
+/** Plain-words state of one programme's sharing: 'shared' | 'sending' | 'removing' | 'removed' | 'off'. */
+export function shareStatus(plan, R = {}) {
+  const s = plan?.share || {}, id = plan ? programmeId(plan) : null, ack = s.ack;
+  if (s.on) return ack?.on && ack.rev === (s.rev || 0)
+    ? { state: 'shared', text: 'Updates each time the app syncs.' }
+    : { state: 'sending', text: 'Waiting to send. It goes at the next sync.' };
+  if ((R.unshare || []).map(entry).some(e => e.id === id)) return { state: 'removing', text: 'Sharing stopped on this phone. The copy on the server is deleted at the next sync.' };
+  if (ack && !ack.on && ack.rev === (s.rev || 0)) return { state: 'removed', text: 'Not shared. The copy on the server was deleted.' };
+  return { state: 'off', text: 'Not shared.' };
 }
 
 /** A stable id for one programme: when it started. */
