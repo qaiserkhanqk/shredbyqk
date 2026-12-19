@@ -9,6 +9,7 @@
 // the training plan, the profile (targets) and whether the person is in rehab.
 import { targets, dietGoal, effectiveGoal, ingredientsOf, GROUP_OF, MILK_EQ, DISH, estimate } from './nutrition.js';
 import { avgSteps, activityFromSteps } from './activity.js';
+import { entryCounts, classifyDay, summarize, marked } from './fooddays.js';
 
 const DAY = 864e5;
 const FRIED_FAST = /zinger|chicken_burger|fried_chicken|broast|nuggets|fries|bun_kebab|anda_shami|samosa_chaat|gol_gappay/;
@@ -69,17 +70,18 @@ export function weekReport(o) {
   const nc = o.noCalories === true; // calorie-free mode (js/nocal.js): the same advice, without calorie numbers
   const keys = Array.from({ length: 7 }, (_, i) => dayKey(now - (6 - i) * DAY));
   const byDay = Object.fromEntries(keys.map(k => [k, []]));
-  for (const e of o.log || []) { const k = dayKey(e.at); if (byDay[k]) byDay[k].push(e); }
+  // Deleted, draft and unconfirmed entries are not food eaten (js/fooddays.js entryCounts, Phase 5, 19 Dec 2026).
+  for (const e of o.log || []) { if (!entryCounts(e)) continue; const k = dayKey(e.at); if (byDay[k]) byDay[k].push(e); }
   const trainDays = new Set((o.sessions || []).filter(s => !s.demo).map(s => dayKey(s.at)).filter(k => byDay[k]));
 
   // A day counts once it looks fully logged; half-logged days would make every average look low.
   // Two or more meals logged counts even when the total is low, so real under-eating still shows up.
   const target = t ? t.kcal : 2000;
   // Days the client marked "I didn't log everything" never count: a half-logged day isn't a low-calorie day.
-  const full = keys.filter(k => !o.incomplete?.[k]).filter(k => {
-    const kc = byDay[k].reduce((a, e) => a + e.kcal, 0), meals = new Set(byDay[k].map(e => e.meal)).size;
-    return kc >= target * 0.45 || (meals >= 2 && kc >= target * 0.25);
-  });
+  // 19 Dec 2026 (Phase 5): the one shared rule, js/fooddays.js (same [J] 45% / 2 meals and 25% thresholds as before).
+  const cls = Object.fromEntries(keys.map(k => [k, classifyDay(byDay[k], { marked: marked(o.incomplete, k), target })]));
+  const full = keys.filter(k => cls[k].status === 'complete');
+  const coverage = summarize(keys.map(k => ({ key: k, ...cls[k] })));
   const stats = full.map(k => ({ k, trained: trainDays.has(k), ...dayStats(byDay[k]) }));
   const n = stats.length, avg = f => (n ? stats.reduce((a, s) => a + f(s), 0) / n : 0);
   const kg = +p.weightKg || 0;
@@ -103,7 +105,7 @@ export function weekReport(o) {
   const steps = avgSteps(o.steps || {}, keys);
   // Which days count and why the others do not (review 12 Dec 2026): shown on the report and kept for the coach copy.
   const excluded = keys.filter(k => !full.includes(k)).map(k => ({ day: k, why: o.incomplete?.[k] ? 'marked incomplete' : byDay[k].length ? 'too little logged' : 'nothing logged' }));
-  const report = { noCalories: nc, days: keys, counted: full, excluded, logged: n, trained: trainDays.size, avg: A, week, target: t, goal, trend, water: { avg: waterAvg, okDays: waterOk, goal: waterGoal(kg) }, steps, wins: [], focus: [], notes: [], enough: n >= 3 };
+  const report = { noCalories: nc, days: keys, counted: full, excluded, coverage, logged: n, trained: trainDays.size, avg: A, week, target: t, goal, trend, water: { avg: waterAvg, okDays: waterOk, goal: waterGoal(kg) }, steps, wins: [], focus: [], notes: [], enough: n >= 3 };
   if (!report.enough) {
     report.line = n ? `${n} full day${n > 1 ? 's' : ''} logged so far. Log your meals for a few more days and the app will read your week.` : 'Log your meals this week and the app will read your week for you.';
     return report;

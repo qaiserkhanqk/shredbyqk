@@ -170,7 +170,12 @@ export function profileBrief(p = {}, extra = {}) {
   if (n(p.weekly_goal)) lines.push(`Aims to train ${n(p.weekly_goal)} days a week`);
   const f = p.food_week || {}, t = f.target || {};
   if (t.kcal) lines.push(`Daily target: ${n(t.kcal)} kcal, ${n(t.protein)} g protein`);
-  if (f.daysLogged != null) lines.push(`Food logged ${n(f.daysLogged)} of the last 7 days${f.avgKcal ? `, averaging ${n(f.avgKcal)} kcal and ${n(f.avgProtein)} g protein` : ''}`);
+  // 19 Dec 2026 (Phase 5): food_week (js/foodsync.js foodWeekSummary) carries `logged` complete days, averages from
+  // those days only and the coverage line; the old daysLogged/avgKcal keys were never on it, so Muhammad heard nothing.
+  // Averages are named as coming from complete days; partly logged days are counted, never averaged in.
+  const cov = f.coverage && typeof f.coverage === 'object' ? f.coverage : null;
+  if (cov && typeof cov.line === 'string') lines.push(`Food, last 7 days: ${cov.line.slice(0, 160)}${n(f.logged) > 0 && n(f.kcal) ? `. Complete-day average ${n(f.kcal)} kcal and ${n(f.protein)} g protein` : ''}`);
+  else if (f.daysLogged != null) lines.push(`Food logged ${n(f.daysLogged)} of the last 7 days${f.avgKcal ? `, averaging ${n(f.avgKcal)} kcal and ${n(f.avgProtein)} g protein` : ''}`);
   if (f.weightPerWeek != null) lines.push(`Weight trend: ${+f.weightPerWeek > 0 ? '+' : ''}${f.weightPerWeek} kg a week`);
   if (f.lastDay?.items?.length) lines.push(`Latest food day: ${f.lastDay.items.slice(0, 6).map(i => i.name).join(', ')}`);
   if (Array.isArray(f.focus) && f.focus.length) lines.push(`What the app suggested this week: ${f.focus.slice(0, 3).join('; ')}`);

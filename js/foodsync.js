@@ -7,26 +7,54 @@ import { phaseOf, intervalOf, weekPattern, breakKcal } from './phase.js';
 import { targets } from './nutrition.js';
 import { patternsFromState } from './daytags.js';
 import { coachNote, currentNote } from './weeknote.js';
+import { entryCounts, classifyRow, summarize, LABEL, STATUS } from './fooddays.js';
 
 const r = v => Math.round(v || 0);
+/** [J] How far back a day edited offline is still re-sent: two months (older edits stay on the phone only). */
+export const HISTORY_DAYS = 60;
+// A short signature of a row's content (not who sent it), so an unchanged older day is not sent again.
+const sigOf = row => { const { client_id, ...rest } = row, str = JSON.stringify(rest); let h = 5381; for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0; return h.toString(36); };
 
-/** The last `days` days of food as server rows (re-sent each sync, so edits and deletions catch up). */
+/**
+ * Food as server rows: the last `days` days every sync (so edits and deletions catch up), plus any older day, up to
+ * HISTORY_DAYS back, whose content changed since the server last accepted it (S.food.sentDays, written by markFoodSent
+ * after a successful send). Phase 5, 19 Dec 2026: before this, a meal edited or deleted offline more than 8 days back
+ * never reached the coach. Deleted, draft and unconfirmed entries are never sent as eaten (js/fooddays.js entryCounts).
+ */
 export function foodDayRows(uid, S, now = Date.now(), days = 8) {
   // An empty log still sends its empty days: deleting the last food must clear the coach's copy too (13 Dec 2026
   // review, coach.md C2: the server kept a 150 kcal item). Only a member who never had a food log sends nothing.
   const f = S.food; if (!f || (!Array.isArray(f.log) && !Object.keys(f.water || {}).length)) return [];
-  const out = [];
-  for (let i = days - 1; i >= 0; i--) {
-    const k = dayKey(now - i * 864e5), items = (f.log || []).filter(e => dayKey(e.at) === k);
-    const water = f.water?.[k] || 0, steps = f.steps?.[k] || null;
-    // Empty days are sent too (kcal 0): a day the client cleared must also clear on the coach's side.
+  const byKey = new Map();
+  for (const e of f.log || []) if (entryCounts(e)) { const k = dayKey(e.at); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(e); }
+  const rowFor = k => {
+    const items = byKey.get(k) || [], water = f.water?.[k] || 0, steps = f.steps?.[k] || null;
     const sum = key => items.reduce((a, e) => a + (e[key] || 0), 0);
-    out.push({ client_id: uid, at: k, kcal: r(sum('kcal')), protein: r(sum('protein')), carbs: r(sum('carbs')), fat: r(sum('fat')), water, steps,
+    return { client_id: uid, at: k, kcal: r(sum('kcal')), protein: r(sum('protein')), carbs: r(sum('carbs')), fat: r(sum('fat')), water, steps,
       items: items.map(e => ({ meal: e.meal, name: e.name, label: e.label, kcal: r(e.kcal), src: e.source })),
       // "I didn't log everything this day" (js/food.js S.food.incomplete): the coach's summary never reads it as a low day.
-      incomplete: !!f.incomplete?.[k] });
+      incomplete: !!f.incomplete?.[k] };
+  };
+  const out = [], sent = f.sentDays || {};
+  // Older days first (oldest to newest), only when changed since the last accepted send.
+  for (let i = HISTORY_DAYS - 1; i >= days; i--) {
+    const k = dayKey(now - i * 864e5);
+    if (!byKey.has(k) && !(k in sent)) continue; // never had food and never sent: nothing to say
+    const row = rowFor(k);
+    if (sent[k] !== sigOf(row)) out.push(row);
   }
+  // Empty days are sent too (kcal 0): a day the client cleared must also clear on the coach's side.
+  for (let i = days - 1; i >= 0; i--) out.push(rowFor(dayKey(now - i * 864e5)));
   return out;
+}
+
+/** After the server accepted `rows`: remember what each day held, so an unchanged older day is not re-sent. */
+export function markFoodSent(S, rows, now = Date.now()) {
+  if (!S?.food || !Array.isArray(rows)) return;
+  const sent = { ...(S.food.sentDays || {}) }, oldest = dayKey(now - HISTORY_DAYS * 864e5);
+  for (const row of rows) sent[row.at] = sigOf(row);
+  for (const k of Object.keys(sent)) if (k < oldest) delete sent[k];
+  S.food.sentDays = sent;
 }
 
 /** QK's weekly report, shortened for the coach: averages, wins and what QK suggested. */
@@ -61,7 +89,7 @@ function emptyWeek(S, now) {
   const checkin = checkinFor(S, now), patterns = patternsFor(S, now);
   if (!checkin && !patterns.length) return null;
   return { at: new Date(now).toISOString(), logged: 0, enough: false, phase: null, kcal: null, protein: null, vegFruit: null, water: null, steps: null, target: null,
-    weightPerWeek: null, maintenance: null, wins: [], focus: [], outShare: 0, signals: null, checkin, patterns, plan: null };
+    weightPerWeek: null, maintenance: null, wins: [], focus: [], outShare: 0, signals: null, checkin, patterns, plan: null, coverage: null };
 }
 
 export function foodWeekSummary(S, now = Date.now()) {
@@ -70,6 +98,8 @@ export function foodWeekSummary(S, now = Date.now()) {
   const rep = weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], profile: S.profile || {}, rehab: !!S.rehab?.active, now, incomplete: f.incomplete || {} }); // same days as the member sees (review 12 Dec 2026)
   return {
     at: new Date(now).toISOString(), logged: rep.logged, enough: rep.enough,
+    // Phase 5 (19 Dec 2026): which days the averages rest on (js/fooddays.js), for the coach and Muhammad.
+    coverage: rep.coverage ? { ...rep.coverage.counts, line: rep.coverage.line } : null,
     phase: (() => {
       const ph = { ...phaseOf(S.profile || {}, f.adapt || {}, weights, now), every: intervalOf(S.profile || {}, f.adapt || {}), breaks: (f.adapt?.breaks || []).length };
       // Weekends that cancel the week's deficit (js/phase.js weekPattern): the coach sees it as a flag.
@@ -97,15 +127,33 @@ export const placeRows = (uid, S) => [
     .map(([place, items]) => ({ client_id: uid, name: `${place} · menu calories`, items })),
 ];
 
-/** Dashboard view of one client's food: from their day rows and weekly summary. */
+/**
+ * Dashboard view of one client's food: from their day rows and weekly summary. Every day of the coach's last 7 is
+ * classified by the shared rule (js/fooddays.js): averages and % of target come from COMPLETE days only; partly
+ * logged and uncertain days stay listed with what was logged; a day with no row is "not synced", never zero.
+ * Phase 5, 19 Dec 2026: before, a day marked "I didn't log everything" was averaged in (2,000 + 200 → 1,100 kcal).
+ */
 export function foodCard(week, rows = [], now = Date.now()) {
-  const keys = new Set(Array.from({ length: 7 }, (_, i) => dayKey(now - i * 864e5)));
-  const recent = rows.filter(x => keys.has(typeof x.at === 'string' ? x.at.slice(0, 10) : dayKey(x.at)) && x.kcal > 0);
-  if (!week && !recent.length) return null;
-  const last = [...rows].sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] || null;
+  const keyOf = x => typeof x.at === 'string' ? x.at.slice(0, 10) : dayKey(x.at);
+  const byKey = new Map(); for (const x of rows || []) if (x && x.at != null) byKey.set(keyOf(x), x);
+  const target = week?.target?.kcal ?? null, newest = [...byKey.keys()].sort().at(-1) || null;
+  const days = Array.from({ length: 7 }, (_, i) => dayKey(now - i * 864e5)).map(k => {
+    // No row: after the client's newest synced day it has not reached the server ("not synced"); before it, the
+    // phone's push covered the day (older apps sent only days with food), so nothing was logged. Never a zero.
+    const row = byKey.get(k) ?? (newest && k < newest ? { at: k, kcal: 0, items: [] } : null);
+    const c = classifyRow(row, { target });
+    return { at: k, status: c.status, label: LABEL[c.status], kcal: c.kcal == null ? null : r(c.kcal), protein: c.protein == null ? null : r(c.protein), flagKnown: c.flagKnown };
+  });
+  const cov = summarize(days);
+  if (!week && !cov.withFood) return null;
+  const withFood = [...(rows || [])].filter(x => x && ((+x.kcal || 0) > 0 || (Array.isArray(x.items) && x.items.length)));
+  const last = withFood.sort((a, b) => String(keyOf(b)).localeCompare(String(keyOf(a))))[0] || null;
   return {
-    daysLogged: recent.length, avgKcal: recent.length ? r(recent.reduce((a, x) => a + x.kcal, 0) / recent.length) : null,
-    avgProtein: recent.length ? r(recent.reduce((a, x) => a + x.protein, 0) / recent.length) : null,
+    // daysLogged: days with any food (older readers); completeDays: the days the averages come from.
+    daysLogged: cov.withFood, completeDays: cov.counts.complete, partialDays: cov.counts.partial, uncertainDays: cov.counts.uncertain, unsyncedDays: cov.counts.unavailable,
+    avgKcal: cov.avg?.kcal == null ? null : r(cov.avg.kcal), avgProtein: cov.avg?.protein == null ? null : r(cov.avg.protein),
+    coverage: cov.line, flagUnknown: cov.flagUnknown,
+    days: days.filter(d => d.status !== STATUS.NONE), // listed newest first; complete, partial, uncertain and not synced
     target: week?.target || null, focus: week?.focus || [], wins: week?.wins || [], weightPerWeek: week?.weightPerWeek ?? null,
     maintenance: week?.maintenance ?? null, lastDay: last, plan: week?.plan || null, checkin: week?.checkin || null, signals: week?.signals || null, phase: week?.phase || null, patterns: week?.patterns || [],
   };

@@ -2442,11 +2442,12 @@ function weekInsight() {
   return { pat: pat && !(p.bigDays || []).includes(pat.dow) ? pat : null, made };
 }
 // Which days the week used, and why the others were left out (review 12 Dec 2026). Folded: one tap to see it.
+// 19 Dec 2026 (Phase 5): opens with the shared coverage line (js/fooddays.js), the same words the coach sees.
 function daysCountedHTML(r) {
   if (!r.counted) return '';
   const wd = k => new Date(k + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short' });
   const out = (r.excluded || []).map(x => `${wd(x.day)} (${x.why})`);
-  return `<details class="wk-block" id="wkDays"><summary class="small">${r.counted.length} of 7 days counted</summary><p class="muted small" style="margin:4px 0 0">${esc(`Counted: ${r.counted.map(wd).join(', ') || 'none'}.${out.length ? ` Left out: ${out.join(', ')}.` : ''} A day you mark "I didn't log everything" is never read as a low day. Editing a meal updates this at once.`)}</p></details>`;
+  return `<details class="wk-block" id="wkDays"><summary class="small">${r.counted.length} of 7 days counted</summary><p class="muted small" style="margin:4px 0 0">${esc(`${r.coverage?.line ? `${r.coverage.line}. ` : ''}Counted: ${r.counted.map(wd).join(', ') || 'none'}.${out.length ? ` Left out: ${out.join(', ')}.` : ''} A day you mark "I didn't log everything" is never read as a low day. Editing a meal updates this at once.`)}</p></details>`;
 }
 function weekInsightHTML({ fold = false } = {}) {
   const { pat, made } = weekInsight();

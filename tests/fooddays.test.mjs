@@ -38,7 +38,10 @@ const rowA = { client_id: 'u1', at: A, kcal: 2000, protein: 120, carbs: 0, fat: 
   items: [{ meal: 'Breakfast', name: 'Paratha', kcal: 600 }, { meal: 'Lunch', name: 'Chicken karahi', kcal: 800 }, { meal: 'Dinner', name: 'Daal chawal', kcal: 600 }] };
 const rowB = { client_id: 'u1', at: B, kcal: 200, protein: 10, carbs: 0, fat: 0, water: 0, steps: null, incomplete: true, items: [{ meal: 'Breakfast', name: 'Chai and rusk', kcal: 200 }] };
 const week = { target: { kcal: 2000, protein: 120 }, focus: [], wins: [] };
-const card = foodCard(week, [rowA, rowB], NOW);
+// The phone sends every one of the last 8 days, empty ones as kcal 0 (js/foodsync.js foodDayRows): the same here.
+const synced = (...rows) => [...rows, ...Array.from({ length: 8 }, (_, i) => key(atDay(i))).filter(k => !rows.some(r => r.at === k))
+  .map(k => ({ client_id: 'u1', at: k, kcal: 0, protein: 0, carbs: 0, fat: 0, water: 0, steps: null, items: [], incomplete: false }))];
+const card = foodCard(week, synced(rowA, rowB), NOW);
 check('acceptance: the coach card averages the complete day only (2,000 kcal, 120 g)', card?.avgKcal === 2000 && card?.avgProtein === 120, `got ${card?.avgKcal} kcal, ${card?.avgProtein} g`);
 check('acceptance: 1 complete day, 1 partly logged day', card?.completeDays === 1 && card?.partialDays === 1, JSON.stringify({ c: card?.completeDays, p: card?.partialDays }));
 check('acceptance: coverage line in plain words', card?.coverage === '1 complete day · 1 partly logged day · Average from 1 complete day', card?.coverage);
@@ -69,7 +72,7 @@ const brief = profileBrief({ name: 'Sara Khan', food_week: wk1 });
 check('Muhammad\'s coach brief: average from complete days, partial day named as such', /1 complete day/.test(brief) && /1 partly logged day/.test(brief) && !/averaging 1,?100/.test(brief), brief);
 
 /* ---------- All days incomplete ---------- */
-const allInc = foodCard(week, [rowB, { ...rowB, at: key(atDay(3)), kcal: 350, protein: 15 }], NOW);
+const allInc = foodCard(week, synced(rowB, { ...rowB, at: key(atDay(3)), kcal: 350, protein: 15 }), NOW);
 check('all days incomplete: no average (unknown, never the partial numbers)', allInc?.avgKcal == null && allInc?.avgProtein == null, `${allInc?.avgKcal}`);
 check('all days incomplete: coverage says there is no average', allInc?.coverage === '2 partly logged days · No average: no complete day yet', allInc?.coverage);
 const allIncHtml = (await foodHTML(allInc)).replace(/<[^>]+>/g, ' ');
@@ -86,7 +89,7 @@ const c2html = (await foodHTML(c2)).replace(/<[^>]+>/g, ' ');
 check('only water/steps: the card never shows 0 kcal or 0%', !/\b0 kcal\b/.test(c2html) && !/\(0%\)/.test(c2html), c2html.replace(/\s+/g, ' ').slice(0, 300));
 
 /* ---------- Missing nutrition targets ---------- */
-const noT = foodCard({ target: null, focus: [], wins: [] }, [rowA, rowB], NOW);
+const noT = foodCard({ target: null, focus: [], wins: [] }, synced(rowA, rowB), NOW);
 const noThtml = (await foodHTML(noT)).replace(/<[^>]+>/g, ' ');
 check('no targets: averages still from the complete day, no % or target shown', noT?.avgKcal === 2000 && !/%/.test(noThtml) && !/target/.test(noThtml.replace(/Partly logged.*$/, '')), noThtml.replace(/\s+/g, ' ').slice(0, 300));
 check('no targets: the whole-day rule uses a stand-in only to judge completeness', FD?.classifyRow(rowA, { target: null }).status === 'complete' && FD?.classifyRow({ ...rowB, incomplete: false }, { target: null }).status === 'uncertain');
@@ -152,8 +155,11 @@ const S8 = { profile: prof, sessions: [], food: { log: [{ at: late.getTime(), re
 const r8 = foodDayRows('u1', S8, NOW);
 check(`time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}: 23:59 stays on its day, 00:01 starts the next`, r8.find(r => r.at === key(NOW - D))?.kcal === 900 && r8.find(r => r.at === key(NOW))?.kcal === 100);
 // A coach in another zone reads the client's dated rows as dated; a day the client has not reached is "not synced".
-const ahead = foodCard(week, [rowA], NOW + 2 * 3600e3);
-check('coach ahead of the client: the day not yet synced is "not synced", never zero', ahead?.days?.some(d => d.status === 'unavailable') && ahead?.avgKcal === 2000);
+// Rows dated by the client's phone up to yesterday (its last sync); the coach's clock already shows today.
+const ahead = foodCard(week, [rowA, rowB], NOW);
+check('client not synced since yesterday: today is "not synced", never zero or "nothing logged"', ahead?.days?.find(d => d.at === key(NOW))?.status === 'unavailable' && ahead?.avgKcal === 2000, JSON.stringify(ahead?.days));
+// An older app sent only days with food: a gap before the newest row is "nothing logged", not "not synced".
+check('a gap before the newest synced row reads as nothing logged (older apps sent only food days)', !ahead?.days?.some(d => d.at === key(atDay(3))) && /not synced/.test(ahead?.coverage || '') && /^1 complete day · 1 partly logged day · 1 day not synced/.test(ahead?.coverage || ''), ahead?.coverage);
 
 /* ---------- No misleading percentages ---------- */
 check('pctOf: unknown value → null (no "0%")', FD?.pctOf(null, 2000) === null && FD?.pctOf(undefined, 2000) === null);
