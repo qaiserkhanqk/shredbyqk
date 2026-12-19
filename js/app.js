@@ -12,7 +12,8 @@ import { RUN_GOALS } from './run-adapter.js';
 import * as HYB from './hybrid.js'; // the same calendar solver the Training tab uses, so the sign-up preview is the saved week // sign-up draft, kept apart from the live plan until Use my plan (complete brief, section 2)
 import { localUserId as cycleLocalUserId, hasCycleRecord } from './cycle/store.js';
 const cycleVault = () => hasCycleRecord(); // presence of the encrypted Cycle record, for the owner check (js/owner.js) // owner tag for sign-up cycle answers held in memory
-import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines } from './coach.js';
+import { say, registerAvatar, setMuted, greeting, CONFIG, setLang as setCoachLang, urduVoice, heard as heardLines, hush } from './coach.js';
+import * as INBOX from './coachinbox.js'; // coach messages: received → available → displayed → read (19 Dec 2026, Phase 4)
 import * as personal from './personal.js';
 import * as R1 from './readyone.js';
 import { addJump, mergeJumps } from './jumps.js';
@@ -3672,18 +3673,102 @@ async function syncNow() {
     if (cp && applyCoachPlan(cp.plan, cp.note, cp.updated_at)) toast('QK updated your diet plan');
     // §5.9: tell "the server said none" apart from "we could not ask" (js/scoresync.js applyRewards).
     applyRewards(S, await cloud.myRewards().catch(() => null)); persist();
-    const msgs = await cloud.unread();
-    if (msgs.length) {
-      const from = S.cloud.coach || 'Your coach';
-      msgs.forEach((m, i) => setTimeout(() => { const t = m.title ? `${m.title}. ${m.body}` : m.body; say(m.kind === 'broadcast' ? t : `Message from ${from}. ${t}`, { id: 'coachmsg_' + m.id, priority: 'high' }); toast(`${m.kind === 'broadcast' ? m.title || from : from}: ${m.body}`); }, 1500 + i * 6000));
-      await cloud.markRead(msgs.map(m => m.id));
-    }
+    // 19 Dec 2026 (follow-up brief Phase 4): fetching is not reading. Was: speak + toast on blind timers, then
+    // markRead straight after the fetch, so the coach saw "read" for messages nobody had seen.
+    await coachMsgsNow();
     await checkReplies();
-  } catch (e) { if (supportState(S.mindShare) === 'pending') toast(SUPPORT_TOAST.failed); if (e.status === 401) { S.cloud.session = null; persist(); renderCoachLink(); } }
+  } catch (e) { if (supportState(S.mindShare) === 'pending') toast(SUPPORT_TOAST.failed); if (e.status === 401) { cancelCoachMsgs(); S.cloud.session = null; persist(); renderCoachLink(); } }
   finally { syncing = false; }
 }
+/* ---------- Messages from the coach (follow-up brief, 19 Dec 2026, Phase 4; states in js/coachinbox.js) ----------
+ * received (fetched) → available (Me › Your coach, this account only, offline too) → displayed (on screen while the
+ * app is in front) → read (the member pressed "Mark as read"; only then the server gets read_at). Pop-ups and the
+ * voice follow the member's choices; the message text is read aloud only if they chose it. Signing out or another
+ * account cancels everything still waiting and removes the stored messages. */
+const coachMsg = { gen: 0, timers: new Set(), toast: null };
+const msgLive = (uid, g) => g === coachMsg.gen && !!cloud?.signedIn && cloud.uid === uid;
+function cancelCoachMsgs() {
+  coachMsg.gen++; coachMsg.timers.forEach(clearTimeout); coachMsg.timers.clear();
+  try { hush('coachmsg_'); } catch {}
+  const t = $('#toast'); if (t && coachMsg.toast && t.textContent.startsWith(coachMsg.toast)) t.hidden = true;
+  coachMsg.toast = null;
+}
+function leaveCoachMsgs() { cancelCoachMsgs(); INBOX.forget(S); renderCoachInbox(); }
+async function coachMsgsNow() {
+  const uid = cloud.uid, g = coachMsg.gen;
+  const rows = await cloud.unread();
+  if (!msgLive(uid, g)) return; // the account changed while asking: drop the answer
+  INBOX.receive(S, uid, rows); persist();
+  const tell = INBOX.pendingDelivered(S, uid);
+  if (tell.length) {
+    const ok = await cloud.delivered(tell).catch(() => null); // null: no connection, try again next sync
+    if (!msgLive(uid, g)) return;
+    if (ok !== null) { INBOX.deliveredSent(S, uid, tell); persist(); }
+  }
+  await sendReadReceipts(uid, g);
+  if (!msgLive(uid, g)) return;
+  renderCoachInbox(); presentCoachMsgs();
+}
+async function sendReadReceipts(uid = cloud?.uid, g = coachMsg.gen) {
+  const ids = INBOX.pendingAcks(S, uid); if (!ids.length || !navigator.onLine || !msgLive(uid, g)) return;
+  try { await cloud.markRead(ids); if (msgLive(uid, g)) { INBOX.acked(S, uid, ids); persist(); } }
+  catch (e) { console.warn('read receipt waits for the next sync:', e.message); }
+}
+/** Pop up what was received but never shown, one at a time, only while the app is in front. */
+function presentCoachMsgs() {
+  if (!cloud?.signedIn || document.hidden || coachMsg.timers.size) return;
+  const uid = cloud.uid, g = coachMsg.gen;
+  if (!INBOX.due(S, uid).length) return;
+  if (S.prefs?.coachMsgPop === false) { renderCoachInbox(); return; } // pop-ups off: they wait in Me › Your coach
+  const step = first => { const t = setTimeout(() => {
+    coachMsg.timers.delete(t);
+    if (!msgLive(uid, g) || document.hidden) return; // left, or in the background: shown next time the app is in front
+    const m = INBOX.due(S, uid)[0]; if (!m) return;
+    showCoachMsg(m, uid);
+    if (INBOX.due(S, uid).length) step(false);
+  }, first ? 1500 : 7500); coachMsg.timers.add(t); };
+  step(true);
+}
+function showCoachMsg(m, uid) {
+  const from = S.cloud?.coach || 'Your coach', head = m.kind === 'broadcast' ? m.title || from : from;
+  coachMsg.toast = `${head}: ${m.body}`;
+  toastAct(coachMsg.toast, 'Open', () => openCoachInbox());
+  INBOX.shown(S, uid, m.id); persist(); renderCoachInbox();
+  if (muted) return; // sound off: nothing spoken (the caption is not used either, so the text never shows twice)
+  const full = S.prefs?.coachMsgVoice === true, text = `${m.title ? m.title + '. ' : ''}${m.body}`;
+  say(full ? (m.kind === 'broadcast' ? text : `Message from ${from}. ${text}`) : `New message from ${from}.`, { id: 'coachmsg_' + m.id, priority: 'high' });
+}
+const shortMsg = m => { const b = m.body.length > 40 ? m.body.slice(0, 40) + '…' : m.body; return m.title ? `${m.title}, ${b}` : b; };
+function renderCoachInbox() {
+  const box = $('#clInbox'); if (!box) return;
+  const uid = cloud?.signedIn ? cloud.uid : null, list = INBOX.items(S, uid), n = INBOX.unread(S, uid).length, from = S.cloud?.coach || 'your coach';
+  box.hidden = !uid || (!S.cloud?.coach && !list.length);
+  const badge = $('#clBadge'); if (badge) { badge.hidden = !n; badge.textContent = `${n} unread`; }
+  const home = $('#coachMsgHome');
+  if (home) { home.hidden = !n; home.innerHTML = n ? `<span class="eyebrow">Your coach</span><b>${n} new message${n === 1 ? '' : 's'} from ${esc(from)}</b><span class="muted small">Open to read</span>` : ''; }
+  if (box.hidden) return;
+  $('#clInboxNote').textContent = list.length ? (n ? `${n} unread. Mark each one as read when you have read it; ${from} sees "Read" only then.` : 'All read.') : `No messages yet. When ${from} sends one, it appears here, also when you are offline.`;
+  $('#clInboxList').innerHTML = list.map(m => { const u = !m.readAt, d = new Date(m.at);
+    return `<li class="ci-msg${u ? ' unread' : ''}"><p class="ci-head"><b>${u ? '<span class="ci-new">New</span> ' : ''}${esc(m.kind === 'broadcast' && m.title ? m.title : S.cloud?.coach || 'Your coach')}</b> <time class="muted small" datetime="${d.toISOString()}">${d.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time></p>`
+      + `<p class="ci-body" dir="auto">${esc(m.body)}</p>`
+      + (u ? `<button type="button" class="linkbtn small" data-ciread="${m.id}" aria-label="Mark as read: ${esc(shortMsg(m))}">Mark as read</button>` : `<span class="muted small">${m.ackAt ? 'Read' : 'Read on this phone. Your coach is told when you are online.'}</span>`) + '</li>'; }).join('');
+  $('#clInboxAll').hidden = n < 2;
+  $('#clMsgPop').checked = S.prefs?.coachMsgPop !== false; $('#clMsgVoice').checked = S.prefs?.coachMsgVoice === true;
+  if ($('#coachLink')?.open && !document.hidden) { let ch = false; for (const m of list) ch = INBOX.shown(S, uid, m.id) || ch; if (ch) persist(); } // the list is on screen
+}
+function openCoachInbox() {
+  tab('progress'); const c = $('#coachLink'); if (!c) return;
+  c.hidden = false; c.open = true; renderCoachInbox();
+  const first = $('#clInbox [data-ciread]') || $('#clInboxH'); first?.scrollIntoView?.({ block: 'center' }); first?.focus?.();
+}
+function readCoachMsgs(ids) {
+  const uid = cloud?.signedIn ? cloud.uid : null; if (!uid) return;
+  if (!INBOX.markRead(S, uid, ids).length) return;
+  persist(); renderCoachInbox(); ($('#clInbox [data-ciread]') || $('#clInboxH'))?.focus?.();
+  sendReadReceipts(uid).then(() => renderCoachInbox());
+}
 function renderCoachLink() {
-  renderChatCard();
+  renderChatCard(); renderCoachInbox();
   const card = $('#coachLink'); card.hidden = !cloud; if (!cloud) return;
   const signed = cloud.signedIn, coach = S.cloud?.coach;
   $('#clStep1').hidden = signed; $('#clStep2').hidden = true; $('#clStep3').hidden = !signed || !!coach; $('#clOut').hidden = !signed;
@@ -3704,27 +3789,36 @@ function demoInbox() {
   if (cloud) return;
   try { const dp = JSON.parse(localStorage.getItem('qk_demo_plan') || 'null'); if (dp && applyCoachPlan(dp.plan, dp.note, dp.at)) toast('QK updated your diet plan'); } catch {}
   let msgs = []; try { msgs = JSON.parse(localStorage.getItem('qk_demo_inbox') || '[]'); localStorage.removeItem('qk_demo_inbox'); } catch {}
-  msgs.forEach((m, i) => setTimeout(() => { say(`Message from your coach. ${m.body}`, { id: 'demomsg_' + m.id, priority: 'high' }); toast(`Coach: ${m.body}`); }, 1500 + i * 6000));
+  // 19 Dec 2026: the text is read aloud only if the member chose it, never with the sound off (as for real messages).
+  msgs.forEach((m, i) => setTimeout(() => { if (!muted) say(S.prefs?.coachMsgVoice === true ? `Message from your coach. ${m.body}` : 'New message from your coach.', { id: 'demomsg_' + m.id, priority: 'high' }); if (S.prefs?.coachMsgPop !== false) toast(`Coach: ${m.body}`); }, 1500 + i * 6000));
 }
 if (!cloud) { demoInbox(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { demoInbox(); applyShared(); renderFood(); } }); }
 if (cloud) {
   $('#clSend').onclick = async () => { const e = $('#clEmail').value.trim(); if (!e) return; try { await cloud.sendCode(e); $('#clStep2').hidden = false; toast('Code sent. Check your email.'); } catch (err) { toast(err.message); } };
-  $('#clVerify').onclick = async () => { try { await cloud.verify($('#clEmail').value, $('#clCode').value);
-    twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); resetBoard('account'); if (owner.claim(S, cloud.uid, { vault: await cycleVault() }) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
+  $('#clVerify').onclick = async () => { try { cancelCoachMsgs(); await cloud.verify($('#clEmail').value, $('#clCode').value);
+    if (S.coachInbox && S.coachInbox.uid !== cloud.uid) leaveCoachMsgs(); // another account's messages never carry over
+    twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); resetBoard('account'); if (owner.claim(S, cloud.uid, { vault: await cycleVault() }) === 'other') { cloud.signOut(); S.cloud = {}; leaveCoachMsgs(); toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
   $('#clJoin').onclick = async () => {
     try { const name = await cloud.joinCoach($('#clInvite').value.trim()); if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) setShare(S.rehab.active, false); persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
   };
   // Signing out forgets the board standing and ends usage sharing for that account (17 Dec 2026, brief §1B).
-  $('#clOut').onclick = () => { twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); lockMod.lockNow(); resetBoard('logout'); cloud.signOut(); S.cloud = {}; usageAccount(S, null); cancelBarrierPresentation(); persist(); renderCoachLink(); };
+  $('#clOut').onclick = () => { leaveCoachMsgs(); twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); lockMod.lockNow(); resetBoard('logout'); cloud.signOut(); S.cloud = {}; usageAccount(S, null); cancelBarrierPresentation(); persist(); renderCoachLink(); };
   // Delete the server account and everything stored with it (Apple 5.1.1(v)). Data on this phone stays; Settings > Delete all my data removes that.
   $('#clDelete').onclick = async () => {
     if (!confirm('Delete your coach account? This deletes your account and everything stored with it on the coach server: training, food, check-ins, chats, scores and shared rehab records. It cannot be undone. Data on this phone is not deleted.')) return;
-    try { await cloud.deleteAccount(); S.cloud = {}; S.serviceExit = { at: Date.now() }; /* the member's own explicit exit (js/usage.js reportState) */ persist(); renderCoachLink(); toast('Your coach account and its data on the server are deleted.'); }
+    try { await cloud.deleteAccount(); leaveCoachMsgs(); S.cloud = {}; S.serviceExit = { at: Date.now() }; /* the member's own explicit exit (js/usage.js reportState) */ persist(); renderCoachLink(); toast('Your coach account and its data on the server are deleted.'); }
     catch (err) { toast(`Couldn't delete it just now (${err.message}). Try again, or email us from the privacy policy.`); }
   };
   if (cloud.signedIn && S.cloud?.coach && !S.ownerUid) { S.ownerUid = cloud.uid; persist(); } // accounts from before this check own the data they made
   renderCoachLink();
+  // Coach messages: the list, the two choices, and pop-ups that waited while the app was in the background.
+  $('#clInbox').addEventListener('click', e => { const b = e.target.closest('[data-ciread]'); if (b) readCoachMsgs([+b.dataset.ciread]); else if (e.target.closest('#clInboxAll')) readCoachMsgs(INBOX.unread(S, cloud.uid).map(i => i.id)); });
+  $('#clMsgPop').onchange = e => { (S.prefs ||= {}).coachMsgPop = e.target.checked; persist(); toast(e.target.checked ? 'New coach messages pop up when the app is open.' : 'No pop-ups. New messages wait here, and Home shows how many.'); };
+  $('#clMsgVoice').onchange = e => { (S.prefs ||= {}).coachMsgVoice = e.target.checked; persist(); toast(e.target.checked ? 'QK will read new messages aloud when the sound is on. People nearby may hear them.' : 'Messages are not read aloud. You hear only that one arrived.'); };
+  $('#coachLink').addEventListener('toggle', () => renderCoachInbox());
+  $('#coachMsgHome')?.addEventListener('click', () => openCoachInbox());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) presentCoachMsgs(); });
   // An app open counts as "logged in today" for the coach; then sync anything new.
   if (cloud.signedIn && S.cloud?.coach) cloud.opened().catch(() => {}).finally(syncNow);
   else menusNow();

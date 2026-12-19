@@ -95,6 +95,7 @@ const SHELL = [
   'js/coach-squad.js',
   'js/coach-ur.js',
   'js/coach.js',
+  'js/coachinbox.js',
   'js/combine/combine.js',
   'js/combine/plates.js',
   'js/sportplay.js',

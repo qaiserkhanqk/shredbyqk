@@ -1300,6 +1300,17 @@ body.no-scroll { overflow: hidden; }
 .chat-card { position: relative; display: flex; flex-direction: column; gap: 2px; text-align: left; width: 100%; cursor: pointer; font: inherit; color: inherit; }
 .chat-card b { font-size: 1.05rem; }
 .chat-badge { position: absolute; top: 12px; right: 14px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--cta); color: var(--on-cta); font-size: .8rem; font-weight: 700; display: grid; place-items: center; }
+/* Messages from the coach (Me › Your coach, 19 Dec 2026) */
+.ci-badge { position: static; display: inline-grid; margin-left: 6px; vertical-align: middle; }
+.ci-badge[hidden] { display: none; }
+.ci-title { margin: 0; font-size: 1rem; }
+.ci-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ci-msg { border: 1px solid var(--line, rgba(127,127,127,.25)); border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px; }
+.ci-msg.unread { border-color: var(--cta); }
+.ci-msg p { margin: 0; overflow-wrap: anywhere; }
+.ci-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; justify-content: space-between; }
+.ci-new { font-size: .75rem; font-weight: 700; color: var(--cta); text-transform: uppercase; letter-spacing: .04em; }
+.ci-msg .linkbtn { justify-self: start; min-height: 44px; }
 .chat-sheet { display: flex; flex-direction: column; gap: 10px; height: 88vh; }
 .chat-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .chat-thread { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; min-height: 120px; }

@@ -86,7 +86,7 @@ async function send() {
   const names = new Map(t.map(c => [c.id, c.name]));
   try {
     if (!X.state.demo) await X.cloud.broadcast(t.map(c => c.id), title || 'QK', id => fill(body, names.get(id)));
-    X.toast(X.state.demo ? `Demo: would send to ${t.length}.` : `Sent to ${t.length}. Phones get it within the hour; the app shows it next time it opens.`);
+    X.toast(X.state.demo ? `Demo: would send to ${t.length}.` : `Sent to ${t.length}. Their app shows it at its next sync; phones with notifications allowed get it within the hour.`);
     $('#bcBody').value = ''; $('#bcTitle').value = ''; unticked = new Set(); preview();
   } catch (e) { X.toast(`Not sent: ${e.message}`); }
 }

@@ -4,6 +4,7 @@ import { CLOUD, cloudOn } from './cloud-config.js';
 import { Cloud } from './sync.js';
 import { clientCard, sortCards, overview, TEMPLATES, fill, demoData, localClient, LOCAL_ID, DEMO_INBOX, careChips, needsYou, openSupport, careWithAck, TONE, GROUP } from './dash.js';
 import { LIB } from './library.js';
+import { coachStatus } from './coachinbox.js'; // what the dashboard may say about a sent message (19 Dec 2026)
 import { byId as programById } from './programs.js';
 import { EXERCISES, allRules } from './exercises.js';
 import { retotal, FOOD_CHOICES, FOODS } from './dietplan.js';
@@ -159,12 +160,12 @@ function renderDetail() {
     ${familyShareHTML(state.raw?.profiles.find(p => p.id === c.id))}
     ${rehabHTML(c)}
     <div class="cd-msg">
-      <span class="eyebrow">${kind === 'cheer' ? 'Send a cheer' : 'Send a message'} · QK says it when they open the app</span>
+      <span class="eyebrow">${kind === 'cheer' ? 'Send a cheer' : 'Send a message'} · it waits in their app until they read it</span>
       <div class="cd-tpl">${TEMPLATES[kind].map((t, i) => `<button type="button" data-tpl="${kind}:${i}">${esc(fill(t, c.name))}</button>`).join('')}</div>
       <textarea id="cdText" maxlength="500" placeholder="Or write your own…"></textarea>
       ${dictateHTML('#cdText')}
       <button class="cta" type="button" id="cdSendMsg" data-kind="${kind}">Send to ${esc(c.name.split(' ')[0])}</button>
-      ${sent.length ? `<p class="cd-sent">Last sent ${ago(Date.parse(sent[0].created_at))}: “${esc(sent[0].body)}”${sent[0].read_at ? ' · read' : ''}</p>` : ''}
+      ${sent.length ? `<p class="cd-sent">Last sent ${ago(Date.parse(sent[0].created_at))}: “${esc(sent[0].body)}” · <span data-msgstate="${coachStatus(sent[0]).key}">${coachStatus(sent[0]).text}</span></p>` : ''}
     </div>`;
 }
 
@@ -254,7 +255,7 @@ $('#cdDetail').addEventListener('click', async e => {
     if (!state.demo) await cloud.send(c.id, e.target.dataset.kind, body);
     else if (c.id === LOCAL_ID) store.set(DEMO_INBOX, [...(store.get(DEMO_INBOX) || []), { id: Date.now(), kind: e.target.dataset.kind, body }]);
     (state.sent[c.id] ||= []).unshift({ body, created_at: new Date().toISOString() });
-    renderDetail(); toast(state.demo && c.id !== LOCAL_ID ? `Sample mode: this would be sent to ${c.name}.` : state.demo ? 'Sent. Open the app on this phone and QK will say it.' : `Sent. QK will say it to ${c.name.split(' ')[0]} when they open the app.`);
+    renderDetail(); toast(state.demo && c.id !== LOCAL_ID ? `Sample mode: this would be sent to ${c.name}.` : state.demo ? 'Sent. Open the app on this phone to see it.' : `Sent. ${c.name.split(' ')[0]} sees it in the app at its next sync; "Read" shows here once they mark it read.`);
   } catch (err) { toast(`Couldn't send: ${err.message}`); }
 });
 

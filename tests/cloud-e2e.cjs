@@ -39,8 +39,9 @@ function fakeSupabase(route) {
     return json(200, DB[t].filter(r => inList('client_id').includes(r.client_id) && mine(r.client_id)));
   }
   if (p === '/rest/v1/messages') {
-    if (req.method() === 'POST') { if (body.coach_id !== uid || DB.profiles[body.client_id]?.coach_id !== uid) return json(403, { message: 'RLS' }); DB.messages.push({ id: DB.messages.length + 1, ...body, created_at: new Date().toISOString(), read_at: null }); return json(201); }
-    if (req.method() === 'PATCH') { for (const id of inList('id')) { const m = DB.messages.find(x => x.id === +id && x.client_id === uid); if (m) m.read_at = body.read_at; } return json(204); }
+    if (req.method() === 'POST') { if (body.coach_id !== uid || DB.profiles[body.client_id]?.coach_id !== uid) return json(403, { message: 'RLS' }); DB.messages.push({ id: DB.messages.length + 1, ...body, created_at: new Date().toISOString(), read_at: null, delivered_at: null }); return json(201); }
+    // 19 Dec 2026: the app now sends delivered_at (received) and, later, read_at (the member marked it read).
+    if (req.method() === 'PATCH') { for (const id of inList('id')) { const m = DB.messages.find(x => x.id === +id && x.client_id === uid); if (m) for (const k of ['read_at', 'delivered_at']) if (k in body && !m[k]) m[k] = body[k]; } return json(204); }
     if (q('client_id')) return json(200, DB.messages.filter(m => m.client_id === uid && !m.read_at));
     return json(200, DB.messages.filter(m => m.coach_id === uid));
   }
@@ -118,11 +119,20 @@ function fakeSupabase(route) {
   await k.fill('#cdText', 'Huge first session, Sara!'); await k.click('#cdSendMsg'); await k.waitForTimeout(300);
   check('server: the cheer was stored for Sara', DB.messages.length === 1 && DB.messages[0].client_id === 'client-0');
 
-  // Client opens the app again: QK reads the message.
-  await c.reload(); await c.waitForTimeout(2500);
-  const caption = await c.textContent('[data-coach-caption]').catch(() => '');
-  check('client: QK reads the coach\'s message out', /Message from QK\. Huge first session, Sara!/.test(caption) || /QK: Huge first session/.test(await c.textContent('#toast')), caption);
-  check('server: message marked read', !!DB.messages[0].read_at);
+  // Client opens the app again: the message pops up.
+  // 19 Dec 2026 (follow-up brief Phase 4): changed deliberately. Was: QK read the text aloud and the server got read_at
+  // straight after the fetch. Now the text pops up (read aloud only if the member chose it), the server is told
+  // "delivered", and read_at comes only when Sara presses "Mark as read" (tests/coach-msgs.cjs covers the edge cases).
+  await c.reload(); await c.waitForTimeout(3000);
+  check('client: the coach\'s message pops up', /QK: Huge first session, Sara!/.test(await c.textContent('#toast')), await c.textContent('#toast'));
+  check('server: delivered, not marked read on fetch', !!DB.messages[0].delivered_at && !DB.messages[0].read_at, JSON.stringify(DB.messages[0]));
+  await k.reload(); await k.waitForTimeout(800); await k.click('[data-client=client-0]'); await k.waitForTimeout(200);
+  check('coach: says Delivered, not Read', /Delivered, not read yet/.test(await k.textContent('#cdDetail')) && !/· Read\b/.test(await k.textContent('#cdDetail')), (await k.textContent('.cd-sent').catch(() => '')));
+  await c.click('#meBtn'); if (!(await c.evaluate(() => document.getElementById('coachLink').open))) await c.click('#coachLink summary');
+  await c.click('#clInbox [data-ciread]'); await c.waitForTimeout(500);
+  check('server: read receipt after Sara marked it read', !!DB.messages[0].read_at);
+  await k.reload(); await k.waitForTimeout(800); await k.click('[data-client=client-0]'); await k.waitForTimeout(200);
+  check('coach: now says Read', /· Read/.test(await k.textContent('.cd-sent')), await k.textContent('.cd-sent'));
   // Chat: Sara messages QK; Muhammad (tools/chat-assistant.mjs, with a stand-in model) answers from her profile.
   const { answer } = await import('../tools/chat-assistant.mjs');
   const db = {
