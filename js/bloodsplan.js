@@ -133,6 +133,16 @@ export function retireLegacyFerritin(w) {
 }
 /** A result older than this never changes the plan or suggests a supplement: it is due for a retest instead. */
 export const STALE_DAYS = 365;
+/**
+ * The latest saved result for one marker under this file's rule, for any screen that reads a single value (Food's
+ * supplement guide and Muhammad's supplement answer read vitamin D through this, journey brief, 19 Dec 2026): only valid
+ * saved results (B.validLog: confirmed before saving, a corrected report replaces the old one, a removed one is gone),
+ * the latest by sample date, and nothing when it is over STALE_DAYS old. Returns the entry or null.
+ */
+export function freshLatest(S, markerId, now = Date.now()) {
+  const xs = logOf(S).filter(e => e.id === markerId).sort((a, b) => a.at - b.at), e = xs[xs.length - 1] || null;
+  return e && now - e.at <= STALE_DAYS * DAY ? e : null;
+}
 const sigOf = (e, stale) => JSON.stringify([e.id, e.at, e.si, e.unit || null, e.lo ?? null, e.hi ?? null, !!stale]);
 export function update(S, now = Date.now()) {
   const w = ensure(S), log = logOf(S), sex = sexOf(S);

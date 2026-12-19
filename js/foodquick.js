@@ -11,6 +11,7 @@
 // - Ramadan: meals become Sehri, Iftar and Late.
 import { DISH } from './nutrition.js';
 import { refAllowed } from './dietplan.js';
+import { eatenFood } from './evidence.js';
 
 /* Exclusions (13 Dec 2026 review, food.md F1): every one-tap suggestion here takes the client's confirmed rules
  * ({ diet, avoid, noTags }) and leaves out anything they rule out, or anything whose ingredients the app doesn't know
@@ -69,7 +70,9 @@ export function mealGroups(log = []) {
  */
 export function usualMeals(log = [], meal, now = Date.now(), max = 5, rules = null) {
   const since = now - 30 * DAY, today = dayKey(now);
-  const groups = mealGroups(log.filter(e => e.at >= since && e.at <= now)).filter(g => g.meal === meal);
+  // Repeats come from real meals only (19 Dec 2026, journey brief "Meal entry and repeats"): a deleted, demo, unconfirmed,
+  // zero-portion or duplicate entry never becomes a one-tap usual.
+  const groups = mealGroups(eatenFood(log, now).filter(e => e.at >= since)).filter(g => g.meal === meal);
   const todays = new Set(groups.filter(g => g.day === today).map(g => sig(g.items)));
   const by = new Map();
   for (const g of groups) {
@@ -96,7 +99,7 @@ function kcalOf(item, log) { const e = [...log].reverse().find(x => x.ref && sig
 /** The items of one meal (or the whole day, meal = null) on the day `daysAgo` before `now`. */
 export function copyOf(log = [], daysAgo = 1, meal = null, now = Date.now()) {
   const k = dayKey(now - daysAgo * DAY);
-  return log.filter(e => e.ref && dayKey(e.at) === k && (!meal || e.meal === meal)).sort((a, b) => a.at - b.at).map(e => ({ ...itemOf(e), meal: e.meal }));
+  return eatenFood(log, now).filter(e => e.ref && dayKey(e.at) === k && (!meal || e.meal === meal)).sort((a, b) => a.at - b.at).map(e => ({ ...itemOf(e), meal: e.meal }));
 }
 
 /* ---------- Saved meals ---------- */

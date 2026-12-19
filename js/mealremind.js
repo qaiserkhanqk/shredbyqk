@@ -98,8 +98,19 @@ export function catchUp({ usual, logged = new Set(), sent = [], since, now = Dat
     const u = usual[s]; if (!u || logged.has(s) || sent.includes(s)) return false;
     const m = u.min + GRACE_MIN; if (m >= 24 * 60 || quiet(m)) return false;
     const at = start.getTime() + m * 60e3;
-    return at > from && at <= now;
+    // 19 Dec 2026 (journey brief): only within the window an open app would still show it (LATE_MAX_MIN, as in plan()),
+    // so a skipped breakfast is never pushed at night when the app is next opened.
+    return at > from && at <= now && now - at <= LATE_MAX_MIN * 60e3;
   });
+}
+/**
+ * Which meals count as eaten on a day, for the reminders (journey brief, 19 Dec 2026). Reproduced on v306: one chai at
+ * breakfast time marked Breakfast as logged, so its reminder never came. A drink on its own is a logged item, not a
+ * completed meal; anything else in the slot is. isDrink(e) is supplied by the caller (Nutrition's dish kind 'drink').
+ * entries: that day's food entries, already filtered to real ones (js/evidence.js eatenFood).
+ */
+export function mealsEaten(entries = [], isDrink = () => false) {
+  return new Set(entries.filter(e => e?.meal && !isDrink(e)).map(e => e.meal));
 }
 /** One in-app nudge for the meals caught up on open. */
 export function nudgeText(slots) {

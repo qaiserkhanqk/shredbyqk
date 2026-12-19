@@ -50,7 +50,13 @@ check('tomorrow can be planned ahead (for the phone to fire with the app closed)
 // ---- Catching up when the app opens (web: no push while closed)
 const cu = o => M.catchUp({ usual, ...o });
 check('closed since 11 am, opened 3 pm, lunch not logged: one nudge for lunch', cu({ since: at(0, 11, 0, 0), now: at(0, 15, 0, 0) }).join() === 'Lunch');
-check('closed all day, opened 10 pm: breakfast and lunch in one nudge (dinner not due yet)', cu({ since: at(1, 21, 0, 0), now: at(0, 21, 30, 0) }).join() === 'Breakfast,Lunch');
+// 19 Dec 2026 (journey brief, Additional paths for food.js): a skipped breakfast is never pushed at night. The catch-up on
+// opening now uses the same window as a reminder that falls due while the app is open (LATE_MAX_MIN after its time),
+// so opening at 9:30 pm brings up nothing from the morning. Was: 'Breakfast,Lunch'. Invariants kept: dinner not due yet
+// is not nudged; a meal whose time passed recently is still nudged once (next checks).
+check('closed all day, opened 9:30 pm: breakfast and lunch from hours ago are not pushed at night (dinner not due yet)', cu({ since: at(1, 21, 0, 0), now: at(0, 21, 30, 0) }).length === 0, cu({ since: at(1, 21, 0, 0), now: at(0, 21, 30, 0) }));
+check('closed all day, opened 3:30 pm: only lunch (its time passed 75 minutes ago), not this morning\'s breakfast', cu({ since: at(1, 21, 0, 0), now: at(0, 15, 30, 0) }).join() === 'Lunch');
+check('the catch-up window is the open-app window: 2 hours after the reminder time, then nothing', cu({ now: at(0, 16, 14, 0) }).join() === 'Lunch' && cu({ now: at(0, 16, 16, 0) }).length === 0);
 check('opened before the reminder time: nothing', cu({ since: at(0, 11, 0, 0), now: at(0, 14, 0, 0) }).length === 0);
 check('the app was open when it came (it was handled then): nothing', cu({ since: at(0, 14, 30, 0), now: at(0, 15, 0, 0) }).length === 0);
 check('logged meal: nothing', cu({ since: at(0, 11, 0, 0), now: at(0, 15, 0, 0), logged: new Set(['Lunch']) }).length === 0);
@@ -59,7 +65,8 @@ check('yesterday\'s missed meals are not brought up today', cu({ since: at(2, 9,
 check('opened in quiet hours (11:30 pm): nothing shown', cu({ since: at(0, 11, 0, 0), now: at(0, 23, 30, 0) }).length === 0);
 check('a reminder time inside quiet hours is never caught up', M.catchUp({ usual: nightOwl, since: at(1, 20, 0, 0), now: at(0, 22, 0, 0) }).length === 0);
 check('Ramadan mode or off: nothing', cu({ since: at(0, 11, 0, 0), now: at(0, 15, 0, 0), ramadan: true }).length === 0 && cu({ since: at(0, 11, 0, 0), now: at(0, 15, 0, 0), on: false }).length === 0);
-check('no "last open" yet: counts from the start of today', cu({ now: at(0, 15, 0, 0) }).join() === 'Breakfast,Lunch');
+// 19 Dec 2026: was 'Breakfast,Lunch'; breakfast's reminder (9:15) is more than LATE_MAX_MIN old at 3 pm (see above).
+check('no "last open" yet: counts from the start of today, within the open-app window', cu({ now: at(0, 15, 0, 0) }).join() === 'Lunch' && cu({ now: at(0, 10, 0, 0) }).join() === 'Breakfast');
 check('nudge words: one meal', M.nudgeText(['Lunch']) === 'Lunch isn\'t logged yet today. A quick photo or "say what you ate" does it. No worries if you skipped it.', M.nudgeText(['Lunch']));
 check('nudge words: two meals in one line', /^Breakfast and lunch aren't logged yet today\./.test(M.nudgeText(['Breakfast', 'Lunch'])) && /skipped them\.$/.test(M.nudgeText(['Breakfast', 'Lunch'])));
 
