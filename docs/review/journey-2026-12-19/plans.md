@@ -33,12 +33,12 @@ Acceptance file (unchanged, never edited) — `QK-Client-Journey-Checks.mjs`:
 | Asia/Karachi | 28 checks · 3 pass · 25 gaps | 28 checks · 8 pass · 20 gaps (01–05 now PASS; 06–25 unchanged; controls 26–28 PASS) |
 | Asia/Dubai | 28 checks · 3 pass · 25 gaps | 28 checks · 8 pass · 20 gaps (same) |
 
-New unit test `tests/journey-plans.test.mjs` (added to `test:unit`): 87 cases incl. legacy display dates, cross-midnight
+New unit test `tests/journey-plans.test.mjs` (added to `test:unit`): 89 cases incl. legacy display dates, cross-midnight
 (offer at 23:50 refused at 00:10), coach lock, move-in/out, cancellation (Not now, Keep), Undo (rest and weekly
 minutes), later sync (training recorded on a rest day counts as completed), the shared prompt allowance, one Home
 decision, after-set-up destination, Talk, declined tools and the Mind funnel.
 Run at base with a shim for the missing helpers: **22 passed, 39 failed** (first 61 cases) in both zones.
-After: **87 passed, 0 failed** in both zones.
+After: **89 passed, 0 failed** in both zones.
 
 Related unit suites rerun in both zones after the change: see "Full unit suite" below.
 
@@ -66,11 +66,14 @@ Migrations: none. No stored shape is removed: old `planChange` entries (display-
 ## Not done / not verified
 
 - Checks 06–25 belong to other helpers and are untouched.
-- The barrier questions now share the one-a-day allowance; on a day the evening train question was already shown,
-  "What got in the way?" waits for another day. That is the brief's rule; QK may want the barrier card exempt.
+- [J] "What got in the way?" and "Welcome back" honour every switch (off, muted, just listen, day one) but keep their
+  own stricter pacing instead of the shared one-a-day/one-a-week pacing (found by `tests/retention-1215.cjs`: a Home
+  "later" question shown earlier the same day hid the barrier question for up to a week). Showing them still uses up
+  the day's allowance. The follow-ups ("Does it keep happening?", "What would you change?") take the full allowance.
 - Not run on a real phone.
 
 ## Needs QK
 
 - Confirm the post-set-up order above.
-- Whether the barrier card should count against the one-optional-question-a-day allowance (current: yes, per brief).
+- Confirm that "What got in the way?" and "Welcome back" may show on a day another optional question was already shown
+  (current: yes, they use their own pacing; the person's switches always apply).

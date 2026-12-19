@@ -24,7 +24,12 @@ import { allowed as askAllowed, shown as askShown } from './askbudget.js';
  * after "Don't ask me optional questions". The card's own stricter limits (3-week gap, snooze, two unanswered days) stay.
  * A goal reached, Undo and an accepted change are not optional questions and are never held back by this. */
 export const ASK_TOPIC = Object.freeze({ due: 'barrier', recurring: 'barrier-recurring', fit: 'barrier-fit', welcome: 'barrier-welcome' });
-const mayAsk = (S, which, now) => askAllowed(S, ASK_TOPIC[which], now).ok;
+// [J] "What got in the way?" (after confirmed skips) and "Welcome back" (after a break) already have their own, stricter
+// pacing (a 3-week gap; once per break) and their answer changes the next session, so the shared daily/weekly pacing
+// does not hold them back; every switch the person set (off, muted, just listen) and day one still do, and showing them
+// still uses up the day's allowance so other optional questions wait. The follow-ups take the full allowance.
+const OWN_PACE = Object.freeze(['due', 'welcome']);
+const mayAsk = (S, which, now) => { const r = askAllowed(S, ASK_TOPIC[which], now); return r.ok || (OWN_PACE.includes(which) && (r.why === 'one-a-day' || r.why === 'one-a-week')); };
 /** Count a barrier question as shown in the shared allowance (call once it was in front of the person). */
 export const markShown = (S, which, now = Date.now()) => { if (S && ASK_TOPIC[which]) askShown(S, ASK_TOPIC[which], now); };
 

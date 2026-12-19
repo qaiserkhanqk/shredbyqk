@@ -130,6 +130,9 @@ check('the proposal carries its day', offer(legacy).day === today);
   const mk = prefs => { const S = { ...base(), plan: { days: [1, 3, 6], setAt: now - 30 * DAY }, prefs }; S.oppLog = skipsOf(S).map(day => ({ day, id: 'plan', status: 'missed', at: now - DAY })); return S; };
   check('control: confirmed skips → "What got in the way?"', !!BR.due(mk({}), now));
   check('global off: no "What got in the way?"', BR.due(mk({ askNone: true }), now) === null);
+  const paced = mk({}); ASK.shown(paced, 'later:activity', now - 60e3);
+  check('"What got in the way?" keeps its own 3-week pacing: another question earlier today does not hide it', !!BR.due(paced, now));
+  check('…but "just listen" does', BR.due(mk({ listenUntil: now + 36e5 }), now) === null);
   check('muted: no "What got in the way?"', BR.due(mk({ mutedTopics: [BR.ASK_TOPIC.due] }), now) === null);
   // Welcome back after a break honours it too; the safety and goal cards do not depend on it.
   const W = { ...base(), plan: { days: [1, 3, 6] }, sessions: [{ at: now - 30 * DAY }], prefs: { askNone: true } };
