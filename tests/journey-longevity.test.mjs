@@ -96,7 +96,13 @@ const DAY = 864e5, now = Date.now();
   ok('Home card follows tracking: off means no card', !CV.cycleHomeCard(woman, { tracking: false }));
   ok('under 18 by age: no row', !rows({ profile: { age: 16, gender: 'woman', sex: 'female' } }).some(r => r.id === 'cycle'));
   ok('under 18 by band only: no row and no offer', !rows({ profile: { ageBand: 'under18', gender: 'woman', sex: 'female' } }).some(r => r.id === 'cycle') && !CV.cycleOffered({ profile: { ageBand: 'under18', gender: 'woman' } }));
-  ok('a man: no row even with old cycle data', !rows({ profile: { gender: 'man', sex: 'male' }, cycle: { on: true } }).some(r => r.id === 'cycle'));
+  // 20 Dec 2026 (journey brief, integrator): changed on purpose. Someone who already tracks or has saved periods keeps
+  // their own records whatever the gender answer (the v306 row showed them; the journey simulation flagged the loss).
+  // Kept: no row for a man without Cycle data, and Cycle is never OFFERED to a man.
+  ok('a man with his own cycle data keeps the row', rows({ profile: { gender: 'man', sex: 'male' }, cycle: { on: true } }).some(r => r.id === 'cycle'));
+  ok('a man without cycle data: no row, no offer', !rows({ profile: { gender: 'man', sex: 'male' } }).some(r => r.id === 'cycle') && !CV.cycleOffered({ profile: { gender: 'man', age: 30 } }));
+  ok('own cycle data under 18: still no row', !rows({ profile: { age: 16, gender: 'woman', sex: 'female' }, cycle: { on: true } }).some(r => r.id === 'cycle'));
+  ok('own cycle data but the feature hidden: no row', !rows({ profile: { gender: 'man', sex: 'male' }, prefs: { cycleHidden: true }, cycle: { on: true } }).some(r => r.id === 'cycle'));
   ok('unknown age: row allowed (the Cycle screen asks), offer withheld', rows({ profile: { sex: 'female' } }).some(r => r.id === 'cycle') && !CV.cycleOffered({ profile: { gender: 'woman' } }));
   ok('tracking switched on with no sex on file: row shown when the caller passes tracking', LG.records([], { profile: {} }, { cycleTracking: true }).some(r => r.id === 'cycle'));
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');

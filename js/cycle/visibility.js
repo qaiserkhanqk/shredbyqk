@@ -6,8 +6,9 @@
 //                        Longevity). Her saved data is untouched; clearing the preference brings it back.
 //   hiding the details   "Hide details on Home" (localStorage qk_cycle_home_discreet, js/app.js drawHomeCycle): only the
 //                        Home card goes plain ("Open Cycle"). The feature, the Longevity row and Cycle itself stay.
-// The age and sex rules are the ones Cycle already uses (js/app.js applyCycleFlag and cycleEligible): never for a man
-// (his own sign-up answer), never for anyone known to be under 18 (an exact age or the under-18 band).
+// The age and sex rules are the ones Cycle already uses (js/app.js applyCycleFlag and cycleEligible): it is never
+// OFFERED to a man (his own sign-up answer) and never shown to anyone known to be under 18 (an exact age or the
+// under-18 band). Someone who already tracks or has saved periods keeps their own records (20 Dec 2026).
 
 /** Known to be under 18: an exact age below 18, or the under-18 age band. Unknown age is not "under 18". */
 export const isMinor = (p = {}) => p.ageBand === 'under18' || (p.age != null && p.age !== '' && Number.isFinite(+p.age) && +p.age < 18);
@@ -27,8 +28,15 @@ export const cycleOffered = S => { const p = S?.profile || {}; return cycleAllow
  */
 export const cycleRowShown = (S, { tracking = false } = {}) => {
   const p = S?.profile || {};
-  return cycleAllowed(S) && (p.sex === 'female' || !!S?.cycle?.periods?.length || !!S?.cycle?.on || !!tracking);
+  if (cycleHidden(S) || isMinor(p)) return false;
+  // 20 Dec 2026 (integrator): someone who already tracks, or has saved periods, keeps their own records whatever the
+  // gender answer says (the old Longevity row showed them; trans men and others track cycles). Only the OFFER is
+  // limited to adult women (cycleOffered).
+  if (ownCycleData(S, tracking)) return true;
+  return cycleAllowed(S) && p.sex === 'female';
 };
+/** The person already uses Cycle: tracking on, or saved periods. */
+export const ownCycleData = (S, tracking = false) => !!tracking || !!S?.cycle?.on || !!S?.cycle?.periods?.length;
 
 /** The Home card: tracking switched on and the feature not hidden. Hiding the details on Home is a separate choice. */
-export const cycleHomeCard = (S, { tracking = false } = {}) => !!tracking && cycleAllowed(S);
+export const cycleHomeCard = (S, { tracking = false } = {}) => !!tracking && !cycleHidden(S) && !isMinor(S?.profile || {});
