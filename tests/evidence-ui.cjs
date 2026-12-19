@@ -26,8 +26,9 @@ const T0 = Date.parse('2026-12-19T21:00:00+04:00'), at = iso => Date.parse(iso);
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     const seed = f => p.evaluate(f).then(() => p.reload()).then(() => p.waitForTimeout(900)).then(() => finishSignUp(p)).then(() => p.waitForTimeout(500));
     const home = async () => { await p.evaluate(() => scrollTo(0, 0)); await p.click('.tabs [data-tab=today]').catch(() => {}); await p.waitForTimeout(500); };
-    const openWins = async () => { const w = await p.$('#scoreCard [data-hs=wins]'); if (w && (await w.getAttribute('aria-expanded')) !== 'true') await w.click(); await p.waitForTimeout(250); };
-    const winsText = () => p.evaluate(() => (document.querySelector('#scoreCard')?.textContent || '').replace(/\s+/g, ' ').trim());
+    // 19 Dec 2026 (final brief §4 merge): the wins moved out of the score card into their own box, #homeWins.
+    const openWins = async () => { const w = await p.$('#homeWins [data-hs=wins]'); if (w && (await w.getAttribute('aria-expanded')) !== 'true') await w.click(); await p.waitForTimeout(250); };
+    const winsText = () => p.evaluate(() => (document.querySelector('#homeWins')?.textContent || '').replace(/\s+/g, ' ').trim());
     const size = `${vp.width}x${vp.height}`;
     try {
       await p.goto('https://shred.local/'); await p.waitForTimeout(600); await finishSignUp(p); await p.waitForTimeout(600);
@@ -43,7 +44,7 @@ const T0 = Date.parse('2026-12-19T21:00:00+04:00'), at = iso => Date.parse(iso);
       const ev = await p.evaluate(async () => { const m = await import('/js/evidence.js'); const S = JSON.parse(localStorage.getItem('shred_qk_v1')); const k = m.keyOf(Date.now()); const e = m.dayEvidence(S, k); return { mind: e.mind, nutrition: { meals: e.nutrition.meals, met: e.nutrition.met, pending: e.nutrition.pending } }; });
       check(`${size} early calm + two pending meals: mind not met, no meals counted`, ev.mind.met === false && ev.nutrition.meals === 0 && ev.nutrition.met === false, JSON.stringify(ev));
       check(`${size} Home shows no Mind or Food win for them`, !/Mind · You took time/.test(txt) && !/Food · You logged your meals/.test(txt), txt.slice(0, 400));
-      await p.locator('#scoreCard').screenshot({ path: path.join(OUT, `${TAG}-home-unfinished-${size}.png`) });
+      await p.locator('#homeWins').screenshot({ path: path.join(OUT, `${TAG}-home-unfinished-${size}.png`) });
       // The genuine version: a finished calm break and both meals confirmed.
       await seed(`(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1'));
         S.calm.push({ at: ${at('2026-12-19T18:00:00+04:00')}, minutes: 5, planned: 5, goal: 'calm' });
@@ -54,7 +55,7 @@ const T0 = Date.parse('2026-12-19T21:00:00+04:00'), at = iso => Date.parse(iso);
       check(`${size} finished calm + two confirmed meals: both met`, ev2.mind && ev2.finished === 1 && ev2.meals === 2 && ev2.met, JSON.stringify(ev2));
       txt = await winsText();
       check(`${size} Home now shows the Mind and Food wins`, /Mind · You took time/.test(txt) && /Food · You logged your meals/.test(txt), txt.slice(0, 400));
-      await p.locator('#scoreCard').screenshot({ path: path.join(OUT, `${TAG}-home-finished-${size}.png`) });
+      await p.locator('#homeWins').screenshot({ path: path.join(OUT, `${TAG}-home-finished-${size}.png`) });
     } catch (e) { check(`${size} run`, false, e.stack); }
     await c.close();
   }

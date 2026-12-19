@@ -1971,11 +1971,22 @@ function onSnapClick(e) {
       return;
     }
     snap = null; $('#foodPhotoBox').hidden = true; $('#foodPhotoBox').innerHTML = '';
+    ghostTapGuard(); // the card just vanished: a second tap of a double tap must not land on what slid under the finger
     renderFood();
     const n = go.length, logged = go.map(x => x.id);
     if (ctx.toastAct) ctx.toastAct(n > 1 ? `${n} dishes logged` : 'Logged', 'Undo', () => { const L = F().log; for (let i = L.length - 1; i >= 0; i--) if (logged.includes(L[i].id)) L.splice(i, 1); ctx.persist(); renderFood(); ctx.toast('Removed'); });
     else ctx.toast(n > 1 ? `${n} dishes logged` : 'Logged');
   }
+}
+// Ghost-tap guard (19 Dec 2026, final brief §6): a double tap on Log meal logged once, but the second tap then landed on
+// "Add by hand", which slides into the place of the closed review card, and opened Quick add (found by
+// tests/snap-review-1219.cjs after the final-brief merge). For 600 ms after the card closes, taps on Nutrition are
+// swallowed (one tap at most); the Undo toast sits outside #food and still works. 500 ms [J]: the usual double-tap window.
+let tapGuardUntil = 0, tapGuardOn = false;
+function ghostTapGuard() {
+  tapGuardUntil = performance.now() + 500;
+  if (tapGuardOn) return; tapGuardOn = true;
+  $('#food')?.addEventListener('click', e => { if (performance.now() < tapGuardUntil) { tapGuardUntil = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 }
 /**
  * The Snap button (Nutrition): shown only with the photo server AND an adult. Under 18 or age unknown, one plain

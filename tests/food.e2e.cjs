@@ -713,7 +713,9 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   // 15 Dec 2026 (Home, daily wins and leaderboard brief §2): the card shows a summary; the scores are one tap away.
   if (await p.$('#scoreCard .hs-sum[aria-expanded=false]')) { await p.click('#scoreCard .hs-sum'); await p.waitForTimeout(200); }
   const sc = await p.textContent('#scoreCard');
-  check('Today shows the score card (health, fitness age, four scores)', /Health score/.test(sc) && /Fitness age/.test(sc) && /Nutrition/.test(sc) && /Workout/.test(sc), sc.slice(0, 160));
+  // 19 Dec 2026 (final brief §4): one grid of eight tiles labelled Health, Nutrition, Activity, Workout, Sleep, Recovery,
+  // Brain and Fitness age (no 'Health score' heading any more).
+  check('Today shows the score card (health, fitness age, four scores)', /Health/.test(sc) && /Fitness age/.test(sc) && /Nutrition/.test(sc) && /Workout/.test(sc), sc.slice(0, 160));
   await p.click('#scoreCard [data-score=nutrition]');
   check('tapping a score shows why and the next step', /Next step:|Fix first:/.test(await p.textContent('#scoreCard')));
   await p.$eval('#scoreCard', el => el.scrollIntoView()); await shot('8-scores');

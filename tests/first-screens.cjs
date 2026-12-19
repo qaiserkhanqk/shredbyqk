@@ -87,7 +87,9 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       for (const targets of [true, false]) {
         const { c, p } = await member(w, h, { targets }); await go(p, 'food', `food-${targets ? 'targets' : 'no-targets'}-${w}`);
         const bar = await barTop(p), cal = await rect(p, '#foodCal .fcal-strip'), sum = await rect(p, '#foodToday');
-        const log = await p.evaluate(() => { const e = [...document.querySelectorAll('#food button, #food input[type=search]')].find(x => x.getClientRects().length && /log food/i.test(x.textContent + ' ' + (x.getAttribute('aria-label') || ''))) || document.querySelector('#foodSearch');
+        // 19 Dec 2026 (final brief §6): "Snap your meal" (#foodPhotoBtn) is now the first logging action under the day's numbers;
+        // the plan card's "+ Log food" moved below the add bar. Either one counts as the Log food action.
+        const log = await p.evaluate(() => { const snap = document.querySelector('#foodPhotoBtn'); const e = (snap && snap.getClientRects().length ? snap : null) || [...document.querySelectorAll('#food button, #food input[type=search]')].find(x => x.getClientRects().length && /log food/i.test(x.textContent + ' ' + (x.getAttribute('aria-label') || ''))) || document.querySelector('#foodSearch');
           const r = e?.getBoundingClientRect(); return r && r.height ? { top: Math.round(r.top), bottom: Math.round(r.bottom), what: (e.textContent || e.id).trim().slice(0, 30) } : null; });
         const tag = targets ? 'with targets' : 'before targets';
         check(`${w}×${h} Nutrition ${tag}: a date strip first, then the intake summary`, !!cal && !!sum && cal.top < sum.top && cal.bottom <= bar, JSON.stringify({ cal, sum, bar }));

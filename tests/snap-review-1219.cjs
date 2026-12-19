@@ -108,12 +108,17 @@ const today = () => new Date(Date.UTC(2026, 11, 16)).toISOString().slice(0, 10);
     await p.dblclick('#snapDone'); await settle(p, 300);
     const L = await logged(p);
     check('double tap on Log meal logs once', L.length === 1, L.length);
+    // 19 Dec 2026 (found in the final-brief merge): the second tap used to open Add by hand's Quick add sheet.
+    check('double tap on Log meal opens nothing else (no Quick add sheet)', await p.evaluate(() => document.querySelector('#foodSheet').hidden));
     check('logged at 0.25 servings', L.length === 1 && L[0].servings === 0.25, L);
     check('quarter of the serving: kcal and protein are exactly a quarter', L.length === 1 && near(L[0].kcal, one.kcal / 4) && near(L[0].protein, one.protein / 4) && near(L[0].kcal, q.kcal), { L, one });
     const st = await stored(p);
     check('saved to storage at 0.25 servings with the quarter numbers (what sync sends)', st.length === 1 && st[0].servings === 0.25 && near(st[0].kcal, one.kcal / 4), st);
     check('the diary row shows ¼ katori', /¼ katori/.test(await p.textContent('#foodLog')), await p.textContent('#foodLog'));
     // Edit the logged quarter: the sheet shows ¼ and − does not push it up
+    // 19 Dec 2026: after Log meal, Nutrition swallows one stray tap for 500 ms (a double tap's second tap); a person reaches
+    // the diary row well after that.
+    await p.waitForTimeout(600);
     await p.click(`#foodLog [data-edit="${L[0].id}"]`); await settle(p, 300);
     const sheetTxt = await p.textContent('#foodSheet');
     const hadMinus = await p.evaluate(() => { const b = document.querySelector('#foodSheet [data-step^="-"]'); b?.click(); return !!b; }); await settle(p);
