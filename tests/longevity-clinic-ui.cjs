@@ -53,9 +53,13 @@ const shot = (p, name) => p.screenshot({ path: path.join(SHOTS, name), fullPage:
   await p.setInputFiles('#spFile', { name: 'scalp.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
   await p.waitForSelector('#spReview:not([hidden]) #spReadout', { timeout: 15000 });
   check('Photo shows "What your photo shows" at once, before saving', await p.evaluate(() => /In short/.test(document.querySelector('#spReadout').textContent)));
-  check('Photo reads flake-like specks in plain words', await p.evaluate(() => /specks/i.test(document.querySelector('#spReadout [data-ro=flakes]')?.textContent || '')), await p.evaluate(() => document.querySelector('#spReadout')?.textContent));
+  // 19 Dec 2026 (QK final brief §5): no guessed hair-against-scalp answer any more. Until it is answered, scalp skin is
+  // not read; answering it in the photo card reads the specks in plain words.
+  check('No tone answer: scalp skin not read, and the card asks for it', await p.evaluate(() => !document.querySelector('#spReadout [data-ro=flakes]') && /hair against your scalp/.test(document.querySelector('#spSkinWhy')?.textContent || '')));
+  await p.click('#spToneNow [data-sptonenow=darker]'); await p.waitForSelector('#spReview:not([hidden]) #spReadout', { timeout: 15000 });
+  check('Photo reads light specks in plain words', await p.evaluate(() => /specks/i.test(document.querySelector('#spReadout [data-ro=flakes]')?.textContent || '')), await p.evaluate(() => document.querySelector('#spReadout')?.textContent));
   check('"Start with" list and the full plan are under the photo', await p.evaluate(() => document.querySelectorAll('#spFirst li').length >= 1 && !!document.querySelector('#spNowPlan [data-lppart=care]')));
-  check('The tone question sits in the photo card with a guess', await p.evaluate(() => !!document.querySelector('#spToneNow [data-sptonenow=darker].on')));
+  check('The tone question sits in the photo card, now answered', await p.evaluate(() => !!document.querySelector('#spToneNow [data-sptonenow=darker].on'))); // 19 Dec 2026: answered above, not guessed
   await p.click('#spReview [data-sprate=itch]'); await p.waitForTimeout(150);
   check('Ticking "Itch" updates the summary', await p.evaluate(() => /itchy/.test(document.querySelector('#spReadout').textContent)));
   await p.evaluate(() => document.querySelector('#spReview').scrollIntoView()); await shot(p, '02b-scalp-photo-result.png');

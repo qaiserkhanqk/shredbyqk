@@ -10,7 +10,7 @@
 //  - Coaching: small win after a break, a smaller restart, and the reached-goal choices from js/goalrecord.js with
 //    preview, confirm, keep as it is and undo. Nothing is changed without a tap on Confirm.
 //  - The six-cue practice moved to Mind (js/twin/practice.js), so the drill exists once.
-//  - Anatomy opens through the host (onAnatomy) and only the views the host allows; no direct Atlas import here.
+//  - Anatomy opens through the host (onAnatomy) and only the views the host allows; no 3D atlas here (retired 19 Dec 2026).
 //  - The kit's demo mode and sample labels are gone (no sample data ships).
 import { fields, groups, shift, trend, compare, baseline, results, month, muscle, environment, pattern, scenario, review, WINDOWS } from './core.js';
 
@@ -66,7 +66,6 @@ export function mount(container, model, { onAction, onNav, onAnatomy, onGoal, on
   <input type="range" id="frame" min="0" value="0" aria-label="Replay frame"><output id="angle" aria-live="polite"></output><button type="button" id="play">Play</button>
   <p>One angle only. It does not recreate your whole movement.</p></div><div class="stack" id="moveLinks"></div></details>
   <details><summary>Explore a training schedule</summary><label>Sessions each week<input id="days" type="range" min="0" max="7" value="3"></label><label>Minutes each session<input id="minutes" type="range" min="5" max="120" step="5" value="30"></label><output id="plan"></output><p>Time only. Your plan stays as it is.</p></details>
-  <details id="atlasBox" hidden><summary>Explore body systems</summary><p>Reference models for learning. They are not pictures of your body.</p><div class="stack" id="atlas"></div></details>
   <details id="monthly"><summary>Month so far</summary><div id="story"></div></details>
   <p id="foot"></p><div class="stack" id="footLinks"></div></article>`;
   const el = id => root.getElementById(id), put = (id, str) => { el(id).textContent = str; };
@@ -188,8 +187,6 @@ export function mount(container, model, { onAction, onNav, onAnatomy, onGoal, on
 
   const plan = () => { const d = +el('days').value, t = +el('minutes').value, a = scenario(d, t); put('plan', `${d} × ${t} min = ${a.weekly} min a week · ${a.fourWeeks} min over four weeks`); };
   el('days').oninput = el('minutes').oninput = plan; plan();
-  const sys = anatomy.filter(x => x.where === 'systems');
-  if (sys.length) { el('atlasBox').hidden = false; for (const a of sys) add('atlas', 'button', a.label, () => onAnatomy?.(a.id)); }
 
   const m = month(s);
   add('story', 'p', m.sessions ? `${m.sessions} completed workout${m.sessions === 1 ? '' : 's'} on ${m.days} day${m.days === 1 ? '' : 's'} this month` + (m.timed ? ` · ${m.minutes} min timed (${m.timed} of ${m.sessions} timed)` : '') + '.' : 'No completed workouts this month yet.');

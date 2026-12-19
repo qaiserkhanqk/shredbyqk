@@ -1,12 +1,9 @@
 // Prototype switches outside cycle tracking (js/cycle/flags.js keeps the cycle ones). ALL ON by default since
-// 18 Dec 2026 (QK: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included)). A phone can still switch any of them off. Not health data, so plain localStorage under their own key.
+// 18 Dec 2026 (QK: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included)). Atlas and the skin cross-section were retired on 19 Dec 2026 (RETIRED_FLAGS). A phone can still switch any of them off. Not health data, so plain localStorage under their own key.
 export const PROTO_FLAGS = {
   // js/heartbeat.js + js/heart3d.js. ON by default since 17 Dec 2026 (QK: "turn on the heart illustration"); a phone can
   // still switch it off (setProtoFlag). Drawing is paced so it never takes time from the pulse reading (framePace).
   heartIllustration: { default: true, label: 'Beating heart drawing during pulse checks', desc: 'While the camera reads your pulse, a drawn heart moves once for each beat it picks up. It is an illustration, not an image of your heart, and it does not change your numbers.' },
-  // js/skin3d.js: 3D cut-away block of scalp (Hair page) and face skin (Skin page), built in code from published
-  // measurements (docs/research/skin3d-sources-2026-12-18.md), 18 Dec 2026. Off until QK reviews it.
-  skinTissue3D: { default: true, label: '3D skin and scalp cross-section (prototype)', desc: 'Adds a 3D block of skin you can turn, on the Skin and Hair pages, with its layers, hair follicles and glands labelled. It is an illustration, not a picture of your skin.' },
   // js/library-gaps.js: 10 exercises from free-exercise-db (public domain), 17 Dec 2026.
   // js/scalp.js + js/scalp-ui.js: guided scalp photos, QK 17 Dec 2026. Photo estimates only; see the evidence file.
   // js/hearing.js + js/hearing-ui.js: digits-in-noise listening practice (Smits 2013; antiphasic, De Sousa 2020).
@@ -16,13 +13,9 @@ export const PROTO_FLAGS = {
   listeningPractice: { default: false, label: 'Listening practice (internal, not a hearing test)', desc: 'Adds a 4-minute digits-in-noise practice on the Eye and ear symptoms page. Needs headphones. It cannot check hearing and shows no score.' },
   scalpScanner: { default: true, label: 'Scalp scanner: guided hair and scalp photos (prototype)', desc: 'Guided photos of your crown, parting, hairline and temples, taken the same way each time, with a slider to compare months. Photos stay on this phone. Its numbers are photo estimates for your own tracking, not a medical reading.' },
   libraryGaps: { default: true, label: 'Extra exercises: pullover, glute-ham raise and more (prototype)', desc: 'Adds 10 common gym exercises the library was missing, with voice guidance. Off until the coaching text is reviewed.' },
-  // js/atlas-v2/ (QK Atlas package, 18 Dec 2026): seven educational 3D views opened from one button per screen. Staging
-  // only, OFF until acceptance testing and the asset-rights review are done. Also on for one browser tab with ?atlas=1
-  // (atlasOn below), so a web preview needs no settings change; the native app has no address bar, so it uses this switch.
-  atlasV2: { default: true, label: 'QK Atlas 3D views (staging)', desc: 'Adds one "Explore" button to training, lab, rehab, skin, hair, brain, heart, food and progress screens. It opens educational 3D models. They are illustrations, not pictures of your body, and they change none of your numbers.' },
   // js/twin/ (QK My Body kit, 18 Dec 2026): one "Review my body" button on Progress, a private side-by-side review of the
   // person's own records, plus the six-cue practice in Mind. OFF until QK reviews it and the device checks are done.
-  // Turning it on turns nothing else on (3D still follows anatomyViewer and the Atlas switch). docs/twin/INTEGRATION.md.
+  // Turning it on turns nothing else on (3D still follows anatomyViewer). docs/twin/INTEGRATION.md.
   bodyReview: { default: true, label: 'Review my body (prototype)', desc: 'Adds one "Review my body" button to Progress: your own steps, sleep, mood, pulse, waist, blood results and workouts side by side, with 7 to 365-day comparisons. Also adds a six-cue attention practice to Mind. Nothing leaves this phone and nothing in your plan changes.' },
   // Twin laboratory brief (QK, 18 Dec 2026), docs/twin/LAB-REPORT.md. All OFF until QK reviews them.
   // twinLab: inside "Review my body" (needs bodyReview): 7-365-day timeline with custom dates and before/after,
@@ -38,19 +31,22 @@ export const PROTO_FLAGS = {
   // homeCalendar: this week's days on Home, under today's workout (moved 18 Dec so the name of Allah stays first) (QK's brief section 19). Taps open Train on that day.
   homeCalendar: { default: true, label: 'Week calendar on Home (prototype)', desc: 'Shows this week under today\'s workout on Home, with trained days ticked. Tap a day to open it in Train.' },
 };
-/** QK Atlas gate. ?atlas=1 turns it on for this tab (kept in sessionStorage, because a campaign link cleans the address
- *  bar), ?atlas=0 turns that off; otherwise the atlasV2 switch above decides. Default: off. */
-export function atlasOn(loc = globalThis.location, storage = globalThis.localStorage, tab = globalThis.sessionStorage) {
+/** QK Atlas and the skin/scalp cross-section are retired for clients (QK final brief, 19 Dec 2026). Their old switch names
+ *  are listed here so start-up can delete them from a phone that saved them; readProtoFlags ignores unknown names anyway. */
+export const RETIRED_FLAGS = Object.freeze(['atlasV2', 'skinTissue3D']);
+/** Always false: no saved switch, ?atlas=1 link, sessionStorage latch or cached module can bring the retired viewer back.
+ *  Kept as a function so an old caller that still imports it gets "off" instead of an error. */
+export function atlasOn() { return false; }
+/** Start-up clean-up: drops retired switches from saved flags and the old ?atlas=1 tab latch. Never throws. */
+export function retireLegacyFlags(storage = globalThis.localStorage, tab = globalThis.sessionStorage) {
   try {
-    const q = new URLSearchParams(loc?.search || '').get('atlas');
-    if (q === '1') { try { tab?.setItem('qk_atlas', '1'); } catch {} return true; }
-    // ?atlas=0 switches it off for this tab even though it now ships on (18 Dec 2026), and the tab remembers that.
-    if (q === '0') { try { tab?.setItem('qk_atlas', '0'); } catch {} return false; }
-    const latch = tab?.getItem('qk_atlas');
-    if (latch === '1') return true;
-    if (latch === '0') return false;
-  } catch {}
-  return readProtoFlags(storage).atlasV2 === true;
+    const raw = storage?.getItem(PROTO_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw) || {};
+      if (RETIRED_FLAGS.some(k => k in saved)) { for (const k of RETIRED_FLAGS) delete saved[k]; storage.setItem(PROTO_KEY, JSON.stringify(saved)); }
+    }
+  } catch { /* storage blocked or unreadable: readProtoFlags ignores the old names anyway */ }
+  try { tab?.removeItem('qk_atlas'); } catch { /* blocked */ }
 }
 /** The "Review my body" gate. Off unless this phone switched it on; never for a known under-18 [J] (the review shows
  *  blood results and body measures, which the app keeps from under-18s elsewhere). */

@@ -11,7 +11,6 @@
 // Plain words, text labels on every control (no colour-only cues), reduced motion respected (no autoplay), logical CSS
 // properties so right-to-left layouts mirror. No raw degrees on athlete screens.
 import { moveFlag, setMoveFlag } from './move-contract.js';
-import { atlasOn } from './proto-flags.js';
 export { moveFlag, setMoveFlag };
 import { BONES, segmentLengths, fitRig, viewLabel } from './anatomy-rig.js';
 import { createRenderer, solvePose, cameraFor, facingDeg, focusOf, measureProportions, slowFrames, lighterLod, saveLod, INSPECT, measureLine, toScreen, parseGLB, REGIONS, regionFocus, jointPaths, matchFrame, heldWords, STICK, fitView } from './skeleton3d.js';
@@ -220,19 +219,6 @@ export function mountViewer(root, frames, opts = {}) {
   const addBtn = (act, text, pressed = false, extra = {}, where = ['more', 'Close-up and comparison']) => { const b = doc.createElement('button'); b.type = 'button'; b.dataset.act = act; b.setAttribute('aria-pressed', String(pressed)); b.textContent = text; Object.assign(b.dataset, extra); row(...where).appendChild(b); return b; };
   const para = (cls, text = '', hidden = true) => { const t = doc.createElement('p'); t.className = cls; t.setAttribute('aria-live', 'polite'); t.hidden = hidden; t.textContent = text; root.querySelector('.mv-note').before(t); return t; };
   const solve = opts.solve || solvePose; // opts.solve: solveFromAngles for the Performance Lab's server estimate
-  if (atlasOn()) { // QK Atlas staging (js/proto-flags.js): reference anatomy beside the replay; pauses the replay first
-    const atlas = addBtn('atlas-reference', 'Explore reference anatomy');
-    atlas.removeAttribute('aria-pressed');
-    on(atlas, 'click', e => {
-      e.stopPropagation();
-      clock.pause();
-      draw();
-      import('./atlas-v2/host.js').then(m => {
-        if (!dead) return m.present(0, {record: {title: 'Source replay · independent of the demo',
-          metrics: [{label: 'Source frames', text: String(frames.length)}]}});
-      }).catch(e => console.warn('Atlas unavailable', e));
-    });
-  }
   if (opts.skeleton) {
     const c3 = doc.createElement('canvas');
     c3.className = 'mv-canvas mv-canvas3d'; c3.width = 720; c3.height = 960; c3.setAttribute('role', 'img'); c3.setAttribute('aria-label', '3D anatomy replay. Drag to turn it, pinch to zoom.');

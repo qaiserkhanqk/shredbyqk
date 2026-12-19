@@ -330,7 +330,7 @@ export const flagLines = (ids = []) => FLAG_QS.filter(f => ids.includes(f.id)).m
 /* ---------- Saving ---------- */
 /** A new scan record (no picture: the picture stays in this phone's own storage under the same id). */
 /** Version of the photo-reading rules. Saved photos read with older rules are read again (no retake needed). */
-export const RULES = 3; // 3: framing check and close-up rule (18 Dec 2026)
+export const RULES = 4; // 3: framing check and close-up rule (18 Dec 2026). 4: scalp skin read only with a confirmed hair-against-scalp answer (19 Dec 2026)
 export function record({ id, at = Date.now(), view, q, measures, skin = null, wash = null, partSide = null, ratings = {}, flags = [] }) {
   return { id, at, view, rv: RULES, estWhy: measures?.why ?? null, skinWhy: skin?.why ?? null, light: q ? { mean: Math.round(q.light.mean), top: q.light.top, crushed: q.light.crushed, clipped: q.light.clipped } : null,
     cast: q?.cast ?? null, sharp: q?.sharp ?? null, measures: { share: measures?.share ?? null, width: measures?.width ?? null },
@@ -403,6 +403,7 @@ export function scalpSkin(data, w, h, view, tone = 'darker') {
   return { flakes: +(1000 * specks / ns).toFixed(1), shine: +(100 * shinePx / ns).toFixed(1), red: aN ? +(aSum / aN).toFixed(1) : null, why: null };
 }
 export const SKIN_WHY = Object.freeze({
+  tone: 'Scalp skin is read only after you tell us your hair against your scalp. Tap the closest answer above the photo.', // 19 Dec 2026: no guessing
   none: 'Scalp skin is read on the crown and parting photos only.',
   skinTone: 'Scalp skin is not read when your hair is lighter than or like your scalp: light hairs look like flakes in a photo.',
   contrast: 'Scalp skin not read: hair and scalp were too alike in this photo.',
@@ -410,6 +411,21 @@ export const SKIN_WHY = Object.freeze({
   framing: 'Scalp skin not read: the circle held bedding or clothes as well as your head. Hold the phone closer.',
   far: 'Flakes and shine are read only from a close-up, with the phone a hand\'s width from your scalp. From arm\'s length a flake is smaller than what the photo can show. Ask someone to take it, or use the back camera with the timer.',
 });
+/**
+ * The scalp-skin reading to show now: from the newest crown or parting scan only. If that scan could not be read, the
+ * answer is "not readable" with its reason: an older readable scan is never merged in (QK final brief §5, 19 Dec 2026).
+ * → { scan, skin, why } (skin null when unreadable; scan null when there is no crown or parting scan yet).
+ */
+export function skinNow(scans = []) {
+  const xs = scans.filter(x => x && (x.view === 'crown' || x.view === 'parting')).sort((a, b) => a.at - b.at), scan = xs[xs.length - 1] || null;
+  if (!scan) return { scan: null, skin: null, why: null };
+  return scan.skin ? { scan, skin: scan.skin, why: null } : { scan, skin: null, why: scan.skinWhy || 'none' };
+}
+/** The earlier scan to compare with: same view, readable, and older than `cur`. Dated like-for-like only. */
+export function skinBefore(scans = [], cur = null) {
+  if (!cur?.skin) return null;
+  return scans.filter(x => x && x !== cur && x.view === cur.view && x.skin && x.at < cur.at).sort((a, b) => a.at - b.at).pop() || null;
+}
 /** Plain-words change in the scalp-skin readings between an earlier (a) and later (b) scan. Never a cause. */
 export function skinChange(a, b) {
   const out = [], sa = a?.skin, sb = b?.skin; if (!sa || !sb) return out;
@@ -418,9 +434,10 @@ export function skinChange(a, b) {
     const d = y - x, s = Math.abs(d) <= same;
     out.push({ id, dir: s ? 'same' : d > 0 ? 'more' : 'less', text: `${label}: ${s ? 'about the same' : d > 0 ? more : less} (${x}${unit} then, ${y}${unit} now).` });
   };
-  one('flakes', 'Specks that look like flakes', SKIN_CUT.sameFlakes, 'more in the later photo', 'fewer in the later photo');
-  one('shine', 'Shine on the scalp', SKIN_CUT.sameShine, 'more in the later photo', 'less in the later photo', '%');
-  if (!castDiffers(a.cast, b.cast)) one('red', 'Redness', SKIN_CUT.sameRed, 'redder in the later photo', 'less red in the later photo');
+  // 19 Dec 2026 (QK final brief §5): words only, no pixel counts, and no redness line (a phone photo cannot read inflammation).
+  one('flakes', 'Light specks', SKIN_CUT.sameFlakes, 'more visible in the later photo', 'fewer visible in the later photo');
+  one('shine', 'Visible shine', SKIN_CUT.sameShine, 'more in the later photo', 'less in the later photo');
+  for (const o of out) o.text = o.text.replace(/ \([^)]*then[^)]*now\)\./, '.');
   return out;
 }
 
@@ -450,8 +467,8 @@ export function scalpPlan(latest = null, profile = {}, { region = null, minor = 
   const care = cards.filter(c => !isFood(c) && !isHabit(c)), food = cards.filter(isFood), habits = cards.filter(isHabit);
   const losing = p.concerns.includes('shedding') || p.concerns.includes('thinning');
   // What the photo showed, said as what the photo showed, with a non-medicine step.
-  if (sk.flakes != null && sk.flakes >= BANDS.flakes[0][0] && !r.flakes) care.push(pc('photoFlakes', 'The photo showed specks', 'If they are flakes, wash with an anti-dandruff shampoo (zinc pyrithione or selenium sulfide) and leave it on for the time on the bottle. Specks can also be dust, product or lint: brush and look again.', 'guidance', H.SRC.aadDandruff, `Your last photo showed ${sk.flakes} specks per 1000 scalp pixels.`));
-  if (sk.shine != null && sk.shine >= BANDS.shine[1][0] && !r.oil) care.push(pc('photoShine', 'The photo showed shine', 'Shine on the scalp is usually oil or sweat. Wash after heavy sweating or the gym, and put shampoo on the scalp itself.', 'guidance', PLAN_SRC.sweat, `Your last photo showed shine on ${sk.shine}% of the scalp in the box.`));
+  if (sk.flakes != null && sk.flakes >= BANDS.flakes[0][0] && !r.flakes) care.push(pc('photoFlakes', 'Light specks near your part', SPECKS_TEXT, 'guidance', H.SRC.aadDandruff, SPECKS_LIMIT)); // 19 Dec 2026: no shampoo or medicated care from pixels
+  if (sk.shine != null && sk.shine >= BANDS.shine[1][0] && !r.oil) care.push(pc('photoShine', 'Visible shine', 'Some shine is visible on the scalp in this photo. Look again a day after washing, in the same light.', 'guidance', PLAN_SRC.sweat, 'Shine in a photo depends on light, sweat and products; it is not a measure of oil.'));
   // Food: the app's own dishes.
   const dishes = H.foods(p, hasDish).slice(0, 6);
   if (dishes.length && losing) food.push(pc('dishes', 'Dishes from your food list', `${dishes.map(d => d.name).join(', ')}. These give iron and protein, which hair needs to grow.`, 'moderate', PLAN_SRC.protein, 'Hair is mostly protein (keratin); low iron and low protein are linked with more shedding.'));
@@ -466,12 +483,17 @@ export function scalpPlan(latest = null, profile = {}, { region = null, minor = 
   return { care, food, habits, moves, doctor };
 }
 
+// What a photo can say about specks (QK final brief §5, 19 Dec 2026): what is visible and how to check it, never a cause.
+// Light specks can be dandruff, lint, dust, product residue or glare, and a photo cannot tell them apart.
+export const SPECKS_TEXT = 'Light specks are visible near your part. Check this spot in daylight.';
+export const SPECKS_LIMIT = 'A photo cannot tell dandruff from lint, dust, product residue or glare.';
+
 /* ---------- Plain-words readout straight after a photo (QK 18 Dec 2026: "it did not tell me how my scalp is") ---------- */
 // Words for the photo readings, for the person's own photo only. Bands are our judgement [J] (no published phone
 // norms); they describe what the photo shows, never a condition, and never grade hair loss.
 export const BANDS = Object.freeze({
-  flakes: [[1, 'None seen'], [3, 'A few specks'], [Infinity, 'Many specks']],     // [J] specks per 1000 scalp pixels
-  shine: [[2, 'Little shine'], [6, 'Some shine'], [Infinity, 'A lot of shine']], // [J] % of scalp pixels
+  flakes: [[1, 'None seen'], [3, 'A few visible'], [Infinity, 'Many visible']],     // [J] specks per 1000 scalp pixels
+  shine: [[2, 'Little'], [6, 'Some'], [Infinity, 'A lot of shine']], // [J] % of scalp pixels
 });
 const bandOf = (kind, v) => BANDS[kind].find(([max]) => v < max)[1];
 /**
@@ -479,22 +501,22 @@ const bandOf = (kind, v) => BANDS[kind].find(([max]) => v < max)[1];
  * est/skin may be null (photo not usable or a hairline view): then the readout says so and leans on the answers.
  */
 export function readout(view, est = null, skin = null, ratings = {}, { losing = false } = {}) {
+  // 19 Dec 2026 (QK final brief §5): no "scalp showing" or "parting width" percentages and no redness number in the result:
+  // they read as density or inflammation measurements, which a phone photo is not. Only what is visible, in words.
   const lines = [], points = [];
-  if (est?.share != null) lines.push({ id: 'share', label: 'Scalp showing in the box', word: `${est.share}% (your starting point)` });
-  if (est?.width != null) lines.push({ id: 'width', label: 'Parting width', word: `${est.width}% of the box` });
   const sk = skin && !skin.why ? skin : null;
-  if (sk?.flakes != null) { const w = bandOf('flakes', sk.flakes); lines.push({ id: 'flakes', label: 'Flake-like specks', word: w }); if (w !== 'None seen') points.push('flakes'); }
-  if (sk?.shine != null) { const w = bandOf('shine', sk.shine); lines.push({ id: 'shine', label: 'Shine (oil or sweat)', word: w }); if (w === 'A lot of shine') points.push('oil'); }
-  if (sk?.red != null) lines.push({ id: 'red', label: 'Redness reading', word: `${sk.red} (compare next month in the same light)` });
+  if (sk?.flakes != null) { const w = bandOf('flakes', sk.flakes); lines.push({ id: 'flakes', label: 'Light specks', word: w, note: w !== 'None seen' ? SPECKS_TEXT : '' }); if (w !== 'None seen') points.push('flakes'); }
+  if (sk?.shine != null) { const w = bandOf('shine', sk.shine); lines.push({ id: 'shine', label: 'Visible shine', word: w }); if (w === 'A lot of shine') points.push('oil'); }
   const unread = est?.why === 'framing' || skin?.why === 'framing';
   if (unread) lines.push({ id: 'framing', label: 'Photo readings', word: 'Retake closer' });
-  else if (skin?.why === 'far') lines.push({ id: 'far', label: 'Flakes and shine', word: 'Need a close-up photo' });
+  else if (skin?.why === 'far') lines.push({ id: 'far', label: 'Specks and shine', word: 'Need a close-up photo' });
+  else if (skin?.why === 'tone') lines.push({ id: 'tone', label: 'Specks and shine', word: 'Tell us your hair against your scalp first' });
   if (!lines.length) lines.push({ id: 'none', label: 'Photo readings', word: viewById(view)?.measure.length ? 'Not this time' : 'Compared by eye on this view' });
   if (ratings.flakes && !points.includes('flakes')) points.push('flakes');
   if (ratings.oil && !points.includes('oil')) points.push('oil');
   if (ratings.itch) points.push('itch');
   if (ratings.tight) points.push('dry');
-  const words = { flakes: 'flaking', oil: 'an oily scalp', itch: 'an itchy scalp', dry: 'a dry or tight scalp' };
+  const words = { flakes: 'light specks (check in daylight)', oil: 'an oily scalp', itch: 'an itchy scalp', dry: 'a dry or tight scalp' };
   const list = points.map(p => words[p]), joined = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0];
   let summary = list.length ? `In short: ${unread ? 'your answers' : 'this photo and your answers'} point to ${joined}. Your plan starts with that.` : unread ? 'In short: this photo could not be read. Retake it closer for the photo readings; your plan below is from your answers.' : skin?.why === 'far' ? 'In short: this photo is good for tracking how much scalp shows. Flakes and shine need a close-up; your plan below is from your answers.' : 'In short: nothing stands out on your scalp skin in this photo. Your plan keeps your scalp and hair in good shape.';
   if (losing) summary += ' You told us more hair is falling out, so the plan covers that too.';

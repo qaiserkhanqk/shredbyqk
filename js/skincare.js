@@ -34,12 +34,7 @@ export function suggestType(answers, zones = null) {
     oil += a.oil || 0; oilT += a.oilT || 0; dry += a.dry || 0; sens += a.sensitive || 0;
     if (a.oil || a.oilT || a.dry || a.sensitive) why.push(`you answered "${a.label.toLowerCase()}" to "${q.q.replace(/\?$/, '').toLowerCase()}"`);
   }
-  if (zones) {
-    const sh = id => zones[id]?.scores?.shine, t = [sh('forehead'), sh('nose')].filter(x => x != null), c = [sh('cheekL'), sh('cheekR')].filter(x => x != null);
-    const tm = t.length ? t.reduce((a, b) => a + b, 0) / t.length : null, cm = c.length ? c.reduce((a, b) => a + b, 0) / c.length : null;
-    if (tm != null && tm >= 50) { oilT += 1; why.push('your last skin check showed shine on the forehead and nose'); }
-    if (cm != null && cm >= 50) { oil += 1; why.push('your last skin check showed shine on the cheeks'); }
-  }
+  void zones; // 19 Dec 2026 (QK final brief §5): the skin type is the questionnaire's alone; a photo never tips it
   const type = dry >= 2 && oil + oilT <= 1 ? 'dry' : oil >= 3 ? 'oily' : oilT >= 2 || (oilT >= 1 && dry >= 1) ? 'combination' : oil >= 2 ? 'oily' : 'normal';
   if (!why.length) why.push('your answers did not point to oily or dry skin');
   return { type, sensitive: sens >= 2, why };

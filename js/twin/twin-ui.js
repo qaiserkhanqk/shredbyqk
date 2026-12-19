@@ -8,7 +8,7 @@
 //   brainCard(host)      the six-cue practice inside Mind
 //
 // host = { S, persist, go(tabId), toast, lib, persona (owner preview id or null), anatomyOn(), openAnat(ctx),
-//          atlasOn(), rehab() → { area, side } | null }. Nothing here sends anything anywhere: openReview only opens an existing screen.
+//          rehab() → { area, side } | null }. Nothing here sends anything anywhere: openReview only opens an existing screen.
 import { bodyReviewOn, twinLabOn, readProtoFlags } from '../proto-flags.js';
 import { sleepByWakeDay, pickSleepSource } from '../daily-inputs.js';
 import { summaryLines } from '../brain-report.js';
@@ -133,7 +133,6 @@ function anatomyFor(host, sessions) {
     if (r?.area) list.push({ id: 'rehab', label: `Reference bones: ${r.side === 'R' ? 'right' : r.side === 'L' ? 'left' : ''} ${r.area.toLowerCase()}`.replace('  ', ' '), where: 'movement' });
     if (sessions.length) list.push({ id: 'muscles', label: 'Muscles from your last workout in 3D', where: 'movement' });
   }
-  if (host.atlasOn()) for (const [id, label] of [['atlas:5', 'Body systems'], ['atlas:4', 'Heart'], ['atlas:2', 'Brain'], ['atlas:6', 'A meal'], ['atlas:0', 'Movement']]) list.push({ id, label, where: 'systems' });
   return list;
 }
 
@@ -146,7 +145,6 @@ function render(host, body, controller) {
     onAnatomy: id => {
       if (id === 'rehab') { const r = host.rehab?.(); return r ? host.openAnat({ feature: 'rehab', joint: r.area, side: r.side }) : undefined; }
       if (id === 'muscles') return host.openAnat({ feature: 'gym', muscles: lastGroups.map(g => (g === 'Arms' ? 'Biceps' : g)) });
-      if (id.startsWith('atlas:')) import('../atlas-v2/host.js').then(m => m.present(+id.slice(6), {})).catch(() => host.toast('3D views are not on this version of the app yet.'));
     },
     onGoal: (goalId, choice) => {
       const before = structuredClone(host.S.goalRecords || []);

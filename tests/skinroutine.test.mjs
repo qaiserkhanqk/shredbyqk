@@ -60,6 +60,13 @@ const z = (o = {}) => ({ forehead: { scores: { shine: o.tz ?? 20, spots: 10, ton
 const chk = (daysAgo, o, lightOk = true) => ({ at: NOW - daysAgo * DAY, lightOk, zones: z(o) });
 check('findings: shiny T-zone', R.findings(chk(0, { tz: 70 })).tzoneOil === 'T-zone');
 check('findings: 3+ spots on the chin named by zone', R.findings(chk(0, { chinSpots: 4 })).breakouts === 'chin');
+// 19 Dec 2026 (QK final brief §5: no breakout diagnosis from red spots, no medicated care from pixels): small red spots
+// counted in a photo are an observation only. They never add a "breakouts" concern, a benzoyl peroxide wash or adapalene.
+{ const spotsOnly = R.buildRoutine({ ...base, type: 'normal' }, { check: chk(0, { chinSpots: 5 }), now: NOW });
+  check('photo red spots alone never add a breakouts concern, benzoyl peroxide or adapalene', !spotsOnly.concerns.breakouts && !spotsOnly.am.some(s => s.id === 'bpo') && !spotsOnly.pm.some(s => /adapalene/i.test(s.title || '')), JSON.stringify(spotsOnly.concerns));
+  const spotsTwo = [chk(12, { chinSpots: 5 }), chk(1, { chinSpots: 6 })];
+  check('photo red spots on two checks never trigger an automatic benzoyl peroxide adjustment', R.nextAdjustment(spotsTwo, { ...base, type: 'normal' }, {}, NOW).add?.rule !== 'breakouts');
+  check('the zone finding still names where red spots were seen (observation only)', R.findings(chk(0, { chinSpots: 4 })).breakouts === 'chin' && /small red spots/.test(R.ZONE_RULES.find(r => r.id === 'breakouts').label)); }
 check('zone findings add a concern the user did not tick', R.buildRoutine({ ...base, type: 'normal' }, { check: chk(0, { tz: 70 }), now: NOW }).concerns.oil === 'zone');
 const A0 = { ...base, type: 'combination' };
 check('loop: one check with T-zone shine → no change yet', R.nextAdjustment([chk(1, { tz: 70 })], A0, {}, NOW).add === null);
