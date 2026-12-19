@@ -4,12 +4,16 @@
 // now counts every episode, not the last one), goal coverage and app-vs-truth goal classes (goal-coverage.csv, goals.csv),
 // statuses renamed (programme-stopped / membership-cancelled / sync-delayed / inactive-unknown-reason / active-returning).
 // 2.0 runs are still read: their history is "not recorded" (they kept only the last exit) and their old status names stay.
+// 2.2.0 (19 Dec 2026, follow-up brief phase 10): followup.csv / followup-paired.csv / followup-not-measurable.csv from
+// the follow-up probes (record field fu), and outcome-classes.csv with exit attribution (assumption / app / unknown).
+// Runs without probes (2.1.x, or --fu off) report "not run" for them; their other tables are unchanged.
 // Reads finished run namespaces shard by shard and keeps one compact summary per person (bounded memory).
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { U } from '../study3y/rng.mjs';
 import { STATUSES, DEPARTMENTS, GOAL_SUPPORT } from './evaluator.mjs';
+import { outcomeClasses, summariseFollowup, OUTCOME_CLASSES, COUNTS as FU_COUNTS, FAMILIES as FU_FAMILIES } from './followup.mjs';
 
 export const CHECKS = [1, 3, 7, 14, 30, 60, 90, 180, 365, 730, 1095];
 // 'active-returning' is 2.1.0; 'left' and 'inactive-no-exit' are the 2.0 names (old runs keep them, never relabelled).
@@ -52,6 +56,7 @@ export function compact(r, ns = {}) {
     st: r.status || {}, s14: r.s14 || r.inactive14 || null, s60: r.s60 || r.inactive60 || null,
     funnel: r.funnel || {}, first24: r.firstActionHours != null && r.firstActionHours <= 24, firstH: r.firstActionHours ?? null,
     goal: r.goal || null, exit: r.exit || null, hist: r.hist || null, life: r.life || { returnEvents: r.returns || 0, returner: (r.returns || 0) > 0, everLeft: !!r.exit },
+    fu: r.fu || null, oc: v2 ? outcomeClasses(r) : null,
     rec: r.rec || null, ora: r.ora || {}, write: r.write || {}, trace: r.trace || {}, sc, v2, crash: r.crash || 0,
     // 19 Dec 2026: exact-day activity (a meaningful action ON that day) and 7-day activity, separate from the rolling
     // 28-day lifecycle status in st. null when the run has no action list.
@@ -336,9 +341,39 @@ export async function analyze({ out, runs, pairs = null, name = 'report', legacy
   const rc = [['run', 'activity', 'true_outcome', 'class', 'count']];
   for (const r of R) { const m = {}; for (const p of r.rows) for (const [k, v] of Object.entries(p.rec || {})) m[k] = (m[k] || 0) + v; for (const [k, v] of Object.entries(m).sort()) { const parts = k.split(':'); rc.push([label(r), ...(parts.length === 3 ? parts : [parts[1], '', parts[0]]), v]); } }
   fs.writeFileSync(path.join(dir, 'recognition.csv'), csv(rc));
+  // ---- 2.2.0 follow-up probes: followup.csv (per family and count), followup-not-measurable.csv, followup-paired.csv ----
+  const fuSum = new Map(R.map(r => [r, summariseFollowup(r.rows)]));
+  { const fc = [['run', 'family', 'family_name', 'scenarios', 'measured', 'not_measurable', 'scenarios_with_a_defect', 'measure', 'count', 'measure_meaning']];
+    for (const r of R) { const S = fuSum.get(r); if (!r.rows.some(p => p.fu)) { fc.push([label(r), 'all', 'follow-up probes not run in this namespace', 0, 0, 0, 0, '', null, '']); continue; }
+      for (const f of FU_FAMILIES) { const F = S.families[f.code]; if (!F) { fc.push([label(r), f.code, f.name, 0, 0, 0, 0, '', null, 'no scenario drawn']); continue; }
+        const ks = Object.keys(F.counts); if (!ks.length) fc.push([label(r), f.code, f.name, F.scenarios, F.measured, F.notMeasurable, F.withDefect, '', null, 'not measurable on this build']);
+        for (const k of ks.sort()) fc.push([label(r), f.code, f.name, F.scenarios, F.measured, F.notMeasurable, F.withDefect, k, F.counts[k], FU_COUNTS[k] || ''] ); } }
+    fs.writeFileSync(path.join(dir, 'followup.csv'), csv(fc));
+    const nm = [['run', 'family: reason', 'count (scenarios; for a 404 server function: people records)']]; for (const r of R) for (const [k, n] of Object.entries(fuSum.get(r).notMeasurableReasons).sort()) nm.push([label(r), k, n]);
+    fs.writeFileSync(path.join(dir, 'followup-not-measurable.csv'), csv(nm));
+    // Paired by scenario id (identical in both arms): fixed = a defect in the baseline and none in the candidate.
+    const fp = [['baseline_run', 'candidate_run', 'family', 'matched_scenarios', 'measured_in_both', 'baseline_with_defect', 'candidate_with_defect', 'fixed', 'regressed', 'defect_in_both', 'not_measurable_baseline_only', 'not_measurable_candidate_only']];
+    const bad = e => e && e[2] === 1 && Object.entries(e[4] || {}).some(([k, n]) => n > 0 && k !== 'falseRefusal' && k !== 'consentWrongSyncs');
+    for (const [a, b] of P) { if (!a.rows.some(p => p.fu) || !b.rows.some(p => p.fu)) continue;
+      const idx = rows => { const m = new Map(); for (const p of rows) for (const e of p.fu?.s || []) m.set(e[0], e); return m; };
+      const A = idx(a.rows), B = idx(b.rows), t = {};
+      for (const [id, ea] of A) { const eb = B.get(id); if (!eb) continue; const T = (t[ea[1]] ||= [0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        T[0]++; if (ea[2] && eb[2]) { T[1]++; const x = bad(ea), y = bad(eb); if (x) T[2]++; if (y) T[3]++; if (x && !y) T[4]++; if (!x && y) T[5]++; if (x && y) T[6]++; } else if (!ea[2] && eb[2]) T[7]++; else if (ea[2] && !eb[2]) T[8]++; }
+      for (const f of FU_FAMILIES) if (t[f.code]) fp.push([label(a), label(b), f.code, ...t[f.code]]); }
+    fs.writeFileSync(path.join(dir, 'followup-paired.csv'), csv(fp)); }
+  // ---- outcome-classes.csv: each class its own yes/no per person (a person can be in several), plus exit attribution ----
+  { const oc = [['run', 'family', 'panel', 'country', 'measure', 'count', 'unit', 'denominator_people', 'meaning']];
+    for (const r of R) for (const [g, rows] of groupBy(r.rows, ['family', 'panel', 'country'])) {
+      const ok = rows.filter(p => p.oc); if (!ok.length) continue;
+      for (const [k, mean] of Object.entries(OUTCOME_CLASSES)) oc.push([label(r), ...g.split('|'), k, ok.filter(p => p.oc.classes[k]).length, 'people', ok.length, mean]);
+      for (const k of ['simulation-assumption', 'app-defect', 'unknown']) oc.push([label(r), ...g.split('|'), 'exits attributed to ' + k, ok.reduce((a, p) => a + p.oc.exitAttribution[k], 0), 'exit episodes', ok.length, k === 'app-defect' ? 'model hazard driven by what the app did (technical failure, wins not earned)' : k === 'unknown' ? 'no reason in the model (unexplained)' : 'model hazard (time, mismatch, cost, illness, travel, reminders, competition)']);
+    }
+    fs.writeFileSync(path.join(dir, 'outcome-classes.csv'), csv(oc)); }
   // ---- dashboard data + lookup + html ----
   writeDashboard(dir, R, pairTables, label);
-  const summary = { name, at: new Date().toISOString(), runs: R.map(r => ({ run: label(r), ns: r.ns, people: r.rows.length, planned: r.prog.planned, complete: r.prog.complete, harnessErrors: r.rows.filter(p => p.harness).length, appExceptions: r.rows.reduce((a, p) => a + p.crash, 0), affected: affectedCounts(r.rows), exitHistory: historyCounts(r.rows, lastH(r)), ledger365: statusLedger(r).find(x => x.horizon === Math.min(365, r.ns.days)) })), pairs: pairTables };
+  const summary = { name, at: new Date().toISOString(), runs: R.map(r => ({ run: label(r), ns: r.ns, people: r.rows.length, planned: r.prog.planned, complete: r.prog.complete, harnessErrors: r.rows.filter(p => p.harness).length, appExceptions: r.rows.reduce((a, p) => a + p.crash, 0), affected: affectedCounts(r.rows), exitHistory: historyCounts(r.rows, lastH(r)), ledger365: statusLedger(r).find(x => x.horizon === Math.min(365, r.ns.days)),
+    followup: r.rows.some(p => p.fu) ? { totals: fuSum.get(r).totals, notMeasurable: fuSum.get(r).notMeasurableReasons } : 'not run',
+    outcomeClasses: Object.fromEntries(Object.keys(OUTCOME_CLASSES).map(k => [k, r.rows.filter(p => p.oc?.classes[k]).length])) })), pairs: pairTables };
   fs.writeFileSync(path.join(dir, 'summary.json'), JSON.stringify(summary, null, 1));
   return { dir, summary };
 }
