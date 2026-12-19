@@ -9,7 +9,10 @@ check('volume: weight × reps', setKg({ kg: 60, reps: 8 }) === 480);
 check('volume: bodyweight sets add reps, not kg', setKg({ reps: 15 }) === 0);
 check('volume: demo sets never count', setKg({ kg: 100, reps: 10, demo: true }) === 0);
 
-const last = [{ at: NOW - 7 * DAY, ex: 'squat', kg: 60, reps: 8 }, { at: NOW - 7 * DAY, ex: 'squat', kg: 60, reps: 8 }, { at: NOW - 7 * DAY, ex: 'bench', kg: 40, reps: 8 }];
+// 19 Dec 2026 (journey brief check 08): two sets of one exercise at the same millisecond are now ONE set seen twice
+// (the sync key ex@at, js/setsync.js), so the two squat sets here are a minute apart. Invariant kept: two real sets
+// count twice; a duplicate copy counts once (tests/journey-training.test.mjs).
+const last = [{ at: NOW - 7 * DAY, ex: 'squat', kg: 60, reps: 8 }, { at: NOW - 7 * DAY + 60e3, ex: 'squat', kg: 60, reps: 8 }, { at: NOW - 7 * DAY, ex: 'bench', kg: 40, reps: 8 }];
 const today = [{ at: NOW - 50 * 60e3, ex: 'squat', kg: 65, reps: 8, good: 8 }, { at: NOW - 40 * 60e3, ex: 'squat', kg: 62.5, reps: 8, good: 7 }, { at: NOW - 30 * 60e3, ex: 'bench', kg: 40, reps: 10, manual: true }];
 const w = workoutSummary(today, last, { workoutsBefore: 9 });
 check('summary: total kg lifted', w.kg === 65 * 8 + 62.5 * 8 + 400, w.kg);

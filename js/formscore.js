@@ -6,15 +6,36 @@
 
 const num = v => typeof v === 'number' && Number.isFinite(v);
 
-/** Sets the camera judged, so they can go into a form score. */
-export const judged = s => !!s && !s.guided && !s.edited && !s.manual && num(s.reps) && s.reps > 0 && num(s.good);
+/** Sets the camera judged, so they can go into a form score. Demo sets never do (19 Dec 2026). */
+export const judged = s => !!s && !s.demo && !s.guided && !s.edited && !s.manual && num(s.reps) && s.reps > 0 && num(s.good);
 
-/** Clean reps as a percentage of reps over the judged sets, or null when there are none (the screen shows "–"). */
-export function formScore(list) {
+/** How much of the camera-counted work was actually judged before a percentage may be shown [J] (journey brief check
+ *  09, 19 Dec 2026): at least half the reps. The Finish screen also needs at least 5 judged reps, as before. */
+export const FORM_COVERAGE = Object.freeze({ minShare: 0.5, finishMinReps: 5 });
+
+/**
+ * The ONE form tally over a list of sets, read by the Progress screen (formScore) and the Finish screen
+ * (js/volume.js workoutSummary): { counted, assessed, clean, coverage, score, adequate }.
+ *   counted   reps on camera-judged sets; assessed: those reps minus the ones the camera could not judge (s.unsure)
+ *   score     clean / assessed as a percentage (unknown is not "bad"), or null when nothing was assessed
+ *   adequate  assessed reps cover at least FORM_COVERAGE.minShare of counted reps (and minReps, when given)
+ * Before 19 Dec 2026 the Finish screen divided clean reps by ALL reps, so 8 clean + 2 not judged read 80% on Finish
+ * and 100% on Progress.
+ */
+export function formCoverage(list, { minReps = 1 } = {}) {
   const xs = (list || []).filter(judged);
+  const counted = xs.reduce((a, s) => a + s.reps, 0), assessed = xs.reduce((a, s) => a + judgedReps(s), 0);
+  const clean = xs.reduce((a, s) => a + Math.max(0, Math.min(s.good, judgedReps(s))), 0);
+  const coverage = counted ? assessed / counted : null;
+  return { counted, assessed, clean, coverage, score: assessed ? Math.round(clean / assessed * 100) : null,
+    adequate: assessed >= Math.max(1, minReps) && coverage >= FORM_COVERAGE.minShare };
+}
+
+/** Clean reps as a percentage of judged reps, or null when there are none or too few were judged (the screen shows "–"). */
+export function formScore(list) {
   // 14 Dec 2026: reps the camera counted but could not judge (s.unsure) are left out of the score: unknown is not "bad".
-  const r = xs.reduce((a, s) => a + judgedReps(s), 0), g = xs.reduce((a, s) => a + Math.max(0, Math.min(s.good, judgedReps(s))), 0);
-  return r ? Math.round(g / r * 100) : null;
+  const c = formCoverage(list);
+  return c.adequate ? c.score : null;
 }
 
 /** Reps of a saved set the camera judged: all reps minus the ones it counted but could not see well enough to judge. */
