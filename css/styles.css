@@ -409,6 +409,8 @@ details[open] > summary::after { content: "–"; }
 .tile { width: 100%; text-align: left; display: grid; grid-template-columns: 56px 1fr; gap: 14px; align-items: center; padding: 18px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); cursor: pointer; }
 .tile:hover { border-color: var(--line-strong); }
 .tile:active { transform: scale(.99); }
+/* A tile with no icon (Performance Lab's): the text takes the whole width instead of the 56 px icon slot (18 Dec 2026). */
+.tile > span:only-child { grid-column: 1 / -1; }
 .tile-ic { width: 56px; height: 56px; border-radius: 16px; background: var(--surface-2); display: grid; place-items: center; }
 .tile-ic svg { width: 30px; height: 30px; }
 .tile b { display: block; font-size: 1.1rem; margin-bottom: 3px; }
