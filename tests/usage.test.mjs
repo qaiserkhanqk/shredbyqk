@@ -49,9 +49,9 @@ ok(s.active7 === 2 && s.active28 === 4 && s.returnedWeek2 === true && s.useful =
   // A "Not really" is kept the moment it is tapped; the reason and note are optional and can be added to that answer.
   const a = answer(F, 'home_wins', 'no', { now: at('2026-12-18') });
   ok(F.feedback.answers.length === 1 && F.feedback.answers[0].ans === 'no' && F.feedback.answers[0].reason === null, 'negative kept at once, no reason needed');
-  ok(typeof refine === 'function' && refine(F, at('2026-12-18'), { reason: 'Too much to read', note: 'long' }) === true, 'reason added later');
-  ok(F.feedback.answers.length === 1 && F.feedback.answers[0].reason === 'Too much to read' && F.feedback.answers[0].note === 'long', 'one answer, not two');
+  ok(typeof refine === 'function' && refine(F, at('2026-12-18'), { reason: 'Confusing', note: 'long' }) === true, 'reason added later');
+  ok(F.feedback.answers.length === 1 && F.feedback.answers[0].reason === 'Confusing' && F.feedback.answers[0].note === 'long', 'one answer, not two');
   ok(Object.values(F.measure.days)[0].feedback_no === 1, 'counted once');
-  ok(refine(F, at('2026-12-18'), { reason: 'not a listed reason' }) === true && F.feedback.answers[0].reason === 'Too much to read', 'only listed reasons');
-  ok(refine(F, 12345, { reason: 'Too much to read' }) === false, 'no such answer'); void a; }
+  ok(refine(F, at('2026-12-18'), { reason: 'not a listed reason' }) === true && F.feedback.answers[0].reason === 'Confusing', 'only listed reasons');
+  ok(refine(F, 12345, { reason: 'Confusing' }) === false, 'no such answer'); void a; }
 console.log(`usage: all pass (${n})`);

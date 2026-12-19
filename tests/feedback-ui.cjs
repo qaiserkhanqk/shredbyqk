@@ -23,7 +23,10 @@ const NOW = new Date('2026-12-15T14:00:00+04:00').getTime(), DAY = 864e5;
   await set(() => { const S = window.__shred.S; S.profile.startedAt = Date.now() - 864e5; S.sessions = [{ at: Date.now() - 2 * 3600e3, ex: 'squat', reps: 8, kg: 40 }]; });
   check('first days: no question', !(await p.$('#homeWins .fb-ask')));
   // Ten days in, trained today: asked once.
-  await set(() => { const S = window.__shred.S; S.profile.startedAt = Date.now() - 10 * 864e5; });
+  // 19 Dec 2026 (follow-up brief Phase 4): "Was this useful?" now shares the one-optional-question-a-day allowance
+  // (js/askbudget.js), so this member already answered today's Home question (laterQ.day = today) and no other optional
+  // question was shown today (askLog empty). Behaviour checked unchanged.
+  await set(() => { const S = window.__shred.S, d = new Date(); S.profile.startedAt = Date.now() - 10 * 864e5; S.profile.laterQ = { ...(S.profile.laterQ || {}), day: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }; S.askLog = []; });
   // 15 Dec 2026 (after screenshots): asked once the member opens their wins, never on the collapsed card.
   check('after a win, from day 4: not on the collapsed card', !(await p.$('#homeWins .fb-ask')));
   await p.click('#homeWins [data-hs=wins]'); await p.waitForTimeout(200);
@@ -44,12 +47,13 @@ const NOW = new Date('2026-12-15T14:00:00+04:00').getTime(), DAY = 864e5;
   check('not asked again after answering', !(await p.$('#homeWins .fb-ask')));
   // 19 Dec 2026 (follow-up brief Phase 4, recheck): "Not really" is kept the moment it is tapped, even if the member
   // leaves without choosing a reason; and "Don't ask me optional questions" stops this question too.
-  await set(() => { const S = window.__shred.S; S.feedback = { answers: [] }; S.askLog = []; });
+  await set(() => { const S = window.__shred.S; S.feedback = { answers: [] }; const d = new Date(); S.profile.laterQ = { ...(S.profile.laterQ || {}), day: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }; S.askLog = []; });
   await p.click('#homeWins [data-hs=wins]').catch(() => {}); await p.waitForTimeout(200);
   await p.click('#homeWins [data-fb=no]'); await p.waitForTimeout(100);
   await p.reload(); await p.waitForTimeout(800); // left without Send
   check('"Not really" kept without a reason or Send', await p.evaluate(() => { const a = window.__shred.S.feedback?.answers || []; return a.length === 1 && a[0].ans === 'no' && a[0].reason === null; }), await p.evaluate(() => JSON.stringify(window.__shred.S.feedback)));
-  await set(() => { const S = window.__shred.S; S.feedback = { answers: [] }; S.askLog = []; (S.prefs ||= {}).askNone = true; });
+  await set(() => { const S = window.__shred.S; S.feedback = { answers: [] }; const d = new Date(); S.profile.laterQ = { ...(S.profile.laterQ || {}), day: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }; S.askLog = []; (S.prefs ||= {}).askNone = true; });
+  // (same set-up as the "Not really" check above, where the question was shown: only askNone differs)
   await p.click('#homeWins [data-hs=wins]').catch(() => {}); await p.waitForTimeout(200);
   check('"Don\'t ask me optional questions": not asked (wins open)', !!(await p.$('#homeWins [data-hs=wins][aria-expanded=true]')) && !(await p.$('#homeWins .fb-ask')));
   await set(() => { const S = window.__shred.S; S.prefs.askNone = false; });

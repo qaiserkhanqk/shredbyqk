@@ -6,6 +6,7 @@ import { keyOf, addDays } from './evidence.js';
 import { eligibleActions, firstEligibleAction, actionDays } from './firstaction.js';
 import { launchFlag } from './launch-flags.js';
 import { goalStatuses } from './goalrecord.js';
+import { allowed as askAllowed } from './askbudget.js'; // the one shared allowance for optional questions
 // 18 Dec 2026 (R2): the usageEvents launch switch. Off: nothing new is counted (track, homeVisit, milestone and
 // quickStart do nothing), so nothing new can reach an upload. Default on = the behaviour before the switch.
 const counting = () => launchFlag('usageEvents');
@@ -332,7 +333,24 @@ export function canAsk(S, surface, { now = Date.now(), tz } = {}) {
   const started = S.profile?.startedAt || S.profile?.createdAt;
   if (started && day < addDays(keyOf(started, tz), FEEDBACK_SETTLE_DAYS)) return { ok: false, why: 'settling in' };
   if (f.lastAskedAt && keyOf(f.lastAskedAt, tz) > addDays(day, -FEEDBACK_GAP_DAYS)) return { ok: false, why: 'asked recently' };
+  // 19 Dec 2026 (follow-up brief Phase 4): "Was this useful?" is an optional question, so the member's global settings
+  // apply: "Don't ask me optional questions", a muted topic, "just listen" today, day one, and one optional question a
+  // day across the app (js/askbudget.js). [J] Its own 14-day gap replaces the weekly experiment limit for this check;
+  // once shown it is logged like any optional question, so the others count it (js/feedback-ui.js).
+  const g = askAllowed(S, FEEDBACK_TOPIC, now, { flags: { weekly: false } });
+  if (!g.ok) return { ok: false, why: g.why };
   return { ok: true, why: '' };
+}
+
+export const FEEDBACK_TOPIC = 'feedback'; // its name in the optional-question ledger (S.askLog) and in prefs.mutedTopics
+
+/** Add the optional reason and note to the "Not really" already saved at `at` (one answer, not a second one).
+ *  Returns true when that answer exists. Reasons outside REASONS are ignored. */
+export function refine(S, at, { reason, note } = {}) {
+  const a = (S.feedback?.answers || []).find(x => x.at === at && x.ans === 'no'); if (!a) return false;
+  if (REASONS.includes(reason)) a.reason = reason;
+  if (note != null && String(note).trim()) a.note = String(note).trim().slice(0, 300);
+  return true;
 }
 
 /** Record an answer. answer: 'yes' | 'no' | 'skip' | 'never'. reason: one of REASONS (or none). Bounded history. */
