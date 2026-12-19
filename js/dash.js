@@ -39,7 +39,9 @@ const score = sets => { const xs = sets.filter(s => !s.guided && !s.manual && s.
  * @param o { now, names: id → exercise name }
  */
 export function clientCard(p, sets = [], opens = [], checks = [], { now = Date.now(), names = {}, food = [] } = {}) {
-  sets = sets.map(s => ({ ...s, at: ms(s.at) })).sort((a, b) => a.at - b.at);
+  // 19 Dec 2026 (follow-up brief Phase 2): a set the client deleted arrives as a tombstone (deleted_at) from a server
+  // with 20261219_session_sync.sql; it never counts as training, a personal best, a last workout or being seen.
+  sets = sets.filter(s => !s.deleted_at).map(s => ({ ...s, at: ms(s.at) })).sort((a, b) => a.at - b.at);
   const seenTimes = [...opens.map(e => ms(e.at)), ...sets.map(s => s.at), ...checks.map(c => ms(c.at)), p.last_seen ? ms(p.last_seen) : 0].filter(Boolean);
   const lastSeen = seenTimes.length ? Math.max(...seenTimes) : null;
   const daysAway = lastSeen == null ? null : Math.floor((now - lastSeen) / D);

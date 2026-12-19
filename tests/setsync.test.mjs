@@ -27,7 +27,7 @@ function fakeServer(mode = 'new') {
     const out = [];
     for (const r of list) {
       const k = K(uid, r.at, r.ex), o = rows.get(k), del = !!r.deleted, ed = Date.parse(r.edited_at || new Date().toISOString());
-      const put = () => rows.set(k, { client_id: uid, at: new Date(Date.parse(r.at)).toISOString(), ex: r.ex, ...(del ? (o ? contentOf(o) : contentOf({})) : contentOf(r)), rev: (o?.rev || 0) + 1, deleted_at: del ? new Date().toISOString() : null, op_id: r.op_id, edited_at: ed, device: r.device });
+      const put = () => rows.set(k, { client_id: uid, at: new Date(Date.parse(r.at)).toISOString(), ex: r.ex, ...(del ? contentOf({}) : contentOf(r)), rev: (o?.rev || 0) + 1, deleted_at: del ? new Date().toISOString() : null, op_id: r.op_id, edited_at: ed, device: r.device });
       const res = status => { const n = rows.get(k); out.push({ at: n.at, ex: n.ex, status, rev: n.rev, row: { ...contentOf(n), deleted: !!n.deleted_at } }); };
       if (!o) { put(); res('applied'); continue; }
       if (r.op_id && o.op_id === r.op_id) { res('applied'); continue; }            // a retry of what we already applied
@@ -87,6 +87,12 @@ for (const mode of ['new', 'old']) {
     S.sessions = S.sessions.filter(s => s.ex !== 'squat'); // the work log's "Undo set"
     await sync(c, S);
     check(`${tag} 1 undo after sync reaches the coach`, before && !has(srv, 'squat'), JSON.stringify(srv.live())); }
+
+  // Derived facts after a synced undo: the open week's points are re-sent, down to 0 (js/scoresync.js).
+  { const srv = fakeServer(mode), c = cloudFor(srv), S = base();
+    S.sessions.push({ at: now - 60e3, ex: 'squat', name: 'Squat', reps: 8, kg: 60 }); await sync(c, S);
+    const up = srv.scores.at(-1)?.score; S.sessions = []; await sync(c, S);
+    check(`${tag} after an undo the open week's points are corrected on the server`, up > 0 && srv.scores.at(-1)?.score === 0 && srv.scores.at(-1)?.week === srv.scores.at(-2)?.week, JSON.stringify(srv.scores.map(r => [r.week, r.score]))); }
 
   // 2. Today's workout synced, then yesterday's entered: both genuine workouts reach the server.
   { const srv = fakeServer(mode), c = cloudFor(srv), S = base();

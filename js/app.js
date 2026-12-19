@@ -2424,14 +2424,14 @@ $('#nextSet').onclick = () => { if (flow) return nextInFlow(); stopRest(); dropS
 // Fix a miscount. The form score then leaves this set out, because the camera didn't see the added reps.
 function fixReps(d) {
   if (!lastSet) return;
-  lastSet.reps = Math.max(1, lastSet.reps + d); lastSet.good = Math.min(lastSet.good, lastSet.reps); lastSet.edited = true;
+  lastSet.reps = Math.max(1, lastSet.reps + d); lastSet.good = Math.min(lastSet.good, lastSet.reps); lastSet.edited = true; lastSet.editedAt = Date.now(); // when, for two-phone edits (js/setsync.js)
   if (wasRight && wasRight.at === lastSet.at) { wasRight.verdict = 'count'; wasRight.reps = lastSet.reps; if (!wasRight.demo) acc.saveLabel(S, acc.makeLabel(wasRight)); }
   $('#sReps').textContent = lastSet.reps; $('#sCompare').textContent = 'Count corrected. This set is left out of your form score.';
   persist();
 }
 $('#repMinus').onclick = () => fixReps(-1);
 $('#repPlus').onclick = () => fixReps(1);
-$('#setKg').onchange = e => { if (!lastSet) return; const v = parseFloat(e.target.value); lastSet.kg = v > 0 ? prog.fromUnit(v, unit()) : undefined; persist(); showNext(); };
+$('#setKg').onchange = e => { if (!lastSet) return; const v = parseFloat(e.target.value); lastSet.kg = v > 0 ? prog.fromUnit(v, unit()) : undefined; lastSet.editedAt = Date.now(); persist(); showNext(); };
 
 let restLeft = 120, restTotal = 120, restTimer = null;
 function drawRest() { $('#restClock').textContent = `${Math.floor(restLeft / 60)}:${String(restLeft % 60).padStart(2, '0')}`; $('#restArc').style.strokeDashoffset = 201 * (1 - restLeft / restTotal); }
@@ -3657,6 +3657,10 @@ async function syncNow() {
   try {
     const wasPending = supportState(S.mindShare) === 'pending';
     S.cloud.mark = await pushAll(cloud, S, S.cloud.mark || {});
+    // 19 Dec 2026 (Phase 2): the server kept another phone's newer version of a set (js/setsync.js): this phone took it
+    // too, so the calendar, sessions, bests and progress are redrawn from the corrected sets, and the person is told.
+    if (S.cloud.setsChanged) { S.cloud.setsChanged = false; try { renderHome(); renderTrain(); renderProgress(); } catch (e) { console.warn('redraw after sync', e); } }
+    if (S.cloud.setConflictsNew) { S.cloud.setConflictsNew = 0; toast('A set was also changed on another phone. The newer version was kept.'); }
     S.cloud.lastSyncAt = Date.now(); // a completed push (js/usage.js reportState: data reaching us, not activity)
     if (wasPending && supportDelivered(S) === 'delivered') { toast(SUPPORT_TOAST.sent); helpRefresh(); } // confirmed by the server, not assumed
     // "Your coach has seen it": only when the server's ack (set by the coach, profiles.support_ack_at) covers this
@@ -8213,7 +8217,7 @@ $('#wlList').addEventListener('change', e => {
   }
   const inp = e.target.closest('[data-wlf]'); if (!inp) return;
   const row = inp.closest('.wl-row'), k = row.dataset.wlk, n = row.dataset.wln, at = +row.dataset.wlat || 0, v = wlRowVals(row);
-  if (at) { const s = S.sessions.find(x => x.ex === k && x.at === at); if (s) { if (v.reps) s.reps = v.reps; if (v.kg !== undefined) s.kg = v.kg; persist(); renderWorkLog(); } return; }
+  if (at) { const s = S.sessions.find(x => x.ex === k && x.at === at); if (s) { if (v.reps) s.reps = v.reps; if (v.kg !== undefined) s.kg = v.kg; s.editedAt = Date.now(); persist(); renderWorkLog(); setTimeout(() => syncNow?.(), 2000); } return; }
   ((wl.edit[k] ||= {})[n] = { ...(v.kg !== undefined ? { kg: v.kg } : {}), ...(v.reps ? { reps: v.reps } : {}) });
 });
 $('#wlBack').onclick = () => { tab('train'); renderToday(); };

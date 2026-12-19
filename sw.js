@@ -419,6 +419,7 @@ const SHELL = [
   'js/supersets.js',
   'js/supplements.js',
   'js/sync.js',
+  'js/setsync.js',
   'js/today.js',
   'js/vbt.js',
   'js/platetrack.js',
