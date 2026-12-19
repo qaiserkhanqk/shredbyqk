@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { buildManifest, coverage, SEED } from './manifest.mjs';
 import { jsDigest, loadApp } from './app.mjs';
 import { SCHEMA_VERSION, EVALUATOR_VERSION } from './evaluator.mjs';
+import { FU_VERSION, FU_SEED } from './followup.mjs';
 import { buildIdFrom } from '../../js/build.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -44,7 +45,7 @@ const sha = (x, n = 64) => crypto.createHash('sha256').update(x).digest('hex').s
 const freeGB = () => { const s = fs.statfsSync(OUT); return (s.bavail * s.bsize) / 1e9; };
 const writeAtomic = (f, body) => { const t = f + '.tmp'; fs.writeFileSync(t, body); fs.renameSync(t, f); };
 const modelDigest = () => sha(fs.readFileSync(path.join(here, 'model.mjs')), 12);
-const evalDigest = ev => sha(fs.readFileSync(path.join(here, ev === 'v1' ? 'sim.mjs' : 'sim2.mjs')) + (ev === 'v1' ? '' : fs.readFileSync(path.join(here, 'evaluator.mjs')) + fs.readFileSync(path.join(here, 'community.mjs'))), 12);
+const evalDigest = ev => sha(fs.readFileSync(path.join(here, ev === 'v1' ? 'sim.mjs' : 'sim2.mjs')) + (ev === 'v1' ? '' : fs.readFileSync(path.join(here, 'evaluator.mjs')) + fs.readFileSync(path.join(here, 'community.mjs')) + fs.readFileSync(path.join(here, 'followup.mjs'))), 12);
 
 /** Exactly n IDs, stratified by family x panel (every stratum in proportion, evenly spaced inside it). */
 export function stratified(rows, n) {
@@ -59,16 +60,17 @@ export function stratified(rows, n) {
 /** Run one namespace. Returns { dir, complete, people, seconds }. */
 export async function runOne(o) {
   const evaluator = o.evaluator || 'v2', root = path.resolve(o.root), set = o.set || 'central', days = +(o.days || 365), bseed = +(o.bseed || 20261217);
+  const fu = evaluator === 'v1' ? 'off' : o.fu === 'off' ? 'off' : 'on'; // 2.2.0: follow-up probes (followup.mjs); --fu off runs the journey alone
   const feature = o.feature || {}, size = +(o.shard || 1000), workers = Math.min(MAX_WORKERS, +(o.workers || MAX_WORKERS));
   const rows = o.rows || readManifest();
   const manDigest = JSON.parse(fs.readFileSync(path.join(path.dirname(MAN), 'manifest-checks.json'))).digest;
   const js = jsDigest(root), name = o.name || path.basename(root);
   let pick = rows.map((r, i) => i);
   if (o.ids) { const s = new Set(o.ids); pick = pick.filter(i => s.has(rows[i].id)); } else if (o.n) pick = stratified(rows, +o.n);
-  const key = { source: { name, js }, evaluator: evaluator === 'v1' ? 'v1:sim.mjs' : 'v2:' + EVALUATOR_VERSION, evaluatorCode: evalDigest(evaluator), manifest: manDigest, flags: feature, model: modelDigest(), schema: evaluator === 'v1' ? 1 : SCHEMA_VERSION, arm: name, set, bseed: evaluator === 'v1' ? null : bseed, days, subset: o.ids ? sha(o.ids.join(','), 12) : o.n ? 'strat' + o.n : 'all', size };
+  const key = { source: { name, js }, evaluator: evaluator === 'v1' ? 'v1:sim.mjs' : 'v2:' + EVALUATOR_VERSION, evaluatorCode: evalDigest(evaluator), manifest: manDigest, flags: feature, model: modelDigest(), schema: evaluator === 'v1' ? 1 : SCHEMA_VERSION, arm: name, set, bseed: evaluator === 'v1' ? null : bseed, days, subset: o.ids ? sha(o.ids.join(','), 12) : o.n ? 'strat' + o.n : 'all', size, ...(fu === 'off' ? {} : { followup: FU_VERSION + '/' + FU_SEED }) };
   const ns = sha(JSON.stringify(key), 10);
   const feat = Object.entries(feature).map(([k, v]) => `${k}-${v}`).join('_');
-  const dir = path.join(OUT, 'runs', `${name}-${evaluator}-${set}-${days}${evaluator === 'v1' ? '' : '-s' + bseed}${feat ? '-' + feat : ''}${key.subset === 'all' ? '' : '-' + key.subset}-${ns}`);
+  const dir = path.join(OUT, 'runs', `${name}-${evaluator}-${set}-${days}${evaluator === 'v1' ? '' : '-s' + bseed}${feat ? '-' + feat : ''}${key.subset === 'all' ? '' : '-' + key.subset}${fu === 'off' && evaluator !== 'v1' ? '-nofu' : ''}-${ns}`);
   fs.mkdirSync(dir, { recursive: true });
   const cfgFile = path.join(dir, 'namespace.json'), cfg = JSON.stringify({ ns, ...key }, null, 1);
   if (fs.existsSync(cfgFile) && fs.readFileSync(cfgFile, 'utf8') !== cfg) throw new Error(`${dir} holds shards from a different set-up`);
@@ -85,7 +87,7 @@ export async function runOne(o) {
   await new Promise(resolve => {
     let live = 0; if (!todo.length) return resolve();
     for (let w = 0; w < Math.min(workers, todo.length); w++) {
-      live++; const wk = new Worker(path.join(here, 'worker.mjs'), { workerData: { root, evaluator } });
+      live++; const wk = new Worker(path.join(here, 'worker.mjs'), { workerData: { root, evaluator, fu } });
       const next = () => {
         if (dispatched >= stopAfter) { stopped ||= 'stop-after (test of resume)'; return wk.postMessage({ type: 'stop' }); }
         if (freeGB() < MIN_FREE_GB) { stopped = `free disk under ${MIN_FREE_GB} GB`; return wk.postMessage({ type: 'stop' }); }
@@ -111,7 +113,7 @@ export async function runOne(o) {
   const people = shards.filter(s => fs.existsSync(file(s.shard))).reduce((a, s) => a + s.idx.length, 0);
   prog.runs.push({ at: new Date().toISOString(), seconds: (Date.now() - t0) / 1000, people: done, peakRssMB: Math.round(peakRss / 1e6), stopped });
   Object.assign(prog, { planned: pick.length, completed: people, pending: pick.length - people, shardsTotal: shards.length, missingShards: missing, complete: !missing.length,
-    checksum: missing.length ? null : sha(shards.map(s => prog.shards[s.shard]?.sha || '').join(''), 16), lastCheckpoint: new Date().toISOString(), resume: `TZ=Asia/Dubai node tools/study100k/run.mjs run --root ${root} --name ${name} --evaluator ${evaluator} --set ${set} --days ${days} --bseed ${bseed}${feat ? ' --feature ' + Object.entries(feature).map(([k, v]) => k + '=' + v).join(',') : ''}${o.n ? ' --n ' + o.n : ''}` });
+    checksum: missing.length ? null : sha(shards.map(s => prog.shards[s.shard]?.sha || '').join(''), 16), lastCheckpoint: new Date().toISOString(), resume: `TZ=Asia/Dubai node tools/study100k/run.mjs run --root ${root} --name ${name} --evaluator ${evaluator} --set ${set} --days ${days} --bseed ${bseed}${feat ? ' --feature ' + Object.entries(feature).map(([k, v]) => k + '=' + v).join(',') : ''}${o.n ? ' --n ' + o.n : ''}${fu === 'off' && evaluator !== 'v1' ? ' --fu off' : ''}` });
   writeAtomic(progFile, JSON.stringify(prog, null, 1));
   if (!o.quiet) console.log(`\n${path.basename(dir)}: ${missing.length ? missing.length + ' shards missing' + (stopped ? ` (${stopped})` : '') + ' — rerun the same command to resume' : 'complete'} in ${((Date.now() - t0) / 1000).toFixed(0)} s, checksum ${prog.checksum}`);
   return { dir, complete: !missing.length, people, seconds: (Date.now() - t0) / 1000, stopped, checksum: prog.checksum };
@@ -139,7 +141,7 @@ async function main() {
     const o = simulate(row, A, { set: arg('set', 'central'), days: +arg('days', 365), bseed: +arg('bseed', 20261217), feature: parseFeature(arg('feature', '')) });
     console.log(JSON.stringify({ row, result: o }, null, 1));
   } else if (cmd === 'run') {
-    const r = await runOne({ root: arg('root'), name: arg('name'), evaluator: arg('evaluator', 'v2'), set: arg('set'), days: arg('days'), bseed: arg('bseed'), n: arg('n'), ids: arg('ids') ? arg('ids').split(',') : null, workers: arg('workers'), feature: parseFeature(arg('feature', '')), shard: arg('shard'), stopAfter: arg('stop-after') });
+    const r = await runOne({ root: arg('root'), name: arg('name'), evaluator: arg('evaluator', 'v2'), set: arg('set'), days: arg('days'), bseed: arg('bseed'), n: arg('n'), ids: arg('ids') ? arg('ids').split(',') : null, workers: arg('workers'), feature: parseFeature(arg('feature', '')), shard: arg('shard'), stopAfter: arg('stop-after'), fu: arg('fu', 'on') });
     if (!r.complete) process.exit(3);
   } else if (cmd === 'pair') {
     const base = argv[1], cand = argv[2];
@@ -147,14 +149,17 @@ async function main() {
     const sets = arg('sets', 'neutral,conservative,central,favourable').split(','), days = +arg('days', 365);
     const seeds = arg('seeds', '20261217,20261218,20261219').split(',').map(Number), ext = +arg('extend-central', 0);
     const feats = arg('features', '') === 'all' ? FEATURE_ARMS : arg('features', '') ? arg('features').split(';').map(parseFeature) : [];
-    const common = { workers: arg('workers'), n: arg('n'), evaluator: 'v2' };
+    const common = { workers: arg('workers'), n: arg('n'), evaluator: 'v2', fu: arg('fu', 'on') };
     const plan = [];
     for (const [root, nm] of [[base, arg('base-name', 'baseline')], [cand, arg('cand-name', 'candidate')]]) {
-      for (const s of sets) plan.push({ root, name: nm, set: s, days, bseed: seeds[0] });
-      for (const b of seeds.slice(1)) plan.push({ root, name: nm, set: 'central', days, bseed: b });
-      if (ext) plan.push({ root, name: nm, set: 'central', days: ext, bseed: seeds[0] });
+      // 2.2.0: the follow-up probes do not read the journey (followup.mjs), so they run once per arm, on the reference
+      // run (central, first seed, --days); every other run is the journey alone (namespace suffix -nofu).
+      const fuRef = s => (s === 'central' ? common.fu : 'off');
+      for (const s of sets) plan.push({ root, name: nm, set: s, days, bseed: seeds[0], fu: fuRef(s) });
+      for (const b of seeds.slice(1)) plan.push({ root, name: nm, set: 'central', days, bseed: b, fu: 'off' });
+      if (ext) plan.push({ root, name: nm, set: 'central', days: ext, bseed: seeds[0], fu: 'off' });
     }
-    for (const f of feats) plan.push({ root: cand, name: arg('cand-name', 'candidate'), set: 'central', days, bseed: seeds[0], feature: f });
+    for (const f of feats) plan.push({ root: cand, name: arg('cand-name', 'candidate'), set: 'central', days, bseed: seeds[0], feature: f, fu: 'off' });
     const done = [];
     for (const p of plan) { const r = await runOne({ ...common, ...p }); done.push({ ...p, ...r }); if (!r.complete) { console.error(`stopped: ${r.dir} incomplete (${r.stopped || 'see progress.json'}). Rerun the same command to resume.`); break; } }
     fs.writeFileSync(path.join(OUT, `pair-plan-${Date.now()}.json`), JSON.stringify(done, null, 1));

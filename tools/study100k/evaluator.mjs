@@ -15,7 +15,7 @@
 // Nothing here decides how a simulated person behaves (that is model.mjs) and nothing here re-implements an app rule.
 import { h32 } from '../study3y/rng.mjs';
 
-export const EVALUATOR_VERSION = '2.1.2'; // 19 Dec 2026: 2.1.2 habit truth follows goalrecord (sessions; only fully paused weeks rest). 2.1.1: behaviour truth on every Sunday (away days too). 2.1.0 (18 Dec, v300 phase 6): event ledger, goalrecord.js, runs in S.runs
+export const EVALUATOR_VERSION = '2.2.0'; // 19 Dec 2026 (follow-up brief phase 10): 2.2.0 adds the follow-up probes (followup.mjs, record field `fu`) and the separated outcome classes; every 2.1.2 field is unchanged (proved by the paired smoke run in docs/review/followup-2026-12-19/study.md; 2.1.2 outputs are reproduced by the 74e95c67 tools). 19 Dec 2026: 2.1.2 habit truth follows goalrecord (sessions; only fully paused weeks rest). 2.1.1: behaviour truth on every Sunday (away days too). 2.1.0 (18 Dec, v300 phase 6): event ledger, goalrecord.js, runs in S.runs
 export const SCHEMA_VERSION = 3;
 const DAY = 864e5;
 
