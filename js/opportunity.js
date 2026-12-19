@@ -94,7 +94,20 @@ export function setPause(S, { kind = 'pause', from, until = null, now = Date.now
 export const clearPause = S => { if (S?.opps) S.opps.pause = null; };
 export function pauseOn(S, key) {
   const p = S?.opps?.pause; if (!p || key < p.from) return null;
+  // 19 Dec 2026 (follow-up Phase 7): a finish is the answer to the goal that was reached. A goal set (or changed) after
+  // it is a newer explicit choice, so the old finish no longer voids planned days. Read, not cleared, so a finish
+  // arriving late from another phone is judged the same way.
+  if (p.kind === 'finished' && Number.isFinite(p.at) && latestGoalAt(S) > p.at) return null;
   return p.until && key > p.until ? null : p;
+}
+/** When the member last set or changed a goal themselves (js/goalrecord.js records, withdrawn ones excluded), or 0. */
+export function latestGoalAt(S) {
+  let t = 0;
+  for (const r of S?.goalRecords || []) {
+    if (!r || r.status === 'withdrawn') continue;
+    for (const x of [r.createdAt, ...(r.revs || []).map(v => v?.at)]) if (Number.isFinite(x) && x > t) t = x;
+  }
+  return t;
 }
 
 /* ---------- Status of each planned day ---------- */

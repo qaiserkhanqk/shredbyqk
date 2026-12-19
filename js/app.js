@@ -164,6 +164,7 @@ import { homeSummary } from './homecard.js';
 import * as ACTS from './acts.js';
 import { winsHistoryHTML, handleWinsEvent } from './winstory-ui.js';
 import { applyRewards, freezeTarget } from './scoresync.js';
+import { saveLine, pending as pendingSaves } from './confirm.js';
 import { track as trackUse, homeVisit, milestone, setSharing, accountChanged as usageAccount, presenceGate, quickStart as usageQuickStart, returnGap } from './usage.js';
 import * as DIN from './daily-inputs.js';
 import { mountFeedback } from './feedback-ui.js';
@@ -3650,6 +3651,7 @@ async function menusNow(force = false) {
   catch (e) { console.warn('shared menus skipped:', e.message); }
 }
 const helpRefresh = () => { try { if ($('#help')?.classList.contains('on')) renderHelp(); } catch (e) { console.warn('help', e); } };
+const savesWaiting = pendingSaves(); // saves the server has not confirmed yet (js/confirm.js)
 async function syncNow() {
   if (!cloud?.signedIn || !S.cloud?.coach || syncing || !navigator.onLine) return;
   if (owner.check(S, cloud.uid, { vault: await cycleVault() }) === 'other') return; // never send one person's history to another's account
@@ -3658,6 +3660,7 @@ async function syncNow() {
     const wasPending = supportState(S.mindShare) === 'pending';
     S.cloud.mark = await pushAll(cloud, S, S.cloud.mark || {});
     S.cloud.lastSyncAt = Date.now(); // a completed push (js/usage.js reportState: data reaching us, not activity)
+    { const line = savesWaiting.synced(S.cloud.lastSyncAt); if (line && !wasPending) toast(line); } // a support notice wins
     if (wasPending && supportDelivered(S) === 'delivered') { toast(SUPPORT_TOAST.sent); helpRefresh(); } // confirmed by the server, not assumed
     // "Your coach has seen it": only when the server's ack (set by the coach, profiles.support_ack_at) covers this
     // request, never assumed (13 Dec 2026 review, coach.md C1 / mind.md M06). Older servers without the column skip it.
@@ -8237,6 +8240,10 @@ $('#wlFinish').onclick = () => {
     WEV.recordOutcome(S, wl.identity, wl.ids.every(k => sets(k) >= (plannedSets(k) || 1)) ? 'completed' : 'stopped', Date.now(), { kind: 'strength' });
   } catch (e) { console.warn('session outcome', e); } }
   if (wl) { wl.done = true; S.wl = wl; persist(); }
+  // 19 Dec 2026 (follow-up Phase 7): a short, true confirmation (js/confirm.js). "Updated everywhere." follows only once
+  // the server has the workout (syncNow). Any later notice on this screen replaces it.
+  toast(saveLine(S, { online: navigator.onLine !== false }));
+  if (cloud?.signedIn && S.cloud?.coach) { savesWaiting.add(Date.now()); syncNow(); }
   if (flow) { flow.items = flow.items.filter(k => setsToday(k) > 0); nextInFlow(false, true); } else { tab('train'); renderToday(); }
 };
 

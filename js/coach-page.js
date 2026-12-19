@@ -95,7 +95,7 @@ function render() {
   $('#cdList').innerHTML = list.map(c => `<button type="button" role="listitem" class="cd-row ${c.id === state.sel ? 'sel' : ''}" data-client="${esc(c.id)}">
       <span class="cd-dot ${statusCls(c.status)}" aria-label="${c.status}"></span><b>${esc(c.name)}</b>
       <span class="nums"><strong>${c.daysTrained}/${c.weeklyGoal}</strong> days<span>${c.form == null ? '–' : c.form + '%'} form</span></span>
-      <span class="why">${esc(c.reason)} · seen ${ago(c.lastSeen)}${healthOf(c.id) != null ? ` · <span class="sc-chip ${healthOf(c.id) >= 75 ? 'good' : healthOf(c.id) >= 50 ? 'mid' : 'low'}">Health ${healthOf(c.id)}</span>` : ''}${habitChip(c.id)}${perfRowChips(c.id)}</span>${careChips(c.care).length ? `<span class="cd-care">${careChips(c.care).map(x => `<i>${esc(x)}</i>`).join('')}</span>` : ''}</button>`).join('') || '<p class="empty">No clients match.</p>';
+      <span class="why">${esc(c.reason)} · last update ${ago(c.lastSeen)}${healthOf(c.id) != null ? ` · <span class="sc-chip ${healthOf(c.id) >= 75 ? 'good' : healthOf(c.id) >= 50 ? 'mid' : 'low'}">Health ${healthOf(c.id)}</span>` : ''}${habitChip(c.id)}${perfRowChips(c.id)}</span>${careChips(c.care).length ? `<span class="cd-care">${careChips(c.care).map(x => `<i>${esc(x)}</i>`).join('')}</span>` : ''}</button>`).join('') || '<p class="empty">No clients match.</p>';
   renderWeek(state);
   try { renderTeam(); } catch (e) { console.warn('team view', e); }
   renderDetail();
@@ -134,7 +134,8 @@ function renderDetail() {
     <div class="cd-scores">${scoreChips(state.raw?.profiles.find(p => p.id === c.id)?.scores)}</div>
     ${state.extra ? chatHTML(c) : ''}
     <div class="cd-kv">
-      <span>Last opened the app</span><span>${ago(c.lastSeen)}</span>
+      <span>Last opened the app</span><span>${c.lastOpened == null ? 'not in the last 10 weeks' : ago(c.lastOpened)}</span>
+      <span>Last data received</span><span>${ago(c.lastSeen)}</span>
       <span>Training days this week</span><span>${c.daysTrained} of ${c.weeklyGoal}</span>
       <span>Sets this week</span><span>${c.sets}</span>
       <span>Volume this week</span><span>${c.volume.toLocaleString()} kg</span>

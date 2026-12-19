@@ -331,6 +331,7 @@ const SHELL = [
   'js/heavier.js',
   'js/goals.js',
   'js/motivate.js',
+  'js/confirm.js',
   'js/longevity-ui.js',
   'js/bloods-ui.js',
   'js/biology.js',

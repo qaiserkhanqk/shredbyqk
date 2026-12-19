@@ -6,6 +6,7 @@ import { keyOf, addDays } from './evidence.js';
 import { eligibleActions, firstEligibleAction, actionDays } from './firstaction.js';
 import { launchFlag } from './launch-flags.js';
 import { goalStatuses } from './goalrecord.js';
+import { pauseOn, latestGoalAt } from './opportunity.js';
 // 18 Dec 2026 (R2): the usageEvents launch switch. Off: nothing new is counted (track, homeVisit, milestone and
 // quickStart do nothing), so nothing new can reach an upload. Default on = the behaviour before the switch.
 const counting = () => launchFlag('usageEvents');
@@ -236,14 +237,17 @@ export function memberFacts(S = {}, { now = Date.now(), tz } = {}) {
   let i = days.length - 1; while (i > 0 && daysBetween(days[i - 1], days[i]) < REPORT_RULES.returnGapDays) i--;
   const spell = i > 0 ? days[i] : null;
   const m = S.membership && ['billing', 'fixture'].includes(S.membership.source) ? S.membership.status || null : null;
-  const p = S.opps?.pause, pause = p && today >= p.from && (!p.until || today <= p.until) ? { kind: p.kind } : null;
+  const p = pauseOn(S, today), pause = p ? { kind: p.kind } : null; // a finish older than a newer goal no longer applies
+  const goalAt = latestGoalAt(S), fresh = n => n && !(Number.isFinite(n.at) && n.at < goalAt) ? n.choice : null;
   let goalAchieved = !!S.profile?.goalReachedAt;
   try { goalAchieved = goalAchieved || goalStatuses(S, { now, tz }).some(g => g.state === 'achieved'); } catch { /* reporting never breaks */ }
-  const recNext = (S.goalRecords || []).filter(r => r?.next && r.next.rev === r.rev).sort((a, b) => b.next.at - a.next.at)[0]?.next?.choice;
+  // 19 Dec 2026 (follow-up Phase 7): the latest answer to "what next?" counts only if no goal was set or changed after
+  // it. An old "finish" (or "keep") must not override a newer explicit goal.
+  const recNext = fresh((S.goalRecords || []).filter(r => r?.next && r.next.rev === r.rev).sort((a, b) => b.next.at - a.next.at)[0]?.next);
   return {
     now, membership: m, serviceExitAt: Number.isFinite(S.serviceExit?.at) ? S.serviceExit.at : null, pause,
     programmeStopped: Number.isFinite(S.measure?.milestones?.exit) && !S.program && !(last && keyOf(S.measure.milestones.exit, tz) < last),
-    goalAchieved, goalChoice: recNext || S.goalNext?.choice || null,
+    goalAchieved, goalChoice: recNext || fresh(S.goalNext) || null,
     lastActiveDays: last ? daysBetween(last, today) : null,
     returnedAfterDays: spell ? daysBetween(days[i - 1], spell) : null, returnedDaysAgo: spell ? daysBetween(spell, today) : null,
     sync: { expected: !!S.cloud?.uid, lastAt: Number.isFinite(S.cloud?.lastSyncAt) ? S.cloud.lastSyncAt : null },
@@ -341,7 +345,10 @@ export function answer(S, surface, ans, { now = Date.now(), tz, reason, note } =
   f.lastAskedAt = now;
   if (ans === 'never') { f.never = true; return f; }
   if (!['yes', 'no', 'skip'].includes(ans)) return f;
-  f.answers = [...(f.answers || []), { at: now, surface, ans, reason: REASONS.includes(reason) ? reason : null, note: note ? String(note).slice(0, 300) : null, v: MEASURE_VERSION }].slice(-20);
+  // 19 Dec 2026 (follow-up Phase 7): negative feedback is kept. Skips have their own last 20, so a run of "not now"
+  // taps can never push a "not useful" answer (with its reason) out of the record. At most 40 rows.
+  const all = [...(f.answers || []), { at: now, surface, ans, reason: REASONS.includes(reason) ? reason : null, note: note ? String(note).slice(0, 300) : null, v: MEASURE_VERSION }];
+  f.answers = [...all.filter(a => a.ans !== 'skip').slice(-20), ...all.filter(a => a.ans === 'skip').slice(-20)].sort((a, b) => a.at - b.at);
   track(S, `feedback_${ans}`, { now, tz });
   return f;
 }

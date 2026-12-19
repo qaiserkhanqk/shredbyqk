@@ -1,7 +1,7 @@
 // Coach dashboard extras: broadcast a notification to everyone (or a group), and the leaderboard with monthly prizes.
 import { listen, listening, stopListening, canListen } from './listen.js';
 import { hindiToRoman } from './translit.js';
-import { AUDIENCES, AWAY, awayText, audienceOf, BROADCAST_TEMPLATES, BROADCAST_MAX, fill } from './dash.js';
+import { AUDIENCES, AWAY, awayText, audienceOf, outreachHeld, BROADCAST_TEMPLATES, BROADCAST_MAX, fill } from './dash.js';
 import { weekKey, monthTotals, ranked, displayName, monthOfWeek } from './leaderboard.js';
 import { phaseOf, proposeAwards, act as awardAct, awardKey, MIN_DAYS_JOINED, MIN_ACTIVE_WEEKS } from './awards.js';
 import { legacyMonthOf, startOf } from './periods.js';
@@ -58,9 +58,11 @@ function listed() {
   // Last training: sets from the last 70 days, else the profile's last_train (covers people away for months).
   const lastTrain = new Map(P.map(p => [p.id, day(p.last_train)]).filter(([, t]) => t));
   for (const s of state.raw?.sets || []) lastTrain.set(s.client_id, Math.max(lastTrain.get(s.client_id) || 0, s.at));
-  const lastOpen = new Map(state.cards.filter(c => c.lastSeen).map(c => [c.id, c.lastSeen]));
-  const top = new Set(weekRows().slice(0, 10).map(r => r.client_id));
-  return audienceOf(clients, $('#bcAud').value, { lastTrain, lastOpen, top, away: +$('#bcAway').value });
+  // 19 Dec 2026 (Phase 7): "Hasn't opened the app" means app opens, not background syncs (clientCard lastOpened), and
+  // clients on a chosen pause, finished by choice or with an open support request get no inactivity broadcast.
+  const lastOpen = new Map(state.cards.filter(c => c.lastOpened).map(c => [c.id, c.lastOpened]));
+  const top = new Set(weekRows().slice(0, 10).map(r => r.client_id)), held = outreachHeld(state.cards);
+  return audienceOf(clients, $('#bcAud').value, { lastTrain, lastOpen, top, away: +$('#bcAway').value, held });
 }
 const ago = d => { const t = awayText(d); return t === 'never' || t === 'today' ? t : `${t} ago`; };
 const targets = () => listed().filter(c => !unticked.has(c.id));

@@ -38,7 +38,9 @@ check('never opened → not started (a welcome, not a warning)', c.status === 'n
 c = clientCard(p, [set(0, 'squat', 60, 8, 6, { sq_depth: 2 }), set(1, 'squat', 60, 8, 7, { sq_depth: 1, sq_knees: 1 })], [], [], { now });
 check('most common fault over 4 weeks', c.topFault.id === 'sq_depth' && c.topFault.n === 3);
 
-const cards = [clientCard({ id: '1', name: 'Bo' }, [set(0, 'x', 10, 5)], [], [], { now }), clientCard({ id: '2', name: 'Al' }, [set(4, 'x', 10, 5)], [], [], { now }), clientCard({ id: '3', name: 'Cy' }, [set(9, 'x', 10, 5)], [], [], { now })];
+// 19 Dec 2026 (follow-up Phase 7): deliberate change. "Opened the app today" now counts app-open events only; a set
+// that arrived by sync is data, not an open. Bo's open today is given explicitly. Was: Bo's set today counted as an open.
+const cards = [clientCard({ id: '1', name: 'Bo' }, [set(0, 'x', 10, 5)], [{ at: new Date(now - 3600e3).toISOString(), kind: 'open' }], [], { now }), clientCard({ id: '2', name: 'Al' }, [set(4, 'x', 10, 5)], [], [], { now }), clientCard({ id: '3', name: 'Cy' }, [set(9, 'x', 10, 5)], [], [], { now })];
 check('who needs you first: no recent data sorted longest gap first, after anyone who needs you', sortCards(cards).map(x => x.name).join() === 'Cy,Al,Bo');
 const ov = overview(cards);
 check('overview counts (17 Dec 2026: no "inactive" count)', ov.total === 3 && ov.noData === 2 && ov.needs === 0 && ov.openedToday === 1 && !('inactive' in ov));
