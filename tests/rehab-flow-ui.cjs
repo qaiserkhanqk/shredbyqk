@@ -38,7 +38,11 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     await tap('#areaChips [data-area="Lower back"]'); await tap('#condList [data-cond=lbp]');
     await answer(id => id === '0'); await tap('#safetyGo');
     const warn = await text('#rsheetBody');
-    check('emergency card keeps the advice and the emergency number', /Get emergency help now/.test(warn) && /998|999/.test(warn));
+    // 20 Dec 2026: the card gives the ambulance number for where the phone is (Pakistan: Rescue 1122; UAE: 998), so the
+    // check expects the number for the zone the test runs in. Before, it accepted only 998/999 and failed in Pakistan time.
+    const tzNow = await p.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const want = tzNow === 'Asia/Karachi' ? /1122/ : /998/;
+    check('emergency card keeps the advice and the local emergency number', /Get emergency help now/.test(warn) && want.test(warn), `${tzNow}: ${warn.slice(0, 120)}`);
     check('emergency: no way to continue to a plan', !(await p.$('#flagContinue')) && !(await p.$('#flagTick')));
     await tap('#stopOk');
     // A non-emergency sign (pain down both legs: "soon") → advice, then an explicit, logged choice to continue.
