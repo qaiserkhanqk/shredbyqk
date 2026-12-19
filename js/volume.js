@@ -118,9 +118,12 @@ export function rollup(S) {
   const T = (S.totals ||= { v: TOTALS_VERSION, upTo: 0, kg: 0, reps: 0, sets: 0, workouts: 0, activeDays: 0, days: {}, weeks: {}, months: {}, wids: {} });
   T.wids ||= {};
   const fresh = uniqueSets((S.sessions || []).filter(s => real(s) && s.at > T.upTo)).sort((a, b) => a.at - b.at);
+  const keysOf = new Map(); // day → [week, month], worked out once per day (20,000 sets stay fast)
   for (const s of fresh) {
-    const id = workoutOf(s), known = id in T.wids, d = known ? T.wids[id] : setDay(s), t = noonOf(d);
-    const w = weekKey(t), m = monthKey(t), newDay = !(d in T.days), kg = setKg(s);
+    const dk = dayKey(s.at), id = idOK(s.sameWorkoutAs) ? s.sameWorkoutAs : idOK(s.workoutId) ? s.workoutId : `legacy:${dk}`;
+    const known = id in T.wids, d = known ? T.wids[id] : (typeof s.workoutDay === 'string' && /^\d{4}-\d\d-\d\d$/.test(s.workoutDay) ? s.workoutDay : dk);
+    let wm = keysOf.get(d); if (!wm) { const t = noonOf(d); keysOf.set(d, wm = [weekKey(t), monthKey(t)]); }
+    const [w, m] = wm, newDay = !(d in T.days), kg = setKg(s);
     T.kg += kg; T.reps += s.reps || 0; T.sets++;
     if (!known) { T.wids[id] = d; T.workouts++; }
     if (newDay) { T.days[d] = 0; T.activeDays++; }
