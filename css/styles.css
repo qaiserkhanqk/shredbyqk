@@ -2866,3 +2866,6 @@ html.fc-live .fc-tip, html.fc-live .fc-bar { position: relative; z-index: 1; }
 /* Keyboard focus scrolled controls under the fixed tab bar on 255 controls (WCAG 2.4.11). The tab bar and its gap are about
    88 px tall (the chat button sits just above it at the same offset). */
 html { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+/* UXA-11B74B / 783ED3 / 37F982: the Home tab, Talk to QK and the chat button showed no change on keyboard focus (a later
+   rule cleared the global outline). A visible ring again, drawn outside so it never shifts the layout. */
+.tabs button:focus-visible, .talk-btn:focus-visible, .chat-fab:focus-visible { outline: 2px solid var(--z1) !important; outline-offset: 3px !important; }

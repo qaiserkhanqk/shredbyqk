@@ -15,4 +15,6 @@ check('sheet Back button reaches 44 px', /\.sheet-back \{[^}]*min-height: 44px/.
 check('emergency call rows may wrap their label at large text', /\.help-calls \.help-call \{[^}]*white-space: normal/.test(css) && /\.help-calls \.help-call \.num \{[^}]*white-space: nowrap/.test(css));
 // ux-coverage: keyboard focus landed under the fixed tab bar on 255 controls (no scroll-padding-bottom).
 check('scrolling a focused control into view clears the tab bar', /html \{ scroll-padding-bottom: calc\(/.test(css));
+// ux-coverage UXA-11B74B / 783ED3 / 37F982: the Home tab, Talk to QK and the chat button showed no keyboard focus.
+check('Home tab, Talk to QK and the chat button show keyboard focus', /\.tabs button:focus-visible, \.talk-btn:focus-visible, \.chat-fab:focus-visible \{[^}]*outline: 2px solid/.test(css));
 console.log(fails ? `${fails} FAILED` : 'ux-audit-followups: all pass'); process.exit(fails ? 1 : 0);
