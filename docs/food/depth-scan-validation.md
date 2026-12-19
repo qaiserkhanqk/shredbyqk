@@ -108,3 +108,63 @@ bowl. In simulation a flat-bottomed steel katori (a common shape) was misread by
 - **The comparison:** each weighed meal records `depth_method` (learned dish, guessed bowl, or plate) in the study CSV,
   so the weighed check can show learned dishes separately from guessed ones. Depth still does not set portions
   (`depthPortion` stays off) until that check passes.
+
+## 19 Dec 2026: the validation gate (QK final brief §6)
+
+**What changed.** The v304 build had both `DEPTH_FLAGS.depthCapture` and `DEPTH_FLAGS.depthPortion` on (QK's 18 Dec
+"switch on every feature"), although no weighed-meal check had run. Capture and diary influence are now separate:
+
+| Switch | State | What it does |
+|---|---|---|
+| `depthCapture` | ON | The photo and the depth are taken together on a LiDAR iPhone. The review card shows what was measured (the width across the rim) and the estimated volume, labelled as such. Nothing in the diary changes. |
+| `depthPortion` | **OFF** | Depth may change an amount only through `reviewedPortion` (`js/fooddepth.js`): switch on, `compareStudy` verdict `depth-better`, **one food only**, a measured volume (a plate, or a bowl with its saved empty profile), 95% of the food seen [J], a clear photo, and a density from 3 or more of the person's weighings of that kind. It stays off until the study below passes, and goes on as a code change, never a phone setting. |
+
+**Capture contract** (`captureProblem`, `js/fooddepth.js`; native fields in `native/ios/FoodDepthPlugin.swift`). Every scan
+must carry: a table plane; cell size, distance and tilt within limits; at least 6 of 12 frames [J]; a confidence map
+the same size as the height map (missing = unsure, never "sure"); camera motion ≤ 25 mm and tilt spread ≤ 6° over the
+frames [J] (`motionMm`, `tiltSpreadDeg`, added to the plugin on 19 Dec 2026; **not yet run on a phone**); the whole rim
+seen all round (12 of 12 arcs) with some table outside it; a dish 60–360 mm across [J]; and 70% of the food area
+confident. Any failure gives one short cue and two choices: **Retake**, or **Photo only**, which goes on as a photo
+estimate with the reason kept and shown under "How this was worked out".
+
+**Removed assumptions.** A plate's size was silently taken as 260 mm when unknown. Now it is the saved plate size or the
+plate's edge measured in the same scan; with neither, there is no volume. One volume is never spread across several
+foods: a mixed plate keeps the photo's amounts. A filled bowl's floor is never claimed as seen: its inside depth is
+reported only from a saved empty profile. Calibration (saving a bowl) is offered, never required.
+
+### Study design (what must pass before `depthPortion` is switched on)
+
+**Question.** On meals weighed on a scale, does the production depth method give grams closer to the scale than the
+photo-only estimate, on meals it has never seen?
+
+**Same rules in the study and the app.** The study calls the same functions the app calls (`captureProblem`,
+`mealVolume`, `reviewedPortion`, `densityFor`), with the same limits, on the exported scans. A scan the app would refuse
+is counted as a refusal in the study, not dropped.
+
+**Held out, no leakage.** Densities and any correction factor are learned only from a training set of meals. The test
+set is fixed before the comparison runs and is never used to tune limits, densities or thresholds. Splits are by
+**meal and by day** (no portion of the same cooked pot in both sets), and, for the repeatability analysis, by person.
+`compareStudy` already leaves out the meal being judged when it learns a density; the held-out test goes further.
+
+**Errors are kept unrounded.** Per meal: signed error = (method grams − scale grams) ÷ scale grams, stored to full
+precision in the CSV; rounding happens only in the final table.
+
+**Report, for photo-only and for depth on the same meals:**
+- bias (mean signed error) and median absolute error;
+- tail errors: 90th percentile and worst meal;
+- coverage: the share of meals where each method gave an answer;
+- failures: refusals and crashes, each with its cause (plane, frames, motion, tilt, distance, coverage, rim, size);
+- repeatability: 3 scans of the same plate by 2 people, the spread between scans;
+- every figure broken down by **vessel** (flat plate, thaal, steel katori, ceramic bowl, glass), **device** (iPhone 12
+  Pro Max and any other LiDAR model used) and **dish**.
+
+**Dishes that must be in the test set** (at least 3 portion sizes each, home and restaurant where it matters):
+biryani; daal (thin and thick); roti (counted, not measured, as a control); chicken karahi; mixed plates (rice with
+salan, roti with sabzi); oily gravies (the shiny-surface case); liquids (lassi, soup); and shared servings (a pan for the
+table, where the share question matters more than the volume).
+
+**Pass [J], to agree with QK before the test starts:** on the held-out set, depth's median absolute error lower than
+photo-only's, its 90th-percentile error no worse, coverage at least 80%, and no dish where depth is worse than the
+photo by more than 10 points. Then only the single-food path is switched on; mixed plates keep the photo amounts.
+
+**Not run yet.** No weighed-meal study has been run and no phone has run the new motion fields. Nothing here is a result.

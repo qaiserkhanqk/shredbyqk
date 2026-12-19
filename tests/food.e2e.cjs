@@ -49,7 +49,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   // the tap left 2), so the plan's default three days keep the 3-training-day target this file was written against.
   await signUp(p, { goal: 'muscle', name: 'Sara' });
   // No photo server yet: Snap is hidden rather than shown and useless (QK's phone, 2026-11-30).
-  check('today: "Snap meal" hidden until the photo server is set up', !(await p.isVisible('#snapMeal')));
+  // 19 Dec 2026 (QK final brief §6): the Home camera button is removed; Snap lives on Nutrition only.
+  check('today: no "Snap meal" button on Home', !(await p.$('#snapMeal')));
   await p.click('#meBtn'); await p.click('#profileCard summary');
   await p.fill('#pHeight', '178'); await p.dispatchEvent('#pHeight', 'change');
 
@@ -294,7 +295,9 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.evaluate(async () => { (await import('/js/foodphoto.js')).PHOTO_CONFIG.endpoint = '/food-vision'; });
   await p.setInputFiles('#foodPhoto', path.join(ROOT, 'tests/pose.jpg'));
   await p.waitForSelector('#snapUndo', { timeout: 8000 });
-  check('plate check: nothing saved before "Log it"', (await logLen()) === before && /Nothing is saved yet/.test(await p.textContent('#foodPhotoBox')) && /Log it/.test(await p.textContent('#snapDone')), `${before} → ${await logLen()}`);
+  // 19 Dec 2026, deliberate change (QK final brief §6, "results stay editable drafts until Log meal"): the button reads
+  // "Log meal". Was: "Log it".
+  check('plate check: nothing saved before "Log meal"', (await logLen()) === before && /Nothing is saved yet/.test(await p.textContent('#foodPhotoBox')) && /Log meal/.test(await p.textContent('#snapDone')), `${before} → ${await logLen()}`);
   const names = await p.$$eval('#foodPhotoBox .row b', els => els.map(e => e.textContent));
   check('photo: consensus keeps karahi and naan, drops the one-off raita', names.join() === 'Chicken karahi,Naan', names.join());
   check('photo: remembered style used for karahi (restaurant)', /1 katori \(≈240 g\) · restaurant/.test(await p.textContent('#foodPhotoBox')));
@@ -328,7 +331,11 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.waitForSelector('[data-share="0.5"]', { timeout: 8000 });
   check('shared dish → "Is all of this yours?"', /Is all of this yours/.test(await p.textContent('#foodPhotoBox')));
   await p.click('[data-share="0.5"]');
-  check('"Half" scales the pan to 2 katori', /2 katori/.test(await p.textContent('#foodPhotoBox .list')) && !(await p.isVisible('[data-share]')), await p.textContent('#foodPhotoBox .list'));
+  // 19 Dec 2026, deliberate change (QK final brief §6, quarter-serving defect): the share question stays, with the chosen
+  // answer pressed, so it can be corrected; each answer applies to the photo's amount once. Was: hidden after one tap.
+  check('"Half" scales the pan to 2 katori', /2 katori/.test(await p.textContent('#foodPhotoBox .list')) && (await p.getAttribute('[data-share="0.5"]', 'aria-pressed')) === 'true', await p.textContent('#foodPhotoBox .list'));
+  await p.click('[data-share="0.25"]');
+  check('"A quarter" after "Half" is a quarter of the pan (1 katori), not of the half', /\b1 katori/.test(await p.textContent('#foodPhotoBox .list')), await p.textContent('#foodPhotoBox .list'));
   // A stall's stack of naan: not logged unless the person says so.
   const beforeStall = (await rows()).length;
   await p.fill('#snapHint', 'naan stall'); await p.click('#snapReread');

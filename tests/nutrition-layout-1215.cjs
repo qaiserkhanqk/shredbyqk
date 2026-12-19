@@ -48,8 +48,10 @@ const S = p => p.evaluate(() => window.__shred.S.food.supp);
 (async () => {
   const b = await launch();
   { const { c, p, errs } = await open(b);
-    const order = await p.evaluate(() => ['#foodCal', '#foodToday', '#planToday', '#suppToday', '#foodAddBar', '#foodLog', '#foodSupp'].map(s => { const e = document.querySelector(s); return e ? [...document.querySelectorAll('#food *')].indexOf(e) : -1; }));
-    check('order: date, progress, diet plan, supplements, then logging, the food log and Manage supplements', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), JSON.stringify(order));
+    // 19 Dec 2026, deliberate change (QK final brief §6): "Snap your meal" (the add bar) comes right under the date and
+    // the day's numbers, before the plan and supplements. Was: date, progress, plan, supplements, then the add bar.
+    const order = await p.evaluate(() => ['#foodCal', '#foodToday', '#foodAddBar', '#planToday', '#suppToday', '#foodLog', '#foodSupp'].map(s => { const e = document.querySelector(s); return e ? [...document.querySelectorAll('#food *')].indexOf(e) : -1; }));
+    check('order: date, progress, Snap and the other ways to add, diet plan, supplements, the food log and Manage supplements', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), JSON.stringify(order));
     check('no card between the diet plan and supplements', await p.evaluate(() => document.querySelector('#planToday').parentElement === document.querySelector('#suppToday').parentElement));
     // The tab bar is fixed over the bottom of the screen, so "on screen" means above it, not above 844.
     const head = await box(p, '#suppToday .card-head'), first = await box(p, '#suppToday .supp-row'), bar = await p.evaluate(() => Math.round(document.querySelector('.tabs')?.getBoundingClientRect().top || innerHeight));

@@ -26,7 +26,7 @@ const fakePhone = ({ jpeg, lidar }) => {
   window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { FoodDepth: {
     isSupported: async () => ({ supported: lidar, lidar }),
     start: async rect => { window.__depthCalls.push(['start', rect]); return { started: true }; },
-    scan: async () => { window.__depthCalls.push(['scan']); const heights = katori(); return { w, h: w, cellMm: cell, heights, conf: heights.map(() => 2), distMm: 300, tiltDeg: 4, planeFound: true, frames: 12, jpeg }; },
+    scan: async () => { window.__depthCalls.push(['scan']); const heights = katori(); return { w, h: w, cellMm: cell, heights, conf: heights.map(() => 2), distMm: 300, tiltDeg: 4, planeFound: true, frames: 12, motionMm: window.__motion ?? 3, tiltSpreadDeg: 1, jpeg }; }, // 19 Dec 2026: the plugin now reports motion too
     stop: async () => { window.__depthCalls.push(['stop']); },
   } } };
 };
@@ -76,7 +76,7 @@ async function run(lidar) {
     check(`${tag}: "Normal camera" opens the normal picker and closes the depth camera`, await chooser && !(await p.$('#fcSheet')));
     // Snap with depth.
     const before = await p.evaluate(() => window.__shred.S.food.log.length);
-    await snap(); await p.waitForSelector('#fcSheet');
+    await snap(); await p.waitForSelector('#fcSheet [data-fc="snap"]:not([disabled])');
     await p.click('[data-fc="snap"]');
     await p.waitForSelector('#snapDone', { timeout: 10000 });
     check(`${tag}: one tap: the photo goes to recognition as usual`, vision >= 1 && /Masoor/i.test(await p.textContent('#foodPhotoBox')), await p.textContent('#foodPhotoBox'));
@@ -102,7 +102,7 @@ async function run(lidar) {
     // Learn my dishes: the katori snapped empty → its shape is saved on the phone and nothing goes to the photo server.
     const sent = vision;
     await p.evaluate(() => { window.__fill = 0; });
-    await snap(); await p.waitForSelector('#fcSheet'); await p.click('[data-fc="snap"]');
+    await snap(); await p.waitForSelector('#fcSheet [data-fc="snap"]:not([disabled])'); await p.click('[data-fc="snap"]');
     await p.waitForSelector('#dishAnyway', { timeout: 10000 });
     const said = await p.textContent('#foodPhotoBox');
     check(`${tag}: an empty katori: its shape is saved, and the app says so`, /Saved this dish’s shape/.test(said) && (await p.evaluate(() => (window.__shred.S.food.myDishes || []).length)) === 1, said);
@@ -110,19 +110,35 @@ async function run(lidar) {
     check(`${tag}: the saved shape holds no image`, !/jpeg|data:image/.test(await p.evaluate(() => JSON.stringify(window.__shred.S.food.myDishes))));
     // The same katori with daal again: now measured against its learned shape, not the guess.
     await p.evaluate(() => { window.__fill = 30; });
-    await snap(); await p.waitForSelector('#fcSheet'); await p.click('[data-fc="snap"]');
+    await snap(); await p.waitForSelector('#fcSheet [data-fc="snap"]:not([disabled])'); await p.click('[data-fc="snap"]');
     await p.waitForSelector('#snapDone', { timeout: 10000 }); await p.click('#snapDone'); await p.waitForTimeout(200);
     const e2 = await p.evaluate(() => window.__shred.S.food.log.at(-1));
     check(`${tag}: the next meal in that katori uses its learned shape (within 5% of 212 ml)`, e2.depthMethod === 'depth-bowl-known' && Math.abs(e2.depthMl - 212) / 212 < 0.05, JSON.stringify({ ml: e2.depthMl, method: e2.depthMethod }));
     // Empty again once learned: said, with the photo still on offer.
     await p.evaluate(() => { window.__fill = 0; });
-    await snap(); await p.waitForSelector('#fcSheet'); await p.click('[data-fc="snap"]');
+    await snap(); await p.waitForSelector('#fcSheet [data-fc="snap"]:not([disabled])'); await p.click('[data-fc="snap"]');
     await p.waitForSelector('#dishAnyway', { timeout: 10000 });
     check(`${tag}: a learned dish snapped empty again is not saved twice`, /looks empty/.test(await p.textContent('#foodPhotoBox')) && (await p.evaluate(() => window.__shred.S.food.myDishes.length)) === 1);
     await p.click('#dishAnyway');
     // The fake photo is the same picture every time, so the app answers from its photo cache: check the meal comes back.
     const back = await p.waitForSelector('#snapDone', { timeout: 10000 }).then(() => true, () => false);
     check(`${tag}: "Read the photo anyway" still reads it`, back && /Masoor/i.test(await p.textContent('#foodPhotoBox')));
+    // 19 Dec 2026 (QK final brief §6): a capture where the phone moved is never used silently: Retake or Photo only.
+    await p.evaluate(() => { window.__fill = 30; window.__motion = 60; localStorage.removeItem('shred_food_photo_v1'); });
+    await p.click('#snapUndo').catch(() => {});
+    await snap(); await p.waitForSelector('#fcSheet [data-fc="snap"]:not([disabled])'); await p.click('[data-fc="snap"]');
+    await p.waitForSelector('#fcSheet [data-fc="retake"]', { timeout: 5000 });
+    check(`${tag}: the phone moved → says so and offers Retake and Photo only`, /moved/.test(await p.textContent('#fcTip')) && await p.isVisible('[data-fc="photo"]'), await p.textContent('#fcTip'));
+    await p.click('[data-fc="retake"]');
+    check(`${tag}: Retake brings the shutter back`, await p.isVisible('#fcSheet [data-fc="snap"]:not([disabled])'));
+    await p.click('[data-fc="snap"]'); await p.waitForSelector('#fcSheet [data-fc="photo"]', { timeout: 5000 });
+    await p.click('[data-fc="photo"]');
+    await p.waitForSelector('#snapDone', { timeout: 10000 });
+    const src = await p.textContent('#foodPhotoBox .snap-src');
+    check(`${tag}: Photo only goes on as a photo estimate, with the reason under "How this was worked out"`, /Photo estimate only/.test(src) && /moved/.test(src), src);
+    await p.click('#snapDone'); await p.waitForTimeout(200);
+    const e3 = await p.evaluate(() => window.__shred.S.food.log.at(-1));
+    check(`${tag}: …and no depth volume is stored for it`, e3.depthMl == null, JSON.stringify({ depthMl: e3.depthMl }));
     check(`${tag}: no page errors`, errs.length === 0, errs.join(' | '));
   } catch (err) { check(`${tag}: run completed`, false, err.message + ' | ' + errs.join(' | ')); }
   finally { await b.close(); }
