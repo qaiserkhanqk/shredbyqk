@@ -712,6 +712,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200);
   // 15 Dec 2026 (Home, daily wins and leaderboard brief §2): the card shows a summary; the scores are one tap away.
   if (await p.$('#scoreCard .hs-sum[aria-expanded=false]')) { await p.click('#scoreCard .hs-sum'); await p.waitForTimeout(200); }
+  // 19 Dec 2026 (journey brief §2 step 4): Home shows a compact strip; the eight tiles are under "All scores", one tap away.
+  if (await p.$('#hsAllBtn[aria-expanded=false]')) { await p.click('#hsAllBtn'); await p.waitForTimeout(200); }
   const sc = await p.textContent('#scoreCard');
   // 19 Dec 2026 (final brief §4): one grid of eight tiles labelled Health, Nutrition, Activity, Workout, Sleep, Recovery,
   // Brain and Fitness age (no 'Health score' heading any more).

@@ -1,6 +1,6 @@
 // Home's compact strip, wording of the one card, and the receipt after an action (QK client-journey brief §2, 19 Dec 2026).
 // Run: node tests/home-strip.test.mjs   (pure; synthetic records only)
-import { strip, stripOrder, STRIP_MAX, INVITE } from '../js/homestrip.js';
+import { strip, stripOrder, STRIP_MAX, INVITE, INVITE_MORE } from '../js/homestrip.js';
 import { todayView, quickLine, nextPlannedDay } from '../js/homeview.js';
 import { receipt, itemText, RECEIPT_MINUTES } from '../js/receipt.js';
 import { scoreTiles } from '../js/homecard.js';
@@ -19,6 +19,7 @@ ok('1d strength leads with workout, recovery, sleep [J]', strip(all, { goal: 'st
 ok('1e a missing measure is skipped, the next with data fills in', strip([tile('nutrition', null), tile('workout', 60), tile('sleep', 70)], { goal: 'lose' }).items.map(t => t.key).join() === 'workout,sleep');
 ok('1f an observed 0 counts as data; null does not', strip([tile('workout', 0), tile('sleep', null)], {}).items.map(t => t.key).join() === 'workout');
 ok('1g Health (a summary) comes last', stripOrder({}).at(-1) === 'health');
+ok('1h something logged but no measure yet: never "after your first meal"', strip(none, {}, { started: true }).invite === INVITE_MORE);
 
 // 2. The one card's wording (the decision itself is the selectors').
 const pick = { eyebrow: 'Today', line: 'Shred Circuit, about 40 min.', cta: "Start today's workout", act: 'start' };

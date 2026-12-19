@@ -31,9 +31,12 @@ export const usable = t => !!t && t.value != null && Number.isFinite(+t.value);
  * tiles = homecard.scoreTiles(); returns { items: up to three tiles with usable data, invite: string|null }.
  * invite is set only when no measure has data yet: a concrete next step, never an empty ring.
  */
-export function strip(tiles = [], profile = {}) {
+export function strip(tiles = [], profile = {}, { started = false } = {}) {
   const by = new Map(tiles.map(t => [t.key, t]));
   const items = stripOrder(profile).map(k => by.get(k)).filter(usable).slice(0, STRIP_MAX);
-  return { items, invite: items.length ? null : INVITE };
+  return { items, invite: items.length ? null : started ? INVITE_MORE : INVITE };
 }
 export const INVITE = 'Your measures appear here after your first session, meal or check-in.';
+// Something is logged but no measure has enough yet (one meal does not make a Nutrition score): say so, never claim
+// nothing was done.
+export const INVITE_MORE = 'Not enough records yet for a measure. All scores says what each one needs.';

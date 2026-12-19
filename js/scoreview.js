@@ -31,7 +31,8 @@ const dial = t => t.band === 'plain'
 export function renderScores(el, S, now = Date.now(), pre = null, meta = {}) {
   if (!el) return;
   let br = {}; try { br = brainScore(S, now) || {}; } catch (e) { console.warn('brain score', e); }
-  const tiles = scoreTiles(pre || {}, br, S), st = stripOf(tiles, S?.profile || {});
+  const started = (S?.sessions || []).some(x => !x.demo) || !!(S?.food?.log || []).length || !!(S?.checkins || []).length || !!(S?.readiness || []).length;
+  const tiles = scoreTiles(pre || {}, br, S), st = stripOf(tiles, S?.profile || {}, { started });
   if (open && !tiles.some(t => t.key === open)) open = null;
   const cur = allOpen ? tiles.find(t => t.key === open) : null;
   const act = document.activeElement, focused = el.contains(act) ? act?.dataset?.score || act?.dataset?.strip && 's:' + act.dataset.strip || act?.id : null;
