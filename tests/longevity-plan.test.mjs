@@ -72,8 +72,11 @@ ok('framing: bedding or a shirt in the box is not read as scalp (QK real photo, 
 });
 ok('readout: plain words, never a condition; nothing found says so', () => {
   const r = SC.readout('parting', { share: 20, width: 5 }, { flakes: 4, shine: 7, red: 10, why: null }, { itch: true }, { losing: true });
-  assert.equal(r.lines.find(l => l.id === 'flakes').word, 'Many specks'); assert.equal(r.lines.find(l => l.id === 'shine').word, 'A lot of shine');
-  assert.ok(/flaking, an oily scalp and an itchy scalp/.test(r.summary)); assert.ok(/falling out/.test(r.summary));
+  // 19 Dec 2026 (QK final brief §5): specks are "light specks … visible" and the summary no longer calls a photo
+  // speck "flaking" (it may be lint, residue or glare). Deliberate wording change; the banned-words check below stays.
+  assert.equal(r.lines.find(l => l.id === 'flakes').word, 'Many visible'); assert.equal(r.lines.find(l => l.id === 'shine').word, 'A lot of shine');
+  assert.ok(/light specks \(check in daylight\), an oily scalp and an itchy scalp/.test(r.summary)); assert.ok(/falling out/.test(r.summary));
+  assert.ok(!/flaking/.test(r.summary));
   assert.ok(/nothing stands out/.test(SC.readout('crown', { share: 30 }, { flakes: 0, shine: 0, red: 9, why: null }).summary));
   assert.equal(SC.readout('front', null, null).lines[0].word, 'Compared by eye on this view');
   for (const bad of ['dandruff', 'seborrh', 'psoria', 'alopecia', 'diagnos']) assert.ok(!JSON.stringify(r).toLowerCase().includes(bad), bad);
