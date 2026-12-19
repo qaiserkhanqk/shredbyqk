@@ -52,3 +52,18 @@ Migrations: none. Rollback: revert the six commits on this branch. Saved data ga
 1. **Wording to review** (new app text): the gate line ("You reported a warning sign when you started rehab. Our advice: get this checked before you exercise. Training and step challenges are off until it is checked; what you already did still counts."), the plan banner line and button, the two recheck toasts, the clinician block "Warning sign checked", and the Senses next-step line ("From your saved answer in Mouth, eyes and ears. It stays first until you change that answer.").
 2. **Physio**: is "answer all safety questions again on a later day with no sign" an acceptable self-clear, or should only a clinician clear an urgent sign? The rule that a later-day answer is asked again (`answersCheck`, REASK_LEVELS) was already signed off. This reuses it and adds no new threshold. `soon`-level signs are not held (unchanged).
 3. **Physio**: should rehab's own exercise reminders pause too (see above)?
+
+## Tests run (19–20 Dec 2026)
+
+| Test | Asia/Dubai | Asia/Karachi |
+|---|---|---|
+| `QK-Client-Journey-Checks.mjs` | 28 · 6 pass · 22 gaps (was 3 / 25) | 28 · 6 pass · 22 gaps (was 3 / 25) |
+| `tests/journey-trust.test.mjs` | 38 / 38 (9 / 26 on 22d27c26) | 38 / 38 |
+| `tests/journey-trust-ui.cjs` | 16 / 16 (fails on 22d27c26) | 16 / 16 |
+| `tests/skincheck-ui.cjs` | all pass (3 new checks fail on 22d27c26) | not run |
+| `tests/scalp-ui.cjs` | 44 / 44 (5 fail on 22d27c26) | not run |
+| `rehab-flow-ui`, `rehab-redflags-ui`, `home-context`, `entry-links`, `longevity-clinic-ui`, `hearing-ui` | all pass | not run |
+| 97 unit files that import a changed module | 96 / 97: `domaintrain-mind` fails only its "under 10 s" timing check (0 violations), the same on 22d27c26 under machine load | 95 / 97: the two `study100k` files stop at once because they must run in Asia/Dubai, by design |
+
+The full `test:unit` list (491 commands) was not completed. With other sessions running at the same time, food and
+training files timed out at 120 s. The ones re-run on their own (`platetrack`, `meal-phrases`) passed.
