@@ -120,6 +120,7 @@
     <div class="stack" id="brainHome" hidden></div>
     <div class="card stack" id="bloodDue" hidden></div>
     <button type="button" class="card chat-card" id="chatCard" hidden></button>
+    <button type="button" class="card chat-card" id="coachMsgHome" hidden></button>
     <button type="button" class="card recover-card" id="recoverCard" hidden><span class="eyebrow" id="recoverEyebrow">Recovery</span><b id="recoverTitle"></b><span class="muted small" id="recoverSub"></span></button>
 
     <div class="card mem-card" id="memCard" hidden></div>
@@ -1164,10 +1165,19 @@
     <a class="card coach-dash-link" href="coach.html" id="coachDashLink" hidden><span><b>Coach dashboard</b><span class="muted small">See who's training, who isn't, and send cheers.</span></span><span aria-hidden="true">→</span></a>
 
     <details class="card" id="coachLink" hidden>
-      <summary>Your coach</summary>
+      <summary>Your coach <span class="chat-badge ci-badge" id="clBadge" hidden></span></summary>
       <div class="stack" style="margin-top:14px">
         <p class="muted small" style="margin:0" id="clStatus">Connect to your coach so they can see your training and cheer you on. Connecting shares your training, food totals and dish names, steps, profile (name, age, sex, goals), pain and injury flags and a weekly summary with your coach. Your coach reads your chats, and an AI assistant answers them. Videos and photos are not sent.</p>
         <p class="muted small" style="margin:0"><a class="linkbtn" href="privacy.html" data-privacy>Privacy policy: the full list</a></p>
+        <!-- Messages from the coach (19 Dec 2026, follow-up Phase 4): unread and earlier ones, readable offline. -->
+        <section class="stack ci-box" id="clInbox" aria-labelledby="clInboxH" hidden>
+          <h3 class="ci-title" id="clInboxH" tabindex="-1">Messages from your coach</h3>
+          <p class="muted small" id="clInboxNote" style="margin:0"></p>
+          <ul class="ci-list" id="clInboxList"></ul>
+          <button type="button" class="ghost" id="clInboxAll" hidden>Mark all as read</button>
+          <label class="check small"><input type="checkbox" id="clMsgPop" checked> Show new messages as a pop-up when the app is open</label>
+          <label class="check small"><input type="checkbox" id="clMsgVoice"> Read the whole message aloud (people nearby may hear it)</label>
+        </section>
         <div class="stack" id="clStep1"><label class="field">Your email<input id="clEmail" type="email" autocomplete="email" placeholder="you@example.com"></label><button class="cta" type="button" id="clSend">Email me a code</button></div>
         <div class="stack" id="clStep2" hidden><label class="field">6-digit code from the email<input id="clCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><button class="cta" type="button" id="clVerify">Confirm</button></div>
         <div class="stack" id="clStep3" hidden><label class="field">Your coach's invite code<input id="clInvite" autocapitalize="characters" placeholder="e.g. QK7F3A"></label><p class="muted small" style="margin:0">Your coach will see your training, food, check-in totals and blood test results. Never your cycle, mood details, photos or camera video. You can stop sharing blood results on the Bloods screen.</p><button class="cta" type="button" id="clJoin">Connect</button></div>

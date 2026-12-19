@@ -1,6 +1,7 @@
 // Usage counts and "Was this useful?" (js/usage.js, brief §8). Run: TZ=Asia/Dubai node tests/usage.test.mjs
 import assert from 'node:assert/strict';
-import { track, uploadRows, markUploaded, canAsk, answer, summary, consented, KEEP_DAYS, setSharing } from '../js/usage.js';
+import * as U from '../js/usage.js';
+const { track, uploadRows, markUploaded, canAsk, answer, summary, consented, KEEP_DAYS, setSharing } = U, refine = U.refine;
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const at = (k, h = 10) => new Date(`${k}T${String(h).padStart(2, '0')}:00:00+04:00`).getTime();
 let S = { profile: { startedAt: at('2026-11-01') }, prefs: {} };
@@ -35,4 +36,22 @@ for (const k of ['2026-12-01', '2026-12-02', '2026-12-09', '2026-12-14']) track(
 answer(S, 'home_wins', 'yes', { now: at('2026-12-10') });
 const s = summary(S, { now: at('2026-12-15') });
 ok(s.active7 === 2 && s.active28 === 4 && s.returnedWeek2 === true && s.useful === 1, JSON.stringify(s));
+// 19 Dec 2026 (follow-up brief Phase 4, recheck of the feedback fix): the global question settings apply to
+// "Was this useful?" too: "Don't ask me optional questions", a muted topic, "just listen" today, and the one optional
+// question a day/week allowance (js/askbudget.js) that the Home question also uses.
+{ const F = { profile: { startedAt: at('2026-11-01') }, prefs: { askNone: true } };
+  ok(!canAsk(F, 'home_wins', { now: at('2026-12-18') }).ok, 'askNone: never asked');
+  F.prefs = { mutedTopics: ['feedback'] }; ok(!canAsk(F, 'home_wins', { now: at('2026-12-18') }).ok, 'muted topic: never asked');
+  F.prefs = { listenUntil: at('2026-12-18', 23) }; ok(!canAsk(F, 'home_wins', { now: at('2026-12-18') }).ok, '"just listen" today: not asked');
+  F.prefs = {}; F.askLog = [{ topic: 'sleep', day: '2026-12-18', at: at('2026-12-18', 8) }];
+  ok(!canAsk(F, 'home_wins', { now: at('2026-12-18') }).ok, 'another optional question already asked today: not asked');
+  F.askLog = []; ok(canAsk(F, 'home_wins', { now: at('2026-12-18') }).ok, 'otherwise asked');
+  // A "Not really" is kept the moment it is tapped; the reason and note are optional and can be added to that answer.
+  const a = answer(F, 'home_wins', 'no', { now: at('2026-12-18') });
+  ok(F.feedback.answers.length === 1 && F.feedback.answers[0].ans === 'no' && F.feedback.answers[0].reason === null, 'negative kept at once, no reason needed');
+  ok(typeof refine === 'function' && refine(F, at('2026-12-18'), { reason: 'Confusing', note: 'long' }) === true, 'reason added later');
+  ok(F.feedback.answers.length === 1 && F.feedback.answers[0].reason === 'Confusing' && F.feedback.answers[0].note === 'long', 'one answer, not two');
+  ok(Object.values(F.measure.days)[0].feedback_no === 1, 'counted once');
+  ok(refine(F, at('2026-12-18'), { reason: 'not a listed reason' }) === true && F.feedback.answers[0].reason === 'Confusing', 'only listed reasons');
+  ok(refine(F, 12345, { reason: 'Confusing' }) === false, 'no such answer'); void a; }
 console.log(`usage: all pass (${n})`);

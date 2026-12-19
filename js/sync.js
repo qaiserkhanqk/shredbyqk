@@ -124,7 +124,15 @@ export class Cloud {
   chat(limit = 60) { return this.req(`/rest/v1/chats?client_id=eq.${this.uid}&order=created_at.desc&limit=${limit}&select=id,sender,body,created_at,read_at`).then(r => (r || []).reverse()); }
   sendChat(body, coachId) { return this.req('/rest/v1/chats', { method: 'POST', body: { client_id: this.uid, coach_id: coachId, sender: 'client', body: String(body).slice(0, 2000) }, headers: { Prefer: 'return=minimal' } }); }
   chatRead(ids) { return ids.length ? this.req(`/rest/v1/chats?id=in.(${ids.join(',')})`, { method: 'PATCH', body: { read_at: new Date().toISOString() }, headers: { Prefer: 'return=minimal' } }) : Promise.resolve(); }
+  // Read receipt: only after the member pressed "Mark as read" (js/coachinbox.js), never on fetch (19 Dec 2026, Phase 4).
   markRead(ids) { return ids.length ? this.req(`/rest/v1/messages?id=in.(${ids.join(',')})`, { method: 'PATCH', body: { read_at: new Date().toISOString() }, headers: { Prefer: 'return=minimal' } }) : Promise.resolve(); }
+  // "Delivered": the app received it (messages.delivered_at, supabase/migrations/20261219_message_delivery.sql). Only
+  // where it is still empty. A server without the column answers 400: returns false, and the app stops asking.
+  async delivered(ids) {
+    if (!ids.length || this.noDelivered) return false;
+    try { await this.req(`/rest/v1/messages?id=in.(${ids.join(',')})&delivered_at=is.null`, { method: 'PATCH', body: { delivered_at: new Date().toISOString() }, headers: { Prefer: 'return=minimal' } }); return true; }
+    catch (e) { if (e.status === 400 || e.status === 403) { this.noDelivered = true; return false; } throw e; }
+  }
 
   /* ---- shared menus (js/menushare.js) ---- */
   /** Client: send menus for QK to check (already-sent ids are skipped, never overwritten). */

@@ -578,7 +578,7 @@ Proposed for a future competition period, off today (18 December 2026, owner's b
 - **Trust:** scores are computed on the phone. The coach sees each client's real training on the dashboard to sanity-check the top 3 before recording prizes.
 
 ## Broadcasts (`js/coach-extra.js`, `js/dash.js` audienceOf, `tools/push-checkins.mjs` broadcastJobs)
-- **Delivery:** the coach writes one message, which is stored as one `messages` row per client (kind `broadcast`, with a title). The app says it and shows it at the next sync. The push job, now hourly for broadcasts only, sends it as a phone notification and stamps `pushed_at`.
+- **Delivery:** the coach writes one message, which is stored as one `messages` row per client (kind `broadcast`, with a title). The app receives it at the next sync and keeps it in Me › Your coach until the member marks it read; it pops up only while the app is open, and is read aloud only if the member chose that (19 Dec 2026, follow-up Phase 4). The push job, now hourly for broadcasts only, sends it as a phone notification and stamps `pushed_at`.
 - **{name}** is filled with each client's first name.
 - **Audiences:** everyone, not trained in 7+ days, trained this week, or this week's top 10.
 - **Notifications off:** clients who turned notifications off still see it in the app.
