@@ -171,17 +171,32 @@ const staleError = () => Object.assign(new Error('The account changed while this
 export const isStale = e => !!(e && e.stale === true);
 
 /**
- * Ties work to the account that is signed in now. Returns { uid, epoch, live(), guard(), cloud } where `cloud` is the
- * same client, except that every request checks the session before it is sent and again before its answer is
+ * Ties work to the account that is signed in now. Returns { uid, epoch, live(), guard(), cloud, fetch } where `cloud` is
+ * the same client, except that every request checks the session before it is sent and again before its answer is
  * returned, and throws a stale error (isStale) instead. `also`: an extra condition, e.g. () => S === S0.
+ * `anon: true` (19 Dec 2026, fu-pin): work that may also run while nobody is signed in (Performance Lab on the phone,
+ * the 3D Lab server): it stays live until someone signs in or out, the account changes, or the data is deleted.
+ * `fetch(f)`: a fetch for other servers (3D analysis, deep analysis) with the same two checks around every request.
  */
-export function pin(cloud, { also = null } = {}) {
+export function pin(cloud, { also = null, anon = false } = {}) {
   const uid = cloud?.uid || null, epoch = EPOCH;
-  const live = () => !!uid && EPOCH === epoch && cloud?.uid === uid && (!also || !!also());
+  const live = () => (anon || !!uid) && EPOCH === epoch && (cloud?.uid || null) === uid && (!also || !!also());
   const guard = () => { if (!live()) throw staleError(); };
   const wrapped = cloud && typeof cloud === 'object' ? new Proxy(cloud, {
     get(t, k, r) { if (k === 'req') return async (...a) => { guard(); const out = await t.req(...a); guard(); return out; }; return Reflect.get(t, k, r); },
     set(t, k, v) { return Reflect.set(t, k, v); },
   }) : cloud;
-  return { uid, epoch, live, guard, cloud: wrapped };
+  const fetch = f => async (...a) => { guard(); const out = await (f ? f(...a) : globalThis.fetch(...a)); guard(); return out; };
+  return { uid, epoch, live, guard, cloud: wrapped, fetch };
+}
+/**
+ * Runs fn(pinnedCloud, pin) for the account signed in now and resolves to its answer, or to `undefined` when the
+ * session changed (sign-out, another account, "Delete all my data") before the answer came back, or nobody is signed
+ * in: callers treat that as "nothing new" and keep what is on the phone. Other errors are passed on.
+ */
+export async function during(cloud, fn, opts) {
+  const p = pin(cloud, opts);
+  if (!p.live()) return undefined;
+  try { const out = await fn(p.cloud, p); return p.live() ? out : undefined; }
+  catch (e) { if (isStale(e) || !p.live()) return undefined; throw e; }
 }

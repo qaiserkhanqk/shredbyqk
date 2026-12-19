@@ -3409,7 +3409,7 @@ $('#remindNotify').onclick = async () => {
   if (!('Notification' in window)) return toast('This phone doesn\'t support app notifications. Use the calendar reminders.');
   const p = await Notification.requestPermission();
   S.profile.remind = p === 'granted'; persist();
-  if (p === 'granted' && cloud?.signedIn) enablePush(cloud).catch(() => {}); // also when the app is closed
+  if (p === 'granted' && cloud?.signedIn) enablePush(owner.pin(cloud).cloud).catch(() => {}); // also when the app is closed; pinned to the account asking (19 Dec 2026)
   toast(p === 'granted' ? 'Done. The app will remind you on training days.' : 'Notifications are off. The calendar reminders still work.');
   checkReminder();
 };
@@ -3822,7 +3822,7 @@ if (cloud) {
     if (S.coachInbox && S.coachInbox.uid !== cloud.uid) leaveCoachMsgs(); // another account's messages never carry over
     twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); resetBoard('account'); ownerRefused = false; if (owner.claim(S, cloud.uid, held) === 'other') { cloud.signOut(); S.cloud = {}; ownerRefused = true; leaveCoachMsgs(); toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
   $('#clJoin').onclick = async () => {
-    try { const pj = owner.pin(cloud), name = await pj.cloud.joinCoach($('#clInvite').value.trim()); if (!pj.live()) return; if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) decideShare(S.rehab, S.rehab.active, false, { owner: S.ownerUid || cloud.uid }); /* queued removal too, for servers whose join_coach predates the server-side delete (19 Dec 2026) */ persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
+    try { const pj = owner.pin(cloud), name = await pj.cloud.joinCoach($('#clInvite').value.trim()); if (!pj.live()) return; if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) decideShare(S.rehab, S.rehab.active, false, { owner: S.ownerUid || cloud.uid }); /* queued removal too, for servers whose join_coach predates the server-side delete (19 Dec 2026) */ persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(pj.cloud).catch(() => {}); /* pinned: saved for this account only (19 Dec 2026) */ toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
   };
   // Signing out forgets the board standing and ends usage sharing for that account (17 Dec 2026, brief §1B).
@@ -8682,7 +8682,7 @@ try { applyToolPrefs(); } catch {}
 async function showCoachLink() {
   const l = $('#coachDashLink'); if (!l) return;
   l.hidden = true; // until the cloud says so; also covers the first render, before the cloud client exists
-  try { if (cloud?.signedIn) l.hidden = (await cloud.me())?.role !== 'coach'; } catch {}
+  try { if (cloud?.signedIn) { const r = await owner.during(cloud, c => c.me()); if (r !== undefined) l.hidden = r?.role !== 'coach'; } } catch {} // an answer for an earlier session is dropped (js/owner.js)
 }
 
 function guideCard() {

@@ -7,6 +7,7 @@
 // Also: the coach's edits (Supabase coach_bloodplan, or this device's demo dashboard), the training changes for today
 // (forToday, called from js/app.js dayItems), the urgent-result hold (adjust) and the bloods reminder notification.
 import * as BP from './bloodsplan.js';
+import * as OWN from './owner.js';
 import * as SUPP from './supplements.js';
 
 const DEMO_KEY = 'qk_coach_bloodplan', LOCAL_ID = 'this-phone';
@@ -58,7 +59,7 @@ function settingsSync() { const t = document.getElementById('flagBloodRemind'); 
 
 /** Coach edits: from the server when signed in, else the demo dashboard on this device. */
 async function coachRow() {
-  try { const cl = H.cloud?.(); if (cl?.signedIn && cl.coachBloodPlan) return await cl.coachBloodPlan(); } catch { return null; }
+  try { const cl = H.cloud?.(); if (cl?.signedIn && cl.coachBloodPlan) return (await OWN.during(cl, c => c.coachBloodPlan())) ?? null; } catch { return null; } // after an account change: nothing (js/owner.js)
   try { return JSON.parse(localStorage.getItem(DEMO_KEY) || 'null')?.[LOCAL_ID] || null; } catch { return null; }
 }
 

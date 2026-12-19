@@ -8,6 +8,7 @@
 //   Monthly report     summary, then one collapsed card per feature (tap to open); share as an image or save as PDF.
 // Everything runs on the phone. No AI or third-party calls (so under-18s get exactly the same, on-device only).
 import * as BT from './brain-today.js';
+import * as OWN from './owner.js';
 import * as BS from './brain-signals.js';
 import * as BR from './brain-report.js';
 import { storyHTML, handleWinsEvent } from './winstory-ui.js';
@@ -43,7 +44,7 @@ export function initBrainToday(h) {
 }
 // The coach's locks, overrides and report line: Supabase when signed in, else the demo dashboard on this device.
 async function coachRow() {
-  try { const c = host.cloud?.(); if (c?.signedIn && c.coachBrain) return await c.coachBrain(); } catch { /* offline */ }
+  try { const c = host.cloud?.(); if (c?.signedIn && c.coachBrain) return (await OWN.during(c, x => x.coachBrain())) ?? null; } catch { /* offline */ } // after an account change: nothing (js/owner.js)
   try { const r = JSON.parse(localStorage.getItem('qk_coach_brain') || 'null')?.['this-phone']; return r ? { locks: r.locks, report_line: r.report_line, at: r.at } : null; } catch { return null; }
 }
 /** Today's decision, recomputed at most every 10 minutes (or when asked). */

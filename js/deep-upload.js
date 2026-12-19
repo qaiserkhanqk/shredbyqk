@@ -54,7 +54,7 @@ export async function uploadResumable(blob, { transport, type = blob.type || 'vi
       onProgress?.(offset, size);
     } catch (e) {
       if (e.status === 409) { offset = (await retry(() => transport.status(id), { maxRetries, sleep, waitOnline, signal })).received; continue; } // resume where the server is
-      if (PERMANENT.has(e.status)) throw e;
+      if (e?.stale || PERMANENT.has(e.status)) throw e; // stale: the account changed (js/owner.js pin), never retried
       if (++fails > maxRetries) throw new Error('The connection kept dropping. Try again on Wi-Fi.');
       await waitOnline(); await sleep(backoff(fails));
       try { offset = (await transport.status(id)).received; } catch {}
@@ -69,7 +69,7 @@ async function retry(fn, { maxRetries, sleep, waitOnline, signal }) {
   for (let n = 1; ; n++) {
     try { return await fn(); }
     catch (e) {
-      if (PERMANENT.has(e.status) || n > maxRetries || signal?.aborted) throw e;
+      if (e?.stale || PERMANENT.has(e.status) || n > maxRetries || signal?.aborted) throw e;
       await waitOnline(); await sleep(backoff(n));
     }
   }

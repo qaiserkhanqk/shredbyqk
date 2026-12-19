@@ -78,7 +78,7 @@ export async function waitJob(id, { config = DEEP_CONFIG, key = accessKey(undefi
     if (now() - start > config.timeoutMs) return fail('The server took too long. Try again later.');
     let j = null;
     try { const r = await fetchFn(url, { headers: head(key) }); if (r.status === 404) throw new Error('The job was lost. Send the videos again.'); if (r.ok) j = await r.json(); else misses++; }
-    catch (e) { if (/lost/.test(e.message)) throw e; misses++; }
+    catch (e) { if (e?.stale || /lost/.test(e.message)) throw e; misses++; } // stale: the account changed (js/owner.js pin), stop at once
     if (misses > 12) return fail('Can’t reach the analysis server. Check your connection.');
     if (j?.status === 'done') { await drop(); return j.result; }
     if (j?.status === 'failed') return fail(j.error || 'The analysis failed.');

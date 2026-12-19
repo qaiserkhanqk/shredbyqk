@@ -10,6 +10,7 @@ import { perfCloud } from './perflab-cloud.js';
 import { moveFlag } from './move-contract.js';
 import { deepOffered } from './deep.js';
 import { deepCard, wireDeep, findingCardsHtml, trendHtml } from './deep-ui.js';
+import * as OWN from './owner.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -19,7 +20,11 @@ let ctx = null, busy = false, sent = false;
 export function initPerfLab(c) { ctx = c; }
 
 const serverOn = () => !!(SERVER3D_CONFIG.feature && SERVER3D_CONFIG.endpoint);
-const remote = () => { const c = ctx?.cloud?.(); return c?.signedIn ? perfCloud(c) : null; };
+// Each draw is tied to the account signed in when it started (js/owner.js pin, 19 Dec 2026): everything sent from this
+// screen goes through that pin, so after a sign-out, another account or "Delete all my data" nothing more is sent and
+// no answer is shown or saved. `anon`: the on-phone demo (nobody signed in) ends when someone signs in.
+const pinNow = () => OWN.pin(ctx?.cloud?.() || null, { anon: true });
+const remote = p => (p.cloud?.signedIn ? perfCloud(p.cloud) : null);
 
 /** Local db with this phone's user as an athlete in the demo club; name and age kept in step with the profile. */
 function localDb() {
@@ -31,16 +36,18 @@ function localDb() {
 }
 
 /** Everything the screen needs: { me, view: { reports, waiting }, mode } */
-async function load() {
-  const r = remote();
-  if (r) { const me = (await r.myAthletes())[0] || null; return { me, view: me ? await r.athleteView() : { reports: [], waiting: 0 }, mode: 'cloud', r }; }
+async function load(p) {
+  const r = remote(p);
+  if (r) { const me = (await r.myAthletes())[0] || null; return { me, view: me ? await r.athleteView() : { reports: [], waiting: 0 }, mode: 'cloud', r, p }; }
   const db = localDb();
-  return { me: P.athleteOf(db, P.LOCAL_ME)[0], view: P.athleteView(db, P.LOCAL_ME), mode: 'local', db };
+  return { me: P.athleteOf(db, P.LOCAL_ME)[0], view: P.athleteView(db, P.LOCAL_ME), mode: 'local', db, p };
 }
 
 export async function renderPerfLab() {
   const root = $('#perfRoot'); if (!root || !ctx) return;
-  let st; try { st = await load(); } catch (e) { root.innerHTML = `<div class="card"><p class="small">Couldn’t reach the club server: ${esc(e.message)}</p></div>`; return; }
+  const p = pinNow();
+  let st; try { st = await load(p); } catch (e) { if (!p.live()) return renderPerfLab(); root.innerHTML = `<div class="card"><p class="small">Couldn’t reach the club server: ${esc(e.message)}</p></div>`; return; }
+  if (!p.live()) return renderPerfLab(); // the account changed while loading: draw for the account signed in now
   const { me, view, mode } = st;
   // The weak links the coach's programme covers: the app's own correctives for them stand down (js/weaklinks.js).
   const cov = P.coachCovers(view.reports);
@@ -108,7 +115,7 @@ const joinCard = () => `<div class="card stack"><span class="eyebrow">Club test<
 function wireJoin(st) {
   $('#pfJoin').onclick = async () => {
     try { await st.r.joinClub($('#pfCode').value.trim(), ctx.S.profile?.name || 'Athlete', $('#pfDob').value || null); renderPerfLab(); }
-    catch (e) { ctx.toast(`Couldn’t join: ${e.message}`); }
+    catch (e) { if (OWN.isStale(e)) return renderPerfLab(); ctx.toast(`Couldn’t join: ${e.message}`); }
   };
 }
 
@@ -117,8 +124,11 @@ const status = t => { const el = $('#pfStatus'); if (el) { el.textContent = t; e
 function wire(st, gate) {
   const { me, mode } = st;
   const save = async fn => {
-    if (mode === 'cloud') await fn.cloud();
-    else { const db = P.loadDb(); P.saveDb({ ...db, athletes: db.athletes.map(a => (a.id === me.id ? fn.local(a) : a)) }); }
+    try {
+      st.p.guard(); // drawn for another session: nothing is sent or changed
+      if (mode === 'cloud') await fn.cloud();
+      else { const db = P.loadDb(); P.saveDb({ ...db, athletes: db.athletes.map(a => (a.id === me.id ? fn.local(a) : a)) }); }
+    } catch (e) { if (!OWN.isStale(e)) throw e; }
     renderPerfLab();
   };
   const agree = $('#pfAgree'); if (agree) agree.onclick = () => save({ local: a => P.giveAdultConsent(a), cloud: () => st.r.giveConsent() });
@@ -132,18 +142,19 @@ function wire(st, gate) {
   const pre = $('#pfPreset'); if (pre) pre.onchange = () => { $('#pfArmWrap').hidden = pre.value !== 'bowling'; };
   const send = async getResult => {
     if (busy) return;
-    if (!P.uploadGate(me).ok) return renderPerfLab(); // re-check consent at the moment of sending
+    if (!P.uploadGate(me).ok || !st.p.live()) return renderPerfLab(); // re-check consent (and the account) at the moment of sending
     busy = true; sent = false;
     const btn = $('#pfSend') || $('#pfSample'); if (btn) btn.disabled = true;
     const preset = pre.value, arm = $('#pfArm').value;
     try {
-      const result = await getResult(preset, arm);
+      const result = await getResult(preset, arm, st.p);
+      st.p.guard(); // the account changed while it was worked out: nothing is saved or sent for anyone
       if (result?.saved) { /* the server saved it for the coach; nothing comes back to this phone */ }
       // A sample stays on this phone: invented numbers never go to the coach's server (review 04E).
       else if (mode === 'cloud' && !result?.sample) await st.r.addTest(me, { result, preset, arm, lib: LIB });
       else { const { db } = P.addTest(P.loadDb(), { athleteId: me.id, by: P.LOCAL_ME, result, preset, arm, lib: LIB }); P.saveDb(db); }
       sent = true; busy = false; await renderPerfLab(); // the result itself is never shown here
-    } catch (e) { busy = false; if (btn) btn.disabled = false; status(e.message || 'Sending failed. Try again.'); }
+    } catch (e) { busy = false; if (btn) btn.disabled = false; if (OWN.isStale(e) || !st.p.live()) return renderPerfLab(); status(e.message || 'Sending failed. Try again.'); }
   };
   const go = $('#pfSend');
   if (go) go.onclick = () => {
@@ -153,10 +164,11 @@ function wire(st, gate) {
     send(async (preset, arm) => {
       status('Uploading the video…');
       const p = ctx.S.profile || {};
-      const id = await submitJob(file, { preset, arm, heightCm: p.heightCm, massKg: p.weightKg, perfAthlete: mode === 'cloud' ? me.id : null });
+      const net = { fetchFn: st.p.fetch() }; // every request to the 3D server re-checks the account (js/owner.js)
+      const id = await submitJob(file, { preset, arm, heightCm: p.heightCm, massKg: p.weightKg, perfAthlete: mode === 'cloud' ? me.id : null }, net);
       $('#pfFile').value = ''; // the app keeps no copy
       status('Uploaded. The server reads it, then deletes the video. This takes a minute or two.');
-      return pollJob(id, { onProgress: (s, f) => status(s === 'queued' ? 'Waiting for the server…' : `Working it out: ${Math.round(f * 100)}%`) });
+      return pollJob(id, { ...net, onProgress: (s, f) => status(s === 'queued' ? 'Waiting for the server…' : `Working it out: ${Math.round(f * 100)}%`) });
     });
   };
   wireDeep({ ctx: { ...ctx, rerender: () => renderPerfLab() }, me, send, status });
