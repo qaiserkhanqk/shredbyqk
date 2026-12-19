@@ -1,21 +1,32 @@
 // Talks to the coach server (Supabase) over plain HTTPS: no SDK, so nothing extra to download or cache.
 // Used by the client app (sign in with an email code, join a coach, sync numbers, read coach messages)
 // and by the coach dashboard (sign in, list clients, send cheers).
-// Only numbers are sent: sets, reps, weights, form scores, check-ins, app opens, and food totals with dish
-// names (no photos). Never video.
+// Only numbers are sent: sets, reps, weights, form scores, check-ins, readiness, training load, jump heights, Combine
+// scores, app opens, and food totals with dish names (no photos). Never video.
 // The fetch function is injected, so this is unit tested without a network.
 
+import { boardPrivacy, clearStanding } from './boardstate.js';
+import { consentVersion, noteRemoval, boardChoice, serverPrivate } from './comprules.js';
 import { foodDayRows, foodWeekSummary, placeRows } from './foodsync.js';
 import { careSummary } from './dash.js';
+import { withShared } from './remember.js'; // only "Share with my coach" memory leaves the phone (17 Dec 2026 brief)
 import { weekScore, weekStart, weekKey } from './leaderboard.js';
+import { planUploads, markSent, freezeTarget } from './scoresync.js';
 import { allWeights, daysToCheckin, checkinDue } from './adapt.js';
 import { notifyLevel, sleepBaseline } from './signals.js';
+import { ageNow } from './aigate.js';
 import { allScores, scoreSummary } from './scores.js';
 import { forSync as habitsForSync } from './habits.js';
 import { forSync as painForSync } from './jointflag.js';
 import { LIB as PAIN_LIB } from './library.js';
 import { shareRow } from './rehab-share.js';
+import { reviewForSync, pendingReview, markReviewsSent } from './joints.js';
 import { submissionRow, sharedPlace } from './menushare.js';
+import { perfSummary } from './coachperf.js';
+import { forSync as correctivesForSync } from './weaklinks.js';
+import { forSync as bloodPlanForSync } from './bloodsplan.js';
+import { brainForSync } from './brain-today.js';
+import { shareForSync, markShareSync } from './family.js'; // only an approved share (F1)
 
 export class Cloud {
   /** @param o { url, anonKey, fetch, session: { access_token, refresh_token, expires_at, user } | null, onSession } */
@@ -25,11 +36,11 @@ export class Cloud {
   get uid() { return this.session?.user?.id || null; }
   get signedIn() { return !!this.session?.access_token; }
 
-  async req(path, { method = 'GET', body, auth = true, headers = {} } = {}) {
+  async req(path, { method = 'GET', body, auth = true, headers = {}, signal } = {}) {
     if (auth) await this.fresh();
     const h = { apikey: this.key, 'Content-Type': 'application/json', ...headers };
     if (auth && this.session) h.Authorization = `Bearer ${this.session.access_token}`;
-    const res = await this.f(this.url + path, { method, headers: h, body: body == null ? undefined : JSON.stringify(body) });
+    const res = await this.f(this.url + path, { method, headers: h, body: body == null ? undefined : JSON.stringify(body), ...(signal ? { signal } : {}) });
     const text = await res.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
     if (!res.ok) { const e = new Error(data?.msg || data?.message || data?.error_description || `HTTP ${res.status}`); e.status = res.status; throw e; }
     return data;
@@ -49,15 +60,27 @@ export class Cloud {
   sendCode(email) { return this.req('/auth/v1/otp', { method: 'POST', auth: false, body: { email: email.trim(), create_user: true } }); }
   async verify(email, code) { const s = await this.req('/auth/v1/verify', { method: 'POST', auth: false, body: { type: 'email', email: email.trim(), token: String(code).trim() } }); this.setSession(s); return s.user; }
   signOut() { this.setSession(null); }
+  /** Delete my account and everything stored with it on the server (supabase/schema.sql delete_my_account), then sign out. */
+  async deleteAccount() { await this.req('/rest/v1/rpc/delete_my_account', { method: 'POST', body: {} }); this.setSession(null); }
 
   /* ---- client ---- */
   joinCoach(code) { return this.req('/rest/v1/rpc/join_coach', { method: 'POST', body: { code } }); }
   me() { return this.req(`/rest/v1/profiles?id=eq.${this.uid}&select=*`).then(r => r?.[0] || null); }
+  /** When my coach marked my support request as seen (profiles.support_ack_at, ISO), or null. Only the coach can set it. */
+  supportAck() { return this.req(`/rest/v1/profiles?id=eq.${this.uid}&select=support_ack_at`).then(r => r?.[0]?.support_ack_at || null); }
   /** Save this phone's push address so check-in reminders reach it while the app is closed. */
   savePush(sub) { const j = sub.toJSON ? sub.toJSON() : sub; return this.upsert('push_subs', [{ client_id: this.uid, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }], 'endpoint'); }
   /** The plan QK edited for me, or null. */
   /** The habits QK assigned me, or null. */
   coachHabits() { return this.req(`/rest/v1/coach_habits?client_id=eq.${this.uid}&select=habits,note,updated_at`).then(r => r?.[0] || null); }
+  /** The programme QK assigned me, or null: { program_id, note, assigned_at, accepted_at }. */
+  coachProgram() { return this.req(`/rest/v1/coach_programs?client_id=eq.${this.uid}&select=program_id,note,assigned_at,accepted_at`).then(r => r?.[0] || null); }
+  /** I started the programme QK assigned (the database stamps the time; nothing else can change). */
+  acceptProgram() { return this.req('/rest/v1/rpc/accept_program', { method: 'POST', body: {} }); }
+  /** The coach's removals and edits of my corrective exercises (js/weaklinks.js), or null: { edits, at }. */
+  coachBloodPlan() { return this.req(`/rest/v1/coach_bloodplan?client_id=eq.${this.uid}&select=edits,updated_at`).then(r => (r?.[0] ? { edits: r[0].edits, at: r[0].updated_at } : null)); }
+  coachCorrectives() { return this.req(`/rest/v1/coach_correctives?client_id=eq.${this.uid}&select=edits,updated_at`).then(r => (r?.[0] ? { edits: r[0].edits, at: r[0].updated_at } : null)); }
+  coachBrain() { return this.req(`/rest/v1/coach_brain?client_id=eq.${this.uid}&select=locks,report_line,updated_at`).then(r => (r?.[0] ? { locks: r[0].locks, report_line: r[0].report_line, at: r[0].updated_at } : null)); }
   coachPlan() { return this.req(`/rest/v1/coach_plans?client_id=eq.${this.uid}&select=plan,note,updated_at`).then(r => r?.[0] || null); }
   updateMe(fields) { return this.req(`/rest/v1/profiles?id=eq.${this.uid}`, { method: 'PATCH', body: fields, headers: { Prefer: 'return=minimal' } }); }
   upsert(table, rows, conflict) {
@@ -72,9 +95,29 @@ export class Cloud {
   labTests() { return this.req(`/rest/v1/lab_tests?coach_id=eq.${this.uid}&select=*&order=at.asc&limit=5000`); }
   saveLabTest(athleteId, summary) { return this.req('/rest/v1/lab_tests', { method: 'POST', body: { coach_id: this.uid, athlete_id: athleteId, at: new Date(summary.at || Date.now()).toISOString(), preset: summary.preset, cameras: summary.cameras || 2, summary }, headers: { Prefer: 'return=minimal' } }); }
   /** Leaderboard: this week's (or, with months = 1, this month's) top 50 plus my own row. */
-  leaderboard(week, months = 0) { return this.req('/rest/v1/rpc/leaderboard', { method: 'POST', body: { wk: week, months } }); }
-  prizes() { return this.req('/rest/v1/rpc/my_prizes', { method: 'POST', body: {} }); }
-  myRewards() { return this.req(`/rest/v1/rewards?client_id=eq.${this.uid}&select=month,place,prize,given_at&order=month.desc`); }
+  leaderboard(week, months = 0, { signal } = {}) { return this.req('/rest/v1/rpc/leaderboard', { method: 'POST', body: { wk: week, months }, signal }); }
+  // Board v2 (supabase/migrations/20261215_board_privacy.sql): rows carry the period they were computed for. Servers
+  // without it answer 404; the caller then falls back to leaderboard(). Replies for another period are refused.
+  // signal (17 Dec 2026, brief §1B): the board screen aborts a request it no longer wants; an abort is never a reason
+  // to fall back to the old board.
+  async boardFor(periodId, week, months, { signal } = {}) {
+    try {
+      const rows = await this.req('/rest/v1/rpc/leaderboard_v2', { method: 'POST', body: { period_id: periodId, page: 0, page_size: 50 }, signal });
+      if (rows.some(r => r.period !== periodId)) throw Object.assign(new Error('board reply for another period'), { status: 409 });
+      return rows;
+    } catch (e) { if (e.status === 409 || e.name === 'AbortError' || signal?.aborted) throw e; return this.leaderboard(week, months, { signal }); }
+  }
+  prizes({ signal } = {}) { return this.req('/rest/v1/rpc/my_prizes', { method: 'POST', body: {}, signal }); }
+  // The board choice with the moment it was made (supabase/migrations/20261218_board_consent.sql, 18 Dec 2026). Older
+  // servers answer 404 and pushAll falls back to the board_opt_in column.
+  boardConsent({ state, at, key }) {
+    return this.req('/rest/v1/rpc/board_consent', { method: 'POST', body: { p_state: state, p_choice_at: at != null ? new Date(at).toISOString() : null, p_key: key, p_version: 1 } });
+  }
+  // With status where the server has it (awards migration), so review/withdrawn rows are never celebrated.
+  async myRewards() {
+    try { return await this.req(`/rest/v1/rewards?client_id=eq.${this.uid}&select=month,place,prize,given_at,status&order=month.desc`); }
+    catch (e) { if (!/status/i.test(e.message || '')) throw e; return this.req(`/rest/v1/rewards?client_id=eq.${this.uid}&select=month,place,prize,given_at&order=month.desc`); }
+  }
   /* ---- chat with QK (Muhammad, QK's AI assistant, answers straight away; QK reads everything) ---- */
   chat(limit = 60) { return this.req(`/rest/v1/chats?client_id=eq.${this.uid}&order=created_at.desc&limit=${limit}&select=id,sender,body,created_at,read_at`).then(r => (r || []).reverse()); }
   sendChat(body, coachId) { return this.req('/rest/v1/chats', { method: 'POST', body: { client_id: this.uid, coach_id: coachId, sender: 'client', body: String(body).slice(0, 2000) }, headers: { Prefer: 'return=minimal' } }); }
@@ -99,6 +142,9 @@ export class Cloud {
   /** Coach or physio: the rehab programmes their clients chose to share (newest first). */
   rehabRecords(ids) { return ids.length ? this.req(`/rest/v1/rehab_records?client_id=in.(${ids.join(',')})&select=client_id,programme_id,cond,record,consent_at,updated_at&order=updated_at.desc`) : Promise.resolve([]); }
   clients() { return this.req(`/rest/v1/profiles?coach_id=eq.${this.uid}&select=*`); }
+  /** Coach: "I have seen this client's support request" (ack_support() in supabase/schema.sql: own clients only, and only
+   *  while a request is open). Returns the time the server stored (ISO); the client's app shows "seen" from it. */
+  ackSupport(clientId) { return this.req('/rest/v1/rpc/ack_support', { method: 'POST', body: { cid: clientId } }); }
   since(table, ids, fromIso) {
     if (!ids.length) return Promise.resolve([]);
     return this.req(`/rest/v1/${table}?client_id=in.(${ids.join(',')})&at=gte.${encodeURIComponent(fromIso)}&order=at.asc&limit=10000`);
@@ -107,6 +153,18 @@ export class Cloud {
   setPlan(clientId, plan, note = '') { return this.upsert('coach_plans', [{ client_id: clientId, coach_id: this.uid, plan, note, updated_at: new Date().toISOString(), notified_at: null }], 'client_id'); }
   /** Coach: assign a client's habits (they get them next time the app syncs). */
   setHabits(clientId, habits, note = '') { return this.upsert('coach_habits', [{ client_id: clientId, coach_id: this.uid, habits, note, updated_at: new Date().toISOString() }], 'client_id'); }
+  /** Coach: assign a client a programme (an id from js/programs.js or an athlete programme id); they see it next sync. */
+  setProgram(clientId, programId, note = '') { return this.upsert('coach_programs', [{ client_id: clientId, coach_id: this.uid, program_id: programId, note: String(note).slice(0, 200) || null, assigned_at: new Date().toISOString(), accepted_at: null }], 'client_id'); }
+  programs(ids) { return ids.length ? this.req(`/rest/v1/coach_programs?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
+  /** Coach: corrective-exercise edits for a client (js/coach-correctives.js). */
+  setCorrectives(clientId, edits) { return this.upsert('coach_correctives', [{ client_id: clientId, coach_id: this.uid, edits, updated_at: new Date().toISOString() }], 'client_id'); }
+  /** Coach: edits to the plan changes made from a client's blood results (js/coach-bloodplan.js). */
+  setBloodPlan(clientId, edits) { return this.upsert('coach_bloodplan', [{ client_id: clientId, coach_id: this.uid, edits, updated_at: new Date().toISOString() }], 'client_id'); }
+  bloodPlans(ids) { return ids.length ? this.req(`/rest/v1/coach_bloodplan?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
+  correctives(ids) { return ids.length ? this.req(`/rest/v1/coach_correctives?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
+  /** Coach: day locks and the report line for a client (js/coach-brain.js). */
+  setCoachBrain(clientId, row) { return this.upsert('coach_brain', [{ client_id: clientId, coach_id: this.uid, locks: row.locks || {}, report_line: row.report_line || {}, updated_at: new Date().toISOString() }], 'client_id'); }
+  coachBrains(ids) { return ids.length ? this.req(`/rest/v1/coach_brain?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
   habits(ids) { return ids.length ? this.req(`/rest/v1/coach_habits?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
   plans(ids) { return ids.length ? this.req(`/rest/v1/coach_plans?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
   send(clientId, kind, body) { return this.req('/rest/v1/messages', { method: 'POST', body: { coach_id: this.uid, client_id: clientId, kind, body }, headers: { Prefer: 'return=minimal' } }); }
@@ -115,8 +173,24 @@ export class Cloud {
   labels(ids, fromIso) { return ids.length ? this.req(`/rest/v1/form_labels?client_id=in.(${ids.join(',')})&at=gte.${encodeURIComponent(fromIso)}&select=*&limit=10000`) : Promise.resolve([]); }
   scores(ids, fromWeek) { return ids.length ? this.req(`/rest/v1/scores?client_id=in.(${ids.join(',')})&week=gte.${fromWeek}&select=client_id,week,score,parts`) : Promise.resolve([]); }
   setPrizes(prizes) { return this.updateMe({ prizes }); }
+  // Prizes per board month (supabase/migrations/20261219_prize_offers.sql). null from an older server (no per-month
+  // record): the caller then falls back to the single list, read as this month's only.
+  async prizeOffers(month) {
+    try { const rows = await this.req('/rest/v1/rpc/coach_prize_offers', { method: 'POST', body: { p_month: month } }); return Object.fromEntries((rows || []).map(r => [String(r.place), r.description])); }
+    catch (e) { if (e.status === 404) return null; throw e; }
+  }
+  async setPrizeOffers(month, prizes) {
+    try { for (const k of ['1', '2', '3']) await this.req('/rest/v1/rpc/prize_offer_set', { method: 'POST', body: { p_month: month, p_place: +k, p_description: prizes[k] || '' } }); }
+    catch (e) { if (e.status !== 404) throw e; await this.setPrizes(prizes); }
+  }
   rewards(month) { return this.req(`/rest/v1/rewards?coach_id=eq.${this.uid}&month=eq.${month}&select=*`); }
   setReward(row) { return this.upsert('rewards', [{ coach_id: this.uid, ...row }], 'client_id,month'); }
+  // Awards through the server's rules (supabase/migrations/20261215_awards.sql award_set). Absent on older servers.
+  async awardSet(body) {
+    try { return await this.req('/rest/v1/rpc/award_set', { method: 'POST', body }); }
+    catch (e) { if (e.status !== 404) throw e; const { p_client: client_id, p_month: month, p_place: place, p_prize: prize, p_action } = body;
+      await this.setReward({ client_id, month, place, prize, ...(p_action === 'fulfil' ? { given_at: new Date().toISOString() } : {}) }); return { client_id, month, place, prize, status: p_action === 'fulfil' ? 'fulfilled' : 'confirmed' }; }
+  }
   /** Coach: every client's chat since a date (oldest first). */
   chats(ids, fromIso) { return ids.length ? this.req(`/rest/v1/chats?client_id=in.(${ids.join(',')})&created_at=gte.${encodeURIComponent(fromIso)}&order=created_at.asc&limit=5000`) : Promise.resolve([]); }
   reply(clientId, body) { return this.req('/rest/v1/chats', { method: 'POST', body: { client_id: clientId, coach_id: this.uid, sender: 'coach', body: String(body).slice(0, 2000) }, headers: { Prefer: 'return=minimal' } }); }
@@ -130,6 +204,10 @@ export class Cloud {
   sent(fromIso) { return this.req(`/rest/v1/messages?coach_id=eq.${this.uid}&created_at=gte.${encodeURIComponent(fromIso)}&order=created_at.desc`); }
 }
 
+/** The weekly snapshot for the coach: without stress and Sukoon (mind-tool) use, which stay on the phone (privacy check 12 Dec). */
+export const coachWeek = w => { if (!w) return w; const { stress, calm, ...rest } = w; return rest; };
+/** Score parts for the server: the mind part (stress and Sukoon use) stays on the phone; the total still counts it. */
+export const coachParts = p => { if (!p) return p; const { mind, ...rest } = p; return rest; };
 /** A local set → a server row (numbers only). */
 export const sessionRow = (uid, s) => ({
   client_id: uid, at: new Date(s.at).toISOString(), ex: s.ex, name: s.name ?? null, reps: s.reps ?? null, good: s.good ?? null,
@@ -162,7 +240,10 @@ export async function pushAll(cloud, S, mark = {}) {
   try {
     // First, so the week (with a check-in note or day-tag patterns, even with no food logged) still goes if a food table is missing.
     food = foodWeekSummary(S);
-    await cloud.upsert('food_days', foodDayRows(uid, S), 'client_id,at');
+    const days = foodDayRows(uid, S);
+    // A server set up before food_days.incomplete existed refuses the column: send the days without it.
+    try { await cloud.upsert('food_days', days, 'client_id,at'); }
+    catch (e) { if (!/incomplete/i.test(e.message || '')) throw e; await cloud.upsert('food_days', days.map(({ incomplete, ...d }) => d), 'client_id,at'); }
     await cloud.upsert('places', placeRows(uid, S), 'client_id,name');
   } catch (e) { console.warn('food sync skipped:', e.message); }
   // The next check-in date (for reminders while the app is closed) and the full diet plan (for QK to edit).
@@ -173,11 +254,46 @@ export async function pushAll(cloud, S, mark = {}) {
   // Leaderboard: this week's and last week's score (last week settles on Monday), nickname, last training day.
   try {
     const now = Date.now(), lastT = Math.max(0, ...(S.sessions || []).filter(s => !s.demo).map(s => s.at), ...(S.classes || []).map(c => c.at));
-    await cloud.updateMe({ nickname: S.profile?.nickname || null, board_hidden: !!S.profile?.boardHidden, last_train: lastT ? new Date(lastT).toISOString().slice(0, 10) : null });
-    const rows = [weekStart(now), weekStart(now) - 7 * 864e5].map(ws => { const r = weekScore(S, ws, now); return { client_id: uid, week: weekKey(ws), score: r.score, parts: r.parts, updated_at: new Date().toISOString() }; });
-    await cloud.upsert('scores', rows.filter(r => r.score > 0), 'client_id,week');
+    // Board privacy (brief §3): a member who has not joined is sent as hidden too, so an older server without the
+    // board_opt_in column (supabase/migrations/20261215_board_privacy.sql) still never shows them by name.
+    const joined = boardPrivacy(S).joined, asked = consentVersion(S.profile);
+    const me = { nickname: S.profile?.nickname || null, board_hidden: !!S.profile?.boardHidden || !joined, last_train: lastT ? new Date(lastT).toISOString().slice(0, 10) : null };
+    // Leaving (17 Dec 2026, brief §1B): the opt-out already holds on the phone; here the server is told, on every sync
+    // until it accepts. Only an accepted board_opt_in = false confirms the removal, and only for the choice it was sent
+    // under (a rejoin while this was in flight wins). An older server without the column cannot remove anyone.
+    let optIn = true, server = null;
+    // 18 Dec 2026 (brief §1B): a server with 20261218_board_consent.sql keeps consent as a membership for this account
+    // and community, and takes the choice with when it was made, so a stale phone or an old reply never re-enrols
+    // anyone. A 404 means an older server: the board_opt_in column below, as before.
+    if (typeof cloud.boardConsent === 'function') {
+      try { server = await cloud.boardConsent(boardChoice(S.profile)); } catch (e) { if (e.status !== 404) throw e; }
+    }
+    if (typeof server === 'string') {
+      await cloud.updateMe(me);
+      if (!joined) { if (server === 'left') noteRemoval(S.profile, 'confirmed', { asked }); }
+      else if (serverPrivate(S.profile, server, { asked })) clearStanding(S);
+    } else {
+      try { await cloud.updateMe({ ...me, board_opt_in: joined }); } catch (e) { if (!/board_opt_in/i.test(e.message || '')) throw e; optIn = false; await cloud.updateMe(me); }
+      if (!joined) noteRemoval(S.profile, optIn ? 'confirmed' : 'unsupported', { asked });
+    }
+    S.cloud ||= {}; S.cloud.boardOptIn = optIn; if (typeof server === 'string') S.cloud.boardServer = server;
+    // Open weeks that changed, including corrections down to 0, with rule versions and a revision (js/scoresync.js,
+    // brief §5.4, 15 Dec 2026). Closed months are never changed from here: differences wait for the coach's review.
+    freezeTarget(S, now);
+    S.cloud ||= {};
+    const plan = planUploads(S, { now, uid, sent: S.cloud.sentScores || {} });
+    if (plan.corrections.length) S.scoreCorrections = [...(S.scoreCorrections || []), ...plan.corrections.map(c => ({ ...c, at: now }))].slice(-20);
+    // Fail closed on an older server: its leaderboard() ranks every score row, so a private member's weekly points are
+    // not sent to it at all (the coach still gets the weekly report below).
+    if (plan.rows.length && (joined || optIn)) {
+      const send = plan.rows.map(r => ({ ...r, parts: coachParts(r.parts) }));
+      // Servers without the 15 Dec 2026 migration don't have the version columns: send the old shape (still corrects to 0).
+      try { await cloud.upsert('scores', send, 'client_id,week'); }
+      catch (e) { if (!/column|rules_version|evidence_version|rev\b/i.test(e.message || '')) throw e; await cloud.upsert('scores', send.map(({ rules_version, evidence_version, rev, ...r }) => r), 'client_id,week'); }
+      S.cloud.sentScores = markSent(S.cloud.sentScores, plan.rows);
+    }
     const reps = Object.values(S.reports || {}).sort((a, b) => (a.week < b.week ? -1 : 1));
-    if (reps.length) await cloud.updateMe({ week_report: reps[reps.length - 1], lifetime_kg: Math.round(S.totals?.kg || 0) });
+    if (reps.length) await cloud.updateMe({ week_report: coachWeek(reps[reps.length - 1]), lifetime_kg: Math.round(S.totals?.kg || 0) });
   } catch (e) { console.warn('leaderboard sync skipped:', e.message); }
   // Habits QK assigned and the last 14 days of ticks. Servers without the habits column just skip this.
   try { await cloud.updateMe({ habits: habitsForSync(S.habits) }); } catch (e) { console.warn('habits sync skipped:', e.message); }
@@ -185,6 +301,16 @@ export async function pushAll(cloud, S, mark = {}) {
   try { await cloud.updateMe({ pain_flags: painForSync(S.jointFlags, PAIN_LIB) }); } catch (e) { console.warn('pain flag sync skipped:', e.message); }
   // Sleep: 7-day and 28-day averages, so the weekly summary can say "slept less than usual". Own try for older servers.
   try { await cloud.updateMe({ sleep: sleepBaseline(S) }); } catch (e) { console.warn('sleep sync skipped:', e.message); }
+  // Readiness, training load, jumps and Combine scores for the coach (js/coachperf.js): numbers, dates and fixed ids
+  // only. Own try, so a server without the perf column still syncs everything else.
+  try { await cloud.updateMe({ perf: perfSummary(S) }); } catch (e) { console.warn('perf sync skipped:', e.message); }
+  // Corrective exercises the app added from noticed movement patterns (js/weaklinks.js), for the coach to see and edit.
+  try { await cloud.updateMe({ correctives: correctivesForSync(S.weakLinks) }); } catch (e) { console.warn('correctives sync skipped:', e.message); }
+  try { await cloud.updateMe({ blood_plan: bloodPlanForSync(S) }); } catch (e) { console.warn('blood plan sync skipped:', e.message); }
+  // Cycle information never goes to a coach (privacy.html; ChatGPT review 02A, 2026-12-12). Always null, which also
+  // clears any irregular-periods flag an older version sent.
+  try { await cloud.updateMe({ cycle_flag: null }); } catch (e) { console.warn('cycle flag sync skipped:', e.message); }
+  try { await cloud.updateMe({ brain: brainForSync(S) }); } catch (e) { console.warn('day brain sync skipped:', e.message); }
   // Rehab: only a programme the patient agreed to share (js/rehab-share.js), and deletes for ones they stopped sharing.
   // Own try, so a server without the rehab_records table still syncs everything else.
   try {
@@ -193,19 +319,29 @@ export async function pushAll(cloud, S, mark = {}) {
     for (const id of R.unshare || []) await cloud.deleteRehab(id);
     if (R.unshare?.length) R.unshare = [];
   } catch (e) { console.warn('rehab sync skipped:', e.message); }
+  // "Ask my physio to review me" (js/joints.js): queued on the phone, sent here, marked sent only once it got through.
+  // Own try, so a server without the review_request column still syncs everything else.
+  try {
+    if (S.joints && pendingReview(S.joints)) { await cloud.updateMe({ review_request: reviewForSync(S.joints) }); markReviewsSent(S.joints); }
+  } catch (e) { console.warn('review request sync skipped:', e.message); }
   // Menus the client photographed for QK to approve. Own try: servers without the table skip it.
   try {
     const subs = (S.food?.menuSubs || []).filter(m => !m.sent);
     await cloud.sendMenus(subs.map(m => submissionRow(uid, m)));
     subs.forEach(m => { m.sent = true; });
   } catch (e) { console.warn('menu sync skipped:', e.message); }
+  // Family history: condition names only, and only the snapshot the person approved in the preview (js/family.js,
+  // F1 18 Dec 2026). null clears the coach copy after a withdrawal. Own try, so a server without the family_share
+  // column still syncs everything else, and the screen says "not available yet" instead of "sent".
+  { const fam = shareForSync(S); if (fam !== undefined) {
+    try { await cloud.updateMe({ family_share: fam }); markShareSync(S, fam, true); } catch (e) { markShareSync(S, fam, false, e.message); console.warn('family share sync skipped:', e.message); } } }
   // Age goes on its own: if the age column isn't on the server yet, only this fails, not the whole profile sync.
-  try { await cloud.updateMe({ age: syncAge(S.profile?.age) }); } catch (e) { console.warn('age sync skipped:', e.message); }
+  try { await cloud.updateMe({ age: syncAge(ageNow(S.profile)) }) /* counted forward from when it was entered (js/aigate.js) */; } catch (e) { console.warn('age sync skipped:', e.message); }
   await cloud.updateMe({
     ...(food ? { food_week: food } : {}),
     name: S.profile?.name || null, goal: S.profile?.goal || null, sex: S.profile?.sex || null, area: S.profile?.area || null, weekly_goal: S.profile?.weeklyGoal || null,
     plan: S.plan || null, program: S.program ? { id: S.program.id, name: (S.customPrograms || []).find(p => p.id === S.program.id)?.name, block: S.program.block || 1, start: S.program.start, blockStart: S.program.blockStart } : null,
-    care: careSummary(S),
+    care: withShared(careSummary(S), S, Date.now()),
     last_seen: new Date().toISOString(),
   });
   return {

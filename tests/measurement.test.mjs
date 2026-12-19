@@ -87,7 +87,7 @@ for (const [fps, tol] of [[240, 1.0], [120, 1.5], [60, 2.5], [30, 5]]) {
     const ns = analyseJumps(jumpFrames({ fps }), {}), sc = analyseJumps(jumpFrames({ fps }), { mPerPx: 0.002 });
     check(`no scale, 40 cm at ${fps} fps: within ±${tol} cm and close to the scaled result`, ns.ok && Math.abs(ns.best.heightCm - 40) <= tol && Math.abs(ns.best.heightCm - sc.best.heightCm) <= tol, `${ns.best?.heightCm} vs ${sc.best?.heightCm}`);
   }
-  check('30 fps warns to use slow-motion', analyseJumps(jumpFrames({ fps: 30 })).issues.some(s => /slow-motion/.test(s)));
+  { const r30 = analyseJumps(jumpFrames({ fps: 30 })); check('30 fps still gives a result, labelled lower precision (±1 frame = ±33 ms, in cm), with slow-motion advice', r30.ok && r30.lowPrecision && r30.frameMs === 33 && r30.precisionCm > 3 && r30.precisionCm < 6 && !r30.issues.length && r30.notes.some(s => /slow-motion/.test(s)), JSON.stringify({ ok: r30.ok, p: r30.precisionCm, i: r30.issues })); }
   check('no jump → clear message', !analyseJumps(jumpFrames({ fps: 60, jumps: 0 })).ok);
   const rd = jumpReadiness(34, [40, 41, 39, 40, 42, 40]);
   check('readiness: 15% below baseline = fatigued', rd.status === 'fatigued', JSON.stringify(rd));
@@ -150,8 +150,9 @@ function slsFrames({ leftMax = 15, rightMax = 4, reps = 4, fps = 60, noisePx = 0
   check('quality: poorly visible joints flagged', assessQuality(dark, { w: 720, h: 600 }).issues.some(s => /hard to see/.test(s)));
   const cut = ok.map(f => { const px = blank(); px[27] = { x: 360, y: 700, v: 0.9 }; return { t: f.t, px }; });
   check('quality: body out of frame flagged', assessQuality(cut, { w: 720, h: 600 }).issues.some(s => /left the frame/.test(s)));
-  const slow = ok.map((f, i) => ({ t: i * 100, px: f.px }));
-  check('quality: low fps flagged', assessQuality(slow, { w: 720, h: 600, minFps: 50 }).issues.some(s => /fps/.test(s)));
+  const slow = ok.map((f, i) => ({ t: i * 33.3, px: f.px })); // 30 fps, test prefers 50
+  { const q = assessQuality(slow, { w: 720, h: 600, minFps: 50 }); check('quality: a frame rate under the preferred one is a precision note, not a fail (QK 2026-12-09)', q.ok && q.score >= 90 && q.notes.some(s => /fps/.test(s)), JSON.stringify(q)); }
+  { const crawl = ok.map((f, i) => ({ t: i * 125, px: f.px })), q = assessQuality(crawl, { w: 720, h: 600, minFps: 50 }); check('quality: under 12 fps cannot be timed: flagged', !q.ok && q.issues.some(s => /frames a second/.test(s))); }
   const sideOnly = ok.map(f => { const px = blank(); px[11] = { x: 360, y: 100, v: .9 }; px[12] = { x: 362, y: 100, v: .9 }; px[23] = { x: 360, y: 300, v: .9 }; px[24] = { x: 362, y: 300, v: .9 }; return { t: f.t, px }; });
   check('quality: wrong camera view flagged', assessQuality(sideOnly, { w: 720, h: 600, view: 'front', viewOf }).issues.some(s => /Face the camera/.test(s)));
 }

@@ -1,0 +1,74 @@
+Knee cave on synthetic people (full grid, 89.5 s). Not real people.
+
+SQUAT  (good reps counted: 94.1% of reps; side-on reps flagged: 0%)
+  Cave caught, % of caving reps:
+    mild                               3.9
+    moderate                           12.6
+    severe                             19.5
+    mild · bottom                      7.4
+    mild · up                          3.6
+    mild · one knee                    0.6
+    moderate · bottom                  28.2
+    moderate · up                      3
+    moderate · one knee                6.3
+    severe · bottom                    31.3
+    severe · up                        9.1
+    severe · one knee                  17.9
+    view mild · 0                      2.1
+    view moderate · 0                  16
+    view severe · 0                    27.1
+    view mild · 45                     4.3
+    view moderate · 45                 10.9
+    view severe · 45                   17.3
+    view mild · -45                    5.4
+    view moderate · -45                10.7
+    view severe · -45                  13.6
+  Cave starting part-way through a set, % flagged:
+    clean (reps 1–2)                   0
+    mild cave (reps 3–5)               3.3
+    moderate cave (reps 3–5)           3.8
+  Good reps flagged (false alarms), %:
+    narrow, toes forward               0
+    hip-width, toes forward            0
+    shoulder-width, toes out 15°       0
+    wide, toes out 30°                 0
+    view 0                             0
+    view 45                            0
+    view -45                           0
+    all                                0
+
+LUNGE  (good reps counted: 92.1% of reps; side-on reps flagged: 0%)
+  Cave caught, % of caving reps:
+    mild                               0
+    moderate                           0
+    severe                             0
+    mild · bottom                      0
+    mild · up                          0
+    mild · one knee                    0
+    moderate · bottom                  0
+    moderate · up                      0
+    moderate · one knee                0
+    severe · bottom                    0
+    severe · up                        0
+    severe · one knee                  0
+    view mild · 0                      0
+    view moderate · 0                  0
+    view severe · 0                    0
+    view mild · 45                     0
+    view moderate · 45                 0
+    view severe · 45                   0
+    view mild · -45                    0
+    view moderate · -45                0
+    view severe · -45                  0
+  Cave starting part-way through a set, % flagged:
+    clean (reps 1–2)                   0
+    mild cave (reps 3–5)               0
+    moderate cave (reps 3–5)           0
+  Good reps flagged (false alarms), %:
+    narrow track, toes forward         0
+    hip-width track, toes forward      0
+    wide track, toes out               0
+    view 0                             0
+    view 45                            0
+    view -45                           0
+    all                                0

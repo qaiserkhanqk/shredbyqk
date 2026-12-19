@@ -17,7 +17,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
   const p = await c.newPage(); p.on('pageerror', e => errs.push('app: ' + e.message)); p.on('dialog', d => d.accept());
   const text = (pg, sel) => pg.evaluate(s => document.querySelector(s)?.innerText || '', sel);
   const vis = (pg, sel) => pg.evaluate(s => { const e = document.querySelector(s); return !!e && !e.hidden && e.getClientRects().length > 0; }, sel);
-  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p); await p.waitForTimeout(500);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p, { route: 'physical' }) /* complete brief 13 Dec 2026 stage 3: wellbeing has no programme; this test needs one */; await p.waitForTimeout(500);
 
   // A week of history: bench on two earlier days, an elbow flag yesterday, food logged, a tag, a check-in note.
   await p.evaluate(() => {
@@ -26,7 +26,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     S.jointFlags = [{ at: noon - D + 4e5, ex: 'benchPress', area: 'elbow' }];
     localStorage.setItem('shred_qk_v1', JSON.stringify(S));
   });
-  await p.reload(); await p.waitForTimeout(900); await finishSignUp(p); await p.waitForTimeout(300);
+  await p.reload(); await p.waitForTimeout(900); await finishSignUp(p, { route: 'physical' }); await p.waitForTimeout(300);
   check('Home opens with no errors', errs.length === 0, errs.join(' | '));
 
   // Training: setups, calendar panel, the swap offer for the flagged exercise.
@@ -42,7 +42,8 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
 
   // Nutrition: day tags and the weekly check-in note.
   await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(500);
-  check('Nutrition: day tag row is there', await vis(p, '#foodTags') && /late dinner/i.test(await text(p, '#foodTags')), await text(p, '#foodTags'));
+  // The folded line's hint now reads 'Optional: dawat, fasting, travel…' (not 'late dinner'); the chips are checked once opened below.
+  check('Nutrition: day tag row is there', await vis(p, '#foodTags') && /Anything different/i.test(await text(p, '#foodTags')) && /dawat/i.test(await text(p, '#foodTags')), await text(p, '#foodTags'));
   // UX sweep 2026-12-05: the tags are folded to one line until opened (they filled a screen on every visit).
   check('…folded to one line until opened', !(await p.$eval('#tagFold', d => d.open)) && !(await p.isVisible('#foodTags [data-daytag="late-dinner"]')));
   await p.click('#tagFold > summary'); await p.waitForTimeout(150);

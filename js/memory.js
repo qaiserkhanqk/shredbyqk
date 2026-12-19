@@ -1,9 +1,9 @@
+import { visibleTests } from './fitnessage.js';
 // QK remembers: follow-ups on what the client told QK or did, the way a good coach would ask
 // "How's the knee?" a few days later. Pure function over the saved state, unit tested.
 // One follow-up at a time, each shown (and said) once; answering or dismissing it marks it done.
 import { e1rm } from './progression.js';
 import { mindDue, poorDays } from './mind.js';
-import { liveFitAge } from './fitnessage.js';
 import { careFollowUps, pickToday } from './care.js';
 
 const DAY = 864e5, WEEK = 7 * DAY;
@@ -35,7 +35,7 @@ export function followUps(S, { now = Date.now(), lib = {}, program = null, areaO
   // 2. A rough day yesterday (pre-workout check-in or the morning card).
   const y = dayStart(now) - DAY;
   const roughY = (S.checkinLog || []).some(c => dayStart(c.at) === y && ['rest', 'easy'].includes(c.level))
-    || (S.readiness || []).some(c => dayStart(c.at) === y && /rough/.test(c.feel || ''));
+    || (S.readiness || []).some(c => dayStart(c.at) === y && (/rough/.test(c.feel || '') || ['rest', 'easy'].includes(c.level)));
   if (roughY) add({ id: `rough:${y}`, kind: 'rough', title: `Feeling better today${name}?`, text: 'Yesterday you were running on empty. Tell me how today feels and I\'ll set the weights to match.',
     say: `Yesterday you were wiped out. Feeling better today?`, actions: [{ label: 'Much better', act: 'rough:better' }, { label: 'Still tired', act: 'rough:tired' }] });
   // 3. A personal best in the last 7 days, celebrated once.
@@ -82,30 +82,30 @@ export function followUps(S, { now = Date.now(), lib = {}, program = null, areaO
   // 9. A program's planned weeks are done: celebrate, then keep going or switch.
   if (program && S.program?.start && now - S.program.start >= (program.weeks || 99) * WEEK)
     add({ id: `finished:${S.program.id}:${S.program.start}`, kind: 'finished', title: `You finished ${program.name}!`, text: `${program.weeks} weeks done. Keep going with a fresh month of the same, or try something new?`,
-      say: `You finished ${program.name}. ${program.weeks} weeks. Amazing work.`, actions: [{ label: 'Keep going', act: 'ok' }, { label: 'See programs', act: 'programs' }] });
+      say: `You finished ${program.name}. ${program.weeks} weeks. Amazing work.`, actions: [{ label: 'Keep going', act: 'ok' }, { label: 'See programmes', act: 'programs' }] });
   // 10. Every 3 months: still the same goal?
   if (S.program?.start && now - S.program.start >= 90 * DAY) {
     const q = Math.floor((now - S.program.start) / (90 * DAY));
-    add({ id: `goal:${S.program.start}:${q}`, kind: 'goal', title: `Still training for the same thing${name}?`, text: `It's been ${q * 3} months on ${program?.name || 'your program'}. Goals change: QK can switch you to something new in one tap.`,
+    add({ id: `goal:${S.program.start}:${q}`, kind: 'goal', title: `Still training for the same thing${name}?`, text: `It's been ${q * 3} months on ${program?.name || 'your programme'}. Goals change: QK can switch you to something new in one tap.`,
       say: 'Quick check. Is your goal still the same?', actions: [{ label: 'Same goal', act: 'ok' }, { label: 'Change it', act: 'programs' }] });
   }
   // 11. Fitness Age: retest monthly; first test offered after two weeks of training.
-  const FA = S.fitage || [];
+  const FA = visibleTests(S,now);
   if (FA.length && now - FA[FA.length - 1].at >= 30 * DAY) {
     const l = FA[FA.length - 1];
-    add({ id: `fitage:${l.at}`, kind: 'fitage', title: 'Time to retest your Fitness Age', text: `Last month it was ${l.fitnessAge}. A month of training is enough to move it. Takes two minutes.`,
-      say: 'It has been a month. Let\'s see if your fitness age has dropped.', actions: [{ label: 'Retest now', act: 'fitage' }, { label: 'Later', act: 'ok' }] });
-  } else if (!FA.length && real.length && now - first >= 14 * DAY && p.age) {
-    add({ id: 'fitage:first', kind: 'fitage', title: 'Want to know your Fitness Age?', text: 'How old your body really is, from the HUNT fitness research. You need your waist size and a resting heart rate.',
+    add({ id: `fitage:${l.at}`, kind: 'fitage', title: 'Time to retest your Fitness Age', text: `Your last estimate was ${l.fitnessAge}. Review your inputs when you are ready.`,
+      say: 'You can update your fitness estimate when you are ready.', actions: [{ label: 'Retest now', act: 'fitage' }, { label: 'Later', act: 'ok' }] });
+  } else if (!S.prefs?.hideFitnessAge && !FA.length && real.length && now - first >= 14 * DAY && p.age) {
+    add({ id: 'fitage:first', kind: 'fitage', title: 'Want to know your Fitness Age?', text: 'An estimate of aerobic fitness based on the HUNT study. You need your waist size and a resting heart rate.',
       say: 'Want to find out your fitness age? It takes two minutes.', actions: [{ label: 'Find out', act: 'fitage' }, { label: 'Not now', act: 'ok' }] });
   }
-  // 12. Training stopped: the Fitness Age they earned is slipping (the HUNT activity term drops after 14 days).
-  const live = liveFitAge(FA, S.sessions || [], now);
-  if (live?.lapsed && live.fitnessAge > live.was) {
-    const lastDay = new Date(now - live.daysOff * DAY).toDateString();
-    add({ id: `fitup:${lastDay}`, kind: 'fitup', title: `Your Fitness Age has gone up to ${live.fitnessAge}`, text: `It was ${live.was} while you were training. ${live.daysOff} days off and it's slipping${name}. One session this week starts bringing it back.`,
-      say: `Your fitness age has gone up to ${live.fitnessAge}. One session this week starts bringing it back.`, actions: [{ label: 'Train today', act: 'ok' }, { label: 'See Fitness Age', act: 'fitage' }] });
-  }
+  // 11b. Athlete Combine: re-test four weeks after the last test (comparison doc 2026-12-06: VALD and My Jump Lab re-test
+  // against your own history; the iPhone reminder in js/localnotify.js fires on the same day).
+  const CB = S.combine, cbLast = CB?.ready ? Math.max(0, ...Object.values(CB.history || {}).flat().map(h => h?.at || 0)) : 0;
+  if (cbLast && now - cbLast >= 28 * DAY)
+    add({ id: `combine:${cbLast}`, kind: 'combine', title: 'Time to re-test your combine', text: 'Four weeks since your last tests. Re-test to see what changed, next to your last results.',
+      say: 'Four weeks since your last combine. Time to see what changed.', actions: [{ label: 'Re-test now', act: 'combine' }, { label: 'Later', act: 'ok' }] });
+  // Only offer the existing monthly review. Logging gaps do not measure fitness.
   // 13. Mind: a few nights of poor sleep or high stress → ask how they're really doing; then QK's answer.
   const mr = S.mindReply;
   if (mr && now - mr.at < 18 * 3600e3) add({ id: `mindr:${mr.at}`, kind: 'mindReply', title: mr.title, text: mr.text,
@@ -134,7 +134,7 @@ export function followUps(S, { now = Date.now(), lib = {}, program = null, areaO
   // 16. Everything else the person said or did: chat and voice, rehab, sleep, steps, food, wins, mood, labs (js/care.js).
   out.push(...careFollowUps(S, { now, areaOf, done }));
   // Most caring first: safety and how they feel, then what they told us, then wins, then housekeeping.
-  const order = ['mindReply', 'won', 'pain', 'rehabUp', 'heardPain', 'rehab', 'mind', 'mindAfter', 'nights', 'heardSleep', 'rough', 'event', 'labs', 'report', 'missed', 'fitup',
+  const order = ['mindReply', 'won', 'pain', 'rehabUp', 'heardPain', 'rehab', 'mind', 'mindAfter', 'nights', 'heardSleep', 'rough', 'event', 'labs', 'report', 'missed',
     'ramadan', 'travel', 'finished', 'pr', 'win', 'foodStreak', 'stepsWin', 'steps', 'food', 'goal', 'skip', 'time', 'fitage', 'milestone'];
   return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }

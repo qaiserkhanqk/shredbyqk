@@ -10,11 +10,59 @@
 // Every number comes from js/nutrition.js (USDA ingredients, desi dish models cooked at home), so logging
 // a plan meal is exact: the grams logged are the grams planned.
 import * as N from './nutrition.js';
+import { productTags } from './barcode.js';
 
 // unit: 'g' (amount is grams), or a counted unit with `per` grams (ingredients) or 1 serving (dishes).
 // cook: add 1 tsp oil when the plan says to cook it plain. yield: cooked weight / raw weight.
 const f = (id, name, ref, unit, step, min, max, x = {}) => ({ id, name, ref, unit, step, min, max, tags: [], per: 1, ...x });
 const ing = id => ({ t: 'ing', id }), dish = id => ({ t: 'dish', id });
+// Kept in this file (not js/nutrition.js) so the food tables stay data only.
+const ING_TAGS = {
+  // Ghee is clarified butter: it still carries milk protein, so a dairy allergy keeps it out too (13 Dec 2026 review,
+  // food.md F1: fail closed). Chocolate and chocolate spread are counted as dairy unless known otherwise.
+  dairy: ['dahi', 'milk', 'milkLow', 'paneer', 'cream', 'khoya', 'butter', 'ghee', 'cheese', 'mozzarella', 'greekYogurt', 'whey', 'creamCheese', 'mascarpone', 'feta', 'halloumi', 'burrata', 'evapMilk', 'condensedMilk', 'iceCream', 'frozenYogurt', 'qurut', 'chocolate', 'chocSauce', 'hazelnutSpread',
+    // 14 Dec 2026: the chocolate bars added from USDA (food-logging round). Dark chocolate and the coconut bar are counted too: fail closed.
+    'kitkat', 'snickers', 'twix', 'marsBar', 'milkChocolate', 'coconutChocBar', 'chocSandwichBiscuit', 'darkChocolate'],
+  egg: ['egg', 'eggWhite', 'mayo'],
+  gluten: ['atta', 'maida', 'suji', 'bread', 'brownBread', 'bun', 'pasta', 'pita', 'bagel', 'tortilla', 'couscous', 'phyllo', 'dalia', 'vermicelli', 'barley', 'granola', 'kitkat', 'twix', 'chocSandwichBiscuit'],
+  // "Nuts" keeps peanuts out as well (fail closed); a peanut allergy alone uses the peanut tag.
+  nuts: ['nuts', 'peanutButter', 'peanuts', 'hazelnutSpread', 'pineNuts', 'snickers'],
+  peanut: ['peanutButter', 'peanuts', 'snickers'],
+  sesame: ['sesame', 'tahini'],
+  soy: ['tofu', 'soyaChunks', 'soySauce', 'miso'],
+  fish: ['fish', 'salmon', 'tuna'],
+  shellfish: ['shrimp', 'squid', 'lobster', 'crab'],
+  chicken: ['chicken', 'chickenBreast', 'chickenMince', 'chickenSkin'],
+  beef: ['beef', 'beefMince', 'beefSteak'],
+  redmeat: ['mutton', 'beef', 'beefMince', 'lamb', 'beefSteak', 'sausage'],
+  mutton: ['mutton', 'lamb'],
+  // Any animal flesh, for vegetarian and vegan plans (organ meat, quail and duck had no tag before).
+  meat: ['chicken', 'chickenBreast', 'chickenMince', 'chickenSkin', 'mutton', 'beef', 'beefMince', 'beefSteak', 'lamb', 'sausage', 'liver', 'quail', 'brain', 'kidney', 'duckRoast', 'boneMarrow', 'fish', 'salmon', 'tuna', 'shrimp', 'squid', 'lobster', 'crab'],
+  honey: ['honey', 'granola'],
+};
+/** Allergen and diet tags a food's ingredients carry (dairy, egg, peanut, meat…). null when its ingredients are unknown. */
+// A title never names a food the meal no longer has (14 Dec: "Fruit and nuts"; 15 Dec, 100k study: 2,212 nut-free
+// options still titled "Chai and nuts" when the dates were kept instead).
+const NUTTY = ['nuts', 'peanutButter'];
+function titleFor(name, kept) {
+  const hasNut = kept.some(it => NUTTY.includes(it.id));
+  if (name === 'Fruit and nuts' && !hasNut) return 'Fruit snack';
+  if (name === 'Chai and nuts' && !hasNut) return kept.some(it => it.id === 'dates') ? 'Chai and dates' : 'Chai and a snack';
+  return name;
+}
+
+export function tagsOfIngredients(ings) {
+  if (!Array.isArray(ings)) return null;
+  const ids = ings.map(i => (Array.isArray(i) ? i[0] : i));
+  return Object.entries(ING_TAGS).filter(([, list]) => list.some(id => ids.includes(id))).map(([tag]) => tag);
+}
+/** Tags for any logged-food reference ({ t: 'dish'|'ing', id }): from its ingredients. null when unknown. */
+export function tagsOfRef(ref) {
+  if (!ref) return null;
+  if (ref.t === 'bc') return productTags(N.lookup(ref)?.food); // a scanned product: its label's allergen tags, if any
+  const ings = N.ingredientsOf(ref, ref.t === 'dish' ? { servings: 1, style: 'home', styleKnown: true } : { grams: 100 });
+  return tagsOfIngredients(ings);
+}
 export const FOODS = Object.fromEntries([
   // Protein
   f('chicken', 'Chicken breast', ing('chickenBreast'), 'g', 25, 100, 300, { tags: ['chicken'], raw: true, cook: true, yield: 0.75 }),
@@ -33,14 +81,20 @@ export const FOODS = Object.fromEntries([
   f('rajma', 'Rajma (home-cooked)', dish('rajma'), 'katori', 0.5, 0.5, 2, {}),
   f('daalMoong', 'Daal moong (home-cooked)', dish('daal_moong'), 'katori', 0.5, 0.5, 2, {}),
   f('palakPaneer', 'Palak paneer (home-cooked)', dish('palak_paneer'), 'katori', 0.5, 0.5, 2, { tags: ['dairy'] }),
+  // Plant protein for people who eat no dairy (vegan or a milk allergy), 14 Dec 2026 5/5 work (food). Home daal is
+  // made with ghee (dairy), so it is kept out for them; the same masoor daal made with oil takes its place. `sub`: only
+  // offered when that food is kept out. All from ingredients already in js/nutrition.js, so logging stays exact.
+  f('daalOil', 'Masoor daal made with oil, no ghee', ing('masoor'), 'g', 10, 30, 100, { dry: true, cook: true, yield: 2.5, sub: 'daal' }),
+  f('besanChilla', 'Besan chilla (gram-flour pancakes)', ing('besan'), 'g', 10, 30, 120, { dry: true, cook: true }),
+  f('roastedChana', 'Roasted chana (bhunay chanay)', dish('roasted_chana'), 'handful', 0.5, 1, 3, {}),
   f('eggs', 'Eggs, boiled or omelette', ing('egg'), 'egg', 1, 1, 4, { per: 50, tags: ['egg'] }),
-  f('eggWhites', 'Egg whites', ing('eggWhite'), 'white', 1, 0, 6, { per: 33, tags: ['egg'] }),
-  f('greekYogurt', 'Greek yogurt, low fat', ing('greekYogurt'), 'g', 50, 100, 300, { tags: ['dairy'] }),
+  f('eggWhites', 'Egg whites', ing('eggWhite'), 'egg white', 1, 0, 6, { per: 33, tags: ['egg'] }),
+  f('greekYogurt', 'Greek yoghurt, low fat', ing('greekYogurt'), 'g', 50, 100, 300, { tags: ['dairy'] }),
   f('dahi', 'Dahi (yogurt)', ing('dahi'), 'g', 50, 100, 250, { tags: ['dairy'] }),
   f('whey', 'Whey protein', ing('whey'), 'scoop', 0.5, 0.5, 2, { per: 30, tags: ['dairy'] }),
   f('milk', 'Milk, low fat', ing('milkLow'), 'ml', 50, 150, 400, { tags: ['dairy'] }),
   // Carbs
-  f('roti', 'Roti (medium, 80 g, no ghee)', dish('roti'), 'roti', 0.5, 1, 4, { tags: ['gluten'] }),
+  f('roti', 'Roti / chapati (medium, 80 g each, no ghee)', dish('roti'), 'roti', 0.5, 1, 4, { tags: ['gluten'] }),
   f('paratha', 'Paratha (small, home, light ghee)', dish('paratha'), 'paratha', 1, 1, 2, { tags: ['gluten'], size: 's' }),
   f('bread', 'Brown bread', ing('brownBread'), 'slice', 1, 1, 4, { per: 30, tags: ['gluten'] }),
   f('rice', 'Rice, cooked', ing('riceCooked'), 'g', 25, 100, 450, {}),
@@ -82,7 +136,15 @@ export const FOODS = Object.fromEntries([
   f('salad', 'Salad (kachumber)', dish('salad'), 'plate', 1, 1, 1, {}),
   f('sabzi', 'Mix sabzi (home-cooked)', dish('mix_sabzi'), 'katori', 1, 1, 1, {}),
   f('oil', 'Oil to cook it', ing('oil'), 'tsp', 1, 1, 3, { per: 5 }),
-].map(x => [x.id, x]));
+].map(x => [x.id, withIngredientTags(x)]));
+
+/* Allergy and diet tags from what is really in each food (domaintrain, 2026-12-10). Hand tags missed the dahi in a tikka
+ * or biryani marinade, the egg and cream in reshmi kebab and the egg in shami kebab, and soya/tofu had no soy tag, so an
+ * allergy setting could still put them on the plan. Each food now also carries the tags of its own ingredients. */
+function withIngredientTags(x) {
+  const add = tagsOfRef(x.ref) || [];
+  return { ...x, tags: [...new Set([...x.tags, ...add])] };
+}
 
 // What the client is asked. Keys match the chips in the app.
 export const DIETS = [
@@ -91,8 +153,32 @@ export const DIETS = [
   { id: 'whitemeat', label: 'Chicken and fish only' },
   { id: 'eggetarian', label: 'Vegetarian + eggs' },
   { id: 'veg', label: 'Vegetarian' },
+  { id: 'vegan', label: 'Vegan (no meat, fish, eggs, dairy or honey)' },
 ];
-export const AVOID = [{ id: 'dairy', label: 'Dairy (lactose)' }, { id: 'gluten', label: 'Gluten (wheat)' }, { id: 'nuts', label: 'Nuts' }, { id: 'egg', label: 'Eggs' }];
+export const AVOID = [{ id: 'dairy', label: 'Dairy (lactose)' }, { id: 'gluten', label: 'Gluten (wheat)' }, { id: 'nuts', label: 'Nuts' }, { id: 'peanut', label: 'Peanuts' }, { id: 'egg', label: 'Eggs' }, { id: 'fish', label: 'Fish' }, { id: 'shellfish', label: 'Shellfish' }, { id: 'sesame', label: 'Sesame' }, { id: 'soy', label: 'Soy' }];
+/** What each diet keeps out, by tag. A diet the app doesn't know is treated as vegan: it keeps more out, never less
+ *  (13 Dec 2026 review, food.md F1/F2: an unknown "vegan" used to fall back to "everything"). */
+export const DIET_RULES = Object.freeze({
+  all: [], nobeef: ['beef'], whitemeat: ['redmeat'],
+  eggetarian: ['meat', 'chicken', 'fish', 'redmeat', 'shellfish'],
+  veg: ['meat', 'chicken', 'fish', 'redmeat', 'shellfish', 'egg'],
+  vegan: ['meat', 'chicken', 'fish', 'redmeat', 'shellfish', 'egg', 'dairy', 'honey'],
+});
+const LABEL_TAGS = ['dairy', 'gluten', 'egg', 'nuts', 'peanut', 'fish', 'shellfish', 'sesame', 'soy'];
+export const dietRule = d => DIET_RULES[d || 'all'] || DIET_RULES.vegan;
+/**
+ * Whether a food reference may be suggested to someone with these rules ({ diet, avoid, noTags }). Fails closed: when
+ * any rule is set and the food's ingredients are unknown, it is not suggested. This never means a food is allergy-safe.
+ */
+export function refAllowed(ref, rules = {}) {
+  const keep = [...dietRule(rules.diet), ...(rules.avoid || []), ...(rules.noTags || [])];
+  if (!keep.length) return true;
+  // A scanned product's label lists allergens only: it can't show that a food has no meat or honey in it.
+  if (ref?.t === 'bc' && keep.some(t => !LABEL_TAGS.includes(t))) return false;
+  const tags = tagsOfRef(ref);
+  if (!tags) return false;
+  return !keep.some(t => tags.includes(t));
+}
 export const LIKES = {
   breakfast: ['paratha', 'eggs', 'roti', 'bread', 'peanutButter', 'chai', 'oats', 'cornflakes', 'greekYogurt', 'lassi', 'avocado'],
   main: ['chicken', 'bbq', 'karahi', 'chickenSalan', 'kebabs', 'qeema', 'beef', 'mutton', 'fish', 'salmon', 'daal', 'cholay', 'rajma', 'sabzi', 'paneer', 'tofu', 'soya', 'roti', 'rice', 'biryani', 'salad', 'dahi'],
@@ -100,10 +186,10 @@ export const LIKES = {
 };
 // What each chip means in foods.
 export const LIKE_FOODS = {
-  eggs: ['andaFry', 'eggs', 'boiledEgg'], paratha: ['paratha', 'alooParatha'], roti: ['roti', 'chapati'],
+  eggs: ['andaFry', 'eggs', 'boiledEgg'], paratha: ['paratha', 'alooParatha'], roti: ['roti'], // the thin phulka is no longer planned: a home chapati is the 80 g roti (QK, 13 Dec 2026)
   chicken: ['chicken', 'chickenTikka'], bbq: ['chickenTikka', 'chickenTikkaChest', 'chickenBoti', 'seekhKebab', 'reshmiKebab'], karahi: ['chickenKarahi', 'muttonKarahi'],
   qeema: ['qeema', 'chickenQeema'], kebabs: ['seekhKebab', 'reshmiKebab', 'shamiKebab'], fruit: ['banana', 'apple', 'orange', 'guava', 'dates'], lassi: ['lassi', 'sweetLassi'],
-  greekYogurt: ['greekYogurt', 'dahi'], dahi: ['dahi', 'raita'], daal: ['daal', 'daalMoong'], paneer: ['paneer', 'palakPaneer'], sweet: ['mithai', 'kheer'],
+  greekYogurt: ['greekYogurt', 'dahi'], dahi: ['dahi', 'raita'], daal: ['daal', 'daalMoong', 'daalOil'], paneer: ['paneer', 'palakPaneer'], sweet: ['mithai', 'kheer'],
 };
 /** The food the client ticked that an option is built on ("Chicken qeema" and "Qeema" are both the keema pick). */
 export function familyOf(opt) {
@@ -128,7 +214,7 @@ const SPLITS = {
 export const WHERE = [{ id: 'pk', label: 'Pakistan' }, { id: 'ae', label: 'UAE' }, { id: 'gulf', label: 'Saudi Arabia, Qatar or the Gulf' }, { id: 'uk', label: 'UK or Europe' }, { id: 'na', label: 'USA or Canada' }, { id: 'other', label: 'Somewhere else' }];
 /** Extra foods offered from the start where shops carry them (everywhere but Pakistan), when there is no budget limit. */
 // Kept short on purpose: a meal shows at most 3 options, so every extra pre-ticked food pushes out one the client chose.
-// Avocado, oats and Greek yogurt stay as chips they can tick.
+// Avocado, oats and Greek yoghurt stay as chips they can tick.
 export const WIDER = Object.freeze({ breakfast: [], main: ['salmon'], snack: ['berries'] });
 export const BUDGETS = [{ id: 'normal', label: 'No limit' }, { id: 'tight', label: 'Keep it affordable' }];
 /** chip → foods it stands for. rare: hard to find in ordinary shops there. costly: a lot of money for what it gives. */
@@ -168,10 +254,8 @@ export function allowed(food, a) {
   if ((a.refuse || []).includes(food.id)) return false; // they said they don't eat it
   if ((a.noTags || []).some(x => food.tags.includes(x))) return false; // a whole kind they said no to (all chicken)
   if ((a.avoid || []).some(x => t.includes(x))) return false;
-  if (d === 'nobeef' && t.includes('beef')) return false;
-  if (d === 'whitemeat' && t.includes('redmeat')) return false;
-  if ((d === 'eggetarian' || d === 'veg') && ['chicken', 'fish', 'redmeat'].some(x => t.includes(x))) return false;
-  if (d === 'veg' && t.includes('egg')) return false;
+  if (dietRule(d).some(x => t.includes(x))) return false; // an unknown diet keeps out what vegan does
+  if (food.sub && FOODS[food.sub] && allowed(FOODS[food.sub], a)) return false; // a stand-in only when the usual food is out
   return true;
 }
 
@@ -186,7 +270,7 @@ const SIDE = { foods: ['salad', 'sabzi'], fixed: true, opt: true, rot: true };
 const TEMPLATES = {
   breakfast: [
     { name: 'Paratha and anda', slots: [{ foods: ['paratha', 'alooParatha'], key: true }, { foods: ['andaFry', 'eggs'] }, { foods: ['eggWhites'], boost: true, opt: true }, CHAI] },
-    { name: 'Anda and roti', slots: [{ foods: ['andaFry', 'eggs', 'boiledEgg'], key: true }, { foods: ['roti', 'chapati', 'paratha'] }, { foods: ['eggWhites'], boost: true, opt: true }, CHAI] },
+    { name: 'Anda and roti', slots: [{ foods: ['andaFry', 'eggs', 'boiledEgg'], key: true }, { foods: ['roti', 'paratha'] }, { foods: ['eggWhites'], boost: true, opt: true }, CHAI] },
     { name: 'Bread, peanut butter and eggs', slots: [{ foods: ['bread'], key: true }, { foods: ['peanutButter'], liked: true, opt: true }, { foods: ['boiledEgg', 'andaFry', 'eggs'] }, { foods: ['eggWhites'], boost: true, opt: true }, CHAI] },
     { name: 'Avocado toast', slots: [{ foods: ['avocado'], key: true }, { foods: ['bread'] }, { foods: ['boiledEgg', 'eggWhites', 'greekYogurt', 'milk'], boost: true, opt: true }] },
     { name: 'Peanut butter toast', slots: [{ foods: ['peanutButter'], key: true }, { foods: ['bread'] }, { foods: ['boiledEgg', 'eggWhites', 'greekYogurt', 'milk'], boost: true, opt: true }, { foods: ['banana'], opt: true }, CHAI] },
@@ -194,21 +278,25 @@ const TEMPLATES = {
     { name: 'Cereal and milk', slots: [{ foods: ['cornflakes'], key: true }, { foods: ['milk'] }, { foods: ['banana', 'apple'] }, { foods: ['boiledEgg', 'whey', 'greekYogurt'], boost: true, opt: true }] },
     { name: 'Dahi bowl', slots: [{ foods: ['greekYogurt', 'dahi'], key: true }, { foods: FRUIT }, { foods: ['oats', 'cornflakes'], opt: true }, { foods: ['nuts', 'peanutButter'], opt: true }] },
     { name: 'Lassi and paratha', slots: [{ foods: ['lassi', 'sweetLassi'], key: true, fixed: true }, { foods: ['paratha', 'roti'] }, { foods: ['andaFry', 'boiledEgg'], boost: true, opt: true }] },
+    // Plant breakfasts (14 Dec 2026 5/5 work (food)): offered when the client (or the protein top-up) picks them.
+    { name: 'Besan chilla', slots: [{ foods: ['besanChilla'], key: true }, { foods: ['tofu', 'boiledEgg', 'greekYogurt', 'soya'], boost: true, opt: true }, { foods: FRUIT, opt: true }, CHAI] },
+    { name: 'Tofu bhurji and roti', slots: [{ foods: ['tofu'], key: true }, { foods: ['roti', 'bread', 'paratha'] }, CHAI] },
   ],
   main: [
     // One template per protein; the carb alternates between the client's choices.
     ...['chickenTikka', 'chickenTikkaChest', 'chicken', 'chickenKarahi', 'chickenBoti', 'seekhKebab', 'reshmiKebab', 'chickenSalan', 'muttonKarahi', 'qeema', 'chickenQeema', 'shamiKebab', 'fish', 'salmon', 'beef', 'mutton', 'paneer', 'tofu', 'soya', 'palakPaneer'].map(p => ({
-      name: FOODS[p].name.replace(/ \(.*\)$/, ''), slots: [{ foods: [p], key: true }, { foods: ['roti', 'chapati', 'rice'], carb: true }, SIDE, { foods: ['raita', 'dahi'], liked: true, opt: true }, { foods: ['chicken', 'eggWhites', 'soya', 'tofu', 'greekYogurt'], boost: true, opt: true }],
+      name: FOODS[p].name.replace(/ \(.*\)$/, ''), slots: [{ foods: [p], key: true }, { foods: ['roti', 'rice'], carb: true }, SIDE, { foods: ['raita', 'dahi'], liked: true, opt: true }, { foods: ['chicken', 'eggWhites', 'soya', 'tofu', 'greekYogurt'], boost: true, opt: true }],
     })),
     { name: 'Biryani day', slots: [{ foods: ['biryani'], key: true }, { foods: ['raita'], fixed: true, opt: true }, { foods: ['salad'], fixed: true, opt: true }, { foods: ['chickenTikka', 'chicken'], boost: true, opt: true }] },
-    ...['daal', 'cholay', 'rajma', 'daalMoong'].map(p => ({
-      name: FOODS[p].name.replace(/ \(.*\)$/, ''), slots: [{ foods: [p], key: true }, { foods: ['roti', 'chapati', 'rice'], carb: true }, { foods: ['chicken', 'boiledEgg', 'soya', 'paneer', 'tofu', 'greekYogurt', 'dahi'], boost: true, opt: true }, SIDE],
+    ...['daal', 'cholay', 'rajma', 'daalMoong', 'daalOil'].map(p => ({
+      name: FOODS[p].name.replace(/ \(.*\)$/, ''), slots: [{ foods: [p], key: true }, { foods: ['roti', 'rice'], carb: true }, { foods: ['chicken', 'boiledEgg', 'soya', 'paneer', 'tofu', 'greekYogurt', 'dahi'], boost: true, opt: true }, SIDE],
     })),
-    { name: 'Sabzi with protein', slots: [{ foods: ['sabzi'], key: true, fixed: true }, { foods: ['roti', 'chapati'], carb: true }, { foods: ['chicken', 'chickenTikka', 'boiledEgg', 'paneer', 'tofu', 'soya', 'greekYogurt'] }, { foods: ['raita', 'dahi'], liked: true, opt: true }] },
+    { name: 'Sabzi with protein', slots: [{ foods: ['sabzi'], key: true, fixed: true }, { foods: ['roti'], carb: true }, { foods: ['chicken', 'chickenTikka', 'boiledEgg', 'paneer', 'tofu', 'soya', 'greekYogurt'] }, { foods: ['raita', 'dahi'], liked: true, opt: true }] },
   ],
   snack: [
-    { name: 'Fruit and nuts', slots: [{ foods: FRUIT, key: true }, { foods: ['nuts', 'peanutButter'], opt: true }, { foods: ['greekYogurt', 'whey', 'boiledEgg', 'eggWhites'], boost: true, opt: true }] },
-    { name: 'Chai and nuts', slots: [{ foods: ['chai'], key: true, fixed: true }, { foods: ['nuts', 'dates'] }, { foods: ['boiledEgg', 'greekYogurt', 'whey'], boost: true, opt: true }] },
+    { name: 'Fruit and nuts', slots: [{ foods: FRUIT, key: true }, { foods: ['nuts', 'peanutButter'], opt: true }, { foods: ['greekYogurt', 'whey', 'boiledEgg', 'eggWhites', 'roastedChana'], boost: true, opt: true }] },
+    { name: 'Chai and nuts', slots: [{ foods: ['chai'], key: true, fixed: true }, { foods: ['nuts', 'dates'] }, { foods: ['boiledEgg', 'greekYogurt', 'whey', 'roastedChana'], boost: true, opt: true }] },
+    { name: 'Roasted chana', slots: [{ foods: ['roastedChana'], key: true }, { foods: FRUIT, opt: true }] },
     { name: 'Boiled eggs and fruit', slots: [{ foods: ['boiledEgg'], key: true }, { foods: FRUIT }] },
     { name: 'Chana chaat', slots: [{ foods: ['chanaChaat'], key: true }, { foods: ['boiledEgg', 'greekYogurt'], boost: true, opt: true }] },
     { name: 'Peanut butter toast', slots: [{ foods: ['peanutButter'], key: true }, { foods: ['bread'], opt: true }, { foods: ['banana'], opt: true }] },
@@ -278,7 +366,8 @@ const likedSet = a => new Set(expand([...(a.likes?.breakfast || []), ...(a.likes
 const kindOf = name => /breakfast/i.test(name) ? 'breakfast' : /snack/i.test(name) ? 'snack' : 'main';
 
 // Turn one template into concrete foods for this client, or null if it doesn't fit them.
-function fill(tpl, kind, a, turn) {
+const famOf = id => Object.keys(LIKE_FOODS).find(k => LIKE_FOODS[k].includes(id)) || id;
+function fill(tpl, kind, a, turn, usedToday = null) {
   const likesHere = new Set(expand(a.likes?.[kind])), liked = likedSet(a);
   const items = [];
   for (const s of tpl.slots) {
@@ -287,6 +376,8 @@ function fill(tpl, kind, a, turn) {
     if (s.carb) { const lc = pool.filter(id => liked.has(id)); if (lc.length) pool = lc; }
     else if (!s.key) { const lp = pool.filter(id => liked.has(id)); if (lp.length) pool = lp; }
     if (!pool.length) { if (s.opt) continue; return null; }
+    // Not the same extra in every meal (QK, 13 Dec 2026: boiled eggs in both snacks): unused ones go first.
+    if (usedToday && s.boost) pool = [...pool.filter(id => !usedToday.has(famOf(id))), ...pool.filter(id => usedToday.has(famOf(id)))];
     const id = pool[(s.key || s.carb || s.rot ? turn : 0) % pool.length];
     if (items.some(it => it.id === id)) continue;
     items.push({ id, amount: s.fixed ? 1 : FOODS[id].min, boost: !!s.boost, fixed: !!s.fixed });
@@ -295,9 +386,20 @@ function fill(tpl, kind, a, turn) {
   return items.length ? items : null;
 }
 
+// Spoon, cup and piece sizes: 1 tbsp peanut butter 15 g, 1 tsp 5 g; 23 almonds weigh 28 g; 1 cup dry oats 80 g,
+// 1 cup cooked rice 160 g, 1 cup 250 ml (USDA household measures, rounded).
+const cups = x => { const c = Math.round(x * 4) / 4; return `about ${N.fmtN(c)} cup${c > 1 ? 's' : ''}`; };
+const HOUSEHOLD = {
+  peanutButter: g => (g % 15 === 0 ? `${g / 15} tbsp` : `${N.fmtN(g / 5)} tsp`),
+  nuts: g => `about ${Math.round(g / 1.2)} almonds`,
+  oats: g => cups(g / 80), rice: g => cups(g / 160), milk: ml => cups(ml / 250),
+  dahi: g => cups(g / 245), greekYogurt: g => cups(g / 245),
+};
 function describe(it) {
   const fd = FOODS[it.id], a = it.amount;
-  if (fd.unit === 'g') return `${Math.round(a)} g${fd.raw ? ' raw' : ''}${fd.yield ? ` (about ${Math.round(a * fd.yield / 5) * 5} g cooked)` : ''}`;
+  // Everyday measures first, grams beside them (QK, 13 Dec 2026: "most people don't know what 10 g is").
+  const h = HOUSEHOLD[it.id]; if (h) return `${h(a)} (${Math.round(a)} ${fd.unit})`;
+  if (fd.unit === 'g') return `${Math.round(a)} g${fd.dry ? ' dry' : fd.raw ? ' raw' : ''}${fd.yield ? ` (about ${Math.round(a * fd.yield / 5) * 5} g cooked)` : ''}`;
   if (fd.unit === 'ml') return `${Math.round(a)} ml`;
   const c = a * (fd.count || 1), n = N.fmtN(c), plural = c <= 1 || ['katori', 'tsp'].includes(fd.unit) ? fd.unit : fd.unit + 's'; // count: units in one serving (reshmi: 2 kebabs)
   // Grams next to every count (QK, 2026-12-04: "one plate can be 100 grams, so tell them grams"). Dishes: the weight as served.
@@ -312,10 +414,14 @@ function gramsPerUnit(id) {
 }
 
 /** Build the plan. a: questionnaire answers; T: N.targets(profile). seed rotates the options for "Make another". */
-export const VEG_DIETS = ['veg', 'eggetarian'];
+export const VEG_DIETS = ['veg', 'eggetarian', 'vegan'];
 // Vegetarian protein sources per meal, strongest first (protein per 100 kcal).
 export const MEAT_PROTEIN = Object.freeze({ breakfast: ['greekYogurt'], main: ['chicken', 'dahi', 'daal', 'cholay'], snack: ['greekYogurt', 'chanaChaat'] });
 export const VEG_PROTEIN = Object.freeze({ breakfast: ['greekYogurt', 'oats', 'eggs'], main: ['soya', 'tofu', 'paneer', 'rajma', 'cholay', 'daal', 'dahi'], snack: ['greekYogurt', 'whey', 'chanaChaat'] });
+// For people who eat no dairy (vegan, or a milk allergy): plant protein added on top when the day is short
+// (14 Dec 2026 5/5 work (food)). Halal, desi and in ordinary shops; anything they are allergic to is still kept out.
+export const PLANT_PROTEIN = Object.freeze({ breakfast: ['besanChilla', 'tofu'], main: ['soya', 'tofu', 'daal', 'cholay', 'rajma'], snack: ['roastedChana', 'chanaChaat'] });
+const noDairy = A => A.diet === 'vegan' || (A.avoid || []).includes('dairy') || !DIET_RULES[A.diet || 'all'];
 /**
  * A diet plan. For vegetarians (and anyone whose picks leave the day under 90% of the protein target), the plan is
  * rebuilt with the higher-protein foods they are allowed to eat added to their picks (their own choices stay), and the
@@ -327,12 +433,18 @@ export function makePlan(a, T, seed = 0) {
   if (!veg && first.day.protein >= 0.9 * T.protein) return vary(first);
   const added = [], likes = {};
   for (const k of Object.keys(LIKES)) {
-    const extra = ((veg ? VEG_PROTEIN : MEAT_PROTEIN)[k] || []).filter(id => !A.likes[k].includes(id) && !(id in limitedChips(A)) && (veg || id !== 'eggs') && (LIKE_FOODS[id] || [id]).some(fid => FOODS[fid] && allowed(FOODS[fid], A)));
+    const extra = [...new Set([...((veg ? VEG_PROTEIN : MEAT_PROTEIN)[k] || []), ...(noDairy(A) ? PLANT_PROTEIN[k] : [])])].filter(id => !A.likes[k].includes(id) && !(id in limitedChips(A)) && (veg || id !== 'eggs') && (LIKE_FOODS[id] || [id]).some(fid => FOODS[fid] && allowed(FOODS[fid], A)));
     likes[k] = [...A.likes[k], ...extra]; added.push(...extra);
   }
   if (!added.length) return vary(veg ? byProtein(first) : first);
   const better = buildPlan({ ...A, likes, boosted: added }, T, seed);
-  if (!better || better.day.protein <= first.day.protein) return vary(veg ? byProtein(first) : first);
+  // Vegetarian plans are shown ordered by protein (byProtein), so compare them that way: before, the protein-ordered
+  // better plan was judged by its unordered first options and often thrown away (14 Dec 2026 5/5 work (food)).
+  if (veg && better) { byProtein(first); byProtein(better); first.day = dayTotal(first); better.day = dayTotal(better); }
+  // More protein doesn't win at any cost: a plan more than 10% over the calories when the first wasn't would undo a cut
+  // (domaintrain, 10 Dec 2026). The first plan then says plainly that protein is short.
+  const over = p => p.day.kcal > T.kcal * 1.1;
+  if (!better || better.day.protein <= first.day.protein || (over(better) && !over(first))) return vary(veg ? byProtein(first) : first);
   better.proteinBoost = [...new Set(added)];
   return vary(byProtein(better));
 }
@@ -346,20 +458,32 @@ export function vary(plan) {
   if (!plan) return plan;
   const used = new Set(), titles = new Set();
   const ids = o => o.items.filter(i => !SIDES.includes(i.id) && !/^Extra: /.test(i.name)).map(i => familyOf({ items: [i] }));
-  const rep = o => (used.has(ids(o)[0]) ? 3 : 0) + (titles.has(o.title) ? 2 : 0); // the leading food and the meal; a shared banana doesn't count
+  const extras = o => o.items.filter(i => ['andaFry', 'eggs', 'boiledEgg'].includes(i.id)).map(i => famOf(i.id));
+  const rep = o => (used.has(ids(o)[0]) ? 3 : 0) + (titles.has(o.title) ? 2 : 0) + (extras(o).some(f => used.has(f)) ? 1 : 0); // the leading food, the meal, then a repeated extra; a shared banana doesn't count
   for (const m of plan.meals) {
     const os = m.options; if (!os?.length) continue;
     let i = 0; os.forEach((o, k) => { if (rep(o) < rep(os[i]) && (fits(o, m) || !fits(os[0], m))) i = k; });
     if (i > 0) os.unshift(...os.splice(i, 1));
-    ids(os[0]).forEach(f => used.add(f)); titles.add(os[0].title);
+    ids(os[0]).forEach(f => used.add(f)); extras(os[0]).forEach(f => used.add(f)); titles.add(os[0].title);
   }
-  plan.day = plan.meals.reduce((d, m) => { const o = m.options[0]; if (o) for (const k of KEYS) d[k] += o.total[k]; else if (m.out) for (const k of KEYS) d[k] += m.target[k]; return d; }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+  plan.day = dayTotal(plan);
+  // Reordering changes the day's totals, so the "can't reach the target" note is worked out again (domaintrain, 2026-12-10).
+  if (plan.target) plan.short = shortOf(plan.day, plan.target);
   return plan;
 }
+/** The day's totals from each meal's first option (an eaten-out meal counts its budget). */
+const dayTotal = plan => plan.meals.reduce((d, m) => { const o = m.options[0]; if (o) for (const k of KEYS) d[k] += o.total[k]; else if (m.out) for (const k of KEYS) d[k] += m.target[k]; return d; }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+const shortOf = (day, T) => (day.kcal < T.kcal * 0.9 ? 'kcal' : day.protein < T.protein * 0.85 ? 'protein' : null);
 /** Each meal's options, the one closest to the meal's protein target first; foods the app added for protein don't
  *  lead over the client's own picks (stable for ties). */
 function byProtein(plan) {
-  for (const m of plan.meals) { const own = o => VEG_DIETS.includes(plan.answers?.diet) || (fits(o, m) && !(plan.answers?.boosted || []).includes(familyOf(o))); m.options = m.options.map((o, i) => ({ o, i })).sort((x, y) => (own(y.o) - own(x.o)) || (Math.abs(x.o.total.protein - m.target.protein) - Math.abs(y.o.total.protein - m.target.protein)) || (x.i - y.i)).map(x => x.o); }
+  // Vegetarians: options within 3 g of the meal's protein count as level, and the one with fewer calories leads, so a
+  // bigger bowl of daal doesn't beat paneer or tofu at the same protein (domaintrain, 10 Dec 2026).
+  const veg = VEG_DIETS.includes(plan.answers?.diet);
+  // Level on protein: the more concentrated source (soya, tofu, paneer) leads over daal.
+  const strong = o => { const i = VEG_PROTEIN.main.indexOf(o.items[0]?.id); return i < 0 ? 99 : i; };
+  const gap = (o, m) => { const d = Math.abs(o.total.protein - m.target.protein); return veg ? Math.floor(d / 3) : d; };
+  for (const m of plan.meals) { const own = o => veg || (fits(o, m) && !(plan.answers?.boosted || []).includes(familyOf(o))); m.options = m.options.map((o, i) => ({ o, i })).sort((x, y) => (own(y.o) - own(x.o)) || (gap(x.o, m) - gap(y.o, m)) || (veg ? strong(x.o) - strong(y.o) : 0) || (veg ? x.o.total.kcal - y.o.total.kcal : 0) || (x.i - y.i)).map(x => x.o); }
   return plan;
 }
 function buildPlan(a, T, seed = 0) {
@@ -369,6 +493,7 @@ function buildPlan(a, T, seed = 0) {
   if (a.likes.breakfast.includes('chanaChaat')) a.likes = { ...a.likes, breakfast: a.likes.breakfast.filter(x => x !== 'chanaChaat'), snack: [...new Set([...(a.likes.snack || []), 'chanaChaat'])] };
   const split = SPLITS[a.meals] || SPLITS[4];
   let mainTurn = seed, lastMain = null;
+  const usedToday = new Set(); // families (eggs, chicken…) the earlier meals of the day already lead with or add
   const meals = split.map(([name, share], mi) => {
     // a.shape (optional): this day's own share of each macro per meal (eating out, or food timed around training).
     const sh = a.shape?.[mi], kind = kindOf(name), target = Object.fromEntries(KEYS.map(k => [k, T[k] * (sh ? sh[k] : share)]));
@@ -383,10 +508,15 @@ function buildPlan(a, T, seed = 0) {
     const turns = kind === 'main' ? 3 : 2;
     for (const aa of [a, { ...a, likes: { ...a.likes, [kind]: LIKES[kind].filter(id => a.likes[kind].includes(id) || !(id in limitedChips(a))) } }]) {
     if (options.length) break;
-    for (let t = 0; t < turns && options.length < 3; t++) {
-      for (let k = 0; k < tpls.length && options.length < 3; k++) {
+    // Main meals look at up to six candidates so the three kept can lead with different foods (domaintrain, 10 Dec 2026:
+    // dinner was sometimes three kinds of BBQ, so it couldn't avoid repeating lunch).
+    // No-dairy plans topped up with plant protein look further too, so a besan chilla or roasted chana option is
+    // reached before three dairy-free options of lower protein fill the meal (14 Dec 2026 5/5 work (food)).
+    const want = kind === 'main' || (a.boosted?.length && noDairy(a)) ? 6 : 3;
+    for (let t = 0; t < turns && options.length < want; t++) {
+      for (let k = 0; k < tpls.length && options.length < want; k++) {
         const off = seed + (kind === 'main' ? mainTurn : mi), tpl = k < nPref ? tpls[(k + off) % nPref] : tpls[nPref + (k - nPref + off) % (tpls.length - nPref || 1)];
-        const items = fill(tpl, kind, aa, t + seed + mi);
+        const items = fill(tpl, kind, aa, t + seed + mi, usedToday);
         if (!items) continue;
         const sig = items.map(i => i.id).sort().join('+');
         if (seen.has(sig)) continue;
@@ -395,7 +525,9 @@ function buildPlan(a, T, seed = 0) {
         const cooks = items.some(i => i.amount > 0 && FOODS[i.id].cook);
         const kept = items.filter(i => i.amount > 0 && (i.id !== 'oil' || cooks));
         options.push({
-          title: tpl.name, named: pref.size ? named(tpl) : false,
+          // 14 Dec 2026 (3-year study pilot): a title naming nuts when the plan keeps nuts out (allergy or dislike) read as
+          // if they were in the meal. The items were already nut-free; now the title is too.
+          title: titleFor(tpl.name, kept), named: pref.size ? named(tpl) : false,
           items: kept.map(it => ({ id: it.id, amount: it.amount, name: (it.boost && !['eggWhites', 'whey'].includes(it.id) ? 'Extra: ' : '') + FOODS[it.id].name, amountLabel: describe(it), ref: FOODS[it.id].ref, opts: optsFor(it.id, it.amount), ...Object.fromEntries(KEYS.map(k => [k, perUnit(it.id)[k] * it.amount])) })),
           total, error,
         });
@@ -411,15 +543,29 @@ function buildPlan(a, T, seed = 0) {
     const off = o => Math.abs(o.total.kcal - target.kcal) / Math.max(target.kcal, 1);
     // A named food gets more room (30%): a small sweet won't match a snack's size exactly.
     for (let i = options.length - 1; i > 0; i--) if (off(options[i]) > (options[i].named ? 0.3 : 0.15)) options.splice(i, 1);
+    // Keep three: the best fit, then the best of each food not yet shown, then the rest.
+    if (options.length > 3) {
+      const keep = [options[0]], fams = new Set([familyOf(options[0])]);
+      for (const o of options.slice(1)) if (keep.length < 3 && !fams.has(familyOf(o))) { keep.push(o); fams.add(familyOf(o)); }
+      for (const o of options.slice(1)) if (keep.length < 3 && !keep.includes(o)) keep.push(o);
+      options.splice(0, options.length, ...keep);
+    }
+    // Day to day, the lead of a main meal takes turns among the options that fit about as well (within 10% of the meal),
+    // so a week of plans isn't chicken breast every lunch (domaintrain, 10 Dec 2026).
+    if (kind === 'main' && options.length > 1) {
+      const same = o => o.named === options[0].named && own(o) === own(options[0]) && off(o) <= 0.1;
+      const close = options.filter(same); if (close.length > 1) { const lead = close[(seed + mi) % close.length]; options.unshift(...options.splice(options.indexOf(lead), 1)); }
+    }
     // Dinner doesn't open with the same meal as lunch.
     // Lunch and dinner lead with different dishes (QK ticked keema and chane and got chane twice).
     if (kind === 'main' && lastMain && familyOf(options[0]) === lastMain) { const i = options.findIndex(o => familyOf(o) !== lastMain); if (i > 0) options.unshift(...options.splice(i, 1)); }
     if (kind === 'main') { mainTurn += 2; lastMain = familyOf(options[0]); }
+    for (const it of options[0]?.items || []) if (['andaFry', 'eggs', 'boiledEgg'].includes(it.id)) usedToday.add(famOf(it.id)); // eggs only: other extras may repeat so protein is not lost
     return { name, share, target, options };
   });
   const day = meals.reduce((s, m) => { const o = m.options[0]; if (o) for (const k of KEYS) s[k] += o.total[k]; else if (m.out) for (const k of KEYS) s[k] += m.target[k]; return s; }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
   // Honest about a plan that can't reach the target with what the client eats (shown in the app and to QK).
-  const short = day.kcal < T.kcal * 0.9 ? 'kcal' : day.protein < T.protein * 0.85 ? 'protein' : null;
+  const short = shortOf(day, T);
   return { at: Date.now(), seed, answers: a, target: { kcal: T.kcal, protein: T.protein, carbs: T.carbs, fat: T.fat }, meals, day, short };
 }
 

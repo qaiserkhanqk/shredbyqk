@@ -21,19 +21,21 @@ const full = {
   fitage: [{ at: NOW - 5 * DAY, fitnessAge: 30, age: 40 }],
   readiness: [0, 1, 2, 3, 4].map(d => ({ at: at(d, 7), sleepQ: 1, fatigue: 1, soreness: 1, stress: 1 })),
   calm: [{ at: at(2, 21) }],
+  // 15 Dec 2026: dinner moved from 19:00 to 17:00. The clock is Friday 18:00, so Friday's 19:00 dinner was in the
+  // future and no longer counts (brief §5.1: only events that have happened score).
   // 2026-11-28: food and steps count too. 5 days with 2 meals and protein met; 5 days at the step goal.
   profile: PROF,
-  food: { log: [0, 1, 2, 3, 4].flatMap(d => [{ at: at(d, 8), meal: 'Breakfast', kcal: KC * 0.4, protein: PR * 0.45, carbs: 50, fat: 20, low: 0, high: 0 }, { at: at(d, 19), meal: 'Dinner', kcal: KC * 0.6, protein: PR * 0.55, carbs: 80, fat: 30, low: 0, high: 0 }]),
+  food: { log: [0, 1, 2, 3, 4].flatMap(d => [{ at: at(d, 8), meal: 'Breakfast', kcal: KC * 0.4, protein: PR * 0.45, carbs: 50, fat: 20, low: 0, high: 0 }, { at: at(d, 17), meal: 'Dinner', kcal: KC * 0.6, protein: PR * 0.55, carbs: 80, fat: 30, low: 0, high: 0 }]),
     steps: Object.fromEntries([0, 1, 2, 3, 4].map(d => { const x = new Date(at(d)); return [`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`, 9000]; })) },
 };
 const f = weekScore(full, WS, NOW);
 check('score: everything done → 100', f.score === 100, JSON.stringify(f));
 check('score: nothing logged → 0, with tips', weekScore({}, WS, NOW).score === 0 && weekScore({}, WS, NOW).tips.length >= 2);
-check('score: fair at any age: 10 years younger than your age = full fitness points at 60 or 25',
-  weekScore({ fitage: [{ at: NOW, fitnessAge: 50, age: 60 }] }, WS, NOW).parts.fitness === weekScore({ fitage: [{ at: NOW, fitnessAge: 15, age: 25 }] }, WS, NOW).parts.fitness);
+check('score: fair at any age: 10 years younger than your age = full fitness points at 60 or 30 (model floor is 18)',
+  weekScore({ fitage: [{ at: NOW, fitnessAge: 50, age: 60 }] }, WS, NOW).parts.fitness === weekScore({ fitage: [{ at: NOW, fitnessAge: 20, age: 30 }] }, WS, NOW).parts.fitness && weekScore({ fitage: [{ at: NOW, fitnessAge: 20, age: 30 }] }, WS, NOW).parts.fitness > 0);
 check('score: Fitness Age older than you scores less', weekScore({ fitage: [{ at: NOW, fitnessAge: 45, age: 40 }] }, WS, NOW).parts.fitness === 3); // 5 years older: a quarter of the 10 points (2.5, rounded)
 check('score: a Fitness Age test over 45 days old earns nothing (retest monthly)', weekScore({ fitage: [{ at: NOW - 60 * DAY, fitnessAge: 30, age: 40 }] }, WS, NOW).parts.fitness === 0);
-check('score: training half the planned days → half the training points', weekScore({ plan: { days: [1, 3, 5, 0] }, sessions: [{ at: at(0) }, { at: at(1) }] }, WS, NOW).parts.train === Math.round(MAX.train / 2));
+check('score: training half the planned days → half the training points', weekScore({ plan: { days: [1, 3, 5, 0] }, sessions: [{ at: at(0), reps: 8 }, { at: at(1), reps: 8 }] }, WS, NOW).parts.train === Math.round(MAX.train / 2)); // 15 Dec 2026: a set needs some work in it (reps, time, distance, or a finished guided session) to count
 check('score: last week\'s sessions don\'t count this week', weekScore({ sessions: [{ at: WS - DAY }] }, WS, NOW).parts.train === 0);
 const poorSleep = weekScore({ ...full, readiness: full.readiness.map(r => ({ ...r, sleepQ: 7 })) }, WS, NOW);
 check('score: bad sleep all week → no sleep points, rest unchanged', poorSleep.parts.sleep === 0 && poorSleep.parts.train === MAX.train);
@@ -54,12 +56,16 @@ const mt = monthTotals([
 ], '2026-11', { asOf: '2026-11-23' });
 check('month: average a week from their first week, so a mid-month joiner can win', mt.map(r => `${r.client_id}${r.score}`).join() === 'late70,steady60,quit23', JSON.stringify(mt));
 const board = [{ rank: 1, name: 'Sara A.', score: 80 }, { rank: 2, name: 'Omar', score: 71 }, { rank: 3, name: 'Ali K.', score: 65, me: true }];
-check('gap: how far to the next place, in training days', gapLine(board, { perDay: 9 }) === '7 points to pass #2. One training day gets you there.', gapLine(board, { perDay: 9 }));
-check('gap: #1 sees their lead', /You're #1\. Omar is 9 points behind you/.test(gapLine([{ rank: 1, name: 'Sara', score: 80, me: true }, { rank: 2, name: 'Omar', score: 71 }])));
+// 15 Dec 2026 (brief §3): deliberate wording change. The gap is a fact, not a promise ("one training day gets you
+// there" ignored that others train too), and #1 no longer names the person behind them.
+check('gap: how far to the next place, no promise', /^6 points behind #2\.$/.test(gapLine(board)), gapLine(board));
+check('gap: #1 is told plainly', gapLine([{ rank: 1, name: 'Sara', score: 80, me: true }, { rank: 2, name: 'Omar', score: 71 }]) === "You're #1 right now.");
 check('gap: one training day is worth 30 ÷ planned days', pointsPerDay({ plan: { days: [1, 2, 3, 4, 5] } }) === 6 && pointsPerDay({}) === 8);
 // Food and steps
 const noFood = weekScore({ ...full, food: { log: [], steps: full.food.steps } }, WS, NOW);
-check('food: nothing logged → no food points, and the top tip says how to earn them', noFood.parts.food === 0 && noFood.tips[0].part === 'food' && noFood.tips[0].pts === 20, JSON.stringify(noFood.tips));
+// 18 Dec 2026: V300 audit Phase 1. NOW is a Friday evening, so only 3 days are left (Fri, Sat, Sun): the food tip
+// asks for 3 more days worth 12 points, not 5 days worth 20 (deliberate: never more qualifying days than remain).
+check('food: nothing logged → no food points, and the tip says how to earn them in the days left', noFood.parts.food === 0 && noFood.suggestions.some(t => t.part === 'food' && /on 3 more days/.test(t.text) && t.pts === 12), JSON.stringify(noFood.suggestions));
 const lowProtein = weekScore({ ...full, food: { ...full.food, log: full.food.log.map(e => ({ ...e, protein: 20 })) } }, WS, NOW);
 check('food: meals logged but protein far short → no food points', lowProtein.parts.food === 0);
 const noSteps = weekScore({ ...full, food: { ...full.food, steps: {} } }, WS, NOW);
@@ -88,18 +94,20 @@ check('mind: "struggling" → support, talk to someone, emergency number', s.sup
 const test = { at: NOW - 30 * DAY, sex: 'male', age: 40, waist: 95, rhr: 66, active: true, fitnessAge: 38 };
 check('lapse: days since training', daysSinceTraining([{ at: NOW - 3 * DAY }, { at: NOW - 16 * DAY }], NOW) === 3);
 const live = liveFitAge([test], [{ at: NOW - 16 * DAY }], NOW);
-check('lapse: 16 days off → Fitness Age goes up (activity term drops)', live.lapsed && live.fitnessAge > 38 && live.was === 38, JSON.stringify(live));
+// QK Health brief (12 Dec 2026): a gap can prompt a re-test; only a confirmed reassessment changes the result.
+check('lapse: 16 days off → same Fitness Age, and a prompt to re-test (no silent change)', !live.lapsed && live.fitnessAge === 38 && live.needsUpdate === true, JSON.stringify(live));
+for (const d of [14, 30, 60, 90]) check(`lapse: day ${d} with no new test → still 38 (no silent change)`, liveFitAge([{ ...test, at: NOW - d * DAY }], [{ at: NOW - d * DAY }], NOW).fitnessAge === 38);
 check('lapse: 10 days off → no change (a busy week is fine)', !liveFitAge([test], [{ at: NOW - 10 * DAY }], NOW).lapsed);
-check('lapse: the server knows the "if stopped" age for closed apps', ifStopped(test) === live.fitnessAge);
+check('lapse: no "if you stopped" age is sent to the server (no counterfactual score off the phone)', ifStopped(test) === null);
 
 // ---- Push: lapse and broadcasts ----
 const day = '2026-11-27';
 const prof = { id: 'a', name: 'Ali Khan', notify: 'essential', last_train: '2026-11-10', care: { fitAge: { fa: 38, ifStopped: 41 } } };
-check('push: 17 days off → "Your Fitness Age went up to 41"', /went up to 41/.test(lapseMsg(prof, day)?.title || ''), JSON.stringify(lapseMsg(prof, day)));
+check('push: 17 days off → no "Your Fitness Age went up" message (it did not change)', lapseMsg(prof, day) === null, JSON.stringify(lapseMsg(prof, day)));
 check('push: not again within 14 days', lapseMsg({ ...prof, lapse_sent: '2026-11-20' }, day) === null);
 check('push: trained recently → nothing', lapseMsg({ ...prof, last_train: '2026-11-25' }, day) === null);
 const subs = [{ client_id: 'a', endpoint: 'e1' }, { client_id: 'b', endpoint: 'e2' }];
-check('push: lapse reminder goes through the daily budget', plan({ profiles: [prof], subs, plans: [], day }).some(j => j.kind === 'lapse'));
+check('push: no lapse job is planned', !plan({ profiles: [prof], subs, plans: [], day }).some(j => j.kind === 'lapse'));
 const bj = broadcastJobs({ messages: [{ id: 1, client_id: 'a', title: 'Dr. Doom aa gaya', body: 'Lekin tum gym nahi aaye' }, { id: 2, client_id: 'b', title: 'x', body: 'y' }], subs, profiles: [prof, { id: 'b', notify: 'off' }] });
 check('broadcast: sent to each phone, not to people who turned notifications off', bj.length === 1 && bj[0].msg.title === 'Dr. Doom aa gaya');
 
@@ -114,7 +122,7 @@ check('hasn\'t trained for 3+ days: longest away first, never-trained included',
 check('hasn\'t opened for 1 month+', audienceOf(clients, 'noopen', { lastOpen, away: 30, now: NOW }).map(c => c.id).join() === 'c,b');
 check('hasn\'t opened for 3 months+', audienceOf(clients, 'noopen', { lastOpen, away: 90, now: NOW }).map(c => c.id).join() === 'c');
 check('away text: days, weeks, months, never', [awayText(4), awayText(21), awayText(95), awayText(Infinity)].join() === '4 days,3 weeks,3 months,never');
-check('templates: the Dr. Doom one is there, with their name filled in', /Dr\. Doom aa gaya lekin aap gym nahi aaye, Ali\?/.test(fill(BROADCAST_TEMPLATES[0].body, 'Ali Khan')));
+check('templates: the Dr. Doom one is there, with their name filled in', /Dr\. Doom aa gaya, lekin gym abhi tak aap ka intezar kar raha hai, Ali!/.test(fill(BROADCAST_TEMPLATES[0].body, 'Ali Khan')));
 
 if (fail) { console.log(`\n${fail} failed`); process.exit(1); }
 console.log('\nleaderboard, mind, lapse and broadcast: all passed');

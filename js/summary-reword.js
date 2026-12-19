@@ -11,6 +11,16 @@
 // goes to the same chat server the app already uses, signed in as the coach; the server holds the model key.
 
 export const TIMEOUT_MS = 3000;
+/**
+ * Privacy allowlist (13 Dec 2026 review, coach.md C2). Only these summary lines may leave for rewording: each is built
+ * from numbers, weekdays and fixed words in js/weekly-summary.js, never from what the client typed. Lines that can carry
+ * their own words (check-in notes and reasons, custom tags and food patterns, pain and exercise names, sore areas) stay
+ * on the coach's screen as built. A new line id is not sent until it is added here on purpose.
+ */
+export const REWORD_LINE_IDS = Object.freeze(['training', 'skip-legs', 'skip-upper', 'food', 'food-partial', 'protein', 'kcal', 'weight', 'sleep', 'sleep-usual', 'rough', 'habits', 'seen']);
+const ALLOW = new Set(REWORD_LINE_IDS);
+/** Which of a summary's lines may be sent: [{ i, text }] for lines { id, text } on the allowlist. Plain strings: none. */
+export const rewordable = lines => (lines || []).map((l, i) => ({ i, id: l?.id, text: l?.text })).filter(l => typeof l.text === 'string' && ALLOW.has(l.id)).map(({ i, text }) => ({ i, text }));
 export const TASK = 'reword-summary';
 const BANNED = /\b(accurate|validated|approved|guarantee[sd]?|unlock|elevate|revolutioni[sz]e|game-?changer|cure[sd]?|diagnos\w*|treat(s|ment)?)\b/i;
 
@@ -56,11 +66,24 @@ export function chatEndpoint(chat = {}, photo = {}) {
 }
 
 /**
- * Ask for a rewording; always resolves. { lines, reworded: true } when Muhammad's version passed the guard,
+ * Ask for a rewording; always resolves. Pass the summary's line objects ({ id, text }) so the allowlist applies;
+ * plain strings are sent as given (callers must not pass free text). { lines, reworded: true } when Muhammad's version passed the guard,
  * else { lines: source, reworded: false, reason }.
  * @param o { endpoint, token, fetch, timeoutMs }
  */
-export async function reword(source, { endpoint, token, fetch: f = globalThis.fetch, timeoutMs = TIMEOUT_MS } = {}) {
+export async function reword(source, o = {}) {
+  // Summary lines ({ id, text }): only allowlisted lines are sent; the rest come back exactly as built, in place.
+  if ((source || []).some(l => l && typeof l === 'object')) {
+    const all = source.map(l => String(l?.text ?? '')), send = rewordable(source);
+    if (!send.length) return { lines: all, reworded: false, reason: 'no line may be sent' };
+    const r = await rewordText(send.map(l => l.text), o);
+    if (!r.reworded) return { lines: all, reworded: false, reason: r.reason };
+    const lines = [...all]; send.forEach((l, j) => { lines[l.i] = r.lines[j]; });
+    return { lines, reworded: true, sent: send.map(l => l.i) };
+  }
+  return rewordText(source, o);
+}
+async function rewordText(source, { endpoint, token, fetch: f = globalThis.fetch, timeoutMs = TIMEOUT_MS } = {}) {
   const src = (source || []).map(String), keep = reason => ({ lines: src, reworded: false, reason });
   if (!src.length) return keep('nothing to reword');
   if (!endpoint || !f) return keep('no chat server');

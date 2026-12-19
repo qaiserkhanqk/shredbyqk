@@ -23,6 +23,7 @@ import { addDays, human } from './dates.js';
 import { CATEGORIES, CycleError, cycles, categoryOn, restartDate, logDay, hasConsent } from './model.js';
 import { pregnantSpans, inLatestPeriod } from './checkins.js';
 import { askAllowed, recordNotNow, recordAnswer } from './asks.js';
+import { observedSleep } from './sleepwindows.js';
 
 export const PREMENSTRUAL_VERSION = 'premenstrual-0.1.0';
 export const REVIEW_STATUS = 'awaiting_clinician_review';
@@ -54,8 +55,12 @@ export const OTHER_CAUSES = 'Stress, illness, travel, alcohol or a bad night can
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const listOf = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
 
-/** Her premenstrual pattern so far. Never changes data. opts.rule: 'cpass' (the app's rule) or 'acog' (comparison). */
-export function premenstrualPatterns(s, today, { rule = DEFAULT_RULE } = {}) {
+/** Her premenstrual pattern so far. Never changes data. opts.rule: 'cpass' (the app's rule) or 'acog' (comparison).
+ *  opts.sleepRule: 'windows' (default; QK brief 2026-12, sections 7 and 13) judges SLEEP only with the fixed-window
+ *  rule in sleepwindows.js (exact −4/−3 pair, last three, last four, broad week, each with coverage minimums), and
+ *  never falls back to the general rule below, which found sleep patterns on sparse logs. 'legacy' keeps the old
+ *  behaviour for the baseline replay in tools/diag-complete-brief.mjs. Other symptoms keep their rule unchanged. */
+export function premenstrualPatterns(s, today, { rule = DEFAULT_RULE, sleepRule = 'windows' } = {}) {
   const R = ruleOf(rule);
   if (!hasConsent(s)) return null;
   const base = { version: PREMENSTRUAL_VERSION, reviewStatus: REVIEW_STATUS, ruleName: rule, rule: ruleOf(rule), needed: ruleOf(rule).MIN_CYCLES };
@@ -67,6 +72,13 @@ export function premenstrualPatterns(s, today, { rule = DEFAULT_RULE } = {}) {
   let maxObserved = 0;
   const patterns = [];
   for (const cat of cats) {
+    if (cat === 'sleep' && sleepRule !== 'legacy') {
+      const o = observedSleep(s, today);
+      if (o && ['observation', 'none'].includes(o.status)) maxObserved = Math.max(maxObserved, R.MIN_CYCLES);
+      if (o?.finding) patterns.push({ category: 'sleep', label: CATEGORIES.sleep.label, notableLabel: CATEGORIES.sleep.notableLabel, cycles: o.cycles.length, of: o.cycles.length,
+        cycleStarts: o.cycles.map(c => c.start).reverse(), kind: o.kind, offsets: o.offsets, coverage: o.coverage, ruleVersion: o.ruleVersion, text: o.text });
+      continue;
+    }
     const def = CATEGORIES[cat], notable = v => def.notable.includes(v), observed = [];
     for (const c of cs) {
       const preFrom = addDays(c.nextStart, -R.BEFORE_DAYS);
@@ -98,8 +110,11 @@ export function premenstrualPatterns(s, today, { rule = DEFAULT_RULE } = {}) {
 /** In the days before her expected range: a gentle note about her own pattern, with at most 3 one-tap questions.
  *  Shown in the app only (never a notification), once a day, and less often after repeated "Not now". */
 export function premenstrualNow(s, today, estimate) {
-  const r = premenstrualPatterns(s, today);
-  if (r?.status !== 'found' || !estimate?.rangeStart) return null;
+  const found = premenstrualPatterns(s, today);
+  // Sleep has its own, separately flagged future-offer evaluator (sleepoffer.js). This older route keys its window to
+  // the earliest estimated start, so it must not also prompt about sleep (QK brief, section 7 "Future timing").
+  const r = found && { ...found, patterns: found.patterns.filter(p => p.category !== 'sleep') };
+  if (r?.status !== 'found' || !r.patterns.length || !estimate?.rangeStart) return null;
   if (s.premenstrual?.done?.[today] || !askAllowed(s, 'premenstrual', today)) return null;
   const R = ruleOf(DEFAULT_RULE);
   if (today < addDays(estimate.rangeStart, -R.BEFORE_DAYS) || today >= estimate.rangeStart) return null;

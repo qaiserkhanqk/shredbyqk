@@ -294,9 +294,13 @@ check('SWL DS07: unverified adapter refuses to connect', await new SwlDs07Adapte
 /* ---------- Flags ---------- */
 {
   const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-  check('flags: everything off by default', Object.values(readFlags(st)).every(v => v === false) && Object.keys(FLAG_DEFS).length === 15); // 15 since energyTraining; 14 since premenstrualPatterns; 13 since pregnancyMode; 12 since temperatureEstimate; 11 since companion; 10 since midlifeMode; 9 since comfortSuggestions; was 8
+  { const f = readFlags(st), RESEARCH = ['cycleTracking', 'patternInsights', 'symptomForecast', 'lhTests', 'temperatureEstimate', 'temperatureResearch', 'learnedSleepTiming']; // learnedSleepTiming: QK brief section 7, a separate default-off flag
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
+    check('flags: tracking is per person (off until sign-up), every other flag on by default', f.cycleTracking === false && Object.keys(f).filter(k => k !== 'cycleTracking').every(k => f[k] === true) && Object.keys(FLAG_DEFS).length === 16, JSON.stringify(f)); } // 16 since learnedSleepTiming
+  check('flags: an old save keeps only tracking and research choices, so the new defaults reach her', (() => { const old = { getItem: k => k === 'shred_flags_v1' ? JSON.stringify({ cycleTracking: true, companion: false, lhTests: true }) : null }; const f = readFlags(old); return f.cycleTracking && f.lhTests && f.companion; })()); // 15 since energyTraining; 14 since premenstrualPatterns; 13 since pregnancyMode; 12 since temperatureEstimate; 11 since companion; 10 since midlifeMode; 9 since comfortSuggestions; was 8
   setFlag('cycleTracking', true, st);
-  check('flags: can be turned on; others stay off', readFlags(st).cycleTracking && !readFlags(st).symptomForecast);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
+  check('flags: can be turned on; others keep their defaults', readFlags(st).cycleTracking && readFlags(st).symptomForecast);
 }
 
 /* ---------- Evaluation harness (small cohort) ---------- */

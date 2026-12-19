@@ -13,6 +13,12 @@
 // Works on any script: the normaliser keeps letters and digits of every language (Urdu, Hindi, Arabic).
 
 export const norm = s => String(s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// Memo for the ranking (domain training, 10 Dec 2026): a one-letter search ranks ~3,000 names, and normalising and
+// splitting each name every time took about 30 ms on a laptop (over 100 ms on a mid-range phone). Food names repeat
+// from search to search, so their parts are kept; the memo is cleared if it grows past MEMO_MAX (menus, barcodes).
+const MEMO_MAX = 20000, memo = new Map();
+const cached = (k, f) => { let v = memo.get(k); if (v === undefined) { if (memo.size > MEMO_MAX) memo.clear(); v = f(); memo.set(k, v); } return v; };
+const normC = s => cached('n\u0000' + s, () => norm(s));
 
 // Words that describe how a plain food comes, not what it is: "Plain boiled rice" is rice, "Boiled egg" is egg.
 const PLAIN = new Set(['plain', 'boiled', 'steamed', 'cooked', 'raw', 'fresh', 'whole', 'ripe']);
@@ -20,7 +26,8 @@ const DRINK = /\b(juice|shake|milkshake|smoothie|tea|latte|coffee|cappuccino|fra
 const strip = words => { const w = words.filter(x => !PLAIN.has(x)); return w.length ? w : words; };
 
 /** The name's main part and its side names: "Apple (seb)" → main "apple", side ["seb"]; "Roti / chapati" → two mains. */
-function namesOf(name) {
+function namesOf(name) { return cached('m\u0000' + name, () => namesOfRaw(name)); }
+function namesOfRaw(name) {
   const side = [...String(name).matchAll(/\(([^)]*)\)/g)].flatMap(m => m[1].split(/[\/,]/));
   let main = String(name).replace(/\([^)]*\)/g, ' ').split(',')[0].split('/');
   // "Banana / mango shake" is a banana shake or a mango shake: the last part's extra words go with each.
@@ -56,7 +63,7 @@ export function matchTier(query, name, alias = '') {
   for (const q of forms) {
     for (const v of main) best = better(tierIn(v, q), best);
     // A side name is never the name itself: at best "the whole first word", and after the foods named that way.
-    for (const v of [...side, norm(alias)].filter(Boolean)) {
+    for (const v of [...side, normC(alias)].filter(Boolean)) {
       const t = tierIn(v, q);
       if (t && t.tier <= 3) best = better({ tier: Math.max(2, t.tier), sub: t.sub + 1.5 }, best);
     }
@@ -64,7 +71,7 @@ export function matchTier(query, name, alias = '') {
   // Several words typed, not side by side in the name ("chicken boneless" for "Boneless chicken"): every word is
   // still a whole word of the name.
   if (!best && qw.length > 1) {
-    const all = ' ' + [norm(name), norm(alias)].join(' ') + ' ';
+    const all = ' ' + [normC(name), normC(alias)].join(' ') + ' ';
     if (qw.every(w => all.includes(' ' + w + ' '))) best = { tier: 3, sub: 0.5 };
     else if (qw.every(w => all.includes(w))) best = { tier: 4, sub: 0 };
   }
@@ -105,9 +112,66 @@ export function rankHits(query, hits = [], uses = {}) {
   const scored = hits.map((h, i) => {
     let m = matchTier(query, h.name, h.alias);
     if (!m.tier) m = { tier: 4, sub: 2, words: m.words }; // found by the place's name or the recipe's ingredients
-    const drink = DRINK.test(norm(h.name)) && !DRINK.test(q) ? 2 : 0;
+    // Chain items (js/nutrition.js search): the person's country's version of the item named goes first; other
+    // countries' versions go last in their tier.
+    if (h.first) m = { tier: 1, sub: -1, words: 0 };
+    if (h.later) m = { ...m, sub: m.sub + 3 };
+    const drink = cached('d\u0000' + h.name, () => DRINK.test(norm(h.name))) && !DRINK.test(q) ? 2 : 0;
     const mine = h.kind === 'saved' ? 2 : uses[h.key] ? Math.min(3, 1.2 * Math.log2(1 + uses[h.key])) : 0;
     return { ...h, tier: m.tier, rank: m.sub + m.words + drink + kindCost(h.kind, m.tier) - mine, i };
   });
   return scored.sort((a, b) => a.tier - b.tier || a.rank - b.rank || a.i - b.i).map(({ rank, i, ...h }) => h);
+}
+
+/* ---------- Loose search: Urdu script, other spellings, brand words (14 Dec 2026 5/5 work, food) ----------
+ * The strict search needs every typed word inside a name. Measured on 300 held-out searches it found the food
+ * for 68% (Urdu script 63%, misspellings 35%, brand names 15%). These tables turn what people type into the words
+ * the food list uses; js/nutrition.js search() tries them when the typed words find little.
+ * Language data only (no health figures). The Urdu words need a native-speaker check (reported 14 Dec 2026). */
+// Urdu script → the Roman Urdu or English word the food list uses.
+export const URDU_FOOD = Object.freeze({
+  'آلو': 'aloo', 'پراٹھا': 'paratha', 'پراٹھے': 'paratha', 'ابلا': 'boiled', 'ابلے': 'boiled', 'انڈا': 'egg', 'انڈے': 'egg', 'گوشت': 'gosht', 'پکوڑے': 'pakora', 'پکوڑا': 'pakora',
+  'چپلی': 'chapli', 'کباب': 'kebab', 'شامی': 'shami', 'سیخ': 'seekh', 'لسی': 'lassi', 'کیلا': 'kela', 'کیلے': 'kela', 'سیب': 'seb', 'آم': 'aam', 'کھجور': 'khajoor', 'کھجوریں': 'khajoor',
+  'بھنڈی': 'bhindi', 'دال': 'daal', 'چاول': 'rice', 'گاجر': 'gajar', 'حلوہ': 'halwa', 'حلوا': 'halwa', 'مرغی': 'chicken', 'چکن': 'chicken', 'روٹی': 'roti', 'نان': 'naan', 'چائے': 'chai',
+  'دودھ': 'milk', 'دہی': 'dahi', 'قیمہ': 'qeema', 'پالک': 'palak', 'ساگ': 'saag', 'چنے': 'chana', 'چنا': 'chana', 'سموسہ': 'samosa', 'سموسے': 'samosa', 'کھیر': 'kheer', 'پوری': 'puri',
+  'پلاؤ': 'pulao', 'بریانی': 'biryani', 'نہاری': 'nihari', 'حلیم': 'haleem', 'کڑاہی': 'karahi', 'مچھلی': 'fish', 'رائتہ': 'raita', 'مٹن': 'mutton', 'بیف': 'beef', 'گائے': 'beef', 'بکرا': 'mutton',
+  'سبزی': 'sabzi', 'گوبھی': 'gobi', 'مٹر': 'matar', 'پنیر': 'paneer', 'مکھن': 'butter', 'گھی': 'ghee', 'تیل': 'oil', 'چینی': 'sugar', 'شہد': 'honey', 'پانی': 'water', 'جوس': 'juice', 'کافی': 'coffee',
+  'بادام': 'almonds', 'اخروٹ': 'walnuts', 'مونگ': 'moong', 'مسور': 'masoor', 'ماش': 'mash', 'لوبیا': 'lobia', 'راجما': 'rajma', 'کریلا': 'karela', 'ٹنڈے': 'tinday', 'بینگن': 'baingan', 'ٹماٹر': 'tomato',
+  'پیاز': 'onion', 'کھیرا': 'cucumber', 'مالٹا': 'orange', 'کینو': 'orange', 'انگور': 'grapes', 'تربوز': 'watermelon', 'امرود': 'guava', 'انار': 'pomegranate', 'دلیہ': 'dalia', 'کھچڑی': 'khichdi',
+  'برگر': 'burger', 'پیزا': 'pizza', 'شوارما': 'shawarma', 'سینڈوچ': 'sandwich', 'بسکٹ': 'biscuit', 'کیک': 'cake', 'مٹھائی': 'mithai', 'جلیبی': 'jalebi', 'سالن': 'salan', 'تکہ': 'tikka', 'بوٹی': 'boti',
+  'قورمہ': 'qorma', 'کوفتے': 'kofta', 'پائے': 'paye', 'کلیجی': 'kaleji', 'اچار': 'achar', 'چٹنی': 'chutney', 'سلاد': 'salad', 'مکئی': 'makki', 'باجرہ': 'bajra', 'ہانڈی': 'handi', 'ڈبل': 'double',
+  'کا': '', 'کی': '', 'کے': '', 'اور': '', 'والا': '', 'والی': '',
+});
+// A typed word → the spelling the food list uses. Only for words that are not themselves in the list.
+export const SAME_AS = Object.freeze({
+  nan: 'naan', kadhai: 'karahi', kadai: 'karahi', karhai: 'karahi', kebab: 'kabab', coke: 'cola', pepsi: 'cola', sprite: 'cola', fanta: 'cola', mirinda: 'cola', lays: 'crisps', pringles: 'crisps',
+  chips: 'crisps', nescafe: 'coffee', lipton: 'tea', tapal: 'tea', maggi: 'noodles', indomie: 'noodles', digestive: 'biscuit', sooper: 'biscuit', tuc: 'biscuit', quaker: 'oats', lamb: 'mutton',
+  daal: 'dal', dal: 'daal', dhal: 'daal', yoghurt: 'yogurt', curd: 'dahi', tarbooz: 'watermelon', kitkat: 'kitkat', mcdonalds: "mcdonald's", dominos: 'pizza', kelloggs: 'cornflakes',
+});
+// Typed phrases (two or more words) → the food list's words.
+export const PHRASE = Object.freeze([
+  ['coca cola', 'cola'], ['7 up', 'cola'], ['7up', 'cola'], ['mountain dew', 'cola'], ['kit kat', 'kitkat'], ['corn flakes', 'cornflakes'], ['dairy milk', 'milk chocolate'],
+  ['french fries', 'fries'], ['soft drink', 'cola'], ['cold drink', 'cola'], ['black coffee', 'americano'], ['ice cream', 'ice cream'], ['milky way', 'mars'], ['laughing cow', 'cheese'],
+]);
+// Words that say nothing about the food. Dropped only when the full phrase finds too little.
+export const SEARCH_FILLER = new Set(['ki', 'ka', 'ke', 'and', 'aur', 'with', 'wala', 'wali', 'walay', 'the', 'of', 'a', 'some', 'from', 'se', 'bar', 'brand']);
+const ARABIC_SCRIPT = /[؀-ۿ]/;
+/**
+ * Other ways to read a search: [{ q, why }] in the order to try, never including the typed text itself.
+ * known(word) says whether the word is a whole word somewhere in the food list.
+ */
+export function rewrites(query, known = () => false) {
+  const base = norm(query), out = [], add = (q, why) => { q = q.replace(/\s+/g, ' ').trim(); if (q && q !== base && !out.some(o => o.q === q)) out.push({ q, why }); };
+  let text = base;
+  // Urdu is read from the text as typed: the normaliser splits letters such as آ into two marks.
+  if (ARABIC_SCRIPT.test(query)) { text = norm(String(query).normalize('NFC').trim().split(/\s+/).map(w => (w in URDU_FOOD ? URDU_FOOD[w] : w)).join(' ')); add(text, 'urdu'); }
+  let phr = ` ${text} `; for (const [a, b] of PHRASE) phr = phr.replace(` ${a} `, ` ${b} `);
+  add(phr, 'spelling');
+  const words = phr.trim().split(' ').filter(Boolean);
+  const same = words.map(w => (!known(w) && SAME_AS[w]) || w);
+  add(same.join(' '), 'spelling');
+  // "daal" and "dal", "kabab" and "kebab": both are in the list, on different foods.
+  const swap = words.map(w => SAME_AS[w] || w); add(swap.join(' '), 'spelling');
+  if (words.length > 1) add(same.filter(w => !SEARCH_FILLER.has(w)).join(' '), 'fewer words');
+  return out;
 }

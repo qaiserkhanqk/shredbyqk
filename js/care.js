@@ -204,11 +204,8 @@ export function careFollowUps(S, { now = Date.now(), areaOf, done = S.memory?.do
   if (lastMind && /low|struggling/.test(lastMind.answer) && now - lastMind.at >= 2 * DAY && now - lastMind.at <= 5 * DAY)
     add({ id: `mindAfter:${lastMind.at}`, kind: 'mindAfter', title: `Checking in on you${name}`, text: `You said things were hard on ${fmtDay(lastMind.at)}. How are you today?`,
       say: 'Just checking in. How are you today?', actions: [{ label: 'Better', act: 'mind:good' }, { label: 'A bit low', act: 'mind:low' }, { label: 'Struggling', act: 'mind:struggling' }] });
-  // A month after the lab report (was its own card on Home; now it takes its turn with the rest).
-  const lg = S.longevity || {};
-  if (followUpDue(lg.lastReportAt, now) && !(lg.bloodSnooze > now))
-    add({ id: `labs:${lg.lastReportAt}:${lg.bloodSnooze || 0}`, kind: 'labs', title: 'New blood work yet?', text: 'Your last lab report was a month ago. Upload the new one to compare.',
-      say: 'It\'s been a month since your lab report. Had new blood work done?', actions: [{ label: 'Add report', act: 'labs' }, { label: 'Not yet', act: 'labs:later' }] });
+  // Blood work: no monthly prompt here any more (QK 2026-12-10). js/bloodsplan.js sends one weekly reminder (no results
+  // yet, or a retest date reached), so there is never a second blood prompt.
   return out;
 }
 
@@ -244,7 +241,7 @@ export function watching(S, { now = Date.now(), areaOf } = {}) {
   for (const h of C.heard || []) if (!h.closed && h.kind === 'event' && dayStart(now) - h.day <= 3 * DAY) out.push({ id: h.id, text: `Your ${h.what} on ${fmtDay(h.day)}.`, forget: true });
   const area = S.rehab?.active ? activeRehabArea(S, areaOf) : null;
   if (S.rehab?.active) out.push({ id: 'rehab', text: `Your ${AREAS[area]?.label || 'rehab'} plan: pain check-ins and how mornings feel.` });
-  if (S.longevity?.lastReportAt) out.push({ id: 'labs', text: `Your lab report: QK asks about new blood work a month on.` });
+  if (S.longevity?.lastReportAt) out.push({ id: 'labs', text: 'Your blood results: a weekly reminder when a retest is due (Bloods page).' });
   return out;
 }
 export function forget(S, id) { const h = (S.care?.heard || []).find(x => x.id === id); if (h) { h.closed = Date.now(); h.outcome = 'forgotten'; } }

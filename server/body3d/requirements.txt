@@ -1,0 +1,4 @@
+# Runs everywhere (API, smoothing, markers, tests). Python 3.11.
+numpy==2.2.6
+scipy==1.15.3
+opencv-python-headless==4.11.0.86

@@ -11,9 +11,14 @@ export const BLOCK_DAYS = 28;
 
 const dayStart = now => { const d = new Date(now); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
-/** Sets of exercise k logged today, oldest first. */
-export const todaySets = (sessions, k, now = Date.now()) => {
-  const t0 = dayStart(now);
+/** Where "this workout" begins: the start of today, or of the day a still-open workout began. A workout running from
+ *  23:54 to 00:03 keeps its sets after midnight (master brief, 13 Dec 2026). */
+export const workoutSince = (w, now = Date.now()) =>
+  w?.identity && !w.review && Number.isFinite(w.start) ? Math.min(dayStart(now), dayStart(w.start)) : dayStart(now);
+
+/** Sets of exercise k logged today (or since `since`), oldest first. */
+export const todaySets = (sessions, k, now = Date.now(), since = dayStart(now)) => {
+  const t0 = since;
   return sessions.filter(s => s.ex === k && s.at >= t0 && !s.demo).sort((a, b) => a.at - b.at);
 };
 
@@ -27,8 +32,8 @@ export function overrideHolds(o, sessions, k, now = Date.now()) {
 }
 
 /** The last earlier day this exercise was trained: its sets, oldest first (the "Previous" column). */
-export function previousSets(sessions, k, now = Date.now()) {
-  const t0 = dayStart(now), past = sessions.filter(s => s.ex === k && s.at < t0 && !s.demo && (s.reps || s.kg));
+export function previousSets(sessions, k, now = Date.now(), since = dayStart(now)) {
+  const t0 = since, past = sessions.filter(s => s.ex === k && s.at < t0 && !s.demo && (s.reps || s.kg));
   if (!past.length) return [];
   const lastDay = dayStart(Math.max(...past.map(s => s.at)));
   return past.filter(s => dayStart(s.at) === lastDay).sort((a, b) => a.at - b.at);
@@ -42,9 +47,9 @@ export function previousSets(sessions, k, now = Date.now()) {
  * Not-yet-done rows carry the weight forward from the last logged set today (what you'd type in Hevy anyway),
  * otherwise QK's planned weight.
  */
-export function exerciseRows(sessions, k, plan, { extra = 0, now = Date.now(), nextKg = null, types = {} } = {}) {
+export function exerciseRows(sessions, k, plan, { extra = 0, now = Date.now(), nextKg = null, types = {}, since = dayStart(now) } = {}) {
   // Warm-ups (type W) are left out of "Previous" and of the weight carried forward, so working sets line up.
-  const done = todaySets(sessions, k, now), prev = previousSets(sessions, k, now).filter(s => s.type !== 'W');
+  const done = todaySets(sessions, k, now, since), prev = previousSets(sessions, k, now, since).filter(s => s.type !== 'W');
   const n = Math.max(plan.sets + extra, done.length);
   const last = done.filter(d => d.type !== 'W').pop();
   // Each row has a planned type (W rows come from "Add warm-up sets" or a tap on the set number). Done warm-ups
@@ -117,5 +122,99 @@ export function warmupSets(workKg, cls, { grain = 2.5, bar = 20 } = {}) {
     if (kg >= workKg || out.some(w => w.kg === kg)) continue;
     out.push({ kg, reps });
   }
+  return out;
+}
+
+// Persist the identity on the open workout itself. Distinct starts can have the
+// same timestamp. Freeze the local day and slot at start, even across travel.
+export function workoutStamp(w) {
+  if (!w || !Number.isFinite(w.start) || !Number.isFinite(new Date(w.start).getTime())) return {};
+  if (!w.identity) {
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+    const id = Array.from(bytes, x => x.toString(16).padStart(2,'0')).join('');
+    const d = new Date(w.start);
+    const day = [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+    w.identity = { workoutId: 'w-'+id, opportunityId: w.opportunityId || 'o-'+id,
+      workoutStart: w.start, workoutDay: day, workoutSlot: d.getHours()<12?'am':'pm',
+      workoutOffset: d.getTimezoneOffset(), workoutZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+  }
+  return { ...w.identity };
+}
+
+// Keep past days for the Previous column. Scope today's ticks to this workout.
+// During migration old, unstamped ticks are kept on a resumed legacy list.
+export function forWorkout(sessions, w, now = Date.now()) {
+  if (!w?.identity || w.review) return sessions;
+  const start = workoutSince(w, now);
+  return sessions.filter(s => s.at < start || s.workoutId === w.identity.workoutId || (!s.workoutId && w.legacy));
+}
+
+// One rating per workout (review 12 Dec 2026, item 09). With a workout id, a second workout the same day gets its own
+// rating instead of overwriting the first; tapping again on the same workout changes it. Without an id (older data,
+// a class), the old one-per-day rule applies. Returns the list (mutated in place).
+export function rateWorkout(feels, rating, { at = Date.now(), workoutId = null } = {}) {
+  const F = feels || [], last = F[F.length - 1];
+  const same = workoutId ? F.find(f => f.workoutId === workoutId)
+    : last && !last.workoutId && dayStart(last.at) === dayStart(at) ? last : null;
+  if (same) same.rating = rating; else F.push({ at, rating, ...(workoutId ? { workoutId } : {}) });
+  return F;
+}
+
+/* ---------- Set types, default warm-up set, last-set rule, removing a set (14 Dec 2026, QK's phone session) ----------
+ * Evidence: docs/research/sets-warmup-failure-2026-12-14.md. In short:
+ *  - Warm-up set first: a lighter set of the same exercise before the working sets is standard coaching practice and what
+ *    strength-test protocols use (Abad 2011, PMID 21544000: 8 reps at about 50%, then 3 at about 70%). Its effect on an
+ *    ordinary training session is mixed in trials, so the rule "first set of every weighted exercise is a warm-up" is
+ *    CONVENTION + QK's coaching rule, not a research finding. It can be switched off.
+ *  - Last set: training to failure is NOT needed for strength or muscle size (Grgic 2022, PMID 33497853; Vieira 2021,
+ *    PMID 33555822; Refalo 2023, PMID 36334240); muscle growth is a little better the closer a set ends to failure, strength
+ *    is not (Robinson 2024, PMID 38970765); stopping 1-2 reps short grew the same muscle with less fatigue (Refalo 2024,
+ *    PMID 38393985). So the default is "as many GOOD reps as you can, stop with 0-1 left" where that is low-risk, and
+ *    "keep 2 in reserve" elsewhere. WHERE each applies (which lifts, which people) is OUR JUDGEMENT. */
+/** Short names for the set-type chooser. */
+export const SET_TYPE_LABEL = Object.freeze({ '': 'Working set', W: 'Warm-up', D: 'Drop set', F: 'To failure' });
+/** Share of the working weight and the most reps for the default warm-up set. [CONVENTION, after Abad 2011's first step] */
+export const WARM_FIRST = Object.freeze({ share: 0.5, maxReps: 8 });
+/** The default warm-up set for a weighted exercise: about half the working weight (never more than it), for up to 8 reps. */
+export function warmFirst(workKg, reps, { grain = 2.5, min = 0 } = {}) {
+  if (!(workKg > 0)) return null;
+  const kg = Math.max(min, Math.floor(workKg * WARM_FIRST.share / grain + 1e-9) * grain);
+  if (!(kg > 0) || kg >= workKg) return null; // too light to halve: the first working set is the warm-up
+  return { kg, reps: Math.max(1, Math.min(WARM_FIRST.maxReps, Math.round(+reps || WARM_FIRST.maxReps))) };
+}
+/** Free-weight lifts where a failed rep can drop or pin the weight: squats, deadlifts and hinges, presses, Olympic lifts
+ *  done with a barbell. [OUR JUDGEMENT] */
+export const HEAVY_PATTERNS = Object.freeze(['squat', 'rdl', 'olyPull', 'bench', 'press', 'lunge']);
+// A barbell lift with no camera pattern (snatch and jerk drills) is treated as heavy too: the careful side.
+export const heavyCompound = item => !!item && ['Barbell', 'Trap bar'].includes(item.equipment) && (item.pattern == null || HEAVY_PATTERNS.includes(item.pattern));
+/**
+ * What the LAST working set of an exercise should be.
+ * who: { minor, rehab, pregnant, hold, pain, beginner }. item: the library entry ({ equipment, pattern }).
+ * @returns {{ mode: 'reserve'|'near', left: string, text: string, failureOk: boolean, why: string }}
+ *   reserve = stop with 2 good reps left; near = as many good reps as possible, stop with 0-1 left.
+ *   failureOk: may this person pick "To failure" for this exercise at all.
+ */
+export function lastSetRule(item, who = {}) {
+  const reserve = (why, failureOk = false) => ({ mode: 'reserve', left: '2', failureOk, why, text: 'Last set: stop with 2 good reps left.' });
+  if (who.hold) return reserve('today is a lighter or rest day');
+  if (who.minor) return reserve('under 18');
+  if (who.rehab) return reserve('rehab plan');
+  if (who.pregnant) return reserve('pregnancy or after a birth');
+  if (who.pain) return reserve('a sore area');
+  if (heavyCompound(item)) return reserve('heavy free-weight lift', !who.beginner);
+  if (who.beginner) return reserve('still learning the lifts', true);
+  return { mode: 'near', left: '0-1', failureOk: true, why: 'low-risk exercise', text: 'Last set: as many good reps as you can. Stop when you have 0-1 left or your form changes.' };
+}
+/** Take row n out of an exercise's rows: the per-row maps (set types, typed values) above it move down one. */
+export function removeRow(map, n) {
+  const out = {};
+  for (const [k, v] of Object.entries(map || {})) { const i = +k; if (i === +n) continue; out[i > +n ? i - 1 : i] = v; }
+  return out;
+}
+/** Put a row back at n (undo of removeRow): rows at n and above move up one. */
+export function insertRow(map, n, v) {
+  const out = {};
+  for (const [k, val] of Object.entries(map || {})) { const i = +k; out[i >= +n ? i + 1 : i] = val; }
+  if (v !== undefined) out[+n] = v;
   return out;
 }

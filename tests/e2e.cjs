@@ -1,7 +1,7 @@
 // End-to-end test: runs the real app in Chromium (fake camera) and clicks through every flow.
 // Serves the files via request interception, so no web server is needed.
 // Run: node tests/e2e.cjs   (needs Playwright + Chromium; not run in CI)
-const { launch, openCycle: openCycleScreen } = require('./browser.cjs'); // E2E_BROWSER=chromium|firefox|webkit
+const { launch, openCycle: openCycleScreen, fixClock, until } = require('./browser.cjs'); // E2E_BROWSER=chromium|firefox|webkit
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream', '.webmanifest': 'application/manifest+json' };
@@ -19,6 +19,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // through their fake-media options above). Without it the app correctly shows "Camera blocked".
   const camPerm = b.browserType().name() === 'webkit' ? { permissions: ['camera', 'microphone'] } : {};
   const ctx = await b.newContext({ viewport: { width: 400, height: 860 }, acceptDownloads: true, serviceWorkers: 'block', ...camPerm });
+  const clockAt = +(await fixClock(ctx, undefined, { dateOnly: true })), realAt = Date.now(); // 18 Dec 2026 (brief §8): same moment every run; SHRED_TEST_DATE picks another weekday
+  const pageNow = () => clockAt + (Date.now() - realAt); // the page's time (its clock runs on from clockAt), for dates built here in Node
   const serve = r => {
     let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html';
     const f = path.join(ROOT, p);
@@ -37,7 +39,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   p.on('crash', () => console.log('PAGE CRASHED')); p.on('close', () => console.log('PAGE CLOSED'));
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/favicon|fonts\.g|everyayah\.com/.test(m.text() + ' ' + (m.location() && m.location().url || '')) && errs.push(m.text())); // everyayah.com: outside recitation host, can drop connections; the app falls back
   // Centre an element before tapping it, so the fixed tab bar never covers it.
-  const tap = async sel => { await p.$eval(sel, el => { for (let d = (el.tagName === 'SUMMARY' ? el.parentElement.parentElement : el)?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; el.scrollIntoView({ block: 'center' }); }); await p.click(sel); };
+  // 15 Dec 2026 (launch brief §06): Mind tiles sit under "Mental Health" or "Brain Optimisation"; pick the right choice first.
+  const tap = async sel => { await p.$eval(sel, el => { const v = el.closest('#mindMental') ? 'mental' : el.closest('#mindBrain') ? 'brain' : null; if (v) document.querySelector(`.mind-seg [data-mindview=${v}]`)?.click(); for (let d = (el.tagName === 'SUMMARY' ? el.parentElement.parentElement : el)?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; el.scrollIntoView({ block: 'center' }); }); await p.click(sel); };
   let libOpen = false;
   const wk = () => p.evaluate(() => { document.querySelector('#progLine').click(); const b = document.querySelector('#rsheetBody'); const r = { t: b.textContent, n: b.querySelectorAll('[data-pday]').length, next: b.querySelector('.hero-day.next')?.textContent || '', hn: b.querySelector('.hero-next')?.textContent || '' }; document.querySelector('#rsheetBack').click(); return r; });
   // QK's plan, its notices, the time cap and the check-in sit in the workout overview (Start on Training) since 2026-12-04.
@@ -47,8 +50,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
     // Every tool lives in its tab (2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
     // Rehab and the sport tools show only for rehab and athlete sign-ups (2026-12-04); this run's client is neither, so open them here.
     if (['gait', 'rehab', 'lab', 'combine', 'scan'].includes(id)) { await go('train'); await p.evaluate(() => ['#rehabTools', '#athleteTools'].forEach(s => { const e = document.querySelector(s); if (e) e.hidden = false; })); await tap(`#train .train-tools [data-go=${id}]`); }
-    else if (['vitals', 'fitage', 'skin'].includes(id)) { await go('longevity'); await tap(`#longevity .lg-tools [data-go=${id}]`); }
+    else if (['vitals', 'fitage', 'skin', 'bloods'].includes(id)) { await go('longevity'); await p.waitForSelector(`#lgBio [data-go=${id}]`, { timeout: 5000 }); await tap(`#lgBio [data-go=${id}]`); }
     else if (['calm', 'reader'].includes(id)) { await go('brain'); await tap(`#brain .mind-quick [data-go=${id}]`); }
+    // 17 Dec 2026 (five tabs restored, QK): Mind and Longevity have their own bottom tabs again; Cycle opens from its Home card.
+    else if (id === 'cycle') { await p.click('.tabs [data-tab=today]'); await p.evaluate(() => { const c = document.querySelector('#homeCycle'); if (c) c.hidden = false; }); await tap('#homeCycle .hc-open'); }
     else if (id === 'progress') await p.click('#meBtn'); else await p.click(`.tabs [data-tab=${id}]`);
     if (id === 'train' && libOpen) await p.evaluate(() => { const l = document.querySelector('#trainLibrary'); if (l) l.hidden = false; });
   };
@@ -57,17 +62,17 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // instead, and the log says the pose analysis itself was NOT tested in this browser.
   const webgl = await p.evaluate(() => { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); });
   if (!webgl) console.log('note: this browser has no WebGL here, so camera and photo pose analysis were NOT tested; the no-WebGL message was checked instead');
-  check('welcome: asks for a first name', await p.isVisible('#welcomeName'));
-  await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn');
-  // 2026-11-28 journey (js/journey.js): name → main focus → goal → about you → height & weight → activity → plan + email.
-  check('first run: asks the main focus (4 areas)', (await p.$$('#obAreas [data-area]')).length === 4 && /Physical health/.test(await p.textContent('#obAreas')) && /Mainly mind and sleep/.test(await p.textContent('#obAreas')) && /Injury rehab/.test(await p.textContent('#obAreas')) && /Professional athlete/.test(await p.textContent('#obAreas')));
-  check('first run: shows a step counter', /Step 2 of \d+/.test(await p.textContent('#obProgress')), await p.textContent('#obProgress'));
-  await p.click('[data-area=physical]');
-  check('first run: physical health asks the goal (4 goals)', (await p.$$('#obGoals [data-goal]')).length === 4 && /recomposition/i.test(await p.textContent('#obGoals')));
-  await p.click('[data-goal=muscle]');
-  check('first run: asks where you train (gym or 3 home options) and days a week (3–6)', await p.isVisible('#obTrain') && (await p.$$('#obWhere [data-where]')).length === 4 && (await p.$$('#obDaysN [data-daysn]')).length === 4);
-  await p.click('#obDaysN [data-daysn="3"]'); await p.click('#obTrainNext');
+  // complete brief 13 Dec 2026 §2: nine-stage sign-up: Welcome → About you (optional name, age) → height & weight →
+  // what are you training for (five routes) → usual week → goal → training (where, days) → food → optional health →
+  // bloods → plan review. Each optional step is skipped here; posture is still asked later on Home (#laterQ).
+  // complete brief 13 Dec 2026 §2: Welcome ("Make my plan", Sign in, Explore first) is first (was: the main focus).
+  check('welcome: opens on Make my plan, not a name box', await p.isVisible('#ob2') && await p.isVisible('#obMake') && !(await p.isVisible('#welcomeName')) && !(await p.isVisible('#aboutName')) && !(await p.$('#welcomeBtn')));
+  check('first run: no step counter or Back on the first screen', !(await p.isVisible('#obProgress')) && !(await p.isVisible('#obBack')));
+  await p.click('#obMake');
   check('first run: an optional "which best describes you?" step with age', await p.isVisible('#obAbout') && /describes you/i.test(await p.textContent('#obAbout')) && await p.isVisible('#aboutYears'));
+  // complete brief 13 Dec 2026 §2: the optional first name is asked on About you (was: on the plan screen).
+  check('about you: offers an optional first name', await p.isVisible('#aboutName') && /optional/i.test(await p.evaluate(() => { const i = document.querySelector('#aboutName'); return [i.closest('label')?.textContent, i.placeholder, i.getAttribute('aria-label')].join(' '); })));
+  await p.fill('#aboutName', 'Sara');
   await p.fill('#aboutYears', '30'); await p.click('#aboutNext');
   check('first run: asks height and weight, cm/ft and kg/lb', await p.isVisible('#obBody') && await p.isVisible('[data-hu=ftin]') && await p.isVisible('[data-wu=lb]'));
   await p.click('[data-hu=ftin]'); await p.fill('#obHeightFt', '5'); await p.fill('#obHeightIn', '6');
@@ -77,35 +82,57 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.fill('#obHeightCm', '40'); await p.click('#obBodyNext');
   check('first run: an impossible height is refused in plain words', await p.isVisible('#obBodyErr') && /Height/.test(await p.textContent('#obBodyErr')));
   await p.fill('#obHeightCm', '165'); await p.click('#obBodyNext');
-  check('first run: posture check offered to everyone, with a skip', await p.isVisible('#obPosture') && await p.isVisible('#obPostureSkip'));
-  await p.click('#obPostureSkip');
-  check('first run: asks daily activity in step bands, with "Not sure"', (await p.$$('#obSteps [data-steps]')).length === 6 && /15,000\+/.test(await p.textContent('#obSteps')) && /Not sure/.test(await p.textContent('#obSteps')));
-  await p.click('[data-steps=active]');
-  check('first run: asks how they like to eat (4 styles) and training-day calories', (await p.$$('#obDiet [data-diet]')).length === 4 && (await p.$$('#obShift [data-shift]')).length === 2);
-  await p.click('#obDiet [data-diet=lowcarb]'); await p.click('#obShift [data-shift=on]');
-  check('first run: the picks show as chosen', /on/.test(await p.getAttribute('#obDiet [data-diet=lowcarb]', 'class')) && await p.getAttribute('#obShift [data-shift=on]', 'aria-pressed') === 'true');
-  await p.click('#obFoodNext');
-  check('first run: diet style and training-day shift saved', await p.evaluate(() => { const s = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /shred/i.test(k) && localStorage.getItem(k).includes('dietStyle')) || '{}') || '{}'); return JSON.stringify(s).includes('"dietStyle":"lowcarb"') && JSON.stringify(s).includes('"trainShift":"on"'); }));
-  check('first run: asks sleep and stress, 1 to 10', (await p.$$('#obSleep [data-sleep]')).length === 10 && (await p.$$('#obStress [data-stress]')).length === 10);
-  await p.click('#obSleep [data-sleep="4"]'); await p.click('#obStress [data-stress="8"]'); await p.click('#obMindNext');
-  check('plan: poor sleep and high stress shape the Mind line', /sleep 4\/10 and stress 8\/10/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
+  // complete brief 13 Dec 2026 §2: the five routes were renamed (Sports performance, Gym + running, General wellbeing)
+  // and come after the body step.
+  check('first run: asks what you are training for (five routes)', (await p.$$('#obAreas [data-area]')).length === 5 && await p.evaluate(() => { const t = document.querySelector('#obAreas').textContent; return ['Physical health', 'Sports performance', 'Gym + running', 'Injury rehab', 'General wellbeing'].every(l => t.includes(l)); }), await p.textContent('#obAreas'));
+  await p.click('[data-area=physical]');
+  // complete brief 13 Dec 2026 §2: eight counted steps (was six), the usual week comes next.
+  check('first run: shows a step counter (eight steps) and a Back link', /Step \d of 8/.test(await p.textContent('#obProgress')) && await p.isVisible('#obBack') && await p.isVisible('#obLife'), await p.textContent('#obProgress'));
+  await p.click('#obLifeSkip');
+  check('first run: physical health asks the goal (4 goals)', (await p.$$('#obGoals [data-goal]')).length === 4 && /recomposition/i.test(await p.textContent('#obGoals')));
+  await p.click('[data-goal=muscle]');
+  check('first run: training asks only gym or home and days a week (3–6); style, sport, level and season are not asked', await p.isVisible('#obTrain') && (await p.$$('#obWhere [data-where]')).length === 2 && (await p.$$('#obDaysN [data-daysn]')).length === 4 && (await p.$$eval('#obTrain .about-q', qs => qs.filter(q => !q.hidden).map(q => q.querySelector('b').textContent).join('|'))) === 'Where?|How many days a week?');
+  await p.evaluate(() => { const d = document.querySelector('#obMoreWrap'); if (d) d.open = true; }); /* 15 Dec 2026: days and week fold behind "Your week" */ await p.click('#obDaysN [data-daysn="3"]'); await p.click('#obTrainNext');
+  // complete brief 13 Dec 2026 §2: food (stage 6), optional health (stage 7) and bloods are sign-up steps again, each
+  // skippable (was: the plan followed at once). Posture and the activity question are still not sign-up steps.
+  const optional = [];
+  for (const [step, skip] of [['#obFood', '#obFoodSkip'], ['#obMind', '#obMindSkip'], ['#obBloods', '#obBloodsLater']]) { optional.push(await p.isVisible(step) && await p.isVisible(skip) && !(await p.isVisible('#obPosture')) && !(await p.isVisible('#obActivity'))); await p.click(skip); }
+  check('first run: food, optional health and bloods follow, each skippable; no posture or activity step', optional.every(Boolean), JSON.stringify(optional));
+  check('first run: then the plan review, the last step', await p.isVisible('#ob3') && /Last step/.test(await p.textContent('#obProgress')));
+  // 2026-12-12: deleted "the picks show as chosen", "diet style and training-day shift saved", "asks sleep and stress"
+  // and "poor sleep and high stress shape the Mind line": those steps left sign-up. Activity is answered on the Home
+  // card below; diet style, training-day calories, sleep and stress are seeded after sign-up for the later checks.
   check('plan: training, food and mind for everyone', /Training/.test(await p.textContent('#obPlan')) && /kcal/.test(await p.textContent('#obPlan')) && /Mind/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
-  check('plan: picks a program for the goal', /Gains Engine|Hypertrophy Lab/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
+  // complete brief 13 Dec 2026 §3 (commit bb98748): the review uses the catalogue recommender, which can pick Mass Monster
+  // for muscle building (was: Gains Engine or Hypertrophy Lab only).
+  check('plan: picks a program for the goal', /Gains Engine|Hypertrophy Lab|Mass Monster/.test(await p.textContent('#obPlan')), await p.textContent('#obPlan'));
   check('plan: training days to choose', await p.isVisible('#obDays'));
-  await p.click('#obDays [data-day="1"]'); await p.click('#obDays [data-day="3"]'); await p.click('#obDays [data-day="2"]'); await p.click('#obDays [data-day="6"]'); // Tue, Fri, Sat (later checks rely on these days)
-  await p.fill('#welcomeEmail', 'sara@example'); await p.click('#obDone');
+  await p.evaluate(() => { const d = document.querySelector('#obMoreWrap'); if (d) d.open = true; }); /* 15 Dec 2026: days and week fold behind "Your week" */ await p.click('#obDays [data-day="1"]'); await p.click('#obDays [data-day="3"]'); await p.click('#obDays [data-day="2"]'); await p.click('#obDays [data-day="6"]'); // Tue, Fri, Sat (later checks rely on these days)
+  await p.click('#obExtras summary'); await p.fill('#welcomeEmail', 'sara@example'); await p.click('#obDone'); // email sits under "Email, lifts" (2026-12-09)
   check('plan: a mistyped email is caught', await p.isVisible('#welcomeErr') && await p.isVisible('#obDone'));
   await p.fill('#welcomeEmail', 'sara@example.com'); await p.click('#obDone');
-  check('sign-up saved height, weight (lb → kg), age, steps and email', await p.evaluate(() => { const p = window.__shred.S.profile; return p.heightCm === 165 && Math.abs(p.weightKg - 63.5) < 0.2 && p.age === 30 && p.stepsBand === 'active' && p.email === 'sara@example.com' && p.area === 'physical'; }), JSON.stringify(await p.evaluate(() => window.__shred.S.profile)));
+  check('sign-up saved height, weight (lb → kg), age, email and the name; steps and diet start on safe defaults', await p.evaluate(() => { const p = window.__shred.S.profile; return p.heightCm === 165 && Math.abs(p.weightKg - 63.5) < 0.2 && p.age === 30 && p.stepsBand === 'light' && p.dietStyle === 'balanced' && p.signedUp === true && p.name === 'Sara' && p.email === 'sara@example.com' && p.area === 'physical'; }), JSON.stringify(await p.evaluate(() => window.__shred.S.profile)));
+  // Master brief (13 Dec 2026): no optional question on the day someone starts. Check that, then move the start back a day.
+  check('home: no optional question on day one', !(await p.isVisible('#laterQ')));
+  await p.evaluate(() => { const S = window.__shred.S; for (const k of ['quickStart', 'startedAt', 'signedUpAt']) if (S.profile[k]) S.profile[k] -= 864e5; const dk = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }; S.trainAsk = { [dk(Date.now())]: 'later', [dk(Date.now() - 864e5)]: 'later' }; /* an evening run on a planned day: "Did you train?" would take the day's one optional question */ localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(800);
+  check('home: one quick question a day; the first is daily activity, in step bands with "Not sure"', await p.isVisible('#laterQ') && /How active is a normal day/.test(await p.textContent('#laterQ')) && (await p.$$('#laterQ .ob-pick [data-lq]')).length === 6 && /Not sure/.test(await p.textContent('#laterQ')) && await p.isVisible('#laterQ [data-lq=skip]'), await p.textContent('#laterQ').catch(() => ''));
+  await p.click('#laterQ [data-lq=active]'); await p.waitForTimeout(200);
+  check('home: the answer is saved and the card closes for today', await p.evaluate(() => window.__shred.S.profile.stepsBand === 'active') && !(await p.isVisible('#laterQ')));
+  // Seeded (not asked in sign-up any more; the Home card asks one a day): what the old food and mind steps saved.
+  await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); Object.assign(S.profile, { dietStyle: 'lowcarb', trainShift: 'on', sleepScore: 4, stressScore: 8 }); (S.mindLog ||= []).push({ at: Date.now(), sleep: 4, stress: 8 }); localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+  await p.reload(); await p.waitForTimeout(600);
+  check('a reload after sign-up opens Home, not the sign-up', !(await p.isVisible('#welcome')) && await p.evaluate(() => window.__shred.S.profile.dietStyle === 'lowcarb' && window.__shred.S.profile.sleepScore === 4));
   check('today: greets by name', /Sara/.test(await p.textContent('#hello')));
   // Merge 2026-11-27: the bar also holds a Cycle tab, hidden unless she chose to track her periods, so this counts the
   // visible tabs and checks the Cycle tab stays hidden for this user.
   check('navigation: 5 tabs (Training, Nutrition, Home, Longevity, Mind), Home in the middle; Me is the avatar', (await p.$$eval('.tabs button:not([hidden])', bs => bs.map(b => b.textContent.trim()).join())) === 'Training,Nutrition,Home,Longevity,Mind' && await p.isVisible('#meBtn'));
   check('today: scores lead, then how you feel, and one line about today\'s training (QK, 2026-12-04)', await p.evaluate(() => { const ids = [...document.querySelectorAll('#today > [id]')].map(e => e.id); return ids.indexOf('scoreCard') < ids.indexOf('readyCard') && ids.indexOf('readyCard') < ids.indexOf('homeWorkout'); }) && await p.isVisible('#homeWorkout') && /this week/.test(await p.textContent('#homeWorkout')));
-  check('today: shortcuts are Peace and Brain optimisation; no All tools page', /Peace/.test(await p.textContent('#today [data-go=calm-now]')) && /Brain optimisation/.test(await p.textContent('#today [data-go=brain]')) && !(await p.$('#body')) && !(await p.$('#today #nextCard')));
+  check('today: shortcuts are Peace and Brain optimisation; no All tools page', /Peace/.test(await p.textContent('#today .quick [data-go=calm]')) && /Brain optimisation/.test(await p.textContent('#today [data-go=brain]')) && !(await p.$('#body')) && !(await p.$('#today #nextCard')));
   await p.click('#homeWorkout'); await p.waitForTimeout(200);
   check('training: today\'s workout card with one main button', await p.isVisible('#train #nextCard') && (await p.textContent('#nextCta')).length > 0, await p.textContent('#nextTitle'));
-  check('training: a general fitness sign-up sees no sport or rehab section, and no exercise library', await p.evaluate(() => ['#athleteTools', '#rehabTools', '#exLibTile'].every(x => document.querySelector(x)?.offsetParent === null)) && await p.isVisible('#bodyMapTile') && await p.isVisible('#train [data-go=gait]'));
+  // 15 Dec 2026 (launch brief §03/§04): the body map and movement check are one tap away under "More training tools".
+  check('training: a general fitness sign-up sees no sport or rehab section, and no exercise library', await p.evaluate(() => ['#athleteTools', '#rehabTools', '#exLibTile'].every(x => document.querySelector(x)?.offsetParent === null)) && !!(await p.$('#trainMore #bodyMapTile')) && !!(await p.$('#trainMore [data-go=gait]')) && await p.isVisible('#trainMore > summary'));
   await go('today');
   await p.click('[data-feel=great]');
   check('today: after the check-in the feel buttons fold away', !(await p.isVisible('[data-feel=ok]')) && await p.isVisible('#readyChange'));
@@ -148,8 +175,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   if (webgl) check('camera: live squat session starts', await p.isVisible('#live') && (await p.textContent('#status')) === '');
   else check('camera: no WebGL → says the browser needs graphics acceleration (WebGL)', /WebGL/.test(await p.textContent('#status')), await p.textContent('#status'));
   check('camera: Calibrate button shown for barbell lift', await p.isVisible('#calBtn'));
+  // The app clears "Plate found." after 3 s; under load the read below can land later than that, so note it in the page.
+  await p.evaluate(() => { const s = document.querySelector('#status'); window.__calSt = ''; new MutationObserver(() => { if (/Plate found|Scale set/.test(s.textContent)) window.__calSt = s.textContent; }).observe(s, { childList: true, characterData: true, subtree: true }); });
   await p.click('#calBtn'); await p.click('#viewport', { position: { x: 200, y: 200 } }); await p.click('#viewport', { position: { x: 200, y: 330 } });
-  { const st = await p.textContent('#status'); check('calibration: two taps accepted, plate followed from the frame', /Plate found\. Bar speed now follows the plate/.test(st), st); }
+  { const st = await p.evaluate(() => window.__calSt || document.querySelector('#status').textContent); check('calibration: two taps accepted, plate followed from the frame', /Plate found\. Bar speed now follows the plate/.test(st), st); }
   check('camera: angle numbers hidden by default', !(await p.isVisible('#readout')));
   await p.click('#endLive'); await p.click('#nextSet'); await p.waitForTimeout(1500);
   check('camera: Next set restarts the camera with no setup sheet', await p.isVisible('#live') && !(await p.isVisible('#setup')));
@@ -204,12 +233,12 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#safetyGo');
   check('rehab: safety screen requires every answer', /answer every/.test(await p.textContent('#safetyMsg')));
   await answerAll(); await p.click('#safetyGo');
-  check('rehab: assessment step follows the safety check', /Step 2 of 3/.test(await p.textContent('#rsheetBody')));
+  check('rehab: assessment step follows the safety check (4 steps: the range test comes before the plan)', /Step 2 of 4/.test(await p.textContent('#rsheetBody')));
   await p.evaluate(() => document.querySelectorAll('#rsheetBody details.fold').forEach(d => d.open = true)); // activities sit in "Sharpen your plan"
   await p.fill('#act0', 'Walking downstairs');
   await p.click('#aSettle [data-v=nextDay]'); await p.click('#seePlan');
   const planText = await p.textContent('#rsheetBody');
-  check('rehab: plan shows a gentle start for pain lasting to the next day', /Step 3 of 3/.test(planText) && /Gentle start/.test(planText) && /2\/10/.test(planText), planText.slice(0, 200));
+  check('rehab: plan shows a gentle start for pain lasting to the next day', /Step 3 of 4/.test(planText) && /Start the tests/.test(planText) && /Gentle start/.test(planText) && /2\/10/.test(planText), planText.slice(0, 200));
   check('rehab: plan never promises a cure and says no clinician checked it', !/cure|guarantee/i.test(planText) && /no clinician has checked it/.test(planText));
   await p.click('#startPlan');
   check('rehab: programme starts at phase 1 with exercises', /phase 1 of 3/i.test(await p.textContent('#rehabActive')) && (await p.$$('#rehabActive [data-train]')).length >= 4);
@@ -244,6 +273,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#seePlan');
   check('movement check: first test is the left knee bend', /1 of 5/.test(await p.textContent('#rsheetBody')) && /Knee bend · left/.test(await p.textContent('#rsheetBody')));
   await p.click('#scrPain'); for (let i = 0; i < 4; i++) await p.click('#scrCant');
+  // 15 Dec 2026: the rehab results page is live (QK). It comes first and must say what could not be checked; then the plan.
+  await p.waitForSelector('#rrPlan', { timeout: 8000 });
+  check('movement check: results page first, skipped steps "Not checked"', /What could we check\?/.test(await p.textContent('#rsheetBody')) && /Not checked/.test(await p.textContent('#rsheetBody')));
+  await p.click('#rrPlan');
   const scrPlan = await p.textContent('#rsheetBody');
   check('movement check: plan lists what could not be done and names no diagnosis', /Step 4 of 4/.test(scrPlan) && /too painful to do/.test(scrPlan) && /couldn't get into position/.test(scrPlan) && !/ACL|meniscus|patellofemoral|tear/i.test(scrPlan));
   check("movement check: tests not done → gentle start and physio advised", /Gentle start/.test(scrPlan) && /See a physio before going further/.test(scrPlan));
@@ -271,6 +304,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   const sensorLog = await p.textContent('#rehabActive');
   check('sensor: three tries saved as a phone-on-limb knee bend of about 120°', /Knee bend: 12[0-2](\.\d)? degrees( \(left\))?, phone on limb/.test(sensorLog), (sensorLog.match(/Knee bend:[^.]*\./) || [''])[0] + ' | sheet: ' + (await p.isVisible('#snStatus') ? await p.textContent('#snTry') + ' / ' + await p.textContent('#snStatus') : 'closed'));
   check('sensor: measurement row says phone on limb', /phone on limb/.test(sensorLog));
+  // After a measurement a sheet gives the result and the next step (QK, 2026-12-09: it used to be a toast only).
+  check('measurement saved: result sheet with a next step', /Measurement saved/.test(await p.textContent('#rsheetBody')) && /Next:/.test(await p.textContent('#rsheetBody')));
+  await p.click('#rdDone'); await p.waitForTimeout(300);
 
   // Strength check and overall rating.
   await p.click('#rehabActive [data-strength=slSitToStand]'); await p.fill('#stReps', '8'); await p.click('#stSave');
@@ -285,7 +321,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.fill('#clDynL', '18'); await p.fill('#clDynR', '25'); await p.click('#clDynSave');
   check('clinician: dynamometer reading saved', /Dynamometer reading saved/.test(await p.textContent('#rsheetBody')));
   await p.fill('#clValRef', '118'); await p.click('#clValSave');
-  check('clinician: goniometer pair saved; no summary or study export below 5 pairs', /Pair saved/.test(await p.textContent('#rsheetBody')) && /summary appears after 5 pairs/.test(await p.textContent('#rsheetBody')) && !(await p.$('#clValCsv')));
+  // The study pools pairs across patients, so the export is offered from the first pair; only the per-patient summary waits for 5.
+  check('clinician: goniometer pair saved; export offered, no summary below 5 pairs', /Pair saved/.test(await p.textContent('#rsheetBody')) && /summary appears after 5 pairs/.test(await p.textContent('#rsheetBody')) && !!(await p.$('#clValCsv')));
   await p.selectOption('#clCond', 'pfp'); await p.click('#clDx');
   check('clinician: confirming a diagnosis switches the programme', /front of the knee/.test(await p.textContent('#rehabTitle')));
   await p.click('#clPh');
@@ -305,7 +342,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('[data-area="Lower back"]'); await p.click('[data-cond=lbp]');
   await answerAll(0); await p.click('#safetyGo');
   const alertText = await p.textContent('#rsheetBody');
-  check('rehab: cauda equina red flag → emergency advice with the local number', /Get emergency help now/.test(alertText) && /998|999|911/.test(alertText));
+  // 18 Dec 2026: the number follows the phone's region; this Mac is on Pakistan time, where the app rightly gives Rescue 1122.
+  check('rehab: cauda equina red flag → emergency advice with the local number', /Get emergency help now/.test(alertText) && /998|999|911|1122/.test(alertText), alertText.slice(0, 300));
+  check('rehab: an emergency sign stops the flow, with no way to continue (QK, 2026-12-12)', !(await p.$('#flagContinue')));
   await p.click('#stopOk');
 
   // 7. Readiness, load and Studio
@@ -315,7 +354,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   for (const id of ['#rdS', '#rdF', '#rdT', '#rdM']) await p.fill(id, '6');
   await p.fill('#rdH', '5'); await p.click('#rdSave');
   check('readiness: poor check-in → lighter or recovery day', /lighter|Recovery/.test(await p.textContent('#readyTitle')), await p.textContent('#readyTitle'));
-  await go('train'); await ov(); await p.click('#rsheet [data-ovlog=rate]'); await p.fill('#mins', '60'); await p.click('#loadSave');
+  await go('train'); await ov(); await p.click('#ovOther summary'); await p.click('#rsheet [data-ovlog=rate]'); await p.fill('#mins', '60'); await p.click('#loadSave');
   await go('progress'); await p.waitForTimeout(300);
   check('load: weekly load shown in Progress', /300 points/.test(await p.textContent('#loadNow')) && !!(await p.$('#loadChart svg')));
   check('studio: hidden from clients', await p.evaluate(() => document.querySelector('#studioCard').hidden));
@@ -336,13 +375,14 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
 
   // 8. Cycle tracking prototype (synthetic data): off by default, consent-gated, encrypted, deletable
   p.on('dialog', d => d.accept());
-  const dayStr = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  /* 18 Dec 2026: the page's day, not this machine's */ const dayStr = n => { const d = new Date(pageNow()); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const cy = async (sel, ms = 350) => { await tap(sel); await p.waitForTimeout(ms); };
-  await go('longevity');
-  check('cycle: hidden by default (flag off)', !(await p.isVisible('#lgCycle')));
+  /* QK 13 Dec 2026: five tabs for everyone; Cycle opens from the Home card */
+  check('cycle: no Cycle tab, and no Home cycle card by default (flag off)', !(await p.isVisible('.tabs [data-tab=cycle]')) && await p.evaluate(() => document.getElementById('homeCycle').hidden));
   await go('progress'); await tap('#diagCard summary'); await tap('#flagCycle'); await tap('#diagCard summary');
-  await go('longevity'); check('cycle: tile shown once the prototype flag is on', await p.isVisible('#lgCycle'));
-  await p.click('#lgCycle'); await p.waitForSelector('#cyConsent');
+  await go('today');
+  check('cycle: flag on: still five tabs, and the Cycle card sits on the front of Home', !(await p.isVisible('.tabs [data-tab=cycle]')) && await p.isVisible('#homeCycle .hc-open'));
+  await p.click('#homeCycle .hc-open'); await p.waitForSelector('#cyConsent');
   check('cycle: consent screen first, says no sharing and not contraception', /not contraception/.test(await p.textContent('#cyConsent')) && /Nothing is shared/.test(await p.textContent('#cyConsent')));
   await cy('[data-act=consent]');
   check('cycle: consent needs the box ticked', await p.isVisible('#cyConsent'));
@@ -360,9 +400,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await tap('#cySettings summary'); await cy('#cySettings [data-cat=energy]', 500);
   await p.selectOption('#cyLog [data-sym=energy]', 'low'); await cy('[data-act=saveDay]');
   check('cycle: optional symptom (energy) logged after switching it on', /\(current\)[\s\S]*energy low/.test(await p.textContent('#cyHistory')));
-  check('cycle: symptom-pattern findings hidden by default (research flag off)', !(await p.$('#cyPatterns')) && !(await p.$('#cyInsight')));
-  await cy('#cySettings [data-flag=patternInsights]', 500);
-  check('cycle: research flag on → pattern card shown, labelled unvalidated', /Energy: not enough data/.test(await p.textContent('#cyPatterns')) && /unvalidated/.test(await p.textContent('#cyPatterns')));
+  // 18 Dec 2026, deliberate change: pattern findings now ship on (QK). The safety intent stays: one logged day never produces a finding.
+  check('cycle: one logged day gives no symptom-pattern finding', !/You logged (lower|more|less)/.test((await p.textContent('#cycle')) || ''));
+  // 18 Dec 2026: the research flag now ships on, so no tap is needed to switch it on (the tap would turn it off).
+  check('cycle: research flag on (default) → pattern card shown, labelled unvalidated', /Energy: not enough data/.test(await p.textContent('#cyPatterns')) && /unvalidated/.test(await p.textContent('#cyPatterns')));
   await cy('[data-act=remindersOn]', 500); await cy('[data-act=addRem]', 500);
   check('cycle: reminder added with its next time and reason', (await p.$$('#cyReminders [data-rid]')).length === 1 && /You asked for a daily reminder/.test(await p.textContent('#cyReminders')));
   await cy('#cyReminders [data-act=pauseRem]', 500);
@@ -372,7 +413,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await cy('[data-act=wearableOn]', 1500);
   const wtxt = await p.textContent('#cyWearable');
   check('cycle: demo wearable labelled synthetic, skin temp not core temp, DS07 unavailable', /synthetic demo/.test(wtxt) && /°C/.test(wtxt) && /Not core body temperature/.test(wtxt) && /SWL DS07 \(not available\)/.test(wtxt), wtxt.slice(0, 200));
-  await cy('#cySettings [data-flag=phaseEducation]', 500);
+  // Phase education is on by default since 73c2a2e ("cycle extras on"); tick it only if it's off, so the click doesn't turn it off.
+  if (!(await p.isChecked('#cySettings [data-flag=phaseEducation]'))) await cy('#cySettings [data-flag=phaseEducation]', 500);
+  await p.waitForSelector('#cyPhase', { timeout: 5000 });
   check('cycle: phase education (opt-in) has a "not enough data" state, no day-14 assumption', /Not enough data|Menstruation/.test(await p.textContent('#cyPhase')) && !/day 14/i.test(await p.textContent('#cyPhase')));
   // Encrypted record now lives in IndexedDB (transactional store); read it raw, as an attacker with storage access would.
   const rawRecord = pg => pg.evaluate(async () => { const m = await import('/js/cycle/store.js'); return m.indexedDbStorage().snapshot(localStorage.getItem('shred_cycle_uid')); });
@@ -443,7 +486,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   const newCtx = async ({ noLocks = false } = {}) => {
     const c = await b.newContext({ viewport: { width: 400, height: 860 }, acceptDownloads: true, serviceWorkers: 'block' });
     await c.route('https://shred.local/**', serve);
-    await c.addInitScript(() => localStorage.setItem('shred_flags_v1', JSON.stringify({ cycleTracking: true })));
+    await c.addInitScript(() => localStorage.setItem('shred_flags_v2', JSON.stringify({ cycleTracking: true })));
     if (noLocks) await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'locks', { get: () => undefined, configurable: true }));
     return c;
   };
@@ -502,6 +545,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#cCont'); await p.waitForTimeout(1500);
   check('sukoon: breathing pacer runs', await p.isVisible('#calmPacer') && /Breathe (in|out)/.test(await p.textContent('#calmWord')));
   await p.click('#calmSkip');
+  await p.click('#calmChooseQuran').catch(() => {}); // faith content is an equal choice, not the default (13 Dec 2026 review, mind.md M04)
   // 2026-11-28: waits up to 10 s, not a fixed 1.5 s. Chromium and WebKit report the failed audio at once; Firefox
   // reports nothing, so the link comes from the 8 s safety net (STALL_MS in js/calm.js; see tests/sukoon-fallback.cjs).
   await p.waitForSelector('#calmLinks a[href="https://quran.com/94/1-8"]', { timeout: 10000 }).catch(() => {});
@@ -537,7 +581,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
 
   // Map my body: demo calibration → personal body map sheet.
   await p.goto('https://shred.local/'); await go('train'); await tap('#bodyMapTile');
-  check('body map: intro explains the one-minute calibration', /Map my body/.test(await p.textContent('#rsheetBody')));
+  check('body map: intro is the one-minute Biomechanics Scan', /Biomechanics Scan/.test(await p.textContent('#rsheetBody')));
   await p.click('[data-bm=demo]');
   await p.waitForFunction(() => /QK now coaches your body/.test(document.querySelector('#rsheetBody')?.textContent || '') && !document.querySelector('#rsheet').hidden, null, { timeout: 90000 });
   const bm = await p.textContent('#rsheetBody');
@@ -547,7 +591,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Brain: score, Speed Flash (shortened), Memory Grid, Quran practice and spaced review, a lesson.
   await p.goto('https://shred.local/'); await p.waitForTimeout(600);
   await go('today'); await tap('#today [data-go=brain]'); await p.waitForTimeout(500);
-  check('brain: score waits for a first drill, next step is Speed Flash 1 of 10', /Not started/.test(await p.textContent('.brain-score')) && /session 1 of 10/.test(await p.textContent('.next-brain')));
+  check('brain: score waits for a first drill, a new user\'s first step is the 45-second game', /Not started/.test(await p.textContent('.brain-score')) && /Colour Clash · 45 seconds/.test(await p.textContent('.next-brain')));
   check('brain: seven games (three reflex) and ten lessons', (await p.$$('.game-card')).length === 7 && (await p.$$('#reflexGames .game-card')).length === 3 && (await p.$$('.lesson-row')).length === 10);
   await p.evaluate(() => { window.__shredSpeedTrials = 3; });
   await tap('[data-brain=speed]'); await p.click('#sfGo');
@@ -597,9 +641,13 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#pvFin');
   await p.evaluate(() => document.querySelectorAll('#brain details.fold').forEach(d => d.open = true)); 
   check('brain lab: the tile shows the last alertness result', /Last: median \d+ ms/.test(await p.textContent('#labGames [data-brain=pvt]')));
-  await tap('[data-brain=gonogo]'); await p.click('#gnPad');
-  for (let i = 0; i < 3; i++) { await p.waitForSelector('#gnLight.go, #gnLight.stop', { timeout: 8000 }); if (await p.$('#gnLight.go')) { await p.waitForTimeout(120); await p.click('#gnPad'); } await p.waitForSelector('#gnLight.idle, #gnFin', { timeout: 8000 }); }
-  await p.waitForSelector('#gnFin', { timeout: 8000 });
+  await tap('[data-brain=gonogo]');
+  // Tap the pad 120 ms after each green from inside the page. Steering a 1-second green window through Playwright
+  // round trips failed under load: the loop fell out of step with the game's trials and waited for a state that had passed.
+  await p.evaluate(() => { const l = document.querySelector('#gnLight'), pad = document.querySelector('#gnPad'); let seen = false;
+    new MutationObserver(() => { const go = l.classList.contains('go'); if (go && !seen) setTimeout(() => pad.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), 120); seen = go; }).observe(l, { attributes: true }); });
+  await p.click('#gnPad');
+  await p.waitForSelector('#gnFin', { timeout: 30000 });
   check('go / no-go: greens tapped, the red left alone → no commission errors, with a reaction time', /Clean: no red taps/.test(await p.textContent('#gnEnd')) && /Greens hit\s*2 of 2/.test(await p.textContent('#gnEnd')) && /Reds tapped \(commission errors\)\s*0 of 1/.test(await p.textContent('#gnEnd')) && /Average reaction on green\s*\d+ ms/.test(await p.textContent('#gnEnd')), await p.textContent('#gnEnd'));
   await p.click('#gnFin');
   await tap('[data-brain=choice]'); await p.click('#crGo');
@@ -678,9 +726,25 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#prNext'); await p.click('#prNext'); await p.click('#prNext'); await p.click('#prCheck'); await p.click('[data-g=good]');
   await p.click('#prFin');
   await p.click('#readerMain [data-rd=list]'); await p.waitForTimeout(400);
-  check('reader: continue reading where you left off, and the bookmark', /Al-Kahf · verse 3\d/.test(await p.textContent('.rd-continue')) && /18:10/.test(await p.textContent('.rd-marks')), await p.textContent('.rd-continue'));
+  // Back now returns to the same scroll spot (2026-12-10), so the first verse in view can read as 29 rather than 30.
+  check('reader: continue reading where you left off, and the bookmark', /Al-Kahf · verse (29|3\d)/.test(await p.textContent('.rd-continue')) && /18:10/.test(await p.textContent('.rd-marks')), await p.textContent('.rd-continue'));
   await p.fill('#rdSearch', ''); await p.click('#rdList [data-rd="open:9"]'); await p.waitForTimeout(500);
   check('reader: At-Tawbah has no Basmala heading', (await p.$$('.rd-basmala')).length === 0 && (await p.$$('.rd-v')).length === 129);
+  // Whole surah with Urdu after each verse, pause/resume, keep for offline (QK's phone test, 2026-12-09). Audio is a
+  // silent stand-in so the run needs no internet.
+  await p.evaluate(() => { window.Audio = class { constructor() { this.src = ''; } play() { window.__played = (window.__played || []).concat(this.src); return Promise.resolve(); } pause() { window.__paused = true; } }; });
+  check('reader: offers to keep the surah for offline use, with its size', /Keep this surah for offline use · about \d+(\.\d)? MB/.test(await p.textContent('#rdOffline')), await p.textContent('#rdOffline'));
+  await tap('[data-rd="urdu"]');
+  check('reader: Urdu meaning after each verse can be switched on', (await p.getAttribute('[data-rd="urdu"]', 'aria-pressed')) === 'true');
+  await tap('#rdPlayAll'); await p.waitForTimeout(300);
+  check('reader: Play whole surah starts at verse 1, highlighted, with Pause', /verse 1 of 129/.test(await p.textContent('#rdNow')) && await p.isVisible('#rv-1.playing') && (await p.textContent('#rdPause')) === 'Pause', await p.textContent('#rdNow'));
+  await tap('#rdPause');
+  check('reader: Pause keeps the place and offers Resume', (await p.textContent('#rdPause')) === 'Resume' && /paused/.test(await p.textContent('#rdNow')));
+  await tap('[data-rd="pnext"]'); await p.waitForTimeout(200);
+  check('reader: next goes to the Urdu meaning of verse 1', /verse 1 of 129 · Urdu/.test(await p.textContent('#rdNow')) && /urdu_shamshad_ali_khan_46kbps\/009001\.mp3$/.test((await p.evaluate(() => window.__played)).at(-1)), await p.textContent('#rdNow'));
+  await tap('[data-rd="stop"]');
+  check('reader: Stop hides the player', !(await p.isVisible('#rdPlayer')));
+  await tap('[data-rd="urdu"]');
   await go('today'); await tap('#today [data-go=brain]'); await tap('[data-brain=quran]'); await p.waitForTimeout(500);
   check('quran memory: a verse memorised from the reader shows under Also learning', /Also learning/.test(await p.textContent('#quranMain')) && /Al-Kahf/.test(await p.textContent('#quranMain')));
 
@@ -766,7 +830,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // New training types: filters, a HYROX stopwatch and running intervals.
   await p.goto('https://shred.local/'); await go('train');
   await p.click('[data-muscle="HYROX"]');
-  check('library: HYROX filter lists the run and 8 stations', /^9 exercises/.test(await p.textContent('#exCount')), await p.textContent('#exCount'));
+  check('library: HYROX filter lists the run, 8 stations and the dumbbell farmers carry', /^10 exercises/.test(await p.textContent('#exCount')), await p.textContent('#exCount'));
   await tap('[data-train=hyroxSki]');
   check('HYROX station: stopwatch coaching', /QK times you/.test(await p.textContent('#setupTitle')));
   await p.click('#startGuided'); await p.waitForTimeout(14000); await p.click('#endLive'); await p.waitForTimeout(400);
@@ -781,7 +845,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
 
   // Setup is one short line; QK says the coaching commands out loud when the set starts.
   await p.goto('https://shred.local/'); await go('train'); await p.fill('#exSearch', 'deadlift');
-  await tap('[data-train=deadlift]');
+  await tap('.ex-card[data-train=deadlift]'); // the library result: since the brief's recommender, today's programme list (hidden) can hold deadlift too
   check('setup: one short instruction, no wall of text', (await p.$$('#setupSteps li')).length === 1);
   check('progression: first weighted set asks for a starting weight', /First time/.test(await p.textContent('#rxLine')), await p.textContent('#rxLine'));
   await p.click('#startCam');
@@ -857,7 +921,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('[data-progstart=massMonster]'); await p.waitForTimeout(300);
   check('days: started on 3 days', await (async () => { const w = await wk(); return /3 days a week/.test(w.t) && w.n === 3; })());
   await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; }); // the programme sheet stays open after starting; close it before opening the next card
-  check('days: circuits keep their own days (no choice on Shred Circuit)', await (async () => { await tap('#progStrip [data-prog=shredCircuit]'); await p.waitForTimeout(100); const n = (await p.$$('#rsheetBody [data-pdays]')).length; await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; }); return n === 0; })());
+  check('days: full-body circuits offer the days choice too (QK, 13 Dec 2026: 5 days asked, 4-day circuit given)', await (async () => { await tap('#progStrip [data-prog=shredCircuit]'); await p.waitForTimeout(100); const n = (await p.$$('#rsheetBody [data-pdays]')).length; await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; }); return n === 4; })());
   // Three full weeks of 3 sessions on a 5-day plan: QK moves to 3 days, says why, and can be undone.
   await p.evaluate(src => {
     const S = JSON.parse(localStorage.getItem('shred_qk_v1')), DAY = 864e5, mon = new Date(); mon.setHours(10, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
@@ -869,10 +933,13 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   }, REVIEW_SEEN);
   await p.reload(); await p.waitForTimeout(600); await go('train'); // QK's plan card lives in Training since #71
   await ov();
-  check('days: QK spots 3 sessions a week for 3 weeks and moves to 3 days, saying why', await p.isVisible('#daysNews') && /3, 3, 3 days the last 3 weeks/.test(await p.textContent('#daysNews')), await p.textContent('#daysNews'));
+  // 17 Dec 2026 (QK master prompt rev 3, §4 and section B "Canonical event, opportunity and plan model"): deliberate
+  // change. A weekly change is now a suggestion with a before and after; the programme keeps 5 days until the person
+  // says "Sounds good". Was: "moves to 3 days" and "the program now has 3 sessions" before any answer.
+  check('days: QK spots 3 sessions a week for 3 weeks and suggests 3 days, saying why', await p.isVisible('#daysNews') && /3, 3, 3 days the last 3 weeks/.test(await p.textContent('#daysNews')) && /Now: 5 days · After: 3 days/.test(await p.textContent('#daysNews')), await p.textContent('#daysNews'));
   await ovClose();
   await go('train');
-  check('days: the program now has 3 sessions', await (async () => { const w = await wk(); return /3 days a week/.test(w.t) && w.n === 3; })());
+  check('days: nothing changes before the person answers (still 5 sessions)', await (async () => { const w = await wk(); return /5 days a week/.test(w.t) && w.n === 5; })());
   await tap('#progHero [data-daysundo]'); await p.waitForTimeout(200);
   check('days: one tap keeps 5 days', /5 days a week/.test((await wk()).t) && !(await p.isVisible('#heroDaysNews')));
   await p.reload(); await p.waitForTimeout(500); await go('train');
@@ -887,15 +954,16 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   const eqOk = await p.evaluate(async () => { const { LIB } = await import('/js/library.js'); return [...document.querySelectorAll('#todayList [data-train]')].every(b => !['Barbell', 'Machine', 'Cable', 'EZ bar'].includes(LIB[b.dataset.train].equipment)); });
   check('my gym: dumbbells + bench → nothing needing a barbell, machine or cable today; QK says what it swapped', eqOk && /your equipment/.test(await p.textContent('#swapNote')), await p.textContent('#todayList'));
   await go('progress'); await tap('[data-painarea=shoulder]'); await go('today'); await p.waitForTimeout(200);
-  const shOk = await p.evaluate(async () => { const { LIB } = await import('/js/library.js'); const ids = [...document.querySelectorAll('#todayList [data-train]')].map(b => b.dataset.train); return ids[0] === 'bandER' && ids[1] === 'bandPullApart' && !ids.some(id => ['press', 'dip'].includes(LIB[id].pattern)); });
-  check('pain: shoulder → two rehab moves first, no overhead pressing or dips', shOk, await p.textContent('#todayList'));
-  // Check-in: clear today's morning answer, then Start workout asks three questions and lightens a rough day.
+  const shOk = await p.evaluate(async () => { const { LIB } = await import('/js/library.js'); const ids = [...document.querySelectorAll('#todayList [data-train]')].map(b => b.dataset.train); return ['isoER', 'wallSlide', 'scapSetting'].includes(ids[0]) && ['isoER', 'wallSlide', 'scapSetting'].includes(ids[1]) && !ids.some(id => ['press', 'dip'].includes(LIB[id].pattern)); });
+  check('pain: shoulder → two rehab moves first (no band in this set-up, so no band moves), no overhead pressing or dips', shOk, await p.textContent('#todayList'));
+  // Check-in: clear today's morning answer, then Start workout asks the one readiness question (the same Great / OK /
+  // Rough as Home, optimise pass 2026-12-10) and lightens a rough day.
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.readiness = []; delete S.checkin; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(500); await go('train');
   await ov();
-  check('check-in: Start workout asks how you are (sleep, soreness, energy)', /How are you today/.test(await p.textContent('#rsheetBody')) && (await p.$$('#rsheetBody [data-rq]')).length === 9);
-  await p.click('[data-rq="sleep:bad"]'); await p.click('[data-rq="sore:very"]'); await p.click('[data-rq="energy:low"]'); await p.waitForTimeout(100);
-  check('check-in: a rough day → lighter, with a recovery option', /10% less weight/.test(await p.textContent('#rsheetBody')) && await p.isVisible('#rqRecover'));
+  check('check-in: Start workout asks how you feel (Great / OK / Rough)', /How do you feel today/.test(await p.textContent('#rsheetBody')) && (await p.$$('#rsheetBody [data-ovfeel]')).length === 3);
+  await p.click('[data-ovfeel="rough"]'); await p.waitForTimeout(150);
+  check('check-in: a rough day → lighter, saved once in the one readiness list', /Today: Rough/.test(await p.textContent('#rsheetBody')) && /less weight|lighter|easier/i.test(await p.textContent('#rsheetBody')) && await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); return S.readiness.length === 1 && S.readiness[0].feel === 'rough' && !('checkinLog' in S); }), await p.textContent('#ovReady'));
   await ovClose(); await go('train'); await ov(); // the third answer saves it; the overview shows why today is lighter // QK's plan card lives in Training since #71
   check('check-in: Today shows why it is lighter', await p.isVisible('#readyNote') && /lighter/.test(await p.textContent('#readyNote')));
   await ovClose();
@@ -932,7 +1000,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('remembers: "Better" clears it and starts the 2-week 80% return', !cleared.pain.includes('shoulder') && cleared.painCleared.shoulder > 0 && !(await p.isVisible('#memCard')));
   // A rough day yesterday → asked the next day.
   // One check-in a day: the shoulder took today's slot, so nothing else shows until tomorrow.
-  await setS(`S.checkinLog = [{ at: Date.now() - 864e5, level: 'rest' }];`);
+  // One readiness store now (js/readyone.js): yesterday's answer was "Rough" (replacing any other answer that day).
+  // Only yesterday was hard: with 2+ hard days in 4, the more important "How are you doing, honestly?" goes first (js/memory.js order).
+  await setS(`S.readiness = [...(S.readiness || []).filter(r => Date.now() - r.at > 5 * 864e5), { at: Date.now() - 864e5, feel: 'rough' }];`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
   check('one a day: after answering one check-in, no second one the same day', !(await p.isVisible('#memCard')));
   await setS(`S.care.slot = null;`); // a new day
@@ -950,13 +1020,18 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   { const st = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
     check('chat memory: "Worse" (no major-injury signs) offers a rehab plan, not a doctor, and works around the hip', /rehab plan/.test(await p.textContent('#toast').catch(() => '')) && !/doctor/.test(await p.textContent('#toast').catch(() => '')) && st.profile.pain.includes('hip') && st.care.heard[0].closed > 0, await p.textContent('#toast').catch(() => '')); }
   await go('today');
+  // 18 Dec 2026: the bloods check-in that used to fill this slot was retired (94784ed), so no card was due and the
+  // pause tap had nothing to press. A due chat follow-up (a knee mentioned 3 days ago) now provides the card; the
+  // bloods assertion below still holds (the card must not be the old "New blood work yet?").
   // Pause: one tap stops check-ins for a week; the switch in Make it yours turns them off.
-  await setS(`S.care.slot = null; S.longevity = { lastReportAt: Date.now() - 40 * 864e5 };`);
+  await setS(`S.care.slot = null; S.longevity = { lastReportAt: Date.now() - 40 * 864e5 }; S.care.heard = [{ id: 'pain-knee-1', kind: 'pain', key: 'knee', at: Date.now() - 3 * 864e5, nextAt: Date.now() - 3600e3, asks: 0 }];`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today');
-  check('labs: a month after the report, "New blood work yet?" takes the daily slot (no second card)', /New blood work yet/.test(await p.textContent('#memCard')) && await p.$eval('#bloodDue', e => e.hidden));
+  // The monthly "New blood work yet?" check-in was replaced by the Bloods plan's weekly reminder (docs/bloods-rules.md,
+  // "Sign-up and reminders"; removed from js/care.js in 94784ed). It must not come back as a second bloods prompt.
+  check('labs: the old "New blood work yet?" check-in is gone (the Bloods plan reminds instead)', !/New blood work yet/.test(await p.textContent('#memCard').catch(() => '')));
   await tap('#memCard [data-mem="pause"]'); await p.waitForTimeout(200);
   check('pause: "Pause check-ins for a week" hides the card for 7 days', !(await p.isVisible('#memCard')) && await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).care.pausedUntil > Date.now() + 6 * 864e5));
-  await setS(`S.care.pausedUntil = 0; S.care.slot = null; S.longevity = {}; S.profile.pain = (S.profile.pain || []).filter(a => a !== 'hip');`);
+  await setS(`S.care.pausedUntil = 0; S.care.slot = null; S.longevity = {}; S.care.heard = []; S.profile.pain = (S.profile.pain || []).filter(a => a !== 'hip');`);
   // Three rough days this week → an early light week offer.
   await setS(`S.checkinLog = [0, 1, 2].map(d => ({ at: Date.now() - d * 864e5 - 3600e3, level: 'easy' })); S.memory.done = Object.fromEntries([0,1,2,3].map(d => { const x = new Date(Date.now() - d * 864e5); x.setHours(0,0,0,0); return ['rough:' + x.getTime(), 1]; })); (S.prog ||= {}).lightAt = 0; S.prog.lightOfferAt = 0;`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500);
@@ -1002,8 +1077,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('train');
   // Quick mode: Start workout opens the workout list (weights filled in, tick each set); "Start with QK" on an
   // exercise opens the set-by-set quick log. Start is on the workout card, or on QK's plan once today's card is something else.
-  await ov(); await tap('#planStart'); await p.waitForTimeout(600); // Start → the overview → Start
-  check('quick log: Start workout opens the workout list', await p.isVisible('[data-wlex]'), await p.evaluate(() => document.querySelector('#nextCard')?.dataset.kind));
+  await ov(); await tap('#planStart'); await p.waitForSelector('[data-wlex]', { timeout: 5000 }).catch(() => {}); // Start → the overview → Start
+  check('quick log: Start workout opens the workout list', await p.isVisible('[data-wlex]'), await p.evaluate(() => JSON.stringify({ kind: document.querySelector('#nextCard')?.dataset.kind, vis: [...document.querySelectorAll('section,[id$=sheet],#setup,#workout,.sheet,dialog')].filter(e => e.offsetParent || (!e.hidden && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height)).map(e => e.id || e.className).slice(0, 20), start: !!document.querySelector('#planStart'), wl: document.querySelector('#wlBody, #workLog')?.innerHTML?.slice(0, 200) })));
   // The set-by-set quick log is what a single exercise opens (any [data-train] button, e.g. the exercise library).
   // Opened outside a workout: inside one, a finished rest goes back to the workout list (nextInFlow in js/app.js).
   const qlId = await p.getAttribute('[data-wlex]', 'data-wlex');
@@ -1040,7 +1115,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
 
   // Athletes: sport → position → season builds a programme; mixed-action bowlers get a warning.
   await p.goto('https://shred.local/'); await go('train'); await p.evaluate(() => { document.querySelector('#trainLibrary').hidden = false; }); await tap('#athleteBtn');
-  check('athletes: every sport to choose from (10 with marathon and HYROX)', (await p.$$('#rsheetBody [data-sport]')).length === 10);
+  // 18 Dec 2026, deliberate change: wrestling, BJJ, taekwondo and Muay Thai added (QK: "build ... the four sport profiles"). Was: 10.
+  check('athletes: every sport to choose from (14 with marathon, HYROX and the four combat sports)', (await p.$$('#rsheetBody [data-sport]')).length === 14);
   await p.click('[data-sport=cricket]'); await p.click('[data-role=fastMixed]'); await p.click('[data-phase=off]'); await p.waitForTimeout(200);
   check('athletes: mixed-action fast bowler programme, with the back-injury warning', /Fast bowler: mixed action/.test(await p.textContent('#rsheetBody')) && /lumbar stress/.test(await p.textContent('#rsheetBody')) && /Trap-Bar Deadlift/.test(await p.textContent('#rsheetBody')));
   // Season planner: the season (macro), this block (meso), this week (micro), and the next block.
@@ -1087,7 +1163,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('fitness age: resting heart rate filled from the camera reading', (await p.inputValue('#faRhr')) === '72', await p.inputValue('#faRhr'));
   await p.fill('#faWaist', '100'); await tap('[data-faact=no]'); await tap('#faGo'); await p.waitForTimeout(200);
   const faTxt = await p.textContent('#faResult');
-  check('fitness age: a number, compared with their age, plus levers', /older than your age|younger than your age|Right on your age/.test(faTxt) && /What would make you younger/.test(faTxt) && /150 minutes/.test(faTxt), faTxt.slice(0, 200));
+  check('fitness age: an estimate, with no years-younger comparison (handoff patch, 12 Dec)', /Estimated fitness age/.test(faTxt) && /\d{2}/.test(faTxt) && !/(older|younger) than your age/.test(faTxt), faTxt.slice(0, 200));
   check('fitness age: no medical disclaimer on the screen', !/not a medical|medical test|not medically|diagnos/i.test(await p.textContent('#fitage')));
   // Mind check: two rough mornings → QK asks; "Struggling" → support and a person to talk to.
   await setS(`S.readiness = [{ at: Date.now() - 864e5, feel: 'rough', sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 }, { at: Date.now() - 2 * 864e5, feel: 'rough', sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 }]; S.memory = { done: {} }; S.profile.pain = []; S.mind = []; S.care = { ...(S.care || {}), slot: null }; S.cloud = { ...(S.cloud || {}), coach: S.cloud?.coach || 'test-coach' };`); // a new day: today's one check-in is free. Joined to a coach, so "Let QK know" can reach QK
@@ -1101,7 +1177,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Fitness Age slips after two weeks without training.
   await setS(`S.memory = { done: {} }; S.readiness = []; S.checkinLog = []; S.checkin = null; S.mindReply = null; S.fitage = [{ at: Date.now() - 40 * 864e5, sex: 'male', age: 40, waist: 90, rhr: 62, active: true, fitnessAge: 36 }]; S.sessions = S.sessions.map(x => ({ ...x, at: Math.min(x.at, Date.now() - 18 * 864e5) })); S.classes = []; S.care = { ...(S.care || {}), pausedUntil: 0, slot: null };` + REVIEW_SEEN); // a new day: today's one check-in is free
   await p.reload(); await p.waitForTimeout(600); await go('today'); await p.waitForTimeout(300);
-  check('lapse: "Your Fitness Age has gone up" after 18 days off', /Your Fitness Age has gone up to \d+/.test(await p.textContent('#memCard')), await p.textContent('#memCard').catch(() => ''));
+  check('lapse: no "Fitness Age has gone up" card after days off (a logging gap does not measure fitness)', !/Fitness Age has gone up/.test(await p.textContent('#memCard').catch(() => '')), await p.textContent('#memCard').catch(() => ''));
   // Leaderboard: the score card on Progress opens the board with points, parts and how to earn more.
   await go('progress'); await p.waitForTimeout(200);
   check('leaderboard: card on Progress shows this week\'s points', /points/.test(await p.textContent('.b-card[data-go=board]')));
@@ -1127,16 +1203,17 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('[data-rweek=this]'); await p.waitForTimeout(200);
   const rt = await p.textContent('#report');
   check('weekly report: wins, training with kg lifted, health, sleep & mind, one focus', /Wins/.test(rt) && /kg lifted|tonnes lifted/.test(rt) && /Your health/.test(rt) && /Sleep & mind/.test(rt) && /Next week, one thing/.test(rt), rt.slice(0, 300));
-  // Longevity: checks, an honest score, and the blood test log.
+  // Longevity (2026-12-10): "Know your biology" tiles and "Your picture"; the blood log is its own screen behind the Blood results tile.
   await go('longevity'); await p.waitForTimeout(200);
-  check('longevity: the screen opens with the score card, checks and blood log', await p.isVisible('#lgScore') && await p.isVisible('#lgTests') && await p.isVisible('#lgBloods'));
-  for (const [id, v] of [['srt', '8'], ['oneLeg', '10'], ['pushups', '25'], ['waist', '84'], ['restHr', '62']]) { await p.click(`[data-lgopen=${id}]`); await p.fill('#lgVal', v); await p.click(`[data-lgsave=${id}]`); await p.waitForTimeout(80); }
-  check('longevity: after the checks a score out of 100 appears, with the six areas', /^\d{1,3}$/.test(((await p.textContent('#lgNumber', { timeout: 3000 }).catch(() => '')) || '').trim()) && (await p.$$('#lgScore .lg-dom')).length === 6, (await p.textContent('#lgScore')).replace(/\s+/g, ' ').slice(0, 200) + ' | ' + JSON.stringify(await p.evaluate(() => { const S = window.__shred.S; return { lg: S.longevity, h: S.profile.heightCm, age: S.profile.age }; })).slice(0, 400));
-  check('longevity: says it is not a lifespan prediction', /Not a lifespan prediction/.test(await p.textContent('#lgScore')));
+  check('longevity: the overview shows the next step, the biology tiles (Genes greyed out, not a button) and no "Your checks" card', (await p.$$('#lgBio .bio-tile')).length >= 5 && !!(await p.$('#lgNext')) && !!(await p.$('#lgBio div[data-bio=genes][aria-disabled=true]')) && !(await p.$('#lgBio button[data-bio=genes]')) && !(await p.$('#lgTests')) && !(await p.$('[data-lgopen]')));
+  await go('bloods'); await p.waitForTimeout(250);
+  check('bloods: the tile opens the Bloods screen with a Back button to Longevity', await p.isVisible('#bloods') && await p.isVisible('#lgBloods') && (await p.getAttribute('#bloods > .back', 'data-back')) === 'longevity');
   // The typed entry sits in a fold ("Type a result instead"); open it as a user would, and again after each save redraws it.
-  const openAdd = async () => { if (!(await p.isVisible('#lgbId'))) await p.click('.lg-add-fold > summary'); };
+  // Since the Bloods plan (94784ed) the typed entry sits under "Upload results" → "Type a result".
+  const openAdd = async () => { if (await p.isVisible('#lgbId')) return; if (!(await p.isVisible('#bdAdd'))) { await p.click('[data-bdup]'); await p.waitForTimeout(150); } if (!(await p.isVisible('#lgbId'))) await p.click('#bdTypeFold > summary'); };
   await openAdd(); await p.selectOption('#lgbId', 'glucose'); await p.selectOption('#lgbUnit', 'mg/dL'); await p.fill('#lgbVal', '99'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
-  check('blood log: glucose 99 mg/dL saved, within the typical range', /Fasting glucose/.test(await p.textContent('#lgBloods')) && /Within the typical adult range/.test(await p.textContent('#lgBloods')), (await p.textContent('#lgBloods')).slice(0, 200));
+  // Changed 13 Dec 2026 (review, clinical.md missing range): no printed lab range → "needs its lab range", never "within".
+  check('blood log: glucose 99 mg/dL saved, asks for the lab range', /Fasting glucose/.test(await p.textContent('#lgBloods')) && /lab range/i.test(await p.textContent('#bdLatest')) && !/Within the range/.test(await p.textContent('#bdLatest')), (await p.textContent('#lgBloods')).slice(0, 200));
   await openAdd(); await p.selectOption('#lgbId', 'glucose'); await p.selectOption('#lgbUnit', 'mmol/L'); await p.fill('#lgbVal', '99'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
   check('blood log: a wrong unit is refused in plain words', await p.isVisible('#lgbErr') && /unit/.test(await p.textContent('#lgbErr')));
   await openAdd(); await p.selectOption('#lgbId', 'hb'); await p.selectOption('#lgbUnit', 'g/dL'); await p.fill('#lgbVal', '6.5'); await p.click('[data-lgbadd]'); await p.waitForTimeout(100);
@@ -1149,7 +1226,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('skin log: ticking sunscreen counts toward the week', /Sunscreen on 1 of the last 7 days/.test(await p.textContent('#skSun')));
   await p.click('[data-skrate="breakouts|2"]'); await p.click('[data-skrate="dryness|1"]'); await p.click('[data-sksave]'); await p.waitForTimeout(150);
   check('skin log: their own weekly rating is saved and shown', /Breakouts\s*Some/.test(await p.textContent('#skRate')) && await p.evaluate(() => window.__shred.S.skin.ratings.length === 1), await p.textContent('#skRate'));
-  check('skin log: says plainly it does not measure hydration or vitamins', /does not measure hydration or vitamins/.test(await p.textContent('#skDoctor')));
+  check('skin log: one short footer, no long disclaimer (QK 2026-12-10)', /Cosmetic guidance, not a diagnosis\./.test(await p.textContent('#skDoctor')) && !/does not measure hydration/.test(await p.textContent('#skin')));
   // 3D Lab: the demo athlete filmed by two cameras → synced, 3D skeleton, measurements and flags.
   await go('lab'); await p.waitForTimeout(200);
   check('3D lab: filming guide, four camera slots, and "four separate videos are not 3D"', (await p.$$('.lab-cams input[type=file]')).length === 4 && /not 3D/.test(await p.textContent('#lab')));
@@ -1166,7 +1243,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Dashboard: broadcast with the Dr. Doom template, preview with a name, and the board with prizes.
   check('dashboard: broadcast templates ready', (await p.$$('[data-bctpl]')).length >= 6);
   await p.click('[data-bctpl="0"]'); await p.waitForTimeout(100);
-  check('dashboard: broadcast preview fills in the name', /Dr\. Doom aa gaya lekin aap gym nahi aaye, \w+/.test(await p.textContent('#bcPreview')), await p.textContent('#bcPreview'));
+  check('dashboard: broadcast preview fills in the name', /Dr\. Doom aa gaya, lekin gym abhi tak aap ka intezar kar raha hai, \w+/.test(await p.textContent('#bcPreview')), await p.textContent('#bcPreview'));
   await p.selectOption('#bcAud', 'notrain'); await p.selectOption('#bcAway', '3'); await p.waitForTimeout(100);
   const away = await p.$$('#bcWho [data-bcwho]:not([data-bcwho="*"])');
   check('dashboard: "hasn\'t trained for 3 days" lists who, with how long they\'ve been away', away.length >= 1 && /trained .* ago|trained never/.test(await p.textContent('#bcWho')), await p.textContent('#bcWho'));
@@ -1175,7 +1252,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('dashboard: untick someone → one fewer selected', /^(\d+) of (\d+)/.exec(await p.textContent('#bcCount'))[1] === String(+/^(\d+)/.exec(cntBefore)[1] - 1), `${cntBefore} → ${await p.textContent('#bcCount')}`);
   await p.selectOption('#bcAud', 'noopen'); await p.selectOption('#bcAway', '90'); await p.waitForTimeout(100);
   check('dashboard: "hasn\'t opened the app for 3 months" works too', /selected/.test(await p.textContent('#bcCount')));
-  check('dashboard: opens on the month board (the prize one), QK can record the top 3 (ties share a place)', (await p.$$('#cbList .b-row')).length >= 5 && await p.evaluate(() => { const rows = [...document.querySelectorAll('#cbList .b-row')]; const top = rows.filter(r => /🥇|🥈|🥉/.test(r.querySelector('.b-rank').textContent)); return top.length >= 3 && top.every(r => r.querySelector('[data-award]')) && rows.filter(r => r.querySelector('[data-award]')).length === top.length; }), await p.textContent('#cbList'));
+  // 15 Dec 2026 (brief §7): deliberate change. No "Record" buttons on the running month any more (ties gave two
+  // 1sts, and it could be pressed mid-month); awards are confirmed in "Month-end awards" after the month and grace.
+  check('dashboard: opens on the month board (the prize one); no mid-month Record buttons; month-end awards panel', (await p.$$('#cbList .b-row')).length >= 5 && (await p.$$('#cbList [data-award]')).length === 0 && /Month-end awards/.test(await p.textContent('#cbAwards')), await p.textContent('#cbAwards'));
   await p.click('[data-cbrange=week]'); await p.waitForTimeout(100);
   check('dashboard: week view offers a weekly MVP shout-out', await p.isVisible('#cbMvp'));
   await p.click('#cbMvp'); await p.waitForTimeout(150);

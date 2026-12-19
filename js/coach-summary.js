@@ -5,9 +5,10 @@
 import { weeklySummary, rankSummaries, plannedRegions } from './weekly-summary.js';
 import { LIB } from './library.js';
 import { byId as programById } from './programs.js';
-import { reword, chatEndpoint } from './summary-reword.js';
+import { reword, chatEndpoint, rewordable } from './summary-reword.js';
 import * as CFG from './cloud-config.js';
 import { PHOTO_CONFIG } from './foodphoto.js';
+import { isAdult } from './aigate.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const muscleOf = ex => LIB[ex]?.muscles?.[0] || null;
@@ -39,7 +40,8 @@ export function inputFor(p, c, raw) {
 
 export function summaries(state, now = Date.now()) {
   const raw = state.raw; if (!raw) return [];
-  return rankSummaries(raw.profiles.map(p => weeklySummary(inputFor(p, state.cards.find(c => c.id === p.id), raw), { now }))).map(withReword);
+  // aiOk: the rewording goes to the chat server (Gemini by default), so only for clients known to be 18 or over.
+  return rankSummaries(raw.profiles.map(p => ({ ...weeklySummary(inputFor(p, state.cards.find(c => c.id === p.id), raw), { now }), aiOk: isAdult({ age: p.age }, now) }))).map(withReword);
 }
 
 /* ---------- Optional AI rewording (coach toggle, off by default) ---------- */
@@ -48,22 +50,24 @@ const done = new Map(); // the lines' text → { lines, reworded, reason } once 
 let rw = { token: () => null, rerender: () => {}, fetch: globalThis.fetch?.bind(globalThis) };
 const endpoint = () => chatEndpoint(CFG.CHAT, PHOTO_CONFIG);
 export const rewordOn = () => { try { return localStorage.getItem(REWORD_KEY) === '1'; } catch { return false; } };
-const keyOf = s => JSON.stringify(s.lines.map(l => l.text));
+// Keyed by the allowlisted lines only: the client's own words are never sent or kept in this cache (coach.md C2).
+const keyOf = s => JSON.stringify(rewordable(s.lines).map(l => [l.i, l.text]));
 
 /** A summary with Muhammad's wording on its lines (when on and checked); the original line stays in the numbers. */
 function withReword(s) {
-  if (!rewordOn() || !s.lines.length) return s;
+  if (!rewordOn() || !s.aiOk || !s.lines.length) return s;
   const r = done.get(keyOf(s)); if (!r?.reworded) return s;
-  return { ...s, reworded: true, lines: s.lines.map((l, i) => ({ ...l, text: r.lines[i], facts: [...l.facts, ['Original line', l.text]] })) };
+  if (r.lines.length !== s.lines.length) return s;
+  return { ...s, reworded: true, lines: s.lines.map((l, i) => (r.lines[i] === l.text ? l : { ...l, text: r.lines[i], facts: [...l.facts, ['Original line', l.text]] })) };
 }
 
 /** Ask for rewordings of the summaries not asked yet (first 12 clients), and draw again as each answer arrives. */
 function requestRewords(list) {
   if (!rewordOn() || !endpoint()) return;
   for (const s of list.slice(0, 12)) {
-    const k = keyOf(s); if (!s.lines.length || done.has(k)) continue;
+    const k = keyOf(s); if (!s.aiOk || !rewordable(s.lines).length || done.has(k)) continue; // under 18 or age unknown: never sent
     done.set(k, { pending: true });
-    reword(s.lines.map(l => l.text), { endpoint: endpoint(), token: rw.token(), fetch: rw.fetch })
+    reword(s.lines, { endpoint: endpoint(), token: rw.token(), fetch: rw.fetch }) // allowlisted lines only (js/summary-reword.js)
       .then(r => { done.set(k, r); if (r.reworded) rw.rerender(); });
   }
 }

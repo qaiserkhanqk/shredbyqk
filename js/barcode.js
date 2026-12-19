@@ -17,11 +17,37 @@ export function fromOFF(code, j) {
   if (kcal === null && num(n.energy_100g) !== null) kcal = n.energy_100g / 4.184; // only kJ given
   if (kcal === null) return null;
   const name = [p.brands?.split(',')[0]?.trim(), p.product_name || p.generic_name].filter(Boolean).join(' · ') || `Product ${code}`;
+  // A nutrient the label doesn't give stays unknown (null), never 0 (13 Dec 2026 review, food.md F4). `missing` lists them.
+  const per100 = { kcal, protein: num(n.proteins_100g), carbs: num(n.carbohydrates_100g), fat: num(n.fat_100g), fibre: num(n.fiber_100g), sugar: num(n.sugars_100g), salt: num(n.salt_100g) };
+  const missing = ['protein', 'carbs', 'fat', 'fibre'].filter(k => per100[k] === null);
   return {
-    code: String(code), name, source: 'Open Food Facts',
-    per100: { kcal, protein: num(n.proteins_100g) ?? 0, carbs: num(n.carbohydrates_100g) ?? 0, fat: num(n.fat_100g) ?? 0, fibre: num(n.fiber_100g) ?? 0, sugar: num(n.sugars_100g), salt: num(n.salt_100g) },
-    servingG: num(p.serving_quantity) || null, servingLabel: p.serving_size || null,
+    code: String(code), name, source: 'Open Food Facts', per100, ...(missing.length ? { missing } : {}),
+    servingG: servingGrams(p), servingLabel: p.serving_size || null,
+    // The label's allergens and "may contain" traces, as Open Food Facts tags them ('en:milk'); null when not given.
+    allergens: Array.isArray(p.allergens_tags) ? p.allergens_tags.map(String) : null,
+    traces: Array.isArray(p.traces_tags) ? p.traces_tags.map(String) : null,
   };
+}
+/** Grams in one serving, only when the label really gives a mass: "2 bars" is a count, not 2 g. A serving in grams or
+ *  millilitres, or a weight in brackets ("1 pack (25 g)"), counts; anything else leaves the serving unknown. */
+function servingGrams(p) {
+  const q = num(p.serving_quantity), unit = String(p.serving_quantity_unit || '').trim().toLowerCase();
+  if (q && q > 0 && (!unit || ['g', 'gr', 'gram', 'grams', 'ml', 'millilitre', 'milliliter'].includes(unit))) {
+    // No unit: Open Food Facts gives grams, unless the label itself only counts pieces ("2 bars").
+    if (unit || !p.serving_size || /\d\s*(?:g|gr|grams?|ml)\b/i.test(p.serving_size)) return q;
+  }
+  const m = String(p.serving_size || '').match(/(\d+(?:[.,]\d+)?)\s*(?:g|gr|grams?|ml)\b/i);
+  return m ? +m[1].replace(',', '.') : null;
+}
+/** Plan tags ('dairy', 'peanut'…) from a product's allergen and trace tags; null when the label gave none. */
+export const OFF_ALLERGEN = { milk: 'dairy', gluten: 'gluten', eggs: 'egg', nuts: 'nuts', peanuts: 'peanut', fish: 'fish', crustaceans: 'shellfish', molluscs: 'shellfish', 'sesame-seeds': 'sesame', soybeans: 'soy' };
+export function productTags(p) {
+  if (!p || (!Array.isArray(p.allergens) && !Array.isArray(p.traces))) return null;
+  const all = [...(p.allergens || []), ...(p.traces || [])];
+  if (!all.length) return null; // an empty list on Open Food Facts usually means nobody filled it in: unknown, not "none"
+  const tags = all.map(t => OFF_ALLERGEN[String(t).replace(/^[a-z]{2}:/, '')]).filter(Boolean);
+  if (tags.includes('peanut') && !tags.includes('nuts')) tags.push('nuts'); // the nuts rule keeps peanuts out too
+  return [...new Set(tags)];
 }
 
 const readCache = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
@@ -32,7 +58,7 @@ export async function lookupBarcode(code, fetcher = fetch) {
   code = String(code).replace(/\D/g, '');
   if (code.length < 6) throw new Error('short');
   const c = readCache(); if (c[code]) return registerProduct(c[code]);
-  const r = await fetcher(`${OFF_URL}${code}.json?fields=product_name,generic_name,brands,nutriments,serving_size,serving_quantity`);
+  const r = await fetcher(`${OFF_URL}${code}.json?fields=product_name,generic_name,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,allergens_tags,traces_tags`);
   if (!r.ok && r.status !== 404) throw new Error('network');
   const p = fromOFF(code, await r.json());
   if (!p) return null;

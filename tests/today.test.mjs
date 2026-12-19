@@ -28,4 +28,7 @@ check('every step has a title, a reason and one button', ['workout', 'rest', 'ca
 check('a started, unfinished workout today → Continue workout, with End workout', (s => s.kind === 'continue' && s.cta === 'Continue workout' && s.secondary === 'End workout' && /7 of 15 sets/.test(s.sub))(nextStep({ ...base, trainedToday: true, inProgress: { done: 7, total: 15 } })));
 check('…it comes before the wind-down card', k({ trainedToday: true, inProgress: { done: 3, total: 12 } }) === 'continue' && k({ trainedToday: true }) === 'calm');
 check('rest day says a missed session waits', /Your next session waits for you/.test(nextStep({ ...base, weekday: 2 }).sub));
+// 13 Dec 2026 review (client/findings.md first fix): a safety hold outranks a due rehab check on every entry.
+check('safety hold beats a due rehab morning check', (st => st.kind === 'hold' && /rehab check is still in Rehab/.test(st.sub))(nextStep({ ...base, hold: 'Your check-in says rest today.', rehab: { ...rehab, morningDue: true } })));
+check('…with an unfinished workout too: hold, End workout', (st => st.kind === 'hold' && st.secondary === 'End workout')(nextStep({ ...base, hold: 'x', inProgress: { done: 2, total: 9 }, rehab: { ...rehab, morningDue: true } })));
 console.log(fails ? `${fails} FAILED` : 'ALL PASS'); process.exit(fails ? 1 : 0);

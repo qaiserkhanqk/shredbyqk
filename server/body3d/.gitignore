@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.venv/
+opensim_setup/*
+!opensim_setup/README.md

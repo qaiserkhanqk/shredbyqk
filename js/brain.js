@@ -106,7 +106,7 @@ export function clashScore(trials) {
 }
 
 export const GAMES = [
-  { id: 'speed', name: 'Speed Flash', sub: 'Spot the car, find the star. Trains how fast you take things in.', minutes: 4, proven: true },
+  { id: 'speed', name: 'Speed Flash', sub: 'Spot the car, find the star. Trains how fast you take things in.', minutes: 4, trialTask: true }, // modelled on a trial's task; nothing here is "proven" for this app (14 Dec 2026 5/5 work, mind and support)
   { id: 'grid', name: 'Memory Grid', sub: 'Repeat the pattern. It grows each time you get it right.', minutes: 3 },
   { id: 'clash', name: 'Colour Clash', sub: 'Tap the ink, not the word. 45 seconds of focus.', minutes: 1 },
   { id: 'order', name: 'Verse Order', sub: 'Put the words of a verse you\'re learning back in order.', minutes: 2, quran: true },
@@ -184,7 +184,7 @@ const HUMAN_MS = 100; // faster than this is a guess, not a reaction
 
 export const LAB = [
   { id: 'pvt', name: 'Alertness check', minutes: 3, measure: true, sub: 'Tap the moment the counter starts. Best in the morning.',
-    claim: 'A short alertness check like the one sleep researchers use. Slower days often follow short sleep. It measures; it does not train.' },
+    claim: 'A same-day alertness check against your own usual, like the short test sleep researchers use. Slower days often follow short sleep. It measures; it does not train anything.' },
   { id: 'gonogo', name: 'Go / no-go', minutes: 1, sub: 'Tap on green. Hold back on red.',
     claim: 'Practises holding back as well as going fast. You get better at this game; we don\'t claim it changes driving or sport.' },
   { id: 'choice', name: 'Choice reaction', minutes: 1, sub: 'Four pads. Tap the one that lights up.',
@@ -200,7 +200,10 @@ export const LAB = [
 /** Alertness check (psychomotor vigilance task, PVT). A counter starts after a random 2–10 s wait; tap as fast as you can.
  *  Reported: median reaction time, lapses (slower than 500 ms, or no tap at all) and false starts (tap before the
  *  counter, or under 100 ms). The standard test is 10 minutes; 3-minute versions are used on phones. */
-export const PVT = { seconds: 180, shortSeconds: 120, waitMin: 2000, waitMax: 10000, lapseMs: 500, timeoutMs: 5000, changeMs: 25, morning: [5, 11] };
+// changeMs: the smallest difference ever called a change [J]. noiseMin / noiseK: once there are 4 earlier days, the
+// person's own day-to-day spread is worked out and a difference must be bigger than 1.5 × that spread (and 25 ms) to be
+// called faster or slower [J] (14 Dec 2026 5/5 work, mind and support; docs/research/mind-support-evidence-2026-12-14.md).
+export const PVT = { seconds: 180, shortSeconds: 120, waitMin: 2000, waitMax: 10000, lapseMs: 500, timeoutMs: 5000, changeMs: 25, noiseMin: 4, noiseK: 1.5, morning: [5, 11] };
 export const pvtWait = (rand = Math.random) => between(PVT.waitMin, PVT.waitMax, rand);
 /** trials: reaction ms per signal; null = false start; PVT.timeoutMs = no tap (counted as a lapse). */
 export function pvtScore(trials) {
@@ -209,14 +212,28 @@ export function pvtScore(trials) {
   return { n: ok.length, median: med, mean: ok.length ? Math.round(mean(ok)) : null, fastest: ok.length ? Math.min(...ok) : null, lapses, falseStarts,
     score: med == null ? 0 : Math.max(0, Math.round(1000 - med) - 25 * (lapses + falseStarts)) };
 }
-/** Trend over days: the latest check of each day, your usual (median of up to 7 earlier checks, needs 2) and how today compares. */
+/** Earlier testing days needed before "your usual" is shown (each a different local date inside the window). */
+export const PVT_BASE_DAYS = 2;
+/**
+ * Trend over days: the latest check of each local day in the last `days` days (the chart), your usual (median of the
+ * latest checks of up to 7 EARLIER distinct days in that same window, needs PVT_BASE_DAYS) and how the latest day compares.
+ * 13 Dec 2026 review (mind.md M05): the comparison uses exactly the days the chart shows. Checks older than the window and
+ * extra retries on the same day never build the baseline; a retry today replaces today's check instead of becoming
+ * "your usual". A measurement only: nothing else reads it (no sleep penalty, no injury forecast, no workout change).
+ * Day-to-day noise: `noise` is the person's own spread between earlier days (1.4826 × the median distance from their
+ * usual, a standard robust stand-in for the SD), known from 4 earlier days; `band` is how big a difference must be before
+ * it is called a change. Under 4 days the spread is unknown (null), never 0, and the fixed 25 ms is used.
+ */
 export function pvtTrend(games = [], now = Date.now(), days = 14) {
   const all = games.filter(g => g.game === 'pvt' && g.median != null && g.at <= now).sort((a, b) => a.at - b.at);
   const byDay = new Map(); for (const g of all) if (g.at > now - days * DAY) byDay.set(dayKey(g.at), g);
-  const last = all[all.length - 1] || null, before = all.slice(0, -1).slice(-7).map(g => g.median);
-  const usual = before.length >= 2 ? Math.round(median(before)) : null, delta = last && usual != null ? last.median - usual : null;
-  return { days: [...byDay.values()].map(g => ({ at: g.at, median: g.median, lapses: g.lapses || 0 })), last, usual, delta,
-    verdict: delta == null ? 'baseline' : delta > PVT.changeMs ? 'slower' : delta < -PVT.changeMs ? 'faster' : 'usual' };
+  const shown = [...byDay.values()], last = shown[shown.length - 1] || null;
+  const before = shown.slice(0, -1).slice(-7).map(g => g.median);
+  const usual = before.length >= PVT_BASE_DAYS ? Math.round(median(before)) : null, delta = last && usual != null ? last.median - usual : null;
+  const noise = before.length >= PVT.noiseMin ? Math.round(1.4826 * median(before.map(v => Math.abs(v - median(before))))) : null;
+  const band = Math.max(PVT.changeMs, noise == null ? 0 : Math.round(PVT.noiseK * noise));
+  return { days: shown.map(g => ({ at: g.at, median: g.median, lapses: g.lapses || 0 })), last, usual, delta, baseDays: before.length, noise, band,
+    verdict: delta == null ? 'baseline' : delta > band ? 'slower' : delta < -band ? 'faster' : 'usual' };
 }
 /** Suggest the check in the morning (5–11 am) if it hasn't been done today. */
 export function pvtDue(games = [], now = Date.now()) {
@@ -388,16 +405,19 @@ export function chunks(ws, size = 8) {
 
 /* ---------- Lessons: one idea, one action, one recall question ---------- */
 export const LESSONS = [
-  { id: 'plastic', title: 'Your brain can change', mins: 2, go: 'speed',
-    body: ['Your brain changes every day. Connections you use get stronger; ones you don\'t, fade. This is called neuroplasticity, and it continues at every age.',
+  // 18 Dec 2026 (finding B1): lessons describe research, never a change in the reader's own brain (tests/brain-claims).
+  { id: 'plastic', title: 'How learning works in the brain', mins: 2, go: 'speed',
+    body: ['Research shows brains keep adapting at every age: connections that get used tend to strengthen, and ones that don\'t tend to fade. Scientists call this neuroplasticity.',
       'It needs three things: a challenge just beyond what\'s easy, repetition, and sleep to lock it in.'],
     action: 'Do one Speed Flash session today.',
     quiz: { q: 'What locks in what your brain learned today?', options: ['Coffee', 'Sleep', 'Scrolling'], answer: 1 } },
-  { id: 'exercise', title: 'Training grows your memory centre', mins: 2, go: 'train',
-    body: ['In a year-long trial, older adults who walked briskly 3 times a week grew their hippocampus (the brain\'s memory centre) by about 2%. The group that only stretched lost about 1.4%.',
-      'Exercise raises BDNF, a protein that helps brain cells grow and connect. Cardio and strength training both count.'],
+  // Erickson KI et al., "Exercise training increases size of hippocampus and improves memory", PNAS 2011;108(7):3017-3022
+  // (120 adults aged 55-80, one year of brisk walking 3x/week vs stretching; MRI). Reported as the trial's group average.
+  { id: 'exercise', title: 'Exercise and memory: what one trial found', mins: 2, go: 'train',
+    body: ['In a year-long trial (Erickson and colleagues, PNAS 2011), 120 older adults either walked briskly 3 times a week or only stretched. On research scans, the hippocampus (an area important for memory) was on average about 2% larger in the walking group after the year, and about 1.4% smaller in the stretching group. That is a group average from one study; this app does not measure your brain, and nothing you do here shows a change in it.',
+      'In studies, exercise raises BDNF, a protein involved in how brain cells connect. Regular cardio and strength training are both linked with better long-term brain health.'],
     action: 'Get your heart rate up for 20–30 minutes, three times this week.',
-    quiz: { q: 'In the trial, what happened to the memory centre of people who did cardio?', options: ['It grew', 'It shrank', 'No change'], answer: 0 } },
+    quiz: { q: 'In that trial, what did the scans show on average for the walking group?', options: ['A slightly larger memory area than at the start', 'A smaller memory area', 'No difference from stretching'], answer: 0 } },
   { id: 'sleep', title: 'Sleep saves what you learned', mins: 2, go: null,
     body: ['Sleep helps lock in what you learned: during deep sleep your brain replays the day and moves memories into long-term storage. After a short night, attention drops first.',
       'Adults need 7–9 hours. A fixed wake-up time helps most, even at weekends.'],
@@ -408,8 +428,8 @@ export const LESSONS = [
       'In studies, slow breathing, about 6 breaths a minute, is linked to calmer heart rhythms and lower stress ratings. "Verily, in the remembrance of Allah do hearts find rest." (13:28)'],
     action: 'Do a 5-minute Sukoon session when you feel tense.',
     quiz: { q: 'Which breathing pace is linked to calmer heart rhythms?', options: ['Fast and shallow', 'About 6 breaths a minute', 'Holding your breath'], answer: 1 } },
-  { id: 'speed', title: 'The one drill with long-term evidence', mins: 2, go: 'speed',
-    body: ['In the ACTIVE trial, 2,800 adults aged 65 and over did about 10 hours of speed training. Twenty years later, speed training with booster sessions was linked to about 25% fewer dementia diagnoses. The trial did not test younger adults.',
+  { id: 'speed', title: 'The one drill with a long-term trial', mins: 2, go: 'speed',
+    body: ['In the ACTIVE trial, 2,800 adults aged 65 and over did about 10 hours of speed training. Twenty years later, speed training with booster sessions was linked to about 25% fewer dementia diagnoses. The trial did not test younger adults, and another researcher has argued the result is not secure once you allow for how many comparisons were made.',
       'Memory and reasoning drills in the same trial showed no such link, and speed training without boosters didn\'t either. Speed Flash is modelled on the trial\'s task; it is our own version, not the trial\'s software. That\'s why it has a first block and then boosters.'],
     action: 'Finish your first block: 10 Speed Flash sessions.',
     quiz: { q: 'In ACTIVE, which speed-training group had fewer dementia diagnoses?', options: ['The one with booster sessions', 'The one that played at night', 'Anyone who played brain games'], answer: 0 } },
@@ -433,7 +453,7 @@ export const LESSONS = [
       'Hearing aids and glasses, when you need them, keep you hearing, seeing and taking part, and staying involved with people is one of the things on that list.'],
     action: 'If you haven\'t this year: get your eyes, hearing, blood pressure and cholesterol checked.',
     quiz: { q: 'Which of these can you do something about?', options: ['Untreated hearing loss', 'Your age', 'Your genes'], answer: 0 } },
-  { id: 'people', title: 'People keep your brain young', mins: 2, go: null,
+  { id: 'people', title: 'People and brain health', mins: 2, go: null,
     body: ['Loneliness is one of the 14 risk factors. Conversation, shared meals and helping others give the brain some of its richest workouts.',
       'Praying in congregation, visiting family and training with a friend all count. A structured, coached programme also beat going it alone in the US POINTER trial (2025).'],
     action: 'This week: train with a friend, or call someone you haven\'t spoken to in a while.',
@@ -459,7 +479,7 @@ const PILLARS = {
   sleep: { name: 'Sleep', w: 0.2, fix: 'Aim for 7–9 hours with a fixed wake-up time.' },
   calm: { name: 'Calm', w: 0.15, fix: 'Three 5-minute Sukoon sessions this week.' },
   drill: { name: 'Speed & games', w: 0.2, fix: 'Three Speed Flash sessions this week.' },
-  learn: { name: 'Learn & remember', w: 0.15, fix: 'Review your Quran verses or read a lesson on 3 days this week.' },
+  learn: { name: 'Learn & remember', w: 0.15, fix: 'Review your Quran verses or read a lesson on 3 days this week.', fixSecular: 'Read a lesson or play a memory game on 3 days this week.' },
 };
 export const PILLAR_NAMES = Object.fromEntries(Object.entries(PILLARS).map(([k, v]) => [k, v.name]));
 
@@ -486,7 +506,7 @@ export function brainScore(S, now = Date.now()) {
   const low = keys.slice().sort((a, b) => (p[a] - p[b]) || (PILLARS[b].w - PILLARS[a].w))[0];
   return {
     score, pillars: Object.fromEntries(Object.keys(p).map(k => [k, p[k] == null ? null : Math.round(p[k])])),
-    fix: score == null ? 'Do one Speed Flash session to get your Brain score.' : p[low] >= 100 ? 'Everything is on track this week. Keep it going.' : PILLARS[low].fix,
+    fix: score == null ? 'Do one Speed Flash session to get your Brain score.' : p[low] >= 100 ? 'Everything is on track this week. Keep it going.' : (S.prefs?.secularCalm && PILLARS[low].fixSecular) || PILLARS[low].fix,
     detail: { moveDays, sleepH: sleepH == null ? null : Math.round(sleepH * 10) / 10, calm, speed, games, learnDays },
   };
 }
@@ -496,11 +516,18 @@ export function brainNext(S, quranSets = [], now = Date.now()) {
   const B = S.brain || {}, today = dayKey(now);
   const doneToday = list => (list || []).some(x => dayKey(x.at) === today);
   const prog = speedProgram(B.drills, now), due = dueCards(B.quran, now).length;
+  // A brand-new user's first go is the shortest game (QK, 2026-12-12; ux-benchmark brain 2.4 #2): a first result in
+  // under a minute. Speed Flash and its 10-session plan follow straight after, unchanged.
+  if (!(B.drills || []).length && !(B.games || []).length)
+    return { kind: 'game', game: 'clash', first: true, title: 'Colour Clash · 45 seconds', sub: 'Tap the colour of the ink, not the word. A quick first go.', dur: '45 seconds', cta: 'Start Colour Clash' };
   if (prog.due && !(B.drills || []).some(d => d.kind === 'speed' && dayKey(d.at) === today))
-    return { kind: 'speed', title: prog.phase === 'block' ? `Speed Flash · session ${prog.done + 1} of ${prog.of}` : `Booster · session ${prog.done + 1} of ${prog.of}`, sub: 'About 4 minutes. Trains how fast you take things in.', cta: 'Start Speed Flash' };
-  if (due) return { kind: 'quran', title: `Review ${due} verse${due === 1 ? '' : 's'}`, sub: 'Due today. Recite from memory, then check.', cta: 'Review now' };
+    return { kind: 'speed', title: prog.phase === 'block' ? `Speed Flash · session ${prog.done + 1} of ${prog.of}` : `Booster · session ${prog.done + 1} of ${prog.of}`, sub: 'About 4 minutes. Trains how fast you take things in.', dur: 'About 4 min', resume: prog.done > 0, cta: prog.done > 0 ? 'Continue Speed Flash' : 'Start Speed Flash' };
+  if (due) return { kind: 'quran', title: `Review ${due} verse${due === 1 ? '' : 's'}`, sub: 'Due today. Recite from memory, then check.', dur: `${due} verse${due === 1 ? '' : 's'}`, cta: 'Review now' };
   const { next } = lessonQueue(B.lessons, now);
-  if (next && !Object.values(B.lessons || {}).some(l => l.read && dayKey(l.read) === today)) return { kind: 'lesson', id: next.id, title: next.title, sub: `A ${next.mins}-minute lesson.`, cta: 'Read' };
-  if (!doneToday(B.games)) return { kind: 'game', title: 'Play a brain game', sub: 'Memory Grid or Colour Clash: a few minutes of fun.', cta: 'Play' };
+  if (next && !Object.values(B.lessons || {}).some(l => l.read && dayKey(l.read) === today)) return { kind: 'lesson', id: next.id, title: next.title, sub: `A ${next.mins}-minute lesson.`, dur: `${next.mins} min`, cta: 'Read' };
+  // The main button always starts something (brain 2.4 #1): the game not played last, so the two take turns.
+  if (!doneToday(B.games)) { const last = (B.games || []).filter(g => g.game === 'clash' || g.game === 'grid').slice(-1)[0]?.game, id = last === 'clash' ? 'grid' : 'clash', g = GAMES.find(x => x.id === id);
+    return { kind: 'game', game: id, title: g.name, sub: g.sub, dur: `${g.minutes} min`, cta: `Start ${g.name}` }; }
+  if (S.prefs?.secularCalm) return { kind: 'done', title: 'Brain work done for today', sub: 'Read a lesson, or rest. Sleep is when it all sticks.', cta: 'See the games' };
   return { kind: 'done', title: 'Brain work done for today', sub: 'Learn a new verse, or rest. Sleep is when it all sticks.', cta: 'Learn a verse' };
 }

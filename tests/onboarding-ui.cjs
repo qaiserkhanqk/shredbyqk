@@ -20,48 +20,66 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
   }
   // 2026-11-28 journey: age is a number box for everyone (the calorie formula needs it); the period rules still use 18.
   const pick = async (p, q, v) => q === 'age' ? (await p.fill('#aboutYears', v === '18+' ? '30' : '16'), await p.dispatchEvent('#aboutYears', 'change'), await p.waitForTimeout(100)) : p.click(`#aboutYou [data-about=${q}][data-val="${v}"]`);
-  // Merge 2026-11-27: the sign-up is now multi-step (main). Our questions are one optional step right after the name;
-  // "Next" goes on to main's steps, and choosing "calm" as the focus finishes the sign-up at once.
-  const toAbout = async p => { await p.fill('#welcomeName', 'Test'); await p.click('#welcomeBtn'); await p.click('[data-area=mental]'); await p.waitForTimeout(200); };
-  const finish = async (p, wait = 400) => { if (await p.isVisible('#obTrainNext')) await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obDone'); await p.waitForTimeout(wait); };
+  // complete brief 13 Dec 2026 §2: Welcome ("Make my plan") → About you (optional name, sex, age; no period, pregnancy or
+  // contraception question) → height and weight → route (General wellbeing, the old "mainly mind") → usual week →
+  // wellbeing questions → optional health, where adult women are offered the private Cycle tools → bloods → plan.
+  // finish(p, wait, atHealth): atHealth runs on the optional-health step (to check or answer the Cycle offer).
+  const toAbout = async p => { await p.click('#obMake'); await p.fill('#aboutName', 'Test'); await p.waitForTimeout(200); };
+  const finish = async (p, wait = 400, atHealth) => {
+    for (const sel of ['#aboutNext', '#obBodySkip', '#obAreas [data-area=mental]', '#obLifeSkip', '#obWellNext']) await p.click(sel);
+    if (atHealth) await atHealth(); await p.click('#obMindNext'); await p.click('#obBloodsLater'); await p.click('#obDone'); await p.waitForTimeout(wait); };
+  const offer = p => p.isVisible('#obCycleOffer').catch(() => false);
   const visible = (p, sel) => p.isVisible(sel).catch(() => false);
-  const flags = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_flags_v1') || '{}'));
+  // Flags live in shred_flags_v2 (js/cycle/flags.js); v1 is read only when v2 is absent, as the app does. Reading v1
+  // alone made every "switched nothing on" check pass whatever the app did (found 13 Dec 2026).
+  const flags = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_flags_v2') || localStorage.getItem('shred_flags_v1') || '{}'));
   const screenOn = p => p.evaluate(() => document.querySelector('.screen.on')?.id);
   try {
     { // Man
       const { c, p } = await fresh();
       await toAbout(p);
-      check('first launch: "Which best describes you?" comes right after the name', await visible(p, '#aboutYou') && /describes you/i.test(await p.textContent('#aboutYou')));
+      // complete brief 13 Dec 2026 §2: About you comes right after Welcome (was: after the focus question).
+      check('first launch: "Which best describes you?" comes right after Make my plan', await visible(p, '#aboutYou') && /describes you/i.test(await p.textContent('#aboutYou')));
       await pick(p, 'gender', 'man');
-      check('man: asked his age (for calories) but never the period question', await visible(p, '#aboutAge') && !(await visible(p, '#aboutPeriods')));
-      await finish(p);
+      check('man: asked his age (for calories) but never the period question', await visible(p, '#aboutAge') && !(await visible(p, '#aboutPeriods')) && !/period/i.test(await p.textContent('#obAbout')));
+      let offered = null; await finish(p, 400, async () => { offered = await offer(p); });
+      check('man: no Cycle offer on the optional health step', offered === false);
       const f = await flags(p);
-      check('man: lands on Today, with no cycle card and no cycle tile', (await screenOn(p)) === 'today' && !(await visible(p, '#homeCycle')) && (await p.$eval('#lgCycle', e => e.hidden)) && f.cycleTracking !== true, JSON.stringify(f));
+      check('man: lands on Today, with no cycle card and no cycle tile', (await screenOn(p)) === 'today' && !(await visible(p, '#homeCycle')) && !(await p.isVisible('.tabs [data-tab=cycle]')) && f.cycleTracking !== true, JSON.stringify(f));
       await p.reload(); await p.waitForTimeout(400);
       check('second launch: the questions are not asked again (returning users skip the sign-up)', !(await visible(p, '#aboutYou')) && !(await visible(p, '#welcome')));
       await c.close();
     }
-    { // Woman, 18+, yes
+    { // Woman, 18+, wants to track her cycle
       const { c, p } = await fresh();
       await toAbout(p); await pick(p, 'gender', 'woman');
       check('woman: asked her age', await visible(p, '#aboutAge') && !(await visible(p, '#aboutPeriods')));
       await pick(p, 'age', '18+');
-      check('…then asked whether she would like to track her periods', await visible(p, '#aboutPeriods') && /track your periods/i.test(await p.textContent('#aboutPeriods')));
-      await pick(p, 'periods', 'yes');
-      await finish(p, 900);
-      check('yes: she goes straight to her cycle screen; Longevity lights up, and Home and Longevity link to her cycle', (await screenOn(p)) === 'cycle' && await p.$eval('.tabs [data-tab=longevity]', b => b.classList.contains('on')) && !(await p.$eval('#homeCycle', e => e.hidden)) && !(await p.$eval('#lgCycle', e => e.hidden)));
-      const tops = await p.$$eval('.tabs nav button:not([hidden])', bs => bs.map(x => Math.round(x.getBoundingClientRect().top)));
-      check('…and the bottom bar stays on one row with five tabs (found in a screenshot)', tops.length === 5 && new Set(tops).size === 1, JSON.stringify(tops));
-      check('…and the cycle screen has a back link (it lives in Longevity, not in its own tab)', await visible(p, '#cycle .back'));
+      // complete brief 13 Dec 2026 §2: About you asks no period question (was: "would you like to track your periods?");
+      // Cycle is offered privately at the optional-health step to adult women, and nothing is switched on there.
+      check('…and is never asked a period, pregnancy or contraception question on About you', !(await visible(p, '#aboutPeriods')) && !/period|pregnan|contracep/i.test(await p.textContent('#obAbout')));
+      let offered = null; await finish(p, 1500, async () => { offered = await offer(p); await p.click('#obCycleOffer [data-cyoffer=explore]'); });
+      check('adult woman: the private Cycle tools are offered on the optional health step', offered === true);
+      check('…choosing it switched nothing on', (await flags(p)).cycleTracking !== true);
+      // complete brief 13 Dec 2026 §2: "Explore Cycle" opens Cycle, which asks for consent first (was: a Yes on About you
+      // switched tracking on and opened her cycle screen).
+      check('Explore Cycle: she lands on Cycle, which asks for her consent first', (await screenOn(p)) === 'cycle' && await visible(p, '#cyAgree'), (await p.textContent('#cycle').catch(() => '')).replace(/\s+/g, ' ').slice(0, 160));
+      check('…and exploring switched nothing on before she agrees', (await flags(p)).cycleTracking !== true);
       const hello = await p.textContent('#cyZaraHello').catch(() => '');
       check('Zara introduces herself on screen as her cycle companion (not clinical)', /Zara/.test(hello) && /companion/i.test(hello) && !/clinic/i.test(hello), hello);
       check('…and the consent terms are still there, unchanged', await visible(p, '#cyAgree') && /not clinically validated/i.test(await p.textContent('#cyConsent')));
       await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(600);
+      // complete brief 13 Dec 2026 §2/§7: agreeing in Cycle is what switches tracking on, so the tab appears only now.
+      check('…agreeing switched tracking on', (await flags(p)).cycleTracking === true);
+      const tops = await p.$$eval('.tabs nav button:not([hidden])', bs => bs.map(x => Math.round(x.getBoundingClientRect().top)));
+      /* QK 13 Dec 2026: five tabs for everyone; Cycle opens from the Home card */
+      check('…and the bottom bar stays at five tabs on one row', tops.length === 5 && new Set(tops).size === 1, JSON.stringify(tops));
+      check('…and the cycle screen has a back link to Home', await visible(p, '#cycle .back'));
       check('after consent, Zara asks when her last period started', await visible(p, '#cyZaraFirst') && /last period/i.test(await p.textContent('#cyZaraFirst')));
       await p.fill('#cyZaraLast', day(-5)); await p.fill('#cyZaraBefore', day(-33)); await p.click('[data-act=zaraFirstSave]'); await p.waitForTimeout(800);
       const est = (await p.textContent('#cyEstimate')).replace(/\s+/g, ' ');
       check('…saving both dates gives her a first, early estimate, and Zara\'s question goes away', !(await p.$('#cyZaraFirst')) && /28 days/.test(est), est.slice(0, 200));
-      check('the period answer is not stored in the main app data (only her profile answers are)', await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'); return s.profile?.gender === 'woman' && !/periods|notNow/.test(JSON.stringify(s.profile)); }));
+      check('no period answer is stored in the main app data (only her profile answers are)', await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'); return s.profile?.gender === 'woman' && !/periods|notNow/.test(JSON.stringify(s.profile)); }));
       check('nothing about periods was put in a notification', await p.evaluate(() => !window.__notified));
       await c.close();
     }
@@ -72,7 +90,8 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       await pick(p, 'age', 'under18');
       const note = await p.textContent('#aboutNote').catch(() => '');
       check('under 18: no period question, and a kind note (18 and over; a parent or guardian, school nurse or doctor can help)', !(await visible(p, '#aboutPeriods')) && /18/.test(note) && /parent|guardian/i.test(note), note);
-      await finish(p);
+      let offered = null; await finish(p, 400, async () => { offered = await offer(p); });
+      check('under 18: no Cycle offer on the optional health step', offered === false);
       check('…and period tracking stays off', (await flags(p)).cycleTracking !== true && (await p.$eval('#homeCycle', e => e.hidden)));
       await p.click('#meBtn'); await p.waitForTimeout(300);
       if (!(await p.$eval('#profileCard', d => d.open))) await p.click('#profileCard summary');
@@ -83,19 +102,26 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
     { // Adult and Other
       const { c, p } = await fresh();
       await toAbout(p); await pick(p, 'gender', 'woman'); await pick(p, 'age', '18+');
-      check('18 or over: asked whether she would like to track her periods', await visible(p, '#aboutPeriods'));
+      // complete brief 13 Dec 2026 §2: no period question on About you at any age (was: asked of women 18 or over).
+      check('18 or over: still no period question on About you', !(await visible(p, '#aboutPeriods')));
       await pick(p, 'gender', 'other');
-      check('other or prefer not to say: asked the age and period questions too', await visible(p, '#aboutAge'));
+      // complete brief 13 Dec 2026 §2: Cycle is offered to adult women only (was: "other" was asked the period question too).
+      check('other or prefer not to say: asked the age', await visible(p, '#aboutAge'));
+      let offered = null; await finish(p, 400, async () => { offered = await offer(p); });
+      check('other or prefer not to say: no Cycle offer at sign-up', offered === false);
       await c.close();
     }
-    { // Not right now: pregnant
+    { // Pregnant: no question at sign-up; pregnancy mode lives in the private Cycle route
       const { c, p } = await fresh();
-      await toAbout(p); await pick(p, 'gender', 'woman'); await pick(p, 'age', '18+'); await pick(p, 'periods', 'notNow');
-      check('"Not right now": asked which applies', await visible(p, '#aboutNotNow'));
-      await pick(p, 'notNow', 'pregnant'); await finish(p, 900);
+      await toAbout(p); await pick(p, 'gender', 'woman'); await pick(p, 'age', '18+');
+      // complete brief 13 Dec 2026 §2: the "Not right now: pregnant" answer on About you is gone; pregnancy mode is chosen
+      // inside Cycle after consent.
+      check('sign-up asks no "not right now" or pregnancy question', !(await visible(p, '#aboutNotNow')) && !/pregnan/i.test(await p.textContent('#obAbout')));
+      await finish(p, 1500, () => p.click('#obCycleOffer [data-cyoffer=explore]'));
+      check('Explore Cycle opens its consent screen', await visible(p, '#cyAgree'));
       await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(700);
-      check('pregnant: after consent, the pregnancy mode form is open and ready', await visible(p, '#cyPregStart') && await p.$eval('#cySituation', d => d.open));
-      check('…and Zara does not ask about her last period', !(await p.$('#cyZaraFirst')));
+      await p.evaluate(() => { const d = document.querySelector('#cySituation'); if (d) d.open = true; }); await p.waitForTimeout(200);
+      check('after consent, Cycle offers the pregnancy mode form', await visible(p, '#cyPregStart'));
       await c.close();
     }
     { // Skipping keeps the app as it was
@@ -106,6 +132,33 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       // launch; nothing was saved, and period tracking can be turned on in You > Profile.
       await p.reload(); await p.waitForTimeout(400);
       check('…nothing was saved, and the Profile switch is there to turn it on later', await p.evaluate(() => !JSON.parse(localStorage.getItem('shred_qk_v1') || '{}').profile?.aboutDone) && !!(await p.$('#profileCycle')));
+      await c.close();
+    }
+    { // Food photo recognition is for adults (Gemini terms; owner, 9 Dec 2026): a 16-year-old never sees Snap
+      const { c, p } = await fresh();
+      let sent = 0; p.on('request', r => { if (/\/food-(vision|menu|label|text)/.test(r.url())) sent++; });
+      await toAbout(p); await pick(p, 'gender', 'man'); await pick(p, 'age', 'under18'); await finish(p);
+      await p.evaluate(async () => { (await import('/js/foodphoto.js')).PHOTO_CONFIG.endpoint = '/food-vision'; }); // as if the photo server were set up
+      await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(200);
+      check('16-year-old: no "Snap your meal" button on Nutrition', !(await visible(p, '#foodPhotoBtn')));
+      check('…one plain line where it was', await visible(p, '#foodPhotoMinor') && (await p.textContent('#foodPhotoMinor')) === 'Photo food recognition is for adults. Log by search, barcode or voice.');
+      check('…search, barcode and voice logging are still there', await visible(p, '#foodSearch') && await visible(p, '#foodScan') && await visible(p, '#foodVoice'));
+      await p.setInputFiles('#foodPhoto', path.join(ROOT, 'tests/pose.jpg')); await p.waitForTimeout(300); // reached anyway
+      check('…a photo reached anyway is never sent', sent === 0 && !(await visible(p, '#snapUndo')), `requests: ${sent}`);
+      await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(150);
+      check('…and no "Snap meal" on Today', !(await visible(p, '#snapMeal')));
+      // Their age corrected (or they turn 18): it unlocks with no other step.
+      await p.$eval('#pAge', el => { el.value = '18'; el.dispatchEvent(new Event('change')); }); // the Profile age box
+      await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(200);
+      check('age 18 in Profile: the Snap button is back and the line is gone', await visible(p, '#foodPhotoBtn') && !(await visible(p, '#foodPhotoMinor')));
+      await c.close();
+    }
+    { // An adult sees it
+      const { c, p } = await fresh();
+      await toAbout(p); await pick(p, 'gender', 'man'); await pick(p, 'age', '18+'); await finish(p);
+      await p.evaluate(async () => { (await import('/js/foodphoto.js')).PHOTO_CONFIG.endpoint = '/food-vision'; });
+      await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(200);
+      check('30-year-old: "Snap your meal" shown, no adults-only line', await visible(p, '#foodPhotoBtn') && !(await visible(p, '#foodPhotoMinor')));
       await c.close();
     }
   } catch (e) { check('run completed', false, e.stack); }

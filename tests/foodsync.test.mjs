@@ -44,5 +44,9 @@ check('syncAge: whole years 13–100, else null', syncAge(28) === 28 && syncAge(
   const flaky = { uid: 'u1', upsert: async () => {}, updateMe: async f => { if ('age' in f) { failedOnce = true; throw new Error('column "age" does not exist'); } c2.push(f); } };
   await pushAll(flaky, S, {});
   check('if the server has no age column yet, the rest of the profile still syncs', failedOnce && c2.some(f => f.food_week && f.name === 'Sara')); }
+// 13 Dec 2026 review (coach.md C2): deleting the last food still sends today's empty day, so the coach's copy clears.
+{ const rows = foodDayRows('u', { food: { log: [], water: {} } }, NOW);
+  check('last food deleted → 8 empty day rows, today at 0 kcal', rows.length === 8 && rows[7].kcal === 0 && rows[7].items.length === 0, rows.length);
+  check('never had a food log → nothing sent', foodDayRows('u', { profile: {} }, NOW).length === 0); }
 console.log(fails ? `\n${fails} FAILED` : '\nall food sync checks passed');
 process.exit(fails ? 1 : 0);

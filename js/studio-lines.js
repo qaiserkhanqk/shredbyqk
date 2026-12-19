@@ -42,7 +42,7 @@ export const SPOKEN = [
   ["Step back so I can see your whole body, head to feet.", "Workout and checks"],
   ["I can't tell which exercise yet. Turn side-on to the camera and do one slow, full rep. Or tap Change to pick it.", "Workout and checks"],
   ["Ten seconds. Get set up.", "Workout and checks"],
-  ["Rest over. Let's go again.", "Workout and checks"],
+  ["Rest over. Go when you're ready.", "Workout and checks"],
   ["Go. Hold it.", "Workout and checks"],
   ["Ten seconds left.", "Workout and checks"],
   ["Go. Settle into your pace.", "Workout and checks"],

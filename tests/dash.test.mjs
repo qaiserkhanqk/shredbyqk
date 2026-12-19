@@ -16,27 +16,39 @@ check('weekly volume', c.volume === 65 * 8 + 40 * 8);
 check('form score this week', c.form === 100);
 check('last workout listed', c.lastWorkout.exercises.join() === 'bench');
 
+// 17 Dec 2026 (QK master prompt rev 3, section C "Replace blunt inactivity rules"): deliberate change. Days without data
+// are "no recent data" (neutral, no nudge), never "inactive"; being behind this week's days without a confirmed skip is
+// not "slipping"; a form drop is "form"; nothing recorded is "not started". Was: inactive / slipping / inactive.
 c = clientCard(p, [set(5, 'squat', 60, 8)], [], [], { now });
-check('inactive after 3+ days away', c.status === 'inactive' && c.daysAway === 5 && /5 days/.test(c.reason));
+check('5 days without data → "no recent data", not inactive', c.status === 'no recent data' && c.daysAway === 5 && /5 days/.test(c.reason) && /phone, travel or a break/.test(c.reason));
 c = clientCard(p, [], [{ at: new Date(now - 3600e3).toISOString() }], [], { now });
-check('opened today but no training → slipping', c.status === 'slipping' && c.openedToday && /0 of 2/.test(c.reason), c.reason);
+check('opened today but no training yet → still on track (no confirmed skip)', c.status === 'on track' && c.openedToday && /0 of 4/.test(c.reason), c.reason);
+c = clientCard({ ...p, care: { missed: 2 } }, [set(1, 'squat', 60, 8)], [], [], { now });
+check('two confirmed skips → "missed"', c.status === 'missed' && /skip 2 planned sessions/.test(c.reason), c.reason);
+c = clientCard({ ...p, care: { missed: 1 } }, [set(1, 'squat', 60, 8)], [], [], { now });
+check('one confirmed skip → still on track', c.status === 'on track', c.status);
+c = clientCard({ ...p, care: { paused: { kind: 'pause', until: '2027-01-05' } } }, [set(9, 'squat', 60, 8)], [], [], { now });
+check('a pause the client chose → "paused", never quiet or missed', c.status === 'paused' && /by choice/.test(c.reason), c.status);
+c = clientCard({ ...p, care: { support: { at: now, state: 'pending' } } }, [set(9, 'squat', 60, 8)], [], [], { now });
+check('an explicit request → "asked", above everything', c.status === 'asked', c.status);
 c = clientCard(p, [set(8, 'squat', 100, 5, 5), set(0, 'squat', 100, 5, 2), set(1, 'squat', 100, 5, 2)], [], [], { now });
-check('form dropped 10+ points → slipping', c.status === 'slipping' && /Form down/.test(c.reason), c.reason);
+check('form dropped 10+ points → form', c.status === 'form' && /Form down/.test(c.reason), c.reason);
 c = clientCard({ id: 'n', name: 'New' }, [], [], [], { now });
-check('never opened → inactive', c.status === 'inactive' && /Never/.test(c.reason));
+check('never opened → not started (a welcome, not a warning)', c.status === 'not started' && /Nothing recorded/.test(c.reason));
 c = clientCard(p, [set(0, 'squat', 60, 8, 6, { sq_depth: 2 }), set(1, 'squat', 60, 8, 7, { sq_depth: 1, sq_knees: 1 })], [], [], { now });
 check('most common fault over 4 weeks', c.topFault.id === 'sq_depth' && c.topFault.n === 3);
 
 const cards = [clientCard({ id: '1', name: 'Bo' }, [set(0, 'x', 10, 5)], [], [], { now }), clientCard({ id: '2', name: 'Al' }, [set(4, 'x', 10, 5)], [], [], { now }), clientCard({ id: '3', name: 'Cy' }, [set(9, 'x', 10, 5)], [], [], { now })];
-check('who needs you first: longest inactive at the top', sortCards(cards).map(x => x.name).join() === 'Cy,Al,Bo');
+check('who needs you first: no recent data sorted longest gap first, after anyone who needs you', sortCards(cards).map(x => x.name).join() === 'Cy,Al,Bo');
 const ov = overview(cards);
-check('overview counts', ov.total === 3 && ov.inactive === 2 && ov.openedToday === 1);
-check('templates use the first name', fill(TEMPLATES.nudge[0], 'Sara Ahmed') === 'Haven\'t seen you this week, Sara. One short session today?');
+check('overview counts (17 Dec 2026: no "inactive" count)', ov.total === 3 && ov.noData === 2 && ov.needs === 0 && ov.openedToday === 1 && !('inactive' in ov));
+check('templates use the first name', fill(TEMPLATES.nudge[0], 'Sara Ahmed') === 'How are things, Sara? If the week got busy, a short session still counts.');
+check('no streak or guilt words in any coach template', !Object.values(TEMPLATES).flat().some(t => /streak|missed a few|haven't seen/i.test(t)));
 
 const demo = demoData(now);
 const dc = demo.profiles.map(pp => clientCard(pp, demo.sets.filter(s => s.client_id === pp.id), demo.opens.filter(e => e.client_id === pp.id), [], { now }));
 const st = Object.fromEntries(dc.map(x => [x.name.split(' ')[0], x.status]));
-check('demo has every status', st.Lena === 'inactive' && st.Jon === 'inactive' && st.Bilal === 'slipping' && st.Maya === 'slipping' && st.Sara === 'on track', JSON.stringify(st));
+check('demo statuses (17 Dec 2026): Lena no recent data, Jon not started, Bilal form, Maya and Sara on track', st.Lena === 'no recent data' && st.Jon === 'not started' && st.Bilal === 'form' && st.Maya === 'on track' && st.Sara === 'on track', JSON.stringify(st));
 
 // What the coach should know: labels and counts only.
 {
@@ -50,15 +62,19 @@ check('demo has every status', st.Lena === 'inactive' && st.Jon === 'inactive' &
 { const { needsYou } = await import('../js/dash.js');
   const cs = [
     { id: 'a', name: 'Aisha', status: 'on track', prs: [1], care: {}, daysTrained: 3, weeklyGoal: 3 },
-    { id: 'b', name: 'Bilal', status: 'slipping', prs: [], care: { pain: ['knee'], rough7: 2 }, daysTrained: 1, weeklyGoal: 4 },
-    { id: 'c', name: 'Dawood', status: 'inactive', prs: [], care: {}, daysAway: 6, daysTrained: 0, weeklyGoal: 3 },
-    { id: 'd', name: 'Hina', status: 'slipping', prs: [], care: {}, daysTrained: 1, weeklyGoal: 4 },
+    { id: 'b', name: 'Bilal', status: 'form', reason: 'Form down from 90% to 70%', prs: [], care: { pain: ['knee'], rough7: 2 }, daysTrained: 1, weeklyGoal: 4 },
+    { id: 'c', name: 'Dawood', status: 'missed', prs: [], care: { missed: 3 }, daysAway: 1, daysTrained: 0, weeklyGoal: 3 },
+    { id: 'd', name: 'Hina', status: 'form', reason: 'Form down from 90% to 75%', prs: [], care: {}, daysTrained: 1, weeklyGoal: 4 },
     { id: 'e', name: 'Zain', status: 'on track', prs: [], care: {}, daysTrained: 2, weeklyGoal: 3 },
+    { id: 'f', name: 'Faris', status: 'no recent data', prs: [], care: {}, daysAway: 5, daysTrained: 0, weeklyGoal: 3 },
   ];
   const ny = needsYou(cs);
-  check('needs you: sore or rough days first, then quiet, then slipping, then a personal best', ny.map(x => x.id).join() === 'b,c,d,a', ny.map(x => x.id).join());
-  check('needs you: each line has one plain reason and one action', /sore knee · 2 rough days/.test(ny[0].why) && ny[0].action === 'Check in' && /quiet for 6 days/.test(ny[1].why) && /1 of 4 sessions/.test(ny[2].why) && ny[3].action === 'Send a cheer');
-  check('needs you: people on track with nothing new are left out; never more than 6', !ny.some(x => x.id === 'e') && needsYou(Array.from({ length: 20 }, (_, i) => ({ id: 'x' + i, name: 'N' + i, status: 'inactive', prs: [], care: {}, daysAway: 5 }))).length === 6);
+  // 17 Dec 2026 (section C): deliberate change. Was "sore or rough days, then quiet, then slipping, then a PR".
+  check('needs you: sore or rough days first, then confirmed skips, then form, then a personal best', ny.map(x => x.id).join() === 'b,c,d,a', ny.map(x => x.id).join());
+  check('needs you: each line has one plain reason and one action', /sore knee · 2 rough days/.test(ny[0].why) && ny[0].action === 'Check in' && /skip 3 planned sessions/.test(ny[1].why) && /form down/.test(ny[2].why) && ny[3].action === 'Send a cheer');
+  check('needs you: 5 days without data is not on the list (no nudge for a late sync)', !ny.some(x => x.id === 'f'));
+  check('needs you: 2 weeks without data → a friendly hello, never a nudge', (() => { const r = needsYou([{ id: 'g', name: 'G', status: 'no recent data', prs: [], care: {}, daysAway: 15 }]); return r.length === 1 && r[0].action === 'Say hello'; })());
+  check('needs you: people on track with nothing new are left out; never more than 6', !ny.some(x => x.id === 'e') && needsYou(Array.from({ length: 20 }, (_, i) => ({ id: 'x' + i, name: 'N' + i, status: 'missed', prs: [], care: { missed: 2 }, daysAway: 1 }))).length === 6);
 }
 // Groups: women, men, by main focus
 { const { audienceOf: aud, AUDIENCES: A, demoData: demo } = await import('../js/dash.js');

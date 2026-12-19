@@ -1,4 +1,5 @@
 import { sanitizePlan } from './dietplan.js';
+import { cleanPerf } from './coachperf.js';
 
 // Client-written data (scores, program, food week, diet plan) is untrusted: anyone with an account can write any
 // JSON into their own profile. Clean it on load: numbers must be numbers, lists must be lists, plans are rebuilt
@@ -25,6 +26,7 @@ export function cleanProfile(p) {
   if (out.food_week?.phase) { const ph = p.food_week.phase || {}, num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
     out.food_week.phase = ['cut', 'break', 'maintain', 'gain'].includes(ph.id) ? { id: ph.id, label: String(ph.label ?? '').slice(0, 30), day: num(ph.day), days: num(ph.days), kcal: num(ph.kcal), weeks: num(ph.weeks), every: num(ph.every), breaks: num(ph.breaks),
       ...(ph.weekends && typeof ph.weekends === 'object' ? { weekends: { weekday: num(ph.weekends.weekday), weekend: num(ph.weekends.weekend), avg: num(ph.weekends.avg), maintenance: num(ph.weekends.maintenance) } } : {}) } : null; }
+  out.perf = cleanPerf(p.perf); // readiness, load, jumps, Combine: rebuilt from known numeric fields only
   try { out.diet_plan = p.diet_plan?.meals ? sanitizePlan(p.diet_plan) : null; } catch { out.diet_plan = null; }
   return out;
 }

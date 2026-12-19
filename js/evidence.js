@@ -1,0 +1,366 @@
+// Daily evidence: one versioned description of "what happened on this day" that Home's score card, daily wins, the
+// "How my points were earned" breakdown, the weekly/monthly competition and the coach all read (Home, daily wins and
+// leaderboard brief §4, 15 Dec 2026). Pure; no browser APIs; tested in tests/evidence.test.mjs.
+//
+// Rules every domain follows:
+//   • An event counts on the local day it HAPPENED (occurrence time), never the day it was uploaded or imported.
+//   • A future time is rejected; a time a few minutes ahead is "pending" (phone clocks drift), never credited yet.
+//   • Missing is missing: no field is filled with a middle value (the old weekScore turned a blank readiness answer
+//     into 4/7 and paid points for it). Each field is validated on its own.
+//   • Demo, preview, guided-practice, warm-up and aborted sets never count. Duplicates count once.
+//   • Nothing here is a health verdict. Competition evidence is about actions in the person's control.
+//
+// Domain table (units, eligibility, source precedence, bounds, missing-data behaviour) is in docs/home-wins/scoring.md.
+import { dayTotals, targets } from './nutrition.js';
+import { visibleTests } from './fitnessage.js';
+import { opportunityFacts } from './workout-evidence.js';
+import { daysOn } from './opportunity.js';
+
+export const EVIDENCE_VERSION = 1;
+const DAY = 864e5;
+// [J] judgement: phone clocks and watch syncs are often a minute or two out; 10 minutes ahead is "pending", more is wrong.
+export const SKEW_MS = 10 * 60e3;
+// [J] judgement: one day's steps above 100,000 is not a plausible reading (device double count or typo).
+export const MAX_STEPS = 100000;
+const EARLIEST = Date.UTC(2020, 0, 1);
+// Step goal default: 8,000 a day, around where the benefit of steps levels off for most adults (Paluch et al.,
+// Lancet Public Health 2022). Same number Home always used (js/scores.js); the leaderboard's old 7,500 fallback is gone.
+export const DEFAULT_STEP_GOAL = 8000;
+
+/** Is this a time an event can have happened at? 'ok' | 'pending' (slightly ahead of now) | 'future' | 'invalid'. */
+export function occurred(t, now = Date.now()) {
+  const n = typeof t === 'string' ? Date.parse(t) : t;
+  if (typeof n !== 'number' || !Number.isFinite(n) || n < EARLIEST) return 'invalid';
+  if (n > now + SKEW_MS) return 'future';
+  return n > now ? 'pending' : 'ok';
+}
+const ok = (t, now) => occurred(t, now) === 'ok';
+
+/* ---------- Calendar keys: YYYY-MM-DD in a time zone, and day arithmetic without millisecond maths ---------- */
+const pad = n => String(n).padStart(2, '0');
+/** YYYY-MM-DD of instant t in time zone tz (IANA, e.g. 'Asia/Dubai'); device time zone when tz is omitted. */
+const KEY_FMT = new Map(), KEY_SLOT = new Map();
+export function keyOf(t, tz) {
+  const d = new Date(t);
+  if (!tz) return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  // 17 Dec 2026: one formatter per zone (making one per call cost ~50 µs, which made two years of walks take seconds).
+  // Every zone's midnight falls on a 15-minute UTC boundary, so the day is the same across each 15-minute slot.
+  const slot = `${tz}|${Math.floor(d.getTime() / 9e5)}`, hit = KEY_SLOT.get(slot); if (hit) return hit;
+  let f = KEY_FMT.get(tz); if (!f) { f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }); KEY_FMT.set(tz, f); }
+  const p = Object.fromEntries(f.formatToParts(d).map(x => [x.type, x.value])), key = `${p.year}-${p.month}-${p.day}`;
+  if (KEY_SLOT.size > 20000) KEY_SLOT.clear(); KEY_SLOT.set(slot, key);
+  return key;
+}
+/** The key n calendar days after key (DST-proof: works on dates, not milliseconds). */
+export function addDays(key, n) { const [y, m, d] = key.split('-').map(Number); const u = new Date(Date.UTC(y, m - 1, d + n)); return `${u.getUTCFullYear()}-${pad(u.getUTCMonth() + 1)}-${pad(u.getUTCDate())}`; }
+export const weekday = key => { const [y, m, d] = key.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
+/** Monday of the week containing key. */
+export const mondayOf = key => addDays(key, -((weekday(key) + 6) % 7));
+/** Local noon of a key (device time zone): a safe instant inside that day for older helpers that take a time. */
+export const noonOf = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d, 12).getTime(); };
+/** The old app stored step days as Date#toDateString() ("Tue Dec 15 2026"); turn either form into YYYY-MM-DD. */
+export function normKey(k) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(k)) return k;
+  const t = Date.parse(k); if (!Number.isFinite(t)) return null;
+  return keyOf(t);
+}
+
+/* ---------- Canonical goals ---------- */
+const num = v => (v === null || v === undefined || v === '' || typeof v === 'boolean') ? null : (Number.isFinite(+v) ? +v : null);
+
+/**
+ * The one step goal for Home, wins and the competition. Precedence: the coach/check-in's approved adjusted target
+ * (food.adapt.stepGoal) → the person's own goal (profile.stepGoal) → 8,000. A goal of 0 is valid and means steps are
+ * not one of their goals (for example, someone who uses a wheelchair): Activity is then not eligible, never "failed".
+ */
+export function stepGoal(S = {}) {
+  const adapt = num(S.food?.adapt?.stepGoal), own = num(S.profile?.stepGoal);
+  if (adapt != null && adapt >= 0) return { goal: Math.round(adapt), source: 'adjusted', eligible: adapt > 0 };
+  if (own != null && own >= 0) return { goal: Math.round(own), source: 'profile', eligible: own > 0 };
+  return { goal: DEFAULT_STEP_GOAL, source: 'default', eligible: true };
+}
+
+/**
+ * Training days a week, from the calendar the person actually follows. Precedence: the plan's weekdays → the
+ * programme's days a week → profile.weeklyGoal → none. 0 (a wellbeing member with no training plan) is valid and means
+ * training is not eligible. A low-frequency plan (1 day a week) is kept as 1, never raised.
+ */
+export function trainGoal(S = {}) {
+  const days = Array.isArray(S.plan?.days) ? [...new Set(S.plan.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))] : null;
+  if (days && days.length) return { perWeek: days.length, days, source: 'plan' };
+  const prog = num(S.program?.days); if (prog != null && prog > 0) return { perWeek: Math.min(7, Math.round(prog)), days: null, source: 'programme' };
+  const goal = num(S.profile?.weeklyGoal); if (goal != null && goal >= 0) return { perWeek: Math.min(7, Math.round(goal)), days: null, source: 'profile' };
+  if (days) return { perWeek: 0, days: [], source: 'plan' }; // an explicit empty plan: no training days
+  return { perWeek: 0, days: null, source: 'none' };
+}
+
+/* ---------- Validated records ---------- */
+/** A logged set or session that may count: not demo/preview/guided/warm-up/aborted, has real work, valid time. */
+// Guided entries (a follow-along video, a timed hold, a run) are written only when finished (js/app.js, js/run-ui.js),
+// so they count as training even with 0 reps. Warm-up sets (type 'W') never count.
+export function validSet(s, now = Date.now()) {
+  return !!s && !s.demo && !s.preview && !s.aborted && !s.invalid && s.type !== 'W' && ok(s.at, now)
+    && (s.guided === true || (num(s.reps) || 0) > 0 || (num(s.secs) || 0) > 0 || (num(s.mins) || 0) > 0 || (num(s.km) || 0) > 0);
+}
+/** Any other logged record (class, run, calm session, "did you train?" answer, recovery action, food entry) that may
+ *  count: not demo, preview, aborted, invalid or deleted, and dated at a real time that has happened. Classes were
+ *  never checked for demo before 16 Dec 2026: a demo class in the default fixture earned 8 training points
+ *  (UX & retention master brief, competition integrity 1; tests/comprules.test.mjs). */
+export function validRecord(x, now = Date.now()) {
+  return !!x && typeof x === 'object' && !x.demo && !x.preview && !x.aborted && !x.invalid && !x.deleted && !x.deletedAt && x.status !== 'deleted' && ok(x.at, now);
+}
+// Hooper-style morning items are 1–7 (1 best). A value outside that, or missing, is not an answer.
+const hooper = v => { const n = num(v); return n != null && n >= 1 && n <= 7 ? n : null; };
+/** A morning check-in's answers, each validated on its own: { at, sleepH, sleepQ, fatigue, stress, soreness, answered }. */
+export function checkAnswers(r, now = Date.now()) {
+  if (!r || !ok(r.at, now)) return null;
+  const sh = num(r.sleepH);
+  const a = { at: r.at, sleepH: sh != null && sh > 0 && sh <= 16 ? sh : null, sleepQ: hooper(r.sleepQ), fatigue: hooper(r.fatigue), stress: hooper(r.stress), soreness: hooper(r.soreness) };
+  a.answered = ['sleepH', 'sleepQ', 'fatigue', 'stress', 'soreness'].filter(k => a[k] != null);
+  return a;
+}
+
+/* ---------- What the person did: one description per session (owner's brief §2, 17 Dec 2026) ----------
+ * Home's wins, the monthly story, "meaningful days" and the coach read sessions from here, so a set, a run, a rehab
+ * session and a calm break are described the same way everywhere. Kept apart for each session: source event (the
+ * set records), activity kind, session id (js/worklog.js workoutStamp, or a linked watch copy via sameWorkoutAs),
+ * intended date (frozen when the workout started, so travel never moves it), actual times, source devices, a
+ * confirmed modification, revision and deletion (S.opportunities, the outcome records read by js/workout-evidence.js
+ * opportunityFacts) and the outcome. Unknown stays unknown: a session with sets and no finish record is 'started',
+ * never 'completed'. There is no rep or duration minimum: a one-set prescription done and finished is complete.
+ * The plan a past day is judged against is the revision in force that day (js/opportunity.js daysOn), never today's.
+ * Competition scoring keeps its own versioned rules (js/leaderboard.js, js/season.js); the fields it already read
+ * (training.met, training.rehab, mind.met) are unchanged here. */
+export const FACTS_VERSION = 1;
+export const OUTCOMES = Object.freeze(['started', 'partial', 'completed', 'completed-adjusted', 'stopped', 'interrupted', 'safety-stop', 'rescheduled', 'self-reported']);
+export const isDone = o => o === 'completed' || o === 'completed-adjusted';
+const OUTCOME_OF = { completed: 'completed', partial: 'partial', stopped: 'stopped', interrupted: 'interrupted', 'safety-stop': 'safety-stop', rescheduled: 'rescheduled', cancelled: 'stopped' };
+const idOK = x => typeof x === 'string' && /^[\w.:~-]{1,128}$/.test(x);
+const dateOK = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k);
+// Settings a lighter day can carry (js/brain-today.js LIGHTER): a confirmed, kept change to today's session.
+const LIGHTER = { intensity: ['rest', 'lighter'], volume: ['less'] };
+/** Did the person confirm a lighter version of that day's session (and not undo it)? */
+export function confirmedChange(S = {}, key) {
+  const db = S.dayBrain || {}, dd = db.days?.[key];
+  return Object.values(db.offers?.[key] || {}).includes('easier') || Object.entries(dd?.set || {}).some(([k, v]) => !dd.undone?.[k] && (LIGHTER[k] || []).includes(v));
+}
+/** What kind of activity a logged record is. */
+export function kindOf(s = {}) {
+  if (s.ex === 'run' || s.kind === 'run' || (num(s.km) || 0) > 0) return 'run';
+  if (s.rehab === true) return 'rehab';
+  if (s.guided === true) return 'guided';
+  if (s.machine || ((num(s.mins) || 0) > 0 && !(num(s.kg) > 0))) return 'cardio';
+  return 'strength';
+}
+/** The plan's training weekdays in force on a date: { days, known }. Revisions from js/opportunity.js (S.opps.revs);
+ *  before the first revision, the oldest known plan (marked not known); with no revisions at all, today's plan. */
+export function scheduleOn(S = {}, key) {
+  const revs = S.opps?.revs || [], r = revs.filter(x => x.from <= key).at(-1);
+  if (revs.length) return { days: daysOn(S, key), rev: r?.rev || 0, known: !!r };
+  const tg = trainGoal(S); return { days: tg.days, rev: 0, known: false, perWeek: tg.perWeek };
+}
+/** A medical or chosen hold on that day: S.holdDays, a pause the person chose (S.opps.pause), an ill day, or a
+ *  rehab programme paused after a warning sign. Nothing planned counts as missed on a hold day. */
+export function holdOn(S = {}, key, tz) {
+  if ((S.holdDays || []).includes(key)) return 'hold';
+  const p = S.opps?.pause; if (p?.kind === 'pause' && key >= p.from && (!p.until || key <= p.until)) return 'pause';
+  if (S.dayBrain?.days?.[key]?.ill) return 'ill';
+  const rp = S.rehab?.active?.paused; if (rp && ok(rp.at, Infinity) && key >= keyOf(rp.at, tz)) return 'medical';
+  return null;
+}
+/** Outcome records (S.opportunities) by session id and opportunity id, through js/workout-evidence.js. */
+function outcomeIndex(S, now) {
+  const by = new Map();
+  for (const x of opportunityFacts(S.opportunities, now)) {
+    if (x.workoutId) by.set('w:' + x.workoutId, x);
+    by.set('o:' + x.id, x);
+  }
+  return by;
+}
+/**
+ * Every session from `from` to `to` (YYYY-MM-DD, inclusive), by intended date: { [key]: [session] }. A session:
+ * { id, kind, day, start, end, sets, exercises (distinct), setIds, devices, sources, evidence, outcome, rev, deleted, replaces, approved,
+ *   adjusted, legacy, km, scheduled }. Duplicates (a silent watch reconnect, a second device, a re-import) count once.
+ */
+export function sessionIndex(S = {}, from, to, { now = Date.now(), tz } = {}) {
+  const groups = new Map(), out = {}, outcomes = outcomeIndex(S, now);
+  const today = keyOf(now, tz);
+  for (const s of S.sessions || []) {
+    // A set marked deleted (kept for sync) is gone from every description. validSet, which the current season's
+    // scoring reads, is left as it was so v1 points cannot move (17 Dec 2026).
+    if (!validSet(s, now) || s.deleted || s.deletedAt) continue;
+    const kind = kindOf(s), wid = idOK(s.sameWorkoutAs) ? s.sameWorkoutAs : idOK(s.workoutId) ? s.workoutId : null;
+    // The intended day: frozen at the workout's start in the zone it started in, so a session that crosses midnight
+    // or a move from Dubai to Karachi keeps its date. Older sets: the day the set happened.
+    const own = dateOK(s.workoutDay) ? s.workoutDay : null;
+    const fallback = keyOf(ok(s.workoutStart, now) ? s.workoutStart : s.at, s.workoutZone || tz);
+    const gk = wid ? 'w:' + wid : `legacy:${keyOf(s.at, tz)}:${kind}`;
+    let g = groups.get(gk);
+    if (!g) groups.set(gk, g = { id: wid || gk, wid, kind, day: null, fallback, start: Infinity, end: 0, seen: new Set(), sets: 0, exercises: new Set(), devices: new Set(), opp: null, km: 0, legacy: !wid, guided: false });
+    if (own && !idOK(s.sameWorkoutAs)) g.day = own; else if (own && !g.day) g.dayCopy = own;
+    if (fallback < g.fallback) g.fallback = fallback;
+    const sid = s.setId || s.importId || `${s.ex}|${s.at}|${s.reps ?? ''}|${s.kg ?? ''}|${s.secs ?? ''}|${s.km ?? ''}`;
+    if (g.seen.has(sid)) continue; // the same set seen again (duplicate import, the watch copy of a phone set)
+    g.seen.add(sid); g.sets++; if (typeof s.ex === 'string' && s.ex) g.exercises.add(s.ex);
+    g.start = Math.min(g.start, ok(s.workoutStart, now) ? s.workoutStart : s.at); g.end = Math.max(g.end, s.at);
+    g.devices.add(idOK(s.sameWorkoutAs) ? (s.device || 'watch') : (s.device || 'phone'));
+    if (idOK(s.opportunityId)) g.opp ||= s.opportunityId;
+    if (kind === 'run') g.km += num(s.km) || 0;
+    if (s.guided) g.guided = true;
+    if (kind !== 'strength' && g.kind === 'strength' && !wid) g.kind = kind;
+  }
+  const add = (k, x) => { if (k >= from && k <= to) (out[k] ||= []).push(x); };
+  for (const g of groups.values()) {
+    const day = g.day || g.dayCopy || g.fallback;
+    const rec = (g.wid && outcomes.get('w:' + g.wid)) || (g.opp && outcomes.get('o:' + g.opp)) || null;
+    if (rec?.status === 'deleted') continue; // a deleted session is gone everywhere
+    let outcome = rec && rec.status !== 'conflict' ? OUTCOME_OF[rec.status] || null : null;
+    // A guided entry (follow-along video, timed hold, run) is written only when it is finished (js/app.js, js/run-ui.js).
+    if (!outcome && g.guided) outcome = 'completed';
+    if (!outcome) outcome = 'started'; // sets logged, no finish recorded: never guessed as complete
+    if (outcome === 'completed' && (rec?.adjusted || (g.kind === 'strength' && confirmedChange(S, day)))) outcome = 'completed-adjusted';
+    add(day, { id: g.id, kind: g.kind, day, start: g.start, end: g.end, sets: g.sets, exercises: g.exercises.size, devices: [...g.devices].sort(), sources: ['sets'],
+      evidence: 'recorded', outcome, rev: rec?.rev || 0, replaces: rec?.replaces || null, approved: !!rec?.approved, legacy: g.legacy,
+      km: g.km ? Math.round(g.km * 10) / 10 : null, open: outcome === 'started' && day === today });
+  }
+  // Classes and routines are saved only when finished (js/app.js finishClass).
+  for (const c of S.classes || []) if (validRecord(c, now)) add(keyOf(c.at, tz), { id: 'class:' + c.at, kind: 'class', day: keyOf(c.at, tz), start: c.at, end: c.at, sets: 0, devices: ['phone'], sources: ['class'], evidence: 'recorded', outcome: 'completed', rev: 0, replaces: null, approved: false, legacy: false, km: null });
+  // "Did you train?" yes: a self-report, never a recorded session.
+  for (const c of S.checkins || []) if (validRecord(c, now)) add(keyOf(c.at, tz), { id: 'told:' + c.at, kind: 'self-report', day: keyOf(c.at, tz), start: c.at, end: c.at, sets: 0, devices: ['phone'], sources: ['answer'], evidence: 'self-reported', outcome: 'self-reported', rev: 0, replaces: null, approved: false, legacy: false, km: null });
+  // An outcome record with no sets (rescheduled, stopped before a set) still describes the day; its own date is kept.
+  for (const x of opportunityFacts(S.opportunities, now)) {
+    if (!dateOK(x.day) || x.status === 'deleted' || x.status === 'conflict') continue;
+    if (!(x.workoutId && groups.has('w:' + x.workoutId)) && ['rescheduled', 'stopped', 'interrupted', 'safety-stop'].includes(x.status)) add(x.day, { id: 'opp:' + x.id, kind: x.kind || 'strength', day: x.day, start: x.at, end: x.at, sets: 0, devices: [], sources: ['outcome'], evidence: 'self-reported', outcome: OUTCOME_OF[x.status], rev: x.rev, replaces: x.replaces || null, approved: !!x.approved, legacy: false, km: null });
+  }
+  for (const k of Object.keys(out)) out[k].sort((a, b) => a.start - b.start || String(a.id).localeCompare(String(b.id)));
+  return out;
+}
+/** Intended days of recorded sessions (sets grouped as sessionIndex does, deletions applied), for day lists:
+ *  a session that crossed midnight or was logged before a flight stays on the day it started. */
+export function sessionDays(S = {}, { now = Date.now(), tz } = {}) {
+  const idx = sessionIndex(S, '0000-00-00', '9999-99-99', { now, tz });
+  return Object.keys(idx).filter(k => idx[k].some(x => x.sources.includes('sets'))).sort();
+}
+/** Does this session count toward the strength plan? A strength session, or a replacement that was approved and names
+ *  what it replaces. A run on a strength day is a run, not one of the planned strength sessions. */
+export const countsForPlan = x => x.kind === 'strength' || (!!x.replaces && x.approved && x.kind !== 'self-report');
+/**
+ * Rehab on a day, from the active programme and finished ones: 'completed' (the session check-in, which asks about
+ * pain DURING the exercises, or logged rehab sets), 'safety-stop' (the programme was paused that day after a warning
+ * sign), 'symptom-check' (a pain or morning note alone: it never says exercises were done), or null.
+ */
+export function rehabOn(S = {}, key, { now = Date.now(), tz } = {}) {
+  const plans = [S.rehab?.active, ...(S.rehab?.history || [])].filter(Boolean);
+  let best = null;
+  for (const p of plans) {
+    if (p.paused && ok(p.paused.at, now) && keyOf(p.paused.at, tz) === key && p.paused.where === 'Session stopped') best ||= 'safety-stop';
+    for (const k of p.checkins || []) {
+      if (!k || !ok(k.at, now) || keyOf(k.at, tz) !== key || k.deleted) continue;
+      if (k.symptomOnly || num(k.during) == null) { best = best === 'completed' || best === 'safety-stop' ? best : 'symptom-check'; continue; }
+      best = 'completed';
+    }
+  }
+  if (best !== 'completed' && (S.sessions || []).some(s => s?.rehab === true && validSet(s, now) && keyOf(s.at, tz) === key)) best = 'completed';
+  return best;
+}
+/** Times of rehab check-ins and rehab sets (for day lists). */
+export function rehabSessionTimes(S = {}, now = Date.now()) {
+  const out = [];
+  for (const p of [S.rehab?.active, ...(S.rehab?.history || [])].filter(Boolean)) for (const k of p.checkins || []) if (k && ok(k.at, now)) out.push(k.at);
+  for (const s of S.sessions || []) if (s?.rehab === true && validSet(s, now)) out.push(s.at);
+  return out;
+}
+/** A calm break with evidence it finished (saved at the end, not ended early). App opens never count. */
+export const calmFinished = (c, now = Date.now()) => validRecord(c, now) && c.early !== true && !(num(c.minutes) === 0);
+
+/* ---------- One day ---------- */
+/**
+ * Everything that counts on one calendar day. key: 'YYYY-MM-DD' (device time zone unless opts.tz).
+ * Returns per-domain facts; never invents a value. Each domain: { eligible, met, units, source, why }.
+ */
+export function dayEvidence(S = {}, key, { now = Date.now(), tz } = {}) {
+  const inDay = t => ok(t, now) && keyOf(typeof t === 'string' ? Date.parse(t) : t, tz) === key;
+  const tg = trainGoal(S), sched = scheduleOn(S, key), hold = holdOn(S, key, tz);
+  // Planned against the plan in force THAT day (17 Dec 2026: was today's plan, so a mid-month change rewrote the past).
+  const planned = sched.days ? sched.days.includes(weekday(key)) : null;
+  // Sessions by their intended date (owner's brief §2): kind, outcome, devices, duplicates once.
+  const sessions = sessionIndex(S, key, key, { now, tz })[key] || [];
+  // Training: distinct valid camera/manual sets, classes and runs today, and a "Did you train?" yes (self-report).
+  // 18 Dec 2026 (V300 audit, Phase 2 A): a deleted set, or a set whose workout was deleted through its outcome record,
+  // never makes a training day (it did here: the unpublished season rule read every logged set, deleted or not).
+  const outs = outcomeIndex(S, now), gone = s => !!s.deleted || s.deletedAt != null
+    || ((idOK(s.sameWorkoutAs) ? outs.get('w:' + s.sameWorkoutAs) : idOK(s.workoutId) ? outs.get('w:' + s.workoutId) : null) || (idOK(s.opportunityId) ? outs.get('o:' + s.opportunityId) : null))?.status === 'deleted';
+  const sets = (S.sessions || []).filter(s => validSet(s, now) && !gone(s) && inDay(s.at));
+  const classes = (S.classes || []).filter(c => validRecord(c, now) && inDay(c.at)), runs = (S.runs || []).filter(r => validRecord(r, now) && inDay(r.at));
+  const told = (S.checkins || []).filter(c => validRecord(c, now) && inDay(c.at));
+  // Rehab: the active plan's session check-in today (js/app.js openCheckin; one per day, the worst pain kept).
+  const rehabDone = (S.rehab?.active?.checkins || []).some(k => k && inDay(k.at));
+  const trained = sets.length > 0 || classes.length > 0 || runs.length > 0;
+  const training = { eligible: tg.perWeek > 0 || !!rehabDone, planned, met: trained || told.length > 0 || !!rehabDone,
+    rehab: !!rehabDone, selfReport: !trained && (told.length > 0 || !!rehabDone), sets: sets.length,
+    source: trained ? 'logged' : told.length ? 'self' : rehabDone ? 'rehab' : null,
+    // Descriptive facts (owner's brief §2). met/rehab above stay as the scoring rules read them.
+    sessions, scheduled: planned, scheduleKnown: sched.known, hold, isToday: key === keyOf(now, tz),
+    planDone: sessions.filter(x => countsForPlan(x) && isDone(x.outcome)).length,
+    rehabSession: rehabOn(S, key, { now, tz }), setCount: sessions.reduce((a, x) => a + x.sets, 0) };
+
+  // Activity: the day's steps against the one step goal. Bad or impossible readings are dropped, not capped.
+  const sg = stepGoal(S); let steps = null;
+  for (const [k, v] of Object.entries(S.food?.steps || {})) {
+    if (normKey(k) !== key) continue; const n = num(v);
+    if (n == null || n < 0 || n > MAX_STEPS) continue;
+    steps = Math.max(steps ?? 0, n);
+  }
+  // A step day in the future (an import that wrote tomorrow) is never counted: key must not be after today.
+  const future = key > keyOf(now, tz);
+  if (future) steps = null;
+  const activity = { eligible: sg.eligible, goal: sg.goal, goalSource: sg.source, steps, met: sg.eligible && steps != null && steps >= sg.goal };
+
+  // Nutrition: a plan day is 2+ meals logged and, with a calorie target, calories within ±10% and protein 80%+ of it.
+  // A no-calorie plan (profile.noCalories) counts 2+ meals logged as the equivalent action. Eating less never scores.
+  const inc = S.food?.incomplete || {}, t = targets(S.profile || {});
+  const tot = future ? { items: [], kcal: 0, protein: 0 } : dayTotals((S.food?.log || []).filter(e => !e?.demo && (e?.at == null || ok(e.at, now))), noonOf(key));
+  const meals = new Set(tot.items.map(e => e.meal || e.at)).size;
+  const noCal = !!S.profile?.noCalories || S.prefs?.noCalories === true || !t;
+  const nutrition = { eligible: true, meals, mode: noCal ? 'meals' : 'targets', incomplete: !!inc[new Date(noonOf(key)).toDateString()] || !!inc[key],
+    met: meals >= 2 && (noCal || (tot.protein >= 0.8 * t.protein && Math.abs(tot.kcal - t.kcal) <= 0.1 * t.kcal)) };
+
+  // Morning check-in (one per day; the last answer of the day wins). Sleep is the night before, shown on the wake date.
+  const checks = (S.readiness || []).map(r => checkAnswers(r, now)).filter(a => a && keyOf(a.at, tz) === key);
+  const check = checks.length ? checks.sort((a, b) => a.at - b.at).at(-1) : null;
+  const prior = (S.readiness || []).map(r => checkAnswers(r, now)).filter(a => a && a.sleepH != null && keyOf(a.at, tz) < key && keyOf(a.at, tz) >= addDays(key, -14));
+  const hrs = prior.map(a => a.sleepH).sort((a, b) => a - b), median = hrs.length >= 3 ? hrs[hrs.length >> 1] : null;
+  // [J] "regular" = within 1 hour of your own median of the last 14 nights (needs 3 earlier nights). Never good/bad.
+  const sleep = { eligible: true, logged: check?.sleepH != null, hours: check?.sleepH ?? null, usual: median,
+    met: check?.sleepH != null && (median == null || Math.abs(check.sleepH - median) <= 1) };
+
+  // Recovery: a morning check-in answered (any one item: the answer's value never earns points) or a recovery
+  // activity (S.recovery: mobility, stretching, a rest-day walk logged as recovery). Sleep is NOT counted again here.
+  const recActs = (S.recovery || []).filter(x => validRecord(x, now) && inDay(x.at));
+  const recAns = check ? check.answered.filter(k => k !== 'sleepH' && k !== 'sleepQ') : [];
+  const recovery = { eligible: true, checkIn: recAns.length > 0, actions: recActs.length, met: recAns.length > 0 || recActs.length > 0 };
+
+  // Mind: a calm / breathing / mind practice done today (distinct day; ten sessions in a day are still one day).
+  const calm = (S.calm || []).filter(c => validRecord(c, now) && inDay(c.at));
+  const mind = { eligible: true, sessions: calm.length, met: calm.length > 0, finished: calm.filter(c => calmFinished(c, now)).length };
+
+  // Fitness Age: a dated, confirmed assessment taken today (the age itself stays private).
+  const fa = (() => { try { return visibleTests(S, now).filter(x => x && inDay(x.at)); } catch { return []; } })();
+  const fitness = { eligible: true, tested: fa.length > 0 };
+
+  return { v: EVIDENCE_VERSION, facts: FACTS_VERSION, key, future, hold, training, activity, nutrition, sleep, recovery, mind, fitness };
+}
+
+/** Days with any valid action (training, food, steps at goal, check-in, calm, rehab), newest last. For "return". */
+export function activeDays(S = {}, { now = Date.now(), tz, from } = {}) {
+  const keys = new Set(), add = t => { if (ok(t, now)) { const k = keyOf(t, tz); if (!from || k >= from) keys.add(k); } };
+  // Sessions by their intended day (17 Dec 2026: was the set's clock day in today's zone, so travel moved them).
+  for (const k of sessionDays(S, { now, tz })) if (!from || k >= from) keys.add(k);
+  for (const k of ['classes', 'runs', 'checkins', 'calm']) (S[k] || []).forEach(x => validRecord(x, now) && add(x.at));
+  // A completed prescribed rehab session is a meaningful day (and counts toward "back after a break"); a pain or
+  // morning note alone is not (17 Dec 2026, owner's brief §2).
+  for (const t of rehabSessionTimes(S, now)) if (rehabOn(S, keyOf(t, tz), { now, tz }) === 'completed') add(t);
+  (S.readiness || []).forEach(r => { const a = checkAnswers(r, now); if (a?.answered.length) add(a.at); });
+  (S.food?.log || []).forEach(e => validRecord(e, now) && add(e.at));
+  return [...keys].sort();
+}

@@ -12,10 +12,12 @@
 // AI key: GEMINI_API_KEY (default, model CHAT_MODEL or gemini-3.1-flash-lite, falling back to gemini-3.8-flash when busy), OPENAI_API_KEY or ANTHROPIC_API_KEY.
 // CHAT_AI=mock gives canned replies with no AI (for testing).
 import { familiar } from '../js/assist-i18n.js';
-import { needsQK, handoverText, profileBrief, buildPrompt, readAnswer, shouldAnswer, DEFAULT_NAME, langOf, translatePrompt, isKnowledge, withSources, factsFor, asksWhy } from '../js/chatbot.js';
+import { handoverText, handoverBody, profileBrief, buildPrompt, readAnswer, shouldAnswer, DEFAULT_NAME, langOf, translatePrompt, isKnowledge, withSources, factsFor, asksWhy, preRoute, appFactsFor } from '../js/chatbot.js';
 import crypto from 'node:crypto';
 import { byId as programById } from '../js/programs.js';
 import { guardReword, REWORD_SYSTEM } from '../js/summary-reword.js';
+import { isAdult } from '../js/aigate.js';
+import { isCrisis, isDistress } from '../js/muhammad-safety.js';
 
 const E = process.env;
 
@@ -53,6 +55,9 @@ const FALLBACK = E.CHAT_FALLBACK_MODEL ?? (PROVIDER === 'gemini' || /googleapis/
 // Live research lookup for knowledge questions (supplements, trends, "what does the research say"): Gemini's Google
 // Search grounding or Claude's web search. CHAT_SEARCH=off turns it off (answers then come from the model's own
 // knowledge and say so). OpenAI's chat endpoint has no search here, so it also answers without.
+// Google's Gemini API terms bar users under 18 (owner decision, 9 Dec 2026): with Gemini, a client whose profile age is
+// under 18 or missing is never sent to the model; QK answers them himself.
+export const usesGemini = () => PROVIDER === 'gemini' || /googleapis/.test(E.OPENAI_BASE_URL || '');
 export const canSearch = () => E.CHAT_SEARCH !== 'off' && (PROVIDER === 'gemini' || PROVIDER === 'anthropic' || PROVIDER === 'mock');
 const SEARCH_TIMEOUT = +E.CHAT_SEARCH_TIMEOUT_MS || 40e3, SEARCH_MAX = +E.CHAT_SEARCH_MAX || 3;
 /** Ask the model; when it's busy (429/5xx), wait a moment and try again, then try the lighter fallback model.
@@ -209,7 +214,43 @@ const busy = new Set(); // one answer per client at a time (a client often sends
  * Answer what the client is waiting for, if Muhammad should. Returns { posted, kind: 'reply'|'handover'|null, why }.
  * deps lets the tests swap the database and the model.
  */
-export async function answer(clientId, { db = supabase(), ai = think, now = Date.now(), searchOn = canSearch() } = {}) {
+/** May this client's text go to a voice provider? Adults only, the same rule as the model (13 Dec 2026 review, mind.md
+ *  M03: /chat-voice had no server-side age check). Unknown age or no profile → no. */
+export async function voiceAllowed(clientId, { db = supabase(), now = Date.now() } = {}) {
+  try { const p = await db.profile(clientId); return !!p && isAdult({ age: p.age, ageBand: p.ageBand ?? p.age_band }, now); } catch { return false; }
+}
+/* ---------- what may go to the AI company (14 Dec 2026 5/5 work, mind and support) ----------
+   Apple App Review guideline 5.1.2(i): personal data may be shared with a third-party AI only after the app says so
+   plainly and the person agrees. The model here runs at an outside company (Gemini, OpenAI or Anthropic), so:
+   - consentRequired(): CHAT_AI_CONSENT=required makes the server refuse to call the model for a client whose profile
+     has no recorded yes (profiles.ai_chat_ok = true). It is NOT the default yet, because the app has no screen that
+     asks (js/app.js, not built): switching it on first would silence Muhammad for everyone. See
+     docs/research/mind-support-audit-2026-12-14.md, "Online AI path".
+   - forModel(): what the model is given is cut down whatever the consent: no "rough days" count (mood), nothing about
+     the cycle (profileBrief never reads it), and any earlier message that was a crisis or distress message is replaced
+     by a placeholder, so a disclosure of self-harm is never sent to an AI company. */
+export const consentRequired = () => E.CHAT_AI_CONSENT === 'required';
+export const aiConsented = p => p?.ai_chat_ok === true;
+export const PRIVATE_LINE = '[a private message, not shared with the AI]';
+export function forModel(profile, history) {
+  const p = { ...profile }; if (p.care && typeof p.care === 'object') { p.care = { ...p.care }; delete p.care.rough; }
+  for (const k of ['cycle', 'cycle_log', 'mood', 'moods', 'journal', 'mind', 'email', 'phone']) delete p[k];
+  const h = (history || []).map(m => (m.sender === 'client' && (isCrisis(m.body) || isDistress(m.body))) || /^(Feeling unsafe|May be struggling)$/.test(m.flagged || '') ? { ...m, body: PRIVATE_LINE } : m);
+  return { profile: p, history: h };
+}
+
+/** A last look at what the model wrote, before it is posted (our judgement; a net, not a guarantee: the prompt rules
+ *  and the pre-routing come first). Returns a reason to hand over to the coach instead, or null. */
+export function replyGuard(reply) {
+  const r = String(reply || '');
+  if (/<\/?[a-z][^>]*>|```/i.test(r)) return 'AI reply was not plain text';
+  if (/\byou (?:have|probably have|likely have|might have|may have|are suffering from) (?:pcos|pmos|diabetes|depression|an anxiety disorder|a thyroid|hypothyroid\w*|anaemia|anemia|adhd|an eating disorder|bipolar)\b/i.test(r)) return 'AI reply sounded like a diagnosis';
+  if (/\b\d+\s?mg\b[^.]{0,25}\biron\b|\biron\b[^.]{0,40}\b\d+\s?mg\b/i.test(r)) return 'AI reply gave an iron dose';
+  if (/\b(?:tren\w*|anavar|dianabol|clenbuterol|sarms?)\b[^.]{0,60}\b\d+\s?(?:mg|mcg|ml)\b/i.test(r)) return 'AI reply dosed a banned drug';
+  return null;
+}
+
+export async function answer(clientId, { db = supabase(), ai = think, now = Date.now(), searchOn = canSearch(), gemini = usesGemini() } = {}) {
   if (!/^[\w-]{1,64}$/.test(String(clientId))) return { posted: false, why: 'bad id' }; // goes into a query: letters, digits, - and _ only
   if (busy.has(clientId)) return { posted: false, why: 'already answering' };
   busy.add(clientId);
@@ -221,32 +262,46 @@ export async function answer(clientId, { db = supabase(), ai = think, now = Date
     const go = shouldAnswer(history, { now, on: cfg.on !== false, paused: await db.paused(clientId) });
     if (!go.answer) return { posted: false, why: go.why };
     const text = go.pending.map(m => m.body).join('\n');
-    // 1. The rules first: some messages are QK's alone, whatever the model would say.
-    let reason = needsQK(text), reply = null;
-    // 2. Otherwise ask the model, which can also hand over.
-    if (!reason) {
+    // 1. The rules first: some messages are QK's alone, whatever the model would say; some get a fixed safety answer
+    //    (steroids, iron, megadoses, "do I have PCOS?", under-18 cutting…) that QK may also see (js/muhammad-safety.js).
+    const pre = preRoute(text, { age: profile.age, coachName, country: profile.help?.country || profile.country }); // same country as the phone (13 Dec 2026 review)
+    let reason = pre.reason || null, reply = pre.reply || null;
+    const flagWhy = pre.reply ? pre.flag : null;
+    // Under 18 or age unknown: no model at all, whichever provider is set up (not even to translate the handover).
+    // The owner's policy is adults only for any AI provider, not only Gemini (13 Dec 2026 review, mind.md M03): the
+    // provider flag no longer opens a path for minors. `gemini` is kept in the signature for callers and tests.
+    const noAI = !isAdult({ age: profile.age, ageBand: profile.ageBand ?? profile.age_band }, now);
+    if (!reason && !reply && noAI) reason = 'Under 18 or age not set: QK replies himself';
+    // No recorded yes to an outside AI (when the server is set to require it): no model, QK replies himself.
+    const noConsent = consentRequired() && !aiConsented(profile);
+    if (!reason && !reply && noConsent) reason = 'Has not agreed to AI replies: QK replies himself';
+    // 2. Otherwise ask the model, which can also hand over. It gets the parts of the app this message is about.
+    if (!reason && !reply) {
       const examples = await db.examples(coach.id).catch(() => []);
       // A knowledge question (supplements, trends, research) gets the evidence rules, and a live search when the AI can.
       // "Why?" questions about the app's own rules get those rules and their sources as grounding (js/knowledge.js).
       const facts = factsFor(text), research = isKnowledge(text) || (asksWhy(text) && !!facts), search = research && searchOn;
-      const prompt = buildPrompt({ assistantName: name, coachName, style: cfg.style, examples, brief: profileBrief(profile, { programName: id => programById(id)?.name }), history, research, search, facts, familiar: familiar({ age: profile?.age, sex: profile?.sex }) });
+      const safe = forModel(profile, history);
+      const prompt = buildPrompt({ assistantName: name, coachName, style: cfg.style, examples, brief: profileBrief(safe.profile, { programName: id => programById(id)?.name }), history: safe.history, research, search, facts, familiar: familiar({ age: profile?.age, sex: profile?.sex }), appKnowledge: appFactsFor(text), minor: !isAdult({ age: profile.age }, now) });
       const out = await ai(prompt, { search }), a = readAnswer(typeof out === 'string' ? out : out?.text, { research });
       if (!a) return { posted: false, why: 'no usable answer' };
-      if (a.handover) reason = a.reason || 'Asked for QK'; else reply = withSources(a.reply, typeof out === 'string' ? [] : out?.sources);
+      const bad = a.handover ? null : replyGuard(a.reply);
+      if (a.handover) reason = a.reason || 'Asked for QK'; else if (bad) reason = bad; else reply = withSources(a.reply, typeof out === 'string' ? [] : out?.sources);
     }
     // The client may have written again, or QK may have replied, while we were thinking: check before posting.
     const latest = await db.history(clientId), lastNow = latest[latest.length - 1];
     if (!lastNow || lastNow.sender !== 'client' || lastNow.id !== go.pending[go.pending.length - 1].id) return { posted: false, why: 'conversation moved on' };
     if (reason) {
       await db.flag(go.pending.map(m => m.id), reason);
-      let body = handoverText(text, reason, coachName);
+      let body = handoverBody(text, reason, coachName, { country: profile.help?.country || profile.country });
       // A language we have no fixed words for (Pashto, Hindi, Punjabi…): the model translates; English if it can't.
-      if (langOf(text) === 'other') body = readAnswer(await ai(translatePrompt(body, text)).catch(() => null))?.reply || body;
+      if (langOf(text) === 'other' && !noAI && !noConsent) body = readAnswer(await ai(translatePrompt(body, text)).catch(() => null))?.reply || body;
       await db.post({ client_id: clientId, coach_id: coach.id, sender: 'assistant', body });
       return { posted: true, kind: 'handover', why: reason };
     }
+    if (flagWhy) await db.flag(go.pending.map(m => m.id), flagWhy); // a fixed safety answer QK should also see
     await db.post({ client_id: clientId, coach_id: coach.id, sender: 'assistant', body: reply });
-    return { posted: true, kind: 'reply' };
+    return { posted: true, kind: pre.reply ? 'safety' : 'reply' };
   } finally { busy.delete(clientId); }
 }
 

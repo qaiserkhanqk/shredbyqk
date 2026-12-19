@@ -140,7 +140,7 @@ const seeded = (seed = 1) => () => (seed = (seed * 16807) % 2147483647) / 214748
   check('brain score: a slow alertness check scores the same as a fast one (doing it counts, the result doesn\'t)', fast.score === slowp.score);
   check('brain score: old lab results (over 7 days) don\'t count', B.brainScore({ brain: { games: [{ game: 'nback', at: NOW - 8 * DAY, score: 1 }], drills: [], lessons: {}, quran: {} } }, NOW).pillars.drill === 0);
   check('personal bests cover the lab games', B.bests(games).nback === 15 && B.bests(games).pvt === 10);
-  check('next brain step is unchanged: Speed Flash session 1 of 10 first', /session 1 of 10/.test(B.brainNext({}, [], NOW).title));
+  check('next brain step after a first game is unchanged: Speed Flash session 1 of 10', /session 1 of 10/.test(B.brainNext({ brain: { games: [{ game: 'clash', at: NOW - 60e3, score: 10 }] } }, [], NOW).title));
 }
 
 if (fails) { console.log(`\n${fails} failed`); process.exit(1); }

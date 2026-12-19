@@ -90,12 +90,23 @@ function hops(contact, flight, fps, phase, o = {}) {
 {
   const good = analyseJumps(cmj(0.25, 120, 0, { near: 'L', stand: 'L', farNoise: 6 }), { singleLeg: true, side: 'L' });
   check('single leg: left leg near the camera, jumping on it → measured, about 25 cm', good.ok && good.side === 'L' && Math.abs(good.best.heightCm - 25) <= 1, JSON.stringify({ ok: good.ok, side: good.side, h: good.best?.heightCm, i: good.issues }));
+  // 2026-12-10 (QK's phone: "Quality 22/100, turn side-on", no result): a far standing leg or a leg-label mix-up now
+  // gives a lower-precision result with a note, measured from the lowest foot, instead of nothing.
   const far = analyseJumps(cmj(0.25, 120, 0, { near: 'L', stand: 'R' }), { singleLeg: true, side: 'R' });
-  check('single leg: jumping on the far leg → clear issue, no result', !far.ok && far.issues[0] === 'Keep your right leg nearest the camera and jump on it.', JSON.stringify(far.issues));
+  check('single leg: jumping on the far leg → still measured (about 25 cm), with a note to keep it nearest the phone', far.ok && far.side === 'R' && Math.abs(far.best.heightCm - 25) <= 1.5 && far.notes.some(n => /far side from the phone/.test(n)), JSON.stringify({ ok: far.ok, h: far.best?.heightCm, n: far.notes }));
   const wrong = analyseJumps(cmj(0.25, 120, 0, { near: 'L', stand: 'L' }), { singleLeg: true, side: 'R' });
-  check('single leg: the leg named isn\'t the one jumping → clear issue', !wrong.ok && wrong.issues[0] === 'Keep your right leg nearest the camera and jump on it.', JSON.stringify(wrong.issues));
+  check('single leg: the leg named isn\'t the one on the floor → result kept for the leg named, with a check-your-leg note', wrong.ok && wrong.side === 'R' && wrong.notes.some(n => /saw your left foot on the floor, not your right/.test(n)), JSON.stringify(wrong.notes));
   const unknown = analyseJumps(cmj(0.25, 120, 0, { near: 'R', stand: 'L' }), { singleLeg: true });
-  check('single leg, side not given: standing on the far leg → issue names the near leg', !unknown.ok && unknown.issues[0] === 'Keep your right leg nearest the camera and jump on it.', JSON.stringify(unknown.issues));
+  check('single leg, side not given: the standing leg is the one reported', unknown.ok && unknown.side === 'L', JSON.stringify({ ok: unknown.ok, side: unknown.side }));
+  // Facing the phone at 30 fps (both legs visible, the free foot held up): a reasonable hop registers.
+  const frontPose = (lift, stand) => { const px = pose(lift, { near: 'L', farV: 0.9, stand }); px[11].x = 420; px[12].x = 580; px[23].x = 460; px[24].x = 540; return px; };
+  const fr = []; { const T = Math.sqrt(8 * 0.15 / G), v = G * T / 2; for (let t = 0; t < 3000; t += 1000 / 30) { const s = (t - 1000) / 1000; fr.push({ t, px: frontPose(s > 0 && s < T ? (v * s - G * s * s / 2) / mPerPx : 0, 'R') }); } }
+  const front = analyseJumps(fr, { singleLeg: true, side: 'R' });
+  check('single leg: facing the phone at 30 fps, a 15 cm hop registers within ±2 cm, marked lower precision', front.ok && front.lowPrecision && Math.abs(front.best.heightCm - 15) <= 2 && !front.notes.some(n => /far side/.test(n)), JSON.stringify({ ok: front.ok, h: front.best?.heightCm, i: front.issues, n: front.notes }));
+  // Moving at the start (not standing still): the floor comes from the whole clip, so the jump isn't cut short.
+  const mv = cmj(0.30, 30, 0).map((f, i) => i < 15 ? { ...f, px: pose(12, {}) } : f);
+  const rmv = analyseJumps(mv);
+  check('timing: feet off the floor during the first half second → floor from the whole clip, 30 cm jump reads 29–31 cm', rmv.ok && Math.abs(rmv.best.heightCm - 30) <= 1, JSON.stringify({ h: rmv.best?.heightCm }));
   const day = 24 * 3600 * 1000, t0 = new Date(2026, 11, 6, 10).getTime();
   const p1 = slHopPair(null, 'L', 30, t0);
   const same = slHopPair(p1, 'R', 27, t0 + 3600 * 1000);

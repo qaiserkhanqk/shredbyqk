@@ -1,119 +1,101 @@
-// Longevity screen: the Healthspan fitness score, the tests behind it, and the blood test log.
-// Logic lives in js/longevity.js and js/bloods.js; this file only draws and saves. Everything stays on the phone.
+import { visibleTests } from './fitnessage.js';
+// Longevity overview (QK 2026-12-10): "Know your biology" tiles (js/biology.js) and "Your picture" (js/picture-ui.js).
+// The bloods screen is js/bloods-ui.js. The old "Your checks" card (push-ups, waist, pulse, grip...) is gone from here;
+// its saved results (S.longevity.tests) stay, and inputs() below still reads them for the Healthspan score maths.
 import * as L from './longevity.js';
-import * as B from './bloods.js';
-import { readReport } from './bloodread.js';
+import * as PU from './picture-ui.js';
+import * as BIO from './biology.js';
+import * as LH from './lghome.js'; // Your next step, What changed, Your health records (15 Dec 2026)
+import { initBloods, renderBloods } from './bloods-ui.js';
+import { initFamily, renderFamily } from './family-ui.js';
+import * as GG from './gutguide.js'; // Gut health row (18 Dec 2026)
 
-let X = null, openTest = null, reading = null; // reading: { found, unreadable, keep:Set } after a report upload
+let X = null;
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
-// Other screens also write here (bloodSnooze, lastReportAt), so make sure both lists exist before pushing to them.
-const store = () => { const s = (X.S.longevity ||= {}); s.tests ||= []; s.bloods ||= []; return s; };
-const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Everything the score uses, from what the app already knows plus the tests logged here. */
 export function inputs(S, now = Date.now()) {
   const p = S.profile || {}, t = S.longevity?.tests || [], v = id => L.latest(t, id, now)?.value ?? null;
-  const fa = (S.fitage || []).filter(x => now - x.at <= 90 * DAY).slice(-1)[0];
+  const fa = visibleTests(S,now).at(-1);
   const days = new Set((S.sessions || []).filter(x => !x.demo && now - x.at <= 28 * DAY).map(x => new Date(x.at).toDateString()));
   const steps = Object.entries(S.food?.steps || {}).filter(([k, n]) => now - new Date(k).getTime() <= 14 * DAY && +n > 0).map(([, n]) => +n);
   const sleep = (S.readiness || []).filter(r => now - r.at <= 14 * DAY && r.sleepQ).map(r => r.sleepQ);
   const pulse = v('restHr') ?? (S.vitals || []).filter(x => x.bpm && now - x.at <= 30 * DAY).slice(-1)[0]?.bpm ?? null;
   return { age: +p.age || null, sex: p.sex, heightCm: +p.heightCm || null, fitnessAge: fa ? fa.fitnessAge : null, pushups: v('pushups'),
     strengthPerWeek: (S.sessions || []).some(x => !x.demo) ? days.size / 4 : null, srt: v('srt'), oneLeg: v('oneLeg'),
-    steps: steps.length >= 3 ? steps.reduce((a, b) => a + b, 0) / steps.length : null, waist: v('waist'), restHr: pulse, sleepQ: sleep.length >= 3 ? sleep.reduce((a, b) => a + b, 0) / sleep.length : null, grip: v('grip') };
+    steps: steps.length >= 3 ? steps.reduce((a, b) => a + b, 0) / steps.length : null, waist: v('waist'), restHr: pulse, sleepQ: sleep.length >= 3 ? sleep.reduce((a, b) => a + b, 0) / sleep.length : null, grip: v('grip'), ...sleepSpread(S, now) };
+}
+
+/** Night-to-night variation in logged sleep hours over the last 14 days (standard deviation, minutes): the app's
+ *  stand-in for sleep regularity. Fewer than 7 nights → unknown. One entry per night (the latest). */
+export function sleepSpread(S, now = Date.now()) {
+  const by = {}; for (const r of S.readiness || []) if (Number.isFinite(r?.sleepH) && r.sleepH > 0 && r.sleepH <= 16 && now - r.at <= 14 * DAY && r.at <= now) by[new Date(r.at).toDateString()] = r.sleepH;
+  const h = Object.values(by); if (h.length < L.SLEEP_SD.minNights) return { sleepSdMin: null, sleepNights: h.length };
+  const m = h.reduce((a, b) => a + b, 0) / h.length;
+  return { sleepSdMin: Math.round(Math.sqrt(h.reduce((a, b) => a + (b - m) ** 2, 0) / (h.length - 1)) * 60), sleepNights: h.length };
+}
+/** "What matters most for you" (js/longevity.js weakestLever): adapts to the lowest of the five levers with data. */
+function leverHTML(S) {
+  let w; try { const hold = (S.bloodPlan?.holdUntil || 0) > Date.now(); w = L.weakestLever(inputs(S), { hold }); } catch { return ''; }
+  return `<div class="card stack" id="lgLever" data-lever="${w.lever ? w.lever.id : ''}"><span class="eyebrow">What matters most for you</span>
+    ${w.lever ? `<b id="lgLeverName">${esc(w.lever.label)}${w.lever.value ? `: ${esc(w.lever.value)}` : ''}</b><p class="small" style="margin:0">${esc(w.lever.text)}</p>` : ''}
+    <p class="muted small" style="margin:0" id="lgLeverWhy">${esc(w.why)}</p>
+    ${w.unknown.length ? `<p class="muted small" style="margin:0" id="lgLeverUnknown">Not measured yet: ${w.unknown.map(u => `${esc(u.label.toLowerCase())} (${esc(u.need.replace(/\.$/, '').toLowerCase())})`).join('; ')}.</p>` : ''}
+    <details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${w.all.map(l => `<li class="small muted"><b>${esc(l.label)}</b>: ${esc(l.source)}</li>`).join('')}</ul><p class="muted small" style="margin:4px 0 0">${esc(L.LEVER_NOTE)}</p></details></div>`;
 }
 
 export function initLongevity(x) {
-  X = x;
-  $('#longevity').addEventListener('click', onClick);
+  X = x; initBloods(x); initFamily(x);
+  // "Not now" on Your next step (15 Dec 2026): hides that step for a few days; a reading worth a look can't be put off.
+  document.getElementById('lgBio')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-lgdefer]'); if (!b) return;
+    const lg = (X.S.longevity ||= {}); (lg.deferred ||= {})[b.dataset.lgdefer] = Date.now() + LH.DEFER_DAYS * 864e5;
+    X.persist?.(); renderLongevity(); document.getElementById('lgNextBtn')?.focus({ preventScroll: true });
+  });
+}
+export { renderBloods, renderFamily };
+
+const tileHTML = t => {
+  const a = t.dir ? BIO.ARROWS[t.dir] : null;
+  const inner = `<span class="bio-top"><b>${esc(t.title)}</b>${a ? `<span class="bio-arrow" aria-label="${a[1]}">${a[0]}</span>` : ''}</span>
+    ${t.soon ? '<span class="bio-val muted">Coming soon</span>' : t.value != null ? `<span class="bio-val"><span class="num">${esc(t.value)}</span> <span class="small">${esc(t.unit)}</span></span>` : '<span class="bio-val muted small">Not checked yet</span>'}
+    <span class="muted small bio-sub${t.look ? ' look' : ''}">${esc(t.soon ? t.sub : t.value == null ? 'Tap to start' : [t.sub, BIO.ago(t.at)].filter(Boolean).join(' · '))}</span>`;
+  return t.soon ? `<div class="card bio-tile soon" data-bio="${t.id}" aria-disabled="true">${inner}</div>`
+    : `<button type="button" class="card bio-tile" data-go="${t.go}" data-bio="${t.id}">${inner}</button>`;
+};
+
+// One record row: a labelled button to its screen, with the latest value, its note and when it was checked.
+const recordHTML = r => `<button type="button" class="card bio-row${r.bio ? ' bio-tile' : ''}" data-go="${r.go}"${r.bio ? ` data-bio="${r.bio}"` : ` data-rec="${r.id}"`}>
+    <span class="bio-top"><b>${esc(r.label)}</b>${r.look ? '<span class="small bio-look">Worth a look</span>' : ''}</span>
+    <span class="muted small">${esc([r.value, r.sub, r.when].filter(Boolean).join(' · ') || 'Open')}</span><span class="chev" aria-hidden="true">›</span></button>`;
+
+/** Gut health row: this week's plants and fermented days, opening the gut guide (js/gutguide-ui.js via app.js). */
+function gutRow(S) {
+  if (!GG.GUIDE_FLAGS.gutGuide) return '';
+  const w = GG.week(S);
+  return `<button type="button" class="card bio-row" id="lgGut" data-gut="open"><span class="bio-top"><b>Gut health</b></span>
+    <span class="muted small">${w.count} of ${w.goal} plants this week · fermented food on ${w.fermentDays.length} day${w.fermentDays.length === 1 ? '' : 's'}</span><span class="chev" aria-hidden="true">›</span></button>`;
 }
 
 export function renderLongevity() {
-  const S = X.S, d = inputs(S), dom = L.domains(d), sc = L.score(dom), act = L.nextAction(dom), warn = L.cautions(d), st = store();
-  const bar = k => `<div class="lg-dom"><span>${L.LABELS[k]}</span><div class="bar"><i style="width:${dom[k] ?? 0}%"></i></div><b>${dom[k] ?? '–'}</b></div>`;
-  $('#lgScore').innerHTML = `<div class="card-head"><b>Healthspan fitness score</b><span class="muted small">out of 100</span></div>
-    ${sc.score != null ? `<div class="num lg-big" id="lgNumber">${sc.score}</div>` : `<p class="muted" id="lgNeed" style="margin:0">Do ${sc.need} more checks below to see your score.</p>`}
-    <div class="lg-doms">${Object.keys(L.WEIGHTS).map(bar).join('')}</div>
-    ${act ? `<p class="qk-line" style="margin:0"><span class="eyebrow">Next step</span> ${esc(act.text)}</p>` : ''}
-    ${warn.map(w => `<p class="small plan-short" style="margin:0">${esc(w)}</p>`).join('')}
-    <p class="muted small" style="margin:0">Your fitness today, from tests linked to staying healthy for longer. Not a lifespan prediction or medical advice.</p>`;
-
-  $('#lgTests').innerHTML = `<div class="card-head"><b>Your checks</b><span class="muted small">retest every 4–12 weeks</span></div>` + L.TESTS.map(t => {
-    const last = L.latest(st.tests, t.id), open = openTest === t.id;
-    return `<div class="lg-test"><button type="button" class="lg-test-head" data-lgopen="${t.id}" aria-expanded="${open}"><span><b>${esc(t.name)}</b><span class="muted small">${last ? `${last.value} ${esc(t.unit.split(',')[0].split(' (')[0])} · ${day(last.at)}` : 'Not done yet'}</span></span><span aria-hidden="true">${open ? '−' : '+'}</span></button>
-      ${open ? `<div class="lg-test-body"><p class="small" style="margin:0">${esc(t.how)}</p>
-        <div class="lg-row"><label class="field">${esc(t.unit)}<input id="lgVal" type="number" inputmode="decimal" min="${t.min}" max="${t.max}" step="${t.step}"></label><button type="button" class="cta" data-lgsave="${t.id}">Save</button></div></div>` : ''}</div>`;
-  }).join('') + `<p class="muted small" style="margin:0">Also uses your steps, training and sleep.</p>`;
-
-  const latest = B.latestAll(st.bloods, S.profile?.sex);
-  $('#lgBloods').innerHTML = `<div class="card-head"><b>Blood tests</b><span class="muted small">from your lab report</span></div>
-    ${latest.map(r => { const u = r.entry.unit, tr = B.trend(st.bloods, r.entry.id), prev = tr.length > 1 ? tr[tr.length - 2] : null;
-      return `<div class="lg-blood ${r.level}"><div class="lg-blood-top"><b>${esc(r.marker.name)}</b><span class="data">${B.show(r.marker, u, r.entry.si)} ${esc(u)}</span></div>
-        <span class="small">${esc(r.text)}</span><span class="muted small">${day(r.entry.at)}${prev ? ` · last time ${B.show(r.marker, u, prev.si)} ${esc(u)}` : ''}</span>
-        <button type="button" class="linkbtn del" data-lgdel="${r.entry.id}|${r.entry.at}" aria-label="Remove this ${esc(r.marker.name)} result">Remove</button></div>`; }).join('')}
-    <div class="lg-upload">
-      <button type="button" class="cta" data-lgbscan>Upload your lab report</button>
-      <span class="muted small">Photo or PDF. Read on your phone, never uploaded.</span>
-      ${reading ? `<div class="lg-review"><span class="eyebrow">Found on your report</span>
-        ${reading.found.length ? reading.found.map((f, i) => { const a = B.assess(f.entry, X.S.profile?.sex); return `<label class="lg-found ${a.level}"><input type="checkbox" data-lgkeep="${i}" ${reading.keep.has(i) ? 'checked' : ''}><span><b>${esc(f.name)}</b> <span class="data">${f.value} ${esc(f.unit)}</span>${f.labLow != null || f.labHigh != null ? ` <span class="muted small">(lab: ${f.labLow ?? ''}${f.labLow != null && f.labHigh != null ? '–' : f.labHigh != null ? 'up to ' : ' and above'}${f.labHigh ?? ''})</span>` : ''}<br><span class="small">${esc(a.text)}</span></span></label>`; }).join('') : '<p class="small" style="margin:0">No results I could read. Try a sharper photo, flat and in good light, or type them below.</p>'}
-        ${reading.unreadable.length ? `<p class="muted small" style="margin:0">Couldn't read: ${esc(reading.unreadable.join(', '))}. Type ${reading.unreadable.length > 1 ? 'them' : 'it'} below.</p>` : ''}
-        ${reading.found.length ? `<p class="muted small" style="margin:0">Check each number against your report before saving.</p><div class="row" style="gap:8px"><button type="button" class="cta" data-lgbkeep>Save ${reading.keep.size} result${reading.keep.size === 1 ? '' : 's'}</button><button type="button" class="linkbtn" data-lgbdrop>Discard</button></div>` : ''}</div>` : ''}
-    </div>
-    <details class="lg-add-fold"${reading?.found?.length ? '' : ''}><summary>Type a result instead</summary>
-    <div class="lg-add"><span class="eyebrow">Add a result</span>
-      <div class="grid2"><label class="field">Test<select id="lgbId">${B.MARKERS.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></label>
-        <label class="field">Unit<select id="lgbUnit"></select></label></div>
-      <div class="grid2"><label class="field">Result<input id="lgbVal" type="number" inputmode="decimal" step="any"></label><label class="field">Date<input id="lgbDate" type="date"></label></div>
-      <div class="grid2"><label class="field">Lab's range: low<input id="lgbLo" type="number" inputmode="decimal" step="any" placeholder="optional"></label><label class="field">Lab's range: high<input id="lgbHi" type="number" inputmode="decimal" step="any" placeholder="optional"></label></div>
-      <p class="err small" id="lgbErr" role="alert" hidden></p>
-      <button type="button" class="cta" data-lgbadd>Save result</button></div></details>
-    <p class="muted small" style="margin:0">Compared with your lab's range, or a typical adult range. Not a diagnosis, and no medicine or supplement advice: take results to your doctor. Stays on this phone.</p>`;
-  const sel = $('#lgbId'), units = () => { $('#lgbUnit').innerHTML = B.marker(sel.value).units.map(u => `<option>${esc(u)}</option>`).join(''); };
-  sel.onchange = units; units();
-  $('#lgbDate').value = new Date().toISOString().slice(0, 10);
-}
-
-/** The phone reads the report (native TextScan); the results it finds wait for the person to check and save. */
-async function scanReport() {
-  const TS = globalThis.Capacitor?.Plugins?.TextScan;
-  if (!TS) return X.toast('Reading a report works in the app on your phone. Here, type the results below.');
-  try {
-    const r = await TS.scan(), out = readReport(r.lines || []);
-    reading = { ...out, keep: new Set(out.found.map((_, i) => i)) };
-    console.log(`[bloods] read ${r.lines?.length || 0} lines, found ${out.found.map(f => f.id).join(',') || 'none'}`);
-  } catch (e) { if (!/cancel/i.test(String(e?.message || e))) X.toast('Couldn\'t read that. Try a sharper photo, flat and in good light.'); return; }
-  renderLongevity();
-}
-function onClick(e) {
-  const st = store(), o = e.target.closest('[data-lgopen]'), s = e.target.closest('[data-lgsave]'), del = e.target.closest('[data-lgdel]');
-  if (o) { openTest = openTest === o.dataset.lgopen ? null : o.dataset.lgopen; return renderLongevity(); }
-  if (s) {
-    const t = L.test(s.dataset.lgsave), v = parseFloat($('#lgVal').value);
-    if (!(v >= t.min && v <= t.max)) return X.toast(`Enter a number from ${t.min} to ${t.max}.`);
-    st.tests.push({ id: t.id, value: v, at: Date.now() }); if (st.tests.length > 400) st.tests.splice(0, st.tests.length - 400);
-    openTest = null; X.persist(); renderLongevity(); return X.toast(`${t.name} saved`);
-  }
-  if (e.target.closest('[data-lgbscan]')) return scanReport();
-  const kp = e.target.closest('[data-lgkeep]');
-  if (kp && reading) { const i = +kp.dataset.lgkeep; kp.checked ? reading.keep.add(i) : reading.keep.delete(i); const b = document.querySelector('[data-lgbkeep]'); if (b) b.textContent = `Save ${reading.keep.size} result${reading.keep.size === 1 ? '' : 's'}`; return; }
-  if (e.target.closest('[data-lgbdrop]')) { reading = null; return renderLongevity(); }
-  if (e.target.closest('[data-lgbkeep]') && reading) {
-    const at = Date.now(), saved = reading.found.filter((_, i) => reading.keep.has(i)).map(f => ({ ...f.entry, at }));
-    st.bloods.push(...saved); st.lastReportAt = at; reading = null; X.persist(); renderLongevity();
-    X.toast(`${saved.length} result${saved.length === 1 ? '' : 's'} saved. QK will check in a month from now.`);
-    if (saved.some(x => B.assess(x, X.S.profile?.sex).level === 'urgent')) X.toast('One result needs medical attention today. See its card.');
-    return;
-  }
-  if (e.target.closest('[data-lgbadd]')) {
-    const at = $('#lgbDate').value ? new Date($('#lgbDate').value + 'T12:00').getTime() : Date.now();
-    const r = B.readResult({ id: $('#lgbId').value, value: $('#lgbVal').value, unit: $('#lgbUnit').value, labLow: $('#lgbLo').value, labHigh: $('#lgbHi').value, at });
-    $('#lgbErr').hidden = r.ok; $('#lgbErr').textContent = r.error || '';
-    if (!r.ok) return;
-    st.bloods.push(r.entry); X.persist(); renderLongevity();
-    const a = B.assess(r.entry, X.S.profile?.sex); if (a.level === 'urgent') X.toast('This result needs medical attention today. See the card.');
-    return;
-  }
-  if (del) { const [id, at] = del.dataset.lgdel.split('|'); st.bloods = st.bloods.filter(b => !(b.id === id && String(b.at) === at)); X.S.longevity.bloods = st.bloods; X.persist(); renderLongevity(); }
+  const S = X.S;
+  // Launch brief §06 (15 Dec 2026): one next step, at most two changes, then the records as labelled rows (js/lghome.js),
+  // replacing the grid of equal tiles. The Genes item stays after Family history (QK, 13 Dec 2026: "bring it back"):
+  // greyed out, information only, never a button, never a value, never the next step.
+  const tiles = BIO.tiles(S), ns = LH.startHere(tiles, { deferred: S.longevity?.deferred || {} }), ch = LH.whatChanged(tiles), rows = LH.records(tiles, S);
+  const genes = tiles.find(t => t.id === 'genes'), fam = rows.findIndex(r => r.id === 'family');
+  const list = rows.map(recordHTML);
+  if (genes) list.splice(fam >= 0 ? fam + 1 : list.length, 0, tileHTML(genes));
+  $('#lgBio').innerHTML = `${ns ? `<div class="card stack" id="lgNext" data-kind="${ns.kind}"><span class="eyebrow">Your next step</span><b id="lgNextLine">${esc(ns.line)}</b>${ns.why ? `<p class="small muted" id="lgNextWhy" style="margin:0">${esc(ns.why)}</p>` : ''}
+      ${ns.cta ? `<div class="row lg-next-btns"><button type="button" class="cta" id="lgNextBtn" data-go="${ns.go}">${esc(ns.cta)}</button>${ns.defer ? `<button type="button" class="linkbtn" id="lgNextLater" data-lgdefer="${esc(ns.id)}">Not now</button>` : ''}</div>` : ''}</div>` : ''}
+    <div class="card stack" id="lgChanged"><span class="eyebrow">What changed</span>
+      ${ch.items.length ? ch.items.map(x => `<button type="button" class="lg-change" data-go="${x.go}" data-change="${x.id}"><span class="bio-top"><b>${esc(x.title)}: ${esc(x.word.toLowerCase())}</b>${BIO.ARROWS[x.dir] ? `<span class="bio-arrow" aria-hidden="true">${BIO.ARROWS[x.dir][0]}</span>` : ''}</span><span class="small">${esc([x.value, x.unit].filter(Boolean).join(' '))}</span><span class="muted small">${esc(x.period)} · latest ${esc(x.fresh.toLowerCase())} · ${esc(x.source)}</span></button>`).join('')
+        : `<p class="muted small" style="margin:0" id="lgChangedMissing">${esc(ch.missing)}</p>`}</div>
+    <h3 class="lg-sub">Your health records</h3>
+    <div class="bio-grid lg-records">${list.join('')}${gutRow(S)}</div>
+    ${leverHTML(S)}
+    <p class="muted small" style="margin:0">Patterns from your own readings. Not a diagnosis.</p>`;
+  PU.renderPicture(S);
 }

@@ -12,11 +12,11 @@ const median = arr => { const s = [...arr].sort((a, b) => a - b); return s[Math.
 
 // Run pose on a photo, or on ~12 frames of a video and take the median pose (removes sway / jitter).
 export async function landmarksFrom(file) {
-  const lm = await getImageLandmarker();
+  const lm = await getImageLandmarker('heavy', { masks: true });
   if (file.type.startsWith('image/')) {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
     const r = lm.detect(img);
-    return { source: img, w: img.naturalWidth, h: img.naturalHeight, lms: r.landmarks[0] };
+    return { source: img, w: img.naturalWidth, h: img.naturalHeight, lms: r.landmarks[0], mask: maskOf(r) };
   }
   const video = document.createElement('video');
   video.muted = true; video.playsInline = true; video.src = URL.createObjectURL(file);
@@ -41,7 +41,87 @@ export async function landmarksFrom(file) {
     x: median(frames.map(f => f[j].x)), y: median(frames.map(f => f[j].y)),
     z: median(frames.map(f => f[j].z)), visibility: median(frames.map(f => f[j].visibility)),
   }));
-  return { source: snapshot, w: canvas.width, h: canvas.height, lms };
+  // The outline comes from the middle frame (the median pose has no mask of its own).
+  let mask = null; try { if (snapshot) mask = maskOf(lm.detect(snapshot)); } catch {}
+  return { source: snapshot, w: canvas.width, h: canvas.height, lms, mask };
+}
+
+/** The person-outline mask as plain numbers (0–1 per pixel), copied out so MediaPipe's buffer can be freed. */
+function maskOf(r) {
+  const m = r?.segmentationMasks?.[0]; if (!m) return null;
+  try { return { data: Float32Array.from(m.getAsFloat32Array()), w: m.width, h: m.height }; } finally { try { m.close(); } catch {} }
+}
+
+/* ---------- Back outline: kyphosis, lordosis, flat back (QK, 2026-12-11) ----------
+ * The pose model has no points on the spine, so the curves are read from the outline of the back in a side photo:
+ * for each row between shoulder and hip, the first body pixel from the back side. A straight line from the
+ * shoulder-level point to the hip-level point is the reference; how far the outline bulges behind that line in the
+ * upper part is the upper-back curve, how far it dips in front of it in the lower part is the lower-back hollow. Both
+ * are % of torso length. Clothing, hair and arms change the outline, so this is an estimate, never a measurement of
+ * the spine. Thresholds in BACK_LIMITS are [J], provisional: not yet checked against real photos or a physio. */
+export const BACK_LIMITS = Object.freeze({ upperPct: 7, lowerPct: 6, flatPct: 2.5, referPct: 14 }); // [J]
+
+/** Back outline points [{x, y}] in image pixels, shoulder to hip, or null. face: +1 = facing image-right. */
+export function backOutline(mask, s, face, imgW, imgH) {
+  if (!mask || !s?.sh || !s?.hip) return null;
+  const sx = mask.w / imgW, sy = mask.h / imgH, y0 = Math.round(s.sh.y * sy), y1 = Math.round(s.hip.y * sy);
+  if (y1 - y0 < 20) return null;
+  const pts = [], step = Math.max(1, Math.round((y1 - y0) / 60));
+  for (let y = y0; y <= y1; y += step) {
+    const row = y * mask.w; let x = -1;
+    if (face > 0) { for (let i = 0; i < mask.w; i++) if (mask.data[row + i] > 0.5) { x = i; break; } }
+    else { for (let i = mask.w - 1; i >= 0; i--) if (mask.data[row + i] > 0.5) { x = i; break; } }
+    if (x >= 0) pts.push({ x: x / sx, y: y / sy });
+  }
+  return pts.length >= 10 ? pts : null;
+}
+
+/** Upper-back bulge and lower-back hollow, % of torso, from outline points. back: −face (the way "behind" points in x). */
+export function backCurves(pts, torso, face) {
+  if (!pts || pts.length < 10 || !(torso > 0)) return null;
+  const a = pts[0], b = pts[pts.length - 1], dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
+  // Signed distance from the shoulder–hip line, + = further behind the line.
+  const d = pts.map(p => ((p.x - a.x) * dy - (p.y - a.y) * dx) / L * (dy > 0 ? 1 : -1) * -face);
+  const n = pts.length, upper = d.slice(0, Math.ceil(n * 0.6)), lower = d.slice(Math.floor(n * 0.4));
+  return { upper: Math.max(0, ...upper) / torso * 100, lower: Math.max(0, ...lower.map(v => -v)) / torso * 100 };
+}
+
+/** Findings for the back curves. Plain titles with the textbook word in brackets; never a diagnosis. */
+export function backFindings(c, swayBack) {
+  if (!c) return [];
+  const L = BACK_LIMITS, out = [], OUTLINE = 'Read from the outline of your back, so loose clothes, hair or arms can change it.';
+  if (c.upper > L.referPct || c.lower > L.referPct) return [{ title: 'Your back looks strongly curved in this photo', physio: true,
+    why: `${OUTLINE} A camera can't tell a habit from the shape of the spine itself. A physio can check it.`,
+    fix: ['See a physio before adding exercises for this.'], ids: [] }];
+  const up = c.upper > L.upperPct, low = c.lower > L.lowerPct;
+  if (up) out.push({ title: 'Upper back looks more rounded than most (kyphosis pattern)',
+    why: `${OUTLINE} Upper-back extension and rowing work is a common place to start.`,
+    fix: ['Thoracic extension over a foam roller', 'Prone upper-back lifts', 'Face pulls'],
+    ids: [['thoracicExt', '2×8'], ['proneThoracicExt', '2×10'], ['facePull', '2×12']] });
+  if (low && !swayBack) out.push({ title: 'Lower back looks more curved than most (lordosis pattern)',
+    why: `${OUTLINE} Core control, glute work and a hip-flexor stretch are a common place to start. Some curve here is normal.`,
+    fix: ['Dead bug', 'Glute bridge', 'Kneeling hip-flexor stretch'],
+    ids: [['deadBug', '2×8 each side'], ['gluteBridge', '2×12'], ['yKneelingHipFlexor', '2×30 s each side']] });
+  if (!up && !low && !swayBack && c.upper < L.flatPct && c.lower < L.flatPct) out.push({ title: 'Back looks flatter than most (flat-back pattern)',
+    why: `${OUTLINE} Gentle spine movement and back-extensor work are a common place to start.`,
+    fix: ['Cat–camel', 'Bird dog', 'Hamstring stretch'],
+    ids: [['catCamel', '2×8'], ['birdDog', '2×8 each side'], ['yHamstringStretch', '2×30 s each side']] });
+  return out;
+}
+
+/* ---------- Pelvic tilt from two tapped points (QK, 2026-12-11) ----------
+ * The pose model has no pelvis landmarks, so the person (or a friend) taps the bony point at the front of the hip
+ * (ASIS) and the dimple at the back (PSIS) on the side photo. Pelvic angle = the line between them from horizontal,
+ * + = front lower (anterior tilt). Herrington 2011 (doi:10.1016/j.math.2011.04.006, 120 pain-free young adults,
+ * same ASIS–PSIS line): 85% of men and 75% of women tilted forward, so a forward tilt is shown as common, not a fault. */
+export function pelvicTilt(asis, psis) {
+  if (!asis || !psis || asis.x === psis.x) return null;
+  const deg = Math.atan2(asis.y - psis.y, Math.abs(asis.x - psis.x)) * 180 / Math.PI; // image y grows downwards
+  const r = Math.round(deg * 10) / 10, dir = r > 1 ? 'forward' : r < -1 ? 'backward' : 'level';
+  const note = dir === 'forward' ? 'Most pain-free adults tilt forward a little: about 8 in 10 in one study of 120 young adults.'
+    : dir === 'backward' ? 'A backward tilt is less common: under 1 in 10 in one study of 120 pain-free young adults.'
+    : 'Close to level. In one study of 120 pain-free young adults, about 1 in 8 stood this way.';
+  return { deg: r, dir, note: `${note} The angle on its own doesn't show whether your back will hurt; tapping by eye is also rough, so treat it as a guide.` };
 }
 
 // Signed knee deviation in the frontal plane. Positive = knee drifts toward the midline (valgus).
@@ -72,7 +152,8 @@ export function stanceProblem(px, view) {
 }
 
 /** @param view 'front' | 'side' when the person told us which photo it is (the guess from shoulder width can be wrong). */
-export function analyse(px, view = viewOf(px)) {
+/** @param mask optional person outline from landmarksFrom (side view: back curves). */
+export function analyse(px, view = viewOf(px), mask = null, imgW = mask?.w, imgH = mask?.h) {
   const findings = [], metrics = [], labels = [];
   const add = (f) => findings.push(f);
 
@@ -153,7 +234,14 @@ export function analyse(px, view = viewOf(px)) {
       fix: ['Half-kneeling hip-flexor stretch', 'Hamstring floss / stretch'],
       ids: [['yKneelingHipFlexor', '2×30 s each side'], ['yHamstringStretch', '2×30 s each side']] });
     // Hips pushed ahead of the ankles with the shoulders behind them: a sway-back stance.
-    if (hipFwd > 12 && shFwd < 0) add({ title: 'Hips pushed forward (sway-back)',
+    const sway = hipFwd > 12 && shFwd < 0;
+    const curves = backCurves(backOutline(mask, s, face, imgW, imgH), torso, face);
+    if (curves) {
+      metrics.push(['Upper-back curve (outline)', `${curves.upper.toFixed(0)}% of torso`, curves.upper > BACK_LIMITS.upperPct]);
+      metrics.push(['Lower-back curve (outline)', `${curves.lower.toFixed(0)}% of torso`, curves.lower > BACK_LIMITS.lowerPct]);
+      backFindings(curves, sway).forEach(add);
+    }
+    if (sway) add({ title: 'Hips pushed forward (sway-back)',
       why: 'Hips sit ahead of your ankles and shoulders lean back. Glute and core work is a common place to start.',
       fix: ['Glute bridge', 'Dead bug', 'Kneeling hip-flexor stretch'],
       ids: [['gluteBridge', '2×12'], ['deadBug', '2×8 each side'], ['yKneelingHipFlexor', '2×30 s each side']] });

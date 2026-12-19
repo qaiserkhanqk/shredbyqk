@@ -1,0 +1,3228 @@
+{
+ "note": "Deduped places from the pk-foods regional research (2026-12-10). Not yet added to js/places-*.js; for later review. Web research by agents, not visited or verified.",
+ "counts_by_region_raw": {
+  "PUNJAB": 48,
+  "SINDH": 46,
+  "KPK": 30,
+  "BALOCHISTAN": 31,
+  "GB": 31,
+  "ISLAMABAD": 18
+ },
+ "count": 204,
+ "places": [
+  {
+   "name": "Ilyasi Masjid pakora stalls",
+   "city": "Abbottabad",
+   "area": "Nawanshehr",
+   "type": "cart",
+   "signature": [
+    "pakoray",
+    "chapli kebab"
+   ],
+   "sources": [
+    "https://dailytimes.com.pk/290410/the-glorious-wonder-abbotabads-ilyasi-masjid/"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Khan Chapli Kebab House",
+   "city": "Abbottabad",
+   "area": "(not specified)",
+   "type": "restaurant",
+   "signature": [
+    "chapli kebab"
+   ],
+   "sources": [
+    "https://www.apricottours.pk/food-in-abbottabad/"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Hunza Food Pavilion by Laal Shehzadi",
+   "city": "Aliabad, Hunza",
+   "area": "Aliabad",
+   "type": "restaurant",
+   "signature": [
+    "chapshuro",
+    "dawdo soup",
+    "girgir aloo",
+    "hoilo garma",
+    "maltash giyaling"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/7-most-popular-restaurants-in-hunza-local-cuisines-pizzas-desi-more"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Cafe Culture Hunza",
+   "city": "Altit, Hunza",
+   "area": "Fort Road near Altit Fort",
+   "type": "restaurant",
+   "signature": [
+    "walnut chapati",
+    "rose dumplings"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/7-most-popular-restaurants-in-hunza-local-cuisines-pizzas-desi-more"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Haji Rasheed Sweets and Bakers",
+   "city": "Bahawalpur",
+   "area": "Model Town",
+   "type": "bakery",
+   "signature": [
+    "ras malai",
+    "falooda",
+    "dahi bhalay"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/best-street-food-of-bahawalpur"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Speen Sar",
+   "city": "Bannu",
+   "area": "near Azad Mandi",
+   "type": "old_shop",
+   "signature": [
+    "nishasta halwa (breakfast)"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/pakistan/in-pakistans-bannu-people-start-their-day-with-a-sugar-rush-2628310"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Pehlwan Rewri",
+   "city": "Chakwal",
+   "area": "",
+   "type": "old_shop",
+   "signature": [
+    "rewri"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1223272/pehlwan-rewri-a-cultural-hallmark"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Razzar Sweet (Chacha Halwai's shop)",
+   "city": "Charsadda",
+   "area": "Rajjar bazaar",
+   "type": "old_shop",
+   "signature": [
+    "rajjar mithai"
+   ],
+   "sources": [
+    "https://dailytimes.com.pk/1184714/di-khans-sohan-halwa-rajjar-methai-of-charsadda-and-mardani-peera/"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Chilas bazaar dhabas",
+   "city": "Chilas",
+   "area": "KKH / bazaar",
+   "type": "dhaba",
+   "signature": [
+    "dal chawal",
+    "mutton karahi",
+    "chapli kebab"
+   ],
+   "sources": [
+    "https://www.tripbase.com/destinations/chilas-pakistan/food/"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Qadeemi Sohan Halwa",
+   "city": "Dera Ismail Khan",
+   "area": "Topanwala Bazaar",
+   "type": "old_shop",
+   "signature": [
+    "sohan halwa"
+   ],
+   "sources": [
+    "https://au.trip.com/travel-guide/foods/Dera%20Ismail%20Khan-1923556-restaurant/Qadeemi%20Sohan%20Halwa-46321352"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Al Mashur Halwa Puri",
+   "city": "Faisalabad",
+   "area": "Aminpur Bazaar",
+   "type": "old_shop",
+   "signature": [
+    "halwa puri"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/ghanta-ghar-faisalabad.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Food Center Restaurant",
+   "city": "Faisalabad",
+   "area": "Jhang Bazaar",
+   "type": "restaurant",
+   "signature": [
+    "mutton karahi"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/ghanta-ghar-faisalabad.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Jalandhar Fish Shop & Fish BBQ",
+   "city": "Faisalabad",
+   "area": "Bhawana Bazaar",
+   "type": "restaurant",
+   "signature": [
+    "fish BBQ"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/ghanta-ghar-faisalabad.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Ludhiana Foods",
+   "city": "Faisalabad",
+   "area": "Kutchery Bazaar, Ghanta Ghar",
+   "type": "restaurant",
+   "signature": [
+    "fish BBQ"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/ghanta-ghar-faisalabad.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Chiniot Biryani & Kunna",
+   "city": "Faisalabad/Chiniot",
+   "area": "",
+   "type": "restaurant",
+   "signature": [
+    "mutton kunna",
+    "biryani"
+   ],
+   "sources": [
+    "https://www.foodpanda.pk/restaurant/w5pu/chiniot-biryani-and-kunna/reviews"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Rewayat Restaurant",
+   "city": "Ganish, Hunza",
+   "area": "Ganish village",
+   "type": "restaurant",
+   "signature": [
+    "handi platters",
+    "breakfast"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/7-most-popular-restaurants-in-hunza-local-cuisines-pizzas-desi-more"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Canopy Nexus",
+   "city": "Gilgit",
+   "area": "Jutial",
+   "type": "restaurant",
+   "signature": [
+    "mamtu (fusion)"
+   ],
+   "sources": [
+    "https://travelsetu.com/guide/gilgit-tourism/food-in-gilgit"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Gilgit bazaar dry-fruit stalls",
+   "city": "Gilgit",
+   "area": "Main bazaar",
+   "type": "cart",
+   "signature": [
+    "dried apricots",
+    "walnuts",
+    "mulberries"
+   ],
+   "sources": [
+    "https://www.tripbase.com/destinations/gilgit-pakistan/food/"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Khunjerab Cafe",
+   "city": "Gilgit",
+   "area": "Gilgit",
+   "type": "restaurant",
+   "signature": [
+    "gyaling with namkeen chai"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/top-10-local-dishes-of-gilgit-baltistan-exquisite-meaty-pies-desserts-teas"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Madina Hotel 2",
+   "city": "Gilgit",
+   "area": "Babar Road, near Lalik Jan Stadium",
+   "type": "restaurant",
+   "signature": [
+    "chapshuro",
+    "harisa"
+   ],
+   "sources": [
+    "https://travelsetu.com/guide/gilgit-tourism/food-in-gilgit"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Mountain Cup Café",
+   "city": "Gilgit",
+   "area": "Jutial",
+   "type": "restaurant",
+   "signature": [
+    "teas",
+    "gyaling"
+   ],
+   "sources": [
+    "https://travelsetu.com/guide/gilgit-tourism/food-in-gilgit"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Butt Karahi by Usman Tahir",
+   "city": "Gujar Khan",
+   "area": "GT Road, Mandra",
+   "type": "dhaba",
+   "signature": [
+    "karahi"
+   ],
+   "sources": [
+    "https://www.enprimeurclub.com/restaurants/butt-karahi-by-usman-tahir-gujar-khan-restaurant"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Brandreth Gate camel kebab & pakora vendor",
+   "city": "Gujranwala",
+   "area": "Old town, Brandreth Gate",
+   "type": "cart",
+   "signature": [
+    "camel kebab",
+    "pakora"
+   ],
+   "sources": [
+    "https://migrationology.com/gujranwala-food-tour/"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Khizar Tikka Shop",
+   "city": "Gujranwala",
+   "area": "",
+   "type": "restaurant",
+   "signature": [
+    "mutton tikka",
+    "lamb chops",
+    "gola kebab",
+    "karahi"
+   ],
+   "sources": [
+    "https://migrationology.com/gujranwala-food-tour/"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Shahbaz Tikka",
+   "city": "Gujranwala",
+   "area": "G.T. Road",
+   "type": "restaurant",
+   "signature": [
+    "tikka",
+    "chirray"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1727924"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Bozlanj Traditional Restaurant",
+   "city": "Gulmit, Gojal",
+   "area": "near Gulmit Polo Ground",
+   "type": "restaurant",
+   "signature": [
+    "gral with mulberry",
+    "ghilmindi",
+    "molida",
+    "qaq moch",
+    "quruth moch",
+    "bozlanj tea"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1669686"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Gwadar boat café",
+   "city": "Gwadar",
+   "area": "seafront",
+   "type": "cart",
+   "signature": [
+    "tea"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/node/2111196"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Gwadar halwa shops",
+   "city": "Gwadar",
+   "area": "Gwadar bazaar",
+   "type": "old_shop",
+   "signature": [
+    "Gwadari halwa"
+   ],
+   "sources": [
+    "https://artsandculture.google.com/story/6gUxJcsO3FXgLQ"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Khyber Shinwari Restaurant",
+   "city": "Gwadar",
+   "area": "",
+   "type": "restaurant",
+   "signature": [
+    "Shinwari karahi",
+    "tikka"
+   ],
+   "sources": [
+    "https://uk.trip.com/travel-guide/foods/Gwadar%20Tehsil-1922016-restaurant/Khyber%20Shinwari%20Restaurant-136824296"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Marines Lounge",
+   "city": "Gwadar",
+   "area": "Marine Drive",
+   "type": "restaurant",
+   "signature": [
+    "local seafood",
+    "meat dishes"
+   ],
+   "sources": [
+    "https://evendo.com/locations/pakistan/gwadar/bar/marines-lounge"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Hub Chowki highway hotels",
+   "city": "Hub",
+   "area": "N25 entry from Karachi",
+   "type": "dhaba",
+   "signature": [
+    "karahi",
+    "sajji",
+    "rosh"
+   ],
+   "sources": [
+    "https://thefridaytimes.com/01-Apr-2016/let-them-eat-cakes"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Makkah Bakers",
+   "city": "Hub",
+   "area": "Hub Bazaar, opposite PSO pump",
+   "type": "bakery",
+   "signature": [
+    "Mastung cake"
+   ],
+   "sources": [
+    "https://thefridaytimes.com/01-Apr-2016/let-them-eat-cakes"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Chapshoro Point",
+   "city": "Hunza",
+   "area": "KKH",
+   "type": "cart",
+   "signature": [
+    "chapshuro"
+   ],
+   "sources": [
+    "https://wanderlog.com/place/details/11146998/chapshoro-point"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Bombay Bakery",
+   "city": "Hyderabad",
+   "area": "Saddar/Cantonment",
+   "type": "bakery",
+   "signature": [
+    "coffee cake",
+    "walnut cake",
+    "macaroons"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1190385"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Haji Rabri",
+   "city": "Hyderabad",
+   "area": "Pakka Qila / Shahi Bazaar",
+   "type": "old_shop",
+   "signature": [
+    "rabri"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/743194"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Chattha's",
+   "city": "Islamabad",
+   "area": "Tariq Market, F-10/2",
+   "type": "restaurant",
+   "signature": [
+    "wholewheat tandoori paratha",
+    "daal chana in desi ghee",
+    "nihari",
+    "halwa puri nashta",
+    "daal makhni"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1176448"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Hot N Spicy (Islamabad)",
+   "city": "Islamabad",
+   "area": "Islamabad branch (sector not given in source)",
+   "type": "restaurant",
+   "signature": [
+    "(source names no dishes; Karachi chain known for rolls, unverified)"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/node/2610462"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Maantu Gul Kitchen",
+   "city": "Islamabad",
+   "area": "Beside Faisal Mosque",
+   "type": "dhaba",
+   "signature": [
+    "mantu",
+    "chapshuro",
+    "special paratha",
+    "cheese paratha",
+    "mitha paratha",
+    "dawdoo soup",
+    "chamus (apricot juice)"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1185925"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Sanaullah's tandoori chai stall",
+   "city": "Islamabad",
+   "area": "Upmarket sector street stall (exact spot not given)",
+   "type": "cart",
+   "signature": [
+    "tandoori chai"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1497007"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Sattar Buksh (Islamabad)",
+   "city": "Islamabad",
+   "area": "Gol Market, F-7",
+   "type": "restaurant",
+   "signature": [
+    "Karachi-style street food",
+    "paratha rolls"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/amp/1174708"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Sea Buckthorn",
+   "city": "Islamabad",
+   "area": "Najam Market, F-8/4 (rooftop)",
+   "type": "restaurant",
+   "signature": [
+    "Hunza mantu",
+    "giyaling",
+    "chapshuro",
+    "girgir chicken",
+    "hosar-i-kham",
+    "yak steak",
+    "walnut cake"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1181101"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Student Biryani (Islamabad)",
+   "city": "Islamabad",
+   "area": "Islamabad branch (sector not given in source)",
+   "type": "restaurant",
+   "signature": [
+    "biryani (from name; source names no dishes)"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/node/2610462"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Wild Thyme",
+   "city": "Islamabad",
+   "area": "E-7",
+   "type": "restaurant",
+   "signature": [
+    "chapshuro",
+    "Hunza dishes"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1315816"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Al-Manzar Restaurant",
+   "city": "Jamshoro",
+   "area": "Indus riverbank",
+   "type": "restaurant",
+   "signature": [
+    "pallo fish"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1860327"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Agha Sajji",
+   "city": "Karachi",
+   "area": "Burns Road",
+   "type": "restaurant",
+   "signature": [
+    "sajji"
+   ],
+   "sources": [
+    "https://www.graana.com/blog/a-guide-to-burns-road-karachi"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Al Naz Biryani",
+   "city": "Karachi",
+   "area": "multiple",
+   "type": "restaurant",
+   "signature": [
+    "biryani"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/must-have-desi-food-items-karachi.html"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Al-Asif",
+   "city": "Karachi",
+   "area": "Sohrab Goth",
+   "type": "dhaba",
+   "signature": [
+    "Afghani boti"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1175767"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "BBQ Tonight",
+   "city": "Karachi",
+   "area": "Clifton",
+   "type": "restaurant",
+   "signature": [
+    "malai boti",
+    "karahi",
+    "tikka"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1175767"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Baloch Ice Cream",
+   "city": "Karachi",
+   "area": "Boat Basin",
+   "type": "old_shop",
+   "signature": [
+    "ice cream",
+    "kulfi"
+   ],
+   "sources": [
+    "https://tribune.com.pk/article/76587/in-the-karachi-vs-lahore-food-debate-boat-basin-tips-the-scale-in-favour-of-the-city-of-lights"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Dehli Rabri House",
+   "city": "Karachi",
+   "area": "Burns Road",
+   "type": "old_shop",
+   "signature": [
+    "rabri"
+   ],
+   "sources": [
+    "https://www.graana.com/blog/a-guide-to-burns-road-karachi"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Dera",
+   "city": "Karachi",
+   "area": "Boat Basin, Clifton",
+   "type": "restaurant",
+   "signature": [
+    "halwa puri",
+    "lassi"
+   ],
+   "sources": [
+    "https://tribune.com.pk/article/76587/in-the-karachi-vs-lahore-food-debate-boat-basin-tips-the-scale-in-favour-of-the-city-of-lights"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Dhamthal Sweets",
+   "city": "Karachi",
+   "area": "FB Area Block 7",
+   "type": "bakery",
+   "signature": [
+    "halwa puri",
+    "nimko"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/must-have-desi-food-items-karachi.html"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Dhoraji gola ganda stalls",
+   "city": "Karachi",
+   "area": "Dhoraji Colony",
+   "type": "cart",
+   "signature": [
+    "gola ganda"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1175767"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Do Darya food strip",
+   "city": "Karachi",
+   "area": "DHA Phase 8 seafront",
+   "type": "restaurant",
+   "signature": [
+    "seafood",
+    "BBQ"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/do-darya-karachi.html"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Food Centre",
+   "city": "Karachi",
+   "area": "Burns Road",
+   "type": "old_shop",
+   "signature": [
+    "fry kebab"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1175767"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Ghousia Nalli Biryani",
+   "city": "Karachi",
+   "area": "Hussainabad",
+   "type": "cart",
+   "signature": [
+    "nalli biryani"
+   ],
+   "sources": [
+    "https://food.tribune.com.pk/en/blog/ghousia-nalli-biryani-the-legendary-eats-of-karachi"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Haji Sahib's Malbari Cafe (Joona Masjid Hotel)",
+   "city": "Karachi",
+   "area": "Lyari, Ali Mohammad Mohalla",
+   "type": "dhaba",
+   "signature": [
+    "goli paratha",
+    "daal makhni",
+    "keema",
+    "samovar chai"
+   ],
+   "sources": [
+    "https://dawn.com/news/1284018"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Hanifia",
+   "city": "Karachi",
+   "area": "Boat Basin",
+   "type": "old_shop",
+   "signature": [
+    "bun burger"
+   ],
+   "sources": [
+    "https://tribune.com.pk/article/76587/in-the-karachi-vs-lahore-food-debate-boat-basin-tips-the-scale-in-favour-of-the-city-of-lights"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Hasan Square iftar drink stalls",
+   "city": "Karachi",
+   "area": "Hasan Square, Gulshan",
+   "type": "cart",
+   "signature": [
+    "doodh soda",
+    "sharbat"
+   ],
+   "sources": [
+    "https://dunyanews.tv/en/LifeStyle/440250-The-most-sought-after-sherbets-for-iftar-"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Hot N Spicy",
+   "city": "Karachi",
+   "area": "multiple",
+   "type": "restaurant",
+   "signature": [
+    "chicken chutney roll"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1175767"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Hussainabad Food Street",
+   "city": "Karachi",
+   "area": "Hussainabad, FB Area",
+   "type": "cart",
+   "signature": [
+    "kata-kat",
+    "chargha",
+    "Balochi tikka",
+    "nalli biryani",
+    "haleem",
+    "chaat"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/node/2348246"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Hyderabad Colony achar & Deccani stalls",
+   "city": "Karachi",
+   "area": "Hyderabad Colony",
+   "type": "cart",
+   "signature": [
+    "Hyderabadi achar",
+    "bagharay baingan"
+   ],
+   "sources": [
+    "https://tribune.com.pk/story/2597664/karachis-ramazan-flavours-delight-citizens"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Javed (Javaid) Nihari",
+   "city": "Karachi",
+   "area": "Federal B Area; Bahadurabad",
+   "type": "restaurant",
+   "signature": [
+    "nihari"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/must-have-desi-food-items-karachi.html"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Karachi Broast",
+   "city": "Karachi",
+   "area": "Boat Basin",
+   "type": "restaurant",
+   "signature": [
+    "broast"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1175767"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Karachi Haleem",
+   "city": "Karachi",
+   "area": "Burns Road (Pak Mansion); Hussainabad; multiple",
+   "type": "old_shop",
+   "signature": [
+    "haleem"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/must-have-desi-food-items-karachi.html"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Keamari crab boats",
+   "city": "Karachi",
+   "area": "Keamari harbour",
+   "type": "restaurant",
+   "signature": [
+    "crab karahi",
+    "crab lollipops"
+   ],
+   "sources": [
+    "https://www.saveur.com/crabbing-dinner-cruises-in-karachis-keamari-harbor"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Khatri Food Spot",
+   "city": "Karachi",
+   "area": "DHA; Clifton; Gulistan-e-Jauhar",
+   "type": "cart",
+   "signature": [
+    "samosa",
+    "pakora",
+    "kachori"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/must-have-desi-food-items-karachi.html"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Kolachi",
+   "city": "Karachi",
+   "area": "Do Darya, DHA Phase 8",
+   "type": "fine_dining",
+   "signature": [
+    "Peshawari karahi",
+    "seafood",
+    "BBQ"
+   ],
+   "sources": [
+    "https://propakistani.pk/foodnama/10-best-fine-dining-restaurants-in-karachi/"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Kundan Broast",
+   "city": "Karachi",
+   "area": "Karsaz",
+   "type": "restaurant",
+   "signature": [
+    "quarter broast"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1175767"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Lal Qila",
+   "city": "Karachi",
+   "area": "Shahrah-e-Faisal",
+   "type": "restaurant",
+   "signature": [
+    "Mughlai buffet"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/fine-dining-restaurants-karachi.html"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Meerath Kabab House",
+   "city": "Karachi",
+   "area": "Gurumandir",
+   "type": "old_shop",
+   "signature": [
+    "chicken behari tikka"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1175767"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Noorani Kabab House",
+   "city": "Karachi",
+   "area": "Shahrah-e-Quaideen",
+   "type": "old_shop",
+   "signature": [
+    "kata-kat"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1175767"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Okra",
+   "city": "Karachi",
+   "area": "Zamzama",
+   "type": "fine_dining",
+   "signature": [
+    "European"
+   ],
+   "sources": [
+    "https://propakistani.pk/foodnama/10-best-fine-dining-restaurants-in-karachi/"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Rashid Seafood",
+   "city": "Karachi",
+   "area": "East Wharf, Keamari",
+   "type": "restaurant",
+   "signature": [
+    "prawn karahi",
+    "crab",
+    "fried fish"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/must-have-desi-food-items-karachi.html"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Roll Inn",
+   "city": "Karachi",
+   "area": "Boat Basin",
+   "type": "cart",
+   "signature": [
+    "paratha roll"
+   ],
+   "sources": [
+    "https://tribune.com.pk/article/76587/in-the-karachi-vs-lahore-food-debate-boat-basin-tips-the-scale-in-favour-of-the-city-of-lights"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Sabir Nihari",
+   "city": "Karachi",
+   "area": "multiple",
+   "type": "restaurant",
+   "signature": [
+    "nihari"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/must-have-desi-food-items-karachi.html"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Shaikh Abdul Ghaffar Kabab House",
+   "city": "Karachi",
+   "area": "off Shaheed-e-Millat Road",
+   "type": "old_shop",
+   "signature": [
+    "malai boti",
+    "seekh kebab"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1175767"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Student Biryani",
+   "city": "Karachi",
+   "area": "Saddar; multiple",
+   "type": "restaurant",
+   "signature": [
+    "chicken biryani",
+    "mutton biryani"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/must-have-desi-food-items-karachi.html"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Tandoori Hut",
+   "city": "Karachi",
+   "area": "Boat Basin",
+   "type": "restaurant",
+   "signature": [
+    "tikka",
+    "behari kebab"
+   ],
+   "sources": [
+    "https://tribune.com.pk/article/76587/in-the-karachi-vs-lahore-food-debate-boat-basin-tips-the-scale-in-favour-of-the-city-of-lights"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Usmania",
+   "city": "Karachi",
+   "area": "Gulshan-e-Iqbal",
+   "type": "restaurant",
+   "signature": [
+    "karahi"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1175767"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Waheed Kabab House",
+   "city": "Karachi",
+   "area": "Burns Road; Gulshan-e-Iqbal",
+   "type": "old_shop",
+   "signature": [
+    "fry kebab"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/must-have-desi-food-items-karachi.html"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Waheed Nihari",
+   "city": "Karachi",
+   "area": "Burns Road",
+   "type": "old_shop",
+   "signature": [
+    "nihari"
+   ],
+   "sources": [
+    "https://tribune.com.pk/article/20813/karachi-burns-road-the-holy-grail-for-foodies"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Yadgar Fish",
+   "city": "Karachi",
+   "area": "Jail Road, Jamshed Quarters",
+   "type": "restaurant",
+   "signature": [
+    "fried fish"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/must-have-desi-food-items-karachi.html"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Zahid Nihari",
+   "city": "Karachi",
+   "area": "Gulshan-e-Iqbal",
+   "type": "restaurant",
+   "signature": [
+    "nihari"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/must-have-desi-food-items-karachi.html"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Art Café",
+   "city": "Karimabad, Hunza",
+   "area": "Karimabad",
+   "type": "restaurant",
+   "signature": [
+    "French toast"
+   ],
+   "sources": [
+    "https://gopleiades.com/7-best-cafes-and-restaurants-in-hunza-for-tourists/"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Café de Hunza",
+   "city": "Karimabad, Hunza",
+   "area": "Karimabad Road",
+   "type": "restaurant",
+   "signature": [
+    "walnut cake",
+    "pancakes",
+    "omelettes"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/7-most-popular-restaurants-in-hunza-local-cuisines-pizzas-desi-more"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Hidden Paradise Hunza",
+   "city": "Karimabad, Hunza",
+   "area": "Bazaar",
+   "type": "restaurant",
+   "signature": [
+    "chapshuro",
+    "batering dawdo (apricot soup)",
+    "tazmic potato"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/7-most-popular-restaurants-in-hunza-local-cuisines-pizzas-desi-more"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Pizza Pamir",
+   "city": "Karimabad, Hunza",
+   "area": "Baltit Fort Road",
+   "type": "restaurant",
+   "signature": [
+    "yak pizza",
+    "Pamiro special pizza"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/7-most-popular-restaurants-in-hunza-local-cuisines-pizzas-desi-more"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Kasur Food Street",
+   "city": "Kasur",
+   "area": "City centre",
+   "type": "cart",
+   "signature": [
+    "kebab",
+    "tikka",
+    "Kasuri fish",
+    "falooda"
+   ],
+   "sources": [
+    "https://pfa.gop.pk/kasur-district/"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Serena Khaplu Palace",
+   "city": "Khaplu",
+   "area": "Khaplu Fort",
+   "type": "fine_dining",
+   "signature": [
+    "apricot cake"
+   ],
+   "sources": [
+    "https://skardu.pk/traditional-foods-of-baltistan-skardu-shigar-khaplu/"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Khushab dodha shops",
+   "city": "Khushab",
+   "area": "",
+   "type": "old_shop",
+   "signature": [
+    "dodha"
+   ],
+   "sources": [
+    "https://tribune.com.pk/story/2234164/entertainment"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Haji Muhammad Essa Tareen's rosh restaurant",
+   "city": "Kuchlak",
+   "area": "Quetta-Islamabad highway",
+   "type": "dhaba",
+   "signature": [
+    "rosh (~800 pieces/day)"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/pakistan/in-pakistans-balochistan-the-flavours-of-ramadan-are-slow-cooked-into-rosh-1853791"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Amritsari Hareesa",
+   "city": "Lahore",
+   "area": "Nisbat Road / Gawalmandi",
+   "type": "old_shop",
+   "signature": [
+    "hareesa"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Andaaz Restaurant",
+   "city": "Lahore",
+   "area": "Fort Road Food Street",
+   "type": "fine_dining",
+   "signature": [
+    "Mughlai/Lahori"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/historic-food-streets-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Baba Ji Kulfi Walay",
+   "city": "Lahore",
+   "area": "Muslim Town",
+   "type": "cart",
+   "signature": [
+    "kulfi falooda"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Bashir Darul Mahi",
+   "city": "Lahore",
+   "area": "",
+   "type": "restaurant",
+   "signature": [
+    "fried fish"
+   ],
+   "sources": [
+    "https://dailytimes.com.pk/493974/what-food-items-various-cities-of-pakistan-are-famous-for/"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Butt Karahi",
+   "city": "Lahore",
+   "area": "Lakshmi Chowk",
+   "type": "restaurant",
+   "signature": [
+    "chicken karahi",
+    "desi ghee karahi"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/historic-food-streets-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Butt Sweets",
+   "city": "Lahore",
+   "area": "Lakshmi Chowk",
+   "type": "old_shop",
+   "signature": [
+    "halwa puri"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Cafe Riaz",
+   "city": "Lahore",
+   "area": "Samanabad",
+   "type": "restaurant",
+   "signature": [
+    "taka tak"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Chaman Ice Cream",
+   "city": "Lahore",
+   "area": "multiple",
+   "type": "old_shop",
+   "signature": [
+    "mango pista badam ice cream"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Cooco's Den",
+   "city": "Lahore",
+   "area": "Fort Road Food Street",
+   "type": "restaurant",
+   "signature": [
+    "Lahori BBQ"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/historic-food-streets-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Feeka Lassi",
+   "city": "Lahore",
+   "area": "Gawalmandi",
+   "type": "old_shop",
+   "signature": [
+    "peray wali lassi"
+   ],
+   "sources": [
+    "https://tribune.com.pk/story/2474018/entertainment"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Haji Sardar Fish",
+   "city": "Lahore",
+   "area": "Gawalmandi",
+   "type": "old_shop",
+   "signature": [
+    "fried fish"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/historic-food-streets-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Haveli Restaurant",
+   "city": "Lahore",
+   "area": "Fort Road Food Street",
+   "type": "fine_dining",
+   "signature": [
+    "Lahori BBQ",
+    "karahi"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/historic-food-streets-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Ilyas Dumba Karahi",
+   "city": "Lahore",
+   "area": "",
+   "type": "restaurant",
+   "signature": [
+    "dumba (mutton) karahi"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Jeda Lassi",
+   "city": "Lahore",
+   "area": "Gumti Bazaar",
+   "type": "old_shop",
+   "signature": [
+    "lassi"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Jeela Chanay Wala",
+   "city": "Lahore",
+   "area": "Shadbagh",
+   "type": "cart",
+   "signature": [
+    "murgh cholay"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Kashmiri Daal Chawal",
+   "city": "Lahore",
+   "area": "Lakshmi Chowk",
+   "type": "old_shop",
+   "signature": [
+    "daal chawal"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/historic-food-streets-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Khalifa Bakers",
+   "city": "Lahore",
+   "area": "Walled City",
+   "type": "bakery",
+   "signature": [
+    "nan khatai"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Khalifa Sajji",
+   "city": "Lahore",
+   "area": "Garhi Shahu",
+   "type": "restaurant",
+   "signature": [
+    "sajji"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Laddu peethi stall (Ijaz Ahmed)",
+   "city": "Lahore",
+   "area": "Karim Block, Iqbal Town",
+   "type": "cart",
+   "signature": [
+    "laddu peethi",
+    "aloo bukhara sharbat"
+   ],
+   "sources": [
+    "https://tribune.com.pk/story/1290673/entertainment"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Latif Hotel",
+   "city": "Lahore",
+   "area": "Copper Road, near Lakshmi Chowk",
+   "type": "old_shop",
+   "signature": [
+    "daal chawal"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Mamoo Siri Paaye",
+   "city": "Lahore",
+   "area": "Sultanpura",
+   "type": "old_shop",
+   "signature": [
+    "siri paye"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Muhammadi Nihari",
+   "city": "Lahore",
+   "area": "",
+   "type": "old_shop",
+   "signature": [
+    "nihari"
+   ],
+   "sources": [
+    "https://dailytimes.com.pk/493974/what-food-items-various-cities-of-pakistan-are-famous-for/"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Nisbat Gol Gappey",
+   "city": "Lahore",
+   "area": "Nisbat Road, Lakshmi Chowk",
+   "type": "cart",
+   "signature": [
+    "gol gappay"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/historic-food-streets-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Phajjay Key Paaye",
+   "city": "Lahore",
+   "area": "Walled City",
+   "type": "old_shop",
+   "signature": [
+    "siri paye"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Riaz Falooda",
+   "city": "Lahore",
+   "area": "Old Anarkali",
+   "type": "old_shop",
+   "signature": [
+    "falooda",
+    "kulfi falooda"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/historic-food-streets-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Saadiq Murgh Cholay",
+   "city": "Lahore",
+   "area": "Gawalmandi",
+   "type": "old_shop",
+   "signature": [
+    "murgh cholay"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/historic-food-streets-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Sadiq Halwa Puri",
+   "city": "Lahore",
+   "area": "",
+   "type": "old_shop",
+   "signature": [
+    "halwa puri"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Saleem's makhan pera shop",
+   "city": "Lahore",
+   "area": "Gawalmandi",
+   "type": "old_shop",
+   "signature": [
+    "makhan pera",
+    "lassi",
+    "kulcha"
+   ],
+   "sources": [
+    "https://tribune.com.pk/story/2474018/entertainment"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Waris Nihari",
+   "city": "Lahore",
+   "area": "",
+   "type": "old_shop",
+   "signature": [
+    "nihari"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/restaurants-best-desi-food-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Yousaf Falooda",
+   "city": "Lahore",
+   "area": "Gawalmandi",
+   "type": "old_shop",
+   "signature": [
+    "falooda"
+   ],
+   "sources": [
+    "https://www.zameen.com/blog/historic-food-streets-lahore.html"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Landi Kotal bazaar karahi and tikka shops",
+   "city": "Landi Kotal (Khyber)",
+   "area": "Main bazaar",
+   "type": "dhaba",
+   "signature": [
+    "mutton karahi",
+    "seekh tikka",
+    "pattay dany"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1984667"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Makkah Hotel (Bawani)",
+   "city": "Lasbela",
+   "area": "Quetta-Karachi highway (N25)",
+   "type": "dhaba",
+   "signature": [
+    "sajji",
+    "namkeen rosh",
+    "free daal and sabzi"
+   ],
+   "sources": [
+    "https://thefridaytimes.com/01-Apr-2016/let-them-eat-cakes"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Madyan Trout Park",
+   "city": "Madyan (Swat)",
+   "area": "Madyan",
+   "type": "restaurant",
+   "signature": [
+    "golden trout",
+    "brown trout fry"
+   ],
+   "sources": [
+    "https://dawn.com/news/amp/1856734"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Takht Bhai Kabab",
+   "city": "Mardan",
+   "area": "Takht Bhai",
+   "type": "dhaba",
+   "signature": [
+    "chapli kebab (buffalo)"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1196602"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Makkah Hotel (Kadkochah)",
+   "city": "Mastung",
+   "area": "Quetta-Karachi highway (N25)",
+   "type": "dhaba",
+   "signature": [
+    "chai",
+    "Mastung cake"
+   ],
+   "sources": [
+    "https://thefridaytimes.com/01-Apr-2016/let-them-eat-cakes"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Sharjah Bakers",
+   "city": "Mastung",
+   "area": "",
+   "type": "bakery",
+   "signature": [
+    "Mastung cake"
+   ],
+   "sources": [
+    "https://thefridaytimes.com/01-Apr-2016/let-them-eat-cakes"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Nasar Khan's warjale roadside eatery",
+   "city": "Mingora (Swat)",
+   "area": "roadside",
+   "type": "dhaba",
+   "signature": [
+    "warjalay"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/node/2599013"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Café Thar",
+   "city": "Mithi",
+   "area": "Tharparkar",
+   "type": "restaurant",
+   "signature": [
+    "bajre ki roti with butter",
+    "Thari dishes"
+   ],
+   "sources": [
+    "https://artsandculture.google.com/story/the-organic-roots-of-café-thar-soch/LAXxpK-IVRJNLQ?hl=en"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Barkat's hotel",
+   "city": "Mohmand",
+   "area": "Atta Bazaar, Baizai",
+   "type": "dhaba",
+   "signature": [
+    "beef rosh"
+   ],
+   "sources": [
+    "https://tribune.com.pk/story/2287391/entertainment"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Ahmad Food",
+   "city": "Multan",
+   "area": "",
+   "type": "old_shop",
+   "signature": [
+    "rabri falooda"
+   ],
+   "sources": [
+    "https://dailytimes.com.pk/493974/what-food-items-various-cities-of-pakistan-are-famous-for/"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Hafiz Sohan Halwa",
+   "city": "Multan",
+   "area": "Hussain Agahi Road",
+   "type": "old_shop",
+   "signature": [
+    "sohan halwa"
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Hafiz_Sohan_Halwa"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Naveed Chicken Pulao Center",
+   "city": "Multan",
+   "area": "",
+   "type": "old_shop",
+   "signature": [
+    "chicken pulao"
+   ],
+   "sources": [
+    "https://dailytimes.com.pk/493974/what-food-items-various-cities-of-pakistan-are-famous-for/"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Sabun Wali Gali",
+   "city": "Multan",
+   "area": "Haram Gate, old city",
+   "type": "old_shop",
+   "signature": [
+    "mutton korma",
+    "nihari",
+    "paye",
+    "halwa puri",
+    "kulchay",
+    "lassi",
+    "kheer"
+   ],
+   "sources": [
+    "https://tribune.com.pk/story/2494573/sabun-wali-gali-multans-iconic-culinary-haunt"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Sheedan Mushtaq Fish",
+   "city": "Multan",
+   "area": "Old Multan",
+   "type": "old_shop",
+   "signature": [
+    "fried fish"
+   ],
+   "sources": [
+    "https://dailytimes.com.pk/493974/what-food-items-various-cities-of-pakistan-are-famous-for/"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Kulcha House (AJK)",
+   "city": "Muzaffarabad",
+   "area": "near Madina Market",
+   "type": "bakery",
+   "signature": [
+    "Kashmiri kulcha"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1782210"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Pakistan Hotel (AJK)",
+   "city": "Muzaffarabad",
+   "area": "Madina Market",
+   "type": "old_shop",
+   "signature": [
+    "gushtaba"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1782210"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Nagar Famous Chapshoro Dish Point",
+   "city": "Nagar",
+   "area": "near Rakaposhi viewpoint, KKH",
+   "type": "cart",
+   "signature": [
+    "chapshuro"
+   ],
+   "sources": [
+    "https://wanderlog.com/place/details/10693062/nagar-famous-chapshoro-dish-point"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Thol Nala Zero Point",
+   "city": "Nagar/Hunza",
+   "area": "near Rakaposhi viewpoint",
+   "type": "cart",
+   "signature": [
+    "chapshuro"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/top-10-local-dishes-of-gilgit-baltistan-exquisite-meaty-pies-desserts-teas"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Taru Jabba kebab shops",
+   "city": "Nowshera",
+   "area": "Taru Jabba, GT Road",
+   "type": "dhaba",
+   "signature": [
+    "chapli kebab"
+   ],
+   "sources": [
+    "https://migrationology.com/chapli-kebab-taru-jabba/"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Glacier Breeze",
+   "city": "Passu, Gojal",
+   "area": "KKH",
+   "type": "restaurant",
+   "signature": [
+    "apricot cake"
+   ],
+   "sources": [
+    "https://travelsetu.com/guide/gilgit-tourism/food-in-gilgit"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Passu Tourist Lodge",
+   "city": "Passu, Gojal",
+   "area": "KKH",
+   "type": "restaurant",
+   "signature": [
+    "dawdo (noodle soup)"
+   ],
+   "sources": [
+    "https://thehighasia.com/?p=10191"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Yak Grill",
+   "city": "Passu, Gojal",
+   "area": "Karakoram Highway",
+   "type": "restaurant",
+   "signature": [
+    "yak burger",
+    "yak steak",
+    "yak chilli dry"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/7-most-popular-restaurants-in-hunza-local-cuisines-pizzas-desi-more"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Afghan Jalebi Wala",
+   "city": "Peshawar",
+   "area": "Board Bazaar",
+   "type": "cart",
+   "signature": [
+    "afghan jalebi"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/node/2289106"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Al-Sheikh Chargha House",
+   "city": "Peshawar",
+   "area": "Qissa Khwani",
+   "type": "restaurant",
+   "signature": [
+    "chargha"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/pakistan/peshawar-home-to-unique-culinary-gems-1203096"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Azam Shinwari Tikka Karahi",
+   "city": "Peshawar",
+   "area": "Namak Mandi",
+   "type": "restaurant",
+   "signature": [
+    "shinwari karahi",
+    "tikka"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/pakistan/peshawar-home-to-unique-culinary-gems-1203096"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Baba Wali Afghan Hotel",
+   "city": "Peshawar",
+   "area": "(old city)",
+   "type": "restaurant",
+   "signature": [
+    "kabuli pulao"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/pakistan/peshawar-home-to-unique-culinary-gems-1203096"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Bakhshu Pul kebab",
+   "city": "Peshawar",
+   "area": "Bakhshu Pul, Charsadda Road",
+   "type": "dhaba",
+   "signature": [
+    "chapli kebab"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1196602"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Chief Burger",
+   "city": "Peshawar",
+   "area": "University Road (Fawad Plaza)",
+   "type": "restaurant",
+   "signature": [
+    "chapli kebab burger"
+   ],
+   "sources": [
+    "https://theculturetrip.com/asia/pakistan/articles/peshawar-s-10-best-restaurants-exploring-pakistan-s-cuisines"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Iqbal Tikka Karahi",
+   "city": "Peshawar",
+   "area": "Namak Mandi",
+   "type": "restaurant",
+   "signature": [
+    "mutton karahi",
+    "tikka"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/pakistan/peshawar-home-to-unique-culinary-gems-1203096"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Jalil Kabab House",
+   "city": "Peshawar",
+   "area": "Hayatabad entrance / Ring Road",
+   "type": "restaurant",
+   "signature": [
+    "chapli kebab",
+    "fried fish"
+   ],
+   "sources": [
+    "https://theculturetrip.com/asia/pakistan/articles/peshawar-s-10-best-restaurants-exploring-pakistan-s-cuisines"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Jani's kachalo cart",
+   "city": "Peshawar",
+   "area": "Karimpura Bazaar",
+   "type": "cart",
+   "signature": [
+    "kachalo"
+   ],
+   "sources": [
+    "https://www.app.com.pk/features/kps-traditional-cuisines-keep-people-warm-healthy-in-winter-season/"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Karimo Kababi",
+   "city": "Peshawar",
+   "area": "Nothia",
+   "type": "old_shop",
+   "signature": [
+    "chapli kebab"
+   ],
+   "sources": [
+    "https://www.app.com.pk/features/kps-traditional-cuisines-keep-people-warm-healthy-in-winter-season/"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Mohmand Toray Kabab House",
+   "city": "Peshawar",
+   "area": "Firdous Bazaar / Charsadda Road",
+   "type": "old_shop",
+   "signature": [
+    "chapli kebab"
+   ],
+   "sources": [
+    "https://www.app.com.pk/features/kps-traditional-cuisines-keep-people-warm-healthy-in-winter-season/"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Nika Seri Pai",
+   "city": "Peshawar",
+   "area": "(old city)",
+   "type": "old_shop",
+   "signature": [
+    "siri paye with naan"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1446443"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Nisar Charsi Tikka",
+   "city": "Peshawar",
+   "area": "Namak Mandi",
+   "type": "restaurant",
+   "signature": [
+    "charsi karahi",
+    "dumba tikka"
+   ],
+   "sources": [
+    "https://artsandculture.google.com/story/WgXR7l3Qjqqpxg"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Noor Ali (Pehlawan) sweets",
+   "city": "Peshawar",
+   "area": "Qissa Khwani",
+   "type": "old_shop",
+   "signature": [
+    "DI Khan sohan halwa",
+    "rajjar mithai"
+   ],
+   "sources": [
+    "https://dailytimes.com.pk/1184714/di-khans-sohan-halwa-rajjar-methai-of-charsadda-and-mardani-peera/"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Old chai khana (samovar tea house)",
+   "city": "Peshawar",
+   "area": "Qissa Khwani",
+   "type": "old_shop",
+   "signature": [
+    "peshawari kahwa"
+   ],
+   "sources": [
+    "https://artsandculture.google.com/story/WgXR7l3Qjqqpxg"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Qissa Khwani kheer shop",
+   "city": "Peshawar",
+   "area": "Qissa Khwani",
+   "type": "old_shop",
+   "signature": [
+    "kheer"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1304688"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Shiraz Ronaq",
+   "city": "Peshawar",
+   "area": "Tehkal, University Road",
+   "type": "restaurant",
+   "signature": [
+    "buffet",
+    "bbq",
+    "chicken karahi"
+   ],
+   "sources": [
+    "https://theculturetrip.com/asia/pakistan/articles/peshawar-s-10-best-restaurants-exploring-pakistan-s-cuisines"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Syed Agha Afghani Burger",
+   "city": "Peshawar",
+   "area": "Board Bazaar",
+   "type": "cart",
+   "signature": [
+    "afghani burger"
+   ],
+   "sources": [
+    "https://thefridaytimes.com/02-Jun-2017/from-kabul-badayun-and-beyond"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Yakatoot kulfi falooda shop",
+   "city": "Peshawar",
+   "area": "Yakatoot",
+   "type": "old_shop",
+   "signature": [
+    "kulfi falooda"
+   ],
+   "sources": [
+    "https://tribune.com.pk/story/1448268/peshawar-ditches-ice-cream-cool-kulfi-falooda"
+   ],
+   "regions": [
+    "Kpk"
+   ]
+  },
+  {
+   "name": "Afghan naan bakeries",
+   "city": "Quetta",
+   "area": "Bacha Khan Chowk",
+   "type": "bakery",
+   "signature": [
+    "4-ft Afghan naan"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/pakistan/eat-pray-loave-four-feet-long-afghan-naan-is-king-of-iftar-tables-in-quetta-1845856"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Al-Dubai Restaurant and Garden",
+   "city": "Quetta",
+   "area": "Quetta Highway, city outskirts",
+   "type": "restaurant",
+   "signature": [
+    "rosh with moong daal and tandoor naan",
+    "joint with fries",
+    "salted lassi",
+    "qehwa with Irani candy",
+    "walnut cake"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1190127"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Babu Jani Bar-B-Que",
+   "city": "Quetta",
+   "area": "Circular Road near Meezan Chowk; branch on Samungli Road",
+   "type": "restaurant",
+   "signature": [
+    "namkeen tikka boti",
+    "chaanp"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1327326"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Black Diamond",
+   "city": "Quetta",
+   "area": "Quetta Highway, near Al-Dubai",
+   "type": "restaurant",
+   "signature": [
+    "Balochi/Pakistani menu"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1190127"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Café China",
+   "city": "Quetta",
+   "area": "",
+   "type": "restaurant",
+   "signature": [
+    "Chinese (family-run since 1970)"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1327326"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Gulshan Karahi House",
+   "city": "Quetta",
+   "area": "Toghi Road",
+   "type": "restaurant",
+   "signature": [
+    "karahi"
+   ],
+   "sources": [
+    "https://www.pakistantruth.com/restaurants-in-quetta/"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Hazara Restaurant (women-run)",
+   "city": "Quetta",
+   "area": "Hazara Town",
+   "type": "restaurant",
+   "signature": [
+    "Hazara dishes",
+    "fast food"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1377034"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Jaan Broast and Biryani",
+   "city": "Quetta",
+   "area": "Prince Road",
+   "type": "restaurant",
+   "signature": [
+    "broast",
+    "biryani"
+   ],
+   "sources": [
+    "https://www.pakistantruth.com/restaurants-in-quetta/"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Kabab Point",
+   "city": "Quetta",
+   "area": "Alamdar Road",
+   "type": "restaurant",
+   "signature": [
+    "kebabs"
+   ],
+   "sources": [
+    "https://restaurantguru.com/Kabab-Point-Quetta"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Kabul Jaan Restaurant",
+   "city": "Quetta",
+   "area": "",
+   "type": "restaurant",
+   "signature": [
+    "Afghan grills",
+    "Afghan rice (kabuli pulao)"
+   ],
+   "sources": [
+    "https://www.pakistantruth.com/restaurants-in-quetta/"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Kasi Road kulcha bakeries",
+   "city": "Quetta",
+   "area": "Kasi Road",
+   "type": "bakery",
+   "signature": [
+    "Afghani kulcha biscuits",
+    "shana"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/pakistan/bakers-stock-up-on-afghani-kulcha-biscuits-for-ramadan-in-pakistans-balochistan-2057896"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Lehri Sajji House",
+   "city": "Quetta",
+   "area": "off Main Jinnah Road / next to Press Club",
+   "type": "old_shop",
+   "signature": [
+    "mutton sajji",
+    "chicken sajji",
+    "mutton karahi"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1189928"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Mir Afzal Karrahi",
+   "city": "Quetta",
+   "area": "Circular Road, near M.A. Jinnah Road",
+   "type": "old_shop",
+   "signature": [
+    "mutton karahi (butter, black pepper)",
+    "chicken karahi",
+    "kattakat",
+    "brain masala"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1327326"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Naimat Kada",
+   "city": "Quetta",
+   "area": "Prince Road",
+   "type": "old_shop",
+   "signature": [
+    "halwa puri",
+    "biryani",
+    "nihari"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1327326"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Nosh by Usmania",
+   "city": "Quetta",
+   "area": "Baleli Road (Quetta-Kuchlak)",
+   "type": "restaurant",
+   "signature": [
+    "Pakistani and continental"
+   ],
+   "sources": [
+    "https://www.pakistantruth.com/restaurants-in-quetta/"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Pakistan Khaddi Kabab",
+   "city": "Quetta",
+   "area": "near Askari Park",
+   "type": "restaurant",
+   "signature": [
+    "khaddi kebab (made to order, 4-5 h)"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1327326"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Quality Sweets",
+   "city": "Quetta",
+   "area": "",
+   "type": "old_shop",
+   "signature": [
+    "pheni",
+    "Eid sweets"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/node/2276216/pakistan"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Quetta Agha Piyala Hotel",
+   "city": "Quetta",
+   "area": "Alamdar Chowk",
+   "type": "cart",
+   "signature": [
+    "chai",
+    "paratha"
+   ],
+   "sources": [
+    "https://www.foodpanda.pk/restaurant/leik/quetta-agha-piyala-hotel-alamdar-chowk-leik/reviews"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Quetta Club",
+   "city": "Quetta",
+   "area": "Cantonment",
+   "type": "fine_dining",
+   "signature": [
+    "Lebanese iftar (hummus, mezze, fattoush)"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/node/2289331"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Shah Wali Restaurant",
+   "city": "Quetta",
+   "area": "Suraj Ganj Road",
+   "type": "restaurant",
+   "signature": [
+    "Pakistani"
+   ],
+   "sources": [
+    "https://www.pakistantruth.com/restaurants-in-quetta/"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Usmania Restaurant",
+   "city": "Quetta",
+   "area": "Khojak Road near University Law College (Old Pishin Stop)",
+   "type": "restaurant",
+   "signature": [
+    "BBQ",
+    "Pakistani and continental"
+   ],
+   "sources": [
+    "https://www.pakistantruth.com/restaurants-in-quetta/"
+   ],
+   "regions": [
+    "Balochistan"
+   ]
+  },
+  {
+   "name": "Anwar Hussain Qureshi's lemon soda shop (since 1956)",
+   "city": "Rawalpindi",
+   "area": "Hospital Road",
+   "type": "old_shop",
+   "signature": [
+    "lemon soda",
+    "lemon water"
+   ],
+   "sources": [
+    "https://tribune.com.pk/story/2253711/entertainment"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Commercial Market gol gappay shop (20+ years)",
+   "city": "Rawalpindi",
+   "area": "Commercial Market, Satellite Town",
+   "type": "cart",
+   "signature": [
+    "gol gappay"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1123149/attack-of-the-munchies"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Danish Shabeer's drinks shop",
+   "city": "Rawalpindi",
+   "area": "Saddar",
+   "type": "old_shop",
+   "signature": [
+    "rabri doodh",
+    "badam doodh",
+    "lassi"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1178017"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Mohammad Khan's pathoora stall",
+   "city": "Rawalpindi",
+   "area": "Kartarpura / Banni",
+   "type": "cart",
+   "signature": [
+    "pathooray with chanay"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1120586/rawalpindi-treats-a-street-of-many-flavours"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Mohammad Qamar's drinks shop",
+   "city": "Rawalpindi",
+   "area": "Kartarpura",
+   "type": "old_shop",
+   "signature": [
+    "rabri doodh",
+    "lassi",
+    "doodh soda"
+   ],
+   "sources": [
+    "https://images.dawn.com/news/1178017"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Mohammad Rizwan's chana chaat stall",
+   "city": "Rawalpindi",
+   "area": "Commercial Market",
+   "type": "cart",
+   "signature": [
+    "chana chaat"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1953948"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Nadeem Ali's kebab stall",
+   "city": "Rawalpindi",
+   "area": "Commercial Market",
+   "type": "cart",
+   "signature": [
+    "seekh kebab"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1953948"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Pehelwan Di Hatti (kulfa shop)",
+   "city": "Rawalpindi",
+   "area": "Iqbal Road, corner of Trunk Bazaar (near Raja/Moti Bazaar)",
+   "type": "old_shop",
+   "signature": [
+    "kulfa",
+    "kulfi on a stick",
+    "falooda",
+    "kheer",
+    "badam doodh",
+    "gajar halwa (winter)"
+   ],
+   "sources": [
+    "https://www.dawn.com/news/1140660"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Super Gola Falooda",
+   "city": "Rawalpindi",
+   "area": "Banni Chowk",
+   "type": "old_shop",
+   "signature": [
+    "khoya falooda",
+    "ice gola"
+   ],
+   "sources": [
+    "https://www.arabnews.pk/pakistan/pakistans-iconic-ice-gola-keeps-its-cool-in-the-age-of-premium-ice-cream-2653087"
+   ],
+   "regions": [
+    "Islamabad"
+   ]
+  },
+  {
+   "name": "Jhal Chakian ki Mashoor Daal",
+   "city": "Sargodha",
+   "area": "Jhal Chakian (branches across Punjab)",
+   "type": "dhaba",
+   "signature": [
+    "chana-moong daal",
+    "roti"
+   ],
+   "sources": [
+    "https://tribune.com.pk/story/1912923/pit-stop-must-stop"
+   ],
+   "regions": [
+    "Punjab"
+   ]
+  },
+  {
+   "name": "Serena Shigar Fort",
+   "city": "Shigar",
+   "area": "Shigar Fort",
+   "type": "fine_dining",
+   "signature": [
+    "apricot cake",
+    "Balti dishes"
+   ],
+   "sources": [
+    "https://skardu.pk/traditional-foods-of-baltistan-skardu-shigar-khaplu/"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Nawab Achar House",
+   "city": "Shikarpur",
+   "area": "Shikarpur",
+   "type": "old_shop",
+   "signature": [
+    "Shikarpuri achar"
+   ],
+   "sources": [
+    "https://www.arabnews.com/node/2595557/amp"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Sikandar Achar House",
+   "city": "Shikarpur",
+   "area": "Shikarpur",
+   "type": "old_shop",
+   "signature": [
+    "Shikarpuri achar"
+   ],
+   "sources": [
+    "https://www.arabnews.com/node/2595557/amp"
+   ],
+   "regions": [
+    "Sindh"
+   ]
+  },
+  {
+   "name": "Cafe De North",
+   "city": "Skardu",
+   "area": "Agha Hadi Chowk",
+   "type": "restaurant",
+   "signature": [
+    "tandoori chai",
+    "chicken chilli dry"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/10-most-popular-restaurants-in-skardu-local-dishes-fast-food-more"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Dewan-e-Khas Hotel & Restaurant",
+   "city": "Skardu",
+   "area": "Skardu",
+   "type": "restaurant",
+   "signature": [
+    "prapu with muskut",
+    "tras pa",
+    "rdung balay"
+   ],
+   "sources": [
+    "https://skardu.pk/traditional-foods-of-baltistan-skardu-shigar-khaplu/"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Food Street Api Xhoq",
+   "city": "Skardu",
+   "area": "Olding Road",
+   "type": "cart",
+   "signature": [
+    "local food",
+    "handi",
+    "chowmein"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/10-most-popular-restaurants-in-skardu-local-dishes-fast-food-more"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Masha Allah Food Corner (MFC)",
+   "city": "Skardu",
+   "area": "near Alamdar Road",
+   "type": "restaurant",
+   "signature": [
+    "chicken tikka",
+    "malai boti"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/10-most-popular-restaurants-in-skardu-local-dishes-fast-food-more"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Nazara Hotel",
+   "city": "Skardu",
+   "area": "Upper Kachura Lake",
+   "type": "restaurant",
+   "signature": [
+    "trout fish",
+    "keseer"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/10-most-popular-restaurants-in-skardu-local-dishes-fast-food-more"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Shahi Dewan",
+   "city": "Skardu",
+   "area": "Maqpon Plaza, Hussaini Chowk",
+   "type": "restaurant",
+   "signature": [
+    "BBQ platters",
+    "soup",
+    "Balti food"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/10-most-popular-restaurants-in-skardu-local-dishes-fast-food-more"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  },
+  {
+   "name": "Shinwari Namak Mandi",
+   "city": "Skardu",
+   "area": "Airport Road",
+   "type": "restaurant",
+   "signature": [
+    "namkeen mutton",
+    "chicken karahi"
+   ],
+   "sources": [
+    "https://blogpakistan.pk/10-most-popular-restaurants-in-skardu-local-dishes-fast-food-more"
+   ],
+   "regions": [
+    "Gb"
+   ]
+  }
+ ]
+}

@@ -1,17 +1,32 @@
+import { visibleTests } from './fitnessage.js';
 // Coach dashboard model: turns synced rows into one card per client. Pure functions, unit tested.
-// Status, in plain words a coach can act on:
-//   inactive  – hasn't opened the app in 3+ days
-//   slipping  – opens the app but is behind this week's training days, or form dropped 10+ points
-//   on track  – everything else
+// Status, in plain words a coach can act on (17 Dec 2026, QK master prompt rev 3, section C "Replace blunt inactivity
+// rules"; was inactive / slipping / on track). Silence is not a signal: a late watch sync, a phone left at home, a
+// rest week or nothing synced yet are never "inactive". Each status says what is actually known:
+//   asked           – asked QK for support (explicit request)
+//   missed          – said "Skipping today" (or confirmed it) on 2+ planned sessions in 2 weeks [J]
+//   form            – form dropped 10+ points on last week [J] (kept from v267), or a form review is waiting
+//   not started     – nothing recorded yet (a welcome, not a warning)
+//   no recent data  – nothing synced for 3+ days [J]: could be the phone, travel or a break; neutral, no nudge
+//   paused          – the client chose a pause or finished their plan
+//   on track        – everything else (being behind this week's days without a confirmed miss is not "slipping")
 import { forSync as painForSync } from './jointflag.js';
 import { LIB as PAIN_LIB } from './library.js';
 import { lifetimeClean, progress as rewardProgress } from './rewards.js';
 import { allScores, scoreSummary } from './scores.js';
 import { e1rm } from './progression.js';
 import { foodCard, foodDayRows, foodWeekSummary } from './foodsync.js';
-import { ifStopped } from './fitnessage.js';
 import { forSync as habitsForSync, dayKey as hDay } from './habits.js';
 import { sleepBaseline } from './signals.js';
+import { perfSummary } from './coachperf.js';
+import { reviewForSync } from './joints.js';
+import { dayKey as lDay } from './load.js';
+import { forSync as moodForSync } from './mood.js';
+import { forSync as correctivesForSync } from './weaklinks.js';
+import { forSync as bloodPlanForSync } from './bloodsplan.js';
+import { brainForSync } from './brain-today.js';
+import { confirmedMisses, pauseOn, todayKey as oKey } from './opportunity.js';
+import { reportState } from './usage.js';
 
 const D = 864e5;
 export const weekStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; // Monday
@@ -45,10 +60,18 @@ export function clientCard(p, sets = [], opens = [], checks = [], { now = Date.n
   const tally = {}; for (const s of sets.filter(s => s.at >= now - 28 * D)) for (const [id, n] of Object.entries(s.faults || {})) tally[id] = (tally[id] || 0) + n;
   const topFault = Object.entries(tally).sort((a, b) => b[1] - a[1])[0] || null;
   const clean = lifetimeClean(sets.map(s => ({ ...s, ex: s.ex })));
-  const status = daysAway == null || daysAway >= 3 ? 'inactive' : daysTrained < expected || (form != null && formPrev != null && form <= formPrev - 10) ? 'slipping' : 'on track';
-  const reason = status === 'inactive' ? (daysAway == null ? 'Never opened the app' : `No app open in ${daysAway} days`)
-    : daysTrained < expected ? `${daysTrained} of ${expected} training days so far this week`
-    : status === 'slipping' ? `Form down from ${formPrev}% to ${form}%` : daysTrained >= goal ? 'Weekly goal hit' : `${daysTrained} of ${goal} days this week`;
+  const care = careWithAck(p.care || null, p.support_ack_at);
+  const formDrop = form != null && formPrev != null && form <= formPrev - 10;
+  const status = openSupport(care) ? 'asked' : care?.paused ? 'paused' : lastSeen == null ? 'not started'
+    : (care?.missed || 0) >= MISSED_MIN ? 'missed' : formDrop || care?.formReview ? 'form' : daysAway >= QUIET_DAYS ? 'no recent data' : 'on track';
+  const reason = {
+    asked: 'Asked for support',
+    paused: care?.paused?.kind === 'finished' ? 'Finished their plan by choice' : `Paused by choice${care?.paused?.until ? ` until ${care.paused.until}` : ''}`,
+    'not started': 'Nothing recorded yet',
+    missed: `Said they'd skip ${care?.missed} planned sessions in 2 weeks`,
+    form: formDrop ? `Form down from ${formPrev}% to ${form}%` : 'A form review is waiting',
+    'no recent data': `Nothing synced for ${daysAway} days. Could be the phone, travel or a break`,
+  }[status] || (daysTrained >= goal ? 'Weekly goal hit' : `${daysTrained} of ${goal} days this week`);
   return {
     id: p.id, name: p.name || 'Client', goal: p.goal, program: p.program, status, reason,
     lastSeen, daysAway, openedToday: lastSeen != null && dayKey(lastSeen) === dayKey(now),
@@ -58,35 +81,103 @@ export function clientCard(p, sets = [], opens = [], checks = [], { now = Date.n
     cleanReps: clean, medal: rewardProgress(clean).earned.at(-1) || null,
     checkin: checks.length ? checks.map(c => ({ ...c, at: ms(c.at) })).sort((a, b) => b.at - a.at)[0] : null,
     food: foodCard(p.food_week, food, now),
-    care: p.care || null,
+    care,
+    // 18 Dec 2026 (audit brief Phase 4): the shared reporting state. On the coach's side every record arrives by sync,
+    // so a quiet client is "sync missing or late", never "left" or "cancelled"; cancellation needs a billing record.
+    lifecycle: reportState({ now, membership: p.membership_status || null, pause: care?.paused ? { kind: care.paused.kind === 'finished' ? 'finished' : 'pause' } : null,
+      goalChoice: care?.paused?.kind === 'finished' ? 'finish' : null, goalAchieved: !!p.goal_reached_at, lastActiveDays: daysAway, sync: { expected: true, lastAt: lastSeen } }),
   };
 }
 
-const ORDER = { inactive: 0, slipping: 1, 'on track': 2 };
-/** Who needs you first: inactive, then slipping, then on track; longest away first. */
-export const sortCards = cards => [...cards].sort((a, b) => ORDER[a.status] - ORDER[b.status] || (b.daysAway ?? 999) - (a.daysAway ?? 999) || a.name.localeCompare(b.name));
+export const MISSED_MIN = 2;   // confirmed skips in 14 days before "missed" [J] (same rule as js/barrier.js)
+export const QUIET_DAYS = 3;   // days with nothing synced before "no recent data" (neutral) [J]
+export const QUIET_ASK_DAYS = 14; // nothing synced for 2 weeks: worth a friendly hello in "Needs you" [J]
+export const STATUSES = Object.freeze(['asked', 'missed', 'form', 'not started', 'no recent data', 'on track', 'paused']);
+/** CSS tone for each status (css/coach.css): needs you, worth a look, neutral, good. */
+export const TONE = Object.freeze({ asked: 'inactive', missed: 'inactive', form: 'slipping', 'not started': 'quiet', 'no recent data': 'quiet', paused: 'quiet', 'on track': 'on-track' });
+/** Filter groups on the coach page. */
+export const GROUP = Object.freeze({ asked: 'needs', missed: 'needs', form: 'needs', 'not started': 'quiet', 'no recent data': 'quiet', paused: 'quiet', 'on track': 'on track' });
+const ORDER = Object.fromEntries(STATUSES.map((s, i) => [s, i]));
+/** Who needs you first: a request, confirmed skips, form, then not started and no recent data; paused last. */
+export const sortCards = cards => [...cards].sort((a, b) => ORDER[a.status] - ORDER[b.status] || (b.daysAway ?? -1) - (a.daysAway ?? -1) || a.name.localeCompare(b.name));
 
 export function overview(cards) {
   const n = s => cards.filter(c => c.status === s).length;
-  return { total: cards.length, onTrack: n('on track'), slipping: n('slipping'), inactive: n('inactive'), openedToday: cards.filter(c => c.openedToday).length, prs: cards.reduce((a, c) => a + c.prs.length, 0) };
+  return { total: cards.length, onTrack: n('on track'), needs: n('asked') + n('missed') + n('form'), missed: n('missed'), form: n('form'), asked: n('asked'),
+    noData: n('no recent data'), notStarted: n('not started'), paused: n('paused'), openedToday: cards.filter(c => c.openedToday).length, prs: cards.reduce((a, c) => a + c.prs.length, 0) };
 }
 
 /**
- * "Needs you today": the few clients worth the coach's time right now, most urgent first, each with one reason and
- * one thing to do. Order: sore or rough days (look after them), gone quiet (3+ days), slipping this week, then a
- * personal best to cheer. At most `max`, one line per client.
+ * "Needs you today": the clients worth the coach's time right now, most urgent first, each with one reason and
+ * one thing to do. Order: an open request for support (always first, never cut off), sore or rough days (look after
+ * them), confirmed skips, a form drop, not started, nothing synced for 2+ weeks, then a personal best to cheer.
+ * A few days without data is never on this list (17 Dec 2026, section C). One line per client. Routine lines
+ * stop at `max`; support requests are all shown, however many there are (13 Dec 2026 review, coach.md C1: a 7th
+ * simultaneous request must not drop off).
  */
 export function needsYou(cards = [], { max = 6 } = {}) {
-  const out = [];
+  const asks = [], out = [];
   for (const c of cards) {
     const care = c.care || {};
-    if (care.pain?.length || care.rough7 >= 2) out.push({ id: c.id, name: c.name, rank: 0, why: [care.pain?.length ? `sore ${care.pain.join(', ')}` : '', care.rough7 >= 2 ? `${care.rough7} rough days this week` : ''].filter(Boolean).join(' · '), action: 'Check in' });
-    else if (c.status === 'inactive') out.push({ id: c.id, name: c.name, rank: 1, why: c.daysAway == null ? 'has not started yet' : `quiet for ${c.daysAway} days`, action: 'Send a nudge' });
-    else if (c.status === 'slipping') out.push({ id: c.id, name: c.name, rank: 2, why: `${c.daysTrained} of ${c.weeklyGoal} sessions this week`, action: 'Encourage' });
-    else if (c.prs?.length) out.push({ id: c.id, name: c.name, rank: 3, why: `${c.prs.length} personal best${c.prs.length > 1 ? 's' : ''} this week`, action: 'Send a cheer' });
+    const why = [care.moodLow ? `low mood ${care.moodLow} days in a row` : '', care.pain?.length ? `sore ${care.pain.join(', ')}` : '', care.rough7 >= 2 ? `${care.rough7} rough days this week` : ''].filter(Boolean);
+    if (openSupport(care)) asks.push({ id: c.id, name: c.name, rank: -1, support: true, at: care.support?.at ?? null, why: ['asked for support', ...why].join(' · '), action: 'Reply' });
+    else if (why.length) out.push({ id: c.id, name: c.name, rank: 0, why: why.join(' · '), action: 'Check in' });
+    else if (c.status === 'missed') out.push({ id: c.id, name: c.name, rank: 1, why: `said they'd skip ${c.care?.missed} planned sessions`, action: 'Check in' });
+    else if (c.status === 'form') out.push({ id: c.id, name: c.name, rank: 2, why: c.reason.toLowerCase(), action: 'Look at their form' });
+    else if (c.status === 'not started') out.push({ id: c.id, name: c.name, rank: 3, why: 'has not started yet', action: 'Say hello' });
+    else if (c.status === 'no recent data' && c.daysAway >= QUIET_ASK_DAYS) out.push({ id: c.id, name: c.name, rank: 4, why: `nothing synced for ${c.daysAway} days`, action: 'Say hello' });
+    else if (c.prs?.length) out.push({ id: c.id, name: c.name, rank: 5, why: `${c.prs.length} personal best${c.prs.length > 1 ? 's' : ''} this week`, action: 'Send a cheer' });
   }
-  return out.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name)).slice(0, max);
+  // Oldest request first: the person who has waited longest.
+  asks.sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || a.name.localeCompare(b.name));
+  return [...asks, ...out.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name)).slice(0, Math.max(0, max))];
 }
+
+/* ---------- Asking the coach for support (13 Dec 2026 review, coach.md C1) ----------
+ * An explicit "ask my coach for support" is its own event, separate from mood sharing: it reaches the coach whether
+ * or not "share low mood" is on, and nothing else from the check-in goes with it (no faces, notes or journal).
+ * Stored on the phone as S.mindShare = { at, answer: 'struggling', deliveredAt?, ack?/ackAt?, withdrawnAt? }.
+ * States: pending (saved here, the server has not confirmed it) → delivered (the server confirmed the sync) →
+ * acknowledged (a person saw it) → withdrawn (the person took it back). Open for SUPPORT_DAYS, like Help now.
+ * Urgent help (Help now numbers) never depends on any of this. */
+export const SUPPORT_DAYS = 7;
+export function supportState(ms, now = Date.now()) {
+  if (!ms || ms.answer !== 'struggling' || !(ms.at > 0) || now - ms.at >= SUPPORT_DAYS * D) return null;
+  if (ms.withdrawnAt) return 'withdrawn';
+  if (ms.ack || ms.ackAt) return 'acknowledged';
+  return ms.deliveredAt ? 'delivered' : 'pending';
+}
+/** A new request (replaces an older one). */
+export const askSupport = (S, now = Date.now()) => (S.mindShare = { at: now, answer: 'struggling' });
+/** Call only after the server confirmed the sync that carried the request. */
+export function supportDelivered(S, now = Date.now()) { const ms = S?.mindShare; if (supportState(ms, now) === 'pending') ms.deliveredAt = now; return supportState(ms, now); }
+/** A person (the coach) saw it. */
+export function supportAcknowledged(S, now = Date.now()) { const ms = S?.mindShare; if (['pending', 'delivered'].includes(supportState(ms, now))) { ms.ack = true; ms.ackAt = now; } return supportState(ms, now); }
+/** The person took the request back. */
+export function withdrawSupport(S, now = Date.now()) { const ms = S?.mindShare; if (supportState(ms, now) && !ms.withdrawnAt) ms.withdrawnAt = now; return supportState(ms, now); }
+/**
+ * The server's "a person saw it" (profiles.support_ack_at, set only by the coach through ack_support() in
+ * supabase/schema.sql) covers this request when it is at or after the request time (13 Dec 2026 review, coach.md C1).
+ * Never true without a server timestamp: "seen" is never assumed.
+ */
+export function ackCovers(ms, ackAt) {
+  const t = typeof ackAt === 'number' ? ackAt : Date.parse(ackAt ?? '');
+  return !!(ms && ms.at > 0 && Number.isFinite(t) && t >= ms.at);
+}
+/** Coach side: the client's care summary, with the request shown as seen once the server's ack covers it. */
+export function careWithAck(care, ackAt) {
+  if (!care?.support || care.support.state === 'acknowledged' || !ackCovers(care.support, ackAt)) return care || null;
+  return { ...care, support: { ...care.support, state: 'acknowledged' } };
+}
+/** Is there a request the coach has not answered yet? Reads care.support, or the older care.mind field. */
+export const openSupport = care => (care?.support ? ['pending', 'delivered'].includes(care.support.state) : care?.mind === 'struggling');
+/** What the person is told. Never "sent" before the server confirmed it. phase: 'sending' | 'sent' | 'offline' | 'failed'. */
+export const SUPPORT_TOAST = Object.freeze({
+  sending: 'Sending to your coach… If you need help now, call your emergency number.',
+  sent: 'Sent to your coach. They see that you asked for support, nothing else from this check-in.',
+  offline: 'Will send when you\'re online. If you need help now, call your emergency number.',
+  failed: 'Not sent yet. It will try again. If you need help now, call your emergency number.',
+});
 
 /**
  * What the coach should know to look after the client: sore areas, rough days this week, travel, Ramadan.
@@ -95,7 +186,7 @@ export function needsYou(cards = [], { max = 6 } = {}) {
 const PAIN_LABEL = { shoulder: 'shoulder', knee: 'knee', back: 'lower back', elbow: 'elbow', wrist: 'wrist', hip: 'hip' };
 export function careSummary(S, now = Date.now()) {
   const p = S?.profile || {}, wk = 7 * D;
-  const rough = new Set([...(S?.checkinLog || []).filter(c => ['rest', 'easy'].includes(c.level)), ...(S?.readiness || []).filter(c => /rough/.test(c.feel || ''))]
+  const rough = new Set([...(S?.checkinLog || []).filter(c => ['rest', 'easy'].includes(c.level)), ...(S?.readiness || []).filter(c => /rough/.test(c.feel || '') || ['rest', 'easy'].includes(c.level))]
     .filter(c => now - c.at < wk).map(c => dayKey(c.at))).size;
   const care = {
     pain: (p.pain || []).map(a => PAIN_LABEL[a] || a),
@@ -103,26 +194,37 @@ export function careSummary(S, now = Date.now()) {
     travel: p.travel && now < p.travel.until ? p.travel.kind : null,
     ramadan: !!(p.ramadan && now < p.ramadan.until),
   };
-  const fa = (S?.fitage || []).slice(-1)[0];
-  if (fa) care.fitAge = { fa: fa.fitnessAge, age: fa.age, at: fa.at, ifStopped: fa.active ? ifStopped(fa) : null };
-  if (S?.mindShare && now - S.mindShare.at < wk) care.mind = S.mindShare.answer;
+  const fa = visibleTests(S,now).at(-1);
+  if (fa) care.fitAge = { fa: fa.fitnessAge, age: fa.age, at: fa.at, ifStopped: null };
+  // Asked for support: its own event, never gated by mood sharing (coach.md C1). A withdrawn request is not shown.
+  const sr = supportState(S?.mindShare, now);
+  if (sr && sr !== 'withdrawn') care.support = { at: S.mindShare.at, state: sr };
+  if (S?.mindShare && now - S.mindShare.at < wk && !S.mindShare.withdrawnAt) care.mind = S.mindShare.answer;
+  // Mood check-in: only how many lowest-face days in a row (3+), never the faces, energy or note (js/mood.js).
+  // Only if the person turned it on (Mind → What your coach sees). A coach link alone is not consent (QK brief 12 Dec).
+  const ml = S?.profile?.shareMoodLow === true ? moodForSync(S, now) : null; if (ml) care.moodLow = ml.lowDays;
   const lastRep = Object.values(S?.reports || {}).sort((x, y) => (x.week < y.week ? -1 : 1)).pop();
   if (lastRep && now - Date.parse(lastRep.week) < 15 * D) care.week = { days: lastRep.days, planned: lastRep.planned, kg: lastRep.kg, prs: lastRep.prs };
-  return care.pain.length || care.rough7 || care.travel || care.ramadan || care.fitAge || care.mind || care.week ? care : null;
+  // Confirmed skips only (explicit "Skipping today"); unknown days never leave the phone as misses. A chosen pause too.
+  const missed = confirmedMisses(S, now, 14).length; if (missed) care.missed = missed;
+  const pz = pauseOn(S, oKey(now)); if (pz) care.paused = { kind: pz.kind, until: pz.until || null };
+  return care.pain.length || care.rough7 || care.travel || care.ramadan || care.fitAge || care.mind || care.support || care.moodLow || care.week || care.missed || care.paused ? care : null;
 }
 /** Short chips for the coach: "Sore: knee", "2 rough days", "Travelling", "Ramadan". */
-export const careChips = c => (c ? [...(c.pain?.length ? [`Sore: ${c.pain.join(', ')}`] : []), ...(c.rough7 ? [`${c.rough7} rough day${c.rough7 > 1 ? 's' : ''}`] : []), ...(c.travel ? ['Travelling'] : []), ...(c.ramadan ? ['Ramadan'] : []), ...(c.week ? [`Last week ${c.week.days}/${c.week.planned} days · ${c.week.kg >= 1000 ? (c.week.kg / 1000).toFixed(1) + ' t' : c.week.kg + ' kg'}${c.week.prs ? ` · ${c.week.prs} PR${c.week.prs > 1 ? 's' : ''}` : ''}`] : []), ...(c.mind ? [c.mind === 'struggling' ? 'Asked for support' : 'Feeling low'] : []), ...(c.fitAge ? [`Fitness Age ${c.fitAge.fa} (${c.fitAge.fa - c.fitAge.age > 0 ? '+' : ''}${c.fitAge.fa - c.fitAge.age})`] : [])] : []);
+export const careChips = c => (c ? [...(c.pain?.length ? [`Sore: ${c.pain.join(', ')}`] : []), ...(c.rough7 ? [`${c.rough7} rough day${c.rough7 > 1 ? 's' : ''}`] : []), ...(c.travel ? ['Travelling'] : []), ...(c.ramadan ? ['Ramadan'] : []), ...(c.week ? [`Last week ${c.week.days}/${c.week.planned} days · ${c.week.kg >= 1000 ? (c.week.kg / 1000).toFixed(1) + ' t' : c.week.kg + ' kg'}${c.week.prs ? ` · ${c.week.prs} PR${c.week.prs > 1 ? 's' : ''}` : ''}`] : []), ...(c.mind || c.support ? [c.mind && c.mind !== 'struggling' && !c.support ? 'Feeling low' : c.support?.state === 'acknowledged' ? 'Asked for support (seen)' : 'Asked for support'] : []), ...(c.moodLow ? [`Low mood ${c.moodLow} days in a row`] : []), ...(c.fitAge ? [`Fitness Age ${c.fitAge.fa} (${c.fitAge.fa - c.fitAge.age > 0 ? '+' : ''}${c.fitAge.fa - c.fitAge.age})`] : [])] : []);
 
 /** Ready-made messages. {name} is the client's first name. */
 export const TEMPLATES = {
   cheer: ['Huge week, {name}. Keep it rolling!', 'New personal best, {name}! That\'s the work paying off.', 'Your form is getting cleaner every session, {name}. Proud of you.', 'Every session done this week, {name}. That\'s how results happen.'],
-  nudge: ['Haven\'t seen you this week, {name}. One short session today?', '{name}, your plan is ready and the weights are set. Just open the app and press Start.', 'Missed a few days, {name}? No stress. Today counts. Let\'s go.', '{name}, even 20 minutes today keeps the streak alive.'],
+  // 17 Dec 2026 (section C): no guilt, no streaks, no assuming they stopped. A gap in data is not a gap in training.
+  nudge: ['How are things, {name}? If the week got busy, a short session still counts.', '{name}, your plan is ready whenever you are. Want me to make this week lighter?', 'Saw a couple of sessions got skipped, {name}. No stress. What would make it easier?', '{name}, even 20 minutes today is a good session.'],
+  hello: ['Hi {name}, just checking in. How are you getting on?', 'Hi {name}, anything I can change to make the plan fit better?'],
 };
 export const fill = (t, name) => t.replace(/\{name\}/g, (name || '').split(' ')[0] || 'champ');
 
 /** Sample clients for trying the dashboard before the server is connected. */
 export function demoData(now = Date.now()) {
-  const P = (id, name, goal, program, wg, extra = {}) => ({ id, name, goal, program: { id: program, block: 2 }, weekly_goal: wg, ...extra });
+  const P = (id, name, goal, program, wg, extra = {}) => ({ id, name, goal, program: { id: program, block: 2 }, weekly_goal: wg, age: 30 /* synthetic adults: AI rewording is 18+ only (js/aigate.js) */, ...extra });
   const profiles = [P('d1', 'Sara Ahmed', 'muscle', 'hypertrophyLab', 4), P('d2', 'Omar Khan', 'hyrox', 'raceReady', 4), P('d3', 'Lena Fischer', 'lose', 'shredCircuit', 3), P('d4', 'Bilal Raza', 'strength', 'platformPrep', 4), P('d5', 'Maya Chen', 'glutes', 'gluteLab', 3), P('d6', 'Jon Park', 'powerbuild', 'powerPump', 4)];
   const WHO = { d1: ['female', 'physical'], d2: ['male', 'performance'], d3: ['female', 'physical'], d4: ['male', 'rehab'], d5: ['female', 'mental'], d6: ['male', 'physical'] };
   for (const pr of profiles) if (WHO[pr.id]) [pr.sex, pr.area] = WHO[pr.id];
@@ -153,7 +255,30 @@ export function demoData(now = Date.now()) {
   profiles[0].habits = { list: [{ id: 'steps', kind: 'steps', target: 8000, since }, { id: 'bed', kind: 'bed', target: '23:00', since }], log: { ...hlog(['steps', 'bed'], [1, 2, 3, 5]), ...hlog(['steps'], [0, 4]) } };
   profiles[2].habits = { list: [{ id: 'water', kind: 'water', target: 2.5, since }, { id: 'protein', kind: 'protein', target: 130, since }], log: hlog(['water'], [2, 6]) };
   profiles[3].sleep = { avg7: 5.9, n7: 5, avg28: 7.1, n28: 22 }; // Bilal: short nights this week
+  // Readiness, load, jumps and Combine (js/coachperf.js), built by the same code the app syncs with, so every alert
+  // type shows in the demo: Bilal 3 low readiness days, Omar a load spike and a jump drop, Lena stopped checking in.
+  for (const [i, S] of Object.entries(demoPerfStates(now))) profiles[i].perf = perfSummary(S, now);
+  profiles[2].perf.weekly = { due: lDay(now - 4 * D) };
   return { profiles, sets, opens, checks: [], food };
+}
+
+/** Sample app states behind the demo clients' readiness, load, jumps and Combine numbers. */
+function demoPerfStates(now) {
+  // d days ago, about 7 am; never in the future (before 7 am, today's sample is a minute ago instead of later today).
+  const ago = (d, h = 7) => Math.min(now - d * D + (h - new Date(now).getHours()) * 36e5 - 60e3, now - d * D - 60e3);
+  const hooper = (d, h) => { const a = Math.floor(h / 4), r = h - a * 4; return { at: ago(d), sleepH: 7, sleepQ: a + (r > 0), fatigue: a + (r > 1), stress: a + (r > 2), soreness: a }; };
+  const checks = (from, to, fn) => { const out = []; for (let d = from; d >= to; d--) { const h = fn(d); if (h) out.push(hooper(d, h)); } return out; };
+  const usual = d => [8, 10, 9, 11, 8, 10, 12][d % 7];
+  const loads = (weeks, perDay) => { const out = []; for (let d = weeks * 7 - 1; d >= 0; d--) if (d % 7 !== 3 && d % 7 !== 6) out.push({ at: ago(d, 18), rpe: 6, minutes: Math.round(perDay(d)) }); return out; };
+  const jumps = cms => cms.map(([d, cm]) => ({ at: ago(d, 9), cm }));
+  return {
+    0: { readiness: checks(41, 0, usual), loads: loads(6, () => 60), jumps: jumps([[20, 31.2], [13, 31.8], [6, 32.0], [1, 32.4]]),
+      combine: { sport: 'football', role: 'cm', sex: 'f', age: 27, results: { cmj: { value: 32.4, at: ago(1) }, hops: { value: 1.7, at: ago(1) }, slHop: { L: 18, R: 19, at: ago(1) } } } },
+    1: { readiness: checks(30, 0, d => (d % 2 ? 9 : 10)), loads: loads(6, d => (d < 7 ? 130 : 55)), jumps: jumps([[22, 41.0], [15, 40.2], [8, 41.4], [0, 35.6]]),
+      combine: { sport: 'football', role: 'st', sex: 'm', age: 24, results: { cmj: { value: 35.6, at: ago(0) }, hops: { value: 2.1, at: ago(8) }, slHop: { L: 30, R: 26, at: ago(8) } } } },
+    2: { readiness: checks(19, 5, usual), loads: loads(4, () => 40) },
+    3: { readiness: checks(24, 0, d => (d < 3 ? [14, 13, 13][d] : usual(d))), loads: loads(6, () => 70) },
+  };
 }
 
 export const LOCAL_ID = 'this-phone';
@@ -174,6 +299,12 @@ export function localClient(S, now = Date.now()) {
   profile.habits = habitsForSync(S.habits, now);
   profile.sleep = sleepBaseline(S, now);
   profile.pain_flags = painForSync(S.jointFlags, PAIN_LIB, { now });
+  profile.perf = perfSummary(S, now);
+  profile.correctives = correctivesForSync(S.weakLinks);
+  profile.blood_plan = bloodPlanForSync(S);
+  profile.cycle_flag = null; // cycle information never goes to a coach (ChatGPT review 02A, 2026-12-12)
+  profile.brain = brainForSync(S);
+  profile.review_request = S.joints ? reviewForSync(S.joints) : null;
   return { profile, sets, opens, checks: (S.checkins || []).map(c => ({ ...c, client_id: LOCAL_ID })), food: foodDayRows(LOCAL_ID, S, now) };
 }
 
@@ -214,7 +345,7 @@ function audienceOfRest(clients, id, { days, top }) {
 }
 /** Ready-made, with {name}. Funny ones in Roman Urdu and English: QK's voice, not a robot's. */
 export const BROADCAST_TEMPLATES = [
-  { title: 'Dr. Doom aa gaya', body: 'Dr. Doom aa gaya lekin aap gym nahi aaye, {name}? Villain bhi time pe aata hai. Aaj ka session ready hai.' },
+  { title: 'Dr. Doom aa gaya', body: 'Dr. Doom aa gaya, lekin gym abhi tak aap ka intezar kar raha hai, {name}! Villain bhi time pe aata hai. Aaj ka session ready hai.' },
   { title: 'Movie night?', body: 'Movie dekhni hai? Pehle 20 minute ka session, phir popcorn guilt-free, {name}.' },
   { title: 'Biryani alert', body: 'Shaadi season hai, {name}. Biryani khaiye, lekin kal gym zaroor aaiye. Deal?' },
   { title: 'Monday motivation', body: 'Naya hafta, naya record, {name}. Your plan is set. Just press Start.' },

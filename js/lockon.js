@@ -30,6 +30,14 @@ export function standingInView(px, w = Infinity, h = Infinity) {
   return { ok: true };
 }
 
+/**
+ * One frame of the map-me-first count. A frame that isn't clear takes a few frames off instead of starting again, so a
+ * flicker of low confidence on one joint doesn't restart the 1.5 s (synthetic check 2026-12-10, side-on with ordinary
+ * pose noise: mapping took up to 18 s because any single unclear frame reset it). Walking away still empties it fast.
+ */
+export const LOCK_MISS = 4;
+export const lockStep = (n, ok) => (ok ? n + 1 : Math.max(0, n - LOCK_MISS));
+
 /** This person's proportions, as multiples of their torso length (side or front view). */
 export function proportions(px) {
   const T = dist(mid(px[11], px[12]), mid(px[23], px[24])) || 1;

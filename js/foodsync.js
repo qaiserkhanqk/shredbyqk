@@ -12,7 +12,9 @@ const r = v => Math.round(v || 0);
 
 /** The last `days` days of food as server rows (re-sent each sync, so edits and deletions catch up). */
 export function foodDayRows(uid, S, now = Date.now(), days = 8) {
-  const f = S.food; if (!f?.log?.length && !Object.keys(f?.water || {}).length) return [];
+  // An empty log still sends its empty days: deleting the last food must clear the coach's copy too (13 Dec 2026
+  // review, coach.md C2: the server kept a 150 kcal item). Only a member who never had a food log sends nothing.
+  const f = S.food; if (!f || (!Array.isArray(f.log) && !Object.keys(f.water || {}).length)) return [];
   const out = [];
   for (let i = days - 1; i >= 0; i--) {
     const k = dayKey(now - i * 864e5), items = (f.log || []).filter(e => dayKey(e.at) === k);
@@ -20,7 +22,9 @@ export function foodDayRows(uid, S, now = Date.now(), days = 8) {
     // Empty days are sent too (kcal 0): a day the client cleared must also clear on the coach's side.
     const sum = key => items.reduce((a, e) => a + (e[key] || 0), 0);
     out.push({ client_id: uid, at: k, kcal: r(sum('kcal')), protein: r(sum('protein')), carbs: r(sum('carbs')), fat: r(sum('fat')), water, steps,
-      items: items.map(e => ({ meal: e.meal, name: e.name, label: e.label, kcal: r(e.kcal), src: e.source })) });
+      items: items.map(e => ({ meal: e.meal, name: e.name, label: e.label, kcal: r(e.kcal), src: e.source })),
+      // "I didn't log everything this day" (js/food.js S.food.incomplete): the coach's summary never reads it as a low day.
+      incomplete: !!f.incomplete?.[k] });
   }
   return out;
 }
@@ -31,9 +35,11 @@ function checkinFor(S, now) {
   const f = S.food || {}, h = f.adapt?.history || [], note = coachNote(currentNote(f.adapt, now));
   return h.length || note ? { last: h.length ? privateCycle(h[h.length - 1]) : null, kcalAdjust: +(S.profile?.kcalAdjust || 0), stepGoal: f.adapt?.stepGoal || null, note } : null;
 }
+// The client's own words (custom tags) and "Stressful day" stay on the phone (privacy check 12 Dec).
+export const coachTag = id => !String(id || '').startsWith('c:') && id !== 'stress';
 // Day-tag patterns (js/daytags.js): the same plain lines the client sees, for the coach and Muhammad.
 function patternsFor(S, now) {
-  try { const t = targets(S.profile || {}); return patternsFromState(S, { targetFor: () => t?.kcal, now }).insights.slice(0, 4).map(i => ({ tag: i.tag, label: i.label, outcome: i.outcome, line: i.line })); } catch { return []; }
+  try { const t = targets(S.profile || {}); return patternsFromState(S, { targetFor: () => t?.kcal, now }).insights.filter(i => coachTag(i.tag)).slice(0, 4).map(i => ({ tag: i.tag, label: i.label, outcome: i.outcome, line: i.line })); } catch { return []; }
 }
 
 /**
@@ -61,7 +67,7 @@ function emptyWeek(S, now) {
 export function foodWeekSummary(S, now = Date.now()) {
   const f = S.food; if (!f?.log?.length) return f ? emptyWeek(S, now) : null;
   const weights = [...(f.weights || []), ...(S.scans || []).filter(s => s.weight).map(s => ({ at: s.at, kg: +s.weight }))];
-  const rep = weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], profile: S.profile || {}, rehab: !!S.rehab?.active, now });
+  const rep = weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], profile: S.profile || {}, rehab: !!S.rehab?.active, now, incomplete: f.incomplete || {} }); // same days as the member sees (review 12 Dec 2026)
   return {
     at: new Date(now).toISOString(), logged: rep.logged, enough: rep.enough,
     phase: (() => {

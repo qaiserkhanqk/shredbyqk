@@ -162,8 +162,10 @@ check('the online model is told to be a friend and use their slang', /Be their f
   }
   check('women hear "aap kar sakti hain" (Roman) and "آپ کر سکتی ہیں" (Urdu script)', /Aap kar sakti hain/.test(noProgressLine({ sex: 'female', age: 22 })) && /آپ کر سکتی ہیں/.test(noProgressLine({ sex: 'female', age: 60, lang: 'ur' })));
   check('a man of 45 hears "aap kar sakte hain", in Urdu script too', /Aap kar sakte hain/.test(noProgressLine({ sex: 'male', age: 45 })) && /آپ کر سکتے ہیں/.test(noProgressLine({ sex: 'male', age: 45, lang: 'ur' })));
-  check('someone unknown gets aap', /^Aap kar sakte hain/.test(motivateReply('yaar koi progress nahi ho raha').body) && /آپ/.test(noProgressLine({ lang: 'ur' })));
-  check('a woman\'s reply uses feminine verbs ("chuki hain")', /chuki hain/.test(motivateReply('yaar bilkul mann nahi kar raha', { sex: 'female', age: 30, name: 'Sara' }).body + motivateReply('yaar koi progress nahi ho raha', { sex: 'female', age: 30, name: 'Sara' }).body));
+  // Sex unknown: "aap" without guessing it (no "sakte"/"sakti"), docs/urdu-review-2026-12-11.md.
+  { const u = motivateReply('yaar koi progress nahi ho raha').body; check('someone unknown gets aap, with no gendered verb', /^Himmat rakhiye/.test(u) && /\b(kijiye|lijiye|aa jaiye|aap)\b/i.test(u) && !/\b(sakte|sakti|chuke|chuki)\b/.test(u) && /ہمت رکھیے/.test(noProgressLine({ lang: 'ur' }))); }
+  { const w = motivateReply('yaar bilkul mann nahi kar raha', { sex: 'female', age: 30, name: 'Sara' }).body + motivateReply('yaar koi progress nahi ho raha', { sex: 'female', age: 30, name: 'Sara' }).body;
+    check('a woman\'s reply uses feminine verbs ("sakti hain"), never masculine ones', /sakti hain/.test(w) && !/\b(sakte|chuke|rahe) hain\b/.test(w)); }
   check('respectful verb forms: kar lijiye / aa jaiye', texts.map(t => motivateReply(t, { sex: 'male', age: 45, style: 'desi' })?.body || '').join(' ').match(/kar lijiye|aa jaiye/));
   const m25 = { sex: 'male', age: 25 };
   check('a man of 25 can still get the familiar desi lines (Roman Urdu)', /^Meri jaan, tu kar sakta hai/.test(noProgressLine(m25)) && texts.some(t => /jigar|boss|tum|tu\b/i.test(motivateReply(t, { ...m25, style: 'desi' })?.body || '')));

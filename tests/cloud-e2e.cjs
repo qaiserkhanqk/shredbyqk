@@ -2,6 +2,7 @@
 // Runs the real app and dashboard in Chromium against a fake Supabase (in memory), so no account is needed.
 // Run: node tests/cloud-e2e.cjs
 const { chromium } = require('playwright');
+const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream', '.webmanifest': 'application/manifest+json' };
@@ -66,11 +67,17 @@ function fakeSupabase(route) {
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 400, height: 860 }, serviceWorkers: 'block' });
+  // Home folds its lower cards (the Message QK card among them) since the 2026-12 redesign: open the folds.
+  await ctx.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch {} });
   await ctx.route('https://fake.supabase.co/**', fakeSupabase);
   await ctx.route('https://shred.local/**', r => {
     let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html';
     // Point the app at the fake server.
-    if (p === '/js/cloud-config.js') return r.fulfill({ status: 200, contentType: 'text/javascript', body: "export const CLOUD = { url: 'https://fake.supabase.co', anonKey: 'anon' }; export const cloudOn = () => true;" });
+    // The real settings file with the fake server's address filled in, so a new export there (PUSH, CHAT, MEDIA…)
+    // can't break this test again (it did on 2026-12: the old hand-written stub had no MEDIA and the app never started).
+    if (p === '/js/cloud-config.js') { const src = fs.readFileSync(path.join(ROOT, 'js/cloud-config.js'), 'utf8'), body = src.replace("url: ''", "url: 'https://fake.supabase.co'").replace("anonKey: ''", "anonKey: 'anon'");
+      if (body === src) throw new Error('cloud-config.js changed shape: update this stub');
+      return r.fulfill({ status: 200, contentType: 'text/javascript', body }); }
     const f = path.join(ROOT, p);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });
     r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } });
@@ -79,7 +86,7 @@ function fakeSupabase(route) {
   // Client: sign up, log two sets (injected), connect to the coach.
   const c = await ctx.newPage(); c.on('pageerror', e => errs.push('client: ' + e.message));
   await c.goto('https://shred.local/');
-  await c.fill('#welcomeName', 'Sara'); await c.click('#welcomeBtn'); await c.click('[data-focus=train]'); await c.click('[data-goal=lose]'); await c.click('#obTrainNext'); await c.click('#aboutNext'); await c.click('#obBodySkip'); await c.click('#obPostureSkip'); await c.click('[data-steps=light]'); await c.click('#obFoodSkip'); await c.click('#obMindSkip'); /* 2026-11-28 journey */ await c.click('#obDone');
+  await signUp(c, { goal: 'lose', name: 'Sara' }); /* complete brief 13 Dec 2026 §2: nine-stage sign-up via the shared helper */
   await c.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); const now = Date.now(); S.sessions = [0, 1].map(i => ({ at: now - 3600e3 + i * 6e4, ex: 'squat', name: 'Back Squat', reps: 8, good: 8 - i, kg: 60 })); localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await c.reload(); await c.waitForTimeout(400);
   await c.click('#meBtn'); await c.click('#coachLink summary');
@@ -92,7 +99,9 @@ function fakeSupabase(route) {
   await c.fill('#clInvite', 'qktest'); await c.click('#clJoin'); await c.waitForTimeout(1500);
   check('client: connected to the coach', /Connected to QK/.test(await c.textContent('#clStatus')), await c.textContent('#clStatus'));
   check('server: the sets arrived (numbers only)', DB.sessions.length === 2 && DB.sessions.every(r => r.client_id === 'client-0' && r.kg === 60 && !('video' in r)), JSON.stringify(DB.sessions[0] || {}));
-  check('server: profile has the program, app open logged', DB.profiles['client-0'].program?.id === 'raceReady' && DB.events.length >= 1);
+  // The short sign-up picks the programme from the goal, so read which one this client got instead of naming one.
+  const prog = await c.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); return S.program ? { id: S.program.id } : null; });
+  check('server: profile has the program, app open logged', !!prog?.id && DB.profiles['client-0'].program?.id === prog.id && DB.events.length >= 1, JSON.stringify({ prog, sent: DB.profiles['client-0'].program, events: DB.events.length }));
 
   // Coach: sign in on the dashboard, sees Sara, sends a cheer.
   const k = await ctx.newPage(); k.on('pageerror', e => errs.push('coach: ' + e.message));
@@ -104,7 +113,8 @@ function fakeSupabase(route) {
   check('coach: invite code shown', /QKTEST/.test(await k.textContent('#cdMe')));
   check('coach: sees the client, trained today, on track', /Sara|sara/i.test(await k.textContent('#cdList')) && /seen today/.test(await k.textContent('#cdList')), (await k.textContent('#cdList')).replace(/\s+/g, ' '));
   await k.click('[data-client=client-0]'); await k.waitForTimeout(200);
-  check('coach: client detail shows program and sets', /Race Ready · month 1/.test(await k.textContent('#cdDetail')) && /Sets this week\s*2/.test(await k.textContent('#cdDetail')));
+  { const d = (await k.textContent('#cdDetail')).replace(/\s+/g, ' ');
+    check('coach: client detail shows program and sets', / · month 1/.test(d) && /Sets this week\s*2/.test(d), d.slice(0, 400)); }
   await k.fill('#cdText', 'Huge first session, Sara!'); await k.click('#cdSendMsg'); await k.waitForTimeout(300);
   check('server: the cheer was stored for Sara', DB.messages.length === 1 && DB.messages[0].client_id === 'client-0');
 
@@ -124,17 +134,19 @@ function fakeSupabase(route) {
   let prompt = null;
   const ai = async p => { prompt = p; return '{"reply":"Sara, 2 ande nashte mein aur daal ki ek katori lunch pe: protein pura.","handover":false}'; };
   await c.click('.tabs [data-tab=today]'); await c.waitForTimeout(200);
-  check('client: Message QK on Today once connected', await c.isVisible('#chatCard'));
-  await c.click('#chatCard'); await c.fill('#chatText', 'protein kaise pura karun?'); await c.click('#chatForm .cta'); await c.waitForTimeout(500);
+  // The Today card went on 2026-11-30 (js/chatui.js renderCard): the floating chat button opens the chat from every screen.
+  check('client: the chat button is on Today once connected', await c.isVisible('#chatFab'));
+  await c.click('#chatFab'); /* Everyday questions (food, protein, today's workout) are answered on the phone now (js/chatui.js send); this one only QK can answer, so it goes to the server. */ await c.fill('#chatText', 'QK bhai, aap ka gym Dubai mein kis jagah hai?'); await c.click('#chatForm .cta'); await c.waitForTimeout(500);
   check('server: the message is stored for QK', DB.chats.length === 1 && DB.chats[0].sender === 'client' && DB.chats[0].coach_id === COACH);
+  if (DB.profiles['client-0'] && DB.profiles['client-0'].age == null) DB.profiles['client-0'].age = 28; // the AI is adults only and needs a known age (13 Dec 2026 review, mind.md M03)
   check('Muhammad answers', (await answer('client-0', { db, ai })).kind === 'reply');
-  check('Muhammad knew her profile and QK\'s own words', /Name: sara/i.test(prompt.system) && /Race Ready|raceReady/.test(prompt.system) && /Huge first session/.test(prompt.system));
+  check('Muhammad knew her profile and QK\'s own words', !!prompt && /Name: sara/i.test(prompt.system) && /Huge first session/.test(prompt.system), prompt ? prompt.system.slice(0, 300) : 'no prompt');
   await c.waitForTimeout(3500);
   check('client: the reply appears by itself, signed Muhammad', /Muhammad\s*Sara, 2 ande/.test(await c.textContent('#chatThread')), (await c.textContent('#chatThread')).slice(-120));
   await c.fill('#chatText', 'kamar mein dard hai'); await c.click('#chatForm .cta'); await c.waitForTimeout(500);
   check('back pain → handed to QK', (await answer('client-0', { db, ai })).kind === 'handover' && DB.chats.find(r => r.body === 'kamar mein dard hai').flagged === 'Pain or injury');
   await c.waitForTimeout(3500);
-  check('client: "QK aap ko khud reply karein ge"', /QK aap ko khud reply karein ge/.test(await c.textContent('#chatThread')));
+  check('client: told to contact QK directly, no promised reply', /QK se seedha rabta karein/.test(await c.textContent('#chatThread')), (await c.textContent('#chatThread')).slice(-400));
   await c.click('#chatClose');
   // QK: the dashboard shows it needs him; he replies, it's handled, Sara sees it.
   await k.reload(); await k.waitForTimeout(1000);
@@ -146,7 +158,7 @@ function fakeSupabase(route) {
   check('Muhammad stays quiet while QK is chatting', (await answer('client-0', { db: { ...db, history: async () => [...DB.chats, { id: 99, sender: 'client', body: 'ok thanks', created_at: new Date().toISOString() }] }, ai })).why === 'QK is chatting');
   await k.click('#ccOff'); await k.waitForTimeout(300);
   check('coach: Muhammad switched off for Sara', DB.off.length === 1 && DB.off[0].client_id === 'client-0');
-  await c.click('#chatCard'); await c.waitForTimeout(600);
+  await c.click('#chatFab'); await c.waitForTimeout(600);
   check('client: sees QK\'s own reply', /QK\s*Sara, aaj rest karo/.test(await c.textContent('#chatThread')));
   check('client: replies marked read', DB.chats.filter(r => r.sender !== 'client').every(r => r.read_at));
   check('no JavaScript errors', !errs.length, errs.join(' | '));

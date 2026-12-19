@@ -10,6 +10,8 @@ The same web app, wrapped as a store app with [Capacitor](https://capacitorjs.co
 
 Higher frame rates time each heartbeat more finely, which is what HRV needs. In our fake-camera tests, going from 30 to 60 fps already brought very low HRV closer to the truth.
 
+**Source of truth:** `ios/App/App/` is the live Xcode project. The Swift files in `native/ios/` are copies for setting up a fresh Capacitor project and were last brought in line with it on 2026-12-10 (Body3D, pulse camera, main view controller, live ARKit body, rest timer). After changing a plugin in `ios/App/App/`, copy it here too.
+
 **Status:** the plugin code (`native/ios/PulseCameraPlugin.swift`, `native/android/PulseCameraPlugin.kt`) is written but **has not been compiled or run yet**. iPhone apps can only be built on a Mac with Xcode, and the build environment where this was written has neither Xcode nor the Android SDK. Build it on a real device and check a reading against a chest strap (Body check → *Check it against a chest strap*) before releasing.
 
 The JavaScript side is already in the app: `js/vitals.js` uses the plugin automatically when it's running inside the native app, and the web camera otherwise.
@@ -57,6 +59,14 @@ npx cap add android
 3. `android/app/src/main/AndroidManifest.xml` needs `<uses-permission android:name="android.permission.CAMERA" />` and `<uses-permission android:name="android.permission.RECORD_AUDIO" />` (voice Studio).
 4. `npx cap open android` and run on a real phone.
 
+## Two phones for the 3D Lab (Multipeer Connectivity)
+
+`TwoPhonePlugin.swift` (JavaScript name `TwoPhone`, registered in `MainViewController.swift`) pairs two iPhones for
+the 3D Lab: QR code on the main phone, scan on the second, a direct encrypted connection (no internet, no server),
+one record button for both, clock-synced start, and the second phone's video sent to the main one. It needs in
+`Info.plist`: **NSLocalNetworkUsageDescription** and **NSBonjourServices** with `_shred-lab._tcp` and
+`_shred-lab._udp` (both already added), plus the camera permission. Testing needs two iPhones with the app installed.
+
 ## Every time the web app changes
 ```bash
 node tools/build-native-web.mjs
@@ -67,6 +77,15 @@ npx cap sync
 1. Body check → Heart rate. The camera preview is hidden in the native app; the flash should come on and the *Signal* line should show the frame rate (e.g. `240 fps`).
 2. Turn on **Check it against a chest strap**, wear a Polar H10 (or similar) and take 10+ HRV readings over a few mornings, typing in the strap's number each time.
 3. Export the comparisons and run `npm run validate shred-camera-vs-strap-….csv` for bias, typical error and agreement (ICC). Turn on the correction if it helps.
+
+## Rest timer on the lock screen (Live Activity, iPhone iOS 16.2+)
+
+When a rest starts in a workout, the countdown also shows on the lock screen and in the Dynamic Island (exercise,
+big countdown, next set). Code: `ios/App/App/RestActivityPlugin.swift` (JS name `RestActivity`), the `RestTimer`
+widget extension in `ios/App/RestTimer/` (bundle id `com.shredbyqk.app.RestTimer`), and `RestTimerAttributes.swift`,
+which is compiled into both targets. JS: `js/restactivity.js`. `NSSupportsLiveActivities` is on in the app's
+Info.plist. If someone turns Live Activities off (Settings → Shred → Live Activities) or the phone is older than
+iOS 16.2, nothing shows and the in-app timer and the "Rest over" notification work as before.
 
 ## Steps (Apple Health / Health Connect)
 

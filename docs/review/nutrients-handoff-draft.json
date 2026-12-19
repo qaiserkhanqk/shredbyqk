@@ -1,0 +1,205 @@
+[
+  [
+    "Iron",
+    "The report labels ferritin low",
+    "Check whether portions of daal and meat were logged.",
+    "Use the lab’s own range. Keep the ferritin result separate from any haemoglobin finding.",
+    "Collect reported fatigue, hair shedding or bleeding for a clinician only with permission."
+  ],
+  [
+    "Vitamin A",
+    "The label uses a different form of vitamin A",
+    "Keep beta-carotene and preformed vitamin A separate until units and form are known.",
+    "Record the test name exactly. Ask a clinician to review the report and supplement list.",
+    "Record the concern separately. Do not assume that vision changes reflect diet."
+  ],
+  [
+    "Vitamin B1 · Thiamin",
+    "A grain entry lacks enrichment details",
+    "Check whether the flour or cereal was enriched.",
+    "Keep the sample type and method beside a clinician-reviewed finding.",
+    "Log fatigue on its own timeline. A food record cannot explain it."
+  ],
+  [
+    "Vitamin B2 · Riboflavin",
+    "The dairy substitute has no nutrient label",
+    "Check whether the exact product lists riboflavin.",
+    "Confirm the test and laboratory range before discussing it.",
+    "Keep mouth symptoms separate from the dietary estimate."
+  ],
+  [
+    "Vitamin B3 · Niacin",
+    "A supplement also appears in a multivitamin",
+    "Check for duplicate product entries and niacin equivalents.",
+    "Keep the test separate from the supplement label.",
+    "If a reaction is reported, record product and timing for clinical review."
+  ],
+  [
+    "Vitamin B5 · Pantothenic acid",
+    "Food tables omit B5",
+    "Show unknown where the ingredient entry lacks B5 data.",
+    "Keep any report for clinical review. Do not create a test from a food estimate.",
+    "Record the concern without proposing a B5 cause."
+  ],
+  [
+    "Vitamin B6",
+    "Two products list B6",
+    "Compare the product names before adding repeated servings.",
+    "Save the specific test name and supplement history for review.",
+    "Keep reported tingling and any product history as separate dated notes."
+  ],
+  [
+    "Vitamin B7 · Biotin",
+    "Hair supplements may affect lab testing",
+    "Check whether hair products and multivitamins list biotin.",
+    "Tell the testing team about biotin use before interpreting results.",
+    "Hair shedding alone cannot identify a biotin deficiency."
+  ],
+  [
+    "Vitamin B9 · Folate",
+    "Folic acid and dietary folate have different units",
+    "Keep the unit on fortified flour and the supplement label.",
+    "Confirm whether the laboratory lists serum or red cell folate.",
+    "Keep tiredness separate from folate and B12 findings."
+  ],
+  [
+    "Vitamin B12",
+    "Fortification is unknown",
+    "Check the label of plant milk before counting B12.",
+    "Keep the laboratory value and its range. Ask about follow-up if the lab flags it.",
+    "If reported, prepare a dated note about numbness or fatigue for review."
+  ],
+  [
+    "Vitamin C",
+    "Fruit portions are missing",
+    "Confirm portions and whether the entry is raw or cooked.",
+    "Record the sample and date instead of estimating a blood value from meals.",
+    "Log gum concerns separately and offer a dental question."
+  ],
+  [
+    "Vitamin D",
+    "A report uses unfamiliar units",
+    "Confirm fortification on the actual milk label.",
+    "Check the 25-hydroxyvitamin D test and preserve ng/mL or nmol/L exactly.",
+    "Keep reported muscle symptoms separate. Do not infer a cause."
+  ],
+  [
+    "Vitamin E",
+    "Entries mix units and forms",
+    "Check the product form before combining IU and mg.",
+    "Keep the test name and units. Ask the clinician to review any flagged result.",
+    "Record the concern and supplement list without suggesting treatment."
+  ],
+  [
+    "Vitamin K",
+    "Leafy greens are missing from a mixed dish",
+    "Ask about the recipe before counting greens.",
+    "Keep clotting results separate from vitamin K intake.",
+    "Record concerns and medications for clinical review. Never change a medicine."
+  ],
+  [
+    "Calcium",
+    "A drink may be fortified",
+    "Check the label for calcium per serving.",
+    "Distinguish total from ionised calcium. Keep the original range.",
+    "Do not infer bone density from pain or food logs."
+  ],
+  [
+    "Chloride",
+    "A meal entry lists salt only",
+    "Keep salt and chloride fields distinct. Leave incomplete data unknown.",
+    "Link the laboratory chloride entry to its electrolyte panel.",
+    "Record symptoms without recommending extra salt."
+  ],
+  [
+    "Chromium",
+    "Food database coverage is sparse",
+    "Leave missing chromium values unknown.",
+    "Keep any reported result for professional review.",
+    "Do not turn cravings into a chromium alert."
+  ],
+  [
+    "Copper",
+    "Multiple products contain trace minerals",
+    "Confirm product ingredients before totalling copper.",
+    "Bring the test name and zinc supplement history to review.",
+    "Record hair concerns separately without a copper diagnosis."
+  ],
+  [
+    "Fluoride",
+    "Drinking water source is unknown",
+    "Do not estimate water fluoride from location alone.",
+    "Distinguish a water-quality report from a personal lab report.",
+    "Offer a dental question for a reported concern."
+  ],
+  [
+    "Iodine",
+    "Salt type is unknown",
+    "Check whether the salt label explicitly says iodised.",
+    "Keep thyroid tests distinct from iodine measurements.",
+    "A symptom alone cannot identify iodine status."
+  ],
+  [
+    "Magnesium",
+    "Several formulations appear in the diary",
+    "Use the labelled elemental amount if explicitly provided.",
+    "Preserve the measured specimen and the lab range.",
+    "Record cramps and timing without assigning a cause."
+  ],
+  [
+    "Manganese",
+    "A recipe lacks whole-grain details",
+    "Check ingredient coverage before showing a total.",
+    "Keep lab and exposure records separate for review.",
+    "Do not infer manganese status from low energy."
+  ],
+  [
+    "Molybdenum",
+    "Legume data are incomplete",
+    "Check whether the ingredient table covers molybdenum.",
+    "Preserve the report and ask a clinician about its relevance.",
+    "Leave the cause of a reported concern open."
+  ],
+  [
+    "Phosphorus",
+    "Packaged foods may omit phosphorus",
+    "Check for a declared amount. Do not estimate from additive names.",
+    "Retain the phosphate result and unit as reported.",
+    "Keep a symptom separate from the estimated intake."
+  ],
+  [
+    "Potassium",
+    "A salt substitute is listed",
+    "Confirm the exact product. Avoid automatic food changes.",
+    "Keep the lab flag and clinician instructions visible. Do not issue automatic potassium advice.",
+    "Do not turn a cramp into a potassium target."
+  ],
+  [
+    "Selenium",
+    "Nut quantities are uncertain",
+    "Confirm portion size and any separate supplements.",
+    "Record the laboratory finding separately from a product label.",
+    "Record changes in hair or nails without inferring high or low selenium."
+  ],
+  [
+    "Sodium",
+    "A restaurant meal omits salt details",
+    "Keep unknown sauces and added salt visible in the estimate.",
+    "Separate blood sodium from dietary sodium. Preserve medical instructions.",
+    "Thirst alone cannot determine sodium needs."
+  ],
+  [
+    "Zinc",
+    "A cold remedy overlaps a multivitamin",
+    "Check for duplicated zinc entries across both products.",
+    "Keep the test date and any concurrent illness in the review notes.",
+    "Record skin or hair concerns independently of zinc intake."
+  ],
+  [
+    "Choline",
+    "Egg quantities are missing",
+    "Confirm serving size and recipe before estimating choline.",
+    "Keep any reported test distinct from a dietary target.",
+    "Do not attribute concentration problems to choline."
+  ]
+]

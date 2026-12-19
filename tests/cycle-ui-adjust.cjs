@@ -15,7 +15,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   async function page(flags) {
     const c = await b.newContext({ serviceWorkers: 'block' }); await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
-    await c.addInitScript(f => localStorage.setItem('shred_flags_v1', JSON.stringify(f)), flags);
+    await c.addInitScript(f => localStorage.setItem('shred_flags_v2', JSON.stringify(f)), flags);
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('https://shred.local/'); await openCycle(p); await p.waitForTimeout(600);
     await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500);
@@ -25,7 +25,8 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const text = async (p, sel) => ((await p.textContent(sel).catch(() => '')) || '').replace(/\s+/g, ' ');
   try {
     {
-      const { c, p } = await page({ cycleTracking: true });
+      // 18 Dec 2026, deliberate change: QK switched every feature on, so the "off" path is now switched off explicitly here.
+      const { c, p } = await page({ cycleTracking: true, temperatureEstimate: false });
       check('flag off: no band-adjusted card', (await p.$('#cyAdjusted')) === null);
       await c.close();
     }

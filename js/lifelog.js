@@ -4,7 +4,7 @@
 // Built to last for years on a phone: one small summary per month (a few hundred bytes, kept forever) and a dated
 // list of wins. Ten years is about 120 summaries: tens of kilobytes. Raw sets older than 13 months are slimmed
 // (camera detail removed, weight and reps kept), so charts and totals still work.
-// Pure functions, unit tested (tests/lifelog.test.mjs).
+// Pure functions, tested in tests/learn.test.mjs and tests/brief-replay-1212.test.mjs.
 import { e1rm } from './progression.js';
 
 const DAY = 864e5;
@@ -65,7 +65,11 @@ export function keep(S, { now = Date.now(), names = {}, goal = S.profile?.goal }
   if (!L.start) L.start = { at: first, kg: weightsOf(S)[0]?.kg ?? (+S.profile?.weightKg || null), sleep: S.profile?.sleepScore ?? null, stress: S.profile?.stressScore ?? null };
   if (L.start.kg == null) L.start.kg = weightsOf(S)[0]?.kg ?? null;
   const cur = monthKey(now);
-  for (const mk of monthsBetween(monthKey(first), cur)) if (mk < cur && !L.months[mk]) L.months[mk] = monthSummary(S, mk);
+  // Months with full raw data (the last 13) are rebuilt every time, so an edit or deletion to an older session reaches
+  // the month and year views (review 12 Dec 2026, item 21). Older months were summarised before their sets were slimmed
+  // and stay as recorded.
+  const fresh = monthKey(now - 395 * DAY);
+  for (const mk of monthsBetween(monthKey(first), cur)) if (mk < cur && (!L.months[mk] || mk >= fresh)) L.months[mk] = monthSummary(S, mk);
   // The first reading of each lift and each brain game: the "where you started" that never changes.
   for (const s of [...(S.sessions || [])].filter(real).sort((a, b) => a.at - b.at)) { const v = e1rm(s.kg, s.reps); if (v && !L.firsts[s.ex]) L.firsts[s.ex] = { at: s.at, v: Math.round(v * 2) / 2, name: s.name || names[s.ex] || s.ex }; }
   for (const g of [...(S.brain?.games || [])].sort((a, b) => a.at - b.at)) if (g.score != null && !L.firsts['brain:' + g.game]) L.firsts['brain:' + g.game] = { at: g.at, v: g.score };
@@ -92,7 +96,8 @@ export function keep(S, { now = Date.now(), names = {}, goal = S.profile?.goal }
   let jb = null;
   for (const j of [...(S.jumps || [])].filter(j => j.cm > 0).sort((a, b) => a.at - b.at)) { if (jb != null && j.cm >= jb + 1) win('jump:' + monthKey(j.at), j.at, `Jump height: new best, ${r1(j.cm)} cm`, 'strength'); jb = Math.max(jb ?? 0, j.cm); }
   // Calm practice and sleep.
-  const calm = (S.calm || []).length; for (const n of [1, 10, 25, 50, 100, 250, 500]) if (calm >= n) win('calm' + n, S.calm[n - 1].at, n === 1 ? 'First calm session' : `${n} calm sessions`, 'mind');
+  const calmDone = (S.calm || []).filter(c => !c?.aborted), calm = calmDone.length; // a stopped timer earns no win (17 Dec 2026)
+  for (const n of [1, 10, 25, 50, 100, 250, 500]) if (calm >= n) win('calm' + n, calmDone[n - 1].at, n === 1 ? 'First calm session' : `${n} calm sessions`, 'mind');
   const months = Object.values(L.months).sort((a, b) => (a.m < b.m ? -1 : 1));
   for (let i = 1; i < months.length; i++) {
     const a = months[i - 1], b = months[i], end = new Date(b.m + '-28T12:00').getTime();

@@ -3,6 +3,8 @@ import { listen, listening, stopListening, canListen } from './listen.js';
 import { hindiToRoman } from './translit.js';
 import { AUDIENCES, AWAY, awayText, audienceOf, BROADCAST_TEMPLATES, BROADCAST_MAX, fill } from './dash.js';
 import { weekKey, monthTotals, ranked, displayName, monthOfWeek } from './leaderboard.js';
+import { phaseOf, proposeAwards, act as awardAct, awardKey, MIN_DAYS_JOINED, MIN_ACTIVE_WEEKS } from './awards.js';
+import { legacyMonthOf, startOf } from './periods.js';
 import { accuracy, needsTuning } from './accuracy.js';
 import { WRONG as RULE_NAMES } from './exercises.js';
 
@@ -12,7 +14,9 @@ const D = 864e5;
 let X; // { state, cloud, toast }
 let board = { range: 'month', scores: [], rewards: [] };
 let unticked = new Set(); // clients the coach unticked from the current list
-const monthKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+// The board month (Thursday rule, same as the server leaderboard()), NOT the calendar month: on 1-3 January the
+// December board is still the one being decided, and its awards must be filed under December (brief §3, 15 Dec 2026).
+const monthKey = (t = Date.now()) => monthOfWeek(t);
 const medal = r => (r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : `#${r}`);
 
 export function initCoachExtra(x) {
@@ -37,7 +41,7 @@ export function initCoachExtra(x) {
     const r = e.target.closest('[data-cbrange]');
     if (r) { board.range = r.dataset.cbrange; renderBoard(); }
     const w = e.target.closest('[data-award]');
-    if (w) award(w.dataset.award, +w.dataset.place);
+    if (w) award(w.dataset.award, +w.dataset.place, w.dataset.do || 'confirm');
   });
   ['#bcTitle', '#bcBody'].forEach(id => $(id).addEventListener('input', preview));
   // Voice notes (speak → text → check → send): the mic buttons beside the broadcast box and the client message box.
@@ -105,18 +109,29 @@ export async function loadAccuracy() {
     ${a.byExercise.length ? `<p class="muted small" style="margin:4px 0 0">Counting by exercise: ${a.byExercise.slice(0, 6).map(e => `${esc(e.ex)} ${e.exactPct}% (${e.n})`).join(' · ')}</p>` : ''}
     ${a.unclearShare ? `<p class="muted small" style="margin:4px 0 0">${a.unclearShare}% of sets had reps QK couldn't see clearly (not judged). Better phone placement fixes these.</p>` : ''}`;
 }
+// Demo prizes, one list per board month (18 Dec 2026). The old single list counts as this month's only.
+const demoPrizes = id => JSON.parse(localStorage.getItem(`qk_demo_prizes:${id}`) || (id === legacyMonthOf(Date.now()).id ? localStorage.getItem('qk_demo_prizes') : null) || 'null');
 export async function loadBoard() {
-  const { state } = X, ids = (state.raw?.profiles || []).map(p => p.id);
+  const { state } = X, ids = (state.raw?.profiles || []).map(p => p.id), cur = legacyMonthOf(Date.now()), t = awardTarget();
   if (state.demo) {
     // Sample scores from each sample client's week, so the panel can be tried.
-    board.scores = state.cards.map(c => ({ client_id: c.id, week: weekKey(Date.now()), score: Math.min(100, c.daysTrained * 14 + Math.round((c.form || 60) / 5)) }));
-    board.rewards = []; board.prizes = JSON.parse(localStorage.getItem('qk_demo_prizes') || 'null');
+    // Six weeks of sample scores (sample data, never real): enough for last month's awards preview to be tried.
+    board.scores = state.cards.flatMap((c, i) => [0, 1, 2, 3, 4, 5].map(w => ({ client_id: c.id, week: weekKey(Date.now() - w * 7 * D),
+      score: Math.max(0, Math.min(100, c.daysTrained * 14 + Math.round((c.form || 60) / 5) - w * (i % 3) - i)) })));
+    board.rewards = JSON.parse(localStorage.getItem('qk_demo_rewards') || '[]');
+    board.prizes = demoPrizes(cur.id); board.targetPrizes = demoPrizes(t.id);
   } else {
     const from = weekKey(Date.now() - 62 * D);
-    [board.scores, board.rewards] = await Promise.all([X.cloud.scores(ids, from).catch(() => []), X.cloud.rewards(`${monthKey()}-01`).catch(() => [])]);
-    board.prizes = (await X.cloud.me().catch(() => null))?.prizes || null;
+    [board.scores, board.rewards] = await Promise.all([X.cloud.scores(ids, from).catch(() => []), X.cloud.rewards(`${t.id.slice(2)}-01`).catch(() => [])]);
+    // Prizes belong to a board month (supabase/migrations/20261219_prize_offers.sql). An older server has one list, read
+    // as this month's only: never assumed for the month being awarded.
+    const [now, then] = await Promise.all([X.cloud.prizeOffers(`${cur.id.slice(2)}-01`).catch(() => null), X.cloud.prizeOffers(`${t.id.slice(2)}-01`).catch(() => null)]);
+    board.prizes = now ?? ((await X.cloud.me().catch(() => null))?.prizes || null);
+    board.targetPrizes = then;
   }
+  board.month = cur.id;
   ['1', '2', '3'].forEach(k => ($(`#cbPrize${k}`).value = board.prizes?.[k] || ''));
+  const sum = $('#cbPrize1')?.closest('details')?.querySelector('summary b'); if (sum) sum.textContent = `Prizes for ${cur.label}`;
   renderBoard();
 }
 const weekRows = () => ranked(board.scores.filter(s => s.week === weekKey(Date.now())).map(s => ({ ...s })));
@@ -126,28 +141,76 @@ function renderBoard() {
   const rows = board.range === 'week' ? weekRows() : monthTotals(board.scores, monthOfWeek(), { asOf: weekKey(Date.now()) });
   const mvp = board.range === 'week' && rows[0] ? P.get(rows[0].client_id) : null;
   $('#cbMvp').hidden = !mvp; if (mvp) $('#cbMvp').dataset.mvp = `${displayName(mvp)}|${rows[0].score}`;
-  const won = new Map(board.rewards.map(r => [r.client_id, r]));
   $('#cbList').innerHTML = rows.length ? rows.slice(0, 30).map(r => {
-    const p = P.get(r.client_id) || {}, nick = displayName(p), w = won.get(r.client_id);
-    const act = board.range === 'month' && r.rank <= 3 ? (w ? `<span class="cb-won">${w.given_at ? 'Given ✓' : 'Recorded'}</span>` : `<button type="button" class="ghost small" data-award="${esc(r.client_id)}" data-place="${r.rank}">Record ${medal(r.rank)}</button>`) : '';
+    const p = P.get(r.client_id) || {}, nick = displayName(p);
+    const act = ''; // awards are confirmed in "Month-end awards" below, after the month and its grace period
     return `<div class="b-row"><span class="b-rank">${medal(r.rank)}</span><span class="b-name">${esc(p.name || 'Client')}${nick !== p.name ? ` <span class="muted small">as ${esc(nick)}</span>` : ''}</span><b>${r.score}</b>${act}</div>`;
   }).join('') : '<p class="empty">No scores yet. Clients\' apps send their score when they sync.</p>';
+  renderAwards(P);
 }
+
+/* ---------- Month-end awards (brief §7): preview, then the coach confirms each place by hand ---------- */
+// The board month being decided: the current one only once it has closed; otherwise the one before it.
+function awardTarget(now = Date.now()) {
+  const cur = legacyMonthOf(now);
+  return phaseOf(cur, now) === 'open' ? legacyMonthOf(startOf(cur.start, cur.tz) - 12 * 3600e3) : cur;
+}
+const LIVE = ['confirmed', 'fulfilled'];
+const stateOf = r => r.status || (r.given_at ? 'fulfilled' : 'confirmed'); // rows from before the awards migration
+function renderAwards(P) {
+  const el = $('#cbAwards'); if (!el) return;
+  const now = Date.now(), t = awardTarget(now), phase = phaseOf(t, now), ym = t.id.slice(2);
+  const rows = monthTotals(board.scores, ym, { asOf: t.weeks.at(-1) });
+  const weeksOf = id => board.scores.filter(s => s.client_id === id && t.weeks.includes(String(s.week).slice(0, 10)) && s.score > 0).length;
+  const first = id => board.scores.filter(s => s.client_id === id).map(s => String(s.week).slice(0, 10)).sort()[0] || null;
+  // 18 Dec 2026: only an explicit yes counts as on the board (server consent, §1B). Demo mode's invented sample clients
+  // carry no flag and stand for members of the sample board, so the panel can still be tried there.
+  const members = Object.fromEntries(rows.map(r => { const p = P.get(r.client_id) || {}; return [r.client_id, { role: p.role, optedIn: p.board_opt_in === true || (X.state.demo && p.board_opt_in == null), joinedKey: first(r.client_id), activeWeeks: weeksOf(r.client_id) }]; }));
+  const { slots, skipped } = proposeAwards(rows, members, t);
+  const live = board.rewards.filter(r => LIVE.includes(stateOf(r)));
+  const nm = id => esc((P.get(id) || {}).name || 'Client');
+  const phaseText = { open: 'still running', grace: 'closed · waiting 24 hours for late syncs', review: 'closed · ready for your review' }[phase] || phase;
+  const canConfirm = phase === 'review';
+  const line = s => {
+    const done = live.find(r => r.place === s.place);
+    if (done) return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">${nm(done.client_id)}${done.prize ? ` · ${esc(done.prize)}` : ''}${done.terms_status === 'needs_clarification' ? ' · <span class="muted small">prize terms need confirming</span>' : ''}</span><span class="cb-won">${stateOf(done) === 'fulfilled' ? 'Given ✓' : 'Confirmed'}</span>${stateOf(done) === 'confirmed' ? `<button type="button" class="ghost small" data-award="${esc(done.client_id)}" data-place="${s.place}" data-do="fulfil">Mark given</button>` : ''}</div>`;
+    if (s.state === 'proposed') return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">${nm(s.client_id)}</span><b>${s.score}</b>${canConfirm ? `<button type="button" class="ghost small" data-award="${esc(s.client_id)}" data-place="${s.place}">Confirm ${medal(s.place)}</button>` : ''}</div>`;
+    if (s.state === 'tie') return `<div class="stack" style="gap:4px"><div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">Tie on ${s.score}: ${s.candidates.map(nm).join(', ')}</span></div>${canConfirm ? s.candidates.map(id => `<button type="button" class="ghost small" data-award="${esc(id)}" data-place="${s.place}">Give ${medal(s.place)} to ${nm(id)}</button>`).join('') : ''}<p class="muted small" style="margin:0">Your published rules decide ties. The places below wait until this one is settled.</p></div>`;
+    return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name muted">${esc(s.why || 'Waiting')}</span></div>`;
+  };
+  el.innerHTML = `<span class="eyebrow">Month-end awards</span><p style="margin:0"><b>${esc(t.label)}</b> · ${esc(phaseText)}</p>
+    ${slots.length ? slots.map(line).join('') : '<p class="muted small" style="margin:0">No eligible members for this month.</p>'}
+    ${skipped.length ? `<details><summary class="small">${skipped.length} not eligible</summary>${skipped.map(k => `<p class="small muted" style="margin:2px 0">${nm(k.client_id)} (${k.score}): ${esc(k.why)}</p>`).join('')}</details>` : ''}
+    <p class="muted small" style="margin:0">Nothing is given automatically. Eligible: on the board, joined ${MIN_DAYS_JOINED}+ days before the month ended, scored in ${MIN_ACTIVE_WEEKS}+ weeks. One person per place, at most three. ${canConfirm ? 'Each Confirm tells that member\'s app.' : 'Confirm opens after the month and 24 hours for late syncs.'}</p>`;
+}
+
 async function savePrizes() {
   const prizes = Object.fromEntries(['1', '2', '3'].map(k => [k, $(`#cbPrize${k}`).value.trim().slice(0, 80)]).filter(([, v]) => v));
   try {
-    if (X.state.demo) localStorage.setItem('qk_demo_prizes', JSON.stringify(prizes)); else await X.cloud.setPrizes(prizes);
-    board.prizes = prizes; X.toast('Prizes saved. Clients see them on their leaderboard.');
+    const id = board.month || legacyMonthOf(Date.now()).id;
+    if (X.state.demo) localStorage.setItem(`qk_demo_prizes:${id}`, JSON.stringify(prizes)); else await X.cloud.setPrizeOffers(`${id.slice(2)}-01`, prizes);
+    board.prizes = prizes; X.toast('Prizes saved for this month. Clients see them on their leaderboard; earlier months keep theirs.');
   } catch (e) { X.toast(`Not saved: ${e.message}`); }
 }
-async function award(clientId, place) {
-  const prize = board.prizes?.[String(place)] || '';
+async function award(clientId, place, action = 'confirm') {
+  // 18 Dec 2026 (V300 audit, Phase 2): the prize is the one offered for THAT month (board.targetPrizes), never this
+  // month's list. The server takes it from its own record and ignores what is sent; nothing is sent when unknown.
+  const now = Date.now(), t = awardTarget(now), month = `${t.id.slice(2)}-01`, prize = board.targetPrizes?.[String(place)] || null;
+  const mine = board.rewards.find(r => r.client_id === clientId);
+  const current = action === 'confirm' ? { state: 'review', place, client_id: clientId } : { state: mine ? stateOf(mine) : 'none', place, client_id: clientId };
+  const others = board.rewards.filter(r => r.client_id !== clientId).map(r => ({ state: stateOf(r), place: r.place, client_id: r.client_id }));
+  const check = awardAct(current, action, { role: 'coach', now, phase: phaseOf(t, now), others });
+  if (!check.ok) return X.toast(check.why);
   try {
-    const row = { client_id: clientId, month: `${monthKey()}-01`, place, prize };
-    if (!X.state.demo) await X.cloud.setReward(row);
+    const key = awardKey(X.cloud?.uid || 'demo', t.id, place);
+    let row;
+    if (X.state.demo) row = { client_id: clientId, month, place, prize, status: check.award.state, given_at: action === 'fulfil' ? new Date(now).toISOString() : mine?.given_at || null };
+    else if (X.cloud.awardSet) row = await X.cloud.awardSet({ p_client: clientId, p_month: month, p_place: place, p_action: action, p_prize: null, p_request_key: action === 'confirm' ? key : null });
+    else row = (await X.cloud.setReward({ client_id: clientId, month, place, prize, ...(action === 'fulfil' ? { given_at: new Date(now).toISOString() } : {}) }), { client_id: clientId, month, place, prize, status: check.award.state });
     board.rewards = [...board.rewards.filter(r => r.client_id !== clientId), row];
-    X.toast(`Recorded. Their app will celebrate ${medal(place)}${prize ? ` and show "${prize}"` : ''}.`); renderBoard();
-  } catch (e) { X.toast(`Not recorded: ${e.message}`); }
+    if (X.state.demo) localStorage.setItem('qk_demo_rewards', JSON.stringify(board.rewards));
+    X.toast(action === 'fulfil' ? 'Marked as given.' : `Confirmed ${medal(place)}. Their app will celebrate${prize ? ` and show "${prize}"` : ''}.`); renderBoard();
+  } catch (e) { X.toast(`Not saved: ${e.message}`); }
 }
 
 /* ---------- Voice notes: the coach speaks, the phone writes it into the box, the coach checks it and sends ---------- */

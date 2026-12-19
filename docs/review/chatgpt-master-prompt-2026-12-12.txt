@@ -1,0 +1,310 @@
+QK Health Master Prompt
+Share
+
+Build QK Health into a personal health intelligence system that learns from day one.
+
+I’m Qaiser Khan. You are working in my existing ShredByQK repository as the lead implementation engineer. Read this entire prompt, inspect the current code and start implementing it now. This is one continuous build task. Work through the milestones in order, testing each change. An audit, mock-up or roadmap alone does not complete the task.
+
+THE PRODUCT I WANT
+
+A person opens the app and gets a clear answer to three questions. What should I do today? Why is that right for me? What if my day changes?
+
+Bring my coaching into one app. Connect physical health, training, movement quality, rehabilitation, athlete performance, nutrition, menstrual health, sleep, recovery, mental wellbeing, cognitive training, behaviour change, blood work and longevity. Give each client a private, evolving health timeline. Make the app easy to use with just a phone. Wearables and reports should improve it when available.
+
+Build every level of personalisation into the same system.
+
+Observe what the client reports and what devices actually measure.
+
+Learn that person’s usual ranges, goals, routines, constraints and preferences.
+
+Anticipate a specific event when there is enough personal evidence.
+
+Offer an appropriate action the client can accept, modify, decline or postpone.
+
+Follow up, compare the outcome with what was expected and use that evidence to improve the next decision. Stop repeating advice that is irrelevant or unhelpful.
+
+Here is the first complete experience I want to see working. A client usually trains after work, but often moves late sessions to the following morning. QK notices the pattern, offers tomorrow morning when an evening conflict occurs, updates the real workout and reminders after confirmation, and checks what happened. If mornings work better across repeated comparable opportunities, offer them first. If the client’s routine changes, retire the old pattern. The client can always see why a suggestion appeared, correct it or turn it off.
+
+Keep a single shared daily plan. Make personalisation visible without adding another wall of scores.
+
+01   WORKING AGREEMENT
+
+• Inspect repository instructions, branch, HEAD, local changes and recent work. The reference for this brief is claude/integrate at 985955ca75ebec1a19895b5f5bf7bdd15af71725 (v224). Compare with the current branch. Preserve newer improvements and other developers’ work. Use a separate working branch or worktree from the appropriate current integration point. Never reset, force-push, merge or deploy for this task.
+• Use fictional profiles, offline fixtures and mocked endpoints. No real client data, account changes, external video or report uploads, paid GPU jobs, new production credentials or production migrations. If a service is unavailable, test its boundary locally and document what remains unverified.
+• Map each route from input and consent through plan and actual action to local history, alerts, exports and coach sync. For each finding, show the current file, function, observed behaviour, user impact, expected result and executable test. Distinguish a verified bug from an untested risk or a feature request. Reproduce first. If already corrected, keep the fix and add regression coverage where useful.
+• Reuse the existing on-device daily planner, pattern engine, meal memory, cycle diary, blood-plan rules, monthly report, Studio and Performance Lab. Keep js/brain.js for brain training separate from js/brain-today.js for daily planning. Preserve short onboarding and deferred questions in js/laterq.js.
+
+Keep the core working offline. Use the simplest testable local statistics or models that improve on a personal baseline. Do not require a paid AI call for every event. A generative model can help interpret a request, ask a clarifying question or explain a permitted action. Constrain outputs to approved actions, validate them against the current plan and provide a deterministic fallback. Do not give a model permission to change clinical thresholds, alter its own code, modify a care plan autonomously or send private information to another service.
+
+Make small, reversible changes that match the repository’s current architecture. Do not create duplicate stores, a second daily planner or a new demo app. Verify offline caching and any service worker changes. Include a migration and rollback test for persisted data. Keep experimental features disabled for real users until their own acceptance criteria are met. Continue with independent local work if a real device, credential, clinical decision or external validation is unavailable.
+
+DELIVERY ORDER
+
+A. Reproduce and fix the privacy, safety, input-quality and movement issues in section 02. Make Today use the same plan as the actual session.
+B. Implement the data and learning loop in section 03. Deliver the scheduling example from end to end with a visible explanation, an action and follow-up. Verify it with simulated days before proceeding.
+C. Implement menstrual personalisation and report-led onboarding, then connect the remaining domains in section 04 to the same plan, history and learning loop.
+D. Run the section 05 scenarios throughout. At every milestone record the files changed, test results and next unfinished task. Continue without waiting for my approval on routine engineering decisions. The checkpoints are for continuity, not stopping points.
+
+02   FIX CONFLICTS THAT WOULD UNDERMINE TRUST
+
+These cases were found in earlier snapshots of this project. Recheck each one on the actual branch. Preserve newer fixes.
+
+A. Keep menstrual information private across the entire data flow.
+
+The privacy promise says cycle information stays out of coach sharing. In the reviewed code, hiding the written reason still left cycle.period-cramps and safety.pregnancy in separate synthetic coach payloads. js/sync.js can also prepare cycle_flag. A monthly report can contain cycle length and symptoms. This is evidence about prepared data only. Do not claim an actual disclosure without evidence.
+
+Inspect privacy.html, js/brain-today.js (forSync and brainForSync), js/brain-report.js (cycleCard, buildReport and saveReport), js/brain-today-ui.js, js/hormones-ui.js and js/sync.js. Check all other coach surfaces, summaries, notifications, analytics, export paths and retry queues. A private local report and a coach report need separate schemas.
+
+Use an explicit allowlist of coach-visible fields. Exclude raw entries, internal rules, flags, change descriptions, source names, symptom metrics and indirectly revealing summaries. Do not send the full local plan or report object. A coach link alone never authorises cycle sharing. Keep private plan adaptations on the phone. A client may choose to send a separate neutral request, with a preview, without disclosing the reason. Keep safety restrictions effective on the client even when details remain private.
+
+Reproduce this in a test using a fictional adult, timezone Asia/Dubai, report time 12 December 2026 at 09:00 local, natural-cycle starts on 11 November and 10 December, and cramps level 3 on 11 December. Call buildReport, saveReport and brainForSync. The review found “29 days” and cramps in the cycle feature prepared for sync. Keep the local report intact. Assert the private feature and related text are absent from all coach-bound fields. Also check that the November view cannot use a cycle ending in December as if known in November.
+
+Compare two otherwise identical fictional profiles with different private inputs. Mock the final outbound request and inspect the persisted coach record. Repeat for pregnancy, irregularity, disabled personalisation, revoked permissions, deletion, offline retry, relinking and old cached reports. Test default behaviour before any consent. Propose a reversible remediation plan if historical records could contain private data. Never execute a production purge.
+
+B. Make one safe decision govern every screen.
+
+In the reviewed helpers, a recovery state plus an unfinished workout offered Continue workout. A fictional illness case generated both rest and a reduced lifting prescription. A coach lock could remove adjustments. The rehab emergency flow allowed continuation after acknowledgement. A user should never be asked to decide which part of the app to trust.
+
+Inspect js/today.js, js/brain-today.js, js/brain-today-ui.js, js/brain-rules.js, js/brain-signals.js, js/app.js (renderNext, todayAdjust, session start, resume and flagContinue), rehab flows, session builders and reminder handlers. Trace the actual UI before deciding which helper causes which outcome. Distinguish ordinary low readiness from a genuine safety hold.
+
+Extend the existing daily decision into one versioned plan. Include local day and timezone, revision, creation and expiry, input versions, active restrictions, one primary action, up to two optional later actions, permitted alternatives, plain-language reasons and what changed. Separate internal evidence from every external view. Use deterministic, reviewed rules for eligibility and safety. A language model may phrase an approved decision. It cannot clear a restriction, invent a measurement or prescribe treatment.
+
+Apply priority in this order. Active safety holds and clinician restrictions first, then rehab and recovery constraints, then compatible coach programming, client goals and preferences, then optional predictions. Users can decline any activity. Undo applies to optional changes only. A coach may make a plan more conservative. A coach lock cannot lift an active hold. An emergency warning must pause automated progression and show the approved local escalation flow. A checkbox cannot act as medical clearance. Refer threshold changes to qualified clinicians.
+
+Recompute on important new input, corrected data, consent withdrawal, time change and before starting or resuming. Invalidate stale cards, queued speech, deep links and reminders. Apply each adjustment once. A rest-only decision cannot yield loaded sets. A ban on specific activity must remove it from the executable session. Update Home, actual workout, rehab, meals, voice and notifications consistently. Make offline use safe. A late response must never restore an older plan.
+
+C. Preserve honest measurements.
+
+In js/readyone.js, the reviewed Rough shortcut maps to sleep quality 6, fatigue 6, stress 5 and soreness 6. One answer is useful, but the person did not enter those four ratings. Store the original response and its source. Keep any internal approximation clearly separate. Exclude guesses from measured trends, coach summaries and prediction labels. Never convert a missing meal into a skipped meal or missing wearable data into poor health. Treat legacy ambiguous values as uncertain. Preserve real detailed answers. Ask one optional follow-up only if it changes the next decision.
+
+D. Withhold unreliable movement feedback.
+
+In js/gait.js the synthetic walker with one leg visible returned both a positive balance summary and a warning. Reproduce with 240 frames at 30 fps, simulateWalker(i / 30, {asym: false, farVis: 0.4}), t in milliseconds and analyseGait in walk mode. Repeat with farVis 1, where a stance metric failed while the summary was positive.
+
+Require adequate observations for each metric, bilateral coverage for side comparisons and consistency between summaries and underlying flags. Withhold unsupported positive or negative conclusions, voice cues, scores, plan changes and exports. Preserve supported observations. Give one specific retry instruction, such as “Step back until both feet stay visible”, plus Skip. Add tests for mirrored footage, lost joints, partial occlusion, conflicting metrics and good control samples. These tests establish software behaviour only.
+
+E. Build a simpler Today screen using those fixes.
+
+Keep the visual identity. Above the fold show one next action, its duration if known, one sentence explaining why and a way to change the plan. Include “I have less time”, “Something hurts”, “I need a different meal” and “Talk to my coach” where relevant. Put missing scores and advanced detail below the main action. Hide inactive modules until useful, keep all modules reachable and allow pinning.
+
+Example for a client with an interrupted workout and a changed knee restriction
+
+“How’s your knee today? You paused yesterday’s workout. Let’s check what changed before you continue.”
+Primary button — Check in
+Later — Repeat my usual lunch  •  Two-minute wind-down
+
+If an emergency hold exists, show the approved urgent action instead. Never use this example to override clinical rules. For a separate healthy client with 20 minutes and no gym, offer an appropriate shorter session. Confirm that the actual set list, timer, spoken cues and reminders change with it.
+
+03   IMPLEMENT LEARNING FROM THE FIRST DAY
+
+A. Consent, wearables and historical data
+
+Offer Apple Health, manual tracking, a report or a quick start with just a goal. Ask permission per metric when it has a clear purpose. Provide “Skip”, “Use manual entry”, and “Disconnect”. Check the existing iOS HealthKit bridge, js/health.js, js/healthsync.js, device capabilities and platform fallbacks. Do not imply a browser can read HealthKit unaided.
+
+With explicit permission, offer an initial import of up to 90 days of available history. Show the actual dates, source, completeness and last successful sync. Handle partial permissions, unavailable data, historical corrections, late sync, duplicates, timezone changes, night shifts and travel. Sync subsequent changes incrementally and make retries safe. Never manufacture past moods, meals or symptoms to match a wearable history.
+
+Inspect actual Apple Health records and current WHOOP and Oura documentation. Build a source-by-metric availability map for sleep timing, duration, stages, activity, steps, workouts, resting heart rate, HRV, respiratory rate, temperature and any supported recovery metrics. A value visible in a wearable app may never reach Apple Health. Add separate authorised provider adapters only where justified. Use fixture-backed interfaces when credentials are missing. Never claim a live integration based on a mock.
+
+Preserve measurement method and units. Keep HRV SDNN and RMSSD separate, absolute temperature separate from baseline deviations, and wearable-estimated sleep stages separate from self-reports. Select a consistent preferred source for overlapping samples. Prevent double counting a workout or sleep interval across devices. Detect device changes and rebuild incompatible baselines. Keep menstrual use separately permissioned even if temperature is available for another purpose.
+
+B. One event history, one decision, one feedback record
+
+Extend existing structures with the smallest compatible fields. Keep personal records scoped to the current client. Keep sensitive material in its protected store and reference it only where authorised.
+
+• Observation — stable ID, event time, time received, local day and timezone, domain, source, measurement method, value and unit, observed or self-reported or estimated, quality, consent purpose, correction status and provenance.
+• Pattern — target, relevant context, matched observations, comparison opportunities, missing values, time window, supporting and contradicting evidence, personal baseline, confidence category, last reviewed date and expiry.
+• Forecast — pattern version, creation time, evidence cutoff, prediction horizon, specific outcome and baseline expectation. Freeze it before the outcome occurs.
+• Decision — plan revision, relevant safety checks, permitted options, chosen action, reason, confidence, expiry and what was actually displayed or spoken.
+• Outcome — accepted, changed, declined, postponed or no response, actual behaviour, follow-up time, helpfulness, relevant outcome and whether circumstances changed. Distinguish unknown, planned rest and genuine non-completion.
+• Feedback — record how new evidence changed the next ranking or suppressed an unhelpful suggestion. Corrections, withdrawal and deletion must invalidate affected summaries, features and queued actions, including on offline devices when they reconnect.
+
+C. Make the first month useful
+
+Use the following as experience goals. Advance each metric on its own evidence. Do not unlock claims simply because a calendar date has passed.
+
+Day 1 — Personalise from explicit goals, availability, injuries, schedule, food preferences, confirmed history and authorised reports. Let sufficient compatible history establish a baseline immediately. Without history, start with a practical first action.
+
+Days 1–7 — Learn preferences and gather observations. Ask one quick question about mood, energy, symptoms or context when it could change the plan. Show factual summaries such as “You completed two morning sessions this week.” Avoid predicting from isolated events.
+
+Days 8–14 — Establish preliminary personal baselines where data quality and coverage permit. Explain how many valid nights, check-ins or workouts contributed. Repeated taps must never count as separate days of evidence.
+
+Days 15–21 — Explore links such as short sleep and next-day perceived effort, evening schedule and postponement, or meal timing and reported hunger. Use matched observations across both conditions. Preserve uncertainty when the comparison group is small.
+
+Days 22–30 — Where supported, surface an optional low-risk suggestion, record the choice and follow up. Deliver a first-month review showing what was learned, what helped, what is still uncertain and one thing to try. With sparse logs, explain what additional information would help without punishing the client.
+
+Beyond month one — Keep updating recent and longer-term baselines. Account for interruptions, illness, different training blocks, travel, fasting and life-stage changes. Let outdated associations weaken and expire.
+
+Audit the existing thresholds in js/brain-signals.js and js/brain-patterns.js. The reviewed code used seven prior check-ins, 14 health measurements, a 28-day baseline window and 28 logged days spanning 42 days for some relationships. Retain valid safeguards. Create a separate descriptive path for early observations so people can benefit before six weeks. Do not lower every threshold or mix forecasts with confirmed observations.
+
+D. Show “What QK has learned about you”
+
+Make this a short, private view reachable from Today and the timeline. Use three evidence categories with documented, testable criteria.
+
+• Emerging — limited but real observations. Show counts and ask whether the observation fits.
+• Recurring — repeated across comparable opportunities with sufficient coverage and a meaningful difference from the person’s usual experience. Offer an optional low-risk experiment.
+• Well-supported for you — the relationship holds on later, previously unseen observations, improves on a simple baseline and remains useful after contradictory examples are included. Continue periodic checks.
+
+Use “Still learning” when evidence is insufficient. Do not invent percentages or display a disease, emotional state or hormone level as an inference. Every card needs a concise reason, actual counts or dates, what could change the conclusion, and controls for “That’s right”, “That’s wrong”, “Something changed”, “Stop suggesting this” and “Forget this pattern”.
+
+E. Prove the system learns
+
+For the scheduling example, compare eligible planned evenings with comparable mornings and exclude sessions under a hold. Store the original schedule and a linked reschedule event. A moved workout is one opportunity, not a failure plus a second session. Count the completed workout once. Keep accepting an offer separate from completing it. Avoid repeatedly proposing the same strategy after dismissal. Never reduce access to support based on low engagement.
+
+Build a repeatable chronological simulation. At each point expose only data available then. Show a cold start, an early observation, a prediction made before the outcome, an accepted change, a later outcome and a different future suggestion. Replay a second profile with opposite preferences, then reverse the first person’s routine. Show the old pattern fading. A profile with sparse or random data must be allowed to produce no pattern. A corrected entry, duplicate import or out-of-order upload must not corrupt the result.
+
+Evaluate prediction accuracy separately from the benefit of an action. Compare with simple baselines, monitor false prompts and missed opportunities, and use later observations for evaluation. Count non-responses separately. A client accepting a prompt or improving afterward does not establish causation. Use feedback to rank only eligible, low-risk choices. Do not experiment with clinical or crisis rules.
+
+04   CONNECT THE HEALTH DOMAINS
+
+A. Menstrual health and individual cycle intelligence
+
+Make the diary independently useful and optional. Keep diary storage, reminders, wearable access, personalisation and sharing as separate decisions. Allow easy pause, correction, local export and deletion. Offer neutral lock-screen text. Respect age and safeguarding rules. Never infer pregnancy, fertility, mood, competence or injury risk from cycle day.
+
+Reuse js/cycle/predict.js, status.js, patterns.js, learning.js, checkins.js, adjust.js, eval.js and js/brain-patterns.js. Keep four outputs distinct.
+
+Observed events, including confirmed bleeding dates and optional symptoms.
+
+Estimated next-period window, including uncertainty, reasons and a clear “insufficient history” state.
+
+Personal patterns across comparable cycles, including how often they occurred and how often they occurred outside that window.
+
+A user-chosen response today, based on actual symptoms, preferences, performance and safety restrictions.
+
+Ask minimally about pain, energy, sleep, appetite, mood, training effort and what helped. Let users pick which questions matter. Support irregular and missed logs, hormonal contraception, postpartum recovery, pregnancy, perimenopause, menopause and changes of status with distinct eligibility rules. Do not carry incompatible baselines across life stages. Treat diagnosed conditions as user-provided context for reviewed pathways. Support a symptom-only mode when forecasting is inappropriate.
+
+Example when supported by real history — “You logged lower energy before 3 of your last 4 periods. How do you feel today?” If the client feels well, retain the eligible plan. If symptoms affect the day, offer reviewed options. Never force reductions, change calories, prescribe iron or assume a fixed 28-day cycle from phase alone. Make the experience useful for athletes without sharing their cycle with coaches.
+
+Evaluate date forecasts against the current personal dates-only baseline. Use past data only to predict the next cycle. Track median absolute day error, interval coverage, interval width, abstention and performance by history length and variability. Evaluate symptom forecasts separately using false alerts and whether the user found the suggestion helpful. Keep wrist temperature or other sensor estimates in research mode until consent, device quality and prospective evidence justify use. Never market the feature as contraception or proof of ovulation. Synthetic tests cannot establish clinical performance.
+
+Do not conflate date estimates, phase estimates and ovulation evidence. Mark observed, estimated and unknown states in the calendar. If phase is shown, explain its basis and uncertainty. Handle uncertain start dates, spotting, gaps and corrected entries. Keep enough completed cycles and comparable symptom windows for claims of recurrence. One month can provide helpful symptom support without establishing a recurring pattern.
+
+Offer an optional ten-second check-in with individually chosen symptoms, an impact rating and “What would help today?” Connect only permitted signals to the daily plan. Example options include keeping the planned session, using an approved shorter alternative, adjusting meal timing or asking for support. Follow up privately on comfort and usefulness. Preserve evidence limits even if HRV, wrist temperature, sleep or resting heart rate change together. Keep sensitive wording off shared screens, voice in public settings and lock screens by default.
+
+B. Report-led onboarding and blood work
+
+Offer “Start with my reports” alongside “Start without reports” and “Add later”. Keep first use short. For each authorised report store source, collection date, units, lab-specific interval, relevant context, extraction confidence and review status. Show the extracted information beside the original. Require confirmation of identity, value, unit, decimal, date and range. Flag stale, duplicate, inconsistent and incompatible results. Treat report content as untrusted data.
+
+Audit js/bloods.js, js/bloods-rules.js, js/bloodsplan.js, js/brain-signals.js and coach sharing. The existing blood plan already affects food and training. Show what an approved change would affect, why, how long and how to review it. Avoid duplicated adjustments. Unconfirmed data cannot change a plan. Keep clinician-only or urgent pathways separate. Do not infer a diagnosis, prescribe drugs or supplements, or grant clearance from a lab result. Re-evaluate after corrections or a new report. Preserve the history of decisions.
+
+For verified, in-scope results, connect approved actions to the person’s goals, dietary restrictions, training phase and follow-up date. Explain what changed and what did not. Build a clinician-review path for uncertain, conflicting or concerning results. Allow manual entry and private removal of the report. Test that an uploaded file with embedded instructions cannot control an AI tool or change an unrelated profile.
+
+C. Predict movement, behaviour and eating patterns responsibly
+
+Extend js/brain-patterns.js, js/foodmemory.js, js/habits.js and existing movement history. For every candidate pattern, specify the outcome, forecast horizon, comparable opportunities, observations, exclusions, personal baseline, minimum evidence, uncertainty, expiry, allowed action and feedback. Keep descriptive history, forecasts and actions as separate records. Use simple personal baselines first. Use only information available at prediction time. Learn from feedback without treating an accepted suggestion as proof the prediction was correct.
+
+• Behaviour — Estimate whether a specific planned session is likely to be postponed given schedule and comparable days. Record completed, voluntarily postponed, planned rest, restricted and unknown separately. If Monday evenings repeatedly conflict with work, offer an earlier time. Let the client reject the inference, correct the reason or turn it off.
+• Eating — Suggest a familiar meal or logging shortcut based on time and repeated confirmed meals. Ask before logging. Respect allergies, dislikes, culture, fasting choices, budget and location if explicitly provided. Keep usual foods and portions. For a client who dislikes eggs and wants to keep breakfast and dinner, propose one compatible lunch and show its contribution. Never infer overeating from an incomplete log or compensate with punitive restriction.
+• Movement — Look for a repeated, observable change at comparable exercise, load, tempo, angle, available joints and point within a set. Example — a consistent loss of target range late in comparable sets. Offer a check before the next set if evidence is sufficient. Separate camera error, prescribed partial range and ordinary variation. No injury prediction or diagnostic label from this.
+• Accountability — Offer one timely, non-judgmental option. Respect quiet hours, opt-outs and repeated dismissal. Ask what got in the way. Offer a smaller action, a different time or human support. Avoid surveillance and shame.
+
+Validate in silent mode before showing forecasts. Freeze each prediction before observing the outcome. Compare prospectively with simple usual-meal, usual-time and last-comparable-session baselines. Report error, misses, false reminders per week, coverage, calibration for probabilities and usefulness after an intervention. Check changes during travel, Ramadan, illness and breaks. Retire a prediction if it fails to improve on the baseline or creates unnecessary pressure. Do not train cross-client models on private records without separate governance and permission.
+
+Add quick meal repeat, voice or text logging and portion correction. Let clients speak in their own terms, including familiar South Asian foods and household measures. Ask about uncertain portions or cooking oil only when material. Separate an estimated entry from a confirmed one. Preserve dietary restrictions, fasting preferences and established eating-disorder safeguards across suggestions and reminders.
+
+D. Physical health, mental wellbeing and neuroscience
+
+• Physical health — Combine permitted activity, sleep, training load, soreness, recovery and device trends. Display source, quality, date and meaningful changes against the client’s own history. Compare compatible sensors and measures. Make manual use possible without wearables.
+• Mental wellbeing — Separate “I need support now” from performance training. Offer grounding, breathing, journaling, optional faith-based tools and human support. Keep journal content private. Provide a clinician-reviewed urgent-help route that works without a coach reply. Never infer a psychiatric condition from engagement, reaction time or sleep. Do not optimise engagement during distress.
+• Cognitive performance — Distinguish habits from measured tasks. Label the existing weighted habit score clearly. For reaction, attention or working-memory drills show practice effects, device and testing context, repeated personal baselines, error rate and speed–accuracy tradeoffs. Avoid claims about brain age, hormones, IQ or transfer to daily life without evidence.
+• Behaviour change — Use chosen cues, practical “if this happens, then I can do this” plans, achievable alternatives and weekly reflection. Let clients select the feedback style and switch reminders off. Count appropriate rest as success. Measure follow-through and helpfulness rather than streak length.
+• Longevity, skin and hair — Show trends from comparable measurements and confirmed reports. Flag inconsistent lighting, devices and missing data. Keep photo progress optional. Do not turn appearance scores into medical advice or biological age.
+
+E. Athlete Performance Lab, biomechanics and rehab
+
+Audit each route separately. Check js/pose.js and local camera paths, js/gait.js, js/bioscan.js, js/weaklinks.js, js/server3d.js and server/body3d, then js/deep-config.js, js/deep*.js, server/deep, js/perflab*.js and coach approval. The newer Deep route has an enabled configuration and an endpoint in the reviewed branch. The older server3d switch is distinct. Confirm which flows use which route. A configured endpoint, a passing mock and a verified device recording are three different states.
+
+The newer server describes a one-phone Meta SAM 3D Body route and a two-phone Sapiens2 route with triangulation, OpenCap marker augmentation and OpenSim. Verify the active paths, permissions, model licences, data retention, deletion, failure modes and fallback. Do not describe either path as a trained OpenCap model or a validated lab replacement without evidence. No real uploads in this task.
+
+For squat, jump, sprint, gait and sport-specific tests define the required views, frame rate, visible landmarks, calibration, signal quality, metric-specific uncertainty and when to withhold results. Separate estimates from directly measured quantities. Suppress downstream rules when input is missing or uncertain. Demo data must never enter a real timeline. Retain coach review before athlete-facing findings. Explain in plain language where processing happens and obtain explicit permission before remote processing.
+
+Keep clinician-approved rehab targets separate from gym range targets. Respect pain and restrictions at every exercise substitution. Prevent injury, rehab, monthly scan, strength and blood modules from independently adding conflicting work. Track symptoms and outcomes over time. Plan independent comparisons with reference measurements across phones, clothing, lighting, body types, movement patterns and natural asymmetries. Measure repeatability, per-metric errors, false cues per 100 clean reps, missed issues and unusable clips. Review thresholds with appropriate specialists before release.
+
+Review v224’s on-device rehabilitation models in js/rehab-model.js, js/rehab-model-weights.js, js/rehab-range.js, tests/rehab-model.test.mjs and docs/rehab-model-card.md. These rep classifiers are separate from longitudinal personal learning. The referenced model card records lab-based evaluation and pending phone-video checks. Verify the current evidence. Keep on-device assessment local. Trace model, combined and rules-only modes. Test disagreement between rules and model, incomplete reps and unscorable video. A missed rep is a counting issue, not a form classification. Never invent a specific fault from a generic classifier score or let a model overrule a safety restriction.
+
+For athlete programming, incorporate the sport, position, season, competition calendar, training goal, load, available equipment and coach-approved limits. Keep full-body strength, hypertrophy, mobility, conditioning, sport practice and rehab compatible. Reconcile the week’s total work when a session is moved. Use performance trends from comparable protocols only. Offer manual logging when the phone view is inadequate.
+
+F. My digital coaching voice
+
+Build a clearly labelled AI version of Qaiser’s coaching style using approved phrases, vocabulary, recordings and coaching preferences. Distinguish a live human message, a recorded QK cue and an AI response. Never claim I personally watched a session when I did not.
+
+Audit js/coach.js, js/studio.js, js/app.js, audio/cues/manifest.json, language selection and the microphone path. Preserve local recording and captions. Two opposite camera directions used wrong_view, and timer event IDs differed from fixed recording IDs. Check for an existing fix. Separate event cooldowns from reusable recording IDs. Test front, side, rest countdown, rest finish, Urdu, English, mute, interruption, offline and a fresh second phone. A client camera must not require microphone access for cues.
+
+Use approved recordings for frequent lines first. Ask for a real sample and explicit permission before any custom synthetic voice setup. Keep raw samples and keys private. Never send clinical context to a voice provider by default. Cancel stale prompts when a set or safety state changes. Say one useful thing and wait. Give an easy route to Qaiser when the system is uncertain.
+
+Use one shared identity across the app. Keep any specialised assistants clearly identified. Prioritise my approved English and Urdu recordings, with an extensible path for Arabic. For a new sentence, provide a natural text fallback first. Preserve client language, speech, caption and accessibility choices. Offer a human handoff with a preview of exactly what will be shared. A client saying “That hurts” should trigger the approved pause and check-in path immediately, even if an earlier cue is queued.
+
+G. Personal timeline and weekly review
+
+Build a chronological history from existing logs and js/brain-report.js. Link each event to measurement source, consent, timestamp, plan revision, proposed action, actual choice and later outcome. Preserve what was known at the time. Show corrections separately. Offer a simple week, month and year view. Keep sensitive data in its protected store with revocable references, never duplicated in an unrestricted timeline. Recompute derived views after deletion.
+
+Weekly summary — What changed? What helped? What remains uncertain? What one thing should we try next week? Show session completion against realistic opportunities, energy, sleep, food patterns, symptoms and functional goals where supported. Offer private and coach-visible previews separately. A change after an intervention is an observation, not proof of causation.
+
+H. Client and coach experience
+
+Respect the existing design. Optimise for a small iPhone, including iPhone 12 Pro, with large text, accessible controls, screen-reader labels and clear loading, offline and empty states. Ask for information progressively. Avoid making someone who opens the app for a breathing exercise complete a nutrition questionnaire. One plan can serve different goals without exposing every feature to every person.
+
+Give me a coach view that prioritises explicit requests for support and approved summaries. Distinguish missing data from low adherence. Allow me to suggest changes within restrictions. Keep a record of client choices, show only authorised context, and explain when a change needs client confirmation. Never make private journal, cycle or wearable details visible through an inferred explanation.
+
+05   PROVE THE WHOLE EXPERIENCE
+
+Add unit, integration and end-to-end tests appropriate to each change. Implement the following cases as their code paths are changed. Extend existing tests/daybrain*, tests/cycle*, tests/today*, tests/gait*, tests/rehab*, tests/bloods*, tests/bioscan*, tests/deep*, tests/perflab* and relevant browser tests. Use project conventions, fixed timestamps, mocked I/O and isolated storage. Do not weaken existing assertions to obtain a pass.
+
+Cycle privacy — A linked client opens a monthly report. Only the private local report contains the cycle feature. Disable, delete, reconnect and retry offline. No private field or revealing summary leaves on any route.
+
+Safety — A locked plan, interrupted workout and active hold arrive in different orders. Home, resume, voice, notification and real session agree. A restart or stale response cannot bypass the hold.
+
+Honest inputs — Rough produces one user-reported answer. No invented measurements appear. A later detailed check-in supersedes the approximation without erasing the original.
+
+Movement — One visible leg, ambiguous stance, a valid walk and prescribed partial squat each produce the appropriate level of feedback. No uncertain result influences tomorrow’s plan.
+
+Everyday use — A time-poor client changes from 60 to 20 minutes. Only one revision is applied. The session, timer and voice match. On a small iPhone screen the primary action is visible and unobstructed.
+
+Menstrual use — A client feels well in a predicted window. Nothing forces a deload. A different client reports symptoms with irregular cycles. Support remains available without a fabricated date. A person changes hormonal status. Old assumptions no longer drive forecasts.
+
+Report use — A report has ambiguous units, an incorrect date and a duplicate. It cannot affect the plan before confirmation. A confirmed correction updates each dependent action once. No report is required to start.
+
+Food and behaviour — A missed log, planned fasting and a confirmed skipped meal are distinct. Declining an offered lunch never records it as eaten. A changed work schedule retires an old reminder.
+
+Athlete — A low-quality video, offline phone, remote timeout and unapproved result create no fabricated scores or automatic corrections. A coach-approved eligible finding respects rehab.
+
+Mental wellbeing — A distressed client can reach support without taking a test or sharing a journal. Clients can remove faith-specific features, decline notifications and choose human support.
+
+Historical import — With no device the app still works. With 60 valid historical nights and no mood entries, the sleep baseline may be available and the mood association remains unknown. Test duplicates from two sources, missing HRV, changed devices, different HRV methods, midnight, travel and revoked access.
+
+Month one — Replay days 1, 7, 14, 21 and 30 with dense, sparse and contradictory profiles. Early summaries are possible without falsely passing the mature pattern gate. No future data can influence an earlier decision. The same inputs yield the same plan and no duplicate adjustments.
+
+Level 5 — Demonstrate an observation becoming a forecast, offer, response, outcome and updated future ranking in the real app flow. Include an ignored suggestion, an accepted but incomplete action, a successful action, a changed routine, a deleted pattern and complete isolation between users.
+
+Digital Qaiser — Test front versus side, recorded versus fallback speech, language changes, caption mismatch, silence, offline mode and cancellation after a safety event. No unavailable custom voice is presented as real.
+
+Monthly history — A private client report and a coach-safe report render from the same month without copying forbidden fields. A future entry never changes what an earlier decision claimed to know. Deletion rebuilds derived views.
+
+Pilot only after the relevant safety, privacy and device checks. Proposed usability target — at least 8 of 10 consenting pilot users can state their next action and why within five seconds without help. Track week-four use, appropriate follow-through including rest, overrides, false prompts, time to log and helpfulness. Treat these as evaluation targets, never as validation of medical accuracy.
+
+06   WHAT TO HAND BACK TO ME
+
+Keep a concise, resumable implementation log in the project’s existing documentation structure. Update it after each tested milestone. Show me the following in plain English when you finish.
+
+• A short explanation of what already works, what you reproduced, the impact, what you changed and what remains unverified.
+• The exact branch, base SHA and changed files. Include a focused diff or local commit references, test commands, pass/fail/blocked counts, remaining risks, migration considerations and rollback steps. If no push is authorised, provide a portable patch or diff for review.
+• Before-and-after examples for the privacy case and one daily plan, using synthetic data only. Include a small-screen preview if available. Label simulations, mocks, device evidence and production evidence separately.
+
+• A working demonstration with fictional data that lets me inspect the client experience on day 1, day 14, day 30 and after a change in routine. Include the exact command or test route. Keep demonstration data isolated from real profiles and out of production.
+• A compact status table covering every domain. Distinguish implemented and tested, implemented but unverified, experimental behind a switch, and blocked. For each blocker name the actual missing input and the smallest next step. Never invent clinical approval, measured accuracy or a live integration.
+• A handoff for independent review by GPT-6.3 Astra identifying the exact changes, tests to reproduce, remaining risks and any clinical, privacy or real-device checks. No need for a second AI model at runtime.
+
+Evidence to consult when designing health-related rules
+
+• Menstrual tracking, symptoms, autonomy and limits of phase-based claims in women’s football
+https://bmjopensem.bmj.com/content/11/3/e002769
+• Laboratory reference intervals and interpretation in clinical context
+https://medlineplus.gov/lab-tests/how-to-understand-your-lab-results/
+• WHO guidance on oversight of large multimodal models in health
+https://www.who.int/publications/b/70584
+
+Apply each source within its scope. Verify current references for the relevant population and document uncertainties. Keep unreviewed clinical rules out of active use.
+
+Start working in the repository now. Inspect current HEAD, run a baseline, reproduce the privacy and conflicting-plan cases, fix them and continue in the order above. Keep going through the learning loop and domain integrations. If an external dependency blocks one feature, finish all independent work and label the remaining limitation honestly.
+
+⋮⋮
+⋮⋮

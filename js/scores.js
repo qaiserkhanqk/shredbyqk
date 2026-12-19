@@ -13,6 +13,9 @@ import { weekReport, dayKey } from './weekly.js';
 import { readiness } from './load.js';
 import { strength } from './signals.js';
 import * as FA from './fitnessage.js';
+import { stepGoal, trainGoal, normKey, keyOf } from './evidence.js';
+import { activityGate, daysLeft } from './activity-gate.js';
+import { compWeekStart } from './periods.js';
 
 const DAY = 864e5;
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
@@ -25,14 +28,20 @@ export function band(score) {
 }
 const out = (score, why, fix, extra = {}) => ({ score: score == null ? null : r0(clamp(score)), band: band(score == null ? null : clamp(score)), why, fix, ...extra });
 
-/** Nutrition: calories near target, protein, veg and fruit, and logging. Needs 3 logged days in 7. */
+/** Nutrition: calories near target, protein, veg and fruit, and logging, over the last 7 days.
+ *  From the first logged meal there is an early score (QK asked twice, 2026-12-13: "I added my calories and there's
+ *  still no score"); it is labelled early until 3 days are logged. A diet plan is a target, not food eaten. */
 export function nutritionScore(S, now = Date.now()) {
   const p = S.profile || {}, t = N.targets(p), log = S.food?.log || [];
-  const days = Array.from({ length: 7 }, (_, i) => N.dayTotals(log, now - i * DAY)).filter(d => d.items.length >= 2);
-  if (!t || days.length < 3) return out(null, 'Log your meals on 3 days this week to see this.', 'Snap or say each meal for a few days.');
+  // Days marked "I didn't log everything" never count (same rule as the weekly report): a half-logged day is not a low day.
+  const inc = S.food?.incomplete || {}, dk = dayKey;
+  const days = Array.from({ length: 7 }, (_, i) => now - i * DAY).filter(t => !inc[dk(t)]).map(t => N.dayTotals(log, t)).filter(d => d.items.length >= 1);
+  if (!t) return out(null, 'Add your weight, height and age to see this.', 'Finish your profile first.');
+  if (!days.length) return out(null, 'Log your first meal today to see this. Your diet plan sets the target; the score comes from what you log as eaten.', 'Snap, say or search a meal on Nutrition.');
+  const early = days.length < 3;
   const cal = mean(days.map(d => clamp(100 - Math.abs(d.kcal - t.kcal) / t.kcal * 200)));
   const pro = clamp(mean(days.map(d => d.protein)) / t.protein * 100);
-  const rep = weekReport({ log, profile: p, now, weights: [], sessions: S.sessions || [] });
+  const rep = weekReport({ log, profile: p, now, weights: [], sessions: S.sessions || [], incomplete: inc });
   const veg = clamp((rep.avg?.vegFruit || 0) / 400 * 100), logged = days.length / 7 * 100;
   const parts = { calories: cal, protein: pro, vegFruit: veg, logging: logged };
   const score = 0.35 * cal + 0.3 * pro + 0.2 * veg + 0.15 * logged;
@@ -43,7 +52,7 @@ export function nutritionScore(S, now = Date.now()) {
     logging: 'Log every day this week: one photo per meal is enough.',
   };
   const low = Object.entries(parts).sort((a, b) => a[1] - b[1])[0][0];
-  return out(score, `Calories ${r0(cal)}, protein ${r0(pro)}, veg and fruit ${r0(veg)}, logging ${r0(logged)} (of 100).`, FIX[low], { parts });
+  return out(score, `${early ? `Early score from ${days.length} day${days.length === 1 ? '' : 's'}; it settles after 3 logged days and updates as you log the rest of today. ` : ''}Each part is out of 100: calories ${r0(cal)}, protein ${r0(pro)}, veg and fruit ${r0(veg)}, logging ${r0(logged)}.`, FIX[low], { parts, early });
 }
 
 /** Recovery: the one-tap morning card (sleep, tiredness, stress, soreness), last 7 days. Needs 3 mornings. */
@@ -62,12 +71,16 @@ export function recoveryScore(S, now = Date.now()) {
 
 /** Activity: daily steps against the step goal. Needs 3 days of steps. */
 export function activityScore(S, now = Date.now()) {
-  const st = S.food?.steps || {}, keys = Array.from({ length: 7 }, (_, i) => dayKey(now - i * DAY));
-  const v = keys.map(k => +st[k]).filter(n => n > 0);
+  // One step goal for Home and the leaderboard (js/evidence.js stepGoal, 15 Dec 2026). 0 = steps are not their goal.
+  const sg = stepGoal(S);
+  if (!sg.eligible) return out(null, 'Steps are not one of your goals, so there is no Activity score.', 'Change it under your profile if that changes.');
+  const st = {}; for (const [k, n] of Object.entries(S.food?.steps || {})) { const key = normKey(k); if (key) st[key] = Math.max(st[key] || 0, +n || 0); }
+  const keys = Array.from({ length: 7 }, (_, i) => dayKey(now - i * DAY));
+  const v = keys.map(k => +st[k]).filter(n => n > 0 && n <= 100000);
   if (v.length < 3) return out(null, 'Needs 3 days of steps. In the Shred app they come in by themselves from Apple Health or Health Connect.', 'Use the Shred app on your phone, and allow it to read your steps.');
   // The check-in's step goal once set; until then 8,000 a day (around where the health benefit of steps levels off
   // for most adults, Paluch et al., Lancet Public Health 2022), not what they already walk.
-  const avg = mean(v), goal = S.food?.adapt?.stepGoal || 8000;
+  const avg = mean(v), goal = sg.goal;
   return out(avg / goal * 100, `About ${r0(avg).toLocaleString()} steps a day; goal ${goal.toLocaleString()}.`, avg >= goal ? 'Keep it up: a 10-minute walk after meals holds it there.' : `Walk ${r0((goal - avg) / 100) * 100} more steps a day: a 10–15 minute walk after lunch and dinner.`);
 }
 
@@ -76,7 +89,7 @@ export function workoutScore(S, now = Date.now()) {
   const sessions = (S.sessions || []).filter(s => !s.demo);
   const checkins = S.checkins || [];
   if (!sessions.length && !checkins.length) return out(null, 'Do your first workout in the app to see this.', 'Start today\'s workout on Today.');
-  const goal = +S.profile?.weeklyGoal || S.plan?.days?.length || 3;
+  const goal = trainGoal(S).perWeek || 3; // the plan's days first (js/evidence.js trainGoal, 15 Dec 2026)
   const days = new Set([...sessions, ...checkins].filter(s => s.at > now - 7 * DAY).map(s => dayKey(s.at))).size;
   const recent = sessions.filter(s => s.at > now - 14 * DAY && s.reps);
   const reps = recent.reduce((a, s) => a + s.reps, 0), good = recent.reduce((a, s) => a + Math.min(s.good ?? s.reps, s.reps), 0);
@@ -84,7 +97,9 @@ export function workoutScore(S, now = Date.now()) {
   const st = strength(S, now).change, str = st == null ? null : clamp(100 + st * 10);
   const cons = clamp(days / goal * 100);
   const score = 0.5 * cons + 0.25 * (form ?? cons) + 0.25 * (str ?? 75);
-  const fix = days < goal ? `Train ${goal - days} more day${goal - days > 1 ? 's' : ''} this week: even a 20-minute session counts.`
+  // 18 Dec 2026 (V300 audit, Phase 1): never more days than are left in this week (today, if not trained yet, to Sunday).
+  const need = Math.min(goal - days, daysLeft(compWeekStart(now), now, { todayDone: sessions.some(s => s.at <= now && keyOf(s.at) === keyOf(now)) }));
+  const fix = days < goal && need > 0 ? `Train ${need} more day${need > 1 ? 's' : ''} this week: even a 20-minute session counts.`
     : form != null && form < 80 ? 'Slow down your reps and follow the camera\'s form cues: clean reps build more.'
       : str != null && st < 0 ? 'Lifts are dipping: sleep, eat your protein, and take a lighter week if you need it.' : 'Great consistency. Add a little weight when the camera says your reps are clean.';
   return out(score, `${days} of ${goal} training days${form != null ? `, ${r0(form)}% clean reps` : ''}${st != null ? `, strength ${st > 0 ? '+' : ''}${st}%` : ''}.`, fix);
@@ -109,27 +124,33 @@ export function fitnessAge({ age, sex, waist, rhr, perWeek = 0, minutes = 50 }) 
   if (!r) return { missing: ['waist', 'resting heart rate'] }; // outside realistic ranges: ask them to re-measure
   return { age: r.fitnessAge, vo2: r.vo2, actualAge: r0(age), diff: r.diff };
 }
-/** The latest Fitness Age test, if there is one from the last 60 days (re-scored if training stopped). */
+/** Do not let the rolling score replace a dated assessment, even after 60 days. */
 function tested(S, now) {
-  const live = FA.liveFitAge(S.fitage || [], S.sessions || [], now);
-  return live && now - live.at < 60 * DAY ? { age: live.fitnessAge, vo2: live.vo2, actualAge: live.age, diff: live.fitnessAge - live.age, tested: true, lapsed: live.lapsed } : null;
+  const live = FA.liveFitAge(FA.visibleTests(S,now), S.sessions || [], now);
+  return live ? { age: live.fitnessAge, vo2: live.vo2, actualAge: live.age, diff: live.fitnessAge - live.age, tested: true, at: live.at, needsUpdate: live.needsUpdate } : null;
 }
 
 /** Everything for the Today card and the coach. */
 export function allScores(S, now = Date.now()) {
-  const nutrition = nutritionScore(S, now), recovery = recoveryScore(S, now), activity = activityScore(S, now), workout = workoutScore(S, now);
+  const nutrition = nutritionScore(S, now), recovery = recoveryScore(S, now);
+  let activity = activityScore(S, now), workout = workoutScore(S, now);
+  // 18 Dec 2026 (V300 audit, Phase 1): the advice line obeys the one activity decision (js/activity-gate.js). While it
+  // restricts today, no "walk more" or "train more" advice; the scores themselves (the facts) are unchanged.
+  const gate = activityGate(S, { now });
+  if (!gate.steps) activity = { ...activity, fix: gate.text };
+  if (!gate.exercise) workout = { ...workout, fix: gate.text };
   const W = { nutrition: 0.3, workout: 0.25, recovery: 0.25, activity: 0.2 };
   const have = Object.entries({ nutrition, recovery, activity, workout }).filter(([, v]) => v.score != null);
   const healthVal = have.length >= 2 ? have.reduce((a, [k, v]) => a + W[k] * v.score, 0) / have.reduce((a, [k]) => a + W[k], 0) : null;
   const weakest = have.sort((a, b) => a[1].score - b[1].score)[0];
-  const health = out(healthVal, have.length >= 2 ? `From your ${have.map(([k]) => k).join(', ')} scores.` : 'Two of the scores below unlock your health score.',
+  const health = out(healthVal, have.length >= 2 ? `From your ${have.map(([k]) => k).join(', ')} scores.` : 'Two of the scores below give you a health score.',
     weakest ? weakest[1].fix : 'Log your meals and answer the morning card for a few days.', { weakest: weakest?.[0] || null });
-  const fit = tested(S, now) || fitnessAge(fitnessInputs(S, now));
+  const fit = S.prefs?.hideFitnessAge ? { hidden:true, missing:[] } : tested(S, now) || { missing: ['confirmed Fitness Age inputs'] };
   return { health, nutrition, recovery, activity, workout, fitness: fit };
 }
 
 /** Compact version for sync to the coach dashboard. */
 export const scoreSummary = s => ({
   health: s.health.score, nutrition: s.nutrition.score, recovery: s.recovery.score, activity: s.activity.score, workout: s.workout.score,
-  fitnessAge: s.fitness.age ?? null, age: s.fitness.actualAge ?? null,
+  fitnessAge: s.fitness.age ?? null, fitnessAgeAt: s.fitness.at ?? null, age: s.fitness.actualAge ?? null,
 });

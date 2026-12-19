@@ -6,7 +6,6 @@
 //  - Flying sprint: the body passes two cones a known distance apart → speed = distance ÷ time.
 //  - 5-0-5 change of direction: the body passes ONE line out and back → time between crossings.
 //  - Nordic hamstring lower: thigh-trunk angle from vertical where the lower stops being controlled.
-//  - Bowling front knee: knee angle at front-foot contact vs at ball release (side-on screen).
 // Precision is reported for every timed result: each event is ±½ frame. Hop take-off and landing come from a
 // parabola fitted to the airborne foot (fitFlight in jump.js), with the threshold method as the fallback.
 import { G, measuredFps } from '../measure.js';
@@ -182,37 +181,6 @@ export function analyseNordic(frames) {
   if (median(near.filter(Number.isFinite)) < 160) issues.push('Keep your hips straight; bending at the hips makes the lower look easier');
   const lowerS = round((frames[at].t - frames[start].t) / 1000, 1);
   return { ok: true, fps: Math.round(fps), side, breakDeg, reachedFloor: breakDeg >= 80, lowerS, issues };
-}
-
-/**
- * Bowling front knee, filmed side-on from the off or leg side, whole run-up end in view.
- * Front-foot contact (FFC) = the front ankle lands and stops; release = bowling wrist at its highest.
- * Knee angle 180° = straight. Extension after FFC is linked with faster ball speed (Portus 2004;
- * Worthington 2013). This is a coaching screen from one 2D camera, not a lab measurement.
- */
-export function analyseBowling(frames) {
-  if (frames.length < 20) return { ok: false, issues: ['Recording is too short. Film the last few strides through to the follow-through.'] };
-  const fps = measuredFps(frames.map(f => f.t));
-  const dir = Math.sign(hipX(frames[frames.length - 1].px) - hipX(frames[0].px)) || 1;
-  // Release: highest wrist (smallest y) across the clip.
-  let rel = 0, best = Infinity, arm = 15;
-  frames.forEach((f, i) => { for (const w of [15, 16]) if (f.px[w].y < best && f.px[w].y < f.px[0].y) { best = f.px[w].y; rel = i; arm = w; } });
-  if (best === Infinity) return { ok: false, fps: Math.round(fps), issues: ['Couldn\'t see the bowling arm go above the head. Keep the whole body in view.'] };
-  // Front leg = the leg further ahead in the direction of travel at release.
-  const fl = dir * (frames[rel].px[27].x - frames[rel].px[28].x) > 0 ? 'L' : 'R';
-  const [H, K, A] = fl === 'L' ? [23, 25, 27] : [24, 26, 28];
-  // FFC: last frame before release where the front ankle's horizontal speed drops near zero after moving.
-  const speed = frames.map((f, i) => i ? Math.abs(f.px[A].x - frames[i - 1].px[A].x) / Math.max(1, f.t - frames[i - 1].t) : 0);
-  const moving = Math.max(...speed.slice(0, rel + 1)) || 1;
-  let ffc = -1;
-  for (let i = rel; i > 1; i--) if (speed[i] < moving * 0.15 && speed[i - 1] >= moving * 0.15) { ffc = i; break; }
-  if (ffc < 0 || rel - ffc > fps * 0.4) return { ok: false, fps: Math.round(fps), issues: ['Couldn\'t find front-foot contact. Film side-on, slow-motion, front foot in view.'] };
-  const knee = i => angle(frames[i].px[H], frames[i].px[K], frames[i].px[A]);
-  const kFfc = Math.round(knee(ffc)), kRel = Math.round(knee(rel)), change = kRel - kFfc;
-  const pattern = change >= 10 ? 'extender' : change <= -10 ? 'flexor' : 'brace';
-  const issues = fps < 100 ? [`Recorded at ${Math.round(fps)} fps. Fast bowling needs slow-motion (120 fps or more) to catch front-foot contact.`] : [];
-  return { ok: true, fps: Math.round(fps), frontLeg: fl, bowlingArm: arm === 15 ? 'L' : 'R', kneeAtContact: kFfc, kneeAtRelease: kRel, change, pattern,
-    contactToReleaseMs: Math.round(frames[rel].t - frames[ffc].t), issues };
 }
 
 /** Left/right difference as % of the better leg (limb symmetry, inverted: 0% = equal). */

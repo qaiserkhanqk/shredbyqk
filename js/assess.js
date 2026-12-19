@@ -8,6 +8,7 @@
 // Replace them with the numbers from our own accuracy study (see TESTING.md) once it has been run.
 export const MEASURE_ERROR = {
   // Ankle (knee-to-wall, phone on the shin): one study gives MDC95 3.47°, rounded up to 4. Working value until our own study.
+  // Kept at 5° (4° for the ankle) after the SAME-Limb comparison: Signed off by QK, 12 Dec 2026 (physio-approved).
   sensor: { default: 5, ankleDorsiflexion: 4 },
   camera: { default: 8, shoulderFlexion: 12, shoulderAbduction: 12, ankleDorsiflexion: 10, trunkFlexion: 10, trunkExtension: 10, landingFPPA: 8 },
   // Clinician's goniometer: inter-rater error of about 5° for most joints, worse at the shoulder (Gajdosik & Bohannon 1987).

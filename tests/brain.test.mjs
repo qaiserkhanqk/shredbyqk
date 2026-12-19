@@ -129,7 +129,12 @@ check('distractors only once the flash is short', !B.speedTrial(300).distractors
 
 // Next brain step
 {
-  check('nothing done → Speed Flash session 1 of 10', /session 1 of 10/.test(B.brainNext({}, [], NOW).title));
+  const first = B.brainNext({}, [], NOW);
+  check('nothing done → the shortest game first: Colour Clash, 45 seconds', first.kind === 'game' && first.game === 'clash' && first.first && /45 seconds/.test(first.title) && first.cta === 'Start Colour Clash', first);
+  check('one game played → Speed Flash session 1 of 10 is next, plan unchanged', /session 1 of 10/.test(B.brainNext({ brain: { games: [{ game: 'clash', at: NOW - 60e3, score: 10 }] } }, [], NOW).title));
+  { const done = { drills: [{ kind: 'speed', at: NOW - 60e3, ms: 200 }], lessons: Object.fromEntries(B.LESSONS.map(l => [l.id, { read: NOW - 30 * DAY, quiz: 1 }])) };
+    const a = B.brainNext({ brain: { ...done, games: [{ game: 'clash', at: NOW - 2 * DAY, score: 9 }] } }, [], NOW), b2 = B.brainNext({ brain: { ...done, games: [{ game: 'grid', at: NOW - 2 * DAY, score: 5 }] } }, [], NOW);
+    check('a game step names a game to start, taking turns', (a.kind !== 'game' || a.game === 'grid') && (b2.kind !== 'game' || b2.game === 'clash'), [a, b2]); }
   const S = { brain: { drills: [{ kind: 'speed', at: NOW - 60e3, ms: 200 }], quran: { 's112:1': { box: 1, due: NOW - 1 } } } };
   check('speed done today, verse due → review', B.brainNext(S, [], NOW).kind === 'quran');
   S.brain.quran['s112:1'].due = NOW + DAY;

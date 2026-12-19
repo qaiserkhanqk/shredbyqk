@@ -11,10 +11,16 @@
 //   - the server asks the model several times and we keep the consensus (majority dish, median portion)
 //   - results are cached by a hash of the image, so the same photo always returns the same answer
 //   - the user confirms who cooked it, the one thing a camera can't see, and the app remembers it per dish
-import { DISHES, DISH } from './nutrition.js';
+import { DISHES, DISH, estimateDish } from './nutrition.js';
+import { requireAdult } from './aigate.js'; // Gemini terms: adults only (owner, 9 Dec 2026)
+import { CLOUD_FOOD_CONSENT, cloudFoodState, askCloudConsent } from './foodcloud.js';
+import { CLOUD } from './cloud-config.js';
 
 export const PHOTO_CONFIG = {
-  // Your server route (see tools/food-vision-server.mjs). Keep the AI key on the server, never in the app.
+  // Photo reading uses Google Gemini through the Supabase Edge Function supabase/functions/food-vision (QK's choice,
+  // 2026-12-03), which holds the Gemini key in its own secrets. The key must NEVER go in this file, the app bundle or
+  // any web JS: anything shipped to a phone can be read out of it. With the Supabase project set in js/cloud-config.js
+  // the address is filled in below; '' here means that. Set it only to use another server (tools/food-vision-server.mjs).
   endpoint: '',
   // Optional live fallback search (FatSecret) on the same server, e.g. 'https://your-server/food-search'.
   searchEndpoint: '',
@@ -25,12 +31,21 @@ export const PHOTO_CONFIG = {
   getToken: () => null, // smaller uploads faster on mobile data; plenty to count rotis and read a plate
 };
 
+// No address set but the Supabase project is: use its food-vision Edge Function.
+if (!PHOTO_CONFIG.endpoint && CLOUD.url && CLOUD.anonKey) PHOTO_CONFIG.endpoint = CLOUD.url.replace(/\/$/, '') + '/functions/v1/food-vision';
+const onSupabase = () => /\/functions\/v1\/food-vision$/.test(PHOTO_CONFIG.endpoint);
+/** Where meal text and menu photos go: /food-vision/text on Supabase, /food-text on the Node server. */
+export const routeFor = name => onSupabase() ? `${PHOTO_CONFIG.endpoint}/${name}` : PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-' + name);
+
 // The catalogue the model must choose from, with what one serving means, so portions come back in our units.
 export const catalogue = () => DISHES.map(d => ({ id: d.id, name: d.name, serving: `1 ${d.serve} ≈ ${d.cooked} g` }));
 
 const median = xs => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const mode = xs => { const c = {}; let best = null; for (const x of xs) { c[x] = (c[x] || 0) + 1; if (best === null || c[x] > c[best]) best = x; } return best; };
 const half = v => Math.max(0.5, Math.round(v * 2) / 2);
+// Two answers whose amounts differ by this factor or more (largest / smallest) disagree on the portion. 1.6 means e.g.
+// 1 vs 1.5 naan still agrees but 1 vs 2 does not. Our judgement [J], kept here so it can be tuned on weighed meals.
+export const PORTION = { maxSpread: 1.6 };
 
 // samples: [{ items: [{ dish, servings, meat_share, oil, confidence, other_name }], setting }]
 // A dish is kept when at least half the samples saw it. Order follows the first sample that saw it.
@@ -41,12 +56,16 @@ export function consensus(samples) {
   ok.forEach((s, si) => {
     const seen = new Set();
     s.items.forEach((it, ii) => {
+      // A detection with no amount (0, negative, not a number) or zero confidence is not a sighting: it never becomes
+      // "1 serving, 50% sure" (13 Dec 2026 review, food.md F4). A missing amount still means one serving.
+      const sv = it?.servings == null || it.servings === '' ? 1 : +it.servings, cf = it?.confidence == null || it.confidence === '' ? 0.5 : +it.confidence;
+      if (!(Number.isFinite(sv) && sv > 0) || !(Number.isFinite(cf) && cf > 0)) return;
       const id = DISH[it.dish] ? it.dish : 'other:' + String(it.other_name || 'unknown').toLowerCase().trim();
-      if (seen.has(id)) { const g = by.get(id); g.servings[g.servings.length - 1] += +it.servings || 0; return; } // two piles of the same dish
+      if (seen.has(id)) { const g = by.get(id); g.servings[g.servings.length - 1] += sv; return; } // two piles of the same dish
       seen.add(id);
       if (!by.has(id)) by.set(id, { id, order: si * 100 + ii, servings: [], meat: [], oil: [], conf: [], alt: [], name: it.other_name });
       const g = by.get(id);
-      g.servings.push(+it.servings || 1); g.meat.push(it.meat_share || 'na'); g.oil.push(it.oil || 'na'); g.conf.push(+it.confidence || 0.5);
+      g.servings.push(sv); g.meat.push(it.meat_share || 'na'); g.oil.push(it.oil || 'na'); g.conf.push(Math.min(1, cf));
       if (DISH[it.alternative] && it.alternative !== it.dish) g.alt.push(it.alternative);
     });
   });
@@ -60,12 +79,20 @@ export function consensus(samples) {
     // The runner-up the model named most often ("naan, or roghni naan?"), or another dish the samples disagreed on.
     alternative: g.alt.length ? mode(g.alt) : null,
     agree: g.servings.length / ok.length,
+    support: g.servings.length, of: ok.length, // how many of the answers saw it, to show beside "please check"
+    // How much the answers agreed on the AMOUNT, kept apart from agreeing on the dish (15 Dec 2026 audit: three
+    // answers said naan with 0.5, 1 and 4 servings, and the app said "sure, 1 serving"). Spread = largest over smallest
+    // amount; one answer alone corroborates nothing, so its amount is never called agreed.
+    portionSpread: g.servings.length > 1 ? Math.max(...g.servings) / Math.min(...g.servings) : null,
+    portionUnsure: g.servings.length < 2 || Math.max(...g.servings) / Math.min(...g.servings) >= PORTION.maxSpread,
+    portions: g.servings.slice(0, 6),
   }));
   const setting = mode(ok.map(s => s.setting || 'unsure'));
   const scene = mode(ok.map(s => s.scene || 'plate'));
   // How much the samples agreed overall: shown to the user as "QK is sure" vs "please check".
   const agreement = items.length ? items.reduce((a, i) => a + i.agree, 0) / items.length : 0;
-  return { items, setting, scene, agreement };
+  // Agreement on the dish can't vouch for the amount: portionAgreed is its own flag, and false for a single answer.
+  return { items, setting, scene, agreement, samples: ok.length, portionAgreed: items.length > 0 && items.every(i => !i.portionUnsure) };
 }
 
 // Downscale to JPEG and hash it, so the same photo always maps to the same cache entry.
@@ -84,6 +111,7 @@ export async function prepareImage(file, maxSide = PHOTO_CONFIG.maxSide) {
 }
 
 const CACHE_KEY = 'shred_food_photo_v1';
+export const CACHE_VERSION = 'p2-' + DISHES.length; // prompt/consensus version + catalogue size
 const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}'); } catch { return {}; } };
 function writeCache(hash, result) {
   const c = readCache(); c[hash] = { at: Date.now(), result };
@@ -97,13 +125,26 @@ function writeCache(hash, result) {
  */
 // When many people snap at once the server says "busy, try in N seconds": wait once (up to 12 s), then give up
 // politely (the app offers voice and search instead), so phones never hammer an overloaded server.
+// Apple 5.1.2(i) and the privacy policy (docs/PRIVACY-POLICY.md): ask once before the first photo or meal text goes to
+// the food server and its AI service. Nothing is stored until they say yes; "no" throws 'no-consent' and nothing is sent.
+// Where there is no confirm() (Node tests), nothing is asked.
+// One consent and one off switch for photos and voice (js/foodcloud.js). A yes given to the earlier wording (same
+// meaning: photo or text to an AI service, photo not kept) still counts, so nobody is asked twice.
+export const AI_CONSENT_KEY = 'shred_ai_food_ok_v1';
+export const AI_CONSENT_TEXT = CLOUD_FOOD_CONSENT;
+export function aiConsent(ls = globalThis.localStorage, ask = globalThis.confirm) {
+  if (cloudFoodState(ls).off) return false;
+  try { if (ls?.getItem(AI_CONSENT_KEY) && !cloudFoodState(ls).consented) return true; } catch {}
+  return askCloudConsent({ ls, ask, adult: true }); // the age gate is requireAdult(), checked before this
+}
 async function postBusyAware(url, body, { wait = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  if (!aiConsent()) throw new Error('no-consent');
   for (let attempt = 0; ; attempt++) {
     const token = PHOTO_CONFIG.getToken?.();
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(onSupabase() && CLOUD.anonKey ? { apikey: CLOUD.anonKey } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
     if (r.ok) return r;
     if (r.status === 503 && attempt === 0) { await wait(Math.min(12, +r.headers.get('Retry-After') || 5) * 1000 * (0.8 + Math.random() * 0.4)); continue; }
-    throw new Error(r.status === 503 ? 'busy' : 'server ' + r.status);
+    throw new Error(r.status === 503 || r.status === 429 ? 'busy' : r.status === 504 ? 'timeout' : r.status === 422 ? 'not-read' : r.status === 401 ? 'sign-in' : 'server ' + r.status); // all but sign-in: offer search
   }
 }
 
@@ -111,11 +152,17 @@ async function postBusyAware(url, body, { wait = ms => new Promise(r => setTimeo
  * onRefined(result): called later, only if the fast answer was unsure and the double-check came back.
  */
 export async function recognise(file, ctx = {}, onRefined = null) {
+  requireAdult(); // under 18 or age unknown: stop before anything is read or sent
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl, hash, quality } = await prepareImage(file);
-  const key = hash + '|' + (ctx.hint || '');
+  // Everything the request depends on is in the key (15 Dec 2026 audit: plate size and usual foods were sent but not
+  // keyed, so a changed plate size could return the old answer), plus a version so a new prompt or catalogue starts fresh.
+  const key = [CACHE_VERSION, ctx.account || '', hash, ctx.hint || '', ctx.plateCm || '', [...(ctx.usual || [])].sort().join(',')].join('|');
   const hit = readCache()[key];
   if (hit) return { ...hit.result, cached: true, dataUrl, hash, quality };
+  // No signal (the gym basement): say so at once instead of waiting for a timeout. The app offers search and voice,
+  // which work on the phone with no server; a photo read before is answered from the cache above.
+  if (globalThis.navigator && navigator.onLine === false) throw new Error('offline');
   const r = await postBusyAware(PHOTO_CONFIG.endpoint, { image: dataUrl, samples: PHOTO_CONFIG.samples, hint: ctx.hint || '', plateCm: ctx.plateCm || null, usual: ctx.usual || [] });
   const body = await r.json(), first = body.samples;
   const result = consensus(first);
@@ -153,13 +200,15 @@ export function imageQuality(pixels, w, h) {
 /** Words the app's own parser didn't catch ("kadhi chawal ki plate") → dishes from the catalogue, via the server. */
 /** Read one item's calories off a photo of a menu board: { kcal, name } (kcal null when none is printed). */
 export async function readMenuKcal(file, item) {
+  requireAdult();
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl } = await prepareImage(file);
-  const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-menu'), { image: dataUrl, item });
+  const r = await postBusyAware(routeFor('menu'), { image: dataUrl, item });
   return r.json();
 }
 /** A whole menu off a photo: { place, items: [{ name, price, kcal, section }] } (kcal only where printed). */
 export async function readFullMenu(file) {
+  requireAdult();
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl } = await prepareImage(file, 1600); // menu text needs more pixels than a plate
   const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-menu'), { image: dataUrl, all: true });
@@ -167,14 +216,16 @@ export async function readFullMenu(file) {
 }
 /** The numbers on a nutrition label photo (tools/food-vision-server.mjs /food-label). */
 export async function readLabel(file) {
+  requireAdult();
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const { dataUrl } = await prepareImage(file);
   const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-label'), { image: dataUrl });
   return r.json();
 }
 export async function askText(text) {
+  requireAdult();
   if (!PHOTO_CONFIG.endpoint || !text.trim()) return [];
-  const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-text'), { text });
+  const r = await postBusyAware(routeFor('text'), { text });
   return consensus((await r.json()).samples).items.filter(i => i.dish);
 }
 
@@ -187,4 +238,64 @@ export function needsShareCheck(scene, items, totalKcal) {
   if (scene === 'shared') return true;
   if (totalKcal > 1600) return true;
   return items.some(i => (i.kind === 'bread' && i.servings > 4) || (['curry', 'rice'].includes(i.kind) && i.servings > 2.5) || i.servings > 6);
+}
+
+/* ---------- Check before logging ---------- */
+// The photo gives a list to check, never a finished log: each row shows what QK thinks it is, how much, and the
+// calories worked out from OUR dish data for that portion (never a number the AI made up), labelled as an estimate
+// with its likely range. Nothing is logged until the person taps "Log these".
+
+const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean);
+/**
+ * A food the model couldn't place in the catalogue ("chicken tikka masala") → the closest dish of ours, or null.
+ * Every word of the dish's own name (before any bracket) must appear in what the model said; the dish with the most such words wins.
+ * A one-word dish name needs 4+ letters, so "tea" can't swallow "green tea latte". Shown as a suggestion to check.
+ */
+export function matchByName(name) {
+  const said = words(name), have = new Set(said);
+  if (!said.length) return null;
+  let best = null, bestN = 0;
+  for (const d of DISHES) {
+    const w = words(d.name.split(/[(/]/)[0]); // "Chicken tikka (leg piece)" → chicken tikka
+    if (!w.length || !w.every(x => have.has(x) || have.has(x + 's') || have.has(x.replace(/s$/, '')))) continue;
+    if (w.length === 1 && w[0].length < 4) continue;
+    if (w.length > bestN) { best = d.id; bestN = w.length; }
+  }
+  return best;
+}
+
+const kcalFor = (dish, servings, meat, oil) => {
+  const e = estimateDish(DISH[dish], { servings, meat, oil, portionSd: 0.3 });
+  return { kcal: Math.round(e.kcal), low: e.low, high: e.high };
+};
+
+/**
+ * Consensus result → rows to check. Each row: { key, dish|null, name, servings, meat, oil, alternative, confidence,
+ * suggested (matched by name, please check), kcal, low, high, estimate: true, keep: true }.
+ * Rows with dish null are foods we have no data for: shown, never given calories, never logged.
+ */
+export function reviewRows(result) {
+  return (result?.items || []).map((i, n) => {
+    const matched = !i.dish && i.otherName ? matchByName(i.otherName) : null, dish = i.dish || matched;
+    const row = { key: 'r' + n, dish, name: dish ? DISH[dish].name : String(i.otherName || 'Unknown food'), saidName: i.otherName || null,
+      servings: i.servings, meat: i.meat, oil: i.oil, alternative: i.alternative || null, confidence: i.confidence, suggested: !!matched, estimate: true, keep: !!dish };
+    return dish ? { ...row, ...kcalFor(dish, row.servings, row.meat, row.oil) } : { ...row, kcal: null, low: null, high: null };
+  });
+}
+
+/** One edit to a row: { servings } (halves, 0.5 to 10), { swap: true } (to the runner-up), { keep: bool }. Returns a new row. */
+export function editRow(row, change) {
+  let r = { ...row };
+  if (change.servings != null) r.servings = Math.min(10, Math.max(0.5, Math.round(+change.servings * 2) / 2));
+  if (change.swap && r.alternative && DISH[r.alternative]) r = { ...r, dish: r.alternative, alternative: r.dish, name: DISH[r.alternative].name, suggested: false };
+  if (change.keep != null) r.keep = !!change.keep && !!r.dish;
+  return r.dish ? { ...r, ...kcalFor(r.dish, r.servings, r.meat, r.oil) } : r;
+}
+
+/** The checked rows → a result the app logs (only kept rows with a dish of ours; the rest stay "also saw"). */
+export function applyReview(result, rows) {
+  const items = rows.filter(r => r.keep && r.dish).map(r => ({ dish: r.dish, otherName: null, servings: r.servings, meat: r.meat || 'normal', oil: r.oil || 'normal',
+    confidence: r.confidence ?? 0.5, alternative: r.alternative && DISH[r.alternative] ? r.alternative : null, agree: 1 }));
+  const unknown = rows.filter(r => !r.dish).map(r => ({ dish: null, otherName: r.name, servings: r.servings, meat: 'normal', oil: 'normal', confidence: 0, alternative: null, agree: 1 }));
+  return { ...result, items: [...items, ...unknown], reviewed: true };
 }

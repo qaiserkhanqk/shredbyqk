@@ -1,0 +1,6 @@
+# SYNTHETIC FIXTURE — checks the tool only, not observed data. Physical validation: NOT RUN.
+participant,session,trial,paired_input_id,task,load_speed,system,system_version,joint,side,plane,definition,unit,event_window,output,reference_type,reference_value,difference,status,quality,reason,export_link
+P951,S1,T1-1,V9001,T1,,qk-local,synthetic-1,knee flexion,L,sagittal,"flexion, straight = 0",deg,,50.0,goniometer,49.0,1.0,measured,,,
+P951,S1,T1-2,V9002,T1,,qk-local,synthetic-1,knee flexion,L,sagittal,"flexion, straight = 0",deg,,60.0,goniometer,61.0,-1.0,measured,,,
+P952,S1,T1-3,V9003,T1,,qk-local,synthetic-1,knee flexion,L,sagittal,"flexion, straight = 0",deg,,72.0,goniometer,70.0,2.0,measured,,,
+P952,S1,T1-4,V9004,T1,,qk-local,synthetic-1,knee flexion,L,sagittal,"flexion, straight = 0",deg,,80.0,goniometer,80.0,0.0,measured,,,

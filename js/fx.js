@@ -104,6 +104,8 @@ const GFX = {
     }
     tag(ctx, pt(mid(px[25], px[26]), -u * 1.5, -u * 2.2), f.tag, C.good, u, o);
   },
+  // Lunge, front view: the same knee arrows as the squat (both knees shown; the front one is the one that matters).
+  lu_valgus(...a) { return GFX.sq_valgus(...a); },
   // Heel pulses, arrow presses down into the floor, floor line under the whole foot.
   sq_heels(ctx, px, s, u, k, f, o) {
     const floor = Math.max(s.he.y, s.ft.y) + u * 0.3;

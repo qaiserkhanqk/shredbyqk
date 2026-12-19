@@ -1,0 +1,136 @@
+// The "Help now" screen (#help) and the Mind card "What would help right now?" (#mindHelp). Logic: js/helpnow.js.
+// Loaded with the app shell (precached), so it works offline. Sends nothing unless the person taps "Let QK know".
+import * as H from './helpnow.js';
+import * as MA from './mind-adapt.js'; // one matched Mind tool a day (14 Dec 2026); stays on this phone, never in coach copies
+import { careDue } from './mood.js';
+import { askSupport, supportState, withdrawSupport, SUPPORT_TOAST } from './dash.js';
+import * as PM from './personal-model.js';
+import { model } from './personal-model-app.js';
+import { dayKey } from './load.js';
+
+let X = null, stepShown = null;
+const $ = q => document.querySelector(q);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LABEL = Object.fromEntries(H.OPTIONS.map(o => [o.id, o.label]));
+
+export function renderHelp() {
+  const root = $('#helpRoot'); if (!root || !X) return;
+  const S = X.S, shown = H.countriesFor(S), st = supportState(S.mindShare);
+  root.innerHTML = `
+    <div class="card stack help-now" id="helpCall">
+      <p style="margin:0"><b>If you might hurt yourself, or you are in danger, call now.</b></p>
+      ${shown.map(c => `<div class="stack" data-helpcountry="${c.id}"><span class="eyebrow">${esc(c.label)}</span>
+        <div class="help-calls">${c.lines.map(([what, n]) => `<a class="cta help-call" href="${H.tel(n)}" aria-label="Call ${esc(what)}, ${esc(n)}"><span>${esc(what)}</span><span class="num">${esc(n)}</span></a>`).join('')}</div>
+        ${c.note ? `<p class="muted small" style="margin:0">${esc(c.note)}</p>` : ''}</div>`).join('')}
+      <div class="chip-wrap" role="group" aria-label="Choose your country">${[...H.COUNTRIES, H.LOCAL].map(c => `<button type="button" class="chip${shown.length === 1 && shown[0].id === c.id ? ' on' : ''}" data-helpset="${c.id}" aria-pressed="${shown.length === 1 && shown[0].id === c.id}">${esc(c.id === 'other' ? 'Somewhere else' : c.label)}</button>`).join('')}<a class="chip" href="https://findahelpline.com" target="_blank" rel="noopener">Find a helpline (needs internet)</a></div>
+      <p class="muted small" style="margin:0">${shown.some(c => c.unchecked || !c.lines.length) ? 'Saved in the app, so this works without internet.' : `Numbers checked ${esc(H.CHECKED)}. They are saved in the app, so they work without internet.`}</p>
+    </div>
+    <div class="card stack" id="helpTrusted">
+      <p style="margin:0"><b>Tell someone you trust.</b> This opens your messages with a draft you can change. Nothing is sent unless you send it.</p>
+      <a class="ghost" href="sms:?&body=${encodeURIComponent(H.TRUSTED_DRAFT)}" id="helpSms">Write to someone</a>
+    </div>
+    <div class="card stack" id="helpStay">
+      <p style="margin:0"><b>Stay here for a minute.</b> Look around and name 5 things you can see, 4 you can touch, 3 you can hear, 2 you can smell and 1 you can taste. Go slowly. You can stop any time.</p>
+    </div>
+    <div class="card stack" id="helpCoach">
+      <p style="margin:0">This app does not read your notes or check-ins for emergencies, and your coach is not told anything unless you choose to.</p>
+      ${st && st !== 'withdrawn' ? askedHTML(st, S)
+        : `${H.supportStage(S.mindShare) === 'expired-unseen' ? `<p class="small" style="margin:0" id="helpExpired">${esc(H.supportLine(S.mindShare))}</p>` : ''}${st === 'withdrawn' ? '<p class="muted small" style="margin:0" id="helpWithdrawn">You took back your request. Your coach is not shown it.</p>' : ''}<button type="button" class="ghost" data-helpask>Let QK know I asked for support</button><p class="muted small" style="margin:0">QK would see only that you asked for support. Not your notes, moods or what you wrote.</p>`}
+    </div>`;
+}
+
+/* An open request: where it is (13 Dec 2026 review, mind.md M06). "Seen" only when the server said so (js/app.js
+ * syncNow reads profiles.support_ack_at); "sent" only after the server confirmed the sync. Taking it back sends nothing
+ * more to the coach: the next sync removes it from their list (js/dash.js careSummary). */
+const ASKED = {
+  pending: () => `Sending to your coach… Not yet seen by a person.${navigator.onLine === false ? ' It will send when you\'re online.' : ''} If you need help now, call a number above.`,
+  delivered: () => 'Sent to your coach. Not yet seen by a person. If you need help now, call a number above.',
+  acknowledged: () => 'Your coach has seen it.',
+};
+// 14 Dec 2026 5/5 work (mind and support): the stage and its words come from js/helpnow.js supportLine(), which also says
+// "not signed in", "still not sent", "still not seen after a day" (the three states that were silent before).
+const askedHTML = (st, S) => { const o = { signedIn: !!S?.cloud?.session, online: navigator.onLine !== false }, stage = H.supportStage(S?.mindShare, Date.now(), o) || st;
+  return `<p class="small" style="margin:0" id="helpAsked" data-support="${st}" data-stage="${stage}"><b>You asked QK for support.</b> ${esc(H.supportLine(S?.mindShare, Date.now(), o) || ASKED[st]())}</p>
+      <button type="button" class="linkbtn small" data-helpwithdraw>Take back my request</button>`; };
+
+const toolRow = (S, id) => `<div class="stack" id="mhAsk" data-mhpending="${id}">
+    <p style="margin:0"><b>${esc(LABEL[id])}: did this help?</b></p>
+    <div class="chip-wrap">${[['better', 'Better'], ['same', 'About the same'], ['worse', 'Worse'], ['skip', 'Skip']].map(([a, l]) => `<button type="button" class="chip" data-mhans="${a}">${l}</button>`).join('')}</div>
+    <button type="button" class="linkbtn small" data-mhans="off">Don't suggest this again</button></div>`;
+
+export function renderMindHelp(next = null) {
+  const root = $('#mindHelp'); if (!root || !X) return;
+  const S = X.S, p = H.pending(S), hid = H.hidden(S);
+  // One two-week support message only: the low-mood care card (js/mood.js careDue) keeps that job, so mind-adapt's own
+  // two-week card ('talk') is not shown, and no tool card shows on a day the care card is up. Which two-week rule stays
+  // is on the psychologist's sign-off list (docs/research/mind-support-audit-2026-12-14.md).
+  let ma = null; try { ma = careDue(S, Date.now()) ? null : MA.offer(S, Date.now()); if (ma?.id === 'talk') ma = null; } catch { ma = null; }
+  adaptShown = ma;
+  root.innerHTML = `${ma ? `<div class="card stack" id="maCard" data-ma="${ma.id}">
+    <b>${esc(ma.title)}</b><p class="small" style="margin:0">${esc(ma.body)}</p>${ma.note ? `<p class="muted small" style="margin:0">${esc(ma.note)}</p>` : ''}
+    <div class="row" style="gap:8px;flex-wrap:wrap">${ma.actions.map(x => `<button type="button" class="${x.id === 'notnow' ? 'ghost' : 'cta'}" data-maact="${x.id}">${esc(x.label)}</button>`).join('')}</div>
+    <details class="small"><summary>Why this?</summary><p class="muted" style="margin:4px 0 0">${esc(ma.evidence)}</p></details>
+  </div>` : ''}<div class="card stack" id="mhCard">
+    <h2 class="display h2" style="margin:0">What would help right now?</h2>
+    ${p ? toolRow(S, p) : ''}
+    ${next ? `<p class="small" style="margin:0" id="mhWorse">Let's stop that one. Here is something different, or reach a person.</p>` : ''}
+    <div class="stack mh-list">${(next ? H.OPTIONS.filter(o => next.includes(o.id)) : H.options(S)).map(o => `<button type="button" class="${o.urgent ? 'cta help-btn mh-wide' : o.id === 'person' ? 'ghost mh-wide' : 'ghost'}" data-mhopen="${o.id}">${esc(o.label)}</button>`).join('')}</div>
+    ${stepShown ? `<p class="small" style="margin:0" id="mhStep">${esc(stepShown)}</p>` : ''}
+    ${hid.length ? `<details class="small"><summary>Tools you asked me not to suggest (${hid.length})</summary>${hid.map(o => `<p style="margin:4px 0">${esc(o.label)} <button type="button" class="linkbtn small" data-mhon="${o.id}">Suggest again</button></p>`).join('')}</details>` : ''}
+    <details class="small" id="mhShare"><summary>What your coach sees from Mind</summary>
+      <p style="margin:6px 0">Nothing from your moods, notes or tools, unless you turn this on.</p>
+      <label class="check"><input type="checkbox" id="mhShareMood" ${H.shareMoodLow(S) ? 'checked' : ''}> Share a low-mood streak with my coach</label>
+      <p class="muted" style="margin:4px 0 0">If on, your coach would see only a count, for example "Low mood 3 days in a row". Never your faces, energy or notes.</p>
+    </details>
+    <p class="muted small" style="margin:0">Self-help tools, not treatment. Answers stay on this phone.</p>
+  </div>`;
+}
+
+let adaptShown = null;
+// mind-adapt's tool → what opens: breathing is the Calm screen (slow breathing first); worry and step reuse Help's own.
+const ADAPT_OPEN = { sukoon: 'rest', worry: 'worry', step: 'step', help: 'help' };
+function adaptAct(action) {
+  const o = adaptShown; if (!o) return;
+  MA.respond(X.S, o, action, Date.now()); X.persist(); adaptShown = null;
+  if (action === 'open') return open(ADAPT_OPEN[o.open] || 'help');
+  if (action === 'person') return open('person');
+  renderMindHelp();
+}
+function open(id) {
+  const S = X.S;
+  if (id === 'help') return X.go('help');
+  H.started(S, id); X.persist();
+  if (id === 'quiet') X.brain().then(m => m.openJournal());
+  else if (id === 'ground') X.brain().then(m => m.openGrounding());
+  else if (id === 'worry') X.brain().then(m => m.openWorryTime());
+  else if (id === 'rest') X.go('calm');
+  else if (id === 'step') { const l = H.smallSteps(S); stepShown = l[Math.floor(Math.random() * l.length)]; } // filtered for fluid limits and seated only
+  else if (id === 'person') return X.go('help');
+  renderMindHelp();
+}
+
+export function initHelp(x) {
+  X = x;
+  document.addEventListener('click', e => {
+    const m = e.target.closest?.('#maCard [data-maact]'); if (m) return adaptAct(m.dataset.maact);
+    const t = e.target.closest?.('[data-helpset],[data-helpask],[data-helpwithdraw],[data-mhopen],[data-mhans],[data-mhon]'); if (!t) return;
+    const S = X.S;
+    if (t.dataset.helpset) { (S.help ||= {}).country = t.dataset.helpset; X.persist(); return renderHelp(); }
+    if (t.dataset.helpask != null) { askSupport(S); X.persist(); X.toast?.(navigator.onLine ? SUPPORT_TOAST.sending : SUPPORT_TOAST.offline); X.syncNow?.(); /* 'sent' only after the server confirms (13 Dec 2026 review, coach.md C1) */ return renderHelp(); }
+    if (t.dataset.helpwithdraw != null) {
+      const was = supportState(S.mindShare); if (!was || was === 'withdrawn') return renderHelp();
+      withdrawSupport(S); X.persist();
+      X.toast?.(was === 'pending' ? 'Taken back. Nothing more goes to your coach.' : 'Taken back. It comes off your coach\'s list the next time the app syncs.');
+      X.syncNow?.(); return renderHelp();
+    }
+    if (t.dataset.mhopen) return open(t.dataset.mhopen);
+    if (t.dataset.mhon) { H.answer(S, t.dataset.mhon, 'on'); X.persist(); return renderMindHelp(); }
+    if (t.dataset.mhans) {
+      const id = t.closest('[data-mhpending]')?.dataset.mhpending, a = t.dataset.mhans; if (!id) return;
+      const r = H.answer(S, id, a);
+      if (PM.LEARN_FLAGS.enabled && S.profile?.personalise !== false && a !== 'skip') try { PM.toolFeedback(model(S), id, a, dayKey(Date.now())); } catch {}
+      X.persist(); stepShown = null; return renderMindHelp(a === 'worse' ? r.next : null);
+    }
+  });
+  document.addEventListener('change', e => { if (e.target.id === 'mhShareMood') { (X.S.profile ||= {}).shareMoodLow = e.target.checked; X.persist(); } });
+}

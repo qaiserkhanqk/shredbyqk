@@ -1,0 +1,157 @@
+// Acquisition events (owner's brief §3.4, 17 Dec 2026). Pure: the caller passes S, the owner and the clock.
+// Kept apart from everything else in S.acq, and never mixed with the usage counts in js/usage.js.
+//
+// Only these events exist, each counted once per day per kind and channel, with no code, name, ID, text or result:
+//   exposure    a campaign link was opened (the preview was shown)
+//   landing     the person continued to the destination
+//   route       which start they chose: try | plan | strength | move | calm | meal
+//   consent     whether they let the app remember which link brought them (yes | no)
+//   success     their first voluntary success after arriving: the first eligible action (js/firstaction.js)
+//   payment     confirmed | unknown (unknown whenever there is no billing record, which is the case today)
+// Who: 'guest' (no account), 'member' (signed in) or 'payer' (a billing record says so; never guessed).
+//
+// The campaign itself is remembered only with permission (consent yes), only for the person who opened the link on
+// this phone (the owner), and only for 30 days. A different person on a shared phone is never credited: when the
+// owner changes, the remembered source is dropped, not moved. Nothing here is uploaded in this build.
+export const ACQ_VERSION = 1;
+export const KINDS = Object.freeze(['exposure', 'landing', 'route', 'consent', 'success', 'payment']);
+export const ROUTES = Object.freeze(['try', 'plan', 'strength', 'move', 'calm', 'meal']);
+export const ROLES = Object.freeze(['guest', 'member', 'payer']);
+export const KEEP_DAYS = 90;   // [J] daily counts kept for three months
+export const SOURCE_DAYS = 30; // [J] a remembered source is forgotten after 30 days
+const DAY = 864e5;
+
+/** A calendar day in a named time zone (Asia/Karachi is UTC+5, Asia/Dubai UTC+4), or the phone's own zone. */
+export function dayIn(now, tz) {
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz || undefined, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now)); }
+  catch { const d = new Date(now); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+}
+
+/** guest | member | payer. A payer needs a billing record (js/membership.js entitlement with source 'billing'). */
+export function roleOf({ signedIn = false, billing = null } = {}) {
+  if (billing?.source === 'billing' && billing.status === 'active') return 'payer';
+  return signedIn ? 'member' : 'guest';
+}
+
+const box = S => (S.acq ||= { v: ACQ_VERSION, days: {}, src: null, seen: {}, done: {} });
+
+/** Record one permitted event. value: the route, 'yes'/'no' for consent, 'confirmed'/'unknown' for payment.
+ *  channel: 'video' | 'partner' | 'invite' | null. Returns false for anything outside the list. */
+export function record(S, kind, { value = null, channel = null, role = 'guest', now = Date.now(), tz } = {}) {
+  if (!KINDS.includes(kind) || !ROLES.includes(role)) return false;
+  if (kind === 'route' && !ROUTES.includes(value)) return false;
+  if (kind === 'consent' && !['yes', 'no'].includes(value)) return false;
+  if (kind === 'payment' && !['confirmed', 'unknown'].includes(value)) return false;
+  if (!['video', 'partner', 'invite', null].includes(channel)) channel = null;
+  const a = box(S), day = dayIn(now, tz), key = [kind, value || '-', channel || '-', role].join('|');
+  ((a.days[day] ||= {})[key] = (a.days[day][key] || 0) + 1);
+  prune(a, now, tz);
+  return true;
+}
+function prune(a, now, tz) {
+  const cut = dayIn(now - KEEP_DAYS * DAY, tz);
+  for (const d of Object.keys(a.days)) if (d < cut) delete a.days[d];
+}
+
+/* 18 Dec 2026 (V300 audit, Phase 3, referral privacy): the repeat check keeps a salted hash of the code, never the code
+ * itself, so no raw referral code is stored on the phone, whether attribution was accepted or declined. The salt is
+ * random per phone, so the same code gives a different hash on another phone. Expired records are pruned BEFORE the
+ * repeat check (they were pruned after it, so a code seen more than 90 days ago still counted as a repeat). */
+function salt(a) {
+  if (!a.salt) { try { const u = new Uint32Array(2); globalThis.crypto.getRandomValues(u); a.salt = u[0].toString(36) + u[1].toString(36); } catch { a.salt = Math.random().toString(36).slice(2, 12); } }
+  return a.salt;
+}
+/** FNV-1a over salt + code, twice with different offsets: 2 x 32 bits, base 36. Only for spotting a repeat. */
+export function codeHash(code, s = '') {
+  const str = `${s}|${String(code || '').trim().toLowerCase()}`;
+  const h = off => { let x = off >>> 0; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } return x.toString(36); };
+  return h(2166136261) + h(3332844101);
+}
+function pruneSeen(a, now, tz) { const cut = dayIn(now - KEEP_DAYS * DAY, tz); for (const [c, d] of Object.entries(a.seen || {})) if (d < cut || !/^h:/.test(c)) delete a.seen[c]; }
+
+/** A link was opened. A code seen before on this phone (within KEEP_DAYS) is a repeat: shown again, counted once.
+ *  owner: the account signed in when it was opened (null for a guest); the funnel belongs to that person.
+ *  Returns 'new'|'repeat'. */
+export function arrive(S, entry, { role = 'guest', owner = null, now = Date.now(), tz } = {}) {
+  const a = box(S); a.seen ||= {};
+  pruneSeen(a, now, tz); // expired and pre-v1.1 raw entries go first, so an old record never makes a new visit a repeat
+  if (!a.arrived) { a.arrived = now; a.by = owner || null; }
+  const key = entry?.code ? 'h:' + codeHash(entry.code, salt(a)) : null;
+  if (key && a.seen[key]) return 'repeat';
+  if (key) a.seen[key] = dayIn(now, tz); // a salted hash, kept only to spot a repeat; never the code, never sent
+  record(S, 'exposure', { channel: entry?.channel || null, role, now, tz });
+  return 'new';
+}
+
+/** The person chose whether to let the app remember the link (only offered when there is a creditable code). Only the
+ *  channel is ever remembered, never the code; a "no" (or a code that is not creditable) leaves nothing behind. */
+export function consent(S, entry, yes, { owner = null, role = 'guest', now = Date.now(), tz } = {}) {
+  record(S, 'consent', { value: yes ? 'yes' : 'no', channel: entry?.channel || null, role, now, tz });
+  const a = box(S);
+  a.src = yes && entry?.channel && entry.status === 'ok' ? { channel: entry.channel, at: now, owner: owner || null } : null;
+}
+
+/** Consent withdrawn ("forget which link brought me"): the remembered source and the repeat records go. The anonymous
+ *  daily counts stay (they say nothing about the person). Returns true when something was forgotten. */
+export function withdraw(S) {
+  const a = S?.acq; if (!a) return false;
+  const had = !!a.src || Object.keys(a.seen || {}).length > 0;
+  a.src = null; a.seen = {}; delete a.salt;
+  return had;
+}
+
+/** The remembered source for this owner, or null (none, expired, or another person's). Drops what no longer applies. */
+/*  visitStart: when this app visit began. A guest's source can be taken into an account only during the same visit
+ *  (they signed up straight after arriving); a sign-in on a later visit may be someone else on a shared phone. */
+export function sourceFor(S, owner, now = Date.now(), { visitStart = 0 } = {}) {
+  const a = S?.acq, s = a?.src; if (!s) return null;
+  if (now - s.at > SOURCE_DAYS * DAY) { a.src = null; return null; }
+  if (s.owner && owner && s.owner !== owner) { a.src = null; return null; } // shared phone: never credit someone else
+  if (s.owner && !owner) return null; // signed out: the source belongs to that account, not to whoever holds the phone
+  if (!s.owner && owner) { if (s.at < visitStart) { a.src = null; return null; } s.owner = owner; }
+  return s;
+}
+
+/** The person picked one of the starts on the first screen (no link): the funnel starts here, for this owner. */
+export function begin(S, now = Date.now(), { owner = null } = {}) { const a = box(S); if (!a.arrived) { a.arrived = now; a.by = owner || null; } }
+
+/**
+ * First voluntary success after arriving, once per person. action: an eligible action from js/firstaction.js
+ * firstEligibleAction ({ kind, at }) — or, for older callers, just its kind (then `now` is its time).
+ * Counted only when (18 Dec 2026, V300 audit Phase 3):
+ *   • the action happened at or after arrival (a restored backup or late-synced old record is not a success),
+ *   • this exact action was never credited before (a guest's meal is not counted again after they sign up),
+ *   • it belongs to the person whose funnel it is: a guest who signs up in the same visit takes their success with
+ *     them (not counted twice); a sign-in on a later visit, or another account on a shared phone, is never credited.
+ */
+export const SUCCESS_KINDS = Object.freeze(['workout', 'class', 'move', 'calm', 'meal', 'rehab']);
+export function success(S, action, { owner = null, role = 'guest', now = Date.now(), tz, visitStart = 0 } = {}) {
+  const act = typeof action === 'string' ? { kind: action, at: now } : action;
+  if (!act || !SUCCESS_KINDS.includes(act.kind) || !Number.isFinite(act.at)) return false;
+  const a = box(S); a.done ||= {};
+  if (!a.arrived || act.at < a.arrived) return false; // only people who came in through a start or a link, after it
+  const key = `${act.kind}:${act.at}`;
+  if (a.by && owner !== a.by) return false; // the funnel is another account's (shared phone), or they are signed out
+  if (!a.by && owner) {
+    // A guest's funnel. It becomes this account's only if they signed in during the visit they arrived in.
+    if (a.arrived < visitStart) return false;
+    a.by = owner;
+    if (a.done.guest) { a.done[owner] = a.done.guest; delete a.done.guest; return false; } // already counted as a guest
+  }
+  const who = owner || 'guest';
+  if (a.done[who] || a.key === key) return false;
+  a.done[who] = dayIn(now, tz); a.key = key;
+  const src = sourceFor(S, owner, now, { visitStart });
+  record(S, 'success', { value: null, channel: src?.channel || null, role, now, tz });
+  return true;
+}
+
+/** Payment status for the funnel: 'confirmed' only with a billing record; otherwise 'unknown', never 'none'. */
+export const paymentStatus = billing => (billing?.source === 'billing' && billing.status === 'active' ? 'confirmed' : 'unknown');
+
+/** Totals by kind, value and channel over the kept days, for QK's own view. Counts only. */
+export function summary(S) {
+  const out = {};
+  for (const counts of Object.values(S?.acq?.days || {})) for (const [k, n] of Object.entries(counts)) out[k] = (out[k] || 0) + n;
+  return out;
+}

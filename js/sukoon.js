@@ -21,15 +21,18 @@ export const EVIDENCE = {
 const BAND = f => f < 4 ? 'Delta' : f < 8 ? 'Theta' : f < 13 ? 'Alpha' : f < 30 ? 'Beta' : 'Gamma';
 
 // beat = brainwave band the tone pulses at; carrier = the audible pitch.
+// Each goal has its own pitch (QK's phone test, 2026-12-09: "the frequencies all sound the same"; 7 of 9 goals were the
+// same 300 Hz tone, and the beat difference between them is only heard through headphones). The pitch is only there so
+// they sound different; no pitch has been shown to do anything on its own.
 export const GOALS = [
-  { id: 'anxiety', name: 'Anxiety', blurb: 'Racing thoughts, tight chest', beat: 6, carrier: 300, evidence: 'moderate',
+  { id: 'anxiety', name: 'Anxiety', blurb: 'Racing thoughts, tight chest', beat: 6, carrier: 250, evidence: 'moderate',
     passages: [[94, 1, 8]], key: '94:5–6', meaning: 'So surely with hardship comes ease. Surely with hardship comes ease.',
     dua: { t: "Allahumma inni a'udhu bika minal-hammi wal-hazan, wal-'ajzi wal-kasal, wal-bukhli wal-jubn, wa dala'id-dayni wa ghalabatir-rijal.",
       m: 'O Allah, I seek refuge in You from worry and grief, from weakness and laziness, from miserliness and cowardice, from the burden of debt and from being overpowered by men.', src: 'Sahih al-Bukhari 6369' } },
-  { id: 'reset', name: 'Mind reset', blurb: 'Overloaded, need a pause', beat: 10, carrier: 300, evidence: 'weak',
+  { id: 'reset', name: 'Mind reset', blurb: 'Overloaded, need a pause', beat: 10, carrier: 360, evidence: 'weak',
     passages: [[55, 1, 13]], key: '55:13', meaning: 'Which, then, of the favours of your Lord will you both deny?',
     dua: { t: "Hasbunallahu wa ni'mal-wakil.", m: 'Allah is sufficient for us, and He is the best disposer of affairs.', src: "Quran 3:173" } },
-  { id: 'anger', name: 'Anger', blurb: 'Heated, about to react', beat: 10, carrier: 300, evidence: 'weak',
+  { id: 'anger', name: 'Anger', blurb: 'Heated, about to react', beat: 10, carrier: 275, evidence: 'weak',
     passages: [[3, 133, 134]], key: '3:134', meaning: '…those who restrain their anger and pardon people. And Allah loves those who do good.',
     dua: { t: "A'udhu billahi minash-shaytanir-rajim.", m: 'I seek refuge in Allah from Satan, the outcast.', src: 'Sahih al-Bukhari 6115',
       also: 'If you are standing, sit down. If anger still does not leave, lie down. (Sunan Abi Dawud 4782)' } },
@@ -37,21 +40,21 @@ export const GOALS = [
     passages: [[113, 1, 5], [114, 1, 6]], key: '113:5', meaning: '…and from the evil of an envier when he envies.',
     dua: { t: "Ma sha'Allah, la quwwata illa billah.", m: 'What Allah wills. There is no power except with Allah.', src: 'Quran 18:39',
       also: 'When you admire what someone else has, ask Allah to bless it for them. (Sunan Ibn Majah 3509)' } },
-  { id: 'backbiting', name: 'Backbiting', blurb: 'After gossip or harsh words', beat: 10, carrier: 300, evidence: 'weak',
+  { id: 'backbiting', name: 'Backbiting', blurb: 'After gossip or harsh words', beat: 10, carrier: 330, evidence: 'weak',
     passages: [[49, 11, 12]], key: '49:12', meaning: '…and do not spy on one another, and do not backbite one another.',
     dua: { t: "Subhanaka Allahumma wa bihamdik, ash-hadu an la ilaha illa ant, astaghfiruka wa atubu ilayk.",
       m: 'Glory be to You, O Allah, and praise. I bear witness that there is no god but You. I seek Your forgiveness and turn to You in repentance.', src: "Jami' at-Tirmidhi 3433" } },
-  { id: 'focus', name: 'Focus & study', blurb: 'Before reading or work', beat: 40, carrier: 400, pulse: true, evidence: 'weak',
+  { id: 'focus', name: 'Focus & study', blurb: 'Before reading or work', beat: 40, carrier: 420, pulse: true, evidence: 'weak',
     passages: [[96, 1, 5]], key: '96:1–5', meaning: 'Read in the name of your Lord who created… Read, and your Lord is the Most Generous, who taught by the pen, taught man what he did not know.',
     dua: { t: "Rabbi zidni 'ilma.", m: 'My Lord, increase me in knowledge.', src: 'Quran 20:114' } },
   { id: 'sleep', name: 'Deep sleep', blurb: 'Winding down in bed', beat: 2, carrier: 160, evidence: 'weak',
     passages: [[67, 1, 30]], key: '67:1', meaning: 'Blessed is He in whose hand is the dominion, and He has power over all things.',
     dua: { t: 'Bismika Allahumma amutu wa ahya.', m: 'In Your name, O Allah, I die and I live.', src: 'Sahih al-Bukhari 6324',
       also: 'The Prophet ﷺ recited Al-Mulk before sleeping (Tirmidhi 2892), and Al-Ikhlas, Al-Falaq and An-Nas (Bukhari 5017).' } },
-  { id: 'love', name: 'Love & connection', blurb: 'Softening the heart toward family', beat: 10, carrier: 300, evidence: 'weak',
+  { id: 'love', name: 'Love & connection', blurb: 'Softening the heart toward family', beat: 10, carrier: 390, evidence: 'weak',
     passages: [[30, 21, 21]], key: '30:21', meaning: 'And of His signs is that He created for you spouses from among yourselves so that you may find tranquillity in them, and He placed between you affection and mercy.',
     dua: { t: "Rabbana hab lana min azwajina wa dhurriyyatina qurrata a'yun.", m: 'Our Lord, grant us from our spouses and children the comfort of our eyes.', src: 'Quran 25:74' } },
-  { id: 'healing', name: 'Comfort when unwell', blurb: 'When unwell or in pain', beat: 10, carrier: 300, evidence: 'weak',
+  { id: 'healing', name: 'Comfort when unwell', blurb: 'When unwell or in pain', beat: 10, carrier: 450, evidence: 'weak',
     passages: [[1, 1, 7]], key: '17:82', why: true, meaning: 'And We send down of the Quran that which is healing and mercy for the believers.',
     dua: { t: "Allahumma Rabban-nas, adhhibil-ba's, ishfi antash-Shafi, la shifa'a illa shifa'uk, shifa'an la yughadiru saqama.",
       m: 'O Allah, Lord of mankind, remove the harm and heal, You are the Healer. There is no healing but Yours, a healing that leaves no illness.', src: 'Sahih al-Bukhari 5743',
@@ -104,6 +107,22 @@ export const passageLabel = goal => goal.passages.map(([s, a, b]) => `${SURAH[s]
 /* ---------- Tones ---------- */
 // Binaural: each ear gets a slightly different pitch and the brain hears the difference as a beat. Needs headphones.
 export function binauralPair(beat, carrier) { return { left: carrier - beat / 2, right: carrier + beat / 2 }; }
+/**
+ * What will actually play, for the player and for the screen: binaural = two pitches, one per ear (the beat is their
+ * difference, heard only through headphones); pulsing = one pitch switched on and off `beat` times a second (works on
+ * the phone speaker). Goals marked pulse are always pulsing (40 Hz is too fast to hear as a binaural beat).
+ */
+export function toneSpec(goal, mode = 'binaural') {
+  const m = goal.pulse || mode !== 'binaural' ? 'isochronic' : 'binaural', { beat, carrier } = goal;
+  if (m === 'binaural') {
+    const { left, right } = binauralPair(beat, carrier);
+    return { mode: m, beat, carrier, left, right, headphones: true,
+      text: `Left ear ${fmtHz(left)} Hz, right ear ${fmtHz(right)} Hz. You hear the ${fmtHz(beat)} Hz difference as a slow beat, but only through headphones. On the phone speaker, both sides blend into one tone.` };
+  }
+  return { mode: m, beat, carrier, left: carrier, right: carrier, headphones: false,
+    text: `One ${fmtHz(carrier)} Hz tone that pulses ${fmtHz(beat)} times a second. You can hear it on the phone speaker; headphones aren't needed.` };
+}
+const fmtHz = f => String(Math.round(f * 10) / 10);
 
 /* ---------- Breathing pacer ---------- */
 // Default 5 s in, 5 s out = 6 breaths/min, the rate that maximises heart-rate variability in most adults.
@@ -161,14 +180,14 @@ export class SukoonTones {
     // A refused start (e.g. the page is being left) only means no tones: handled quietly, never an error.
     this.ctx ||= new AC(); this.ctx.resume?.()?.catch?.(() => {}); return true;
   }
-  start({ beat, carrier, mode = 'binaural', volume = 0.6 }) {
+  start({ beat, carrier, mode = 'binaural', volume = 0.6, seconds = 0 }) {
     this.stop(0);
     if (!this.unlock()) return false;
     const c = this.ctx; c.resume?.()?.catch?.(() => {});
     const now = c.currentTime;
     this.master = c.createGain();
     this.master.gain.setValueAtTime(0, now);
-    this.master.gain.linearRampToValueAtTime(MAX_GAIN * Math.max(0, Math.min(1, volume)), now + 4);
+    this.master.gain.linearRampToValueAtTime(MAX_GAIN * Math.max(0, Math.min(1, volume)), now + (seconds > 0 ? 0.5 : 4));
     this.master.connect(c.destination);
     if (mode === 'binaural' && c.createStereoPanner) {
       const { left, right } = binauralPair(beat, carrier);
@@ -185,6 +204,8 @@ export class SukoonTones {
       lfo.connect(depth).connect(amp.gain); o.connect(amp).connect(this.master);
       o.start(now); lfo.start(now); this.nodes.push(o, amp, lfo, depth);
     }
+    // A short sample ("Hear it"): fades out by itself.
+    if (seconds > 0) { const m = this.master; m.gain.setValueAtTime(MAX_GAIN * Math.max(0, Math.min(1, volume)), now + Math.max(1, seconds - 1)); m.gain.linearRampToValueAtTime(0, now + seconds); clearTimeout(this.sampleTimer); this.sampleTimer = setTimeout(() => { if (this.master === m) this.stop(0); }, seconds * 1000 + 100); }
     return true;
   }
   // A soft chime at each change of breath, so the pacer can be followed with eyes closed.
@@ -205,4 +226,16 @@ export class SukoonTones {
     setTimeout(() => { nodes.forEach(n => { try { n.stop?.(); n.disconnect(); } catch {} }); try { m.disconnect(); } catch {} }, fade * 1000 + 100);
     this.nodes = []; this.master = null;
   }
+}
+
+/**
+ * Four-week view (comparison doc 2026-12-06 fix #16; Calm and Headspace show progress at week 4): average tension
+ * before a session, week by week, oldest first. Null until sessions span three weeks. A pattern in her own ratings,
+ * not proof that Sukoon caused it.
+ */
+export function fourWeeks(sessions, now = Date.now()) {
+  const W = 7 * 864e5, done = sessions.filter(s => Number.isFinite(s.before) && s.at > now - 4 * W);
+  if (done.length < 4 || now - Math.min(...done.map(s => s.at)) < 3 * W) return null;
+  const weeks = [3, 2, 1, 0].map(k => done.filter(s => s.at > now - (k + 1) * W && s.at <= now - k * W));
+  return weeks.map(w => ({ n: w.length, before: w.length ? Math.round(w.reduce((a, s) => a + s.before, 0) / w.length * 10) / 10 : null }));
 }

@@ -30,6 +30,6 @@ check('no question is asked twice in any programme', ids.every(id => { const q =
 // Osteoarthritis age gate (NICE NG226).
 check('knee and hip OA: under 45 → get checked first', run('kneeOA', /under 45/).level === 'assess' && run('hipOA', /under 45/).level === 'assess');
 check('under 45 with a diagnosis → can start', run('kneeOA', /under 45/, { diagnosed: true }).level === null);
-check('the age question is only on the OA programmes', ids.filter(id => COND[id].flags.some(f => f.q === 'Are you under 45?')).sort().join() === 'hipOA,kneeOA');
+check('the age question is only on the OA programmes', ids.filter(id => COND[id].flags.some(f => f.q === 'Are you under 45?')).sort().join() === 'hipOA,kneeOA,oaClass');
 check('general flags unchanged in count', GENERAL_FLAGS.length === 5);
 console.log(fails ? `${fails} FAILED` : 'rehab-safety: all pass'); if (fails) process.exit(1);

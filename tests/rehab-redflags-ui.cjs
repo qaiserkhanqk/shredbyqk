@@ -1,6 +1,7 @@
 // Rehab red flags in the real app (comparison doc 2026-12-06, Part 1 gap #4): the under-18 gate on the safety check,
 // "Stop: something feels wrong" pausing the programme, and the discharge screen. Run: node tests/rehab-redflags-ui.cjs
 const { launch } = require('./browser.cjs');
+const { signUp: walkSignUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream' };
@@ -13,9 +14,10 @@ async function signUp(b, errs) {
   await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
   const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
   const tap = async sel => { await p.click(sel); await p.waitForTimeout(150); };
-  await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test');
-  await tap('#welcomeBtn'); await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
-  await tap('#aboutNext'); await tap('#obBodySkip'); await tap('#obPostureSkip'); await tap('[data-steps=light]'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obDone'); await p.waitForTimeout(800);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(400);
+  // Short sign-up (2026-12-12): focus first, no posture/activity/food/mind/bloods steps; the name is on the plan screen.
+  // complete brief 13 Dec 2026 §2: sign-up is now Welcome → about you → body → route → week → route questions → food → optional health → plan (shared helper).
+  await walkSignUp(p, { route: 'rehab', injury: 'Knee', name: 'Test' }); await p.waitForTimeout(800);
   return { c, p, tap };
 }
 const answer = async (p, pick = () => 'no') => {
@@ -60,6 +62,10 @@ const answer = async (p, pick = () => 'no') => {
     check('programme paused at emergency level', paused?.level === 'emergency' && /Session stopped/.test(paused.reason), JSON.stringify(paused));
     check('paused banner shown, stop button hidden', await p.isVisible('#rehabPaused') && !(await p.$('#sessionStop')));
     check('programme log records the pause', /Programme paused/.test(await p.textContent('#rehabActive')));
+    // 18 Dec 2026 (V300 audit, Phase 1): the paused member gets no step or training challenge for points.
+    const gate = await p.evaluate(async () => { const L = await import('/js/leaderboard.js'), G = await import('/js/activity-gate.js'); const S = window.__shred.S, r = L.weekScore(S);
+      return { parts: r.suggestions.map(t => t.part), why: r.restriction?.reason, gate: G.activityGate(S).reason }; });
+    check('paused programme: no step or training challenge on the board, and the reason is given', !gate.parts.includes('steps') && !gate.parts.includes('train') && gate.why === 'safety-stop' && gate.gate === 'safety-stop', JSON.stringify(gate));
     await c.close();
 
     // Session stop with no warning sign: logged, not paused.

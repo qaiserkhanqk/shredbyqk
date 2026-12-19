@@ -1,0 +1,112 @@
+// "Review my body": Shred's own records → the kit's inputs (observations and completed workouts). Pure: S, the
+// exercise library and the clock are passed in. Tested by tests/twin-records.test.mjs.
+//
+// What is mapped, and from where (each one only after its own checks; anything unknown, withheld or stale is left out,
+// never turned into 0):
+//   steps   S.food.steps[day]         whole past days only (today is still counting, so it is never a complete day)
+//   sleep   js/daily-inputs.js        sleepByWakeDay + pickSleepSource (wake day; recorded and typed never added)
+//   mood    js/daily-inputs.js        moodByDay (1–5, later check-in wins)
+//   pulse   S.health.data.daily.resting_hr[day]   watch or phone (Apple Health / Health Connect)
+//   waist   S.scans[].waistCm         tape measure the person typed
+//   a1c     S.longevity.bloods        HbA1c only, js/bloods.js validEntry, stored in % (mmol/mol entries are converted
+//                                     by js/bloods.js toSI when typed; the number here is its % value)
+//   vo2est  S.fitage (js/fitnessage.js visibleTests)  the non-exercise estimate. Never shown as a lab VO₂ max.
+//   load    S.workouts[].minutes      the phone's own workout timer, one row per day (js/done-ui.js)
+// Not mapped (no reviewed source in Shred yet): energy, focus, knee, protein, vo2lab. Their rows are omitted.
+//
+// Completed workouts come from S.sessions (one entry per set), grouped by the workout identity js/worklog.js
+// workoutStamp gives every set (older sets without one are grouped by their local day). Watch mirroring is already
+// resolved before sets reach S.sessions (js/workoutsync.js replay), so a workout from two devices is one workout here.
+// Demo sets, warm-up sets, deleted sets and sets with nothing done are not workouts.
+import { validEntry } from '../bloods.js';
+import { visibleTests } from '../fitnessage.js';
+import { moodByDay, localDay } from '../daily-inputs.js';
+import { dailyRow } from './bridge.js';
+import { validDay, shift, groups as GROUPS } from './core.js';
+
+// Library muscle names → the review's groups. 'Full body' maps to nothing (it says nothing about one group).
+export const GROUP_OF = Object.freeze({ Quads: 'Quads', Hamstrings: 'Hamstrings', Calves: 'Calves', Glutes: 'Glutes', Back: 'Back', Chest: 'Chest', Shoulders: 'Shoulders', Biceps: 'Arms', Triceps: 'Arms', Forearms: 'Arms', Core: 'Core' });
+// Sports where surface and footwear matter enough to ask (js/twin/twin-ui.js context prompt) [J].
+export const SURFACE_SPORTS = Object.freeze(['run', 'walk', 'sport']);
+export const SURFACES = Object.freeze({ road: 'Road', track: 'Track', treadmill: 'Treadmill', grass: 'Grass', trail: 'Trail', court: 'Court', indoor: 'Indoor floor' });
+const KIND_SPORT = { run: 'run', running: 'run', walk: 'walk', walking: 'walk', pilates: 'pilates', yoga: 'yoga', mobility: 'mobility', cardio: 'cardio', hiit: 'cardio', sport: 'sport' };
+
+/** An opaque key for whose data this is: never the account id, a name or an email. 32-bit FNV-1a of the owner id. */
+export function subjectOf(S, persona = null) {
+  if (persona) return 'p-' + String(persona).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
+  const id = S?.ownerUid || S?.cloud?.uid;
+  if (!id) return 'local';
+  let h = 0x811c9dc5; for (const c of String(id)) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+  return 'u-' + h.toString(36);
+}
+
+const num = v => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
+/** Daily observations for the review. day: today's local key; now: the matching clock. */
+export function observationsFrom(S, { subject, day, now }) {
+  if (!validDay(day)) return [];
+  const out = [], push = (d, key, value, source, protocol) => { if (validDay(d) && d <= day && Number.isFinite(value)) out.push(dailyRow(subject, d, key, value, source, protocol)); };
+  // Steps: a finished day only; a blank or non-number is "not read", never 0.
+  for (const [d, raw] of Object.entries(S?.food?.steps || {})) { const v = num(raw); if (d < day && v >= 0) push(d, 'steps', Math.round(v), 'device', 'steps-day'); }
+  for (const [d, r] of Object.entries(S?.health?.data?.daily?.resting_hr || {})) { const v = num(r?.value); if (v > 0) push(d, 'pulse', Math.round(v), 'device', 'rhr-health'); }
+  for (const m of moodByDay(S?.moodLog, { now }).moods) push(m.day, 'mood', m.mood, 'manual', 'mood-1to5');
+  for (const sc of S?.scans || []) { const v = num(sc?.waistCm); if (v > 0 && Number.isFinite(+sc.at)) push(localDay(+sc.at), 'waist', Math.round(v * 10) / 10, 'manual', 'tape-waist'); }
+  for (const b of S?.longevity?.bloods || []) if (b?.id === 'hba1c' && validEntry(b)) push(localDay(+b.at), 'a1c', Math.round(b.si * 100) / 100, 'lab', 'hba1c-lab');
+  for (const t of visibleTests(S, now)) { const v = num(t?.vo2); if (v > 0) push(localDay(+t.at), 'vo2est', v, 'estimate', 'vo2-nonexercise'); }
+  for (const w of S?.workouts || []) { const v = num(w?.minutes); if (v > 0 && validDay(w?.day)) push(w.day, 'load', Math.round(v), 'device', 'workout-timer'); }
+  return out;
+}
+
+const done = s => s && !s.demo && !s.deleted && !s.deletedAt && s.type !== 'W' && Number.isFinite(+s.at) && ((+s.reps > 0) || (+s.secs > 0) || (+s.mins > 0));
+/**
+ * Completed workouts: [{ subject, id, day, ok, sport, surface, shoe, minutes, effort, groups, feel }].
+ * The base workout never depends on the optional context (S.workoutContext[id]); unknown stays 'unknown' or null.
+ */
+export function sessionsFrom(S, { subject, day, lib = {} }) {
+  const by = new Map();
+  for (const s of S?.sessions || []) {
+    if (!done(s)) continue;
+    const d = s.workoutDay && validDay(s.workoutDay) ? s.workoutDay : localDay(+s.at);
+    if (!validDay(d) || (validDay(day) && d > day)) continue;
+    const id = s.workoutId ? String(s.workoutId) : 'd-' + d;
+    const w = by.get(id) || { id, day: d, sets: [] }; w.sets.push(s); by.set(id, w);
+  }
+  const perDay = {}; for (const w of by.values()) perDay[w.day] = (perDay[w.day] || 0) + 1;
+  const timer = Object.fromEntries((S?.workouts || []).filter(w => validDay(w?.day) && num(w.minutes) > 0).map(w => [w.day, Math.round(num(w.minutes))]));
+  const flags = S?.jointFlags || [];
+  return [...by.values()].map(w => {
+    const ctx = S?.workoutContext?.[w.id] || {};
+    const kinds = w.sets.map(s => KIND_SPORT[String(s.kind || '').toLowerCase()]).filter(Boolean);
+    const sport = /^[a-z]{1,16}$/.test(ctx.sport || '') ? ctx.sport : kinds[0] || 'gym';
+    const groups = [...new Set(w.sets.flatMap(s => (lib[s.ex]?.muscles || []).map(m => GROUP_OF[m]).filter(Boolean)))].filter(g => GROUPS.includes(g));
+    const exs = new Set(w.sets.map(s => s.ex));
+    const pain = flags.some(f => f?.area && exs.has(f.ex) && localDay(+f.at) === w.day);
+    // Minutes: the phone's timer row when it is the only workout that day; cardio minutes typed on the sets; else unknown.
+    const typed = w.sets.reduce((n, s) => n + (num(s.mins) > 0 ? num(s.mins) : 0), 0);
+    const minutes = perDay[w.day] === 1 && timer[w.day] ? timer[w.day] : typed > 0 ? Math.round(typed) : null;
+    const effort = Number.isInteger(ctx.effort) && ctx.effort >= 1 && ctx.effort <= 10 ? ctx.effort : null;
+    const feel = pain ? 'pain' : ['clear', 'sore'].includes(ctx.feel) ? ctx.feel : 'unknown';
+    const tok = v => (typeof v === 'string' && /^[a-zA-Z0-9._-]{1,64}$/.test(v) ? v : 'unknown');
+    return { subject, id: w.id.replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 64) || 'w', day: w.day, ok: true, sport, surface: tok(ctx.surface), shoe: tok(ctx.shoe), minutes, effort, groups, feel };
+  }).sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/** The sleep protocol key: a stable opaque key per input kind. A watch's own identity is never invented. */
+export const sleepMethod = (day, selected) => (selected === 'recorded' ? 'sleep-wearable' : selected === 'reported' ? 'sleep-checkin' : null);
+
+/** The private monthly report for this month, if one was built: js/brain-report.js saveReport keeps its lines (the
+ *  output of summaryLines) in S.dayBrain.reports[month]. Not a second report: the same lines, read back. */
+export function reportFor(S, day) {
+  const mk = validDay(day) ? day.slice(0, 7) : null, r = mk ? S?.dayBrain?.reports?.[mk] : null;
+  return Array.isArray(r?.lines) && r.lines.length ? { month: mk, summary: { saved: r.lines.filter(x => typeof x === 'string') } } : null;
+}
+/** summaryLines for the review: a saved report's lines as they are; otherwise the report's own summaryLines. */
+export const savedOrSummary = summaryLines => s => (Array.isArray(s?.saved) ? s.saved : summaryLines(s));
+
+/** Days since the last completed workout, and the gap before the latest one (small wins and restarts). */
+export function lapse(sessions, day) {
+  const days = [...new Set(sessions.map(s => s.day))].sort();
+  if (!days.length) return { since: null, returnedAfter: null };
+  const last = days.at(-1), since = Math.round((Date.parse(day) - Date.parse(last)) / 864e5);
+  const prev = days.at(-2), gap = prev ? Math.round((Date.parse(last) - Date.parse(prev)) / 864e5) : null;
+  return { since, returnedAfter: gap != null && gap >= 14 && last >= shift(day, -6) ? gap : null };
+}

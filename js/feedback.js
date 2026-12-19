@@ -92,7 +92,8 @@ export class FeedbackCoach {
       if (++this.fastEcc === 2) { this.lastSummary = 'Control the way down.'; return { text: 'Control the way down. Take two seconds.', id: 'tempo_ecc', priority: 'high' }; }
     } else this.fastEcc = 0;
 
-    if (!ev.faults.length) {
+    // Praise only a rep the engine judged clean (ev.clean, 14 Dec 2026). A rep it could not judge is just counted.
+    if (!ev.faults.length && ev.clean !== false) {
       this.lastSummary = 'That rep was clean.';
       if (!this.countAloud) return null;
       // Plain counts carry an id (n1…n20) so QK's own recorded voice is used when it exists.

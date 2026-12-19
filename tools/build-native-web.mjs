@@ -1,11 +1,17 @@
 // Copies the web app into www/, the folder the native iPhone/Android app (Capacitor) loads. See native/README.md.
 // Run before every `npx cap sync`: node tools/build-native-web.mjs
-import { cpSync, rmSync, mkdirSync, existsSync } from 'node:fs';
+import { cpSync, rmSync, mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { buildIdFrom } from '../js/build.js';
 const root = new URL('..', import.meta.url).pathname, out = root + 'www/';
 rmSync(out, { recursive: true, force: true }); mkdirSync(out);
 // Every page the app links to must be here, or the link opens a blank "no such file" page in the store app.
+// img/: exercise pictures (RepDB, js/library-img.js), 2026-12-11.
 // data/: the Quran text (reader, memorising, Verse Order). It was missing, so those failed silently in the app (QK, 2026-11-30).
-const items = ['index.html', 'coach.html', 'manifest.webmanifest', 'css', 'js', 'vendor', 'models', 'audio', 'icons', 'data'];
+const items = ['index.html', 'coach.html', 'manifest.webmanifest', 'css', 'js', 'vendor', 'models', 'audio', 'icons', 'img', 'data', 'print', 'media'];
 for (const it of items) if (existsSync(root + it)) cpSync(root + it, out + it, { recursive: true });
 // The service worker is for the website (offline caching); a native app ships its files inside, so it's left out.
-console.log(`www/ ready: ${items.filter(i => existsSync(root + i)).join(', ')}`);
+// Its cache name is still the one build ID (R2, 18 Dec 2026): written to www/build.json for diagnostics (js/build.js).
+const build = buildIdFrom(readFileSync(root + 'sw.js', 'utf8'));
+if (!build) { console.error('sw.js has no CACHE line: cannot stamp the build'); process.exit(1); }
+writeFileSync(out + 'build.json', JSON.stringify({ build }) + '\n');
+console.log(`www/ ready (${build}): ${items.filter(i => existsSync(root + i)).join(', ')}`);

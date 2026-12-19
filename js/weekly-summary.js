@@ -21,6 +21,23 @@ const LEGS = new Set(['Quads', 'Hamstrings', 'Glutes', 'Calves']);
 const UPPER = new Set(['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms']);
 const LOSE = new Set(['lose', 'lean']), GAIN = new Set(['muscle', 'mass', 'physique', 'powerbuild', 'glutes']), KEEP = new Set(['recomp']);
 const LEVEL_WEIGHT = { bad: 3, warn: 1, info: 0, good: 0 };
+/** Complete food days needed before protein or calories are judged against target (as js/weekly.js `enough`). */
+export const MIN_COMPLETE_DAYS = 3;
+
+/**
+ * How much of the week habit numbers rest on (js/habits.js habitStats day states): { n, m } = days with any habit
+ * known / days with any habit due. Unknown days (no tick, no reading, a stopped feed) are never misses. Null for stats
+ * without day states (older shape), so nothing is guessed.
+ */
+export function habitCoverage(hs) {
+  const due = new Set(), known = new Set();
+  for (const h of hs?.per || []) for (const [k, st] of Object.entries(h?.states || {})) { due.add(k); if (st !== 'unknown') known.add(k); }
+  return due.size ? { n: known.size, m: due.size } : null;
+}
+/** "logged on 5 of 7 days", or '' when unknown. */
+export const coverageText = c => (c ? `logged on ${c.n} of ${plural(c.m, 'day')}` : '');
+/** One habit's coverage, from habitStats per[i]: "logged on 5 of 7 days", or ''. */
+export const habitCoverageText = h => (Number.isFinite(h?.observed) && Number.isFinite(h?.possible) && h.possible ? coverageText({ n: h.observed, m: h.possible }) : '');
 
 /** 'legs' | 'upper' | null (mixed or unknown) for a day's exercises, by each exercise's main muscle. */
 export function dayRegion(exIds = [], muscleOf = () => null) {
@@ -62,8 +79,10 @@ export function weeklySummary(x = {}, { now = Date.now() } = {}) {
   if (plannedKeys) tFacts.unshift(['Planned days', plannedKeys.length ? plannedKeys.map(short).join(', ') : 'none so far']);
   else if (planned) tFacts.unshift(['Weekly goal', `${planned} days`]);
   if (planned) {
-    const missed = plannedKeys ? plannedKeys.filter(k => !byDay[k]) : [];
-    if (missed.length) tFacts.push(['Planned days missed', missed.map(short).join(', ')]);
+    // A planned day with nothing logged is "not logged", never "missed": silence is not a skip (13 Dec 2026 review,
+    // coach.md C4).
+    const unlogged = plannedKeys ? plannedKeys.filter(k => !byDay[k]) : [];
+    if (unlogged.length) tFacts.push(['Planned days not logged', unlogged.map(short).join(', ')]);
     add('training', trained.length >= planned ? 'good' : trained.length >= planned - 1 ? 'warn' : 'bad', `Trained ${trained.length} of ${planned} planned days.`, tFacts);
   } else if (plannedKeys) add('training', 'info', `Trained ${plural(trained.length, 'day')}; no planned day has passed yet.`, tFacts);
   else add('training', trained.length ? 'info' : 'warn', trained.length ? `Trained ${plural(trained.length, 'day')}.` : 'No training logged.', tFacts);
@@ -90,18 +109,29 @@ export function weeklySummary(x = {}, { now = Date.now() } = {}) {
   // 4. Food: days logged, protein and calories against target.
   const food = (x.food || []).map(f => ({ ...f, k: typeof f.at === 'string' ? f.at.slice(0, 10) : dayKey(f.at) })).filter(f => inWeek(f.k) && f.kcal > 0);
   const logged = new Set(food.map(f => f.k)), notLogged = keys.filter(k => !logged.has(k));
+  // Protein and calories compare only complete days, the same rule as the member's own report (js/weekly.js): not
+  // marked "I didn't log everything" (row.incomplete) and enough logged to look like a whole day. With fewer than
+  // MIN_COMPLETE_DAYS there is no under-target warning (13 Dec 2026 review, coach.md C2: "1 of 1 logged day, 5 g").
+  const kTarget = x.target?.kcal || 2000;
+  const complete = k => { const rows = food.filter(f => f.k === k); if (!rows.length || rows.some(f => f.incomplete)) return false;
+    const kc = rows.reduce((a, f) => a + (+f.kcal || 0), 0), meals = new Set(rows.flatMap(f => (f.items || []).map(i => i.meal || 'Other'))).size;
+    return kc >= kTarget * 0.45 || (meals >= 2 && kc >= kTarget * 0.25); };
   if (!logged.size) add('food', 'warn', 'No food logged this week.', [['Days with food logged', '0 of 7']]);
   else {
     if (notLogged.length) add('food', notLogged.length >= 3 ? 'warn' : 'info', `No food logged on ${plural(notLogged.length, 'day')}.`, [['Days logged', `${logged.size} of 7`], ['Not logged', notLogged.map(short).join(', ')]]);
-    const days = keys.filter(k => logged.has(k)).map(k => ({ k, kcal: food.filter(f => f.k === k).reduce((a, f) => a + (+f.kcal || 0), 0), protein: food.filter(f => f.k === k).reduce((a, f) => a + (+f.protein || 0), 0) }));
+    const days = keys.filter(k => logged.has(k) && complete(k)).map(k => ({ k, kcal: food.filter(f => f.k === k).reduce((a, f) => a + (+f.kcal || 0), 0), protein: food.filter(f => f.k === k).reduce((a, f) => a + (+f.protein || 0), 0) }));
+    const partial = keys.filter(k => logged.has(k) && !complete(k));
     const tp = x.target?.protein, tk = x.target?.kcal;
-    if (tp) {
+    if (days.length < MIN_COMPLETE_DAYS) {
+      add('food-partial', 'info', `${plural(days.length, 'complete day')} logged; protein and calories are compared from ${MIN_COMPLETE_DAYS}.`,
+        [['Complete days', `${days.length} of ${MIN_COMPLETE_DAYS} needed`], ...(partial.length ? [['Partly logged', partial.map(short).join(', ')]] : [])]);
+    } else if (tp) {
       const under = days.filter(d => d.protein < tp * 0.9);
       add('protein', under.length === 0 ? 'good' : under.length / days.length > 0.5 ? 'warn' : 'info',
         under.length ? `Protein under target on ${under.length} of ${plural(days.length, 'logged day')}.` : `Protein on target on all ${plural(days.length, 'logged day')}.`,
         [['Target', `${Math.round(tp)} g (under = below ${Math.round(tp * 0.9)} g)`], ...days.map(d => [short(d.k), `${Math.round(d.protein)} g`])]);
-    } else add('protein', 'info', 'No protein target set yet.', [['Average protein', `${Math.round(days.reduce((a, d) => a + d.protein, 0) / days.length)} g a day`]]);
-    if (tk) {
+    } else if (days.length) add('protein', 'info', 'No protein target set yet.', [['Average protein', `${Math.round(days.reduce((a, d) => a + d.protein, 0) / days.length)} g a day`]]);
+    if (tk && days.length >= MIN_COMPLETE_DAYS) {
       const within = days.filter(d => Math.abs(d.kcal - tk) <= tk * 0.1);
       add('kcal', within.length / days.length >= 0.7 ? 'good' : 'info', `Calories within 10% of target on ${within.length} of ${plural(days.length, 'logged day')}.`,
         [['Target', `${Math.round(tk)} kcal`], ...days.map(d => [short(d.k), `${Math.round(d.kcal)} kcal`])]);
@@ -140,8 +170,14 @@ export function weeklySummary(x = {}, { now = Date.now() } = {}) {
 
   // 7. Habits QK assigned.
   const hs = x.habitStats;
-  if (hs?.possible) add('habits', hs.rate >= 80 ? 'good' : hs.rate >= 50 ? 'info' : 'warn', `Habits done ${hs.done} of ${hs.possible} (${hs.rate}%)${hs.streak >= 2 ? `, ${hs.streak}-day streak` : ''}.`,
-    hs.per.map(h => [h.label, `${h.done} of ${h.possible}`]));
+  // With day states, the level is judged on known days only and the line says how many days were logged: a day
+  // with no tick or reading is unknown, never a miss (13 Dec 2026 review, mind.md M06).
+  if (hs?.possible) {
+    const cov = habitCoverage(hs), obs = Number.isFinite(hs.observed) ? hs.observed : null;
+    const r = cov ? (obs ? Math.round(hs.done / obs * 100) : null) : hs.rate;
+    add('habits', r == null ? 'info' : r >= 80 ? 'good' : r >= 50 ? 'info' : 'warn', `Habits done ${hs.done} of ${hs.possible} (${hs.rate}%)${cov ? `, ${coverageText(cov)}` : ''}${hs.streak >= 2 ? `, ${hs.streak}-day streak` : ''}.`,
+      [...hs.per.map(h => [h.label, `${h.done} of ${h.possible}${habitCoverageText(h) ? ` (${habitCoverageText(h)})` : ''}`]), ...(cov ? [['Days logged', `${cov.n} of ${cov.m}`]] : [])]);
+  }
 
   // 8. The client's weekly check-in note (their own words and chosen reasons). Two shapes are read:
   //    { note: text, reasons: [ids] } and the nutrition check-in note { labels: [text], reasons: [ids], text, held }.
@@ -151,17 +187,20 @@ export function weeklySummary(x = {}, { now = Date.now() } = {}) {
   if (ci && (ciText || ciLabels.length) && (!ci.at || inWeek(dayKey(ms(ci.at))))) {
     if (ciLabels.length) add('checkin', 'info', `Week marked: ${ciLabels.join(', ')}${ci.held ? ' — targets held' : ''}.`,
       [['Reasons', ciLabels.join(', ')], ...(ci.held ? [['Check-in', 'targets held for this week']] : []), ...(ciText ? [['Note', ciText]] : [])]);
-    else add('checkin', 'info', `Check-in note: “${ciText}”.`, [['Note', ciText]]);
+    // Their own words stay one tap away, never in the line itself: line text can go to the optional rewording
+    // service, which must never get free text (13 Dec 2026 review, coach.md C2).
+    else add('checkin', 'info', 'Left a check-in note (tap to read).', [['Note', ciText]]);
   }
 
   // 8b. Food patterns the app found in their own logs (top few): the count here, each pattern's line in the detail.
   const pats = (x.patterns || []).filter(pt => pt && (pt.line || pt.label)).slice(0, 4);
   if (pats.length) add('patterns', 'info', `${plural(pats.length, 'food pattern')} found in their logs.`, pats.map(pt => [String(pt.label || pt.tag || 'Pattern').slice(0, 40), String(pt.line || '').slice(0, 160) + (pt.outcome ? ` (${pt.outcome})` : '')]));
 
-  // 9. Gone quiet.
+  // 9. No recent data. 17 Dec 2026 (QK master prompt rev 3, section C): a gap in data is not a gap in training (late
+  // watch sync, travel, a phone left at home, a rest week), so it is said plainly and never marked red.
   const last = x.lastSeen == null ? null : ms(x.lastSeen);
-  if (last == null) add('seen', 'bad', 'Has not opened the app yet.', [['Last opened', 'never']]);
-  else { const away = Math.floor((now - last) / D); if (away >= 3) add('seen', 'bad', `Hasn't opened the app in ${away} days.`, [['Last opened', dayKey(last)]]); }
+  if (last == null) add('seen', 'info', 'Nothing recorded yet.', [['Last opened', 'never']]);
+  else { const away = Math.floor((now - last) / D); if (away >= 3) add('seen', 'info', `Nothing synced for ${away} days. Could be the phone, travel or a break.`, [['Last opened', dayKey(last)]]); }
 
   const score = lines.reduce((a, l) => a + LEVEL_WEIGHT[l.level], 0) + ((ci?.reasons || []).includes('sick') ? 1 : 0);
   const order = { bad: 0, warn: 1, info: 2, good: 3 };

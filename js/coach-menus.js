@@ -3,7 +3,8 @@
 // (menu_submissions, shared_places, share_menu()). With no server, it works on this phone's sample data and the app
 // on the same phone picks up what you approve.
 import { DISH, estimate } from './nutrition.js';
-import { suggestDish } from './menus.js';
+import { suggestDish, loadPlaces } from './menus.js';
+loadPlaces().catch(() => {}); // the coach page reads menus against the full restaurant lists
 import { cleanMenu, pendingList, parseSheet, placeKey, rowKcal } from './menushare.js';
 import { LOCAL_ID } from './dash.js';
 

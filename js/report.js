@@ -1,3 +1,4 @@
+import { visibleTests } from './fitnessage.js';
 // The weekly report every client gets on Monday: physical, mental and food health in one place, plus the weight
 // they lifted. Opens with wins, compares with their plan (never "beat last week"), ends with one focus.
 // Each week is saved as a small snapshot in S.reports (a few hundred bytes), so months of history cost nothing.
@@ -7,6 +8,7 @@ import { allScores, scoreSummary } from './scores.js';
 import { weekScore, weekStart } from './leaderboard.js';
 import { weekReport as foodReport } from './weekly.js';
 import { liveFitAge } from './fitnessage.js';
+import { weekWalkLine } from './winstory.js';
 
 const DAY = 864e5;
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -46,8 +48,8 @@ export function buildReport(S, ws = lastWeekStart(), { lib = {} } = {}) {
   };
   const f = S.food?.log?.length ? foodReport({ log: S.food.log, water: S.food.water, steps: S.food.steps, weights: [...(S.food.weights || []), ...(S.scans || []).filter(x => x.weight).map(x => ({ at: x.at, kg: +x.weight }))], sessions: all, profile: S.profile || {}, now: end }) : null;
   const food = f ? { logged: f.logged, enough: f.enough, wins: f.wins || [], focus: f.focus?.[0]?.title || null, protein: f.avg?.protein, target: f.target } : null;
-  const fa = liveFitAge(S.fitage || [], all, end);
-  const fitness = fa ? { fitnessAge: fa.fitnessAge, age: fa.age, lapsed: fa.lapsed } : sc.fitness?.age != null ? { fitnessAge: sc.fitness.age, age: sc.fitness.actualAge } : null;
+  const fa = liveFitAge(visibleTests(S,end), all, end);
+  const fitness = fa ? { fitnessAge: fa.fitnessAge, at: fa.at, age: fa.age, lapsed: fa.lapsed } : sc.fitness?.age != null ? { fitnessAge: sc.fitness.age, age: sc.fitness.actualAge } : null;
   const board = { score: weekScore(S, ws, end).score };
 
   /* ---------- Wins: always first, always true ---------- */
@@ -60,6 +62,9 @@ export function buildReport(S, ws = lastWeekStart(), { lib = {} } = {}) {
   if (fitness && fitness.fitnessAge < fitness.age && !fitness.lapsed) wins.push(`Fitness Age ${fitness.fitnessAge}, younger than your ${fitness.age} years.`);
   if (mind.sleep != null && mind.sleep <= 3 && mind.checkDays >= 3) wins.push('You slept well most nights.');
   if (mind.calm) wins.push(`${mind.calm} calm session${mind.calm > 1 ? 's' : ''} for your mind.`);
+  // Walks, counted once from canonical walks (js/acts.js via js/winstory.js), in plan terms. 17 Dec 2026.
+  const walksLine = (() => { try { const d = new Date(ws); return weekWalkLine(S, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, { now: end, uid: S.ownerUid || 'local' }); } catch { return null; } })();
+  if (walksLine) wins.push(walksLine);
   if (food?.enough && food.wins[0]) wins.push(food.wins[0]);
   if (days === 0 && all.length) wins.unshift('A quiet week happens. Your plan is ready and QK has kept your weights, so jumping back in is easy.');
   if (!wins.length) wins.push('You showed up and opened the app. That is where it starts.');
@@ -78,7 +83,7 @@ export function buildReport(S, ws = lastWeekStart(), { lib = {} } = {}) {
 /** The compact snapshot kept forever (and sent to the coach). */
 export const snapshot = r => ({
   week: r.week, days: r.training.days, planned: r.training.planned, kg: r.training.kg, sets: r.training.sets, prs: r.training.prs.length,
-  form: r.training.form, health: r.health.health, nutrition: r.health.nutrition, recovery: r.health.recovery, fitnessAge: r.fitness?.fitnessAge ?? null,
+  form: r.training.form, health: r.health.health, nutrition: r.health.nutrition, recovery: r.health.recovery, fitnessAge: r.fitness?.fitnessAge ?? null, fitnessAgeAt: r.fitness?.at ?? null,
   sleep: r.mind.sleep == null ? null : Math.round(r.mind.sleep * 10) / 10, stress: r.mind.stress == null ? null : Math.round(r.mind.stress * 10) / 10, calm: r.mind.calm, points: r.board.score,
 });
 

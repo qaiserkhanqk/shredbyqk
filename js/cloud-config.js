@@ -3,10 +3,15 @@
 // supabase/schema.sql, so a client can only reach their own data and a coach only their clients'.
 // Leave both empty and the app works exactly as before (everything stays on the phone), and the
 // dashboard runs with sample clients.
+// QK's project (shred-qk, Mumbai region, free plan, set up 14 Dec 2026). The publishable key is the public one: safe here.
+const LIVE = { url: 'https://zfpdnsflxbgmkkuuuevz.supabase.co', anonKey: 'sb_publishable_0fn-qcwfGRhXhI6vaAaq_A_JW-SLmiB' };
 export const CLOUD = {
   url: '',      // e.g. 'https://abcdefgh.supabase.co'
   anonKey: '',  // the "anon public" key
 };
+// The real server is used on a real phone or browser only. Automated test browsers (navigator.webdriver) and the
+// command-line tests keep the empty values above, so a test run can never write to the live database.
+if (typeof document !== 'undefined' && !globalThis.navigator?.webdriver && !CLOUD.url) Object.assign(CLOUD, LIVE);
 export const cloudOn = () => !!(CLOUD.url && CLOUD.anonKey);
 // Notifications to a closed app: the VAPID public key from `node tools/webpush.mjs keys` (the private key
 // goes in the GitHub Actions secrets, never here). Leave empty and the app uses in-app reminders only.
@@ -18,4 +23,10 @@ export const PUSH = {
 // `node tools/chat-assistant.mjs --watch` (see supabase/README.md).
 export const CHAT = {
   endpoint: '',
+};
+// Exercise demo videos (js/exvideos.js): the folder the MP4 files are in. 'media/exercise' = bundled inside the app
+// (QK's choice, 12 Dec 2026). To host them instead, put the folder's address here, e.g.
+// 'https://your-storage/exercise-videos', and remove media/exercise. Empty: no demo videos are shown.
+export const MEDIA = {
+  exerciseVideos: 'media/exercise',
 };

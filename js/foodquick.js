@@ -10,6 +10,12 @@
 // - protein ideas: "Protein left 60 g" with desi ways to get it.
 // - Ramadan: meals become Sehri, Iftar and Late.
 import { DISH } from './nutrition.js';
+import { refAllowed } from './dietplan.js';
+
+/* Exclusions (13 Dec 2026 review, food.md F1): every one-tap suggestion here takes the client's confirmed rules
+ * ({ diet, avoid, noTags }) and leaves out anything they rule out, or anything whose ingredients the app doesn't know
+ * while a rule is set. This never says a food is allergy-safe. */
+const fits = (items, rules) => !rules || items.every(i => refAllowed(i.ref, rules));
 
 const DAY = 864e5;
 export const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -22,11 +28,28 @@ export function mealFor(t = Date.now(), ramadan = false) {
   if (ramadan) return h < 9 ? 'Sehri' : h < 21 ? 'Iftar' : 'Late';
   return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Snack' : 'Dinner';
 }
-const HOUR = { Breakfast: 8, Lunch: 13, Snack: 17, Dinner: 20, Sehri: 4, Iftar: 18, Late: 22 };
+// Iftar was 18:00, which is before sunset for much of Ramadan in Karachi, Lahore, Quetta and the Gulf (Maghrib ~18:00-18:55
+// in Jan-Mar), so a back-logged Iftar was stamped inside the fast. 19:00 and 03:30 sit outside fasting hours in every city
+// the app lists for Ramadans through 2030 (domaintrain, 10 Dec 2026). With `fast` ({ suhoorEnds, iftar } in local decimal
+// hours, from js/prayer.js fasting()) the meal is put just after sunset / just before Fajr instead.
+const HOUR = { Breakfast: 8, Lunch: 13, Snack: 17, Dinner: 20, Sehri: 3.5, Iftar: 19, Late: 22 };
+const at = (t, h) => { const d = new Date(t); d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); return d.getTime(); };
 /** A time for "I'm logging this meal for that day": now if it's today and the slot is now, else the slot's usual hour. */
-export function timeFor(meal, daysAgo = 0, now = Date.now(), ramadan = false) {
+export function timeFor(meal, daysAgo = 0, now = Date.now(), ramadan = false, fast = null) {
+  // Today's Iftar is never stamped inside the fast: in Ramadan "Iftar" runs from 9 am, so logging it at 3 pm used to
+  // record 3 pm. Before sunset it defaults to sunset (that day's Maghrib, or 19:00 without prayer times); from sunset on,
+  // now. Sehri after Fajr goes back to just before Fajr. The person can still set their own time on the entry
+  // (13 Dec 2026 review, food.md F5).
+  if (!daysAgo && ramadan && meal === 'Iftar') {
+    const sunset = at(now, fast && Number.isFinite(fast.iftar) ? fast.iftar : HOUR.Iftar);
+    return now < sunset ? sunset : now;
+  }
+  if (!daysAgo && ramadan && meal === 'Sehri' && fast && Number.isFinite(fast.suhoorEnds) && now >= at(now, fast.suhoorEnds)) return at(now, fast.suhoorEnds - 0.5);
   if (!daysAgo && mealFor(now, ramadan) === meal) return now;
-  const d = new Date(now - daysAgo * DAY); d.setHours(HOUR[meal] ?? 12, 0, 0, 0);
+  let h = HOUR[meal] ?? 12;
+  if (fast && meal === 'Iftar' && Number.isFinite(fast.iftar)) h = fast.iftar + 0.25;
+  if (fast && meal === 'Sehri' && Number.isFinite(fast.suhoorEnds)) h = fast.suhoorEnds - 0.5;
+  const d = new Date(now - daysAgo * DAY); d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0);
   // Logging a later meal of today in advance makes no sense: keep it today but not in the future.
   return Math.min(d.getTime(), now);
 }
@@ -44,7 +67,7 @@ export function mealGroups(log = []) {
  * One-tap chips for a meal slot: whole meals eaten on 2+ days in the last 30 (most frequent first, the latest
  * portions), then single dishes the client logs often in this slot. Already-logged-today meals are left out.
  */
-export function usualMeals(log = [], meal, now = Date.now(), max = 5) {
+export function usualMeals(log = [], meal, now = Date.now(), max = 5, rules = null) {
   const since = now - 30 * DAY, today = dayKey(now);
   const groups = mealGroups(log.filter(e => e.at >= since && e.at <= now)).filter(g => g.meal === meal);
   const todays = new Set(groups.filter(g => g.day === today).map(g => sig(g.items)));
@@ -63,7 +86,7 @@ export function usualMeals(log = [], meal, now = Date.now(), max = 5) {
   const inWhole = new Set(whole.flatMap(w => w.items.map(i => sig([i]))));
   const singles = [...single.entries()].filter(([s, x]) => x.days.size >= 3 && !whole.some(w => w.key === s) && !inWhole.has(s)).sort((a, b) => b[1].days.size - a[1].days.size)
     .map(([s, x]) => ({ key: s, items: [itemOf(x.last)], days: x.days.size }));
-  return [...whole, ...singles].slice(0, max).map(u => ({ ...u, label: labelOf(u.items), kcal: Math.round(u.items.reduce((a, i) => a + (kcalOf(i, log) || 0), 0)) }));
+  return [...whole, ...singles].filter(u => fits(u.items, rules)).slice(0, max).map(u => ({ ...u, label: labelOf(u.items), kcal: Math.round(u.items.reduce((a, i) => a + (kcalOf(i, log) || 0), 0)) }));
 }
 const short = n => String(n || '').split(' · ').pop().replace(/\s*\(.*?\)\s*/g, ' ').trim();
 export const labelOf = items => items.slice(0, 3).map(i => short(i.name)).join(' + ') + (items.length > 3 ? ` +${items.length - 3}` : '');
@@ -133,10 +156,10 @@ export const EXTRAS = [
   { id: 'salad', label: '+ Salad', ref: { t: 'dish', id: 'salad' } },
 ];
 /** The extras worth offering after a meal: not already in it, and fitting the meal (no fries with breakfast). */
-export function extrasFor(mealItems = [], meal = 'Lunch') {
+export function extrasFor(mealItems = [], meal = 'Lunch', rules = null) {
   const have = new Set(mealItems.map(e => e.ref?.id));
   const breakfast = meal === 'Breakfast' || meal === 'Sehri';
-  return EXTRAS.filter(x => DISH[x.ref.id] && !have.has(x.ref.id) && !(breakfast && ['fries', 'cola', 'raita', 'salad'].includes(x.id)) && !(x.id === 'roti' && !mealItems.some(e => isShared(e.ref) || /roti|naan|paratha/.test(e.ref?.id || ''))))
+  return EXTRAS.filter(x => DISH[x.ref.id] && fits([x], rules) && !have.has(x.ref.id) && !(breakfast && ['fries', 'cola', 'raita', 'salad'].includes(x.id)) && !(x.id === 'roti' && !mealItems.some(e => isShared(e.ref) || /roti|naan|paratha/.test(e.ref?.id || ''))))
     .slice(0, 5);
 }
 
@@ -151,9 +174,11 @@ export const PROTEIN_IDEAS = [
   { id: 'daal', label: '1 katori daal', ref: { t: 'dish', id: 'daal_masoor' }, opts: { servings: 1, style: 'home' }, protein: 10 },
 ];
 /** Show "Protein left" from 2 pm, when 20 g+ is left: 2–3 ideas that fit (a big gap gets the bigger ones). */
-export function proteinNudge(left, now = Date.now(), dislikes = []) {
+/** rules: { diet, avoid, noTags } the client confirmed. Ideas they rule out are dropped; if none is left, the gap is
+ *  still shown, with no ideas (never an excluded one to fill it). */
+export function proteinNudge(left, now = Date.now(), dislikes = [], rules = null) {
   if (!(left >= 20) || new Date(now).getHours() < 14) return null;
-  const ok = PROTEIN_IDEAS.filter(i => DISH[i.ref.id] && !dislikes.includes(i.id));
+  const ok = PROTEIN_IDEAS.filter(i => DISH[i.ref.id] && !dislikes.includes(i.id) && fits([i], rules));
   const pick = left >= 40 ? ok.filter(i => i.protein >= 10).sort((a, b) => b.protein - a.protein) : ok.filter(i => i.protein <= left + 5).sort((a, b) => b.protein - a.protein);
   return { left: Math.round(left), ideas: pick.slice(0, 3) };
 }

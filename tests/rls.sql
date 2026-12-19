@@ -292,5 +292,75 @@ delete from public.rehab_records where programme_id = '1765000000001';
 select pg_temp.check('the client deletes their record by stopping sharing', (select count(*) from public.rehab_records) = 0);
 reset role;
 
+-- Readiness/load/jumps summary (profiles.perf) and programmes QK assigns (coach_programs).
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+set role authenticated;
+update public.profiles set perf = '{"at":"2026-12-09","load":{"week":900,"chronic":500,"acwr":1.8}}' where id = auth.uid();
+do $$ begin insert into public.coach_programs (client_id, coach_id, program_id) values (auth.uid(), '00000000-0000-0000-0000-0000000000c1', 'gluteLab'); perform pg_temp.check('client cannot assign themselves a programme', false);
+exception when others then perform pg_temp.check('client cannot assign themselves a programme', true); end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+set role authenticated;
+select pg_temp.check('coach reads the client''s perf summary', (select perf->'load'->>'acwr' from public.profiles where id = '00000000-0000-0000-0000-00000000000a') = '1.8');
+insert into public.coach_programs (client_id, coach_id, program_id, note) values ('00000000-0000-0000-0000-00000000000a', auth.uid(), 'ath-cricket-spin-pre', 'Pre-season starts');
+select pg_temp.check('coach assigns a programme to their client', (select count(*) from public.coach_programs) = 1);
+do $$ begin insert into public.coach_programs (client_id, coach_id, program_id) values ('00000000-0000-0000-0000-00000000000b', auth.uid(), 'gluteLab'); perform pg_temp.check('coach cannot assign someone else''s client', false);
+exception when others then perform pg_temp.check('coach cannot assign someone else''s client', true); end $$;
+do $$ begin insert into public.coach_programs (client_id, coach_id, program_id) values ('00000000-0000-0000-0000-00000000000a', auth.uid(), 'x''; drop table x') on conflict (client_id) do update set program_id = excluded.program_id; perform pg_temp.check('programme ids must look like ids', false);
+exception when others then perform pg_temp.check('programme ids must look like ids', true); end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c2');
+set role authenticated;
+select pg_temp.check('another coach sees neither the perf summary nor the assignment', (select count(*) from public.profiles where perf is not null) = 0 and (select count(*) from public.coach_programs) = 0);
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+set role authenticated;
+select pg_temp.check('another client cannot see the assignment', (select count(*) from public.coach_programs) = 0 and public.accept_program() is null);
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+set role authenticated;
+select pg_temp.check('client reads the programme QK set', (select program_id from public.coach_programs) = 'ath-cricket-spin-pre');
+update public.coach_programs set program_id = 'gluteLab', accepted_at = now();
+select pg_temp.check('client cannot change the assignment directly', (select program_id = 'ath-cricket-spin-pre' and accepted_at is null from public.coach_programs));
+-- 2026-12-14: call, then look, as two steps. One SELECT cannot see a change made by a function it called itself, so the
+-- old one-line form failed on a real server although the function works (first live run, Supabase).
+do $$ declare r text; begin r := public.accept_program(); perform pg_temp.check('client accepts it through accept_program()', r = 'ath-cricket-spin-pre' and (select accepted_at is not null from public.coach_programs)); end $$;
+select public.join_coach('zzzzzz');
+reset role;
+select pg_temp.check('joining another coach removes the old coach''s assignment', (select count(*) from public.coach_programs) = 0);
+update public.profiles set coach_id = '00000000-0000-0000-0000-0000000000c1' where id = '00000000-0000-0000-0000-00000000000a';
+
+-- "Mark as seen" on a support request (ack_support, 13 Dec 2026 review): the client cannot set it, another coach cannot,
+-- the client's own coach can while a request is open, and not for someone else's client or with no request.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+set role authenticated;
+update public.profiles set care = '{"support":{"at":1765600000000,"state":"delivered"}}', support_ack_at = now() where id = auth.uid();
+select pg_temp.check('client cannot mark their own support request seen', (select care->'support' is not null and support_ack_at is null from public.profiles where id = auth.uid()));
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c2');
+set role authenticated;
+do $$ begin perform public.ack_support('00000000-0000-0000-0000-00000000000a'); perform pg_temp.check('another coach cannot mark it seen', false);
+exception when others then perform pg_temp.check('another coach cannot mark it seen', true); end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+set role authenticated;
+-- 2026-12-14: two steps, for the same reason as accept_program() above.
+do $$ declare t timestamptz; begin t := public.ack_support('00000000-0000-0000-0000-00000000000a'); perform pg_temp.check('coach marks their client''s support request seen', t is not null and (select support_ack_at is not null from public.profiles where id = '00000000-0000-0000-0000-00000000000a')); end $$;
+do $$ begin perform public.ack_support('00000000-0000-0000-0000-00000000000b'); perform pg_temp.check('coach cannot mark someone else''s client', false);
+exception when others then perform pg_temp.check('coach cannot mark someone else''s client', true); end $$;
+reset role;
+update public.profiles set care = null, support_ack_at = null where id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+set role authenticated;
+do $$ begin perform public.ack_support('00000000-0000-0000-0000-00000000000a'); perform pg_temp.check('no open request: nothing to mark seen', false);
+exception when others then perform pg_temp.check('no open request: nothing to mark seen', true); end $$;
+reset role;
+-- "I didn't log everything" goes with the food day.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+set role authenticated;
+insert into public.food_days (client_id, at, kcal, incomplete) values (auth.uid(), '2026-12-13', 300, true);
+select pg_temp.check('a food day can be marked incomplete', (select incomplete from public.food_days where client_id = auth.uid() and at = '2026-12-13'));
+reset role;
+
 select (case when ok then 'ok   ' else 'FAIL ' end) || name from pg_temp.results;
 select case when bool_and(ok) then 'rls: all pass' else 'rls: FAILED' end from pg_temp.results;

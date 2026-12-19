@@ -56,7 +56,7 @@ check('"egg" has two plain eggs to choose between', tier1.length >= 2, tier1);
 const mine = tier1[tier1.length - 1];
 check('the one you eat comes first among equals', results('egg', { log: ate(mine, 3) })[0].key === mine, mine);
 check('a food eaten months ago gives no lift', results('egg', { log: ate(mine, 3, 120) })[0].key === tier1[0]);
-const zinger = results('kfc zinger').find(h => /Zinger/.test(h.name));
+const zinger = results('kfc zinger').find(h => h.kind === 'menu' && /Zinger/.test(h.name)); // a place's menu item (chain dishes are found too now)
 check('menu items you log count too (by place and item)', usesFrom([{ at: now, name: zinger.key.slice(5), ref: { t: 'dish', id: 'x' } }])[zinger.key] > 0);
 
 // 4. Order is stable for equal scores (the engine's own order: desi models first).

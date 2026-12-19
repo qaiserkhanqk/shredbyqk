@@ -6,8 +6,10 @@ const blank = () => ({ profile: { name: '', sex: 'male', heightCm: '', weeklyGoa
 export function load() {
   try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return blank(); }
 }
+/** Returns true when saved, false when the phone refused (storage full or blocked), so the screen can say so
+ *  (department audit, 17 Dec 2026: a failed save used to be dropped with only a console warning). */
 export function save(s) {
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { console.warn('save failed', e); }
+  try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { console.warn('save failed', e); return false; }
 }
 
 const day = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };

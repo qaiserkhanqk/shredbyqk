@@ -15,9 +15,23 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 // }
 export function nextStep(s) {
   // A new client's first session is today, whatever the weekday: being told "rest day" on day 1 loses people.
-  const planned = !s.plan?.days?.length || s.plan.days.includes(s.weekday) || !!s.neverTrained;
+  // A member with no training plan at all (General wellbeing; complete brief, stage 3) has no workout day: an empty
+  // day list means "every day" only when a training plan exists.
+  const planned = !s.noTraining && (!s.plan?.days?.length || s.plan.days.includes(s.weekday) || !!s.neverTrained);
   const late = s.hour >= 21;
 
+  // A safety hold (illness, urgent bloods) beats everything, including a half-finished workout: no "Continue" or
+  // "Train anyway" today. Rehab mobility stays available (ChatGPT review 02B, 2026-12-12).
+  // 18 Dec 2026 (V300 audit, Phase 1): s.holdStrict is set when js/activity-gate.js restricts the day for a medical
+  // reason (a rehab programme paused after a stopped session or a warning sign, an ill day, a plan pause). Then the app
+  // suggests no alternative activity at all: no walk, no mobility. Only the person's physio or doctor decides that.
+  if (s.hold) return {
+    kind: 'hold', eyebrow: 'Recovery day', title: 'Rest today',
+    sub: `${s.hold} ${s.inProgress ? 'Today\'s workout is paused. ' : ''}${s.holdStrict ? '' : 'A walk or gentle mobility is plenty.'}${s.rehab?.morningDue ? ' Your rehab check is still in Rehab.' : ''}`,
+    cta: 'Calm now', secondary: s.inProgress ? 'End workout' : null,
+  };
+  // The rehab morning check comes after a safety hold, never before it: a due check used to take the Home slot and let
+  // quick start offer "Start workout" on a held day (13 Dec 2026 review, client/findings.md first fix; 4,439 of 28,530).
   if (s.rehab?.morningDue) return {
     kind: 'rehab-morning', eyebrow: 'Rehab · quick check', title: `How does your ${s.rehab.name.toLowerCase()} feel this morning?`,
     sub: 'Ten seconds. It tells QK whether yesterday\'s load was right.', cta: 'Check in',

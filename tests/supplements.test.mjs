@@ -1,5 +1,5 @@
 // Supplement guide (js/supplements.js): personal, food first, with safety rules. Run: node tests/supplements.test.mjs
-import { guide, fishDays, FLAGS, check as verdict, parseDose, match, CHOICES, TIMES, totals, contents, foodCaffeine } from '../js/supplements.js';
+import { guide, fishDays, FLAGS, cleanFlags, check as verdict, parseDose, match, CHOICES, TIMES, totals, contents, foodCaffeine } from '../js/supplements.js';
 
 let fails = 0;
 const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
@@ -34,6 +34,9 @@ check('pregnant or breastfeeding → no list at all', guide({ ...base, flags: ['
 check('under 18 → no list', guide({ ...base, age: 16 }).items.length === 0 && /adults/.test(guide({ ...base, age: 16 }).blocked));
 check('kidney disease → no creatine, no magnesium', !/creatine|magnesium/.test(ids(guide({ ...base, flags: ['kidney'] }))) && guide({ ...base, flags: ['kidney'] }).notes.some(n => /kidney doctor/.test(n)));
 check('regular medication → every item says check with your doctor or pharmacist', guide({ ...base, flags: ['meds'] }).items.every(i => /doctor or pharmacist/.test(i.caution)));
+// 16 Dec 2026 (scorecard sup-01, QK's 10 Dec rule): with a declared medicine no dose is shown.
+check('regular medication → no dose on any item, pharmacist or doctor sets it', guide({ ...base, flags: ['meds'] }).items.every(i => !/\d/.test(i.dose) && /pharmacist or doctor/.test(i.dose)));
+check('…while no declared medicine still shows the dose', guide(base).items.some(i => /\d/.test(i.dose)));
 check('iron is never suggested without a blood test', !ids(guide({ ...base, sex: 'female', flags: ['veg'] })).includes('iron') && guide({ ...base, sex: 'female' }).notes.some(n => /ferritin test/.test(n)));
 const all = JSON.stringify([g, pcos, veg]);
 check('no claim to treat, cure or heal anything', !/\b(cures?|heals?|treats? (your|pcos|the))\b/i.test(all) && /none of these treats a condition/.test(all));
@@ -49,8 +52,8 @@ check('flags are short and plain', FLAGS.length === 9 && FLAGS.every(f => f.labe
 const V = (name, dose, c = base) => verdict({ name, dose }, { ...c, weightKg: 80 });
 check('doses are read from label text: "5g", "2,000 IU", "50 mcg" → 2,000 IU, a bare number takes the unit', parseDose('5g', 'g').amount === 5 && parseDose('2,000 IU', 'IU').amount === 2000 && parseDose('50 mcg', 'IU').amount === 2000 && parseDose('300', 'mg').amount === 300 && parseDose('0.4 g', 'mg').amount === 400 && parseDose('abc', 'g') === null);
 check('names match the table: "Magnesium glycinate" is magnesium (not glycine), "Vit D3 + K2" is vitamin D, "Fish oil" is omega-3', match('Magnesium glycinate').id === 'magnesium' && match('Vit D3 + K2').id === 'vitd' && match('Fish oil').id === 'omega3' && match('KSM-66').id === 'ashwagandha' && match('Turmeric') === null);
-check('creatine 5 g on a lifter\'s guide → on your guide, within the range studies used', V('Creatine', '5 g').kind === 'ok' && V('Creatine', '5 g').onGuide && /On your guide\. 5 g is within the range studies used/.test(V('Creatine', '5 g').text));
-check('creatine 8 g → more than most studies used, no extra benefit; 15 g → above what the research used (3–5 g)', V('Creatine', '8 g').kind === 'ok' && /more than most studies used/.test(V('Creatine', '8 g').text) && V('Creatine', '15 g').kind === 'above' && /above what the research used/.test(V('Creatine', '15 g').text) && /3–5 g/.test(V('Creatine', '15 g').text));
+check('creatine 5 g on a lifter\'s guide → on your guide, within the range studies used', V('Creatine', '5 g').kind === 'ok' && V('Creatine', '5 g').onGuide && /On your guide\. 5 g is a usual dose/.test(V('Creatine', '5 g').text));
+check('creatine 8 g → more than most studies used, no extra benefit; 15 g → above what the research used (3–5 g)', V('Creatine', '8 g').kind === 'ok' && /more than the usual dose/.test(V('Creatine', '8 g').text) && V('Creatine', '15 g').kind === 'above' && /above the usual dose/.test(V('Creatine', '15 g').text) && /3–5 g/.test(V('Creatine', '15 g').text));
 check('omega-3: 1.5 g → note on atrial fibrillation; 3 g → above, with the same note', /atrial fibrillation/.test(V('Fish oil', '1500 mg').caution) && V('Fish oil', '1500 mg').kind === 'ok' && V('Fish oil', '3 g').kind === 'above' && /atrial fibrillation/.test(V('Fish oil', '3 g').text));
 check('guide and check agree on magnesium: 200–250 mg', /200–250 mg/.test(guide({ ...base, sleepPoor: true }).items.find(i => i.id === 'magnesium').dose));
 check('vitamin D 3,000 IU → fine (under the 4,000 IU upper limit); 5,000 IU → above, with the 4,000 IU line', V('Vitamin D3', '3000 IU').kind === 'ok' && V('Vitamin D3', '5000 IU').kind === 'above' && /4,000 IU/.test(V('Vitamin D3', '5000 IU').text));
@@ -82,5 +85,10 @@ check('choices and times for the add form', CHOICES.length >= 10 && !CHOICES.som
 check('label contents: "D3" is not read as 3 IU', JSON.stringify(contents('Vitamin D3 1000 IU, omega-3 500 mg')) === JSON.stringify([{ key: 'vitd', amount: 1000 }, { key: 'omega3', amount: 500 }]));
 check('coffee counts as caffeine; "2 cups" is about 200 mg', match('Coffee')?.id === 'caffeine' && parseDose('2 cups', 'mg')?.amount === 200 && parseDose('1 shot', 'mg')?.amount === 65);
 check('caffeine from the food log: a chai and a latte ≈ 105 mg; daal adds nothing', foodCaffeine([{ name: 'Doodh patti chai' }, { name: 'Latte' }, { name: 'Daal' }]) === 105);
+// PCOS → PMOS (2026 rename): the old stored answer still works, and the list shows the new name.
+check('old "pcos" flag still gives the PMOS advice', guide({ ...base, sex: 'female', flags: ['pcos'] }).items.some(i => i.id === 'inositol'));
+check('new "pmos" flag gives the same advice', guide({ ...base, sex: 'female', flags: ['pmos'] }).items.some(i => i.id === 'inositol'));
+check('cleanFlags migrates pcos → pmos without duplicates', cleanFlags(['pcos', 'pmos', 'veg']).join() === 'pmos,veg');
+check('the option says PMOS (previously called PCOS)', FLAGS.find(f => f.id === 'pmos')?.label.startsWith('PMOS (previously called PCOS)') && !FLAGS.some(f => f.id === 'pcos'));
 console.log(fails ? `${fails} FAILED` : 'supplements: all pass');
 process.exit(fails ? 1 : 0);

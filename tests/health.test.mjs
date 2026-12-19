@@ -112,7 +112,8 @@ const sig = o => H.healthSignals(build(o), today);
   const r = await H.syncHealth({}, { types: H.TODAY_TYPES, today, now, P });
   check('sync reads through the plugin and stores summaries', r.status === 'ok' && Object.keys(r.health.nights).length >= 39 && P.calls[0][0] === 'read');
   check('only summaries are stored, no raw samples', !JSON.stringify(r.health).includes('"stage"') && !('samples' in r.health));
-  check('skin temperature is not read for Today', !P.calls[0][1].includes('skin_temp'));
+  // QK, 2026-12-10 ("Yes, everyone"): wrist temperature is read for everyone, for the daily brain's illness check.
+  check('skin temperature is read for Today (everyone, not only cycle trackers)', P.calls[0][1].includes('skin_temp'));
   const old = { nights: { '2026-01-01': { asleepMin: 400, source: 'x' } }, daily: { resting_hr: {} }, nightly: {} };
   check('summaries older than 120 days are dropped', !('2026-01-01' in H.mergeHealth(old, r.health, { today }).nights));
   const bad = await H.syncHealth({ keep: 1 }, { today, P: { read: async () => { throw new Error('Health data unavailable'); } } });

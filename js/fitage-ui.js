@@ -1,13 +1,14 @@
 // Fitness Age screen: three inputs (waist, resting heart rate, activity), one big number, what would make you younger.
 // Maths and sources: fitnessage.js and SCIENCE.md "Fitness Age".
 import * as FA from './fitnessage.js';
+import { fitnessAgeRange } from './longevity.js';
 import { measureCamera } from './vitals.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const DAY = 864e5, WEEK = 7 * DAY;
 let ctx; // { S, persist, toast, say, onChange }
-let activeOverride = null; // null = from the log
+let activeOverride = null; // no answer until this assessment is confirmed
 
 /** Training days per week for the last 4 full weeks (only weeks since they started). */
 export function weeksFromLog(sessions = [], now = Date.now()) {
@@ -29,14 +30,13 @@ export function restingFromVitals(vitals = [], now = Date.now()) {
 }
 
 function inputs() {
-  const { S } = ctx, p = S.profile || {}, last = (S.fitage || []).slice(-1)[0];
+  const { S } = ctx, p = S.profile || {};
   // A waist under 50 is inches (QK typed 34 into the cm box): convert it, and say so.
   let waist = parseFloat($('#faWaist').value) || null;
   if (waist >= 20 && waist < 50) { const cm = Math.round(waist * 2.54); ctx.toast?.(`Read ${waist} as inches: ${cm} cm.`); $('#faWaist').value = cm; waist = cm; }
   const rhr = parseFloat($('#faRhr').value) || null;
-  const fromLog = FA.meetsGuideline({ weeks: weeksFromLog(S.sessions || []), minsPerSession: Math.max(30, S.timeCap || 50) });
-  const active = activeOverride ?? fromLog ?? last?.active ?? null;
-  return { sex: p.sex, age: p.age ? +p.age : null, waistCm: waist, rhr, active, fromLog };
+  const active = activeOverride;
+  return { sex: p.sex, age: p.age ? +p.age : null, waistCm: waist, rhr, active };
 }
 
 export function initFitAge(c) {
@@ -46,58 +46,69 @@ export function initFitAge(c) {
     const b = e.target.closest('[data-faact]'); if (!b) return;
     activeOverride = b.dataset.faact === 'yes'; drawActivity();
   });
+  $('#faHide').onchange = () => {
+    (ctx.S.prefs ||= {}).hideFitnessAge = $('#faHide').checked;
+    ctx.persist(); renderFitAge(); ctx.onChange?.();
+  };
   $('#faGo').onclick = calculate;
   $('#faExtraSave').onclick = saveExtra;
 }
 
 function drawActivity() {
   const i = inputs();
-  document.querySelectorAll('[data-faact]').forEach(b => b.classList.toggle('on', i.active === (b.dataset.faact === 'yes')));
-  $('#faActNote').textContent = activeOverride !== null ? 'Your answer.' : i.fromLog === null ? 'Not enough training logged yet to tell. Pick one.' : `From your training log: ${i.fromLog ? 'yes' : 'not yet'}. Tap to change.`;
+  document.querySelectorAll('[data-faact]').forEach(b => {
+    const selected = i.active === (b.dataset.faact === 'yes');
+    b.classList.toggle('on',selected); b.setAttribute('aria-pressed',String(selected));
+  });
+  $('#faGo').disabled = i.active === null || !!ctx.S.prefs?.hideFitnessAge;
+  $('#faActNote').textContent = i.active === null ? 'Choose an answer for this estimate. A workout log alone cannot confirm it.' : 'Your answer applies to this estimate only.';
 }
 
 export function renderFitAge() {
   if (!ctx) return;
-  const { S } = ctx, p = S.profile || {}, last = S.fitage.slice(-1)[0];
+  const { S } = ctx, p = S.profile || {}, last = FA.visibleTests(S).at(-1);
+  $('#faHide').checked=!!S.prefs?.hideFitnessAge;
+  $('#faGo').closest('.card').hidden=$('#faHide').checked;
   activeOverride = null;
   if (!$('#faWaist').value) $('#faWaist').value = last?.waist || S.profile.waistCm || '';
   $('#faRhr').value = restingFromVitals(S.vitals, Date.now()) || last?.rhr || '';
   $('#faNeed').hidden = !!(p.age && p.sex);
   $('#faPushWrap').hidden = p.sex === 'female';
   drawActivity();
-  const live = FA.liveFitAge(S.fitage, S.sessions || []);
-  if (live?.lapsed) show(live, null, `Up from ${live.was}: ${live.daysOff} days without training. One session a week or more and it comes back down.`);
-  else if (last) show(last); else $('#faResult').hidden = true;
+  const live = FA.liveFitAge(FA.visibleTests(S), S.sessions || []);
+  if (live) {
+    const date = new Date(live.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    show(live, null, 'Last estimate · ' + date + (live.needsUpdate ? '. Review your measurements and confirm activity to update it.' : ''));
+  } else { $('#faResult').hidden = true; $('#faResult').textContent=''; }
   renderHistory();
 }
 
 function calculate() {
+  if(ctx.S.prefs?.hideFitnessAge) return;
   const i = inputs(), miss = FA.missing(i);
   if (i.active === null) miss.push('activity');
   if (miss.length) {
     const words = { sex: 'your sex', age: 'your age (Me → Profile)', waist: 'your waist in cm', rhr: 'your resting heart rate', activity: 'whether you are active' };
     ctx.toast(`Add ${miss.map(m => words[m]).join(', ')} first.`); return;
   }
-  const r = FA.fitnessAge(i), prev = ctx.S.fitage.slice(-1)[0];
-  const test = { at: Date.now(), ...r, age: i.age, sex: i.sex, waist: i.waistCm, rhr: i.rhr, active: i.active };
+  const r = FA.fitnessAge(i), prev = FA.visibleTests(ctx.S).at(-1);
+  const test = { at: Date.now(), activityConfirmed:true, ...r, age: i.age, sex: i.sex, waist: i.waistCm, rhr: i.rhr, active: i.active };
   ctx.S.fitage.push(test); ctx.S.profile.waistCm = i.waistCm; ctx.persist();
-  show(test, prev); renderHistory(); ctx.onChange?.();
-  const d = r.diff;
-  ctx.say(d < 0 ? `Your fitness age is ${r.fitnessAge}. That's ${-d} years younger than you are.` : d > 0 ? `Your fitness age is ${r.fitnessAge}. We can bring that down. Here's how.` : `Your fitness age is ${r.fitnessAge}, right on your age. Let's get it lower.`, { priority: 'high' });
+  show(test, prev, 'Estimate · ' + new Date(test.at).toLocaleDateString()); renderHistory(); activeOverride=null; drawActivity(); ctx.onChange?.();
+  ctx.toast('Estimate saved.');
 }
 
 function show(t, prev, note = '') {
-  const d = t.fitnessAge - t.age, box = $('#faResult'); box.hidden = false;
-  const line = d < 0 ? `${-d} year${d === -1 ? '' : 's'} younger than your age` : d > 0 ? `${d} year${d === 1 ? '' : 's'} older than your age` : 'Right on your age';
-  const change = prev ? (prev.fitnessAge - t.fitnessAge) : 0;
-  const L = FA.levers({ sex: t.sex, age: t.age, waistCm: t.waist, rhr: t.rhr, active: t.active });
-  box.innerHTML = `${note ? `<p class="fa-note low" style="margin:0">${esc(note)}</p>` : ''}<div class="fa-big"><span class="num">${t.fitnessAge}</span><span><b>${line}</b><br><span class="muted small">Fitness ${t.vo2} mL/kg/min · ${t.pct}% of the average for ${t.age}${change ? ` · ${change > 0 ? '−' : '+'}${Math.abs(change)} since last test` : ''}</span></span></div>
-    ${L.length ? `<div class="stack" style="gap:6px"><span class="eyebrow">What would make you younger</span>${L.map(l => `<div class="fa-lever"><span>${esc(l.text)}</span><b>−${l.years} yr${l.years > 1 ? 's' : ''}</b></div>`).join('')}</div>` : '<p class="muted small" style="margin:0">You\'re doing all the big things. Keep training and retest next month.</p>'}
-    <p class="muted small" style="margin:0">Retest in a month: same time of day, resting heart rate measured sitting.</p>`;
+  const box = $('#faResult'); box.hidden = false;
+  const change=prev ? t.fitnessAge-prev.fitnessAge : null;
+  box.innerHTML = `<span class="eyebrow">${esc(note)}</span><div class="fa-big"><span class="num">${t.fitnessAge}</span><b>Estimated fitness age</b></div>${(r => r ? `<p class="muted small">${esc(r.text)}</p>` : '')(fitnessAgeRange({ vo2: t.vo2, sex: t.sex }))}
+    <p class="muted small">Activity answer · ${t.active === true?'Yes':t.active === false?'No':'Unavailable'}${t.activityConfirmed?'':' (older record, confirmation unknown)'}</p>
+    ${change==null?'':`<p class="small">Change since last estimate · ${change>0?'+':''}${change} years</p>`}
+    <p class="muted small">Changing the activity answer can shift the estimate sharply, even when your other measurements stay the same.</p>`;
 }
 
 function renderHistory() {
-  const T = ctx.S.fitage, el = $('#faHistory');
+  const T = FA.visibleTests(ctx.S), el = $('#faHistory'); el.textContent='';
   el.hidden = T.length < 2; if (T.length < 2) return;
   const W = 300, H = 70, ages = T.map(t => t.fitnessAge), lo = Math.min(...ages) - 2, hi = Math.max(...ages) + 2;
   const x = i => 10 + i * (W - 20) / (T.length - 1), y = a => 8 + (a - lo) / (hi - lo) * (H - 16);

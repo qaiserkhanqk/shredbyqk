@@ -3,11 +3,11 @@
 // Roman letters, and that's what's printed on menus). QK's longer weekly-report sentences stay English
 // until a native speaker writes them, rather than machine-sounding Urdu.
 const UR = {
-  'Nutrition': 'غذا', 'Set my targets': 'میرے ہدف طے کریں', 'Set your targets and the app builds your plan from them.': 'اپنے ہدف طے کریں، ایپ انہی سے آپ کا پلان بنائے گی۔', 'Which meal?': 'کون سا کھانا؟', 'Tag today': 'آج کو ٹیگ کریں',
+  'Nutrition': 'غذا', 'Set my targets': 'میرے ہدف طے کریں', 'Set your targets and the app builds your plan from them.': 'اپنے ہدف طے کریں، ایپ انہی سے آپ کا پلان بنائے گی۔', 'Which meal?': 'کون سا کھانا؟', 'Anything different today?': 'آج کچھ الگ ہے؟', 'Tag today': 'آج کو ٹیگ کریں',
   'Food': 'کھانا', 'What did you eat?': 'آپ نے کیا کھایا؟', 'Snap your meal': 'کھانے کی تصویر لیں',
   'One photo and it’s logged. The app names each dish and counts the portions; tap to fix anything.': 'ایک تصویر اور کھانا درج۔ ایپ ہر ڈش پہچانتی اور مقدار گنتی ہے؛ غلطی ہو تو ٹیپ کر کے درست کریں۔',
   'Say what you ate': 'بول کر بتائیں', 'Scan barcode': 'بارکوڈ اسکین', 'Search, or type the whole meal': 'تلاش کریں، یا پورا کھانا لکھیں',
-  'Today’s food': 'آج کا کھانا', 'Your targets': 'آپ کے ہدف', 'Eaten today': 'آج کھایا', 'Left': 'باقی', 'Over': 'زیادہ', 'Above': 'زیادہ', 'Add': 'شامل کریں', 'Recent': 'حالیہ', 'Favourites': 'پسندیدہ', 'left': 'باقی', 'above': 'زیادہ',
+  'Today’s food': 'آج کا کھانا', 'Your targets': 'آپ کے ہدف', 'Eaten today': 'آج کھایا', 'Left': 'باقی', 'Fibre': 'فائبر', 'Over': 'زیادہ', 'Above': 'زیادہ', 'of': 'میں سے', 'Add': 'شامل کریں', 'Recent': 'حالیہ', 'Favourites': 'پسندیدہ', 'left': 'باقی', 'above': 'زیادہ',
   'Today': 'آج', 'Calories': 'کیلوریز', 'Protein': 'پروٹین', 'Carbs': 'کاربز', 'Fat': 'چکنائی', 'Water': 'پانی', 'glasses': 'گلاس', 'Steps today': 'آج کے قدم',
   'Which one?': 'کون سی؟', 'Who cooked it?': 'کس نے پکایا؟', 'Home': 'گھر', 'Restaurant': 'ریسٹورنٹ', 'Shaadi / dhaba': 'شادی / ڈھابہ',
   'Meat or gravy?': 'بوٹیاں یا شوربہ؟', 'Meat or rice?': 'بوٹیاں یا چاول؟', 'Mostly gravy': 'زیادہ شوربہ', 'Even': 'برابر', 'Mostly meat': 'زیادہ بوٹیاں', 'Mostly rice': 'زیادہ چاول',

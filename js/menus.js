@@ -11,40 +11,46 @@
 // client sees places others added).
 import { DISH, DISHES, estimate } from './nutrition.js';
 import { near, typo } from './fuzzy.js';
-import { LOCAL_PLACES } from './places-local.js';
-import { UAE_PLACES } from './places-uae.js';
-import { ISB_PLACES } from './places-isb.js';
-import { LHE_PLACES } from './places-lhe.js';
-import { KHI_PLACES } from './places-khi.js';
-import { KHI2_PLACES } from './places-khi2.js';
-import { LHE2_PLACES } from './places-lhe2.js';
-import { ISB2_PLACES } from './places-isb2.js';
-import { PSH_PLACES } from './places-psh.js';
-import { ASIAN_PLACES } from './places-asian.js';
-import { CHAINS2, CHAIN_ITEMS_MORE } from './places-chains2.js';
-import { KHI3_PLACES } from './places-khi3.js';
-import { KHI4_PLACES } from './places-khi4.js';
-import { LHE4_PLACES } from './places-lhe4.js';
-import { PK2_PLACES } from './places-pk2.js';
-import { ISB3_PLACES } from './places-isb3.js';
-import { LHE3_PLACES } from './places-lhe3.js';
-import { DXB2_PLACES } from './places-dxb2.js';
-import { HALAL_PLACES } from './places-halal.js';
-import { ISB4_PLACES } from './places-isb4.js';
-import { KHI5_PLACES } from './places-khi5.js';
-import { LHE5_PLACES } from './places-lhe5.js';
-import { PSH2_PLACES } from './places-psh2.js';
-import { ISB3X_PLACES } from './places-isb3x.js';
-import { ISB4X_PLACES } from './places-isb4x.js';
-import { KHI3X_PLACES } from './places-khi3x.js';
-import { KHI4X_PLACES } from './places-khi4x.js';
-import { KHI5X_PLACES } from './places-khi5x.js';
-import { LHE3X_PLACES } from './places-lhe3x.js';
-import { LHE4X_PLACES } from './places-lhe4x.js';
-import { LHE5X_PLACES } from './places-lhe5x.js';
-import { PSH2X_PLACES } from './places-psh2x.js';
-import { ISB5_PLACES } from './places-isb5.js';
-import { RWP_PLACES } from './places-rwp.js';
+// Speed (2026-12-09): the restaurant lists (js/places-*.js, about 1.1 MB) are not part of start-up. In the app they load
+// with loadPlaces(): on the first tap, when Food opens and before Muhammad reads a meal. Until then only the chains
+// in this file are searchable. Under Node (tests, tools) they load before this module finishes, as before.
+let LOCAL_PLACES, UAE_PLACES, ISB_PLACES, LHE_PLACES, KHI_PLACES, KHI2_PLACES, LHE2_PLACES, ISB2_PLACES, PSH_PLACES, ASIAN_PLACES, CHAINS2, CHAIN_ITEMS_MORE, KHI3_PLACES, KHI4_PLACES, LHE4_PLACES, PK2_PLACES, ISB3_PLACES, LHE3_PLACES, DXB2_PLACES, HALAL_PLACES, ISB4_PLACES, KHI5_PLACES, LHE5_PLACES, PSH2_PLACES, ISB3X_PLACES, ISB4X_PLACES, KHI3X_PLACES, KHI4X_PLACES, KHI5X_PLACES, LHE3X_PLACES, LHE4X_PLACES, LHE5X_PLACES, PSH2X_PLACES, ISB5_PLACES, RWP_PLACES;
+const PLACE_FILES = () => Promise.all([
+  import('./places-local.js').then(m => { ({ LOCAL_PLACES } = m); }),
+  import('./places-uae.js').then(m => { ({ UAE_PLACES } = m); }),
+  import('./places-isb.js').then(m => { ({ ISB_PLACES } = m); }),
+  import('./places-lhe.js').then(m => { ({ LHE_PLACES } = m); }),
+  import('./places-khi.js').then(m => { ({ KHI_PLACES } = m); }),
+  import('./places-khi2.js').then(m => { ({ KHI2_PLACES } = m); }),
+  import('./places-lhe2.js').then(m => { ({ LHE2_PLACES } = m); }),
+  import('./places-isb2.js').then(m => { ({ ISB2_PLACES } = m); }),
+  import('./places-psh.js').then(m => { ({ PSH_PLACES } = m); }),
+  import('./places-asian.js').then(m => { ({ ASIAN_PLACES } = m); }),
+  import('./places-chains2.js').then(m => { ({ CHAINS2, CHAIN_ITEMS_MORE } = m); }),
+  import('./places-khi3.js').then(m => { ({ KHI3_PLACES } = m); }),
+  import('./places-khi4.js').then(m => { ({ KHI4_PLACES } = m); }),
+  import('./places-lhe4.js').then(m => { ({ LHE4_PLACES } = m); }),
+  import('./places-pk2.js').then(m => { ({ PK2_PLACES } = m); }),
+  import('./places-isb3.js').then(m => { ({ ISB3_PLACES } = m); }),
+  import('./places-lhe3.js').then(m => { ({ LHE3_PLACES } = m); }),
+  import('./places-dxb2.js').then(m => { ({ DXB2_PLACES } = m); }),
+  import('./places-halal.js').then(m => { ({ HALAL_PLACES } = m); }),
+  import('./places-isb4.js').then(m => { ({ ISB4_PLACES } = m); }),
+  import('./places-khi5.js').then(m => { ({ KHI5_PLACES } = m); }),
+  import('./places-lhe5.js').then(m => { ({ LHE5_PLACES } = m); }),
+  import('./places-psh2.js').then(m => { ({ PSH2_PLACES } = m); }),
+  import('./places-isb3x.js').then(m => { ({ ISB3X_PLACES } = m); }),
+  import('./places-isb4x.js').then(m => { ({ ISB4X_PLACES } = m); }),
+  import('./places-khi3x.js').then(m => { ({ KHI3X_PLACES } = m); }),
+  import('./places-khi4x.js').then(m => { ({ KHI4X_PLACES } = m); }),
+  import('./places-khi5x.js').then(m => { ({ KHI5X_PLACES } = m); }),
+  import('./places-lhe3x.js').then(m => { ({ LHE3X_PLACES } = m); }),
+  import('./places-lhe4x.js').then(m => { ({ LHE4X_PLACES } = m); }),
+  import('./places-lhe5x.js').then(m => { ({ LHE5X_PLACES } = m); }),
+  import('./places-psh2x.js').then(m => { ({ PSH2X_PLACES } = m); }),
+  import('./places-isb5.js').then(m => { ({ ISB5_PLACES } = m); }),
+  import('./places-rwp.js').then(m => { ({ RWP_PLACES } = m); }),
+]);
 const UAE_CITIES = new Set(['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Al Ain', 'Ras Al Khaimah', 'Fujairah', 'UAE']);
 // In the UAE, the UAE branch of a chain and local UAE places come first; in Pakistan, the reverse.
 const nearBoost = (p, myCity) => !myCity ? 0 : p.city === myCity ? 0.8 : UAE_CITIES.has(myCity) === (p.country === 'UAE') ? (p.country === 'UAE' ? 0.6 : 0) : -0.6;
@@ -163,13 +169,30 @@ function buildPlaces() {
   }
   return [...chains, ...out.values()];
 }
-const ALL = buildPlaces();
+let ALL = [...PLACES];
 // UAE (batches 1–2) and halal chains abroad (UK, USA, Canada, Australia) sit beside the Pakistan list.
-const ABROAD = [...UAE_PLACES, ...DXB2_PLACES, ...HALAL_PLACES];
+let ABROAD = [];
+let placesP = null, lastShared = [], placesDone = false;
+const placesHooks = [];
+/** Loads the full restaurant lists once; resolves when every search sees them. */
+export function loadPlaces() {
+  return (placesP ||= PLACE_FILES().then(() => {
+    ALL = buildPlaces();
+    ABROAD = [...UAE_PLACES, ...DXB2_PLACES, ...HALAL_PLACES];
+    BASE_WORDS = BASE_NAMES = POST = CITY_NAMES = null; CLOSE.clear(); NAMES.clear(); // search indexes are rebuilt with them
+    setSharedPlaces(lastShared);
+    placesDone = true;
+    for (const f of placesHooks.splice(0)) { try { f(); } catch (e) { console.warn('places', e); } }
+  }));
+}
+export const placesLoaded = () => placesDone;
+/** Runs f once the full lists are in (at once if they already are). */
+export function onPlacesLoaded(f) { if (placesDone) f(); else placesHooks.push(f); }
 // Menus shared with every client (js/menushare.js): photo menus QK approved and restaurants' own numbers. One that names a
 // place already in the list (same name; same city, or the list's entry has none) replaces it, its items first.
 let SHARED = [], SHADOW = new Set();
 export function setSharedPlaces(list = []) {
+  lastShared = list;
   SHADOW = new Set();
   SHARED = (list || []).filter(p => p?.items?.length).map(sp => {
     const base = [...ALL, ...ABROAD].find(b => !SHADOW.has(b) && key(b.name) === key(sp.name) && (!sp.city || !b.city || b.city === sp.city || (b.cities || []).includes(sp.city)));
@@ -205,15 +228,24 @@ export function searchPlaces(q, custom = [], limit = 12, myCity = '') {
   const named = (w, list) => { const set = nameSet(w); return list.some(x => set.has(x) || (!BASE_NAMES.has(x) && typo(w, x))); };
   // Items that can match the first word (when it isn't a place or city name): everything else is skipped.
   const P0 = postings(), cand = new Set(); for (const x of matchSet(words[0])) for (const it of P0.get(x) || []) cand.add(it);
+  // Built-in places worth a closer look (precomputed index, QK's phone 2026-12-09: voice logging lagged): one whose name
+  // or city a word names, or one with an item the first word can match. Every other built-in place can't score, so it's
+  // skipped with one lookup instead of comparing every word with its name. Added and shared places are always checked.
+  const look = new Set(), PP = placePostings(), OWN = itemOwners();
+  for (const w of words) for (const x of nameSet(w)) for (const p of PP.get(x) || []) look.add(p);
+  for (const it of cand) for (const p of OWN.get(it) || []) look.add(p);
   for (const p of allPlaces(custom)) {
+    if (!p.custom && !p.shared && !look.has(p)) continue;
     const { pw, cw } = placeWords(p);
     // A city typed in full ("peshawar chapli") names the city, not a shop elsewhere called "Peshawari Chapli".
     const placeHit = words.filter(w => named(w, pw) && (!cityNames().has(w) || pw.includes(w))), cityHit = words.filter(w => !placeHit.includes(w) && named(w, cw));
     if (!placeHit.length && !cityHit.length && !p.custom && !p.shared && !(p.items || []).some(it => cand.has(it))) continue;
+    const rest = words.filter(w => !placeHit.includes(w) && !cityHit.includes(w));
+    if (!placeHit.length && !cityHit.length && !rest.length) continue;
+    // When the first word must be on the item, a built-in item can only match if it's one of the first word's items.
+    const needFirst = rest[0] === words[0] && !p.custom && !p.shared;
     for (const it of p.items || []) {
-      if (!DISH[it.dish]) continue;
-      const rest = words.filter(w => !placeHit.includes(w) && !cityHit.includes(w));
-      if (!placeHit.length && !cityHit.length && !rest.length) continue;
+      if (!DISH[it.dish] || (needFirst && !cand.has(it))) continue;
       const iw = itemWords(it);
       if (!rest.every(w => hit(w, iw))) continue;
       if (!placeHit.length && !rest.length) continue; // a city alone isn't enough to list every item there
@@ -233,6 +265,17 @@ let BASE_WORDS = null, BASE_NAMES = null, POST = null;
 function postings() {
   if (!POST) { POST = new Map(); for (const p of [...ALL, ...ABROAD]) for (const it of p.items || []) if (DISH[it.dish]) for (const x of itemWords(it)) { let set = POST.get(x); if (!set) POST.set(x, set = new Set()); set.add(it); } }
   return POST;
+}
+let PLACE_POST = null, OWNERS = null;
+/** Place-name or city word → the built-in places that carry it. */
+function placePostings() {
+  if (!PLACE_POST) { PLACE_POST = new Map(); for (const p of [...ALL, ...ABROAD]) { const { pw, cw } = placeWords(p); for (const x of [...pw, ...cw]) { let set = PLACE_POST.get(x); if (!set) PLACE_POST.set(x, set = new Set()); set.add(p); } } }
+  return PLACE_POST;
+}
+/** Built-in menu item → the built-in places that list it (a chain's item can sit in more than one list). */
+function itemOwners() {
+  if (!OWNERS) { OWNERS = new Map(); for (const p of [...ALL, ...ABROAD]) for (const it of p.items || []) { let a = OWNERS.get(it); if (!a) OWNERS.set(it, a = []); a.push(p); } }
+  return OWNERS;
 }
 let CITY_NAMES = null;
 const cityNames = () => CITY_NAMES || (CITY_NAMES = new Set([...ALL, ...ABROAD].map(p => norm(p.city || '')).filter(Boolean)));
@@ -282,3 +325,5 @@ export function suggestDish(name, n = 5) {
     return { d, score: hits - hay.length / 500 };
   }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, n).map(x => x.d);
 }
+
+if (typeof window === 'undefined') await loadPlaces();

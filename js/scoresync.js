@@ -1,0 +1,77 @@
+// Which weekly points to send to the server (brief §5.4, 15 Dec 2026). Pure; js/sync.js sends what this returns;
+// tested in tests/scoresync.test.mjs.
+//
+// Before: only this week and last week were sent, and only when above zero, so a correction to zero (a deleted
+// session, a demo set removed) left a stale positive score on the board for good.
+// Now:
+//   • every week of the OPEN periods is re-scored and sent when it changed, including a change down to 0 (a "zero
+//     update" for a week that had points on the server; a week that never had points is not sent, so empty accounts
+//     don't pad the board);
+//   • each row carries rules and evidence versions and a revision number (newer revision wins on the server, so a
+//     retry or a second device sending an older copy can't win);
+//   • a week in a month that has closed (past the sync grace) is NOT changed: the difference is recorded as a
+//     correction for review instead (js/awards.js), never silently applied to a confirmed month;
+//   • bounded: at most MAX_WEEKS weeks are looked at.
+import { weekScore, targetFor, SCORING } from './leaderboard.js';
+import { COMP_EVIDENCE_VERSION } from './compevidence.js'; // 18 Dec 2026: 2 = one competition-evidence layer, community days
+import { legacyMonthOf, compWeekKey, compWeekStart } from './periods.js';
+
+export const RULES_VERSION = 1;      // current season rules (js/leaderboard.js weekScore, with the 15 Dec 2026 fixes)
+// 18 Dec 2026 (owner's brief §2A): the proposed training rule is rules version 2. It is only ever uploaded for weeks on
+// or after SCORING.v2From (null = never); the phone-only test override (S.flags.scoringV2From) is never uploaded.
+export const RULES_VERSION_OF = Object.freeze({ v1: RULES_VERSION, v2: 2 });
+export const MAX_WEEKS = 9;          // [J] two board months of weeks plus one: enough for the grace period
+export const GRACE_MS = 24 * 3600e3; // proposed sync grace after a month closes (brief §7); a community setting later
+const DAY = 864e5;
+
+/** Freeze this week's planned-days target the first time the week is scored (brief §5.3). Returns true if it changed S. */
+export function freezeTarget(S, now = Date.now()) {
+  const k = compWeekKey(now); S.weekTargets ||= {};
+  if (S.weekTargets[k]) return false;
+  S.weekTargets[k] = targetFor(S, compWeekStart(now));
+  const keep = Object.keys(S.weekTargets).sort().slice(-20); // bounded
+  for (const x of Object.keys(S.weekTargets)) if (!keep.includes(x)) delete S.weekTargets[x];
+  return true;
+}
+
+/**
+ * sent: { [week]: { score, rev } } from the last successful uploads (S.cloud.sentScores).
+ * Returns { rows: [...to upsert], corrections: [{ week, was, now }] (closed weeks that would change) }.
+ */
+export function planUploads(S, { now = Date.now(), uid, sent = {}, tz } = {}) {
+  const rows = [], corrections = [];
+  const open = legacyMonthOf(now, tz), prev = legacyMonthOf(new Date(`${open.start}T12:00:00Z`).getTime() - 3 * DAY, tz);
+  const prevOpen = now < prev.closesAt + GRACE_MS; // last month still inside its grace window
+  for (let i = 0; i < MAX_WEEKS; i++) {
+    const ws = compWeekStart(now - i * 7 * DAY, tz), wk = compWeekKey(ws, tz); // community clock, not the phone's
+    const inOpen = open.weeks.includes(wk) || (prevOpen && prev.weeks.includes(wk)) || i < 2; // this and last week always
+    const r = weekScore(S, ws, now, { rule: SCORING.ruleFor(S, ws, { local: false }) }), was = sent[wk];
+    if (was && was.score === r.score) continue;
+    if (!was && r.score <= 0) continue; // never had points: nothing to correct
+    if (!inOpen) { if (was) corrections.push({ week: wk, was: was.score, now: r.score }); continue; }
+    rows.push({ client_id: uid, week: wk, score: r.score, parts: r.parts, rules_version: RULES_VERSION_OF[r.rule] ?? RULES_VERSION, evidence_version: COMP_EVIDENCE_VERSION, rev: now, updated_at: new Date(now).toISOString() });
+  }
+  return { rows, corrections };
+}
+/** After the server accepted rows, remember what it holds (bounded). */
+export function markSent(sent = {}, rows = []) {
+  const out = { ...sent }; for (const r of rows) out[r.week] = { score: r.score, rev: r.rev };
+  const keep = Object.keys(out).sort().slice(-20); return Object.fromEntries(keep.map(k => [k, out[k]]));
+}
+
+/**
+ * Brief §5.9: a failed rewards request used to look like "no rewards" (catch → []), and a confirmed empty answer
+ * was ignored (if (won.length)), so a withdrawn award stayed on the phone. Now:
+ *  - confirmed list (even empty) replaces S.won and is stamped; awards withdrawn since are removed, not celebrated;
+ *  - a failure keeps what was last confirmed and marks it stale; nothing is invented or cleared.
+ * Celebrations are keyed `won:<month>` in memory.js, so a re-fetched award that was already shown is not replayed.
+ * Returns 'confirmed' | 'failed'.
+ */
+export function applyRewards(S, result, now = Date.now()) {
+  if (!Array.isArray(result)) { S.wonSync = { ...(S.wonSync || {}), failedAt: now, stale: true }; return 'failed'; }
+  const ok = result.filter(r => r && r.month && [1, 2, 3].includes(Number(r.place)) && (r.status == null || ['confirmed', 'fulfilled'].includes(r.status)));
+  const seen = new Set(), clean = [];
+  for (const r of ok) { const k = String(r.month).slice(0, 7) + ':' + r.place; if (!seen.has(k)) { seen.add(k); clean.push({ month: r.month, place: Number(r.place), prize: r.prize || null, given_at: r.given_at || null }); } }
+  S.won = clean; S.wonSync = { confirmedAt: now, stale: false };
+  return 'confirmed';
+}

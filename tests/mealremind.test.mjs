@@ -69,5 +69,17 @@ check('gentle words, no numbers or guilt', m.title === 'Lunch not logged yet' &&
 check('time format', M.fmtMin(13 * 60 + 30) === '1:30 pm' && M.fmtMin(8 * 60 + 5) === '8:05 am' && M.fmtMin(12 * 60) === '12:00 pm');
 check('one fixed id per meal per day (today, tomorrow), all distinct', new Set(M.ALL_IDS).size === 6 && M.notifId('Breakfast', 0) === 7101 && M.notifId('Dinner', 1) === 7106);
 
+// Week 1 starter times (comparison doc 2026-12-06 fix #10).
+{
+  const now = new Date(2026, 11, 7, 12).getTime(), D = 864e5, none = { Breakfast: null, Lunch: null, Dinner: null };
+  const st = M.withStarter(none, [{ at: now - 2 * D, meal: 'Lunch' }], now);
+  check('starter: all three meals get starter times in week 1', st.Breakfast?.starter && st.Lunch?.min === 13 * 60 + 30 && st.Dinner?.min === 20 * 60, st);
+  check('starter: someone who never logged food gets none', M.withStarter(none, [], now) === none);
+  check('starter: none after the first two weeks', M.withStarter(none, [{ at: now - 20 * D, meal: 'Lunch' }], now) === none);
+  const learned = { ...none, Lunch: { min: 12 * 60, n: 6 } };
+  check('starter: a learned time wins over the starter', M.withStarter(learned, [{ at: now - D, meal: 'Lunch' }], now).Lunch.min === 12 * 60);
+  check('starter: switches reminders on (enabled) in week 1', M.enabled('', st) === true);
+  check('starter: the message does not claim a habit', !/usually/.test(M.message('Dinner', true).body));
+}
 console.log(fails ? `\n${fails} failed` : '\nall meal-reminder checks pass');
 process.exit(fails ? 1 : 0);

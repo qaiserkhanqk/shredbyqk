@@ -1,0 +1,5 @@
+# Participant data never goes into Git (Appendix A.7). Real captures, linkage files and exports live outside the repo.
+data/
+exports/
+*.linkage.csv
+*.identity.csv

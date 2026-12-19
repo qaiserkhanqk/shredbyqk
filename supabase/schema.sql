@@ -54,7 +54,7 @@ create table if not exists public.events (
 
 -- Food: one row per day (totals and what was eaten; no photos), and places a client added.
 alter table public.profiles add column if not exists food_week jsonb;  -- QK's weekly food report, summarised
-alter table public.profiles add column if not exists care jsonb;       -- sore areas, rough days this week, travel, Ramadan (labels and counts only)
+alter table public.profiles add column if not exists care jsonb;       -- sore areas, rough days this week, travel, Ramadan, moodLow (lowest-mood days in a row, 3+; labels and counts only, never mood notes)
 create table if not exists public.food_days (
   client_id uuid not null references public.profiles (id) on delete cascade,
   at date not null,
@@ -118,12 +118,17 @@ end $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
 
--- The app can never change role, invite code or coach: only join_coach() and the SQL editor can.
+-- 2026-12-13: when the coach marked the client's support request as seen (set only through ack_support() below).
+-- Added here, before protect_profile() reads it.
+alter table public.profiles add column if not exists support_ack_at timestamptz;
+-- The app can never change role, invite code or coach: only join_coach() and the SQL editor can. Nor can a client mark
+-- their own support request as seen: only their coach can, through ack_support().
 create or replace function public.protect_profile() returns trigger
 language plpgsql as $$
 begin
   if current_user = 'authenticated' then
     new.role := old.role; new.invite_code := old.invite_code; new.coach_id := old.coach_id;
+    new.support_ack_at := old.support_ack_at;
   end if;
   return new;
 end $$;
@@ -228,6 +233,15 @@ begin
   delete from public.coach_plans where client_id = auth.uid() and coach_id <> c.id;
   if to_regclass('public.coach_habits') is not null then
     delete from public.coach_habits where client_id = auth.uid() and coach_id <> c.id;
+  end if;
+  if to_regclass('public.coach_correctives') is not null then
+    delete from public.coach_correctives where client_id = auth.uid() and coach_id <> c.id;
+  end if;
+  if to_regclass('public.coach_bloodplan') is not null then
+    delete from public.coach_bloodplan where client_id = auth.uid() and coach_id <> c.id;
+  end if;
+  if to_regclass('public.coach_brain') is not null then
+    delete from public.coach_brain where client_id = auth.uid() and coach_id <> c.id;
   end if;
   -- A shared rehab programme was shared with the previous coach only: the patient shares again with the new one.
   if to_regclass('public.rehab_records') is not null then
@@ -557,3 +571,156 @@ begin
 end $$;
 revoke execute on function public.share_menu(text, jsonb, jsonb) from public, anon;
 grant execute on function public.share_menu(text, jsonb, jsonb) to authenticated;
+
+-- 2026-12-09: the coach dashboard's readiness, load, jumps and Combine view (js/coachperf.js), and programmes QK assigns.
+-- profiles.perf: written by the client's own app (numbers, dates and fixed ids only: daily readiness and its four
+-- check-in answers for 6 weeks, weekly training load and its ratio to the 3 weeks before, jump heights, Combine test
+-- scores, the weekly check-in due date). The profile policies already cover it: the client writes their own row, their
+-- coach reads it.
+alter table public.profiles add column if not exists perf jsonb check (perf is null or (jsonb_typeof(perf) = 'object' and octet_length(perf::text) < 100000));
+-- coach_programs: one programme QK assigned each client (an id from js/programs.js, or an athlete programme
+-- `ath-<sport>-<role>-<phase>`). The coach writes it; the client reads it and accepts it only through accept_program(),
+-- which can change nothing but accepted_at. Joining another coach removes the old coach's assignment.
+create table if not exists public.coach_programs (
+  client_id uuid primary key references public.profiles (id) on delete cascade,
+  coach_id uuid not null references public.profiles (id) on delete cascade,
+  program_id text not null check (program_id ~ '^[A-Za-z][A-Za-z0-9_-]{0,59}$'),
+  note text check (char_length(note) <= 200),
+  assigned_at timestamptz not null default now(),
+  accepted_at timestamptz
+);
+alter table public.coach_programs enable row level security;
+drop policy if exists "coach assigns programmes" on public.coach_programs;
+create policy "coach assigns programmes" on public.coach_programs for all using (public.is_my_client(client_id)) with check (coach_id = auth.uid() and public.is_my_client(client_id));
+drop policy if exists "client reads own programme" on public.coach_programs;
+create policy "client reads own programme" on public.coach_programs for select using (client_id = auth.uid());
+create or replace function public.accept_program() returns text
+language plpgsql security definer set search_path = public as $$
+declare pid text;
+begin
+  update public.coach_programs set accepted_at = now()
+  where client_id = auth.uid() and coach_id = (select coach_id from public.profiles where id = auth.uid())
+  returning program_id into pid;
+  return pid;
+end $$;
+revoke execute on function public.accept_program() from public, anon;
+grant execute on function public.accept_program() to authenticated;
+-- join_coach() (above) runs before this table exists on a fresh install, so the old coach's assignment is removed by a
+-- trigger when a client's coach changes.
+create or replace function public.coach_programs_on_switch() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.coach_id is distinct from old.coach_id then delete from public.coach_programs where client_id = new.id and coach_id is distinct from new.coach_id; end if;
+  return new;
+end $$;
+drop trigger if exists coach_programs_on_switch on public.profiles;
+create trigger coach_programs_on_switch after update of coach_id on public.profiles for each row execute function public.coach_programs_on_switch();
+-- 2026-12-09: delete my account from inside the app (Apple 5.1.1(v); docs/PRIVACY-POLICY.md "How to delete everything").
+-- Deletes the signed-in user from auth.users; every client table cascades from profiles, so everything stored with the
+-- account goes too (sets, check-ins, food, chats, scores, rehab records, menus sent, push address). Menus a coach already
+-- approved for everyone stay in shared_places (restaurant menus, no personal data; approved_by becomes null).
+create or replace function public.delete_my_account() returns void
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+revoke execute on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
+
+-- 2026-12-10: "Ask my physio to review me" from the app's joints screen (js/joints.js): the newest request { at, reason }.
+alter table public.profiles add column if not exists review_request jsonb;
+
+-- 2026-12-10: weak links (js/weaklinks.js). The app adds corrective exercises when it keeps noticing a movement
+-- pattern; the client's list goes to profiles.correctives, and the coach can remove or edit them (coach_correctives),
+-- same rules as coach_habits.
+alter table public.profiles add column if not exists correctives jsonb; -- [{ rule, label, since, retestAt, items }]
+create table if not exists public.coach_correctives (
+  client_id uuid primary key references public.profiles (id) on delete cascade,
+  coach_id uuid not null references public.profiles (id) on delete cascade,
+  edits jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.coach_correctives enable row level security;
+drop policy if exists "coach writes correctives" on public.coach_correctives;
+create policy "coach writes correctives" on public.coach_correctives for all using (public.is_my_client(client_id)) with check (coach_id = auth.uid() and public.is_my_client(client_id));
+drop policy if exists "client reads own correctives" on public.coach_correctives;
+create policy "client reads own correctives" on public.coach_correctives for select using (client_id = auth.uid());
+
+-- 2026-12-10: bloods plan (js/bloodsplan.js). Blood results change the plan (food, training, recovery); the client's
+-- results and changes go to profiles.blood_plan, and the coach can remove or edit a change (coach_bloodplan), same
+-- rules as coach_correctives.
+alter table public.profiles add column if not exists blood_plan jsonb;
+-- Family history condition names the client approved for their coach (js/family.js, F1 18 Dec 2026). Names only.
+alter table public.profiles add column if not exists family_share jsonb;
+-- The irregular-periods flag from the cycle screen (js/cycle/status.js): { irregular: true, at } or null. No cycle data.
+alter table public.profiles add column if not exists cycle_flag jsonb; -- { results: [{ rule, name, why, band, side, at, retestAt }], changes: [...], hold }
+create table if not exists public.coach_bloodplan (
+  client_id uuid primary key references public.profiles (id) on delete cascade,
+  coach_id uuid not null references public.profiles (id) on delete cascade,
+  edits jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.coach_bloodplan enable row level security;
+drop policy if exists "coach writes bloodplan" on public.coach_bloodplan;
+create policy "coach writes bloodplan" on public.coach_bloodplan for all using (public.is_my_client(client_id)) with check (coach_id = auth.uid() and public.is_my_client(client_id));
+drop policy if exists "client reads own bloodplan" on public.coach_bloodplan;
+create policy "client reads own bloodplan" on public.coach_bloodplan for select using (client_id = auth.uid());
+-- 2026-12-10: the daily brain (js/brain-today.js). The client's decision for today and the latest monthly report go to
+-- profiles.brain (cycle-based reasons are replaced by "a private signal"); the coach can lock or override a day and add
+-- one line to the monthly report (coach_brain), same rules as coach_correctives.
+alter table public.profiles add column if not exists brain jsonb; -- { decision, report }
+create table if not exists public.coach_brain (
+  client_id uuid primary key references public.profiles (id) on delete cascade,
+  coach_id uuid not null references public.profiles (id) on delete cascade,
+  locks jsonb not null default '{}'::jsonb,        -- { 'YYYY-MM-DD': { lock: true } | { intensity: 'lighter'|'rest' } }
+  report_line jsonb not null default '{}'::jsonb,  -- { 'YYYY-MM': 'one line from the coach' }
+  updated_at timestamptz not null default now()
+);
+alter table public.coach_brain enable row level security;
+drop policy if exists "coach writes brain" on public.coach_brain;
+create policy "coach writes brain" on public.coach_brain for all using (public.is_my_client(client_id)) with check (coach_id = auth.uid() and public.is_my_client(client_id));
+drop policy if exists "client reads own brain" on public.coach_brain;
+create policy "client reads own brain" on public.coach_brain for select using (client_id = auth.uid());
+
+-- 2026-12-13 (13 Dec 2026 review, coach.md C1 / mind.md M06): "Mark as seen" on a client's support request.
+-- Only the client's own coach, only while the client's synced care summary holds a request (care.support.at, ms).
+-- Stores the later of now and the request time (at most an hour ahead), so a phone clock a little ahead still sees
+-- "seen"; the app shows "Your coach has seen it" only when support_ack_at is at or after its request time.
+create or replace function public.ack_support(cid uuid) returns timestamptz
+language plpgsql security definer set search_path = public as $$
+declare req numeric; t timestamptz;
+begin
+  if auth.uid() is null or not public.is_my_client(cid) then raise exception 'not your client'; end if;
+  select case when jsonb_typeof(care->'support'->'at') = 'number' then (care->'support'->>'at')::numeric end into req
+    from public.profiles where id = cid;
+  if req is null then raise exception 'no open support request'; end if;
+  t := least(greatest(now(), to_timestamp(req / 1000.0)), now() + interval '1 hour');
+  update public.profiles set support_ack_at = t where id = cid;
+  return t;
+end $$;
+revoke execute on function public.ack_support(uuid) from public, anon;
+grant execute on function public.ack_support(uuid) to authenticated;
+
+-- 2026-12-13 (13 Dec 2026 review, coach.md C2): the client marked the day "I didn't log everything"
+-- (js/foodsync.js foodDayRows). The coach's weekly summary never reads such a day as a low day.
+alter table public.food_days add column if not exists incomplete boolean not null default false;
+
+-- 2026-12-14 (first run on a real Supabase project): say who may use the tables, instead of relying on the project's
+-- "grant API access automatically" setting. Signed-out visitors (anon) get no table at all except the public menus;
+-- signed-in users get the tables, and the row rules above decide which rows. This block must stay LAST: the table-wide
+-- grant would otherwise undo the column limits on messages, chats and menu_submissions, so they are repeated after it.
+revoke all on all tables in schema public from anon;
+alter default privileges in schema public revoke all on tables from anon;
+grant select on public.shared_places to anon;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage on all sequences in schema public to authenticated;
+revoke update on public.messages from authenticated;
+grant update (read_at) on public.messages to authenticated;
+revoke update on public.chats from authenticated;
+grant update (read_at, handled_at, seen_by_coach_at) on public.chats to authenticated;
+revoke update on public.menu_submissions from authenticated;
+grant update (status, note, reviewed_at) on public.menu_submissions to authenticated;
+
+-- 14 Dec 2026: AI replies consent (supabase/migrations/20261214_ai_chat_ok.sql).
+alter table public.profiles add column if not exists ai_chat_ok boolean not null default false;

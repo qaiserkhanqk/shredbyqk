@@ -1,0 +1,81 @@
+// Your skin routine in the real app: questionnaire → routine → tracker on the Skin page, the clash checker, and the
+// weak-link loop with Undo (two seeded skin checks with T-zone shine). Run: node tests/skinroutine-ui.cjs
+const { launch, finishSignUp } = require('./browser.cjs');
+const fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream', '.webmanifest': 'application/manifest+json' };
+let fails = 0;
+const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
+const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
+  if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
+
+(async () => {
+  const b = await launch(), errs = [];
+  try {
+    const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
+    await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
+    await c.route(u => !/^https:\/\/(shred\.local|fonts\.(googleapis|gstatic)\.com)\//.test(u.href) && !/^(data|blob):/.test(u.href), r => r.abort());
+    const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+    await p.goto('https://shred.local/'); await finishSignUp(p);
+    await p.evaluate(() => { const S = window.__shred.S; S.profile.age = 30; S.profile.ageBand = '18+'; S.profile.healthFlags = []; });
+    await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300);
+    await p.click('#longevity [data-go="skin"]'); await p.waitForTimeout(400);
+    check('Skin page: default routine with "Make it yours"', await p.isVisible('#srStart') && /Today's routine/.test(await p.textContent('#skRoutine')));
+    await p.click('#srStart'); await p.waitForTimeout(400);
+    check('routine screen opens on the questions, back goes to Skin', await p.isVisible('#srQs [data-srq]') && (await p.getAttribute('#skinroutine .back', 'data-back')) === 'skin');
+    await p.click('#srSave'); await p.waitForTimeout(150);
+    check('saving with questions missing keeps the questions', await p.isVisible('#srSave'));
+    for (const a of ['type|oily', 'sensitive|no', 'concerns|breakouts', 'concerns|pores', 'preg|no', 'rx|none']) await p.click(`[data-srq="${a}"]`);
+    await p.click('#srSave'); await p.waitForTimeout(400);
+    const plan = await p.textContent('#srPlan');
+    check('routine: morning cleanse → treat → moisturise → SPF, in order', await p.evaluate(() => [...document.querySelectorAll('#srAm [data-step]')].map(x => x.dataset.step).join()) === 'bpo,niacinamide,moisturise,spf');
+    check('routine: retinoid "3 nights a week to start" and a week strip', /3 nights a week to start/.test(plan) && (await p.$$('#srWeek .sr-night')).length === 7);
+    check('about: Oily · Breakouts, Large-looking pores', /Oily · Breakouts, Large-looking pores/.test(await p.textContent('#srAbout')));
+    check('how to use: retinoid fold with pea-sized amount, dry skin, sandwich, SPF', await p.evaluate(() => { const d = document.querySelector('[data-guide=retinoid]'); return !!d && /pea-sized/.test(d.textContent) && /completely dry/.test(d.textContent) && /Sandwich/.test(d.textContent) && /Sunscreen every morning/.test(d.textContent); }));
+    check('skin type shared with the skin check', (await p.evaluate(() => window.__shred.S.beauty.skin.chosen?.type)) === 'oily');
+    const txt = await p.textContent('#skinroutine');
+    check('no evidence labels; one footer; doctor fold closed', !/evidence/i.test(txt) && /Cosmetic guidance, not a diagnosis\./.test(await p.textContent('#srFooter')) && await p.evaluate(() => document.querySelector('#srDoctorFold').tagName === 'DETAILS' && !document.querySelector('#srDoctorFold').open));
+
+    // Clash checker with the user's own products
+    await p.fill('#srName', 'Night serum'); await p.selectOption('#srWhen', 'pm'); await p.fill('#srText', 'Aqua, Retinol, Niacinamide'); await p.click('#srAdd'); await p.waitForTimeout(150);
+    await p.click('#srAddBox summary'); await p.fill('#srName', 'Peel toner'); await p.selectOption('#srWhen', 'pm'); await p.fill('#srText', 'glycolic acid 7%'); await p.click('#srAdd'); await p.waitForTimeout(150);
+    const cl = await p.textContent('#srClash');
+    check('clash: retinol + glycolic acid on the same evening, and no sunscreen', /Change: Night serum \+ Peel toner/.test(cl) && /acid on other nights/.test(cl) && /add a broad-spectrum SPF 30\+/.test(cl), cl);
+    check('detected actives shown per product', /retinol, niacinamide/.test(await p.textContent('[data-prod]')));
+
+    // Tracker on the Skin page
+    await p.click('#skinroutine > .back'); await p.waitForTimeout(400);
+    const card = await p.textContent('#skRoutine');
+    check('Skin page: personal routine with today\'s steps and "How is your skin today?"', /Sunscreen \(SPF 30\+\)/.test(card) && /Niacinamide/.test(card) && /How is your skin today\?/.test(card) && !(await p.$('#srStart')));
+    await p.check('#skRoutine [data-skstep="am|Sunscreen (SPF 30+)"]'); await p.waitForTimeout(200);
+    check('tick saved in the day log (and the sunscreen count sees it)', /Sunscreen on 1 of the last 7 days/.test(await p.textContent('#skSun')) || (await p.evaluate(() => Object.values(window.__shred.S.skin.done).some(d => d.am.includes('Sunscreen (SPF 30+)')))));
+    await p.click('[data-srfeel="2"]'); await p.waitForTimeout(150); await p.click('[data-srtag="irritated"]'); await p.waitForTimeout(150);
+    check('"Not great" + "Red or stinging" saved for today', await p.evaluate(() => { const f = window.__shred.S.skin.feel; const d = Object.values(f)[0]; return d.v === 2 && d.tags.includes('irritated'); }));
+
+    // Weak-link loop: two good-light checks with T-zone shine
+    await p.evaluate(() => {
+      const S = window.__shred.S, DAY = 864e5, z = { forehead: { scores: { shine: 75, spots: 10, tone: 10, redness: 10 }, counts: {} }, nose: { scores: { shine: 80, spots: 10, tone: 10, redness: 10 }, counts: {} }, cheekL: { scores: { shine: 15, spots: 10, tone: 10, redness: 10 }, counts: {} }, cheekR: { scores: { shine: 15, spots: 10, tone: 10, redness: 10 }, counts: {} }, chin: { scores: { shine: 10, spots: 10, tone: 10, redness: 10 }, counts: { breakouts: 0 } } };
+      S.skinCheck = { checks: [{ id: 1, at: Date.now() - 10 * DAY, lightOk: true, zones: z }, { id: 2, at: Date.now() - DAY, lightOk: true, zones: z }], keepPhotos: false, worries: {} };
+    });
+    await p.click('#srOpen'); await p.waitForTimeout(400); await p.click('#skinroutine > .back'); await p.waitForTimeout(400);
+    const line = await p.textContent('#srAdjust').catch(() => '');
+    check('loop: one line on the Skin page, with Undo', /Your last 2 checks showed shine on your T-zone/.test(line) && await p.isVisible('[data-srundo]'), line);
+    await p.click('#srOpen'); await p.waitForTimeout(400);
+    check('loop: salicylic acid on the T-zone now in the evening routine', /Salicylic acid.*on your T-zone/.test(await p.textContent('#srPm')));
+    await p.click('#skinroutine > .back'); await p.waitForTimeout(300);
+    await p.click('[data-srundo]'); await p.waitForTimeout(300);
+    check('Undo: line gone, adjustment marked undone', !(await p.$('#srAdjust')) && (await p.evaluate(() => window.__shred.S.beauty.skin.routine.adjust.every(a => a.undone))));
+    await p.click('#srOpen'); await p.waitForTimeout(300); await p.click('#skinroutine > .back'); await p.waitForTimeout(300);
+    check('Undo holds: not added straight back', (await p.evaluate(() => window.__shred.S.beauty.skin.routine.adjust.length)) === 1);
+
+    // Pregnancy answer removes the retinoid
+    await p.click('#srOpen'); await p.waitForTimeout(300); await p.click('[data-sr=edit]'); await p.waitForTimeout(150);
+    await p.click('[data-srq="preg|pregnant"]'); await p.click('#srSave'); await p.waitForTimeout(300);
+    const pp = await p.textContent('#srPlan');
+    check('pregnant: no retinoid, says why, azelaic acid offered', !/Retinoid:/.test(pp) && /Retinoids are left out/.test(pp) && /Azelaic acid/.test(pp), pp.slice(0, 300));
+    check('pregnant: the retinol serum is now a "Stop"', /Stop: Night serum/.test(await p.textContent('#srClash')));
+    await p.screenshot({ path: path.join(ROOT, 'docs/screenshots/skin-routine.png'), fullPage: true });
+    check('no page errors', !errs.length, errs.join(' | '));
+  } catch (e) { fails++; console.log('FAIL exception', e.message); } finally { await b.close(); }
+  console.log(fails ? `\n${fails} FAILED` : '\nall passed'); process.exit(fails ? 1 : 0);
+})();

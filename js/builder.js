@@ -37,7 +37,7 @@ export function validate(p, lib) {
 }
 
 /** A new, empty program for the builder. */
-export const blank = (now = Date.now()) => ({ id: 'my-' + now.toString(36), name: '', goal: 'Your program', level: 'Built by you', days: 3, weeks: 8, custom: true, tagline: '', method: 'Your own program, built in Shred by QK.', plan: [{ name: 'Day 1', focus: '', items: [] }] });
+export const blank = (now = Date.now()) => ({ id: 'my-' + now.toString(36), name: '', goal: 'Your programme', level: 'Built by you', days: 3, weeks: 8, custom: true, tagline: '', method: 'Your own programme, built in Shred by QK.', plan: [{ name: 'Day 1', focus: '', items: [] }] });
 
 /** Finish a draft: tidy names, set days to the number of planned days. */
 export function finalize(draft) {

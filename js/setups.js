@@ -18,7 +18,10 @@ export const ITEMS = Object.freeze([
 /** Starting lists for a setup the lifter hasn't edited yet. Empty = bodyweight only. */
 export const DEFAULTS = Object.freeze({ home: Object.freeze({ equip: ['dumbbells', 'bands'], dbMax: null }), travel: Object.freeze({ equip: [], dbMax: null }) });
 
-export const setupKey = (profile = {}) => (SETUPS.some(s => s.key === profile.setup) ? profile.setup : 'gym');
+// "Just today" kit from "Something changed?" (QK master prompt rev 3, 17 Dec 2026): profile.setupToday = { key, day }
+// (day = Date#toDateString). It applies on that date only and never changes the setup chosen for every day.
+const todayOnly = (profile, now) => (profile.setupToday && profile.setupToday.day === new Date(now).toDateString() && SETUPS.some(s => s.key === profile.setupToday.key) ? profile.setupToday.key : null);
+export const setupKey = (profile = {}, now = Date.now()) => todayOnly(profile, now) || (SETUPS.some(s => s.key === profile.setup) ? profile.setup : 'gym');
 export const setupLabel = key => SETUPS.find(s => s.key === key)?.label || 'Gym';
 
 /** One setup's settings: { equip: [keys], dbMax } (Gym reads the existing profile fields). */

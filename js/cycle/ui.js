@@ -1,6 +1,11 @@
 // Cycle tracking screen. Talks only to the encrypted repository. Cycle content is never passed to the coach
 // voice (which may use a remote TTS endpoint), the main app store, the session recorder or the error log.
+import { cycleSays, cycleStage } from '../lifestage.js';
+import * as HMUI from '../hormones-ui.js'; // test-strip marks and the likely window inside this page's history (no second calendar)
 import * as M from './model.js';
+import * as CS from './status.js'; // "Your cycle" answers → what this page shows (js/cycle/status-rules.js)
+import { setupHTML, nextSetup, takePending, statedHTML, STATED_SPANS } from './setup-ui.js';
+import { setStatedTiming, clearStatedTiming, statedTiming } from './stated.js';
 import { estimateNext, typicalPeriodLength, DISCLAIMER } from './predict.js';
 import { findPatterns, patternStatus, evidenceText, insightForToday, forecastCheckins } from './patterns.js';
 import { phaseInfo, PHASE_EDUCATION } from './phase.js';
@@ -9,9 +14,10 @@ import { syncChannel, cyclePlan } from '../localnotify.js';
 import { MockWearable, SwlDs07Adapter, HumeBandAdapter, normalise, summariseNights, mergeNights, nightTable, METRICS } from './wearables.js';
 import { retrospectiveShift } from './tempshift.js';
 import { HealthAdapter, canReadHealth, cycleTempNights, storeName as healthStoreName } from '../health.js';
-import { openCycleRepo, indexedDbKeys, indexedDbStorage, migrateLegacyLocalStorage, webLock, resetCycleStorage } from './store.js';
+import { openCycleRepo, indexedDbKeys, indexedDbStorage, migrateLegacyLocalStorage, webLock, resetCycleStorage, localUserId } from './store.js';
 import { today as localToday, localMinutes, addDays, diffDays, human, deviceTimeZone } from './dates.js';
 import { readFlags, setFlag, FLAG_DEFS } from './flags.js';
+import { previewScenario } from '../ownerpreview.js';
 import { clinicianSummary, summaryText, SUMMARY_MONTHS } from './summary.js';
 import { learningStage } from './learning.js';
 import { companionToday, answerCheckIn, dismissCompanion, setCompanionName, companionName } from './companion.js';
@@ -20,29 +26,33 @@ import { periodCheckIn, answerPeriodCheckIn, missedLogQuestion, answerMissedLog,
 import * as PG from './pregnancy.js';
 import { premenstrualPatterns, premenstrualNow, saveQuickLog, dismissPremenstrual, SOURCES as PM_SOURCES } from './premenstrual.js';
 import { askLevel, setAskLevel, ASK_LEVELS } from './asks.js';
+import { skinCycleTags } from './skintags.js';
 import { ZARA_WELCOME } from '../onboarding.js';
 import { midlifeObservations, SOURCES as MIDLIFE_SOURCES, INTRO as MIDLIFE_INTRO } from './midlife.js';
 import { doctorCard, hideDoctorChecks, overdueNextStep, TITLE as DOCTOR_TITLE, SOURCES as DOCTOR_SOURCES } from './doctorchecks.js';
 import { comfortSuggestions, pendingComfortQuestions, logComfortTry, answerComfort, deleteComfort, ANSWERS, REVIEW_STATUS } from './comfort.js';
-import { energyToday, markEnergyChoice } from './energy.js';
+import { energyToday, markEnergyChoice, lighterToday, LIGHTER_KEY } from './energy.js';
+import { todayBlock } from './todayblock.js';
+import { IMPACT_QUESTION, IMPACT_ANCHORS, logImpact, deleteImpact, impactOn, impactProminence } from './impact.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MSG = {
   NO_CONSENT: 'Please agree to the terms first.', CATEGORY_OFF: 'Turn this category on in settings first.', FUTURE_DATE: 'That date is in the future.',
   END_BEFORE_START: 'The end can\'t be before the start.', OVERLAP: 'That overlaps a period you already logged. Edit that one instead.', INVALID_DATE: 'Choose a valid date.',
   NOT_VERIFIED: 'This device isn\'t available: its integration is not verified.', CRYPTO_UNAVAILABLE: 'This browser can\'t encrypt data, so cycle tracking is unavailable here.',
-  DECRYPT_FAILED: 'Your saved cycle data could not be unlocked on this device.', CORRUPT: 'Your saved cycle data is damaged.',
+  DECRYPT_FAILED: 'Your saved cycle data could not be opened on this device.', CORRUPT: 'Your saved cycle data is damaged.',
   CONFLICT: 'Another tab kept saving at the same moment, so this change was not saved. Please try again.', STORAGE_NOT_ATOMIC: 'This browser can\'t store cycle data safely.',
   LH_OFF: 'Turn on ovulation test logging in settings first.', LMP_BEFORE_LOGGED_PERIOD: 'You logged a period after that date. Check the first day of your last period, or correct your history first.', OUT_OF_RANGE: 'That date doesn\'t look right. Check it and try again.', INVALID_INPUT: 'Please fill in one of the dates.',
   STALE_SESSION: 'Your cycle data was changed or deleted in another tab. The screen has been refreshed; nothing was saved.', KEYSTORE_UNAVAILABLE: 'Secure storage is blocked in this browser (private mode?).',
 };
-let repo = null, root = null, toast = () => {}, openErr = null, notified = new Set(), timer = null;
+let repo = null, root = null, onLifeStage = null, toast = () => {}, openErr = null, notified = new Set(), timer = null;
 let summaryMonths = null; // the doctor summary is shown only after the person asks; it is rebuilt on each render and never stored
 const flags = () => readFlags();
+let onTracking = null; // app hook: tracking was switched on by her consent here
 const now = () => ({ today: localToday(), nowMin: localMinutes(Date.now(), deviceTimeZone()) });
 
 export async function initCycle(opts) {
-  root = opts.root; toast = opts.toast;
+  root = opts.root; toast = opts.toast; onLifeStage = opts.onLifeStage || null; onTracking = opts.onTracking || null;
   root.addEventListener('click', onClick); root.addEventListener('change', onChange);
   // Never swap the page under her finger: a redraw between press and release means the browser fires no click, so
   // her tap was silently lost (found investigating the intermittent Firefox two-tab failures, 2026-11-27). A redraw
@@ -68,7 +78,8 @@ function release() {
 }
 let channel = null;
 // Scenario viewer (js/scenarios.js): a simulated person's cycle lives in its own encrypted store, never in the real one.
-const SCEN = (() => { try { return JSON.parse(localStorage.getItem('shred_scenario') || 'null'); } catch { return null; } })();
+// Owner preview (js/ownerpreview.js): the persona's demo cycle, in the same separate store a scenario uses.
+const SCEN = previewScenario() || (() => { try { return JSON.parse(localStorage.getItem('shred_scenario') || 'null'); } catch { return null; } })();
 const SCEN_DB = 'shred_cycle_keys_scenario';
 const storage = SCEN ? indexedDbStorage(SCEN_DB) : indexedDbStorage(), keys = SCEN ? indexedDbKeys(SCEN_DB) : indexedDbKeys();
 const uidNow = () => (SCEN ? 'scenario' : localStorage.getItem('shred_cycle_uid'));
@@ -108,7 +119,6 @@ async function act(fn, ok) {
 /* ---------- Energy days on the Training screen (js/cycle/energy.js, flag energyTraining) ----------
    Training gets only today's card text and her choice. No cycle data enters the main app store or the coach voice:
    the lighter-day choice is a date in its own localStorage key, read by app.js todayAdjust(). */
-const LIGHTER_KEY = 'shred_energy_lighter';
 export async function energyCard() {
   const f = flags(); if (!f.cycleTracking || !f.energyTraining) return null;
   await ensureRepo(); if (!repo) return null;
@@ -127,15 +137,79 @@ export async function energyAnswer(action, value) {
     return true;
   } catch { return false; }
 }
-/** Did she choose a lighter day today? Sync, for app.js todayAdjust(). Off when the flag is off. */
-export function lighterToday() {
-  const f = flags(); if (!f.cycleTracking || !f.energyTraining) return false;
-  try { return localStorage.getItem(LIGHTER_KEY) === now().today; } catch { return false; }
+export { lighterToday }; // moved to energy.js; kept here for older callers
+
+/* ---------- Home's Cycle card (QK, 13 Dec 2026) ----------
+   The same "Today" line as the Cycle screen (js/cycle/todayblock.js) and its one button. Only that text and her own tap
+   cross into the app; the record stays encrypted here. */
+export async function homeSummary() {
+  if (!flags().cycleTracking) return null;
+  await ensureRepo(); if (!repo) return null;
+  try {
+    const s = repo.read(); if (!M.hasConsent(s)) return { line: 'Finish setting up Cycle', button: null };
+    const { today } = now(), est = estimateNext(s, today);
+    const open = [...s.periods].reverse().find(p => p.start && p.start <= today && !p.end);
+    const b = todayBlock({ est, today, human, openPeriod: open ? { start: open.start, day: diffDays(open.start, today) + 1 } : null, startedToday: !!open && open.start === today,
+      asking: !!periodCheckIn(s, today) || M.pendingPrompts(s, today).length > 0, pregnancy: !!s.situation?.pregnant });
+    return b ? { line: b.line, sub: b.sub || '', button: b.button } : { line: 'Open Cycle', button: null };
+  } catch { return null; }
+}
+/** Home's button: only today's start or end, on her tap. Returns true when saved. */
+export async function homeAct(a) {
+  await ensureRepo(); if (!repo) return false;
+  const t = now().today;
+  try {
+    if (a === 'logStartToday') await repo.update(s => M.logPeriodStart(s, t, { today: t }));
+    else if (a === 'logEndToday') await repo.update(s => { const p = [...s.periods].reverse().find(x => x.start <= t && !x.end); if (!p) throw new M.CycleError('NOT_FOUND'); M.logPeriodEnd(s, p.id, t, { today: t }); });
+    else return false;
+    toast(a === 'logStartToday' ? 'Period start saved' : 'Period end saved'); return true;
+  } catch (e) { toast(MSG[e.code] || 'That didn\'t work. Nothing was changed.'); return false; }
+}
+/** For the skin check's patterns: cycle labels for these dates ('period' | 'premenstrual' | 'other'), or null when
+ *  cycle tracking is off, she has not consented, or the store can't be opened. Labels only; nothing is stored. */
+export async function cycleTagsFor(keys) {
+  if (!flags().cycleTracking) return null;
+  try { await ensureRepo(); if (!repo) return null; const s = repo.read(); if (!M.hasConsent(s)) return null; return skinCycleTags(s, keys); } catch { return null; }
 }
 
+/* ---------- Hair patterns (js/hair.js) ----------
+   Hair gets only the start dates of the periods she logged, to place each weekly comb count on a cycle day. Only when
+   cycle tracking is on and she has consented here; not in pregnancy or after a birth. The hair screen uses them while
+   drawing and never stores them. Returns null when not allowed. */
+/** For the Hormones section (js/hormones-ui.js): period starts, LH results logged here, and her symptom and training
+ *  logs, only with consent and never in pregnancy or postpartum mode. */
+export async function hormoneInputs() {
+  const f = flags(); if (!f.cycleTracking) return null;
+  await ensureRepo(); if (!repo) return null;
+  try {
+    const s = repo.read(); if (!M.hasConsent(s)) return null;
+    const starts = (s.periods || []).map(p => p.start).filter(Boolean).sort(), status = CS.statusOf(s.setup, { starts, today: localToday(), situation: s.situation || {} });
+    const ph = (() => { try { const x = phaseInfo(s, localToday()); return { status: x.status, label: x.label }; } catch { return null; } })(); // the existing, cautious phase rules (js/cycle/phase.js)
+    if (['pregnant', 'postpartum'].some(k => s.situation?.[k])) return { starts: [], lh: {}, symptoms: {}, training: {}, status, setup: s.setup || null, phase: null };
+    const days = Object.entries(s.days || {}), on = (k, test) => Object.fromEntries(days.filter(([, d]) => d[k] != null && test(d[k])).map(([k2]) => [k2, true]));
+    return { starts: (s.periods || []).map(p => p.start).filter(Boolean).sort(),
+      lh: lhOn(s) ? Object.fromEntries(days.filter(([, d]) => d.lh).map(([k, d]) => [k, d.lh])) : {},
+      symptoms: { pain: on('pain', v => ['moderate', 'severe'].includes(v)), mood: on('mood', v => ['low', 'anxious', 'irritable'].includes(v)), cravings: on('cravings', v => v === 'strong') },
+      training: Object.fromEntries(days.filter(([, d]) => d.training).map(([k, d]) => [k, { easier: 1, usual: 0, harder: -1 }[d.training] ?? 0])), status, setup: s.setup || null, phase: status.show.phaseCards ? ph : null,
+      nextStart: (() => { try { const e = estimateNext(s, localToday()); return e.singleDate || e.rangeStart || null; } catch { return null; } })() }; // same estimate the cycle page shows
+  } catch { return null; }
+}
+export async function periodStartsForHair() {
+  const f = flags(); if (!f.cycleTracking) return null;
+  await ensureRepo(); if (!repo) return null;
+  try {
+    const s = repo.read(); if (!M.hasConsent(s) || ['pregnant', 'postpartum'].some(k => s.situation?.[k])) return null;
+    return (s.periods || []).map(p => p.start).filter(Boolean).sort();
+  } catch { return null; }
+}
+
+// Private tools › Cycle (complete brief, stage 7): opening it shows the consent screen even before tracking is on.
+// Nothing is saved until she agrees there; agreeing is what switches tracking on.
+let exploring = false;
+export function exploreCycle() { exploring = true; }
 export async function renderCycle() {
   if (!root) return;
-  if (!flags().cycleTracking) { root.innerHTML = '<p class="muted small">Period tracking is switched off. Turn it on in Profile.</p>'; return; }
+  if (!flags().cycleTracking && !exploring) { root.innerHTML = '<p class="muted small">Period tracking is switched off. Turn it on in Profile.</p>'; return; }
   await ensureRepo();
   if (repo && !(await repo.refresh().catch(e => { openErr = e.code || 'UNKNOWN'; repo = null; return true; }))) { await reopen(); await ensureRepo(); }
   if (openErr) {
@@ -154,17 +228,25 @@ function render() {
   const s = repo.read(), { today, nowMin } = now(), f = flags();
   try { syncCycleNative(s); } catch (e) { console.warn('cycle reminders', e); }
   if (!M.hasConsent(s)) { root.innerHTML = consentHTML(f); return; }
+  // Answers from sign-up wait (unencrypted, on this phone only) until she has agreed here; then they move into the encrypted store.
+  const pending = takePending((() => { try { return localUserId(); } catch { return null; } })());
+  if (pending) { act(st => CS.applySetup(st, { ...(st.setup || {}), ...pending }, M.setSituation)); return; }
   const open = [...root.querySelectorAll('details[id][open]')].map(d => d.id); // keep sections the user opened
   const unsaved = unsavedInputs(); // a redraw (e.g. another tab saved) must never change what the person typed
   const est = estimateNext(s, today);
+  const cst = CS.statusOf(s.setup, { starts: s.periods.map(p => p.start).filter(Boolean), today, situation: s.situation || {} });
+  // Breastfeeding ticked here holds the calorie cut in Food (js/lifestage.js): only that yes/no goes out, no cycle data.
+  // stage: pregnant / breastfeeding / recent birth as separate answers (js/lifestage.js setLifeStage), so pregnancy said
+  // here holds the cut and blocks products on every screen too (13 Dec 2026 review, recovery.md R2). Yes/no only.
+  if (onLifeStage && s.setup) try { onLifeStage({ breastfeeding: cycleSays(s.setup), stage: cycleStage(s.setup) }); } catch { /* the cycle screen still draws */ }
   const tempShift = f.temperatureResearch && est.lastStart ? retrospectiveShift(s, est.lastStart, addDays(today, 1)) : null;
   // One check-in a day (product owner, 2026-11-27): on a day she gets "Has your period started?" or her premenstrual
   // questions, Zara does not ask as well.
   const pmNow = f.premenstrualPatterns ? premenstrualNow(s, today, est) : null;
   const askedToday = !!pmNow || !!periodCheckIn(s, today);
-  root.innerHTML = [banner(), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', f.premenstrualPatterns ? premenstrualHTML(s, today, pmNow) : '', f.pregnancyMode ? pregnancyCardsHTML(s, today) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), estimateHTML(s, est, today), f.temperatureEstimate ? adjustHTML(s, today) : '', learningHTML(s, today), doctorHTML(s, today), f.midlifeMode && s.situation?.perimenopause ? midlifeHTML(s, today) : '', logHTML(s, today), f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
-    f.phaseEducation ? phaseHTML(s, today, tempShift, est) : '', historyHTML(s), f.patternInsights ? patternsHTML(s, today, f) : '', remindersHTML(s, est, today, nowMin),
-    wearableHTML(s, today, f, tempShift), situationHTML(s, f), settingsHTML(s, f)].join('');
+  root.innerHTML = [banner(), todayHTML(s, est, today, cst, f), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', f.premenstrualPatterns ? premenstrualHTML(s, today, pmNow) : '', impactSupportHTML(s, today), f.pregnancyMode ? pregnancyCardsHTML(s, today) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), HMUI.statusCardHTML(cst, { starts: s.periods.map(p => p.start).filter(Boolean), today, setup: s.setup }), cst.paused && est.status !== 'paused' ? `<div class="card stack" id="cyEstimate"><span class="eyebrow">Next period · paused</span><p class="small" style="margin:0">${esc(cst.lines[0])}</p></div>` : cst.show.periodPrediction || cst.paused ? estimateHTML(s, est, today) : '', f.temperatureEstimate ? adjustHTML(s, today) : '', learningHTML(s, today), doctorHTML(s, today), f.midlifeMode && s.situation?.perimenopause ? midlifeHTML(s, today) : '', logHTML(s, today), f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
+    f.phaseEducation && cst.show.phaseCards && !HMUI.phasePaused() ? phaseHTML(s, today, tempShift, est) : '', historyHTML(s), HMUI.cycleCardHTML(lhOn(s) ? Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.lh).map(([k, d]) => [k, d.lh])) : {}, cst), f.patternInsights ? patternsHTML(s, today, f) : '', remindersHTML(s, est, today, nowMin),
+    wearableHTML(s, today, f, tempShift), `<details class="card" id="cyYourCycle"><summary><span class="eyebrow">Your cycle: contraception and situation</span></summary><div style="margin-top:10px">${setupHTML(s.setup || {}, { id: 'cySetup' })}${statedHTML(statedTiming(s))}</div></details>`, situationHTML(s, f), settingsHTML(s, f)].join('');
   for (const id of open) { const d = root.querySelector('#' + id); if (d) d.open = true; }
   restoreInputs(unsaved);
   checkPickedDate(unsaved);
@@ -192,12 +274,12 @@ function showCheckDateNote() {
 
 /* Unsaved form input survives redraws (defect found by the simultaneous-save browser test on this fix: a redraw
    triggered by another tab reset the date field to today, so the person's click saved today instead of their date). */
-const FORM = '#cyDate, #cyFlow, #cyFlowImpact, #cyPainImpact, #cyCheckDate, #cyZaraLast, #cyZaraBefore, #cyUnwell, #cyTravel, #cyAlcohol, #cyLateNight, #cyRoomTemp, #cyRemKind, #cyRemTime, #cyLh, #cySumMonths, [data-sym]';
-const inputKey = el => el.id || `sym:${el.dataset.sym}`;
+const FORM = '#cyDate, #cyFlow, #cyFlowImpact, #cyPainImpact, #cyCheckDate, #cyZaraLast, #cyZaraBefore, #cyUnwell, #cyTravel, #cyAlcohol, #cyLateNight, #cyRoomTemp, #cyRemKind, #cyRemTime, #cyLh, #cySumMonths, [data-sym], input[name="cyImpact"]';
+const inputKey = el => el.id || (el.name === 'cyImpact' ? `impact:${el.value}` : `sym:${el.dataset.sym}`);
 function unsavedInputs() {
   const out = {};
   for (const el of root.querySelectorAll(FORM)) {
-    if (el.type === 'checkbox') { if (el.checked !== el.defaultChecked) out[inputKey(el)] = { checked: el.checked }; }
+    if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked !== el.defaultChecked) out[inputKey(el)] = { checked: el.checked }; }
     else if (el.tagName === 'SELECT') { const def = [...el.options].find(o => o.defaultSelected)?.value ?? el.options[0]?.value; if (el.value !== def) out[inputKey(el)] = { value: el.value }; }
     else if (el.value !== el.defaultValue) out[inputKey(el)] = { value: el.value };
   }
@@ -308,15 +390,30 @@ function estimateHTML(s, est, today) {
   const range = est.rangeStart ? `<div class="num cy-range">${est.singleDate ? human(est.rangeStart) : `${human(est.rangeStart)} – ${human(est.rangeEnd)}`}</div><p class="small" id="cyOutside"><b>Most likely around ${human(est.typicalDate)}. In a research group of women with fairly regular cycles, about 8 in 10 periods started inside a range like this. Yours may come earlier or later.</b>${est.status === 'variable' ? ' <span id="cyOutsideVariable">Your cycles vary more than that group\'s did, so we don\'t know how often it holds for you.</span>' : ''}</p>${est.live ? `<p class="small cy-live" id="cyLive"><b>${est.live.text}</b> The range above is from the start of this cycle; this line updates every day.</p>` : ''}` : '';
   const pl = typicalPeriodLength(s);
   return `<div class="card stack" id="cyEstimate"><div><span class="eyebrow">Next period · ${esc(est.overdue ? 'overdue' : est.status === 'estimate' ? 'past cycles' : est.status.replace('_', ' '))}</span><h2 class="display h2" id="cyHeadline">${esc(est.headline)}</h2></div>
-    ${range}<p class="small" id="cyDetail">${esc(est.detail)}</p>
+    ${range}
     ${next ? `<p class="small" id="cyOverdueNext" data-level="${next.level}">${esc(next.text)}</p>` : ''}
     ${est.cycleDay ? `<p class="muted small">Today is day ${est.cycleDay} since your last logged start (${human(est.lastStart)}).${pl ? ` Your logged periods usually last ${pl} days.` : ''}</p>` : ''}
     ${est.notes.map(n => `<p class="muted small">${esc(n)}</p>`).join('')}
     <details><summary class="linkbtn">Why this estimate?</summary><div class="stack small" style="margin-top:8px">
+      <p id="cyDetail">${esc(est.detail)}</p>
       <p>Used: ${est.lengths?.length ? est.lengths.map(l => `${l} days`).join(', ') : 'nothing yet'}.</p>
       ${est.excluded.length ? `<p>Left out:</p><ul class="issues">${est.excluded.map(c => `<li>${human(c.start)} – ${human(c.nextStart)} (${c.length} d): ${esc(c.reason)}</li>`).join('')}</ul>` : ''}
       <p class="muted">Method: the date is your last start plus the typical length (median) of your last 6 usable cycles. The range around it depends on how much your cycles vary, steadied by a typical figure from research data when you have few cycles; it was set so that, in a research dataset of real cycles (Marquette, 1,637 cycles, from US women with fairly regular cycles), about 8 in 10 next periods started inside it. It has not been validated for you or in a clinical study. No 28-day default and no assumed ovulation day. Wearable data is not used.</p>
       <p class="muted">${esc(DISCLAIMER)}</p></div></details></div>`;
+}
+
+/* Today block (js/cycle/todayblock.js): where she is, and one large button. It only ever saves today's date. */
+function todayHTML(s, est, today, cst, f) {
+  const open = [...s.periods].reverse().find(p => p.start && p.start <= today && !p.end);
+  const b = todayBlock({ est, today, human, openPeriod: open ? { start: open.start, day: diffDays(open.start, today) + 1 } : null, startedToday: !!open && open.start === today,
+    asking: !!periodCheckIn(s, today) || M.pendingPrompts(s, today).length > 0, pregnancy: !!(f.pregnancyMode && (PG.pregnancyToday(s, today) || PG.postpartumToday(s, today))) || !!s.situation?.pregnant,
+    paused: !!cst.paused, pausedLine: cst.paused ? cst.lines?.[0] || '' : '' });
+  if (!b) return '';
+  return `<div class="card stack cy-today" id="cyToday"><span class="eyebrow">Today</span><b class="cy-today-line" id="cyTodayLine">${esc(b.line)}</b>
+    ${b.sub ? `<p class="small" style="margin:0">${esc(b.sub)}</p>` : ''}
+    ${b.button ? `<button class="cta" type="button" id="cyTodayBtn" data-act="${b.button.act}">${esc(b.button.label)}</button>` : ''}
+    ${b.otherDay ? `<button class="linkbtn" type="button" data-act="todayOtherDay">${esc(b.otherLabel)}</button>` : ''}
+    ${b.caveat ? `<p class="muted small" style="margin:0">${esc(b.caveat)}</p>` : ''}</div>`;
 }
 
 function logHTML(s, today) {
@@ -328,6 +425,7 @@ function logHTML(s, today) {
     <div class="grid2" id="cyFlowRow"><label class="field">Flow, if you are on your period<select id="cyFlow"><option value="">Not logged</option>${Object.entries(M.FLOW).map(([v, l]) => `<option value="${v}" ${d.flow === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="field">${esc(M.IMPACT_QUESTIONS.flowImpact)}<select id="cyFlowImpact"><option value="">Not logged</option>${Object.entries(M.IMPACT).map(([v, l]) => `<option value="${v}" ${d.flowImpact === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
     ${cats.length ? `<div class="grid2">${cats.map(([k, c]) => `<label class="field">${c.label}<select data-sym="${k}"><option value="">Not logged</option>${c.options.map(([v, l]) => `<option value="${v}" ${d[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}${M.categoryOn(s, 'pain') ? `<label class="field">${esc(M.IMPACT_QUESTIONS.painImpact)}<select id="cyPainImpact"><option value="">Not logged</option>${Object.entries(M.IMPACT).map(([v, l]) => `<option value="${v}" ${d.painImpact === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}</div>` : '<p class="muted small">Symptom logging is off. You can switch categories on in settings below.</p>'}
+    ${impactHTML(impactOn(s, today))}
     ${lhOn(s) ? `<label class="field">Ovulation test (LH), as you read it<select id="cyLh"><option value="">Not logged</option>${Object.entries(M.LH_RESULTS).map(([v, l]) => `<option value="${v}" ${d.lh === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
     <div class="btn-row"><label class="check"><input type="checkbox" id="cyUnwell" ${d.unwell ? 'checked' : ''}> Unwell</label><label class="check"><input type="checkbox" id="cyTravel" ${d.travel ? 'checked' : ''}> Travelling</label></div>
     ${s.consent.wearable ? `<div class="stack" id="cyNight"><b class="small">The night of this date (optional)</b><div class="btn-row"><label class="check"><input type="checkbox" id="cyAlcohol" ${d.alcohol ? 'checked' : ''}> Alcohol</label><label class="check"><input type="checkbox" id="cyLateNight" ${d.lateNight ? 'checked' : ''}> Late night</label><label class="check"><input type="checkbox" id="cyRoomTemp" ${d.hotOrColdRoom ? 'checked' : ''}> Very hot or cold room</label></div>
@@ -337,6 +435,20 @@ function logHTML(s, today) {
 }
 
 const lhOn = s => flags().lhTests && !!s.consent.lhTests;
+
+/* Cycle Impact (js/cycle/impact.js): optional, no default, 0–10 as plain radio buttons so every value can be chosen
+   and changed with a keyboard or screen reader. "Not logged" clears it. */
+function impactHTML(v) {
+  const opt = (val, text, aria) => `<label class="check"><input type="radio" name="cyImpact" value="${val}" ${String(v ?? '') === String(val) ? 'checked' : ''} aria-label="${esc(aria)}"> ${esc(text)}</label>`;
+  return `<fieldset class="stack" id="cyImpactRow"><legend class="small"><b>${esc(IMPACT_QUESTION)}</b> (optional)</legend>
+    <p class="muted small" id="cyImpactHelp">0 = ${esc(IMPACT_ANCHORS[0].toLowerCase())}, 5 = ${esc(IMPACT_ANCHORS[5].toLowerCase())}, 10 = ${esc(IMPACT_ANCHORS[10].toLowerCase())}.</p>
+    <div class="btn-row" role="radiogroup" aria-describedby="cyImpactHelp">${opt('', 'Not logged', 'Not logged')}${Array.from({ length: 11 }, (_, i) => opt(i, String(i), IMPACT_ANCHORS[i] ? `${i}: ${IMPACT_ANCHORS[i]}` : String(i))).join('')}</div></fieldset>`;
+}
+/* A 7–10 answer today moves help higher on this private screen only. No score, streak or ranking. */
+function impactSupportHTML(s, today) {
+  if (impactProminence(s, today) !== 'raised') return '';
+  return `<div class="card stack" id="cyImpactSupport"><span class="eyebrow">Today</span><p class="small">You said cycle symptoms got in the way of a lot today. Go easy on yourself. If this happens often, or something is new or severe, it is worth talking to a doctor or nurse. Your doctor summary and comfort ideas are below.</p></div>`;
+}
 
 /* Learning stage (js/cycle/learning.js): how much the app has learned from her own logs, and, with a band, how many
    nights were recorded and whether last night was. Missing nights are never filled in. */
@@ -488,7 +600,7 @@ function remindersHTML(s, est, today, nowMin) {
 function wearableHTML(s, today, f, tempShift) {
   const ds07 = new SwlDs07Adapter(), hume = new HumeBandAdapter();
   if (!s.consent.wearable) return `<div class="card stack" id="cyWearable"><span class="eyebrow">Wearable · off</span><p class="small">Optional. Adds nightly wrist skin temperature and heart data, kept as nightly summaries. A watch can't detect a period and isn't used for your estimate.</p>
-    <button class="ghost" type="button" data-act="wearableOn">${canReadHealth() ? `Turn on and read wrist temperature from ${esc(healthStoreName())}` : 'Turn on and connect demo device (synthetic data)'}</button><p class="muted small"><b>${esc(ds07.displayName)}:</b> ${esc(ds07.status)}</p><p class="muted small"><b>${esc(hume.displayName)}:</b> ${esc(hume.status)}</p></div>`;
+    <button class="ghost" type="button" data-act="wearableOn">${canReadHealth() ? `Turn on and read wrist temperature from ${esc(healthStoreName())}` : 'Turn on and connect demo device (synthetic data)'}</button><details><summary class="linkbtn small">Other devices</summary><p class="muted small"><b>${esc(ds07.displayName)}:</b> ${esc(ds07.status)}</p><p class="muted small"><b>${esc(hume.displayName)}:</b> ${esc(hume.status)}</p></details></div>`;
   const dev = s.wearable.devices[0], from = addDays(today, -7), tbl = nightTable(s.wearable.nights, from, addDays(today, -1));
   const hr = new Map(s.wearable.nights.filter(n => n.metric === 'heart_rate').map(n => [n.night, n]));
   return `<div class="card stack" id="cyWearable"><span class="eyebrow">Wearable · last 7 nights</span>
@@ -566,6 +678,12 @@ async function notifyDue() {
 /* ---------- Events ---------- */
 const val = sel => root.querySelector(sel)?.value;
 async function onClick(e) {
+  const cs = e.target.closest('[data-cysetup]');
+  const cst2 = e.target.closest('[data-cystated]');
+  if (cst2 && repo) { const k = cst2.dataset.cystated, span = STATED_SPANS[k]; // read now, not inside the transaction
+    return act(s => { if (s.stated?.sleepBefore?.nights && `${s.stated.sleepBefore.nights.min}-${s.stated.sleepBefore.nights.max}` === k) clearStatedTiming(s, 'sleepBefore');
+      else setStatedTiming(s, 'sleepBefore', { nights: { min: span.min, max: span.max } }, { tz: deviceTimeZone() }); }, 'Saved'); }
+  if (cs && repo) { const q = cs.dataset.cysetup, v = cs.dataset.val; return act(s => CS.applySetup(s, nextSetup(s.setup || {}, q, v), M.setSituation), 'Saved'); }
   const b = e.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'resetStorage') { // recovery path (audit 1.4): works without an open repository
     if (!confirm('Reset cycle tracking on this device? Unreadable data and its key are deleted.')) return;
@@ -583,6 +701,7 @@ async function onClick(e) {
     consent: async () => {
       if (!root.querySelector('#cyAgree')?.checked) return toast('Tick the box to agree first.');
       await act(s => M.giveConsent(s), 'Cycle tracking is on');
+      if (!flags().cycleTracking) { setFlag('cycleTracking', true); exploring = false; onTracking?.(); } // her own agreement, in Cycle
       // "Not right now" at sign-up: open the mode she chose, ready to fill in (she still fills it in herself).
       const intent = onboardIntent(), sit = root.querySelector('#cySituation');
       if (sit && ['pregnant', 'postpartum', 'menopause'].includes(intent)) { sit.open = true; (root.querySelector('#cyPregStart') || sit).scrollIntoView?.({ block: 'center' }); }
@@ -596,6 +715,8 @@ async function onClick(e) {
     zaraFirstSkip: () => act((s, t) => M.dismissPrompt(s, 'zaraFirst', t), 'No problem. Log your next period when it starts.'),
     logStart: () => act((s, t) => M.logPeriodStart(s, date(), { today: t }), 'Period start saved'),
     logStartToday: () => act((s, t) => M.logPeriodStart(s, t, { today: t }), 'Period start saved'),
+    logEndToday: () => act((s, t) => { const p = [...s.periods].reverse().find(x => x.start <= t && !x.end); if (!p) throw new M.CycleError('NOT_FOUND'); M.logPeriodEnd(s, p.id, t, { today: t }); }, 'Period end saved'),
+    todayOtherDay: () => { const d = root.querySelector('#cyDate'); if (!d) return; d.scrollIntoView({ block: 'center', behavior: 'smooth' }); d.focus({ preventScroll: true }); },
     logStartOn: () => act((s, t) => answerPeriodCheckIn(s, t, ds.date), 'Period start saved'),
     logStartPicked: () => { const d = root.querySelector('#cyCheckDate')?.value; if (!d) return; return act((s, t) => answerPeriodCheckIn(s, t, d), 'Period start saved'); },
     missedYes: () => act((s, t) => answerMissedLog(s, ds.id, true, { today: t }), 'Thanks. That gap won\'t be used as one cycle.'),
@@ -612,7 +733,10 @@ async function onClick(e) {
     spottingToday: () => act((s, t) => answerSpotting(s, t), 'Spotting saved'),
     notYet: () => act((s, t) => answerNotYet(s, t), 'Noted for today'),
     dismissPrompt: () => act((s, t) => M.dismissPrompt(s, ds.key, t)),
-    saveDay: () => act((s, t) => M.logDay(s, snapDate, { ...dayForm }, { today: t }), 'Saved'),
+    saveDay: () => act((s, t) => { const { impact, ...fields } = dayForm; M.logDay(s, snapDate, fields, { today: t });
+      if (impact === undefined) return; // question not shown
+      if (impact === null) { if (impactOn(s, snapDate) != null) deleteImpact(s, snapDate); }
+      else if (impactOn(s, snapDate) !== impact) logImpact(s, snapDate, impact, { today: t, tz: deviceTimeZone(), source: 'typed' }); }, 'Saved'),
     deletePeriod: () => act(s => M.deletePeriod(s, pid), 'Period deleted'),
     eraseSit: () => act(s => M.eraseSituation(s, ds.key), 'Deleted'),
     companionAnswer: () => {
@@ -691,6 +815,7 @@ function daySnapshot() {
   root.querySelectorAll('[data-sym]').forEach(x => { f[x.dataset.sym] = x.value || null; });
   const lh = root.querySelector('#cyLh'); if (lh) f.lh = lh.value || null;
   for (const [id, k] of [['#cyFlow', 'flow'], ['#cyFlowImpact', 'flowImpact'], ['#cyPainImpact', 'painImpact']]) { const el = root.querySelector(id); if (el) f[k] = el.value || null; } // only when shown
+  if (root.querySelector('#cyImpactRow')) { const r = root.querySelector('input[name="cyImpact"]:checked'); f.impact = r && r.value !== '' ? Number(r.value) : null; } // kept out of logDay (impact.js)
   return f;
 }
 /* Picking another date shows what is already saved for THAT date (2026-11-29). Before, the form kept showing today's
@@ -701,6 +826,7 @@ function loadDayForm(date) {
   root.querySelectorAll('#cyLog [data-sym]').forEach(x => { x.value = d[x.dataset.sym] || ''; });
   for (const [id, k] of [['#cyLh', 'lh'], ['#cyFlow', 'flow'], ['#cyFlowImpact', 'flowImpact'], ['#cyPainImpact', 'painImpact']]) { const el = root.querySelector(id); if (el) el.value = d[k] || ''; }
   for (const [id, k] of [['#cyUnwell', 'unwell'], ['#cyTravel', 'travel'], ['#cyAlcohol', 'alcohol'], ['#cyLateNight', 'lateNight'], ['#cyRoomTemp', 'hotOrColdRoom']]) { const el = root.querySelector(id); if (el) el.checked = !!d[k]; }
+  const iv = impactOn(repo.read(), date); root.querySelectorAll('input[name="cyImpact"]').forEach(x => { x.checked = x.value === String(iv ?? ''); });
 }
 async function onChange(e) {
   const t = e.target; if (!repo) return;

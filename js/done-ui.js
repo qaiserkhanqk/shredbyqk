@@ -9,6 +9,7 @@ import { AREAS } from './jointflag.js';
 import { workoutSummary, rollup, milestones, dayKey, monthKey } from './volume.js';
 import { fmtKg } from './report.js';
 import { buildRewards } from './reward-loop.js';
+import { noteSafety, helpCardHTML } from './urgent-note.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -36,14 +37,33 @@ export function initDone(c) {
       const n = $('#jfNote'); if (n) { n.textContent = msg || ''; n.hidden = !msg; }
       return;
     }
+    const ra = e.target.closest('[data-restask]');
+    if (ra && rateCtx?.restAsk) { const f = rateCtx.restAsk; rateCtx.restAsk = null; $('#doneRestAsk')?.remove(); return f(ra.dataset.restask === 'yes'); }
     const b = e.target.closest('[data-feelr]');
     if (b && rateCtx) { rateCtx.rated = true; markOverall(b.dataset.feelr); return rateCtx.onRate?.(b.dataset.feelr); }
+    // Liking is kept apart from effort (QK master prompt rev 3, 17 Dec 2026): done but disliked is not a success.
+    const dl = e.target.closest('[data-dislike]');
+    if (dl && rateCtx?.onDislike) { dl.setAttribute('aria-pressed', 'true'); dl.textContent = 'Noted. We\'ll ask what to change.'; dl.disabled = true; return rateCtx.onDislike(); }
     if (e.target.closest('#doneStretch') && rateCtx) { const go = rateCtx.onStretch; close(); go?.(); }
   });
 }
-let after = null, last = null, lastR = null;
+let after = null, last = null, lastR = null, helpUp = false;
 function close() {
-  const r = rateCtx; rateCtx = null; r?.onNote?.($('#doneNote')?.value || '');
+  const r = rateCtx; rateCtx = null; const note = $('#doneNote')?.value || '';
+  // The note for QK is checked with the reviewed rules first (M1, 18 Dec 2026). If it sounds unsafe, the help card
+  // replaces the celebration and the share button, and what comes next (an invitation, the next screen) waits until
+  // the person taps Continue. A save that fails still shows the help.
+  let saveFailed = false;
+  try { r?.onNote?.(note); } catch (e) { saveFailed = true; console.warn('workout note', e); }
+  const flag = !helpUp && noteSafety(note);
+  if (flag) {
+    helpUp = true;
+    $('#doneShare') && ($('#doneShare').hidden = true);
+    $('#doneBody').innerHTML = `${helpCardHTML(flag, { id: 'doneNoteSupport', where: 'phone', text: note })}${saveFailed ? '<p class="muted small" style="margin:0">Your note could not be saved on this phone.</p>' : ''}`;
+    $('#doneClose') && ($('#doneClose').textContent = 'Continue');
+    $('#done').scrollTop = 0; return;
+  }
+  helpUp = false;
   $('#done').hidden = true; document.body.classList.remove('no-scroll'); const f = after; after = null; f?.();
 }
 
@@ -65,6 +85,7 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
   const S = ctx.S, w = todaySummary(S);
   if (!w) { then?.(); return false; }
   after = then; last = w; rateCtx = replay ? null : rate;
+  helpUp = false; if ($('#doneShare')) $('#doneShare').hidden = false;
   if (!replay) {
     S.workouts ||= [];
     const row = { at: Date.now(), day: dayKey(Date.now()), kg: w.kg, sets: w.sets, reps: w.reps, prs: w.prs.length, minutes: w.minutes, number: w.number };
@@ -109,6 +130,7 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
     ${rateCtx ? `<div class="done-rate stack">
       <span class="eyebrow">How was today's workout?</span>
       <div class="seg" id="feelSeg">${[['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard']].map(([v, l]) => `<button type="button" data-feelr="${v}">${l}</button>`).join('')}</div>
+      ${rateCtx.onDislike ? '<button type="button" class="linkbtn small" data-dislike aria-pressed="false">It didn\'t feel right for me</button>' : ''}
       ${rateCtx.muscles?.length ? `<details class="fold mf"><summary class="small"><b>How did each muscle feel?</b> <span class="muted">Optional</span></summary>
       <p class="muted small" style="margin:6px 0">One tap each. The app adds or takes away a set for that muscle next time.</p>
       <div class="mf-rows" id="mfRows">${rateCtx.muscles.map(m => `<div class="mf-row"><span>${esc(m)}</span><div class="seg">${FEEL.map(f => `<button type="button" data-feelm="${esc(m)}" data-v="${f.v}">${f.label}</button>`).join('')}</div></div>`).join('')}</div></details>` : ''}
@@ -117,6 +139,8 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
         <div class="jf-rows">${rateCtx.joints.map(j => `<div class="jf-row"><span class="small">${esc(j.name)}</span><div class="jf-areas" role="group" aria-label="Joint pain on ${esc(j.name)}">${AREAS.map(a => `<button type="button" data-jf="${esc(j.id)}" data-area="${a.key}" aria-pressed="false">${a.label}</button>`).join('')}</div></div>`).join('')}</div>
         <p class="muted small jf-note" id="jfNote" role="status" hidden></p></details>` : ''}
       <label class="field"><span class="small">A note for QK <span class="muted">(optional)</span></span><textarea id="doneNote" rows="2" maxlength="500" placeholder="e.g. left shoulder felt tight on bench"></textarea></label>
+      ${rateCtx.restAsk ? `<div class="done-restask" id="doneRestAsk"><span class="small"><b>Alert me when rest is over?</b> Handy when the phone is locked between sets.</span>
+        <div class="btn-row"><button type="button" class="ghost" data-restask="yes">Yes</button><button type="button" class="linkbtn" data-restask="no">Not now</button></div></div>` : ''}
       ${rateCtx.stretch ? `<button type="button" class="ghost" id="doneStretch">Cool-down stretch with QK · ${esc(rateCtx.stretch)}</button>` : ''}
     </div>` : ''}`;
   $('#done').classList.toggle('big', !!big);

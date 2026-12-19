@@ -7,14 +7,17 @@
 import * as CFG from './cloud-config.js';
 const CHAT = CFG.CHAT || {}; // an older cloud-config.js without CHAT still works
 import { PHOTO_CONFIG } from './foodphoto.js';
+import { aiAllowed } from './aigate.js'; // Muhammad's AI and server voice run on Gemini by default: adults only
 import { getLang } from './food-ur.js';
+import { loadPlaces } from './menus.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import { hindiToRoman } from './translit.js';
-import { needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge, offlineReply, knowledgeReply, motivateReply } from './chatbot.js';
+import { preRoute, needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge, offlineReply, knowledgeReply, motivateReply, helpCountryOf } from './chatbot.js';
 import { navIntent } from './journey.js';
 import { assistIntent, answer as assistAnswer, mealText, coachNotes } from './assist.js';
 import { replyLang, slang, SLANG_KIND } from './assist-i18n.js';
 import { saysDislike } from './dietvoice.js';
+import { parseMeal } from './foodtext.js';
 import { readFlags } from './cycle/flags.js';
 export { DEMO_CHAT };
 
@@ -22,7 +25,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const $ = s => document.querySelector(s);
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const time = iso => { const d = new Date(iso), today = new Date().toDateString() === d.toDateString(); return today ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
-const base = () => CHAT.endpoint || (PHOTO_CONFIG.endpoint ? PHOTO_CONFIG.endpoint.replace(/\/food-vision.*$|\/?$/, '/chat') : '');
+// The photo server's /chat only exists on the Node server, not on the Supabase food-vision function.
+const base = () => CHAT.endpoint || (PHOTO_CONFIG.endpoint && !PHOTO_CONFIG.endpoint.includes('/functions/v1/') ? PHOTO_CONFIG.endpoint.replace(/\/food-vision.*$|\/?$/, '/chat') : '');
 export const chatEndpoint = base;
 /** The assistant's name: the client's own choice, or Muhammad. */
 const botName = () => (X?.S?.prefs?.botName || BOT_DEFAULT);
@@ -35,6 +39,7 @@ export const MIC_LANGS = [['ur-PK', 'Urdu · اردو'], ['en-IN', 'English'], [
 let X, rows = [], open = false, pollT = null, waitUntil = 0, rec = null, spoken = new Set();
 /** x: { cloud (or null), S, persist, toast } */
 export function initChat(x) {
+  setTimeout(() => { try { syncAiChatSwitch(); } catch {} }, 0);
   X = x;
   $('#chatCard').onclick = openChat;
   // The Muhammad button above the tabs: tap to chat, hold to talk (it opens the chat and starts listening).
@@ -55,6 +60,31 @@ export function initChat(x) {
       if (Math.abs(y - lastY) < 8) return;
       fab.classList.toggle('away', y > lastY && y > 80 && !atEnd); lastY = y;
     }, { passive: true });
+    // The main action of the screen on view is never under the button (UX & retention brief P0 §2, 17 Dec 2026): on a
+    // 375 × 667 phone Training's Start and Nutrition's Log food sit exactly where the button floats. While one is under
+    // it, the button steps aside ('tuck', the same slide as 'away'); it comes back as soon as the action moves.
+    // Checked on scroll, layout changes, taps and the end of a screen's slide-in only: no timers.
+    // Training and Nutrition only. Home keeps the button where it is: chat with Muhammad is one of Home's own actions
+    // (tests/food.e2e.cjs opens it from Home), so Home's overlap is a separate decision, not made here.
+    const MAIN = '#nextBtn, #planNow [data-logfood], #foodToday button.cta';
+    const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    let queued = false;
+    const steer = () => {
+      queued = false;
+      // Where the button rests, not where it is now: offsetLeft/Top ignore the slide-away transform, so stepping aside
+      // never makes it look clear and bring it straight back (that flip-flopped on every check).
+      const box = { left: fab.offsetLeft, top: fab.offsetTop, right: fab.offsetLeft + fab.offsetWidth, bottom: fab.offsetTop + fab.offsetHeight }, on = document.querySelector('.screen.on');
+      const hit = !!on && [...on.querySelectorAll(MAIN)].some(e => e.getClientRects().length && overlaps(box, e.getBoundingClientRect()));
+      fab.classList.toggle('tuck', hit);
+    };
+    const later = () => { if (!queued) { queued = true; requestAnimationFrame(steer); } };
+    addEventListener('scroll', later, { passive: true });
+    addEventListener('resize', later, { passive: true });
+    document.addEventListener('click', later, true);
+    document.addEventListener('animationend', later, true); // a screen slides in (.screen 'rise'): check where it settled
+    // The body and each screen: a card drawn after the slide-in moves the main button without changing the page height.
+    if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(later); ro.observe(document.body); document.querySelectorAll('.screen, .screen > .card').forEach(e => ro.observe(e)); }
+    later();
   }
   // Pull the chat down to close it (from the grab bar or the header).
   const sheet = $('#chatSheet .chat-sheet');
@@ -64,7 +94,10 @@ export function initChat(x) {
     sheet.addEventListener('touchmove', e => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); sheet.style.transform = `translateY(${dy}px)`; }, { passive: true });
     sheet.addEventListener('touchend', () => { if (y0 == null) return; sheet.style.transform = ''; if (dy > 90) closeChat(); y0 = null; dy = 0; });
   }
-  $('#chatSheet').onclick = e => { if (e.target.id === 'chatSheet' || e.target.closest('#chatClose')) closeChat(); };
+  $('#chatSheet').onclick = e => {
+    const h = e.target.closest('.chat-head [data-chatgo]'); if (h) { closeChat(); X.go?.(h.dataset.chatgo); return; } // "Help now" in the header
+    if (e.target.id === 'chatSheet' || e.target.closest('#chatClose')) closeChat();
+  };
   $('#chatForm').onsubmit = e => { e.preventDefault(); send(); };
   $('#chatText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
   $('#chatMic').onclick = listen;
@@ -75,6 +108,8 @@ export function initChat(x) {
   $('#chatSpeak').onchange = e => { X.S.chatSpeak = e.target.checked; X.persist(); if (e.target.checked) { const last = [...rows].reverse().find(r => r.sender !== 'client'); if (last) play(last); } };
   $('#chatThread').onclick = e => {
     const g = e.target.closest('[data-chatgo]'); if (g) { closeChat(); X.go?.(g.dataset.chatgo); return; }
+    const un = e.target.closest('[data-chatundo]');
+    if (un) { const r = rows.find(x => String(x.id) === un.dataset.chatundo); if (!r?.undo) return; const ok = X.unheard?.(r.undo); r.undone = ok ? 'Undone: back as it was.' : 'Could not undo just now.'; if (ok) delete r.undo; if (!live()) store.set(DEMO_CHAT, rows.slice(-200)); return render(); }
     const pa = e.target.closest('[data-chatpa]');
     if (pa) { const [id, i] = pa.dataset.chatpa.split('|'), r = rows.find(x => String(x.id) === id), act = r?.acts?.[+i]; if (!act) return; closeChat(); X.paDo?.(act.a); return; }
     const ac = e.target.closest('[data-chatact]'), fx = e.target.closest('[data-chatfix]');
@@ -119,7 +154,7 @@ export async function checkReplies() {
 function render() {
   const who = r => r.sender === 'coach' ? `<span class="chat-who qk">${esc(coachName())}</span>` : r.sender === 'assistant' ? `<span class="chat-who">${botName()}</span>` : '';
   const body = $('#chatThread');
-  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
+  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.undo && !r.undone ? `<button type="button" class="chat-go ghost" data-chatundo="${esc(r.id)}">Undo</button>` : r.undone ? `<span class="muted small">${esc(r.undone)}</span>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
     : `<p class="muted small chat-empty">Ask anything about your food, training or plan, in any language. Type, or tap 🎤 and talk. Anything about pain, injuries, medicine or payments goes straight to ${esc(coachName())}.</p>`;
   const last = rows[rows.length - 1], waiting = Date.now() < waitUntil && last?.sender === 'client';
   // No reply yet (the server is busy or down): the message is safe, and QK sees every chat.
@@ -176,6 +211,29 @@ async function send() {
   const text = $('#chatText').value.trim(); if (!text) return;
   $('#chatText').value = '';
   const mine = { id: 'local' + Date.now(), sender: 'client', body: text.slice(0, 2000), created_at: new Date().toISOString() };
+  // A support reply must be visible even if the next network operation fails.
+  // Help numbers follow the Help Now country (13 Dec 2026 review, mind.md M02).
+  const country = helpCountryOf(X.S);
+  const route = preRoute(text, {age:X.S.profile?.age, country});
+  if (route.reason==='Feeling unsafe' || route.reason==='Red flag' || route.kind==='support') {
+    const answer = offlineReply(text,{age:X.S.profile?.age,coachName:coachName(),country});
+    rows.push(mine, {id:'local-help-'+Date.now(),sender:'assistant',body:answer.body,created_at:new Date().toISOString()});
+    waitUntil=0;render();
+    if (!live()) { store.set(DEMO_CHAT, rows.slice(-100)); return; }
+    try {
+      X.S.cloud.coachId ||= (await X.cloud.me())?.coach_id || null;
+      await X.cloud.sendChat(mine.body,X.S.cloud.coachId);
+    } catch { X.toast('Message not sent. The help above is available offline.'); }
+    return;
+  }
+  // Being heard (js/hear.js, master brief section 2): "stop asking about my weight", "I hate running", "just listen"...
+  // The smallest change the words allow, saved first, then said, with Undo. These stay on the phone: nothing is sent.
+  let heard = null; try { heard = X.heard?.(text) || null; } catch (e) { console.warn('heard', e); }
+  if (heard) {
+    rows.push(mine, { id: 'heard' + Date.now(), sender: 'assistant', body: heard.reply, ...(heard.undo ? { undo: heard.undo } : {}), ...(heard.open ? { go: heard.open, goLabel: heard.open === 'calm' ? 'a quiet break' : 'support options' } : {}), created_at: new Date().toISOString() });
+    if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
+    return render();
+  }
   // Remember what they mention (a sore hip, a match on Saturday, a bad night) so QK can check on it later (js/care.js).
   try { X.hear?.(text); } catch {}
   // "I don't like daal" / "fish nahi khata": remembered (food memory), and the plan stops suggesting it.
@@ -222,6 +280,7 @@ async function send() {
     if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
     return render();
   }
+  await loadPlaces().catch(() => {}); // the restaurant lists load after start-up (js/menus.js); a meal is read with them
   // Life changes said in plain words (js/app.js lifeReply): a weight goal with a date, a daily routine, plans to eat out.
   if (!needsQK(text) && X.lifeReply) { try { nav = X.lifeReply(text); } catch (e) { console.warn('life', e); } }
   // "Why?" / "what's the evidence?" about the app's own rules: answered here with the source, live or offline (js/knowledge.js).
@@ -234,7 +293,18 @@ async function send() {
     try {
       const c = X.assistCtx();
       // Food is never logged from chat without a tap: Muhammad says what he heard, with Add and Fix buttons.
-      if (intent === 'log-food' && X.previewMeal) {
+      // A food rule ("I'm allergic to eggs") or a food they didn't eat ("I didn't have the roti") is never a meal: say so
+      // instead of "couldn't find that food" (13 Dec 2026 review, food.md F1/F3).
+      const pm = intent === 'log-food' ? parseMeal(mealText(text)) : null;
+      if (pm && (pm.rule || pm.negated)) {
+        const roman = replyLang(text) !== 'en';
+        let kept = []; if (pm.rule && X.dislike) { try { kept = X.dislike(text) || []; } catch (e) { console.warn('dislike', e); } }
+        nav = { reply: pm.negated ? (roman ? 'Theek hai, kuch log nahi kiya.' : 'Nothing logged.')
+          : kept.length ? (roman ? `Note kar liya: ${kept.join(', ').toLowerCase()} aap ke plan se bahar rahega. Kuch log nahi kiya.` : `Noted, kept out of your plan: ${kept.join(', ').toLowerCase()}. Nothing logged.`)
+          : (roman ? 'Kuch log nahi kiya. Kaunsa khana plan se bahar rakhna hai, yeh Food > What the app has learned mein add karein.' : 'Nothing logged. To keep a food out of your plan, add it under Food > What the app has learned.'),
+          go: 'food', label: 'Food' };
+      }
+      if (intent === 'log-food' && X.previewMeal && !nav) {
         const t = mealText(text), pv = X.previewMeal(t), roman = replyLang(text) !== 'en';
         if (pv) {
           // "2 rotis", "1 katori daal masoor": the amount alone when it already names the food.
@@ -244,7 +314,7 @@ async function send() {
           nav = { reply: roman ? `Suna: ${list}. Taqreeban ${pv.kcal.toLocaleString('en-GB')} kcal.${miss} Add kar dun?` : `Here's what I heard: ${list}. About ${pv.kcal.toLocaleString('en-GB')} kcal.${miss} Shall I add it?`, act: { type: 'log', text: t } };
         }
       }
-      if (intent === 'log-food' && !nav && !X.previewMeal) c.logged = X.logMeal(mealText(text)), c.food = X.assistCtx().food;
+      if (intent === 'log-food' && !nav && !X.previewMeal && !(pm && (pm.rule || pm.negated))) c.logged = X.logMeal(mealText(text)), c.food = X.assistCtx().food;
       if (intent === 'diet-plan') c.dietPlan = X.makePlan?.(text);
       if (intent === 'supplements') c.supplements = X.supplements?.();
       const L = replyLang(text), a = assistAnswer(intent, c, L);
@@ -265,8 +335,30 @@ async function send() {
     await X.cloud.sendChat(mine.body, X.S.cloud.coachId);
   } catch (e) { rows = rows.filter(r => r !== mine); waitUntil = 0; render(); $('#chatText').value = text; return X.toast(`Not sent: ${e.message}`); }
   // Ask Muhammad to answer now (if the server isn't reachable, the safety-net job answers within a minute).
+  // Under 18 or age unknown: the message still goes to QK, but the app never asks the AI (Gemini terms); the server's
+  // safety-net job hands it to QK without the AI too (tools/chat-assistant.mjs).
   const url = base(), token = X.cloud.session?.access_token;
-  if (url && token) fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' }).then(() => load()).then(render).catch(() => {});
+  if (url && token && aiAllowed() && aiChatOk()) fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' }).then(() => load()).then(render).catch(() => {});
+}
+
+/* ---------- AI replies: ask once (Apple 5.1.2(i), 14 Dec 2026) ---------- */
+// Wording from docs/research/mind-support-audit-2026-12-14.md section 4. Asked once, before the first message the AI would
+// answer. "No" is a full answer: every message still reaches QK, who replies himself. Changeable under Profile → Privacy.
+// The yes/no is also saved to profiles.ai_chat_ok so the server can refuse the AI without it (CHAT_AI_CONSENT=required).
+export const AI_CHAT_TEXT = "Muhammad's replies are written by an AI service run by another company (Google, OpenAI or Anthropic). Your message, first name, goal and food and training summary are sent to it to write the reply. Your mood, cycle and journal are never sent.\n\nOK: allow AI replies.\nCancel: no, QK only (he replies himself).";
+export function aiChatOk({ ask = globalThis.confirm } = {}) {
+  const S = X.S, c = S.aiChat;
+  if (c && typeof c.ok === 'boolean') return c.ok;
+  if (typeof ask !== 'function') return false; // nothing can be asked: no AI until they say yes
+  setAiChat(!!ask(AI_CHAT_TEXT));
+  return S.aiChat.ok;
+}
+// Profile → Privacy switch: shows the saved answer (unchecked until they say yes).
+export function syncAiChatSwitch() { const el = document.getElementById('aiChatOn'); if (el && X?.S) el.checked = X.S.aiChat?.ok === true; }
+if (typeof document !== 'undefined') document.addEventListener('change', e => { if (e.target?.id === 'aiChatOn' && X?.S) setAiChat(e.target.checked); });
+export function setAiChat(ok) {
+  X.S.aiChat = { ok: !!ok, at: Date.now() }; X.persist(); syncAiChatSwitch();
+  try { X.cloud?.updateMe?.({ ai_chat_ok: !!ok })?.catch?.(() => {}); } catch {}
 }
 
 /* ---------- Voice ---------- */
@@ -295,7 +387,7 @@ const stopAudio = () => { try { audio?.pause(); } catch {} audio = null; try { g
 async function play(r) {
   if (!r) return; stopAudio();
   const url = voiceEndpoint(), token = X.cloud?.session?.access_token;
-  if (url && token && live()) {
+  if (url && token && live() && aiAllowed()) { // under 18 or age unknown: the phone's own voice, nothing sent
     try {
       const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: splitSources(r.body).text }) });
       if (res.ok) { audio = new Audio(URL.createObjectURL(await res.blob())); await audio.play(); return; }
@@ -324,7 +416,7 @@ function demoReply(text) {
     const all = store.get(DEMO_CHAT) || [], now = new Date().toISOString();
     all.push({ id: Date.now(), sender: 'client', body: text, created_at: now, ...(reason ? { flagged: reason } : {}) });
     const last = [...all].reverse().find(m => m.sender !== 'client')?.kb || null;
-    const r = offlineReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], coachName: 'QK', last, age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match' });
+    const r = offlineReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], coachName: 'QK', last, age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match', country: helpCountryOf(X.S) });
     all.push({ id: Date.now() + 1, sender: 'assistant', body: r.body, ...(r.entry ? { kb: r.entry } : {}), created_at: new Date().toISOString() });
     store.set(DEMO_CHAT, all.slice(-100)); rows = all; waitUntil = 0; render();
   }, 700);

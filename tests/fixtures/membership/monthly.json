@@ -1,0 +1,16 @@
+{
+  "_note": "TEST FIXTURE ONLY. Fictional data for tests/remember.test.mjs, tests/talk-paired.test.mjs and the milestone browser test. Not a real price, offer or product: QK has not set any.",
+  "source": "fixture",
+  "name": "Monthly coaching (test fixture)",
+  "status": "active",
+  "price": { "amount": 600, "currency": "AED", "interval": "month" },
+  "renews": true,
+  "nextChargeAt": 1800144000000,
+  "accessFrom": 1794873600000,
+  "included": ["Training plan", "Monthly review call", "In-app check-ins"],
+  "reviews": { "included": 4, "used": 1 },
+  "nextBooking": null,
+  "responseCommitment": "Test fixture: no real reply time has been set",
+  "invoices": [],
+  "fetchedAt": 1797487200000
+}

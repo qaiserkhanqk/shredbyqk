@@ -14,7 +14,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   async function page(flags) {
     const c = await b.newContext({ serviceWorkers: 'block' }); await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
-    await c.addInitScript(f => localStorage.setItem('shred_flags_v1', JSON.stringify(f)), flags);
+    await c.addInitScript(f => localStorage.setItem('shred_flags_v2', JSON.stringify(f)), flags);
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('https://shred.local/'); await openCycle(p); await p.waitForTimeout(600);
     await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500);
@@ -24,7 +24,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const tickPerimenopause = async p => { await p.click('#cySituation summary'); await p.waitForTimeout(200); await p.check('[data-sit=perimenopause]'); await p.waitForTimeout(600); };
   try {
     {
-      const { c, p } = await page({ cycleTracking: true });
+      const { c, p } = await page({ cycleTracking: true, midlifeMode: false });
       await tickPerimenopause(p);
       check('flag off: no midlife card even with perimenopause ticked', (await p.$('#cyMidlife')) === null);
       await p.click('#cySettings summary'); await p.waitForTimeout(200);

@@ -15,7 +15,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
   async function page(flags, starts) {
     const c = await b.newContext({ serviceWorkers: 'block' }); await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
-    await c.addInitScript(f => localStorage.setItem('shred_flags_v1', JSON.stringify(f)), flags);
+    await c.addInitScript(f => localStorage.setItem('shred_flags_v2', JSON.stringify(f)), flags);
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('https://shred.local/'); await openCycle(p); await p.waitForTimeout(600);
     await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500);
@@ -53,7 +53,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       await c.close();
     }
     { // 1. pregnancy hides the missed-period question; history editing still works
-      const { c, p } = await page({ cycleTracking: true }, [day(-3 - 56 - 84), day(-3 - 56 - 56), day(-3 - 56 - 28), day(-3 - 56), day(-3)]);
+      const { c, p } = await page({ cycleTracking: true, pregnancyMode: false }, [day(-3 - 56 - 84), day(-3 - 56 - 56), day(-3 - 56 - 28), day(-3 - 56), day(-3)]);
       check('control: the 56-day gap is asked about', !!(await p.$('#cyMissed')));
       await openDetails(p, '#cySituation'); await p.check('#cySituation [data-sit=pregnant]'); await p.waitForTimeout(700);
       check('while "Pregnant" is ticked: no "missed period" question', (await p.$('#cyMissed')) === null);

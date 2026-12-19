@@ -3,7 +3,7 @@
 //   1. Check-in day: everyone whose next_checkin is today or earlier gets "Check-in day".
 //   2. Plan updates: when QK edited a client's diet plan on the dashboard, they get "QK updated your plan".
 //   3. Only for clients who chose "a gentle nudge too": one reminder after 3 quiet days, at most weekly.
-//   4. Two weeks without training: "Your Fitness Age went up", at most every two weeks (needs a Fitness Age test).
+//   Logging gaps do not generate a push.
 //   5. QK's broadcasts from the dashboard, and QK's chat replies: sent within the hour (the hourly run sends only these).
 // Never more than one notification per client per day (see plan()).
 // Runs from .github/workflows/push.yml (no server needed), or by hand:
@@ -51,14 +51,8 @@ export function plan({ profiles, subs, plans, day }) {
   return out;
 }
 
-/** "Your Fitness Age went up": 14+ days since training, a Fitness Age that drops the activity term, not sent in 14 days. */
-export function lapseMsg(p, day) {
-  const fa = p.care?.fitAge, off = p.last_train ? Math.floor((Date.parse(day) - Date.parse(p.last_train)) / 864e5) : null;
-  if (!fa?.ifStopped || !(fa.ifStopped > fa.fa) || off === null || off < 14) return null;
-  if (p.lapse_sent && (Date.parse(day) - Date.parse(p.lapse_sent)) / 864e5 < 14) return null;
-  const first = (p.name || '').split(' ')[0];
-  return { title: `${first ? first + ', your' : 'Your'} Fitness Age went up to ${fa.ifStopped}`, body: `It was ${fa.fa} when you were training. ${off} days off and it's slipping. One session this week starts bringing it back.`, url: './', tag: 'qk-lapse' };
-}
+// Even previously synced clients can have an old ifStopped value. Do not notify from it.
+export function lapseMsg() { return null; }
 
 /** The coach's broadcasts not yet pushed: one notification per phone. Skips clients who turned notifications off
  *  (they still see it in the app). messages: [{ id, client_id, title, body }]. */

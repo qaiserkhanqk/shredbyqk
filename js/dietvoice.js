@@ -31,14 +31,57 @@ const negated = (text, re) => {
  * What the client said, as diet plan answers.
  * @returns {{answers: object, heard: string[]}} the answers (on top of the defaults) and what QK understood, in plain words
  */
-/** Allergies and intolerances said in a sentence: plan tags ('dairy', 'gluten', 'nuts', 'egg'). */
+/** "I am vegan" / "plant-based": 'vegan'. "Not vegan" or "I used to be vegan" is not a diet. Else null. */
+export function dietIn(text) {
+  const t = String(text || '').toLowerCase();
+  return /\b(?:vegan|plant[- ]based)\b|ویگن|वीगन/.test(t) && !/\b(?:not|no longer|used to be|was|n'?t)\s+(?:a\s+)?vegan\b/.test(t) ? 'vegan' : null;
+}
+/* Allergies and intolerances (13 Dec 2026 review, food.md F1). A food word on its own is not an allergy ("میں دودھ پیتا
+ * ہوں", "I drink milk"); it counts only with an allergy or intolerance word next to it, or a clear "can't have / no X"
+ * for the plan. "I am not allergic to dairy" and "mujhe doodh se allergy nahi" add nothing. A statement about one meal
+ * ("I ate two rotis and no eggs") is not a lasting exclusion. Tags are the plan's (js/dietplan.js AVOID). */
+const ALLERGEN = {
+  dairy: /\b(?:dairy|milk|lactose|doodh|dudh|cheese|paneer|dahi|yog(?:h)?urt|whey|casein)\b|دودھ|ڈیری|दूध/,
+  gluten: /\b(?:gluten|wheat|wat|weet|atta|gandum|maida)\b|گندم|आटा|गेहूं/,
+  peanut: /\b(?:peanuts?|groundnuts?|moong ?phali|mung ?phali|mungfali|moongfali)\b|مونگ ?پھلی/,
+  nuts: /\b(?:nuts?|tree ?nuts?|almonds?|badam|cashews?|kaju|walnuts?|akhrot|pistachios?|pista|hazelnuts?|pine ?nuts?|chilgoza)\b|بادام|کاجو|اخروٹ|پستہ|میوہ/,
+  egg: /\b(?:eggs?|anda|anday|ande|anday|andey)\b|انڈ[ےا]/,
+  fish: /\b(?:fish|machli|machhli|seafood)\b|مچھلی/,
+  shellfish: /\b(?:shellfish|shell ?fish|prawns?|shrimps?|jhinga|crabs?|lobsters?|squid|seafood)\b|جھینگ/,
+  sesame: /\b(?:sesame|til|tahini)\b|تل/,
+  soy: /\b(?:soy|soya|soybeans?|tofu)\b|سویا/,
+};
+// Words that make a food word an allergy or intolerance, in English, Roman Urdu, Urdu and Hindi (via translit).
+const ALLERGY_WORD = /allerg|alerg|elarj|elerj|intoleran|sensitiv|anaphyla|celiac|coeliac|\bepipen\b|reaction|الرج|ایلرج|حساسیت|ہضم نہیں|हज़म नहीं|एलर्जी/;
+// Inherently a condition, no allergy word needed: "lactose intolerant", "gluten free", "celiac".
+// "Gluten" said at all in a food message is a rule (people don't ask for gluten), as it was before the review.
+const CONDITION = { dairy: /lactose|لیکٹوز/, gluten: /\bgluten\b|\bceliac|\bcoeliac|گلوٹین/ };
+const FINE = /\b(?:is|are)?\s*(?:fine|ok|okay|no problem)\b|\bthik hai\b|\btheek hai\b/;
+// "not allergic", "no allergies", "don't have a nut allergy", "allergy nahi hai", "الرجی نہیں".
+const NOT_ALLERGIC = /\b(?:not|no|never|isn'?t|aren'?t|don'?t have (?:an?|any)?|do not have (?:an?|any)?|without)\s+(?:\w+\s+){0,2}(?:allerg|intoleran|sensitiv)|(?:allerg\w*|intoleran\w*)\s+(?:\w+\s+){0,1}(?:nahi|nahin|nai|na)\b|(?:الرج|ایلرج)\S*\s+(?:\S+\s+)?نہیں|एलर्जी नहीं/;
+// "I can't have wheat", "doodh nahi pi sakta", "no peanuts in my plan": a plain "can't have" for the plan.
+const CANT = /\b(?:can'?t|cannot|can not|must not|mustn'?t|not allowed to|shouldn'?t)\s+(?:eat|have|drink|take|digest)\b|nahi (?:kha|pi|pee) (?:sakta|sakti|sakte)|نہیں (?:کھا|پی) سک/;
+// One meal, not a lasting rule: "I ate two rotis and no eggs", "aaj ande nahi khaye".
+const ONE_MEAL = /\b(?:ate|had|eaten|have eaten|drank|khaya|khayi|khaye|khai|piya|pi li|today|aaj|this morning|for (?:breakfast|lunch|dinner))\b|کھایا|کھائی|کھائے|پیا|آج/;
+
+/** Split into clauses so "nuts are fine but I'm allergic to peanuts" reads each part on its own. */
+const clauses = t => t.split(/[.;!?،۔]|,|\bbut\b|\blekin\b|\bmagar\b|\bhowever\b|لیکن|مگر/).map(x => x.trim()).filter(Boolean);
+/** Allergies and intolerances said in a sentence: plan tags ('dairy', 'gluten', 'nuts', 'peanut', 'egg', 'fish',
+ *  'shellfish', 'sesame', 'soy'). Only what was clearly said; a negated statement adds nothing. */
 export function allergiesIn(text) {
-  const t = String(text || '').toLowerCase(), av = [];
-  if (/lactose|dairy|milk allergy|doodh (?:se )?(?:allergy|nahi)|دودھ/.test(t)) av.push('dairy');
-  if (/gluten|celiac|coeliac|wheat allergy|gandum|\b(?:wheat|wat|weet) (?:nahi|nahin|not|can'?t)|can'?t (?:eat|have) wheat|no wheat/.test(t)) av.push('gluten');
-  if (/nut allergy|allergic to nuts|nuts? (?:se )?allergy|no nuts/.test(t)) av.push('nuts');
-  if (/egg allergy|allergic to eggs?|no eggs|anday? nahi|ande nahi/.test(t)) av.push('egg');
-  return av;
+  const av = new Set();
+  for (const c of clauses(String(text || '').toLowerCase().replace(/\s+/g, ' '))) {
+    if (NOT_ALLERGIC.test(c)) continue; // "I'm not allergic to dairy"
+    const allergy = ALLERGY_WORD.test(c), cant = CANT.test(c), meal = ONE_MEAL.test(c) && !allergy && !cant;
+    for (const [tag, re] of Object.entries(ALLERGEN)) {
+      if (!re.test(c)) continue;
+      if (allergy || cant) { av.add(tag); continue; }
+      // No allergy word: only a plain "no X" / "X nahi" for the plan, never a statement about one meal.
+      if (!meal && new RegExp(`\\b(?:no|without|avoid)\\s+(?:\\w+\\s+){0,1}(?:${re.source})|(?:${re.source})\\s*(?:\\S+\\s+){0,1}(?:nahi|nahin|نہیں)`).test(c)) av.add(tag);
+    }
+    for (const [tag, re] of Object.entries(CONDITION)) if (re.test(c) && !FINE.test(c)) av.add(tag);
+  }
+  return [...av];
 }
 /** Whole kinds of food they said no to ("I don't like chicken" = no chicken dish at all): plan tags. */
 export function kindsRefused(text) {
@@ -49,10 +92,13 @@ export function prefsFromText(text) {
   const t = String(text || '').toLowerCase().replace(/\s+/g, ' ');
   const a = structuredClone(DEFAULT_ANSWERS), heard = [];
   // What they eat at all
-  if (/vegetarian|veggie|veg only|sabzi khor|گوشت نہیں/.test(t) || /\bno meat\b|meat nahi|gosht nahi/.test(t)) a.diet = /eggs? (?:is |are )?(?:fine|ok|okay)|eat eggs|anday kha|but eggs|with eggs|plus eggs/.test(t) ? 'eggetarian' : 'veg';
+  // Vegan first: no meat, fish, eggs, dairy or honey (13 Dec 2026 review, food.md F1: "I am vegan" was ignored). "Not vegan"
+  // or "I used to be vegan" is not a diet.
+  if (dietIn(t) === 'vegan') a.diet = 'vegan';
+  else if (/vegetarian|veggie|veg only|sabzi khor|گوشت نہیں/.test(t) || /\bno meat\b|meat nahi|gosht nahi/.test(t)) a.diet = /eggs? (?:is |are )?(?:fine|ok|okay)|eat eggs|anday kha|but eggs|with eggs|plus eggs/.test(t) ? 'eggetarian' : 'veg';
   else if (/(only|just) chicken (and|&) fish|chicken (and|&) fish only|no red meat|red meat nahi/.test(t)) a.diet = 'whitemeat';
   else if (negated(t, WORDS.beef)) a.diet = 'nobeef';
-  if (a.diet !== 'all') heard.push({ nobeef: 'no beef', whitemeat: 'chicken and fish only', eggetarian: 'vegetarian, eggs are fine', veg: 'vegetarian' }[a.diet]);
+  if (a.diet !== 'all') heard.push({ nobeef: 'no beef', whitemeat: 'chicken and fish only', eggetarian: 'vegetarian, eggs are fine', veg: 'vegetarian', vegan: 'vegan: no meat, fish, eggs, dairy or honey' }[a.diet]);
   // Allergies and foods they can't have
   const av = new Set(allergiesIn(t));
   a.avoid = [...av]; if (av.size) heard.push(`can't have: ${[...av].join(', ')}`);
@@ -76,7 +122,7 @@ export function prefsFromText(text) {
     const mine = LIKES[kind].filter(id => said.includes(id));
     // Two or more for this meal: use theirs. One: add it to the usual picks. None: the usual picks.
     let list = mine.length >= 2 ? mine : [...new Set([...mine, ...a.likes[kind]])];
-    list = list.filter(id => !refused.includes(id) && !(a.diet === 'nobeef' && id === 'beef') && !(['veg', 'eggetarian'].includes(a.diet) && ['chicken', 'bbq', 'karahi', 'chickenSalan', 'kebabs', 'qeema', 'beef', 'mutton', 'fish'].includes(id)) && !(a.diet === 'whitemeat' && ['beef', 'mutton', 'qeema'].includes(id)) && !(av.has('egg') && id === 'eggs') && !(av.has('dairy') && ['greekYogurt', 'lassi', 'dahi', 'paneer'].includes(id)) && !(av.has('nuts') && ['nuts', 'peanutButter'].includes(id)));
+    list = list.filter(id => !refused.includes(id) && !(a.diet === 'nobeef' && id === 'beef') && !(['veg', 'eggetarian', 'vegan'].includes(a.diet) && ['chicken', 'bbq', 'karahi', 'chickenSalan', 'kebabs', 'qeema', 'beef', 'mutton', 'fish', 'salmon'].includes(id)) && !(a.diet === 'whitemeat' && ['beef', 'mutton', 'qeema'].includes(id)) && !(av.has('egg') && id === 'eggs') && !(av.has('dairy') && ['greekYogurt', 'lassi', 'dahi', 'paneer'].includes(id)) && !(av.has('nuts') && ['nuts', 'peanutButter'].includes(id)));
     if (list.length < 2) list = [...new Set([...list, ...(kind === 'main' ? ['daal', 'sabzi', 'rice', 'roti'] : kind === 'breakfast' ? ['roti', 'oats', 'chai'] : ['fruit'])])];
     a.likes[kind] = list;
   }
@@ -97,4 +143,4 @@ export function refusedFoods(text) {
   return [...ids].map(id => ({ id, key: `${FOODS[id].ref.t}:${FOODS[id].ref.id}`, name: FOODS[id].name }));
 }
 /** "I don't like…" / "…nahi pasand": a message that tells QK what not to suggest. */
-export const saysDislike = text => /lactose|gluten|allerg|intoleran|celiac|coeliac|\b(don'?t|dont|do not|never) (like|eat|want)|\bhate\b|\bnot a fan\b|nahi pasand|pasand nahi|nahi khata|nahi khati|نہیں کھاتا|پسند نہیں|पसंद नहीं|नहीं खाता/i.test(String(text || ''));
+export const saysDislike = text => /lactose|gluten|allerg|intoleran|celiac|coeliac|\bvegan\b|plant[- ]based|الرج|ایلرج|ہضم نہیں|ویگن|एलर्जी|\b(don'?t|dont|do not|never) (like|eat|want)|\bhate\b|\bnot a fan\b|nahi pasand|pasand nahi|nahi khata|nahi khati|نہیں کھاتا|پسند نہیں|पसंद नहीं|नहीं खाता/i.test(String(text || ''));

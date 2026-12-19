@@ -8,9 +8,37 @@ const counts = s => s && !s.demo && !s.guided && s.type !== 'W' && s.reps > 0;
 export const e1rm = (kg, reps) => kg > 0 && reps > 0 && reps <= 12 ? kg * (1 + reps / 30) : 0;
 const EPS = 0.01;
 
-/** Bests set by this one set, most important first: [{ kind, label }] (empty if none). */
+/**
+ * Technique (department finding T1, 18 Dec 2026): a set the camera judged counts toward a record only when no rep was
+ * flagged. Any fault in its tally, or reps judged not good (reps the camera could not judge, "unsure", are not faults),
+ * or an explicit technique/variation mismatch makes the comparison invalid, so the best is withheld, never shown.
+ * Manual sets (no camera) have no technique data and still count, as before.
+ */
+export function techniqueOk(s) {
+  if (!s) return false;
+  if (s.mismatch === true || s.formMismatch === true) return false;
+  const faults = Object.values(s.faults || {}).reduce((a, n) => a + (Number(n) > 0 ? Number(n) : 0), 0);
+  if (faults > 0) return false;
+  const reps = Number(s.reps) || 0, good = Number(s.good), unsure = Number(s.unsure) || 0;
+  // Reps the person added by hand after the camera missed them (s.edited) were never judged: not faults either.
+  if (!s.manual && !s.edited && s.good !== undefined && s.good !== null && Number.isFinite(good) && reps - good - unsure > 0) return false;
+  return true;
+}
+/** Bests this set WOULD have set but for its technique: { kind, label, reason: 'technique' } or null (for a neutral note). */
+export function withheldBest(sessions, set) {
+  if (!counts(set) || techniqueOk(set)) return null;
+  const b = rawBests(sessions, set)[0];
+  return b ? { ...b, reason: 'technique' } : null;
+}
+
+/** Bests set by this one set, most important first: [{ kind, label }] (empty if none). A set with a technique fault
+ *  sets none (T1); earlier sets, faulty or not, still stand as the mark to beat, so a best is never claimed below a
+ *  weight already lifted. */
 export function newBests(sessions, set) {
-  if (!counts(set)) return [];
+  if (!counts(set) || !techniqueOk(set)) return [];
+  return rawBests(sessions, set);
+}
+function rawBests(sessions, set) {
   const before = (sessions || []).filter(s => s.ex === set.ex && counts(s) && s.at < set.at);
   if (!before.length) return [];
   const out = [];
@@ -32,4 +60,18 @@ export function bestsFor(sessions, ex) {
   const all = (sessions || []).filter(s => s.ex === ex && counts(s));
   const top = (f) => all.reduce((b, s) => (f(s) > (b ? f(b) : 0) ? s : b), null);
   return { heaviest: top(s => s.kg || 0), bestE1: top(s => e1rm(s.kg, s.reps)), mostReps: top(s => s.reps) };
+}
+
+/**
+ * End-of-block recap (comparison doc 2026-12-06 fix #13, like Hevy's monthly report): for the exercises trained both in
+ * the first 10 days and the last 10 days of a block, the best estimated 1-rep max then and now. Most-trained first.
+ * Returns [{ ex, from, to }] with kg rounded to 0.5 (at most `max` rows).
+ */
+export function blockRecap(sessions, start, end, { max = 3 } = {}) {
+  const W = 10 * 864e5, inBlock = (sessions || []).filter(s => counts(s) && s.kg > 0 && s.at >= start && s.at < end);
+  const by = new Map();
+  for (const s of inBlock) { const r = by.get(s.ex) || { ex: s.ex, n: 0, from: 0, to: 0 }; r.n++; const e = e1rm(s.kg, s.reps);
+    if (s.at < start + W) r.from = Math.max(r.from, e); if (s.at >= end - W) r.to = Math.max(r.to, e); by.set(s.ex, r); }
+  const half = x => Math.round(x * 2) / 2;
+  return [...by.values()].filter(r => r.from > 0 && r.to > 0).sort((a, b) => b.n - a.n).slice(0, max).map(r => ({ ex: r.ex, from: half(r.from), to: half(r.to) }));
 }

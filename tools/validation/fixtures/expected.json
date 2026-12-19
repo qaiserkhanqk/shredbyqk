@@ -1,0 +1,53 @@
+{
+ "label": "SYNTHETIC FIXTURE — checks the tool only, not observed data. Physical validation: NOT RUN.",
+ "seed": 20261217,
+ "people": 12,
+ "sessions": [
+  "S1",
+  "S2"
+ ],
+ "trials": 3,
+ "metrics": {
+  "knee": {
+   "qk-deep-A": {
+    "bias": 2.0,
+    "personSd": 1.0,
+    "trialSd": 2.0,
+    "proportionalSlope": 0.0
+   },
+   "comparator-B": {
+    "bias": -1.0,
+    "personSd": 0.5,
+    "trialSd": 1.5,
+    "proportionalSlope": 0.0
+   }
+  },
+  "jump": {
+   "qk-deep-A": {
+    "bias": 1.5,
+    "personSd": 0.3,
+    "trialSd": 1.0,
+    "proportionalSlope": 0.1
+   }
+  },
+  "contact": {
+   "qk-deep-A": {
+    "bias": 8.0,
+    "personSd": 2.0,
+    "trialSd": 6.0,
+    "proportionalSlope": 0.0
+   }
+  }
+ },
+ "tinyExact": {
+  "mae": 1.0,
+  "rmse": 1.224744871391589,
+  "bias": 0.5,
+  "sd": 1.2909944487358056
+ },
+ "coverage": {
+  "contact": "12 of 72 trials withheld (S2, third trial) -> 83.3 %",
+  "knee qk-deep-A": "1 of 72 failed",
+  "jump": "3 not_run (P912 S2; excluded from attempted)"
+ }
+}
