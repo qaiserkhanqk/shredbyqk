@@ -19,8 +19,8 @@ import { allScores, scoreSummary } from './scores.js';
 import { forSync as habitsForSync } from './habits.js';
 import { forSync as painForSync } from './jointflag.js';
 import { LIB as PAIN_LIB } from './library.js';
-import { shareRow } from './rehab-share.js';
-import { reviewForSync, pendingReview, markReviewsSent } from './joints.js';
+import { shareRow, shareWork, dropStale, ackShareUpload, ackShareRemoval } from './rehab-share.js';
+import { reviewToSend, ackReview } from './joints.js';
 import { submissionRow, sharedPlace } from './menushare.js';
 import { perfSummary } from './coachperf.js';
 import { forSync as correctivesForSync } from './weaklinks.js';
@@ -312,17 +312,39 @@ export async function pushAll(cloud, S, mark = {}) {
   try { await cloud.updateMe({ cycle_flag: null }); } catch (e) { console.warn('cycle flag sync skipped:', e.message); }
   try { await cloud.updateMe({ brain: brainForSync(S) }); } catch (e) { console.warn('day brain sync skipped:', e.message); }
   // Rehab: only a programme the patient agreed to share (js/rehab-share.js), and deletes for ones they stopped sharing.
-  // Own try, so a server without the rehab_records table still syncs everything else.
+  // 19 Dec 2026 (follow-up Phase 3): the latest explicit decision controls. Removals made stale by a newer "share" are
+  // dropped, never run after the upload; each step is checked against the decision right before it goes, and its reply
+  // is applied only to the decision (revision) it carried and only while the same account is signed in. A decision
+  // changed during a call is handled in the next pass of this same sync. Each step has its own try, so a server
+  // without the rehab_records table still syncs everything else.
+  {
+    const done = new Set(), same = () => cloud.uid === uid && (!S.ownerUid || S.ownerUid === uid);
+    for (let pass = 0; pass < 3 && same(); pass++) {
+      const R = S.rehab || {}, { ops, stale } = shareWork(R, uid); dropStale(R, stale);
+      const todo = ops.filter(o => !done.has(`${o.op}:${o.id}:${o.rev}`)); if (!todo.length) break;
+      for (const o of todo) {
+        const key = `${o.op}:${o.id}:${o.rev}`;
+        if (!same() || !shareWork(S.rehab || {}, uid).ops.some(x => `${x.op}:${x.id}:${x.rev}` === key)) continue; // decision changed
+        done.add(key);
+        try {
+          if (o.op === 'upsert') { const row = shareRow(uid, S.rehab.active, S.profile); if (!row) continue; await cloud.upsert('rehab_records', [row], 'client_id,programme_id'); }
+          else await cloud.deleteRehab(o.id);
+          if (!same()) break; // the account changed while this was on the network: the reply is not applied
+          (o.op === 'upsert' ? ackShareUpload : ackShareRemoval)(S.rehab || {}, o, uid);
+        } catch (e) { console.warn('rehab sync skipped:', e.message); }
+      }
+    }
+  }
+  // "Ask my physio to review me" (js/joints.js): queued on the phone, sent here. Only the revision the server took is
+  // acknowledged (19 Dec 2026, follow-up Phase 3): wording edited while an earlier one was uploading stays waiting and
+  // goes again as the same request. Own try, so a server without the review_request column still syncs everything else.
   try {
-    const R = S.rehab || {}, row = shareRow(uid, R.active, S.profile);
-    if (row) await cloud.upsert('rehab_records', [row], 'client_id,programme_id');
-    for (const id of R.unshare || []) await cloud.deleteRehab(id);
-    if (R.unshare?.length) R.unshare = [];
-  } catch (e) { console.warn('rehab sync skipped:', e.message); }
-  // "Ask my physio to review me" (js/joints.js): queued on the phone, sent here, marked sent only once it got through.
-  // Own try, so a server without the review_request column still syncs everything else.
-  try {
-    if (S.joints && pendingReview(S.joints)) { await cloud.updateMe({ review_request: reviewForSync(S.joints) }); markReviewsSent(S.joints); }
+    for (let pass = 0; pass < 3 && S.joints && cloud.uid === uid && (!S.ownerUid || S.ownerUid === uid); pass++) {
+      const t = reviewToSend(S.joints); if (!t) break;
+      await cloud.updateMe({ review_request: t.payload });
+      if (cloud.uid !== uid || (S.ownerUid && S.ownerUid !== uid)) break; // account changed meanwhile: not counted as sent
+      ackReview(S.joints, t);
+    }
   } catch (e) { console.warn('review request sync skipped:', e.message); }
   // Menus the client photographed for QK to approve. Own try: servers without the table skip it.
   try {

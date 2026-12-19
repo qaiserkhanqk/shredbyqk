@@ -246,12 +246,15 @@ function oxfordCard() {
 
 /* ---------- 5. Ask my physio to review me ---------- */
 function reviewPanel() {
-  const j = J(), pend = JT.pendingReview(j), last = [...j.reviews].filter(r => r.sentAt).sort((a, b) => b.at - a.at)[0];
+  const j = J(), pend = JT.pendingReview(j);
   const cloud = ctx.cloud?.(), linked = !!(cloud?.signedIn && ctx.S.cloud?.coach);
+  // Truthful delivery wording (19 Dec 2026, follow-up Phase 3): "Waiting to send" until the server took this exact
+  // wording, then "Sent to your physio", which never claims the physio has read it.
+  const st = JT.reviewStatus(j, { linked, fmt: fmtAt });
   return `<p class="small" style="margin:0">Tell your physio you'd like them to look at your progress. They see it with your shared record.</p>
     <label class="field">What's changed? (optional)<textarea id="jrWhy" maxlength="300" placeholder="e.g. More knee swelling this week">${esc(pend?.reason || '')}</textarea></label>
     <button class="cta" type="button" id="jrSend">${pend ? 'Update my request' : 'Ask my physio to review me'}</button>
-    <p class="small" style="margin:0" id="jrStatus" role="status">${pend ? (linked ? `Request saved on ${esc(fmtAt(pend.at))}. It goes at the next sync.` : `Request saved on ${esc(fmtAt(pend.at))}, waiting to send. The coach server isn't connected on this phone, so it can't reach your physio yet. It goes automatically once you sign in and join your physio in Settings.`) : last ? `Last request sent on ${esc(fmtAt(last.sentAt))}.` : ''}</p>
+    <p class="small" style="margin:0" id="jrStatus" role="status">${esc(st.text)}</p>
     <div class="alert"><span class="small">${esc(JT.REVIEW_NOTE)} If you feel very unwell or something sudden and severe happens, call an ambulance (${esc(ambulanceLine('en'))}).</span></div>`;
 }
 
@@ -338,6 +341,6 @@ async function onClick(e) {
     const cloud = ctx.cloud?.(), linked = !!(cloud?.signedIn && ctx.S.cloud?.coach);
     if (linked) { try { await ctx.syncNow?.(); } catch {} }
     renderJoints();
-    ctx.toast(linked ? (JT.pendingReview(j) ? 'Saved. It will be sent at the next sync.' : 'Sent to your physio') : 'Saved on this phone. It will be sent once you are connected to your physio.');
+    ctx.toast(linked ? (JT.pendingReview(j) ? 'Saved on this phone. Waiting to send.' : 'Sent to your physio') : 'Saved on this phone. It will be sent once you are connected to your physio.');
   }
 }

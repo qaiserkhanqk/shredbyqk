@@ -60,7 +60,7 @@ import { flareOn } from './rheum.js';
 import { rangeTests, rangeProfile, adaptExercises, rangeLine, changeWords, rangeDiff, RANGE_RULES } from './rehab-range.js';
 import { savedAnswers, rememberAnswers, answersCheck, lastPlanFor, flagAck, flagBanner, ACK_WORDS } from './rehab-flow.js';
 import { rehabReminders, reminderDue, defaultDays as remindDefaultDays, validRemind, remindWords, WEEKDAYS, REMIND_ID_BASE, REMIND_MAX } from './rehab-remind.js';
-import { setShare, rehabRecord, recordCsv, exportName, programmeId } from './rehab-share.js';
+import { decideShare, shareStatus, rehabRecord, recordCsv, exportName } from './rehab-share.js';
 import { imagingOn, scanRulesOn } from './rehab-imaging.js'; // scan reports in rehab intake: flag OFF until QK approves (docs/medgemma2-recommendation.html)
 import * as IMG from './rehab-imaging-ui.js';
 import * as SCAN from './rehab-scan-ui.js'; // tick-list rules: change the plan only with scanRules on (off until QK + physio sign docs/scan-rules-evidence.html)
@@ -3712,7 +3712,7 @@ if (cloud) {
   $('#clVerify').onclick = async () => { try { await cloud.verify($('#clEmail').value, $('#clCode').value);
     twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); resetBoard('account'); if (owner.claim(S, cloud.uid, { vault: await cycleVault() }) === 'other') { cloud.signOut(); S.cloud = {}; toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
   $('#clJoin').onclick = async () => {
-    try { const name = await cloud.joinCoach($('#clInvite').value.trim()); if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) setShare(S.rehab.active, false); persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
+    try { const name = await cloud.joinCoach($('#clInvite').value.trim()); if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) decideShare(S.rehab, S.rehab.active, false, { owner: S.ownerUid || cloud.uid }); /* queued removal too, for servers whose join_coach predates the server-side delete (19 Dec 2026) */ persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(cloud).catch(() => {}); toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
   };
   // Signing out forgets the board standing and ends usage sharing for that account (17 Dec 2026, brief §1B).
@@ -5439,7 +5439,7 @@ function renderRehabDashboard() {
       ${painSeries.length >= 2 ? `<span class="eyebrow">Pain during exercise (worst each day)</span>${lineChart(painSeries, { min: 0, max: 10, labels: painSeries.map((_, i) => String(i + 1)) })}` : ''}</div>
     </details>
     ${cloud || p.share?.on ? `<div class="card" id="shareCard"><div class="card-head" style="margin:0"><div><span class="eyebrow">Your physio's view</span><br><span class="small">${p.share?.on ? `Shared with your coach or physio since ${fmtDate(p.share.since ?? p.share.at)}` : 'Not shared'}</span></div><button type="button" class="ghost" id="shareBtn">${p.share?.on ? 'Change' : 'Share'}</button></div>
-      <span class="muted small">${p.share?.on ? (cloud?.signedIn && S.cloud?.coach ? 'Updates each time the app syncs.' : 'Sign in and join your coach in Settings, so it can reach them.') : 'Lets the coach or physio you joined see this programme between visits.'}</span></div>` : '' /* no server yet: hide a share that would go nowhere (comparison doc fix #14) */}
+      <span class="muted small">${p.share?.on ? (cloud?.signedIn && S.cloud?.coach ? esc(shareStatus(p, S.rehab).text) : 'Sign in and join your coach in Settings, so it can reach them.') : ['removing', 'removed'].includes(shareStatus(p, S.rehab).state) ? esc(shareStatus(p, S.rehab).text) : 'Lets the coach or physio you joined see this programme between visits.'}</span></div>` : '' /* no server yet: hide a share that would go nowhere (comparison doc fix #14) */}
     <div class="card" id="remindCard"><div class="card-head" style="margin:0"><div><span class="eyebrow">Reminders</span><br><span class="small">${p.paused ? 'Off while the programme is paused' : esc(p.remind?.on ? remindWords(p.remind) : 'Off')}</span></div><button type="button" class="ghost" id="remindBtn"${p.paused ? ' disabled' : ''}>${p.remind?.on ? 'Change' : 'Set up'}</button></div>
       <span class="muted small">On session days, the morning after, and when the weekly check-in is due. The lock screen only says "Rehab".</span></div>
     ${imagingOn() ? '<div id="imagingCard"></div>' : ''}
@@ -5487,7 +5487,7 @@ function openShare() {
       : 'The coach or physio you joined in Settings will see this programme: your injury, phase, every measurement and how it was taken, check-ins, pain ratings, questionnaire scores, warning-sign pauses, the programme log, and your symptom diary and joint map if you keep them (never your medicines). It is stored on the app\'s server, and only they and you can read it. You can stop at any time.'}</p></div>
     <div class="btn-row"><button class="ghost" type="button" id="shNo">${on ? 'Keep sharing' : 'Not now'}</button><button class="${on ? 'stop' : 'cta'}" type="button" id="shYes">${on ? 'Stop sharing' : 'I agree, share it'}</button></div>`);
   $('#shNo').onclick = closeSheet;
-  $('#shYes').onclick = () => { setShare(p, !on); if (on) (S.rehab.unshare ||= []).push(programmeId(p)); persist(); closeSheet(); renderRehab(); toast(on ? 'Sharing stopped' : 'Shared with your coach or physio'); if (cloud?.signedIn) syncNow(); };
+  $('#shYes').onclick = () => { decideShare(S.rehab, p, !on, { owner: S.ownerUid || cloud?.uid || null }); persist(); /* latest decision wins, revisioned (19 Dec 2026, follow-up Phase 3) */ closeSheet(); renderRehab(); toast(on ? 'Sharing stopped' : 'Shared with your coach or physio'); if (cloud?.signedIn) syncNow(); };
 }
 
 const METHOD_LABEL = { camera: 'camera', sensor: 'phone on limb', clinician: 'clinician goniometer', entered: 'entered by you' };

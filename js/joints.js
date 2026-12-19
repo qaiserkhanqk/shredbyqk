@@ -25,6 +25,7 @@ export function ensure(J) {
   J ||= {};
   J.v ||= VERSION; J.diary ||= {}; J.flares ||= []; J.jointLog ||= {}; J.meds ||= []; J.doses ||= [];
   J.fn ||= []; J.oxford ||= []; J.reviews ||= []; J.bone ||= null;
+  for (const r of J.reviews) normaliseReview(r);
   return J;
 }
 
@@ -381,20 +382,62 @@ export function recordOxford(J, kind, side, answers, now = Date.now()) {
 }
 
 /* ---------------------------------------------------------------- 5. Ask my physio to review me -------------------- */
+// 19 Dec 2026 (follow-up brief, Phase 3): each request has an identity that never changes (id) and a revision (rev)
+// that goes up with every edit. The server's acceptance of an upload acknowledges only the revision that upload
+// carried (ackRev), so a reason edited while an earlier wording is uploading stays waiting and is sent again as the
+// same request, never a duplicate. "Sent" means the server took the latest wording; it never means the physio read it.
+// Older saved requests (no id) read as revision 1, sent if they had a sent date.
+function normaliseReview(r) {
+  if (!r.id) r.id = `rv_${Number(r.at || 0).toString(36)}`;
+  if (!(r.rev >= 1)) r.rev = 1;
+  if (r.ackRev == null) r.ackRev = r.sentAt ? r.rev : 0;
+  if (r.createdAt == null) r.createdAt = r.at;
+  return r;
+}
+const waiting = r => r.rev > (r.ackRev || 0);
 export function requestReview(J, reason, now = Date.now()) {
   ensure(J);
   const text = String(reason || '').trim().slice(0, 300);
-  const pending = J.reviews.find(r => !r.sentAt);
-  if (pending) { pending.reason = text; pending.at = now; return pending; } // one request waiting at a time
-  const r = { at: now, reason: text, sentAt: null }; J.reviews.push(r); J.reviews = J.reviews.slice(-20); return r;
+  const pending = J.reviews.find(waiting);
+  if (pending) { // one request waiting at a time: an edit is a new revision of it, a repeated tap changes nothing
+    if (pending.reason !== text) { pending.reason = text; pending.at = now; pending.rev += 1; pending.sentAt = null; }
+    return pending;
+  }
+  const r = { id: `rv_${now.toString(36)}_${Math.random().toString(36).slice(2, 6)}`, createdAt: now, at: now, reason: text, rev: 1, ackRev: 0, sentAt: null };
+  J.reviews.push(r); J.reviews = J.reviews.slice(-20); return r;
 }
-export const pendingReview = J => ensure(J).reviews.find(r => !r.sentAt) || null;
-/** What goes to the coach server (profiles.review_request): the newest request, or null. */
+export const pendingReview = J => ensure(J).reviews.find(waiting) || null;
+const newestReview = J => [...ensure(J).reviews].sort((a, b) => b.at - a.at)[0] || null;
+/** What goes to the coach server (profiles.review_request): the newest request, with its id and revision, or null. */
 export function reviewForSync(J) {
-  const r = [...ensure(J).reviews].sort((a, b) => b.at - a.at)[0];
-  return r ? { at: new Date(r.at).toISOString(), reason: r.reason || '' } : null;
+  const r = newestReview(J);
+  return r ? { id: r.id, rev: r.rev, at: new Date(r.at).toISOString(), reason: r.reason || '' } : null;
 }
-export function markReviewsSent(J, now = Date.now()) { for (const r of ensure(J).reviews) if (!r.sentAt) r.sentAt = now; }
+/** The upload to make now: the waiting request's payload and the revision it carries, or null when nothing waits. */
+export function reviewToSend(J) {
+  const p = pendingReview(J); if (!p) return null;
+  return { id: p.id, rev: p.rev, payload: { id: p.id, rev: p.rev, at: new Date(p.at).toISOString(), reason: p.reason || '' } };
+}
+/** The server took `sent` ({ id, rev }): acknowledge that revision only. A late or obsolete acknowledgement never
+ *  undoes a newer one, and a newer wording stays waiting. Returns true when the latest wording is now sent. */
+export function ackReview(J, sent, now = Date.now()) {
+  const r = ensure(J).reviews.find(x => x.id === sent?.id); if (!r || !(sent.rev >= 1)) return false;
+  if (sent.rev > (r.ackRev || 0)) { r.ackRev = Math.min(sent.rev, r.rev); r.ackAt = now; }
+  if (!waiting(r) && !r.sentAt) r.sentAt = now;
+  return !waiting(r);
+}
+/** Older callers: mark everything sent. Sync no longer uses this (it cannot tell which wording got through). */
+export function markReviewsSent(J, now = Date.now()) { for (const r of ensure(J).reviews) if (waiting(r)) ackReview(J, { id: r.id, rev: r.rev }, now); }
+/** Delivery status in plain words, for the "Ask my physio" screen. Never says the physio has seen or read it. */
+export function reviewStatus(J, { linked = true, fmt = t => new Date(t).toLocaleDateString() } = {}) {
+  const p = pendingReview(J);
+  if (p) {
+    const earlier = p.ackRev > 0 ? ` An earlier version reached the server on ${fmt(p.ackAt || p.at)}; your latest change is not sent yet.` : '';
+    return { state: 'waiting', text: `Saved on this phone on ${fmt(p.at)}, waiting to send.${earlier}${linked ? ' It goes at the next sync.' : ' The coach server isn\'t connected on this phone, so it can\'t reach your physio yet. It goes automatically once you sign in and join your physio in Settings.'}` };
+  }
+  const last = [...ensure(J).reviews].filter(r => r.sentAt).sort((a, b) => b.at - a.at)[0];
+  return last ? { state: 'sent', text: `Sent to your physio on ${fmt(last.sentAt)}. That means it reached the app's server; it does not mean your physio has read it yet.` } : { state: 'none', text: '' };
+}
 export const REVIEW_NOTE = 'This is not urgent care. Your physio may not see it for a few days.';
 
 /* ---------------------------------------------------------------- Export into the rehab record ------------------- */
@@ -411,7 +454,7 @@ export function selfLogSummary(J, { now = Date.now(), days = 90 } = {}) {
   return { v: VERSION, from, generatedAt: now, diary, flares, joints, buildUp: b.ready ? buildUpWords(b) : [],
     function: J.fn.filter(r => r.at >= keyTime(from) - DAY / 2).map(({ at, joint, value }) => ({ at, joint, value })),
     oxford: J.oxford.map(({ at, kind, side, total }) => ({ at, kind, side, total })),
-    reviews: J.reviews.map(({ at, reason, sentAt }) => ({ at, reason, sentAt })) };
+    reviews: J.reviews.map(({ id, rev, at, reason, sentAt }) => ({ id, rev, at, reason, sentAt })) };
 }
 
 /** CSV rows (same columns as js/rehab-share.js recordRows) for the self-log. */
