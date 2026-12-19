@@ -55,13 +55,14 @@ function pickAction(ctx = {}) {
     return { eyebrow: s.eyebrow || 'Today', line: `${ctx.name || s.title || 'Your session'}${ctx.minutes ? `, about ${ctx.minutes} min` : ''}.`, cta: optional ? 'Start optional workout' : 'Start today\'s workout', act: 'start' };
   }
   if (kind === 'restTrain' || kind === 'rest') return { eyebrow: 'Rest day', line: 'Rest is part of the plan. A short walk or calm session is plenty.', cta: 'Calm now', act: 'start' };
-  // The step chose calm on purpose (calm is the person's focus today, or their check-in says recover): keep that choice
-  // whatever the clock says (journey brief check 05). A plain quiet day (no reason given) still follows the clock.
-  if (kind === 'calm' && CHOSEN_CALM.includes(s.eyebrow)) return { eyebrow: s.eyebrow, line: `${s.title || 'Five minutes of calm'}.`, cta: s.cta || 'Calm now', act: 'calm' };
   // No session to start: follow the clock.
   if (hour < 12 && hour >= 4 && !ctx.feelAnswered) return { eyebrow: 'This morning', line: 'How do you feel today? One tap shapes today\'s plan.', cta: 'Answer', act: 'feel' };
   if (hour >= 21 || hour < 4) return { eyebrow: 'Tonight', line: 'Time to wind down. Slow breathing is here if you want it.', cta: 'Calm now', act: 'calm' };
   if (ctx.weighDue) return { eyebrow: 'Check-in day', line: 'A quick weigh-in keeps your food plan on track.', cta: 'Weigh in', act: 'weigh' };
+  // The step chose calm on purpose (calm is the person's focus today, or their check-in says recover): once the morning
+  // question is answered and before night, that choice beats the meal prompt (journey brief check 05). The morning
+  // question, the night wind-down and a check-in day's weigh-in keep their places [J]. A plain quiet day still offers food.
+  if (kind === 'calm' && CHOSEN_CALM.includes(s.eyebrow)) return { eyebrow: s.eyebrow, line: `${s.title || 'Five minutes of calm'}.`, cta: s.cta || 'Calm now', act: 'calm' };
   if (!ctx.mealsToday) return { eyebrow: 'Today', line: 'Nothing logged yet today. Add what you\'ve eaten.', cta: 'Log a meal', act: 'food' };
   if (kind === 'reviewDay' || kind === 'done') return { eyebrow: 'Done today', line: 'Today\'s session is done. Nice work.', cta: 'See my week', act: 'week' };
   return { eyebrow: 'Today', line: 'You\'re up to date. Log your next meal when you eat.', cta: 'Log a meal', act: 'food' };

@@ -57,7 +57,9 @@ export function reasonFor(act, kind = '', { optional = false, sub = '', eyebrow 
   const k = String(kind || '');
   if (act === 'calm' && k === 'calm') {
     if (eyebrow === 'Recovery day') return 'Your check-in says recover today.';
-    if (eyebrow === 'Done for today') return Number.isFinite(hour) && !(hour >= 21 || hour < 4) ? 'Today\'s session is done. Winding down helps recovery.' : 'It is late, and sleep comes next.';
+    const night = Number.isFinite(hour) && (hour >= 21 || hour < 4);
+    if (eyebrow === 'Done for today') return Number.isFinite(hour) && !night ? 'Today\'s session is done. Winding down helps recovery.' : 'It is late, and sleep comes next.';
+    if (night) return 'It is late, and sleep comes next.'; // the card chose calm for the hour (js/todaycard.js)
     return 'Calm is your focus today.';
   }
   if (act === 'food' && Number.isFinite(mealsToday) && mealsToday > 0) return 'Add each meal when you eat, and today\'s totals stay right.';
