@@ -31,7 +31,8 @@ const photoOK = () => !!PHOTO_CONFIG.endpoint && aiAllowed() && !cloudFoodState(
 const photoMinor = () => !!PHOTO_CONFIG.endpoint && !aiAllowed();
 import { lookupBarcode, loadSaved, canScan, scanFrom, canScanNative, scanNative } from './barcode.js';
 import { portionFactor, factors, studyCSV, studySummary, compareStudy, densityFor, DEPTH_PASS } from './calibrate.js';
-import { DEPTH_FLAGS, mealVolume, depthPortion, dishProfile, matchDish, shapeOf } from './fooddepth.js'; // depth from the LiDAR food camera
+import { DEPTH_FLAGS, mealVolume, dishProfile, matchDish, shapeOf, reviewedPortion } from './fooddepth.js';
+import { applyShare, stepServings, scaleGrams, SHARES } from './portion.js'; // depth from the LiDAR food camera
 import { depthCameraReady, openFoodCam } from './foodcam-ui.js';
 let depthCam = false; // this phone has the LiDAR food camera (checked once at start)
 let emptySnap = null; // an empty dish snapped with depth: kept so "Read the photo anyway" can still send it
@@ -239,15 +240,15 @@ export function initFood(c) {
   depthCameraReady().then(v => { depthCam = v; });
   const snapIt = () => {
     if (photoMinor()) return applyPhotoGate(); if (!PHOTO_CONFIG.endpoint) return showNoEndpoint();
-    if (depthCam) return openFoodCam({ onNormal: () => $('#foodPhoto').click() }).then(r => { if (r?.file) { if (!emptyDish(r)) runPhoto(r.file, null, r.depth); } else if (r === 'normal') $('#foodPhoto').click(); });
+    if (depthCam) return openFoodCam({ onNormal: () => $('#foodPhoto').click() }).then(r => { if (r?.file) { if (!emptyDish(r)) runPhoto(r.file, null, r.depth, r.depthWhy); } else if (r === 'normal') $('#foodPhoto').click(); });
     $('#foodPhoto').click();
   };
   $('#foodPhotoBtn').onclick = snapIt;
+  // Add by hand (19 Dec 2026): the Quick add sheet, one tap from the add bar.
+  const man = $('#foodManual'); if (man) man.onclick = () => PLUS.open('quick', { meal: addTarget || nowMeal() });
   // No photo server yet (docs/SERVER-SETUP-CHECKLIST.md): hide Snap rather than show a button that does nothing useful
   // (QK's phone, 2026-11-30: "I'm tapping on it, but it's not working"). Under 18 or age unknown: hidden too, with one line.
   applyPhotoGate();
-  // From Today: switch to Food and open the camera in the same tap (browsers need the tap for the file picker).
-  const sm = $('#snapMeal'); if (sm) sm.onclick = () => { $('.tabs [data-tab=food]').click(); snapIt(); };
   $('#foodPhoto').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; if (photoMinor()) return applyPhotoGate(); runPhoto(f); };
   $('#foodQuick').onclick = onQuickClick;
   $('#foodDayNav').onclick = e => { const b = e.target.closest('[data-day]'); if (!b) return; viewDays = Math.max(-CAL_AHEAD, Math.min(CAL_MAX_BACK, viewDays + +b.dataset.day)); renderFood(); };
@@ -921,18 +922,27 @@ function initPlusUI() {
   const bar = $('#foodLeftBar'), screen = $('#food');
   if (bar && 'IntersectionObserver' in window) {
     let away = false, held = false;
-    const field = el => !!el?.closest?.('#food') && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(checkbox|radio|button)$/.test(el.type || '');
+    // 19 Dec 2026 (QK final brief §6): hidden while ANY text field has focus (the portion sheet and the camera sit
+    // outside #food), while a sheet is open, and while the on-screen keyboard has shrunk the visual viewport.
+    const field = el => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(checkbox|radio|button|range|file|submit|reset)$/.test(el.type || '') || el.isContentEditable === true);
     const typing = () => field(document.activeElement);
-    syncLeftBar = () => { bar.hidden = !away || held || !screen.classList.contains('on') || typing(); };
+    const sheetOpen = () => !!document.querySelector('#foodSheet:not([hidden]), #fcSheet, dialog[open]');
+    const keyboard = () => { const v = window.visualViewport; return !!v && v.height < window.innerHeight * 0.75; }; // [J] a quarter of the screen taken
+    syncLeftBar = () => { bar.hidden = !away || held || !screen.classList.contains('on') || typing() || sheetOpen() || keyboard(); };
     new IntersectionObserver(([en]) => { away = !en.isIntersecting; syncLeftBar(); }, { threshold: 0 }).observe($('#foodToday'));
     // Leaving or reopening the screen does not always move the summary in or out of view, so watch the screen's own
     // "on" class too: the bar is hidden in the same task the tab changes, never left showing for another screen.
-    if (typeof MutationObserver !== 'undefined') new MutationObserver(() => syncLeftBar()).observe(screen, { attributes: true, attributeFilter: ['class', 'hidden'] });
-    screen.addEventListener('focusin', () => syncLeftBar());
+    if (typeof MutationObserver !== 'undefined') {
+      new MutationObserver(() => syncLeftBar()).observe(screen, { attributes: true, attributeFilter: ['class', 'hidden'] });
+      const sh = $('#foodSheet'); if (sh) new MutationObserver(() => syncLeftBar()).observe(sh, { attributes: true, attributeFilter: ['hidden'] });
+      new MutationObserver(() => syncLeftBar()).observe(document.body, { childList: true }); // the depth camera sheet comes and goes
+    }
+    document.addEventListener('focusin', () => syncLeftBar());
     // Leaving a field (tapping Clear, Save, a result) must not make the bar appear under the finger between touch-down
     // and touch-up: that lost the tap (found by tests/food.e2e.cjs, 18 Dec 2026). It comes back with the next scroll.
-    screen.addEventListener('focusout', e => { if (field(e.target)) held = true; });
+    document.addEventListener('focusout', e => { if (field(e.target)) held = true; syncLeftBar(); });
     window.addEventListener('scroll', () => { if (held) { held = false; syncLeftBar(); } }, { passive: true });
+    window.visualViewport?.addEventListener('resize', () => syncLeftBar());
   }
   $('#foodEvents') && ($('#foodEvents').onclick = e => PLUS.onEventsClick(e));
 }
@@ -1002,12 +1012,14 @@ export function renderFood() {
     ${today ? dayWhy(t) : viewDays > 0 && t?.day && (t.day.event || t.day.big) ? dayWhy(t) : ''}
     ${t?.held && t.held !== 'break' ? `<p class="muted small" id="heldWhy" style="margin:4px 0">${esc(t.heldWhy)}</p>` : ''}
     ${(why => why ? `<p class="small" id="heldStillLosing" style="margin:4px 0">${esc(N.STILL_LOSING_TEXT[why])}</p>` : '')(N.stillLosingWhy(ctx.S.profile, weightTrend([...F().weights, ...(ctx.S.scans || []).filter(s => s.weight).map(s => ({ at: s.at, kg: +s.weight }))], Date.now(), 28)))}
-    ${pn ? `<div class="pnudge"><span class="small"><b>${tr('Protein left')} ${pn.left} g.</b> ${pn.ideas.length ? tr('One tap:') : tr('None of the quick ideas fit what you avoid.')}</span><div class="chips-scroll">${pn.ideas.map(i => `<button type="button" class="mchip" data-pidea="${i.id}">${esc(i.label)} · ${i.protein} g</button>`).join('')}</div></div>` : ''}
     ${t ? '' : `<p class="muted small" style="margin:0">${tr('Add your weight, height and age to see how much to eat each day.')}</p><button type="button" class="cta full" data-settargets>${tr('Set my targets')}</button>`}
     ${today ? breakCard() : ''}
     ${welcomeBack()}`;
   // Water and steps (15 Dec 2026, launch brief §05 order 4): below the food log, so the plan and supplements sit near the top.
+  // The protein ideas (19 Dec 2026, QK final brief §6): moved from the day summary to here, so the summary stays compact
+  // and "Snap your meal" sits right under it, also on a small phone. Same buttons and handler (#foodDaily shares it).
   { const dly = $('#foodDaily'); if (dly) { dly.innerHTML = viewDays < 0 ? '' : `
+    ${pn ? `<div class="pnudge"><span class="small"><b>${tr('Protein left')} ${pn.left} g.</b> ${pn.ideas.length ? tr('One tap:') : tr('None of the quick ideas fit what you avoid.')}</span><div class="chips-scroll">${pn.ideas.map(i => `<button type="button" class="mchip" data-pidea="${i.id}">${esc(i.label)} · ${i.protein} g</button>`).join('')}</div></div>` : ''}
     ${today ? `<div class="water water-l"><div class="water-top"><span class="eyebrow">${tr('Water')}</span><span class="data" id="waterNow">${fmtL(glasses)} / ${fmtL(wGoal)}</span></div>
       <div class="bar water-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${litres(wGoal)}" aria-valuenow="${litres(glasses)}" aria-label="Water today, in litres"><i style="width:${Math.min(100, Math.round(glasses / wGoal * 100))}%"></i></div>
       ${trainedToday ? `<span class="muted small">${tr('training day')}: half a litre more</span>` : ''}
@@ -1434,7 +1446,11 @@ function onSheetClick(e) {
   if (cur?.mode === 'scan') return;
   if (e.target.closest('#fsMenuSnap')) return $('#fsMenuPhoto')?.click();
   const st = e.target.closest('[data-step]');
-  if (st) { const b = cur.opts.menuBase || 1, was = cur.opts.servings || 1; cur.opts.servings = Math.max(0.5 * b, Math.min(20 * b, was + +st.dataset.step * b)); if (cur.opts.grams) cur.opts.grams = Math.round(cur.opts.grams * cur.opts.servings / was); return renderSheetResult(); }
+  if (st) { // 19 Dec 2026: − never pushes ¼ up to ½ (js/portion.js); grams follow without rounding; a weighing no longer matches
+    const b = cur.opts.menuBase || 1, was = cur.opts.servings || b, next = stepServings(was, +st.dataset.step > 0 ? 1 : -1, b); if (next === null) return;
+    cur.opts.servings = next; if (cur.opts.grams) cur.opts.grams = scaleGrams(cur.opts.grams, was, next);
+    if (cur.weighedG) { cur.weighedG = null; const w = $('#fsWeighed'); if (w) w.value = ''; }
+    return renderSheetResult(); }
   const f = e.target.closest('[data-fam]');
   if (f) { // switch to another member of the family, keeping the portion
     const ref = { t: 'dish', id: f.dataset.fam }, keep = { servings: cur.opts.servings };
@@ -1504,6 +1520,7 @@ function editEntry(id) {
   if (snap?.ids?.includes(id)) snap.touched = true; // their correction wins over QK's double-check
   const custom = it.name !== N.lookup(it.ref)?.name ? it.name : null; // a place item keeps its own name
   const weigh = it.source === 'photo' && it.ref.t === 'dish';
+  const was = { servings: it.opts?.servings, grams: it.opts?.grams, ref: it.ref.id };
   openSheet(it.ref, it.opts, (o, ref, extra) => {
     if (ref.id !== it.ref.id) { delete it.photoG; delete it.weighedG; } // a different dish: the photo estimate no longer applies
     const days = Math.round((new Date(dayKeyOf(Date.now())) - new Date(dayKeyOf(it.at))) / DAYMS);
@@ -1511,6 +1528,11 @@ function editEntry(id) {
     Object.assign(it, entryFrom(ref, o, extra), { id: it.id, at, meal });
     if (weigh && ref.id === it.ref.id) { if (extra.weighedG) it.weighedG = extra.weighedG; else delete it.weighedG; }
     if (it.askPortion) { delete it.askPortion; it.portionConfirmed = true; } // saving the amount in the editor confirms it
+    // A photo draft corrected in the editor (19 Dec 2026): the saved amount becomes the plate's whole amount, so a share
+    // tapped afterwards ("A quarter") is a quarter of what they entered, typed grams included, and is never compounded.
+    if (snap?.base?.[it.id] && staged.some(x => x.id === it.id) && (o.servings !== was.servings || (o.grams || null) !== (was.grams || null) || ref.id !== was.ref)) {
+      snap.base[it.id] = { servings: it.opts.servings, ...(it.opts.grams ? { grams: it.opts.grams } : {}) }; snap.shareAt = null;
+    }
     ctx.persist(); renderFood(); renderSnap();
   }, 'Save', { name: custom, official: it.official, weigh, weighedG: it.weighedG, meal: it.meal });
 }
@@ -1699,26 +1721,41 @@ function emptyDish({ file, depth }) {
     <div class="btn-row"><button type="button" class="ghost" id="dishAnyway">Read the photo anyway</button></div></div>`;
   return true;
 }
-async function runPhoto(file, hint = null, depth = null) {
+// 19 Dec 2026 (QK final brief §6, review before logging): the read that may still place a card. Cancel, a newer read,
+// or an account switch replaces it, so a late answer is dropped instead of overwriting what is on screen.
+let activeRead = null, retryPhoto = null;
+const account = () => ctx.S?.ownerUid || '';
+async function runPhoto(file, hint = null, depth = null, depthWhy = null) {
   const box = $('#foodPhotoBox');
   // Words typed or said before snapping ("restaurant karahi, 2 naan") go with the photo as a hint.
   if (hint === null) { hint = $('#foodSearch').value.trim(); if (hint) { $('#foodSearch').value = ''; renderResults(); } }
   // A photo note that sounds unsafe: the help comes up and the words do not go with the photo (M1, 18 Dec 2026).
   if (hint && UN.noteSafety(hint)) { showFoodHelp(hint); hint = ''; }
-  box.hidden = false; box.innerHTML = '<div class="card snap-card"><b>Adding your meal…</b><p class="muted small" style="margin:6px 0 0">The app is naming each dish and counting portions.</p></div>';
-  const readId = uid(); // which read this is: a late double-check of an earlier read must not replace it
+  const readId = uid(), who = account(), dayAt = viewDays; // which read this is, whose, and for which day
+  activeRead = { id: readId, file };
+  const current = () => activeRead?.id === readId && account() === who;
+  // Still this read's "Reading…" card (the account changed underneath it): take it away. A newer read keeps its own card.
+  const dropRead = () => { if (activeRead?.id === readId) { activeRead = null; box.hidden = true; box.innerHTML = ''; } };
+  box.hidden = false; box.innerHTML = `<div class="card stack snap-card"><b>Reading your photo…</b><p class="muted small" style="margin:0">Nothing is logged until you check it and tap Log meal.</p><div class="btn-row"><button type="button" class="ghost" id="snapStop">${tr('Cancel')}</button></div></div>`;
   try {
-    const r = await recognise(file, { hint, plateCm: +F().plateCm || null, usual: usualDishes(), account: ctx.S?.ownerUid || '' }, better => {
+    const r = await recognise(file, { hint, plateCm: +F().plateCm || null, usual: usualDishes(), account: who }, better => {
       // QK's double-check came back. Swap it in only if it differs and they haven't touched the entries.
-      if (snap?.file !== file || snap.readId !== readId || snap.touched || sameRead(snapRead, better)) return;
+      if (snap?.file !== file || snap.readId !== readId || snap.touched || snap.logging || account() !== who || sameRead(snapRead, better)) return;
+      const keep = snap.ids.filter(id => staged.some(x => x.id === id)); if (keep.length !== snap.ids.length) return; // some were logged
       removeEntries(snap.ids, true); place(better); ctx.toast('The app double-checked your plate and updated it');
     });
+    if (!current()) return dropRead(); // cancelled, replaced by a newer photo, or another account: nothing from this read is shown
     let snapRead = r;
-    if (snap?.file === file) removeEntries(snap.ids, true); // re-reading the same photo with a note replaces the first try
+    activeRead = null;
+    if (snap?.file === file) removeEntries(snap.ids.filter(id => staged.some(x => x.id === id)), true); // re-reading the same photo with a note replaces the first try
     place(r);
   } catch (err) {
-    const why = { 'no-endpoint': 'Photo recognition isn’t switched on yet.', 'no-consent': cloudFoodState().off ? 'Food AI is off in Food settings, so nothing was sent. Search for the dish or say what you ate.' : 'Nothing was sent. Search for the dish or say what you ate instead.', 'sign-in': 'Reading photos needs you signed in to Shred (Me → Your coach). Until then, search or say what you ate.', offline: 'You’re offline, and reading a photo needs the internet. Search or say what you ate instead: that works without a signal.', busy: 'Lots of people are snapping right now (or today’s free photo limit is used up). Try again later, or search or say what you ate.', timeout: 'Reading the photo took too long. Search for the dish or say what you ate.', 'not-read': 'Couldn’t name the food in this photo. Search for the dish or say what you ate.' }[err.message] || 'Check your connection and try again, or search for the dish.';
-    box.innerHTML = `<div class="card stack"><b>Couldn’t read the photo</b><p class="muted small" style="margin:0">${esc(why)}</p><div class="btn-row"><button type="button" class="ghost" id="snapSearch">Search instead</button></div></div>`;
+    if (!current()) return dropRead();
+    activeRead = null;
+    const why = { 'no-endpoint': 'Photo recognition isn’t switched on yet.', 'no-consent': cloudFoodState().off ? 'Food AI is off in Food settings, so nothing was sent. Search for the dish or add it by hand.' : 'Nothing was sent. Search for the dish or add it by hand.', 'sign-in': 'Reading photos needs you signed in to Shred (Me → Your coach). Until then, search or say what you ate.', offline: 'You’re offline, and reading a photo needs the internet. Try again when you have a signal, or search: that works offline.', busy: 'Lots of people are snapping right now (or today’s free photo limit is used up). Try again later, or search or say what you ate.', timeout: 'Reading the photo took too long. Try again, or search for the dish.', 'not-read': 'Couldn’t name the food in this photo. Search for the dish or say what you ate.' }[err.message] || 'Check your connection and try again, or search for the dish.';
+    const again = !['no-endpoint', 'no-consent', 'sign-in', 'not-read'].includes(err.message);
+    retryPhoto = again ? { file, hint, depth, depthWhy } : null;
+    box.innerHTML = `<div class="card stack"><b>Couldn’t read the photo</b><p class="muted small" style="margin:0">${esc(why)} Nothing was logged.</p><div class="btn-row">${again ? '<button type="button" class="ghost" id="snapRetry">Try again</button>' : ''}<button type="button" class="ghost" id="snapSearch">Search instead</button>${err.message === 'no-consent' ? '<button type="button" class="ghost" id="snapManual">Add by hand</button>' : ''}</div></div>`;
   }
   function place(r) {
     // Food on a stove or a stall's display isn't a meal yet: don't log it unless the person says so.
@@ -1732,24 +1769,35 @@ async function runPhoto(file, hint = null, depth = null) {
     const guess = r.setting === 'restaurant' ? 'restaurant' : r.setting === 'home' ? 'home' : null;
     if (snap?.ids && snap.file !== file) removeEntries(snap.ids.filter(id => staged.some(x => x.id === id)), true); // an earlier photo never logged
     const photoId = uid();
-    // Depth from the LiDAR camera: the meal's food volume, kept on every entry of this snap. It changes the portions
-    // only with DEPTH_FLAGS.depthPortion on, which waits for the photo-versus-depth comparison (compareStudy).
+    // Depth from the LiDAR camera: the meal's food volume, kept on every entry of this snap as a measurement. It changes
+    // an amount only through reviewedPortion (js/fooddepth.js): switch on, study passed, ONE food, measured volume.
     const vol = depth ? mealVolume(depth, { plateMm: +F().plateCm ? +F().plateCm * 10 : null, dishes: F().myDishes || [] }) : null;
     const dishes = r.items.filter(i => i.dish);
-    const byDepth = DEPTH_FLAGS.depthPortion && vol?.ml > 0 ? depthPortion(dishes.map(i => ({ dish: i.dish, kind: N.DISH[i.dish].kind, photoG: N.estimate({ t: 'dish', id: i.dish }, { ...defaultOpts({ t: 'dish', id: i.dish }), servings: i.servings }).grams, servings: i.servings })), vol.ml, kind => densityFor(F().log, kind)) : null;
-    const ids = dishes.map((i, di) => {
+    const byDepth = (() => {
+      if (!DEPTH_FLAGS.depthPortion || dishes.length !== 1 || !(vol?.ml > 0)) return null;
+      const i = dishes[0], ref = { t: 'dish', id: i.dish }, kind = N.DISH[i.dish].kind;
+      return reviewedPortion({ volume: vol, verdict: compareStudy(F().log).verdict, item: { kind, photoG: N.estimate(ref, { ...defaultOpts(ref), servings: i.servings }).grams, servings: i.servings },
+        itemCount: dishes.length, density: densityFor(F().log, kind), clear: !(r.quality?.dark || r.quality?.blurry) });
+    })();
+    // The day the photo was snapped for: changing the date while the photo is read does not move the meal.
+    const sameDay = viewDays === dayAt;
+    let calibrated = false;
+    const ids = dishes.map(i => {
       const ref = { t: 'dish', id: i.dish }, pr = prefFor(ref);
       const style = pr.style || guess || F().style || 'home';
       // Learned from this person's weighings: e.g. the camera reads their katori 20% small.
-      const k = portionFactor(F().log, N.DISH[i.dish].kind), d = byDepth?.[di];
+      const k = portionFactor(F().log, N.DISH[i.dish].kind), d = byDepth;
+      if (k !== 1) calibrated = true;
       const servings = Math.max(0.5, Math.round((d ? i.servings * d.scale : i.servings * k) * 2) / 2);
       const opts = { ...defaultOpts(ref), servings, meat: i.meat, oil: i.oil, style, styleKnown: !!pr.style, portionSd: k === 1 ? 0.3 : 0.2 };
       // A photo picked from the gallery was taken earlier: log it when it was taken (today or yesterday).
       const taken = file?.lastModified, ago = taken ? Date.now() - taken : 0;
-      const when = !viewDays && ago > 20 * 60e3 && ago < 36 * 3600e3 ? { at: taken, meal: mealFor(taken, ramadan()) } : {};
+      const meal0 = addTarget || nowMeal();
+      const when = !dayAt && ago > 20 * 60e3 && ago < 36 * 3600e3 ? { at: taken, meal: mealFor(taken, ramadan()) }
+        : !sameDay ? { at: timeFor(meal0, dayAt, Date.now(), ramadan(), fastOn(dayAt)), meal: meal0 } : {};
       const e = addEntry(ref, opts, 'photo', { photo: photoId, ...when, stage: true });
       e.photoServings = i.servings; e.photoG = N.estimate(ref, { ...opts, servings: i.servings }).grams; // the raw photo estimate, for calibration
-      if (vol) { e.depthMl = vol.ml > 0 ? Math.round(vol.ml) : null; e.depthShape = vol.shape || null; e.depthMethod = vol.method || null; e.depthDishes = dishes.length; if (!(vol.ml > 0)) e.depthWhy = vol.why; if (d) e.portionFrom = 'depth'; }
+      if (vol) { e.depthMl = vol.ml > 0 ? Math.round(vol.ml) : null; e.depthShape = vol.shape || null; e.depthMethod = vol.method || null; e.depthDishes = dishes.length; if (vol.widthMm > 0) e.depthWidthMm = Math.round(vol.widthMm); if (!(vol.ml > 0)) e.depthWhy = vol.why; if (d) e.portionFrom = 'depth'; }
       if (i.alternative && N.DISH[i.alternative]) e.alt = i.alternative;
       // The answers disagreed on the amount (15 Dec 2026 audit: 0.5, 1 and 4 naan). Ask one short question, but only
       // when the answer matters: the lowest and highest amounts differ by 150 kcal or more (our judgement [J]).
@@ -1759,80 +1807,142 @@ async function runPhoto(file, hint = null, depth = null) {
       }
       return e.id;
     });
-    ctx.persist();
     const tot = ids.map(byId).reduce((a, e) => a + e.kcal, 0);
     const share = needsShareCheck(r.scene, ids.map(byId).map(e => ({ kind: N.DISH[e.ref.id].kind, servings: e.opts.servings })), tot);
-    snap = { file, hint, depth, share, dataUrl: r.dataUrl, ids, quality: r.quality, unsure: r.agreement < 0.75 || (r.portionAgreed === false && r.samples > 1) || r.items.some(i => i.confidence < 0.6), unknown: r.items.filter(i => !i.dish).map(i => i.otherName) };
+    // base: each dish's amount as the photo read it. A share ("Half", "A quarter") is always taken from this, once.
+    const base = Object.fromEntries(ids.map(id => { const e = byId(id); return [id, { servings: e.opts.servings, ...(e.opts.grams ? { grams: e.opts.grams } : {}) }]; }));
+    snap = { file, hint, depth, depthWhy, vol, share, shareAt: null, base, calibrated, account: who, dataUrl: r.dataUrl, ids, quality: r.quality, unsure: r.agreement < 0.75 || (r.portionAgreed === false && r.samples > 1) || r.items.some(i => i.confidence < 0.6), unknown: r.items.filter(i => !i.dish).map(i => i.otherName).filter(Boolean) };
+    if (!ids.length && !snap.unknown.length) snap.unknown = ['something the app could not name'];
     snap.refining = !!r.refining; snap.readId = readId;
-    renderFood(); renderSnap();
+    renderSnap();
     box.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
   }
 }
 // Same dishes and portions? Then the double-check changes nothing on screen.
 const sameRead = (a, b) => JSON.stringify((a?.items || []).map(i => [i.dish, i.servings]).sort()) === JSON.stringify((b?.items || []).map(i => [i.dish, i.servings]).sort());
+/** The draft goes away with nothing saved (Cancel, another account). */
+function discardSnap(msg) {
+  if (!snap) return;
+  const ids = snap.ids || []; snap = null;
+  staged = staged.filter(x => !ids.includes(x.id));
+  const box = $('#foodPhotoBox'); box.hidden = true; box.innerHTML = '';
+  if (msg) ctx.toast(msg);
+}
+/**
+ * How the numbers were worked out, kept apart (19 Dec 2026, QK final brief §6): what was measured (depth: the width
+ * across the rim), what was estimated (volume; amounts from the photo), the weight per serving and where the energy
+ * comes from. Depth never claims what it did not see, and says when it did not change anything.
+ */
+function portionSource(items, noCal) {
+  const v = snap.vol, rows = [];
+  rows.push(['Amounts', snap.calibrated ? 'From the photo, adjusted by your own weighed meals' : 'From the photo (estimated)']);
+  if (!v && snap.depthWhy) rows.push(['Depth', `Not used (${snap.depthWhy}). Photo estimate only.`]);
+  if (v) {
+    if (v.widthMm > 0) rows.push(['Measured', `About ${Math.round(v.widthMm / 10)} cm across the ${v.shape === 'bowl' ? 'bowl' : 'plate'} (depth sensor)`]);
+    if (v.ml > 0) rows.push(['Volume', `About ${Math.round(v.ml / 10) * 10} ml, estimated${v.method === 'depth-bowl' ? '; the bowl’s inside shape is a guess' : v.method === 'depth-bowl-known' ? ' against your saved bowl' : ''}`]);
+    else if (v.why) rows.push(['Depth', `Not used: ${v.why}`]);
+    rows.push(['Depth', items.some(e => e.portionFrom === 'depth') ? 'Set this amount (one food, measured, checked against your weighed meals)' : 'Did not change the amounts. That waits until it beats the photo on weighed meals.']);
+  }
+  rows.push(['Grams', 'The recipe’s usual weight per serving' + (items.some(e => e.opts?.grams) ? ', or the grams you entered' : '')]);
+  if (!noCal) rows.push(['Energy', 'From the recipe in the app’s food table']);
+  return `<details class="snap-src small"><summary>How this was worked out</summary><dl>${rows.map(([k, t]) => `<dt>${esc(k)}</dt><dd>${esc(t)}</dd>`).join('')}</dl><p class="muted" style="margin:6px 0 0">Tap a dish to change it or enter grams.</p></details>`;
+}
 function renderSnap() {
   const box = $('#foodPhotoBox');
-  if (!snap) return;
+  if (!snap?.ids) return; // nothing placed yet (a read in progress)
+  if (snap.account !== undefined && account() !== snap.account) return discardSnap(); // signed into another account
   const items = snap.ids.map(byId).filter(Boolean);
+  // Only drafts are shown: once logged (or never staged) the card closes. It never says "Added to today".
+  if (items.length && !pendingSnap()) { snap = null; box.hidden = true; box.innerHTML = ''; return; }
   if (!items.length && !snap.unknown.length) { snap = null; box.hidden = true; box.innerHTML = ''; return; }
-  const total = items.reduce((s, e) => s + e.kcal, 0);
-  // Ask once how this person usually eats, the one thing a photo can't see, then never again.
-  const ask = !F().styleAsked && items.some(e => N.DISH[e.ref.id] && N.hasFatChoice(N.DISH[e.ref.id]) && !e.opts.styleKnown);
   box.hidden = false;
+  if (!items.length) { // only food the app could not match: nothing to log, offer search
+    box.innerHTML = `<div class="card stack snap-card"><div class="photo-head"><img src="${snap.dataUrl}" alt="Your photo"><div><b>No dish identified</b>
+      <p class="muted small" style="margin:4px 0 0">The app saw ${snap.unknown.map(esc).join(', ')} but couldn’t match it to a dish. Nothing was logged.</p></div></div>
+      <div class="btn-row"><button type="button" class="ghost" id="snapUndo">${tr('Cancel')}</button><button type="button" class="cta" id="snapSearch">Search for it</button></div></div>`;
+    return;
+  }
+  const noCal = NOCAL.on(ctx.S);
+  const total = items.reduce((s, e) => s + e.kcal, 0), prot = items.reduce((s, e) => s + (e.protein || 0), 0);
+  const lo = items.reduce((s, e) => s + (e.low ?? e.kcal), 0), hi = items.reduce((s, e) => s + (e.high ?? e.kcal), 0);
+  // A range only when this person's weighings back it; otherwise the number is labelled Estimated.
+  const figure = noCal ? `<div class="num" style="font-size:1.4rem;font-weight:800">${fmt(prot)}<small> g protein</small></div>`
+    : `<div class="kbig num">${fmt(total)}<small> kcal</small></div><span class="muted small">${snap.calibrated && hi > lo ? `About ${fmt(lo)}–${fmt(hi)} kcal` : 'Estimated'} · ${fmt(prot)} g protein</span>`;
+  const day = items[0] ? Math.round((new Date(dayKeyOf(Date.now())) - new Date(dayKeyOf(items[0].at))) / DAYMS) : 0;
+  // One short question at a time: whose share comes first, then a disputed amount, then (once ever) who cooks.
+  const askStyle = !F().styleAsked && items.some(e => N.DISH[e.ref.id] && N.hasFatChoice(N.DISH[e.ref.id]) && !e.opts.styleKnown);
+  const shareOpen = snap.share && !snap.shareAt, portionQ = shareOpen ? null : items.find(e => e.askPortion);
+  const styleQ = askStyle && !shareOpen && !portionQ;
+  const name = e => esc(e.name);
   box.innerHTML = `<div class="card stack snap-card">
-    <div class="photo-head"><img src="${snap.dataUrl}" alt="Your meal"><div><span class="eyebrow">${pendingSnap() ? (snap.unsure ? 'Check your plate · the app is unsure' : 'Check your plate') : 'Added to ' + esc(items[0]?.meal?.toLowerCase() || 'today')}</span><div class="kbig num">${fmt(total)}<small> kcal</small></div>
-      <span class="muted small">${pendingSnap() ? 'Nothing is saved yet. Check the amounts with − and +, tap a dish to fix it, or ✕ to take it off.' : 'Check the amounts with − and +, or tap a dish to fix it.'}</span></div></div>
-    <div class="list">${items.map(e => `<div class="row meal-item"><button type="button" class="food-hit" data-sedit="${e.id}"><div><b>${esc(e.name)}</b><div class="muted small">${esc(e.label)}${N.hasFatChoice(N.DISH[e.ref.id]) && !e.opts.styleKnown ? ' (guess)' : ''}</div></div></button>
-      <span class="meal-step">${e.opts?.servings != null ? `<button type="button" class="ql-step" data-sstep="${e.id}:-1" aria-label="Less ${esc(e.name)}">−</button>` : ''}<span class="r data kc">${fmt(e.kcal)}</span>${e.opts?.servings != null ? `<button type="button" class="ql-step" data-sstep="${e.id}:1" aria-label="More ${esc(e.name)}">+</button>` : ''}</span>
-      <button type="button" class="linkbtn del" data-sdel="${e.id}" aria-label="Remove ${esc(e.name)}">✕</button></div>
+    <div class="photo-head"><img src="${snap.dataUrl}" alt="Your meal"><div><span class="eyebrow">${snap.unsure ? 'Check your plate · the app is unsure' : 'Check your plate'}${day ? ` · ${esc(dayName(day))}` : ''}</span>${figure}
+      <span class="muted small" style="display:block">Nothing is saved yet. Check the amounts with − and +, tap a dish to fix it, or ✕ to take it off.</span></div></div>
+    <div class="list">${items.map(e => `<div class="row meal-item"><button type="button" class="food-hit" data-sedit="${e.id}"><div><b>${name(e)}</b><div class="muted small">${esc(e.label)}${N.hasFatChoice(N.DISH[e.ref.id]) && !e.opts.styleKnown ? ' (guess)' : ''}</div></div></button>
+      <span class="meal-step">${e.opts?.servings != null ? `<button type="button" class="ql-step" data-sstep="${e.id}:-1" aria-label="Less ${name(e)}">−</button>` : ''}${noCal ? `<span class="r data">${fmt(e.protein || 0)} g</span>` : `<span class="r data kc">${fmt(e.kcal)}</span>`}${e.opts?.servings != null ? `<button type="button" class="ql-step" data-sstep="${e.id}:1" aria-label="More ${name(e)}">+</button>` : ''}</span>
+      <button type="button" class="linkbtn del" data-sdel="${e.id}" aria-label="Remove ${name(e)}">✕</button></div>
       ${e.alt && N.DISH[e.alt] ? `<button type="button" class="alt-chip" data-salt="${e.id}">or ${esc(N.DISH[e.alt].name)}?</button>` : ''}
-      ${e.askPortion ? `<div class="fq"><span class="eyebrow">How much ${esc(e.name.toLowerCase())} did you eat?</span><div class="seg fseg" role="group">${[[0.5, 'Half'], [1, 'One'], [2, 'Two']].map(([v, l]) => `<button type="button" data-sportion="${e.id}:${v}">${l}${N.DISH[e.ref.id]?.serve ? ` <span class="muted small">${esc(N.DISH[e.ref.id].serve)}</span>` : ''}</button>`).join('')}</div></div>` : ''}`).join('')}</div>
+      ${portionQ === e ? `<div class="fq"><span class="eyebrow">How much ${esc(e.name.toLowerCase())} did you eat?</span><div class="seg fseg" role="group">${[[0.5, 'Half'], [1, 'One'], [2, 'Two']].map(([v, l]) => `<button type="button" data-sportion="${e.id}:${v}">${l}${N.DISH[e.ref.id]?.serve ? ` <span class="muted small">${esc(N.DISH[e.ref.id].serve)}</span>` : ''}</button>`).join('')}</div></div>` : ''}`).join('')}</div>
     ${snap.quality?.dark || snap.quality?.blurry ? `<p class="warn-note small">The photo looks ${snap.quality.dark ? 'dark' : 'blurry'}, so these are rougher guesses. A clear photo from above, in good light, works best.</p>` : ''}
-    ${snap.share ? `<div class="fq share-q"><span class="eyebrow">Is all of this yours?</span><div class="seg fseg" role="group"><button type="button" data-share="1">All</button><button type="button" data-share="0.5">Half</button><button type="button" data-share="0.25">A quarter</button><button type="button" data-share="one">One serving</button></div></div>` : ''}
+    ${snap.share ? `<div class="fq share-q"><span class="eyebrow">Is all of this yours?</span><div class="seg fseg" role="group" aria-label="Your share of the photo">${SHARES.map(([v, l]) => `<button type="button" data-share="${v}" aria-pressed="${snap.shareAt === v}">${l}</button>`).join('')}</div></div>` : ''}
     <div class="snap-note"><input id="snapHint" placeholder="Add a note: restaurant karahi, 2 naan…" value="${esc(snap.hint || '')}" aria-label="Add a note about this meal"><button type="button" class="ghost" id="snapReread">Re-read</button></div>
     ${snap.unknown.length ? `<p class="muted small" style="margin:0">Also saw ${snap.unknown.map(esc).join(', ')}. Search to add ${snap.unknown.length > 1 ? 'these' : 'it'}.</p>` : ''}
-    ${ask ? `<div class="fq"><span class="eyebrow">${tr('Who usually cooks your food?')}</span><div class="seg fseg" role="group"><button type="button" data-usual="home">${tr('Mostly home')}</button><button type="button" data-usual="mixed">${tr('Both')}</button><button type="button" data-usual="out">${tr('Mostly out')}</button></div>
+    ${styleQ ? `<div class="fq"><span class="eyebrow">${tr('Who usually cooks your food?')}</span><div class="seg fseg" role="group"><button type="button" data-usual="home">${tr('Mostly home')}</button><button type="button" data-usual="mixed">${tr('Both')}</button><button type="button" data-usual="out">${tr('Mostly out')}</button></div>
       <p class="muted small fq-why">Asked once, so the app can guess the oil right from now on.</p></div>` : ''}
-    ${pendingSnap() ? `<div class="btn-row"><button type="button" class="ghost" id="snapUndo">${tr('Cancel')}</button><button type="button" class="cta" id="snapDone">${tr('Log it')} · ${fmt(total)} kcal</button></div>`
-      : `<div class="btn-row"><button type="button" class="ghost" id="snapUndo">${tr('Undo')}</button><button type="button" class="ghost" id="snapDone">${tr('Done')}</button></div>`}</div>`;
+    ${portionSource(items, noCal)}
+    <div class="btn-row"><button type="button" class="ghost" id="snapUndo">${tr('Cancel')}</button><button type="button" class="cta" id="snapDone">${tr('Log meal')}${noCal ? '' : ` · ${fmt(total)} kcal`}</button></div></div>`;
 }
 const pendingSnap = () => !!snap?.ids?.some(id => staged.some(x => x.id === id));
+/** Read-only copy of the photo draft not yet logged (for the review card's tests; nothing outside reads or changes it). */
+export const snapDraft = () => staged.map(e => ({ id: e.id, name: e.name, servings: e.opts?.servings, grams: e.opts?.grams ?? null, kcal: e.kcal, protein: e.protein, label: e.label, at: e.at }));
+/** A dish's amount changed on the card: rebuild it from the new options, keep its id, time and meal. */
+function setAmount(it, opts) {
+  Object.assign(it, entryFrom(it.ref, opts, { name: it.name !== N.lookup(it.ref)?.name ? it.name : null, official: it.official }), { id: it.id, at: it.at, meal: it.meal });
+}
 function onSnapClick(e) {
   if (e.target.closest('#dishAnyway')) { const s = emptySnap; emptySnap = null; if (s) runPhoto(s.file, null, s.depth); return; }
-  if (e.target.closest('#snapSearch')) { $('#foodPhotoBox').hidden = true; $('#foodSearch').focus(); return; }
+  if (e.target.closest('#snapStop')) { activeRead = null; $('#foodPhotoBox').hidden = true; $('#foodPhotoBox').innerHTML = ''; ctx.toast('Stopped. Nothing was logged.'); return; }
+  if (e.target.closest('#snapRetry') && retryPhoto) { const r = retryPhoto; retryPhoto = null; return runPhoto(r.file, r.hint, r.depth, r.depthWhy); }
+  if (e.target.closest('#snapManual')) { $('#foodPhotoBox').hidden = true; return PLUS.open('quick', { meal: addTarget || nowMeal() }); }
+  if (e.target.closest('#snapSearch')) {
+    const q = snap && !snap.ids.length ? snap.unknown[0] : '';
+    if (snap && !snap.ids.length) snap = null;
+    $('#foodPhotoBox').hidden = true; const i = $('#foodSearch'); if (q && !/could not name/.test(q)) { i.value = q; i.dispatchEvent(new Event('input')); } i.focus(); return;
+  }
   if (e.target.closest('#snapCancel')) { pendingPhoto = null; $('#foodPhotoBox').hidden = true; return; }
   if (e.target.closest('#snapForce') && pendingPhoto) { const p = pendingPhoto; pendingPhoto = null; snap = { force: true, file: null }; return runPhoto(p.file, p.hint, p.depth); }
-  if (!snap) return;
+  if (!snap || snap.logging) return;
   const ed = e.target.closest('[data-sedit]'); if (ed) return editEntry(ed.dataset.sedit);
   const ss = e.target.closest('[data-sstep]');
-  if (ss) { // the plate check: change a portion right on the card (MacroFactor's editable "Plate"), half a serving at a time
+  if (ss) { // the plate check: change a portion right on the card, half a serving at a time (¼ is the smallest: js/portion.js)
     const [id, dir] = ss.dataset.sstep.split(':'), it = byId(id); if (!it) return;
-    const sv = Math.max(0.5, Math.min(20, (it.opts.servings || 1) + 0.5 * +dir)); if (sv === it.opts.servings) return;
-    Object.assign(it, entryFrom(it.ref, { ...it.opts, servings: sv }, { name: it.name !== N.lookup(it.ref)?.name ? it.name : null, official: it.official }), { id: it.id, at: it.at, meal: it.meal });
+    const was = it.opts.servings || 1, sv = stepServings(was, +dir); if (sv === null) return;
+    const opts = { ...it.opts, servings: sv }; if (opts.grams) opts.grams = scaleGrams(opts.grams, was, sv);
+    setAmount(it, opts); delete it.weighedG; // a weighing of the plate no longer matches this amount
     delete it.askPortion; it.portionConfirmed = true; // − or + on the card is the person setting the amount
-    snap.touched = true; ctx.persist(); renderFood(); return renderSnap();
+    snap.touched = true; snap.shareAt = null; return renderSnap();
   }
   const sp = e.target.closest('[data-sportion]');
   if (sp) { // the one portion question: their answer replaces the guess, and isn't asked again for this entry
     const [id, v] = sp.dataset.sportion.split(':'), it = byId(id); if (!it) return;
-    Object.assign(it, entryFrom(it.ref, { ...it.opts, servings: +v }, { name: it.name !== N.lookup(it.ref)?.name ? it.name : null, official: it.official }), { id: it.id, at: it.at, meal: it.meal });
-    delete it.askPortion; it.portionConfirmed = true; snap.touched = true; ctx.persist(); renderFood(); return renderSnap();
+    setAmount(it, { ...it.opts, servings: +v }); if (snap.base[id]) snap.base[id] = { servings: +v };
+    delete it.askPortion; it.portionConfirmed = true; snap.touched = true; return renderSnap();
   }
   const alt = e.target.closest('[data-salt]');
   if (alt) { // one tap: "naan" → "roghni naan", same portion; the old guess becomes the new alternative
     const it = byId(alt.dataset.salt), was = it.ref.id, ref = { t: 'dish', id: it.alt };
     Object.assign(it, entryFrom(ref, { ...defaultOpts(ref), servings: it.opts.servings, meat: it.opts.meat, oil: it.opts.oil, style: it.opts.style, styleKnown: it.opts.styleKnown, portionSd: it.opts.portionSd }), { id: it.id, at: it.at, meal: it.meal });
-    it.alt = was; delete it.photoG; ctx.persist(); renderFood(); return renderSnap();
+    it.alt = was; delete it.photoG; snap.touched = true; return renderSnap();
   }
   const sh = e.target.closest('[data-share]');
-  if (sh) { // scale this photo's dishes to the person's share
-    for (const it of snap.ids.map(byId).filter(Boolean)) {
-      const sv = sh.dataset.share === 'one' ? 1 : Math.max(0.5, Math.round(it.opts.servings * +sh.dataset.share * 2) / 2);
-      Object.assign(it, entryFrom(it.ref, { ...it.opts, servings: sv }, { name: it.name !== N.DISH[it.ref.id]?.name ? it.name : null }), { id: it.id, at: it.at, meal: it.meal });
+  if (sh) { // the person's share of the photo: always a fraction of the amount the photo read, applied once (js/portion.js)
+    for (const id of snap.ids) {
+      const it = byId(id), b = snap.base[id], a = it && b ? applyShare(b, sh.dataset.share) : null; if (!a) continue;
+      const opts = { ...it.opts, servings: a.servings }; if (a.grams) opts.grams = a.grams; else delete opts.grams;
+      setAmount(it, opts); delete it.weighedG;
     }
-    snap.share = false; ctx.persist(); renderFood(); return renderSnap();
+    snap.shareAt = sh.dataset.share; snap.touched = true; return renderSnap();
   }
-  if (e.target.closest('#snapReread')) { const h = $('#snapHint').value.trim(); if (h && UN.noteSafety(h)) { showFoodHelp(h); $('#foodResults')?.scrollIntoView({ block: 'center' }); return; } if (h && snap.file) runPhoto(snap.file, h, snap.depth); return; }
+  if (e.target.closest('#snapReread')) { const h = $('#snapHint').value.trim(); if (h && UN.noteSafety(h)) { showFoodHelp(h); $('#foodResults')?.scrollIntoView({ block: 'center' }); return; } if (h && snap.file) runPhoto(snap.file, h, snap.depth, snap.depthWhy); return; }
   const del = e.target.closest('[data-sdel]'); if (del) return removeEntries([del.dataset.sdel]);
   const u = e.target.closest('[data-usual]');
   if (u) {
@@ -1843,25 +1953,37 @@ function onSnapClick(e) {
       if (v !== 'mixed') it.opts.style = F().style;
       Object.assign(it, entryFrom(it.ref, it.opts, { name: it.name }), { id: it.id, at: it.at, meal: it.meal });
     }
-    ctx.persist(); renderFood(); return renderSnap();
+    ctx.persist(); return renderSnap();
   }
-  if (e.target.closest('#snapUndo')) { const ids = snap.ids, was = pendingSnap(); snap = null; $('#foodPhotoBox').hidden = true; removeEntries(ids); ctx.toast(was ? 'Not logged' : 'Removed'); return; }
+  if (e.target.closest('#snapUndo')) { discardSnap('Not logged'); return; }
   if (e.target.closest('#snapDone')) {
-    if (pendingSnap()) { // "Log it": the checked dishes go into the diary now
-      const go = staged.filter(x => snap.ids.includes(x.id)); staged = staged.filter(x => !snap.ids.includes(x.id));
-      F().log.push(...go); if (F().log.length > 3000) F().log.splice(0, F().log.length - 3000);
-      ctx.persist(); ctx.toast(go.length > 1 ? `${go.length} dishes logged` : 'Logged'); renderFood();
+    if (!pendingSnap()) { snap = null; $('#foodPhotoBox').hidden = true; return; }
+    if (account() !== snap.account) return discardSnap('You switched account, so this photo wasn’t logged.');
+    snap.logging = true; // a second tap while this one runs does nothing
+    // "Log meal": the checked dishes go into the diary now, and only now (totals, wins, sync and coaching follow).
+    const ids = snap.ids, go = staged.filter(x => ids.includes(x.id));
+    staged = staged.filter(x => !ids.includes(x.id));
+    F().log.push(...go); if (F().log.length > 3000) F().log.splice(0, F().log.length - 3000);
+    if (ctx.persist() === false) { // storage refused: the meal goes back to the draft, nothing is half-saved
+      const L = F().log; for (let i = L.length - 1; i >= 0; i--) if (ids.includes(L[i].id)) L.splice(i, 1);
+      staged.push(...go); snap.logging = false;
+      renderSnap(); $('#foodPhotoBox .btn-row')?.insertAdjacentHTML('beforebegin', '<p class="warn-note small" role="alert">Couldn’t save on this phone. Your meal is still here: tap Log meal again.</p>');
+      return;
     }
     snap = null; $('#foodPhotoBox').hidden = true; $('#foodPhotoBox').innerHTML = '';
+    renderFood();
+    const n = go.length, logged = go.map(x => x.id);
+    if (ctx.toastAct) ctx.toastAct(n > 1 ? `${n} dishes logged` : 'Logged', 'Undo', () => { const L = F().log; for (let i = L.length - 1; i >= 0; i--) if (logged.includes(L[i].id)) L.splice(i, 1); ctx.persist(); renderFood(); ctx.toast('Removed'); });
+    else ctx.toast(n > 1 ? `${n} dishes logged` : 'Logged');
   }
 }
 /**
- * Snap buttons (Nutrition and Today): shown only with the photo server AND an adult. Under 18 or age unknown, one plain
+ * The Snap button (Nutrition): shown only with the photo server AND an adult. Under 18 or age unknown, one plain
  * line takes the button's place. Runs on every Nutrition draw, so a corrected age or an 18th birthday unlocks it.
  */
 export function applyPhotoGate() {
   const ok = photoOK(), minor = photoMinor();
-  for (const id of ['#foodPhotoBtn', '#snapMeal']) { const b = $(id); if (b) b.hidden = !ok; }
+  const b0 = $('#foodPhotoBtn'); if (b0) b0.hidden = !ok; // 19 Dec 2026: the duplicate Home camera button is gone
   const btn = $('#foodPhotoBtn'); if (!btn) return;
   let note = $('#foodPhotoMinor');
   if (minor && !note) { note = document.createElement('p'); note.id = 'foodPhotoMinor'; note.className = 'muted small'; note.textContent = MINOR_PHOTO_NOTE; (btn.closest('.add-bar') || btn).after(note); }
@@ -1869,7 +1991,7 @@ export function applyPhotoGate() {
 }
 function showNoEndpoint() {
   const box = $('#foodPhotoBox'); box.hidden = false;
-  box.innerHTML = `<div class="card"><b>Photo recognition needs its server</b><p class="muted small" style="margin:6px 0 0">Run <code>tools/food-vision-server.mjs</code> with your AI key and set <code>PHOTO_CONFIG.endpoint</code> in <code>js/foodphoto.js</code>. Until then, search for the dish; it takes two taps.</p></div>`;
+  box.innerHTML = `<div class="card"><b>Photo reading isn’t set up yet</b><p class="muted small" style="margin:6px 0 0">Search for the dish instead; it takes two taps.</p></div>`;
 }
 
 function addBigDay(dow) {

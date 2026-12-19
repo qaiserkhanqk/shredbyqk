@@ -8,7 +8,7 @@
 //
 // Two switches, so nothing unchecked reaches anyone's calories:
 //   • depthCapture (ON): the depth is measured with every snap on a LiDAR phone and kept on the log entry beside the
-//     photo's own estimate. It changes nothing the person sees.
+//     photo's own estimate. The review card says what was measured; it changes no amount.
 //   • depthPortion (OFF): the depth decides the portion. It goes on only when the photo-versus-depth comparison
 //     (compareStudy in js/calibrate.js, run from weighed meals) shows depth beats the photo; "if we can accurately
 //     guess the calories by scanning the depth ... then I want this feature" (QK). The criteria are in
@@ -26,8 +26,12 @@
 // calories through the dish the photo recognised (js/nutrition.js). Every step can say "can't tell" instead of guessing.
 import { fillVolume } from './bowl.js';
 
-// QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included).
-export const DEPTH_FLAGS = Object.freeze({ depthCapture: true, depthPortion: true });
+// 19 Dec 2026 (QK final brief §6, validation gate): v304 had both switches on although no weighed-meal check had run.
+// Capture stays on (it is stored beside the photo estimate and shown as a measurement, never as calories). Depth-driven
+// portion changes are OFF until the exact production method (reviewedPortion below) beats photo-only estimates on
+// held-out weighed meals, as set out in docs/food/depth-scan-validation.md. Not a phone switch: a code change after the
+// study, so an old saved flag cannot turn it on.
+export const DEPTH_FLAGS = Object.freeze({ depthCapture: true, depthPortion: false });
 export const DEPTH_VERSION = 'depth-1';
 export const DEPTH_VALIDATION = 'not yet checked against weighed meals';
 // [J] judgement thresholds, to be confirmed by the weighed-meal check:
@@ -37,6 +41,11 @@ export const LIMITS = Object.freeze({
   maxSpread: 0.15,     // frames must agree within 15% on the volume, or the scan is repeated
   minDistMm: 200, maxDistMm: 600, // LiDAR is steadiest at 20–60 cm from the food
   maxTiltDeg: 35,      // phone no more than 35° from looking straight down
+  minFrames: 6,        // [J] at least half of the 12 requested depth frames reached the grid
+  maxMotionMm: 25,     // [J] the phone moved no more than 25 mm during the frames (FoodDepthPlugin motionMm)
+  maxTiltSpreadDeg: 6, // [J] and turned no more than 6° (tiltSpreadDeg)
+  arcs: 12,            // the rim must be seen all the way round: 12 of 12 30° arcs
+  minWidthMm: 60, maxWidthMm: 360, // [J] a katori to a big thaal; anything else is not one dish
 });
 
 /** The depth camera replaces the normal one in the iPhone app on a phone with LiDAR. */
@@ -56,6 +65,41 @@ export function scanProblem(g) {
   return null;
 }
 
+/**
+ * The native capture contract (19 Dec 2026, ported and tightened from QK's reference patch 28bc5749): every field the
+ * plugin promises must be present and plausible, the phone must have held still, and the whole rim must be seen with
+ * some table around it. Anything else means Retake, or the photo alone labelled as a photo estimate. Returns null when
+ * the scan can be used, otherwise one short cue. Missing metadata is a problem, never a default.
+ */
+export function captureProblem(g) {
+  if (!g || g.planeFound !== true) return 'Move slowly until the table is found.';
+  const why = scanProblem(g);
+  if (why) return why;
+  if (!ok(g.cellMm) || g.cellMm < 2 || g.cellMm > 10 || !ok(g.distMm) || !ok(g.tiltDeg) || g.tiltDeg < 0 ||
+      !Number.isInteger(g.frames) || !g.conf || g.conf.length !== g.heights.length) return 'Some depth data was missing. Try again.';
+  if (g.frames < LIMITS.minFrames) return 'Too few depth frames. Hold still and try again.';
+  if (!ok(g.motionMm) || !ok(g.tiltSpreadDeg)) return 'Some depth data was missing. Try again.';
+  if (g.motionMm > LIMITS.maxMotionMm || g.tiltSpreadDeg > LIMITS.maxTiltSpreadDeg) return 'The phone moved. Hold still and try again.';
+  const shape = shapeOf(g);
+  if (!shape) return 'Put one plate or bowl in the circle.';
+  const { ci, cj } = shape, radius = shape.rimRadiusMm || shape.edgeMm;
+  const border = Math.min(ci, cj, g.w - 1 - ci, g.h - 1 - cj) * g.cellMm;
+  if (!(2 * radius >= LIMITS.minWidthMm && 2 * radius <= LIMITS.maxWidthMm)) return 'Put one plate or bowl in the circle.';
+  if (radius > border - 2 * g.cellMm) return 'Fit the whole rim and some table in the circle.';
+  const area = disc(g, radius, ci, cj);
+  let seen = 0; const arcs = new Set();
+  for (const [i, j] of area) {
+    const z = at(g, i, j);
+    if (!ok(z) || confAt(g, i, j) < 1) continue;
+    seen++;
+    if (Math.hypot(i - ci, j - cj) * g.cellMm >= radius - 12 && z >= (shape.kind === 'bowl' ? shape.rimMm * 0.8 : 3))
+      arcs.add(Math.floor((Math.atan2(j - cj, i - ci) + Math.PI) * LIMITS.arcs / (2 * Math.PI)) % LIMITS.arcs);
+  }
+  if (seen < area.length * LIMITS.minCoverage) return 'Too much was hidden from the sensor. Try again from straight above.';
+  if (arcs.size < LIMITS.arcs) return 'Rim unclear. Centre the dish and try again.';
+  return null;
+}
+
 /** Cells within radius rMm of the grid centre (or of centre [ci, cj] in cells). */
 function disc(g, rMm, ci = (g.w - 1) / 2, cj = (g.h - 1) / 2) {
   const r = rMm / g.cellMm, out = [];
@@ -67,19 +111,22 @@ function disc(g, rMm, ci = (g.w - 1) / 2, cj = (g.h - 1) / 2) {
  * circle is still measured from its middle. Falls back to the circle's centre. */
 function centreOf(g) {
   let si = 0, sj = 0, n = 0;
-  for (const [i, j] of disc(g, 150)) { const z = at(g, i, j); if (ok(z) && z >= 3) { si += i; sj += j; n++; } }
+  for (const [i, j] of disc(g, 150)) { const z = at(g, i, j); if (ok(z) && confAt(g, i, j) >= 1 && z >= 3) { si += i; sj += j; n++; } }
   return n ? { ci: si / n, cj: sj / n } : { ci: (g.w - 1) / 2, cj: (g.h - 1) / 2 };
 }
 
 /**
  * Plate or flat dish. The plate surface is the median height of a ring just inside the plate's rim (where no food
  * sits), so a plate's own thickness is never counted as food. Food = cells standing minFoodMm above that surface.
- * plate: { diameterMm } (saved vessel dims.rimMm, or a typical 260 mm dinner plate if unknown, said as a limit).
+ * plate: { diameterMm }: the saved plate size, or the plate's edge as measured in this scan. 19 Dec 2026: there is no
+ * default; a typical 260 mm plate was assumed before, silently, whenever the size was unknown.
  */
-export function heapVolume(g, { diameterMm = 260 } = {}) {
+export function heapVolume(g, { diameterMm = null } = {}) {
   const bad = scanProblem(g); if (bad) return { ml: null, why: bad };
-  const R = diameterMm / 2, inner = disc(g, R * 0.92), ringIn = R * 0.8;
-  const c = (g.w - 1) / 2, ring = inner.filter(([i, j]) => Math.hypot(i - c, j - c) * g.cellMm >= ringIn);
+  if (!(ok(diameterMm) && diameterMm > 0)) return { ml: null, why: 'The plate\'s size was not measured. Snap again with the whole plate in the circle.' };
+  const { ci, cj } = centreOf(g);
+  const R = diameterMm / 2, inner = disc(g, R * 0.92, ci, cj), ringIn = R * 0.8;
+  const ring = inner.filter(([i, j]) => Math.hypot(i - ci, j - cj) * g.cellMm >= ringIn);
   const surface = median(ring.filter(([i, j]) => confAt(g, i, j) >= 1).map(([i, j]) => at(g, i, j)));
   if (!ok(surface)) return { ml: null, why: 'The plate\'s edge was not visible. Keep the whole plate in the frame.' };
   let mm3 = 0, food = 0, sure = 0, top = 0;
@@ -138,19 +185,21 @@ export function agree(vols) {
 
 /** Calories from a depth volume: only with a documented density and the dish's kcal per gram; otherwise abstain. */
 export function kcalFrom(ml, { density = null, kcalPerG = null } = {}) {
-  if (!(ml > 0)) return { kcal: null, why: 'No volume.' };
-  if (!density?.gPerMl || !density.source) return { kcal: null, g: null, why: 'No documented density for this dish yet, so the volume can\'t become grams. Pick a household measure instead.' };
+  if (!ok(ml) || !(ml > 0)) return { kcal: null, why: 'No volume.' };
+  if (!ok(density?.gPerMl) || density.gPerMl <= 0 || !density.source) return { kcal: null, g: null, why: 'No documented density for this dish yet, so the volume can\'t become grams. Pick a household measure instead.' };
   const g = ml * density.gPerMl;
-  if (!(kcalPerG > 0)) return { kcal: null, g, why: 'Pick the dish so calories can be worked out.' };
+  if (!ok(kcalPerG) || !(kcalPerG > 0)) return { kcal: null, g, why: 'Pick the dish so calories can be worked out.' };
   return { g, kcal: g * kcalPerG, label: `from volume × density (${density.source})` };
 }
 
 /** The native plugin's answer (plain arrays, null where unseen) → the grid the maths above uses. */
 export function fromNative(r = {}) {
   const n = (r.w || 0) * (r.h || 0);
-  if (!n || !Array.isArray(r.heights) || r.heights.length !== n) return { w: 0, h: 0, heights: null, cellMm: 0, planeFound: r.planeFound, jpeg: typeof r.jpeg === 'string' ? r.jpeg : null };
-  return { w: r.w, h: r.h, cellMm: r.cellMm, heights: Float32Array.from(r.heights, v => (v == null ? NaN : v)),
-    conf: Uint8Array.from(r.conf?.length === n ? r.conf : new Array(n).fill(2)), distMm: r.distMm, tiltDeg: r.tiltDeg, planeFound: r.planeFound, frames: r.frames, jpeg: typeof r.jpeg === 'string' ? r.jpeg : null };
+  if (!Number.isInteger(r.w) || !Number.isInteger(r.h) || r.w < 1 || r.h < 1 || n > 65536 || !Array.isArray(r.heights) || r.heights.length !== n) return { w: 0, h: 0, heights: null, cellMm: 0, planeFound: r.planeFound, jpeg: typeof r.jpeg === 'string' ? r.jpeg : null };
+  // 19 Dec 2026: a missing confidence map means "unsure" (0), not "sure" (2); the capture check then asks for a retake.
+  return { w: r.w, h: r.h, cellMm: r.cellMm, heights: Float32Array.from(r.heights, v => (v == null || !ok(+v) ? NaN : +v)),
+    conf: r.conf?.length === n ? Uint8Array.from(r.conf, x => (x === 1 || x === 2 ? x : 0)) : null, distMm: r.distMm, tiltDeg: r.tiltDeg, planeFound: r.planeFound, frames: r.frames,
+    motionMm: r.motionMm, tiltSpreadDeg: r.tiltSpreadDeg, jpeg: typeof r.jpeg === 'string' ? r.jpeg : null };
 }
 
 /** Call the phone: start the camera in a rectangle, scan around the tapped point, stop. Null outside the native app. */
@@ -215,7 +264,7 @@ export function diffVolume(empty, full, { maxShiftMm = 32, radiusMm = 150 } = {}
 export function shapeOf(g) {
   if (scanProblem(g)) return null;
   const { ci, cj } = centreOf(g), cells = [];
-  for (const [i, j] of disc(g, 150, ci, cj)) { const z = at(g, i, j); if (ok(z)) cells.push({ r: Math.hypot(i - ci, j - cj) * g.cellMm, z }); }
+  for (const [i, j] of disc(g, 150, ci, cj)) { const z = at(g, i, j); if (ok(z) && confAt(g, i, j) >= 1) cells.push({ r: Math.hypot(i - ci, j - cj) * g.cellMm, z }); }
   // The dish's outer edge: the furthest point standing 3 mm above the table. The rim is the highest point within 15 mm
   // inside that edge, so food heaped in the middle of a plate is never taken for a bowl's rim.
   const dish = cells.filter(x => x.z >= 3); if (!dish.length) return null;
@@ -246,7 +295,7 @@ export function bowlGuess(g, shape = shapeOf(g)) {
   const R = (a * a + D * D) / (2 * D); // sphere through the rim and the bottom
   let mm3 = Math.PI * f * f * (3 * R - f) / 3;
   const over = surf - shape.rimMm; if (over > 3) mm3 += Math.PI * over * (3 * (a * 0.8) ** 2 + over * over) / 6; // heap above the rim
-  return { ml: mm3 / 1000, method: 'depth-bowl', label: 'fill height measured with the depth sensor; the bowl\'s inside shape is estimated', maxHeightMm: surf, unknowns: ['the bowl\'s inside shape is estimated from its rim'] };
+  return { ml: mm3 / 1000, method: 'depth-bowl', coverage: sure.length / mid.length, label: 'fill height measured with the depth sensor; the bowl\'s inside shape is estimated', maxHeightMm: surf, unknowns: ['the bowl\'s inside shape is estimated from its rim'] };
 }
 
 /**
@@ -297,7 +346,7 @@ export function bowlKnown(g, dish, shape = shapeOf(g)) {
   }
   if (seen < all * LIMITS.minCoverage) return { ml: null, why: 'The food\'s surface was not clear to the sensor. Snap again from straight above.' };
   if (mm3 / 1000 < 15) return { ml: null, why: 'The bowl looks empty.' }; // under a tablespoon: sensor noise, not a meal [J]
-  return { ml: mm3 / 1000, method: 'depth-bowl-known', label: 'fill measured against this dish\'s own shape, learned from an empty snap', maxHeightMm: top, dishId: dish.id, unknowns: [] };
+  return { ml: mm3 / 1000, method: 'depth-bowl-known', coverage: seen / all, label: 'fill measured against this dish\'s own shape, learned from an empty snap', maxHeightMm: top, dishId: dish.id, unknowns: [] };
 }
 
 /** The meal's food volume from one snap: plate or bowl, whichever it is. A learned dish replaces the bowl guess. */
@@ -305,8 +354,13 @@ export function mealVolume(g, { plateMm = null, dishes = [] } = {}) {
   const sh = shapeOf(g);
   if (!sh) return { ml: null, why: scanProblem(g) || 'The scan came back empty.' };
   const known = matchDish(sh, dishes);
-  const r = sh.kind === 'bowl' ? (known ? bowlKnown(g, known, sh) : bowlGuess(g, sh)) : heapVolume(g, { diameterMm: plateMm || 260 });
-  return { ...r, shape: sh.kind };
+  // A plate: its saved size, else the edge measured in this scan (never an assumed 260 mm).
+  const r = sh.kind === 'bowl' ? (known ? bowlKnown(g, known, sh) : bowlGuess(g, sh)) : heapVolume(g, { diameterMm: plateMm || 2 * sh.edgeMm });
+  // What was measured, kept apart from what was estimated: the width across the rim is seen; a filled bowl hides its
+  // floor, so its inside depth is known only from a saved empty profile of the same bowl.
+  const widthMm = 2 * (sh.rimRadiusMm || sh.edgeMm);
+  const insideDepthMm = known ? +(known.rimMm - known.floor[0]).toFixed(1) : null;
+  return { ...r, shape: sh.kind, widthMm, insideDepthMm, profile: known ? known.id : null };
 }
 
 /**
@@ -316,11 +370,30 @@ export function mealVolume(g, { plateMm = null, dishes = [] } = {}) {
  * without a density for every dish the photo's own grams stand.
  */
 export function depthPortion(items, ml, density) {
-  if (!(ml > 0) || !items?.length) return null;
+  if (!ok(ml) || !(ml > 0) || !items?.length || items.some(i => !ok(i.photoG) || i.photoG <= 0)) return null;
   const ds = items.map(i => density(i.kind));
-  if (ds.some(d => !(d?.gPerMl > 0))) return null;
+  if (ds.some(d => !ok(d?.gPerMl) || !(d.gPerMl > 0) || !d.source)) return null;
   const photoMl = items.reduce((t, i, k) => t + i.photoG / ds[k].gPerMl, 0);
   if (!(photoMl > 0)) return null;
   const f = ml / photoMl;
   return items.map((i, k) => ({ ...i, grams: i.photoG * f, scale: f, source: ds[k].source }));
+}
+
+/**
+ * The production gate (19 Dec 2026, from QK's reference patch, with the switch OFF): the only way a depth volume may
+ * change an amount in the diary. All of these must hold, or the photo's amount stands:
+ *   • DEPTH_FLAGS.depthPortion is on (it is off until the weighed-meal study passes);
+ *   • compareStudy's verdict is 'depth-better' on actual weighed meals;
+ *   • one food only: a single volume is never spread across several foods;
+ *   • a measured volume: a plate, or a bowl with its saved empty profile (a filled bowl's hidden floor is never guessed);
+ *   • 95% of the food seen by the sensor, a clear photo, and a density learned from 3 or more weighings of the same
+ *     prepared dish.
+ */
+export function reviewedPortion({ volume, verdict, item, itemCount, density, clear, flags = DEPTH_FLAGS }) {
+  if (!flags.depthPortion || !clear || verdict !== 'depth-better' || itemCount !== 1 ||
+      !['depth-bowl-known', 'depth-heap'].includes(volume?.method) ||
+      !(volume.coverage >= 0.95) || !(density?.n >= 3) || !item) return null;
+  const result = depthPortion([item], volume.ml, () => density)?.[0];
+  if (!result || !ok(result.grams) || result.grams < 1 || result.grams > 5000) return null;
+  return result;
 }

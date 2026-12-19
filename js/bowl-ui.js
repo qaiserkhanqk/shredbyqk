@@ -42,7 +42,7 @@ export function renderBowls(card, ctx) {
   const wasOpen = card.open;
   card.innerHTML = `<summary><b>My bowls</b></summary>
     <div class="stack" style="padding-bottom:12px">
-      <p class="muted small" style="margin:0">Save the bowls, plates, cups and katoris you eat from. Then "half full" becomes millilitres. For grams, your scale is still best.</p>
+      <p class="muted small" style="margin:0">Optional. A saved bowl turns "half full" into millilitres. For grams, a scale is best.</p>
       ${vessels.length ? `<ul class="stack" style="list-style:none;margin:0;padding:0" aria-label="Your saved bowls">${vessels.map(v => `<li class="row" style="justify-content:space-between;gap:8px" data-vessel="${esc(v.id)}">
           <span><b>${esc(v.nickname)}</b><span class="muted small" style="display:block">${esc(KINDS[v.kind])} · measured by ${esc(measuredBy(v))}</span></span>
           <button type="button" class="linkbtn small" data-bwdel="${esc(v.id)}" aria-label="Delete ${esc(v.nickname)}" style="min-height:44px">Delete</button></li>`).join('')}</ul>` : '<p class="small" style="margin:0" id="bwNone">No bowls saved yet.</p>'}
@@ -102,6 +102,11 @@ function bind(card, ctx) {
       if (v && deleteVessel(ctx.S, v.id)) { st().result = null; ctx.persist(); redraw(); ctx.toast?.(`${v.nickname} deleted.`); }
     }
   });
+  // 19 Dec 2026 (ported from QK's reference patch 28bc5749): changing the fill or the scale clears the old result, so a
+  // number never sits next to inputs it was not worked out from.
+  card.addEventListener('input', e => {
+    if (['bwHeight', 'bwScale'].includes(e.target.id)) { st().result = null; $('#bwResult')?.remove(); }
+  });
   card.addEventListener('change', e => {
     if (e.target.name === 'bwHow') {
       // Keep what was typed in the name and kind when switching how the size is known.
@@ -110,7 +115,7 @@ function bind(card, ctx) {
       if ($('#bwName')) $('#bwName').value = name || ''; if ($('#bwKind') && kind) $('#bwKind').value = kind;
       card.querySelector(`input[name=bwHow][value="${e.target.value}"]`)?.focus();
     }
-    if (e.target.id === 'bwPick') { Object.assign(st(), { pick: e.target.value, result: null, height: '', scale: '' }); }
+    if (e.target.id === 'bwPick') { Object.assign(st(), { pick: e.target.value, result: null, height: '', scale: '' }); redraw(); $('#bwPick')?.focus(); }
   });
   card.addEventListener('submit', e => {
     e.preventDefault();

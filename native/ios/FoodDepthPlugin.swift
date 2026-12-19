@@ -11,7 +11,9 @@
 //   FoodDepth.isSupported() → { supported, lidar }
 //   FoodDepth.start({ x, y, width, height }) → { started }       camera view placed behind the web view at that rect
 //   FoodDepth.scan({ u, v, frames = 12, sizeMm = 320, cellMm = 4 }) → { w, h, cellMm, heights[], conf[], distMm, tiltDeg,
-//        planeFound, frames, jpeg }   u, v: the tapped point, 0–1 within the rect
+//        planeFound, frames, motionMm, tiltSpreadDeg, jpeg }   u, v: the tapped point, 0–1 within the rect
+//        motionMm: how far the camera wandered during the frames (largest distance from their mean position);
+//        tiltSpreadDeg: max − min tilt over the frames. Added 19 Dec 2026 so the app can refuse a moving capture.
 //   FoodDepth.stop()
 import Capacitor
 import ARKit
@@ -41,6 +43,7 @@ public class FoodDepthPlugin: CAPPlugin, CAPBridgedPlugin, ARSessionDelegate {
     private var samples: [[Float]] = []      // per cell, heights (m) from each frame
     private var best: [UInt8] = []           // per cell, highest confidence seen
     private var dist: [Float] = [], tilt: [Float] = []
+    private var camPos: [simd_float3] = []  // camera position per frame, for the motion check
     private var lastFrame: ARFrame?
 
     static func supported() -> Bool {
@@ -105,7 +108,7 @@ public class FoodDepthPlugin: CAPPlugin, CAPBridgedPlugin, ARSessionDelegate {
             self.cell = Float(max(2, min(10, call.getDouble("cellMm") ?? 4))) / 1000
             self.n = Int((self.size / self.cell).rounded())
             self.samples = Array(repeating: [], count: self.n * self.n); self.best = Array(repeating: 0, count: self.n * self.n)
-            self.dist = []; self.tilt = []
+            self.dist = []; self.tilt = []; self.camPos = []
             self.scanCall = call
         }
     }
@@ -155,6 +158,7 @@ public class FoodDepthPlugin: CAPPlugin, CAPBridgedPlugin, ARSessionDelegate {
         for k in 0..<(n * n) where !frameHeights[k].isNaN { samples[k].append(frameHeights[k]); best[k] = max(best[k], frameConf[k]) }
         let cam = simd_float3(camToWorld.columns.3.x, camToWorld.columns.3.y, camToWorld.columns.3.z)
         dist.append(simd_length(cam - centre))
+        camPos.append(cam)
         // Tilt: angle between the camera's viewing direction and straight down.
         let fwd = -simd_float3(camToWorld.columns.2.x, camToWorld.columns.2.y, camToWorld.columns.2.z)
         tilt.append(acos(max(-1, min(1, simd_dot(simd_normalize(fwd), simd_float3(0, -1, 0))))) * 180 / .pi)
@@ -171,6 +175,12 @@ public class FoodDepthPlugin: CAPPlugin, CAPBridgedPlugin, ARSessionDelegate {
         var out: [String: Any] = ["w": n, "h": n, "cellMm": Double(cell * 1000), "heights": heights, "conf": conf,
                                   "distMm": Double(median(dist) * 1000), "tiltDeg": Double(median(tilt)),
                                   "planeFound": planeFound, "frames": got]
+        // Motion during the frames: the largest distance of any camera position from their mean, and the tilt range.
+        if !camPos.isEmpty {
+            let mean = camPos.reduce(simd_float3(0, 0, 0), +) / Float(camPos.count)
+            out["motionMm"] = Double((camPos.map { simd_length($0 - mean) }.max() ?? 0) * 1000)
+        }
+        if let lo = tilt.min(), let hi = tilt.max() { out["tiltSpreadDeg"] = Double(hi - lo) }
         // One small photo of the same moment, for dish recognition (the existing photo path).
         let ci = CIImage(cvPixelBuffer: frame.capturedImage).oriented(.right)
         let scale = 640 / max(ci.extent.width, ci.extent.height)

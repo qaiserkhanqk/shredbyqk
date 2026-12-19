@@ -17,25 +17,29 @@ const grid = (fn, { cell = 2, size = 320, conf = null, ...extra } = {}) => {
 // 18 Dec 2026 (QK: depth in the normal Snap, no setting): capture is on for LiDAR iPhones; using depth for the portion
 // stays off until the photo-versus-depth comparison passes (js/calibrate.js compareStudy).
 // 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
-check('depth capture on for LiDAR iPhones only; depth portions on', D.DEPTH_FLAGS.depthCapture === true && D.DEPTH_FLAGS.depthPortion === true && D.canScan({ native: true, lidar: true }) && !D.canScan({ native: true, lidar: false }) && !D.canScan({ native: false, lidar: true }) && !D.canScan({ native: true, lidar: true }, { depthCapture: false }));
+// 19 Dec 2026, deliberate change back (QK final brief §6, validation gate): capture stays on; depth-driven portion
+// changes are OFF until the production method beats photo-only on held-out weighed meals (docs/food/depth-scan-validation.md).
+check('depth capture on for LiDAR iPhones only; depth portions off until the weighed-meal study passes', D.DEPTH_FLAGS.depthCapture === true && D.DEPTH_FLAGS.depthPortion === false && D.canScan({ native: true, lidar: true }) && !D.canScan({ native: true, lidar: false }) && !D.canScan({ native: false, lidar: true }) && !D.canScan({ native: true, lidar: true }, { depthCapture: false }));
 
 // ---- Plate: a 260 mm plate 12 mm thick with a dome of rice, radius 60 mm, 40 mm high. Dome (spherical cap) volume.
 const capMl = (a, hh) => Math.PI * hh * (3 * a * a + hh * hh) / 6 / 1000;
 const plate = (x, y, z0 = 12) => { const r = Math.hypot(x, y); if (r > 130) return 0; const a = 60, hh = 40, R = (a * a + hh * hh) / (2 * hh);
   return r < a ? z0 + Math.sqrt(R * R - r * r) - (R - hh) : z0; };
-let r = D.heapVolume(grid(plate));
+// 19 Dec 2026: heapVolume has no 260 mm default any more; the plate's size is passed as measured or saved.
+const P260 = { diameterMm: 260 };
+let r = D.heapVolume(grid(plate), P260);
 check('plate: dome of rice measured within 5%', near(r.ml, capMl(60, 40), 0.05), { got: r.ml, want: capMl(60, 40) });
 check('plate: the plate\'s own thickness is not counted', near(r.surfaceMm, 12, 0.02), r.surfaceMm);
 check('plate: method and label say depth sensor', r.method === 'depth-heap' && /depth sensor/.test(r.label));
 // Sensor noise ±1.5 mm (deterministic).
 const noisy = (x, y) => plate(x, y) + 1.5 * Math.sin(x * 12.9898 + y * 78.233);
-r = D.heapVolume(grid(noisy));
+r = D.heapVolume(grid(noisy), P260);
 check('plate: noise of ±1.5 mm keeps it within 10%', near(r.ml, capMl(60, 40), 0.10), r.ml);
-check('empty plate: says so, no volume', D.heapVolume(grid((x, y) => (Math.hypot(x, y) <= 130 ? 12 : 0))).ml === null);
+check('empty plate: says so, no volume', D.heapVolume(grid((x, y) => (Math.hypot(x, y) <= 130 ? 12 : 0)), P260).ml === null);
 // Shiny curry: 40% of the food area unsure → abstain.
-r = D.heapVolume(grid(plate, { conf: (x, y) => (Math.hypot(x, y) < 60 && x > 10 ? 0 : 2) }));
+r = D.heapVolume(grid(plate, { conf: (x, y) => (Math.hypot(x, y) < 60 && x > 10 ? 0 : 2) }), P260);
 check('plate: too much unsure depth → asks to rescan', r.ml === null && /hidden or shiny/.test(r.why), r);
-r = D.heapVolume(grid(plate, { conf: (x, y) => (Math.hypot(x, y) < 60 && x > 30 ? 0 : 2) }));
+r = D.heapVolume(grid(plate, { conf: (x, y) => (Math.hypot(x, y) < 60 && x > 30 ? 0 : 2) }), P260);
 check('plate: a little unsure depth → measured, and says part was hidden', r.ml > 0 && r.unknowns.length === 1, r);
 
 // ---- Scan checks
@@ -145,6 +149,45 @@ const split = D.depthPortion([{ kind: 'rice', photoG: 160 }, { kind: 'curry', ph
 check('two dishes: the photo\'s split is kept and scaled to the depth total', near(split[0].grams, 240, 0.001) && near(split[1].grams, 300, 0.001) && split[0].scale === 1.5);
 check('no density for a dish → depth is not used', D.depthPortion([{ kind: 'rice', photoG: 160 }, { kind: 'bread', photoG: 80 }], 600, k => dens[k]) === null);
 check('no volume → not used', D.depthPortion([{ kind: 'rice', photoG: 160 }], null, k => dens[k]) === null);
+
+// ---- 19 Dec 2026 (QK final brief §6): the capture contract, no silent 260 mm plate, and the production gate.
+{
+  const still = { motionMm: 4, tiltSpreadDeg: 1, frames: 12 };
+  const goodBowl = grid(skat(30), { cell: 4, ...still });
+  check('capture: a steady, complete scan of a katori passes', D.captureProblem(goodBowl) === null, D.captureProblem(goodBowl));
+  check('capture: no table plane → retake', /table/.test(D.captureProblem({ ...goodBowl, planeFound: false })));
+  check('capture: missing confidence map → retake (never assumed sure)', /missing/.test(D.captureProblem({ ...goodBowl, conf: null })));
+  check('capture: missing motion metadata → retake', /missing/.test(D.captureProblem({ ...goodBowl, motionMm: undefined })));
+  check('capture: too few frames → retake', /frames/.test(D.captureProblem({ ...goodBowl, frames: 3 })));
+  check('capture: the phone moved → retake', /moved/.test(D.captureProblem({ ...goodBowl, motionMm: 60 })) && /moved/.test(D.captureProblem({ ...goodBowl, tiltSpreadDeg: 15 })));
+  check('capture: tilted / too close / too far → the same cues as before', /directly above/.test(D.captureProblem({ ...goodBowl, tiltDeg: 60 })) && /further away/.test(D.captureProblem({ ...goodBowl, distMm: 120 })) && /closer/.test(D.captureProblem({ ...goodBowl, distMm: 800 })));
+  // The katori pushed off to one side so part of the rim is outside the grid.
+  const cut = grid((x, y) => skat(30)(x - 110, y), { cell: 4, ...still });
+  check('capture: rim not fully in view → retake', D.captureProblem(cut) !== null, D.captureProblem(cut));
+  const shiny = grid(skat(30), { cell: 4, ...still, conf: (x, y) => (Math.hypot(x, y) < 70 && x > -20 ? 0 : 2) });
+  check('capture: most of the food unsure (shiny gravy) → retake', D.captureProblem(shiny) !== null);
+  // A plate whose size is unknown: measured from its own edge, never an assumed 260 mm.
+  const small = (x, y) => { const r = Math.hypot(x, y); if (r > 100) return 0; const a = 50, hh = 30, R = (a * a + hh * hh) / (2 * hh); return r < a ? 12 + Math.sqrt(R * R - r * r) - (R - hh) : 12; };
+  check('heapVolume without a plate size says so (no 260 mm default)', D.heapVolume(grid(small)).ml === null && /size was not measured/.test(D.heapVolume(grid(small)).why));
+  const mv = D.mealVolume(grid(small));
+  check('mealVolume on a 200 mm plate uses its measured edge, not 260 mm', mv.method === 'depth-heap' && near(mv.ml, capMl(50, 30), 0.08) && mv.widthMm > 180 && mv.widthMm < 215, { ml: mv.ml, want: capMl(50, 30), w: mv.widthMm });
+  const bv = D.mealVolume(B4);
+  check('mealVolume keeps what was measured apart: width seen; a filled bowl\'s inside depth unknown without a profile', bv.widthMm > 140 && bv.insideDepthMm === null && bv.profile === null);
+  // One volume never spread across several foods, and nothing changes while the switch is off.
+  const dens = { gPerMl: 1.05, source: 'weighed', n: 5 };
+  const vol = { method: 'depth-bowl-known', ml: 220, coverage: 0.98 };
+  const item = { kind: 'curry', photoG: 200 };
+  const on = { depthCapture: true, depthPortion: true };
+  check('gate: switch off (the shipped default) → no depth portion', D.reviewedPortion({ volume: vol, verdict: 'depth-better', item, itemCount: 1, density: dens, clear: true }) === null);
+  check('gate: two foods on the plate → no depth portion', D.reviewedPortion({ volume: vol, verdict: 'depth-better', item, itemCount: 2, density: dens, clear: true, flags: on }) === null);
+  check('gate: study not passed → no depth portion', D.reviewedPortion({ volume: vol, verdict: 'not-enough', item, itemCount: 1, density: dens, clear: true, flags: on }) === null);
+  check('gate: a guessed bowl floor → no depth portion', D.reviewedPortion({ volume: { ...vol, method: 'depth-bowl' }, verdict: 'depth-better', item, itemCount: 1, density: dens, clear: true, flags: on }) === null);
+  check('gate: under 95% seen, or density from fewer than 3 weighings → no depth portion', D.reviewedPortion({ volume: { ...vol, coverage: 0.9 }, verdict: 'depth-better', item, itemCount: 1, density: dens, clear: true, flags: on }) === null && D.reviewedPortion({ volume: vol, verdict: 'depth-better', item, itemCount: 1, density: { ...dens, n: 2 }, clear: true, flags: on }) === null);
+  const ok1 = D.reviewedPortion({ volume: vol, verdict: 'depth-better', item, itemCount: 1, density: dens, clear: true, flags: on });
+  check('gate: every condition met (switch on in a test only) → grams from volume × density', ok1 && Math.abs(ok1.grams - 231) < 1, ok1);
+  check('depthPortion refuses a missing photo amount or an unsourced density', D.depthPortion([{ kind: 'curry', photoG: NaN }], 200, () => dens) === null && D.depthPortion([item], 200, () => ({ gPerMl: 1 })) === null);
+  check('fromNative passes the motion metadata through and keeps a missing confidence map missing', (() => { const n = D.fromNative({ w: 1, h: 1, cellMm: 4, heights: [1], motionMm: 3, tiltSpreadDeg: 1 }); return n.motionMm === 3 && n.tiltSpreadDeg === 1 && n.conf === null; })());
+}
 
 // ---- Wording
 const fsx = await import('node:fs'), src = ['../js/fooddepth.js', '../js/foodcam-ui.js'].map(f => fsx.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');

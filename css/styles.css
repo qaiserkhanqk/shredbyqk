@@ -893,6 +893,20 @@ button.row.food-hit { padding: 11px 0; }
 .add-ways .cam-start b { font: 700 .8rem/1.15 var(--f-body, inherit); font-stretch: normal; margin: 0; }
 .add-ways .listening { background: var(--z2); color: var(--on-cta); border-color: var(--z2); }
 .add-ways > #foodPhotoMinor, .add-bar > #foodPhotoMinor { grid-column: 1 / -1; margin: 0; }
+/* 19 Dec 2026 (QK final brief §6): no generic bowl illustration on Nutrition. The Atlas "Explore a portion" scene is an
+   illustrative bowl ("This bowl illustrates relative size"), not the person's own dish; saved dish profiles stay. */
+#food > [data-qk-atlas] { display: none !important; }
+/* 19 Dec 2026 (QK final brief §6): Snap your meal is the one filled, full-width action at the top of the add bar. */
+.add-bar .snap-primary { min-height: 64px; padding: 12px 14px; box-shadow: none; }
+.add-bar .snap-primary .cam-ic { width: 40px; height: 40px; }
+.add-bar .snap-primary b { font-size: 1.05rem; }
+.add-bar .snap-primary span span { font-size: .82rem; }
+.snap-src { margin: 0; }
+.snap-src summary { cursor: pointer; }
+.snap-src dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0 0; }
+.snap-src dt { color: var(--muted, inherit); }
+.snap-src dd { margin: 0; }
+.share-q .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(var(--scrim-rgb),.3); }
 .log-tools .ghost { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 10px; font-size: .88rem; }
 .log-tools svg { width: 18px; height: 18px; flex: none; }
 .log-tools .listening { background: var(--z2); color: var(--on-cta); border-color: var(--z2); }

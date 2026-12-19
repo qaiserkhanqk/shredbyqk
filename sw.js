@@ -262,7 +262,7 @@ const SHELL = [
   'js/move-contract.js',
   'js/pair-session.js',
   'js/plan-ledger.js',
-  'js/move-ui.js', 'js/skeleton3d.js', 'js/muscles3d.js', 'js/anatomy-4d.js', 'js/anatomy-viewer.js', 'js/anatomy-viewer-ui.js', 'js/gut.js', 'js/organs.js', 'js/organs3d.js', 'js/bowl.js', 'js/bowl-ui.js', 'js/gutguide.js', 'js/gutguide-ui.js', 'js/fooddepth.js', 'js/foodcam-ui.js', 'js/replay-pose.js',
+  'js/move-ui.js', 'js/skeleton3d.js', 'js/muscles3d.js', 'js/anatomy-4d.js', 'js/anatomy-viewer.js', 'js/anatomy-viewer-ui.js', 'js/gut.js', 'js/organs.js', 'js/organs3d.js', 'js/bowl.js', 'js/bowl-ui.js', 'js/gutguide.js', 'js/gutguide-ui.js', 'js/fooddepth.js', 'js/foodcam-ui.js', 'js/portion.js', 'js/replay-pose.js',
   'js/coach-move.js',
   'js/move-preview.js',
   'js/rehab-guard.js',
