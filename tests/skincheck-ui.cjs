@@ -72,8 +72,11 @@ const live = p => p.evaluate(() => window.__cam.tracks.filter(t => t.readyState 
     check('result: own capture with an overlay and an Original toggle', await p.isVisible('#scCanvas') && await p.isVisible('[data-view=original]'));
     check('nothing saved before the person chooses', (await p.evaluate(() => (window.__shred.S.skinCheck?.checks || []).length)) === 0);
     // 19 Dec 2026 (journey brief, additional paths): an untick of "keep the photo" survives zone taps, the overlay
-    // switch and Retake, and is saved as the default at once.
-    await p.check('#scKeepNow'); await p.uncheck('#scKeepNow'); await p.waitForTimeout(100);
+    // switch and Retake, and is saved as the default at once. Start from someone who kept photos before.
+    await p.evaluate(() => { window.__shred.S.skinCheck.keepPhotos = true; });
+    await p.click('#scResult [data-zone]'); await p.waitForTimeout(150);
+    check('kept photos before: the box starts ticked', await p.isChecked('#scKeepNow'));
+    await p.uncheck('#scKeepNow'); await p.waitForTimeout(100);
     await p.click('#scResult [data-zone]'); await p.waitForTimeout(150);
     const zd = await p.textContent('#scZoneDetail');
     check('opt-out: still unticked after a zone tap, and saved as your choice', !(await p.isChecked('#scKeepNow')) && await p.evaluate(() => window.__shred.S.skinCheck.keepPhotos === false));
