@@ -1,6 +1,6 @@
 # Pilot plan (proposal only; nothing started, nobody contacted)
 
-18 December 2026. From §16A of QK's 100,000-client brief. QK decides whether and when to start.
+18 December 2026, updated 19 December for Phase 9 of the V300 brief. QK decides whether and when to start. It starts only after the gates in `release-gates.md` §B are met.
 
 ## 1. Four-week observational pilot: Pakistan, up to 50 consenting clients
 
@@ -13,19 +13,24 @@
 - **Data minimisation:** the app's existing local-first storage. The server keeps only what sync already sends. No new analytics events beyond `docs/launch/analytics-dictionary.md`.
 - **Opt-out and deletion:** in-app delete, which already exists. On request QK deletes the server copy within 7 days.
 - **Weekly voluntary check:** "Did you train on these days?" with yes, no or skip, against the app's own record. This measures how often the app's record and the person agree.
-- **Measures:**
-  - first real action within 24 hours;
-  - day-7 and day-30 activity;
-  - voluntary return after a 7-day break;
-  - goal check-ins;
-  - an optional exit question and a separate goal-barrier question, both with skip;
-  - satisfaction from 1 to 5, with skip.
+- **Primary measure (V300 Phase 9):** completion of the next agreed, eligible action within 7 days. "Agreed" means the client accepted it in the app; "eligible" means the activity gate allowed it, so a safety hold is never counted as a miss.
+- **Secondary measures:**
+  - first useful action within 24 hours;
+  - day-7 and day-30 engagement;
+  - verified goal progress, from goal records only and never self-declared alone;
+  - satisfaction from 1 to 5 and optional "was this useful?", both with skip;
+  - return after missed sessions;
+  - maintenance uptake after a goal;
+  - reminder opt-outs;
+  - voluntary exits, with the optional exit question;
+  - safety complaints and incorrect recommendations, each reviewed by QK the same week.
+- **Never used:** shame, forced competition, deceptive urgency, punitive streaks, or obstacles to leaving. Rankings stay opt-in. The app sends no automatic messages; reminders are only those the client turns on.
 - **Safety escalation:** the existing urgent-help paths (998/999/911/1122), the pain stop rules and rehab escalation. Any red flag goes to QK the same day.
 - **Stop criteria:** any cross-account data exposure, any missed safety escalation, any unintended message or charge, or more than 2 complaints about pressure.
-- **Change policy:** observe for 2 weeks first. Then test one reversible change at a time:
-  1. reminder cap (study finding 4);
-  2. short-session option (finding 2);
-  3. exit question (finding 3).
+- **Change policy:** observe for 2 weeks first, which is the planned observation period. Then test one reversible behavioural change at a time, each behind a switch that QK can turn off:
+  1. reminder cap and quiet mode (founder report J6);
+  2. short-session option (J5);
+  3. optional exit question (J4).
 
   Never hold back a safety or privacy fix to create a comparison group.
 

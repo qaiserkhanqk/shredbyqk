@@ -1,6 +1,6 @@
 # Release gates
 
-18 December 2026. A green synthetic run is never clearance for a public launch.
+18 December 2026, updated 19 December (V300). A green synthetic run is never clearance for a public launch.
 
 ## A. Internal testing (QK's own phone): met
 
@@ -19,6 +19,10 @@
 | Helpline numbers checked against official pages | QK or a reviewer | Waiting |
 | Pilot consent screen text reviewed for UAE and Pakistan wording | QK | Not written |
 | Scoring v2 switched on at a period boundary (optional) | QK decision | Waiting |
+| Prize offers migration (`supabase/migrations/20261219_prize_offers.sql`, rollback beside it) applied, only if prizes will run | QK | Waiting; no prize is issued without QK |
+| Overnight UX fixes (`claude/ux-audit`, local) reviewed on the phone and merged | QK | Installed on QK's iPhone 19 Dec, not merged |
+| First camera session after opening the app: End responds and the camera turns off (the audit saw a 15-second delay in Chromium) | QK on the iPhone | Not checked |
+| The 47 false habit achievements and 2,718 missed achievements in the study explained (founder report I, J1–J2) | Claude | Open |
 
 ## C. Before any public release (launch blockers)
 
