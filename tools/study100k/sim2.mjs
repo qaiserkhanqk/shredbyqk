@@ -117,7 +117,7 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
     const g = row.goalSpec, responder = 0.5 + L(LF.goal, 1) * 1.2;
     let progress = 0, achievedDay = null, recognisedDay = null;
     const needSessions = g.kind === 'outcome' ? Math.round(18 / responder) : null;
-    let behaviourStreak = 0, truthDay = -1, recAfter = 0; // recAfter: records written at the goal value after the truth reached it (2.1.1)
+    let behaviourStreak = 0, truthDay = -1, recAfter = 0, pauseFrom = -1; // recAfter: records written at the goal value after the truth reached it (2.1.1)
     const actsBy = { training: [], calm: [] };
     // ---------- The goal record in the app (js/goalrecord.js), 2.1.0 ----------
     const TZ = 'Asia/Dubai', dkey = d => dayKey(START + d * DAY + 12 * 3600e3);
@@ -204,7 +204,8 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
       } else if (B(BS.extra, day) < 0.06) did = pickActivity(row, day, B, route, feature, true);
       if (did) {
         const done = doActivity(S, A, did, clock, row, day, L, B, disputed, out, ora, tr, { kg: truthLoad(), reps: gp.kind === 'strength' ? 5 : undefined, fiveK: truth5k() });
-        if (done.parts.some(x => x.kind !== 'calm' && (x.outcome === 'completed' || x.outcome === 'adjusted'))) actsBy.training.push(day);
+        // 2.1.2: training habits count finished SESSIONS, as goalrecord does (two in a day count twice); calm counts days.
+        for (const x of done.parts) if (x.kind !== 'calm' && (x.outcome === 'completed' || x.outcome === 'adjusted')) actsBy.training.push(day);
         if (done.parts.some(x => x.kind === 'calm' && x.outcome === 'completed')) actsBy.calm.push(day);
         if (reached() && day <= g.deadline + 60 && done.parts.some(x => (gp.kind === 'strength' && x.kind === 'strength' || gp.kind === 'run5k' && x.kind === 'run') && (x.outcome === 'completed' || x.outcome === 'adjusted'))) recAfter++;
         if (done.meaningful) { progress++; lastMeaningful = day; out.acts.push(day); E(day, 'act'); if (firstActionAt == null) { firstActionAt = clock; out.firstActionDay = day; call('usage', () => A.US.milestone(S, 'first_action', clock)); } }
@@ -250,7 +251,7 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
       if (!subscribed && day === 7 && lastMeaningful != null && B(BS.bill) < 0.45) { subscribed = true; out.billing.subscribedDay = day; }
       if (subscribed && day % 30 === 0 && day > 0) out.billing.renewals = (out.billing.renewals || 0) + 1;
       if ((travel || ill) && B(BS.pause, day) < 0.05) {
-        pausedUntil = day + 14; E(day, 'pause', { until: day + 14 }); call('opp', () => A.OPP?.setPause?.(S, { kind: 'pause', from: dayKey(clock), until: dayKey(clock + 14 * DAY), now: clock }));
+        pausedUntil = day + 14; pauseFrom = day; E(day, 'pause', { until: day + 14 }); call('opp', () => A.OPP?.setPause?.(S, { kind: 'pause', from: dayKey(clock), until: dayKey(clock + 14 * DAY), now: clock }));
         // An approved pause also pauses the goal (goalrecord.pause): a pause is not a withdrawal and not a miss.
         if (goalId && !gapp.withdrawn && !gapp.paused && call('goal record', () => A.GR.pause(S, goalId, clock))) { gapp.paused = true; E(day, 'goal-paused'); }
       }
@@ -281,11 +282,12 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
       withdrawnDay: gapp.withdrawnDay ?? null,
       app: { support: gapp.support, kind: gapp.kind, created: gapp.created, firstDay: gapp.firstDay, onTime: appReached ? gapp.firstDay <= g.deadline : null, recognisedDay: gapp.recognisedDay, last: gapp.last, comparable: gapp.comparable, checks: gapp.checks,
         cls: gapp.created ? goalClass(truthReached, appReached) : null, lagDays: truthReached && appReached ? gapp.firstDay - achievedDay : null,
-        // 2.1.1: a missed win where nothing was recorded at the goal value after the truth reached it (fewer than the 3
-        // weigh-ins a weight goal needs, or no finished squat session / outdoor run). No app could recognise it: the
-        // model ends the evidence first, usually by graduating the same day (replays QK000043, QK000033, QK000101).
+        // A missed win the app had no qualifying evidence for (2.1.2: judged by the app's own evidence, see goalCheck).
+        // Usually the model ends the evidence first: graduating the same day (QK000043, QK000033, QK000101), withdrawing
+        // the goal, weigh-ins not 3 in one week, or a run after reaching it shorter than 5 km.
         recordsAfterReach: truthReached ? recAfter : null,
-        unrecorded: gapp.created && truthReached && !appReached && (gp.kind === 'weight' ? recAfter < 3 : recAfter === 0) } };
+        evidenceMet: !!gapp.evidenceMet,
+        unrecorded: gapp.created && truthReached && !appReached && ['weight', 'strength', 'run5k'].includes(gp.kind) && !gapp.evidenceMet } };
     out.correctWins = correctWins; out.falseWins = falseWins; out.missedWins = missedWins; out.subscribed = subscribed;
     out.firstActionHours = firstActionAt == null ? null : (firstActionAt - entryAt) / 3600e3;
     // The app's own count over the last 60 days (records older than 60 days are pruned for bounded memory; a count over
@@ -304,8 +306,11 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
     function behaviourTruth(day) {
       if (truthDay === day) return; truthDay = day;
       if (achievedDay != null || day > g.deadline + 60 || gapp.withdrawn || g.kind !== 'behaviour' || !SIMULATED_BEHAVIOUR.has(g.what)) return;
+      // 2.1.2: the app's rule (goalrecord habitEvidence): only a week paused on EVERY day is a rest week (neither counts
+      // nor breaks the run). A week with any unpaused day must reach the target on its unpaused days (QK090495: one
+      // session, then a pause from Tuesday, breaks the run; QK069052: target met before the pause, so it counts).
+      if (pauseFrom >= 0 && pauseFrom <= day - 6 && pausedUntil >= day) return;
       const wk = goalTruthCount(actsBy, g.what, day);
-      if (pausedUntil >= day && wk < g.target) return; // met before the pause began: the week still counts (QK069052)
       behaviourStreak = wk >= g.target ? behaviourStreak + 1 : 0;
       if (behaviourStreak >= 4) achievedDay = day;
     }
@@ -342,6 +347,10 @@ export function simulate(row0, A, { set = 'central', days = 365, feature = {}, b
       if (!st) return;
       gapp.checks++; gapp.last = st.state;
       if (st.evidence?.value != null) gapp.comparable = true;
+      // 2.1.2: did the app's OWN evidence ever show the target met (before any withdrawal)? A missed win where it never
+      // did is "no qualifying evidence" (nothing the app could accept was recorded), not an app miss. Measured goals only.
+      { const e = st.evidence; if (e && st.state !== 'withdrawn' && ['weight', 'strength', 'run5k'].includes(e.kind) && e.value != null && e.target != null
+          && (e.direction === 'down' ? e.value <= e.target : e.value >= e.target)) gapp.evidenceMet = true; }
       if (st.firstAchievedAt != null) { const d = Math.floor((st.firstAchievedAt - START) / DAY); if (gapp.firstDay == null || d < gapp.firstDay) gapp.firstDay = d; }
       const here = state === 'active' && pausedUntil < day;
       // Recognition only when the reached goal is actually shown: the person opened Home that evening (MODEL, 0.6).

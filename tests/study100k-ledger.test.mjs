@@ -138,6 +138,9 @@ await ok('behaviour goals count only their own activity (a run is not a quiet br
   assert.equal(E.goalTruthCount(acts, 'quiet breaks a week', 6), 1);
   assert.equal(E.goalTruthCount(acts, 'planned sessions a week', 6), 5);
   assert.equal(E.goalTruthCount(acts, 'logged meal days a week', 6), 0, 'unmodelled goals have no truth count');
+  // 19 Dec 2026 (evaluator 2.1.2): training truth counts sessions like js/goalrecord.js; two on one day count twice.
+  assert.equal(E.goalTruthCount({ training: [3, 3], calm: [3, 3] }, 'planned sessions a week', 6), 2, 'two sessions on one day are two sessions');
+  assert.equal(E.goalTruthCount({ training: [3, 3], calm: [3, 3] }, 'quiet breaks a week', 6), 1, 'calm counts days');
   const S = blank(), tz = 'Asia/Dubai';
   const calm = GR.createGoal(S, { kind: 'habit', habit: 'calm', target: 2, weeks: 1, start: key(0), deadline: key(30), tz, units: 'quiet breaks' }, at(0));
   for (const d of [0, 1, 2]) E.writeSession(S, A, { kind: 'run', start: at(d), km: 5, sets: 1, key: d });

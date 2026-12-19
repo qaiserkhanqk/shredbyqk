@@ -4,7 +4,8 @@
 //     ending on the day someone left was never seen (QK001534, QK015498). Fixed in evaluator 2.1.1 (sim2 behaviourTruth).
 //  2. App record: a withdrawn goal kept collecting evidence, so it gained an "achieved" date from sessions logged after
 //     the client gave it up (QK000094). The screen said withdrawn; fixed in js/goalrecord.js (withdrawal stops the clock).
-// Replays the three people against this tree. Needs the locked study manifest; skips (and says so) without it.
+// 19 Dec 2026, evaluator 2.1.2: habit truth follows goalrecord (sessions; only fully paused weeks rest), and a missed
+// win is "no evidence" when the app's own evidence never showed the target met. Replays the people against this tree. Needs the locked study manifest; skips (and says so) without it.
 // Run: TZ=Asia/Dubai node tests/study100k-habit-truth.test.mjs
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -33,6 +34,18 @@ const replay = id => JSON.parse(execFileSync(process.execPath, [path.join(root, 
 {
   const r = replay('QK069052');
   ok('QK069052 sessions: target met in week 4, then an approved pause before Sunday; the week still counts (TP)', r.goal.achievedDay != null && r.goal.app.cls === 'TP', r.goal);
+}
+{
+  const r = replay('QK090495');
+  ok('QK090495 quiet breaks: one break, then a pause from Tuesday breaks the run as goalrecord does (TN, evaluator 2.1.2)', r.goal.app.cls === 'TN', r.goal);
+}
+{
+  const r = replay('QK000043');
+  ok('QK000043 weight: reached on day 28 and graduated the same day; no qualifying weigh-in average exists, so it is "no evidence", not an app miss', r.goal.achievedDay === 28 && r.goal.app.cls === 'FN' && r.goal.app.unrecorded === true && r.goal.app.evidenceMet === false, r.goal);
+}
+{
+  const r = replay('QK007541');
+  ok('QK007541 squat: reached, then the goal was withdrawn the next day; post-withdrawal sets do not count (no evidence)', r.goal.app.unrecorded === true && r.goal.app.evidenceMet === false, r.goal);
 }
 console.log(`study100k-habit-truth: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

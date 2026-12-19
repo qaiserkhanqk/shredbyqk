@@ -53,9 +53,13 @@ export function compact(r, ns = {}) {
     funnel: r.funnel || {}, first24: r.firstActionHours != null && r.firstActionHours <= 24, firstH: r.firstActionHours ?? null,
     goal: r.goal || null, exit: r.exit || null, hist: r.hist || null, life: r.life || { returnEvents: r.returns || 0, returner: (r.returns || 0) > 0, everLeft: !!r.exit },
     rec: r.rec || null, ora: r.ora || {}, write: r.write || {}, trace: r.trace || {}, sc, v2, crash: r.crash || 0,
+    // 19 Dec 2026: exact-day activity (a meaningful action ON that day) and 7-day activity, separate from the rolling
+    // 28-day lifecycle status in st. null when the run has no action list.
+    exact: Array.isArray(r.acts) ? Object.fromEntries(EXACT_DAYS.map(h => [h, [r.acts.includes(h) ? 1 : 0, r.acts.some(a => a > h - 7 && a <= h) ? 1 : 0]])) : null,
   };
 }
 
+export const EXACT_DAYS = [1, 3, 7, 14, 30, 60, 90, 180, 365, 730, 1095];
 const pct = (n, d) => (d ? Math.round((1000 * n) / d) / 10 : null);
 const csvCell = v => (v == null ? 'unknown' : typeof v === 'string' && /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : String(v));
 const csv = rows => rows.map(r => r.map(csvCell).join(',')).join('\n') + '\n';
@@ -209,12 +213,12 @@ export async function analyze({ out, runs, pairs = null, name = 'report', legacy
   const gl = [['run', 'family', 'panel', 'country', 'goal_kind', 'goal', 'support', 'outcome', 'barrier', 'miss_reason', 'app_vs_truth', 'app_recognised', 'count', 'denominator']];
   for (const r of R) for (const [g, rows] of groupBy(r.rows, ['family', 'panel', 'country'])) {
     const m = new Map();
-    for (const p of rows) { const a = p.goal?.app; const k = [p.goal?.kind ?? 'none', p.goal?.what ?? '', a?.support ?? (p.goal ? 'not recorded' : ''), p.goal?.outcome ?? (p.funnel?.started ? 'no-goal-set' : 'not-started'), p.goal?.barrier ?? '', p.goal?.missReason ?? '', a?.cls ?? '', p.goal?.recognisedDay != null ? 'yes' : a?.created ? 'no' : 'not-checked'].join('|'); m.set(k, (m.get(k) || 0) + 1); }
+    for (const p of rows) { const a = p.goal?.app; const k = [p.goal?.kind ?? 'none', p.goal?.what ?? '', a?.support ?? (p.goal ? 'not recorded' : ''), p.goal?.outcome ?? (p.funnel?.started ? 'no-goal-set' : 'not-started'), p.goal?.barrier ?? '', p.goal?.missReason ?? '', a?.cls ? a.cls + (a.unrecorded ? '-no-qualifying-evidence' : '') : '', p.goal?.recognisedDay != null ? 'yes' : a?.created ? 'no' : 'not-checked'].join('|'); m.set(k, (m.get(k) || 0) + 1); }
     for (const [k, n] of m) gl.push([label(r), ...g.split('|'), ...k.split('|'), n, rows.length]);
   }
   fs.writeFileSync(path.join(dir, 'goals.csv'), csv(gl));
   // ---- goal-coverage.csv: which goals the app can judge in this study, and why not ----
-  const gc = [['run', 'goal', 'support', 'app_goal_kind', 'note', 'people_with_goal', 'started', 'goal_records_created', 'TP', 'FP', 'FN', 'TN', 'FN_unrecorded_after_reach', 'denominator_people']];
+  const gc = [['run', 'goal', 'support', 'app_goal_kind', 'note', 'people_with_goal', 'started', 'goal_records_created', 'TP', 'FP', 'FN', 'TN', 'FN_no_qualifying_evidence', 'denominator_people']];
   for (const r of R) {
     const what = new Map(); for (const p of r.rows) if (p.goal) { const k = p.goal.what; (what.get(k) || what.set(k, []).get(k)).push(p); }
     for (const [w, ps] of [...what].sort()) {
@@ -276,6 +280,13 @@ export async function analyze({ out, runs, pairs = null, name = 'report', legacy
     fn.push([label(r), ...g.split('|'), 'commit refused then lost', rows.filter(p => p.funnel?.refusedLost === 1).length, rows.filter(p => p.funnel?.started === 1).length]);
   }
   fs.writeFileSync(path.join(dir, 'funnel.csv'), csv(fn));
+  // ---- exact-day.csv: exact-day and 7-day activity (19 Dec 2026), beside the rolling lifecycle status. Days run 0..days-1,
+  // so the last horizon (e.g. 365 in a 365-day run) has no exact-day observation (unknown). Every synthetic person starts on
+  // the same weekday, so exact-day counts follow the weekday pattern; the 7-day column is the fairer activity measure. ----
+  { const ex = [['run', 'day', 'people', 'started', 'acted_that_exact_day', 'acted_in_7_days_to_that_day', 'lifecycle_active_28_day_rule']];
+    for (const r of R) { if (!r.rows.some(p => p.exact)) continue; const st = r.rows.filter(p => p.funnel?.started === 1).length;
+      for (const h of EXACT_DAYS.filter(h => h <= r.ns.days)) ex.push([label(r), h, r.rows.length, st, h < r.ns.days ? r.rows.filter(p => p.exact?.[h]?.[0]).length : null, h < r.ns.days ? r.rows.filter(p => p.exact?.[h]?.[1]).length : null, r.rows.filter(p => ACTIVE.has(p.st[h])).length]); }
+    fs.writeFileSync(path.join(dir, 'exact-day.csv'), csv(ex)); }
   // ---- paired tables + uncertainty.csv ----
   const un = [['baseline_run', 'candidate_run', 'panel', 'outcome', 'horizon', 'matched_people', 'baseline_yes', 'candidate_yes', 'stayed_in_both', 'gained_only', 'lost_only', 'inactive_in_both', 'difference_pct_points', 'ci95_lo', 'ci95_hi', 'bootstrap_resamples']];
   const pairTables = [];

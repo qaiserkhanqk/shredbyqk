@@ -15,7 +15,7 @@
 // Nothing here decides how a simulated person behaves (that is model.mjs) and nothing here re-implements an app rule.
 import { h32 } from '../study3y/rng.mjs';
 
-export const EVALUATOR_VERSION = '2.1.1'; // 19 Dec 2026: behaviour truth on every Sunday (away days too). 2.1.0 (18 Dec, v300 phase 6): event ledger, goalrecord.js, runs in S.runs
+export const EVALUATOR_VERSION = '2.1.2'; // 19 Dec 2026: 2.1.2 habit truth follows goalrecord (sessions; only fully paused weeks rest). 2.1.1: behaviour truth on every Sunday (away days too). 2.1.0 (18 Dec, v300 phase 6): event ledger, goalrecord.js, runs in S.runs
 export const SCHEMA_VERSION = 3;
 const DAY = 864e5;
 
@@ -332,8 +332,10 @@ export function goalPlan(row, { start, deadline, tz = 'Asia/Dubai' } = {}) {
 /** Truth for a behaviour goal: days in the 7 days up to `day` with a finished action OF THE GOAL'S KIND. v2.0 counted
  *  every meaningful action, so a run counted toward "quiet breaks". acts = { training: [days], calm: [days] }. */
 export function goalTruthCount(acts, what, day) {
-  const list = what === 'quiet breaks a week' ? acts.calm : what === 'planned sessions a week' ? acts.training : [];
-  return new Set((list || []).filter(a => a > day - 7 && a <= day)).size;
+  // 2.1.2: sessions for training (one entry per finished session, as js/goalrecord.js counts), days for calm.
+  const inWeek = a => a > day - 7 && a <= day;
+  if (what === 'planned sessions a week') return (acts.training || []).filter(inWeek).length;
+  return new Set((what === 'quiet breaks a week' ? acts.calm || [] : []).filter(inWeek)).size;
 }
 /** Truth against the app for one goal at the horizon: TP / FP (app says reached, truth not) / FN / TN. */
 export const goalClass = (truthReached, appReached) => (truthReached ? (appReached ? 'TP' : 'FN') : appReached ? 'FP' : 'TN');
