@@ -34,6 +34,12 @@ import { showDepthMeter, NOT_DEEP as DEPTH_WORDS } from './squatdepth.js';
 import { FeedbackCoach, restSeconds } from './feedback.js';
 // Speed (2026-12-09): the pose model code (js/pose.js + MediaPipe) loads when the camera is first used, not at start-up.
 let POSE = null; const poseMod = () => import('./pose.js').then(m => (POSE = m));
+// Warm-up (final brief §7, 19 Dec 2026): the first camera session used to open the camera and only then load the pose
+// model, which can hold the page for seconds; End pressed meanwhile was ignored (audit perf.md: 15 s). Opening the setup
+// screen now starts the load while the person reads the setup line. Once per page; a failure just allows another try.
+let poseWarm = false;
+const warmPose = () => { if (poseWarm) return; poseWarm = true;
+  (globalThis.requestIdleCallback || (f => setTimeout(f, 300)))(() => poseMod().then(m => m.getVideoLandmarker(m.liveModelName())).catch(() => { poseWarm = false; })); };
 const getVideoLandmarker = (...a) => poseMod().then(m => m.getVideoLandmarker(...a));
 const drawPose = (...a) => POSE.drawPose(...a); // only called from camera frames, after startLive has loaded it
 const liveModelName = () => POSE ? POSE.liveModelName() : (poseMod().then(() => { try { renderDiag(); } catch {} }), '…');
@@ -542,6 +548,9 @@ function renderHealthHub() {
 function tab(id, how) {
   // An old, unknown or non-screen id (an element that is not a .screen) never leaves a blank page: Home instead (19 Dec 2026).
   id = HH.canonicalTab(id); if (!document.getElementById(id)?.classList.contains('screen')) { if (id) console.warn('not a screen:', id); id = 'today'; }
+  // Leaving while the camera runs (a link, a notification or a stale route; the tabs are hidden in live view) ends the
+  // session as End does, so the camera never keeps running behind another screen (19 Dec 2026, audit perf.md).
+  if (live && !live.done && !$('#live').hidden) $('#endLive').click();
   const cur = $('.screen.on')?.id || null, from = cameFrom || cur; cameFrom = null;
   if (how === 'tab' || how === 'link') navStack = [];
   else if (how !== 'back' && id !== cur) navStack = HH.forward(navStack, from, id, { y: Math.round(globalThis.scrollY || 0), focus: focusToken(), ...(from === 'train' ? { date: tdayKey } : {}) }, staticParent);
@@ -1503,6 +1512,7 @@ function openSetup(k) {
     $('#setupSteps').innerHTML = `<li>${esc(first)}<details class="fold setup-more"><summary class="small">More detail</summary><p class="small" style="margin:6px 0 0">${esc([rest, how, ...(c.note && !cardio ? [c.note] : [])].filter(Boolean).join(' '))}</p></details></li>`;
   }
   $('#startCam').hidden = !ex; $('#videoFile').parentElement.hidden = !ex; $('#recordChk').parentElement.hidden = !ex;
+  if (ex && navigator.mediaDevices?.getUserMedia) warmPose(); // load the pose model now, not after Start (19 Dec 2026, see warmPose)
   $('#startGuided').hidden = !!ex;
   $('#formTestBtn').hidden = !item.formTest;
   $('#startDemo').hidden = !DEMO || !['hipThrust', 'squat', 'benchPress'].includes(k);
@@ -1592,6 +1602,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   const rx = mode === 'form' && !auto ? curRx : null;
   live = { rx, mode, source, opts, gates: [], timeScale: 1, frames: [], t0: null, lost: 0, wrong: 0, setupFrames: 0, demo: null, done: false, steps: 0, mPerPx: null, standFrames: [], times: [],
     auto, det: auto ? new ExerciseDetector() : null, buf: [], sets: [], lastRepT: 0 };
+  const me = live; // End, a route change or a new session can replace or finish it while something below is awaited
   // Movement brief replay (anatomyViewer switch, off): the set's skeleton points, memory only (js/move-contract.js pushPose).
   dropSetPose(); live.pose = ((mode === 'form' && !auto) || mode === 'rom') && moveFlag('anatomyViewer') ? newPoseBuffer() : null; // rom: rehab camera checks (romPoses)
   // The frame clock starts again for every recording. Before, a camera session left it at a large performance.now()
@@ -1655,6 +1666,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
       // Uploaded videos don't need real-time speed, so they use the most precise model.
       live.model = source === 'file' ? 'heavy' : mode === 'form' ? liveModelName() : 'full';
       live.lm = await getVideoLandmarker(live.model);
+      if (live !== me || me.done) return; // ended while the model loaded: never restart the loop or the camera
       $('#status').textContent = '';
       const prompts = gatesFor(mode);
       if (prompts.length) { // the athlete taps the cones on the video before timing starts
@@ -1674,6 +1686,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   if (auto) say('Camera coach. Step back so I can see your whole body, then start your exercise. I\'ll recognise it in a rep or two.', { id: 'auto_intro', priority: 'high' });
   else if (mode === 'form') say(setupLine(ex), { id: `setup_${exKey}`, priority: 'high' });
   else if (source !== 'file') { say(TEST[mode].intro(), { id: mode + '_intro', priority: 'high' }); await countdown(3); }
+  if (live !== me || me.done) return; // ended during the intro or countdown
   live.t0 = performance.now();
   cancelAnimationFrame(raf);
   if (live.stepped) stepFile(live); else raf = requestAnimationFrame(loop);
@@ -2396,6 +2409,7 @@ async function arFallback(why) {
   } catch (e) { console.warn(e); $('#status').textContent = noWebGL(e) ? NO_WEBGL : 'Camera blocked. Allow camera access, then try again.'; }
 }
 document.addEventListener('visibilitychange', () => live?.ar?.visible(!document.hidden));
+addEventListener('pagehide', () => { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }); // never leave the camera on when the page goes away
 
 const showAngles = () => { try { return localStorage.getItem('qk_angles') === '1'; } catch { return false; } };
 $('#readout').hidden = !showAngles();

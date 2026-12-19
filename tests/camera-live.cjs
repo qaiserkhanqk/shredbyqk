@@ -44,9 +44,17 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await p.waitForSelector('#summary:not([hidden])', { timeout: 60000 });
     const before = await p.textContent('#repLine');
     await p.click('#doneBtn');
-    await openSquat(p); await p.click('#startCam'); await p.waitForTimeout(2500);
-    const after = (await p.textContent('#repLine')).trim();
-    check('a new set starts with an empty rep line (not the last set\'s "Rep 10 · …")', /Rep \d+/.test(before) && after === '' && (await p.textContent('#repNum')) === '0', `before: "${before}", new set: "${after}"`);
+    // 19 Dec 2026: the pose model now loads when the setup screen opens (warm-up, tests/camera-end-1219.cjs), so the
+    // camera loop runs real inference from the first frame; in headless software GL that floods the page, and a read
+    // 2.5 s after Start could wait 30 s. The rep line is reset as the live screen opens, so read it at that moment.
+    await openSquat(p);
+    const { after, repNum } = await p.evaluate(() => new Promise(res => {
+      const live = document.querySelector('#live');
+      const done = () => res({ after: document.querySelector('#repLine').textContent.trim(), repNum: document.querySelector('#repNum').textContent });
+      new MutationObserver((_, o) => { if (!live.hidden) { o.disconnect(); done(); } }).observe(live, { attributes: true, attributeFilter: ['hidden'] });
+      document.querySelector('#startCam').click();
+    }));
+    check('a new set starts with an empty rep line (not the last set\'s "Rep 10 · …")', /Rep \d+/.test(before) && after === '' && repNum === '0', `before: "${before}", new set: "${after}"`);
   } catch (e) { check('run completed', false, e.stack); }
   check('no JavaScript errors', errs.length === 0, errs.join(' | '));
   check('the camera loop logged no frame or tracker errors', camErrs.length === 0, camErrs.slice(0, 3).join(' | '));
