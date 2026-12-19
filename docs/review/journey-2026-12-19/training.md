@@ -37,6 +37,20 @@ The other 20 gaps belong to other areas.
 - **Running, GPS, hybrid**: fixed R1, R2 (prescription, manual confirmation and GPS are now separate fields: `kmSource`, `prescribedKm`, `runId`). Not done: reordering a double day (UI decision, see below).
 - **Steps, walking and activity**: keep, evidence above.
 
+## Tests run (both zones unless said)
+
+| Test | Asia/Dubai | Asia/Karachi |
+|---|---|---|
+| `tests/journey-training.test.mjs` (new) | 67 of 67 | 67 of 67 |
+| `tests/brain-5of5.test.mjs` | 71 pass | 71 pass |
+| `tests/volume.test.mjs`, `formscore` (13), `report`, `progression`, `qk-1215-progression`, `programs`, `review-training`, `activity-gate` (55), `evidence-integrity` (64), `goal-record` (102), `runtrack`, `hybrid`, `health`, `health-nudge` | all pass | all pass |
+| `tests/running-ui.cjs` (browser, real Done → Undo → Done path) | all pass | all pass |
+| `tests/train-flow.cjs` (browser, real Finish path with an earlier workout today) | all pass | all pass on the last run; 2 earlier runs failed once at "#24 … Optional today" (REST DAY shown), 30 minutes after midnight Karachi. Base `22d27c26` passed once at the same hour. Not reproduced since; recorded as an open flake, see below |
+| Full `test:unit` list (491 entries, run while browser tests ran) | 12 non-zero exits, all explained: 3 were my runner passing `meal-phrases` arguments as one string (135/135, 60/60, 40/40 when run properly); platetrack and foodvoice hit my 120 s time-out (pass with more time); volume speed (fixed, see below); domaintrain-perf "monthly report" sits on its 100 ms limit and fails now and then on base `22d27c26` too (base and branch both measured 27–34 ms ×4); motion-train, sim100, kneecave, urdu-address, owner-inventory pass when run alone | 8: the same 3 argument errors and 2 time-outs; `syntax` saw a temporary benchmark copy I had in `js/` (removed; 552 files parse); `study100k-evaluator/ledger` say "Run with TZ=Asia/Dubai" by design |
+
+The volume speed test (20,000 sets under 400 ms) failed once under load; `rollup` now works out week and month keys once
+per day and measures the same as base `22d27c26` side by side (152–453 ms vs 263–313 ms under the same load).
+
 ## Deliberate behaviour changes in existing tests (dated 19 Dec 2026 comments in the files)
 
 - `tests/brain-5of5.test.mjs`: "no log on a planned training day: not done" became unknown; a confirmed miss is still not done.
@@ -48,7 +62,7 @@ The other 20 gaps belong to other areas.
 `js/brain-outcomes.js`, `js/store.js`, `js/membership.js`, `js/barrier.js`, `js/barrier-ui.js`, `js/activity-gate.js`,
 `js/formscore.js`, `js/volume.js`, `js/done-ui.js`, `js/report.js`, `js/progression.js`, `js/run-ui.js`,
 `js/hybrid-ui.js`, `js/health-ui.js`; tests `tests/journey-training.test.mjs` (new, in `test:unit`),
-`tests/brain-5of5.test.mjs`, `tests/volume.test.mjs`, `tests/running-ui.cjs`. No new js file, so no SHELL change.
+`tests/brain-5of5.test.mjs`, `tests/volume.test.mjs`, `tests/running-ui.cjs`, `tests/train-flow.cjs`. No new js file, so no SHELL change.
 
 ## Migrations and rollback
 
@@ -63,6 +77,9 @@ code recounts again under the old rule (no data is lost, totals are derived). Ne
 - `js/sync.js` sends `S.totals.kg` only; the coach's server totals were not re-checked against the new workout count.
 - The Health delete was verified in unit tests and the card HTML, not on a phone with Apple Health or Health Connect.
 - GPS link was verified in unit tests; the "Use the run I recorded" button was not exercised in a browser (GPS needs a device).
+- `tests/train-flow.cjs` "#24 Optional today" failed twice on this branch shortly after midnight Karachi, then passed;
+  base passed once at that hour. The eyebrow logic (`js/today.js`, `neverTrained`) does not read anything this branch
+  changed, so this looks like a reload-timing flake, but it is not proven. The integrator should rerun it.
 - Thresholds `FORM_COVERAGE.minShare` 0.5, `finishMinReps` 5 and `RECENT_MS` 6 h are [J] judgement, not cited.
 
 ## Needs QK / a real phone
