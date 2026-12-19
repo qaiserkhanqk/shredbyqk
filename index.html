@@ -31,7 +31,7 @@
     <!-- "Talk to QK" from every screen (js/talk-ui.js, 17 Dec 2026 brief): Just listen, Help me decide, Change my plan, Talk to a person. -->
     <button class="talk-btn" id="talkBtn" type="button" data-go="talk">Talk to QK</button>
     <button class="iconbtn me-btn" id="meBtn" type="button" aria-label="Me: your progress, profile and settings"><span id="meInitial">Me</span><small class="me-label" aria-hidden="true">Me</small></button>
-    <button class="iconbtn" id="muteBtn" type="button" aria-label="Mute coach voice">
+    <button class="iconbtn" id="muteBtn" type="button" aria-label="Mute coach voice" aria-pressed="false">
       <svg id="spk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
     </button>
   </header>
@@ -272,6 +272,9 @@
       <button type="button" class="ghost full" id="runOwn" hidden>Your running plan</button>
     </div>
     </details>
+    <!-- 18 Dec 2026 (UX audit, pain → safe route): the way to Rehab no longer sits only inside "Change programme"
+         (replacing a programme is not how someone with a sore knee looks for help). Hidden when rehab is already on Training. -->
+    <p class="log-line" id="painLink">Something hurts? <button type="button" class="linkbtn" data-go="rehab" id="painLinkBtn">Pain or injury help</button></p>
   </section>
 
   <!-- FOOD -->
@@ -391,7 +394,7 @@
       <div class="stack" id="mindHelp"></div>
       <!-- Daily mood check-in, chart, patterns (14+ days) and the low-mood care card: js/moodui.js, logic in js/mood.js. -->
       <div class="stack" id="moodMind"></div>
-      <button type="button" class="ghost full" data-go="braincheck" id="moodCheckGo">Weekly mood check: 4 questions, with your plan</button>
+      <button type="button" class="ghost full" data-go="braincheck" data-bcopen="phq4" id="moodCheckGo">Weekly mood check: 4 questions, with your plan</button>
       <!-- Recent changes: mood and sleep this week against last week (js/healthhub.js renderRecent; moved here from the
            Health screen 17 Dec 2026 when the five tabs came back). Hidden until there are 3+ days in each week. -->
       <div class="stack" id="mindRecent" hidden></div>
@@ -429,7 +432,7 @@
 
   <!-- WEEKLY REPORT -->
   <section class="screen" id="report">
-    <button type="button" class="back" data-tabgo="progress">‹ Progress</button>
+    <button type="button" class="back" data-back="progress">‹ Me</button>
     <div class="page-head"><div><span class="eyebrow">Your week in review</span><h1 class="display h1" id="rpRange">Last week</h1></div></div>
     <div class="chip-wrap"><button type="button" class="chip on" data-rweek="last">Last week</button><button type="button" class="chip" data-rweek="this">This week so far</button></div>
     <div class="stack" id="rpBody"></div>
@@ -569,7 +572,8 @@
   </section>
   <section class="screen" id="braincheck">
     <button type="button" class="back" data-back="brain">‹ Mind</button>
-    <div class="page-head"><div><span class="eyebrow">Brain and mood</span><h1 class="display h1">Your mind, checked</h1></div></div>
+    <!-- Help now stays one tap away on every Mind step (ux audit 18 Dec 2026): above the check, and beside the questions. -->
+    <div class="page-head"><div><span class="eyebrow">Brain and mood</span><h1 class="display h1">Your mind, checked</h1></div><button type="button" class="linkbtn support-top" data-go="help">Help now</button></div>
     <div class="card stack" id="bcSupport" role="alert" hidden></div>
     <div class="card stack lp-check-card" id="bcCheck"></div>
     <div class="card stack" id="bcForm" hidden></div>
@@ -731,7 +735,7 @@
     <div class="stack" id="vResultPlan"></div>
     <details class="card" id="valCard"><summary><b>Check it against a chest strap</b></summary>
       <div class="stack small" style="margin-top:10px">
-        <p style="margin:0">To find out how accurate your phone is, and correct it: wear a chest strap (for example a Polar H10 with its free app) and take a Shred reading at the same moment. After each reading, type in the strap's number.</p>
+        <p style="margin:0">To find out how close your phone gets, and correct it: wear a chest strap (for example a Polar H10 with its free app) and take a Shred reading at the same moment. After each reading, type in the strap's number.</p>
         <label class="check"><input type="checkbox" id="valOn"> Comparison mode: ask me for the strap reading after each measurement</label>
         <div class="stack" id="valBody" hidden>
           <div class="kv" id="valStats"></div>
@@ -741,9 +745,9 @@
         </div>
       </div>
     </details>
-    <details class="card"><summary><b>How accurate is this?</b></summary>
+    <details class="card"><summary><b>How close is this to a clinic reading?</b></summary>
       <div class="stack small" style="margin-top:10px">
-        <p style="margin:0"><b>Heart rate:</b> fingertip camera readings are usually within 2–5 beats a minute of a hospital ECG. Less accurate if your heartbeat is irregular.</p>
+        <p style="margin:0"><b>Heart rate:</b> fingertip camera readings are usually within 2–5 beats a minute of a hospital ECG. Less reliable if your heartbeat is irregular.</p>
         <p style="margin:0"><b>HRV:</b> tracks your changes well but reads a little high, especially when HRV is low. So Shred only compares it with your own readings, after at least 5 mornings.</p>
         <p style="margin:0"><b>Alertness:</b> the 3-minute phone test is validated against the 10-minute lab version. Phone screens add their own delay, so always use the same phone.</p>
         <p style="margin:0">None of these diagnose anything. If your resting heart rate is often above 100 or below 40 without a reason (such as being very fit), or you feel your heart racing or skipping, see a doctor.</p>
@@ -783,7 +787,7 @@
 
   <!-- CYCLE (prototype, behind the cycleTracking flag) -->
   <section class="screen" id="cycle">
-    <button type="button" class="back" hidden>‹ Home</button>
+    <button type="button" class="back" data-back="today" hidden>‹ Home</button>
     <div class="page-head"><div><span class="eyebrow">Cycle tracking</span><h1 class="display h1">Your cycle</h1></div></div>
     <div id="cycleRoot" class="stack"></div>
   </section>
@@ -973,7 +977,10 @@
     <button class="cta" type="button" id="wlFinish">Finish workout</button>
   </section>
   <section class="screen" id="progress">
-    <div class="page-head"><div><span class="eyebrow" id="youName">You</span><h1 class="display h1">Your progress</h1></div><span class="btn-row" style="margin:0;gap:14px"><button type="button" class="linkbtn" id="toMembership">Membership</button><button type="button" class="linkbtn" id="toSettings" data-scrollto="#settingsHead">Settings</button></span></div>
+    <div class="page-head"><div><span class="eyebrow" id="youName">You</span><h1 class="display h1">Your progress</h1></div><span class="btn-row" style="margin:0;gap:14px"><button type="button" class="linkbtn" id="toMembership" data-meto="#memberCard">Membership</button><button type="button" class="linkbtn" id="toSettings" data-scrollto="#settingsHead">Settings</button></span></div>
+    <!-- 18 Dec 2026 (UX audit, Me → account control): one tap to the account rows people come here for, before any chart.
+         Each opens its card and moves focus to its heading (js/app.js [data-meto]). -->
+    <nav class="me-index" aria-label="Your data and account"><button type="button" class="linkbtn" data-meto="#sourcesCard">Data sources</button><button type="button" class="linkbtn" data-meto="#backupCard">Back up</button><button type="button" class="linkbtn" data-meto="#wipeCard">Delete data</button></nav>
     <div class="card stack" id="scenCard" hidden></div>
     <div class="card">
       <div class="card-head"><div><span class="eyebrow">This week</span><h2 class="display h2" id="weekTitle">Let's start</h2></div></div>
@@ -1079,9 +1086,6 @@
       <summary id="healthTitle">Apple Health / Health Connect</summary>
       <div class="stack" id="healthBody" style="margin-top:14px"></div>
     </details>
-    <details class="card" id="deepKeyCard" hidden><summary>Deep analysis key (test)</summary><div class="stack" style="margin-top:14px">
-      <p class="muted small" style="margin:0">QK gives testers a key for the Deep analysis server. It stays on this phone only.</p>
-      <label class="field">Key<input id="deepKey" type="password" autocomplete="off" spellcheck="false"></label></div></details>
     <label class="card check" id="faithSetting"><input type="checkbox" id="faithShow"> Show a name of Allah on Home each day</label>
     <label class="card check" id="askNoneSetting"><input type="checkbox" id="askNone"> Don't ask me optional questions <span class="muted small">Reminders you set and safety messages still come.</span></label>
     <div class="card stack" id="choiceModeSetting"><b>When something changes</b><span class="muted small">How much "Something changed?" shows. Safety options are the same either way.</span>
@@ -1209,7 +1213,7 @@
     <p class="muted small" id="creditsLine" style="margin:0 4px">Exercise data by <a href="https://repdb.co" target="_blank" rel="noopener nofollow">RepDB (repdb.co)</a>. Some exercise names and muscles from free-exercise-db (public domain). The 3D skin and scalp block is built in Shred from published measurements. 3D skeleton, muscles and pulse-check heart: BodyParts3D, © The Database Center for Life Science licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC Attribution 4.0 International</a> (simplified for mobile).</p>
     <!-- A-to-Z #8 (2026-12-06): one place to wipe everything this app keeps on the phone, with a typed confirm. -->
     <details class="card" id="wipeCard">
-      <summary>Delete all my data</summary>
+      <summary>Delete all data on this phone</summary>
       <div class="stack" style="margin-top:14px">
         <p class="muted small" style="margin:0">Deletes everything Shred keeps on this phone: workouts, food, check-ins, rehab, cycle data, photos and settings. It can't be undone, so save a backup file first if you might want it back. Workouts saved to Apple Health, calendar reminders and backup files you saved aren't removed; delete those where they are. Data you already sent to a coach is not deleted here: use Your coach &gt; Delete my coach account.</p>
         <label class="field">Type DELETE to confirm<input id="wipeConfirm" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
@@ -1220,6 +1224,10 @@
     <details class="card" id="diagCard">
       <summary>App health &amp; diagnostics</summary>
       <div class="stack" style="margin-top:14px">
+        <!-- 18 Dec 2026 (UX audit, Me): the testers' key sits under diagnostics, out of an ordinary client's settings list. -->
+        <details class="card" id="deepKeyCard" hidden><summary>Deep analysis key (test)</summary><div class="stack" style="margin-top:14px">
+          <p class="muted small" style="margin:0">QK gives testers a key for the Deep analysis server. It stays on this phone only.</p>
+          <label class="field">Key<input id="deepKey" type="password" autocomplete="off" spellcheck="false"></label></div></details>
         <label class="check"><input type="checkbox" id="flagCycle"> Period and cycle tracking</label>
         <label class="check"><input type="checkbox" id="flagBloodRemind" checked> Blood test reminders</label>
         <label class="field">Tracking precision<select id="precisionSel">
@@ -1247,7 +1255,7 @@
          cycle tracking lives in Longevity (and on Home for women who track). -->
     <button type="button" data-tab="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>Training</button>
     <button type="button" data-tab="food"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 7c0-1.5 1-2 1-3.5M14 7c0-1.5 1-2 1-3.5"/></svg>Nutrition</button>
-    <button type="button" class="on tab-home" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Home</button>
+    <button type="button" class="on tab-home" data-tab="today" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Home</button>
     <button type="button" data-tab="longevity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3c0 6 10 6 10 12s-10 6-10 6"/><path d="M17 3c0 6-10 6-10 12s10 6 10 6"/><path d="M8.5 7h7M8.5 17h7"/></svg>Longevity</button>
     <button type="button" data-tab="brain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3h1V4z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3h-1V4z"/></svg>Mind</button>
     <!-- No Cycle tab: five tabs for everyone (QK, 13 Dec 2026). Cycle opens from the Home card. -->
@@ -1733,7 +1741,7 @@
   <div class="cp-ctrl"><button class="ghost" type="button" id="cpPause">Pause</button><button class="ghost" type="button" id="cpSkip">Skip</button></div>
 </div>
 
-<div class="toast" id="toast" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="js/compat-check.js"></script>
 <script type="module" src="js/app.js"></script>
 <div id="reportPrint" aria-hidden="true"></div>

@@ -1,0 +1,49 @@
+{
+ "starter": "QK-Control-Inventory.csv",
+ "starterRows": 501,
+ "matched": 499,
+ "added": 2,
+ "removed": 2,
+ "moved": 0,
+ "addedRows": [
+  {
+   "line": 1272,
+   "area": "Outside screens",
+   "element": "button",
+   "id": "",
+   "class": "ql-step",
+   "text": "+",
+   "route": ""
+  },
+  {
+   "line": 1273,
+   "area": "Outside screens",
+   "element": "button",
+   "id": "",
+   "class": "ql-step",
+   "text": "+",
+   "route": ""
+  }
+ ],
+ "removedRows": [
+  {
+   "oldLine": 1268,
+   "area": "Outside screens",
+   "element": "button",
+   "id": "",
+   "class": "ql-step",
+   "text": "'+",
+   "route": "data-ql=kg+"
+  },
+  {
+   "oldLine": 1269,
+   "area": "Outside screens",
+   "element": "button",
+   "id": "",
+   "class": "ql-step",
+   "text": "'+",
+   "route": "data-ql=r+"
+  }
+ ],
+ "movedRows": []
+}
