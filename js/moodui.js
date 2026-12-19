@@ -5,6 +5,7 @@ import * as MD from './mood.js';
 import { crisisLine, NUMBERS } from './safety.js';
 import * as BC from './brain-checkin.js';
 import { noteSafety, guardedSave } from './urgent-note.js';
+import { declined, decline } from './helpnow.js';
 
 /** What a saved note said about safety, checked on the phone with the same rules as Muhammad's chat (launch brief §07).
  *  The note itself never leaves the phone and nobody is notified: the person is shown help, nothing more.
@@ -38,6 +39,8 @@ export function initMood(c) {
     } else if (act === 'skip') {
       // Skip is "not answered", never "fine": nothing goes into the mood log, and Home won't ask again today.
       S.moodSkip = MD.dayKey(now); ctx.persist(); ctx.toast('Skipped for today. You can still check in any time.');
+    } else if (act === 'decline') {
+      if (decline(S, arg, true, now)) { ctx.persist(); ctx.toast('Okay. It won\'t be suggested again. Turn it back on in Help now.'); }
     } else if (act === 'unflag') {
       noteFlag = null;
     } else if (act === 'x') {
@@ -64,14 +67,21 @@ const faces = (cur, where) => `<div class="mood-faces" role="group" aria-label="
 /* One matching next step after a mood tap (QK, 2026-12-12; ux-benchmark mental health 3.4 #1). An exercise, easy to
    ignore, never advice about a condition. Muhammad's care card keeps priority: when it shows, this does not. */
 export const NEXT_STEP = Object.freeze({
-  low: { line: 'A few minutes of slow breathing is here if you want it.', cta: 'Calm now', attr: 'data-go="calm-now"' },
-  mid: { line: 'One minute of grounding is here if you want it.', cta: 'Start grounding', attr: 'data-brain="ground"' },
-  high: { line: 'A good day is worth noting: three good things.', cta: 'Three good things', attr: 'data-brain="gratitude"' },
+  low: { tool: 'breath', line: 'A few minutes of slow breathing is here if you want it.', cta: 'Calm now', attr: 'data-go="calm-now"' },
+  mid: { tool: 'ground', line: 'One minute of grounding is here if you want it.', cta: 'Start grounding', attr: 'data-brain="ground"' },
+  high: { tool: 'gratitude', line: 'A good day is worth noting: three good things.', cta: 'Three good things', attr: 'data-brain="gratitude"' },
 });
-export const nextStepFor = mood => NEXT_STEP[mood <= 2 ? 'low' : mood === 3 ? 'mid' : 'high'];
+// 19 Dec 2026 (journey brief, additional paths): a tool the person declined anywhere in Mind ("Don't suggest this
+// again" in Help now, or here) is never offered as the next step. A low day whose breathing was declined gets
+// grounding instead (it uses no breathing); with that declined too, nothing is offered. Help now stays on the card.
+const FALLBACK = Object.freeze({ low: ['mid'], mid: [], high: [] });
+export function nextStepFor(mood, S = null) {
+  const k = mood <= 2 ? 'low' : mood === 3 ? 'mid' : 'high';
+  return [k, ...FALLBACK[k]].map(x => NEXT_STEP[x]).find(n => !declined(S, n.tool)) || null;
+}
 function nextStepHTML(mood) {
-  const n = nextStepFor(mood);
-  return `<div class="mood-next" id="moodNext"><span class="small">${esc(n.line)}</span><button type="button" class="ghost" id="moodNextBtn" ${n.attr}>${esc(n.cta)}</button></div>`;
+  const n = nextStepFor(mood, ctx?.S); if (!n) return '';
+  return `<div class="mood-next" id="moodNext"><span class="small">${esc(n.line)}</span><button type="button" class="ghost" id="moodNextBtn" ${n.attr}>${esc(n.cta)}</button>${n.tool !== 'gratitude' ? `<button type="button" class="linkbtn small" data-mood="decline:${n.tool}" id="moodNextOff">Don't suggest this</button>` : ''}</div>`;
 }
 
 /** Muhammad's card after three lowest days in a row. */

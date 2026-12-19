@@ -49,7 +49,11 @@ const areaWords = a => a.map(x => AREA[x] || x).join(' and ');
 
 /** The reply for one mode and message. Returns { mode, safety, lines, questions, suggestions, offers, handoff, automated }.
  *  `offers` are routes to people and safety (never sales); `suggestions` are coaching ideas (Just listen has none). */
-export function respond(mode, text = '', { lang = 'en' } = {}) {
+// "Help me decide" promises one question at a time. 19 Dec 2026 (journey brief, additional paths): it returned all
+// three at once. Now it gives the most useful question not yet asked (`asked` = how many were shown in this thread),
+// in this order, and none once all three were asked.
+export const DECIDE_QUESTIONS = Object.freeze(['What are the choices you are weighing?', 'What matters most to you here?', 'Which one would you feel better about in a week?']);
+export function respond(mode, text = '', { lang = 'en', asked = 0 } = {}) {
   const m = MODES.some(x => x.id === mode) ? mode : 'listen', t = String(text || '').trim(), safety = safetyCheck(t);
   const out = { mode: m, safety: safety?.kind || null, lines: [], questions: [], suggestions: [], offers: [], handoff: null, automated: AUTOMATED };
   if (safety?.kind === 'crisis') {
@@ -75,8 +79,9 @@ export function respond(mode, text = '', { lang = 'en' } = {}) {
     return out; // no suggestions, no questions, no fixes
   }
   if (m === 'decide') {
-    out.lines = ['Let\'s think it through together. You decide; I\'ll only ask questions.'];
-    out.questions = ['What are the choices you are weighing?', 'What matters most to you here?', 'Which one would you feel better about in a week?'];
+    const n = Math.max(0, Math.floor(+asked) || 0);
+    out.lines = [n ? (n < DECIDE_QUESTIONS.length ? 'Thanks. One more question.' : 'Thanks. You have thought it through; the choice is yours.') : 'Let\'s think it through together. You decide; I\'ll only ask questions, one at a time.'];
+    out.questions = DECIDE_QUESTIONS.slice(n, n + 1);
     return out;
   }
   if (m === 'plan') {

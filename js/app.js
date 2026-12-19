@@ -7251,12 +7251,24 @@ function obFinishState({ accepted }) {
 function obFinishUi({ accepted }) {
   meInitial();
   if (accepted) { saveObKnow(); if (S.program && S.plan?.days.length) setDays(freq.clampDays(S.plan.days.length), 'plan'); }
-  $('#welcome').hidden = true; bindPlan(); renderPrograms(); renderToday(); tab(obRoute === 'cycle' ? 'cycle' : 'today');
-  if (obCycleNext === 'explore') setTimeout(exploreCycle, 400); // she asked to look: the Cycle screen asks for consent first and saves nothing before it
-  else if (obCycleNext === 'sleep') setTimeout(() => tab('brain'), 400);
-  if (S.profile.goal === 'athlete' && !S.athlete && !S.profile.planDeferred) setTimeout(() => { tab('train'); openAthlete('sport'); }, 600);
-  if (obArea === 'rehab' && S.profile.injuryArea) setTimeout(() => { rehabArea = S.profile.injuryArea; tab('rehab'); }, 600);
-  else if (S.profile.postureNext && obRoute !== 'cycle') setTimeout(() => tab('scan'), 600);
+  $('#welcome').hidden = true; bindPlan(); renderPrograms(); renderToday();
+  // One destination after set-up (js/homeplan.js afterSetup, 19 Dec 2026): safety first, then the person's own choice.
+  // The home screen shows at once; the one onward screen follows after the welcome has closed, unless the person has
+  // already tapped or pressed a key, so no delayed screen ever replaces their first tap.
+  const dest = HP.afterSetup({ route: obRoute, area: obArea, injuryArea: S.profile.injuryArea, athleteGoal: S.profile.goal === 'athlete', hasAthlete: !!S.athlete, planDeferred: !!S.profile.planDeferred, cycleNext: obCycleNext, postureNext: !!S.profile.postureNext });
+  tab(obRoute === 'cycle' ? 'cycle' : 'today');
+  if (dest.open) {
+    let gone = false; const stop = () => { gone = true; }; const opt = { capture: true, once: true };
+    document.addEventListener('pointerdown', stop, opt); document.addEventListener('keydown', stop, opt);
+    setTimeout(() => {
+      document.removeEventListener('pointerdown', stop, opt); document.removeEventListener('keydown', stop, opt);
+      if (gone) return;
+      if (dest.open === 'cycle-explore') exploreCycle(); // she asked to look: the Cycle screen asks for consent first and saves nothing before it
+      else if (dest.open === 'athlete') { tab('train'); openAthlete('sport'); }
+      else if (dest.open === 'rehab') { rehabArea = dest.area; tab('rehab'); }
+      else tab(dest.tab);
+    }, 400);
+  }
   say(`${greeting(S.profile.name)} ${nudgeLine()}`, { id: 'greet', priority: 'high' });
 }
 // Use my plan (owner's brief §1C, 17 Dec 2026). Sign-up finishes only when this commit succeeds and is saved; every refusal

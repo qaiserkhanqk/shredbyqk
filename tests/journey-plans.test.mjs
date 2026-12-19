@@ -11,7 +11,11 @@ import { minutesFor } from '../js/personal.js';
 import { longestDay } from '../js/sessioncap.js';
 import { nextStep } from '../js/today.js';
 import { pick } from '../js/todaycard.js';
-import { reasonFor } from '../js/homeplan.js';
+import { reasonFor, afterSetup } from '../js/homeplan.js';
+import * as TALK from '../js/talk.js';
+import * as HN from '../js/helpnow.js';
+import { nextStepFor } from '../js/moodui.js';
+import * as MA from '../js/mind-adapt.js';
 
 let pass = 0, fail = 0;
 const check = (name, ok, detail = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail !== '' ? '  — ' + JSON.stringify(detail) : ''}`); };
@@ -152,6 +156,54 @@ check('the proposal carries its day', offer(legacy).day === today);
   check('a hold keeps its own reason and goes to calm', h.act === 'calm' && h.why === 'You said you have a fever.' && h.go === 'calm');
   const w = pick({ step: { kind: 'workout', eyebrow: 'Today\'s workout', title: 'Upper A' }, hour: 10, feelAnswered: true });
   check('a planned workout: Start, Training, "on your plan"', w.act === 'start' && w.go === 'train' && /on your plan/.test(w.why));
+}
+
+
+/* ---------- additional paths: one question at a time; one declined tool; opened ≠ completed ≠ helpful ---------- */
+{
+  const q = n => TALK.respond('decide', 'Should I change jobs?', { asked: n });
+  check('"Help me decide": one question at a time', [0, 1, 2].every(n => q(n).questions.length === 1) && q(0).questions[0] !== q(1).questions[0] && q(1).questions[0] !== q(2).questions[0]);
+  check('"Help me decide": none after the three', q(3).questions.length === 0 && /choice is yours/.test(q(3).lines[0]));
+  check('the old call (no count) still gives the first question only', TALK.respond('decide', 'x').questions.length === 1);
+  const pain = TALK.respond('decide', 'My knee hurts', { asked: 1 });
+  check('safety still wins over the decide flow', !!pain.safety && pain.questions.length === 0, pain);
+
+  const S = {};
+  check('mood next step: low day → slow breathing by default', nextStepFor(2, S)?.tool === 'breath' && nextStepFor(2)?.tool === 'breath');
+  HN.decline(S, 'breath', true, now);
+  check('declined breathing (from the mood card) → grounding instead, never breathing', nextStepFor(2, S)?.tool === 'ground');
+  HN.decline(S, 'ground', true, now);
+  check('declined in Help now too → no next step offered', nextStepFor(2, S) === null && nextStepFor(3, S) === null);
+  check('…and Help now hides grounding from its own list', !HN.options(S).some(o => o.id === 'ground') && HN.options(S).some(o => o.id === 'help'));
+  check('Help now itself can never be declined', HN.decline(S, 'help', true, now) === false && HN.options(S).some(o => o.id === 'help'));
+  HN.answer(S, 'ground', 'on', now);
+  check('"Suggest again" in Help now brings it back on the mood card', nextStepFor(3, S)?.tool === 'ground');
+  const B = {}; HN.decline(B, 'breath', true, now);
+  check('mind-adapt honours the same declined breathing', MA.offer({ ...B, moodLog: [] }, now, { bodyStress: 'high' }) === null && !!MA.offer({ moodLog: [] }, now, { bodyStress: 'high' }));
+
+  const M = { moodLog: [{ day: OPP.todayKey(now), mood: 2 }] };
+  const o = MA.offer(M, now, { bodyStress: 'high' });
+  MA.respond(M, o, 'open', now);
+  const e0 = { ...M.mindAdapt.log.at(-1) };
+  check('opened is recorded; completed and helpful stay unknown', e0.opened === true && e0.completed === null && e0.helpful === null);
+  MA.outcome(M, 'rest', 'skip', now);
+  check('"Skip" after opening: opened, not completed, helpful unknown', M.mindAdapt.log.at(-1).completed === false && M.mindAdapt.log.at(-1).helpful === null);
+  MA.outcome(M, 'rest', 'better', now);
+  check('"Better": completed and helpful', M.mindAdapt.log.at(-1).completed === true && M.mindAdapt.log.at(-1).helpful === true);
+  check('funnel keeps the three apart', JSON.stringify(MA.funnel(M).breath) === JSON.stringify({ offered: 1, opened: 1, completed: 1, helpful: 1 }));
+  const N2 = { moodLog: [] }; const o2 = MA.offer(N2, now, { bodyStress: 'high' }); MA.respond(N2, o2, 'notnow', now);
+  check('"Not now": offered, not opened; a later answer is not counted', MA.outcome(N2, 'rest', 'better', now) === null && JSON.stringify(MA.funnel(N2).breath) === JSON.stringify({ offered: 1, opened: 0, completed: 0, helpful: 0 }));
+  check('a tool that was not today\'s offer is never credited', MA.outcome(M, 'worry', 'better', now) === null);
+}
+
+/* ---------- after set-up: one destination, safety first ---------- */
+{
+  const d = x => afterSetup(x);
+  check('injury + sport goal + Cycle "explore": the injury check wins (safety first)', d({ area: 'rehab', injuryArea: 'knee', athleteGoal: true, cycleNext: 'explore', postureNext: true }).open === 'rehab');
+  check('Cycle "explore" chosen with a sport goal: what she chose, once', d({ route: 'cycle', athleteGoal: true, cycleNext: 'explore' }).open === 'cycle-explore');
+  check('sport goal without a sport yet: sport set-up', d({ athleteGoal: true }).open === 'athlete' && d({ athleteGoal: true, hasAthlete: true }).open === null && d({ athleteGoal: true, planDeferred: true }).open === null);
+  check('posture asked for: posture check; never on the Cycle route', d({ postureNext: true }).open === 'scan' && d({ postureNext: true, route: 'cycle' }).open === null);
+  check('nothing pending: home (Cycle route keeps Cycle)', d({}).tab === 'today' && d({ route: 'cycle' }).tab === 'cycle');
 }
 
 console.log(`journey-plans: ${pass} passed, ${fail} failed`);

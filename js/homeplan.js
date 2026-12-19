@@ -75,3 +75,19 @@ export function reasonFor(act, kind = '', { optional = false, sub = '', eyebrow 
     rehab: 'Rehab comes before gym training.',
   }[act] || '';
 }
+
+/*
+ * Where the app goes once set-up is finished: ONE destination (19 Dec 2026, journey brief, additional paths). Before,
+ * up to four delayed screen changes were queued at once (Cycle at 400 ms, then Sport, Rehab or Posture at 600 ms), so
+ * the last timer won and could replace a screen the person had already tapped into. Order [J]: an injury's symptom
+ * check first (safety), then what the person explicitly chose during set-up (look at Cycle, or Sleep), then the sport
+ * set-up their goal needs, then the posture check they asked for, else their home screen (Cycle route or Home).
+ */
+export function afterSetup({ route = '', area = '', injuryArea = '', athleteGoal = false, hasAthlete = false, planDeferred = false, cycleNext = null, postureNext = false } = {}) {
+  if (area === 'rehab' && injuryArea) return { tab: 'rehab', open: 'rehab', area: injuryArea };
+  if (cycleNext === 'explore') return { tab: route === 'cycle' ? 'cycle' : 'today', open: 'cycle-explore' };
+  if (cycleNext === 'sleep') return { tab: 'brain', open: 'brain' };
+  if (athleteGoal && !hasAthlete && !planDeferred) return { tab: 'train', open: 'athlete' };
+  if (postureNext && route !== 'cycle') return { tab: 'scan', open: 'scan' };
+  return { tab: route === 'cycle' ? 'cycle' : 'today', open: null };
+}

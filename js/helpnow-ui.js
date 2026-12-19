@@ -128,6 +128,7 @@ export function initHelp(x) {
     if (t.dataset.mhans) {
       const id = t.closest('[data-mhpending]')?.dataset.mhpending, a = t.dataset.mhans; if (!id) return;
       const r = H.answer(S, id, a);
+      try { MA.outcome(S, id, a, Date.now()); } catch { /* never blocks the answer */ } // completed / helpful, kept apart from opened
       if (PM.LEARN_FLAGS.enabled && S.profile?.personalise !== false && a !== 'skip') try { PM.toolFeedback(model(S), id, a, dayKey(Date.now())); } catch {}
       X.persist(); stepShown = null; return renderMindHelp(a === 'worse' ? r.next : null);
     }

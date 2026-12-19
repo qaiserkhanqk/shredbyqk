@@ -75,8 +75,20 @@ export function smallSteps(S) {
 }
 
 const tools = S => (S.mindTools ||= {});
+/* One declined-tool rule for every Mind surface (19 Dec 2026, journey brief, additional paths): "Don't suggest this
+ * again" here, the mood check-in's next step (js/moodui.js) and the daily matched tool (js/mind-adapt.js) all read the
+ * same S.mindTools[id].off. Slow breathing ('breath') has no row in OPTIONS (grounding is the no-breathing choice) but
+ * can be declined from the mood card, and that is honoured everywhere too. Help now itself is never declinable. */
+export const DECLINABLE = Object.freeze([...OPTIONS.filter(o => !o.urgent).map(o => o.id), 'breath']);
+export const declined = (S, id) => S?.mindTools?.[id]?.off === true;
+/** Decline (on = true) or allow again a tool from any Mind surface. Returns true when it changed. */
+export function decline(S, id, on = true, now = Date.now()) {
+  if (!DECLINABLE.includes(id) || !S) return false;
+  const T = (tools(S)[id] ||= { better: 0, same: 0, worse: 0, skip: 0, off: false }), was = T.off === true;
+  T.off = !!on; T.last = now; return was !== T.off;
+}
 /** Options in a fixed order; ones the person said not to suggest are left out (still reachable under "All tools"). */
-export function options(S) { const t = tools(S); return OPTIONS.filter(o => o.urgent || !t[o.id]?.off); }
+export function options(S) { return OPTIONS.filter(o => o.urgent || !declined(S, o.id)); }
 export const hidden = S => OPTIONS.filter(o => !o.urgent && tools(S)[o.id]?.off);
 
 /** Note which tool was opened, so "Did this help?" can be asked once when the person comes back. */
