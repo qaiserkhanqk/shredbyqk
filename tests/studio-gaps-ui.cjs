@@ -11,6 +11,7 @@
 //   an urgent rehab hold and a joint flag hold the Studio proposed load; an empty profile with no permissions; two
 //   accounts on one phone. Cloud journeys run against a fake Supabase in memory (no account, no network).
 // Run: NODE_PATH=<playwright> TZ=Asia/Dubai node tests/studio-gaps-ui.cjs   (also TZ=Asia/Karachi). SHOTS_DIR=<dir>.
+// Screenshots are written as PNG; the committed set was converted with cwebp -q 70 (as tools/studio-shots.cjs does).
 const path = require('path'), fs = require('fs');
 const { launch, fixClock } = require('./browser.cjs');
 const { signUp } = require('./lib/signup.cjs');
