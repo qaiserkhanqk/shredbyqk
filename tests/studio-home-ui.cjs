@@ -165,7 +165,7 @@ const sets = p => p.evaluate(() => window.__shred.S.sessions.filter(s => !s.demo
       await p.setViewportSize({ width: w, height: 868 });
       for (const id of ROUTES) {
         if (id === 'workout') await p.evaluate(() => window.__shred.openWorkLog((window.__shred.dayItems() || []).map(x => x[0]))); else await go(p, id);
-        await wait(p, 350);
+        await wait(p, 450); await p.evaluate(() => scrollTo(0, 0)); await wait(p, 150); // the Studio block sits at the top of each screen
         const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (o > 0) overs.push(`${id}@${w}:+${o}`);
         await p.screenshot({ path: path.join(SHOTS, `${id}-${w}.png`) });
       }

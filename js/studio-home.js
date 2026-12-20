@@ -177,11 +177,11 @@ function food() {
   const el = block('food'); if (!el) return;
   const s = S(), noCal = NOCAL.on(s), tot = safe(() => dayTotals(s.food?.log || [], Date.now()), null), left = safe(() => foodLeftToday(), null);
   const head = M.foodHeadline({ totals: tot ? { ...tot, items: tot.items.length } : null, left: left?.left, target: left?.target, noCal });
-  const macros = noCal ? [] : M.macroRows(tot), water = $('#waterNow')?.textContent?.trim() || '';
+  const macros = noCal || !tot?.items?.length ? [] : M.macroRows(tot), water = $('#waterNow')?.textContent?.trim() || '';
   const last = lastMeal(s), g = safe(() => suppGate(), null);
   el.innerHTML = `
     <figure class="st-plate">${last ? `<img src="${esc(last.src)}" alt="Your last confirmed meal: ${esc(last.name)}" width="96" height="96" loading="lazy">` : `<svg viewBox="0 0 96 96" role="img" aria-label="A plate (no meal photo to show)"><circle cx="48" cy="48" r="44" class="st-plate-rim"/><circle cx="48" cy="48" r="30" class="st-plate-in"/></svg>`}
-      <figcaption class="st-note">${last ? `Your last confirmed meal · ${esc(last.name)}` : 'No meal photo to show. Photos you confirm can appear here.'}</figcaption></figure>
+      <figcaption class="st-note">${last ? `Your last confirmed meal · ${esc(last.name)}` : 'No meal photo to show. Meal photos are read, then not kept.'}</figcaption></figure>
     <div class="st-headline"><span class="st-value">${esc(Number(head.value).toLocaleString('en-GB'))}</span><span class="st-unit">${esc(head.unit)}</span></div>
     ${macros.length ? `<dl class="st-macros">${macros.map(m => `<div><dt>${m.label}</dt><dd>${m.g == null ? '–' : m.g + ' g'}</dd></div>`).join('')}${water ? `<div><dt>Water</dt><dd>${esc(water)}</dd></div>` : ''}</dl>` : water ? `<dl class="st-macros"><div><dt>Water</dt><dd>${esc(water)}</dd></div></dl>` : ''}
     <button type="button" class="st-cta" data-st-log aria-expanded="false" aria-controls="stLogSheet">Log a meal</button>
