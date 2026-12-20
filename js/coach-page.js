@@ -55,6 +55,8 @@ async function load() {
     state.raw = { profiles: profiles.map(cleanProfile), sets: (sets || []).filter(r => !r.deleted_at), opens, checks, food };
     state.coachPlans = {}; for (const cp of await cloud.plans(ids).catch(() => [])) state.coachPlans[cp.client_id] = cp;
     state.sent = {}; for (const m of sent) (state.sent[m.client_id] ||= []).push(m);
+    // "Received" marks on physio review requests (QK decision F, 20 Dec 2026). An older server has no table: none.
+    state.reviewAcks = {}; for (const a of await cloud.reviewAcks(ids).catch(() => [])) state.reviewAcks[a.client_id] = a;
   }
   await loadHabits(state.raw.profiles.map(p => p.id));
   await loadRehab(state.raw.profiles.map(p => p.id)).catch(e => console.warn('rehab:', e.message));
@@ -123,6 +125,17 @@ async function ackSupport(id) {
     toast(state.demo ? `Sample mode: ${c.name.split(' ')[0]}'s app would say their coach has seen it.` : `Marked as seen. ${c.name.split(' ')[0]}'s app shows it next time it syncs.`);
   } catch (err) { toast(`Couldn't mark as seen: ${err.message}`); }
 }
+// Mark a physio review request as received (QK decision F, 20 Dec 2026). Received only: it is not a clinical review
+// and not clearance, and the client's app says so. Only for the request id and revision the server holds.
+async function ackReviewReq(id) {
+  const p = state.raw?.profiles.find(x => x.id === id), r = p?.review_request; if (!r?.id) return;
+  try {
+    const at = state.demo ? new Date().toISOString() : await cloud.ackReview(id, r.id, r.rev || 1);
+    (state.reviewAcks ||= {})[id] = { client_id: id, review_id: r.id, review_rev: r.rev || 1, acked_at: at };
+    render(); toast(state.demo ? 'Sample mode: their app would say you received the request.' : 'Marked as received. Their app says it arrived; it does not say it was reviewed.');
+  } catch (err) { toast(`Couldn't mark as received: ${err.message}`); }
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-ackreview]'); if (b) { e.stopPropagation(); ackReviewReq(b.dataset.ackreview); } }, true);
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-ackseen]'); if (b) { e.stopPropagation(); ackSupport(b.dataset.ackseen); } }, true);
 
 const healthOf = id => { const v = state.raw?.profiles.find(p => p.id === id)?.scores?.health; return Number.isFinite(v) ? Math.round(v) : null; };
@@ -159,7 +172,7 @@ function renderDetail() {
     ${correctivesHTML(c)}
     ${bloodPlanHTML(c)}
     ${cycleFlagHTML(c)}
-    ${reviewHTML(c, state.raw?.profiles.find(p => p.id === c.id))}
+    ${reviewHTML(c, state.raw?.profiles.find(p => p.id === c.id), state.reviewAcks?.[c.id])}
     ${familyShareHTML(state.raw?.profiles.find(p => p.id === c.id))}
     ${rehabHTML(c)}
     <div class="cd-msg">

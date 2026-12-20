@@ -159,6 +159,9 @@ export class Cloud {
   /** Coach: "I have seen this client's support request" (ack_support() in supabase/schema.sql: own clients only, and only
    *  while a request is open). Returns the time the server stored (ISO); the client's app shows "seen" from it. */
   ackSupport(clientId) { return this.req('/rest/v1/rpc/ack_support', { method: 'POST', body: { cid: clientId } }); }
+  /** Mark a client's physio review request as received (20261220_prelaunch_integrity.sql ack_review). Not a review. */
+  ackReview(clientId, reviewId, rev) { return this.req('/rest/v1/rpc/ack_review', { method: 'POST', body: { cid: clientId, rid: reviewId, rrev: rev } }); }
+  reviewAcks(ids) { return ids?.length ? this.req(`/rest/v1/review_acks?client_id=in.(${ids.join(',')})&select=client_id,review_id,review_rev,acked_at`) : Promise.resolve([]); }
   /** Set operations with revisions (supabase/migrations/20261219_session_sync.sql). 404 on an older server. */
   syncSets(rows) { return this.req('/rest/v1/rpc/sync_sets', { method: 'POST', body: { p_rows: rows } }); }
   /** My live set rows written without an operation id (older app versions), for QK decision K (20 Dec 2026). A server

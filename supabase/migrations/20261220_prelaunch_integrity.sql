@@ -122,11 +122,12 @@ create trigger sessions_archive after update on public.sessions for each row exe
 -- A member's DELETE of a set row through the API (js/setsync.js legacy mode, or any old client) becomes a tombstone,
 -- so it is archived and can be restored, and the key stays so a stale upload cannot bring the set back. Deletes made
 -- by the database itself (account deletion cascades: trigger depth > 1) and by the service role are unchanged, and so
--- is everything when 20261219_session_sync is not applied (no deleted_at column).
+-- is everything when 20261219_session_sync is not applied or was rolled back (no sync_sets).
 create or replace function public.sessions_soft_delete() returns trigger
 language plpgsql set search_path = public as $$
 begin
-  if pg_trigger_depth() > 1 or current_user not in ('authenticated', 'anon') or not (to_jsonb(old) ? 'deleted_at') then return old; end if;
+  if pg_trigger_depth() > 1 or current_user not in ('authenticated', 'anon') or not (to_jsonb(old) ? 'deleted_at')
+     or to_regprocedure('public.sync_sets(jsonb)') is null then return old; end if; -- 20261219_session_sync absent or rolled back: a real delete, as before
   if old.deleted_at is null then
     perform set_config('shred.sync_sets', 'on', true);
     update public.sessions s set name = null, reps = null, good = null, kg = null, secs = null, target = null, guided = false, faults = null, vl = null,
