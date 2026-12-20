@@ -24,6 +24,7 @@ import { parseMeal, looksLikeMeal, bestTranscript, removeRequest, splitMeal, col
 import { askText } from './foodphoto.js';
 import { aiAllowed, MINOR_PHOTO_NOTE } from './aigate.js';
 import { voiceFallback, FOODCLOUD_CONFIG, cloudFoodState, setCloudFood } from './foodcloud.js'; // Claude voice fallback + Food AI switch
+import { pin, isStale } from './owner.js'; // a request belongs to the account it started for (20 Dec 2026)
 import * as VT from './voicetier-ui.js'; // English voice: sure / did you mean / not caught (js/voicetier.js)
 import { prepareVocab, hardHints } from './voicevocab.js'; // iOS 17+: the dish list as the recogniser's custom vocabulary
 // Photo, menu and label reading and "Ask QK's AI" go to the AI server (Gemini by default): adults only (js/aigate.js).
@@ -2118,7 +2119,7 @@ function cancelClip() {
 }
 function startVoice() {
   const input = $('#foodSearch'), btn = $('#foodVoice'), label = btn.querySelector('span');
-  if (clip) { const c = clip; clip = null; c.stop().then(blob => cloudHeard(blob, c.before, c.session)); return; }
+  if (clip) { const c = clip; clip = null; c.stop().then(blob => cloudHeard(blob, c.before, c.session, c.pin)); return; }
   if (listening() && btn.classList.contains('listening')) { stopListening(); return; }
   if (cloudVoiceOn()) return startCloudVoice();
   if (!canListen()) { input.focus(); input.placeholder = 'Type it: do roti aur chicken karahi'; ctx.toast('Type what you ate, e.g. “do roti aur karahi”'); return; }
@@ -2176,16 +2177,20 @@ function startVoice() {
 async function startCloudVoice() {
   const input = $('#foodSearch'), btn = $('#foodVoice'), label = btn.querySelector('span');
   const before = input.value.trim(), session = ++voiceSession;
-  try { const c = await recordClip(); clip = { ...c, before, session }; }
+  // 20 Dec 2026 (pre-launch brief §5): the clip belongs to the account signed in when recording started (js/owner.js pin).
+  const vp = pin(FOODCLOUD_CONFIG.getCloud?.() || null, { anon: true });
+  try { const c = await recordClip(); clip = { ...c, before, session, pin: vp }; }
   catch { F().cloudVoice = false; ctx.persist(); ctx.toast('Couldn’t use cloud recognition. Using your phone’s own instead.'); return startVoice(); }
   btn.classList.add('listening'); label.textContent = tr('Listening… tap to stop'); voiceOn = true; heardByVoice = true;
 }
-async function cloudHeard(blob, before, session) {
+async function cloudHeard(blob, before, session, vp = null) {
   const input = $('#foodSearch'), btn = $('#foodVoice'), label = btn.querySelector('span');
   label.textContent = tr('Reading what you said…');
   let text = '';
-  try { text = await transcribe(blob, { adult: aiAllowed() }); }
-  catch { voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); ctx.toast('Couldn’t reach the server. Say it again and your phone will listen.'); F().cloudVoiceFail = Date.now(); return; }
+  // A sign-out or another account since recording started: the clip is never sent and no answer is used (quietly).
+  const quiet = () => { voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); };
+  try { text = await transcribe(blob, { adult: aiAllowed(), ...(vp ? { fetchFn: vp.fetch() } : {}) }); if (vp && !vp.live()) return quiet(); }
+  catch (e) { if (isStale(e) || (vp && !vp.live())) return quiet(); voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate'); ctx.toast('Couldn’t reach the server. Say it again and your phone will listen.'); F().cloudVoiceFail = Date.now(); return; }
   voiceOn = false; btn.classList.remove('listening'); label.textContent = tr('Say what you ate');
   if (session !== voiceSession) return;
   if (!text) { ctx.toast('Didn’t catch anything. Tap the mic and say it again.'); return renderResults(); }

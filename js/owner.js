@@ -200,3 +200,37 @@ export async function during(cloud, fn, opts) {
   try { const out = await fn(p.cloud, p); return p.live() ? out : undefined; }
   catch (e) { if (isStale(e) || !p.live()) return undefined; throw e; }
 }
+
+/* ---------- Consent belongs to the account, not the phone (pre-launch brief §5, 20 Dec 2026) ---------- */
+// A yes to sending photos or words to an AI service, to previews on the lock screen, or to another optional upload is
+// that person's choice. It used to sit in device storage (shred_food_cloud_v1, shred_ai_food_ok_v1, S.labServer3d)
+// and carried over to whoever signed in next on the same phone. Now every such choice is written for
+// one account ('none' while nobody is signed in):
+//   • a yes counts only for the account that gave it; any other account (or signed out) is "unconfirmed" and is asked;
+//   • a yes stored before this change has no account on it, so nobody can tell whose it was: "unconfirmed" (ask again);
+//   • an explicit "no" or switch-off stored before this change is kept for everyone (never turned back into a yes);
+//   • a "no" given by one account under the new format stays with that account; another account starts unconfirmed.
+// Device permissions (camera, microphone, notifications) are the phone's and are never stored here.
+export const NO_ACCOUNT = 'none';
+export const accountKey = uid => (uid ? String(uid) : NO_ACCOUNT);
+/** 'yes' | 'no' | 'unconfirmed' for this account. rec: { v: 2, by: { [account]: { at, off } }, legacyOff } or an older
+ *  record without accounts ({ consentAt, off } / { on, consentAt } / a bare '1'). */
+export function consentOf(rec, uid) {
+  if (rec == null || rec === '') return 'unconfirmed';
+  if (typeof rec !== 'object') return 'unconfirmed'; // a bare legacy yes ('1', true): whose it was is unknown
+  if (rec.by && typeof rec.by === 'object') {
+    const e = rec.by[accountKey(uid)];
+    if (e && typeof e === 'object') return e.off ? 'no' : e.at > 0 ? 'yes' : 'unconfirmed';
+    return rec.legacyOff ? 'no' : 'unconfirmed';
+  }
+  return rec.off === true || rec.on === false ? 'no' : 'unconfirmed'; // legacy single record: keep a withdrawal only
+}
+/** The record after this account says yes (true) or no (false). Other accounts' answers and a legacy "no" are kept. */
+export function consentSet(rec, uid, yes, now = Date.now()) {
+  const base = rec && typeof rec === 'object' && rec.by && typeof rec.by === 'object' ? rec
+    : { v: 2, by: {}, legacyOff: !!(rec && typeof rec === 'object' && (rec.off === true || rec.on === false)) };
+  return { ...base, v: 2, by: { ...base.by, [accountKey(uid)]: yes ? { at: now } : { at: now, off: true } } };
+}
+/** For a single setting kept in S (one account at a time): stamp it with the account; read it back only for that account. */
+export const stampFor = (setting, uid) => (setting && typeof setting === 'object' ? { ...setting, account: accountKey(uid) } : setting);
+export const stampedFor = (setting, uid) => !!setting && typeof setting === 'object' && setting.account === accountKey(uid);

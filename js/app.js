@@ -215,13 +215,14 @@ import * as fightCamp from './fightcamp.js';
 import * as goalW from './goalweight.js';
 import * as routineMod from './routine.js';
 import * as OUT from './eatout.js';
-import { enablePush } from './push.js';
+import { enablePush, dropPush } from './push.js';
 import { renderScoreCard } from './scoreview.js';
 import { allScores } from './scores.js';
 import { weekScore } from './leaderboard.js';
 import { initChat, checkReplies, renderCard as renderChatCard, openAssistant } from './chatui.js';
 import { sanitizePlan } from './dietplan.js';
 import { PHOTO_CONFIG } from './foodphoto.js';
+import { FOODCLOUD_CONFIG } from './foodcloud.js';
 const bodyscanMod = () => import('./bodyscan.js'); // photo body scan (and the pose model it needs) loads on first use
 import { VOICE_CONFIG } from './voicecloud.js';
 import { postureRoutine, needsPhysio, streak as postureStreak } from './posturefix.js';
@@ -3568,6 +3569,13 @@ owner.bumpIfChanged(cloud?.session || null); // the session this page starts wit
 let syncing = false;
 PHOTO_CONFIG.getToken = () => cloud?.session?.access_token || null; // lets the photo server check it's a real client
 VOICE_CONFIG.getToken = () => cloud?.session?.access_token || null; // same for the voice server (js/voicecloud.js)
+// 20 Dec 2026 (pre-launch brief §5): food AI consent is kept per account, and a photo, meal text or voice request is
+// tied to the account it started for (js/foodcloud.js, js/foodphoto.js): a second person on this phone never inherits it.
+FOODCLOUD_CONFIG.getUid = () => (cloud?.signedIn ? cloud.uid : null);
+FOODCLOUD_CONFIG.getCloud = () => cloud;
+// Sign-out ends this phone's push address for the account leaving (js/push.js dropPush, 20 Dec 2026): a copy of the
+// client keeps the leaving account's sign-in for the server call, since the real one is signed out straight after.
+const pushGone = () => { try { const was = cloud?.signedIn ? Object.assign(Object.create(Object.getPrototypeOf(cloud)), cloud, { onSession: () => {} }) : null; return dropPush(was); } catch { return Promise.resolve(false); } };
 // What Muhammad knows on the phone (js/assist.js): today's workout, food, the week and the last weigh-in.
 function assistCtx() {
   const now = new Date(), today = dayKey(now.getTime()), real = S.sessions.filter(x => !x.demo);
@@ -3825,17 +3833,17 @@ if (cloud) {
   // as its sign-in: no await in between, so nothing can run for it while the phone holds someone else's records.
   $('#clVerify').onclick = async () => { try { const held = await ownerHeld(); cancelCoachMsgs(); await cloud.verify($('#clEmail').value, $('#clCode').value);
     if (S.coachInbox && S.coachInbox.uid !== cloud.uid) leaveCoachMsgs(); // another account's messages never carry over
-    twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); resetBoard('account'); ownerRefused = false; if (owner.claim(S, cloud.uid, held) === 'other') { cloud.signOut(); S.cloud = {}; ownerRefused = true; leaveCoachMsgs(); toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
+    twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); resetBoard('account'); ownerRefused = false; if (owner.claim(S, cloud.uid, held) === 'other') { cloud.signOut(); dropPush(null); /* an address left by the phone's owner ends too (20 Dec 2026) */ S.cloud = {}; ownerRefused = true; leaveCoachMsgs(); toast(owner.OTHER_TEXT); } else if (globalThis.Notification?.permission === 'granted' && S.cloud?.coach) enablePush(owner.pin(cloud).cloud).catch(() => {}); /* a sign-out ended the address; this account's own comes back (20 Dec 2026) */ usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
   $('#clJoin').onclick = async () => {
     try { const pj = owner.pin(cloud), name = await pj.cloud.joinCoach($('#clInvite').value.trim()); if (!pj.live()) return; if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) decideShare(S.rehab, S.rehab.active, false, { owner: S.ownerUid || cloud.uid }); /* queued removal too, for servers whose join_coach predates the server-side delete (19 Dec 2026) */ persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(pj.cloud).catch(() => {}); /* pinned: saved for this account only (19 Dec 2026) */ toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
   };
   // Signing out forgets the board standing and ends usage sharing for that account (17 Dec 2026, brief §1B).
-  $('#clOut').onclick = () => { leaveCoachMsgs(); twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); lockMod.lockNow(); resetBoard('logout'); cloud.signOut(); S.cloud = {}; usageAccount(S, null); cancelBarrierPresentation(); persist(); renderCoachLink(); };
+  $('#clOut').onclick = () => { leaveCoachMsgs(); twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); lockMod.lockNow(); resetBoard('logout'); pushGone(); cloud.signOut(); S.cloud = {}; usageAccount(S, null); cancelBarrierPresentation(); persist(); renderCoachLink(); };
   // Delete the server account and everything stored with it (Apple 5.1.1(v)). Data on this phone stays; Settings > Delete all my data removes that.
   $('#clDelete').onclick = async () => {
     if (!confirm('Delete your coach account? This deletes your account and everything stored with it on the coach server: training, food, check-ins, chats, scores and shared rehab records. It cannot be undone. Data on this phone is not deleted.')) return;
-    try { await cloud.deleteAccount(); leaveCoachMsgs(); S.cloud = {}; S.serviceExit = { at: Date.now() }; /* the member's own explicit exit (js/usage.js reportState) */ persist(); renderCoachLink(); toast('Your coach account and its data on the server are deleted.'); }
+    try { await cloud.deleteAccount(); dropPush(null); leaveCoachMsgs(); S.cloud = {}; S.serviceExit = { at: Date.now() }; /* the member's own explicit exit (js/usage.js reportState) */ persist(); renderCoachLink(); toast('Your coach account and its data on the server are deleted.'); }
     catch (err) { toast(`Couldn't delete it just now (${err.message}). Try again, or email us from the privacy policy.`); }
   };
   if (cloud.signedIn && S.cloud?.coach && !S.ownerUid) { S.ownerUid = cloud.uid; persist(); } // accounts from before this check own the data they made
@@ -5067,6 +5075,7 @@ $('#wipeConfirm').oninput = e => { $('#wipeBtn').disabled = e.target.value.trim(
 $('#wipeBtn').onclick = async () => {
   if ($('#wipeConfirm').value.trim().toUpperCase() !== 'DELETE') return;
   wiping = true; owner.bump(); // first: no save and no reminder sync may run from here on, and running work is obsolete
+  await Promise.race([pushGone(), new Promise(r => setTimeout(r, 3000))]); // the phone's push address ends with its data (20 Dec 2026)
   $('#wipeBtn').disabled = true; $('#wipeBtn').textContent = 'Deleting…';
   let names = APP_DBS;
   try { const all = await indexedDB.databases?.(); if (all?.length) names = [...new Set([...APP_DBS, ...all.map(d => d.name).filter(Boolean)])]; } catch {}

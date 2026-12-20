@@ -71,6 +71,9 @@ export class Cloud {
   /** When my coach marked my support request as seen (profiles.support_ack_at, ISO), or null. Only the coach can set it. */
   supportAck() { return this.req(`/rest/v1/profiles?id=eq.${this.uid}&select=support_ack_at`).then(r => r?.[0]?.support_ack_at || null); }
   /** Save this phone's push address so check-in reminders reach it while the app is closed. */
+  /** Forget this phone's push address for my account (sign-out, 20 Dec 2026): another person signing in here must never
+   *  get my coach's messages or reminders on their lock screen. */
+  dropPush(endpoint) { return this.req(`/rest/v1/push_subs?client_id=eq.${this.uid}&endpoint=eq.${encodeURIComponent(endpoint)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); }
   savePush(sub) { const j = sub.toJSON ? sub.toJSON() : sub; return this.upsert('push_subs', [{ client_id: this.uid, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }], 'endpoint'); }
   /** The plan QK edited for me, or null. */
   /** The habits QK assigned me, or null. */

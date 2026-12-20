@@ -5,6 +5,7 @@
 //  3. the person switches it on themselves after reading the consent line (CONSENT_TEXT), stored with the time.
 // The video is sent once, never kept by the app; the server deletes it after reading the frames.
 import { isAdult } from './aigate.js';
+import { accountKey } from './owner.js';
 
 export const SERVER3D_CONFIG = {
   feature: false,     // master switch (developer flag)
@@ -13,6 +14,7 @@ export const SERVER3D_CONFIG = {
   timeoutMs: 12 * 60e3,
   maxBytes: 80 * 1024 * 1024,
   getToken: () => null, // the Supabase sign-in token (set by server3d-ui.js from the app's cloud session)
+  getUid: () => null,   // who is signed in now (set by server3d-ui.js); consent is kept for that account only (20 Dec 2026)
   // Performance Lab club tests: the server saves the result for the coach itself (BODY3D_PERFLAB_WRITE=1 on the server)
   // and sends back only the test id. Turn on together with the server flag; until then the app saves the test.
   perflabServerWrites: false,
@@ -27,12 +29,15 @@ export function server3dOffered({ profile, config = SERVER3D_CONFIG, now = Date.
 }
 
 /** Switched on, with consent to the current wording, and still offered. setting: S.labServer3d */
-export function server3dReady({ profile, setting, config = SERVER3D_CONFIG, now = Date.now() } = {}) {
-  return server3dOffered({ profile, config, now }) && !!setting?.on && setting?.consentVersion === CONSENT_VERSION && setting?.consentAt > 0;
+// 20 Dec 2026 (pre-launch brief §5): S.labServer3d is a setting of the phone (js/owner.js HARMLESS), so a yes used to
+// carry over to the next account signed in here. The yes now names the account that gave it; for anyone else, and for
+// a yes saved before this date (no account on it), the card asks again.
+export function server3dReady({ profile, setting, config = SERVER3D_CONFIG, now = Date.now(), uid = config.getUid?.() ?? null } = {}) {
+  return server3dOffered({ profile, config, now }) && !!setting?.on && setting?.consentVersion === CONSENT_VERSION && setting?.consentAt > 0 && setting?.account === accountKey(uid);
 }
 
-/** Switching on records consent; switching off forgets it. Returns the new setting. */
-export const consentOn = (now = Date.now()) => ({ on: true, consentAt: now, consentVersion: CONSENT_VERSION });
+/** Switching on records consent for this account; switching off forgets it. Returns the new setting. */
+export const consentOn = (now = Date.now(), uid = SERVER3D_CONFIG.getUid?.() ?? null) => ({ on: true, consentAt: now, consentVersion: CONSENT_VERSION, account: accountKey(uid) });
 export const consentOff = () => ({ on: false });
 
 const jobUrl = (endpoint, id) => `${endpoint.replace(/\/$/, '')}/${encodeURIComponent(id)}`;
