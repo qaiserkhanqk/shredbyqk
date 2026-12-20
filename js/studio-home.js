@@ -21,7 +21,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const shown = el => !!el && !el.hidden && !el.closest('[hidden]') && getComputedStyle(el).display !== 'none';
 const keyOf = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
-let A = null, sel = null, selFor = null, listOpen = false, clipFor = null;
+let A = null, sel = null, selFor = null, listOpen = false, clipFor = null, lastLog = 0;
+// One tap, one set: the Studio button moves to the next set as soon as one is saved, so a second tap within this window
+// is taken as the same tap, never a second set (appendix: a resubmitted set cannot count twice). 800 ms is [J].
+const LOG_GUARD_MS = 800;
 
 /** Draw the Studio block for one screen. Never throws: the classic screen below stays usable whatever happens. */
 export function paint(id, api) {
@@ -79,8 +82,8 @@ function home() {
   const prayer = $('#prayerLine'), prayerText = shown(prayer) ? prayer.textContent : '';
   const act = primary(s), com = commitmentsNow(s), noCal = NOCAL.on(s);
   const fig = safe(() => dayFigures(t), null), left = safe(() => foodLeftToday(), null);
-  const meals = safe(() => dayTotals(s.food?.log || [], Date.now()).items.length, 0);
-  const steps = M.stepsLine(fig?.steps ?? null, fig?.stepGoal), budget = M.budgetLine({ left: left?.left, target: left?.target, meals, noCal });
+  const day = safe(() => dayTotals(s.food?.log || [], Date.now()), null), meals = day?.items?.length || 0;
+  const steps = M.stepsLine(fig?.steps ?? null, fig?.stepGoal), budget = M.budgetLine({ left: left?.left, target: left?.target, meals, eaten: day ? Math.round(day.kcal) : null, noCal });
   const sleep = M.sleepLine(safe(() => DIN.sleepRecent(s, { days: 2 }).rows, []));
   const fa = safe(() => M.fitAgeLine(liveFitAge(visibleTests(s, Date.now()), s.sessions || [], Date.now())), null);
   const win = winNow(s);
@@ -248,7 +251,7 @@ function setClicks(e, n, where, row) {
   if (!n) return;
   const un = e.target.closest('[data-st-unit]'); if (un) { A.setUnit(un.dataset.stUnit); return where === 'train' ? train() : workout(); }
   if (e.target.closest('[data-st-logset]')) {
-    if (where === 'workout') return row?.querySelector('[data-wltick]')?.click(); // the classic tick: one tap, one set, Keep/Accept/Edit after set 1
+    if (where === 'workout') { if (Date.now() - lastLog < LOG_GUARD_MS) return; lastLog = Date.now(); return row?.querySelector('[data-wltick]')?.click(); } // the classic tick: one tap, one set, Keep/Accept/Edit after set 1
     return A.startTraining(n.id);
   }
   if (e.target.closest('[data-st-busy]')) return A.busy(n.id);

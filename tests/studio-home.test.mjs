@@ -57,6 +57,7 @@ ok(M.stepsLine(null, 8000).gap && M.stepsLine(null, 8000).value === null, 'no st
 ok(M.stepsLine(0, 8000).text === '0 of 8,000 steps', 'a real zero is shown');
 ok(M.budgetLine({ left: 450, target: 2000, meals: 2 }).text === '450 kcal left of 2,000', 'budget');
 ok(M.budgetLine({ left: -120, target: 2000 }).above, 'above target said plainly');
+ok(M.budgetLine({ meals: 1, eaten: 201 }).text === '201 kcal logged · no calorie target set', 'no target: what was logged, same total as the diary');
 const nc = M.budgetLine({ left: 450, target: 2000, meals: 2, noCal: true });
 ok(nc.neutral && !/kcal/.test(nc.text) && nc.text === '2 meals logged today', 'goal-neutral mode: no calorie pressure');
 ok(M.sleepLine([]).gap, 'no sleep: a gap');

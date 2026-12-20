@@ -92,11 +92,12 @@ const sets = p => p.evaluate(() => window.__shred.S.sessions.filter(s => !s.demo
     await p.fill('#foodSearch', 'roti'); await wait(p, 300); await p.click('#foodResults [data-ref*=\'"roti"\']'); await wait(p, 300); await p.click('#fsSave'); await wait(p, 500);
     const after = await txt(p, '#st-food .st-headline');
     check('add: the Studio headline recalculates', after !== before, `${before} → ${after}`);
-    const same = await p.evaluate(async () => { const F = await import('./js/food.js'); const l = F.foodLeftToday(); return l; });
+    // The same energy everywhere: the remaining kcal when a target exists, otherwise the kcal logged (diary day totals).
+    const same = await p.evaluate(async () => { const F = await import('./js/food.js'), N = await import('./js/nutrition.js'); return { left: F.foodLeftToday(), log: Math.round(N.dayTotals(window.__shred.S.food.log, Date.now()).kcal), chat: F.chatFoodToday().eaten.kcal }; });
+    const fig = n => Math.round(Math.abs(n)).toLocaleString('en-GB'), key = same.left ? fig(same.left.left) : fig(same.log);
     await go(p, 'today'); const homeLine = await txt(p, '#st-today .st-metrics'); await go(p, 'food');
-    check('the same energy on Home and Nutrition', same && homeLine.includes(Math.round(Math.abs(same.left)).toLocaleString('en-GB')) && (await txt(p, '#st-food .st-headline')).includes(Math.round(Math.abs(same.left)).toLocaleString('en-GB')), `${homeLine} | ${JSON.stringify(same)}`);
-    const coach = await p.evaluate(async () => { const F = await import('./js/food.js'), N = await import('./js/nutrition.js'); return { chat: F.chatFoodToday().eaten.kcal, log: Math.round(N.dayTotals(window.__shred.S.food.log, Date.now()).kcal) }; });
-    check('Coach and the diary read the same day total as Nutrition', same && coach.chat === coach.log && Math.abs(coach.log - (same.target - same.left)) <= 1, JSON.stringify(coach));
+    check('the same energy on Home and Nutrition', homeLine.includes(key) && (await txt(p, '#st-food .st-headline')).includes(key), `${key} | ${homeLine} | ${await txt(p, '#st-food .st-headline')}`);
+    check('Coach and the diary read the same day total', same.chat === same.log && same.log > 0 && (!same.left || Math.abs(same.left.target - same.left.left - same.log) <= 1), JSON.stringify(same));
     await p.setViewportSize({ width: 320, height: 700 }); await wait(p, 300);
     const clip = await p.evaluate(() => [...document.querySelectorAll('#st-food .st-macros dd, #st-food .st-macros dt, #st-food .st-headline *')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -124,8 +125,8 @@ const sets = p => p.evaluate(() => window.__shred.S.sessions.filter(s => !s.demo
       const s0 = await sets(p);
       await p.click('#st-workout [data-st-logset]'); await wait(p, 120); await p.click('#st-workout [data-st-logset]').catch(() => {}); await wait(p, 700);
       const s1 = await sets(p);
-      check('Log set saves through the classic tick; a quick double tap counts once', s1 === s0 + 1 || s1 === s0 + 2 && await p.evaluate(() => document.querySelectorAll('#wlList .wl-row.done').length === 2), `${s0} → ${s1}`);
-      check('after the first set the classic follow-up shows (feel / Keep-Accept-Edit)', await p.evaluate(() => !!document.querySelector('#wlList .wl-feel, #rsheet:not([hidden])')));
+      check('Log set saves through the classic tick; a quick double tap counts once', s1 === s0 + 1, `${s0} → ${s1}`);
+      check('after the first set the classic follow-up shows (feel / Keep-Accept-Edit)', await p.evaluate(() => !!document.querySelector('#wlList .wl-feel, #setLoadChoice, #rsheet:not([hidden])') || document.querySelector('#wlList .wl-row.done')?.classList.contains('ty-W')), await p.evaluate(() => document.querySelector('#wlList .wl-row.done')?.className));
       await p.evaluate(() => { const r = document.getElementById('rsheet'); if (r && !r.hidden) document.getElementById('rsheetBack')?.click(); }); await wait(p, 300);
       await p.click('#wlList .wl-row.done [data-wltick]'); await wait(p, 600);
       check('undo: tapping the ticked set removes it', (await sets(p)) === s1 - 1, `${s1} → ${await sets(p)}`);

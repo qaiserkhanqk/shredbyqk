@@ -88,9 +88,9 @@ export function stepsLine(steps, goal) {
   return { value: Math.round(steps), goal: g, text: g ? `${fmtN(steps)} of ${fmtN(g)} steps` : `${fmtN(steps)} steps`, gap: false };
 }
 /** The remaining meal budget. Goal-neutral (calorie-free) mode: no calorie figure and no pressure, only meals logged. */
-export function budgetLine({ left = null, target = null, meals = 0, noCal = false } = {}) {
+export function budgetLine({ left = null, target = null, meals = 0, eaten = null, noCal = false } = {}) {
   if (noCal) return { value: null, text: meals ? `${plural(meals, 'meal')} logged today` : 'No meals logged yet today', neutral: true };
-  if (!(target > 0) || left == null) return { value: null, text: meals ? `${plural(meals, 'meal')} logged · no calorie target set` : 'No meals logged yet today', gap: true };
+  if (!(target > 0) || left == null) return { value: null, text: meals ? `${eaten != null ? `${fmtN(eaten)} kcal logged` : plural(meals, 'meal') + ' logged'} · no calorie target set` : 'No meals logged yet today', gap: !meals };
   const l = Math.round(left);
   return { value: Math.abs(l), unit: 'kcal', text: l >= 0 ? `${fmtN(l)} kcal left of ${fmtN(target)}` : `${fmtN(-l)} kcal above today's ${fmtN(target)}`, above: l < 0 };
 }
