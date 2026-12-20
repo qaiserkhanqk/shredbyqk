@@ -1157,13 +1157,20 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#classSave'); await p.waitForTimeout(200);
   check('classes: the class is saved', /done 1×/.test(await p.textContent('[data-class=ignite20] .meta')));
   // Fitness Age: waist, resting heart rate, activity → one number and what would make you younger.
-  await p.goto('https://shred.local/'); await p.waitForTimeout(400);
+  // 20 Dec 2026 (pre-launch brief §3): the fixture is written on an app-free page of the same origin. It used to be
+  // written 400 ms after the app started loading; on a busy machine the app was still starting and its own save
+  // (initFood's persist) landed 29 ms later and replaced the fixture, so the 72 vanished and the box showed the newer
+  // tap reading (77). Traced with a storage-write log; the check itself is unchanged.
+  await p.goto('https://shred.local/package.json'); // a plain file of the same origin: no app runs on it
   await setS(`S.profile.age = 40; S.profile.sex = 'male'; S.vitals = [...(S.vitals || []), { at: Date.now() - 864e5, kind: 'hr', bpm: 72, source: 'camera' }];`);
-  await p.reload(); await p.waitForTimeout(500); await go('fitage'); await p.waitForTimeout(200);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('fitage'); await p.waitForTimeout(200);
   check('fitness age: resting heart rate filled from the camera reading', (await p.inputValue('#faRhr')) === '72', await p.inputValue('#faRhr'));
   await p.fill('#faWaist', '100'); await tap('[data-faact=no]'); await tap('#faGo'); await p.waitForTimeout(200);
   const faTxt = await p.textContent('#faResult');
   check('fitness age: an estimate, with no years-younger comparison (handoff patch, 12 Dec)', /Estimated fitness age/.test(faTxt) && /\d{2}/.test(faTxt) && !/(older|younger) than your age/.test(faTxt), faTxt.slice(0, 200));
+  // 20 Dec 2026 (pre-launch brief §3): the box, the sum and the saved estimate agree (male, 40, waist 100, not active, 72 → 57).
+  { const t = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).fitage.at(-1)), shown = (await p.textContent('#faResult .num')).trim();
+    check('fitness age: saved with 72 bpm from the camera, estimate 57, the number shown', t.rhr === 72 && t.rhrSource === 'camera' && t.fitnessAge === 57 && shown === '57', JSON.stringify({ rhr: t.rhr, rhrSource: t.rhrSource, fitnessAge: t.fitnessAge, shown })); }
   check('fitness age: no medical disclaimer on the screen', !/not a medical|medical test|not medically|diagnos/i.test(await p.textContent('#fitage')));
   // Mind check: two rough mornings → QK asks; "Struggling" → support and a person to talk to.
   await setS(`S.readiness = [{ at: Date.now() - 864e5, feel: 'rough', sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 }, { at: Date.now() - 2 * 864e5, feel: 'rough', sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 }]; S.memory = { done: {} }; S.profile.pain = []; S.mind = []; S.care = { ...(S.care || {}), slot: null }; S.cloud = { ...(S.cloud || {}), coach: S.cloud?.coach || 'test-coach' };`); // a new day: today's one check-in is free. Joined to a coach, so "Let QK know" can reach QK

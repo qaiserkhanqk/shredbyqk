@@ -23,11 +23,47 @@ export function weeksFromLog(sessions = [], now = Date.now()) {
   return out;
 }
 
-/** Best resting heart rate from the last 30 days: the lowest camera reading (resting is the lowest you sit at). */
-export function restingFromVitals(vitals = [], now = Date.now()) {
-  const r = vitals.filter(v => v.bpm && now - v.at < 30 * DAY).map(v => Math.round(v.bpm));
-  return r.length ? Math.min(...r) : null;
+// Resting heart rate provenance (20 Dec 2026, pre-launch brief §3). Every reading keeps its true source: 'camera'
+// (fingertip on the camera), 'taps' (tap-along pulse), 'manual' (typed into the box), or what an import recorded.
+// A reading with no source stays 'unknown': nothing here invents one.
+// The rule written in SCIENCE.md "Fitness Age" step 1: "Resting HR is the lowest camera reading in the last 30 days,
+// or a fresh one." Only camera readings pre-fill the box; a tap reading is still kept (Body check shows it), and the
+// client can type any value. The 30–130 range is the one fitnessage.js missing() already accepts.
+export const RHR_DAYS = 30, RHR_MIN = 30, RHR_MAX = 130;
+const SOURCES = new Set(['camera', 'taps', 'manual', 'wearable', 'health']);
+export const sourceOf = v => (SOURCES.has(v?.source) ? v.source : 'unknown');
+const okBpm = b => Number.isFinite(b) && b >= RHR_MIN && b <= RHR_MAX;
+
+/** The reading that pre-fills the box: the lowest valid camera heart rate from the last 30 days (resting is the lowest
+ *  you sit at). Future-dated, undated, out-of-range, deleted and non-camera readings are skipped. Ties go to the newest.
+ *  Returns { bpm, at, source, latestAt } (latestAt: the newest eligible camera reading) or null. */
+export function restingPick(vitals = [], now = Date.now()) {
+  let best = null, latestAt = -Infinity;
+  for (const v of Array.isArray(vitals) ? vitals : []) {
+    if (!v || v.deleted || (v.kind !== 'hr' && v.kind !== 'hrv') || sourceOf(v) !== 'camera') continue;
+    const bpm = Math.round(+v.bpm), at = +v.at;
+    if (!okBpm(bpm) || !Number.isFinite(at) || at > now || now - at >= RHR_DAYS * DAY) continue;
+    latestAt = Math.max(latestAt, at);
+    if (!best || bpm < best.bpm || (bpm === best.bpm && at > best.at)) best = { bpm, at, source: 'camera' };
+  }
+  return best && { ...best, latestAt };
 }
+/** Back-compatible number form of restingPick. */
+export function restingFromVitals(vitals = [], now = Date.now()) { return restingPick(vitals, now)?.bpm ?? null; }
+
+/** What the box starts with: a manual correction the client saved with their latest estimate stays until a newer
+ *  camera reading arrives; otherwise the camera rule above; otherwise the heart rate of the latest estimate. */
+export function rhrPrefill(S, now = Date.now()) {
+  const cam = restingPick(S?.vitals, now), last = FA.visibleTests(S, now).at(-1);
+  const lastOk = last && okBpm(+last.rhr);
+  if (lastOk && last.rhrSource === 'manual' && (!cam || last.at > cam.latestAt)) return { bpm: +last.rhr, at: last.at, source: 'manual' };
+  if (cam) return { bpm: cam.bpm, at: cam.at, source: 'camera' };
+  return lastOk ? { bpm: +last.rhr, at: last.at, source: SOURCES.has(last.rhrSource) ? last.rhrSource : 'unknown' } : null;
+}
+// What is in the box now and where it came from. rhrTyped: the client has typed since the box was last filled, so no
+// render may replace it (a late render used to overwrite the box unconditionally).
+let rhrNow = null, rhrTyped = false;
+function fillRhr(pick) { $('#faRhr').value = pick ? String(pick.bpm) : ''; rhrNow = pick; rhrTyped = false; }
 
 function inputs() {
   const { S } = ctx, p = S.profile || {};
@@ -41,7 +77,18 @@ function inputs() {
 
 export function initFitAge(c) {
   ctx = c; ctx.S.fitage ||= [];
-  $('#faRhrBtn').onclick = async () => { const r = await measureCamera({ mode: 'hr', title: 'Resting heart rate: sit still for a minute first' }); if (r?.bpm) { ctx.S.vitals.push({ at: Date.now(), kind: 'hr', bpm: r.bpm, source: 'camera' }); ctx.persist(); $('#faRhr').value = Math.round(r.bpm); drawActivity(); } };
+  ctx.S.vitals ||= [];
+  // A fresh reading is saved with the source it really came from: the measure screen offers tap-along when the
+  // camera finds no pulse, and that returns source 'taps' (it used to be saved here as 'camera').
+  $('#faRhrBtn').onclick = async () => {
+    const r = await measureCamera({ mode: 'hr', title: 'Resting heart rate: sit still for a minute first' });
+    const bpm = Math.round(+r?.bpm);
+    if (!okBpm(bpm)) return;
+    const reading = { at: Date.now(), kind: 'hr', bpm: r.bpm, source: r.source === 'taps' ? 'taps' : 'camera' };
+    ctx.S.vitals.push(reading); ctx.persist();
+    fillRhr({ bpm, at: reading.at, source: reading.source }); drawActivity();
+  };
+  $('#faRhr').addEventListener('input', () => { rhrTyped = true; rhrNow = { bpm: parseFloat($('#faRhr').value) || null, at: null, source: 'manual' }; });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-faact]'); if (!b) return;
     activeOverride = b.dataset.faact === 'yes'; drawActivity();
@@ -71,7 +118,7 @@ export function renderFitAge() {
   $('#faGo').closest('.card').hidden=$('#faHide').checked;
   activeOverride = null;
   if (!$('#faWaist').value) $('#faWaist').value = last?.waist || S.profile.waistCm || '';
-  $('#faRhr').value = restingFromVitals(S.vitals, Date.now()) || last?.rhr || '';
+  if (!rhrTyped) fillRhr(rhrPrefill(S, Date.now()));
   $('#faNeed').hidden = !!(p.age && p.sex);
   $('#faPushWrap').hidden = p.sex === 'female';
   drawActivity();
@@ -92,8 +139,11 @@ function calculate() {
     ctx.toast(`Add ${miss.map(m => words[m]).join(', ')} first.`); return;
   }
   const r = FA.fitnessAge(i), prev = FA.visibleTests(ctx.S).at(-1);
-  const test = { at: Date.now(), activityConfirmed:true, ...r, age: i.age, sex: i.sex, waist: i.waistCm, rhr: i.rhr, active: i.active };
+  // The heart rate saved is exactly the one in the box (and in the sum), with where it came from.
+  const src = rhrTyped || !rhrNow || Math.round(rhrNow.bpm) !== Math.round(i.rhr) ? 'manual' : sourceOf(rhrNow);
+  const test = { at: Date.now(), activityConfirmed:true, ...r, age: i.age, sex: i.sex, waist: i.waistCm, rhr: i.rhr, rhrSource: src, rhrAt: src === 'manual' ? null : rhrNow?.at ?? null, active: i.active };
   ctx.S.fitage.push(test); ctx.S.profile.waistCm = i.waistCm; ctx.persist();
+  rhrNow = { bpm: i.rhr, at: src === 'manual' ? test.at : test.rhrAt, source: src }; rhrTyped = false;
   show(test, prev, 'Estimate · ' + new Date(test.at).toLocaleDateString()); renderHistory(); activeOverride=null; drawActivity(); ctx.onChange?.();
   ctx.toast('Estimate saved.');
 }
