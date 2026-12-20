@@ -93,6 +93,15 @@ async function cloudIn(p, email) {
   await p.fill('#clCode', '123456'); await p.click('#clVerify'); await wait(p, 700);
 }
 
+async function q0seedRehab(p) {
+  await p.evaluate(DAY => {
+    const S = window.__shred.S, now = Date.now(), start = now - 26 * DAY;
+    S.rehab ||= {};
+    S.rehab.active = { cond: 'hamstring', startedAt: start, phase: 1, phaseStartedAt: now - 20 * DAY, injured: 'R', postOp: false, diagnosed: true, acts: [], psfs: [{ at: start, score: 5, ratings: [5] }],
+      usualMorning: 2, checkins: [], tests: [], kneeTests: [], notes: [], consult: null, painLimit: 3, doseLevel: 1, sessionsPerWeek: 2, lastReassessAt: start };
+  }, DAY);
+}
+
 (async () => {
   const b = await launch({ chromiumArgs: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   try {
@@ -160,6 +169,19 @@ async function cloudIn(p, email) {
     }
     check('13 routes: each live action moves focus to (or opens) the classic control', !reach.length, reach.join());
 
+    // Knee-view leak: leaving Rehab for Train must stop the 4D view inside tab(), read in the same task, 20 times.
+    await q0seedRehab(p);
+    const leaks = [];
+    for (let i = 0; i < 20; i++) {
+      await go(p, 'rehab', 250);
+      await p.click('[data-st=knee-motion]').catch(() => {}); await wait(p, 120 + (i % 4) * 90); // a frame may be in flight
+      const r = await p.evaluate(() => { const had = document.querySelectorAll('.st4d').length; window.__shred.tab('train', 'tab'); return { had, left: document.querySelectorAll('.st4d').length }; });
+      if (r.left) leaks.push(`${i}:${r.left}`);
+      if (i === 0) check('knee leak: the view was open before the Train tap', r.had >= 1, JSON.stringify(r));
+    }
+    await wait(p, 900);
+    check('knee leak: no 4D view left at the Train tap (read synchronously), 20 of 20', !leaks.length, leaks.join());
+    check('knee leak: none appears later either (a frame in flight draws nothing back)', await p.evaluate(() => !document.querySelector('.st4d')));
     // Seeded records: the completion checks.
     await p.evaluate(DAY => {
       const S = window.__shred.S, now = Date.now();
@@ -238,7 +260,7 @@ async function cloudIn(p, email) {
     const h1 = await txt(q, '#st-food .st-headline'), e1 = await q.evaluate(() => window.__shred.S.food.log.map(e => ({ id: e.id, kcal: e.kcal, n: e.opts?.servings })));
     await q.click('#foodLog [data-edit]'); await wait(q, 300);
     await q.click('[data-step="0.5"]'); await wait(q, 150); await q.click('#fsSave'); await wait(q, 500);
-    const e2 = await q.evaluate(() => window.__shred.S.food.log.map(e => ({ id: e.id, kcal: e.kcal, n: e.opts?.servings })));
+    const e2 = await q.evaluate(() => window.__shred.S.food.log.map(e => ({ id: e.id, kcal: e.kcal, n: e.opts?.servings, name: e.name })));
     check('food edit: the same entry changed in place (one entry, same id, new amount)', e2.length === 1 && e2[0].id === e1[0].id && e2[0].kcal > e1[0].kcal, JSON.stringify([e1, e2]));
     check('food edit: Studio Nutrition shows the edited value', (await txt(q, '#st-food .st-headline')) !== h1, h1);
     // Offline entry → back online → the coach's copy holds it exactly once, also after another sync.
@@ -260,17 +282,29 @@ async function cloudIn(p, email) {
     if (await q.$('#rsheet:not([hidden]) #planStart')) { await q.click('#planStart'); await wait(q, 700); }
     check('Studio Train opens the workout log', await screen(q) === 'workout', await screen(q));
     const s0 = await sets(q);
-    // A weighted exercise (Quick Log is for weight-and-reps work; holds keep the voice coach).
-    const qk = await q.evaluate(() => [...document.querySelectorAll('#wlList [data-wlcoach]')].map(b => b.dataset.wlcoach).find(k => window.__shred.rxFor(k)?.kg > 0) || null);
-    const coachBtn = qk ? await q.$(`#wlList [data-wlcoach="${qk}"]`) : null;
-    if (coachBtn) {
-      await coachBtn.click(); await wait(q, 600);
-      const qlOn = await q.evaluate(() => !document.getElementById('setup')?.hidden && !document.getElementById('qlog')?.hidden);
-      check('Quick Log: the exercise sheet opens with Quick Log first', qlOn, await txt(q, '#setup'));
-      if (qlOn) { await q.click('#qlFeel [data-qlog="2.5"]'); await wait(q, 700); }
-      check('Quick Log: one tap logs one set', (await sets(q)) === s0 + 1, `${s0} → ${await sets(q)}`);
-      await q.evaluate(() => { document.querySelector('#setLoadChoice')?.close(); document.getElementById('setupClose')?.click(); document.getElementById('setup') && (document.getElementById('setup').hidden = true); });
-    } else check('Quick Log: an exercise sheet button on the workout list', false, 'no [data-wlcoach]');
+    // Quick Log: the classic Train list stays under the Studio block; tapping an exercise opens its sheet with Quick
+    // Log first for weight-and-reps work (holds keep the voice coach, so the first such exercise is used).
+    await go(q, 'train', 500);
+    // The plan's exercise rows sit in the classic fold under the Studio block; a person opens it, then taps a row.
+    const foldTap = await q.click('#todayDetails > summary', { timeout: 3000 }).then(() => true).catch(() => false); await wait(q, 400);
+    check('Quick Log: the plan fold under Studio Train opens with a tap', foldTap && await q.evaluate(() => document.getElementById('todayDetails')?.open), '');
+    const today = await q.evaluate(() => (window.__shred.dayItems() || []).map(x => x[0]));
+    const cands = await q.$$eval('#train [data-train]', (bs, t) => { const v = [...new Set(bs.filter(b => b.offsetParent !== null).map(b => b.dataset.train))]; return [...v.filter(k => t.includes(k)), ...v.filter(k => !t.includes(k))].slice(0, 12); }, today);
+    let qk = null;
+    for (const k of cands) {
+      await q.click(`#train [data-train="${k}"]`); await wait(q, 500);
+      if (await q.evaluate(() => !document.getElementById('setup')?.hidden && !document.getElementById('qlog')?.hidden)) { qk = k; break; }
+      await q.evaluate(() => { document.getElementById('setup').hidden = true; });
+    }
+    check('Quick Log: from Studio Train, an exercise opens its sheet with Quick Log first', !!qk, cands.join());
+    if (qk) {
+      const s0q = await sets(q);
+      await q.click('#qlFeel [data-qlog="2.5"]'); await wait(q, 700);
+      check('Quick Log: one tap logs one set', (await sets(q)) === s0q + 1, `${s0q} → ${await sets(q)}`);
+      await q.evaluate(() => { document.querySelector('#setLoadChoice')?.close(); document.getElementById('setup').hidden = true; });
+      await go(q, 'train', 500);
+      check('Quick Log: Studio Train reflects the logged set', /Set [2-9]|Every planned set|First exercise to do/.test(await txt(q, '#st-train')), await txt(q, '#st-train'));
+    }
     await go(q, 'workout', 500);
     const camBtn = await q.$('#wlList [data-wlcam]');
     if (camBtn) {
@@ -278,8 +312,11 @@ async function cloudIn(p, email) {
       const camState = await q.evaluate(() => ({ asks: window.__asks.filter(a => a === 'camera').length, live: (window.__camTracks || []).filter(t => t.readyState === 'live').length, on: document.querySelector('.screen.on')?.id }));
       check('camera route: the form check asks for the camera; denied, nothing keeps running', camState.asks >= 1 && camState.live === 0, JSON.stringify(camState));
       check('camera route: denied, the live view says why', /Camera blocked/.test(await txt(q, '#live, .live, body')), '');
+      const nCam = await sets(q);
       await q.click('#endLive'); await wait(q, 800); // the way out a person has: the overlay covers the tabs
+      if (await q.isVisible('#doneBtn').catch(() => false)) { await q.click('#doneBtn'); await wait(q, 800); }
       await q.evaluate(() => { document.getElementById('rsheetBack')?.click(); }); await go(q, 'workout', 600);
+      check('camera route: a denied camera records no set (End set, then Done)', (await sets(q)) === nCam && !(await q.isVisible('#summary').catch(() => false)), `${nCam} → ${await sets(q)}`);
       check('camera route: back on the workout, Studio still shows the current set', !!(await q.$('#st-workout')) && await screen(q) === 'workout', await screen(q));
     } else check('camera route: no form-check button for these exercises (none has a camera model)', true);
 
@@ -289,6 +326,8 @@ async function cloudIn(p, email) {
       const row = await q.evaluate(() => { const r = document.querySelector('#wlList .wl-row.wl-next'); return r ? { k: r.dataset.wlk } : null; });
       if (!row) return { skipped: 'no set' };
       const first = await q.evaluate(k => !window.__shred.S.sessions.some(s => s.ex === k && !s.demo && s.type !== 'W'), row.k);
+      // A heavy first set reported as "Max": the app offers a lighter next set (a choice the dialog asks about).
+      await q.evaluate(k => { const i = document.querySelector(`#wlList .wl-row.wl-next[data-wlk="${k}"] [data-wlf="kg"]`); if (i) { i.value = '60'; i.dispatchEvent(new Event('change', { bubbles: true })); } }, row.k); await wait(q, 300);
       await q.click('#st-workout [data-st-logset]'); await wait(q, 700);
       const feel = await q.$('#wlList .wl-feel [data-wlfeel="0"]'); if (!feel) return { skipped: 'no feel buttons', first };
       await feel.click(); await wait(q, 500);
@@ -322,7 +361,9 @@ async function cloudIn(p, email) {
     // Restrictions other than pain hold the Studio proposed load.
     const proposed = async () => { await go(q, 'train', 500); return q.evaluate(() => { const dl = document.querySelector('#st-train .st-setfacts'); if (!dl) return null; const f = {}; dl.querySelectorAll('div').forEach(d => { f[d.querySelector('dt')?.textContent] = d.querySelector('dd')?.textContent; }); const n = s => { const m = /([\d.]+)/.exec(s || ''); return m ? +m[1] : null; }; return { last: n(f['Last time']), prop: n(f['Proposed']), why: document.querySelector('#st-train .st-set .st-note:not(:first-of-type)')?.textContent || '', name: document.querySelector('#st-train .st-set-name')?.textContent }; }); };
     // A last working set two days ago, lighter than today's plan, so an increase would show.
-    await q.evaluate(DAY => { const S = window.__shred.S, k = (window.__shred.dayItems() || []).find(r => window.__shred.rxFor(r[0])?.kg > 0)?.[0]; if (!k) return; const r = window.__shred.rxFor(k); S.sessions = S.sessions.filter(s => s.ex !== k); S.sessions.unshift({ ex: k, at: Date.now() - 2 * DAY, kg: Math.max(2.5, r.kg - 5), reps: 8, good: 8 }); S.wl = null; }, DAY);
+    await q.evaluate(DAY => { const S = window.__shred.S, k = (window.__shred.dayItems() || []).find(r => window.__shred.rxFor(r[0])?.kg > 0)?.[0]; if (!k) return; const r = window.__shred.rxFor(k); S.sessions = S.sessions.filter(s => s.ex !== k); const kg = 40; for (let i = 0; i < 3; i++) S.sessions.unshift({ ex: k, at: Date.now() - 2 * DAY + i * 3e5, kg, reps: 8, good: 8, target: 8 });
+      // The person told QK a heavier usual weight (the classic "I know my weight" override), so today's plan is above last time.
+      ((S.prog ||= {}).override ||= {})[k] = { kg: 50, at: Date.now() - DAY, known: true }; S.wl = null; }, DAY);
     const free = await proposed();
     check('restrictions: baseline read (Studio proposed and last time shown)', !!free && free.last != null, JSON.stringify(free));
     await q.evaluate(() => { const S = window.__shred.S; (S.rehab ||= {}).warning = { at: Date.now(), level: 'urgent', hits: ['q1'] }; });
@@ -356,7 +397,7 @@ async function cloudIn(p, email) {
     if (ckBtn) { const a = await askOpen('#brain [data-askqk^="checkin:"]'); check('Ask QK (check-in): asks before reading a private record', a.kind === 'checkin' && a.status === 'needs-permission', JSON.stringify(a)); await askBack(); }
     // Workout: a set logged (rest timer running), a weight typed, then Ask QK about last time and back.
     await q.evaluate(() => { const ids = (window.__shred.dayItems() || []).map(x => x[0]); window.__shred.openWorkLog(ids); }); await wait(q, 700);
-    const exBtnSel = '#st-workout [data-askqk^="exercise:"], #st-train [data-askqk^="exercise:"]';
+    const exBtnSel = '#st-workout [data-askqk^="exercise:"]';
     await q.click('#st-workout [data-st-logset]').catch(() => {}); await wait(q, 900);
     await q.evaluate(() => { const r = document.getElementById('rsheet'); if (r && !r.hidden) document.getElementById('rsheetBack')?.click(); document.querySelector('#setLoadChoice')?.close(); }); await wait(q, 200);
     const rest1 = await q.evaluate(() => ({ shown: !document.getElementById('wlRest')?.hidden, t: document.getElementById('wlRestT')?.textContent }));
@@ -383,7 +424,10 @@ async function cloudIn(p, email) {
     await wait(q, 400); await cloudIn(q, 'b@example.com');
     check('two accounts: after the wipe B connects', await q.evaluate(() => window.__shred.S.ownerUid === 'client-b'), await q.evaluate(() => window.__shred.S.ownerUid));
     const leak = [];
-    for (const id of ['today', 'food', 'train', 'vitals', 'family', 'calm']) { await go(q, id, 500); const t = await txt(q, `#${await screen(q)}`); if (/Sara|roti|\begg/i.test(t) || (offName && t.includes(offName))) leak.push(id); }
+    const aNames = [...new Set([...e2.map(x => x.name), offName].filter(Boolean))];
+    for (const id of ['today', 'food', 'train', 'bloods', 'brain']) { await go(q, id, 600); const on = await screen(q); const t = await txt(q, `#${on}`);
+      const hit = [/\bSara\b/.test(t) && 'name', /3\.6\s*mmol/.test(t) && 'blood result', /Last time\s*40/.test(t) && 'last set', /Done today: change it/.test(t) && 'check-in', ...aNames.filter(n => t.includes(n))].filter(Boolean);
+      if (hit.length) leak.push(`${id}:${hit.join('+')}`); }
     check('two accounts: no Studio page shows A\'s name, meals or sets after the switch', !leak.length && await q.evaluate(() => !window.__shred.S.food?.log?.length && !window.__shred.S.sessions.some(s => !s.demo)), leak.join());
     check('journeys: no page errors', !J.errs.length, J.errs.join(' | '));
     await J.c.close();
