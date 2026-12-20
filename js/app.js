@@ -348,6 +348,7 @@ const persist = () => {
   // Storage full or blocked: say so once a session, so nobody believes a change was kept when it was not.
   if (!saved && !saveWarned) { saveWarned = true; try { toast('Couldn\'t save on this phone: storage may be full. Free some space, then try again.'); } catch {} }
   clearTimeout(trainSyncT); trainSyncT = setTimeout(() => syncTrainReminders(), 400); // plan, time or a session may have changed
+  studioRepaint(); // Studio only: a change, correction or deletion recalculates the Studio summary of the open screen
   queueFoodSync(); // meals to Apple Health, when the person turned that on (js/healthsync.js); nothing otherwise
   // Ask once for storage the browser won't clear on its own (Safari can wipe site data after 7 days unused).
   if (!persistAsked) { persistAsked = true; navigator.storage?.persist?.().catch(() => {}); }
@@ -629,6 +630,7 @@ function tab(id, how) {
   if (id === 'perflab') routeLoad(id, perflabMod, m => m.renderPerfLab());
   if (id === 'food') { renderFood(); import('./bowl-ui.js').then(m => m.renderBowls($('#foodBowls'), { S, persist: () => persist(), toast: m2 => toast(m2) })).catch(e => console.warn('My bowls', e)); }
   if (id === 'scan') $('#hipWrap').hidden = S.profile.sex === 'male';
+  studioPaint(id); // Studio only: Home, Nutrition, Train and their sub-screens (no-op when the gate is closed)
   backnav.arrive(id);
 }
 backnav.initEdgeSwipe();
@@ -6391,7 +6393,7 @@ $('#hcHide')?.addEventListener('click', () => { try { localStorage.getItem(HC_HI
 $('#hcAct')?.addEventListener('click', async () => { const a = $('#hcAct').dataset.act; if (await cycleMod().then(m => m.homeAct(a)).catch(() => false)) drawHomeCycle(); });
 // Which card leads Home, from the data (not from what is drawn: the quick-start card can draw after this one).
 const homeLead = () => HP.primaryCard({ qkShown: !!S.profile?.quickStart && !S.profile?.fullSetup, kind: lastStep?.kind, ...(c => ({ recovery: !!c?.recovery, restricted: !!c?.restricted }))((() => { try { return homeCtx; } catch { return null; } })()) }); // homeCtx is declared further down (start-up order)
-function renderTodayCard() { renderTodayCard0(); try { renderReceipt(); } catch (e) { console.warn('receipt', e); } }
+function renderTodayCard() { renderTodayCard0(); try { renderReceipt(); } catch (e) { console.warn('receipt', e); } studioRepaint(); }
 // After an action (journey brief §2 step 7, 19 Dec 2026): a receipt replaces the primary card for a short while, with Edit,
 // Undo, one verified fact and a stopping point; a failed save says so and offers Retry (the meal is still in memory).
 // A hold, a workout in progress or rehab keep their own card: the receipt never hides a safety message.
@@ -9129,3 +9131,30 @@ document.addEventListener('click', async e => {
   if (a === 'rest') toast('Rest today. Training will be here tomorrow.');
   renderPrograms(); renderToday(); renderEnergyCard();
 });
+
+/* ---------- QK Studio: Home, Nutrition, Train, Workout, Hybrid, Progress, Report and Board (20 Dec 2026, QK Wellness Lab
+   brief §04-§06; js/studio-home.js). Gate closed: nothing here runs and nothing is loaded. The Studio block calls these
+   classic functions, so routing, consent, safety flows, undo and duplicate guards stay the classic ones. ---------- */
+const ST_HOME = new Set(['today', 'food', 'train', 'workout', 'hybrid', 'progress', 'report', 'board']);
+let stHomeMod = null, stHomeT = null;
+function studioPaint(id = $('.screen.on')?.id) {
+  if (!isStudio() || !ST_HOME.has(id)) return;
+  (stHomeMod ||= import('./studio-home.js')).then(m => { if ($('.screen.on')?.id === id) m.paint(id, studioApi()); }).catch(e => console.warn('studio home', e));
+}
+function studioRepaint() { if (!isStudio()) return; clearTimeout(stHomeT); stHomeT = setTimeout(() => studioPaint(), 60); }
+function studioApi() {
+  return studioApi.v ||= {
+    S: () => S, LIB, tab: (id, how) => tab(id, how), save: () => store.save(S), toast: m => toast(m),
+    unit: () => unit(), fmtW: kg => prog.fmtW(kg, unit()), fromUnit: v => prog.fromUnit(v, unit()),
+    setUnit: u => { const el = $('#pUnit'); if (!el || el.value === u) return; el.value = u; el.onchange?.({ target: el }); if (wl && $('#workout')?.classList.contains('on')) renderWorkLog(); },
+    gate: () => gateNow(), urgent: () => urgentToday(S), wlOpen: () => wlOpen(), step: () => lastStep, todayName: () => todayName(),
+    resume: () => resumeWorkout(), openTrainDay: key => { if ($('.screen.on')?.id !== 'train') tab('train'); openTrainDay(key); },
+    stripCell: key => trainStrip().find(c => c.key === key) || null,
+    dayItems: () => dayItems(), plannedSets: k => plannedSets(k), wlPlan: k => wlPlan(k),
+    hurts: k => personal.hurts(LIB, k, S.profile.pain || []),
+    // Training's own start: today's list in the workout log (resumes a started one), as the classic Start button does.
+    startTraining: () => (wlOpen() ? resumeWorkout() : (S.wl?.day === todayKey() && !S.wl.done ? resumeWorkout() : $('#hwStart')?.dataset.on === '1' ? $('#hwStart').click() : openOverview())),
+    busy: k => { exKey = k; $('#busyBtn').onclick(); },
+    hurt: k => { exKey = k; if ($('#wlRest') && !$('#wlRest').hidden) $('#wlRestSkip')?.onclick?.(); $('#painBtn').onclick(); }, // the rest timer stops first
+  };
+}
