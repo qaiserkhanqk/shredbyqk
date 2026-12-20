@@ -1,0 +1,7 @@
+/* QK Studio: the card at the top of calm, cycle, fitage, vitals, bodycomp, gut, skin, skinroutine, skincheck, hair,
+   scalp, senses and family (20 Dec 2026, js/studio-gaps-data.js). Loaded only by js/studio-health.js behind the Studio
+   gate; every rule is scoped to the Studio theme. Reflows at 320 px and 200 % text (no fixed widths). */
+html[data-qk-theme="studio"] .st-health .st-gap { gap: 10px; padding: 16px; border-radius: var(--st-radius); background: var(--st-surface); border: 1px solid var(--st-edge); }
+html[data-qk-theme="studio"] .st-health .st-gap-title { font: 600 clamp(20px, 6vw, 26px)/1.2 var(--st-font-display, var(--st-font)); color: var(--st-ivory); margin: 0; overflow-wrap: anywhere; }
+html[data-qk-theme="studio"] .st-health .st-gap[data-empty="true"] .st-gap-title { color: var(--st-ivory-2); }
+html[data-qk-theme="studio"] .st-health .st-gap .st-cta { justify-self: start; max-width: 100%; white-space: normal; }

@@ -550,7 +550,7 @@ function routeLoad(id, load, draw) {
   const tok = routeTok[id] = (routeTok[id] || 0) + 1;
   scr.querySelector(':scope > .route-err')?.remove();
   const live = () => routeTok[id] === tok && scr.classList.contains('on');
-  Promise.resolve().then(load).then(m => { if (live()) return draw(m); }).catch(e => {
+  Promise.resolve().then(load).then(m => { if (live()) return Promise.resolve(draw(m)).then(() => { if (live()) try { stHealthMod?.routeDrawn?.(id); } catch (e) { console.warn('studio health', e); } }); }).catch(e => {
     console.warn(`${id} did not load`, e); if (!live()) return;
     const box = document.createElement('div'); box.className = 'card stack route-err'; box.setAttribute('role', 'alert');
     box.innerHTML = '<b>This page didn\'t load.</b><p class="muted small" style="margin:0">Check your connection, then try again. Nothing you saved is lost.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta" data-routeretry>Try again</button><button type="button" class="ghost" data-routeback>Back</button></div>';
@@ -651,7 +651,11 @@ function tab(id, how) {
   studioPaint(id); // Studio only: Home, Nutrition, Train and their sub-screens (no-op when the gate is closed)
   // Studio pages for health, brain and rehab (20 Dec 2026, js/studio-health.js): only behind the Studio gate; every route
   // change is passed on so 4D views are disposed on exit.
-  if (isStudio()) import('./studio-health.js').then(m => m.studioHealth(id, { S, persist: () => persist(), tab: (to, how) => tab(to, how), toast: m2 => toast(m2) })).catch(e => console.warn('studio health', e));
+  // 20 Dec 2026 (area gaps): once the module has loaded it is called synchronously, so a 4D view of the screen being left
+  // is stopped inside this tab() call. Before, every call waited for a fresh import(), and in that gap (one software-GL
+  // frame can take half a second) the old screen's knee view kept drawing and could still be in the page after the
+  // switch. A late first load draws only the screen still shown.
+  if (isStudio()) studioHealthRoute(id);
   backnav.arrive(id);
 }
 backnav.initEdgeSwipe();
@@ -9159,6 +9163,12 @@ document.addEventListener('click', async e => {
 /* ---------- QK Studio: Home, Nutrition, Train, Workout, Hybrid, Progress, Report and Board (20 Dec 2026, QK Wellness Lab
    brief §04-§06; js/studio-home.js). Gate closed: nothing here runs and nothing is loaded. The Studio block calls these
    classic functions, so routing, consent, safety flows, undo and duplicate guards stay the classic ones. ---------- */
+let stHealthMod = null, stHealthLoad = null; // js/studio-health.js once loaded (Studio only)
+function studioHealthRoute(id) {
+  const ctx = { S, persist: () => persist(), tab: (to, how) => tab(to, how), toast: m2 => toast(m2) };
+  if (stHealthMod) { try { stHealthMod.studioHealth(id, ctx); } catch (e) { console.warn('studio health', e); } return; }
+  (stHealthLoad ||= import('./studio-health.js')).then(m => { stHealthMod = m; const on = $('.screen.on')?.id; if (on === id) m.studioHealth(id, ctx); }).catch(e => { stHealthLoad = null; console.warn('studio health', e); });
+}
 const ST_HOME = new Set(['today', 'food', 'train', 'workout', 'hybrid', 'progress', 'report', 'board']);
 let stHomeMod = null, stHomeT = null;
 function studioPaint(id = $('.screen.on')?.id) {

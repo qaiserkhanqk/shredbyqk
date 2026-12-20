@@ -7,6 +7,7 @@
 // combined or turned into a "younger" age; illustrations are labelled; a clinician's value is never mixed with an
 // estimate; nothing on these panels can move a rehab phase or change a plan. Pure readers: js/studio-health-data.js.
 import * as D from './studio-health-data.js';
+import * as G from './studio-gaps-data.js';
 import { mountPlayer, kneeAdapter, heartAdapter, neuronAdapter } from './studio-4d.js';
 import { COND } from './rehab.js';
 import { localDay } from './daily-inputs.js';
@@ -21,7 +22,7 @@ const fmtDay = k => { if (!k) return ''; const [y, m, d] = k.split('-').map(Numb
 const fmtAt = at => (Number.isFinite(at) ? fmtDay(localDay(at)) : '');
 const ago = (at, now) => { if (!Number.isFinite(at)) return ''; const d = Math.floor((now - at) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };
 
-let current = null; const players = [];
+let current = null, lastCtx = null; const players = [];
 const ui = { rehabForm: null, brainDay: null, brainWeek: false, bloodRegion: null, bloodDay: null, share: false };
 /** Stop and remove every 4D view (route change, re-render, page hidden for good). */
 export function disposeAll() {
@@ -37,7 +38,8 @@ export function studioHealth(id, ctx) {
   if (id !== current) { disposeAll(); current = id; ui.rehabForm = null; ui.brainWeek = false; ui.brainDay = null; ui.bloodRegion = null; ui.share = false; }
   if (!ROUTES.includes(id)) return;
   const doc = ctx.doc || globalThis.document, sec = doc.getElementById(id === 'health' ? 'longevity' : id); if (!sec) return;
-  if (!doc.getElementById('stHealthCss')) { const l = doc.createElement('link'); l.id = 'stHealthCss'; l.rel = 'stylesheet'; l.href = 'css/studio-health.css'; doc.head.append(l); } // Studio only
+  lastCtx = { ...ctx, doc };
+  for (const [lid, href] of [['stHealthCss', 'css/studio-health.css'], ['stGapsCss', 'css/studio-gaps.css']]) if (!doc.getElementById(lid)) { const l = doc.createElement('link'); l.id = lid; l.rel = 'stylesheet'; l.href = href; doc.head.append(l); } // Studio only
   let box = sec.querySelector(':scope > [data-st-health]');
   if (!box) {
     box = doc.createElement('div'); box.className = 'st-health'; box.dataset.stHealth = id;
@@ -47,6 +49,14 @@ export function studioHealth(id, ctx) {
     if (globalThis.MutationObserver) new MutationObserver(() => { if (!sec.classList.contains('on')) clearPlayers(box, true); }).observe(sec, { attributes: true, attributeFilter: ['class'] });
   }
   (PAGES[id === 'health' ? 'longevity' : id] || PAGES.summary)(box, { ...ctx, doc, now: ctx.now ?? Date.now(), id }, () => studioHealth(id, ctx));
+}
+
+/** Called by js/app.js routeLoad once a lazy classic screen has drawn: the card's shortcut is checked again, so it
+ *  shows when its classic control now exists (and stays hidden when that control is hidden or gated). */
+export function routeDrawn(id) {
+  if (id !== current || !lastCtx) return;
+  const box = lastCtx.doc.querySelector(`[data-st-health="${id}"]`);
+  if (box?.querySelector('[data-st=gap-hero], [data-st=summary]')) wire(box, lastCtx);
 }
 
 // Wire the panel's buttons: data-stgo → router; data-stfocus → scroll the classic control into view and focus it.
@@ -311,27 +321,23 @@ function longevityPage(box, ctx) {
 }
 
 /* ======================= The other screens: one summary card over the classic page ======================= */
+// 20 Dec 2026 (area gaps): thirteen of these screens now have a Studio card of their own (hero, one action, empty state,
+// the §10 boundary) from js/studio-gaps-data.js. Brain check keeps its summary line.
 const SUMMARY = {
   braincheck: S => ({ lines: [lastOf((S.brainCheck?.mood || []).map(m => m.at), 'Last mood questions'), lastOf((S.brainCheck?.speed || []).map(m => m.at), 'Last speed task')], note: 'A task you leave part-way is not saved and stays unfinished. Results describe this check only; they are not a medical finding.', act: ['Start a check', '#bcCheck'] }),
-  calm: () => ({ lines: [], note: 'Every exercise works with animation and sound turned off: the steps are written out below.' }), // Calm now is the first control just below
-  cycle: () => ({ lines: [], note: 'Missing or irregular periods are shown as unknown, never guessed. Your cycle records stay locked on this phone.', act: ['Open your cycle', '#cycleRoot'] }),
-  fitage: S => ({ lines: [lastOf((S.fitage || []).map(f => f.at), 'Last test')], note: 'With too little information no estimate is shown. A watch estimate and a clinic test stay separate.', act: ['Take or add a test', '#faHide, #fitage .cta, #fitage button'] }),
-  vitals: (S, now) => ({ lines: [(S.vitals || []).length ? `Last check ${esc(ago(Math.max(...S.vitals.map(v => v.at || 0)), now))}. A saved check is never shown as live.` : 'No check saved yet'], note: 'A check uses your fingertip on the phone camera. Each result is an estimate.', act: ['Start a check', '#vitals .cta, #vitals button.cta'] }),
-  bodycomp: () => ({ lines: [], note: 'Photos are never used to estimate body fat or muscle. Only measurements you enter or a scan report are used.', act: ['Add a measurement', '#bcRoot'] }),
-  gut: S => ({ lines: [lastOf((S.gut?.log || []).map(g => g.at), 'Last entry')], note: 'Two things on the same day do not prove one caused the other.', act: ['Log today', '#gutMain'] }),
-  skin: S => ({ lines: [lastOf((S.skin?.photos || []).map(p => p.at), 'Last photo')], note: 'Photos are compared only when the lighting matches; if it doesn\'t, the page says so.', act: ['Open your skin log', '#skin .stack, #skin .card'] }),
-  skinroutine: () => ({ lines: [], note: 'An editable checklist. It never names a skin condition or blames a product.', act: ['Edit your routine', '#skinroutine .stack, #skinroutine .card'] }),
-  skincheck: () => ({ lines: [], note: 'The camera asks first. Every exit stops it; a declined camera leaves this page. Photos are saved privately on this phone and can be deleted.', act: ['Start the face scan', '#scIntro'] }),
-  hair: () => ({ lines: [], note: 'No hair count or density figure is made from photos.', act: ['Open your hair log', '#hair .card, #hair .stack'] }),
-  scalp: () => ({ lines: [], note: 'Guided partings, an easy retake, and raw photos you can delete.', act: ['Take scalp photos', '#scalp .card, #scalp .stack'] }),
-  senses: () => ({ lines: [], note: 'Eyes and ears are kept separate. This is a symptom check, not an eye or hearing test.', act: ['Check a symptom', '#senses .card, #senses .stack'] }),
-  hearing: () => ({ lines: [], note: 'Listening practice only. It is not a hearing test.', act: ['Open practice', '#hearing .card, #hearing .stack'] }),
-  family: () => ({ lines: ['Kept on this phone, on its own screen below'], note: 'A relative\'s condition is never counted as yours. It only shapes general tips if you switch that on.', act: ['Add or change', '#famRoot'] }),
 };
 function lastOf(ats, label) { const a = ats.filter(Number.isFinite); return a.length ? `${label}: ${fmtAt(Math.max(...a))}` : `${label}: none yet`; }
 const PAGES = {
   rehab: rehabPage, brain: brainPage, bloods: bloodsPage, longevity: longevityPage,
   summary(box, ctx) {
+    const c = G.routeCard(ctx.id, ctx.S, ctx.now);
+    if (c) {
+      const act = c.act ? `<button type="button" class="st-cta" data-st="gap-act" data-stfocus="${esc(c.act.sel)}"${c.act.click ? ` data-stclick="${esc(c.act.click === true ? c.act.sel : c.act.click)}"` : ''}>${esc(c.act.label)}</button>` : '';
+      box.innerHTML = `<section class="st-card st-summary st-gap" data-st="gap-hero" data-empty="${c.empty ? 'true' : 'false'}"${c.unmatched ? ' data-unmatched="true"' : ''}>
+        <p class="st-eyebrow">${esc(c.eyebrow)}</p><h2 class="st-gap-title" data-st="gap-title">${esc(c.title)}</h2>
+        ${c.lines.map(l => `<p class="st-sub">${esc(l)}</p>`).join('')}${c.warn ? `<p class="st-warn" data-st="gap-warn">${esc(c.warn)}</p>` : ''}${act}<p class="st-note" data-st="gap-note">${esc(c.note)}</p></section>`;
+      wire(box, ctx); return;
+    }
     const f = SUMMARY[ctx.id]; if (!f) { box.innerHTML = ''; return; }
     const s = f(ctx.S, ctx.now), sel = s.act && (s.act[1].split(',').map(x => x.trim()).find(x => ctx.doc.querySelector(x)) || s.act[1].split(',')[0]);
     box.innerHTML = `<div class="st-card st-summary" data-st="summary">${s.lines.filter(Boolean).map(l => `<p class="st-sub">${l}</p>`).join('')}
