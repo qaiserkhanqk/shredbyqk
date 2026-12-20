@@ -95,6 +95,8 @@ html[data-qk-theme="studio"] body.coach-page .card { background: var(--st-surfac
 html[data-qk-theme="studio"] body.coach-page .eyebrow { color: #d3c9ff; font-family: var(--st-font); }
 html[data-qk-theme="studio"] body.coach-page :is(.h1, .h2) { font-family: var(--st-font); font-stretch: 100%; letter-spacing: -.02em; }
 html[data-qk-theme="studio"] body.coach-page .cd-nav a { color: var(--st-ivory-2); min-height: var(--st-tap); display: inline-flex; align-items: center; }
+/* The section being read: ivory pill with dark text (the plain link colour above would be ivory on ivory). */
+html[data-qk-theme="studio"] body.coach-page .cd-nav a[aria-current="true"] { background: var(--st-ivory); color: var(--st-ink); border-color: var(--st-ivory); }
 html[data-qk-theme="studio"] body.coach-page .cd-nav a:focus-visible { outline: 3px solid var(--st-ivory); outline-offset: 2px; }
 @media (min-width: 1000px) {
   html[data-qk-theme="studio"] body.coach-page .cd { max-width: 1240px; display: grid; grid-template-columns: 220px minmax(0, 1fr); column-gap: 28px; }
