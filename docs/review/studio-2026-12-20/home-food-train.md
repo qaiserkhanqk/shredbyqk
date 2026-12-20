@@ -61,9 +61,24 @@ Performance Lab not included). Behind the Studio gate (`?qkTheme=studio` or the 
 - Log set guard: a second tap within 800 ms [J] is the same tap (the Studio button moves to the next set at once, so
   without it a double tap logged two sets — found by the browser test).
 
-## Tests
+## Tests (20 Dec 2026, browser emulation through the shared lock)
 
-See the final report for counts. Unit: `tests/studio-home.test.mjs` (both zones, in `npm run test:unit`). Browser:
-`tests/studio-home-ui.cjs` (classic unchanged; Studio journeys; 20 enter/exit cycles; time-zone change; screenshots
-of the eight routes at 320/375/390/402/430 into `shots/home-food-train/`, browser emulation, not device results).
-Existing `tests/studio-shell-ui.cjs`, `train-flow.cjs`, `food.e2e.cjs`, `home-final-ui.cjs` run through the lock.
+| Test | Result |
+|---|---|
+| `tests/studio-home.test.mjs` (unit, in `npm run test:unit`) | 70/70, Asia/Dubai and Asia/Karachi |
+| `tests/studio-home-ui.cjs` | 43/43 Asia/Dubai, 43/43 Asia/Karachi |
+| `tests/studio-shell-ui.cjs` (classic unchanged with the gate closed) | 33/33 |
+| `tests/train-flow.cjs` (classic) | all pass |
+| `tests/home-final-ui.cjs` (classic) | 56/56 |
+| `tests/food.e2e.cjs` (classic) | 263 ok, 1 FAIL "supplement guide: PCOS adds myo-inositol…": the same failure on the base commit 5f5659d5 (run from an archive of it), so not from this work |
+| Whole unit suite | Every file passes in both zones except: `domaintrain-perf` timing (monthly report 26 ms vs a 25 ms ×4 budget while other helpers loaded the machine; 11/11 when re-run alone), `journey-trust` (2 checks, fails the same on 5f5659d5), and `study100k-evaluator` / `study100k-ledger` in Karachi only (they require TZ=Asia/Dubai by design) |
+
+Journeys from §13 exercised in `studio-home-ui.cjs`: date selection and back to today, rest/two-session/rescheduled
+words (unit), completion and undo of a set, time-zone change (a second context in the other zone), food add, delete
+and the same energy on Home, Nutrition, Coach and the diary, no clipped macros at 320, Log set through the classic ✓,
+a double tap counted once, the first-set follow-up, kg/lb, This hurts, Equipment unavailable, twenty enter/exit cycles,
+no sideways scroll on the eight routes at five widths. Not exercised through the Studio layer (left to the classic
+tests, which pass unchanged): offline entry replay, food edit, the camera route, Quick Log, declining or closing the
+next-load dialog, duplicate cloud sync, restrictions beyond pain.
+
+Screenshots: `shots/home-food-train/<route>-<width>.png` for the eight routes at 320/375/390/402/430.
