@@ -61,8 +61,8 @@ async function seed(p) {
       { id: 'ldl', si: 3.1, value: 3.1, unit: 'mmol/L', at: now - 3 * DAY, lo: null, hi: 3, via: 'typed', confirmed: true },
       { id: 'hdl', si: 1.4, value: 1.4, unit: 'mmol/L', at: now - 3 * DAY, via: 'typed', confirmed: true },
       { id: 'alt', si: 5, value: 5, unit: 'U/L', q: '<', at: now - 3 * DAY, lo: 7, hi: 40, via: 'report', confirmed: true },
-      { id: 'hba1c', si: 39, value: 5.7, unit: 'mmol/mol', at: now - 3 * DAY, via: 'typed', confirmed: true },
-      { id: 'tsh', si: 2.1, value: 2.1, unit: 'mU/L', at: now - 3 * DAY, via: 'typed', confirmed: true },
+      { id: 'hba1c', si: 5.7, value: 5.7, unit: 'mmol/mol', at: now - 3 * DAY, via: 'typed', confirmed: true },
+      { id: 'tsh', si: 2.1, value: 2.1, unit: 'mIU/L', at: now - 3 * DAY, via: 'typed', confirmed: true },
       { id: 'ferritin', si: 80, value: 80, unit: 'µg/L', at: now - 500 * DAY, via: 'typed', confirmed: true },
       { id: 'creat', si: 88, value: 88, unit: 'µmol/L', at: now - 3 * DAY, via: 'typed', confirmed: true, deleted: true },
     ];
