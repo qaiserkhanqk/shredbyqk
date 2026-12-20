@@ -12,6 +12,7 @@ import { careSummary } from './dash.js';
 import { withShared } from './remember.js'; // only "Share with my coach" memory leaves the phone (17 Dec 2026 brief)
 import { weekScore, weekStart, weekKey } from './leaderboard.js';
 import { planUploads, markSent, freezeTarget } from './scoresync.js';
+import { setCommunityZone } from './periods.js';
 import { allWeights, daysToCheckin, checkinDue } from './adapt.js';
 import { notifyLevel, sleepBaseline } from './signals.js';
 import { ageNow } from './aigate.js';
@@ -20,14 +21,15 @@ import { forSync as habitsForSync } from './habits.js';
 import { forSync as painForSync } from './jointflag.js';
 import { LIB as PAIN_LIB } from './library.js';
 import { shareRow, shareWork, dropStale, ackShareUpload, ackShareRemoval } from './rehab-share.js';
-import { reviewToSend, ackReview } from './joints.js';
+import { reviewToSend, ackReview, applyReviewAck } from './joints.js';
 import { submissionRow, sharedPlace } from './menushare.js';
 import { perfSummary } from './coachperf.js';
 import { forSync as correctivesForSync } from './weaklinks.js';
 import { forSync as bloodPlanForSync } from './bloodsplan.js';
 import { brainForSync } from './brain-today.js';
 import { shareForSync, markShareSync } from './family.js'; // only an approved share (F1)
-import { pushSets, sessionRow, classSet } from './setsync.js'; // every set create, edit and delete (19 Dec 2026, Phase 2)
+import { pushSets, sessionRow, classSet, legacyCandidates } from './setsync.js'; // every set create, edit and delete (19 Dec 2026, Phase 2)
+import { lockDetailChosen } from './localnotify.js';
 export { sessionRow };
 
 export class Cloud {
@@ -70,8 +72,19 @@ export class Cloud {
   me() { return this.req(`/rest/v1/profiles?id=eq.${this.uid}&select=*`).then(r => r?.[0] || null); }
   /** When my coach marked my support request as seen (profiles.support_ack_at, ISO), or null. Only the coach can set it. */
   supportAck() { return this.req(`/rest/v1/profiles?id=eq.${this.uid}&select=support_ack_at`).then(r => r?.[0]?.support_ack_at || null); }
+  /** My coach's "received" mark on my physio review request (public.review_acks, 20 Dec 2026), or null. Received only:
+   *  never a review or clearance. Servers without the table answer an error, which the caller treats as none. */
+  reviewAck() { return this.req(`/rest/v1/review_acks?client_id=eq.${this.uid}&select=review_id,review_rev,acked_at`).then(r => r?.[0] || null); }
   /** Save this phone's push address so check-in reminders reach it while the app is closed. */
-  savePush(sub) { const j = sub.toJSON ? sub.toJSON() : sub; return this.upsert('push_subs', [{ client_id: this.uid, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }], 'endpoint'); }
+  /** Forget this phone's push address for my account (sign-out, 20 Dec 2026): another person signing in here must never
+   *  get my coach's messages or reminders on their lock screen. */
+  dropPush(endpoint) { return this.req(`/rest/v1/push_subs?client_id=eq.${this.uid}&endpoint=eq.${encodeURIComponent(endpoint)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); }
+  // 20 Dec 2026: push_claim (20261220_account_privacy.sql) moves an address left saved for another account on this phone
+  // to me; a server without it gets the plain upsert as before (which RLS refuses for another account's row).
+  async savePush(sub) { const j = sub.toJSON ? sub.toJSON() : sub;
+    try { return await this.req('/rest/v1/rpc/push_claim', { method: 'POST', body: { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth } }); }
+    catch (e) { if (e.status !== 404 && !/push_claim/i.test(e.message || '')) throw e; }
+    return this.upsert('push_subs', [{ client_id: this.uid, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }], 'endpoint'); }
   /** The plan QK edited for me, or null. */
   /** The habits QK assigned me, or null. */
   coachHabits() { return this.req(`/rest/v1/coach_habits?client_id=eq.${this.uid}&select=habits,note,updated_at`).then(r => r?.[0] || null); }
@@ -155,8 +168,18 @@ export class Cloud {
   /** Coach: "I have seen this client's support request" (ack_support() in supabase/schema.sql: own clients only, and only
    *  while a request is open). Returns the time the server stored (ISO); the client's app shows "seen" from it. */
   ackSupport(clientId) { return this.req('/rest/v1/rpc/ack_support', { method: 'POST', body: { cid: clientId } }); }
+  /** Mark a client's physio review request as received (20261220_prelaunch_integrity.sql ack_review). Not a review. */
+  ackReview(clientId, reviewId, rev) { return this.req('/rest/v1/rpc/ack_review', { method: 'POST', body: { cid: clientId, rid: reviewId, rrev: rev } }); }
+  reviewAcks(ids) { return ids?.length ? this.req(`/rest/v1/review_acks?client_id=in.(${ids.join(',')})&select=client_id,review_id,review_rev,acked_at`) : Promise.resolve([]); }
   /** Set operations with revisions (supabase/migrations/20261219_session_sync.sql). 404 on an older server. */
   syncSets(rows) { return this.req('/rest/v1/rpc/sync_sets', { method: 'POST', body: { p_rows: rows } }); }
+  /** My live set rows written without an operation id (older app versions), for QK decision K (20 Dec 2026). A server
+   *  without 20261219_session_sync has no op_id column and answers an error: the caller then asks nothing. */
+  legacySets() { return this.req(`/rest/v1/sessions?client_id=eq.${this.uid}&deleted_at=is.null&op_id=is.null&select=at,ex,name,reps,kg,rev,op_id&order=at.desc&limit=500`); }
+  /** Undo a removal within 30 days (supabase/migrations/20261220_prelaunch_integrity.sql restore_set). */
+  /** The community's competition time zone (supabase/migrations/20261220_community_tz.sql), e.g. 'Asia/Karachi'. */
+  communityTz() { return this.req('/rest/v1/rpc/my_community_tz', { method: 'POST', body: {} }); }
+  restoreSet(at, ex) { return this.req('/rest/v1/rpc/restore_set', { method: 'POST', body: { p_at: at, p_ex: ex } }); }
   /** Older servers: remove sets the person deleted ([{ at, ex }], at in ms). Own rows only (row-level security). */
   async deleteSets(keys) {
     const q = v => `"${String(v).replace(/["\\]/g, '')}"`;
@@ -246,6 +269,12 @@ export async function pushAll(cloud, S, mark = {}) {
   const setsRes = await pushSets(cloud, S);
   S.cloud ||= {}; S.cloud.setsChanged = !!(S.cloud.setsChanged || setsRes.changedLocally);
   if (setsRes.conflicts) S.cloud.setConflictsNew = (S.cloud.setConflictsNew || 0) + setsRes.conflicts;
+  // Sets an older app version may have deleted (QK decision K, 20 Dec 2026): found, never removed here. The member is
+  // asked in Settings (js/app.js renderCoachLink). Own try: an older server simply asks nothing.
+  if (setsRes.mode === 'rpc' && typeof cloud.legacySets === 'function') {
+    try { const rows = await cloud.legacySets(); if (cloud.uid === uid) S.cloud.legacyAsk = legacyCandidates(S, rows, uid).map(r => ({ key: r.key, at: r.at, ex: r.ex, name: r.name ?? null, reps: r.reps ?? null, kg: r.kg ?? null, rev: r.rev })); }
+    catch (e) { console.warn('older-version set check skipped:', e.message); }
+  }
   const classSets = (S.classes || []).map(classSet);
   const sets = (S.sessions || []).filter(s => !s.demo);
   const checks = (S.checkins || []).filter(c => c.at > (mark.checkins || 0));
@@ -301,6 +330,9 @@ export async function pushAll(cloud, S, mark = {}) {
     S.cloud ||= {}; S.cloud.boardOptIn = optIn; if (typeof server === 'string') S.cloud.boardServer = server;
     // Open weeks that changed, including corrections down to 0, with rule versions and a revision (js/scoresync.js,
     // brief §5.4, 15 Dec 2026). Closed months are never changed from here: differences wait for the coach's review.
+    // The community's time zone (QK decision J, 20 Dec 2026): Asia/Dubai or Asia/Karachi, set by the coach. A change
+    // applies from the end of this week (js/periods.js). Own try: a server without my_community_tz keeps what we have.
+    try { const z = await cloud.communityTz(); if (cloud.uid === uid) setCommunityZone(S, z, now, { fresh: !Object.keys(S.cloud.sentScores || {}).length }); } catch (e) { console.warn('community zone read skipped:', e.message); }
     freezeTarget(S, now);
     S.cloud ||= {};
     const plan = planUploads(S, { now, uid, sent: S.cloud.sentScores || {} });
@@ -368,6 +400,11 @@ export async function pushAll(cloud, S, mark = {}) {
       ackReview(S.joints, t);
     }
   } catch (e) { console.warn('review request sync skipped:', e.message); }
+  // The coach's "received" mark (QK decision F, 20 Dec 2026). Read only; applied only to the revision it names and only
+  // while the same account is signed in. It changes no permission and no warning (js/joints.js reviewStates).
+  try {
+    if (S.joints?.reviews?.length && cloud.reviewAck) { const row = await cloud.reviewAck(); if (row && cloud.uid === uid && (!S.ownerUid || S.ownerUid === uid)) applyReviewAck(S.joints, row); }
+  } catch (e) { console.warn('review acknowledgement read skipped:', e.message); }
   // Menus the client photographed for QK to approve. Own try: servers without the table skip it.
   try {
     const subs = (S.food?.menuSubs || []).filter(m => !m.sent);
@@ -379,6 +416,9 @@ export async function pushAll(cloud, S, mark = {}) {
   // column still syncs everything else, and the screen says "not available yet" instead of "sent".
   { const fam = shareForSync(S); if (fam !== undefined) {
     try { await cloud.updateMe({ family_share: fam }); markShareSync(S, fam, true); } catch (e) { markShareSync(S, fam, false, e.message); console.warn('family share sync skipped:', e.message); } } }
+  // Lock-screen detail (decision H, 20 Dec 2026): the coach server's web push says only "Shred" unless this account
+  // chose detailed previews. Own try: a server without 20261220_account_privacy.sql still syncs everything else.
+  try { await cloud.updateMe({ push_detail: lockDetailChosen(S, cloud.uid) }); } catch (e) { console.warn('push detail sync skipped:', e.message); }
   // Age goes on its own: if the age column isn't on the server yet, only this fails, not the whole profile sync.
   try { await cloud.updateMe({ age: syncAge(ageNow(S.profile)) }) /* counted forward from when it was entered (js/aigate.js) */; } catch (e) { console.warn('age sync skipped:', e.message); }
   await cloud.updateMe({

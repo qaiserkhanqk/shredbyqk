@@ -39,9 +39,10 @@ const setSig = s => s.setId || s.importId || `${s.ex}|${s.at}|${s.reps ?? ''}|${
  * { tz, sets, classes, calm, meals, checks (Map day → validated answers, the last of the day), trainDays (Set),
  *   calmDays (Set), food (Map day → { meals: Set, kcal, protein }), excluded: { reason: count } }.
  */
-export function compRecords(S = {}, { from, to, now = Date.now(), tz = DEFAULT_TZ } = {}) {
+export function compRecords(S = {}, { from, to, now = Date.now(), tz = DEFAULT_TZ, dayOf = null } = {}) {
   const excluded = {}, drop = r => { excluded[r] = (excluded[r] || 0) + 1; };
-  const day = t => keyOf(typeof t === 'string' ? Date.parse(t) : t, tz), inRange = k => (!from || k >= from) && (!to || k <= to);
+  // dayOf (20 Dec 2026, QK decision J): the member's community day, which follows a change of community zone.
+  const day = t => { const ms = typeof t === 'string' ? Date.parse(t) : t; return dayOf ? dayOf(ms) : keyOf(ms, tz); }, inRange = k => (!from || k >= from) && (!to || k <= to);
   // A workout deleted through its outcome record (js/workout-evidence.js: the newest revision wins).
   const gone = new Set();
   for (const r of opportunityFacts(S.opportunities, now)) if (r.status === 'deleted') { gone.add('o:' + r.id); if (r.workoutId) gone.add('w:' + r.workoutId); }

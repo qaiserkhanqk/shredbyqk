@@ -86,7 +86,7 @@ export const pending = L => Object.entries(L?.items || {}).filter(([, e]) => e.r
 export function opRow(L, k, e, live) {
   const { ex, at } = keyParts(k), x = live.get(k);
   return { at: new Date(at).toISOString(), ex, deleted: !!e.del, ...(e.del || !x ? {} : setContent(x.set)),
-    base_rev: e.srv || 0, op_id: `${L.dev}:${k}:${e.rev}:${e.del ? 'del' : e.h}`, edited_at: new Date(e.ed || Date.now()).toISOString(), device: L.dev };
+    base_rev: e.srv || 0, op_id: `${L.dev}:${k}:${e.rev}:${e.del ? (e.legacy ? 'legacy-del' : 'del') : e.h}`, edited_at: new Date(e.ed || Date.now()).toISOString(), device: L.dev };
 }
 
 // The server kept another phone's version: take it here too, so both sides agree.
@@ -145,4 +145,44 @@ export async function pushSets(cloud, S, { now = Date.now() } = {}) {
     }
   }
   return { sent, conflicts, changedLocally, mode };
+}
+
+/* ---------- Sets an older app version may have deleted (QK decision K, 20 Dec 2026) ----------
+ * Before 19 Dec 2026 the app never told the server about a deleted set, so a set removed on an older version can still
+ * be on the coach's record. The server cannot tell such a row from a set logged on another phone, or before a
+ * reinstall, so nothing is ever deleted automatically. This finds the AMBIGUOUS rows: live on the server, written
+ * without an operation id (an older app or before the migration), unknown to this phone's ledger, missing from this
+ * phone, and inside the span this phone itself holds sets for (outside it, the phone simply has no history to compare,
+ * e.g. after a reinstall). The member is asked once; "Keep" is the default and the answer is remembered per set.
+ * "Remove" sends an ordinary tombstone through sync_sets against the server's revision, so a set changed meanwhile is
+ * not removed; the server archives its numbers (session_archive) and restore_set() undoes it for 30 days [J].
+ * Old app versions are unaffected: they never read or write these fields. */
+export const LEGACY_REVIEW_MAX = 50; // at most this many sets in one question [J]
+export function legacyCandidates(S, serverRows, uid) {
+  const L = S?.cloud?.sets; if (!L || L.uid !== uid || !Array.isArray(serverRows)) return [];
+  const live = localSets(S), ts = [...live.keys()].map(k => keyParts(k).at);
+  if (!ts.length) return []; // nothing on this phone to compare with: never suggests anything
+  const from = Math.min(...ts), to = Math.max(...ts), decided = L.legacy || {};
+  return serverRows.map(r => ({ ...r, key: `${r.ex}@${Date.parse(r.at)}` }))
+    .filter(r => !r.deleted && !r.deleted_at && !r.op_id && Number.isFinite(Date.parse(r.at)))
+    .filter(r => { const t = Date.parse(r.at); return t >= from && t <= to; })
+    .filter(r => !live.has(r.key) && !L.items[r.key] && !decided[r.key])
+    .slice(0, LEGACY_REVIEW_MAX);
+}
+/** The member's answer. keep: remembered, never asked again. remove: queued as a tombstone on the server's revision. */
+export function decideLegacy(S, rows, how, { now = Date.now() } = {}) {
+  const L = S?.cloud?.sets; if (!L || !Array.isArray(rows)) return 0;
+  L.legacy ||= {};
+  let n = 0;
+  for (const r of rows) {
+    const k = r.key || `${r.ex}@${Date.parse(r.at)}`; if (L.items[k]) continue;
+    L.legacy[k] = { how, at: now };
+    if (how === 'remove') { L.items[k] = { h: '', rev: 1, ack: 0, srv: Number(r.rev) || 0, ed: now, del: true, legacy: true }; n++; }
+  }
+  return n;
+}
+/** After restore_set(): the set is live on the server again and stays there (the phone does not hold it). */
+export function restoredLegacy(S, key) {
+  const L = S?.cloud?.sets; if (!L) return false;
+  delete L.items[key]; (L.legacy ||= {})[key] = { how: 'keep', at: Date.now(), restored: true }; return true;
 }

@@ -21,6 +21,7 @@ export function offerServer3D(ctx, opts = {}) {
   const box = document.querySelector('#labServer3d');
   if (!box) return;
   SERVER3D_CONFIG.getToken = () => ctx.cloud?.()?.session?.access_token || null;
+  SERVER3D_CONFIG.getUid = () => { const c = ctx.cloud?.(); return c?.signedIn ? c.uid : null; }; // consent per account (20 Dec 2026)
   const S = ctx.S, state = cardState({ profile: S.profile, setting: S.labServer3d, hasVideo: !!opts.file });
   box.hidden = state === 'hidden';
   if (state === 'hidden') { box.innerHTML = ''; return; }

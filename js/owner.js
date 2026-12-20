@@ -29,10 +29,10 @@ export const HARMLESS = {
   cloud: 'the sign-in session, coach name and upload watermarks; the owner check covers the account',
   calmPrefs: 'Calm sound settings', prefs: 'app settings (prayer-time method and city, things to avoid in plans)',
   chatMicLang: 'microphone language setting', chatSpeak: 'read-replies-aloud setting', chatUnread: 'unread counter (the messages stay on the server)',
-  measure: 'usage counters; js/usage.js binds sharing to one account itself', weekTargets: 'weekly target numbers worked out from the plan',
+  measure: 'usage counters; js/usage.js binds sharing to one account itself', weekTargets: 'weekly target numbers worked out from the plan', compTz: 'the competition time zone of the coach\'s community and when it changed (Asia/Dubai or Asia/Karachi, 20 Dec 2026)',
   remindShown: 'reminders already shown', winsSeen: 'cheers already shown', liftSeen: 'lift notes already shown', walkSeen: 'walks already offered',
   weather: 'cached public forecast', weatherAsk: 'which weather request is newest', privateVisit: 'a draft cleared before every save',
-  swapOff: '"not today" switch for the swap card', rescueOff: '"not today" switch for the rescue card', labServer3d: '3D Lab server address setting',
+  swapOff: '"not today" switch for the swap card', rescueOff: '"not today" switch for the rescue card', labServer3d: '3D Lab server switch; its yes names the account that gave it (js/server3d.js, 20 Dec 2026)',
   wonSync: 'when prizes were last checked (the prizes themselves are in won)',
 };
 /** Leaf names that are only bookkeeping (versions and timestamps), never history on their own. */
@@ -111,7 +111,8 @@ export const STORES = {
     'shred_skeleton_lod_v1', 'shred_barcodes_v1', 'shred_errors_v1', 'shred_deep_key', 'shred-mind-view', 'shred_scenario', 'shred_scenario_cycle', 'shred_scenarios_owner', 'shred_owner_preview', 'shred_owner_preview_on',
     'shred_cycle_keys_scenario', 'shred-studio', 'qk_lock_v1', 'qk_precision', 'qk_voice', 'qk_voice_bad', 'qk_studio', 'qk_unfold', 'qk_openfolds', 'qk_muted', 'qk_dict_lang', 'qk_angles', 'qk_trackcompare', 'qk_atlas',
     'qk_cycle_home_discreet', 'qk_heard', 'qk_ws_reword',
-    // consent switches for the device (cloud food matching, AI food photos): see the report, open item on consent per account
+    // food AI consent: kept per account inside the record (js/owner.js consentOf, 20 Dec 2026), so it is not one
+    // person's history and a second account never inherits it
     'shred_food_cloud_v1', 'shred_ai_food_ok_v1',
     // the coach dashboard's demo and sign-in on the same device (coach.html), never a client's history
     'qk_demo', 'qk_demo_inbox', 'qk_demo_plan', 'qk_demo_prizes', 'qk_demo_prizes:', 'qk_demo_rewards', 'qk_demo_shared', 'qk_demo_menu_status', 'qk_demo_habits', 'qk_demo_assistant', 'qk_demo_assistant_off', 'qk_demo_program',
@@ -200,3 +201,37 @@ export async function during(cloud, fn, opts) {
   try { const out = await fn(p.cloud, p); return p.live() ? out : undefined; }
   catch (e) { if (isStale(e) || !p.live()) return undefined; throw e; }
 }
+
+/* ---------- Consent belongs to the account, not the phone (pre-launch brief §5, 20 Dec 2026) ---------- */
+// A yes to sending photos or words to an AI service, to previews on the lock screen, or to another optional upload is
+// that person's choice. It used to sit in device storage (shred_food_cloud_v1, shred_ai_food_ok_v1, S.labServer3d)
+// and carried over to whoever signed in next on the same phone. Now every such choice is written for
+// one account ('none' while nobody is signed in):
+//   • a yes counts only for the account that gave it; any other account (or signed out) is "unconfirmed" and is asked;
+//   • a yes stored before this change has no account on it, so nobody can tell whose it was: "unconfirmed" (ask again);
+//   • an explicit "no" or switch-off stored before this change is kept for everyone (never turned back into a yes);
+//   • a "no" given by one account under the new format stays with that account; another account starts unconfirmed.
+// Device permissions (camera, microphone, notifications) are the phone's and are never stored here.
+export const NO_ACCOUNT = 'none';
+export const accountKey = uid => (uid ? String(uid) : NO_ACCOUNT);
+/** 'yes' | 'no' | 'unconfirmed' for this account. rec: { v: 2, by: { [account]: { at, off } }, legacyOff } or an older
+ *  record without accounts ({ consentAt, off } / { on, consentAt } / a bare '1'). */
+export function consentOf(rec, uid) {
+  if (rec == null || rec === '') return 'unconfirmed';
+  if (typeof rec !== 'object') return 'unconfirmed'; // a bare legacy yes ('1', true): whose it was is unknown
+  if (rec.by && typeof rec.by === 'object') {
+    const e = rec.by[accountKey(uid)];
+    if (e && typeof e === 'object') return e.off ? 'no' : e.at > 0 ? 'yes' : 'unconfirmed';
+    return rec.legacyOff ? 'no' : 'unconfirmed';
+  }
+  return rec.off === true || rec.on === false ? 'no' : 'unconfirmed'; // legacy single record: keep a withdrawal only
+}
+/** The record after this account says yes (true) or no (false). Other accounts' answers and a legacy "no" are kept. */
+export function consentSet(rec, uid, yes, now = Date.now()) {
+  const base = rec && typeof rec === 'object' && rec.by && typeof rec.by === 'object' ? rec
+    : { v: 2, by: {}, legacyOff: !!(rec && typeof rec === 'object' && (rec.off === true || rec.on === false)) };
+  return { ...base, v: 2, by: { ...base.by, [accountKey(uid)]: yes ? { at: now } : { at: now, off: true } } };
+}
+/** For a single setting kept in S (one account at a time): stamp it with the account; read it back only for that account. */
+export const stampFor = (setting, uid) => (setting && typeof setting === 'object' ? { ...setting, account: accountKey(uid) } : setting);
+export const stampedFor = (setting, uid) => !!setting && typeof setting === 'object' && setting.account === accountKey(uid);

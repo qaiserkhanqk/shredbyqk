@@ -697,9 +697,16 @@ const NEXT = { 'ready-for-review': 'Review', 'needs-retake': 'Request retake', f
 /** Squad queue. rows: [{ id, athlete, team, position, test, date, status, quality ('complete'|'partial'|'missing'), retestDue }] */
 // Wrapped in its own sideways-scrolling box (18 Dec 2026): the table is wider than a phone, and unwrapped it widened the
 // whole coach page and the preview page (pushing the replay trace off screen).
-export const coachQueueTable = rows => `<div class="mv-scroll" role="region" aria-label="Squad assessments, scrolls sideways" tabindex="0"><table class="mv-table"><caption>Squad assessments</caption>
-  <thead><tr><th scope="col">Athlete</th><th scope="col">Team · position</th><th scope="col">Test</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Data</th><th scope="col">Retest due</th><th scope="col">Next</th></tr></thead>
-  <tbody>${rows.map(r => `<tr data-id="${esc(r.id)}"><td>${esc(r.athlete)}</td><td>${esc(r.team)} · ${esc(r.position)}</td><td>${esc(r.test)}</td><td>${esc(r.date)}</td><td>${esc(STATUS_WORDS[r.status] || r.status)}</td><td>${esc({ complete: 'Complete', partial: 'Partial: some measures withheld', missing: 'Missing' }[r.quality] || r.quality)}</td><td>${esc(r.retestDue || '–')}</td><td>${NEXT[r.status] ? `<button type="button" data-next="${esc(r.id)}">${NEXT[r.status]}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+// 20 Dec 2026 (pre-launch simplicity pass, runtime audit UXA-A9BB2F LABEL_CLIPPED): on a phone the rows now stack as
+// cards (css/move.css .mv-queue), each value under its column name, so a coach no longer scrolls sideways to reach Next.
+// The table, its caption and column headers stay for screen readers and wide screens.
+const QUEUE_COLS = ['Athlete', 'Team · position', 'Test', 'Date', 'Status', 'Data', 'Retest due', 'Next'];
+export const coachQueueTable = rows => {
+  const td = (i, v) => `<td role="cell" data-th="${esc(QUEUE_COLS[i])}">${v}</td>`; // explicit roles: Safari drops table semantics when rows are restyled as blocks
+  return `<div class="mv-scroll mv-queue-wrap" role="region" aria-label="Squad assessments" tabindex="0"><table class="mv-table mv-queue" role="table"><caption>Squad assessments</caption>
+  <thead role="rowgroup"><tr role="row">${QUEUE_COLS.map(c => `<th role="columnheader" scope="col">${esc(c)}</th>`).join('')}</tr></thead>
+  <tbody role="rowgroup">${rows.map(r => `<tr role="row" data-id="${esc(r.id)}">${[esc(r.athlete), `${esc(r.team)} · ${esc(r.position)}`, esc(r.test), esc(r.date), esc(STATUS_WORDS[r.status] || r.status), esc({ complete: 'Complete', partial: 'Partial: some measures withheld', missing: 'Missing' }[r.quality] || r.quality), esc(r.retestDue || '–'), NEXT[r.status] ? `<button type="button" data-next="${esc(r.id)}">${NEXT[r.status]}</button>` : ''].map((v, i) => td(i, v)).join('')}</tr>`).join('')}</tbody></table></div>`;
+};
 
 /**
  * An angle-time curve as SVG. series: [{ t (ms), v (deg or null) }]. Gaps (null) are drawn as gaps and shaded, never

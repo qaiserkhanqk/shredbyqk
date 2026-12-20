@@ -13,6 +13,25 @@ import { send } from './webpush.mjs';
 import { nudgeDue } from '../js/signals.js';
 
 const E = process.env;
+
+/* ---------- Lock screen and pauses (QK decisions H and I, 20 Dec 2026) ---------- */
+// H: a push shows on a lock screen anyone can see. Unless the client chose detailed previews on their own account
+// (profiles.push_detail = true, set from the app), it says only "Shred" and a plain line: no first name, no coach's
+// words, no plan note, no weigh-in instruction. The tap still opens the right screen (url) and the app shows the rest.
+export const LOCK_TITLE = 'Shred';
+export const LOCK_LINES = { reminder: 'You have a reminder. Open Shred to see it.', message: 'You have a new message. Open Shred to read it.', update: 'Something changed in Shred. Open the app to see it.' };
+const KIND_LINE = { plan: 'update', checkin: 'reminder', nudge: 'reminder', lapse: 'reminder', broadcast: 'message', reply: 'message' };
+/** The words that may go to this client's lock screen. Only an explicit true counts as a choice. */
+export function forLockScreen(msg, kind, profile) {
+  if (profile?.push_detail === true) return msg;
+  return { ...msg, title: LOCK_TITLE, body: LOCK_LINES[KIND_LINE[kind] || 'reminder'] };
+}
+// I: during a pause the client chose (or a finish by choice), optional check-ins, reminders and nudges stop; what they
+// asked for (QK's reply to their message, a change QK made to their plan) still arrives.
+export function pausedByChoice(p, day) {
+  const z = p?.care?.paused;
+  return !!z && (z.kind === 'finished' || !z.until || String(z.until) >= day);
+}
 const today = (now = Date.now(), tz = 'Asia/Karachi') => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now); // YYYY-MM-DD
 
 /**
@@ -34,7 +53,9 @@ export function plan({ profiles, subs, plans, day }) {
   for (const p of profiles) {
     if (p.notify === 'off') continue;
     // Once per due date: a client who stopped opening the app isn't reminded every day forever.
-    const checkin = p.next_checkin && p.next_checkin <= day && !(byClient.get(p.id) || []).every(s => s.last_checkin_for === p.next_checkin);
+    // 20 Dec 2026 (decision I): no check-in reminder during a pause the client chose (the plan update still goes).
+    const held = pausedByChoice(p, day);
+    const checkin = !held && p.next_checkin && p.next_checkin <= day && !(byClient.get(p.id) || []).every(s => s.last_checkin_for === p.next_checkin);
     if (checkin) offer(p.id, 'checkin', { title: `Check-in day${first(p.id) ? ', ' + first(p.id) : ''}`, body: 'Weigh yourself before breakfast and enter it in Food. The app will read your last few weeks and suggest your next step.', url: './?tab=food', tag: 'qk-checkin' });
     const quiet = p.last_food ? Math.floor((Date.parse(day) - Date.parse(p.last_food)) / 864e5) : null;
     const lastNudge = (byClient.get(p.id) || []).map(s => s.last_nudge).filter(Boolean).sort().pop();
@@ -43,14 +64,14 @@ export function plan({ profiles, subs, plans, day }) {
     // 19 Dec 2026 (follow-up Phase 7): the quiet-days nudge is inactivity outreach, so a chosen pause still running (no
     // end date, or ending today or later) or a finish by choice gets none. profiles.care.paused is the phone's own
     // pause (js/dash.js careSummary); an older phone without it sends no care.paused and is nudged as before.
-    const paused = p.care?.paused && (p.care.paused.kind === 'finished' || !p.care.paused.until || String(p.care.paused.until) >= day);
+    const paused = held;
     if (!paused && nudgeDue({ level: p.notify || 'essential', daysSinceFood: quiet, lastNudge, checkinToday: checkin, today: day }))
       offer(p.id, 'nudge', { title: `Hi${first(p.id) ? ' ' + first(p.id) : ''}, QK here`, body: 'Snap your next meal when you get a moment. One photo keeps your week on track.', url: './?tab=food', tag: 'qk-nudge' });
   }
   const out = [];
   for (const [id, w] of want) {
     if (P.get(id)?.notify === 'off') continue; // Off means off, plan updates included
-    for (const s of byClient.get(id) || []) if (s.last_sent !== day) out.push({ sub: s, kind: w.kind, client: id, msg: w.msg, due: P.get(id)?.next_checkin || null });
+    for (const s of byClient.get(id) || []) if (s.last_sent !== day) out.push({ sub: s, kind: w.kind, client: id, msg: forLockScreen(w.msg, w.kind, P.get(id)), due: P.get(id)?.next_checkin || null });
   }
   return out;
 }
@@ -60,11 +81,16 @@ export function lapseMsg() { return null; }
 
 /** The coach's broadcasts not yet pushed: one notification per phone. Skips clients who turned notifications off
  *  (they still see it in the app). messages: [{ id, client_id, title, body }]. */
-export function broadcastJobs({ messages = [], subs = [], profiles = [] }) {
+// 20 Dec 2026: a reply to the client's own message (reply: true) is something they asked for and still arrives during
+// a pause; a broadcast does not (they still see it in the app). Both are generic on the lock screen unless chosen (H).
+export function broadcastJobs({ messages = [], subs = [], profiles = [], day = today() }) {
   const P = new Map(profiles.map(p => [p.id, p])), out = [];
   for (const m of messages) {
-    if (P.get(m.client_id)?.notify === 'off') continue;
-    for (const s of subs) if (s.client_id === m.client_id) out.push({ sub: s, kind: 'broadcast', client: m.client_id, id: m.id, msg: { title: m.title || 'QK', body: m.body, url: './', tag: 'qk-b' + m.id } });
+    const p = P.get(m.client_id);
+    if (p?.notify === 'off') continue;
+    if (!m.reply && pausedByChoice(p, day)) continue;
+    const kind = m.reply ? 'reply' : 'broadcast';
+    for (const s of subs) if (s.client_id === m.client_id) out.push({ sub: s, kind: 'broadcast', client: m.client_id, id: m.id, msg: forLockScreen({ title: m.title || 'QK', body: m.body, url: './', tag: 'qk-b' + m.id }, kind, p) });
   }
   return out;
 }
@@ -76,7 +102,10 @@ async function main() {
   const patch = (path, body) => fetch(base + path, { method: 'PATCH', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify(body) });
   const day = today(Date.now(), E.PUSH_TZ || 'Asia/Karachi');
   const [profiles, subs, plans] = await Promise.all([
-    get('/rest/v1/profiles?role=eq.client&select=id,name,next_checkin,notify,last_food,last_train,lapse_sent,care'),
+    // push_detail comes with 20261220_account_privacy.sql; on an older server the column is missing, so ask without it
+    // (everyone then gets the generic lock-screen line, the safe default).
+    get('/rest/v1/profiles?role=eq.client&select=id,name,next_checkin,notify,last_food,last_train,lapse_sent,care,push_detail')
+      .catch(() => get('/rest/v1/profiles?role=eq.client&select=id,name,next_checkin,notify,last_food,last_train,lapse_sent,care')),
     get('/rest/v1/push_subs?select=*'),
     get('/rest/v1/coach_plans?select=client_id,note,updated_at,notified_at'),
   ]);
@@ -86,7 +115,7 @@ async function main() {
   // QK's chat replies the client hasn't seen: one "QK replied" per client (the latest), sent within the hour.
   const replies = await get('/rest/v1/chats?sender=eq.coach&pushed_at=is.null&read_at=is.null&order=created_at.desc&select=id,client_id,body&limit=2000').catch(() => []);
   const latest = [...new Map(replies.map(r => [r.client_id, r])).values()].reverse();
-  const bjobs = broadcastJobs({ messages: [...msgs, ...latest.map(r => ({ id: 'c' + r.id, client_id: r.client_id, title: 'QK replied', body: r.body.slice(0, 140) }))], subs, profiles });
+  const bjobs = broadcastJobs({ messages: [...msgs, ...latest.map(r => ({ id: 'c' + r.id, client_id: r.client_id, title: 'QK replied', body: r.body.slice(0, 140), reply: true }))], subs, profiles, day });
   const jobs = E.PUSH_ONLY === 'broadcasts' ? [] : plan({ profiles, subs, plans, day });
   let sent = 0, gone = 0;
   for (const j of bjobs) {

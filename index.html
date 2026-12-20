@@ -349,6 +349,8 @@
         <label class="field" id="tTrainField">Training days a week<select id="tTrain"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label>
         <label class="field">Weekly check-in day<select id="tCheckinDay"><option value="">7 days after the last one</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
         <label class="field">Reminders from the app<select id="tNotify"><option value="essential" selected>Just the essentials: a weekly check-in and plan updates</option><option value="normal">A gentle nudge too: at most one a week if I go quiet</option><option value="off">Off</option></select></label>
+        <label class="check"><input type="checkbox" id="tLockDetail"> Show what each reminder or message says on the lock screen</label>
+        <p class="muted small" style="margin:-4px 0 0">Off: notifications only say "Shred", so nobody who sees your phone reads your health details or your coach's messages.</p>
         <label class="field">Meal reminders at your usual times<select id="tMealRemind"><option value="" selected>On once the app knows your usual meal times</option><option value="on">On</option><option value="off">Off</option></select></label>
         <p class="muted small" id="mealRemindInfo" style="margin:-4px 0 0"></p>
         <label class="field">Diet breaks<select id="tBreaks"><option value="auto" selected>The app suggests one when I need it</option><option value="planned">Planned: on a schedule while I cut</option><option value="off">Off</option></select></label>
@@ -364,11 +366,8 @@
   </section>
 
 
-  <!-- HEALTH: Mind and Longevity in one place (16 Dec 2026, js/healthhub.js) -->
-  <section class="screen" id="health">
-    <div class="page-head"><div><span class="eyebrow">Health</span><h1 class="display h1">Your health</h1></div></div>
-    <div class="stack" id="healthHub"></div>
-  </section>
+  <!-- 20 Dec 2026 (pre-launch simplicity pass): the retired Health hub section (16-17 Dec) is gone. The router already sent
+       'health' to Longevity (js/healthhub.js canonicalTab), so the section could never show (runtime audit UXA-59C0E2). -->
 
   <!-- BRAIN -->
   <section class="screen" id="brain">
@@ -591,7 +590,9 @@
     <div class="stack" id="seResultPlan"></div>
     <div class="card stack" id="seHearing" hidden></div>
   </section>
-  <section class="screen" id="hearing">
+  <!-- data-proto (20 Dec 2026): shown only when that prototype switch is on (js/app.js tab() sends it to Eye and ear
+       symptoms otherwise); the runtime audit switches it on to check the screen instead of calling it unreachable. -->
+  <section class="screen" id="hearing" data-proto="listeningPractice">
     <button type="button" class="back" data-back="senses">‹ Mouth, eyes and ears</button>
     <div class="page-head"><div><span class="eyebrow">Ears · practice only</span><h1 class="display h1">Listening practice</h1></div></div>
     <div class="card stack" id="hrnOff" hidden></div>
@@ -795,6 +796,9 @@
     <button type="button" class="back" data-back="today" hidden>‹ Home</button>
     <div class="page-head"><div><span class="eyebrow">Cycle tracking</span><h1 class="display h1">Your cycle</h1></div></div>
     <div id="cycleRoot" class="stack"></div>
+    <!-- 20 Dec 2026 (QK decision L): the one Cycle privacy switch, in Cycle itself. Records are kept either way. -->
+    <label class="check small" id="cycleShowRow" hidden><input type="checkbox" id="cycleShow"> Show Cycle on Home and in Longevity</label>
+    <p class="muted small" id="cycleShowNote" style="margin:0" hidden>Off: Cycle is not shown on Home or in Longevity. Your records stay on this phone, and Cycle still opens from Me.</p>
   </section>
 
   <!-- TESTS -->
@@ -1596,7 +1600,7 @@
   </div>
   <!-- Stage 4 · Lifestyle: work, movement, experience, shifts and any limitation. -->
   <div class="ob" id="obLife" hidden>
-    <h2 class="display h2">Your usual week</h2>
+    <h2 class="display h2" id="obLifeTitle">Your usual week</h2>
     <div class="about-q"><b>Your work</b><div class="ob-pick ob-row4" id="obWork" role="group" aria-label="Your work"></div></div>
     <div class="about-q"><b>Experience</b><div class="ob-pick ob-row4" id="obExp" role="group" aria-label="Training so far"></div></div>
     <div class="about-q"><b>Shifts</b><div class="ob-pick" id="obShifts" role="group" aria-label="Your shifts"></div></div>
@@ -1637,7 +1641,7 @@
     <div class="ob-pick" id="obRoles" role="group" aria-label="Your position"></div>
   </div>
   <div class="ob" id="obTrain" hidden>
-    <h2 class="display h2">How you'll train</h2>
+    <h2 class="display h2" id="obTrainTitle">How you'll train</h2>
     <div class="about-q" id="obBodyQ" hidden><b>Your body this season</b><div class="ob-pick" id="obBodyGoal" role="group" aria-label="Your body this season"></div></div>
     <div class="about-q" id="obWhereQ"><b>Where?</b><div class="ob-pick" id="obWhere" role="group" aria-label="Where do you train?"></div><div class="ob-pick" id="obEquip" role="group" aria-label="What do you have at home?" hidden></div></div>
     <div class="about-q" id="obStyleQ"><b>What kind?</b><div class="ob-pick" id="obStyle" role="group" aria-label="What kind of training?"></div></div>
@@ -1646,6 +1650,7 @@
     <div class="about-q"><b>How many days a week?</b><div class="ob-scale" id="obDaysN" role="group" aria-label="Days a week"></div></div>
     <div class="about-q" id="obPlaysQ" hidden><b>Do you play a sport regularly?</b><div class="ob-pick" id="obPlaySports" role="group" aria-label="Do you play a sport regularly?"></div></div>
     <div class="about-q" id="obPerWeekQ" hidden><b>How many times a week?</b><div class="ob-scale" id="obPerWeek" role="group" aria-label="Times a week"></div></div>
+    <p class="err small" id="obTrainErr" role="alert" hidden></p>
     <button class="cta" type="button" id="obTrainNext">Next</button>
   </div>
   <div class="ob" id="obInjury" hidden>

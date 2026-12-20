@@ -66,11 +66,15 @@ export function rehabHTML(c) {
 }
 
 /** "Ask my physio to review me" (js/joints.js), from the client's profile row. '' when none. */
-export function reviewHTML(c, profile) {
+export function reviewHTML(c, profile, ack = null) {
   const r = profile?.review_request; if (!r || !r.at) return '';
+  // 20 Dec 2026 (QK decision F): "Mark as received" says only that a person saw the request arrive. Reviewing it and
+  // clearing the client are separate: clinician mode on the client's phone, logged under the clinician's name.
+  const got = ack && ack.review_id === r.id && Number(ack.review_rev) >= (r.rev || 1);
   return `<div class="cd-food cd-review"><span class="eyebrow">Review asked for · ${day(Date.parse(r.at))}${r.rev > 1 ? ' · reason updated by the client' : ''}</span>
     <p class="small" style="margin:0">${r.reason ? esc(String(r.reason).slice(0, 300)) : 'No reason given.'}</p>
-    <p class="muted small" style="margin:0">The client was told this is not urgent care.</p></div>`;
+    <p class="muted small" style="margin:0">The client was told this is not urgent care.${got ? ` Marked as received ${day(Date.parse(ack.acked_at))}. Not yet a review or a clearance: those are done in clinician mode on their phone.` : ''}</p>
+    ${got ? '' : `<div class="btn-row"><button type="button" class="ghost" data-ackreview="${esc(c.id)}">Mark as received</button></div>`}</div>`;
 }
 
 /** Family history the client chose to share (the client's family screen, F1 18 Dec 2026): condition names only, read-only. '' when

@@ -52,7 +52,11 @@ const jobs = plan({ day,
   plans: [{ client_id: 'a', note: 'New dinner', updated_at: '2026-11-27T09:00:00Z' }] });
 const kinds = Object.fromEntries(jobs.map(j => [j.client, j.kind]));
 check('one notification per client per day: QK\'s plan beats the check-in', jobs.filter(j => j.client === 'a').length === 1 && kinds.a === 'plan');
-check('quiet 5 days and chose nudges → one gentle nudge', kinds.b === 'nudge' && /Snap your next meal/.test(jobs.find(j => j.client === 'b').msg.body));
+// 20 Dec 2026 (QK decision H): the lock screen shows the nudge's own words only for a client who chose detailed
+// previews (profiles.push_detail); by default it says "Shred" and a plain line. The nudge itself is unchanged.
+check('quiet 5 days and chose nudges → one gentle nudge (generic on the lock screen by default)', kinds.b === 'nudge' && jobs.find(j => j.client === 'b').msg.title === 'Shred' && !/Snap|Sara|Ali/.test(jobs.find(j => j.client === 'b').msg.body));
+{ const dj = plan({ day, profiles: [{ id: 'b', name: 'Ali', notify: 'normal', last_food: '2026-11-22', push_detail: true }], subs: [{ client_id: 'b', endpoint: 'b1' }], plans: [] });
+  check('…and its own words for a client who chose detailed previews', dj.length === 1 && dj[0].kind === 'nudge' && /Snap your next meal/.test(dj[0].msg.body)); }
 check('"off" → nothing, even on check-in day', !kinds.c);
 check('"essential" client quiet for weeks → still no nudge', !kinds.d);
 check('nudge wording has no guilt', !/(miss|fail|lazy|forgot|should)/i.test(jobs.find(j => j.client === 'b').msg.body));

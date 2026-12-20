@@ -17,3 +17,20 @@ export async function enablePush(cloud) {
   await cloud.savePush(sub);
   return true;
 }
+
+/**
+ * Sign-out (pre-launch brief §5 and decision H, 20 Dec 2026). The push address used to stay saved for the account that
+ * signed out, so its coach replies, broadcasts and check-in reminders kept arriving on this phone's lock screen after
+ * someone else signed in. Now, before the session ends: the address is removed from the server for that account (best
+ * effort, while its sign-in still works) and the phone's own subscription is cancelled, which kills the address for
+ * good even when the server could not be reached (the sender gets 404/410 and deletes it). Never throws.
+ */
+export async function dropPush(cloud, { sw = globalThis.navigator?.serviceWorker } = {}) {
+  try {
+    const reg = await sw?.getRegistration?.(); const sub = await reg?.pushManager?.getSubscription?.();
+    if (!sub) return false;
+    if (cloud?.signedIn && typeof cloud.dropPush === 'function') { try { await cloud.dropPush(sub.endpoint); } catch { /* offline: the unsubscribe below still ends it */ } }
+    await sub.unsubscribe();
+    return true;
+  } catch { return false; }
+}

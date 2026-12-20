@@ -4,6 +4,7 @@ import { weekScore, weekKey, MAX, displayName } from './leaderboard.js';
 import { track as trackUse } from './usage.js';
 import { boardPeriod, boardPrivacy, saveStanding, usable, gapText, requestGuard, clearStanding } from './boardstate.js';
 import { setConsent, compWeekKey, consentVersion, removalState } from './comprules.js';
+import { compWeekKeyFor, communityZone } from './periods.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -15,7 +16,7 @@ const uidOf = () => ctx.cloud()?.uid || null;
 // re-checked after each await, before saving, before rendering and in the catch path. screen bumps each time the board
 // screen is opened or left, so a reply that arrives after the person has gone elsewhere is dropped.
 let screen = 0;
-const snap = tab => { const S = ctx.S, priv = boardPrivacy(S); return { uid: uidOf(), coach: S.cloud?.coach || null, period: boardPeriod(tab).id, tab, consent: consentVersion(S.profile), screen, joined: priv.joined && connected() }; };
+const snap = tab => { const S = ctx.S, priv = boardPrivacy(S); return { uid: uidOf(), coach: S.cloud?.coach || null, period: boardPeriod(tab, Date.now(), { tz: communityZone(ctx.S) }).id, tab, consent: consentVersion(S.profile), screen, joined: priv.joined && connected() }; };
 const live = t => guard.current(t, range, snap(range));
 /** Hide and empty the prize panel (never leave last month's prizes in the page). */
 const noPrizes = () => { const el = $('#bPrizes'); if (el) { el.hidden = true; el.innerHTML = ''; } };
@@ -56,7 +57,7 @@ export function initBoard(c) {
 /** The small card on Progress: this week's points, and a rank only when it belongs to this week and this account. */
 export function renderBoardCard() {
   if (!ctx) return;
-  const S = ctx.S, me = weekScore(S), priv = boardPrivacy(S), wk = boardPeriod('week'), r = S.board?.week;
+  const S = ctx.S, me = weekScore(S), priv = boardPrivacy(S), wk = boardPeriod('week', Date.now(), { tz: communityZone(ctx.S) }), r = S.board?.week;
   $('#boardCardScore').textContent = me.score;
   $('#boardCardRank').textContent = !connected() ? 'Join to see your rank' : !priv.joined ? 'Private · points only'
     : priv.hideRank ? 'Rank hidden' : usable(r, { period: wk.id, uid: uidOf(), coach: S.cloud?.coach || null, joined: priv.joined }) ? `${medal(r.rank)} of ${r.players} this week · as of ${hhmm(r.at)}` : 'Your rank updates when you sync';
@@ -65,7 +66,7 @@ const connected = () => !!(ctx.cloud() && ctx.S.cloud?.coach);
 
 export async function renderBoard() {
   if (!ctx) return;
-  const S = ctx.S, me = weekScore(S), priv = boardPrivacy(S), r0 = range, period = boardPeriod(r0);
+  const S = ctx.S, me = weekScore(S), priv = boardPrivacy(S), r0 = range, period = boardPeriod(r0, Date.now(), { tz: communityZone(ctx.S) });
   // The ticket comes first, before any early return: an older reply can never land after this render.
   const ticket = guard.take(r0, snap(r0));
   try { trackUse(S, 'board_open'); } catch {}
@@ -86,7 +87,7 @@ export async function renderBoard() {
     await ctx.sync?.();
     if (!live(ticket)) return; // left, went private, signed out, switched tab, account, coach or period, or a newer request
     const cloud = ctx.cloud(), opts = { signal: ticket.signal };
-    const rows = cloud.boardFor ? await cloud.boardFor(period.id, compWeekKey(), r0 === 'month' ? 1 : 0, opts) : await cloud.leaderboard(compWeekKey(), r0 === 'month' ? 1 : 0, opts); // community week (Asia/Dubai), not the phone's
+    const rows = cloud.boardFor ? await cloud.boardFor(period.id, compWeekKeyFor(S), r0 === 'month' ? 1 : 0, opts) : await cloud.leaderboard(compWeekKeyFor(S), r0 === 'month' ? 1 : 0, opts); // the community's week (QK decision J, 20 Dec 2026), not the phone's
     if (!live(ticket) || !Array.isArray(rows)) return;
     const mine = rows.find(r => r.me);
     const unit = r0 === 'month' ? 'points a week' : 'points';

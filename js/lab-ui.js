@@ -233,7 +233,7 @@ async function runPair() {
 async function runApple(id, { recorded = false } = {}) {
   status('Apple 3D pose: reading the video…');
   // A clip recorded here is kept long enough to read it back when server 3D is switched on and agreed to.
-  const keep = recorded && server3dReady({ profile: ctx.S.profile, setting: ctx.S.labServer3d });
+  const keep = recorded && server3dReady({ profile: ctx.S.profile, setting: ctx.S.labServer3d, uid: (c => (c?.signedIn ? c.uid : null))(ctx.cloud?.()) }); // this account's yes only (20 Dec 2026)
   const raw = await b3.analyseClip(id, { keep, onProgress: e => status(`Apple 3D pose: ${Math.min(100, Math.round((e.done / Math.max(1, e.of)) * 100))}%`) });
   if (recorded) {
     sideFile = null;

@@ -26,7 +26,7 @@ function answer() {
 
 async function open(b, { noCal = false, w = 390, h = 844 } = {}) {
   const c = await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block' });
-  await c.addInitScript(() => { try { localStorage.setItem('shred_ai_food_ok_v1', '1'); } catch {} });
+  await c.addInitScript(() => { try { localStorage.setItem('shred_food_cloud_v1', JSON.stringify({ v: 2, by: { none: { at: 1 } } })); /* 20 Dec 2026: consent is per account now (js/owner.js consentOf); the phone-wide shred_ai_food_ok_v1 yes no longer counts alone, so the fixture gives the signed-out person's own earlier yes */ } catch {} });
   await c.route('https://shred.local/**', async r => {
     let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html';
     if (u === '/food-vision') {

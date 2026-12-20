@@ -13,7 +13,8 @@
 //   - the user confirms who cooked it, the one thing a camera can't see, and the app remembers it per dish
 import { DISHES, DISH, estimateDish } from './nutrition.js';
 import { requireAdult } from './aigate.js'; // Gemini terms: adults only (owner, 9 Dec 2026)
-import { CLOUD_FOOD_CONSENT, cloudFoodState, askCloudConsent } from './foodcloud.js';
+import { CLOUD_FOOD_CONSENT, cloudFoodState, askCloudConsent, stillAllowed, FOODCLOUD_CONFIG } from './foodcloud.js';
+import { pin, isStale } from './owner.js';
 import { CLOUD } from './cloud-config.js';
 
 export const PHOTO_CONFIG = {
@@ -128,25 +129,39 @@ function writeCache(hash, result) {
 // Apple 5.1.2(i) and the privacy policy (docs/PRIVACY-POLICY.md): ask once before the first photo or meal text goes to
 // the food server and its AI service. Nothing is stored until they say yes; "no" throws 'no-consent' and nothing is sent.
 // Where there is no confirm() (Node tests), nothing is asked.
-// One consent and one off switch for photos and voice (js/foodcloud.js). A yes given to the earlier wording (same
-// meaning: photo or text to an AI service, photo not kept) still counts, so nobody is asked twice.
+// One consent and one off switch for photos and voice (js/foodcloud.js), kept per account (20 Dec 2026, pre-launch
+// brief §5). The yes given to the earlier wording (shred_ai_food_ok_v1) was stored for the phone, not for a person,
+// so it no longer counts: whoever is signed in is asked once for themselves. Its "no" never existed (only a yes was kept).
 export const AI_CONSENT_KEY = 'shred_ai_food_ok_v1';
 export const AI_CONSENT_TEXT = CLOUD_FOOD_CONSENT;
-export function aiConsent(ls = globalThis.localStorage, ask = globalThis.confirm) {
-  if (cloudFoodState(ls).off) return false;
-  try { if (ls?.getItem(AI_CONSENT_KEY) && !cloudFoodState(ls).consented) return true; } catch {}
-  return askCloudConsent({ ls, ask, adult: true }); // the age gate is requireAdult(), checked before this
+export function aiConsent(ls = globalThis.localStorage, ask = globalThis.confirm, uid) {
+  if (cloudFoodState(ls, uid).off) return false;
+  return askCloudConsent({ ls, ask, adult: true, uid }); // the age gate is requireAdult(), checked before this
 }
-async function postBusyAware(url, body, { wait = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
-  if (!aiConsent()) throw new Error('no-consent');
+/** The account a read starts for, and a check that it is still that account, still agreeing (js/owner.js pin). */
+export function photoPin() {
+  const uid = FOODCLOUD_CONFIG.getUid?.() ?? null;
+  const cloud = FOODCLOUD_CONFIG.getCloud?.() || null, sameAccount = () => (FOODCLOUD_CONFIG.getUid?.() ?? null) === uid;
+  const base = pin(cloud, { anon: true, also: sameAccount }); // same account and session (consent may still be asked)
+  return { ...pin(cloud, { anon: true, also: () => sameAccount() && stillAllowed(uid) }), account: uid, sameGuard: base.guard };
+}
+// 20 Dec 2026 (pre-launch brief §5): the busy-server retry used to wait up to 12 s and send the photo again with
+// whoever was signed in by then. Now consent and the account are checked just before the first send, before the retry
+// and when each answer arrives; a sign-out or another account in between stops it (a quiet stale error, js/owner.js),
+// so Account A's photo is never sent, retried or answered under Account B.
+async function postBusyAware(url, body, { wait = ms => new Promise(r => setTimeout(r, ms)), p = photoPin() } = {}) {
+  if (!aiConsent(undefined, undefined, p.account ?? null)) throw new Error('no-consent');
+  p.guard();
   for (let attempt = 0; ; attempt++) {
+    p.guard();
     const token = PHOTO_CONFIG.getToken?.();
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(onSupabase() && CLOUD.anonKey ? { apikey: CLOUD.anonKey } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+    const r = await p.fetch()(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(onSupabase() && CLOUD.anonKey ? { apikey: CLOUD.anonKey } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
     if (r.ok) return r;
     if (r.status === 503 && attempt === 0) { await wait(Math.min(12, +r.headers.get('Retry-After') || 5) * 1000 * (0.8 + Math.random() * 0.4)); continue; }
     throw new Error(r.status === 503 || r.status === 429 ? 'busy' : r.status === 504 ? 'timeout' : r.status === 422 ? 'not-read' : r.status === 401 ? 'sign-in' : 'server ' + r.status); // all but sign-in: offer search
   }
 }
+export { postBusyAware as _postBusyAware, isStale };
 
 /**
  * onRefined(result): called later, only if the fast answer was unsure and the double-check came back.
@@ -154,7 +169,9 @@ async function postBusyAware(url, body, { wait = ms => new Promise(r => setTimeo
 export async function recognise(file, ctx = {}, onRefined = null) {
   requireAdult(); // under 18 or age unknown: stop before anything is read or sent
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
+  const p = photoPin(); // whose read this is: checked after preparing, before sending, before a retry and on every answer
   const { dataUrl, hash, quality } = await prepareImage(file);
+  p.sameGuard(); // signed out or another account while the photo was being prepared: it is never sent
   // Everything the request depends on is in the key (15 Dec 2026 audit: plate size and usual foods were sent but not
   // keyed, so a changed plate size could return the old answer), plus a version so a new prompt or catalogue starts fresh.
   const key = [CACHE_VERSION, ctx.account || '', hash, ctx.hint || '', ctx.plateCm || '', [...(ctx.usual || [])].sort().join(',')].join('|');
@@ -163,14 +180,16 @@ export async function recognise(file, ctx = {}, onRefined = null) {
   // No signal (the gym basement): say so at once instead of waiting for a timeout. The app offers search and voice,
   // which work on the phone with no server; a photo read before is answered from the cache above.
   if (globalThis.navigator && navigator.onLine === false) throw new Error('offline');
-  const r = await postBusyAware(PHOTO_CONFIG.endpoint, { image: dataUrl, samples: PHOTO_CONFIG.samples, hint: ctx.hint || '', plateCm: ctx.plateCm || null, usual: ctx.usual || [] });
+  const r = await postBusyAware(PHOTO_CONFIG.endpoint, { image: dataUrl, samples: PHOTO_CONFIG.samples, hint: ctx.hint || '', plateCm: ctx.plateCm || null, usual: ctx.usual || [] }, { p });
   const body = await r.json(), first = body.samples;
+  p.guard(); // signed out or switched while the answer was read: nothing is cached or shown
   const result = consensus(first);
   writeCache(key, result);
   if (body.refine && PHOTO_CONFIG.samples === 'fast') {
     // The quiet second opinion: majority of the fast answer and two from the stronger model.
-    postBusyAware(PHOTO_CONFIG.endpoint, { image: dataUrl, samples: 'refine', hint: ctx.hint || '', plateCm: ctx.plateCm || null, usual: ctx.usual || [] })
+    postBusyAware(PHOTO_CONFIG.endpoint, { image: dataUrl, samples: 'refine', hint: ctx.hint || '', plateCm: ctx.plateCm || null, usual: ctx.usual || [] }, { p })
       .then(x => x.json()).then(b => {
+        p.guard(); // the double-check belongs to the account that sent the photo
         const better = consensus([...first, ...(b.samples || [])]);
         writeCache(key, better);
         onRefined?.({ ...better, refined: true, dataUrl, hash, quality });
@@ -202,31 +221,32 @@ export function imageQuality(pixels, w, h) {
 export async function readMenuKcal(file, item) {
   requireAdult();
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
-  const { dataUrl } = await prepareImage(file);
-  const r = await postBusyAware(routeFor('menu'), { image: dataUrl, item });
-  return r.json();
+  const p = photoPin(), { dataUrl } = await prepareImage(file);
+  const r = await postBusyAware(routeFor('menu'), { image: dataUrl, item }, { p });
+  const out = await r.json(); p.guard(); return out;
 }
 /** A whole menu off a photo: { place, items: [{ name, price, kcal, section }] } (kcal only where printed). */
 export async function readFullMenu(file) {
   requireAdult();
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
-  const { dataUrl } = await prepareImage(file, 1600); // menu text needs more pixels than a plate
-  const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-menu'), { image: dataUrl, all: true });
-  return r.json();
+  const p = photoPin(), { dataUrl } = await prepareImage(file, 1600); // menu text needs more pixels than a plate
+  const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-menu'), { image: dataUrl, all: true }, { p });
+  const out = await r.json(); p.guard(); return out;
 }
 /** The numbers on a nutrition label photo (tools/food-vision-server.mjs /food-label). */
 export async function readLabel(file) {
   requireAdult();
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
-  const { dataUrl } = await prepareImage(file);
-  const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-label'), { image: dataUrl });
-  return r.json();
+  const p = photoPin(), { dataUrl } = await prepareImage(file);
+  const r = await postBusyAware(PHOTO_CONFIG.endpoint.replace(/food-vision$/, 'food-label'), { image: dataUrl }, { p });
+  const out = await r.json(); p.guard(); return out;
 }
 export async function askText(text) {
   requireAdult();
   if (!PHOTO_CONFIG.endpoint || !text.trim()) return [];
-  const r = await postBusyAware(routeFor('text'), { text });
-  return consensus((await r.json()).samples).items.filter(i => i.dish);
+  const p = photoPin(), r = await postBusyAware(routeFor('text'), { text }, { p });
+  const body = await r.json(); p.guard();
+  return consensus(body.samples).items.filter(i => i.dish);
 }
 
 /**

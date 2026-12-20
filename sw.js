@@ -577,8 +577,10 @@ self.addEventListener('fetch', e => {
 // A push from the daily job (tools/push-checkins.mjs) while the app is closed: check-in day, or a plan update from QK.
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch {}
-  e.waitUntil(self.registration.showNotification(d.title || 'Check-in day with QK', {
-    body: d.body || 'Weigh yourself before breakfast and enter it in Food. QK will suggest your next step.',
+  // 20 Dec 2026 (QK decision H): the server sends generic words unless the client chose detail; a push that arrives with
+  // none shows the generic line too, never a health instruction on the lock screen.
+  e.waitUntil(self.registration.showNotification(d.title || 'Shred', {
+    body: d.body || 'You have a reminder. Open Shred to see it.',
     icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: d.tag || 'qk-checkin', data: { url: d.url || './?tab=food' },
   }));
 });
