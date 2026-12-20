@@ -1169,7 +1169,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   const faTxt = await p.textContent('#faResult');
   check('fitness age: an estimate, with no years-younger comparison (handoff patch, 12 Dec)', /Estimated fitness age/.test(faTxt) && /\d{2}/.test(faTxt) && !/(older|younger) than your age/.test(faTxt), faTxt.slice(0, 200));
   // 20 Dec 2026 (pre-launch brief §3): the box, the sum and the saved estimate agree (male, 40, waist 100, not active, 72 → 57).
-  check('fitness age: saved with 72 bpm from the camera, estimate 57, the number shown', await p.evaluate(() => { const t = JSON.parse(localStorage.getItem('shred_qk_v1')).fitage.at(-1); return t.rhr === 72 && t.rhrSource === 'camera' && t.fitnessAge === 57; }) && /\b57\b/.test(faTxt), faTxt.slice(0, 80));
+  { const t = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).fitage.at(-1)), shown = (await p.textContent('#faResult .num')).trim();
+    check('fitness age: saved with 72 bpm from the camera, estimate 57, the number shown', t.rhr === 72 && t.rhrSource === 'camera' && t.fitnessAge === 57 && shown === '57', JSON.stringify({ rhr: t.rhr, rhrSource: t.rhrSource, fitnessAge: t.fitnessAge, shown })); }
   check('fitness age: no medical disclaimer on the screen', !/not a medical|medical test|not medically|diagnos/i.test(await p.textContent('#fitage')));
   // Mind check: two rough mornings → QK asks; "Struggling" → support and a person to talk to.
   await setS(`S.readiness = [{ at: Date.now() - 864e5, feel: 'rough', sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 }, { at: Date.now() - 2 * 864e5, feel: 'rough', sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 }]; S.memory = { done: {} }; S.profile.pain = []; S.mind = []; S.care = { ...(S.care || {}), slot: null }; S.cloud = { ...(S.cloud || {}), coach: S.cloud?.coach || 'test-coach' };`); // a new day: today's one check-in is free. Joined to a coach, so "Let QK know" can reach QK
