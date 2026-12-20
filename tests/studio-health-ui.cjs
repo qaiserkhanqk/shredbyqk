@@ -194,8 +194,9 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
       check('lost context: labelled still image, message, time kept', sLost.failed && await p.$eval(K + ' .st4d-still', e => !e.hidden && /Not your leg/.test(e.alt)) && /graphics memory/.test(await text(p, K + ' .st4d-msg')) && Math.abs(sLost.t - sBefore.t) < 1e-9, JSON.stringify(sLost));
     }
     // 20 repeated entries: each exit disposes the player.
+    await p.evaluate(() => { window.__stHealthLog = []; });
     for (let i = 0; i < 20; i++) { await go(p, 'rehab'); await wait(p, 120); await p.click('[data-st=knee-motion]'); await wait(p, 150); await go(p, 'train', 'tab'); await wait(p, 80); }
-    const left = await p.evaluate(async () => ({ dom: [...document.querySelectorAll('.st4d')].map(f => f.closest('section')?.id + ':' + f.dataset.st4d), open: (await import('./js/studio-health.js')).playersOpen() }));
+    const left = await p.evaluate(async () => ({ dom: [...document.querySelectorAll('.st4d')].map(f => f.closest('section')?.id + ':' + f.dataset.st4d), open: (await import('./js/studio-health.js')).playersOpen(), routes: (window.__stHealthLog || []).slice(-4), screen: document.querySelector('.screen.on')?.id }));
     check('20 entries and exits: no player or canvas left behind', !left.dom.length && left.open === 0, JSON.stringify(left));
 
     /* ---------- Brain ---------- */

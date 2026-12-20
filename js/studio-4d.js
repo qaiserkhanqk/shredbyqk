@@ -92,12 +92,12 @@ export function mountPlayer(host, opts) {
   const draw = () => { if (dead || !ad || failed) return; ad.render(clock.get().t, cam.get()); frames++; dirty = false; };
   // A choppy model is worse than a still one: if playback runs below about 15 frames a second ([J]) over 12 frames, it
   // pauses once on the current frame and says so. The slider, step buttons and turning still work.
-  let slowN = 0, slowSum = 0, slowChecked = false;
+  let slowN = 0, slowSum = 0, slowChecked = false; // decided after 12 frames or one second of playback, whichever is first
   const loop = ts => {
     raf = 0; if (dead) return;
     const s = clock.get();
     if (s.playing && !doc.hidden) {
-      if (last && !slowChecked) { slowSum += ts - last; if (++slowN >= 12) { slowChecked = true; if (slowSum / slowN > 1000 / 15) { clock.pause(); slowPaused = true; msg.hidden = false; msg.textContent = 'Paused: this device draws the motion slowly, so it is shown still. Use the slider or the step buttons to move through it.'; ui(); return; } } }
+      if (last && !slowChecked) { slowSum += ts - last; if (++slowN >= 12 || (slowSum >= 1000 && slowN >= 2)) { slowChecked = true; if (slowSum / slowN > 1000 / 15) { clock.pause(); slowPaused = true; msg.hidden = false; msg.textContent = 'Paused: this device draws the motion slowly, so it is shown still. Use the slider or the step buttons to move through it.'; ui(); return; } } }
       clock.tick(last ? ts - last : 0); dirty = true;
     }
     last = ts;

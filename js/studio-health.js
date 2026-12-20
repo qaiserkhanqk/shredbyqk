@@ -33,6 +33,7 @@ export const playersOpen = () => players.length;
 
 /** Called by tab() for every route while the Studio gate is open. */
 export function studioHealth(id, ctx) {
+  globalThis.__stHealthLog?.push(id); // tests only: which routes reached this module
   if (id !== current) { disposeAll(); current = id; ui.rehabForm = null; ui.brainWeek = false; ui.brainDay = null; ui.bloodRegion = null; ui.share = false; }
   if (!ROUTES.includes(id)) return;
   const doc = ctx.doc || globalThis.document, sec = doc.getElementById(id === 'health' ? 'longevity' : id); if (!sec) return;
@@ -42,6 +43,8 @@ export function studioHealth(id, ctx) {
     box = doc.createElement('div'); box.className = 'st-health'; box.dataset.stHealth = id;
     const head = sec.querySelector(':scope > .page-head, :scope > .scene-hero');
     if (head) head.after(box); else sec.prepend(box);
+    // However the screen is left (tab, Back, a link, a lock), its 4D views stop as soon as it is no longer shown.
+    if (globalThis.MutationObserver) new MutationObserver(() => { if (!sec.classList.contains('on')) clearPlayers(box, true); }).observe(sec, { attributes: true, attributeFilter: ['class'] });
   }
   (PAGES[id === 'health' ? 'longevity' : id] || PAGES.summary)(box, { ...ctx, doc, now: ctx.now ?? Date.now(), id }, () => studioHealth(id, ctx));
 }
@@ -55,7 +58,13 @@ function wire(box, ctx) {
 }
 const addPlayer = (host, opts) => { const p = mountPlayer(host, opts); players.push(p); return p; };
 // A panel is about to be redrawn: stop the 4D views inside it first (none is left running off-screen).
-const clearPlayers = box => { for (let i = players.length - 1; i >= 0; i--) if (!players[i].element.isConnected || box.contains(players[i].element)) { try { players[i].dispose(); } catch {} players.splice(i, 1); } };
+const clearPlayers = (box, sweep) => {
+  for (let i = players.length - 1; i >= 0; i--) if (!players[i].element.isConnected || box.contains(players[i].element)) { try { players[i].dispose(); } catch {} players.splice(i, 1); }
+  if (!sweep) return;
+  box.querySelectorAll('.st4d').forEach(f => { try { f._st4d?.dispose(); } catch {} f.remove(); });
+  box.querySelectorAll('[data-st$="-host"]').forEach(h => { h.hidden = true; });
+  box.querySelectorAll('[data-st$="-motion"], [data-st=neuron]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+};
 
 /* ======================= Rehab (§07) ======================= */
 function rehabPage(box, ctx, again) {
