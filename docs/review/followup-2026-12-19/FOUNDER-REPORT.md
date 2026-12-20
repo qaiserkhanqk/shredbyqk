@@ -52,7 +52,7 @@ fix had a failing test first.
 |---|---|---|
 | Logic (`test:unit`) | **490 of 490** | 488 of 490: the 2 left are study tests that run only in Dubai time by design (they pass there) |
 | Screens (`test:e2e`, full run) | 131 of 132 | 128 of 132 |
-| The failures, rerun alone | gut guide: passes | Mind recent changes: passes. Copy lunch: passes. Rehab emergency card: **the app was right** (Pakistan time shows Rescue 1122), and the test accepted only UAE numbers. Test fixed (a094c331), now passes in both zones. Light-week check (e2e.cjs): PENDING |
+| The failures, rerun alone | gut guide: passes | Mind recent changes: passes. Copy lunch: passes. Rehab emergency card: **the app was right** (Pakistan time shows Rescue 1122), and the test accepted only UAE numbers. Test fixed (a094c331), now passes in both zones. Light-week check (e2e.cjs): the timeout was the machine being busy. Rerun alone in Pakistan time, **all 374 checks pass** (20 Dec 2026). |
 
 The screen failures that passed alone came from load: browser suites from two branches ran side by side on an
 8-core Mac. The copy-lunch check also depends on the clock (which meal slot "now" is).
