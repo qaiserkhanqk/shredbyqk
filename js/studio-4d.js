@@ -153,6 +153,8 @@ export function mountPlayer(host, opts) {
 
   const api = {
     element: fig, ready, frames: () => frames,
+    /** Test hook: pixel checksum from an adapter that draws off the page (the heart). */
+    probe: () => ad?.probe?.(clock.get().t, cam.get()) ?? Promise.resolve(null),
     state: () => ({ ...clock.get(), cam: cam.get(), failed, disposed: dead }),
     /** For tests and the keyboard: turn the camera by degrees (never time). */
     turn: deg => { cam.turn(deg); changed(); },
@@ -201,9 +203,9 @@ export function heartAdapter() {
     const dpr = Math.min(2, globalThis.devicePixelRatio || 1), size = Math.round(canvas.clientWidth || 300);
     canvas.width = canvas.height = Math.round(size * dpr); canvas.style.height = size + 'px'; canvas.dataset.offscreen = '1';
     const worker = new Worker(new URL('./heart3d-worker.js', import.meta.url), { type: 'module' });
-    const oc = canvas.transferControlToOffscreen();
+    const oc = canvas.transferControlToOffscreen(), probes = [];
     const ok = await new Promise(res => {
-      worker.onmessage = ({ data: m }) => { if (m.type === 'ready') res(!!m.ok); else if (m.type === 'lost') lost(); else if (m.type === 'flat') res(false); };
+      worker.onmessage = ({ data: m }) => { if (m.type === 'ready') res(!!m.ok); else if (m.type === 'lost') lost(); else if (m.type === 'flat') res(false); else if (m.type === 'probe') probes.shift()?.(m); };
       worker.onerror = () => res(false);
       worker.postMessage({ type: 'init', canvas: oc, strip: null, url: new URL(HEART_URL, globalThis.location?.href).href, size, dpr, reducedMotion: false, illustrative: true }, [oc]);
       setTimeout(() => res(false), 20000);
@@ -214,6 +216,8 @@ export function heartAdapter() {
       dispose() { try { worker.postMessage({ type: 'stop' }); } catch {} worker.terminate(); },
       /** Test hook: ask the worker to drop its context, as a phone under memory pressure would. */
       loseForTest() { worker.postMessage({ type: 'lose' }); },
+      /** Test hook: draw the current frame and return a checksum of its pixels (the canvas lives in the worker). */
+      probe(t, c) { return new Promise(r => { probes.push(r); worker.postMessage({ type: 'illus', t, yaw: c.yaw * Math.PI / 180, tilt: c.pitch * Math.PI / 180, zoom: c.zoom }); worker.postMessage({ type: 'probe' }); }); },
     };
   };
 }

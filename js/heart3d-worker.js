@@ -122,6 +122,12 @@ self.onmessage = ({ data: m }) => {
     case 'pause': paused = m.on; if (!paused && render && !stopped) { cancelFrame(raf); if (rep) rep.last = performance.now(); raf = nextFrame(loop); } break;
     case 'illus': if (illus && render && !stopped) { illus = { t: +m.t || 0, yaw: +m.yaw || 0, tilt: +m.tilt || 0, zoom: +m.zoom || 1 }; render(performance.now()); } break;
     case 'lose': gl?.getExtension('WEBGL_lose_context')?.loseContext(); break; // Studio test hook: memory pressure
+    case 'probe': if (illus && render && !stopped) { // Studio test hook: a checksum of the drawn pixels, read in the same task as the draw
+      render(performance.now()); const w = Math.min(96, canvas.width), h = Math.min(96, canvas.height), px = new Uint8Array(w * h * 4);
+      gl.readPixels((canvas.width - w) >> 1, (canvas.height - h) >> 1, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let sum = 0, lit = 0; for (let i = 0; i < px.length; i += 4) { sum = (sum * 31 + px[i] + 7 * px[i + 1] + 13 * px[i + 2]) >>> 0; if (px[i + 3]) lit++; }
+      postMessage({ type: 'probe', sum, lit });
+    } break;
     case 'stop': stopped = true; cancelFrame(raf); gl?.getExtension('WEBGL_lose_context')?.loseContext(); close(); break;
   }
 };

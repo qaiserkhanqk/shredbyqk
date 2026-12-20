@@ -110,7 +110,7 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
     check('rehab: side and region', await text(p, '[data-st=rehab-title]') === 'Right hamstring', await text(p, '[data-st=rehab-title]'));
     check('rehab: week and phase', /Week 3 · Phase 2 of 3: Lengthening strength/.test(await text(p, '[data-st=rehab-hero] .st-sub')), await text(p, '[data-st=rehab-hero] .st-sub'));
     const pct = await text(p, '[data-st=plan-pct]'), ses = await text(p, '[data-st=sessions]');
-    check('rehab: "9 of 12" and "75 %" come from the same record', pct === '75%' && /^Sessions done 9\/12 9 of 12 planned at 2 a week/.test(ses), `${pct} | ${ses}`);
+    check('rehab: "9 of 12" and "75 %" come from the same record', pct === '75%' && /^Sessions done\s*9\/12\s*9 of 12 planned at 2 a week/.test(ses), `${pct} | ${ses}`);
     check('rehab: nine of twelve is completion only', /not healing/.test(ses), ses);
     check('rehab: a clinician value is labelled as a clinician\'s', /^Recorded by a clinician/.test(await text(p, '[data-st=knee-source]') || ''), await text(p, '[data-st=knee-source]'));
     check('rehab: poor recording offers a retake, with no angle', /No angle/.test(await text(p, '[data-st=my-movement]')) && !!(await p.$('[data-st=my-movement] [data-retake]')), await text(p, '[data-st=my-movement]'));
@@ -183,7 +183,8 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
     }
     // 20 repeated entries: each exit disposes the player.
     for (let i = 0; i < 20; i++) { await go(p, 'rehab'); await wait(p, 120); await p.click('[data-st=knee-motion]'); await wait(p, 150); await go(p, 'train', 'tab'); await wait(p, 80); }
-    check('20 entries and exits: no player or canvas left behind', await p.evaluate(() => document.querySelectorAll('.st4d').length) === 0 && (await p.evaluate(async () => (await import('./js/studio-health.js')).playersOpen())) === 0);
+    const left = await p.evaluate(async () => ({ dom: [...document.querySelectorAll('.st4d')].map(f => f.closest('section')?.id + ':' + f.dataset.st4d), open: (await import('./js/studio-health.js')).playersOpen() }));
+    check('20 entries and exits: no player or canvas left behind', !left.dom.length && left.open === 0, JSON.stringify(left));
 
     /* ---------- Brain ---------- */
     await go(p, 'brain', 'tab'); await wait(p, 600);
@@ -200,7 +201,8 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
     const days = await p.$$eval('[data-st=week] [data-day]', bs => bs.map(x => [x.dataset.state, x.querySelector('b').textContent]));
     check('brain week: seven days, missing days stay empty', days.length === 7 && days.filter(d => d[0] === 'missing').length === 4 && days.filter(d => d[0] === 'missing').every(d => d[1] === '–'), JSON.stringify(days));
     check('brain week: the line breaks at a gap', (await p.$eval('[data-st=week] .st-spark path', e => e.getAttribute('d'))).split('M').length - 1 >= 2);
-    check('brain: no combined grade or score', !/score|grade|cognition/i.test(await text(p, '#brain > [data-st-health]')));
+    // 20 Dec 2026: the page says in words that nothing is turned into a score or grade, so look for a shown figure instead.
+    check('brain: no combined grade or score shown', !/\b(brain|cognition|cognitive|focus) (score|grade|age)\b|score:?\s*\d|\d+\s*\/\s*100|grade:?\s*[A-F]\b/i.test(await text(p, '#brain > [data-st-health]')), await text(p, '#brain > [data-st-health]'));
     const prior = await p.$$eval('[data-st=week] [data-day]', bs => bs[2].dataset.day);
     await p.click(`[data-st=week] [data-day="${prior}"]`); await wait(p, 200);
     check('brain: a prior day opens read-only, missing stays "Not rated"', /Not rated that day/.test(await text(p, '[data-st=focus]')) && !(await p.$('[data-st=rate]')), await text(p, '[data-st=focus]'));
@@ -228,7 +230,7 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
     await go(p, 'bloods'); await wait(p, 700);
     const callouts = await p.$$eval('[data-st=body] [data-region]', bs => bs.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
     check('bloods: 2–4 callouts with a list equivalent', callouts.length >= 2 && callouts.length <= 4 && !!(await p.$('[data-st=all-results]')), JSON.stringify(callouts));
-    check('bloods: "Lung function not assessed" with no lung test', callouts.some(c => /Lungs Lung function not assessed/.test(c)), JSON.stringify(callouts));
+    check('bloods: "Lung function not assessed" with no lung test', callouts.some(c => /Lungs\s*Lung function not assessed/.test(c)), JSON.stringify(callouts));
     check('bloods: callouts carry no values', !callouts.some(c => /\d+(\.\d+)?\s*(mmol|U\/L|%|mU)/.test(c)), JSON.stringify(callouts));
     const all = await text(p, '[data-st=all-results]');
     check('bloods: qualifier and unit kept ("< 5 U/L")', /< 5 U\/L/.test(all), all);
@@ -236,7 +238,7 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
     check('bloods: "Confirmed by you" is separate from "Reviewed by a clinician"', /Confirmed by you · Not reviewed by a clinician/.test(all), all);
     check('bloods: missing range said, not judged', /TSH.*No reference range saved/.test(all), all);
     check('bloods: stale result dated and marked', /Ferritin.*older than a year/.test(all), all);
-    check('bloods: mismatched unit goes to "Needs checking"', /Needs checking HbA1c The unit saved \(mmol\/mol\) doesn't match/.test(all), all);
+    check('bloods: mismatched unit goes to "Needs checking"', /Needs checking\s*HbA1c\s*The unit saved \(mmol\/mol\) doesn't match/.test(all), all);
     check('bloods: deleted result is gone', !/Creatinine/.test(all), all);
     check('bloods: no organ damage, scores or "younger"', !/damage|score|younger|grade|healthy/i.test(await text(p, '#bloods > [data-st-health]')));
     await p.click('[data-st=body] [data-region=heart]'); await wait(p, 200);
@@ -257,9 +259,11 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
     await p.waitForFunction(() => { const s = document.querySelector('[data-st4d=heart]')?._st4d; return s && (s.frames() > 0 || s.state().failed); }, null, { timeout: 30000 }).catch(() => {});
     const H = '[data-st4d=heart]', h0 = await st4d(p, H);
     if (h0 && !h0.failed) {
-      await scrubTo(p, H, 0.3); await wait(p, 400); const hA = await elShot(p, H); await wait(p, 600); const hB = await elShot(p, H);
-      await scrubTo(p, H, 0.4); await wait(p, 400); const hC = await elShot(p, H);
-      check('heart 4D: still when paused, moves only with its own time (no pulse)', await diff(p, hA, hB) < 0.5 && await diff(p, hA, hC) > 0.5, `${await diff(p, hA, hB)} ${await diff(p, hA, hC)}`);
+      // 20 Dec 2026: the heart is drawn in a worker (its canvas is transferred), so the worker reads back its own pixels.
+      const probe = () => p.evaluate(() => document.querySelector('[data-st4d=heart]')._st4d.probe());
+      await scrubTo(p, H, 0.3); const hA = await probe(); await wait(p, 600); const hB = await probe();
+      await scrubTo(p, H, 0.4); const hC = await probe();
+      check('heart 4D: draws, is still when paused, and moves only with its own time (no pulse)', hA?.lit > 50 && hA.sum === hB?.sum && hA.sum !== hC?.sum, JSON.stringify([hA, hB, hC]));
     } else check('heart 4D: falls back to its labelled still', !!h0?.failed && await p.$eval(H + ' .st4d-still', e => !e.hidden), JSON.stringify(h0));
     // Offline: the saved records still show.
     await B.c.setOffline(true); await go(p, 'longevity', 'tab'); await wait(p, 300); await go(p, 'bloods'); await wait(p, 400);
@@ -296,7 +300,9 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
       }
     }
     check('every route at 320–430 px: no sideways scroll', !over.length, over.join(' '));
-    check('every route has its Studio panel', (await Promise.all(ROUTES.map(async id => { await go(W.p, id, 'tab'); await wait(W.p, 200); return W.p.evaluate(i => !!document.querySelector(`#${i} > [data-st-health]`), id); }))).every(Boolean));
+    const missing = [];
+    for (const id of ROUTES) { await go(W.p, id, 'tab'); await wait(W.p, 250); const on = await screen(W.p); if (!(await W.p.evaluate(i => !!document.querySelector(`#${i} > [data-st-health]`), on))) missing.push(`${id}→${on}`); }
+    check('every route has its Studio panel (on the screen it opens)', !missing.length, missing.join(' '));
     check('widths: no page errors', !W.errs.length, W.errs.join(' | '));
     await W.c.close();
   } finally { await b.close(); }
