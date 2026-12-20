@@ -137,9 +137,21 @@ None is an app regression. The ids are in `docs/review/journey-2026-12-19/simula
     not replace it" plus "an explicit correction does"; the wake-day reading keeps the typed figure as history.
   - `tests/health.test.mjs`: "a typed number wins over the band" became the routine/correction pair.
   - `tests/goal-retention-1218.test.mjs`: "all eleven states reachable" became thirteen.
-- Whole unit suite: see the final counts in the handback (both zones).
-- Browser tests were not run for this area (no `.cjs` test asserts the changed text, checked by grep);
-  `tests/journey-longevity-ui.cjs` still finds "replaces the device night" in the sleep panel's fix line.
+  - `tests/sleep-split.test.mjs`: "what the person types wins over the watch" became the routine/correction pair.
+  - `tests/study100k-followup.test.mjs` + `tools/study100k/followup.mjs` GRAD: the old study's "open product question"
+    (a graduate who trains again) was answered by decision A; builds with the `reactivated` state are judged by the
+    new truth, older builds by the original one (the old defect check still runs on them).
+- Bug found by the suite and fixed: Mind patterns and the weekly report called the resolver with the real clock instead
+  of the caller's, so a report for another date dropped its sleep (`js/mood.js`, `js/report.js`).
+- Whole unit suite (500 commands, each run even after a failure), Asia/Dubai: 496 passed; Asia/Karachi: 494 passed.
+  The failures: `sleep-split` and `study100k-followup` (old rules, updated above, now pass in both zones);
+  `domaintrain-perf` "monthly report under 100 ms at ×4" (machine load: 15 runs on a load average of 20+ gave
+  base 18426465 23.0–36.9 ms and this branch 23.7–53.0 ms, medians 26.8 vs 28.3, both over the 25 ms line under load);
+  `journey-trust` 2 checks (also fail on the starting commit 18426465: "Today"/"Yesterday" labels against the real
+  clock; not this area); Karachi only: `study100k-evaluator` and `study100k-ledger` refuse to run outside Asia/Dubai
+  by design.
+- Browser: `tests/journey-longevity-ui.cjs` 12 passed, 0 failed (Home sleep tile, its source, coverage and the
+  "replaces the device night" fix line). No other `.cjs` test asserts the changed text (checked by grep).
 
 ## 6. What needs a device, a clinician or QK
 
