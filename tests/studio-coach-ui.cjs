@@ -116,6 +116,10 @@ const seed = p => p.evaluate(() => {
     await A.p.click(`#stDayQs [data-askqk="checkin:${day}"]`); await wait(A.p, 400);
     check('private: asking again asks again (permission is not stored)', await A.p.isVisible('#askPerm'));
     check('private: nothing about the permission was saved', await A.p.evaluate(() => !/askAllow|allowSensitive/.test(localStorage.getItem('shred_qk_v1') || '')));
+    // 20 Dec 2026: asked on Coach itself, "Back" closes the answer and stays on Coach (the walkthrough found it went Home).
+    const backLabel = await A.p.textContent('#askBack');
+    await A.p.click('#askBack'); await wait(A.p, 500);
+    check('back: asked on Coach, the answer closes and Coach stays open', /Back to Coach/.test(backLabel || '') && await screen(A.p) === 'talk' && !(await A.p.$('#askQK')) && await A.p.isVisible('#stDayQs'), `${backLabel} → ${await screen(A.p)}`);
 
     // Another account on the same phone: the reference made for account A opens nothing for account B.
     check('account: sign in with an email code (account recovery path)', await cloudIn(A.p, 'a@example.com'));

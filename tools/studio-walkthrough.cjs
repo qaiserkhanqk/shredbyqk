@@ -14,6 +14,7 @@ const ROOT = process.env.SHRED_ROOT || path.resolve(__dirname, '..');
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'docs/review/studio-2026-12-20/walkthrough'));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff': 'font/woff', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary' };
 const steps = [];
+let lastTapError = ''; // the last click Playwright could not make, reported in a skipped step's note
 const pause = (p, ms = 900) => p.waitForTimeout(ms);
 const on = p => p.evaluate(() => document.querySelector('.screen.on')?.id);
 /** Click the first visible element among the selectors (or with the text); returns the selector that worked or null. */
@@ -21,11 +22,21 @@ async function tapAny(p, sels, { text } = {}) {
   for (const s of sels) {
     const loc = text ? p.locator(s, { hasText: text }) : p.locator(s);
     const n = await loc.count().catch(() => 0);
-    for (let i = 0; i < n; i++) { const el = loc.nth(i); if (await el.isVisible().catch(() => false)) { await el.scrollIntoViewIfNeeded().catch(() => {}); await el.click({ timeout: 3000 }).catch(() => {}); return s; } }
+    for (let i = 0; i < n; i++) { const el = loc.nth(i); if (await el.isVisible().catch(() => false)) { await el.scrollIntoViewIfNeeded().catch(() => {}); lastTapError = ''; await el.click({ timeout: 3000 }).catch(e => { lastTapError = [e.message.split('\n')[0], ...e.message.split('\n').filter(l => /intercepts|not visible|not stable|outside/.test(l)).slice(-1)].join(' / ').replace(/\s+/g, ' '); }); return s; } }
   }
   return null;
 }
+let page = null;
+/** A sheet a step opened (e.g. a Rehab condition sheet) is closed with its own Back button before the next step. */
+async function closeSheets(p) {
+  for (let i = 0; i < 3; i++) {
+    const b = p.locator('.sheet-wrap:not([hidden]) .sheet-back').first();
+    if (!(await b.isVisible().catch(() => false))) return;
+    await b.click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(400);
+  }
+}
 async function step(name, fn) {
+  if (page) await closeSheets(page);
   try { const r = await fn(); steps.push({ step: name, ran: r.ran, note: r.note || '' }); }
   catch (e) { steps.push({ step: name, ran: false, note: `stopped: ${e.message.split('\n')[0]}` }); }
   console.log(`${steps.at(-1).ran ? 'ran ' : 'SKIP'} ${name}${steps.at(-1).note ? ' — ' + steps.at(-1).note : ''}`);
@@ -39,7 +50,7 @@ async function step(name, fn) {
   await fixClock(c);
   await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, decodeURIComponent(u)); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' } }); });
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
-  const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+  const p = await c.newPage(), errs = []; page = p; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
   await p.goto('https://shred.local/?qkTheme=studio'); await p.waitForSelector('#welcome', { state: 'visible', timeout: 20000 }).catch(() => {});
   await signUp(p, { route: 'physical', gender: 'woman', age: 31, name: 'Hana' }); await pause(p, 800);
   // Made-up history so the pages have something of the person's own: a set, a check-in, one blood result with its range.
@@ -108,7 +119,7 @@ async function step(name, fn) {
     await p.evaluate(() => document.getElementById('askQK')?.scrollIntoView({ block: 'start' })); await pause(p, 1500);
     await tapAny(p, ['#askBack']); await pause(p, 1400);
     const back = await on(p), typed = await p.inputValue('#foodSearch').catch(() => '');
-    return answered ? { ran: true, note: `${from === '#food [data-askqk]' ? 'from a meal on Nutrition' : 'from "About your day" on Coach (Nutrition has no Ask QK button on this branch yet)'}; back on ${back}${back === 'food' ? `, search text "${typed}" kept` : ''}` } : { ran: false, note: `no Ask QK entry found (${await p.evaluate(() => { const S = window.__shred.S, n = Date.now(), l = (S.food?.log || []).slice(-3).map(e => `${e.id ? 'id' : 'no id'}, ${Math.round((e.at - n) / 60000)} min from now`); return `on ${document.querySelector('.screen.on')?.id}; day questions ${document.querySelectorAll('#stDayQs [data-askqk]').length}; last entries: ${l.join('; ') || 'none'}`; })})` };
+    return answered ? { ran: true, note: `${from === '#food [data-askqk]' ? 'from a meal on Nutrition' : 'from "About your day" on Coach (Nutrition has no Ask QK button on this branch yet)'}; back on ${back}${back === 'food' ? `, search text "${typed}" kept` : ''}` } : { ran: false, note: `no Ask QK entry found (${await p.evaluate(() => { const S = window.__shred.S, n = Date.now(), l = (S.food?.log || []).slice(-3).map(e => `${e.id ? 'id' : 'no id'}, ${Math.round((e.at - n) / 60000)} min from now`); return `on ${document.querySelector('.screen.on')?.id}; answer ${document.getElementById('askQK')?.dataset.status || 'not open'}; day questions ${document.querySelectorAll('#stDayQs [data-askqk]').length}; last entries: ${l.join('; ') || 'none'}`; })}; tapped ${from || 'nothing'}${lastTapError ? `; click error: ${lastTapError}` : ''})` };
   });
 
   const vid = await p.video()?.path();

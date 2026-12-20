@@ -78,7 +78,7 @@ export function renderTalk() {
    returns through the app's own back stack to the same screen, scroll and focus, and puts back any unsaved typing. A
    running rest timer is never touched (it runs on its own clock in js/app.js). */
 let ask = null; // { ref, from, fields: [{ key, value }], allow }
-const SCREEN_NAME = { food: 'Nutrition', train: 'Train', workout: 'your workout', bloods: 'Blood results', brain: 'Mind', braincheck: 'Brain check', today: 'Home', longevity: 'My Health', rehab: 'Rehab', report: 'Week in review', combine: 'Performance lab' };
+const SCREEN_NAME = { food: 'Nutrition', train: 'Train', workout: 'your workout', bloods: 'Blood results', brain: 'Mind', braincheck: 'Brain check', today: 'Home', longevity: 'My Health', rehab: 'Rehab', report: 'Week in review', combine: 'Performance lab', talk: 'Coach' };
 const uidNow = () => { try { return X?.uid?.() || null; } catch { return null; } };
 function fieldsOn(screenId) {
   const sc = document.getElementById(screenId); if (!sc) return [];
@@ -86,7 +86,8 @@ function fieldsOn(screenId) {
 }
 export function askFrom(kind, id, from = document.querySelector('.screen.on')?.id || 'today') {
   const ref = AQ.askRef(kind, id, uidNow()); if (!ref || !X) return false;
-  ask = { ref, from: from === 'talk' ? (ask?.from || 'today') : from, fields: from === 'talk' ? (ask?.fields || []) : fieldsOn(from), allow: false };
+  // Asked on Coach itself (20 Dec 2026, walkthrough): "back" closes the answer and stays on Coach, the original task.
+  ask = { ref, from: from === 'talk' ? (ask?.from || 'talk') : from, fields: from === 'talk' ? (ask?.fields || []) : fieldsOn(from), allow: false };
   if (document.querySelector('.screen.on')?.id === 'talk') renderTalk(); else X.go('talk');
   return true;
 }
@@ -99,6 +100,7 @@ function restoreFields(fields) {
 }
 function askBack() {
   const a = ask; ask = null;
+  if (a?.from === 'talk') { renderTalk(); document.getElementById('stDayQs')?.scrollIntoView({ block: 'center' }); return; }
   const back = document.querySelector('#talk > .back');
   if (back) back.click(); else X.go(a?.from || 'today');
   // The screen redraws on arrival; put the unsaved typing back after it has.

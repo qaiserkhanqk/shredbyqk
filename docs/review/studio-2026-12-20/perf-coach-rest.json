@@ -1,5 +1,5 @@
 {
-  "when": "2026-12-20T09:27:47.823Z",
+  "when": "2026-12-20T09:47:50.112Z",
   "browser": "chromium 159.0.8154.6",
   "conditions": "headless browser emulation, 390×844, CPU 4× slower, slow 4G (150 ms RTT, 1.6 Mb/s down)",
   "budget": {
@@ -10,60 +10,60 @@
   "runs": 3,
   "coldStart": {
     "studio": {
-      "firstActionMs": 41453,
-      "interactiveMs": 41453,
-      "longTaskMs": 1860,
+      "firstActionMs": 42734,
+      "interactiveMs": 42734,
+      "longTaskMs": 3489,
       "screen": "today",
       "studio": true,
       "runs": [
         {
-          "fua": 41386,
-          "interactive": 41386,
-          "longTaskMs": 1815,
+          "fua": 43001,
+          "interactive": 43001,
+          "longTaskMs": 3489,
           "screen": "today",
           "studio": true
         },
         {
-          "fua": 41453,
-          "interactive": 41453,
-          "longTaskMs": 1860,
+          "fua": 42734,
+          "interactive": 42734,
+          "longTaskMs": 3490,
           "screen": "today",
           "studio": true
         },
         {
-          "fua": 41826,
-          "interactive": 41826,
-          "longTaskMs": 2206,
+          "fua": 41359,
+          "interactive": 41359,
+          "longTaskMs": 1801,
           "screen": "today",
           "studio": true
         }
       ]
     },
     "classic": {
-      "firstActionMs": 41508,
-      "interactiveMs": 41508,
-      "longTaskMs": 1947,
+      "firstActionMs": 41317,
+      "interactiveMs": 41317,
+      "longTaskMs": 2115,
       "screen": "today",
       "studio": false,
       "runs": [
         {
-          "fua": 41508,
-          "interactive": 41508,
-          "longTaskMs": 1947,
+          "fua": 42516,
+          "interactive": 42516,
+          "longTaskMs": 2763,
           "screen": "today",
           "studio": false
         },
         {
-          "fua": 41315,
-          "interactive": 41315,
-          "longTaskMs": 1831,
+          "fua": 41307,
+          "interactive": 41307,
+          "longTaskMs": 2115,
           "screen": "today",
           "studio": false
         },
         {
-          "fua": 41923,
-          "interactive": 41923,
-          "longTaskMs": 2408,
+          "fua": 41317,
+          "interactive": 41317,
+          "longTaskMs": 1797,
           "screen": "today",
           "studio": false
         }
@@ -71,27 +71,27 @@
     }
   },
   "classicUnthrottled": {
-    "firstActionMs": 1658,
-    "interactiveMs": 1658,
+    "firstActionMs": 1316,
+    "interactiveMs": 1316,
     "runs": [
       {
-        "fua": 1658,
-        "interactive": 1658,
-        "longTaskMs": 519,
+        "fua": 1683,
+        "interactive": 1683,
+        "longTaskMs": 378,
         "screen": "today",
         "studio": false
       },
       {
-        "fua": 1738,
-        "interactive": 1738,
-        "longTaskMs": 417,
+        "fua": 1282,
+        "interactive": 1282,
+        "longTaskMs": 353,
         "screen": "today",
         "studio": false
       },
       {
-        "fua": 1654,
-        "interactive": 1654,
-        "longTaskMs": 419,
+        "fua": 1316,
+        "interactive": 1316,
+        "longTaskMs": 367,
         "screen": "today",
         "studio": false
       }
@@ -100,12 +100,12 @@
   "classicBase": {
     "root": "/private/tmp/claude-501/s/487708574527/scratchpad/coach-base",
     "unthrottled": {
-      "firstActionMs": 1890,
-      "interactiveMs": 1890
+      "firstActionMs": 1273,
+      "interactiveMs": 1273
     },
     "throttled": {
-      "firstActionMs": 41192,
-      "interactiveMs": 41192
+      "firstActionMs": 40837,
+      "interactiveMs": 40837
     }
   },
   "heavyOnStart": {
@@ -120,237 +120,287 @@
     {
       "id": "today",
       "on": "today",
-      "firstFrameMs": 151,
-      "firstActionMs": 152
+      "firstFrameMs": 175,
+      "firstActionMs": 177
     },
     {
       "id": "train",
       "on": "train",
-      "firstFrameMs": 219,
-      "firstActionMs": 220
+      "firstFrameMs": 182,
+      "firstActionMs": 184
     },
     {
       "id": "food",
       "on": "food",
-      "firstFrameMs": 647,
-      "firstActionMs": 648
+      "firstFrameMs": 483,
+      "firstActionMs": 484
     },
     {
       "id": "health",
       "on": "longevity",
-      "firstFrameMs": 69,
-      "firstActionMs": 69
+      "firstFrameMs": 56,
+      "firstActionMs": 56
     },
     {
       "id": "brain",
       "on": "brain",
-      "firstFrameMs": 160,
-      "firstActionMs": 162
+      "firstFrameMs": 142,
+      "firstActionMs": 144
     },
     {
       "id": "reader",
       "on": "reader",
-      "firstFrameMs": 42,
+      "firstFrameMs": 37,
       "firstActionMs": null
     },
     {
       "id": "quran",
       "on": "quran",
-      "firstFrameMs": 37,
-      "firstActionMs": 426
+      "firstFrameMs": 28,
+      "firstActionMs": 437
     },
     {
       "id": "report",
       "on": "report",
-      "firstFrameMs": 91,
-      "firstActionMs": 92
-    },
-    {
-      "id": "board",
-      "on": "board",
       "firstFrameMs": 72,
       "firstActionMs": 73
     },
     {
+      "id": "board",
+      "on": "board",
+      "firstFrameMs": 60,
+      "firstActionMs": 60
+    },
+    {
       "id": "hybrid",
       "on": "hybrid",
-      "firstFrameMs": 54,
-      "firstActionMs": 901
+      "firstFrameMs": 44,
+      "firstActionMs": 887
     },
     {
       "id": "perflab",
       "on": "perflab",
-      "firstFrameMs": 32,
-      "firstActionMs": 2560
+      "firstFrameMs": 31,
+      "firstActionMs": 2527
     },
     {
       "id": "lab",
       "on": "lab",
-      "firstFrameMs": 67,
-      "firstActionMs": 68
+      "firstFrameMs": 55,
+      "firstActionMs": 55
     },
     {
       "id": "skin",
       "on": "skin",
-      "firstFrameMs": 44,
-      "firstActionMs": 45
+      "firstFrameMs": 33,
+      "firstActionMs": 33
     },
     {
       "id": "skinroutine",
       "on": "skinroutine",
-      "firstFrameMs": 35,
-      "firstActionMs": 1887
+      "firstFrameMs": 42,
+      "firstActionMs": 1893
     },
     {
       "id": "skincheck",
       "on": "skincheck",
-      "firstFrameMs": 40,
-      "firstActionMs": 684
+      "firstFrameMs": 41,
+      "firstActionMs": 634
     },
     {
       "id": "braincheck",
       "on": "braincheck",
-      "firstFrameMs": 52,
-      "firstActionMs": 52
+      "firstFrameMs": 46,
+      "firstActionMs": 47
     },
     {
       "id": "senses",
       "on": "senses",
-      "firstFrameMs": 39,
-      "firstActionMs": 264
+      "firstFrameMs": 30,
+      "firstActionMs": 251
     },
     {
       "id": "hearing",
       "on": "senses",
-      "firstFrameMs": 49,
-      "firstActionMs": 49
+      "firstFrameMs": 39,
+      "firstActionMs": 39
     },
     {
       "id": "gut",
       "on": "gut",
-      "firstFrameMs": 42,
-      "firstActionMs": 269
+      "firstFrameMs": 32,
+      "firstActionMs": 235
     },
     {
       "id": "hair",
       "on": "hair",
-      "firstFrameMs": 35,
-      "firstActionMs": 36
+      "firstFrameMs": 25,
+      "firstActionMs": 26
     },
     {
       "id": "scalp",
       "on": "scalp",
-      "firstFrameMs": 33,
-      "firstActionMs": 412
+      "firstFrameMs": 26,
+      "firstActionMs": 419
     },
     {
       "id": "longevity",
       "on": "longevity",
-      "firstFrameMs": 86,
-      "firstActionMs": 87
+      "firstFrameMs": 85,
+      "firstActionMs": 85
     },
     {
       "id": "bloods",
       "on": "bloods",
-      "firstFrameMs": 115,
-      "firstActionMs": 116
+      "firstFrameMs": 105,
+      "firstActionMs": 106
     },
     {
       "id": "help",
       "on": "help",
-      "firstFrameMs": 130,
-      "firstActionMs": 130
+      "firstFrameMs": 109,
+      "firstActionMs": 109
     },
     {
       "id": "talk",
       "on": "talk",
-      "firstFrameMs": 68,
-      "firstActionMs": 69
+      "firstFrameMs": 45,
+      "firstActionMs": 46
     },
     {
       "id": "family",
       "on": "family",
-      "firstFrameMs": 48,
-      "firstActionMs": 48
+      "firstFrameMs": 44,
+      "firstActionMs": 44
     },
     {
       "id": "bodycomp",
       "on": "bodycomp",
-      "firstFrameMs": 44,
-      "firstActionMs": 859
+      "firstFrameMs": 28,
+      "firstActionMs": 874
     },
     {
       "id": "fitage",
       "on": "fitage",
-      "firstFrameMs": 48,
-      "firstActionMs": 49
+      "firstFrameMs": 37,
+      "firstActionMs": 37
     },
     {
       "id": "vitals",
       "on": "vitals",
-      "firstFrameMs": 61,
-      "firstActionMs": 62
+      "firstFrameMs": 52,
+      "firstActionMs": 53
     },
     {
       "id": "calm",
       "on": "calm",
-      "firstFrameMs": 69,
-      "firstActionMs": 69
+      "firstFrameMs": 51,
+      "firstActionMs": 52
     },
     {
       "id": "cycle",
       "on": "cycle",
-      "firstFrameMs": 44,
-      "firstActionMs": 93
+      "firstFrameMs": 42,
+      "firstActionMs": 43
     },
     {
       "id": "gait",
       "on": "gait",
-      "firstFrameMs": 81,
-      "firstActionMs": 82
+      "firstFrameMs": 55,
+      "firstActionMs": 55
     },
     {
       "id": "combine",
       "on": "combine",
-      "firstFrameMs": 81,
-      "firstActionMs": 81
+      "firstFrameMs": 64,
+      "firstActionMs": 64
     },
     {
       "id": "scan",
       "on": "scan",
-      "firstFrameMs": 48,
-      "firstActionMs": 50
+      "firstFrameMs": 38,
+      "firstActionMs": 38
     },
     {
       "id": "rehab",
       "on": "rehab",
-      "firstFrameMs": 92,
-      "firstActionMs": 93
+      "firstFrameMs": 66,
+      "firstActionMs": 66
     },
     {
       "id": "workout",
       "on": "workout",
-      "firstFrameMs": 44,
-      "firstActionMs": 45
+      "firstFrameMs": 37,
+      "firstActionMs": 37
     },
     {
       "id": "progress",
       "on": "progress",
-      "firstFrameMs": 225,
-      "firstActionMs": 226
+      "firstFrameMs": 160,
+      "firstActionMs": 162
     }
   ],
   "tapFeedback": {
-    "medianMs": 153,
-    "worstMs": 276,
-    "eventTimingWorstMs": 720,
+    "medianMs": 129,
+    "worstMs": 218,
+    "eventTimingWorstMs": 400,
     "n": 15
   },
   "rotation": {
     "where": "move-preview.html (shared anatomy viewer, js/move-ui.js, made-up squat)",
-    "fps": 2,
-    "seconds": 5.1,
+    "fps": 4,
+    "seconds": 3.2,
     "cpu": "4×"
+  },
+  "warmStart": {
+    "studio": [
+      {
+        "fua": 2192,
+        "sw": true
+      },
+      {
+        "fua": 2223,
+        "sw": true
+      },
+      {
+        "fua": 2235,
+        "sw": true
+      }
+    ],
+    "classic": [
+      {
+        "fua": 2253,
+        "sw": true
+      },
+      {
+        "fua": 2252,
+        "sw": true
+      },
+      {
+        "fua": 2223,
+        "sw": true
+      }
+    ],
+    "routes": [
+      {
+        "id": "reader",
+        "firstActionMs": 325
+      },
+      {
+        "id": "perflab",
+        "firstActionMs": 222
+      },
+      {
+        "id": "talk",
+        "firstActionMs": 37
+      },
+      {
+        "id": "help",
+        "firstActionMs": 94
+      }
+    ],
+    "studioMedian": 2223,
+    "classicMedian": 2252
   },
   "swUpdate": {
     "classic": {
@@ -388,10 +438,11 @@
   },
   "verdict": {
     "coldStartStudio": false,
+    "returnVisitStudio": true,
     "routesWithinBudget": "35/37",
     "routesOver": [
       "reader: no usable control",
-      "perflab: 2560"
+      "perflab: 2527"
     ],
     "tap": false,
     "rotation": false,

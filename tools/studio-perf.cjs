@@ -99,11 +99,29 @@ async function coldOpen(b, origin, store, query, { cpu = 4, net = SLOW4G } = {})
   return r;
 }
 
+/** Frames drawn per second on move-preview.html's viewer while it is dragged (or left idle), at a CPU slow-down. */
+async function rotationFps(b, origin, cpu, drag) {
+  const c = await phone(b), p = await c.newPage(); await throttled(c, p, { cpu, net: null });
+  try {
+    await p.goto(origin + '/move-preview.html', { waitUntil: 'load' }); await p.waitForTimeout(2500);
+    const box = await p.evaluate(() => { const cv = document.querySelector('#viewer canvas'); if (!cv) return null; const r = cv.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; });
+    if (!box) return { where: 'move-preview.html', fps: null, note: 'no viewer canvas found' };
+    const gl = await p.evaluate(() => { try { const g = document.createElement('canvas').getContext('webgl'); const x = g.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); } catch { return null; } });
+    await p.evaluate(() => { window.__fr = 0; window.__go = true; const f = () => { if (!window.__go) return; window.__fr++; requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    const t0 = Date.now();
+    if (drag) { await p.mouse.move(box.x - box.w * 0.3, box.y); await p.mouse.down(); let i = 0; while (Date.now() - t0 < 3000) { await p.mouse.move(box.x + Math.sin(i / 10) * box.w * 0.3, box.y + Math.cos(i / 13) * 20, { steps: 2 }); i++; } await p.mouse.up(); }
+    else await p.waitForTimeout(3000);
+    const secs = (Date.now() - t0) / 1000, frames = await p.evaluate(() => { window.__go = false; return window.__fr; });
+    return { where: 'move-preview.html (shared anatomy viewer, js/move-ui.js, made-up squat)', fps: Math.round(frames / secs), seconds: +secs.toFixed(1), cpu: `${cpu}×`, drag, webgl: gl };
+  } finally { await c.close(); }
+}
+
 (async () => {
   const b = await chromium.launch();
   const out = { when: new Date().toISOString(), browser: `chromium ${b.version()}`, conditions: 'headless browser emulation, 390×844, CPU 4× slower, slow 4G (150 ms RTT, 1.6 Mb/s down)', budget: BUDGET, runs: RUNS };
   const S = await serve(ROOT);
   try {
+    if (process.env.ONLY === 'rotation') { out.rotation = await rotationFps(b, S.origin, 4, true); out.rotationDetail = [await rotationFps(b, S.origin, 1, true), await rotationFps(b, S.origin, 4, false), await rotationFps(b, S.origin, 1, false)]; throw Object.assign(new Error('only rotation'), { only: true }); }
     const store = await signedUp(b, S.origin);
 
     /* 1. Cold start: Home, Studio and classic. */
@@ -155,21 +173,10 @@ async function coldOpen(b, origin, store, query, { cpu = 4, net = SLOW4G } = {})
       await c.close();
     }
 
-    /* 5. Rotation fps: the shared anatomy viewer, dragged for 3 s. */
-    {
-      const c = await phone(b), p = await c.newPage(); await throttled(c, p, { cpu: 4, net: null });
-      await p.goto(S.origin + '/move-preview.html', { waitUntil: 'load' }); await p.waitForTimeout(2500);
-      const box = await p.evaluate(() => { const cv = document.querySelector('#viewer canvas'); if (!cv) return null; const r = cv.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; });
-      if (box) {
-        await p.evaluate(() => { window.__fr = 0; window.__go = true; const f = () => { if (!window.__go) return; window.__fr++; requestAnimationFrame(f); }; requestAnimationFrame(f); });
-        const t0 = Date.now(); await p.mouse.move(box.x - box.w * 0.3, box.y); await p.mouse.down();
-        let i = 0; while (Date.now() - t0 < 3000) { const x = box.x + Math.sin(i / 10) * box.w * 0.3; await p.mouse.move(x, box.y + Math.cos(i / 13) * 20, { steps: 2 }); i++; }
-        await p.mouse.up(); const secs = (Date.now() - t0) / 1000;
-        const frames = await p.evaluate(() => { window.__go = false; return window.__fr; });
-        out.rotation = { where: 'move-preview.html (shared anatomy viewer, js/move-ui.js, made-up squat)', fps: Math.round(frames / secs), seconds: +secs.toFixed(1), cpu: '4×' };
-      } else out.rotation = { where: 'move-preview.html', fps: null, note: 'no viewer canvas found' };
-      await c.close();
-    }
+    /* 5. Rotation fps: the shared anatomy viewer, dragged for 3 s at CPU 4× (the budget figure), plus CPU 1× and idle
+       (no drag) for context, and the WebGL renderer: headless Chromium draws with software GL, not a phone GPU. */
+    out.rotation = await rotationFps(b, S.origin, 4, true);
+    out.rotationDetail = [await rotationFps(b, S.origin, 1, true), await rotationFps(b, S.origin, 4, false), await rotationFps(b, S.origin, 1, false)];
 
     /* 5b. Return visit (20 Dec 2026): the service worker has the app shell, so files come from the phone, not the network.
        Same throttling. Home in both looks, then the routes that missed the budget on a cold network. */
@@ -238,7 +245,7 @@ async function coldOpen(b, origin, store, query, { cpu = 4, net = SLOW4G } = {})
       heavyDeferred: out.heavyOnStart.heavy.length === 0,
       swUpdate: Object.values(out.swUpdate).every(x => x.ok),
     };
-  } catch (e) { out.error = e.stack; }
+  } catch (e) { if (!e.only) out.error = e.stack; }
   finally { S.srv.close(); await b.close(); }
   const txt = JSON.stringify(out, null, 2);
   if (OUT) fs.writeFileSync(OUT, txt);
