@@ -108,7 +108,7 @@ async function step(name, fn) {
     await p.evaluate(() => document.getElementById('askQK')?.scrollIntoView({ block: 'start' })); await pause(p, 1500);
     await tapAny(p, ['#askBack']); await pause(p, 1400);
     const back = await on(p), typed = await p.inputValue('#foodSearch').catch(() => '');
-    return answered ? { ran: true, note: `${from === '#food [data-askqk]' ? 'from a meal on Nutrition' : 'from "About your day" on Coach (Nutrition has no Ask QK button on this branch yet)'}; back on ${back}${back === 'food' ? `, search text "${typed}" kept` : ''}` } : { ran: false, note: 'no Ask QK entry found' };
+    return answered ? { ran: true, note: `${from === '#food [data-askqk]' ? 'from a meal on Nutrition' : 'from "About your day" on Coach (Nutrition has no Ask QK button on this branch yet)'}; back on ${back}${back === 'food' ? `, search text "${typed}" kept` : ''}` } : { ran: false, note: `no Ask QK entry found (${await p.evaluate(() => { const S = window.__shred.S, n = Date.now(), l = (S.food?.log || []).slice(-3).map(e => `${e.id ? 'id' : 'no id'}, ${Math.round((e.at - n) / 60000)} min from now`); return `on ${document.querySelector('.screen.on')?.id}; day questions ${document.querySelectorAll('#stDayQs [data-askqk]').length}; last entries: ${l.join('; ') || 'none'}`; })})` };
   });
 
   const vid = await p.video()?.path();

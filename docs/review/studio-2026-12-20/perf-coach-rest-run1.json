@@ -1,0 +1,401 @@
+{
+  "when": "2026-12-20T09:27:47.823Z",
+  "browser": "chromium 159.0.8154.6",
+  "conditions": "headless browser emulation, 390×844, CPU 4× slower, slow 4G (150 ms RTT, 1.6 Mb/s down)",
+  "budget": {
+    "firstActionMs": 2500,
+    "tapMs": 100,
+    "fps": 30
+  },
+  "runs": 3,
+  "coldStart": {
+    "studio": {
+      "firstActionMs": 41453,
+      "interactiveMs": 41453,
+      "longTaskMs": 1860,
+      "screen": "today",
+      "studio": true,
+      "runs": [
+        {
+          "fua": 41386,
+          "interactive": 41386,
+          "longTaskMs": 1815,
+          "screen": "today",
+          "studio": true
+        },
+        {
+          "fua": 41453,
+          "interactive": 41453,
+          "longTaskMs": 1860,
+          "screen": "today",
+          "studio": true
+        },
+        {
+          "fua": 41826,
+          "interactive": 41826,
+          "longTaskMs": 2206,
+          "screen": "today",
+          "studio": true
+        }
+      ]
+    },
+    "classic": {
+      "firstActionMs": 41508,
+      "interactiveMs": 41508,
+      "longTaskMs": 1947,
+      "screen": "today",
+      "studio": false,
+      "runs": [
+        {
+          "fua": 41508,
+          "interactive": 41508,
+          "longTaskMs": 1947,
+          "screen": "today",
+          "studio": false
+        },
+        {
+          "fua": 41315,
+          "interactive": 41315,
+          "longTaskMs": 1831,
+          "screen": "today",
+          "studio": false
+        },
+        {
+          "fua": 41923,
+          "interactive": 41923,
+          "longTaskMs": 2408,
+          "screen": "today",
+          "studio": false
+        }
+      ]
+    }
+  },
+  "classicUnthrottled": {
+    "firstActionMs": 1658,
+    "interactiveMs": 1658,
+    "runs": [
+      {
+        "fua": 1658,
+        "interactive": 1658,
+        "longTaskMs": 519,
+        "screen": "today",
+        "studio": false
+      },
+      {
+        "fua": 1738,
+        "interactive": 1738,
+        "longTaskMs": 417,
+        "screen": "today",
+        "studio": false
+      },
+      {
+        "fua": 1654,
+        "interactive": 1654,
+        "longTaskMs": 419,
+        "screen": "today",
+        "studio": false
+      }
+    ]
+  },
+  "classicBase": {
+    "root": "/private/tmp/claude-501/s/487708574527/scratchpad/coach-base",
+    "unthrottled": {
+      "firstActionMs": 1890,
+      "interactiveMs": 1890
+    },
+    "throttled": {
+      "firstActionMs": 41192,
+      "interactiveMs": 41192
+    }
+  },
+  "heavyOnStart": {
+    "requests": 377,
+    "heavy": [],
+    "studioCss": [
+      "/css/studio.css",
+      "/css/studio-coach.css"
+    ]
+  },
+  "routes": [
+    {
+      "id": "today",
+      "on": "today",
+      "firstFrameMs": 151,
+      "firstActionMs": 152
+    },
+    {
+      "id": "train",
+      "on": "train",
+      "firstFrameMs": 219,
+      "firstActionMs": 220
+    },
+    {
+      "id": "food",
+      "on": "food",
+      "firstFrameMs": 647,
+      "firstActionMs": 648
+    },
+    {
+      "id": "health",
+      "on": "longevity",
+      "firstFrameMs": 69,
+      "firstActionMs": 69
+    },
+    {
+      "id": "brain",
+      "on": "brain",
+      "firstFrameMs": 160,
+      "firstActionMs": 162
+    },
+    {
+      "id": "reader",
+      "on": "reader",
+      "firstFrameMs": 42,
+      "firstActionMs": null
+    },
+    {
+      "id": "quran",
+      "on": "quran",
+      "firstFrameMs": 37,
+      "firstActionMs": 426
+    },
+    {
+      "id": "report",
+      "on": "report",
+      "firstFrameMs": 91,
+      "firstActionMs": 92
+    },
+    {
+      "id": "board",
+      "on": "board",
+      "firstFrameMs": 72,
+      "firstActionMs": 73
+    },
+    {
+      "id": "hybrid",
+      "on": "hybrid",
+      "firstFrameMs": 54,
+      "firstActionMs": 901
+    },
+    {
+      "id": "perflab",
+      "on": "perflab",
+      "firstFrameMs": 32,
+      "firstActionMs": 2560
+    },
+    {
+      "id": "lab",
+      "on": "lab",
+      "firstFrameMs": 67,
+      "firstActionMs": 68
+    },
+    {
+      "id": "skin",
+      "on": "skin",
+      "firstFrameMs": 44,
+      "firstActionMs": 45
+    },
+    {
+      "id": "skinroutine",
+      "on": "skinroutine",
+      "firstFrameMs": 35,
+      "firstActionMs": 1887
+    },
+    {
+      "id": "skincheck",
+      "on": "skincheck",
+      "firstFrameMs": 40,
+      "firstActionMs": 684
+    },
+    {
+      "id": "braincheck",
+      "on": "braincheck",
+      "firstFrameMs": 52,
+      "firstActionMs": 52
+    },
+    {
+      "id": "senses",
+      "on": "senses",
+      "firstFrameMs": 39,
+      "firstActionMs": 264
+    },
+    {
+      "id": "hearing",
+      "on": "senses",
+      "firstFrameMs": 49,
+      "firstActionMs": 49
+    },
+    {
+      "id": "gut",
+      "on": "gut",
+      "firstFrameMs": 42,
+      "firstActionMs": 269
+    },
+    {
+      "id": "hair",
+      "on": "hair",
+      "firstFrameMs": 35,
+      "firstActionMs": 36
+    },
+    {
+      "id": "scalp",
+      "on": "scalp",
+      "firstFrameMs": 33,
+      "firstActionMs": 412
+    },
+    {
+      "id": "longevity",
+      "on": "longevity",
+      "firstFrameMs": 86,
+      "firstActionMs": 87
+    },
+    {
+      "id": "bloods",
+      "on": "bloods",
+      "firstFrameMs": 115,
+      "firstActionMs": 116
+    },
+    {
+      "id": "help",
+      "on": "help",
+      "firstFrameMs": 130,
+      "firstActionMs": 130
+    },
+    {
+      "id": "talk",
+      "on": "talk",
+      "firstFrameMs": 68,
+      "firstActionMs": 69
+    },
+    {
+      "id": "family",
+      "on": "family",
+      "firstFrameMs": 48,
+      "firstActionMs": 48
+    },
+    {
+      "id": "bodycomp",
+      "on": "bodycomp",
+      "firstFrameMs": 44,
+      "firstActionMs": 859
+    },
+    {
+      "id": "fitage",
+      "on": "fitage",
+      "firstFrameMs": 48,
+      "firstActionMs": 49
+    },
+    {
+      "id": "vitals",
+      "on": "vitals",
+      "firstFrameMs": 61,
+      "firstActionMs": 62
+    },
+    {
+      "id": "calm",
+      "on": "calm",
+      "firstFrameMs": 69,
+      "firstActionMs": 69
+    },
+    {
+      "id": "cycle",
+      "on": "cycle",
+      "firstFrameMs": 44,
+      "firstActionMs": 93
+    },
+    {
+      "id": "gait",
+      "on": "gait",
+      "firstFrameMs": 81,
+      "firstActionMs": 82
+    },
+    {
+      "id": "combine",
+      "on": "combine",
+      "firstFrameMs": 81,
+      "firstActionMs": 81
+    },
+    {
+      "id": "scan",
+      "on": "scan",
+      "firstFrameMs": 48,
+      "firstActionMs": 50
+    },
+    {
+      "id": "rehab",
+      "on": "rehab",
+      "firstFrameMs": 92,
+      "firstActionMs": 93
+    },
+    {
+      "id": "workout",
+      "on": "workout",
+      "firstFrameMs": 44,
+      "firstActionMs": 45
+    },
+    {
+      "id": "progress",
+      "on": "progress",
+      "firstFrameMs": 225,
+      "firstActionMs": 226
+    }
+  ],
+  "tapFeedback": {
+    "medianMs": 153,
+    "worstMs": 276,
+    "eventTimingWorstMs": 720,
+    "n": 15
+  },
+  "rotation": {
+    "where": "move-preview.html (shared anatomy viewer, js/move-ui.js, made-up squat)",
+    "fps": 2,
+    "seconds": 5.1,
+    "cpu": "4×"
+  },
+  "swUpdate": {
+    "classic": {
+      "before": [
+        "shred-qk-v308"
+      ],
+      "after": [
+        "shred-qk-v308-update-check"
+      ],
+      "controllerChanged": true,
+      "oldCacheGone": true,
+      "reopened": {
+        "screen": "today",
+        "studio": false,
+        "coachCss": false
+      },
+      "ok": true
+    },
+    "studio": {
+      "before": [
+        "shred-qk-v308"
+      ],
+      "after": [
+        "shred-qk-v308-update-check"
+      ],
+      "controllerChanged": true,
+      "oldCacheGone": true,
+      "reopened": {
+        "screen": "today",
+        "studio": true,
+        "coachCss": true
+      },
+      "ok": true
+    }
+  },
+  "verdict": {
+    "coldStartStudio": false,
+    "routesWithinBudget": "35/37",
+    "routesOver": [
+      "reader: no usable control",
+      "perflab: 2560"
+    ],
+    "tap": false,
+    "rotation": false,
+    "heavyDeferred": true,
+    "swUpdate": true
+  }
+}

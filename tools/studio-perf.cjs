@@ -171,6 +171,37 @@ async function coldOpen(b, origin, store, query, { cpu = 4, net = SLOW4G } = {})
       await c.close();
     }
 
+    /* 5b. Return visit (20 Dec 2026): the service worker has the app shell, so files come from the phone, not the network.
+       Same throttling. Home in both looks, then the routes that missed the budget on a cold network. */
+    out.warmStart = { studio: [], classic: [], routes: [] };
+    for (const [look, q] of [['studio', '?qkTheme=studio'], ['classic', '']]) {
+      const c = await contextWith(b, store, { serviceWorkers: 'allow' });
+      try {
+        const p0 = await c.newPage();
+        await p0.goto(S.origin + '/' + q, { waitUntil: 'load', timeout: 90000 });
+        await p0.evaluate(async () => { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise(r => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })); });
+        await p0.close();
+        for (let i = 0; i < RUNS; i++) {
+          const p = await c.newPage(); await throttled(c, p);
+          await p.goto(S.origin + '/' + q, { waitUntil: 'load', timeout: 90000 });
+          await p.waitForFunction(() => window.__perf?.fua != null, null, { timeout: 60000 });
+          const r = await p.evaluate(() => ({ fua: Math.round(window.__perf.fua), sw: !!navigator.serviceWorker.controller }));
+          if (look === 'studio' && i === RUNS - 1) for (const id of ['reader', 'perflab', 'talk', 'help']) {
+            out.warmStart.routes.push(await p.evaluate(async id => {
+              const t0 = performance.now(); window.__shred.tab(id);
+              const usable = () => { const sc = document.querySelector('.screen.on'); return sc && [...sc.querySelectorAll('button, a[href], input, select, summary')].some(e => !e.closest('[hidden]') && !e.classList.contains('back') && !e.disabled && e.getClientRects().length); };
+              while (!usable() && performance.now() - t0 < 8000) await new Promise(r => setTimeout(r, 16));
+              return { id, firstActionMs: usable() ? Math.round(performance.now() - t0) : null };
+            }, id));
+            await p.waitForTimeout(150);
+          }
+          out.warmStart[look].push(r); await p.close();
+        }
+      } catch (e) { out.warmStart.error = e.message; }
+      await c.close();
+    }
+    out.warmStart.studioMedian = med(out.warmStart.studio.map(x => x.fua)); out.warmStart.classicMedian = med(out.warmStart.classic.map(x => x.fua));
+
     /* 6. Service-worker update in both looks (unthrottled: the shell is ~500 files). */
     out.swUpdate = {};
     for (const [look, q] of [['classic', ''], ['studio', '?qkTheme=studio']]) {
@@ -200,6 +231,7 @@ async function coldOpen(b, origin, store, query, { cpu = 4, net = SLOW4G } = {})
     const routesOver = out.routes.filter(r => r.firstActionMs == null || r.firstActionMs > BUDGET.firstActionMs);
     out.verdict = {
       coldStartStudio: out.coldStart.studio.firstActionMs <= BUDGET.firstActionMs,
+      returnVisitStudio: out.warmStart.studioMedian != null && out.warmStart.studioMedian <= BUDGET.firstActionMs,
       routesWithinBudget: `${out.routes.length - routesOver.length}/${out.routes.length}`, routesOver: routesOver.map(r => `${r.id}: ${r.firstActionMs ?? 'no usable control'}`),
       tap: out.tapFeedback.worstMs <= BUDGET.tapMs && (out.tapFeedback.eventTimingWorstMs == null || out.tapFeedback.eventTimingWorstMs <= BUDGET.tapMs),
       rotation: out.rotation.fps != null && out.rotation.fps >= BUDGET.fps,
