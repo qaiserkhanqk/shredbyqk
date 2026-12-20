@@ -13,16 +13,18 @@ const on = mem({ [LAUNCH_KEY]: JSON.stringify({ [SWITCH]: true }) });
 const broken = { getItem: () => { throw new Error('blocked'); } };
 
 /* ---------- Gate ---------- */
-check('the switch ships off', LAUNCH_FLAGS.studioShell === false);
-check('no URL, no saved switch: classic', studioChoice('', mem()) === 'classic');
+// 21 Dec 2026: QK "Turn on everything" (20 Dec): this switch now ships ON; the checks follow the new default.
+check('the switch ships on', LAUNCH_FLAGS.studioShell === true);
+check('no URL, no saved switch: Studio (the shipped default)', studioChoice('', mem()) === 'studio');
+check('saved owner switch off, no URL: classic', studioChoice('', mem({ [LAUNCH_KEY]: '{"studioShell":false}' })) === 'classic');
 check('?qkTheme=studio: Studio for this load', studioChoice('?qkTheme=studio', mem()) === 'studio');
 check('?qkTheme=classic beats a saved switch that is on', studioChoice('?qkTheme=classic', on) === 'classic');
 check('a repeated key is classic (never guess)', studioChoice('?qkTheme=studio&qkTheme=studio', mem()) === 'classic');
 check('any other value is classic', ['?qkTheme=Studio', '?qkTheme=', '?qkTheme=1', '?qkTheme=dark'].every(q => studioChoice(q, on) === 'classic'));
 check('saved owner switch on, no URL: Studio', studioChoice('', on) === 'studio');
-check('saved switch not a boolean: the shipped default (classic)', studioChoice('', mem({ [LAUNCH_KEY]: '{"studioShell":"yes"}' })) === 'classic');
-check('unreadable storage or a bad saved value: classic', studioChoice('', broken) === 'classic' && studioChoice('', mem({ [LAUNCH_KEY]: '{oops' })) === 'classic');
-check('?studio=1 (the recording tool) does not open Studio', studioChoice('?studio=1', mem()) === 'classic' && THEME_PARAM === 'qkTheme');
+check('saved switch not a boolean: the shipped default (Studio)', studioChoice('', mem({ [LAUNCH_KEY]: '{"studioShell":"yes"}' })) === 'studio');
+check('unreadable storage or a bad saved value: the shipped default (Studio)', studioChoice('', broken) === 'studio' && studioChoice('', mem({ [LAUNCH_KEY]: '{oops' })) === 'studio');
+check('?studio=1 (the recording tool) does not change the look', studioChoice('?studio=1', mem()) === studioChoice('', mem()) && studioChoice('?studio=1', mem({ [LAUNCH_KEY]: '{"studioShell":false}' })) === 'classic' && THEME_PARAM === 'qkTheme');
 check('Studio is not stored by the URL preview', (() => { const s = mem(); studioChoice('?qkTheme=studio', s); return s.getItem(LAUNCH_KEY) === null; })());
 
 /* ---------- Five destinations on existing routes ---------- */

@@ -70,7 +70,8 @@ check('the reader keeps its own size setting (no fixed font size on verses)', !/
 const cp = read('js/coach-page.js');
 check('coach.html uses the same gate (studioChoice → applyStudio)', /if \(studioChoice\(location\.search\) === 'studio'\) applyStudio\(document\)/.test(cp));
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
-check('the gate stays closed by default and opens only on ?qkTheme=studio', studioChoice('', mem()) === 'classic' && studioChoice('?qkTheme=studio', mem()) === 'studio' && studioChoice('?qkTheme=other', mem()) === 'classic');
+// 21 Dec 2026: QK "Turn on everything" (20 Dec): this switch now ships ON; the checks follow the new default.
+check('the gate is open by default, ?qkTheme=studio opens it and any other value forces classic', studioChoice('', mem()) === 'studio' && studioChoice('?qkTheme=studio', mem()) === 'studio' && studioChoice('?qkTheme=other', mem()) === 'classic');
 
 /* ---------- Help: local numbers, no Coach, AI or account ---------- */
 const hui = read('js/helpnow-ui.js'), studioHelp = hui.slice(hui.indexOf('function studioHelpHTML'), hui.indexOf('/* An open request'));

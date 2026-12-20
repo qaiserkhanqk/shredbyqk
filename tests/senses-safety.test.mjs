@@ -100,11 +100,13 @@ await ok('no diagnosis, cure or accuracy words in anything the screen can show',
 });
 
 // ---------- Listening practice guard ----------
-await ok('practice off by default for clients, and an old saved hearingCheck:true does not turn it on', async () => {
+  // 21 Dec 2026: QK "Turn on everything" (20 Dec): this switch now ships ON; the checks follow the new default.
+await ok('practice on by default, a saved off still turns it off, and the old hearingCheck key is ignored', async () => {
   const PF = await import('../js/proto-flags.js');
-  assert.equal(PF.PROTO_FLAGS.listeningPractice.default, false);
+  assert.equal(PF.PROTO_FLAGS.listeningPractice.default, true);
   assert.equal('hearingCheck' in PF.PROTO_FLAGS, false);
-  assert.equal(PF.readProtoFlags({ getItem: () => JSON.stringify({ hearingCheck: true }) }).listeningPractice, false);
+  assert.equal(PF.readProtoFlags({ getItem: () => JSON.stringify({ hearingCheck: false }) }).listeningPractice, true);
+  assert.equal(PF.readProtoFlags({ getItem: () => JSON.stringify({ listeningPractice: false }) }).listeningPractice, false);
   assert.match(PF.PROTO_FLAGS.listeningPractice.label, /Listening practice/);
 });
 await ok('switch off: no card on the symptoms screen and the practice screen offers nothing to start', () => {

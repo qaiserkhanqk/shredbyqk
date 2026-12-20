@@ -10,7 +10,7 @@ export const PROTO_FLAGS = {
   // 19 Dec 2026 (QK final brief §3): OFF for clients. Renamed from hearingCheck so a phone that saved hearingCheck:true
   // under the 18 Dec "all on" default (setProtoFlag writes every switch) does not keep it on. Internal only: the
   // recordings have no norms, so it gives no score, comparison or referral (docs/validation/hearing-plan.md).
-  listeningPractice: { default: false, label: 'Listening practice (internal, not a hearing test)', desc: 'Adds a 4-minute digits-in-noise practice on the Eye and ear symptoms page. Needs headphones. It cannot check hearing and shows no score.' },
+  listeningPractice: { default: true, /* 20 Dec 2026: QK "Turn on everything" */ label: 'Listening practice (internal, not a hearing test)', desc: 'Adds a 4-minute digits-in-noise practice on the Eye and ear symptoms page. Needs headphones. It cannot check hearing and shows no score.' },
   scalpScanner: { default: true, label: 'Scalp scanner: guided hair and scalp photos (prototype)', desc: 'Guided photos of your crown, parting, hairline and temples, taken the same way each time, with a slider to compare months. Photos stay on this phone. Its numbers are photo estimates for your own tracking, not a medical reading.' },
   libraryGaps: { default: true, label: 'Extra exercises: pullover, glute-ham raise and more (prototype)', desc: 'Adds 10 common gym exercises the library was missing, with voice guidance. Off until the coaching text is reviewed.' },
   // js/twin/ (QK My Body kit, 18 Dec 2026): one "Review my body" button on Progress, a private side-by-side review of the

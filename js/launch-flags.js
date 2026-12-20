@@ -15,10 +15,10 @@
 //                 Lifestyle (it holds the injury or limitation question, a constraint that changes today's action),
 //                 the training questions, then the editable plan preview. Body measurements, food targets, the
 //                 health extras (Cycle offer, devices) and blood results are asked later, where they are used.
-//                 Off (the shipped default until QK decides): the full sign-up, unchanged.
+//                 On since 20 Dec 2026 (QK). Off: the full sign-up, unchanged.
 //   studioShell   QK Studio preview shell (QK Wellness Lab brief §02.5 / §03, 20 Dec 2026): the new look and five
-//                 destinations (Home, Train, Nutrition, My Health, Coach) on the same routes. Owner/dev preview only.
-//                 Off (the shipped default): the classic app, unchanged. ?qkTheme=studio / ?qkTheme=classic override it
+//                 destinations (Home, Train, Nutrition, My Health, Coach) on the same routes. On for everyone since 20 Dec 2026 (QK).
+//                 Off: the classic app, unchanged. ?qkTheme=studio / ?qkTheme=classic override it
 //                 for one page load (js/studio-shell.js).
 //   render3d      3D anatomy rendering. Not a new switch: it is MOVEMENT_FLAGS.anatomyViewer in js/move-contract.js,
 //                 read here under a launch name so there is one list.
@@ -28,8 +28,8 @@ export const LAUNCH_FLAGS = Object.freeze({
   usageEvents: true,
   entryLinks: true,
   scoringV2: true,
-  shortPlan: false,
-  studioShell: false,
+  shortPlan: true,   // 20 Dec 2026: QK "Turn on everything"
+  studioShell: true, // 20 Dec 2026: QK "Turn on everything"
 });
 export const LAUNCH_NAMES = Object.freeze([...Object.keys(LAUNCH_FLAGS), 'render3d']);
 

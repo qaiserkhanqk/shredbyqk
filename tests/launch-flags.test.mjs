@@ -46,8 +46,8 @@ check('the 100,000-person study records and reports the build ID', /buildIdFrom\
 
 /* ---------- Launch switches ---------- */
 check('default: every switch is on (the behaviour before the switches existed)', LAUNCH_FLAGS.usageEvents === true && LAUNCH_FLAGS.entryLinks === true && LAUNCH_FLAGS.scoringV2 === true);
-// 20 Dec 2026: studioShell (QK Studio preview) is the one switch that ships OFF; the classic app is the default.
-check('studioShell ships off and reads the saved owner switch', LAUNCH_FLAGS.studioShell === false && launchFlag('studioShell', mem()) === false && launchFlag('studioShell', mem({ [LAUNCH_KEY]: '{"studioShell":true}' })) === true);
+// 21 Dec 2026: QK "Turn on everything" (20 Dec): this switch now ships ON; the checks follow the new default.
+check('studioShell and shortPlan ship on, and a saved owner switch can still turn each off', LAUNCH_FLAGS.studioShell === true && LAUNCH_FLAGS.shortPlan === true && launchFlag('studioShell', mem()) === true && launchFlag('studioShell', mem({ [LAUNCH_KEY]: '{"studioShell":false}' })) === false && launchFlag('shortPlan', mem({ [LAUNCH_KEY]: '{"shortPlan":false}' })) === false);
 check('3D rendering reuses the existing anatomy viewer switch', launchFlag('render3d', mem()) === MOVEMENT_FLAGS.anatomyViewer && LAUNCH_NAMES.includes('render3d') && !('render3d' in LAUNCH_FLAGS));
 const s1 = mem(); setLaunchFlag('entryLinks', false, s1);
 check('switches are independent: one off leaves the others on', launchFlag('entryLinks', s1) === false && launchFlag('usageEvents', s1) === true && launchFlag('scoringV2', s1) === true && launchFlag('render3d', s1) === MOVEMENT_FLAGS.anatomyViewer);

@@ -9,8 +9,9 @@ const seq = xs => { let i = 0; return () => xs[i++ % xs.length]; };
 
 // 19 Dec 2026, deliberate change (QK final brief §3: keep unvalidated testing out of the public experience): the switch
 // is renamed listeningPractice and OFF for clients. Was (18 Dec): hearingCheck on by default.
-ok('switch exists, is off by default and is labelled Listening practice', () => {
-  assert.equal(PROTO_FLAGS.listeningPractice.default, false); assert.match(PROTO_FLAGS.listeningPractice.label, /Listening practice/); assert.ok(!('hearingCheck' in PROTO_FLAGS));
+// 21 Dec 2026: QK "Turn on everything" (20 Dec): this switch now ships ON; the checks follow the new default.
+ok('switch exists, is on by default and is labelled Listening practice', () => {
+  assert.equal(PROTO_FLAGS.listeningPractice.default, true); assert.match(PROTO_FLAGS.listeningPractice.label, /Listening practice/); assert.ok(!('hearingCheck' in PROTO_FLAGS));
 });
 ok('triplets: three different digits, never 7, never the same as the last one', () => {
   let prev = null;
