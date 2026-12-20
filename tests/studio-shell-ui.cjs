@@ -69,7 +69,9 @@ async function signIn(p, url) {
     check('classic: urgent help is one tap from Mind', await screen(A.p) === 'help', await screen(A.p));
     const classicLinks = await openLinks(A.c, '');
     check('classic: every old deep link opens a real screen', Object.values(classicLinks).every(Boolean), JSON.stringify(classicLinks));
-    check('classic: no Studio file is requested', !A.requested.some(u => /studio|fonts\/inter/.test(u)), A.requested.filter(u => /studio|inter/.test(u)).join());
+    // 20 Dec 2026: the gate module js/studio-shell.js is always imported (it decides); js/studio*.js without "-shell" is the
+    // separate recording tool. What must never load in classic is the Studio look: its stylesheet, font and images.
+    check('classic: no Studio stylesheet, font or image is requested', !A.requested.some(u => /^\/(css\/studio\.css|fonts\/inter\/|img\/studio\/)/.test(u)), A.requested.filter(u => /css\/studio|inter|img\/studio/.test(u)).join());
     check('classic: no page errors', !A.errs.length, A.errs.join(' | '));
     await A.c.close();
 
@@ -125,6 +127,14 @@ async function signIn(p, url) {
       }
     }
     check('studio: no horizontal overflow at 320/375/390/402/430 on the five', !over.length, over.join(', '));
+    // Tab names and Home's day labels stay on one line at every width (a wrapped "My / Health" or "Toda / y" read badly at 320).
+    const wraps = [];
+    for (const w of WIDTHS) {
+      await B.p.setViewportSize({ width: w, height: 868 }); await B.p.evaluate(() => window.__shred.tab('today', 'tab')); await wait(B.p, 300);
+      const r = await B.p.evaluate(() => [...document.querySelectorAll('.tabs nav button:not([hidden]), #today .tcal-d .tcal-w')].filter(x => { const lh = parseFloat(getComputedStyle(x).lineHeight) || parseFloat(getComputedStyle(x).fontSize) * 1.4; const t = x.matches('button') ? [...x.childNodes].filter(n => n.nodeType === 3).map(n => { const rg = document.createRange(); rg.selectNodeContents(n); return rg.getClientRects().length; }) : [x.getClientRects().length && Math.round(x.getBoundingClientRect().height / lh)]; return t.some(k => k > 1); }).map(x => x.textContent.trim()));
+      if (r.length) wraps.push(`${w}: ${r.join('/')}`);
+    }
+    check('studio: tab names and day labels on one line at every width', !wraps.length, wraps.join('; '));
     // Back leaves Studio consistent: the classic back stack is used
     await B.p.setViewportSize({ width: 390, height: 844 });
     await B.p.evaluate(() => window.__shred.tab('longevity', 'tab')); await wait(B.p, 300);

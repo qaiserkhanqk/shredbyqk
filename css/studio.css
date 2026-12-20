@@ -203,3 +203,9 @@ html[data-qk-theme="studio"] .st-shortcuts { display: flex; flex-wrap: wrap; gap
 /* One accent system. The patch-02 preview rules in css/styles.css tint cards per screen through --qs-rgb; with the
    shell on, that tint follows the brief's area accent above (one source, so a screen never shows two accents). */
 html[data-qk-theme="studio"][data-st-area] body { --qs-rgb: var(--st-accent-rgb) !important; }
+
+/* Narrow phones (≤ 340 px, e.g. 320): Inter is wider than Figtree. Keep tab names and day labels on one line. */
+@media (max-width: 340px) {
+  html[data-qk-theme="studio"] .tabs nav button { font-size: 10.5px; letter-spacing: -.02em; white-space: nowrap; }
+  html[data-qk-theme="studio"] .tcal-d .tcal-w { font-size: 10px; letter-spacing: -.03em; white-space: nowrap; }
+}
