@@ -85,6 +85,8 @@ const meal = (id, at, name) => ({ id, at, meal: 'lunch', name });
   ok('another account\'s data is stored: tab A does not write', r === false && A.saveProblem() === 'owner');
   ok('…the other account\'s data is untouched (nothing of A\'s mixed in)', s.ownerUid === 'client-b' && s.sessions.length === 1 && s.sessions[0].reps === 9, s);
   ok('…and tab A now holds the stored state, not its person\'s records', a.ownerUid === 'client-b' && !a.sessions.some(x => x.ex === 'squat'));
+  a.sessions.push({ at: 4, ex: 'squat', reps: 8 }); // a set ticked on tab A's still-open workout screen
+  ok('…and tab A writes nothing more until it is reloaded (its open screens belong to the old account)', A.save(a) === false && A.saveProblem() === 'owner' && stored().sessions.length === 1);
 }
 {
   mem.clear();
@@ -93,6 +95,8 @@ const meal = (id, at, name) => ({ id, at, meal: 'lunch', name });
   a.sessions.push({ at: 2, ex: 'squat', reps: 6 });
   ok('data deleted in another tab: this tab does not write it back', A.save(a) === false && A.saveProblem() === 'deleted' && mem.get(KEY) === undefined);
   ok('…and drops its copy', a.sessions.length === 0 && !a.ownerUid);
+  a.sessions.push({ at: 3, ex: 'squat', reps: 7 });
+  ok('…and writes nothing more until it is reloaded', A.save(a) === false && mem.get(KEY) === undefined);
 }
 {
   mem.clear();

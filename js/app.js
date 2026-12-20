@@ -353,7 +353,8 @@ let otherWarned = false;
 function otherWindow(kind) {
   if (kind === 'owner' || kind === 'deleted') {
     owner.bump();
-    if (!otherWarned) { otherWarned = true; try { toast(kind === 'deleted' ? 'The data on this phone was deleted in another window of the app, so this window has nothing left to save.' : 'Another window of the app is signed in to a different account, so this window did not save over it.'); } catch {} }
+    // Nothing more is saved from this window (js/store.js): reloading shows what is on the phone now.
+    if (!otherWarned) { otherWarned = true; try { toastAct(kind === 'deleted' ? 'The data on this phone was deleted in another window of the app. Reload this window to carry on: nothing more is saved from it.' : 'Another window of the app now holds a different account\'s data. Reload this window to carry on: nothing more is saved from it.', 'Reload', () => location.reload()); } catch {} }
   }
   // Show what is stored now, unless the person is typing (the next render picks it up).
   if (document.hidden || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;

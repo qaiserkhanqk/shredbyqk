@@ -20,7 +20,8 @@ const blank = () => ({ profile: { name: '', sex: 'male', heightCm: '', weeklyGoa
  *   • never across accounts (js/owner.js): when the stored data belongs to another account than this tab's copy, nothing
  *     is merged and nothing is written; this tab takes the stored state instead and save() reports 'owner'. When the
  *     stored data was deleted elsewhere ("Delete all my data" in another tab), this tab drops its copy and reports
- *     'deleted' rather than writing the deleted history back.
+ *     'deleted' rather than writing the deleted history back. In both cases the tab writes nothing more until it is
+ *     reloaded: its open screens (a workout list, a meal sheet) belong to the old data.
  * Limit: localStorage has no lock across browser processes, so two writes in the same few milliseconds from two tabs
  * can still race; the revision chain lets the losing tab merge its records back when the other tab's write reaches it.
  */
@@ -29,6 +30,7 @@ let live = null;          // the object load() handed out: the one merged into w
 let baseRaw = null;       // the stored text this tab last read or wrote (null: nothing stored yet)
 let lastId = null;        // the revision of baseRaw
 let problem = null;       // why the last save() did not write: 'full' | 'owner' | 'deleted' | null
+let held = null;          // 'owner' | 'deleted': another window changed whose data this is; no more writes until a reload
 const known = new Map();  // revision → stored text, for the last few revisions this tab read or wrote
 const remember = (id, raw) => { if (!id) return; known.delete(id); known.set(id, raw); while (known.size > 4) known.delete(known.keys().next().value); };
 let seq = 0;
@@ -54,6 +56,9 @@ export const saveProblem = () => problem;
  *  `replace: true` (restoring a backup file): write this state as it is, without merging with what is stored. */
 export function save(s, { replace = false } = {}) {
   problem = null;
+  // The screens of this window were built for the previous data: a set ticked now would land in another account's
+  // records (or bring deleted ones back). Nothing more is written from this window until it is reloaded.
+  if (held && !replace) { problem = held; return false; }
   if (!live) live = s;
   for (const k of META) if (k in s) delete s[k];
   let parent = lastId;
@@ -62,7 +67,7 @@ export function save(s, { replace = false } = {}) {
     try { raw = localStorage.getItem(KEY); } catch (e) { console.warn('save failed', e); problem = 'full'; return false; }
     if (raw !== baseRaw) {
       const r = reconcile(s, raw);
-      if (r !== 'merged' && r !== 'fresh') { problem = r; return false; }
+      if (r !== 'merged' && r !== 'fresh') { problem = held = r; return false; }
       parent = lastId;
     }
   }
@@ -117,6 +122,7 @@ export function watch(onChange = () => {}, w = globalThis.window) {
     if (raw === baseRaw) return;
     const kind = reconcile(live, raw);
     if (kind === 'fresh') return;
+    if (kind === 'owner' || kind === 'deleted') held = kind;
     // This tab had records the other write did not include (it was written without seeing ours): store the merge.
     if (kind === 'merged' && raw != null && canon(live) !== canon({ ...blank(), ...strip(parse(raw) || {}) })) save(live);
     try { onChange({ kind }); } catch (err) { console.warn('store watch', err); }
@@ -189,7 +195,7 @@ function adoptList(t, v) {
 }
 
 /** Tests only: forget what this module read or wrote. */
-export function _resetForTests() { live = null; baseRaw = null; lastId = null; problem = null; known.clear(); }
+export function _resetForTests() { live = null; baseRaw = null; lastId = null; problem = null; held = null; known.clear(); }
 
 const day = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 
