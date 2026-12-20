@@ -282,13 +282,12 @@ function longevityPage(box, ctx) {
   const lastBlood = bl.regions.flatMap(r => r.rows).sort((a, b) => b.at - a.at)[0];
   const vit = [...(S.vitals || [])].filter(v => Number.isFinite(v?.at)).sort((a, b) => b.at - a.at)[0];
   const fa = [...(S.fitage || [])].filter(v => Number.isFinite(v?.at)).sort((a, b) => b.at - a.at)[0];
-  const fam = S.family && Object.keys(S.family).length;
   const row = (go, name, val, src) => `<button type="button" class="st-row" data-stgo="${go}"><span><b>${name}</b><br><span class="st-note">${val}</span></span><span class="st-src">${src}</span></button>`;
   box.innerHTML = `<section class="st-card st-checkup" data-st="checkup"><p class="st-eyebrow">My check-up</p>
     ${row('bloods', 'Blood results', lastBlood ? `Last report ${esc(fmtDay(lastBlood.date))} · ${bl.total} result${bl.total === 1 ? '' : 's'}` : 'None saved', 'Lab or clinic')}
     ${row('vitals', 'Body check', vit ? `Last checked ${esc(ago(vit.at, now))}. Not live.` : 'Not checked yet', 'Phone camera')}
     ${row('fitage', 'Aerobic fitness', fa ? `Last test ${esc(fmtAt(fa.at))}` : 'No test yet', 'Your test')}
-    ${row('family', 'Family history', fam ? 'Saved' : 'Not added', 'You told us')}
+    ${row('family', 'Family history', 'Open to see or change', 'You told us')}
     <button type="button" class="st-cta" data-stgo="bloods">${bl.total ? 'Open blood results' : 'Add blood results'}</button>
     <p class="st-note">Dated records only. Each says where it came from; a missing one stays missing.</p></section>`;
   wire(box, ctx);
@@ -312,7 +311,7 @@ const SUMMARY = {
   scalp: () => ({ lines: [], note: 'Guided partings, an easy retake, and raw photos you can delete.', act: ['Take scalp photos', '#scalp .card, #scalp .stack'] }),
   senses: () => ({ lines: [], note: 'Eyes and ears are kept separate. This is a symptom check, not an eye or hearing test.', act: ['Check a symptom', '#senses .card, #senses .stack'] }),
   hearing: () => ({ lines: [], note: 'Listening practice only. It is not a hearing test.', act: ['Open practice', '#hearing .card, #hearing .stack'] }),
-  family: S => ({ lines: [S.family ? 'Family history saved' : 'Not added yet'], note: 'A relative\'s condition is never counted as yours. It only shapes general tips if you switch that on.', act: ['Add or change', '#famRoot'] }),
+  family: () => ({ lines: ['Kept on this phone, on its own screen below'], note: 'A relative\'s condition is never counted as yours. It only shapes general tips if you switch that on.', act: ['Add or change', '#famRoot'] }),
 };
 function lastOf(ats, label) { const a = ats.filter(Number.isFinite); return a.length ? `${label}: ${fmtAt(Math.max(...a))}` : `${label}: none yet`; }
 const PAGES = {
