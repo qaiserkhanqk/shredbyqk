@@ -120,3 +120,9 @@ row: granting the camera never counts as consent to upload, and a consent never 
     Asia/Dubai by design (exit 2, "Run with TZ=Asia/Dubai"); they pass in Dubai.
 - Because the chain stops at the first failure, the 200 commands after `domaintrain-perf` were run one by one in both
   zones with the same environment (script: `consent-rest.sh` in the session scratchpad).
+
+Browser tests: **not run.** The fixtures in `tests/food.e2e.cjs`, `tests/foodcam-ui.cjs` and
+`tests/snap-review-1219.cjs` were updated to the per-account consent record, but the shared browser lock was held by
+other helpers' full `e2e.cjs` runs for about 50 minutes, so they never started. Run them one at a time with
+`run-browser.sh` before merging.
+
