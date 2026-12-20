@@ -5,7 +5,10 @@ let fails = 0;
 const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
 const ids = g => g.items.map(i => i.id).join();
 const NOW = new Date(2026, 10, 29, 12).getTime(), DAY = 864e5;
-const base = { age: 30, sex: 'male', goal: 'muscle', trainDays: 4, proteinAvg: 150, proteinTarget: 150, fishDays: 3, loggedDays: 10, flags: [] };
+// 20 Dec 2026 (QK's final decision, pre-launch brief §4): doses show only once the health question is answered, so the
+// dose tests below use an adult who confirmed "no conditions, no regular medicines" (confirmedNone). The unanswered case
+// is tested in tests/supp-eligibility.test.mjs.
+const base = { age: 30, sex: 'male', goal: 'muscle', trainDays: 4, proteinAvg: 150, proteinTarget: 150, fishDays: 3, loggedDays: 10, flags: [], confirmedNone: true };
 
 const g = guide(base);
 check('lifter eating fish and enough protein: creatine, vitamin D, caffeine before training, magnesium (4 days) only', ids(g) === 'creatine,vitd,caffeine,magnesium', ids(g));
@@ -26,9 +29,12 @@ check('vitamin D result of 30 → 2,000 IU and "show your doctor"', /2,000 IU/.t
 const veg = guide({ ...base, flags: ['veg'] });
 check('vegetarian: B12, algae oil (not fish oil), plant protein wording', ids(veg).includes('b12') && /Algae oil/.test(veg.items.find(i => i.id === 'omega3').name));
 const pcos = guide({ ...base, sex: 'female', flags: ['pcos'] });
-check('PCOS: myo-inositol 2 g twice a day, limited evidence, tell your doctor', /2 g twice a day/.test(pcos.items.find(i => i.id === 'inositol').dose) && pcos.items.find(i => i.id === 'inositol').evidence === 'Limited evidence' && /doctor/.test(pcos.items.find(i => i.id === 'inositol').caution));
+// 20 Dec 2026 (QK's final decision, pre-launch brief §4; QK's supplements policy: dosed suggestions only with no declared
+// condition or medicine): PMOS is a declared condition, so inositol and berberine keep their reason, evidence and
+// warnings but show no number. Before this, inositol showed "2 g twice a day" next to "tell your doctor".
+check('PCOS: myo-inositol listed, limited evidence, tell your doctor, and no number (a declared condition)', !/\d/.test(pcos.items.find(i => i.id === 'inositol').dose) && /pharmacist or doctor/.test(pcos.items.find(i => i.id === 'inositol').dose) && pcos.items.find(i => i.id === 'inositol').evidence === 'Limited evidence' && /doctor/.test(pcos.items.find(i => i.id === 'inositol').caution));
 const ber = pcos.items.find(i => i.id === 'berberine');
-check('PCOS: berberine is "ask your doctor first", never a default dose', ber.askFirst === true && /Only with your doctor/.test(ber.dose) && /Never in pregnancy/.test(ber.caution) && /metformin/.test(ber.why));
+check('PCOS: berberine is "ask your doctor first", never a dose', ber.askFirst === true && !/\d/.test(ber.dose) && /Never in pregnancy/.test(ber.caution) && /metformin/.test(ber.why));
 check('PCOS: says training, protein and weight come first', pcos.notes.some(n => /strongest evidence/.test(n)));
 check('pregnant or breastfeeding → no list at all', guide({ ...base, flags: ['pregnant', 'pcos'] }).items.length === 0 && /doctor or midwife/.test(guide({ ...base, flags: ['pregnant'] }).blocked));
 check('under 18 → no list', guide({ ...base, age: 16 }).items.length === 0 && /adults/.test(guide({ ...base, age: 16 }).blocked));
@@ -68,7 +74,9 @@ check('berberine → only if your doctor agrees, never a dose check', V('Berberi
 check('iron → only with a blood test', V('Iron', '18 mg').kind === 'doctor' && /blood test/.test(V('Iron', '18 mg').text));
 check('under 18 → no check at all', V('Creatine', '5 g', { ...base, age: 16 }).kind === 'blocked' && /adults/.test(V('Creatine', '5 g', { ...base, age: 16 }).text));
 check('pregnant or breastfeeding → the doctor or midwife decides, no dose verdict', ['Creatine', 'Vitamin D3', 'Turmeric'].every(x => V(x, '5 g', { ...base, flags: ['pregnant'] }).kind === 'doctor') && /doctor or midwife/.test(V('Vitamin D3', '1000 IU', { ...base, flags: ['pregnant'] }).text));
-check('kidney disease → creatine and magnesium go to the kidney doctor; vitamin D still checked', V('Creatine', '5 g', { ...base, flags: ['kidney'] }).kind === 'doctor' && V('Magnesium', '200 mg', { ...base, flags: ['kidney'] }).kind === 'doctor' && /kidney doctor/.test(V('Creatine', '5 g', { ...base, flags: ['kidney'] }).text) && V('Vitamin D3', '1000 IU', { ...base, flags: ['kidney'] }).kind === 'ok');
+check('kidney disease → creatine and magnesium go to the kidney doctor; vitamin D goes to the pharmacist or doctor, no number', V('Creatine', '5 g', { ...base, flags: ['kidney'] }).kind === 'doctor' && V('Magnesium', '200 mg', { ...base, flags: ['kidney'] }).kind === 'doctor' && /kidney doctor/.test(V('Creatine', '5 g', { ...base, flags: ['kidney'] }).text) && V('Vitamin D3', '1000 IU', { ...base, flags: ['kidney'] }).kind === 'doctor' && !/\d/.test(V('Vitamin D3', '1000 IU', { ...base, flags: ['kidney'] }).text));
+// 20 Dec 2026: vitamin D with kidney disease used to be judged "a usual dose"; a declared condition now means the
+// pharmacist or doctor judges every dose (QK's final decision, pre-launch brief §4).
 check('thyroid → ashwagandha to the doctor; heart → caffeine to the doctor', V('Ashwagandha', '600 mg', { ...base, flags: ['thyroid'] }).kind === 'doctor' && V('Caffeine', '200 mg', { ...base, flags: ['heart'] }).kind === 'doctor');
 check('regular medication → every verdict adds "check with your doctor or pharmacist"', ['Creatine', 'Turmeric', 'Vitamin D3'].every(x => /doctor or pharmacist/.test(V(x, '5 g', { ...base, flags: ['meds'] }).caution)));
 const said = JSON.stringify(['Creatine', 'Vitamin D3', 'Magnesium', 'Caffeine', 'Turmeric', 'Berberine', 'Iron', 'Ashwagandha', 'Omega 3'].flatMap(x => ['', '1 g', '5000 IU', '900 mg'].map(d => V(x, d))));

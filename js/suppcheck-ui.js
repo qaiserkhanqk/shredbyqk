@@ -11,7 +11,7 @@ let X = null, open = false, pick = '';
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
-const TONE = { fits: 'good', food: 'info', little: 'info', over: 'warn', doctor: 'warn', advised: 'info', unknown: 'muted', unclear: 'warn' };
+const TONE = { fits: 'good', food: 'info', little: 'info', over: 'warn', doctor: 'warn', advised: 'info', unknown: 'muted', unclear: 'warn', pending: 'muted' };
 
 /** Everything assess() needs, from the app state. Exported for tests. deps: { now, MICRO (js/nutrition.js), cycleStatus } */
 export function context(S = {}, { now = Date.now(), MICRO = {}, cycleStatus = null } = {}) {

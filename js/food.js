@@ -576,14 +576,17 @@ function suppContext() {
     vitD: vitD ? vitD.si : null, flags: [...new Set([...SUPP.declaredFlags(S), ...(veg ? ['veg'] : [])])],
     confirmedNone: F().supp?.confirmedNone === true || p.healthConfirmedNone === true,
     // The shared dose rule needs the age band and the life stage too (js/supplements.js doseGate, checks 14-15).
-    minor: SUPP.contextOf(S).minor, lifeStage: SUPP.contextOf(S).lifeStage };
+    minor: SUPP.contextOf(S).minor, lifeStage: SUPP.contextOf(S).lifeStage, adult: SUPP.contextOf(S).adult };
 }
+/** The shared eligibility gate for this person (js/supplements.js doseGate), for the chat guard and Food's own lines. */
+export function suppGate() { try { return SUPP.doseGate(suppContext()); } catch { return { why: 'unknown', block: false, sentence: 'The app shows no supplement doses right now.', action: null }; } }
 const noDoses = c => SUPP.doseGate(c)?.why === 'age'; // under 18 by age or age band: no list of their own either
 /** For Muhammad: the guide as a short list, and the client's own list with the app's check of each. */
 export function chatSupplements() {
   const c = suppContext(), g = SUPP.guide(c), took = new Set(F().supp?.ticks?.[dayKey(Date.now())] || []);
   const mine = (F().supp?.mine || []).map(m => { const v = SUPP.check(m, c); return { name: m.name, dose: m.dose || '', time: SUPP.TIMES.find(t => t.id === m.time)?.label || '', kind: v.kind, check: v.text, takenToday: took.has(m.id) }; });
-  return g.blocked ? { blocked: g.blocked, mine: noDoses(c) ? [] : mine } : { items: g.items.map(i => ({ name: i.name, dose: i.dose, askFirst: !!i.askFirst })), mine };
+  // 20 Dec 2026 (QK's final decision): under the gate Muhammad names the items without a number and says the one missing answer.
+  return g.blocked ? { blocked: g.blocked, mine: noDoses(c) ? [] : mine } : { items: g.items.map(i => ({ name: i.name, dose: i.dose, askFirst: !!i.askFirst, withheld: i.withheld || null })), mine, gateLine: g.gateLine || null };
 }
 /* My supplements: what they take, a daily tick (stored per day key, like water), and the app's check of each one. */
 const suppTook = () => new Set(viewDays < 0 ? [] : F().supp?.ticks?.[dayKey(viewT())] || []);
@@ -599,7 +602,7 @@ function mySuppHTML(c) {
   const names = [...new Set([...SUPP.CHOICES.map(x => x.name), ...SUPP.guide(c).items.filter(i => !i.askFirst).map(i => i.name)])];
   const rows = extra.map(m => { const v = SUPP.check(m, c), t = SUPP.TIMES.find(x => x.id === m.time);
     return `<div class="supp mine v-${v.kind}" data-mysupp="${esc(m.id)}"><div class="supp-top"><b>${esc(m.name)}</b>${future ? '' : `<button type="button" class="ghost supp-tick ${took.has(m.id) ? 'on' : ''}" data-supptick="${esc(m.id)}" aria-pressed="${took.has(m.id)}" aria-label="${esc(m.name)} taken ${esc(when)}">${took.has(m.id) ? '✓ ' + tr('Taken') : tr('Take')}</button>`}</div>
-      <span class="data small">${esc([m.dose, t ? tr(t.label) : '', m.contains ? `${tr('Contains')}: ${m.contains}` : ''].filter(Boolean).join(' · '))}</span><span class="small supp-check">${esc(v.text)}</span>${v.caution ? `<span class="muted small">${esc(v.caution)}</span>` : ''}
+      <span class="data small">${esc([m.dose, t ? tr(t.label) : '', m.contains ? `${tr('Contains')}: ${m.contains}` : ''].filter(Boolean).join(' · '))}</span>${v.kind === 'recorded' ? '' : `<span class="small supp-check">${esc(v.text)}</span>`}${v.caution ? `<span class="muted small">${esc(v.caution)}</span>` : ''}
       <button type="button" class="linkbtn" data-suppdel="${esc(m.id)}" aria-label="Remove ${esc(m.name)} from my supplements">${tr('Remove')}</button></div>`; }).join('');
   const gaps = x => x.unresolved?.length ? ` Not complete: the amount for ${esc(SUPP.unresolvedText(x.unresolved))} isn't counted. Correct it (remove the item and add it again with the amount and unit from the label).` : '';
   const totHTML = tot.length ? `<div class="supp-totals" id="suppTotals"><span class="eyebrow">${tr('Daily totals')}</span>${tot.map(x => `<p class="small${x.over ? ' over' : ''}${x.unresolved?.length ? ' incomplete' : ''}" style="margin:0" data-supptot="${x.key}"${x.unresolved?.length ? ' data-suppincomplete="1"' : ''}><b>${esc(x.name)}: ${x.amount > 0 ? `${x.unresolved?.length ? 'at least ' : ''}${fmt(x.amount)} ${x.unit}` : 'amount not known'}</b>${x.sources.length ? ` from ${esc(x.sources.join(' + '))}` : ''}. ${x.over
@@ -653,9 +656,11 @@ function renderSuppToday(focusId) {
   // Projected (everything on the list) and taken (marked Taken that day) are kept apart (js/supplements.js dayStatus,
   // 19 Dec 2026): the list's total is never called "today", and its warning stays through Skip and Undo.
   const ds = SUPP.dayStatus(mine, id => (future ? null : suppMark(id, day)), SUPP.foodCaffeine(dayFood));
+  // 20 Dec 2026 (QK's final decision): the gate's reason is said once for the list, not on every row.
+  const gate = SUPP.doseGate(c);
   const rows = mine.map(m => {
     const v = SUPP.check(m, c), t = SUPP.TIMES.find(x => x.id === m.time), mk = future ? null : suppMark(m.id, day);
-    const warns = [...(['above', 'doctor', 'blocked', 'unclear'].includes(v.kind) ? [v.text] : []),
+    const warns = [...(['above', 'doctor', 'blocked', 'unclear'].includes(v.kind) && v.text !== gate?.check ? [v.text] : []),
       ...ds.projected.filter(x => x.sources.includes(m.name)).map(x => `${x.name}: ${fmt(x.amount)} ${x.unit} a day if you take everything on your list, above the usual daily limit of ${fmt(x.max)} ${x.unit}.`),
       ...ds.taken.filter(x => x.sources.includes(m.name)).map(x => `${x.name}: ${fmt(x.amount)} ${x.unit} from what you marked taken ${when}, above the usual daily limit of ${fmt(x.max)} ${x.unit}.`)];
     const meta = [m.dose, t ? tr(t.label) : ''].filter(Boolean).join(' · ');
@@ -668,6 +673,7 @@ function renderSuppToday(focusId) {
   const tally = [n.taken ? `${n.taken} ${tr('taken')}` : '', n.skipped ? `${n.skipped} ${tr('skipped')}` : '', n.unknown ? `${n.unknown} ${tr('not marked')}` : ''].filter(Boolean).join(' · ');
   box.innerHTML = `<div class="card-head"><b>${tr('My supplements')}</b>${mine.length && !future ? `<span class="data small" data-supptally aria-label="${esc(tally)}">${done} / ${mine.length} ${tr('marked')}</span>` : ''}</div>
     ${mine.length && !future && done ? `<p class="muted small" style="margin:0" data-suppcounts>${esc(tally)}</p>` : ''}
+    ${mine.length && gate && !gate.block ? `<p class="muted small" style="margin:0" data-suppgate="${esc(gate.why)}">${esc(gate.sentence)}</p>` : ''}
     ${mine.length ? rows : `<p class="muted small" style="margin:0">${tr('None saved.')}</p>`}
     ${future && mine.length ? `<p class="muted small" style="margin:0">${tr('You can mark these on the day.')}</p>` : ''}
     <button type="button" class="linkbtn supp-manage" data-suppmanage>${tr('Manage supplements')}</button>`;
@@ -727,12 +733,15 @@ function renderSupp() {
   const takeBtn = i => { const m = onList(i.id), on = !!m && took.has(m.id);
     return future || noDoses(c) ? '' : `<button type="button" class="ghost supp-tick ${on ? 'on' : ''}" data-supptake="${esc(i.id)}" data-suppname="${esc(i.name)}" data-suppdose="${esc(i.dose)}" aria-pressed="${on}" aria-label="${esc(i.name)} taken ${esc(suppWhen())}">${on ? '✓ ' + tr('Taken') : tr('Take')}</button>`; };
   // Folded until opened (QK, 2026-11-30: less on the Food page); stays open while they change their answers.
+  // 20 Dec 2026: under the dose gate, its one sentence and one action come before the list, so they are read first.
   box.innerHTML = `<details id="suppDet"${suppOpen || document.body.classList.contains('unfold') ? ' open' : ''}><summary class="card-head fold-sum"><b>Your supplement guide</b><span class="muted small">food first</span></summary>
     <div class="fq"><span class="eyebrow">Anything the app should know?</span><div class="chips-wrap">${SUPP.FLAGS.map(f => `<button type="button" class="mchip ${mine.has(f.id) || c.flags.includes(f.id) ? 'on' : ''}" data-suppflag="${f.id}" aria-pressed="${mine.has(f.id) || c.flags.includes(f.id)}">${esc(f.label)}</button>`).join('')}</div></div>
+    ${g.gateLine ? `<p class="small" style="margin:0" id="suppGate" data-gate="${esc(g.gate)}">${esc(g.gateLine.text)}</p>` : ''}
+    ${g.gate === 'unconfirmed' ? '<div class="btn-row"><button type="button" class="ghost" data-suppconfirm>I have no health conditions and take no regular medicines</button></div>'
+      : g.gateLine?.action?.id === 'age' ? `<div class="btn-row"><button type="button" class="ghost" data-go="progress" data-scrollto="#meCard" data-suppage>${esc(g.gateLine.action.label)}</button></div>` : ''}
     ${g.blocked ? `<p class="small" style="margin:0" id="suppBlocked">${esc(g.blocked)}</p>` : g.items.map(i => `<div class="supp ${i.askFirst ? 'ask' : ''}" data-supp="${i.id}"><div class="supp-top"><b>${esc(i.name)}</b>${i.askFirst ? '' : takeBtn(i)}</div>
       <span class="data small">${esc(i.dose)}</span><span class="small">${esc(i.when)} ${esc(i.why)}</span>${i.caution ? `<span class="muted small">${esc(i.caution)}</span>` : ''}${(() => { const m = !i.askFirst && onList(i.id); if (!m) return ''; const v = SUPP.check(m, c);
       return `<span class="small supp-check v-${v.kind}">${esc(tr('On your list'))}${m.dose ? ` (${esc(m.dose)})` : ''}: ${esc(v.text.replace(/^On your guide\. /, ''))}</span><button type="button" class="linkbtn" data-suppdel="${esc(m.id)}" aria-label="Remove ${esc(i.name)} from my supplements">${tr('Remove')}</button>`; })()}</div>`).join('')}
-    ${!g.blocked && c.age >= 18 && !c.confirmedNone && !c.flags.length ? '<div class="btn-row"><button type="button" class="ghost" data-suppconfirm>I have no health conditions and take no regular medicines</button></div>' : ''}
     ${g.notes.map(n => `<p class="muted small" style="margin:0">${esc(n)}</p>`).join('')}
     ${mySuppHTML(c)}
     <p class="muted small" style="margin:0">General guidance from published research.</p></details>`;

@@ -46,7 +46,9 @@ ok(Q, 'js/quantity.js exists (one tokenizer for every split path)');
 
 // ---- 1b. the guide's own dose wording (a range) keeps its old reading; the same range typed by a person is unclear ----
 {
-  const c = { age: 30, flags: [] }, dose = '1,000–2,000 IU (25–50 µg) a day';
+  // 20 Dec 2026 (QK's final decision, pre-launch brief §4): a verdict needs the health question answered, so this reading
+  // test uses a confirmed adult; the unanswered case is in tests/supp-eligibility.test.mjs.
+  const c = { age: 30, flags: [], confirmedNone: true }, dose = '1,000–2,000 IU (25–50 µg) a day';
   eq(SU.check({ name: 'Vitamin D3', dose, guide: true }, c).kind, 'ok', 'guide item: its range reads as before (no correction asked for)');
   eq(SU.totals([{ name: 'Vitamin D3', dose, guide: true }]).find(x => x.key === 'vitd')?.amount, 1000, 'guide item: counted at the low end, as before');
   eq(SU.check({ name: 'Vitamin D3', dose }, c).kind, 'unclear', 'typed range: the app asks for one amount');

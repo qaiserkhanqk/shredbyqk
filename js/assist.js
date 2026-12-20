@@ -130,6 +130,9 @@ export function answer(intent, c, L = 'en') {
     // Their own list (Food → My supplements), with the app's check of each dose.
     const own = G.mine?.length ? `\nWhat you take:\n${G.mine.map(m => `• ${m.name}${m.dose ? ` ${m.dose}` : ''}${m.takenToday ? ' (taken today)' : ''}: ${m.check}`).join('\n')}` : '';
     if (G.blocked) return { reply: G.blocked + own, go: 'food', label: 'Food' };
+    // 20 Dec 2026 (QK's final decision, pre-launch brief §4): eligibility incomplete → names only, no number, the one
+    // missing answer and where to give it. What they already take is still listed (it is a record, not advice).
+    if (G.gateLine) return { reply: `From your training and food log, your guide lists: ${G.items.map(x => x.name).join(', ')}.${own}\n${G.gateLine.text}`, go: G.gateLine.action?.go || 'food', label: G.gateLine.action?.label || 'Food' };
     return { reply: `From your training and food log, your guide is:\n${G.items.map((x, i) => `${i + 1}. ${x.name}: ${x.dose}`).join('\n')}${own}\nFood first. The reasons, the evidence for each and the cautions are in Food. If you have a health condition or take medicine, check with your doctor before starting any of these.`, go: 'food', label: 'Food' };
   }
   if (intent === 'diet-plan') {

@@ -91,6 +91,7 @@ export const VERDICTS = Object.freeze({
   advised: 'Taken on medical advice',
   unknown: "The app can't assess this one",
   unclear: 'Amount needs checking',
+  pending: 'Saved: waiting for your health answer', // 20 Dec 2026: the eligibility gate (js/supplements.js doseGate)
 });
 
 /** Why the person takes it. The evidence table is keyed by these. */
@@ -368,8 +369,11 @@ export function assess(items = [], c = {}) {
   const flags = new Set((c.flags || []).map(f => (f === 'pcos' ? 'pmos' : f)));
   // Minor and life stage come from js/supplements.js doseGate, the one rule every supplement screen asks (19 Dec 2026).
   const gate = doseGate({ ...c, flags: [...flags] });
-  const age = +c.age || null, minor = gate?.why === 'age', noAge = !minor && age == null && c.adult !== true; // c.adult: an adult age band with no exact age
-  const life = gate?.why === 'lifeStage';
+  // 20 Dec 2026 (QK's final decision, pre-launch brief §4): "no age on file" is the gate's own reason too (an "18+" band
+  // counts as a known adult; an unusable age such as 0 or 150 does not), and the other reasons (a medicine, a condition,
+  // the health question unanswered) turn "fits" into no verdict of the app's own: see gated() below.
+  const minor = gate?.why === 'age', noAge = gate?.why === 'noAge';
+  const life = gate?.why === 'lifeStage', soft = gate && !gate.block && !noAge ? gate : null;
   const all = minor ? 'Under 18, ask a parent and your doctor before taking any supplement. The app does not check doses for under-18s.'
     : life ? 'In pregnancy, while breastfeeding or when trying for a baby, your doctor or midwife decides what you take and how much.'
     : noAge ? 'Your age is not on file, so the app cannot check this for you. Add your age in your profile, and ask a pharmacist meanwhile.' : null;
@@ -459,14 +463,23 @@ export function assess(items = [], c = {}) {
     return out('unknown', `${k.name} is in the app's table, but the app has no checked study for "${reason}", so it won't guess whether it helps.`, { notes, src, total: t?.amount });
   };
 
+  // "Fits your reason and profile" is a go-ahead (and some carry a study dose, such as caffeine's mg per kg). Under the
+  // gate the app does not know the profile, so the row is recorded with the gate's one sentence instead. Warnings
+  // (over, doctor, unclear), "little evidence" and "food covers it" are unchanged.
+  const gated = r => {
+    if (!soft || r.verdict !== 'fits') return r;
+    const v = soft.why === 'unconfirmed' ? 'pending' : 'doctor';
+    return { ...r, verdict: v, label: VERDICTS[v], text: soft.why === 'unconfirmed' ? 'Saved. The app says whether this fits you once you answer the health question.' : soft.check, mark: null };
+  };
   const products = (items || []).filter(Boolean).map(p => (p.confirmed === false
     ? { id: p.id, product: p.product, reason: p.reason, pending: true, rows: [] }
-    : { id: p.id, product: p.product, reason: p.reason, pending: false, rows: (p.ingredients || []).map(i => row(p, i)) }));
+    : { id: p.id, product: p.product, reason: p.reason, pending: false, rows: (p.ingredients || []).map(i => gated(row(p, i))) }));
   const notes = ['Supplements add to a good diet; they do not replace it. This check is general information from published studies, not medical advice.'];
   if (!all && c.confirmedNone !== true && ![...flags].some(f => FLAG_WORDS[f])) notes.push("You haven't told the app whether any health condition or regular medicine applies to you. Until you do, read the \"If you have…\" lines under each item.");
+  const gateLine = soft ? { text: soft.sentence, action: soft.action || null, why: soft.why } : noAge ? { text: gate.sentence, action: gate.action, why: 'noAge' } : null;
   const inc = minor ? [] : incomplete;
   if (inc.length) notes.unshift(`This check is not complete: ${inc.map(g => `${g.name} in ${g.product}${g.raw ? ` ("${g.raw}")` : ''} ${g.unclear ? 'needs correcting' : 'has no amount the app can use'}`).join('; ')}. The totals leave these out until you fix them.`);
-  return { products, totals: all && minor ? [] : totals, restricted: all, notes, incomplete: inc, reread: minor ? [] : reread };
+  return { products, totals: all && minor ? [] : totals, restricted: all, notes, incomplete: inc, reread: minor ? [] : reread, gate: gate?.why || null, gateLine };
 }
 
 /** One line per verdict for a summary: { fits: n, little: n, … } over confirmed products. */

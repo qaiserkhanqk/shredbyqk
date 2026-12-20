@@ -222,8 +222,12 @@ const SUPP_SRC = { creatine: 'ISSN position stand (Kreider 2017)', caffeine: 'IS
 const SUPP_KEYS = { creatine: ['creatine'], caffeine: ['caffeine', 'coffee before training', 'pre-workout', 'pre workout'], magnesium: ['magnesium', 'bisglycinate', 'glycinate'],
   glycine: ['glycine'], theanine: ['theanine', 'l-theanine'], ashwagandha: ['ashwagandha', 'ksm-66'], b12: ['b12', 'vitamin b12'], inositol: ['inositol', 'myo-inositol'], berberine: ['berberine'] };
 const fromSupplements = () => {
-  const items = [...guide({ age: 30, trainDays: 4, goal: 'muscle', sleepPoor: true, stressHigh: true, weightKg: 70 }).items,
-    ...guide({ age: 30, flags: ['veg', 'pcos'], sex: 'female' }).items];
+  // 20 Dec 2026: a reference adult who answered the health question (confirmedNone), so the general research dose is
+  // read from the guide. With PCOS the guide sets no number (a declared condition), so inositol and berberine say the
+  // pharmacist or doctor sets it. In the chat, a person whose own answers are incomplete still gets no number
+  // (js/chatui.js guardReply → js/supplements.js chatGuard).
+  const items = [...guide({ age: 30, trainDays: 4, goal: 'muscle', sleepPoor: true, stressHigh: true, weightKg: 70, confirmedNone: true }).items,
+    ...guide({ age: 30, flags: ['veg', 'pcos'], sex: 'female', confirmedNone: true }).items];
   const seen = new Set();
   return items.filter(i => SUPP_SRC[i.id] && !seen.has(i.id) && seen.add(i.id)).map(i => ({
     id: `supp:${i.id}`, topic: 'supplements', keys: SUPP_KEYS[i.id],
