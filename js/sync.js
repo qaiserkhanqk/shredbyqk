@@ -29,6 +29,7 @@ import { forSync as bloodPlanForSync } from './bloodsplan.js';
 import { brainForSync } from './brain-today.js';
 import { shareForSync, markShareSync } from './family.js'; // only an approved share (F1)
 import { pushSets, sessionRow, classSet, legacyCandidates } from './setsync.js'; // every set create, edit and delete (19 Dec 2026, Phase 2)
+import { lockDetailChosen } from './localnotify.js';
 export { sessionRow };
 
 export class Cloud {
@@ -75,7 +76,15 @@ export class Cloud {
    *  never a review or clearance. Servers without the table answer an error, which the caller treats as none. */
   reviewAck() { return this.req(`/rest/v1/review_acks?client_id=eq.${this.uid}&select=review_id,review_rev,acked_at`).then(r => r?.[0] || null); }
   /** Save this phone's push address so check-in reminders reach it while the app is closed. */
-  savePush(sub) { const j = sub.toJSON ? sub.toJSON() : sub; return this.upsert('push_subs', [{ client_id: this.uid, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }], 'endpoint'); }
+  /** Forget this phone's push address for my account (sign-out, 20 Dec 2026): another person signing in here must never
+   *  get my coach's messages or reminders on their lock screen. */
+  dropPush(endpoint) { return this.req(`/rest/v1/push_subs?client_id=eq.${this.uid}&endpoint=eq.${encodeURIComponent(endpoint)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); }
+  // 20 Dec 2026: push_claim (20261220_account_privacy.sql) moves an address left saved for another account on this phone
+  // to me; a server without it gets the plain upsert as before (which RLS refuses for another account's row).
+  async savePush(sub) { const j = sub.toJSON ? sub.toJSON() : sub;
+    try { return await this.req('/rest/v1/rpc/push_claim', { method: 'POST', body: { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth } }); }
+    catch (e) { if (e.status !== 404 && !/push_claim/i.test(e.message || '')) throw e; }
+    return this.upsert('push_subs', [{ client_id: this.uid, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }], 'endpoint'); }
   /** The plan QK edited for me, or null. */
   /** The habits QK assigned me, or null. */
   coachHabits() { return this.req(`/rest/v1/coach_habits?client_id=eq.${this.uid}&select=habits,note,updated_at`).then(r => r?.[0] || null); }
@@ -407,6 +416,9 @@ export async function pushAll(cloud, S, mark = {}) {
   // column still syncs everything else, and the screen says "not available yet" instead of "sent".
   { const fam = shareForSync(S); if (fam !== undefined) {
     try { await cloud.updateMe({ family_share: fam }); markShareSync(S, fam, true); } catch (e) { markShareSync(S, fam, false, e.message); console.warn('family share sync skipped:', e.message); } } }
+  // Lock-screen detail (decision H, 20 Dec 2026): the coach server's web push says only "Shred" unless this account
+  // chose detailed previews. Own try: a server without 20261220_account_privacy.sql still syncs everything else.
+  try { await cloud.updateMe({ push_detail: lockDetailChosen(S, cloud.uid) }); } catch (e) { console.warn('push detail sync skipped:', e.message); }
   // Age goes on its own: if the age column isn't on the server yet, only this fails, not the whole profile sync.
   try { await cloud.updateMe({ age: syncAge(ageNow(S.profile)) }) /* counted forward from when it was entered (js/aigate.js) */; } catch (e) { console.warn('age sync skipped:', e.message); }
   await cloud.updateMe({

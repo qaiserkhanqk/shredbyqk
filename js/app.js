@@ -216,13 +216,14 @@ import * as fightCamp from './fightcamp.js';
 import * as goalW from './goalweight.js';
 import * as routineMod from './routine.js';
 import * as OUT from './eatout.js';
-import { enablePush } from './push.js';
+import { enablePush, dropPush } from './push.js';
 import { renderScoreCard } from './scoreview.js';
 import { allScores } from './scores.js';
 import { weekScore } from './leaderboard.js';
 import { initChat, checkReplies, renderCard as renderChatCard, openAssistant } from './chatui.js';
 import { sanitizePlan } from './dietplan.js';
 import { PHOTO_CONFIG } from './foodphoto.js';
+import { FOODCLOUD_CONFIG } from './foodcloud.js';
 const bodyscanMod = () => import('./bodyscan.js'); // photo body scan (and the pose model it needs) loads on first use
 import { VOICE_CONFIG } from './voicecloud.js';
 import { postureRoutine, needsPhysio, streak as postureStreak } from './posturefix.js';
@@ -427,13 +428,13 @@ async function scheduleWeekNote() {
   try {
     await LN.cancel({ notifications: [{ id: WEEK_NOTE_ID }] });
     // Only for someone who turned training reminders on and hasn't set notifications to off.
-    if (!(S.profile?.name || S.profile?.signedUp) || !S.plan?.days?.length || !S.profile.remind || notifyLevel(S) === 'off') return;
+    if (!(S.profile?.name || S.profile?.signedUp) || !S.plan?.days?.length || !S.profile.remind || notifyLevel(S) === 'off' || motivate.optionalHeld(S)) return; // none during a chosen pause (decision I)
     if ((await LN.checkPermissions()).display !== 'granted') return;
-    await LN.schedule({ notifications: [{ id: WEEK_NOTE_ID, title: 'Your week in review is ready', body: 'Three numbers from last week and one thing for this week.', schedule: { at: new Date(nextMondayMorning()) }, extra: { url: './?tab=today' } }] });
+    await LN.schedule({ notifications: [{ id: WEEK_NOTE_ID, ...LNX.lockText({ title: 'Your week in review is ready', body: 'Three numbers from last week and one thing for this week.', kind: 'update' }), schedule: { at: new Date(nextMondayMorning()) }, extra: { url: './?tab=today' } }] });
   } catch (e) { console.warn('week note', e); }
 }
 if (S.profile) { lifestage.setBreastfeeding(S.profile, 'skin', lifestage.skinSays(S.beauty?.skin?.routine?.answers)); const st = lifestage.skinStage(S.beauty?.skin?.routine?.answers); if (st) lifestage.setLifeStage(S.profile, 'skin', st); } // an answer saved before this wiring (js/lifestage.js)
-initFood({ S, persist: () => persist(), fast: d => lifestage.fastHours(d, S.prefs?.prayer?.city ? prayerOpts() : null), toast: m => toast(m), toastAct: (m, l, fn) => toastAct(m, l, fn), rehab: () => !!S.rehab?.active, onSteps: () => walkNews(), sync: () => syncNow() });
+initFood({ S, persist: () => persist(), fast: d => lifestage.fastHours(d, S.prefs?.prayer?.city ? prayerOpts() : null), toast: m => toast(m), toastAct: (m, l, fn) => toastAct(m, l, fn), rehab: () => !!S.rehab?.active, onSteps: () => walkNews(), sync: () => syncNow(), onLockDetail: on => lockDetailChanged(on) });
 const recorder2 = new SessionRecorder();
 const bar = new BarTracker();
 const VBT_EQUIP = ['Barbell', 'Dumbbell', 'Dumbbells', 'EZ bar', 'Kettlebell'];
@@ -853,7 +854,7 @@ async function checkFaithNotify() {
   const F = S.faith || {};
   if (F.hide || S.prefs?.secularCalm === true || !('Notification' in window) || Notification.permission !== 'granted') return;
   if (!dailyName.notifyDue({ enabled: !!F.notify, notifiedOn: F.notifiedOn })) return;
-  const { title, body } = dailyName.notificationText(dailyName.pickForDay());
+  const { title, body } = LNX.lockText(dailyName.notificationText(dailyName.pickForDay())); // faith practice is private: generic unless chosen (decision H)
   try {
     const reg = await navigator.serviceWorker?.getRegistration?.();
     reg ? reg.showNotification(title, { body, icon: 'icons/icon-192.png', tag: 'qk-name' }) : new Notification(title, { body, tag: 'qk-name' });
@@ -3431,10 +3432,10 @@ async function checkReminder() {
   if (!dueToday(S.plan, { trainedToday, notifiedOn: S.prog?.notifiedOn, skip: d => gateNow(d.getTime())?.exercise === false })) return;
   const rows = planToday().filter(r => r.rx);
   const body = rows.length ? rows.slice(0, 4).map(r => `${r.name}: ${r.line}`).join('\n') : `${todayName()}: ${todayItems().length} exercises. Your weights are set.`;
-  const title = `Time to train${S.profile.name ? ', ' + S.profile.name : ''}`;
+  const t = LNX.lockText({ title: `Time to train${S.profile.name ? ', ' + S.profile.name : ''}`, body }); // name and plan only by choice (decision H)
   try {
     const reg = await navigator.serviceWorker?.getRegistration?.();
-    reg ? reg.showNotification(title, { body, icon: 'icons/icon-192.png', tag: 'qk-train' }) : new Notification(title, { body, tag: 'qk-train' });
+    reg ? reg.showNotification(t.title, { body: t.body, icon: 'icons/icon-192.png', tag: 'qk-train' }) : new Notification(t.title, { body: t.body, tag: 'qk-train' });
     (S.prog ||= {}).notifiedOn = new Date().toDateString(); persist();
   } catch {}
 }
@@ -3457,7 +3458,7 @@ async function syncTrainReminders(force = false) {
     if (list.length) {
       if ((await LN.checkPermissions()).display !== 'granted') return; // try again next time: they may allow it in Settings
       const name = S.profile.name ? `, ${S.profile.name}` : '';
-      await LN.schedule({ notifications: list.map(r => ({ id: r.id, title: `Training soon${name}`, body: 'Your weights are set. Open Shred and tap Start.', schedule: { at: new Date(r.at) }, extra: { url: './?start=today' } })) });
+      await LN.schedule({ notifications: list.map(r => ({ id: r.id, ...LNX.lockText({ title: `Training soon${name}`, body: 'Your weights are set. Open Shred and tap Start.' }), schedule: { at: new Date(r.at) }, extra: { url: './?start=today' } })) });
     }
     trainSig = sig; // only once done, so a failure or a missing permission is retried
   } catch (e) { console.warn('training reminders', e); }
@@ -3574,6 +3575,20 @@ owner.bumpIfChanged(cloud?.session || null); // the session this page starts wit
 let syncing = false;
 PHOTO_CONFIG.getToken = () => cloud?.session?.access_token || null; // lets the photo server check it's a real client
 VOICE_CONFIG.getToken = () => cloud?.session?.access_token || null; // same for the voice server (js/voicecloud.js)
+// 20 Dec 2026 (pre-launch brief §5): food AI consent is kept per account, and a photo, meal text or voice request is
+// tied to the account it started for (js/foodcloud.js, js/foodphoto.js): a second person on this phone never inherits it.
+FOODCLOUD_CONFIG.getUid = () => (cloud?.signedIn ? cloud.uid : null);
+FOODCLOUD_CONFIG.getCloud = () => cloud;
+// Lock-screen words (QK decision H, 20 Dec 2026): every notification is generic ("Shred") unless the person signed in
+// now chose detail (js/localnotify.js). A change re-schedules what is already waiting and tells the coach server.
+LNX.setLockDetail(() => LNX.lockDetailChosen(S, cloud?.signedIn ? cloud.uid : null));
+function lockDetailChanged(on) {
+  try { syncTrainReminders(true); syncRehabReminders(true); scheduleWeekNote(); syncFeatureReminders(); } catch (e) { console.warn('lock-screen resync', e); }
+  if (cloud?.signedIn) owner.during(cloud, c => c.updateMe({ push_detail: !!on })).catch(() => {}); // a server without the column: phone-side only
+}
+// Sign-out ends this phone's push address for the account leaving (js/push.js dropPush, 20 Dec 2026): a copy of the
+// client keeps the leaving account's sign-in for the server call, since the real one is signed out straight after.
+const pushGone = () => { try { const was = cloud?.signedIn ? Object.assign(Object.create(Object.getPrototypeOf(cloud)), cloud, { onSession: () => {} }) : null; return dropPush(was); } catch { return Promise.resolve(false); } };
 // What Muhammad knows on the phone (js/assist.js): today's workout, food, the week and the last weigh-in.
 function assistCtx() {
   const now = new Date(), today = dayKey(now.getTime()), real = S.sessions.filter(x => !x.demo);
@@ -3867,17 +3882,17 @@ if (cloud) {
   // as its sign-in: no await in between, so nothing can run for it while the phone holds someone else's records.
   $('#clVerify').onclick = async () => { try { const held = await ownerHeld(); cancelCoachMsgs(); await cloud.verify($('#clEmail').value, $('#clCode').value);
     if (S.coachInbox && S.coachInbox.uid !== cloud.uid) leaveCoachMsgs(); // another account's messages never carry over
-    twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); resetBoard('account'); ownerRefused = false; if (owner.claim(S, cloud.uid, held) === 'other') { cloud.signOut(); S.cloud = {}; ownerRefused = true; leaveCoachMsgs(); toast(owner.OTHER_TEXT); } usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
+    twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); resetBoard('account'); ownerRefused = false; if (owner.claim(S, cloud.uid, held) === 'other') { cloud.signOut(); dropPush(null); /* an address left by the phone's owner ends too (20 Dec 2026) */ S.cloud = {}; ownerRefused = true; leaveCoachMsgs(); toast(owner.OTHER_TEXT); } else if (globalThis.Notification?.permission === 'granted' && S.cloud?.coach) enablePush(owner.pin(cloud).cloud).catch(() => {}); /* a sign-out ended the address; this account's own comes back (20 Dec 2026) */ usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
   $('#clJoin').onclick = async () => {
     try { const pj = owner.pin(cloud), name = await pj.cloud.joinCoach($('#clInvite').value.trim()); if (!pj.live()) return; if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) decideShare(S.rehab, S.rehab.active, false, { owner: S.ownerUid || cloud.uid }); /* queued removal too, for servers whose join_coach predates the server-side delete (19 Dec 2026) */ persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(pj.cloud).catch(() => {}); /* pinned: saved for this account only (19 Dec 2026) */ toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
   };
   // Signing out forgets the board standing and ends usage sharing for that account (17 Dec 2026, brief §1B).
-  $('#clOut').onclick = () => { leaveCoachMsgs(); twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); lockMod.lockNow(); resetBoard('logout'); cloud.signOut(); S.cloud = {}; usageAccount(S, null); cancelBarrierPresentation(); persist(); renderCoachLink(); };
+  $('#clOut').onclick = () => { leaveCoachMsgs(); twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); lockMod.lockNow(); resetBoard('logout'); pushGone(); cloud.signOut(); S.cloud = {}; usageAccount(S, null); cancelBarrierPresentation(); persist(); renderCoachLink(); };
   // Delete the server account and everything stored with it (Apple 5.1.1(v)). Data on this phone stays; Settings > Delete all my data removes that.
   $('#clDelete').onclick = async () => {
     if (!confirm('Delete your coach account? This deletes your account and everything stored with it on the coach server: training, food, check-ins, chats, scores and shared rehab records. It cannot be undone. Data on this phone is not deleted.')) return;
-    try { await cloud.deleteAccount(); leaveCoachMsgs(); S.cloud = {}; S.serviceExit = { at: Date.now() }; /* the member's own explicit exit (js/usage.js reportState) */ persist(); renderCoachLink(); toast('Your coach account and its data on the server are deleted.'); }
+    try { await cloud.deleteAccount(); dropPush(null); leaveCoachMsgs(); S.cloud = {}; S.serviceExit = { at: Date.now() }; /* the member's own explicit exit (js/usage.js reportState) */ persist(); renderCoachLink(); toast('Your coach account and its data on the server are deleted.'); }
     catch (err) { toast(`Couldn't delete it just now (${err.message}). Try again, or email us from the privacy policy.`); }
   };
   if (cloud.signedIn && S.cloud?.coach && !S.ownerUid) { S.ownerUid = cloud.uid; persist(); } // accounts from before this check own the data they made
@@ -5109,6 +5124,7 @@ $('#wipeConfirm').oninput = e => { $('#wipeBtn').disabled = e.target.value.trim(
 $('#wipeBtn').onclick = async () => {
   if ($('#wipeConfirm').value.trim().toUpperCase() !== 'DELETE') return;
   wiping = true; owner.bump(); // first: no save and no reminder sync may run from here on, and running work is obsolete
+  await Promise.race([pushGone(), new Promise(r => setTimeout(r, 3000))]); // the phone's push address ends with its data (20 Dec 2026)
   $('#wipeBtn').disabled = true; $('#wipeBtn').textContent = 'Deleting…';
   let names = APP_DBS;
   try { const all = await indexedDB.databases?.(); if (all?.length) names = [...new Set([...APP_DBS, ...all.map(d => d.name).filter(Boolean)])]; } catch {}
@@ -5755,7 +5771,7 @@ async function syncRehabReminders(force = false) {
     await LN.cancel({ notifications: Array.from({ length: REMIND_MAX }, (_, i) => ({ id: REMIND_ID_BASE + i })) });
     if (!list.length) { remindSig = sig; return; }
     if ((await LN.checkPermissions()).display !== 'granted') return; // try again next time: notifications may be turned on in Settings
-    await LN.schedule({ notifications: list.map(r => ({ id: r.id, title: r.title, body: r.body, schedule: { at: new Date(r.at) } })) });
+    await LN.schedule({ notifications: list.map(r => ({ id: r.id, ...LNX.lockText(r), schedule: { at: new Date(r.at) } })) });
     remindSig = sig; // only once scheduled, so a failure is retried
   } catch (e) { console.warn('rehab reminders', e); }
 }
@@ -5766,7 +5782,7 @@ async function checkRehabReminder() {
   const r = p && reminderDue(p, { shown }); if (!r) return;
   try {
     const reg = await navigator.serviceWorker?.getRegistration?.();
-    reg ? reg.showNotification(r.title, { body: r.body, icon: 'icons/icon-192.png', tag: 'qk-rehab' }) : new Notification(r.title, { body: r.body, tag: 'qk-rehab' });
+    const t = LNX.lockText(r); reg ? reg.showNotification(t.title, { body: t.body, icon: 'icons/icon-192.png', tag: 'qk-rehab' }) : new Notification(t.title, { body: t.body, tag: 'qk-rehab' });
   } catch {}
   S.rehab.remindShown = [...shown, `${r.kind}:${r.at}`].slice(-20); persist();
 }
@@ -5775,7 +5791,7 @@ setInterval(checkRehabReminder, 5 * 60e3); document.addEventListener('visibility
 // nutrition check-in and period tracking schedule their own from calm.js, food.js and cycle/ui.js.
 async function syncFeatureReminders() {
   if (wiping) return; // "Delete all my data" is running
-  const off = notifyLevel(S) === 'off';
+  const off = notifyLevel(S) === 'off' || motivate.optionalHeld(S); // a chosen pause holds these too (decision I, 20 Dec 2026)
   const lists = { brain: LNX.brainPlan(speedProgram(S.brain?.drills || []), { off }), combine: LNX.combinePlan(S.combine, { off }), report: reportReminders(S, Date.now(), { off }) };
   let changed = false;
   for (const [ch, items] of Object.entries(lists)) {

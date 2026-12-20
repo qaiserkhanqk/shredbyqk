@@ -83,6 +83,16 @@ export function outreachHold(S = {}, now = Date.now()) {
   return null;
 }
 
+/**
+ * QK decision I (20 Dec 2026): during a pause or finish the person chose, or a paused membership, the app's optional
+ * prompts stop: meal reminders, the weekly check-in reminder, the week-in-review note, the habits reminder, brain and
+ * combine re-test reminders, the monthly report nudge (and on the coach server: check-in reminders, broadcasts, quiet-day
+ * nudges; tools/push-checkins.mjs pausedByChoice). What stays: medicine, rehab and cycle reminders the person set,
+ * reminders they set themselves (Sukoon, the daily Name), the rest timer, safety messages, coach replies to their own
+ * message and changes to their plan. A support request being answered ('support') is not a pause and holds nothing here.
+ */
+export const optionalHeld = (S = {}, now = Date.now()) => { const h = outreachHold(S, now); return h === 'pause' || h === 'finished' || h === 'membership'; };
+
 /** Days with any recorded activity: training (trainedDays), recorded runs, outdoor workouts and finished easy moves.
  *  Deleted and demo records never count. Used for "time off" only; the weekly promise still counts trainedDays. */
 export function activeDays(S = {}, now = Date.now()) {

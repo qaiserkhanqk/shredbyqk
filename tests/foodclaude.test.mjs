@@ -116,7 +116,11 @@ const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? nu
   check('"no" to the question → off, nothing sent', !C.askCloudConsent({ ls: ls2, ask: () => false, adult: true }) && C.cloudFoodState(ls2).off);
   const { aiConsent } = await import('../js/foodphoto.js');
   const ls3 = store(); ls3.setItem('shred_ai_food_ok_v1', '1');
-  check('photo consent: an earlier yes still counts; the off switch wins', aiConsent(ls3, () => false) && (C.setCloudFood(false, ls3), !aiConsent(ls3, () => true)));
+  // 20 Dec 2026 (pre-launch brief §5, consent belongs to the account): the earlier phone-wide yes has no account on it,
+  // so it is "unconfirmed" and the person is asked again (asked, said no → nothing sent). The off switch still wins.
+  // Before this date the assertion was "an earlier yes still counts", which QK's brief reverses on purpose.
+  let asked3 = 0;
+  check('photo consent: an earlier phone-wide yes is unconfirmed (asked again); the off switch wins', !aiConsent(ls3, () => { asked3++; return false; }) && asked3 === 1 && (C.setCloudFood(true, ls3), C.setCloudFood(false, ls3), !aiConsent(ls3, () => true)));
 }
 
 /* ---------- the voice fallback, phone side ---------- */

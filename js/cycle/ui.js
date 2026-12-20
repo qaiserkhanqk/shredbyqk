@@ -10,7 +10,7 @@ import { estimateNext, typicalPeriodLength, DISCLAIMER } from './predict.js';
 import { findPatterns, patternStatus, evidenceText, insightForToday, forecastCheckins } from './patterns.js';
 import { phaseInfo, PHASE_EDUCATION } from './phase.js';
 import { KINDS, addReminder, updateReminder, deleteReminder, nextFire, dueNow, markDelivered, notificationContent, schedule as reminderSchedule } from './reminders.js';
-import { syncChannel, cyclePlan } from '../localnotify.js';
+import { syncChannel, cyclePlan, lockText } from '../localnotify.js';
 import { MockWearable, SwlDs07Adapter, HumeBandAdapter, normalise, summariseNights, mergeNights, nightTable, METRICS } from './wearables.js';
 import { retrospectiveShift } from './tempshift.js';
 import { HealthAdapter, canReadHealth, cycleTempNights, storeName as healthStoreName } from '../health.js';
@@ -679,7 +679,7 @@ async function notifyDue() {
   const { today, nowMin } = now();
   for (const d of dueFiltered(s, { today, nowMin, estimate: estimateNext(s, today) })) {
     const tag = `${d.reminder.id}:${today}`; if (notified.has(tag)) continue; notified.add(tag);
-    const c = notificationContent(d.reminder, s.settings);
+    const c = lockText(notificationContent(d.reminder, s.settings)); // generic on the lock screen unless she chose detail (decision H)
     try { const reg = await navigator.serviceWorker?.getRegistration?.(); reg ? reg.showNotification(c.title, { body: c.body, tag }) : new Notification(c.title, { body: c.body, tag }); } catch { /* ignore */ }
   }
 }

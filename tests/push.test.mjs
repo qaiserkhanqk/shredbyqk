@@ -11,8 +11,12 @@ const jobs = plan({ profiles: profiles.filter(p => p.next_checkin <= day), subs,
 const by = k => jobs.filter(j => j.kind === k).map(j => j.sub.endpoint).sort().join();
 check('due today or overdue → check-in reminder', by('checkin') === 'e1,e3', by('checkin'));
 check('never twice the same day on one phone', !jobs.some(j => j.sub.endpoint === 'e2'));
-check('reminder uses their first name and opens Food', jobs.find(j => j.sub.endpoint === 'e1').msg.title === 'Check-in day, Sara' && jobs[0].msg.url === './?tab=food');
-check('a plan QK just edited → "QK updated your diet plan" with QK\'s note', by('plan') === 'e4' && jobs.find(j => j.kind === 'plan').msg.body === 'Swapped rice for roti at dinner');
+// 20 Dec 2026 (QK decision H): a push shows on a lock screen anyone can see, so by default it says "Shred" and a plain
+// line, never the first name or QK's note; the person's own choice (profiles.push_detail) brings the words back.
+check('reminder is generic by default (no first name) and opens Food', jobs.find(j => j.sub.endpoint === 'e1').msg.title === 'Shred' && !/Sara/.test(JSON.stringify(jobs.find(j => j.sub.endpoint === 'e1').msg)) && jobs[0].msg.url === './?tab=food');
+check('a plan QK just edited → a generic "something changed" line by default, never QK\'s note', by('plan') === 'e4' && !/roti/.test(jobs.find(j => j.kind === 'plan').msg.body));
+{ const dj = plan({ profiles: profiles.map(p => ({ ...p, push_detail: true })), subs, plans, day }); // every profile, so the plan's owner has a choice on record
+  check('with detailed previews chosen: their first name, and QK\'s note', dj.find(j => j.sub.endpoint === 'e1').msg.title === 'Check-in day, Sara' && dj.find(j => j.kind === 'plan').msg.body === 'Swapped rice for roti at dinner'); }
 check('an old, already-notified plan → nothing', !jobs.some(j => j.kind === 'plan' && j.sub.endpoint === 'e3'));
 const DAY = 864e5, now = Date.UTC(2026, 10, 27, 9);
 const S = { food: { weights: [{ at: now - 20 * DAY, kg: 80 }], adapt: { lastAt: now - 3 * DAY } } };

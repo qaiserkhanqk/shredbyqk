@@ -14,6 +14,7 @@
 // self-ticked "a parent agreed" box, see js/onboarding.js), they said yes once to CLOUD_FOOD_CONSENT, and they haven't
 // switched it off in Food settings. Pure where it can be: storage, confirm, fetch and age are passed in for tests.
 import { aiAllowed } from './aigate.js';
+import { consentOf, consentSet, pin } from './owner.js';
 
 export const CLOUD_FOOD_CONSENT = 'Photos and food descriptions are sent to our AI provider to identify food; we don’t keep the photos.';
 export const CLOUD_FOOD_KEY = 'shred_food_cloud_v1'; // { consentAt, off }
@@ -24,32 +25,58 @@ export const FOODCLOUD_CONFIG = {
   lowConfidence: 0.6,
   timeoutMs: 8000,
   getToken: () => null,
+  // 20 Dec 2026 (pre-launch brief §5): who is signed in now (the app sets it from its cloud session; null = nobody).
+  // The consent below is kept per account, so a second person on this phone never inherits the first person's yes.
+  getUid: () => null,
+  getCloud: () => null, // the app's cloud client, so a request started for one account is never sent for another
 };
 
-const read = ls => { try { return JSON.parse(ls?.getItem(CLOUD_FOOD_KEY) || '{}') || {}; } catch { return {}; } };
+// 20 Dec 2026 (pre-launch brief §5): the record is { v: 2, by: { [account]: { at } | { at, off } }, legacyOff }
+// (js/owner.js consentOf). A yes stored before this change ({ consentAt }) had no account on it, so it now reads as
+// "unconfirmed" and the person is asked again; a "no" or switch-off stored before it is kept.
+const read = ls => { try { return JSON.parse(ls?.getItem(CLOUD_FOOD_KEY) || 'null'); } catch { return null; } };
 const write = (ls, v) => { try { ls?.setItem(CLOUD_FOOD_KEY, JSON.stringify(v)); } catch {} };
+const who = uid => (uid === undefined ? FOODCLOUD_CONFIG.getUid?.() ?? null : uid);
 
-/** { consented, off } */
-export function cloudFoodState(ls = globalThis.localStorage) { const v = read(ls); return { consented: !!v.consentAt, off: !!v.off }; }
-/** The Food settings switch. Turning it on again doesn't skip the question if they never said yes. */
-export function setCloudFood(on, ls = globalThis.localStorage) { write(ls, { ...read(ls), off: !on }); }
+/** { consented, off, unconfirmed } for this account (default: whoever is signed in now). */
+export function cloudFoodState(ls = globalThis.localStorage, uid) {
+  const c = consentOf(read(ls), who(uid));
+  return { consented: c === 'yes', off: c === 'no', unconfirmed: c === 'unconfirmed' };
+}
+/** The Food settings switch, for this account. Turning it on again doesn't skip the question if they never said yes. */
+export function setCloudFood(on, ls = globalThis.localStorage, uid) {
+  const u = who(uid), rec = read(ls);
+  if (!on) return write(ls, consentSet(rec, u, false));
+  if (consentOf(rec, u) === 'yes') return;
+  const next = consentSet(rec, u, false); next.by[u ? String(u) : 'none'] = { pending: Date.now() }; // on, still to be asked
+  write(ls, next);
+}
 
 /** May anything go to the food AI for this person right now (before asking)? */
-export function cloudFoodAllowed({ ls = globalThis.localStorage, adult = aiAllowed() } = {}) {
-  return !!adult && !cloudFoodState(ls).off;
+export function cloudFoodAllowed({ ls = globalThis.localStorage, adult = aiAllowed(), uid } = {}) {
+  return !!adult && !cloudFoodState(ls, uid).off;
 }
 
 /**
- * Ask once, before the first photo or voice parse. Yes → remembered. No → switched off (they can turn it on in Food
- * settings). Where there is no confirm() (Node), nothing is asked and nothing is stored.
+ * Ask once per account, before the first photo or voice parse. Yes → remembered for this account. No → switched off
+ * for this account (they can turn it on in Food settings). Where there is no confirm() (Node), nothing is asked and
+ * nothing is stored.
  */
-export function askCloudConsent({ ls = globalThis.localStorage, ask = globalThis.confirm, adult = aiAllowed() } = {}) {
-  if (!cloudFoodAllowed({ ls, adult })) return false;
-  if (cloudFoodState(ls).consented) return true;
+export function askCloudConsent({ ls = globalThis.localStorage, ask = globalThis.confirm, adult = aiAllowed(), uid } = {}) {
+  const u = who(uid);
+  if (!cloudFoodAllowed({ ls, adult, uid: u })) return false;
+  if (cloudFoodState(ls, u).consented) return true;
   if (typeof ask !== 'function') return true;
-  if (!ask(`${CLOUD_FOOD_CONSENT} You can turn this off in Food settings. Allow it?`)) { write(ls, { ...read(ls), off: true }); return false; }
-  write(ls, { ...read(ls), consentAt: Date.now(), off: false });
+  if (!ask(`${CLOUD_FOOD_CONSENT} You can turn this off in Food settings. Allow it?`)) { write(ls, consentSet(read(ls), u, false)); return false; }
+  write(ls, consentSet(read(ls), u, true));
   return true;
+}
+/** May this request still go (or its answer still be used)? The same account is signed in and its yes still stands.
+ *  Checked just before sending and before every retry (20 Dec 2026, pre-launch brief §5). Never asks. */
+export function stillAllowed(uid, { ls = globalThis.localStorage, adult = aiAllowed() } = {}) {
+  const c = consentOf(read(ls), uid);
+  // Where nothing can be asked (no confirm(): Node tests), askCloudConsent lets it go without storing a yes; same here.
+  return (FOODCLOUD_CONFIG.getUid?.() ?? null) === (uid ?? null) && !!adult && (c === 'yes' || (c === 'unconfirmed' && typeof globalThis.confirm !== 'function'));
 }
 
 /** How sure the on-device matcher is (0–1). Its own number when it gives one. */
@@ -110,9 +137,14 @@ export async function cloudVoiceParse(transcript, shortlist, { endpoint = FOODCL
 export async function voiceFallback({ transcript, local, search, lookup, ls = globalThis.localStorage, ask = globalThis.confirm, adult = aiAllowed(), online = globalThis.navigator?.onLine !== false, endpoint = FOODCLOUD_CONFIG.voiceParseEndpoint, fetchFn = globalThis.fetch, sure } = {}) {
   if (!String(transcript || '').trim() || !endpoint || !online) return null;
   if (!needsCloud(local, undefined, sure)) return null;
-  if (!askCloudConsent({ ls, ask, adult })) return null;
+  const uid = who();
+  if (!askCloudConsent({ ls, ask, adult, uid })) return null;
+  // 20 Dec 2026 (pre-launch brief §5): the words go, and the answer is used, only for the account that agreed, and only
+  // while it is still signed in and still agrees (a sign-out or another account in between drops it quietly).
+  const p = pin(FOODCLOUD_CONFIG.getCloud?.() || null, { anon: true, also: () => stillAllowed(uid, { ls, adult }) });
   try {
-    const items = toMealItems(await cloudVoiceParse(transcript, shortlistFor(local, search), { endpoint, fetchFn }), lookup);
+    const items = toMealItems(await cloudVoiceParse(transcript, shortlistFor(local, search), { endpoint, fetchFn: p.fetch(fetchFn) }), lookup);
+    if (!p.live()) return null;
     const have = new Set((local?.items || []).map(i => `${i.ref.t}:${i.ref.id}`));
     return items.filter(i => !have.has(`${i.ref.t}:${i.ref.id}`)); // only what the phone missed
   } catch { return null; }
