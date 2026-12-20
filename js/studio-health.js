@@ -68,7 +68,7 @@ function rehabPage(box, ctx, again) {
   const pins = leg && spots[0]?.x != null ? spots.map(s => `<button type="button" class="st-pin" style="left:${s.x}%;top:${s.y}%" data-spot="${s.id}" aria-label="Log a symptom: ${esc(s.label)}"><span></span></button>`).join('') : '';
   box.innerHTML = `
   <div class="st-rehab-hero${leg ? '' : ' st-noimg'}" data-st="rehab-hero">
-    ${leg ? `<img class="st-hero-img${mirror}" src="${IMG.leg}" alt="" decoding="async"><span class="st-tag">Illustration, not your leg</span>${pins}` : ''}
+    ${leg ? `<div class="st-leg"><img class="st-hero-img${mirror}" src="${IMG.leg}" alt="" decoding="async"><span class="st-tag">Illustration, not your leg</span>${pins}</div>` : ''}
     <div class="st-hero-copy">
       <h2 class="st-title" data-st="rehab-title">${esc(w.title)}</h2>
       <p class="st-sub">${w.week ? `Week ${w.week} · ` : ''}${w.phases ? `Phase ${w.phase} of ${w.phases}: ${esc(w.phaseName)}` : ''}</p>
@@ -156,7 +156,7 @@ function movementHTML(p) {
 }
 
 /* ======================= Brain (§08) ======================= */
-const BRAIN_PINS = [{ id: 'front', label: 'Frontal lobe', x: 70, y: 34 }, { id: 'temporal', label: 'Temporal lobe', x: 52, y: 56 }, { id: 'cereb', label: 'Cerebellum', x: 24, y: 70 }];
+const BRAIN_PINS = [{ id: 'front', label: 'Frontal lobe', x: 80, y: 36 }, { id: 'temporal', label: 'Temporal lobe', x: 60, y: 60 }, { id: 'cereb', label: 'Cerebellum', x: 24, y: 70 }];
 function brainPage(box, ctx, again) {
   clearPlayers(box);
   const S = ctx.S, today = localDay(ctx.now), week = D.brainWeek(S, { now: ctx.now }), t = week[6];
@@ -252,7 +252,7 @@ function bloodsPage(box, ctx) {
 function calloutsHTML(cs) {
   const side = { L: [], R: [] }; cs.forEach(c => side[c.x < 50 ? 'L' : 'R'].push(c));
   const placed = [];
-  for (const k of ['L', 'R']) { let y = 6; side[k].sort((a, b) => a.y - b.y).forEach(c => { y = Math.max(y, c.y - 6); placed.push({ ...c, side: k, ly: y }); y += 13; }); }
+  for (const k of ['L', 'R']) { let y = 6; side[k].sort((a, b) => a.y - b.y).forEach(c => { y = Math.max(y, c.y - 6); placed.push({ ...c, side: k, ly: y }); y += 16; }); }
   const lines = placed.map(c => `<line x1="${c.side === 'L' ? 30 : 70}" y1="${c.ly + 3}" x2="${c.x}" y2="${c.y}"/><circle cx="${c.x}" cy="${c.y}" r="0.9"/>`).join('');
   return `<svg class="st-leads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>` + placed.map(c => `<button type="button" class="st-callout st-${c.side}${c.notAssessed ? ' st-muted' : ''}" style="top:${c.ly}%" data-region="${c.id}" aria-pressed="${ui.bloodRegion === c.id}"><span class="st-dot"></span><b>${esc(c.label)}</b><em>${esc(c.words)}</em></button>`).join('');
 }
