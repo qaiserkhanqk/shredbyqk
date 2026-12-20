@@ -1,0 +1,205 @@
+/* QK Studio design system (QK Wellness Lab brief §02.5, 20 Dec 2026). Loaded by js/studio-shell.js ONLY when the Studio
+   gate is open (?qkTheme=studio, or the owner launch switch studioShell). The classic app never loads this file.
+   Every rule is scoped to html[data-qk-theme="studio"], so even a stray load cannot restyle classic.
+
+   Rules of the system
+   - Deep ink base, legible ivory text, thin quiet edges, one icon family (the app's 24px 2px-stroke line icons).
+   - One accent per area, set on <html data-st-area>: home mint · train amber · food olive · health blue-green ·
+     brain muted steel · rehab warm copper · coach soft lilac. The accent marks the one main action and the open tab.
+     It is never a clinical colour: good / warn / bad keep their own meaning and are not re-tinted here.
+   - 18–24 px gutters, 32–38 px page titles, 48–64 px for a single headline value, tabular numbers everywhere a number
+     sits in a column or ticks over. Navigation motion 180–280 ms; none with prefers-reduced-motion.
+   - Every text token meets WCAG AA (4.5:1) on ink and on every surface below (checked 20 Dec 2026, see README).
+   Page helpers: docs/review/studio-2026-12-20/README.md. */
+
+@font-face { font-family: "Inter"; src: url("../fonts/inter/Inter-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("../fonts/inter/Inter-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+
+/* ---------- Tokens ---------- */
+html[data-qk-theme="studio"] {
+  /* Studio tokens (prefix --st-). Page helpers use these, not raw colours. */
+  --st-ink: #060b0f;            /* base */
+  --st-ink-rgb: 6, 11, 15;
+  --st-surface: #0d161c;        /* cards */
+  --st-surface-2: #132028;      /* raised: chips, inputs, selected rows */
+  --st-surface-3: #1b2a33;      /* pressed */
+  --st-ivory: #f3efe6;          /* primary text: 17.4:1 on ink */
+  --st-ivory-2: #cbcdc6;        /* secondary text: 12:1 on ink, 10.5:1 on surface-2 */
+  --st-ivory-3: #9ea8a8;        /* tertiary text, labels: 7.6:1 on ink, 6.3:1 on surface-2 */
+  --st-ivory-rgb: 243, 239, 230;
+  --st-edge: rgba(243, 239, 230, .11);        /* thin quiet edge */
+  --st-edge-strong: rgba(243, 239, 230, .2);  /* focus-adjacent, dividers that must read */
+  --st-gutter: clamp(18px, 5.4vw, 24px);
+  --st-title: clamp(32px, 9.4vw, 38px);
+  --st-value: clamp(48px, 15vw, 64px);
+  --st-radius: 22px;
+  --st-radius-sm: 14px;
+  --st-tap: 44px;               /* minimum control size */
+  --st-nav-ms: 220ms;           /* navigation (brief: 180–280 ms) */
+  --st-ease: cubic-bezier(.2, .7, .2, 1);
+  --st-font: "Inter", "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Area accent (default Home mint); html[data-st-area] below swaps it. */
+  --st-accent: #90f5d6;
+  --st-accent-rgb: 144, 245, 214;
+  --st-on-accent: #07130f;      /* text on a filled accent: ≥ 12:1 for every accent below */
+
+  /* Bridge to the classic tokens, so existing screens adopt the base without per-screen edits. */
+  --ink: var(--st-ink); --ink-rgb: var(--st-ink-rgb);
+  --surface: var(--st-surface); --surface-2: var(--st-surface-2); --surface-3: var(--st-surface-3);
+  --surface-rgb: 13, 22, 28;
+  --line: #1f2e37; --line-strong: #3c4f5a;
+  --text: var(--st-ivory); --text-2: var(--st-ivory-2); --muted: var(--st-ivory-3); --text-rgb: var(--st-ivory-rgb);
+  --accent: var(--st-accent); --accent-rgb: var(--st-accent-rgb); --glow-rgb: var(--st-accent-rgb);
+  --z1: var(--st-accent); --z2: var(--st-accent); --z3: var(--st-accent);
+  --z1-rgb: var(--st-accent-rgb); --z2-rgb: var(--st-accent-rgb); --z3-rgb: var(--st-accent-rgb);
+  --on-accent: var(--st-on-accent); --on-cta: var(--st-on-accent);
+  --cta: linear-gradient(118deg, #f4fbf8 -30%, var(--st-accent) 85%);
+  --zone: linear-gradient(110deg, var(--st-ivory), var(--st-accent));
+  --f-body: var(--st-font);
+  --night: #05090c; --night-2: #0b1217;
+  background: var(--st-ink);
+}
+html[data-qk-theme="studio"][data-st-area="home"]   { --st-accent: #90f5d6; --st-accent-rgb: 144, 245, 214; }  /* mint */
+html[data-qk-theme="studio"][data-st-area="train"]  { --st-accent: #ffca82; --st-accent-rgb: 255, 202, 130; }  /* warm amber */
+html[data-qk-theme="studio"][data-st-area="food"]   { --st-accent: #cfdc96; --st-accent-rgb: 207, 220, 150; }  /* olive */
+html[data-qk-theme="studio"][data-st-area="health"] { --st-accent: #8fe3dc; --st-accent-rgb: 143, 227, 220; }  /* blue-green */
+html[data-qk-theme="studio"][data-st-area="brain"]  { --st-accent: #b4c6da; --st-accent-rgb: 180, 198, 218; }  /* muted steel */
+html[data-qk-theme="studio"][data-st-area="rehab"]  { --st-accent: #eaae82; --st-accent-rgb: 234, 174, 130; }  /* warm copper */
+html[data-qk-theme="studio"][data-st-area="coach"]  { --st-accent: #d3c9ff; --st-accent-rgb: 211, 201, 255; }  /* soft lilac */
+
+/* ---------- Base ---------- */
+html[data-qk-theme="studio"] body {
+  background: var(--st-ink);
+  color: var(--st-ivory);
+  font-family: var(--st-font);
+  font-feature-settings: "cv11", "ss01";
+}
+html[data-qk-theme="studio"] body::before { background: var(--st-ink); }
+/* One soft light from above in the area's accent; never animated. */
+html[data-qk-theme="studio"] .stage-bg {
+  background: radial-gradient(70% 38% at 50% -6%, rgba(var(--st-accent-rgb), .10), transparent 72%),
+              radial-gradient(55% 40% at 90% 30%, rgba(34, 79, 126, .10), transparent 80%);
+  transition: background var(--st-nav-ms) var(--st-ease);
+}
+html[data-qk-theme="studio"] .app {
+  padding-left: max(var(--st-gutter), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--st-gutter), env(safe-area-inset-right, 0px));
+}
+/* Numbers line up and do not jitter as they change. */
+html[data-qk-theme="studio"] :is(.num, .data, .st-value, .st-num, input[type="number"], time) { font-variant-numeric: tabular-nums; }
+/* Page titles: one calm title around 32–38 px. Urdu / Arabic headings keep their own font and size. */
+html[data-qk-theme="studio"] .screen > .page-head .h1:not(:lang(ur), :lang(ar), [dir="rtl"]) {
+  font-family: var(--st-font); font-stretch: 100%; font-weight: 700; font-size: var(--st-title);
+  line-height: 1.08; letter-spacing: -.025em;
+}
+html[data-qk-theme="studio"] .screen > .page-head .eyebrow { color: var(--st-accent); }
+
+/* The open screen arrives with a short fade and lift (navigation only). */
+@keyframes st-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+html[data-qk-theme="studio"] .app > .screen.on { animation: st-enter var(--st-nav-ms) var(--st-ease) both; }
+
+/* ---------- Tab bar: five destinations, one lit ---------- */
+html[data-qk-theme="studio"] .tabs nav {
+  background: rgba(10, 18, 23, .86);
+  border: 1px solid var(--st-edge);
+  box-shadow: inset 0 1px 0 rgba(var(--st-ivory-rgb), .06), 0 14px 32px -16px rgba(0, 0, 0, .7);
+}
+html[data-qk-theme="studio"] .tabs button { color: var(--st-ivory-3); min-height: var(--st-tap); font-family: var(--st-font); font-weight: 600; letter-spacing: -.01em; }
+html[data-qk-theme="studio"] .tabs button.on { color: var(--st-ivory); background: rgba(var(--st-accent-rgb), .13) !important; box-shadow: inset 0 0 0 1px rgba(var(--st-accent-rgb), .32); }
+html[data-qk-theme="studio"] .tabs button.on svg { stroke: var(--st-accent); }
+html[data-qk-theme="studio"] .tabs nav .tab-home svg { width: 23px; height: 23px; } /* Home is one of five, not a raised button */
+html[data-qk-theme="studio"] .tabs button { transition: background-color var(--st-nav-ms) var(--st-ease), color var(--st-nav-ms) var(--st-ease); }
+
+/* ---------- Primitives for Studio pages (opt-in: render these only when isStudio()) ---------- */
+html[data-qk-theme="studio"] .st-page { display: flex; flex-direction: column; gap: 16px; }
+html[data-qk-theme="studio"] .st-eyebrow { font: 600 13px/1.2 var(--st-font); letter-spacing: .02em; color: var(--st-accent); margin: 0; }
+html[data-qk-theme="studio"] .st-title { font: 700 var(--st-title)/1.08 var(--st-font); letter-spacing: -.025em; color: var(--st-ivory); margin: 0; overflow-wrap: anywhere; }
+html[data-qk-theme="studio"] .st-sub { font: 400 15px/1.45 var(--st-font); color: var(--st-ivory-2); margin: 0; }
+html[data-qk-theme="studio"] .st-note { font: 400 13px/1.45 var(--st-font); color: var(--st-ivory-3); margin: 0; }
+/* A single headline value: <p class="st-value">1,300<span class="st-unit">of 2,100 kcal</span></p> */
+html[data-qk-theme="studio"] .st-value { font: 400 var(--st-value)/1 var(--st-font); letter-spacing: -.045em; color: var(--st-ivory); margin: 0; overflow-wrap: anywhere; }
+html[data-qk-theme="studio"] .st-unit { font-size: 16px; letter-spacing: -.01em; color: var(--st-ivory-2); margin-left: 6px; }
+html[data-qk-theme="studio"] .st-card {
+  background: linear-gradient(150deg, rgba(var(--st-accent-rgb), .055), transparent 55%), var(--st-surface);
+  border: 1px solid var(--st-edge); border-radius: var(--st-radius); padding: 16px; min-width: 0;
+}
+html[data-qk-theme="studio"] .st-row { display: flex; align-items: center; gap: 12px; min-height: var(--st-tap); min-width: 0; }
+html[data-qk-theme="studio"] .st-row > * { min-width: 0; }
+html[data-qk-theme="studio"] .st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 340px) { html[data-qk-theme="studio"] .st-grid { grid-template-columns: minmax(0, 1fr); } }
+/* The one primary action on a page. */
+html[data-qk-theme="studio"] .st-cta {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 22px;
+  border: 0; border-radius: 999px; background: var(--cta); color: var(--st-on-accent); font: 700 16px/1.1 var(--st-font);
+  cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 10px 24px -14px rgba(var(--st-accent-rgb), .5);
+}
+html[data-qk-theme="studio"] .st-ghost {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--st-tap); padding: 0 16px;
+  border: 1px solid var(--st-edge-strong); border-radius: 999px; background: transparent; color: var(--st-ivory); font: 600 15px/1.1 var(--st-font); cursor: pointer;
+}
+html[data-qk-theme="studio"] .st-chip {
+  display: inline-flex; align-items: center; min-height: var(--st-tap); padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--st-edge); background: var(--st-surface-2); color: var(--st-ivory); font: 600 14px/1.1 var(--st-font); cursor: pointer;
+}
+html[data-qk-theme="studio"] :is(.st-cta, .st-ghost, .st-chip):focus-visible { outline: 3px solid var(--st-ivory); outline-offset: 3px; }
+html[data-qk-theme="studio"] :is(.st-cta, .st-ghost, .st-chip):active { transform: scale(.98); }
+
+/* Hero image: <figure class="st-hero"><img src="img/studio/…" alt="…"><figcaption class="st-tag">Example image</figcaption></figure>
+   The tag is required for concept art (img/studio/CREDITS.md). Text over the photo sits in .st-hero-copy, never in the image. */
+html[data-qk-theme="studio"] .st-hero { position: relative; margin: 0 calc(-1 * var(--st-gutter)); min-height: 260px; overflow: hidden; isolation: isolate; }
+html[data-qk-theme="studio"] .st-hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 30%; z-index: -2; }
+html[data-qk-theme="studio"] .st-hero::after { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, rgba(var(--st-ink-rgb), .92) 0%, rgba(var(--st-ink-rgb), .55) 42%, transparent 75%),
+              linear-gradient(180deg, transparent 55%, var(--st-ink) 100%); }
+html[data-qk-theme="studio"] .st-hero-copy { position: relative; padding: 24px var(--st-gutter); max-width: 70%; }
+/* Short provenance labels: "Example image", "Illustrative motion", "Self-rated", "Not assessed". */
+html[data-qk-theme="studio"] .st-tag {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 2px 10px; border-radius: 999px;
+  background: rgba(var(--st-ink-rgb), .72); border: 1px solid var(--st-edge-strong); color: var(--st-ivory-2); font: 600 12px/1.2 var(--st-font);
+}
+html[data-qk-theme="studio"] .st-hero > .st-tag { position: absolute; right: var(--st-gutter); bottom: 12px; }
+
+/* Seven-day strip: <ol class="st-week"><li><button class="st-day" data-state="done|upcoming|rest|moved|missed|none"
+   aria-pressed="true|false"><span>Mon</span><b>14</b><i aria-hidden="true"></i><span class="sr">Done</span></button></li>…</ol>
+   The state is always said in words (the visually hidden .sr) and drawn as a shape, never by colour alone. */
+html[data-qk-theme="studio"] .st-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; list-style: none; margin: 0; padding: 0; }
+html[data-qk-theme="studio"] .st-day {
+  position: relative; width: 100%; min-height: 60px; border: 1px solid transparent; border-radius: 18px; background: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 0 12px;
+  color: var(--st-ivory); font: 400 15px/1.1 var(--st-font); font-variant-numeric: tabular-nums; cursor: pointer;
+}
+html[data-qk-theme="studio"] .st-day > span:first-child { font-size: 11.5px; color: var(--st-ivory-3); }
+html[data-qk-theme="studio"] .st-day > i { position: absolute; bottom: 6px; width: 5px; height: 5px; border-radius: 50%; }
+html[data-qk-theme="studio"] .st-day[data-state="done"] > i { background: var(--st-accent); }
+html[data-qk-theme="studio"] .st-day[data-state="upcoming"] > i { border: 1.5px solid var(--st-ivory-2); }
+html[data-qk-theme="studio"] .st-day[data-state="rest"] > i { width: 8px; height: 2px; border-radius: 1px; background: var(--st-ivory-3); }
+html[data-qk-theme="studio"] .st-day[data-state="moved"] > i { width: 0; height: 0; border-radius: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 6px solid var(--st-ivory-2); }
+html[data-qk-theme="studio"] .st-day[data-state="missed"] > i { background: none; border: 1.5px dashed var(--st-ivory-3); }
+html[data-qk-theme="studio"] .st-day[aria-pressed="true"] { background: var(--st-accent); color: var(--st-on-accent); }
+html[data-qk-theme="studio"] .st-day[aria-pressed="true"] > span:first-child { color: var(--st-on-accent); opacity: .75; }
+html[data-qk-theme="studio"] .st-day[aria-pressed="true"] > i { filter: brightness(0) opacity(.6); }
+html[data-qk-theme="studio"] .st-day[aria-current="date"]:not([aria-pressed="true"]) { border-color: var(--st-edge-strong); }
+html[data-qk-theme="studio"] .sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Shortcuts row (My Health: Mind, Blood results, Brain check, Help now). Wraps; never scrolls sideways. */
+html[data-qk-theme="studio"] .st-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+
+/* ---------- Respect the person's settings ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html[data-qk-theme="studio"] .app > .screen.on { animation: none; }
+  html[data-qk-theme="studio"] :is(.tabs button, .stage-bg) { transition: none; }
+  html[data-qk-theme="studio"] :is(.st-cta, .st-ghost, .st-chip):active { transform: none; }
+}
+@media (prefers-contrast: more) {
+  html[data-qk-theme="studio"] { --st-edge: rgba(243, 239, 230, .45); --st-edge-strong: rgba(243, 239, 230, .75); --st-ivory-3: #c9cfcf; }
+}
+@media (forced-colors: active) {
+  html[data-qk-theme="studio"] :is(.st-cta, .st-ghost, .st-chip, .st-day, .tabs button.on) { border: 1px solid ButtonText; forced-color-adjust: auto; }
+}
+@media print {
+  html[data-qk-theme="studio"] .st-hero { display: none; }
+}
+
+/* One accent system. The patch-02 preview rules in css/styles.css tint cards per screen through --qs-rgb; with the
+   shell on, that tint follows the brief's area accent above (one source, so a screen never shows two accents). */
+html[data-qk-theme="studio"][data-st-area] body { --qs-rgb: var(--st-accent-rgb) !important; }

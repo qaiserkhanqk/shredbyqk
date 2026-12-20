@@ -89,6 +89,7 @@ const saveClip = async (...a) => (await studioMod()).saveClip(...a), getClip = a
 const listClipIds = async (...a) => (await studioMod()).listClipIds(...a), startRecording = async (...a) => (await studioMod()).startRecording(...a), exportClips = async (...a) => (await studioMod()).exportClips(...a);
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
 import { buildId, loadBuildId } from './build.js'; // one build ID from sw.js CACHE (R2, 18 Dec 2026)
+import { studioChoice, applyStudio, studioLit, markArea, isStudio } from './studio-shell.js'; // QK Studio preview shell (20 Dec 2026)
 import { launchState, launchFlag } from './launch-flags.js';
 import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
 import { HipThrustDemo, SquatDemo, BenchDemo, WalkDemo, BodyMapDemo, BODYMAP_SECS, BODYMAP_DEMO_STEPS, DEMO_W, DEMO_H } from './demo.js';
@@ -297,15 +298,14 @@ import * as HH from './healthhub.js'; // Health tab: Mind and Longevity in one p
 import { initTalk, renderTalk, renderRemember, renderMembership } from './talk-ui.js'; // Talk to QK, What QK remembers, Membership (17 Dec 2026)
 import { initHelp, renderHelp, renderMindHelp } from './helpnow-ui.js'; // Help now + "What would help right now?" (offline, QK brief 12 Dec) // Settings → Deep analysis key (hidden unless switched on)
 
-// Client visual preview only. No preference storage, no connection to the recording Studio.
-{
-  const preview = new URLSearchParams(location.search).getAll('qkTheme');
-  if (preview.length === 1 && preview[0] === 'studio') {
-    document.documentElement.setAttribute('data-qk-theme', 'studio');
-  } else {
-    document.documentElement.removeAttribute('data-qk-theme');
-  }
-}
+// Client visual preview (kit patch 02), extended 20 Dec 2026 into the QK Studio shell gate (js/studio-shell.js):
+// ?qkTheme=studio for one load, ?qkTheme=classic to force classic, else the owner launch switch studioShell (off).
+// No connection to the recording Studio (?studio=1). Closed gate: no attribute, no stylesheet, no DOM change.
+const STUDIO_ON = studioChoice(location.search) === 'studio';
+if (STUDIO_ON) document.documentElement.setAttribute('data-qk-theme', 'studio');
+else document.documentElement.removeAttribute('data-qk-theme');
+// Five destinations on the same .tabs buttons and the same tab() router (hoisted); runs before the first tab() call.
+if (STUDIO_ON) applyStudio(document, { go: (id, how) => tab(id, how) });
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -581,7 +581,8 @@ function tab(id, how) {
     : ['brain', 'calm', 'quran', 'reader', 'help'].includes(id) ? 'neuro' : id === 'food' ? 'food' : id === 'cycle' ? 'cycle' : 'genes';
   // Five tabs: each screen lights the tab it belongs to (Me belongs to Home); a shared screen (Brain check) lights the tab
   // it was opened from. Exactly one control says aria-current="page": the lit tab, or Me on the Me screen (19 Dec 2026).
-  const tabFor = HH.litTab(id, HH.entryFor(navStack, id)?.from);
+  const tabFor = isStudio() ? studioLit(id, HH.litTab(id, HH.entryFor(navStack, id)?.from)) : HH.litTab(id, HH.entryFor(navStack, id)?.from); // Studio: Mind under My Health, Talk is Coach
+  markArea(id); // Studio only: one accent per area (no-op when the gate is closed)
   $$('.tabs button').forEach(b => { const on = b.dataset.tab === tabFor; b.classList.toggle('on', on); if (on && id !== 'progress') b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (id === 'progress') $('#meBtn')?.setAttribute('aria-current', 'page'); else $('#meBtn')?.removeAttribute('aria-current');
   if (id === 'today') { renderToday(); homeShown(); } else try { hsGatesCheck(); } catch {} // a screen switch cancels an unfinished presentation

@@ -4,6 +4,8 @@
 const CACHE = 'shred-qk-v308';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
+  'js/studio-shell.js', // QK Studio preview gate (20 Dec 2026). css/studio.css, fonts/inter and img/studio are not
+                        // pre-cached: they load only when Studio is on, and are cached on first use like other code.
   'js/goalrecord.js',
   'js/urgent-note.js',
   './',
