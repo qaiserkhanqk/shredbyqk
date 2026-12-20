@@ -1,0 +1,1501 @@
+{
+ "made": "2026-12-20T10:37:13.013Z",
+ "note": "browser emulation (headless Chromium), made-up person",
+ "errors": [],
+ "shots": [
+  {
+   "route": "today",
+   "width": 320,
+   "file": "shots/all/today-320.webp",
+   "opened": "today",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "train",
+   "width": 320,
+   "file": "shots/all/train-320.webp",
+   "opened": "train",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "food",
+   "width": 320,
+   "file": "shots/all/food-320.webp",
+   "opened": "food",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "health",
+   "width": 320,
+   "file": "shots/all/health-320.webp",
+   "opened": "longevity",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "brain",
+   "width": 320,
+   "file": "shots/all/brain-320.webp",
+   "opened": "brain",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "reader",
+   "width": 320,
+   "file": "shots/all/reader-320.webp",
+   "opened": "reader",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "quran",
+   "width": 320,
+   "file": "shots/all/quran-320.webp",
+   "opened": "quran",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "report",
+   "width": 320,
+   "file": "shots/all/report-320.webp",
+   "opened": "report",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "board",
+   "width": 320,
+   "file": "shots/all/board-320.webp",
+   "opened": "board",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "hybrid",
+   "width": 320,
+   "file": "shots/all/hybrid-320.webp",
+   "opened": "hybrid",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "perflab",
+   "width": 320,
+   "file": "shots/all/perflab-320.webp",
+   "opened": "perflab",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "lab",
+   "width": 320,
+   "file": "shots/all/lab-320.webp",
+   "opened": "lab",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "skin",
+   "width": 320,
+   "file": "shots/all/skin-320.webp",
+   "opened": "skin",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "skinroutine",
+   "width": 320,
+   "file": "shots/all/skinroutine-320.webp",
+   "opened": "skinroutine",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "skincheck",
+   "width": 320,
+   "file": "shots/all/skincheck-320.webp",
+   "opened": "skincheck",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "braincheck",
+   "width": 320,
+   "file": "shots/all/braincheck-320.webp",
+   "opened": "braincheck",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "senses",
+   "width": 320,
+   "file": "shots/all/senses-320.webp",
+   "opened": "senses",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "hearing",
+   "width": 320,
+   "file": "shots/all/hearing-320.webp",
+   "opened": "senses",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "gut",
+   "width": 320,
+   "file": "shots/all/gut-320.webp",
+   "opened": "gut",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "hair",
+   "width": 320,
+   "file": "shots/all/hair-320.webp",
+   "opened": "hair",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "scalp",
+   "width": 320,
+   "file": "shots/all/scalp-320.webp",
+   "opened": "scalp",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "longevity",
+   "width": 320,
+   "file": "shots/all/longevity-320.webp",
+   "opened": "longevity",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "bloods",
+   "width": 320,
+   "file": "shots/all/bloods-320.webp",
+   "opened": "bloods",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "help",
+   "width": 320,
+   "file": "shots/all/help-320.webp",
+   "opened": "help",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "talk",
+   "width": 320,
+   "file": "shots/all/talk-320.webp",
+   "opened": "talk",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "family",
+   "width": 320,
+   "file": "shots/all/family-320.webp",
+   "opened": "family",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "bodycomp",
+   "width": 320,
+   "file": "shots/all/bodycomp-320.webp",
+   "opened": "bodycomp",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "fitage",
+   "width": 320,
+   "file": "shots/all/fitage-320.webp",
+   "opened": "fitage",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "vitals",
+   "width": 320,
+   "file": "shots/all/vitals-320.webp",
+   "opened": "vitals",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "calm",
+   "width": 320,
+   "file": "shots/all/calm-320.webp",
+   "opened": "calm",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "cycle",
+   "width": 320,
+   "file": "shots/all/cycle-320.webp",
+   "opened": "cycle",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "gait",
+   "width": 320,
+   "file": "shots/all/gait-320.webp",
+   "opened": "gait",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "combine",
+   "width": 320,
+   "file": "shots/all/combine-320.webp",
+   "opened": "combine",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "scan",
+   "width": 320,
+   "file": "shots/all/scan-320.webp",
+   "opened": "scan",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "rehab",
+   "width": 320,
+   "file": "shots/all/rehab-320.webp",
+   "opened": "rehab",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "workout",
+   "width": 320,
+   "file": "shots/all/workout-320.webp",
+   "opened": "workout",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "progress",
+   "width": 320,
+   "file": "shots/all/progress-320.webp",
+   "opened": "progress",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "today",
+   "width": 375,
+   "file": "shots/all/today-375.webp",
+   "opened": "today",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "train",
+   "width": 375,
+   "file": "shots/all/train-375.webp",
+   "opened": "train",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "food",
+   "width": 375,
+   "file": "shots/all/food-375.webp",
+   "opened": "food",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "health",
+   "width": 375,
+   "file": "shots/all/health-375.webp",
+   "opened": "longevity",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "brain",
+   "width": 375,
+   "file": "shots/all/brain-375.webp",
+   "opened": "brain",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "reader",
+   "width": 375,
+   "file": "shots/all/reader-375.webp",
+   "opened": "reader",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "quran",
+   "width": 375,
+   "file": "shots/all/quran-375.webp",
+   "opened": "quran",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "report",
+   "width": 375,
+   "file": "shots/all/report-375.webp",
+   "opened": "report",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "board",
+   "width": 375,
+   "file": "shots/all/board-375.webp",
+   "opened": "board",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "hybrid",
+   "width": 375,
+   "file": "shots/all/hybrid-375.webp",
+   "opened": "hybrid",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "perflab",
+   "width": 375,
+   "file": "shots/all/perflab-375.webp",
+   "opened": "perflab",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "lab",
+   "width": 375,
+   "file": "shots/all/lab-375.webp",
+   "opened": "lab",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "skin",
+   "width": 375,
+   "file": "shots/all/skin-375.webp",
+   "opened": "skin",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "skinroutine",
+   "width": 375,
+   "file": "shots/all/skinroutine-375.webp",
+   "opened": "skinroutine",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "skincheck",
+   "width": 375,
+   "file": "shots/all/skincheck-375.webp",
+   "opened": "skincheck",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "braincheck",
+   "width": 375,
+   "file": "shots/all/braincheck-375.webp",
+   "opened": "braincheck",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "senses",
+   "width": 375,
+   "file": "shots/all/senses-375.webp",
+   "opened": "senses",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "hearing",
+   "width": 375,
+   "file": "shots/all/hearing-375.webp",
+   "opened": "senses",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "gut",
+   "width": 375,
+   "file": "shots/all/gut-375.webp",
+   "opened": "gut",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "hair",
+   "width": 375,
+   "file": "shots/all/hair-375.webp",
+   "opened": "hair",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "scalp",
+   "width": 375,
+   "file": "shots/all/scalp-375.webp",
+   "opened": "scalp",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "longevity",
+   "width": 375,
+   "file": "shots/all/longevity-375.webp",
+   "opened": "longevity",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "bloods",
+   "width": 375,
+   "file": "shots/all/bloods-375.webp",
+   "opened": "bloods",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "help",
+   "width": 375,
+   "file": "shots/all/help-375.webp",
+   "opened": "help",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "talk",
+   "width": 375,
+   "file": "shots/all/talk-375.webp",
+   "opened": "talk",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "family",
+   "width": 375,
+   "file": "shots/all/family-375.webp",
+   "opened": "family",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "bodycomp",
+   "width": 375,
+   "file": "shots/all/bodycomp-375.webp",
+   "opened": "bodycomp",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "fitage",
+   "width": 375,
+   "file": "shots/all/fitage-375.webp",
+   "opened": "fitage",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "vitals",
+   "width": 375,
+   "file": "shots/all/vitals-375.webp",
+   "opened": "vitals",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "calm",
+   "width": 375,
+   "file": "shots/all/calm-375.webp",
+   "opened": "calm",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "cycle",
+   "width": 375,
+   "file": "shots/all/cycle-375.webp",
+   "opened": "cycle",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "gait",
+   "width": 375,
+   "file": "shots/all/gait-375.webp",
+   "opened": "gait",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "combine",
+   "width": 375,
+   "file": "shots/all/combine-375.webp",
+   "opened": "combine",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "scan",
+   "width": 375,
+   "file": "shots/all/scan-375.webp",
+   "opened": "scan",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "rehab",
+   "width": 375,
+   "file": "shots/all/rehab-375.webp",
+   "opened": "rehab",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "workout",
+   "width": 375,
+   "file": "shots/all/workout-375.webp",
+   "opened": "workout",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "progress",
+   "width": 375,
+   "file": "shots/all/progress-375.webp",
+   "opened": "progress",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "today",
+   "width": 390,
+   "file": "shots/all/today-390.webp",
+   "opened": "today",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "train",
+   "width": 390,
+   "file": "shots/all/train-390.webp",
+   "opened": "train",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "food",
+   "width": 390,
+   "file": "shots/all/food-390.webp",
+   "opened": "food",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "health",
+   "width": 390,
+   "file": "shots/all/health-390.webp",
+   "opened": "longevity",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "brain",
+   "width": 390,
+   "file": "shots/all/brain-390.webp",
+   "opened": "brain",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "reader",
+   "width": 390,
+   "file": "shots/all/reader-390.webp",
+   "opened": "reader",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "quran",
+   "width": 390,
+   "file": "shots/all/quran-390.webp",
+   "opened": "quran",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "report",
+   "width": 390,
+   "file": "shots/all/report-390.webp",
+   "opened": "report",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "board",
+   "width": 390,
+   "file": "shots/all/board-390.webp",
+   "opened": "board",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "hybrid",
+   "width": 390,
+   "file": "shots/all/hybrid-390.webp",
+   "opened": "hybrid",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "perflab",
+   "width": 390,
+   "file": "shots/all/perflab-390.webp",
+   "opened": "perflab",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "lab",
+   "width": 390,
+   "file": "shots/all/lab-390.webp",
+   "opened": "lab",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "skin",
+   "width": 390,
+   "file": "shots/all/skin-390.webp",
+   "opened": "skin",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "skinroutine",
+   "width": 390,
+   "file": "shots/all/skinroutine-390.webp",
+   "opened": "skinroutine",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "skincheck",
+   "width": 390,
+   "file": "shots/all/skincheck-390.webp",
+   "opened": "skincheck",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "braincheck",
+   "width": 390,
+   "file": "shots/all/braincheck-390.webp",
+   "opened": "braincheck",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "senses",
+   "width": 390,
+   "file": "shots/all/senses-390.webp",
+   "opened": "senses",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "hearing",
+   "width": 390,
+   "file": "shots/all/hearing-390.webp",
+   "opened": "senses",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "gut",
+   "width": 390,
+   "file": "shots/all/gut-390.webp",
+   "opened": "gut",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "hair",
+   "width": 390,
+   "file": "shots/all/hair-390.webp",
+   "opened": "hair",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "scalp",
+   "width": 390,
+   "file": "shots/all/scalp-390.webp",
+   "opened": "scalp",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "longevity",
+   "width": 390,
+   "file": "shots/all/longevity-390.webp",
+   "opened": "longevity",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "bloods",
+   "width": 390,
+   "file": "shots/all/bloods-390.webp",
+   "opened": "bloods",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "help",
+   "width": 390,
+   "file": "shots/all/help-390.webp",
+   "opened": "help",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "talk",
+   "width": 390,
+   "file": "shots/all/talk-390.webp",
+   "opened": "talk",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "family",
+   "width": 390,
+   "file": "shots/all/family-390.webp",
+   "opened": "family",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "bodycomp",
+   "width": 390,
+   "file": "shots/all/bodycomp-390.webp",
+   "opened": "bodycomp",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "fitage",
+   "width": 390,
+   "file": "shots/all/fitage-390.webp",
+   "opened": "fitage",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "vitals",
+   "width": 390,
+   "file": "shots/all/vitals-390.webp",
+   "opened": "vitals",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "calm",
+   "width": 390,
+   "file": "shots/all/calm-390.webp",
+   "opened": "calm",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "cycle",
+   "width": 390,
+   "file": "shots/all/cycle-390.webp",
+   "opened": "cycle",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "gait",
+   "width": 390,
+   "file": "shots/all/gait-390.webp",
+   "opened": "gait",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "combine",
+   "width": 390,
+   "file": "shots/all/combine-390.webp",
+   "opened": "combine",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "scan",
+   "width": 390,
+   "file": "shots/all/scan-390.webp",
+   "opened": "scan",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "rehab",
+   "width": 390,
+   "file": "shots/all/rehab-390.webp",
+   "opened": "rehab",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "workout",
+   "width": 390,
+   "file": "shots/all/workout-390.webp",
+   "opened": "workout",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "progress",
+   "width": 390,
+   "file": "shots/all/progress-390.webp",
+   "opened": "progress",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "today",
+   "width": 402,
+   "file": "shots/all/today-402.webp",
+   "opened": "today",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "train",
+   "width": 402,
+   "file": "shots/all/train-402.webp",
+   "opened": "train",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "food",
+   "width": 402,
+   "file": "shots/all/food-402.webp",
+   "opened": "food",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "health",
+   "width": 402,
+   "file": "shots/all/health-402.webp",
+   "opened": "longevity",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "brain",
+   "width": 402,
+   "file": "shots/all/brain-402.webp",
+   "opened": "brain",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "reader",
+   "width": 402,
+   "file": "shots/all/reader-402.webp",
+   "opened": "reader",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "quran",
+   "width": 402,
+   "file": "shots/all/quran-402.webp",
+   "opened": "quran",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "report",
+   "width": 402,
+   "file": "shots/all/report-402.webp",
+   "opened": "report",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "board",
+   "width": 402,
+   "file": "shots/all/board-402.webp",
+   "opened": "board",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "hybrid",
+   "width": 402,
+   "file": "shots/all/hybrid-402.webp",
+   "opened": "hybrid",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "perflab",
+   "width": 402,
+   "file": "shots/all/perflab-402.webp",
+   "opened": "perflab",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "lab",
+   "width": 402,
+   "file": "shots/all/lab-402.webp",
+   "opened": "lab",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "skin",
+   "width": 402,
+   "file": "shots/all/skin-402.webp",
+   "opened": "skin",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "skinroutine",
+   "width": 402,
+   "file": "shots/all/skinroutine-402.webp",
+   "opened": "skinroutine",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "skincheck",
+   "width": 402,
+   "file": "shots/all/skincheck-402.webp",
+   "opened": "skincheck",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "braincheck",
+   "width": 402,
+   "file": "shots/all/braincheck-402.webp",
+   "opened": "braincheck",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "senses",
+   "width": 402,
+   "file": "shots/all/senses-402.webp",
+   "opened": "senses",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "hearing",
+   "width": 402,
+   "file": "shots/all/hearing-402.webp",
+   "opened": "senses",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "gut",
+   "width": 402,
+   "file": "shots/all/gut-402.webp",
+   "opened": "gut",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "hair",
+   "width": 402,
+   "file": "shots/all/hair-402.webp",
+   "opened": "hair",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "scalp",
+   "width": 402,
+   "file": "shots/all/scalp-402.webp",
+   "opened": "scalp",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "longevity",
+   "width": 402,
+   "file": "shots/all/longevity-402.webp",
+   "opened": "longevity",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "bloods",
+   "width": 402,
+   "file": "shots/all/bloods-402.webp",
+   "opened": "bloods",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "help",
+   "width": 402,
+   "file": "shots/all/help-402.webp",
+   "opened": "help",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "talk",
+   "width": 402,
+   "file": "shots/all/talk-402.webp",
+   "opened": "talk",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "family",
+   "width": 402,
+   "file": "shots/all/family-402.webp",
+   "opened": "family",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "bodycomp",
+   "width": 402,
+   "file": "shots/all/bodycomp-402.webp",
+   "opened": "bodycomp",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "fitage",
+   "width": 402,
+   "file": "shots/all/fitage-402.webp",
+   "opened": "fitage",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "vitals",
+   "width": 402,
+   "file": "shots/all/vitals-402.webp",
+   "opened": "vitals",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "calm",
+   "width": 402,
+   "file": "shots/all/calm-402.webp",
+   "opened": "calm",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "cycle",
+   "width": 402,
+   "file": "shots/all/cycle-402.webp",
+   "opened": "cycle",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "gait",
+   "width": 402,
+   "file": "shots/all/gait-402.webp",
+   "opened": "gait",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "combine",
+   "width": 402,
+   "file": "shots/all/combine-402.webp",
+   "opened": "combine",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "scan",
+   "width": 402,
+   "file": "shots/all/scan-402.webp",
+   "opened": "scan",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "rehab",
+   "width": 402,
+   "file": "shots/all/rehab-402.webp",
+   "opened": "rehab",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "workout",
+   "width": 402,
+   "file": "shots/all/workout-402.webp",
+   "opened": "workout",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "progress",
+   "width": 402,
+   "file": "shots/all/progress-402.webp",
+   "opened": "progress",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "today",
+   "width": 430,
+   "file": "shots/all/today-430.webp",
+   "opened": "today",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "train",
+   "width": 430,
+   "file": "shots/all/train-430.webp",
+   "opened": "train",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "food",
+   "width": 430,
+   "file": "shots/all/food-430.webp",
+   "opened": "food",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "health",
+   "width": 430,
+   "file": "shots/all/health-430.webp",
+   "opened": "longevity",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "brain",
+   "width": 430,
+   "file": "shots/all/brain-430.webp",
+   "opened": "brain",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "reader",
+   "width": 430,
+   "file": "shots/all/reader-430.webp",
+   "opened": "reader",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "quran",
+   "width": 430,
+   "file": "shots/all/quran-430.webp",
+   "opened": "quran",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "report",
+   "width": 430,
+   "file": "shots/all/report-430.webp",
+   "opened": "report",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "board",
+   "width": 430,
+   "file": "shots/all/board-430.webp",
+   "opened": "board",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "hybrid",
+   "width": 430,
+   "file": "shots/all/hybrid-430.webp",
+   "opened": "hybrid",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "perflab",
+   "width": 430,
+   "file": "shots/all/perflab-430.webp",
+   "opened": "perflab",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "lab",
+   "width": 430,
+   "file": "shots/all/lab-430.webp",
+   "opened": "lab",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "skin",
+   "width": 430,
+   "file": "shots/all/skin-430.webp",
+   "opened": "skin",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "skinroutine",
+   "width": 430,
+   "file": "shots/all/skinroutine-430.webp",
+   "opened": "skinroutine",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "skincheck",
+   "width": 430,
+   "file": "shots/all/skincheck-430.webp",
+   "opened": "skincheck",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "braincheck",
+   "width": 430,
+   "file": "shots/all/braincheck-430.webp",
+   "opened": "braincheck",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "senses",
+   "width": 430,
+   "file": "shots/all/senses-430.webp",
+   "opened": "senses",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "hearing",
+   "width": 430,
+   "file": "shots/all/hearing-430.webp",
+   "opened": "senses",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "gut",
+   "width": 430,
+   "file": "shots/all/gut-430.webp",
+   "opened": "gut",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "hair",
+   "width": 430,
+   "file": "shots/all/hair-430.webp",
+   "opened": "hair",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "scalp",
+   "width": 430,
+   "file": "shots/all/scalp-430.webp",
+   "opened": "scalp",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "longevity",
+   "width": 430,
+   "file": "shots/all/longevity-430.webp",
+   "opened": "longevity",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "bloods",
+   "width": 430,
+   "file": "shots/all/bloods-430.webp",
+   "opened": "bloods",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "help",
+   "width": 430,
+   "file": "shots/all/help-430.webp",
+   "opened": "help",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "talk",
+   "width": 430,
+   "file": "shots/all/talk-430.webp",
+   "opened": "talk",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "family",
+   "width": 430,
+   "file": "shots/all/family-430.webp",
+   "opened": "family",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "bodycomp",
+   "width": 430,
+   "file": "shots/all/bodycomp-430.webp",
+   "opened": "bodycomp",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "fitage",
+   "width": 430,
+   "file": "shots/all/fitage-430.webp",
+   "opened": "fitage",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "vitals",
+   "width": 430,
+   "file": "shots/all/vitals-430.webp",
+   "opened": "vitals",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "calm",
+   "width": 430,
+   "file": "shots/all/calm-430.webp",
+   "opened": "calm",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "cycle",
+   "width": 430,
+   "file": "shots/all/cycle-430.webp",
+   "opened": "cycle",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "gait",
+   "width": 430,
+   "file": "shots/all/gait-430.webp",
+   "opened": "gait",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "combine",
+   "width": 430,
+   "file": "shots/all/combine-430.webp",
+   "opened": "combine",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "scan",
+   "width": 430,
+   "file": "shots/all/scan-430.webp",
+   "opened": "scan",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "rehab",
+   "width": 430,
+   "file": "shots/all/rehab-430.webp",
+   "opened": "rehab",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "workout",
+   "width": 430,
+   "file": "shots/all/workout-430.webp",
+   "opened": "workout",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "progress",
+   "width": 430,
+   "file": "shots/all/progress-430.webp",
+   "opened": "progress",
+   "sidewaysScrollPx": 0,
+   "studio": true
+  },
+  {
+   "route": "coach.html",
+   "width": 1024,
+   "file": "shots/all/coach-1024.webp",
+   "studio": true,
+   "sidewaysScrollPx": 0
+  },
+  {
+   "route": "coach.html",
+   "width": 1280,
+   "file": "shots/all/coach-1280.webp",
+   "studio": true,
+   "sidewaysScrollPx": 0
+  }
+ ]
+}

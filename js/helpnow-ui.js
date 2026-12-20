@@ -7,6 +7,7 @@ import { askSupport, supportState, withdrawSupport, SUPPORT_TOAST } from './dash
 import * as PM from './personal-model.js';
 import { model } from './personal-model-app.js';
 import { dayKey } from './load.js';
+import { isStudio } from './studio-shell.js';
 
 let X = null, stepShown = null;
 const $ = q => document.querySelector(q);
@@ -16,6 +17,7 @@ const LABEL = Object.fromEntries(H.OPTIONS.map(o => [o.id, o.label]));
 export function renderHelp() {
   const root = $('#helpRoot'); if (!root || !X) return;
   const S = X.S, shown = H.countriesFor(S), st = supportState(S.mindShare);
+  if (isStudio()) { root.innerHTML = studioHelpHTML(S, shown, st); return; } // QK Studio (20 Dec 2026): same ids, fewer choices
   root.innerHTML = `
     <div class="card stack help-now" id="helpCall">
       <p style="margin:0"><b>If you might hurt yourself, or you are in danger, call now.</b></p>
@@ -34,6 +36,36 @@ export function renderHelp() {
     </div>
     <div class="card stack" id="helpCoach">
       <p style="margin:0">This app does not read your notes or check-ins for emergencies, and your coach is not told anything unless you choose to.</p>
+      ${st && st !== 'withdrawn' ? askedHTML(st, S)
+        : `${H.supportStage(S.mindShare) === 'expired-unseen' ? `<p class="small" style="margin:0" id="helpExpired">${esc(H.supportLine(S.mindShare))}</p>` : ''}${st === 'withdrawn' ? '<p class="muted small" style="margin:0" id="helpWithdrawn">You took back your request. Your coach is not shown it.</p>' : ''}<button type="button" class="ghost" data-helpask>Let QK know I asked for support</button><p class="muted small" style="margin:0">QK would see only that you asked for support. Not your notes, moods or what you wrote.</p>`}
+    </div>`;
+}
+
+/* QK Studio "Help now" (20 Dec 2026, brief §08/§10 and appendix `help`): immediate local support with very few choices.
+   The numbers come from the same reviewed list (js/helpnow.js countriesFor: the person's country, else UAE 998/999 and
+   Pakistan 1122/15 together). One big call first; everything else is one quiet step down. No AI, no account, no
+   payment, no network: it is drawn from the app's own files, so it works offline and with the assistant switched off. */
+function studioHelpHTML(S, shown, st) {
+  const one = shown.length === 1 ? shown[0] : null;
+  const calls = shown.map(c => `<div class="stack st-help-country" data-helpcountry="${c.id}">${shown.length > 1 ? `<span class="st-eyebrow">${esc(c.label)}</span>` : ''}
+      <div class="help-calls">${c.lines.map(([what, n], i) => `<a class="${i ? 'ghost' : 'cta'} help-call st-help-call" href="${H.tel(n)}" aria-label="Call ${esc(what)}, ${esc(n)}"><span>${esc(what)}</span><span class="num">${esc(n)}</span></a>`).join('')}</div>
+      ${c.note ? `<p class="st-note" style="margin:0">${esc(c.note)}</p>` : ''}</div>`).join('');
+  return `
+    <div class="card stack help-now st-help-now" id="helpCall">
+      <p class="st-help-lead" style="margin:0"><b>If you might hurt yourself, or you are in danger, call now.</b></p>
+      ${calls}
+      <p class="st-note" style="margin:0">${shown.some(c => c.unchecked || !c.lines.length) ? 'Saved in the app, so this works without internet.' : `Numbers checked ${esc(H.CHECKED)}. Saved in the app, so they work without internet.`}</p>
+      <details class="st-help-where" id="helpWhere"><summary>${one ? `Not in ${esc(one.id === 'other' ? 'this place' : one.label)}?` : 'Somewhere else?'}</summary>
+        <div class="chip-wrap" role="group" aria-label="Choose your country" style="margin-top:8px">${[...H.COUNTRIES, H.LOCAL].map(c => `<button type="button" class="chip${one && one.id === c.id ? ' on' : ''}" data-helpset="${c.id}" aria-pressed="${!!one && one.id === c.id}">${esc(c.id === 'other' ? 'Somewhere else' : c.label)}</button>`).join('')}<a class="chip" href="https://findahelpline.com" target="_blank" rel="noopener">Find a helpline (needs internet)</a></div></details>
+    </div>
+    <div class="card stack" id="helpTrusted">
+      <p style="margin:0"><b>Tell someone you trust.</b> This opens your messages with a draft you can change. Nothing is sent unless you send it.</p>
+      <a class="ghost" href="sms:?&body=${encodeURIComponent(H.TRUSTED_DRAFT)}" id="helpSms">Write to someone</a>
+    </div>
+    <details class="card" id="helpStay"><summary><b>Stay here for a minute</b></summary>
+      <p style="margin:8px 0 0">Look around and name 5 things you can see, 4 you can touch, 3 you can hear, 2 you can smell and 1 you can taste. Go slowly. You can stop any time.</p></details>
+    <div class="card stack" id="helpCoach">
+      <p class="small" style="margin:0">This app does not read your notes or check-ins for emergencies, and your coach is not told anything unless you choose to.</p>
       ${st && st !== 'withdrawn' ? askedHTML(st, S)
         : `${H.supportStage(S.mindShare) === 'expired-unseen' ? `<p class="small" style="margin:0" id="helpExpired">${esc(H.supportLine(S.mindShare))}</p>` : ''}${st === 'withdrawn' ? '<p class="muted small" style="margin:0" id="helpWithdrawn">You took back your request. Your coach is not shown it.</p>' : ''}<button type="button" class="ghost" data-helpask>Let QK know I asked for support</button><p class="muted small" style="margin:0">QK would see only that you asked for support. Not your notes, moods or what you wrote.</p>`}
     </div>`;

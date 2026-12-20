@@ -9,6 +9,8 @@ import { askSupport, supportState, SUPPORT_TOAST } from './dash.js';
 import { supportLine } from './helpnow.js';
 import { downloadJSON } from './diagnostics.js';
 import { PHYSICAL_GOALS } from './journey.js';
+import { isStudio } from './studio-shell.js';
+import * as AQ from './askqk.js';
 
 let decideAsked = 0; // questions shown in this "Help me decide" thread (one at a time, js/talk.js)
 let X = null, mode = 'listen', last = null, lastText = '', editing = null, goalOpen = null, goalReply = null, goalPick = null, goalSummary = null;
@@ -41,7 +43,7 @@ const keepHTML = () => `<details class="small" id="talkKeep"><summary>Keep your 
 // A coach's messages, kept apart from Muhammad (an assistant) and from the requests above (19 Dec 2026, journey brief).
 function coachHTML() {
   const c = X.coach?.() || { n: 0 }; if (!c.n) return '';
-  return `<div class="card stack" id="talkCoachMsg"><span class="eyebrow">From your coach</span><b>${c.n} new message${c.n === 1 ? '' : 's'} from ${esc(c.from)}</b>
+  return `<div class="card stack" id="talkCoachMsg"><span class="eyebrow">From your coach</span>${isStudio() ? '<span class="st-badge st-person" id="talkCoachPerson">A person · written by your coach, not the app</span>' : ''}<b>${c.n} new message${c.n === 1 ? '' : 's'} from ${esc(c.from)}</b>
     <button type="button" class="ghost" data-talk-coach>Read</button></div>`;
 }
 export function renderTalk() {
@@ -49,7 +51,8 @@ export function renderTalk() {
   const S = X.S, now = Date.now();
   R.syncSupportPromise(S, now); R.purge(S, now);
   const st = supportState(S.mindShare, now), shared = R.list(S, now).filter(r => r.scope === 'share').length;
-  root.innerHTML = `
+  if (isStudio()) { root.innerHTML = studioTalkHTML(S, now, st, shared); return; } // QK Studio (20 Dec 2026): same ids and handlers
+  root.innerHTML = `${askHTML()}
     <div class="card stack" id="talkSafety"><p class="small" style="margin:0"><b>In danger, or might hurt yourself?</b> Don't wait for a reply.</p>
       <button type="button" class="ghost sm" data-go="help">Help now</button></div>
     ${promisesHTML(S, now)}
@@ -65,6 +68,111 @@ export function renderTalk() {
     <div class="card stack" id="talkAssistant"><span class="eyebrow">The app's assistant</span><b>Muhammad</b>
       <p class="muted small" style="margin:0">Muhammad is the app's automated assistant, not a person. He replies straight away about food, training and where things are in the app. Type, or talk out loud.</p>
       <div class="btn-row" style="flex-wrap:wrap"><button type="button" class="ghost" data-talk-chat>Chat with Muhammad</button><button type="button" class="ghost" data-talk-voice>Talk out loud</button></div></div>
+    <p class="muted small" style="margin:0 4px" id="talkMemLine">${shared ? `Your coach sees ${shared} thing${shared > 1 ? 's' : ''} you chose to share.` : 'Your coach sees nothing you write here unless you choose to share it.'} <button type="button" class="linkbtn small" data-go="progress" data-scrollto="#rememberCard" id="talkManage">What QK remembers</button></p>`;
+}
+
+/* ---------- Ask QK from an item (QK Wellness Lab brief §11, 20 Dec 2026; logic js/askqk.js) ----------
+   Any screen can offer it with a button: <button data-askqk="meal:<entry id>">Ask QK</button> (kinds: meal, exercise
+   "<at>|<ex>", result "<test>@<at>", checkin "<YYYY-MM-DD>"). The button passes only that reference. The record is read
+   here, after the account check (and, for results and check-ins, a tap on "Use this record" each time). "Back to …"
+   returns through the app's own back stack to the same screen, scroll and focus, and puts back any unsaved typing. A
+   running rest timer is never touched (it runs on its own clock in js/app.js). */
+let ask = null; // { ref, from, fields: [{ key, value }], allow }
+const SCREEN_NAME = { food: 'Nutrition', train: 'Train', workout: 'your workout', bloods: 'Blood results', brain: 'Mind', braincheck: 'Brain check', today: 'Home', longevity: 'My Health', rehab: 'Rehab', report: 'Week in review', combine: 'Performance lab', talk: 'Coach' };
+const uidNow = () => { try { return X?.uid?.() || null; } catch { return null; } };
+function fieldsOn(screenId) {
+  const sc = document.getElementById(screenId); if (!sc) return [];
+  return AQ.snapshotFields([...sc.querySelectorAll('input[id],textarea[id],select[id]')].filter(f => !['file', 'password', 'hidden'].includes(f.type)).map(f => ({ key: '#' + f.id, type: f.type, value: f.value, checked: f.checked })));
+}
+export function askFrom(kind, id, from = document.querySelector('.screen.on')?.id || 'today') {
+  const ref = AQ.askRef(kind, id, uidNow()); if (!ref || !X) return false;
+  // Asked on Coach itself (20 Dec 2026, walkthrough): "back" closes the answer and stays on Coach, the original task.
+  ask = { ref, from: from === 'talk' ? (ask?.from || 'talk') : from, fields: from === 'talk' ? (ask?.fields || []) : fieldsOn(from), allow: false };
+  if (document.querySelector('.screen.on')?.id === 'talk') renderTalk(); else X.go('talk');
+  return true;
+}
+function restoreFields(fields) {
+  for (const f of fields || []) {
+    const el = document.querySelector(f.key); if (!el) continue;
+    if (typeof f.value === 'boolean') { if (el.checked !== f.value) { el.checked = f.value; el.dispatchEvent(new Event('change', { bubbles: true })); } continue; }
+    if (el.value !== f.value) { el.value = f.value; el.dispatchEvent(new Event('input', { bubbles: true })); }
+  }
+}
+function askBack() {
+  const a = ask; ask = null;
+  if (a?.from === 'talk') { renderTalk(); document.getElementById('stDayQs')?.scrollIntoView({ block: 'center' }); return; }
+  const back = document.querySelector('#talk > .back');
+  if (back) back.click(); else X.go(a?.from || 'today');
+  // The screen redraws on arrival; put the unsaved typing back after it has.
+  if (a?.fields?.length) setTimeout(() => restoreFields(a.fields), 250);
+}
+const KIND_TITLE = { meal: 'About this meal', exercise: 'About this set', result: 'About this result', checkin: 'About this check-in' };
+function askHTML() {
+  if (!ask) return '';
+  const a = AQ.answer(X.S, ask.ref, { uid: uidNow(), now: Date.now(), allowSensitive: ask.allow });
+  const backTo = SCREEN_NAME[ask.from] || 'where you were';
+  const sec = (title, id, body) => `<section class="st-ask-sec" id="${id}" aria-labelledby="${id}H"><h3 class="st-ask-h" id="${id}H">${esc(title)}</h3>${body}</section>`;
+  const lines = a.sections.record.map(l => `<li><span>${esc(l.text)}</span><span class="st-ask-src">${esc(l.date)} · ${esc(l.source)}</span></li>`).join('');
+  const calc = a.sections.calc.map(l => `<li>${esc(l)}</li>`).join('');
+  const res = a.sections.research.map(r => `<li><span>${esc(r.text)}</span>${r.source ? `<span class="st-ask-src">Source: ${esc(r.source)}${r.strength && r.strength !== 'none' ? ` · ${esc(r.strength)} evidence` : ''}</span>` : '<span class="st-ask-src">No published source on file</span>'}</li>`).join('');
+  const body = a.status === 'needs-permission'
+    ? `<p class="small" style="margin:0" id="askPerm">${esc(AQ.PERMISSION_TEXT)}</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta sm" id="askAllow">Use this record</button><button type="button" class="ghost sm" id="askBack2" data-askback>Not now</button></div>`
+    : a.status !== 'ok' ? `<p class="small" style="margin:0" id="askGone">${esc(a.missing[0] || 'Nothing to answer from.')}</p>`
+    : `${a.urgent ? `<p class="small st-ask-urgent" id="askUrgent" role="alert" style="margin:0"><b>${esc(a.urgent)}</b></p>` : ''}
+      ${sec(AQ.SECTION.record, 'askRecord', `<ul class="st-ask-list">${lines}</ul>`)}
+      ${sec(AQ.SECTION.calc, 'askCalc', `<ol class="st-ask-list">${calc}</ol>`)}
+      ${a.missing.length ? `<div class="st-ask-missing" id="askMissing"><span class="st-eyebrow">Not on file</span><ul class="st-ask-list">${a.missing.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
+      ${sec(AQ.SECTION.research, 'askResearch', `<ul class="st-ask-list">${res}</ul>`)}`;
+  return `<div class="card stack st-ask" id="askQK" data-kind="${esc(ask.ref.kind)}" data-status="${esc(a.status)}">
+    <span class="st-eyebrow">Ask QK</span><h2 class="st-ask-title">${esc(KIND_TITLE[ask.ref.kind] || 'About this item')}</h2>
+    <p class="st-badge" id="askAuto"><span aria-hidden="true">⚙︎</span> Automated · ${esc(a.automated)}</p>
+    ${body}
+    <p class="muted small" style="margin:0">QK never diagnoses or prescribes here. Something wrong in your record? Correct it where you logged it, and this answer changes with it.</p>
+    <button type="button" class="ghost" id="askBack" data-askback>Back to ${esc(backTo)}</button>
+  </div>`;
+}
+// "About your day": up to three questions, each about a real record of the person's own. None without a record.
+function dayQuestions(S, now) {
+  const out = [];
+  const meals = (S.food?.log || []).filter(e => e?.id && e.at <= now && new Date(e.at).toDateString() === new Date(now).toDateString()).sort((a, b) => b.at - a.at);
+  if (meals[0]) out.push({ ask: `meal:${meals[0].id}`, q: 'What\'s left for today?', from: 'Your food log', icon: 'food' });
+  const sets = (S.sessions || []).filter(x => x?.ex && x.at <= now && x.kg > 0).sort((a, b) => b.at - a.at);
+  if (sets[0]) out.push({ ask: `exercise:${sets[0].at}|${sets[0].ex}`, q: `How did my last ${sets[0].name || 'set'} compare?`, from: 'Your training log', icon: 'train' });
+  const mood = (S.moodLog || []).filter(x => x?.day && typeof x.mood === 'number').sort((a, b) => (a.day < b.day ? 1 : -1));
+  if (mood[0]) out.push({ ask: `checkin:${mood[0].day}`, q: 'How have my check-ins changed?', from: 'Your check-ins (private: QK asks first)', icon: 'mind' });
+  return out;
+}
+const ICON = {
+  food: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-2 6 0 8v10"/>',
+  train: '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>',
+  mind: '<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 3 5 3 3 0 0 0 5 1V5a3 3 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-3 5 3 3 0 0 1-5 1"/>',
+};
+const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+function studioTalkHTML(S, now, st, shared) {
+  const qs = dayQuestions(S, now);
+  return `
+    <div class="st-coach-hero" id="stCoachHero"><div class="st-orb" aria-hidden="true"></div><h1 class="st-coach-title">Ask QK</h1>
+      <p class="st-sub">Answers come from your own records, with the working shown.</p></div>
+    <div class="card stack st-help-first" id="talkSafety"><p class="small" style="margin:0"><b>In danger, or might hurt yourself?</b> Don't wait for a reply.</p>
+      <button type="button" class="ghost sm" data-go="help">Help now</button></div>
+    ${askHTML()}
+    ${promisesHTML(S, now)}
+    ${coachHTML()}
+    <section class="st-day" aria-labelledby="stDayH"><h2 class="st-sec-h" id="stDayH">About your day</h2>
+      ${qs.length ? `<div class="card st-qlist" id="stDayQs">${qs.map(x => `<button type="button" class="st-q" data-askqk="${esc(x.ask)}"><span class="st-q-ic">${svg(x.icon)}</span><span class="st-q-t"><b>${esc(x.q)}</b><span>${esc(x.from)}</span></span><span class="st-q-go" aria-hidden="true">›</span></button>`).join('')}</div>`
+      : '<p class="st-note" id="stDayEmpty">Log a meal, a set or a check-in, and QK can answer about it here, with your numbers.</p>'}
+    </section>
+    <button type="button" class="st-askbar" data-talk-chat id="stAskBar"><span>Ask about meals, focus or training</span><span class="st-askbar-go" aria-hidden="true">→</span></button>
+    <p class="st-badge" id="stAssistNote">Automated · Muhammad is the app's assistant, not a person. <button type="button" class="linkbtn small" data-talk-voice>Talk out loud</button></p>
+    <details class="card st-more" id="talkModesBox"><summary><b>Other ways QK can help</b></summary>
+      <div class="stack" id="talkModes" style="margin-top:10px">
+        <div class="chip-wrap" role="group" aria-label="How can QK help?">${T.MODES.map(m => `<button type="button" class="chip${m.id === mode ? ' on' : ''}" data-tmode="${m.id}" aria-pressed="${m.id === mode}">${esc(m.label)}</button>`).join('')}</div>
+        <p class="muted small" style="margin:0" id="talkNote">${esc(T.MODES.find(m => m.id === mode).note)}</p>
+        ${mode === 'person' ? `<p class="small" style="margin:0" id="talkHours">${esc(T.staffingLine())}</p>${st && st !== 'withdrawn' ? `<p class="small" style="margin:0" id="talkAsked"><b>You asked for support.</b> ${esc(supportLine(S.mindShare, now, { signedIn: !!S.cloud?.session, online: navigator.onLine !== false }).replace(/call a number above/g, 'use Help now above'))}</p>` : ''}` : ''}
+        ${mode === 'plan' ? '' : `<label class="field">${mode === 'person' ? 'Anything you want to say first (stays on this phone)' : 'What\'s on your mind?'}<textarea id="talkText" rows="3" maxlength="1000" dir="auto"></textarea></label>`}
+        <button type="button" class="cta" id="talkSend">${mode === 'plan' ? 'Open today\'s session' : mode === 'person' ? (st && st !== 'withdrawn' ? 'Send' : 'Ask a person to get back to me') : 'Send'}</button>
+      </div></details>
+    ${replyHTML(last)}
     <p class="muted small" style="margin:0 4px" id="talkMemLine">${shared ? `Your coach sees ${shared} thing${shared > 1 ? 's' : ''} you chose to share.` : 'Your coach sees nothing you write here unless you choose to share it.'} <button type="button" class="linkbtn small" data-go="progress" data-scrollto="#rememberCard" id="talkManage">What QK remembers</button></p>`;
 }
 
@@ -181,6 +289,12 @@ export function initTalk(x) {
   X = x;
   document.addEventListener('click', e => {
     // One support entry (19 Dec 2026): Muhammad and the coach's messages are opened from Talk to QK.
+    const q = e.target.closest?.('[data-askqk],[data-askback],#askAllow');
+    if (q) {
+      if (q.id === 'askAllow') { if (ask) { ask.allow = true; renderTalk(); } return; } // this question only; never stored
+      if (q.hasAttribute('data-askback')) return askBack();
+      const r = AQ.parseAsk(q.dataset.askqk); if (r) { e.preventDefault(); askFrom(r.kind, r.id); } return;
+    }
     const a = e.target.closest?.('[data-talk-chat],[data-talk-voice],[data-talk-coach]');
     if (a) { if (a.hasAttribute('data-talk-coach')) return X.openCoach?.(); return X.assistant?.({ talk: a.hasAttribute('data-talk-voice') }); }
     const t = e.target.closest?.('[data-tmode],#talkSend,[data-toffer],[data-tkeep],[data-presolve],[data-memedit],[data-memsave],[data-memcancel],[data-memscope],[data-memexpire],[data-memforget],[data-memwrong],[data-memgoal],[data-goalnext],[data-goalok],[data-goalback],#goalSummarySave,[data-memadd],#memExport,[data-checkin],#memberAsk,#toMembership,[data-memroute]');

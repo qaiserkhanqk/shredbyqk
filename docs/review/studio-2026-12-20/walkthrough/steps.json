@@ -1,0 +1,39 @@
+{
+ "made": "2026-12-20T10:34:12.043Z",
+ "note": "browser emulation (headless Chromium), made-up person",
+ "video": "docs/review/studio-2026-12-20/walkthrough/studio-walkthrough.webm",
+ "bytes": 3835699,
+ "pageErrors": [],
+ "steps": [
+  {
+   "step": "1. Home → food → updated Home",
+   "ran": true,
+   "note": "logged through the food search"
+  },
+  {
+   "step": "2. a set adjustment",
+   "ran": false,
+   "note": "Train page set-adjustment control not on this branch yet (Home/Food/Train helper)"
+  },
+  {
+   "step": "3. Brain → week → check-in",
+   "ran": false,
+   "note": "week opened; no check-in control (Health/Brain helper)"
+  },
+  {
+   "step": "4. Rehab → pause and rotate → symptoms",
+   "ran": false,
+   "note": "no pause control; no 3D canvas;  (Rehab helper)"
+  },
+  {
+   "step": "5. report → organ → source",
+   "ran": false,
+   "note": "no organ control; no source control (Health/Bloods helper)"
+  },
+  {
+   "step": "6. Ask QK → original task",
+   "ran": true,
+   "note": "from \"About your day\" on Coach (Nutrition has no Ask QK button on this branch yet); back on talk"
+  }
+ ]
+}

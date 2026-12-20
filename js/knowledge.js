@@ -28,7 +28,7 @@ const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9؀-ۿ% -]/g, '
 const WRITTEN = [
   // ---------- Nutrition ----------
   { id: 'tdee', topic: 'nutrition', keys: ['tdee', 'maintenance calories', 'calorie target', 'how are my calories', 'calories calculated', 'how many calories', 'bmr', 'mifflin', 'calorie formula', 'daily calories', 'calories worked out'],
-    a: 'Your calories are estimated from your weight, height, age and how active you are, using the equation research rates most accurate for adults. Then your own weigh-ins fine-tune it, because every body burns a little differently.',
+    a: 'Your calories are estimated from your weight, height, age and how active you are, using the equation that came closest to measured values in research on adults. Then your own weigh-ins fine-tune it, because every body burns a little differently.',
     more: 'No equation is exact for one person. Your weight trend over a few weeks is the real test, and that is what your plan listens to.',
     src: 'Frankenfield 2005 (Mifflin-St Jeor equation)', strength: 'strong' },
   { id: 'adaptive', topic: 'nutrition', keys: ['recently dieted', 'dieting before', 'adaptive thermogenesis', 'metabolic adaptation', 'metabolism slow', 'slow metabolism', 'been on a diet', 'dieted', 'diet history', 'starvation mode'],

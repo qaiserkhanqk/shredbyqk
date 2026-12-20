@@ -1,6 +1,10 @@
 // Coach dashboard page (coach.html): who's training, who isn't, what each client did, and one-tap messages.
 // With no server configured (js/cloud-config.js) it shows sample clients so the coach can try it.
 import { CLOUD, cloudOn } from './cloud-config.js';
+import { studioChoice, applyStudio } from './studio-shell.js';
+// QK Studio look for the coach desk (20 Dec 2026): same gate as the app (?qkTheme=studio or the studioShell switch, off),
+// styles only (css/studio-coach.css, desktop layout); every coach function is unchanged.
+try { if (studioChoice(location.search) === 'studio') applyStudio(document); } catch {}
 import { Cloud } from './sync.js';
 import { clientCard, sortCards, overview, TEMPLATES, fill, demoData, localClient, LOCAL_ID, DEMO_INBOX, careChips, needsYou, openSupport, careWithAck, TONE, GROUP } from './dash.js';
 import { LIB } from './library.js';

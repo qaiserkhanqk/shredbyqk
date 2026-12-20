@@ -10,6 +10,8 @@ import { analyseJumps } from '../jump.js';
 import { addJump, mergeJumps } from '../jumps.js';
 import { LAB_KINDS, kindById, importLab, manualLab, unitFor } from './plates.js';
 import { HOW_IT_WORKS, filmTips, jumpCheck, nextStep, applyOffer, removeExtra } from './flow.js';
+import { isStudio } from '../studio-shell.js';
+import { groupTrials, confidenceWord, logTrial } from '../trials.js';
 import { DJ_NAME, DJ_VIEWS, DJ_TEXT, DJ_HOW, DJ_INTRO, MEASURES, viewOfMode, dropJumpGate, gateRefusal, analyseDropJump, analyseSquat, addEntry, summary } from './dropjump.js';
 
 let H; // host from app.js: { $, esc, S, persist, say, toast, startTest(mode, source, file, opts), openProgram(id), lib }
@@ -115,7 +117,7 @@ export function renderCombine(msg = '') {
   const c = C();
   if (autoReady(c, H.S)) H.persist();
   const djOpen = H.$('#djFold')?.open; // the optional landing screen stays open across a redraw
-  H.$('#combineRoot').innerHTML = (msg ? `<div class="card"><p style="margin:0">${e(msg)}</p></div>` : '') + howHTML() + (!c.ready || c.editing ? setupHTML(c) : dashHTML(c));
+  H.$('#combineRoot').innerHTML = (msg ? `<div class="card"><p style="margin:0">${e(msg)}</p></div>` : '') + (isStudio() && c.ready && !c.editing ? studioCaptureHTML() : '') + howHTML() + (!c.ready || c.editing ? setupHTML(c) : dashHTML(c));
   if (djOpen) H.$('#djFold')?.setAttribute('open', '');
 }
 
@@ -435,6 +437,7 @@ function onClick(ev) {
   }
   if (t.dataset.cact === 'skipWork') { offerNow = null; const b = H.$('#combineResult'); if (b) { b.hidden = true; b.innerHTML = ''; } H.toast('Kept as it is. You can add it from this page any time.'); return; }
   if (t.dataset.cact === 'rmWork') { c.focusApplied = removeExtra(currentFocus(), t.dataset.q); H.persist(); H.refreshProgram?.(); H.toast('Removed from your programme.'); return renderCombine(); }
+  if (t.dataset.cact === 'practice') { practiceOn = !practiceOn; return renderCombine(); } // Studio: the next tests are practice
   if (t.dataset.cact === 'saveAnyway' && jumpWaiting) { const j = jumpWaiting; jumpWaiting = null; const out = saveJump(j.test, j.v, j.side, j.r, true, j.q); showResult(out.html); H.say?.(out.say, { id: 'comb_done_' + Date.now(), priority: 'high' }); return; }
   if (t.dataset.cact === 'recGo') return H.startTest(t.dataset.mode, 'camera', null, { side: t.dataset.side || undefined });
   if (t.dataset.cprog) return H.openProgram(t.dataset.cprog);
@@ -497,6 +500,62 @@ function resultCard(test, head, line, r, q, extra = []) {
   // A two-leg test isn't scored until both legs are in: the next step waits for the second leg.
   const next = test === 'slHop' && !(C().results.slHop?.L > 0 && C().results.slHop?.R > 0) ? '' : nextHTML(test);
   return { ok: true, say: line, html: `<div class="card stack"><span class="eyebrow">${e(TESTS[test].name)}</span><b>${e(head)}</b><span class="muted small">Not yet checked against lab equipment.</span>${warn.length ? `<ul class="issues">${warn.map(w => `<li>${e(w)}</li>`).join('')}</ul>` : ''}</div>${next}` };
+}
+
+/* ---------- QK Studio capture card (20 Dec 2026, brief §06 Performance Lab) ----------
+   Shown only in the Studio look. The camera steps in order (set up, countdown, record, playback, confidence, retake
+   reason), a "practice" switch, and the trial log kept in three groups that never mix: practice, failed (with the
+   reason) and accepted. Only accepted trials are results; a practice attempt is shown and thrown away. */
+let practiceOn = false;
+export const practiceMode = () => practiceOn;
+export const setPractice = on => { practiceOn = !!on; }; // tests and the Studio chip
+export const heldNow = () => !!jumpWaiting;
+export const dropHeld = () => { jumpWaiting = null; };
+const CAPTURE_STEPS = [
+  ['Set up', 'Phone still, at hip height, 3–4 m away. Your whole body in the frame, good light.'],
+  ['Countdown', '3, 2, 1 on screen and out loud, so you can get into position.'],
+  ['Record', 'The camera tracks your joints while you move. Tap Stop, or it ends by itself.'],
+  ['Playback', 'Your clip plays back with the tracked points, so you can see what the camera saw.'],
+  ['Confidence', 'How clear the view was: good, fair or poor. A poor view gives no result.'],
+  ['Retake', 'If a result is withheld, the reason is shown with one fix to try.'],
+];
+function studioCaptureHTML() {
+  const g = groupTrials(H.S), when = at => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const name = id => TESTS[id]?.name || SCREENS[id]?.name || id;
+  const row = t => `<li><b>${e(name(t.test))}</b> <span class="muted">${e(when(t.at))}${Number.isFinite(t.confidence) ? ` · ${e(confidenceWord(t.confidence))}` : ''}</span>${t.reason ? `<span class="st-trial-why">${e(t.reason)}</span>` : ''}</li>`;
+  const grp = (id, title, empty, list) => `<section class="st-trials-g" id="${id}" aria-labelledby="${id}H"><h3 class="st-ask-h" id="${id}H">${e(title)} <span class="muted">(${list.length})</span></h3>${list.length ? `<ul class="st-ask-list">${list.slice(0, 5).map(row).join('')}</ul>` : `<p class="st-note">${e(empty)}</p>`}</section>`;
+  return `<div class="card stack st-capture" id="stCapture">
+    <span class="st-eyebrow">Before you film</span>
+    <ol class="st-steps">${CAPTURE_STEPS.map(([h, t], i) => `<li><span class="st-step-n" aria-hidden="true">${i + 1}</span><span><b>${e(h)}</b><span>${e(t)}</span></span></li>`).join('')}</ol>
+    <button type="button" class="st-chip${practiceOn ? ' on' : ''}" data-cact="practice" aria-pressed="${practiceOn}" id="stPractice">${practiceOn ? 'Practice on: nothing is saved' : 'Practise first (nothing saved)'}</button>
+    <p class="st-note">Unsupported measures stay off: the app shows only what one phone camera can read. Camera readings are not yet checked against lab equipment.</p>
+  </div>
+  <div class="card stack st-trials" id="stTrials"><span class="st-eyebrow">Your attempts</span>
+    ${grp('stTrAccepted', 'Accepted results', 'No accepted result yet.', g.accepted)}
+    ${grp('stTrFailed', 'Not read (with the reason)', 'None.', [...g.failed, ...g.held])}
+    ${grp('stTrPractice', 'Practice (not saved)', 'None.', g.practice)}
+  </div>`;
+}
+export function logCombineRefusal(mode, say, score) {
+  const test = mode.startsWith('c_chk_') ? mode.slice(6) : mode.startsWith('c_') ? mode.slice(2) : mode;
+  logTrial(H.S, { test, status: practiceOn && isStudio() ? 'practice' : 'failed', reason: say, confidence: score, at: Date.now() }); H.persist(); renderCombine();
+}
+/** Run one finished combine attempt as practice or for real, and log it. app.js calls this instead of finishCombine. */
+export function finishCombineTrial(mode, frames, q, opts = {}, runner = finishCombine) {
+  const test = mode.startsWith('c_chk_') ? mode.slice(6) : mode.startsWith('c_') ? mode.slice(2) : mode;
+  const practice = practiceOn && isStudio();
+  // Practice: the result is worked out exactly as usual, then everything it stored is put back as it was.
+  const before = practice ? JSON.stringify({ combine: H.S.combine ?? null, jumps: H.S.jumps ?? null }) : null;
+  const out = runner(mode, frames, q, opts);
+  if (practice) {
+    const b = JSON.parse(before); if (b.combine == null) delete H.S.combine; else H.S.combine = b.combine; if (b.jumps == null) delete H.S.jumps; else H.S.jumps = b.jumps;
+    jumpWaiting = null;
+    if (out) { out.html = `<div class="card"><span class="st-tag">Practice · not saved</span></div>${out.html}`; out.say = `Practice: ${out.say || ''}`; }
+  }
+  const held = !practice && !out?.ok && !!jumpWaiting;
+  logTrial(H.S, { test, status: practice ? 'practice' : out?.ok ? 'accepted' : held ? 'held' : 'failed', reason: out?.ok ? '' : out?.say || '', confidence: q?.score, at: Date.now() });
+  H.persist(); renderCombine();
+  return out;
 }
 
 /** Analyse a finished combine recording, store it, and return { ok, say, html } for app.js to show. */

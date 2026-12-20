@@ -10,6 +10,7 @@ import { perfCloud } from './perflab-cloud.js';
 import { moveFlag } from './move-contract.js';
 import { deepOffered } from './deep.js';
 import { deepCard, wireDeep, findingCardsHtml, trendHtml } from './deep-ui.js';
+import { isStudio } from './studio-shell.js';
 import * as OWN from './owner.js';
 
 const $ = s => document.querySelector(s);
@@ -64,7 +65,7 @@ export async function renderPerfLab() {
       receipt = `<div class="stack" id="pfReceipt">${ui.athleteReceiptHtml({ view, me, payload: ps.athletePayload, reviewing: ps.REVIEWING })}</div>`;
     } catch (e) { console.warn('receipt:', e.message); }
   }
-  root.innerHTML = `
+  root.innerHTML = `${isStudio() ? studioSteps(gate) : ''}
     ${mode === 'local' ? '<p class="muted small" style="margin:0"><b>Demo on this phone.</b> No club server yet: the coach review is on this device at <code>coach.html</code> (Performance Lab).</p>' : ''}
     ${receipt}
     <div class="card stack" id="pfRecord">${recordCard(gate, me)}</div>
@@ -75,6 +76,15 @@ export async function renderPerfLab() {
     ${progressCard(view.reports)}
     ${trendHtml(view.reports)}`;
   wire(st, gate);
+}
+
+// QK Studio (20 Dec 2026, brief §06): the club test in four plain steps, with where this athlete is. A person (the coach)
+// reviews every club test; the app never shows a result before that.
+function studioSteps(gate) {
+  const steps = [['Agree', 'You (or a parent, under 18) agree before any video is sent.'], ['Film', 'One side-on video, whole body in view, under 20 seconds.'], ['Read', 'The server reads it, then deletes the video. A poor view is sent back with the reason.'], ['Coach review', 'Your coach checks the reading and sends you notes. Only then do you see it.']];
+  const at = gate.ok ? 1 : 0;
+  return `<div class="card stack st-capture" id="pfSteps"><span class="st-eyebrow">Club test · reviewed by a person</span>
+    <ol class="st-steps">${steps.map(([h, t], i) => `<li${i === at ? ' aria-current="step"' : ''}><span class="st-step-n" aria-hidden="true">${i + 1}</span><span><b>${esc(h)}</b><span>${esc(t)}</span></span></li>`).join('')}</ol></div>`;
 }
 
 function recordCard(gate, me) {
@@ -91,6 +101,7 @@ function recordCard(gate, me) {
       <label class="field" id="pfArmWrap" hidden>Bowling arm<select id="pfArm"><option value="R">Right</option><option value="L">Left</option></select></label></div>
     ${serverOn() ? `<label class="field">Side-on video<input id="pfFile" type="file" accept="video/*"></label>
       <div class="btn-row"><button type="button" class="cta" id="pfSend">Send to my coach</button></div>`
+      : isStudio() ? `<p class="small" style="margin:0" id="pfOff"><b>Not available yet.</b> The analysis server isn’t switched on, so a club test can’t be read or sent. Nothing here is a sample or a guess.</p>` // QK Studio (20 Dec 2026): no invented numbers in the Studio look
       : `<p class="muted small" style="margin:0">The analysis server isn’t switched on yet. You can try the whole flow with a sample result (invented numbers).</p>
       <div class="btn-row"><button type="button" class="cta" id="pfSample">Send a sample test</button></div>`}
     <p class="muted small" style="margin:0">Your video is deleted after reading. Your coach sees the full report and sends you a short plan.${gate.minor ? ` Parent or guardian agreement recorded${me.parentConsentBy ? ` (${esc(me.parentConsentBy)})` : ''}.` : ''} <button type="button" class="ghost" style="padding:2px 8px;font-size:12px" id="pfWithdraw">Withdraw agreement</button></p>`;

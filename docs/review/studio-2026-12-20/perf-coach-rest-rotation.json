@@ -1,0 +1,45 @@
+{
+  "when": "2026-12-20T09:59:43.341Z",
+  "browser": "chromium 159.0.8154.6",
+  "conditions": "headless browser emulation, 390×844, CPU 4× slower, slow 4G (150 ms RTT, 1.6 Mb/s down)",
+  "budget": {
+    "firstActionMs": 2500,
+    "tapMs": 100,
+    "fps": 30
+  },
+  "runs": 3,
+  "rotation": {
+    "where": "move-preview.html (shared anatomy viewer, js/move-ui.js, made-up squat)",
+    "fps": 4,
+    "seconds": 4.1,
+    "cpu": "4×",
+    "drag": true,
+    "webgl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)"
+  },
+  "rotationDetail": [
+    {
+      "where": "move-preview.html (shared anatomy viewer, js/move-ui.js, made-up squat)",
+      "fps": 4,
+      "seconds": 3.5,
+      "cpu": "1×",
+      "drag": true,
+      "webgl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)"
+    },
+    {
+      "where": "move-preview.html (shared anatomy viewer, js/move-ui.js, made-up squat)",
+      "fps": 60,
+      "seconds": 3,
+      "cpu": "4×",
+      "drag": false,
+      "webgl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)"
+    },
+    {
+      "where": "move-preview.html (shared anatomy viewer, js/move-ui.js, made-up squat)",
+      "fps": 60,
+      "seconds": 3,
+      "cpu": "1×",
+      "drag": false,
+      "webgl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)"
+    }
+  ]
+}
