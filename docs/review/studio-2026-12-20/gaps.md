@@ -12,7 +12,7 @@ device result.
 | `js/studio-gaps-data.js` (new, pure) | One reader per route (`routeCard(id, S, now)`) for calm, cycle, fitage, vitals, bodycomp, gut, skin, skinroutine, skincheck, hair, scalp, senses, family (and hearing). Each returns a hero (eyebrow, title, dated lines), an empty state, at most one action that names a classic control, and the §10 boundary note. Reads family history only through the classic tile (`js/biology.js tiles`), so the family privacy test's file list is unchanged. |
 | `js/studio-health.js` | The old one-line summaries for these routes are replaced by `routeCard` cards (`[data-st=gap-hero]`). New export `routeDrawn(id)`: re-wires the card's action after the classic page has drawn, so a control drawn late (`#cyTodayBtn`, `#bcMeasure`, `#skFile`) is found. Links `css/studio-gaps.css`. Ask QK buttons on blood result rows (`result:<test>@<sample time>`) and on today's check-in in Mind (`checkin:<YYYY-MM-DD>`). |
 | `css/studio-gaps.css` (new) | Scoped to `html[data-qk-theme="studio"]`: card title, empty state, wrapping action, 44 px target. |
-| `js/app.js` | **Knee-view leak fix** (below): `studioHealthRoute(id)` calls the cached Studio health module synchronously from `tab()`; `routeLoad` calls `routeDrawn` after a lazy page draws. New accessor `loadHold(k)` for Studio Train (below). |
+| `js/app.js` | Start-up fix: Studio module state declared before anything can call `tab()` or `persist()` (below). **Knee-view leak fix** (below): `studioHealthRoute(id)` calls the cached Studio health module synchronously from `tab()`; `routeLoad` calls `routeDrawn` after a lazy page draws. New accessor `loadHold(k)` for Studio Train (below). |
 | `js/studio-home.js`, `js/studio-home-model.js` | Studio Train's proposed load now holds for every reason the classic next-load rule holds (see "Bug found: restrictions"), and the "why" line names the reason. Ask QK buttons: Nutrition (`meal:<entry id>`, the latest entry today) and the set card on Train and Workout (`exercise:<at>|<exercise>`, last time's set). `trainNext` passes last time's `at`. |
 | `sw.js` | `js/studio-gaps-data.js` in the offline shell. |
 | `tests/studio-gaps.test.mjs` (new, unit) | The thirteen cards: empty states, the §10 boundaries, every completion check that can be read from data. |
@@ -66,10 +66,13 @@ See Tests for the result of each.
   fake server's `food_days` row for today holds it once, after two syncs.
 - **Camera route and Quick Log from Studio Train.** Studio Train → workout log → "Form check": the camera is asked for;
   denied, the live view says "Camera blocked…", nothing keeps running, End set then Done records **no** set, and the
-  Studio workout card is back. Quick Log: Studio Train → "All exercises" (classic, under the Studio block) → an
-  exercise opens its sheet with Quick Log first; one tap logs one set.
-- **Next-load dialog declined and closed.** A heavy first set reported "Max" opens "Next set only"; Keep records the
-  safe default; on a second exercise, Escape closes it with the same safe default; plan and progression unchanged.
+  Studio workout card is back. Quick Log: with the default "quick" logging, Start from Studio Train opens the classic
+  workout list with every weight filled in and one ✓ per set (`beginFlow` → `openWorkLog`); Studio's "Log set" is that
+  ✓, and one tap logs exactly one set. (The older "Today's exercises" fold sits in `#trainSpare`, which is hidden in
+  classic too, so it is not a route in either theme.)
+- **Next-load dialog declined and closed.** In the workout list, a weighted exercise with no set yet: a 60 kg first
+  set reported "Max" opens "Next set only"; Keep records the safe default; on a second such exercise, Escape closes it
+  with the same safe default; plan and progression unchanged.
 - **Duplicate cloud sync of a set.** The real sync code against a fake server without `sync_sets` (old upsert path):
   synced, then a reply lost after the server applied it, then synced again. Every set is on the server once with the
   time it was logged; the sets were sent more than once.
@@ -94,6 +97,19 @@ rehab plan comes first / today is restricted for safety). The browser test check
 (`S.rehab.warning`, level urgent, unresolved) and a joint flag against a baseline where the person's own usual weight
 puts today's plan above last time.
 
+## Bug found and fixed: Studio state read before it existed at start-up
+
+Found while rerunning `studio-health-ui`: after a reload in Studio, two module-level `let`s in `js/app.js` were read
+during start-up, before the line that declares them had run (JavaScript's temporal dead zone):
+
+- `stHomeT` (Studio Home's repaint timer): `persist()` → `studioRepaint()` is called by `initLearn` during start-up.
+  The console showed "Cannot access 'stHomeT' before initialization" and the first Studio repaint was lost. This was
+  already on `claude/studio` (the same test crashes there at the same reload).
+- `stHealthMod` (added in this branch for the knee fix): `tab()` → `studioHealthRoute()` on a restored route.
+
+Fix: both are declared with the imports at the top of `js/app.js`, with a comment saying why. The gaps browser test
+reloads on a Studio health route and fails on any "before initialization" message.
+
 ## Ask QK buttons (open item 1 of coach-rest-perf.md)
 
 Nutrition (latest meal today), Train/Workout set card (last time's set), Bloods (each result row) and Mind (today's
@@ -103,8 +119,44 @@ is not restarted, and a typed weight is still in its box after "Back".
 
 ## Tests
 
-TBD
+All browser runs went through the shared lock, one at a time; "both zones" means `TZ=Asia/Dubai` and `TZ=Asia/Karachi`.
+
+| Test | Result |
+|---|---|
+| `tests/studio-gaps.test.mjs` (unit) | 84/84 in both zones |
+| `tests/studio-home.test.mjs`, `studio-health.test.mjs`, `studio-shell.test.mjs`, `family*.test.mjs`, `sw.test.mjs` (unit) | all pass in both zones (71, 67, 36, 29 + 77, all) |
+| Whole `test:unit` (514 commands, each run separately) | Dubai: 513 pass, 1 fails: `journey-trust` (see Open items, already failing on `claude/studio`). Karachi: 511 pass, 3 fail: the same `journey-trust`, and `study100k-evaluator` / `study100k-ledger`, which refuse to run outside `TZ=Asia/Dubai` by design |
+| `tests/studio-gaps-ui.cjs` (browser) | **71/71 in both zones** on the final code |
+| `tests/studio-health-ui.cjs` | 74/74 in Dubai on the final code. Before the start-up fix it crashed at its reload step (on `claude/studio` too). Karachi: 74/74 on the final code (an earlier Karachi run failed one check once: the 4D slow-playback frame-rate check, see Open items) |
+| `tests/studio-shell-ui.cjs` | 33/33 in both zones on the final code |
+| `tests/studio-home-ui.cjs` | 43/43 in both zones on the final code |
+| `tools/studio-shots.cjs` (37 routes × 5 widths) | 187 shots in `shots/all`, 0 page errors. The 10 "need a look" are the two redirects by design: `health` opens Longevity and `hearing` opens Senses (practice switched off) |
+| `tools/studio-walkthrough.cjs` | **6 of 6 steps ran**, 0 page errors (Dubai). Steps 2, 4 and 5 had been skipped because the script looked for guessed selectors; they now tap the real controls: the next set's weight in the workout list then its ✓ (8 → 10.5 kg logged); Knee motion → Pause → drag to rotate → Play → Log symptoms; Bloods → an organ callout → the result with its reference interval and source. A made-up rehab plan is seeded like the other made-up records. Video: `walkthrough/studio-walkthrough.webm`, 1.0 MB (re-encoded from the 6.1 MB recording, VP9, no audio) |
+
+What the gaps browser test covers: classic with the gate closed; the empty profile; all thirteen routes (shape, the
+action reaches its classic control, §10 wording, seeded records, flag on/off for scalp, camera denial for the face
+scan, reduced-motion Calm, 320–430 px, 200 % text and right-to-left at 320 px); the knee leak (twenty Train taps, read
+in the same task); a reload in Studio; every journey above; Ask QK from meal, result, check-in and a workout set.
 
 ## Open items
 
-TBD
+1. **Face scan, camera granted.** Emulation has no on-device face model, so the scan says "not available"; only the
+   denied path is exercised. Needs a device run.
+2. **Cycle card reads no record.** On purpose: cycle entries are encrypted and stay in the classic page. The card
+   cannot say "last period N days ago" without a decision to read that store.
+3. **Fitness age has no watch/clinic split** for its heart-rate source (`rhrSource` only). The card names the source
+   it has.
+4. **Ask QK on Nutrition** offers only the latest meal of today, not every entry.
+5. **Stricter holds on Studio Train.** A joint flag, pain anywhere or an area back from a sore spot now hold the
+   proposed load, as the classic rule always did. People who saw a Studio "Proposed" increase on those days will now see
+   "Same as last time" with the reason.
+6. **`tests/journey-trust.test.mjs`** fixes `now` to 19 Dec 2026, but the code it calls reads the real clock, so two
+   "dated today / Yesterday" checks fail on any later day. Already failing on `claude/studio`; not in this area, so not
+   changed here.
+7. **Quick Log naming.** Studio's Quick Log is the quick workout list (default logging). The older "Today's exercises"
+   fold lives in `#trainSpare`, hidden in both themes; if QK wants a separate Quick Log sheet in Studio, that is new
+   design work.
+8. **4D player wording (Health helper's area).** In software GL the knee view is held still with "Paused: this device
+   draws the motion slowly…", while its button still reads "Pause" (state `playing: true`); visible in the walkthrough
+   video at 0:30. The Health helper's slow-playback check failed once on this in Karachi and passed on the rerun. Worth a
+   look: the button could read "Play" while the motion is held still.
