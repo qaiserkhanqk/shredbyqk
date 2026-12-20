@@ -1,0 +1,215 @@
+// QK Studio performance check (brief §12, 20 Dec 2026). Headless Chromium BROWSER EMULATION on this computer, never a
+// device result. Files are served by a real local HTTP server (so network throttling applies), phone viewport 390×844,
+// CPU slowed 4× and the network set to "slow 4G" (150 ms round trip, 1.6 Mb/s down, 750 kb/s up).
+//
+// Measures, against the proposed budgets (2.5 s first useful action, 100 ms tap feedback, 30 fps rotation):
+//   first useful action   navigation start → the opened screen is on and its first real control (not Back) is visible
+//                         and enabled, with the app ready (window.__shred). Cold start of Home in Studio and classic,
+//                         then every one of the 37 appendix routes opened in Studio (warm app, route code loaded on demand).
+//   tap feedback          pointer down on a tab-bar button → the second animation frame after it (the frame that shows
+//                         the change), and the Event Timing duration of the same tap; the larger is reported.
+//   rotation fps          animation frames per second while the shared anatomy viewer (js/move-ui.js) is dragged round
+//                         for 3 s. move-preview.html is used (a made-up squat) because no Studio page on this branch
+//                         mounts a viewer without a recording; any merged page that shows a viewer canvas is tried too.
+// And checks: heavy assets (3D models, video, pose models, wasm, Studio photos) are not fetched before they are asked
+// for; the service worker updates in both looks (a changed sw.js replaces the old cache and the page still opens);
+// classic start-up compared with the base build (BASE_ROOT) under the same conditions.
+//
+// Usage: NODE_PATH=<playwright> node tools/studio-perf.cjs [out.json]   env: RUNS=3, BASE_ROOT=<a checkout of the base>
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const { signUp } = require('../tests/lib/signup.cjs');
+const ROOT = process.env.SHRED_ROOT || path.resolve(__dirname, '..');
+const BASE_ROOT = process.env.BASE_ROOT || null;
+const RUNS = Number(process.env.RUNS) || 3;
+const OUT = process.argv[2] || null;
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.woff': 'font/woff', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.mp4': 'video/mp4' };
+const SLOW4G = { offline: false, latency: 150, downloadThroughput: 1638400 / 8, uploadThroughput: 768000 / 8 };
+const BUDGET = { firstActionMs: 2500, tapMs: 100, fps: 30 };
+const SCREENS = ['today', 'train', 'food', 'health', 'brain', 'reader', 'quran', 'report', 'board', 'hybrid', 'perflab', 'lab', 'skin', 'skinroutine', 'skincheck', 'braincheck', 'senses', 'hearing', 'gut', 'hair', 'scalp', 'longevity', 'bloods', 'help', 'talk', 'family', 'bodycomp', 'fitage', 'vitals', 'calm', 'cycle', 'gait', 'combine', 'scan', 'rehab', 'workout', 'progress'];
+const HEAVY = /\/(models|media|vendor)\/|\.(glb|gltf|mp4|webm|task|wasm)$|\/img\/studio\/.+\.(webp|jpe?g|png)$/i;
+const med = xs => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
+
+/** A static server for one checkout; `swOverride` replaces sw.js when set (service-worker update check). */
+function serve(root) {
+  const st = { requested: [], swOverride: null };
+  const srv = http.createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p === '/') p = '/index.html';
+    st.requested.push(p);
+    if (p === '/sw.js' && st.swOverride) { res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); return res.end(st.swOverride); }
+    const f = path.join(root, p);
+    if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    fs.createReadStream(f).pipe(res);
+  });
+  return new Promise(r => srv.listen(0, 'localhost', () => r({ srv, st, origin: `http://localhost:${srv.address().port}` })));
+}
+
+// Runs in the page from the first byte: records the first moment a usable control is on the opened screen, long tasks,
+// and Event Timing entries for taps.
+const PROBE = () => {
+  window.__perf = { fua: null, long: [], events: [] };
+  const usable = () => {
+    const sc = document.querySelector('.screen.on'); if (!sc || !window.__shred) return false;
+    return [...sc.querySelectorAll('button, a[href], input, select, summary')].some(e => !e.closest('[hidden]') && !e.classList.contains('back') && !e.disabled && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+  };
+  const tick = () => { if (window.__perf.fua == null && usable()) window.__perf.fua = performance.now(); if (window.__perf.fua == null) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__perf.long.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true }); } catch {}
+  try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__perf.events.push({ name: e.name, dur: e.duration }); }).observe({ type: 'event', durationThreshold: 16, buffered: true }); } catch {}
+};
+
+async function throttled(c, p, { cpu = 4, net = SLOW4G } = {}) {
+  const cdp = await c.newCDPSession(p);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
+  await cdp.send('Network.enable'); if (net) await cdp.send('Network.emulateNetworkConditions', net);
+  return cdp;
+}
+async function phone(b, extra = {}) {
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block', timezoneId: 'Asia/Dubai', ...extra });
+  await c.addInitScript(PROBE);
+  return c;
+}
+async function signedUp(b, origin) {
+  const c = await phone(b), p = await c.newPage();
+  await p.goto(origin + '/'); await p.waitForSelector('#welcome', { state: 'visible', timeout: 30000 }).catch(() => {});
+  await signUp(p, { route: 'physical', gender: 'woman', age: 31, name: 'Hana' }); await p.waitForTimeout(800);
+  await p.waitForFunction(() => localStorage.getItem('shred_qk_v1'), null, { timeout: 20000 });
+  const store = await p.evaluate(() => JSON.stringify(Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))));
+  await c.close();
+  return store;
+}
+async function contextWith(b, store, extra) {
+  const c = await phone(b, extra);
+  await c.addInitScript(s => { try { if (!sessionStorage.getItem('__seeded')) { for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, v); sessionStorage.setItem('__seeded', '1'); } } catch {} }, store);
+  return c;
+}
+/** Cold open: first useful action and "interactive" (no long task for 500 ms after it). */
+async function coldOpen(b, origin, store, query, { cpu = 4, net = SLOW4G } = {}) {
+  const c = await contextWith(b, store), p = await c.newPage(); await throttled(c, p, { cpu, net });
+  await p.goto(origin + '/' + query, { waitUntil: 'load', timeout: 90000 });
+  await p.waitForFunction(() => window.__perf?.fua != null, null, { timeout: 60000 });
+  await p.waitForTimeout(1200);
+  const r = await p.evaluate(() => {
+    const fua = window.__perf.fua, long = window.__perf.long;
+    let end = fua; for (const [s, d] of long.sort((a, b) => a[0] - b[0])) if (s + d > end && s < end + 500) end = s + d;
+    return { fua: Math.round(fua), interactive: Math.round(end), longTaskMs: Math.round(long.reduce((t, [, d]) => t + d, 0)), screen: document.querySelector('.screen.on')?.id, studio: document.documentElement.getAttribute('data-qk-theme') === 'studio' };
+  });
+  await c.close();
+  return r;
+}
+
+(async () => {
+  const b = await chromium.launch();
+  const out = { when: new Date().toISOString(), browser: `chromium ${b.version()}`, conditions: 'headless browser emulation, 390×844, CPU 4× slower, slow 4G (150 ms RTT, 1.6 Mb/s down)', budget: BUDGET, runs: RUNS };
+  const S = await serve(ROOT);
+  try {
+    const store = await signedUp(b, S.origin);
+
+    /* 1. Cold start: Home, Studio and classic. */
+    const cold = { studio: [], classic: [] };
+    for (let i = 0; i < RUNS; i++) { cold.studio.push(await coldOpen(b, S.origin, store, '?qkTheme=studio')); cold.classic.push(await coldOpen(b, S.origin, store, '')); }
+    out.coldStart = Object.fromEntries(Object.entries(cold).map(([k, xs]) => [k, { firstActionMs: med(xs.map(x => x.fua)), interactiveMs: med(xs.map(x => x.interactive)), longTaskMs: med(xs.map(x => x.longTaskMs)), screen: xs[0]?.screen, studio: xs[0]?.studio, runs: xs }]));
+    // Classic start-up without throttling, to compare with the earlier ~0.5 s figure (same machine, same method), and the
+    // base build when BASE_ROOT is given.
+    const plain = []; for (let i = 0; i < RUNS; i++) plain.push(await coldOpen(b, S.origin, store, '', { cpu: 1, net: null }));
+    out.classicUnthrottled = { firstActionMs: med(plain.map(x => x.fua)), interactiveMs: med(plain.map(x => x.interactive)), runs: plain };
+    if (BASE_ROOT) {
+      const B = await serve(path.resolve(BASE_ROOT));
+      try {
+        const bstore = await signedUp(b, B.origin), base = [], baseT = [];
+        for (let i = 0; i < RUNS; i++) { base.push(await coldOpen(b, B.origin, bstore, '', { cpu: 1, net: null })); baseT.push(await coldOpen(b, B.origin, bstore, '')); }
+        out.classicBase = { root: BASE_ROOT, unthrottled: { firstActionMs: med(base.map(x => x.fua)), interactiveMs: med(base.map(x => x.interactive)) }, throttled: { firstActionMs: med(baseT.map(x => x.fua)), interactiveMs: med(baseT.map(x => x.interactive)) } };
+      } finally { B.srv.close(); }
+    }
+
+    /* 2. Heavy assets on a Studio cold open (nothing heavy before it is asked for). */
+    S.st.requested.length = 0;
+    await coldOpen(b, S.origin, store, '?qkTheme=studio', { cpu: 1, net: null });
+    const req = [...S.st.requested];
+    out.heavyOnStart = { requests: req.length, heavy: req.filter(u => HEAVY.test(u)), studioCss: req.filter(u => /studio/.test(u) && /\.css$/.test(u)) };
+
+    /* 3. Every appendix route in Studio: first useful action after opening it (warm app, throttled). */
+    {
+      const c = await contextWith(b, store), p = await c.newPage(); await throttled(c, p);
+      await p.goto(S.origin + '/?qkTheme=studio', { waitUntil: 'load', timeout: 90000 }); await p.waitForFunction(() => window.__perf?.fua != null, null, { timeout: 60000 });
+      out.routes = [];
+      for (const id of SCREENS) {
+        const r = await p.evaluate(async id => {
+          window.__perf.fua = null; const t0 = performance.now();
+          window.__shred.tab(id);
+          const usable = () => { const sc = document.querySelector('.screen.on'); return sc && sc.id && [...sc.querySelectorAll('button, a[href], input, select, summary')].some(e => !e.closest('[hidden]') && !e.classList.contains('back') && !e.disabled && e.getClientRects().length); };
+          const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          await frame(); const firstFrame = performance.now() - t0;
+          while (!usable() && performance.now() - t0 < 8000) await new Promise(r => setTimeout(r, 16));
+          return { id, on: document.querySelector('.screen.on')?.id, firstFrameMs: Math.round(firstFrame), firstActionMs: usable() ? Math.round(performance.now() - t0) : null };
+        }, id);
+        out.routes.push(r);
+        await p.waitForTimeout(150);
+      }
+      /* 4. Tap feedback: the five Studio tab-bar buttons, three times each. */
+      await p.evaluate(() => { window.__taps = []; addEventListener('pointerdown', e => { const t = e.timeStamp; requestAnimationFrame(() => requestAnimationFrame(() => window.__taps.push(performance.now() - t))); }, true); window.__perf.events.length = 0; });
+      for (let k = 0; k < 3; k++) for (const t of ['train', 'food', 'longevity', 'talk', 'today']) { await p.tap(`.tabs nav [data-tab="${t}"]`).catch(() => p.click(`.tabs nav [data-tab="${t}"]`)); await p.waitForTimeout(350); }
+      const taps = await p.evaluate(() => ({ frames: window.__taps.map(Math.round), events: window.__perf.events.filter(e => /pointer|click|touch/.test(e.name)).map(e => Math.round(e.dur)) }));
+      out.tapFeedback = { medianMs: med(taps.frames), worstMs: Math.max(...taps.frames), eventTimingWorstMs: taps.events.length ? Math.max(...taps.events) : null, n: taps.frames.length };
+      await c.close();
+    }
+
+    /* 5. Rotation fps: the shared anatomy viewer, dragged for 3 s. */
+    {
+      const c = await phone(b), p = await c.newPage(); await throttled(c, p, { cpu: 4, net: null });
+      await p.goto(S.origin + '/move-preview.html', { waitUntil: 'load' }); await p.waitForTimeout(2500);
+      const box = await p.evaluate(() => { const cv = document.querySelector('#viewer canvas'); if (!cv) return null; const r = cv.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; });
+      if (box) {
+        await p.evaluate(() => { window.__fr = 0; window.__go = true; const f = () => { if (!window.__go) return; window.__fr++; requestAnimationFrame(f); }; requestAnimationFrame(f); });
+        const t0 = Date.now(); await p.mouse.move(box.x - box.w * 0.3, box.y); await p.mouse.down();
+        let i = 0; while (Date.now() - t0 < 3000) { const x = box.x + Math.sin(i / 10) * box.w * 0.3; await p.mouse.move(x, box.y + Math.cos(i / 13) * 20, { steps: 2 }); i++; }
+        await p.mouse.up(); const secs = (Date.now() - t0) / 1000;
+        const frames = await p.evaluate(() => { window.__go = false; return window.__fr; });
+        out.rotation = { where: 'move-preview.html (shared anatomy viewer, js/move-ui.js, made-up squat)', fps: Math.round(frames / secs), seconds: +secs.toFixed(1), cpu: '4×' };
+      } else out.rotation = { where: 'move-preview.html', fps: null, note: 'no viewer canvas found' };
+      await c.close();
+    }
+
+    /* 6. Service-worker update in both looks (unthrottled: the shell is ~500 files). */
+    out.swUpdate = {};
+    for (const [look, q] of [['classic', ''], ['studio', '?qkTheme=studio']]) {
+      S.st.swOverride = null;
+      const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'allow' });
+      await c.addInitScript(s => { try { if (!sessionStorage.getItem('__seeded')) { for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, v); sessionStorage.setItem('__seeded', '1'); } } catch {} }, store);
+      const p = await c.newPage();
+      try {
+        await p.goto(S.origin + '/' + q, { waitUntil: 'load' });
+        const first = await p.evaluate(async () => { const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise(r => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })); return { keys: await caches.keys() }; });
+        const src = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), m = src.match(/const CACHE = '([^']+)'/);
+        S.st.swOverride = src.replace(m[0], `const CACHE = '${m[1]}-update-check'`);
+        const after = await p.evaluate(async () => {
+          const reg = await navigator.serviceWorker.getRegistration(); const changed = new Promise(r => navigator.serviceWorker.addEventListener('controllerchange', () => r(true), { once: true }));
+          await reg.update(); const ok = await Promise.race([changed, new Promise(r => setTimeout(() => r(false), 60000))]);
+          await new Promise(r => setTimeout(r, 1500)); return { changed: ok, keys: await caches.keys() };
+        });
+        await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.__shred && document.querySelector('.screen.on'), null, { timeout: 30000 });
+        const reopened = await p.evaluate(() => ({ screen: document.querySelector('.screen.on')?.id, studio: document.documentElement.getAttribute('data-qk-theme') === 'studio', coachCss: !!document.querySelector('link[data-st-page="css/studio-coach.css"]') }));
+        out.swUpdate[look] = { before: first.keys, after: after.keys, controllerChanged: after.changed, oldCacheGone: !after.keys.includes(m[1]) && after.keys.includes(`${m[1]}-update-check`), reopened, ok: after.changed && !after.keys.includes(m[1]) && !!reopened.screen && reopened.studio === (look === 'studio') };
+      } catch (e) { out.swUpdate[look] = { ok: false, error: e.message }; }
+      await c.close();
+    }
+    S.st.swOverride = null;
+
+    /* Verdicts against the budgets (emulation numbers). */
+    const routesOver = out.routes.filter(r => r.firstActionMs == null || r.firstActionMs > BUDGET.firstActionMs);
+    out.verdict = {
+      coldStartStudio: out.coldStart.studio.firstActionMs <= BUDGET.firstActionMs,
+      routesWithinBudget: `${out.routes.length - routesOver.length}/${out.routes.length}`, routesOver: routesOver.map(r => `${r.id}: ${r.firstActionMs ?? 'no usable control'}`),
+      tap: out.tapFeedback.worstMs <= BUDGET.tapMs && (out.tapFeedback.eventTimingWorstMs == null || out.tapFeedback.eventTimingWorstMs <= BUDGET.tapMs),
+      rotation: out.rotation.fps != null && out.rotation.fps >= BUDGET.fps,
+      heavyDeferred: out.heavyOnStart.heavy.length === 0,
+      swUpdate: Object.values(out.swUpdate).every(x => x.ok),
+    };
+  } catch (e) { out.error = e.stack; }
+  finally { S.srv.close(); await b.close(); }
+  const txt = JSON.stringify(out, null, 2);
+  if (OUT) fs.writeFileSync(OUT, txt);
+  console.log(txt);
+  process.exit(out.error ? 1 : 0);
+})();

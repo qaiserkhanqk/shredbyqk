@@ -14,6 +14,7 @@ import * as cal from './lab3d-calib.js';
 import { twoPhone, PAIR_PLACES, readPairClip, pairError, pairLags, pairTilts } from './lab-twophone.js';
 import { moveFlag } from './move-contract.js';
 import * as OWN from './owner.js';
+import { isStudio } from './studio-shell.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -309,10 +310,32 @@ export function flagsHTML(flags, notMeasured = []) {
   return miss || '<p class="fa-note great" style="margin:0">Nothing stands out. Left and right match within 10°.</p>';
 }
 
+/** The camera set-up was measured (from the body or the printed board), not assumed. Pure. */
+export const calibPassed = calib => !!calib && calib.method !== 'assumed' && !!cal.calibLine(calib);
+/** Studio: show why there is no 3D result and how to retake, instead of the table and the viewer. */
+function withhold(calib, syncText, rep) {
+  cur = null; shared?.destroy?.(); shared = null; document.getElementById('labViewer3d')?.remove();
+  status(''); $('#labResult').hidden = false; $('#labSync').textContent = syncText;
+  const cv = $('#labCanvas'), row = $('#labPlay')?.parentElement; if (cv) cv.hidden = true; if (row) row.hidden = true;
+  $('#labTitle').textContent = 'No 3D result: camera set-up not measured';
+  $('#labTable').dataset.engine = 'withheld';
+  $('#labTable').innerHTML = `<div class="card stack st-withheld" id="labWithheld"><span class="st-eyebrow">Result withheld</span>
+    <p style="margin:0"><b>The app could not measure where the two phones were, so it shows no 3D angles.</b> Guessing the set-up would give numbers that look exact and are not.</p>
+    <p class="small" style="margin:0"><b>Retake:</b> start with 2 seconds standing still, arms slightly out, whole body in both phones' view. A printed board in view also works.</p>
+    ${calib?.note ? `<p class="st-note" style="margin:0">${esc(calib.note)}</p>` : ''}</div>`;
+  $('#labFlags').innerHTML = '';
+  ctx.say?.('No 3D result: the camera set-up could not be measured. Stand still for 2 seconds at the start and film again.', { priority: 'high' });
+  $('#labResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return { ...rep, withheld: true };
+}
+
 /** Save, report and draw. conf: per-measurement confidence (Apple 3D pose only). inst: the instant engine's series
  * (for combining with the server result later, js/fuse3d.js). */
 async function present(rec, rep, meta, syncText, conf = null, inst = null) {
   const S = ctx.S, athleteId = meta.athleteId;
+  // QK Studio (20 Dec 2026, brief §06): a two-camera test whose set-up could not be measured shows no 3D result at all,
+  // only the reason and a retake. Nothing is saved, so a guessed geometry never reaches the history or the squad.
+  if (isStudio() && meta.cameras >= 2 && !calibPassed(rec.info?.calib)) return withhold(rec.info?.calib, syncText, rep);
   cur = { rec, rep, meta, conf, inst, syncText, fused: null };
   const sum = lab.summary(rep, meta);
   (S.lab ||= []).push(sum); if (S.lab.length > 60) S.lab.splice(0, S.lab.length - 60); ctx.persist();
@@ -385,7 +408,9 @@ async function mountShared(mine) {
   const skeleton = await K.loadSkeleton(); if (cur !== mine) return;
   let box = document.getElementById('labViewer3d'); if (!box) { box = document.createElement('div'); box.id = 'labViewer3d'; cv.before(box); }
   const knee = mine.rep.rows.find(r => r.key === 'kneeL' && r.measured !== false && Number.isFinite(r.min) && Number.isFinite(r.max));
-  const calibrated = mine.meta.cameras >= 2 && !!cal.calibLine(mine.rec.info?.calib);
+  // 20 Dec 2026: an assumed set-up also writes a calibLine ("assumed 90° apart … not measured"), so a non-empty line
+  // alone labelled unmeasured geometry "Two-camera 3D". Only a measured set-up earns that label now.
+  const calibrated = mine.meta.cameras >= 2 && calibPassed(mine.rec.info?.calib);
   shared = U.mountViewer(box, labFrames(mine.rec), { skeleton, recordedView: 'front', reduceMotion: true, movement: mine.meta.preset,
     dataType: calibrated ? 'twoView' : 'estimated', labelText: calibrated ? 'Two-camera 3D' : 'Estimated 3D',
     inspect: knee ? { joint: 'knee', side: 'L', lo: 180 - knee.max, hi: 180 - knee.min, text: `Left knee bend in this test: ${Math.round(knee.min)}° to ${Math.round(knee.max)}° (0° = straight), from the table above.` } : null,

@@ -1,0 +1,115 @@
+/* QK Studio: Coach, Help now, Reader, Quran memory, Performance Lab, 3D Lab, Combine, Movement tests, Body scan,
+   and the coach desk (coach.html, desktop). 20 Dec 2026, brief §06 (Performance Lab), §10, §11, §12.
+   Loaded only through PAGE_CSS in js/studio-shell.js, so only when the Studio gate is open. Every rule is scoped to
+   html[data-qk-theme="studio"]: the classic look never sees one. Tokens come from css/studio.css (--st-*). No images,
+   video or 3D are loaded from here. */
+
+/* ---------- Coach (talk): Ask QK ---------- */
+/* The hero carries the page's one heading ("Ask QK"), so the classic heading is not shown twice. */
+html[data-qk-theme="studio"] #talk > .page-head { display: none; }
+html[data-qk-theme="studio"] .st-coach-hero { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0 6px; text-align: center; }
+/* The orb is drawn in CSS (two gradients and a ring): no image, no canvas, nothing to download. Decorative only. */
+html[data-qk-theme="studio"] .st-orb {
+  width: min(46vw, 190px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 38% 34%, rgba(255, 255, 255, .22), transparent 32%),
+              radial-gradient(circle at 50% 55%, rgba(var(--st-accent-rgb), .55), rgba(var(--st-accent-rgb), .10) 62%, transparent 72%);
+  box-shadow: 0 0 0 1px rgba(var(--st-accent-rgb), .28), 0 0 0 14px rgba(var(--st-accent-rgb), .04), 0 24px 60px -24px rgba(var(--st-accent-rgb), .6);
+  animation: st-orb 9s ease-in-out infinite alternate;
+}
+@keyframes st-orb { from { transform: scale(.98); } to { transform: scale(1.02); } }
+html[data-qk-theme="studio"] .st-coach-title { font: 700 var(--st-title)/1.08 var(--st-font); letter-spacing: -.025em; color: var(--st-ivory); margin: 4px 0 0; }
+html[data-qk-theme="studio"] .st-help-first { border-color: rgba(255, 140, 120, .35); }
+html[data-qk-theme="studio"] .st-sec-h { font: 600 18px/1.2 var(--st-font); color: var(--st-ivory); margin: 6px 2px 10px; }
+html[data-qk-theme="studio"] .st-qlist { padding: 4px 0; }
+html[data-qk-theme="studio"] .st-q {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; border: 0; background: none;
+  color: var(--st-ivory); text-align: left; font: inherit; cursor: pointer; border-top: 1px solid var(--st-edge);
+}
+html[data-qk-theme="studio"] .st-q:first-child { border-top: 0; }
+html[data-qk-theme="studio"] .st-q-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--st-edge-strong); color: var(--st-ivory-2); }
+html[data-qk-theme="studio"] .st-q-ic svg { width: 20px; height: 20px; }
+html[data-qk-theme="studio"] .st-q-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+html[data-qk-theme="studio"] .st-q-t b { font: 500 16px/1.25 var(--st-font); }
+html[data-qk-theme="studio"] .st-q-t span { font-size: 13px; color: var(--st-ivory-3); }
+html[data-qk-theme="studio"] .st-q-go { color: var(--st-ivory-3); font-size: 22px; }
+html[data-qk-theme="studio"] .st-askbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 56px; padding: 6px 6px 6px 20px;
+  border-radius: 999px; border: 1px solid var(--st-edge-strong); background: var(--st-surface); color: var(--st-ivory-3); font: 400 15px/1.2 var(--st-font); cursor: pointer; text-align: left;
+}
+html[data-qk-theme="studio"] .st-askbar-go { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--st-accent); color: var(--st-on-accent); font-size: 20px; }
+html[data-qk-theme="studio"] :is(.st-q, .st-askbar):focus-visible { outline: 3px solid var(--st-ivory); outline-offset: 2px; }
+/* "Automated" and "A person" badges: said in words, never by colour alone. */
+html[data-qk-theme="studio"] .st-badge { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font: 500 12.5px/1.4 var(--st-font); color: var(--st-ivory-2); }
+html[data-qk-theme="studio"] .st-badge.st-person { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--st-edge-strong); }
+html[data-qk-theme="studio"] .st-more > summary { cursor: pointer; min-height: var(--st-tap); display: flex; align-items: center; }
+
+/* The Ask QK answer: three sections that never mix. */
+html[data-qk-theme="studio"] .st-ask { border-color: rgba(var(--st-accent-rgb), .35); }
+html[data-qk-theme="studio"] .st-ask-title { font: 600 20px/1.2 var(--st-font); color: var(--st-ivory); margin: 0; }
+html[data-qk-theme="studio"] .st-ask-sec { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--st-edge); }
+html[data-qk-theme="studio"] .st-ask-h { font: 600 13px/1.2 var(--st-font); letter-spacing: .02em; color: var(--st-accent); margin: 0; }
+html[data-qk-theme="studio"] .st-ask-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: var(--st-ivory); font: 400 15px/1.45 var(--st-font); }
+html[data-qk-theme="studio"] ul.st-ask-list { list-style: none; padding-left: 0; }
+html[data-qk-theme="studio"] .st-ask-list li { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+html[data-qk-theme="studio"] ol.st-ask-list li { display: list-item; }
+html[data-qk-theme="studio"] .st-ask-src { font-size: 12.5px; color: var(--st-ivory-3); }
+html[data-qk-theme="studio"] .st-ask-missing { padding: 10px 12px; border-radius: 14px; border: 1px dashed var(--st-edge-strong); }
+html[data-qk-theme="studio"] .st-ask-urgent { padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(255, 140, 120, .6); }
+
+/* ---------- Help now: one big call first ---------- */
+html[data-qk-theme="studio"] .st-help-now { border-color: rgba(255, 140, 120, .45); }
+html[data-qk-theme="studio"] .st-help-lead { font: 500 17px/1.35 var(--st-font); color: var(--st-ivory); }
+html[data-qk-theme="studio"] .st-help-call { min-height: 60px; font-size: 18px; justify-content: space-between; }
+html[data-qk-theme="studio"] .st-help-call .num { font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: .02em; }
+html[data-qk-theme="studio"] .st-help-where > summary { cursor: pointer; min-height: var(--st-tap); display: flex; align-items: center; color: var(--st-ivory-2); }
+html[data-qk-theme="studio"] #help #helpStay > summary { cursor: pointer; min-height: var(--st-tap); display: flex; align-items: center; }
+
+/* ---------- Reader and Quran memory: calm, readable; the reader keeps its own size setting (--rd-size) ---------- */
+html[data-qk-theme="studio"] :is(#reader, #quran) .card { background: var(--st-surface); border-color: var(--st-edge); }
+html[data-qk-theme="studio"] #reader .rd-v { border-top-color: var(--st-edge); padding: 20px 6px; }
+html[data-qk-theme="studio"] #reader .rd-v.playing { background: rgba(var(--st-accent-rgb), .10); }
+html[data-qk-theme="studio"] #reader .rd-ar { color: var(--st-ivory); line-height: 2.25; }
+html[data-qk-theme="studio"] #reader .rd-en { color: var(--st-ivory-2); font-family: var(--st-font); line-height: 1.6; max-width: 62ch; }
+html[data-qk-theme="studio"] #reader .rd-b { min-width: 44px; min-height: 44px; }
+html[data-qk-theme="studio"] #reader .rd-player { background: rgba(10, 18, 23, .94); border: 1px solid var(--st-edge); }
+html[data-qk-theme="studio"] :is(#reader, #quran) .ar { font-family: inherit; } /* Arabic keeps the app's own Arabic font stack */
+
+/* ---------- Performance Lab, 3D Lab, Combine, Movement tests, Body scan ---------- */
+html[data-qk-theme="studio"] .st-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+html[data-qk-theme="studio"] .st-steps li { display: flex; gap: 12px; align-items: flex-start; color: var(--st-ivory); font: 400 14.5px/1.45 var(--st-font); }
+html[data-qk-theme="studio"] .st-steps li > span:last-child { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+html[data-qk-theme="studio"] .st-steps li > span:last-child > span { color: var(--st-ivory-2); font-size: 13.5px; }
+html[data-qk-theme="studio"] .st-step-n { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--st-edge-strong); font: 600 13px/1 var(--st-font); font-variant-numeric: tabular-nums; color: var(--st-ivory-2); }
+html[data-qk-theme="studio"] .st-steps li[aria-current="step"] .st-step-n { background: var(--st-accent); color: var(--st-on-accent); border-color: transparent; }
+html[data-qk-theme="studio"] .st-chip.on { background: var(--st-accent); color: var(--st-on-accent); border-color: transparent; }
+html[data-qk-theme="studio"] .st-trials-g { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--st-edge); }
+html[data-qk-theme="studio"] .st-trial-why { color: var(--st-ivory-2); font-size: 13px; }
+html[data-qk-theme="studio"] .st-withheld { border: 1px dashed var(--st-edge-strong); }
+html[data-qk-theme="studio"] #lab .lab-row, html[data-qk-theme="studio"] #perflab .lab-row { border-color: var(--st-edge); font-variant-numeric: tabular-nums; }
+html[data-qk-theme="studio"] :is(#gait, #scan, #combine, #lab, #perflab) .card { background: var(--st-surface); border-color: var(--st-edge); }
+html[data-qk-theme="studio"] #countdown { font-family: var(--st-font); font-variant-numeric: tabular-nums; }
+
+/* ---------- Coach desk (coach.html): desktop view only ---------- */
+html[data-qk-theme="studio"] body.coach-page { background: var(--st-ink); color: var(--st-ivory); font-family: var(--st-font); }
+html[data-qk-theme="studio"] body.coach-page .card { background: var(--st-surface); border: 1px solid var(--st-edge); border-radius: var(--st-radius); }
+html[data-qk-theme="studio"] body.coach-page .eyebrow { color: #d3c9ff; font-family: var(--st-font); }
+html[data-qk-theme="studio"] body.coach-page :is(.h1, .h2) { font-family: var(--st-font); font-stretch: 100%; letter-spacing: -.02em; }
+html[data-qk-theme="studio"] body.coach-page .cd-nav a { color: var(--st-ivory-2); min-height: var(--st-tap); display: inline-flex; align-items: center; }
+html[data-qk-theme="studio"] body.coach-page .cd-nav a:focus-visible { outline: 3px solid var(--st-ivory); outline-offset: 2px; }
+@media (min-width: 1000px) {
+  html[data-qk-theme="studio"] body.coach-page .cd { max-width: 1240px; display: grid; grid-template-columns: 220px minmax(0, 1fr); column-gap: 28px; }
+  html[data-qk-theme="studio"] body.coach-page .cd > .cd-head,
+  html[data-qk-theme="studio"] body.coach-page .cd > .cd-demo,
+  html[data-qk-theme="studio"] body.coach-page .cd > #cdLogin { grid-column: 1 / -1; }
+  html[data-qk-theme="studio"] body.coach-page #cdMain:not([hidden]) { grid-column: 1 / -1; display: grid; grid-template-columns: 220px minmax(0, 1fr); column-gap: 28px; align-items: start; }
+  html[data-qk-theme="studio"] body.coach-page #cdMain > * { grid-column: 2; }
+  html[data-qk-theme="studio"] body.coach-page #cdMain > .cd-nav { grid-column: 1; grid-row: 1 / span 40; position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px; }
+}
+
+/* ---------- Settings the person chose ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html[data-qk-theme="studio"] .st-orb { animation: none; }
+}
+@media (forced-colors: active) {
+  html[data-qk-theme="studio"] :is(.st-q, .st-askbar, .st-help-call, .st-step-n) { border: 1px solid ButtonText; forced-color-adjust: auto; }
+}

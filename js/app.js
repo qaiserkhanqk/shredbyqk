@@ -118,7 +118,7 @@ import * as routines from './routines.js';
 import * as athletes from './athletes.js';
 import * as sportplay from './sportplay.js';
 import { fastMode, nativeFast, recordFast, routeUploads, uploadTimeScale, bestWebFps } from './fastcam.js'; // the app picks slow-motion itself
-import { initCombine, renderCombine, finishCombine, currentFocus, isCombineMode, combineModeName, combineMinFps, combineMoving, combineView, combineSecs, combineIntro, gatesFor, COMBINE_MODES } from './combine/ui.js';
+import { initCombine, renderCombine, finishCombine, finishCombineTrial, logCombineRefusal, currentFocus, isCombineMode, combineModeName, combineMinFps, combineMoving, combineView, combineSecs, combineIntro, gatesFor, COMBINE_MODES } from './combine/ui.js';
 import { jumpCheck } from './combine/flow.js';
 import { analyseBowling, analyseLanding } from './sportsbio.js';
 import { initAssign } from './assign-ui.js';
@@ -464,7 +464,7 @@ initChanged({ get S() { return S; }, persist: () => persist(), toast: m => toast
   forward: () => { tab('train'); setTimeout(() => { try { renderBarrier(); $('#barrierCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {} }, 60); } });
 initHelp({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), brain: () => brainMod(), syncNow: () => syncNow() });
 // "Change my plan" hands over to today's Keep / Shorter / Move / Rest sheet (openTodayChange); with no session today, Training.
-initTalk({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), syncNow: () => syncNow(),
+initTalk({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), syncNow: () => syncNow(), uid: () => (cloud?.signedIn ? cloud.uid : null), // uid: Ask QK's account check (js/askqk.js, 20 Dec 2026)
   assistant: o => openAssistant(o), coach: () => { try { const uid = cloud?.signedIn ? cloud.uid : null; return { n: uid ? INBOX.unread(S, uid).length : 0, from: S.cloud?.coach || 'your coach' }; } catch { return { n: 0 }; } }, openCoach: () => openCoachInbox(), changePlan: () => { const d = S.program && programDay(); if (d?.day && !d.doneToday) { tab('today'); openTodayChange(d); return true; } tab('train'); toast('No session planned today. Change your training days in Me › Settings.'); return false; } });
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2600); }
 
@@ -2825,7 +2825,8 @@ function finishTest() {
     // nothing (QK, 2026-12-10: single-leg hop "Quality 22/100", no result). Only a very poor recording is refused.
     const floorQ = ['c_cmj', 'c_slHop', 'c_hops'].includes(mode) ? 15 : 40;
     const out = !moving && q.score < floorQ ? { ok: false, say: 'The recording quality was too low. ' + (q.issues[0] || ''), html: `${qualityHTML(q)}<div class="card"><b>No result yet</b></div>` }
-      : finishCombine(mode, frames, moving ? { issues: q.issues.filter(i => /frames a second/i.test(i)), notes: q.notes } : q, { side: live0.opts?.side, gates: live0.gates, heightM: (S.profile.heightCm || 0) / 100 || null, source });
+      : finishCombineTrial(mode, frames, moving ? { issues: q.issues.filter(i => /frames a second/i.test(i)), notes: q.notes } : q, { side: live0.opts?.side, gates: live0.gates, heightM: (S.profile.heightCm || 0) / 100 || null, source });
+    if (!moving && q.score < floorQ) logCombineRefusal(mode, out.say, q.score); // the trial log keeps failed attempts apart (js/trials.js)
     tab('combine');
     const box = $('#combineResult'); box.hidden = false; box.innerHTML = out.html; box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     say(out.say, { id: 'comb_done_' + Date.now(), priority: 'high' });

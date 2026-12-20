@@ -64,6 +64,11 @@ export function studioLit(id, classicLit) {
 const RENAME = [[/\bLongevity\b/g, 'My Health'], [/\bTraining\b/g, 'Train']];
 export const studioTitle = text => RENAME.reduce((t, [re, to]) => t.replace(re, to), String(text ?? ''));
 
+/** Studio page stylesheets, loaded with css/studio.css and only when the gate is open. Page helpers: append ONE line. */
+export const PAGE_CSS = [
+  'css/studio-coach.css', // Coach, Help, Reader, Quran, Performance Lab, 3D Lab, Combine, Movement tests, Body scan
+];
+
 let ON = false;
 export const isStudio = () => ON;
 
@@ -96,6 +101,10 @@ export function applyStudio(doc = globalThis.document, { go } = {}) {
   if (!doc.getElementById('studioCss')) {
     const l = doc.createElement('link'); l.id = 'studioCss'; l.rel = 'stylesheet'; l.href = 'css/studio.css';
     doc.head.append(l);
+  }
+  for (const href of PAGE_CSS) { // page stylesheets, same gate, same lazy load
+    if (doc.querySelector(`link[data-st-page="${href}"]`)) continue;
+    const p = doc.createElement('link'); p.rel = 'stylesheet'; p.href = href; p.setAttribute('data-st-page', href); doc.head.append(p);
   }
   const nav = doc.querySelector('.tabs nav');
   if (nav) {
