@@ -1,0 +1,93 @@
+/* QK Studio: health · brain · rehab pages (20 Dec 2026, js/studio-health.js, js/studio-4d.js). Loaded only by the
+   Studio module; every rule is scoped to the Studio theme. Uses the shell's tokens (css/studio.css); 44 px targets,
+   logical properties for RTL, nothing fixed-width, so 320 px and 200 % text reflow. */
+html[data-qk-theme="studio"] .st-health { display: grid; gap: 12px; margin: 4px 0 18px; min-width: 0; }
+html[data-qk-theme="studio"] .st-health :is(p, h2, h3, h4, ul) { margin: 0; }
+html[data-qk-theme="studio"] .st-health .st-h3 { font: 600 17px/1.25 var(--st-font); color: var(--st-ivory); }
+html[data-qk-theme="studio"] .st-health .st-h4 { font: 600 14px/1.3 var(--st-font); color: var(--st-ivory-2); margin-block-start: 10px; }
+html[data-qk-theme="studio"] .st-health .st-sub { color: var(--st-ivory-2); font: 400 15px/1.4 var(--st-font); }
+html[data-qk-theme="studio"] .st-health .st-card { display: grid; gap: 8px; min-width: 0; }
+html[data-qk-theme="studio"] .st-health .st-big { font-size: clamp(64px, 22vw, 96px); text-align: center; }
+html[data-qk-theme="studio"] .st-health .st-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+html[data-qk-theme="studio"] .st-health :is(.st-cta, .st-ghost, .st-chip, .st-row, .st-linkish, .st-callout, .st-pin) { min-height: var(--st-tap); }
+html[data-qk-theme="studio"] .st-health .st-chip { min-width: var(--st-tap); }
+html[data-qk-theme="studio"] .st-health .st-chip[aria-pressed="true"] { background: var(--st-accent); color: var(--st-on-accent); border-color: transparent; }
+html[data-qk-theme="studio"] .st-health .st-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+html[data-qk-theme="studio"] .st-health .st-linkish { background: none; border: 0; color: var(--st-ivory-2); font: 500 14px/1.3 var(--st-font); text-decoration: underline; text-underline-offset: 3px; padding: 0 4px; justify-self: center; }
+html[data-qk-theme="studio"] .st-health .st-row { width: 100%; justify-content: space-between; text-align: start; background: var(--st-surface); border: 1px solid var(--st-edge); border-radius: var(--st-radius-sm); padding: 10px 14px; color: var(--st-ivory); font: inherit; }
+html[data-qk-theme="studio"] .st-health .st-row:focus-visible, html[data-qk-theme="studio"] .st-health :is(.st-pin, .st-callout, .st-linkish, .st-day, .st4d-cv):focus-visible { outline: 3px solid var(--st-ivory); outline-offset: 3px; }
+html[data-qk-theme="studio"] .st-health .st-log { border-radius: 999px; padding-inline: 18px; }
+html[data-qk-theme="studio"] .st-health .st-src { font: 500 12px/1.2 var(--st-font); color: var(--st-ivory-3); border: 1px solid var(--st-edge); border-radius: 999px; padding: 4px 8px; white-space: nowrap; }
+html[data-qk-theme="studio"] .st-health .st-list { list-style: none; padding: 0; display: grid; gap: 8px; }
+html[data-qk-theme="studio"] .st-health .st-list > li { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: space-between; align-items: center; padding-block: 6px; border-block-end: 1px solid var(--st-edge); min-width: 0; overflow-wrap: anywhere; }
+html[data-qk-theme="studio"] .st-health .st-result { display: grid !important; justify-content: stretch !important; }
+html[data-qk-theme="studio"] .st-health .st-warn { color: #ffd2a6; font: 500 14px/1.45 var(--st-font); }
+html[data-qk-theme="studio"] .st-health .st-tag { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; font: 600 11.5px/1 var(--st-font); letter-spacing: .02em; color: var(--st-ivory-2); background: rgba(var(--st-ink-rgb), .72); border: 1px solid var(--st-edge); border-radius: 999px; padding: 6px 9px; z-index: 2; }
+html[data-qk-theme="studio"] .st-health .st-bar { height: 4px; border-radius: 4px; background: var(--st-edge-strong); max-width: 220px; overflow: hidden; }
+html[data-qk-theme="studio"] .st-health .st-bar > i { display: block; height: 100%; background: var(--st-accent); border-radius: inherit; }
+html[data-qk-theme="studio"] .st-health .st-tiles .st-card { align-content: start; }
+html[data-qk-theme="studio"] .st-health .st-tiles .st-value { font-size: clamp(34px, 11vw, 44px); }
+html[data-qk-theme="studio"] .st-health fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+html[data-qk-theme="studio"] .st-health legend { font: 600 13px/1.3 var(--st-font); color: var(--st-ivory-2); margin-block-end: 6px; width: 100%; }
+html[data-qk-theme="studio"] .st-health .st-form { gap: 14px; }
+
+/* Hero images with tappable points. The image is decoration (alt="" where the copy says the same); points are buttons. */
+html[data-qk-theme="studio"] .st-health :is(.st-rehab-hero, .st-brain-hero, .st-body) { position: relative; border-radius: var(--st-radius); overflow: hidden; background: #050a0d; min-width: 0; }
+html[data-qk-theme="studio"] .st-health .st-hero-img { display: block; width: 100%; height: auto; }
+html[data-qk-theme="studio"] .st-health .st-mirror { transform: scaleX(-1); }
+html[data-qk-theme="studio"] .st-health .st-rehab-hero { min-height: 52vh; display: grid; align-items: start; }
+html[data-qk-theme="studio"] .st-health .st-rehab-hero .st-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 30%; opacity: .92; }
+html[data-qk-theme="studio"] .st-health .st-rehab-hero.st-noimg { min-height: 0; background: var(--st-surface); }
+html[data-qk-theme="studio"] .st-health .st-hero-copy { position: relative; z-index: 1; display: grid; gap: 8px; padding: 18px; max-width: 70%; text-shadow: 0 1px 12px rgba(0, 0, 0, .8); }
+html[data-qk-theme="studio"] .st-health .st-noimg .st-hero-copy { max-width: none; }
+html[data-qk-theme="studio"] .st-health .st-pin { position: absolute; z-index: 2; width: var(--st-tap); height: var(--st-tap); margin: calc(var(--st-tap) / -2) 0 0 calc(var(--st-tap) / -2); border-radius: 50%; border: 0; background: none; padding: 0; display: grid; place-items: center; color: var(--st-ivory); }
+html[data-qk-theme="studio"] .st-health .st-pin > span { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(var(--st-ivory-rgb), .9); background: radial-gradient(circle, var(--st-ivory) 0 4px, rgba(var(--st-ink-rgb), .45) 5px); box-shadow: 0 0 0 6px rgba(var(--st-ivory-rgb), .12); }
+html[data-qk-theme="studio"] .st-health .st-pin-label { pointer-events: none; }
+html[data-qk-theme="studio"] .st-health .st-pin-label > em { position: absolute; inset-block-start: 100%; white-space: nowrap; font: 500 11.5px/1 var(--st-font); font-style: normal; color: var(--st-ivory-2); background: rgba(var(--st-ink-rgb), .7); padding: 3px 6px; border-radius: 6px; }
+html[data-qk-theme="studio"] .st-health .st-focus { display: grid; justify-items: center; gap: 4px; text-align: center; }
+
+/* Blood body view: callouts are labelled buttons, never values. */
+html[data-qk-theme="studio"] .st-health .st-body { max-height: 78vh; }
+html[data-qk-theme="studio"] .st-health .st-body .st-hero-img { max-height: 78vh; width: auto; margin-inline: auto; }
+html[data-qk-theme="studio"] .st-health .st-callout { position: absolute; z-index: 2; transform: translate(-50%, -50%); display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: center; text-align: start; max-width: 46%; background: rgba(var(--st-ink-rgb), .78); border: 1px solid var(--st-edge-strong); border-radius: 16px; padding: 7px 12px; color: var(--st-ivory); font: 600 13px/1.2 var(--st-font); }
+html[data-qk-theme="studio"] .st-health .st-callout em { grid-column: 2; font: 400 11.5px/1.25 var(--st-font); color: var(--st-ivory-3); font-style: normal; }
+html[data-qk-theme="studio"] .st-health .st-callout .st-dot { grid-row: span 2; width: 10px; height: 10px; border-radius: 50%; background: var(--st-accent); box-shadow: 0 0 0 4px rgba(var(--st-accent-rgb), .25); }
+html[data-qk-theme="studio"] .st-health .st-callout.st-muted .st-dot { background: none; border: 1.5px dashed var(--st-ivory-3); box-shadow: none; }
+html[data-qk-theme="studio"] .st-health .st-callout[aria-pressed="true"] { border-color: var(--st-accent); }
+html[data-qk-theme="studio"] .st-health .st-scrub { display: grid; gap: 6px; font: 400 14px/1.3 var(--st-font); color: var(--st-ivory-2); }
+html[data-qk-theme="studio"] .st-health input[type="range"] { width: 100%; min-height: var(--st-tap); accent-color: var(--st-accent); }
+
+/* Seven-day view: a gap is a gap (the line breaks), with a table equivalent. */
+html[data-qk-theme="studio"] .st-health .st-spark { width: 100%; height: auto; }
+html[data-qk-theme="studio"] .st-health .st-spark path { stroke: var(--st-accent); stroke-width: 2; }
+html[data-qk-theme="studio"] .st-health .st-spark circle { fill: var(--st-accent); }
+html[data-qk-theme="studio"] .st-health .st-day { min-height: 52px; }
+html[data-qk-theme="studio"] .st-health .st-day > b { font: 600 15px/1 var(--st-font); }
+html[data-qk-theme="studio"] .st-health .st-day[data-state="missing"] > b { color: var(--st-ivory-3); }
+html[data-qk-theme="studio"] .st-health .st-table { width: 100%; border-collapse: collapse; font: 400 13px/1.35 var(--st-font); color: var(--st-ivory-2); }
+html[data-qk-theme="studio"] .st-health .st-table :is(th, td) { text-align: start; padding: 6px 4px; border-block-end: 1px solid var(--st-edge); }
+html[data-qk-theme="studio"] .st-health .st-help { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+html[data-qk-theme="studio"] .st-health .st-urgent { background: #f3efe6; color: #07130f; }
+html[data-qk-theme="studio"] .st-health .st-checkup .st-row { background: var(--st-surface-2); }
+
+/* 4D player */
+html[data-qk-theme="studio"] .st4d { margin: 0; display: grid; gap: 8px; min-width: 0; }
+html[data-qk-theme="studio"] .st4d-stage { position: relative; border-radius: var(--st-radius); overflow: hidden; background: radial-gradient(120% 90% at 50% 40%, #12222b, #04080b 70%); }
+html[data-qk-theme="studio"] .st4d-cv { display: block; width: 100%; touch-action: none; cursor: grab; }
+html[data-qk-theme="studio"] .st4d-still { display: block; width: 100%; height: auto; }
+html[data-qk-theme="studio"] .st4d-tag { position: absolute; inset-block-start: 10px; inset-inline-start: 10px; font: 600 12px/1 var(--st-font); color: var(--st-ivory); background: rgba(var(--st-ink-rgb), .75); border: 1px solid var(--st-edge-strong); border-radius: 999px; padding: 7px 10px; }
+html[data-qk-theme="studio"] .st4d-msg { position: absolute; inset-inline: 10px; inset-block-end: 10px; font: 400 13px/1.4 var(--st-font); color: var(--st-ivory); background: rgba(var(--st-ink-rgb), .85); border-radius: 12px; padding: 8px 10px; }
+html[data-qk-theme="studio"] .st4d-ctl { display: grid; grid-template-columns: auto auto minmax(80px, 1fr) auto; gap: 6px; align-items: center; }
+html[data-qk-theme="studio"] .st4d-ctl > button { min-height: var(--st-tap); min-width: var(--st-tap); border-radius: 999px; border: 1px solid var(--st-edge-strong); background: var(--st-surface-2); color: var(--st-ivory); font: 600 14px/1 var(--st-font); padding: 0 12px; }
+html[data-qk-theme="studio"] .st4d-ctl > [data-4d="slow"], html[data-qk-theme="studio"] .st4d-ctl > [data-4d="reset"] { grid-row: 2; }
+html[data-qk-theme="studio"] .st4d-ctl > [data-4d="slow"] { grid-column: 1 / 3; }
+html[data-qk-theme="studio"] .st4d-ctl > [data-4d="reset"] { grid-column: 3 / 5; justify-self: end; }
+html[data-qk-theme="studio"] .st4d-ctl > [aria-pressed="true"][data-4d="slow"] { background: var(--st-accent); color: var(--st-on-accent); }
+html[data-qk-theme="studio"] .st4d-ctl > :focus-visible { outline: 3px solid var(--st-ivory); outline-offset: 2px; }
+html[data-qk-theme="studio"] .st4d-cap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; font: 400 12.5px/1.35 var(--st-font); color: var(--st-ivory-3); }
+html[data-qk-theme="studio"] .st4d-text summary { min-height: var(--st-tap); display: flex; align-items: center; color: var(--st-ivory-2); font: 500 14px/1.3 var(--st-font); cursor: pointer; }
+html[data-qk-theme="studio"] .st4d-text p { color: var(--st-ivory-2); font: 400 14px/1.5 var(--st-font); }
+
+@media (prefers-reduced-motion: reduce) { html[data-qk-theme="studio"] .st-health * { transition: none !important; animation: none !important; } }
+@media (forced-colors: active) { html[data-qk-theme="studio"] :is(.st-pin > span, .st-callout, .st-bar > i, .st4d-ctl > button) { forced-color-adjust: auto; border: 1px solid ButtonText; } }
+@media print { html[data-qk-theme="studio"] :is(.st4d, .st-rehab-hero .st-hero-img, .st-brain-hero, .st-body) { display: none; } }
