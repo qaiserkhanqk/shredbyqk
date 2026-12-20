@@ -46,6 +46,11 @@ check('Studio withholds a two-camera result when calibration failed, before anyt
 /* ---------- Performance Lab: no invented numbers in Studio ---------- */
 check('Studio hides the sample test (invented numbers)', /isStudio\(\) \? `<p class="small" style="margin:0" id="pfOff">/.test(read('js/perflab-ui.js')));
 
+/* ---------- Body scan: no clinical pattern names in Studio ---------- */
+const { plainTitle } = await import('../js/bodyscan.js');
+check('scan: pattern names are left out of what Studio shows', plainTitle('Upper back looks more rounded than most (kyphosis pattern)') === 'Upper back looks more rounded than most' && plainTitle('Lower back looks more curved than most (lordosis pattern)') === 'Lower back looks more curved than most' && plainTitle('Back looks flatter than most (flat-back pattern)') === 'Back looks flatter than most' && plainTitle('Hips pushed forward (sway-back)') === 'Hips pushed forward' && plainTitle('Forward head posture') === 'Forward head posture');
+check('scan: app.js uses it only in Studio, shown and spoken', /isStudio\(\) \? plainTitle\(f\.title\) : f\.title/.test(read('js/app.js')) && /isStudio\(\) \? plainTitle\(issues\[0\]\.title\)/.test(read('js/app.js')));
+
 /* ---------- Stylesheet ---------- */
 const css = read('css/studio-coach.css');
 const flat = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '').replace(/@media[^{]*\{/g, '');

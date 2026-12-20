@@ -287,3 +287,9 @@ export function bfCategory(bf, sex) {
   const t = sex === 'male' ? [6, 14, 18, 25] : [14, 21, 25, 32];
   return bf < t[0] ? 'Essential / stage-lean' : bf < t[1] ? 'Athletic' : bf < t[2] ? 'Fit' : bf < t[3] ? 'Average' : 'Above healthy range';
 }
+
+/* QK Studio (20 Dec 2026, appendix `scan`: "suppress unsupported posture diagnostics"): one standing photo cannot name a
+   spinal condition, so the Studio look shows the observation without the clinical pattern name ("kyphosis pattern",
+   "lordosis pattern", "flat-back pattern", "sway-back"). Stored findings are not changed. Pure. */
+const PATTERN_NAME = /\s*\((?:kyphosis|lordosis|flat-back) pattern\)|\s*\(sway-back\)/gi;
+export const plainTitle = t => String(t ?? '').replace(PATTERN_NAME, '').trim();

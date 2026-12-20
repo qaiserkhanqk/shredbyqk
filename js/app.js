@@ -2847,7 +2847,7 @@ function finishTest() {
     if (!r.ok) return fail(r.reason);
     const speed = tmKmh;
     if (speed > 0 && r.cadence) r.strideCm = Math.round((speed / 3.6) / (r.cadence / 120) * 100); // stride length = speed ÷ strides per second
-    if (!demo) { S.gaits.push({ at: Date.now(), mode: r.mode, view: r.view, cadence: r.cadence, strideCm: r.strideCm, findings: r.findings.map(f => f.title), quality: q.score, ...(r.quality?.level ? { level: r.quality.level } : {}) }); persist(); }
+    if (!demo) { S.gaits.push({ at: Date.now(), mode: r.mode, view: r.view, ...(speed > 0 ? { kmh: speed } : {}), cadence: r.cadence, strideCm: r.strideCm, findings: r.findings.map(f => f.title), quality: q.score, ...(r.quality?.level ? { level: r.quality.level } : {}) }); persist(); }
     box.innerHTML = qHTML + gaitHTML(r, demo) + (r.mode === 'run' ? runTechniqueHTML(r) + sigBlock('run', gaitNumbers(r), demo) : '');
     if (r.mode === 'run') runUi().then(m => m.afterGait(r, demo, box)).catch(e => console.warn('run add-ons', e)); // "Add to my plan" (js/gaitplan.js)
     const issues = r.findings.filter(f => !f.ok);
@@ -2930,7 +2930,9 @@ function slsHTML(r) {
     ${findingsHTML(r.findings)}<p class="muted small" style="margin:0">A screen, not a diagnosis. Pain or a past knee injury? See a physio.</p>`;
 }
 function renderTestHistory() {
-  const rows = testMode === 'gait' ? (S.gaits || []).map(g => [g.at, `${Math.round(g.cadence)} steps/min${g.strideCm ? ` · stride ${g.strideCm} cm` : ''}`])
+  // QK Studio (20 Dec 2026, appendix `gait`): when comparing, each row also says walk or run, the camera view and the pace.
+  const gaitCtx = g => isStudio() ? `${g.mode === 'run' ? 'Run' : 'Walk'} · ${g.view ? `${g.view} view` : 'view not recorded'} · ${g.kmh > 0 ? `${g.kmh} km/h` : 'pace not recorded'} · ` : '';
+  const rows = testMode === 'gait' ? (S.gaits || []).map(g => [g.at, `${gaitCtx(g)}${Math.round(g.cadence)} steps/min${g.strideCm ? ` · stride ${g.strideCm} cm` : ''}`])
     : testMode === 'jump' ? (S.jumps || []).map(j => [j.at, `${j.cm.toFixed(1)} cm`])
     : testMode === 'land' ? (S.landings || []).map(l => [l.at, `L ${l.L}° · R ${l.R}°`])
     : testMode === 'bowl' ? (S.bowls || []).map(b => [b.at, b.view === 'side' ? `Front leg ${b.frontLeg} · ${b.kneeFfc}°→${b.kneeRelease}°` : `Side-bend ${b.sideBend}°`])
@@ -2970,7 +2972,7 @@ function kneeChart(curves, mode) {
 /* ---------- Body scan ---------- */
 async function runScan(file) {
   if (!file) return;
-  const { landmarksFrom, analyse, render, stanceProblem } = await bodyscanMod();
+  const { landmarksFrom, analyse, render, stanceProblem, plainTitle } = await bodyscanMod();
   $('#scanStatus').textContent = 'Analysing your posture…'; $('#scanResult').hidden = true;
   try {
     const { source, w, h, lms, mask } = await landmarksFrom(file);
@@ -2983,7 +2985,7 @@ async function runScan(file) {
     tiltReset(r.view === 'side' ? { source, w, h, px, labels: r.labels } : null);
     $('#scanWhen').textContent = `${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · ${r.view} view`;
     $('#scanMetrics').innerHTML = r.metrics.map(([k, v, bad]) => `<span>${esc(k)}</span><span class="${bad ? 'hot' : 'ok'}">${esc(v)}</span>`).join('');
-    $('#scanFindings').innerHTML = r.findings.map(f => `<div class="finding ${f.good ? 'ok' : ''}"><b>${esc(f.title)}</b><p>${esc(f.why)}</p>${f.fix.length ? `<div class="fixes">${f.fix.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>`).join('');
+    $('#scanFindings').innerHTML = r.findings.map(f => `<div class="finding ${f.good ? 'ok' : ''}"><b>${esc(isStudio() ? plainTitle(f.title) : f.title)}</b><p>${esc(f.why)}</p>${f.fix.length ? `<div class="fixes">${f.fix.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>`).join('');
     $('#scanResult').hidden = false; $('#scanStatus').textContent = '';
     S.scans.push({ at: Date.now(), view: r.view, findings: r.findings.map(f => f.title) });
     const issues = r.findings.filter(f => !f.good);
@@ -2991,7 +2993,7 @@ async function runScan(file) {
     { const keep = (S.posture?.views?.[r.view === 'front' ? 'side' : 'front']) || [], all = [...keep, ...issues];
       S.posture = { at: Date.now(), views: { ...(S.posture?.views || {}), [r.view]: issues }, findings: all.map(x => x.title), routine: postureRoutine(all), physio: needsPhysio(all), physioTitle: all.find(x => x.physio)?.title || null, done: S.posture?.done || [] }; }
     persist(); try { renderPostureCard(); } catch {}
-    say(issues.length ? `Scan done. I spotted ${issues.length} thing${issues.length > 1 ? 's' : ''} to work on. The main one: ${issues[0].title}.` : 'Scan done. Your alignment looks good.', { id: 'scan_' + Date.now(), priority: 'high' });
+    say(issues.length ? `Scan done. I spotted ${issues.length} thing${issues.length > 1 ? 's' : ''} to work on. The main one: ${isStudio() ? plainTitle(issues[0].title) : issues[0].title}.` : 'Scan done. Your alignment looks good.', { id: 'scan_' + Date.now(), priority: 'high' });
   } catch (e) { if (noWebGL(e)) { $('#scanStatus').textContent = NO_WEBGL; return; } console.error(e); $('#scanStatus').textContent = 'That file couldn\'t be read. Try a JPG photo instead.'; }
 }
 // Pelvic tilt (QK, 2026-12-11): the pose model has no pelvis points, so the person taps the front hip bone, then the
