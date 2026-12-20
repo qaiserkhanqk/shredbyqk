@@ -299,6 +299,14 @@ import { initMindView } from './mindview.js'; // Mind: Mental Health / Brain Opt
 import * as HH from './healthhub.js'; // Health tab: Mind and Longevity in one place (UX & retention master brief, 16 Dec 2026)
 import { initTalk, renderTalk, renderRemember, renderMembership } from './talk-ui.js'; // Talk to QK, What QK remembers, Membership (17 Dec 2026)
 import { initHelp, renderHelp, renderMindHelp } from './helpnow-ui.js'; // Help now + "What would help right now?" (offline, QK brief 12 Dec) // Settings → Deep analysis key (hidden unless switched on)
+// js/studio-health.js once loaded (Studio only). Declared before any code that can call tab(): a route restored at start
+// calls studioHealthRoute() long before the end of this file is evaluated (20 Dec 2026, area gaps: a `let` there was in
+// its temporal dead zone on a reload onto a health route, and the app stopped starting).
+let stHealthMod = null, stHealthLoad = null;
+// Studio Home pages (js/studio-home.js): same reason. persist() → studioRepaint() runs during start-up (learn-ui init), and
+// read stHomeT in its dead zone (console: "Cannot access 'stHomeT' before initialization"), so the first repaint was lost.
+const ST_HOME = new Set(['today', 'food', 'train', 'workout', 'hybrid', 'progress', 'report', 'board']);
+let stHomeMod = null, stHomeT = null;
 
 // Client visual preview (kit patch 02), extended 20 Dec 2026 into the QK Studio shell gate (js/studio-shell.js):
 // ?qkTheme=studio for one load, ?qkTheme=classic to force classic, else the owner launch switch studioShell (off).
@@ -550,7 +558,7 @@ function routeLoad(id, load, draw) {
   const tok = routeTok[id] = (routeTok[id] || 0) + 1;
   scr.querySelector(':scope > .route-err')?.remove();
   const live = () => routeTok[id] === tok && scr.classList.contains('on');
-  Promise.resolve().then(load).then(m => { if (live()) return draw(m); }).catch(e => {
+  Promise.resolve().then(load).then(m => { if (live()) return Promise.resolve(draw(m)).then(() => { if (live()) try { stHealthMod?.routeDrawn?.(id); } catch (e) { console.warn('studio health', e); } }); }).catch(e => {
     console.warn(`${id} did not load`, e); if (!live()) return;
     const box = document.createElement('div'); box.className = 'card stack route-err'; box.setAttribute('role', 'alert');
     box.innerHTML = '<b>This page didn\'t load.</b><p class="muted small" style="margin:0">Check your connection, then try again. Nothing you saved is lost.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta" data-routeretry>Try again</button><button type="button" class="ghost" data-routeback>Back</button></div>';
@@ -651,7 +659,11 @@ function tab(id, how) {
   studioPaint(id); // Studio only: Home, Nutrition, Train and their sub-screens (no-op when the gate is closed)
   // Studio pages for health, brain and rehab (20 Dec 2026, js/studio-health.js): only behind the Studio gate; every route
   // change is passed on so 4D views are disposed on exit.
-  if (isStudio()) import('./studio-health.js').then(m => m.studioHealth(id, { S, persist: () => persist(), tab: (to, how) => tab(to, how), toast: m2 => toast(m2) })).catch(e => console.warn('studio health', e));
+  // 20 Dec 2026 (area gaps): once the module has loaded it is called synchronously, so a 4D view of the screen being left
+  // is stopped inside this tab() call. Before, every call waited for a fresh import(), and in that gap (one software-GL
+  // frame can take half a second) the old screen's knee view kept drawing and could still be in the page after the
+  // switch. A late first load draws only the screen still shown.
+  if (isStudio()) studioHealthRoute(id);
   backnav.arrive(id);
 }
 backnav.initEdgeSwipe();
@@ -9159,8 +9171,11 @@ document.addEventListener('click', async e => {
 /* ---------- QK Studio: Home, Nutrition, Train, Workout, Hybrid, Progress, Report and Board (20 Dec 2026, QK Wellness Lab
    brief §04-§06; js/studio-home.js). Gate closed: nothing here runs and nothing is loaded. The Studio block calls these
    classic functions, so routing, consent, safety flows, undo and duplicate guards stay the classic ones. ---------- */
-const ST_HOME = new Set(['today', 'food', 'train', 'workout', 'hybrid', 'progress', 'report', 'board']);
-let stHomeMod = null, stHomeT = null;
+function studioHealthRoute(id) {
+  const ctx = { S, persist: () => persist(), tab: (to, how) => tab(to, how), toast: m2 => toast(m2) };
+  if (stHealthMod) { try { stHealthMod.studioHealth(id, ctx); } catch (e) { console.warn('studio health', e); } return; }
+  (stHealthLoad ||= import('./studio-health.js')).then(m => { stHealthMod = m; const on = $('.screen.on')?.id; if (on === id) m.studioHealth(id, ctx); }).catch(e => { stHealthLoad = null; console.warn('studio health', e); });
+}
 function studioPaint(id = $('.screen.on')?.id) {
   if (!isStudio() || !ST_HOME.has(id)) return;
   (stHomeMod ||= import('./studio-home.js')).then(m => { if ($('.screen.on')?.id === id) m.paint(id, studioApi()); }).catch(e => console.warn('studio home', e));
@@ -9176,6 +9191,14 @@ function studioApi() {
     stripCell: key => trainStrip().find(c => c.key === key) || null,
     dayItems: () => dayItems(), plannedSets: k => plannedSets(k), wlPlan: k => wlPlan(k),
     hurts: k => personal.hurts(LIB, k, S.profile.pain || []),
+    // 20 Dec 2026 (area gaps): why the Studio proposed load may not go above last time, from the classic next-load rule
+    // (nextLoadPlan mayRaise): a joint flagged on this exercise in the last 14 days, pain reported anywhere, or an area
+    // back from a sore spot. null = nothing here holds it (the activity gate is read separately).
+    loadHold: k => { const w = wlWho();
+      if ((S.jointFlags || []).some(x => x.ex === k && Date.now() - x.at < 14 * 864e5)) return 'No increase today: joint pain was flagged on this exercise. Same as last time.';
+      if (w.pain) return 'No increase today: you reported pain. Same as last time.';
+      const back = memory.returningAreas(S.profile); if (back.length && personal.hurts(LIB, k, back)) return 'No increase today: back after a sore spot. Same as last time.';
+      return null; },
     // Training's own start: today's list in the workout log (resumes a started one), as the classic Start button does.
     startTraining: () => (wlOpen() ? resumeWorkout() : (S.wl?.day === todayKey() && !S.wl.done ? resumeWorkout() : $('#hwStart')?.dataset.on === '1' ? $('#hwStart').click() : openOverview())),
     busy: k => { exKey = k; $('#busyBtn').onclick(); },

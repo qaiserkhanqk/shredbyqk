@@ -80,6 +80,9 @@ let t = M.trainNext({ items, done: { bench: 1 }, plan: k => plan[k], last: k => 
 ok(t.id === 'bench' && t.set === 2 && t.kg === 62.5 && t.last.kg === 60 && t.rest === 120 && t.reps === 8, JSON.stringify(t));
 t = M.trainNext({ items, done: { bench: 1 }, plan: k => plan[k], last: () => ({ kg: 60, reps: 8 }), pain: () => true });
 ok(t.kg === 60 && t.held && /No increase today/.test(t.why), 'no automatic increase on pain');
+// 20 Dec 2026 (area gaps): a hold that is not pain (rehab hold, joint flag) says its own reason, not "you reported pain".
+t = M.trainNext({ items, done: { bench: 1 }, plan: k => plan[k], last: () => ({ kg: 60, reps: 8 }), pain: () => 'No increase today: joint pain was flagged on this exercise. Same as last time.' });
+ok(t.kg === 60 && t.held && /joint pain was flagged/.test(t.why) && !/you reported pain/.test(t.why), 'a held load gives the reason it was held');
 t = M.trainNext({ items, done: { bench: 3 }, plan: k => plan[k], last: () => null });
 ok(t.id === 'pushup' && !t.weighted && t.last === null, 'next exercise once one is complete; missing history is null');
 ok(M.trainNext({ items, done: { bench: 3, pushup: 2 }, plan: k => plan[k] }).complete, 'all done');

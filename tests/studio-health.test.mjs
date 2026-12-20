@@ -127,12 +127,14 @@ cam.pinch(100); ok(cam.get().zoom === 2.2, 'zoom clamped'); cam.reset(); ok(cam.
 c.scrub(1); ok(c.get().t < 1, 'scrub to the end stays inside the cycle');
 
 /* ---- Wording and wiring ---- */
-const src = ['js/studio-health.js', 'js/studio-4d.js', 'js/studio-health-data.js', 'js/studio-neuron.js'].map(f => readFileSync(new URL('../' + f, import.meta.url), 'utf8')).join('\n');
+const src = ['js/studio-health.js', 'js/studio-4d.js', 'js/studio-health-data.js', 'js/studio-neuron.js', 'js/studio-gaps-data.js'].map(f => readFileSync(new URL('../' + f, import.meta.url), 'utf8')).join('\n');
 const shown = [...src.matchAll(/`([^`]*)`|'([^'\n]*)'/g)].map(m => m[1] ?? m[2]).join('\n');
 ok(!/\b(accurate|validated|diagnoses|treats|cure|unlock|elevate|revolutionise|game-changer)\b/i.test(shown), 'banned words absent from app text');
 ok(!/moodLog|readiness|sleep|focus|stress/.test(readFileSync(new URL('../js/studio-neuron.js', import.meta.url), 'utf8').replace(/^\/\/.*$/gm, '')), 'the neuron drawing reads no record');
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-ok(/if \(isStudio\(\)\) import\('\.\/studio-health\.js'\)/.test(app), 'Studio module only behind the gate');
+// 20 Dec 2026 (area gaps): tab() now calls studioHealthRoute(id) behind the same gate; that function holds the module's
+// only import, so a loaded module is called synchronously and a 4D view is stopped inside tab() (knee-view leak fix).
+ok(/if \(isStudio\(\)\) studioHealthRoute\(id\)/.test(app) && (app.match(/import\('\.\/studio-health\.js'\)/g) || []).length === 1 && /function studioHealthRoute[\s\S]{0,400}import\('\.\/studio-health\.js'\)/.test(app), 'Studio module only behind the gate');
 const worker = readFileSync(new URL('../js/heart3d-worker.js', import.meta.url), 'utf8');
 ok(/case 'illus': if \(illus && render/.test(worker) && /if \(illus\) \{ ms = illus\.t \* 1000; g = 1000; \}/.test(worker), 'heart illustrative mode ignores beats');
 
