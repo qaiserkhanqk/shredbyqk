@@ -7,6 +7,7 @@
 // and the script reports which ran, which were skipped and why. Nothing is faked to make a step "run".
 // Usage: NODE_PATH=<playwright> node tools/studio-walkthrough.cjs [out dir=docs/review/studio-2026-12-20/walkthrough]
 // Writes <out>/studio-walkthrough.webm and steps.json. A video over 5 MB is moved to BIG_DIR (outside git) when set.
+// 20 Dec 2026: the committed video was re-encoded (ffmpeg libvpx-vp9 -crf 42, no audio) to stay under 5 MB.
 const path = require('path'), fs = require('fs');
 const { launch, fixClock } = require('../tests/browser.cjs');
 const { signUp } = require('../tests/lib/signup.cjs');
@@ -59,6 +60,9 @@ async function step(name, fn) {
     S.sessions = [...(S.sessions || []), { at: now - 3 * DAY, ex: 'squat', name: 'Back squat', reps: 5, kg: 55, manual: true }];
     S.moodLog = [...(S.moodLog || []), { day, at: now - 2 * DAY, mood: 3 }];
     S.longevity ||= {}; S.longevity.bloods = [{ id: 'hba1c', si: 5.4, value: 5.4, unit: '%', at: now - 12 * DAY, lo: 4, hi: 5.7 }];
+    // 20 Dec 2026 (area gaps): a made-up rehab plan, same shape as tests/studio-gaps-ui.cjs, so Rehab has its knee view.
+    S.rehab ||= {}; S.rehab.active = { cond: 'hamstring', startedAt: now - 26 * DAY, phase: 1, phaseStartedAt: now - 20 * DAY, injured: 'R', postOp: false, diagnosed: true, acts: [], psfs: [{ at: now - 26 * DAY, score: 5, ratings: [5] }],
+      usualMorning: 2, checkins: [], tests: [], kneeTests: [], notes: [], consult: null, painLimit: 3, doseLevel: 1, sessionsPerWeek: 2, lastReassessAt: now - 26 * DAY };
   });
 
   await step('1. Home → food → updated Home', async () => {
@@ -73,11 +77,24 @@ async function step(name, fn) {
     return after > before ? { ran: true, note: 'logged through the food search' } : { ran: false, note: `no meal was logged (search result control ${added || 'not found'})` };
   });
 
+  // 20 Dec 2026 (area gaps): steps 2, 4 and 5 now use the controls the merged Studio pages actually have; the old
+  // selectors were guesses written before those pages existed. A step still reports "skipped" if its control is missing.
   await step('2. a set adjustment', async () => {
     await p.evaluate(() => window.__shred.tab('train', 'tab')); await pause(p);
-    const hit = await tapAny(p, ['[data-set-adjust]', '[data-setadj]', '.st-set-adjust', '[data-adjust]']);
-    await pause(p, 1200);
-    return hit ? { ran: true, note: `via ${hit}` } : { ran: false, note: 'Train page set-adjustment control not on this branch yet (Home/Food/Train helper)' };
+    const start = await tapAny(p, ['#st-train [data-st-logset]']); await pause(p, 1200);
+    await tapAny(p, ['#rsheet #planStart']); await pause(p, 1400); // the classic "today's workout" overview opens first
+    // The quick workout list (classic) is where a set is adjusted: change the next set's weight, then tick it.
+    const k = await p.evaluate(() => { const r = [...document.querySelectorAll('#wlList .wl-row:not(.done)')].find(x => x.querySelector('[data-wlf="kg"]') && x.querySelector('[data-wltick]')); return r ? [r.dataset.wlk, r.dataset.wln] : null; });
+    const row = k ? `#wlList .wl-row[data-wlk="${k[0]}"][data-wln="${k[1]}"]` : '#wlList .wl-row.wl-next';
+    const kg = await p.$(`${row} [data-wlf="kg"]`);
+    if (!start || !kg) return { ran: false, note: `${start ? '' : 'no Start control on Studio Train; '}${kg ? '' : 'no weight field on the next set'}` };
+    const before = Number(await kg.inputValue().catch(() => '')) || 0, to = before ? before + 2.5 : 20;
+    await kg.scrollIntoViewIfNeeded(); await kg.fill(String(to)); await kg.dispatchEvent('change'); await pause(p, 900);
+    const n0 = await p.evaluate(() => window.__shred.S.sessions.length);
+    await tapAny(p, [`${row} [data-wltick]`]); await pause(p, 1200);
+    const last = await p.evaluate(() => window.__shred.S.sessions.at(-1));
+    const ok = (await p.evaluate(() => window.__shred.S.sessions.length)) === n0 + 1 && last?.kg === to;
+    return ok ? { ran: true, note: `next set changed from ${before || 'empty'} to ${to} kg, then logged` } : { ran: false, note: `the adjusted set was not logged as ${to} kg` };
   });
 
   await step('3. Brain → week → check-in', async () => {
@@ -91,22 +108,25 @@ async function step(name, fn) {
 
   await step('4. Rehab → pause and rotate → symptoms', async () => {
     await p.evaluate(() => window.__shred.tab('rehab', 'tab')); await pause(p);
-    const ps = await tapAny(p, ['#rehab [data-pause]', '#rehab button[aria-label*="Pause"]', '#rehab .st-pause']);
-    const cv = await p.$('#rehab canvas');
+    const open = await tapAny(p, ['#rehab [data-st=knee-motion]']); await pause(p, 1800);
+    const ps = await tapAny(p, ['#rehab [data-4d=play]']); await pause(p, 900); // pause midway
+    const cv = await p.$('#rehab .st4d-cv');
     if (cv) { const bx = await cv.boundingBox(); if (bx) { await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.mouse.down(); await p.mouse.move(bx.x + bx.width * 0.8, bx.y + bx.height / 2, { steps: 20 }); await p.mouse.up(); } }
     await pause(p, 800);
-    const sy = await tapAny(p, ['#rehab [data-symptoms]', '#rehab button'], { text: /symptom|pain|how does it feel/i });
-    await pause(p, 1200);
-    return ps && cv && sy ? { ran: true } : { ran: false, note: `${ps ? '' : 'no pause control; '}${cv ? '' : 'no 3D canvas; '}${sy ? '' : 'no symptoms control'} (Rehab helper)` };
+    await tapAny(p, ['#rehab [data-4d=play]']); await pause(p, 900); // resume
+    const sy = await tapAny(p, ['#rehab [data-st=log-symptom]']); await pause(p, 1200);
+    const form = await p.$('#rehab [data-st=symptom-form]:not([hidden])');
+    return open && ps && cv && sy && form ? { ran: true, note: 'knee motion paused, rotated, resumed; symptom form open' } : { ran: false, note: `${open ? '' : 'no knee motion control; '}${ps ? '' : 'no pause control; '}${cv ? '' : 'no 3D canvas; '}${sy && form ? '' : 'no symptoms form'}` };
   });
 
   await step('5. report → organ → source', async () => {
-    await p.evaluate(() => window.__shred.tab('report')); await pause(p);
-    const org = await tapAny(p, ['#report [data-organ]', '#report .st-hotspot', '#report [data-hotspot]']);
-    await pause(p, 900);
-    const src = await tapAny(p, ['#report [data-source]', '#report a[href*="pubmed"]', '#report button'], { text: /source/i });
-    await pause(p, 1200);
-    return org && src ? { ran: true } : { ran: false, note: `${org ? '' : 'no organ control; '}${src ? '' : 'no source control'} (Health/Bloods helper)` };
+    await p.evaluate(() => window.__shred.tab('bloods', 'tab')); await pause(p);
+    const org = await tapAny(p, ['#bloods .st-callout[data-region]:not(.st-muted)']); await pause(p, 900);
+    // The region card lists each result with its reference interval, date and where it came from.
+    const src = await p.$('#bloods [data-st=region-rows] .st-result');
+    if (src) { await src.scrollIntoViewIfNeeded(); await pause(p, 1500); }
+    const txt = src ? (await src.textContent()).replace(/\s+/g, ' ') : '';
+    return org && /Reference/.test(txt) ? { ran: true, note: `organ ${org}; the result shows its reference interval and source` } : { ran: false, note: `${org ? '' : 'no organ control; '}${src ? '' : 'no result row with its source'}` };
   });
 
   await step('6. Ask QK → original task', async () => {

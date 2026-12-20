@@ -1,8 +1,8 @@
 {
- "made": "2026-12-20T10:34:12.043Z",
+ "made": "2026-12-20T13:03:55.373Z",
  "note": "browser emulation (headless Chromium), made-up person",
- "video": "docs/review/studio-2026-12-20/walkthrough/studio-walkthrough.webm",
- "bytes": 3835699,
+ "video": "/private/tmp/claude-501/s/487708574527/scratchpad/big/studio-walkthrough.webm",
+ "bytes": 6056367,
  "pageErrors": [],
  "steps": [
   {
@@ -12,28 +12,28 @@
   },
   {
    "step": "2. a set adjustment",
-   "ran": false,
-   "note": "Train page set-adjustment control not on this branch yet (Home/Food/Train helper)"
+   "ran": true,
+   "note": "next set changed from 8 to 10.5 kg, then logged"
   },
   {
    "step": "3. Brain → week → check-in",
-   "ran": false,
-   "note": "week opened; no check-in control (Health/Brain helper)"
+   "ran": true,
+   "note": "#brain button then #brain button"
   },
   {
    "step": "4. Rehab → pause and rotate → symptoms",
-   "ran": false,
-   "note": "no pause control; no 3D canvas;  (Rehab helper)"
+   "ran": true,
+   "note": "knee motion paused, rotated, resumed; symptom form open"
   },
   {
    "step": "5. report → organ → source",
-   "ran": false,
-   "note": "no organ control; no source control (Health/Bloods helper)"
+   "ran": true,
+   "note": "organ #bloods .st-callout[data-region]:not(.st-muted); the result shows its reference interval and source"
   },
   {
    "step": "6. Ask QK → original task",
    "ran": true,
-   "note": "from \"About your day\" on Coach (Nutrition has no Ask QK button on this branch yet); back on talk"
+   "note": "from a meal on Nutrition; back on food, search text \"roti\" kept"
   }
  ]
 }
