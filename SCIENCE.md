@@ -508,7 +508,7 @@ doi:10.1123/ijspp.2022-0268), so QK suggests training after iftar.
 - Women: 78.00 − 0.297·age − 0.270·waist(cm) − 0.110·resting HR + 2.674·PA (goodness of fit 0.52, SEE 5.37)
 - PA = 1 if the person meets 150 min moderate or 75 min vigorous activity a week, else 0.
 
-We use this version rather than the 2011 version with a graded activity index because every term is fully specified in print. Activity is pre-filled from the training log: average training days over the last full weeks (at least 2) × session length (the time cap, else 50 min) ≥ 150. The client can override it with one tap. Resting HR is the lowest camera reading in the last 30 days, or a fresh one.
+We use this version rather than the 2011 version with a graded activity index because every term is fully specified in print. Activity is pre-filled from the training log: average training days over the last full weeks (at least 2) × session length (the time cap, else 50 min) ≥ 150. The client can override it with one tap. Resting HR is the lowest camera reading in the last 30 days, or a fresh one. Every reading keeps its source (camera, tap-along, typed); only camera readings fill the box, readings dated in the future or outside 30–130 bpm are skipped, and a value the client typed and saved stays until a newer camera reading arrives. The saved estimate records the heart rate used and its source (`js/fitage-ui.js` restingPick, rhrPrefill; 20 Dec 2026). Whether a tap-along or wearable resting heart rate should also be eligible is a question for clinical review, not settled here.
 
 **Step 2: Fitness Age.** The mean VO2max of 4,631 healthy HUNT 3 adults by sex and decade (Aspenes et al. 2011, PLOS ONE, doi:10.1371/journal.pone.0064319, Table 2):
 
