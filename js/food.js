@@ -24,7 +24,8 @@ import { parseMeal, looksLikeMeal, bestTranscript, removeRequest, splitMeal, col
 import { askText } from './foodphoto.js';
 import { aiAllowed, MINOR_PHOTO_NOTE } from './aigate.js';
 import { voiceFallback, FOODCLOUD_CONFIG, cloudFoodState, setCloudFood } from './foodcloud.js'; // Claude voice fallback + Food AI switch
-import { pin, isStale } from './owner.js'; // a request belongs to the account it started for (20 Dec 2026)
+import { pin, isStale, stampFor } from './owner.js';
+import { optionalHeld } from './motivate.js'; // a chosen pause holds optional reminders (decision I) // a request belongs to the account it started for (20 Dec 2026)
 import * as VT from './voicetier-ui.js'; // English voice: sure / did you mean / not caught (js/voicetier.js)
 import { prepareVocab, hardHints } from './voicevocab.js'; // iOS 17+: the dish list as the recogniser's custom vocabulary
 // Photo, menu and label reading and "Ask QK's AI" go to the AI server (Gemini by default): adults only (js/aigate.js).
@@ -417,6 +418,17 @@ export function initFood(c) {
       // A new diet style changes the plan's carbs and fat, so the diet plan follows it.
       if (key === 'dietStyle' && F().plan && !F().plan.byCoach && N.targets(p)) F().plan = personalPlan(F().planAnswers || freshAnswers(), N.targets(p), F().plan.seed || 0);
       ctx.persist(); renderFood();
+    };
+  }
+  // Lock-screen detail (QK decision H, 20 Dec 2026): off unless this person ticks it; kept for their own account.
+  const lock = $('#tLockDetail');
+  if (lock) {
+    const uid = FOODCLOUD_CONFIG.getUid?.() ?? null;
+    lock.checked = LNX.lockDetailChosen(ctx.S, uid);
+    lock.onchange = () => {
+      (ctx.S.prefs ||= {}).lockDetail = lock.checked ? stampFor({ on: true, at: Date.now() }, uid) : null;
+      ctx.persist(); ctx.onLockDetail?.(lock.checked);
+      ctx.toast(lock.checked ? 'Notifications now show their words on the lock screen.' : 'Notifications now only say "Shred" on the lock screen.');
     };
   }
 }
@@ -2610,7 +2622,7 @@ async function askNotify() {
   } catch {}
   return false;
 }
-const mrOn = usual => MR.enabled(F().mealRemind, usual) && notifyLevel(ctx.S) !== 'off';
+const mrOn = usual => MR.enabled(F().mealRemind, usual) && notifyLevel(ctx.S) !== 'off' && !optionalHeld(ctx.S); // none during a chosen pause (decision I, 20 Dec 2026)
 // A meal counts once something other than a drink is logged in it (js/mealremind.js mealsEaten), from real entries only.
 const isDrinkEntry = e => (e.ref?.t === 'dish' && N.DISH[e.ref.id]?.kind === 'drink') || e.ref?.id === 'water';
 // Entries already put in for later that day still count, as before (end of that day); deleted, demo or unconfirmed ones never do.
@@ -2632,7 +2644,7 @@ async function mealReminders({ opened = false } = {}) {
       f.remindPlanned = {};
       if (on && (await ln.checkPermissions()).display === 'granted') {
         const list = [...todayPlan.map(x => ({ ...x, off: 0 })), ...tomorrowPlan.map(x => ({ ...x, off: 1 }))].map(x => ({ ...x, at: x.due ? now + 2000 : x.at }));
-        if (list.length) await ln.schedule({ notifications: list.map(x => ({ id: MR.notifId(x.slot, x.off), ...MR.message(x.slot, !!usual[x.slot]?.starter), schedule: { at: new Date(x.at) }, extra: { url: './?tab=food' } })) });
+        if (list.length) await ln.schedule({ notifications: list.map(x => ({ id: MR.notifId(x.slot, x.off), ...LNX.lockText(MR.message(x.slot, !!usual[x.slot]?.starter)), schedule: { at: new Date(x.at) }, extra: { url: './?tab=food' } })) });
         for (const x of list) ((f.remindPlanned[dayKeyOf(x.at)] ||= {})[x.slot] = x.at);
         ctx.persist(); return;
       }
@@ -2651,7 +2663,7 @@ async function mealReminders({ opened = false } = {}) {
     // While the app is open: a reminder that's due now, as a notification if allowed, else the same in-app nudge.
     const due = todayPlan.filter(x => x.due && !(sent[today] || []).includes(x.slot));
     if (!due.length) return save();
-    const x = due[0], m = MR.message(x.slot, !!usual[x.slot]?.starter); // at most one at a time; the next waits for the next check
+    const x = due[0], m = LNX.lockText(MR.message(x.slot, !!usual[x.slot]?.starter)); // at most one at a time; the next waits for the next check
     if (!ln && 'Notification' in window && Notification.permission === 'granted') {
       const reg = await navigator.serviceWorker?.getRegistration?.();
       reg ? reg.showNotification(m.title, { body: m.body, icon: 'icons/icon-192.png', tag: 'qk-meal-' + x.slot }) : new Notification(m.title, { body: m.body, tag: 'qk-meal-' + x.slot });
@@ -2673,12 +2685,13 @@ function renderMealRemindInfo() {
 // iPhone: a local notification at 09:00 on the check-in day, so it arrives with the app closed. Web: shown while the
 // app is open on that day. Its own setting: only "Reminders: off" stops it, not the training-day reminder switch.
 async function checkinNotice() {
-  const off = notifyLevel(ctx.S) === 'off' || (ctx.S.prefs?.mutedTopics || []).includes('weight'), A = adaptState(), W = allWeights(ctx.S);
+  // 20 Dec 2026 (decision I; closes the lifecycle.md open item): no check-in reminder during a pause the person chose.
+  const off = notifyLevel(ctx.S) === 'off' || (ctx.S.prefs?.mutedTopics || []).includes('weight') || optionalHeld(ctx.S), A = adaptState(), W = allWeights(ctx.S);
   await LNX.syncChannel('checkin', LNX.checkinPlan(nextCheckinAt(W, A), { off }));
   if (off || LN() || !('Notification' in window) || Notification.permission !== 'granted') return;
   const today = new Date().toDateString();
   if (!checkinDue(W, A) || A.notifiedOn === today || new Date().getHours() < 7) return;
-  const title = 'Check-in day in Shred', body = 'Weigh yourself before breakfast and enter it in Food. The app will read your last few weeks and suggest your next step.';
+  const { title, body } = LNX.lockText({ title: 'Check-in day in Shred', body: 'Weigh yourself before breakfast and enter it in Food. The app will read your last few weeks and suggest your next step.' }); // generic on the lock screen unless chosen (decision H)
   try {
     const reg = await navigator.serviceWorker?.getRegistration?.();
     reg ? reg.showNotification(title, { body, icon: 'icons/icon-192.png', tag: 'qk-checkin' }) : new Notification(title, { body, tag: 'qk-checkin' });

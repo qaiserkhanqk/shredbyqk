@@ -11,6 +11,7 @@
 //
 // The pure planners at the bottom take plain data and return [{ key, at, title, body, url }] so they can be unit-tested.
 import { previewOn } from './ownerpreview.js';
+import { stampedFor } from './owner.js';
 
 export const CHANNELS = Object.freeze({
   checkin: { base: 8200, max: 4 },   // nutrition weekly check-in
@@ -24,6 +25,31 @@ export const CHANNELS = Object.freeze({
   habit: { base: 8310, max: 1 },     // "Plan my next walk", only when tapped (js/acts.js nextWalkAt), 17 Dec 2026
   meds: { base: 8400, max: 40 },     // medicine reminders the person typed in (js/joints.js medPlan)
 });
+
+/* ---------- What the lock screen shows (QK decision H, 20 Dec 2026) ---------- */
+// A phone's lock screen is seen by whoever picks it up. By default every notification the app makes says only
+// "Shred" and one plain line, never a name, a medicine, a period, a mood, a body weight, a meal, an exercise or a
+// coach's words. The detail shows only when the person chose it themselves (S.prefs.lockDetail, kept for their own
+// account: js/owner.js stampFor). Web push from the coach server follows the same rule (tools/push-checkins.mjs,
+// profiles.push_detail). The rest timer ("Rest over") holds nothing personal and keeps its words.
+export const LOCK_TITLE = 'Shred';
+export const LOCK_LINES = Object.freeze({
+  reminder: 'You have a reminder. Open Shred to see it.',
+  message: 'You have a new message. Open Shred to read it.',
+  update: 'Something changed in Shred. Open the app to see it.',
+});
+let detailWanted = () => false;
+/** The app tells this module whether the person signed in now chose detailed previews (default: no). */
+export const setLockDetail = fn => { detailWanted = typeof fn === 'function' ? fn : () => false; };
+export const lockDetail = () => { try { return detailWanted() === true; } catch { return false; } };
+/** Did the person signed in now (uid; null = nobody) choose detailed previews? Kept per account (js/owner.js stampFor),
+ *  so another person signing in on this phone starts with generic notifications. */
+export const lockDetailChosen = (S, uid) => stampedFor(S?.prefs?.lockDetail, uid) && S.prefs.lockDetail.on === true;
+/** The words for a notification: its own only by the person's choice, otherwise the generic line for its kind. */
+export function lockText(n, { detail = lockDetail(), kind = n?.kind || 'reminder' } = {}) {
+  if (detail) return { title: n.title, body: n.body };
+  return { title: LOCK_TITLE, body: LOCK_LINES[kind] || LOCK_LINES.reminder };
+}
 
 const DAY = 864e5;
 const LN = () => !previewOn() && globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; // none during an owner preview
@@ -49,14 +75,14 @@ const sigs = {};
 /** iPhone: replace this channel's scheduled notifications with `items`. Does nothing on the web. */
 export async function syncChannel(channel, items, { now = Date.now(), force = false } = {}) {
   const ln = LN(); if (!ln) return false;
-  const list = planChannel(channel, items, now), sig = JSON.stringify(list.map(x => [x.id, x.at, x.body]));
+  const detail = lockDetail(), list = planChannel(channel, items, now), sig = JSON.stringify([detail, list.map(x => [x.id, x.at, x.body])]);
   if (!force && sigs[channel] === sig) return true;
   try {
     const ch = CHANNELS[channel];
     await ln.cancel({ notifications: Array.from({ length: ch.max }, (_, i) => ({ id: ch.base + i })) });
     if (list.length) {
       if ((await ln.checkPermissions()).display !== 'granted') return false; // retried next time: they may allow it in Settings
-      await ln.schedule({ notifications: list.map(x => ({ id: x.id, title: x.title, body: x.body, schedule: { at: new Date(x.at) }, ...(x.url ? { extra: { url: x.url } } : {}) })) });
+      await ln.schedule({ notifications: list.map(x => ({ id: x.id, ...lockText(x, { detail }), schedule: { at: new Date(x.at) }, ...(x.url ? { extra: { url: x.url } } : {}) })) });
     }
     sigs[channel] = sig; // only once it worked, so a failure is retried
     return true;
@@ -72,8 +98,8 @@ export async function showDue(channel, items, shown = [], { now = Date.now(), wi
   const due = (items || []).filter(x => x.at <= now && now - x.at < windowMs && !shown.includes(x.key)).sort((a, b) => b.at - a.at)[0];
   if (!due) return shown;
   try {
-    const reg = await navigator.serviceWorker?.getRegistration?.(), tag = `qk-${channel}`;
-    reg ? reg.showNotification(due.title, { body: due.body, icon: 'icons/icon-192.png', tag }) : new Notification(due.title, { body: due.body, tag });
+    const reg = await navigator.serviceWorker?.getRegistration?.(), tag = `qk-${channel}`, t = lockText(due);
+    reg ? reg.showNotification(t.title, { body: t.body, icon: 'icons/icon-192.png', tag }) : new Notification(t.title, { body: t.body, tag });
   } catch { return shown; }
   return [...shown, due.key].slice(-30);
 }

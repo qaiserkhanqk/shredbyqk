@@ -33,7 +33,7 @@ const fakePhone = ({ jpeg, lidar }) => {
 
 async function run(lidar) {
   const b = await launch(), c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
-  await c.addInitScript(() => { try { localStorage.setItem('shred_ai_food_ok_v1', '1'); } catch {} });
+  await c.addInitScript(() => { try { localStorage.setItem('shred_food_cloud_v1', JSON.stringify({ v: 2, by: { none: { at: 1 } } })); /* 20 Dec 2026: consent is per account now (js/owner.js consentOf); the phone-wide shred_ai_food_ok_v1 yes no longer counts alone, so the fixture gives the signed-out person's own earlier yes */ } catch {} });
   await c.addInitScript(fakePhone, { jpeg: JPEG, lidar });
   let vision = 0;
   await c.route('https://shred.local/**', r => {

@@ -14,7 +14,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 400, height: 860 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
   // Folded sections (diet-plan form, supplement guide) open for the test run: it checks what's inside them.
-  await ctx.addInitScript(() => { try { localStorage.setItem('qk_unfold', '1'); localStorage.setItem('shred_ai_food_ok_v1', '1'); /* the AI-food consent (js/foodphoto.js aiConsent) was given earlier */ } catch {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('qk_unfold', '1'); localStorage.setItem('shred_food_cloud_v1', JSON.stringify({ v: 2, by: { none: { at: 1 } } })); /* 20 Dec 2026: consent is per account now (js/owner.js consentOf); the phone-wide shred_ai_food_ok_v1 yes no longer counts alone, so the fixture gives the signed-out person's own earlier yes */ /* the AI-food consent (js/foodphoto.js aiConsent) was given earlier */ } catch {} });
   let visionCalls = 0, lastVision = null;
   await ctx.route('https://shred.local/**', r => {
     let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html';

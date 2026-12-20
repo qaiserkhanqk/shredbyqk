@@ -113,7 +113,11 @@ check('push: trained recently → nothing', lapseMsg({ ...prof, last_train: '202
 const subs = [{ client_id: 'a', endpoint: 'e1' }, { client_id: 'b', endpoint: 'e2' }];
 check('push: no lapse job is planned', !plan({ profiles: [prof], subs, plans: [], day }).some(j => j.kind === 'lapse'));
 const bj = broadcastJobs({ messages: [{ id: 1, client_id: 'a', title: 'Dr. Doom aa gaya', body: 'Lekin tum gym nahi aaye' }, { id: 2, client_id: 'b', title: 'x', body: 'y' }], subs, profiles: [prof, { id: 'b', notify: 'off' }] });
-check('broadcast: sent to each phone, not to people who turned notifications off', bj.length === 1 && bj[0].msg.title === 'Dr. Doom aa gaya');
+// 20 Dec 2026 (QK decision H): the lock screen shows the coach's words only when the client chose detailed previews
+// (profiles.push_detail = true); by default it says "Shred". The old check read the coach's title off the push.
+check('broadcast: sent to each phone, not to people who turned notifications off; generic words by default', bj.length === 1 && bj[0].msg.title === 'Shred' && !/Doom|gym/.test(bj[0].msg.title + bj[0].msg.body) && bj[0].msg.url === './');
+{ const bd = broadcastJobs({ messages: [{ id: 1, client_id: 'a', title: 'Dr. Doom aa gaya', body: 'Lekin tum gym nahi aaye' }], subs, profiles: [{ ...prof, push_detail: true }] });
+  check('broadcast: the coach\'s own words only for a client who chose detailed previews', bd.length === 1 && bd[0].msg.title === 'Dr. Doom aa gaya'); }
 
 // ---- Broadcast audiences ----
 const clients = [{ id: 'a', name: 'Ali' }, { id: 'b', name: 'Sara' }, { id: 'c', name: 'Omar' }];

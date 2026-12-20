@@ -4,6 +4,8 @@
 // (localStorage 'qk_demo_habits'). Ticks go back to QK with the normal sync (profiles.habits, js/sync.js).
 import * as H from './habits.js';
 import * as OWN from './owner.js';
+import { lockText } from './localnotify.js';
+import { optionalHeld } from './motivate.js';
 import { canSyncSteps, storeName } from './activity.js';
 import * as N from './nutrition.js';
 import { habitCoverage } from './weekly-summary.js';
@@ -113,13 +115,14 @@ const nativeLN = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis
 /** A daily local notification at the chosen time (phone app). Web: the in-app reminder above. */
 async function scheduleReminder(quiet = false) {
   const LN = nativeLN(); if (!LN) return;
-  const hb = ctx.S.habits, at = hb?.remind?.on && hb.list?.length ? H.reminderAt(hb.remind.time) : null;
+  // A behaviour prompt: none during a pause the person chose (decision I, 20 Dec 2026); it comes back when the pause ends.
+  const hb = ctx.S.habits, at = hb?.remind?.on && hb.list?.length && !optionalHeld(ctx.S) ? H.reminderAt(hb.remind.time) : null;
   try {
     await LN.cancel({ notifications: [{ id: REMIND_ID }] });
     if (!at) return;
     let perm = await LN.checkPermissions();
     if (!quiet && (perm.display === 'prompt' || perm.display === 'prompt-with-rationale')) perm = await LN.requestPermissions();
     if (perm.display !== 'granted') { if (!quiet) ctx.toast('Allow notifications for Shred in Settings to get the reminder.'); return; }
-    await LN.schedule({ notifications: [{ id: REMIND_ID, title: 'Your habits for today', body: 'Open Shred and tick off what you have done.', schedule: { on: { hour: at.hour, minute: at.minute }, allowWhileIdle: true } }] });
+    await LN.schedule({ notifications: [{ id: REMIND_ID, ...lockText({ title: 'Your habits for today', body: 'Open Shred and tick off what you have done.' }), schedule: { on: { hour: at.hour, minute: at.minute }, allowWhileIdle: true } }] });
   } catch (e) { console.warn('habit reminder', e); }
 }
