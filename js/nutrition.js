@@ -1558,11 +1558,17 @@ export function targets(p) {
 const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 export function dayTotals(log, t = Date.now()) {
   const k = dayKey(t), items = (log || []).filter(e => dayKey(e.at) === k);
-  const tot = items.reduce((s, e) => ({ kcal: s.kcal + e.kcal, protein: s.protein + e.protein, carbs: s.carbs + e.carbs, fat: s.fat + e.fat, v: s.v + ((e.high - e.low) / 2) ** 2 }),
+  // 20 Dec 2026 (QK decision C): an entry with no calorie data adds nothing and is counted in `unknown`; a number is
+  // never invented for it (before, one such entry turned the whole day's total into NaN). A day with unknown > 0 is a
+  // known-part total, never a full day (js/fooddays.js classifyDay marks it uncertain). Explicit 0 is a real 0.
+  const fin = v => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  const unknown = items.filter(e => !(typeof e.kcal === 'number' && Number.isFinite(e.kcal))).length;
+  const tot = items.reduce((s, e) => ({ kcal: s.kcal + fin(e.kcal), protein: s.protein + fin(e.protein), carbs: s.carbs + fin(e.carbs), fat: s.fat + fin(e.fat),
+    v: s.v + (Number.isFinite(e.high - e.low) ? ((e.high - e.low) / 2) ** 2 : 0) }),
     { kcal: 0, protein: 0, carbs: 0, fat: 0, v: 0 });
   // Errors on separate dishes are independent, so they partly cancel: combine as √(Σ sd²), not by adding ranges.
   const sd = Math.sqrt(tot.v);
-  return { items, kcal: tot.kcal, protein: tot.protein, carbs: tot.carbs, fat: tot.fat, low: round10(Math.max(0, tot.kcal - sd)), high: round10(tot.kcal + sd) };
+  return { items, kcal: tot.kcal, protein: tot.protein, carbs: tot.carbs, fat: tot.fat, low: round10(Math.max(0, tot.kcal - sd)), high: round10(tot.kcal + sd), unknown, kcalComplete: unknown === 0 };
 }
 export function mealOf(t = Date.now()) {
   const h = new Date(t).getHours();

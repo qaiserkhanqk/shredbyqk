@@ -169,6 +169,31 @@ export function foodWhy(e, now = Date.now()) {
   const why = recordWhy('record', e, now);
   return why || (portionOK(e) ? null : 'invalid');
 }
+/**
+ * What one food entry is (QK decision C, 20 Dec 2026), so a genuinely calorie-free entry is never confused with an
+ * incomplete, invalid, deleted, duplicated or pending one. seen: a Set of mealSig already counted (pass one Set over a
+ * log to find duplicates). Returns one of:
+ *   'counted'          eaten, with calories and protein (counts for calories, engagement and food patterns)
+ *   'calorie-free'     eaten, with calories explicitly 0 (water, black coffee): a real 0, counts everywhere
+ *   'no-calorie-data'  eaten, a valid positive portion (or none recorded) but no calorie figure: counts for engagement
+ *                      and food patterns where its data exists; calories, macros and micronutrients stay unknown
+ *   'pending'          drafted, unconfirmed or in the future: not eaten yet
+ *   'deleted'          removed by the person
+ *   'duplicate'        a second copy of a meal already counted
+ *   'invalid'          demo, preview, aborted, a zero or negative portion, negative numbers, or unreadable
+ */
+export function foodEntryKind(e, { now = Date.now(), seen = null } = {}) {
+  if (!e || typeof e !== 'object') return 'invalid';
+  if (isDeleted(e)) return 'deleted';
+  const why = foodWhy(e, now);
+  if (why === 'draft' || why === 'unconfirmed' || why === 'future' || why === 'pending') return 'pending';
+  if (why) return 'invalid';
+  const k = scalar(e.kcal), p = scalar(e.protein);
+  if ((k != null && k < 0) || (p != null && p < 0)) return 'invalid';
+  if (seen) { const sig = mealSig(e); if (seen.has(sig)) return 'duplicate'; seen.add(sig); }
+  if (k == null) return 'no-calorie-data';
+  return k === 0 ? 'calorie-free' : 'counted';
+}
 export function eatenFood(log = [], now = Date.now()) {
   const seen = new Set(), out = [];
   for (const e of Array.isArray(log) ? log : []) {

@@ -9,6 +9,7 @@
 // as printed, compared with the HUNT 3 healthy averages by age; sources in SCIENCE.md "Fitness Age"). When the
 // client has done the Fitness Age test, the card shows that result (re-scored if they've stopped training).
 import * as N from './nutrition.js';
+import * as DIN from './daily-inputs.js';
 import { weekReport, dayKey } from './weekly.js';
 import { readiness } from './load.js';
 import { strength } from './signals.js';
@@ -61,7 +62,7 @@ export function recoveryScore(S, now = Date.now()) {
   const week = all.filter(r => r.at > now - 7 * DAY);
   if (week.length < 3) return out(null, 'Answer "How do you feel today?" on 3 mornings to see this.', 'One tap on Today each morning.');
   const scores = week.map(c => readiness(c, all.filter(x => x.at < c.at)).score);
-  const sleep = mean(week.map(r => +r.sleepH).filter(h => h > 0));
+  const sleep = DIN.sleepRecent(S, { now, days: 7 }).avg; // 20 Dec 2026: the one sleep resolver (QK decision D), was typed hours only
   const score = mean(scores) - (sleep != null && sleep < 6.5 ? 8 : 0);
   const fix = sleep != null && sleep < 7 ? `Aim for 7–8 hours: you've averaged ${sleep.toFixed(1)}. A fixed bedtime helps most.`
     : week.filter(r => (r.stress ?? 0) >= 5).length >= 3 ? 'Stress is high this week: a 5-minute Sukoon breathing session before bed helps.'

@@ -26,7 +26,7 @@ import { forSync as correctivesForSync } from './weaklinks.js';
 import { forSync as bloodPlanForSync } from './bloodsplan.js';
 import { brainForSync } from './brain-today.js';
 import { confirmedMisses, pauseOn, todayKey as oKey } from './opportunity.js';
-import { reportState } from './usage.js';
+import { reportState, memberFacts } from './usage.js';
 
 const D = 864e5;
 export const weekStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; // Monday
@@ -91,7 +91,10 @@ export function clientCard(p, sets = [], opens = [], checks = [], { now = Date.n
     // 18 Dec 2026 (audit brief Phase 4): the shared reporting state. On the coach's side every record arrives by sync,
     // so a quiet client is "sync missing or late", never "left" or "cancelled"; cancellation needs a billing record.
     lifecycle: reportState({ now, membership: p.membership_status || null, pause: care?.paused ? { kind: care.paused.kind === 'finished' ? 'finished' : 'pause' } : null,
-      goalChoice: care?.paused?.kind === 'finished' ? 'finish' : null, goalAchieved: !!p.goal_reached_at, lastActiveDays: daysAway, sync: { expected: true, lastAt: lastSeen } }),
+      goalChoice: care?.paused?.kind === 'finished' ? 'finish' : null, goalAchieved: !!p.goal_reached_at, sync: { expected: true, lastAt: lastSeen },
+      // 20 Dec 2026 (decision A): after a finish, only the phone's meaningful-activity count can make it "reactivated";
+      // daysAway (opens and syncs) never does.
+      ...(care?.paused?.kind === 'finished' && Number.isFinite(care.paused.activeAfter) ? { activeAfterFinishDays: care.paused.activeAfter, lastActiveDays: care.paused.lastActiveDays ?? daysAway } : { lastActiveDays: daysAway }) }),
   };
 }
 
@@ -226,6 +229,9 @@ export function careSummary(S, now = Date.now()) {
   // Confirmed skips only (explicit "Skipping today"); unknown days never leave the phone as misses. A chosen pause too.
   const missed = confirmedMisses(S, now, 14).length; if (missed) care.missed = missed;
   const pz = pauseOn(S, oKey(now)); if (pz) care.paused = { kind: pz.kind, until: pz.until || null };
+  // 20 Dec 2026 (QK decision A): after a finish, the phone says whether the person resumed MEANINGFUL activity (counts
+  // of days only, from js/usage.js memberFacts), so the coach sees "active again" rather than reading syncs or opens.
+  if (pz?.kind === 'finished') { try { const f = memberFacts(S, { now }); if (f.activeAfterFinishDays) care.paused.activeAfter = f.activeAfterFinishDays; if (f.lastActiveDays != null) care.paused.lastActiveDays = f.lastActiveDays; } catch { /* reporting never breaks */ } }
   return care.pain.length || care.rough7 || care.travel || care.ramadan || care.fitAge || care.mind || care.support || care.moodLow || care.week || care.missed || care.paused ? care : null;
 }
 /** Short chips for the coach: "Sore: knee", "2 rough days", "Travelling", "Ramadan". */

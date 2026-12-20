@@ -68,19 +68,28 @@ const DAY = 864e5, now = Date.now();
   const t2 = tile(man);
   ok('manual only: typed hours still count (legacy input)', t2.value === 7 && /you entered/.test(t2.reason), t2);
   ok('manual only, one day: still needs two days', tile({ readiness: [typed(1, 7)] }).value == null);
-  // Overlap: typed hours on a recorded day replace that night, never added.
+  // Overlap: never added. 20 Dec 2026: QK decision D (pre-launch brief) changed who wins on an overlapping day. Before:
+  // any typed figure replaced the recorded night. Now the recorded night is preferred and only an explicit correction
+  // (readiness[].sleepFix, saved when the person changes the device's prefilled hours) replaces it. Both cases asserted.
   const both = { health: { data: { nights: Object.fromEntries([1, 2].map(i => night(i, 8))) } }, readiness: [typed(1, 6)], sessions: [] };
   const w = sleepWindow(both, { now });
-  ok('overlap: a typed day replaces its recorded night (6 and 8, not 14)', w.h === 7 && w.nights === 2 && w.corrected === 1 && w.src === 'mixed', w);
-  ok('overlap: Home never adds device and typed hours', tile(both).value === 7, tile(both));
-  ok('overlap: the fix route says a typed figure replaces the device night', /replaces the device night/.test(tile(both).fix));
+  ok('overlap: a routine typed figure does not replace its recorded night (8 and 8, never 14) (decision D)', w.h === 8 && w.nights === 2 && w.corrected === 0 && w.src === 'recorded', w);
+  ok('overlap: Home never adds device and typed hours', tile(both).value === 8, tile(both));
+  const fixed = { ...both, readiness: [{ ...typed(1, 6), sleepFix: { from: 8, at: typed(1, 6).at } }] };
+  const wf = sleepWindow(fixed, { now });
+  ok('overlap: an explicit correction replaces its recorded night (6 and 8, not 14) (decision D)', wf.h === 7 && wf.nights === 2 && wf.corrected === 1 && wf.src === 'recorded', wf);
+  ok('overlap: Home shows the corrected figure, never a sum', tile(fixed).value === 7, tile(fixed));
+  ok('overlap: the fix route says a correction replaces the device night', /replaces the device night/.test(tile(both).fix));
   // Stale: device nights older than a week do not fill this week.
   const old = { health: { data: { nights: Object.fromEntries([10, 11, 12].map(i => night(i, 7))) } }, readiness: [], sessions: [] };
   ok('stale device data: no figure for this week', tile(old).value == null && sleepWindow(old, { now }).nights === 0);
   // Nothing at all: the empty tile offers both routes.
   ok('no data: the reason offers typing or connecting a device', /connect a watch, ring or phone/.test(tile({}).reason));
   // The all-time wake-day reading is unchanged (other readers: monthly report, Recent changes, twin).
-  ok('sleepByWakeDay still keeps both inputs apart', sleepByWakeDay(both, { now }).recorded.length === 2 && sleepByWakeDay(both, { now }).reported.length === 1);
+  // 20 Dec 2026 (decision D): the all-time reading now resolves each wake day once. The typed figure on a recorded day is
+  // kept as history (days[].reportedH, dropped.overlap) rather than listed as a second reading of the same night.
+  const sb = sleepByWakeDay(both, { now }), d1 = sb.days.find(d => d.reportedH === 6);
+  ok('sleepByWakeDay keeps both inputs apart: one figure per wake day, the typed one kept as history', sb.recorded.length === 2 && sb.reported.length === 0 && sb.dropped.overlap === 1 && d1 && d1.recordedH === 8 && d1.h === 8 && d1.src === 'recorded', sb);
 }
 
 /* ---------- 19 · Cycle: one visibility rule ---------- */

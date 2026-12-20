@@ -32,6 +32,22 @@ await ok('expectations import nothing from the app (independent oracle)', () => 
   const gen = fs.readFileSync(path.join(root, 'tools/journey100k/generator.mjs'), 'utf8');
   assert.ok(!/from '\.\.\/\.\.\/js|Date\.now|new Date|Math\.random/.test(gen), 'generator uses no app code, clock or Math.random');
 });
+// 20 Dec 2026: the approved v2 set (QK decisions A-E) sits beside exp-1, which is unchanged. It too must import nothing
+// from js/, keep every exp-1 rule id outside the families it overrides, and keep exp-1's version string.
+await ok('approved v2 expectations import nothing from the app and leave exp-1 untouched', async () => {
+  const src = fs.readFileSync(path.join(root, 'tools/journey100k/expectations-v2.mjs'), 'utf8');
+  const imports = [...src.matchAll(/^import .* from '([^']+)'/gm)].map(m => m[1]);
+  assert.deepEqual(imports, ['./expectations.mjs']);
+  assert.equal(E.EXP_VERSION, 'journey100k-exp-1');
+  const E2 = await import('../tools/journey100k/expectations-v2.mjs');
+  assert.notEqual(E2.EXP_VERSION, E.EXP_VERSION);
+  const changed = new Set(['meal.evidence', 'workout.form', 'sleep.source', 'exit.finish']);
+  for (const sc of G.scenarios(3000)) {
+    const a = E.expect(sc).map(r => r.id), b = E2.expect(sc).map(r => r.id);
+    if (!changed.has(sc.family)) assert.deepEqual(b, a, sc.family + ' unchanged in v2');
+    else for (const r of E2.expect(sc)) assert.ok(r.measure in E.MEASURES && r.src.length > 5, r.id);
+  }
+});
 await ok('every rule names one of the ten measures and a source; counterexamples exist', () => {
   const seen = new Set(), ce = new Set();
   for (const sc of G.scenarios(6000)) for (const r of E.expect(sc)) {

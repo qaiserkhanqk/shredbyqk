@@ -9,6 +9,7 @@
 // Pure; tests/mood.test.mjs. Screen: js/moodui.js.
 
 const DAY = 864e5;
+import * as DIN from './daily-inputs.js'; // 20 Dec 2026: the one sleep resolver (QK decision D)
 export const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 // Days back from a day key, by calendar (safe across clock changes).
@@ -106,11 +107,10 @@ export const eveningDue = (S, now = Date.now()) => !!S?.profile?.name && new Dat
 function trainingDays(S) {
   return new Set([...(S.sessions || []).filter(s => !s.demo), ...(S.classes || [])].map(s => dayKey(s.at)));
 }
-/** Hours slept the night before each day, from the morning card (the latest card that day wins). */
+/** Hours slept the night before each day: the one sleep resolver (20 Dec 2026, QK decision D: recorded preferred, an
+ *  explicit correction wins, never added). Before, the morning card only (the latest card that day won). */
 function sleepByDay(S) {
-  const by = {};
-  for (const r of S.readiness || []) { const h = +r.sleepH, k = dayKey(r.at); if (h > 0 && h < 24 && !(by[k]?.at > r.at)) by[k] = { at: r.at, h }; }
-  return Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.h]));
+  return Object.fromEntries(DIN.sleepByWakeDay(S).days.filter(d => d.h != null).map(d => [d.day, d.h]));
 }
 const group = xs => ({ n: xs.length, avg: mean(xs) });
 const daysWord = n => `${n} day${n === 1 ? '' : 's'}`;

@@ -86,7 +86,14 @@ export function loadSpike(sessions, now = Date.now()) {
  * Morning check-in with hours slept filled in from Apple Health / Health Connect when the person didn't type them.
  * A typed number always wins. The band's sleep is never written into the stored check-in (check-ins sync to the coach).
  */
-export const withBandSleep = (check, band) => (check && check.sleepH == null && band?.sleep?.hours != null ? { ...check, sleepH: band.sleep.hours, sleepFrom: band.sleep.source } : check);
+// 20 Dec 2026 (QK decision D, one sleep rule): recorded sleep is preferred; a typed figure wins only when it is an
+// explicit correction of the device's night (readiness[].sleepFix, js/daily-inputs.js resolveSleepDay) or there is no
+// recording. Before this a typed figure always won Training's readiness while Home showed the recorded night.
+export const withBandSleep = (check, band) => {
+  if (!check || band?.sleep?.hours == null) return check;
+  if (check.sleepH == null || !check.sleepFix) return { ...check, sleepH: band.sleep.hours, sleepFrom: band.sleep.source, ...(check.sleepH != null ? { sleepTyped: check.sleepH } : {}) };
+  return check;
+};
 
 export function recommendToday({ check, history = [], sessions = [], jumpStatus = null, rehabLight = null, band = null, now = Date.now() }) {
   const reasons = []; let level = 'go';

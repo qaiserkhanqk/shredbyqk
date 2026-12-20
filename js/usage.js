@@ -190,12 +190,21 @@ export function returnGap(S, { now = Date.now(), tz } = {}) {
    nothing recorded is "inactive, reason unknown", and when their data is not reaching us it is "sync missing or late".
    Cancellation comes only from a billing record; an exit only from the member's own explicit action. A goal reached and
    finished by choice is a graduation, reported apart from churn. */
+// 20 Dec 2026 (QK decision A, pre-launch brief): four after-goal states are kept apart internally.
+//   maintenance  chose to keep a routine after reaching the goal (unchanged)
+//   graduated    reached the goal and finished by choice, with no meaningful activity since (a success, not churn)
+//   reactivated  finished, then resumed MEANINGFUL activity (a completed workout, meal, class, move, calm or rehab
+//                session after the finish day). Opening the app, a sync or a visit never counts (js/firstaction.js).
+//                Lapses back to graduated after REPORT_RULES.inactiveDays with nothing recorded: never "inactive".
+//   new-goal     set a new goal after a finish (new-goal activation), for REPORT_RULES.returningDays after setting it.
+// None is a failure state, and none is shown to the member as one: they are for the coach and the cohort report.
 export const REPORT_STATES = Object.freeze(['active-coaching', 'maintenance', 'approved-pause', 'returning', 'programme-stopped', 'goal-achieved',
-  'graduated', 'membership-cancelled', 'service-exit', 'inactive-unknown', 'sync-missing']);
+  'graduated', 'reactivated', 'new-goal', 'membership-cancelled', 'service-exit', 'inactive-unknown', 'sync-missing']);
 export const REPORT_LABELS = Object.freeze({
   'active-coaching': 'Active coaching', maintenance: 'Maintenance', 'approved-pause': 'Paused by agreement', returning: 'Returning',
   'programme-stopped': 'Programme stopped', 'goal-achieved': 'Goal achieved', graduated: 'Graduated', 'membership-cancelled': 'Membership cancelled',
   'service-exit': 'Left the service', 'inactive-unknown': 'Inactive, reason unknown', 'sync-missing': 'Sync missing or late',
+  reactivated: 'Active again after finishing', 'new-goal': 'Started a new goal',
 });
 /** Churn is a cancellation or an explicit exit, nothing else. Graduation is a success; silence is unknown. */
 export const CHURN_STATES = Object.freeze(['membership-cancelled', 'service-exit']);
@@ -211,7 +220,8 @@ export const REPORT_RULES = Object.freeze({
  *   programmeStopped (bool, stopped by the member), goalAchieved (bool, current revision), goalChoice (their answer
  *   after reaching it), lastActiveDays (days since the last meaningful day, or null), returnedAfterDays (the gap before
  *   the most recent active spell, when that spell began at most returningDays ago), returnedDaysAgo,
- *   sync ({ expected, lastAt }) }
+ *   sync ({ expected, lastAt }), activeAfterFinishDays (meaningful days after the finish day, or null),
+ *   newGoalDaysAgo (days since a goal set after a finish, or null) }
  * Returns { state, label, basis }.
  */
 export function reportState(f = {}) {
@@ -219,9 +229,13 @@ export function reportState(f = {}) {
   if (f.membership === 'cancelled') return out('membership-cancelled', 'billing record');
   if (Number.isFinite(f.serviceExitAt)) return out('service-exit', 'the member left the service');
   const choice = f.goalChoice || null, finished = f.pause?.kind === 'finished' || choice === 'finish';
+  // 20 Dec 2026 (decision A): meaningful activity after the finish day, within inactiveDays, is reactivation.
+  const resumed = finished && Number.isFinite(f.activeAfterFinishDays) && f.lastActiveDays != null && f.lastActiveDays < R.inactiveDays;
+  if (resumed) return out('reactivated', `finished, then active again on ${f.activeAfterFinishDays} day${f.activeAfterFinishDays === 1 ? '' : 's'}`);
   if (finished && (f.goalAchieved || choice === 'finish')) return out('graduated', 'goal reached, finished by choice');
   if (finished || f.programmeStopped) return out('programme-stopped', 'stopped by the member');
   if (f.pause?.kind === 'pause' || choice === 'pause' || f.membership === 'paused') return out('approved-pause', f.membership === 'paused' ? 'billing record' : 'pause chosen by the member');
+  if (Number.isFinite(f.newGoalDaysAgo) && f.newGoalDaysAgo < R.returningDays) return out('new-goal', 'new goal set after finishing');
   if (f.goalAchieved && !choice) return out('goal-achieved', 'goal evidence');
   if (['keep', 'routine', 'less'].includes(choice)) return out('maintenance', 'chosen after reaching the goal');
   const quiet = f.lastActiveDays == null || f.lastActiveDays >= R.syncLateDays;
@@ -245,7 +259,14 @@ export function memberFacts(S = {}, { now = Date.now(), tz } = {}) {
   // 19 Dec 2026 (follow-up Phase 7): the latest answer to "what next?" counts only if no goal was set or changed after
   // it. An old "finish" (or "keep") must not override a newer explicit goal.
   const recNext = fresh((S.goalRecords || []).filter(r => r?.next && r.next.rev === r.rev).sort((a, b) => b.next.at - a.next.at)[0]?.next);
+  // 20 Dec 2026 (decision A): when the member finished, from the pause record or their "finish" answer.
+  const raw = S.opps?.pause, finishAt = raw?.kind === 'finished' && Number.isFinite(raw.at) ? raw.at
+    : [S.goalNext, ...(S.goalRecords || []).map(r => r?.next)].filter(n => n?.choice === 'finish' && Number.isFinite(n.at)).map(n => n.at).sort((a, b) => b - a)[0] ?? null;
+  const finishDay = finishAt != null ? keyOf(finishAt, tz) : null, after = finishDay ? days.filter(k => k > finishDay) : [];
+  const newGoal = finishAt != null && goalAt > finishAt ? goalAt : null;
   return {
+    activeAfterFinishDays: p?.kind === 'finished' || recNext === 'finish' || fresh(S.goalNext) === 'finish' ? (after.length || null) : null,
+    newGoalDaysAgo: newGoal ? daysBetween(keyOf(newGoal, tz), today) : null,
     now, membership: m, serviceExitAt: Number.isFinite(S.serviceExit?.at) ? S.serviceExit.at : null, pause,
     programmeStopped: Number.isFinite(S.measure?.milestones?.exit) && !S.program && !(last && keyOf(S.measure.milestones.exit, tz) < last),
     goalAchieved, goalChoice: recNext || fresh(S.goalNext) || null,

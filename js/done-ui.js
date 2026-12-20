@@ -126,7 +126,7 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
     <div class="done-stats">
       <div><b class="num">${w.sets}</b><span>sets</span></div>
       <div><b class="num">${w.reps}</b><span>reps</span></div>
-      ${w.form != null ? `<div><b class="num">${w.form}%</b><span>clean form${w.formCoverage && w.formCoverage.assessed < w.formCoverage.counted ? ` · ${w.formCoverage.assessed} of ${w.formCoverage.counted} reps judged` : ''}</span></div>` : `<div><b class="num">${w.exercises}</b><span>exercises</span></div>`}
+      ${w.form != null ? `<div><b class="num">${w.form}%</b><span>clean form${w.formCoverage && w.formCoverage.assessed < w.formCoverage.counted ? ` · ${w.formCoverage.assessed} of ${w.formCoverage.counted} reps assessed` : ''}</span></div>` : w.formCoverage && w.formCoverage.counted > 0 ? `<div title="Form % hidden: the camera could not see enough of the reps. That is about the view, not your technique."><b class="num">–</b><span>form · ${w.formCoverage.assessed} of ${w.formCoverage.counted} reps assessed</span></div>` : `<div><b class="num">${w.exercises}</b><span>exercises</span></div>`}
       ${w.change != null && w.change > 0 ? `<div class="up"><b class="num">+${w.change}%</b><span>vs last time</span></div>` : ''}
     </div>
     ${w.prs.length ? `<div class="done-prs"><span class="eyebrow">Personal bests</span>${w.prs.map(p => `<div class="done-pr"><span class="m">${medal(p)}</span><span><b>${esc(p.name)}</b><br><span class="small">${esc(p.text)}${p.was ? ` (was ${p.was}${p.kind === 'reps' ? '' : ' kg'})` : ''}</span></span></div>`).join('')}</div>` : ''}

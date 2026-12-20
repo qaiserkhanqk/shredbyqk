@@ -11,6 +11,8 @@ export const MODULES = {
   FORM: 'formscore', RG: 'rehab-guard', LAB: 'perflab', DONE: 'done-ui', GUT: 'gutguide', DIET: 'dietplan', SUPP: 'supplements',
   BIO: 'biology', LG: 'lghome', SEN: 'senses', SCALP: 'scalp', DI: 'daily-inputs', BRAIN: 'brain', HC: 'homecard', EV: 'evidence',
   FA: 'firstaction', STORE: 'store', PAT: 'beauty/patterns', NUT: 'nutrition', HN: 'helpnow', MA: 'mind-adapt',
+  // 20 Dec 2026 (QK decisions A and E, approved v2 expectations): optional observations only; no v1 rule reads them.
+  PROG: 'progression', USAGE: 'usage',
 };
 export async function loadApp(root) {
   const A = {}, errors = {};

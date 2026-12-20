@@ -10,8 +10,12 @@ const num = v => typeof v === 'number' && Number.isFinite(v);
 export const judged = s => !!s && !s.demo && !s.guided && !s.edited && !s.manual && num(s.reps) && s.reps > 0 && num(s.good);
 
 /** How much of the camera-counted work was actually judged before a percentage may be shown [J] (journey brief check
- *  09, 19 Dec 2026): at least half the reps. The Finish screen also needs at least 5 judged reps, as before. */
-export const FORM_COVERAGE = Object.freeze({ minShare: 0.5, finishMinReps: 5 });
+ *  09, 19 Dec 2026): at least half the reps. The Finish screen also needs at least 5 judged reps, as before.
+ *  PROVISIONAL [J] (QK decision E, 20 Dec 2026): the half-the-reps threshold is a judgement with no published source,
+ *  kept pending real-world validation (compare camera judgements with a coach's on recorded sets before changing it).
+ *  Reps the camera could not judge are poor visibility, never poor technique: they lower coverage, never the score,
+ *  and never hold back progression (js/progression.js judge treats an unshown score as no evidence, not a fault). */
+export const FORM_COVERAGE = Object.freeze({ minShare: 0.5, finishMinReps: 5, provisional: true, basis: '[J] provisional, pending real-world validation' });
 
 /**
  * The ONE form tally over a list of sets, read by the Progress screen (formScore) and the Finish screen
@@ -54,6 +58,22 @@ export function setTally(engine) {
   const judged = reps - notJudged;
   return { reps, clean, notJudged, judged, faulty: judged - clean, score: judged ? Math.round(clean / judged * 100) : null };
 }
+
+/** The percentage one set may show (QK decision E, 20 Dec 2026): the set's score only when at least half its reps
+ *  were judged (FORM_COVERAGE.minShare, provisional [J]); otherwise null, and the screen shows how many were assessed. */
+export function shownSetScore(t) {
+  if (!t || !t.reps || !t.judged || t.score == null) return null;
+  return t.judged / t.reps >= FORM_COVERAGE.minShare ? t.score : null;
+}
+
+/** "8 of 10 reps assessed": how many reps the form figure rests on, shown with the score or in its place. */
+export function assessedLine(assessed, counted) {
+  if (!(counted > 0)) return '';
+  return `${assessed} of ${counted} rep${counted === 1 ? '' : 's'} assessed`;
+}
+
+/** Why a form percentage is hidden, in plain words; never a verdict on technique. */
+export const HIDDEN_FORM_LINE = 'Form % hidden: the camera could not see enough of the reps. That is about the view, not your technique, and it does not hold back your next weights.';
 
 /** "12 clean" or "12 clean · 3 not judged": the words under the rep counter and in the summary. */
 export function cleanLabel(t) {

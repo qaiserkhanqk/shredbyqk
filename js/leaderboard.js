@@ -145,8 +145,13 @@ export function weekScore(S, ws = null, now = Date.now(), opts = {}) {
   const answered = days.filter(d => d.answered.length).length, cover = Math.min(1, answered / 5);
 
   // Food: days this week eaten to plan (2+ meals, and with a target: calories ±10%, protein 80%+). Days that have started.
+  // 20 Dec 2026 (QK decision B): a day the person marked "I didn't log everything" is honest engagement (it still counts
+  // as a meaningful day elsewhere), but it is not a full nutrition day and earns no leaderboard food credit. Keys: the
+  // mark is stored by the phone's local day, the board by the competition day; they agree except near midnight across
+  // zones, where a marked day stays out (the safe side). Before this the mark was ignored here (nutrition.md open item).
+  const inc = S.food?.incomplete || {};
   const t = targets(S.profile || {}), foodDays = [];
-  for (const [k, x] of ev.food) if (k <= today && x.meals.size >= 2 && (!t || (x.protein >= 0.8 * t.protein && Math.abs(x.kcal - t.kcal) <= 0.1 * t.kcal))) foodDays.push(k);
+  for (const [k, x] of ev.food) if (k <= today && !inc[k] && x.meals.size >= 2 && (!t || (x.protein >= 0.8 * t.protein && Math.abs(x.kcal - t.kcal) <= 0.1 * t.kcal))) foodDays.push(k);
   parts.food = Math.round(MAX.food * Math.min(1, foodDays.length / FOOD_DAYS));
   // Steps: days at or over the one step goal, up to today (a day not yet lived never counts), valid readings only.
   const sg = stepGoal(S), goal = sg.goal, weKey = keyOf(we, tz);

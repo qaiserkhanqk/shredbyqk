@@ -11,6 +11,7 @@ import { weekReport as foodReport } from './weekly.js';
 import { liveFitAge } from './fitnessage.js';
 import { weekWalkLine } from './winstory.js';
 import { reportRecords } from './compevidence.js';
+import * as DIN from './daily-inputs.js';
 
 const DAY = 864e5;
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -50,7 +51,8 @@ function weeklyReport(S, ws, { lib = {} } = {}) {
   const mind = {
     checkDays: ready.length,
     sleep: avg(ready.map(r => r.sleepQ).filter(Number.isFinite)), stress: avg(ready.map(r => r.stress).filter(Number.isFinite)),
-    sleepH: avg(ready.map(r => +r.sleepH).filter(h => h > 0)),
+    // 20 Dec 2026 (QK decision D): resolved sleep per wake day in this week (recorded preferred, explicit correction wins).
+    sleepH: avg(DIN.sleepDays(S, { now: Math.min(end, Date.now()) }).filter(x => inW(Date.parse(`${x.day}T12:00:00`))).map(x => x.h)),
     calm: (S.calm || []).filter(c => inW(c.at)).length,
     asked: (S.mind || []).filter(m => inW(m.at)).map(m => m.answer),
   };

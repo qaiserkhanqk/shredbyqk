@@ -3,6 +3,7 @@ import { visibleTests } from './fitnessage.js';
 // The bloods screen is js/bloods-ui.js. The old "Your checks" card (push-ups, waist, pulse, grip...) is gone from here;
 // its saved results (S.longevity.tests) stay, and inputs() below still reads them for the Healthspan score maths.
 import * as L from './longevity.js';
+import * as DIN from './daily-inputs.js';
 import * as PU from './picture-ui.js';
 import * as BIO from './biology.js';
 import * as LH from './lghome.js'; // Your next step, What changed, Your health records (15 Dec 2026)
@@ -31,8 +32,9 @@ export function inputs(S, now = Date.now()) {
 /** Night-to-night variation in logged sleep hours over the last 14 days (standard deviation, minutes): the app's
  *  stand-in for sleep regularity. Fewer than 7 nights → unknown. One entry per night (the latest). */
 export function sleepSpread(S, now = Date.now()) {
-  const by = {}; for (const r of S.readiness || []) if (Number.isFinite(r?.sleepH) && r.sleepH > 0 && r.sleepH <= 16 && now - r.at <= 14 * DAY && r.at <= now) by[new Date(r.at).toDateString()] = r.sleepH;
-  const h = Object.values(by); if (h.length < L.SLEEP_SD.minNights) return { sleepSdMin: null, sleepNights: h.length };
+  // 20 Dec 2026 (QK decision D): one figure per wake day from the shared resolver (recorded nights preferred, an explicit
+  // correction wins, never added); before, morning-card hours only. Same 14-day window and 16 h ceiling.
+  const h = DIN.sleepRecent(S, { now, days: 14 }).rows.map(x => x.h).filter(v => v <= 16); if (h.length < L.SLEEP_SD.minNights) return { sleepSdMin: null, sleepNights: h.length };
   const m = h.reduce((a, b) => a + b, 0) / h.length;
   return { sleepSdMin: Math.round(Math.sqrt(h.reduce((a, b) => a + (b - m) ** 2, 0) / (h.length - 1)) * 60), sleepNights: h.length };
 }
