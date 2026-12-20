@@ -27,6 +27,9 @@ const KEY = 'shred_qk_v1';
   const stored = () => A.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
   const openWorkout = async p => { await p.click('[data-tab="today"]').catch(() => {}); await p.waitForTimeout(400); await p.evaluate(() => document.querySelector('#planStart').click()); await p.waitForTimeout(1200); };
   const tick = async (p, k, n) => { await p.click(`#wlList .wl-row[data-wlk="${k}"][data-wln="${n}"] [data-wltick]`); await p.waitForTimeout(500); };
+  // The next set not yet ticked in that tab (any exercise): a workout has only a few rows per exercise.
+  const tickNext = async p => { await p.click('#wlList .wl-row:not(.done) [data-wltick]'); await p.waitForTimeout(500); };
+  const sets = S => S.sessions.filter(s => s.manual && !s.demo).length;
   try {
     await A.goto('https://shred.local/'); await A.waitForSelector('#welcome', { state: 'visible', timeout: 20000 }).catch(() => {});
     for (let i = 0; i < 8 && await A.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(A); await A.waitForTimeout(400); }
@@ -56,8 +59,8 @@ const KEY = 'shred_qk_v1';
 
     // 2. A write lands while another tab is starting up.
     const before = await A.evaluate(k => localStorage.getItem(k), KEY);
-    await tick(A, k, 4);
-    const nBefore = (await stored()).sessions.filter(s => s.ex === k).length;
+    await tickNext(A);
+    const nBefore = sets(await stored());
     const C = await c.newPage(); C.on('pageerror', e => errs.push(e.message));
     await C.addInitScript(([k, old]) => { // C's first read of the app state gets the copy from just before A's set
       const g = Storage.prototype.getItem; let first = true;
@@ -66,9 +69,9 @@ const KEY = 'shred_qk_v1';
     await C.goto('https://shred.local/'); await C.waitForTimeout(2000);
     await C.click('[data-tab="today"]').catch(() => {}); await C.waitForTimeout(400);
     await C.evaluate(() => document.querySelector('#planStart').click()); await C.waitForTimeout(1200);
-    await tick(C, k, 5); // a save from C is guaranteed even if start-up itself did not save
-    S = await stored(); mine = S.sessions.filter(s => s.ex === k);
-    check('a tab that loaded just before another tab\'s write keeps that write when it saves', mine.length === nBefore + 1, `${nBefore} before, ${mine.length} after`);
+    await tickNext(C); // a save from C is guaranteed even if start-up itself did not save
+    S = await stored();
+    check('a tab that loaded just before another tab\'s write keeps that write when it saves', sets(S) === nBefore + 1, `${nBefore} before, ${sets(S)} after`);
     await C.close();
 
     // 3. Never across accounts.
@@ -76,7 +79,7 @@ const KEY = 'shred_qk_v1';
       const t = Date.now(); localStorage.setItem(k, JSON.stringify({ ownerUid: 'client-b', profile: { name: '' }, sessions: [{ at: t, ex: 'squat', name: 'Squat', reps: 7, manual: true }], prefs: { checkin: false } }));
     }, KEY);
     await A.waitForTimeout(500);
-    await A.evaluate(() => document.querySelector('#wlList [data-wltick]')?.click()); await A.waitForTimeout(600);
+    await A.evaluate(() => document.querySelector('#wlList .wl-row:not(.done) [data-wltick]')?.click()); await A.waitForTimeout(600);
     S = await stored();
     check('another account\'s data is not overwritten by tab A', S.ownerUid === 'client-b' && S.sessions.length === 1 && S.sessions[0].reps === 7, JSON.stringify({ owner: S.ownerUid, n: S.sessions?.length }));
     check('tab A\'s person\'s records are not mixed into the other account', !S.sessions.some(s => s.ex === k) && !S.program, JSON.stringify(S.sessions?.map(s => s.ex)));
