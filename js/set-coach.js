@@ -11,7 +11,7 @@
 //    A change that followed a cue is not proof the cue caused it: the record says "followed", not "caused".
 //
 // Pure: no DOM, storage or clock reads. Tested by tests/set-coach.test.mjs (Q04, Q05). Every number is [J].
-import { liftClass, stepKg, roundLoad, fmtW } from './progression.js';
+import { liftClass, stepKg, roundLoad, floorLoad, fmtW } from './progression.js';
 
 export const COACH_VERSION = 'set-coach-1';
 export const SHALLOWER_DEG = 10; // [J] "shallower" only beyond this, never on one rep
@@ -122,3 +122,50 @@ export function betweenSets({ target, done, evidence = [], discomfort = false, i
 /** A reply computed for the rest before set N (reply.beforeSet = N) is dropped once set N has started: a late server
  *  answer can never change a set already begun. startedSets: how many sets of this exercise have begun. */
 export const acceptReply = (reply, { startedSets = 0 } = {}) => Number.isInteger(reply?.beforeSet) && startedSets < reply.beforeSet;
+
+// Calibration is a proposal for the next set only. The 5% and one-step ceilings are
+// conservative product choices, not a clinical rule. Missing permission never allows a rise.
+// [J] PROPOSED rule, pending QK review (QK Studio brief §06, kit patch 03, ported 20 Dec 2026): an increase is capped at
+// the smaller of one equipment increment and 5%, checked after rounding. No 10% or 25% minimum is ever forced.
+// Every stricter existing rule still applies first: capKg comes from the app's own gates (age, pain, restrictions,
+// recovery, rehab, light week, joint flags), and an unclear context gives no rise.
+const positive = n => Number.isFinite(n) && n > 0;
+export function calibration(s, { target, cls, unit = 'kg', micro = false, mayRaise = false, capKg } = {}) {
+  if (!s || s.demo || s.guided || s.type || s.past || !positive(s.kg) ||
+      !Number.isSafeInteger(s.reps) || s.reps < 1 || !Number.isSafeInteger(target) || target < 1 ||
+      ![0,1,1.5,2.5,3.5,4,6].includes(s.rir) || !['big-lower','big-upper','mid','small'].includes(cls) ||
+      !['kg','lb'].includes(unit) || !positive(capKg)) return null;
+  const keep = Math.min(s.kg, capKg);
+  const clean = s.manual === true || (s.good === s.reps && !s.unsure && !s.edited && !s.editedAt);
+  const up = mayRaise === true && clean && s.rir >= 3.5 && s.reps >= target &&
+    !s.pain && !s.discomfort && (s.vl == null || (Number.isFinite(s.vl) && s.vl >= 0 && s.vl < .30));
+  const limit = up ? Math.min(capKg, s.kg * 1.05, s.kg + stepKg(cls, unit, micro)) : keep;
+  // The 'Good' button is qualitative. It never triggers an increase.
+  const raw = s.kg * (30 + s.reps + Math.min(s.rir, 4)) / (30 + target + 2);
+  const proposal = raw < keep ? roundLoad(raw, cls, unit, micro) :
+    floorLoad(Math.min(limit, raw), cls, unit, micro);
+  // Both rounding helpers enforce a minimum plate. It can exceed the allowed ceiling.
+  const offer = proposal > limit + 1e-8 || (!up && raw >= keep) ? keep : proposal;
+  return { keep, offer, limit, cls, unit, micro, target };
+}
+
+export function resolveCalibration(p, action, kg) {
+  if (!p) return null;
+  if (action === 'keep') return p.keep;
+  if (action === 'accept') return p.offer;
+  if (action !== 'edit' || !positive(kg) || kg > p.limit + 1e-8) return null;
+  return Math.abs(roundLoad(kg, p.cls, p.unit, p.micro) - kg) < 1e-8 ? kg : null;
+}
+
+// Scope the choice to its source set, even across reloads. The record lives on that set
+// so removing it also removes the choice. No global override or pending command.
+export function choiceKey(s) {
+  return JSON.stringify([s.ex, s.at, s.kg, s.reps, s.rir, s.workoutId, s.editedAt, s.type, s.target]);
+}
+export function readCalibration(s, p) {
+  if (!p || !s?.nextLoad || s.nextLoad.key !== choiceKey(s)) return null;
+  const { action, kg } = s.nextLoad;
+  const allowed = resolveCalibration(p, action, kg);
+  // A changed gate, a different suggested value or stale input cannot grant new permission.
+  return allowed != null && allowed === kg ? allowed : p.keep;
+}

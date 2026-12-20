@@ -284,7 +284,7 @@ import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
 import { formScore, repsLine, setTally, cleanLabel, SetPraise, shownSetScore, assessedLine, HIDDEN_FORM_LINE, formCoverage } from './formscore.js';
 import { moveFlag, newPoseBuffer, pushPose, trimLeadGap } from './move-contract.js';
-import { setReview } from './set-coach.js';
+import { setReview, calibration, resolveCalibration, readCalibration, choiceKey } from './set-coach.js';
 import * as TM from './trainmode.js'; // the one programme Training shows (QK 2026-12-11)
 import { wireDeepKeySetting } from './deep-config.js';
 import { initBarrier, renderBarrier, nudgeBarrier, cancelBarrierPresentation } from './barrier-ui.js'; // "What got in the way?" after missed sessions (launch brief §09)
@@ -3082,6 +3082,8 @@ function strengthPct() { const p = S.program && activeProgram(); return p && col
 function rxFor(k) {
   const item = LIB[k]; if (!item) return null;
   const r = prog.nextFor(item, S.sessions, { unit: unit(), light: lightWeek(), scheme: programScheme(k), micro: !!S.profile.micro, pct: strengthPct(), week: blockWeek(), youth: isYouth(S.profile), beginner: S.profile.experience === 'new' });
+  const choice = selectedLoad(k);
+  if (choice != null && r) return holdRx(k, { ...r, kg: choice, action: 'set', why: 'Your choice for the next set.' });
   const o = S.prog?.override?.[k];
   if (WL.overrideHolds(o, S.sessions, k)) { // today's warm-ups and sets don't cancel it (js/worklog.js)
     const base = r || { reps: prog.liftClass(item) === 'small' || prog.liftClass(item) === 'mid' ? prog.RANGE.lo : 8, sets: 3, mode: 'linear', cls: prog.liftClass(item) };
@@ -3144,7 +3146,7 @@ function showNext() {
   // First day on a weighted exercise: ask how many more reps were left, and set the next set from it.
   const firstDay = lastSet?.kg && prog.liftClass(item) && !S.sessions.some(s => s.ex === exKey && s.kg && new Date(s.at).toDateString() !== new Date().toDateString());
   $('#rirBox').hidden = !firstDay || !!lastSet.rir || lastSet.rir === 0;
-  $$('#rirSeg button').forEach(b => b.classList.remove('on')); $('#rirNote').textContent = 'The app sets your next set from your answer.';
+  $$('#rirSeg button').forEach(b => b.classList.remove('on')); $('#rirNote').textContent = 'You choose any change to your next weight.';
   if (!lastSet?.kg || !prog.liftClass(item)) { box.hidden = true; return; }
   const r = prog.nextFor(item, S.sessions, { unit: unit(), scheme: programScheme(exKey), micro: !!S.profile.micro, youth: isYouth(S.profile), beginner: S.profile.experience === 'new' });
   if (!r) { box.hidden = true; return; }
@@ -7864,19 +7866,103 @@ function saveWorkoutNote(text) {
 function sorePounding() { const a = (S.profile.pain || []).find(x => x === 'knee' || x === 'hip'); return a ? personal.PAIN[a].label.toLowerCase() : ''; }
 function classOk(c) { const eq = personal.equipNow(S.profile); return !(c.equipment === 'dumbbells' && eq && eq.length && !eq.includes('dumbbells')); }
 
-// First time on an exercise: "How many more reps could you have done?" sets the next set's weight.
-$('#rirSeg').onclick = e => {
-  const b = e.target.closest('[data-rir]'); if (!b || !lastSet?.kg) return;
-  const rir = +b.dataset.rir, item = LIB[exKey], cls = prog.liftClass(item), sc = programScheme(exKey), target = sc ? sc.lo : 8;
-  lastSet.rir = rir;
-  const kg = prog.roundLoad(personal.rirKg(lastSet.kg, lastSet.reps, rir, target, { beginner: S.profile.experience === 'new' }), cls, unit(), !!S.profile.micro);
-  const P = (S.prog ||= {}); P.override ||= {}; P.override[exKey] = { kg, at: Date.now() }; persist();
-  $$('#rirSeg button').forEach(x => x.classList.toggle('on', x === b));
-  const same = Math.abs(kg - lastSet.kg) < 0.01;
-  $('#rirNote').textContent = same ? `Spot on. Stay at ${prog.fmtW(kg, unit())} for the next set.` : `Next set: ${prog.fmtW(kg, unit())} for ${target} reps. The app takes it from there.`;
-  say(same ? 'Spot on. Same weight next set.' : `Next set, ${prog.fmtW(kg, unit()).replace('kg', 'kilos').replace('lb', 'pounds')}.`, { priority: 'high' });
-};
+// First-set feedback is a fact. Changing weight is a separate choice.
+function latestCalibration(k) {
+  const w = S.wl, id = w && !w.done && !w.review && w.day === todayKey() ? w.identity?.workoutId : undefined;
+  return S.sessions.filter(x => x.ex === k && !x.demo && x.type !== 'W' && x.workoutId === id &&
+    new Date(x.at).toDateString() === todayKey()).sort((a,b) => b.at - a.at)[0];
+}
+function nextLoadPlan(s, target) {
+  const k = s.ex, cls = prog.liftClass(LIB[k]), u = unit(), micro = !!S.profile.micro;
+  if (!cls || !Number.isFinite(s.kg) || s.kg <= 0) return null;
+  try {
+    const who = wlWho(), level = readyLevelNow(), gate = gateNow(Date.now(), level);
+    const state = todayAdjust(), ls = lifestage.lifeStage(S);
+    const adult = +S.profile.age >= 18 || S.profile.ageBand === '18+';
+    const mayRaise = gate?.exercise === true && gate.restricted === false && !state?.hold &&
+      !['recover','adjust','rest'].includes(level) && !lightWeek() && !bpUI.holding() &&
+      adult && !who.minor && !who.pregnant && !ls?.pregnant && !ls?.postpartum &&
+      !who.hold && !who.pain && !who.rehab && !who.beginner && !S.wl?.review &&
+      !(S.jointFlags || []).some(x => x.ex === k && Date.now() - x.at < 14 * 864e5) &&
+      !personal.hurts(LIB, k, memory.returningAreas(S.profile));
+    const base = Math.min(s.kg, adjustKg(k, s.kg, cls).kg);
+    const capKg = mayRaise && base >= s.kg ? adjustKg(k, s.kg + prog.stepKg(cls, u, micro), cls).kg : base;
+    return calibration(s, { target, cls, unit: u, micro, mayRaise, capKg });
+  } catch { return null; } // No escalation when context cannot be evaluated.
+}
+function selectedLoad(k) {
+  const s = latestCalibration(k);
+  if (!s?.nextLoad || S.prog?.override?.[k]?.at > s.at) return null;
+  const p = nextLoadPlan(s, s.nextLoad.target);
+  return readCalibration(s, p) ?? null;
+}
+function askNextLoad(s, target, update) {
+  const k = s.ex, p = nextLoadPlan(s, target);
+  if (!p || latestCalibration(k) !== s) return;
+  const key = choiceKey(s), u = unit(), fmt = kg => prog.fmtW(kg, u);
+  const save = (action, kg) => {
+    s.nextLoad = { key, target, action, kg };
+    persist(); update(kg);
+  };
+  // The safe default is recorded before the dialog opens, including if the app is killed.
+  save('keep', p.keep);
+  if (Math.abs(p.offer - p.keep) < .00001 || gateNow(Date.now(), readyLevelNow())?.exercise !== true) return;
+  const d = document.createElement('dialog');
+  if (typeof d.showModal !== 'function' || document.querySelector('#setLoadChoice')) return;
+  d.id = 'setLoadChoice'; d.setAttribute('aria-labelledby', 'setLoadHeading');
+  d.style.cssText = 'width:min(90vw,380px);margin:auto;padding:20px;color:#f4faf9;border-radius:20px;background:#112124;border:1px solid #506062';
+  d.innerHTML = '<div class="stack"><b id="setLoadHeading">Next set only</b><p id="setLoadReason"></p>' +
+    '<button type="button" class="ghost" data-load="keep" autofocus>Keep</button>' +
+    '<button type="button" class="cta" data-load="accept">Accept</button>' +
+    '<button type="button" class="linkbtn" data-load="edit">Edit</button>' +
+    '<div hidden><label>Weight (' + u + ')<input type="number" min="0" step="any" inputmode="decimal"></label>' +
+    '<button type="button" class="ghost" data-load="save">Use this weight</button><p role="alert"></p></div></div>';
+  const q = sel => d.querySelector(sel), input = q('input');
+  q('#setLoadReason').textContent = LIB[k].name + ' · ' + s.reps + ' reps at ' + fmt(s.kg) + '. ' +
+    (p.offer > p.keep ? 'You reported spare reps. Only increase if comfortable.' : 'A lighter option based on your reps and effort.');
+  q('[data-load=keep]').textContent = 'Keep ' + fmt(p.keep);
+  q('[data-load=accept]').textContent = 'Accept ' + fmt(p.offer);
+  const hide = () => { if (d.open) d.close(); };
+  const loseFocus = () => { if (document.hidden) hide(); };
+  d.onclose = () => {
+    window.removeEventListener('pagehide', hide); window.removeEventListener('popstate', hide);
+    document.removeEventListener('visibilitychange', loseFocus); d.remove();
+  };
+  d.onclick = event => {
+    const action = event.target.dataset.load;
+    if (!d.open || !action) return;
+    if (action === 'keep') return hide();
+    if (action === 'edit') {
+      input.parentElement.parentElement.hidden = false;
+      input.value = +prog.toUnit(p.keep, u).toFixed(2); input.focus(); input.select(); return;
+    }
+    const fresh = nextLoadPlan(s, target);
+    if (gateNow(Date.now(), readyLevelNow())?.exercise !== true || !fresh || key !== choiceKey(s) || latestCalibration(k) !== s || unit() !== u ||
+        s.nextLoad?.action !== 'keep' || fresh.keep !== p.keep || fresh.offer !== p.offer ||
+        S.prog?.override?.[k]?.at > s.at) { hide(); return toast('Set changed. Check your next weight.'); }
+    const mode = action === 'save' ? 'edit' : action;
+    const kg = resolveCalibration(fresh, mode, prog.fromUnit(input.valueAsNumber, u));
+    if (kg == null) { q('[role=alert]').textContent = 'Choose an available weight up to ' + fmt(fresh.limit) + '.'; return; }
+    hide(); save(mode, kg);
+  };
+  document.body.append(d);
+  try { d.showModal(); } catch { d.remove(); return; }
+  window.addEventListener('pagehide', hide); window.addEventListener('popstate', hide);
+  document.addEventListener('visibilitychange', loseFocus);
+}
 
+$('#rirSeg').onclick = e => {
+  const b = e.target.closest('[data-rir]'), s = lastSet;
+  if (!b || !s?.kg || s.ex !== exKey || s.demo || s.nextLoad || latestCalibration(exKey) !== s) return;
+  s.rir = +b.dataset.rir; persist();
+  $$('#rirSeg button').forEach(x => x.classList.toggle('on', x === b));
+  askNextLoad(s, s.target ?? programScheme(exKey)?.lo ?? 8, kg => {
+    if (lastSet !== s || exKey !== s.ex) return;
+    $('#loadKg').value = +prog.toUnit(kg, unit()).toFixed(2);
+    $('#rirNote').textContent = 'Next set: ' + prog.fmtW(kg, unit()) + '.';
+    $('#sNext').hidden = true;
+  });
+};
 
 /* ---------- Quick log: the default way to log a set (camera is the option) ---------- */
 // Weight and reps come pre-filled from QK's plan; the four feel buttons ARE the log button, so a set the
@@ -7907,16 +7993,16 @@ function quickLog(k) {
   const sc = programScheme(k), r = cls ? rxFor(k) : null, bw = !cls ? personal.bwTarget(S.sessions, k, sc) : null;
   const first = cls && !S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo && new Date(s.at).toDateString() !== todayKey());
   // Later sets today: the weight just used (or QK's calibrated one) and the day's rep target, not next session's.
-  const today = S.sessions.filter(s => s.ex === k && !s.demo && s.type !== 'W' && new Date(s.at).toDateString() === todayKey()), last = today[today.length - 1]; // warm-ups never set the working weight
-  const o = S.prog?.override?.[k], kgToday = last?.kg ? (o && o.at > last.at ? o.kg : last.kg) : null;
+  const last = latestCalibration(k); // warm-ups never set the working weight
+  const o = S.prog?.override?.[k], kgToday = selectedLoad(k) ?? (last?.kg ? (o && o.at > last.at ? r?.kg : last.kg) : null);
   const target = sc?.lo ?? last?.target ?? r?.reps ?? 8;
   const hist = S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo);
-  ql = { k, cls, kg: cls ? (kgToday ?? r?.kg ?? qlStartKg(k)) : null, reps: last || (cls && !hist) ? target : r?.reps ?? bw?.reps ?? target, first: first && !S.prog?.override?.[k]?.known && !(last && last.rir != null && last.rir < 4), target };
+  ql = { k, cls, kg: cls ? (kgToday ?? r?.kg ?? qlStartKg(k)) : null, reps: last || (cls && !hist) ? target : r?.reps ?? bw?.reps ?? target, first: first && !S.prog?.override?.[k]?.known && !last, target };
   $('#qlKgRow').hidden = !cls; $('#qlUnit').textContent = unit();
   qlDraw();
   const known = S.prog?.override?.[k]?.known && !hist;
   $('#qlHint').textContent = ql.first ? 'First time: start light' : known ? 'From your numbers' : '';
-  $('#qlNote').textContent = ql.first ? 'Know your usual weight? Type it in. Otherwise do this light set and tap how it felt: the app sets your next set from that.' : known ? 'Worked out from the numbers you gave QK. Tap how it felt and the app fine-tunes from here.' : r ? 'Pre-filled from your plan. Change the numbers only if you did something different.' : '';
+  $('#qlNote').textContent = ql.first ? 'Know your usual weight? Type it in. Otherwise start light. You choose any change after the set.' : known ? 'Worked out from the numbers you gave QK. Tap how it felt and the app fine-tunes from here.' : r ? 'Pre-filled from your plan. Change the numbers only if you did something different.' : '';
   $('#setupTitle').textContent = cls || exFor(k) ? 'Log your sets' : $('#setupTitle').textContent;
 }
 function qlDraw() {
@@ -7949,18 +8035,16 @@ $('#qlFeel').addEventListener('click', e => {
   logProgramDay(k); persist(); setTimeout(() => syncNow?.(), 2000);
   try { bsUI.afterSet(); } catch (e) { console.warn('bioscan', e); }
   $$('#qlFeel button').forEach(x => x.classList.toggle('on', x === b)); setTimeout(() => $$('#qlFeel button').forEach(x => x.classList.remove('on')), 900);
-  // First time: the answer sets the next set. Otherwise: keep the weight, and say what it means.
   let note;
   if (ql.first && ql.cls) {
-    // Finding the working weight. "Easy" (4 or more left) on a feeler set: ramp up and ask again, like
-    // building up to a working weight with a coach. Good/Hard/Max: calculate the weight from reps in reserve.
-    const newb = S.profile.experience === 'new', st = prog.stepKg(ql.cls, unit(), !!S.profile.micro);
-    let kg = personal.rirKg(ql.kg, ql.reps, rir, ql.target, { beginner: newb });
-    if (rir >= 4) kg = Math.max(kg, ql.kg * (newb ? 1.1 : 1.25), ql.kg + (newb ? 1 : 2) * st);
-    kg = prog.roundLoad(kg, ql.cls, unit(), !!S.profile.micro);
-    const P = (S.prog ||= {}); P.override ||= {}; P.override[k] = { kg, at: Date.now() + 1 }; persist();
-    note = rir >= 4 ? `Easy: try ${prog.fmtW(kg, unit())} next and tap how it felt again.` : Math.abs(kg - ql.kg) < 0.01 ? `Spot on: this is your working weight.` : `Your working weight: ${prog.fmtW(kg, unit())} for ${ql.target}.`;
-    ql.kg = kg; ql.reps = ql.target; ql.first = rir >= 4;
+    const active = ql;
+    ql.reps = ql.target; ql.first = false;
+    note = 'Your last weight stays unless you choose a change.';
+    if (setsToday(k) < plannedSets(k) || !plannedSets(k)) askNextLoad(lastSet, ql.target, kg => {
+      if (ql !== active) return;
+      ql.kg = kg; qlDraw();
+      $('#qlNote').textContent = 'Next set: ' + prog.fmtW(kg, unit()) + '.';
+    });
   } else note = { 4: 'Felt easy. If the rest feel the same, the app adds weight next time.', 2.5: 'Right where it should be.', 1: 'Hard but done. Same weight next set.', 0: 'Nothing left. If the next one is the same, drop a little.' }[rir];
   $('#qlNote').textContent = `Logged ✓ ${note}`;
   $('#qlHint').textContent = '';
@@ -7968,7 +8052,7 @@ $('#qlFeel').addEventListener('click', e => {
   const allDone = of && done >= of;
   // In a workout: rest, then the next set or exercise (supersets go straight on). Outside one: just rest.
   const st = flow ? flowStep() : null, goNow = flow && st && !st.rest && st.id !== k;
-  if (goNow) { say('Logged. Next exercise.', { priority: 'high' }); return setTimeout(() => nextInFlow(), 600); }
+  if (goNow && !document.querySelector('#setLoadChoice[open]')) { say('Logged. Next exercise.', { priority: 'high' }); return setTimeout(() => nextInFlow(), 600); }
   if (allDone && !flow) { say(`Logged. All ${of} sets done.`, { priority: 'high' }); qlDraw(); $('#qlSet').textContent = `All ${of} sets done ✓`; return; }
   qlRest(rest, () => { if (flow) nextInFlow(); else { qlDraw(); say(`Set ${setsToday(k) + 1}. Go.`, { priority: 'high' }); } });
   say(`Logged. Rest ${rest >= 120 && rest % 60 === 0 ? rest / 60 + ' minutes' : rest + ' seconds'}.`, { priority: 'high' });
@@ -8155,7 +8239,7 @@ function renderWorkLog() {
   const who = wlWho();
   const exs = wl.ids.filter(k => LIB[k]).map(k => {
     const plan = wlPlan(k); wlAutoWarm(k, plan);
-    const e = WL.exerciseRows(WL.forWorkout(S.sessions, wl), k, plan, { extra: wl.extra[k] || 0, nextKg: wl.next[k] ?? null, types: wl.types?.[k] || {}, since: WL.workoutSince(wl) });
+    const e = WL.exerciseRows(WL.forWorkout(S.sessions, wl), k, plan, { extra: wl.extra[k] || 0, nextKg: selectedLoad(k), types: wl.types?.[k] || {}, since: WL.workoutSince(wl) });
     e.rows.forEach(r => { const ed = wl.edit[k]?.[r.n]; if (ed && !r.done) Object.assign(r, ed); });
     // The last working set of the exercise carries the last-set rule (js/worklog.js lastSetRule).
     const work = e.rows.filter(r => r.type !== 'W'), lastRow = work.length >= 2 ? work[work.length - 1] : null, rule = WL.lastSetRule(LIB[k], who);
@@ -8323,7 +8407,7 @@ $('#wlList').addEventListener('click', e => {
     if (ty !== 'W') delete wl.edit[k]?.[row.dataset.wln]; // a warm-up row keeps its own weight if the set is undone
     // Ask how it felt only where it matters: a lift's first set ever (sets the working weight) and the last
     // planned set (how close to the limit). Middle sets keep the default. (QK, 2026-12-04: fewer taps.)
-    const firstEver = S.sessions.filter(x => x.ex === k && !x.demo).length === 1;
+    const firstEver = S.sessions.filter(x => x.ex === k && !x.demo && x.type !== 'W').length === 1;
     // Set 1 far from the plan (40 kg where QK planned 20): ask how it felt now, and the rest of today follows it.
     const farOff = s.type !== 'W' && WL.farOff(plan.kg, s.kg) && workToday(k) === 1;
     if (farOff) (wl.reset ||= {})[k] = s.at;
@@ -8339,17 +8423,14 @@ $('#wlList').addEventListener('click', e => {
     const row = feel.closest('.wl-row'), k = row.dataset.wlk, at = +row.dataset.wlat, s = S.sessions.find(x => x.ex === k && x.at === at); if (!s) return;
     const rir = +feel.dataset.wlfeel; s.rir = rir;
     const plan = wlPlan(k);
-    // First time on a lift: how the first set felt sets the working weight (same rule as the quick log).
-    // Or set 1 today was far from the plan: the same rule resets the rest of today and the next sessions.
-    if (plan.cls && (S.sessions.filter(x => x.ex === k && !x.demo).length === 1 || wl.reset?.[k] === at) && s.kg != null) {
-      const newb = S.profile.experience === 'new', st = prog.stepKg(plan.cls, unit(), !!S.profile.micro);
-      let kg = personal.rirKg(s.kg, s.reps, rir, plan.reps, { beginner: newb });
-      if (rir >= 4) kg = Math.max(kg, s.kg * (newb ? 1.1 : 1.25), s.kg + (newb ? 1 : 2) * st);
-      kg = prog.roundLoad(kg, plan.cls, unit(), !!S.profile.micro);
-      (S.prog ||= {}).override ||= {}; S.prog.override[k] = { kg, at: Date.now() + 1 }; wl.next[k] = kg;
-      toast(Math.abs(kg - s.kg) < 0.01 ? 'Spot on: this is your working weight.' : `Next set: ${prog.fmtW(kg, unit())}.`);
+    const eligible = !wl.review && plan.cls && (S.sessions.filter(x => x.ex === k && !x.demo && x.type !== 'W').length === 1 ||
+      wl.reset?.[k] === at) && s.kg > 0 && WL.forWorkout(S.sessions, wl).filter(x => x.ex === k && !x.demo && x.at >= WL.workoutSince(wl) && x.type !== 'W').length < plan.sets;
+    wl.feel = null; persist();
+    if (eligible) {
+      const active = wl;
+      askNextLoad(s, s.target ?? plan.reps, () => { if (wl === active) renderWorkLog(); });
     }
-    persist(); wl.feel = null; return renderWorkLog();
+    return renderWorkLog();
   }
   // Remove a set that has not been done (14 Dec 2026, QK: "there is add a set but no way to delete one"). The rows
   // above it move down; Undo in the toast puts it back exactly as it was.
