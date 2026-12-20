@@ -62,6 +62,7 @@ ok(nc.neutral && !/kcal/.test(nc.text) && nc.text === '2 meals logged today', 'g
 ok(M.sleepLine([]).gap, 'no sleep: a gap');
 const sl = M.sleepLine([{ day: '2026-12-22', h: 6.5, src: 'reported' }, { day: '2026-12-23', h: 7.25, src: 'recorded' }]);
 ok(sl.day === '2026-12-23' && sl.text === '7 h 15 min · from your watch or phone', sl.text);
+ok(M.sleepLine({ avg: 7, n: 1, rows: [{ day: '2026-12-23', h: 7, src: 'reported' }] }).value === '7 h 00 min', 'the resolver object form is read too');
 ok(M.fitAgeLine(null) === null && M.fitAgeLine({ fitnessAge: null }) === null, 'no estimate: Fitness Age hidden');
 ok(M.fitAgeLine({ fitnessAge: 33.6 }).text === 'Fitness Age estimate 34', 'estimate labelled');
 

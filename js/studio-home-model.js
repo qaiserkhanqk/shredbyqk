@@ -96,7 +96,8 @@ export function budgetLine({ left = null, target = null, meals = 0, noCal = fals
 }
 /** Last night's sleep from the shared resolver (js/daily-inputs.js sleepRecent rows: { day, h, src }). */
 export function sleepLine(rows = []) {
-  const r = [...(rows || [])].filter(x => x && Number.isFinite(+x.h) && +x.h > 0).sort((a, b) => (a.day < b.day ? 1 : -1))[0];
+  const list = Array.isArray(rows) ? rows : Array.isArray(rows?.rows) ? rows.rows : []; // sleepRecent returns { rows }
+  const r = [...list].filter(x => x && Number.isFinite(+x.h) && +x.h > 0).sort((a, b) => (a.day < b.day ? 1 : -1))[0];
   if (!r) return { value: null, text: 'No sleep recorded for last night', gap: true };
   const mins = Math.round(+r.h * 60), src = { recorded: 'from your watch or phone', reported: 'you told the app', corrected: 'your correction' }[r.src] || '';
   return { value: `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')} min`, day: r.day, src: r.src, text: `${Math.floor(mins / 60)} h ${mins % 60} min${src ? ` · ${src}` : ''}` };

@@ -420,6 +420,7 @@ const SHELL = [
   'js/squad.js',
   'js/store.js',
   'js/sportscenes.js',
+  'js/studio-home-model.js', 'js/studio-home.js', // Studio pages (20 Dec 2026): loaded only when Studio is on; css/studio-home.css is not pre-cached
   'js/studio-lines.js',
   'js/studio.js',
   'js/sukoon.js',

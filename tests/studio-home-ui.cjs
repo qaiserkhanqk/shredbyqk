@@ -24,7 +24,8 @@ async function session(b, tz = TZ) {
     r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' } });
   });
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com|openfoodfacts/, r => r.fulfill({ status: 200, body: '' }));
-  const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+  const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+  p.on('console', m => { if (m.type() === 'warning' && /^studio/.test(m.text())) { errs.push(m.text()); console.log('  console:', m.text()); } }); // a Studio block that failed to draw is an error p.on('dialog', d => d.accept());
   return { c, p, errs, requested };
 }
 const wait = (p, ms) => p.waitForTimeout(ms);

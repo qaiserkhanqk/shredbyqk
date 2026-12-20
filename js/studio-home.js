@@ -81,7 +81,7 @@ function home() {
   const fig = safe(() => dayFigures(t), null), left = safe(() => foodLeftToday(), null);
   const meals = safe(() => dayTotals(s.food?.log || [], Date.now()).items.length, 0);
   const steps = M.stepsLine(fig?.steps ?? null, fig?.stepGoal), budget = M.budgetLine({ left: left?.left, target: left?.target, meals, noCal });
-  const sleep = M.sleepLine(safe(() => DIN.sleepRecent(s, { days: 2 }), []));
+  const sleep = M.sleepLine(safe(() => DIN.sleepRecent(s, { days: 2 }).rows, []));
   const fa = safe(() => M.fitAgeLine(liveFitAge(visibleTests(s, Date.now()), s.sessions || [], Date.now())), null);
   const win = winNow(s);
   const R = 26, C = 2 * Math.PI * R;
