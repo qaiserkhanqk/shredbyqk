@@ -471,7 +471,11 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   { const sg = await p.textContent('#foodSupp');
     check('supplement guide: a short list with doses, food first, no evidence labels, one-line guidance note', /Your supplement guide/.test(sg) && /Vitamin D3/.test(sg) && !/evidence/i.test(sg) && /food first/i.test(sg) && /General guidance from published research\./.test(sg) && !/prescription/.test(sg), sg.slice(0, 200)); }
   await p.click('#foodSupp [data-suppflag=pmos]'); await p.waitForTimeout(100);
-  check('supplement guide: PCOS adds myo-inositol, and berberine only as "ask your doctor"', /Myo-inositol/.test(await p.textContent('#foodSupp')) && /Only with your doctor/.test(await p.textContent('#foodSupp [data-supp=berberine]')));
+  // 20 Dec 2026: QK's final decision (pre-launch brief §4) — a declared condition closes the dose gate, so PMOS still
+  // adds myo-inositol and berberine by name, with their warnings, but neither shows a number any more. Stricter than
+  // before: the "ask your doctor" warning must stay AND no dose figure may appear for either.
+  { const all = await p.textContent('#foodSupp'), bb = await p.textContent('#foodSupp [data-supp=berberine]'), ino = await p.textContent('#foodSupp [data-supp=inositol]');
+    check('supplement guide: PCOS adds myo-inositol, and berberine only as "ask your doctor", with no dose figures', /Myo-inositol/.test(all) && /Ask your doctor/.test(bb) && !/\d\s*(mg|g)\b/.test(bb + ino), (bb + ' | ' + ino).slice(0, 300)); }
   await p.click('#foodSupp [data-suppflag=pregnant]'); await p.waitForTimeout(100);
   check('supplement guide: pregnant → no list, the doctor or midwife decides', (await p.$$('#foodSupp .supp')).length === 0 && /doctor or midwife/.test(await p.textContent('#suppBlocked')));
   await p.click('#foodSupp [data-suppflag=pregnant]'); await p.click('#foodSupp [data-suppflag=pmos]');
