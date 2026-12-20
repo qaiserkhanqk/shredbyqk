@@ -36,6 +36,9 @@ check('no parallel router: the Studio module never touches history or location',
 check('app.js applies Studio only behind the gate and routes Coach through tab()', /if \(STUDIO_ON\) applyStudio\(document, \{ go: \(id, how\) => tab\(id, how\) \}\)/.test(app));
 check('the lit tab changes only when Studio is on', /isStudio\(\) \? studioLit\(id, HH\.litTab\(/.test(app));
 
+const op = readFileSync(new URL('../js/ownerpreview.js', import.meta.url), 'utf8');
+check('the owner switch reuses the launch-flag system (no new flag store)', /id="opStudio" \$\{launchFlag\('studioShell'\)/.test(op) && /setLaunchFlag\('studioShell', e\.target\.checked\)/.test(op));
+
 /* ---------- Lit tab under Studio ---------- */
 const lit = id => studioLit(id, HH.litTab(id));
 check('Home, Train, Nutrition light their own tab', lit('today') === 'today' && lit('train') === 'train' && lit('food') === 'food');

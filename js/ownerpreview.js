@@ -16,6 +16,7 @@ import { readFlags } from './cycle/flags.js';
 import { imagingOn, setImagingFlag, readImagingFlags } from './rehab-imaging.js';
 import { signedOff as scanRulesApproved } from './rehab-scan-rules.js';
 import { readProtoFlags, setProtoFlag, PROTO_KEY } from './proto-flags.js';
+import { launchFlag, setLaunchFlag } from './launch-flags.js'; // studioShell: QK Studio preview shell (20 Dec 2026)
 
 const PREVIEW = 'shred_owner_preview', SWITCH = 'shred_owner_preview_on';
 const PASS = new Set([PREVIEW, SWITCH, 'shred_imaging_flags_v1', PROTO_KEY]); // the preview's own settings are real, so turning it off works; owner test switches too
@@ -96,6 +97,7 @@ export function cardHTML({ on = switchOn(), active = ACTIVE } = {}) {
     <label class="check"><input type="checkbox" id="opViewer" ${readProtoFlags().viewerLarge ? 'checked' : ''}> Larger anatomy viewer (prototype, this phone only)</label>
     <label class="check"><input type="checkbox" id="opKnee" ${readProtoFlags().kneeModel ? 'checked' : ''}> Articulated knee drawing (needs physio review, this phone only)</label>
     <label class="check"><input type="checkbox" id="opHomeCal" ${readProtoFlags().homeCalendar ? 'checked' : ''}> Week calendar on Home (prototype, this phone only)</label>
+    <label class="check"><input type="checkbox" id="opStudio" ${launchFlag('studioShell') ? 'checked' : ''}> QK Studio look and five tabs (preview, this phone only; the app reloads)</label>
     <label class="check"><input type="checkbox" id="opScanRules" ${!scanRulesApproved() ? 'disabled' : readImagingFlags().scanRules ? 'checked' : ''}> Scan tick-list rules ${scanRulesApproved() ? '(requires scan reports on this phone)' : '(off pending QK and physiotherapist approval)'}</label>`;
 }
 
@@ -144,6 +146,7 @@ export function initOwnerPreview({ toast = () => {} } = {}) {
     if (e.target.id === 'opBody') { setProtoFlag('bodyReview', e.target.checked); toast(e.target.checked ? 'Review my body on for this phone. Open Progress.' : 'Review my body off.'); }
     if (e.target.id === 'opScalp') { setProtoFlag('scalpScanner', e.target.checked); toast(e.target.checked ? 'Scalp scanner on for this phone. Open Longevity, then Hair.' : 'Scalp scanner off.'); }
     if (e.target.id === 'opImaging') { setImagingFlag('imagingReport', e.target.checked); toast(e.target.checked ? 'Scan reports on for this phone. Open Rehab to see it.' : 'Scan reports off.'); }
+    if (e.target.id === 'opStudio') { setLaunchFlag('studioShell', e.target.checked); toast(e.target.checked ? 'Studio preview on. Reloading.' : 'Classic look. Reloading.'); setTimeout(() => location.reload(), 600); }
     if (e.target.id === 'opScanRules') {
       if (!scanRulesApproved()) { e.target.checked = false; return; }
       setImagingFlag('scanRules', e.target.checked);
