@@ -1,8 +1,8 @@
 {
  "made": "2026-12-20T13:03:55.373Z",
  "note": "browser emulation (headless Chromium), made-up person",
- "video": "/private/tmp/claude-501/s/487708574527/scratchpad/big/studio-walkthrough.webm",
- "bytes": 6056367,
+ "video": "studio-walkthrough.webm",
+ "bytes": 1009938,
  "pageErrors": [],
  "steps": [
   {
@@ -35,5 +35,6 @@
    "ran": true,
    "note": "from a meal on Nutrition; back on food, search text \"roti\" kept"
   }
- ]
+ ],
+ "encoding": "re-encoded from the 6.1 MB recording with ffmpeg libvpx-vp9 -crf 42, no audio, to stay under 5 MB"
 }
