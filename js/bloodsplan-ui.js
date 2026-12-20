@@ -196,7 +196,8 @@ function suppCardHTML(c, hidden, coached) {
     ${c.line ? `<p class="small" style="margin:2px 0 0" data-supp-line>${esc(c.line)}</p>` : ''}
     ${c.retestAt ? `<p class="muted small" style="margin:2px 0 0">Retest by ${shortDate(c.retestAt)}.</p>` : ''}
     <p class="muted small" style="margin:2px 0 0">Why: ${esc(c.why)}</p>
-    ${c.needsConfirm ? `<div class="btn-row"><button type="button" class="ghost" data-bpsupp="confirmnone" data-id="${esc(c.id)}">I have no health conditions and take no regular medicines</button></div>` : ''}
+    ${c.needsConfirm ? `<div class="btn-row"><button type="button" class="ghost" data-bpsupp="confirmnone" data-id="${esc(c.id)}">I have no health conditions and take no regular medicines</button></div>`
+      : c.action?.id === 'age' ? `<div class="btn-row"><button type="button" class="ghost" data-go="progress" data-scrollto="#meCard">${esc(c.action.label)}</button></div>` : ''}
     <div class="btn-row">${coached ? `<button type="button" class="ghost" data-bpcoach="${esc(c.name)}">Message your coach</button>` : ''}<button type="button" class="linkbtn" data-bpsupp="hide" data-id="${esc(c.id)}">Hide</button></div></li>`;
 }
 export function suppsHTML() {

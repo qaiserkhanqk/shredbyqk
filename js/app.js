@@ -184,7 +184,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { addPlanLike, applyShared, menuDecisions, initFood, renderFood, dayFigures, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, mealsLoggedToday, removeLogged, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
+import { addPlanLike, applyShared, menuDecisions, initFood, renderFood, dayFigures, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, suppGate, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, mealsLoggedToday, removeLogged, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
@@ -864,7 +864,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 $$('.tabs button').forEach(b => b.onclick = () => tab(b.dataset.tab, 'tab'));
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
-  if (g) { cameFrom = $('.screen.on')?.id || null; if (g.closest('#rsheet')) closeSheet(); /* a sheet closes before its screen is left */ if (g.dataset.bcopen) bcOpen = g.dataset.bcopen; if (g.dataset.go === 'calm-now') { tab('calm'); return startCalmNow(); } tab(g.dataset.go); if (g.dataset.scrollto) setTimeout(() => document.querySelector(g.dataset.scrollto)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300); return; }
+  if (g) { cameFrom = $('.screen.on')?.id || null; if (g.closest('#rsheet')) closeSheet(); /* a sheet closes before its screen is left */ if (g.dataset.bcopen) bcOpen = g.dataset.bcopen; if (g.dataset.go === 'calm-now') { tab('calm'); return startCalmNow(); } tab(g.dataset.go); if (g.dataset.scrollto) setTimeout(() => { const el = document.querySelector(g.dataset.scrollto); if (el?.tagName === 'DETAILS') el.open = true; /* 20 Dec 2026: "Add your age" opens the profile card it points at */ el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300); return; }
   const bk = e.target.closest('[data-back]'); if (bk) goBack(bk);
   if (e.target.closest('[data-home]')) tab('today');
   const tg = e.target.closest('[data-tabgo]'); if (tg) { if (tg.classList.contains('back')) { backnav.markBack(); tab(tg.dataset.tabgo, 'back'); } else tab(tg.dataset.tabgo); }
@@ -3650,7 +3650,7 @@ function chatHeard(text) {
   return r;
 }
 function chatUnheard(u) { const ok = HEAR.revert(S, u); if (ok) { persist(); try { renderLaterQ(); askUI.render(); renderFood?.(); renderCalm?.(); } catch {} } return ok; }
-initChat({ heard: chatHeard, unheard: chatUnheard, hear: t => { try { if (care.hear(S, t, Date.now(), { areaOf: careAreaOf }).length) persist(); } catch (e) { console.warn('care hear', e); } }, sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
+initChat({ heard: chatHeard, unheard: chatUnheard, hear: t => { try { if (care.hear(S, t, Date.now(), { areaOf: careAreaOf }).length) persist(); } catch (e) { console.warn('care hear', e); } }, sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements, suppGate }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
 // Menus QK approved or restaurants verified (everyone gets them, coach or not), and QK's answer on menus this client sent.
 // At most every 6 hours unless a sent menu is still waiting or a sync asks for it.
 async function menusNow(force = false) {

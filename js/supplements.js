@@ -65,36 +65,128 @@ export function fishDays(log = [], now = Date.now()) {
  * @returns { blocked?: string, items: [{ id, name, dose, when, why, evidence, caution? }], notes: string[] }
  */
 /**
- * The ONE check for whether personalised supplement doses may be shown at all (journey brief checks 14-15, 19 Dec 2026).
- * Reproduced on v306: an under-18 age band with no exact age, or breastfeeding saved on the profile, still got vitamin D
- * and omega-3 doses from guide(), while restrictedBy() on the same context already said "your age" / "pregnancy,
- * breastfeeding or trying for a baby". The guide, the dose check, blood-result cards and the supplement checker
- * (js/suppcheck.js) now all ask this. No new rule: it is exactly the two reasons restrictedBy and suppcheck already used.
- * @returns { why: 'age'|'lifeStage', guide, check } (the guide and dose-check wording) or null
+ * The ONE check for whether personalised supplement doses may be shown at all (journey brief checks 14-15, 19 Dec 2026;
+ * QK's final decision for the pre-launch cycle, 20 Dec 2026: withhold personalised doses until the eligibility answers
+ * are known). Every surface that can show a supplement number asks this: the guide, the dose check, blood-result cards,
+ * the supplement checker (js/suppcheck.js), Food's guide and lists, Muhammad's supplement answer (js/assist.js), every
+ * chat reply on the phone (chatGuard below) and the live assistant's prompt (js/chatbot.js buildPrompt).
+ * Unknown never means healthy: a missing age, a missing health answer or an unreadable lab result withholds the number.
+ * Reasons, in order (the first that applies wins, so a minor is never told "add your age"):
+ *   age        under 18 by age or by the under-18 age band               (block: no list of their own either)
+ *   lifeStage  pregnant, breastfeeding or trying for a baby, any screen  (block: the doctor or midwife decides)
+ *   noAge      no age on file (an "18+" band counts as a known adult)
+ *   meds       a regular medicine declared anywhere
+ *   condition  kidney, liver, thyroid, heart or blood pressure, PMOS, from any screen
+ *   unconfirmed  nothing declared but no explicit "no conditions, no regular medicines" answer either
+ *   lab        (only with opts.lab) the blood result behind a dose is missing its lab range, over a year old or
+ *              contradicted by another result from the same day
+ * @param c   the context of contextOf()/guide(): { age, adult, minor, flags, lifeStage, cycleStatus, confirmedNone }
+ * @param opts { lab: one getBloodsSignals() row, when the number would come from a blood result }
+ * @returns null (eligible: the usual doses may show) or { why, block, guide, check, sentence, dose, action }
+ *   sentence: the one plain sentence for the screen; action: { id, label } the one thing that fills the gap, or null
+ *   when no answer in the app changes it (under 18, pregnancy, a declared medicine or condition); dose: the text that
+ *   stands where the number would be (no digits).
  */
-export function doseGate(c = {}) {
-  const f = new Set(cleanFlags(c.flags));
-  if ((c.age && c.age < 18) || c.minor) return { why: 'age',
+export const CONDITION_FLAGS = Object.freeze(['kidney', 'liver', 'thyroid', 'heart', 'pmos']);
+const LAB_OK = ['borderline', 'out', 'outside', 'optimal', 'within', 'preferred'];
+export const ELIGIBILITY_ACTIONS = Object.freeze({
+  age: { id: 'age', label: 'Add your age', go: 'profile' },
+  confirm: { id: 'confirm', label: 'Answer the health question', go: 'food' },
+  lab: { id: 'lab', label: 'Check your blood result', go: 'longevity' },
+});
+export function knownAdult(c = {}) { const a = +c.age; return (a >= 18 && a <= 120) || (!(a > 0) && c.adult === true); }
+export function doseGate(c = {}, { lab = null } = {}) {
+  const f = new Set(cleanFlags(c.flags)), a = +c.age, cyc = c.cycleStatus || null;
+  const g = (why, o) => ({ why, block: false, action: null, ...o });
+  if ((a > 0 && a < 18) || c.minor) return g('age', { block: true,
     guide: 'The supplement guide is for adults. Under 18, food comes first: ask a parent or your doctor before taking any supplement.',
-    check: 'Supplement checks are for adults. Under 18, ask a parent or your doctor before taking any supplement.' };
-  if (c.lifeStage || f.has('pregnant')) return { why: 'lifeStage',
+    check: 'Supplement checks are for adults. Under 18, ask a parent or your doctor before taking any supplement.',
+    sentence: 'Under 18, food comes first: ask a parent and your doctor before any supplement.', dose: 'No dose: under 18, food comes first.' });
+  if (c.lifeStage || f.has('pregnant') || cyc === 'pregnant' || cyc === 'postpartum') return g('lifeStage', { block: true,
     guide: f.has('pregnant') && !c.lifeStage ? 'In pregnancy and while breastfeeding, your doctor or midwife decides what you take (folic acid and vitamin D are the usual ones). This guide stays off until then.'
       : 'In pregnancy, while breastfeeding or when trying for a baby, your doctor or midwife decides what you take (folic acid and vitamin D are the usual ones). This guide stays off until then.',
-    check: 'In pregnancy, while breastfeeding or when trying for a baby, your doctor or midwife decides what you take and how much. The app does not check doses then.' };
+    check: 'In pregnancy, while breastfeeding or when trying for a baby, your doctor or midwife decides what you take and how much. The app does not check doses then.',
+    sentence: 'In pregnancy, while breastfeeding or when trying for a baby, your doctor or midwife decides what you take and how much.', dose: 'No dose: your doctor or midwife decides.' });
+  // An age the app can't use (0, text, over 120) is unknown, not adult. An "18+" age band is a known adult.
+  if (!knownAdult(c)) return g('noAge', { action: ELIGIBILITY_ACTIONS.age,
+    check: 'Saved. The app checks doses once your age is on file.',
+    sentence: 'Your age is not on file, so the app shows no supplement doses yet.', dose: 'No dose shown: add your age first.' });
+  if (f.has('meds')) return g('meds', {
+    check: 'You take a regular medicine, so your pharmacist or doctor checks this dose with you. The app does not judge it.',
+    sentence: 'You take a regular medicine, so your pharmacist or doctor sets any supplement dose.', dose: 'No dose shown: you take a regular medicine, so your pharmacist or doctor sets it.' });
+  const cond = CONDITION_FLAGS.filter(x => f.has(x) || cyc === x);
+  if (cond.length) return g('condition', { conditions: cond,
+    check: 'You told the app about a health condition, so your pharmacist or doctor checks this dose with you. The app does not judge it.',
+    sentence: 'You told the app about a health condition, so your pharmacist or doctor sets any supplement dose.', dose: 'No dose shown: you told the app about a health condition, so your pharmacist or doctor sets it.' });
+  if (c.confirmedNone !== true) return g('unconfirmed', { action: ELIGIBILITY_ACTIONS.confirm,
+    check: 'Saved. The app checks doses once you answer the health question.',
+    sentence: 'You haven\'t told the app yet whether any health condition or regular medicine applies to you, so it shows no supplement doses.', dose: 'No dose shown: answer the health question first.' });
+  if (lab) {
+    const state = lab.conflict ? 'conflict' : lab.stale ? 'stale' : LAB_OK.includes(lab.band) ? null : 'missing';
+    if (state) return g('lab', { labState: state, action: ELIGIBILITY_ACTIONS.lab,
+      check: 'The app checks this dose once your blood result is complete and up to date.',
+      sentence: state === 'conflict' ? 'Two results from the same day disagree, so the app shows no dose until one is corrected or you retest.'
+        : state === 'stale' ? 'This result is over a year old. A new test shows where you are now; nothing changes until then.'
+        : 'This result has no lab range the app can use, so it shows no dose.', dose: 'No dose shown: the blood result needs checking first.' });
+  }
   return null;
+}
+/** The one line a screen shows under the gate: the sentence and, when an answer in the app fills the gap, its action. */
+export function gateLine(gate) { return gate ? { text: gate.sentence, action: gate.action || null } : null; }
+
+/* ---------- Dose numbers in free text (chat replies, knowledge answers) ----------
+   A supplement dose is a number with a dose unit in a sentence about a supplement. A number that is an upper limit or a
+   warning ("never above 4,000 IU", "more than 400 mg") is a warning, which stays. */
+const SUPP_WORDS = /\b(supplements?|creatine|vitamin\s*d3?|d3|omega[- ]?3|fish oil|algae oil|epa|dha|magnesium|whey|protein (powder|shake)|casein|caffeine|pre[- ]?workout|inositol|myo-inositol|berberine|b12|glycine|theanine|l-theanine|ashwagandha|zinc|iron|multivitamin|melatonin|folic acid|folate|biotin|collagen|electrolytes?|beta[- ]?alanine|citrulline|vitamin\s*[abcek]\d?)\b/i;
+const DOSE_NUM = /(\d[\d,.]*(?:\s*(?:–|-|to)\s*\d[\d,.]*)?)\s*(mg|g|µg|mcg|iu)\b(\s*(?:per|\/)\s*kg)?/gi;
+const LIMIT_BEFORE = /(upper (limit|level)|limit of|more than|above|over|at most|not exceed|no more than|never goes above|don'?t go above|do not take more than|exceed|beyond|under|below|less than|up to the|ul\b|keep (the total|it) under)\W*(\w+\W+){0,3}$/i;
+const sentencesOf = t => String(t || '').match(/(?:[^.!?\n]|[.!?](?![\s)]|$))+[.!?]*[ \t]*|\n/g) || []; // "1.5 g" stays one sentence
+/** The dose numbers in one text that are not limits or warnings: [{ text, sentence }]. Empty when there are none. */
+export function doseDisclosures(text) {
+  const out = [], about = SUPP_WORDS.test(String(text || ''));
+  let prevOwn = false;
+  for (const sn of sentencesOf(text)) {
+    if (!sn.trim()) continue;
+    // A sentence about a supplement, or (in a text about one) any amount in mg, µg or IU: "Vitamin D is often low here.
+    // The usual amount is 1,000–2,000 IU." Plain grams carry over only from a supplement sentence or the one just
+    // before it ("Creatine is well studied. Take 5 g a day."), so "Aim for 30 g of protein at dinner" elsewhere stays.
+    const own = SUPP_WORDS.test(sn), near = own || prevOwn; prevOwn = own;
+    if (!own && !about) continue;
+    for (const m of sn.matchAll(DOSE_NUM)) {
+      if (!near && m[2].toLowerCase() === 'g') continue;
+      const before = sn.slice(0, m.index);
+      if (LIMIT_BEFORE.test(before)) continue;
+      out.push({ text: m[0].trim(), sentence: sn.trim() });
+    }
+  }
+  return out;
+}
+/**
+ * Every chat reply on the phone passes through this before it is shown or read aloud (js/chatui.js), whoever wrote it:
+ * the rules, the knowledge answers, the live assistant. Under the gate, each sentence that gives a supplement dose is
+ * taken out and the gate's one sentence (and its action) is said once instead. Warnings and limits stay.
+ * @returns { body, changed }
+ */
+export function chatGuard(body, gate) {
+  const text = String(body ?? '');
+  const found = gate ? doseDisclosures(text) : [];
+  if (!found.length) return { body: text, changed: false };
+  const drop = new Set(found.map(x => x.sentence)); // judged in the whole text, so a sentence that only says "the usual amount is…" goes too
+  const kept = sentencesOf(text).filter(sn => !drop.has(sn.trim())).join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  const add = `${gate.sentence}${gate.action ? ` ${gate.action.label} in the app to see doses.` : ''}`;
+  return { body: kept ? `${kept}${/[.!?]$/.test(kept) ? '' : '.'} ${add}` : add, changed: true };
 }
 export function guide(c = {}) {
   const f = new Set(cleanFlags(c.flags)), items = [], notes = [];
-  const gate = doseGate(c); if (gate) return { blocked: gate.guide, gate: gate.why, items, notes };
+  const gate = doseGate(c); if (gate?.block) return { blocked: gate.guide, gate: gate.why, items, notes };
   const meds = f.has('meds') ? ' You take regular medication: check with your doctor or pharmacist first.' : '';
   // Master brief (13 Dec 2026): with a declared medicine, or no age on file, nothing here counts as a go-ahead; every
   // surface that reads the guide (Food, chat, the supplement checker) treats the items as "ask first".
-  // Unanswered is not "none" (13 Dec 2026 review, clinical.md medication): without a confirmed "no conditions, no regular
-  // medicines" (c.confirmedNone), every item is "ask first" too.
-  const noAge = !(+c.age > 0), unconfirmed = !noAge && !f.has('meds') && c.confirmedNone !== true, askFirst = f.has('meds') || noAge || c.confirmedNone !== true;
-  const ageNote = noAge ? ' Your age is not on file, so treat this as general information and ask a pharmacist before starting.'
-    : unconfirmed ? ' You haven\'t yet told the app whether any health condition or regular medicine applies to you, so ask a pharmacist before starting.' : '';
-  const add = (id, name, dose, when, why, evidence, caution = '') => items.push({ id, name, dose, when, why, evidence: EV[evidence], caution: (caution + meds + ageNote).trim(), ...(askFirst ? { askFirst: true } : {}) });
+  // 20 Dec 2026 (QK's final decision, pre-launch brief §4): under any gate reason the items keep their name, reason,
+  // evidence and warnings, but no number: the dose is withheld (gate.dose) until the missing answer is given. The age
+  // and "health question" notes that used to sit on every item are now the gate's one sentence (gateLine), shown once.
+  const askFirst = !!gate;
+  const add = (id, name, dose, when, why, evidence, caution = '') => items.push({ id, name, dose, when, why, evidence: EV[evidence], caution: (caution + meds).trim(), ...(askFirst ? { askFirst: true } : {}) });
 
   // Creatine: anyone doing strength or power training.
   if (((c.trainDays || 0) >= 2 || ['muscle', 'recomp', 'strength', 'athlete', 'power'].includes(c.goal)) && !f.has('kidney')) add('creatine', 'Creatine monohydrate', '3–5 g a day', 'Any time, every day (also on rest days). No loading needed.',
@@ -141,7 +233,8 @@ export function guide(c = {}) {
   // QK's supplements rule (10 Dec 2026; scorecard sup-01, 16 Dec 2026): dosed suggestions only for people with no declared
   // medicine. With a regular medicine the guide names the item and why, but the dose is the pharmacist's or doctor's call,
   // matching fromBloods() ("declared medicine → food only, no dose").
-  if (f.has('meds')) for (const i of items) i.dose = 'No dose shown: you take a regular medicine, so your pharmacist or doctor sets it.';
+  // 20 Dec 2026: every gate reason (not only a medicine) withholds the number, berberine included.
+  if (gate) { for (const i of items) { i.dose = gate.dose; i.withheld = gate.why; } return { items, notes, gate: gate.why, gateLine: gateLine(gate) }; }
   return { items, notes };
 }
 
@@ -210,7 +303,8 @@ const n = x => x.toLocaleString('en', { maximumFractionDigits: 1 });
  * Check one supplement the client added.
  * @param s { name, dose (text from the label, like "5 g") }
  * @param c the same context as guide()
- * @returns { kind: 'ok'|'above'|'nodose'|'unclear'|'unknown'|'doctor'|'blocked', key, onGuide, text, caution }
+ * @returns { kind: 'ok'|'above'|'nodose'|'unclear'|'unknown'|'doctor'|'blocked'|'recorded', key, onGuide, text, caution }
+ *   recorded: saved on their list, no verdict yet (the eligibility gate is waiting for their age or health answer).
  *   unclear: the dose can be read two ways ("1,5 mg", "5,000" with no unit), so the app asks for a correction.
  */
 export function check(s = {}, c = {}) {
@@ -220,13 +314,24 @@ export function check(s = {}, c = {}) {
   let onGuide = false;
   const gate = doseGate(c); // the shared rule (19 Dec 2026): age band and life stage count, not only an exact age or a flag
   if (gate?.why === 'age') return { kind: 'blocked', key: k?.id || null, onGuide, text: gate.check, caution: '' };
-  if (gate) return out('doctor', gate.check);
+  if (gate?.block) return out('doctor', gate.check);
   if (!k) return out('unknown', 'The app doesn\'t have enough research to judge this one. Ask a pharmacist or your doctor, or ask QK.');
   if (k.ironRule) return out('doctor', 'Iron: only if your doctor advises it after a blood test. The app does not check iron doses.');
   if (k.askFirst) return out('doctor', 'Berberine acts like a medicine and can interact with medicines, including metformin. Take it only if your doctor agrees.', 'Never in pregnancy or while breastfeeding.');
   if (f.has('kidney') && ['creatine', 'magnesium'].includes(k.id)) return out('doctor', `With kidney disease, the app leaves ${k.id} out. Ask your kidney doctor before taking it.`);
   if (k.id === 'ashwagandha' && (f.has('thyroid') || f.has('liver'))) return out('doctor', 'With a thyroid or liver condition, the app leaves ashwagandha out. Ask your doctor before taking it.');
   if (k.id === 'caffeine' && f.has('heart')) return out('doctor', 'With a heart or blood pressure condition, ask your doctor about caffeine before training.');
+  // 20 Dec 2026 (QK's final decision): under the other gate reasons the item stays recorded (the person may keep a list of
+  // what they already take) but the app gives no verdict and no number of its own. The warnings above stay, an amount
+  // that can't be read still asks for a correction, and one above the safe upper level is still said, without a
+  // "usual dose" figure or a figure for their weight.
+  if (gate) {
+    const rd0 = readDose(s.dose, k.unit, { guide: !!s.guide });
+    if (rd0.status === 'unclear') return out('unclear', `The app can't be sure of the dose "${String(s.dose).trim()}": ${rd0.why}. Type it again as it reads on the label, with its unit (mg, µg or IU).`);
+    if (rd0.status === 'ok' && k.max != null && rd0.amount > k.max) { const L = LIMITS[k.id];
+      return out('above', `What you take is above the usual upper amount.${L ? ` The upper limit is ${L.max.toLocaleString('en')} ${L.unit} a day ${L.why}.` : ''} Ask your pharmacist or doctor before staying at this dose.`); }
+    return out(['meds', 'condition'].includes(gate.why) ? 'doctor' : 'recorded', gate.check);
+  }
   const g = guide(c); onGuide = !!g.items?.some(i => i.id === k.id);
   const where = onGuide ? 'On your guide' : 'Not on your guide right now';
   // Caffeine: the research dose is per kg, but the flag is EFSA's 200 mg at a time, and no personal figure above 400 mg is shown.
@@ -504,7 +609,7 @@ export function contextOf(S = {}, { cycleStatus = null } = {}) {
     confirmedNone: S.food?.supp?.confirmedNone === true || p.healthConfirmedNone === true,
     // Pregnancy, breastfeeding or trying, from any screen that asked.
     lifeStage: p.breastfeeding === true || p.pregnant === true || p.tryingToConceive === true || (preg && preg !== 'no') || lifeStageOf(S, { cycleStatus }).restrictSupps ? true : false, // any screen (13 Dec 2026 review, R2)
-    minor: p.ageBand === 'under18' };
+    minor: p.ageBand === 'under18', adult: p.ageBand === '18+' }; // an "18+" band is a known adult for the gate (20 Dec 2026)
 }
 /** Why this person gets food-only advice, as words for "You told the app about [X]…", or null. */
 export function restrictedBy(c = {}) {
@@ -524,7 +629,7 @@ export function restrictedBy(c = {}) {
  *   name, dose, ul, lead: "If you'd rather top up faster:" }, line: string|null, doctor: boolean, retestAt, why, src, clash? }]
  */
 export function fromBloods(signals = [], c = {}) {
-  const out = [], restricted = restrictedBy(c), kid = doseGate(c)?.why === 'age', stack = totals(c.mine || []), noAge = !(+c.age > 0);
+  const out = [], restricted = restrictedBy(c), kid = doseGate(c)?.why === 'age', stack = totals(c.mine || []);
   for (const s of signals) {
     const id = s.id, at = s.at || Date.parse(s.date) || Date.now();
     const urgent = s.band === 'urgent', red = urgent ? 'urgent' : RED[id] || (s.hormone ? 'hormone' : null);
@@ -537,6 +642,9 @@ export function fromBloods(signals = [], c = {}) {
     const t = BLOOD_SUPPS[id]; if (!t) continue;
     // No lab range on the report (or a result that can't be read): nothing until it has one (13 Dec 2026 review).
     if (!['borderline', 'out', 'outside', 'optimal', 'within', 'preferred'].includes(s.band)) continue;
+    // Two results from the same day that disagree (20 Dec 2026, pre-launch brief §4): neither sets a dose; one quiet card.
+    if (s.conflict) { out.push({ id: `${id}:${s.date}`, marker: id, name: s.name, kind: 'retest', food: [], supplement: null, doctor: false, retestAt: Date.now(), src: t.src, restricted: true, gate: 'lab',
+      action: ELIGIBILITY_ACTIONS.lab, line: doseGate({ age: 30, confirmedNone: true }, { lab: s }).sentence, why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}`.replace(/\s+/g, ' ').trim() }); continue; }
     // A result over a year old: one quiet retest card, no food or supplement change (master brief, 13 Dec 2026).
     if (s.stale) { out.push({ id: `${id}:${s.date}`, marker: id, name: s.name, kind: 'retest', food: [], supplement: null, doctor: false, retestAt: Date.now(), src: t.src,
       line: `This result is over a year old. A new test shows where you are now; nothing changes until then.`, why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}`.replace(/\s+/g, ' ').trim() }); continue; }
@@ -553,11 +661,18 @@ export function fromBloods(signals = [], c = {}) {
     const card = { id: `${id}:${s.date}`, marker: id, name: s.name, kind, food: kind === 'stepdown' ? [] : t.food, supplement: null, doctor: false, line: null, retestAt, src: t.src,
       why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}${s.previous ? `, ${s.value > s.previous.value ? 'up' : s.value < s.previous.value ? 'down' : 'the same as'} ${s.value === s.previous.value ? '' : 'from '}${s.previous.value} on ${s.previous.date}` : ''}`.replace(/\s+/g, ' ').trim() };
     if (kind === 'stepdown') { card.line = `Back inside your lab's range. If you started a ${t.name.toLowerCase()} supplement for this, ask your pharmacist or doctor whether to keep taking it.`; out.push(card); continue; }
-    // No age on file: food only, and a pharmacist for anything more. Never a reason to ask for the age to use the app.
-    if (noAge && !restricted) { card.line = (card.line ? card.line + ' ' : '') + 'Your age is not on file, so the app shows food only. A pharmacist can tell you whether a supplement suits you.'; card.restricted = true; out.push(card); continue; }
-    if (restricted) { card.line = kid ? 'Under 18: food first. Ask a parent and your doctor before any supplement.' : `You told the app about ${restricted}, so check supplements with your pharmacist or doctor.`; card.restricted = true; out.push(card); continue; }
-    // Nothing declared is not the same as "no conditions and no medicines": food only until the person confirms it.
-    if (c.confirmedNone !== true) { card.line = 'The app shows food only until you confirm that no health condition and no regular medicine applies to you. A pharmacist can tell you whether a supplement suits you.'; card.restricted = true; card.needsConfirm = true; out.push(card); continue; }
+    // The shared gate (20 Dec 2026, QK's final decision): no dose unless every eligibility answer is known and the result
+    // itself is readable, current and not contradicted. The card keeps its food advice and says what is missing, once.
+    const gate = doseGate(c, { lab: s });
+    if (gate) {
+      card.line = gate.why === 'age' ? 'Under 18: food first. Ask a parent and your doctor before any supplement.'
+        : gate.why === 'noAge' ? 'Your age is not on file, so the app shows food only. A pharmacist can tell you whether a supplement suits you.'
+        : gate.why === 'unconfirmed' ? 'The app shows food only until you confirm that no health condition and no regular medicine applies to you. A pharmacist can tell you whether a supplement suits you.'
+        : restricted ? `You told the app about ${restricted}, so check supplements with your pharmacist or doctor.` : gate.sentence;
+      card.restricted = true; card.gate = gate.why; card.action = gate.action || null;
+      if (gate.why === 'unconfirmed') card.needsConfirm = true;
+      out.push(card); continue;
+    }
     if (tier) {
       // One number for the dose line and the clash line (sim100 B8): what fits under the upper limit after what they
       // already take. Never a suggestion that would take the total over the limit (sim100 B4).

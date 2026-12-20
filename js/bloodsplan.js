@@ -541,13 +541,16 @@ export function getBloodsSignals(S, now = Date.now()) {
       if (a.rangeSource !== 'lab' && a.level !== 'urgent' && a.level !== 'review') return ['none', null];
       return [a.level === 'within' ? 'within' : a.level === 'none' ? 'none' : 'outside', a.where || null]; };
     [band, side] = bandOf(last); const [previousBand, previousSide] = prev ? bandOf(prev) : [null, null];
+    // 20 Dec 2026 (pre-launch brief §4): another saved result for the same marker and the same sample day that reads on a
+    // different side of the range is a conflict. Neither sets a supplement dose (js/supplements.js doseGate, lab).
+    const sameDay = xs.filter(x => x !== last && B.dayKey(x.at) === B.dayKey(last.at)), conflict = sameDay.some(x => { const [b2, s2] = bandOf(x); return b2 !== band || s2 !== side; });
     const d = prev ? last.si - prev.si : null, eps = Math.abs(prev?.si || 0) * 0.05;
     // value and unit always belong together: the number as on the report, in its unit; si / siUnit is the stored number
     // (13 Dec 2026 review, clinical.md units: 12 ng/mL showed as 29.952 "ng/mL"). previous is shown in the same unit.
     const now_ = B.shown(last), prevValue = prev ? B.show(m, now_.unit, prev.si) : null;
     return { id, name: m?.name || id, band, side, value: now_.value, unit: now_.unit, si: last.si, siUnit: m?.units[0] || null, date: B.dayKey(last.at), at: last.at,
       trend: prev == null ? null : Math.abs(d) <= eps ? 'flat' : d > 0 ? 'up' : 'down', previous: prev ? { value: prevValue, si: prev.si, date: B.dayKey(prev.at) } : null, previousBand, previousSide,
-      stale: now - last.at > STALE_DAYS * DAY, hormone: !!m?.hormone, retestDue: due.has(id) || now - last.at > STALE_DAYS * DAY, ...(last.phase ? { phase: last.phase } : {}), ...(last.time ? { time: last.time } : {}) };
+      stale: now - last.at > STALE_DAYS * DAY, ...(conflict ? { conflict: true } : {}), hormone: !!m?.hormone, retestDue: due.has(id) || now - last.at > STALE_DAYS * DAY, ...(last.phase ? { phase: last.phase } : {}), ...(last.time ? { time: last.time } : {}) };
   }).sort((a, b) => b.at - a.at);
 }
 

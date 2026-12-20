@@ -20,6 +20,7 @@ import { replyLang, slang, SLANG_KIND } from './assist-i18n.js';
 import { saysDislike } from './dietvoice.js';
 import { parseMeal } from './foodtext.js';
 import { readFlags } from './cycle/flags.js';
+import { chatGuard } from './supplements.js'; // the shared dose gate on every assistant reply (20 Dec 2026)
 export { DEMO_CHAT };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -156,7 +157,7 @@ export async function checkReplies() {
   if (!live() || open) return;
   const before = X.S.chatUnread || 0;
   try { await load(); } catch { return; }
-  if ((X.S.chatUnread || 0) > before) { const last = [...rows].reverse().find(r => r.sender !== 'client'); X.toast(`${last?.sender === 'coach' ? coachName() : botName()} replied: ${String(last?.body || '').slice(0, 80)}`); }
+  if ((X.S.chatUnread || 0) > before) { const last = [...rows].reverse().find(r => r.sender !== 'client'); X.toast(`${last?.sender === 'coach' ? coachName() : botName()} replied: ${String(last ? guarded(last) : '').slice(0, 80)}`); } // the toast shows the guarded text too (20 Dec 2026)
 }
 
 function render() {
@@ -402,15 +403,20 @@ async function play(r) {
   const url = voiceEndpoint(), token = X.cloud?.session?.access_token;
   if (url && token && live() && aiAllowed()) { // under 18 or age unknown: the phone's own voice, nothing sent
     try {
-      const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: splitSources(r.body).text }) });
+      const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: splitSources(guarded(r)).text }) });
       if (res.ok) { audio = new Audio(URL.createObjectURL(await res.blob())); await audio.play(); return; }
     } catch {}
   }
-  phoneVoice(splitSources(r.body).text);
+  phoneVoice(splitSources(guarded(r)).text);
 }
 // A message, with its sources (if any) as links under it.
+// 20 Dec 2026 (QK's final decision, pre-launch brief §4): whatever wrote the reply (Muhammad's AI, the server, a stored
+// answer, a coach), a supplement dose is not shown or read aloud while this person's eligibility is incomplete. The
+// sentence carrying the number is dropped and the one missing answer is said once. Client rows are never changed.
+export function guardReply(body, gate) { return chatGuard(body, gate).body; }
+const guarded = r => { if (r?.sender === 'client') return r.body; let g = null; try { g = X?.suppGate?.() || null; } catch { g = null; } return guardReply(r.body, g); };
 function msgHTML(r) {
-  const { text, sources } = r.sender === 'client' ? { text: r.body, sources: [] } : splitSources(r.body);
+  const { text, sources } = r.sender === 'client' ? { text: r.body, sources: [] } : splitSources(guarded(r));
   return `<p>${esc(text)}</p>${sources.length ? `<div class="chat-src"><span>Sources</span>${sources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`).join('')}</div>` : ''}`;
 }
 export function phoneVoice(text) {

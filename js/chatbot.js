@@ -233,7 +233,7 @@ const RESEARCH_RULES = (coachName, search) => `- This is a knowledge question. A
  * Build the system and user text for the model.
  * @param o { assistantName, coachName, style, examples: string[] (QK's own messages), brief, history: [{sender, body}] }
  */
-export function buildPrompt({ assistantName = DEFAULT_NAME, coachName = 'QK', style = '', examples = [], brief = '', history = [], research = false, search = false, facts = '', familiar: fam = false, appKnowledge = '', minor = false }) {
+export function buildPrompt({ assistantName = DEFAULT_NAME, coachName = 'QK', style = '', examples = [], brief = '', history = [], research = false, search = false, facts = '', familiar: fam = false, appKnowledge = '', minor = false, suppGate = null }) {
   const system = `You are ${assistantName}, ${coachName}'s AI assistant in the Shred by QK app. You answer clients' messages straight away on ${coachName}'s behalf; ${coachName} reads every conversation and steps in when needed.
 
 How ${coachName} talks (match this):
@@ -265,7 +265,7 @@ ${appKnowledge.slice(0, 2000)}
 - Links in their data are patterns, never causes; say "usually", never "will". No promised results or timeframes. British spelling.
 - Supplements: food first, at or under the adult upper limit (vitamin D at most 4,000 IU a day unless their doctor prescribes more). Never dose iron, hormones or anything for under-18s; iron is the doctor's call.
 - Never help with steroids, SARMs or similar, very low-calorie diets or crash weight loss.
-${minor ? '- This client is under 18: never a calorie deficit, a calorie target for weight loss or a supplement dose; food first, and "ask a parent and your doctor".\n' : ''}
+${minor ? '- This client is under 18: never a calorie deficit, a calorie target for weight loss or a supplement dose; food first, and "ask a parent and your doctor".\n' : ''}${!minor && suppGate ? `- Supplement doses: this client's answers are incomplete (${suppGate.why}). Never give a supplement amount (no mg, g, µg or IU, no per-kg figure). Say once: "${suppGate.sentence}"\n` : ''}
 What the app knows about this client:
 ${brief || '(nothing synced yet)'}
 

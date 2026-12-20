@@ -17,6 +17,14 @@ import crypto from 'node:crypto';
 import { byId as programById } from '../js/programs.js';
 import { guardReword, REWORD_SYSTEM } from '../js/summary-reword.js';
 import { isAdult } from '../js/aigate.js';
+import { doseGate, contextOf, chatGuard } from '../js/supplements.js';
+/** 20 Dec 2026 (QK's final decision, pre-launch brief §4): the shared supplement-dose gate for a server-side profile row.
+ *  The server rarely holds the phone's "no conditions, no medicines" answer, so for most people this is "unconfirmed":
+ *  the model is told not to give an amount, and any amount it gives anyway is taken out before posting. */
+export function suppGateFor(profile = {}) {
+  try { return doseGate(contextOf({ profile: { ...profile, ageBand: profile.ageBand ?? profile.age_band, healthConfirmedNone: profile.healthConfirmedNone ?? profile.health_confirmed_none } })); }
+  catch { return { why: 'unknown', block: false, sentence: 'The app shows no supplement doses right now.', action: null }; }
+}
 import { isCrisis, isDistress } from '../js/muhammad-safety.js';
 
 const E = process.env;
@@ -282,7 +290,7 @@ export async function answer(clientId, { db = supabase(), ai = think, now = Date
       // "Why?" questions about the app's own rules get those rules and their sources as grounding (js/knowledge.js).
       const facts = factsFor(text), research = isKnowledge(text) || (asksWhy(text) && !!facts), search = research && searchOn;
       const safe = forModel(profile, history);
-      const prompt = buildPrompt({ assistantName: name, coachName, style: cfg.style, examples, brief: profileBrief(safe.profile, { programName: id => programById(id)?.name }), history: safe.history, research, search, facts, familiar: familiar({ age: profile?.age, sex: profile?.sex }), appKnowledge: appFactsFor(text), minor: !isAdult({ age: profile.age }, now) });
+      const prompt = buildPrompt({ assistantName: name, coachName, style: cfg.style, examples, brief: profileBrief(safe.profile, { programName: id => programById(id)?.name }), history: safe.history, research, search, facts, familiar: familiar({ age: profile?.age, sex: profile?.sex }), appKnowledge: appFactsFor(text), minor: !isAdult({ age: profile.age }, now), suppGate: suppGateFor(profile) });
       const out = await ai(prompt, { search }), a = readAnswer(typeof out === 'string' ? out : out?.text, { research });
       if (!a) return { posted: false, why: 'no usable answer' };
       const bad = a.handover ? null : replyGuard(a.reply);
@@ -300,6 +308,7 @@ export async function answer(clientId, { db = supabase(), ai = think, now = Date
       return { posted: true, kind: 'handover', why: reason };
     }
     if (flagWhy) await db.flag(go.pending.map(m => m.id), flagWhy); // a fixed safety answer QK should also see
+    reply = chatGuard(reply, suppGateFor(profile)).body; // no dose in a posted reply while eligibility is incomplete (20 Dec 2026)
     await db.post({ client_id: clientId, coach_id: coach.id, sender: 'assistant', body: reply });
     return { posted: true, kind: pre.reply ? 'safety' : 'reply' };
   } finally { busy.delete(clientId); }

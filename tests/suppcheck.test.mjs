@@ -143,7 +143,7 @@ for (const [name, flag] of [['Ashwagandha', 'thyroid'], ['Ashwagandha', 'liver']
 }
 eq(one('Vitamin C', 500, 'mg', { reason: 'immunity' }, { ...ADULT, confirmedNone: false, flags: ['kidney'] }).verdict, 'little', 'a condition with no caution for that ingredient does not change the verdict');
 ok(/thyroid medicine/.test(one('Ashwagandha', 300, 'mg', {}, { ...ADULT, confirmedNone: false, flags: ['meds'] }).text), 'ashwagandha + a regular medicine names thyroid medicine');
-{ const r = one('Ashwagandha', 300, 'mg', { reason: 'sleep' }, { ...ADULT, confirmedNone: false }); eq(r.verdict, 'fits', 'nothing declared, not confirmed: the verdict stands'); ok(r.notes.some(n => /^If you have a thyroid condition or a regular medicine/.test(n)), 'but the cautions are listed as "If you have…"'); }
+{ const r = one('Ashwagandha', 300, 'mg', { reason: 'sleep' }, { ...ADULT, confirmedNone: false }); eq(r.verdict, 'pending', 'nothing declared, not confirmed: no go-ahead until the health question is answered'); ok(!/\d/.test(r.text), 'and no number'); /* 20 Dec 2026: was "fits" (the verdict stood); QK's final decision (pre-launch brief §4) withholds the app's verdict until the health question is answered */ ok(r.notes.some(n => /^If you have a thyroid condition or a regular medicine/.test(n)), 'but the cautions are listed as "If you have…"'); }
 ok(!one('Ashwagandha', 300, 'mg', { reason: 'sleep' }).notes.some(n => /^If you have/.test(n)), 'after "none of these": no "If you have…" lines');
 ok(one('Ashwagandha', 300, 'mg', { reason: 'sleep' }).notes.some(n => /pregnancy/.test(n)), 'ashwagandha always carries the pregnancy note');
 ok(one('Biotin', 5, 'mg', { reason: 'hair' }).notes.some(n => /blood test/.test(n)), 'biotin always carries the blood-test note');
