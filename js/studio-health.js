@@ -197,7 +197,7 @@ function brainPage(box, ctx, again) {
   $('[data-st=neuron]').onclick = e => {
     const host = $('[data-st=neuron-host]'), open = host.hidden; e.currentTarget.setAttribute('aria-expanded', String(open)); host.hidden = !open;
     if (!open) { const pl = players.find(x => x.element.dataset.st4d === 'neuron'); if (pl) { pl.dispose(); players.splice(players.indexOf(pl), 1); } return; }
-    host.innerHTML = '<p class="st-note">An illustration of a nerve cell passing signals along its branches. It does not show your brain, and it does not change with your ratings, sleep or stress.</p>';
+    host.innerHTML = '<p class="st-note">An illustration of a nerve cell passing signals along its branches. It is not a picture of you. Your ratings, sleep and stress have no effect on it.</p>';
     addPlayer(host, { subject: 'neuron', label: 'Illustrative nerve cell with signals travelling along its branches. Drag to turn it.', periodMs: 6000, aspect: 1.2,
       text: 'A nerve cell in the centre, with branches spreading out. Small points of light travel along the branches, standing for signals passing from cell to cell. Other cells sit blurred in the background. Illustrative only.',
       still: { src: IMG.brain, alt: 'Illustration of a brain. The nerve cell view could not be drawn.' }, caption: () => 'Signals shown are illustrative', home: { yaw: 0, pitch: 0, zoom: 1 },
