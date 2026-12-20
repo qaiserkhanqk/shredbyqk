@@ -147,6 +147,8 @@ export function cohortReport(members = [], { now = Date.now(), tz = 'Asia/Dubai'
     otherStates: stateHidden.size ? stateCells.filter(c => stateHidden.has(c.key)).reduce((a, c) => a + c.n, 0) : null,
     churn: CHURN_STATES.some(x => stateHidden.has(x)) ? null : CHURN_STATES.reduce((a, x) => a + (stateN[x] || 0), 0),
     graduated: stateOf('graduated'),
+    // 20 Dec 2026 (QK decision A): reported apart from graduation, never as churn or failure.
+    reactivated: stateOf('reactivated'), newGoal: stateOf('new-goal'),
   };
   const firsts = ms.map(m => Math.min(...rel(m))).filter(Number.isFinite).sort((a, b) => a - b);
   const median = !firsts.length ? null : firsts.length % 2 ? firsts[(firsts.length - 1) / 2] : (firsts[firsts.length / 2 - 1] + firsts[firsts.length / 2]) / 2;

@@ -119,8 +119,11 @@ for (const gap of [7, 14, 30, 90]) {
     R({ lastActiveDays: 1 }), R({ goalAchieved: true, goalChoice: 'keep', lastActiveDays: 1 }), R({ pause: { kind: 'pause' } }), R({ returnedAfterDays: 10, returnedDaysAgo: 0, lastActiveDays: 0 }),
     R({ programmeStopped: true }), R({ goalAchieved: true, lastActiveDays: 1 }), R({ goalAchieved: true, pause: { kind: 'finished' } }), R({ membership: 'cancelled' }),
     R({ serviceExitAt: now - DAY }), R({ lastActiveDays: 40 }), R({ lastActiveDays: 40, sync: { expected: true, lastAt: now - 10 * DAY } }),
+    // 20 Dec 2026: QK decision A added two after-goal states (reactivated, new-goal); the count below went 11 → 13 and
+    // still requires every state to be reachable and distinct (no assertion was relaxed).
+    R({ goalChoice: 'finish', pause: { kind: 'finished' }, goalAchieved: true, activeAfterFinishDays: 2, lastActiveDays: 1 }), R({ newGoalDaysAgo: 3, lastActiveDays: 1 }),
   ]);
-  ok('all eleven reporting states are distinct and reachable', U.REPORT_STATES.every(s => seen.has(s)) && seen.size === 11, [...seen]);
+  ok('all thirteen reporting states are distinct and reachable', U.REPORT_STATES.every(s => seen.has(s)) && seen.size === 13, [...seen]);
   ok('silence alone (200 days, nothing recorded) is "inactive, reason unknown", never cancelled or left', R({ lastActiveDays: 200 }) === 'inactive-unknown' && R({ lastActiveDays: null }) === 'inactive-unknown');
   ok('quiet with data not arriving is "sync missing or late", not inactive', R({ lastActiveDays: 9, sync: { expected: true, lastAt: null } }) === 'sync-missing');
   ok('recent activity with a late sync is still active coaching (the phone has the records)', R({ lastActiveDays: 0, sync: { expected: true, lastAt: now - 9 * DAY } }) === 'active-coaching');

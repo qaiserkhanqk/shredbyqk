@@ -282,7 +282,7 @@ const hairMod = () => (hairUI ||= retryImport(import('./hair-ui.js'), () => { ha
 import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
-import { formScore, repsLine, setTally, cleanLabel, SetPraise } from './formscore.js';
+import { formScore, repsLine, setTally, cleanLabel, SetPraise, shownSetScore, assessedLine, HIDDEN_FORM_LINE, formCoverage } from './formscore.js';
 import { moveFlag, newPoseBuffer, pushPose, trimLeadGap } from './move-contract.js';
 import { setReview } from './set-coach.js';
 import * as TM from './trainmode.js'; // the one programme Training shows (QK 2026-12-11)
@@ -1318,7 +1318,9 @@ function renderToday() {
   setRing('#ring1', wk / goal); setRing('#ring2', (fs ?? 0) / 100); setRing('#ring3', Math.min(st, 14) / 14);
   $('#lgSessions').textContent = `${wk}/${goal}`;
   $('#lgForm').textContent = fs == null ? '–' : fs + '%';
-  $('#lgFormL').textContent = fs == null ? 'form score after your first set' : 'form score';
+  // 20 Dec 2026 (QK decision E): say how many reps the figure rests on, and why it is hidden when the camera saw too little.
+  const fcov = formCoverage(weekSessions.length ? weekSessions : S.sessions.slice(-5));
+  $('#lgFormL').textContent = !fcov.counted ? 'form score after your first set' : fs == null ? `${assessedLine(fcov.assessed, fcov.counted)}: too few to score` : `form score · ${assessedLine(fcov.assessed, fcov.counted)}`;
   $('#lgStreak').textContent = `${st} day${st === 1 ? '' : 's'}`;
   $('#weekTitle').textContent = wk >= goal ? 'Goal hit' : wk ? 'On track' : 'Let\'s start';
   $('#ringsSvg').setAttribute('aria-label', `Sessions ${wk} of ${goal}, form score ${fs ?? 'not yet measured'}, plan kept ${st} days`);
@@ -2184,14 +2186,17 @@ function endSet() {
   const avg = k => tempo.length ? (tempo.reduce((a, t) => a + t[k], 0) / tempo.length).toFixed(1) : '–';
   const prev = [...S.sessions].reverse().find(x => x.ex === exKey);
   // Form score over the reps that were judged; reps the camera could not judge are left out, not counted against it.
-  const score = hold ? (reps ? Math.round(good / reps * 100) : 0) : (tl.score ?? 0), prevScore = prev ? formScore([prev]) : null;
+  // 20 Dec 2026 (QK decision E): a set shows its % only when at least half its reps were judged (provisional [J],
+  // js/formscore.js FORM_COVERAGE); otherwise "–" with how many reps were assessed. Before, any judged rep showed a %.
+  const shownSet = hold ? true : shownSetScore(tl) != null, formHidden = !hold && !!reps && !shownSet;
+  const score = hold ? (reps ? Math.round(good / reps * 100) : 0) : (shownSetScore(tl) ?? 0), prevScore = prev ? formScore([prev]) : null;
   const typical = (S.romTyp || {})[exKey] || 0;
   const rs = romSummary(roms, typical), drift = motion.drifts.length ? Math.max(...motion.drifts) : 0;
 
   $('#sumEyebrow').textContent = `${ex.name} · set ${setsToday(exKey) + 1}`;
   $('#scoreRing').hidden = false;
   $('#sReps').textContent = hold ? `${reps} s` : reps; $('#sClean').textContent = hold ? `${good} s in good position` : cleanLabel(tl);
-  $('#sCompare').textContent = !reps ? 'No reps counted. Check the camera angle in the setup tips.' : prevScore == null ? 'First set logged. Next time you\'ll see your progress here.' : score > prevScore ? `Up from ${prevScore}% last time.` : `Last time: ${prevScore}%.`;
+  $('#sCompare').textContent = !reps ? 'No reps counted. Check the camera angle in the setup tips.' : formHidden ? `${assessedLine(tl.judged, tl.reps)}. ${HIDDEN_FORM_LINE}` : prevScore == null ? 'First set logged. Next time you\'ll see your progress here.' : score > prevScore ? `Up from ${prevScore}% last time.` : `Last time: ${prevScore}%.`;
   // The set's skeleton replay (anatomyViewer, off). The frames stay in memory and are dropped when the summary closes.
   // Joint inspection in the replay: the main joint's range over the judged reps, as the rep counter measured it.
   const ends = roms.slice(0, tl.judged).flatMap(r => [r.top, r.bottom]).filter(Number.isFinite);
@@ -2207,8 +2212,8 @@ function endSet() {
   // After the set review (18 Dec 2026 fix): the review replaced this line and dropped what else this session saved.
   if (live?.sets?.length) $('#sCompare').textContent += ` Also saved this session: ${live.sets.join(', ')} reps.`;
   const L = 2 * Math.PI * 50;
-  $('#scoreRing').innerHTML = `<circle cx="60" cy="60" r="50" fill="none" style="stroke:var(--surface-2)" stroke-width="11"/><circle cx="60" cy="60" r="50" fill="none" stroke="url(#zoneStroke)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L * (1 - score / 100)}" transform="rotate(-90 60 60)"/><text x="60" y="64" text-anchor="middle" style="fill:var(--text)" font-family="Archivo, sans-serif" font-weight="800" font-size="26">${!hold && reps && tl.score == null ? '–' : score + '%'}</text><text x="60" y="81" text-anchor="middle" style="fill:var(--muted)" font-family="Figtree, sans-serif" font-size="10">form score</text>`;
-  $('#scoreRing').setAttribute('aria-label', !hold && reps && tl.score == null ? 'Form score: not judged' : `Form score ${score} percent`);
+  $('#scoreRing').innerHTML = `<circle cx="60" cy="60" r="50" fill="none" style="stroke:var(--surface-2)" stroke-width="11"/><circle cx="60" cy="60" r="50" fill="none" stroke="url(#zoneStroke)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L * (1 - score / 100)}" transform="rotate(-90 60 60)"/><text x="60" y="64" text-anchor="middle" style="fill:var(--text)" font-family="Archivo, sans-serif" font-weight="800" font-size="26">${formHidden ? '–' : score + '%'}</text><text x="60" y="81" text-anchor="middle" style="fill:var(--muted)" font-family="Figtree, sans-serif" font-size="10">${formHidden ? `${tl.judged} of ${tl.reps} assessed` : 'form score'}</text>`;
+  $('#scoreRing').setAttribute('aria-label', formHidden ? `Form score hidden: ${assessedLine(tl.judged, tl.reps)}` : `Form score ${score} percent${!hold && tl.notJudged ? `, ${assessedLine(tl.judged, tl.reps)}` : ''}`);
   const top = faults[0]?.rule;
   // What the camera found, each with its fix, highlighted above everything else.
   const feetNote = !hold && engine?.feetUnseenReps ? `<li class="fchip p0"><span class="fchip-k">? Not checked</span><b>Heels</b><span class="fchip-n">${engine.feetUnseenReps} rep${engine.feetUnseenReps === 1 ? '' : 's'}</span><span class="fchip-fix">I couldn't see your feet. Keep them in the picture, side-on.</span></li>` : '';
@@ -6605,7 +6610,13 @@ $('#morningCheck').onclick = () => {
   $('#rdSave').onclick = () => {
     // A detailed answer supersedes today's one-tap estimate; the one-tap word is kept on it (review 02C).
     const prevFeel = S.readiness.find(x => dayKey(x.at) === dayKey(Date.now()))?.feel;
-    const entry = { at: Date.now(), sleepH: parseFloat($('#rdH').value) || null, sleepQ: +$('#rdS').value, fatigue: +$('#rdF').value, stress: +$('#rdT').value, soreness: +$('#rdM').value, detailed: true, ...(prevFeel ? { feel: prevFeel } : {}) };
+    // 20 Dec 2026 (QK decision D): hours changed from the device's prefilled night are an explicit correction
+    // (sleepFix: the device figure and when it was corrected) and win for that day; an unchanged or untouched figure is
+    // not, so the recorded night stays the source (js/daily-inputs.js resolveSleepDay). Earlier corrections are kept.
+    const typedH = parseFloat($('#rdH').value) || null, prevSame = S.readiness.find(x => dayKey(x.at) === dayKey(Date.now()));
+    const devH = hSleep > 0 && hSleep < 24 ? Math.round(hSleep * 2) / 2 : (prevSame?.sleepFix ? +prevSame.sleepFix.from : null); // the device's night, as prefilled
+    const fix = typedH != null && devH != null && Math.abs(typedH - devH) >= 0.25 ? { sleepFix: { from: devH, at: Date.now() }, ...(prevSame?.sleepFix ? { sleepFixes: [...(prevSame.sleepFixes || []), prevSame.sleepFix] } : {}) } : {};
+    const entry = { at: Date.now(), sleepH: typedH, sleepQ: +$('#rdS').value, fatigue: +$('#rdF').value, stress: +$('#rdT').value, soreness: +$('#rdM').value, detailed: true, ...fix, ...(prevFeel ? { feel: prevFeel } : {}) };
     S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry); if (S.checkin?.day === todayKey()) delete S.checkin; persist(); closeSheet(); renderReady();
     say(`${$('#readyTitle').textContent}.`, { id: 'ready_' + Date.now(), priority: 'high' });
   };

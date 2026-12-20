@@ -15,6 +15,7 @@ import { loadApp } from '../tools/study100k/app.mjs';
 import * as FU from '../tools/study100k/followup.mjs';
 import { simulate } from '../tools/study100k/sim2.mjs';
 import { EVALUATOR_VERSION } from '../tools/study100k/evaluator.mjs';
+import * as U from '../js/usage.js'; // 20 Dec 2026: does this build implement QK decision A (the 'reactivated' state)?
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const A = await loadApp(ROOT, { fu: true });
@@ -187,8 +188,12 @@ await ok(`INT: an interrupted sync ${FIX.sets ? 'loses no sets (fixed: js/setsyn
 await ok(`GRAD: coming back after graduating ${FIX.life ? 'with a new goal reads as a return (fixed: latestGoalAt)' : 'is not read as a return'}; EXIT: pause, stop and leave read correctly`, async () => {
   const g = await probe('GRAD', 2); assert.ok(/new-goal$/.test(g.v), g.v); gotDefect(FIX.life, g.c.wrongLifecycle, 'wrongLifecycle ' + JSON.stringify(g));
   if (!FIX.life) assert.ok(g.x.every(s => s.startsWith('returning>')));
-  // Without a choice, a graduate who trains again stays "graduated" on every build so far (open product question).
-  const nc = (await seedsFor('GRAD', r => /no-choice$/.test(r.v), 1))[0]; assert.ok((await probe('GRAD', nc)).c.wrongLifecycle > 0);
+  // Without a choice, a graduate who trains again stayed "graduated" on every build before 20 Dec 2026 (open product
+  // question). 20 Dec 2026: QK decision A answered it: that person is "reactivated". The study judges decision-A builds
+  // by the new truth (tools/study100k/followup.mjs GRAD), so this build must now read it correctly; an older build
+  // (no 'reactivated' state) must still show the original defect, so the check keeps its teeth either way.
+  const nc = (await seedsFor('GRAD', r => /no-choice$/.test(r.v), 1))[0], ncr = await probe('GRAD', nc);
+  if (U.REPORT_STATES.includes('reactivated')) assert.equal(ncr.c.wrongLifecycle, 0, JSON.stringify(ncr)); else assert.ok(ncr.c.wrongLifecycle > 0);
   for (let k = 1; k < 10; k++) { const e = await probe('EXIT', k); assert.equal(e.c.wrongLifecycle, 0, JSON.stringify(e)); }
 });
 await ok('FB: a declined answer is kept and not asked again inside the gap or after "never"', async () => {

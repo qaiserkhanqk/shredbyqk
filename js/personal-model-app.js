@@ -128,12 +128,13 @@ export function rowsFrom(S, from, to, now=Infinity, events=opportunityFacts(S.op
       const r=row(dayKey(c.at)); if(!r)continue;
       if(Number.isFinite(c.stress))r.stress=c.stress;
       if(Number.isFinite(c.soreness))r.sore=c.soreness;
-      if(+c.sleepH>0 && r.sleepSource!=='health'){r.sleep=+c.sleepH;r.sleepSource='checkin'}
+      // 20 Dec 2026 (QK decision D): an explicit correction of the device night (sleepFix) is kept over the recording.
+      if(+c.sleepH>0 && r.sleepSource!=='health'){r.sleep=+c.sleepH;r.sleepSource=c.sleepFix?'corrected':'checkin'}
     }
   }
   if (!off.has('health') && !loading.health) {
     const shift = k => dayKey(Date.parse(`${k}T12:00:00`) + DAY); // a night belongs to the morning after
-    for (const [k, n] of Object.entries(S.health?.data?.nights || {})) { const r = row(shift(k)); if (r && n?.asleepMin > 0) { r.sleep = nightSleepMin(n) / 60; r.sleepSource = 'health'; } }
+    for (const [k, n] of Object.entries(S.health?.data?.nights || {})) { const r = row(shift(k)); if (r && n?.asleepMin > 0 && r.sleepSource !== 'corrected') { r.sleep = nightSleepMin(n) / 60; r.sleepSource = 'health'; } }
     for (const [k, v] of Object.entries(S.health?.data?.nightly?.hrv_sdnn || {})) { const r = row(shift(k)); if (r && Number.isFinite(v?.value)) r.hrv = v.value; }
     for (const [k, v] of Object.entries(S.health?.data?.nightly?.hrv_rmssd || {})) { const r = row(shift(k)); if (r && Number.isFinite(v?.value)) r.rmssd = v.value; }
   }

@@ -27,11 +27,53 @@ export const localDay = (t, tzMin) => {
 };
 export const addDay = (k, n) => new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
+/* ---------- THE sleep resolver (QK decision D, pre-launch brief, 20 Dec 2026) ----------
+ * One rule for every reader (Home and the Brain score, Mind, Recovery and Training via js/brain-signals.js and
+ * js/load.js, Longevity, the monthly report; Fitness Age reads no sleep):
+ *   1. prefer reliable recorded sleep: a verified night from a watch, ring or phone (wake-day rules below) wins over
+ *      hours typed in a check-in for the same wake day;
+ *   2. an EXPLICIT user correction overrides a wrong device record: the morning card prefills the device's hours and
+ *      says "Change it if it's wrong"; saving a different figure stores readiness[].sleepFix = { from, at } (see
+ *      sleepFixOf). Only that mark counts as a correction. A typed figure without it (an older check-in, or one typed
+ *      before the watch synced) is a routine report and does not replace a recorded night [J: the person's figure
+ *      is kept as history, shown nowhere as the night's value];
+ *   3. never add overlapping manual and wearable sleep: one figure per wake day, ever;
+ *   4. keep source, time and correction history: each resolved day says where its figure came from (src), when it
+ *      was recorded (at), the device's figure and the typed one, and the correction marks (fixes, oldest first).
+ * Before 20 Dec 2026 a typed figure always won its day (Home) or the whole fortnight's input was chosen by count
+ * (Mind, monthly report), so the same night could read 5 h on one screen and 7 h on another. */
+/** The explicit correction carried by a check-in, or null. sleepFix: { from (device hours), at }; sleepFixes: history. */
+export function sleepFixOf(r) {
+  const f = r?.sleepFix;
+  return f && typeof f === 'object' && Number.isFinite(+f.from) ? { from: +f.from, at: Number.isFinite(+f.at) ? +f.at : (Number.isFinite(+r.at) ? +r.at : null) } : null;
+}
+/** Is this check-in's hours figure an explicit correction of the device's night? */
+export const isSleepCorrection = r => !!sleepFixOf(r);
 /**
- * Sleep by wake date, both inputs, all time. Returns
- *   { recorded: [{ day, h, src: 'recorded' }], reported: [{ day, h, src: 'reported' }],
- *     dropped: { invalid, future, unverified, duplicate } }
- * sorted by day. Invalid: not a number, 0 or less, over SLEEP_H_MAX. Future: after now (plus the clock allowance).
+ * Resolve one wake day from its two inputs. recorded: { h, at?, source? } or null; reported: a readiness entry
+ * ({ at, sleepH, sleepFix? }) or null. Returns { h, src: 'recorded' | 'reported' | 'corrected' | null, recordedH,
+ * reportedH, at, fixes } — never a sum of the two.
+ */
+export function resolveSleepDay(recorded, reported) {
+  const rh = recorded && recorded.h > 0 && recorded.h <= SLEEP_H_MAX ? recorded.h : null;
+  const th = reported && +reported.sleepH > 0 && +reported.sleepH <= SLEEP_H_MAX ? +reported.sleepH : null;
+  const fix = th != null ? sleepFixOf(reported) : null;
+  const fixes = th != null ? [...(Array.isArray(reported.sleepFixes) ? reported.sleepFixes : []), ...(fix ? [fix] : [])] : [];
+  const base = { recordedH: rh, reportedH: th, fixes, source: recorded?.source || null };
+  if (rh != null && th != null && fix) return { ...base, h: th, src: 'corrected', at: fix.at ?? +reported.at };
+  if (rh != null) return { ...base, h: rh, src: 'recorded', at: recorded.at ?? null };
+  if (th != null) return { ...base, h: th, src: 'reported', at: +reported.at };
+  return { ...base, h: null, src: null, at: null };
+}
+
+/**
+ * Sleep by wake date, both inputs, all time, after the resolver above. Returns
+ *   { recorded: [{ day, h, src: 'recorded', corrected? }], reported: [{ day, h, src: 'reported' }],
+ *     dropped: { invalid, future, unverified, duplicate, overlap }, days: [resolved day, …] }
+ * sorted by day. `recorded` holds the device's verified nights (a corrected night keeps its day here, with the
+ * person's figure); `reported` only the typed days that have no recorded night (overlap: typed figures a recorded
+ * night outranked, kept in `days[].reportedH` as history). Invalid: not a number, 0 or less, over SLEEP_H_MAX.
+ * Future: after now (plus the clock allowance).
  */
 export function sleepByWakeDay(S, { now = Date.now() } = {}) {
   const today = localDay(now), dropped = { invalid: 0, future: 0, unverified: 0, duplicate: 0 };
@@ -47,7 +89,7 @@ export function sleepByWakeDay(S, { now = Date.now() } = {}) {
     if (day > today) { dropped.future++; continue; }
     const c = rec.get(day);
     if (c) { dropped.duplicate++; if (h <= c.h) continue; }
-    rec.set(day, { day, h, src: 'recorded' });
+    rec.set(day, { day, h, src: 'recorded', at: end, source: n.sourceName || n.source || null });
   }
   for (const r of S?.readiness || []) {
     if (r?.sleepH == null || r.sleepH === '') continue; // left blank: not a reading
@@ -56,10 +98,27 @@ export function sleepByWakeDay(S, { now = Date.now() } = {}) {
     if (at > now + FUTURE_SLACK_MS) { dropped.future++; continue; }
     const day = localDay(at), c = rep.get(day);
     if (c) { dropped.duplicate++; if (at <= c.at) continue; }
-    rep.set(day, { day, h, src: 'reported', at });
+    rep.set(day, { day, h, src: 'reported', at, entry: r });
   }
-  const out = m => [...m.values()].map(({ day, h, src }) => ({ day, h, src })).sort((a, b) => a.day.localeCompare(b.day));
-  return { recorded: out(rec), reported: out(rep), dropped };
+  // 20 Dec 2026 (QK decision D): one figure per wake day through resolveSleepDay.
+  dropped.overlap = 0;
+  const days = [...new Set([...rec.keys(), ...rep.keys()])].sort().map(day => ({ day, ...resolveSleepDay(rec.get(day) || null, rep.get(day)?.entry || null) }));
+  const recorded = [], reported = [];
+  for (const d of days) {
+    if (d.recordedH != null) { recorded.push({ day: d.day, h: d.h, src: 'recorded', ...(d.src === 'corrected' ? { corrected: true } : {}) }); if (d.reportedH != null && d.src !== 'corrected') dropped.overlap++; }
+    else if (d.src === 'reported') reported.push({ day: d.day, h: d.h, src: 'reported' });
+  }
+  return { recorded, reported, dropped, days };
+}
+/** Resolved sleep over the last `days` wake days (today included): { avg (2 decimals) | null, n, rows }. The one reader
+ *  for averages elsewhere (recovery score, weekly report, coach signals, Mind patterns, Longevity regularity). */
+export function sleepRecent(S, { now = Date.now(), days = 7 } = {}) {
+  const to = localDay(now), rows = sleepDays(S, { now, from: addDay(to, -(days - 1)), to });
+  return { avg: rows.length ? Math.round(rows.reduce((a, x) => a + x.h, 0) / rows.length * 100) / 100 : null, n: rows.length, rows };
+}
+/** One resolved figure per wake day between two day keys (inclusive): [{ day, h, src, recordedH, reportedH, at, fixes }]. */
+export function sleepDays(S, { now = Date.now(), from = '0000-00-00', to = localDay(now) } = {}) {
+  return sleepByWakeDay(S, { now }).days.filter(d => d.h != null && d.day >= from && d.day <= to);
 }
 
 /** Which input describes a period: the one with more days in it; a tie goes to recorded (as the monthly report always
@@ -72,21 +131,16 @@ export function pickSleepSource({ recorded = [], reported = [] } = {}, inPeriod 
 
 /**
  * One sleep figure per wake day for a recent window (Home's Sleep tile and the Brain score's sleep habit; journey brief
- * check 18, 19 Dec 2026). Same wake-day rules as sleepByWakeDay. Per day:
- *   - hours the person typed for that day win: the morning card offers the device's hours and says "Change it if it's
- *     wrong", so a typed figure is their own reading or their correction of the device;
- *   - otherwise the recorded night;
- *   - the two are never added.
+ * check 18, 19 Dec 2026). Per day, the resolver above (20 Dec 2026, QK decision D): the recorded night, unless the
+ * person explicitly corrected it; typed hours on a day with no recorded night; never the two added.
  * Returns { h (average, 1 decimal, or null below `min` days), nights, recorded, reported, corrected, days, from, to,
- *   src: 'recorded' | 'reported' | 'mixed' | null }. corrected: days where a typed figure replaced a recorded night.
+ *   src: 'recorded' | 'reported' | 'mixed' | null }. corrected: days where an explicit correction replaced a recorded
+ *   night (counted with recorded: it is the device's night, set right by the person).
  */
 export function sleepWindow(S, { now = Date.now(), days = 7, min = 2 } = {}) {
-  const sl = sleepByWakeDay(S, { now }), to = localDay(now), from = addDay(to, -(days - 1)), inP = d => d >= from && d <= to;
-  const by = new Map();
-  for (const x of sl.recorded) if (inP(x.day)) by.set(x.day, { ...x });
-  let corrected = 0;
-  for (const x of sl.reported) if (inP(x.day)) { if (by.has(x.day)) corrected++; by.set(x.day, { ...x }); }
-  const rows = [...by.values()], recorded = rows.filter(x => x.src === 'recorded').length, reported = rows.length - recorded;
+  const to = localDay(now), from = addDay(to, -(days - 1));
+  const rows = sleepDays(S, { now, from, to });
+  const corrected = rows.filter(x => x.src === 'corrected').length, recorded = rows.filter(x => x.src !== 'reported').length, reported = rows.length - recorded;
   const h = rows.length >= min ? Math.round(rows.reduce((a, x) => a + x.h, 0) / rows.length * 10) / 10 : null;
   return { h, nights: rows.length, recorded, reported, corrected, days, from, to,
     src: !rows.length ? null : !reported ? 'recorded' : !recorded ? 'reported' : 'mixed' };

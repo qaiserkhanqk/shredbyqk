@@ -23,7 +23,12 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { scenarios, scenarioAt, DEFAULT_SEED, GEN_VERSION, FAMILIES } from './generator.mjs';
-import { EXP_VERSION, MEASURES, expect as expectOf } from './expectations.mjs';
+import { EXP_VERSION as EXP1, MEASURES, expect as expect1 } from './expectations.mjs';
+import { EXP_VERSION as EXP2, expect as expect2 } from './expectations-v2.mjs';
+// 20 Dec 2026: --exp v2 judges with the approved v2 set (QK decisions A-E); the default stays exp-1. Workers read J100K_EXP.
+const V2 = () => process.env.J100K_EXP === 'v2';
+const EXP_VERSION_NOW = () => (V2() ? EXP2 : EXP1);
+const expectOf = sc => (V2() ? expect2 : expect1)(sc);
 import { jsDigest, loadApp } from './app.mjs';
 import { runOne } from './runone.mjs';
 import { minimise } from './minimise.mjs';
@@ -114,7 +119,7 @@ function summarise({ root, n, seed, workers, out, name, all, rows, loadErrors, s
     }
   });
   const checksum = hash.digest('hex');
-  const summary = { name, generator: GEN_VERSION, expectations: EXP_VERSION, seed, n, root, jsDigest: jsDigest(root), workers, seconds: Math.round(secs),
+  const summary = { name, generator: GEN_VERSION, expectations: EXP_VERSION_NOW(), seed, n, root, jsDigest: jsDigest(root), workers, seconds: Math.round(secs),
     node: process.version, checksum, scenarios: all.length, distinct: new Set(all.map(s => JSON.stringify([s.family, s.stage, s.persona, s.clock, s.p]))).size,
     evaluated, errors, unavailable, failingScenarios, loadErrors, measures, rules, strata };
   fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify(summary, null, 1));
@@ -160,7 +165,7 @@ export function reportMd(s, repro = {}) {
 
 export function compare(dirA, dirB) {
   const a = JSON.parse(fs.readFileSync(path.join(dirA, 'summary.json'))), b = JSON.parse(fs.readFileSync(path.join(dirB, 'summary.json')));
-  if (a.seed !== b.seed || a.n !== b.n || a.generator !== b.generator) throw new Error('runs differ in seed, size or generator: not a paired comparison');
+  if (a.seed !== b.seed || a.n !== b.n || a.generator !== b.generator || (a.expectations || 'journey100k-exp-1') !== (b.expectations || 'journey100k-exp-1')) throw new Error('runs differ in seed, size or generator: not a paired comparison');
   const va = new Map(readGz(path.join(dirA, 'verdicts.ndjson.gz')).map(x => [x.id, x])), vb = readGz(path.join(dirB, 'verdicts.ndjson.gz'));
   const flips = {}; let fixed = 0, broke = 0, same = 0;
   for (const y of vb) {
@@ -177,6 +182,7 @@ export function compare(dirA, dirB) {
 
 async function main() {
   const o = args(process.argv.slice(2)), cmd = o._[0], seed = +(o.seed || DEFAULT_SEED), n = +(o.n || 100000);
+  if (o.exp) { if (!['v1', 'v2'].includes(o.exp)) throw new Error('--exp v1 | v2'); process.env.J100K_EXP = o.exp; } // forked workers inherit it
   const base = o.out || path.join(os.homedir(), 'shredbyqk-journey100k');
   if (cmd === 'run') {
     const name = o.name || `${path.basename(path.resolve(o.root))}-n${n}-s${seed}`, out = path.join(base, name);

@@ -3,6 +3,7 @@
 // Probes never decide pass/fail: expectations.mjs does, from the scenario alone.
 // Must run with process.env.TZ === sc.persona.tz (the worker enforces it): instants are built from local clock fields.
 import { todayISO, plannedDays, addISO, weekday, mealPlan } from './expectations.mjs';
+import { mealPlan2 } from './expectations-v2.mjs';
 
 const DAY = 864e5;
 const at = (sc, h = sc.clock.h, mi = sc.clock.mi, dd = 0) => new Date(sc.clock.y, sc.clock.m - 1, sc.clock.d + dd, h, mi, 0, 0).getTime();
@@ -62,7 +63,11 @@ export const PROBES = {
     const { p } = sc, now = at(sc), other = p.topic === 'feel' ? 'goal' : 'feel';
     const S = { profile: { startedAt: p.optout === 'dayOne' ? now - 3600e3 : now - Math.max(2, sc.stageDays) * DAY }, prefs: {}, askLog: [], plan: { days: sc.persona.planDays } };
     if (p.optout === 'askNone') S.prefs.askNone = true;
-    if (p.optout === 'muted') S.prefs.mutedTopics = [p.topic];
+    // 20 Dec 2026 (instrument fix, pre-launch decisions A-E): the app's optional-question ledger names this follow-up
+    // 'barrier-recurring' (js/barrier.js ASK_TOPIC.recurring), not 'recurring'. Muting 'recurring' alone muted a key no
+    // app code reads, so the 132 ask.muted.recurringFollowUp failures measured the instrument, not the app. The person's
+    // "mute this question" is now realised in the app's own key, read from the build (absent in older builds: unchanged).
+    if (p.optout === 'muted') S.prefs.mutedTopics = [p.topic, ...(p.topic === 'recurring' && A.BR.ASK_TOPIC?.recurring ? [A.BR.ASK_TOPIC.recurring] : [])];
     if (p.optout === 'listening') S.prefs.listenUntil = now + 3 * 3600e3;
     if (p.optout === 'otherTopicToday') A.ASK.shown(S, other, now - 60e3);
     const allowed = A.ASK.allowed(S, p.topic, now).ok;
@@ -106,7 +111,18 @@ export const PROBES = {
     else if (p.path === 'pauseEnded') A.OP.setPause(S, { kind: 'pause', from: addISO(sc, -p.pauseDays - 1), until: addISO(sc, -1), now: now - (p.pauseDays + 1) * DAY });
     if (offline(sc)) S = clone(S);
     const t = addISO(sc, 1);
-    return { from: p.path === 'pause' ? d0 : p.path === 'pauseEnded' ? addISO(sc, -p.pauseDays - 1) : d0, summary: !!S.goalNext?.summary, status: A.OP.range(S, d0, d0, now)[0]?.status ?? null, later: A.OP.range(S, t, t, now)[0]?.status ?? null, ask: A.PMA.trainAsk(S, now) };
+    // 20 Dec 2026 (QK decision A, v2 only): after a finish, opening the app the next day is not reactivation; a real
+    // training session the next day is. Optional observation: older builds without memberState report null.
+    let stateAfterOpen = null, stateAfterTrain = null;
+    try {
+      if (A.USAGE?.memberState && (p.path === 'barrier' || p.path === 'membership')) {
+        const next = now + DAY, O = clone(S); A.USAGE.track?.(O, 'home_open', { now: next }); A.USAGE.track?.(O, 'home_visit', { now: next });
+        stateAfterOpen = A.USAGE.memberState(O, { now: next + 3600e3 }).state;
+        const T = clone(S); (T.sessions ||= []).push({ id: 'react-1', at: next, ex: 'squat', reps: 8, kg: 20, workoutId: 'react-w' });
+        stateAfterTrain = A.USAGE.memberState(T, { now: next + 3600e3 }).state;
+      }
+    } catch { stateAfterOpen = stateAfterOpen ?? 'error'; stateAfterTrain = stateAfterTrain ?? 'error'; }
+    return { stateAfterOpen, stateAfterTrain, from: p.path === 'pause' ? d0 : p.path === 'pauseEnded' ? addISO(sc, -p.pauseDays - 1) : d0, summary: !!S.goalNext?.summary, status: A.OP.range(S, d0, d0, now)[0]?.status ?? null, later: A.OP.range(S, t, t, now)[0]?.status ?? null, ask: A.PMA.trainAsk(S, now) };
   },
   'workout.sessions'(sc, A) {
     need(A, 'VOL', 'DONE');
@@ -127,7 +143,13 @@ export const PROBES = {
   'workout.form'(sc, A) {
     need(A, 'FORM', 'VOL');
     const now = at(sc), sets = sc.p.sets.map((s, k) => ({ at: now + k * 60e3, ex: 'squat', reps: s.reps, good: s.good, unsure: s.unsure, ...(s.manual ? { manual: true } : {}) }));
-    return { form: A.FORM.formScore(sets), finish: A.VOL.workoutSummary(sets).form };
+    const fin = A.VOL.workoutSummary(sets);
+    // 20 Dec 2026 (QK decision E, v2 only): how many reps were assessed, on Progress and on Finish, and whether reps the
+    // camera could not judge hold the weight back (js/progression.js judge). Optional: null on builds without them.
+    let assessed = null, cleanOk = null;
+    try { assessed = A.FORM.formCoverage ? A.FORM.formCoverage(sets).assessed : null; } catch { assessed = null; }
+    try { cleanOk = A.PROG?.judge ? A.PROG.judge(sets.map(s => ({ ...s, kg: 40 })), { reps: 1 }).cleanOk : null; } catch { cleanOk = null; }
+    return { form: A.FORM.formScore(sets), finish: fin.form, assessed, finishAssessed: fin.formCoverage?.assessed ?? null, cleanOk };
   },
   'safety.gate'(sc, A) {
     need(A, 'RG', 'GATE', 'OP');
@@ -191,7 +213,14 @@ export const PROBES = {
     }
     const user = { health: { data: { nights } }, readiness, sessions: [], ...(persona.wearable === 'none' && p.mode !== 'manual' ? {} : {}) };
     const tile = A.HC.scoreTiles({}, A.BRAIN.brainScore(user, now), user).find(t => t.key === 'sleep');
-    return { value: tile?.value ?? null, text: tile?.text ?? null };
+    // 20 Dec 2026 (QK decision D, v2 only): the same typed hours saved as an explicit correction of the device's night
+    // (the morning card's prefilled device hours changed by the person: readiness[].sleepFix) must win.
+    let correctedValue = null;
+    if (p.mode === 'both') {
+      const fixed = { ...user, readiness: readiness.map(r => ({ ...r, sleepFix: { from: p.mins / 60, at: r.at } })) };
+      correctedValue = A.HC.scoreTiles({}, A.BRAIN.brainScore(fixed, now), fixed).find(t => t.key === 'sleep')?.value ?? null;
+    }
+    return { value: tile?.value ?? null, text: tile?.text ?? null, correctedValue };
   },
   'cycle.visibility'(sc, A) {
     need(A, 'BIO', 'LG');
@@ -234,7 +263,12 @@ export const PROBES = {
     const fib = l => A.GUT.week({ food: { log: l } }, { now }).fibre.avg;
     const disagree = log.filter(e => A.FA.genuineMeal(e, now) !== (A.EV.recordWhy('meal', e, now) === null && !!e.ref)).length
       + log.filter(e => (e.opts.grams <= 0) && A.FA.genuineMeal(e, now)).length;
-    return { dairy, fibreAll: fib(log), fibreClean: fib(clean), disagree };
+    // 20 Dec 2026 (QK decision C, v2 only): a real entry with a valid positive portion but no calorie data counts for
+    // activation and food patterns; its calories stay unknown (never invented, never 0). clean2: v2's clean log.
+    const plan2 = mealPlan2(sc), clean2 = [...new Map(plan2.filter(e => e.valid).map(e => [e.id, mk(e)])).values()];
+    let kcalDay = null, kcalUnknown = null;
+    try { const t = A.NUT.dayTotals(log, now); kcalDay = Number.isFinite(t.kcal) ? t.kcal : String(t.kcal); kcalUnknown = t.unknown ?? null; } catch { kcalDay = 'error'; }
+    return { dairy, fibreAll: fib(log), fibreClean: fib(clean), fibreClean2: fib(clean2), disagree, genuine: log.map(e => A.FA.genuineMeal(e, now)), kcalDay, kcalUnknown };
   },
   'week.demo'(sc, A) {
     need(A, 'STORE');

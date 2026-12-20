@@ -91,7 +91,11 @@ const sig = o => H.healthSignals(build(o), today);
   check('band sleep fills in hours slept when not typed (short-sleep rule applies)', readiness(withBandSleep(untyped, short)).score === readiness({ ...untyped, sleepH: 5 }).score, `${short.sleep?.hours}`);
   const rs = recommendToday({ check: untyped, band: short, now });
   check('the reason says where the sleep came from', rs.reasons.some(r => /h of sleep \(from Oura\)/.test(r)), rs.reasons.join(' | '));
-  check('a typed number wins over the band', withBandSleep({ ...untyped, sleepH: 8 }, short).sleepH === 8);
+  // 20 Dec 2026: QK decision D (pre-launch brief) changed this rule. Before: any typed number won over the band. Now the
+  // recorded night is preferred and a typed number wins only as an explicit correction (sleepFix) of that night; the
+  // typed figure is kept (sleepTyped), never added. Both halves are asserted, so the old behaviour cannot return unseen.
+  check('a routine typed number does not replace the recorded night (decision D)', withBandSleep({ ...untyped, sleepH: 8 }, short).sleepH === 5 && withBandSleep({ ...untyped, sleepH: 8 }, short).sleepTyped === 8);
+  check('an explicit correction of the night wins over the band (decision D)', withBandSleep({ ...untyped, sleepH: 8, sleepFix: { from: 5, at: now } }, short).sleepH === 8);
   check('band sleep is never written into the stored check-in', !('sleepH' in untyped));
 }
 

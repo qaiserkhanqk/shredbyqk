@@ -11,6 +11,7 @@
 // Pure apart from reading the adapters; tests/daybrain.test.mjs. Rules: js/brain-rules.js. Decision: js/brain-today.js.
 import { loadSpike, dayKey } from './load.js';
 import { addDays, nightSleepMin } from './health.js';
+import { isSleepCorrection } from './daily-inputs.js'; // 20 Dec 2026: the one sleep correction rule (QK decision D)
 import { isEstimate, measured } from './readyone.js';
 import { targets, maintenance } from './nutrition.js';
 import { e1rm } from './bests.js';
@@ -160,10 +161,13 @@ const pzOf = (sig, floor) => (sig.baseline && Number.isFinite(sig.dev) ? r1(sig.
 /* ---------- Area readers ---------- */
 function recovery(S, today, out, opts) {
   const h = S.health?.data || {}, last = addDays(today, -1), from = addDays(today, -BASE_DAYS - 1);
-  // Sleep: what they typed today wins, else last night's main sleep from Apple Health / Health Connect.
-  const nights = h.nights || {}, typed = (S.readiness || []).find(r => dayKey(r.at) === today && +r.sleepH > 0);
+  // Sleep (20 Dec 2026, QK decision D): last night's main sleep from Apple Health / Health Connect; hours typed today
+  // win only as an explicit correction of that night (readiness[].sleepFix) or when nothing was recorded. Before this a
+  // typed figure always won here while other screens preferred the recording.
+  const nights = h.nights || {}, typedAny = (S.readiness || []).find(r => dayKey(r.at) === today && +r.sleepH > 0);
   const nightH = n => nightSleepMin(n) / 60; // split sleep counts; naps do not (js/health.js)
-  const night = nights[last], hours = typed ? +typed.sleepH : night ? nightH(night) : null;
+  const night = nights[last], typed = typedAny && (!night || isSleepCorrection(typedAny)) ? typedAny : null;
+  const hours = typed ? +typed.sleepH : night ? nightH(night) : null;
   if (hours != null) {
     const watchBase = baselineOf(Object.entries(nights).filter(([k]) => k >= from && k < last).map(([, n]) => nightH(n)), MIN_BASE.health);
     // No watch (14 Dec 2026 5/5 work, brain): typed hours get their own normal from the hours typed on the last 28 days'

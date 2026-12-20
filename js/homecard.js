@@ -128,11 +128,12 @@ export function scoreTiles(scores = {}, brain = {}, S = {}) {
   ring('workout', 'Workout', scores.workout, 'Sessions and check-ins you logged, form from the camera, and your strength trend.');
   // Sleep: hours, not a score. One figure per wake day over the last 7 days (js/daily-inputs.js sleepWindow, via
   // brain.detail.sleep; 2 days needed): a night your watch, ring or phone recorded counts without typing it again, hours
-  // you typed win on their own day (your correction), and the two are never added (journey brief check 18, 19 Dec 2026).
+  // you typed fill the nights with no recording; a recorded night is replaced only by your explicit correction (QK decision D,
+  // 20 Dec 2026, js/daily-inputs.js resolveSleepDay); the two are never added (journey brief check 18, 19 Dec 2026).
   const sh = finite(brain?.detail?.sleepH), sw = brain?.detail?.sleep || null;
   const n = sw?.nights ?? null, cover = n != null ? `${n} of the last ${sw.days || 7} nights` : 'the nights you entered';
   const srcText = { recorded: 'Nights your watch, ring or phone recorded (Apple Health or Health Connect).', reported: 'Hours of sleep you typed on the morning card.',
-    mixed: 'Nights your device recorded, and hours you typed on the morning card. A typed figure replaces the device night for that day; they are never added.' }[sw?.src] || 'Hours of sleep you typed on the morning card, or nights your watch, ring or phone recorded.';
+    mixed: 'Nights your device recorded, and hours you typed on the morning card for nights it did not record. If you correct a recorded night on the morning card, your figure replaces it for that day; the two are never added.' }[sw?.src] || 'Hours of sleep you typed on the morning card, or nights your watch, ring or phone recorded.';
   const how = { recorded: ' recorded by your device', reported: ' you entered', mixed: ' (device nights and hours you entered)' }[sw?.src] || '';
   tiles.push({ key: 'sleep', name: 'Sleep', value: sh, text: sh == null ? '–' : String(sh), unit: sh == null ? '' : 'h',
     label: `Sleep duration, ${sh == null ? 'no data yet' : `about ${sh} hours a night`}`, band: 'plain',

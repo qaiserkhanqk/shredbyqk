@@ -5,6 +5,7 @@
 //   - Cycle (opt-in, women only, private to the phone): the week before and the first days of a period hold
 //     1–2 kg of water, which looks like a stall. Check-ins don't cut during that window.
 // js/adapt.js uses these to choose a kinder, smarter next step; the coach dashboard shows a summary.
+import * as DIN from './daily-inputs.js'; // 20 Dec 2026: the one sleep resolver (QK decision D)
 const DAY = 864e5;
 const dk = t => { const x = new Date(t); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; };
 
@@ -26,7 +27,7 @@ export function engagement(S, now = Date.now()) {
 export function wellbeing(S, now = Date.now()) {
   const rs = (S.readiness || []).filter(r => r.at > now - 7 * DAY && r.at <= now);
   if (!rs.length) return { days: 0, sleepH: null, rough: 0, stressed: 0, poor: false };
-  const hrs = rs.map(r => +r.sleepH).filter(h => h > 0);
+  const hrs = DIN.sleepRecent(S, { now, days: 7 }).rows.map(x => x.h); // 20 Dec 2026: one sleep resolver (QK decision D)
   const rough = rs.filter(r => r.feel === 'rough' || (r.sleepQ ?? 0) >= 6 || (r.fatigue ?? 0) >= 6).length;
   const stressed = rs.filter(r => (r.stress ?? 0) >= 5).length;
   const sleepH = hrs.length ? Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length * 10) / 10 : null;
@@ -36,9 +37,9 @@ export function wellbeing(S, now = Date.now()) {
 /** Sleep baseline for the coach: average hours a night over the last 7 and the last 28 days (morning cards; one
  *  night per day, the latest card wins), with how many nights each average covers. null when nothing is logged. */
 export function sleepBaseline(S, now = Date.now()) {
-  const byDay = {};
-  for (const r of S?.readiness || []) { const h = +r.sleepH; if (r.at > now - 28 * DAY && r.at <= now && h > 0 && h < 24 && !(byDay[dk(r.at)]?.at > r.at)) byDay[dk(r.at)] = { at: r.at, h }; }
-  const nights = Object.values(byDay), avg = a => a.length ? Math.round(a.reduce((x, n) => x + n.h, 0) / a.length * 100) / 100 : null;
+  // 20 Dec 2026 (QK decision D): one figure per wake day from the shared resolver (recorded preferred, explicit
+  // correction wins, never added); before, morning-card hours only. at: noon of the wake day, for the 7-day split.
+  const nights = DIN.sleepRecent(S, { now, days: 28 }).rows.map(x => ({ at: Date.parse(`${x.day}T12:00:00`), h: x.h })), avg = a => a.length ? Math.round(a.reduce((x, n) => x + n.h, 0) / a.length * 100) / 100 : null;
   if (!nights.length) return null;
   const last7 = nights.filter(n => n.at > now - 7 * DAY);
   return { avg7: avg(last7), n7: last7.length, avg28: avg(nights), n28: nights.length };

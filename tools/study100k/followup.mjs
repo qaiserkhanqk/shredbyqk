@@ -410,7 +410,11 @@ export const PROBES = {
       // "Try something new" opens goal setting (js/barrier.js goalChoice 'new' → go: 'goal'); the person sets a new goal.
       if (explicitNew) { A.MB.afterGoal(S, 'new', t); try { A.BR?.goalChoice?.(S, 'new', t); } catch {} newGoal(A, S, t); }
       t = trainDays(A, S, t, 7, sc.seed + 100 + r);
-      judge(gap >= 14 ? 'returning' : 'active-coaching', t);
+      // 20 Dec 2026 (QK decision A, pre-launch brief): a graduate who trains again is "reactivated", and one who set a new
+      // goal is in "new-goal" activation; both kept apart from a plain return. Applied only to builds that implement the
+      // decision (REPORT_STATES has 'reactivated'); older builds are judged by the original truth, unchanged.
+      const decA = (A.US.REPORT_STATES || []).includes('reactivated');
+      judge(decA ? (explicitNew ? 'new-goal' : 'reactivated') : gap >= 14 ? 'returning' : 'active-coaching', t);
     }
     const { seen, ...cc } = c; return { m: 'yes', v: `${rounds}x-${explicitNew ? 'new-goal' : 'no-choice'}`, c: cc, x: seen };
   },
