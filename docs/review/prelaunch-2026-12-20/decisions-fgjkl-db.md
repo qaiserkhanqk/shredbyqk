@@ -104,10 +104,20 @@ migration first never breaks writes (tested). Order to apply: 20261219_* first, 
   network, account switch, two accounts on one phone, sign-out during sync, reinstall, the older-version question.
 - Existing PGlite suites with the new migration in the chain: setsync 27/27, closed-period-scores 26/26,
   prize-offers 33/33, server-consent 149/149.
-- journey-trust.test.mjs: 37 passed, 2 failed in both zones — the same 2 fail on the untouched base (18426465): senses
-  "changed to No … dated today" and "legacy record saved with at only" use the real clock against a fixed date. Not in
-  this area; left for the Longevity owner.
-- Browser and full-suite results: see the final hand-off message.
+- Browser (run-browser.sh, one at a time): `tests/journey-trust-ui.cjs` 20 of 20 (Asia/Dubai). A first run failed at
+  the new "OK at the start" step because remembered answers open the quick check instead of the full questions; the test
+  now clears them (dated comment).
+- Whole unit suite, every command run separately (501 commands) in Asia/Dubai and Asia/Karachi. First pass found three
+  regressions of mine, fixed and re-run green: `scoring-regressions` (Karachi: weekScore must date `ws` as before, 14/14
+  now), `owner-inventory` (new `compTz` key classified, 9/9), `journey-longevity` (Me's Cycle rule follows decision L,
+  dated, 51/51). Remaining failures are not from this branch, each reproduced on the untouched base (18426465):
+  - 6 files need `@anthropic-ai/sdk`, not installed in the test node_modules (photoserver, security, voicefood,
+    foodclaude, voicetier, gemini-photo): environment.
+  - `journey-trust.test.mjs` 37/39 in both zones: senses "changed to No … dated today" and "legacy record saved with at
+    only" compare the real clock with a fixed date (same 2 fail on base).
+  - `domaintrain-perf` (Dubai run only): "monthly report under 100 ms at ×4" timing under parallel load; fails on base too
+    and passes alone (11/11).
+  - `study100k-evaluator`, `study100k-ledger` (Karachi run only): refuse to run outside Asia/Dubai by design.
 
 ## Needs a real phone
 
