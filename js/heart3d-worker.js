@@ -13,6 +13,10 @@ let gl, canvas, strip, sctx, size, dpr, reducedMotion, parts, U, A, render, raf 
 const t0 = performance.now();
 let beatAt = -1e9, gap = 1000; const live = [];
 let rep = null; // { beats, dur, t, speed, playing, last }
+// Studio illustrative mode (20 Dec 2026, js/studio-4d.js heartAdapter): the page sends { t 0..1, yaw, tilt, zoom } and
+// the heart is drawn once per message at that phase of one 1-second cycle. No pulse, no sway, no timer: playback is
+// independent of any heartbeat, and camera and time come from the page. Classic never sends these messages.
+let illus = null;
 let yaw = 0.35, tilt = 0.12, holding = false, lastTouch = -1e9, sway = 1;
 const pace = { load: 0, interval: 1000 / 30, scale: 1, frames: 0, flat: false, loops: 0, cam: camPace(undefined, NaN) };
 let lastDraw = -1e9, lastPost = 0, sent = { phase: null, scrub: null };
@@ -31,6 +35,8 @@ function drawStrip(ticks, cur) {
 async function init(m) {
   ({ canvas, strip, size, dpr, reducedMotion } = m); sway = reducedMotion ? 0 : 1;
   gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true });
+  canvas.addEventListener?.('webglcontextlost', e => { e.preventDefault(); stopped = true; cancelFrame(raf); postMessage({ type: 'lost' }); });
+  if (m.illustrative) illus = { t: 0, yaw, tilt, zoom: 1 };
   sctx = strip?.getContext('2d');
   if (!gl) return postMessage({ type: 'ready', ok: false });
   const buf = await (await fetch(m.url)).arrayBuffer();
@@ -59,17 +65,19 @@ async function init(m) {
   gl.uniformMatrix4fv(U('uProj'), false, T);
   render = now => {
     let ms, g, scrub = null;
-    if (rep) { // replaying the recording
+    if (illus) { ms = illus.t * 1000; g = 1000; } // Studio: one illustrative cycle at the page's phase
+    else if (rep) { // replaying the recording
       const dt = Math.min(300, now - rep.last); rep.last = now;
       if (rep.playing) { rep.t += dt * rep.speed; if (rep.t > rep.dur) rep.t = 0; }
       const r = replayAt(rep.beats, rep.t); ms = r.ms < 0 ? 1e9 : r.ms; g = r.gap; scrub = Math.round(1000 * rep.t / rep.dur);
       drawStrip(beatTicks(rep.beats, rep.t + 5000, 10000), 0.5);
     } else { ms = now - beatAt; g = gap; drawStrip(beatTicks(live, now - t0), null); }
     const s = cycle(ms, g), phase = ms > g * 1.6 ? '' : phaseAt(ms, g);
-    if (!reducedMotion) sway += ((holding || now - lastTouch < 3000 ? 0 : 1) - sway) * 0.03;
-    const y = yaw + sway * 0.45 * Math.sin((now - t0) / 2600);
+    if (!reducedMotion && !illus) sway += ((holding || now - lastTouch < 3000 ? 0 : 1) - sway) * 0.03;
+    const y = illus ? illus.yaw : yaw + sway * 0.45 * Math.sin((now - t0) / 2600);
     gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniformMatrix3fv(U('uRot'), false, rotY(y, tilt));
+    gl.uniformMatrix3fv(U('uRot'), false, rotY(y, illus ? illus.tilt : tilt));
+    if (illus) { const T = persp(0.62 / Math.max(0.85, Math.min(2.2, illus.zoom || 1)), 1, 0.05, 2); T[14] = T[10] * -0.30 + T[14]; T[15] = 0.30; gl.uniformMatrix4fv(U('uProj'), false, T); }
     gl.uniform2f(U('uS'), s.a, s.v); gl.uniform1f(U('uPulse'), reducedMotion ? s.v : 0);
     for (const p of parts) {
       attr(A('aPos'), p.pos, 3); attr(A('aNrm'), p.nrm, 3); attr(A('aBeat'), p.beat, 2); attr(A('aFat'), p.fat, 1); attr(A('aAO'), p.ao, 1);
@@ -77,11 +85,12 @@ async function init(m) {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib); gl.drawElements(gl.TRIANGLES, p.n, p.type, 0);
     }
     // Tell the page what to show when it changed (at most 8 times a second), and the pacing at least once a second.
-    if (((phase !== sent.phase || (scrub != null && Math.abs(scrub - (sent.scrub ?? -99)) >= 4)) && now - lastPost > 125) || now - lastPost > 1000) {
+    if (!illus && ((((phase !== sent.phase || (scrub != null && Math.abs(scrub - (sent.scrub ?? -99)) >= 4)) && now - lastPost > 125) || now - lastPost > 1000))) {
       lastPost = now; sent = { phase, scrub }; postMessage({ type: 'tick', phase, scrub, stats: { ...pace } });
     }
   };
   postMessage({ type: 'ready', ok: true });
+  if (illus) { render(performance.now()); return; } // drawn on request only
   raf = nextFrame(loop);
 }
 
@@ -111,6 +120,14 @@ self.onmessage = ({ data: m }) => {
     case 'turn': yaw += m.dx * 0.012; tilt = Math.max(-1.2, Math.min(1.2, tilt + m.dy * 0.012)); holding = true; lastTouch = performance.now(); break;
     case 'release': holding = false; lastTouch = performance.now(); break;
     case 'pause': paused = m.on; if (!paused && render && !stopped) { cancelFrame(raf); if (rep) rep.last = performance.now(); raf = nextFrame(loop); } break;
+    case 'illus': if (illus && render && !stopped) { illus = { t: +m.t || 0, yaw: +m.yaw || 0, tilt: +m.tilt || 0, zoom: +m.zoom || 1 }; render(performance.now()); } break;
+    case 'lose': gl?.getExtension('WEBGL_lose_context')?.loseContext(); break; // Studio test hook: memory pressure
+    case 'probe': if (illus && render && !stopped) { // Studio test hook: a checksum of the drawn pixels, read in the same task as the draw
+      render(performance.now()); const w = Math.min(96, canvas.width), h = Math.min(96, canvas.height), px = new Uint8Array(w * h * 4);
+      gl.readPixels((canvas.width - w) >> 1, (canvas.height - h) >> 1, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let sum = 0, lit = 0; for (let i = 0; i < px.length; i += 4) { sum = (sum * 31 + px[i] + 7 * px[i + 1] + 13 * px[i + 2]) >>> 0; if (px[i + 3]) lit++; }
+      postMessage({ type: 'probe', sum, lit });
+    } break;
     case 'stop': stopped = true; cancelFrame(raf); gl?.getExtension('WEBGL_lose_context')?.loseContext(); close(); break;
   }
 };

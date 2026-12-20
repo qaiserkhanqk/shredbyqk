@@ -1,0 +1,213 @@
+// QK Studio, health · brain · rehab (20 Dec 2026, QK Wellness Lab brief §07–§10): the pure readers behind the Studio
+// panels in js/studio-health.js. No DOM, no storage writes, no clock of its own (pass `now`). Every figure comes from
+// a record the person saved; a missing record stays missing (null), never 0 and never "healthy".
+// Tests: tests/studio-health.test.mjs.
+import { checkinDays } from './rehab.js';
+import { marker, toSI, validEntry, rangeFor, whereIn, dayKey } from './bloods.js';
+import { localDay, addDay, sleepDays } from './daily-inputs.js';
+
+const DAY = 864e5;
+const fin = v => typeof v === 'number' && Number.isFinite(v);
+
+/* ---------------- Rehab ---------------- */
+
+/**
+ * Plan completion, one record for both figures ("9 of 12 sessions" and "75% of plan" must never disagree).
+ * done: check-in days since the plan started (js/rehab.js checkinDays: one per calendar day, so tapping three times
+ * can't count three sessions). total: the plan's sessions at its minimum pace, Σ phase.minWeeks × sessions a week [J].
+ * total is null when any phase has no minimum length (surgeon-timed or criteria-only phases): then only the count
+ * is shown and no percentage. This is completion only. It never measures healing and never moves a phase.
+ */
+export function rehabProgress(plan, cond) {
+  const perWeek = Number.isInteger(plan?.sessionsPerWeek) && plan.sessionsPerWeek > 0 ? plan.sessionsPerWeek : 3;
+  const done = checkinDays(plan?.checkins || [], fin(plan?.startedAt) ? plan.startedAt : 0).length;
+  const phases = Array.isArray(cond?.phases) ? cond.phases : [];
+  const weeks = phases.length && phases.every(p => Number.isInteger(p.minWeeks) && p.minWeeks > 0) ? phases.reduce((a, p) => a + p.minWeeks, 0) : null;
+  const total = weeks && !plan?.postOp ? weeks * perWeek : null;
+  const pct = total ? Math.min(100, Math.round(done / total * 100)) : null;
+  return Object.freeze({ done, total, pct, perWeek, weeks, completionOnly: true });
+}
+
+const SIDE = { L: 'Left', R: 'Right' };
+/** Where and when: { side 'Left'|'Right'|null, region, title, phase (1-based), phases, phaseName, week }. */
+export function rehabWhere(plan, cond, now = Date.now()) {
+  const side = SIDE[plan?.injured] || null, phases = cond?.phases || [];
+  const i = Math.max(0, Math.min(phases.length - 1, plan?.phase | 0));
+  const region = /hamstring/i.test(cond?.id || '') ? 'hamstring' : String(cond?.area || 'Injury').toLowerCase();
+  const since = fin(plan?.phaseStartedAt) ? plan.phaseStartedAt : fin(plan?.startedAt) ? plan.startedAt : null;
+  const week = since != null && now >= since ? Math.floor((now - since) / (7 * DAY)) + 1 : null;
+  const title = side ? `${side} ${region}` : region.charAt(0).toUpperCase() + region.slice(1);
+  return { side, region, title, phase: phases.length ? i + 1 : null, phases: phases.length, phaseName: phases[i]?.name || null, week };
+}
+
+/** Where a symptom can be placed, by plan. Hamstring plans get the three tappable points on the illustration. */
+export function symptomSpots(cond) {
+  if (/hamstring/i.test(cond?.id || '')) return [
+    { id: 'upper', label: 'Upper hamstring', x: 43, y: 24 }, { id: 'middle', label: 'Middle hamstring', x: 54, y: 34 }, { id: 'lower', label: 'Lower hamstring, near the knee', x: 68, y: 48 },
+  ];
+  const by = {
+    Knee: ['Front of the knee', 'Inner side of the knee', 'Outer side of the knee', 'Back of the knee'],
+    Thigh: ['Front of the thigh', 'Back of the thigh', 'Inner thigh', 'Outer thigh'],
+    'Ankle & foot': ['Front of the ankle', 'Inner ankle', 'Outer ankle', 'Heel', 'Sole of the foot'],
+    Shoulder: ['Front of the shoulder', 'Top of the shoulder', 'Back of the shoulder', 'Upper arm'],
+    'Lower back': ['Middle of the lower back', 'One side of the lower back', 'Buttock'],
+  }[cond?.area];
+  return (by || [cond?.area || 'The injured area']).map((label, k) => ({ id: 'spot' + k, label }));
+}
+
+export const SYMPTOM_CONTEXT = Object.freeze(['At rest', 'Walking', 'Stairs', 'During exercise', 'After exercise', 'Sitting', 'Waking up']);
+export const SYMPTOM_TIME = Object.freeze(['Now', 'Earlier today', 'Yesterday']);
+const SCALE10 = v => Number.isInteger(v) && v >= 0 && v <= 10;
+
+/**
+ * Check a symptom entry. Every field is confirmed by the person; nothing is guessed. Returns { ok, entry } or
+ * { ok: false, why }. An entry describes what the person felt; it is not a diagnosis and never changes the plan.
+ */
+export function symptomEntry({ side, spot, spotLabel, pain, soreness, context, time } = {}, cond, now = Date.now()) {
+  const spots = symptomSpots(cond), s = spots.find(x => x.id === spot);
+  if (!['L', 'R'].includes(side)) return { ok: false, why: 'Choose the side.' };
+  if (!s) return { ok: false, why: 'Choose where you feel it.' };
+  if (!SCALE10(pain)) return { ok: false, why: 'Choose a pain number from 0 to 10.' };
+  if (!SCALE10(soreness)) return { ok: false, why: 'Choose a soreness number from 0 to 10.' };
+  if (!SYMPTOM_CONTEXT.includes(context)) return { ok: false, why: 'Choose when you feel it.' };
+  if (!SYMPTOM_TIME.includes(time)) return { ok: false, why: 'Choose the time.' };
+  const at = time === 'Yesterday' ? now - DAY : now;
+  return { ok: true, entry: { at, logged: now, side, spot, label: spotLabel || s.label, pain, soreness, context, time } };
+}
+/** Correct a saved entry: the old values are kept beside it (what was changed and when), never silently replaced. */
+export function correctSymptom(list = [], i, patch = {}, cond, now = Date.now()) {
+  const old = list[i]; if (!old) return { ok: false, why: 'That entry is no longer here.' };
+  const r = symptomEntry({ side: old.side, spot: old.spot, pain: old.pain, soreness: old.soreness, context: old.context, time: old.time, ...patch }, cond, old.logged || now);
+  if (!r.ok) return r;
+  const was = { side: old.side, spot: old.spot, label: old.label, pain: old.pain, soreness: old.soreness, context: old.context, time: old.time };
+  const next = [...list]; next[i] = { ...r.entry, at: old.at, logged: old.logged, edited: now, was: [...(old.was || []), { ...was, until: now }] };
+  return { ok: true, list: next };
+}
+
+/**
+ * Knee bend for the card: the latest knee-flexion reading on the injured side, with who measured it. A clinician's
+ * value and a phone estimate are labelled differently. No reading → null (no angle is drawn or written).
+ */
+export function kneeReading(plan) {
+  const side = plan?.injured === 'L' || plan?.injured === 'R' ? plan.injured : null;
+  const rows = [...(plan?.tests || [])].filter(t => t?.test === 'kneeFlexion').sort((a, b) => (b.at || 0) - (a.at || 0));
+  for (const t of rows) {
+    const v = side ? (fin(t[side]) ? t[side] : t.side === side && fin(t.value) ? t.value : null) : fin(t.value) ? t.value : null;
+    if (v == null) continue;
+    const m = t.method || 'camera';
+    const source = m === 'clinician' ? `Recorded by a clinician${t.by ? ` (${t.by})` : ''}` : m === 'entered' ? 'Typed in by you' : 'Phone estimate (about)';
+    return { value: Math.round(v), at: t.at || null, method: m, clinician: m === 'clinician', source };
+  }
+  return null;
+}
+
+/** The knee motion illustration: bend in degrees at time t ∈ [0, 1] (kit leg4d curve, 12° → 76° → 12°). Illustrative. */
+export const illustrativeBend = t => 12 + 64 * (0.5 - 0.5 * Math.cos(2 * Math.PI * (((t % 1) + 1) % 1)));
+
+/* ---------------- Brain ---------------- */
+
+export const FOCUS_MAX = 10;
+/** Today's self-rated focus (0–10). Only today can be set or changed; a bad value changes nothing. */
+export function setFocus(log = [], v, now = Date.now()) {
+  if (!Number.isInteger(v) || v < 0 || v > FOCUS_MAX) return [...log];
+  const k = localDay(now), list = [...log], i = list.findIndex(e => e.day === k);
+  if (i >= 0) list[i] = { ...list[i], v, edited: now }; else list.push({ day: k, at: now, v });
+  return list.sort((a, b) => a.day.localeCompare(b.day)).slice(-400);
+}
+export const focusOn = (log = [], day) => { const e = (log || []).find(x => x.day === day); return e && Number.isInteger(e.v) && e.v >= 0 && e.v <= FOCUS_MAX ? e.v : null; };
+
+const ENERGY_WORD = { 1: 'Low', 2: 'Steady', 3: 'High' };
+/**
+ * Seven wake days ending `end` (default today), oldest first. Each figure keeps its own unit and source:
+ * focus 0–10 (you rated), energy Low/Steady/High (you rated), sleep hours (the one sleep resolver). A day with no
+ * entry has null there: a gap in the chart, never 0. No combined score is made.
+ */
+export function brainWeek(S, { now = Date.now(), end = localDay(now) } = {}) {
+  const from = addDay(end, -6), sleep = new Map(sleepDays(S, { now, from, to: end }).map(d => [d.day, d]));
+  const mood = new Map((S?.moodLog || []).map(e => [e.day, e]));
+  return Array.from({ length: 7 }, (_, j) => {
+    const day = addDay(from, j), m = mood.get(day), sl = sleep.get(day), e = Number.isInteger(m?.energy) && ENERGY_WORD[m.energy] ? m.energy : null;
+    return { day, focus: focusOn(S?.brainCheck?.focus, day), energy: e, energyWord: e ? ENERGY_WORD[e] : null,
+      sleepH: sl?.h ?? null, sleepSrc: sl ? sl.src : null, future: day > localDay(now) };
+  });
+}
+/** Hours and minutes for a sleep figure: 7.5 → "7 h 30 min". */
+export const hm = h => { if (!fin(h)) return null; const m = Math.round(h * 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; };
+
+/* ---------------- Bloods ---------------- */
+
+const STALE_DAYS = 365; // [J] a result older than a year is shown with its date and "older than a year", never as current
+/** Body regions for the body view. Words describe the TEST, never the organ's condition. */
+export const BLOOD_REGIONS = Object.freeze([
+  { id: 'heart', label: 'Heart and blood vessels', about: 'Cholesterol and blood fats. These are linked to heart and blood-vessel health; they do not measure how the heart works.', ids: ['chol', 'ldl', 'hdl', 'nonhdl', 'tg', 'apob'], short: 'Heart', x: 57, y: 24 },
+  { id: 'liver', label: 'Liver tests', about: 'Enzymes and proteins often included in liver tests. A change can have several causes.', ids: ['alt', 'ast', 'alp', 'ggt', 'bili', 'albumin', 'tprot'], short: 'Liver', x: 46, y: 30 },
+  { id: 'kidney', label: 'Kidney tests', about: 'Filtration estimates and waste products. Other tests and your history add context.', ids: ['creat', 'egfr', 'urea', 'bun', 'urate'], short: 'Kidneys', x: 60, y: 36 },
+  { id: 'sugar', label: 'Blood sugar', about: 'A view of blood sugar. HbA1c reflects recent months; it does not measure how the pancreas works.', ids: ['hba1c', 'glucose', 'rglucose', 'insulin'], short: 'Blood sugar', x: 55, y: 33 },
+  { id: 'blood', label: 'Blood count and iron', about: 'Counts of blood cells and iron stores.', ids: ['hb', 'wbc', 'rbc', 'hct', 'mcv', 'mch', 'mchc', 'rdw', 'plt', 'neut', 'lymph', 'ferritin', 'iron', 'tibc', 'tsat', 'transferrin'], short: 'Blood count', x: 24, y: 33 },
+  { id: 'thyroid', label: 'Thyroid tests', about: 'Thyroid hormone tests.', ids: ['tsh', 'ft4', 'ft3'], short: 'Thyroid', x: 50, y: 14 },
+]);
+export const LUNGS = Object.freeze({ id: 'lungs', label: 'Lungs', short: 'Lungs', x: 39, y: 23 });
+const PULMONARY = new Set(['fev1', 'fvc', 'fev1fvc', 'pef', 'spirometry']);
+
+/**
+ * One saved result as the Studio shows it, or { ok: false, why } when it can't be shown as a number:
+ * unit that doesn't match the saved value, unknown marker, future date. Qualifier, unit, the lab's reference text,
+ * date and where it came from are all kept. "Confirmed by you" is separate from "Reviewed by a clinician".
+ */
+export function bloodRow(e, { now = Date.now(), sex } = {}) {
+  if (!e || e.deleted || e.deletedAt || e.demo) return null;
+  const m = marker(e.id);
+  if (!m || !validEntry(e)) return { ok: false, id: e?.id || '', name: m?.name || String(e?.id || 'Result'), why: 'This result can\'t be read: check its number and unit against your report.' };
+  if (!fin(e.at) || dayKey(e.at) > dayKey(now)) return { ok: false, id: e.id, name: m.name, why: 'The date on this result is in the future. Check it against your report.' };
+  if (fin(e.value) && typeof e.unit === 'string' && e.unit) {
+    const si = m.units.includes(e.unit) ? toSI(m, e.unit, e.value) : NaN;
+    if (!Number.isFinite(si) || Math.abs(si - e.si) > Math.max(1e-9, Math.abs(e.si) * 1e-6))
+      return { ok: false, id: e.id, name: m.name, date: dayKey(e.at), why: `The unit saved (${e.unit}) doesn't match this value. Check it against your report before reading it.` };
+  }
+  const q = ['', '<', '>', '<=', '>=', '≤', '≥'].includes(e.q ?? '') ? (e.q ?? '') : '';
+  const r = rangeFor(e, sex), ref = e.refText ? String(e.refText) : r.source === 'lab' ? [r.lo, r.hi].map(x => (x == null ? '' : x)).join('–') + ' (your lab)' : null;
+  const where = r.source === 'lab' && !q ? whereIn(e.si, r) : null; // a "<5" or ">90" is never placed against a range
+  const stale = now - e.at > STALE_DAYS * DAY;
+  return {
+    ok: true, id: e.id, name: m.name, at: e.at, date: dayKey(e.at), value: fin(e.value) ? e.value : null, unit: e.unit || m.units[0], q,
+    ref: ref || 'No reference range saved', refFromLab: !!ref, where, stale,
+    confirmed: ['typed', 'report'].includes(e.via) && e.confirmed !== false ? 'Confirmed by you' : 'Not confirmed by you',
+    clinician: e.clinicianReviewed === true ? 'Reviewed by a clinician' : 'Not reviewed by a clinician',
+    source: (e.via === 'typed' ? 'Typed in by you' : e.via === 'report' ? 'From a report you checked' : 'Imported') + (e.edited ? ' · edited' : '') + (typeof e.source === 'string' && e.source.trim() ? ' · ' + e.source.trim() : ''),
+  };
+}
+
+/**
+ * The body view: 2–4 callouts from what was saved (regions with at least one readable result, most recent first,
+ * at most 3) plus Lungs, which says "Lung function not assessed" when there is no pulmonary test. With nothing saved:
+ * no callouts at all, only the way to add a report.
+ */
+export function bloodBody(bloods = [], { now = Date.now(), sex } = {}) {
+  const rows = (Array.isArray(bloods) ? bloods : []).map(e => bloodRow(e, { now, sex })).filter(Boolean);
+  const good = rows.filter(r => r.ok), bad = rows.filter(r => !r.ok);
+  const regions = BLOOD_REGIONS.map(g => {
+    const rs = good.filter(r => g.ids.includes(r.id)).sort((a, b) => b.at - a.at);
+    return { ...g, rows: rs, days: [...new Set(rs.map(r => r.date))].sort(), latest: rs[0]?.at ?? null, count: new Set(rs.map(r => r.id)).size };
+  }).filter(g => g.rows.length).sort((a, b) => b.latest - a.latest);
+  const lungsTested = (Array.isArray(bloods) ? bloods : []).some(e => PULMONARY.has(e?.id) && !e.deleted);
+  const callouts = regions.slice(0, 3).map(g => ({ id: g.id, label: g.short, x: g.x, y: g.y, words: `${g.count} test${g.count === 1 ? '' : 's'} saved` }));
+  if (good.length) callouts.push({ id: 'lungs', label: LUNGS.label, x: LUNGS.x, y: LUNGS.y, words: lungsTested ? 'Lung test saved' : 'Lung function not assessed', notAssessed: !lungsTested });
+  return { regions, callouts, unreadable: bad, total: good.length, lungsAssessed: lungsTested };
+}
+
+/** Records for one region on or before a report day (the time scrubber): the latest result of each test by then. */
+export function regionAt(region, day) {
+  const by = new Map();
+  for (const r of region?.rows || []) if (r.date <= day && (!by.has(r.id) || by.get(r.id).at < r.at)) by.set(r.id, r);
+  return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** A shared or report view of a region: names, dates and counts only. No value, unit or range leaves the phone. */
+export const sharedRegion = region => ({ label: region.label, tests: [...new Set((region.rows || []).map(r => r.name))], days: region.days || [] });
+
+/** Fitness from a watch and from a clinic test are separate observations: never merged, never averaged. */
+export function vo2Sources(S) {
+  const watch = (S?.health?.data?.vo2 || S?.health?.vo2 || []).filter(x => fin(x?.v ?? x?.value)).map(x => ({ v: x.v ?? x.value, at: x.at ?? x.date ?? null, source: 'Watch estimate' }));
+  const clinic = (S?.longevity?.tests || []).filter(t => /vo2/i.test(t?.id || t?.test || '') && fin(t?.value)).map(t => ({ v: t.value, at: t.at ?? null, source: 'Clinic test' }));
+  return { watch: watch.sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null, clinic: clinic.sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null };
+}

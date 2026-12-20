@@ -649,6 +649,9 @@ function tab(id, how) {
   if (id === 'food') { renderFood(); import('./bowl-ui.js').then(m => m.renderBowls($('#foodBowls'), { S, persist: () => persist(), toast: m2 => toast(m2) })).catch(e => console.warn('My bowls', e)); }
   if (id === 'scan') $('#hipWrap').hidden = S.profile.sex === 'male';
   studioPaint(id); // Studio only: Home, Nutrition, Train and their sub-screens (no-op when the gate is closed)
+  // Studio pages for health, brain and rehab (20 Dec 2026, js/studio-health.js): only behind the Studio gate; every route
+  // change is passed on so 4D views are disposed on exit.
+  if (isStudio()) import('./studio-health.js').then(m => m.studioHealth(id, { S, persist: () => persist(), tab: (to, how) => tab(to, how), toast: m2 => toast(m2) })).catch(e => console.warn('studio health', e));
   backnav.arrive(id);
 }
 backnav.initEdgeSwipe();
