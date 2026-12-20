@@ -60,7 +60,22 @@ Not changed: sync, the owner check itself, the storage key, the stored shape (ap
   revision, new phone, and save cost. On the old `js/store.js` it fails at the first check.
 - `tests/store-twotab.cjs` (new browser test, two tabs + a write during start-up + another account): before the fix
   **5 of 6 data checks FAIL**; after: **all pass in Asia/Dubai and Asia/Karachi**.
-- Storage-heavy browser tests, through the lock, both zones, on the final code: see the table at the end.
+- Storage-heavy browser tests, through the lock, both zones, on the final code (commit bc707a1a):
+
+| file | Asia/Dubai | Asia/Karachi |
+|---|---|---|
+| store-twotab.cjs (new) | 7 ok, 0 fail | 7 ok, 0 fail |
+| owner-refusal.cjs | 16 ok, 0 fail | 16 ok, 0 fail |
+| worklog-ui.cjs | 25 ok, 0 fail | 25 ok, 0 fail |
+| e2e.cjs | 375 ok, ALL PASS | 375 ok, ALL PASS |
+| food.e2e.cjs | 263 ok, 1 fail | 263 ok, 1 fail |
+
+  The one food.e2e failure ("supplement guide: PCOS adds myo-inositol…") fails identically on the code before this
+  branch (263 ok, 1 fail): pre-existing, not touched here.
+- Unit suite (all 507 files of `npm run test:unit`, each run alone so one failure does not hide the rest): Asia/Dubai
+  506 pass, 1 fail (journey-trust, pre-existing); Asia/Karachi 503 pass, 4 not passing (journey-trust pre-existing;
+  study100k-evaluator and -ledger refuse to run outside Dubai by design; domaintrain-perf timing flake, passed 2 of 2
+  reruns). Details below.
 - `tests/dept-reliability.test.mjs`: the restore pattern now also accepts `store.save(data, { replace: true })` (dated
   comment; the "a restore that cannot be saved does not say Restored" rule is unchanged).
 
@@ -100,6 +115,6 @@ writer was detected.
 - `journey-trust.test.mjs` 2 checks ("changed to No…", "legacy record saved with at only"): fail the same way on
   the code before this branch (date-dependent).
 - `domaintrain-perf.test.mjs` "monthly report under 100 ms at ×4": timing flake under machine load (25 ms × 4 ≈ 101
-  ms); passes 2 of 3 runs alone; does not touch `js/store.js`.
+  ms); failed in 1 of 3 Dubai runs and 1 of 3 Karachi runs, passes alone; does not use `js/store.js`.
 - `study100k-*.test.mjs` refuse to run under Asia/Karachi by design ("Run with TZ=Asia/Dubai"), which stops
   `npm run test:unit` in that zone; the remaining files were run one by one.
