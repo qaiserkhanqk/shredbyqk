@@ -108,4 +108,15 @@ row: granting the camera never counts as consent to upload, and a consent never 
 
 ## Suite runs
 
-(filled in below after the runs)
+`npm run test:unit` (501 commands), Asia/Dubai and Asia/Karachi, machine load average 56–219 (other helpers running):
+
+- Everything passes except these, none caused by this branch (each checked against base 18426465 in a scratch copy):
+  - `tests/domaintrain-perf.test.mjs`: "food search: one letter" and "monthly report" over the 100 ms budget at ×4
+    (25–50 ms measured). Timing under heavy load; base fails the same way under the same load (3 alternating runs
+    each: base 30–44 ms, branch 30–50 ms). Neither path is touched here. Needs a re-run on a quiet machine.
+  - `tests/journey-trust.test.mjs`: 2 failures ("dated today" vs "Yesterday"); base fails identically today. A date
+    boundary in that test, not this branch.
+  - `tests/study100k-evaluator.test.mjs`, `tests/study100k-ledger.test.mjs` in Karachi: they refuse to run outside
+    Asia/Dubai by design (exit 2, "Run with TZ=Asia/Dubai"); they pass in Dubai.
+- Because the chain stops at the first failure, the 200 commands after `domaintrain-perf` were run one by one in both
+  zones with the same environment (script: `consent-rest.sh` in the session scratchpad).
