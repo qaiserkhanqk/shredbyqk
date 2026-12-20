@@ -8,6 +8,9 @@
 // accept ('use'|'later'), cycle ('explore'|'sleep'|'later': answers the private Cycle offer at stage 7), tap ('click' default, or 'tap' for touch contexts),
 // short (19 Dec 2026: the "Build my plan" short path behind the shortPlan launch switch: no body, food, extras or bloods
 // screens). Returns the number of taps it made (fills are not taps), so tests can report real tap counts.
+// 20 Dec 2026 (pre-launch simplicity pass): in the short path the safety question "Any limits on exercise?" must be
+// answered. Physical and sport routes ask it on the week screen (no Lifestyle screen); hybrid, rehab and wellbeing on a
+// one-question Lifestyle screen that moves on by itself. limit: 'none' (default) or a place, e.g. 'Knee'.
 const AREA = { physical: 'physical', sport: 'performance', hybrid: 'hybrid', rehab: 'rehab', wellbeing: 'mental' };
 async function signUp(p, o = {}) {
   const route = o.route || 'physical', how = o.tap || 'click'; let taps = 0;
@@ -24,16 +27,19 @@ async function signUp(p, o = {}) {
   // Stage 3 · Primary goal
   await tap(`#obAreas [data-area=${AREA[route]}]`);
   // Stage 4 · Lifestyle
-  if (o.work) await tap(`#obWork [data-work=${o.work}]`);
-  await tap('#obLifeSkip');
+  const trainScreen = route === 'physical' || route === 'sport';
+  const answerLimit = async () => { if (o.limit && o.limit !== 'none') { await tap('#obLimit [data-limit=yes]'); await tap(`#obLimitWhere [data-limwhere="${o.limit}"]`); } else await tap('#obLimit [data-limit=none]'); };
+  if (o.short) { if (!trainScreen) await answerLimit(); }
+  else { if (o.work) await tap(`#obWork [data-work=${o.work}]`); await tap('#obLifeSkip'); }
   // Stage 5 · route questions
-  if (route === 'physical') { await tap(o.goal ? `#obGoals [data-goal=${o.goal}]` : '#obGoals [data-goal]'); if (o.days) await tap(`#obDaysN [data-daysn="${o.days}"]`); await tap('#obTrainNext'); }
+  if (route === 'physical') { await tap(o.goal ? `#obGoals [data-goal=${o.goal}]` : '#obGoals [data-goal]'); if (o.days) await tap(`#obDaysN [data-daysn="${o.days}"]`); if (o.short) await answerLimit(); await tap('#obTrainNext'); }
   if (route === 'sport') {
     await tap(o.sport ? `#obSports [data-obsport=${o.sport}]` : '#obSports [data-obsport]');
     await tap(o.role ? `#obRoles [data-obrole=${o.role}]` : '#obRoles [data-obrole]');
     if (o.level) await tap(`#obLevels [data-level=${o.level}]`);
     if (o.season) await tap(`#obSeason [data-season=${o.season}]`);
     if (o.days) await tap(`#obDaysN [data-daysn="${o.days}"]`);
+    if (o.short) await answerLimit();
     await tap('#obTrainNext');
   }
   if (route === 'hybrid') await tap('#obHybridNext');

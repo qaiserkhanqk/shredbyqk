@@ -43,7 +43,11 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       counts[tag] = toPreview + 1;
       check(`${tag}: ends on Home with the plan`, await p.evaluate(() => document.querySelector('.screen.on')?.id === 'today' && document.querySelector('#welcome').hidden));
       if (short) {
-        check('short: the Lifestyle screen (injury or limitation) is still asked', seen.includes('obLife'), seen.join());
+        // 20 Dec 2026 (pre-launch simplicity pass): the physical route no longer opens the Lifestyle screen in the short
+        // path; its safety question ("Any limits on exercise?") moved onto the week screen and must be answered there.
+        // The check is the same safety guarantee, stricter: the question was shown AND answered (not skipped).
+        const S0 = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'));
+        check('short: the limitation question is still asked, and answered before the plan', seen.includes('obTrain') && (S0.profile?.limitationNone === true || !!S0.profile?.limitation), JSON.stringify({ seen, none: S0.profile?.limitationNone, lim: S0.profile?.limitation }));
         check('short: body measurements, food, health extras and blood results are not asked now', !['obBody', 'obFood', 'obMind', 'obBloods'].some(id => seen.includes(id)), seen.join());
         const S = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'));
         check('short: nothing was invented for what was not asked (no weight, height or food target)', !S.profile?.weightKg && !S.profile?.heightCm, JSON.stringify({ w: S.profile?.weightKg, h: S.profile?.heightCm }));
@@ -54,7 +58,9 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
     }
     console.log(`taps to Home: full sign-up ${counts.full}, short path ${counts.short}`);
     check('the full sign-up is unchanged (11 taps on the physical route)', counts.full === 11, counts.full);
-    check('the short path is shorter (7 taps: start, About you, goal area, Lifestyle, goal, training, Done)', counts.short === 7, counts.short);
+    // 20 Dec 2026: still 7 taps, now with the limit answered instead of skipped: start, About you, goal area, goal,
+    // "No limits", the week's Next, Done (one screen fewer: Lifestyle's work, experience and shifts are not asked).
+    check('the short path is shorter (7 taps: start, About you, goal area, goal, limits answered, week, Done)', counts.short === 7, counts.short);
     check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   } catch (e) { check('run completed', false, e.stack); }
   await b.close();
