@@ -87,7 +87,7 @@ saved results still show. Watch VO₂ max and a clinic test are kept as separate
 ## Results (browser emulation unless marked unit)
 
 - `tests/studio-health.test.mjs` (unit): **67 checks pass** in Asia/Dubai and Asia/Karachi.
-- `tests/studio-health-ui.cjs`: **all 74 checks pass** (Asia/Dubai). Passed twice in a row on the final code. Emulated knee: 1.2–1.6 frames a second playing (so it paused itself on its frame with the note), 2.2–2.7 while turned. Every route at 320, 375, 390, 402 and 430 px: no sideways scroll, a Studio
+- `tests/studio-health-ui.cjs`: **all 74 checks pass** on the final code, run with the test runner in Asia/Dubai and again in Asia/Karachi (the run before the last small change also passed). Emulated knee: 1.2–1.6 frames a second playing (so it paused itself on its frame with the note), 2.2–2.7 while turned. Every route at 320, 375, 390, 402 and 430 px: no sideways scroll, a Studio
   panel on the screen it opens, no page errors. Screenshots: `docs/review/studio-2026-12-20/shots/health-brain-rehab/`
   (`<route>-<width>.webp`, 95 files).
 - Classic unchanged, run through the lock: `anatomy-viewer-ui` 29/29, `rehab-scan-ui` all passed, `organ-records-ui` passed
