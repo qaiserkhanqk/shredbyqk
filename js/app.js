@@ -299,6 +299,10 @@ import { initMindView } from './mindview.js'; // Mind: Mental Health / Brain Opt
 import * as HH from './healthhub.js'; // Health tab: Mind and Longevity in one place (UX & retention master brief, 16 Dec 2026)
 import { initTalk, renderTalk, renderRemember, renderMembership } from './talk-ui.js'; // Talk to QK, What QK remembers, Membership (17 Dec 2026)
 import { initHelp, renderHelp, renderMindHelp } from './helpnow-ui.js'; // Help now + "What would help right now?" (offline, QK brief 12 Dec) // Settings → Deep analysis key (hidden unless switched on)
+// js/studio-health.js once loaded (Studio only). Declared before any code that can call tab(): a route restored at start
+// calls studioHealthRoute() long before the end of this file is evaluated (20 Dec 2026, area gaps: a `let` there was in
+// its temporal dead zone on a reload onto a health route, and the app stopped starting).
+let stHealthMod = null, stHealthLoad = null;
 
 // Client visual preview (kit patch 02), extended 20 Dec 2026 into the QK Studio shell gate (js/studio-shell.js):
 // ?qkTheme=studio for one load, ?qkTheme=classic to force classic, else the owner launch switch studioShell (off).
@@ -9163,7 +9167,6 @@ document.addEventListener('click', async e => {
 /* ---------- QK Studio: Home, Nutrition, Train, Workout, Hybrid, Progress, Report and Board (20 Dec 2026, QK Wellness Lab
    brief §04-§06; js/studio-home.js). Gate closed: nothing here runs and nothing is loaded. The Studio block calls these
    classic functions, so routing, consent, safety flows, undo and duplicate guards stay the classic ones. ---------- */
-let stHealthMod = null, stHealthLoad = null; // js/studio-health.js once loaded (Studio only)
 function studioHealthRoute(id) {
   const ctx = { S, persist: () => persist(), tab: (to, how) => tab(to, how), toast: m2 => toast(m2) };
   if (stHealthMod) { try { stHealthMod.studioHealth(id, ctx); } catch (e) { console.warn('studio health', e); } return; }
