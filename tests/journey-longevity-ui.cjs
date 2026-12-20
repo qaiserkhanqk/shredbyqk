@@ -52,7 +52,12 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     check('19 hiding details on Home keeps the Longevity row', (await lgRows()).includes('cycle'));
     await seed(`S => { S.prefs = { ...(S.prefs || {}), cycleHidden: true }; }`);
     check('19 a hidden Cycle feature has no Longevity row', !(await lgRows()).includes('cycle'));
-    check('19 a hidden Cycle feature has no entry in Me', await p.evaluate(() => { const b = document.querySelector('#meCycle'); return !b || b.hidden; }));
+    // 20 Dec 2026 (QK decision L): hiding Cycle never locks anyone out of their own records. Me keeps its entry for
+    // someone who tracks or has saved periods (where the switch to show it again lives); otherwise there is none.
+    check('19 a hidden Cycle feature: Me keeps an entry only for someone with her own Cycle records', await p.evaluate(async () => {
+      const F = await import('/js/cycle/flags.js'), S = window.__shred.S, b = document.querySelector('#meCycle');
+      const own = !!F.readFlags().cycleTracking || !!S.cycle?.on || !!S.cycle?.periods?.length;
+      return own ? !!b && !b.hidden : (!b || b.hidden); }));
     check('19 a hidden Cycle feature has no Home card', await p.evaluate(() => { const b = document.querySelector('#homeCycle'); return !b || b.hidden; }));
     await p.evaluate(() => localStorage.removeItem('qk_cycle_home_discreet'));
     await seed(`S => { S.prefs = { ...(S.prefs || {}), cycleHidden: false }; }`);
