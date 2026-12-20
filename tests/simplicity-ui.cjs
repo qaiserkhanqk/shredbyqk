@@ -72,8 +72,9 @@ const report = {}; // numbers for the area report, printed as JSON at the end
           const taps = await signUp(p, { route, short, name: 'Sana', gender: 'woman', age: 34, finish: false });
           const seen = await p.evaluate(() => window.__seen), qs = await p.evaluate(() => window.__qs);
           await p.click('#obDone'); await p.waitForTimeout(700);
-          const st = await S(p), onHome = await p.evaluate(() => document.querySelector('.screen.on')?.id === 'today' && document.querySelector('#welcome').hidden);
-          report.signup[tag] = { taps: taps + 1, screens: seen.filter(s => s !== 'ob3').length, questions: qs, seen };
+          // rehab opens Rehab's safety questions straight after Home (js/homeplan.js afterSetup: safety first), by design
+          const st = await S(p), onHome = await p.evaluate(r => (document.querySelector('.screen.on')?.id === 'today' || (r === 'rehab' && document.querySelector('.screen.on')?.id === 'rehab')) && document.querySelector('#welcome').hidden, route);
+          report.signup[tag] = { toPreview: taps, taps: taps + 1, screens: seen.filter(s => s !== 'ob3').length, questions: qs, seen };
           check(`A ${tag}: reaches Home (${taps + 1} taps, ${seen.length} screens)`, onHome, JSON.stringify({ seen }));
           check(`A ${tag}: age and sex recorded (the eligibility answers are still asked)`, st.profile?.age === 34 && st.profile?.gender === 'woman', JSON.stringify({ age: st.profile?.age, g: st.profile?.gender }));
           const limitShown = seen.includes('obLife') || seen.includes('obTrain') && short;
@@ -155,7 +156,7 @@ const report = {}; // numbers for the area report, printed as JSON at the end
         await p.click('#obMake'); await p.fill('#aboutYears', '29'); await p.click('#aboutNext'); await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal]'); await p.waitForTimeout(200);
         const hs = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1 || document.querySelector('#welcome').scrollWidth > innerWidth + 1);
         check('T 200% text, 320 px: the week screen (with the limit question) does not scroll sideways', !hs);
-        await shot(p, 'signup-short-week-320-200pct.png', true);
+        await shot(p, 'signup-short-week-320-200pct.png'); // viewport only: the sign-up is a fixed overlay, a full-page shot shows the app behind it
       } catch (e) { check('T 200% sign-up: run', false, e.message.split('\n')[0]); }
       await c.close();
     }
@@ -169,14 +170,14 @@ const report = {}; // numbers for the area report, printed as JSON at the end
           await p.keyboard.press('Tab');
           const f = await p.evaluate(async scope => {
             await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-            const el = document.activeElement; if (!el || el === document.body || !el.closest(scope)) return el && el !== document.body ? { out: true } : null;
+            const el = document.activeElement; if (!el || el === document.body || !el.closest(scope)) return el && el !== document.body ? { out: true, name: (el.id || el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40), visibleOnScreen: el.getBoundingClientRect().width > 0 && !!el.closest('.screen.on, .tabs, header') } : null;
             const st = e => { const c = getComputedStyle(e); return [c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0 ? c.outlineStyle + c.outlineWidth + c.outlineColor : '', c.boxShadow, c.backgroundColor, c.borderColor].join('|'); };
             const on = st(el); el.blur(); await new Promise(r => requestAnimationFrame(r)); const off = st(el); el.focus({ preventScroll: true }); await new Promise(r => requestAnimationFrame(r));
             const r = el.getBoundingClientRect(), t = document.querySelector('.tabs:not([hidden])')?.getBoundingClientRect().top ?? innerHeight;
-            const under = (document.querySelector('#welcome')?.hidden !== false) && r.top >= t - 1 && r.bottom > t;
+            const under = (document.querySelector('#welcome')?.hidden !== false) && !el.closest('.tabs') && r.top >= t - 1 && r.bottom > t; // the tab bar's own buttons are not covered by it
             return { name: (el.getAttribute('aria-label') || el.textContent || el.id || el.tagName).trim().slice(0, 40), visible: on !== off, under };
           }, scope);
-          if (!f) continue; if (f.out) break; out.push(f);
+          if (!f) continue; if (f.out) { out.escaped = f; break; } out.push(f);
         }
         return out;
       };
@@ -189,8 +190,9 @@ const report = {}; // numbers for the area report, printed as JSON at the end
         await c.close(); }
       { const { c, p } = await open(375, 667, { short: true }); await p.click('#obMake'); await p.waitForTimeout(200);
         const r = await focusRun(p, '#welcome', 20); const bad = r.filter(x => !x.visible);
-        report.focusSignup = { stops: r.length, noVisibleChange: bad.map(x => x.name) };
-        check(`K sign-up About you: ${r.length} Tab stops, every one shows a visible focus change`, r.length >= 3 && !bad.length, bad.map(x => x.name).join(' | '));
+        report.focusSignup = { stops: r.map(x => x.name), noVisibleChange: bad.map(x => x.name), escaped: r.escaped || null };
+        check(`K sign-up About you: ${r.length} Tab stops, every one shows a visible focus change`, r.length >= 3 && !bad.length, JSON.stringify(report.focusSignup));
+        check('K sign-up: Tab stays inside the sign-up screen (never reaches the app behind it)', !r.escaped || !r.escaped.visibleOnScreen, JSON.stringify(r.escaped));
         await c.close(); }
     }
 

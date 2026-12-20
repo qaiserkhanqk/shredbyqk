@@ -2739,6 +2739,10 @@ details.hy-hero-day[open] > summary .chev { transform: rotate(90deg); }
 .hs-txt .eyebrow { white-space: normal; }
 .hs-start { color: var(--text); font-weight: 600; }
 .hs-wins { display: flex; min-width: 0; gap: 8px; align-items: flex-start; width: 100%; min-height: 44px; text-align: left; border: 1px solid var(--line); background: var(--surface-2); color: inherit; font: inherit; border-radius: 14px; padding: 10px 12px; cursor: pointer; overflow-wrap: anywhere; }
+/* 20 Dec 2026 (pre-launch simplicity pass, 200% text at 320 px): "See my wins" drops under the line instead of squeezing
+   it to one word per row. */
+.hs-wins { flex-wrap: wrap; }
+.hs-wins > span:nth-child(2) { flex: 1 1 9em; min-width: 0; }
 .hs-wins-n { flex: none; width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--surface-3); font-size: 12px; }
 .hs-cheer { border-color: var(--good, #6fcf97); }
 .hs-cheer .hs-wins-n { background: var(--good, #6fcf97); color: #06120b; animation: hs-pop .6s ease-out 1; }

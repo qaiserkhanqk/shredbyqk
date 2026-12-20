@@ -5053,6 +5053,15 @@ document.addEventListener('click', e => {
   $('#privacySheet').hidden = false; $('#privacyClose').focus();
 });
 $('#privacyClose').onclick = () => { $('#privacySheet').hidden = true; };
+// 20 Dec 2026 (pre-launch simplicity pass, real Tab presses in tests/simplicity-ui.cjs K): while sign-up is open, the app
+// behind it (header with Talk to QK, the screens, the tab bar) is inert, so keyboard and screen-reader focus stay in the
+// sign-up instead of wandering into buttons that sit under the overlay. The sheets sign-up opens (privacy, sign-in) live
+// outside .app and stay usable. Watching the hidden attribute covers every place that opens or closes #welcome.
+{
+  const behind = () => [document.querySelector('body > .app'), $('#chatFab'), document.querySelector('body > .tabs')].filter(Boolean);
+  const sync = () => { const on = !$('#welcome').hidden; for (const el of behind()) el.inert = on; };
+  new MutationObserver(sync).observe($('#welcome'), { attributes: true, attributeFilter: ['hidden'] }); sync();
+}
 // Delete all my data (A-to-Z #8): everything this app keeps on the phone, after typing DELETE. localStorage belongs to
 // this app's origin only; IndexedDB holds photos, skin checks, hair photos, voice cues and the cycle's encrypted store.
 const APP_DBS = ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred-studio', 'shred_cycle_keys'];
@@ -8797,6 +8806,8 @@ async function showCoachLink() {
   try { if (cloud?.signedIn) { const r = await owner.during(cloud, c => c.me()); if (r !== undefined) l.hidden = r?.role !== 'coach'; } } catch {} // an answer for an earlier session is dropped (js/owner.js)
 }
 
+// 20 Dec 2026 (pre-launch simplicity pass): the tour's Next is a quiet button, not a second filled one. At 430 px the
+// tour sits on the first screen with today's action, and Home keeps ONE primary button (tests/simplicity-ui.cjs H).
 function guideCard() {
   const P = S.prefs || {}, st = S.profile?.startedAt;
   if (P.guided || !st || Date.now() - st > 3 * 864e5) return '';
@@ -8804,7 +8815,7 @@ function guideCard() {
   // The spotlight only while Home is open, so two tabs never look selected at once (flow review 2026-12-06 #1).
   setTimeout(() => { $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); if ($('#today')?.classList.contains('on')) $(g.spot)?.classList.add('guide-spot'); }, 0);
   return `<div class="card stack guide-card" id="guideCard"><span class="eyebrow">${esc(S.prefs?.botName || 'Muhammad')} · ${i + 1} of ${GUIDE.length}</span><p style="margin:0">${esc(g.text)}</p>
-    <div class="row" style="gap:8px"><button type="button" class="cta" data-guide="next">${i === GUIDE.length - 1 ? 'Got it' : 'Next'}</button>${i < GUIDE.length - 1 ? '<button type="button" class="linkbtn" data-guide="skip">Skip</button>' : ''}</div></div>`;
+    <div class="row" style="gap:8px"><button type="button" class="ghost" data-guide="next">${i === GUIDE.length - 1 ? 'Got it' : 'Next'}</button>${i < GUIDE.length - 1 ? '<button type="button" class="linkbtn" data-guide="skip">Skip</button>' : ''}</div></div>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-guide]'); if (!b) return;
