@@ -36,6 +36,9 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await p.click('.tabs [data-tab=today]'); await wait(600);
     const tile = await p.evaluate(() => document.querySelector('#scoreCard [data-score=sleep]')?.textContent.replace(/\s+/g, ' ').trim() || '');
     check('18 Home Sleep tile shows 7.5 h from recorded nights', /7\.5/.test(tile), tile);
+    // 20 Dec 2026: Home's eight tiles now sit one tap away under "All scores" (#hsAll, js/scoreview.js); open it first,
+    // as tests/food.e2e.cjs does. The check on the tile and its panel is unchanged.
+    if (await p.$('#hsAllBtn[aria-expanded=false]')) { await p.click('#hsAllBtn'); await wait(200); }
     await p.click('#scoreCard [data-score=sleep]'); await wait(250);
     const det = await text('#hsTileDetail');
     check('18 the panel names the device source and the coverage', /watch, ring or phone/.test(det) && /7 of the last 7 nights/.test(det) && !/Enter your hours on at least 2/.test(det), det);
