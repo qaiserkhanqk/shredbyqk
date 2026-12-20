@@ -101,10 +101,13 @@ const rehabWith = (flagAck, extra = {}) => ({ rehab: { active: { cond: 'pfps', p
   ok('after a reload the same step and row come back', LG.startHere(BIO.tiles(restored), { now, S: restored })?.go === 'senses' && LG.records(BIO.tiles(restored), restored).find(r => r.id === 'senses').look);
   // A mistaken answer changed: both places recompute from the same answers.
   const fixed = { senses: { answers: { eyeUrgent: false }, answeredAt: now } };
-  const t2 = LG.startHere(BIO.tiles(fixed), { now, S: fixed }), r2 = LG.records(BIO.tiles(fixed), fixed).find(r => r.id === 'senses');
+  // 20 Dec 2026: records() dates rows against the real clock while this file pins `now` to 19 Dec, so these two checks
+  // only passed on 19 Dec. The clock is now pinned to the same `now` for those calls; the assertions are unchanged.
+  const atNow = fn => { const real = Date.now; Date.now = () => now; try { return fn(); } finally { Date.now = real; } };
+  const t2 = LG.startHere(BIO.tiles(fixed), { now, S: fixed }), r2 = atNow(() => LG.records(BIO.tiles(fixed), fixed).find(r => r.id === 'senses'));
   ok('changed to No: no longer first, row no longer flagged, dated today', t2?.go !== 'senses' && !r2.look && r2.when === 'Today', { t2, r2 });
   ok('emergency outranks urgent', LG.startHere([], { now, S: { senses: { answers: { eyeUrgent: true, suddenSight: true } } } })?.line === URGENT.suddenSight.head);
-  ok('legacy record saved with "at" only is dated by it', LG.records([], { senses: { at: now - DAY, answers: { near: true } } }).find(r => r.id === 'senses').when === 'Yesterday');
+  ok('legacy record saved with "at" only is dated by it', atNow(() => LG.records([], { senses: { at: now - DAY, answers: { near: true } } }).find(r => r.id === 'senses').when) === 'Yesterday');
   ok('very old answers with no date read "Answered", not "Not checked yet"', LG.records([], { senses: { answers: { near: false } } }).find(r => r.id === 'senses').when === 'Answered');
   ok('nothing answered: still "Not checked yet" (no invented record)', LG.records([], { senses: { answers: {} } }).find(r => r.id === 'senses').when === 'Not checked yet');
   ok('without the app state (old caller) startHere is unchanged', LG.startHere(BIO.tiles(S), { now })?.go !== 'senses');
