@@ -99,7 +99,22 @@ what no run here covered; **blocker**, what stands between this and a client usi
 |---|---|---|
 | The brief's 28 checks | 28 / 28 | 28 / 28 |
 | Logic (`test:unit`, 499 files incl. the new journey-integration) | **499 / 499** | 497 / 499: the 2 left are study tests that run only in Dubai time by design |
-| Screens (`test:e2e`) | PENDING | PENDING |
+| Screens (`test:e2e`, 138 files), full run | 135 / 138 | 136 / 138 |
+| The failures, rerun alone after fixes | all pass | all pass |
+
+What the screen failures were, and what changed:
+
+- **Longevity journey test** (both zones): after the Home merge the eight tiles sit behind "All scores", and the test
+  tapped a hidden tile. The test now opens All scores first, as other tests already do (882b8031). 12 / 12 in both zones.
+- **Workout complete, 3 checks** (both zones): a test fixture moved old sets 18 days back but left the workout day they
+  carry as today, so the summary (one workout by its id, check 08) showed that old workout (60 kg). The fixture now moves
+  both together (206f2591). The checks are unchanged. Found by reproducing it outside the test; the app rule is the
+  intended one (`tests/journey-training.test.mjs` asks for an earlier workout of the same day by its id).
+- **Fitness Age heart-rate prefill** (both zones): showed 77 instead of 72 in the three runs made while other browser
+  tests were running at the same time; passed in all three quiet runs. The stored readings and the app's calculation
+  were checked and are right (72). The cause of the race is **not identified**; it is listed under Open items.
+- **Entry links** (Dubai, full run only): passed alone. Load-related.
+- `e2e.cjs` after both fixes, alone: **374 / 374 in Dubai and 374 / 374 in Karachi**.
 
 Not run (they need a live server or a phone): `cloud-e2e.cjs`, `tests/ios/run-iphone.mjs`. Both were updated for the new
 Home wording.
@@ -175,3 +190,9 @@ What to record:
 - **Coach:** dashboard food block and the Performance Lab sample in a browser.
 - **Clinical / physio:** self-clearing an urgent rehab sign; the new gate wording; rehab reminders after a warning.
 - **QK:** the decisions in the table above.
+
+## Open items
+
+- **Fitness Age heart-rate prefill under load:** in `tests/e2e.cjs`, the box showed a newer tap reading (77) instead of
+  the lowest camera reading (72) only while other browser tests ran at the same time. Quiet runs pass. Next step: rerun
+  with a trace on a busy machine to see what fills the box before the screen's own render.
