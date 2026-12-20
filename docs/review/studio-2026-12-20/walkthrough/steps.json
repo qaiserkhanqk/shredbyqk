@@ -1,8 +1,8 @@
 {
- "made": "2026-12-20T09:40:23.524Z",
+ "made": "2026-12-20T10:34:12.043Z",
  "note": "browser emulation (headless Chromium), made-up person",
  "video": "docs/review/studio-2026-12-20/walkthrough/studio-walkthrough.webm",
- "bytes": 3462451,
+ "bytes": 3835699,
  "pageErrors": [],
  "steps": [
   {
@@ -32,8 +32,8 @@
   },
   {
    "step": "6. Ask QK → original task",
-   "ran": false,
-   "note": "no Ask QK entry found"
+   "ran": true,
+   "note": "from \"About your day\" on Coach (Nutrition has no Ask QK button on this branch yet); back on talk"
   }
  ]
 }
