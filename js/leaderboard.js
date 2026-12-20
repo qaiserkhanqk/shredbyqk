@@ -124,7 +124,7 @@ export function weekScore(S, ws = null, now = Date.now(), opts = {}) {
   ws ??= compWeekStartFor(S, now); // competition week on the community clock, brief competition integrity 5
   const tz = opts.tz || zoneAt(S, ws), rule = opts.rule === 'v1' || opts.rule === 'v2' ? opts.rule : SCORING.ruleFor(S, ws);
   const dayOf = opts.tz ? (t => keyOf(t, tz)) : (t => compDayKey(S, t));
-  const wsKey = opts.tz ? keyOf(ws, tz) : compWeekKeyFor(S, ws), sunKey = addDays(wsKey, 6), today = dayOf(now);
+  const wsKey = dayOf(ws), sunKey = addDays(wsKey, 6), today = dayOf(now); // the day ws falls on, as before (a switch instant is the new Monday)
   const we = ws + 7 * DAY;
   const ev = compRecords(S, { from: wsKey, to: sunKey, now, tz, dayOf });
   const loggedDays = ev.trainDays.size;

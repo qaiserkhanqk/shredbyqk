@@ -106,7 +106,10 @@ const DAY = 864e5, now = Date.now();
   ok('unknown age: row allowed (the Cycle screen asks), offer withheld', rows({ profile: { sex: 'female' } }).some(r => r.id === 'cycle') && !CV.cycleOffered({ profile: { gender: 'woman' } }));
   ok('tracking switched on with no sex on file: row shown when the caller passes tracking', LG.records([], { profile: {} }, { cycleTracking: true }).some(r => r.id === 'cycle'));
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  ok('Me, sign-up and Home all read the same rule', /b\.hidden = !cycleOffered\(S\)/.test(app) && /!cycleOffered\(S\)/.test(app) && /cycleHomeCard\(S, \{ tracking: on \}\)/.test(app));
+  // 20 Dec 2026 (QK decision L): Me's entry reads cycleEntry, which is cycleOffered plus "she already has records", so
+  // hiding Cycle never locks her out of her own records. Sign-up still reads cycleOffered and Home cycleHomeCard.
+  ok('Me, sign-up and Home all read the same rule', /b\.hidden = !cycleEntry\(S, /.test(app) && /!cycleOffered\(S\)/.test(app) && /cycleHomeCard\(S, \{ tracking: on \}\)/.test(app)
+    && /cycleEntry = \(S, \{ tracking = false \} = \{\}\) => !isMinor\(S\?\.profile \|\| \{\}\) && \(cycleOffered\(S\) \|\| ownCycleData\(S, tracking\)\)/.test(readFileSync(new URL('../js/cycle/visibility.js', import.meta.url), 'utf8')));
   ok('the new module is cached for offline use', /'js\/cycle\/visibility\.js'/.test(readFileSync(new URL('../sw.js', import.meta.url), 'utf8')));
 }
 

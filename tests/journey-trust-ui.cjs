@@ -84,7 +84,7 @@ const reopen = async (p, f) => {
     check('the ended programme keeps its acknowledgement history, unresolved', after.flagAck.level === 'urgent' && !after.flagAck.resolved);
 
     /* ---------- 5b. "OK, I'll get checked first" saves the warning (QK decision G) ---------- */
-    await reopen(p, S => { S.rehab.warning = null; S.rehab.history = []; });
+    await reopen(p, S => { S.rehab.warning = null; S.rehab.history = []; S.rehab.answers = {}; }); // a fresh start: no saved answers, so the full questions are asked
     await p.evaluate(() => window.__shred.tab('rehab')); await p.waitForTimeout(400);
     await tap('#condList [data-screen]');
     await answer(p, t => URGENT_Q.test(t)); await tap('#safetyGo');
