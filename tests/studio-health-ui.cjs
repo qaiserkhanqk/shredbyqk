@@ -201,7 +201,7 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
     check('brain week: seven days, missing days stay empty', days.length === 7 && days.filter(d => d[0] === 'missing').length === 4 && days.filter(d => d[0] === 'missing').every(d => d[1] === '–'), JSON.stringify(days));
     check('brain week: the line breaks at a gap', (await p.$eval('[data-st=week] .st-spark path', e => e.getAttribute('d'))).split('M').length - 1 >= 2);
     check('brain: no combined grade or score', !/score|grade|cognition/i.test(await text(p, '#brain > [data-st-health]')));
-    const prior = await p.$$eval('[data-st=week] [data-day]', bs => bs[3].dataset.day);
+    const prior = await p.$$eval('[data-st=week] [data-day]', bs => bs[2].dataset.day);
     await p.click(`[data-st=week] [data-day="${prior}"]`); await wait(p, 200);
     check('brain: a prior day opens read-only, missing stays "Not rated"', /Not rated that day/.test(await text(p, '[data-st=focus]')) && !(await p.$('[data-st=rate]')), await text(p, '[data-st=focus]'));
     await p.click('[data-st=back-today]'); await wait(p, 200);

@@ -47,9 +47,13 @@ html[data-qk-theme="studio"] .st-health .st-pin-label > em { position: absolute;
 html[data-qk-theme="studio"] .st-health .st-focus { display: grid; justify-items: center; gap: 4px; text-align: center; }
 
 /* Blood body view: callouts are labelled buttons, never values. */
-html[data-qk-theme="studio"] .st-health .st-body { max-height: 78vh; }
-html[data-qk-theme="studio"] .st-health .st-body .st-hero-img { max-height: 78vh; width: auto; margin-inline: auto; }
-html[data-qk-theme="studio"] .st-health .st-callout { position: absolute; z-index: 2; transform: translate(-50%, -50%); display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: center; text-align: start; max-width: 46%; background: rgba(var(--st-ink-rgb), .78); border: 1px solid var(--st-edge-strong); border-radius: 16px; padding: 7px 12px; color: var(--st-ivory); font: 600 13px/1.2 var(--st-font); }
+html[data-qk-theme="studio"] .st-health .st-body-in { position: relative; width: min(100%, 420px); margin-inline: auto; }
+html[data-qk-theme="studio"] .st-health .st-leads { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+html[data-qk-theme="studio"] .st-health .st-leads line { stroke: rgba(var(--st-ivory-rgb), .55); stroke-width: .25; vector-effect: non-scaling-stroke; }
+html[data-qk-theme="studio"] .st-health .st-leads circle { fill: var(--st-accent); }
+html[data-qk-theme="studio"] .st-health .st-callout { position: absolute; z-index: 2; display: grid; grid-template-columns: auto 1fr; gap: 0 6px; align-items: center; text-align: start; max-width: 34%; background: rgba(var(--st-ink-rgb), .82); border: 1px solid var(--st-edge-strong); border-radius: 14px; padding: 6px 10px; color: var(--st-ivory); font: 600 13px/1.2 var(--st-font); }
+html[data-qk-theme="studio"] .st-health .st-callout.st-L { left: 2%; }
+html[data-qk-theme="studio"] .st-health .st-callout.st-R { right: 2%; }
 html[data-qk-theme="studio"] .st-health .st-callout em { grid-column: 2; font: 400 11.5px/1.25 var(--st-font); color: var(--st-ivory-3); font-style: normal; }
 html[data-qk-theme="studio"] .st-health .st-callout .st-dot { grid-row: span 2; width: 10px; height: 10px; border-radius: 50%; background: var(--st-accent); box-shadow: 0 0 0 4px rgba(var(--st-accent-rgb), .25); }
 html[data-qk-theme="studio"] .st-health .st-callout.st-muted .st-dot { background: none; border: 1.5px dashed var(--st-ivory-3); box-shadow: none; }

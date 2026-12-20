@@ -224,8 +224,8 @@ function bloodsPage(box, ctx) {
   }
   const reg = ui.bloodRegion && (ui.bloodRegion === 'lungs' ? { id: 'lungs' } : body.regions.find(r => r.id === ui.bloodRegion));
   box.innerHTML = `
-  <div class="st-body" data-st="body"><img class="st-hero-img" src="${IMG.body}" alt="" decoding="async"><span class="st-tag">Illustrative anatomy</span>
-    ${body.callouts.map(c => `<button type="button" class="st-callout${c.notAssessed ? ' st-muted' : ''}" style="left:${c.x}%;top:${c.y}%" data-region="${c.id}" aria-pressed="${ui.bloodRegion === c.id}"><span class="st-dot"></span><b>${esc(c.label)}</b><em>${esc(c.words)}</em></button>`).join('')}</div>
+  <div class="st-body" data-st="body"><div class="st-body-in"><img class="st-hero-img" src="${IMG.body}" alt="" decoding="async"><span class="st-tag">Illustrative anatomy</span>
+    ${calloutsHTML(body.callouts)}</div></div>
   <div class="st-actions"><button type="button" class="st-ghost" data-st="share" aria-pressed="${ui.share}">${ui.share ? 'Show my values' : 'Share view (no values)'}</button><button type="button" class="st-ghost" data-stfocus="#lgBloods">Add or edit results</button></div>
   <div data-st="region">${reg ? regionHTML(reg, ctx) : '<p class="st-note">Tap an area to see the saved results behind it, or use the full list below.</p>'}</div>
   <section class="st-card" data-st="all-results"><h3 class="st-h3">All saved results</h3>${ui.share ? sharedListHTML(body) : body.regions.map(r => `<h4 class="st-h4">${esc(r.label)}</h4><ul class="st-list">${D.regionAt(r, '9999-12-31').map(rowHTML).join('')}</ul>`).join('')}
@@ -247,6 +247,14 @@ function bloodsPage(box, ctx) {
       still: { src: IMG.heart, alt: 'Illustration of a human heart. Not your heart.' }, caption: t => (t < 0.22 ? 'Upper chambers squeeze' : t < 0.55 ? 'Lower chambers squeeze' : 'Relaxing and filling') + ' (illustrative)',
       credit: CREDIT, home: { yaw: 20, pitch: 7, zoom: 1 }, adapter: heartAdapter() });
   };
+}
+// Callouts sit in two columns at the edges with a thin line to their point, so labels never cover each other.
+function calloutsHTML(cs) {
+  const side = { L: [], R: [] }; cs.forEach(c => side[c.x < 50 ? 'L' : 'R'].push(c));
+  const placed = [];
+  for (const k of ['L', 'R']) { let y = 6; side[k].sort((a, b) => a.y - b.y).forEach(c => { y = Math.max(y, c.y - 6); placed.push({ ...c, side: k, ly: y }); y += 13; }); }
+  const lines = placed.map(c => `<line x1="${c.side === 'L' ? 30 : 70}" y1="${c.ly + 3}" x2="${c.x}" y2="${c.y}"/><circle cx="${c.x}" cy="${c.y}" r="0.9"/>`).join('');
+  return `<svg class="st-leads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>` + placed.map(c => `<button type="button" class="st-callout st-${c.side}${c.notAssessed ? ' st-muted' : ''}" style="top:${c.ly}%" data-region="${c.id}" aria-pressed="${ui.bloodRegion === c.id}"><span class="st-dot"></span><b>${esc(c.label)}</b><em>${esc(c.words)}</em></button>`).join('');
 }
 const qv = r => `${r.q ? esc(r.q) + ' ' : ''}${r.value ?? '–'} ${esc(r.unit)}`;
 const rowHTML = r => `<li class="st-result"><span><b>${esc(r.name)}</b> <span data-st="value">${qv(r)}</span></span>

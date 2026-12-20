@@ -139,14 +139,14 @@ export const hm = h => { if (!fin(h)) return null; const m = Math.round(h * 60);
 const STALE_DAYS = 365; // [J] a result older than a year is shown with its date and "older than a year", never as current
 /** Body regions for the body view. Words describe the TEST, never the organ's condition. */
 export const BLOOD_REGIONS = Object.freeze([
-  { id: 'heart', label: 'Heart and blood vessels', about: 'Cholesterol and blood fats. These are linked to heart and blood-vessel health; they do not measure how the heart works.', ids: ['chol', 'ldl', 'hdl', 'nonhdl', 'tg', 'apob'], x: 56, y: 30 },
-  { id: 'liver', label: 'Liver tests', about: 'Enzymes and proteins often included in liver tests. A change can have several causes.', ids: ['alt', 'ast', 'alp', 'ggt', 'bili', 'albumin', 'tprot'], x: 44, y: 40 },
-  { id: 'kidney', label: 'Kidney tests', about: 'Filtration estimates and waste products. Other tests and your history add context.', ids: ['creat', 'egfr', 'urea', 'bun', 'urate'], x: 58, y: 46 },
-  { id: 'sugar', label: 'Blood sugar', about: 'A view of blood sugar. HbA1c reflects recent months; it does not measure how the pancreas works.', ids: ['hba1c', 'glucose', 'rglucose', 'insulin'], x: 52, y: 44 },
-  { id: 'blood', label: 'Blood count and iron', about: 'Counts of blood cells and iron stores.', ids: ['hb', 'wbc', 'rbc', 'hct', 'mcv', 'mch', 'mchc', 'rdw', 'plt', 'neut', 'lymph', 'ferritin', 'iron', 'tibc', 'tsat', 'transferrin'], x: 36, y: 58 },
-  { id: 'thyroid', label: 'Thyroid tests', about: 'Thyroid hormone tests.', ids: ['tsh', 'ft4', 'ft3'], x: 50, y: 21 },
+  { id: 'heart', label: 'Heart and blood vessels', about: 'Cholesterol and blood fats. These are linked to heart and blood-vessel health; they do not measure how the heart works.', ids: ['chol', 'ldl', 'hdl', 'nonhdl', 'tg', 'apob'], short: 'Heart', x: 57, y: 24 },
+  { id: 'liver', label: 'Liver tests', about: 'Enzymes and proteins often included in liver tests. A change can have several causes.', ids: ['alt', 'ast', 'alp', 'ggt', 'bili', 'albumin', 'tprot'], short: 'Liver', x: 46, y: 30 },
+  { id: 'kidney', label: 'Kidney tests', about: 'Filtration estimates and waste products. Other tests and your history add context.', ids: ['creat', 'egfr', 'urea', 'bun', 'urate'], short: 'Kidneys', x: 60, y: 36 },
+  { id: 'sugar', label: 'Blood sugar', about: 'A view of blood sugar. HbA1c reflects recent months; it does not measure how the pancreas works.', ids: ['hba1c', 'glucose', 'rglucose', 'insulin'], short: 'Blood sugar', x: 55, y: 33 },
+  { id: 'blood', label: 'Blood count and iron', about: 'Counts of blood cells and iron stores.', ids: ['hb', 'wbc', 'rbc', 'hct', 'mcv', 'mch', 'mchc', 'rdw', 'plt', 'neut', 'lymph', 'ferritin', 'iron', 'tibc', 'tsat', 'transferrin'], short: 'Blood count', x: 24, y: 33 },
+  { id: 'thyroid', label: 'Thyroid tests', about: 'Thyroid hormone tests.', ids: ['tsh', 'ft4', 'ft3'], short: 'Thyroid', x: 50, y: 14 },
 ]);
-export const LUNGS = Object.freeze({ id: 'lungs', label: 'Lungs', x: 42, y: 30 });
+export const LUNGS = Object.freeze({ id: 'lungs', label: 'Lungs', short: 'Lungs', x: 39, y: 23 });
 const PULMONARY = new Set(['fev1', 'fvc', 'fev1fvc', 'pef', 'spirometry']);
 
 /**
@@ -190,7 +190,7 @@ export function bloodBody(bloods = [], { now = Date.now(), sex } = {}) {
     return { ...g, rows: rs, days: [...new Set(rs.map(r => r.date))].sort(), latest: rs[0]?.at ?? null, count: new Set(rs.map(r => r.id)).size };
   }).filter(g => g.rows.length).sort((a, b) => b.latest - a.latest);
   const lungsTested = (Array.isArray(bloods) ? bloods : []).some(e => PULMONARY.has(e?.id) && !e.deleted);
-  const callouts = regions.slice(0, 3).map(g => ({ id: g.id, label: g.label, x: g.x, y: g.y, words: `${g.count} test${g.count === 1 ? '' : 's'} saved` }));
+  const callouts = regions.slice(0, 3).map(g => ({ id: g.id, label: g.short, x: g.x, y: g.y, words: `${g.count} test${g.count === 1 ? '' : 's'} saved` }));
   if (good.length) callouts.push({ id: 'lungs', label: LUNGS.label, x: LUNGS.x, y: LUNGS.y, words: lungsTested ? 'Lung test saved' : 'Lung function not assessed', notAssessed: !lungsTested });
   return { regions, callouts, unreadable: bad, total: good.length, lungsAssessed: lungsTested };
 }
