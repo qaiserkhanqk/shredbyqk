@@ -4,6 +4,8 @@
 // (js/gutguide.js). The wording is evidence-checked (docs/gut/evidence-check-2026-12-18.md) and still awaits clinical review. The rest of this file is the part that does not need meshes: which
 // reviewed blood results relate to which organ, shown as the person's actual results (value, unit, date, source),
 // kept apart from the anatomy. No inferred plaque, blockage, organ age, region growth or heat map, ever.
+import { dayKey, marker, toSI, validEntry } from './bloods.js';
+
 export const ORGAN_FLAGS = Object.freeze({ organViews: true }); // QK, 18 Dec 2026
 
 /**
@@ -61,4 +63,31 @@ export function organView(organ, { bloods = [], flags = ORGAN_FLAGS } = {}) {
   const a = ORGAN_ASSETS[organ]; if (!a) return null;
   return { organ, name: a.name, show: canShow(organ, flags), drawn: a.available, results: resultsFor(organ, bloods), review: REVIEW_STATUS,
     limits: 'Reference anatomy, not a picture of your organ. Your results are shown as they were reported, with their date and source. The app does not estimate plaque, blockage, organ age or damage.' };
+}
+
+/**
+ * Private, read-only rows for the viewer. Only the saved report/typed paths in bloods-ui and bloods-signup
+ * establish provenance. Never substitute a converted value, interpret a number or expose the draft 'why' text.
+ * Dates are local sample days (saved at noon), including today's date before noon. The report reader starts at 1990.
+ */
+export function savedOrganResults(organ, bloods, { flags = ORGAN_FLAGS, now = Date.now() } = {}) {
+  if (!canShow(organ, flags) || !Array.isArray(bloods) || !Number.isSafeInteger(now) || !Number.isFinite(new Date(now).getTime())) return [];
+  const today = dayKey(now), year = new Date(now).getFullYear(), out = [];
+  for (const b of bloods) {
+    if (!validEntry(b) || !Object.hasOwn(RESULT_LINKS, b.id) || !RESULT_LINKS[b.id].organs.includes(organ)) continue;
+    if (!['typed', 'report'].includes(b.via) || b.confirmed === false || b.reviewed === false || b.deleted || b.deletedAt || b.demo) continue;
+    if (!Number.isSafeInteger(b.at)) continue;
+    const sampleYear = new Date(b.at).getFullYear();
+    if (!Number.isFinite(sampleYear) || sampleYear < 1990 || sampleYear > year) continue;
+    const date = dayKey(b.at);
+    if (date > today || !Number.isFinite(b.value) || typeof b.unit !== 'string') continue;
+    const m = marker(b.id), si = toSI(m, b.unit, b.value);
+    if (!Number.isFinite(si) || Math.abs(si - b.si) > Math.max(1e-9, Math.abs(b.si) * 1e-6)) continue;
+    const q = b.q ?? '';
+    if (!['', '<', '>', '<=', '>=', '≤', '≥'].includes(q)) continue;
+    const via = b.via === 'typed' ? 'Typed in by you' : 'Confirmed report';
+    const source = typeof b.source === 'string' && b.source.trim() ? ' · ' + b.source.trim() : '';
+    out.push({ name: m.name, value: b.value, unit: b.unit, q, date, source: via + (b.edited ? ' · edited' : '') + source });
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date));
 }

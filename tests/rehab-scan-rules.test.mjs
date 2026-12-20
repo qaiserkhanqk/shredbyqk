@@ -17,12 +17,20 @@ const dec = (ticks, o = {}) => R.decide([item(ticks, o)], { now: NOW, phase: o.p
 
 // Off by default, unsigned
 const st = mem();
-// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
-check('scanRules flag is ON by default', IM.IMAGING_FLAGS.scanRules.default === true);
+// 20 Dec 2026 (kit patch 01, QK Studio brief §07.4): draft scan rules fail closed without the signed review, even with old
+// saved switches true. Was: "scanRules flag is ON by default" and "both on: rules apply". Stricter, not relaxed.
+check('scan rules are off by default while the approval is missing', !IM.IMAGING_FLAGS.scanRules.default && !IM.scanRulesOn(st));
 IM.setImagingFlag('scanRules', true, st); IM.setImagingFlag('imagingReport', false, st);
 check('scanRules alone does nothing without the scan-report flag', IM.scanRulesOn(st) === false);
 IM.setImagingFlag('imagingReport', true, st);
-check('both on: rules apply', IM.scanRulesOn(st) === true);
+check('a legacy saved opt-in is present', IM.readImagingFlags(st).scanRules && IM.imagingOn(st));
+check('two local opt-ins cannot enable unsigned rules', !IM.scanRulesOn(st));
+check('local data cannot supply approval', !IM.scanRulesOn({ getItem: () => JSON.stringify({ imagingReport: true, scanRules: true, qk: true, physio: true, at: NOW }) }));
+check('unreadable storage cannot enable draft rules', !IM.scanRulesOn({ getItem: () => { throw Error(); } }));
+const hold = item({ fractureHealing: { bone: 'central' } });
+const gated = IM.scanRulesOn(st) ? R.decide([hold], { now: NOW }) : null;
+check('a draft rule cannot remove exercises or limit a phase', R.filterExercises([['walk', 'x']], gated).length === 1 && R.phaseAllowed(gated, 1));
+check('reports and their ticks remain available for review', IM.imagingOn(st) && hold.ticks.fractureHealing.bone === 'central');
 check('form is not signed off yet', R.signedOff() === false && R.SIGNOFF.qk === null && R.SIGNOFF.physio === null);
 
 // Library: every exercise a rule names exists, and every rule-touched phase exercise is spelled right

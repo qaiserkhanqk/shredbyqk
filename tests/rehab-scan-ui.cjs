@@ -65,13 +65,17 @@ async function run(b, { rules, tick, clin }) {
     check('rules off: ticks are saved with the report', !!off.ticks && 'weightBearing' in off.ticks, JSON.stringify(off.ticks));
     check('rules off: programme unchanged by ticks', JSON.stringify(off.ex) === JSON.stringify(base.ex) && base.ex.length > 0, `${off.ex} | ${base.ex}`);
     check('rules off: no scan notice', !off.hold && !off.stop);
+    // 20 Dec 2026 (kit patch 01, QK Studio brief §07.4 and §13 "Rehab: old toggles true with unsigned rules yield zero
+    // plan changes"): SIGNOFF in js/rehab-scan-rules.js is empty, so a saved scanRules:true is ignored. Was: with the
+    // switch on, holds removed exercises and showed a draft notice. That rule logic itself stays covered by
+    // tests/rehab-scan-rules.test.mjs (R.decide / R.filterExercises); this browser check now asserts the stricter gate.
     const on = await run(b, { rules: true, tick: 'weightBearing' });
-    check('rules on, weight instruction blank: standing work removed (blank = no weight)', on.ex.length < base.ex.length, `${on.ex} | ${base.ex}`);
-    check('rules on: never adds an exercise', on.ex.every(x => base.ex.includes(x)), on.ex.join());
-    check('rules on: notice explains the hold and is marked draft', /From your scan report/.test(on.hold || '') && /not yet signed off/.test(on.hold || ''), on.hold);
-    check('rules on: notice lists stop-and-see-a-doctor signs', /Calf pain/.test(on.hold || ''));
+    check('old saved switch on, rules unsigned: programme unchanged by ticks', JSON.stringify(on.ex) === JSON.stringify(base.ex) && base.ex.length > 0, `${on.ex} | ${base.ex}`);
+    check('old saved switch on, rules unsigned: never adds an exercise', on.ex.every(x => base.ex.includes(x)), on.ex.join());
+    check('old saved switch on, rules unsigned: no hold notice', !on.hold && !on.stop, `${on.hold} | ${on.stop}`);
+    check('old saved switch on, rules unsigned: ticks still saved for the clinician', !!on.ticks && 'weightBearing' in on.ticks, JSON.stringify(on.ticks));
     const stop = await run(b, { rules: true, tick: 'other', clin: true });
-    check('rules on, "something else": stop shown, no exercises', /explain your report/.test(stop.stop || '') && stop.ex.length === 0, `${stop.stop} | ${stop.ex}`);
+    check('rules unsigned, "something else": no stop and the programme is unchanged', !stop.stop && JSON.stringify(stop.ex) === JSON.stringify(base.ex), `${stop.stop} | ${stop.ex}`);
     check('clinician mode lists the report and what was ticked', /Scan reports/.test(stop.clBlock || '') && /Ticked: Something else/.test(stop.clBlock || ''), stop.clBlock);
     check('mark as read: named, holds lifted, never affects the plan', stop.reviewed?.status === 'reviewed' && stop.reviewed.review?.name === 'Sara Ahmed' && stop.reviewed.review.clears === true && stop.reviewed.affectsPlan === false, JSON.stringify(stop.reviewed?.review));
     check('mark as read is written to the programme log', /marked a scan report as read/.test(stop.plan || ''));

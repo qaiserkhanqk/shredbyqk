@@ -14,6 +14,7 @@
 import { PERSONAS, personaById, applyPersona, personaFlags, demoCycle, localDay } from './ownerpreview-personas.js';
 import { readFlags } from './cycle/flags.js';
 import { imagingOn, setImagingFlag, readImagingFlags } from './rehab-imaging.js';
+import { signedOff as scanRulesApproved } from './rehab-scan-rules.js';
 import { readProtoFlags, setProtoFlag, PROTO_KEY } from './proto-flags.js';
 
 const PREVIEW = 'shred_owner_preview', SWITCH = 'shred_owner_preview_on';
@@ -95,7 +96,7 @@ export function cardHTML({ on = switchOn(), active = ACTIVE } = {}) {
     <label class="check"><input type="checkbox" id="opViewer" ${readProtoFlags().viewerLarge ? 'checked' : ''}> Larger anatomy viewer (prototype, this phone only)</label>
     <label class="check"><input type="checkbox" id="opKnee" ${readProtoFlags().kneeModel ? 'checked' : ''}> Articulated knee drawing (needs physio review, this phone only)</label>
     <label class="check"><input type="checkbox" id="opHomeCal" ${readProtoFlags().homeCalendar ? 'checked' : ''}> Week calendar on Home (prototype, this phone only)</label>
-    <label class="check"><input type="checkbox" id="opScanRules" ${readImagingFlags().scanRules ? 'checked' : ''}> Scan tick-list rules change the programme (draft, not signed off; this phone only)</label>`;
+    <label class="check"><input type="checkbox" id="opScanRules" ${!scanRulesApproved() ? 'disabled' : readImagingFlags().scanRules ? 'checked' : ''}> Scan tick-list rules ${scanRulesApproved() ? '(requires scan reports on this phone)' : '(off pending QK and physiotherapist approval)'}</label>`;
 }
 
 /* ---------- On screen ---------- */
@@ -143,6 +144,10 @@ export function initOwnerPreview({ toast = () => {} } = {}) {
     if (e.target.id === 'opBody') { setProtoFlag('bodyReview', e.target.checked); toast(e.target.checked ? 'Review my body on for this phone. Open Progress.' : 'Review my body off.'); }
     if (e.target.id === 'opScalp') { setProtoFlag('scalpScanner', e.target.checked); toast(e.target.checked ? 'Scalp scanner on for this phone. Open Longevity, then Hair.' : 'Scalp scanner off.'); }
     if (e.target.id === 'opImaging') { setImagingFlag('imagingReport', e.target.checked); toast(e.target.checked ? 'Scan reports on for this phone. Open Rehab to see it.' : 'Scan reports off.'); }
-    if (e.target.id === 'opScanRules') { setImagingFlag('scanRules', e.target.checked); toast(e.target.checked ? 'Draft scan rules on for this phone. They work only with scan reports on.' : 'Scan rules off.'); }
+    if (e.target.id === 'opScanRules') {
+      if (!scanRulesApproved()) { e.target.checked = false; return; }
+      setImagingFlag('scanRules', e.target.checked);
+      toast(e.target.checked ? 'Scan rules require scan reports to be on.' : 'Scan rules off.');
+    }
   });
 }

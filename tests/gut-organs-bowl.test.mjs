@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as G from '../js/gut.js';
 import * as O from '../js/organs.js';
 import * as B from '../js/bowl.js';
-import { MARKERS } from '../js/bloods.js';
+import { MARKERS, readResult } from '../js/bloods.js';
 
 let pass = 0, fail = 0;
 const check = (name, ok, got) => { if (ok) pass++; else { fail++; console.log('FAIL', name, got === undefined ? '' : JSON.stringify(got)); } };
@@ -101,6 +101,28 @@ check('kidneys get creatinine', O.organView('kidneys', { bloods }).results.lengt
 check('the view says it is reference anatomy and does not estimate damage', /not a picture of your organ/.test(art.limits) && /does not estimate plaque/.test(art.limits));
 check('an unknown organ gives null', O.organView('spleen') === null);
 check('no banned words in organ text', !BANNED.test(JSON.stringify([O.RESULT_LINKS, art.limits])));
+
+// 20 Dec 2026 (kit patch 01): new checks for the private saved-results fold in the anatomy viewer.
+// Only confirmed, stored records can reach the private viewer. The original number, unit and comparator travel together.
+{
+  const now = +new Date(2026, 11, 17, 8), today = +new Date(2026, 11, 17, 12);
+  const result = Object.freeze({ ...readResult({ id: 'ldl', unit: 'mg/dL', value: 118, at: today }).entry, q: '<=', via: 'report', source: 'Test lab' });
+  const earlier = Object.freeze({ ...readResult({ id: 'ldl', unit: 'mmol/L', value: 3.2, at: +new Date(2026, 10, 3, 12) }).entry, via: 'typed' });
+  const log = Object.freeze([earlier, result]);
+  const rows = O.savedOrganResults('liver', log, { now });
+  check('newest local sample day first, including a noon sample saved this morning', rows.length === 2 && rows[0].date === '2026-12-17' && rows[1].date === '2026-11-03');
+  check('original units, qualifier and provenance kept without any assessment', rows[0].value === 118 && rows[0].unit === 'mg/dL' && rows[0].q === '<=' && rows[0].source === 'Confirmed report · Test lab' && rows[1].value === 3.2 && rows[1].unit === 'mmol/L' && rows[1].source === 'Typed in by you' && rows.every(r => Object.keys(r).sort().join() === 'date,name,q,source,unit,value'));
+  check('no links to unrelated organs or unavailable assets', ['kidneys', 'heart', 'stomach', 'thyroid', 'unknown'].every(o => !O.savedOrganResults(o, log, { now }).length));
+  check('organ flag off withholds even good measurements', !O.savedOrganResults('liver', log, { now, flags: { organViews: false } }).length);
+  const bad = [{ at: 0 }, { at: 1700000000 }, { at: 9e15 }, { at: today + 864e5 }, { at: Infinity }, { at: '2026-11-03' },
+    { value: null }, { value: 120 }, { value: '118' }, { value: NaN }, { value: Infinity }, { si: NaN }, { si: undefined },
+    { unit: 'U/L' }, { unit: '' }, { unit: undefined }, { lo: 5, hi: 2 }, { via: 'pending' }, { via: undefined }, { confirmed: false },
+    { reviewed: false }, { demo: true }, { deleted: true }, { q: '<img>' }, { q: {} }, { id: 'constructor' }];
+  check('malformed or unconfirmed saved records are withheld', !O.savedOrganResults('liver', [null, {}, ...bad.map(d => ({ ...result, ...d }))], { now }).length);
+  check('missing logs and unusable clocks are safe', !O.savedOrganResults('liver', {}, { now }).length && !O.savedOrganResults('liver', log, { now: NaN }).length);
+  check('an edited report is labelled', /edited/.test(O.savedOrganResults('liver', [{ ...result, edited: now }], { now })[0].source));
+}
+
 
 // ---- My Bowl: vessels.
 S = {};

@@ -9,7 +9,7 @@ import { createRenderer, loadSkeleton, solveFromAngles, cameraFor, toScreen, dev
 import { loadMuscles } from './muscles3d.js';
 import { ensureCss, esc } from './move-ui.js';
 import { structures, search, openFor, infoFor, pick, samples, applyMat, KINDS, REVIEW } from './anatomy-viewer.js';
-import { ORGAN_FLAGS, ORGAN_ASSETS, canShow } from './organs.js';
+import { ORGAN_FLAGS, ORGAN_ASSETS, canShow, RESULT_LINKS, savedOrganResults } from './organs.js';
 import { loadOrgans, organOf } from './organs3d.js';
 import { guideFor, planChipFor, planMessage, SOURCES as GUT_SOURCES } from './gutguide.js';
 const REGION_ORDER = ['head and neck', 'shoulder girdle', 'trunk', 'upper arm', 'forearm', 'hand', 'pelvis and hip', 'thigh', 'lower leg', 'foot'];
@@ -93,6 +93,30 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     return cameraFor({ yaw: st.yaw, pitch: st.pitch, zoom: st.zoom, target: t, aspect: cv.width / cv.height, dist: 4.2 });
   };
 
+  // Do not read a private result until the person asks for it. Keep it out of the canvas and report view.
+  function addBloodResults(organ) {
+    if (st.report || !Object.values(RESULT_LINKS).some(link => link.organs.includes(organ))) return;
+    const fold = doc.createElement('details'), title = doc.createElement('summary'), rows = doc.createElement('div');
+    fold.setAttribute('data-av-records', '');
+    title.textContent = 'My saved blood results';
+    fold.append(title, rows);
+    fold.ontoggle = () => {
+      rows.replaceChildren();
+      if (!fold.open || !fold.isConnected || dead || st.report || st.sel !== 'organ:' + organ) return;
+      const results = savedOrganResults(organ, S?.longevity?.bloods, { flags });
+      if (!results.length) { rows.textContent = 'No confirmed results to show.'; return; }
+      for (const r of results) {
+        const line = doc.createElement('p'), origin = doc.createElement('small');
+        line.textContent = r.name + ' · ' + r.q + r.value + ' ' + r.unit;
+        origin.className = 'av-muted';
+        origin.textContent = r.date + ' · ' + r.source;
+        line.append(doc.createElement('br'), origin);
+        rows.append(line);
+      }
+    };
+    $('.av-info').append(fold);
+  }
+
   function renderInfo() {
     const oi = organItems.find(o => o.id === st.sel);
     if (oi) {
@@ -104,6 +128,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
           ${g.tips.map(t => `<p>${esc(t.text)} ${t.source.doi ? `<a href="https://doi.org/${esc(t.source.doi)}" target="_blank" rel="noopener" class="av-muted">${esc(t.source.cite.split('.')[0])}</a>` : `<span class="av-muted">${esc(t.source.cite.split(',')[0])}</span>`}</p>`).join('')}
           ${onGut ? '<button type="button" data-av="gut">Open the gut guide</button>' : ''}</details>` : '<p class="av-muted">No food advice for this organ: if it bothers you, a doctor is the right person to ask.</p>'}
         <p class="av-muted">${esc(g.note)}</p>` : '<p class="av-muted">Reference anatomy, not a picture of your organs.</p>'}`;
+      addBloodResults(oi.organ);
       return;
     }
     const i = st.sel && infoFor(st.sel, { S, lib });
@@ -231,7 +256,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     if (a === 'pick') return select(b.dataset.id);
     if (a === 'view') { const v = VIEWS.find(x => x[0] === b.dataset.view); el.querySelectorAll('[data-av="view"]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); $('.av-turn').textContent = v[1] + ' view.'; return moveTo({ yaw: v[2], pitch: v[3] }); }
     if (a === 'full') { const f = !el.classList.contains('av-full'); el.classList.toggle('av-full', f); b.setAttribute('aria-pressed', String(f)); try { f ? el.requestFullscreen?.().catch(() => {}) : doc.fullscreenElement && doc.exitFullscreen?.(); } catch {} }
-    if (a === 'report') { st.report = !st.report; el.classList.toggle('av-report', st.report); b.setAttribute('aria-pressed', String(st.report)); b.textContent = st.report ? 'Back to controls' : 'Report view'; }
+    if (a === 'report') { st.report = !st.report; el.classList.toggle('av-report', st.report); b.setAttribute('aria-pressed', String(st.report)); b.textContent = st.report ? 'Back to controls' : 'Report view'; if (st.sel?.startsWith('organ:')) renderInfo(); }
     draw();
   });
   on(el, 'input', e => {
