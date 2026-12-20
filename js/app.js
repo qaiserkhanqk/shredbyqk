@@ -297,6 +297,16 @@ import * as HH from './healthhub.js'; // Health tab: Mind and Longevity in one p
 import { initTalk, renderTalk, renderRemember, renderMembership } from './talk-ui.js'; // Talk to QK, What QK remembers, Membership (17 Dec 2026)
 import { initHelp, renderHelp, renderMindHelp } from './helpnow-ui.js'; // Help now + "What would help right now?" (offline, QK brief 12 Dec) // Settings → Deep analysis key (hidden unless switched on)
 
+// Client visual preview only. No preference storage, no connection to the recording Studio.
+{
+  const preview = new URLSearchParams(location.search).getAll('qkTheme');
+  if (preview.length === 1 && preview[0] === 'studio') {
+    document.documentElement.setAttribute('data-qk-theme', 'studio');
+  } else {
+    document.documentElement.removeAttribute('data-qk-theme');
+  }
+}
+
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 // In the iPhone/Android app, page zoom is off: a stray pinch left the whole app zoomed in with no way back (QK,

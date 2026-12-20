@@ -2975,3 +2975,143 @@ html { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 .talk-btn { position: relative; min-height: 44px; }
 .talk-dot { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--bad); border: 2px solid var(--ink); }
+
+/* Studio preview. Match the existing active screen, including client-side tab changes.
+   Only presentation tokens live on the body. Keep canvas data, clinical colours, layers and geometry intact. */
+@media screen {
+@media not (forced-colors: active) {
+@media not (prefers-contrast: more) {
+@supports selector(body:has(> .app > .screen.on)) {
+  html[data-qk-theme="studio"]:where(:not(.fc-live, .ar-live)) > body:where(:has(> .app > .screen.on:is(
+    #today, #progress, #report, #board, #train, #hybrid, #perflab, #lab, #combine, #food,
+    #health, #longevity, #bloods, #family, #fitage, #vitals, #cycle, #skin, #skinroutine,
+    #hair, #gut, #brain, #rehab, #talk
+  ))) {
+    --qs-rgb: 142, 245, 210;
+    --qs-panel: linear-gradient(142deg, rgba(var(--qs-rgb), .084), transparent 48%),
+      linear-gradient(170deg, rgba(17, 32, 42, .83), rgba(8, 17, 24, .97));
+    --qs-glint: inset 0 1px 0 rgba(237, 250, 255, .09), inset 0 -1px 0 rgba(220, 248, 255, .029),
+      0 12px 26px -14px rgba(0, 5, 11, .55);
+    --qs-rim: rgba(var(--qs-rgb), .23);
+    --qs-light: rgb(var(--qs-rgb));
+    background-color: #040a10;
+    background-image: radial-gradient(ellipse 640px 510px at 40% -105px, rgba(var(--qs-rgb), .1), transparent 79%),
+      radial-gradient(ellipse 470px 580px at 68% 18%, rgba(34, 79, 126, .14), transparent 81%);
+  }
+  html[data-qk-theme="studio"] body:has(> .app > .screen.on:is(#train, #hybrid, #perflab, #lab, #combine)) { --qs-rgb: 255, 211, 143; }
+  html[data-qk-theme="studio"] body:has(> .app > #food.on) { --qs-rgb: 174, 241, 150; }
+  html[data-qk-theme="studio"] body:has(> .app > .screen.on:is(#health, #longevity, #bloods, #family, #fitage, #vitals, #cycle, #skin, #skinroutine, #hair, #gut)) { --qs-rgb: 113, 229, 226; }
+  html[data-qk-theme="studio"] body:has(> .app > #brain.on) { --qs-rgb: 144, 207, 255; }
+  html[data-qk-theme="studio"] body:has(> .app > #rehab.on) { --qs-rgb: 255, 177, 122; }
+  html[data-qk-theme="studio"] body:has(> .app > #talk.on) { --qs-rgb: 214, 191, 255; }
+
+  /* Keep the real top bar and the existing mobile tabs / desktop rail. */
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) body:has(> .app > .screen.on:is(
+    #today, #progress, #report, #board, #train, #hybrid, #perflab, #lab, #combine, #food,
+    #health, #longevity, #bloods, #family, #fitage, #vitals, #cycle, #skin, #skinroutine,
+    #hair, #gut, #brain, #rehab, #talk
+  )) > .stage-bg {
+    background: radial-gradient(ellipse 340px 490px at 58% 5%, rgba(var(--qs-rgb), .066), transparent 82%);
+  }
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) body:has(> .app > .screen.on:is(
+    #today, #progress, #report, #board, #train, #hybrid, #perflab, #lab, #combine, #food,
+    #health, #longevity, #bloods, #family, #fitage, #vitals, #cycle, #skin, #skinroutine,
+    #hair, #gut, #brain, #rehab, #talk
+  ))  :is(.tabs, .app > .topbar) {
+    --glow-rgb: var(--qs-rgb);
+    --accent-rgb: var(--qs-rgb);
+    --zone: linear-gradient(110deg, #e6f6ff, var(--qs-light));
+    --surface-rgb: 10, 20, 29;
+    --z1: var(--qs-light);
+    --muted: #b9cad6;
+  }
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) body:has(> .app > .screen.on:is(
+    #today, #progress, #report, #board, #train, #hybrid, #perflab, #lab, #combine, #food,
+    #health, #longevity, #bloods, #family, #fitage, #vitals, #cycle, #skin, #skinroutine,
+    #hair, #gut, #brain, #rehab, #talk
+  )) > .tabs nav button.on {
+    /* CurrentColor follows the selected tab label even in browsers without gradient SVG strokes. */
+    box-shadow: inset 0 0 0 1px rgba(var(--qs-rgb, 205, 182, 138), .28);
+  }
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) body:has(> .app > .screen.on:is(
+    #today, #progress, #report, #board, #train, #hybrid, #perflab, #lab, #combine, #food,
+    #health, #longevity, #bloods, #family, #fitage, #vitals, #cycle, #skin, #skinroutine,
+    #hair, #gut, #brain, #rehab, #talk
+  )) > .tabs nav button.on svg { stroke: currentColor; }
+
+  /* Names are deliberately explicit. Do not retheme alert, help, form, scan or assessment cards. */
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) .app > .screen.on :is(
+    #qkToday, #todayCard, #homeWins, #scoreCard, #homeStanding, #nextCard,
+    #homeWorkout, #homeFood, #homeWeigh, #homeCycle, #readyCard, #habitsCard, #weekMoment,
+    #bMine, #bPrizes, #planNow, #foodDaily, #foodTags, #food .card:has(> .day-head),
+    #skRoutine, #skPhotos, #srMine, #srPatterns, #gutCheck, #hrCheck,
+    #foodToday, #foodAddBar, #lgLever, #lgPicture, #lgBio .bio-tile:not(.soon),
+    #healthHub .hh-list, #healthHub .hh-recent, #mindBrain .lp-check-card, #mindRecent .hh-recent,
+    #rehabStart .rehab-how, #talkModes, #talkAssistant, #talkPromises, #talkCoachMsg
+  ).card:not([role="alert"], [data-safety], .bad, .warn) {
+    background: var(--qs-panel);
+    border-color: var(--qs-rim);
+    box-shadow: var(--qs-glint);
+    --muted: #b3c7d3;
+    --text-2: #c9d6e0;
+  }
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) .app > .screen.on :is(#todayCard, #qkToday, #nextCard, #foodToday, #lgLever, #talkModes).card {
+    background: radial-gradient(ellipse 84% 144% at 100% -40%, rgba(var(--qs-rgb), .15), transparent 79%), var(--qs-panel);
+    border-color: rgba(var(--qs-rgb), .34);
+  }
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) .app > .screen.on :is(#scoreCard .hs-chip, #scoreCard .hs-metric, #foodAddBar .add-ways > .ghost) {
+    background: linear-gradient(115deg, rgba(var(--qs-rgb), .052), transparent), #0c1821;
+    box-shadow: inset 0 1px 0 rgba(226, 249, 255, .055);
+    border-color: rgba(204, 234, 245, .22);
+  }
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) .app > #brain.on .scene-hero.neuro {
+    background: radial-gradient(ellipse at 73% 14%, #184879, transparent 71%), linear-gradient(125deg, #0f2844, #061326);
+    border-color: var(--qs-rim);
+    box-shadow: var(--qs-glint);
+  }
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) .app > #brain.on .mind-seg {
+    background: #0b1828;
+    box-shadow: inset 0 0 0 1px rgba(169, 218, 255, .28);
+  }
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) .app > #brain.on .mind-seg button:not([aria-pressed="true"]) { color: #bad4ed; }
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) .app > #brain.on .mind-seg button[aria-pressed="true"] {
+    background: #1b3955;
+    color: #eef8ff;
+    box-shadow: inset 0 0 0 1px #8dd2ff;
+  }
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) .app > .screen.on :is(#homeCal, #trainCal, #foodCal) :is(.tcal-d, .cal-d).sel {
+    background: rgba(var(--qs-rgb), .105);
+    border-color: var(--qs-light);
+    box-shadow: inset 0 0 0 1px rgba(var(--qs-rgb), .21);
+  }
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) .app > .screen.on :is(#hwStart, #tcBtn, #nextBtn, #foodPhotoBtn, #brainCheckGo):enabled:not([aria-disabled="true"]) {
+    background: linear-gradient(118deg, #f1fcff -28%, var(--qs-light) 90%);
+    color: #071319;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.67), 0 8px 23px -12px rgba(var(--qs-rgb), .33);
+  }
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) .app > .screen.on :is(#hwStart, #tcBtn, #nextBtn, #foodPhotoBtn, #brainCheckGo):focus-visible {
+    outline: 3px solid #f5fbff;
+    outline-offset: 3px;
+  }
+
+  /* Preserve script-specific fonts, the reading order, zoom and the original type scale. */
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) .app > .screen.on:is(
+    #today, #progress, #report, #board, #train, #hybrid, #perflab, #lab, #combine, #food,
+    #health, #longevity, #bloods, #family, #fitage, #vitals, #cycle, #skin, #skinroutine,
+    #hair, #gut, #brain, #rehab, #talk
+  ) > :is(.page-head, .hero-compact, .scene-hero):not(:lang(ur), :lang(ar), [dir="rtl"]) {
+    --muted: var(--qs-light);
+    --f-serif: var(--f-body);
+    color: #f3f8fb;
+    font-kerning: normal;
+  }
+  html[data-qk-theme="studio"]:not(.fc-live, .ar-live) .app > .screen.on :is(#tcEyebrow, #nextEyebrow, #dateLine, #talkModes > .eyebrow) {
+    color: var(--qs-light);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    html[data-qk-theme="studio"]:not(.fc-live, .ar-live) .app > .screen.on { --qs-panel: #0e1b25; }
+  }
+}
+}
+}
+}
