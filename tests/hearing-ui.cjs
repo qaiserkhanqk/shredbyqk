@@ -57,17 +57,23 @@ async function doRun(p) {
 
 (async () => {
   const b = await launch();
-  /* ---------- A. Switch off (default for clients) ---------- */
+  /* ---------- A. Switch off (an owner turned it off) ----------
+     21 Dec 2026: QK "Turn on everything" — practice now ships on, so A sets it off explicitly
+     and checks the same guards; A0 checks the new default. */
   { const { c, p, errs } = await context(b, {});
     await go(p, 'senses'); await p.waitForSelector('#senses.on #seCheck [data-seq]', { timeout: 15000 });
+    check('A0: ships on: the practice card shows with no saved switch', await p.evaluate(() => !document.querySelector('#seHearing').hidden));
+    await c.close(); }
+  { const { c, p, errs } = await context(b, { on: false });
+    await go(p, 'senses'); await p.waitForSelector('#senses.on #seCheck [data-seq]', { timeout: 15000 });
     check('A: heading reads "Eye and ear symptoms" and the mouth questions are kept', await p.evaluate(() => /Eye and ear symptoms/.test(document.querySelector('#senses h1').textContent) && !!document.querySelector('[data-seq="ulcer"]') && !/checks clinics add/i.test(document.body.innerText)));
-    check('A: switch off by default: no practice card', await p.evaluate(() => document.querySelector('#seHearing').hidden));
+    check('A: switched off: no practice card', await p.evaluate(() => document.querySelector('#seHearing').hidden));
     await shot(p, 'after-01-symptoms-390.png');
     await link(p, 'hearing');
     check('A: a link to the practice route opens Eye and ear symptoms instead', await screen(p) === 'senses', await screen(p));
     await go(p, 'hearing');
     check('A: direct navigation is guarded the same way', await screen(p) === 'senses', await screen(p));
-    check('A: an old saved hearingCheck:true does not switch it on', await p.evaluate(() => { localStorage.setItem('shred_proto_flags_v1', JSON.stringify({ hearingCheck: true })); window.__shred.tab('hearing'); return document.querySelector('.screen.on').id === 'senses'; }));
+    check('A: an old saved hearingCheck:true does not switch it on', await p.evaluate(() => { localStorage.setItem('shred_proto_flags_v1', JSON.stringify({ hearingCheck: true, listeningPractice: false })); window.__shred.tab('hearing'); return document.querySelector('.screen.on').id === 'senses'; }));
     check('A: no page errors', !errs.length, errs.join(' | '));
     await c.close(); }
 

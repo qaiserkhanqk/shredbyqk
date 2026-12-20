@@ -10,7 +10,7 @@ let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  — ' + detail : ''}`); if (!ok) fails++; };
 
 (async () => {
-  const b = await chromium.launch();
+  const b = require('./browser.cjs').pinFullSignUp(await chromium.launch()); // 21 Dec 2026: full sign-up and classic look, as this file was written for (both now ship on)
   const ctx = await b.newContext({ viewport: { width: 400, height: 860 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
   await ctx.route('https://shred.local/**', r => {
     let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html';

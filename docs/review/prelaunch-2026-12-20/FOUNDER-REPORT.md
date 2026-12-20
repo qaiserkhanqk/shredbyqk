@@ -15,7 +15,7 @@ only. Nothing was pushed, deployed, installed, sent to anyone, or run against th
 - **100,000-person journey study:** 0 failing checks against the expectations you approved; 1,870 fixes and 0 new
   failures against the previous build.
 - **365-day and 3-year study:** see section 7.
-- **Studio redesign:** all 37 screens work in the new look, but the look is **switched off** until you approve it.
+- **Studio redesign:** all 37 screens work in the new look. **On for everyone since 21 Dec** (your "Turn on everything"), with the short sign-up and listening practice.
 - **Readiness:** ready for **internal testing** now; ready for a **small pilot** once the six owner decisions in section 9 are
   made; **not ready for public launch** (section 10).
 
@@ -62,9 +62,8 @@ still separates it from launch quality.
 ## 4. Studio redesign
 
 - **How to see it:**
-  - Add `?qkTheme=studio` to the app address. It lasts for that one load only.
-  - Or turn on "Studio look" in the owner settings.
-  - `?qkTheme=classic` forces the current look.
+  - It is now the default look.
+  - `?qkTheme=classic` shows the old look for one load; turning off "Studio look" in the owner settings keeps it off on that device.
 - **What it is:** the same app and the same 37 screens with a new shell.
   - **Tab bar:** Home, Train, Nutrition, My Health, Coach. Mind moves inside My Health.
   - **New pages:** Home, Train and the set logger, Nutrition, My Health, Bloods body view, Brain, Rehab, Coach/Help.
@@ -207,8 +206,8 @@ data collection is switched on.
    - first-set rise cap (one plate step or 5%); double-tap guard 800 ms
    - 4D pauses below 15 fps; animation step 1/24
    - plan total; bloods count as old after 365 days
-2. **Studio:** approve the look? Is Mind leaving the tab bar acceptable? Is the 3D Lab wording right?
-3. **Short sign-up** (`shortPlan`): keep it off, or turn it on.
+2. **Studio tab order:** you asked before for Home in the middle, Training and Nutrition on the left, Longevity and Mind on the right. Studio's bar is Home, Train, Nutrition, My Health, Coach, with Mind inside My Health. Reorder it, or keep it? Is the 3D Lab wording right?
+3. **Short sign-up** (`shortPlan`): now on for everyone. Keep it?
 4. **Classic Performance Lab sample:** I replaced it with "Not available yet". Confirm.
 5. **Database:** apply the migrations, and set the community time zone.
 6. **Clinicians:**
@@ -241,9 +240,9 @@ data collection is switched on.
 - **Before merge:** nothing on `main` or `claude/integrate` has changed. Don't merge `claude/studio`.
 - **After merge:** run `git revert -m 1 <merge commit>`.
 - **Switches:**
-  - Studio switches off with the `studioShell` flag (it is already off).
+  - Studio switches off with the `studioShell` flag (now on).
   - `?qkTheme=classic` forces the current look.
-  - `shortPlan` is off. Rehab self-clear stays clinician-only (`SELF_CLEAR.approved:false`).
+  - `shortPlan` and `listeningPractice` are now on; each switches off on its own flag. Rehab self-clear stays clinician-only (`SELF_CLEAR.approved:false`).
 - **Database:** each migration has an undo script in `supabase/migrations/rollback/`.
 
 ## 12. Where everything is
@@ -255,3 +254,10 @@ data collection is switched on.
 | Area reports | `docs/review/prelaunch-2026-12-20/*.md`, `docs/review/studio-2026-12-20/*.md` |
 | Journey study files | `~/shredbyqk-journey100k/pl-*` |
 | 365-day study files | `~/shredbyqk-study100k/v2/reports/prelaunch-pair-1220/` |
+
+## 21 Dec update: everything switched on
+
+- On for everyone: Studio look, short sign-up, listening practice.
+- Kept off on purpose (safety or research gates, not features): rehab self-clear (clinician-only), scan sign-off (needs names), weighed-meal portion depth (needs validation), the randomised confirm experiment.
+- Tests: 514 unit tests; all 139 browser files pass. Most browser files still run the classic look with the full sign-up so they keep checking those paths; the Studio and short sign-up have their own test files.
+- One real bug found along the way: the "how many more reps?" box showed after demo sets with buttons that did nothing. Fixed.
