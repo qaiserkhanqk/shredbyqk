@@ -125,7 +125,9 @@ export async function loadBoard() {
     // Prizes belong to a board month (supabase/migrations/20261219_prize_offers.sql). An older server has one list, read
     // as this month's only: never assumed for the month being awarded.
     const [now, then] = await Promise.all([X.cloud.prizeOffers(`${cur.id.slice(2)}-01`).catch(() => null), X.cloud.prizeOffers(`${t.id.slice(2)}-01`).catch(() => null)]);
-    board.prizes = now ?? ((await X.cloud.me().catch(() => null))?.prizes || null);
+    const me = await X.cloud.me().catch(() => null);
+    board.prizes = now ?? (me?.prizes || null);
+    board.tz = me?.community_tz || undefined; // the community's zone (QK decision J, 20 Dec 2026); Asia/Dubai when unset
     board.targetPrizes = then;
   }
   board.month = cur.id;
@@ -135,11 +137,11 @@ export async function loadBoard() {
 }
 // 19 Dec 2026 (follow-up Phase 8): the community week and board month (js/leaderboard.js boardRows), never this
 // computer's own clock, so the coach's weekly board, MVP and "top ten" group match what members see.
-const weekRows = () => boardRows(board.scores, 'week');
+const weekRows = () => boardRows(board.scores, 'week', { tz: board.tz });
 function renderBoard() {
   document.querySelectorAll('[data-cbrange]').forEach(b => b.classList.toggle('on', b.dataset.cbrange === board.range));
   const P = new Map((X.state.raw?.profiles || []).map(p => [p.id, p]));
-  const rows = boardRows(board.scores, board.range === 'week' ? 'week' : 'month');
+  const rows = boardRows(board.scores, board.range === 'week' ? 'week' : 'month', { tz: board.tz });
   const mvp = board.range === 'week' && rows[0] ? P.get(rows[0].client_id) : null;
   $('#cbMvp').hidden = !mvp; if (mvp) $('#cbMvp').dataset.mvp = `${displayName(mvp)}|${rows[0].score}`;
   $('#cbList').innerHTML = rows.length ? rows.slice(0, 30).map(r => {

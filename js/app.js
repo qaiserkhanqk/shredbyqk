@@ -61,9 +61,10 @@ import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
 import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG, recordReading, clinicianWords } from './rehab.js';
 import { flareOn } from './rheum.js';
 import { rangeTests, rangeProfile, adaptExercises, rangeLine, changeWords, rangeDiff, RANGE_RULES } from './rehab-range.js';
-import { savedAnswers, rememberAnswers, answersCheck, lastPlanFor, flagAck, flagBanner, ACK_WORDS, flagOpen, resolveFlag, carryFlag } from './rehab-flow.js';
+import { savedAnswers, rememberAnswers, answersCheck, lastPlanFor, flagAck, flagBanner, ACK_WORDS, flagOpen, resolveFlag, carryFlag, recordWarning, openWarning, resolveWarning, SELF_CLEAR } from './rehab-flow.js';
 import { rehabReminders, reminderDue, defaultDays as remindDefaultDays, validRemind, remindWords, WEEKDAYS, REMIND_ID_BASE, REMIND_MAX } from './rehab-remind.js';
-import { decideShare, shareStatus, rehabRecord, recordCsv, exportName } from './rehab-share.js';
+import { decideLegacy, restoredLegacy } from './setsync.js'; // QK decision K (20 Dec 2026)
+import { decideShare, shareStatus, rehabRecord, recordCsv, exportName, endShare, endedCopies, removeEndedCopy } from './rehab-share.js';
 import { imagingOn, scanRulesOn } from './rehab-imaging.js'; // scan reports in rehab intake: flag OFF until QK approves (docs/medgemma2-recommendation.html)
 import * as IMG from './rehab-imaging-ui.js';
 import * as SCAN from './rehab-scan-ui.js'; // tick-list rules: change the plan only with scanRules on (off until QK + physio sign docs/scan-rules-evidence.html)
@@ -234,7 +235,7 @@ let hybridUI = null; // hybrid athlete + run recording (js/hybrid-ui.js)
 const hybridMod = () => (hybridUI ||= retryImport(import('./hybrid-ui.js'), () => { hybridUI = null; }).then(m => { m.initHybrid({ S, persist: () => persist(), toast: t => toast(t), say: t => say(t) }); return m; }));
 const cycleMod = () => (cycleUI ||= retryImport(import('./cycle/ui.js'), () => { cycleUI = null; }).then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onTracking: () => applyCycleFlag(), onLifeStage: x => { if (lifestage.setBreastfeeding(S.profile, 'cycle', x.breastfeeding) | (x.stage ? lifestage.setLifeStage(S.profile, 'cycle', x.stage) : false)) { persist(); try { dayBrainUI.refresh({ force: true }).catch(() => {}); } catch {} } } /* one life stage everywhere (13 Dec 2026 review, R2) */ }); return m; }));
 import { readFlags, setFlag } from './cycle/flags.js';
-import { cycleOffered, cycleHomeCard } from './cycle/visibility.js'; // one Cycle visibility rule (journey brief check 19, 19 Dec 2026)
+import { cycleOffered, cycleHomeCard, cycleEntry, cycleSwitchShown, cycleHidden } from './cycle/visibility.js'; // one Cycle visibility rule (journey brief check 19, 19 Dec 2026)
 import * as journey from './journey.js';
 import * as laterq from './laterq.js';
 import * as ASK from './askbudget.js';
@@ -581,7 +582,7 @@ function tab(id, how) {
   if (id === 'train') { renderPrograms(); renderEnergyCard(); }
   if (id === 'progress') { renderProgress(); renderLoad(); renderToday(); $('#youName').textContent = S.profile.name || 'You'; renderBoardCard(); showCoachLink(); }
   if (id === 'rehab') { renderRehab(); jointsMod().then(m => m.renderJoints()).catch(e => console.warn('joints', e)); }
-  if (id === 'cycle') routeLoad(id, cycleMod, m => m.renderCycle());
+  if (id === 'cycle') { routeLoad(id, cycleMod, m => m.renderCycle()); drawCycleSwitch(); }
   if (id === 'hybrid') routeLoad(id, hybridMod, m => m.renderHybrid());
   if (id === 'calm') renderCalm();
   if (id === 'help') { try { renderHelp(); } catch (e) { console.warn('help', e); } const ur = $('#helpUr'); if (ur) ur.textContent = localHelp('ur'); } // Urdu line kept from Home's old help card (19 Dec 2026)
@@ -3808,6 +3809,42 @@ function renderCoachLink() {
   const shares = 'Connecting shares your training, food totals and dish names, steps, profile (name, age, sex, goals), pain and injury flags, average sleep, readiness, training load, jump and test scores and a weekly summary with your coach. A low-mood streak count is shared only if you turn it on in Mind, and your coach sees that you asked for support only if you tap "Let QK know". Your coach reads your chats, and an AI assistant answers them. Videos and photos are not sent.';
   $('#clStatus').textContent = coach ? `Connected to ${coach} ✓ Your data syncs automatically. ${shares}`
     : signed ? `Signed in. Now enter your coach's invite code. ${shares}` : ownerRefused ? owner.OTHER_TEXT : `Connect to your coach so they can see your training and cheer you on. ${shares}`;
+  renderLegacySets();
+}
+// QK decision K (20 Dec 2026): sets on the coach's record that this phone no longer has, written by an older app
+// version. Never removed without the member's answer; "Keep them" is the default and is remembered (js/setsync.js).
+function renderLegacySets() {
+  let box = $('#legacySets'); const rows = (cloud?.signedIn && S.cloud?.legacyAsk) || [];
+  const undo = (cloud?.signedIn && (S.cloud?.legacyUndo || []).filter(u => u.until > Date.now())) || [];
+  if (!rows.length && undo.length) {
+    if (!box) { box = document.createElement('div'); box.id = 'legacySets'; box.className = 'alert'; $('#clStatus')?.after(box); }
+    box.innerHTML = `<span class="small">You removed ${undo.length} older set${undo.length > 1 ? 's' : ''} from your coach's record.</span><button class="ghost" type="button" id="legacyUndo">Undo</button>`;
+    $('#legacyUndo').onclick = async () => {
+      let back = 0;
+      for (const u of undo) { try { const e = S.cloud.sets?.items?.[u.key]; if (!(e && (e.ack || 0) < e.rev)) await cloud.restoreSet(u.at, u.ex); /* not sent yet: undone on the phone alone */ restoredLegacy(S, u.key); back++; } catch (e) { console.warn('restore skipped:', e.message); } }
+      S.cloud.legacyUndo = (S.cloud.legacyUndo || []).filter(u => !undo.includes(u) || !S.cloud.sets?.legacy?.[u.key]?.restored);
+      persist(); renderLegacySets(); toast(back === undo.length ? 'Restored to your coach\'s record' : `Restored ${back} of ${undo.length}. Try again when you are online.`);
+    };
+    return;
+  }
+  if (!rows.length) { if (box) box.remove(); return; }
+  if (!box) { box = document.createElement('div'); box.id = 'legacySets'; box.className = 'alert'; $('#clStatus')?.after(box); }
+  box.innerHTML = `<span class="small">${rows.length} older set${rows.length > 1 ? 's are' : ' is'} on your coach's record but not on this phone. An older version of the app may have deleted ${rows.length > 1 ? 'them' : 'it'} here without telling the server, or ${rows.length > 1 ? 'they were' : 'it was'} logged on another phone. Nothing is removed unless you choose.</span>
+    <div class="btn-row"><button class="ghost" type="button" id="legacyKeep">Keep them</button><button class="ghost" type="button" id="legacyReview">Review</button></div>`;
+  $('#legacyKeep').onclick = () => { decideLegacy(S, rows, 'keep'); S.cloud.legacyAsk = []; persist(); renderLegacySets(); };
+  $('#legacyReview').onclick = () => {
+    openSheet(`<b id="rsheetTitle">Older sets on your coach's record</b><p class="muted small" style="margin:0">Tick the ones you deleted. They leave your coach's record; you can undo this for 30 days.</p>
+      ${rows.map((r, i) => `<label class="check small"><input type="checkbox" data-leg="${i}"> ${esc(fmtDate(Date.parse(r.at)))} · ${esc(r.name || r.ex)}${r.reps != null ? ` · ${r.reps} reps` : ''}${r.kg != null ? ` · ${r.kg} kg` : ''}</label>`).join('')}
+      <div class="btn-row"><button class="ghost" type="button" id="legacyNo">Keep all</button><button class="stop" type="button" id="legacyGo">Remove ticked</button></div>`);
+    $('#legacyNo').onclick = () => { decideLegacy(S, rows, 'keep'); S.cloud.legacyAsk = []; persist(); closeSheet(); renderLegacySets(); };
+    $('#legacyGo').onclick = () => {
+      const pick = [...document.querySelectorAll('[data-leg]')].filter(x => x.checked).map(x => rows[+x.dataset.leg]);
+      decideLegacy(S, pick, 'remove'); decideLegacy(S, rows.filter(r => !pick.includes(r)), 'keep');
+      S.cloud.legacyUndo = pick.map(r => ({ key: r.key, at: r.at, ex: r.ex, until: Date.now() + 30 * 864e5 }));
+      S.cloud.legacyAsk = []; persist(); closeSheet(); renderLegacySets(); syncNow();
+      if (pick.length) toast(`${pick.length} set${pick.length > 1 ? 's' : ''} will leave your coach's record. Undo in Settings for 30 days.`);
+    };
+  };
 }
 function applyCoachPlan(plan, note, at) {
   if (!plan || !at || (S.food?.coachPlanAt && S.food.coachPlanAt >= at)) return false;
@@ -5169,7 +5206,8 @@ function renderRehab() {
   { const on = $('#areaChips .on'), row = $('#areaChips'); if (on && row) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2; } // her area in view (flow review #8)
   const q = screenQueue(rehabArea), secs = q.reduce((s, x) => s + ROM_TESTS[x.test].secs, 0);
   const named = CONDITIONS.filter(c => (c.area === rehabArea || c.alsoAreas?.includes(rehabArea)) && !c.general);
-  $('#condList').innerHTML = `
+  const ended = endedCopies(S.rehab)[0]; // 20 Dec 2026 (QK decision F): an ended programme's shared copy can still be removed here
+  $('#condList').innerHTML = `${warningCardHtml()}${ended ? `<div class="alert" id="endedShare"><span class="small">Your ended ${esc(condOf(ended).name)} programme: sharing stopped. Your coach or physio still has the copy they received.</span><button class="ghost" type="button" id="endedRemove">Delete their copy</button></div>` : ''}
     ${ik ? `<button type="button" class="card rehab-today" data-resume><span class="eyebrow" style="color:var(--z1)">In progress</span><b>Continue your movement check</b><span class="muted small">${ik.idx} of ${ik.queue.length} done.</span></button>` : ''}
     ${q.length ? `<button type="button" class="cond screen-card" data-screen="${esc(rehabArea)}"><span class="eyebrow" style="color:var(--z1)">Not sure what it is?</span><b>Camera movement check</b>
         <span>${q.length} short movements, about ${secs} seconds of recording. The app measures how it moves, compares left and right, and builds your programme around what it finds. It doesn't diagnose.</span>
@@ -5181,6 +5219,7 @@ function renderRehab() {
     ${rehabArea === 'General' ? '<div id="walkStart"></div>' : ''}`;
   if (rehabArea === 'General') progMod().then(m => m.fillWalking($('#walkStart')));
 }
+document.addEventListener('click', e => { if (e.target?.id !== 'endedRemove') return; const ended = endedCopies(S.rehab)[0]; if (ended && removeEndedCopy(S.rehab, ended, { owner: S.ownerUid || cloud?.uid || null })) { persist(); renderRehab(); toast('Their copy will be deleted at the next sync'); if (cloud?.signedIn) syncNow(); } });
 $('#areaChips').onclick = e => { const b = e.target.closest('[data-area]'); if (b) { rehabArea = b.dataset.area; renderRehab(); } };
 $('#condList').onclick = e => {
   if (e.target.closest('[data-resume]')) return openScreenRunner();
@@ -5218,7 +5257,20 @@ function rangeQueue(c, side, stub) {
 function flagBannerHtml(ack, { onPlan = false } = {}) {
   const b = flagBanner(ack, fmtDate); if (!b) return '';
   const open = onPlan && flagOpen(ack), done = ack.resolved ? `Checked on ${fmtDate(ack.resolved.at)}${ack.resolved.by ? ` by ${ack.resolved.by}` : ''}.` : '';
-  return `<div class="alert assess" id="flagBanner"><b>${esc(b.title)}</b><span class="small">${esc(b.text)}</span>${done ? `<span class="small">${esc(done)}</span>` : ''}${open ? `<span class="small">Training and step challenges stay off until this is checked.</span><button class="ghost" type="button" id="flagRecheck">Answer the safety questions again</button>` : ''}</div>`;
+  return `<div class="alert assess" id="flagBanner"><b>${esc(b.title)}</b><span class="small">${esc(b.text)}</span>${done ? `<span class="small">${esc(done)}</span>` : ''}${open ? `<span class="small">${esc(WARN_HOLD_LINE)}</span>${SELF_CLEAR.approved ? '<button class="ghost" type="button" id="flagRecheck">Answer the safety questions again</button>' : ''}` : ''}</div>`;
+}
+// 20 Dec 2026 (QK decision G): until a clinician approves a self-clearance protocol (js/rehab-flow.js SELF_CLEAR), only a
+// physio or doctor can mark an urgent warning checked; answering the questions again on a later day does not clear it.
+const WARN_HOLD_LINE = 'Training and step challenges stay off until a physio or doctor has checked this and marked it in Clinician mode on this phone.';
+// The person's own open warning (answered with "OK", or from a programme since ended): the same advice, the emergency
+// number when it is an emergency, and how it is cleared. Shown on the rehab screen whether or not a programme runs.
+function warningCardHtml() {
+  const w = S.rehab?.warning; if (!flagOpen(w) || flagOpen(plan()?.flagAck)) return ''; // the programme's own banner already holds it
+  const a = flagAdvice(w.level);
+  return `<div class="alert ${w.level === 'emergency' ? 'emergency' : 'urgent'}" id="warnCard"><b>${esc(w.level === 'emergency' ? 'You reported an urgent warning sign' : 'You reported a warning sign')}</b>
+    <span class="small">On ${esc(fmtDate(w.at))} you said yes to: ${esc((w.hits || []).join(' '))}</span><span class="small">${esc(a.title)}. ${esc(a.text)}</span>
+    ${w.level === 'emergency' && a.number ? `<span class="emergency-num">${a.number}</span><span class="small">${esc(a.numberNote || '')}</span>` : ''}
+    <span class="small">${esc(WARN_HOLD_LINE)}</span></div>`;
 }
 
 // 1. Safety screen: every question must be answered.
@@ -5263,11 +5315,14 @@ function openSafety(c, opts = {}) {
     // medical clearance, and the app does not build a programme on top of them (QK, 2026-12-12, ChatGPT review 02B).
     // 19 Dec 2026 (journey brief check 10): "Answer the safety questions again" from the programme's warning banner
     // re-checks the open warning only; it never builds a new plan. A sign still present shows the same advice.
+    // 20 Dec 2026 (QK decision G): an emergency or urgent sign is kept on the rehab record BEFORE the person chooses, so
+    // "OK", closing the sheet or leaving never makes it disappear (js/rehab-flow.js recordWarning).
+    if (recordWarning(S.rehab, level, hit, { where: opts.recheck ? 'recheck' : 'start' })) { persist(); try { renderToday(); } catch {} }
     if (opts.recheck && S.rehab?.active) {
       if (level) return showStop(level, hit);
       const r = resolveFlag(S.rehab.active, 'safety-recheck', { level });
       persist(); closeSheet(); renderRehab(); renderToday();
-      return toast(r.ok ? 'Thanks. No warning sign today, so training and step suggestions are back on.' : r.why === 'same-day' ? 'Please answer these again on a later day. Until then, training and step challenges stay off.' : 'Nothing to update.');
+      return toast(r.ok ? 'Thanks. No warning sign today, so training and step suggestions are back on.' : r.why === 'clinician-needed' ? 'Thanks. A physio or doctor still needs to check the warning sign before training and step challenges come back.' : r.why === 'same-day' ? 'Please answer these again on a later day. Until then, training and step challenges stay off.' : 'Nothing to update.');
     }
     if (level === 'emergency') return showStop(level, hit);
     if (level) return showFlagWarning(level, hit, go);
@@ -5516,7 +5571,7 @@ function renderRehabDashboard() {
   const status = p.diagnosed ? (p.confirmedBy ? `Marked confirmed by ${esc(p.confirmedBy)} (clinician mode)` : 'You said a physio or doctor diagnosed this') : p.screened ? 'From your movement check' : c.general ? 'Not diagnosed yet' : 'Not confirmed';
   $('#rehabActive').innerHTML = `
     ${review ? `<div class="alert urgent"><b>Get your plan reviewed by a physio</b><span class="small">Your last 2 sessions were flare-ups. Ease off to the exercises that don't flare it, and ask a physiotherapist to review the plan before you progress. If anything new or worrying appears, repeat the safety check.</span><button class="ghost" type="button" id="reviewAgain">Repeat the safety check</button></div>` : ''}
-    ${p.flagAck ? flagBannerHtml(p.flagAck, { onPlan: true }) : ''}
+    ${p.flagAck ? flagBannerHtml(p.flagAck, { onPlan: true }) : ''}${warningCardHtml()}
     ${firstTest ? `<div class="card stack" id="testFirstCard"><span class="eyebrow" style="color:var(--z1)">First: measure your range</span><b>Your exercises follow how far it moves</b>
       <span class="muted small">Until you measure, the list below uses cautious versions. ${notMeasured.length} short test${notMeasured.length === 1 ? '' : 's'}: ${esc(notMeasured.map(x => ROM_TESTS[x.test].name.toLowerCase()).join(', '))}.</span>
       <button class="cta" type="button" data-romtest="${notMeasured[0].test}" id="tfDash">Start the tests</button><button class="ghost" type="button" id="tfSkipDash">Skip and use a cautious plan</button></div>` : ''}
@@ -5610,7 +5665,13 @@ function renderRehabDashboard() {
   $('#clinicianBtn').onclick = openClinician;
   $('#nextPhase') && ($('#nextPhase').onclick = () => { p.phase++; p.phaseStartedAt = Date.now(); note(p, `Passed phase ${p.phase} checks. Moved to phase ${p.phase + 1}: ${c.phases[p.phase].name}.`); persist(); renderRehab(); say(`Great work. Phase ${p.phase + 1}: ${c.phases[p.phase].name}.`, { id: 'phase_' + Date.now(), priority: 'high' }); });
   $('#prevPhase') && ($('#prevPhase').onclick = () => { p.phase--; p.phaseStartedAt = Date.now(); note(p, `Stepped back to phase ${p.phase + 1}.`); persist(); renderRehab(); toast('Stepped back a phase. That\'s a normal part of rehab.'); });
-  $('#endPlan').onclick = () => openSheet(`<b id="rsheetTitle">End this programme?</b><p class="muted small" style="margin:0">Your results are kept in your history.</p><div class="btn-row"><button class="ghost" type="button" id="endNo">Keep going</button><button class="stop" type="button" id="endYes">End programme</button></div>`) || ($('#endNo').onclick = closeSheet, $('#endYes').onclick = () => { S.rehab.history.push({ ...p, endedAt: Date.now() }); S.rehab.active = null; persist(); closeSheet(); renderRehab(); renderToday(); });
+  // 20 Dec 2026 (QK decision F): ending stops sharing this programme from now on; what was already shared stays with the
+  // coach under the same permissions unless the person ticks the box (js/rehab-share.js endShare). An open warning sign
+  // is kept on the rehab record, so ending never clears it (QK decision G).
+  $('#endPlan').onclick = () => openSheet(`<b id="rsheetTitle">End this programme?</b><p class="muted small" style="margin:0">Your results are kept in your history.${p.share?.on ? ' Sharing with your coach or physio stops: nothing more is sent.' : ''}${flagOpen(p.flagAck) ? ' The warning sign stays until a physio or doctor has checked it.' : ''}</p>${p.share?.on ? '<label class="check small"><input type="checkbox" id="endRemove"> Also delete the copy they already have</label>' : ''}<div class="btn-row"><button class="ghost" type="button" id="endNo">Keep going</button><button class="stop" type="button" id="endYes">End programme</button></div>`) || ($('#endNo').onclick = closeSheet, $('#endYes').onclick = () => {
+    const now = Date.now(); endShare(S.rehab, p, { now, removeCopy: !!$('#endRemove')?.checked, owner: S.ownerUid || cloud?.uid || null });
+    if (flagOpen(p.flagAck) && !flagOpen(S.rehab.warning)) recordWarning(S.rehab, p.flagAck.level, p.flagAck.hits, { now: p.flagAck.at, where: 'start' });
+    S.rehab.history.push({ ...p, endedAt: now }); S.rehab.active = null; persist(); closeSheet(); renderRehab(); renderToday(); if (cloud?.signedIn) syncNow(); });
   $('#rerate').onclick = openReassess;
   $('#goKneeTest') && ($('#goKneeTest').onclick = () => { tab('gait'); $('[data-test=sls]').click(); });
   $$('#rehabActive [data-romtest]').forEach(b => b.onclick = () => startRomTest(b.dataset.romtest));
@@ -5844,7 +5905,7 @@ function openSessionStop() {
   bindYesNo('#stopList', yes);
   $('#stopSave').onclick = () => {
     const answers = qs.map((f, i) => ({ ...f, yes: yes.has(String(i)) })), level = triage(answers);
-    if (level) { const hits = qs.filter((f, i) => yes.has(String(i)) && f.level === level); pauseForFlag(p, level, hits, 'Session stopped'); persist(); renderRehab(); return showStop(level, hits); }
+    if (level) { const hits = qs.filter((f, i) => yes.has(String(i)) && f.level === level); pauseForFlag(p, level, hits, 'Session stopped'); recordWarning(S.rehab, level, hits, { where: 'Session stopped' }); persist(); renderRehab(); return showStop(level, hits); }
     note(p, 'Session stopped early by the user. No warning signs reported.');
     persist(); closeSheet(); renderRehab();
     toast('Session stopped. Rest today, and check in so the app can lower the load.');
@@ -5863,7 +5924,7 @@ function openDischarge() {
   $('#disSave').onclick = () => {
     const fa = Object.fromEntries([...flagYes].map(i => [i, true])), ia = Object.fromEntries([...itemYes].map(i => [DISCHARGE_ITEMS[i].id, true]));
     const r = dischargeResult(c, p, fa, ia);
-    if (r.status === 'stop') { pauseForFlag(p, r.level, r.hits, 'Discharge check'); persist(); renderRehab(); return showStop(r.level, r.hits); }
+    if (r.status === 'stop') { pauseForFlag(p, r.level, r.hits, 'Discharge check'); recordWarning(S.rehab, r.level, r.hits, { where: 'Discharge check' }); persist(); renderRehab(); return showStop(r.level, r.hits); }
     if (r.status === 'notYet') {
       note(p, `Discharge check: not yet (${r.items.map(i => i.id).join(', ')}).`); persist();
       return openSheet(`<div class="alert assess" id="disNotYet"><b>Not quite yet</b>${r.items.map(i => `<span class="small">• ${esc(i.advice)}</span>`).join('')}</div>
@@ -5894,7 +5955,7 @@ function openReassess() {
   $('#saveRr').onclick = () => {
     const level = triage(flags.map((f, i) => ({ yes: yes.has(i), level: f.level })));
     p.lastReassessAt = Date.now();
-    if (level) { const hits = flags.filter((f, i) => yes.has(i) && f.level === level); pauseForFlag(p, level, hits, 'Weekly check-in'); persist(); renderRehab(); return showStop(level, hits); }
+    if (level) { const hits = flags.filter((f, i) => yes.has(i) && f.level === level); pauseForFlag(p, level, hits, 'Weekly check-in'); recordWarning(S.rehab, level, hits, { where: 'Weekly check-in' }); persist(); renderRehab(); return showStop(level, hits); }
     const r = acts.map((_, i) => +$('#rr' + i).value); p.psfs.push({ at: Date.now(), score: psfsScore(r), ratings: r });
     note(p, `Weekly check-in: no warning signs; daily activities ${psfsScore(r)}/10.`);
     persist(); renderRehab(); openRating();
@@ -5941,7 +6002,16 @@ function openClinician() {
 
 function openClinicianPanel(rec, msg = '') {
   const p = plan();
-  if (!p) { openSheet(`<p id="rsheetTitle" class="small">Clinician access is set up for ${esc(rec.name)}. Start a programme first, then open clinician mode from it.</p><button class="cta" type="button" id="clDone">Close</button>`); $('#clDone').onclick = closeSheet; return; }
+  if (!p) {
+    // 20 Dec 2026 (QK decision G): with no programme running, an open warning sign can still be checked here, by name.
+    const w = flagOpen(S.rehab?.warning) ? S.rehab.warning : null;
+    openSheet(`<p id="rsheetTitle" class="small">Clinician access is set up for ${esc(rec.name)}. Start a programme first, then open clinician mode from it.</p>${msg ? `<p class="note" style="margin:0;color:var(--good)">${esc(msg)}</p>` : ''}
+      ${w ? `<div class="cl-block"><b class="small">Warning sign reported on ${esc(fmtDate(w.at))}</b><span class="muted small">${esc((w.hits || []).join(' '))} Mark it only after you have checked it. Training and step challenges stay off until then.</span><button class="ghost" type="button" id="clFlag">Warning sign checked</button></div>` : ''}
+      <button class="cta" type="button" id="clDone">Close</button>`);
+    $('#clDone').onclick = closeSheet;
+    $('#clFlag') && ($('#clFlag').onclick = () => { const r = resolveWarning(S.rehab, 'clinician', { by: `${rec.name}${rec.role ? ` (${rec.role})` : ''}` }); persist(); renderRehab(); renderToday(); openClinicianPanel(rec, r.ok ? 'Warning sign marked checked.' : 'Nothing to update.'); });
+    return;
+  }
   const c = condOf(p), who = { name: rec.name, role: rec.role };
   const degTests = p.tests.map((t, i) => ({ t, i })).filter(({ t }) => ROM_TESTS[t.test]?.unit.startsWith('°') && t.test !== 'landingFPPA').slice(-10).reverse();
   const study = agreement(p.validation || []);
@@ -5966,7 +6036,7 @@ function openClinicianPanel(rec, msg = '') {
     ${c.tests.length ? `<div class="cl-block"><b class="small">Joint angle (your goniometer)</b><select id="clRomT" aria-label="Measurement">${c.tests.map(t => `<option value="${t}">${esc(ROM_TESTS[t].name)}</option>`).join('')}</select>
       <div class="btn-row"><select id="clRomS" aria-label="Side"><option value="L"${p.injured === 'L' ? ' selected' : ''}>Left</option><option value="R"${p.injured === 'R' ? ' selected' : ''}>Right</option></select><label class="field">Degrees<input id="clRomV" type="number" inputmode="decimal" step="1"></label></div><button class="ghost" type="button" id="clRomSave">Save angle</button></div>` : ''}
     ${imagingOn() ? SCAN.clinicianBlockHtml(S.rehab.imaging || [], fmtDate) : ''}
-    ${flagOpen(p.flagAck) ? `<div class="cl-block"><b class="small">Warning sign reported at the start</b><span class="muted small">Mark it only after you have checked it. Training and step challenges stay off until then.</span><button class="ghost" type="button" id="clFlag">Warning sign checked</button></div>` : ''}
+    ${flagOpen(p.flagAck) || flagOpen(S.rehab?.warning) ? `<div class="cl-block"><b class="small">${flagOpen(p.flagAck) ? 'Warning sign reported at the start' : 'Warning sign reported'}</b><span class="muted small">Mark it only after you have checked it. Training and step challenges stay off until then.</span><button class="ghost" type="button" id="clFlag">Warning sign checked</button></div>` : ''}
     <div class="cl-block"><b class="small">Note</b><textarea id="clNote" rows="3" aria-label="Note"></textarea><button class="ghost" type="button" id="clNoteSave">Add note</button></div>
     <p class="note" id="clMsg"></p>
     <button class="cta" type="button" id="clDone">Close clinician mode</button>`);
@@ -5977,7 +6047,7 @@ function openClinicianPanel(rec, msg = '') {
   $('#clPh').onclick = () => act({ type: 'setPhase', phase: +$('#clPhase').value, reason: $('#clReason').value }, 'Phase set.');
   $('#clDoseSave').onclick = () => act({ type: 'dose', doseLevel: choiceOf('clDose'), painLimit: +$('#clLimit').value }, 'Dose saved.');
   $('#clApprSave').onclick = () => act({ type: 'requireApproval', on: choiceOf('clAppr') === '1' }, 'Saved.');
-  $('#clFlag') && ($('#clFlag').onclick = () => { const r = resolveFlag(p, 'clinician', { by: `${rec.name}${rec.role ? ` (${rec.role})` : ''}` }); persist(); renderRehab(); renderToday(); openClinicianPanel(rec, r.ok ? 'Warning sign marked checked.' : 'Nothing to update.'); });
+  $('#clFlag') && ($('#clFlag').onclick = () => { const by = `${rec.name}${rec.role ? ` (${rec.role})` : ''}`, r1 = resolveFlag(p, 'clinician', { by }), r2 = resolveWarning(S.rehab, 'clinician', { by }), r = { ok: r1.ok || r2.ok }; persist(); renderRehab(); renderToday(); openClinicianPanel(rec, r.ok ? 'Warning sign marked checked.' : 'Nothing to update.'); });
   $('#clNoteSave').onclick = () => act({ type: 'note', text: $('#clNote').value }, 'Note added.');
   SCAN.bindClinicianBlock($('#rsheetBody'), { S, persist, who, note: t => note(p, t), done: m => { renderRehab(); openClinicianPanel(rec, m); }, fail: m => { $('#clMsg').textContent = m; } });
   $('#clValCsv') && ($('#clValCsv').onclick = () => saveFile(`shred-accuracy-pairs-${new Date().toISOString().slice(0, 10)}.csv`, agreementCsv(p.validation), 'text/csv'));
@@ -6717,7 +6787,17 @@ function applyCycleFlag() {
   $('#profileCycle').disabled = minor; $('#profileCycleNote').hidden = !minor; $('#profileCycleNote').textContent = minor ? ABOUT_NOTES.under18 : '';
   const on = readFlags().cycleTracking; if (!on) LNX.syncChannel('cycle', []); /* tracking off: no period reminders left on the lock screen */ if ($('#homeCycle')) $('#homeCycle').hidden = !cycleHomeCard(S, { tracking: on }); /* a hidden feature hides the card too; 'Hide details on Home' only makes it plain (19 Dec 2026) */ $('#cycle .back').hidden = false; /* five tabs for everyone; Cycle opens from the Home card (QK, 2026-12-13) */ drawHomeCycle(); if (!on && $('#cycle').classList.contains('on')) tab('today'); $('#flagCycle').checked = on; $('#profileCycle').checked = on; }
 // Availability is not tracking: opening it shows Cycle's own consent screen; nothing is saved before she agrees.
-function drawMeCycle() { const b = $('#meCycle'); if (b) b.hidden = !cycleOffered(S); } // one visibility rule (js/cycle/visibility.js, 19 Dec 2026)
+function drawMeCycle() { const b = $('#meCycle'); if (b) b.hidden = !cycleEntry(S, { tracking: !!readFlags().cycleTracking }); drawCycleSwitch(); } // one visibility rule (js/cycle/visibility.js); own records always reachable (QK decision L, 20 Dec 2026)
+function drawCycleSwitch() {
+  const row = $('#cycleShowRow'); if (!row) return;
+  const shown = cycleSwitchShown(S, { tracking: !!readFlags().cycleTracking });
+  row.hidden = !shown; $('#cycleShowNote').hidden = !shown || !cycleHidden(S); $('#cycleShow').checked = !cycleHidden(S);
+}
+$('#cycleShow')?.addEventListener('change', e => {
+  (S.prefs ||= {}).cycleHidden = !e.target.checked; persist(); applyCycleFlag(); drawMeCycle();
+  try { renderToday(); } catch {}
+  toast(e.target.checked ? 'Cycle is shown on Home and in Longevity again' : 'Cycle is hidden from Home and Longevity. Your records are kept.');
+});
 const exploreCycle = () => cycleMod().then(m => { m.exploreCycle(); tab('cycle'); });
 $('#meCycle')?.addEventListener('click', exploreCycle);
 $('#flagCycle').onchange = e => { setFlag('cycleTracking', e.target.checked); applyCycleFlag(); };

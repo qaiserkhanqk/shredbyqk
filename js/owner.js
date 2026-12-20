@@ -29,7 +29,7 @@ export const HARMLESS = {
   cloud: 'the sign-in session, coach name and upload watermarks; the owner check covers the account',
   calmPrefs: 'Calm sound settings', prefs: 'app settings (prayer-time method and city, things to avoid in plans)',
   chatMicLang: 'microphone language setting', chatSpeak: 'read-replies-aloud setting', chatUnread: 'unread counter (the messages stay on the server)',
-  measure: 'usage counters; js/usage.js binds sharing to one account itself', weekTargets: 'weekly target numbers worked out from the plan',
+  measure: 'usage counters; js/usage.js binds sharing to one account itself', weekTargets: 'weekly target numbers worked out from the plan', compTz: 'the competition time zone of the coach\'s community and when it changed (Asia/Dubai or Asia/Karachi, 20 Dec 2026)',
   remindShown: 'reminders already shown', winsSeen: 'cheers already shown', liftSeen: 'lift notes already shown', walkSeen: 'walks already offered',
   weather: 'cached public forecast', weatherAsk: 'which weather request is newest', privateVisit: 'a draft cleared before every save',
   swapOff: '"not today" switch for the swap card', rescueOff: '"not today" switch for the rescue card', labServer3d: '3D Lab server address setting',

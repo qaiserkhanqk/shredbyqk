@@ -14,7 +14,7 @@
 //   • bounded: at most MAX_WEEKS weeks are looked at.
 import { weekScore, targetFor, SCORING } from './leaderboard.js';
 import { COMP_EVIDENCE_VERSION } from './compevidence.js'; // 18 Dec 2026: 2 = one competition-evidence layer, community days
-import { legacyMonthOf, compWeekKey, compWeekStart } from './periods.js';
+import { legacyMonthOf, compWeekKey, compWeekStart, compWeekKeyFor, compWeekStartFor, zoneAt } from './periods.js';
 
 export const RULES_VERSION = 1;      // current season rules (js/leaderboard.js weekScore, with the 15 Dec 2026 fixes)
 // 18 Dec 2026 (owner's brief §2A): the proposed training rule is rules version 2. It is only ever uploaded for weeks on
@@ -26,9 +26,9 @@ const DAY = 864e5;
 
 /** Freeze this week's planned-days target the first time the week is scored (brief §5.3). Returns true if it changed S. */
 export function freezeTarget(S, now = Date.now()) {
-  const k = compWeekKey(now); S.weekTargets ||= {};
+  const k = compWeekKeyFor(S, now); S.weekTargets ||= {}; // the member's community week (QK decision J, 20 Dec 2026)
   if (S.weekTargets[k]) return false;
-  S.weekTargets[k] = targetFor(S, compWeekStart(now));
+  S.weekTargets[k] = targetFor(S, compWeekStartFor(S, now));
   const keep = Object.keys(S.weekTargets).sort().slice(-20); // bounded
   for (const x of Object.keys(S.weekTargets)) if (!keep.includes(x)) delete S.weekTargets[x];
   return true;
@@ -40,10 +40,16 @@ export function freezeTarget(S, now = Date.now()) {
  */
 export function planUploads(S, { now = Date.now(), uid, sent = {}, tz } = {}) {
   const rows = [], corrections = [];
-  const open = legacyMonthOf(now, tz), prev = legacyMonthOf(new Date(`${open.start}T12:00:00Z`).getTime() - 3 * DAY, tz);
+  // 20 Dec 2026 (QK decision J): with no explicit tz, weeks follow the member's community zone, including a change of
+  // zone (js/periods.js compWeekKeyFor). Board months are sets of Monday keys, the same in every zone.
+  const wkAt = t => (tz ? compWeekKey(t, tz) : compWeekKeyFor(S, t)), wsAt = t => (tz ? compWeekStart(t, tz) : compWeekStartFor(S, t));
+  const z = tz || zoneAt(S, now), monAt = t => legacyMonthOf(Date.parse(`${wkAt(t)}T12:00:00Z`), z); // closes in the zone in effect
+  const open = monAt(now), prev = legacyMonthOf(new Date(`${open.start}T12:00:00Z`).getTime() - 3 * DAY, z);
+  const done = new Set();
   const prevOpen = now < prev.closesAt + GRACE_MS; // last month still inside its grace window
   for (let i = 0; i < MAX_WEEKS; i++) {
-    const ws = compWeekStart(now - i * 7 * DAY, tz), wk = compWeekKey(ws, tz); // community clock, not the phone's
+    const ws = wsAt(now - i * 7 * DAY), wk = wkAt(ws); // community clock, not the phone's
+    if (done.has(wk)) continue; done.add(wk);
     // 19 Dec 2026 (QK final brief §3): the `|| i < 2` shortcut ("this and last week always") is gone. Last week can
     // belong to a board month that has already closed (week 2026-11-23 is November's last week; on 1 and 2 December
     // it let a phone rewrite a closed 80 to 0). The current week is always in the open month, so nothing else changes.

@@ -254,7 +254,7 @@ function reviewPanel() {
   return `<p class="small" style="margin:0">Tell your physio you'd like them to look at your progress. They see it with your shared record.</p>
     <label class="field">What's changed? (optional)<textarea id="jrWhy" maxlength="300" placeholder="e.g. More knee swelling this week">${esc(pend?.reason || '')}</textarea></label>
     <button class="cta" type="button" id="jrSend">${pend ? 'Update my request' : 'Ask my physio to review me'}</button>
-    <p class="small" style="margin:0" id="jrStatus" role="status">${esc(st.text)}</p>
+    <p class="small" style="margin:0" id="jrStatus" role="status">${esc(st.text)}${JT.ackLine(j, { fmt: fmtAt }) ? ` ${esc(JT.ackLine(j, { fmt: fmtAt }))}` : ''}</p>
     <div class="alert"><span class="small">${esc(JT.REVIEW_NOTE)} If you feel very unwell or something sudden and severe happens, call an ambulance (${esc(ambulanceLine('en'))}).</span></div>`;
 }
 

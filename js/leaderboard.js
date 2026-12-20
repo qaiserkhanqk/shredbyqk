@@ -19,7 +19,7 @@ export const MAX = { train: 30, food: 20, steps: 10, fitness: 10, recovery: 10, 
 const FOOD_DAYS = 5, STEP_DAYS = 5;
 
 import { targets } from './nutrition.js';
-import { compWeekKey, compWeekStart, legacyMonthOf, DEFAULT_TZ } from './periods.js';
+import { compWeekKey, compWeekStart, legacyMonthOf, DEFAULT_TZ, zoneAt, compDayKey, compWeekKeyFor, compWeekStartFor } from './periods.js';
 import { launchFlag } from './launch-flags.js';
 import { stepGoal, trainGoal, normKey, keyOf, MAX_STEPS,
   sessionIndex, isDone, countsForPlan, rehabOn, holdOn, scheduleOn, addDays, weekday } from './evidence.js';
@@ -76,8 +76,8 @@ function qualifiesV2(x) {
  * days: qualifying days (one per day at most); excused: planned opportunities on an approved hold or with a safety
  * stop and no qualifying session that day; opportunities = target − excused (never below 0).
  */
-function trainV2(S, ws, now, tgt, tz = DEFAULT_TZ) {
-  const mon = compWeekKey(ws, tz), keys = Array.from({ length: 7 }, (_, i) => addDays(mon, i)), today = keyOf(now, tz);
+function trainV2(S, ws, now, tgt, tz = DEFAULT_TZ, monKey = null, todayKey = null) {
+  const mon = monKey || compWeekKey(ws, tz), keys = Array.from({ length: 7 }, (_, i) => addDays(mon, i)), today = todayKey || keyOf(now, tz);
   const idx = sessionIndex(S, mon, keys[6], { now, tz });
   let days = 0, known = 0, unknown = 0;
   for (const k of keys) {
@@ -119,14 +119,18 @@ function trainV2(S, ws, now, tgt, tz = DEFAULT_TZ) {
  * daysLeft), and no training or step challenge while js/activity-gate.js activityGate restricts today.
  */
 export function weekScore(S, ws = null, now = Date.now(), opts = {}) {
-  ws ??= compWeekStart(now); // competition week on the community clock (Asia/Dubai), brief competition integrity 5
-  const tz = DEFAULT_TZ, rule = opts.rule === 'v1' || opts.rule === 'v2' ? opts.rule : SCORING.ruleFor(S, ws);
-  const we = ws + 7 * DAY, wsKey = keyOf(ws, tz), sunKey = addDays(wsKey, 6), today = keyOf(now, tz);
-  const ev = compRecords(S, { from: wsKey, to: sunKey, now, tz });
+  // 20 Dec 2026 (QK decision J): the member's community zone (Asia/Dubai or Asia/Karachi, js/periods.js), including
+  // a change of zone, which starts at the end of a week. With no community zone set it is Asia/Dubai, as before.
+  ws ??= compWeekStartFor(S, now); // competition week on the community clock, brief competition integrity 5
+  const tz = opts.tz || zoneAt(S, ws), rule = opts.rule === 'v1' || opts.rule === 'v2' ? opts.rule : SCORING.ruleFor(S, ws);
+  const dayOf = opts.tz ? (t => keyOf(t, tz)) : (t => compDayKey(S, t));
+  const wsKey = dayOf(ws), sunKey = addDays(wsKey, 6), today = dayOf(now); // the day ws falls on, as before (a switch instant is the new Monday)
+  const we = ws + 7 * DAY;
+  const ev = compRecords(S, { from: wsKey, to: sunKey, now, tz, dayOf });
   const loggedDays = ev.trainDays.size;
   const tgt = targetFor(S, ws);
   let trainDays = loggedDays, excused = 0, opps = tgt;
-  if (rule === 'v2') ({ days: trainDays, excused, opportunities: opps } = trainV2(S, ws, now, tgt, tz));
+  if (rule === 'v2') ({ days: trainDays, excused, opportunities: opps } = trainV2(S, ws, now, tgt, tz, wsKey, today));
   const parts = { train: opps > 0 ? Math.round(MAX.train * Math.min(1, trainDays / opps)) : 0 };
   const trainNote = opps > 0 ? `${Math.min(trainDays, opps)} of ${opps} planned training day${opps === 1 ? '' : 's'}${excused ? ` (${excused} excused)` : ''}` : 'No training opportunities this week (all excused)';
 
@@ -154,7 +158,7 @@ export function weekScore(S, ws = null, now = Date.now(), opts = {}) {
   for (const [k, x] of ev.food) if (k <= today && !inc[k] && x.meals.size >= 2 && (!t || (x.protein >= 0.8 * t.protein && Math.abs(x.kcal - t.kcal) <= 0.1 * t.kcal))) foodDays.push(k);
   parts.food = Math.round(MAX.food * Math.min(1, foodDays.length / FOOD_DAYS));
   // Steps: days at or over the one step goal, up to today (a day not yet lived never counts), valid readings only.
-  const sg = stepGoal(S), goal = sg.goal, weKey = keyOf(we, tz);
+  const sg = stepGoal(S), goal = sg.goal, weKey = addDays(wsKey, 7);
   const stepKeys = new Set();
   if (sg.eligible) for (const [k, v] of Object.entries(S.food?.steps || {})) { const key = normKey(k), n = typeof v === 'number' ? v : (/^\d+$/.test(String(v)) ? +v : NaN); if (key && key >= wsKey && key < weKey && key <= today && Number.isFinite(n) && n >= goal && n <= MAX_STEPS) stepKeys.add(key); }
   const stepDays = stepKeys.size;
