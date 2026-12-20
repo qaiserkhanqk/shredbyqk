@@ -313,7 +313,7 @@ function longevityPage(box, ctx) {
 /* ======================= The other screens: one summary card over the classic page ======================= */
 const SUMMARY = {
   braincheck: S => ({ lines: [lastOf((S.brainCheck?.mood || []).map(m => m.at), 'Last mood questions'), lastOf((S.brainCheck?.speed || []).map(m => m.at), 'Last speed task')], note: 'A task you leave part-way is not saved and stays unfinished. Results describe this check only; they are not a medical finding.', act: ['Start a check', '#bcCheck'] }),
-  calm: () => ({ lines: [], note: 'Every exercise works with animation and sound turned off: the steps are written out below.', act: ['Calm now', '#calmNow'] }),
+  calm: () => ({ lines: [], note: 'Every exercise works with animation and sound turned off: the steps are written out below.' }), // Calm now is the first control just below
   cycle: () => ({ lines: [], note: 'Missing or irregular periods are shown as unknown, never guessed. Your cycle records stay locked on this phone.', act: ['Open your cycle', '#cycleRoot'] }),
   fitage: S => ({ lines: [lastOf((S.fitage || []).map(f => f.at), 'Last test')], note: 'With too little information no estimate is shown. A watch estimate and a clinic test stay separate.', act: ['Take or add a test', '#faHide, #fitage .cta, #fitage button'] }),
   vitals: (S, now) => ({ lines: [(S.vitals || []).length ? `Last check ${esc(ago(Math.max(...S.vitals.map(v => v.at || 0)), now))}. A saved check is never shown as live.` : 'No check saved yet'], note: 'A check uses your fingertip on the phone camera. Each result is an estimate.', act: ['Start a check', '#vitals .cta, #vitals button.cta'] }),
@@ -333,9 +333,9 @@ const PAGES = {
   rehab: rehabPage, brain: brainPage, bloods: bloodsPage, longevity: longevityPage,
   summary(box, ctx) {
     const f = SUMMARY[ctx.id]; if (!f) { box.innerHTML = ''; return; }
-    const s = f(ctx.S, ctx.now), sel = s.act[1].split(',').map(x => x.trim()).find(x => ctx.doc.querySelector(x)) || s.act[1].split(',')[0];
+    const s = f(ctx.S, ctx.now), sel = s.act && (s.act[1].split(',').map(x => x.trim()).find(x => ctx.doc.querySelector(x)) || s.act[1].split(',')[0]);
     box.innerHTML = `<div class="st-card st-summary" data-st="summary">${s.lines.filter(Boolean).map(l => `<p class="st-sub">${l}</p>`).join('')}
-      <button type="button" class="st-cta" data-stfocus="${esc(sel)}">${esc(s.act[0])}</button><p class="st-note">${esc(s.note)}</p></div>`;
+      ${s.act ? `<button type="button" class="st-cta" data-stfocus="${esc(sel)}">${esc(s.act[0])}</button>` : ''}<p class="st-note">${esc(s.note)}</p></div>`;
     wire(box, ctx);
   },
 };
