@@ -32,7 +32,7 @@ export const HARMLESS = {
   measure: 'usage counters; js/usage.js binds sharing to one account itself', weekTargets: 'weekly target numbers worked out from the plan',
   remindShown: 'reminders already shown', winsSeen: 'cheers already shown', liftSeen: 'lift notes already shown', walkSeen: 'walks already offered',
   weather: 'cached public forecast', weatherAsk: 'which weather request is newest', privateVisit: 'a draft cleared before every save',
-  swapOff: '"not today" switch for the swap card', rescueOff: '"not today" switch for the rescue card', labServer3d: '3D Lab server address setting',
+  swapOff: '"not today" switch for the swap card', rescueOff: '"not today" switch for the rescue card', labServer3d: '3D Lab server switch; its yes names the account that gave it (js/server3d.js, 20 Dec 2026)',
   wonSync: 'when prizes were last checked (the prizes themselves are in won)',
 };
 /** Leaf names that are only bookkeeping (versions and timestamps), never history on their own. */
@@ -111,7 +111,8 @@ export const STORES = {
     'shred_skeleton_lod_v1', 'shred_barcodes_v1', 'shred_errors_v1', 'shred_deep_key', 'shred-mind-view', 'shred_scenario', 'shred_scenario_cycle', 'shred_scenarios_owner', 'shred_owner_preview', 'shred_owner_preview_on',
     'shred_cycle_keys_scenario', 'shred-studio', 'qk_lock_v1', 'qk_precision', 'qk_voice', 'qk_voice_bad', 'qk_studio', 'qk_unfold', 'qk_openfolds', 'qk_muted', 'qk_dict_lang', 'qk_angles', 'qk_trackcompare', 'qk_atlas',
     'qk_cycle_home_discreet', 'qk_heard', 'qk_ws_reword',
-    // consent switches for the device (cloud food matching, AI food photos): see the report, open item on consent per account
+    // food AI consent: kept per account inside the record (js/owner.js consentOf, 20 Dec 2026), so it is not one
+    // person's history and a second account never inherits it
     'shred_food_cloud_v1', 'shred_ai_food_ok_v1',
     // the coach dashboard's demo and sign-in on the same device (coach.html), never a client's history
     'qk_demo', 'qk_demo_inbox', 'qk_demo_plan', 'qk_demo_prizes', 'qk_demo_prizes:', 'qk_demo_rewards', 'qk_demo_shared', 'qk_demo_menu_status', 'qk_demo_habits', 'qk_demo_assistant', 'qk_demo_assistant_off', 'qk_demo_program',
