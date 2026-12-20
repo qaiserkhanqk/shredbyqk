@@ -232,12 +232,18 @@ async function main() {
       for (const id of SCREENS) {
         obsCtx.route = id;
         try {
+          // 20 Dec 2026: a section marked data-proto="<switch>" is a prototype screen the router shows only with that switch
+          // on (e.g. #hearing, listeningPractice, off for clients). Switch it on for this visit, so the screen is checked
+          // rather than reported unreachable; it is switched back off straight after. Gated screens are listed as such.
+          const gate = await p.evaluate(id => document.getElementById(id)?.dataset.proto || null, id);
+          if (gate) await p.evaluate(f => { const k = 'shred_proto_flags_v1', s = JSON.parse(localStorage.getItem(k) || '{}'); s[f] = true; localStorage.setItem(k, JSON.stringify(s)); }, gate);
           await p.evaluate(id => { document.querySelectorAll('.sheet-wrap:not([hidden]), #setup:not([hidden])').forEach(s => { s.hidden = true; }); __shred.tab(id); }, id);
           await settled(p, `#${id}`, { quietMs: 250, timeout: 1500 }).catch(() => {});
           const on = await p.evaluate(() => document.querySelector('.screen.on')?.id);
-          if (on !== id) { results.screens.push({ app: 'client', role, config: cfg.name, route: id, landed: on, unreachable: true }); continue; }
+          const ungate = () => gate && p.evaluate(f => { const k = 'shred_proto_flags_v1', s = JSON.parse(localStorage.getItem(k) || '{}'); delete s[f]; localStorage.setItem(k, JSON.stringify(s)); }, gate);
+          if (on !== id) { await ungate(); results.screens.push({ app: 'client', role, config: cfg.name, route: id, landed: on, unreachable: true }); continue; }
           const r = await p.evaluate(COLLECT, { scope: null, route: id, frames: cfg.frames || (id === 'food' ? 1 : 0) });
-          results.screens.push({ app: 'client', role, config: cfg.name, route: id, state: role, ...r.screen, count: r.controls.length });
+          results.screens.push({ app: 'client', role, config: cfg.name, route: id, state: role, ...r.screen, count: r.controls.length, ...(gate ? { gate } : {}) });
           for (const o of r.controls) results.observations.push({ app: 'client', role, config: cfg.name, state: role, screenRoute: id, ...o });
           // keyboard: real Tab presses from the top of the screen
           if (cfg.keyboard) {
@@ -306,6 +312,9 @@ async function main() {
             }
             await p.evaluate(id => __shred.tab(id), id).catch(() => {});
           }
+          // A gated screen leaves itself as the 'previous screen' for the next one's Back; with the switch off again that
+          // Back would go where a client can never have been. Start the next screen from Home instead (20 Dec 2026).
+          if (gate) { await ungate(); await p.evaluate(() => __shred.tab('today')).catch(() => {}); }
         } catch (e) { results.screens.push({ app: 'client', role, config: cfg.name, route: id, error: e.message.split('\n')[0].slice(0, 200) }); }
       }
       // chrome taps once per config with taps: the five tabs, Me and Talk to QK from Home
@@ -585,7 +594,7 @@ function writeLedger({ results, graph, staticControls, staticSections, configs, 
   // screens
   const scr = []; const addScr = (app, id, kind) => { const obs = results.screens.filter(s => s.app === app && s.route === id); const errored = obs.filter(s => s.error); const unreachable = obs.some(s => s.unreachable); const visited = obs.filter(s => !s.error && !s.unreachable);
     const fs_ = [...failures.values()].filter(f => f.app === app && (f.route === id || (app === 'coach' && f.route.startsWith('coach'))));
-    scr.push({ app, id, kind, status: unreachable ? 'excluded' : !visited.length ? (errored.length ? 'blocked' : 'not visited') : fs_.length ? 'failed' : 'passed', configs: visited.map(s => s.config), controlsMax: Math.max(0, ...visited.map(s => s.count || 0)), failures: fs_.length, why: unreachable ? `tab('${id}') lands on '${obs[0].landed}'` : errored.map(e => e.error)[0] || '' }); };
+    scr.push({ app, id, kind, status: unreachable ? 'excluded' : !visited.length ? (errored.length ? 'blocked' : 'not visited') : fs_.length ? 'failed' : 'passed', configs: visited.map(s => s.config), controlsMax: Math.max(0, ...visited.map(s => s.count || 0)), failures: fs_.length, why: unreachable ? `tab('${id}') lands on '${obs[0].landed}'` : errored.map(e => e.error)[0] || (visited.some(s => s.gate) ? `prototype screen: checked with switch ${visited.find(s => s.gate).gate} on (off for clients)` : '') }); };
   for (const s of staticSections.filter(s => s.app === 'client')) addScr('client', s.id, 'screen');
   addScr('client', 'welcome', 'overlay (first run)');
   addScr('coach', 'coach', 'page');

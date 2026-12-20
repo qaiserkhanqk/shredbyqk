@@ -538,13 +538,7 @@ function recentFacts() {
   const now = Date.now(), sl = DIN.sleepByWakeDay(S, { now });
   return { moods: DIN.moodByDay(S.moodLog, { now }).moods, sleep: [...sl.recorded, ...sl.reported], today: dayKey(now) };
 }
-function renderHealthHub() {
-  let rehabHold = false; try { rehabHold = !!todayAdjust()?.hold; } catch {}
-  const bl = S.longevity?.bloods || [], bloodsAt = bl.length ? Math.max(...bl.map(b => +b.at || 0)) : null;
-  const moodToday = (S.moodLog || []).some(m => new Date(m.at).toDateString() === new Date().toDateString());
-  const recent = recentFacts();
-  HH.render($('#healthHub'), { cycleOn: !!readFlags().cycleTracking, rehabActive: !!S.rehab?.active, rehabHold, lastHealth: S.prefs?.lastHealth || null, bloodsAt, moodToday, recent }, g => { cameFrom = 'health'; tab(g); });
-}
+// renderHealthHub removed 20 Dec 2026: its section (#health) was unreachable ('health' opens Longevity); HH.render stays in js/healthhub.js.
 // how: 'tab' (the bottom bar), 'back' (a Back button or swipe), 'link' (a link or notification), else a forward move.
 function tab(id, how) {
   // An old, unknown or non-screen id (an element that is not a .screen) never leaves a blank page: Home instead (19 Dec 2026).
@@ -578,7 +572,6 @@ function tab(id, how) {
   if (id === 'progress') $('#meBtn')?.setAttribute('aria-current', 'page'); else $('#meBtn')?.removeAttribute('aria-current');
   if (id === 'today') { renderToday(); homeShown(); } else try { hsGatesCheck(); } catch {} // a screen switch cancels an unfinished presentation
   nudgeBarrier(); // the Training goal card's presentation (js/barrier-ui.js): leaving Training cancels the wait, arriving starts it
-  if (id === 'health') renderHealthHub();
   if (id === 'brain' || id === 'longevity') { const ph = (S.prefs ||= {}); if (ph.lastHealth !== id) { ph.lastHealth = id; persist(); } }
   if (id === 'train') { renderPrograms(); renderEnergyCard(); }
   if (id === 'progress') { renderProgress(); renderLoad(); renderToday(); $('#youName').textContent = S.profile.name || 'You'; renderBoardCard(); showCoachLink(); }
@@ -5117,6 +5110,15 @@ document.addEventListener('click', e => {
   $('#privacySheet').hidden = false; $('#privacyClose').focus();
 });
 $('#privacyClose').onclick = () => { $('#privacySheet').hidden = true; };
+// 20 Dec 2026 (pre-launch simplicity pass, real Tab presses in tests/simplicity-ui.cjs K): while sign-up is open, the app
+// behind it (header with Talk to QK, the screens, the tab bar) is inert, so keyboard and screen-reader focus stay in the
+// sign-up instead of wandering into buttons that sit under the overlay. The sheets sign-up opens (privacy, sign-in) live
+// outside .app and stay usable. Watching the hidden attribute covers every place that opens or closes #welcome.
+{
+  const behind = () => [document.querySelector('body > .app'), $('#chatFab'), document.querySelector('body > .tabs')].filter(Boolean);
+  const sync = () => { const on = !$('#welcome').hidden; for (const el of behind()) el.inert = on; };
+  new MutationObserver(sync).observe($('#welcome'), { attributes: true, attributeFilter: ['hidden'] }); sync();
+}
 // Delete all my data (A-to-Z #8): everything this app keeps on the phone, after typing DELETE. localStorage belongs to
 // this app's origin only; IndexedDB holds photos, skin checks, hair photos, voice cues and the cycle's encrypted store.
 const APP_DBS = ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred-studio', 'shred_cycle_keys'];
@@ -6921,7 +6923,8 @@ const obStep = (n, back = false) => {
   // Step counter: physical health has one more question (the goal).
   // Each branch has its own questions: physical health the goal, athletes their sport and position, rehab the injury.
   // Route-aware progress: the stages this route shows (rehab and wellbeing have no food stage).
-  const order = SD.stagesFor(obDraft?.route), i = Math.max(0, order.indexOf(OB_STAGE[id]));
+  // Short path (20 Dec 2026): count only the stages it shows (no food or health; no Lifestyle where the week asks the limit).
+  const order = SD.stagesFor(obDraft?.route).filter(s => !shortPlan() || !(s === 'food' || s === 'health' || (s === 'lifestyle' && shortTrainRoute()))), i = Math.max(0, order.indexOf(OB_STAGE[id]));
   if (obDraft && id !== 'ob2') { obDraft = { ...obDraft, screen: id }; saveObDraft(); } // resume here after a restart
   $('#obProgress').hidden = id === 'ob2'; if ($('#obPrivacy')) $('#obPrivacy').hidden = id !== 'ob2';
   $('#obStepText').textContent = id === 'ob3' ? 'Last step' : `Step ${i + 1} of ${order.length + 1}`;
@@ -6956,10 +6959,10 @@ $('#obRoute').onclick = e => {
   // A changed mind (Back, then another focus): drop what belonged to the earlier choice.
   if (obArea !== 'performance') delete S.athlete; if (obArea !== 'rehab') delete S.profile.injuryArea; if (!obHybrid) delete S.hybridOffer; delete S.profile.goal; obGoalKey = null;
   // (No pose-model warm-up here: it blocks the main thread for seconds; the camera screens load it when they open.)
-  if (obHybrid) { S.profile.area = 'physical'; S.profile.focus = 'train'; obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; persist(); return toLife(); }
+  if (obHybrid) { S.profile.area = 'physical'; S.profile.focus = 'train'; obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; persist(); return toLifeOrQs(); }
   S.profile.area = obArea; S.profile.focus = b.dataset.focus; persist();
   if (obArea !== 'physical' && obArea !== 'performance') { obGoalKey = journey.goalFor(obArea); if (obGoalKey) S.profile.goal = obGoalKey; persist(); }
-  toLife();
+  toLifeOrQs();
 };
 // After stage 4, the route's own questions (stage 5). Only what the chosen route needs.
 function toRouteQs() {
@@ -6973,24 +6976,49 @@ function toRouteQs() {
 const OB_WORK_BAND = { seated: 'sitting', mixed: 'light', feet: 'active', physical: 'very' };
 const OB_SHIFTS = [['regular', 'Regular hours'], ['changing', 'Changing shifts']];
 const OB_LIMIT = [['none', 'No'], ['yes', 'Yes']];
-function drawObLife() {
-  const pick = (list, key, attr) => list.map(([k, l]) => { const on = S.profile[key] === k; return `<button type="button" class="${on ? 'on' : ''}" data-${attr}="${k}" aria-pressed="${on}"><b>${esc(l)}</b></button>`; }).join('');
-  $('#obWork').innerHTML = pick(SD.WORK, 'workType', 'work');
-  $('#obExp').innerHTML = pick(SD.EXPERIENCE, 'trainingAge', 'exp');
-  $('#obShifts').innerHTML = pick(OB_SHIFTS, 'shifts', 'shift');
+/* Short path (launch switch shortPlan; pre-launch simplicity pass, 20 Dec 2026). Three decisions, then the preview:
+   about you (age and sex, the eligibility answers), the goal, and the week. The safety question "Any limits on exercise?"
+   is never dropped: on routes with a training screen (physical health, sport) it is asked there, next to where and how
+   often; on the other routes (hybrid, rehab, wellbeing) Lifestyle shows only that question. In the short path it must be
+   answered (no "Do this later"); "No", or the place after "Yes", moves on by itself, as the goal and route choices do.
+   Work, experience and shifts keep their defaults (work sets the activity estimate, asked later on Home, js/laterq.js). */
+const shortTrainRoute = () => shortPlan() && !obHybrid && (obArea === 'physical' || obArea === 'performance');
+const toLifeOrQs = () => shortTrainRoute() ? toRouteQs() : toLife();
+const limitQ = () => $('#obLimit').closest('.about-q');
+const limitAnswered = () => !!(S.profile.limitation || S.profile.limitationNone);
+function placeLimitQ(host) { const q = limitQ(), before = host === 'obTrain' ? $('#obTrainErr') : $('#obLifeNext'); if (q.parentElement !== before.parentElement || q.nextElementSibling !== before) before.before(q); }
+function drawObLimit() {
   const lim = S.profile.limitation ? 'yes' : (S.profile.limitationNone ? 'none' : null);
   $('#obLimit').innerHTML = OB_LIMIT.map(([k, l]) => `<button type="button" class="${lim === k ? 'on' : ''}" data-limit="${k}" aria-pressed="${lim === k}"><b>${l}</b></button>`).join('');
   $('#obLimitWhere').hidden = lim !== 'yes';
   $('#obLimitWhere').innerHTML = AREAS.map(a => { const on = S.profile.limitation?.area === a; return `<button type="button" class="${on ? 'on' : ''}" data-limwhere="${esc(a)}" aria-pressed="${on}"><b>${esc(a)}</b></button>`; }).join('');
 }
+/** The limit answer (both screens). Returns 'none' | 'yes' | 'area' when the tap was on it, else null. */
+function obLimitTap(e) {
+  const l = e.target.closest('[data-limit]'), lw = e.target.closest('[data-limwhere]');
+  if (l) { if (l.dataset.limit === 'none') { delete S.profile.limitation; S.profile.limitationNone = true; } else { S.profile.limitation ||= { at: Date.now() }; delete S.profile.limitationNone; } draftSet('lifestyle', 'limitation', l.dataset.limit); persist(); return l.dataset.limit; }
+  if (lw) { S.profile.limitation = { area: lw.dataset.limwhere, at: Date.now() }; delete S.profile.limitationNone; draftSet('lifestyle', 'limitationArea', lw.dataset.limwhere); persist(); return 'area'; }
+  return null;
+}
+function drawObLife() {
+  const pick = (list, key, attr) => list.map(([k, l]) => { const on = S.profile[key] === k; return `<button type="button" class="${on ? 'on' : ''}" data-${attr}="${k}" aria-pressed="${on}"><b>${esc(l)}</b></button>`; }).join('');
+  $('#obWork').innerHTML = pick(SD.WORK, 'workType', 'work');
+  $('#obExp').innerHTML = pick(SD.EXPERIENCE, 'trainingAge', 'exp');
+  $('#obShifts').innerHTML = pick(OB_SHIFTS, 'shifts', 'shift');
+  placeLimitQ('obLife'); drawObLimit();
+  const sh = shortPlan(); // short path: only the limit question, and it must be answered
+  for (const id of ['obWork', 'obExp', 'obShifts']) $('#' + id).closest('.about-q').hidden = sh;
+  $('#obLifeSkip').hidden = sh; $('#obLifeNext').hidden = sh && !S.profile.limitation; // "Yes" without a listed place can still go on
+  $('#obLifeTitle').textContent = sh ? 'Before your plan' : 'Your usual week';
+}
 const toLife = () => { drawObLife(); obStep('obLife'); };
 $('#obLife').onclick = e => {
-  const w = e.target.closest('[data-work]'), x = e.target.closest('[data-exp]'), sh = e.target.closest('[data-shift]'), l = e.target.closest('[data-limit]'), lw = e.target.closest('[data-limwhere]');
+  const lt = obLimitTap(e);
+  if (lt) { drawObLife(); if (shortPlan() && lt !== 'yes') toRouteQs(); return; } // short path: the answer moves on
+  const w = e.target.closest('[data-work]'), x = e.target.closest('[data-exp]'), sh = e.target.closest('[data-shift]');
   if (w) { S.profile.workType = w.dataset.work; S.profile.stepsBand = OB_WORK_BAND[w.dataset.work]; markAsked('activity'); draftSet('lifestyle', 'work', w.dataset.work); }
   else if (x) { S.profile.trainingAge = x.dataset.exp; draftSet('lifestyle', 'experience', x.dataset.exp); }
   else if (sh) { S.profile.shifts = sh.dataset.shift; draftSet('lifestyle', 'shifts', sh.dataset.shift); }
-  else if (l) { if (l.dataset.limit === 'none') { delete S.profile.limitation; S.profile.limitationNone = true; } else { S.profile.limitation ||= { at: Date.now() }; delete S.profile.limitationNone; } draftSet('lifestyle', 'limitation', l.dataset.limit); }
-  else if (lw) { S.profile.limitation = { area: lw.dataset.limwhere, at: Date.now() }; draftSet('lifestyle', 'limitationArea', lw.dataset.limwhere); }
   else return;
   persist(); drawObLife();
 };
@@ -7114,9 +7142,12 @@ function drawObTrain() {
   $('#obBodyQ').hidden = true; // "Keep it" is the default; changed in Nutrition
   if (false && bodyQ) $('#obBodyGoal').innerHTML = OB_BODY.map(([k, l]) => pick('bodygoal', k, l, k === bg)).join('');
   $('#obDaysN').innerHTML = freq.DAY_CHOICES.map(d => `<button type="button" data-daysn="${d}" class="${d === n ? 'on' : ''}" aria-pressed="${d === n}">${d}</button>`).join('');
+  if (shortTrainRoute()) { placeLimitQ('obTrain'); drawObLimit(); } // short path: the safety question sits with the week
+  $('#obTrainTitle').textContent = shortTrainRoute() ? 'Your week' : 'How you\'ll train';
 }
 const toTrain = () => { drawObTrain(); obStep('obTrain'); };
 $('#obTrain').onclick = e => {
+  if (obLimitTap(e)) { $('#obTrainErr').hidden = true; drawObTrain(); return; }
   const w = e.target.closest('[data-where]'), d = e.target.closest('[data-daysn]'), lv = e.target.closest('[data-level]'), se = e.target.closest('[data-season]'), pl = e.target.closest('[data-play]'), pw = e.target.closest('[data-perweek]');
   const sty = e.target.closest('[data-style]'), bgl = e.target.closest('[data-bodygoal]');
   if (w) S.profile.trainPlace = w.dataset.where === 'home' ? (S.profile.trainPlace && S.profile.trainPlace !== 'gym' ? S.profile.trainPlace : 'none') : w.dataset.where;
@@ -7134,6 +7165,8 @@ $('#obTrain').onclick = e => {
   persist(); drawObTrain();
 };
 $('#obTrainNext').onclick = () => {
+  // Short path: the limit question has no "later" here, so it is answered before the plan is built.
+  if (shortTrainRoute() && !limitAnswered()) { $('#obTrainErr').hidden = false; $('#obTrainErr').textContent = 'One answer first: any limits on exercise?'; limitQ().scrollIntoView?.({ block: 'center' }); $('#obLimit button')?.focus(); return; }
   S.profile.trainPlace ||= 'gym'; S.profile.daysWanted ||= 3; if (obArea !== 'performance') S.profile.trainStyle ||= 'strength';
   if ((obArea === 'performance' || obHybrid) && !S.profile.dietGoal) S.profile.dietGoal = 'maintain';
   draftSet('plan', 'days', S.profile.daysWanted); persist(); toFood();
@@ -8880,6 +8913,8 @@ async function showCoachLink() {
   try { if (cloud?.signedIn) { const r = await owner.during(cloud, c => c.me()); if (r !== undefined) l.hidden = r?.role !== 'coach'; } } catch {} // an answer for an earlier session is dropped (js/owner.js)
 }
 
+// 20 Dec 2026 (pre-launch simplicity pass): the tour's Next is a quiet button, not a second filled one. At 430 px the
+// tour sits on the first screen with today's action, and Home keeps ONE primary button (tests/simplicity-ui.cjs H).
 function guideCard() {
   const P = S.prefs || {}, st = S.profile?.startedAt;
   if (P.guided || !st || Date.now() - st > 3 * 864e5) return '';
@@ -8887,7 +8922,7 @@ function guideCard() {
   // The spotlight only while Home is open, so two tabs never look selected at once (flow review 2026-12-06 #1).
   setTimeout(() => { $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); if ($('#today')?.classList.contains('on')) $(g.spot)?.classList.add('guide-spot'); }, 0);
   return `<div class="card stack guide-card" id="guideCard"><span class="eyebrow">${esc(S.prefs?.botName || 'Muhammad')} · ${i + 1} of ${GUIDE.length}</span><p style="margin:0">${esc(g.text)}</p>
-    <div class="row" style="gap:8px"><button type="button" class="cta" data-guide="next">${i === GUIDE.length - 1 ? 'Got it' : 'Next'}</button>${i < GUIDE.length - 1 ? '<button type="button" class="linkbtn" data-guide="skip">Skip</button>' : ''}</div></div>`;
+    <div class="row" style="gap:8px"><button type="button" class="ghost" data-guide="next">${i === GUIDE.length - 1 ? 'Got it' : 'Next'}</button>${i < GUIDE.length - 1 ? '<button type="button" class="linkbtn" data-guide="skip">Skip</button>' : ''}</div></div>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-guide]'); if (!b) return;

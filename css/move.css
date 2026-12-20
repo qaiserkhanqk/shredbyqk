@@ -42,6 +42,17 @@
 .mv-table caption { text-align: start; padding: 10px 12px; font-weight: 650; }
 .mv-table th, .mv-table td { text-align: start; padding: 8px 12px; border-block-end: 1px solid var(--mv-line); vertical-align: middle; }
 .mv-table th { color: var(--mv-muted); font-weight: 600; font-size: 13px; }
+/* Squad queue on a phone (20 Dec 2026, runtime audit UXA-A9BB2F): rows stack as cards, each value under its column
+   name, so nothing scrolls sideways. Headers stay in the accessibility tree (visually hidden), the caption stays. */
+@media (max-width: 720px) {
+  .mv-queue-wrap { overflow-x: visible; }
+  .mv-queue thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .mv-queue, .mv-queue tbody, .mv-queue tr, .mv-queue td { display: block; }
+  .mv-queue tr { padding-block: 6px; border-block-end: 1px solid var(--mv-line); }
+  .mv-queue td { display: grid; grid-template-columns: minmax(7.5em, 38%) 1fr; gap: 10px; border: 0; padding-block: 4px; overflow-wrap: anywhere; }
+  .mv-queue td::before { content: attr(data-th); color: var(--mv-muted); font-size: 13px; font-weight: 600; }
+  .mv-queue td[data-th="Next"]:empty { display: none; }
+}
 .mv-curve { inline-size: 100%; block-size: auto; background: var(--mv-ink); border-radius: 12px; }
 .mv-curve text { fill: var(--mv-muted); font-size: 11px; }
 .mv-line-path { fill: none; stroke: var(--mv-bone); stroke-width: 2; }
