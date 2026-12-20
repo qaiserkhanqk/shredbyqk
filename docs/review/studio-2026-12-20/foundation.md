@@ -56,7 +56,40 @@ Browser (through the lock): see "Tests" below.
 
 ## Tests (real counts)
 
-TESTS_PLACEHOLDER
+Unit suite on this branch (`node tools/run-tests.mjs test:unit`, both zones, with the `node_modules` symlink):
+
+| Zone | Result | Failures (all pre-existing at the base) |
+|---|---|---|
+| Asia/Dubai | 502 passed, 1 failed | `journey-trust` (2 date-label checks) |
+| Asia/Karachi | 500 passed, 3 failed | `journey-trust` (same 2); `study100k-evaluator`, `study100k-ledger` (refuse non-Dubai zones by design) |
+
+The suite grew by two files: `first-load-choice` (patch 03) and `studio-shell` (36 checks). `launch-flags` 28 checks
+(one new for `studioShell`). `sw`, `syntax` (557 files), `atlas-retired` 35, `ownerpreview` 39: pass.
+
+Browser tests, one at a time through the shared lock:
+
+| Test | Asia/Dubai | Asia/Karachi |
+|---|---|---|
+| `tests/studio-shell-ui.cjs` (new) | 33/33 | 33/33 |
+| `tests/organ-records-ui.cjs` (patch 01) | pass | pass (the test sets its own zone, it prints Asia/Karachi both times) |
+| `tests/rehab-scan-ui.cjs` (updated, patch 01) | 13/13 | 13/13 |
+| `tests/first-load-dialog.cjs` (patch 03) | pass (375×667) | pass |
+| `tests/train-flow.cjs` (patch 03 recommended) | 131/131 | — |
+| `tests/nav-route-ui.cjs` (router regression) | 73/73 | — |
+
+`studio-shell-ui` covers: classic has no Studio attribute, stylesheet, control or request (stylesheet, font, images);
+classic tab order and names; urgent help one tap from Mind (classic) and from Mind, My Health and Coach (Studio);
+exactly five Studio destinations; each lights only itself; all 37 screens open as in classic and light one of the five;
+15 old deep links open the same screen in both looks; Me still opens from the profile button; Back from Blood
+results says My Health; no sideways scroll on the five tabs at 320/375/390/402/430; tab names and day labels on one
+line at every width; the owner switch turns Studio on and `?qkTheme=classic` beats it; no page errors.
+
+Screenshots (`shots/`, WebP): Home at 320, 375, 390, 402, 430; Train, Nutrition, My Health, Coach at 390. The person
+in them is the test's made-up sign-up on a fixed test date, not a client.
+
+Found and fixed while testing: at 320 px Inter wrapped "My Health" and Home's "Today" day label onto two lines
+(rule in `css/studio.css` for ≤ 340 px, now asserted); the classic "no Studio file" check first matched the gate
+module itself and the separate recording tool (`js/studio.js`), so it now checks the Studio look files only (dated).
 
 ## Needs QK / clinician / device
 
