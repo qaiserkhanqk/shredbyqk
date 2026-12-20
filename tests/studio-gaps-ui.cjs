@@ -238,6 +238,15 @@ async function q0seedRehab(p) {
         await p.screenshot({ path: path.join(SHOTS, `${id}-${w}.png`) });
       }
     }
+    // 200 % text at 320 px, and right-to-left (Urdu) at 320 px: the cards still fit.
+    await p.setViewportSize({ width: 320, height: 868 });
+    const big = [];
+    for (const [label, set] of [['200%', () => { document.documentElement.style.fontSize = '200%'; }], ['rtl', () => { document.documentElement.style.fontSize = ''; document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ur'; }]]) {
+      await p.evaluate(set);
+      for (const id of GAPS) { await go(p, id, 300); const o = await p.evaluate(i => { const h = document.querySelector(`.screen.on > [data-st-health] [data-st=gap-hero]`); return { o: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth, clip: h ? [...h.querySelectorAll('*')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible').length : 0 }; }, id); if (o.o > 0 || o.clip) big.push(`${id}@${label}:${o.o}/${o.clip}`); }
+    }
+    await p.evaluate(() => { document.documentElement.style.fontSize = ''; document.documentElement.dir = 'ltr'; document.documentElement.lang = 'en'; });
+    check('13 cards at 320 px with 200 % text and right-to-left: no sideways scroll, nothing clipped', !big.length, big.join(' '));
     await p.setViewportSize({ width: 390, height: 844 });
     check('13 routes at 320–430 px: no sideways scroll', !over.length, over.join(' '));
     check('studio routes: no page errors', !B.errs.length, B.errs.join(' | '));
@@ -282,29 +291,16 @@ async function q0seedRehab(p) {
     if (await q.$('#rsheet:not([hidden]) #planStart')) { await q.click('#planStart'); await wait(q, 700); }
     check('Studio Train opens the workout log', await screen(q) === 'workout', await screen(q));
     const s0 = await sets(q);
-    // Quick Log: the classic Train list stays under the Studio block; tapping an exercise opens its sheet with Quick
-    // Log first for weight-and-reps work (holds keep the voice coach, so the first such exercise is used).
-    await go(q, 'train', 500);
-    // The plan's exercise rows sit in the classic fold under the Studio block; a person opens it, then taps a row.
-    const foldTap = await q.click('#todayDetails > summary', { timeout: 3000 }).then(() => true).catch(() => false); await wait(q, 400);
-    check('Quick Log: the plan fold under Studio Train opens with a tap', foldTap && await q.evaluate(() => document.getElementById('todayDetails')?.open), '');
-    const today = await q.evaluate(() => (window.__shred.dayItems() || []).map(x => x[0]));
-    const cands = await q.$$eval('#train [data-train]', (bs, t) => { const v = [...new Set(bs.filter(b => b.offsetParent !== null).map(b => b.dataset.train))]; return [...v.filter(k => t.includes(k)), ...v.filter(k => !t.includes(k))].slice(0, 12); }, today);
-    let qk = null;
-    for (const k of cands) {
-      await q.click(`#train [data-train="${k}"]`); await wait(q, 500);
-      if (await q.evaluate(() => !document.getElementById('setup')?.hidden && !document.getElementById('qlog')?.hidden)) { qk = k; break; }
-      await q.evaluate(() => { document.getElementById('setup').hidden = true; });
-    }
-    check('Quick Log: from Studio Train, an exercise opens its sheet with Quick Log first', !!qk, cands.join());
-    if (qk) {
-      const s0q = await sets(q);
-      await q.click('#qlFeel [data-qlog="2.5"]'); await wait(q, 700);
-      check('Quick Log: one tap logs one set', (await sets(q)) === s0q + 1, `${s0q} → ${await sets(q)}`);
-      await q.evaluate(() => { document.querySelector('#setLoadChoice')?.close(); document.getElementById('setup').hidden = true; });
-      await go(q, 'train', 500);
-      check('Quick Log: Studio Train reflects the logged set', /Set [2-9]|Every planned set|First exercise to do/.test(await txt(q, '#st-train')), await txt(q, '#st-train'));
-    }
+    // Quick Log. With the default "quick" logging, Start opens the workout list with weights filled in ("Tick each
+    // set as you finish it", js/app.js beginFlow): that list is Quick Log. Studio's "Log set" is its tick.
+    check('Quick Log: Studio Train starts the quick log (weights filled in, one ✓ per set)', await q.evaluate(() => (window.__shred.S.prefs?.logMode || 'quick') === 'quick' && !!document.querySelector('#wlList .wl-row.wl-next [data-wltick]')));
+    const sq0 = await sets(q);
+    await q.click('#st-workout [data-st-logset]'); await wait(q, 800);
+    check('Quick Log: one tap on Studio "Log set" logs one set', (await sets(q)) === sq0 + 1, `${sq0} → ${await sets(q)}`);
+    await q.evaluate(() => { const r = document.getElementById('rsheet'); if (r && !r.hidden) document.getElementById('rsheetBack')?.click(); document.querySelector('#setLoadChoice')?.close(); });
+    // An exercise QK coaches with a timer opens its classic sheet from the same list.
+    const coach = await q.$('#wlList [data-wlcoach]');
+    if (coach) { await coach.click(); await wait(q, 600); check('Quick Log: a timed exercise opens its classic sheet from the list', await q.evaluate(() => !document.getElementById('setup')?.hidden)); await q.evaluate(() => { document.getElementById('setup').hidden = true; }); }
     await go(q, 'workout', 500);
     const camBtn = await q.$('#wlList [data-wlcam]');
     if (camBtn) {
@@ -322,31 +318,30 @@ async function q0seedRehab(p) {
 
     // Next-load dialog: declined, then closed. The plan does not change.
     const before = await q.evaluate(() => JSON.stringify({ plan: window.__shred.S.plan, prog: window.__shred.S.prog || null }));
-    const dlg = async (how) => {
-      const row = await q.evaluate(() => { const r = document.querySelector('#wlList .wl-row.wl-next'); return r ? { k: r.dataset.wlk } : null; });
-      if (!row) return { skipped: 'no set' };
-      const first = await q.evaluate(k => !window.__shred.S.sessions.some(s => s.ex === k && !s.demo && s.type !== 'W'), row.k);
-      // A heavy first set reported as "Max": the app offers a lighter next set (a choice the dialog asks about).
-      await q.evaluate(k => { const i = document.querySelector(`#wlList .wl-row.wl-next[data-wlk="${k}"] [data-wlf="kg"]`); if (i) { i.value = '60'; i.dispatchEvent(new Event('change', { bubbles: true })); } }, row.k); await wait(q, 300);
-      await q.click('#st-workout [data-st-logset]'); await wait(q, 700);
-      const feel = await q.$('#wlList .wl-feel [data-wlfeel="0"]'); if (!feel) return { skipped: 'no feel buttons', first };
+    // A weighted exercise with no set yet: its first set, heavy and reported "Max", makes the app offer a lighter next
+    // set ("Next set only"). The person ticks that row in the list under the Studio card.
+    const dlg = async how => {
+      const row = await q.evaluate(() => { const r = [...document.querySelectorAll('#wlList .wl-row:not(.done)')].find(x => x.querySelector('[data-wlf="kg"]') && x.querySelector('[data-wltick]') && !window.__shred.S.sessions.some(s => s.ex === x.dataset.wlk && !s.demo)); return r ? { k: r.dataset.wlk, n: r.dataset.wln } : null; });
+      if (!row) return { skipped: 'no weighted exercise without a set' };
+      const sel = `#wlList .wl-row[data-wlk="${row.k}"][data-wln="${row.n}"]`;
+      await q.evaluate(sel => { const i = document.querySelector(sel + ' [data-wlf="kg"]'); i.value = '60'; i.dispatchEvent(new Event('change', { bubbles: true })); }, sel); await wait(q, 300);
+      await q.click(sel + ' [data-wltick]'); await wait(q, 700);
+      const feel = await q.$('#wlList .wl-feel [data-wlfeel="0"]'); if (!feel) return { skipped: 'no feel buttons', k: row.k };
       await feel.click(); await wait(q, 500);
-      const open = await q.$('#setLoadChoice[open]'); if (!open) return { skipped: 'no dialog (no lighter option)', first };
+      if (!(await q.$('#setLoadChoice[open]'))) return { skipped: 'no dialog (no lighter option)', k: row.k };
       const kg0 = await q.evaluate(k => window.__shred.S.sessions.filter(s => s.ex === k).at(-1)?.nextLoad, row.k);
       if (how === 'keep') await q.click('#setLoadChoice [data-load=keep]'); else await q.keyboard.press('Escape');
       await wait(q, 400);
       const after = await q.evaluate(k => ({ nl: window.__shred.S.sessions.filter(s => s.ex === k).at(-1)?.nextLoad, gone: !document.querySelector('#setLoadChoice') }), row.k);
       return { k: row.k, kg0, ...after };
     };
+    await go(q, 'workout', 400);
     const d1 = await dlg('keep');
     if (!d1.skipped) check('next-load dialog: Keep records the safe default and closes', d1.gone && d1.nl?.action === 'keep' && d1.nl.kg === d1.kg0?.kg, JSON.stringify(d1));
     else check(`next-load dialog (Keep): not reached — ${d1.skipped}`, false, JSON.stringify(d1));
-    // A second exercise's first set: close with Escape.
-    await q.evaluate(() => { const rows = [...document.querySelectorAll('#wlList .wl-row:not(.done)')]; const k = document.querySelector('#wlList .wl-row.wl-next')?.dataset.wlk; const other = rows.find(r => r.dataset.wlk !== k && !window.__shred.S.sessions.some(s => s.ex === r.dataset.wlk && !s.demo)); if (other) { document.querySelectorAll('#wlList .wl-row.wl-next').forEach(r => r.classList.remove('wl-next')); other.classList.add('wl-next'); } });
-    await go(q, 'workout', 400);
     const d2 = await dlg('close');
     if (!d2.skipped) check('next-load dialog: closing (Escape) keeps the safe default', d2.gone && d2.nl?.action === 'keep', JSON.stringify(d2));
-    else console.log(`note: next-load dialog (close) not reached — ${d2.skipped}`);
+    else check(`next-load dialog (close): not reached — ${d2.skipped}`, false, JSON.stringify(d2));
     check('next-load dialog: the plan and progression are unchanged after Keep / close', before === await q.evaluate(() => JSON.stringify({ plan: window.__shred.S.plan, prog: window.__shred.S.prog || null })));
 
     // Duplicate cloud sync of a set: synced twice, and once more after a reply was lost. Counted once.
