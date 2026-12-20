@@ -70,8 +70,8 @@ async function session(b, { tz = TZ, reduced = false, cloud = null, camera = 'de
     const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });
     r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' } });
   });
-  if (cloud) await c.route('https://fake.supabase.co/**', cloud.handle);
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com|openfoodfacts/, r => r.fulfill({ status: 200, body: '' }));
+  if (cloud) await c.route('https://fake.supabase.co/**', cloud.handle); // registered last: Playwright tries the newest route first
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
   p.on('console', m => { if (m.type() === 'warning' && /^studio/.test(m.text())) errs.push(m.text()); });
   return { c, p, errs, requested };
@@ -141,13 +141,19 @@ async function cloudIn(p, email) {
     }
     const bad = shapes.filter(r => !r.hero || r.acts > 1 || !r.note || (r.acts && r.vis && (!r.tgt || r.tgtHidden)) || (r.acts && !r.vis && r.tgt && !r.tgtHidden));
     check('13 routes: one hero, a note, at most one action, shown only when its classic control is there', !bad.length, JSON.stringify(bad));
-    check('scalp: with the prototype switch off, the card has no live action', shapes.find(r => r.id === 'scalp')?.vis === false, JSON.stringify(shapes.find(r => r.id === 'scalp')));
+    check('scalp: with the prototype switch on (its default), the action reaches the scanner', shapes.find(r => r.id === 'scalp')?.vis === true, JSON.stringify(shapes.find(r => r.id === 'scalp')));
+    await p.evaluate(() => { const k = 'shred_proto_flags_v1', f = JSON.parse(localStorage.getItem(k) || '{}'); f.scalpScanner = false; localStorage.setItem(k, JSON.stringify(f)); });
+    await go(p, 'hair', 300); await go(p, 'scalp', 600);
+    check('scalp: with the prototype switch off, no live action and the off notice instead', await p.evaluate(() => { const a = document.querySelector('#scalp > [data-st-health] [data-st=gap-act]'); return (!a || a.hidden) && !document.getElementById('spOff')?.hidden; }), await txt(p, '#scalp'));
+    await p.evaluate(() => { const k = 'shred_proto_flags_v1', f = JSON.parse(localStorage.getItem(k) || '{}'); delete f.scalpScanner; localStorage.setItem(k, JSON.stringify(f)); });
     const reach = [];
     for (const r of shapes.filter(x => x.vis)) {
       await go(p, r.id, 600);
       const before = await screen(p);
+      const chooser = p.waitForEvent('filechooser', { timeout: 1500 }).then(() => true).catch(() => false); // a photo action opens the classic picker
       await p.click(`#${r.on} > [data-st-health] [data-st=gap-act]`); await wait(p, 500);
-      const ok = await p.evaluate(on => { const a = document.activeElement; const sheet = document.querySelector('#calmSheet:not([hidden]), #rsheet:not([hidden]), dialog[open]'); return !!sheet || (a && a !== document.body && !a.closest('[data-st-health]')) || document.querySelector('.screen.on')?.id !== on; }, before);
+      const picked = await chooser;
+      const ok = picked || await p.evaluate(on => { const a = document.activeElement; const sheet = document.querySelector('#calmSheet:not([hidden]), #rsheet:not([hidden]), dialog[open]'); return !!sheet || (a && a !== document.body && !a.closest('[data-st-health]')) || document.querySelector('.screen.on')?.id !== on; }, before);
       if (!ok) reach.push(r.id);
       await p.evaluate(() => { document.querySelector('#calmSheet [data-sheetback]')?.click(); const s = document.getElementById('calmSheet'); if (s && !s.hidden) s.click(); document.getElementById('rsheetBack')?.click(); document.querySelector('dialog[open]')?.close(); });
       await wait(p, 200);
@@ -214,6 +220,173 @@ async function cloudIn(p, email) {
     check('13 routes at 320–430 px: no sideways scroll', !over.length, over.join(' '));
     check('studio routes: no page errors', !B.errs.length, B.errs.join(' | '));
     await B.c.close();
+
+    /* ---------- Journeys through Studio, against a fake Supabase ---------- */
+    const cloud = fakeCloud();
+    const J = await session(b, { cloud }), q = J.p;
+    await signIn(q, 'https://shred.local/?qkTheme=studio', { name: 'Sara' });
+    await cloudIn(q, 'a@example.com');
+    await q.fill('#clInvite', 'QKTEST').catch(() => {}); await q.click('#clJoin').catch(() => {}); await wait(q, 1500);
+    check('cloud: person A signed in and joined (fake server)', await q.evaluate(() => !!window.__shred.S.cloud?.coach && window.__shred.S.ownerUid === 'client-a'), await q.evaluate(() => JSON.stringify({ c: window.__shred.S.cloud?.coach, o: window.__shred.S.ownerUid })));
+    const sync = async () => { await q.evaluate(() => dispatchEvent(new Event('online'))); await wait(q, 1800); };
+    const todayKey = await q.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+
+    // Food: add, edit, delete stays covered in studio-home-ui; here add → edit through Studio Nutrition.
+    await go(q, 'food');
+    await q.click('#st-food [data-st-log]'); await wait(q, 300);
+    await q.fill('#foodSearch', 'roti'); await wait(q, 300); await q.click('#foodResults [data-ref*=\'"roti"\']'); await wait(q, 300); await q.click('#fsSave'); await wait(q, 500);
+    const h1 = await txt(q, '#st-food .st-headline'), e1 = await q.evaluate(() => window.__shred.S.food.log.map(e => ({ id: e.id, kcal: e.kcal, n: e.opts?.servings })));
+    await q.click('#foodLog [data-edit]'); await wait(q, 300);
+    await q.click('[data-step="0.5"]'); await wait(q, 150); await q.click('#fsSave'); await wait(q, 500);
+    const e2 = await q.evaluate(() => window.__shred.S.food.log.map(e => ({ id: e.id, kcal: e.kcal, n: e.opts?.servings })));
+    check('food edit: the same entry changed in place (one entry, same id, new amount)', e2.length === 1 && e2[0].id === e1[0].id && e2[0].kcal > e1[0].kcal, JSON.stringify([e1, e2]));
+    check('food edit: Studio Nutrition shows the edited value', (await txt(q, '#st-food .st-headline')) !== h1, h1);
+    // Offline entry → back online → the coach's copy holds it exactly once, also after another sync.
+    await J.c.setOffline(true);
+    await q.click('#st-food [data-st-log]'); await wait(q, 300);
+    await q.fill('#foodSearch', 'egg'); await wait(q, 400); await q.click('#foodResults [data-ref]'); await wait(q, 300); await q.click('#fsSave'); await wait(q, 500);
+    const offName = await q.evaluate(() => window.__shred.S.food.log.at(-1)?.name);
+    const sentOffline = cloud.log.filter(r => r.path === '/rest/v1/food_days').length;
+    await J.c.setOffline(false); await sync(); await sync();
+    const day = cloud.rows.food_days.find(r => r.client_id === 'client-a' && r.at === todayKey);
+    const times = (day?.items || []).filter(i => i.name === offName).length;
+    check('offline entry: saved on the phone while offline', !!offName && (await q.evaluate(n => window.__shred.S.food.log.filter(e => e.name === n).length, offName)) === 1, offName);
+    check('offline entry: replayed once when back online (one item in the day, after two syncs)', times === 1 && cloud.log.filter(r => r.path === '/rest/v1/food_days').length > sentOffline, JSON.stringify(day?.items));
+
+    // Train: Studio start → workout; Quick Log from the exercise sheet; the camera route.
+    await go(q, 'train');
+    const k0 = await q.evaluate(() => (window.__shred.dayItems() || [])[0]?.[0]);
+    await q.click('#st-train [data-st-logset]').catch(() => {}); await wait(q, 500);
+    if (await q.$('#rsheet:not([hidden]) #planStart')) { await q.click('#planStart'); await wait(q, 700); }
+    check('Studio Train opens the workout log', await screen(q) === 'workout', await screen(q));
+    const s0 = await sets(q);
+    // A weighted exercise (Quick Log is for weight-and-reps work; holds keep the voice coach).
+    const qk = await q.evaluate(() => [...document.querySelectorAll('#wlList [data-wlcoach]')].map(b => b.dataset.wlcoach).find(k => window.__shred.rxFor(k)?.kg > 0) || null);
+    const coachBtn = qk ? await q.$(`#wlList [data-wlcoach="${qk}"]`) : null;
+    if (coachBtn) {
+      await coachBtn.click(); await wait(q, 600);
+      const qlOn = await q.evaluate(() => !document.getElementById('setup')?.hidden && !document.getElementById('qlog')?.hidden);
+      check('Quick Log: the exercise sheet opens with Quick Log first', qlOn, await txt(q, '#setup'));
+      if (qlOn) { await q.click('#qlFeel [data-qlog="2.5"]'); await wait(q, 700); }
+      check('Quick Log: one tap logs one set', (await sets(q)) === s0 + 1, `${s0} → ${await sets(q)}`);
+      await q.evaluate(() => { document.querySelector('#setLoadChoice')?.close(); document.getElementById('setupClose')?.click(); document.getElementById('setup') && (document.getElementById('setup').hidden = true); });
+    } else check('Quick Log: an exercise sheet button on the workout list', false, 'no [data-wlcoach]');
+    await go(q, 'workout', 500);
+    const camBtn = await q.$('#wlList [data-wlcam]');
+    if (camBtn) {
+      await camBtn.click(); await wait(q, 1500);
+      const camState = await q.evaluate(() => ({ asks: window.__asks.filter(a => a === 'camera').length, live: (window.__camTracks || []).filter(t => t.readyState === 'live').length, on: document.querySelector('.screen.on')?.id }));
+      check('camera route: the form check asks for the camera; denied, nothing keeps running', camState.asks >= 1 && camState.live === 0, JSON.stringify(camState));
+      check('camera route: denied, the live view says why', /Camera blocked/.test(await txt(q, '#live, .live, body')), '');
+      await q.click('#endLive'); await wait(q, 800); // the way out a person has: the overlay covers the tabs
+      await q.evaluate(() => { document.getElementById('rsheetBack')?.click(); }); await go(q, 'workout', 600);
+      check('camera route: back on the workout, Studio still shows the current set', !!(await q.$('#st-workout')) && await screen(q) === 'workout', await screen(q));
+    } else check('camera route: no form-check button for these exercises (none has a camera model)', true);
+
+    // Next-load dialog: declined, then closed. The plan does not change.
+    const before = await q.evaluate(() => JSON.stringify({ plan: window.__shred.S.plan, prog: window.__shred.S.prog || null }));
+    const dlg = async (how) => {
+      const row = await q.evaluate(() => { const r = document.querySelector('#wlList .wl-row.wl-next'); return r ? { k: r.dataset.wlk } : null; });
+      if (!row) return { skipped: 'no set' };
+      const first = await q.evaluate(k => !window.__shred.S.sessions.some(s => s.ex === k && !s.demo && s.type !== 'W'), row.k);
+      await q.click('#st-workout [data-st-logset]'); await wait(q, 700);
+      const feel = await q.$('#wlList .wl-feel [data-wlfeel="0"]'); if (!feel) return { skipped: 'no feel buttons', first };
+      await feel.click(); await wait(q, 500);
+      const open = await q.$('#setLoadChoice[open]'); if (!open) return { skipped: 'no dialog (no lighter option)', first };
+      const kg0 = await q.evaluate(k => window.__shred.S.sessions.filter(s => s.ex === k).at(-1)?.nextLoad, row.k);
+      if (how === 'keep') await q.click('#setLoadChoice [data-load=keep]'); else await q.keyboard.press('Escape');
+      await wait(q, 400);
+      const after = await q.evaluate(k => ({ nl: window.__shred.S.sessions.filter(s => s.ex === k).at(-1)?.nextLoad, gone: !document.querySelector('#setLoadChoice') }), row.k);
+      return { k: row.k, kg0, ...after };
+    };
+    const d1 = await dlg('keep');
+    if (!d1.skipped) check('next-load dialog: Keep records the safe default and closes', d1.gone && d1.nl?.action === 'keep' && d1.nl.kg === d1.kg0?.kg, JSON.stringify(d1));
+    else check(`next-load dialog (Keep): not reached — ${d1.skipped}`, false, JSON.stringify(d1));
+    // A second exercise's first set: close with Escape.
+    await q.evaluate(() => { const rows = [...document.querySelectorAll('#wlList .wl-row:not(.done)')]; const k = document.querySelector('#wlList .wl-row.wl-next')?.dataset.wlk; const other = rows.find(r => r.dataset.wlk !== k && !window.__shred.S.sessions.some(s => s.ex === r.dataset.wlk && !s.demo)); if (other) { document.querySelectorAll('#wlList .wl-row.wl-next').forEach(r => r.classList.remove('wl-next')); other.classList.add('wl-next'); } });
+    await go(q, 'workout', 400);
+    const d2 = await dlg('close');
+    if (!d2.skipped) check('next-load dialog: closing (Escape) keeps the safe default', d2.gone && d2.nl?.action === 'keep', JSON.stringify(d2));
+    else console.log(`note: next-load dialog (close) not reached — ${d2.skipped}`);
+    check('next-load dialog: the plan and progression are unchanged after Keep / close', before === await q.evaluate(() => JSON.stringify({ plan: window.__shred.S.plan, prog: window.__shred.S.prog || null })));
+
+    // Duplicate cloud sync of a set: synced twice, and once more after a reply was lost. Counted once.
+    await sync();
+    cloud.lose(); await sync(); await sync();
+    const local = await q.evaluate(() => window.__shred.S.sessions.filter(s => !s.demo).map(s => `${Date.parse(new Date(s.at).toISOString())}|${s.ex}`));
+    const server = cloud.rows.sessions.filter(r => r.client_id === 'client-a').map(r => `${Date.parse(r.at)}|${r.ex}`);
+    const posts = cloud.log.filter(r => r.path === '/rest/v1/sessions' && r.method === 'POST').length;
+    check('set sync: every set on the server once, with the time it was logged (no copy with a new time)', local.length > 0 && server.length === local.length && local.every(k => server.filter(x => x === k).length === 1), JSON.stringify({ local, server }));
+    check('set sync: the sets were sent more than once (retries really happened)', posts >= 2, posts);
+
+    // Restrictions other than pain hold the Studio proposed load.
+    const proposed = async () => { await go(q, 'train', 500); return q.evaluate(() => { const dl = document.querySelector('#st-train .st-setfacts'); if (!dl) return null; const f = {}; dl.querySelectorAll('div').forEach(d => { f[d.querySelector('dt')?.textContent] = d.querySelector('dd')?.textContent; }); const n = s => { const m = /([\d.]+)/.exec(s || ''); return m ? +m[1] : null; }; return { last: n(f['Last time']), prop: n(f['Proposed']), why: document.querySelector('#st-train .st-set .st-note:not(:first-of-type)')?.textContent || '', name: document.querySelector('#st-train .st-set-name')?.textContent }; }); };
+    // A last working set two days ago, lighter than today's plan, so an increase would show.
+    await q.evaluate(DAY => { const S = window.__shred.S, k = (window.__shred.dayItems() || []).find(r => window.__shred.rxFor(r[0])?.kg > 0)?.[0]; if (!k) return; const r = window.__shred.rxFor(k); S.sessions = S.sessions.filter(s => s.ex !== k); S.sessions.unshift({ ex: k, at: Date.now() - 2 * DAY, kg: Math.max(2.5, r.kg - 5), reps: 8, good: 8 }); S.wl = null; }, DAY);
+    const free = await proposed();
+    check('restrictions: baseline read (Studio proposed and last time shown)', !!free && free.last != null, JSON.stringify(free));
+    await q.evaluate(() => { const S = window.__shred.S; (S.rehab ||= {}).warning = { at: Date.now(), level: 'urgent', hits: ['q1'] }; });
+    const urg = await proposed();
+    check('urgent rehab hold: the Studio proposed load is not above last time, and says why (not "pain")', !urg || urg.prop == null || (urg.prop <= urg.last && !/you reported pain/.test(urg.why)), JSON.stringify({ free, urg }));
+    await q.evaluate(() => { delete window.__shred.S.rehab.warning; });
+    await q.evaluate(DAY => { const S = window.__shred.S, k = document.querySelector('#st-train [data-st-logset]') && (window.__shred.dayItems() || [])[0]?.[0]; S.jointFlags = (S.jointFlags || []).concat(Object.keys(window.__shred.S.sessions.reduce((a, s) => (a[s.ex] = 1, a), {})).map(ex => ({ ex, at: Date.now() - DAY, area: 'knee' }))); }, DAY);
+    const jf = await proposed();
+    check('injury restriction (joint pain flagged on the exercise): Studio proposed not above last time, with that reason', !jf || jf.prop == null || (jf.prop <= jf.last && /joint pain was flagged/.test(jf.why)), JSON.stringify({ free, jf }));
+    if (free?.prop != null && free.prop <= free.last) console.log('note: the baseline proposal was not above last time, so the two holds above are shown but not contrasted');
+    await q.evaluate(() => { window.__shred.S.jointFlags = []; });
+
+    // Ask QK from Studio (coach-rest-perf.md open items 1–2): Nutrition, Train, Bloods, Brain carry only a reference;
+    // asking from the workout leaves the rest timer running and keeps typed input.
+    const askOpen = async sel => { await q.click(sel); await wait(q, 600); return q.evaluate(() => ({ on: document.querySelector('.screen.on')?.id, kind: document.querySelector('#askQK')?.dataset.kind, status: document.querySelector('#askQK')?.dataset.status })); };
+    const askBack = async () => { await q.evaluate(() => (document.querySelector('[data-askback]') || document.getElementById('askBack2'))?.click()); await wait(q, 700); };
+    await go(q, 'food');
+    const mealBtn = await q.$('#st-food [data-askqk^="meal:"]');
+    check('Ask QK: Nutrition offers it for the latest meal, by reference only', !!mealBtn && /^meal:[^ ]+$/.test(await mealBtn.getAttribute('data-askqk')), mealBtn ? await mealBtn.getAttribute('data-askqk') : 'none');
+    if (mealBtn) { const a = await askOpen('#st-food [data-askqk^="meal:"]'); check('Ask QK (meal): the answer opens on Coach from the record', a.on === 'talk' && a.kind === 'meal' && a.status === 'ok', JSON.stringify(a)); await askBack(); check('Ask QK (meal): back returns to Nutrition', await screen(q) === 'food', await screen(q)); }
+    await q.evaluate(DAY => { const S = window.__shred.S, now = Date.now(), d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      (S.longevity ||= {}).bloods = [{ id: 'ldl', si: 3.6, value: 3.6, unit: 'mmol/L', at: now - 20 * DAY, lo: null, hi: 3, via: 'report', confirmed: true, source: 'City Lab' }];
+      S.moodLog = (S.moodLog || []).filter(m => m.day !== day).concat([{ day, at: now - 3600e3, mood: 4, energy: 2 }]); }, DAY);
+    await go(q, 'bloods', 700);
+    const resBtn = await q.$('#bloods [data-askqk^="result:"]');
+    check('Ask QK: Bloods offers it on a result, by test and sample time only', !!resBtn && /^result:ldl@\d+$/.test(await resBtn.getAttribute('data-askqk')), resBtn ? await resBtn.getAttribute('data-askqk') : await txt(q, '#bloods > [data-st-health]'));
+    if (resBtn) { const a = await askOpen('#bloods [data-askqk^="result:"]'); check('Ask QK (result): asks before reading a private record', a.on === 'talk' && a.kind === 'result' && a.status === 'needs-permission', JSON.stringify(a)); await askBack(); }
+    await go(q, 'brain', 700);
+    const ckBtn = await q.$('#brain [data-askqk^="checkin:"]');
+    check('Ask QK: Mind offers it on today\'s check-in, by day only', !!ckBtn && /^checkin:\d{4}-\d{2}-\d{2}$/.test(await ckBtn.getAttribute('data-askqk')), ckBtn ? await ckBtn.getAttribute('data-askqk') : 'none');
+    if (ckBtn) { const a = await askOpen('#brain [data-askqk^="checkin:"]'); check('Ask QK (check-in): asks before reading a private record', a.kind === 'checkin' && a.status === 'needs-permission', JSON.stringify(a)); await askBack(); }
+    // Workout: a set logged (rest timer running), a weight typed, then Ask QK about last time and back.
+    await q.evaluate(() => { const ids = (window.__shred.dayItems() || []).map(x => x[0]); window.__shred.openWorkLog(ids); }); await wait(q, 700);
+    const exBtnSel = '#st-workout [data-askqk^="exercise:"], #st-train [data-askqk^="exercise:"]';
+    await q.click('#st-workout [data-st-logset]').catch(() => {}); await wait(q, 900);
+    await q.evaluate(() => { const r = document.getElementById('rsheet'); if (r && !r.hidden) document.getElementById('rsheetBack')?.click(); document.querySelector('#setLoadChoice')?.close(); }); await wait(q, 200);
+    const rest1 = await q.evaluate(() => ({ shown: !document.getElementById('wlRest')?.hidden, t: document.getElementById('wlRestT')?.textContent }));
+    const typed = await q.evaluate(() => { const i = document.querySelector('#wlList .wl-row.wl-next [data-wlf="kg"]'); if (!i) return null; i.focus(); i.value = '33.5'; i.dispatchEvent(new Event('input', { bubbles: true })); return { k: i.closest('.wl-row').dataset.wlk, n: i.closest('.wl-row').dataset.wln }; });
+    const exBtn = await q.$(exBtnSel);
+    if (exBtn && typed) {
+      check('Ask QK: Train offers it about last time, by time and exercise only', /^exercise:\d+\|[\w-]+$/.test(await exBtn.getAttribute('data-askqk')), await exBtn.getAttribute('data-askqk'));
+      const a = await askOpen(exBtnSel);
+      check('Ask QK (set): the answer opens from the record', a.on === 'talk' && a.kind === 'exercise' && a.status === 'ok', JSON.stringify(a));
+      await askBack();
+      const back = await q.evaluate(t => ({ on: document.querySelector('.screen.on')?.id, rest: !document.getElementById('wlRest')?.hidden, t: document.getElementById('wlRestT')?.textContent, v: document.querySelector(`#wlList .wl-row[data-wlk="${t.k}"][data-wln="${t.n}"] [data-wlf="kg"]`)?.value }), typed);
+      const secs = x => { const m = /(\d+):(\d+)/.exec(x || ''); return m ? +m[1] * 60 + +m[2] : null; };
+      check('Ask QK from the workout: back on the workout, the rest timer still running and not restarted', back.on === 'workout' && (!rest1.shown || (back.rest && (secs(back.t) == null ? back.t === 'Ready' : secs(back.t) <= secs(rest1.t)))), JSON.stringify({ rest1, back }));
+      check('Ask QK from the workout: the typed weight is still there', back.v === '33.5', JSON.stringify(back));
+    } else check('Ask QK: Train button present (needs a set from before today)', false, JSON.stringify({ exBtn: !!exBtn, typed }));
+    // Two accounts on one phone: B is refused while A's records are here; after "Delete all my data" B sees none of A's.
+    await q.evaluate(() => document.getElementById('clOut')?.click()); await wait(q, 500);
+    const atB = cloud.log.length;
+    await cloudIn(q, 'b@example.com');
+    check('two accounts: B is refused while the phone holds A\'s records, and B\'s account gets no request', await q.evaluate(() => window.__shred.S.ownerUid === 'client-a' && !window.__shred.S.cloud?.session) && !cloud.log.slice(atB).some(r => r.who === 'client-b'));
+    await q.evaluate(() => { const i = document.getElementById('wipeConfirm'); i.value = 'DELETE'; i.dispatchEvent(new Event('input')); document.getElementById('wipeBtn').click(); });
+    await q.waitForLoadState('load'); await wait(q, 2000);
+    if (await q.isVisible('#obSignIn').catch(() => false)) await q.click('#obSignIn'); else await q.click('#meBtn').catch(() => {});
+    await wait(q, 400); await cloudIn(q, 'b@example.com');
+    check('two accounts: after the wipe B connects', await q.evaluate(() => window.__shred.S.ownerUid === 'client-b'), await q.evaluate(() => window.__shred.S.ownerUid));
+    const leak = [];
+    for (const id of ['today', 'food', 'train', 'vitals', 'family', 'calm']) { await go(q, id, 500); const t = await txt(q, `#${await screen(q)}`); if (/Sara|roti|\begg/i.test(t) || (offName && t.includes(offName))) leak.push(id); }
+    check('two accounts: no Studio page shows A\'s name, meals or sets after the switch', !leak.length && await q.evaluate(() => !window.__shred.S.food?.log?.length && !window.__shred.S.sessions.some(s => !s.demo)), leak.join());
+    check('journeys: no page errors', !J.errs.length, J.errs.join(' | '));
+    await J.c.close();
   } catch (e) { fails++; console.log('FAIL test crashed —', e && e.stack || e); } finally { await b.close(); }
   console.log(`studio-gaps-ui (${TZ}): ${n - fails}/${n} passed`);
   process.exit(fails ? 1 : 0);

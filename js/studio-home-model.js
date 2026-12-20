@@ -127,12 +127,12 @@ export function smallWin(wins = [], fresh = null) {
 export function trainNext({ items = [], done = {}, plan = () => null, last = () => null, pain = () => false, name = id => id } = {}) {
   const row = (items || []).find(r => r && (done[r[0]] || 0) < (+r[1] || 0));
   if (!row) return items?.length ? { complete: true } : null;
-  const [id, sets, reps, rest] = row, p = plan(id) || {}, l = last(id), hurt = !!pain(id);
+  const [id, sets, reps, rest] = row, p = plan(id) || {}, l = last(id), why = pain(id), hurt = !!why; // why: a reason string, or true (pain)
   let kg = p.cls && p.kg > 0 ? p.kg : null, held = false;
   if (hurt && kg != null && l?.kg > 0 && kg > l.kg) { kg = l.kg; held = true; }
   return { id, name: name(id), set: (done[id] || 0) + 1, sets: +sets || 0, reps: p.reps ?? reps ?? null, rest: +rest > 0 ? +rest : 90,
-    last: l?.kg > 0 ? { kg: l.kg, reps: l.reps ?? null } : null, kg, weighted: !!p.cls, held,
-    why: held ? 'No increase today: you reported pain. Same as last time.' : kg == null && p.cls ? 'First time: start light and the app finds your working weight.' : '' };
+    last: l?.kg > 0 ? { kg: l.kg, reps: l.reps ?? null, at: l.at ?? null } : null, kg, weighted: !!p.cls, held,
+    why: held ? (typeof why === 'string' ? why : 'No increase today: you reported pain. Same as last time.') : kg == null && p.cls ? 'First time: start light and the app finds your working weight.' : '' };
 }
 /** Kilograms in the person's unit (kg or lb), rounded for display. */
 export function inUnit(kg, unit = 'kg') {

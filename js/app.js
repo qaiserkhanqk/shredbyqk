@@ -9186,6 +9186,14 @@ function studioApi() {
     stripCell: key => trainStrip().find(c => c.key === key) || null,
     dayItems: () => dayItems(), plannedSets: k => plannedSets(k), wlPlan: k => wlPlan(k),
     hurts: k => personal.hurts(LIB, k, S.profile.pain || []),
+    // 20 Dec 2026 (area gaps): why the Studio proposed load may not go above last time, from the classic next-load rule
+    // (nextLoadPlan mayRaise): a joint flagged on this exercise in the last 14 days, pain reported anywhere, or an area
+    // back from a sore spot. null = nothing here holds it (the activity gate is read separately).
+    loadHold: k => { const w = wlWho();
+      if ((S.jointFlags || []).some(x => x.ex === k && Date.now() - x.at < 14 * 864e5)) return 'No increase today: joint pain was flagged on this exercise. Same as last time.';
+      if (w.pain) return 'No increase today: you reported pain. Same as last time.';
+      const back = memory.returningAreas(S.profile); if (back.length && personal.hurts(LIB, k, back)) return 'No increase today: back after a sore spot. Same as last time.';
+      return null; },
     // Training's own start: today's list in the workout log (resumes a started one), as the classic Start button does.
     startTraining: () => (wlOpen() ? resumeWorkout() : (S.wl?.day === todayKey() && !S.wl.done ? resumeWorkout() : $('#hwStart')?.dataset.on === '1' ? $('#hwStart').click() : openOverview())),
     busy: k => { exKey = k; $('#busyBtn').onclick(); },

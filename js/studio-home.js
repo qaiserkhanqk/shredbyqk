@@ -176,6 +176,7 @@ function winNow(s) {
 function food() {
   const el = block('food'); if (!el) return;
   const s = S(), noCal = NOCAL.on(s), tot = safe(() => dayTotals(s.food?.log || [], Date.now()), null), left = safe(() => foodLeftToday(), null);
+  const t0 = new Date().setHours(0, 0, 0, 0), askMeal = [...(s.food?.log || [])].filter(e => e?.id && e.at >= t0 && e.at < t0 + 864e5).sort((a, b) => b.at - a.at)[0] || null;
   const head = M.foodHeadline({ totals: tot ? { ...tot, items: tot.items.length } : null, left: left?.left, target: left?.target, noCal });
   const macros = noCal || !tot?.items?.length ? [] : M.macroRows(tot), water = $('#waterNow')?.textContent?.trim() || '';
   const last = lastMeal(s), g = safe(() => suppGate(), null);
@@ -193,7 +194,8 @@ function food() {
         <button type="button" class="st-chip" data-st-proxy="#foodManual">By hand</button><button type="button" class="st-chip" data-st-proxy='[data-plus="recipes"]'>My recipes</button></div>
       <p class="st-note">A photo is only an estimate: you check it before anything is saved.</p></div>
     <p class="st-note st-supp">${esc(g?.sentence || '')} <button type="button" class="st-ghost st-quiet" data-st-supp>Supplements</button></p>
-    <p class="st-note">${tot?.items?.length ? `${tot.items.length} item${tot.items.length === 1 ? '' : 's'} in today's diary, below.` : 'Nothing logged yet today.'}${tot?.unknown ? ` ${tot.unknown} without calorie data (not counted).` : ''}</p>`;
+    <p class="st-note">${tot?.items?.length ? `${tot.items.length} item${tot.items.length === 1 ? '' : 's'} in today's diary, below.` : 'Nothing logged yet today.'}${tot?.unknown ? ` ${tot.unknown} without calorie data (not counted).` : ''}</p>
+    ${askMeal ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="meal:${esc(askMeal.id)}">Ask QK about ${esc(askMeal.name)}</button>` : ''}`; // 20 Dec 2026 (area gaps): reference only (js/askqk.js)
   el.onclick = e => {
     if (e.target.closest('[data-st-log]')) { const sh = $('#stLogSheet'), b = e.target.closest('[data-st-log]'); sh.hidden = !sh.hidden; b.setAttribute('aria-expanded', String(!sh.hidden));
       if (!sh.hidden) { openRecent(); } return; }
@@ -245,6 +247,7 @@ function setCard(n, u, where) {
     <div class="st-btns"><button type="button" class="st-ghost" data-st-busy>Equipment unavailable</button><button type="button" class="st-ghost" data-st-hurt>This hurts</button></div>
     ${vid ? `<div class="st-clip" data-st-clipbox>${clipFor === n.id ? `<video src="${esc(vid)}" controls playsinline muted preload="none" aria-label="${esc(n.name)} technique clip"></video>` : `<button type="button" class="st-ghost st-quiet" data-st-clip>Watch the technique clip</button>`}
       <p class="st-note"><a href="${VIDEO_CREDIT.url}" target="_blank" rel="noopener">${VIDEO_CREDIT.text}</a></p></div>` : ''}
+    ${n.last?.at != null ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="exercise:${esc(String(n.last.at))}|${esc(n.id)}">Ask QK about last time</button>` : ''}
     <p class="st-note">Rest timing is a guide. Take the time you need.</p></div>`;
 }
 function setClicks(e, n, where, row) {
@@ -262,10 +265,11 @@ function nextSet(s, only) {
   const items = safe(() => A.dayItems(), null) || [], t0 = new Date(); t0.setHours(0, 0, 0, 0);
   const done = {}; for (const x of s.sessions || []) if (!x.demo && x.at >= t0.getTime() && x.type !== 'W') done[x.ex] = (done[x.ex] || 0) + 1;
   const rows = only ? items.filter(r => r[0] === only) : items;
-  const pain = s.profile?.pain || [], restricted = !!safe(() => A.gate(), null)?.restricted;
+  // 20 Dec 2026 (area gaps): every hold the classic next-load rule uses, with its own reason (a rehab hold is not pain).
+  const g = safe(() => A.gate(), null), restricted = g?.restricted ? (g.reason === 'rehab' ? 'No increase today: your rehab plan comes first. Same as last time.' : 'No increase today: today is restricted for safety. Same as last time.') : null;
   return M.trainNext({ items: rows.map(r => [r[0], safe(() => A.plannedSets(r[0]), r[1]), r[2], r[3]]), done, plan: k => safe(() => A.wlPlan(k), null), name: k => A.LIB[k]?.name || k,
-    last: k => { const l = [...(s.sessions || [])].reverse().find(x => x.ex === k && x.kg > 0 && !x.demo && x.type !== 'W' && x.at < t0.getTime()); return l ? { kg: l.kg, reps: l.reps } : null; },
-    pain: k => restricted || (pain.length > 0 && !!safe(() => A.hurts(k), false)) });
+    last: k => { const l = [...(s.sessions || [])].reverse().find(x => x.ex === k && x.kg > 0 && !x.demo && x.type !== 'W' && x.at < t0.getTime()); return l ? { kg: l.kg, reps: l.reps, at: l.at } : null; },
+    pain: k => restricted || safe(() => A.loadHold?.(k), null) || false });
 }
 
 /* ---------- Workout's siblings: Hybrid, Progress, Report, Board ---------- */

@@ -91,7 +91,7 @@ const CARDS = {
       if (!unmatched) lines.push(`Your first (${fmtDate(first.at)}) and latest photos were taken in similar light.`); }
     return { eyebrow: 'Skin, week by week', title: ph.length ? 'Your photos by date' : 'No photos yet', lines, empty: !ph.length, unmatched,
       warn: unmatched ? `The light in your ${fmtDate(last.at)} photo differs from your first (${fmtDate(first.at)}), so the two may not compare well.` : null,
-      act: { label: 'Take this week\'s photo', sel: '#skPhotos' },
+      act: { label: 'Take this week\'s photo', sel: '#skPhotos', click: '#skFile' }, // the classic photo picker
       note: 'What the camera sees on the surface only. A phone cannot see below the skin.' };
   },
   skinroutine(S, now) {

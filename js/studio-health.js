@@ -204,6 +204,7 @@ function brainPage(box, ctx, again) {
     <div class="st-card" data-st="energy"><p class="st-eyebrow">Mental energy</p>${sel.energyWord ? `<p class="st-value">${esc(sel.energyWord)}</p><p class="st-note">You rated (Low, Steady or High)</p>` : '<p class="st-note">Not rated</p>'}</div>
   </div>
   <button type="button" class="st-row st-log" data-stfocus="#moodMind"><span><b>Daily check-in</b><br><span class="st-note">${mood ? 'Done today: change it below' : 'Mood and energy, under 15 seconds'}</span></span><span aria-hidden="true">↗</span></button>
+  ${mood?.day ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="checkin:${esc(mood.day)}">Ask QK about today's check-in</button>` : ''}
   <button type="button" class="st-ghost" data-st="neuron" aria-expanded="false">How nerve cells signal</button>
   <div data-st="neuron-host" hidden></div>
   <p class="st-help"><button type="button" class="st-cta st-urgent" data-stgo="help">Help now</button><span class="st-note">Phone numbers and steps, no AI needed.</span></p>`;
@@ -284,7 +285,8 @@ function calloutsHTML(cs) {
 const qv = r => `${r.q ? esc(r.q) + ' ' : ''}${r.value ?? '–'} ${esc(r.unit)}`;
 const rowHTML = r => `<li class="st-result"><span><b>${esc(r.name)}</b> <span data-st="value">${qv(r)}</span></span>
   <span class="st-note">Reference: ${esc(r.ref)}${r.where && r.where !== 'within' ? ` · ${r.where === 'above' ? 'above' : 'below'} your lab's range` : ''} · ${esc(fmtDay(r.date))}${r.stale ? ' · older than a year' : ''}</span>
-  <span class="st-note">${esc(r.confirmed)} · ${esc(r.clinician)} · ${esc(r.source)}</span></li>`;
+  <span class="st-note">${esc(r.confirmed)} · ${esc(r.clinician)} · ${esc(r.source)}</span>
+  ${r.id && r.at != null ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="result:${esc(r.id)}@${esc(String(r.at))}">Ask QK about this result</button>` : ''}</li>`; // 20 Dec 2026 (area gaps): reference only (js/askqk.js); QK asks permission first
 const unreadableHTML = rows => `<h4 class="st-h4">Needs checking</h4><ul class="st-list" data-st="unreadable">${rows.map(r => `<li><b>${esc(r.name)}</b><span class="st-note">${esc(r.why)}</span></li>`).join('')}</ul>`;
 const sharedListHTML = body => `<ul class="st-list" data-st="shared">${body.regions.map(D.sharedRegion).map(s => `<li><b>${esc(s.label)}</b><span class="st-note">${esc(s.tests.join(', '))} · ${s.days.length} report day${s.days.length === 1 ? '' : 's'}</span></li>`).join('')}</ul><p class="st-note">Share view hides every value, unit and range.</p>`;
 function regionHTML(reg, ctx) {
