@@ -24,7 +24,11 @@ const ago = (at, now) => { if (!Number.isFinite(at)) return ''; const d = Math.f
 let current = null; const players = [];
 const ui = { rehabForm: null, brainDay: null, brainWeek: false, bloodRegion: null, bloodDay: null, share: false };
 /** Stop and remove every 4D view (route change, re-render, page hidden for good). */
-export function disposeAll() { while (players.length) { try { players.pop().dispose(); } catch {} } }
+export function disposeAll() {
+  while (players.length) { try { players.pop().dispose(); } catch {} }
+  // Any 4D view still in a Studio panel is stopped too, so none outlives its route.
+  globalThis.document?.querySelectorAll('.st-health .st4d').forEach(f => { try { f._st4d?.dispose(); } catch {} f.remove(); });
+}
 export const playersOpen = () => players.length;
 
 /** Called by tab() for every route while the Studio gate is open. */

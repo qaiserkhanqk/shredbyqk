@@ -78,7 +78,7 @@ export function mountPlayer(host, opts) {
   host.append(fig);
   const $ = s => fig.querySelector(s), cv = $('.st4d-cv'), still = $('.st4d-still'), msg = $('.st4d-msg');
   const playBtn = $('[data-4d=play]'), scrub = $('[data-4d=scrub]'), slow = $('[data-4d=slow]'), now = $('.st4d-now');
-  let ad = null, raf = 0, last = 0, dead = false, frames = 0, failed = false, dirty = true;
+  let ad = null, raf = 0, last = 0, dead = false, frames = 0, failed = false, dirty = true, slowPaused = false;
   const offs = [];
   const on = (el, ev, f, o) => { el.addEventListener(ev, f, o); offs.push(() => el.removeEventListener(ev, f, o)); };
 
@@ -90,10 +90,16 @@ export function mountPlayer(host, opts) {
     now.textContent = opts.caption ? opts.caption(s.t) : '';
   };
   const draw = () => { if (dead || !ad || failed) return; ad.render(clock.get().t, cam.get()); frames++; dirty = false; };
+  // A choppy model is worse than a still one: if playback runs below about 15 frames a second ([J]) over 12 frames, it
+  // pauses once on the current frame and says so. The slider, step buttons and turning still work.
+  let slowN = 0, slowSum = 0, slowChecked = false;
   const loop = ts => {
     raf = 0; if (dead) return;
     const s = clock.get();
-    if (s.playing && !doc.hidden) { clock.tick(last ? ts - last : 0); dirty = true; }
+    if (s.playing && !doc.hidden) {
+      if (last && !slowChecked) { slowSum += ts - last; if (++slowN >= 12) { slowChecked = true; if (slowSum / slowN > 1000 / 15) { clock.pause(); slowPaused = true; msg.hidden = false; msg.textContent = 'Paused: this device draws the motion slowly, so it is shown still. Use the slider or the step buttons to move through it.'; ui(); return; } } }
+      clock.tick(last ? ts - last : 0); dirty = true;
+    }
     last = ts;
     if (dirty) { draw(); ui(); }
     if (clock.get().playing && !doc.hidden) raf = requestAnimationFrame(loop);
@@ -155,7 +161,7 @@ export function mountPlayer(host, opts) {
     element: fig, ready, frames: () => frames,
     /** Test hook: pixel checksum from an adapter that draws off the page (the heart). */
     probe: () => ad?.probe?.(clock.get().t, cam.get()) ?? Promise.resolve(null),
-    state: () => ({ ...clock.get(), cam: cam.get(), failed, disposed: dead }),
+    state: () => ({ ...clock.get(), cam: cam.get(), failed, disposed: dead, slowPaused }),
     /** For tests and the keyboard: turn the camera by degrees (never time). */
     turn: deg => { cam.turn(deg); changed(); },
     dispose() {

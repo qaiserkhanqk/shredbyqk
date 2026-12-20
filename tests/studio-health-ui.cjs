@@ -151,6 +151,12 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
     check('knee 4D: loads on request and draws (WebGL 2 in emulation)', k0 && !k0.failed, JSON.stringify(k0));
     check('knee 4D: "Illustrative motion" label and a text description', /Illustrative motion/.test(await text(p, K + ' .st4d-tag')) && /12°/.test(await p.$eval(K + ' .st4d-text p', e => e.textContent)));
     if (k0 && !k0.failed) {
+      // A choppy model is worse than a still one: after about a second of playback the player either keeps up (≥ 15 frames
+      // a second) or pauses on its frame and says so. Software WebGL in headless Chromium is usually the slow case.
+      const pf0 = await p.evaluate(() => document.querySelector('[data-st4d=knee]')._st4d.frames()), pt0 = Date.now(); await wait(p, 2500);
+      const pS = await st4d(p, K), pFps = (await p.evaluate(() => document.querySelector('[data-st4d=knee]')._st4d.frames()) - pf0) / ((Date.now() - pt0) / 1000), pMsg = await text(p, K + ' .st4d-msg');
+      stats.kneePlayFps = +pFps.toFixed(1); stats.kneeSlowPaused = pS.slowPaused;
+      check(`slow playback is shown still, with a note (emulated ${stats.kneePlayFps} fps while playing)`, pS.slowPaused ? (!pS.playing && /draws the motion slowly/.test(pMsg || '')) : (pS.playing && pFps >= 12), JSON.stringify({ pS, pFps, pMsg }));
       await scrubTo(p, K, 0.5); const a50 = await frame(p, K), s50 = await st4d(p, K);
       check('scrub: pauses at 50 %', !s50.playing && Math.abs(s50.t - 0.5) < 0.002, JSON.stringify(s50));
       await wait(p, 400); const still = await frame(p, K);
@@ -162,10 +168,16 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
       check('turn back: the 50 % frame is drawn again exactly (camera separate from time)', await diff(p, a50, await frame(p, K)) < 0.01, String(await diff(p, a50, await frame(p, K))));
       await p.evaluate(() => document.querySelector('[data-st4d=knee]')._st4d.turn(90)); await wait(p, 100);
       await scrubTo(p, K, 0.75); const a75 = await frame(p, K); await scrubTo(p, K, 0.5); await wait(p, 100);
-      await p.click(K + ' [data-4d=slow]'); await p.click(K + ' [data-4d=play]'); await wait(p, 90); await p.click(K + ' [data-4d=play]'); await wait(p, 120);
+      // 20 Dec 2026: Play then Pause on the next drawn frame, in the page, so test-driver latency is not counted as playback.
+      await p.click(K + ' [data-4d=slow]');
+      await p.evaluate(() => new Promise(r => { const f = document.querySelector('[data-st4d=knee]'), b = f.querySelector('[data-4d=play]'); b.click(); requestAnimationFrame(() => requestAnimationFrame(() => { b.click(); r(); })); }));
+      await wait(p, 200);
       const resumed = await frame(p, K), sR = await st4d(p, K), dJump = await diff(p, turned, resumed), dFar = await diff(p, turned, a75);
       stats.resume = { tAfter: +sR.t.toFixed(4), diffToPaused: +dJump.toFixed(3), diffTo75: +dFar.toFixed(3) };
       check('resume after pause at 50 % and a 90° turn: no jump (rendered pixels)', sR.t >= 0.5 && sR.t < 0.53 && dJump < dFar / 3, JSON.stringify(stats.resume));
+      // The picture is a function of time and camera only: scrubbing to the resumed time draws the same pixels.
+      await scrubTo(p, K, sR.t); const same = await frame(p, K);
+      check('the resumed frame equals the frame drawn for its time (no hidden state)', await diff(p, resumed, same) < 0.6, String(await diff(p, resumed, same)));
       // Frame rate while turning (emulation): 60 drag steps over about two seconds.
       await p.click(K + ' [data-4d=play]').catch(() => {}); await p.click(K + ' [data-4d=play]'); // paused
       const box = await (await p.$(K + ' .st4d-cv')).boundingBox(), f0 = await p.evaluate(() => document.querySelector('[data-st4d=knee]')._st4d.frames()), t0 = Date.now();
@@ -187,7 +199,7 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
     check('20 entries and exits: no player or canvas left behind', !left.dom.length && left.open === 0, JSON.stringify(left));
 
     /* ---------- Brain ---------- */
-    await go(p, 'brain', 'tab'); await wait(p, 600);
+    await go(p, 'brain', 'tab'); await p.waitForSelector('#brain > [data-st-health] [data-st=focus-said]', { timeout: 15000 }).catch(() => {});
     check('brain: "Not rated today" before a rating', /Not rated today/.test(await text(p, '[data-st=focus-said]')), await text(p, '[data-st=focus-said]'));
     const heroBefore = await p.$eval('[data-st=brain-hero]', e => e.innerHTML);
     await p.click('[data-focus="8"]'); await wait(p, 200);
@@ -262,7 +274,7 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
       // 20 Dec 2026: the heart is drawn in a worker (its canvas is transferred), so the worker reads back its own pixels.
       const probe = () => p.evaluate(() => document.querySelector('[data-st4d=heart]')._st4d.probe());
       await scrubTo(p, H, 0.3); const hA = await probe(); await wait(p, 600); const hB = await probe();
-      await scrubTo(p, H, 0.4); const hC = await probe();
+      await scrubTo(p, H, 0.6); const hC = await probe(); // 0.3 and 0.4 are both mid-squeeze in heart3d.js cycle()
       check('heart 4D: draws, is still when paused, and moves only with its own time (no pulse)', hA?.lit > 50 && hA.sum === hB?.sum && hA.sum !== hC?.sum, JSON.stringify([hA, hB, hC]));
     } else check('heart 4D: falls back to its labelled still', !!h0?.failed && await p.$eval(H + ' .st4d-still', e => !e.hidden), JSON.stringify(h0));
     // Offline: the saved records still show.
@@ -305,7 +317,7 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
     check('every route has its Studio panel (on the screen it opens)', !missing.length, missing.join(' '));
     check('widths: no page errors', !W.errs.length, W.errs.join(' | '));
     await W.c.close();
-  } finally { await b.close(); }
+  } catch (e) { fails++; console.log('FAIL test crashed —', e && e.stack || e); } finally { await b.close(); }
   console.log('stats (browser emulation):', JSON.stringify(stats));
   console.log(fails ? `\n${fails} of ${n} failed` : `\nall ${n} passed`);
   process.exit(fails ? 1 : 0);
