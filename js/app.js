@@ -3179,7 +3179,7 @@ function showNext() {
   const item = LIB[exKey], box = $('#sNext');
   // First day on a weighted exercise: ask how many more reps were left, and set the next set from it.
   const firstDay = lastSet?.kg && prog.liftClass(item) && !S.sessions.some(s => s.ex === exKey && s.kg && new Date(s.at).toDateString() !== new Date().toDateString());
-  $('#rirBox').hidden = !firstDay || !!lastSet.rir || lastSet.rir === 0;
+  $('#rirBox').hidden = !firstDay || !!lastSet.demo || !!lastSet.rir || lastSet.rir === 0; // 20 Dec 2026: demo sets never calibrate (patch 03), so don't ask
   $$('#rirSeg button').forEach(b => b.classList.remove('on')); $('#rirNote').textContent = 'You choose any change to your next weight.';
   if (!lastSet?.kg || !prog.liftClass(item)) { box.hidden = true; return; }
   const r = prog.nextFor(item, S.sessions, { unit: unit(), scheme: programScheme(exKey), micro: !!S.profile.micro, youth: isYouth(S.profile), beginner: S.profile.experience === 'new' });

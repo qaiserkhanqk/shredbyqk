@@ -24,7 +24,10 @@ const OWN = ['shred_owner_preview', 'shred_owner_preview_on'];
   // The daily plan stamps the time it was worked out at every start; a plain restart changes that stamp too.
   // 17 Dec 2026: the local usage counters (S.measure, js/usage.js, added after this test) count the restart's Home view,
   // like the restart time stamp below. They are bookkeeping about the restart, not the plan or settings this test guards.
-  const restartStamp = o => { try { const S = JSON.parse(o.shred_qk_v1); for (const d of Object.values(S.dayBrain?.days || {})) delete d.at; delete S.measure; return { ...o, shred_qk_v1: JSON.stringify(S) }; } catch { return o; } };
+  const restartStamp = o => { try { const S = JSON.parse(o.shred_qk_v1); for (const d of Object.values(S.dayBrain?.days || {})) delete d.at; delete S.measure;
+    // 20 Dec 2026: js/store.js now stamps every save with a revision id (_rev/_parent, for the two-tab merge). The restart
+    // saves once, so those two bookkeeping fields change like the time stamp; every data field is still compared.
+    delete S._rev; delete S._parent; return { ...o, shred_qk_v1: JSON.stringify(S) }; } catch { return o; } };
   const diffOf = (a, b) => Object.keys({ ...a, ...b }).filter(k => a[k] !== b[k]);
   const snapshot = () => p.evaluate(own => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!own.includes(k)) o[k] = localStorage.getItem(k); } return o; }, OWN);
   const settle = async () => { await p.waitForLoadState('load'); await p.waitForTimeout(1200); };

@@ -155,9 +155,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('demo set: bar speed card shown (hip thrust is horizontal → asks for plate calibration)', await p.isVisible('#vbtCard') && /Calibrate|plate/.test(await p.textContent('#vbtNote')));
   check('summary: rest timer starts by itself', (await p.textContent('#restBtn')) === 'Pause');
   check('summary: weight pre-filled from the setup', (await p.inputValue('#setKg')) === '80');
-  check('first time on a lift: "How many more reps could you have done?"', await p.isVisible('#rirBox'));
-  await p.click('#rirSeg [data-rir="3.5"]'); await p.waitForTimeout(100);
-  check('first time: the answer sets the next set\'s weight', /Next set: \d+(\.\d+)? (kg|lb)/.test(await p.textContent('#rirNote')), await p.textContent('#rirNote'));
+  // 20 Dec 2026 (Studio kit patch 03): a demo set never sets the next weight, so the effort question must not show for
+  // it (it used to show with an answer button that did nothing). The real first-set Keep / Accept / Edit path is
+  // tested in tests/first-load-dialog.cjs and the next-load unit test.
+  check('demo set: no "How many more reps?" question, because a demo never sets the next weight', !(await p.isVisible('#rirBox')));
   await p.click('#repPlus');
   check('summary: rep count can be corrected', (await p.textContent('#sReps')) === '11' && /left out of your form score/.test(await p.textContent('#sCompare')));
   await p.click('#doneBtn');
