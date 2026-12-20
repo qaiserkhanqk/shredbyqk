@@ -109,8 +109,8 @@ function trainingDays(S) {
 }
 /** Hours slept the night before each day: the one sleep resolver (20 Dec 2026, QK decision D: recorded preferred, an
  *  explicit correction wins, never added). Before, the morning card only (the latest card that day won). */
-function sleepByDay(S) {
-  return Object.fromEntries(DIN.sleepByWakeDay(S).days.filter(d => d.h != null).map(d => [d.day, d.h]));
+function sleepByDay(S, now = Date.now()) {
+  return Object.fromEntries(DIN.sleepByWakeDay(S, { now }).days.filter(d => d.h != null).map(d => [d.day, d.h]));
 }
 const group = xs => ({ n: xs.length, avg: mean(xs) });
 const daysWord = n => `${n} day${n === 1 ? '' : 's'}`;
@@ -127,7 +127,7 @@ function compare(a, b) {
 export function patterns(S, now = Date.now()) {
   const from = back(now, MOOD.window - 1), log = (S?.moodLog || []).filter(e => e.day >= from && e.day <= dayKey(now) && okMood(e.mood));
   if (log.length < MOOD.patternDays) return null;
-  const items = [], tr = trainingDays(S), sl = sleepByDay(S);
+  const items = [], tr = trainingDays(S), sl = sleepByDay(S, now);
   const t = group(log.filter(e => tr.has(e.day)).map(e => e.mood)), r = group(log.filter(e => !tr.has(e.day)).map(e => e.mood));
   if (t.n >= MOOD.groupMin && r.n >= MOOD.groupMin) {
     const dir = compare(t, r);

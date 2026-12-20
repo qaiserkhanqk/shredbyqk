@@ -52,7 +52,7 @@ function weeklyReport(S, ws, { lib = {} } = {}) {
     checkDays: ready.length,
     sleep: avg(ready.map(r => r.sleepQ).filter(Number.isFinite)), stress: avg(ready.map(r => r.stress).filter(Number.isFinite)),
     // 20 Dec 2026 (QK decision D): resolved sleep per wake day in this week (recorded preferred, explicit correction wins).
-    sleepH: avg(DIN.sleepDays(S, { now: Math.min(end, Date.now()) }).filter(x => inW(Date.parse(`${x.day}T12:00:00`))).map(x => x.h)),
+    sleepH: avg(DIN.sleepDays(S, { now: end }).filter(x => inW(Date.parse(`${x.day}T12:00:00`))).map(x => x.h)),
     calm: (S.calm || []).filter(c => inW(c.at)).length,
     asked: (S.mind || []).filter(m => inW(m.at)).map(m => m.answer),
   };
