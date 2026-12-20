@@ -48,9 +48,12 @@ function wire(box, ctx) {
   box.querySelectorAll('[data-stfocus]').forEach(b => { b.onclick = () => { const t = ctx.doc.querySelector(b.dataset.stfocus); if (!t) return; if (t.tagName === 'DETAILS') t.open = true; t.hidden = false; t.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); (t.matches('button, a, input, select, textarea, summary, [tabindex]') ? t : t.querySelector('button, a, input, select, summary, [tabindex]'))?.focus?.({ preventScroll: true }); if (b.dataset.stclick) ctx.doc.querySelector(b.dataset.stclick)?.click(); }; });
 }
 const addPlayer = (host, opts) => { const p = mountPlayer(host, opts); players.push(p); return p; };
+// A panel is about to be redrawn: stop the 4D views inside it first (none is left running off-screen).
+const clearPlayers = box => { for (let i = players.length - 1; i >= 0; i--) if (!players[i].element.isConnected || box.contains(players[i].element)) { try { players[i].dispose(); } catch {} players.splice(i, 1); } };
 
 /* ======================= Rehab (§07) ======================= */
 function rehabPage(box, ctx, again) {
+  clearPlayers(box);
   const p = ctx.S.rehab?.active, cond = p && COND[p.cond];
   if (!p || !cond) {
     box.innerHTML = `<div class="st-card st-empty" data-st="rehab-empty"><p class="st-note">No rehab plan yet. A plan starts with a few safety questions; nothing is set up until you choose.</p>
@@ -155,6 +158,7 @@ function movementHTML(p) {
 /* ======================= Brain (§08) ======================= */
 const BRAIN_PINS = [{ id: 'front', label: 'Frontal lobe', x: 70, y: 34 }, { id: 'temporal', label: 'Temporal lobe', x: 52, y: 56 }, { id: 'cereb', label: 'Cerebellum', x: 24, y: 70 }];
 function brainPage(box, ctx, again) {
+  clearPlayers(box);
   const S = ctx.S, today = localDay(ctx.now), week = D.brainWeek(S, { now: ctx.now }), t = week[6];
   const sel = ui.brainDay && week.find(d => d.day === ui.brainDay) ? week.find(d => d.day === ui.brainDay) : t;
   const lastSleep = [...week].reverse().find(d => d.sleepH != null);
@@ -210,6 +214,7 @@ function weekHTML(week, selDay) {
 
 /* ======================= Bloods (§09) ======================= */
 function bloodsPage(box, ctx) {
+  clearPlayers(box);
   const S = ctx.S, body = D.bloodBody(S.longevity?.bloods || [], { now: ctx.now, sex: S.profile?.sex });
   if (!body.total) {
     box.innerHTML = `<div class="st-card st-empty" data-st="bloods-empty"><p class="st-note">No blood results saved yet. Add a lab report or type the results in; nothing is read until you confirm each one.</p>
