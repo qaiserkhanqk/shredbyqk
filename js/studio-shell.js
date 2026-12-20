@@ -60,6 +60,10 @@ export function studioLit(id, classicLit) {
   return classicLit;
 }
 
+/** Back-button names under Studio follow the new tab names (Longevity → My Health, Training → Train). Whole words only. */
+const RENAME = [[/\bLongevity\b/g, 'My Health'], [/\bTraining\b/g, 'Train']];
+export const studioTitle = text => RENAME.reduce((t, [re, to]) => t.replace(re, to), String(text ?? ''));
+
 let ON = false;
 export const isStudio = () => ON;
 

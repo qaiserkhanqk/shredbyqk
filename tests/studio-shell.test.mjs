@@ -2,7 +2,7 @@
 // The DOM side (five buttons, classic unchanged, deep links, urgent help, no overflow) is tests/studio-shell-ui.cjs.
 // Run: TZ=Asia/Dubai node tests/studio-shell.test.mjs
 import { readFileSync } from 'node:fs';
-import { studioChoice, STUDIO_TABS, STUDIO_HIDDEN, studioLit, areaOf, isStudio, markArea, THEME_PARAM, SWITCH } from '../js/studio-shell.js';
+import { studioTitle, studioChoice, STUDIO_TABS, STUDIO_HIDDEN, studioLit, areaOf, isStudio, markArea, THEME_PARAM, SWITCH } from '../js/studio-shell.js';
 import { LAUNCH_FLAGS, LAUNCH_KEY } from '../js/launch-flags.js';
 import * as HH from '../js/healthhub.js';
 
@@ -47,6 +47,8 @@ check('Longevity screens light My Health', ['longevity', 'bloods', 'family', 'fi
 check('Talk lights Coach', lit('talk') === 'talk');
 check('every one of the 37 screens lights one of the five', ['today', 'train', 'food', 'health', 'brain', 'reader', 'quran', 'report', 'board', 'hybrid', 'perflab', 'lab', 'skin', 'skinroutine', 'skincheck', 'braincheck', 'senses', 'hearing', 'gut', 'hair', 'scalp', 'longevity', 'bloods', 'help', 'talk', 'family', 'bodycomp', 'fitage', 'vitals', 'calm', 'cycle', 'gait', 'combine', 'scan', 'rehab', 'workout', 'progress']
   .every(id => STUDIO_TABS.some(t => t.tab === lit(id)) || lit(id) === null || lit(id) === undefined || id === 'progress'));
+
+check('Back names follow the Studio tab names, whole words only', studioTitle('‹ Longevity') === '‹ My Health' && studioTitle('Back to Training') === 'Back to Train' && studioTitle('‹ Mind') === '‹ Mind' && studioTitle('LongevityX') === 'LongevityX' && studioTitle(null) === '');
 
 /* ---------- Area accents ---------- */
 check('accent areas follow the brief', areaOf('today') === 'home' && areaOf('train') === 'train' && areaOf('food') === 'food' && areaOf('bloods') === 'health' && areaOf('calm') === 'brain' && areaOf('rehab') === 'rehab' && areaOf('talk') === 'coach');

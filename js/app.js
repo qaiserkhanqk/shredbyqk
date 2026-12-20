@@ -89,7 +89,7 @@ const saveClip = async (...a) => (await studioMod()).saveClip(...a), getClip = a
 const listClipIds = async (...a) => (await studioMod()).listClipIds(...a), startRecording = async (...a) => (await studioMod()).startRecording(...a), exportClips = async (...a) => (await studioMod()).exportClips(...a);
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
 import { buildId, loadBuildId } from './build.js'; // one build ID from sw.js CACHE (R2, 18 Dec 2026)
-import { studioChoice, applyStudio, studioLit, markArea, isStudio } from './studio-shell.js'; // QK Studio preview shell (20 Dec 2026)
+import { studioChoice, applyStudio, studioLit, markArea, isStudio, studioTitle } from './studio-shell.js'; // QK Studio preview shell (20 Dec 2026)
 import { launchState, launchFlag } from './launch-flags.js';
 import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
 import { HipThrustDemo, SquatDemo, BenchDemo, WalkDemo, BodyMapDemo, BODYMAP_SECS, BODYMAP_DEMO_STEPS, DEMO_W, DEMO_H } from './demo.js';
@@ -500,7 +500,7 @@ function setBacks(id) {
   for (const b of $$(`#${id} > .back[data-back]`)) {
     const t = HH.backTarget(id, b.dataset.back, entry);
     b.hidden = !t; if (!t) { delete b.dataset.to; b.removeAttribute('aria-label'); continue; }
-    b.dataset.to = t.to; b.textContent = t.text; b.setAttribute('aria-label', t.label);
+    b.dataset.to = t.to; b.textContent = isStudio() ? studioTitle(t.text) : t.text; b.setAttribute('aria-label', isStudio() ? studioTitle(t.label) : t.label); // Studio: new tab names
   }
 }
 /** A selector for the control that opened the next screen, so Back can put focus back on it (never a field value). */
