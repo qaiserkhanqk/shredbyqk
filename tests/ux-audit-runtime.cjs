@@ -312,7 +312,9 @@ async function main() {
             }
             await p.evaluate(id => __shred.tab(id), id).catch(() => {});
           }
-          await ungate();
+          // A gated screen leaves itself as the 'previous screen' for the next one's Back; with the switch off again that
+          // Back would go where a client can never have been. Start the next screen from Home instead (20 Dec 2026).
+          if (gate) { await ungate(); await p.evaluate(() => __shred.tab('today')).catch(() => {}); }
         } catch (e) { results.screens.push({ app: 'client', role, config: cfg.name, route: id, error: e.message.split('\n')[0].slice(0, 200) }); }
       }
       // chrome taps once per config with taps: the five tabs, Me and Talk to QK from Home
