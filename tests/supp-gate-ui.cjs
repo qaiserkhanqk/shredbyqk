@@ -42,7 +42,10 @@ const DOSE = /\d[\d,.]*(\s*(–|-|to)\s*\d[\d,.]*)?\s*(mg|g|µg|mcg|iu|IU)\b/;
     check('unanswered: no Take button that would copy a dose', (await p.$$('#foodSupp [data-suppdose]')).length === 0);
     const guideTxt1 = await text('#foodSupp');
     check('unanswered: their own saved creatine is still listed (a record)', /Creatine monohydrate/.test(guideTxt1) && /5 g/.test(guideTxt1), guideTxt1.slice(0, 400));
-    check('unanswered: no app figure anywhere in the guide but their own typed "5 g"', !DOSE.test(guideTxt1.replace(/5 g/g, '')), guideTxt1.match(new RegExp(DOSE.source, 'g')));
+    // A limit is a warning and stays ("Do not take more than 4,000 IU a day…"); their own typed "5 g" is a record.
+    const LIMIT = /(more than|above|over|under|upper (level|limit)( for adults)? is)\s+\d[\d,.]*\s*(mg|g|µg|mcg|iu|IU)\b/g;
+    const left1 = guideTxt1.replace(LIMIT, '').replace(/\(5 g\)|\b5 g\b/g, '');
+    check('unanswered: no app figure anywhere in the guide (limits and their own typed "5 g" aside)', !DOSE.test(left1), left1.match(new RegExp(DOSE.source, 'g')));
     await shot('1-unanswered', '#foodSupp');
 
     // 2. They answer.

@@ -110,7 +110,7 @@ export function doseGate(c = {}, { lab = null } = {}) {
   // An age the app can't use (0, text, over 120) is unknown, not adult. An "18+" age band is a known adult.
   if (!knownAdult(c)) return g('noAge', { action: ELIGIBILITY_ACTIONS.age,
     check: 'Saved. The app checks doses once your age is on file.',
-    sentence: 'Your age is not on file, so the app shows no supplement doses yet.', dose: 'No dose shown: add your age first.' });
+    sentence: 'Your age is not on file, so the app shows no supplement doses yet.', dose: 'No dose shown yet.' }); // the reason is said once for the whole list (gateLine), not on every item
   if (f.has('meds')) return g('meds', {
     check: 'You take a regular medicine, so your pharmacist or doctor checks this dose with you. The app does not judge it.',
     sentence: 'You take a regular medicine, so your pharmacist or doctor sets any supplement dose.', dose: 'No dose shown: you take a regular medicine, so your pharmacist or doctor sets it.' });
@@ -120,14 +120,14 @@ export function doseGate(c = {}, { lab = null } = {}) {
     sentence: 'You told the app about a health condition, so your pharmacist or doctor sets any supplement dose.', dose: 'No dose shown: you told the app about a health condition, so your pharmacist or doctor sets it.' });
   if (c.confirmedNone !== true) return g('unconfirmed', { action: ELIGIBILITY_ACTIONS.confirm,
     check: 'Saved. The app checks doses once you answer the health question.',
-    sentence: 'You haven\'t told the app yet whether any health condition or regular medicine applies to you, so it shows no supplement doses.', dose: 'No dose shown: answer the health question first.' });
+    sentence: 'You haven\'t told the app yet whether any health condition or regular medicine applies to you, so it shows no supplement doses.', dose: 'No dose shown yet.' });
   if (lab) {
     const state = lab.conflict ? 'conflict' : lab.stale ? 'stale' : LAB_OK.includes(lab.band) ? null : 'missing';
     if (state) return g('lab', { labState: state, action: ELIGIBILITY_ACTIONS.lab,
       check: 'The app checks this dose once your blood result is complete and up to date.',
       sentence: state === 'conflict' ? 'Two results from the same day disagree, so the app shows no dose until one is corrected or you retest.'
         : state === 'stale' ? 'This result is over a year old. A new test shows where you are now; nothing changes until then.'
-        : 'This result has no lab range the app can use, so it shows no dose.', dose: 'No dose shown: the blood result needs checking first.' });
+        : 'This result has no lab range the app can use, so it shows no dose.', dose: 'No dose shown yet.' });
   }
   return null;
 }
