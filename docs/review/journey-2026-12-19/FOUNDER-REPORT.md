@@ -76,7 +76,25 @@ what no run here covered; **blocker**, what stands between this and a client usi
 - **Static inventory** (`tools/ux-audit/inventory.mjs`, index.html and coach.html): 564 controls before and 564 after. The
   one change: the ghost "Log one meal instead" became the equal choice "Log a meal". The new Home parts (receipt,
   measures strip, Undo) are drawn at run time, so only the runtime audit below sees them.
-- **Runtime inventory and performance:** PENDING (`npm run audit:ux`, baseline vs this branch).
+- **Runtime inventory and performance** (`npm run audit:ux`, the same fixture and machine, baseline then this branch,
+  20 Dec 2026; full files in [runtime-audit/before](runtime-audit/before/) and [runtime-audit/after](runtime-audit/after/)):
+
+  | | Before | After |
+  |---|---|---|
+  | Controls reached in the running app | 917 | 910 (the retired chat bubble is gone) |
+  | Controls with a finding | 4 | 2 |
+  | Findings (P2 / P3) | 4 / 4 | 1 / 3 |
+  | Keyboard stops counted | 1,912 | 1,863 |
+  | Cold start to interactive (median of 5) | 504 ms | 514 ms |
+  | Long-task time during start | 165 ms | 166 ms |
+  | Tab switch, settled (Train / Food / Longevity / Mind / Home) | 33 / 19 / 31 / 19 / 37 ms | 31 / 22 / 31 / 20 / 38 ms |
+  | Requests that wrote anywhere off the phone | 0 | 0 |
+
+  Gone with this branch: the chat bubble's two findings (it is retired) and the Mind tab's two. Speed is unchanged within
+  run-to-run noise (about 10 ms on start). Left: two screens the router never shows (old aliases, P3), one clipped label
+  in the coach's squad queue (P3), and **one P2 that is a false alarm**. The audit reports no focus ring on "Talk to QK",
+  but Tabbing to it in the browser draws a 2 px outline (checked directly: none blurred, solid 2 px focused). The
+  audit's unfocused snapshot is the likely error; the app is unchanged.
 - **Real tap counts** (measured by the sign-up helper in the browser, physical route):
 
 | Path | Taps to Home |
