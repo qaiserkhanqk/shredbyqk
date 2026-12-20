@@ -89,11 +89,62 @@ Existing browser tests run one at a time through the lock, after the changes: se
 
 ## Runtime audit (`npm run audit:ux` parts, before = snapshot of 18426465, after = this branch)
 
-AUDIT_PLACEHOLDER
+Run through the shared lock on the same machine within the hour, while other helpers were also testing (absolute times
+are noisy). Full ledgers: `simplicity-audit/before/` and `simplicity-audit/after/` (coverage-ledger.md, perf.md).
+
+| Measure | Before | After |
+|---|---|---|
+| Client screens discovered / exercised | 38 / 36 (2 never shown) | 37 / 37 |
+| Client controls discovered / exercised / failed | 1,095 / 798 / 1 | 1,101 / 805 / 1 |
+| Navigation taps passed | 79 | 80 (0 wrong destinations) |
+| Keyboard Tab stops recorded | 1,863 | 1,891 |
+| Findings P1 / P2 / P3 | 0 / 1 / 3 | 0 / 1 / 1 |
+| Cold start to interactive, median of 5 (worst) | 539 ms (573) | 505 ms (592) |
+| Long-task time during start, median | 173 ms | 166 ms |
+| Warm tab switch, settled (train/food/longevity/mind/home) | 20/33/33/33/38 ms | ~21–38 ms, same range |
+
+Findings:
+- Fixed: UXA-A9BB2F (squad queue label clipped), UXA-59C0E2 (`#health` never shown), UXA-11BB7D (`#hearing` now checked
+  as a prototype screen and passes: 8 controls).
+- Still there: UXA-783ED3 (P2, no focus style on Talk to QK). The journey report judged this a false alarm (a 2 px ring
+  shows on a real Tab); this pass's own keyboard check (K) also records a visible change on Talk to QK. Left as is.
+- New, caused by S3: UXA-322D59 (P3, PARTLY_COVERED). The squad queue is now a list of cards taller than the phone
+  screen, so when it is scrolled to the middle the coach dashboard's bottom bar covers its lower corners, as with any
+  long list. Nothing is hidden for good (the list scrolls), so it was left and reported rather than worked around.
+- An intermediate after-run showed a P1 WRONG_DEST that came from the audit itself (after visiting the prototype screen
+  with its switch on, the next screen's Back pointed at it). Fixed in the audit (start the next screen from Home), not
+  in the app; the rerun above has no P1.
+
+Startup stays near the earlier ~0.5 s to interactive.
 
 ## Test runs
 
-TESTS_PLACEHOLDER
+Browser tests, one file at a time through the lock, on this branch (Asia/Dubai):
+
+| Test | Result |
+|---|---|
+| simplicity-ui (new) | 92 / 92 |
+| plan-short-path-ui | 11 / 11 (full 11 taps, short 7) |
+| home-journey-ui | 63 / 63 |
+| home-final-ui | 56 / 56 |
+| nav-route-ui | 73 / 73 |
+| talk-entry-ui | 38 / 38 |
+| ux-nav | 17 / 17 |
+| onboarding-ui | 41 / 41 |
+| entry-links | 44 / 44 |
+| acq-decisions | 30 / 30 |
+| home-context | 26 / 26 |
+| plan-acceptance | 66 / 66 |
+| qk-firstlaunch | 21 / 21 |
+| signup-nine | 38 / 38 |
+
+Unit suite (`npm run test:unit`, every file run separately so one crash does not hide the rest; 498 files):
+- Asia/Dubai: 493 pass. Failing, all identical on the untouched snapshot of 18426465:
+  `voicefood`, `voicetier`, `gemini-photo` (and the skipped `foodclaude`) cannot load `@anthropic-ai/sdk`, which is not
+  installed where the suite resolves modules here; `journey-trust` has 2 failing checks (36/38) on the snapshot too.
+  `domaintrain-perf` failed once at load average ~300 and passed 11/11 on rerun (and on the snapshot) when load fell.
+- Asia/Karachi: the same, plus `study100k-evaluator` and `study100k-ledger`, which refuse to run outside Asia/Dubai by
+  design ("Run with TZ=Asia/Dubai").
 
 ## Needs a real person or device (cannot be shown by these scripts)
 
@@ -121,4 +172,4 @@ TESTS_PLACEHOLDER
 js/app.js, js/move-ui.js, css/move.css, css/styles.css, index.html, tests/lib/signup.cjs,
 tests/plan-short-path-ui.cjs (dated comments; same 11/7 tap assertions, the limit check is now stricter: asked AND
 answered), tests/ux-audit-runtime.cjs (dated comment: prototype screens are switched on for the visit),
-tests/simplicity-ui.cjs (new), shots/before, shots/after.
+tests/simplicity-ui.cjs (new), shots/before, shots/after, simplicity-audit/.
