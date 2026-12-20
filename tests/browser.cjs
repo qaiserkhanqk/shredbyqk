@@ -18,6 +18,22 @@ function chosen() {
   if (!NAMES.includes(name)) { console.error(`E2E_BROWSER must be one of ${NAMES.join(', ')} (got "${name}")`); process.exit(1); }
   return name;
 }
+/**
+ * 21 Dec 2026 (QK "Turn on everything"): the short sign-up (launch switch shortPlan) now ships ON. Most browser files
+ * walk the FULL sign-up to reach the feature they test (body step, food targets, Cycle offer), so this fixture keeps the
+ * full sign-up for them: on every new page it sets the per-device owner override { shortPlan: false } ONLY when the page
+ * has no saved launch switches yet. A file that sets its own switches (plan-short-path-ui, simplicity-ui, studio-shell-ui) wins, because
+ * its page-level init script runs after this one. The short path itself is tested in those files.
+ * SHRED_DEFAULT_FLAGS=1 turns this fixture off and runs a file on the shipped defaults.
+ */
+const FULL_SIGNUP = () => { try { if (localStorage.getItem('shred_launch_flags_v1') === null) localStorage.setItem('shred_launch_flags_v1', JSON.stringify({ shortPlan: false, studioShell: false })); } catch {} };
+function pinFullSignUp(b) {
+  if (process.env.SHRED_DEFAULT_FLAGS === '1') return b;
+  const nc = b.newContext.bind(b), np = b.newPage.bind(b);
+  b.newContext = async (...a) => { const c = await nc(...a); await c.addInitScript(FULL_SIGNUP); return c; };
+  b.newPage = async (...a) => { const pg = await np(...a); await pg.context().addInitScript(FULL_SIGNUP); return pg; };
+  return b;
+}
 /** Launches the chosen browser. Browser-specific options: chromiumArgs (command-line switches), firefoxUserPrefs. */
 async function launch({ chromiumArgs, firefoxUserPrefs, ...opts } = {}) {
   const name = chosen();
@@ -26,6 +42,7 @@ async function launch({ chromiumArgs, firefoxUserPrefs, ...opts } = {}) {
   try {
     const b = await pw[name].launch(opts);
     if (process.env.E2E_BROWSER) console.log(`browser: ${name} ${b.version()}`);
+    pinFullSignUp(b);
     return b;
   } catch (e) {
     if (/Executable doesn't exist|browserType\.launch: .*(not found|missing)|Host system is missing dependencies/i.test(e.message)) {
@@ -88,4 +105,4 @@ const settled = (p, sel, { quietMs = 400, timeout = 10000 } = {}) => p.evaluate(
   obs.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
   function done() { obs.disconnect(); clearTimeout(t); clearTimeout(end); res(true); }
 }), [sel, quietMs, timeout]);
-module.exports = { launch, chosen, NAMES, finishSignUp, openCycle, fixClock, until, settled, TEST_DATE };
+module.exports = { pinFullSignUp, launch, chosen, NAMES, finishSignUp, openCycle, fixClock, until, settled, TEST_DATE };
