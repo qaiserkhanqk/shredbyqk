@@ -29,6 +29,11 @@ ok('no "very short sleep" lighter day for a 4 h + 3 h night', !JSON.stringify(d1
 const d2 = BT.decideToday(S({ asleepMin: 240, source: 'watch', sourceName: 'Apple Watch' }), { now: NOW });
 ok('a real 4 h night still gets the lighter day', JSON.stringify(d2).includes('very-short-sleep'), d2.changes);
 const typed = { ...S(split['2026-12-12']), readiness: [{ at: NOW - 3600e3, sleepH: 4 }] };
-ok('what the person types wins over the watch, even when the watch looks better', sig(typed)?.value === 4 && /check-in/.test(sig(typed)?.source || ''), sig(typed));
+// 20 Dec 2026: QK decision D (pre-launch brief) changed who wins. Before: anything typed won over the watch. Now the
+// recorded night is preferred, and a typed figure wins only as an explicit correction of it (sleepFix, saved when the
+// person changes the device's prefilled hours on the morning card). Both halves asserted; never added (not 11 h).
+ok('a routine typed figure does not replace the recorded split night (decision D), and is never added to it', sig(typed)?.value === 7 && /Apple Watch/.test(sig(typed)?.source || ''), sig(typed));
+const fixed = { ...S(split['2026-12-12']), readiness: [{ at: NOW - 3600e3, sleepH: 4, sleepFix: { from: 7, at: NOW - 3600e3 } }] };
+ok('an explicit correction wins over the watch, even when the watch looks better (decision D)', sig(fixed)?.value === 4 && /check-in/.test(sig(fixed)?.source || ''), sig(fixed));
 console.log(fail ? `sleep-split: ${fail} of ${pass + fail} FAILED` : `sleep-split: all ${pass} pass`);
 process.exit(fail ? 1 : 0);
