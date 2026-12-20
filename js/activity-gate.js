@@ -14,7 +14,8 @@
 //   safety-stop  a rehab programme paused after a stopped session (js/app.js pauseForFlag 'Session stopped'), from the
 //                stop until a clinician restarts it; or a session recorded as safety-stopped today
 //   medical      a rehab programme paused after a warning sign (any other pause reason), until restarted
-//   warning      an emergency or urgent warning sign acknowledged at the start of a running rehab programme and not yet
+//   warning      an emergency or urgent warning sign acknowledged at the start of a running rehab programme, or kept on the
+//                person's rehab record (20 Dec 2026, QK decision G: answered with "OK", or from a programme since ended), and not yet
 //                resolved (js/rehab-flow.js flagOpen: the same rule js/rehab-guard.js already uses to hold progression;
 //                saying "I understand" never clears it). Journey brief check 10, 19 Dec 2026.
 //   ill          the member marked today as an ill day (js/daybrain.js)
@@ -30,7 +31,7 @@
 //                Today already says "Do your rehab first. Your workout is next."
 import { holdOn, rehabOn, sessionIndex, keyOf, addDays } from './evidence.js';
 import { DEFAULT_TZ } from './periods.js';
-import { flagOpen } from './rehab-flow.js';
+import { openWarning } from './rehab-flow.js';
 import { dayPlan } from './plan-change.js';
 import { pauseOn } from './opportunity.js';
 
@@ -44,7 +45,7 @@ export const GATE_TEXT = Object.freeze({
   medical: 'Your rehab programme is paused after a safety check. See your physio or doctor before doing more. Activity challenges are off until it restarts; what you already did still counts.',
   // 19 Dec 2026 (journey brief check 10): the rehab warning screen's own advice ("get this checked before you
   // exercise"); no private detail (which sign) on this general line.
-  warning: 'You reported a warning sign when you started rehab. Our advice: get this checked before you exercise. Training and step challenges are off until it is checked; what you already did still counts.',
+  warning: 'You reported a warning sign in rehab. Our advice: get this checked before you exercise. Training and step challenges are off until a physio or doctor has checked it; what you already did still counts.',
   ill: 'You marked today as an ill day. The app sets no training or step challenges today; what you already did still counts.',
   hold: 'Today is a rest day for safety. The app sets no training or step challenges today; what you already did still counts.',
   pause: 'Your training plan is paused. The app sets no training or step challenges while it is paused; what you already did still counts.',
@@ -74,7 +75,9 @@ export function activityGate(S = {}, { now = Date.now(), tz, readiness = null, h
   const h = holdOn(S, day, tz); // 'hold' | 'pause' | 'ill' | 'medical' | null
   if (h === 'medical' && !rp) found.add('medical');
   else if (h && h !== 'medical') found.add(h);
-  if (S.rehab?.active && !rp && flagOpen(S.rehab.active.flagAck)) found.add('warning');
+  // 20 Dec 2026 (QK decision G): also an emergency or urgent sign answered with "OK" at the start, or one that paused a
+  // programme that was then ended (js/rehab-flow.js openWarning). Only a clinician clears it.
+  if (!rp && openWarning(S)) found.add('warning');
   if (hold) found.add('hold');
   if (pauseOn(S, day)?.kind === 'finished') found.add('finished');
   if (rehabOn(S, day, { now, tz }) === 'safety-stop' || (sessionIndex(S, day, day, { now, tz })[day] || []).some(x => x.outcome === 'safety-stop')) found.add('safety-stop');

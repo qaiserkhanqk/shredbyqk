@@ -76,3 +76,54 @@ export function closingLine(p) {
   const o = tzOffsetMin(p.closesAt, p.tz), city = p.tz.split('/').pop().replace(/_/g, ' ');
   return `Closes at the end of ${wd} ${nice(last)} (${city} time, GMT${o >= 0 ? '+' : '-'}${Math.abs(o) / 60}${o % 60 ? ':' + String(Math.abs(o % 60)).padStart(2, '0') : ''})`;
 }
+
+/* ---------- Community time zone (QK decision J, 20 Dec 2026) ----------
+ * QK's decision: Pakistan communities use Asia/Karachi, UAE communities Asia/Dubai. A community is a coach's group;
+ * its zone is the coach's setting (profiles.community_tz, supabase/migrations/20261220_community_tz.sql), read by the
+ * member's app at sync (my_community_tz). The member's own phone clock and travel never move a competition day.
+ * A change of zone never re-scores a week: it takes effect when the week running at the time of the change ends in the
+ * OLD zone (switch instant T). Every instant before T is dated in the old zone and every instant from T in the new one,
+ * so no moment counts twice or is dropped. When the new zone is WEST of the old (Karachi → Dubai), the hour between T and
+ * midnight in the new zone would fall on the old week's Sunday; it is dated the new week's Monday instead (floor), so
+ * nothing lands in a week that has already closed. Weeks and board months keep their Monday keys, so rewards stay
+ * unique per (member, month) on the server: no duplicate prize and no lost week from a change. */
+export const ZONE_LIST = Object.freeze([...new Set(Object.values(ZONES))]);
+export const validZone = tz => ZONE_LIST.includes(tz);
+const zlog = S => (Array.isArray(S?.compTz) ? S.compTz.filter(e => e && validZone(e.tz) && Number.isFinite(e.from)) : []);
+/** The zone in effect at instant t for this member (DEFAULT_TZ when nothing was ever set). */
+export function zoneAt(S, t = Date.now()) {
+  let z = DEFAULT_TZ; for (const e of zlog(S)) if (e.from <= t) z = e.tz; return z;
+}
+/** The member's community zone now. */
+export const communityZone = (S, now = Date.now()) => zoneAt(S, now);
+/** Record the community's zone (from the server). A change takes effect at the end of the current week in the old
+ *  zone. Returns true when something changed. Repeating the same zone changes nothing. */
+export function setCommunityZone(S, tz, now = Date.now(), { fresh = false } = {}) {
+  if (!S || !validZone(tz)) return false;
+  const log = zlog(S), last = log.at(-1), cur = last ? last.tz : DEFAULT_TZ;
+  // fresh: no week was ever sent from this account, so nothing can be re-scored: the zone applies from the start.
+  if (fresh && !log.length) { if (tz === DEFAULT_TZ) return false; S.compTz = [{ tz, from: 0 }]; return true; }
+  if (last && last.from > now) { // a change still waiting for its week to close: replace it, or cancel it
+    log.pop(); const before = log.at(-1)?.tz || DEFAULT_TZ;
+    S.compTz = tz === before ? log : [...log, { tz, from: last.from }]; return true;
+  }
+  if (tz === cur) return false;
+  const T = weekOf(now, cur).closesAt;
+  S.compTz = [...log, { tz, from: T }];
+  return true;
+}
+/** The competition day (YYYY-MM-DD) of instant t for this member. */
+export function compDayKey(S, t) {
+  const log = zlog(S); let e = null; for (const x of log) if (x.from <= t) e = x;
+  if (!e) return keyOf(t, DEFAULT_TZ);
+  const prev = log[log.indexOf(e) - 1]?.tz || DEFAULT_TZ, floor = keyOf(e.from, prev), k = keyOf(t, e.tz);
+  return k < floor ? floor : k;
+}
+/** The competition week key (Monday) of instant t for this member. */
+export const compWeekKeyFor = (S, t = Date.now()) => mondayOf(compDayKey(S, t));
+/** The instant this member's competition week containing t starts (for weekScore's ws). */
+export function compWeekStartFor(S, t = Date.now()) {
+  const wk = compWeekKeyFor(S, t), z = zoneAt(S, t), s = startOf(wk, z);
+  const log = zlog(S), e = [...log].reverse().find(x => x.from <= t);
+  return e && keyOf(e.from, log[log.indexOf(e) - 1]?.tz || DEFAULT_TZ) === wk ? e.from : s; // the first week after a change starts at T
+}

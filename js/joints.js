@@ -440,6 +440,40 @@ export function reviewStatus(J, { linked = true, fmt = t => new Date(t).toLocale
 }
 export const REVIEW_NOTE = 'This is not urgent care. Your physio may not see it for a few days.';
 
+/* ---- Three separate states (QK decision F, 20 Dec 2026) ----
+ * received   the coach pressed "Mark as received" on the dashboard (public.review_acks, written only by ack_review()
+ *            for the coach's own client and the request id and revision the server holds). It means a person saw that
+ *            the request arrived. It is NOT a clinical review and NOT clearance.
+ * reviewed   a clinician did something in clinician mode on the running programme after the request (an entry logged
+ *            under their name). The app never infers it from the coach's acknowledgement.
+ * cleared    a clinician marked a warning sign checked, or restarted a paused programme. Only clinician mode does that.
+ * None of the three implies another; nothing here changes what the app allows (js/activity-gate.js). */
+/** Apply the server's acknowledgement row ({ review_id, review_rev, acked_at }) to the matching request. Only an
+ *  acknowledgement of a revision the phone actually sent counts; a later edit is a new revision, not yet acknowledged. */
+export function applyReviewAck(J, row) {
+  const r = row && ensure(J).reviews.find(x => x.id === row.review_id); if (!r) return false;
+  const rev = Number(row.review_rev), at = Date.parse(row.acked_at);
+  if (!(rev >= 1) || rev > (r.ackRev || 0) || !Number.isFinite(at)) return false; // never ahead of what reached the server
+  if (r.coachAck && r.coachAck.rev >= rev) return false;
+  r.coachAck = { rev, at }; return true;
+}
+/** { received, reviewed, cleared } for the newest request, each from its own record. plan: the running programme. */
+export function reviewStates(J, plan = null) {
+  const r = [...ensure(J).reviews].sort((a, b) => b.at - a.at)[0]; if (!r) return { received: false, reviewed: false, cleared: false };
+  const t0 = r.createdAt ?? r.at, after = x => x && x.at >= t0;
+  const received = !!(r.coachAck && r.coachAck.rev === r.rev);
+  const reviewed = !!(plan?.notes || []).some(n => n.by && after(n));
+  const cleared = !!((plan?.flagAck?.resolved?.how === 'clinician' && plan.flagAck.resolved.at >= t0)
+    || (plan?.notes || []).some(n => n.by && after(n) && /restart/i.test(n.text)));
+  return { received, reviewed, cleared };
+}
+/** The acknowledgement line for the "Ask my physio" screen, or ''. Never says reviewed, seen by a physio, or cleared. */
+export function ackLine(J, { fmt = t => new Date(t).toLocaleDateString() } = {}) {
+  const r = [...ensure(J).reviews].sort((a, b) => b.at - a.at)[0];
+  if (!r?.coachAck || r.coachAck.rev !== r.rev) return '';
+  return `Your coach marked your request as received on ${fmt(r.coachAck.at)}. That only means it arrived. It is not a review by your physio, and it does not clear you to train.`;
+}
+
 /* ---------------------------------------------------------------- Export into the rehab record ------------------- */
 /** What the physio sees in the shared rehab record and the report export. Medicines are never included. */
 export function selfLogSummary(J, { now = Date.now(), days = 90 } = {}) {

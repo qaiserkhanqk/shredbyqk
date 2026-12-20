@@ -79,7 +79,8 @@ export const ACK_WORDS = {
  * emergency or urgent sign (REASK_LEVELS, already the rule answersCheck uses) is an open warning until it is resolved.
  * Saying "I understand" is never resolution. Resolution is one of the two existing reviewed routes:
  *   'safety-recheck'  the full safety questions answered again with no warning sign, on a LATER day than the
- *                     acknowledgement (answersCheck already asks them again on a later day for exactly this reason);
+ *                     acknowledgement. 20 Dec 2026 (QK decision G): DISABLED until a clinician approves a
+ *                     self-clearance protocol (SELF_CLEAR below); until then it resolves nothing;
  *   'clinician'       marked checked in clinician mode, logged under the clinician's name.
  * No new clinical threshold or wording: the levels and the re-ask rule are the reviewed ones above. Pure. */
 export const RESOLVE_ROUTES = Object.freeze(['safety-recheck', 'clinician']);
@@ -91,35 +92,96 @@ export function flagOpen(ack) {
   return !(r && RESOLVE_ROUTES.includes(r.how) && Number.isFinite(r.at));
 }
 /**
- * Resolve the open warning on a programme. how: 'safety-recheck' (needs a later day than the acknowledgement and a
- * clean answer set: level must be null) or 'clinician' (needs a name). Returns { ok, why } and, when ok, records
+ * Resolve the open warning on a programme. how: 'safety-recheck' (only under an approved SELF_CLEAR protocol; needs a later day
+ * and a clean answer set: level must be null) or 'clinician' (needs a name). Returns { ok, why } and, when ok, records
  * ack.resolved and a log note. Never deletes the acknowledgement: the history stays on the programme and report.
  */
 export function resolveFlag(plan, how, { now = Date.now(), level = null, by = null } = {}) {
   const ack = plan?.flagAck;
   if (!flagOpen(ack)) return { ok: false, why: 'none' };
+  const r = resolveAck(ack, how, { now, level, by }); if (!r.ok) return r;
+  (plan.notes ||= []).push({ at: now, kind: 'safety', text: how === 'clinician'
+    ? `Warning sign from ${dayOf(ack.at)} marked checked by ${String(by).trim()} (clinician mode).`
+    : `Safety questions answered again with no warning sign. The warning sign from ${dayOf(ack.at)} no longer holds back other activity.` });
+  return r;
+}
+/**
+ * Which acknowledgement a NEW programme keeps when it replaces the running one (the start questions answered again
+ * through "Update my answers" or "Review again"). An open warning from the same day is carried over: answering the
+ * questions differently minutes later is not a check. On a later day, clean answers resolve it ('safety-recheck')
+ * ONLY under a clinician-approved self-clearance protocol (SELF_CLEAR, QK decision G, 20 Dec 2026); until then the
+ * open warning is carried over unchanged. A new warning (newAck) always wins.
+ */
+export function carryFlag(prev, newAck, { now = Date.now() } = {}) {
+  if (newAck) return newAck;
+  const ack = prev?.flagAck;
+  if (!flagOpen(ack)) return null;
+  if (dayOf(ack.at) === dayOf(now) || !SELF_CLEAR.approved) return ack;
+  return { ...ack, resolved: { at: now, how: 'safety-recheck' } };
+}
+
+/* ---------- Urgent warnings that stay until checked (QK decision G, 20 Dec 2026) ----------
+ * Reproduced before this change:
+ *  - A "yes" to an emergency or urgent warning sign in the start questions, answered with the advice sheet's "OK"
+ *    ("OK, I'll get checked first" or the stop sheet's "OK"), saved nothing. The sheet closed and Home, Training,
+ *    reminders and the leaderboard went on suggesting training and step challenges as before.
+ *  - A programme paused by a warning sign (session stop, weekly check-in, discharge check) could be ended with
+ *    "End programme"; the pause went with it, so the hold disappeared without anyone checking the sign.
+ *  - On a later day, answering the start questions again with no sign cleared an urgent warning by itself.
+ * QK's decision: an urgent warning never disappears because the person tapped OK; until a clinician approves a
+ * self-clearance protocol, a clinically significant (emergency or urgent, REASK_LEVELS) warning is cleared only by a
+ * clinician (clinician mode, logged under their name). The safety advice and emergency numbers are unchanged.
+ * SELF_CLEAR records that approval. It is OFF: no protocol has been approved, so 'safety-recheck' resolves nothing.
+ * Turning it on needs a named clinician, a date and the protocol document; it is never switched on by the app. */
+export const SELF_CLEAR = Object.freeze({ approved: false, by: null, date: null, protocol: null });
+
+function resolveAck(ack, how, { now = Date.now(), level = null, by = null } = {}) {
   if (how === 'safety-recheck') {
+    if (!SELF_CLEAR.approved) return { ok: false, why: 'clinician-needed' };
     if (level) return { ok: false, why: 'still-flagged' };
     if (dayOf(ack.at) === dayOf(now)) return { ok: false, why: 'same-day' };
   } else if (how === 'clinician') {
     if (!String(by || '').trim()) return { ok: false, why: 'no-clinician' };
   } else return { ok: false, why: 'route' };
   ack.resolved = { at: now, how, ...(by ? { by: String(by).trim() } : {}) };
-  (plan.notes ||= []).push({ at: now, kind: 'safety', text: how === 'clinician'
-    ? `Warning sign from ${dayOf(ack.at)} marked checked by ${String(by).trim()} (clinician mode).`
-    : `Safety questions answered again with no warning sign. The warning sign from ${dayOf(ack.at)} no longer holds back other activity.` });
   return { ok: true, why: how };
 }
+
 /**
- * Which acknowledgement a NEW programme keeps when it replaces the running one (the start questions answered again
- * through "Update my answers" or "Review again"). An open warning from the same day is carried over: answering the
- * questions differently minutes later is not a check. On a later day, clean answers resolve it ('safety-recheck'),
- * and the resolved record is kept for the log. A new warning (newAck) always wins.
+ * Keep an emergency or urgent warning sign on the person's rehab record (S.rehab.warning), whatever they tap next.
+ * where: 'start' (start questions), 'recheck', 'Session stopped', 'Weekly check-in', 'Discharge check'. Other levels
+ * ('soon', 'assess') are advice only and are not kept here. An open warning is never replaced by a newer one: the
+ * newer sign is added to it (bounded), so the first date stays visible. Returns the open warning, or null.
  */
-export function carryFlag(prev, newAck, { now = Date.now() } = {}) {
-  if (newAck) return newAck;
-  const ack = prev?.flagAck;
-  if (!flagOpen(ack)) return null;
-  if (dayOf(ack.at) === dayOf(now)) return ack;
-  return { ...ack, resolved: { at: now, how: 'safety-recheck' } };
+export function recordWarning(rehab, level, hits = [], { now = Date.now(), where = 'start' } = {}) {
+  if (!rehab || !REASK_LEVELS.includes(level)) return null;
+  const qs = (hits || []).map(h => (typeof h === 'string' ? h : h?.q)).filter(Boolean).slice(0, 8);
+  const cur = rehab.warning;
+  if (flagOpen(cur)) {
+    if (level === 'emergency' && cur.level !== 'emergency') cur.level = 'emergency'; // the more serious sign leads
+    cur.also = [...(cur.also || []), { at: now, level, hits: qs, where }].slice(-10);
+    return cur;
+  }
+  if (cur) rehab.warnings = [...(rehab.warnings || []), cur].slice(-20); // a resolved one stays in the history
+  rehab.warning = { at: now, level, hits: qs, where };
+  return rehab.warning;
+}
+
+/** The open emergency or urgent warning that holds activity back, or null: the running programme's acknowledgement
+ *  first, else the person's own warning record (kept when no programme runs, or after a programme ended). */
+export function openWarning(S) {
+  const a = S?.rehab?.active?.flagAck;
+  if (flagOpen(a)) return a;
+  return flagOpen(S?.rehab?.warning) ? S.rehab.warning : null;
+}
+
+/** Resolve the person's own warning record (rehab.warning). Same routes and rules as resolveFlag. */
+export function resolveWarning(rehab, how, opts = {}) {
+  const w = rehab?.warning;
+  if (!flagOpen(w)) return { ok: false, why: 'none' };
+  const r = resolveAck(w, how, opts);
+  if (r.ok) (rehab.log ||= []).push({ at: w.resolved.at, kind: 'safety', text: how === 'clinician'
+    ? `Warning sign from ${dayOf(w.at)} marked checked by ${String(opts.by).trim()} (clinician mode).`
+    : `Safety questions answered again with no warning sign. The warning sign from ${dayOf(w.at)} no longer holds back other activity.` });
+  return r;
 }

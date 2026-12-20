@@ -67,11 +67,50 @@ export function ackShareUpload(R, op, uid, now = Date.now()) {
   a.share.ack = { rev: op.rev, on: true, at: now }; if (!a.share.owner && uid) a.share.owner = uid; return true;
 }
 /** The server confirmed a removal made under decision `op.rev`: that removal (and older ones for the programme) is
- *  done. A newer decision made meanwhile is left for the next step. */
+ *  done. A newer decision made meanwhile is left for the next step. 20 Dec 2026: an ended programme (in R.history)
+ *  records the confirmed removal too, so its "still shared" line goes. */
 export function ackShareRemoval(R, op, uid, now = Date.now()) {
   R.unshare = (R.unshare || []).map(entry).filter(e => !(e.id === op.id && e.rev <= op.rev && mine(e, uid)));
-  const a = R?.active;
-  if (a && programmeId(a) === op.id && a.share && !a.share.on && (a.share.rev || 0) === op.rev) a.share.ack = { rev: op.rev, on: false, at: now };
+  for (const a of [R?.active, ...(R?.history || [])]) {
+    if (a && programmeId(a) === op.id && a.share && !a.share.on && (a.share.rev || 0) === op.rev) a.share.ack = { rev: op.rev, on: false, at: now };
+  }
+  return true;
+}
+
+/* ---- Ending a programme (QK decision F, 20 Dec 2026) ----
+ * Reproduced before: "End programme" moved a shared programme into the history with share.on still true. Nothing more
+ * was uploaded (sync only sends the running programme), but the phone still called it shared, the consent log never
+ * said sharing had stopped, and the share card (the only way to remove the copy) was gone with the programme.
+ * Now: ending stops all future sharing of that programme by default and says so in its log. What the coach or physio
+ * already received stays under the same permissions and retention as before (it is not deleted behind the person's
+ * back); the person can ask for it to be deleted when ending, or later from the rehab screen (removeEndedCopy). A new
+ * programme always starts unshared. */
+const queueRemoval = (R, plan, who, now) => {
+  const id = programmeId(plan);
+  R.unshare = [...(R.unshare || []).map(entry).filter(e => !(e.id === id && (!e.owner || !who || e.owner === who))), { id, rev: plan.share.rev, owner: who, at: now }];
+};
+/** Stop sharing because the programme ends. removeCopy: also delete the copy already on the server. Returns the plan. */
+export function endShare(R, plan, { now = Date.now(), removeCopy = false, owner = null } = {}) {
+  const s = plan?.share; if (!s?.on) return plan;
+  const who = s.owner || owner || null;
+  plan.share = { ...s, on: false, at: now, rev: (s.rev || 0) + 1, ended: now, owner: who };
+  (plan.notes ||= []).push({ at: now, kind: 'consent', text: removeCopy
+    ? 'Programme ended. Sharing stopped, and the patient asked for the shared copy to be deleted at the next sync.'
+    : 'Programme ended. Sharing stopped: nothing more is sent. The copy already shared stays with the coach or physio, under the same permissions, until the patient removes it.' });
+  if (removeCopy) queueRemoval(R, plan, who, now);
+  return plan;
+}
+/** Ended programmes whose last shared copy may still be on the server (uploaded, not confirmed removed, not queued). */
+export function endedCopies(R = {}) {
+  const queued = new Set((R.unshare || []).map(entry).map(e => e.id));
+  return (R.history || []).filter(p => p?.share?.ended && !p.share.on && p.share.ack?.on && !queued.has(programmeId(p)));
+}
+/** Ask for an ended programme's shared copy to be deleted at the next sync. */
+export function removeEndedCopy(R, plan, { now = Date.now(), owner = null } = {}) {
+  if (!plan?.share?.ended || plan.share.on) return false;
+  plan.share = { ...plan.share, rev: (plan.share.rev || 0) + 1, at: now };
+  (plan.notes ||= []).push({ at: now, kind: 'consent', text: 'The patient asked for the shared copy of this ended programme to be deleted at the next sync.' });
+  queueRemoval(R, plan, plan.share.owner || owner || null, now);
   return true;
 }
 /** Plain-words state of one programme's sharing: 'shared' | 'sending' | 'removing' | 'removed' | 'off'. */

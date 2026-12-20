@@ -40,3 +40,13 @@ export const ownCycleData = (S, tracking = false) => !!tracking || !!S?.cycle?.o
 
 /** The Home card: tracking switched on and the feature not hidden. Hiding the details on Home is a separate choice. */
 export const cycleHomeCard = (S, { tracking = false } = {}) => !!tracking && !cycleHidden(S) && !isMinor(S?.profile || {});
+
+/**
+ * Me's way into Cycle (QK decision L, 20 Dec 2026). The privacy control "Show Cycle on Home and in Longevity", in the
+ * Cycle screen itself, sets S.prefs.cycleHidden. Hiding it takes Cycle off Home, Longevity and the sign-up offer; it
+ * never deletes anything and never locks anyone out of their own records: whoever already tracks or has saved periods
+ * still reaches Cycle from Me ("Private tools: Cycle"), where the same switch brings it back. The age rule is unchanged.
+ */
+export const cycleEntry = (S, { tracking = false } = {}) => !isMinor(S?.profile || {}) && (cycleOffered(S) || ownCycleData(S, tracking));
+/** Show the privacy switch in the Cycle screen: whenever Cycle is in use or holds records. */
+export const cycleSwitchShown = (S, { tracking = false } = {}) => !isMinor(S?.profile || {}) && ownCycleData(S, tracking);

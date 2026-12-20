@@ -55,14 +55,19 @@ const rehabWith = (flagAck, extra = {}) => ({ rehab: { active: { cond: 'pfps', p
   if (RF.resolveFlag) {
     const same = rehabWith(ack());
     const r1 = RF.resolveFlag(same.rehab.active, 'safety-recheck', { now: now + 3600e3, level: null });
-    ok('same-day re-answer does not resolve it (only an acknowledgement minutes ago)', !r1.ok && r1.why === 'same-day' && activityGate(same, { now }).exercise === false, r1);
+    // 20 Dec 2026 (QK decision G): the refusal reason is now 'clinician-needed' (self-clearance is off), checked first.
+    ok('same-day re-answer does not resolve it (only an acknowledgement minutes ago)', !r1.ok && ['same-day', 'clinician-needed'].includes(r1.why) && activityGate(same, { now }).exercise === false, r1);
     const still = rehabWith(ack());
     const r2 = RF.resolveFlag(still.rehab.active, 'safety-recheck', { now: tomorrow, level: 'urgent' });
     ok('a re-check that still has a warning sign does not resolve it', !r2.ok && activityGate(still, { now: tomorrow }).exercise === false);
+    // 20 Dec 2026 (QK decision G): a later-day re-answer with no warning sign no longer clears an urgent warning by
+    // itself. Until a clinician approves a self-clearance protocol (js/rehab-flow.js SELF_CLEAR, off), only clinician
+    // mode does. These two checks used to expect the self-clearance; the stricter rule is QK's decision, not a relaxation.
     const later = rehabWith(ack());
     const r3 = RF.resolveFlag(later.rehab.active, 'safety-recheck', { now: tomorrow, level: null });
-    ok('later-day re-check with no warning sign resolves it, and logs it', r3.ok && activityGate(later, { now: tomorrow }).exercise === true && later.rehab.active.notes.some(n => /no longer holds back/.test(n.text)));
-    ok('the acknowledgement history is kept after resolution', later.rehab.active.flagAck.level === 'urgent' && later.rehab.active.flagAck.resolved?.how === 'safety-recheck');
+    ok('later-day re-check with no warning sign does NOT resolve it (needs a clinician, QK decision G)', !r3.ok && r3.why === 'clinician-needed' && activityGate(later, { now: tomorrow }).exercise === false, r3);
+    ok('the self-clearance protocol is not approved in this build', RF.SELF_CLEAR?.approved === false);
+    ok('the acknowledgement stays open and unchanged after the refused re-check', RF.flagOpen(later.rehab.active.flagAck) && !later.rehab.active.flagAck.resolved);
     const cl = rehabWith(ack());
     ok('clinician route needs a name', !RF.resolveFlag(cl.rehab.active, 'clinician', { now }).ok);
     ok('clinician mode resolves it the same day, under their name', RF.resolveFlag(cl.rehab.active, 'clinician', { now, by: 'Dr Test (Physiotherapist)' }).ok && activityGate(cl, { now }).exercise === true && /Dr Test/.test(cl.rehab.active.notes.at(-1).text));
@@ -73,7 +78,8 @@ const rehabWith = (flagAck, extra = {}) => ({ rehab: { active: { cond: 'pfps', p
     const prev = rehabWith(ack()).rehab.active;
     ok('replacing the plan the same day keeps the open warning', RF.carryFlag(prev, null, { now: now + 600e3 }) === prev.flagAck);
     const carried = RF.carryFlag(prev, null, { now: tomorrow });
-    ok('replacing it on a later day with clean answers keeps it, resolved', carried?.resolved?.how === 'safety-recheck' && !RF.flagOpen(carried));
+    // 20 Dec 2026 (QK decision G): previously "keeps it, resolved". Now a replacement plan on a later day keeps it OPEN.
+    ok('replacing it on a later day with clean answers keeps it open (QK decision G)', carried === prev.flagAck && RF.flagOpen(carried));
     ok('a new warning on the new plan wins', RF.carryFlag(prev, ack('urgent', tomorrow), { now: tomorrow }).at === tomorrow);
     ok('no earlier warning: nothing carried', RF.carryFlag(rehabWith(null).rehab.active, null, { now }) === null);
   }
