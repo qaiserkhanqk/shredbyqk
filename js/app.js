@@ -303,6 +303,10 @@ import { initHelp, renderHelp, renderMindHelp } from './helpnow-ui.js'; // Help 
 // calls studioHealthRoute() long before the end of this file is evaluated (20 Dec 2026, area gaps: a `let` there was in
 // its temporal dead zone on a reload onto a health route, and the app stopped starting).
 let stHealthMod = null, stHealthLoad = null;
+// Studio Home pages (js/studio-home.js): same reason. persist() → studioRepaint() runs during start-up (learn-ui init), and
+// read stHomeT in its dead zone (console: "Cannot access 'stHomeT' before initialization"), so the first repaint was lost.
+const ST_HOME = new Set(['today', 'food', 'train', 'workout', 'hybrid', 'progress', 'report', 'board']);
+let stHomeMod = null, stHomeT = null;
 
 // Client visual preview (kit patch 02), extended 20 Dec 2026 into the QK Studio shell gate (js/studio-shell.js):
 // ?qkTheme=studio for one load, ?qkTheme=classic to force classic, else the owner launch switch studioShell (off).
@@ -9172,8 +9176,6 @@ function studioHealthRoute(id) {
   if (stHealthMod) { try { stHealthMod.studioHealth(id, ctx); } catch (e) { console.warn('studio health', e); } return; }
   (stHealthLoad ||= import('./studio-health.js')).then(m => { stHealthMod = m; const on = $('.screen.on')?.id; if (on === id) m.studioHealth(id, ctx); }).catch(e => { stHealthLoad = null; console.warn('studio health', e); });
 }
-const ST_HOME = new Set(['today', 'food', 'train', 'workout', 'hybrid', 'progress', 'report', 'board']);
-let stHomeMod = null, stHomeT = null;
 function studioPaint(id = $('.screen.on')?.id) {
   if (!isStudio() || !ST_HOME.has(id)) return;
   (stHomeMod ||= import('./studio-home.js')).then(m => { if ($('.screen.on')?.id === id) m.paint(id, studioApi()); }).catch(e => console.warn('studio home', e));

@@ -170,10 +170,14 @@ async function q0seedRehab(p) {
     }
     check('13 routes: each live action moves focus to (or opens) the classic control', !reach.length, reach.join());
 
-    // 20 Dec 2026: a reload while a Studio health route is showing must still start the app (a module-level `let` read by
-    // tab() during start-up was in its temporal dead zone: window.__shred never appeared). Found by studio-health-ui.
-    await go(p, 'vitals', 400); await p.reload(); await p.waitForFunction(() => window.__shred, null, { timeout: 20000 }).catch(() => {}); await wait(p, 800);
-    check('reload on a Studio health route: the app starts and the card is drawn', await p.evaluate(() => !!window.__shred && !!document.querySelector('[data-st=gap-hero]')), await p.evaluate(() => typeof window.__shred));
+    // 20 Dec 2026: start-up after a reload in Studio. Module-level state read by tab()/persist() during start-up must be
+    // declared before it runs (two `let`s were read in their temporal dead zone: "Cannot access … before initialization").
+    const tdz = []; const onC = m => { if (/before initialization/.test(m.text())) tdz.push(m.text().slice(0, 120)); }; p.on('console', onC);
+    await go(p, 'vitals', 400); await p.reload(); await p.waitForFunction(() => window.__shred, null, { timeout: 20000 }).catch(() => {}); await wait(p, 1200);
+    p.off('console', onC);
+    check('reload in Studio: start-up reads no variable before it exists', !tdz.length, tdz.join(' | '));
+    await go(p, 'vitals', 600);
+    check('reload in Studio: the app starts and the route card is drawn', await p.evaluate(() => !!window.__shred && !!document.querySelector('#vitals > [data-st-health] [data-st=gap-hero]')), await p.evaluate(() => typeof window.__shred));
     // Knee-view leak: leaving Rehab for Train must stop the 4D view inside tab(), read in the same task, 20 times.
     await q0seedRehab(p);
     const leaks = [];
