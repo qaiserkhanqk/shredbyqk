@@ -97,7 +97,7 @@ export function mountPlayer(host, opts) {
     raf = 0; if (dead) return;
     const s = clock.get();
     if (s.playing && !doc.hidden) {
-      if (last && !slowChecked) { slowSum += ts - last; if (++slowN >= 12 || (slowSum >= 1000 && slowN >= 2)) { slowChecked = true; if (slowSum / slowN > 1000 / 15) { clock.pause(); slowPaused = true; msg.hidden = false; msg.textContent = 'Paused: this device draws the motion slowly, so it is shown still. Use the slider or the step buttons to move through it.'; ui(); return; } } }
+      if (ad && !failed && frames > 1 && last && !slowChecked) { slowSum += ts - last; if (++slowN >= 12 || (slowSum >= 1000 && slowN >= 2)) { slowChecked = true; if (slowSum / slowN > 1000 / 15) { clock.pause(); slowPaused = true; msg.hidden = false; msg.textContent = 'Paused: this device draws the motion slowly, so it is shown still. Use the slider or the step buttons to move through it.'; ui(); return; } } }
       clock.tick(last ? ts - last : 0); dirty = true;
     }
     last = ts;
