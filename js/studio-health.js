@@ -44,8 +44,10 @@ export function studioHealth(id, ctx) {
 
 // Wire the panel's buttons: data-stgo → router; data-stfocus → scroll the classic control into view and focus it.
 function wire(box, ctx) {
+  // A shortcut to a classic control that is hidden or gated right now is hidden too: the panel never reveals it.
+  box.querySelectorAll('[data-stfocus]').forEach(b => { const t = ctx.doc.querySelector(b.dataset.stfocus); b.hidden = !t || t.closest('[hidden]') != null; });
   box.querySelectorAll('[data-stgo]').forEach(b => { b.onclick = () => ctx.tab(b.dataset.stgo); });
-  box.querySelectorAll('[data-stfocus]').forEach(b => { b.onclick = () => { const t = ctx.doc.querySelector(b.dataset.stfocus); if (!t) return; if (t.tagName === 'DETAILS') t.open = true; t.hidden = false; t.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); (t.matches('button, a, input, select, textarea, summary, [tabindex]') ? t : t.querySelector('button, a, input, select, summary, [tabindex]'))?.focus?.({ preventScroll: true }); if (b.dataset.stclick) ctx.doc.querySelector(b.dataset.stclick)?.click(); }; });
+  box.querySelectorAll('[data-stfocus]').forEach(b => { b.onclick = () => { const t = ctx.doc.querySelector(b.dataset.stfocus); if (!t) return; if (t.tagName === 'DETAILS') t.open = true; t.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); (t.matches('button, a, input, select, textarea, summary, [tabindex]') ? t : t.querySelector('button, a, input, select, summary, [tabindex]'))?.focus?.({ preventScroll: true }); if (b.dataset.stclick) ctx.doc.querySelector(b.dataset.stclick)?.click(); }; });
 }
 const addPlayer = (host, opts) => { const p = mountPlayer(host, opts); players.push(p); return p; };
 // A panel is about to be redrawn: stop the 4D views inside it first (none is left running off-screen).
@@ -301,7 +303,7 @@ const SUMMARY = {
   calm: () => ({ lines: [], note: 'Every exercise works with animation and sound turned off: the steps are written out below.', act: ['Calm now', '#calmNow'] }),
   cycle: () => ({ lines: [], note: 'Missing or irregular periods are shown as unknown, never guessed. Your cycle records stay locked on this phone.', act: ['Open your cycle', '#cycleRoot'] }),
   fitage: S => ({ lines: [lastOf((S.fitage || []).map(f => f.at), 'Last test')], note: 'With too little information no estimate is shown. A watch estimate and a clinic test stay separate.', act: ['Take or add a test', '#faHide, #fitage .cta, #fitage button'] }),
-  vitals: (S, now) => ({ lines: [(S.vitals || []).length ? `Last check ${esc(ago(Math.max(...S.vitals.map(v => v.at || 0)), now))}. A saved check is never shown as live.` : 'No check saved yet'], note: 'Compared with your own normal, not with other people.', act: ['Start a check', '#vitals .cta, #vitals button.cta'] }),
+  vitals: (S, now) => ({ lines: [(S.vitals || []).length ? `Last check ${esc(ago(Math.max(...S.vitals.map(v => v.at || 0)), now))}. A saved check is never shown as live.` : 'No check saved yet'], note: 'A check uses your fingertip on the phone camera. Each result is an estimate.', act: ['Start a check', '#vitals .cta, #vitals button.cta'] }),
   bodycomp: () => ({ lines: [], note: 'Photos are never used to estimate body fat or muscle. Only measurements you enter or a scan report are used.', act: ['Add a measurement', '#bcRoot'] }),
   gut: S => ({ lines: [lastOf((S.gut?.log || []).map(g => g.at), 'Last entry')], note: 'Two things on the same day do not prove one caused the other.', act: ['Log today', '#gutMain'] }),
   skin: S => ({ lines: [lastOf((S.skin?.photos || []).map(p => p.at), 'Last photo')], note: 'Photos are compared only when the lighting matches; if it doesn\'t, the page says so.', act: ['Open your skin log', '#skin .stack, #skin .card'] }),
