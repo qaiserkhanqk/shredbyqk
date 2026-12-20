@@ -334,7 +334,9 @@ const persist = () => {
   if (wiping) return false; // "Delete all my data" is running: nothing may be written back
   delete S.privateVisit; // the handoff's draft note (v241): the ferritin flow is js/connections.js
   try { if (S.plan?.days) OPP.trackPlan(S); } catch (e) { console.warn('plan rev', e); } // every writer of plan.days/minutes gets a revision (17 Dec 2026)
-  const saved = store.save(S); saveOk = saved;
+  // 20 Dec 2026 (store-overwrite.md): another window of the app wrote first. js/store.js merged its records into S, or,
+  // when that window holds another account's data or deleted the data, took that state instead of writing over it.
+  const saved = store.save(S); saveOk = saved; if (!saved && store.saveProblem() != 'full') return otherWindow(), false;
   // Storage full or blocked: say so once a session, so nobody believes a change was kept when it was not.
   if (!saved && !saveWarned) { saveWarned = true; try { toast('Couldn\'t save on this phone: storage may be full. Free some space, then try again.'); } catch {} }
   clearTimeout(trainSyncT); trainSyncT = setTimeout(() => syncTrainReminders(), 400); // plan, time or a session may have changed
@@ -343,6 +345,22 @@ const persist = () => {
   if (!persistAsked) { persistAsked = true; navigator.storage?.persist?.().catch(() => {}); }
   return saved;
 };
+// Another window of the app (a second tab of the web app) saved: its records are merged into S in place by js/store.js.
+// 'owner' / 'deleted': that window now holds another account's data, or deleted the data: work started for the old
+// data is obsolete (owner.bump), and this window says so once instead of writing the old data back.
+let otherWarned = false;
+function otherWindow(kind = store.saveProblem()) {
+  if (kind === 'owner' || kind === 'deleted') {
+    owner.bump();
+    // Nothing more is saved from this window (js/store.js): reloading shows what is on the phone now.
+    if (!otherWarned) { otherWarned = true; try { toastAct(kind === 'deleted' ? 'The data on this phone was deleted in another window of the app. Reload this window to carry on: nothing more is saved from it.' : 'Another window of the app now holds a different account\'s data. Reload this window to carry on: nothing more is saved from it.', 'Reload', () => location.reload()); } catch {} }
+  }
+  // Show what is stored now, unless the person is typing (the next render picks it up).
+  if (document.hidden || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
+  try { hsRefresh(); } catch {}
+  try { if ($('#workout')?.classList.contains('on')) renderWorkLog(); } catch {}
+}
+store.watch(({ kind }) => otherWindow(kind));
 ErrorLog.install();
 initCalm({ S, persist: () => persist(), toast: m => toast(m) });
 initVitals({ S, persist: () => persist(), toast: m => toast(m) });
@@ -5155,7 +5173,7 @@ $('#restoreFile').onchange = async e => {
   try {
     const data = JSON.parse(await f.text());
     if (!data || typeof data !== 'object' || !Array.isArray(data.sessions)) throw new Error('not a Shred backup');
-    if (!store.save(data)) { toast('Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.'); return; }
+    if (!store.save(data, { replace: true })) { toast('Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.'); return; }
     // 19 Dec 2026 (fu-pin): until the reload nothing may write the old in-memory data back over the backup (a sync or a
     // coach answer finishing in these 800 ms did), and work started before the restore is obsolete. Same lock as the wipe.
     wiping = true; owner.bump();

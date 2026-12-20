@@ -19,7 +19,9 @@ ok('…and the last good copy is still there', store.load().sessions.length === 
 const app = read('js/app.js');
 // 17 Dec 2026: persist now keeps the save result (const saved = store.save(S)) so sign-up can return it; same warning.
 ok('the app tells the person when a save fails (persist)', /const saved = store\.save\(S\);[\s\S]{0,200}if \(!saved && !saveWarned\) \{ saveWarned = true; try \{ toast\(/.test(app));
-ok('a restore that cannot be saved does not say "Restored"', /if \(!store\.save\(data\)\)/.test(app));
+// 20 Dec 2026 (store-overwrite.md): a restore now replaces the stored state outright (store.save(data, { replace: true })),
+// never merging the backup with what another window saved; the "not Restored" rule is unchanged.
+ok('a restore that cannot be saved does not say "Restored"', /if \(!store\.save\(data(, \{ replace: true \})?\)\)/.test(app));
 // Offline shell: install is all or nothing (cache.addAll), so a missing asset keeps the previous version working.
 const sw = read('sw.js');
 ok('the offline shell installs all or nothing (addAll), then takes over', /c\.addAll\(SHELL\)\)\.then\(\(\) => self\.skipWaiting\(\)\)/.test(sw));
