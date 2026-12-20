@@ -334,10 +334,9 @@ const persist = () => {
   if (wiping) return false; // "Delete all my data" is running: nothing may be written back
   delete S.privateVisit; // the handoff's draft note (v241): the ferritin flow is js/connections.js
   try { if (S.plan?.days) OPP.trackPlan(S); } catch (e) { console.warn('plan rev', e); } // every writer of plan.days/minutes gets a revision (17 Dec 2026)
-  const saved = store.save(S); saveOk = saved;
   // 20 Dec 2026 (store-overwrite.md): another window of the app wrote first. js/store.js merged its records into S, or,
   // when that window holds another account's data or deleted the data, took that state instead of writing over it.
-  if (!saved && store.saveProblem() !== 'full') { otherWindow(store.saveProblem()); return false; }
+  const saved = store.save(S); saveOk = saved; if (!saved && store.saveProblem() != 'full') return otherWindow(), false;
   // Storage full or blocked: say so once a session, so nobody believes a change was kept when it was not.
   if (!saved && !saveWarned) { saveWarned = true; try { toast('Couldn\'t save on this phone: storage may be full. Free some space, then try again.'); } catch {} }
   clearTimeout(trainSyncT); trainSyncT = setTimeout(() => syncTrainReminders(), 400); // plan, time or a session may have changed
@@ -350,7 +349,7 @@ const persist = () => {
 // 'owner' / 'deleted': that window now holds another account's data, or deleted the data: work started for the old
 // data is obsolete (owner.bump), and this window says so once instead of writing the old data back.
 let otherWarned = false;
-function otherWindow(kind) {
+function otherWindow(kind = store.saveProblem()) {
   if (kind === 'owner' || kind === 'deleted') {
     owner.bump();
     // Nothing more is saved from this window (js/store.js): reloading shows what is on the phone now.

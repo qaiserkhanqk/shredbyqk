@@ -93,15 +93,16 @@ function reconcile(s, raw) {
   }
   const theirsFull = parse(raw);
   if (!theirsFull) { baseRaw = raw; lastId = null; return 'merged'; } // unreadable: this tab's copy is the only good one
-  const theirs = strip(theirsFull), tid = theirsFull._rev ?? null;
+  const theirs = { ...blank(), ...strip(theirsFull) }, tid = theirsFull._rev ?? null;
   const baseText = (tid && known.has(tid) && known.get(tid) !== raw ? known.get(tid) : null) ?? (theirsFull._parent && known.get(theirsFull._parent)) ?? baseRaw;
-  const base = baseText ? strip(parse(baseText) || {}) : {};
+  // What this tab started from, as load() saw it (nothing stored = the blank state, so its defaults are not "changes").
+  const base = { ...blank(), ...(baseText ? strip(parse(baseText) || {}) : {}) };
   const own = x => x?.ownerUid || null;
   // Never merge across accounts: the two copies are merged only when they belong to the same account, or when the data
   // belonged to nobody and one side has just signed in (as on one tab, where the first sign-in claims what is on the
   // phone). Anything else (another account, or the stored owner gone because the data was deleted) is not merged.
   if (own(theirs) !== own(s) && !(own(base) == null && (own(s) == null || own(theirs) == null))) {
-    adopt(s, { ...blank(), ...theirs }); baseRaw = raw; lastId = tid; remember(tid, raw); return 'owner';
+    adopt(s, theirs); baseRaw = raw; lastId = tid; remember(tid, raw); return 'owner';
   }
   const merged = merge3(base, JSON.parse(JSON.stringify(s)), theirs);
   adopt(s, merged); baseRaw = raw; lastId = tid; remember(tid, raw);
@@ -120,6 +121,8 @@ export function watch(onChange = () => {}, w = globalThis.window) {
     if (!live) return;
     let raw; try { raw = w.localStorage.getItem(KEY); } catch { return; }
     if (raw === baseRaw) return;
+    // Already held (another account's data, or deleted): this window writes nothing, it only shows what is stored.
+    if (held) { adopt(live, raw == null ? blank() : { ...blank(), ...strip(parse(raw) || {}) }); baseRaw = raw; return; }
     const kind = reconcile(live, raw);
     if (kind === 'fresh') return;
     if (kind === 'owner' || kind === 'deleted') held = kind;

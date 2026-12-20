@@ -41,6 +41,16 @@ const meal = (id, at, name) => ({ id, at, meal: 'lunch', name });
   ok('start-up: this tab\'s own start-up change is saved too', s.measure?.visits === 1);
 }
 
+// --- A new phone: nothing stored when both tabs opened; one tab signs up first.
+{
+  mem.clear();
+  const A = await tab(), B = await tab();
+  const a = A.load(), b = B.load();
+  b.profile.name = 'Sara'; b.profile.weeklyGoal = 3; B.save(b);
+  a.measure = { visits: 1 }; A.save(a); // tab A still holds the blank defaults
+  ok('new phone: the blank defaults of the other tab do not wipe the name just signed up', stored().profile.name === 'Sara' && stored().profile.weeklyGoal === 3 && stored().measure?.visits === 1, stored().profile);
+}
+
 // --- Deletions and edits.
 {
   mem.clear();
