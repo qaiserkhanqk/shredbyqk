@@ -77,8 +77,9 @@ function mealAnswer(S, e, now) {
   if (t?.kcal) {
     const left = t.kcal - day.kcal;
     calc.push(`Your day's target is ${n0(t.kcal)} kcal. ${n0(t.kcal)} − ${n0(day.kcal)} = ${left >= 0 ? `${n0(left)} kcal left` : `${n0(-left)} kcal over the target`}.`);
-    if (!day.kcalComplete) missing.push('Some entries have no calorie values, so the day\'s total is only the known part.');
   } else missing.push('No calorie target yet: add your weight, height and age under Your targets, and QK can show what is left.');
+  // 20 Dec 2026 (browser run): said whether or not there is a target; before, a day with no target hid it.
+  if (!day.kcalComplete) missing.push('Some entries have no calorie values, so the day\'s total is only the known part.');
   return { rec, calc, missing, research: research('calories target', ['tdee', ...(fin(e.protein) ? ['protein'] : [])]), back: 'food' };
 }
 

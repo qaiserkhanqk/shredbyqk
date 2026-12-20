@@ -59,6 +59,7 @@ check('deletion: the answer says the record is gone, with nothing invented', a3.
 /* ---------- Missing target ---------- */
 S = S0(); S.profile = { name: 'New' };
 const a4 = A.answer(S, ref, ctx());
+check('no target: an entry without calories is still disclosed', a4.missing.some(m => /only the known part/.test(m)), text(a4.missing));
 check('no target: said plainly, no remaining number invented', a4.missing.some(m => /No calorie target yet/.test(m)) && !a4.sections.calc.some(l => /left|over the target/.test(l)), text(a4));
 
 /* ---------- No cross-profile access ---------- */

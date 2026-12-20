@@ -508,6 +508,7 @@ function resultCard(test, head, line, r, q, extra = []) {
    reason) and accepted. Only accepted trials are results; a practice attempt is shown and thrown away. */
 let practiceOn = false;
 export const practiceMode = () => practiceOn;
+export const setPractice = on => { practiceOn = !!on; }; // tests and the Studio chip
 export const heldNow = () => !!jumpWaiting;
 export const dropHeld = () => { jumpWaiting = null; };
 const CAPTURE_STEPS = [

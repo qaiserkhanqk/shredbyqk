@@ -20,7 +20,7 @@ const webp = (src, dst, q = 70) => execFileSync('cwebp', ['-quiet', '-q', String
 
 const SEED = () => {
   const S = window.__shred.S, now = Date.now(), DAY = 864e5, d = new Date(now), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  S.food ||= {}; S.food.log = [...(S.food.log || []), { id: 'shot-meal', at: now - 2 * 36e5, meal: 'Lunch', source: 'search', name: 'Chicken karahi', label: '1 plate', kcal: 610, protein: 38, carbs: 22, fat: 40 }];
+  S.food ||= {}; S.food.log = [...(S.food.log || []), { id: 'shot-meal', at: now - 2 * 36e5, meal: 'Lunch', source: 'search', ref: { t: 'dish', id: '__shot' }, opts: {}, fibre: 2, name: 'Chicken karahi', label: '1 plate', kcal: 610, protein: 38, carbs: 22, fat: 40 }];
   S.sessions = [...(S.sessions || []), { at: now - 3 * DAY, ex: 'squat', name: 'Back squat', reps: 5, kg: 55, manual: true }, { at: now - 36e5, ex: 'squat', name: 'Back squat', reps: 5, kg: 57.5, manual: true }];
   S.moodLog = [...(S.moodLog || []), { day, at: now - 36e5, mood: 4 }];
   S.longevity ||= {}; S.longevity.bloods = [{ id: 'hba1c', si: 5.4, value: 5.4, unit: '%', at: now - 12 * DAY, lo: 4, hi: 5.7 }];

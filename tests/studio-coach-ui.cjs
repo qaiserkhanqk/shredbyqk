@@ -49,7 +49,7 @@ async function signIn(p, url) {
   await p.waitForFunction(() => localStorage.getItem('shred_qk_v1'), null, { timeout: 20000 });
 }
 async function cloudIn(p, email) {
-  await p.click('#meBtn'); await wait(p, 300); await p.click('#coachLink summary').catch(() => {}); await wait(p, 200);
+  await p.click('#meBtn'); await wait(p, 300); await p.evaluate(() => { const d = document.getElementById('coachLink'); if (d) d.open = true; }); await wait(p, 200);
   await p.fill('#clEmail', email); await p.click('#clSend'); await wait(p, 300);
   const step2 = await p.isVisible('#clCode');
   await p.fill('#clCode', '123456'); await p.click('#clVerify'); await wait(p, 1500);
@@ -59,8 +59,8 @@ async function cloudIn(p, email) {
 const seed = p => p.evaluate(() => {
   const S = window.__shred.S, now = Date.now(), d = new Date(now), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   S.food ||= {}; S.food.log ||= [];
-  S.food.log.push({ id: 'tmeal1', at: now - 2 * 36e5, meal: 'Lunch', source: 'search', name: 'Chicken biryani', label: '1 plate', kcal: 650, protein: 32, carbs: 80, fat: 20 },
-    { id: 'tmeal2', at: now - 3 * 36e5, meal: 'Snack', source: 'search', name: 'Homemade dish', label: '1 bowl', kcal: null, unknown: ['homemade dish'] });
+  S.food.log.push({ id: 'tmeal1', at: now - 2 * 36e5, meal: 'Lunch', source: 'search', ref: { t: 'dish', id: '__test' }, opts: {}, fibre: 3, name: 'Chicken biryani', label: '1 plate', kcal: 650, protein: 32, carbs: 80, fat: 20 },
+    { id: 'tmeal2', at: now - 3 * 36e5, meal: 'Snack', source: 'search', ref: { t: 'dish', id: '__test2' }, opts: {}, fibre: null, name: 'Homemade dish', label: '1 bowl', kcal: null, unknown: ['homemade dish'] });
   S.moodLog ||= []; S.moodLog.push({ day, at: now - 36e5, mood: 4 });
   return day;
 });
@@ -99,7 +99,6 @@ const seed = p => p.evaluate(() => {
     check('ask: written by the app and says so', /Automated/.test(ans.auto) && /not by a person/.test(ans.auto), ans.auto);
     // A correction changes the answer.
     await A.p.evaluate(() => { window.__shred.S.food.log.find(e => e.id === 'tmeal1').kcal = 450; });
-    await A.p.click('#tAskMeal').catch(() => {}); // the button is on Nutrition; re-render Coach instead
     await A.p.evaluate(() => window.__shred.tab('talk')); await wait(A.p, 400);
     const ans2 = await A.p.evaluate(() => (document.querySelector('#askRecord')?.innerText || '') + ' || ' + (document.querySelector('#askCalc')?.innerText || ''));
     check('correction: the edited meal changes the record and the arithmetic', /450 kcal/.test(ans2) && !/650 kcal/.test(ans2), ans2);
@@ -123,7 +122,7 @@ const seed = p => p.evaluate(() => {
     await A.p.evaluate(() => window.__shred.tab('talk', 'tab')); await wait(A.p, 400);
     await A.p.click('#stDayQs [data-askqk^="meal:"]'); await wait(A.p, 400);
     check('account: signed in as A, A\'s meal answers', /kcal/.test(await A.p.textContent('#askRecord').catch(() => '')));
-    await A.p.click('#meBtn'); await wait(A.p, 300); await A.p.click('#coachLink summary').catch(() => {}); await A.p.click('#clOut'); await wait(A.p, 500);
+    await A.p.click('#meBtn'); await wait(A.p, 300); await A.p.evaluate(() => { const d = document.getElementById('coachLink'); if (d) d.open = true; }); await A.p.click('#clOut', { timeout: 5000 }); await wait(A.p, 500);
     check('logout: signed out of the coach account on this phone', await A.p.evaluate(() => !window.__shred.S.cloud?.session));
     await A.p.evaluate(() => window.__shred.tab('talk', 'tab')); await wait(A.p, 400);
     check('account: after sign-out, the open answer no longer shows A\'s record', await A.p.evaluate(() => { const q = document.getElementById('askQK'); return !q || (q.dataset.status === 'other-account' && !/kcal/.test(q.querySelector('#askRecord')?.textContent || '')); }), await A.p.evaluate(() => document.getElementById('askQK')?.dataset.status));
@@ -143,13 +142,18 @@ const seed = p => p.evaluate(() => {
     /* ================= Performance Lab (Studio) ================= */
     const P = await session(b);
     await signIn(P.p, 'https://shred.local/?qkTheme=studio');
-    await P.p.evaluate(() => { const S = window.__shred.S; S.combine = { ...(S.combine || {}), sport: 'football', role: (S.combine?.role) || null }; });
+    // A complete athlete profile (cricket, fast bowler) so the dashboard and its capture card show.
+    await P.p.evaluate(() => { const S = window.__shred.S; S.combine = { ...(S.combine || {}), sport: 'cricket', role: 'fastSide', sex: 'f', age: 31, massKg: 62, ready: true, editing: false, results: S.combine?.results || {}, history: S.combine?.history || {}, checks: S.combine?.checks || {} }; });
     await P.p.evaluate(() => window.__shred.tab('combine')); await wait(P.p, 700);
     const comb = await P.p.evaluate(() => ({ steps: [...document.querySelectorAll('#stCapture .st-steps b')].map(b => b.textContent), practice: !!document.getElementById('stPractice'), groups: ['stTrAccepted', 'stTrFailed', 'stTrPractice'].map(id => !!document.getElementById(id)), ready: !!window.__shred.S.combine?.ready }));
-    if (comb.ready) {
-      check('combine: camera steps in order (set up, countdown, record, playback, confidence, retake)', comb.steps.join() === 'Set up,Countdown,Record,Playback,Confidence,Retake', comb.steps.join());
-      check('combine: practice switch and three separate attempt groups', comb.practice && comb.groups.every(Boolean), JSON.stringify(comb));
-    } else check('combine: set-up comes first when the athlete profile is not complete (no capture card yet)', !comb.steps.length, JSON.stringify(comb));
+    check('combine: camera steps in order (set up, countdown, record, playback, confidence, retake)', comb.ready && comb.steps.join() === 'Set up,Countdown,Record,Playback,Confidence,Retake', JSON.stringify(comb));
+    check('combine: practice switch and three separate attempt groups', comb.practice && comb.groups.every(Boolean), JSON.stringify(comb));
+    // Attempts as the app logs them (js/trials.js): practice, a failed read with its reason, an accepted result.
+    await P.p.evaluate(() => { const S = window.__shred.S, now = Date.now(); S.trials = [{ test: 'cmj', status: 'practice', at: now - 3e5, confidence: 80 }, { test: 'cmj', status: 'failed', at: now - 2e5, reason: 'The recording quality was too low. Keep your feet in view.', confidence: 22 }, { test: 'cmj', status: 'accepted', at: now - 1e5, confidence: 75 }]; });
+    await P.p.click('#stPractice'); await wait(P.p, 300);
+    const tr = await P.p.evaluate(() => ({ acc: document.querySelectorAll('#stTrAccepted li').length, fail: document.querySelectorAll('#stTrFailed li').length, prac: document.querySelectorAll('#stTrPractice li').length, why: document.querySelector('#stTrFailed .st-trial-why')?.textContent, on: document.getElementById('stPractice')?.getAttribute('aria-pressed') }));
+    check('combine: practice, failed (with its reason) and accepted are listed apart', tr.acc === 1 && tr.fail === 1 && tr.prac === 1 && /quality was too low/.test(tr.why || ''), JSON.stringify(tr));
+    check('combine: the practice switch says it is on', tr.on === 'true', JSON.stringify(tr));
     await P.p.evaluate(() => window.__shred.tab('perflab')); await wait(P.p, 900);
     const pf = await P.p.evaluate(() => ({ steps: !!document.getElementById('pfSteps'), sample: !!document.getElementById('pfSample'), off: document.getElementById('pfOff')?.textContent || null }));
     check('perflab: the four steps (coach review by a person) are shown', pf.steps, JSON.stringify(pf));

@@ -86,5 +86,29 @@ check('Back returns through the app\'s own back stack', /const back = document\.
 check('day questions appear only for real records (no sample text)', /if \(meals\[0\]\)/.test(tui) && /stDayEmpty/.test(tui) && !/sample|example meal|lorem/i.test(tui.slice(tui.indexOf('function dayQuestions'), tui.indexOf('const ICON'))));
 check('a coach message is marked as written by a person', /A person · written by your coach, not the app/.test(tui));
 
+/* ---------- Combine: practice is worked out, shown and thrown away; real attempts are kept (behaviour) ---------- */
+{
+  globalThis.document ||= { addEventListener() {} };
+  const SS = await import('../js/studio-shell.js'), C = await import('../js/combine/ui.js');
+  const box = () => ({ innerHTML: '', hidden: true, setAttribute() {}, addEventListener() {}, scrollIntoView() {}, dataset: {} });
+  const S = { profile: { age: 31, weightKg: 62 }, combine: { sport: 'cricket', role: 'fastSide', sex: 'f', age: 31, massKg: 62, ready: true, results: {}, history: {}, checks: {} }, jumps: [] };
+  C.initCombine({ $: () => box(), $$: () => [], esc: s => String(s), S, persist() {}, say() {}, toast() {}, startTest() {}, openProgram() {}, lib: {} });
+  SS.applyStudio({ documentElement: { setAttribute() {} }, getElementById: () => null, createElement: () => ({ setAttribute() {}, dataset: {} }), head: { append() {} }, querySelector: () => null }, {});
+  // A stand-in for the analysis: stores a result and a jump the way finishCombine does, then reports ok or a failure.
+  const runner = ok => () => { S.combine.results.cmj = { value: 41 }; S.jumps.push({ cm: 41 }); return ok ? { ok: true, html: '<b>41 cm</b>', say: '41 cm' } : { ok: false, html: 'no', say: 'The recording quality was too low.' }; };
+  C.setPractice(true);
+  let o = C.finishCombineTrial('c_cmj', [], { score: 80 }, {}, runner(true));
+  check('practice: the result is shown, marked "not saved"', /Practice · not saved/.test(o.html) && /41 cm/.test(o.html) && /^Practice:/.test(o.say));
+  check('practice: nothing it stored is kept (results and jumps put back)', !S.combine.results.cmj && S.jumps.length === 0, JSON.stringify({ r: S.combine.results, j: S.jumps }));
+  check('practice: logged as practice only', S.trials.length === 1 && S.trials[0].status === 'practice' && S.trials[0].confidence === 80, JSON.stringify(S.trials));
+  C.setPractice(false);
+  o = C.finishCombineTrial('c_cmj', [], { score: 70 }, {}, runner(true));
+  check('real attempt: kept and logged as accepted', S.combine.results.cmj?.value === 41 && S.jumps.length === 1 && S.trials.at(-1).status === 'accepted', JSON.stringify(S.trials.at(-1)));
+  o = C.finishCombineTrial('c_cmj', [], { score: 20 }, {}, runner(false));
+  check('failed attempt: logged with its reason', S.trials.at(-1).status === 'failed' && /quality was too low/.test(S.trials.at(-1).reason), JSON.stringify(S.trials.at(-1)));
+  C.logCombineRefusal('c_hops', 'The recording quality was too low. Film side-on.', 12);
+  check('a refused recording (quality gate in app.js) is logged as failed', S.trials.at(-1).test === 'hops' && S.trials.at(-1).status === 'failed', JSON.stringify(S.trials.at(-1)));
+}
+
 console.log(`\n${n - fails}/${n} passed`);
 if (fails) process.exit(1);
