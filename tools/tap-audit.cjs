@@ -56,7 +56,7 @@ function scan(p) {
       const b = e.getBoundingClientRect(); if (!b.width || !b.height) continue;
       // A checkbox or radio is measured by its label (tapping the label ticks it), when it has one.
       let box = b, el = e;
-      if (e.type === 'checkbox' || e.type === 'radio') { // the whole label is the tap target when the box sits in one const l = e.closest('label') || (e.id && document.querySelector(`label[for="${e.id}"]`)); if (l) { box = l.getBoundingClientRect(); el = l; } }
+      if (e.type === 'checkbox' || e.type === 'radio') { /* the whole label is the tap target when the box sits in one */ const l = e.closest('label') || (e.id && document.querySelector(`label[for="${e.id}"]`)); if (l) { box = l.getBoundingClientRect(); el = l; } }
       controls++;
       if (box.width >= MIN && box.height >= MIN) continue;
       const inline = e.tagName === 'A' && cs.display === 'inline' && /\S/.test(e.parentElement?.textContent.replace(e.textContent, '') || '');

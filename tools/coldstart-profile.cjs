@@ -43,11 +43,18 @@ function serveProd() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shred-cert-')), key = path.join(dir, 'k.pem'), cert = path.join(dir, 'c.pem');
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', '1', '-subj', '/CN=localhost'], { stdio: 'ignore' });
   const srv = http2.createSecureServer({ key: fs.readFileSync(key), cert: fs.readFileSync(cert), allowHTTP1: true });
+  // Chromium's DevTools network throttling did not slow this HTTP/2 server (first try: 2.8 MB in 1.2 s), so the server
+  // shapes the link itself: each response waits one round trip (150 ms), then all responses share 1.6 Mb/s down,
+  // sent in 16 KB slices in arrival order (a single shared link, as on a phone).
+  let free = 0; const RATE = SLOW4G.downloadThroughput, SLICE = 16384;
+  const send = (st, buf) => { let off = 0; const next = () => { if (st.destroyed) return; if (off >= buf.length) return st.end();
+    const part = buf.subarray(off, off + SLICE); off += part.length; const now = Date.now(); free = Math.max(free, now) + part.length / RATE * 1000;
+    st.write(part); setTimeout(next, Math.max(0, free - now)); }; next(); };
   srv.on('stream', (st, h) => {
     const f = file(new URL(h[':path'], 'https://x').pathname); if (!f) { st.respond({ ':status': 404 }); return st.end(); }
     const gz = TEXT.test(f) && /gzip/.test(h['accept-encoding'] || '');
     st.respond({ ':status': 200, 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'max-age=600', ...(gz ? { 'content-encoding': 'gzip', vary: 'Accept-Encoding' } : {}) });
-    st.end(body(f, gz));
+    const buf = body(f, gz); setTimeout(() => send(st, buf), SLOW4G.latency);
   });
   return new Promise(r => srv.listen(0, 'localhost', () => r({ srv, origin: `https://localhost:${srv.address().port}`, dir })));
 }
@@ -56,17 +63,18 @@ const PROBE = () => {
   window.__perf = { fua: null };
   const usable = () => {
     // First visit: the sign-up's first button (#obMake, as tests/braincheck-ui.cjs waits for) visible and enabled.
+    // #obMake is in the static HTML, so the app must also be running (window.__shred) before it counts.
     const b = document.querySelector('#obMake');
-    if (b && !b.disabled && b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden') return true;
+    if (window.__shred && b && !b.disabled && b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden') return true;
     const sc = document.querySelector('.screen.on'); if (!sc || !window.__shred) return false;
     return [...sc.querySelectorAll('button, a[href], input, select, summary')].some(e => !e.closest('[hidden]') && !e.classList.contains('back') && !e.disabled && e.getClientRects().length);
   };
   const tick = () => { if (window.__perf.fua == null && usable()) window.__perf.fua = performance.now(); if (window.__perf.fua == null) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 };
-async function visit(c, origin) {
+async function visit(c, origin, serverShaped) {
   const p = await c.newPage(), cdp = await c.newCDPSession(p);
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', SLOW4G);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); await cdp.send('Network.enable'); if (!serverShaped) await cdp.send('Network.emulateNetworkConditions', SLOW4G);
   let n = 0, bytes = 0, cached = 0; cdp.on('Network.loadingFinished', e => { n++; bytes += e.encodedDataLength || 0; }); cdp.on('Network.requestServedFromCache', () => { cached++; });
   await p.goto(origin + '/', { waitUntil: 'load', timeout: 180000 });
   await p.waitForFunction(() => window.__perf?.fua != null, null, { timeout: 180000, polling: 100 });
@@ -90,8 +98,8 @@ const ctx = (b, store) => b.newContext({ ignoreHTTPSErrors: true, viewport: { wi
     for (const mode of MODES) {
       const s = mode === 'prod' ? await serveProd() : await servePlain(), store = await storeFor(b, s.origin), r = { first: [], ret: [], warm: [] };
       for (let i = 0; i < RUNS; i++) {
-        let c = await ctx(b, null); r.first.push(await visit(c, s.origin)); await c.close();
-        c = await ctx(b, store); r.ret.push(await visit(c, s.origin)); r.warm.push(await visit(c, s.origin)); await c.close();
+        let c = await ctx(b, null); r.first.push(await visit(c, s.origin, mode === 'prod')); await c.close();
+        c = await ctx(b, store); r.ret.push(await visit(c, s.origin, mode === 'prod')); r.warm.push(await visit(c, s.origin, mode === 'prod')); await c.close();
       }
       const sum = k => ({ medianMs: med(r[k].map(x => x.fua)), slowestMs: Math.max(...r[k].map(x => x.fua)), requests: med(r[k].map(x => x.requests)), kb: med(r[k].map(x => x.kb)), fromCache: med(r[k].map(x => x.fromCache)), all: r[k].map(x => x.fua) });
       out.modes[mode] = { first: sum('first'), return: sum('ret'), warm: sum('warm') };
