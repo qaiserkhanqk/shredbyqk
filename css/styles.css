@@ -3133,3 +3133,12 @@ label.check { min-height: 44px; } /* switch rows (Settings, Food, Mind, Calm): t
    right as one block, so "QK کیمرے پر …" put "QK" at the wrong end and "81 منٹ" read out of order. Each line now takes
    its direction from its own first letter (Urdu lines right to left, English lines left to right). */
 .chat-msg p { unicode-bidi: plaintext; text-align: start; }
+
+/* 21 Dec 2026 (QK 4.7 brief B2-4, found by the Urdu walkthrough): with Nutrition switched to Urdu the page is right to
+   left, but most sentences are still English, so their full stop was drawn first (".Nothing logged yet today"), and the
+   Studio summary's water figure (a plain <dd>) showed "L / 2 L 0". Sentences now take their direction from their own
+   first letter (Urdu right to left, English left to right); figures in the summary are always left to right, as
+   .ur .data already was. */
+#food.ur :is(p, li, figcaption, dt, label, .st-note, .eyebrow, .st-eyebrow),
+#foodSheet.ur :is(p, li, figcaption, dt, label, .st-note, .eyebrow, .st-eyebrow) { unicode-bidi: plaintext; text-align: start; }
+#food.ur :is(dd, .st-value), #foodSheet.ur :is(dd, .st-value) { direction: ltr; unicode-bidi: isolate; }

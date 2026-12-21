@@ -17,7 +17,7 @@ mock-up. Made with `tools/walkthrough.cjs` (re-run it to reproduce them).
 | 5 | ![](walkthrough/05-mood-check-support-at-answer-time.png) | **Mood check, item 9 answered "Several days"** (synthetic). The support box appears as soon as that answer is tapped, before the check is finished (B1-1): UAE and Pakistan emergency numbers, "talk to someone today", stored on the phone. |
 | 6 | ![](walkthrough/06-brain-sleep-tile-with-the-night-date.png) | **Brain sleep tile** with a device night that ended three days ago: titled "Latest night saved", "woke Dec 18, 2026 (3 days ago)", "No night saved since then" (B1-5). Before the fix it said "Last night". |
 | 7 | ![](walkthrough/07-chat-answered-in-urdu.png) | **Chat in Urdu.** Written to in Urdu script, Muhammad answers in Urdu with the workout. Urdu lines now run right to left, including the one starting with "QK" (B2-2). Exercise names stay in English, left to right. |
-| 8 | ![](walkthrough/08-nutrition-in-urdu.png) | **Nutrition in Urdu**, using the page's own اردو button: the page turns right to left. |
+| 8 | ![](walkthrough/08-nutrition-in-urdu.png) | **Nutrition in Urdu**, using the page's own اردو button: the page turns right to left. The walkthrough found three faults here, now fixed (B2-4): the water figure read "L / 2 L 0", English sentences showed their full stop first, and the day strip opened on 8–14 December with today off screen. Most of this page's text is still English. |
 
 **Where Urdu is supported today:** chat replies (Urdu script, Roman Urdu), the Nutrition page and Urdu food search, the
 mood check's crisis line, and short spoken workout cues (Settings, "Coaching voice language"). The rest of the app is in

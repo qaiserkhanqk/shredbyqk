@@ -123,7 +123,27 @@ is the same coverage gap as section 1, not the CSS. Each was re-run its own way:
 
 ## 3b. Re-runs after the CSS and Urdu fixes
 
-PENDING_RERUN
+Each file run its own way (its own flag pin), after the CSS (B2-1), Urdu chat (B2-2) and Urdu Nutrition (B2-4)
+changes. Browser emulation, Asia/Dubai unless stated.
+
+| File | Result |
+|---|---|
+| `e2e.cjs` (classic pin) | 375 / 375 |
+| `home-journey-ui.cjs` | 37 / 37 |
+| `mood-ui.cjs` (Karachi) | all pass |
+| `plan-short-path-ui.cjs` (Karachi) | 11 / 11 |
+| `talk-entry-ui.cjs` (Karachi, includes the chat) | 38 / 38 |
+| `studio-shell-ui.cjs` (Karachi) | 35 / 35 |
+| `food-urdu-rtl.cjs` (new, default flags) | old build 7 / 11; branch 11 / 11 in Karachi and Dubai |
+| `food.e2e.cjs` | 264 / 264 |
+| `food-journeys-1218.cjs` | 29 / 29 |
+| `nutrition-layout-1215.cjs` | 32 / 32 |
+| `first-screens.cjs` | 34 / 34 |
+| `food-bar-isolation.cjs` | 35 / 35 |
+| `snap-review-1219.cjs` | 44 passed, no failures |
+
+Unit, after the same changes: `assist-lang` (6 new checks), `assist`, `chat-assistant-harness`, `syntax` (567 files),
+`wording-sweep`, `sw`: all pass.
 
 ## Still needs a device
 

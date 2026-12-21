@@ -222,6 +222,34 @@ adds nothing. They failed before the function existed and pass now. `assist`, `c
 
 **Rollback.** Remove the two dated CSS lines and the `rtlLines` call in `js/chatui.js` `msgHTML`.
 
+## B2-4 · Nutrition in Urdu: a reversed water figure, full stops first, today off screen
+
+**Reproducing case.** Found by the walkthrough (`WALKTHROUGH.md` shot 08). On the shipped default, Nutrition → اردو:
+the Studio summary's water figure showed "L / 2 L 0"; English sentences showed their full stop first (".Nothing logged
+yet today", ".read, then not kept"); the day strip opened on 8–14 December with today (the 21st) off screen.
+`tests/food-urdu-rtl.cjs` (new, 11 checks, reads where characters are drawn): old build 2b12b641 **4 failed**, this
+branch before the fix 4 failed.
+
+**Root cause.** Switching to Urdu sets the whole page right to left (`js/food.js` `applyLang`) but translates only the
+headings marked for it. (1) English sentences inside a right-to-left page are reordered by the browser. (2) The Studio
+summary repeats the water figure in a plain `<dd>` (`js/studio-home.js` `food()`), which the existing rule for figures
+(`.ur .data`) does not cover. (3) In a right-to-left box the browser counts `scrollLeft` from the right edge (0, then
+negative); the strip's code assumes 0 is the oldest day at the left, so it opened at the wrong end, and its "load earlier
+weeks" check kept firing.
+
+**Fix.** `css/styles.css` (dated block): in the Urdu Nutrition page and its sheet, sentences, captions, labels and
+eyebrows take their direction from their own first letter (`unicode-bidi: plaintext`); summary figures (`dd`,
+`.st-value`) are always left to right. `js/food.js`: the day strip is `dir="ltr"`, as the Home and Training week rows
+already are (dated comment).
+
+**After.** `tests/food-urdu-rtl.cjs` 11/11 (Karachi), Dubai and the other food browser tests in `BATCH2.md` 3b. Added to
+`npm run test:e2e`.
+
+**Remaining.** Most Nutrition text is still English inside the Urdu page; full Urdu coverage needs translation and a
+native reader. WebKit (iPhone) handling of per-line direction needs the device check.
+
+**Rollback.** Remove the dated CSS block and `dir="ltr"` on `.fcal-strip`.
+
 ## B2-3 · Tests and tools (no app behaviour change)
 
 - `tests/e2e.cjs`: the cycle pattern card now needs the person's research permission (B1-2a), so the test checks the

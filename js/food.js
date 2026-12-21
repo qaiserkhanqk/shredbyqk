@@ -879,8 +879,11 @@ function renderCal() {
   const logged = new Set((F().log || []).map(e => dayKeyOf(e.at))), mon = new Date(viewT()).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   const picker = calPick ? `<div class="cal-pick">${CP.render(calPick, { sel: dayKeyOf(viewT()), today: dayKeyOf(Date.now()), marks: logged, max: dayKeyOf(Date.now() + CAL_AHEAD * DAYMS), markLabel: 'food logged' })}</div>` : '';
   box.innerHTML = `<div class="cal-head"><button type="button" class="linkbtn cal-month" data-calpick aria-expanded="${!!calPick}" aria-label="Pick any day: month and year calendar">${esc(mon)} ${calPick ? '▴' : '▾'}</button></div>${picker}
-    <div class="fcal-strip" role="group" aria-label="Pick a day">${cells.join('')}</div>
+    <div class="fcal-strip" dir="ltr" role="group" aria-label="Pick a day">${cells.join('')}</div>
     ${viewDays ? `<p class="muted small fcal-key">Past days: what you ate${noCal ? '' : `. Coming days: your calories for that day`}${noCal ? '' : (F().events || []).length || (ctx.S.profile.bigDays || []).length ? '; bigger days are marked' : ''}. <button type="button" class="linkbtn" data-calday="0">Back to today</button></p>` : ''}`; // the key shows once another day is picked (15 Dec 2026: today keeps the plan near the top)
+  // dir="ltr" on the strip (21 Dec 2026, QK 4.7 B2-4): in Urdu the page is right to left, where the browser counts
+  // scrollLeft from the right edge (0 to negative). This code assumes 0 = oldest day at the left, so the strip opened on
+  // its oldest days and the 'load earlier weeks' check below kept firing. Dates run left to right as on Home and Training.
   const strip = box.querySelector('.fcal-strip'), sel = strip.querySelector('.sel');
   if (calKeep != null) { strip.scrollLeft = strip.scrollWidth - calKeep; calKeep = null; } // after loading earlier weeks: stay put
   else if (sel && strip.clientWidth) strip.scrollLeft = Math.max(0, sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2);
