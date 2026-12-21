@@ -11,14 +11,15 @@
 // Pure functions: js/rehab-imaging-ui.js draws the screens and keeps the file on the phone.
 
 // QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included).
-import { signedOff } from './rehab-scan-rules.js';
+import { signedOff, SCAN_REVIEW } from './rehab-scan-rules.js';
 
 export const IMAGING_FLAGS = Object.freeze({
   // ON 18 Dec 2026, QK: "the image reporting in Rehab, I approve of that. Do it." scanRules below stays off until the form is signed.
   imagingReport: { default: true, label: 'Add an imaging report in rehab intake', note: 'approved by QK (18 Dec 2026)' },
   // The tick-list rules (js/rehab-scan-rules.js) apply to the programme only with this on AND the form signed by QK and
   // the physio (SIGNOFF there). With it off, ticks are still saved and shown to the clinician, but change nothing.
-  scanRules: { default: false, label: 'Scan tick-list rules change the programme (cautious direction only)', note: 'off until QK and the physio sign docs/scan-rules-evidence.html' },
+  // 21 Dec 2026, QK: on for review before signing (SCAN_REVIEW in js/rehab-scan-rules.js).
+  scanRules: { default: true, label: 'Scan tick-list rules change the programme (cautious direction only)', note: 'on for review (21 Dec 2026); QK and the physio still to sign docs/scan-rules-evidence.html' },
 });
 const FLAG_KEY = 'shred_imaging_flags_v1';
 export function readImagingFlags(storage = globalThis.localStorage) {
@@ -34,7 +35,7 @@ export function setImagingFlag(name, on, storage = globalThis.localStorage) {
 export const imagingOn = (storage = globalThis.localStorage) => readImagingFlags(storage).imagingReport;
 // Old installations can still have both switches saved as true. They cannot supply clinical approval.
 export function scanRulesOn(storage) {
-  if (!signedOff()) return false;
+  if (!signedOff() && !SCAN_REVIEW.on) return false; // review mode: QK, 21 Dec 2026
   const f = readImagingFlags(storage);
   return f.imagingReport && f.scanRules;
 }

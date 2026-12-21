@@ -31,7 +31,10 @@ import { fillVolume } from './bowl.js';
 // portion changes are OFF until the exact production method (reviewedPortion below) beats photo-only estimates on
 // held-out weighed meals, as set out in docs/food/depth-scan-validation.md. Not a phone switch: a code change after the
 // study, so an old saved flag cannot turn it on.
-export const DEPTH_FLAGS = Object.freeze({ depthCapture: true, depthPortion: false });
+// 21 Dec 2026, QK: "switch on each and every feature". depthPortion is ON, but reviewedPortion below still changes an
+// amount only after THIS person's own weighed meals give compareStudy's verdict 'depth-better', for one food, with a
+// measured volume and a density from 3+ weighings. Until then the photo's amount stands.
+export const DEPTH_FLAGS = Object.freeze({ depthCapture: true, depthPortion: true });
 export const DEPTH_VERSION = 'depth-1';
 export const DEPTH_VALIDATION = 'not yet checked against weighed meals';
 // [J] judgement thresholds, to be confirmed by the weighed-meal check:

@@ -261,3 +261,14 @@ data collection is switched on.
 - Kept off on purpose (safety or research gates, not features): rehab self-clear (clinician-only), scan sign-off (needs names), weighed-meal portion depth (needs validation), the randomised confirm experiment.
 - Tests: 514 unit tests; all 139 browser files pass. Most browser files still run the classic look with the full sign-up so they keep checking those paths; the Studio and short sign-up have their own test files.
 - One real bug found along the way: the "how many more reps?" box showed after demo sets with buttons that did nothing. Fixed.
+
+## 21 Dec update (2): tabs in your order, and the last switches on
+
+- Studio tabs: Training, Nutrition, Home (middle), Longevity, Mind. Coach opens from "Talk to QK" at the top.
+- Switched on for review, **not signed**:
+  - Rehab self-clear: on a later day, answering the safety questions again with no warning sign lifts an urgent hold. The same day never does. Sign-off sheet: `docs/rehab/self-clear-protocol.md`.
+  - Scan tick-list rules: they only make a programme more cautious, and the screen says they are a draft.
+  - Depth food portions: the switch is on, but a person's portion changes only after their own weighed meals show depth is closer.
+- Deep analysis (SAM 3D Body + OpenSim on Modal) is live; enter the test key in Settings → Deep analysis key.
+- Still off: nothing that is a feature. The older single-video server (`server/body3d`) is not deployed; Deep analysis covers it.
+- Tests: 514/514 unit; rehab, scan, food and Studio browser files pass. One camera-timing check in e2e times out when the machine is busy and passes on rerun.

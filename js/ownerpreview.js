@@ -14,7 +14,9 @@
 import { PERSONAS, personaById, applyPersona, personaFlags, demoCycle, localDay } from './ownerpreview-personas.js';
 import { readFlags } from './cycle/flags.js';
 import { imagingOn, setImagingFlag, readImagingFlags } from './rehab-imaging.js';
-import { signedOff as scanRulesApproved } from './rehab-scan-rules.js';
+import { signedOff, SCAN_REVIEW } from './rehab-scan-rules.js';
+// 21 Dec 2026: the switch can be used while the rules run for review (unsigned); the label says which.
+const scanRulesApproved = () => signedOff() || SCAN_REVIEW.on;
 import { readProtoFlags, setProtoFlag, PROTO_KEY } from './proto-flags.js';
 import { launchFlag, setLaunchFlag } from './launch-flags.js'; // studioShell: QK Studio preview shell (20 Dec 2026)
 
@@ -98,7 +100,7 @@ export function cardHTML({ on = switchOn(), active = ACTIVE } = {}) {
     <label class="check"><input type="checkbox" id="opKnee" ${readProtoFlags().kneeModel ? 'checked' : ''}> Articulated knee drawing (needs physio review, this phone only)</label>
     <label class="check"><input type="checkbox" id="opHomeCal" ${readProtoFlags().homeCalendar ? 'checked' : ''}> Week calendar on Home (prototype, this phone only)</label>
     <label class="check"><input type="checkbox" id="opStudio" ${launchFlag('studioShell') ? 'checked' : ''}> QK Studio look and five tabs (preview, this phone only; the app reloads)</label>
-    <label class="check"><input type="checkbox" id="opScanRules" ${!scanRulesApproved() ? 'disabled' : readImagingFlags().scanRules ? 'checked' : ''}> Scan tick-list rules ${scanRulesApproved() ? '(requires scan reports on this phone)' : '(off pending QK and physiotherapist approval)'}</label>`;
+    <label class="check"><input type="checkbox" id="opScanRules" ${!scanRulesApproved() ? 'disabled' : readImagingFlags().scanRules ? 'checked' : ''}> Scan tick-list rules ${signedOff() ? '(requires scan reports on this phone)' : scanRulesApproved() ? '(draft, on for review: not yet signed by QK and the physiotherapist)' : '(off pending QK and physiotherapist approval)'}</label>`;
 }
 
 /* ---------- On screen ---------- */

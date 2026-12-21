@@ -5330,7 +5330,10 @@ function flagBannerHtml(ack, { onPlan = false } = {}) {
 }
 // 20 Dec 2026 (QK decision G): until a clinician approves a self-clearance protocol (js/rehab-flow.js SELF_CLEAR), only a
 // physio or doctor can mark an urgent warning checked; answering the questions again on a later day does not clear it.
-const WARN_HOLD_LINE = 'Training and step challenges stay off until a physio or doctor has checked this and marked it in Clinician mode on this phone.';
+// 21 Dec 2026: with the self-clear protocol on for review (SELF_CLEAR.approved), the line also says the second route.
+const WARN_HOLD_LINE = SELF_CLEAR.approved
+  ? 'Training and step challenges stay off until a physio or doctor has checked this and marked it in Clinician mode on this phone, or, on a later day, you answer the safety questions again with no warning sign.'
+  : 'Training and step challenges stay off until a physio or doctor has checked this and marked it in Clinician mode on this phone.';
 // The person's own open warning (answered with "OK", or from a programme since ended): the same advice, the emergency
 // number when it is an emergency, and how it is cleared. Shown on the rehab screen whether or not a programme runs.
 function warningCardHtml() {

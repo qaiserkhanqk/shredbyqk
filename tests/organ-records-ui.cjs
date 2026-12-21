@@ -30,7 +30,8 @@ const path = require('node:path');
         const cb = holder.querySelector('#opScanRules');
         return [imagingOn(), scanRulesOn(), cb.checked, cb.disabled];
       });
-      assert.deepEqual(gate, [true, false, false, true]);
+      // 21 Dec 2026, QK: scan rules on for review (unsigned): saved switch on → rules on, checkbox ticked and usable.
+      assert.deepEqual(gate, [true, true, true, false]);
       await page.evaluate(async () => {
         const { openAnatomy } = await import('/js/anatomy-viewer-ui.js');
         const { readResult } = await import('/js/bloods.js');

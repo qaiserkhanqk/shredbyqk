@@ -69,13 +69,14 @@ async function run(b, { rules, tick, clin }) {
     // plan changes"): SIGNOFF in js/rehab-scan-rules.js is empty, so a saved scanRules:true is ignored. Was: with the
     // switch on, holds removed exercises and showed a draft notice. That rule logic itself stays covered by
     // tests/rehab-scan-rules.test.mjs (R.decide / R.filterExercises); this browser check now asserts the stricter gate.
+    // 21 Dec 2026, QK: scan rules ON FOR REVIEW before signing (SCAN_REVIEW). Ticks now make the plan more cautious, and
+    // the screen says the rules are a draft, not signed off.
     const on = await run(b, { rules: true, tick: 'weightBearing' });
-    check('old saved switch on, rules unsigned: programme unchanged by ticks', JSON.stringify(on.ex) === JSON.stringify(base.ex) && base.ex.length > 0, `${on.ex} | ${base.ex}`);
-    check('old saved switch on, rules unsigned: never adds an exercise', on.ex.every(x => base.ex.includes(x)), on.ex.join());
-    check('old saved switch on, rules unsigned: no hold notice', !on.hold && !on.stop, `${on.hold} | ${on.stop}`);
-    check('old saved switch on, rules unsigned: ticks still saved for the clinician', !!on.ticks && 'weightBearing' in on.ticks, JSON.stringify(on.ticks));
+    check('review mode: ticks make the programme more cautious, never add an exercise', on.ex.every(x => base.ex.includes(x)) && (on.ex.length < base.ex.length || !!on.hold), `${on.ex} | ${base.ex}`);
+    check('review mode: a hold notice is shown', !!on.hold || !!on.stop, `${on.hold} | ${on.stop}`);
+    check('review mode: ticks still saved for the clinician', !!on.ticks && 'weightBearing' in on.ticks, JSON.stringify(on.ticks));
     const stop = await run(b, { rules: true, tick: 'other', clin: true });
-    check('rules unsigned, "something else": no stop and the programme is unchanged', !stop.stop && JSON.stringify(stop.ex) === JSON.stringify(base.ex), `${stop.stop} | ${stop.ex}`);
+    check('review mode, "something else": send to a physio or doctor first', !!stop.stop, `${stop.stop}`);
     check('clinician mode lists the report and what was ticked', /Scan reports/.test(stop.clBlock || '') && /Ticked: Something else/.test(stop.clBlock || ''), stop.clBlock);
     check('mark as read: named, holds lifted, never affects the plan', stop.reviewed?.status === 'reviewed' && stop.reviewed.review?.name === 'Sara Ahmed' && stop.reviewed.review.clears === true && stop.reviewed.affectsPlan === false, JSON.stringify(stop.reviewed?.review));
     check('mark as read is written to the programme log', /marked a scan report as read/.test(stop.plan || ''));
