@@ -3128,9 +3128,10 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
   background: var(--surface-2); border: 1px solid var(--line); color: var(--text); cursor: pointer; font: inherit; }
 .lg4-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lg4-h { font: 600 .72rem/1.2 var(--f-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.lg4-val { display: flex; align-items: baseline; gap: 6px; }
+.lg4-val { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 0; }
+.lg4-val b, .lg4-val small { white-space: nowrap; }
 .lg4-val b { font: 700 1.5rem/1.1 var(--f-data, var(--f-body)); font-variant-numeric: tabular-nums; }
-.lg4-big .lg4-val b { font-size: 2.1rem; }
+.lg4-big .lg4-val b { font-size: 2rem; }
 .lg4-val small { color: var(--text-2); font-size: .8rem; }
 .lg4-sub { font-size: .82rem; color: var(--text-2); }
 .lg4-line { font-size: .8rem; color: var(--muted); }

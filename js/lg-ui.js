@@ -44,7 +44,10 @@ function tileMet(m) {
   const r = m.met; if (r.status === 'hidden') return null;
   if (r.status === 'ineligible') return { big: '—', sub: 'Not used now', line: r.reason === 'pregnancy' ? 'Not used during pregnancy. Your results stay in Blood results.' : 'For adults.' };
   if (r.status === 'no-data') return { big: '—', sub: 'Five metabolic checks', line: 'Add your results.' };
-  return { big: r.detail.n < 5 ? `${r.detail.n} of 5` : `${r.detail.k} of 5`, unit: r.detail.n < 5 ? 'checked' : 'flagged', sub: r.detail.label, line: r.detail.review ? 'Worth going through with a clinician.' : r.coverage.missing.length ? `Next: ${L.MET_LABEL[r.coverage.missing[0]]}.` : 'All five checked.', strip: true };
+  // Brief §5 wording: complete → "k of 5 flagged"; incomplete → "n of 5 checked · k flagged". Each said once.
+  const full = r.detail.n === 5;
+  return { big: full ? `${r.detail.k} of 5` : `${r.detail.n} of 5`, unit: full ? 'flagged' : 'checked', sub: full ? 'All five checked' : `${r.detail.k} flagged so far`,
+    line: r.detail.review ? 'Worth going through with a clinician.' : !full ? `Next: ${L.MET_LABEL[r.coverage.missing[0]]}.` : r.detail.k ? 'Open to see which.' : 'None flagged.', strip: true };
 }
 function tileRec(m) {
   const r = m.rec; if (r.status === 'hidden') return null;

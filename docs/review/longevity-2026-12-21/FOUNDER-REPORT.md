@@ -49,7 +49,7 @@ Longevity can now show four results, in this order: **Biological Age, Fitness Ag
 | All 243 metabolic combinations; all 2,401 recovery answer sets; [2,3,4,3]×3 → 67 | all pass |
 | `tests/lg-core.test.mjs` | 128 checks pass |
 | `tests/lg-privacy.test.mjs` (nothing leaves the phone, all switches off) | 49 checks pass |
-| `tests/lg-four-ui.cjs` (browser: 7 states, urgent hold, 44 px targets, keyboard focus, wording) | see the final run note below |
+| `tests/lg-four-ui.cjs` (browser: switch off = unchanged, 7 states, urgent hold, hide/restore, 44 px targets, keyboard focus, wording) | **all pass** (Chromium, 390 px). The first run failed only on the test's own text matching, fixed; the screenshots then showed large values wrapping mid-number, also fixed. |
 | **Simulation**: 100,000 scenarios (70,009 women), 4,000 edge cases, 1,000 people followed over days 1/7/30/90/365 | **1,357,289 checks, 0 failed** (`sim-results.json`) |
 | Full unit suite on this branch | 510 of 516 passed first time. The 6 failures: 5 were a missing library link in this new copy of the app (all pass once linked), and 1 was the data register, fixed above. |
 
