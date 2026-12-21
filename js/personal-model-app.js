@@ -8,7 +8,7 @@ import { measured } from './readyone.js';
 import { nightSleepMin } from './health.js';
 import { dayPlan } from './plan-change.js';
 import { pauseOn } from './opportunity.js'; // cycle-safe: opportunity.js imports this module too; both only call at run time
-import { planDayFacts, sessionIndex, isDone } from './evidence.js'; // run-time only (21 Dec 2026)
+import { planDayFacts, sessionIndex, isDone, recordWhy } from './evidence.js'; // run-time only (21 Dec 2026)
 
 const DAY = 864e5;
 /** Which digest fields come from which data source (Settings → "What the brain uses" switches). Sleep belongs to the
@@ -238,6 +238,11 @@ export function trainAsk(S, now = Date.now()) {
   // 20 Dec 2026 (journey brief §3, check 07; found by the 100,000-scenario suite): after Finish, or during a pause the
   // person chose, routine prompts stop. js/opportunity.js pauseOn is the one rule for both (a newer goal ends an old finish).
   if (pauseOn(S, day)) return null;
+  // 21 Dec 2026 (QK 4.7 B1-3 follow-up): working sets logged with no Finish leave the plan "started"; that person trained,
+  // so the evening question stays away (the app offers Resume). Working = a valid set (js/evidence.js recordWhy) that is
+  // not a warm-up (type 'W') and has reps; a warm-up alone still gets the question.
+  if (planDayFacts(S, day).status === 'started' && (S.sessions || []).some(x => x && x.type !== 'W' && Number(x.reps) > 0
+    && recordWhy('set', x, now) === null && dayKey(+x.at) === day)) return null;
   const o = (opportunities(S, day, day)[day] || []).find(x => x.id === 'plan');
   return o && o.status === 'unknown' ? { day, yesterday } : null;
 }

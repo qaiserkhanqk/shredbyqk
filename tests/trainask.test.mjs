@@ -20,7 +20,9 @@ const person = (time = '18:30') => ({ profile: {}, plan: { days: [1, 3, 5], time
   check('next morning before noon: asked about yesterday', JSON.stringify(PMA.trainAsk(S, at(tue, '08:00'))) === JSON.stringify({ day: mon, yesterday: true }));
   check('next day after noon: not asked any more', PMA.trainAsk(S, at(tue, '13:00')) === null);
   check('not a planned day: never asked', PMA.trainAsk(S, at(tue, '21:00')) === null);
-  const L = person(); L.sessions.push({ at: at(mon, '18:40'), ex: 'squat' });
+  // 21 Dec 2026 (QK 4.7 B1-3 follow-up): a logged set has reps and weight (a bare { at, ex } is not a set under the shared
+  // rule, js/evidence.js); no Finish tapped, which is the case this check is about. Assertion unchanged.
+  const L = person(); L.sessions.push({ at: at(mon, '18:40'), ex: 'squat', reps: 8, kg: 40 });
   check('trained and logged: not asked', PMA.trainAsk(L, at(mon, '21:00')) === null);
   const I = person(); I.dayBrain = { days: { [mon]: { ill: true } } };
   check('held for illness: not asked', PMA.trainAsk(I, at(mon, '21:00')) === null);

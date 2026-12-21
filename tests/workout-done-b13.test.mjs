@@ -5,7 +5,7 @@
 // Synthetic person; Monday 14 Dec 2026 is planned (plan days Mon/Wed/Fri); "now" is Thursday 17 Dec 2026 10:00 local.
 import * as OPP from '../js/opportunity.js';
 import * as EV from '../js/evidence.js';
-import { opportunities } from '../js/personal-model-app.js';
+import { opportunities, trainAsk } from '../js/personal-model-app.js';
 import { dayWins } from '../js/wins.js';
 let pass = 0, fail = 0; const check = (n, c, x = '') => { if (c) { pass++; console.log('ok  ', n); } else { fail++; console.log('FAIL', n, x); } };
 const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime();
@@ -83,4 +83,11 @@ const pm = S => (opportunities(S, MON, MON)[MON] || []).find(o => o.src === 'pla
 { const S = base(), T = at(16, 7), w = { ...W('a14', 16, 7) }; S.sessions.push(set(w, 16, 7, 10));
   const r = OPP.range(S, '2026-12-16', '2026-12-16', at(16, 9))[0];
   check('today, sets but no finish: planned with started (offer Resume)', r.status === 'planned' && r.started === true, JSON.stringify(r)); }
+// 21 Dec 2026 (found by the full unit suite, trainask "trained and logged: not asked"): working sets logged with no
+// Finish are "started"; the evening "Did you train?" question must not ask someone who visibly trained (the app offers
+// Resume instead). A warm-up alone still gets the question.
+{ const S = base(), w = W('a20', 14, 18); S.sessions.push(set(w, 14, 18, 10), set(w, 14, 18, 15));
+  check('working sets, no finish: not asked "Did you train?"', trainAsk(S, at(14, 21)) === null, JSON.stringify(trainAsk(S, at(14, 21)))); }
+{ const S = base(), w = W('a21', 14, 18); S.sessions.push(set(w, 14, 18, 5, { kg: 20, type: 'W' }));
+  check('warm-up only: still asked "Did you train?"', JSON.stringify(trainAsk(S, at(14, 21))) === JSON.stringify({ day: MON, yesterday: false }), JSON.stringify(trainAsk(S, at(14, 21)))); }
 console.log(`workout-done-b13: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
