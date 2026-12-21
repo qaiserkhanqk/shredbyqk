@@ -140,7 +140,7 @@ changes. Browser emulation, Asia/Dubai unless stated.
 | `nutrition-layout-1215.cjs` | 32 / 32 |
 | `first-screens.cjs` | 34 / 34 |
 | `food-bar-isolation.cjs` | 35 / 35 |
-| `snap-review-1219.cjs` | 44 passed, no failures |
+| `snap-review-1219.cjs` | 68 / 68 |
 
 Unit, after the same changes: `assist-lang` (6 new checks), `assist`, `chat-assistant-harness`, `syntax` (567 files),
 `wording-sweep`, `sw`: all pass.

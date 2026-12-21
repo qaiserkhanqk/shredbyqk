@@ -10,14 +10,14 @@ mock-up. Made with `tools/walkthrough.cjs` (re-run it to reproduce them).
 
 | # | Screen | What to look at |
 |---|---|---|
-| 1 | ![](walkthrough/01-first-visit-welcome.png) | **First visit.** Two ways in: try something without an account, or build a plan. Camera privacy line and privacy policy on the first screen. |
-| 2 | ![](walkthrough/02-home-after-short-sign-up.png) | **Home after the short sign-up.** Today's workout and one main button. Steps, meals and sleep say "no data yet" instead of showing a made-up zero. |
-| 3 | ![](walkthrough/03-training.png) | **Training.** First exercise, set 1 of 4, proposed weight with "No earlier set", and "This hurts" next to the start button. |
-| 4 | ![](walkthrough/04-nutrition.png) | **Nutrition.** "0 kcal logged", water, one main button. Supplements say no dose is shown without an age on file. |
-| 5 | ![](walkthrough/05-mood-check-support-at-answer-time.png) | **Mood check, item 9 answered "Several days"** (synthetic). The support box appears as soon as that answer is tapped, before the check is finished (B1-1): UAE and Pakistan emergency numbers, "talk to someone today", stored on the phone. |
-| 6 | ![](walkthrough/06-brain-sleep-tile-with-the-night-date.png) | **Brain sleep tile** with a device night that ended three days ago: titled "Latest night saved", "woke Dec 18, 2026 (3 days ago)", "No night saved since then" (B1-5). Before the fix it said "Last night". |
-| 7 | ![](walkthrough/07-chat-answered-in-urdu.png) | **Chat in Urdu.** Written to in Urdu script, Muhammad answers in Urdu with the workout. Urdu lines now run right to left, including the one starting with "QK" (B2-2). Exercise names stay in English, left to right. |
-| 8 | ![](walkthrough/08-nutrition-in-urdu.png) | **Nutrition in Urdu**, using the page's own اردو button: the page turns right to left. The walkthrough found three faults here, now fixed (B2-4): the water figure read "L / 2 L 0", English sentences showed their full stop first, and the day strip opened on 8–14 December with today off screen. Most of this page's text is still English. |
+| 1 | ![](walkthrough/01-first-visit-welcome.jpg) | **First visit.** Two ways in: try something without an account, or build a plan. Camera privacy line and privacy policy on the first screen. |
+| 2 | ![](walkthrough/02-home-after-short-sign-up.jpg) | **Home after the short sign-up.** Today's workout and one main button. Steps, meals and sleep say "no data yet" instead of showing a made-up zero. |
+| 3 | ![](walkthrough/03-training.jpg) | **Training.** First exercise, set 1 of 4, proposed weight with "No earlier set", and "This hurts" next to the start button. |
+| 4 | ![](walkthrough/04-nutrition.jpg) | **Nutrition.** "0 kcal logged", water, one main button. Supplements say no dose is shown without an age on file. |
+| 5 | ![](walkthrough/05-mood-check-support-at-answer-time.jpg) | **Mood check, item 9 answered "Several days"** (synthetic). The support box appears as soon as that answer is tapped, before the check is finished (B1-1): UAE and Pakistan emergency numbers, "talk to someone today", stored on the phone. |
+| 6 | ![](walkthrough/06-brain-sleep-tile-with-the-night-date.jpg) | **Brain sleep tile** with a device night that ended three days ago: titled "Latest night saved", "woke Dec 18, 2026 (3 days ago)", "No night saved since then" (B1-5). Before the fix it said "Last night". |
+| 7 | ![](walkthrough/07-chat-answered-in-urdu.jpg) | **Chat in Urdu.** Written to in Urdu script, Muhammad answers in Urdu with the workout. Urdu lines now run right to left, including the one starting with "QK" (B2-2). Exercise names stay in English, left to right. |
+| 8 | ![](walkthrough/08-nutrition-in-urdu.jpg) | **Nutrition in Urdu**, using the page's own اردو button: the page turns right to left. The walkthrough found three faults here, now fixed (B2-4): the water figure read "L / 2 L 0", English sentences showed their full stop first, and the day strip opened on 8–14 December with today off screen. Most of this page's text is still English. |
 
 **Where Urdu is supported today:** chat replies (Urdu script, Roman Urdu), the Nutrition page and Urdu food search, the
 mood check's crisis line, and short spoken workout cues (Settings, "Coaching voice language"). The rest of the app is in
