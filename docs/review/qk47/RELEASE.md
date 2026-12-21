@@ -7,8 +7,9 @@
 - All five Batch 1 defects are fixed with regression tests; the affected unit and browser suites pass (see
   `CHANGELOG.md`). The mood check must still carry the clinical-review notice in internal builds.
 - **Blocker for merging:** 13 older unit checks fail on this branch until QK decides when a workout counts as done
-  (`DECISION.md` decision 4, `CHANGELOG.md` B1-3 "Open"). Five more unit files fail on both builds only because
-  `@anthropic-ai/sdk` is not installed on this Mac.
+  (`DECISION.md` decision 4, `CHANGELOG.md` B1-3 "Open"). Six more unit files (photoserver, security, voicefood, foodclaude,
+  voicetier, gemini-photo) fail on both builds only because `@anthropic-ai/sdk` is not installed on this Mac. Full unit
+  suite, Asia/Dubai: 518 files; apart from these ten, all pass (study100k-evaluator and -ledger run in Dubai only).
 - Before merging: run `npm run test:unit` and the browser suite once more on the merged branch, and the iPhone device
   checks already listed in `docs/review/prelaunch-2026-12-20/FOUNDER-REPORT.md`.
 
