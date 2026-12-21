@@ -51,7 +51,8 @@ export const PERSONAL = {
   'nutrition': ['food', 'mine', 'ticks', 'bowls', 'gut', 'gutGuide', 'suppCheck'],
   'mind and wellbeing': ['moodLog', 'moodCare', 'moodSkip', 'mind', 'mindLog', 'mindReply', 'mindShare', 'mindTools', 'mindPending', 'mindAdapt', 'brain', 'brainCheck', 'worry', 'reflect', 'calm', 'calmRemind', 'help', 'memory', 'remember', 'barrier', 'care', 'reported'],
   'sleep, recovery and daily check-ins': ['readiness', 'checkins', 'checkin', 'checkinLog', 'dayBrain', 'pmodel', 'modelCoverage', 'life', 'acts', 'habits'],
-  'blood biomarkers and longevity': ['bloods', 'bloodPlan', 'hormones', 'hearing'],
+  // lg: QK Longevity preview inputs (fitness answers, waist/BP/treatment, draw ages, hidden choices), 21 Dec 2026
+  'blood biomarkers and longevity': ['bloods', 'bloodPlan', 'hormones', 'hearing', 'lg'],
   'skin, scalp and hair': ['beauty', 'skin', 'skinCheck'],
   'family health': ['family', 'familyUnshare'],
   'menstrual cycle (the records themselves are in the encrypted Cycle store)': ['cycleFlag'],
@@ -111,6 +112,8 @@ export const STORES = {
     'shred_skeleton_lod_v1', 'shred_barcodes_v1', 'shred_errors_v1', 'shred_deep_key', 'shred-mind-view', 'shred_scenario', 'shred_scenario_cycle', 'shred_scenarios_owner', 'shred_owner_preview', 'shred_owner_preview_on',
     'shred_cycle_keys_scenario', 'shred-studio', 'qk_lock_v1', 'qk_precision', 'qk_voice', 'qk_voice_bad', 'qk_studio', 'qk_unfold', 'qk_openfolds', 'qk_muted', 'qk_dict_lang', 'qk_angles', 'qk_trackcompare', 'qk_atlas',
     'qk_cycle_home_discreet', 'qk_heard', 'qk_ws_reword',
+    // QK Longevity preview switches only (js/lg-flags.js): on/off choices, no health data
+    'shred_lg_flags_v1',
     // food AI consent: kept per account inside the record (js/owner.js consentOf, 20 Dec 2026), so it is not one
     // person's history and a second account never inherits it
     'shred_food_cloud_v1', 'shred_ai_food_ok_v1',

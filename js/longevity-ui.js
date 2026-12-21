@@ -9,7 +9,8 @@ import * as BIO from './biology.js';
 import * as LH from './lghome.js'; // Your next step, What changed, Your health records (15 Dec 2026)
 import { initBloods, renderBloods } from './bloods-ui.js';
 import { initFamily, renderFamily } from './family-ui.js';
-import * as GG from './gutguide.js'; // Gut health row (18 Dec 2026)
+import * as GG from './gutguide.js';
+import { lgOn, renderLgFour } from './lg-ui.js'; // QK Longevity preview: four results (21 Dec 2026, default off) // Gut health row (18 Dec 2026)
 
 let X = null;
 const $ = q => document.querySelector(q);
@@ -112,5 +113,12 @@ export function renderLongevity() {
     <div class="bio-grid lg-records">${list.join('')}${rows.some(r => r.id === 'gut') ? '' : gutRow(S)}</div>
     ${leverHTML(S)}
     <p class="muted small" style="margin:0">Patterns from your own readings. Not a diagnosis.</p>`;
+  // QK Longevity preview (21 Dec 2026, LG_FLAGS.overview, default OFF): the four results, after the existing next step
+  // (which carries any safety alert) and before the records. Off: nothing here runs and the screen is unchanged.
+  if (lgOn()) {
+    const host = document.createElement('div'); host.id = 'lgFourHost';
+    const anchor = $('#lgNext'); if (anchor) anchor.after(host); else $('#lgBio').prepend(host);
+    renderLgFour(host, { S, save: () => X.persist?.(), now: Date.now(), tz: S.profile?.tz });
+  }
   PU.renderPicture(S);
 }

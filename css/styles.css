@@ -3119,3 +3119,36 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 }
 }
 }
+
+/* QK Longevity preview: four results (21 Dec 2026, js/lg-ui.js; shown only with LG_FLAGS.overview). Completeness rings
+   only, never a "good health" colour; flagged / clear / not checked carry a symbol and a word, not colour alone. */
+.lg4 { display: flex; flex-direction: column; gap: 12px; }
+.lg4-ages, .lg4-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lg4-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 44px; text-align: left; padding: 14px; border-radius: 16px;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--text); cursor: pointer; font: inherit; }
+.lg4-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lg4-h { font: 600 .72rem/1.2 var(--f-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lg4-val { display: flex; align-items: baseline; gap: 6px; }
+.lg4-val b { font: 700 1.5rem/1.1 var(--f-data, var(--f-body)); font-variant-numeric: tabular-nums; }
+.lg4-big .lg4-val b { font-size: 2.1rem; }
+.lg4-val small { color: var(--text-2); font-size: .8rem; }
+.lg4-sub { font-size: .82rem; color: var(--text-2); }
+.lg4-line { font-size: .8rem; color: var(--muted); }
+.lg4-ring { width: 26px; height: 26px; align-self: center; }
+.lg4-ring-bg { fill: none; stroke: var(--line); stroke-width: 4; }
+.lg4-ring-fg { fill: none; stroke: var(--info); stroke-width: 4; stroke-linecap: round; }
+.lg4-next { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
+.lg4-strip { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lg4-strip li { display: flex; align-items: center; gap: 8px; font-size: .88rem; }
+.lg4-dot { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-weight: 700; font-size: .78rem; border: 1px solid var(--line); }
+.lg4-strip li[data-s="flagged"] .lg4-dot { color: var(--warn); border-color: var(--warn); }
+.lg4-strip li[data-s="clear"] .lg4-dot { color: var(--text-2); }
+.lg4-strip li[data-s="unknown"] .lg4-dot { color: var(--muted); border-style: dashed; }
+.lg4-cmp { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 12px 0; }
+.lg4-cmp > div:not(.lg4-line) { display: flex; flex-direction: column; gap: 2px; }
+.lg4-cmp b { font: 700 1.8rem/1 var(--f-data, var(--f-body)); font-variant-numeric: tabular-nums; }
+.lg4-cmp .lg4-line { height: 2px; background: var(--line); }
+.lg4-fs { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 0; }
+.lg4-hist, .lg4-inputs { margin: 4px 0; padding-left: 18px; }
+@media (max-width: 360px) { .lg4-ages, .lg4-pair { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .lg4-tile { transition: none; } }

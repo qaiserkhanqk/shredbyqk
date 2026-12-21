@@ -39,6 +39,8 @@ const NAMES = {
   plt: [/\b(platelets?(\s+count)?|plt|thrombocytes?)\b/i, /mean\s+platelet|\bmpv\b|\bpdw\b|plateletcrit|\bpct\b|large|distribution|volume/i],
   neut: [/\b(neutrophils?|neut|anc)\b/i, /lymph/i],
   lymph: [/\b(lymphocytes?|lymph)\b/i, /atypical|reactive|neutro/i],
+  // 21 Dec 2026: the same name with a % unit is the percentage (Biological Age input); the count keeps its own id.
+  lymphpct: [/\b(lymphocytes?|lymph)\b/i, /atypical|reactive|neutro/i],
   tsh: [/\b(tsh|thyroid\s+stimulating\s+hormone)\b/i, /receptor|antibod|\btrab\b/i],
   ft4: [/\b(free\s+t4|ft4|f\.\s*t4|free\s+thyroxine)\b/i],
   ft3: [/\b(free\s+t3|ft3|f\.\s*t3|free\s+tri-?iodothyronine)\b/i, /reverse/i],

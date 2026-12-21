@@ -1,0 +1,234 @@
+// QK Longevity screens (21 Dec 2026, QK Longevity master brief §2): the four results on Longevity / My Health, one next
+// action, and a detail for each one tap away. Shown only with LG_FLAGS.overview (js/lg-flags.js); off, nothing here
+// runs. Numbers come from js/lg-model.js only. Private: nothing here is sent, synced, shared or logged.
+import * as L from './lg-core.js';
+import { lgModel } from './lg-model.js';
+import { readLgFlags } from './lg-flags.js';
+import { marker } from './bloods.js';
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDate = iso => { if (!iso) return ''; const d = new Date(`${iso}T12:00:00Z`); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
+const TITLE = { bio: 'Biological Age', fit: 'Fitness Age', met: 'Metabolic Health', rec: 'Recovery Health' };
+let view = 'overview', demoSpecialist = [];
+// Actions that open an existing screen (the app's own [data-go] handler navigates); the rest open a detail here.
+const SCREEN_OF = { 'add-blood-report': 'bloods', 'add-marker': 'bloods', 'review-results': 'bloods', 'review-blood': 'bloods', urgent: 'bloods', 'check-in': 'today', 'plan-tonight': 'today' };
+
+export const lgOn = (storage, search) => readLgFlags(storage, search).overview === true;
+
+/** A small completion ring (completeness only, never "good health"). */
+function ring(have, need, label) {
+  const p = need ? Math.max(0, Math.min(1, have / need)) : 0, C = 2 * Math.PI * 15;
+  return `<svg class="lg4-ring" viewBox="0 0 36 36" role="img" aria-label="${esc(label)}"><circle cx="18" cy="18" r="15" class="lg4-ring-bg"/><circle cx="18" cy="18" r="15" class="lg4-ring-fg" stroke-dasharray="${(C * p).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 18 18)"/></svg>`;
+}
+function tileBio(m) {
+  const b = m.bio;
+  if (b.status === 'hidden') return null;
+  if (b.status === 'ready') return { big: `${b.detail.rounded}`, unit: 'years', sub: 'Blood-based estimate', line: `Age on ${fmtDate(b.sampleDate)}: ${b.detail.ageAtDraw}. Based on 9 blood markers.` };
+  if (b.status === 'urgent-hold') return { big: '—', sub: 'Withheld', line: 'A result needs attention first. See your blood results.' };
+  if (b.status === 'partial') return { big: `${b.coverage.have} of 9`, sub: 'markers confirmed', line: `Missing: ${L.BIO_LABEL[b.coverage.missing[0]]}${b.coverage.missing.length > 1 ? ` and ${b.coverage.missing.length - 1} more` : ''}.`, ring: [b.coverage.have, 9] };
+  if (b.status === 'needs-confirmation') return { big: '—', sub: 'Needs review', line: b.reason === 'draw-unconfirmed' ? 'Confirm these results are from one blood draw.' : b.reason === 'age-at-draw' ? 'Confirm your age on the sample date.' : 'One result needs checking against your report.' };
+  if (b.status === 'conflict') return { big: '—', sub: 'Two different values', line: 'The same test has two values for one draw. Review them.' };
+  if (b.status === 'ineligible') return { big: '—', sub: 'Not available', line: 'This estimate is for ages 20 to 84 at the sample date.' };
+  const hist = m.bioHistory.length ? `Last estimate ${m.bioHistory.at(-1).rounded} on ${fmtDate(m.bioHistory.at(-1).date)} (historical).` : 'Add a blood report to see this.';
+  return { big: '—', sub: 'No blood results yet', line: hist };
+}
+function tileFit(m) {
+  const f = m.fit; if (f.status === 'hidden') return null;
+  if (f.status === 'ready') { const band = f.detail.band; return { big: band ? (band.kind === 'band' ? band.bands[0] : band.kind === 'between' ? band.bands.join(' / ') : band.kind === 'above-highest' ? 'Above 20–29' : 'Below 70+') : '—', unit: band?.kind === 'band' || band?.kind === 'between' ? 'age group' : '', sub: 'Aerobic fitness estimate', line: band ? band.label + '.' : 'Age comparison not available over 90.' }; }
+  if (f.status === 'partial') return { big: `${f.coverage.have} of 5`, sub: 'answers', line: 'A few questions to estimate it.', ring: [f.coverage.have, 5] };
+  if (f.status === 'needs-confirmation') return { big: '—', sub: 'Needs a seated resting pulse', line: 'Sit quietly for 5 minutes, then count your pulse.' };
+  if (f.status === 'ineligible') return { big: '—', sub: 'Not available', line: f.reason === 'pregnancy' ? 'Not used during pregnancy.' : 'For adults 20 and over.' };
+  return { big: '—', sub: 'Not estimated yet', line: 'Answer 5 short questions.' };
+}
+function tileMet(m) {
+  const r = m.met; if (r.status === 'hidden') return null;
+  if (r.status === 'ineligible') return { big: '—', sub: 'Not used now', line: r.reason === 'pregnancy' ? 'Not used during pregnancy. Your results stay in Blood results.' : 'For adults.' };
+  if (r.status === 'no-data') return { big: '—', sub: 'Five metabolic checks', line: 'Add your results.' };
+  return { big: r.detail.n < 5 ? `${r.detail.n} of 5` : `${r.detail.k} of 5`, unit: r.detail.n < 5 ? 'checked' : 'flagged', sub: r.detail.label, line: r.detail.review ? 'Worth going through with a clinician.' : r.coverage.missing.length ? `Next: ${L.MET_LABEL[r.coverage.missing[0]]}.` : 'All five checked.', strip: true };
+}
+function tileRec(m) {
+  const r = m.rec; if (r.status === 'hidden') return null;
+  if (r.status === 'ready') return { big: `${r.value}`, unit: '/100', sub: r.detail.label, line: r.detail.band + '.', ring: [r.value, 100], ringLabel: `Recovery Health ${r.value} out of 100` };
+  return { big: `${r.coverage.have} of 3`, sub: 'check-ins', line: 'Three full morning check-ins in 7 days give a weekly result.', ring: [r.coverage.have, 3] };
+}
+function strip(m) {
+  const c = m.met.detail?.criteria; if (!c) return '';
+  const word = { flagged: 'flagged', clear: 'clear', unknown: 'not checked' };
+  return `<ul class="lg4-strip" aria-label="Five metabolic checks">${L.MET_CRITERIA.map(k => `<li data-s="${c[k].status}"><span class="lg4-dot" aria-hidden="true">${c[k].status === 'flagged' ? '!' : c[k].status === 'clear' ? '✓' : '?'}</span><span>${esc(L.MET_LABEL[k])}: ${word[c[k].status]}</span></li>`).join('')}</ul>`;
+}
+function tileHTML(key, t, prominent) {
+  if (!t) return '';
+  const label = `${TITLE[key]}: ${t.big}${t.unit ? ' ' + t.unit : ''}. ${t.sub}. ${t.line}`;
+  return `<button type="button" class="lg4-tile${prominent ? ' lg4-big' : ''}" data-lg4="${key}" aria-label="${esc(label)}">
+    <span class="lg4-h">${TITLE[key]}</span>
+    <span class="lg4-val">${t.ring ? ring(t.ring[0], t.ring[1], t.ringLabel || `${t.ring[0]} of ${t.ring[1]}`) : ''}<b>${esc(t.big)}</b>${t.unit ? `<small>${esc(t.unit)}</small>` : ''}</span>
+    <span class="lg4-sub">${esc(t.sub)}</span><span class="lg4-line">${esc(t.line)}</span></button>`;
+}
+
+export function overviewHTML(m, month = '') {
+  const sup = !!m.next.suppressReassurance;
+  const tb = tileBio(m), tf = tileFit(m), tm = tileMet(m), tr = tileRec(m);
+  // An urgent pathway suppresses reassuring age messaging: the Biological Age tile then only says it is withheld.
+  const bioT = sup && m.bio.status === 'ready' ? { big: '—', sub: 'Withheld', line: 'Something needs attention first.' } : tb;
+  const hiddenKeys = Object.entries({ bio: m.bio, fit: m.fit, met: m.met, rec: m.rec }).filter(([, r]) => r.status === 'hidden').map(([k]) => k);
+  return `<section class="card lg4" id="lgFour" aria-labelledby="lgFourH">
+    <span class="eyebrow" id="lgFourH">Your four results</span>
+    <div class="lg4-ages">${tileHTML('bio', bioT, true)}${tileHTML('fit', tf, true)}</div>
+    <div class="lg4-pair">${tileHTML('met', tm, false)}${tileHTML('rec', tr, false)}</div>
+    ${m.next.id !== 'none' ? `<div class="lg4-next" id="lgFourNext"><p class="small" style="margin:0">${esc(nextWhy(m))}</p><button type="button" class="cta" ${SCREEN_OF[m.next.id] ? `data-go="${SCREEN_OF[m.next.id]}"` : `data-lg4act="${esc(m.next.id)}"`}>${esc(m.next.label)}</button></div>` : ''}
+    ${month}${hiddenKeys.length ? `<details class="fold lg4-hidden"><summary class="small">Hidden results (${hiddenKeys.length})</summary>${hiddenKeys.map(k => `<button type="button" class="linkbtn" data-lg4show="${k}">Show ${TITLE[k]} again</button>`).join('')}</details>` : ''}
+    <p class="muted small" style="margin:0">Private to you. Estimates from your own records, not a diagnosis.</p></section>`;
+}
+function nextWhy(m) {
+  const n = m.next;
+  if (n.suppressReassurance) return n.why;
+  if (n.id === 'clinician-review') return `${m.met.detail.k} of the five metabolic checks are flagged. A clinician can go through them with you.`;
+  if (n.id === 'add-marker') return `Your blood report is missing ${L.BIO_LABEL[n.marker]}.`;
+  if (n.id === 'review-results') return 'Some blood results need a quick check against your report.';
+  if (n.id === 'confirm-age') return 'We need your age on the day of the blood test.';
+  if (n.id === 'add-blood-report') return 'Biological Age needs one blood report with 9 markers.';
+  if (n.id === 'check-fitness') return 'Five quick answers estimate your aerobic fitness.';
+  if (n.id === 'check-in') return 'A morning check-in takes four taps.';
+  if (n.id === 'add-input' || n.id === 'add-results') return 'Metabolic Health needs a few measurements.';
+  return 'Keep your weekly check-ins going.';
+}
+
+/* --------------------------------------------------------------- monthly summary --------------------------------------------------------------- */
+// Brief §9 monthly report rules: what was measured, what changed, what is missing. No ranking, no streaks, no blame;
+// a week without three full check-ins says so instead of showing a number. Recomputed from the same model, never stored.
+export function monthHTML(S, m, { now, tz }) {
+  const weeks = [0, 7, 14, 21].map(off => { const t = L.localDate(now - off * 864e5, tz); return { t, r: L.recoveryHealth(S.readiness || [], { today: t, tz, isEstimate: e => !!e?.est || e?.source === 'one-tap' }) }; });
+  const monthAgo = L.localDate(now - 30 * 864e5, tz), bioMonth = m.bioHistory.filter(p => p.date >= monthAgo);
+  const fitDate = S.lg?.fit?.date, metDate = S.lg?.metab?.bp?.date || S.lg?.metab?.waistDate;
+  return `<details class="fold" id="lgMonth"><summary>Your month</summary>
+    <ul class="small lg4-hist">${weeks.map(w => `<li>Week to ${esc(fmtDate(w.t))}: ${w.r.status === 'ready' ? `Recovery Health ${w.r.value} (${esc(w.r.detail.band.toLowerCase())})` : 'not enough full check-ins for a number'}</li>`).join('')}</ul>
+    <p class="small" style="margin:0">${bioMonth.length ? `Blood-based estimate this month: ${bioMonth.map(p => `${p.rounded} on ${esc(fmtDate(p.date))}`).join(', ')}.` : 'No new blood report this month.'}
+      ${fitDate ? ` Fitness answers last updated ${esc(fmtDate(fitDate))}.` : ' Fitness Age not estimated yet.'}${metDate ? ` Metabolic measurements dated ${esc(fmtDate(metDate))}.` : ''}</p>
+    <p class="small muted" style="margin:0">A summary of your own records. It does not rank you against anyone.</p></details>`;
+}
+
+/* ------------------------------------------------------------------ details ------------------------------------------------------------------ */
+function back() { return `<button type="button" class="back" data-lg4back="1">‹ Your four results</button>`; }
+function hideBtn(key) { return `<button type="button" class="linkbtn" data-lg4hide="${key}">Hide ${TITLE[key]}</button>`; }
+function bioDetail(m, S) {
+  const b = m.bio, col = m.bioCol, cov = b.coverage || { have: 0, need: 9, missing: L.BIO_MARKERS };
+  let body = '';
+  if (b.status === 'urgent-hold') body = `<div class="alert urgent"><b>A blood result needs attention first</b><span class="small">Open your blood results to see what to do. The estimate is not shown while this is open.</span></div><button type="button" class="cta" data-go="bloods">Open blood results</button>`;
+  else if (b.status === 'ready') {
+    const a = b.detail.ageAtDraw, v = b.detail.rounded;
+    body = `<div class="lg4-cmp" role="img" aria-label="Age on the sample date ${a}. Blood-based estimate ${v}.">
+      <div><span class="small muted">Age on ${esc(fmtDate(b.sampleDate))}</span><b>${a}</b></div><div class="lg4-line" aria-hidden="true"></div><div><span class="small muted">Blood-based estimate</span><b>${v}</b></div></div>
+      <p>At ${a}, your blood results corresponded to an estimated age of ${v} using this method. The comparison is based on population risk. It cannot tell you that your body changed by ${Math.abs(v - a)} year${Math.abs(v - a) === 1 ? '' : 's'}.</p>
+      <p class="small muted">${esc(b.explain)} Based on 9 blood markers from ${esc(fmtDate(b.sampleDate))}.</p>`;
+  } else if (b.status === 'needs-confirmation' && b.reason === 'draw-unconfirmed' && col) {
+    body = `<p>We found ${cov.have} of the 9 markers on ${esc(fmtDate(col.date))}. Are they all from <b>one</b> blood draw on that day?</p>
+      <label class="field">Your age on ${esc(fmtDate(col.date))}<input id="lg4Age" type="number" inputmode="numeric" min="1" max="120" step="1"></label>
+      <div class="btn-row"><button type="button" class="cta" data-lg4confirm="${esc(col.date)}">Yes, one blood draw</button><button type="button" class="ghost" data-go="bloods">Check my results</button></div>
+      <p class="small muted">Results from different days or different reports are never combined.</p>`;
+  } else if (b.status === 'needs-confirmation' && b.reason === 'age-at-draw' && col) {
+    body = `<label class="field">Your age on ${esc(fmtDate(col.date))}<input id="lg4Age" type="number" inputmode="numeric" min="1" max="120" step="1"></label><button type="button" class="cta" data-lg4age="${esc(col.drawId)}">Save age</button>`;
+  } else if (b.status === 'partial') {
+    body = `<div class="row" style="align-items:center;gap:12px">${ring(cov.have, 9, `${cov.have} of 9 markers confirmed`)}<b>${cov.have} of 9 confirmed</b></div>
+      <p>Missing: ${cov.missing.map(id => esc(L.BIO_LABEL[id])).join(', ')}.</p><button type="button" class="cta" data-go="bloods">Add ${esc(L.BIO_LABEL[cov.missing[0]])}</button>`;
+  } else if (b.status === 'no-data') body = `<p>Biological Age uses 9 markers from one blood report. Everything else in Longevity works without it.</p><button type="button" class="cta" data-go="bloods">Add blood report</button>`;
+  else body = `<p>${esc(b.status === 'conflict' ? 'The same test has two different values for one draw. Open your results and keep the right one.' : b.status === 'ineligible' ? 'This estimate is offered for ages 20 to 84 at the sample date.' : 'One result needs checking against your report before an estimate can be shown.')}</p><button type="button" class="cta" data-go="bloods">Review results</button>`;
+  const hist = m.bioHistory.length ? `<h3 class="lg-sub">Earlier estimates</h3><ul class="lg4-hist">${m.bioHistory.map(p => `<li>${esc(fmtDate(p.date))}: ${p.rounded} (age ${p.ageAtDraw})${b.status !== 'ready' || p.date !== b.sampleDate ? ' · historical' : ''}</li>`).join('')}</ul>` : '';
+  const used = col ? `<ul class="small lg4-inputs">${L.BIO_MARKERS.map(id => { const e = col.entries[id]; return `<li>${esc(L.BIO_LABEL[id])}: ${e ? `${esc(e.value ?? e.si)} ${esc(e.unit || marker(id)?.units[0] || '')}` : 'missing'}</li>`; }).join('')}</ul>` : '';
+  const spec = readLgFlags().specialist ? specialistHTML() : '';
+  return `${back()}<h2 class="display h2">Biological Age</h2>${body}
+    <details class="fold"><summary>How it works</summary><p class="small">The estimate compares your results with a large US population study. It gives the age at which people in that study had a similar estimated risk of dying in the next 10 years. It is not your personal chance of anything, an organ age or a lifespan.</p>
+      <p class="small">Method: clinical PhenoAge (Liu et al. 2018, corrected 2019; ${esc(L.BIO_METHOD)}-${esc(L.BIO_VERSION)}). Inputs: albumin, creatinine, fasting glucose, CRP, lymphocytes (%), MCV, RDW-CV, alkaline phosphatase, white cells and your age on the sample date. The studies were in the US: how well it fits Pakistan and the UAE has not been checked.</p>${used}</details>
+    ${hist}${spec}${hideBtn('bio')}`;
+}
+function specialistHTML() {
+  return `<details class="fold" id="lg4Spec"><summary>DNA and specialist reports</summary>
+    <p class="small">A genetic test reads the DNA letters. An epigenetic test reads chemical marks that change how cells use them. A normal blood test or a DNA file cannot give an epigenetic age. None of these change the four results here.</p>
+    <p class="small muted">Preview: entries are a demonstration on this phone only and are not saved.</p>
+    <div class="grid2"><label class="field">Kind<select id="lg4SpKind"><option value="epigenetic">Epigenetic age</option><option value="dunedinpace">DunedinPACE</option><option value="telomere">Telomere length</option><option value="genetic">Genetic test</option></select></label>
+      <label class="field">Method or clock<input id="lg4SpMethod" placeholder="e.g. GrimAge v2"></label>
+      <label class="field">Result<input id="lg4SpVal" inputmode="decimal"></label><label class="field">Unit<input id="lg4SpUnit" placeholder="years, rate, kb"></label></div>
+    <button type="button" class="ghost" data-lg4spec="add">Add (demo)</button>
+    <ul class="small">${demoSpecialist.map(s => `<li>${esc(s.kind)} · ${esc(s.method || 'method not named: unclassified')} · ${esc(s.value)} ${esc(s.unit)}</li>`).join('')}</ul></details>`;
+}
+function fitDetail(m, S) {
+  const f = m.fit, i = S.lg?.fit || {}, a = i.activity || {};
+  const res = f.status === 'ready' ? `<p><b>${esc(f.detail.band ? f.detail.band.label : 'Age comparison not available')}</b></p>
+      <p class="small muted">Estimated aerobic fitness ${f.detail.ecrf.toFixed(1)} mL/kg/min on ${esc(fmtDate(f.sampleDate))}, age ${f.detail.age}. ${f.detail.outsideOutcomeAges ? 'The study linking this estimate to health was in adults 30 to 74.' : ''}</p>` : '';
+  const num = (id, label, v, extra = '') => `<label class="field">${label}<input id="${id}" type="number" inputmode="decimal" value="${v ?? ''}" ${extra}></label>`;
+  return `${back()}<h2 class="display h2">Fitness Age</h2>${res}
+    <p class="small">Five answers estimate your aerobic fitness and compare it with healthy adults' averages by age group. No hard exercise test needed.</p>
+    <div class="grid2">${num('lg4FAge', 'Your age today', i.age, 'min="20" max="110" step="1"')}${num('lg4FWaist', 'Waist (cm), tape at the navel', i.waistCm)}${num('lg4FRhr', 'Resting pulse, sitting 5 min', i.rhr)}</div>
+    <fieldset class="lg4-fs"><legend class="small">In a usual week over the past year</legend><div class="grid2">
+      ${num('lg4FMd', 'Days with 30+ min moderate activity', a.modDays, 'min="0" max="7"')}${num('lg4FMm', 'Minutes on those days', a.modMinPerDay)}
+      ${num('lg4FVd', 'Days with 20+ min hard activity', a.vigDays, 'min="0" max="7"')}${num('lg4FVm', 'Minutes on those days', a.vigMinPerDay)}</div></fieldset>
+    <button type="button" class="cta" data-lg4fit="save">Save and estimate</button>
+    <details class="fold"><summary>How it works</summary><p class="small">HUNT Study equation (Nauman et al. 2017) for estimated fitness, compared with the average of healthy Norwegian adults of your sex in each age group (Loe et al. 2013). The nearest group average is shown. It is not a medical test and does not clear you for exercise.</p></details>${hideBtn('fit')}`;
+}
+function metDetail(m, S) {
+  const r = m.met, mm = S.lg?.metab || {}, t = mm.treat || {};
+  const tq = (k, label) => `<label class="field">${label}<select id="lg4T_${k}"><option value=""${t[k] == null ? ' selected' : ''}>Not sure</option><option value="yes"${t[k] === true ? ' selected' : ''}>Yes</option><option value="no"${t[k] === false ? ' selected' : ''}>No</option></select></label>`;
+  return `${back()}<h2 class="display h2">Metabolic Health</h2>
+    ${r.status === 'ineligible' ? `<p>${r.reason === 'pregnancy' ? 'The five checks are not used during pregnancy. Your results stay in Blood results.' : 'The five checks are for adults.'}</p>` : `<p><b>${esc(r.detail?.label || 'Add your results')}</b></p>${strip(m)}`}
+    ${r.detail?.review ? '<p>Three or more checks are flagged. That is worth going through with a clinician.</p>' : ''}
+    ${r.detail?.criteria?.bp?.by === 'treatment' ? '<p class="small">Treatment for blood pressure counts in this method, even when your reading is in range.</p>' : ''}
+    <p class="small">Fasting triglycerides, HDL and glucose come from your newest confirmed blood draw. Waist and blood pressure should be within 30 days of it.</p>
+    <div class="grid2"><label class="field">Waist reference<select id="lg4Region"><option value="">Not sure</option><option value="south-asian"${mm.region === 'south-asian' ? ' selected' : ''}>South Asian</option><option value="middle-east"${mm.region === 'middle-east' ? ' selected' : ''}>Middle Eastern</option></select></label>
+      <label class="field">Waist (cm)<input id="lg4MWaist" type="number" inputmode="decimal" value="${mm.waistCm ?? ''}"></label><label class="field">Waist date<input id="lg4MWaistD" type="date" value="${mm.waistDate || ''}"></label>
+      <label class="field">Blood pressure top<input id="lg4Sys" type="number" value="${mm.bp?.sys ?? ''}"></label><label class="field">Bottom<input id="lg4Dia" type="number" value="${mm.bp?.dia ?? ''}"></label>
+      <label class="field">Where measured<select id="lg4BpSet"><option value="">Choose</option><option value="clinic"${mm.bp?.setting === 'clinic' ? ' selected' : ''}>Clinic or clinician</option><option value="home-protocol"${mm.bp?.setting === 'home-protocol' ? ' selected' : ''}>Home, upper-arm cuff, seated, averaged</option></select></label>
+      <label class="field">BP date<input id="lg4BpD" type="date" value="${mm.bp?.date || ''}"></label></div>
+    <fieldset class="lg4-fs"><legend class="small">Do you take medicine specifically for…</legend><div class="grid2">${tq('tg', 'High triglycerides')}${tq('hdl', 'Low HDL')}${tq('bp', 'High blood pressure')}${tq('glucose', 'High blood sugar')}</div></fieldset>
+    <button type="button" class="cta" data-lg4met="save">Save</button>
+    <details class="fold"><summary>How it works</summary><p class="small">The five checks of the 2009 harmonised statement (Alberti et al.). Each is flagged, clear or not checked. A missing check is never counted as clear. It is a screen for a clinician to review, not a diagnosis or a percentage.</p></details>${hideBtn('met')}`;
+}
+function recDetail(m) {
+  const r = m.rec, c = r.detail?.components;
+  return `${back()}<h2 class="display h2">Recovery Health</h2>
+    ${r.status === 'ready' ? `<p><b>${r.value} out of 100</b> · ${esc(r.detail.band)} · ${esc(r.detail.label)}</p>
+      <ul class="small">${[['sleepQ', 'Sleep quality'], ['fatigue', 'Energy'], ['stress', 'Stress'], ['soreness', 'Soreness']].map(([k, n]) => `<li>${n}: ${Math.round(c[k])} of 100</li>`).join('')}</ul>`
+      : `<p>${r.coverage.have} of 3 full check-ins this week. Three give a weekly result.</p>`}
+    <p class="small">From your full morning check-ins only (sleep, energy, stress, soreness). A one-tap "how do you feel" still helps today's plan but does not count here. A good week never overrides how you feel today.</p>
+    <button type="button" class="cta" data-go="today">Do today's check-in</button>
+    <details class="fold"><summary>How it works</summary><p class="small">Each answer is 25%. A day is the average of four; the week is the average of your full days in the last 7, rounded once. These weights and bands are QK's coaching choices, not a medical test.</p></details>${hideBtn('rec')}`;
+}
+
+/* -------------------------------------------------------------------- render -------------------------------------------------------------------- */
+export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Date.now(), tz } = {}) {
+  if (!host) return;
+  const m = lgModel(S, { now, tz: tz || S?.profile?.tz || 'Asia/Karachi' });
+  const html = view === 'bio' ? bioDetail(m, S) : view === 'fit' ? fitDetail(m, S) : view === 'met' ? metDetail(m, S) : view === 'rec' ? recDetail(m) : overviewHTML(m, monthHTML(S, m, { now, tz: tz || S?.profile?.tz || 'Asia/Karachi' }));
+  host.innerHTML = view === 'overview' ? html : `<section class="card lg4 lg4-detail" id="lgFour" data-lg4view="${view}">${html}</section>`;
+  const rerender = () => renderLgFour(host, { S, save, go, now, tz });
+  const lg = () => (S.lg ||= {});
+  const val = id => { const v = host.querySelector('#' + id)?.value; return v === '' || v == null ? null : +v; };
+  host.onclick = e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.lg4) { view = t.dataset.lg4; rerender(); host.querySelector('h2')?.setAttribute('tabindex', '-1'); host.querySelector('h2')?.focus(); return; }
+    if (t.dataset.lg4back) { const from = view; view = 'overview'; rerender(); host.querySelector(`[data-lg4="${from}"]`)?.focus(); return; }
+    if (t.dataset.lg4hide) { (lg().hidden ||= {})[t.dataset.lg4hide] = true; save(); view = 'overview'; rerender(); return; }
+    if (t.dataset.lg4show) { delete (lg().hidden ||= {})[t.dataset.lg4show]; save(); rerender(); return; }
+    if (t.dataset.lg4act) { const id = t.dataset.lg4act; view = id === 'check-fitness' ? 'fit' : id === 'confirm-age' ? 'bio' : ['add-input', 'add-results', 'clinician-review'].includes(id) ? 'met' : 'overview'; rerender(); return; }
+    if (t.dataset.lg4confirm) {
+      const date = t.dataset.lg4confirm, age = val('lg4Age'); if (!Number.isInteger(age)) { host.querySelector('#lg4Age')?.focus(); return; }
+      const draw = `draw-${date}-${Math.random().toString(36).slice(2, 8)}`;
+      for (const e of S.longevity?.bloods || []) if (!e.draw && L.localDate(e.at, tz || S?.profile?.tz || 'Asia/Karachi') === date) { e.draw = draw; e.drawConfirmed = true; }
+      (lg().drawAge ||= {})[draw] = age; save(); rerender(); return;
+    }
+    if (t.dataset.lg4age) { const age = val('lg4Age'); if (!Number.isInteger(age)) return; (lg().drawAge ||= {})[t.dataset.lg4age] = age; save(); rerender(); return; }
+    if (t.dataset.lg4fit) {
+      const today = L.localDate(now, tz || 'Asia/Karachi');
+      lg().fit = { age: Number.isInteger(val('lg4FAge')) ? val('lg4FAge') : null, waistCm: val('lg4FWaist'), rhr: val('lg4FRhr'), rhrProtocol: 'seated-rest', date: today,
+        activity: { modDays: val('lg4FMd'), modMinPerDay: val('lg4FMm'), vigDays: val('lg4FVd'), vigMinPerDay: val('lg4FVm') } };
+      save(); rerender(); return;
+    }
+    if (t.dataset.lg4met) {
+      const tv = k => { const v = host.querySelector('#lg4T_' + k)?.value; return v === 'yes' ? true : v === 'no' ? false : undefined; };
+      lg().metab = { region: host.querySelector('#lg4Region')?.value || null, waistCm: val('lg4MWaist'), waistDate: host.querySelector('#lg4MWaistD')?.value || null,
+        bp: { sys: val('lg4Sys'), dia: val('lg4Dia'), setting: host.querySelector('#lg4BpSet')?.value || null, date: host.querySelector('#lg4BpD')?.value || null },
+        treat: { tg: tv('tg'), hdl: tv('hdl'), bp: tv('bp'), glucose: tv('glucose') } };
+      save(); rerender(); return;
+    }
+    if (t.dataset.lg4spec) { demoSpecialist.push({ kind: host.querySelector('#lg4SpKind').value, method: host.querySelector('#lg4SpMethod').value.trim(), value: host.querySelector('#lg4SpVal').value, unit: host.querySelector('#lg4SpUnit').value }); rerender(); host.querySelector('#lg4Spec')?.setAttribute('open', ''); return; }
+  };
+}
+export const _resetView = () => { view = 'overview'; demoSpecialist = []; };

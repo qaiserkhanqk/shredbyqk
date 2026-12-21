@@ -15,6 +15,7 @@ import { PERSONAS, personaById, applyPersona, personaFlags, demoCycle, localDay 
 import { readFlags } from './cycle/flags.js';
 import { imagingOn, setImagingFlag, readImagingFlags } from './rehab-imaging.js';
 import { signedOff, SCAN_REVIEW } from './rehab-scan-rules.js';
+import { readLgFlags, setLgFlag } from './lg-flags.js'; // QK Longevity four results (21 Dec 2026, default off)
 // 21 Dec 2026: the switch can be used while the rules run for review (unsigned); the label says which.
 const scanRulesApproved = () => signedOff() || SCAN_REVIEW.on;
 import { readProtoFlags, setProtoFlag, PROTO_KEY } from './proto-flags.js';
@@ -99,6 +100,7 @@ export function cardHTML({ on = switchOn(), active = ACTIVE } = {}) {
     <label class="check"><input type="checkbox" id="opViewer" ${readProtoFlags().viewerLarge ? 'checked' : ''}> Larger anatomy viewer (prototype, this phone only)</label>
     <label class="check"><input type="checkbox" id="opKnee" ${readProtoFlags().kneeModel ? 'checked' : ''}> Articulated knee drawing (needs physio review, this phone only)</label>
     <label class="check"><input type="checkbox" id="opHomeCal" ${readProtoFlags().homeCalendar ? 'checked' : ''}> Week calendar on Home (prototype, this phone only)</label>
+    <label class="check"><input type="checkbox" id="opLgFour" ${readLgFlags().overview ? 'checked' : ''}> Four Longevity results: Biological Age, Fitness Age, Metabolic and Recovery Health (preview, this phone only)</label>
     <label class="check"><input type="checkbox" id="opStudio" ${launchFlag('studioShell') ? 'checked' : ''}> QK Studio look and five tabs (preview, this phone only; the app reloads)</label>
     <label class="check"><input type="checkbox" id="opScanRules" ${!scanRulesApproved() ? 'disabled' : readImagingFlags().scanRules ? 'checked' : ''}> Scan tick-list rules ${signedOff() ? '(requires scan reports on this phone)' : scanRulesApproved() ? '(draft, on for review: not yet signed by QK and the physiotherapist)' : '(off pending QK and physiotherapist approval)'}</label>`;
 }
@@ -149,6 +151,7 @@ export function initOwnerPreview({ toast = () => {} } = {}) {
     if (e.target.id === 'opScalp') { setProtoFlag('scalpScanner', e.target.checked); toast(e.target.checked ? 'Scalp scanner on for this phone. Open Longevity, then Hair.' : 'Scalp scanner off.'); }
     if (e.target.id === 'opImaging') { setImagingFlag('imagingReport', e.target.checked); toast(e.target.checked ? 'Scan reports on for this phone. Open Rehab to see it.' : 'Scan reports off.'); }
     if (e.target.id === 'opStudio') { setLaunchFlag('studioShell', e.target.checked); toast(e.target.checked ? 'Studio preview on. Reloading.' : 'Classic look. Reloading.'); setTimeout(() => location.reload(), 600); }
+    if (e.target.id === 'opLgFour') { setLgFlag('overview', e.target.checked); toast(e.target.checked ? 'Four results on for this phone. Open Longevity.' : 'Four results off.'); }
     if (e.target.id === 'opScanRules') {
       if (!scanRulesApproved()) { e.target.checked = false; return; }
       setImagingFlag('scanRules', e.target.checked);

@@ -55,6 +55,9 @@ export const MARKERS = Object.freeze([
   { id: 'plt', group: 'Full blood count', name: 'Platelets', units: ['×10⁹/L', '/µL'], same: { '×10³/µL': '×10⁹/L' }, toSI: { '/µL': v => v / 1000 }, typical: [150, 400], plausible: [1, 3000], urgent: { below: 20 } },
   { id: 'neut', group: 'Full blood count', name: 'Neutrophils (count)', units: ['×10⁹/L', '/µL'], same: { '×10³/µL': '×10⁹/L' }, toSI: { '/µL': v => v / 1000 }, typical: [2.0, 7.5], plausible: [0, 100], strict: true },
   { id: 'lymph', group: 'Full blood count', name: 'Lymphocytes (count)', units: ['×10⁹/L', '/µL'], same: { '×10³/µL': '×10⁹/L' }, toSI: { '/µL': v => v / 1000 }, typical: [1.0, 4.0], plausible: [0, 200], strict: true },
+  // 21 Dec 2026 (QK Longevity brief §4): the reported lymphocyte PERCENTAGE, kept apart from the absolute count. Used by
+  // Biological Age (js/lg-core.js). 30 means 30%.
+  { id: 'lymphpct', group: 'Full blood count', name: 'Lymphocytes (%)', units: ['%'], toSI: {}, typical: [20, 40], plausible: [1, 95], strict: true },
   // Thyroid
   { id: 'tsh', group: 'Thyroid', name: 'TSH', units: ['mIU/L'], same: { 'µIU/mL': 'mIU/L' }, toSI: {}, typical: [0.4, 4.0], plausible: [0.001, 150] },
   { id: 'ft4', group: 'Thyroid', name: 'Free T4', units: ['pmol/L', 'ng/dL'], toSI: { 'ng/dL': k(12.87) }, typical: [12, 22], plausible: [1, 150] },
@@ -115,7 +118,7 @@ export const TIMES = Object.freeze([{ id: 'morning', label: 'Morning' }, { id: '
  * Read one typed result. Returns { ok: true, entry } or { ok: false, error } in plain words.
  * @param x { id, value, unit, labLow?, labHigh?, at? } labLow/labHigh: the range printed on their report, in the same unit
  */
-export function readResult({ id, value, unit, labLow, labHigh, at = Date.now(), phase, cycleDay, time } = {}) {
+export function readResult({ id, value, unit, labLow, labHigh, at = Date.now(), phase, cycleDay, time, draw } = {}) {
   const m = marker(id); if (!m) return { ok: false, error: 'Pick a test from the list.' };
   // A unit is required: an omitted unit is never read as the default one (13 Dec 2026 review, clinical.md validation).
   if (unit == null || String(unit).trim() === '') return { ok: false, error: 'Pick the unit printed on your report.' };
@@ -130,7 +133,9 @@ export function readResult({ id, value, unit, labLow, labHigh, at = Date.now(), 
   if (lo != null && hi != null && lo >= hi) return { ok: false, error: 'The low end of your lab\'s range should be smaller than the high end.' };
   const extra = { ...(m.phase && PHASES.some(p => p.id === phase) ? { phase } : {}), ...(m.phase && +cycleDay >= 1 && +cycleDay <= 60 ? { cycleDay: Math.round(+cycleDay) } : {}), ...(m.timed && TIMES.some(t => t.id === time) ? { time } : {}) };
   // value: the number exactly as typed, in `unit`; si: the same result in the stored unit (m.units[0]). Shown from value.
-  return { ok: true, entry: { id, si, unit: u, value: v, at, ...(lo != null ? { lo } : {}), ...(hi != null ? { hi } : {}), ...extra } };
+  // draw: the blood collection this result belongs to (Longevity brief §3), kept through every entry route.
+  const dr = typeof draw === 'string' && /^[\w.-]{1,64}$/.test(draw) ? { draw } : {};
+  return { ok: true, entry: { id, si, unit: u, value: v, at, ...(lo != null ? { lo } : {}), ...(hi != null ? { hi } : {}), ...extra, ...dr } };
 }
 const fin = x => typeof x === 'number' && Number.isFinite(x);
 /**
@@ -218,7 +223,9 @@ const sameResult = (a, b) => sameValue(a.si, b.si) && (a.unit || null) === (b.un
 export function mergeResults(log = [], incoming = []) {
   const out = log.slice(); let added = 0, same = 0, updated = 0;
   for (const e of incoming) {
-    const i = out.findIndex(x => x.id === e.id && dayKey(x.at) === dayKey(e.at));
+    // 21 Dec 2026 (Longevity brief §3): two blood draws on one day stay apart. Results carrying different draw ids are
+    // never merged; a result with no draw id still matches the same day as before (legacy behaviour unchanged).
+    const i = out.findIndex(x => x.id === e.id && dayKey(x.at) === dayKey(e.at) && (!x.draw || !e.draw || x.draw === e.draw));
     // Same only when nothing about the result changed: value, unit, the lab's range and the saved context. A changed range
     // (a corrected report) replaces the old record whole, so no old bound is kept (13 Dec 2026 review, clinical.md correction).
     if (i < 0) { out.push(e); added++; } else if (sameResult(out[i], e)) same++; else { out[i] = { ...e }; updated++; }

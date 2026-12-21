@@ -1,0 +1,21 @@
+// QK Longevity privacy (21 Dec 2026, master brief §8): the four results and their inputs (S.lg) stay on the phone.
+// Static check: only the Longevity screen and Owner preview may import the Longevity modules; sync, AI prompt, leaderboard,
+// coach and share code must not read S.lg. Default-off switches. A failure here means private data may leave the phone.
+import { readFileSync, readdirSync } from 'node:fs';
+import { LG_FLAGS, readLgFlags } from '../js/lg-flags.js';
+let pass = 0, fail = 0; const check = (n, ok, info = '') => { if (ok) pass++; else { fail++; console.log('FAIL', n, info); } };
+const files = readdirSync('js').filter(f => f.endsWith('.js'));
+const ALLOWED = new Set(['lg-core.js', 'lg-model.js', 'lg-ui.js', 'lg-flags.js', 'longevity-ui.js', 'ownerpreview.js']);
+for (const f of files) {
+  const src = readFileSync('js/' + f, 'utf8');
+  const uses = /from '\.\/lg-(core|model|ui|flags)\.js'|\bS\.lg\b|\bX\.S\.lg\b|\.lg\?\./.test(src);
+  if (uses) check(`${f} may use Longevity data`, ALLOWED.has(f), f);
+}
+const outward = ['sync.js', 'leaderboard.js', 'boardstate.js', 'share.js', 'rehab-share.js', 'scoresync.js', 'healthsync.js'].filter(f => files.includes(f));
+for (const f of outward) check(`${f} never reads S.lg`, !/\blg\b/.test(readFileSync('js/' + f, 'utf8').replace(/\/\/.*$/gm, '')), f);
+for (const f of files.filter(f => /^(ai|brain|coach|talk|prompt)/.test(f))) check(`${f} (AI or coach) never reads S.lg`, !/\bS\.lg\b|lg-model/.test(readFileSync('js/' + f, 'utf8')), f);
+check('every switch ships off', Object.values(LG_FLAGS).every(v => v === false));
+const mem = { v: {}, getItem(k) { return this.v[k] ?? null; }, setItem(k, x) { this.v[k] = x; } };
+check('off by default with no saved choice', readLgFlags(mem, '').overview === false);
+check('?lgPreview=1 turns the preview on for one load', readLgFlags(mem, '?lgPreview=1').overview === true);
+console.log(`lg-privacy: ${pass} passed, ${fail} failed`); if (fail) process.exit(1);

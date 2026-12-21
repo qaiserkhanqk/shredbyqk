@@ -1,7 +1,7 @@
 // Offline support: the app shell and the default model are cached at install, so the app opens with no
 // signal at the gym. App code (HTML, JS, CSS) is network-first: online, every deploy reaches the phone on
 // its next open; offline, the cached copy is used. Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v310';
+const CACHE = 'shred-qk-v311';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/studio-shell.js', // QK Studio preview gate (20 Dec 2026). css/studio.css, fonts/inter and img/studio are not
@@ -341,6 +341,10 @@ const SHELL = [
   'js/motivate.js',
   'js/confirm.js',
   'js/longevity-ui.js',
+  'js/lg-core.js',
+  'js/lg-model.js',
+  'js/lg-ui.js',
+  'js/lg-flags.js',
   'js/bloods-ui.js',
   'js/biology.js',
   'js/bodycomp.js',

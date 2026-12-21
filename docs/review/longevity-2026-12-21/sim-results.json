@@ -1,0 +1,215 @@
+{
+  "generated": "2026-12-21T16:55:33.446Z",
+  "method": "deterministic synthetic scenarios through js/lg-model.js; expected outcomes built independently in tools/lg-sim.mjs",
+  "seed": 20261221,
+  "scenarios": 100000,
+  "edgeSuite": 4000,
+  "longitudinal": {
+    "people": 1000,
+    "checkpoints": 5000,
+    "ok": 5000
+  },
+  "women": 70009,
+  "men": 29991,
+  "seconds": 276.249,
+  "checks": 1357289,
+  "failures": 0,
+  "byInvariant": {
+    "bio age at draw 20–84": {
+      "checked": 27390,
+      "failed": 0
+    },
+    "bio inputs all from one draw": {
+      "checked": 27390,
+      "failed": 0
+    },
+    "bio status as designed": {
+      "checked": 89322,
+      "failed": 0
+    },
+    "bio value only when ready": {
+      "checked": 27390,
+      "failed": 0
+    },
+    "bio value only with 9 markers": {
+      "checked": 27390,
+      "failed": 0
+    },
+    "bio within 1e-6 of independent reference": {
+      "checked": 20687,
+      "failed": 0
+    },
+    "exactly one next action": {
+      "checked": 104000,
+      "failed": 0
+    },
+    "fitness equals HUNT equation": {
+      "checked": 33683,
+      "failed": 0
+    },
+    "fitness ready only with full seated inputs": {
+      "checked": 103066,
+      "failed": 0
+    },
+    "hidden bio shows nothing": {
+      "checked": 881,
+      "failed": 0
+    },
+    "hidden fitness shows nothing": {
+      "checked": 934,
+      "failed": 0
+    },
+    "hidden metabolic shows nothing": {
+      "checked": 858,
+      "failed": 0
+    },
+    "hidden recovery shows nothing": {
+      "checked": 874,
+      "failed": 0
+    },
+    "longitudinal: newest draw is current, earlier is history": {
+      "checked": 5000,
+      "failed": 0
+    },
+    "metabolic 0 ≤ k ≤ n ≤ 5": {
+      "checked": 101759,
+      "failed": 0
+    },
+    "metabolic has no percentage": {
+      "checked": 101759,
+      "failed": 0
+    },
+    "metabolic never \"ready\" with a gap": {
+      "checked": 101759,
+      "failed": 0
+    },
+    "metabolic review exactly when k ≥ 3": {
+      "checked": 101759,
+      "failed": 0
+    },
+    "missing marker is never zero (no value)": {
+      "checked": 20789,
+      "failed": 0
+    },
+    "no specialist or DNA data in results": {
+      "checked": 104000,
+      "failed": 0
+    },
+    "older complete panel is history, not current": {
+      "checked": 6871,
+      "failed": 0
+    },
+    "one action, never urgent without cause": {
+      "checked": 94456,
+      "failed": 0
+    },
+    "partial names the right count": {
+      "checked": 13812,
+      "failed": 0
+    },
+    "pregnancy withholds metabolic aggregate": {
+      "checked": 1407,
+      "failed": 0
+    },
+    "recovery equals independent weekly mean, rounded once": {
+      "checked": 38772,
+      "failed": 0
+    },
+    "recovery ready only with 3+ complete answered days": {
+      "checked": 103126,
+      "failed": 0
+    },
+    "recovery within 0–100": {
+      "checked": 38772,
+      "failed": 0
+    },
+    "same-day draws: value equals one panel exactly": {
+      "checked": 6703,
+      "failed": 0
+    },
+    "treated BP is flagged by treatment": {
+      "checked": 14684,
+      "failed": 0
+    },
+    "two draws on one day stay separate": {
+      "checked": 6799,
+      "failed": 0
+    },
+    "urgent context comes first and suppresses reassurance": {
+      "checked": 9544,
+      "failed": 0
+    },
+    "urgent result withholds Biological Age": {
+      "checked": 6998,
+      "failed": 0
+    },
+    "waist older than 30 days is not used": {
+      "checked": 14655,
+      "failed": 0
+    }
+  },
+  "examples": {},
+  "distribution": {
+    "bio": {
+      "needs-confirmation": 26256,
+      "partial": 20015,
+      "no-data": 6645,
+      "ineligible": 6656,
+      "ready": 26456,
+      "urgent-hold": 6742,
+      "conflict": 6542,
+      "hidden": 688
+    },
+    "rec": {
+      "no-data": 37380,
+      "partial": 24569,
+      "ready": 37325,
+      "hidden": 726
+    },
+    "fit": {
+      "ready": 32646,
+      "needs-confirmation": 16422,
+      "partial": 33229,
+      "no-data": 16550,
+      "ineligible": 344,
+      "hidden": 809
+    },
+    "met": {
+      "partial": 59007,
+      "no-data": 11346,
+      "ready": 27944,
+      "ineligible": 1002,
+      "hidden": 701
+    },
+    "next": {
+      "review-results": 9412,
+      "add-marker": 15222,
+      "add-blood-report": 5145,
+      "clinician-review": 27856,
+      "check-fitness": 22450,
+      "urgent": 8544,
+      "add-input": 2608,
+      "check-in": 7048,
+      "add-results": 635,
+      "plan-tonight": 1065,
+      "none": 15
+    },
+    "sex": {
+      "female": 70009,
+      "male": 29991
+    }
+  },
+  "recoveryShadow": {
+    "both": 37325,
+    "legacyOnly": 37049,
+    "v1Only": 0,
+    "neither": 24900,
+    "absDiff": 249994,
+    "maxDiff": 40,
+    "bandAgree": 28959,
+    "meanAbsDiffWhenBoth": 6.7,
+    "bandAgreementWhenBoth": 0.776,
+    "note": "Legacy counts one-tap answers, compares each day with your own earlier days and subtracts 8 for short sleep; v1 uses full answers only. Shown for review; the live score is unchanged."
+  },
+  "limits": "Synthetic inputs only. Shows the software follows its rules; says nothing about clinical accuracy, real users or retention."
+}
