@@ -16,7 +16,7 @@ import { retrospectiveShift } from './tempshift.js';
 import { HealthAdapter, canReadHealth, cycleTempNights, storeName as healthStoreName } from '../health.js';
 import { openCycleRepo, indexedDbKeys, indexedDbStorage, migrateLegacyLocalStorage, webLock, resetCycleStorage, localUserId } from './store.js';
 import { today as localToday, localMinutes, addDays, diffDays, human, deviceTimeZone } from './dates.js';
-import { readFlags, setFlag, FLAG_DEFS } from './flags.js';
+import { readFlags, setFlag, FLAG_DEFS, forPerson, researchState, RESEARCH_FLAGS } from './flags.js';
 import { previewScenario } from '../ownerpreview.js';
 import { clinicianSummary, summaryText, SUMMARY_MONTHS } from './summary.js';
 import { learningStage } from './learning.js';
@@ -234,7 +234,7 @@ export async function renderCycle() {
 }
 
 function render() {
-  const s = repo.read(), { today, nowMin } = now(), f = flags();
+  const s = repo.read(), { today, nowMin } = now(), f = forPerson(flags(), s); // research features need her own research permission (21 Dec 2026)
   try { syncCycleNative(s); } catch (e) { console.warn('cycle reminders', e); }
   if (!M.hasConsent(s)) { root.innerHTML = consentHTML(f); return; }
   // Answers from sign-up wait (unencrypted, on this phone only) until she has agreed here; then they move into the encrypted store.
@@ -443,7 +443,7 @@ function logHTML(s, today) {
     <p class="muted small">Days you don't log stay blank. Blank never means "no bleeding" or "no symptoms".</p></div>`;
 }
 
-const lhOn = s => flags().lhTests && !!s.consent.lhTests;
+const lhOn = s => forPerson(flags(), s).lhTests && !!s.consent.lhTests;
 
 /* Cycle Impact (js/cycle/impact.js): optional, no default, 0–10 as plain radio buttons so every value can be chosen
    and changed with a keyboard or screen reader. "Not logged" clears it. */
@@ -644,7 +644,8 @@ function settingsHTML(s, f) {
     ${(() => { const mid = Object.entries(M.CATEGORIES).filter(([k, c]) => c.group === 'midlife' && ((f.midlifeMode && s.situation?.perimenopause) || M.categoryOn(s, k))); return mid.length ? `<b class="small">Perimenopause and menopause symptoms</b>${catRows(s, mid)}` : ''; })()}
     <p class="muted small">Turning a category off stops collecting it. You'll be asked whether to delete what you logged.</p>
     <b class="small">Optional features</b>
-    ${['phaseEducation', 'pregnancyMode', 'midlifeMode', 'comfortSuggestions', 'patternInsights', 'symptomForecast', 'temperatureResearch', 'temperatureEstimate', 'lhTests'].map(k => `<label class="check"><input type="checkbox" data-flag="${k}" ${f[k] ? 'checked' : ''}> <span><b>${esc(FLAG_DEFS[k].label)}</b> <span class="muted small">${esc(FLAG_DEFS[k].desc)}</span></span></label>`).join('')}
+    ${['phaseEducation', 'pregnancyMode', 'midlifeMode', 'comfortSuggestions', ...(researchState(s) === 'yes' ? ['patternInsights', 'symptomForecast', 'temperatureResearch', 'temperatureEstimate', 'lhTests'] : [])].map(k => `<label class="check"><input type="checkbox" data-flag="${k}" ${f[k] ? 'checked' : ''}> <span><b>${esc(FLAG_DEFS[k].label)}</b> <span class="muted small">${esc(FLAG_DEFS[k].desc)}</span></span></label>`).join('')}
+    ${researchHTML(s)}
     ${f.companion ? `<div class="stack" id="cyCompanionNameRow"><label class="field">Your companion's name<input id="cyCompanionName" maxlength="20" autocomplete="off" value="${esc(companionName(s))}"></label><button class="ghost" type="button" data-act="companionName">Save name</button><p class="muted small">Letters, spaces, apostrophes and hyphens, up to 20. Leave empty to go back to Zara.</p></div>` : ''}
     ${f.lhTests && !s.consent.lhTests ? `<div class="stack" id="cyLhConsent"><b class="small">Ovulation test (LH) results · research</b><p class="muted small">Optional. Record home ovulation test results exactly as you read them. The app doesn't interpret them, doesn't use them for your estimate and doesn't give fertility advice. Not contraception.</p><button class="ghost" type="button" data-act="lhOn">Turn on ovulation test logging</button></div>` : ''}
     ${s.consent.lhTests ? '<button class="ghost" type="button" data-act="lhOff">Turn off &amp; delete ovulation test results</button>' : ''}
@@ -657,6 +658,15 @@ function settingsHTML(s, f) {
     <details><summary class="linkbtn">Consent record</summary><ul class="issues">${s.consent.log.map(l => `<li>${esc(l.at.slice(0, 10))}: ${esc(l.change)}</li>`).join('')}</ul></details></div></details>`;
 }
 
+/* Research permission, apart from tracking (21 Dec 2026, QK 4.7 brief Batch 1 item 2). */
+function researchHTML(s) {
+  const st = researchState(s), names = RESEARCH_FLAGS.map(k => FLAG_DEFS[k].label.replace(/ \((research|experimental)\)/i, '')).join(', ');
+  const head = `<b class="small">Research features · ${st === 'yes' ? 'allowed' : st === 'new' ? 'not asked yet' : st === 'withdrawn' ? 'you withdrew' : 'you said no'}</b>`;
+  const what = `<p class="muted small">${esc(names)}. They are unvalidated and run only on this phone, on your own logs. Tracking your periods does not need this, and saying no changes nothing else.</p>`;
+  return `<div class="stack" id="cyResearch">${head}${what}${st === 'yes'
+    ? '<button class="ghost" type="button" data-act="researchNo">Withdraw research permission</button><p class="muted small">Withdrawing turns these off. Your period and symptom logs are kept.</p>'
+    : '<button class="ghost" type="button" data-act="researchYes">Allow research features</button>'}</div>`;
+}
 const catRows = (s, list) => list.map(([k, c]) => `<label class="check"><input type="checkbox" data-cat="${k}" ${M.categoryOn(s, k) ? 'checked' : ''}> <span><b>${c.label}</b> <span class="muted small">${esc(c.why)}</span></span></label>`).join('');
 
 /* ---------- iPhone: her reminders as local notifications, so they arrive with the app closed (js/localnotify.js) ---------- */
@@ -785,6 +795,8 @@ async function onClick(e) {
     pauseAll: () => act((s, t) => { s.settings.remindersPausedUntil = s.settings.remindersPausedUntil && s.settings.remindersPausedUntil >= t ? null : addDays(t, 6); }),
     ackDue: () => act((s, t) => markDelivered(s, ds.id, t)),
     notifPerm: async () => { if (typeof Notification === 'undefined') return toast('Notifications aren\'t supported here.'); toast((await Notification.requestPermission()) === 'granted' ? 'Notifications allowed' : 'Notifications not allowed'); },
+    researchYes: () => act(s => M.setResearchPermission(s, true), 'Research features allowed'),
+    researchNo: () => act(s => M.setResearchPermission(s, false), 'Research features off. Your logs are kept'),
     lhOn: () => act(s => M.setScopeConsent(s, 'lhTests', true), 'Ovulation test logging on'),
     lhOff: () => { if (!confirm('Turn off ovulation test logging and delete the results you recorded?')) return; return act(s => M.setScopeConsent(s, 'lhTests', false), 'Ovulation test results deleted'); },
     doctorHide: () => act((s, t) => hideDoctorChecks(s, t), 'Hidden for now. Your summary for a doctor still lists it.'),

@@ -41,3 +41,21 @@ export function setFlag(name, on, storage = globalThis.localStorage) {
   try { storage.setItem(KEY, JSON.stringify(f)); } catch { /* storage blocked: flag stays in memory only */ }
   return f;
 }
+
+/* ---------- Research permission (21 Dec 2026, QK 4.7 brief Batch 1 item 2) ----------
+   The switches above say a feature EXISTS in this build. A research feature also needs the person's own research
+   permission, recorded in her cycle consent (s.consent.research, js/cycle/model.js setResearchPermission). Logging
+   periods, a default switch or an earlier "yes" to tracking is NOT research permission. States:
+   'new' (never asked: off, offered once), 'yes', 'declined' (never on: off, not nagged), 'withdrawn' (was on: off).
+   Withdrawing turns the features off; her own period and symptom records are kept (deleting them is a separate choice). */
+export const RESEARCH_FLAGS = Object.freeze(['patternInsights', 'symptomForecast', 'lhTests', 'temperatureEstimate', 'temperatureResearch', 'learnedSleepTiming']);
+export function researchState(s) {
+  if (s?.consent?.research) return 'yes';
+  const last = (s?.consent?.log || []).filter(l => /^research:/.test(l.change)).at(-1);
+  return !last ? 'new' : last.change === 'research:withdrawn' ? 'withdrawn' : 'declined';
+}
+/** The flags as they apply to this person: research features off unless her research permission is 'yes'. */
+export function forPerson(f, s) {
+  if (researchState(s) === 'yes') return f;
+  const out = { ...f }; for (const k of RESEARCH_FLAGS) out[k] = false; return out;
+}

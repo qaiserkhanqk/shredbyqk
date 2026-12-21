@@ -40,3 +40,33 @@ use: form at `docs/review/qk47/mood-check-clinician-review.md`. Urdu wording of 
 (the box is English; Help now has the Urdu numbers line via `crisisLine('ur')` elsewhere).
 
 **Rollback.** `git revert <this commit>`; no stored data changes shape (saved entries already kept `answers`).
+
+## B1-2a · Cycle: a default switch or a "yes" to tracking was treated as research permission
+
+**Reproducing case.** New woman, says yes to period tracking, logs one period, never asked about research. On
+2b12b641 `readFlags()` returns `patternInsights`, `symptomForecast`, `temperatureResearch`, `temperatureEstimate`,
+`lhTests` and `learnedSleepTiming` all `true` (QK's 18 Dec "switch on everything"), and `js/cycle/ui.js` renders the
+research cards from those switches alone (`f = flags()`): e.g. the "Band-adjusted estimate · research" card appears
+with no research question ever asked.
+
+**Root cause.** One set of switches meant both "this build has the feature" and "this person agreed"; the consent
+record (`s.consent`) had scopes for wearable, reminders and LH tests but no research permission.
+
+**Fix.** `s.consent.research` (ISO time or null) with logged changes `research:on | research:declined |
+research:withdrawn` (`js/cycle/model.js setResearchPermission`). `js/cycle/flags.js` adds `RESEARCH_FLAGS`,
+`researchState(s)` → `new | yes | declined | withdrawn` and `forPerson(flags, s)`, which turns every research feature
+off unless the state is `yes`. Cycle settings show "Research features · not asked yet / allowed / you said no / you
+withdrew" with Allow and Withdraw buttons. Withdrawing turns the features off and keeps her period and symptom logs.
+Existing records with no `research` key read as `new` (off, offered). Build switches are unchanged.
+
+**Files.** `js/cycle/flags.js`, `js/cycle/model.js`, `js/cycle/ui.js`; new `tests/cycle-research-consent.test.mjs` (14
+checks: new, existing, declined, withdrawn, records kept). Changed expectations, dated 21 Dec 2026: four browser files
+(`cycle-ui-adjust`, `cycle-ui-adjust-freshness`, `cycle-ui-regressions`, `cycle-ui-summary-lh`) now grant research
+permission through the new button before expecting a research card; `cycle-ui-adjust` also checks that the switch
+alone shows nothing. No safety assertion was weakened.
+
+**Before → after.** New unit file: not runnable on the baseline (no permission exists). Browser: on this branch the
+four files pass (summary-lh ALL PASS, adjust 9/9, adjust-freshness 8/8, regressions ALL PASS); companion 13/13 on both
+builds. All 40 cycle unit files pass.
+
+**Rollback.** `git revert`; the extra `research` key is ignored by older code.
