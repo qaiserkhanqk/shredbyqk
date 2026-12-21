@@ -12,6 +12,22 @@ export function replyLang(text) {
   return l === 'ur' || l === 'roman' ? l : 'en';
 }
 
+// Right-to-left lines in a mixed Urdu/English message (21 Dec 2026, QK 4.7 brief B2-2). The chat bubble lays out each
+// line by its first letter (css .chat-msg p, unicode-bidi: plaintext), so an Urdu sentence that starts with an English
+// name ("QK کیمرے پر …") ran left to right and put "QK" at the end for an Urdu reader. A line whose first letter is Latin
+// but whose letters are mostly Arabic script gets an invisible right-to-left mark (U+200F) in front.
+// [J] judgement: "mostly" = more Arabic-script letters than Latin ones on that line, so an English sentence with one Urdu
+// food word stays left to right. Not reviewed by a native Urdu reader yet.
+const AR = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/g, LAT = /[A-Za-z]/g;
+const FIRST_STRONG = /[A-Za-z\u00C0-\u024F\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF\u200F]/;
+export function rtlLines(text) {
+  return String(text ?? '').split('\n').map(line => {
+    const first = line.match(FIRST_STRONG)?.[0];
+    if (!first || !/[A-Za-z\u00C0-\u024F]/.test(first)) return line; // starts in Urdu, already marked, or no letters
+    return (line.match(AR) || []).length > (line.match(LAT) || []).length ? '\u200F' + line : line;
+  }).join('\n');
+}
+
 const P = {
   kcalLeft: { en: k => `${k} kcal left today`, ur: k => `آج ${k} کیلوریز باقی ہیں`, roman: k => `aaj ${k} kcal baqi hain`, hi: k => `आज ${k} kcal बाकी हैं` },
   kcalOver: { en: k => `${k} kcal over today's target`, ur: k => `آج ہدف سے ${k} کیلوریز زیادہ`, roman: k => `aaj target se ${k} kcal zyada`, hi: k => `आज लक्ष्य से ${k} kcal ज़्यादा` },

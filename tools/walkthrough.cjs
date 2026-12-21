@@ -44,6 +44,11 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
     await go('today'); await p.evaluate(() => import('/js/chatui.js').then(m => m.openAssistant())); await p.waitForSelector('#chatSheet:not([hidden])', { timeout: 10000 }).catch(() => {});
     await p.fill('#chatText', 'آج کا ورک آؤٹ دکھاؤ'); await p.$eval('#chatForm', f => f.requestSubmit()); await p.waitForTimeout(2500);
     await shot(7, 'Chat answered in Urdu');
+    // Nutrition in Urdu: the page's own اردو button (js/food.js applyLang) turns the page right to left.
+    await p.click('#chatSheet [data-close], #chatClose').catch(() => p.keyboard.press('Escape'));
+    await go('food'); await p.click('#foodLang'); await p.waitForTimeout(400);
+    await shot(8, 'Nutrition in Urdu');
+    await p.click('#foodLang'); // back to English, as the person left it
   } finally { await b.close(); }
   fs.writeFileSync(path.join(OUT, 'shots.json'), JSON.stringify({ at: new Date().toISOString(), viewport: '390x844 @2x, headless Chromium, browser emulation (not the installed app)', shots: log }, null, 1));
 })().catch(e => { console.error(e); process.exit(1); });

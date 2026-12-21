@@ -80,6 +80,7 @@ body.coach-page { background: var(--ink); color: var(--text); min-height: 100vh;
 .cc-toggle { display: flex; gap: 8px; align-items: center; font-size: .9rem; }
 .chat-msg { max-width: 85%; padding: 8px 12px; border-radius: 16px; background: var(--surface-2); align-self: flex-start; }
 .chat-msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-msg p { unicode-bidi: plaintext; text-align: start; } /* 21 Dec 2026: Urdu lines right to left, English left to right, per line */
 .chat-msg time { display: block; font-size: .7rem; opacity: .6; margin-top: 2px; }
 .chat-msg.coach { align-self: flex-end; background: var(--cta); color: var(--on-cta); }
 .chat-msg.assistant { border: 1px dashed var(--line-strong); }

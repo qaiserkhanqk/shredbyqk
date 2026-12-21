@@ -3128,3 +3128,8 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 .mchip, .chip { display: inline-flex; align-items: center; justify-content: center; }
 .chips-wrap .mchip { justify-content: flex-start; }
 button.linkbtn, summary.linkbtn { min-height: 44px; }
+label.check { min-height: 44px; } /* switch rows (Settings, Food, Mind, Calm): the whole row is the tap target, 41 → 44 px */
+/* 21 Dec 2026 (QK 4.7 brief Batch 2, Urdu walkthrough): a reply that mixes Urdu and English lines was laid out left to
+   right as one block, so "QK کیمرے پر …" put "QK" at the wrong end and "81 منٹ" read out of order. Each line now takes
+   its direction from its own first letter (Urdu lines right to left, English lines left to right). */
+.chat-msg p { unicode-bidi: plaintext; text-align: start; }

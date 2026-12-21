@@ -1,0 +1,84 @@
+{
+ "at": "2026-12-21T16:34:53.058Z",
+ "root": "<this branch>",
+ "runs": 3,
+ "profile": "slow 4G 150 ms / 1.6 Mb/s, CPU 4×, 390×844",
+ "modes": {
+  "plain": {
+   "first": {
+    "medianMs": 41229,
+    "slowestMs": 41268,
+    "requests": 386,
+    "kb": 7892,
+    "fromCache": 0,
+    "all": [
+     41151,
+     41229,
+     41268
+    ]
+   },
+   "return": {
+    "medianMs": 41432,
+    "slowestMs": 41489,
+    "requests": 386,
+    "kb": 7892,
+    "fromCache": 0,
+    "all": [
+     41318,
+     41489,
+     41432
+    ]
+   },
+   "warm": {
+    "medianMs": 40766,
+    "slowestMs": 40913,
+    "requests": 386,
+    "kb": 7713,
+    "fromCache": 0,
+    "all": [
+     40716,
+     40766,
+     40913
+    ]
+   }
+  },
+  "prod": {
+   "first": {
+    "medianMs": 14740,
+    "slowestMs": 14746,
+    "requests": 386,
+    "kb": 2857,
+    "fromCache": 0,
+    "all": [
+     14623,
+     14740,
+     14746
+    ]
+   },
+   "return": {
+    "medianMs": 15017,
+    "slowestMs": 15881,
+    "requests": 386,
+    "kb": 2859,
+    "fromCache": 0,
+    "all": [
+     14860,
+     15881,
+     15017
+    ]
+   },
+   "warm": {
+    "medianMs": 14968,
+    "slowestMs": 15131,
+    "requests": 386,
+    "kb": 2677,
+    "fromCache": 0,
+    "all": [
+     14866,
+     14968,
+     15131
+    ]
+   }
+  }
+ }
+}

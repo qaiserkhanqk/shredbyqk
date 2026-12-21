@@ -1,0 +1,382 @@
+{
+ "at": "2026-12-21T16:49:22.193Z",
+ "min": 44,
+ "screens": {
+  "welcome": {
+   "controls": 5,
+   "small": []
+  },
+  "today": {
+   "controls": 42,
+   "small": []
+  },
+  "train": {
+   "controls": 30,
+   "small": [
+    {
+     "key": "button.st-chip",
+     "w": 43,
+     "h": 44,
+     "text": "lb",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "a",
+     "w": 177,
+     "h": 16,
+     "text": "Exercise video by Your Move",
+     "id": null,
+     "inline": false
+    }
+   ]
+  },
+  "food": {
+   "controls": 98,
+   "small": []
+  },
+  "longevity": {
+   "controls": 30,
+   "small": []
+  },
+  "mind": {
+   "controls": 48,
+   "small": []
+  },
+  "brain": {
+   "controls": 48,
+   "small": []
+  },
+  "braincheck": {
+   "controls": 33,
+   "small": [
+    {
+     "key": "summary.linkbtn",
+     "w": 33,
+     "h": 44,
+     "text": "More",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "summary.linkbtn",
+     "w": 33,
+     "h": 44,
+     "text": "More",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "summary.linkbtn",
+     "w": 33,
+     "h": 44,
+     "text": "More",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "summary.linkbtn",
+     "w": 33,
+     "h": 44,
+     "text": "More",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "summary.linkbtn",
+     "w": 33,
+     "h": 44,
+     "text": "More",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "summary.linkbtn",
+     "w": 33,
+     "h": 44,
+     "text": "More",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "summary.linkbtn",
+     "w": 33,
+     "h": 44,
+     "text": "More",
+     "id": null,
+     "inline": false
+    }
+   ]
+  },
+  "rehab": {
+   "controls": 47,
+   "small": [
+    {
+     "key": "input",
+     "w": 310,
+     "h": 16,
+     "text": "0",
+     "id": "jd_pain",
+     "inline": false
+    },
+    {
+     "key": "input",
+     "w": 310,
+     "h": 16,
+     "text": "0",
+     "id": "jd_fatigue",
+     "inline": false
+    },
+    {
+     "key": "input",
+     "w": 310,
+     "h": 16,
+     "text": "0",
+     "id": "jd_sleep",
+     "inline": false
+    },
+    {
+     "key": "input",
+     "w": 310,
+     "h": 16,
+     "text": "0",
+     "id": "jd_stress",
+     "inline": false
+    },
+    {
+     "key": "summary",
+     "w": 272,
+     "h": 24,
+     "text": "Before past flares",
+     "id": null,
+     "inline": false
+    }
+   ]
+  },
+  "cycle": {
+   "controls": 2,
+   "small": []
+  },
+  "health": {
+   "controls": 30,
+   "small": []
+  },
+  "report": {
+   "controls": 4,
+   "small": []
+  },
+  "settings": {
+   "controls": 138,
+   "small": [
+    {
+     "key": "button.on",
+     "w": 90,
+     "h": 40,
+     "text": "Front",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button",
+     "w": 90,
+     "h": 40,
+     "text": "Side",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button",
+     "w": 90,
+     "h": 40,
+     "text": "Back",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "label.tool-toggle",
+     "w": 310,
+     "h": 44,
+     "text": "on",
+     "id": "pSeated",
+     "inline": false
+    },
+    {
+     "key": "a",
+     "w": 111,
+     "h": 16,
+     "text": "RepDB (repdb.co)",
+     "id": null,
+     "inline": true
+    },
+    {
+     "key": "a",
+     "w": 325,
+     "h": 35,
+     "text": "CC Attribution 4.0 International",
+     "id": null,
+     "inline": true
+    }
+   ]
+  },
+  "calm": {
+   "controls": 31,
+   "small": [
+    {
+     "key": "summary",
+     "w": 310,
+     "h": 24,
+     "text": "Settings",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "summary",
+     "w": 310,
+     "h": 24,
+     "text": "Why it works, and what's not proven",
+     "id": null,
+     "inline": false
+    }
+   ]
+  },
+  "help": {
+   "controls": 20,
+   "small": []
+  }
+ },
+ "total": 20,
+ "inlineLinks": 2,
+ "under24": 5,
+ "byKind": [
+  {
+   "key": "summary.linkbtn",
+   "n": 7,
+   "screens": [
+    "braincheck"
+   ],
+   "example": {
+    "screen": "braincheck",
+    "key": "summary.linkbtn",
+    "w": 33,
+    "h": 44,
+    "text": "More",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "input",
+   "n": 4,
+   "screens": [
+    "rehab"
+   ],
+   "example": {
+    "screen": "rehab",
+    "key": "input",
+    "w": 310,
+    "h": 16,
+    "text": "0",
+    "id": "jd_pain",
+    "inline": false
+   }
+  },
+  {
+   "key": "a",
+   "n": 3,
+   "screens": [
+    "train",
+    "settings"
+   ],
+   "example": {
+    "screen": "train",
+    "key": "a",
+    "w": 177,
+    "h": 16,
+    "text": "Exercise video by Your Move",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "summary",
+   "n": 3,
+   "screens": [
+    "rehab",
+    "calm"
+   ],
+   "example": {
+    "screen": "rehab",
+    "key": "summary",
+    "w": 272,
+    "h": 24,
+    "text": "Before past flares",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "button",
+   "n": 2,
+   "screens": [
+    "settings"
+   ],
+   "example": {
+    "screen": "settings",
+    "key": "button",
+    "w": 90,
+    "h": 40,
+    "text": "Side",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "button.st-chip",
+   "n": 1,
+   "screens": [
+    "train"
+   ],
+   "example": {
+    "screen": "train",
+    "key": "button.st-chip",
+    "w": 43,
+    "h": 44,
+    "text": "lb",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "button.on",
+   "n": 1,
+   "screens": [
+    "settings"
+   ],
+   "example": {
+    "screen": "settings",
+    "key": "button.on",
+    "w": 90,
+    "h": 40,
+    "text": "Front",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "label.tool-toggle",
+   "n": 1,
+   "screens": [
+    "settings"
+   ],
+   "example": {
+    "screen": "settings",
+    "key": "label.tool-toggle",
+    "w": 310,
+    "h": 44,
+    "text": "on",
+    "id": "pSeated",
+    "inline": false
+   }
+  }
+ ]
+}

@@ -175,3 +175,58 @@ rehab unit files, `studio-health`, `daily-inputs`, `journey-trust`, `review-slee
 feeds pattern insights, not a figure on this tile. Follow-up.
 
 **Rollback.** `git revert`.
+
+## B2-1 · 139 controls under QK's 44 px tap floor on the shipped default
+
+**Reproducing case.** `tools/tap-audit.cjs` (new): shipped defaults, synthetic person, 390×844, the welcome screen and 14
+main screens. On 2b12b641: 139 controls under 44 CSS px (5 under 24 px), led by answer chips `.mchip` (40 px tall, 61
+times: mood check, rehab, settings), switch rows `label.check` (41 px, 23), filter chips `.chip` (36 px, 20), text
+buttons `.linkbtn` (24–32 px) and week-day buttons `.day` (39 px).
+
+**Root cause.** These shared components set padding for their text, not a minimum height.
+
+**Fix.** `css/styles.css`: a 44 px minimum height for `.mchip`, `.chip`, `.day`, `button.linkbtn`, `summary.linkbtn`
+and `label.check` (height only; widths, colours and wording unchanged; links inside a sentence left alone).
+
+**Before → after.** Same tool, same screens: 139 → 20 under 44 px; under 24 px 5 → 5 (rehab pain-slider tracks, whose
+thumb is the target, and inline video credits). Per screen in `BATCH2.md` section 3. Browser re-runs in section 3b.
+
+**Remaining.** 7 "More" toggles 33 px wide, 3 disclosure rows 24 px tall, 2 view buttons 40 px, 1 unit chip 43 px.
+VoiceOver, TalkBack, large text and thumb accuracy need people on devices.
+
+**Rollback.** Delete the two dated CSS blocks at the end of `css/styles.css`.
+
+## B2-2 · An Urdu chat reply read in the wrong order
+
+**Reproducing case.** `tools/walkthrough.cjs`, shot 07: typing "آج کا ورک آؤٹ دکھاؤ" gets a reply whose Urdu lines were
+laid out left to right. "QK کیمرے پر آپ کی فارم چیک کرتا ہے۔" put "QK" at the end of the sentence for an Urdu reader, and
+the first line ("آج: … تقریباً 81 منٹ۔") read out of order.
+
+**Root cause.** Two layers. (1) The bubble had `dir="auto"`, which picks one direction for the whole bubble from its
+first letter, the sender's English name, so every line was set left to right. (2) After giving each line its own
+direction (`unicode-bidi: plaintext`), a line still takes its direction from its first letter, so an Urdu sentence that
+starts with an English name ("QK …") stayed left to right.
+
+**Fix.** `css/styles.css`, `css/coach.css`: `.chat-msg p { unicode-bidi: plaintext; text-align: start }`, one direction
+per line. `js/assist-i18n.js` `rtlLines()`, used by `js/chatui.js` when a message is drawn: a line whose first letter is
+Latin but whose letters are mostly Arabic script gets an invisible right-to-left mark (U+200F). [J] "mostly" = more
+Arabic-script than Latin letters, so an English sentence with one Urdu food word stays left to right. The stored message
+and the text read aloud are unchanged.
+
+**Test.** `tests/assist-lang.test.mjs`, six new checks (dated): the "QK" line is marked; a line already starting in Urdu,
+an English exercise line, an English sentence with one Urdu word, and English-only text are left alone; marking twice
+adds nothing. They failed before the function existed and pass now. `assist`, `chat-assistant-harness`, `syntax`
+(567 files), `wording-sweep` and `sw` still pass.
+
+**Before → after.** Shot 07 in `WALKTHROUGH.md`. Not yet read by a native Urdu reader or with VoiceOver.
+
+**Rollback.** Remove the two dated CSS lines and the `rtlLines` call in `js/chatui.js` `msgHTML`.
+
+## B2-3 · Tests and tools (no app behaviour change)
+
+- `tests/e2e.cjs`: the cycle pattern card now needs the person's research permission (B1-2a), so the test checks the
+  card is absent first, then grants permission (dated comment). Old build 374/374; this branch 375/375 (one earlier run
+  stopped at a two-tab timing race, recorded in `BATCH2.md` 1b).
+- `tests/browser.cjs`: `SHRED_LAUNCH_FLAGS` pins a mixed look/sign-up combination for the journey matrix.
+- New tools: `tools/coldstart-profile.cjs`, `tools/tap-audit.cjs`, `tools/walkthrough.cjs`.
+- `sw.js`: cache `shred-qk-v311`, and `js/food-target.js` pre-cached for offline use.
