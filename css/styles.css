@@ -3119,3 +3119,12 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 }
 }
 }
+
+/* 21 Dec 2026 (QK 4.7 brief Batch 2, tools/tap-audit.cjs): QK's 44 CSS px tap target for the controls the audit found
+   most often under it on the shipped default: answer chips (.mchip, 40 px; mood check, rehab, settings), filter chips
+   (.chip, 36 px), week-day buttons (.day, 39 px) and text buttons (.linkbtn, 24-32 px). Height only grows; widths,
+   colours and wording are unchanged. Inline links inside a sentence are left as they are (WCAG 2.5.8 exception). */
+.mchip, .chip, .day { min-height: 44px; }
+.mchip, .chip { display: inline-flex; align-items: center; justify-content: center; }
+.chips-wrap .mchip { justify-content: flex-start; }
+button.linkbtn, summary.linkbtn { min-height: 44px; }

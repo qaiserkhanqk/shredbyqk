@@ -404,6 +404,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // 18 Dec 2026, deliberate change: pattern findings now ship on (QK). The safety intent stays: one logged day never produces a finding.
   check('cycle: one logged day gives no symptom-pattern finding', !/You logged (lower|more|less)/.test((await p.textContent('#cycle')) || ''));
   // 18 Dec 2026: the research flag now ships on, so no tap is needed to switch it on (the tap would turn it off).
+  // 21 Dec 2026 (QK 4.7 brief B1-2a): research features also need the person's own separate, dated yes. Before it the
+  // pattern card is absent; after it the card shows as before.
+  check('cycle: no pattern card before the person gives research permission', !(await p.$('#cyPatterns')));
+  await cy('#cyResearch [data-act=researchYes]', 500);
   check('cycle: research flag on (default) → pattern card shown, labelled unvalidated', /Energy: not enough data/.test(await p.textContent('#cyPatterns')) && /unvalidated/.test(await p.textContent('#cyPatterns')));
   await cy('[data-act=remindersOn]', 500); await cy('[data-act=addRem]', 500);
   check('cycle: reminder added with its next time and reason', (await p.$$('#cyReminders [data-rid]')).length === 1 && /You asked for a daily reminder/.test(await p.textContent('#cyReminders')));

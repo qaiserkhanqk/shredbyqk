@@ -55,8 +55,9 @@ function serveProd() {
 const PROBE = () => {
   window.__perf = { fua: null };
   const usable = () => {
-    const w = document.querySelector('#welcome:not([hidden])');
-    if (w) { const b = document.querySelector('#obMake, #welcome button.cta'); return !!b && !b.disabled && b.getClientRects().length > 0; }
+    // First visit: the sign-up's first button (#obMake, as tests/braincheck-ui.cjs waits for) visible and enabled.
+    const b = document.querySelector('#obMake');
+    if (b && !b.disabled && b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden') return true;
     const sc = document.querySelector('.screen.on'); if (!sc || !window.__shred) return false;
     return [...sc.querySelectorAll('button, a[href], input, select, summary')].some(e => !e.closest('[hidden]') && !e.classList.contains('back') && !e.disabled && e.getClientRects().length);
   };
