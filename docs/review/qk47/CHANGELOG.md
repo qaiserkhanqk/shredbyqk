@@ -70,3 +70,66 @@ four files pass (summary-lh ALL PASS, adjust 9/9, adjust-freshness 8/8, regressi
 builds. All 40 cycle unit files pass.
 
 **Rollback.** `git revert`; the extra `research` key is ignored by older code.
+
+## B1-3 · Workouts: one warm-up set made a planned day "completed"
+
+**Reproducing case** (`tests/workout-done-b13.test.mjs`). Plan Mon/Wed/Fri. Monday 14 Dec 2026: one squat set of
+20 kg × 5 marked warm-up (`type: 'W'`), nothing else. On 2b12b641 `OPP.range` says Monday `completed`, `done: 'app'`,
+and `OPP.summary(...).completed === 1`. Also wrong on the baseline: a working set with no finish, an explicit partial,
+a safety stop, a deleted session, an unrelated run or a watch run all gave `completed`; a self-report showed as `app`;
+an adjusted completion lost its "lighter" mark; "today, sets but no finish" offered no Resume. 17 of 28 checks fail.
+
+**Root cause.** Two shortcuts read raw activity instead of the evidence rule: `js/opportunity.js sourceOn` returned
+`'app'` for ANY non-demo set that day (warm-ups included), any run, class or check-in, and `'watch'` for any watch
+workout; `range()` then called the day completed. `js/personal-model-app.js opportunities` marked the plan `completed`
+for any non-warm-up set or watch workout, and every extra workout `completed`.
+
+**Fix.** One rule, `js/evidence.js planDayFacts(S, key)` built on `sessionIndex` (warm-ups, drafts, deleted and demo
+sets already excluded; duplicates counted once; the workout's own frozen day used across midnight). Statuses:
+completed (adjusted marked), partial, safety-stop, self-reported, started, none; `other` lists work that doesn't fulfil
+the plan (a run on a strength day, unless the person follows a running plan). `range()` and the personal model read it.
+Unfinished sets are "started": today they keep the day planned with `started: true` (Resume), past days stay
+`unknown` (neither done nor missed). Two sessions on one day stay two.
+
+**Rewards checked separately.** `js/wins.js` already used `countsForPlan` + `isDone`; the warm-up case gives no
+training win on both builds (the check passes on 2b12b641 too), so rewards were not affected.
+
+**Files.** `js/evidence.js`, `js/opportunity.js`, `js/personal-model-app.js`; new test (28 checks); changed fixture,
+dated, in `tests/barrier.test.mjs` (its "training later the same day" sessions had no reps, which the shared rule never
+counted; now 5 × 40 kg; same expectation).
+
+**Before → after.** 11/28 → 28/28 (Asia/Dubai). Related unit files pass (personal-model, personal, journey-training,
+evidence-integrity, wins, activity-facts, plan-acceptance, barrier, dept-training, studio-home, homeplan, goalreached,
+workoutsync, setsync, reward-loop, rewards, comp-evidence).
+
+**Rollback.** `git revert`; no stored data changes.
+
+## B1-4 · Meals: 2,280 − 650 = 1,630 on the Food screen, 1,420 in Ask QK, and calories shown when hidden
+
+**Reproducing case.** Synthetic woman, 31, 62 kg, 165 cm, maintain, training-day calories on, plan Sun/Tue/Thu;
+Sunday lunch 650 kcal. On 2b12b641 (`scratchpad meal-base.mjs`): Food screen target 2,280 → 1,630 left; Ask QK "Your
+day's target is 2,070 kcal. 2,070 − 650 = 1,420 kcal left." With "Hide calories" on, Ask QK still said "650 kcal …
+2,070 − 650", and the voice/chat food line and "Logged … About 650 kcal" reply were built from calorie numbers.
+
+**Root cause.** The date-aware target lived only in `js/food.js dayT`; Ask QK (`js/askqk.js mealAnswer`) and the chat
+food line (`js/food.js chatFoodToday` → `js/assist.js foodLine`) used `targets(profile)` (no training-day, bigger-meal or
+event change). `dayT` treated ANY set that day as training (a warm-up too). No reader except the Food screen checked
+`nocal.on(S)`.
+
+**Fix.** `js/food-target.js`: `trainingDay` (scheduled vs completed, kept apart; completed = `planDayFacts`),
+`targetOn` (the date's own weekday, events and bigger-meal day; past dates marked `estimated`) and `dayFoodFigures`
+(visibility applied FIRST: hidden → no kcal field exists). `dayT`, `chatFoodToday`, Ask QK and voice use it. Ask QK
+says when an old day's target was worked out rather than kept. New Urdu/Roman/Hindi strings for the hidden case.
+
+**Files.** `js/food-target.js` (new), `js/food.js`, `js/askqk.js`, `js/assist.js`, `js/assist-i18n.js`; new
+`tests/meal-figures-b14.test.mjs` (22 checks: training day, rest day, warm-up vs finished session, event, edit, unknown
+portion, past day, date change, hidden in Ask QK, voice in English and Urdu, sign-up switch).
+
+**Before → after.** Baseline: 2,280/1,630 vs 2,070/1,420 and calories shown when hidden (output above). After:
+22/22 in Asia/Dubai and Asia/Karachi; `tests/askqk.test.mjs` 29/29.
+
+**Remaining.** Past-day targets are still worked out (not stored); the Training screen shows none for a past day and
+Ask QK says it was worked out. Storing each day's target is a follow-up. Weekly pattern analysis (`foodweek`) still uses
+worked-out past targets internally (no figure shown to the person).
+
+**Rollback.** `git revert`.
