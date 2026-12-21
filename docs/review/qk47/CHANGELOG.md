@@ -104,6 +104,14 @@ workoutsync, setsync, reward-loop, rewards, comp-evidence).
 
 **Rollback.** `git revert`; no stored data changes.
 
+**Follow-up found by the full unit suite (21 Dec 2026).** `tests/brief-replay-1212.test.mjs` failed 2 of 27 on this
+branch (27/27 on 2b12b641): "two workouts 45 minutes apart … count as two" and "a recent session survives when the
+sessions list was simply not loaded". Cause: their fixtures were bare `{ at, ex }` records with no reps and no finish,
+which the shared rule (`js/evidence.js` sessionIndex) never counted as a finished workout. They passed only because the
+personal model used its own looser rule, which this fix removed. Fixtures now carry reps, weight and the finish record a
+"Finish" tap writes (dated comment); the assertions are unchanged and still fail without the finish or the reps.
+27/27 in Dubai and Karachi.
+
 ## B1-4 · Meals: 2,280 − 650 = 1,630 on the Food screen, 1,420 in Ask QK, and calories shown when hidden
 
 **Reproducing case.** Synthetic woman, 31, 62 kg, 165 cm, maintain, training-day calories on, plan Sun/Tue/Thu;
