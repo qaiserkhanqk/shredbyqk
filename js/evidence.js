@@ -338,6 +338,42 @@ export function sessionDays(S = {}, { now = Date.now(), tz } = {}) {
 /** Does this session count toward the strength plan? A strength session, or a replacement that was approved and names
  *  what it replaces. A run on a strength day is a run, not one of the planned strength sessions. */
 export const countsForPlan = x => x.kind === 'strength' || (!!x.replaces && x.approved && x.kind !== 'self-report');
+// Watch activities that are the same kind of work as a planned strength session (Apple Health / Health Connect).
+const WATCH_STRENGTH = new Set(['strength', 'hiit']);
+/**
+ * How a PLANNED day was fulfilled (21 Dec 2026, QK 4.7 brief Batch 1 item 3). The one rule the calendar, Home's day
+ * status (js/opportunity.js range) and the personal model (js/personal-model-app.js) read, built on sessionIndex, so a
+ * warm-up alone, a set without a finish, an unrelated run or a duplicate watch import can never make a planned day
+ * "completed" (reproduced on 2b12b641: one 20 kg x 5 warm-up set made Monday completed).
+ * Returns { status, src, adjusted, sessions, other }:
+ *   status: 'completed' | 'partial' | 'safety-stop' | 'self-reported' | 'started' | null
+ *     completed      the planned kind finished (or an approved replacement); adjusted: the lighter version
+ *     partial        the person ended it and said "partial"
+ *     safety-stop    stopped for a warning sign (never a miss, never completed)
+ *     self-reported  "Did you train?" yes: the person's word, kept apart from a recorded session
+ *     started        working sets (or a stop/interruption) with no finish: unfinished, offer to resume
+ *   src: 'app' | 'watch' | 'you' | null; other: kinds done that day that do not fulfil the plan (a run on a strength day).
+ * A run fulfils the day only for someone following a running plan (S.run.plan). Two sessions on one day stay two.
+ */
+export function planDayFacts(S = {}, key, { now = Date.now(), tz } = {}) {
+  const xs = (sessionIndex(S, key, key, { now, tz })[key] || []), runPlan = !!S.run?.plan;
+  const fits = x => countsForPlan(x) || (runPlan && x.kind === 'run');
+  const plan = xs.filter(fits), other = [...new Set(xs.filter(x => !fits(x) && x.kind !== 'self-report' && !x.sources.includes('outcome')).map(x => x.kind))];
+  const done = plan.find(x => isDone(x.outcome));
+  if (done) return { status: 'completed', src: done.devices.includes('phone') || !done.devices.length ? 'app' : 'watch', adjusted: done.outcome === 'completed-adjusted', sessions: xs, other };
+  // A strength workout recorded on the watch alone (no app sets overlapping it) is a finished, device-recorded session.
+  const appSpans = xs.filter(x => x.sources.includes('sets')).map(x => [x.start, x.end]);
+  const watch = (S.outside || []).filter(w => w && Number.isFinite(+w.start) && Number.isFinite(+w.end) && keyOf(+w.start, tz) === key && occurred(+w.end, now) === 'ok'
+    && !appSpans.some(([a, b]) => +w.start <= b + 15 * 60e3 && +w.end >= a - 15 * 60e3));
+  if (watch.some(w => WATCH_STRENGTH.has(w.activity) || (runPlan && w.activity === 'running'))) return { status: 'completed', src: 'watch', adjusted: false, sessions: xs, other };
+  for (const w of watch) other.includes(w.activity) || other.push(w.activity);
+  const has = o => plan.some(x => x.outcome === o) || xs.some(x => x.sources.includes('outcome') && x.outcome === o);
+  if (has('partial')) return { status: 'partial', src: 'app', adjusted: false, sessions: xs, other };
+  if (has('safety-stop')) return { status: 'safety-stop', src: null, adjusted: false, sessions: xs, other };
+  if (xs.some(x => x.outcome === 'self-reported')) return { status: 'self-reported', src: 'you', adjusted: false, sessions: xs, other };
+  if (plan.some(x => ['started', 'stopped', 'interrupted'].includes(x.outcome))) return { status: 'started', src: 'app', adjusted: false, sessions: xs, other };
+  return { status: null, src: null, adjusted: false, sessions: xs, other };
+}
 /**
  * Rehab on a day, from the active programme and finished ones: 'completed' (the session check-in, which asks about
  * pain DURING the exercises, or logged rehab sets), 'safety-stop' (the programme was paused that day after a warning

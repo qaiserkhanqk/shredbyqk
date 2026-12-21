@@ -23,7 +23,9 @@ const S2 = skip(base(), plannedKeys(base()).slice(0, 1));
 check('only 1 confirmed → does not ask', BR.due(S2, NOW) === null);
 const S3 = skipped(); S3.sessions = plannedKeys(S3).map(k => ({ at: OPP.keyAdd(k, 0) && new Date(`${k}T09:00:00`).getTime(), demo: true }));
 check('demo sessions do not count as training', BR.due(S3, NOW) !== null);
-const S3b = skipped(); S3b.sessions = plannedKeys(S3b).slice(1).map(k => ({ at: new Date(`${k}T18:00:00`).getTime() }));
+// 21 Dec 2026 (QK 4.7 brief B1-3): real working sets (5 reps at 40 kg). A record with no reps, time or distance is not
+// training under the shared rule (js/evidence.js recordWhy); the expectation below is unchanged.
+const S3b = skipped(); S3b.sessions = plannedKeys(S3b).slice(1).map(k => ({ at: new Date(`${k}T18:00:00`).getTime(), ex: 'squat', reps: 5, kg: 40 }));
 check('training later the same day beats "Skipping today"', BR.missedDays(S3b, NOW).length === 1);
 const S4 = skipped(); S4.plan.setAt = NOW - 2 * DAY;
 check('a plan made 2 days ago is not "missed" before it existed', BR.missedDays(S4, NOW).length <= 1);

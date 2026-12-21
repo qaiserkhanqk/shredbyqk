@@ -8,6 +8,7 @@ import { measured } from './readyone.js';
 import { nightSleepMin } from './health.js';
 import { dayPlan } from './plan-change.js';
 import { pauseOn } from './opportunity.js'; // cycle-safe: opportunity.js imports this module too; both only call at run time
+import { planDayFacts, sessionIndex, isDone } from './evidence.js'; // run-time only (21 Dec 2026)
 
 const DAY = 864e5;
 /** Which digest fields come from which data source (Settings → "What the brain uses" switches). Sleep belongs to the
@@ -67,13 +68,21 @@ export function opportunities(S, from, to) {
     const k = dayKey(t), list = [...(done[k] || [])];
     if (days.includes(new Date(t).getDay())) {
       const at = planAt(k, plan.time), id = 'plan', slot = at ? slotOf(at) : list[0] ? (list[0].slot || slotOf(list[0].start)) : 'am';
-      const ans = answers[`${k}|${id}`], hit = list.findIndex(m => m.src === 'app' || m.src === 'watch');
+      // 21 Dec 2026 (QK 4.7 brief Batch 1 item 3): the plan counts as done only by the shared rule (js/evidence.js
+      // planDayFacts): any set or watch workout used to complete it, so one unfinished set or an unrelated run did.
+      const ans = answers[`${k}|${id}`], F = planDayFacts(S, k);
       let status = ans?.status || 'unknown';
-      if (hit >= 0 && !['partial'].includes(status)) { status = 'completed'; list.splice(hit, 1); }
+      const hit = F.status === 'completed' ? list.findIndex(m => (F.src === 'watch' ? m.src === 'watch' : m.src === 'app')) : -1;
+      if (F.status === 'completed' && !['partial'].includes(status)) { status = 'completed'; if (hit >= 0) list.splice(hit, 1); }
+      else if (F.status === 'partial' && status === 'unknown') status = 'partial';
+      else if (F.status === 'safety-stop' && status === 'unknown') status = 'blocked';
       else if (S.dayBrain?.days?.[k]?.ill && status === 'unknown') status = 'blocked';
       add(k, { id, slot, status, ...(at ? { plannedAt: at } : {}), src: 'plan' });
     }
-    for (const m of list) add(k, { id: m.id ? `w:${m.id}` : `${m.src}-${m.start}`, slot: m.slot || slotOf(m.start), status: 'completed', src: m.src });
+    // Extra workouts: 'completed' only when that workout finished (sessionIndex outcome); a watch workout is device-ended.
+    const idx = list.length ? (sessionIndex(S, k, k)[k] || []) : [];
+    for (const m of list) { const x = m.id ? idx.find(z => z.id === m.id) : null, st = m.src === 'watch' ? 'completed' : x ? (isDone(x.outcome) ? 'completed' : x.outcome === 'partial' ? 'partial' : 'unknown') : idx.some(z => z.legacy && isDone(z.outcome)) ? 'completed' : 'unknown';
+      add(k, { id: m.id ? `w:${m.id}` : `${m.src}-${m.start}`, slot: m.slot || slotOf(m.start), status: st, src: m.src }); }
   }
   // Answers about opportunities that were not on the plan (an offered extra session, a moved one).
   for (const e of Object.values(answers)) if (e.id !== 'plan' && OPP_OK.includes(e.status) && (e.slot === 'am' || e.slot === 'pm') && !(out[e.day] || []).some(o => o.id === e.id)) add(e.day, { id: e.id, slot: e.slot, status: e.status, src: 'you' });
