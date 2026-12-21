@@ -112,6 +112,18 @@ personal model used its own looser rule, which this fix removed. Fixtures now ca
 "Finish" tap writes (dated comment); the assertions are unchanged and still fail without the finish or the reps.
 27/27 in Dubai and Karachi.
 
+**Open: 14 older checks fail on this branch (found by the full unit suite, 21 Dec 2026).** `learning-a1-a6` (7),
+`plan-answer` (2), `trainask` (1), `coach-intel-stories` (3), `journey-plans` (1). All pass on 2b12b641. They come from the
+same change: the calendar, Home's day status and the learning model now use the shared session rule, under which logged
+sets with no Finish are "started", not "completed" (the rule rewards already used). The older checks were written when
+these screens used a looser rule: "trained later the same day anyway → completed", "trained and logged: not asked",
+"training on a rest day counts as completed". Their fixtures are also bare `{ at, ex }` records with no reps, and one
+watch fixture uses `type` where the importer writes `activity`. **This is a product decision for QK, not fixed here**:
+(a) keep the strict rule (a day is done when the workout is finished; one rule everywhere) and update these fixtures, or
+(b) narrow to the brief's wording (only a warm-up-only day stops counting; logged working sets count without Finish),
+which keeps these behaviours but lets plan status and rewards disagree again. Neither the tests nor the rule were changed
+to hide this. Under either choice, `trainAsk` should not ask "did you train?" when working sets were logged.
+
 ## B1-4 · Meals: 2,280 − 650 = 1,630 on the Food screen, 1,420 in Ask QK, and calories shown when hidden
 
 **Reproducing case.** Synthetic woman, 31, 62 kg, 165 cm, maintain, training-day calories on, plan Sun/Tue/Thu;

@@ -2,10 +2,13 @@
 
 21 December 2026 · branch `claude/studio-47`. Nothing has been deployed or pushed. Each stage below needs QK's own go.
 
-## Internal testing (QK and the team, synthetic or own data): **Yes, after review of this branch**
+## Internal testing (QK and the team, synthetic or own data): **Yes, once the workout-done decision is made and the suite is green**
 
 - All five Batch 1 defects are fixed with regression tests; the affected unit and browser suites pass (see
   `CHANGELOG.md`). The mood check must still carry the clinical-review notice in internal builds.
+- **Blocker for merging:** 14 older unit checks fail on this branch until QK decides when a workout counts as done
+  (`DECISION.md` decision 4, `CHANGELOG.md` B1-3 "Open"). Five more unit files fail on both builds only because
+  `@anthropic-ai/sdk` is not installed on this Mac.
 - Before merging: run `npm run test:unit` and the browser suite once more on the merged branch, and the iPhone device
   checks already listed in `docs/review/prelaunch-2026-12-20/FOUNDER-REPORT.md`.
 

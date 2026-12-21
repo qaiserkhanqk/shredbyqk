@@ -33,10 +33,12 @@ or reviewer has been involved yet.
    mode trusts a PIN set on the patient's own phone, so a clinician's identity is never verified.
 4. **Live server schema** has not been compared with the migration files (no credentials here); five early migrations
    have no undo script.
-5. **The shipped default journey** (Studio + short sign-up) is not walked end to end by the main journey tests, which
+5. **14 older unit checks fail on this branch** (all about counting a workout as done; `CHANGELOG.md` B1-3, "Open").
+   They wait on decision 4 below; nothing was loosened to make them pass.
+6. **The shipped default journey** (Studio + short sign-up) is not walked end to end by the main journey tests, which
    were written for the full sign-up. See `BATCH2.md`.
 
-## The next three decisions for QK
+## The next decisions for QK (three from the brief, plus one this work raised)
 
 1. **Choose and send the reviewers.** A mental-health clinician for the mood check (form ready), a physiotherapist to
    sign or reject self-clearance, a dietitian for the four Pakistani meals. Nothing can reach 4.7 without them.
@@ -44,6 +46,10 @@ or reviewer has been involved yet.
    checked against the PMDC / DHA / DOH registers before a clinician can clear a warning.
 3. **Approve the first-visit speed work** (splitting the start-up code so the first screen loads a fraction of the
    7 MB), then the 20-cold-start measurement on a named low-cost Android and the iPhone.
+
+4. **Decide when a planned workout counts as done.** (a) Only when the workout is finished (one rule for calendar, Home,
+   rewards and the learning model; logged sets with no Finish show as "started, resume?"), or (b) whenever working sets
+   were logged (only a warm-up alone stops counting). The branch does (a); 14 older checks assume (b).
 
 Details: `CHANGELOG.md` (each defect), `EVIDENCE-RECORDS.md` (25 rows), `privacy-two-accounts.md`, `BATCH2.md`,
 `REGRESSION-100K.md`, `WALKTHROUGH.md`, `RELEASE.md`.
