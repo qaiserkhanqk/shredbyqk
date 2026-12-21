@@ -70,7 +70,7 @@ import * as IMG from './rehab-imaging-ui.js';
 import * as SCAN from './rehab-scan-ui.js'; // tick-list rules: change the plan only with scanRules on (off until QK + physio sign docs/scan-rules-evidence.html)
 import { decide as scanDecide, filterExercises as scanFilter, phaseAllowed as scanPhaseOk } from './rehab-scan-rules.js';
 import { OUTCOME_MEASURES, measuresFor, recordOutcome, outcomeTrend, trendWords, LICENCE_NOTE } from './outcomes.js';
-import { CONDITIONS, COND, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, evaluatePhase, psfsScore, checkinDays, needsReview, consult, carePlan, dose,
+import { CONDITIONS, COND, regionOf, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, evaluatePhase, psfsScore, checkinDays, needsReview, consult, carePlan, dose,
   screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER, grocLabel } from './rehab.js';
 import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isMoving, sensorResult, listenGravity } from './limb.js';
 import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQuestion, GROC, GROC_QUESTION, agreement, AGREEMENT_MIN_PAIRS, realChange, errorBand, agreementCsv } from './assess.js';
@@ -2907,7 +2907,7 @@ function finishTest() {
   } else {
     if (!r.ok) return fail(r.issues[0] || 'No single-leg squats found.');
     S.knees ||= [];
-    if (!demo) { const kt = { at: Date.now(), L: r.legs.L?.meanFppa ?? null, R: r.legs.R?.meanFppa ?? null, quality: q.score }; S.knees.push(kt); if (S.rehab?.active) S.rehab.active.kneeTests.push(kt); persist(); }
+    if (!demo) { const kt = { at: Date.now(), L: r.legs.L?.meanFppa ?? null, R: r.legs.R?.meanFppa ?? null, quality: q.score }; S.knees.push(kt); if (S.rehab?.active && regionOf(COND[S.rehab.active.cond]).leg) (S.rehab.active.kneeTests ||= []).push(kt); persist(); } // 21 Dec 2026: only a leg plan keeps it (B1-5)
     box.innerHTML = qHTML + slsHTML(r);
     const issues = r.findings.filter(f => !f.ok);
     say(issues.length ? `Knee test done. ${issues[0].title}. I've added the fixes below.` : 'Knee test done. Good knee control on both legs.', { id: 'sls_done_' + Date.now(), priority: 'high' });
@@ -5325,7 +5325,7 @@ function rangeQueue(c, side, stub) {
 // (js/rehab-flow.js resolveFlag); a resolved one says when and how. Saying "I understand" never resolves it.
 function flagBannerHtml(ack, { onPlan = false } = {}) {
   const b = flagBanner(ack, fmtDate); if (!b) return '';
-  const open = onPlan && flagOpen(ack), done = ack.resolved ? `Checked on ${fmtDate(ack.resolved.at)}${ack.resolved.by ? ` by ${ack.resolved.by}` : ''}.` : '';
+  const open = onPlan && flagOpen(ack), done = ack.resolved ? `Checked on ${fmtDate(ack.resolved.at)}${ack.resolved.by ? ` by ${ack.resolved.by} in clinician mode (the app can't verify who entered the name)` : ''}.` : '';
   return `<div class="alert assess" id="flagBanner"><b>${esc(b.title)}</b><span class="small">${esc(b.text)}</span>${done ? `<span class="small">${esc(done)}</span>` : ''}${open ? `<span class="small">${esc(WARN_HOLD_LINE)}</span>${SELF_CLEAR.approved ? '<button class="ghost" type="button" id="flagRecheck">Answer the safety questions again</button>' : ''}` : ''}</div>`;
 }
 // 20 Dec 2026 (QK decision G): until a clinician approves a self-clearance protocol (js/rehab-flow.js SELF_CLEAR), only a

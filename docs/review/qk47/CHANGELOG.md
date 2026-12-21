@@ -133,3 +133,45 @@ Ask QK says it was worked out. Storing each day's target is a follow-up. Weekly 
 worked-out past targets internally (no figure shown to the person).
 
 **Rollback.** `git revert`.
+
+## B1-5 · Rehab page showed knee controls and squat history on a shoulder plan; a three-day-old night read "Last night"
+
+**Reproducing case.** `tests/rehab-region-b15.cjs` (shipped defaults, synthetic person). Knee plan (left, patellofemoral
+pain) with a knee reading, a squat recording and a knee symptom → shoulder plan (right, rotator cuff) → knee plan. Brain
+page with one device night that woke three days ago, then a device night of 4 h corrected to 7 h 30 min. On 2b12b641
+(`SHRED_ROOT=<baseline>`): 7 of 20 fail. Shoulder plan shows "Knee motion", a "Knee flexion" tile and "Single-leg squat
+… knee drift L 9° · R 3°"; Brain says "Last night 6 h 30 min · Recorded by your device · Dec 18" (three days old) and
+"Last night 7 h 30 min · Recorded by your device" for the corrected night.
+
+**Root cause.** `js/studio-health.js rehabPage` drew the knee button, knee tile and squat list for every plan, and its
+leg test was a regex local to the page. `js/app.js` (single-leg squat result) pushed every squat onto whichever plan was
+running, so a shoulder plan collected knee recordings. `brainPage` titled the latest night in the week "Last night" and
+mapped any source other than `reported` to "Recorded by your device", dropping `corrected`. The open symptom form
+(`ui.rehabForm`) was module state with no plan identity, so an edit index could outlive its plan (guarded; the browser
+case did not reproduce a reopen on 2b12b641).
+
+**Fix.** `js/rehab.js regionOf(cond)` (leg, knee) is the one region rule: knee readings and the knee illustration only
+on knee/thigh plans; squat recordings only on leg plans, both on the page and when a squat is saved (`js/app.js`).
+`ui.rehabForm` carries `plan: cond:startedAt` and is dropped on another plan. `js/studio-health-data.js sleepTile`
+names the night by its wake date ("Last night" only for today, otherwise the date and "N days ago", plus "No night saved
+since then"), with three sources kept apart: Recorded by your device (name of the device), You reported, Corrected by
+you (device figure kept beside it); after a delayed sync the typed figure is named, never added. Clinician-mode
+clearance (`js/rehab-flow.js`) now records `verified: false`, and the plan says "in clinician mode (the app can't verify
+who entered the name)".
+
+**Restrictions and clearance (checked, unchanged).** `tests/rehab-sleep-b15.test.mjs`: an urgent warning stays open
+across knee → shoulder → knee on later days; clean answers on a later day do not clear it while `SELF_CLEAR` is off; a
+coach's "received" mark, an empty clinician name and a forged route clear nothing. Clinician mode is a PIN set on the
+patient's phone, not a verified identity: that limit is listed for QK in the decision page.
+
+**Files.** `js/rehab.js`, `js/studio-health.js`, `js/studio-health-data.js`, `js/rehab-flow.js`, `js/app.js`; new
+`tests/rehab-sleep-b15.test.mjs` (24 checks: shift work, missing nights, delayed sync, future night, region, warning
+across plans, clearance routes) and `tests/rehab-region-b15.cjs` (20 checks).
+
+**Before → after.** Baseline 13/20 (above). After: 20/20 in Asia/Dubai and Asia/Karachi; unit 24/24 both zones; all 25
+rehab unit files, `studio-health`, `daily-inputs`, `journey-trust`, `review-sleep`, `wording-sweep`, `syntax` pass.
+
+**Remaining.** `js/brain-patterns.js` reads device nights directly (label + 1 day) instead of the sleep resolver; it
+feeds pattern insights, not a figure on this tile. Follow-up.
+
+**Rollback.** `git revert`.

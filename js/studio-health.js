@@ -9,7 +9,7 @@
 import * as D from './studio-health-data.js';
 import * as G from './studio-gaps-data.js';
 import { mountPlayer, kneeAdapter, heartAdapter, neuronAdapter } from './studio-4d.js';
-import { COND } from './rehab.js';
+import { COND, regionOf } from './rehab.js';
 import { localDay } from './daily-inputs.js';
 import { todayEntry } from './mood.js';
 
@@ -85,10 +85,15 @@ function rehabPage(box, ctx, again) {
       <button type="button" class="st-cta" data-stfocus="#rehabStart">Start a rehab programme</button></div>`;
     return wire(box, ctx);
   }
-  const w = D.rehabWhere(p, cond, ctx.now), pr = D.rehabProgress(p, cond), spots = D.symptomSpots(cond), knee = D.kneeReading(p);
+  // 21 Dec 2026 (QK 4.7 brief B1-5): controls, readings and history belong to this plan's region only. Before, a
+  // shoulder plan showed "Knee motion", a "Knee flexion" tile and single-leg squat recordings, and a symptom form left
+  // open on the knee plan reopened on the shoulder plan with the knee's spot (and its edit index) still set.
+  const R = regionOf(cond), planKey = `${p.cond}:${p.startedAt}`;
+  if (ui.rehabForm && ui.rehabForm.plan !== planKey) ui.rehabForm = null;
+  const w = D.rehabWhere(p, cond, ctx.now), pr = D.rehabProgress(p, cond), spots = D.symptomSpots(cond), knee = R.knee ? D.kneeReading(p) : null;
   const sy = p.symptoms || [], last = sy[sy.length - 1] || null, lastCk = [...(p.checkins || [])].sort((a, b) => b.at - a.at)[0] || null;
   const pain = last && (!lastCk || last.at >= lastCk.at) ? { v: last.pain, at: last.at, src: 'Symptom log' } : lastCk && Number.isFinite(lastCk.during) ? { v: lastCk.during, at: lastCk.at, src: 'Session check-in' } : null;
-  const leg = /Thigh|Knee|Hip|Shin|Ankle/.test(cond.area || '');
+  const leg = R.leg;
   const mirror = p.injured === 'L' ? ' st-mirror' : '';
   const pins = leg && spots[0]?.x != null ? spots.map(s => `<button type="button" class="st-pin" style="left:${s.x}%;top:${s.y}%" data-spot="${s.id}" aria-label="Log a symptom: ${esc(s.label)}"><span></span></button>`).join('') : '';
   box.innerHTML = `
@@ -99,20 +104,20 @@ function rehabPage(box, ctx, again) {
       <p class="st-sub">${w.week ? `Week ${w.week} · ` : ''}${w.phases ? `Phase ${w.phase} of ${w.phases}: ${esc(w.phaseName)}` : ''}</p>
       ${pr.pct != null ? `<p class="st-eyebrow">Plan completed</p><p class="st-value" data-st="plan-pct">${pr.pct}<span class="st-unit">%</span></p>
         <div class="st-bar" role="img" aria-label="${pr.pct}% of the planned sessions done"><i style="width:${pr.pct}%"></i></div>` : ''}
-      <button type="button" class="st-ghost" data-st="knee-motion" aria-expanded="false">Knee motion</button>
+      ${R.knee ? '<button type="button" class="st-ghost" data-st="knee-motion" aria-expanded="false">Knee motion</button>' : ''}
     </div>
   </div>
-  <div data-st="knee-host" hidden></div>
+  ${R.knee ? '<div data-st="knee-host" hidden></div>' : ''}
   <button type="button" class="st-row st-log" data-st="log-symptom"><span><b>Log symptoms</b><br><span class="st-note">${esc(w.title)} · ${last ? 'last ' + esc(ago(last.at, ctx.now)) : 'none logged yet'}</span></span><span aria-hidden="true">↗</span></button>
   <div data-st="symptom-form" hidden></div>
   <div class="st-grid st-tiles">
     <div class="st-card"><p class="st-eyebrow">Reported pain</p>${pain ? `<p class="st-value">${pain.v}<span class="st-unit">/10</span></p><p class="st-note">${esc(pain.src)} · ${esc(fmtAt(pain.at))}</p>` : '<p class="st-note">Not logged yet</p>'}</div>
-    <div class="st-card" data-st="knee-tile"><p class="st-eyebrow">Knee flexion</p>${knee ? `<p class="st-value">${knee.value}<span class="st-unit">°</span></p><p class="st-note" data-st="knee-source">${esc(knee.source)} · ${esc(fmtAt(knee.at))}</p>` : '<p class="st-note">Not measured. No angle is shown without a measurement.</p>'}</div>
+    ${R.knee ? `<div class="st-card" data-st="knee-tile"><p class="st-eyebrow">Knee flexion</p>${knee ? `<p class="st-value">${knee.value}<span class="st-unit">°</span></p><p class="st-note" data-st="knee-source">${esc(knee.source)} · ${esc(fmtAt(knee.at))}</p>` : '<p class="st-note">Not measured. No angle is shown without a measurement.</p>'}</div>` : ''}
     <div class="st-card"><p class="st-eyebrow">Soreness</p>${last ? `<p class="st-value">${last.soreness}<span class="st-unit">/10</span></p><p class="st-note">Symptom log · ${esc(fmtAt(last.at))}</p>` : '<p class="st-note">Not logged yet</p>'}</div>
     <div class="st-card" data-st="sessions"><p class="st-eyebrow">Sessions done</p><p class="st-value">${pr.done}${pr.total ? `<span class="st-unit">/${pr.total}</span>` : ''}</p>
       <p class="st-note">${pr.total ? `${pr.done} of ${pr.total} planned at ${pr.perWeek} a week. Counts check-in days only, not healing.` : 'Your plan has no fixed length, so only the count is shown.'}</p></div>
   </div>
-  <section class="st-card" data-st="my-movement"><h3 class="st-h3">My movement</h3>${movementHTML(p)}</section>
+  <section class="st-card" data-st="my-movement"><h3 class="st-h3">My movement</h3>${movementHTML(p, R)}</section>
   ${sy.length ? `<section class="st-card" data-st="symptom-list"><h3 class="st-h3">Your symptom notes</h3><ul class="st-list">${sy.slice(-5).map((s, k) => { const i = sy.length - Math.min(5, sy.length) + k; return `<li><span>${esc(D.rehabWhere({ injured: s.side }, cond).side || '')} · ${esc(s.label)} · pain ${s.pain}/10 · soreness ${s.soreness}/10 · ${esc(s.context)} · ${esc(fmtAt(s.at))}${s.edited ? ' · corrected' : ''}</span><button type="button" class="st-chip" data-fix="${i}">Correct</button></li>`; }).reverse().join('')}</ul></section>` : ''}
   <p class="st-note">This page shows your plan; it cannot move you to the next phase. Phase changes happen on the plan below, by its own rules.</p>`;
   wire(box, ctx);
@@ -121,7 +126,7 @@ function rehabPage(box, ctx, again) {
   box.querySelectorAll('[data-spot]').forEach(b => { b.onclick = () => openForm({ spot: b.dataset.spot }); });
   box.querySelectorAll('[data-fix]').forEach(b => { b.onclick = () => { const i = +b.dataset.fix, s = sy[i]; openForm({ ...s, fix: i }); }; });
   box.querySelectorAll('[data-retake]').forEach(b => { b.onclick = () => { ctx.tab('gait'); ctx.doc.querySelector('[data-test=sls]')?.click(); }; });
-  $('[data-st=knee-motion]').onclick = e => {
+  if (R.knee) $('[data-st=knee-motion]').onclick = e => {
     const host = $('[data-st=knee-host]'), open = host.hidden;
     e.currentTarget.setAttribute('aria-expanded', String(open)); host.hidden = !open;
     if (!open) { const pl = players.find(x => x.element.dataset.st4d === 'knee'); if (pl) { pl.dispose(); players.splice(players.indexOf(pl), 1); } return; }
@@ -135,7 +140,7 @@ function rehabPage(box, ctx, again) {
   if (ui.rehabForm) openForm(ui.rehabForm);
 
   function openForm(pre) {
-    ui.rehabForm = pre; const f = $('[data-st=symptom-form]'); f.hidden = false;
+    ui.rehabForm = { ...pre, plan: planKey }; const f = $('[data-st=symptom-form]'); f.hidden = false;
     const v = { side: pre.side || (p.injured === 'L' || p.injured === 'R' ? p.injured : null), spot: pre.spot ?? null, pain: pre.pain ?? null, soreness: pre.soreness ?? null, context: pre.context ?? null, time: pre.time ?? null };
     const chips = (name, opts, sel) => opts.map(o => `<button type="button" class="st-chip" data-f="${name}" data-v="${esc(o.v)}" aria-pressed="${String(String(sel) === String(o.v))}">${esc(o.l)}</button>`).join('');
     const nums = Array.from({ length: 11 }, (_, i) => ({ v: i, l: String(i) }));
@@ -170,7 +175,8 @@ function rehabPage(box, ctx, again) {
     draw(); f.scrollIntoView?.({ block: 'nearest' });
   }
 }
-function movementHTML(p) {
+function movementHTML(p, R) {
+  if (!R.leg) return `<p class="st-note">Movement recordings on this page are single-leg squat tests, which are for leg plans. Your ${esc(R.area.toLowerCase())} checks are in your plan below.</p>`;
   const kt = [...(p.kneeTests || [])].sort((a, b) => b.at - a.at).slice(0, 3);
   const rows = kt.map(t => {
     const poor = Number.isFinite(t.quality) && t.quality < QUALITY_FLOOR, none = t.L == null && t.R == null;
@@ -186,7 +192,7 @@ function brainPage(box, ctx, again) {
   clearPlayers(box);
   const S = ctx.S, today = localDay(ctx.now), week = D.brainWeek(S, { now: ctx.now }), t = week[6];
   const sel = ui.brainDay && week.find(d => d.day === ui.brainDay) ? week.find(d => d.day === ui.brainDay) : t;
-  const lastSleep = [...week].reverse().find(d => d.sleepH != null);
+  const lastSleep = D.sleepTile(week, { now: ctx.now });
   const mood = todayEntry(S.moodLog, ctx.now);
   box.innerHTML = `
   <div class="st-brain-hero" data-st="brain-hero"><img class="st-hero-img" src="${IMG.brain}" alt="Side view illustration of a human brain. Not your brain and not a scan." decoding="async"><span class="st-tag">Illustration, not a scan</span>
@@ -200,7 +206,7 @@ function brainPage(box, ctx, again) {
   <div data-st="week" ${ui.brainWeek ? '' : 'hidden'}>${weekHTML(week, sel.day)}</div>
   ${sel.day === today ? `<div class="st-card" data-st="rate"><p class="st-eyebrow">Rate today's focus</p><div class="st-chips">${Array.from({ length: 11 }, (_, i) => `<button type="button" class="st-chip" data-focus="${i}" aria-pressed="${t.focus === i}">${i}</button>`).join('')}</div><p class="st-note">Your own rating. It never changes the drawing above and is never turned into a score.</p></div>` : ''}
   <div class="st-grid st-tiles">
-    <div class="st-card" data-st="sleep"><p class="st-eyebrow">Last night</p>${lastSleep ? `<p class="st-value">${esc(D.hm(lastSleep.sleepH))}</p><p class="st-note">${lastSleep.sleepSrc === 'reported' ? 'You reported' : 'Recorded by your device'} · ${esc(fmtDay(lastSleep.day))}</p>` : '<p class="st-note">No sleep saved this week</p>'}</div>
+    <div class="st-card" data-st="sleep"><p class="st-eyebrow" data-st="sleep-title">${lastSleep ? lastSleep.title : 'Sleep'}</p>${lastSleep ? `<p class="st-value">${esc(D.hm(lastSleep.h))}</p><p class="st-note" data-st="sleep-src" data-src="${lastSleep.src}">${esc(lastSleep.by)} · woke ${esc(fmtDay(lastSleep.day))}${lastSleep.ago > 0 ? ` (${lastSleep.ago === 1 ? 'yesterday' : `${lastSleep.ago} days ago`})` : ''}</p>${lastSleep.also ? `<p class="st-note">${esc(lastSleep.also)}</p>` : ''}${lastSleep.ago > 0 ? '<p class="st-note">No night saved since then.</p>' : ''}` : '<p class="st-note">No sleep saved this week</p>'}</div>
     <div class="st-card" data-st="energy"><p class="st-eyebrow">Mental energy</p>${sel.energyWord ? `<p class="st-value">${esc(sel.energyWord)}</p><p class="st-note">You rated (Low, Steady or High)</p>` : '<p class="st-note">Not rated</p>'}</div>
   </div>
   <button type="button" class="st-row st-log" data-stfocus="#moodMind"><span><b>Daily check-in</b><br><span class="st-note">${mood ? 'Done today: change it below' : 'Mood and energy, under 15 seconds'}</span></span><span aria-hidden="true">↗</span></button>

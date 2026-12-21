@@ -143,7 +143,9 @@ function resolveAck(ack, how, { now = Date.now(), level = null, by = null } = {}
   } else if (how === 'clinician') {
     if (!String(by || '').trim()) return { ok: false, why: 'no-clinician' };
   } else return { ok: false, why: 'route' };
-  ack.resolved = { at: now, how, ...(by ? { by: String(by).trim() } : {}) };
+  // 21 Dec 2026 (QK 4.7 brief B1-5): the name comes from clinician mode on this phone (a PIN the clinician set), not
+  // from a register, so the record says it is unverified; the app never shows it as a verified clinician.
+  ack.resolved = { at: now, how, ...(by ? { by: String(by).trim() } : {}), ...(how === 'clinician' ? { verified: false } : {}) };
   return { ok: true, why: how };
 }
 

@@ -1191,6 +1191,10 @@ export const screenCriteria = findings => ({ 1: findings.filter(f => f.criterion
 export const AREAS = ['Lower back', 'Upper back', 'Neck', 'Shoulder', 'Elbow', 'Wrist & hand', 'Hip', 'Pelvis', 'Knee', 'Thigh', 'Ankle & foot', 'Shin', 'General'];
 // COND also holds retired programmes (LEGACY) so plans started before a split still open.
 export const COND = Object.fromEntries([...CONDITIONS, ...LEGACY].map(c => [c.id, c]));
+/** Which body region a plan covers (21 Dec 2026, QK 4.7 brief B1-5): leg (a lower-limb area: the single-leg squat
+ *  knee test and the leg illustration belong to it) and knee (knee bend readings and the knee motion illustration).
+ *  A shoulder, neck or back plan has neither, so no knee control, reading or recording is shown or saved on it. */
+export const regionOf = cond => { const a = String(cond?.area || ''); return Object.freeze({ area: a, leg: /Thigh|Knee|Hip|Shin|Ankle/.test(a), knee: /Knee|Thigh/.test(a) }); };
 
 // ---------------- Progress logic ----------------
 /**

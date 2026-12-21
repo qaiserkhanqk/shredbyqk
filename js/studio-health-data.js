@@ -128,8 +128,25 @@ export function brainWeek(S, { now = Date.now(), end = localDay(now) } = {}) {
   return Array.from({ length: 7 }, (_, j) => {
     const day = addDay(from, j), m = mood.get(day), sl = sleep.get(day), e = Number.isInteger(m?.energy) && ENERGY_WORD[m.energy] ? m.energy : null;
     return { day, focus: focusOn(S?.brainCheck?.focus, day), energy: e, energyWord: e ? ENERGY_WORD[e] : null,
-      sleepH: sl?.h ?? null, sleepSrc: sl ? sl.src : null, future: day > localDay(now) };
+      sleepH: sl?.h ?? null, sleepSrc: sl ? sl.src : null, sleepRecH: sl?.recordedH ?? null, sleepRepH: sl?.reportedH ?? null,
+      sleepFrom: sl?.source ?? null, future: day > localDay(now) };
   });
+}
+/**
+ * The sleep tile (21 Dec 2026, QK 4.7 brief B1-5). Before this, the tile said "Last night" over whatever the latest
+ * saved night in the week was, so a night three days old read as last night, and a night the person corrected was
+ * labelled "Recorded by your device". Now: the night is named by its wake date; "Last night" only when it woke today;
+ * the source is one of three, never merged: recorded (device), reported (typed, no device night), corrected (the
+ * person changed the device's figure, the device's figure kept beside it). Returns null when the week has no night.
+ */
+export function sleepTile(week, { now = Date.now() } = {}) {
+  const d = [...(week || [])].reverse().find(x => x.sleepH != null); if (!d) return null;
+  const today = localDay(now), ago = Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(d.day + 'T00:00:00Z')) / 864e5);
+  const src = d.sleepSrc === 'corrected' ? 'corrected' : d.sleepSrc === 'reported' ? 'reported' : 'recorded';
+  const by = src === 'corrected' ? 'Corrected by you' : src === 'reported' ? 'You reported' : `Recorded by your device${d.sleepFrom ? ` (${d.sleepFrom})` : ''}`;
+  const also = src === 'corrected' && d.sleepRecH != null ? `The device recorded ${hm(d.sleepRecH)}.`
+    : src === 'recorded' && d.sleepRepH != null && Math.abs(d.sleepRepH - d.sleepH) >= 1 / 60 ? `You typed ${hm(d.sleepRepH)}; the device's figure is used.` : '';
+  return { day: d.day, h: d.sleepH, src, ago, latest: ago === 0, title: ago === 0 ? 'Last night' : 'Latest night saved', by, also };
 }
 /** Hours and minutes for a sleep figure: 7.5 → "7 h 30 min". */
 export const hm = h => { if (!fin(h)) return null; const m = Math.round(h * 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; };
