@@ -62,9 +62,16 @@ export function score(form, answers = []) {
   const band = (cuts.find(([c]) => s >= c) || [0, 'none'])[1];
   return { score: s, complete, band, flag: s >= 10 };
 }
-/** What the result means, in plain words that never name a condition. */
-export function meaning(form, r) {
+/** A saved result whose self-harm item was above 0 (21 Dec 2026, QK 4.7 brief Batch 1). */
+export const entryNeedsSupport = e => !!e && needsSupport(e.form, e.answers || []);
+/** Support-first words: both the urgent and the non-urgent route, without judging which one applies (one answer, or a
+ *  total, cannot tell urgency: adult primary-care pathway, PMC9489622). Used in place of any routine reassurance. */
+export const SUPPORT_LINE = 'Thank you for answering. You said you have had thoughts of being better off dead or of hurting yourself. Please talk to someone: if you might act on these thoughts, open Help now and call; if you are safe right now, talk to someone you trust, your doctor or a counsellor today.';
+/** What the result means, in plain words that never name a condition. answers: when given and the self-harm item is
+ *  above 0, the support words replace every routine line (no "little low mood" next to a support prompt). */
+export function meaning(form, r, answers) {
   if (!r) return '';
+  if (answers && needsSupport(form, answers)) return SUPPORT_LINE;
   if (form === 'phq4') return r.flag ? 'Your answers suggest it is worth taking the longer mood or worry check, and talking to a doctor or counsellor.' : 'Your answers are in the low range this week.';
   const what = form === 'phq9' ? 'low mood' : 'worry';
   if (r.flag) return `Your answers show a lot of ${what} over the last 2 weeks. Please talk to a doctor or counsellor about it: that is what they are there for.`;
@@ -72,6 +79,9 @@ export function meaning(form, r) {
   return `Your answers show little ${what} over the last 2 weeks.`;
 }
 export const BAND_WORDS = Object.freeze({ none: 'Low range', mild: 'Mild range', moderate: 'Moderate range', 'moderately severe': 'Moderately high range', severe: 'High range' });
+/** The words on a saved result's tile: the published band, except that a self-harm answer above 0 says so instead of
+ *  a reassuring "Low range" (the score itself is unchanged). */
+export const tileState = e => entryNeedsSupport(e) ? 'Support offered: see Help now' : BAND_WORDS[e?.band] || '';
 
 /** Save a result. log: S.brainCheck.mood. Keeps the item answers only for the person's own record on this phone. */
 export function addMood(log = [], form, answers, at = Date.now()) {
@@ -134,10 +144,11 @@ const bc = (id, title, body, level, src, why) => ({ id, title, body, level, sour
  * statuses; opts: { minor, faith } (faith: the person turned on faith features). Returns { care, food, habits, moves, doctor }.
  */
 export function brainPlan(last = {}, speed = {}, { minor = false, faith = false } = {}) {
-  const low = [last.phq4, last.phq9, last.gad7].some(r => r?.flag), some = [last.phq4, last.phq9, last.gad7].some(r => r && r.band !== 'none');
+  const harm = entryNeedsSupport(last.phq9);
+  const low = harm || [last.phq4, last.phq9, last.gad7].some(r => r?.flag), some = [last.phq4, last.phq9, last.gad7].some(r => r && r.band !== 'none');
   const slower = speed.symbol === 'down' || speed.span === 'down';
   const care = [], food = [], habits = [], moves = [], doctor = [];
-  if (low || some) care.push(bc('talk', 'Talk to someone', 'Tell someone you trust how you have been. A doctor, counsellor or psychologist can help, and talking therapies work for many people.', 'strong', SRC.nice, low ? 'Your answers showed a lot of low mood or worry.' : 'Your answers showed some low mood or worry.'));
+  if (low || some) care.push(bc('talk', 'Talk to someone', 'Tell someone you trust how you have been. A doctor, counsellor or psychologist can help, and talking therapies work for many people.', 'strong', SRC.nice, harm ? 'You answered that you have had thoughts of hurting yourself.' : low ? 'Your answers showed a lot of low mood or worry.' : 'Your answers showed some low mood or worry.'));
   if (low || some) care.push(bc('activities', 'Plan one good thing a day', 'Each day, plan one small thing you enjoy or that matters to you, and do it even if you do not feel like it.', 'strong', SRC.behav, 'Doing comes before feeling better, not after.'));
   care.push(bc('learnNew', 'Learn something new and hard', 'A language, an instrument, Quran memorisation, a craft: something that stretches you, a few hours a week.', 'limited', SRC.learn, 'New, demanding skills kept memory sharper in a 3-month trial.'));
   food.push(bc('heartFood', 'What is good for your heart is good for your brain', 'Vegetables, beans and daal, fish, nuts, olive oil; less salt, sugar and processed meat. The Heart plan has the details.', 'guidance', SRC.lancet, 'High blood pressure and high LDL cholesterol are changeable risks for later memory problems.'));
@@ -147,7 +158,8 @@ export function brainPlan(last = {}, speed = {}, { minor = false, faith = false 
   moves.push(bc('exerciseB', minor ? 'An hour of activity a day' : 'Exercise most days: cardio and strength', minor ? 'Sport, play or brisk walking every day.' : '45 to 60 minutes, mixing brisk cardio and strength, most days of the week.', 'strong', SRC.northey, 'Exercise improved thinking speed and memory in trials.'));
   moves.push(bc('breathB', faith ? 'Slow breathing or dhikr, 5 minutes' : 'Slow breathing, 5 minutes', 'Breathe in for 4 seconds and out for 6. The Peace page has a timer.', 'moderate', SRC.breath, 'Slow breathing lowers how stressed people feel.'));
   doctor.push('Any thoughts of harming yourself: open Help now in Mind, or call your emergency number (998 in the UAE, 1122 in Pakistan).');
-  if (low) doctor.push('Your answers show a lot of low mood or worry: please see a doctor or counsellor in the next couple of weeks.');
+  if (harm) doctor.push('You answered that you have had thoughts of hurting yourself: please talk to a doctor or counsellor soon, and use Help now if you might act on them.');
+  else if (low) doctor.push('Your answers show a lot of low mood or worry: please see a doctor or counsellor in the next couple of weeks.');
   doctor.push('Low mood or worry most days for 2 weeks or more, or it stops you working, studying or looking after yourself.');
   doctor.push('You or your family notice changes in memory, getting lost or confused, or speech: see a doctor.');
   return { care, food, habits, moves, doctor };
