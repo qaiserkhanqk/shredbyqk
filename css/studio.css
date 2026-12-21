@@ -181,7 +181,7 @@ html[data-qk-theme="studio"] .st-day[aria-pressed="true"] > i { filter: brightne
 html[data-qk-theme="studio"] .st-day[aria-current="date"]:not([aria-pressed="true"]) { border-color: var(--st-edge-strong); }
 html[data-qk-theme="studio"] .sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* Shortcuts row (My Health: Mind, Blood results, Brain check, Help now). Wraps; never scrolls sideways. */
+/* Shortcuts row (Longevity: Blood results, Brain check, Help now). Wraps; never scrolls sideways. */
 html[data-qk-theme="studio"] .st-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
 
 /* ---------- Respect the person's settings ---------- */

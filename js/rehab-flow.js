@@ -133,7 +133,10 @@ export function carryFlag(prev, newAck, { now = Date.now() } = {}) {
  * clinician (clinician mode, logged under their name). The safety advice and emergency numbers are unchanged.
  * SELF_CLEAR records that approval. It is OFF: no protocol has been approved, so 'safety-recheck' resolves nothing.
  * Turning it on needs a named clinician, a date and the protocol document; it is never switched on by the app. */
-export const SELF_CLEAR = Object.freeze({ approved: false, by: null, date: null, protocol: null });
+// 21 Dec 2026, QK: "I want you to turn on rehab. I will show it to the physio and get it signed." ON FOR REVIEW:
+// `signed` stays false and `by` stays empty until QK and the physio sign docs/rehab/self-clear-protocol.md. No one has
+// signed. Turn it off again with approved: false.
+export const SELF_CLEAR = Object.freeze({ approved: true, review: true, signed: false, by: null, date: '2026-12-21', protocol: 'docs/rehab/self-clear-protocol.md' });
 
 function resolveAck(ack, how, { now = Date.now(), level = null, by = null } = {}) {
   if (how === 'safety-recheck') {

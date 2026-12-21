@@ -604,7 +604,7 @@ function tab(id, how) {
     : ['brain', 'calm', 'quran', 'reader', 'help'].includes(id) ? 'neuro' : id === 'food' ? 'food' : id === 'cycle' ? 'cycle' : 'genes';
   // Five tabs: each screen lights the tab it belongs to (Me belongs to Home); a shared screen (Brain check) lights the tab
   // it was opened from. Exactly one control says aria-current="page": the lit tab, or Me on the Me screen (19 Dec 2026).
-  const tabFor = isStudio() ? studioLit(id, HH.litTab(id, HH.entryFor(navStack, id)?.from)) : HH.litTab(id, HH.entryFor(navStack, id)?.from); // Studio: Mind under My Health, Talk is Coach
+  const tabFor = isStudio() ? studioLit(id, HH.litTab(id, HH.entryFor(navStack, id)?.from)) : HH.litTab(id, HH.entryFor(navStack, id)?.from); // Studio: same lit tab as classic (QK order, 21 Dec 2026)
   markArea(id); // Studio only: one accent per area (no-op when the gate is closed)
   $$('.tabs button').forEach(b => { const on = b.dataset.tab === tabFor; b.classList.toggle('on', on); if (on && id !== 'progress') b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (id === 'progress') $('#meBtn')?.setAttribute('aria-current', 'page'); else $('#meBtn')?.removeAttribute('aria-current');
@@ -5330,7 +5330,10 @@ function flagBannerHtml(ack, { onPlan = false } = {}) {
 }
 // 20 Dec 2026 (QK decision G): until a clinician approves a self-clearance protocol (js/rehab-flow.js SELF_CLEAR), only a
 // physio or doctor can mark an urgent warning checked; answering the questions again on a later day does not clear it.
-const WARN_HOLD_LINE = 'Training and step challenges stay off until a physio or doctor has checked this and marked it in Clinician mode on this phone.';
+// 21 Dec 2026: with the self-clear protocol on for review (SELF_CLEAR.approved), the line also says the second route.
+const WARN_HOLD_LINE = SELF_CLEAR.approved
+  ? 'Training and step challenges stay off until a physio or doctor has checked this and marked it in Clinician mode on this phone, or, on a later day, you answer the safety questions again with no warning sign.'
+  : 'Training and step challenges stay off until a physio or doctor has checked this and marked it in Clinician mode on this phone.';
 // The person's own open warning (answered with "OK", or from a programme since ended): the same advice, the emergency
 // number when it is an emergency, and how it is cleared. Shown on the rehab screen whether or not a programme runs.
 function warningCardHtml() {

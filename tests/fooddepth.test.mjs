@@ -19,7 +19,8 @@ const grid = (fn, { cell = 2, size = 320, conf = null, ...extra } = {}) => {
 // 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
 // 19 Dec 2026, deliberate change back (QK final brief §6, validation gate): capture stays on; depth-driven portion
 // changes are OFF until the production method beats photo-only on held-out weighed meals (docs/food/depth-scan-validation.md).
-check('depth capture on for LiDAR iPhones only; depth portions off until the weighed-meal study passes', D.DEPTH_FLAGS.depthCapture === true && D.DEPTH_FLAGS.depthPortion === false && D.canScan({ native: true, lidar: true }) && !D.canScan({ native: true, lidar: false }) && !D.canScan({ native: false, lidar: true }) && !D.canScan({ native: true, lidar: true }, { depthCapture: false }));
+// 21 Dec 2026, QK "switch on each and every feature": depthPortion ships on; the person's own weighed-meal verdict still gates it (below).
+check('depth capture on for LiDAR iPhones only; the depth-portion switch is on', D.DEPTH_FLAGS.depthCapture === true && D.DEPTH_FLAGS.depthPortion === true && D.canScan({ native: true, lidar: true }) && !D.canScan({ native: true, lidar: false }) && !D.canScan({ native: false, lidar: true }) && !D.canScan({ native: true, lidar: true }, { depthCapture: false }));
 
 // ---- Plate: a 260 mm plate 12 mm thick with a dome of rice, radius 60 mm, 40 mm high. Dome (spherical cap) volume.
 const capMl = (a, hh) => Math.PI * hh * (3 * a * a + hh * hh) / 6 / 1000;
@@ -178,7 +179,8 @@ check('no volume → not used', D.depthPortion([{ kind: 'rice', photoG: 160 }], 
   const vol = { method: 'depth-bowl-known', ml: 220, coverage: 0.98 };
   const item = { kind: 'curry', photoG: 200 };
   const on = { depthCapture: true, depthPortion: true };
-  check('gate: switch off (the shipped default) → no depth portion', D.reviewedPortion({ volume: vol, verdict: 'depth-better', item, itemCount: 1, density: dens, clear: true }) === null);
+  check('gate: switch off → no depth portion', D.reviewedPortion({ volume: vol, verdict: 'depth-better', item, itemCount: 1, density: dens, clear: true, flags: { depthCapture: true, depthPortion: false } }) === null);
+  check('gate: shipped switch on, but this person\'s weighed meals have not shown depth-better → no depth portion', D.reviewedPortion({ volume: vol, verdict: 'not-enough', item, itemCount: 1, density: dens, clear: true }) === null);
   check('gate: two foods on the plate → no depth portion', D.reviewedPortion({ volume: vol, verdict: 'depth-better', item, itemCount: 2, density: dens, clear: true, flags: on }) === null);
   check('gate: study not passed → no depth portion', D.reviewedPortion({ volume: vol, verdict: 'not-enough', item, itemCount: 1, density: dens, clear: true, flags: on }) === null);
   check('gate: a guessed bowl floor → no depth portion', D.reviewedPortion({ volume: { ...vol, method: 'depth-bowl' }, verdict: 'depth-better', item, itemCount: 1, density: dens, clear: true, flags: on }) === null);

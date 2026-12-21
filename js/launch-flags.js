@@ -17,7 +17,7 @@
 //                 health extras (Cycle offer, devices) and blood results are asked later, where they are used.
 //                 On since 20 Dec 2026 (QK). Off: the full sign-up, unchanged.
 //   studioShell   QK Studio preview shell (QK Wellness Lab brief §02.5 / §03, 20 Dec 2026): the new look and five
-//                 destinations (Home, Train, Nutrition, My Health, Coach) on the same routes. On for everyone since 20 Dec 2026 (QK).
+//                 destinations in QK's order (Training, Nutrition, Home, Longevity, Mind; 21 Dec 2026) on the same routes. On for everyone since 20 Dec 2026 (QK).
 //                 Off: the classic app, unchanged. ?qkTheme=studio / ?qkTheme=classic override it
 //                 for one page load (js/studio-shell.js).
 //   render3d      3D anatomy rendering. Not a new switch: it is MOVEMENT_FLAGS.anatomyViewer in js/move-contract.js,

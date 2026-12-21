@@ -15,21 +15,19 @@ const iso = t => new Date(t).toISOString().slice(0, 10);
 const item = (ticks, { daysAgo = 3, review = null } = {}) => ({ id: 'i' + Math.random(), at: NOW - daysAgo * DAY, takenOn: iso(NOW - daysAgo * DAY), ticks, review });
 const dec = (ticks, o = {}) => R.decide([item(ticks, o)], { now: NOW, phase: o.phase ?? 0 });
 
-// Off by default, unsigned
+// 21 Dec 2026, QK: "switch on each and every feature… so I can test it". Scan rules run ON FOR REVIEW before the form is
+// signed (SCAN_REVIEW). They only make a programme more cautious. The signature itself is still never supplied by data.
 const st = mem();
-// 20 Dec 2026 (kit patch 01, QK Studio brief §07.4): draft scan rules fail closed without the signed review, even with old
-// saved switches true. Was: "scanRules flag is ON by default" and "both on: rules apply". Stricter, not relaxed.
-check('scan rules are off by default while the approval is missing', !IM.IMAGING_FLAGS.scanRules.default && !IM.scanRulesOn(st));
+check('scan rules are on for review by default, and the form is still unsigned', IM.IMAGING_FLAGS.scanRules.default === true && R.SCAN_REVIEW.on === true && R.signedOff() === false && IM.scanRulesOn(st));
 IM.setImagingFlag('scanRules', true, st); IM.setImagingFlag('imagingReport', false, st);
 check('scanRules alone does nothing without the scan-report flag', IM.scanRulesOn(st) === false);
 IM.setImagingFlag('imagingReport', true, st);
-check('a legacy saved opt-in is present', IM.readImagingFlags(st).scanRules && IM.imagingOn(st));
-check('two local opt-ins cannot enable unsigned rules', !IM.scanRulesOn(st));
-check('local data cannot supply approval', !IM.scanRulesOn({ getItem: () => JSON.stringify({ imagingReport: true, scanRules: true, qk: true, physio: true, at: NOW }) }));
-check('unreadable storage cannot enable draft rules', !IM.scanRulesOn({ getItem: () => { throw Error(); } }));
+check('an owner can still switch the rules off on a phone', IM.scanRulesOn({ getItem: () => JSON.stringify({ imagingReport: true, scanRules: false }) }) === false);
+check('local data cannot supply the signature', (() => { IM.scanRulesOn({ getItem: () => JSON.stringify({ imagingReport: true, scanRules: true, qk: true, physio: true, at: NOW }) }); return R.signedOff() === false; })());
+check('unreadable storage falls back to the shipped default (on for review)', IM.scanRulesOn({ getItem: () => { throw Error(); } }) === true);
 const hold = item({ fractureHealing: { bone: 'central' } });
 const gated = IM.scanRulesOn(st) ? R.decide([hold], { now: NOW }) : null;
-check('a draft rule cannot remove exercises or limit a phase', R.filterExercises([['walk', 'x']], gated).length === 1 && R.phaseAllowed(gated, 1));
+check('in review mode a central fracture stops the start and sends the person to a doctor (more cautious, never less)', !!gated?.stop && !R.phaseAllowed(gated, 0) && R.filterExercises([['walk', 'x']], gated).length === 0);
 check('reports and their ticks remain available for review', IM.imagingOn(st) && hold.ticks.fractureHealing.bone === 'central');
 check('form is not signed off yet', R.signedOff() === false && R.SIGNOFF.qk === null && R.SIGNOFF.physio === null);
 

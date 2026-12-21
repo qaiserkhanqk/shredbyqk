@@ -26,16 +26,18 @@ export function studioChoice(search = '', storage = globalThis.localStorage) {
   try { return launchFlag(SWITCH, storage) === true ? 'studio' : 'classic'; } catch { return 'classic'; }
 }
 
-/** The five Studio destinations, in the proposed order, on the existing route ids. */
+/** The five Studio destinations, on the existing route ids. 21 Dec 2026, QK: "reorder the tabs" — his order,
+ *  the same as the classic bar: Training and Nutrition on the left, Home in the middle, Longevity and Mind on the right.
+ *  Coach is not a tab: "Talk to QK" at the top of every screen opens it, as in the classic look. */
 export const STUDIO_TABS = Object.freeze([
-  { tab: 'today', label: 'Home' },
-  { tab: 'train', label: 'Train' },
+  { tab: 'train', label: 'Training' },
   { tab: 'food', label: 'Nutrition' },
-  { tab: 'longevity', label: 'My Health' },
-  { tab: 'talk', label: 'Coach' },
+  { tab: 'today', label: 'Home' },
+  { tab: 'longevity', label: 'Longevity' },
+  { tab: 'brain', label: 'Mind' },
 ]);
-/** Classic tab ids (healthhub.TABS) the Studio bar does not show. Their routes stay reachable. */
-export const STUDIO_HIDDEN = Object.freeze(['brain']);
+/** Classic tab ids (healthhub.TABS) the Studio bar does not show. None since 21 Dec 2026: Mind is a tab again. */
+export const STUDIO_HIDDEN = Object.freeze([]);
 
 /** Area accent for a screen id (brief §02.5): one per area, used as html[data-st-area]. */
 const AREA = {
@@ -52,17 +54,14 @@ export function areaOf(id) {
   return 'home';
 }
 
-/** The tab a screen lights under Studio. Mind screens and the brain check sit under My Health; Talk is Coach.
- *  `classicLit` is the answer the classic bar would give (healthhub.litTab), used for everything else. */
+/** The tab a screen lights under Studio: the same as the classic bar (21 Dec 2026, tabs back in QK's order).
+ *  `classicLit` is the answer the classic bar gives (healthhub.litTab). */
 export function studioLit(id, classicLit) {
-  if (id === 'talk') return 'talk';
-  if (STUDIO_HIDDEN.includes(classicLit)) return 'longevity';
   return classicLit;
 }
 
-/** Back-button names under Studio follow the new tab names (Longevity → My Health, Training → Train). Whole words only. */
-const RENAME = [[/\bLongevity\b/g, 'My Health'], [/\bTraining\b/g, 'Train']];
-export const studioTitle = text => RENAME.reduce((t, [re, to]) => t.replace(re, to), String(text ?? ''));
+/** Back-button names under Studio match the tab names, so nothing is renamed (21 Dec 2026). Kept for callers. */
+export const studioTitle = text => String(text ?? '');
 
 /** Studio page stylesheets, loaded with css/studio.css and only when the gate is open. Page helpers: append ONE line. */
 export const PAGE_CSS = [
@@ -72,11 +71,9 @@ export const PAGE_CSS = [
 let ON = false;
 export const isStudio = () => ON;
 
-const COACH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/></svg>';
 
-/** Shortcuts on My Health so Mind and urgent help are never more than one tap from a Studio tab. */
+/** Shortcuts on Longevity so blood results and urgent help are one tap away (Mind is its own tab again). */
 const HEALTH_SHORTCUTS = [
-  { go: 'brain', label: 'Mind' },
   { go: 'bloods', label: 'Blood results' },
   { go: 'braincheck', label: 'Brain check' },
   { go: 'help', label: 'Help now' },
@@ -111,24 +108,16 @@ export function applyStudio(doc = globalThis.document, { go } = {}) {
     nav.setAttribute('aria-label', 'Main');
     const btn = id => nav.querySelector(`[data-tab="${id}"]`);
     for (const id of STUDIO_HIDDEN) { const b = btn(id); if (b) { b.hidden = true; b.setAttribute('data-st-hidden', ''); } }
-    if (!btn('talk')) {
-      const c = doc.createElement('button');
-      c.type = 'button'; c.dataset.tab = 'talk'; c.id = 'stCoachTab';
-      c.innerHTML = COACH_ICON + 'Coach';
-      c.onclick = () => go?.('talk', 'tab');
-      nav.append(c);
-    }
     for (const { tab, label } of STUDIO_TABS) { const b = btn(tab); if (!b) continue; setLabel(b, label); nav.append(b); } // DOM order = reading order
     for (const id of STUDIO_HIDDEN) { const b = btn(id); if (b) nav.append(b); }
   }
   const lg = doc.getElementById('longevity');
   if (lg && !doc.getElementById('stHealthLinks')) {
     const box = doc.createElement('nav');
-    box.id = 'stHealthLinks'; box.className = 'st-shortcuts'; box.setAttribute('aria-label', 'My Health shortcuts');
+    box.id = 'stHealthLinks'; box.className = 'st-shortcuts'; box.setAttribute('aria-label', 'Longevity shortcuts');
     box.innerHTML = HEALTH_SHORTCUTS.map(s => `<button type="button" class="st-chip" data-go="${s.go}">${s.label}</button>`).join('');
     const head = lg.querySelector(':scope > .page-head');
     if (head) head.after(box); else lg.prepend(box);
-    const eb = head?.querySelector('.eyebrow'); if (eb) eb.textContent = 'My Health';
   }
   return true;
 }

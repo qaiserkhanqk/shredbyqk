@@ -15,6 +15,9 @@ export const RULES_VERSION = 'scan-rules-draft-1';
 /** Filled in only when QK and the physio sign docs/scan-rules-evidence.html. */
 export const SIGNOFF = Object.freeze({ qk: null, physio: null, at: null });
 export const signedOff = () => !!(SIGNOFF.qk && SIGNOFF.physio && SIGNOFF.at);
+/** 21 Dec 2026, QK: "switch on each and every feature… so I can test it" — the rules run FOR REVIEW before the form is
+ *  signed. They only ever make a programme more cautious. The screen keeps saying they are a draft, not signed off. */
+export const SCAN_REVIEW = Object.freeze({ on: true, since: '2026-12-21' });
 
 const WEEK = 7 * 864e5, DAY = 864e5;
 // A report over 6 months old counts as no report [J].

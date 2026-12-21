@@ -18,7 +18,7 @@ const WIDTHS = [320, 375, 390, 402, 430];
 
 async function session(b, { studioSwitch = false } = {}) {
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', timezoneId: 'Asia/Dubai' });
-  await c.addInitScript(on => { try { if (on) localStorage.setItem('shred_launch_flags_v1', JSON.stringify({ studioShell: true })); } catch {} }, studioSwitch);
+  await c.addInitScript(on => { try { if (on) localStorage.setItem('shred_launch_flags_v1', JSON.stringify({ studioShell: true, shortPlan: false })); } catch {} }, studioSwitch); // 21 Dec 2026: shortPlan now ships on; this file signs up through the full path
   await fixClock(c);
   const requested = [];
   await c.route('https://shred.local/**', r => {
@@ -81,10 +81,12 @@ async function signIn(p, url) {
     await B.p.goto('https://shred.local/?qkTheme=studio'); await wait(B.p, 1400);
     check('studio: attribute and stylesheet present', await B.p.evaluate(() => document.documentElement.getAttribute('data-qk-theme') === 'studio' && !!document.getElementById('studioCss')));
     const sBar = await bar(B.p);
-    check('studio: exactly five destinations — Home, Train, Nutrition, My Health, Coach', sBar.map(x => x.label).join() === 'Home,Train,Nutrition,My Health,Coach' && sBar.map(x => x.tab).join() === 'today,train,food,longevity,talk', JSON.stringify(sBar));
+    // 21 Dec 2026: QK "reorder the tabs": Studio uses his order (same as classic); Coach is the Talk to QK button at the top.
+    check('studio: exactly five destinations — Training, Nutrition, Home, Longevity, Mind', sBar.map(x => x.label).join() === 'Training,Nutrition,Home,Longevity,Mind' && sBar.map(x => x.tab).join() === 'train,food,today,longevity,brain', JSON.stringify(sBar));
+    check('studio: Home is the middle tab', sBar[2]?.tab === 'today');
     check('studio: Inter loads from the app, not the web', B.requested.includes('/fonts/inter/Inter-400.woff') || await B.p.evaluate(() => document.fonts.check('16px Inter')), B.requested.filter(u => /inter/.test(u)).join());
     check('studio: no image, video or anatomy bundle loads with the shell', !B.requested.some(u => /^\/(img\/studio|media|models)\//.test(u) || /anatomy|leg4d|\.mp4$/.test(u)), B.requested.filter(u => /img\/studio|media\/|models\/|anatomy|mp4/.test(u)).join());
-    for (const t of ['train', 'food', 'longevity', 'talk', 'today']) { await B.p.click(`.tabs [data-tab=${t}]`); await wait(B.p, 450); const on = await screen(B.p), l = await lit(B.p); check(`studio: the ${t} tab opens ${t} and lights only itself`, on === t && l.join() === t, `${on} / ${l}`); }
+    for (const t of ['train', 'food', 'longevity', 'brain', 'today']) { await B.p.click(`.tabs [data-tab=${t}]`); await wait(B.p, 450); const on = await screen(B.p), l = await lit(B.p); check(`studio: the ${t} tab opens ${t} and lights only itself`, on === t && l.join() === t, `${on} / ${l}`); }
     const area = await B.p.evaluate(() => document.documentElement.getAttribute('data-st-area'));
     check('studio: Home carries the Home accent', area === 'home', area);
     let bad = [];
@@ -95,17 +97,18 @@ async function signIn(p, url) {
     }
     check('studio: all 37 screens open as in classic and light at most one of the five', !bad.length, bad.join('; '));
     await B.p.evaluate(() => window.__shred.tab('calm')); await wait(B.p, 200);
-    check('studio: Mind screens light My Health', (await lit(B.p)).join() === 'longevity', (await lit(B.p)).join());
+    check('studio: Mind screens light Mind', (await lit(B.p)).join() === 'brain', (await lit(B.p)).join());
     // Mind and urgent help from the five
     await B.p.click('.tabs [data-tab=longevity]'); await wait(B.p, 450);
-    check('studio: My Health heading and its shortcuts (Mind, Blood results, Brain check, Help now)', await B.p.evaluate(() => document.querySelector('#longevity .page-head .eyebrow')?.textContent === 'My Health' && [...document.querySelectorAll('#stHealthLinks [data-go]')].map(x => x.dataset.go).join() === 'brain,bloods,braincheck,help'));
-    await B.p.click('#stHealthLinks [data-go=brain]'); await wait(B.p, 500);
-    check('studio: Mind opens directly from My Health', await screen(B.p) === 'brain', await screen(B.p));
+    check('studio: Longevity shortcuts (Blood results, Brain check, Help now)', await B.p.evaluate(() => [...document.querySelectorAll('#stHealthLinks [data-go]')].map(x => x.dataset.go).join() === 'bloods,braincheck,help'));
+    await B.p.click('.tabs [data-tab=brain]'); await wait(B.p, 500);
+    check('studio: Mind opens from its own tab', await screen(B.p) === 'brain', await screen(B.p));
     await B.p.click('#brain .help-btn'); await wait(B.p, 500);
     check('studio: urgent help one tap from Mind', await screen(B.p) === 'help');
     await B.p.click('.tabs [data-tab=longevity]'); await wait(B.p, 400); await B.p.click('#stHealthLinks [data-go=help]'); await wait(B.p, 500);
-    check('studio: urgent help one tap from My Health', await screen(B.p) === 'help');
-    await B.p.click('.tabs [data-tab=talk]'); await wait(B.p, 600);
+    check('studio: urgent help one tap from Longevity', await screen(B.p) === 'help');
+    await B.p.click('#talkBtn'); await wait(B.p, 600);
+    check('studio: Talk to QK at the top opens Coach', await screen(B.p) === 'talk', await screen(B.p));
     const talkHelp = await B.p.$('#talk [data-go=help]');
     if (talkHelp && await talkHelp.isVisible()) { await talkHelp.click(); await wait(B.p, 500); check('studio: urgent help one tap from Coach', await screen(B.p) === 'help', await screen(B.p)); }
     else check('studio: urgent help visible on Coach', false, 'no visible [data-go=help] on #talk');
@@ -141,7 +144,7 @@ async function signIn(p, url) {
     await B.p.click('#stHealthLinks [data-go=bloods]'); await wait(B.p, 500);
     const backName = await B.p.evaluate(() => document.querySelector('#bloods > .back')?.textContent.trim());
     const backTo = await B.p.evaluate(() => { const bb = document.querySelector('#bloods > .back'); bb?.click(); return !!bb; }); await wait(B.p, 500);
-    check('studio: Back from Blood results says My Health and returns there', backTo && /My Health/.test(backName || '') && await screen(B.p) === 'longevity', `${backName} → ${await screen(B.p)}`);
+    check('studio: Back from Blood results says Longevity and returns there', backTo && /Longevity/.test(backName || '') && await screen(B.p) === 'longevity', `${backName} → ${await screen(B.p)}`);
     check('studio: no page errors', !B.errs.length, B.errs.join(' | '));
     await B.c.close();
 
@@ -149,7 +152,7 @@ async function signIn(p, url) {
     const C = await session(b, { studioSwitch: true });
     await signIn(C.p, 'https://shred.local/');
     await C.p.reload(); await wait(C.p, 1200);
-    check('owner switch on: Studio without a URL', (await bar(C.p)).map(x => x.label).join() === 'Home,Train,Nutrition,My Health,Coach');
+    check('owner switch on: Studio without a URL', (await bar(C.p)).map(x => x.label).join() === 'Training,Nutrition,Home,Longevity,Mind' && await C.p.evaluate(() => document.documentElement.getAttribute('data-qk-theme') === 'studio'));
     await C.p.goto('https://shred.local/?qkTheme=classic'); await wait(C.p, 1200);
     check('?qkTheme=classic beats the saved switch', (await bar(C.p)).map(x => x.label).join() === 'Training,Nutrition,Home,Longevity,Mind' && await C.p.evaluate(() => !document.documentElement.hasAttribute('data-qk-theme')));
     check('owner switch: no page errors', !C.errs.length, C.errs.join(' | '));

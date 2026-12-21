@@ -47,7 +47,8 @@ const reopen = async (p, f) => {
     check('the acknowledgement is saved on the programme, unresolved', ack?.level === 'urgent' && !ack.resolved, JSON.stringify(ack));
     // 20 Dec 2026 (QK decision G): the banner no longer offers "Answer the safety questions again" as a way to clear it;
     // only a physio or doctor (clinician mode) can. It still says training stays off and how it gets cleared.
-    check('rehab dashboard: training stays off until a physio or doctor has checked it; no self-clear button', /stay off until a physio or doctor has checked this/.test(await p.textContent('#rehabActive')) && !(await p.isVisible('#flagRecheck')));
+    // 21 Dec 2026, QK: self-clear protocol on for review (unsigned). The button is offered; the same day it never clears.
+    check('rehab dashboard: training stays off until checked, and both routes are named', /stay off until a physio or doctor has checked this/.test(await p.textContent('#rehabActive')) && /later day, you answer the safety questions again/.test(await p.textContent('#rehabActive')) && await p.isVisible('#flagRecheck'));
     const kept = await p.evaluate(() => window.__shred.S.rehab.warning);
     check('the warning is also kept on the rehab record itself (QK decision G)', kept?.level === 'urgent' && !kept.resolved, JSON.stringify(kept));
 
@@ -75,7 +76,7 @@ const reopen = async (p, f) => {
     await p.evaluate(() => window.__shred.tab('rehab')); await p.waitForTimeout(400);
     g = await gate(p);
     check('two days later: still held, still for the warning', g.exercise === false && g.reason === 'warning', JSON.stringify(g));
-    check('two days later: still no self-clear button', !(await p.isVisible('#flagRecheck')));
+    check('two days later: the re-answer button is offered (review protocol)', await p.isVisible('#flagRecheck'));
     await tap('#endPlan'); await tap('#endYes'); await p.waitForTimeout(300);
     g = await gate(p);
     check('after "End programme": still held (the warning is on the rehab record, not only the programme)', g.exercise === false && g.reason === 'warning', JSON.stringify(g));

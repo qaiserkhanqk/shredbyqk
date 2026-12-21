@@ -27,10 +27,15 @@ const NOW = U('2026-12-19T06:00:00Z'); // Sat 19 Dec, 10:00 Dubai / 11:00 Karach
   ok('G it holds training and steps even with no programme running', g.exercise === false && g.steps === false && g.reason === 'warning', g);
   ok('G still held days later and after a restart', activityGate(JSON.parse(JSON.stringify(S)), { now: NOW + 5 * D }).reason === 'warning');
   ok('G "soon" and "assess" are advice only: not kept', RF.recordWarning({}, 'soon', hits) === null && RF.recordWarning({}, 'assess', hits) === null);
-  // A later-day clean re-answer does not clear it (self-clearance protocol not approved).
-  const r = RF.resolveWarning(S.rehab, 'safety-recheck', { now: NOW + 2 * D, level: null });
-  ok('G a later-day clean re-answer is refused: a clinician is needed', !r.ok && r.why === 'clinician-needed' && RF.flagOpen(S.rehab.warning), r);
-  ok('G the self-clearance protocol is off in this build', RF.SELF_CLEAR.approved === false && Object.isFrozen(RF.SELF_CLEAR));
+  // 21 Dec 2026, QK: self-clear ON FOR REVIEW, unsigned (docs/rehab/self-clear-protocol.md). Checked on copies so the
+  // warning below stays open for the clinician checks.
+  ok('G the self-clearance protocol is on for review, unsigned, with no signer named', RF.SELF_CLEAR.approved === true && RF.SELF_CLEAR.review === true && RF.SELF_CLEAR.signed === false && RF.SELF_CLEAR.by === null && Object.isFrozen(RF.SELF_CLEAR));
+  { const C = structuredClone(S); const r0 = RF.resolveWarning(C.rehab, 'safety-recheck', { now: NOW + 60e3, level: null });
+    ok('G a same-day clean re-answer never clears it', !r0.ok && RF.flagOpen(C.rehab.warning), r0); }
+  { const C = structuredClone(S); const r1 = RF.resolveWarning(C.rehab, 'safety-recheck', { now: NOW + 2 * D, level: 'urgent' });
+    ok('G a later-day re-answer that still has a warning sign never clears it', !r1.ok && RF.flagOpen(C.rehab.warning), r1); }
+  { const C = structuredClone(S); const r2 = RF.resolveWarning(C.rehab, 'safety-recheck', { now: NOW + 2 * D, level: null });
+    ok('G under the review protocol a later-day clean re-answer clears it, and the warning stays in the history', r2.ok && !RF.flagOpen(C.rehab.warning) && C.rehab.warning?.resolved?.how === 'safety-recheck', r2); }
   // A second sign is added to the open one; the more serious leads; the first date stays.
   RF.recordWarning(S.rehab, 'emergency', ['Chest pain?'], { now: NOW + D, where: 'Weekly check-in' });
   ok('G a newer sign joins the open warning; emergency leads; first date kept', S.rehab.warning.level === 'emergency' && S.rehab.warning.at === NOW && S.rehab.warning.also.length === 1);
@@ -48,7 +53,9 @@ const NOW = U('2026-12-19T06:00:00Z'); // Sat 19 Dec, 10:00 Dubai / 11:00 Karach
   ok('G openWarning prefers the running programme, then the person\'s record', RF.openWarning({ rehab: { active: { flagAck: { at: 1, level: 'urgent' } }, warning: { at: 2, level: 'urgent' } } }).at === 1 && RF.openWarning(S2).at === NOW);
   // carryFlag: a replacement plan on a later day keeps the warning open.
   const prev = { flagAck: { at: NOW, level: 'urgent', hits } };
-  ok('G a replacement plan on a later day keeps it open', RF.flagOpen(RF.carryFlag(prev, null, { now: NOW + 3 * D })));
+  ok('G a replacement plan the same day keeps it open', RF.flagOpen(RF.carryFlag(prev, null, { now: NOW + 60e3 })));
+  ok('G a replacement plan on a later day with clean answers clears it under the review protocol (21 Dec 2026)', !RF.flagOpen(RF.carryFlag(prev, null, { now: NOW + 3 * D })));
+  ok('G a new warning in the replacement always wins', RF.flagOpen(RF.carryFlag(prev, { at: NOW + 3 * D, level: 'urgent', hits }, { now: NOW + 3 * D })));
 }
 
 /* ---------- F. Ending a shared programme; coach "received"; three separate states ---------- */
