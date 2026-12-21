@@ -78,7 +78,7 @@ export function renderTalk() {
    returns through the app's own back stack to the same screen, scroll and focus, and puts back any unsaved typing. A
    running rest timer is never touched (it runs on its own clock in js/app.js). */
 let ask = null; // { ref, from, fields: [{ key, value }], allow }
-const SCREEN_NAME = { food: 'Nutrition', train: 'Train', workout: 'your workout', bloods: 'Blood results', brain: 'Mind', braincheck: 'Brain check', today: 'Home', longevity: 'My Health', rehab: 'Rehab', report: 'Week in review', combine: 'Performance lab', talk: 'Coach' };
+const SCREEN_NAME = { food: 'Nutrition', train: 'Training', workout: 'your workout', bloods: 'Blood results', brain: 'Mind', braincheck: 'Brain check', today: 'Home', longevity: 'Longevity', rehab: 'Rehab', report: 'Week in review', combine: 'Performance lab', talk: 'Coach' };
 const uidNow = () => { try { return X?.uid?.() || null; } catch { return null; } };
 function fieldsOn(screenId) {
   const sc = document.getElementById(screenId); if (!sc) return [];

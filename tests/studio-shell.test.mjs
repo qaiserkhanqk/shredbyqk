@@ -28,11 +28,12 @@ check('?studio=1 (the recording tool) does not change the look', studioChoice('?
 check('Studio is not stored by the URL preview', (() => { const s = mem(); studioChoice('?qkTheme=studio', s); return s.getItem(LAUNCH_KEY) === null; })());
 
 /* ---------- Five destinations on existing routes ---------- */
-check('exactly five destinations, in the brief order', STUDIO_TABS.map(t => t.label).join() === 'Home,Train,Nutrition,My Health,Coach');
+// 21 Dec 2026: QK "reorder the tabs" — Studio uses his order, the same as classic; Coach is the Talk to QK button.
+check('exactly five destinations, in QK\'s order', STUDIO_TABS.map(t => t.label).join() === 'Training,Nutrition,Home,Longevity,Mind');
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 check('every destination is an existing screen id', STUDIO_TABS.every(t => new RegExp(`<section class="screen[^"]*" id="${t.tab}"`).test(html)), STUDIO_TABS.map(t => t.tab).join());
-check('four of the five reuse the classic tab ids; Coach reuses the talk route', STUDIO_TABS.filter(t => HH.TABS.includes(t.tab)).length === 4 && STUDIO_TABS[4].tab === 'talk');
-check('only Mind leaves the bar; its screen stays a real route', STUDIO_HIDDEN.join() === 'brain' && /id="brain"/.test(html));
+check('all five are the classic tab ids, in the classic order', STUDIO_TABS.map(t => t.tab).join() === HH.TABS.join());
+check('no tab leaves the bar; Mind is a tab again', STUDIO_HIDDEN.length === 0 && /id="brain"/.test(html));
 check('classic order is unchanged (Training, Nutrition, Home, Longevity, Mind)', HH.TABS.join() === 'train,food,today,longevity,brain');
 check('no parallel router: the Studio module never touches history or location', !/history\.|location\.|addEventListener\('popstate'/.test(readFileSync(new URL('../js/studio-shell.js', import.meta.url), 'utf8')));
 check('app.js applies Studio only behind the gate and routes Coach through tab()', /if \(STUDIO_ON\) applyStudio\(document, \{ go: \(id, how\) => tab\(id, how\) \}\)/.test(app));
@@ -44,13 +45,13 @@ check('the owner switch reuses the launch-flag system (no new flag store)', /id=
 /* ---------- Lit tab under Studio ---------- */
 const lit = id => studioLit(id, HH.litTab(id));
 check('Home, Train, Nutrition light their own tab', lit('today') === 'today' && lit('train') === 'train' && lit('food') === 'food');
-check('Mind and its screens light My Health', ['brain', 'calm', 'quran', 'reader', 'help'].every(id => lit(id) === 'longevity'), ['brain', 'calm', 'help'].map(lit).join());
-check('Longevity screens light My Health', ['longevity', 'bloods', 'family', 'fitage', 'skin', 'gut', 'hair'].every(id => lit(id) === 'longevity'));
-check('Talk lights Coach', lit('talk') === 'talk');
+check('Mind and its screens light the same tab as the classic bar', ['brain', 'calm', 'quran', 'reader', 'help'].every(id => lit(id) === HH.litTab(id)), ['brain', 'calm', 'help'].map(lit).join());
+check('Longevity screens light Longevity', ['longevity', 'bloods', 'family', 'fitage', 'skin', 'gut', 'hair'].every(id => lit(id) === 'longevity'));
+check('Talk lights what the classic bar lights (Coach is not a tab)', lit('talk') === HH.litTab('talk'));
 check('every one of the 37 screens lights one of the five', ['today', 'train', 'food', 'health', 'brain', 'reader', 'quran', 'report', 'board', 'hybrid', 'perflab', 'lab', 'skin', 'skinroutine', 'skincheck', 'braincheck', 'senses', 'hearing', 'gut', 'hair', 'scalp', 'longevity', 'bloods', 'help', 'talk', 'family', 'bodycomp', 'fitage', 'vitals', 'calm', 'cycle', 'gait', 'combine', 'scan', 'rehab', 'workout', 'progress']
   .every(id => STUDIO_TABS.some(t => t.tab === lit(id)) || lit(id) === null || lit(id) === undefined || id === 'progress'));
 
-check('Back names follow the Studio tab names, whole words only', studioTitle('‹ Longevity') === '‹ My Health' && studioTitle('Back to Training') === 'Back to Train' && studioTitle('‹ Mind') === '‹ Mind' && studioTitle('LongevityX') === 'LongevityX' && studioTitle(null) === '');
+check('Back names are unchanged, since the tab names match classic', studioTitle('‹ Longevity') === '‹ Longevity' && studioTitle('Back to Training') === 'Back to Training' && studioTitle(null) === '');
 
 /* ---------- Area accents ---------- */
 check('accent areas follow the brief', areaOf('today') === 'home' && areaOf('train') === 'train' && areaOf('food') === 'food' && areaOf('bloods') === 'health' && areaOf('calm') === 'brain' && areaOf('rehab') === 'rehab' && areaOf('talk') === 'coach');

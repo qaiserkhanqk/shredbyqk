@@ -604,7 +604,7 @@ function tab(id, how) {
     : ['brain', 'calm', 'quran', 'reader', 'help'].includes(id) ? 'neuro' : id === 'food' ? 'food' : id === 'cycle' ? 'cycle' : 'genes';
   // Five tabs: each screen lights the tab it belongs to (Me belongs to Home); a shared screen (Brain check) lights the tab
   // it was opened from. Exactly one control says aria-current="page": the lit tab, or Me on the Me screen (19 Dec 2026).
-  const tabFor = isStudio() ? studioLit(id, HH.litTab(id, HH.entryFor(navStack, id)?.from)) : HH.litTab(id, HH.entryFor(navStack, id)?.from); // Studio: Mind under My Health, Talk is Coach
+  const tabFor = isStudio() ? studioLit(id, HH.litTab(id, HH.entryFor(navStack, id)?.from)) : HH.litTab(id, HH.entryFor(navStack, id)?.from); // Studio: same lit tab as classic (QK order, 21 Dec 2026)
   markArea(id); // Studio only: one accent per area (no-op when the gate is closed)
   $$('.tabs button').forEach(b => { const on = b.dataset.tab === tabFor; b.classList.toggle('on', on); if (on && id !== 'progress') b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (id === 'progress') $('#meBtn')?.setAttribute('aria-current', 'page'); else $('#meBtn')?.removeAttribute('aria-current');
