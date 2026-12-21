@@ -9,7 +9,9 @@ The five moments the brief named where the app could mislead someone are fixed a
 v309 build and passes now: support at the moment of a self-harm answer, cycle research kept separate from tracking, a
 warm-up no longer counting as a workout, one meal figure everywhere with hidden calories really hidden, and the rehab
 page and sleep tile showing only what belongs to the plan and the night. Batch 2 also raised 119 small controls to QK's 44 px tap floor (139 → 20 left) and fixed the line order of Urdu chat
-replies. None of this is a score. Under the brief's own
+replies. The 100,000-person comparison (simulated, 365 days, two scenario sets) found every simulated outcome identical to the
+old build, with no errors; it does not reach the fixed areas, so it shows no regression, not that the fixes work
+(`REGRESSION-100K.md`). None of this is a score. Under the brief's own
 rules a department reaches 4.7 only when real people finish its tasks and a reviewer signs it, and no person, device
 or reviewer has been involved yet.
 
