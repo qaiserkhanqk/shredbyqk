@@ -127,7 +127,7 @@ export const STORES = {
     'qk_coach_session', 'qk_coach_brain', 'qk_coach_correctives', 'qk_coach_bloodplan', 'qk_coach_programs', 'qk_coach_habits',
     'qk_coach_desk'], // 22 Dec 2026: the coach's own private notes, tags, templates and review marks (js/coach-notes.js); coach-side, this browser only, never a client's history
   // Cache Storage, a BroadcastChannel and the start of file names the person saves (backup, exports)
-  'not storage': ['shred-qk-vNNN', 'shred-quran-audio', 'shred-voice-1', 'shred-realspeed-', 'shred-cycle', 'shred-cycle-export', 'shred-pairing',
+  'not storage': ['shred-performance-results-' /* a CSV file name (js/perflab-export.js) */, 'shred-qk-vNNN', 'shred-quran-audio', 'shred-voice-1', 'shred-realspeed-', 'shred-cycle', 'shred-cycle-export', 'shred-pairing',
     'shred-tracker-compare-', 'shred-session-', 'shred-backup-', 'shred-errors-', 'shred-unreadable-', 'shred-updated' /* a message from the service worker (js/reliability.js) */, 'shred-accuracy-pairs-', 'shred-voice-', 'shred-cycle-', 'shred-cycle-export-', 'shred-diary-', 'shred-rehab-', 'shred-camera-vs-strap-', 'shred-coach-desk', 'shred-coach-desk-'],
 };
 /* ---------- The backup file: personal records kept outside S (22 Dec 2026, privacy build-out) ---------- */
