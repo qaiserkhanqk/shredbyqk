@@ -100,6 +100,7 @@
       <button type="button" class="linkbtn" id="morningCheck">Answer all four questions (counts for your weekly Recovery)</button>
       <!-- Morning HRV one tap from Home (optimise pass 2026-12-10; it was 3 taps deep in Longevity). Mornings only. -->
       <button type="button" class="ghost" id="readyHrv" hidden>Measure HRV · 1 min</button>
+      <button type="button" class="linkbtn" id="sleepOpen" data-go="sleep">Sleep: add a night, see your week</button>
     </div>
     <!-- A-to-Z #5 (2026-12-06): Connect Apple Health in the first 3 days, so the 14-day "normal" starts on day 1 (js/health-ui.js). -->
     <div class="card stack" id="healthNudge" hidden></div>
@@ -682,6 +683,13 @@
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Body composition</span><h1 class="display h1">Your body</h1></div></div>
     <div class="stack" id="bcRoot"></div>
+  </section>
+  <!-- Sleep (five-star build-out, 22 Dec 2026): js/sleep-ui.js draws everything into #sleepRoot. -->
+  <section class="screen" id="sleep">
+    <button type="button" class="back" data-back="today">‹ Home</button>
+    <div class="page-head"><div><span class="eyebrow">Sleep</span><h1 class="display h1">Your nights</h1></div></div>
+    <p class="muted" style="margin:0">Hours, bed and wake times, and heart readings from your device. Kept on this phone.</p>
+    <div class="stack" id="sleepRoot"></div>
   </section>
   <section class="screen" id="fitage">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>

@@ -197,7 +197,7 @@ const SHELL = [
   'js/fx.js',
   'js/gait.js',
   'js/health.js',
-  'js/health-ui.js',
+  'js/health-ui.js', 'js/sleep-core.js', 'js/sleep-ui.js',
   'js/hr.js',
   'js/heartbeat.js',
   'js/heart3d.js', 'js/heart3d-worker.js',

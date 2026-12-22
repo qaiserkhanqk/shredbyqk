@@ -3255,3 +3255,24 @@ html[data-qk-theme="studio"] #bloods:has(.bd-upload) [data-st=bloods-empty] .st-
 html[data-qk-theme="studio"] #cycle:has(#cyTodayBtn) .st-cta[data-st=gap-act],
 html[data-qk-theme="studio"] #calm:has(#calmNow) .st-cta[data-st=gap-act] {
   background: transparent; color: var(--st-ivory); border: 1px solid var(--st-edge-strong); box-shadow: none; font-weight: 600; }
+/* ---- Sleep screen (js/sleep-ui.js), five-star build-out 22 Dec 2026 ---- */
+.sl-times { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sl-times input, #slHours, #slDay { min-height: 44px; }
+.sl-head { display: block; margin-top: 4px; font: 700 1.35rem/1.2 var(--f-display); }
+.sl-lines { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.sl-note { border-left: 2px solid var(--warn); padding-left: 10px; }
+.sl-chart, .sl-spark { width: 100%; height: auto; display: block; }
+.sl-bar { fill: var(--accent); } .sl-bar.reported { fill: var(--info); } .sl-bar.corrected { fill: var(--good); }
+.sl-gap { fill: none; stroke: var(--line-strong); stroke-dasharray: 3 3; }
+.sl-ref { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 4; }
+.sl-tick { fill: var(--muted); font: 500 8px var(--f-body); }
+.sl-spark path { fill: none; stroke: var(--accent); stroke-width: 1.5; } .sl-spark circle { fill: var(--accent); }
+.sl-list { list-style: none; margin: 0; padding: 0; }
+.sl-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sl-row:last-child { border-bottom: 0; }
+.sl-main { display: grid; gap: 2px; min-width: 0; }
+.sl-date { font-size: .78rem; color: var(--text-2); }
+.sl-btn { min-height: 44px; min-width: 76px; padding: 8px 14px; }
+.sl-both { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.sl-del { grid-column: 1 / -1; justify-self: start; min-height: 44px; }
+#sleepOpen { min-height: 44px; }
