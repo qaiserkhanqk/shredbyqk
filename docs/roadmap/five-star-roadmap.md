@@ -35,12 +35,13 @@ each; (6) write `docs/roadmap/<department>.md` with: built, tested, still missin
 | Batch | Departments | Benchmarks | Status |
 |---|---|---|---|
 | 1 | Strength training · Nutrition · Coaching · Menstrual cycle | Strong/Hevy/Fitbod · MyFitnessPal/Cronometer · Everfit/TrueCoach/Trainerize · Clue/Flo/Natural Cycles | built out, merged 22 Dec 2026 (unit 532/532, 17 browser tests pass) |
-| 2 | Injury rehab · Design and ease of use · Safety and privacy · Reliability and polish | Hinge/Sword/Kaia · the batch-1 apps · Apple Health · any | **in progress** (started 22 Dec 2026) |
-| 3 | Performance Lab · Sleep and wearables · Longevity | VALD/Output/My Jump Lab · WHOOP/Oura · Function Health/InsideTracker | not started |
-| 4 | Mind · Micronutrients · Pakistan/UAE fit | Headspace/Calm/Wysa · Cronometer · none | not started |
+| 2 | Injury rehab · Design and ease of use · Safety and privacy · Reliability and polish | Hinge/Sword/Kaia · the batch-1 apps · Apple Health · any | built out, merged 22 Dec 2026 (10e376e4, cache v313); full unit and browser run in progress |
+| 3 | Performance Lab · Sleep and wearables · Mind | VALD/Output/My Jump Lab · WHOOP/Oura · Headspace/Calm/Wysa | **in progress** (started 22 Dec 2026 from 10e376e4) |
+| 4 | Longevity · Micronutrients · Pakistan/UAE fit | Function Health/InsideTracker · Cronometer · none | not started (Longevity waits for the One-phone session on `claude/one-phone-69b95a`, which is editing blood reports) |
 
 ## Progress log (newest first)
 
+- 2026-12-22 · Batch 2 merged into `claude/five-star` (10e376e4, cache v313): privacy, rehab, reliability, design; reports in `docs/roadmap/{privacy,rehab,reliability,design}.md`. Unit suite 546 of 546 before the design merge; full unit and all 150 browser tests running on the final code. One extra fix: unknown rehab programme id no longer breaks the Home/Training pain check (7170772c). Batch 3 started with Mind swapped in for Longevity, because the One-phone session is working on blood reports. Open owner decisions are listed in each department report; the largest is privacy (deep analysis uploads video while the policy says it is never sent).
 - 2026-12-22 · Batch 1 tested on the merge: unit suite 532 of 532 files; 17 browser tests pass (the four new screens plus workout, food, coach, cycle, Home, Longevity, mobile layout and the main e2e). Not run: the other ~125 browser tests; nothing on a phone. `tests/review-coach-2.test.mjs` fixed (it depended on the calendar date) and added to test:unit.
 - 2026-12-22 · Batch 1 merged into `claude/five-star` (ffd2ba7c, cache v312): strength, nutrition, coaching, cycle; reports in `docs/roadmap/<dept>.md`. Unit suite and browser tests on the merge in progress. Batch 2 started from ffd2ba7c on branches `claude/5s-rehab`, `claude/5s-design`, `claude/5s-privacy`, `claude/5s-reliability`.
 - 2026-12-22 · A network drop stopped all four batch-1 helpers before any commit. Strength, coaching and cycle resumed in their worktrees (cycle's branch had been cut from old main; reset to c9d523fe); nutrition restarted clean. QK: start batch 2 as soon as batch 1 is merged; free disk space without asking (rebuildable items only).
