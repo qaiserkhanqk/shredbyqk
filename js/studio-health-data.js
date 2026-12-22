@@ -2,6 +2,7 @@
 // panels in js/studio-health.js. No DOM, no storage writes, no clock of its own (pass `now`). Every figure comes from
 // a record the person saved; a missing record stays missing (null), never 0 and never "healthy".
 // Tests: tests/studio-health.test.mjs.
+import { historyOf } from './health-record.js';
 import { checkinDays } from './rehab.js';
 import { marker, toSI, validEntry, rangeFor, whereIn, dayKey, usableLog, conflictsIn, safetyAlerts } from './bloods.js';
 import { localDay, addDay, sleepDays } from './daily-inputs.js';
@@ -219,6 +220,35 @@ export function regionAt(region, day) {
   return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/**
+ * The history behind one area of the body map (22 Dec 2026, one-phone brief §5: tap Heart → lipid trends, dates and
+ * sources; tap Blood sugar → glucose and HbA1c history). Reads the shared record (js/health-record.js), so the dates,
+ * sources and corrections here are the same ones the per-sample report shows.
+ * @returns [{ id, name, direction, points: [record] }] one per test in the area that has a result, by name
+ */
+export function regionHistory(region, records = []) {
+  const ids = [...new Set((region?.rows || []).map(r => r.id))];
+  return ids.map(id => historyOf(records, id)).filter(h => h.points.length).sort((a, b) => a.name.localeCompare(b.name));
+}
+const WINDOW_DAYS = 28; // [J] four weeks before the sample: long enough to show a routine, short enough to be recent
+/**
+ * What the person logged in the four weeks before the area's latest sample: counts only, shown beside the results.
+ * An association to look at, never a cause: nothing here says the activity changed a result. A week with nothing
+ * logged is "nothing logged", not zero activity. @returns { from, to, workouts, cardio, minutes, checkins, any }
+ */
+export function activityBefore(S, day) {
+  if (!day) return null;
+  const end = new Date(`${day}T23:59:59`).getTime(), start = end - WINDOW_DAYS * DAY, inWin = t => fin(t) && t > start && t <= end;
+  const days = new Set(), cardioDays = new Set(); let minutes = 0, timed = false;
+  for (const s of S?.sessions || []) {
+    if (!s || s.skipped || s.demo || !inWin(+s.at)) continue; const d = dayKey(+s.at); days.add(d);
+    if (/run|walk|bike|cycle|row|swim|cardio/i.test(`${s.kind || ''} ${s.ex || ''}`)) cardioDays.add(d);
+    if (fin(+s.mins) && +s.mins > 0) { minutes += +s.mins; timed = true; }
+  }
+  const checkins = (S?.readiness || []).filter(r => r && !r.est && inWin(+r.at || Date.parse(r.date || ''))).length;
+  const from = dayKey(start + DAY);
+  return { from, to: day, workouts: days.size, cardio: cardioDays.size, minutes: timed ? Math.round(minutes) : null, checkins, any: days.size > 0 || checkins > 0 };
+}
 /** A shared or report view of a region: names, dates and counts only. No value, unit or range leaves the phone. */
 export const sharedRegion = region => ({ label: region.label, tests: [...new Set((region.rows || []).map(r => r.name))], days: region.days || [] });
 

@@ -100,3 +100,8 @@ html[data-qk-theme="studio"] .st4d-text p { color: var(--st-ivory-2); font: 400 
 html[data-qk-theme="studio"] .st-health .st-checkup .st-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 html[data-qk-theme="studio"] .st-health .st-checkup .st-src { flex-shrink: 0; justify-self: end; }
 @media (max-width: 360px) { html[data-qk-theme="studio"] .st-health .st-callout { max-width: 38%; padding: 5px 8px; font-size: 12px; } }
+
+/* Areas with saved results, and the history behind one (one-phone brief §5, 22 Dec 2026). */
+html[data-qk-theme="studio"] .st-health .st-areas { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px; }
+html[data-qk-theme="studio"] .st-health .st-hist { margin-block: 8px; }
+html[data-qk-theme="studio"] .st-health .st-points > li { align-items: flex-start; }
