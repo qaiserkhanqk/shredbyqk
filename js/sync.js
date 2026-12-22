@@ -278,7 +278,9 @@ export async function pushAll(cloud, S, mark = {}) {
   const classSets = (S.classes || []).map(classSet);
   const sets = (S.sessions || []).filter(s => !s.demo);
   const checks = (S.checkins || []).filter(c => c.at > (mark.checkins || 0));
-  await cloud.upsert('checkins', checks.map(c => ({ client_id: uid, at: new Date(c.at).toISOString(), data: c })), 'client_id,at');
+  // 22 Dec 2026 (privacy build-out): the time only. The whole stored object used to go (data: c); the app keeps just
+  // { at } there today, but anything a later version stored beside it would have reached the coach unnoticed.
+  await cloud.upsert('checkins', checks.map(c => ({ client_id: uid, at: new Date(c.at).toISOString(), data: { at: c.at } })), 'client_id,at');
   // "Was QK right?" labels (re-sent for a day so an answer changed after the set still arrives).
   const labels = (S.labels || []).filter(l => l.at > (mark.labels || 0) - 864e5);
   try { await cloud.upsert('form_labels', labels.map(l => ({ client_id: uid, at: new Date(l.at).toISOString(), ex: l.ex, counted: l.counted, reps: l.reps, cue: l.cue, verdict: l.verdict, view: l.view, vis: l.vis, unsure: l.unsure, model: l.model })), 'client_id,at'); }
