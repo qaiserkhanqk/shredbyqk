@@ -24,4 +24,10 @@ full = true; ok('a phone that refuses to save does not throw', keep('chatText', 
 keep('chatText', 'y'.repeat(9000), { ls, owner: 'u2', now: T0 }); ok('very long text is capped', offer('chatText', { ls, owner: 'u2', now: T0 }).length === 4000);
 mem.set('shred_drafts_v1', '{broken'); ok('an unreadable draft store is ignored', offer('chatText', { ls, owner: 'u2', now: T0 }) === null && keep('chatText', 'again', { ls, owner: 'u2', now: T0 }) === true);
 ok('the list of boxes names only free-text boxes', Object.keys(FIELDS).length >= 6 && !('wipeConfirm' in FIELDS));
+// Double taps (js/reliability.js sameTap): the second tap of a double tap is the same press.
+const { sameTap } = await import('../js/reliability.js');
+ok('a first tap counts', sameTap('t1', 700, 1000) === false);
+ok('a second tap 200 ms later is the same press', sameTap('t1', 700, 1200) === true);
+ok('a tap a second after that is a new press', sameTap('t1', 700, 2300) === false);
+ok('another button is not affected', sameTap('t2', 700, 2350) === false);
 console.log(`\ndrafts: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

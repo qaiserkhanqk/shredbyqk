@@ -10,7 +10,7 @@ const SHELL = [
   'js/studio-health.js', 'js/studio-health-data.js', 'js/studio-gaps-data.js', 'js/studio-4d.js', 'js/studio-neuron.js', // Studio health · brain · rehab (20 Dec 2026)
   'js/askqk.js', 'js/trials.js', // QK Studio coach and Performance Lab (20 Dec 2026): Ask QK answers and the trial log
   'js/goalrecord.js',
-  'js/crash-guard.js', 'js/reliability.js', 'js/sync-retry.js', 'js/drafts.js', // 22 Dec 2026: crash guard and save notices (docs/roadmap/reliability.md)
+  'js/crash-guard.js', 'js/reliability.js', 'js/sync-retry.js', 'js/drafts.js', 'js/fetch-timeout.js', // 22 Dec 2026: crash guard and save notices (docs/roadmap/reliability.md)
   'js/urgent-note.js',
   './',
   'index.html',

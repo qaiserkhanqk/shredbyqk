@@ -2,6 +2,10 @@
 // that something about saving went wrong, in plain words, once. The logic lives here; js/app.js only calls it.
 // Notices use the crash guard's bar (js/crash-guard.js), which stays until answered; a plain toast is the fallback.
 
+import { timed } from './fetch-timeout.js';
+/** A fetch that gives up after ms (weather and other background look-ups): see js/fetch-timeout.js. */
+export const timedFetch = ms => timed(undefined, ms);
+
 const guard = () => globalThis.__shredGuard || null;
 const say = (msg, buttons = [], toast) => { const g = guard(); if (g?.note) g.note(msg, buttons); else if (toast) toast(msg); };
 
@@ -34,6 +38,18 @@ export function loadNotice(store, { toast, now = () => new Date() } = {}) {
 export const SAVE_FAILED = 'This phone would not save your last change: its storage may be full, or private browsing is on. What you saved before is still here. Free some space and carry on; the app tries again each time you change something.';
 /** The phone refused a save (storage full, private mode): said once a session by the caller. */
 export function saveNotice({ toast } = {}) { say(SAVE_FAILED, [], toast); }
+
+/* ---------- Double taps ---------- */
+const taps = new Map();
+/**
+ * True when this is the second tap of a double tap on the same button (within ms of the first). For buttons that add
+ * a record each time they are pressed, so one press with a shaky thumb is one record. [J] 700 ms: longer than a
+ * double tap (phones treat up to about 300-500 ms as one), shorter than a deliberate second press.
+ */
+export function sameTap(key, ms = 700, now = Date.now()) {
+  const last = taps.get(key); taps.set(key, now);
+  return last != null && now - last >= 0 && now - last < ms;
+}
 
 /* ---------- App updates (22 Dec 2026): see the comment above the install handler in sw.js ---------- */
 /**

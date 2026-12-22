@@ -2,6 +2,7 @@
 // Product data comes from Open Food Facts: free, open (ODbL, so we may keep a copy), and it covers many
 // Pakistani brands. Scanning uses the browser's BarcodeDetector where available (Chrome on Android);
 // everywhere else the user types the number under the bars.
+import { timed } from './fetch-timeout.js';
 import { registerProduct } from './nutrition.js';
 
 export const OFF_URL = 'https://world.openfoodfacts.org/api/v2/product/';
@@ -54,7 +55,7 @@ const readCache = () => { try { return JSON.parse(localStorage.getItem(KEY) || '
 /** Restore products the user scanned before, so old log entries still resolve offline. */
 export function loadSaved() { const c = readCache(); Object.values(c).forEach(registerProduct); return c; }
 
-export async function lookupBarcode(code, fetcher = fetch) {
+export async function lookupBarcode(code, fetcher = timed()) { // 22 Dec 2026: gives up after 15 s instead of waiting for ever (js/fetch-timeout.js)
   code = String(code).replace(/\D/g, '');
   if (code.length < 6) throw new Error('short');
   const c = readCache(); if (c[code]) return registerProduct(c[code]);

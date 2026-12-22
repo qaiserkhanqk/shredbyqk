@@ -1087,7 +1087,7 @@ setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S).fi
 dayBrainUI.initBrainToday({ S: () => S, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), cycleOn: () => readFlags().cycleTracking, rehabArea: () => COND[S.rehab?.active?.cond]?.area || null, tempC: () => wxToday().tempC, weatherLine: od => wxToday(od).note + (S.prefs?.weather ? '' : ' Local forecast is off.'),
   weatherOn: () => S.prefs?.weather === true,
   // On sends only the rough location of the city chosen for prayer times (Me > Profile) to the forecast service.
-  toggleWeather: async () => { (S.prefs ||= {}).weather = !S.prefs.weather; if (!S.prefs.weather) delete S.weather; persist(); if (S.prefs.weather) { const r = await WX.refresh(S, (u, o) => fetch(u, o), Date.now(), prayerOpts()); persist(); toast(r.ok ? `Forecast on for ${S.prefs?.prayer?.city || 'your city'}. Its rough location (about 10 km) is sent to Open-Meteo; no name or health data.` : `Forecast on, but not available now: ${r.why}.`); } else toast('Forecast off. Tap Hot or Very hot when it is.'); }, onChange: () => { try { renderToday(); } catch {} } });
+  toggleWeather: async () => { (S.prefs ||= {}).weather = !S.prefs.weather; if (!S.prefs.weather) delete S.weather; persist(); if (S.prefs.weather) { const r = await WX.refresh(S, REL.timedFetch(12000), Date.now(), prayerOpts()); persist(); toast(r.ok ? `Forecast on for ${S.prefs?.prayer?.city || 'your city'}. Its rough location (about 10 km) is sent to Open-Meteo; no name or health data.` : `Forecast on, but not available now: ${r.why}.`); } else toast('Forecast off. Tap Hot or Very hot when it is.'); }, onChange: () => { try { renderToday(); } catch {} } });
 // Easy cardio closes every gym workout, by goal: fat loss 20 min, recomposition 15, muscle building 10 (QK,
 // 2026-12-02). Not for athlete, rehab or running plans, and not when the day already has cardio in it.
 function withCardio(items) {
@@ -1411,6 +1411,7 @@ function renderToday() {
 
 $('#listenBtn').onclick = () => say($('#nudge').textContent, { id: 'nudge_' + Date.now(), priority: 'high' });
 $('#checkinBtn').onclick = () => {
+  if (REL.sameTap('checkin')) return; // 22 Dec 2026 (reliability.md): a double tap logged two check-ins
   S.checkins.push({ at: Date.now() }); persist(); renderToday();
   const st = store.streak(S);
   say(`Logged. That's ${st} day${st > 1 ? 's' : ''} on plan. Keep showing up.`, { priority: 'high' }); // a live number: no fixed recording (review 04F)
@@ -6421,7 +6422,7 @@ function wxToday(venue) {
   const k = dayKey(Date.now()); venue ??= S.dayBrainPrefs?.outdoor?.[k];
   return WX.sessionTemp({ fc: S.weather, dateKey: k, time: S.plan?.time, venue, now: Date.now(), place: prayerOpts() }); // forecast must be for this place (review R5)
 }
-if (S.prefs?.weather) WX.refresh(S, (u, o) => fetch(u, o), Date.now(), prayerOpts()).then(r => { if (r.ok && r.why !== 'fresh') { persist(); try { renderToday(); } catch {} } }).catch(() => {});
+if (S.prefs?.weather) WX.refresh(S, REL.timedFetch(12000), Date.now(), prayerOpts()).then(r => { if (r.ok && r.why !== 'fresh') { persist(); try { renderToday(); } catch {} } }).catch(() => {});
 
 /* ---------- The one next step on Today ---------- */
 // Home's Today card: one sentence, one button (js/todaycard.js). The Start button keeps its own handler from
