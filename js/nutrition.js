@@ -16,6 +16,8 @@ import { INDB } from './foods-indb.js';
 import { rankHits, rewrites, SEARCH_FILLER, plainFood } from './foodrank.js';
 import { skeleton, rawLev } from './fuzzy.js';
 import { CHAINS, CHAIN_ITEMS } from './food-chains.js';
+import * as NT from './nutrition-targets.js'; // 23 Dec 2026: training, age and condition rules for targets()
+import { healthFlagsOf } from './health-profile.js';
 
 // [kcal, protein, carbs, fat, fibre] per 100 g, raw unless noted.
 export const ING = {
@@ -1420,14 +1422,15 @@ const SESSION_KCAL_PER_KG = 4;
 /** Planned energy on a training day: one session at SESSION_KCAL_PER_KG (0 when no training days are set). */
 export const sessionKcal = p => (+p.trainDays > 0 && +p.weightKg > 0 ? SESSION_KCAL_PER_KG * +p.weightKg : 0);
 /** Lowest daily calories that keep energy availability (intake minus training, per kg of fat-free mass) at 30 or more
- * on a training day (IOC REDs consensus 2023; Loucks 2011). Fat-free mass from the body-fat figure the person gave.
- * Without one there is no floor here (0): estimating fat-free mass would either cancel most cuts or guess low, and the
- * brain already never flags someone eating at least 95% of the app's own target (js/brain-signals.js atTarget). */
+ * on a training day (IOC REDs consensus 2023, PMID 37752011; Loucks 2011). Fat-free mass from the body-fat figure the
+ * person gave. 23 Dec 2026 (audit 03 finding 5): without one, fat-free mass is estimated from weight, height and sex
+ * (Janmahasatian 2005, PMID 16176118) and the floor applies at a BMI under 25 only [J]: js/nutrition-targets.js. Before,
+ * there was no floor at all without a body-fat figure, which is most members. */
 export const EA_MIN = 30;
 export function eaFloorKcal(p = {}) {
   const w = +p.weightKg, bf = +p.bodyFat, ex = sessionKcal(p);
   if (bf > 3 && bf < 60 && w > 30) return EA_MIN * w * (1 - bf / 100) + ex;
-  return 0;
+  return NT.eaFloorFallback(p, ex, EA_MIN);
 }
 export const kcalFloor = (sex, bmr) => Math.max(sex === 'female' ? 1200 : 1500, Math.round(bmr * 0.9));
 export function maintenance(p) {
@@ -1455,6 +1458,8 @@ export const DEFICIT_HELD = Object.freeze({
   underweight: 'Your weight is already below the healthy range for your height, so the app won\'t set a calorie cut. Please talk to your doctor before trying to lose weight.',
   pregnant: 'In pregnancy and while breastfeeding, the app doesn\'t set a calorie cut. Your doctor or midwife decides what you need.',
   break: 'Diet break: eating at maintenance until it ends.',
+  // 23 Dec 2026: no period for 3 months while in a calorie cut (js/nutrition-targets.js fuelHeld; the Cycle helper's signal).
+  fuel: NT.COND_HELD.fuel,
 });
 export function deficitHeld(p = {}, now = Date.now()) {
   const a = +p.age, w = +p.weightKg, hM = +p.heightCm / 100;
@@ -1465,6 +1470,7 @@ export function deficitHeld(p = {}, now = Date.now()) {
   // The same answer from any screen holds the cut (13 Dec 2026 review, skin-genetics.md P0): pregnancy or breastfeeding
   // said in the Skin routine or Cycle set-up (js/lifestage.js setLifeStage). Trying for a baby or a recent birth alone don't.
   if (Object.values(p.lifeStageFrom || {}).some(v => v?.pregnant === true || v?.breastfeeding === true)) return 'pregnant';
+  if (NT.fuelHeld() && p.sex === 'female') return 'fuel';
   if (+p.dietBreak?.until > now) return 'break';
   return null;
 }
@@ -1495,7 +1501,8 @@ export function baseKcal(p, tdee, now = Date.now()) {
   const gp = dg === 'lose' && p.goalPlan?.deficit > 0 ? p.goalPlan : null;
   if (gp) return tdee - gp.deficit;
   const pd = dg === 'lose' ? paceDeficit(p, tdee) : null;
-  return pd != null ? tdee - pd : tdee * (1 + goal);
+  // 23 Dec 2026: with no pace chosen, the usual 20% cut is never more than about 500 kcal a day (js/nutrition-targets.js).
+  return pd != null ? tdee - pd : dg === 'lose' ? tdee - NT.defaultCut(tdee) : tdee * (1 + goal);
 }
 /* ---------- Pace of loss (QK, 2026-12-05) ---------- */
 // The client picks how fast to lose, as a share of body weight a week. 7,700 kcal per kg of fat (the same rule the
@@ -1504,7 +1511,8 @@ export function baseKcal(p, tdee, now = Date.now()) {
 export const PACES = Object.freeze([
   { id: 'relaxed', label: 'Relaxed', pct: 0.25, sub: 'Aims for about 0.25% of your weight a week. Easier to keep up.' },
   { id: 'steady', label: 'Steady', pct: 0.5, sub: 'Aims for about 0.5% a week. A good middle.' },
-  { id: 'faster', label: 'Bigger push', pct: 0.75, sub: 'Aims for about 0.75% a week. More hunger; best kept short.' },
+  // 23 Dec 2026: 0.75 → 0.7. Losing about 0.7% of body weight a week kept lean mass where 1.4% did not (Garthe 2011, PMID 21558571).
+  { id: 'faster', label: 'Bigger push', pct: 0.7, sub: 'Aims for about 0.7% a week. More hunger; best kept short.' },
 ]);
 export function paceDeficit(p = {}, tdee) {
   const pc = PACES.find(x => x.id === p.pace), w = +p.weightKg;
@@ -1542,12 +1550,14 @@ export function targets(p) {
   // Safety floor: 90% of resting burn, and never under 1,500 (men) / 1,200 (women) kcal. Under-18s, pregnancy and
   // underweight never go under maintenance, whatever goal they picked: check-ins on "gain" or "maintain" could otherwise
   // walk them into a deficit 100 kcal at a time (found by tools/simulate-6mo.mjs, 2026-12-03).
-  const noCut = ['under18', 'underweight', 'pregnant'].includes(deficitHeld(p));
+  const noCut = ['under18', 'underweight', 'pregnant', 'fuel'].includes(deficitHeld(p));
   // Energy-availability floor [J] (sim100 B2, 2026-12-10): a cut never plans less than 30 kcal per kg of fat-free mass
   // left after a training day, so eating the app's own target can't trip the brain's low-energy safety rule. Never
   // above maintenance: it only shrinks a deficit, it never adds food.
   const eaFloor = Math.min(tdee, eaFloorKcal(p));
-  const floor = Math.max(kcalFloor(p.sex, bmr), noCut ? tdee : 0, eaFloor);
+  // A declared condition can hold the cut small (a medicine that can cause low blood sugar: js/nutrition-targets.js).
+  const cond = dgChosen === 'lose' ? NT.conditionFloor(p, tdee) : null;
+  const floor = Math.max(kcalFloor(p.sex, bmr), noCut ? tdee : 0, eaFloor, cond ? cond.kcal : 0);
   // A diet break (js/phase.js) sets the day's calories to maintenance for 1–2 weeks; protein stays where it was.
   const brk = p.dietBreak && p.dietBreak.start <= Date.now() && Date.now() < p.dietBreak.end && +p.dietBreak.kcal > 0 ? +p.dietBreak.kcal : null;
   const kcal = brk ? Math.max(Math.round(floor / 10) * 10, Math.round(brk / 10) * 10) : Math.max( // a break never goes under the floor (it can start while weight still drops)
@@ -1557,11 +1567,14 @@ export function targets(p) {
   const hM = +p.heightCm / 100, bmi = hM ? w / (hM * hM) : 0;
   const refW = bmi > 30 ? 25 * hM * hM + 0.4 * (w - 25 * hM * hM) : w;
   // Kidney disease: no high-protein target. The general adult amount (0.8 g/kg) only; the kidney doctor sets the real number.
-  const kidney = (p.healthFlags || []).includes('kidney');
-  const protein = Math.round(Math.min(refW * (kidney ? 0.8 : dg === 'lose' || p.goal === 'recomp' ? 2.0 : 1.8), (brk && +p.dietBreak.cutKcal > 0 ? +p.dietBreak.cutKcal : kcal) * 0.35 / 4)); // recomposition: high protein at maintenance (Barakat 2020)
+  // 23 Dec 2026: read through the shared health profile, so a kidney condition told on any screen counts (KDIGO 2024, PMID 38490803).
+  const kidney = healthFlagsOf({ profile: p }).has('kidney');
+  // 1.8–2.0 g/kg sits inside ISSN's 1.4–2.0 (PMID 28642676). Over 65 it is never under 1.2 g/kg (PROT-AGE, PMID 23867520).
+  const protein = Math.round(Math.max(kidney ? 0 : NT.proteinFloor(p, refW), Math.min(refW * (kidney ? 0.8 : dg === 'lose' || p.goal === 'recomp' ? 2.0 : 1.8), (brk && +p.dietBreak.cutKcal > 0 ? +p.dietBreak.cutKcal : kcal) * 0.35 / 4))); // recomposition: high protein at maintenance (Barakat 2020)
   // Diet style (balanced, more protein, lower carb, lower fat; chosen at sign-up or under Your targets). Kidney: no extra protein.
   const sp = splitMacros(kcal, protein, p.dietStyle, { noBoost: kidney }), fat = sp.fat, carbs = sp.carbs;
-  return { kcal, protein: sp.protein, fat, carbs, style: dietStyle(p.dietStyle).id, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, eaFloor: Math.round(eaFloor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}), ...(brk ? { onBreak: true } : {}) };
+  return { kcal, protein: sp.protein, fat, carbs, style: dietStyle(p.dietStyle).id, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, eaFloor: Math.round(eaFloor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}), ...(brk ? { onBreak: true } : {}),
+    ...(cond && !held && kcal <= Math.round(cond.kcal / 10) * 10 ? { condHeld: cond.why, condWhy: cond.text } : {}) };
 }
 
 const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };

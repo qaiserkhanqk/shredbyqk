@@ -11,6 +11,7 @@
 // a plan meal is exact: the grams logged are the grams planned.
 import * as N from './nutrition.js';
 import { productTags } from './barcode.js';
+import { nonHalal } from './halal.js'; // halal by default (23 Dec 2026): js/halal.js
 
 // unit: 'g' (amount is grams), or a counted unit with `per` grams (ingredients) or 1 serving (dishes).
 // cook: add 1 tsp oil when the plan says to cook it plain. yield: cooked weight / raw weight.
@@ -39,6 +40,11 @@ const ING_TAGS = {
   // Any animal flesh, for vegetarian and vegan plans (organ meat, quail and duck had no tag before).
   meat: ['chicken', 'chickenBreast', 'chickenMince', 'chickenSkin', 'mutton', 'beef', 'beefMince', 'beefSteak', 'lamb', 'sausage', 'liver', 'quail', 'brain', 'kidney', 'duckRoast', 'boneMarrow', 'fish', 'salmon', 'tuna', 'shrimp', 'squid', 'lobster', 'crab'],
   honey: ['honey', 'granola'],
+  // Condition guards (23 Dec 2026, js/nutrition-conditions.js): organ meats for gout (ACR 2020, PMID 32391934), liver in
+  // pregnancy (NHS), ordinary oats for coeliac disease (ACG 2023, PMID 36602836). Used only as "noTags"; no diet uses them.
+  organ: ['liver', 'brain', 'kidney', 'boneMarrow'],
+  liver: ['liver'],
+  oats: ['oats', 'granola'],
 };
 /** Allergen and diet tags a food's ingredients carry (dairy, egg, peanut, meat…). null when its ingredients are unknown. */
 // A title never names a food the meal no longer has (14 Dec: "Fruit and nuts"; 15 Dec, 100k study: 2,212 nut-free
@@ -178,9 +184,12 @@ export const dietRule = d => DIET_RULES[d || 'all'] || DIET_RULES.vegan;
  */
 export function rulesOf(S = {}) {
   const a = S.food?.planAnswers || {}, r = S.food?.restrict || {};
-  return { diet: r.diet || a.diet || 'all', avoid: [...new Set([...(a.avoid || []), ...(r.avoid || [])])], noTags: [...new Set([...(a.noTags || []), ...(r.noTags || [])])] };
+  return { diet: r.diet || a.diet || 'all', avoid: [...new Set([...(a.avoid || []), ...(r.avoid || [])])], noTags: [...new Set([...(a.noTags || []), ...(r.noTags || [])])], showNonHalal: S.food?.showNonHalal === true };
 }
 export function refAllowed(ref, rules = {}) {
+  // Halal by default (23 Dec 2026): a pork or alcohol item is never suggested unless the member switched
+  // "Show non-halal foods" on (rules.showNonHalal). Checked first, so it holds for people with no other rule.
+  if (rules.showNonHalal !== true && ref && nonHalal(N.lookup(ref)?.name, ref)) return false;
   const keep = [...dietRule(rules.diet), ...(rules.avoid || []), ...(rules.noTags || [])];
   if (!keep.length) return true;
   // A scanned product's label lists allergens only: it can't show that a food has no meat or honey in it.
@@ -260,6 +269,7 @@ export function refuseFrom(keys = []) {
 }
 export function allowed(food, a) {
   const t = food.tags, d = a.diet || 'all';
+  if (a.showNonHalal !== true && nonHalal(food.name, food.ref)) return false; // halal by default (js/halal.js)
   if (leftOut(a).has(food.id)) return false;
   if ((a.refuse || []).includes(food.id)) return false; // they said they don't eat it
   if ((a.noTags || []).some(x => food.tags.includes(x))) return false; // a whole kind they said no to (all chicken)

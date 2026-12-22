@@ -1,0 +1,138 @@
+// Targets that read training, age and declared conditions (audit fixes, 23 Dec 2026; audit 03 findings 2, 5, 6 and the
+// R3 research notes). js/nutrition.js targets() and js/food-target.js targetOn() call in here; the numbers and their
+// sources live in this one file. Pure: no DOM, storage or clock (the missed-period hold is a memory flag, see below).
+// Every number has a source that was opened on 22–23 Dec 2026, or is marked [J] (coaching judgement).
+import { foodFlags, HYPO_CUT_CAP } from './nutrition-conditions.js';
+
+/* ---------- Fat-free mass without a body-fat figure ---------- */
+// Janmahasatian 2005 (Clin Pharmacokinet 44:1051–65, PMID 16176118): fat-free mass from weight, height and sex.
+//   men   9270 × W / (6680 + 216 × BMI)      women 9270 × W / (8780 + 244 × BMI)
+// Chosen over the Boer 1984 equation (PMID 6496691) because it stays sensible at a high BMI, where Boer keeps rising
+// with weight. The two equations were read from secondary sources that agree with each other, not from the papers'
+// own tables: listed for checking in docs/clinical-review/nutrition.md.
+export function ffmEstimate(p = {}) {
+  const w = +p.weightKg, hM = +p.heightCm / 100;
+  if (!(w > 30) || !(hM > 1.2)) return null;
+  const bmi = w / (hM * hM);
+  return p.sex === 'female' ? 9270 * w / (8780 + 244 * bmi) : 9270 * w / (6680 + 216 * bmi);
+}
+/**
+ * The energy-availability floor for someone who gave no body-fat figure: 30 kcal per kg of estimated fat-free mass,
+ * plus the planned session. 30 is the long-used line from Loucks 2011; the IOC REDs consensus 2023 (Mountjoy, PMID
+ * 37752011) calls it a guide and not a cut-off, so here it only ever shrinks a calorie cut, never names a problem.
+ * [J] Applied only at a BMI under 25: above that the fat-free-mass estimate is least sure and the floor would cancel
+ * cuts that are appropriate. sessionKcal: the caller's planned training energy for the day (js/nutrition.js).
+ */
+export const EA_FALLBACK_BMI_MAX = 25;
+export function eaFloorFallback(p = {}, sessionKcal = 0, eaMin = 30) {
+  const w = +p.weightKg, hM = +p.heightCm / 100, ffm = ffmEstimate(p);
+  if (!ffm || !(w / (hM * hM) < EA_FALLBACK_BMI_MAX)) return 0;
+  return eaMin * ffm + (+sessionKcal || 0);
+}
+
+/* ---------- How big a calorie cut may be ---------- */
+// Default cut: the usual 20% under the daily burn, and never more than about 500 kcal a day. A deficit of about
+// 500 kcal/day already blunts lean-mass gain from lifting (Murphy & Koehler 2022, PMID 34623696), and losing about
+// 0.7% of body weight a week kept lean mass where 1.4% did not (Garthe 2011, PMID 21558571). The member can still pick
+// a pace under Your targets (js/nutrition.js PACES; the fastest is now 0.7% a week), and a dated weight goal keeps its
+// own checked plan.
+export const DEFAULT_CUT_MAX_KCAL = 500;
+export const defaultCut = tdee => Math.min(tdee * 0.2, DEFAULT_CUT_MAX_KCAL);
+/**
+ * The least this person's daily calories may be because of a declared condition, or null.
+ * A medicine that can cause low blood sugar: no more than 10% under the daily burn unless the member has said their
+ * doctor agreed the plan (js/nutrition-conditions.js HYPO_CUT_CAP; ADA Standards of Care 2026 §5, PMID 41358898; size [J]).
+ * @returns null | { kcal, why, text }
+ */
+export const COND_HELD = Object.freeze({
+  hypoMeds: 'You take a medicine that can cause low blood sugar, so the app keeps your calorie cut small. A bigger cut needs your doctor to agree it first, because your dose may need to change with it.',
+  fuel: 'No period has been logged for 3 months while your calories were below your everyday level, so the app has ended the calorie cut. Please talk to a doctor. Eating at your everyday level is the safer choice until then.',
+});
+export function conditionFloor(p = {}, tdee) {
+  if (!(tdee > 0)) return null;
+  const f = foodFlags({ profile: p });
+  if (f.has('hypoMeds') && p.doctorAgreedCut !== true) return { kcal: tdee * (1 - HYPO_CUT_CAP), why: 'hypoMeds', text: COND_HELD.hypoMeds };
+  return null;
+}
+
+/* ---------- Missed periods while in a calorie cut (memory only) ---------- */
+// The Cycle helper (js/cycle-care.js foodHook, when present) says when no period has been logged for 90 days while the
+// member is in a calorie cut or training hard (ACOG Committee Opinion 651, PMID 26595586; IOC REDs 2023). Nutrition then
+// ends the cut and shows the doctor prompt. The flag lives in memory only: cycle facts are never written into the
+// profile, which syncs. It is set again each time the app reads the Cycle log.
+let fuelHold = false;
+export const setFuelHold = on => { fuelHold = on === true; };
+export const fuelHeld = () => fuelHold;
+
+/* ---------- Protein ---------- */
+// The targets in js/nutrition.js: 1.8 g per kg (2.0 on a cut or recomposition), inside the ISSN range of 1.4–2.0 g/kg
+// (Jäger 2017, PMID 28642676) and above the point where more stops adding lean mass on average (1.6 g/kg, 95% CI
+// 1.03–2.20: Morton 2018, PMID 28698222). Over 65: never under 1.2 g/kg, whatever the calorie cap says (PROT-AGE,
+// Bauer 2013, PMID 23867520), unless kidney disease is declared. Per meal, older adults need more to get the same
+// response: about 0.4 g/kg against 0.24 g/kg in the young (Moore 2015, PMID 25056502).
+export const PROTEIN_OLDER = Object.freeze({ age: 65, gPerKg: 1.2, perMealGPerKg: 0.4 });
+export function proteinFloor(p = {}, refW) {
+  return +p.age >= PROTEIN_OLDER.age && refW > 0 ? Math.round(PROTEIN_OLDER.gPerKg * refW) : 0;
+}
+/** One line for members of 65 and over, or null. */
+export function proteinMealNote(p = {}) {
+  const w = +p.weightKg;
+  if (!(+p.age >= PROTEIN_OLDER.age) || !(w > 30)) return null;
+  const g = Math.round(PROTEIN_OLDER.perMealGPerKg * Math.min(w, 100) / 5) * 5;
+  return `After 65, muscle responds best to a good amount of protein at each meal: aim for about ${g} g at breakfast, lunch and dinner.`;
+}
+
+/* ---------- Carbohydrate follows training ---------- */
+// Daily carbohydrate by training load, g per kg of body weight: ACSM / Academy of Nutrition and Dietetics / Dietitians
+// of Canada joint position 2016 (Thomas, PMID 26891166, Table: light 3–5, moderate about 1 h a day 5–7, high 1–3 h a
+// day 6–10, very high over 4–5 h a day 8–12), after Burke 2011 (PMID 21660838).
+// [J] How the app maps a member onto a band (average training hours a day over the week) and where in the band a
+// training day and a rest day sit. Carbohydrate only moves inside the day's calories: protein never changes and fat
+// stays between 20% and 40% of calories (the limits js/nutrition.js already uses).
+export const CARB_BANDS = Object.freeze([
+  { id: 'light', label: 'light training', maxHoursPerDay: 0.75, g: [3, 5] },
+  { id: 'moderate', label: 'about an hour a day', maxHoursPerDay: 1.5, g: [5, 7] },
+  { id: 'high', label: '1 to 3 hours a day', maxHoursPerDay: 3.5, g: [6, 10] },
+  { id: 'veryHigh', label: 'over 4 hours a day', maxHoursPerDay: Infinity, g: [8, 12] },
+]);
+export const CARB_POINT = Object.freeze({ train: 0.6, rest: 0.25 }); // [J] where in the band the day sits
+export const FAT_SHARE = Object.freeze({ min: 0.2, max: 0.4 });
+/** The band for a week of training. sessions: sessions a week; minutes: usual session length (default 60 [J]). */
+export function carbBand(sessions = 0, minutes = 60) {
+  const h = Math.max(0, +sessions || 0) * Math.max(0, +minutes || 60) / 60 / 7;
+  return CARB_BANDS.find(b => h <= b.maxHoursPerDay);
+}
+/**
+ * A day's carbohydrate and fat, moved towards the band for the member's training.
+ * t: the day's targets ({ kcal, protein, fat, carbs }); o: { weightKg, heightCm, sessions, minutes, trainDay,
+ *   style, steady (keep carbohydrate the same every day: diabetes), off (nothing changes) }
+ * @returns the same targets, with carbs, fat and carbPlan: { band, gPerKg, aimed, fits, trainDay } when something was read
+ */
+export function carbsForTraining(t, o = {}) {
+  if (!t || o.off || !(+o.sessions > 0) || !(+o.weightKg > 30) || o.style === 'lowcarb') return t;
+  const w = +o.weightKg, hM = +o.heightCm / 100, bmi = hM > 1.2 ? w / (hM * hM) : 0;
+  const refW = bmi > 30 ? 25 * hM * hM + 0.4 * (w - 25 * hM * hM) : w; // the same reference weight protein uses
+  const band = carbBand(o.sessions, o.minutes), [lo, hi] = band.g;
+  const trainDay = o.steady ? null : !!o.trainDay;
+  const point = o.steady ? (CARB_POINT.train * o.sessions + CARB_POINT.rest * (7 - o.sessions)) / 7 : trainDay ? CARB_POINT.train : CARB_POINT.rest;
+  const gPerKg = lo + point * (hi - lo), aimed = Math.round(gPerKg * refW);
+  const left = t.kcal - t.protein * 4;
+  const cMax = Math.floor((left - t.kcal * FAT_SHARE.min) / 4), cMin = Math.ceil((left - t.kcal * FAT_SHARE.max) / 4);
+  if (!(cMax > 0) || cMax < cMin) return t;
+  const carbs = Math.max(Math.max(0, cMin), Math.min(cMax, aimed));
+  const fat = Math.max(0, Math.round((left - carbs * 4) / 9));
+  return { ...t, carbs, fat, carbPlan: { band: band.id, label: band.label, gPerKg: Math.round(carbs / refW * 10) / 10, aimed, fits: carbs === aimed, trainDay, steady: !!o.steady } };
+}
+/** One line saying what the carbohydrate figure follows, or '' when nothing was read. */
+export function carbLine(t) {
+  const c = t?.carbPlan; if (!c) return '';
+  const day = c.steady ? 'Kept the same every day' : c.trainDay ? 'Training day: more carbohydrate, less fat' : 'Rest day: a little less carbohydrate, more fat';
+  return `${day}. About ${c.gPerKg} g of carbohydrate per kg, for ${c.label}${c.fits ? '' : ' (as much as your calories allow)'}. Same calories, same protein.`;
+}
+
+/* ---------- BMI action points ---------- */
+// WHO Expert Consultation 2004 (Lancet 363:157–63, PMID 14726171): for Asian populations, public-health action points
+// at BMI 23 and 27.5 (the international classification of 25 and 30 is kept alongside). The app uses the lower points
+// when the member shops in Pakistan or the UAE or has not said, and never labels anyone.
+export const BMI_ACTION = Object.freeze({ asian: [23, 27.5], international: [25, 30] });
+export const bmiActionPoints = p => (['pk', 'ae', 'gulf', undefined, null, ''].includes(p?.shopsIn) ? BMI_ACTION.asian : BMI_ACTION.international);

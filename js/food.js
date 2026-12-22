@@ -561,7 +561,7 @@ function addRestrictions(text) {
 const withRestrictions = a => { const r = F().restrict || {}; return { ...a, ...(r.diet ? { diet: r.diet } : {}), avoid: [...new Set([...(a.avoid || []), ...(r.avoid || [])])], noTags: [...new Set([...(a.noTags || []), ...(r.noTags || [])])] }; };
 /** The client's confirmed rules for every one-tap suggestion (protein ideas, extras, usual and saved meals): diet,
  *  allergies and whole kinds of food they said no to. */
-const myRules = () => { const w = withRestrictions(F().planAnswers || {}); return { diet: w.diet || 'all', avoid: w.avoid, noTags: w.noTags }; };
+const myRules = () => { const w = withRestrictions(F().planAnswers || {}); return { diet: w.diet || 'all', avoid: w.avoid, noTags: w.noTags, showNonHalal: F().showNonHalal === true }; };
 const fitsMe = items => { const r = myRules(); return (items || []).every(i => refAllowed(i.ref, r)); };
 /** The "What the app has learned" card. */
 function renderMemory() {

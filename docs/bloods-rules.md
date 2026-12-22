@@ -6,7 +6,11 @@ Tests: `tests/bloodsplan.test.mjs`, `tests/hormones.test.mjs`, `tests/pdftext.te
 
 **Every rule below is [J] needs QK sign-off.** They are coaching judgements. The cut-offs come from the sources listed,
 but which food, training or recovery change goes with each band is our choice. Patterns to plan around, not a
-diagnosis. Nothing here treats anything. Supplements are always "talk to your doctor", with no doses.
+diagnosis. Nothing here treats anything. In the blood food rules (this section) supplements are always "talk to your
+doctor", with no doses. The separate supplement cards (see "Supplements from blood results" below) can show a dose,
+but only when the dose gate passes: 18 or over, not pregnant, breastfeeding or trying, no declared condition or
+medicine, and "none apply" pressed (`doseGate()` in `js/supplements.js`). Corrected 23 Dec 2026 so this file says what
+the code does.
 
 ## How a result is read
 
@@ -149,7 +153,7 @@ example, no 50,000 IU weekly).
 | Vitamin D3 | 1,000–2,000 IU/day with a meal | up to 4,000 IU/day | 4,000 IU/day | NIH ODS vitamin D fact sheet; EFSA 2012 (100 µg) |
 | Vitamin B12 | food is enough | 500–1,000 µg/day by mouth | none set | NIH ODS; EFSA 2015; Butler 2006, Fam Pract (oral vs injection) |
 | Omega-3 (EPA+DHA) | 250–500 mg/day, or oily fish twice a week | 1–2 g/day with food | EFSA: 5 g/day is safe; the app stays at 2 g | EFSA 2012; Gencer 2021, Circulation (AF above 1 g) |
-| Magnesium | food is enough | 250–350 mg/day from supplements | 350 mg/day from supplements (EFSA: 250 mg) | IOM 1997; NIH ODS; EFSA 2015 |
+| Magnesium | food is enough | 200–250 mg/day from supplements | 250 mg/day from supplements (EFSA; the stricter of EFSA 250 and US 350, since 23 Dec 2026) | EFSA; NIH ODS (US level 350 mg, not used) |
 | Folic acid | food is enough | 400 µg/day | 1,000 µg/day from supplements and fortified foods [J] | NIH ODS folate fact sheet; EFSA 2006 |
 
 **Counting the whole stack [J] (2026-12-10, sim100 B4, B8):**
@@ -165,7 +169,8 @@ example, no 50,000 IU weekly).
 - Every suggestion has a retest date: 10 weeks for a top-up, 6 months for maintenance.
 - A result above the range means don't add the supplement, and stop it if taking it.
 
-**Who gets a dose:** only adults with no declared condition and no declared medicine.
+**Who gets a dose:** only adults with no declared condition and no declared medicine, who have pressed "none apply"
+(unanswered is never "none"), and who are not pregnant, breastfeeding or trying for a baby.
 - What counts as declared ([J] 2026-12-10, sim100 B3: all three places are read together, `declaredFlags()` in
   `js/supplements.js`):
   - Food > "Anything the app should know?": medication, pregnancy, kidney, liver, thyroid, heart or PMOS.

@@ -15,7 +15,10 @@ const desk0 = N.targets({ ...P, trainDays: 0 }), desk4 = N.targets(P), phys4 = N
 check('training days add calories (4 sessions > 0)', desk4.kcal > desk0.kcal, `${desk0.kcal} vs ${desk4.kcal}`);
 check('a physical job needs more than a desk job', phys4.kcal > desk4.kcal);
 check('desk job, 4 sessions, cutting: about 1,900 kcal for an 80 kg man', desk4.kcal >= 1800 && desk4.kcal <= 2000, desk4.kcal);
-check('no job given → the older activity setting still works', N.targets({ ...P, job: undefined, activity: 'mid' }).kcal === Math.round(N.maintenance({ ...P, job: undefined }).tdee * 0.8 / 10) * 10);
+// 23 Dec 2026: the default cut is 20% of the daily burn and never more than about 500 kcal a day (audit fixes, nutrition;
+// Murphy & Koehler 2022, PMID 34623696). This man burns over 2,500 kcal, so the expected figure is now burn − 500, not burn × 0.8.
+{ const tdeeMid = N.maintenance({ ...P, job: undefined }).tdee;
+  check('no job given → the older activity setting still works', N.targets({ ...P, job: undefined, activity: 'mid' }).kcal === Math.round((tdeeMid - Math.min(tdeeMid * 0.2, 500)) / 10) * 10); }
 check('check-in adjustment moves the target', N.targets({ ...P, kcalAdjust: -150 }).kcal === desk4.kcal - 150);
 check('never below the safety floor', N.targets({ ...P, kcalAdjust: -2000 }).kcal >= Math.max(desk4.bmr * 0.9, 1500) - 10);
 check('at the floor, "eat less" is not offered (steps instead)', !evaluate({ weights: series(80, 0), goal: 'lose', target: N.targets({ ...P, kcalAdjust: -2000 }), adapt: {}, now: NOW }).choices.some(c => c.delta < 0));
