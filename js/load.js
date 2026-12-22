@@ -53,7 +53,7 @@ export function readiness(c, history = [], { rhr = null } = {}) {
     score = Math.round(100 - ((h - 4) / 24) * 100); // absolute scale until a personal baseline exists
     basis = 'absolute';
   }
-  if (c.sleepH != null && c.sleepH < 6) score = Math.max(0, score - 10); // short sleep penalty
+  if (c.sleepH != null && c.sleepH < 6) score = Math.max(0, score - 10); // short sleep penalty. Under 6 h and the 10 points are judgement [J] (23 Dec 2026, docs/clinical-review/mind.md)
   const ra = rhrAdjust(rhr);
   if (ra.points) score = Math.max(0, Math.min(100, score + ra.points));
   return { score, hooper: h, basis, rhr: ra };

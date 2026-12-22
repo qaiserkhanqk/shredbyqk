@@ -90,7 +90,20 @@ const wk = buildRewards({ ...base, weekDone: 4, program: { ...base.program, done
 check('weekly goal hit: badge + "week 3 is up next"', wk.badges.some(b => b.name === 'Weekly goal hit') && /Week 3 of 4 is up next/.test(wk.unlocked[0]) && /Weekly goal done/.test(wk.say), [wk.badges, wk.unlocked, wk.say]);
 const m4 = buildRewards({ ...base, program: { ...base.program, week: 4, doneThisWeek: 4, nextBlockOn: 'Mon 4 Jan' } });
 check('end of month: next block date', /Month 1 of Mass Monster is complete\. Month 2 starts on Mon 4 Jan/.test(m4.unlocked[0]), m4.unlocked);
-check('streak badges on the exact day', STREAK_BADGES.includes(7) && buildRewards({ ...base, streak: 7 }).badges.some(b => b.name === '7-day streak') && !buildRewards({ ...base, streak: 8 }).badges.some(b => /streak/.test(b.name)));
+// 23 Dec 2026 (audit, fixes-mind-cycle.md §9): the badge is now "7 days on plan" (no "streak", no fire), 21 is no longer
+// a mark (the 21-day habit promise is not supported: PMID 39685110), and nobody the distressed() rule covers gets one.
+check('days-on-plan badge on the exact day, without the word streak', STREAK_BADGES.includes(7) && !STREAK_BADGES.includes(21) && buildRewards({ ...base, streak: 7 }).badges.some(b => b.name === '7 days on plan') && !buildRewards({ ...base, streak: 8 }).badges.some(b => /on plan/.test(b.name)) && !buildRewards({ ...base, streak: 21 }).badges.some(b => /on plan/.test(b.name)));
+{ const q = buildRewards({ ...base, streak: 7, quiet: true }), words = JSON.stringify([q.say, q.unlocked, q.badges, q.share, q.streakLine]);
+  check('quiet (a hard week): no count, no badge for days, no "N more to…" lines; the work is still shown', q.quiet && q.streakLine === '' && !/on plan|more workout|more session|clean reps to/.test(words) && /kilos today/.test(q.say) && q.unlocked.some(u => /Session 2 of 4/.test(u)), words);
+  const everyone = JSON.stringify([buildRewards({ ...base, streak: 7 }), buildRewards({ ...base, streak: 1 })].map(x => [x.say, x.unlocked, x.badges, x.share, x.streakLine, x.streakLabel]));
+  check('for everyone: no "streak", "in a row" or fire', !/streak|in a row|🔥/i.test(everyone), everyone.match(/streak|in a row|🔥/i)); }
+{ const { onPlanDays, excusedDays } = await import('../js/reward-loop.js');
+  const now = new Date(2026, 11, 22, 18).getTime(), k = i => { const d = new Date(now - i * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const planned = [0, 1, 2, 3, 4, 5, 6], active = new Set([k(0), k(1), k(3), k(4)]);
+  check('a missed planned day ends the count, as before', onPlanDays(active, planned, new Set(), now) === 2);
+  check('an ill day does not', onPlanDays(active, planned, excusedDays({ moodLog: [{ day: k(2), mood: 3, x: { ill: true } }] }), now) === 4);
+  check('a rest day the app set does not', onPlanDays(active, planned, excusedDays({ dayBrain: { days: { [k(2)]: { set: { intensity: 'rest' } } } } }), now) === 4);
+  check('a rest she chose on a hard day does not, and it adds nothing to the count', onPlanDays(active, planned, excusedDays({}, [k(2)]), now) === 4 && onPlanDays(new Set([k(0)]), planned, excusedDays({}, [k(1), k(2), k(3)]), now) === 1); }
 const pr = buildRewards({ ...base, prs: [{ name: 'Bench Press', text: 'Heaviest ever: 80 kg' }] });
 check('a personal best leads the spoken line', /^Shabash Ali! New personal best on Bench Press\./.test(pr.say), pr.say);
 check('share card has the kg, the object, the PR and the week', pr.share.some(l => /2,600 kg lifted: /.test(l)) && pr.share.some(l => /Bench Press/.test(l)) && pr.share.some(l => /2\/4 sessions this week/.test(l)), pr.share);
@@ -100,6 +113,6 @@ const words = JSON.stringify(all.map(x => [x.say, x.unlocked, x.badges, x.share,
 check('never mentions missed days, guilt or failure', !/miss|lazy|fail|guilt|behind|should have/i.test(words), words.match(/miss|lazy|fail|guilt|behind|should have/i));
 check('no health or body claims', !/burn|fat|calor|healthy|heal|cure|disease|weight loss|lose weight/i.test(words), words.match(/burn|fat|calor|healthy|heal|cure|disease|weight loss|lose weight/i));
 const zero = all[4];
-check('no kg (bodyweight day): no comparison, still a line and a streak start', zero.today === null && zero.say.length > 5 && zero.streakLine === 'Day 1 of a new streak');
+check('no kg (bodyweight day): no comparison, still a line and a streak start', zero.today === null && zero.say.length > 5 && zero.streakLine === 'On plan today'); // 23 Dec 2026: was 'Day 1 of a new streak', which told her she had lost one
 
 console.log(fails ? `reward-loop: ${fails} FAILED` : 'reward-loop: all pass'); process.exitCode = fails ? 1 : 0;

@@ -140,6 +140,7 @@ export async function energyAnswer(action, value) {
     else {
       await repo.update(s => { markEnergyChoice(s, t, action); });
       try { action === 'lighter' ? localStorage.setItem(LIGHTER_KEY, t) : localStorage.removeItem(LIGHTER_KEY); } catch { /* blocked storage: no lighter day */ }
+      if (action === 'rest') { try { const k = 'shred_rest_ok', l = JSON.parse(localStorage.getItem(k) || '[]').filter(d => d !== t).slice(-60); l.push(t); localStorage.setItem(k, JSON.stringify(l)); } catch { /* the count simply treats today as any rest day */ } } // a chosen rest day never ends "days on plan" (js/reward-loop.js REST_OK_KEY): a date, no reason
       try { localStorage.setItem('shred_cycle_offer_done', t); } catch { /* the brain's cramps card simply stays */ } // one offer a day (js/cycle-care.js DONE_KEY)
     }
     return true;

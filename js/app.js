@@ -117,6 +117,8 @@ import * as EXP from './experiment.js';
 import { notifyLevel, setCyclePeriods } from './signals.js';
 import * as cycleCareUI from './cycle-care-ui.js'; // one card for a hard cycle day (23 Dec 2026)
 import { oneReason } from './one-reason.js';
+import * as rewardLoop from './reward-loop.js';
+import { distressed as moodDistressed } from './mood.js';
 import { coachFacts } from './coach-context.js';
 import { foodHook as cycleFoodHook } from './cycle-care.js';
 import { waterGoal as waterGoalUnits } from './weekly.js';
@@ -405,7 +407,7 @@ ErrorLog.install();
 initCalm({ S, persist: () => persist(), toast: m => toast(m) });
 try { initMindPlus({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), startCalm: o => { tab('calm'); startCalmNow(o); }, save: (n, t, ty) => saveFile(n, t, ty), refresh: () => { try { renderMood(); } catch {} } }); } catch (e) { console.warn('mind plus', e); }
 initVitals({ S, persist: () => persist(), toast: m => toast(m) });
-initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), extras: () => ({ cycleOn: readFlags().cycleTracking, ramadanFemale: S.profile?.sex === 'female' && personal.ramadanOn(S.profile) }), onExtras: () => { try { dayBrainUI.refresh({ force: true }); } catch {} } });
+initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), extras: () => ({ cycleOn: readFlags().cycleTracking, skip: cycleCareUI.answeredToday(), ramadanFemale: S.profile?.sex === 'female' && personal.ramadanOn(S.profile) }), onExtras: () => { try { dayBrainUI.refresh({ force: true }); } catch {} } });
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
 try { initSleep({ S, persist: () => persist() }); } catch (e) { console.warn('sleep', e); }
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
@@ -457,7 +459,8 @@ function doneFacts() {
   if (!program && days.length) for (let i = 1; i <= 7; i++) { const wd = (new Date().getDay() + i) % 7; if (days.includes(wd)) { nextPlanned = i === 1 ? 'tomorrow' : names[wd]; break; } }
   let walk = null; try { walk = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null, Date.now(), { weightKg: +S.profile.weightKg || null, age: +S.profile.age || null, since: S.profile.startedAt || 0 }); } catch {}
   // With a programme, the week is the programme's week (same numbers as the Train tab); otherwise the weekly goal.
-  return { streak: store.streak(S), weekDone: program ? program.doneThisWeek : store.thisWeek(S), weekGoal: program ? program.perWeek : S.profile.weeklyGoal || 4, cleanBefore, cleanAfter, program, nextPlanned, walk };
+  // 23 Dec 2026 (audit §9): ill days, rest days the app set and a rest she chose never end the count; quiet for anyone the distressed() rule covers (js/reward-loop.js).
+  return { streak: rewardLoop.onPlanDays(store.activeDays(S), S.plan?.days || [], rewardLoop.excusedDays(S, (() => { try { return JSON.parse(localStorage.getItem(rewardLoop.REST_OK_KEY) || '[]'); } catch { return []; } })())), quiet: (() => { try { return moodDistressed(S); } catch { return false; } })(), weekDone: program ? program.doneThisWeek : store.thisWeek(S), weekGoal: program ? program.perWeek : S.profile.weeklyGoal || 4, cleanBefore, cleanAfter, program, nextPlanned, walk };
 }
 initReport({ S, persist: () => persist(), lib: LIB, say: (t, o) => say(t, o) });
 $('#labDemo').onclick = async () => { await labMod(); const { demoVideos4 } = await import('./lab-demo.js'); if (!$('#labName').value) $('#labName').value = 'Demo athlete'; window.__qkLab.analyse(demoVideos4()); };
@@ -512,7 +515,7 @@ initChanged({ get S() { return S; }, persist: () => persist(), toast: m => toast
   todayChange: () => { const d = S.program && programDay(); if (d?.day) openTodayChange(d); else { tab('train'); setTimeout(() => $('#planTime')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); } },
   stop: () => { if (S.wl) endWorkout(); else toast('Nothing is running. Rest is always fine.'); },
   forward: () => { tab('train'); setTimeout(() => { try { renderBarrier(); $('#barrierCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {} }, 60); } });
-initHelp({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), brain: () => brainMod(), syncNow: () => syncNow() });
+initHelp({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), brain: () => brainMod(), syncNow: () => syncNow(), mindCtx: () => ({ hrvLow: dayBrainUI.current?.()?.signals?.hrv?.steadyLow === true }) }); // mindCtx: a steady low HRV puts slow breathing first in Mind (js/mind-adapt.js offer)
 // "Change my plan" hands over to today's Keep / Shorter / Move / Rest sheet (openTodayChange); with no session today, Training.
 initTalk({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), syncNow: () => syncNow(), uid: () => (cloud?.signedIn ? cloud.uid : null), // uid: Ask QK's account check (js/askqk.js, 20 Dec 2026)
   assistant: o => openAssistant(o), coach: () => { try { const uid = cloud?.signedIn ? cloud.uid : null; return { n: uid ? INBOX.unread(S, uid).length : 0, from: S.cloud?.coach || 'your coach' }; } catch { return { n: 0 }; } }, openCoach: () => openCoachInbox(), changePlan: () => { const d = S.program && programDay(); if (d?.day && !d.doneToday) { tab('today'); openTodayChange(d); return true; } tab('train'); toast('No session planned today. Change your training days in Me › Settings.'); return false; } });

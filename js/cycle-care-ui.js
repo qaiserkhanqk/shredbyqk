@@ -5,12 +5,14 @@ import * as CS from './cycle/status.js';
 import { healthFlagsOf } from './health-profile.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let X = null;
+let X = null, answered = { day: null, skip: [] };
+/** Scales the mood check-in need not ask again today, because she answered them in the Cycle log (memory only). */
+export const answeredToday = (now = Date.now()) => (answered.day === localDay(now) ? answered.skip : []);
 /** x: { S(): state, cycle(): Promise<js/cycle/ui.js>, flags(): cycle flags, deficit(): boolean, dayKey(t): 'YYYY-MM-DD' } */
 export function initCycleCare(x) { X = x; }
 
 const pad = n => String(n).padStart(2, '0');
-const localDay = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+function localDay(t) { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 function loadAndEnergy(S, now) {
   const trainingDays = [...(S.sessions || []).filter(x => !x.demo).map(x => x.at), ...(S.runs || []).map(r => r.at || r.start).filter(Boolean)];
   return { load: CS.trainingLoad({ trainingDays, now }), energy: CS.energyAvailability({ food: S.food?.log || [], trainingDays, weightKg: +S.profile?.weightKg, bodyFat: +S.profile?.bodyFat || undefined, now }) };
@@ -24,6 +26,7 @@ export async function today(now = Date.now()) {
   if (!f.cycleTracking) { CC.clearSnapshot(); return null; }
   let c = null; try { c = await (await X.cycle()).careToday(); } catch { c = null; }
   if (!c) { CC.clearSnapshot(); return null; }
+  answered = { day, skip: [c.day.pain ? 'cramps' : null, c.day.cravings ? 'cravings' : null, c.day.mood ? 'irritability' : null].filter(Boolean) };
   const m = (S.moodLog || []).find(e => e.day === day) || null;
   // One flow (§11): an answer she already gave this morning is not asked for again. Low energy on the mood check-in or
   // the morning check-in counts here, so the "How's your energy today?" question is skipped on those days.

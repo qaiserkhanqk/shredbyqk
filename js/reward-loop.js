@@ -7,7 +7,39 @@
 import { pick, remember } from './lift-compare.js';
 import { TIERS } from './rewards.js';
 
-export const STREAK_BADGES = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365];
+// 23 Dec 2026 (audit, fixes-mind-cycle.md §9; "no streaks, no shame", js/barrier.js):
+//  - The count stays, quietly: "4 days on plan". No "in a row", no "new streak" (that tells her she lost one), no fire.
+//  - A day she was ill, a rest day the app set, or a rest day she chose on a hard cycle day never ends the count
+//    (onPlanDays below). An unplanned rest day already did not.
+//  - For anyone the existing distressed() rule covers (js/mood.js), the caller passes quiet: true: no count on screen,
+//    no days-on-plan badge, no "N more to the badge" lines. Personal bests and the work she did are still shown.
+//  - 21 is gone from the marks: it echoed the "21 days makes a habit" promise, which the evidence does not support
+//    (habit formation took a median of 59 to 66 days, range 4 to 335: Singh 2024, PMID 39685110).
+export const STREAK_BADGES = [3, 7, 14, 30, 50, 75, 100, 150, 200, 365];
+const dkey = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+export const REST_OK_KEY = 'shred_rest_ok'; // dates she chose "Rest today" (phone only; a date list, no reason kept)
+/** Days that never end the count: ill (her check-in tick or the brain's illness rule), a rest day the brain set, a rest she chose. */
+export function excusedDays(S, restOk = []) {
+  const out = new Set((restOk || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)));
+  for (const e of S?.moodLog || []) if (e?.x?.ill && e.day) out.add(e.day);
+  for (const [k, v] of Object.entries(S?.dayBrain?.days || {})) if (v?.ill || ['rest', 'rest-day'].includes(v?.set?.intensity) || v?.set?.session === 'rest-day') out.add(k);
+  return out;
+}
+/** Days on plan, counted back from today. active: Set of day keys with training. planned: weekdays (0–6) of the plan.
+ *  Same rule as js/store.js streak (a missed PLANNED day ends it; with no plan, two rest days in a row do), except
+ *  that an excused day is skipped: it neither adds to the count nor ends it. */
+export function onPlanDays(active, planned = [], excused = new Set(), now = Date.now()) {
+  const plan = new Set(planned || []); let n = 0, restRun = 0; const d = new Date(now);
+  if (!active.has(dkey(d))) d.setDate(d.getDate() - 1); // today isn't over yet
+  for (let i = 0; i < 400; i++) {
+    const k = dkey(d);
+    if (active.has(k)) { n++; restRun = 0; }
+    else if (excused.has(k)) { /* never ends the count */ }
+    else if (plan.size ? plan.has(d.getDay()) : ++restRun > 1) break;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
 const MEDAL = { bronze: '🥉', silver: '🥈', gold: '🥇', platinum: '💎' };
 
 /**
@@ -19,6 +51,7 @@ const MEDAL = { bronze: '🥉', silver: '🥈', gold: '🥇', platinum: '💎' }
  *   program: { name, block, week, perWeek, doneThisWeek, nextBlockOn: 'Mon 5 Jan', next: { name, focus } } | null,
  *   nextPlanned: 'Saturday' | null (when there is no programme),
  *   recent: ids of comparisons shown lately,
+ *   quiet: true for anyone js/mood.js distressed() covers: no count, no days-on-plan badge, no "N more to…" lines,
  * }
  */
 export function buildRewards(f) {
@@ -35,13 +68,15 @@ export function buildRewards(f) {
   // 2. Streak and the weekly goal.
   const goal = Math.max(1, f.weekGoal || 0), done = f.weekDone || 0;
   const week = { done, goal, hit: done >= goal, justHit: done === goal, left: Math.max(0, goal - done) };
-  const streakLine = f.streak >= 2 ? `${f.streak} days on plan in a row` : 'Day 1 of a new streak';
+  const quiet = !!f.quiet;
+  const streakLine = quiet ? '' : f.streak >= 2 ? `${f.streak} days on plan` : 'On plan today';
+  const streakLabel = f.streak >= 2 ? 'days on plan' : 'day on plan';
 
   // 3. Badges earned today.
   const badges = [];
   for (const m of f.milestones || []) badges.push({ icon: m.kind === 'kg' ? '🏆' : '🏅', name: m.text, why: m.kind === 'kg' ? 'Lifetime weight lifted' : 'Workouts completed' });
   for (const t of TIERS) if ((f.cleanBefore || 0) < t.n && (f.cleanAfter || 0) >= t.n) badges.push({ icon: MEDAL[t.medal] || '🎖️', name: t.name, why: `${t.n} clean reps, counted by the camera` });
-  if (STREAK_BADGES.includes(f.streak)) badges.push({ icon: '🔥', name: `${f.streak}-day streak`, why: `${f.streak} days on plan in a row` });
+  if (!quiet && STREAK_BADGES.includes(f.streak)) badges.push({ icon: '🌱', name: `${f.streak} days on plan`, why: 'Rest, illness and period days never count against you' });
   if (week.justHit) badges.push({ icon: '🎯', name: 'Weekly goal hit', why: `${goal} of ${goal} sessions this week` });
 
   // 4. What this session unlocked, and the next thing to chase.
@@ -51,10 +86,10 @@ export function buildRewards(f) {
     else unlocked.push(`Session ${P.doneThisWeek} of ${P.perWeek} in week ${P.week} of 4 ✓`);
   }
   const nextTier = TIERS.find(t => (f.cleanAfter || 0) < t.n);
-  if (nextTier && f.cleanAfter > 0) unlocked.push(`${nextTier.n - f.cleanAfter} clean reps to the ${nextTier.name} badge`);
+  if (!quiet && nextTier && f.cleanAfter > 0) unlocked.push(`${nextTier.n - f.cleanAfter} clean reps to the ${nextTier.name} badge`);
   const nextMs = [5, 10, 25, 50, 75, 100, 150, 200, 250, 300, 365, 500, 750, 1000].find(n => n > (f.workoutsTotal || 0));
-  if (nextMs) { const left = nextMs - (f.workoutsTotal || 0); unlocked.push(`${left} more workout${left > 1 ? 's' : ''} to the Workout ${nextMs} badge`); }
-  if (!week.hit) unlocked.push(`${week.left} more session${week.left > 1 ? 's' : ''} this week hits your goal`);
+  if (nextMs && !quiet) { const left = nextMs - (f.workoutsTotal || 0); unlocked.push(`${left} more workout${left > 1 ? 's' : ''} to the Workout ${nextMs} badge`); }
+  if (!week.hit && !quiet) unlocked.push(`${week.left} more session${week.left > 1 ? 's' : ''} this week reaches your goal`);
 
   // 5. Teaser for next time.
   const next = P?.next ? `Next up: ${P.next.name}${P.next.focus ? ` · ${P.next.focus}` : ''}` : f.nextPlanned ? `Next session: ${f.nextPlanned}` : null;
@@ -67,7 +102,7 @@ export function buildRewards(f) {
   else parts.push(['Zabardast', 'Kya baat hai', 'Solid work', 'That\'s the one'][(f.number || 0) % 4] + (name ? `, ${name}.` : '.'));
   if (today) parts.push(`${Math.round(f.kg).toLocaleString()} kilos today. That's ${today.text}.`);
   if (week.justHit) parts.push('Weekly goal done.');
-  else if (STREAK_BADGES.includes(f.streak)) parts.push(`${f.streak} days in a row.`);
+  else if (!quiet && STREAK_BADGES.includes(f.streak)) parts.push(`${f.streak} days on plan.`);
   if (next && P?.next) parts.push(`Next time it's ${P.next.name}.`);
   const say = parts.join(' ');
 
@@ -76,9 +111,9 @@ export function buildRewards(f) {
     `Workout #${f.number} done 💪`,
     today ? `${Math.round(f.kg).toLocaleString()} kg lifted: ${today.text} ${today.emoji}` : null,
     ...(f.prs || []).map(p => `🥇 ${p.name}: ${p.text}`),
-    f.streak >= 2 ? `🔥 ${f.streak} days on plan` : null,
+    f.streak >= 2 && !quiet ? `${f.streak} days on plan` : null,
     `🎯 ${Math.min(done, goal)}/${goal} sessions this week`,
   ].filter(Boolean);
 
-  return { today, month, life, seen, week, streak: f.streak || 0, streakLine, badges, unlocked: unlocked.slice(0, 3), next, say, share };
+  return { today, month, life, seen, week, streak: f.streak || 0, streakLine, streakLabel, quiet, badges, unlocked: unlocked.slice(0, 3), next, say, share };
 }

@@ -54,6 +54,17 @@ check('pregnancy and rehab rules are marked as holds', RULE['safety.pregnancy'].
   check('…Roman Urdu uses aap', /Aaj aap ke liye aaram/.test(answer('workout', { workout: w, health: f }, 'roman').reply));
   check('a rehab plan gets one line; no health context reads as before', /knee pain plan is active/.test(answer('workout', { workout: w, health: { ...f, today: { hold: false } } }).reply) && /Bench/.test(answer('workout', { workout: w }).reply)); }
 
+// --- a tip is not a plan change ---
+{ const { todayHooks, actsOnPlan, OWNER } = await import('../js/brain-hooks.js'); const { SETTINGS } = await import('../js/brain-rules.js');
+  const advice = Object.entries(SETTINGS).flatMap(([s, vs]) => Object.keys(vs).map(v => [s, v])).filter(([s, v]) => !actsOnPlan(s, v) && !(s === 'intensity' && v === 'harder') && !(s === 'volume'));
+  check('every advice-only setting has an owning screen and a flag', advice.every(([s, v]) => OWNER[`${s}.${v}`]), advice.filter(([s, v]) => !OWNER[`${s}.${v}`]).join(' '));
+  check('weight and set changes are plan changes; bed-earlier and eat-enough are not', actsOnPlan('intensity', 'lighter') && actsOnPlan('volume', 'less') && actsOnPlan('session', 'rest-day') && !actsOnPlan('recovery', 'sleep-early') && !actsOnPlan('food', 'eat-enough') && !actsOnPlan('session', 'no-hiit'));
+  const h = todayHooks({ changes: [{ setting: 'session', value: 'no-hiit', text: 'No hard intervals today', rule: 'safety.doctor-flag' }, { setting: 'food', value: 'eat-enough', text: 'Eat enough today', rule: 'safety.low-energy' }, { setting: 'recovery', value: 'sleep-early', text: 'x', rule: 'r', undone: true }] });
+  check('hooks: Training reads noHardIntervals, Food reads eatEnough; an undone tip is not a flag', h.training.noHardIntervals && h.food.eatEnough && h.sleep.bedEarlier === false && h.tips.length === 2);
+  check('hooks: a quiet day has every flag false', (q => Object.values(q.training).concat(Object.values(q.food), Object.values(q.sleep)).every(v => v === false))(todayHooks(null)));
+  const ui = readFileSync(new URL('../js/brain-today-ui.js', import.meta.url), 'utf8');
+  check('Home: a tips-only day is titled "Worth doing today", not "plan was adjusted"', /tipsOnly \? 'Worth doing today'/.test(ui) && /suggestions, not changes/.test(ui)); }
+
 // --- one water goal ---
 { const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   check('the app has no second copy of the water formula', !/kg \* 35 \/ 250/.test(app) && /waterGoalUnits\(kg\)/.test(app) && waterGoal(70) === 10); }
