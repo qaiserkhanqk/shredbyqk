@@ -25,6 +25,7 @@ export const UNCERTAIN_WORDS = Object.freeze({
   'no-date': 'No date found. Pick the day the blood was taken.',
   'conflict': 'This test is printed twice with different values. Tick only the right one.',
   'check-year': 'The year is printed with two digits and reads as some years ago. If the edge of the page was cut off it may be wrong. Check the year.',
+  'printed-twice': 'Your report prints this test twice with different values. Tap the one that is your result. If you are not sure, leave it and ask your lab.',
   'pick-value': 'The report prints more than one number here and no heading says which is the result. Pick the one printed as your result.',
   'previous-column': 'The report also prints a previous value. It has no date here, so it is not saved as a result.',
   'one-value-two-columns': 'The table has a previous and a current column but only one number is printed. Check it is in the current column.',
@@ -40,11 +41,23 @@ const rowOf = (h, n) => ({ ...(h.page != null ? { page: h.page } : {}), rid: 'r'
   labLow: h.labLow != null ? String(h.labLow) : '', labHigh: h.labHigh != null ? String(h.labHigh) : '', uncertain: [...(h.uncertain || [])], ok: false,
   ...(h.column ? { column: { header: txt(h.column.header, 140), name: txt(h.column.name, 40), index: h.column.index } } : {}),
   ...(h.previous ? { previous: { value: h.previous.value, raw: txt(h.previous.raw, 24), column: txt(h.previous.column, 40), date: null } } : {}),
+  ...(h.also ? { also: h.also.slice(0, 3).map(a => ({ value: a.value, unit: txt(a.unit, 16), raw: txt(a.raw, 24), line: txt(a.line) })) } : {}),
   ...(h.choices ? { choices: h.choices.slice(0, 6).map(c => ({ value: c.value, raw: txt(c.raw, 24) })) } : {}) });
+// 22 Dec 2026 (QK, first run on his iPhone): a test printed twice with different values used to be two rows, each with a
+// tick box, and he could not tell what to do. It is now ONE row with no value: he taps the printed value that is his
+// result. Each choice keeps its own printed line, unit and range. Nothing is chosen for him.
+function twiceRow(rows) {
+  const [a] = rows, pick = r => ({ value: r.value, raw: r.rawValue || r.value, unit: r.unit, q: r.q, line: r.line, labLow: r.labLow, labHigh: r.labHigh, ...(r.page != null ? { page: r.page } : {}), ...(r.column ? { column: r.column } : {}), ...(r.also ? { also: r.also } : {}) });
+  return { rid: a.rid, id: a.id, name: a.name, line: '', rawValue: '', value: '', unit: a.unit, q: '', labLow: '', labHigh: '', ok: false, twice: true,
+    uncertain: ['pick-value'], choices: rows.slice(0, 6).map(pick) };
+}
 /** The member picks which printed number is the result (one tap; nothing is retyped). */
 export function pickValue(draft, rid, i) {
   const row = (draft?.collections || []).flatMap(c => c.rows).find(r => r.rid === rid), c = row?.choices?.[i]; if (!c) return false;
-  row.value = String(c.value); row.rawValue = c.raw; row.picked = i; row.uncertain = row.uncertain.filter(u => u !== 'pick-value'); return true;
+  row.value = String(c.value); row.rawValue = c.raw; row.picked = i; row.uncertain = row.uncertain.filter(u => u !== 'pick-value');
+  if (row.twice) { for (const k of ['unit', 'q', 'line', 'labLow', 'labHigh']) row[k] = c[k] ?? ''; for (const k of ['page', 'column', 'also']) { if (c[k] != null) row[k] = c[k]; else delete row[k]; }
+    if (row.labLow === '' && row.labHigh === '') row.uncertain.push('no-lab-range'); }
+  return true;
 }
 /** The member picks which dated column a held collection belongs to. */
 export function pickDate(draft, ci, date) {
@@ -56,7 +69,10 @@ export function pickDate(draft, ci, date) {
 export function draftFrom(lines = [], { now = Date.now(), source = 'pdf', pages = 1, pageOf = null } = {}) {
   const s = readSections(lines, now, { pageOf }); let n = 0;
   const collections = s.collections.map(c => {
-    const rows = c.rows.map(h => { const r = rowOf(h, n++); if (c.conflicts.includes(h.id)) r.uncertain.push('conflict'); return r; });
+    const read = c.rows.map(h => rowOf(h, n++)), rows = [];
+    for (const r of read) { if (!c.conflicts.includes(r.id) || r.value === '') { rows.push(r); continue; }
+      if (rows.some(x => x.twice && x.id === r.id)) continue;
+      rows.push(twiceRow(read.filter(x => x.id === r.id && x.value !== ''))); }
     for (const x of c.needUnit) rows.push({ ...rowOf({ ...x, uncertain: ['no-unit'] }, n++), unit: '' });
     return { key: c.key, date: c.date || '', time: c.time || '', dateKind: c.dateKind, dateLine: txt(c.dateLine, 90), specimen: txt(c.specimen, 40), corrected: !!c.corrected, isCorrection: false, oneDraw: false,
       // A two-digit year that lands more than two years back ("10 Dec 20") may be an old report or a date cut off at the
@@ -160,7 +176,7 @@ export function planSave(log = [], draft, { now = Date.now(), profileName = '' }
     if (problems.length) continue;
     const d = drawFor(out, c, es.map(x => x.entry)), fp = draft.id;
     const entries = es.map(({ row, entry }) => ({ ...entry, via: row.manual ? 'typed' : 'report', confirmed: true, draw: d.draw, drawDate: c.date, ...(c.time ? { drawTime: c.time } : {}), drawConfirmed: c.oneDraw === true,
-      ...(c.specimen ? { specimen: c.specimen } : {}), src: { ...(row.line ? { line: row.line } : {}), ...(row.rawValue ? { raw: row.rawValue } : {}), report: fp,
+      ...(c.specimen ? { specimen: c.specimen } : {}), src: { ...(row.line ? { line: row.line } : {}), ...(row.rawValue ? { raw: row.rawValue } : {}), ...(row.also?.length ? { alsoPrinted: row.also.map(a => ({ raw: a.raw, unit: a.unit })) } : {}), ...(row.twice ? { printedTwice: true } : {}), report: fp,
         ...(row.column ? { column: { header: row.column.header, name: row.column.name } } : {}), ...(row.previous ? { printedPrevious: { value: row.previous.value, raw: row.previous.raw, column: row.previous.column } } : {}),
         ...(c.dateLine ? { dateLine: c.dateLine } : {}), ...(row.page != null ? { page: row.page } : {}), ...(row.picked != null ? { pickedBy: 'member' } : {}) } }));
     // What is already saved for this sample (Edition 2, appendix C): the same report again adds nothing; a result that

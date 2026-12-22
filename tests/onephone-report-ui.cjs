@@ -59,7 +59,7 @@ function scannedPdf() {
     /* 2. Paste a Pakistani-layout report: the printed line sits beside each proposed value */
     await paste(PK_REPORT);
     const rev = await text('#lgReview');
-    check('review: found 9, nothing ticked, Save off', /Found 9 on 1 page/.test(rev) && !(await p.$('#lgReview input[data-lgkeep]:checked')) && await p.isDisabled('[data-lgbkeep]'), rev.slice(0, 200));
+    check('review: found 9, nothing ticked, Save off', /We read 9 results from your report/.test(rev) /* 22 Dec 2026: wording changed from "Found 9 on 1 page" after QK's first run on his iPhone */ && !(await p.$('#lgReview input[data-lgkeep]:checked')) && await p.isDisabled('[data-lgbkeep]'), rev.slice(0, 200));
     check('review: sample date and time from the report', (await p.inputValue('#lgbRDate')) === '2026-12-12' && (await p.inputValue('[data-bitime="0"]')) === '08:15');
     check('review: sample type read', (await p.inputValue('[data-bispec="0"]')) === 'Serum');
     check('review: printed name shown; it matches the profile so no extra tick', /TEST PATIENT ALPHA/.test(await text('#biMember')) && /Matches your name/.test(await text('#biMember')) && !(await p.$('#lgbMine')));
@@ -73,7 +73,7 @@ function scannedPdf() {
     /* 3. The draft survives closing the app */
     check('draft is stored as text rows only', await p.evaluate(k => { const d = JSON.parse(localStorage.getItem(k)).longevity.importDraft; return !!d && d.collections[0].rows.length === 9 && !/blob:|data:image/.test(JSON.stringify(d)); }, K));
     await home(); await bloods();
-    check('after a reload: "Carry on with your report", rows still there', /Carry on with your report/.test(await text('[data-bdup]')) && /Found 9/.test(await text('#lgReview')), await text('[data-bdup]'));
+    check('after a reload: "Carry on with your report", rows still there', /Carry on with your report/.test(await text('[data-bdup]')) && /We read 9 results/.test(await text('#lgReview')), await text('[data-bdup]'));
 
     /* 4. Changing a value unticks it; then save */
     await tap('[data-lgball]');
@@ -108,7 +108,7 @@ function scannedPdf() {
 
     /* 7. One file, two visits → two samples, both saved */
     await paste(TWO_VISITS);
-    check('two dated sections → two samples on the check screen', (await p.$$('.bi-col')).length === 2 && /from 2 sample dates/.test(await text('#lgReview')), await text('#lgReview'));
+    check('two dated sections → two samples on the check screen', (await p.$$('.bi-col')).length === 2 && /1 page, 2 sample dates/.test(await text('#lgReview')), await text('#lgReview'));
     await tap('[data-lgball]'); await tap('[data-lgbkeep]'); S = await read();
     check('both HbA1c values saved on their own dates', S.longevity.bloods.filter(e => e.id === 'hba1c').map(e => e.drawDate).sort().join() === '2026-03-01,2026-09-01,2026-12-12', S.longevity.bloods.filter(e => e.id === 'hba1c').map(e => e.drawDate));
 

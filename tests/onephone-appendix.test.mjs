@@ -356,5 +356,47 @@ const snapshot = S => JSON.stringify(B.usableLog(S.longevity.bloods).map(e => [e
   ok('after "Delete all my data" the next person can connect, to an empty record', O.claim(wiped, 'uid-bravo') === 'ok' && !wiped.longevity);
 }
 
+/* ---------- One result printed twice (QK's first run on his iPhone, 22 Dec 2026) ---------- */
+{ // The same result in two units is ONE row. It used to be two HbA1c rows, both marked as conflicting.
+  for (const [label, lines] of [['% first', ['Collected: 10 Dec 2026 07:45', 'HbA1c 5.7 % 4.0 - 5.6', 'HbA1c (IFCC) 39 mmol/mol 20 - 38']], ['mmol/mol first', ['Collected: 10 Dec 2026 07:45', 'HbA1c (IFCC) 39 mmol/mol 20 - 38', 'HbA1c 5.7 % 4.0 - 5.6']],
+    ['other analyte: glucose in mmol/L and mg/dL', ['Collected: 03 Mar 2026', 'Fasting Glucose 5.4 mmol/L 3.9 - 5.5', 'Fasting Glucose 97 mg/dL 70 - 99']]]) {
+    const d = I.draftFrom(lines, { now: NOW, source: 'pdf', pages: 1 }), rows = d.collections.flatMap(c => c.rows);
+    ok(`two units, ${label}: one row, not marked as a conflict or a pick`, rows.length === 1 && !rows[0].uncertain.some(u => u === 'conflict' || u === 'pick-value') && !rows[0].twice, rows.map(r => [r.value, r.unit, r.uncertain]));
+    ok(`two units, ${label}: the other printing is kept beside it`, rows[0]?.also?.length === 1 && rows[0].also[0].unit !== rows[0].unit, rows[0]?.also);
+  }
+  const d = I.draftFrom(['Collected: 10 Dec 2026 07:45', 'HbA1c (IFCC) 39 mmol/mol 20 - 38', 'HbA1c 5.7 % 4.0 - 5.6'], { now: NOW, source: 'pdf', pages: 1 }), r = d.collections[0].rows[0];
+  ok('two units: the row kept is the one in the app\'s main unit (%), with its own printed line and range', r.value === '5.7' && r.unit === '%' && r.line === 'HbA1c 5.7 % 4.0 - 5.6' && r.labHigh === '5.6', r);
+  const S = state(); tick(d); const plan = I.applySave(S, d, { now: NOW });
+  ok('two units: saved as exactly one HbA1c, and the source records the other printing', plan.ok && JSON.stringify(live(S, 'hba1c')) === JSON.stringify([['2026-12-10', 5.7, '%']]) && S.longevity.bloods[0].src.alsoPrinted?.[0]?.unit === 'mmol/mol' && !B.conflictsIn(S.longevity.bloods).length, S.longevity.bloods.map(e => e.src));
+  // Two units that do NOT agree are not merged: 5.7 % is 39 mmol/mol, not 48.
+  const bad = I.draftFrom(['Collected: 10 Dec 2026', 'HbA1c 5.7 % 4.0 - 5.6', 'HbA1c (IFCC) 48 mmol/mol 20 - 38'], { now: NOW, source: 'pdf', pages: 1 }).collections[0].rows;
+  ok('two units that disagree are not merged: one row asking which is right', bad.length === 1 && bad[0].twice === true && bad[0].value === '' && bad[0].choices.length === 2, bad);
+}
+{ // Printed twice with different values: one row, no value, she taps the right one. Nothing is chosen for her.
+  const lines = ['Collected: 10 Dec 2026 07:45', 'HbA1c 5.7 % 4.0 - 5.6', 'Ferritin 31 ng/mL 30 - 400', 'HbA1c 6.1 % 4.0 - 6.0'];
+  const d = I.draftFrom(lines, { now: NOW, source: 'pdf', pages: 1 }), rows = d.collections[0].rows, t = rows.find(x => x.id === 'hba1c');
+  ok('printed twice: one HbA1c row with no value and both printed values to choose from', rows.filter(x => x.id === 'hba1c').length === 1 && t.twice && t.value === '' && JSON.stringify(t.choices.map(c => [c.raw, c.unit, c.line])) === JSON.stringify([['5.7', '%', 'HbA1c 5.7 % 4.0 - 5.6'], ['6.1', '%', 'HbA1c 6.1 % 4.0 - 6.0']]), t);
+  ok('printed twice: the words say what to do', /prints this test twice/.test(I.UNCERTAIN_WORDS['printed-twice']) && /Tap the one/.test(I.UNCERTAIN_WORDS['printed-twice']));
+  const S = state(); tick(d);
+  { const T = state(), copy = JSON.parse(JSON.stringify(d)); I.applySave(T, copy, { now: NOW });
+    ok('printed twice: before she chooses, no HbA1c is saved (neither value is picked for her)', !T.longevity.bloods.some(e => e.id === 'hba1c'), T.longevity.bloods.map(e => [e.id, e.value]));
+    const only = I.draftFrom(lines.filter(l => /HbA1c|Collected/.test(l)), { now: NOW, source: 'pdf', pages: 1 }); only.collections[0].rows[0].ok = true;
+    ok('printed twice: ticking it without choosing still saves nothing', I.applySave(state(), only, { now: NOW }).ok === false); }
+  ok('printed twice: one tap takes that value with its own line and range', I.pickValue(d, t.rid, 1) === true && t.value === '6.1' && t.line === 'HbA1c 6.1 % 4.0 - 6.0' && t.labHigh === '6' && !t.uncertain.includes('pick-value'), t);
+  t.ok = true; const plan = I.applySave(S, d, { now: NOW });
+  ok('printed twice: saved as one HbA1c 6.1 %, marked as her choice, no conflict left behind', plan.ok && JSON.stringify(live(S, 'hba1c')) === JSON.stringify([['2026-12-10', 6.1, '%']]) && S.longevity.bloods.find(e => e.id === 'hba1c').src.pickedBy === 'member' && !B.conflictsIn(S.longevity.bloods).length, S.longevity.bloods.map(e => [e.id, e.value, e.src]));
+  // Holdout: another test, same day, different numbers and a qualifier.
+  const h = I.draftFrom(['Sample collected on: 04/02/2026', 'Potassium 4.4 mmol/L 3.5 - 5.1', 'Potassium 5.9 mmol/L 3.5 - 5.1'], { now: NOW, source: 'pdf', pages: 1 }).collections[0].rows;
+  ok('printed twice, holdout (potassium): one row, two choices, smallest first whatever the print order', h.length === 1 && h[0].twice && JSON.stringify(h[0].choices.map(c => c.raw)) === '["4.4","5.9"]', h);
+}
+{ // An average worked out from HbA1c is not a glucose measurement.
+  for (const line of ['Mean Blood Glucose 6.5 mmol/L', 'Estimated Average Glucose 117 mg/dL', 'eAG 117 mg/dL', 'Estimated Glucose 6.5 mmol/L']) {
+    const d = I.draftFrom(['Collected: 10 Dec 2026', 'HbA1c 5.7 % 4.0 - 5.6', line], { now: NOW, source: 'pdf', pages: 1 });
+    ok(`"${line}" is not read as a glucose result`, !d.collections.flatMap(c => c.rows).some(r => /glucose/.test(r.id)), d.collections.flatMap(c => c.rows).map(r => r.id));
+  }
+  const d = I.draftFrom(['Collected: 10 Dec 2026', 'Glucose (Random) 6.5 mmol/L 3.9 - 7.8'], { now: NOW, source: 'pdf', pages: 1 });
+  ok('a real random glucose is still read', d.collections[0].rows[0]?.id === 'rglucose' && d.collections[0].rows[0].value === '6.5');
+}
+
 console.log(`onephone-appendix: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
