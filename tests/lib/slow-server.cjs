@@ -57,6 +57,7 @@ async function start({ root, latencyMs = 0, kbps = 0 } = {}) {
     if (z) head['content-encoding'] = 'gzip';
     head.etag = '"' + require('crypto').createHash('sha1').update(raw).digest('hex').slice(0, 16) + '"'; // as real hosts send: the service worker compares it
     if (req.method === 'HEAD') { entry.status = 200; res.writeHead(200, head); return res.end(); }
+    if (req.headers['if-none-match'] === head.etag) { entry.status = 304; res.writeHead(304, { etag: head.etag, 'cache-control': 'no-cache' }); return res.end(); } // unchanged: no body, as a real host answers
     if (rel === 'sw.js') head['service-worker-allowed'] = '/';
     entry.status = 200; res.writeHead(200, head);
     for (let i = 0; i < out.length; i += 4096) {
