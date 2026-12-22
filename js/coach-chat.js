@@ -28,6 +28,8 @@ function demoRows(now = Date.now()) {
   ];
 }
 
+/** Messages handed to the coach and not yet marked handled, per client: { id: { n, topic } } (js/coach-triage.js, 22 Dec 2026). */
+export function waitingByClient() { const out = {}; for (const r of C.rows) if (open(r)) { const w = (out[r.client_id] ||= { n: 0, topic: '' }); w.n++; if (!w.topic && typeof r.flagged === 'string') w.topic = r.flagged; } return out; }
 export async function loadChats() {
   const S = X.state;
   if (S.demo) { C.rows = demoRows(); C.off = new Set(store.get('qk_demo_assistant_off') || []); C.cfg = { ...C.cfg, ...(store.get('qk_demo_assistant') || {}) }; }

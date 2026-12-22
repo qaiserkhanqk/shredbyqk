@@ -119,10 +119,11 @@ export const STORES = {
     'shred_food_cloud_v1', 'shred_ai_food_ok_v1',
     // the coach dashboard's demo and sign-in on the same device (coach.html), never a client's history
     'qk_demo', 'qk_demo_inbox', 'qk_demo_plan', 'qk_demo_prizes', 'qk_demo_prizes:', 'qk_demo_rewards', 'qk_demo_shared', 'qk_demo_menu_status', 'qk_demo_habits', 'qk_demo_assistant', 'qk_demo_assistant_off', 'qk_demo_program',
-    'qk_coach_session', 'qk_coach_brain', 'qk_coach_correctives', 'qk_coach_bloodplan', 'qk_coach_programs', 'qk_coach_habits'],
+    'qk_coach_session', 'qk_coach_brain', 'qk_coach_correctives', 'qk_coach_bloodplan', 'qk_coach_programs', 'qk_coach_habits',
+    'qk_coach_desk'], // 22 Dec 2026: the coach's own private notes, tags, templates and review marks (js/coach-notes.js); coach-side, this browser only, never a client's history
   // Cache Storage, a BroadcastChannel and the start of file names the person saves (backup, exports)
   'not storage': ['shred-qk-vNNN', 'shred-quran-audio', 'shred-voice-1', 'shred-realspeed-', 'shred-cycle', 'shred-cycle-export', 'shred-pairing',
-    'shred-tracker-compare-', 'shred-session-', 'shred-backup-', 'shred-errors-', 'shred-accuracy-pairs-', 'shred-voice-', 'shred-cycle-', 'shred-cycle-export-', 'shred-diary-', 'shred-rehab-', 'shred-camera-vs-strap-'],
+    'shred-tracker-compare-', 'shred-session-', 'shred-backup-', 'shred-errors-', 'shred-accuracy-pairs-', 'shred-voice-', 'shred-cycle-', 'shred-cycle-export-', 'shred-diary-', 'shred-rehab-', 'shred-camera-vs-strap-', 'shred-coach-desk', 'shred-coach-desk-'],
 };
 // A JSON store that parses to something empty ({}, [], { athletes: [] }) holds nothing.
 const lsHolds = raw => { if (raw == null || raw === '') return false; try { return holds(JSON.parse(raw)); } catch { return true; } };

@@ -32,8 +32,14 @@
 
   <section id="cdMain" hidden>
     <nav class="cd-nav" id="cdNav" aria-label="Sections">
-      <a href="#cdAlerts">Alerts</a><a href="#cdToday">Today</a><a href="#cdWeek">This week</a><a href="#cbTeamCard">Team</a><a href="#ccInboxCard">Messages</a><a href="#cdClients">Clients</a><a href="#cdBroadcast">Send</a><a href="#cdMenus">Menus</a><a href="#cdBoard">Leaderboard</a><a href="#cdSquad">Squad</a><a href="#cdPerfLab">Performance Lab</a>
+      <a href="#cdTriage">Who needs me</a><a href="#cdAlerts">Alerts</a><a href="#cdToday">Today</a><a href="#cdWeek">This week</a><a href="#cbTeamCard">Team</a><a href="#ccInboxCard">Messages</a><a href="#cdClients">Clients</a><a href="#cdBroadcast">Send</a><a href="#cdBulk">Programmes</a><a href="#cdMenus">Menus</a><a href="#cdBoard">Leaderboard</a><a href="#cdSquad">Squad</a><a href="#cdPerfLab">Performance Lab</a>
     </nav>
+    <!-- Five-star roadmap, Coaching (22 Dec 2026): one ranked list, one row per client (js/coach-triage.js, js/coach-desk.js). -->
+    <section class="card stack" id="cdTriage">
+      <div class="card-head"><div><span class="eyebrow">One list · most urgent first</span><h2 class="display h2">Who needs me today</h2></div><span class="cc-count" id="cdTriageCount"></span></div>
+      <div class="stack" id="cdTriageList" style="gap:6px"></div>
+      <details><summary><b>How this list is ranked</b></summary><div class="stack" id="cdTriageRules" style="gap:8px;margin-top:8px"></div></details>
+    </section>
     <section class="card stack" id="cdAlerts">
       <div class="card-head"><div><span class="eyebrow">Readiness, load, jumps, check-ins</span><h2 class="display h2">Alerts</h2></div><span class="cc-count" id="cdAlertsCount"></span></div>
       <p class="muted small" style="margin:0">Each client against their own usual numbers. Patterns worth a conversation, not a diagnosis. Tap one to open the client.</p>
@@ -47,6 +53,7 @@
       <div class="card-head"><div><span class="eyebrow">Last 7 days</span><h2 class="display h2">This week</h2></div><label class="cc-toggle"><input type="checkbox" id="wsReword"> Reword with Muhammad</label></div>
       <p class="muted small" id="wsRewordNote" style="margin:0" aria-live="polite"></p>
       <p class="muted small" style="margin:0">Built from what each client logged. Clients who need you most are first. Open a client, then tap a line to see the numbers behind it.</p>
+      <p class="small" id="cdReviewLine" style="margin:0" aria-live="polite"></p>
       <div class="stack" id="cdWeekList" style="gap:6px"></div>
     </section>
     <section class="card stack" id="cbTeamCard">
@@ -75,6 +82,7 @@
       </div>
       <input id="cdSearch" type="search" placeholder="Search clients" aria-label="Search clients">
     </div>
+    <div class="chip-wrap" id="cdTagFilter" hidden role="group" aria-label="Filter clients by your tags"></div>
     <div class="cd-grid">
       <div class="cd-list" id="cdList" role="list"></div>
       <aside class="card cd-detail" id="cdDetail" aria-live="polite"><p class="empty">Pick a client to see their week, lifts and form, and to send a message.</p></aside>
@@ -92,6 +100,27 @@
         <div class="stack" style="gap:6px"><span class="eyebrow" id="bcCount"></span><div id="bcWho"></div></div>
         <div id="bcPreview"></div>
         <button type="button" class="cta" id="bcSend">Send notification</button>
+      </section>
+      <!-- Five-star roadmap, Coaching (22 Dec 2026): saved programme templates, and one programme to several clients (js/coach-templates.js). -->
+      <section class="card stack" id="cdBulk">
+        <div><span class="eyebrow">Programmes</span><h2 class="display h2">Send a programme to several clients</h2></div>
+        <p class="muted small" style="margin:0">Pick a programme from the app's library, write the note once, tick who gets it. Each client sees "QK set your programme" and starts it with one tap, the same as setting it on their own page.</p>
+        <div class="chip-wrap" id="bkTpls"></div>
+        <label class="field">Programme<select id="bkProg"></select></label>
+        <label class="field" id="bkPhaseWrap" hidden>Season phase<select id="bkPhase"></select></label>
+        <label class="field">Note that goes with it (optional)<textarea id="bkNote" rows="2" maxlength="200" placeholder="Why this programme, and for how long"></textarea></label>
+        <div class="grid2"><label class="field">Save as a template called<input id="bkName" maxlength="60" placeholder="e.g. New starter, 3 days"></label><button type="button" class="ghost" id="bkSave" style="align-self:end">Save template</button></div>
+        <div class="chip-wrap" id="bkQuick"></div>
+        <div class="stack" id="bkWho" style="gap:4px"></div>
+        <p class="small" id="bkCount" style="margin:0" aria-live="polite"></p>
+        <button type="button" class="cta" id="bkSend" disabled>Send</button>
+        <p class="small" id="bkResult" style="margin:0" aria-live="polite"></p>
+      </section>
+      <section class="card stack" id="cdDesk">
+        <div><span class="eyebrow">Private to you</span><h2 class="display h2">Your desk</h2></div>
+        <p class="muted small" style="margin:0">Your private notes, tags, saved messages, programme templates and weekly review marks live in this browser only. Clients never see them and they are not sent to the server. Clearing this browser's data, or "Delete all my data" in the app on this browser, removes them, so save a backup file now and then.</p>
+        <div class="stack" id="dkBody" style="gap:6px"></div>
+        <div class="btn-row"><button type="button" class="ghost" id="dkExport">Save a backup file</button><label class="ghost dk-file">Bring a backup back<input type="file" id="dkRestore" accept="application/json,.json" hidden></label></div>
       </section>
       <section class="card stack" id="cdMenus">
         <div class="card-head"><div><span class="eyebrow">Restaurants</span><h2 class="display h2">Menus to approve</h2></div><span class="cc-count" id="cmCount"></span></div>
