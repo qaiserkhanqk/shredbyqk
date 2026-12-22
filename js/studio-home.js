@@ -202,6 +202,9 @@ function food() {
     const p = e.target.closest('[data-st-proxy]'); if (p) { const t = document.querySelector(p.dataset.stProxy); if (!t) return; if (t.matches('input')) { t.scrollIntoView({ block: 'center' }); t.focus(); } else t.click(); return; }
     if (e.target.closest('[data-st-supp]')) { $('#foodSupp')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); $('#foodSupp button, #foodSupp a')?.focus({ preventScroll: true }); }
   };
+  // 22 Dec 2026 (design pass 2): the one-tap usual meals (classic #foodQuick, drawn by js/food.js) sit straight under this
+  // block, so the usual breakfast is two taps with no scrolling. The card itself is moved, not copied: same control, same rule.
+  const quick = $('#foodQuick'); if (quick && el.nextElementSibling !== quick) el.after(quick);
 }
 /** Recent and favourite foods: the classic add panel (js/food.js renderAdd) opens on focus of the search field. */
 function openRecent() { const q = $('#foodSearch'); if (!q) return; q.focus({ preventScroll: true }); q.dispatchEvent(new Event('focus')); $('#foodAdd')?.scrollIntoView({ block: 'nearest' }); }
@@ -221,6 +224,11 @@ function train() {
     const d = e.target.closest('[data-st-day]'); if (d) return A.openTrainDay(d.dataset.stDay);
     setClicks(e, n, 'train');
   };
+  // 22 Dec 2026 (design pass 2): on a rehab day the "rehab first" card (classic #nextCard) is shown above the week strip and
+  // the gym card, and the gym card says where it comes in the day. Order and wording only: the gym card stays as tappable as before.
+  const nc = $('#nextCard'), rehabFirst = !!nc && !nc.hidden && /^rehab/.test(nc.dataset.kind || '');
+  if (nc && rehabFirst) { if (!nc._stHome) nc._stHome = nc.nextElementSibling; if (el.previousElementSibling !== nc) el.before(nc); const eb = el.querySelector('.st-set .st-eyebrow'); if (eb) eb.textContent = 'Gym workout · after your rehab'; }
+  else if (nc?._stHome && nc.nextElementSibling === el) { nc._stHome.before(nc); nc._stHome = null; }
 }
 function workout() {
   const el = block('workout'); if (!el) return;

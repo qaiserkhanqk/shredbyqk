@@ -4,8 +4,9 @@ module.exports = function rules({ check, scr, out, SCREENS, ONLY }) {
   const ACCTS = [['new', 'fresh'], ['active', 'active']].filter(([, only]) => ONLY.includes(only)).map(a => a[0]);
   // Small targets that are left on purpose, with the reason. Anything else under 44 px fails.
   const LEFT = {
-    // Seven days across a 320 px screen cannot each be 44 px wide (week strip 37 px, cycle calendar 36 px); both pass at 390.
-    '320': [/button\.st-day/, /button\.cy-cal-day/],
+    // Seven days across a 320 px screen cannot each be 44 px wide in the cycle calendar (36 px, inside a card); it passes at 390.
+    // 22 Dec 2026 (design pass 2): the week strip is no longer left out. It now takes taps 44 px wide at 320 px, so it is checked.
+    '320': [/button\.cy-cal-day/],
     '390': [], '390 large text': [],
   };
   // Screens where two filled buttons are right: both are emergency numbers.
@@ -38,7 +39,8 @@ module.exports = function rules({ check, scr, out, SCREENS, ONLY }) {
   check('Cycle: the Studio card\'s "Open your log" does not press another button', /label: 'Open your log'/.test(cyc) && !/click:/.test(cyc), cyc.slice(0, 400));
   if (ONLY.includes('taps')) {
     // The six daily jobs: each still completes, and none takes more taps than on 22 Dec 2026.
-    const MAX = { set: 3, breakfast: 3, checkin: 1, checkin4: 2, period: 2, rehab: 2, bloods: 2 };
+    // 22 Dec 2026 (design pass 2): breakfast tightened from 3 to 2, the usual-meal chips now sit at the top of Nutrition.
+    const MAX = { set: 3, breakfast: 2, checkin: 1, checkin4: 2, period: 2, rehab: 2, bloods: 2 };
     for (const [id, max] of Object.entries(MAX)) { const t = out.taps[id];
       check(`Daily job "${t?.title || id}": done from Home in ${max} tap${max === 1 ? '' : 's'} or fewer`, !!t && t.ok && t.taps <= max, t ? `${t.taps} taps (${t.path.join(' → ')}) ${t.note}` : 'not run'); }
     const c = out.cycleOpenLog;

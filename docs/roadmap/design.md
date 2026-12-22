@@ -258,3 +258,38 @@ Browser tests, each through the shared lock (`run-browser.sh "$PWD" tests/<file>
 `longevity-layout-1215`, `simplicity-ui`, `studio-shell-ui`, `studio-gaps-ui`, `studio-health-ui` (74), `cycle-ui-today`.
 Unit tests: `syntax` (588 files), `owner-inventory` (9), `sw`, `studio-gaps` (84), `studio-health` (67). The full `test:e2e`
 chain was not run.
+
+## 10. Design pass 2 (22 Dec 2026, branch `claude/5s-design2`)
+
+QK asked for one design agent to settle the open decisions in section 8 on design merit. Each was looked at on the real
+screen at 390 px (new and active account) and at 320 px, before and after. Design only: no scoring, logging rule,
+threshold, safety rule, consent gate or medical wording was changed. Screenshots are in `design-shots/` as `p2-*-before.png`
+and `p2-*-after.png`.
+
+| # | Decision | Choice | Why |
+|---|---|---|---|
+| 1 | 11.2 px capital labels and tab names | Raised to 12 px. Tabs are 12 px from 375 px wide; narrower phones keep 10.5 px. | 12 px is easier to read and nothing wraps: the longest tab name, "Longevity", is 57 px in a 68 px tab at 390. At 320 a tab is 54 px wide, so 12 px would not fit there. |
+| 2 | Morning check-in position on Home | Moved up, to straight after the action, the measures and the first-day tour. It is now above Today's wins and the Cycle card. | Its answer sets today's weights, so it should come before optional cards. It starts 921 px down for the active account (was about 1,150) and 1,019 for a new one (was about 1,350). The one action, the measures strip and the tour still come first, as agreed earlier. |
+| 3 | Longevity's one filled button | Left as it is: "Your next step" holds it; the check-up card's button is an outline. With no next step, the check-up card's button is filled. | "Your next step" is chosen for the person; the check-up button is a fixed shortcut. |
+| 4 | Training on a rehab day | Order and wording only. The "Do your rehab first" card with Start rehab is now first, above the week strip. The gym card follows and is headed "Gym workout · after your rehab". It is still tappable. | Before, the gym card was first and the rehab card sat behind the tab bar. Now the screen reads in the order the plan asks for. Whether the gym card should be held until rehab is done is a clinical rule for QK and the physio (see below). |
+| 5 | Header name cut to "HEALTH – HUMAN PE…" | Two short lines that wrap: the first word on top, the rest smaller under it. No ellipsis. | The whole name shows on every screen. It wraps by itself, so a new name needs no code change. At 320 px it takes four short lines and the top bar is 9 px taller. |
+| 6 | Week strip and cycle calendar at 320 px | Week strip fixed: each day takes taps 2 px past its edge, and under 360 px the strip runs 12 px into the page margin each side. Cycle calendar left. | The week strip is now 44 px wide to the finger at 320, and 390 looks the same. The cycle calendar sits inside a card; seven 44 px days cannot fit in it at 320 without breaking the card, so it stays at 36 px wide (44 high). |
+| 7 | Usual breakfast: 3 taps and a screen of scrolling | The one-tap usual meals card now sits straight under the Nutrition summary, on the first screen. Not on Home. | Two taps, no scrolling. Home keeps its one action. The card is moved, not copied, so logging works exactly as before. |
+| – | Great / OK / Rough on the workout start sheet | Each choice is now a visible pill; the chosen one is tinted. | They read as three bare words before. |
+| – | Rehab "Start with the first exercise" far down | A quiet "Go to today's rehab plan" button at the top of Rehab scrolls to the plan. It lands on the top of the plan, so any safety notice there is seen first. | The start button is about 1,880 px down, under the illustration and the tiles. |
+| – | "My period started today" far down Cycle | Left. | The Today card is already the first thing in the cycle record. Above it are only the private-log card and the prototype notice, which is safety text and stays. |
+
+| Before | After |
+|---|---|
+| ![](design-shots/p2-active-home-full-before.png) | ![](design-shots/p2-active-home-full-after.png) |
+| ![](design-shots/p2-active-training-before.png) | ![](design-shots/p2-active-training-after.png) |
+| ![](design-shots/p2-active-nutrition-before.png) | ![](design-shots/p2-active-nutrition-after.png) |
+| ![](design-shots/p2-active-rehab-before.png) | ![](design-shots/p2-active-rehab-after.png) |
+| ![](design-shots/p2-new-start-sheet-before.png) | ![](design-shots/p2-new-start-sheet-after.png) |
+| ![](design-shots/p2-active-home-320-before.png) | ![](design-shots/p2-active-home-320-after.png) |
+
+Recommendation for QK and the physio (not done here): on a rehab day, consider whether the gym card should stay available
+before rehab is logged. Design can only order and label it.
+
+Still open after this pass: the check-in is still a short scroll below the first screen on Home; the second usual-meal chip
+is partly behind the tab bar at 390; the header name is four lines at 320.
