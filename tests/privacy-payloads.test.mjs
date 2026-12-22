@@ -104,7 +104,8 @@ const NEVER = {
   'hormones': ['hormones'],
   'blood results (switched off by the member)': ['bloods', 'bloodPlan'],
   'Longevity results, DNA and specialist notes': ['lg', 'longevity', 'hearing'],
-  'mood detail and mind tools': ['moodLog', 'moodCare', 'moodSkip', 'mind', 'mindLog', 'mindReply', 'mindTools', 'mindPending', 'mindAdapt', 'brainCheck', 'worry', 'reflect', 'calm', 'calmRemind', 'help', 'barrier', 'reported'],
+  'mood detail and mind tools': ['moodLog', 'moodCare', 'moodSkip', 'mind', 'mindLog', 'mindReply', 'mindTools', 'mindPending', 'mindAdapt', 'brainCheck', 'worry', 'reflect', 'calm', 'calmRemind', 'help', 'barrier', 'reported',
+    'mindPlus'], // 22 Dec 2026 (five-star, Mind): a key added, nothing relaxed. Wind-down ticks and the welcome-back mark must never leave the phone.
   'family history': ['family', 'familyUnshare'],
   'skin, scalp and hair': ['beauty', 'skin', 'skinCheck'],
   'body scans, vitals and Apple Health': ['scans', 'bioScan', 'vitals', 'healthBody', 'health', 'healthSaved', 'posture', 'pelvicTilt', 'senses'],

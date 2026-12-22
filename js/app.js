@@ -138,7 +138,8 @@ import * as sessionCap from './sessioncap.js'; // short time cap on run and HYRO
 import { homeProgramFor } from './bodybuild.js'; // home muscle programmes (no equipment, bands)
 import * as freq from './frequency.js';
 import { ExerciseDetector, PICK_LIST } from './detect.js';
-import { initCalm, renderCalm, startCalmNow } from './calm.js';
+import { initCalm, renderCalm, startCalmNow, faithOn as calmFaithOn } from './calm.js';
+import { initMindPlus, renderMindPlus } from './mind-plus-ui.js'; // 22 Dec 2026 (five-star, Mind): welcome back, your week, wind-down
 import { initMood, renderMood, renderMoodHome } from './moodui.js';
 import { urgentToday } from './urgent-note.js'; // help before celebrations (M1, 18 Dec 2026)
 import { bodyReviewOn, readProtoFlags, retireLegacyFlags } from './proto-flags.js'; // "Review my body" gate (js/twin/, 18 Dec 2026); the module loads only when on
@@ -391,6 +392,7 @@ try { initDrafts({ owner: () => S.ownerUid || null, saved: () => { try { return 
 setTimeout(() => { try { REL.loadNotice(store); } catch (e) { console.warn('load notice', e); } }, 1500); // 22 Dec 2026 (reliability.md): saved data that could not be read at start
 ErrorLog.install();
 initCalm({ S, persist: () => persist(), toast: m => toast(m) });
+try { initMindPlus({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), startCalm: o => { tab('calm'); startCalmNow(o); }, save: (n, t, ty) => saveFile(n, t, ty), refresh: () => { try { renderMood(); } catch {} } }); } catch (e) { console.warn('mind plus', e); }
 initVitals({ S, persist: () => persist(), toast: m => toast(m) });
 initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), extras: () => ({ cycleOn: readFlags().cycleTracking, ramadanFemale: S.profile?.sex === 'female' && personal.ramadanOn(S.profile) }), onExtras: () => { try { dayBrainUI.refresh({ force: true }); } catch {} } });
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
@@ -634,7 +636,7 @@ function tab(id, how) {
     else twinUI?.removeEntry();
   }
   if (id === 'vitals') renderVitals();
-  if (id === 'brain') { try { HH.renderRecent($('#mindRecent'), recentFacts()); } catch (e) { console.warn('recent changes', e); } try { renderMindHelp(); } catch (e) { console.warn('mind help', e); } try { renderMood(); } catch (e) { console.warn('mood', e); } routeLoad(id, brainMod, m => m.renderBrain()); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
+  if (id === 'brain') { try { HH.renderRecent($('#mindRecent'), recentFacts()); } catch (e) { console.warn('recent changes', e); } try { renderMindHelp(); } catch (e) { console.warn('mind help', e); } try { renderMood(); } catch (e) { console.warn('mood', e); } try { renderMindPlus(); } catch (e) { console.warn('mind plus', e); } routeLoad(id, brainMod, m => m.renderBrain()); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
   if (id === 'quran') routeLoad(id, brainMod, m => m.renderQuran());
   if (id !== 'reader') readerLoaded?.leaveReader();
   if (id === 'reader') routeLoad(id, readerMod, m => m.renderReader());
@@ -6603,6 +6605,7 @@ function stepNow(level) {
     hour: now.getHours(), weekday: now.getDay(), plan: hybridToday() ? { ...(S.plan || {}), days: hybridToday().planDays } : S.plan || { days: [] }, focus: S.profile.focus || 'train', readiness: level,
     trainedToday: S.sessions.some(s => !s.demo && dayKey(s.at) === today) || S.checkins.some(x => dayKey(x.at) === today),
     calmedToday: (S.calm || []).some(x => !x.aborted && dayKey(x.at) === today), // a stopped timer is not done (17 Dec 2026)
+    faith: calmFaithOn(S), // 22 Dec 2026 (five-star, Mind): the calm card names the recitation and dua only for someone who chose them
     // A week confirmed at sign-up (complete brief, stage 9): a rest day stays a rest day, even on day one.
     neverTrained: !S.profile.planAcceptedAt && !S.sessions.some(x => !x.demo),
     noTraining,

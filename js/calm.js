@@ -4,6 +4,7 @@ import { CRISIS_FULL } from './safety.js';
 import { mindPlan, syncChannel, showDue, askPermission } from './localnotify.js';
 import { notifyLevel } from './signals.js';
 import { PATTERNS } from './sukoon.js';
+import { HOLD_CAUTION, hasHold, patternNote } from './mind-breath.js'; // 22 Dec 2026 (five-star, Mind): more patterns, with a caution where the breath is held
 import { GOALS, GOAL, EVIDENCE, RECITERS, SURAH, silentWav, playlist, passageLabel, quranComUrl, breathAt, breathsPerMin, needsSupport, summarize, fourWeeks, SukoonTones, toneSpec } from './sukoon.js';
 
 const $ = s => document.querySelector(s);
@@ -100,13 +101,14 @@ function offerReminder() {
 // the saved default is 10, and the saved default is not rewritten. Lengths the breathing offers: 2, 3, 5 and 10.
 export const CALM_MINUTES = Object.freeze([2, 3, 5, 10]);
 let once = null; // minutes for the next session only
-export function startCalmNow(o = {}) { once = CALM_MINUTES.includes(o?.minutes) ? o.minutes : null; askBefore(); }
+// o.goal (22 Dec 2026, wind-down): the goal for this visit, e.g. 'sleep' for the dimmed night screen. The saved goal is not rewritten.
+export function startCalmNow(o = {}) { once = CALM_MINUTES.includes(o?.minutes) ? o.minutes : null; if (GOAL[o?.goal]) { goalId = o.goal; try { renderCalm(); } catch {} } askBefore(); }
 
 export function renderCalm() {
   const g = GOAL[goalId], p = prefs();
   $('#calmGoals').innerHTML = GOALS.map(x => `<button type="button" class="goal ${x.id === goalId ? 'on' : ''}" data-goal="${x.id}" aria-pressed="${x.id === goalId}"><b>${esc(x.name)}</b><span>${esc(x.blurb)}</span></button>`).join('');
   const sec = secular(ctx.S), rec = recitationOn(ctx.S, p), du = duaOn(ctx.S, p), open = faithUnchosen(ctx.S, p);
-  const breathTxt = `${p.minutes} min ${p.breath === 'sigh' ? 'cyclic sighing' : 'slow breathing'}`;
+  const breathTxt = `${p.minutes} min ${p.breath === 'sigh' ? 'cyclic sighing' : PATTERNS[p.breath]?.short || 'slow breathing'}`;
   // Secular: no surah, verse or dua anywhere. Not chosen yet: the recitation is shown as one of two equal options.
   $('#calmDetail').innerHTML = sec ? `
     <div><span class="eyebrow">${esc(g.name)}</span><h2 class="display h2" style="margin-top:4px">Breathing</h2></div>
@@ -116,6 +118,8 @@ export function renderCalm() {
     <p class="muted small" style="margin:0">${breathTxt} · ${open ? 'then your choice: recitation and dua, or quiet' : `${rec ? 'recitation' : 'no recitation'}${du ? ' · dua' : ''}`}${p.hr ? ' · heart rate before and after' : ''}</p>`;
   $('#calmSettings').innerHTML = `
     <label class="field">Breathing style<select id="cBreath">${Object.entries(PATTERNS).map(([k, v]) => `<option value="${k}" ${(p.breath || 'slow') === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
+    ${patternNote(p.breath) ? `<p class="muted small" id="cBreathNote" style="margin:0">${esc(patternNote(p.breath))}</p>` : ''}
+    ${hasHold(PATTERNS[p.breath]) ? `<p class="small" id="cBreathCaution" style="margin:0">${esc(HOLD_CAUTION)}</p>` : ''}
     <label class="check"><input type="checkbox" id="cHr" ${p.hr ? 'checked' : ''}> Measure my heart rate before and after (30 s each, fingertip on the camera)</label>
     <label class="check"><input type="checkbox" id="cCue" ${p.cue !== false ? 'checked' : ''}> Breath sound and vibration, so you can close your eyes</label>
     <label class="field">Background tone<select id="cTones">
@@ -235,8 +239,8 @@ function breathe() {
   setStep('breathe', `${g.name}${stepsOf(p) > 1 ? ` · step 1 of ${stepsOf(p)}` : ''}`, cue ? 'Breathe with the sound, eyes closed if you like' : 'Breathe with the circle');
   if (p.tones !== 'off') { const t = toneSpec(g, p.mode); run.tonesOn = tones.start({ beat: t.beat, carrier: t.carrier, mode: t.mode, volume: 0.6 }); } // g.pulse: too fast to hear as a binaural beat (toneSpec)
   const total = run.minutes * 60, start = performance.now(), pat = PATTERNS[p.breath] || PATTERNS.slow, sigh = pat === PATTERNS.sigh;
-  const WORD = { in: sigh ? 'Breathe in through your nose' : 'Breathe in', top: 'Top up: one more short breath in', out: sigh ? 'Long, slow breath out' : 'Breathe out' };
-  let phase = null;
+  const WORD = { in: sigh ? 'Breathe in through your nose' : 'Breathe in', top: 'Top up: one more short breath in', out: sigh ? 'Long, slow breath out' : 'Breathe out', hold: 'Hold' };
+  let phase = null, held = 0;
   const tick = now => {
     if (!run || run.step !== 'breathe') return;
     const t = (now - start) / 1000, b = breathAt(t, pat);
@@ -246,8 +250,11 @@ function breathe() {
     if (b.phase !== phase) {
       phase = b.phase;
       $('#calmWord').textContent = WORD[phase];
-      if (cue) { tones.cue(phase); try { navigator.vibrate?.(phase === 'in' ? 60 : phase === 'top' ? 30 : [40, 80, 40]); } catch {} }
+      // A hold has no chime (the falling tone means "breathe out"): one short buzz, and the seconds left are shown.
+      if (cue && phase === 'hold') { try { navigator.vibrate?.(30); } catch {} }
+      else if (cue) { tones.cue(phase); try { navigator.vibrate?.(phase === 'in' ? 60 : phase === 'top' ? 30 : [40, 80, 40]); } catch {} }
     }
+    if (phase === 'hold' && b.left !== held) { held = b.left; $('#calmWord').textContent = `${WORD.hold} · ${b.left}`; }
     const left = Math.max(0, Math.ceil(total - t));
     $('#calmClock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
     if (t >= total) { run.breathDone = true; return next(); }
