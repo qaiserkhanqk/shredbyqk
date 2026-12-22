@@ -139,7 +139,7 @@ const field = []; // per file: expected / correct / wrong / omitted / held for r
     await c.setOffline(false);
     for (const f of ['both-visits-combined.pdf', 'both-visits-pages-reversed.pdf']) {
       await upload(file(f)); rows = await rowsOnScreen();
-      check(`${f}: two samples found, each with its own date`, /from 2 sample dates/.test(await text('#lgReview')) && rows.length === 14, (await text('#lgReview')).slice(0, 160));
+      check(`${f}: two samples found, each with its own date`, /2 pages, 2 sample dates/.test(await text('#lgReview')) && rows.length === 14, (await text('#lgReview')).slice(0, 160));
       await tap('[data-lgball]'); await tap('[data-lgbkeep]');
     }
     check('after the renamed copy, the combined file and the reversed file: still exactly two draws and two HbA1c results', JSON.stringify(await hb()) === '[["2026-09-10",6.3],["2026-12-10",5.7]]' && new Set((await usable()).map(e => e.draw)).size === 2 && (await usable()).length === 14, [(await usable()).length, await hb()]);
@@ -229,6 +229,21 @@ const field = []; // per file: expected / correct / wrong / omitted / held for r
     await tap('[data-bipick] >> nth=1');
     check('after one date fix and one pick, the HbA1c row holds 5.9 and can be ticked; nothing was retyped', (await rowsOnScreen()).some(r => /HbA1c/i.test(r.name) && r.shown.startsWith('5.9')), (await rowsOnScreen()).map(r => r.shown));
     field.push({ file: 'pasted text: no headings, cropped year, unknown unit', expected: 2, correct: 0, wrong: 0, omitted: 0, heldForReview: 2, held: ['HbA1c: pick of two printed numbers', 'Fasting glucose: unit not recognised', 'sample date: year to confirm'] });
+    await tap('[data-lgbdrop]');
+
+    /* ---------- QK's first run on his iPhone (22 Dec 2026): one result printed twice; what to do on the check screen ---------- */
+    await paste(['Patient Name: TEST MEMBER ALPHA', 'Collected: 02 Nov 2026 08:00', 'HbA1c 5.7 % 4.0 - 5.6', 'HbA1c (IFCC) 39 mmol/mol 20 - 38', 'Mean Blood Glucose 6.5 mmol/L', 'Ferritin 31 ng/mL 30 - 400', 'Potassium 4.4 mmol/L 3.5 - 5.1', 'Potassium 5.9 mmol/L 3.5 - 5.1']);
+    const twice = await text('#lgReview'), names = (await rowsOnScreen()).map(r => r.name);
+    check('check screen: says how many were read, that nothing is saved yet, and what to do in three steps', /We read 3 results from your report/.test(twice) && /Nothing is saved yet/.test(twice) && (await p.$$('#biSteps li')).length === 3 && /Same: tick its box/.test(await text('#biSteps')) && /Tap Save at the bottom/.test(await text('#biSteps')), twice.slice(0, 300));
+    check('HbA1c printed in % and in mmol/mol is ONE row, with the other unit named beside it', names.filter(n => /HbA1c/i.test(n)).length === 1 && /also prints this as 39 mmol\/mol/.test(await text('[data-bialso]')) && /same result in another unit/.test(await text('[data-bialso]')), names);
+    check('an average worked out from HbA1c is not listed as a glucose result', !names.some(n => /glucose/i.test(n)), names);
+    check('potassium printed twice with different values: one row, two buttons each showing its printed line, and a line at the top saying one needs a tap', names.filter(n => /Potassium/i.test(n)).length === 1 && (await p.$$('.bi-twice-opt')).length === 2 && /Potassium 5\.9 mmol\/L 3\.5 - 5\.1/.test(await text('.bi-twice')) && /1 result needs one tap from you first/.test(await text('#biTodo')), await text('.bi-twice'));
+    check('the count beside Save starts at 0 of 3', /0 of 3 ticked/.test(await text('#biCount')));
+    await shot('29-check-screen-printed-twice', '#lgReview');
+    await tap('.bi-twice-opt >> nth=0');
+    check('one tap picks 4.4; the note at the top goes', (await rowsOnScreen()).some(r => /Potassium/i.test(r.name) && r.shown.startsWith('4.4')) && !(await p.$('#biTodo')), (await rowsOnScreen()).map(r => r.shown));
+    await tap('[data-lgball]');
+    check('tick all: 3 of 3 ticked, Save is on', /3 of 3 ticked/.test(await text('#biCount')) && !(await p.isDisabled('[data-lgbkeep]')));
     await tap('[data-lgbdrop]');
 
     check('no page errors', errs.length === 0, errs.slice(0, 3));

@@ -10,7 +10,7 @@ import { MARKERS, readResult, unitFor } from './bloods.js';
 const NAMES = {
   hba1c: [/\b(hb\s*a1c|hba1c|a1c|glycated\s+ha?emoglobin|glycosylated\s+ha?emoglobin)\b/i],
   glucose: [/\b(fasting\s+(blood\s+|plasma\s+|serum\s+)?(glucose|sugar)|glucose[,\s(-]+fasting|f\.?b\.?s\.?|fbg|fpg)\b/i],
-  rglucose: [/\b(glucose|blood\s+sugar|rbs|r\.b\.s)\b/i, /fasting|\bfbs\b|\bfbg\b|\bfpg\b|tolerance|post\s*-?\s*prandial|\bpp\b|\d\s*h(ou)?r|average|\beag\b|a1c|load|challenge/i],
+  rglucose: [/\b(glucose|blood\s+sugar|rbs|r\.b\.s)\b/i, /fasting|\bfbs\b|\bfbg\b|\bfpg\b|tolerance|post\s*-?\s*prandial|\bpp\b|\d\s*h(ou)?r|average|\bmean\b|estimated|\beag\b|\bmbg\b|a1c|load|challenge/i],
   insulin: [/\binsulin\b/i, /antibod|resistance|homa|peptide|igf|like/i],
   chol: [/\b(total\s+cholesterol|cholesterol[,\s(-]+total|s\.?\s*cholesterol|serum\s+cholesterol)\b|^[\s\d.)*-]*cholesterol\b/i, /\b(hdl|ldl|vldl|non[\s-]*hdl)\b/i],
   ldl: [/\b(ldl|low\s+density\s+lipoprotein)\b/i, /\bvldl\b(?!.*\bldl\b)|non[\s-]*hdl|particle|small\s+dense/i],
@@ -258,6 +258,15 @@ function rowsIn(raw, L, { now = Date.now(), resets = null } = {}) {
   }
   return { hits, unreadable, needUnit };
 }
+// The same result in two units: each printed number stands for the range that rounds to it (5.7 means 5.65 to 5.75).
+// If the two ranges, put in the same unit, overlap, the lab printed one result twice. Rounding arithmetic only [no threshold].
+const halfDigit = h => 0.5 * 10 ** -((String(h.rawValue ?? h.value).replace(',', '.').split('.')[1] || '').replace(/\D.*$/, '').length);
+function siSpan(h) { const at = v => { const r = readResult({ id: h.id, value: v, unit: h.unit, labLow: '', labHigh: '' }); return r.ok ? r.entry.si : null; }, e = halfDigit(h), a = at(h.value - e), b = at(h.value + e);
+  return a == null || b == null ? null : [Math.min(a, b), Math.max(a, b)]; }
+function sameInTwoUnits(a, b) {
+  if (a.unit === b.unit || !a.unit || !b.unit || (a.q || '') !== (b.q || '')) return false;
+  const x = siSpan(a), y = siSpan(b); return !!x && !!y && x[0] <= y[1] && y[0] <= x[1];
+}
 const sameHit = (a, b) => a.value === b.value && a.unit === b.unit && (a.q || '') === (b.q || '');
 /** One specimen's rows: identical repeats dropped; the same test with two different values is a conflict (both kept,
  *  smallest first, so the state is the same whatever order the report printed them in). A later line with a qualifier
@@ -269,6 +278,13 @@ function settle(hits) {
     const peers = rows.filter(r => r.id === h.id && r.value != null);
     if (peers.some(r => sameHit(r, h))) continue;
     if (peers.length && h.q && !peers.some(r => r.q)) continue;
+    // 22 Dec 2026 (QK, first run on his iPhone): many labs print one result in two units (HbA1c 5.7 % and 39 mmol/mol).
+    // That is one result, not two: the row in the app's main unit is kept and the other printing is noted beside it.
+    const twin = peers.find(r => sameInTwoUnits(r, h));
+    if (twin) { const main = MARKERS.find(m => m.id === h.id)?.units?.[0], also = x => ({ value: x.value, unit: x.unit, raw: x.rawValue ?? String(x.value), line: x.line });
+      if (h.unit === main && twin.unit !== main) { const i = rows.indexOf(twin); rows[i] = { ...h, also: [...(twin.also || []), also(twin)] }; }
+      else twin.also = [...(twin.also || []), also(h)];
+      continue; }
     rows.push(h); if (peers.length && !conflicts.includes(h.id)) conflicts.push(h.id);
   }
   rows.sort((a, b) => (a.id === b.id && conflicts.includes(a.id) ? a.value - b.value : 0));

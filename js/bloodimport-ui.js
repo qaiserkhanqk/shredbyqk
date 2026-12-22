@@ -61,20 +61,24 @@ export function sourcesHTML() {
 /* ---------- the check screen ---------- */
 function rowHTML({ c, ci, r }, i) {
   const m = B.marker(r.id), chk = I.rowCheck(r, c), a = chk.ok ? B.assess(chk.entry, sex()) : null, serious = a?.level === 'urgent';
-  const notes = r.uncertain.filter(u => (u !== 'no-lab-range' || !r.manual) && u !== 'previous-column' && u !== 'pick-date').map(u => I.UNCERTAIN_WORDS[u]).filter(Boolean);
+  const notes = r.uncertain.filter(u => (u !== 'no-lab-range' || !r.manual) && u !== 'previous-column' && u !== 'pick-date').map(u => (u === 'pick-value' && r.twice ? I.UNCERTAIN_WORDS['printed-twice'] : I.UNCERTAIN_WORDS[u])).filter(Boolean);
+  // The same result printed in a second unit (HbA1c in % and in mmol/mol): said once, beside the row that is kept.
+  const also = r.also?.length ? `<span class="small muted" data-bialso>Your report also prints this as ${r.also.map(a => `<b>${esc(a.raw)} ${esc(a.unit)}</b>`).join(' and ')}. That is the same result in another unit, so it is listed once.</span>` : '';
   // What ties this value to the page (Edition 2 appendix A): its column heading, and any previous value printed beside it.
   const col = r.column?.header && (r.previous || r.choices || r.uncertain.some(u => u === 'date-column' || u === 'one-value-two-columns' || u === 'pick-date')) ? `<span class="small muted bi-colhead" data-bicolhead>Table heading: <span class="bi-snip">${esc(r.column.header)}</span>${r.column.name ? ` Read from the <b>${esc(r.column.name)}</b> column.` : ''}</span>` : '';
   const prev = r.previous ? `<span class="small bi-note" data-biprev>The ${esc(r.previous.column || 'previous')} column prints ${esc(r.previous.raw)}. It has no date on this report, so it is not saved as a result.</span>` : '';
-  const picks = r.choices && r.uncertain.includes('pick-value') ? `<span class="bi-picks" role="group" aria-label="Which printed number is your ${esc(r.name)} result?">${r.choices.map((c, k) => `<button type="button" class="ghost" data-bipick="${esc(r.rid)}:${k}">${esc(c.raw)}</button>`).join('')}</span>` : '';
+  const picks = !(r.choices && r.uncertain.includes('pick-value')) ? '' : r.twice
+    ? `<span class="bi-twice" role="group" aria-label="Which printed value is your ${esc(r.name)} result?">${r.choices.map((c, k) => `<button type="button" class="ghost bi-twice-opt" data-bipick="${esc(r.rid)}:${k}"><span class="data">${c.q ? esc(c.q) + ' ' : ''}${esc(c.raw)} ${esc(c.unit)}</span><span class="bi-snip">${esc(c.line)}</span></button>`).join('')}</span>`
+    : `<span class="bi-picks" role="group" aria-label="Which printed number is your ${esc(r.name)} result?">${r.choices.map((c, k) => `<button type="button" class="ghost" data-bipick="${esc(r.rid)}:${k}">${esc(c.raw)}</button>`).join('')}</span>`;
   const mark = r.uncertain.some(u => u !== 'no-lab-range') || serious || !chk.ok;
   const range = r.labLow !== '' || r.labHigh !== '' ? `lab range ${esc(r.labLow)}${r.labLow !== '' && r.labHigh !== '' ? '–' : r.labHigh !== '' ? 'up to ' : ' and above'}${esc(r.labHigh)}` : 'no lab range';
   const editing = editRow === r.rid || (!chk.ok && !r.ok && r.unit === '');
-  const snippet = r.line ? `<span class="bi-snip" aria-label="Printed on your report">${snipHTML(r)}</span>` : '<span class="muted small">Typed by you</span>';
+  const snippet = r.line ? `<span class="bi-snip" aria-label="Printed on your report">${snipHTML(r)}</span>` : r.twice ? '' : '<span class="muted small">Typed by you</span>';
   return `<div class="lg-found bi-row ${a?.level || ''}${mark ? ' bi-check' : ''}" data-birow="${esc(r.rid)}">
     <input type="checkbox" data-lgkeep="${i}" ${r.ok ? 'checked' : ''} ${chk.ok || !c.date ? '' : 'disabled'} aria-label="${esc(r.name)} ${esc(r.q)}${esc(r.value)} ${esc(r.unit)} matches my report">
-    <span class="bi-body"><span><b>${esc(r.name)}</b> <span class="data">${r.q ? esc(r.q) + ' ' : ''}${r.value === '' && r.choices ? '(pick the result)' : esc(r.value)} ${esc(r.unit || '(unit?)')}</span> <span class="muted small">${range}</span></span>
+    <span class="bi-body"><span><b>${esc(r.name)}</b> <span class="data">${r.q ? esc(r.q) + ' ' : ''}${r.value === '' && r.choices ? (r.twice ? 'printed twice' : '(pick the result)') : esc(r.value)} ${r.value === '' && r.twice ? '' : esc(r.unit || '(unit?)')}</span> ${r.value === '' && r.twice ? '' : `<span class="muted small">${range}</span>`}</span>
       ${snippet}
-      ${col}${prev}
+      ${also}${col}${prev}
       ${notes.map(n => `<span class="small bi-note">${esc(n)}</span>`).join('')}
       ${picks}
       ${serious ? `<span class="small bi-note bi-serious">${esc(I.UNCERTAIN_WORDS.serious)}</span>` : ''}
@@ -142,11 +146,14 @@ export function reviewHTML() {
   let base = 0;
   const aside = asideSet(), multi = draft.members?.length > 1;
   const cols = draft.collections.map((c, ci) => { if (aside.has(ci)) return asideHTML(c, ci); const h = collectionHTML(c, ci, base); base += c.rows.length; return h; }).join('');
-  const needUnit = rows.filter(x => !x.r.unit);
+  const needUnit = rows.filter(x => !x.r.unit && !x.r.twice);
+  const todo = rows.filter(x => x.r.uncertain.includes('pick-value')).length;
   const others = draft.other || [];
   return `<div class="lg-review" id="lgReview"><span class="eyebrow">Check each result</span>
     ${picsHTML()}
-    <p class="small" style="margin:0">Found ${n} on ${draft.pages} page${draft.pages === 1 ? '' : 's'}${mineCount() > 1 ? `, from ${mineCount()} sample dates` : ''}. Tick each one that matches your report.</p>
+    <p style="margin:0" id="biFound"><b>${n ? `We read ${n} result${n === 1 ? '' : 's'} from your report.` : 'Nothing read yet.'}</b> <span class="small muted">${draft.pages} page${draft.pages === 1 ? '' : 's'}${mineCount() > 1 ? `, ${mineCount()} sample dates` : ''}. Nothing is saved yet.</span></p>
+    ${n ? `<ol class="bi-steps small" id="biSteps"><li>Look at each number below. Is it the same as on your report?</li><li><b>Same:</b> tick its box. <b>Different:</b> tap Change and fix it.</li><li>Tap <b>Save</b> at the bottom.</li></ol>` : ''}
+    ${todo ? `<p class="small bi-note" id="biTodo" role="status" style="margin:0">${todo} result${todo === 1 ? ' needs' : 's need'} one tap from you first: the report prints more than one value. ${todo === 1 ? 'It is' : 'They are'} marked below.</p>` : ''}
     ${meta.truncated ? `<p class="small plan-short" style="margin:0">Read the first ${draft.pages} of ${meta.pageCount} pages. Type the rest.</p>` : ''}
     ${partScan ? '<p class="small plan-short" id="biPart" style="margin:0">Some pages of this PDF are pictures and could not be read. Check nothing is missing and add those results by hand.</p>' : ''}
     ${multi ? `<div class="bi-member stack" id="biMembers" role="status"><span class="small"><b>This file has results for ${draft.members.length} people.</b> Only results printed under your own name can be saved here.</span>
@@ -160,13 +167,14 @@ export function reviewHTML() {
       <p class="muted small" style="margin:0">If you are not sure, save as it is: both values are kept and nothing uses either until you choose.</p></div>`).join('')}
     ${(plan.matches || []).filter(m => m.decided === 'second-sample').map(m => `<p class="small plan-short" data-bimatchdone="${m.ci}" style="margin:0">Saving as a different blood sample taken on the same day. <button type="button" class="linkbtn" data-bisecondundo="${m.ci}">Undo</button></p>`).join('')}
     ${plan.conflicts ? `<p class="small bi-note" id="biConflict" role="status" style="margin:0">${plan.conflicts} result${plan.conflicts === 1 ? '' : 's'} differ from what is already saved for the same sample. Both will be kept and nothing will use them until you choose the right one. If this is a corrected report, say so below.</p>${draft.collections.some(c => !c.corrected && !c.isCorrection) ? '<button type="button" class="linkbtn" data-bisetcorr>This is a corrected report</button>' : ''}` : ''}
-    ${n > 1 ? `<p class="muted small" style="margin:0">Nothing is ticked until you check it against your report.</p><button type="button" class="linkbtn" data-lgball>${n && ticked === n ? 'Untick all' : `I've checked them: tick all ${n}`}</button>` : ''}
+    ${n > 1 ? `<button type="button" class="ghost" data-lgball>${n && ticked === n ? 'Untick all' : `They all match: tick all ${n}`}</button>` : ''}
     ${n || pics.length || draft.source === 'manual' ? cols : '<p class="small" style="margin:0">Couldn\'t read any results. Try a sharper, flat photo, or type them.</p>' + cols}
     ${needUnit.length ? `<p class="small" style="margin:0" id="lgNeedUnit">No unit printed for: ${esc(needUnit.map(x => x.r.name).join(', '))}. Tap Change and pick the unit from your report.</p>` : ''}
     ${addRowHTML()}
     ${others.length ? `<details class="lg-add-fold" id="biOther"><summary>Other lines on the report (${others.length})</summary><p class="muted small" style="margin:0">Kept as text under “Other results”. The app does not score or interpret these. A line listed here is not a normal result: ask your doctor about anything you are unsure of.</p>
       <ul class="bi-other">${others.map(o => `<li class="small">${o.name ? `<b>${esc(o.name)}: couldn't read the number.</b> ` : ''}${esc(o.line)}</li>`).join('')}</ul></details>` : ''}
     ${problems.length ? `<p class="err small" id="lgbProblems" role="alert" style="margin:0">${problems.map(esc).join(' ')}</p>` : ''}
+    ${n ? `<p class="small muted" id="biCount" role="status" style="margin:0">${ticked} of ${n} ticked.${ticked && ticked < n ? ' Only ticked results are saved.' : ''}</p>` : ''}
     <div class="row" style="gap:8px"><button type="button" class="cta" data-lgbkeep ${ticked ? '' : 'disabled'}>${saveLabel(ticked)}</button><button type="button" class="linkbtn" data-bilater>Finish later</button><button type="button" class="linkbtn" data-lgbdrop>Discard</button></div>
     <p class="muted small" style="margin:0">Finish later keeps these rows on this phone. The photo or PDF itself is not kept.</p></div>`;
 }

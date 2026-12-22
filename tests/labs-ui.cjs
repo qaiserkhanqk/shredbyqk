@@ -43,7 +43,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     // 1. Upload → review with the date from the report. (The iPhone reader is stubbed; the screen redraws to pick it up.)
     await stub(reportA); await bloods(); await scanTap(); await p.waitForTimeout(300);
     const rev = (await p.textContent('#lgReview').catch(() => '')) || '';
-    check('review: read all 25 pages, many results found', /on 25 pages/.test(rev) && +(rev.match(/Found (\d+) on/) || [])[1] > 50, rev.slice(0, 160));
+    check('review: read all 25 pages, many results found', /25 pages/.test(rev) && +(rev.match(/We read (\d+) results/) || [])[1] > 50 /* 22 Dec 2026: wording changed from "Found N on 25 pages" */, rev.slice(0, 160));
     check('review: sample date filled from "Collected On 12/05/2026" (12 May)', (await p.inputValue('#lgbRDate')) === '2026-05-12', await p.inputValue('#lgbRDate'));
     check('review: nothing is ticked until you confirm it, and Save is off', !(await p.$('#lgReview input[data-lgkeep]:checked')) && await p.isDisabled('[data-lgbkeep]'));
     await tap('#lgReview [data-lgkeep="0"]');
