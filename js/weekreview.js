@@ -6,6 +6,7 @@
 //   • The next step is optional and singular. No step at all is a valid answer ("keep the same week").
 //   • At most 110 words in total (about 30 seconds at a normal reading speed).
 import { RULE, TIER } from './brain-rules.js';
+import { sleepRecent } from './daily-inputs.js';
 
 const DAY = 864e5;
 export const MAX_WORDS = 110;
@@ -32,6 +33,11 @@ function weightPerWeek(points, now) {
   return xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0);
 }
 
+// 22 Dec 2026 (whole-app audit, journey finding 4): nights with a sleep figure this week come from the shared sleep
+// resolver (check-ins, the Sleep screen, a watch), not only from the one sign-up question in S.mindLog. Before this the
+// review said "not sure about sleep" for someone who logged every night.
+const sleepNights = (S, now) => { try { return sleepRecent(S, { now, days: 7 }).n; } catch { return 0; } };
+
 /**
  * @param S app state; o = { now, weights: [{at, kg}], planned: sessions planned per week }
  * @returns { changed, helped, uncertain, next, text, words }
@@ -46,7 +52,7 @@ export function review(S = {}, o = {}) {
   const loggedOn = new Set(real(S, from - DAY, now + 1).map(x => dk(x.at)));
   const kept = adj.filter(([k, d]) => loggedOn.has(k) && Object.keys(d.set).some(s => !d.undone?.[s]));
   const short = (S.firstChoices || []).filter(c => c.at >= from && c.mins && c.mins <= 20).length;
-  const wpw = weightPerWeek(o.weights, now), sleeps = (S.mindLog || []).filter(m => m.at >= from && m.sleep != null).length;
+  const wpw = weightPerWeek(o.weights, now), sleeps = Math.max((S.mindLog || []).filter(m => m.at >= from && m.sleep != null).length, sleepNights(S, now));
 
   const changed = [`${tw} training day${tw === 1 ? '' : 's'} this week${lw || tw ? ` (${lw} the week before)` : ''}${planned ? `, ${planned} planned` : ''}.`,
     adj.length ? `The plan was adjusted on ${adj.length} day${adj.length === 1 ? '' : 's'}.` : '',

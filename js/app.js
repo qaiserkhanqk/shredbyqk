@@ -463,7 +463,7 @@ function showWeekMoment() {
   const el = $('#weekMoment'); if (!el) return;
   const ws = lastWeekStart(), key = new Date(ws).toDateString(), P = (S.prog ||= {});
   const hide = () => { el.hidden = true; el.innerHTML = ''; };
-  if (!S.profile?.name || P.weekMomentDone === key || !S.reports?.[volume.weekKey(ws)]) return hide(); // only once last week's report was saved
+  if (!(S.profile?.name || S.profile?.signedUp) || P.weekMomentDone === key || !S.reports?.[volume.weekKey(ws)]) return hide(); // 22 Dec 2026 (audit): the short sign-up makes the name optional, so signed-up members without one see it too, as the Monday notification already allowed // only once last week's report was saved
   const r = buildReport(S, ws, { lib: LIB });
   const m = mondayMoment(r);
   el.innerHTML = `<span class="eyebrow">Your week</span><b>Last week in 3 numbers</b>
