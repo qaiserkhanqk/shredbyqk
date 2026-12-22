@@ -127,6 +127,8 @@ import { recommend as recommendProgram } from './programs.js';
 import { PROGRAMS, scheme as progScheme, weeklySets, currentDay, missedSwap, byId as builtinById, GOALS, pickProgram, defaultDays, COLLECTIONS, collectionOf } from './programs.js';
 import * as builder from './builder.js';
 import * as SS from './supersets.js';
+import * as RT from './resttimer.js'; // rest on the clock, own rest per exercise, end beep (22 Dec 2026)
+import * as SUI from './strength-ui.js'; // plates, tap Previous, history trend and records (22 Dec 2026)
 import * as warm from './warmup.js';
 import * as sessionCap from './sessioncap.js'; // short time cap on run and HYROX days, weekly run ramp
 import { homeProgramFor } from './bodybuild.js'; // home muscle programmes (no equipment, bands)
@@ -8231,14 +8233,19 @@ $('#qlFeel').addEventListener('click', e => {
   say(`Logged. Rest ${rest >= 120 && rest % 60 === 0 ? rest / 60 + ' minutes' : rest + ' seconds'}.`, { priority: 'high' });
   qlDraw();
 });
-function qlRest(secs, then) {
-  clearInterval(qlTimer); let left = secs; const box = $('#qlRest'); box.hidden = false;
-  const draw = () => { $('#qlRestT').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; };
-  draw();
+function qlRest(secs, then) { // 22 Dec 2026: read from the clock (js/resttimer.js), like the workout list's rest
+  clearInterval(qlTimer); const box = $('#qlRest'); box.hidden = false; const rt = RT.startRest(secs); let prev = secs;
+  const draw = () => { $('#qlRestT').textContent = RT.fmtRest(RT.leftOf(rt)); };
+  draw(); RT.readyBeep();
   const end = () => { clearInterval(qlTimer); qlTimer = null; box.hidden = true; then(); };
   $('#qlRestSkip').onclick = end; $('#qlRestSkip').textContent = 'Skip';
   // At zero it waits for a tap rather than moving on by itself.
-  qlTimer = setInterval(() => { left--; if (left <= 0) { clearInterval(qlTimer); qlTimer = null; $('#qlRestT').textContent = 'Ready'; $('#qlRestSkip').textContent = 'Go'; say('Rest over. Go when you\'re ready.', { id: 'rest0', event: 'rest0_' + Date.now(), priority: 'high' }); return; } draw(); if (left === 10) say('Ten seconds. Get set up.', { id: 'rest10', event: 'rest10_' + Date.now(), priority: 'low' }); }, 1000);
+  qlTimer = setInterval(() => { const left = RT.leftOf(rt), late = RT.isLate(rt); draw();
+    for (const ev of RT.crossed(prev, left)) {
+      if (ev === 'ten' && !late) say('Ten seconds. Get set up.', { id: 'rest10', event: 'rest10_' + Date.now(), priority: 'low' });
+      if (ev === 'over') { clearInterval(qlTimer); qlTimer = null; $('#qlRestSkip').textContent = 'Go'; if (!late) { RT.beep(); RT.buzz(); say('Rest over. Go when you\'re ready.', { id: 'rest0', event: 'rest0_' + Date.now(), priority: 'high' }); } }
+    }
+    prev = left; }, 250);
 }
 
 /* ---------- Workout list: today's whole session on one screen (Hevy / Everfit style) ---------- */
@@ -8461,6 +8468,7 @@ function renderWorkLog() {
   if ($('#wlWarmToggle')) $('#wlWarmToggle').textContent = `Warm-up set first: ${S.prefs?.warmFirst === false ? 'off' : 'on'}`;
   $('#wlHelp').hidden = (S.workouts || []).length >= 2; // after two workouts the ✓ explains itself
   $('#wlFinish').textContent = wl.review ? 'Save changes' : p.done >= p.total && p.total ? 'Finish workout ✓' : 'Finish workout';
+  try { SUI.decorate(); } catch (e) { console.warn('strength extras', e); } // plates, tap Previous, new-best note (js/strength-ui.js)
 }
 /** The next set to do after k, read from the rendered list (weight is already in the user's unit), for the lock screen. */
 function wlNextSet(k) {
@@ -8468,16 +8476,35 @@ function wlNextSet(k) {
   const kg = parseFloat(row.querySelector('[data-wlf="kg"]')?.value), reps = parseInt(row.querySelector('[data-wlf="reps"]')?.value, 10);
   return { sameExercise: row.dataset.wlk === k, n: row.dataset.wln, name: LIB[row.dataset.wlk]?.name || '', kg: kg > 0 ? kg : 0, reps: reps > 0 ? reps : 0 };
 }
-function wlRest(secs, k) {
-  clearInterval(wlTimer); if (S.prefs?.restTimer === false) return;
-  let left = secs; const box = $('#wlRest'); box.hidden = false;
-  const draw = () => { $('#wlRestT').textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Ready'; };
+// 22 Dec 2026 (five-star: strength): the rest is one end time read from the clock (js/resttimer.js), so a locked phone or
+// a slowed tab can no longer leave the on-screen timer behind the real rest. −15 s joins +15 s; a rest the lifter
+// changes is remembered for that exercise (opts.plan = the programme's rest; warm-up rests are not remembered); two
+// beeps and a vibration mark the end as well as the voice. A rest that ended while the phone was locked just shows Ready.
+let wlRestT = null, wlRestHide = null;
+function wlRest(secs, k, opts = {}) {
+  clearInterval(wlTimer); clearTimeout(wlRestHide); wlRestT = null; if (S.prefs?.restTimer === false) return;
+  const box = $('#wlRest'); box.hidden = false; box.classList.remove('over'); wlRestT = RT.startRest(secs); if (!wlRestT) { box.hidden = true; return; }
+  let prev = secs;
+  const draw = () => { $('#wlRestT').textContent = RT.fmtRest(RT.leftOf(wlRestT)); };
   draw();
-  restAlert(secs);
+  restAlert(secs); RT.readyBeep();
   RA.startRest(secs, { exercise: LIB[k]?.name || 'Rest', next: RA.nextSetText(wlNextSet(k), unit()) }); // lock screen and Dynamic Island (iPhone)
-  $('#wlRestSkip').onclick = () => { clearInterval(wlTimer); box.hidden = true; restAlert(0); RA.endRest(); };
-  $('#wlRestAdd').onclick = () => { left += 15; draw(); restAlert(left); RA.updateRest(left); };
-  wlTimer = setInterval(() => { left--; draw(); if (left === 10) say('Ten seconds. Get set up.', { id: 'rest10', event: 'rest10_' + Date.now(), priority: 'low' }); if (left <= 0) { clearInterval(wlTimer); RA.endRest(); say('Rest over. Go when you\'re ready.', { id: 'rest0', event: 'rest0_' + Date.now(), priority: 'high' }); setTimeout(() => { box.hidden = true; }, 8000); } }, 1000);
+  $('#wlRestSkip').onclick = () => { clearInterval(wlTimer); clearTimeout(wlRestHide); wlRestT = null; box.hidden = true; restAlert(0); RA.endRest(); };
+  const move = d => { if (!wlRestT || RT.isOver(wlRestT)) return; wlRestT = RT.addRest(wlRestT, d); const left = RT.leftOf(wlRestT); prev = left || prev; draw(); restAlert(left); RA.updateRest(left);
+    if (opts.plan && LIB[k]) { const r = RT.rememberRest((S.prefs ||= {}), k, wlRestT.total, opts.plan); persist(); toast(r.kept ? `${LIB[k].name}: ${RT.words(r.kept)} rest from now on.` : `${LIB[k].name}: back to the planned ${RT.words(opts.plan)} rest.`); } };
+  $('#wlRestAdd').onclick = () => move(RT.LIMITS.step);
+  if ($('#wlRestLess')) $('#wlRestLess').onclick = () => move(-RT.LIMITS.step);
+  wlTimer = setInterval(() => {
+    if (!wlRestT) return clearInterval(wlTimer);
+    const left = RT.leftOf(wlRestT), late = RT.isLate(wlRestT); draw();
+    for (const ev of RT.crossed(prev, left)) {
+      if (ev === 'ten' && !late) say('Ten seconds. Get set up.', { id: 'rest10', event: 'rest10_' + Date.now(), priority: 'low' });
+      if (ev === 'over') { clearInterval(wlTimer); RA.endRest(); box.classList.add('over');
+        if (!late) { RT.beep(); RT.buzz(); say('Rest over. Go when you\'re ready.', { id: 'rest0', event: 'rest0_' + Date.now(), priority: 'high' }); }
+        wlRestHide = setTimeout(() => { box.hidden = true; box.classList.remove('over'); }, 8000); }
+    }
+    prev = left;
+  }, 250);
 }
 // The voice says "Rest over" while the app is open; with the phone locked or another app in front, a local
 // notification does. secs 0 cancels it. Web and Android without the plugin: nothing happens.
@@ -8585,11 +8612,16 @@ $('#wlList').addEventListener('click', e => {
     const farOff = s.type !== 'W' && WL.farOff(plan.kg, s.kg) && workToday(k) === 1;
     if (farOff) (wl.reset ||= {})[k] = s.at;
     wl.feel = s.type !== 'W' && (firstEver || farOff || workToday(k) >= plan.sets) ? s.at : null;
-    const rest = s.type === 'W' ? 60 : (dayItems() || []).find(x => x[0] === k)?.[3] || 90; // a minute after a warm-up
+    const planRest = (dayItems() || []).find(x => x[0] === k)?.[3] || 90, rest = s.type === 'W' ? 60 : RT.restFor(k, planRest, S.prefs); // a minute after a warm-up; the lifter's own rest if they set one (js/resttimer.js)
     const pb = BESTS.newBests(S.sessions, s)[0];
     if (pb) { const what = s.kg > 0 ? `${prog.fmtW(s.kg, unit())} × ${s.reps}` : `${s.reps} reps`; toast(`🏆 New best: ${what}. ${pb.label}.`); say(`New personal best! ${pb.label}.`, { priority: 'high' }); }
     else say(`Set ${row.dataset.wln} logged.`, { priority: 'high' });
-    renderWorkLog(); wlRest(rest, k); return;
+    renderWorkLog();
+    // 22 Dec 2026: inside a superset the partner comes straight after, and the rest is taken when the round is done
+    // (js/supersets.js nextUp, the rule the one-exercise-at-a-time flow already follows).
+    const nx = s.type !== 'W' ? SS.afterSet((dayItems() || []).filter(x => wl.ids.includes(x[0])), Object.fromEntries(wl.ids.map(id => [id, workToday(id)])), Object.fromEntries(wl.ids.map(id => [id, plannedSets(id)])), k) : null;
+    if (nx && !nx.rest && nx.id !== k && LIB[nx.id]) { clearInterval(wlTimer); clearTimeout(wlRestHide); wlRestT = null; $('#wlRest').hidden = true; restAlert(0); RA.endRest(); toast(`Superset: straight on to ${LIB[nx.id].name}. Rest after it.`); wlFocus(nx.id); return; }
+    wlRest(rest, k, s.type === 'W' ? {} : { plan: planRest }); return;
   }
   const feel = t.closest('[data-wlfeel]');
   if (feel) {
@@ -8670,6 +8702,7 @@ function showExHistory(k) {
     ${best ? `<p style="margin:0">Best set: <b>${esc(set(best))}</b> <span class="muted small">${new Date(best.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span></p>` : ''}
     ${(() => { const r = BESTS.bestsFor(S.sessions, k), e1 = r.bestE1 && BESTS.e1rm(r.bestE1.kg, r.bestE1.reps); return e1 ? `<p class="muted small" style="margin:0">🏆 Estimated 1-rep max: <b>${esc(prog.fmtW(Math.round(e1 * 2) / 2, u))}</b>, from ${esc(set(r.bestE1))}</p>` : ''; })()}
     ${S.exNotes?.[k] ? `<p class="small" style="margin:0">📝 ${esc(S.exNotes[k])}</p>` : ''}
+    ${SUI.historyHtml(k)}
     ${list.length ? `<div class="stack" style="gap:8px">${list.map(([d, ss]) => `<div class="lr-row"><span class="lr-tag">${new Date(ss[0].at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><span class="small">${ss.map(s => esc(set(s))).join(' · ')}</span></div>`).join('')}</div>` : '<p class="muted small" style="margin:0">No sets logged yet. Your first one shows here.</p>'}
     <button type="button" class="ghost" id="histProgress">All your charts in Progress</button>`);
   $('#histProgress').onclick = () => { closeSheet(); tab('progress'); };
@@ -8698,6 +8731,8 @@ $('#wlList').addEventListener('change', e => {
   if (at) { const s = S.sessions.find(x => x.ex === k && x.at === at); if (s) { if (v.reps) s.reps = v.reps; if (v.kg !== undefined) s.kg = v.kg; s.editedAt = Date.now(); persist(); renderWorkLog(); setTimeout(() => syncNow?.(), 2000); } return; }
   ((wl.edit[k] ||= {})[n] = { ...(v.kg !== undefined ? { kg: v.kg } : {}), ...(v.reps ? { reps: v.reps } : {}) });
 });
+SUI.initStrength({ S: () => S, persist: () => persist(), unit: () => unit(), lib: LIB, toUnit: prog.toUnit, fromUnit: prog.fromUnit, fmtW: prog.fmtW, openSheet: h => openSheet(h), closeSheet: () => closeSheet(), toast: m => toast(m),
+  labels: () => { const d = dayItems() || [], l = SS.labels(d); return Object.fromEntries(d.map((x, i) => [x[0], l[i]])); } });
 $('#wlBack').onclick = () => { tab('train'); renderToday(); };
 if ($('#wlWarmToggle')) $('#wlWarmToggle').onclick = () => {
   const P = (S.prefs ||= {}); P.warmFirst = P.warmFirst === false;

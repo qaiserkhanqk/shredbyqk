@@ -3181,3 +3181,28 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 .cy-bar-track { height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
 .cy-bar-track i { display: block; height: 100%; border-radius: 5px; background: var(--z2); }
 .cy-bar-out .cy-bar-track i { background: repeating-linear-gradient(135deg, var(--muted) 0 4px, transparent 4px 8px); }
+/* ---------- Strength logging extras (22 Dec 2026, js/strength-ui.js): plates under the next set, tap Previous,
+   the new-best note, the plates sheet, and the trend and records on an exercise's history sheet ---------- */
+.wl-grid .prev.tap { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; border-radius: 6px; padding: 8px 2px; margin: -8px -2px; }
+.wl-grid .prev.tap:focus-visible { outline: 2px solid var(--z3); outline-offset: 2px; }
+.wl-hint { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 0 0 2px 40px; font: 600 .78rem var(--f-data); }
+.wl-hint .wl-plates { color: var(--z3); text-align: left; font: inherit; min-height: 32px; }
+.wl-hint .wl-tobeat { color: var(--z2, #CDB68A); font-family: var(--f-body); }
+.wl-rest.over b { color: var(--good); }
+.wl-ss { vertical-align: middle; }
+.pc-out { display: grid; gap: 8px; }
+.pc-line { margin: 0; font: 600 1rem var(--f-data); }
+.pc-bar { display: flex; align-items: center; gap: 3px; height: 92px; padding: 4px 0; }
+.pc-bar .pc-sleeve { width: 34px; height: 8px; border-radius: 4px; background: var(--muted); }
+.pc-bar .pc-end { width: 26px; height: 8px; border-radius: 4px; background: var(--muted); opacity: .6; }
+.pc-bar .pc-plate { display: flex; align-items: center; justify-content: center; min-width: 26px; padding: 0 3px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--hair-strong, var(--line)); font-style: normal; }
+.pc-bar .pc-plate span { font: 700 .72rem var(--f-data); color: var(--text); }
+.lh-trend { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--z3); }
+.lh-trend > div { color: var(--text); min-width: 0; }
+.lh-dir { font: 700 .78rem var(--f-data); padding: 2px 7px; border-radius: 6px; background: var(--surface-2); color: var(--muted); }
+.lh-dir.up { color: var(--good); }
+.lh-recs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.lh-recs > div { display: grid; gap: 1px; padding: 9px 10px; border-radius: 12px; background: var(--surface-2); }
+.lh-recs b, .lh-reps b { font: 700 .95rem var(--f-data); }
+.lh-reps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.lh-reps > span { display: grid; gap: 1px; padding: 7px 10px; border-radius: 10px; background: var(--surface-2); min-width: 58px; }
