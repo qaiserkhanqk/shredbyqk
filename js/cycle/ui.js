@@ -29,7 +29,7 @@ import { askLevel, setAskLevel, ASK_LEVELS } from './asks.js';
 import { skinCycleTags } from './skintags.js';
 import { ZARA_WELCOME } from '../onboarding.js';
 import { midlifeObservations, SOURCES as MIDLIFE_SOURCES, INTRO as MIDLIFE_INTRO } from './midlife.js';
-import { doctorCard, hideDoctorChecks, overdueNextStep, TITLE as DOCTOR_TITLE, SOURCES as DOCTOR_SOURCES } from './doctorchecks.js';
+import { doctorCard, doctorChecks, hideDoctorChecks, overdueNextStep, TITLE as DOCTOR_TITLE, SOURCES as DOCTOR_SOURCES } from './doctorchecks.js';
 import { comfortSuggestions, pendingComfortQuestions, logComfortTry, answerComfort, deleteComfort, ANSWERS, REVIEW_STATUS } from './comfort.js';
 import { energyToday, markEnergyChoice, lighterToday, LIGHTER_KEY } from './energy.js';
 import { todayBlock } from './todayblock.js';
@@ -140,11 +140,35 @@ export async function energyAnswer(action, value) {
     else {
       await repo.update(s => { markEnergyChoice(s, t, action); });
       try { action === 'lighter' ? localStorage.setItem(LIGHTER_KEY, t) : localStorage.removeItem(LIGHTER_KEY); } catch { /* blocked storage: no lighter day */ }
+      try { localStorage.setItem('shred_cycle_offer_done', t); } catch { /* the brain's cramps card simply stays */ } // one offer a day (js/cycle-care.js DONE_KEY)
     }
     return true;
   } catch { return false; }
 }
 export { lighterToday }; // moved to energy.js; kept here for older callers
+
+/* ---------- Cycle care (js/cycle-care.js, 23 Dec 2026) ----------
+   Training's one card for a hard day. Like the energy card, the app gets only what the card needs for TODAY, in
+   memory: today's own entry, the last 5 weeks' flow and energy marks (for the blood-count prompt), whether the doctor
+   card has anything open, and how long since a period when that check applies. Nothing is copied into the app store. */
+export async function careToday() {
+  const f = flags(); if (!f.cycleTracking) return null;
+  await ensureRepo(); if (!repo) return null;
+  try {
+    const s = repo.read(); if (!M.hasConsent(s)) return null;
+    const { today } = now(), d = s.days?.[today] || {};
+    const pick = (o, ks) => Object.fromEntries(ks.filter(k => o[k] != null).map(k => [k, o[k]]));
+    const from = addDays(today, -35);
+    const recent = Object.fromEntries(Object.entries(s.days || {}).filter(([k]) => k > from && k <= today).map(([k, v]) => [k, pick(v, ['flow', 'energy'])]));
+    const dc = (() => { try { return doctorChecks(s, today); } catch { return null; } })();
+    const lastStart = (s.periods || []).map(p => p.start).filter(x => x && x <= today).sort().at(-1) || null;
+    const noPeriod = dc?.applicable && dc.checks.some(c => c.id === 'noPeriod') && lastStart ? diffDays(lastStart, today) : null;
+    return { today, day: pick(d, ['flow', 'flowImpact', 'pain', 'painImpact', 'energy', 'mood', 'cravings', 'appetite']),
+      energy: f.energyTraining ? (() => { try { return energyToday(s, today); } catch { return null; } })() : null,
+      done: !!s.energyDays?.done?.[today], situation: { pregnant: !!(s.situation?.pregnant || s.pregnancy), postpartum: !!(s.situation?.postpartum || s.postpartum) },
+      recent, doctorChecks: (() => { try { return doctorCard(s, today)?.checks.length || 0; } catch { return 0; } })(), noPeriodDays: noPeriod };
+  } catch { return null; }
+}
 
 /* ---------- Home's Cycle card (QK, 13 Dec 2026) ----------
    The same "Today" line as the Cycle screen (js/cycle/todayblock.js) and its one button. Only that text and her own tap

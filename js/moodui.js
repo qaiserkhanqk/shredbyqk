@@ -1,6 +1,7 @@
 // Mood check-in on screen: the card on Mind (faces, energy, a one-line note), the 7/30-day chart, the patterns card
 // (14+ days) and Muhammad's care card after three lowest days in a row; on Home, the evening prompt or the care card.
 // Logic in js/mood.js. Crisis numbers come from js/safety.js, never typed here.
+import { checkinLine } from './cycle-care.js'; // what she taps under "Anything else today?" gets one line back (23 Dec 2026)
 import * as MD from './mood.js';
 import { crisisLine, NUMBERS } from './safety.js';
 import * as BC from './brain-checkin.js';
@@ -135,7 +136,7 @@ export function renderMood() {
       ${!cur ? `<div class="btn-row mood-optout">${skippedToday(S, now) ? '' : '<button type="button" class="linkbtn" data-mood="skip" id="moodSkip">Skip</button>'}<button type="button" class="ghost" data-go="help" id="moodNeedSupport">I need support</button></div>` : ''}
       ${cur ? `<div class="mood-energy" role="group" aria-label="Energy (optional)"><span class="muted small">Energy</span>${MD.ENERGY.map(x => `<button type="button" class="mood-chip${cur.energy === x.v ? ' on' : ''}" data-mood="energy:${x.v}" aria-pressed="${cur.energy === x.v}">${esc(x.word)}</button>`).join('')}</div>
       <div class="mood-note-row"><input type="text" class="mood-note" id="moodNote" maxlength="${MD.MOOD.noteMax}" placeholder="One line about today (optional)" aria-label="Note about today (optional)" value="${esc(cur.note || '')}"><button type="button" class="ghost" data-mood="note">Save</button></div>
-      <p class="muted small" style="margin:0">Your note stays on this phone.</p>${BC.extrasHTML(cur, ctx.extras?.() || {})}` : ''}
+      <p class="muted small" style="margin:0">Your note stays on this phone.</p>${BC.extrasHTML(cur, ctx.extras?.() || {})}${(l => (l ? `<p class="muted small" style="margin:0" id="moodCareLine">${esc(l)}</p>` : ''))(checkinLine(cur.x, { female: S.profile?.sex === 'female', paused: S.profile?.pregnant === true || S.profile?.breastfeeding === true }))}` : ''}
       ${cur && !st && !flagNow() ? nextStepHTML(cur.mood) : ''}
     </div>
     ${noteSupportHTML(flagNow())}

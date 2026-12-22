@@ -156,7 +156,11 @@ export function decideToday(S, opts = {}) {
   const hold = changes.some(c => c.tier <= TIER.safety && ['rest', 'rest-day'].includes(c.value));
   const fcText = fc && !hold ? forecastText(fc, day, changes) : null;
   if (fcText) cards.push({ kind: 'forecast', id: `forecast.${fc.kind}`, text: fcText });
-  const ruleCards = fired.filter(r => r.card && !(r.card.offer && (chosen[r.id] || hold))).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
+  // 23 Dec 2026, one offer a day (js/cycle-care.js oneOffer): when Training's cycle card owns today's lighter-session
+  // offer, or she already answered it there, the cramps offer card here stands down. opts.cycle.offerElsewhere is one
+  // boolean set by the app's cycle provider; no cycle data.
+  const elsewhere = r => r.id === 'cycle.period-cramps' && opts.cycle?.offerElsewhere === true;
+  const ruleCards = fired.filter(r => r.card && !(r.card.offer && (chosen[r.id] || hold || elsewhere(r)))).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
   for (const p of pats?.items || []) if (p.kind === 'skin') ruleCards.push({ kind: 'pattern', id: `pattern.${p.id}`, tier: TIER.low, text: `Pattern noticed: ${p.text.replace(/^./, c => c.toLowerCase())}` });
   ruleCards.sort((a, b) => a.tier - b.tier || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.dna - b.dna);
   for (const c of ruleCards) if (!cards.some(x => x.id === c.id) && !(hold && c.tier > TIER.recovery)) cards.push(c);

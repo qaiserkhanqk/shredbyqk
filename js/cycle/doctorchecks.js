@@ -35,6 +35,7 @@ export const THRESHOLDS = Object.freeze({
   NO_PERIOD_DAYS: 90,          // ACOG CO 651; 3 months in StatPearls
   PERIOD_MAX_DAYS: 8,          // FIGO 2018: more than 8 days is prolonged
   MIN_TIMES: 2,                // "repeated": in 2 or more cycles (or 2 or more periods)
+  MOOD_IMPACT_FROM: 7,         // 23 Dec 2026 [J]: a low, anxious or irritable mood on a day she rated symptoms 7+ of 10 for getting in the way (js/cycle/impact.js IMPACT_RAISE_FROM)
   HIDE_DAYS: 30,               // "Hide for now" lasts this long, or until something new appears (a UI choice)
 });
 export const SOURCES = [
@@ -43,6 +44,7 @@ export const SOURCES = [
   { key: 'missedPeriods', title: 'Periods that stop for 3 months or more (StatPearls, NCBI Bookshelf)', url: 'https://www.ncbi.nlm.nih.gov/books/NBK431055/', used: 'No period for 3 months; a pregnancy test comes first.' },
   { key: 'ng88', title: 'NICE NG88: heavy menstrual bleeding', url: 'https://www.nice.org.uk/guidance/ng88/chapter/Recommendations', used: 'Heavy bleeding is judged by how much it gets in the way of her life.' },
   { key: 'ng73', title: 'NICE NG73: period pain that affects daily activities', url: 'https://www.nice.org.uk/guidance/ng73/chapter/Recommendations', used: 'Pain that affects daily activities is worth a review.' },
+  { key: 'acogPmd', title: 'ACOG Clinical Practice Guideline 7 (2023): premenstrual disorders', url: 'https://pubmed.ncbi.nlm.nih.gov/37973069/', used: 'Mood symptoms that get in the way of daily life are worth a review. The count of 2 cycles and the 7-of-10 mark are our judgement.' },
   { key: 'apple', title: 'Apple Cycle Tracking: cycle deviation notifications', url: 'https://support.apple.com/120356', used: 'Precedent for checks over about 6 months, and for spotting in 2 or more cycles.' },
 ];
 export const TITLE = 'This is worth talking to a doctor about';
@@ -106,6 +108,12 @@ export function doctorChecks(s, today) {
 
   const pain = byCycle(v => v.painImpact === 'yes');
   if (pain.cycles >= T.MIN_TIMES) add('painImpact', `In ${pain.cycles} cycles in the last 6 months, you logged pain that stopped you doing your usual things (${plural(pain.days, 'day')} in total).`, 'ng73');
+
+  // 23 Dec 2026 (audit fixes-mind-cycle.md §3): mood symptoms that stop daily life. Only her own two taps on the same
+  // day: a low, anxious or irritable mood, and a 7+ of 10 answer to "how much did cycle symptoms affect your usual
+  // activities". In 2 or more cycles [J]. The wording names no condition.
+  const moodHit = byCycle((v, d) => ['low', 'anxious', 'irritable'].includes(v.mood) && (s.impact?.[d]?.value ?? -1) >= T.MOOD_IMPACT_FROM);
+  if (moodHit.cycles >= T.MIN_TIMES) add('moodImpact', `In ${moodHit.cycles} cycles in the last 6 months, you logged a low, anxious or irritable mood on days your symptoms made usual activities very hard (${plural(moodHit.days, 'day')} in total).`, 'acogPmd');
 
   return { ...base, applicable: true, why: null, checks };
 }

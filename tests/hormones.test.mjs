@@ -48,6 +48,8 @@ ok('calendar: progesterone rise confirmed by a PdG strip 7 days after the LH pos
 const w = HM.likelyWindow(h, '2026-11-25');
 ok('likely window: 14–16 Nov from the latest positive LH, confirmed by the PdG strip', w.from === '2026-11-14' && w.to === '2026-11-16' && w.confirmed === 'strip', w);
 ok('…says it is an estimate and not contraception', /not contraception/.test(w.text));
+// 23 Dec 2026 (research R3): the standing line now also says the window is not for timing a pregnancy.
+ok('…and not for timing a pregnancy, every time the window is shown', /Not for timing a pregnancy either/.test(w.text) && /estimate/i.test(w.text));
 ok('cycle-page LH entries count too (one calendar)', HM.marks(HM.blank(), { '2026-10-03': 'positive' })['2026-10-03']?.lh === 'positive');
 // Temperature rise
 const temps = [];

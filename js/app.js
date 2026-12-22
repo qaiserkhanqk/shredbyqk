@@ -114,7 +114,8 @@ import * as prog from './progression.js';
 import * as brief from './brief.js';
 import { icsFor, dueToday, upcomingTraining, missesInRow, noReminderTime, TRAIN_ID_BASE, TRAIN_MAX } from './reminders.js';
 import * as EXP from './experiment.js';
-import { notifyLevel } from './signals.js';
+import { notifyLevel, setCyclePeriods } from './signals.js';
+import * as cycleCareUI from './cycle-care-ui.js'; // one card for a hard cycle day (23 Dec 2026)
 import * as refresh from './refresh.js';
 import { CLOUD, cloudOn } from './cloud-config.js';
 import { loadPlaces } from './menus.js';
@@ -1100,7 +1101,17 @@ bpUI.initBloodsPlan({ S: () => S, LIB, persist: () => persist(), cloud: () => { 
 cnUI.initConnections({ S: () => S, persist: () => persist(), go: id => tab(id), toast: t => toast(t), onChange: () => { try { renderToday(); } catch {} } });
 askUI.initTrainAsk({ S: () => S, persist: () => persist(), toast: t => toast(t), onChange: () => { try { renderToday(); } catch {} }, decision: () => dayBrainUI.decision() });
 // The daily brain reads blood results and the cycle through these (js/brain-signals.js); without them those rules never fire.
-setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S).filter(x=>x.id!=="ferritin" || x.band==="urgent"), S.profile?.sex), getCycleSignals: async () => cycleForBrain(await hormonesCycleSignals()) });
+setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S).filter(x=>x.id!=="ferritin" || x.band==="urgent"), S.profile?.sex), getCycleSignals: async () => cycleCareUI.withOffer(cycleForBrain(await hormonesCycleSignals())) });
+// Cycle care (js/cycle-care-ui.js): Training's one card for a hard cycle day; reads today's entry from the encrypted store.
+cycleCareUI.initCycleCare({ S: () => S, cycle: () => cycleMod(), flags: () => readFlags(), dayKey: t => dayKey(t),
+  deficit: () => { try { const t = N.targets(S.profile), m = N.maintenance(S.profile); return !!(t && m && t.kcal < m.tdee - 100); } catch { return false; } } });
+// One period record (23 Dec 2026): with Cycle tracking on, the weigh-in logic reads period starts from the Cycle log,
+// held in memory only (js/signals.js setCyclePeriods). Never copied into S.
+function refreshWeighInPeriods() {
+  if (!readFlags().cycleTracking) return setCyclePeriods(null);
+  cycleMod().then(m => m.periodStartsForHair()).then(st => setCyclePeriods(st)).catch(() => setCyclePeriods(null));
+}
+try { setTimeout(refreshWeighInPeriods, 4000); if (typeof BroadcastChannel !== 'undefined') new BroadcastChannel('shred-cycle').addEventListener('message', () => refreshWeighInPeriods()); } catch { /* older browsers: refreshed when Training draws */ }
 dayBrainUI.initBrainToday({ S: () => S, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), cycleOn: () => readFlags().cycleTracking, rehabArea: () => COND[S.rehab?.active?.cond]?.area || null, tempC: () => wxToday().tempC, weatherLine: od => wxToday(od).note + (S.prefs?.weather ? '' : ' Local forecast is off.'),
   weatherOn: () => S.prefs?.weather === true,
   // On sends only the rough location of the city chosen for prayer times (Me > Profile) to the forecast service.
@@ -9298,12 +9309,11 @@ document.addEventListener('change', e => { if (e.target.id === 'scenPick') { sce
    The card text comes from the encrypted cycle store each time; nothing of it is kept in S or synced. */
 async function renderEnergyCard() {
   const box = $('#energyCard'); if (!box) return;
-  let c = null; try { c = readFlags().cycleTracking ? await (await cycleMod()).energyCard() : null; } catch { c = null; }
-  box.hidden = !c; if (!c) { box.innerHTML = ''; return; }
-  box.innerHTML = `<span class="eyebrow">Energy</span><b>${esc(c.title)}</b><p class="small" style="margin:0">${esc(c.text)}</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap">${c.offer
-      ? `<button type="button" class="cta small" data-energy="lighter">Lighter session</button>${c.rest ? '<button type="button" class="ghost small" data-energy="rest">Rest today</button>' : ''}<button type="button" class="ghost small" data-energy="keep">Keep the plan</button>`
-      : [['low', 'Lower than usual'], ['usual', 'Usual'], ['high', 'Higher than usual']].map(([v, l]) => `<button type="button" class="ghost small" data-energy="energy" data-v="${v}">${l}</button>`).join('')}</div>`;
+  // 23 Dec 2026: one card for a hard cycle day (js/cycle-care.js). It carries the energy card's offer, what can help,
+  // and any "worth a doctor's check" line; the daily brain's cramps offer stands down when this one shows (one offer a day).
+  let c = null; try { c = await cycleCareUI.today(); } catch { c = null; }
+  try { refreshWeighInPeriods(); } catch { /* the weight screen falls back to its own record */ }
+  box.hidden = !c; box.innerHTML = c ? cycleCareUI.cardHTML(c) : '';
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-energy]'); if (!b) return;
