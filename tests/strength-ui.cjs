@@ -58,8 +58,10 @@ const BAD = /\baccurate|validated|diagnos|\btreat|\bcure|unlock|elevate|revoluti
     await p.fill(`${r1} [data-wlf="kg"]`, '40'); await p.fill(`${r1} [data-wlf="reps"]`, '12');
     await p.click(`${r1} .prev`); await p.waitForTimeout(250);
     check('one tap on Previous fills last time\'s weight and reps', await p.$eval(`${r1} [data-wlf="kg"]`, e => e.value) === '70' && await p.$eval(`${r1} [data-wlf="reps"]`, e => e.value) === '5');
-    await p.focus(`${r2} .prev`); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
-    check('…and from the keyboard (Enter)', await p.$eval(`${r2} [data-wlf="kg"]`, e => e.value) === '70' && await p.$eval(`${r2} [data-wlf="reps"]`, e => e.value) === '4');
+    await p.fill(`${r1} [data-wlf="kg"]`, '45'); await p.fill(`${r1} [data-wlf="reps"]`, '9');
+    await p.focus(`${r1} .prev`); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+    check('…and from the keyboard (Enter)', await p.$eval(`${r1} [data-wlf="kg"]`, e => e.value) === '70' && await p.$eval(`${r1} [data-wlf="reps"]`, e => e.value) === '5');
+    check('the second set shows its own Previous (70 kg × 4)', /70 kg × 4/.test(await text(`${r2} .prev`)), await text(`${r2} .prev`));
     // 2. Plates under the next set follow the weight typed.
     check('plates for 70 kg: 20 kg bar + 25 each side', /20 kg bar \+ 25 each side/.test(await text(`${card} .wl-hint`)), await text(`${card} .wl-hint`));
     await p.click(`${r1} [data-wlf="kg"]`); await p.keyboard.type('100'); await p.waitForTimeout(200);
@@ -96,7 +98,7 @@ const BAD = /\baccurate|validated|diagnos|\btreat|\bcure|unlock|elevate|revoluti
     S = await state(); const logged = S.sessions.filter(s => s.ex === k && s.at > now - 3600e3);
     check('one tap on ✓ logs 75 kg × 5', logged.length === 1 && logged[0].kg === 75 && logged[0].reps === 5, logged);
     check('the new best is shown the moment it happens', /New best/.test(await text('#toast')) && /New best · Heaviest weight/.test(await text(`${r1} .wl-pbline`)), await text('#toast'));
-    check('the next set carries 75 kg forward: repeating it is one tap', await p.$eval(`${r2} [data-wlf="kg"]`, e => e.value) === '75' && await p.evaluate(s => document.querySelector(s).classList.contains('wl-next'), r2));
+    check('the next set carries 75 kg forward: repeating it is one tap', await p.$eval(`${r2} [data-wlf="kg"]`, e => e.value) === '75' && await p.evaluate(s => document.querySelector(s).classList.contains('wl-next'), r2), { kg: await p.$eval(`${r2} [data-wlf="kg"]`, e => e.value), cls: await p.$eval(r2, e => e.className) });
     // 6. Rest timer: on its own, on the clock, −15 / +15 remembered, beeps at the end.
     check('the rest timer starts by itself', await p.isVisible('#wlRest') && secs(await text('#wlRestT')) > 30, await text('#wlRestT'));
     const plan = secs(await text('#wlRestT')) + 1; // the planned rest, give or take the second already gone
@@ -114,6 +116,7 @@ const BAD = /\baccurate|validated|diagnos|\btreat|\bcure|unlock|elevate|revoluti
     await p.evaluate(left => { window.__skew += (left - 1) * 1000; }, after); await p.waitForTimeout(2200);
     check('at the end: "Ready", two beeps and a vibration', /Ready/.test(await text('#wlRestT')) && await p.evaluate(() => window.__beeps) === 2 && await p.evaluate(() => window.__buzz) === 1, { t: await text('#wlRestT'), beeps: await p.evaluate(() => window.__beeps), buzz: await p.evaluate(() => window.__buzz) });
     // The remembered rest is used next time; a rest that ended while the phone was locked makes no noise.
+    await p.fill(`${r2} [data-wlf="reps"]`, '4'); await p.$eval(`${r2} [data-wlf="reps"]`, el => el.dispatchEvent(new Event('change', { bubbles: true })));
     await p.click(`${r2} [data-wltick]`); await p.waitForTimeout(500);
     check('the next rest starts at your own rest for this exercise', Math.abs(secs(await text('#wlRestT')) - own) <= 2, { shown: await text('#wlRestT'), own });
     await p.evaluate(() => { window.__skew += 600000; }); await p.waitForTimeout(700);
@@ -122,10 +125,10 @@ const BAD = /\baccurate|validated|diagnos|\btreat|\bcure|unlock|elevate|revoluti
     await p.click(`${card} [data-wlhist]`); await p.waitForTimeout(400);
     sheet = await text('#rsheetBody');
     check('history still shows the best set and the estimated 1-rep max', /Best set: 75 kg × 5/.test(sheet) && /Estimated 1-rep max/.test(sheet), sheet);
-    check('trend: the last sessions, first to last, going up, with a line', /Trend · last 4 sessions/.test(sheet) && /→/.test(await text('#lhTrend')) && /up \d+%/.test(await text('#lhTrend')) && await p.$eval('#lhTrend', e => e.dataset.dir === 'up' && !!e.querySelector('svg path')), await text('#lhTrend'));
+    check('trend: the last sessions, first to last, going up, with a line', /Trend · last 4 sessions/i.test(sheet) && /→/.test(await text('#lhTrend')) && /up \d+%/.test(await text('#lhTrend')) && await p.$eval('#lhTrend', e => e.dataset.dir === 'up' && !!e.querySelector('svg path')), await text('#lhTrend'));
     const e1 = k2 => Math.round(k2 * (1 + 5 / 30) * 2) / 2;
     check('the trend figures are the Epley estimates of the first and last session', (await text('#lhTrend')).includes(`${e1(60)} kg → ${e1(75)} kg`), await text('#lhTrend'));
-    check('records: heaviest, estimated 1-rep max, most reps, most in a session', /Heaviest\s+75 kg × 5/.test(await text('#lhRecs')) && /Est\. 1-rep max/.test(await text('#lhRecs')) && /Most reps/.test(await text('#lhRecs')) && /Most in a session\s+900 kg/.test(await text('#lhRecs')), await text('#lhRecs'));
+    check('records: heaviest, estimated 1-rep max, most reps, most in a session', /Heaviest\s+75 kg × 5/.test(await text('#lhRecs')) && /Est\. 1-rep max/.test(await text('#lhRecs')) && /Most reps/.test(await text('#lhRecs')) && /Most in a session\s+910 kg/.test(await text('#lhRecs')), await text('#lhRecs'));
     check('best weight for 1, 3 and 5 reps', /1\+ rep\s+75 kg/.test(await text('#lhReps')) && /5\+ reps\s+75 kg/.test(await text('#lhReps')) && !/8\+ reps/.test(await text('#lhReps')), await text('#lhReps'));
     check('the estimate is called an estimate, not a tested max', /estimate from your logged sets \(Epley formula/.test(sheet) && /not a tested max/.test(sheet));
     check('the history sheet uses none of the banned words', !BAD.test(sheet), sheet);

@@ -33,8 +33,12 @@ export function initStrength(deps) {
     const pl = e.target.closest('[data-wlplates]'); if (pl) return openPlates(pl.dataset.wlplates);
   });
   list.addEventListener('keydown', e => { const pv = e.target.closest?.('[data-wlprev]'); if (pv && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); usePrev(pv); } });
-  // Tap a number: it is selected, so typing replaces it (one tap fewer than clearing it first).
-  list.addEventListener('focusin', e => { const i = e.target.closest?.('input[data-wlf]'); if (i) setTimeout(() => { try { if (document.activeElement === i) i.select(); } catch { /* not selectable */ } }, 0); });
+  // Tap a number: it is selected, so typing replaces it (one tap fewer than clearing it first). The finger lifting
+  // straight after the focus would put the caret back and drop the selection, so that one lift is swallowed.
+  let selAt = 0, selEl = null;
+  const sel = i => { try { i.select(); } catch { /* not selectable */ } };
+  list.addEventListener('focusin', e => { const i = e.target.closest?.('input[data-wlf]'); if (i) { selAt = Date.now(); selEl = i; sel(i); } });
+  list.addEventListener('mouseup', e => { if (e.target === selEl && Date.now() - selAt < 500) { e.preventDefault(); sel(selEl); selAt = 0; } });
   list.addEventListener('input', e => { const i = e.target.closest?.('input[data-wlf]'); const card = i?.closest('[data-wlex]'); if (card) hint(card); });
 }
 
