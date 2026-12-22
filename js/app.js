@@ -7,6 +7,7 @@ import { videoHtml } from './exvideos.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import * as store from './store.js';
 import { makeRetry } from './sync-retry.js';
+import { initDrafts } from './drafts.js';
 import * as REL from './reliability.js'; // 22 Dec 2026: save and load notices (docs/roadmap/reliability.md)
 import * as SD from './signup-draft.js';
 import * as PC from './plan-change.js'; // Keep / Adjust / Move / Rest, one generic today-only change (complete brief, section 9)
@@ -385,6 +386,7 @@ function otherWindow(kind = store.saveProblem()) {
   try { if ($('#workout')?.classList.contains('on')) renderWorkLog(); } catch {}
 }
 store.watch(({ kind }) => otherWindow(kind));
+try { initDrafts({ owner: () => S.ownerUid || null, saved: () => { try { return JSON.stringify(S); } catch { return ''; } }, ask: (m, l, f) => toastAct(m, l, f) }); } catch (e) { console.warn('drafts', e); } // 22 Dec 2026 (reliability.md): typed notes and messages survive a reload (js/drafts.js)
 setTimeout(() => { try { REL.loadNotice(store); } catch (e) { console.warn('load notice', e); } }, 1500); // 22 Dec 2026 (reliability.md): saved data that could not be read at start
 ErrorLog.install();
 initCalm({ S, persist: () => persist(), toast: m => toast(m) });
