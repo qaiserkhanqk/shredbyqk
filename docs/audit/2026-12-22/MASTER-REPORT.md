@@ -153,8 +153,4 @@ clinician did not give, so every health rule built from this audit follows two t
 
 ## 5. What was fixed after this audit
 
-See `FIXES.md` (written when the fix branches are merged and tested).
-
-## 6. Research summaries still to add
-
-Sport science and rehab (`R1-…md`); women's health, mind and nutrition (`R3-…md`).
+See `FIXES.md`: what changed, what waits for a named reviewer, the decisions only QK can make, and the test results.
