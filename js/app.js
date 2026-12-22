@@ -1062,9 +1062,11 @@ function todayAdjust(o = {}) {
   // their number; safety limits (how they feel, sore spot, urgent bloods, kit) still do (13 Dec 2026 review, T01).
   // 23 Dec 2026 (audit §6): one decision, one explanation. Every source still counts (lightest weight, fewest sets),
   // but the member reads one reason: the note of the source that set today's weight (js/one-reason.js).
-  const parts = [r && r.load < 1 ? r : null, lighterToday() ? CYCLE_LIGHTER : null, (() => { try { return dayBrainUI.planAdjust(); } catch { return null; } })(), o.own ? null : personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []), (() => { try { return learnMod.adjust(learnedNow()); } catch { return null; } })()];
+  const brain = (() => { try { return dayBrainUI.planAdjust(); } catch { return null; } })();
+  const parts = [r && r.load < 1 ? r : null, lighterToday() ? CYCLE_LIGHTER : null, o.own ? null : personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []), (() => { try { return learnMod.adjust(learnedNow()); } catch { return null; } })(), brain]; // same order as before, so the numbers and level are unchanged
   const all = personal.combine(...parts);
-  return bpUI.adjust(all ? { ...all, note: oneReason(parts) } : null); // an urgent blood result: no added sets that week
+  // For the wording, her own check-in and choice come first, then the app's reading of the day, then the standing ramps.
+  return bpUI.adjust(all ? { ...all, note: oneReason([parts[0], parts[1], brain, ...parts.slice(2, 6)]) } : null); // an urgent blood result: no added sets that week
 }
 // One exercise's weight today: the day's adjustment, 80% for two weeks after a sore spot clears, the home-weights ceiling.
 function adjustKg(id, kg, cls, o = {}) {
