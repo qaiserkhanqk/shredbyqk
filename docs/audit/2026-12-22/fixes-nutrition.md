@@ -83,3 +83,11 @@ everything else, so it cannot bring back a food a guard keeps out. Thresholds ar
 - New stored fields sit inside keys that are already personal (`food.showNonHalal`, `food.learn`, `profile.doctorAgreedCut`, new ids in `profile.healthFlags`). No new top-level key, so `js/owner.js` needed no entry. They travel with `profile` and `food` as before.
 - `CACHE` in `sw.js` was not bumped. New files are in the precache.
 - The weekly report's water score is unchanged: it already used the same number.
+
+## Tests run (22 Dec 2026, evening)
+
+- Every test in `test:unit`: 578 files run, 0 failed (after the last code change).
+- New unit tests: `halal` 50 checks, `nutrition-conditions` 45, `nutrition-targets` 43, `food-care` 42; `health-profile` 26. All pass.
+- Browser: `tests/food-care-ui.cjs` (new) 34 checks, all pass. `tests/food.e2e.cjs` 264 checks, all pass, after one deliberate update (the supplement guide no longer lists vitamin D for everyone; comment dated 23 Dec 2026).
+- Not run: the other browser tests (`food-journeys-1218`, `nutrition-layout-1215`, `food-urdu-rtl`, `supp-gate-ui`, `e2e.cjs` and the rest of `test:e2e`). The shared browser queue took about 25 minutes a run.
+- Not checked: Urdu strings for the new cards (they are English only), a real phone, and the merge with the journey and mind-cycle branches.
