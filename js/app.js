@@ -67,6 +67,7 @@ import { decideLegacy, restoredLegacy } from './setsync.js'; // QK decision K (2
 import { decideShare, shareStatus, rehabRecord, recordCsv, exportName, endShare, endedCopies, removeEndedCopy } from './rehab-share.js';
 import { imagingOn, scanRulesOn } from './rehab-imaging.js'; // scan reports in rehab intake: flag OFF until QK approves (docs/medgemma2-recommendation.html)
 import * as IMG from './rehab-imaging-ui.js';
+import * as REHABNOW from './rehab-now-ui.js'; // 22 Dec 2026 (five-star, rehab): the hold leads, sessions by week, dated trend, why lines
 import * as SCAN from './rehab-scan-ui.js'; // tick-list rules: change the plan only with scanRules on (off until QK + physio sign docs/scan-rules-evidence.html)
 import { decide as scanDecide, filterExercises as scanFilter, phaseAllowed as scanPhaseOk } from './rehab-scan-rules.js';
 import { OUTCOME_MEASURES, measuresFor, recordOutcome, outcomeTrend, trendWords, LICENCE_NOTE } from './outcomes.js';
@@ -5275,6 +5276,8 @@ const ACT_HINTS = {
 function renderRehab() {
   const p = plan(), ik = S.rehab.intake;
   $('#rehabStart').hidden = !!p; $('#rehabActive').hidden = !p;
+  // 22 Dec 2026 (five-star, rehab): a programme this version does not know used to throw here and leave a blank screen.
+  if (p && !COND[p.cond]) { $('#rehabTitle').textContent = 'Rehab'; $('#rehabActive').innerHTML = REHABNOW.unknownHtml(); return; }
   $('#rehabTitle').textContent = p ? condOf(p).name : 'Start a rehab programme';
   if (p) return renderRehabDashboard();
   syncRehabReminders(); // no programme: cancels any scheduled rehab reminders
@@ -5295,6 +5298,7 @@ function renderRehab() {
       <span class="tags"><span class="pill">${c.phases.length} phases</span>${c.tests.length ? `<span class="pill cam">${c.tests.length} camera test${c.tests.length > 1 ? 's' : ''}</span>` : ''}${c.postOp ? '<span class="pill voice">After surgery: follow your physio</span>' : ''}</span></button>`).join('')}
     ${rehabArea === 'General' ? '<div id="walkStart"></div>' : ''}`;
   if (rehabArea === 'General') progMod().then(m => m.fillWalking($('#walkStart')));
+  REHABNOW.mountPast($('#condList'), { S, open: openReport }); // 22 Dec 2026: an ended programme's record can still be opened, printed and exported
 }
 document.addEventListener('click', e => { if (e.target?.id !== 'endedRemove') return; const ended = endedCopies(S.rehab)[0]; if (ended && removeEndedCopy(S.rehab, ended, { owner: S.ownerUid || cloud?.uid || null })) { persist(); renderRehab(); toast('Their copy will be deleted at the next sync'); if (cloud?.signedIn) syncNow(); } });
 $('#areaChips').onclick = e => { const b = e.target.closest('[data-area]'); if (b) { rehabArea = b.dataset.area; renderRehab(); } };
@@ -5763,6 +5767,9 @@ function renderRehabDashboard() {
   $('#remindBtn').onclick = openRemind;
   $('#measureWait') && ($('#measureWait').onclick = () => { const el = $('#rehabActive .crit:not(.met)'); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.classList.add('flash'); setTimeout(() => el?.classList.remove('flash'), 1600); });
   $('#shareBtn') && ($('#shareBtn').onclick = openShare);
+  // 22 Dec 2026 (five-star, rehab): js/rehab-now-ui.js puts the hold first, holds the exercise rows under a stop, and adds
+  // sessions by week, the dated trend and the why lines. It reads this screen's own list and saves nothing.
+  REHABNOW.mountRehabNow($('#rehabActive'), { S, scan, list: rng.list, changes: rng.changes, flare: flareOn(S, p), save: saveFile, fileName: () => exportName(rehabRecord(p, S.profile), 'csv').replace(/\.csv$/, '') });
   syncRehabReminders();
 }
 
@@ -6170,17 +6177,20 @@ async function saveFile(name, text, type) {
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-function openReport() {
-  const d = reportData(plan(), S.profile), text = reportText(d), html = reportHtml(d);
+function openReport(rp = plan()) { // 22 Dec 2026 (five-star, rehab): also opens an ended programme (js/rehab-now-ui.js mountPast); adds the dated rows and sessions by week
+  if (!rp || !COND[rp.cond] || rp instanceof Event) rp = plan(); if (!rp) return;
+  const d = reportData(rp, S.profile), text = [reportText(d), REHABNOW.recordText(rp)].filter(Boolean).join('\n\n'), html = reportHtml(d) + REHABNOW.recordHtml(rp);
   $('#reportPrint').innerHTML = html;
   openSheet(`<div><span class="eyebrow">Share with your physio</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Progress report</h2>
     <p class="muted small" style="margin:6px 0 0">Send it before a visit, or show it on your phone. It holds your name, injury and results, so only share it with people you choose.</p></div>
     <div class="report-preview">${html}</div>
     <div class="btn-row"><button class="cta" type="button" id="rpShare">Share as text</button><button class="ghost" type="button" id="rpPrint">Print or save as PDF</button></div>
     <div class="btn-row"><button class="ghost" type="button" id="rpCsv">Export data (CSV)</button><button class="ghost" type="button" id="rpJson">Export everything (JSON)</button></div>
+    <div class="btn-row"><button class="ghost" type="button" id="rpTrend">Pain and function by date (CSV)</button></div>
     <p class="muted small" style="margin:0">For your physio's own system: every measurement, check-in, score and log entry, with how and by whom it was recorded.</p><p class="note" id="rpMsg"></p>`);
-  $('#rpCsv').onclick = () => { const r = rehabRecord(plan(), S.profile); saveFile(exportName(r, 'csv'), recordCsv(r), 'text/csv'); };
-  $('#rpJson').onclick = () => { const r = rehabRecord(plan(), S.profile); saveFile(exportName(r, 'json'), JSON.stringify(r, null, 2), 'application/json'); };
+  $('#rpCsv').onclick = () => { const r = rehabRecord(rp, S.profile); saveFile(exportName(r, 'csv'), recordCsv(r), 'text/csv'); };
+  $('#rpTrend').onclick = () => saveFile(exportName(rehabRecord(rp, S.profile), 'csv').replace(/\.csv$/, '-by-date.csv'), REHABNOW.trendCsv(rp), 'text/csv');
+  $('#rpJson').onclick = () => { const r = rehabRecord(rp, S.profile); saveFile(exportName(r, 'json'), JSON.stringify(r, null, 2), 'application/json'); };
   $('#rpShare').onclick = async () => {
     try {
       if (navigator.share) await navigator.share({ title: 'Rehab progress report', text });
