@@ -10,7 +10,7 @@
 // Report text is untrusted: it is matched and shown as text only. No network, no storage, no clock (pass `now`).
 // Tests: tests/bloodimport.test.mjs.
 import * as B from './bloods.js';
-import { readSections } from './bloodread.js';
+import { readSections, samePerson } from './bloodread.js';
 
 export const DRAFT_V = 1;
 const hash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
@@ -24,6 +24,7 @@ export const UNCERTAIN_WORDS = Object.freeze({
   'date-not-collection': 'This is not marked as the sample date on the report. Check the day the blood was taken.',
   'no-date': 'No date found. Pick the day the blood was taken.',
   'conflict': 'This test is printed twice with different values. Tick only the right one.',
+  'check-year': 'The year is printed with two digits and reads as some years ago. If the edge of the page was cut off it may be wrong. Check the year.',
   'pick-value': 'The report prints more than one number here and no heading says which is the result. Pick the one printed as your result.',
   'previous-column': 'The report also prints a previous value. It has no date here, so it is not saved as a result.',
   'one-value-two-columns': 'The table has a previous and a current column but only one number is printed. Check it is in the current column.',
@@ -35,7 +36,7 @@ export const UNCERTAIN_WORDS = Object.freeze({
 // A row keeps what ties its value to the page: the printed line, the column heading and column name, and any previous
 // value printed beside it (context only: it has no date here, so it is never saved as a result). A row with `choices`
 // has no value yet: the report printed more than one number and nothing says which is the result (pickValue).
-const rowOf = (h, n) => ({ rid: 'r' + n, id: h.id, name: h.name, line: txt(h.line), rawValue: txt(h.rawValue ?? h.value ?? '', 24), value: h.value == null ? '' : String(h.value), unit: h.unit || '', q: h.q || '',
+const rowOf = (h, n) => ({ ...(h.page != null ? { page: h.page } : {}), rid: 'r' + n, id: h.id, name: h.name, line: txt(h.line), rawValue: txt(h.rawValue ?? h.value ?? '', 24), value: h.value == null ? '' : String(h.value), unit: h.unit || '', q: h.q || '',
   labLow: h.labLow != null ? String(h.labLow) : '', labHigh: h.labHigh != null ? String(h.labHigh) : '', uncertain: [...(h.uncertain || [])], ok: false,
   ...(h.column ? { column: { header: txt(h.column.header, 140), name: txt(h.column.name, 40), index: h.column.index } } : {}),
   ...(h.previous ? { previous: { value: h.previous.value, raw: txt(h.previous.raw, 24), column: txt(h.previous.column, 40), date: null } } : {}),
@@ -52,17 +53,37 @@ export function pickDate(draft, ci, date) {
 }
 
 /** Lines of text from a report → a draft to check. source: 'pdf' | 'photo' | 'paste' | 'scan'. */
-export function draftFrom(lines = [], { now = Date.now(), source = 'pdf', pages = 1 } = {}) {
-  const s = readSections(lines, now); let n = 0;
+export function draftFrom(lines = [], { now = Date.now(), source = 'pdf', pages = 1, pageOf = null } = {}) {
+  const s = readSections(lines, now, { pageOf }); let n = 0;
   const collections = s.collections.map(c => {
     const rows = c.rows.map(h => { const r = rowOf(h, n++); if (c.conflicts.includes(h.id)) r.uncertain.push('conflict'); return r; });
     for (const x of c.needUnit) rows.push({ ...rowOf({ ...x, uncertain: ['no-unit'] }, n++), unit: '' });
     return { key: c.key, date: c.date || '', time: c.time || '', dateKind: c.dateKind, dateLine: txt(c.dateLine, 90), specimen: txt(c.specimen, 40), corrected: !!c.corrected, isCorrection: false, oneDraw: false,
-      dateWhy: !c.date ? 'no-date' : c.dateKind !== 'collected' ? 'date-not-collection' : '', ...(c.dateChoices ? { dateChoices: c.dateChoices } : {}), rows, unreadable: c.unreadable.slice(0, 40) };
+      // A two-digit year that lands more than two years back ("10 Dec 20") may be an old report or a date cut off at the
+      // edge of the page: the app does not decide, she confirms or changes it. [J] two years: QK to confirm.
+      dateWhy: !c.date ? 'no-date' : c.dateKind !== 'collected' ? 'date-not-collection' : c.shortYear && now - Date.parse(`${c.date}T12:00:00`) > 2 * 365 * 864e5 ? 'check-year' : '',
+      ...(c.dateChoices ? { dateChoices: c.dateChoices } : {}), ...(c.member ? { member: txt(c.member, 60) } : {}), rows, unreadable: c.unreadable.slice(0, 40) };
   });
   return { v: DRAFT_V, id: 'imp-' + hash(lines.join('\n') + now), source, pages, createdAt: now, patient: s.patient ? { name: txt(s.patient.name, 60), line: txt(s.patient.line) } : null, memberOk: false,
-    collections, other: s.other.slice(0, 200).map(o => ({ line: txt(o.line), key: o.key, ...(o.name ? { name: o.name } : {}) })), lines: s.lines };
+    ...(s.members?.length > 1 ? { members: s.members.map(m => ({ name: txt(m.name, 60), line: txt(m.line), pages: m.pages })) } : {}),
+    collections, other: s.other.slice(0, 200).map(o => ({ line: txt(o.line), key: o.key, ...(o.name ? { name: o.name } : {}), ...(o.member ? { member: txt(o.member, 60) } : {}) })), lines: s.lines };
 }
+/**
+ * One file, more than one person (Edition 2 §4A step 6). A sample is hers when its printed name matches the full name
+ * on her profile, or when she has said so herself (claimMember). Every other sample is set aside: it cannot be saved,
+ * whatever is ticked, and nothing from it is kept in her record.
+ * @returns {{ ci, member, rows, pages: number[] }[]} the samples set aside
+ */
+export function setAside(draft, profileName = '') {
+  if (!(draft?.members?.length > 1)) return [];
+  const mine = n => sameName(n, profileName) || (draft.mine || []).some(m => samePerson(m, n));
+  return draft.collections.map((c, ci) => ({ ci, member: c.member || '', rows: c.rows.length, pages: [...new Set(c.rows.map(r => r.page).filter(p => p != null))].sort((a, b) => a - b) })).filter(x => !mine(x.member));
+}
+/** She says a printed name is hers (her own tap; one name at a time). */
+export function claimMember(draft, name) { if (!(draft?.members || []).some(m => m.name === name)) return false; draft.mine = [...new Set([...(draft.mine || []), name])]; return true; }
+export function unclaimMember(draft, name) { draft.mine = (draft.mine || []).filter(m => m !== name); return true; }
+/** She confirms a date the app flagged (check-year). */
+export function confirmDate(draft, ci) { const c = draft?.collections?.[ci]; if (!c || c.dateWhy !== 'check-year') return false; c.dateWhy = ''; c.dateOk = true; return true; }
 /** An empty draft for typing a report in by hand (side-by-side with the picture, which is never stored). */
 export function emptyDraft({ now = Date.now(), source = 'manual', date = '' } = {}) {
   return { v: DRAFT_V, id: 'imp-' + hash('manual' + now), source, pages: 1, createdAt: now, patient: null, memberOk: true,
@@ -120,12 +141,17 @@ export function drawFor(log = [], col, entries = []) {
 export function planSave(log = [], draft, { now = Date.now(), profileName = '' } = {}) {
   const problems = [], all = [], draws = [], matches = [];
   if (!draft || draft.v !== DRAFT_V) return { ok: false, problems: ['Nothing to save.'], entries: [], log, added: 0, same: 0, updated: 0, conflicts: 0, draws, matches, fp: '' };
-  if (draft.patient?.name && !draft.memberOk && !sameName(draft.patient.name, profileName)) problems.push('Confirm this report is yours.');
+  const multi = draft.members?.length > 1, aside = setAside(draft, profileName), asideCi = new Set(aside.map(x => x.ci));
+  // One name printed: she confirms it is hers. Several names: one tick cannot cover them all; she says which name is hers.
+  if (!multi && draft.patient?.name && !draft.memberOk && !sameName(draft.patient.name, profileName)) problems.push('Confirm this report is yours.');
+  if (multi && aside.length === draft.collections.length) problems.push('This file has results for more than one person. Say which name is yours.');
   let out = log.slice(), added = 0, same = 0, updated = 0, conflicts = 0, ticked = 0;
   for (const c of draft.collections) {
+    if (asideCi.has(draft.collections.indexOf(c))) continue; // another person's page: never saved
     const rows = c.rows.filter(r => r.ok); if (!rows.length) continue;
     ticked += rows.length;
     if (!validDay(c.date)) { problems.push('Pick the day the blood was taken.'); continue; }
+    if (c.dateWhy === 'check-year') { problems.push(`Check the year of the sample date (${c.date.slice(0, 4)}).`); continue; }
     const es = [];
     for (const row of rows) {
       if (row.uncertain.includes('pick-value')) { problems.push(`${row.name}: pick which printed number is your result.`); continue; }
@@ -150,8 +176,8 @@ export function planSave(log = [], draft, { now = Date.now(), profileName = '' }
     out = mg.log; added += mg.added; same += mg.same; updated += mg.updated; conflicts += mg.conflicts;
     all.push(...entries); draws.push({ draw: d.draw, date: c.date, time: c.time || '', n: entries.length, known: d.known });
   }
-  if (!ticked) problems.push('Tick each result that matches your report first.');
-  return { ok: !problems.length, problems: [...new Set(problems)], entries: all, log: out, added, same, updated, conflicts, draws, matches, fp: draft.id };
+  if (!ticked && !(multi && aside.length === draft.collections.length)) problems.push('Tick each result that matches your report first.');
+  return { ok: !problems.length, problems: [...new Set(problems)], entries: all, log: out, added, same, updated, conflicts, draws, matches, setAside: aside, fp: draft.id };
 }
 // A printed name counts as the member's own only when the profile holds a full name (two words or more) and every word
 // of it is printed on the report. A first name alone is shared by too many relatives: then the person is asked.
@@ -164,10 +190,13 @@ export function applySave(S, draft, { now = Date.now() } = {}) {
   const plan = planSave(lg.bloods, draft, { now, profileName: S.profile?.name });
   if (!plan.ok) return plan;
   lg.bloods = plan.log;
-  (lg.reports ||= []).push({ at: Number.isFinite(atOf(draft.collections[0])) ? atOf(draft.collections[0]) : now, savedAt: now, pages: draft.pages, n: plan.entries.length, added: plan.added, source: draft.source, draws: plan.draws.map(d => d.draw), import: draft.id });
+  const asideCi = new Set((plan.setAside || []).map(x => x.ci)), firstMine = draft.collections.find((c, i) => !asideCi.has(i)) || draft.collections[0];
+  (lg.reports ||= []).push({ at: Number.isFinite(atOf(firstMine)) ? atOf(firstMine) : now, savedAt: now, pages: draft.pages, n: plan.entries.length, added: plan.added, source: draft.source, draws: plan.draws.map(d => d.draw), import: draft.id });
   // Rows the app does not recognise: kept as text with their sample date, shown under "Other results". Never scored.
   const seen = new Set((lg.otherRows ||= []).map(o => `${o.date}|${o.line}`));
-  for (const o of draft.other) { const c = draft.collections.find(x => x.key === o.key) || draft.collections[0]; const k = `${c?.date || ''}|${o.line}`; if (!seen.has(k)) { seen.add(k); lg.otherRows.push({ line: o.line, date: c?.date || '', savedAt: now, import: draft.id }); } }
+  for (const o of draft.other) { const c = draft.collections.find(x => x.key === o.key) || firstMine;
+    if (asideCi.has(draft.collections.indexOf(c)) || (o.member && (plan.setAside || []).some(x => x.member === o.member))) continue; // another person's page: nothing of it is kept
+    const k = `${c?.date || ''}|${o.line}`; if (!seen.has(k)) { seen.add(k); lg.otherRows.push({ line: o.line, date: c?.date || '', savedAt: now, import: draft.id }); } }
   lg.otherRows = lg.otherRows.slice(-400);
   lg.lastReportAt = now; lg.importDraft = null;
   return plan;

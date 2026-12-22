@@ -3169,6 +3169,8 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 .bi-picks button { min-height: 44px; min-width: 64px; font-variant-numeric: tabular-nums; }
 .bi-colhead .bi-snip { display: inline; }
 .bi-match { border-left: 3px solid var(--warn); padding-left: 10px; }
+.bi-aside { border: 1px dashed var(--line, currentColor); border-radius: 12px; padding: 12px; opacity: .9; }
+.bi-member.stack { gap: 6px; }
 .bi-edit { display: grid; gap: 8px; padding: 8px 0; }
 .bi-col { gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .bi-member { display: grid; gap: 4px; padding: 8px; border-radius: var(--r-md); border: 1px solid var(--line); }

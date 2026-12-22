@@ -94,13 +94,28 @@ function* tokens(s) {
 }
 
 /** Text fragments of one content stream: [{ x, y, size, text }]. fonts: { name: { width, map } | null }. */
+// 22 Dec 2026 (QK one-phone brief Edition 2, §4A): two things real lab-portal PDFs do that the first version missed.
+//   1. The page's own transform (`cm`): browsers and many report tools flip the y-axis, so text further down the page has
+//      a LARGER y in text space. Without the transform the lines came out bottom-to-top, and a sample date was then read
+//      after the results printed under it. Positions are now taken through the transform, so the top of the page is first.
+//   2. Real glyph widths (/Widths, /W): the width of a run was guessed as half the font size per letter, so wide capitals
+//      were split ("BRA VO"). With the font's own widths a space is added only where the page leaves a real gap.
 export function fragments(content, fonts = {}) {
   const out = []; let tm = [1, 0, 0, 1, 0, 0], tlm = tm.slice(), font = null, size = 10, leading = 0, stack = [], arr = null;
+  let ctm = [1, 0, 0, 1, 0, 0]; const saved = [];
+  const mul = (m, c) => [m[0] * c[0] + m[1] * c[2], m[0] * c[1] + m[1] * c[3], m[2] * c[0] + m[3] * c[2], m[2] * c[1] + m[3] * c[3], m[4] * c[0] + m[5] * c[2] + c[4], m[4] * c[1] + m[5] * c[3] + c[5]];
+  // Width of a shown string in text space (font units → size), from the font's own widths when it has them.
+  const widthOf = (str, text) => { const f = fonts[font];
+    if (!f || !f.gw) return text.length * size * 0.5;
+    let w = 0; for (let i = 0; i + f.width <= str.length; i += f.width) { let code = 0; for (let k = 0; k < f.width; k++) code = code * 256 + str.charCodeAt(i + k); w += f.gw.get(code) ?? f.dw; }
+    return w / 1000 * size; };
   const decode = str => {
     const f = fonts[font]; if (!f || !f.map.size) return str;
     let t = ''; for (let i = 0; i + f.width <= str.length; i += f.width) { let code = 0; for (let k = 0; k < f.width; k++) code = code * 256 + str.charCodeAt(i + k); t += f.map.get(code) ?? ''; } return t;
   };
-  const show = str => { const text = decode(str); if (text) out.push({ x: tm[4], y: tm[5], size: size * Math.abs(tm[3] || tm[0] || 1), text }); tm = [...tm.slice(0, 4), tm[4] + text.length * size * 0.5 * (tm[0] || 1), tm[5]]; };
+  const advance = w => { tm = [...tm.slice(0, 4), tm[4] + w * tm[0], tm[5] + w * tm[1]]; };
+  const show = str => { const text = decode(str), w = widthOf(str, text), m = mul(tm, ctm), sx = Math.hypot(m[0], m[1]) || 1, sy = Math.hypot(m[2], m[3]) || 1;
+    if (text) out.push({ x: m[4], y: m[5], size: size * sy, text, w: w * sx, measured: !!fonts[font]?.gw }); advance(w); };
   const newline = (tx, ty) => { tlm = [tlm[0], tlm[1], tlm[2], tlm[3], tlm[4] + tx * tlm[0] + ty * tlm[2], tlm[5] + tx * tlm[1] + ty * tlm[3]]; tm = tlm.slice(); };
   for (const k of tokens(content)) {
     if (k.t === '[') { arr = []; continue; }
@@ -109,6 +124,9 @@ export function fragments(content, fonts = {}) {
     if (k.t !== 'op') { stack.push(k); continue; }
     const a = stack.map(x => x.v); stack = [];
     switch (k.v) {
+      case 'q': saved.push(ctm); break;
+      case 'Q': if (saved.length) ctm = saved.pop(); break;
+      case 'cm': { const m = a.slice(-6).map(Number); if (m.length === 6 && m.every(Number.isFinite)) ctm = mul(m, ctm); break; }
       case 'BT': tm = [1, 0, 0, 1, 0, 0]; tlm = tm.slice(); break;
       case 'Tf': font = a[a.length - 2]; size = +a[a.length - 1] || size; break;
       case 'Tm': tm = a.slice(-6).map(Number); tlm = tm.slice(); break;
@@ -119,11 +137,39 @@ export function fragments(content, fonts = {}) {
       case 'Tj': if (typeof a[0] === 'string') show(a[0]); break;
       case "'": newline(0, -leading); if (typeof a[0] === 'string') show(a[0]); break;
       case '"': newline(0, -leading); if (typeof a[2] === 'string') show(a[2]); break;
-      case 'TJ': { const xs = a[0] || []; let s = ''; for (const x of xs) { if (x.t === 'str') s += x.v; else if (x.t === 'num' && x.v < -200 && s) { show(s); s = ''; } } if (s) show(s); break; }
+      case 'TJ': { const xs = a[0] || [];
+        if (fonts[font]?.gw) { for (const x of xs) { if (x.t === 'str') show(x.v); else if (x.t === 'num') advance(-x.v / 1000 * size); } break; } // real widths: every piece sits where the page puts it
+        let s = ''; for (const x of xs) { if (x.t === 'str') s += x.v; else if (x.t === 'num' && x.v < -200 && s) { show(s); s = ''; } } if (s) show(s); break; }
       default: break;
     }
   }
   return out;
+}
+
+/** A font's own glyph widths, in 1/1000 of the font size: { gw: Map(code → width), dw, simple } or null when it has none.
+ *  Simple fonts: /FirstChar + /Widths. Composite (Type0) fonts: /DW and /W on the descendant font. */
+export function glyphWidths(objs, dict) {
+  const deref = v => { const r = /^\s*(\d+)\s+\d+\s+R/.exec(v || ''); return r ? (objs[+r[1]]?.dict || '') : (v || ''); };
+  const gw = new Map();
+  const desc = /\/DescendantFonts\s*(\[[^\]]*\]|\d+\s+\d+\s+R)/.exec(dict)?.[1];
+  if (desc) {
+    const first = /(\d+)\s+\d+\s+R/.exec(desc[0] === '[' ? desc : deref(desc)), cid = first ? (objs[+first[1]]?.dict || '') : '';
+    const dw = +(/\/DW\s+(-?[\d.]+)/.exec(cid)?.[1] ?? 1000);
+    let w = /\/W\s*(\[[\s\S]*\]|\d+\s+\d+\s+R)/.exec(cid)?.[1] || ''; if (/^\d+\s+\d+\s+R/.test(w)) w = deref(w);
+    // /W [ c [w w ...]  c_first c_last w ... ]: read with a small scanner so nested brackets are right.
+    const toks = (w.match(/\[|\]|-?\d*\.?\d+/g) || []); let i = toks[0] === '[' ? 1 : 0;
+    while (i < toks.length && toks[i] !== ']') {
+      const c = +toks[i++];
+      if (toks[i] === '[') { i++; let k = 0; while (i < toks.length && toks[i] !== ']') gw.set(c + k++, +toks[i++]); i++; }
+      else { const last = +toks[i++], wv = +toks[i++]; if (!Number.isFinite(last) || !Number.isFinite(wv)) break; for (let k = c; k <= last && k - c < 70000; k++) gw.set(k, wv); }
+    }
+    return gw.size || /\/DW/.test(cid) ? { gw, dw, simple: false } : null;
+  }
+  const fc = /\/FirstChar\s+(\d+)/.exec(dict), wm = /\/Widths\s*(\[[^\]]*\]|\d+\s+\d+\s+R)/.exec(dict);
+  if (!fc || !wm) return null;
+  const arr = (/^\d+\s+\d+\s+R/.test(wm[1]) ? deref(wm[1]) : wm[1]).match(/-?\d*\.?\d+/g) || [];
+  arr.forEach((v, k) => gw.set(+fc[1] + k, +v));
+  return gw.size ? { gw, dw: 0, simple: true } : null;
 }
 
 /** Fragments → lines: top of the page first, then left to right; a gap between fragments becomes a space. */
@@ -135,7 +181,7 @@ export function toLines(frags) {
   }
   return rows.sort((a, b) => b.y - a.y).map(r => {
     const xs = r.items.sort((a, b) => a.x - b.x); let line = '', end = -1e9;
-    for (const f of xs) { if (line && f.x - end > f.size * 0.2 && !/\s$/.test(line) && !/^\s/.test(f.text)) line += ' '; line += f.text; end = f.x + f.text.length * f.size * 0.5; }
+    for (const f of xs) { if (line && f.x - end > f.size * 0.2 && !/\s$/.test(line) && !/^\s/.test(f.text)) line += ' '; line += f.text; end = f.x + (f.w != null ? f.w : f.text.length * f.size * 0.5); }
     return line.replace(/\s+/g, ' ').trim();
   }).filter(Boolean);
 }
@@ -157,7 +203,8 @@ export async function pdfLines(buf, { maxPages = 60 } = {}) {
     let fd = /\/Font\s*<<([\s\S]*?)>>/.exec(r || '')?.[1]; const fref = ref(r, 'Font'); if (!fd && fref != null) fd = objs[fref]?.dict || '';
     const out = {};
     for (const m of (fd || '').matchAll(/\/([^\s/<>\[\]()]+)\s+(\d+)\s+\d+\s+R/g)) {
-      const num = +m[2]; if (!(num in fontOf)) { const tu = ref(objs[num]?.dict, 'ToUnicode'); fontOf[num] = tu != null && objs[tu]?.stream ? (cmapCache[tu] ||= parseCMap(objs[tu].stream)) : null; }
+      const num = +m[2]; if (!(num in fontOf)) { const tu = ref(objs[num]?.dict, 'ToUnicode'); const cm = tu != null && objs[tu]?.stream ? (cmapCache[tu] ||= parseCMap(objs[tu].stream)) : null;
+        const gw = glyphWidths(objs, objs[num]?.dict || ''); fontOf[num] = cm ? { ...cm, ...(gw || {}) } : gw && gw.simple ? { width: 1, map: new Map(), ...gw } : null; }
       out[m[1]] = fontOf[num];
     }
     return out;
@@ -170,8 +217,9 @@ export async function pdfLines(buf, { maxPages = 60 } = {}) {
   const root = ref(src.slice(src.lastIndexOf('trailer')), 'Root') ?? Object.keys(objs).map(Number).find(n => /\/Type\s*\/Catalog/.test(objs[n].dict));
   if (root != null) walk(ref(objs[root]?.dict, 'Pages'));
   if (!order.length) for (const [n, o] of Object.entries(objs)) if (isPage(o)) order.push(+n);
-  const lines = []; let textPages = 0;
+  const lines = [], pageOf = []; let textPages = 0, pageNo = 0; // pageOf[i]: the page (1-based) lines[i] is printed on
   for (const pn of order.slice(0, maxPages)) {
+    pageNo++;
     const pd = objs[pn].dict;
     let res = /\/Resources\s*(<<[\s\S]*>>|\d+\s+\d+\s+R)/.exec(pd)?.[1] || '';
     if (!res) { const parent = ref(pd, 'Parent'); res = /\/Resources\s*(<<[\s\S]*>>|\d+\s+\d+\s+R)/.exec(objs[parent]?.dict || '')?.[1] || ''; }
@@ -180,9 +228,9 @@ export async function pdfLines(buf, { maxPages = 60 } = {}) {
     const content = ids.map(i => objs[i]?.stream || '').join('\n');
     const ls = toLines(fragments(content, fonts)).filter(l => /[A-Za-z]{2}/.test(l));
     if (ls.length) textPages++;
-    lines.push(...ls);
+    lines.push(...ls); for (let k = 0; k < ls.length; k++) pageOf.push(pageNo);
   }
-  return { lines, pages: Math.min(order.length, maxPages), textPages, image: !textPages };
+  return { lines, pageOf, pages: Math.min(order.length, maxPages), textPages, image: !textPages };
 }
 
 /**

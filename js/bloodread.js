@@ -307,39 +307,65 @@ const NOT_ROW = /\b(tel|phone|fax|mobile|page\s+\d|mr\s*no|mrn|invoice|passport|
  * Report text is untrusted data: it is only ever matched and shown as text.
  * @returns {{ collections: [{ key, date, time, dateKind, dateLine, specimen, corrected, rows, needUnit, unreadable, conflicts }], other: [{ line, key }], patient: { name, line }|null, lines: number }}
  */
-export function readSections(lines = [], now = Date.now()) {
-  const raw = lines.map(clean).filter(Boolean).slice(0, 6000), L = raw.map(norm);
+// A patient-name label (strict: "Doctor Name:", "Test Name:", "Lab Name:" are not patients).
+const PATIENT_RE = /(?:^|[^A-Za-z])(?:patient(?:'s)?\s*name|name\s+of\s+(?:the\s+)?patient|patient)\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{1,60})|^\s*name\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{1,60})/i;
+const nameWords = n => String(n || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !/^(mr|mrs|ms|miss|dr|mst|master|md|bin|bint|binte|s\/o|d\/o|w\/o)$/.test(w));
+/** Two printed names are one person when every word of the shorter is in the longer ("Ms Test Member Alpha" / "TEST MEMBER ALPHA"). */
+export const samePerson = (a, b) => { const x = nameWords(a), y = nameWords(b), [s, l] = x.length <= y.length ? [x, y] : [y, x]; return s.length > 0 && s.every(w => l.includes(w)); };
+/**
+ * @param {{ pageOf?: number[] }} [opts] pageOf[i] = the page (1-based) that lines[i] came from, when known. Each row then
+ *   keeps its page, and a page that prints one patient name belongs to that person whatever order the pages arrive in.
+ */
+export function readSections(lines = [], now = Date.now(), { pageOf = null } = {}) {
+  const kept = lines.map((l, i) => [clean(l), i]).filter(x => x[0]).slice(0, 6000);
+  const raw = kept.map(x => x[0]), L = raw.map(norm), pageAt = i => (pageOf && pageOf[kept[i][1]] != null ? pageOf[kept[i][1]] : null);
   const dates = datesIn(raw, now), heads = dates.filter(d => d.kind === 'collected');
   const fallback = heads.length ? null : findReportDate(raw, now);
   // The header in force on each line.
-  const ctxAt = [], groups = new Map(); let ctx = null, specimen = '', corrected = false, patient = null;
+  const ctxAt = [], groupsBy = [new Map()], members = [], nameAt = []; let ctx = null, specimen = '', corrected = false, patient = null, member = 0;
   const firstHead = heads[0] || null;
   const timeOf = h => { const m = TIME_RE.exec(raw[h.li].slice(raw[h.li].indexOf(h.text) + h.text.length)); if (!m) return ''; let hh = +m[1]; const ap = (m[3] || '').toLowerCase(); if (ap === 'pm' && hh < 12) hh += 12; if (ap === 'am' && hh === 12) hh = 0; return hh < 24 && +m[2] < 60 ? `${String(hh).padStart(2, '0')}:${m[2]}` : ''; };
   for (let i = 0; i < raw.length; i++) {
-    const h = heads.find(x => x.li === i); if (h) ctx = { date: h.date, time: timeOf(h), kind: 'collected', line: h.line };
+    const h = heads.find(x => x.li === i); if (h) ctx = { date: h.date, time: timeOf(h), kind: 'collected', line: h.line, ...(h.shortYear ? { shortYear: true } : {}) };
     const sp = /\b(?:specimen|sample)(?:\s+type)?\s*[:\-]\s*([A-Za-z][A-Za-z /()-]{1,40})/i.exec(raw[i]); if (sp && !/date|time|collect/i.test(sp[1])) specimen = sp[1].trim().split(/\s{2,}/)[0];
     if (/\b(corrected|amended|revised)\s+(report|result|copy)/i.test(raw[i])) corrected = true;
     if (!patient) { const pm = /\b(?:patient(?:'s)?\s*name|name\s+of\s+patient|patient|name)\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{1,60})/i.exec(raw[i]); if (pm) patient = { name: pm[1].split(/\s{2,}|\b(?:age|sex|gender|mr\b|mrn|dob|ref|date)\b/i)[0].trim(), line: raw[i].slice(0, 160) }; }
-    ctxAt.push({ c: ctx, specimen, corrected });
+    // Every patient name printed, in order (QK one-phone brief Edition 2, §4A step 6): a file may hold pages of two people.
+    { const pm = PATIENT_RE.exec(raw[i]), nm = pm && (pm[1] || pm[2] || '').split(/\s{2,}|\b(?:age|sex|gender|mrn|dob|ref|date|id|no)\b/i)[0].trim();
+      if (nm && nameWords(nm).length) { let mi = members.findIndex(m => samePerson(m.name, nm)); if (mi < 0) { members.push({ name: nm, line: raw[i].slice(0, 160), pages: [] }); mi = members.length - 1; }
+        if (mi !== member) { member = mi; if (members.length > 1) { ctx = h ? ctx : null; specimen = sp ? specimen : ''; corrected = false; } } // another person: the first person's date does not carry over
+        nameAt[i] = mi; } }
+    ctxAt.push({ c: ctx, specimen, corrected, member });
   }
-  const start = firstHead ? { date: firstHead.date, time: timeOf(firstHead), kind: 'collected', line: firstHead.line } : fallback ? { date: fallback.date, time: '', kind: fallback.kind, line: fallback.line } : { date: '', time: '', kind: 'none', line: '' };
+  // With page numbers, a page that prints exactly one name is that person's page from its first line (pages may arrive reversed).
+  if (pageOf && members.length > 1) {
+    const onPage = new Map(); nameAt.forEach((mi, i) => { const p = pageAt(i); if (p == null) return; (onPage.get(p) || onPage.set(p, new Set()).get(p)).add(mi); });
+    ctxAt.forEach((x, i) => { const set = onPage.get(pageAt(i)); if (set && set.size === 1) { const mi = [...set][0]; if (x.member !== mi) { x.member = mi; const first = heads.find(hd => pageAt(hd.li) === pageAt(i)); x.c = x.c && pageAt(heads.find(hd => hd.line === x.c.line)?.li ?? -1) === pageAt(i) ? x.c : first ? { date: first.date, time: timeOf(first), kind: 'collected', line: first.line, ...(first.shortYear ? { shortYear: true } : {}) } : null; } } });
+  }
+  if (!patient && members.length) patient = { name: members[0].name, line: members[0].line };
+  const multi = members.length > 1;
+  const NONE = { date: '', time: '', kind: 'none', line: '' };
+  const start = firstHead ? { date: firstHead.date, time: timeOf(firstHead), kind: 'collected', line: firstHead.line, ...(firstHead.shortYear ? { shortYear: true } : {}) } : fallback ? { date: fallback.date, time: '', kind: fallback.kind, line: fallback.line, ...(fallback.shortYear ? { shortYear: true } : {}) } : NONE;
   const groupFor = i => {
-    const c = ctxAt[i].c || start;
+    // One set of samples per person: a second person's rows never join the first person's sample, even on the same date,
+    // and never borrow a date printed on the other person's page.
+    const mi = multi ? ctxAt[i].member : 0, groups = (groupsBy[mi] ||= new Map());
+    const c = ctxAt[i].c || (multi && firstHead && ctxAt[firstHead.li].member !== mi ? NONE : start);
     let key = `${c.date}|${c.time}`;
     // A header without a time joins the only collection already found on that date (a repeated page header).
     if (!c.time) { const sameDay = [...groups.keys()].filter(k => k.startsWith(c.date + '|')); if (sameDay.length === 1) key = sameDay[0]; }
     else if (groups.has(`${c.date}|`) && [...groups.keys()].filter(k => k.startsWith(c.date + '|')).length === 1) { const g = groups.get(`${c.date}|`); groups.delete(`${c.date}|`); g.key = key; g.time = c.time; groups.set(key, g); }
-    if (!groups.has(key)) groups.set(key, { key, date: c.date, time: c.time, dateKind: c.kind, dateLine: c.line, specimen: '', corrected: false, hits: [], needUnit: [], unreadable: [] });
+    if (!groups.has(key)) groups.set(key, { key, date: c.date, time: c.time, dateKind: c.kind, dateLine: c.line, specimen: '', corrected: false, hits: [], needUnit: [], unreadable: [], mi, ...(c.shortYear ? { shortYear: true } : {}) });
     const g = groups.get(key); if (ctxAt[i].specimen && !g.specimen) g.specimen = ctxAt[i].specimen; if (ctxAt[i].corrected) g.corrected = true;
     return g;
   };
   const { hits, unreadable, needUnit } = rowsIn(raw, L, { now, resets: new Set(heads.map(h => h.li)) }), usedLines = new Set();
   // A value from a dated column belongs to that column's date, not to the date in force on its line. When the column
   // is not known (one number under two dated columns) it gets no date at all: the person picks it.
-  const columnGroup = h => { const key = h.colDate ? `${h.colDate}|` : `|col${h.li}`;
-    if (!groups.has(key)) groups.set(key, { key, date: h.colDate || '', time: '', dateKind: h.colDate ? 'collected' : 'none', dateLine: h.column?.header || '', specimen: '', corrected: false, hits: [], needUnit: [], unreadable: [], ...(h.dateChoices ? { dateChoices: h.dateChoices } : {}) });
+  const columnGroup = h => { const key = h.colDate ? `${h.colDate}|` : `|col${h.li}`, mi = multi ? ctxAt[h.li].member : 0, groups = (groupsBy[mi] ||= new Map());
+    if (!groups.has(key)) groups.set(key, { mi, key, date: h.colDate || '', time: '', dateKind: h.colDate ? 'collected' : 'none', dateLine: h.column?.header || '', specimen: '', corrected: false, hits: [], needUnit: [], unreadable: [], ...(h.dateChoices ? { dateChoices: h.dateChoices } : {}) });
     return groups.get(key); };
-  for (const h of hits) { (h.colDate !== undefined ? columnGroup(h) : groupFor(h.li)).hits.push(h); usedLines.add(h.li); if (h.uncertain.includes('wrapped-line')) usedLines.add(h.li + 1); }
+  for (const h of hits) { const pg = pageAt(h.li); if (pg != null) h.page = pg; (h.colDate !== undefined ? columnGroup(h) : groupFor(h.li)).hits.push(h); usedLines.add(h.li); if (h.uncertain.includes('wrapped-line')) usedLines.add(h.li + 1); }
   for (const n of needUnit) { groupFor(n.li).needUnit.push(n); usedLines.add(n.li); }
   const dateLines = new Set(dates.map(d => d.li)), other = [];
   // A known test the app could not read is kept as its printed line, so the person can type it in beside the original.
@@ -350,15 +376,17 @@ export function readSections(lines = [], now = Date.now()) {
     if (usedLines.has(i) || dateLines.has(i) || NOT_ROW.test(raw[i]) || !/[A-Za-z]{3,}/.test(raw[i]) || headingOf(raw[i], now)) continue;
     const tail = L[i].replace(/^[^\d<>]*/, ''), words = !numbersIn(L[i]).length;
     if (words ? !(WORD_RESULT.test(raw[i]) && raw[i].length <= 90 && /^[A-Za-z]/.test(raw[i]) && !/[.!?]\s*$/.test(raw[i])) : (!unitsIn(tail).length && !rangeIn(tail))) continue;
-    other.push({ line: raw[i].slice(0, 160), key: groups.size ? groupFor(i).key : `${start.date}|${start.time}` });
+    other.push({ line: raw[i].slice(0, 160), key: groupsBy.some(m => m && m.size) ? groupFor(i).key : `${start.date}|${start.time}`, ...(multi ? { member: members[ctxAt[i].member]?.name || '' } : {}) });
   }
-  const collections = [...groups.values()].map(g => {
+  const collections = groupsBy.flatMap(m => (m ? [...m.values()] : [])).map(g => {
     const s = settle(g.hits), have = new Set(s.rows.map(r => r.id));
     const nu = g.needUnit.filter((x, i) => !have.has(x.id) && g.needUnit.findIndex(y => y.id === x.id) === i);
-    return { key: g.key, date: g.date, time: g.time, dateKind: g.dateKind, dateLine: g.dateLine, specimen: g.specimen, corrected: g.corrected, ...(g.dateChoices ? { dateChoices: g.dateChoices } : {}), rows: s.rows, conflicts: s.conflicts,
+    return { key: g.key + (g.mi ? `|m${g.mi}` : ''), date: g.date, time: g.time, dateKind: g.dateKind, dateLine: g.dateLine, specimen: g.specimen, corrected: g.corrected, ...(g.dateChoices ? { dateChoices: g.dateChoices } : {}),
+      ...(members.length ? { member: members[g.mi || 0]?.name || '' } : {}), ...(g.shortYear ? { shortYear: true } : {}), rows: s.rows, conflicts: s.conflicts,
       needUnit: nu, unreadable: [...new Set(g.unreadable)].filter(n => !s.rows.some(r => r.name === n) && !nu.some(x => x.name === n)) };
   }).filter(c => c.rows.length || c.needUnit.length || c.unreadable.length).sort((a, b) => (a.key < b.key ? -1 : 1));
-  return { collections, other, patient, lines: raw.length };
+  for (const c of collections) { const m = members.find(x => x.name === c.member); if (m) for (const r of c.rows) if (r.page != null && !m.pages.includes(r.page)) m.pages.push(r.page); }
+  return { collections, other, patient, members: members.map(m => ({ name: m.name, line: m.line, pages: m.pages.sort((a, b) => a - b) })), lines: raw.length };
 }
 
 // ---------- The date the sample was taken ----------
@@ -398,7 +426,7 @@ export function datesIn(lines = [], now = Date.now()) {
       let label = s.slice(k ? hits[k - 1].end : 0, h.at).slice(-40);
       if (!KIND.some(([, re]) => re.test(label)) && !k && li && !/\d/.test(lines[li - 1] || '')) label = String(lines[li - 1]).slice(-40);
       const kind = (KIND.find(([, re]) => re.test(label)) || ['other'])[0];
-      out.push({ kind, at: d.getTime(), date: `${y}-${pad(h.mo)}-${pad(h.d)}`, line: s.trim().slice(0, 90), li, text: h.text });
+      out.push({ kind, at: d.getTime(), date: `${y}-${pad(h.mo)}-${pad(h.d)}`, line: s.trim().slice(0, 90), li, text: h.text, ...(h.y < 100 ? { shortYear: true } : {}) });
     });
   });
   return out;

@@ -160,5 +160,121 @@ const snapshot = S => JSON.stringify(B.usableLog(S.longevity.bloods).map(e => [e
   ok('C unclear identity: "this corrects it" replaces the value and keeps the old one as history', p.ok && JSON.stringify(live(S, 'hba1c')) === JSON.stringify([['2026-12-10', 5.9, '%']]) && S.longevity.bloods.some(e => e.id === 'hba1c' && e.value === 5.7 && e.superseded), S.longevity.bloods.map(e => [e.id, e.value, !!e.superseded]));
 }
 
+/* ============================== 4A step 6: one file, two people; unknown units; cropped dates; lost headings ============================== */
+{
+  const P1 = ['Patient Name: TEST MEMBER ALPHA', 'Collected 10 Dec 2026', 'HbA1c 5.7 % 4.0 - 5.6', 'Page 1 of 2'];
+  const P2 = ['Patient Name: TEST MEMBER BRAVO', 'Collected 11 Dec 2026', 'HbA1c 7.9 % 4.0 - 5.6', 'Potassium 7.2 mmol/L 3.5 - 5.1', 'Page 2 of 2'];
+  for (const [label, pages] of [['her page first', [P1, P2]], ['the other page first', [P2, P1]]]) {
+    const lines = pages.flat(), pageOf = pages.flatMap((p, i) => p.map(() => i + 1));
+    const d = I.draftFrom(lines, { now: NOW, source: 'pdf', pages: 2, pageOf });
+    const q = I.setAside(d, 'Test Member Alpha');
+    ok(`two members, ${label}: both names are found`, JSON.stringify((d.members || []).map(m => m.name).sort()) === '["TEST MEMBER ALPHA","TEST MEMBER BRAVO"]', d.members);
+    ok(`two members, ${label}: each sample keeps its own name and page`, d.collections.every(c => (c.member === 'TEST MEMBER ALPHA') === (c.date === '2026-12-10') && c.rows.every(r => r.page === (c.member === 'TEST MEMBER ALPHA' ? pages.indexOf(P1) + 1 : pages.indexOf(P2) + 1))), d.collections.map(c => [c.member, c.date, c.rows.map(r => r.page)]));
+    ok(`two members, ${label}: the other person's page is set aside`, q.length === 1 && q[0].member === 'TEST MEMBER BRAVO' && q[0].rows === 2 && q[0].pages.join() === String(pages.indexOf(P2) + 1), q);
+    const S = state(); for (const c of d.collections) for (const r of c.rows) r.ok = true; // even if every box were ticked
+    const plan = I.applySave(S, d, { now: NOW });
+    ok(`two members, ${label}: only her own results are saved; nothing of the other person's`, plan.ok && JSON.stringify(live(S, 'hba1c')) === JSON.stringify([['2026-12-10', 5.7, '%']]) && !S.longevity.bloods.some(e => e.id === 'k' || e.value === 7.9), S.longevity.bloods.map(e => [e.id, e.value]));
+    ok(`two members, ${label}: the save says what was set aside`, plan.setAside?.length === 1 && plan.setAside[0].member === 'TEST MEMBER BRAVO', plan.setAside);
+    ok(`two members, ${label}: the other person's values are not kept anywhere in her record`, !/7\.9|7\.2|BRAVO/i.test(JSON.stringify(S.longevity)), JSON.stringify(S.longevity).slice(0, 300));
+  }
+  { // Her name is not on file as a full name: nothing is assumed to be hers.
+    const lines = [...P1, ...P2], d = I.draftFrom(lines, { now: NOW }), S = { profile: { name: 'Alpha' }, longevity: { bloods: [] } };
+    for (const c of d.collections) for (const r of c.rows) r.ok = true; d.memberOk = true;
+    const p = I.applySave(S, d, { now: NOW });
+    ok('two members, no full name on file: nothing saves until she says which name is hers', p.ok === false && S.longevity.bloods.length === 0 && p.problems.some(x => /which name/i.test(x)), p.problems);
+    ok('…one tap on her name releases only her pages', I.claimMember(d, 'TEST MEMBER ALPHA') === true && I.applySave(S, d, { now: NOW }).ok === true && JSON.stringify(live(S, 'hba1c')) === JSON.stringify([['2026-12-10', 5.7, '%']]), live(S, 'hba1c'));
+  }
+  { // The same person printed twice (title, spacing, case) is one person, not two.
+    const d = I.draftFrom(['Patient Name: Ms Test Member Alpha', 'Collected 10 Dec 2026', 'HbA1c 5.7 % 4.0 - 5.6', 'Patient Name: TEST  MEMBER ALPHA', 'Fasting Glucose 5.4 mmol/L 3.9 - 5.5'], { now: NOW });
+    ok('one person printed on two pages is not split', d.collections.length === 1 && d.collections[0].rows.length === 2 && I.setAside(d, 'Test Member Alpha').length === 0, d.collections.map(c => [c.member, c.rows.length]));
+  }
+  { // A doctor's or a test's name is not a second patient.
+    const d = I.draftFrom(['Patient Name: TEST MEMBER ALPHA', 'Referring Doctor Name: Dr Test Physician', 'Test Name: Lipid Profile', 'Collected 10 Dec 2026', 'HbA1c 5.7 % 4.0 - 5.6'], { now: NOW });
+    ok('a doctor name or a test name is not read as another patient', (d.members || []).length <= 1 && I.setAside(d, 'Test Member Alpha').length === 0, d.members);
+  }
+  { // Unknown unit: the row is kept for a focused correction (pick the unit), not dropped and not guessed.
+    const d = I.draftFrom(['Collected 10 Dec 2026', 'Fasting Glucose 99 zz/qq 70 - 100'], { now: NOW }), r = d.collections[0].rows[0];
+    ok('unknown unit: the row is kept with its printed line and no unit is guessed', r?.id === 'glucose' && r.unit === '' && r.uncertain.includes('no-unit') && /99 zz\/qq/.test(r.line), r && [r.unit, r.uncertain, r.line]);
+    const S = state(); tick(d);
+    ok('unknown unit: it cannot be saved until she picks the unit', I.applySave(S, d, { now: NOW }).ok === false && S.longevity.bloods.length === 0);
+    r.unit = 'mg/dL'; r.ok = true;
+    ok('unknown unit: after the pick it saves with that unit', I.applySave(S, d, { now: NOW }).ok === true && JSON.stringify(live(S, 'glucose')) === JSON.stringify([['2026-12-10', 99, 'mg/dL']]), live(S, 'glucose'));
+  }
+  { // Cropped dates.
+    for (const [label, dateLine] of [['year cut off', 'Collected 10 Dec 202'], ['month cut off', 'Collected 10 De'], ['no date at all', 'Lab report']]) {
+      const d = I.draftFrom([dateLine, 'HbA1c 5.7 % 4.0 - 5.6'], { now: NOW }), S = state(); tick(d);
+      ok(`cropped date (${label}): no date is made up, and the row is kept`, d.collections.length === 1 && d.collections[0].date === '' && d.collections[0].dateWhy === 'no-date' && d.collections[0].rows[0].value === '5.7', d.collections.map(c => [c.date, c.dateWhy]));
+      ok(`cropped date (${label}): saving waits for the day`, I.applySave(S, d, { now: NOW }).ok === false && S.longevity.bloods.length === 0);
+      d.collections[0].date = '2026-12-10';
+      ok(`cropped date (${label}): once she gives the day, nothing else needs retyping`, I.applySave(S, d, { now: NOW }).ok === true && live(S, 'hba1c').length === 1);
+    }
+    // "10 Dec 20" may be 2020, or 2026 with the end cut off: the app does not decide.
+    const d = I.draftFrom(['Collected 10 Dec 20', 'HbA1c 5.7 % 4.0 - 5.6'], { now: NOW }), S = state(); tick(d);
+    ok('cropped date (two-digit year, years back): flagged for her to check', d.collections[0].dateWhy === 'check-year' && d.collections[0].date === '2020-12-10', d.collections.map(c => [c.date, c.dateWhy]));
+    ok('…and saving waits until she confirms or changes the year', I.applySave(S, d, { now: NOW }).ok === false && S.longevity.bloods.length === 0);
+    ok('…confirming is one tap', I.confirmDate(d, 0) === true && I.applySave(S, d, { now: NOW }).ok === true && live(S, 'hba1c')[0][0] === '2020-12-10');
+    const d2 = I.draftFrom(['Collected 10/12/26', 'HbA1c 5.7 % 4.0 - 5.6'], { now: NOW });
+    ok('a recent two-digit year is not flagged', d2.collections[0].date === '2026-12-10' && d2.collections[0].dateWhy === '', d2.collections.map(c => [c.date, c.dateWhy]));
+  }
+  { // Lost column headings on a later page: the first page's heading does not carry past a new date; numbers are held.
+    const d = I.draftFrom(['Collected 10 Dec 2026', 'Test  Previous  Current  Unit  Reference', 'HbA1c  6.3  5.7  %  4.0-5.6', 'Collected 11 Dec 2026', 'Ferritin  18  41  ng/mL  30-400'], { now: NOW }), rows = rowsOf(d);
+    ok('lost headings: the row under the heading is read by column; the row with no heading is held for a pick', rows.find(r => r.id === 'hba1c')?.value === '5.7' && rows.find(r => r.id === 'ferritin')?.value === '' && rows.find(r => r.id === 'ferritin').choices.length === 2, rows.map(r => [r.id, r.value]));
+  }
+}
+
+/* ============================== Real PDF files (synthetic, printed by a browser): tests/fixtures/lab-pdf ============================== */
+// These files are what a lab portal gives: subset fonts, compressed streams, a flipped page transform. Before 22 Dec 2026
+// the reader gave their lines bottom-to-top (the sample date arrived after its results, so a two-visit file put
+// September's results under December's date) and split wide capitals ("BRA VO"). Made by tests/onephone-fixtures-make.cjs.
+{
+  const fs = await import('node:fs'), { execFileSync } = await import('node:child_process'), { pdfLines } = await import('../js/pdftext.js');
+  const DIR = new URL('./fixtures/lab-pdf/', import.meta.url), EXP = JSON.parse(fs.readFileSync(new URL('expected.json', DIR), 'utf8'));
+  const load = async name => { const out = await pdfLines(fs.readFileSync(new URL(name, DIR))); return { out, d: I.draftFrom(out.lines, { now: NOW, source: 'pdf', pages: out.pages, pageOf: out.pageOf }) }; };
+  const got = c => Object.fromEntries(c.rows.map(r => [r.id, r.value]));
+  let independent = null; // an independent reader of the same file, when this machine has one
+  const pdftotext = name => { try { return execFileSync('pdftotext', ['-layout', new URL(name, DIR).pathname, '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
+  for (const key of ['visit-2026-09-10', 'visit-2026-12-10']) {
+    const want = EXP[key], { out, d } = await load(key + '.pdf'), c = d.collections[0];
+    ok(`${key}.pdf: selectable text is read (not treated as a scan)`, out.image === false && out.textPages === 1 && out.pages === 1, [out.image, out.textPages]);
+    ok(`${key}.pdf: lines come top of the page first (the stamp, then the name, then the date, then results)`, /SYNTHETIC TEST REPORT/.test(out.lines[0]) && out.lines.findIndex(l => /Patient Name/.test(l)) < out.lines.findIndex(l => /collected on/.test(l)) && out.lines.findIndex(l => /collected on/.test(l)) < out.lines.findIndex(l => /^HbA1c/.test(l)), out.lines.slice(0, 4));
+    ok(`${key}.pdf: words are not split by letter spacing`, out.lines.some(l => l === `Patient Name: ${want.member}`) && /^SYNTHETIC TEST REPORT · NOT A REAL PATIENT/.test(out.lines[0]), out.lines.filter(l => /Patient|SYN/.test(l)));
+    ok(`${key}.pdf: one sample, its date and time as printed`, d.collections.length === 1 && c.date === want.date && c.time === want.time && c.member === undefined || (c.date === want.date && c.time === want.time), [c.date, c.time]);
+    ok(`${key}.pdf: every expected value is drafted as printed, none wrong, none missing`, Object.entries(want.rows).every(([id, [v]]) => got(c)[id] === v) && c.rows.length === Object.keys(want.rows).length, got(c));
+    ok(`${key}.pdf: every row carries its page`, c.rows.every(r => r.page === 1));
+    if (want.previousColumn) ok(`${key}.pdf: the Previous column is context only, with no date`, c.rows.every(r => String(r.previous?.value) === want.previousColumn[r.id] && r.previous.date === null && r.column.name === 'Current'), c.rows.map(r => [r.id, r.previous]));
+    if (want.other) ok(`${key}.pdf: a result in words is kept as its printed line`, want.other.every(n => d.other.some(o => o.line.includes(n))), d.other);
+    const txt = pdftotext(key + '.pdf'); independent = independent ?? (txt != null);
+    if (txt != null) ok(`${key}.pdf: an independent reader (pdftotext) sees the same values in the file`, Object.values(want.rows).every(([v, u]) => new RegExp(`\\s${v.replace('.', '\\.')}\\s+(?:[\\d.]+\\s+)?${u.replace('/', '\\/')}`).test(txt)) && txt.includes(want.member), txt.slice(0, 200));
+  }
+  if (!independent) console.log('note: pdftotext is not installed here, so the independent comparison of the PDF text was not run');
+  for (const name of ['both-visits-combined.pdf', 'both-visits-pages-reversed.pdf']) {
+    const { d } = await load(name), by = Object.fromEntries(d.collections.map(c => [c.date, c]));
+    ok(`${name}: two samples, each with its own date and its own values`, d.collections.length === 2 && got(by['2026-09-10'] || { rows: [] }).hba1c === '6.3' && got(by['2026-12-10'] || { rows: [] }).hba1c === '5.7' && got(by['2026-09-10']).glucose === '112' && got(by['2026-12-10']).glucose === '5.4', d.collections.map(c => [c.date, got(c)]));
+    const S = state(); tick(d); const plan = I.applySave(S, d, { now: NOW });
+    ok(`${name}: saved → 6.3 % on 10 Sep and 5.7 % on 10 Dec`, plan.ok && JSON.stringify(live(S, 'hba1c')) === JSON.stringify(WANT), live(S, 'hba1c'));
+  }
+  { // The two single files, then the combined file, then the reversed one: nothing is added twice.
+    const S = state(); for (const n of ['visit-2026-09-10.pdf', 'visit-2026-12-10.pdf']) { const { d } = await load(n); tick(d); I.applySave(S, d, { now: NOW }); }
+    const before = snapshot(S);
+    for (const n of ['visit-2026-12-10.pdf', 'both-visits-combined.pdf', 'both-visits-pages-reversed.pdf']) { const { d } = await load(n); tick(d); const p = I.applySave(S, d, { now: NOW + 60e3 }); ok(`${n} again after both visits were saved: nothing added`, p.ok && p.added === 0 && snapshot(S) === before, [p.added, p.same, p.problems]); }
+    ok('real files: exactly two draws and two HbA1c results', new Set(B.usableLog(S.longevity.bloods).map(e => e.draw)).size === 2 && JSON.stringify(live(S, 'hba1c')) === JSON.stringify(WANT));
+    // The corrected December report.
+    const { d } = await load('visit-2026-12-10-corrected.pdf'); tick(d);
+    ok('corrected report file: read as corrected, 5.8 %', d.collections[0].corrected === true && got(d.collections[0]).hba1c === '5.8');
+    const plan = I.planSave(S.longevity.bloods, d, { now: NOW + 120e3, profileName: S.profile.name });
+    ok('corrected report file: shown as a possible match naming 5.7 and 5.8', plan.matches[0]?.different === 1 && /5\.7/.test(plan.matches[0].text) && /5\.8/.test(plan.matches[0].text), plan.matches);
+  }
+  for (const name of ['two-members.pdf', 'two-members-other-first.pdf']) {
+    const { d } = await load(name), aside = I.setAside(d, 'Test Member Alpha'), want = EXP['two-members'];
+    ok(`${name}: the other person's page is set aside, hers is kept`, aside.length === 1 && aside[0].member === want.setAside.member && aside[0].rows === 2 && d.collections.find(c => c.member === want.mine.member)?.date === want.mine.date, aside);
+    const S = state(); for (const c of d.collections) for (const r of c.rows) r.ok = true; I.applySave(S, d, { now: NOW });
+    ok(`${name}: only her results are saved`, JSON.stringify(live(S, 'hba1c')) === JSON.stringify([['2026-12-10', 5.7, '%']]) && !/7\.9|BRAVO/.test(JSON.stringify(S.longevity)), live(S, 'hba1c'));
+  }
+  for (const name of ['visit-2026-09-10.scan.pdf', 'visit-2026-12-10.scan.pdf']) {
+    const { out } = await load(name);
+    ok(`${name}: a picture-only PDF yields no text and is said to be a picture (never an empty "all clear")`, out.image === true && out.lines.length === 0 && out.pages === 1, [out.image, out.lines.length]);
+  }
+}
+
 console.log(`onephone-appendix: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

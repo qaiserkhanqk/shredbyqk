@@ -19,7 +19,9 @@ let pic = 0, zoom = 1, editRow = null, busy = '', pasteOpen = false, problems = 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const flat = () => (draft?.collections || []).flatMap((c, ci) => c.rows.map((r, ri) => ({ c, ci, r, ri })));
+// Samples printed under another person's name are set aside: their rows are not listed, ticked or saved.
+const asideSet = () => new Set(draft ? I.setAside(draft, C.S().profile?.name).map(x => x.ci) : []);
+const flat = () => { const out = asideSet(); return (draft?.collections || []).flatMap((c, ci) => (out.has(ci) ? [] : c.rows.map((r, ri) => ({ c, ci, r, ri })))); };
 const saveLabel = n => (n ? `Save ${n} confirmed` : 'Confirm a result to save');
 const sex = () => C.S().profile?.sex;
 const keep = () => { I.keepDraft(C.S(), draft); C.persist(); };
@@ -30,8 +32,8 @@ export function initImport(ctx) { C = ctx; }
 export function active() { if (!draft && C) draft = I.savedDraft(C.S()); return !!draft || !!busy || pasteOpen; }
 export const currentDraft = () => { if (!draft && C) draft = I.savedDraft(C.S()); return draft; };
 /** Rows read from a report (any route) become the draft. */
-export function startFromLines(lines, { source = 'pdf', pages = 1, pageCount = pages, truncated = false } = {}) {
-  draft = I.draftFrom(lines, { now: Date.now(), source, pages }); meta = { pageCount, truncated }; editRow = null; problems = []; busy = '';
+export function startFromLines(lines, { source = 'pdf', pages = 1, pageCount = pages, truncated = false, pageOf = null } = {}) {
+  draft = I.draftFrom(lines, { now: Date.now(), source, pages, pageOf }); meta = { pageCount, truncated }; editRow = null; problems = []; busy = '';
   keep();
 }
 function startManual(source) { draft = I.emptyDraft({ now: Date.now(), source }); meta = { pageCount: 1, truncated: false }; editRow = null; problems = []; keep(); }
@@ -87,6 +89,12 @@ function rowHTML({ c, ci, r }, i) {
 // The printed line with the number that was read marked, so the eye lands on it.
 function snipHTML(r) { const line = r.line, raw = r.rawValue, at = raw ? line.indexOf(raw) : -1; return at < 0 ? esc(line) : `${esc(line.slice(0, at))}<mark>${esc(raw)}</mark>${esc(line.slice(at + raw.length))}`; }
 
+function asideHTML(c, ci) {
+  const pages = [...new Set(c.rows.map(r => r.page).filter(p => p != null))];
+  return `<div class="bi-col bi-aside stack" data-biaside="${ci}"><span class="eyebrow">Set aside</span>
+    <p class="small" style="margin:0">${c.rows.length} result${c.rows.length === 1 ? '' : 's'}${pages.length ? ` on page ${pages.join(', ')}` : ''} ${c.rows.length === 1 ? 'is' : 'are'} printed under another name: <b>${esc(c.member || 'no name')}</b>. ${c.rows.length === 1 ? 'It is' : 'They are'} not shown, not saved and not mixed with your results.</p>
+    <button type="button" class="linkbtn" data-biclaim="${esc(c.member || '')}">This name is mine too</button></div>`;
+}
 function collectionHTML(c, ci, base) {
   const first = ci === 0;
   return `<div class="bi-col stack" data-bicol="${ci}">
@@ -95,6 +103,8 @@ function collectionHTML(c, ci, base) {
       <label class="field">Time (if printed)<input data-bitime="${ci}" type="time" value="${esc(c.time)}"></label></div>
     ${c.dateLine ? `<span class="bi-snip">${esc(c.dateLine)}</span>` : ''}
     ${c.dateWhy ? `<p class="small bi-note" style="margin:0">${esc(I.UNCERTAIN_WORDS[c.dateChoices ? 'pick-date' : c.dateWhy])}</p>` : ''}
+    ${c.dateWhy === 'check-year' ? `<button type="button" class="ghost" data-bidateok="${ci}">Yes, it was ${esc(c.date.slice(0, 4))}</button>` : ''}
+    ${draft.members?.length > 1 && c.member ? `<span class="muted small" data-bimember>Printed for ${esc(c.member)}${c.rows[0]?.page != null ? `, page ${[...new Set(c.rows.map(r => r.page).filter(p => p != null))].join(', ')}` : ''}</span>` : ''}
     ${c.dateChoices && !c.date ? `<span class="bi-picks" role="group" aria-label="Which visit is this result from?">${c.dateChoices.map(d => `<button type="button" class="ghost" data-bipickdate="${ci}:${esc(d.date)}">${esc(d.name)}</button>`).join('')}</span>` : ''}
     <label class="field">Sample type (as printed)<input data-bispec="${ci}" type="text" maxlength="40" value="${esc(c.specimen)}" placeholder="e.g. serum, whole blood"></label>
     ${c.corrected || c.isCorrection ? `<label class="check small"><input type="checkbox" data-bicorr="${ci}" ${c.isCorrection ? 'checked' : ''}> This is a corrected report: replace the values saved earlier for this sample (the old ones are kept as history)</label>` : ''}
@@ -129,7 +139,8 @@ export function reviewHTML() {
   const named = draft.patient?.name, mine = named && I.nameMatches(named, S.profile?.name);
   const firstAt = I.atOf(draft.collections[0] || {});
   let base = 0;
-  const cols = draft.collections.map((c, ci) => { const h = collectionHTML(c, ci, base); base += c.rows.length; return h; }).join('');
+  const aside = asideSet(), multi = draft.members?.length > 1;
+  const cols = draft.collections.map((c, ci) => { if (aside.has(ci)) return asideHTML(c, ci); const h = collectionHTML(c, ci, base); base += c.rows.length; return h; }).join('');
   const needUnit = rows.filter(x => !x.r.unit);
   const others = draft.other || [];
   return `<div class="lg-review" id="lgReview"><span class="eyebrow">Check each result</span>
@@ -137,7 +148,10 @@ export function reviewHTML() {
     <p class="small" style="margin:0">Found ${n} on ${draft.pages} page${draft.pages === 1 ? '' : 's'}${draft.collections.length > 1 ? `, from ${draft.collections.length} sample dates` : ''}. Tick each one that matches your report.</p>
     ${meta.truncated ? `<p class="small plan-short" style="margin:0">Read the first ${draft.pages} of ${meta.pageCount} pages. Type the rest.</p>` : ''}
     ${partScan ? '<p class="small plan-short" id="biPart" style="margin:0">Some pages of this PDF are pictures and could not be read. Check nothing is missing and add those results by hand.</p>' : ''}
-    ${named ? `<div class="bi-member" id="biMember"><span class="small">Name printed on the report: <b>${esc(named)}</b></span>${mine ? '<span class="muted small">Matches your name.</span>' : `<label class="check small"><input type="checkbox" id="lgbMine" ${draft.memberOk ? 'checked' : ''}> This is my own report</label>`}</div>`
+    ${multi ? `<div class="bi-member stack" id="biMembers" role="status"><span class="small"><b>This file has results for ${draft.members.length} people.</b> Only results printed under your own name can be saved here.</span>
+      ${draft.members.map(m => { const hers = !draft.collections.some((c, ci) => c.member === m.name && aside.has(ci)), claimed = (draft.mine || []).includes(m.name);
+        return `<span class="small" data-binamed="${esc(m.name)}">${esc(m.name)}${m.pages?.length ? ` · page ${m.pages.join(', ')}` : ''}: ${hers ? `<b>yours</b>${claimed ? ` <button type="button" class="linkbtn" data-biunclaim="${esc(m.name)}">Undo</button>` : ''}` : `set aside <button type="button" class="linkbtn" data-biclaim="${esc(m.name)}">This name is mine</button>`}</span>`; }).join('')}</div>`
+    : named ? `<div class="bi-member" id="biMember"><span class="small">Name printed on the report: <b>${esc(named)}</b></span>${mine ? '<span class="muted small">Matches your name.</span>' : `<label class="check small"><input type="checkbox" id="lgbMine" ${draft.memberOk ? 'checked' : ''}> This is my own report</label>`}</div>`
       : `<p class="muted small" id="biMember" style="margin:0">Saving to your own results${S.profile?.name ? ` (${esc(S.profile.name)})` : ''}. Only add your own reports here.</p>`}
     ${dup ? `<p class="small plan-short" id="lgbDup" role="status" style="margin:0">Already saved (${day(firstAt)}).</p>` : ''}
     ${(plan.matches || []).filter(m => m.known && m.different && !m.decided).map(m => `<div class="bi-match stack" data-bimatch="${m.ci}"><p class="small bi-note" role="status" style="margin:0">${esc(m.text)}</p>
@@ -190,10 +204,10 @@ async function readPhotos(files) {
   busy = 'Opening the photo…'; C.rerender();
   const imgs = [...files].filter(f => /^image\//.test(f.type || '') || /\.(jpe?g|png|heic|webp)$/i.test(f.name || '')).slice(0, 12);
   if (!imgs.length) { busy = ''; C.toast('That is not a photo.'); return C.rerender(); }
-  let lines = [];
-  for (const f of imgs) { const l = await detectLines(f); if (l) lines.push(...l); }
+  let lines = []; const pageOf = [];
+  for (let k = 0; k < imgs.length; k++) { const l = await detectLines(imgs[k]); if (l) for (const x of l) { lines.push(x); pageOf.push(k + 1); } }
   const had = currentDraft();
-  if (lines.length && I.draftFrom(lines).collections.length) startFromLines(lines, { source: 'photo', pages: imgs.length });
+  if (lines.length && I.draftFrom(lines).collections.length) startFromLines(lines, { source: 'photo', pages: imgs.length, pageOf });
   else if (!had) startManual('photo');
   dropPics(); pics = imgs.map(f => URL.createObjectURL(f)); busy = '';
   if (draft.source === 'manual') draft.source = 'photo';
@@ -208,14 +222,19 @@ async function readPdf(file) {
     if (out.error === 'not-pdf') { busy = 'That file is not a PDF.'; return C.rerender(); }
     if (out.image || out.error) {
       // A scanned PDF: show its pages beside the typing form (22 Dec 2026). Nothing is uploaded to read it.
-      const jp = pdfJpegs(buf), had = currentDraft();
-      if (!had) startManual('scan-pdf'); else if (draft.source === 'manual') draft.source = 'scan-pdf';
-      dropPics(); pics = jp.map(b => URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })));
+      const jp = pdfJpegs(buf), had = currentDraft(), blobs = jp.map(b => new Blob([b], { type: 'image/jpeg' }));
+      // Where the phone has its own on-device text reader, the page pictures are read with it (assisted: every row is
+      // still checked against the picture). Where it has none, the pictures sit beside the typing form.
+      const ocr = [], ocrPage = [];
+      for (let k = 0; k < blobs.length; k++) { const l = await detectLines(blobs[k]); if (l) for (const x of l) { ocr.push(x); ocrPage.push(k + 1); } }
+      if (ocr.length && I.draftFrom(ocr).collections.length) startFromLines(ocr, { source: 'scan-pdf', pages: Math.max(out.pages || 1, 1), pageOf: ocrPage });
+      else if (!had) startManual('scan-pdf'); else if (draft.source === 'manual') draft.source = 'scan-pdf';
+      dropPics(); pics = blobs.map(b => URL.createObjectURL(b));
       draft.pages = Math.max(out.pages || 1, 1); keep();
       busy = jp.length ? '' : 'This PDF is a scanned picture, so it can\'t be read here. Take a photo of the report instead, or type the results below with the PDF open beside you.';
       C.rerender(); $('#lgReview')?.scrollIntoView({ block: 'start' }); return;
     }
-    startFromLines(out.lines, { source: 'pdf', pages: out.pages || 1 });
+    startFromLines(out.lines, { source: 'pdf', pages: out.pages || 1, pageOf: out.pageOf });
     partScan = out.textPages < out.pages;
   } catch { busy = 'Couldn\'t read that PDF. Type the results instead.'; }
   C.rerender(); $('#lgReview')?.scrollIntoView({ block: 'start' });
@@ -259,6 +278,9 @@ export function onClick(e) {
     return true; }
   { const pk = hit('[data-bipick]'); if (pk) { const [rid, k] = pk.dataset.bipick.split(':'); if (I.pickValue(draft, rid, +k)) { const x = flat().find(y => y.r.rid === rid); if (x) x.r.ok = false; keep(); C.rerender(); } return true; } }
   { const pd = hit('[data-bipickdate]'); if (pd) { const [ci, d] = pd.dataset.bipickdate.split(':'); if (I.pickDate(draft, +ci, d)) { const c = draft.collections[+ci]; c.key = `${c.date}|${c.time}`; keep(); C.rerender(); } return true; } }
+  { const cl = hit('[data-biclaim]'); if (cl) { if (I.claimMember(draft, cl.dataset.biclaim)) { keep(); C.rerender(); } return true; } }
+  { const uc = hit('[data-biunclaim]'); if (uc) { I.unclaimMember(draft, uc.dataset.biunclaim); for (const c of draft.collections) if (c.member === uc.dataset.biunclaim) for (const r of c.rows) r.ok = false; keep(); C.rerender(); return true; } }
+  { const dk = hit('[data-bidateok]'); if (dk) { if (I.confirmDate(draft, +dk.dataset.bidateok)) { keep(); C.rerender(); } return true; } }
   { const mc = hit('[data-bimatchcorr]'); if (mc) { const c = draft.collections[+mc.dataset.bimatchcorr]; if (c) { c.corrected = true; c.isCorrection = true; c.second = false; keep(); C.rerender(); } return true; } }
   { const sc = hit('[data-bisecond]'); if (sc) { const c = draft.collections[+sc.dataset.bisecond]; if (c) { c.second = true; c.isCorrection = false; keep(); C.rerender(); } return true; } }
   { const su = hit('[data-bisecondundo]'); if (su) { const c = draft.collections[+su.dataset.bisecondundo]; if (c) { c.second = false; keep(); C.rerender(); } return true; } }
