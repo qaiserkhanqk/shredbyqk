@@ -184,3 +184,29 @@ export async function pdfLines(buf, { maxPages = 60 } = {}) {
   }
   return { lines, pages: Math.min(order.length, maxPages), textPages, image: !textPages };
 }
+
+/**
+ * The page pictures inside a scanned PDF (22 Dec 2026, one-phone brief §3): most scanners store each page as one JPEG.
+ * Returned as raw JPEG bytes so the screen can show the page beside the typing form. Nothing is decoded or uploaded.
+ * Small pictures (logos, stamps) are left out. Other picture formats (JBIG2, CCITT, Flate) are not handled: [] then.
+ * @returns {Uint8Array[]}
+ */
+export function pdfJpegs(buf, { max = 20, minSide = 500 } = {}) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), src = latin1(u8), out = [];
+  if (!src.startsWith('%PDF') || /\/Encrypt\s/.test(src)) return out;
+  const re = /(\d+)\s+\d+\s+obj\b/g; let m;
+  while ((m = re.exec(src)) && out.length < max) {
+    const start = m.index + m[0].length, end = src.indexOf('endobj', start), si = src.indexOf('stream', start);
+    if (si < 0) break; if (end >= 0 && si > end) continue;
+    const dict = src.slice(start, si);
+    if (!/\/Subtype\s*\/Image/.test(dict) || !/\/Filter\s*(?:\[\s*)?\/DCTDecode\s*\]?/.test(dict)) continue;
+    const w = +(/\/Width\s+(\d+)/.exec(dict)?.[1] || 0), h = +(/\/Height\s+(\d+)/.exec(dict)?.[1] || 0);
+    if (Math.max(w, h) < minSide) continue;
+    let from = si + 6; if (src[from] === '\r') from++; if (src[from] === '\n') from++;
+    const lenM = /\/Length\s+(\d+)(?!\s+\d+\s+R)/.exec(dict), to = lenM ? from + +lenM[1] : src.indexOf('endstream', from);
+    if (to <= from || to > u8.length) continue;
+    const b = u8.subarray(from, to);
+    if (b[0] === 0xFF && b[1] === 0xD8) { out.push(b); re.lastIndex = to; }
+  }
+  return out;
+}

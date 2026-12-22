@@ -3153,3 +3153,24 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 .lg4-hist, .lg4-inputs { margin: 4px 0; padding-left: 18px; }
 @media (max-width: 360px) { .lg4-ages, .lg4-pair { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .lg4-tile { transition: none; } }
+
+/* Add report (js/bloodimport-ui.js, 22 Dec 2026): the printed line beside each proposed value, and the picture pane. */
+.bi-sources { display: grid; gap: 8px; }
+.bi-sources .ghost, .bi-sources .file-btn { min-height: 48px; justify-content: center; text-align: center; }
+.bi-row { align-items: flex-start; }
+.bi-row.bi-check { border-left: 3px solid var(--warn); padding-left: 8px; }
+.bi-body { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.bi-snip { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .74rem; line-height: 1.35; color: var(--muted); background: rgba(var(--glow-rgb), .05); border-radius: 6px; padding: 4px 6px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.bi-snip mark { background: rgba(var(--glow-rgb), .28); color: inherit; border-radius: 3px; padding: 0 2px; font-weight: 700; }
+.bi-note { color: var(--warn); }
+.bi-note.bi-serious { color: var(--bad); font-weight: 700; }
+.bi-edit { display: grid; gap: 8px; padding: 8px 0; }
+.bi-col { gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.bi-member { display: grid; gap: 4px; padding: 8px; border-radius: var(--r-md); border: 1px solid var(--line); }
+.bi-pic { position: sticky; top: 0; z-index: 3; background: var(--bg, #000); border: 1px solid var(--line); border-radius: var(--r-md); }
+.bi-pic-view { max-height: 38vh; overflow: auto; -webkit-overflow-scrolling: touch; }
+.bi-pic-view img { display: block; max-width: none; height: auto; }
+.bi-pic-bar { padding: 4px 10px; align-items: center; }
+.bi-pic-bar .linkbtn { min-width: 44px; min-height: 44px; justify-content: center; }
+.bi-other { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.lg-found input[type="checkbox"] { flex: none; }

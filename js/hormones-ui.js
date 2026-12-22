@@ -47,7 +47,7 @@ export function seriesFrom(S, hm = S.hormones, training = {}) {
 
 function labHTML(S) {
   const log = B.usableLog(S.longevity?.bloods || []), ids = B.MARKERS.filter(m => m.hormone).map(m => m.id).filter(id => log.some(e => e.id === id));
-  if (!ids.length) return '<p class="muted small" style="margin:0" id="hmNoLab">No hormone results yet. Add them with Upload results, with the cycle day or time of the test.</p>';
+  if (!ids.length) return '<p class="muted small" style="margin:0" id="hmNoLab">No hormone results yet. Add them with Add report, with the cycle day or time of the test.</p>';
   return ids.map(id => {
     const m = B.marker(id), xs = B.trend(log, id).slice(-6).reverse();
     return `<div class="stack hm-lab" data-hmlab="${id}" style="gap:2px"><b class="small">${esc(m.name)}</b>${xs.map(e => {

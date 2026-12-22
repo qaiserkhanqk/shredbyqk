@@ -1,5 +1,5 @@
 // Bloods screen (Longevity > Bloods). Simple first (QK 2026-12-10, "a non-expert gets it in 3 seconds"):
-//  1. one header card: "Your last results: 12 May · 3 need attention" and a big Upload results button (photo, PDF or
+//  1. one header card: "Your last results: 12 May · 3 need attention" and a big Add report button (photo, PDF or
 //     typing; every value confirmed before it is saved). No results yet: "No results yet", Upload and "What should
 //     I test?".
 //  2. only the results that need attention, one line each: plain name (lab name), value, Low / High / Good and an
@@ -13,19 +13,18 @@ import * as B from './bloods.js';
 import * as FAM from './family.js';
 import * as BP from './bloodsplan.js';
 import { RULES } from './bloods-rules.js';
-import { pdfLines } from './pdftext.js';
 import { bloodsHTML, ruleChangesHTML } from './bloodsplan-ui.js';
 import { connectionsHTML } from './connections-ui.js';
 import { cycleDay } from './hair.js';
 import { sectionHTML as hormonesHTML, render as renderHormones } from './hormones-ui.js';
 import * as P from './picture.js';
-import { readReport } from './bloodread.js';
+import * as IU from './bloodimport-ui.js';
 import { chartSVG } from './bloodchart.js';
 import * as BT from './bloods-tests.js';
 
-// reading: a report being reviewed (nothing is pre-ticked: each value is confirmed). openHist: test whose history is open.
+// The report being added lives in js/bloodimport-ui.js (nothing is pre-ticked: each value is confirmed). openHist: test whose history is open.
 let inAll = false; // a result opened from inside "All results" keeps that section open
-let X = null, reading = null, openHist = null, editing = null, progress = '', query = '', uploading = false, openNeed = null;
+let X = null, openHist = null, editing = null, progress = '', query = '', uploading = false, openNeed = null;
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = () => { const s = (X.S.longevity ||= {}); s.tests ||= []; s.bloods ||= []; return s; };
@@ -88,12 +87,12 @@ const rank = l => ({ urgent: 3, review: 2, outside: 1 }[l] || 0);
 export function initBloods(x) {
   X = x;
   const root = $('#bloods'); if (!root) return;
+  IU.initImport({ S: () => X.S, persist: () => X.persist(), toast: m => X.toast(m), onSaved: () => X.onSaved?.(), canScan,
+    rerender: done => { if (done) uploading = false; renderBloods(); } });
   root.addEventListener('click', onClick);
   root.addEventListener('change', e => {
-    // Blood results go to a linked coach unless switched off here (QK, 13 Dec 2026).
-    if (e.target.id === 'bdShareCoach') { (X.S.profile ||= {}).shareBloods = e.target.checked; X.persist(); X.toast(e.target.checked ? 'Your coach can see your blood results.' : 'Your coach no longer sees your blood results.'); return; }
-    if (e.target.id === 'lgbRDate' && reading) { reading.day = e.target.value; renderBloods(); }
-    if (e.target.id === 'bdPdf' && e.target.files?.[0]) readPdf(e.target.files[0]);
+    if (e.target.id === 'bdShareCoach') return shareChange(e.target);
+    if (IU.onChange(e)) return;
     if (e.target.id === 'lgbDate' && !$('#lgbPhaseRow')?.hidden) { $('#lgbCday').value = ''; fillCycleDay(); }
   });
   root.addEventListener('input', e => { if (e.target.id === 'bdSearch') { query = e.target.value; filter(); } });
@@ -101,23 +100,21 @@ export function initBloods(x) {
 
 export function renderBloods() {
   const S = X.S, st = store(), sex = S.profile?.sex, latest = B.latestAll(st.bloods, sex), groups = groupSummary(latest), ch = B.changesSinceLast(st.bloods, sex);
-  const scan = canScan(), lastAt = latest.length ? Math.max(...latest.map(r => r.entry.at)) : null;
+  const adding = IU.active(), lastAt = latest.length ? Math.max(...latest.map(r => r.entry.at)) : null;
   const need = latestOrdered(latest).map(r => ({ r, s: statusOf(r, sex) })).filter(x => x.s.need);
   const noRange = latest.filter(r => statusOf(r, sex).word === 'Needs lab range').length; // never "all good" without ranges (13 Dec 2026 review)
   $('#lgBloods').innerHTML = `
     <div class="card stack bd-head" id="bdHead">
       ${latest.length ? `<p style="margin:0" id="bdHeadLine"><b>Your last results: ${shortDay(lastAt)}</b>${need.length ? ` · ${need.length} need${need.length === 1 ? 's' : ''} attention` : noRange ? ` · ${noRange} need${noRange === 1 ? 's' : ''} the lab range` : ' · all inside your lab\'s ranges'}</p>`
         : '<p style="margin:0" id="bdHeadLine"><b>No results yet</b></p><p class="muted small" style="margin:0">Blood tests are part of your coaching: your results let us fine-tune your plan.</p>'}
-      <button type="button" class="cta bd-upload" data-bdup aria-expanded="${uploading || !!reading}">Upload results</button>
+      <button type="button" class="cta bd-upload" data-bdup aria-expanded="${uploading || adding}">${adding ? 'Carry on with your report' : 'Add report'}</button>
       <details class="lg-add-fold" id="bdWhat"${latest.length ? '' : ' open'}><summary>What should I test?</summary>
         ${whatHTML()}</details>
     </div>
-    <div class="card stack" id="bdAdd" ${uploading || reading ? '' : 'hidden'}>
-      <button type="button" class="ghost" data-lgbscan ${scan ? '' : 'disabled aria-describedby="bdSoon"'}>Photo of the report</button>
-      ${scan ? '' : '<span class="muted small" id="bdSoon">Report photo: coming soon here. Use a PDF or type results for now.</span>'}
-      <label class="ghost file-btn" id="bdPdfBtn">Choose a PDF<input type="file" id="bdPdf" accept="application/pdf,.pdf" hidden></label>
-      ${progress ? `<p class="small" id="lgbProgress" role="status" style="margin:0">${esc(progress)}</p>` : ''}
-      ${reading ? reviewHTML() : ''}
+    <div class="card stack" id="bdAdd" ${uploading || adding ? '' : 'hidden'}>
+      <b id="bdAddTitle">Add report</b>
+      ${IU.sourcesHTML()}
+      ${IU.reviewHTML()}
       <details class="lg-add-fold" id="bdTypeFold"><summary>Type a result</summary>
       <div class="lg-add">
         <div class="grid2"><label class="field">Test<select id="lgbId">${GROUPS.map(([g, label]) => `<optgroup label="${esc(label)}">${B.MARKERS.filter(m => m.group === g).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
@@ -139,7 +136,8 @@ export function renderBloods() {
     <details class="card bd-all" id="bdAll"${openHist && (inAll || !need.some(x => x.r.entry.id === openHist)) ? ' open' : ''}><summary><b>All results and markers</b></summary>
     <div class="stack" style="gap:12px;margin-top:10px">
     <div class="stack" id="bdLatest"><b>Your results</b>
-      ${latest.length ? latestOrdered(latest).map(bloodCard).join('') : '<p class="muted small" style="margin:0" id="bdNone">No results yet. Tap Upload results above.</p>'}
+      ${lastRemoved ? '<button type="button" class="linkbtn" data-bdundo id="bdUndo">Undo: put the removed result back</button>' : ''}
+      ${latest.length ? latestOrdered(latest).map(bloodCard).join('') : '<p class="muted small" style="margin:0" id="bdNone">No results yet. Tap Add report above.</p>'}
       ${ch ? changesHTML(ch) : ''}${retestHTML()}</div>
     <div class="stack">${loopHTML(S)}</div>
     <div class="bd-jump" id="bdJump" role="navigation" aria-label="Blood test groups">
@@ -154,6 +152,7 @@ export function renderBloods() {
   sel.onchange = units; units();
   $('#lgbDate').value = new Date().toISOString().slice(0, 10);
   if (query) filter();
+  IU.afterRender();
   renderHormones();
 }
 /* What to test, how to get ready, and the card to show at the lab (js/bloods-tests.js). */
@@ -322,55 +321,6 @@ function histHTML(r, tr) {
   return `<div class="lg-hist">${r.level === 'outside' ? `<p class="small" style="margin:0">${esc(r.text)}</p>` : ''}${chart ? `${chart}<span class="muted small">Shaded: ${tr.some(e => e.lo != null || e.hi != null) ? 'your lab\'s range' : 'the typical adult range'}.</span>` : ''}<ul class="lg-hist-list">${rows}</ul></div>`;
 }
 
-/* ---------- Report photo: read on the phone, every value confirmed before saving ---------- */
-function pending() {
-  const at = reading.day ? new Date(reading.day + 'T12:00').getTime() : null;
-  const xs = at ? reading.found.filter((_, i) => reading.keep.has(i)).map(f => ({ ...f.entry, at, via: 'report' })) : []; // via: shown in the plan preview (18 Dec 2026, L1)
-  return { at, xs, merge: B.mergeResults(store().bloods, xs) };
-}
-const saveLabel = n => (n ? `Save ${n} confirmed` : 'Confirm a result to save');
-function reviewHTML() {
-  const { at, xs, merge } = pending(), d = reading.date, sex = X.S.profile?.sex;
-  const dup = at && xs.length && !merge.added && !merge.updated;
-  return `<div class="lg-review" id="lgReview"><span class="eyebrow">Check each result</span>
-    <p class="small" style="margin:0">Found ${reading.found.length} on ${reading.pages} page${reading.pages === 1 ? '' : 's'}. Tick each one that matches your report.</p>
-    ${reading.truncated ? `<p class="small plan-short" style="margin:0">Read the first ${reading.pages} of ${reading.pageCount} pages. Type the rest.</p>` : ''}
-    ${reading.found.length ? `<label class="field">Sample date<input id="lgbRDate" type="date" value="${esc(reading.day || '')}" max="${B.dayKey(Date.now())}"></label>
-    ${d ? '' : '<p class="muted small" style="margin:0">No date found. Pick the day the blood was taken.</p>'}
-    ${dup ? `<p class="small plan-short" id="lgbDup" role="status" style="margin:0">Already saved (${day(at)}).</p>` : ''}` : ''}
-    ${reading.found.length > 1 ? `<p class="muted small" style="margin:0">Nothing is ticked until you check it against your report.</p><button type="button" class="linkbtn" data-lgball>${reading.keep.size === reading.found.length ? 'Untick all' : `I've checked them: tick all ${reading.found.length}`}</button>` : ''}
-    ${reading.found.length ? reading.found.map((f, i) => { const a = B.assess(f.entry, sex); return `<label class="lg-found ${a.level}"><input type="checkbox" data-lgkeep="${i}" ${reading.keep.has(i) ? 'checked' : ''} aria-label="${esc(f.name)} ${f.value} ${esc(f.unit)} matches my report"><span><b>${esc(f.name)}</b> <span class="data">${f.q ? esc(f.q) + ' ' : ''}${f.value} ${esc(f.unit)}</span></span></label>`; }).join('') : '<p class="small" style="margin:0">Couldn\'t read any results. Try a sharper, flat photo, or type them.</p>'}
-    ${reading.needUnit?.length ? `<p class="small" style="margin:0" id="lgNeedUnit">No unit printed for: ${esc(reading.needUnit.map(x => x.name || x.id).join(', '))}. Add ${reading.needUnit.length === 1 ? 'it' : 'them'} by hand with the unit from your report.</p>` : ''}
-    ${(() => { const skip = new Set((reading.needUnit || []).map(x => x.name || x.id)), rest = reading.unreadable.filter(n => !skip.has(n)); return rest.length ? `<p class="muted small" style="margin:0">Couldn't read: ${esc(rest.join(', '))}.</p>` : ''; })()}<!-- unit never guessed (13 Dec 2026 review) -->
-    ${reading.found.length ? `<div class="row" style="gap:8px"><button type="button" class="cta" data-lgbkeep ${at && reading.keep.size ? '' : 'disabled'}>${saveLabel(reading.keep.size)}</button><button type="button" class="linkbtn" data-lgbdrop>Discard</button></div>` : ''}</div>`;
-}
-async function scanReport() {
-  const TS = globalThis.Capacitor?.Plugins?.TextScan; if (!TS) return;
-  let sub = null;
-  try {
-    sub = await TS.addListener?.('progress', e => { progress = `Reading page ${e.page} of ${e.of}…`; const el = $('#lgbProgress'); if (el) el.textContent = progress; else renderBloods(); });
-    const r = await TS.scan(), out = readReport(r.lines || []);
-    // Nothing is pre-ticked (QK 2026-12-10): every scanned value is confirmed by the person before it is saved.
-    reading = { ...out, day: out.date?.date || '', keep: new Set(), pages: r.pages || 1, pageCount: r.pageCount || r.pages || 1, truncated: !!r.truncated };
-  } catch (e) { if (!/cancel/i.test(String(e?.message || e))) X.toast('Couldn\'t read that. Try a sharper photo, flat and in good light.'); }
-  finally { progress = ''; try { sub?.remove?.(); } catch {} }
-  renderBloods();
-  $('#lgReview')?.scrollIntoView({ block: 'start' });
-}
-
-/** A PDF on the phone: text PDFs are read here; a scanned one asks for a photo instead. */
-async function readPdf(file) {
-  progress = 'Reading the PDF…'; renderBloods();
-  try {
-    const out = await pdfLines(await file.arrayBuffer());
-    if (out.error === 'locked') { progress = 'That PDF is password-protected. Type the results instead.'; return renderBloods(); }
-    if (out.image || out.error) { progress = 'This PDF is a scanned picture, so it can\'t be read here. Take a photo of the report instead, or type the results.'; return renderBloods(); }
-    const r = readReport(out.lines);
-    reading = { ...r, day: r.date?.date || '', keep: new Set(), pages: out.pages || 1, pageCount: out.pages || 1, truncated: false };
-    progress = '';
-  } catch { progress = 'Couldn\'t read that PDF. Type the results instead.'; }
-  renderBloods(); $('#lgReview')?.scrollIntoView({ block: 'start' });
-}
 function openType(id) {
   uploading = true; if (!$('#bdTypeFold')?.offsetParent) renderBloods();
   const f = $('#bdTypeFold'); if (!f) return; f.open = true;
@@ -380,40 +330,30 @@ function openType(id) {
 function onClick(e) {
   const card = e.target.closest('[data-bdcard]'); if (card) { shareCard(card.dataset.bdcard); return; }
   const st = store(), del = e.target.closest('[data-lgdel]');
-  if (e.target.closest('[data-bdup]')) { uploading = !uploading || !!reading; renderBloods(); if (uploading) $('#bdAdd')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+  if (e.target.closest('[data-bdup]')) { uploading = !uploading || IU.active(); renderBloods(); if (uploading) $('#bdAdd')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
   const nd = e.target.closest('[data-bdneed]'); if (nd) { openNeed = openNeed === nd.dataset.bdneed ? null : nd.dataset.bdneed; return renderBloods(); }
-  if (e.target.closest('[data-lgbscan]')) return scanReport();
+  if (IU.onClick(e)) return;
   const ad = e.target.closest('[data-bdaddid]'); if (ad) return openType(ad.dataset.bdaddid);
   const lp = e.target.closest('[data-bdloop]');
   if (lp) { if ([0, 2].includes(+lp.dataset.bdloop)) { uploading = true; renderBloods(); } const el = $(LOOP_TO[+lp.dataset.bdloop]) || $('#bdLatest'); if (el?.tagName === 'DETAILS') el.open = true; el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   const jp = e.target.closest('[data-bdjump]');
   if (jp) { const g = $(`#bd-${jp.dataset.bdjump}`); if (g) { g.open = true; g.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
-  const kp = e.target.closest('[data-lgkeep]');
-  if (kp && reading) { const i = +kp.dataset.lgkeep; kp.checked ? reading.keep.add(i) : reading.keep.delete(i); const b = $('[data-lgbkeep]'); if (b) { b.textContent = saveLabel(reading.keep.size); b.disabled = !(reading.keep.size && reading.day); } return; }
-  if (e.target.closest('[data-lgball]') && reading) { reading.keep = reading.keep.size === reading.found.length ? new Set() : new Set(reading.found.map((_, i) => i)); renderBloods(); $('#lgReview')?.scrollIntoView({ block: 'start' }); return; }
-  if (e.target.closest('[data-lgbdrop]')) { reading = null; return renderBloods(); }
-  if (e.target.closest('[data-lgbkeep]') && reading) {
-    const { at, xs, merge } = pending(); if (!at) return X.toast('Pick the date the sample was taken.');
-    if (!xs.length) return X.toast('Tick each result that matches your report first.');
-    st.bloods = merge.log; X.S.longevity.bloods = st.bloods;
-    (st.reports ||= []).push({ at, savedAt: Date.now(), pages: reading.pages, n: xs.length, added: merge.added });
-    st.lastReportAt = Date.now(); reading = null; uploading = false; X.persist(); X.onSaved?.(); renderBloods();
-    X.toast(merge.added || merge.updated ? `${merge.added + merge.updated} result${merge.added + merge.updated === 1 ? '' : 's'} saved under ${day(at)}.` : `Already saved: nothing was added twice.`);
-    if (xs.some(x => B.assess(x, X.S.profile?.sex).level === 'urgent')) X.toast('One result needs medical attention today. See its card.');
-    return;
-  }
   const hs = e.target.closest('[data-lghist]');
   if (hs) { const all = $('#bdAll'); if (all) all.open = true; const id = hs.dataset.lghist, fromGroup = hs.hasAttribute('data-bdgo') || !!hs.closest('#bdNeed'); openHist = fromGroup || openHist !== id ? id : null; inAll = !!hs.closest('#bdAll'); editing = null; renderBloods(); $(`[data-lgcard="${CSS.escape(id)}"]`)?.scrollIntoView({ block: fromGroup ? 'start' : 'nearest', behavior: fromGroup ? 'smooth' : 'auto' }); return; }
   const ed = e.target.closest('[data-lgedit]'); if (ed) { editing = ed.dataset.lgedit; return renderBloods(); }
   if (e.target.closest('[data-lgecancel]')) { editing = null; return renderBloods(); }
   const es = e.target.closest('[data-lgesave]');
   if (es) {
-    const [id, at0] = es.dataset.lgesave.split('|'), i = st.bloods.findIndex(b => b.id === id && String(b.at) === at0); if (i < 0) return;
+    const [id, at0] = es.dataset.lgesave.split('|'), i = st.bloods.findIndex(b => B.isLive(b) && b.id === id && String(b.at) === at0); if (i < 0) return;
     const old = st.bloods[i], at = $('#lgeDate').value ? new Date($('#lgeDate').value + 'T12:00').getTime() : old.at;
     const r = B.readResult({ id, value: $('#lgeVal').value, unit: old.unit, at });
     $('#lgeErr').hidden = r.ok; $('#lgeErr').textContent = r.error || ''; if (!r.ok) return;
-    const { q, ...keep } = old; st.bloods[i] = { ...keep, si: r.entry.si, value: r.entry.value, at, edited: Date.now() };
-    editing = null; X.persist(); X.onSaved?.(); renderBloods(); return X.toast(`${B.marker(id).name} corrected`);
+    // 22 Dec 2026 (one-phone brief §3): a correction never rewrites the record. The old value stays as history
+    // (superseded, out of every view); the new one carries the same draw, range and sign, and when it was corrected.
+    const { superseded, supersededWhy, ...keep } = old, next = { ...keep, si: r.entry.si, value: r.entry.value, at };
+    if (B.dayKey(at) !== B.dayKey(old.at)) { delete next.draw; delete next.drawDate; delete next.drawTime; delete next.drawConfirmed; }
+    st.bloods = B.correctEntry(st.bloods, old, next, Date.now()); X.S.longevity.bloods = st.bloods;
+    editing = null; X.persist(); X.onSaved?.(); renderBloods(); return X.toast(`${B.marker(id).name} corrected. The earlier value is kept as history.`);
   }
   if (e.target.closest('[data-lgbadd]')) {
     const at = $('#lgbDate').value ? new Date($('#lgbDate').value + 'T12:00').getTime() : Date.now();
@@ -427,5 +367,15 @@ function onClick(e) {
     if (B.assess(r.entry, X.S.profile?.sex).level === 'urgent') X.toast('This result needs medical attention today. See the card.');
     return;
   }
-  if (del) { const [id, at] = del.dataset.lgdel.split('|'); st.bloods = st.bloods.filter(b => !(b.id === id && String(b.at) === at)); X.S.longevity.bloods = st.bloods; X.persist(); X.onSaved?.(); renderBloods(); }
+  if (del) { // removed results are marked, not erased, so Undo works and nothing reads them (js/bloods.js isLive)
+    const [id, at] = del.dataset.lgdel.split('|'), hit = st.bloods.find(b => B.isLive(b) && b.id === id && String(b.at) === at); if (!hit) return;
+    hit.deletedAt = Date.now(); lastRemoved = hit; X.persist(); X.onSaved?.(); renderBloods(); X.toast(`${B.marker(id)?.name || 'Result'} removed. Undo is at the top of Your results.`); return;
+  }
+  if (e.target.closest('[data-bdundo]') && lastRemoved) { delete lastRemoved.deletedAt; lastRemoved = null; X.persist(); X.onSaved?.(); renderBloods(); return X.toast('Result put back.'); }
+}
+let lastRemoved = null;
+// Sharing blood results with a coach: the choice, and when it was made, are recorded; switching off takes effect at once.
+function shareChange(box) {
+  const p = (X.S.profile ||= {}); p.shareBloods = box.checked; p.shareBloodsAt = Date.now(); X.persist();
+  X.toast(box.checked ? 'Your coach can see your blood results.' : 'Your coach no longer sees your blood results.');
 }
