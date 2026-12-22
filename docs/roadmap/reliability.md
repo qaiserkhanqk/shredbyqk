@@ -29,6 +29,9 @@ taps the Food tab to prove a tap works. The same phone profile is opened three t
 | **Open with no signal**: first paint / usable | 0.2 s / 1.9 s | 0.2 s / 1.8 s |
 | First tap after usable (opens Food) | 0.5 to 0.65 s | 0.6 to 0.8 s |
 
+The "after" figures were taken one commit before the install was changed to re-check files instead of downloading
+them again; that change affects only the background download after the first open, which was not re-measured.
+
 With no throttling at all (to check the tool): first open usable in 1.0 s, second in 0.65 s.
 
 **What was wrong.** The app keeps a full copy of itself on the phone, but while online it never used it: every open
@@ -59,7 +62,7 @@ Every row has a test. "Base" means the same test run against the five-star base 
 | # | Failure mode | Outcome | What a member sees now | Proof |
 |---|---|---|---|---|
 | a | The phone refuses to save (storage full, private browsing) | **Reproduced in part, fixed.** Saving already failed safely (nothing already saved was touched, the change stayed in memory and was saved later). But the only warning was a line that vanished after 2.6 s. | A notice that stays until closed: "This phone would not save your last change: its storage may be full, or private browsing is on. What you saved before is still here…". Once a session. The app carries on. | `tests/reliability-data.cjs` part 3 (base: 1 check fails); `tests/store-recover.test.mjs` part 7 |
-| b | Saved data that cannot be read at start (half-written, or the wrong shape) | **Reproduced, fixed.** Base: the app started empty, said nothing, and the next save wrote over the old data for good. A wrong-shaped store (food saved as a number) stopped the app at start. | The app starts. The old data is copied aside on the phone, exactly as it was, before anything is written. A notice says so and offers "Save the copy as a file". If the phone has no room for the copy, nothing is saved until the member frees space, so the old data is never written over. | `tests/reliability-data.cjs` part 5 (base: 8 checks fail); `tests/store-recover.test.mjs` (30 checks) |
+| b | Saved data that cannot be read at start (half-written, or the wrong shape) | **Reproduced, fixed.** Base: the app started empty, said nothing, and the next save wrote over the old data for good. A wrong-shaped store (food saved as a number) stopped the app at start. | The app starts. The old data is copied aside on the phone, exactly as it was, before anything is written. A notice says so and offers "Save the copy as a file". If the phone has no room for the copy, nothing is saved until the member frees space, so the old data is never written over. | `tests/reliability-data.cjs` part 5 (base: 7 checks fail); `tests/store-recover.test.mjs` (30 checks) |
 | c | Two tabs open at once | **Not reproducible on this code.** The three-way merge of 20 Dec already keeps both tabs' changes and never mixes accounts. No change made. | (unchanged) | `tests/store-twotab.cjs` (existing), `tests/store-merge.test.mjs` (36) |
 | c | The home-screen app and Safari open at once | **Listed.** On iPhone these two have separate storage, so they cannot overwrite each other, but they also do not share data. Not checked on a device. | | section 8 |
 | d | Text typed, then the app is reloaded, closed by iOS in the background, or the sheet is closed | **Reproduced, fixed for free-text boxes.** Base: the text was gone. | The text is kept on the phone as it is typed, and at once when the app goes to the background. When the same box is next opened empty: "You had typed something here that was not saved." with **Put it back**. Never filled in by itself, never shown to another account, dropped once saved or after 7 days [J]. | `tests/reliability-data.cjs` part 2 (base: 4 checks fail); `tests/drafts.test.mjs` (19) |
@@ -215,7 +218,28 @@ New browser tests (all in `test:e2e`):
 | `tests/reliability-sw.cjs` | the real service worker: install, second open, no signal, a dead connection, a deploy, a broken deploy, an update at start |
 | `tests/text-scan.cjs` | the scan in section 5 |
 
-RESULTS_PLACEHOLDER
+**Results (Asia/Dubai, 22 December 2026, on this Mac):**
+
+| Run | Command | Result |
+|---|---|---|
+| Whole unit chain | `ROOT=$PWD RUN_TZ=Asia/Dubai node …/runall-tz.mjs test:unit` | **537 passed, 0 failed of 537** |
+| Every file parses | `node tests/syntax.test.mjs` | all 593 files parse |
+| Storage inventory | `node tests/owner-inventory.test.mjs` | all 9 pass |
+| Existing sync, offline and update tests | `sync`, `setsync`, `owner-async`, `scoresync`, `store-merge`, `sw`, `dept-reliability` (inside the chain) | all pass |
+| `tests/reliability-data.cjs` | through `run-browser.sh` | **41 checks, all pass** (base `ffd2ba7c`: 20 pass, 21 fail) |
+| `tests/reliability-sw.cjs` | through `run-browser.sh` | **22 checks, all pass** (old `sw.js`: 2 fail on the second open, 1 on the dead connection; the run was then stopped by hand because the first version of the test waited on a stuck update check) |
+| `tests/text-scan.cjs` | through `run-browser.sh` | **14 checks, all pass** (first run: 2 fail on the sparse account) |
+| `tests/store-twotab.cjs` (existing) | through `run-browser.sh` | 7 checks, all pass; it was in no test script, now in `test:e2e` |
+| `tests/cloud-e2e.cjs` (existing) | through `run-browser.sh` | 31 checks, all pass, after one repair (below) |
+| `tests/sw-update.test.mjs` against the old `sw.js` | `SW_FILE=<old sw.js>` | 18 pass, 15 fail (the failing-first evidence) |
+
+`tests/cloud-e2e.cjs` was already broken on the base commit: since the short sign-up went live on 21 Dec it stopped
+at the sign-up, before any sync step. It now launches the browser the way every other browser test does, which keeps
+the full sign-up for tests that walk it. Dated comment in the file; no check in it was changed.
+
+**Not run:** the rest of `test:e2e` (about 90 older browser tests). They take hours through the shared lock and three
+other helpers are changing the same screens; run it once after the merge. The unit chain was not re-run under the
+other three zones after the fixes (section 6).
 
 ## 8. What could not be verified here
 
