@@ -18,7 +18,9 @@ ok('storage full: save reports failure instead of hiding it', store.save({ sessi
 ok('…and the last good copy is still there', store.load().sessions.length === 1);
 const app = read('js/app.js');
 // 17 Dec 2026: persist now keeps the save result (const saved = store.save(S)) so sign-up can return it; same warning.
-ok('the app tells the person when a save fails (persist)', /const saved = store\.save\(S\);[\s\S]{0,200}if \(!saved && !saveWarned\) \{ saveWarned = true; try \{ toast\(/.test(app));
+// 22 Dec 2026: the warning is now a notice that stays until closed (REL.saveNotice, js/reliability.js) instead of a
+// 2.6 s toast, with a comment line in between; the check is the same: a failed save is said once a session.
+ok('the app tells the person when a save fails (persist)', /const saved = store\.save\(S\);[\s\S]{0,400}if \(!saved && !saveWarned\) \{ saveWarned = true; try \{ REL\.saveNotice\(/.test(app) && /export function saveNotice/.test(read('js/reliability.js')));
 // 20 Dec 2026 (store-overwrite.md): a restore now replaces the stored state outright (store.save(data, { replace: true })),
 // never merging the backup with what another window saved; the "not Restored" rule is unchanged.
 ok('a restore that cannot be saved does not say "Restored"', /if \(!store\.save\(data(, \{ replace: true \})?\)\)/.test(app));
