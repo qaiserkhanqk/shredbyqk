@@ -104,6 +104,7 @@ One limit on the regularity citation: the study measured sleep with a wrist devi
 | `js/daily-inputs.js` | shared, hook | 12 lines: the resolver also reads nights typed on the Sleep screen, under its existing rules. |
 | `index.html` | shared, hook | The empty `#sleep` screen and one link in the morning card. |
 | `js/app.js` | shared, hook | 3 lines: import, start, draw on open. Last line unchanged. |
+| `js/store.js` | shared, hook | `sleepLog` added to the list of stores created on first use, so damaged saved data cannot stop the app at start. |
 | `js/owner.js` | shared, hook | `sleepLog` listed as personal data, so it is wiped and exported with the rest. |
 | `sw.js` | shared, hook | Two files added to the offline list. Cache number not changed. |
 | `css/styles.css` | shared | One block appended at the end. |
@@ -117,7 +118,7 @@ Unit command: `NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules TZ=Asia
 
 | Test | Result |
 |---|---|
-| `tests/sleep-core.test.mjs` | RESULT_SLEEP_CORE |
+| `tests/sleep-core.test.mjs` | all 75 pass |
 | `tests/daily-inputs.test.mjs` | all 24 pass |
 | `tests/owner-inventory.test.mjs` | all 11 pass |
 | `tests/owner.test.mjs` | all 14 pass |
@@ -126,8 +127,8 @@ Unit command: `NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules TZ=Asia
 | `tests/syntax.test.mjs` | all 600 files parse |
 | `tests/healthhub.test.mjs` | all 52 pass |
 | `tests/nav-route.test.mjs` | all 27 pass |
-| Whole `test:unit` chain (`node tools/run-tests.mjs test:unit`) | RESULT_UNIT |
-| `tests/sleep-ui.cjs` (browser, `run-browser.sh`) | RESULT_BROWSER |
+| Whole `test:unit` chain (`node tools/run-tests.mjs test:unit`) | First run: 546 commands passed, 2 failed. (1) `tests/store-recover.test.mjs` failed because `sleepLog` was not in the list of stores created on first use. That was this build's fault. Fixed in `js/store.js`; the test now reports 30 passed, 0 failed. (2) `tests/domaintrain-perf.test.mjs` failed on a timing limit ("monthly report" and "food search: one letter" over 100 ms at ×4). Run again by itself, side by side with a copy of the base commit, it passed 3 times in 4 on this branch and 4 in 4 on the base, with the same timings on both (12 to 27 ms); the machine was under heavy load from other test runs. Treated as timing noise, not fixed, not hidden. The whole chain was not run a second time after the `js/store.js` fix. |
+| `tests/sleep-ui.cjs` (browser, `run-browser.sh`) | 38 checks, `sleep-ui: all pass`, no page errors (waited 34 minutes for the shared lock) |
 
 ## 5. Still missing
 
