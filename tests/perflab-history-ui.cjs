@@ -70,6 +70,7 @@ let AXE = process.env.AXE_PATH; try { AXE ||= require.resolve('axe-core/axe.min.
   const pend = await text('#phPending');
   check('recordings not read: the test, how many, the reason and one fix after two in a row', /Reactive hops/.test(pend) && /2 recordings not read/.test(pend) && /30 frames a second/.test(pend) && /Try this: Film it in slow motion/.test(pend), pend);
 
+  if (process.env.PH_SHOT) await p.screenshot({ path: process.env.PH_SHOT, fullPage: true }); // optional: a picture of the view for a human to look at
   // 3. Today's test note.
   await p.click('#phSame [data-phc=surface][data-v=gym]'); await p.waitForTimeout(200);
   let st = await S();
