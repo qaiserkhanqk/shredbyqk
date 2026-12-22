@@ -87,7 +87,9 @@ export function searchNotes(desk, q) {
 }
 
 /* ---- backup file: the only copy outside this browser, made and kept by the coach ---- */
-export const backupName = (now = Date.now()) => `${BACKUP_KIND}-${new Date(now).toISOString().slice(0, 10)}.json`;
+// 22 Dec 2026: the file is dated with the coach's own calendar date. It used the UTC date (toISOString), so a backup
+// saved in Dubai before 04:00 (Karachi before 05:00) was named with yesterday's date.
+export const backupName = (now = Date.now()) => { const d = new Date(now), p2 = n => String(n).padStart(2, '0'); return `${BACKUP_KIND}-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.json`; };
 /** names: { clientId: name } so the file can be read by a person; the names are not used when restoring. */
 export function backup(desk, { now = Date.now(), names = {} } = {}) {
   const d = cleanDesk(desk, now), ids = new Set([...Object.keys(d.notes), ...Object.keys(d.tags)]);

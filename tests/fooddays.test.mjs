@@ -125,8 +125,12 @@ const r5 = foodDayRows('u1', S5, NOW), c5 = foodCard(week, r5, NOW);
 check('corrected later: Day B is complete and now counts (2 complete days)', c5?.completeDays === 2 && c5?.partialDays === 0 && c5?.avgKcal === 1900, JSON.stringify(c5 && { c: c5.completeDays, p: c5.partialDays, a: c5.avgKcal }));
 
 /* ---------- Historical food entry edited offline (older than the 8 re-sent days) ---------- */
-const old12 = key(atDay(12));
-const S6 = { profile: prof, sessions: [], food: { log: [...mkLog(), { id: 'h1', at: atDay(12, 13), ref, meal: 'Lunch', name: 'Pulao', kcal: 700, protein: 25 }], water: {}, steps: {} } };
+// 22 Dec 2026: this section's "12 and 20 days back" count from the real clock. pushAll (js/sync.js) takes no clock: it
+// reads the real one and re-sends changed days up to 60 days back (js/foodsync.js HISTORY_DAYS). Counted from the fixed
+// NOW above (19 Dec 2026), these days would have left that window in February 2027 and the checks would have failed.
+const atReal = (daysAgo, h = 13) => { const d = new Date(Date.now() - daysAgo * D); d.setHours(h, 0, 0, 0); return d.getTime(); };
+const old12 = key(atReal(12));
+const S6 = { profile: prof, sessions: [], food: { log: [...mkLog(), { id: 'h1', at: atReal(12, 13), ref, meal: 'Lunch', name: 'Pulao', kcal: 700, protein: 25 }], water: {}, steps: {} } };
 const sent6 = [];
 const cloud6 = { uid: 'u1', upsert: async (t, rows) => { if (t === 'food_days') sent6.push(rows); }, updateMe: async () => {} };
 await pushAll(cloud6, S6, {});
@@ -141,11 +145,11 @@ check('historical edit: an unchanged older day is not re-sent again', !sent6.fla
 S6.food.log = S6.food.log.filter(e => e.id !== 'h1'); sent6.length = 0; await pushAll(cloud6, S6, {});
 check('historical delete: the emptied older day is sent as empty', sent6.flat().find(r => r.at === old12)?.kcal === 0);
 check('historical: a failed send is retried (signatures saved only after the server accepts)', await (async () => {
-  const S7 = structuredClone(S6); S7.food.log.push({ id: 'h2', at: atDay(20, 13), ref, meal: 'Lunch', name: 'Nihari', kcal: 800, protein: 40 });
+  const S7 = structuredClone(S6); S7.food.log.push({ id: 'h2', at: atReal(20, 13), ref, meal: 'Lunch', name: 'Nihari', kcal: 800, protein: 40 });
   const bad = { uid: 'u1', upsert: async t => { if (t === 'food_days') throw new Error('offline'); }, updateMe: async () => {} };
   await pushAll(bad, S7, {}).catch(() => {});
   const got = []; await pushAll({ uid: 'u1', upsert: async (t, rows) => { if (t === 'food_days') got.push(...rows); }, updateMe: async () => {} }, S7, {});
-  return got.some(r => r.at === key(atDay(20)) && r.kcal === 800);
+  return got.some(r => r.at === key(atReal(20)) && r.kcal === 800);
 })());
 
 /* ---------- Device time zones: a day is the device's local calendar day ---------- */

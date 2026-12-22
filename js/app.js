@@ -6,6 +6,9 @@ import { crisisLine as localHelp } from './safety.js';
 import { videoHtml } from './exvideos.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import * as store from './store.js';
+import { makeRetry } from './sync-retry.js';
+import { initDrafts } from './drafts.js';
+import * as REL from './reliability.js'; // 22 Dec 2026: save and load notices (docs/roadmap/reliability.md)
 import * as SD from './signup-draft.js';
 import * as PC from './plan-change.js'; // Keep / Adjust / Move / Rest, one generic today-only change (complete brief, section 9)
 import { RUN_GOALS } from './run-adapter.js';
@@ -359,7 +362,8 @@ const persist = () => {
   // when that window holds another account's data or deleted the data, took that state instead of writing over it.
   const saved = store.save(S); saveOk = saved; if (!saved && store.saveProblem() != 'full') return otherWindow(), false;
   // Storage full or blocked: say so once a session, so nobody believes a change was kept when it was not.
-  if (!saved && !saveWarned) { saveWarned = true; try { toast('Couldn\'t save on this phone: storage may be full. Free some space, then try again.'); } catch {} }
+  // 22 Dec 2026 (reliability.md): a notice that stays until closed (the 2.6 s toast was easy to miss); wording in js/reliability.js.
+  if (!saved && !saveWarned) { saveWarned = true; try { REL.saveNotice({ toast }); } catch {} }
   clearTimeout(trainSyncT); trainSyncT = setTimeout(() => syncTrainReminders(), 400); // plan, time or a session may have changed
   studioRepaint(); // Studio only: a change, correction or deletion recalculates the Studio summary of the open screen
   queueFoodSync(); // meals to Apple Health, when the person turned that on (js/healthsync.js); nothing otherwise
@@ -383,6 +387,8 @@ function otherWindow(kind = store.saveProblem()) {
   try { if ($('#workout')?.classList.contains('on')) renderWorkLog(); } catch {}
 }
 store.watch(({ kind }) => otherWindow(kind));
+try { initDrafts({ owner: () => S.ownerUid || null, saved: () => { try { return JSON.stringify(S); } catch { return ''; } }, ask: (m, l, f) => toastAct(m, l, f) }); } catch (e) { console.warn('drafts', e); } // 22 Dec 2026 (reliability.md): typed notes and messages survive a reload (js/drafts.js)
+setTimeout(() => { try { REL.loadNotice(store); } catch (e) { console.warn('load notice', e); } }, 1500); // 22 Dec 2026 (reliability.md): saved data that could not be read at start
 ErrorLog.install();
 initCalm({ S, persist: () => persist(), toast: m => toast(m) });
 initVitals({ S, persist: () => persist(), toast: m => toast(m) });
@@ -1082,7 +1088,7 @@ setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S).fi
 dayBrainUI.initBrainToday({ S: () => S, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), cycleOn: () => readFlags().cycleTracking, rehabArea: () => COND[S.rehab?.active?.cond]?.area || null, tempC: () => wxToday().tempC, weatherLine: od => wxToday(od).note + (S.prefs?.weather ? '' : ' Local forecast is off.'),
   weatherOn: () => S.prefs?.weather === true,
   // On sends only the rough location of the city chosen for prayer times (Me > Profile) to the forecast service.
-  toggleWeather: async () => { (S.prefs ||= {}).weather = !S.prefs.weather; if (!S.prefs.weather) delete S.weather; persist(); if (S.prefs.weather) { const r = await WX.refresh(S, (u, o) => fetch(u, o), Date.now(), prayerOpts()); persist(); toast(r.ok ? `Forecast on for ${S.prefs?.prayer?.city || 'your city'}. Its rough location (about 10 km) is sent to Open-Meteo; no name or health data.` : `Forecast on, but not available now: ${r.why}.`); } else toast('Forecast off. Tap Hot or Very hot when it is.'); }, onChange: () => { try { renderToday(); } catch {} } });
+  toggleWeather: async () => { (S.prefs ||= {}).weather = !S.prefs.weather; if (!S.prefs.weather) delete S.weather; persist(); if (S.prefs.weather) { const r = await WX.refresh(S, REL.timedFetch(12000), Date.now(), prayerOpts()); persist(); toast(r.ok ? `Forecast on for ${S.prefs?.prayer?.city || 'your city'}. Its rough location (about 10 km) is sent to Open-Meteo; no name or health data.` : `Forecast on, but not available now: ${r.why}.`); } else toast('Forecast off. Tap Hot or Very hot when it is.'); }, onChange: () => { try { renderToday(); } catch {} } });
 // Easy cardio closes every gym workout, by goal: fat loss 20 min, recomposition 15, muscle building 10 (QK,
 // 2026-12-02). Not for athlete, rehab or running plans, and not when the day already has cardio in it.
 function withCardio(items) {
@@ -1396,7 +1402,8 @@ function renderToday() {
   }
 
   const items = [
-    ...S.sessions.map(s => ({ at: s.at, icon: 'good', t: s.manual ? `${esc(s.name)}: ${s.kg ? prog.fmtW(s.kg, unit()) + ' × ' : ''}${s.reps} reps, ${feelWord(s.rir) || 'logged'}` : `${esc(s.name)}: ${repsLine(s)}` })),
+    // 22 Dec 2026 (reliability.md, tests/text-scan.cjs): a set saved without its name (an older record) showed "undefined: 8 reps".
+    ...S.sessions.map(s => { const nm = esc(s.name || LIB[s.ex]?.name || 'Exercise'); return { at: s.at, icon: 'good', t: s.manual ? `${nm}: ${s.kg ? prog.fmtW(s.kg, unit()) + ' × ' : ''}${s.reps} reps, ${feelWord(s.rir) || 'logged'}` : `${nm}: ${repsLine(s)}` }; }),
     ...S.checkins.map(c => ({ at: c.at, icon: 'good', t: 'Trained (logged without camera)' })),
     ...S.scans.map(c => ({ at: c.at, icon: 'z1', t: c.bf ? `Body fat ${c.bf.toFixed(1)}%` : 'Posture scan' })),
     ...S.gaits.map(g => ({ at: g.at, icon: 'z1', t: `Gait check: ${Math.round(g.cadence)} steps/min` })),
@@ -1406,6 +1413,7 @@ function renderToday() {
 
 $('#listenBtn').onclick = () => say($('#nudge').textContent, { id: 'nudge_' + Date.now(), priority: 'high' });
 $('#checkinBtn').onclick = () => {
+  if (REL.sameTap('checkin')) return; // 22 Dec 2026 (reliability.md): a double tap logged two check-ins
   S.checkins.push({ at: Date.now() }); persist(); renderToday();
   const st = store.streak(S);
   say(`Logged. That's ${st} day${st > 1 ? 's' : ''} on plan. Keep showing up.`, { priority: 'high' }); // a live number: no fixed recording (review 04F)
@@ -3620,6 +3628,7 @@ $('#rsheetBody').addEventListener('click', e => {
 const cloud = cloudOn() && !scen.scenarioOn() && !OP.previewOn() ? new Cloud({ url: CLOUD.url, anonKey: CLOUD.anonKey, session: S.cloud?.session || null, onSession: s => { owner.bumpIfChanged(s); (S.cloud ||= {}).session = s; persist(); } }) : null;
 owner.bumpIfChanged(cloud?.session || null); // the session this page starts with
 let syncing = false;
+const syncRetry = makeRetry({ run: () => syncNow() }); // 22 Dec 2026 (reliability.md): a failed sync is tried again with back-off (js/sync-retry.js)
 PHOTO_CONFIG.getToken = () => cloud?.session?.access_token || null; // lets the photo server check it's a real client
 VOICE_CONFIG.getToken = () => cloud?.session?.access_token || null; // same for the voice server (js/voicecloud.js)
 // 20 Dec 2026 (pre-launch brief §5): food AI consent is kept per account, and a photo, meal text or voice request is
@@ -3771,7 +3780,8 @@ async function syncPinned(cloud, pinned) {
     // 19 Dec 2026 (follow-up brief Phase 4): fetching is not reading. Was: speak + toast on blind timers, then
     // markRead straight after the fetch, so the coach saw "read" for messages nobody had seen.
     await coachMsgsNow();
-  } catch (e) { if (owner.isStale(e) || !pinned.live()) return; /* that session is over: say nothing, change nothing */ if (supportState(S.mindShare) === 'pending') toast(SUPPORT_TOAST.failed); if (e.status === 401) { cancelCoachMsgs(); S.cloud.session = null; persist(); renderCoachLink(); } }
+    syncRetry.ok();
+  } catch (e) { if (owner.isStale(e) || !pinned.live()) return; /* that session is over: say nothing, change nothing */ if (e.status === 401) syncRetry.stop(); else syncRetry.failed(); if (supportState(S.mindShare) === 'pending') toast(SUPPORT_TOAST.failed); if (e.status === 401) { cancelCoachMsgs(); S.cloud.session = null; persist(); renderCoachLink(); } }
   finally { syncing = false; }
 }
 /* ---------- Messages from the coach (follow-up brief, 19 Dec 2026, Phase 4; states in js/coachinbox.js) ----------
@@ -6429,7 +6439,7 @@ function wxToday(venue) {
   const k = dayKey(Date.now()); venue ??= S.dayBrainPrefs?.outdoor?.[k];
   return WX.sessionTemp({ fc: S.weather, dateKey: k, time: S.plan?.time, venue, now: Date.now(), place: prayerOpts() }); // forecast must be for this place (review R5)
 }
-if (S.prefs?.weather) WX.refresh(S, (u, o) => fetch(u, o), Date.now(), prayerOpts()).then(r => { if (r.ok && r.why !== 'fresh') { persist(); try { renderToday(); } catch {} } }).catch(() => {});
+if (S.prefs?.weather) WX.refresh(S, REL.timedFetch(12000), Date.now(), prayerOpts()).then(r => { if (r.ok && r.why !== 'fresh') { persist(); try { renderToday(); } catch {} } }).catch(() => {});
 
 /* ---------- The one next step on Today ---------- */
 // Home's Today card: one sentence, one button (js/todaycard.js). The Start button keeps its own handler from
@@ -7677,7 +7687,7 @@ ENTRY.init({
   openSetup: () => { $('#welcome').hidden = false; $('#qkStart').hidden = true; $('#ob2').classList.remove('qk-first'); $('#obFocusTitle').textContent = 'What\'s your main focus?'; drawObAreas(); obStep('ob2'); },
 });
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) REL.watchUpdates(); // 22 Dec 2026 (reliability.md): registers sw.js and applies a new build when it is safe
 loadBuildId().catch(() => {}); // the build ID for diagnostics and reports (js/build.js); never blocks start-up
 window.__shred = { S, CONFIG, tab: (id, how) => tab(id, how), nav: () => navStack.map(e => ({ ...e })), twin: () => twinUI, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
 // Demo devices only (qk_demo): feed one movement-check result with made-up skeleton frames, as a finished camera
@@ -9261,3 +9271,5 @@ function studioApi() {
     hurt: k => { exKey = k; if ($('#wlRest') && !$('#wlRest').hidden) $('#wlRestSkip')?.onclick?.(); $('#painBtn').onclick(); }, // the rest timer stops first
   };
 }
+// 22 Dec 2026 (reliability.md): the app's script ran to its end. js/crash-guard.js shows a notice when this never happens.
+globalThis.__shredGuard?.booted();

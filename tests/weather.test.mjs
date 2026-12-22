@@ -3,7 +3,10 @@
 import * as W from '../js/weather.js';
 let pass = 0, fail = 0;
 const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
-const NOW = Date.parse('2026-06-15T10:00:00Z');
+// 22 Dec 2026: 14:00 on 15 June on the machine's own clock (was 10:00 UTC, which is 14:00 in Dubai). The day's advice
+// (js/brain-today.js) is for the phone's own day; 10:00 UTC is already 16 June at UTC+14, so the "very hot" setting
+// saved for 15 June was not today's there and the fluid checks failed.
+const NOW = new Date(2026, 5, 15, 14).getTime();
 const dubai = { fetchedAt: NOW - 30 * 60e3, hours: { '2026-06-15T18:00': { t: 41, feels: 46 }, '2026-06-15T06:00': { t: 31, feels: 33 } } };
 
 // Dubai, same member, same hot hour: outdoor run vs air-conditioned gym.

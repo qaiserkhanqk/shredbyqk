@@ -113,9 +113,12 @@ const decide = async (s, o = {}) => BT.decideToday(s, { now: NOW, ...(await inpu
 {
   const src = { name: 'Apple Watch', bundleId: 'com.apple.health' }, raw = [];
   for (let i = 1; i <= 29; i++) {
-    const k = back(i), t0 = at(k, 23) - 4 * 3600e3; // 23:00 local at UTC+4
-    raw.push({ type: 'sleep', stage: 'core', start: t0, end: t0 + 7.5 * 3600e3, tzOffsetMin: 240, source: src });
-    raw.push({ type: 'skin_temp', value: i === 1 ? 34.8 : 34 + ((i % 3) - 1) * 0.1, unit: 'degC', start: t0 + 3600e3, end: t0 + 6 * 3600e3, tzOffsetMin: 240, source: src, tempKind: 'absolute' });
+    // 22 Dec 2026: 19:00 on the machine's own clock, with the machine's own offset on each sample (a watch and phone
+    // in the same zone). It was "23:00 on the machine's clock minus 4 hours" with a fixed +4 offset: right on a Dubai
+    // machine, but at UTC+14 the samples sat mid-morning at +4 and last night ended after NOW, so both checks failed.
+    const k = back(i), t0 = at(k, 19), off = -new Date(t0).getTimezoneOffset();
+    raw.push({ type: 'sleep', stage: 'core', start: t0, end: t0 + 7.5 * 3600e3, tzOffsetMin: off, source: src });
+    raw.push({ type: 'skin_temp', value: i === 1 ? 34.8 : 34 + ((i % 3) - 1) * 0.1, unit: 'degC', start: t0 + 3600e3, end: t0 + 6 * 3600e3, tzOffsetMin: off, source: src, tempKind: 'absolute' });
   }
   const { samples } = normaliseHealth(raw, { now: NOW });
   const h = mergeHealth({}, summariseHealth(samples), { today: TODAY });

@@ -24,6 +24,11 @@ import { scoreTiles } from '../js/homecard.js';
 
 let pass = 0, fail = 0;
 const ok = (n, c, d) => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c && d !== undefined ? '  — ' + JSON.stringify(d).slice(0, 400) : ''}`); };
+// 22 Dec 2026: the scenario is a member whose phone is on Dubai time (T() below writes every instant at Dubai time and
+// the member-state checks pass tz: TZ). The food day total (C2) and typed sleep hours (D) take no zone: the app dates
+// them on the phone's own clock by design. So the phone's zone is part of the scenario: set it. Before, C2 and D2–D8
+// failed on machines far from Dubai (21:00 Dubai is the next morning at UTC+14, so "today's" meals were yesterday's).
+process.env.TZ = 'Asia/Dubai';
 const TZ = 'Asia/Dubai', DAY = 864e5;
 const T = (d, h = 9) => Date.UTC(2026, 11, d, h - 4); // Dubai local, December 2026
 const base = () => ({ ownerUid: 'u1', profile: {}, sessions: [], runs: [], food: { weights: [] }, opportunities: [] });

@@ -6,7 +6,10 @@ import { setConsent, removalState, noteRemoval, consentVersion } from '../js/com
 
 let pass = 0, fail = 0;
 const ok = (m, c, extra = '') => { if (c) { pass++; console.log('ok  ', m); } else { fail++; console.log('FAIL', m, extra); } };
-const at = (k, h = 10, mi = 0) => new Date(`${k}T${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}:00+04:00`).getTime();
+// 22 Dec 2026: times are on the machine's own clock (no +04:00): js/usage.js counts on the phone's own day when no tz
+// is passed, and the day keys checked below are the dates written here. Fixed at Dubai time the file failed far from
+// Dubai (Los Angeles and UTC+14 put these instants on a neighbouring phone day).
+const at = (k, h = 10, mi = 0) => new Date(`${k}T${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}:00`).getTime();
 const kinds = rows => rows.map(r => `${r.day}:${r.kind}=${r.count}`).sort().join(' ');
 
 // 1. Consent at midday: a board_open one minute before opting in never enters a later upload.

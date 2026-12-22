@@ -6,8 +6,11 @@ import * as BS from '../js/brain-signals.js';
 import * as BT from '../js/brain-today.js';
 let pass = 0, fail = 0;
 const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
-const T = (d, h, m = 0) => Date.UTC(2026, 11, d, h - 4, m); // Dubai local time (UTC+4)
-const piece = (a, b, src = 'watch') => ({ type: 'sleep', stage: 'asleep', start: a, end: b, source: src, sourceName: 'Apple Watch', tzOffsetMin: 240 });
+// 22 Dec 2026: times are on the machine's own clock, and each sleep piece carries the machine's own offset (a watch and
+// phone in the same zone). They were fixed at Dubai time (UTC+4), but the check-in that corrects last night is dated on
+// the phone's own day: in Los Angeles "11:00 Dubai" was still the evening before, so the correction did not apply.
+const T = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime();
+const piece = (a, b, src = 'watch') => ({ type: 'sleep', stage: 'asleep', start: a, end: b, source: src, sourceName: 'Apple Watch', tzOffsetMin: -new Date(a).getTimezoneOffset() });
 const summ = ps => H.summariseHealth(ps).nights;
 
 const split = summ([piece(T(12, 23), T(13, 3)), piece(T(13, 6), T(13, 9))]);

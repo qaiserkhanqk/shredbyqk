@@ -14,6 +14,11 @@ import { dayEvidence } from '../js/evidence.js';
 let pass = 0, fail = 0;
 const ok = (name, cond, info) => { if (cond) { pass++; console.log('ok  ', name); } else { fail++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info)); } };
 
+// 22 Dec 2026: the scenario is a member whose phone is on Dubai time (instants at +04:00, day keys are Dubai dates).
+// The activity gate behind the tips reads the phone's own day by design (js/activity-gate.js), so the phone's zone is
+// part of the scenario: set it. Before, "no train-more tip on the day of the stop" failed on a machine at UTC+14,
+// where Tuesday 21:00 Dubai is already Wednesday on the phone.
+process.env.TZ = 'Asia/Dubai';
 const DXB = 'Asia/Dubai';
 const at = (key, hm, off = '+04:00') => new Date(`${key}T${hm}:00${off}`).getTime();
 const MON = '2026-12-14', TUE = '2026-12-15', WED = '2026-12-16', THU = '2026-12-17', FRI = '2026-12-18', SAT = '2026-12-19', SUN = '2026-12-20';

@@ -37,6 +37,12 @@ const gotDefect = (fixed, n, what) => (fixed ? assert.equal(n, 0, `${what}: fix 
 console.warn = () => {};
 let pass = 0, fail = 0;
 const ok = async (name, fn) => { try { await fn(); pass++; console.log('ok', name); } catch (e) { fail++; console.log('FAIL', name, '\n   ', String(e.stack || e.message).split('\n').slice(0, 3).join('\n    ')); } };
+// 22 Dec 2026: the probes model a member whose phone is on Dubai time (tools/study100k/evaluator.mjs dayKey is fixed at
+// UTC+4), while the app modules they drive date food days and workouts on the phone's own clock. So the phone's zone is
+// part of the scenario; the sibling evaluator and ledger tests refuse to run outside Dubai for the same reason. This
+// file is also meant to run on a Karachi clock (see the header), so only a machine in neither zone is set to Dubai.
+// Before, NUTR and GRAD failed at UTC+14, where 19:00 Dubai is already the next phone day.
+if (!['Asia/Dubai', 'Asia/Karachi'].includes(Intl.DateTimeFormat().resolvedOptions().timeZone)) process.env.TZ = 'Asia/Dubai';
 const DAY = 864e5, T = Date.parse('2027-03-01T19:00:00+04:00');
 const iso = t => new Date(t).toISOString();
 

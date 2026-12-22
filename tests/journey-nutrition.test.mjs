@@ -108,6 +108,10 @@ for (const [label, profile] of [['age band under 18', { ageBand: 'under18' }], [
 
 /* ---------- Meal entry and repeats ---------- */
 {
+  // 22 Dec 2026: this block's clock is 12:30 on the machine's own clock (the file's `now` is 12:30 Dubai). Meal copies,
+  // usuals and catch-ups work on the phone's own day and take no zone; at 12:30 Dubai a Los Angeles machine is at
+  // 00:30, so "yesterday 08:30" below was two phone days back and the copy found nothing.
+  const now = new Date(2026, 11, 19, 12, 30).getTime();
   const y = now - DAY, bf = { id: 'b1', at: y - 4 * 3600e3, meal: 'Breakfast', ref: { t: 'dish', id: 'paratha' }, name: 'Paratha', opts: { servings: 1 }, kcal: 300, protein: 6 };
   const its = copyOf([bf, { ...bf, id: 'b2', deleted: true }], 1, 'Breakfast', now);
   check('copying yesterday\'s breakfast carries its source slot', its.length === 1 && its[0].meal === 'Breakfast', its);

@@ -1,6 +1,7 @@
 // Leaderboard score, mind check, Fitness Age lapse, broadcasts and the "Fitness Age went up" push.
 import { targets } from '../js/nutrition.js';
 import { compWeekStart } from '../js/periods.js';
+import { keyOf } from '../js/evidence.js';
 import { weekScore, weekStart, weekKey, displayName, ranked, monthTotals, weeksOfMonth, gapLine, pointsPerDay, MAX } from '../js/leaderboard.js';
 import { poorDays, mindDue, goodNews, reply } from '../js/mind.js';
 import { liveFitAge, ifStopped, daysSinceTraining } from '../js/fitnessage.js';
@@ -9,7 +10,10 @@ import { broadcastJobs, lapseMsg, plan } from '../tools/push-checkins.mjs';
 
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
-const DAY = 864e5, NOW = new Date(2026, 10, 27, 18).getTime(); // Friday evening
+// 22 Dec 2026: NOW is Friday 18:00 on the community clock (Asia/Dubai), the clock the week below runs on. It was Friday
+// 18:00 on the machine's own clock, so on a machine far from Dubai it was another point in the competition week
+// (Kiritimati: Friday 08:00 Dubai, so Friday's dinner had not happened; Los Angeles: Saturday 06:00 Dubai).
+const DAY = 864e5, NOW = new Date('2026-11-27T18:00:00+04:00').getTime(); // Friday evening
 // 19 Dec 2026: the week is the COMPETITION week (Monday 00:00 Asia/Dubai, js/periods.js), as weekScore has used since
 // 16 Dec. The phone-local weekStart made this file fail on a Mac set to Asia/Karachi (Monday 00:00 PKT is Sunday 23:00
 // in Dubai, so the food tip saw 2 days left, not 3). Test-only fix; no app behaviour changed.
@@ -30,7 +34,8 @@ const full = {
   // 2026-11-28: food and steps count too. 5 days with 2 meals and protein met; 5 days at the step goal.
   profile: PROF,
   food: { log: [0, 1, 2, 3, 4].flatMap(d => [{ at: at(d, 8), meal: 'Breakfast', kcal: KC * 0.4, protein: PR * 0.45, carbs: 50, fat: 20, low: 0, high: 0 }, { at: at(d, 17), meal: 'Dinner', kcal: KC * 0.6, protein: PR * 0.55, carbs: 80, fat: 30, low: 0, high: 0 }]),
-    steps: Object.fromEntries([0, 1, 2, 3, 4].map(d => { const x = new Date(at(d)); return [`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`, 9000]; })) },
+    // 22 Dec 2026: step days are keyed Monday to Friday of the competition week (was the machine's own date of each instant).
+    steps: Object.fromEntries([0, 1, 2, 3, 4].map(d => [keyOf(at(d), 'Asia/Dubai'), 9000])) },
 };
 const f = weekScore(full, WS, NOW);
 check('score: everything done → 100', f.score === 100, JSON.stringify(f));

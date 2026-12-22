@@ -2,7 +2,10 @@
 import { homeContext, fresh, walkMode, stepLine, dayIn } from '../js/homecontext.js';
 let n = 0, f = 0; const ok = (m, c) => { n++; if (!c) { f++; console.log('FAIL', m); } else console.log('ok  ', m); };
 
-const now = new Date(2026, 11, 17, 10, 0).getTime(); // Thursday 17 Dec 2026, 10:00 Dubai
+// 22 Dec 2026: the two Dubai times in this file are written at +04:00. They were built on the machine's own clock and
+// then read in Asia/Dubai, which is only the same thing on a Dubai machine (in Los Angeles "23:30" was 11:30 the next
+// morning in Dubai, so 2e failed). 2f, the device-day fallback, keeps a time on the machine's own clock.
+const now = Date.parse('2026-12-17T10:00:00+04:00'); // Thursday 17 Dec 2026, 10:00 Dubai
 const base = { now, tz: 'Asia/Dubai', plan: { days: [1, 3, 4], accepted: true } };
 
 const c1 = homeContext({ ...base, step: { kind: 'workout', eyebrow: 'Today\'s workout', title: 'Push' }, minutes: 38, goals: ['muscle'] });
@@ -16,8 +19,8 @@ ok('2a yesterday\'s step is stale today', !fresh({ kind: 'rest', day: '2026-12-1
 ok('2b a step with no day is stale', !fresh({ kind: 'rest' }, '2026-12-17'));
 ok('2c no step at all is stale', !fresh(null, '2026-12-17'));
 ok('2d today\'s step is fresh', fresh(c1.step, '2026-12-17'));
-ok('2e the day follows the member\'s time zone, not UTC (23:30 Dubai is still the same day)', dayIn(new Date(2026, 11, 17, 23, 30).getTime(), 'Asia/Dubai') === '2026-12-17');
-ok('2f an unknown time zone falls back to the device day', dayIn(now, 'Not/AZone') === '2026-12-17');
+ok('2e the day follows the member\'s time zone, not UTC (23:30 Dubai is still the same day)', dayIn(Date.parse('2026-12-17T23:30:00+04:00'), 'Asia/Dubai') === '2026-12-17');
+ok('2f an unknown time zone falls back to the device day', dayIn(new Date(2026, 11, 17, 10, 0).getTime(), 'Not/AZone') === '2026-12-17');
 
 // Safety first: a hold makes the day a recovery day whatever the step says.
 const h = homeContext({ ...base, step: { kind: 'hold', eyebrow: 'Recovery day', sub: 'Your check-in or health data says rest today.' }, hold: 'Your check-in or health data says rest today.', inProgress: true });

@@ -103,7 +103,10 @@ export const OTHER_TEXT = 'This phone holds another person\'s training and healt
  *  the same device, or names that are not storage at all (Cache Storage, channels, file names).
  *  tests/owner-inventory.test.mjs fails when the code uses a storage name that is not listed here. */
 export const STORES = {
-  personal: ['shred_signup_draft', 'shred_perflab_v1', 'pulseLogs', 'pulseLog', 'qk_trackcompare_log', 'shred_food_photo_v1', 'qk_demo_chat', 'shred_onboard_intent', 'shred_cycle_setup_pending', 'shred_energy_lighter', 'shred_qk_v1_real'],
+  // shred_qk_v1_unreadable (22 Dec 2026, js/store.js): the kept copy of saved data that could not be read at start.
+  // It is that person's history, unparsed, so it keeps the phone with its owner (an unreadable value counts as held).
+  // shred_drafts_v1 (22 Dec 2026, js/drafts.js): notes and messages typed but not yet saved.
+  personal: ['shred_qk_v1_unreadable', 'shred_drafts_v1', 'shred_signup_draft', 'shred_perflab_v1', 'pulseLogs', 'pulseLog', 'qk_trackcompare_log', 'shred_food_photo_v1', 'qk_demo_chat', 'shred_onboard_intent', 'shred_cycle_setup_pending', 'shred_energy_lighter', 'shred_qk_v1_real'],
   'personal-db': ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging'],
   // The encrypted Cycle store (IndexedDB shred_cycle_keys, plus older 'shred_cycle_v1:' copies): presence is read by
   // js/cycle/store.js hasCycleRecord, which fails closed.
@@ -114,6 +117,8 @@ export const STORES = {
     'qk_cycle_home_discreet', 'qk_heard', 'qk_ws_reword',
     // QK Longevity preview switches only (js/lg-flags.js): on/off choices, no health data
     'shred_lg_flags_v1',
+    // js/crash-guard.js (22 Dec 2026), sessionStorage only: "the error notice was shown this session" and a count of failed starts
+    'shred_guard_shown', 'shred_guard_boot_fails',
     // food AI consent: kept per account inside the record (js/owner.js consentOf, 20 Dec 2026), so it is not one
     // person's history and a second account never inherits it
     'shred_food_cloud_v1', 'shred_ai_food_ok_v1',
@@ -123,7 +128,7 @@ export const STORES = {
     'qk_coach_desk'], // 22 Dec 2026: the coach's own private notes, tags, templates and review marks (js/coach-notes.js); coach-side, this browser only, never a client's history
   // Cache Storage, a BroadcastChannel and the start of file names the person saves (backup, exports)
   'not storage': ['shred-qk-vNNN', 'shred-quran-audio', 'shred-voice-1', 'shred-realspeed-', 'shred-cycle', 'shred-cycle-export', 'shred-pairing',
-    'shred-tracker-compare-', 'shred-session-', 'shred-backup-', 'shred-errors-', 'shred-accuracy-pairs-', 'shred-voice-', 'shred-cycle-', 'shred-cycle-export-', 'shred-diary-', 'shred-rehab-', 'shred-camera-vs-strap-', 'shred-coach-desk', 'shred-coach-desk-'],
+    'shred-tracker-compare-', 'shred-session-', 'shred-backup-', 'shred-errors-', 'shred-unreadable-', 'shred-updated' /* a message from the service worker (js/reliability.js) */, 'shred-accuracy-pairs-', 'shred-voice-', 'shred-cycle-', 'shred-cycle-export-', 'shred-diary-', 'shred-rehab-', 'shred-camera-vs-strap-', 'shred-coach-desk', 'shred-coach-desk-'],
 };
 /* ---------- The backup file: personal records kept outside S (22 Dec 2026, privacy build-out) ---------- */
 // 'shred_qk_v1_real' is the app state again (kept aside while an owner preview scenario is shown), so it is not exported.

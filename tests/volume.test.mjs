@@ -3,7 +3,11 @@ import { setKg, workoutSummary, equivalent, milestones, rollup, recount, weekKey
 
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
-const DAY = 864e5, NOW = new Date(2026, 10, 27, 19).getTime();
+// 22 Dec 2026: NOW is 19:00 on the 27th of last month by the real clock (was fixed at 27 Nov 2026). rollup takes no
+// clock and drops day-level detail and workout ids older than 400 days from the real one (js/volume.js), so with a
+// fixed date the two "totals" checks on adding a set would have failed from January 2028. The 27th keeps "last week"
+// (the 20th) in the same month, as before.
+const DAY = 864e5, NOW = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() - 1, 27, 19).getTime(); })();
 
 check('volume: weight × reps', setKg({ kg: 60, reps: 8 }) === 480);
 check('volume: bodyweight sets add reps, not kg', setKg({ reps: 15 }) === 0);

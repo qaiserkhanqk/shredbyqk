@@ -10,7 +10,9 @@ import * as N from '../js/nutrition.js';
 
 let fails = 0, n = 0;
 const ok = (name, cond, got) => { n++; if (!cond) { fails++; console.log(`FAIL ${name}${got !== undefined ? ` — ${JSON.stringify(got).slice(0, 300)}` : ''}`); } else console.log(`ok   ${name}`); };
-const DAY = 864e5, NOW = Date.UTC(2026, 11, 10, 9), MARCH = Date.UTC(2026, 2, 15, 12);
+// 22 Dec 2026: 09:00 and noon on the machine's own clock (were UTC). The weekly nudge is held per phone day; 09:00 UTC
+// is 23:00 at UTC+14, so "an hour later, the same day" was the next phone day there and the check failed.
+const DAY = 864e5, NOW = new Date(2026, 11, 10, 9).getTime(), MARCH = new Date(2026, 2, 15, 12).getTime();
 const e = (id, si, ago = 3, x = {}) => ({ id, si, unit: B.marker(id).units[0], at: NOW - ago * DAY, ...x });
 const S0 = (bloods, sex = 'female') => ({ profile: { sex }, longevity: { bloods } });
 const band = (rule, entry, sex = 'female') => BP.band(RULE[rule], entry, sex).band;

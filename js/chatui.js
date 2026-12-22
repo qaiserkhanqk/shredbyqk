@@ -4,6 +4,7 @@
 // Voice: hold a conversation by voice. The mic types what you say (Urdu, English, Arabic, Hindi), and every reply can
 // be played aloud: Muhammad's own voice from the server (tools/chat-assistant.mjs speak()), or the phone's voice.
 // With no server set up, the chat runs as a preview on this phone (the coach dashboard demo shows it too).
+import { timed, LIMITS } from './fetch-timeout.js';
 import * as CFG from './cloud-config.js';
 import * as OWN from './owner.js'; // async answers tied to the session they were asked in
 const CHAT = CFG.CHAT || {}; // an older cloud-config.js without CHAT still works
@@ -403,7 +404,7 @@ async function play(r) {
   const url = voiceEndpoint(), token = X.cloud?.session?.access_token;
   if (url && token && live() && aiAllowed()) { // under 18 or age unknown: the phone's own voice, nothing sent
     try {
-      const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: splitSources(guarded(r)).text }) });
+      const res = await timed(undefined, LIMITS.voice)(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: splitSources(guarded(r)).text }) }); // 22 Dec 2026: a voice that never answers falls back to the phone's own voice
       if (res.ok) { audio = new Audio(URL.createObjectURL(await res.blob())); await audio.play(); return; }
     } catch {}
   }

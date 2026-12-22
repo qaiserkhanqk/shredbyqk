@@ -95,7 +95,11 @@ const calls = [];
 const reply = (status, body) => ({ ok: status < 400, status, text: async () => (body == null ? '' : JSON.stringify(body)) });
 const fetch = async (url, o) => { const u = new URL(url); calls.push({ path: u.pathname + u.search, method: o.method, body: o.body ? JSON.parse(o.body) : null }); if (u.pathname === '/rest/v1/coach_programs' && o.method === 'GET') return reply(200, [{ program_id: 'gluteLab', note: 'Go', assigned_at: '2026-12-09T08:00:00Z', accepted_at: null }]); if (u.pathname === '/rest/v1/rpc/accept_program') return reply(200, 'gluteLab'); return reply(o.method === 'GET' ? 200 : 204, o.method === 'GET' ? [] : null); };
 const cl = new Cloud({ url: 'https://x.supabase.co', anonKey: 'anon', fetch, session: { access_token: 'A', refresh_token: 'R', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u1' } } });
-await pushAll(cl, { ...S, sessions: [], checkins: [] });
+// 22 Dec 2026: for this upload the same 20 check-ins are moved to end at the real clock. pushAll (js/sync.js) takes no
+// clock, and the summary it sends keeps only recent days counted from the real one; ending on 9 Dec 2026 (NOW above)
+// they would have aged out within weeks and "perf.days.length > 0" would have failed.
+const shift = Date.now() - NOW;
+await pushAll(cl, { ...S, readiness: S.readiness.map(c => ({ ...c, at: c.at + shift })), sessions: [], checkins: [] });
 const pc = calls.find(c => c.method === 'PATCH' && c.path.startsWith('/rest/v1/profiles?id=eq.u1') && c.body?.perf);
 check('pushAll writes perf to the client\'s own profile', !!pc && pc.body.perf.days.length > 0, calls.map(c => c.path).join(' '));
 check('coachProgram() reads my row; acceptProgram() calls the RPC', (await cl.coachProgram()).program_id === 'gluteLab' && (await cl.acceptProgram()) === 'gluteLab' && calls.some(c => c.path === '/rest/v1/rpc/accept_program' && c.method === 'POST'));

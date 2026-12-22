@@ -3,15 +3,20 @@
 import * as U from '../js/usage.js';
 import * as C from '../js/cohort.js';
 let n = 0, f = 0; const ok = (m, c, d = '') => { n++; if (!c) { f++; console.log('FAIL', m, d === '' ? '' : JSON.stringify(d)); } else console.log('ok  ', m); };
-const at = (k, h = 10, tz = '+04:00') => new Date(`${k}T${String(h).padStart(2, '0')}:00:00${tz}`).getTime();
+// 22 Dec 2026: at() is on the machine's own clock by default (was +04:00). js/usage.js dates visits, counts and
+// milestones on the phone's own day when no tz is passed, and the checks below name those days, so the times must be
+// on the same clock (Los Angeles: 09:00 and 13:00 Dubai on the 10th fell on two phone days, so 2d, 4a and 6l failed).
+// Where a check passes tz: 'Asia/Dubai' to the app (sections 1 and 8), the times stay at +04:00 (atD).
+const at = (k, h = 10, tz = '') => new Date(`${k}T${String(h).padStart(2, '0')}:00:00${tz}`).getTime();
+const atD = (k, h = 10) => at(k, h, '+04:00');
 
 /* ---- 1. What counts as a meaningful action ---- */
 {
   const S = {
-    profile: { startedAt: at('2026-12-01', 9) },
-    sessions: [{ at: at('2026-12-01', 18), ex: 'squat', reps: 5, kg: 60 }, { at: at('2026-12-02', 18), ex: 'squat', reps: 5, demo: true }],
-    food: { log: [{ at: at('2026-12-03', 13), kcal: 500, ref: { t: 'bc', id: 'x' } }, { at: at('2026-12-04', 13), kcal: 500, demo: true }] },
-    calm: [{ at: at('2026-12-05', 21), min: 5 }, { at: at('2026-12-06', 21), min: 5, aborted: true }],
+    profile: { startedAt: atD('2026-12-01', 9) },
+    sessions: [{ at: atD('2026-12-01', 18), ex: 'squat', reps: 5, kg: 60 }, { at: atD('2026-12-02', 18), ex: 'squat', reps: 5, demo: true }],
+    food: { log: [{ at: atD('2026-12-03', 13), kcal: 500, ref: { t: 'bc', id: 'x' } }, { at: atD('2026-12-04', 13), kcal: 500, demo: true }] },
+    calm: [{ at: atD('2026-12-05', 21), min: 5 }, { at: atD('2026-12-06', 21), min: 5, aborted: true }],
     health: { steps: { '2026-12-07': 9000 } }, // a wearable import alone never counts
     measure: { days: { '2026-12-08': { home_visit: 3, board_open: 2 } } }, // views alone never count
   };
@@ -24,7 +29,7 @@ const at = (k, h = 10, tz = '+04:00') => new Date(`${k}T${String(h).padStart(2, 
 {
   const S = {};
   ok('2a a visible Home visit counts once', U.homeVisit && U.homeVisit(S, { now: at('2026-12-10', 9), visible: true }) === 1);
-  ok('2b a background render does not count', U.homeVisit && U.homeVisit(S, { now: at('2026-12-10', 9, '+04:00') + 60e3, visible: false }) === 1);
+  ok('2b a background render does not count', U.homeVisit && U.homeVisit(S, { now: at('2026-12-10', 9) + 60e3, visible: false }) === 1);
   ok('2c a refresh within 5 minutes is the same visit', U.homeVisit && U.homeVisit(S, { now: at('2026-12-10', 9) + 120e3, visible: true }) === 1);
   ok('2d coming back later is a new visit', U.homeVisit && U.homeVisit(S, { now: at('2026-12-10', 13), visible: true }) === 2);
 }
@@ -33,7 +38,7 @@ const at = (k, h = 10, tz = '+04:00') => new Date(`${k}T${String(h).padStart(2, 
 {
   const S = {};
   U.milestone && U.milestone(S, 'signup', at('2026-12-01', 9)); U.milestone && U.milestone(S, 'signup', at('2026-12-02', 9));
-  U.milestone && U.milestone(S, 'plan_accepted', at('2026-12-01', 9, '+04:00') + 600e3);
+  U.milestone && U.milestone(S, 'plan_accepted', at('2026-12-01', 9) + 600e3);
   ok('3a first time wins (retries and second devices do not move it)', S.measure?.milestones?.signup === at('2026-12-01', 9));
   ok('3b signup and plan acceptance are separate', S.measure?.milestones?.plan_accepted === at('2026-12-01', 9) + 600e3);
   ok('3c unknown milestones are refused', U.milestone ? U.milestone(S, 'weight_kg', 1) === false : false);
@@ -150,7 +155,7 @@ const at = (k, h = 10, tz = '+04:00') => new Date(`${k}T${String(h).padStart(2, 
 
 /* ---- 8. activation24h: elapsed time, inclusive at exactly 24 h 00 min ---- */
 {
-  const H = 3600e3, M = 60e3, s0 = at('2026-12-01', 23) + 55 * M; // a 23:55 start
+  const H = 3600e3, M = 60e3, s0 = atD('2026-12-01', 23) + 55 * M; // a 23:55 start
   const mem = (delta, extra = {}) => ({ start: '2026-12-01', startAt: s0, firstActionAt: delta == null ? null : s0 + delta, days: delta == null ? [] : [new Date(s0 + delta + 4 * H).toISOString().slice(0, 10)], route: 'physical', onboarded: true, ...extra });
   const A = C.activatedWithin24h;
   ok('8a 00:05 after a 23:55 start (10 minutes, the next calendar day) counts', A(mem(10 * M)) === true);

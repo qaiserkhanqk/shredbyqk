@@ -75,7 +75,9 @@ ok(huge.frames[POSE_KEEP.head].gapBefore === true && huge.frames.filter(f => f.g
 ok(POSE_KEEP.maxFrames / POSE_KEEP.hz === 60, 'pose: about one minute kept');
 
 // Rehab results data
-const NOW = Date.parse('2026-12-16T10:00:00Z');
+// 22 Dec 2026: Wednesday 16 Dec, 14:00 on the machine's own clock (was 10:00 UTC, 14:00 in Dubai). "A week on" is a date
+// on the phone's own calendar; 10:00 UTC is already Thursday 17 Dec at UTC+14, so the date check failed there.
+const NOW = new Date(2026, 11, 16, 14).getTime();
 const results = [
   { test: 'kneeFlexion', side: 'L', value: 110 }, { test: 'kneeFlexion', side: 'R', value: 135 },
   { test: 'squatDepth', skipped: true, reason: 'pain' }, { test: 'lunge', side: 'L', skipped: true, reason: 'cant' }];

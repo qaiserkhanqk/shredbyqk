@@ -32,7 +32,10 @@ const day = new Date(2027, 1, 20, 12); // 20 Feb 2027, in Ramadan
 const fh = fastHours(day, opts);
 // 17 Dec 2026: fastHours gives the phone's own clock hours. The ranges below are Dubai wall-clock times, so convert
 // from the machine's zone to Dubai (UTC+4) first; before, the check failed on any machine not set to UTC+4 (Karachi).
-const toDubai = -new Date(2027, 1, 20, 12).getTimezoneOffset() / 60 - 4, fhD = fh && { suhoorEnds: fh.suhoorEnds - toDubai, iftar: fh.iftar - toDubai };
+// 22 Dec 2026: the conversion must wrap round midnight. On a machine far from Dubai (Los Angeles, Kiritimati) Dubai's
+// Fajr or Maghrib falls on the other side of the machine's midnight, so the plain subtraction gave 28.5 or -5.7.
+const wrap24 = h => ((h % 24) + 24) % 24;
+const toDubai = -new Date(2027, 1, 20, 12).getTimezoneOffset() / 60 - 4, fhD = fh && { suhoorEnds: wrap24(fh.suhoorEnds - toDubai), iftar: wrap24(fh.iftar - toDubai) };
 ok('Dubai fasting hours look like Fajr and Maghrib', fhD && fhD.suhoorEnds > 4 && fhD.suhoorEnds < 6 && fhD.iftar > 17.5 && fhD.iftar < 19, fhD);
 ok('no place, or not Ramadan → null (defaults)', fastHours(day, null) === null && fastHours(day, { ...opts, ramadan: false }) === null);
 const now = new Date(2027, 1, 21, 12).getTime(), hm = t => { const d = new Date(t); return d.getHours() + d.getMinutes() / 60; };

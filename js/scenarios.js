@@ -18,7 +18,9 @@ export function shiftTimes(state, simNow, now = Date.now()) {
   const dt = now - simNow, days = Math.round(dt / DAY);
   if (!simNow || !days) return state;
   const lo = simNow - 3 * 365 * DAY, hi = simNow + 365 * DAY, ISO = /^\d{4}-\d{2}-\d{2}$/;
-  const shiftDay = s => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10); };
+  // 22 Dec 2026: the date is moved as a calendar date, at noon UTC. It was read at noon on the phone's own clock and
+  // written back with toISOString (UTC), so on a phone 13 or 14 hours ahead of UTC every date came out a day early.
+  const shiftDay = s => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
   const walk = v => {
     if (typeof v === 'number') return v > lo && v < hi ? v + dt : v;
     if (typeof v === 'string') return ISO.test(v) ? shiftDay(v) : v;

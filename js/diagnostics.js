@@ -45,6 +45,9 @@ export const ErrorLog = {
   },
   clear() { try { localStorage.removeItem(LOG_KEY); } catch {} },
   install() {
+    // 22 Dec 2026 (reliability.md): js/crash-guard.js, loaded before the modules, is the one global handler and writes
+    // the same list (scrubbed). This older handler only runs where the guard is absent (coach.html, tests).
+    if (globalThis.__shredGuard) return;
     window.addEventListener('error', e => ErrorLog.add({ type: 'error', message: e.message, where: `${e.filename}:${e.lineno}:${e.colno}` }));
     window.addEventListener('unhandledrejection', e => ErrorLog.add({ type: 'promise', message: String(e.reason?.message || e.reason) }));
   },

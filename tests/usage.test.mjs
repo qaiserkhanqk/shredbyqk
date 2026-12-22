@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import * as U from '../js/usage.js';
 const { track, uploadRows, markUploaded, canAsk, answer, summary, consented, KEEP_DAYS, setSharing } = U, refine = U.refine;
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
-const at = (k, h = 10) => new Date(`${k}T${String(h).padStart(2, '0')}:00:00+04:00`).getTime();
+// 22 Dec 2026: times are on the machine's own clock (no +04:00). js/usage.js counts on the phone's own day when no tz
+// is passed, and the day keys checked below are the dates written here, so the times must be on the same clock. Fixed
+// at Dubai time the file failed far from Dubai (Los Angeles: 10:00 on the 14th Dubai is still the 13th on the phone).
+const at = (k, h = 10) => new Date(`${k}T${String(h).padStart(2, '0')}:00:00`).getTime();
 let S = { profile: { startedAt: at('2026-11-01') }, prefs: {} };
 ok(track(S, 'home_open', { now: at('2026-12-14') }) === 1 && track(S, 'home_open', { now: at('2026-12-14', 11) }) === 2, 'counts per day');
 ok(track(S, 'weight_kg', { now: at('2026-12-14') }) === 0 && !S.measure.days['2026-12-14'].weight_kg, 'only whitelisted kinds (no health values)');
