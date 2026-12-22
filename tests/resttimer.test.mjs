@@ -39,16 +39,18 @@ ok('a broken saved value is ignored or made safe', R.restFor('squat', 180, { res
   const r3 = R.rememberRest(P, 'curl', 3, 60); ok('a remembered rest is kept in bounds', r3.kept === 15 && P.restBy.curl === 15);
   ok('no exercise: nothing stored', R.rememberRest({}, '', 100, 90).kept === null);
   ok('no prefs yet: a new object comes back', R.rememberRest(null, 'squat', 120, 90).prefs.restBy.squat === 120); }
-// End beeps: booked on the audio clock at the right moments, cancelled when asked. A stand-in AudioContext.
-{ const made = []; let stopped = 0;
-  globalThis.AudioContext = class { constructor() { this.currentTime = 100; this.destination = {}; } resume() {}
-    createOscillator() { const o = { frequency: {}, connect() {}, disconnect() {}, start(t) { o.at = t; }, stop(t) { if (t === 0) stopped++; else o.end = t; } }; made.push(o); return o; }
+ok('ended over 5 s ago (phone locked through the end) is "late": no sound then', !R.isLate(t, T + 90000) && !R.isLate(t, T + 94000) && R.isLate(t, T + 96000) && !R.isLate(null, T));
+// End beeps, with a stand-in AudioContext.
+{ const made = []; let resumed = 0;
+  ok('no audio on this phone: quietly nothing', R.readyBeep() === false && R.beep() === 0);
+  globalThis.AudioContext = class { constructor() { this.currentTime = 100; this.destination = {}; } resume() { resumed++; }
+    createOscillator() { const o = { frequency: {}, connect() {}, start(t) { o.at = t; }, stop(t) { o.end = t; } }; made.push(o); return o; }
     createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; } };
-  ok('two beeps are booked for the moment the rest ends', R.bookBeep(90) === true && made.length === 2 && made[0].at === 190 && Math.abs(made[1].at - 190.3) < 1e-9 && made[0].frequency.value === 880, made.map(o => o.at));
-  R.bookBeep(105); ok('moving the end cancels the old beeps and books new ones', stopped === 2 && made.length === 4 && made[2].at === 205);
-  R.cancelBeep(); ok('skipping the rest cancels them', stopped === 4);
-  ok('no rest: nothing booked', R.bookBeep(0) === false && made.length === 4);
-  delete globalThis.AudioContext; ok('no audio on this phone: quietly nothing', R.bookBeep(30) === false);
+  ok('the tap that logs a set makes sound possible', R.readyBeep() === true && resumed === 1);
+  ok('two short beeps at 880 Hz when the rest ends', R.beep() === 2 && made.length === 2 && made[0].frequency.value === 880 && Math.abs(made[1].at - made[0].at - 0.3) < 1e-9 && made[0].end > made[0].at, made.map(o => o.at));
+  R._resetAudio(); globalThis.AudioContext = class { constructor() { throw new Error('blocked'); } };
+  const w = console.warn; console.warn = () => {}; ok('sound blocked by the browser: no error reaches the workout', R.readyBeep() === false && R.beep() === 0); console.warn = w;
+  delete globalThis.AudioContext;
   let pat = null; Object.defineProperty(globalThis, 'navigator', { value: { vibrate: p => { pat = p; return true; } }, configurable: true });
   ok('vibration uses the end pattern', R.buzz() === true && pat.join() === '220,120,220'); }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

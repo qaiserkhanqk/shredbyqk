@@ -37,6 +37,9 @@ export function addRest(t, delta, now = Date.now()) {
   const endsAt = Math.max(now, t.endsAt + whole(delta) * 1000);
   return { ...t, endsAt, total: Math.max(0, t.total + Math.round((endsAt - t.endsAt) / 1000)) };
 }
+/** The rest ended more than `graceMs` ago (the phone was locked through the end): show "Ready", skip the sound and the
+ *  voice line, which would only startle now. 5 s: [J]. The "Rest over" notification already told them at the time. */
+export const isLate = (t, now = Date.now(), graceMs = 5000) => !!t && now - t.endsAt > graceMs;
 /** How far through, 0 to 1 (for a bar or ring). */
 export const fraction = (t, now = Date.now()) => (!t || !(t.total > 0) ? 1 : Math.min(1, Math.max(0, 1 - (t.endsAt - now) / (t.total * 1000))));
 /** "1:30", "0:05"; "Ready" at zero. */
@@ -77,31 +80,33 @@ export function rememberRest(prefs, k, secs, planned) {
 }
 
 /* ---------- End signal (browser) ---------- */
-// The beeps are put on the audio clock when the rest starts (a tap, so the browser allows sound), not fired from a
-// timer when it ends: a slowed timer cannot delay them. Moving the end re-books them. No audio, or sound blocked:
-// nothing happens and nothing breaks; the voice line and the "Rest over" notification are unchanged.
-let ctx = null, booked = [];
+// Two short beeps and, where the phone's browser allows it, a vibration: a signal that does not depend on the coach's
+// voice being on. readyBeep() is called from the tap that logs the set (browsers only allow sound that starts from a
+// tap); beep() plays when the rest runs out. No audio, or sound blocked: nothing happens and nothing breaks. The voice
+// line and the "Rest over" notification (js/app.js restAlert) are unchanged.
+let ctx = null;
 const AC = () => globalThis.AudioContext || globalThis.webkitAudioContext || null;
-/** Cancel beeps that have not played. */
-export function cancelBeep() {
-  for (const o of booked) { try { o.onended = null; o.stop(0); o.disconnect(); } catch { /* already stopped */ } }
-  booked = [];
+/** Make sound possible later: call from a tap. Returns true if this phone can beep. */
+export function readyBeep() {
+  const A = AC(); if (!A) return false;
+  try { ctx ||= new A(); ctx.resume?.(); return true; } catch (e) { console.warn('rest beep', e); return false; }
 }
-/** Book the end beeps `secs` seconds from now. Call from a tap. Returns true if they were booked. */
-export function bookBeep(secs) {
-  cancelBeep();
-  const A = AC(); if (!A || !(secs > 0)) return false;
+/** Play the end beeps now. Returns how many were started (0 with no audio). */
+export function beep() {
+  if (!ctx && !readyBeep()) return 0;
   try {
-    ctx ||= new A(); ctx.resume?.();
-    const t0 = ctx.currentTime + secs;
+    ctx.resume?.();
+    const t0 = ctx.currentTime + 0.02;
     for (let i = 0; i < SIGNAL.beeps; i++) {
       const o = ctx.createOscillator(), g = ctx.createGain(), at = t0 + i * (SIGNAL.ms + SIGNAL.gapMs) / 1000, end = at + SIGNAL.ms / 1000;
       o.type = 'sine'; o.frequency.value = SIGNAL.hz;
       g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.25, at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, end);
-      o.connect(g); g.connect(ctx.destination); o.start(at); o.stop(end + 0.02); booked.push(o);
+      o.connect(g); g.connect(ctx.destination); o.start(at); o.stop(end + 0.02);
     }
-    return true;
-  } catch (e) { console.warn('rest beep', e); return false; }
+    return SIGNAL.beeps;
+  } catch (e) { console.warn('rest beep', e); return 0; }
 }
 /** Vibrate at the end, where the phone's browser can (Android; iPhone's browser cannot). */
 export function buzz() { try { return !!globalThis.navigator?.vibrate?.([...SIGNAL.vibrate]); } catch { return false; } }
+/** Tests: forget the audio context. */
+export function _resetAudio() { ctx = null; }

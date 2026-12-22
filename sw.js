@@ -447,6 +447,7 @@ const SHELL = [
   'js/resttimer.js',
   'js/platecalc.js',
   'js/lifthistory.js',
+  'js/strength-ui.js',
   'js/musclefeel.js',
   'js/videos.js',
   'js/vitals.js',
