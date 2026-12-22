@@ -1,0 +1,51 @@
+# Five-star roadmap
+
+Owner request, 22 December 2026 (QK): "i want all departmentrs 5/5" · "Start with strength, nutrition, coaching,
+menstrual cycle … Once we are done with this, you start up on the next three, four things yourself until the whole app
+is done."
+
+This file is the memory for that work. Every run reads it first and updates it last.
+
+## Ground rules (they do not change between batches)
+
+- Work on branch `claude/five-star` in `/Users/qaiserkhan/shredbyqk/.claude/worktrees/longevity`. Department work happens
+  on its own branch (`claude/5s-<department>`) and is merged here when its tests pass.
+- **Never push, deploy, install on the phone, contact anyone or change production data without QK's word in that
+  session.** Commit locally only. The repo is public: check every commit for secrets; never commit `.DS_Store`.
+- Never weaken a safety check, delete a failing test, or relax an assertion to get a pass. Test changes carry a dated comment.
+- Every threshold needs a published source or a [J]/[Q] label. No invented data, testimonials, signatures or approvals.
+- App text never says: accurate, validated, diagnose, treat, cure, unlock, elevate, revolutionise, game-changer.
+- QK is not a developer: reports in plain British English.
+- A department is **"built out"** (not "5/5") when every gap code can close is closed and tested. The rest goes in
+  "Needs QK". Do not award a score from code alone.
+- Disk is tight (about 3–4 GB free). Delete only rebuildable items; never QK's footage or data.
+- Tests: `NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules TZ=Asia/Dubai node tests/X.test.mjs`. A new worktree
+  needs `ln -s /Users/qaiserkhan/shredbyqk-device/node_modules node_modules`. Browser tests one at a time through
+  `/private/tmp/claude-501/s/487708574527/scratchpad/run-browser.sh <worktree> tests/<f>.cjs Asia/Dubai` if that script
+  exists (it is a shared lock), else run them one after another.
+
+## Per department: what "built out" means
+
+For each department: (1) audit what exists; (2) compare with the named best apps, feature by feature, from public
+information; (3) list the gaps; (4) build the ones that need no outside account, partner or clinician; (5) tests for
+each; (6) write `docs/roadmap/<department>.md` with: built, tested, still missing, **Needs QK**.
+
+## Batches
+
+| Batch | Departments | Benchmarks | Status |
+|---|---|---|---|
+| 1 | Strength training · Nutrition · Coaching · Menstrual cycle | Strong/Hevy/Fitbod · MyFitnessPal/Cronometer · Everfit/TrueCoach/Trainerize · Clue/Flo/Natural Cycles | **in progress** (started 22 Dec 2026) |
+| 2 | Injury rehab · Design and ease of use · Safety and privacy · Reliability and polish | Hinge/Sword/Kaia · the batch-1 apps · Apple Health · any | not started |
+| 3 | Performance Lab · Sleep and wearables · Longevity | VALD/Output/My Jump Lab · WHOOP/Oura · Function Health/InsideTracker | not started |
+| 4 | Mind · Micronutrients · Pakistan/UAE fit | Headspace/Calm/Wysa · Cronometer · none | not started |
+
+## Progress log (newest first)
+
+- 2026-12-22 · Batch 1 started. Base: `claude/longevity-master` a33eb983 (four Longevity results behind a switch; one Recovery rule).
+
+## Needs QK (running list; only he can do these)
+
+- Real clients for a pilot (10–20 people for a month).
+- Clinician sign-offs: physio (rehab), therapist (mood check), doctor (Longevity rules).
+- Accuracy checks against real equipment or weighed food.
+- A blood-test lab partner in Pakistan or the UAE.
