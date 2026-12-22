@@ -5,6 +5,65 @@ Nothing is pushed, merged, deployed or installed on a phone. All commits are loc
 
 Every person, report and value in the tests, screenshots and sample PDF is made up. No real patient record was used.
 
+## 0. Edition 2 of the brief (added later on 22 December 2026)
+
+You replaced the brief with Edition 2. The earlier work was kept. This section is what Edition 2 added. The acceptance table is in `ACCEPTANCE.md` beside this file.
+
+**The journey Edition 2 asks for now works on this Mac at phone size.** A member opens a routine lab PDF from Files. She checks each value beside its printed line. On her second visit the Blood results screen opens with what changed, where each number came from and one next step. She can correct a value, delete a sample, and nothing of another person's page is saved. No device, subscription, clinic link or owner switch is needed.
+
+**Defects found by reproducing, then fixed (each has a permanent test that failed first):**
+
+1. **Wrong value from a "Previous, Current" table (appendix A).** The app took the first number on the row. With "Previous" printed first it saved 6.3 % under 10 December. It now reads the column the heading names. The previous value is kept as context with no date and is never saved.
+2. **Real printed PDFs were read upside down.** Lab portals print pages with a flipped layout. The app read the lines bottom to top, so in a two-visit file September's results were given December's date. Hand-made test files had hidden this. The reader now follows the page layout, and names are no longer split ("BRA VO").
+3. **Two people in one file were merged under the first name.** The other person's pages are now set aside: not listed, not saved, nothing kept.
+4. **Deleting a sample left traces.** The "plan changes from bloods" list still said "results from 10 Dec 2026". Deleting a sample now removes what the app worked out from it and recalculates.
+5. **Two numbers with no heading were guessed.** They are now held, and she picks the printed one in one tap.
+
+**New in the app:**
+
+- "Since your last visit" at the top of Blood results: both dated values and units, the size of the change, one next step. Up and down describe the number only.
+- Every number is a button. It opens the saved source: printed line, table heading, date line, page, who checked it, earlier values if corrected. It says the original file is not kept.
+- "Delete this sample": asks first, says a copy already downloaded or sent cannot be taken back.
+- A corrected report for a saved sample is shown as a possible match. She chooses: it corrects the saved result, or it is a different sample that day. If she does not choose, both are kept and neither is used.
+- A two-digit year that reads as more than two years ago is flagged for her to confirm (it may be a cut-off date).
+
+**Coverage by input type. A working typing path is not counted as proof that scanning works.**
+
+| Input | This Mac (headless Chromium) | Real iPhone | Real Android |
+|---|---|---|---|
+| Selectable PDF | Automatic, then checked line by line. Verified with real printed PDFs | Unverified | Unverified |
+| Image-only PDF | Manual fallback: page picture beside the typing form | Unverified. The native scanner path exists but was not run | Unverified. Assisted only where Chrome has its own text reader |
+| Gallery photo | Manual fallback | Unverified | Unverified |
+| Camera photo | Not run (no camera) | Unverified | Unverified |
+| Manual entry | Works | Unverified | Unverified |
+
+**Decisions in Edition 2 work that you may want to reverse:**
+
+1. A second account is refused while any blood data is on the phone (existing rule). I did not build account switching.
+2. A sample is deleted for good at once. There is no Undo, because an Undo would keep the values on the phone.
+3. The two-year limit for flagging a two-digit year is my judgement [J].
+4. With two names in one file and no full name on her profile, nothing is assumed to be hers until she taps her name.
+5. Ferritin printed in ng/mL is shown as µg/L (the same number). The printed line beside it keeps ng/mL.
+
+**How Edition 2 was checked (this Mac, 22 December 2026, at commit `8321547b`, cache v317):**
+
+| Check | Result |
+|---|---|
+| Full unit suite (`test:unit`, 531 commands) | 531 of 531 pass |
+| Appendix test, A, B, C plus holdouts with other analytes, dates and layouts (`tests/onephone-appendix.test.mjs`) | 163 checks pass in Dubai and Karachi time. It failed on case A before the fix |
+| §4A acceptance through the real upload control (`tests/onephone-4a-ui.cjs`) | 68 checks pass in Dubai and Karachi time |
+| Solo movement on a scripted skeleton (`tests/onephone-solo.test.mjs`) | 17 checks pass |
+| Browser tests at phone size (18 files, 21 runs) | 1,159 checks, 0 failed |
+| Simulation: 100,000 profiles + 4,000 edge + 5,000 follow-up points + 12,000 blood-safety cases | 1,542,563 checks, 0 failed |
+
+No assertion was weakened and no test was deleted. One test was changed and carries a dated comment: the day-one browser test timed out when run after 6 pm, because Home tucks the check-in card under "More for today" in the evening. The test now opens that fold first. Its expectations are the same.
+
+The older file `tests/review-coach-2.test.mjs` (outside `test:unit`) still fails for the calendar reason given in section 6. It is not part of this work.
+
+**Still unverified:** every real phone; reading photos and scanned PDFs on a phone; solo movement on real people (the proof uses a scripted skeleton); two real sign-ins on one phone.
+
+**Not built from Edition 2:** an on-device text reader of our own for photos (the app uses the phone's own reader where there is one, and adds no download); labelled real clips for sit-to-stand; importing an external metabolic report.
+
 ## 1. Works today with one ordinary phone
 
 No watch, ring, strap, second phone, tripod, blood report or camera permission is needed for any of this.
@@ -90,7 +149,7 @@ The two scratchpad scripts are helpers on this Mac and can be cleared by a resta
 
 **Browser tests.** Eight were re-run after the very last code change (day-one, e2e, the two Home tests, health-ui, train-personal, todaycard-ui, cycle-ui-today). The other nine ran on the commit before it, which differs only in Home's check-in card. The list: onephone-dayone-ui (39 checks, Dubai and Karachi), onephone-report-ui (58, Dubai and Karachi), onephone-report-pdf-ui (28), onephone-bodymap-ui (23), e2e (374), labs-ui (20), bloodsplan-ui (63), studio-health-ui (74), lg-four-ui (30), fitage-rhr (60), home-final-ui (56), home-first-screen (21), health-ui (26), train-personal (17), todaycard-ui (11), cycle-ui-today (12), journey-longevity-ui (12).
 
-**Deliverables in this folder:** `screens/` (16 phone screenshots, all made-up data), `sample-blood-report-synthetic.pdf`, `sim-results.json`, this summary.
+**Deliverables in this folder:** `screens/` (27 phone screenshots, all made-up data; 17 to 27 are Edition 2), `sample-blood-report-synthetic.pdf`, `sample-blood-report-4a-synthetic.pdf`, `4a-field-report.json`, `ACCEPTANCE.md`, `sim-results.json`, this summary. The synthetic lab files are in `tests/fixtures/lab-pdf/`.
 
 **Real device or emulation.** Everything above ran in headless Chromium on this Mac at phone sizes, and in Node. Nothing ran on a real phone.
 
@@ -130,6 +189,7 @@ Do not merge blind. These files are also being edited on `claude/five-star` and 
 Nothing left this Mac, so rolling back is local only.
 
 - Undo everything: `git branch -D claude/one-phone-69b95a` (after `git worktree remove`), or simply never merge it.
+- Undo Edition 2 only: `git reset --hard fb361c0f` on this branch (the last commit of the first edition). Nothing else depends on it.
 - Undo one piece: `git revert <commit>` using the list below. Each commit is one journey and reverts cleanly on its own in reverse order.
 - Member data: no stored data was rewritten. New fields are additive (`partial` on a check-in, `readyOffer`, `shareLog`, lab entries). One caution: an older build reading a part-answered check-in would show "NaN/100" on Home, so do not roll back the app on a phone that has saved one without also clearing that day's check-in.
 
@@ -153,4 +213,12 @@ Nothing left this Mac, so rolling back is local only.
 | `f10b5f14` | Check-in: a part-answered day gives no readiness score (no NaN, never 'all look good'); a poor check-in no longer lightens today's weights by itself in the older readiness path either: offered on Home and at workout start, applied on her tap, today only, with Undo; day-one browser test; cache v315 |
 | `3d96c407` | Privacy inventory: the easier-session choice is classified as personal check-in data; day-one browser test reads the app's own day key |
 | `f8afb850` | Home's next step follows a check-in only after her tap; this summary, final screenshots and simulation results |
+| `fb361c0f` | Founder summary: last commit id of the first edition |
+| `920414df` | Edition 2, appendix A, B, C: a value stays tied to its own column heading and date; possible-match review; permanent tests |
+| `2fbb82c5` | Edition 2: real printed PDFs read top to bottom with whole words; two people in one file kept apart; two-digit years checked; synthetic fixtures |
+| `8e3e1e37` | Edition 2 §4A: "Since your last visit", source of every number, delete a sample for good, acceptance test through the real upload control, solo movement proof |
+| `2619ae0f` | Edition 2 §5: body view history shows the printed line and page for each point (hidden in Share view) |
+| `8321547b` | Day-one browser test no longer depends on the time of day; final screenshots and simulation results |
+
+The commit after `8321547b` holds only this summary and `ACCEPTANCE.md`.
 
