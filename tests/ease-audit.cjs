@@ -318,7 +318,7 @@ function measure(opts) {
 
   /* ---------- the regression checks: what this pass fixed must stay fixed ---------- */
   const scr = (acct, mode, label) => out.screens[acct]?.[mode]?.[label];
-  check('the audit ran: sign-up, the new account and the active account were measured', Object.keys(out.screens['sign-up']?.['390'] || {}).length === 5 && (!ONLY.includes('fresh') || Object.keys(out.screens.new?.['390'] || {}).length === SCREENS.length) && (!ONLY.includes('active') || Object.keys(out.screens.active?.['390'] || {}).length === SCREENS.length), JSON.stringify(out.errors));
+  check('the audit ran: sign-up, the new account and the active account were measured', Object.keys(out.screens['sign-up']?.['390'] || {}).length === 7 /* 23 Dec 2026: was 5; the health question and the safety check are two more views */ && (!ONLY.includes('fresh') || Object.keys(out.screens.new?.['390'] || {}).length === SCREENS.length) && (!ONLY.includes('active') || Object.keys(out.screens.active?.['390'] || {}).length === SCREENS.length), JSON.stringify(out.errors));
   check('no JavaScript errors during the audit', errs.length === 0, errs.slice(0, 4).join(' | '));
   require('./ease-audit-rules.cjs')({ check, scr, out, SCREENS: SCREENS.map(s => s[0]), ONLY });
   console.log(fails ? `${fails} FAILED of ${n}` : `ALL PASS (${n})`); process.exit(fails ? 1 : 0);

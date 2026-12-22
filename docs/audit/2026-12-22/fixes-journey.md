@@ -104,8 +104,8 @@ Test: `tests/health-signup-ui.cjs` ("one step: only weight and height are asked"
 - **A switch:** Me → Training days and reminders → "Adjust my plan from what the app learns". Off means the plan
   stays as written.
 - **What the member told the coach (`S.remember`) now reaches the plan, by offer only.** If an active note says
-  mornings or evenings suit them, Home shows one small card: "You said mornings suit you. Move your training time to
-  07:00?" Accept, Not now, and Undo afterwards. Nothing changes without a tap. It is never shown during a hold, never
+  mornings or evenings suit them, Home shows one small card: "Set your usual training time to the morning (07:00)?"
+  with their own words quoted and "Nothing changes unless you accept." Accept, Not now, and Undo afterwards. Nothing changes without a tap. It is never shown during a hold, never
   on day one, and it uses the one-question-a-day budget.
 - **The personal model** stays in shadow mode for load. Its one live suggestion (time of day) now shows on Home through
   the same card and the same rules, instead of only inside the Learn view.
@@ -173,7 +173,15 @@ quick links at the top of Me ("Data sources", "Back up", "Delete data", "Members
 
 Measured on first view, same build, 390 px wide, signed-up member, old layout against new:
 
-MEASURE_PLACEHOLDER
+| What is visible before anything is opened | Before | After |
+|---|---|---|
+| Settings part: words | 239 | 18 |
+| Settings part: controls (buttons, links, inputs, rows that open) | 21 | 6 |
+| Whole Me screen: words | 297 | 76 |
+| Whole Me screen: controls | 29 | 14 |
+
+The audit's figures (about 2,400 words, 153 buttons) counted everything on the page, including what sits inside closed
+folds. That total is unchanged on purpose: nothing was removed. What changed is how much a person meets at once.
 
 Test: `tests/me-sections-ui.cjs` (browser): six rows; all closed at first; every id that was on Me before is still
 there; the same number of controls plus the five new section rows; no id twice; 44 px rows; links from elsewhere open
@@ -246,7 +254,7 @@ Review: J-SAFE-1, J-SAFE-2, J-SAFE-3.
 6. Adults who answer "None" see supplement doses without a second confirmation; people who skip do not.
 7. Nutrition asks for weight and height in one step when it first needs them.
 8. Shift pattern is no longer asked.
-9. Home may show one small "You said mornings suit you…" card, with Undo.
+9. Home may show one small "Set your usual training time to the morning (07:00)?" card, with Undo.
 10. With a declared condition or a hold, the app no longer adds an extra set by itself.
 11. Coming back after a week: one "Welcome back" message, no day counts. The "What fits this week?" card now comes
     after 7 days, not 14.
