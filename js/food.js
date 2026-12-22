@@ -60,6 +60,7 @@ import { rankHits, usesFrom } from './foodrank.js';
 import * as SUPP from './supplements.js';
 import { initMicros, renderMicros } from './micros-ui.js'; // vitamins and minerals card (22 Dec 2026; rules in js/micros.js)
 import { portionLine } from './micros.js';
+import { diaryCSV, diaryFileName, DIARY_NOTE } from './foodexport.js'; // the diary as a CSV file, made on the phone (22 Dec 2026)
 import { nudgeDue as bloodTestDue } from './bloodsplan.js';
 import { usualMeals, copyOf, saveMeal, findSaved, sharedCount, splitShared, stripShared, isShared, extrasFor, proteinNudge, fibreTarget, mealFor, timeFor, MEALS, RAMADAN_MEALS, labelOf, EXTRAS, PROTEIN_IDEAS } from './foodquick.js';
 import { ramadanOn } from './personal.js';
@@ -346,6 +347,7 @@ export function initFood(c) {
   setTimeout(() => mealReminders({ opened: true }), 1500);
   const mr = $('#tMealRemind');
   if (mr) { mr.value = F().mealRemind || ''; mr.onchange = async () => { if (mr.value) F().mealRemind = mr.value; else delete F().mealRemind; ctx.persist(); if (mr.value === 'on') await askNotify(); mealReminders(); renderMealRemindInfo(); ctx.toast(mr.value === 'off' ? 'Meal reminders off' : 'Meal reminders on'); }; }
+  if ($('#foodExportBtn')) { $('#foodExportNote').textContent = DIARY_NOTE; $('#foodExportBtn').onclick = exportDiary; }
   $('#calInfo').onclick = e => { if (e.target.closest('#calExport')) download('shred-food-accuracy.csv', studyCSV(F().log), 'text/csv'); };
   loadSaved();
   // Opened from the "Log a meal" shortcut (the camera needs a tap) or with a photo shared from the gallery.
@@ -2300,6 +2302,15 @@ async function findProduct(code) {
   } catch (e) { msg.textContent = e.message === 'short' ? 'That number looks too short.' : 'Couldn’t reach the product database. Check your connection.'; }
 }
 
+// The whole diary as a CSV file (22 Dec 2026): shared through the phone's own share sheet where it takes files, saved
+// as a download elsewhere. Made on the phone from the saved log; nothing is sent by the app.
+async function exportDiary() {
+  const r = diaryCSV(F().log, { fibreOf });
+  if (!r.rows) return ctx.toast('Nothing logged yet, so there is nothing to export.');
+  const name = diaryFileName(r), file = typeof File === 'function' ? new File([r.csv], name, { type: 'text/csv' }) : null;
+  try { if (file && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+  download(name, r.csv, 'text/csv'); ctx.toast(`Exported ${r.rows} food${r.rows > 1 ? 's' : ''} from ${r.days} day${r.days > 1 ? 's' : ''}.`);
+}
 function download(name, text, type) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);

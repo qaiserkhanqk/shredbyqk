@@ -131,7 +131,10 @@ export const coverage = () => { const ids = Object.keys(ING), held = ids.filter(
 
 /* ---------- one logged entry ---------- */
 const kcalOf = (id, g) => (ING[id] ? ING[id][1] * g / 100 : 0);
-const ingName = id => (ING[id]?.[0] || id).replace(/\s*\(.*?\)\s*/g, ' ').replace(/,.*$/, '').trim();
+// How a recipe ingredient with no table row is named in "Not in our data: …". The masala row is "Ginger, garlic, chilli
+// and masala": cut at the comma it read "ginger", which is not what is missing.
+const MISSING_NAME = { spices: 'spices and masala', mixedVeg: 'mixed vegetables', sesame: 'sesame seeds' };
+const ingName = id => MISSING_NAME[id] || (ING[id]?.[0] || id).replace(/\s*\(.*?\)\s*/g, ' ').replace(/,.*$/, '').trim();
 /**
  * Vitamins and minerals of one log entry ({ ref, opts, kcal, name, official }).
  * Returns { n: { key: amount }, kn: { key: kcal of the ingredients that have a figure for it }, kcal, held (kcal of

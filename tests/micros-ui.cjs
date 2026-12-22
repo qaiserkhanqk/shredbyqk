@@ -100,6 +100,16 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     check('the portion sheet carries one line from the recipe', await p.isVisible('#foodSheet') && /From the recipe's raw ingredients: iron [\d.]+ mg/.test(sheet), sheet);
     await p.evaluate(() => { document.querySelector('#foodSheet').hidden = true; }); await p.fill('#foodSearch', ''); await settle();
 
+    // 4b. The diary as a file (js/foodexport.js): made on the phone, one row per food.
+    await p.click('#foodMore > summary'); await settle();
+    check('the export button and its note are under "Weight, weekly report and targets"', await p.isVisible('#foodExportBtn') && /never zero/.test(await text('#foodExportNote')) && /nothing is sent/.test(await text('#foodExportNote')));
+    { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }), p.click('#foodExportBtn')]);
+      const csv = fs.readFileSync(await dl.path(), 'utf8'), lines = csv.trimEnd().split('\n');
+      check('export: a CSV named with its date range', /^shred-food-diary-2026-12-13-to-2026-12-16\.csv$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+      check('export: the header and one row per logged food (21)', /^date,time,meal,food,amount,kcal,/.test(lines[0]) && /iron_mg/.test(lines[0]) && lines.length === 22, lines.length);
+      check('export: the databank tea has empty vitamin and mineral cells, the roti has numbers', /Hot tea.*,,,,,,,,,,,,,,,,,,,$/.test(lines.find(l => /Hot tea/.test(l))) && /,\d+(\.\d+)?$/.test(lines.find(l => /Roti/.test(l))), lines.find(l => /Hot tea/.test(l))); }
+    await p.click('#foodMore > summary'); await settle();
+
     // 5. A day the app cannot read: no numbers at all, never a small misleading one.
     await seed('unread'); await openFood();
     await p.click('#foodMicros > summary'); await settle();

@@ -47,7 +47,8 @@ check('the 10 older rows in js/nutrition.js still work (watermelon, FDC 167765)'
   check('2 roti: iron is the flour\'s iron (USDA 3.6 mg per 100 g)', near(m.n.fe, parts.find(p => p[0] === 'atta')[1] * 2 * 3.6 / 100, 0.02), m.n.fe); }
 { const m = M.entryMicros(dish('chicken_karahi'));
   check('a dish names the ingredients it could not read', m.missing.length > 0 && m.missing.every(x => x.name && x.kcal >= 0) && m.held < m.kcal && m.held > m.kcal * 0.8, m.missing);
-  check('a dish cooked in oil: vitamin E covers less of the dish than iron does', m.kn.vitE < m.kn.fe); }
+  check('a dish cooked in oil: vitamin E covers less of the dish than iron does', m.kn.vitE < m.kn.fe);
+  check('the masala is named as what it is, not by its first word', m.missing.some(x => x.name === 'spices and masala') && !m.missing.some(x => x.name === 'Ginger'), m.missing); }
 { const m = M.entryMicros({ ref: { t: 'indb', id: 'ASC001' }, opts: { servings: 1 }, name: 'Hot tea', kcal: 34 });
   check('a databank recipe adds nothing and is listed as not read', Object.keys(m.n).length === 0 && m.kcal === 34 && m.held === 0 && m.missing[0].name === 'Hot tea'); }
 { const m = M.entryMicros({ ref: { t: 'bc', id: '123' }, opts: { servings: 1 }, name: 'Biscuits', kcal: 150 });
