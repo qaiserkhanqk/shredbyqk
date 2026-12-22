@@ -69,7 +69,9 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       for (let i = 0; i < 2; i++) { await p.click('#cyCalendar [data-act=calNext]'); await p.waitForTimeout(250); k = await cal(p); win.push(...k.win); check(`calendar: nothing is drawn as logged in a later month (${k.label})`, k.period.length === 0 && k.starts.length === 0); }
       win = [...new Set(win)].sort();
       check('calendar: the next period is shaded as a window of several days, all from today onwards', win.length >= 3 && win.every(d => d >= day(0)), JSON.stringify(win) + ' ' + est);
-      check('calendar: off by default, no plan-ahead windows', k.ahead.length === 0 && !(await p.$('#cyAhead')));
+      // 22 Dec 2026, deliberate change: QK switched every feature on, so "look further ahead" ships on. Was: off by
+      // default, no plan-ahead windows. Switching it off is still checked below.
+      check('calendar: look-ahead on by default (since 22 Dec), its card is shown', !!(await p.$('#cyAhead')));
       check('calendar: it says the window is an estimate and what it is not for', /a window, not a date/.test(k.text) && /Not for contraception or for planning a pregnancy/.test(k.text));
       check('calendar: no fertility, ovulation or phase wording', !/fertil|ovulat|safe day|luteal|follicular|conceiv/i.test(k.text), k.text);
       await p.click('#cyCalendar [data-act=calToday]'); await p.waitForTimeout(250); k = await cal(p);
