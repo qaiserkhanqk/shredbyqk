@@ -563,6 +563,7 @@ const SHELL = [
   'js/perflab-rules.js',
   'js/perflab-ui.js',
   'js/perflab-cloud.js',
+  'js/perflab-history.js', 'js/perflab-conditions.js', 'js/perflab-export.js', 'js/perflab-history-ui.js', // 22 Dec 2026 (five-star, Performance Lab): results over time, test conditions, export
   'js/deep-config.js',
   'js/deep.js', 'js/deep-pair.js',
   'js/deep-ui.js',
