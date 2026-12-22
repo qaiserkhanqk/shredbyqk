@@ -5,7 +5,7 @@ One entry per defect: the reproducing case, root cause, files, before/after, com
 emulation, not device results. Synthetic people and answers only.
 
 Commands (from the worktree root):
-- Unit: `NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules TZ=Asia/Dubai node tests/<file>.test.mjs`
+- Unit: `NODE_PATH=<folder with playwright installed> TZ=Asia/Dubai node tests/<file>.test.mjs`
 - Browser: `NODE_PATH=… TZ=Asia/Karachi node tests/<file>.cjs` (before: add `SHRED_ROOT=<baseline copy>`)
 
 ## B1-1 · Mood check: support only after saving, and reassurance beside a self-harm answer
