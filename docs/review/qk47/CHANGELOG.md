@@ -125,10 +125,40 @@ New question on Home, "Did you finish this workout?" (`js/personal-model-app.js`
 - Never for a warm-up alone, a workout already ended, a paused plan, or sets with no workout id.
 - It is outside the one-optional-question-a-week limit, because it completes a record the person started; "no questions"
   and "just listen" still switch it off. The Home question of the day waits while it shows.
-- Unchanged: tapping Finish with planned sets left is recorded as "stopped" (owner's brief, 17 Dec 2026), so that day is
-  not counted as done and this question is not asked.
-Tests: `tests/finishask.test.mjs` (28), `tests/trainask-ui.cjs` (12, browser; it was missing from the browser suite and is
-now in it).
+
+**Refined by QK the same day: "if they log all the sets of all the workouts, that means that they have done their workout."**
+The rule, in order:
+1. **Finish tapped: done**, as long as at least one working set was logged. Until now Finish with planned sets left was
+   saved as "stopped" (owner's brief, 17 Dec 2026) and did not count; that gave the person who tapped Finish less credit
+   than the one who answered "Yes, I finished" later. Old "stopped" records are not rewritten.
+2. **Every planned set of every exercise logged: done automatically**, no tap and no question
+   (`js/workout-evidence.js` `allPlannedLogged` / `autoOutcome`, called on every save by `js/app.js` `wlAutoFinish`). The
+   app writes the same finish record the Finish button writes and says "All planned sets logged. Workout saved as done."
+3. **Some real sets, no Finish: asked once**, "Did you finish this workout?" (above).
+4. **Warm-up only: never done**, with or without Finish.
+
+What "all planned sets" means:
+- The exercises are the workout's own list as it stands. A **swapped** exercise takes the place of the one it replaced. A
+  **skipped** exercise is still on the list, so the workout is not "all done" (rule 1 or 3 then applies). An exercise the
+  person **adds** has to be done too.
+- The number of sets per exercise is the day's plan (the figure shown on the workout screen); an exercise with no figure
+  needs at least one set. Extra sets are fine. **Warm-up sets never count.**
+- **Timed holds and other guided exercises** (side plank, for example) are part of the list: they count when done from
+  their own Start button, once per planned set.
+- If a set is **undone** afterwards, the automatic "done" is taken back and the workout reads as started again. An ending
+  the person chose (Finish, a safety stop) is never changed by this.
+- Only today's open workout is checked, because the planned sets are today's plan. A workout from before this build
+  with every set logged and no Finish gets the question once.
+
+**Loophole closed on the way (reproduced on 361c2abe):** one bench set plus one guided side plank in the same workout made
+the whole day "completed", because a guided entry marked its whole session finished. A guided entry now finishes only
+itself (`js/evidence.js` `sessionIndex`); a session that is nothing but guided entries (a run, a class video) is still
+complete when saved, and a lifting workout that opens with a hold still counts as strength.
+
+Tests: `tests/finishask.test.mjs` (28), `tests/autofinish.test.mjs` (22), three dated checks in
+`tests/workout-done-b13.test.mjs` (33), and in the browser `tests/trainask-ui.cjs` (12) and `tests/autofinish-ui.cjs` (15:
+Mass Monster, every set ticked, the side plank skipped then done, a set undone and re-logged). Both browser files are in
+the browser suite.
 
 **Fixed either way: "Did you train?" after logged sets.** Under the shared rule, working sets with no Finish left the plan
 "started", so `trainAsk` (`js/personal-model-app.js`) asked "Did you train?" that evening. It now stays away when a

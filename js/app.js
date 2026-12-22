@@ -352,6 +352,7 @@ const persist = () => {
   if (wiping) return false; // "Delete all my data" is running: nothing may be written back
   delete S.privateVisit; // the handoff's draft note (v241): the ferritin flow is js/connections.js
   try { if (S.plan?.days) OPP.trackPlan(S); } catch (e) { console.warn('plan rev', e); } // every writer of plan.days/minutes gets a revision (17 Dec 2026)
+  try { wlAutoFinish(); } catch (e) { console.warn('auto finish', e); } // every planned set logged = done (QK, 22 Dec 2026)
   // 20 Dec 2026 (store-overwrite.md): another window of the app wrote first. js/store.js merged its records into S, or,
   // when that window holds another account's data or deleted the data, took that state instead of writing over it.
   const saved = store.save(S); saveOk = saved; if (!saved && store.saveProblem() != 'full') return otherWindow(), false;
@@ -8252,8 +8253,22 @@ function activeStamp() {
 }
 let wl = S.wl?.day === new Date().toDateString() && !S.wl.done ? S.wl : null, wlTimer = null, wlClock = null;
 /** Today's started, unfinished workout: { done, total } sets, or null. */
+// 22 Dec 2026 (QK): every planned set of every exercise logged means the workout is done, with no Finish tap and no
+// question. One rule (js/workout-evidence.js allPlannedLogged) for this and the Finish button. Runs on every save, and
+// only does the sums when a set, the exercise list or the record changed. Today's open workout only: the planned sets
+// are today's plan.
+const wlCounts = w => Object.fromEntries((w.ids || []).map(k => [k, WL.todaySets(WL.forWorkout(S.sessions, w), k, Date.now(), WL.workoutSince(w)).filter(s => s.type !== 'W').length]));
+const wlPlanned = w => Object.fromEntries((w.ids || []).map(k => [k, plannedSets(k)]));
+let wlAutoSig = '';
+function wlAutoFinish() {
+  const w = S.wl; if (!w?.identity || w.review || w.day !== todayKey() || !w.ids?.length) return;
+  const counts = wlCounts(w), sig = [w.identity.workoutId, JSON.stringify(counts), (S.opportunities || []).length, w.autoDone || 0].join('|');
+  if (sig === wlAutoSig) return; wlAutoSig = sig;
+  const rec = WEV.autoOutcome(S, w, { counts, planned: wlPlanned(w) });
+  if (rec?.status === 'completed' && !w.done) { try { toast('All planned sets logged. Workout saved as done.'); } catch {} }
+}
 function wlOpen() {
-  const w = S.wl; if (!w || w.done || w.day !== todayKey() || !w.ids?.length) return null;
+  const w = S.wl; if (!w || w.done || w.autoDone || w.day !== todayKey() || !w.ids?.length) return null; // w.autoDone: all planned sets logged, so nothing is left to resume
   const done = w.ids.reduce((a, k) => a + setsToday(k), 0); if (!done) return null;
   return { done, total: Math.max(done, w.ids.reduce((a, k) => a + plannedSets(k), 0)) };
 }
@@ -8712,9 +8727,11 @@ $('#wlFinish').onclick = () => {
   // How the session ended (17 Dec 2026, owner's brief §2): every exercise at its prescribed sets is 'completed'
   // (a one-set prescription done is complete); finishing with work left is a deliberate 'stopped'. Read by Home's wins,
   // the monthly story and the coach through js/evidence.js, so nothing there guesses completion from one set.
+  // 22 Dec 2026 (QK's rule: "Finish tapped → done"): Finish with at least one working set is 'completed', also with
+  // planned sets left (until today that was 'stopped', so the person who tapped Finish got less credit than the one who
+  // answered "Yes, I finished" later). Warm-ups only: still 'stopped', never done.
   if (wl?.identity) { try {
-    const sets = k => WL.todaySets(WL.forWorkout(S.sessions, wl), k, Date.now(), WL.workoutSince(wl)).filter(s => s.type !== 'W').length;
-    WEV.recordOutcome(S, wl.identity, wl.ids.every(k => sets(k) >= (plannedSets(k) || 1)) ? 'completed' : 'stopped', Date.now(), { kind: 'strength' });
+    WEV.recordOutcome(S, wl.identity, Object.values(wlCounts(wl)).some(n => n > 0) ? 'completed' : 'stopped', Date.now(), { kind: 'strength' });
   } catch (e) { console.warn('session outcome', e); } }
   if (wl) { wl.done = true; S.wl = wl; persist(); }
   // 19 Dec 2026 (follow-up Phase 7): a short, true confirmation (js/confirm.js). "Updated everywhere." follows only once

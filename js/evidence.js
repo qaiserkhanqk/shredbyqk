@@ -290,7 +290,7 @@ export function sessionIndex(S = {}, from, to, { now = Date.now(), tz } = {}) {
     const fallback = keyOf(ok(s.workoutStart, now) ? s.workoutStart : s.at, s.workoutZone || tz);
     const gk = wid ? 'w:' + wid : `legacy:${keyOf(s.at, tz)}:${kind}`;
     let g = groups.get(gk);
-    if (!g) groups.set(gk, g = { id: wid || gk, wid, kind, day: null, fallback, start: Infinity, end: 0, seen: new Set(), sets: 0, exercises: new Set(), devices: new Set(), opp: null, km: 0, legacy: !wid, guided: false });
+    if (!g) groups.set(gk, g = { id: wid || gk, wid, kind, day: null, fallback, start: Infinity, end: 0, seen: new Set(), sets: 0, exercises: new Set(), devices: new Set(), opp: null, km: 0, legacy: !wid, guided: false, lifts: 0 });
     if (own && !idOK(s.sameWorkoutAs)) g.day = own; else if (own && !g.day) g.dayCopy = own;
     if (fallback < g.fallback) g.fallback = fallback;
     const sid = s.setId || s.importId || `${s.ex}|${s.at}|${s.reps ?? ''}|${s.kg ?? ''}|${s.secs ?? ''}|${s.km ?? ''}`;
@@ -300,7 +300,9 @@ export function sessionIndex(S = {}, from, to, { now = Date.now(), tz } = {}) {
     g.devices.add(idOK(s.sameWorkoutAs) ? (s.device || 'watch') : (s.device || 'phone'));
     if (idOK(s.opportunityId)) g.opp ||= s.opportunityId;
     if (kind === 'run') g.km += num(s.km) || 0;
-    if (s.guided) g.guided = true;
+    if (s.guided) g.guided = true; else g.lifts++;
+    // 22 Dec 2026: a lifting workout that opens with a guided hold is still a strength workout (it took the first set's kind).
+    if (wid && kind === 'strength') g.kind = 'strength';
     if (kind !== 'strength' && g.kind === 'strength' && !wid) g.kind = kind;
   }
   const add = (k, x) => { if (k >= from && k <= to) (out[k] ||= []).push(x); };
@@ -310,7 +312,9 @@ export function sessionIndex(S = {}, from, to, { now = Date.now(), tz } = {}) {
     if (rec?.status === 'deleted') continue; // a deleted session is gone everywhere
     let outcome = rec && rec.status !== 'conflict' ? OUTCOME_OF[rec.status] || null : null;
     // A guided entry (follow-along video, timed hold, run) is written only when it is finished (js/app.js, js/run-ui.js).
-    if (!outcome && g.guided) outcome = 'completed';
+    // 22 Dec 2026: only when the session is nothing but guided entries. A hold inside a lifting workout finishes itself,
+    // not the workout (one bench set + one side plank used to read as a completed workout).
+    if (!outcome && g.guided && !g.lifts) outcome = 'completed';
     if (!outcome) outcome = 'started'; // sets logged, no finish recorded: never guessed as complete
     if (outcome === 'completed' && (rec?.adjusted || (g.kind === 'strength' && confirmedChange(S, day)))) outcome = 'completed-adjusted';
     add(day, { id: g.id, kind: g.kind, day, start: g.start, end: g.end, sets: g.sets, exercises: g.exercises.size, devices: [...g.devices].sort(), sources: ['sets'],

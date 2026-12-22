@@ -90,4 +90,14 @@ const pm = S => (opportunities(S, MON, MON)[MON] || []).find(o => o.src === 'pla
   check('working sets, no finish: not asked "Did you train?"', trainAsk(S, at(14, 21)) === null, JSON.stringify(trainAsk(S, at(14, 21)))); }
 { const S = base(), w = W('a21', 14, 18); S.sessions.push(set(w, 14, 18, 5, { kg: 20, type: 'W' }));
   check('warm-up only: still asked "Did you train?"', JSON.stringify(trainAsk(S, at(14, 21))) === JSON.stringify({ day: MON, yesterday: false }), JSON.stringify(trainAsk(S, at(14, 21)))); }
+// 22 Dec 2026 (QK: all planned sets, or Finish): a guided hold inside a lifting workout (same workout id; js/app.js saves it
+// with guided: true) used to mark the WHOLE workout completed (reproduced on 361c2abe: one bench set + one side plank =
+// "completed"). A guided entry finishes only itself; a workout that is nothing but guided entries is still complete.
+{ const S = base(), w = W('a30', 14, 18); S.sessions.push(set(w, 14, 18, 10), { ...w, at: at(14, 18, 20), ex: 'sidePlank', reps: 30, good: 0, guided: true, kind: 'gym', setId: 'a30-hold' });
+  check('one lift set + a guided hold, no finish: not completed', done(S) === 0 && day(S).status === 'unknown' && day(S).started === true, JSON.stringify(day(S)));
+  const H = base(), h = W('a31', 14, 18); H.sessions.push({ ...h, at: at(14, 18, 5), ex: 'sidePlank', reps: 30, good: 0, guided: true, kind: 'gym', setId: 'a31-hold' }, set(h, 14, 18, 10));
+  H.opportunities.push({ id: h.opportunityId, workoutId: h.workoutId, day: MON, slot: 'pm', status: 'completed', at: at(14, 19), rev: 1 });
+  check('hold first, then lifts, finished: counts for the strength plan', done(H) === 1 && day(H).done === 'app', JSON.stringify(day(H)));
+  const G = base(); G.run = { plan: { id: '5k', startedAt: at(1, 9) } }; G.sessions.push({ at: at(14, 18), ex: 'run', name: 'Run', reps: 0, secs: 1800, good: 0, guided: true, kind: 'run', km: 5, workoutId: 'r30', setId: 'r30' });
+  check('a guided run on its own is still complete when saved', done(G) === 1, JSON.stringify(day(G))); }
 console.log(`workout-done-b13: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -6,11 +6,10 @@
 
 - All five Batch 1 defects are fixed with regression tests; the affected unit and browser suites pass (see
   `CHANGELOG.md`). The mood check must still carry the clinical-review notice in internal builds.
-- The workout-done decision is made (QK, 22 Dec 2026: only when finished, and the app asks). Full unit suite after it:
-  513 of 519 files pass in Asia/Dubai. The six others (photoserver, security, voicefood, foodclaude, voicetier,
-  gemini-photo) fail on the old build too, only because `@anthropic-ai/sdk` is not installed on this Mac. Asia/Karachi: the
-  same, plus two simulation tests that run in Dubai time only.
-  Browser suite after it: 143 of 143 files pass (Asia/Dubai, full sign-up pin, first run, no retries needed).
+- The workout-done decision is made (QK, 22 Dec 2026: Finish tapped, or every planned set logged; otherwise the app
+  asks once). Full unit suite after it: 514 of 520 files pass in Asia/Dubai. The six others (photoserver, security,
+  voicefood, foodclaude, voicetier, gemini-photo) fail on the old build too, only because `@anthropic-ai/sdk` is not
+  installed on this Mac. Asia/Karachi: the same, plus two simulation tests that run in Dubai time only.
 - Before merging: run `npm run test:unit` and the browser suite once more on the merged branch, and the iPhone device
   checks already listed in `docs/review/prelaunch-2026-12-20/FOUNDER-REPORT.md`.
 

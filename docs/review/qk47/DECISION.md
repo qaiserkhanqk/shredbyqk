@@ -47,8 +47,9 @@ or reviewer has been involved yet.
 3. **Approve the first-visit speed work** (splitting the start-up code so the first screen loads a fraction of the
    7 MB), then the 20-cold-start measurement on a named low-cost Android and the iPhone.
 
-**Decided 22 Dec 2026:** a planned workout counts as done only when it is finished; if real sets were logged with no Finish,
-Home asks "Did you finish this workout?" (`CHANGELOG.md` B1-3).
+**Decided 22 Dec 2026 (QK):** a planned workout is done when Finish is tapped, or when every planned set of every
+exercise is logged (automatic, no question). Some real sets and no Finish: Home asks "Did you finish this workout?" once.
+A warm-up alone is never done. What "all planned sets" means is set out in `CHANGELOG.md` B1-3.
 
 Details: `CHANGELOG.md` (each defect), `EVIDENCE-RECORDS.md` (25 rows), `privacy-two-accounts.md`, `BATCH2.md`,
 `REGRESSION-100K.md`, `WALKTHROUGH.md`, `RELEASE.md`.
