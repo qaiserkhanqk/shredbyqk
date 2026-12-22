@@ -24,11 +24,32 @@ export const UNCERTAIN_WORDS = Object.freeze({
   'date-not-collection': 'This is not marked as the sample date on the report. Check the day the blood was taken.',
   'no-date': 'No date found. Pick the day the blood was taken.',
   'conflict': 'This test is printed twice with different values. Tick only the right one.',
+  'pick-value': 'The report prints more than one number here and no heading says which is the result. Pick the one printed as your result.',
+  'previous-column': 'The report also prints a previous value. It has no date here, so it is not saved as a result.',
+  'one-value-two-columns': 'The table has a previous and a current column but only one number is printed. Check it is in the current column.',
+  'date-column': 'The date comes from the heading of this column. Check it.',
+  'pick-date': 'The table has a column for each visit but only one number is printed. Pick the visit it belongs to.',
   'serious': 'This value would need urgent attention. Check it carefully against your report.',
 });
 
-const rowOf = (h, n) => ({ rid: 'r' + n, id: h.id, name: h.name, line: txt(h.line), rawValue: txt(h.rawValue ?? h.value, 24), value: String(h.value), unit: h.unit || '', q: h.q || '',
-  labLow: h.labLow != null ? String(h.labLow) : '', labHigh: h.labHigh != null ? String(h.labHigh) : '', uncertain: [...(h.uncertain || [])], ok: false });
+// A row keeps what ties its value to the page: the printed line, the column heading and column name, and any previous
+// value printed beside it (context only: it has no date here, so it is never saved as a result). A row with `choices`
+// has no value yet: the report printed more than one number and nothing says which is the result (pickValue).
+const rowOf = (h, n) => ({ rid: 'r' + n, id: h.id, name: h.name, line: txt(h.line), rawValue: txt(h.rawValue ?? h.value ?? '', 24), value: h.value == null ? '' : String(h.value), unit: h.unit || '', q: h.q || '',
+  labLow: h.labLow != null ? String(h.labLow) : '', labHigh: h.labHigh != null ? String(h.labHigh) : '', uncertain: [...(h.uncertain || [])], ok: false,
+  ...(h.column ? { column: { header: txt(h.column.header, 140), name: txt(h.column.name, 40), index: h.column.index } } : {}),
+  ...(h.previous ? { previous: { value: h.previous.value, raw: txt(h.previous.raw, 24), column: txt(h.previous.column, 40), date: null } } : {}),
+  ...(h.choices ? { choices: h.choices.slice(0, 6).map(c => ({ value: c.value, raw: txt(c.raw, 24) })) } : {}) });
+/** The member picks which printed number is the result (one tap; nothing is retyped). */
+export function pickValue(draft, rid, i) {
+  const row = (draft?.collections || []).flatMap(c => c.rows).find(r => r.rid === rid), c = row?.choices?.[i]; if (!c) return false;
+  row.value = String(c.value); row.rawValue = c.raw; row.picked = i; row.uncertain = row.uncertain.filter(u => u !== 'pick-value'); return true;
+}
+/** The member picks which dated column a held collection belongs to. */
+export function pickDate(draft, ci, date) {
+  const c = draft?.collections?.[ci]; if (!c || !(c.dateChoices || []).some(d => d.date === date)) return false;
+  c.date = date; c.dateWhy = ''; c.dateKind = 'collected'; for (const r of c.rows) r.uncertain = r.uncertain.filter(u => u !== 'pick-date'); return true;
+}
 
 /** Lines of text from a report → a draft to check. source: 'pdf' | 'photo' | 'paste' | 'scan'. */
 export function draftFrom(lines = [], { now = Date.now(), source = 'pdf', pages = 1 } = {}) {
@@ -37,7 +58,7 @@ export function draftFrom(lines = [], { now = Date.now(), source = 'pdf', pages 
     const rows = c.rows.map(h => { const r = rowOf(h, n++); if (c.conflicts.includes(h.id)) r.uncertain.push('conflict'); return r; });
     for (const x of c.needUnit) rows.push({ ...rowOf({ ...x, uncertain: ['no-unit'] }, n++), unit: '' });
     return { key: c.key, date: c.date || '', time: c.time || '', dateKind: c.dateKind, dateLine: txt(c.dateLine, 90), specimen: txt(c.specimen, 40), corrected: !!c.corrected, isCorrection: false, oneDraw: false,
-      dateWhy: !c.date ? 'no-date' : c.dateKind !== 'collected' ? 'date-not-collection' : '', rows, unreadable: c.unreadable.slice(0, 40) };
+      dateWhy: !c.date ? 'no-date' : c.dateKind !== 'collected' ? 'date-not-collection' : '', ...(c.dateChoices ? { dateChoices: c.dateChoices } : {}), rows, unreadable: c.unreadable.slice(0, 40) };
   });
   return { v: DRAFT_V, id: 'imp-' + hash(lines.join('\n') + now), source, pages, createdAt: now, patient: s.patient ? { name: txt(s.patient.name, 60), line: txt(s.patient.line) } : null, memberOk: false,
     collections, other: s.other.slice(0, 200).map(o => ({ line: txt(o.line), key: o.key, ...(o.name ? { name: o.name } : {}) })), lines: s.lines };
@@ -97,8 +118,8 @@ export function drawFor(log = [], col, entries = []) {
  * @returns {{ ok, problems: string[], entries, log, added, same, updated, conflicts, draws: [{ draw, date, n, known }], fp }}
  */
 export function planSave(log = [], draft, { now = Date.now(), profileName = '' } = {}) {
-  const problems = [], all = [], draws = [];
-  if (!draft || draft.v !== DRAFT_V) return { ok: false, problems: ['Nothing to save.'], entries: [], log, added: 0, same: 0, updated: 0, conflicts: 0, draws, fp: '' };
+  const problems = [], all = [], draws = [], matches = [];
+  if (!draft || draft.v !== DRAFT_V) return { ok: false, problems: ['Nothing to save.'], entries: [], log, added: 0, same: 0, updated: 0, conflicts: 0, draws, matches, fp: '' };
   if (draft.patient?.name && !draft.memberOk && !sameName(draft.patient.name, profileName)) problems.push('Confirm this report is yours.');
   let out = log.slice(), added = 0, same = 0, updated = 0, conflicts = 0, ticked = 0;
   for (const c of draft.collections) {
@@ -106,18 +127,31 @@ export function planSave(log = [], draft, { now = Date.now(), profileName = '' }
     ticked += rows.length;
     if (!validDay(c.date)) { problems.push('Pick the day the blood was taken.'); continue; }
     const es = [];
-    for (const row of rows) { const r = rowCheck(row, c, now); if (!r.ok) { problems.push(`${row.name}: ${r.error}`); continue; } es.push({ row, entry: r.entry }); }
+    for (const row of rows) {
+      if (row.uncertain.includes('pick-value')) { problems.push(`${row.name}: pick which printed number is your result.`); continue; }
+      const r = rowCheck(row, c, now); if (!r.ok) { problems.push(`${row.name}: ${r.error}`); continue; } es.push({ row, entry: r.entry }); }
     for (const id of new Set(es.map(x => x.row.id))) if (new Set(es.filter(x => x.row.id === id).map(x => `${x.entry.si}|${x.entry.q || ''}`)).size > 1) problems.push(`${B.marker(id).name} is ticked twice with different values. Keep only the one on your report.`);
     if (problems.length) continue;
     const d = drawFor(out, c, es.map(x => x.entry)), fp = draft.id;
     const entries = es.map(({ row, entry }) => ({ ...entry, via: row.manual ? 'typed' : 'report', confirmed: true, draw: d.draw, drawDate: c.date, ...(c.time ? { drawTime: c.time } : {}), drawConfirmed: c.oneDraw === true,
-      ...(c.specimen ? { specimen: c.specimen } : {}), src: { ...(row.line ? { line: row.line } : {}), ...(row.rawValue ? { raw: row.rawValue } : {}), report: fp } }));
+      ...(c.specimen ? { specimen: c.specimen } : {}), src: { ...(row.line ? { line: row.line } : {}), ...(row.rawValue ? { raw: row.rawValue } : {}), report: fp,
+        ...(row.column ? { column: { header: row.column.header, name: row.column.name } } : {}), ...(row.previous ? { printedPrevious: { value: row.previous.value, raw: row.previous.raw, column: row.previous.column } } : {}),
+        ...(c.dateLine ? { dateLine: c.dateLine } : {}), ...(row.picked != null ? { pickedBy: 'member' } : {}) } }));
+    // What is already saved for this sample (Edition 2, appendix C): the same report again adds nothing; a result that
+    // differs from the saved one is shown as a possible match for her to decide, never merged or duplicated quietly.
+    { const theirs = d.known ? out.filter(e => B.isLive(e) && e.draw === d.draw) : [], close = (a, b) => Math.abs(a.si - b.si) <= Math.max(0.01, Math.abs(b.si) * 0.005) && (a.q || '') === (b.q || '');
+      const pairs = entries.map(e => ({ e, old: theirs.filter(t => t.id === e.id) })), identical = pairs.filter(x => x.old.some(t => close(t, x.e))).length, diff = pairs.filter(x => x.old.length && !x.old.some(t => close(t, x.e)));
+      const show = e => `${e.q ? e.q + ' ' : ''}${e.value} ${e.unit}`, dayWords = new Date(`${c.date}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      matches.push({ ci: draft.collections.indexOf(c), date: c.date, time: c.time || '', draw: d.draw, known: d.known, identical, different: diff.length, fresh: entries.length - identical - diff.length,
+        decided: c.isCorrection === true ? 'correction' : c.second === true ? 'second-sample' : '',
+        text: !d.known ? '' : !diff.length ? `Already saved: ${identical} of ${entries.length} result${entries.length === 1 ? '' : 's'} for ${dayWords} match what you have. Nothing will be added twice.`
+          : `You already have results saved for ${dayWords}. This report prints ${diff.map(x => `${B.marker(x.e.id).name} ${show(x.e)} where ${x.old.map(show).join(' and ')} is saved`).join('; ')}. Is this a corrected report, or a different blood sample taken that day?` }); }
     const mg = B.mergeResults(out, entries, { correct: c.isCorrection === true, now });
     out = mg.log; added += mg.added; same += mg.same; updated += mg.updated; conflicts += mg.conflicts;
     all.push(...entries); draws.push({ draw: d.draw, date: c.date, time: c.time || '', n: entries.length, known: d.known });
   }
   if (!ticked) problems.push('Tick each result that matches your report first.');
-  return { ok: !problems.length, problems: [...new Set(problems)], entries: all, log: out, added, same, updated, conflicts, draws, fp: draft.id };
+  return { ok: !problems.length, problems: [...new Set(problems)], entries: all, log: out, added, same, updated, conflicts, draws, matches, fp: draft.id };
 }
 // A printed name counts as the member's own only when the profile holds a full name (two words or more) and every word
 // of it is printed on the report. A first name alone is shared by too many relatives: then the person is asked.

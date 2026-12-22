@@ -146,10 +146,48 @@ const matchName = (id, line) => {
 // A few digits in test names that are never the result.
 const NAME_DIGITS = { b12: [12], hba1c: [1], vitd: [25], egfr: [1.73], apob: [100] };
 
-/** Every result row on the lines: one hit per test per line, with the original line kept beside the proposed value. */
-function rowsIn(raw, L) {
-  const hits = [], unreadable = [], needUnit = [];
+// ---------- Column headings (QK one-phone brief, Edition 2, appendix case A; 22 Dec 2026) ----------
+// A results table may print more than one number per test: "Previous | Current", or one column per visit date. Before
+// this, the first number on the row was taken as the result, so a "Previous | Current" table gave today's date to the
+// old value. Now each number stays tied to the heading of its own column. With no heading to go by, two numbers side
+// by side are not guessed: the row is held and the person picks the one printed as the result.
+const PREV_COL = /previous(?:\s+(?:results?|values?|visit|report))?|prev\.?(?:\s+results?)?|prior(?:\s+(?:results?|values?|visit))?|last\s+(?:results?|visit|values?|report)|earlier(?:\s+(?:results?|values?|visit))?|old\s+(?:results?|values?)/gi;
+const CUR_COL = /current(?:\s+(?:results?|values?|visit|report))?|this\s+(?:visit|report)|latest(?:\s+(?:results?|values?))?|present(?:\s+(?:results?|values?))?|observed(?:\s+values?)?|results?|values?/gi;
+const HEAD_WORD = /\b(tests?|test\s+name|parameters?|investigations?|analytes?|examinations?|description|units?|reference|ref\.?|range|flag|biological)\b/gi;
+const squash = x => String(x).replace(/\s+/g, ' ').trim();
+/** The table heading on this line, or null. { kind:'prevcur', header, roles:[{ role:'previous'|'current', name }] } or
+ *  { kind:'dates', header, roles:[{ role:'date', name, date }] }, roles in printed order. */
+export function headingOf(line, now = Date.now()) {
+  const text = String(line || ''); if (text.length > 140 || !/[A-Za-z]/.test(text)) return null;
+  const ds = datesIn([text], now);
+  if (ds.length >= 2 && ds.every(d => d.kind === 'other')) {
+    // One column per visit date: a heading word first (or nothing but dates), and no other figures on the line.
+    let bare = text; for (const d of ds) bare = bare.replace(d.text, ' ');
+    if (!/\d/.test(bare) && (/^\s*(tests?|parameters?|investigations?|analytes?|examinations?|description|name)\b/i.test(text) || !/[A-Za-z]{3,}/.test(bare.replace(/\b(units?|reference|ref|range|flag)\b/gi, ''))) && new Set(ds.map(d => d.date)).size === ds.length)
+      return { kind: 'dates', header: squash(text), roles: ds.map(d => ({ role: 'date', name: d.text, date: d.date })) };
+    return null;
+  }
+  if (/\d/.test(text)) return null;
+  const roles = []; let rest = text;
+  for (const [re, role] of [[PREV_COL, 'previous'], [CUR_COL, 'current']]) {
+    re.lastIndex = 0; let m;
+    while ((m = re.exec(rest))) { if (/[A-Za-z]/.test(rest[m.index - 1] || ' ') || /[A-Za-z]/.test(rest[m.index + m[0].length] || ' ')) continue; roles.push({ role, name: squash(m[0]), at: m.index }); }
+    rest = rest.replace(re, x => ' '.repeat(x.length));
+  }
+  HEAD_WORD.lastIndex = 0; const words = (rest.match(HEAD_WORD) || []).length;
+  const cur = roles.filter(r => r.role === 'current'), prev = roles.filter(r => r.role === 'previous');
+  // A heading has exactly one result column, and either a previous column beside it or two more heading words.
+  if (cur.length !== 1 || prev.length > 1 || (!prev.length && words < 2) || (prev.length && words < 1)) return null;
+  return { kind: 'prevcur', header: squash(text), roles: roles.sort((a, b) => a.at - b.at).map(({ role, name }) => ({ role, name })) };
+}
+
+/** Every result row on the lines: one hit per test per line, with the original line kept beside the proposed value.
+ *  `resets`: line numbers where a new section starts (a collection date line), so a table heading never carries over. */
+function rowsIn(raw, L, { now = Date.now(), resets = null } = {}) {
+  const hits = [], unreadable = [], needUnit = []; let cols = null;
   for (let i = 0; i < L.length; i++) {
+    if (resets?.has(i)) cols = null;
+    { const h = headingOf(raw[i], now); if (h) { cols = h; continue; } }
     if (SKIP_LINE.test(L[i])) continue;
     for (const m of MARKERS) {
       const nm = matchName(m.id, L[i]); if (!nm) continue;
@@ -168,9 +206,28 @@ function rowsIn(raw, L) {
       const qComma = !!qm && qm[2].includes(',');
       const nums = qm ? [{ v: parseFloat(qm[2].replace(',', '.')), at: 0, ...(qComma ? { comma: true } : {}), raw: qm[2] }] : numbersIn(ctx).filter(n => !(range && n.at >= range.at) && !skip.includes(n.v));
       if (!nums.length) { if (nm.index <= 15) unreadable.push({ name: m.name, li: i }); continue; }
-      const value = nums[0].v, valAt = qm ? qm[0].length - qm[2].length : nums[0].at;
+      // The numbers printed side by side where the result goes (only spaces or a flag letter between them). A number
+      // with its own unit after it ("18 ng/mL (45 nmol/L)") ends the run: that is one result in two units.
+      const run = [nums[0]];
+      if (!qm) for (let k = 1; k < nums.length; k++) { const a = run[run.length - 1]; if (/^\s*(?:\*|h|l|hh|ll|high|low|↑|↓)?\s*$/i.test(ctx.slice(a.at + a.raw.length, nums[k].at))) run.push(nums[k]); else break; }
+      // Which of them is the result: by the column heading in force, never by position alone.
+      let pick = 0, previous = null, column = null, choices = null, dated = null; const colFlags = [];
+      if (cols?.kind === 'prevcur') {
+        const ci = cols.roles.findIndex(r => r.role === 'current'), pi = cols.roles.findIndex(r => r.role === 'previous');
+        if (run.length === cols.roles.length) {
+          pick = ci; column = { header: cols.header, name: cols.roles[ci].name, index: ci };
+          if (pi >= 0) { previous = { value: run[pi].v, raw: run[pi].raw, column: cols.roles[pi].name }; colFlags.push('previous-column'); }
+        } else if (run.length === 1) { column = { header: cols.header, name: cols.roles[ci].name, index: ci }; if (cols.roles.length > 1) colFlags.push('one-value-two-columns'); }
+        else choices = run;
+      } else if (cols?.kind === 'dates') {
+        if (run.length === cols.roles.length) dated = cols.roles.map((r, k) => ({ n: run[k], date: r.date, column: { header: cols.header, name: r.name, index: k } }));
+        else if (run.length === 1) { dated = [{ n: run[0], date: '', column: { header: cols.header, name: '', index: -1 }, dateChoices: cols.roles.map(r => ({ date: r.date, name: r.name })) }]; }
+        else choices = run;
+      } else if (run.length > 1) choices = run;
+      const value = nums[pick].v, valAt = qm ? qm[0].length - qm[2].length : nums[pick].at;
       // Unit: the one printed right after the number (reports often print both: "18 ng/mL (45 nmol/L)"), else any on the line.
-      const near = unitsIn(ctx.slice(valAt).replace(/^[\d,]+(?:\.\d+)?/, '').split(/\d/)[0])[0];
+      const unitAfter = at => unitsIn(ctx.slice(at).replace(/^[\d,]+(?:\.\d+)?/, '').split(/\d/)[0])[0];
+      const near = unitAfter(valAt) || (run.length > 1 ? unitAfter(run[run.length - 1].at) : undefined);
       let unit = near ? unitFor(m, near.u) : null;
       if (near && !unit) continue; // a different measure (a percentage where the count was wanted)
       if (!unit) unit = units.map(x => unitFor(m, x.u)).find(Boolean) || null;
@@ -178,13 +235,25 @@ function rowsIn(raw, L) {
       // No unit printed for this test: the app no longer assumes the stored one (13 Dec 2026 review, clinical.md). The
       // number goes to needUnit, so the person picks the unit from their report before it can be saved.
       if (!unit) { if (!units.length && !m.strict && !qm) needUnit.push({ id: m.id, name: m.name, group: m.group, value, unit: '', units: [...m.units], ...rg, li: i, line: raw[i].slice(0, 160) }); continue; }
-      const r = readResult({ id: m.id, value, unit, labLow: range?.lo ?? '', labHigh: range?.hi ?? '' });
-      if (!r.ok) { unreadable.push({ name: m.name, li: i }); continue; }
+      const lineText = (wrapped && raw[i + 1] ? raw[i] + ' ⏎ ' + raw[i + 1] : raw[i]).slice(0, 160);
+      const flagsFor = n => [...(n?.comma ? ['decimal-comma'] : []), ...(wrapped ? ['wrapped-line'] : []), ...(!near ? ['unit-not-beside-value'] : []), ...(range ? [] : ['no-lab-range'])];
+      // Two or more numbers and no heading that says which is the result: held, with the printed numbers to pick from.
+      if (choices) { hits.push({ id: m.id, name: m.name, group: m.group, value: null, unit, ...rg, entry: null, li: i, line: lineText, rawValue: '', uncertain: ['pick-value', ...flagsFor(null)],
+        choices: choices.map(n => ({ value: n.v, raw: n.raw })), ...(cols ? { column: { header: cols.header, name: '', index: -1 } } : {}) }); continue; }
       const q = qm ? qm[1].replace('≤', '<=').replace('≥', '>=') : null;
-      if (q) r.entry.q = q;
-      const uncertain = [...(nums[0].comma ? ['decimal-comma'] : []), ...(wrapped ? ['wrapped-line'] : []), ...(!near ? ['unit-not-beside-value'] : []), ...(range ? [] : ['no-lab-range'])];
-      hits.push({ id: m.id, name: m.name, group: m.group, value, unit, ...(q ? { q } : {}), ...rg, entry: r.entry, li: i,
-        line: (wrapped && raw[i + 1] ? raw[i] + ' ⏎ ' + raw[i + 1] : raw[i]).slice(0, 160), rawValue: nums[0].raw ?? String(value), uncertain });
+      // One column per visit date: one hit per column, each with its own date (colDate '' = which date is not known).
+      const each = dated || [{ n: nums[pick], column }];
+      let bad = false; const made = [];
+      for (const d of each) {
+        const r = readResult({ id: m.id, value: d.n.v, unit, labLow: range?.lo ?? '', labHigh: range?.hi ?? '' });
+        if (!r.ok) { bad = true; break; }
+        if (q) r.entry.q = q;
+        made.push({ id: m.id, name: m.name, group: m.group, value: d.n.v, unit, ...(q ? { q } : {}), ...rg, entry: r.entry, li: i, line: lineText, rawValue: d.n.raw ?? String(d.n.v),
+          uncertain: [...flagsFor(d.n), ...colFlags, ...(dated ? [d.date ? 'date-column' : 'pick-date'] : [])],
+          ...(d.column ? { column: d.column } : {}), ...(previous ? { previous } : {}), ...(dated ? { colDate: d.date } : {}), ...(d.dateChoices ? { dateChoices: d.dateChoices } : {}) });
+      }
+      if (bad) { unreadable.push({ name: m.name, li: i }); continue; }
+      hits.push(...made);
     }
   }
   return { hits, unreadable, needUnit };
@@ -196,7 +265,8 @@ const sameHit = (a, b) => a.value === b.value && a.unit === b.unit && (a.q || ''
 function settle(hits) {
   const rows = [], conflicts = [];
   for (const h of hits) {
-    const peers = rows.filter(r => r.id === h.id);
+    if (h.value == null) { rows.push(h); continue; } // held for a pick: never compared, never a conflict by itself
+    const peers = rows.filter(r => r.id === h.id && r.value != null);
     if (peers.some(r => sameHit(r, h))) continue;
     if (peers.length && h.q && !peers.some(r => r.q)) continue;
     rows.push(h); if (peers.length && !conflicts.includes(h.id)) conflicts.push(h.id);
@@ -215,12 +285,15 @@ const clean = x => String(x ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g
  */
 export function readReport(lines = [], now = Date.now()) {
   const raw = lines.map(clean).filter(Boolean).slice(0, 6000), L = raw.map(norm);
-  const { hits, unreadable, needUnit } = rowsIn(raw, L), s = settle(hits);
-  const found = s.rows.filter(r => !s.conflicts.includes(r.id)).map(({ li, ...r }) => r);
+  const { hits, unreadable, needUnit } = rowsIn(raw, L, { now, resets: new Set(datesIn(raw, now).filter(d => d.kind === 'collected').map(d => d.li)) }), s = settle(hits);
+  // This one-specimen reader has one date for the whole document, so it keeps only rows that need no pick and are not
+  // from a dated column; the rest are named in `unreadable` to be typed in. (The import screen uses readSections.)
+  const held = s.rows.filter(r => r.value == null || r.colDate !== undefined);
+  const found = s.rows.filter(r => !s.conflicts.includes(r.id) && !held.includes(r)).map(({ li, ...r }) => r);
   // A test read without a unit (needUnit) is also named in `unreadable`, so a screen that has no unit picker yet still
   // tells the person to type that one in with its unit, rather than dropping it silently.
   const pickUnit = needUnit.filter((x, i) => !found.some(f => f.id === x.id) && needUnit.findIndex(y => y.id === x.id) === i).map(({ li, line, ...x }) => x);
-  const names = [...unreadable.map(u => u.name), ...pickUnit.map(x => x.name), ...s.conflicts.map(id => MARKERS.find(m => m.id === id).name)];
+  const names = [...unreadable.map(u => u.name), ...held.map(h => h.name), ...pickUnit.map(x => x.name), ...s.conflicts.map(id => MARKERS.find(m => m.id === id).name)];
   return { found, needUnit: pickUnit, unreadable: [...new Set(names)].filter(n => !found.some(f => f.name === n)), conflicts: s.conflicts, date: findReportDate(raw, now) };
 }
 
@@ -260,8 +333,13 @@ export function readSections(lines = [], now = Date.now()) {
     const g = groups.get(key); if (ctxAt[i].specimen && !g.specimen) g.specimen = ctxAt[i].specimen; if (ctxAt[i].corrected) g.corrected = true;
     return g;
   };
-  const { hits, unreadable, needUnit } = rowsIn(raw, L), usedLines = new Set();
-  for (const h of hits) { groupFor(h.li).hits.push(h); usedLines.add(h.li); if (h.uncertain.includes('wrapped-line')) usedLines.add(h.li + 1); }
+  const { hits, unreadable, needUnit } = rowsIn(raw, L, { now, resets: new Set(heads.map(h => h.li)) }), usedLines = new Set();
+  // A value from a dated column belongs to that column's date, not to the date in force on its line. When the column
+  // is not known (one number under two dated columns) it gets no date at all: the person picks it.
+  const columnGroup = h => { const key = h.colDate ? `${h.colDate}|` : `|col${h.li}`;
+    if (!groups.has(key)) groups.set(key, { key, date: h.colDate || '', time: '', dateKind: h.colDate ? 'collected' : 'none', dateLine: h.column?.header || '', specimen: '', corrected: false, hits: [], needUnit: [], unreadable: [], ...(h.dateChoices ? { dateChoices: h.dateChoices } : {}) });
+    return groups.get(key); };
+  for (const h of hits) { (h.colDate !== undefined ? columnGroup(h) : groupFor(h.li)).hits.push(h); usedLines.add(h.li); if (h.uncertain.includes('wrapped-line')) usedLines.add(h.li + 1); }
   for (const n of needUnit) { groupFor(n.li).needUnit.push(n); usedLines.add(n.li); }
   const dateLines = new Set(dates.map(d => d.li)), other = [];
   // A known test the app could not read is kept as its printed line, so the person can type it in beside the original.
@@ -269,7 +347,7 @@ export function readSections(lines = [], now = Date.now()) {
   // Results given in words ("Negative", "No growth") are kept as text too. They are never scored or interpreted.
   const WORD_RESULT = /\b(?:negative|positive|non[- ]?reactive|reactive|not detected|detected|no growth|absent|present|trace|nil|normal|abnormal)\b/i;
   for (let i = 0; i < raw.length; i++) {
-    if (usedLines.has(i) || dateLines.has(i) || NOT_ROW.test(raw[i]) || !/[A-Za-z]{3,}/.test(raw[i])) continue;
+    if (usedLines.has(i) || dateLines.has(i) || NOT_ROW.test(raw[i]) || !/[A-Za-z]{3,}/.test(raw[i]) || headingOf(raw[i], now)) continue;
     const tail = L[i].replace(/^[^\d<>]*/, ''), words = !numbersIn(L[i]).length;
     if (words ? !(WORD_RESULT.test(raw[i]) && raw[i].length <= 90 && /^[A-Za-z]/.test(raw[i]) && !/[.!?]\s*$/.test(raw[i])) : (!unitsIn(tail).length && !rangeIn(tail))) continue;
     other.push({ line: raw[i].slice(0, 160), key: groups.size ? groupFor(i).key : `${start.date}|${start.time}` });
@@ -277,7 +355,7 @@ export function readSections(lines = [], now = Date.now()) {
   const collections = [...groups.values()].map(g => {
     const s = settle(g.hits), have = new Set(s.rows.map(r => r.id));
     const nu = g.needUnit.filter((x, i) => !have.has(x.id) && g.needUnit.findIndex(y => y.id === x.id) === i);
-    return { key: g.key, date: g.date, time: g.time, dateKind: g.dateKind, dateLine: g.dateLine, specimen: g.specimen, corrected: g.corrected, rows: s.rows, conflicts: s.conflicts,
+    return { key: g.key, date: g.date, time: g.time, dateKind: g.dateKind, dateLine: g.dateLine, specimen: g.specimen, corrected: g.corrected, ...(g.dateChoices ? { dateChoices: g.dateChoices } : {}), rows: s.rows, conflicts: s.conflicts,
       needUnit: nu, unreadable: [...new Set(g.unreadable)].filter(n => !s.rows.some(r => r.name === n) && !nu.some(x => x.name === n)) };
   }).filter(c => c.rows.length || c.needUnit.length || c.unreadable.length).sort((a, b) => (a.key < b.key ? -1 : 1));
   return { collections, other, patient, lines: raw.length };

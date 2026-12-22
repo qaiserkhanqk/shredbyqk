@@ -58,16 +58,22 @@ export function sourcesHTML() {
 /* ---------- the check screen ---------- */
 function rowHTML({ c, ci, r }, i) {
   const m = B.marker(r.id), chk = I.rowCheck(r, c), a = chk.ok ? B.assess(chk.entry, sex()) : null, serious = a?.level === 'urgent';
-  const notes = r.uncertain.filter(u => u !== 'no-lab-range' || !r.manual).map(u => I.UNCERTAIN_WORDS[u]).filter(Boolean);
+  const notes = r.uncertain.filter(u => (u !== 'no-lab-range' || !r.manual) && u !== 'previous-column' && u !== 'pick-date').map(u => I.UNCERTAIN_WORDS[u]).filter(Boolean);
+  // What ties this value to the page (Edition 2 appendix A): its column heading, and any previous value printed beside it.
+  const col = r.column?.header ? `<span class="small muted bi-colhead" data-bicolhead>Table heading: <span class="bi-snip">${esc(r.column.header)}</span>${r.column.name ? ` Read from the <b>${esc(r.column.name)}</b> column.` : ''}</span>` : '';
+  const prev = r.previous ? `<span class="small bi-note" data-biprev>The ${esc(r.previous.column || 'previous')} column prints ${esc(r.previous.raw)}. It has no date on this report, so it is not saved as a result.</span>` : '';
+  const picks = r.choices && r.uncertain.includes('pick-value') ? `<span class="bi-picks" role="group" aria-label="Which printed number is your ${esc(r.name)} result?">${r.choices.map((c, k) => `<button type="button" class="ghost" data-bipick="${esc(r.rid)}:${k}">${esc(c.raw)}</button>`).join('')}</span>` : '';
   const mark = r.uncertain.some(u => u !== 'no-lab-range') || serious || !chk.ok;
   const range = r.labLow !== '' || r.labHigh !== '' ? `lab range ${esc(r.labLow)}${r.labLow !== '' && r.labHigh !== '' ? '–' : r.labHigh !== '' ? 'up to ' : ' and above'}${esc(r.labHigh)}` : 'no lab range';
   const editing = editRow === r.rid || (!chk.ok && !r.ok && r.unit === '');
   const snippet = r.line ? `<span class="bi-snip" aria-label="Printed on your report">${snipHTML(r)}</span>` : '<span class="muted small">Typed by you</span>';
   return `<div class="lg-found bi-row ${a?.level || ''}${mark ? ' bi-check' : ''}" data-birow="${esc(r.rid)}">
     <input type="checkbox" data-lgkeep="${i}" ${r.ok ? 'checked' : ''} ${chk.ok || !c.date ? '' : 'disabled'} aria-label="${esc(r.name)} ${esc(r.q)}${esc(r.value)} ${esc(r.unit)} matches my report">
-    <span class="bi-body"><span><b>${esc(r.name)}</b> <span class="data">${r.q ? esc(r.q) + ' ' : ''}${esc(r.value)} ${esc(r.unit || '(unit?)')}</span> <span class="muted small">${range}</span></span>
+    <span class="bi-body"><span><b>${esc(r.name)}</b> <span class="data">${r.q ? esc(r.q) + ' ' : ''}${r.value === '' && r.choices ? '(pick the result)' : esc(r.value)} ${esc(r.unit || '(unit?)')}</span> <span class="muted small">${range}</span></span>
       ${snippet}
+      ${col}${prev}
       ${notes.map(n => `<span class="small bi-note">${esc(n)}</span>`).join('')}
+      ${picks}
       ${serious ? `<span class="small bi-note bi-serious">${esc(I.UNCERTAIN_WORDS.serious)}</span>` : ''}
       ${chk.ok || !c.date ? '' : `<span class="err small">${esc(chk.error)}</span>`}
       ${editing ? `<span class="bi-edit"><span class="grid2"><label class="field">Sign<select data-bif="q" data-rid="${esc(r.rid)}">${['', '<', '>', '<=', '>='].map(q => `<option value="${esc(q)}"${r.q === q ? ' selected' : ''}>${q ? esc(q) : 'exact'}</option>`).join('')}</select></label>
@@ -88,7 +94,8 @@ function collectionHTML(c, ci, base) {
     <div class="grid2"><label class="field">Sample date<input ${first ? 'id="lgbRDate"' : ''} data-bidate="${ci}" type="date" value="${esc(c.date)}" max="${B.dayKey(Date.now())}"></label>
       <label class="field">Time (if printed)<input data-bitime="${ci}" type="time" value="${esc(c.time)}"></label></div>
     ${c.dateLine ? `<span class="bi-snip">${esc(c.dateLine)}</span>` : ''}
-    ${c.dateWhy ? `<p class="small bi-note" style="margin:0">${esc(I.UNCERTAIN_WORDS[c.dateWhy])}</p>` : ''}
+    ${c.dateWhy ? `<p class="small bi-note" style="margin:0">${esc(I.UNCERTAIN_WORDS[c.dateChoices ? 'pick-date' : c.dateWhy])}</p>` : ''}
+    ${c.dateChoices && !c.date ? `<span class="bi-picks" role="group" aria-label="Which visit is this result from?">${c.dateChoices.map(d => `<button type="button" class="ghost" data-bipickdate="${ci}:${esc(d.date)}">${esc(d.name)}</button>`).join('')}</span>` : ''}
     <label class="field">Sample type (as printed)<input data-bispec="${ci}" type="text" maxlength="40" value="${esc(c.specimen)}" placeholder="e.g. serum, whole blood"></label>
     ${c.corrected || c.isCorrection ? `<label class="check small"><input type="checkbox" data-bicorr="${ci}" ${c.isCorrection ? 'checked' : ''}> This is a corrected report: replace the values saved earlier for this sample (the old ones are kept as history)</label>` : ''}
     ${c.rows.map((r, ri) => rowHTML({ c, ci, r, ri }, base + ri)).join('')}
@@ -133,6 +140,10 @@ export function reviewHTML() {
     ${named ? `<div class="bi-member" id="biMember"><span class="small">Name printed on the report: <b>${esc(named)}</b></span>${mine ? '<span class="muted small">Matches your name.</span>' : `<label class="check small"><input type="checkbox" id="lgbMine" ${draft.memberOk ? 'checked' : ''}> This is my own report</label>`}</div>`
       : `<p class="muted small" id="biMember" style="margin:0">Saving to your own results${S.profile?.name ? ` (${esc(S.profile.name)})` : ''}. Only add your own reports here.</p>`}
     ${dup ? `<p class="small plan-short" id="lgbDup" role="status" style="margin:0">Already saved (${day(firstAt)}).</p>` : ''}
+    ${(plan.matches || []).filter(m => m.known && m.different && !m.decided).map(m => `<div class="bi-match stack" data-bimatch="${m.ci}"><p class="small bi-note" role="status" style="margin:0">${esc(m.text)}</p>
+      <div class="row" style="gap:12px;flex-wrap:wrap"><button type="button" class="ghost" data-bimatchcorr="${m.ci}">It corrects the saved result</button><button type="button" class="ghost" data-bisecond="${m.ci}">A different sample that day</button></div>
+      <p class="muted small" style="margin:0">If you are not sure, save as it is: both values are kept and nothing uses either until you choose.</p></div>`).join('')}
+    ${(plan.matches || []).filter(m => m.decided === 'second-sample').map(m => `<p class="small plan-short" data-bimatchdone="${m.ci}" style="margin:0">Saving as a different blood sample taken on the same day. <button type="button" class="linkbtn" data-bisecondundo="${m.ci}">Undo</button></p>`).join('')}
     ${plan.conflicts ? `<p class="small bi-note" id="biConflict" role="status" style="margin:0">${plan.conflicts} result${plan.conflicts === 1 ? '' : 's'} differ from what is already saved for the same sample. Both will be kept and nothing will use them until you choose the right one. If this is a corrected report, say so below.</p>${draft.collections.some(c => !c.corrected && !c.isCorrection) ? '<button type="button" class="linkbtn" data-bisetcorr>This is a corrected report</button>' : ''}` : ''}
     ${n > 1 ? `<p class="muted small" style="margin:0">Nothing is ticked until you check it against your report.</p><button type="button" class="linkbtn" data-lgball>${n && ticked === n ? 'Untick all' : `I've checked them: tick all ${n}`}</button>` : ''}
     ${n || pics.length || draft.source === 'manual' ? cols : '<p class="small" style="margin:0">Couldn\'t read any results. Try a sharper, flat photo, or type them.</p>' + cols}
@@ -225,6 +236,7 @@ export function onChange(e) {
     const x = flat().find(y => y.r.rid === t.dataset.rid); if (!x) return true;
     x.r[t.dataset.bif] = String(t.value).trim().slice(0, 24); x.r.ok = false; x.r.edited = true; // a changed row must be ticked again
     if (t.dataset.bif === 'unit') x.r.uncertain = x.r.uncertain.filter(u => u !== 'no-unit');
+    if (t.dataset.bif === 'value' && x.r[t.dataset.bif] !== '') x.r.uncertain = x.r.uncertain.filter(u => u !== 'pick-value'); // she typed the result herself
     keep(); if (t.tagName === 'SELECT') C.rerender();
     return true;
   }
@@ -245,7 +257,12 @@ export function onClick(e) {
   if (kp) { // no redraw on a single tick: the list stays where the thumb is
     const x = flat()[+kp.dataset.lgkeep]; if (x) { x.r.ok = kp.checked; keep(); problems = []; const n = flat().filter(y => y.r.ok).length, b = $('[data-lgbkeep]'); if (b) { b.textContent = saveLabel(n); b.disabled = !n; } }
     return true; }
-  if (hit('[data-lgball]')) { const rows = flat().filter(x => I.rowCheck(x.r, x.c).ok || !x.c.date), all = rows.length > 0 && rows.every(x => x.r.ok); for (const x of flat()) x.r.ok = false; if (!all) for (const x of rows) x.r.ok = true; keep(); C.rerender(); $('#lgReview')?.scrollIntoView({ block: 'start' }); return true; }
+  { const pk = hit('[data-bipick]'); if (pk) { const [rid, k] = pk.dataset.bipick.split(':'); if (I.pickValue(draft, rid, +k)) { const x = flat().find(y => y.r.rid === rid); if (x) x.r.ok = false; keep(); C.rerender(); } return true; } }
+  { const pd = hit('[data-bipickdate]'); if (pd) { const [ci, d] = pd.dataset.bipickdate.split(':'); if (I.pickDate(draft, +ci, d)) { const c = draft.collections[+ci]; c.key = `${c.date}|${c.time}`; keep(); C.rerender(); } return true; } }
+  { const mc = hit('[data-bimatchcorr]'); if (mc) { const c = draft.collections[+mc.dataset.bimatchcorr]; if (c) { c.corrected = true; c.isCorrection = true; c.second = false; keep(); C.rerender(); } return true; } }
+  { const sc = hit('[data-bisecond]'); if (sc) { const c = draft.collections[+sc.dataset.bisecond]; if (c) { c.second = true; c.isCorrection = false; keep(); C.rerender(); } return true; } }
+  { const su = hit('[data-bisecondundo]'); if (su) { const c = draft.collections[+su.dataset.bisecondundo]; if (c) { c.second = false; keep(); C.rerender(); } return true; } }
+  if (hit('[data-lgball]')) { const rows = flat().filter(x => !x.r.uncertain.includes('pick-value') && (I.rowCheck(x.r, x.c).ok || !x.c.date)), all = rows.length > 0 && rows.every(x => x.r.ok); for (const x of flat()) x.r.ok = false; if (!all) for (const x of rows) x.r.ok = true; keep(); C.rerender(); $('#lgReview')?.scrollIntoView({ block: 'start' }); return true; }
   if (hit('[data-lgbdrop]')) { close(true); C.rerender(); return true; }
   if (hit('[data-bilater]')) { keep(); dropPics(); C.toast('Kept on this phone. Open Blood results to carry on.'); C.rerender(true); return true; }
   if (hit('[data-bisetcorr]')) { for (const c of draft.collections) { c.corrected = true; } keep(); C.rerender(); return true; }

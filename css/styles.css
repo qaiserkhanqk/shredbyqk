@@ -3164,6 +3164,11 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 .bi-snip mark { background: rgba(var(--glow-rgb), .28); color: inherit; border-radius: 3px; padding: 0 2px; font-weight: 700; }
 .bi-note { color: var(--warn); }
 .bi-note.bi-serious { color: var(--bad); font-weight: 700; }
+/* Import review: pick which printed number (or which visit) a held row belongs to; table heading beside the value. */
+.bi-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.bi-picks button { min-height: 44px; min-width: 64px; font-variant-numeric: tabular-nums; }
+.bi-colhead .bi-snip { display: inline; }
+.bi-match { border-left: 3px solid var(--warn); padding-left: 10px; }
 .bi-edit { display: grid; gap: 8px; padding: 8px 0; }
 .bi-col { gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .bi-member { display: grid; gap: 4px; padding: 8px; border-radius: var(--r-md); border: 1px solid var(--line); }

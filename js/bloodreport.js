@@ -50,7 +50,7 @@ export function reportModel(S, key, { now = Date.now() } = {}) {
     return { id: e.id, name: m.name, group: m.group, value: valText(m, e), unit: e.unit, q: e.q || '', si: e.si,
       labRange: rangeText(m, e), where: hasLab ? B.whereIn(e.si, { lo: e.lo ?? null, hi: e.hi ?? null }) || 'within' : null,
       level: a.level === 'urgent' || a.level === 'review' ? a.level : hasLab ? a.level : 'no-range', levelText: a.level === 'urgent' || a.level === 'review' ? a.text : '',
-      previous: prev ? { value: valText(m, prev, e.unit), date: B.dayKey(prev.at), sign: !!(prev.q || e.q) } : null, direction: dir,
+      previous: prev ? { value: valText(m, prev, e.unit), date: B.dayKey(prev.at), sign: !!(prev.q || e.q) } : null, direction: dir, change: comparable ? changeOf(m, e, prev, dir) : null,
       source: e.via === 'report' ? 'Lab report' : 'Typed', printed: txt(e.src?.line || '', 160), corrected: !!e.corrects, at: e.at };
   }).sort((a, b) => (rank(b.level) - rank(a.level)) || a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
   const conflicts = B.conflictsIn(log).filter(c => c.entries.some(e => keyOf(e) === col.key)).map(c => ({ kind: 'conflict', id: c.id, name: B.marker(c.id).name, values: c.entries.map(e => valText(B.marker(c.id), e)),
@@ -86,6 +86,14 @@ export function reportModel(S, key, { now = Date.now() } = {}) {
       'Ranges are the ones printed on your own lab report. A result with no printed range is not compared with anything.',
       'Up and down describe the number only. They do not say whether a change is good or bad.',
       'Made on your phone from results you confirmed. General information, not a diagnosis. Private to you unless you choose to share it.'] };
+}
+/** The size of the change since the earlier result, in this result's own unit. The number only: no judgement.
+ *  A percentage result (HbA1c 6.3 % → 5.7 %) changes by percentage points, not by per cent. */
+function changeOf(m, e, prev, dir) {
+  const was = prev.unit === e.unit && prev.value != null ? +prev.value : parseFloat(B.show(m, e.unit, prev.si)), nowV = e.value != null ? +e.value : parseFloat(B.show(m, e.unit, e.si));
+  if (!Number.isFinite(was) || !Number.isFinite(nowV)) return null;
+  const diff = Math.round((nowV - was) * 1000) / 1000, size = Math.abs(diff), unit = e.unit === '%' ? `percentage point${size === 1 ? '' : 's'}` : e.unit;
+  return { diff, from: was, to: nowV, unit: e.unit, since: B.dayKey(prev.at), text: dir === 'same' ? `About the same as on ${longDay(B.dayKey(prev.at))}` : `${diff < 0 ? 'Down' : 'Up'} ${size} ${unit} since ${longDay(B.dayKey(prev.at))}` };
 }
 const rank = l => ({ urgent: 4, review: 3, outside: 2, 'no-range': 1 }[l] || 0);
 const DIR = { up: 'up', down: 'down', same: 'about the same' };
