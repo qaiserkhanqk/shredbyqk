@@ -42,10 +42,11 @@ setTimeout(() => { console.log('FAIL the run did not finish within 15 minutes');
     };
     const build = p => p.evaluate(() => window.__testBuild ?? 1).catch(() => null);
     const cacheNames = p => p.evaluate(() => caches.keys());
+    const orig = Object.fromEntries(['sw.js', 'js/crash-guard.js', 'index.html'].map(f => [f, srv.read(f)])); // as on disk, before any deploy
     const deploy = n => { // a "new deploy": a new cache name and a mark in two files that the page can read
-      srv.overlay('sw.js', srv.read('sw.js').replace(/const CACHE = '([^']+)'/, (m, id) => `const CACHE = '${id}-t${n}'`));
-      srv.overlay('js/crash-guard.js', srv.read('js/crash-guard.js') + `\n;window.__testBuild = ${n};\n`);
-      srv.overlay('index.html', srv.read('index.html').replace('</head>', `<meta name="shred-test-build" content="${n}"></head>`));
+      srv.overlay('sw.js', orig['sw.js'].replace(/const CACHE = '([^']+)'/, (m, id) => `const CACHE = '${id}-t${n}'`));
+      srv.overlay('js/crash-guard.js', orig['js/crash-guard.js'] + `\n;window.__testBuild = ${n};\n`);
+      srv.overlay('index.html', orig['index.html'].replace('</head>', `<meta name="shred-test-build" content="${n}"></head>`));
     };
     const mark = p => p.evaluate(async () => ({ js: /__testBuild = (\d+)/.exec(await (await fetch('js/crash-guard.js')).text())?.[1] || '1', html: /shred-test-build" content="(\d+)"/.exec(await (await fetch('index.html')).text())?.[1] || '1' }));
     // Asks the browser to look for a new sw.js now. Not awaited to its end: the check can outlast a test step.
