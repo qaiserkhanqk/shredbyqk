@@ -41,6 +41,7 @@ each; (6) write `docs/roadmap/<department>.md` with: built, tested, still missin
 
 ## Progress log (newest first)
 
+- 2026-12-22 · A network drop stopped all four batch-1 helpers before any commit. Strength, coaching and cycle resumed in their worktrees (cycle's branch had been cut from old main; reset to c9d523fe); nutrition restarted clean. QK: start batch 2 as soon as batch 1 is merged; free disk space without asking (rebuildable items only).
 - 2026-12-22 · Batch 1 started. Base: `claude/longevity-master` a33eb983 (four Longevity results behind a switch; one Recovery rule).
 
 ## Needs QK (running list; only he can do these)
