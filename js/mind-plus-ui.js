@@ -16,6 +16,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 let ctx = null; // { S, persist, toast, go, startCalm, save, refresh }
 let offset = 0; // which week is showing: 0 = this week
 let confirmDay = null; // the day whose note is one tap from being removed
+const openFolds = new Set(); // folds the person opened: they stay open across redraws and across weeks
 
 export function initMindPlus(c) {
   ctx = c;
@@ -36,6 +37,8 @@ export function initMindPlus(c) {
     else return;
     renderMindPlus();
   });
+  // "toggle" does not bubble, so it is caught on the way down. A fold removed by a redraw fires nothing.
+  document.addEventListener('toggle', e => { const d = e.target; if (!d?.id || !d.closest?.('#mindPlus')) return; d.open ? openFolds.add(d.id) : openFolds.delete(d.id); }, true);
   document.addEventListener('change', e => {
     const c = e.target.closest?.('[data-mpwind]'); if (!c || !ctx) return;
     ctx.S.mindPlus = WD.tick(ctx.S.mindPlus, c.dataset.mpwind, c.checked, Date.now()); ctx.persist();
@@ -96,10 +99,10 @@ export function renderMindPlus(o = {}) {
   const S = ctx.S, now = Date.now(), back = $('#mindBack'), host = $('#mindPlus');
   if (back) { let r = null; try { r = RT.returning(S, now); } catch { r = null; } back.innerHTML = r ? backHTML(r) : ''; back.hidden = !r; }
   if (!host) return;
-  const was = new Set([...host.querySelectorAll('details[open]')].map(d => d.id)); // a redraw keeps open folds open
+  for (const d of host.querySelectorAll('details')) if (d.id) d.open ? openFolds.add(d.id) : openFolds.delete(d.id); // what is on screen now wins
   const t = WD.tonight(S.mindPlus, now), first = !host.dataset.drawn;
-  const windOpen = o.keepOpen || was.has('mpWind') || (first && WD.isNight(now) && !t.done); // open by itself at night, once per visit
-  host.innerHTML = weekHTML(S, now) + windHTML(S, now, windOpen);
+  if (o.keepOpen || (first && WD.isNight(now) && !t.done)) openFolds.add('mpWind'); // opens by itself at night, once per app start
+  host.innerHTML = weekHTML(S, now) + windHTML(S, now, openFolds.has('mpWind'));
   host.dataset.drawn = '1';
-  for (const id of was) { const d = host.querySelector('#' + id); if (d) d.open = true; }
+  for (const id of openFolds) { const d = host.querySelector('#' + id); if (d) d.open = true; }
 }

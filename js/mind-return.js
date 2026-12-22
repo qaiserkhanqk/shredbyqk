@@ -11,7 +11,7 @@ const DAY = 864e5;
  *  (js/homecontext.js RETURN_DAYS = 7). Not a clinical threshold: it only decides when a greeting shows. */
 export const RETURN = Object.freeze({ gapDays: 7 });
 
-const times = (xs, f = x => x?.at) => (xs || []).map(f).filter(t => Number.isFinite(t));
+const times = (xs, f = x => x?.at) => (Array.isArray(xs) ? xs : []).map(f).filter(t => Number.isFinite(t)); // a damaged list reads as empty
 /** The last time anything was done in Mind (a mood check-in, a breathing session, a note, three good things, a
  *  visualisation, a parked worry, a wind-down tick), or null when there is nothing at all. Times in the future are
  *  ignored (a phone clock set wrong). */
