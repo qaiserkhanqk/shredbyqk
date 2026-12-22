@@ -31,6 +31,7 @@ let baseRaw = null;       // the stored text this tab last read or wrote (null: 
 let lastId = null;        // the revision of baseRaw
 let problem = null;       // why the last save() did not write: 'full' | 'owner' | 'deleted' | null
 let held = null;          // 'owner' | 'deleted': another window changed whose data this is; no more writes until a reload
+                          // 'unreadable': the stored data could not be read or copied (see load): never written over
 const known = new Map();  // revision → stored text, for the last few revisions this tab read or wrote
 const remember = (id, raw) => { if (!id) return; known.delete(id); known.set(id, raw); while (known.size > 4) known.delete(known.keys().next().value); };
 let seq = 0;
@@ -38,17 +39,52 @@ const newId = () => `${Date.now().toString(36)}-${(++seq).toString(36)}-${Math.r
 const parse = raw => { try { const o = JSON.parse(raw); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch { return null; } };
 const strip = o => { const out = { ...o }; for (const k of META) delete out[k]; return out; };
 
+/* ---------- Saved data that cannot be read (reliability, 22 Dec 2026: docs/roadmap/reliability.md) ----------
+ * load() used to treat unreadable saved data (cut-off text, a list where the state should be) as "nothing saved": the
+ * app started blank and its first save wrote over the old data for good. A part with the wrong type (sessions not a
+ * list) was worse: it was handed to the app as it was and the first screen crashed on it. Now:
+ *   • before anything is written, the stored text is copied to COPY as it is (never parsed, never changed). When a
+ *     copy is already there, the longer of the two is kept;
+ *   • a part of the wrong type is replaced by its default so the app can start; the readable parts are kept;
+ *   • loadProblem() tells the app, which says so once (js/app.js) and offers the copy as a file (unreadableCopy());
+ *   • when the phone has no room for the copy, nothing is saved from this session (saveProblem() 'unreadable'): the
+ *     unreadable text is the only copy of that history, so it is never written over.
+ * COPY counts as personal data in js/owner.js and goes with "Delete all my data".
+ */
+const COPY = 'shred_qk_v1_unreadable';
+let loadIssue = null;     // { kind: 'unreadable' | 'partial', kept: boolean, parts?: string[] } | null
+const keepCopy = raw => {
+  try {
+    const had = localStorage.getItem(COPY);
+    if (had == null || had.length < raw.length) localStorage.setItem(COPY, raw);
+    return true;
+  } catch (e) { console.warn('could not keep a copy of unreadable saved data', e); return false; }
+};
+const kindOf = v => (Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v);
+// Parts of the blank state whose type the app relies on at start (S.sessions.filter, S.profile.name, S.plan.days).
+const damaged = o => { const b = blank(), out = []; for (const k of Object.keys(b)) if (k in o && b[k] !== null && kindOf(o[k]) !== kindOf(b[k])) out.push(k); if (isObj(o.plan) && 'days' in o.plan && !Array.isArray(o.plan.days)) out.push('plan'); return [...new Set(out)]; };
+
 export function load() {
   let raw = null;
   try { raw = localStorage.getItem(KEY); } catch {}
   const o = raw ? parse(raw) : {};
-  const s = o ? { ...blank(), ...strip(o) } : blank();
-  if (!live) { live = s; baseRaw = raw; lastId = o?._rev ?? null; remember(lastId, raw); }
+  let s = o ? { ...blank(), ...strip(o) } : blank(), issue = null;
+  if (raw && !o) issue = { kind: 'unreadable' };
+  else if (o) { const parts = damaged(o); if (parts.length) { issue = { kind: 'partial', parts }; const b = blank(); for (const k of parts) s[k] = b[k]; } }
+  if (!live) {
+    if (issue) { issue.kept = keepCopy(raw); loadIssue = issue; if (!issue.kept) held = 'unreadable'; }
+    live = s; baseRaw = raw; lastId = o?._rev ?? null; remember(lastId, raw);
+  }
   return s;
 }
+/** What load() found wrong with the saved data, or null: { kind: 'unreadable' | 'partial', kept, parts }. */
+export const loadProblem = () => loadIssue;
+/** The copy of unreadable saved data kept on this phone (text), or null. */
+export const unreadableCopy = () => { try { return localStorage.getItem(COPY); } catch { return null; } };
 
 /** Why the last save() returned false: 'full' (the phone refused), 'owner' (another account's data is stored now),
- *  'deleted' (the data was deleted in another window) or null. */
+ *  'deleted' (the data was deleted in another window), 'unreadable' (the stored data could not be read and there was
+ *  no room to keep a copy of it, so it is not written over) or null. */
 export const saveProblem = () => problem;
 
 /** Returns true when saved, false when it was not (see saveProblem), so the screen can say so
@@ -121,6 +157,7 @@ export function watch(onChange = () => {}, w = globalThis.window) {
     if (!live) return;
     let raw; try { raw = w.localStorage.getItem(KEY); } catch { return; }
     if (raw === baseRaw) return;
+    if (held === 'unreadable') return; // this window keeps the unreadable data as it is (see load)
     // Already held (another account's data, or deleted): this window writes nothing, it only shows what is stored.
     if (held) { adopt(live, raw == null ? blank() : { ...blank(), ...strip(parse(raw) || {}) }); baseRaw = raw; return; }
     const kind = reconcile(live, raw);
@@ -198,7 +235,7 @@ function adoptList(t, v) {
 }
 
 /** Tests only: forget what this module read or wrote. */
-export function _resetForTests() { live = null; baseRaw = null; lastId = null; problem = null; held = null; known.clear(); }
+export function _resetForTests() { live = null; baseRaw = null; lastId = null; problem = null; held = null; loadIssue = null; known.clear(); }
 
 const day = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 

@@ -6,6 +6,7 @@ import { crisisLine as localHelp } from './safety.js';
 import { videoHtml } from './exvideos.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import * as store from './store.js';
+import * as REL from './reliability.js'; // 22 Dec 2026: save and load notices (docs/roadmap/reliability.md)
 import * as SD from './signup-draft.js';
 import * as PC from './plan-change.js'; // Keep / Adjust / Move / Rest, one generic today-only change (complete brief, section 9)
 import { RUN_GOALS } from './run-adapter.js';
@@ -358,7 +359,8 @@ const persist = () => {
   // when that window holds another account's data or deleted the data, took that state instead of writing over it.
   const saved = store.save(S); saveOk = saved; if (!saved && store.saveProblem() != 'full') return otherWindow(), false;
   // Storage full or blocked: say so once a session, so nobody believes a change was kept when it was not.
-  if (!saved && !saveWarned) { saveWarned = true; try { toast('Couldn\'t save on this phone: storage may be full. Free some space, then try again.'); } catch {} }
+  // 22 Dec 2026 (reliability.md): a notice that stays until closed (the 2.6 s toast was easy to miss); wording in js/reliability.js.
+  if (!saved && !saveWarned) { saveWarned = true; try { REL.saveNotice({ toast }); } catch {} }
   clearTimeout(trainSyncT); trainSyncT = setTimeout(() => syncTrainReminders(), 400); // plan, time or a session may have changed
   studioRepaint(); // Studio only: a change, correction or deletion recalculates the Studio summary of the open screen
   queueFoodSync(); // meals to Apple Health, when the person turned that on (js/healthsync.js); nothing otherwise
@@ -382,6 +384,7 @@ function otherWindow(kind = store.saveProblem()) {
   try { if ($('#workout')?.classList.contains('on')) renderWorkLog(); } catch {}
 }
 store.watch(({ kind }) => otherWindow(kind));
+setTimeout(() => { try { REL.loadNotice(store); } catch (e) { console.warn('load notice', e); } }, 1500); // 22 Dec 2026 (reliability.md): saved data that could not be read at start
 ErrorLog.install();
 initCalm({ S, persist: () => persist(), toast: m => toast(m) });
 initVitals({ S, persist: () => persist(), toast: m => toast(m) });
@@ -9245,3 +9248,5 @@ function studioApi() {
     hurt: k => { exKey = k; if ($('#wlRest') && !$('#wlRest').hidden) $('#wlRestSkip')?.onclick?.(); $('#painBtn').onclick(); }, // the rest timer stops first
   };
 }
+// 22 Dec 2026 (reliability.md): the app's script ran to its end. js/crash-guard.js shows a notice when this never happens.
+globalThis.__shredGuard?.booted();
