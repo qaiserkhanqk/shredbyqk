@@ -23,9 +23,9 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
   // complete brief 13 Dec 2026 §2: Welcome → about you (optional name) → height and weight → the route → the usual week
   // come first (toRoute, then pick); after the route's own question come training (physical and athletes; onTrain taps
   // things there), food (not rehab), optional health and bloods (all skipped), then the plan.
-  const toRoute = async p => { await p.click('#obMake'); await p.fill('#aboutName', 'Test'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.waitForTimeout(150); };
+  const toRoute = async p => { await p.click('#obMake'); await p.fill('#aboutName', 'Test'); await p.click('#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '30'); await p.click('#aboutNext'); /* 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. */ await p.click('#obBodySkip'); await p.waitForTimeout(150); };
   const pick = async (p, area) => { await p.click(`#obAreas [data-area=${area}]`); await p.click('#obLifeSkip'); await p.waitForTimeout(150); };
-  const finish = async (p, onTrain) => { if (await p.isVisible('#obTrainNext')) { if (onTrain) await onTrain(); await p.click('#obTrainNext'); } if (await p.isVisible('#obFoodSkip')) await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await p.click('#obDone'); await p.waitForTimeout(900); };
+  const finish = async (p, onTrain) => { if (await p.isVisible('#obTrainNext')) { if (onTrain) await onTrain(); await p.click('#obTrainNext'); } if (await p.isVisible('#obFoodSkip')) await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); await p.click('#obDone'); await p.waitForTimeout(900); };
   const S = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'));
   const screenOn = p => p.evaluate(() => document.querySelector('.screen.on')?.id);
   try {
@@ -81,7 +81,8 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     { const { c, p } = await fresh();
       // complete brief 13 Dec 2026 §2: nine stages now; posture is still checked absent after every one of them.
       const seen = []; const note = async () => seen.push(await p.isVisible('#obPosture'));
-      for (const sel of ['#obMake', '#aboutNext', '#obBodySkip', '#obAreas [data-area=physical]', '#obLifeSkip', '#obGoals [data-goal=muscle]', '#obTrainNext', '#obFoodSkip', '#obMindSkip', '#obBloodsLater']) { await p.click(sel); await note(); }
+      // 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan.
+      for (const sel of ['#obMake', '#aboutYou [data-about=gender][data-val=man]', '#aboutYears', '#aboutNext', '#obBodySkip', '#obAreas [data-area=physical]', '#obLifeSkip', '#obGoals [data-goal=muscle]', '#obTrainNext', '#obFoodSkip', '#obMindSkip', '#obBloodsLater', '#obHealth [data-hpc=none]', '#obHealth [data-hps=none]']) { if (sel === '#aboutYears') await p.fill(sel, '30'); else await p.click(sel); await note(); }
       await p.click('#obDone'); await p.waitForTimeout(1200);
       check('posture: not a sign-up step, and sign-up ends on Home, not the camera', !seen.includes(true) && (await screenOn(p)) === 'today' && (await S(p)).profile.postureNext === undefined, `${seen} ${await screenOn(p)}`);
       await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); const now = Date.now(); s.profile.laterQ = { done: { activity: now, sleep: now, diet: now, stress: now } }; for (const k of ['quickStart', 'startedAt', 'signedUpAt']) if (s.profile[k]) s.profile[k] -= 864e5; /* not day one (master brief) */ localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });

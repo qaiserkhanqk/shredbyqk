@@ -59,6 +59,9 @@ import * as MEM from './foodmemory.js';
 import * as BP from './bloodsplan.js';
 import { rankHits, usesFrom } from './foodrank.js';
 import * as SUPP from './supplements.js';
+import { mirrorFromSupp, dropNoneIfDeclared } from './health-intake.js';
+import { openBodyAsk } from './health-intake-ui.js';
+import { sexOf } from './person.js';
 import { initMicros, renderMicros } from './micros-ui.js'; // vitamins and minerals card (22 Dec 2026; rules in js/micros.js)
 import { portionLine } from './micros.js';
 import { diaryCSV, diaryFileName, DIARY_NOTE } from './foodexport.js'; // the diary as a CSV file, made on the phone (22 Dec 2026)
@@ -179,7 +182,7 @@ export function initFood(c) {
   $('#foodSupp') && ($('#foodSupp').onclick = e => { if (onMySupp(e)) return;
     // Unanswered is not "none" (13 Dec 2026 review): the guide's Take buttons wait for this explicit answer.
     if (e.target.closest('[data-suppconfirm]')) { const sp = (F().supp ||= { flags: [] }); sp.confirmedNone = true; sp.confirmedNoneAt = Date.now(); ctx.persist(); renderSupp(); renderSuppToday(); return; }
-    const b = e.target.closest('[data-suppflag]'); if (!b) return; const fl = new Set((F().supp ||= { flags: [] }).flags); fl.has(b.dataset.suppflag) ? fl.delete(b.dataset.suppflag) : fl.add(b.dataset.suppflag); F().supp.flags = [...fl]; if (ctx.S.profile) ctx.S.profile.healthFlags = [...fl].filter(x => ['pregnant', 'kidney'].includes(x)); ctx.persist(); renderSupp(); renderSuppToday(); });
+    const b = e.target.closest('[data-suppflag]'); if (!b) return; const fl = new Set((F().supp ||= { flags: [] }).flags); fl.has(b.dataset.suppflag) ? fl.delete(b.dataset.suppflag) : fl.add(b.dataset.suppflag); F().supp.flags = [...fl]; if (ctx.S.profile) { ctx.S.profile.healthFlags = mirrorFromSupp(ctx.S.profile.healthFlags, [...fl]); dropNoneIfDeclared(ctx.S); } ctx.persist(); /* 23 Dec 2026: keeps the health question's other ids (js/health-intake.js) */ renderSupp(); renderSuppToday(); });
   $('#foodMemory') && ($('#foodMemory').onclick = e => {
     const ur = e.target.closest('[data-unrestrict]');
     if (ur) { const [k, x] = ur.dataset.unrestrict.split(':'), r = F().restrict || {}; if (k === 'd') delete r.diet; else { const key = k === 'a' ? 'avoid' : 'noTags'; r[key] = (r[key] || []).filter(y => y !== x); } if (F().plan && !F().plan.byCoach && N.targets(ctx.S.profile)) F().plan = personalPlan(F().planAnswers || freshAnswers(), N.targets(ctx.S.profile), F().plan.seed || 0); ctx.persist(); renderFood(); return; }
@@ -300,7 +303,8 @@ export function initFood(c) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshSteps(); });
   // "Set my targets" (calories card and plan card): opens the folded targets and goes to the first empty box. The form sits
   // at the bottom of the page, so a new client couldn't find "Your targets" (UX sweep, 2026-12-05).
-  $('#food').addEventListener('click', e => { if (e.target.closest('[data-settargets]')) openTargets(); });
+  // 23 Dec 2026 (audit finding 3): the first need for weight and height asks for just those, in one step.
+  $('#food').addEventListener('click', e => { if (e.target.closest('[data-settargets]')) { let asked = false; try { asked = openBodyAsk(() => renderFood()); } catch (er) { console.warn('body ask', er); } if (!asked) openTargets(); } });
   $('#foodToday').onclick = e => {
     if (e.target.closest('#stepsAllow')) { askPermission().then(() => refreshSteps(true)); return; }
     if (e.target.closest('#stepsSync')) { refreshSteps(true); return; }
@@ -412,13 +416,14 @@ export function initFood(c) {
     if (from && fld) { from.hidden = !n; fld.hidden = !!n;
       if (n) { from.innerHTML = `<span>Training days a week</span> <b>${n}</b>, from your programme. <button type="button" class="linkbtn" id="tTrainGo">Change in Training</button>`; $('#tTrainGo').onclick = () => document.querySelector('[data-tab="train"], [data-go="train"]')?.click(); } } }
   for (const [id, key] of [['#tWeight', 'weightKg'], ['#tHeight', 'heightCm'], ['#tAge', 'age'], ['#tSex', 'sex'], ['#tGoal', 'dietGoal'], ['#tJob', 'job'], ['#tDieted', 'dieted'], ['#tTrain', 'trainDays'], ['#tNotify', 'notify'], ['#tBreaks', 'breakMode'], ['#tStyle', 'dietStyle'], ['#tTrainShift', 'trainShift']]) {
-    const el = $(id); el.value = key === 'dietGoal' ? N.dietGoal(p) : p[key] ?? el.value;
+    const el = $(id); el.value = key === 'dietGoal' ? N.dietGoal(p) : key === 'sex' && p.sexGiven === false ? '' : p[key] ?? el.value;
     el.onchange = () => {
       // A new goal starts fresh: check-in calorie changes were for the old goal.
       if (key === 'dietGoal' && p.dietGoal !== el.value && +p.kcalAdjust) { p.kcalAdjust = 0; adaptState().lastAt = Date.now(); ctx.toast('New goal: the app reset your check-in changes'); }
       // A new cut starts its own clock for diet breaks; leaving the cut ends any break.
       if (key === 'dietGoal' && p.dietGoal !== el.value) { if (el.value === 'lose') adaptState().cutStart = Date.now(); if (p.dietBreak) endBreak({ profile: p, adapt: adaptState() }); }
       p[key] = el.value;
+      if (key === 'sex') { p.sexGiven = !!el.value; if (!el.value) { p.sex = 'male'; if (p.gender === 'woman' || p.gender === 'man') p.gender = 'other'; } } // chosen by the person (js/person.js)
       if (key === 'dietStyle') (p.asked ||= {}).diet = Date.now(); // answered here: Home never asks it again (js/laterq.js)
       // Height and sex also live under Profile: keep that form showing the same values.
       if (key === 'heightCm' && $('#pHeight')) $('#pHeight').value = el.value;
@@ -1084,7 +1089,7 @@ export function renderFood() {
   // Sign-up can set these after the form was first filled in: keep the form showing what's saved.
   if ($('#tStyle')) $('#tStyle').value = p.dietStyle || 'balanced';
   if ($('#tHeight') && document.activeElement?.id !== 'tHeight') $('#tHeight').value = p.heightCm || '';
-  if ($('#tSex')) $('#tSex').value = p.sex || 'male';
+  if ($('#tSex')) $('#tSex').value = sexOf(p) || (p.sexGiven === false ? '' : p.sex || 'male');
   if ($('#tTrainShift')) $('#tTrainShift').value = p.trainShift || '';
   if ($('#tPace')) $('#tPace').value = p.pace || '';
   if ($('#tGoal')) $('#tGoal').value = N.dietGoal(p);

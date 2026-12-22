@@ -41,7 +41,9 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await note(); await cl('#obGoals [data-goal=lose]'); await note(); await cl('#obTrainNext');
     await note(); await cl('#obFoodSkip');
     await note(); await cl('#obMindSkip');
-    await note(); await cl('#obBloodsLater'); await note();
+    await note(); await cl('#obBloodsLater');
+    // 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. Both views are word-counted.
+    await note(); await cl('#obHealth [data-hpc=asthma]'); await cl('#hpNext'); { const st = await stepWords(); if (st) seen.push({ id: 'obHealth safety', n: st.n }); } await cl('#obHealth [data-hps=none]'); await note();
     const long = seen.filter(x => x.n > 40);
     check(`sign-up: no step over 40 words (${seen.map(x => `${x.id} ${x.n}`).join(', ')})`, !long.length, JSON.stringify(long));
     check('sign-up: the plan step is under 40 words', (seen.find(x => x.id === 'ob3')?.n ?? 99) < 40);

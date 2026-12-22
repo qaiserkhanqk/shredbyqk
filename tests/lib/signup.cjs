@@ -11,6 +11,13 @@
 // 20 Dec 2026 (pre-launch simplicity pass): in the short path the safety question "Any limits on exercise?" must be
 // answered. Physical and sport routes ask it on the week screen (no Lifestyle screen); hybrid, rehab and wellbeing on a
 // one-question Lifestyle screen that moves on by itself. limit: 'none' (default) or a place, e.g. 'Knee'.
+// 23 Dec 2026 (audit fixes, docs/audit/2026-12-22/fixes-journey.md), deliberate changes:
+//   • gender and age are needed on About you, so the helper answers them when the caller does not: "Other or prefer
+//     not to say" and 30. That is the closest to what these tests had before (no gender given: Cycle is not ruled
+//     out, and no sex is assumed);
+//   • one new step before the plan on every path: the health question, then the safety check (js/health-intake-ui.js).
+//     health: 'none' (default: "None", then "None of these"; each moves on by itself, 2 taps), 'skip' (2 taps), or
+//     { ids: ['diabetes', …], meds: 'text', safety: ['doctorNo' | 'exertional' | 'fever', …] }.
 const AREA = { physical: 'physical', sport: 'performance', hybrid: 'hybrid', rehab: 'rehab', wellbeing: 'mental' };
 async function signUp(p, o = {}) {
   const route = o.route || 'physical', how = o.tap || 'click'; let taps = 0;
@@ -18,8 +25,8 @@ async function signUp(p, o = {}) {
   await tap('#obMake');
   // Stage 2 · About you
   if (o.name) await p.fill('#aboutName', o.name);
-  if (o.gender) await tap(`#aboutYou [data-about=gender][data-val=${o.gender}]`);
-  if (o.age) await p.fill('#aboutYears', String(o.age));
+  await tap(`#aboutYou [data-about=gender][data-val=${o.gender || 'other'}]`);
+  await p.fill('#aboutYears', String(o.age || 30));
   await tap('#aboutNext');
   if (o.short) { /* body data is asked later */ }
   else if (o.heightCm) { await p.fill('#obHeightCm', String(o.heightCm)); if (o.weightKg) await p.fill('#obWeight', String(o.weightKg)); await tap('#obBodyNext'); }
@@ -52,10 +59,23 @@ async function signUp(p, o = {}) {
   else if (o.cycle) { await tap(`#obCycleOffer [data-cyoffer=${o.cycle}]`); await tap('#obMindNext'); } // private Cycle offer (adult women only)
   else await tap('#obMindSkip');
   if (!o.short) await tap('#obBloodsLater');
+  // The health question and the safety check (23 Dec 2026)
+  await passHealth(p, o.health, tap);
   // Stage 8 · Personalised plan
   if (o.finish === false) return taps;
   await tap(o.accept === 'later' ? '#obLater' : '#obDone');
   await p.waitForTimeout(300);
   return taps;
 }
-module.exports = { signUp, AREA };
+/** Answers the health step. tap: the caller's tap function (counts taps), or omitted. */
+async function passHealth(p, health = 'none', tap = async sel => { await p.click(sel); await p.waitForTimeout(60); }) {
+  await p.waitForSelector('#obHealth:not([hidden]) #hpNext', { timeout: 5000 });
+  if (health === 'skip') { await tap('#obHealth #hpSkip'); await tap('#obHealth #hpSkip'); return; }
+  if (health === 'none') { await tap('#obHealth [data-hpc=none]'); await tap('#obHealth [data-hps=none]'); return; }
+  for (const id of health.ids || []) await tap(`#obHealth [data-hpc=${id}]`);
+  if (health.meds) await p.fill('#hpMeds', health.meds);
+  if (!(health.ids || []).length && !health.meds) await tap('#obHealth [data-hpc=none]'); else await tap('#obHealth #hpNext');
+  if ((health.safety || []).length) { for (const id of health.safety) await tap(`#obHealth [data-hps=${id}]`); await tap('#obHealth #hpNext'); }
+  else await tap('#obHealth [data-hps=none]');
+}
+module.exports = { signUp, AREA, passHealth };

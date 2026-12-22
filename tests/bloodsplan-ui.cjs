@@ -47,10 +47,10 @@ function reportPdf() {
   const signUp = async p => {
     const seen = { bloods: false, later: false };
     await p.goto('https://shred.local/'); await p.waitForTimeout(500);
-    await p.click('#obMake'); await p.fill('#aboutName', 'Sara');
+    await p.click('#obMake'); await p.fill('#aboutName', 'Sara'); await p.click('#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '30'); // 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan.
     for (const s of ['#aboutNext', '#obBodySkip', '#obAreas [data-area=physical]', '#obLifeSkip', '#obGoals [data-goal=muscle]', '#obTrainNext', '#obFoodSkip', '#obMindSkip']) { await p.click(s); await p.waitForTimeout(150); }
     seen.bloods = await p.isVisible('#obBloods').catch(() => false); seen.later = await p.isVisible('#obBloodsLater').catch(() => false);
-    await p.click('#obBloodsLater'); await p.click('#obDone');
+    await p.click('#obBloodsLater'); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); await p.click('#obDone');
     return seen;
   };
 
@@ -199,7 +199,7 @@ function reportPdf() {
       check('sign-up: no period, contraception or cycle question on About you', !(await h.vis('#obCycleSetup')) && !(await h.vis('#aboutPeriods')) && !/contracep|period/i.test(await h.text('#obAbout')));
       for (const sel of ['#aboutNext', '#obBodySkip', '#obAreas [data-area=mental]', '#obLifeSkip', '#obWellNext']) { await p.click(sel); await p.waitForTimeout(150); }
       check('sign-up: Cycle is offered privately on the optional health step', await h.vis('#obCycleOffer'));
-      await p.click('#obCycleOffer [data-cyoffer=explore]'); await p.click('#obMindNext'); await p.click('#obBloodsLater'); await p.click('#obDone');
+      await p.click('#obCycleOffer [data-cyoffer=explore]'); await p.click('#obMindNext'); await p.click('#obBloodsLater'); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); /* 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. */ await p.click('#obDone');
       await p.waitForTimeout(1500);
       // "Explore Cycle" should open Cycle with its consent. If it doesn't (reported separately by onboarding-ui), turn
       // tracking on the way the app offers, in Me > Profile, so the Cycle checks below still run.
@@ -238,7 +238,9 @@ function reportPdf() {
       check('how to prepare: fasting (a lipid profile is on the list) and the biotin note (TSH is on it)', /Fast for 10–12 hours/.test(what) && /biotin/i.test(what));
       const card = await h.text('#bdLabCard');
       check('"Tests to request" card: first name only, no Rx, lab or doctor can advise', /Tests to request/.test(card) && /Bilal/.test(card) && !/Ahmed|℞|\bRx\b/.test(card) && /lab or your doctor can advise/.test(card), card);
-      await h.setS(`S.longevity ||= {}; S.longevity.bloods = [{ id: 'vitd', si: 35, unit: 'nmol/L', at: Date.now() - 2 * ${DAY}, lo: 50, hi: 150 }];`);
+      // 23 Dec 2026 (audit fixes): sign-up's "None" now counts as the confirmation, so this person is put back to
+      // "never answered" (as a member from before the health question is) to check the unconfirmed state.
+      await h.setS(`S.longevity ||= {}; S.longevity.bloods = [{ id: 'vitd', si: 35, unit: 'nmol/L', at: Date.now() - 2 * ${DAY}, lo: 50, hi: 150 }]; S.profile.healthConfirmedNone = false; delete S.profile.healthAsk; if (S.food?.supp) S.food.supp.confirmedNone = false;`);
       await p.goto('https://shred.local/'); await p.waitForTimeout(1000); await toBloods(p);
       // 13 Dec 2026 review (clinical.md medication): no dose until the person confirms no conditions and no regular medicines.
       const pre = await h.text('#bpSupps');

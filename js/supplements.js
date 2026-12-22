@@ -87,7 +87,10 @@ export function fishDays(log = [], now = Date.now()) {
  *   when no answer in the app changes it (under 18, pregnancy, a declared medicine or condition); dose: the text that
  *   stands where the number would be (no digits).
  */
-export const CONDITION_FLAGS = Object.freeze(['kidney', 'liver', 'thyroid', 'heart', 'pmos']);
+// 23 Dec 2026 (audit fixes): the health question's new ids (js/health-profile.js CONDITIONS) withhold doses too. The
+// owner's supplement policy is "dosed suggestions only with no declared condition or medicine", so every declared
+// condition counts, including "other" and a joint or back problem [J: stricter; a named dietitian may narrow it].
+export const CONDITION_FLAGS = Object.freeze(['kidney', 'liver', 'thyroid', 'heart', 'pmos', 'diabetes', 'bp', 'cardiac', 'asthma', 'anaemia', 'joint', 'other']);
 const LAB_OK = ['borderline', 'out', 'outside', 'optimal', 'within', 'preferred'];
 export const ELIGIBILITY_ACTIONS = Object.freeze({
   age: { id: 'age', label: 'Add your age', go: 'profile' },

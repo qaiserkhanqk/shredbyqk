@@ -105,6 +105,7 @@
     </div>
     <!-- Muhammad's first-day tour (guideCard in js/app.js), first under the greeting until it's finished (UX sweep #26). -->
      <div class="card stack later-q" id="laterQ" hidden></div>
+     <div class="card stack later-q" id="learnOffer" hidden></div>
     <!-- A-to-Z #4 (2026-12-06): first open of a new week, last week in 3 numbers and one thing for this week (showWeekMoment). -->
     <div class="card stack" id="weekMoment" hidden></div>
     <!-- Ramadan worship pinned from Mind (js/ramadanworship.js, renderRamadanHome in js/app.js): empty unless the person pins a card. -->
@@ -347,7 +348,7 @@
           <label class="field">Weight (kg)<input id="tWeight" type="number" inputmode="decimal"></label>
           <label class="field">Height (cm)<input id="tHeight" type="number" inputmode="decimal"></label>
           <label class="field">Age<input id="tAge" type="number" inputmode="numeric"></label>
-          <label class="field">Sex<select id="tSex"><option value="male">Male</option><option value="female">Female</option></select></label>
+          <label class="field">Sex<select id="tSex"><option value="">Not given</option><option value="male">Male</option><option value="female">Female</option></select></label>
         </div>
         <div class="grid2">
           <label class="field">Goal<select id="tGoal"><option value="lose">Lose fat</option><option value="maintain" selected>Stay the same</option><option value="gain">Build muscle</option></select></label>
@@ -1108,6 +1109,8 @@
     <!-- Membership and What QK remembers (js/talk-ui.js, js/membership.js, js/remember.js; 17 Dec 2026 brief). -->
     <details class="card" id="memberCard" style="scroll-margin-top:12px"><summary>Membership</summary><div class="stack" id="memberRoot" style="margin-top:14px"></div></details>
     <details class="card" id="rememberCard" style="scroll-margin-top:12px"><summary>What QK remembers</summary><div class="stack" id="rememberRoot" style="margin-top:14px"></div></details>
+    <!-- Health profile (23 Dec 2026): the sign-up health question and safety check, changeable any time (js/health-intake-ui.js). -->
+    <details class="card" id="hpCard" style="scroll-margin-top:12px"><summary>Health profile</summary><div class="stack" id="hpBody" style="margin-top:14px"></div></details>
     <details class="card" id="planCard">
       <summary>Training days</summary>
       <div class="stack" style="margin-top:14px">
@@ -1129,6 +1132,7 @@
     </details>
     <label class="card check" id="faithSetting"><input type="checkbox" id="faithShow"> Show a name of Allah on Home each day</label>
     <label class="card check" id="askNoneSetting"><input type="checkbox" id="askNone"> Don't ask me optional questions <span class="muted small">Reminders you set and safety messages still come.</span></label>
+    <label class="card check" id="learnAdjSetting"><input type="checkbox" id="pLearnAdj"> Adjust my plan from what the app learns <span class="muted small">Small changes only, never above a health hold. Off: your plan stays as written.</span></label>
     <div class="card stack" id="choiceModeSetting"><b>When something changes</b><span class="muted small">How much "Something changed?" shows. Safety options are the same either way.</span>
       <div class="seg" role="radiogroup" aria-label="When something changes"><button type="button" role="radio" data-choicemode="recommend" aria-checked="true">Give me your recommendation</button><button type="button" role="radio" data-choicemode="alternatives" aria-checked="false">Show me alternatives too</button></div></div>
     <details class="card" id="profileCard">
@@ -1140,7 +1144,7 @@
         <div class="stack" id="pAlsoWrap" style="gap:6px"><span class="eyebrow">Also working on</span><p class="muted small" style="margin:0">Your main goal sets your programme and food. Pick up to three more: each adds one small step to your day.</p><div class="chips-wrap" id="pAlso"></div><div class="stack" id="pAlsoFit" style="gap:4px"></div><label class="tool-toggle" id="pLowImpactWrap" hidden><input type="checkbox" id="pLowImpact"><span>Joint-friendly training (no jumps, gentler first month)</span></label><label class="tool-toggle"><input type="checkbox" id="pSeated"><span>Seated only (chair versions of every class move)</span></label></div>
         <label class="field">How your assistant talks<select id="pChatStyle"><option value="match">Match my style (default)</option><option value="friendly">Friendly</option><option value="professional">Professional</option><option value="desi">Desi casual (Urdu slang)</option></select></label>
         <div class="grid2">
-          <label class="field">Sex (body-fat formula)<select id="pSex"><option value="male">Male</option><option value="female">Female</option></select></label>
+          <label class="field">Sex (body-fat formula)<select id="pSex"><option value="">Not given</option><option value="male">Male</option><option value="female">Female</option></select></label>
           <label class="field">Height (cm)<input id="pHeight" type="number" inputmode="decimal"></label>
         </div>
         <!-- Private tools (complete brief, stage 7): Cycle is available to eligible adult women without switching anything on. -->
@@ -1246,7 +1250,7 @@
     <details class="card" id="backupCard">
       <summary>Back up my data</summary>
       <div class="stack" style="margin-top:14px">
-        <p class="muted small" style="margin:0">Your history is saved only on this phone. Save a backup file before changing phones or clearing your browser. Adding Shred to your home screen also stops the browser clearing it.</p>
+        <p class="muted small" style="margin:0">Your history is saved only on this phone. Save a backup file before changing phones or clearing your browser. Adding Shred to your home screen also stops the browser clearing it. The file is not locked: anyone who opens it can read it, so keep it somewhere private.</p>
         <div class="btn-row">
           <button class="ghost" type="button" id="backupBtn">Save backup file</button>
           <label class="ghost">Restore from file<input type="file" id="restoreFile" accept="application/json,.json" hidden></label>
@@ -1568,6 +1572,7 @@
     <h2 class="display h2">A little about you</h2>
     <label class="field about-q"><b>What should we call you? <span class="muted small">(optional)</span></b><input id="aboutName" autocomplete="given-name" maxlength="40" placeholder="Your first name"></label>
     <div class="about" id="aboutYou"></div>
+    <p class="err small" id="aboutErr" role="alert" hidden></p>
     <button class="cta" type="button" id="aboutNext">Next</button>
   </div>
   <div class="ob" id="obBody" hidden>
@@ -1635,7 +1640,7 @@
     <h2 class="display h2" id="obLifeTitle">Your usual week</h2>
     <div class="about-q"><b>Your work</b><div class="ob-pick ob-row4" id="obWork" role="group" aria-label="Your work"></div></div>
     <div class="about-q"><b>Experience</b><div class="ob-pick ob-row4" id="obExp" role="group" aria-label="Training so far"></div></div>
-    <div class="about-q"><b>Shifts</b><div class="ob-pick" id="obShifts" role="group" aria-label="Your shifts"></div></div>
+    <div class="about-q" hidden><b>Shifts</b><div class="ob-pick" id="obShifts" role="group" aria-label="Your shifts"></div></div><!-- 23 Dec 2026: no longer asked; nothing used the answer -->
     <div class="about-q"><b>Any limits on exercise?</b><span class="muted small">Pain, injury or a doctor's advice.</span><div class="ob-pick" id="obLimit" role="group" aria-label="Anything that limits exercise right now?"></div><div class="ob-pick" id="obLimitWhere" role="group" aria-label="Where?" hidden></div></div>
     <button class="cta" type="button" id="obLifeNext">Next</button>
     <button class="linkbtn" type="button" id="obLifeSkip">Do this later</button>
@@ -1724,6 +1729,8 @@
     <button class="ghost" type="button" data-obchoice="later" id="obBloodsLater">I'll do it later</button>
     <button class="linkbtn" type="button" data-obchoice="none" id="obBloodsNone">I don't have any</button>
   </div>
+  <!-- 23 Dec 2026 (audit fixes): the health question and the safety check, drawn by js/health-intake-ui.js. -->
+  <div class="ob" id="obHealth" hidden></div>
   <div class="ob" id="ob3" hidden>
     <h2 class="display h2">Does this fit your week?</h2>
     <div class="ob-plan" id="obPlan"></div>

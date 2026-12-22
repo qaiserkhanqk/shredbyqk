@@ -69,6 +69,7 @@ async function run(b, tag, viewport) {
     if (id === 'obBody') { await p.fill('#obHeightCm', '165'); await p.fill('#obWeight', '68'); await click('#obBodyNext'); continue; }
     if (id === 'obPosture') { await click('#obPostureSkip'); continue; }
     if (id === 'obBloods') { await click('#obBloodsLater'); continue; }
+    if (id === 'obHealth') { await click('#obHealth [data-hpc=none]'); await click('#obHealth [data-hps=none]'); continue; } // 23 Dec 2026: the health step
     if (id === 'ob3') { await click('#obDone'); continue; }
     const picked = await p.evaluate(id => { const o = document.getElementById(id); const cta = [...o.querySelectorAll('.cta')].find(x => x.offsetParent && !x.dataset.obchoice);
       // Answer every single-choice group first, then press Next.

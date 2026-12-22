@@ -4,7 +4,10 @@
 // stores for one thing. The start sheet now shows today's Home answer, with a Change link; the old list is moved into
 // S.readiness once (migrateCheckins), keeping its details, so nothing already recorded is lost.
 
-/** One tap → the Hooper scale (1 = very good … 7 = very bad), as the Home card has always stored it. */
+/** One tap → four 1–7 answers (1 = very good … 7 = very bad), as the Home card has always stored it.
+ *  [J] The numbers behind Great / OK / Rough are a judgement, not measured answers and not taken from a paper (audit
+ *  2026-12-22, journey finding 8). They are marked as an estimate where they are saved and are left out of trends,
+ *  baselines and the weekly Recovery number (js/checkin-entry.js), so a one-tap answer steers today only. */
 export const FEEL = Object.freeze({
   great: { sleepQ: 2, fatigue: 2, stress: 2, soreness: 2 },
   ok: { sleepQ: 4, fatigue: 4, stress: 3, soreness: 3 },

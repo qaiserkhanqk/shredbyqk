@@ -73,7 +73,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // complete brief 13 Dec 2026 §2: the optional first name is asked on About you (was: on the plan screen).
   check('about you: offers an optional first name', await p.isVisible('#aboutName') && /optional/i.test(await p.evaluate(() => { const i = document.querySelector('#aboutName'); return [i.closest('label')?.textContent, i.placeholder, i.getAttribute('aria-label')].join(' '); })));
   await p.fill('#aboutName', 'Sara');
-  await p.fill('#aboutYears', '30'); await p.click('#aboutNext');
+  // 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan.
+  await p.click('#aboutNext'); await p.waitForTimeout(100);
+  check('about you: Next without a gender stays and says what is needed', await p.isVisible('#obAbout') && await p.isVisible('#aboutErr'));
+  await p.click('#aboutYou [data-about=gender][data-val=other]'); await p.fill('#aboutYears', '30'); await p.click('#aboutNext'); // "Other or prefer not to say": the same route this file walked before (no Cycle step)
   check('first run: asks height and weight, cm/ft and kg/lb', await p.isVisible('#obBody') && await p.isVisible('[data-hu=ftin]') && await p.isVisible('[data-wu=lb]'));
   await p.click('[data-hu=ftin]'); await p.fill('#obHeightFt', '5'); await p.fill('#obHeightIn', '6');
   await p.click('[data-wu=lb]'); await p.fill('#obWeight', '140');
@@ -98,6 +101,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   const optional = [];
   for (const [step, skip] of [['#obFood', '#obFoodSkip'], ['#obMind', '#obMindSkip'], ['#obBloods', '#obBloodsLater']]) { optional.push(await p.isVisible(step) && await p.isVisible(skip) && !(await p.isVisible('#obPosture')) && !(await p.isVisible('#obActivity'))); await p.click(skip); }
   check('first run: food, optional health and bloods follow, each skippable; no posture or activity step', optional.every(Boolean), JSON.stringify(optional));
+  check('first run: then the health question, with None one tap away and a skip', await p.isVisible('#obHealth') && await p.isVisible('#obHealth [data-hpc=none]') && await p.isVisible('#hpSkip'));
+  await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]');
   check('first run: then the plan review, the last step', await p.isVisible('#ob3') && /Last step/.test(await p.textContent('#obProgress')));
   // 2026-12-12: deleted "the picks show as chosen", "diet style and training-day shift saved", "asks sleep and stress"
   // and "poor sleep and high stress shape the Mind line": those steps left sign-up. Activity is answered on the Home

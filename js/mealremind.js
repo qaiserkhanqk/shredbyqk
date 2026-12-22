@@ -9,6 +9,9 @@
 // Logs made for a past time ("I'm logging yesterday's lunch") get a fixed slot time (js/foodquick.js timeFor, exactly
 // on the hour): those say nothing about habits and are skipped.
 
+// [J] Every number here is a judgement about when a reminder is useful, not a finding (audit 2026-12-22, journey
+// finding 8): 14 days looked back, 5 logged days before a usual time is trusted, 45 minutes of grace, 2 hours late at
+// most, quiet hours 23:00–08:00.
 const DAY = 864e5;
 export const SLOTS = ['Breakfast', 'Lunch', 'Dinner'];
 export const LOOKBACK_DAYS = 14;

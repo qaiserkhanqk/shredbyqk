@@ -56,6 +56,8 @@ export function dueToday(plan, { now = Date.now(), trainedToday = false, notifie
 // stops until the person turns reminders back on (or moves their days).
 export const TRAIN_ID_BASE = 7200; // 7200–7206. Taken: 7001 rest timer, 7101–7106 meals, 7150 habits, 7210 Monday report, 8100–8139 rehab
 export const TRAIN_MAX = 7;
+// [J] All three numbers are judgements, not findings (audit 2026-12-22, journey finding 8): a 30-minute lead, quiet
+// hours 23:00–08:00, and a pause after 2 ignored planned days. They only decide when a reminder shows.
 export const MISS_LIMIT = 2;
 const DAY_MS = 864e5;
 const at0 = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d; };

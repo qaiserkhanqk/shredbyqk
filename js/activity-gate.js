@@ -34,13 +34,19 @@ import { DEFAULT_TZ } from './periods.js';
 import { openWarning } from './rehab-flow.js';
 import { dayPlan } from './plan-change.js';
 import { pauseOn } from './opportunity.js';
+import { doctorHold, feverOn, HOLD_TEXT } from './exercise-safety.js';
 
 export const GATE_VERSION = 1;
-const ORDER = ['safety-stop', 'medical', 'warning', 'ill', 'hold', 'pause', 'finished', 'rest', 'recover', 'rehab'];
+// 23 Dec 2026 (audit fixes): 'doctor' = the pre-exercise safety check said a doctor has told them not to exercise, or
+// chest pain, fainting or unusual breathlessness when active (js/exercise-safety.js), or a Longevity symptom flag
+// (urgent or exertional symptom, read only inside js/exercise-safety.js; cross map fix 1). It stays until the member records that a doctor has
+// cleared them. A fever reported there is an ill day ('ill'). Both only ever add a restriction.
+const ORDER = ['doctor', 'safety-stop', 'medical', 'warning', 'ill', 'hold', 'pause', 'finished', 'rest', 'recover', 'rehab'];
 
 // What the member is told instead. Information only: no new exercise, walk or "gentle alternative" is prescribed.
 // Wording for the paused programme is the rehab screen's own ("See your physio or doctor before doing more").
 export const GATE_TEXT = Object.freeze({
+  doctor: HOLD_TEXT,
   'safety-stop': 'Your rehab programme is paused after a stopped session. See your physio or doctor before doing more. Activity challenges are off until it restarts; what you already did still counts.',
   medical: 'Your rehab programme is paused after a safety check. See your physio or doctor before doing more. Activity challenges are off until it restarts; what you already did still counts.',
   // 19 Dec 2026 (journey brief check 10): the rehab warning screen's own advice ("get this checked before you
@@ -79,6 +85,8 @@ export function activityGate(S = {}, { now = Date.now(), tz, readiness = null, h
   // programme that was then ended (js/rehab-flow.js openWarning). Only a clinician clears it.
   if (!rp && openWarning(S)) found.add('warning');
   if (hold) found.add('hold');
+  if (doctorHold(S)) found.add('doctor');
+  if (feverOn(S, day)) found.add('ill');
   if (pauseOn(S, day)?.kind === 'finished') found.add('finished');
   if (rehabOn(S, day, { now, tz }) === 'safety-stop' || (sessionIndex(S, day, day, { now, tz })[day] || []).some(x => x.outcome === 'safety-stop')) found.add('safety-stop');
   if (restChosen(S, day)) found.add('rest');

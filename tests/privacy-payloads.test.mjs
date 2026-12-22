@@ -193,6 +193,23 @@ ok('a member who has not joined is sent as hidden', boardPatch.every(b => b.boar
 const consent = D.srv.calls.filter(c => c.path.endsWith('/board_consent')).map(c => JSON.parse(c.body));
 ok('the board choice carries only the choice, its time, a key and a version', consent.every(b => Object.keys(b).sort().join() === 'p_choice_at,p_key,p_state,p_version'), JSON.stringify(consent[0] || null));
 
+/* 23 Dec 2026 (audit fixes): the sign-up health question and the pre-exercise safety check stay on the phone. Every
+   place the answers are written (js/health-intake.js, js/exercise-safety.js, js/person.js, js/limits.js) is filled with
+   marker words and real-looking values; none of it, and none of its key names, may be in anything a full sync sends. */
+{ const H = await run(S => {
+    S.profile.shareBloods = false;
+    S.profile.healthFlags = ['diabetes', 'bp', 'heart', 'asthma', 'ZQhealthFlagsQZ']; S.profile.meds = 'ZQmedsQZ metformin 500';
+    S.profile.health = { bpMeds: true, ZQhealthTickQZ: true }; S.profile.healthConfirmedNone = false; S.profile.healthAsk = { state: 'answered', at: NOW, n: 1 };
+    S.profile.exSafety = { doctorNo: true, doctorNoAt: NOW, exertional: true, feverDay: dayKey(NOW), answeredAt: NOW, clearedAt: NOW - DAY, log: [{ at: NOW, what: 'ZQexSafetyQZ' }] };
+    S.profile.sexGiven = false; S.profile.limitation = { area: 'ZQlimitationQZ', at: NOW }; S.profile.painFromLimit = ['knee'];
+    S.food.supp = { ...(S.food.supp || {}), flags: ['kidney', 'meds', 'ZQsuppFlagQZ'], confirmedNone: false };
+    S.lg = { ...(S.lg || {}), exertionalSymptom: true, acuteIllness: true };
+  });
+  const hit = (H.sent.match(/.{50}(ZQhealthFlagsQZ|ZQmedsQZ|metformin|ZQhealthTickQZ|ZQexSafetyQZ|ZQsuppFlagQZ|ZQlimitationQZ|healthFlags|exSafety|healthAsk|healthConfirmedNone|confirmedNone|doctorNo|exertional|feverDay|sexGiven|painFromLimit|"meds"|"diabetes"|"asthma"|see a doctor|cleared you|"doctor").{50}/) || [])[0];
+  ok('health question: no condition, medicine, "none" answer or safety answer leaves the phone', !hit, hit);
+  ok('health question: answering it opens no other category', !H.left.filter(k => !A.left.includes(k)).length, H.left.filter(k => !A.left.includes(k)).join(', '));
+  ok('health question: the sync still ran to the end', !H.err, H.err?.stack); }
+
 /* Signed out: nothing at all. */
 { const srv = server(), S = member(); await pushAll(new Cloud({ url: 'https://synthetic.invalid', anonKey: 'anon', fetch: srv.fetch, session: null }), S, {});
   ok('signed out: a sync sends nothing', srv.calls.length === 0, srv.calls.length); }

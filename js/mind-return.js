@@ -5,11 +5,12 @@
 // asks why. One tap puts it away until the next gap. Pure; tests/mind-return.test.mjs.
 // It is not shown while the low-mood care card is up (js/mood.js careDue): that card speaks first and alone.
 import { careDue, dayKey } from './mood.js';
+import { RETURN as SHARED, daysAway } from './return-rule.js'; // one gap and one day-count for Home, Mind and the barrier card (23 Dec 2026)
 
 const DAY = 864e5;
 /** gapDays: a week or more with no Mind activity. [J], the same number Home uses for its own "Welcome back"
  *  (js/homecontext.js RETURN_DAYS = 7). Not a clinical threshold: it only decides when a greeting shows. */
-export const RETURN = Object.freeze({ gapDays: 7 });
+export const RETURN = Object.freeze({ gapDays: SHARED.gapDays });
 
 const times = (xs, f = x => x?.at) => (Array.isArray(xs) ? xs : []).map(f).filter(t => Number.isFinite(t)); // a damaged list reads as empty
 /** The last time anything was done in Mind (a mood check-in, a breathing session, a note, three good things, a
@@ -32,8 +33,7 @@ export function lastActivity(S, now = Date.now()) {
  */
 export function returning(S, now = Date.now()) {
   const last = lastActivity(S, now); if (last == null) return null;
-  const startOf = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
-  const days = Math.round((startOf(now) - startOf(last)) / DAY);
+  const days = daysAway(last, now);
   if (days < RETURN.gapDays) return null;
   if (S?.mindPlus?.backSeen === last) return null;
   let care = null; try { care = careDue(S, now); } catch { care = null; }

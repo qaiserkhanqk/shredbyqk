@@ -104,13 +104,19 @@ for (const gap of [7, 14, 30, 90]) {
   const now = T(18, 14), S = { ...base(), plan: { days: [1, 3, 5] }, sessions: [{ ex: 'squat', at: now - gap * DAY, kg: 60, reps: 5 }] };
   const wb = BR.welcomeBack(S, now);
   const due = BR.due(S, now);
-  if (gap >= 14) ok(`back after ${gap} days (before training): welcome back with supportive choices (same, fewer days, talk to QK), no backlog or count`, wb && ['same', 'fewer', 'coach'].every(id => wb.options.some(o => o.id === id)) && !/\d|missed|behind/i.test(wb.line) && due === null, { wb, due });
+  // 23 Dec 2026, deliberate change (audit 2026-12-22, journey finding 9): the "What fits this week?" card now uses the
+  // one shared gap of 7 days (js/return-rule.js), the same as Home's line below and Mind's card. It was 14 here, so a
+  // member back after 7 to 13 days got Home's "Welcome back" but not this card. What is guaranteed is unchanged: no
+  // catch-up, no count, no "missed" prompt from silence. Under 7 days there is still no card (checked after the loop).
+  if (gap >= 7) ok(`back after ${gap} days (before training): welcome back with supportive choices (same, fewer days, talk to QK), no backlog or count`, wb && ['same', 'fewer', 'coach'].every(id => wb.options.some(o => o.id === id)) && !/\d|missed|behind/i.test(wb.line) && due === null, { wb, due });
   else ok(`back after ${gap} days: no catch-up, no "missed" prompt from silence`, due === null && wb === null, { wb, due });
   S.sessions.push({ ex: 'squat', at: now - 2 * 3600e3, kg: 60, reps: 5 });
   const st = U.memberState(S, { now, tz: TZ });
   const line = HCX.nextAfterWin({ ctx: HCX.homeContext({ now, tz: TZ, plan: { days: [1, 3, 5] } }), returnedAfterDays: U.returnGap(S, { now, tz: TZ }) });
   ok(`back after ${gap} days and trained today: reported as returning, and Home says the previous progress is still here`, st.state === 'returning' && line === 'Welcome back. Your previous progress is still here.', { st, line });
 }
+{ const now = T(18, 14), S = { ...base(), plan: { days: [1, 3, 5] }, sessions: [{ ex: 'squat', at: now - 6 * DAY, kg: 60, reps: 5 }] };
+  ok('back after 6 days: no welcome card, no "missed" prompt from silence', BR.welcomeBack(S, now) === null && BR.due(S, now) === null); }
 
 /* ---------- Reporting states: every state, silence never a cancellation, graduation apart from churn ---------- */
 {

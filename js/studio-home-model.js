@@ -59,6 +59,8 @@ const SAFETY = new Set(['safety-stop', 'medical', 'warning']);
  */
 export function primaryAction({ urgent = false, gate = null, inProgress = null, rehabDue = false, followUp = null, next = null } = {}) {
   if (urgent) return { tier: 'safety', eyebrow: 'Help comes first today', title: 'Something you wrote today sounded hard. Support is one tap away.', label: 'Get help now', act: 'help' };
+  // 23 Dec 2026: the pre-exercise safety check's hold (js/exercise-safety.js) opens the Health profile, not Rehab.
+  if (gate && gate.reason === 'doctor') return { tier: 'safety', eyebrow: 'Safety first', title: gate.text || 'Please see a doctor before training.', label: 'Open health profile', act: 'health' };
   if (gate && SAFETY.has(gate.reason)) return { tier: 'safety', eyebrow: 'Safety first', title: gate.text || 'Your rehab programme is paused. See your physio or doctor before doing more.', label: 'Open rehab', act: 'rehab' };
   if (inProgress) return { tier: 'active', eyebrow: 'In progress', title: `Today's workout: ${inProgress.done} of ${plural(inProgress.total, 'set')} logged.`, label: 'Resume workout', act: 'resume' };
   if (rehabDue) return { tier: 'active', eyebrow: 'Rehab today', title: 'Your rehab session is today\'s plan.', label: 'Open rehab', act: 'rehab' };

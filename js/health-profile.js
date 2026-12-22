@@ -28,17 +28,19 @@ export const CONDITIONS = Object.freeze([
   { id: 'asthma', label: 'Asthma', about: 'Asthma or another long-term breathing condition.', ask: true }, // NEW
   { id: 'anaemia', label: 'Anaemia', about: 'Low iron or low haemoglobin a doctor has told you about.', ask: true }, // NEW
   { id: 'joint', label: 'Joint or back problem', about: 'A long-term joint, bone or back problem.', ask: true }, // NEW
-  { id: 'liver', label: 'Liver condition', about: 'A liver condition a doctor has told you about.', ask: true },
+  { id: 'liver', label: 'Liver', about: 'A liver condition a doctor has told you about.', ask: true },
   { id: 'pregnant', label: 'Pregnant or breastfeeding', about: 'Pregnant now, or breastfeeding.', ask: true, women: true, adult: true },
   { id: 'endometriosis', label: 'Endometriosis', about: 'Endometriosis a doctor has diagnosed.', ask: true, women: true }, // NEW (mind and cycle helper, 23 Dec 2026): read by js/cycle-care.js only, to word a painful day; never changes a plan by itself
   { id: 'other', label: 'Other', about: 'Something else a doctor has told you about.', ask: true }, // NEW
-  // Training ids (23 Dec 2026, training helper). Not chips yet: the sign-up question is the journey helper's. They are
-  // read by js/train-guard.js when stored by any screen, so adding a chip later needs no change in training.
-  { id: 'osteoporosis', label: 'Osteoporosis or low bone density', about: 'Thin bones a doctor has told you about.', ask: false },
-  { id: 'jointReplacement', label: 'Joint replacement', about: 'A replaced hip, knee or other joint.', ask: false },
-  { id: 'arthritis', label: 'Arthritis', about: 'Osteoarthritis or an inflammatory arthritis.', ask: false },
-  { id: 'insulin', label: 'Insulin', about: 'Takes insulin.', ask: false },
-  { id: 'sulfonylurea', label: 'Sulfonylurea tablets', about: 'Takes a sulfonylurea (for example gliclazide or glimepiride).', ask: false },
+  // Training ids (23 Dec 2026, training helper; read by js/train-guard.js). Follow-up chips, not first-view chips:
+  // `under` names the chip that brings each one up in the health question (sign-up and Me), so the first view of the
+  // sign-up step stays as short as it was. exerciseCleared is never a chip: only the doctor-clearance record sets it
+  // (js/exercise-safety.js), behind the same confirmation as lifting a doctor hold.
+  { id: 'osteoporosis', label: 'Osteoporosis or low bone density', about: 'Thin bones a doctor has told you about.', ask: false, under: 'joint' },
+  { id: 'jointReplacement', label: 'Joint replacement', about: 'A replaced hip, knee or other joint.', ask: false, under: 'joint' },
+  { id: 'arthritis', label: 'Arthritis', about: 'Osteoarthritis or an inflammatory arthritis.', ask: false, under: 'joint' },
+  { id: 'insulin', label: 'Insulin', about: 'Takes insulin.', ask: false, under: 'diabetes' },
+  { id: 'sulfonylurea', label: 'Sulfonylurea tablets', about: 'Takes a sulfonylurea (for example gliclazide or glimepiride).', ask: false, under: 'diabetes' },
   { id: 'exerciseCleared', label: 'Doctor has cleared hard exercise', about: 'A doctor has said hard exercise is fine.', ask: false },
   // Older ids, still read everywhere. Not chips of their own.
   { id: 'heart', label: 'Heart or blood pressure', about: 'The older single tick for a heart or blood-pressure condition.', ask: false },

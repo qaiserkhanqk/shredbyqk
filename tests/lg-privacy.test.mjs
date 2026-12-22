@@ -5,7 +5,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { LG_FLAGS, readLgFlags } from '../js/lg-flags.js';
 let pass = 0, fail = 0; const check = (n, ok, info = '') => { if (ok) pass++; else { fail++; console.log('FAIL', n, info); } };
 const files = readdirSync('js').filter(f => f.endsWith('.js'));
-const ALLOWED = new Set(['lg-core.js', 'lg-model.js', 'lg-ui.js', 'lg-flags.js', 'longevity-ui.js', 'ownerpreview.js']);
+// 23 Dec 2026, deliberate addition (audit fixes, cross map fix 1): js/exercise-safety.js sets and reads the three
+// Longevity SAFETY flags only (urgent symptom, exertional symptom, acute illness), so one pre-exercise check holds
+// training everywhere. It reads no result or input, and nothing it writes is uploaded (tests/privacy-payloads.test.mjs).
+const ALLOWED = new Set(['lg-core.js', 'lg-model.js', 'lg-ui.js', 'lg-flags.js', 'longevity-ui.js', 'ownerpreview.js', 'exercise-safety.js']);
 for (const f of files) {
   const src = readFileSync('js/' + f, 'utf8');
   // 22 Dec 2026: js/lg-core.js is pure formulas (no stored data), so any file may import it (the weekly Recovery score
@@ -14,6 +17,8 @@ for (const f of files) {
   if (uses) check(`${f} may use Longevity data`, ALLOWED.has(f), f);
 }
 const outward = ['sync.js', 'leaderboard.js', 'boardstate.js', 'share.js', 'rehab-share.js', 'scoresync.js', 'healthsync.js'].filter(f => files.includes(f));
+{ const xs = readFileSync('js/exercise-safety.js', 'utf8').replace(/\/\/.*$/gm, ''), read = [...xs.matchAll(/\blg\??\.(\w+)|\bL\.(\w+)/g)].map(m => m[1] || m[2]);
+  check('exercise-safety.js touches only the three safety flags', read.every(k => ['urgentSymptom', 'exertionalSymptom', 'acuteIllness'].includes(k)), read.join()); }
 for (const f of outward) check(`${f} never reads S.lg`, !/\blg\b/.test(readFileSync('js/' + f, 'utf8').replace(/\/\/.*$/gm, '')), f);
 for (const f of files.filter(f => /^(ai|brain|coach|talk|prompt)/.test(f))) check(`${f} (AI or coach) never reads S.lg`, !/\bS\.lg\b|lg-model/.test(readFileSync('js/' + f, 'utf8')), f);
 // 22 Dec 2026, deliberate change: QK switched every feature on, so `overview` ships on. Was: every switch ships off.

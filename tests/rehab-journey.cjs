@@ -20,9 +20,9 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     await p.goto('https://shred.local/'); await p.waitForTimeout(400);
     // complete brief 13 Dec 2026 §2: sign-up is Welcome → about you → body → route → week → injury → optional health → plan
     // (rehab has no food step). Tapped one by one here (not the shared helper) so the tap count stays honest.
-    await tap('#obMake'); await p.fill('#aboutName', 'Test'); await tap('#aboutNext'); await tap('#obBodySkip');
+    await tap('#obMake'); await p.fill('#aboutName', 'Test'); await tap('#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '30'); await tap('#aboutNext'); /* 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. */ await tap('#obBodySkip');
     await tap('#obAreas [data-area=rehab]'); await tap('#obLifeSkip'); await tap('#obInjuries [data-obinjury=Knee]');
-    await tap('#obMindSkip'); await tap('#obBloodsLater'); await tap('#obDone'); await p.waitForTimeout(800);
+    await tap('#obMindSkip'); await tap('#obBloodsLater'); await tap('#obHealth [data-hpc=none]'); await tap('#obHealth [data-hps=none]'); await tap('#obDone'); await p.waitForTimeout(800);
     check('lands on rehab for the knee', (await p.evaluate(() => document.querySelector('.screen.on')?.id)) === 'rehab' && /knee/i.test(await p.textContent('#rehabTitle')));
     await tap('#condList [data-screen]');
     const nq = await p.$$eval('#flagList .flag-q', r => r.length);

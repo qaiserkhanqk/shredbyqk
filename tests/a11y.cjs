@@ -79,6 +79,9 @@ const ALL = { cycleTracking: true, phaseEducation: true, patternInsights: true, 
       await audit(p, 'sign-up: food'); await cl('#obFoodSkip');
       await audit(p, 'sign-up: optional health and private Cycle offer'); await cl('#obMindSkip');
       await audit(p, 'sign-up: bloods'); await cl('#obBloodsLater');
+      // 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan.
+      await audit(p, 'sign-up: health question'); await cl('#obHealth [data-hpc=diabetes]'); await cl('#hpNext');
+      await audit(p, 'sign-up: safety check'); await cl('#obHealth [data-hps=none]');
       await audit(p, 'sign-up: plan'); await cl('#obDone'); await p.waitForTimeout(600);
       await p.goto('https://shred.local/'); await p.waitForTimeout(900);
       for (const [t, label] of [['today', 'Home'], ['train', 'Training'], ['food', 'Nutrition'], ['brain', 'Mind']]) {

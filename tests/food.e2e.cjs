@@ -47,7 +47,9 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   // complete brief 13 Dec 2026 §2: nine-stage sign-up via the shared helper. The old Monday tap on the plan screen is
   // dropped: "Use my plan" now saves the training-day count from the days on the review (the old flow kept 3 even after
   // the tap left 2), so the plan's default three days keep the 3-training-day target this file was written against.
-  await signUp(p, { goal: 'muscle', name: 'Sara' });
+  // 23 Dec 2026 (audit finding 1): the calorie figures below (2,610 and the rest) are the male equation's. They used to come
+  // from the hidden 'male' default; now the person has to have said so, or a middle estimate is used (2,500 here).
+  await signUp(p, { goal: 'muscle', name: 'Sara', gender: 'man' });
   // No photo server yet: Snap is hidden rather than shown and useless (QK's phone, 2026-11-30).
   // 19 Dec 2026 (QK final brief §6): the Home camera button is removed; Snap lives on Nutrition only.
   check('today: no "Snap meal" button on Home', !(await p.$('#snapMeal')));
@@ -70,7 +72,12 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('"What the app has learned" is the last card on Nutrition, after the weight and targets fold', r.memLast === 'foodMemory', r.memLast); }
   await p.evaluate(() => { document.querySelector('#foodTargets').open = false; });
   await p.click('#foodToday [data-settargets]'); await p.waitForTimeout(300);
-  check('"Set my targets" opens Your targets at the weight box', await p.$eval('#foodTargets', d => d.open) && await p.evaluate(() => document.activeElement?.id) === 'tWeight', await p.evaluate(() => document.activeElement?.id));
+  // 23 Dec 2026, deliberate change (audit 2026-12-22, journey finding 3): with weight or age missing, "Set my targets"
+  // now asks for just the missing ones in one step (js/health-intake-ui.js openBodyAsk) instead of opening the long
+  // targets form at the bottom of the page. "Not now" closes it; the targets form is still there and is used below.
+  check('"Set my targets" asks for what is missing in one step, starting at weight', await p.isVisible('#bodyAsk') && await p.evaluate(() => document.activeElement?.id) === 'ba_weightKg' && !(await p.$('#ba_heightCm')), await p.evaluate(() => document.activeElement?.id));
+  await p.click('#bodyAskLater'); await p.waitForTimeout(150);
+  check('"Not now" closes it and saves nothing', !(await p.isVisible('#bodyAsk')) && !(await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).profile.weightKg > 0)));
   check('Your targets shows the height from Profile', await p.inputValue('#tHeight') === '178');
   await p.evaluate(() => { document.querySelector('#foodTargets').open = false; });
   await p.click('#foodTargets summary');

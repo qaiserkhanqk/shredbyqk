@@ -13,6 +13,7 @@
 //     it never overwrites newer work.
 // Nothing changes unless the person accepts. No streaks, no shame, no extra notifications. Stays on the phone
 // (S.barrier is not synced: js/sync.js sends only careSummary, which carries counts, never answers).
+import { RETURN, daysAwayKey, isReturn } from './return-rule.js';
 import * as OPP from './opportunity.js';
 import { finishPlan } from './membership.js';
 import { supportState } from './dash.js';
@@ -40,7 +41,7 @@ export const BARRIER = Object.freeze({
   snoozeDays: 14,                   // "Not now" waits 2 weeks [J] (kept from v267)
   minDays: 2, minMinutes: 20,       // never propose fewer than 2 days a week or sessions under 20 minutes [J]
   proposalHours: 24,                // an unanswered "going forward" preview expires after a day [J]
-  returnGapDays: 14,                // nothing recorded for 2+ weeks: "Welcome back", no backlog [J]
+  returnGapDays: RETURN.gapDays,    // nothing recorded for a week or more: "Welcome back", no backlog [J]. 23 Dec 2026: was 14; now the one shared gap (js/return-rule.js)
   dislikeMin: 2,                    // 2 sessions done but "didn't feel right" in 2 weeks: ask what to change [J]
   recurringWindowDays: 14,          // after a "not enough time" answer, ask once within 2 weeks whether it keeps happening [J]
   recurringShownMax: 2,             // shown on 2 days with no answer: stop asking (same as js/reminders.js MISS_LIMIT) [J]
@@ -312,12 +313,12 @@ export function somethingChanged(S, reason, { mode = 'recommend', now = Date.now
 }
 
 /* ---------- Coming back, liking it, finishing ---------- */
-/** After 2+ weeks with nothing recorded: "Welcome back. What fits this week?" No count, no backlog, no catch-up. */
+/** After a week or more with nothing recorded (the shared gap, js/return-rule.js): "Welcome back. What fits this week?" No count, no backlog, no catch-up. */
 export function welcomeBack(S, now = Date.now()) {
   if (!S?.plan?.days?.length || holdNow(S, now)) return null;
   const last = OPP.lastActivityKey(S); if (!last) return null;
-  const t = OPP.todayKey(now), gap = Math.round((keyTime(t) - keyTime(last)) / DAY);
-  if (gap < BARRIER.returnGapDays || S?.barrier?.welcomed === last) return null;
+  const gap = daysAwayKey(last, now);
+  if (!isReturn(gap) || S?.barrier?.welcomed === last) return null;
   if (!mayAsk(S, 'welcome', now)) return null;
   return { last, line: 'Welcome back. What fits this week?', options: [{ id: 'same', label: 'Same as before' }, { id: 'fewer', label: 'Fewer days for now' }, { id: 'coach', label: 'Talk to QK' }] };
 }

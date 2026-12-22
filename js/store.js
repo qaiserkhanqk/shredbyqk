@@ -262,6 +262,8 @@ export function activeDays(s, now = Date.now()) {
   return new Set([...(s.sessions || []).filter(ok('set')).map(x => day(x.at)), ...(s.checkins || []).filter(ok('record')).map(x => day(x.at)), ...(s.classes || []).filter(ok('record')).map(x => day(x.at))]);
 }
 
+// [J] The rule below is the app's own definition, not a finding (audit 2026-12-22). Since 23 Dec 2026 the coach line on
+// Home no longer quotes it (js/return-rule.js); the number is still kept and shown on the reward screen and the ring.
 // Streak = consecutive days kept "on plan". Unplanned rest days don't break it (rest is part of
 // training); missing a PLANNED day does. With no plan set, one rest day in a row is allowed.
 export function streak(s) {

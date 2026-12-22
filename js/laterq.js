@@ -3,6 +3,11 @@
 // Pure logic: which question is due today. js/app.js draws the card and saves the answer.
 //   st = S.profile.laterQ = { done: { [id]: timestamp }, day: 'YYYY-MM-DD' of the last answer or "not now" }
 export const QUESTIONS = Object.freeze([
+  // 23 Dec 2026 (audit fixes): the health question when sign-up's was skipped or never shown, and who the plan is for
+  // when sex or age was never answered. Each is asked once (twice at most with "Not now"); all stay in Me.
+  { id: 'health', title: 'Any medical conditions or regular medicines?', why: 'So your plan works around them. It stays on this phone.', action: true, when: c => !!c.healthOpen },
+  { id: 'age', title: 'How old are you?', why: 'It sets safe training limits. Until then, heavy sets stay at 6 reps or more.', action: true, when: c => !!c.askAge },
+  { id: 'sex', title: 'Which best describes you?', why: 'Calories and body numbers use it. Until then the app uses a middle estimate.', when: c => !!c.askSex },
   { id: 'level', title: 'What level do you play at?', why: 'Sets how hard your sport sessions start.', when: c => c.area === 'performance' && c.athlete && !c.athlete.level },
   { id: 'activity', title: 'How active is a normal day?', why: 'Sharpens your daily calories. Until then the app uses a middle estimate.', when: c => !c.profile.asked?.activity }, // complete brief: never re-ask a topic already answered (sign-up, Settings or here)
   { id: 'sleep', title: 'How well do you sleep?', why: '1 = badly, 10 = great. A starting point for your Mind plan.', when: c => !c.profile.sleepScore },
@@ -14,14 +19,17 @@ export const QUESTIONS = Object.freeze([
   { id: 'bloods', title: 'Have recent blood results?', why: 'Add them and your plan takes them into account.', action: true, when: c => !c.bloodsDone },
 ]);
 
+const SAFETY_IDS = ['health', 'age', 'sex'];
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** The one question to show today, or null. At most one a day: answering or "Not now" closes the card until tomorrow. */
 export function next(ctx, st = {}, today = dayKey()) {
-  if (!ctx?.profile?.signedUp) return null; // only people who came through the short sign-up
+  // Only people who came through the short sign-up; the three safety questions above are for every member (23 Dec 2026).
+  const all = !!ctx?.profile?.signedUp, pool = all ? QUESTIONS : QUESTIONS.filter(q => SAFETY_IDS.includes(q.id));
+  if (!ctx?.profile || (!all && !ctx.profile.planAcceptedAt && !ctx.profile.aboutDone && !ctx.profile.startedAt)) return null;
   if (st.day === today) return null;
   const done = st.done || {};
-  const open = QUESTIONS.filter(q => !done[q.id] && q.when(ctx)), put = st.later || {};
+  const open = pool.filter(q => !done[q.id] && q.when(ctx)), put = st.later || {};
   return open.sort((a, b) => (put[a.id] || 0) - (put[b.id] || 0))[0] || null; // put-off questions wait behind the rest
 }
 

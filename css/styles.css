@@ -3439,3 +3439,19 @@ input[type="range"][data-unanswered] { opacity: .55; }
 .lgx-row > button { min-height: 44px; }
 .lgx-rank { display: grid; gap: 10px; }
 .lgx-rank h3 { margin: 0; font-size: .95rem; }
+/* ---------- Audit fixes, 23 Dec 2026 (journey): health question, safety check, Health profile, body ask, Me sections ---------- */
+#obHealth .chips-wrap, #hpBody .chips-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+#obHealth .mchip, #hpBody .mchip { min-height: 44px; }
+#obHealth h2 { font-size: 1.35rem; line-height: 1.25; }
+.hp-meds { width: 100%; min-height: 48px; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; }
+.hp-safe button { min-height: 48px; }
+.hp-safe button[aria-disabled="true"] { opacity: .75; }
+.hp-hold { border-left: 3px solid var(--warn, #d9822b); padding-left: 10px; margin: 0; }
+dialog.body-ask { width: min(92vw, 420px); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--text); padding: 18px; }
+dialog.body-ask::backdrop { background: rgba(0, 0, 0, .55); }
+dialog.body-ask input { min-height: 48px; }
+
+/* Me → Settings sections (js/me-sections.js, 23 Dec 2026): one row per section; the cards inside keep their own look. */
+.me-sec > summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.me-sec > .me-sec-body { margin-top: 12px; gap: 12px; }
+.me-sec > .me-sec-body > .card { box-shadow: none; }
