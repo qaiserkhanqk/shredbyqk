@@ -34,13 +34,14 @@ each; (6) write `docs/roadmap/<department>.md` with: built, tested, still missin
 
 | Batch | Departments | Benchmarks | Status |
 |---|---|---|---|
-| 1 | Strength training · Nutrition · Coaching · Menstrual cycle | Strong/Hevy/Fitbod · MyFitnessPal/Cronometer · Everfit/TrueCoach/Trainerize · Clue/Flo/Natural Cycles | **in progress** (started 22 Dec 2026) |
-| 2 | Injury rehab · Design and ease of use · Safety and privacy · Reliability and polish | Hinge/Sword/Kaia · the batch-1 apps · Apple Health · any | not started |
+| 1 | Strength training · Nutrition · Coaching · Menstrual cycle | Strong/Hevy/Fitbod · MyFitnessPal/Cronometer · Everfit/TrueCoach/Trainerize · Clue/Flo/Natural Cycles | built out, merged 22 Dec 2026 (tests on the merge in progress) |
+| 2 | Injury rehab · Design and ease of use · Safety and privacy · Reliability and polish | Hinge/Sword/Kaia · the batch-1 apps · Apple Health · any | **in progress** (started 22 Dec 2026) |
 | 3 | Performance Lab · Sleep and wearables · Longevity | VALD/Output/My Jump Lab · WHOOP/Oura · Function Health/InsideTracker | not started |
 | 4 | Mind · Micronutrients · Pakistan/UAE fit | Headspace/Calm/Wysa · Cronometer · none | not started |
 
 ## Progress log (newest first)
 
+- 2026-12-22 · Batch 1 merged into `claude/five-star` (ffd2ba7c, cache v312): strength, nutrition, coaching, cycle; reports in `docs/roadmap/<dept>.md`. Unit suite and browser tests on the merge in progress. Batch 2 started from ffd2ba7c on branches `claude/5s-rehab`, `claude/5s-design`, `claude/5s-privacy`, `claude/5s-reliability`.
 - 2026-12-22 · A network drop stopped all four batch-1 helpers before any commit. Strength, coaching and cycle resumed in their worktrees (cycle's branch had been cut from old main; reset to c9d523fe); nutrition restarted clean. QK: start batch 2 as soon as batch 1 is merged; free disk space without asking (rebuildable items only).
 - 2026-12-22 · Batch 1 started. Base: `claude/longevity-master` a33eb983 (four Longevity results behind a switch; one Recovery rule).
 
