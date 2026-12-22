@@ -4,7 +4,7 @@
 // (js/gutguide.js). The wording is evidence-checked (docs/gut/evidence-check-2026-12-18.md) and still awaits clinical review. The rest of this file is the part that does not need meshes: which
 // reviewed blood results relate to which organ, shown as the person's actual results (value, unit, date, source),
 // kept apart from the anatomy. No inferred plaque, blockage, organ age, region growth or heat map, ever.
-import { dayKey, marker, toSI, validEntry } from './bloods.js';
+import { dayKey, marker, toSI, validEntry, usableLog } from './bloods.js';
 
 export const ORGAN_FLAGS = Object.freeze({ organViews: true }); // QK, 18 Dec 2026
 
@@ -73,7 +73,7 @@ export function organView(organ, { bloods = [], flags = ORGAN_FLAGS } = {}) {
 export function savedOrganResults(organ, bloods, { flags = ORGAN_FLAGS, now = Date.now() } = {}) {
   if (!canShow(organ, flags) || !Array.isArray(bloods) || !Number.isSafeInteger(now) || !Number.isFinite(new Date(now).getTime())) return [];
   const today = dayKey(now), year = new Date(now).getFullYear(), out = [];
-  for (const b of bloods) {
+  for (const b of usableLog(bloods)) {
     if (!validEntry(b) || !Object.hasOwn(RESULT_LINKS, b.id) || !RESULT_LINKS[b.id].organs.includes(organ)) continue;
     if (!['typed', 'report'].includes(b.via) || b.confirmed === false || b.reviewed === false || b.deleted || b.deletedAt || b.demo) continue;
     if (!Number.isSafeInteger(b.at)) continue;

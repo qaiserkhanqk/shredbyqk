@@ -165,7 +165,10 @@ function verify(i, sc) {
   }
   if (exp.pregnant) check('pregnancy withholds metabolic aggregate', m.met.value == null, ctx());
   // Decision: safety first.
-  const urgent = exp.safety.urgent || m.bio.status === 'urgent-hold';
+  // 22 Dec 2026 (QK one-phone brief §3: an urgent result is urgent everywhere): a scenario built with an urgent potassium
+  // must come out urgent even when the person has hidden the Biological Age tile. Hiding a tile hides the number, never
+  // the warning. Before, the expectation here followed the tile's own status, so a hidden tile was expected to stay quiet.
+  const urgent = exp.safety.urgent || exp.bio.urgentMarker === true || m.bio.status === 'urgent-hold';
   if (urgent) check('urgent context comes first and suppresses reassurance', m.next.id === 'urgent' && m.next.suppressReassurance === true, ctx());
   else check('one action, never urgent without cause', m.next.id !== 'urgent', ctx());
   check('exactly one next action', typeof m.next.id === 'string' && !Array.isArray(m.next), ctx());
@@ -202,14 +205,65 @@ for (let p = 0; p < 1000; p++) {
     check('longitudinal: newest draw is current, earlier is history', ok, { p, off, got: [m.bio.status, m.bio.sampleDate, m.bioHistory.map(h => h.date)] }); if (ok) longOk++;
   }
 }
+/* ------------------------------------------- blood-report safety regressions (22 Dec 2026) -------------------------------------------- */
+// QK one-phone brief §3 and §8: the regression cases run inside this simulation, on random people and values, through
+// the same lgModel the screens use plus the reader (js/bloodread.js) and the record rules (js/bloods.js). Expected
+// outcomes are stated here from the brief, not read back from the code. Urgent levels are whatever js/bloods.js already
+// defines with its sources: a potassium of 7.2 mmol/L is the brief's own case and no threshold is added here.
+let regN = 0;
+{
+  const mk = (id, v, at, x = {}) => { const m = marker(id), unit = x.unit || m.units[0]; return { id, unit, value: v, si: toSI(m, unit, v), at, via: 'report', confirmed: true, ...x }; };
+  const R = Math.max(1000, Math.round(N / 10));
+  for (let i = 0; i < R; i++) {
+    regN++;
+    const sex = rnd() < 0.5 ? 'female' : 'male', day = addDays(TODAY, -int(1, 40)), at = dayAt(day), ctx = extra => ({ i, sex, day, ...extra });
+    const run = bloods => lgModel({ profile: { sex }, lg: {}, longevity: { bloods }, readiness: [] }, { now: NOW, tz: TZ });
+    // 1. An isolated, confirmed potassium of 7.2 with no age panel, hidden tiles or not, is urgent and comes first.
+    { const k = mk('k', 7.2, at, { draw: 'k1' }), hide = rnd() < 0.5 ? { bio: true, metab: true, fit: true, recov: true } : {};
+      const m = lgModel({ profile: { sex }, lg: { hidden: hide }, longevity: { bloods: [k] }, readiness: [] }, { now: NOW, tz: TZ });
+      check('regression: isolated potassium 7.2 is urgent with no age panel', m.alerts.some(a => a.kind === 'urgent' && a.entry.id === 'k') && m.next.id === 'urgent' && m.next.suppressReassurance === true, ctx({ next: m.next.id, alerts: m.alerts.length }));
+      const buried = lgModel({ profile: { sex }, lg: { hidden: hide }, longevity: { bloods: [k, mk('glucose', 4.6, at, { draw: 'k1' }), mk('glucose', 6.5, at, { draw: 'k1' })] }, readiness: [] }, { now: NOW, tz: TZ });
+      check('regression: an unresolved conflict never buries the urgent result', buried.next.id === 'urgent' && buried.unresolved.length === 1, ctx({ next: buried.next.id }));
+      const un = run([{ ...k, confirmed: false }]);
+      check('regression: an unconfirmed serious reading asks for verification, never shown as confirmed', un.alerts.some(a => a.kind === 'verify') && !un.alerts.some(a => a.kind === 'urgent') && un.next.id === 'verify-result', ctx({ next: un.next.id, kinds: un.alerts.map(a => a.kind) })); }
+    // 2. Fasting glucose 4.6 and 6.5 in one specimen: the same unresolved state in either order, calculations withheld.
+    { const p = panel(40), rest = entries(p, at, 'g1').filter(e => e.id !== 'glucose'), a = mk('glucose', 4.6, at, { draw: 'g1' }), b = mk('glucose', 6.5, at, { draw: 'g1' });
+      const S1 = { profile: { sex }, lg: { drawAge: { g1: 40 } }, longevity: { bloods: [...rest, a, b] }, readiness: [] }, S2 = { ...S1, longevity: { bloods: [b, ...rest, a] } };
+      const m1 = lgModel(S1, { now: NOW, tz: TZ }), m2 = lgModel(S2, { now: NOW, tz: TZ }), key = m => JSON.stringify([m.bio.status, m.bio.value, m.met.detail?.criteria?.glucose?.status, m.unresolved.map(u => [u.id, u.entries.map(e => e.si)]), m.next.id]);
+      check('regression: conflicting glucose gives the same state in either order', key(m1) === key(m2), ctx({ a: key(m1), b: key(m2) }));
+      check('regression: conflicting glucose withholds Biological Age', m1.bio.value == null && m1.bio.status !== 'ready' && m1.unresolved.length === 1, ctx({ bio: m1.bio.status }));
+      check('regression: conflicting glucose is not used by Metabolic Health', m1.met.detail?.criteria?.glucose?.status !== 'flagged' && m1.met.detail?.criteria?.glucose?.status !== 'clear', ctx({ g: m1.met.detail?.criteria?.glucose })); }
+    // 3. Demo, removed, superseded and unconfirmed results never reach a calculation.
+    { const p = panel(45), good = entries(p, at, 'x1'), flag = pick([{ demo: true }, { deletedAt: NOW }, { superseded: NOW, supersededWhy: 'corrected' }, { confirmed: false }]);
+      const withBad = run(good.map(e => ({ ...e, ...flag })));
+      check('regression: demo, removed, superseded or unconfirmed results give no Biological Age', withBad.bio.value == null && withBad.bioHistory.length === 0, ctx({ flag, status: withBad.bio.status })); }
+    // 4. Two draws on one date never overwrite each other.
+    { const v1 = +between(5, 6).toFixed(1), v2 = +(v1 + 0.6).toFixed(1), two = run([mk('hba1c', v1, dayAt(day, 8), { draw: 'am', unit: '%' }), mk('hba1c', v2, dayAt(day, 16), { draw: 'pm', unit: '%' })]);
+      check('regression: two draws on one date both survive, with no conflict', two.unresolved.length === 0, ctx({ v1, v2, unresolved: two.unresolved.length })); }
+  }
+}
+// Reader regressions (parse level), on random values: a decimal comma, a qualifier and two dated sections.
+{
+  const { readSections } = await import('../js/bloodread.js');
+  for (let i = 0; i < 2000; i++) {
+    regN++;
+    const whole = int(4, 9), dec = int(0, 9), d1 = `${String(int(1, 28)).padStart(2, '0')}-Jun-2026`, d2 = `${String(int(1, 28)).padStart(2, '0')}-Nov-2026`, v2 = +(whole + dec / 10 + 0.3).toFixed(1);
+    const out = readSections([`Collection Date: ${d1}`, `HbA1c ${whole},${dec} % 4.0 - 5.6`, `Collection Date: ${d2}`, `HbA1c ${v2.toFixed(1)} % 4.0 - 5.6`, `Glucose Fasting < ${whole}.${dec} mmol/L 3.9 - 5.5`], NOW); // fixed clock: a date after "now" is rightly not accepted as a collection date
+    const rows = (out.collections || []).flatMap(col => (col.rows || []).map(r => ({ ...r, date: col.date }))), a1 = rows.filter(r => r.id === 'hba1c'), g = rows.find(r => r.id === 'glucose');
+    const first = a1.find(r => r.date.startsWith('2026-06')), want = whole + dec / 10;
+    check('regression: HbA1c with a decimal comma reads as the decimal (never the whole number alone), and is marked to confirm', !!first && Math.abs(first.value - want) < 1e-9 && first.rawValue === `${whole},${dec}` && first.uncertain.includes('decimal-comma'), { line: `HbA1c ${whole},${dec} %`, got: first && [first.value, first.uncertain] });
+    check('regression: two dated HbA1c sections both survive', a1.length === 2 && new Set(a1.map(r => r.date)).size === 2 && Math.abs(a1.find(r => r.date.startsWith('2026-11')).value - v2) < 1e-9, { n: a1.length, dates: a1.map(r => r.date) });
+    check('regression: a "<" qualifier is kept', !!g && g.entry?.q === '<' && Math.abs(g.value - want) < 1e-9, { g: g && [g.value, g.entry?.q] });
+  }
+}
 const totalChecks = Object.values(count).reduce((a, b) => a + b, 0), totalFails = Object.values(fail).reduce((a, b) => a + b, 0);
 const out = { generated: new Date().toISOString(), method: 'deterministic synthetic scenarios through js/lg-model.js; expected outcomes built independently in tools/lg-sim.mjs',
-  seed: SEED, scenarios: N, edgeSuite: EDGE, longitudinal: { people: 1000, checkpoints: longN, ok: longOk }, women: dist.sex.female, men: dist.sex.male,
+  seed: SEED, scenarios: N, edgeSuite: EDGE, bloodSafetyRegressions: regN, longitudinal: { people: 1000, checkpoints: longN, ok: longOk }, women: dist.sex.female, men: dist.sex.male,
   seconds: (Date.now() - t0) / 1000, checks: totalChecks, failures: totalFails, byInvariant: Object.fromEntries(Object.keys(count).sort().map(k => [k, { checked: count[k], failed: fail[k] || 0 }])),
   examples, distribution: dist,
   recoveryShadow: { ...shadow, meanAbsDiffWhenBoth: shadow.both ? +(shadow.absDiff / shadow.both).toFixed(2) : null, bandAgreementWhenBoth: shadow.both ? +(shadow.bandAgree / shadow.both).toFixed(3) : null,
     note: 'Since 22 Dec 2026 the live weekly Recovery score uses the same rule as Recovery Health (full check-ins only, no sleep deduction), so legacyOnly and v1Only must be 0 and every pair must match.' }, limits: 'Synthetic inputs only. Shows the software follows its rules; says nothing about clinical accuracy, real users or retention.' };
 mkdirSync(dirname(OUT), { recursive: true }); writeFileSync(OUT, JSON.stringify(out, null, 2));
-console.log(`lg-sim: ${N} scenarios + ${EDGE} edge + ${longN} longitudinal checkpoints · ${totalChecks} checks · ${totalFails} failed · ${out.seconds}s`);
+console.log(`lg-sim: ${N} scenarios + ${EDGE} edge + ${longN} longitudinal checkpoints + ${regN} blood-safety regression cases · ${totalChecks} checks · ${totalFails} failed · ${out.seconds}s`);
 for (const [k, v] of Object.entries(out.byInvariant)) if (v.failed) console.log(`FAIL ${k}: ${v.failed}/${v.checked}`, JSON.stringify(examples[k]).slice(0, 300));
 if (totalFails) process.exit(1);

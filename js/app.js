@@ -2,6 +2,7 @@
 import * as NOCAL from './nocal.js'; // 19 Dec 2026: one calorie-free rule (sign-up choice or settings)
 import { askSupport, supportState, supportDelivered, supportAcknowledged, ackCovers, SUPPORT_TOAST } from './dash.js'; // support request: 'sent' only after the server has it (13 Dec 2026 review, coach.md C1)
 import * as OP from './ownerpreview.js';
+import { installAlerts, paintAlerts } from './bloodalerts-ui.js'; // one safety banner for blood results on every screen (22 Dec 2026)
 import { crisisLine as localHelp } from './safety.js';
 import { videoHtml } from './exvideos.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
@@ -142,6 +143,8 @@ import { initCalm, renderCalm, startCalmNow, faithOn as calmFaithOn } from './ca
 import { initMindPlus, renderMindPlus } from './mind-plus-ui.js'; // 22 Dec 2026 (five-star, Mind): welcome back, your week, wind-down
 import { initMood, renderMood, renderMoodHome } from './moodui.js';
 import { urgentToday } from './urgent-note.js'; // help before celebrations (M1, 18 Dec 2026)
+import { buildCheckin, answeredFrom, heldUntilAccepted, acceptedToday } from './checkin-entry.js'; // an untouched check-in slider is never saved as an answer (one-phone brief §2)
+import { openCamera, stopStream, releaseOnHide, needsReopen, videoLight } from './camrelease.js'; // camera release rules (one-phone brief §6, 22 Dec 2026)
 import { bodyReviewOn, readProtoFlags, retireLegacyFlags } from './proto-flags.js'; // "Review my body" gate (js/twin/, 18 Dec 2026); the module loads only when on
 // A lazy screen module that failed to load (offline, a blocked chunk) is not remembered: the next try fetches it again.
 // Only the import is retried; a module that loaded is initialised once, so its listeners are never added twice (UX audit 19 Dec 2026).
@@ -171,6 +174,7 @@ import { WEIGHTED, lastLoad, weekSummary } from './share.js';
 import { initVitals, renderVitals, morningHrv, hrvDueThisMorning } from './vitals.js';
 import { initFitAge, renderFitAge } from './fitage-ui.js';
 import { initSleep, renderSleep } from './sleep-ui.js'; // Sleep screen (five-star build-out, 22 Dec 2026)
+import { initLabFitness, render as renderLabFitness } from './labfitness-ui.js'; // lab-measured VO2 max / RMR reports, apart from estimates (one-phone brief §6)
 import { initBoard, renderBoard, renderBoardCard, setRange as setBoardRange, resetBoard, leaveBoardScreen } from './board-ui.js';
 import { dayWins, winsLine, toCelebrate, remember as rememberWins } from './wins.js';
 import { homeSummary } from './homecard.js';
@@ -643,7 +647,7 @@ function tab(id, how) {
   if (id === 'quran') routeLoad(id, brainMod, m => m.renderQuran());
   if (id !== 'reader') readerLoaded?.leaveReader();
   if (id === 'reader') routeLoad(id, readerMod, m => m.renderReader());
-  if (id === 'fitage') renderFitAge();
+  if (id === 'fitage') { renderFitAge(); renderLabFitness(); }
   if (id === 'sleep') try { renderSleep(); } catch (e) { console.warn('sleep', e); }
   if (id === 'longevity') routeLoad(id, longevityMod, m => m.renderLongevity());
   if (id === 'bloods') routeLoad(id, longevityMod, m => m.renderBloods());
@@ -1027,15 +1031,21 @@ function dayItemsRaw() {
 }
 // Today's readiness: the pre-workout check-in, else the morning "How do you feel?" card on Today.
 const MORNING = { go: null, adjust: { sleep: 'bad', sore: 'some', energy: 'ok' }, recover: { sleep: 'bad', sore: 'very', energy: 'low' } };
-function readyToday() {
-  if (S.checkin?.day === todayKey()) return S.checkin.r;
+// 22 Dec 2026 (QK one-phone brief §5: "a poor full check-in may offer a lighter workout with confirmation"). What her
+// check-in would make of today is worked out here as before, but it no longer changes the weights by itself. It is held
+// as an offer (Home's check-in card and the workout start sheet) and applies after her own tap, for today only, with
+// Undo (S.readyOffer, js/checkin-entry.js heldUntilAccepted). Her own "I'm tired" tap in a workout (S.checkin) and the
+// feel buttons on the workout start sheet, which say "The app adjusts today's weights", are her choice already.
+function readyHeld() { return heldUntilAccepted({ explicit: S.checkin?.day === todayKey() ? S.checkin.r : null, fromCheck: readyFromCheck(), accepted: acceptedToday(S, todayKey()) }); }
+function readyToday() { return readyHeld().apply; }
+function readyFromCheck() {
   const c = (S.readiness || []).find(x => dayKey(x.at) === dayKey(Date.now())); if (!c) return null;
   const lvl = recommendToday({ check: c, history: S.readiness.filter(x => x !== c), sessions: S.loads || [] }).level, a = MORNING[lvl];
   // Her own three answers, against her usual ones once 10+ exist (js/personal.js readiness, 14 Dec 2026 5/5 work,
   // training). It can only make the day easier than the morning check did, never harder.
   const own = c.sleep && c.sore && c.energy ? personal.readiness({ sleep: c.sleep, sore: c.sore, energy: c.energy }, { history: R1.tapHistory(S.readiness, { excludeDay: todayKey(), dayKey }) }) : null;
   if (own?.basis === 'personal' && own.load < (a ? personal.readiness(a).load : 1)) return { ...own, note: own.note || 'Your answers today are below your usual, so today is a little lighter.' };
-  return a ? { ...personal.readiness(a), note: lvl === 'recover' ? 'Your morning check says recover. The app made today lighter: 10% less weight and one set fewer on the extras. A recovery session is also an option.' : 'Your morning check says go lighter: 5% off every lift and one set fewer on the extras. Main lifts keep all their sets.' } : null;
+  return a ? { ...personal.readiness(a), note: lvl === 'recover' ? 'Your morning check says recover. Today is lighter, as you chose: 10% less weight and one set fewer on the extras. A recovery session is also an option.' : 'Your morning check says go lighter: 5% off every lift and one set fewer on the extras. Main lifts keep all their sets.' } : null;
 }
 // Everything that changes today's load: how they feel, coming back from a break, Ramadan, how the last workouts felt.
 function todayAdjust(o = {}) {
@@ -1335,6 +1345,7 @@ setInterval(() => { if (dayKey(Date.now()) !== hsDay) hsRefresh(); }, 60e3);
 function renderToday() {
   // One current context before anything on Home is drawn (owner's brief §4): never yesterday's step, never none.
   try { buildHomeCtx(readyLevelNow()); } catch (e) { console.warn('home context', e); }
+  try { paintAlerts($('#baToday'), S, { where: 'today' }); } catch (e) { console.warn('blood alerts', e); }
   try { QSUI.render(); } catch (e) { console.warn('quick start', e); }
   try { renderObFinish(); } catch (e) { console.warn('finish set-up', e); }
   try { meInitial(); } catch {}
@@ -1708,8 +1719,10 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
         // Tests ask for 60 fps: event timing (jump flight, foot contacts) gets twice as precise.
         // Ask for the camera they chose by name (an iPhone may otherwise hand back the front one), then fall back gently.
         const want = { width: { ideal: mode === 'form' ? 1280 : 1920 }, height: { ideal: mode === 'form' ? 720 : 1080 }, frameRate: { ideal: mode === 'form' ? 30 : 60 } };
-        try { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: { exact: facing } }, audio: false }); }
-        catch { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: facing }, audio: false }); }
+        // 22 Dec 2026 (one-phone brief §6): a camera granted after the person already left is stopped at once (js/camrelease.js).
+        const got = await openCamera(navigator.mediaDevices, want, facing, () => live === me && !me.done);
+        if (!got) return;
+        stream = got;
         // Fast movement: raise the camera to the fastest rate it offers (most browsers stop at 60; some phones give more).
         if (fastMode(mode, auto)) { const tr = stream.getVideoTracks()[0], top = bestWebFps(tr?.getCapabilities?.()); if (top) await tr.applyConstraints({ frameRate: { ideal: top } }).catch(() => {}); }
         console.log(`[cam] opened ${facing}: ${stream.getVideoTracks()[0]?.label || '?'} ${JSON.stringify(stream.getVideoTracks()[0]?.getSettings?.() || {})}`);
@@ -1952,8 +1965,9 @@ function formFrame(px, ctx, t) {
   // Setup check once, a second into the set: view, whole body in frame, distance, frame rate.
   if (!quiet && !live.setupDone && ++live.setupFrames >= 30) {
     live.setupDone = true;
-    const sc = acc.setupCheck({ px, w: ctx.canvas?.width || $('#video').videoWidth, h: ctx.canvas?.height || $('#video').videoHeight, view, wantView: ex.view, fps: hud.fps(), ex });
+    const sc = acc.setupCheck({ px, w: ctx.canvas?.width || $('#video').videoWidth, h: ctx.canvas?.height || $('#video').videoHeight, view, wantView: ex.view, fps: hud.fps(), ex, light: live.source === 'camera' ? videoLight($('#video')) : null });
     live.setupIssues = sc.issues.map(i => i.id);
+    if (live.setupIssues.includes('dark')) liveNote('Too dark to follow you well. Turn on a light or face a window.');
     if (!sc.ok) speak(sc.issues[0].say, { id: 'setup_' + sc.issues[0].id, priority: 'high' });
   }
 
@@ -2709,23 +2723,30 @@ function bodyMapLost(now) {
 }
 // Back from the background (phone locked, another app): the camera may have been stopped by iOS. Open it again and
 // carry on from the same step; the time away never counts.
-async function resumeBodyMapCamera() {
-  const me = live; if (!me || me.done || me.mode !== 'bodymap' || me.source !== 'camera') return;
-  const v = $('#video'), tr = stream?.getVideoTracks?.()[0];
+// 22 Dec 2026 (one-phone brief §6, "release the camera on exit or interruption"): this now covers EVERY camera mode
+// (form coach, rep count, solo tests), not only the body map, and the camera is released when the app is hidden rather
+// than left to the system. AR sessions (live.ar) manage their own camera and are left alone.
+async function resumeLiveCamera() {
+  const me = live; if (!me || me.done || me.source !== 'camera' || me.ar) return;
+  const v = $('#video');
   try {
-    if (!tr || tr.readyState === 'ended' || tr.muted) {
-      stream?.getTracks().forEach(x => x.stop());
-      const want = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } };
-      try { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: { exact: facing } }, audio: false }); }
-      catch { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: facing }, audio: false }); }
-      if (live !== me || me.done) { stream.getTracks().forEach(x => x.stop()); return; }
-      v.srcObject = stream;
+    if (needsReopen(stream)) {
+      stream = stopStream(stream);
+      const fast = me.mode !== 'form', want = { width: { ideal: fast ? 1920 : 1280 }, height: { ideal: fast ? 1080 : 720 }, frameRate: { ideal: fast ? 60 : 30 } };
+      const got = await openCamera(navigator.mediaDevices, want, facing, () => live === me && !me.done && !document.hidden);
+      if (!got) return;
+      stream = got; v.srcObject = stream;
     }
     await v.play(); watchVideoFrames(v);
-    say('Welcome back. Carrying on from the same step.', { id: 'bm_back_' + Date.now(), priority: 'high' });
-  } catch (e) { console.warn(e); me.bmStop = 'camera'; finishTest(); }
+    if ($('#status').textContent === CAM_RELEASED) $('#status').textContent = '';
+    if (me.mode === 'bodymap') say('Welcome back. Carrying on from the same step.', { id: 'bm_back_' + Date.now(), priority: 'high' });
+  } catch (e) { console.warn(e); if (me.mode === 'bodymap') { me.bmStop = 'camera'; finishTest(); } else $('#status').textContent = 'The camera could not be opened again. End this set and start a new one.'; }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && live?.mode === 'bodymap') resumeBodyMapCamera(); });
+const CAM_RELEASED = 'Camera off while the app was in the background. Opening it again…';
+document.addEventListener('visibilitychange', () => {
+  if (releaseOnHide({ hidden: document.hidden, source: live?.source, hasStream: !!stream, done: live?.done }) && !live?.ar) { stream = stopStream(stream); try { $('#video').srcObject = null; } catch { /* no video element */ } $('#status').textContent = CAM_RELEASED; return; }
+  if (!document.hidden) resumeLiveCamera();
+});
 const BM_STOP = { lost: 'The map paused because I couldn\'t see you for 30 seconds, so it stopped there.', camera: 'The camera stopped (the phone may have locked), so the map stopped there.', button: 'You stopped the map early.' };
 function finishBodyMap(frames, demo, why = null) {
   const b0 = analyseBodyMap(frames), prev = S.profile.body;
@@ -3383,12 +3404,16 @@ function drawOvReady() {
   const btns = `<div class="seg" role="group" aria-label="How do you feel today?">${Object.entries(R1.FEEL_WORD).map(([v, l]) => `<button type="button" data-ovfeel="${v}" class="${c?.feel === v ? 'on' : ''}" aria-pressed="${c?.feel === v}">${l}</button>`).join('')}</div>`;
   box.innerHTML = c && !ovChange
     ? `<p style="margin:0" id="ovFeelNow"><b>Today: ${esc(R1.feelWord(c))}</b> <button type="button" class="linkbtn" data-ovfeelchange>Change</button></p>`
-      + (r?.load < 1 ? `<p class="ready-note ${r.level}" style="margin:0">${esc(r.note)}</p>${r.level === 'rest' ? '<button class="ghost" type="button" id="rqRecover">Recovery session instead</button>' : ''}` : '')
+      + (r?.load < 1 ? `<p class="ready-note ${r.level}" style="margin:0">${esc(r.note)}</p>${r.level === 'rest' ? '<button class="ghost" type="button" id="rqRecover">Recovery session instead</button>' : ''}${acceptedToday(S, todayKey()) && !(S.checkin?.day === todayKey()) ? ' <button type="button" class="linkbtn" data-oveasierundo>Undo</button>' : ''}`
+        : readyHeld().offer ? '<p class="ready-note" style="margin:0" id="ovOffer">Your check-in points to an easier day. Your plan stays as written unless you choose an easier session.</p><button class="ghost" type="button" data-oveasier>Make today easier</button>' : '')
     : `<div><b>How do you feel today?</b> <span class="muted small">Optional. The app adjusts today's weights.</span></div>${btns}`;
 }
 function ovClick(e) {
   const f = e.target.closest('[data-ovfeel]');
-  if (f) { setTodayFeel(f.dataset.ovfeel); ovChange = false; renderToday(); return drawOvReady(); }
+  // This prompt says "The app adjusts today's weights", so a tap here is her choice of that (today only).
+  if (f) { setTodayFeel(f.dataset.ovfeel); S.readyOffer = { day: todayKey(), at: Date.now(), via: 'workout-start' }; persist(); ovChange = false; renderToday(); return drawOvReady(); }
+  if (e.target.closest('[data-oveasier]')) { S.readyOffer = { day: todayKey(), at: Date.now(), via: 'workout-start' }; persist(); toast('Easier session set for today only.'); renderToday(); return drawOvReady(); }
+  if (e.target.closest('[data-oveasierundo]')) { delete S.readyOffer; persist(); toast('Undone. Today goes back to your plan.'); renderToday(); return drawOvReady(); }
   if (e.target.closest('[data-ovfeelchange]')) { ovChange = true; return drawOvReady(); }
   if (e.target.id === 'rqRecover') { closeSheet(); return startClass(routineById('restDay15')); }
   if (e.target.closest('[data-ovcam]')) { closeSheet(); return startAuto(); }
@@ -6419,24 +6444,46 @@ function renderReady() {
   const rk = S.rehab?.active?.checkins?.slice(-1)[0];
   const rl = rk ? painLight({ ...rk, usualMorning: S.rehab.active.usualMorning }, COND[S.rehab.active.cond]?.painLimit).light : null;
   const band = bandToday(S); // Apple Health / Health Connect (js/health.js)
-  const rec = recommendToday({ check: c, history: hist, sessions: S.loads, jumpStatus: jr?.status, rehabLight: rl, band });
-  const card = $('#readyCard'); card.className = 'card stack ' + (c ? rec.level + ' answered' : '');
+  const recArgs = { check: c, history: hist, sessions: S.loads, jumpStatus: jr?.status, rehabLight: rl, band };
+  const rec = recommendToday(recArgs);
+  // A part-answered check-in with nothing else pointing either way gives no level (js/load.js recommendToday).
+  const lvl = recLevel(rec);
+  const card = $('#readyCard'); card.className = 'card stack ' + (c ? (lvl || '') + ' answered' : '');
   $('#readyChange').hidden = !c;
   $('#readyResult').hidden = !c;
   $$('[data-feel]').forEach(b => b.classList.toggle('on', !!c && c.feel === b.dataset.feel));
   $('#readyTitle').textContent = c ? rec.title : '';
-  $('#readyScore').textContent = c ? readiness(withBandSleep(c, band), hist, { rhr: band.rhr }).score + '/100' : '';
+  { const sc = c ? readiness(withBandSleep(c, band), hist, { rhr: band.rhr }).score : null; $('#readyScore').textContent = sc == null ? '' : sc + '/100'; }
+  // The easier session her check-in points to: offered here, applied only on her tap (readyHeld above).
+  { const h = readyHeld(), box = $('#readyOffer'), acc = acceptedToday(S, todayKey()) && !(S.checkin?.day === todayKey()) && !!h.apply;
+    if (box) { box.hidden = !c || !(h.offer || acc);
+      $('#readyOfferText').textContent = h.offer ? 'Your check-in points to an easier day. Your plan stays as written unless you choose an easier session. Today only.' : acc ? 'Easier session set for today only. ' + (h.apply.note || '') : '';
+      $('#readyEasier').hidden = !h.offer; $('#readyEasierUndo').hidden = !acc; } }
   { const bh = bandHTML(band) || healthEmptyHTML(S), el = $('#readyBand'); el.innerHTML = bh; el.hidden = !bh; }
   // Today's camera HRV and alertness test, compared with the client's own normal, add to the reasons.
   const vn = vitalNotes(S.vitals, Date.now()).map(n => n.text);
   $('#readyReasons').innerHTML = c ? [...rec.reasons, ...vn].map(r => '<li>' + esc(r) + '</li>').join('') : '';
   // 22 Dec 2026 (QK decision): only full answers count for the weekly Recovery, so the link says so. A one-tap answer
   // today keeps the invitation to answer all four; a full answer can be changed.
-  $('#morningCheck').textContent = c && !R1.isEstimate(c) ? 'Change your answers' : 'Answer all four questions (counts for your weekly Recovery)';
+  $('#morningCheck').textContent = c?.partial ? 'Answer the rest (all four count for your weekly Recovery)' : c && !R1.isEstimate(c) ? 'Change your answers' : 'Answer all four questions (counts for your weekly Recovery)';
   { const hb = $('#readyHrv'); if (hb) hb.hidden = !hrvDueThisMorning(S.vitals || []); }
   // Without a check-in, Health alone can only say "go lighter" (never a recovery day).
-  renderNext(c ? rec.level : band.lighter ? 'adjust' : null);
+  { const al = c ? appliedLevel(recArgs, rec) : null; renderNext(al ? al : band.lighter ? 'adjust' : null); }
 }
+function recLevel(rec) { return rec.incomplete && rec.level === 'go' ? null : rec.level; }
+// The level that may change Home's next step and the day's gates (one-phone brief §5, 22 Dec 2026). The card above
+// always shows the advice from her check-in. The step itself follows her check-in only after her tap (S.readyOffer) or
+// her own "I'm tired" in a workout. Until then it follows whatever else is known: the watch, a jump test, training
+// load, rehab pain. Those are worked out by asking the same question without the check-in.
+function appliedLevel(args, rec = recommendToday(args)) {
+  if (!args.check || acceptedToday(S, todayKey()) || S.checkin?.day === todayKey()) return recLevel(rec);
+  const base = recommendToday({ ...args, check: null }).level, rank = { go: 0, adjust: 1, recover: 2 };
+  return rank[base] < rank[rec.level] ? (rec.incomplete && base === 'go' ? null : base) : recLevel(rec);
+}
+{ const redraw = () => { renderReady(); try { renderToday(); } catch (e) { console.warn('today redraw', e); } };
+  const e1 = $('#readyEasier'), e2 = $('#readyEasierUndo');
+  if (e1) e1.onclick = () => { S.readyOffer = { day: todayKey(), at: Date.now(), via: 'home' }; persist(); redraw(); toast('Easier session set for today only. Tap Undo to go back to your plan.'); };
+  if (e2) e2.onclick = () => { delete S.readyOffer; persist(); redraw(); toast('Undone. Today goes back to your plan.'); }; }
 $('#readyHrv') && ($('#readyHrv').onclick = () => morningHrv().then(() => renderReady()));
 $('#readyChange').onclick = () => { $('#readyCard').classList.remove('answered'); $('#readyChange').hidden = true; };
 
@@ -6602,7 +6649,7 @@ function stepNow(level) {
   const today = dayKey(Date.now()), now = new Date();
   const p = S.rehab?.active, c = p && COND[p.cond];
   const morningDue = p ? p.checkins.find(k => k.nextMorning == null && Date.now() - k.at > 8 * 3600e3 && Date.now() - k.at < 48 * 3600e3) : null;
-  if (level === undefined) { const t = todayCheck(), band = bandToday(S); level = t ? recommendToday({ check: t, history: S.readiness.filter(x => x !== t), sessions: S.loads, band }).level : band.lighter ? 'adjust' : null; }
+  if (level === undefined) { const t = todayCheck(), band = bandToday(S); level = t ? (appliedLevel({ check: t, history: S.readiness.filter(x => x !== t), sessions: S.loads, band }) ?? (band.lighter ? 'adjust' : null)) : band.lighter ? 'adjust' : null; }
   // General wellbeing with no training plan (complete brief, stage 3): no workout day, and no "rest day" either.
   const noTraining = S.profile.focus === 'calm' && !S.plan?.days?.length && !activeProgram() && !hybridToday();
   const step = nextStep({
@@ -6662,7 +6709,7 @@ function readyLevelNow() {
   if (!c) return band.lighter ? 'adjust' : null;
   const lastJump = (S.jumps || []).slice(-1)[0], jr = lastJump && dayKey(lastJump.at) === dayKey(Date.now()) ? jumpReadiness(lastJump.cm, (S.jumps || []).slice(0, -1).map(j => j.cm)) : null;
   const rk = S.rehab?.active?.checkins?.slice(-1)[0], rl = rk ? painLight({ ...rk, usualMorning: S.rehab.active.usualMorning }, COND[S.rehab.active.cond]?.painLimit).light : null;
-  return recommendToday({ check: c, history: S.readiness.filter(x => x !== c), sessions: S.loads, jumpStatus: jr?.status, rehabLight: rl, band }).level;
+  return appliedLevel({ check: c, history: S.readiness.filter(x => x !== c), sessions: S.loads, jumpStatus: jr?.status, rehabLight: rl, band }) ?? (band.lighter ? 'adjust' : null);
 }
 function renderNext(level) {
   const ns = stepNow(level), { step, morningDue } = ns;
@@ -6761,13 +6808,15 @@ function renderHomeWorkout(step) {
   }
   el.setAttribute('aria-label', `${step.eyebrow}: ${$('#hwTitle').textContent}, ${$('#hwSub').textContent}. Opens Training.`);
 }
-const scale7 = (id, label, lo, hi, v = 3) => `<label class="field slider">${label} <span class="val" id="${id}v">${v}</span><input type="range" min="1" max="7" value="${v}" id="${id}"><span class="muted small" style="display:flex;justify-content:space-between"><span>${lo}</span><span>${hi}</span></span></label>`;
+// Check-in slider: shows "–" and is marked unanswered until the person moves it; a saved answer shows its number.
+const scale7c = (id, label, lo, hi, saved) => { const has = Number.isInteger(saved) && saved >= 1 && saved <= 7; return `<label class="field slider">${label} <span class="val" id="${id}v">${has ? saved : '–'}</span><input type="range" min="1" max="7" value="${has ? saved : 4}" id="${id}" ${has ? '' : 'data-unanswered aria-valuetext="not answered yet"'}><span class="muted small" style="display:flex;justify-content:space-between"><span>${lo}</span><span>${hi}</span></span></label>`; };
 // One tap: Great / OK / Rough maps onto the Hooper scale (1 = very good ... 7 = very bad), js/readyone.js.
 // The one readiness answer of the day: Home's card and the workout start sheet both save it here.
 function setTodayFeel(feel) {
   const entry = R1.feelEntry(feel);
   S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry);
   if (S.checkin?.day === todayKey()) delete S.checkin; // today's weights follow the new answer
+  delete S.readyOffer; // a new answer is a new offer: an earlier "make today easier" does not carry over to it
   persist(); renderReady();
 }
 $$('[data-feel]').forEach(b => b.onclick = () => {
@@ -6782,10 +6831,14 @@ $('#morningCheck').onclick = () => {
   openSheet(`<div><span class="eyebrow">Morning check-in · 20 seconds</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">How are you today?</h2></div>
     <label class="field">Hours slept<input id="rdH" type="number" inputmode="decimal" min="0" max="14" step="0.5" value="${sleepV ?? ''}" placeholder="e.g. 7.5"></label>
     ${c.sleepH == null && sleepV != null ? '<p class="muted small" style="margin:-6px 0 0" id="rdHFrom">From Apple Health. Change it if it\'s wrong.</p>' : c.sleepH == null ? '<p class="muted small" style="margin:-6px 0 0" id="rdHFrom">Leave blank if you\'re not sure.</p>' : ''}
-    ${scale7('rdS', 'Sleep quality', 'great', 'awful', c.sleepQ ?? 3)}${scale7('rdF', 'Tiredness', 'fresh', 'exhausted', c.fatigue ?? 3)}
-    ${scale7('rdT', 'Stress', 'relaxed', 'very stressed', c.stress ?? 3)}${scale7('rdM', 'Muscle soreness', 'none', 'very sore', c.soreness ?? 3)}
+    <p class="muted small" style="margin:0" id="rdHow">Move each slider to answer it. One you don't move is left unanswered, not saved as a number.</p>
+    ${scale7c('rdS', 'Sleep quality', 'great', 'awful', c.sleepQ)}${scale7c('rdF', 'Tiredness', 'fresh', 'exhausted', c.fatigue)}
+    ${scale7c('rdT', 'Stress', 'relaxed', 'very stressed', c.stress)}${scale7c('rdM', 'Muscle soreness', 'none', 'very sore', c.soreness)}
     <button class="cta" type="button" id="rdSave">Save</button>`);
-  bindSliders(['rdS', 'rdF', 'rdT', 'rdM']);
+  // 22 Dec 2026 (one-phone brief §2): a slider counts as answered only once it is moved or tapped (js/checkin-entry.js).
+  const rdIds = { sleepQ: 'rdS', fatigue: 'rdF', stress: 'rdT', soreness: 'rdM' }, rdAnswered = answeredFrom(c);
+  for (const [k, id] of Object.entries(rdIds)) { const el = $('#' + id), mark = () => { rdAnswered[k] = true; el.removeAttribute('data-unanswered'); el.removeAttribute('aria-valuetext'); $('#' + id + 'v').textContent = el.value; };
+    el.oninput = mark; el.onchange = mark; el.onpointerdown = mark; el.onkeydown = e => { if (/^(Arrow|Home|End|Page)/.test(e.key) || e.key === ' ' || e.key === 'Enter') mark(); }; }
   $('#rdSave').onclick = () => {
     // A detailed answer supersedes today's one-tap estimate; the one-tap word is kept on it (review 02C).
     const prevFeel = S.readiness.find(x => dayKey(x.at) === dayKey(Date.now()))?.feel;
@@ -6795,8 +6848,13 @@ $('#morningCheck').onclick = () => {
     const typedH = parseFloat($('#rdH').value) || null, prevSame = S.readiness.find(x => dayKey(x.at) === dayKey(Date.now()));
     const devH = hSleep > 0 && hSleep < 24 ? Math.round(hSleep * 2) / 2 : (prevSame?.sleepFix ? +prevSame.sleepFix.from : null); // the device's night, as prefilled
     const fix = typedH != null && devH != null && Math.abs(typedH - devH) >= 0.25 ? { sleepFix: { from: devH, at: Date.now() }, ...(prevSame?.sleepFix ? { sleepFixes: [...(prevSame.sleepFixes || []), prevSame.sleepFix] } : {}) } : {};
-    const entry = { at: Date.now(), sleepH: typedH, sleepQ: +$('#rdS').value, fatigue: +$('#rdF').value, stress: +$('#rdT').value, soreness: +$('#rdM').value, detailed: true, ...fix, ...(prevFeel ? { feel: prevFeel } : {}) };
-    S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry); if (S.checkin?.day === todayKey()) delete S.checkin; persist(); closeSheet(); renderReady();
+    const built = buildCheckin({ values: Object.fromEntries(Object.entries(rdIds).map(([k, id]) => [k, +$('#' + id).value])), answered: rdAnswered, sleepH: typedH, now: Date.now(), extra: { ...fix, ...(prevFeel ? { feel: prevFeel } : {}) } });
+    if (!built.entry) { toast(built.message); return; }
+    const entry = built.entry;
+    // A part-answered save never wipes a full answer already given today: the earlier answers stay for the questions left alone.
+    if (!built.full && prevSame?.detailed) { toast('Your full check-in from earlier today is kept. Move all four sliders to replace it.'); return; }
+    S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry); if (S.checkin?.day === todayKey()) delete S.checkin; delete S.readyOffer; persist(); closeSheet(); renderReady();
+    if (!built.full) toast(built.answered.length ? `Saved ${built.answered.length} of 4 answers. The rest stay unanswered.` : 'Saved your hours of sleep.');
     say(`${$('#readyTitle').textContent}.`, { id: 'ready_' + Date.now(), priority: 'high' });
   };
 };
@@ -9269,6 +9327,10 @@ function studioPaint(id = $('.screen.on')?.id) {
   if (!isStudio() || !ST_HOME.has(id)) return;
   (stHomeMod ||= import('./studio-home.js')).then(m => { if ($('.screen.on')?.id === id) m.paint(id, studioApi()); }).catch(e => console.warn('studio home', e));
 }
+// The blood-results banner's buttons (js/bloodalerts-ui.js): open Blood results, or settle a conflict, then redraw.
+initLabFitness({ S: () => S, persist: () => persist(), toast: m => toast(m) });
+installAlerts({ S: () => S, persist: () => persist(), toast: m => toast(m), tab: id => tab(id),
+  repaint: () => { try { renderToday(); } catch (e) { console.warn('home', e); } const on = document.querySelector('.screen.on')?.id; if (['bloods', 'longevity'].includes(on)) tab(on, 'replace'); studioRepaint(); } });
 function studioRepaint() { if (!isStudio()) return; clearTimeout(stHomeT); stHomeT = setTimeout(() => studioPaint(), 60); }
 function studioApi() {
   return studioApi.v ||= {

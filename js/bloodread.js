@@ -113,22 +113,28 @@ export function unitsIn(text) {
 const num = s => parseFloat(String(s).replace(/,/g, ''));
 /** Numbers that stand alone (not the 12 in "B12", the 2 in "CO2" or the 100 in "B-100"). */
 function numbersIn(text) {
-  // "7,500" and "2,10,000" (Pakistani grouping) are whole numbers; a lone "4,5" is read as 4.
-  const out = [], re = /\d{1,3}(?:,\d{2,3})+(?![\d,])(?:\.\d+)?|\d{1,6}(?:\.\d+)?/g; let m;
+  // "7,500" and "2,10,000" (Pakistani grouping, last group three digits) are whole numbers. "5,7" or "5,70" is a
+  // decimal comma (22 Dec 2026, one-phone brief §3: it was read as 5): read as 5.7 and marked `comma`, so the screen
+  // asks the person to confirm it. Never drafted as the whole number.
+  const out = [], re = /\d{1,3}(?:,\d{2})*,\d{3}(?![\d,])(?:\.\d+)?|\d{1,4},\d{1,2}(?![\d,.])|\d{1,6}(?:\.\d+)?/g; let m;
   while ((m = re.exec(text))) {
     const b1 = text[m.index - 1] || ' ', b2 = text[m.index - 2] || ' ';
     if (/[A-Za-z.\d]/.test(b1) || (b1 === '-' && /[A-Za-z]/.test(b2))) continue;
-    out.push({ v: num(m[0]), at: m.index });
+    const comma = /^\d{1,4},\d{1,2}$/.test(m[0]);
+    out.push({ v: comma ? parseFloat(m[0].replace(',', '.')) : num(m[0]), at: m.index, ...(comma ? { comma: true } : {}), raw: m[0] });
   }
   return out;
 }
 /** "70 - 110", "70–110", "(3.5-5.0)": the lab's range. "< 200" or "Up to 200": high only. "> 40": low only. */
 function rangeIn(text) {
-  const t = text.replace(/(\d),(\d)/g, '$1.$2');
-  let r = t.match(/(\d+(?:\.\d+)?)\s*(?:-|–|—|to)\s*(\d+(?:\.\d+)?)/);
-  if (r) return { lo: +r[1], hi: +r[2], at: r.index };
-  r = t.match(/(?:<|≤|less than|up to|upto|below)\s*=?\s*(\d+(?:\.\d+)?)/i); if (r) return { hi: +r[1], at: r.index };
-  r = t.match(/(?:>|≥|more than|above|greater than)\s*=?\s*(\d+(?:\.\d+)?)/i); if (r) return { lo: +r[1], at: r.index };
+  // Numbers are read the same way as results (22 Dec 2026): "4,000 - 11,000" and "1,50,000 - 4,00,000" are thousands,
+  // "3,9 - 5,5" is a decimal comma. Before this a range of 4,000 to 11,000 was stored as 4 to 11.
+  const N = '(\\d{1,3}(?:,\\d{2})*,\\d{3}(?![\\d,])(?:\\.\\d+)?|\\d{1,4},\\d{1,2}(?![\\d,.])|\\d+(?:\\.\\d+)?)';
+  const n = x => (/^\d{1,3}(?:,\d{2})*,\d{3}(?:\.\d+)?$/.test(x) ? +x.replace(/,/g, '') : +x.replace(',', '.'));
+  let r = text.match(new RegExp(N + '\\s*(?:-|–|—|to)\\s*' + N));
+  if (r) return { lo: n(r[1]), hi: n(r[2]), at: r.index };
+  r = text.match(new RegExp('(?:<|≤|less than|up to|upto|below)\\s*=?\\s*' + N, 'i')); if (r) return { hi: n(r[1]), at: r.index };
+  r = text.match(new RegExp('(?:>|≥|more than|above|greater than)\\s*=?\\s*' + N, 'i')); if (r) return { lo: n(r[1]), at: r.index };
   return null;
 }
 const matchName = (id, line) => {
@@ -140,57 +146,247 @@ const matchName = (id, line) => {
 // A few digits in test names that are never the result.
 const NAME_DIGITS = { b12: [12], hba1c: [1], vitd: [25], egfr: [1.73], apob: [100] };
 
-/**
- * Find known tests in the report's text lines.
- * @param lines string[] in reading order (all pages)
- * @returns {{ found: {id, name, group, value, unit, q?, labLow?, labHigh?, entry}[], needUnit: {id, name, group, value, unit: '', units, labLow?, labHigh?}[], unreadable: string[], date: object|null }}
- *   needUnit: results printed without a unit; nothing is assumed, the person picks one (B.readResult refuses a missing unit).
- */
-export function readReport(lines = [], now = Date.now()) {
-  const raw = lines.map(x => String(x || '').trim()).filter(Boolean), L = raw.map(norm), found = [], seen = new Set(), unreadable = [], needUnit = [];
+// ---------- Column headings (QK one-phone brief, Edition 2, appendix case A; 22 Dec 2026) ----------
+// A results table may print more than one number per test: "Previous | Current", or one column per visit date. Before
+// this, the first number on the row was taken as the result, so a "Previous | Current" table gave today's date to the
+// old value. Now each number stays tied to the heading of its own column. With no heading to go by, two numbers side
+// by side are not guessed: the row is held and the person picks the one printed as the result.
+const PREV_COL = /previous(?:\s+(?:results?|values?|visit|report))?|prev\.?(?:\s+results?)?|prior(?:\s+(?:results?|values?|visit))?|last\s+(?:results?|visit|values?|report)|earlier(?:\s+(?:results?|values?|visit))?|old\s+(?:results?|values?)/gi;
+const CUR_COL = /current(?:\s+(?:results?|values?|visit|report))?|this\s+(?:visit|report)|latest(?:\s+(?:results?|values?))?|present(?:\s+(?:results?|values?))?|observed(?:\s+values?)?|results?|values?/gi;
+const HEAD_WORD = /\b(tests?|test\s+name|parameters?|investigations?|analytes?|examinations?|description|units?|reference|ref\.?|range|flag|biological)\b/gi;
+const squash = x => String(x).replace(/\s+/g, ' ').trim();
+/** The table heading on this line, or null. { kind:'prevcur', header, roles:[{ role:'previous'|'current', name }] } or
+ *  { kind:'dates', header, roles:[{ role:'date', name, date }] }, roles in printed order. */
+export function headingOf(line, now = Date.now()) {
+  const text = String(line || ''); if (text.length > 140 || !/[A-Za-z]/.test(text)) return null;
+  const ds = datesIn([text], now);
+  if (ds.length >= 2 && ds.every(d => d.kind === 'other')) {
+    // One column per visit date: a heading word first (or nothing but dates), and no other figures on the line.
+    let bare = text; for (const d of ds) bare = bare.replace(d.text, ' ');
+    if (!/\d/.test(bare) && (/^\s*(tests?|parameters?|investigations?|analytes?|examinations?|description|name)\b/i.test(text) || !/[A-Za-z]{3,}/.test(bare.replace(/\b(units?|reference|ref|range|flag)\b/gi, ''))) && new Set(ds.map(d => d.date)).size === ds.length)
+      return { kind: 'dates', header: squash(text), roles: ds.map(d => ({ role: 'date', name: d.text, date: d.date })) };
+    return null;
+  }
+  if (/\d/.test(text)) return null;
+  const roles = []; let rest = text;
+  for (const [re, role] of [[PREV_COL, 'previous'], [CUR_COL, 'current']]) {
+    re.lastIndex = 0; let m;
+    while ((m = re.exec(rest))) { if (/[A-Za-z]/.test(rest[m.index - 1] || ' ') || /[A-Za-z]/.test(rest[m.index + m[0].length] || ' ')) continue; roles.push({ role, name: squash(m[0]), at: m.index }); }
+    rest = rest.replace(re, x => ' '.repeat(x.length));
+  }
+  HEAD_WORD.lastIndex = 0; const words = (rest.match(HEAD_WORD) || []).length;
+  const cur = roles.filter(r => r.role === 'current'), prev = roles.filter(r => r.role === 'previous');
+  // A heading has exactly one result column, and either a previous column beside it or two more heading words.
+  if (cur.length !== 1 || prev.length > 1 || (!prev.length && words < 2) || (prev.length && words < 1)) return null;
+  return { kind: 'prevcur', header: squash(text), roles: roles.sort((a, b) => a.at - b.at).map(({ role, name }) => ({ role, name })) };
+}
+
+/** Every result row on the lines: one hit per test per line, with the original line kept beside the proposed value.
+ *  `resets`: line numbers where a new section starts (a collection date line), so a table heading never carries over. */
+function rowsIn(raw, L, { now = Date.now(), resets = null } = {}) {
+  const hits = [], unreadable = [], needUnit = []; let cols = null;
   for (let i = 0; i < L.length; i++) {
+    if (resets?.has(i)) cols = null;
+    { const h = headingOf(raw[i], now); if (h) { cols = h; continue; } }
     if (SKIP_LINE.test(L[i])) continue;
     for (const m of MARKERS) {
-      if (seen.has(m.id)) continue;
       const nm = matchName(m.id, L[i]); if (!nm) continue;
       if (m.id === 'crp' && matchName('hscrp', L[i])) continue;
       if (m.id === 'rglucose' && matchName('glucose', L[i])) continue;
       const after = L[i].slice(nm.index + nm[0].length);
       // The rest of this line if it has a number; otherwise the wrapped line below (tables often wrap).
-      const ctx = numbersIn(after).length ? after : [after, L[i + 1] || ''].join('  ');
+      const wrapped = !numbersIn(after).length, ctx = wrapped ? [after, L[i + 1] || ''].join('  ') : after;
       const units = unitsIn(ctx);
       // A test name far along a line with no unit is prose ("... seen in patients with low iron"), not a result.
       if (nm.index > 15 && !units.length) continue;
       // "> 90" or "< 0.5" right where the result goes is the result, not a range.
-      const qm = ctx.match(/^\s*(?:\([^)]*\))?[\s:=*-]*(<=?|>=?|≤|≥)\s*(\d+(?:\.\d+)?)/);
+      const qm = ctx.match(/^\s*(?:\([^)]*\))?[\s:=*-]*(<=?|>=?|≤|≥)\s*(\d+(?:[.,]\d{1,2}(?!\d))?|\d+(?:\.\d+)?)/);
       const rest = qm ? ctx.slice(qm[0].length) : ctx, range = rangeIn(rest);
       const skip = NAME_DIGITS[m.id] || [];
-      const nums = qm ? [{ v: num(qm[2]), at: 0 }] : numbersIn(ctx).filter(n => !(range && n.at >= range.at) && !skip.includes(n.v));
-      if (!nums.length) { if (nm.index <= 15) unreadable.push(m.name); continue; }
-      const value = nums[0].v, valAt = qm ? qm[0].length - qm[2].length : nums[0].at;
+      const qComma = !!qm && qm[2].includes(',');
+      const nums = qm ? [{ v: parseFloat(qm[2].replace(',', '.')), at: 0, ...(qComma ? { comma: true } : {}), raw: qm[2] }] : numbersIn(ctx).filter(n => !(range && n.at >= range.at) && !skip.includes(n.v));
+      if (!nums.length) { if (nm.index <= 15) unreadable.push({ name: m.name, li: i }); continue; }
+      // The numbers printed side by side where the result goes (only spaces or a flag letter between them). A number
+      // with its own unit after it ("18 ng/mL (45 nmol/L)") ends the run: that is one result in two units.
+      const run = [nums[0]];
+      if (!qm) for (let k = 1; k < nums.length; k++) { const a = run[run.length - 1]; if (/^\s*(?:\*|h|l|hh|ll|high|low|↑|↓)?\s*$/i.test(ctx.slice(a.at + a.raw.length, nums[k].at))) run.push(nums[k]); else break; }
+      // Which of them is the result: by the column heading in force, never by position alone.
+      let pick = 0, previous = null, column = null, choices = null, dated = null; const colFlags = [];
+      if (cols?.kind === 'prevcur') {
+        const ci = cols.roles.findIndex(r => r.role === 'current'), pi = cols.roles.findIndex(r => r.role === 'previous');
+        if (run.length === cols.roles.length) {
+          pick = ci; column = { header: cols.header, name: cols.roles[ci].name, index: ci };
+          if (pi >= 0) { previous = { value: run[pi].v, raw: run[pi].raw, column: cols.roles[pi].name }; colFlags.push('previous-column'); }
+        } else if (run.length === 1) { column = { header: cols.header, name: cols.roles[ci].name, index: ci }; if (cols.roles.length > 1) colFlags.push('one-value-two-columns'); }
+        else choices = run;
+      } else if (cols?.kind === 'dates') {
+        if (run.length === cols.roles.length) dated = cols.roles.map((r, k) => ({ n: run[k], date: r.date, column: { header: cols.header, name: r.name, index: k } }));
+        else if (run.length === 1) { dated = [{ n: run[0], date: '', column: { header: cols.header, name: '', index: -1 }, dateChoices: cols.roles.map(r => ({ date: r.date, name: r.name })) }]; }
+        else choices = run;
+      } else if (run.length > 1) choices = run;
+      const value = nums[pick].v, valAt = qm ? qm[0].length - qm[2].length : nums[pick].at;
       // Unit: the one printed right after the number (reports often print both: "18 ng/mL (45 nmol/L)"), else any on the line.
-      const near = unitsIn(ctx.slice(valAt).replace(/^[\d,]+(?:\.\d+)?/, '').split(/\d/)[0])[0];
+      const unitAfter = at => unitsIn(ctx.slice(at).replace(/^[\d,]+(?:\.\d+)?/, '').split(/\d/)[0])[0];
+      const near = unitAfter(valAt) || (run.length > 1 ? unitAfter(run[run.length - 1].at) : undefined);
       let unit = near ? unitFor(m, near.u) : null;
       if (near && !unit) continue; // a different measure (a percentage where the count was wanted)
       if (!unit) unit = units.map(x => unitFor(m, x.u)).find(Boolean) || null;
+      const rg = { ...(range?.lo != null ? { labLow: range.lo } : {}), ...(range?.hi != null ? { labHigh: range.hi } : {}) };
       // No unit printed for this test: the app no longer assumes the stored one (13 Dec 2026 review, clinical.md). The
       // number goes to needUnit, so the person picks the unit from their report before it can be saved.
-      if (!unit) {
-        if (!units.length && !m.strict && !qm && !needUnit.some(x => x.id === m.id)) needUnit.push({ id: m.id, name: m.name, group: m.group, value, unit: '', units: [...m.units], ...(range?.lo != null ? { labLow: range.lo } : {}), ...(range?.hi != null ? { labHigh: range.hi } : {}) });
-        continue;
-      }
-      const r = readResult({ id: m.id, value, unit, labLow: range?.lo ?? '', labHigh: range?.hi ?? '' });
-      if (!r.ok) { unreadable.push(m.name); continue; }
-      seen.add(m.id);
+      if (!unit) { if (!units.length && !m.strict && !qm) needUnit.push({ id: m.id, name: m.name, group: m.group, value, unit: '', units: [...m.units], ...rg, li: i, line: raw[i].slice(0, 160) }); continue; }
+      const lineText = (wrapped && raw[i + 1] ? raw[i] + ' ⏎ ' + raw[i + 1] : raw[i]).slice(0, 160);
+      const flagsFor = n => [...(n?.comma ? ['decimal-comma'] : []), ...(wrapped ? ['wrapped-line'] : []), ...(!near ? ['unit-not-beside-value'] : []), ...(range ? [] : ['no-lab-range'])];
+      // Two or more numbers and no heading that says which is the result: held, with the printed numbers to pick from.
+      if (choices) { hits.push({ id: m.id, name: m.name, group: m.group, value: null, unit, ...rg, entry: null, li: i, line: lineText, rawValue: '', uncertain: ['pick-value', ...flagsFor(null)],
+        choices: choices.map(n => ({ value: n.v, raw: n.raw })), ...(cols ? { column: { header: cols.header, name: '', index: -1 } } : {}) }); continue; }
       const q = qm ? qm[1].replace('≤', '<=').replace('≥', '>=') : null;
-      if (q) r.entry.q = q;
-      found.push({ id: m.id, name: m.name, group: m.group, value, unit, ...(q ? { q } : {}), ...(range?.lo != null ? { labLow: range.lo } : {}), ...(range?.hi != null ? { labHigh: range.hi } : {}), entry: r.entry });
+      // One column per visit date: one hit per column, each with its own date (colDate '' = which date is not known).
+      const each = dated || [{ n: nums[pick], column }];
+      let bad = false; const made = [];
+      for (const d of each) {
+        const r = readResult({ id: m.id, value: d.n.v, unit, labLow: range?.lo ?? '', labHigh: range?.hi ?? '' });
+        if (!r.ok) { bad = true; break; }
+        if (q) r.entry.q = q;
+        made.push({ id: m.id, name: m.name, group: m.group, value: d.n.v, unit, ...(q ? { q } : {}), ...rg, entry: r.entry, li: i, line: lineText, rawValue: d.n.raw ?? String(d.n.v),
+          uncertain: [...flagsFor(d.n), ...colFlags, ...(dated ? [d.date ? 'date-column' : 'pick-date'] : [])],
+          ...(d.column ? { column: d.column } : {}), ...(previous ? { previous } : {}), ...(dated ? { colDate: d.date } : {}), ...(d.dateChoices ? { dateChoices: d.dateChoices } : {}) });
+      }
+      if (bad) { unreadable.push({ name: m.name, li: i }); continue; }
+      hits.push(...made);
     }
   }
+  return { hits, unreadable, needUnit };
+}
+const sameHit = (a, b) => a.value === b.value && a.unit === b.unit && (a.q || '') === (b.q || '');
+/** One specimen's rows: identical repeats dropped; the same test with two different values is a conflict (both kept,
+ *  smallest first, so the state is the same whatever order the report printed them in). A later line with a qualifier
+ *  ("HbA1c > 6.5 %: diabetes range") after a plain result is interpretation text, not a second result. */
+function settle(hits) {
+  const rows = [], conflicts = [];
+  for (const h of hits) {
+    if (h.value == null) { rows.push(h); continue; } // held for a pick: never compared, never a conflict by itself
+    const peers = rows.filter(r => r.id === h.id && r.value != null);
+    if (peers.some(r => sameHit(r, h))) continue;
+    if (peers.length && h.q && !peers.some(r => r.q)) continue;
+    rows.push(h); if (peers.length && !conflicts.includes(h.id)) conflicts.push(h.id);
+  }
+  rows.sort((a, b) => (a.id === b.id && conflicts.includes(a.id) ? a.value - b.value : 0));
+  return { rows, conflicts: conflicts.sort() };
+}
+const clean = x => String(x ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 300);
+
+/**
+ * Find known tests in the report's text lines (one specimen assumed; js/bloodimport-ui.js uses readSections).
+ * @param lines string[] in reading order (all pages)
+ * @returns {{ found: {id, name, group, value, unit, q?, labLow?, labHigh?, entry, line, uncertain}[], needUnit, unreadable: string[], conflicts: string[], date }}
+ *   needUnit: results printed without a unit; nothing is assumed, the person picks one (B.readResult refuses a missing unit).
+ *   conflicts: tests printed with two different values; they are left out of `found` (never first-one-wins).
+ */
+export function readReport(lines = [], now = Date.now()) {
+  const raw = lines.map(clean).filter(Boolean).slice(0, 6000), L = raw.map(norm);
+  const { hits, unreadable, needUnit } = rowsIn(raw, L, { now, resets: new Set(datesIn(raw, now).filter(d => d.kind === 'collected').map(d => d.li)) }), s = settle(hits);
+  // This one-specimen reader has one date for the whole document, so it keeps only rows that need no pick and are not
+  // from a dated column; the rest are named in `unreadable` to be typed in. (The import screen uses readSections.)
+  const held = s.rows.filter(r => r.value == null || r.colDate !== undefined);
+  const found = s.rows.filter(r => !s.conflicts.includes(r.id) && !held.includes(r)).map(({ li, ...r }) => r);
   // A test read without a unit (needUnit) is also named in `unreadable`, so a screen that has no unit picker yet still
   // tells the person to type that one in with its unit, rather than dropping it silently.
-  const pickUnit = needUnit.filter(x => !found.some(f => f.id === x.id));
-  return { found, needUnit: pickUnit, unreadable: [...new Set([...unreadable, ...pickUnit.map(x => x.name)])].filter(n => !found.some(f => f.name === n)), date: findReportDate(raw, now) };
+  const pickUnit = needUnit.filter((x, i) => !found.some(f => f.id === x.id) && needUnit.findIndex(y => y.id === x.id) === i).map(({ li, line, ...x }) => x);
+  const names = [...unreadable.map(u => u.name), ...held.map(h => h.name), ...pickUnit.map(x => x.name), ...s.conflicts.map(id => MARKERS.find(m => m.id === id).name)];
+  return { found, needUnit: pickUnit, unreadable: [...new Set(names)].filter(n => !found.some(f => f.name === n)), conflicts: s.conflicts, date: findReportDate(raw, now) };
+}
+
+const TIME_RE = /\b(\d{1,2})[:.](\d{2})(?::\d{2})?\s*(am|pm)?\b/i;
+const NOT_ROW = /\b(tel|phone|fax|mobile|page\s+\d|mr\s*no|mrn|invoice|passport|cnic|emirates\s+id|address|p\.?o\.?\s*box|d\.?o\.?b|age)\b/i;
+/**
+ * The whole report, split into blood collections (22 Dec 2026, one-phone brief §3). A collection is one sample date and
+ * time. A header repeated on a later page joins its collection; two sample times on one day stay two collections; two
+ * dates stay two collections. Rows that look like results but are not a test the app knows are kept in `other` for the
+ * person to review. The printed patient name is returned for the person to confirm and is never trusted.
+ * Report text is untrusted data: it is only ever matched and shown as text.
+ * @returns {{ collections: [{ key, date, time, dateKind, dateLine, specimen, corrected, rows, needUnit, unreadable, conflicts }], other: [{ line, key }], patient: { name, line }|null, lines: number }}
+ */
+// A patient-name label (strict: "Doctor Name:", "Test Name:", "Lab Name:" are not patients).
+const PATIENT_RE = /(?:^|[^A-Za-z])(?:patient(?:'s)?\s*name|name\s+of\s+(?:the\s+)?patient|patient)\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{1,60})|^\s*name\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{1,60})/i;
+const nameWords = n => String(n || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !/^(mr|mrs|ms|miss|dr|mst|master|md|bin|bint|binte|s\/o|d\/o|w\/o)$/.test(w));
+/** Two printed names are one person when every word of the shorter is in the longer ("Ms Test Member Alpha" / "TEST MEMBER ALPHA"). */
+export const samePerson = (a, b) => { const x = nameWords(a), y = nameWords(b), [s, l] = x.length <= y.length ? [x, y] : [y, x]; return s.length > 0 && s.every(w => l.includes(w)); };
+/**
+ * @param {{ pageOf?: number[] }} [opts] pageOf[i] = the page (1-based) that lines[i] came from, when known. Each row then
+ *   keeps its page, and a page that prints one patient name belongs to that person whatever order the pages arrive in.
+ */
+export function readSections(lines = [], now = Date.now(), { pageOf = null } = {}) {
+  const kept = lines.map((l, i) => [clean(l), i]).filter(x => x[0]).slice(0, 6000);
+  const raw = kept.map(x => x[0]), L = raw.map(norm), pageAt = i => (pageOf && pageOf[kept[i][1]] != null ? pageOf[kept[i][1]] : null);
+  const dates = datesIn(raw, now), heads = dates.filter(d => d.kind === 'collected');
+  const fallback = heads.length ? null : findReportDate(raw, now);
+  // The header in force on each line.
+  const ctxAt = [], groupsBy = [new Map()], members = [], nameAt = []; let ctx = null, specimen = '', corrected = false, patient = null, member = 0;
+  const firstHead = heads[0] || null;
+  const timeOf = h => { const m = TIME_RE.exec(raw[h.li].slice(raw[h.li].indexOf(h.text) + h.text.length)); if (!m) return ''; let hh = +m[1]; const ap = (m[3] || '').toLowerCase(); if (ap === 'pm' && hh < 12) hh += 12; if (ap === 'am' && hh === 12) hh = 0; return hh < 24 && +m[2] < 60 ? `${String(hh).padStart(2, '0')}:${m[2]}` : ''; };
+  for (let i = 0; i < raw.length; i++) {
+    const h = heads.find(x => x.li === i); if (h) ctx = { date: h.date, time: timeOf(h), kind: 'collected', line: h.line, ...(h.shortYear ? { shortYear: true } : {}) };
+    const sp = /\b(?:specimen|sample)(?:\s+type)?\s*[:\-]\s*([A-Za-z][A-Za-z /()-]{1,40})/i.exec(raw[i]); if (sp && !/date|time|collect/i.test(sp[1])) specimen = sp[1].trim().split(/\s{2,}/)[0];
+    if (/\b(corrected|amended|revised)\s+(report|result|copy)/i.test(raw[i])) corrected = true;
+    if (!patient) { const pm = /\b(?:patient(?:'s)?\s*name|name\s+of\s+patient|patient|name)\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{1,60})/i.exec(raw[i]); if (pm) patient = { name: pm[1].split(/\s{2,}|\b(?:age|sex|gender|mr\b|mrn|dob|ref|date)\b/i)[0].trim(), line: raw[i].slice(0, 160) }; }
+    // Every patient name printed, in order (QK one-phone brief Edition 2, §4A step 6): a file may hold pages of two people.
+    { const pm = PATIENT_RE.exec(raw[i]), nm = pm && (pm[1] || pm[2] || '').split(/\s{2,}|\b(?:age|sex|gender|mrn|dob|ref|date|id|no)\b/i)[0].trim();
+      if (nm && nameWords(nm).length) { let mi = members.findIndex(m => samePerson(m.name, nm)); if (mi < 0) { members.push({ name: nm, line: raw[i].slice(0, 160), pages: [] }); mi = members.length - 1; }
+        if (mi !== member) { member = mi; if (members.length > 1) { ctx = h ? ctx : null; specimen = sp ? specimen : ''; corrected = false; } } // another person: the first person's date does not carry over
+        nameAt[i] = mi; } }
+    ctxAt.push({ c: ctx, specimen, corrected, member });
+  }
+  // With page numbers, a page that prints exactly one name is that person's page from its first line (pages may arrive reversed).
+  if (pageOf && members.length > 1) {
+    const onPage = new Map(); nameAt.forEach((mi, i) => { const p = pageAt(i); if (p == null) return; (onPage.get(p) || onPage.set(p, new Set()).get(p)).add(mi); });
+    ctxAt.forEach((x, i) => { const set = onPage.get(pageAt(i)); if (set && set.size === 1) { const mi = [...set][0]; if (x.member !== mi) { x.member = mi; const first = heads.find(hd => pageAt(hd.li) === pageAt(i)); x.c = x.c && pageAt(heads.find(hd => hd.line === x.c.line)?.li ?? -1) === pageAt(i) ? x.c : first ? { date: first.date, time: timeOf(first), kind: 'collected', line: first.line, ...(first.shortYear ? { shortYear: true } : {}) } : null; } } });
+  }
+  if (!patient && members.length) patient = { name: members[0].name, line: members[0].line };
+  const multi = members.length > 1;
+  const NONE = { date: '', time: '', kind: 'none', line: '' };
+  const start = firstHead ? { date: firstHead.date, time: timeOf(firstHead), kind: 'collected', line: firstHead.line, ...(firstHead.shortYear ? { shortYear: true } : {}) } : fallback ? { date: fallback.date, time: '', kind: fallback.kind, line: fallback.line, ...(fallback.shortYear ? { shortYear: true } : {}) } : NONE;
+  const groupFor = i => {
+    // One set of samples per person: a second person's rows never join the first person's sample, even on the same date,
+    // and never borrow a date printed on the other person's page.
+    const mi = multi ? ctxAt[i].member : 0, groups = (groupsBy[mi] ||= new Map());
+    const c = ctxAt[i].c || (multi && firstHead && ctxAt[firstHead.li].member !== mi ? NONE : start);
+    let key = `${c.date}|${c.time}`;
+    // A header without a time joins the only collection already found on that date (a repeated page header).
+    if (!c.time) { const sameDay = [...groups.keys()].filter(k => k.startsWith(c.date + '|')); if (sameDay.length === 1) key = sameDay[0]; }
+    else if (groups.has(`${c.date}|`) && [...groups.keys()].filter(k => k.startsWith(c.date + '|')).length === 1) { const g = groups.get(`${c.date}|`); groups.delete(`${c.date}|`); g.key = key; g.time = c.time; groups.set(key, g); }
+    if (!groups.has(key)) groups.set(key, { key, date: c.date, time: c.time, dateKind: c.kind, dateLine: c.line, specimen: '', corrected: false, hits: [], needUnit: [], unreadable: [], mi, ...(c.shortYear ? { shortYear: true } : {}) });
+    const g = groups.get(key); if (ctxAt[i].specimen && !g.specimen) g.specimen = ctxAt[i].specimen; if (ctxAt[i].corrected) g.corrected = true;
+    return g;
+  };
+  const { hits, unreadable, needUnit } = rowsIn(raw, L, { now, resets: new Set(heads.map(h => h.li)) }), usedLines = new Set();
+  // A value from a dated column belongs to that column's date, not to the date in force on its line. When the column
+  // is not known (one number under two dated columns) it gets no date at all: the person picks it.
+  const columnGroup = h => { const key = h.colDate ? `${h.colDate}|` : `|col${h.li}`, mi = multi ? ctxAt[h.li].member : 0, groups = (groupsBy[mi] ||= new Map());
+    if (!groups.has(key)) groups.set(key, { mi, key, date: h.colDate || '', time: '', dateKind: h.colDate ? 'collected' : 'none', dateLine: h.column?.header || '', specimen: '', corrected: false, hits: [], needUnit: [], unreadable: [], ...(h.dateChoices ? { dateChoices: h.dateChoices } : {}) });
+    return groups.get(key); };
+  for (const h of hits) { const pg = pageAt(h.li); if (pg != null) h.page = pg; (h.colDate !== undefined ? columnGroup(h) : groupFor(h.li)).hits.push(h); usedLines.add(h.li); if (h.uncertain.includes('wrapped-line')) usedLines.add(h.li + 1); }
+  for (const n of needUnit) { groupFor(n.li).needUnit.push(n); usedLines.add(n.li); }
+  const dateLines = new Set(dates.map(d => d.li)), other = [];
+  // A known test the app could not read is kept as its printed line, so the person can type it in beside the original.
+  for (const u of unreadable) { const g = groupFor(u.li); g.unreadable.push(u.name); if (!usedLines.has(u.li)) other.push({ line: raw[u.li].slice(0, 160), key: g.key, name: u.name }); usedLines.add(u.li); }
+  // Results given in words ("Negative", "No growth") are kept as text too. They are never scored or interpreted.
+  const WORD_RESULT = /\b(?:negative|positive|non[- ]?reactive|reactive|not detected|detected|no growth|absent|present|trace|nil|normal|abnormal)\b/i;
+  for (let i = 0; i < raw.length; i++) {
+    if (usedLines.has(i) || dateLines.has(i) || NOT_ROW.test(raw[i]) || !/[A-Za-z]{3,}/.test(raw[i]) || headingOf(raw[i], now)) continue;
+    const tail = L[i].replace(/^[^\d<>]*/, ''), words = !numbersIn(L[i]).length;
+    if (words ? !(WORD_RESULT.test(raw[i]) && raw[i].length <= 90 && /^[A-Za-z]/.test(raw[i]) && !/[.!?]\s*$/.test(raw[i])) : (!unitsIn(tail).length && !rangeIn(tail))) continue;
+    other.push({ line: raw[i].slice(0, 160), key: groupsBy.some(m => m && m.size) ? groupFor(i).key : `${start.date}|${start.time}`, ...(multi ? { member: members[ctxAt[i].member]?.name || '' } : {}) });
+  }
+  const collections = groupsBy.flatMap(m => (m ? [...m.values()] : [])).map(g => {
+    const s = settle(g.hits), have = new Set(s.rows.map(r => r.id));
+    const nu = g.needUnit.filter((x, i) => !have.has(x.id) && g.needUnit.findIndex(y => y.id === x.id) === i);
+    return { key: g.key + (g.mi ? `|m${g.mi}` : ''), date: g.date, time: g.time, dateKind: g.dateKind, dateLine: g.dateLine, specimen: g.specimen, corrected: g.corrected, ...(g.dateChoices ? { dateChoices: g.dateChoices } : {}),
+      ...(members.length ? { member: members[g.mi || 0]?.name || '' } : {}), ...(g.shortYear ? { shortYear: true } : {}), rows: s.rows, conflicts: s.conflicts,
+      needUnit: nu, unreadable: [...new Set(g.unreadable)].filter(n => !s.rows.some(r => r.name === n) && !nu.some(x => x.name === n)) };
+  }).filter(c => c.rows.length || c.needUnit.length || c.unreadable.length).sort((a, b) => (a.key < b.key ? -1 : 1));
+  for (const c of collections) { const m = members.find(x => x.name === c.member); if (m) for (const r of c.rows) if (r.page != null && !m.pages.includes(r.page)) m.pages.push(r.page); }
+  return { collections, other, patient, members: members.map(m => ({ name: m.name, line: m.line, pages: m.pages.sort((a, b) => a - b) })), lines: raw.length };
 }
 
 // ---------- The date the sample was taken ----------
@@ -220,7 +416,7 @@ export function datesIn(lines = [], now = Date.now()) {
   const out = [];
   lines.forEach((line, li) => {
     const s = String(line || ''), hits = [];
-    for (const [re, f] of DATE_RES) { re.lastIndex = 0; let m; while ((m = re.exec(s))) if (!hits.some(h => m.index < h.end && h.at < m.index + m[0].length)) hits.push({ at: m.index, end: m.index + m[0].length, ...f(m) }); }
+    for (const [re, f] of DATE_RES) { re.lastIndex = 0; let m; while ((m = re.exec(s))) if (!hits.some(h => m.index < h.end && h.at < m.index + m[0].length)) hits.push({ at: m.index, end: m.index + m[0].length, text: m[0], ...f(m) }); }
     hits.sort((a, b) => a.at - b.at);
     hits.forEach((h, k) => {
       let y = h.y; if (y < 100) y += y > (new Date(now).getFullYear() % 100) + 1 ? 1900 : 2000;
@@ -230,7 +426,7 @@ export function datesIn(lines = [], now = Date.now()) {
       let label = s.slice(k ? hits[k - 1].end : 0, h.at).slice(-40);
       if (!KIND.some(([, re]) => re.test(label)) && !k && li && !/\d/.test(lines[li - 1] || '')) label = String(lines[li - 1]).slice(-40);
       const kind = (KIND.find(([, re]) => re.test(label)) || ['other'])[0];
-      out.push({ kind, at: d.getTime(), date: `${y}-${pad(h.mo)}-${pad(h.d)}`, line: s.trim().slice(0, 90) });
+      out.push({ kind, at: d.getTime(), date: `${y}-${pad(h.mo)}-${pad(h.d)}`, line: s.trim().slice(0, 90), li, text: h.text, ...(h.y < 100 ? { shortYear: true } : {}) });
     });
   });
   return out;

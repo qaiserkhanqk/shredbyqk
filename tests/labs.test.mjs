@@ -62,7 +62,13 @@ check('first upload: every result added under the sample date', first.added === 
 const again = save(first.log, readReport(uae25(), NOW), '2026-11-12');
 check('same report again: nothing added, all marked already saved', again.added === 0 && again.same === r.found.length && again.log.length === first.log.length, JSON.stringify({ a: again.added, s: again.same, u: again.updated }));
 const fixed = save(first.log, readReport(uae25(undefined, { ferritin: 19 }), NOW), '2026-11-12');
-check('corrected report (same day, one value changed): replaced, not doubled', fixed.updated === 1 && fixed.log.length === first.log.length && fixed.log.find(e => e.id === 'ferritin').si === 19);
+// 22 Dec 2026 (QK one-phone brief §3): expected behaviour changed. A different value for the same sample is no longer
+// overwritten silently (last write won, so the order of two uploads changed the answer). It is now an unresolved
+// conflict with both values kept, until the person picks one; an explicit correction supersedes the old value and
+// keeps it as history. Was: fixed.updated === 1, same log length, ferritin 19.
+check('changed value for the same sample: kept as a conflict, never overwritten', fixed.conflicts === 1 && fixed.updated === 0 && B.conflictsIn(fixed.log).length === 1 && !B.usableLog(fixed.log).some(e => e.id === 'ferritin'));
+const corrected = B.mergeResults(first.log, readReport(uae25(undefined, { ferritin: 19 }), NOW).found.map(f => ({ ...f.entry, at: new Date('2026-11-12T12:00').getTime() })), { correct: true });
+check('explicit correction: the new value is the real one, the old one is kept as history', corrected.updated === 1 && B.usableLog(corrected.log).find(e => e.id === 'ferritin').si === 19 && corrected.log.some(e => e.id === 'ferritin' && e.superseded) && B.usableLog(corrected.log).length === first.log.length);
 
 // 5. Trend: a later report.
 const r2 = readReport(uae25({ collected: '10/05/2027 08:00', received: '10/05/2027', reported: '11/05/2027' }, { ferritin: 42, vitd: 31, ldl: 118, hb: 14.2 }), new Date(2027, 5, 1).getTime());

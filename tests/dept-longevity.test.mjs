@@ -44,10 +44,15 @@ ok('L1: the coach sees a suggestion as pending until it is accepted', (() => { c
 // What does NOT stack: the training and food effects are applied once each (once accepted: 18 Dec 2026, L1).
 BP.decide(S, 'accept', null, {}, NOW);
 const items = [['squat', 3, 8, 90], ['rdl', 3, 8, 90], ['lunge', 3, 10, 60], ['plank', 3, '30s', 45]];
-const days = [0, 1, 2, 3].map(d => BP.forSession(items, S.bloodPlan, LIB, { dayIndex: d, planLen: 4, have: ['bodyweight', 'dumbbell', 'barbell'] }));
+// 22 Dec 2026 (QK one-phone brief §4): no blood rule has a recorded clinical review, so in the app accepted suggestions
+// are notes and change nothing (tests/onephone-rules-gate.test.mjs). These two checks are about what happens once rules
+// ARE reviewed, so they pass REVIEWED; without it they would pass for the wrong reason (nothing applied at all).
+const REVIEWED = () => true;
+const days = [0, 1, 2, 3].map(d => BP.forSession(items, S.bloodPlan, LIB, { dayIndex: d, planLen: 4, have: ['bodyweight', 'dumbbell', 'barbell'], approved: REVIEWED }));
+ok('…and the three cardio changes do add cardio once reviewed (the check above is not empty)', days.some(r => r.items.some(it => /^cardio/.test(it[0]))), days.map(r => r.items.map(i => i[0])));
 ok('three "easy cardio" changes still add at most one cardio item to a session', days.every(r => r.items.filter(it => /^cardio/.test(it[0])).length <= 1), days.map(r => r.items.map(i => i[0])));
 ok('a deload check never removes sets from the first two lifts', days.every(r => r.items[0][1] === 3 && r.items[1][1] === 3));
-const fb = BP.foodBias(S);
+const fb = BP.foodBias(S, { approved: REVIEWED });
 ok('food changes merge into one list with no repeated dish', fb.dishes.length === new Set(fb.dishes).size && fb.avoid.length === new Set(fb.avoid).size, fb);
 ok('every change can be undone', (() => { const k = card.added[0]; BP.undo(S, k); return !BP.active(S.bloodPlan).some(c => c.key === k); })());
 ok('running the same upload again adds nothing', (BP.update(S, NOW + 1000)?.added.length ?? 0) === 0);

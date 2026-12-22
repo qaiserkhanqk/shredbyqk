@@ -3,6 +3,7 @@
 // runs. Numbers come from js/lg-model.js only. Private: nothing here is sent, synced, shared or logged.
 import * as L from './lg-core.js';
 import { lgModel } from './lg-model.js';
+import * as SP from './specialist.js';
 import { readLgFlags } from './lg-flags.js';
 import { marker } from './bloods.js';
 
@@ -144,14 +145,21 @@ function bioDetail(m, S) {
     ${hist}${spec}${hideBtn('bio')}`;
 }
 function specialistHTML() {
+  // 22 Dec 2026 (one-phone brief §7; rules in js/specialist.js): optional and private, real imports off while safeguards
+  // are missing, synthetic examples only, raw genetic files refused, no variants, zero weight in every result.
+  const st = SP.importState(), rows = [...SP.SYNTHETIC, ...demoSpecialist].map(SP.describe).filter(Boolean);
   return `<details class="fold" id="lg4Spec"><summary>DNA and specialist reports</summary>
     <p class="small">A genetic test reads the DNA letters. An epigenetic test reads chemical marks that change how cells use them. A normal blood test or a DNA file cannot give an epigenetic age. None of these change the four results here.</p>
-    <p class="small muted">Preview: entries are a demonstration on this phone only and are not saved.</p>
+    <p class="small" id="lg4SpOptional">Optional. Nothing in the app needs one of these tests.</p>
+    <p class="small muted" id="lg4SpState">${esc(st.text)} Entries you type here are a demonstration on this phone only and are not saved.</p>
+    ${st.enabled ? '' : `<details class="fold"><summary>What has to be in place first</summary><ul class="small" id="lg4SpMissing">${st.missing.map(m => `<li>${esc(m)}</li>`).join('')}</ul></details>`}
+    <button type="button" class="ghost" id="lg4SpImport" ${st.enabled ? '' : 'disabled aria-disabled="true"'}>Add a real report${st.enabled ? '' : ' (not available yet)'}</button>
+    <p class="small muted">Raw genetic data files are never read or kept by the app.</p>
     <div class="grid2"><label class="field">Kind<select id="lg4SpKind"><option value="epigenetic">Epigenetic age</option><option value="dunedinpace">DunedinPACE</option><option value="telomere">Telomere length</option><option value="genetic">Genetic test</option></select></label>
       <label class="field">Method or clock<input id="lg4SpMethod" placeholder="e.g. GrimAge v2"></label>
       <label class="field">Result<input id="lg4SpVal" inputmode="decimal"></label><label class="field">Unit<input id="lg4SpUnit" placeholder="years, rate, kb"></label></div>
     <button type="button" class="ghost" data-lg4spec="add">Add (demo)</button>
-    <ul class="small">${demoSpecialist.map(s => `<li>${esc(s.kind)} · ${esc(s.method || 'method not named: unclassified')} · ${esc(s.value)} ${esc(s.unit)}</li>`).join('')}</ul></details>`;
+    <ul class="small" id="lg4SpList">${rows.map(r => `<li>${esc(r.name)}${r.method ? ' · ' + esc(r.method) : ''} · ${esc(r.value)} ${esc(r.unit)}${r.synthetic ? ' · <b>made-up example</b>' : ' · demo, not saved'}<br><span class="muted">${esc(r.note)}</span></li>`).join('')}</ul></details>`;
 }
 function fitDetail(m, S) {
   const f = m.fit, i = S.lg?.fit || {}, a = i.activity || {};

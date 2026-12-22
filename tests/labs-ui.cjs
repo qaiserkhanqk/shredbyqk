@@ -49,13 +49,18 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     await tap('#lgReview [data-lgkeep="0"]');
     check('review: ticking one result turns Save on, "Save 1 confirmed"', !(await p.isDisabled('[data-lgbkeep]')) && /Save 1/.test(await p.textContent('[data-lgbkeep]')), await p.textContent('[data-lgbkeep]'));
     await tap('[data-lgball]');
+    // 22 Dec 2026 (QK one-phone brief §3, "confirm member"): expected behaviour changed. The report prints a name
+    // (TEST PATIENT ONE) that is not the profile's (Omar), so it cannot be saved until the person says it is theirs.
+    await tap('[data-lgbkeep]');
+    check('a report printed with another name is not saved until confirmed as mine', (await read()).longevity.bloods.length === 0 && /yours/.test((await p.textContent('#lgbProblems').catch(() => '')) || ''));
+    await p.check('#lgbMine');
     await tap('[data-lgbkeep]');
     let st = await read(), n1 = st.longevity.bloods.length;
     check('saved under the sample date, not today', n1 > 50 && st.longevity.bloods.every(e => new Date(e.at).getMonth() === 4 && new Date(e.at).getDate() === 12), String(n1));
 
     // 2. The same report again is spotted and not doubled.
     await stub(reportA); await scanTap(); await p.waitForTimeout(300);
-    await tap('[data-lgball]');
+    await p.check('#lgbMine'); await tap('[data-lgball]');
     check('same report again: "already saved" shown once its results are ticked', await p.isVisible('#lgbDup'));
     await tap('[data-lgbkeep]');
     st = await read();
@@ -64,7 +69,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     // 3. A second report → changes since last time and a chart.
     await stub(reportB); await scanTap(); await p.waitForTimeout(300);
     check('second report: date 12 Nov 2026', (await p.inputValue('#lgbRDate')) === '2026-11-12');
-    await tap('[data-lgball]'); await tap('[data-lgbkeep]');
+    await p.check('#lgbMine'); await tap('[data-lgball]'); await tap('[data-lgbkeep]');
     st = await read();
     check('second report saved alongside the first', st.longevity.bloods.length === 2 * n1, String(st.longevity.bloods.length));
     const chg = (await p.textContent('#lgChanges').catch(() => '')) || '';
@@ -77,11 +82,19 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     // 4. Correct a wrong value.
     await tap('[data-lgcard=ferritin] [data-lgedit]'); await p.fill('#lgeVal', '40'); await tap('[data-lgesave]');
     st = await read();
-    const fe = st.longevity.bloods.filter(e => e.id === 'ferritin').sort((a, b) => b.at - a.at)[0];
+    // 22 Dec 2026 (QK one-phone brief §3): expected behaviour changed. A correction or a removal no longer erases the
+    // record: the old value stays in storage marked superseded / removed and no screen reads it. Was: rewritten in place.
+    const live = e => !e.superseded && !e.deletedAt, fer = () => st.longevity.bloods.filter(e => e.id === 'ferritin');
+    const fe = fer().filter(live).sort((a, b) => b.at - a.at)[0];
     check('edit: corrected value saved (42 → 40)', fe.si === 40 && /corrected/.test(await toastText()), JSON.stringify(fe));
+    check('edit: the earlier value is kept as history, marked superseded', fer().some(e => e.superseded && e.si !== 40) && fer().filter(live).length === 2, JSON.stringify(fer().map(e => [e.si, !!e.superseded])));
+    check('edit: the corrected result keeps its blood draw', !!fe.draw && fe.draw === fer().find(e => e.superseded)?.draw);
     await tap('[data-lgcard=ferritin] .lg-hist-row [data-lgdel]');
     st = await read();
-    check('remove: one ferritin result removed from history', st.longevity.bloods.filter(e => e.id === 'ferritin').length === 1);
+    check('remove: one ferritin result removed from history', fer().filter(live).length === 1 && fer().some(e => e.deletedAt));
+    await tap('[data-bdundo]'); st = await read();
+    check('remove: Undo puts it back', fer().filter(live).length === 2 && !fer().some(e => e.deletedAt));
+    await tap('[data-lgcard=ferritin] .lg-hist-row [data-lgdel]'); st = await read();
     { const t = await p.textContent('#lgBloods'); // "If you have a fever…" in the lab-prep tips ("What should I test?", added with the Bloods plan) is advice, not a label.
     check('wording: "talk to your doctor" and no diagnosis words', /talk to your doctor/i.test(t) && !/diagnos(e|ed|ing)\b|deficien|(?<!if )you have/i.test(t), t.match(/.{0,80}(doctor|diagnos|deficien|you have).{0,80}/gi)); }
     check('no page errors', !errs.length, errs.join(' | '));

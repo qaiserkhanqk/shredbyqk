@@ -164,8 +164,13 @@ const usual = (S, n = 10, v = { sleepQ: 2, fatigue: 2, stress: 2, soreness: 2, s
   const d = decide(S);
   ok('no watch: ctx says so', d.ctx.noWatch === true);
   ok('fixed cut-offs alone would not fire (all 4 of 7)', !fired(d, 'recovery.soreness') && !fired(d, 'recovery.stress-very-high'), d.fired);
-  ok('no watch: a check-in well above her normal makes the session lighter', fired(d, 'recovery.checkin-personal') && d.changes.some(c => c.rule === 'recovery.checkin-personal' && c.value === 'lighter'), d.fired);
-  ok('the why gives her own numbers', /added up to 16, against your usual 8/.test(d.changes.find(c => c.rule === 'recovery.checkin-personal')?.why || ''), d.changes);
+  // 22 Dec 2026 (QK one-phone brief §5: "a poor full check-in may offer a lighter workout with confirmation"):
+  // expected behaviour changed. The rule still fires on the same numbers, but with no device her own answers no longer
+  // change the session by themselves. It is offered (recovery.checkin-offer) and applies only on her own tap.
+  ok('no watch: a check-in well above her normal fires the rule, and the lighter session is offered, not applied', fired(d, 'recovery.checkin-personal') && !d.changes.some(c => ['intensity', 'volume'].includes(c.setting)) && d.rejected.some(r => r.rule === 'recovery.checkin-personal' && r.reason === 'needs-confirmation') && d.cards.some(c => c.id === 'recovery.checkin-offer' && c.offer.includes('easier')), { f: d.fired, c: d.changes, cards: d.cards.map(c => c.id) });
+  ok('the offer gives her own numbers as the reason', /added up to 16, against your usual 8/.test(d.signals.checkinOffer?.say || ''), d.signals.checkinOffer);
+  { const T = usual(noWatch()); T.readiness.push({ at: NOW, sleepQ: 4, fatigue: 4, stress: 4, soreness: 4, detailed: true }); const d0 = decide(T); BT.chooseOffer(T, d0.day, 'recovery.checkin-offer', 'easier'); const d1 = decide(T);
+    ok('after her own tap: today is lighter, marked as her choice, and can be undone', d1.changes.some(c => c.setting === 'intensity' && c.value === 'lighter' && c.offer === 'recovery.checkin-offer' && /You chose/.test(c.why)) && BT.undoOffer(T, d0.day, 'recovery.checkin-offer') && !decide(T).changes.some(c => c.setting === 'intensity'), d1.changes); }
   ok('soreness against her normal: one set fewer', fired(d, 'recovery.soreness-personal'), d.fired);
   ok('still at most 2 changes', d.changes.length <= 2);
   // With a watch the watch's signals lead: the personal check-in rules stay off.

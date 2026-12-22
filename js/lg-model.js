@@ -2,7 +2,7 @@
 // js/lg-core.js. Pure: give it S, now and the time zone. The screen (js/lg-ui.js), the tests and the 100,000-scenario
 // simulation (tools/lg-sim.mjs) all use this one function, so every place shows the same numbers.
 import * as L from './lg-core.js';
-import { marker, toSI, assess, validEntry } from './bloods.js';
+import { marker, toSI, assess, validEntry, usableLog, conflictsIn, safetyAlerts } from './bloods.js';
 import { isEstimate } from './readyone.js';
 import { sleepRecent } from './daily-inputs.js';
 
@@ -26,7 +26,10 @@ const within30 = (a, b) => a && b && Math.abs(Date.parse(`${a}T12:00:00Z`) - Dat
 export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   const lg = S?.lg || {}, hidden = lg.hidden || {}, sex = S?.profile?.sex;
   const today = L.localDate(now, tz);
-  const all = S?.longevity?.bloods || [];
+  // 22 Dec 2026 (one-phone brief §3): calculations read real results only (live, confirmed, not in an unresolved
+  // conflict). Safety alerts and the list of unresolved tests come from EVERY saved result, whatever tile is hidden.
+  const stored = S?.longevity?.bloods || [], all = usableLog(stored);
+  const alerts = safetyAlerts(stored, sex), unresolved = conflictsIn(stored);
   const log = all.filter(e => e && META.has(e.id) && !e.deleted);
   const cols = L.collections(log, tz);
   const ctxB = { markerOf: marker, toSI, hidden: !!hidden.bio, acuteIllness: !!lg.acuteIllness };
@@ -34,7 +37,9 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   const evalCol = c => (c.conflicts.length ? L.resultOf(L.BIO_METHOD, L.BIO_VERSION, { status: 'conflict', reason: `duplicate:${c.conflicts[0]}`, sampleDate: c.date })
     : L.biologicalAge({ ...c, ageAtDraw: ageForDraw(S, c) }, { ...ctxB, urgentHold: urgentIn(c, sex, all, tz) }));
   const bioAll = cols.map(c => ({ col: c, r: evalCol(c) }));
-  const bio = bioAll[0]?.r || L.biologicalAge(null, ctxB);
+  const inCol = (c, col) => col && c.entries.some(e => (col.drawId ? e.draw === col.drawId || (!e.draw && L.localDate(e.at, tz) === col.date) : L.localDate(e.at, tz) === col.date));
+  const heldBio = bioAll[0] && unresolved.find(c => L.BIO_MARKERS.includes(c.id) && inCol(c, bioAll[0].col));
+  const bio = hidden.bio ? L.biologicalAge(null, ctxB) : heldBio ? L.resultOf(L.BIO_METHOD, L.BIO_VERSION, { status: 'conflict', reason: `duplicate:${heldBio.id}`, sampleDate: bioAll[0].col.date, units: 'years' }) : bioAll[0]?.r || L.biologicalAge(null, ctxB);
   const bioHistory = hidden.bio ? [] : bioAll.filter(x => x.r.status === 'ready').map(x => ({ date: x.col.date, value: x.r.value, rounded: Math.round(x.r.value), ageAtDraw: x.r.detail.ageAtDraw, version: x.r.version })).reverse();
   const bioCol = bioAll[0]?.col || null;
   // Fitness Age: the person's own saved estimate inputs (S.lg.fit), never booked sessions or steps.
@@ -50,10 +55,13 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   const met = L.metabolicHealth(metIn, { hidden: !!hidden.metab });
   // Recovery Health: answers only; one-tap estimates excluded.
   const rec = L.recoveryHealth(S?.readiness || [], { today, tz, isEstimate, hidden: !!hidden.recov });
-  const safety = { urgent: !!lg.urgentSymptom || bio.status === 'urgent-hold', exertionalSymptom: !!lg.exertionalSymptom };
-  const next = L.nextAction({ bio, fit, met, rec, safety });
+  const urgentAlert = alerts.find(a => a.kind === 'urgent'), verifyAlert = alerts.find(a => a.kind === 'verify');
+  const safety = { urgent: !!lg.urgentSymptom || bio.status === 'urgent-hold' || !!urgentAlert, exertionalSymptom: !!lg.exertionalSymptom };
+  let next = L.nextAction({ bio, fit, met, rec, safety });
+  if (next.id !== 'urgent' && verifyAlert) next = { id: 'verify-result', label: 'Check this result against your report', why: verifyAlert.text, marker: verifyAlert.entry.id, suppressReassurance: true };
+  else if (next.id !== 'urgent' && unresolved.length) next = { id: 'resolve-conflict', label: 'Choose the right value', why: `${marker(unresolved[0].id).name} has two different values for one sample.`, marker: unresolved[0].id };
   // QK decision 22 Dec 2026: "compared with your usual week" and sleep, each on its own line beside Recovery Health.
   const recVs = rec.status === 'ready' ? L.recoveryVsUsual(S?.readiness || [], { today, tz, isEstimate }) : null;
   let recSleep = null; try { recSleep = sleepRecent(S, { now, days: 7 }).avg; } catch { recSleep = null; }
-  return { bio, bioHistory, bioCol, cols, fit, met, metIn, rec, recVs, recSleep, next, today };
+  return { bio, bioHistory, bioCol, cols, fit, met, metIn, rec, recVs, recSleep, next, today, alerts, unresolved };
 }

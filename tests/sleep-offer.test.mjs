@@ -96,11 +96,14 @@ const narrow = { status: 'estimate', lastStart: '2026-12-10', rangeStart: '2027-
 {
   const BT = await import('../js/brain-today.js');
 // 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
-  check('CYCLE_AUTO_LIGHTER is on', BT.CYCLE_AUTO_LIGHTER === true);
+// 22 Dec 2026 (QK one-phone brief §5: "never … force changes from cycle phase"): expected behaviour changed back to
+// off (QK's 12 Dec rule; this is what the heading of this block, "no automatic lighter day", always said).
+  check('CYCLE_AUTO_LIGHTER is off', BT.CYCLE_AUTO_LIGHTER === false);
   const fc = { kind: 'cycle', text: 'x', plan: { day: '2027-01-05', rule: 'cycle.pattern-planned' } };
   const said = [BT.forecastText(fc, '2027-01-05', []), BT.forecastText(fc, '2027-01-04', []), BT.forecastText(fc, '2027-01-05', [{ setting: 'intensity', value: 'lighter' }])];
 // 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
-  check('the cycle heads-up claims a lighter day only when the plan is lighter', !/We've (lightened|planned)/.test(said[0]) && /We've lightened/.test(said[2]), said.join(' | '));
+// 22 Dec 2026 (same change): the heads-up never says the app lightened or planned a lighter day.
+  check('the cycle heads-up never claims the app lightened or planned a lighter day', said.every(t => !/We've (lightened|planned)/.test(t)), said.join(' | '));
   const { statedHTML } = await import('../js/cycle/setup-ui.js');
   const s = M.blankState('u'); M.giveConsent(s, AT); setStatedTiming(s, 'sleepBefore', { nights: { min: 3, max: 4 } }, { at: AT });
   const h = statedHTML(statedTiming(s));

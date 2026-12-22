@@ -99,6 +99,14 @@ export const RULES = Object.freeze([
   { id: 'testo', name: 'Testosterone', markers: ['testo'], men: true, doctorOnly: ['low', 'high'], retestWeeks: 10 },
 ]);
 export const RULE = Object.freeze(Object.fromEntries(RULES.map(r => [r.id, r])));
+// Review record for each rule (22 Dec 2026, QK one-phone brief §4: "unapproved rules must not change training, calories,
+// supplements, treatment or rehab"). A rule's suggestions change the plan ONLY when its record here says 'approved' and
+// names who reviewed it and when. Until then they are shown for information and to discuss with a doctor or coach.
+// Fill a record in only after a named clinician has genuinely reviewed that rule (docs/bloods-rules.md); never to make
+// a test pass or a screen look finished. Doctor flags, the urgent hold and coach edits do not depend on this.
+const REVIEWED = Object.freeze({ /* e.g. vitd: { by: 'Dr Name, registration no.', on: '2027-01-15', ref: 'docs/bloods-rules.md#vitd' } */ });
+export const RULE_REVIEW = Object.freeze(Object.fromEntries(RULES.map(r => [r.id, Object.freeze(REVIEWED[r.id]?.by && REVIEWED[r.id]?.on ? { status: 'approved', ...REVIEWED[r.id] } : { status: 'not-reviewed', by: null, on: null })])));
+export const ruleApproved = id => RULE_REVIEW[id]?.status === 'approved';
 /** Markers whose out-of-range result never changes the plan, whatever the side. */
 export const DOCTOR_ONLY = Object.freeze(RULES.filter(r => r.doctorOnly?.length === 2 && !r.low && !r.high).map(r => r.id));
 

@@ -45,7 +45,7 @@ const withPts = r => (r.points ? r : { ...r, points: unpack(r.trk) });
 /* ---------- Readiness (the same morning check the rest of the app uses) ---------- */
 function readinessLevel() {
   const R = S().readiness || [], c = R.find(x => dayKey(x.at) === dayKey(Date.now())); if (!c) return null;
-  try { return recommendToday({ check: c, history: R.filter(x => x !== c), sessions: S().loads || [] }).level; } catch { return null; }
+  try { const r = recommendToday({ check: c, history: R.filter(x => x !== c), sessions: S().loads || [] }); return r.incomplete && r.level === 'go' ? null : r.level; } catch { return null; } // a part-answered check-in gives no level
 }
 function weekNo() { const h = HY(); return Math.max(1, Math.floor((Date.now() - (h?.startedAt || Date.now())) / (7 * 864e5)) + 1); }
 function weekFor(h) {

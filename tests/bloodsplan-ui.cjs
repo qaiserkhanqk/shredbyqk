@@ -81,7 +81,7 @@ function reportPdf() {
       check('the plan has the bloods changes (haemoglobin below range: watch tiredness, see the doctor)', !!st.bloodPlan?.changes?.['hb:watchFatigue'] && !!st.bloodPlan.changes['hb:seeDoctor'], Object.keys(st.bloodPlan?.changes || {}));
       // 18 Dec 2026 (department finding L1): the changes are suggested in ONE preview and apply only when accepted.
       const pv = await h.text('#bpHome');
-      check('L1: the Home card is one plan preview (calories, meals, activity, strength, stress, recovery), marked not reviewed', await h.vis('#bpHome #bpPreview') && ['Calories', 'Meals', 'Activity', 'Strength training', 'Stress', 'Recovery and sleep'].every(x => pv.includes(x)) && /Not reviewed by a clinician yet/.test(pv) && /Nothing changes until you choose/.test(pv), pv);
+      check('L1: the Home card is one plan preview (calories, meals, activity, strength, stress, recovery), marked not reviewed', await h.vis('#bpHome #bpPreview') && ['Calories', 'Meals', 'Activity', 'Strength training', 'Stress', 'Recovery and sleep'].every(x => pv.includes(x)) && /Not reviewed by a clinician yet/.test(pv) && /These do not change your training, meals, calories or supplements/.test(pv), pv); // 22 Dec 2026 (one-phone brief §4): was "Nothing changes until you choose"; unreviewed rules are now information only
       check('L1: nothing is applied before accepting', Object.values((await h.S()).bloodPlan.changes).filter(c => c.area !== 'nudge').every(c => c.pending));
       await p.evaluate(() => document.querySelectorAll('#bpPreview details').forEach(d => { d.open = true; }));
       check('L1: the result behind it shows date, value and unit, lab range and how it was entered', /Haemoglobin 105 g\/L · sample/.test(await h.text('#bpPreview')) && /lab range 120–155/.test(await h.text('#bpPreview')) && /Typed in by you/.test(await h.text('#bpPreview')), await h.text('#bpPreview'));
@@ -141,7 +141,9 @@ function reportPdf() {
       // 18 Dec 2026 (L1): suggestions wait in one preview on the Bloods page; accept them, then each has Undo.
       check('L1: Bloods page shows the plan preview before anything applies', await h.vis('#bpPlan #bpPreview'), await h.text('#bpPlan'));
       await h.tap('#bpPlan [data-bppreview=accept]'); await p.waitForTimeout(400);
-      check('plan changes from bloods listed with Undo', /Your plan changes from bloods/.test(await h.text('#bpPlan')) && (await p.$$('#bpPlan [data-bp=undo]')).length >= 3);
+      // 22 Dec 2026 (QK one-phone brief §4): expected behaviour changed. No blood rule has a recorded clinical review,
+      // so what the person keeps is listed as notes (still with Undo), and the page says the plan has not changed.
+      check('kept suggestions are listed as notes, with Undo, and the page says the plan has not changed', /Notes from your blood results/.test(await h.text('#bpPlan')) && /These are notes, not plan changes/.test(await h.text('#bpNotesOnly')) && (await p.$$('#bpPlan [data-bp=undo]')).length >= 3, await h.text('#bpPlan'));
       fs.mkdirSync(path.join(ROOT, 'docs/screenshots'), { recursive: true });
       await p.waitForTimeout(2500); await p.evaluate(() => { const r = document.querySelector('#bdHead').getBoundingClientRect(); window.scrollBy(0, r.top - 70); }); await p.waitForTimeout(300);
       await p.screenshot({ path: path.join(ROOT, 'docs/screenshots/bloods-simple.png') });
@@ -160,7 +162,8 @@ function reportPdf() {
       // Workout plan shows the bloods line
       await p.click('.tabs [data-tab=train]').catch(() => {}); await p.waitForTimeout(600);
       const tr = await h.text('#bpTrain');
-      check('workout plan: the bloods line (easy cardio, walk after meals)', /bloods plan/i.test(tr), tr);
+      // 22 Dec 2026 (same change): was "the workout plan shows the bloods line". Unreviewed rules add nothing to a workout.
+      check('workout plan: nothing from the unreviewed blood rules is added to it', !/bloods plan/i.test(tr) && !/walk after/i.test(tr), tr);
       check('no page errors', !errs.length, errs.join(' | '));
       await c.close();
     }

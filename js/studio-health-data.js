@@ -2,8 +2,9 @@
 // panels in js/studio-health.js. No DOM, no storage writes, no clock of its own (pass `now`). Every figure comes from
 // a record the person saved; a missing record stays missing (null), never 0 and never "healthy".
 // Tests: tests/studio-health.test.mjs.
+import { historyOf } from './health-record.js';
 import { checkinDays } from './rehab.js';
-import { marker, toSI, validEntry, rangeFor, whereIn, dayKey } from './bloods.js';
+import { marker, toSI, validEntry, rangeFor, whereIn, dayKey, usableLog, conflictsIn, safetyAlerts } from './bloods.js';
 import { localDay, addDay, sleepDays } from './daily-inputs.js';
 
 const DAY = 864e5;
@@ -160,9 +161,21 @@ export const BLOOD_REGIONS = Object.freeze([
   { id: 'liver', label: 'Liver tests', about: 'Enzymes and proteins often included in liver tests. A change can have several causes.', ids: ['alt', 'ast', 'alp', 'ggt', 'bili', 'albumin', 'tprot'], short: 'Liver', x: 46, y: 30 },
   { id: 'kidney', label: 'Kidney tests', about: 'Filtration estimates and waste products. Other tests and your history add context.', ids: ['creat', 'egfr', 'urea', 'bun', 'urate'], short: 'Kidneys', x: 60, y: 36 },
   { id: 'sugar', label: 'Blood sugar', about: 'A view of blood sugar. HbA1c reflects recent months; it does not measure how the pancreas works.', ids: ['hba1c', 'glucose', 'rglucose', 'insulin'], short: 'Blood sugar', x: 55, y: 33 },
-  { id: 'blood', label: 'Blood count and iron', about: 'Counts of blood cells and iron stores.', ids: ['hb', 'wbc', 'rbc', 'hct', 'mcv', 'mch', 'mchc', 'rdw', 'plt', 'neut', 'lymph', 'ferritin', 'iron', 'tibc', 'tsat', 'transferrin'], short: 'Blood count', x: 24, y: 33 },
+  { id: 'blood', label: 'Blood count and iron', about: 'Counts of blood cells and iron stores.', ids: ['hb', 'wbc', 'rbc', 'hct', 'mcv', 'mch', 'mchc', 'rdw', 'plt', 'neut', 'lymph', 'lymphpct', 'ferritin', 'iron', 'tibc', 'tsat', 'transferrin'], short: 'Blood count', x: 24, y: 33 },
   { id: 'thyroid', label: 'Thyroid tests', about: 'Thyroid hormone tests.', ids: ['tsh', 'ft4', 'ft3'], short: 'Thyroid', x: 50, y: 14 },
 ]);
+// 22 Dec 2026 (one-phone brief §4): 68 tests are defined but only 41 had a place on this screen. These groups have no
+// spot on the body picture (they are not one organ), so they are lists only. OTHER catches any test that is in no
+// group, so a saved result can never be left without a visible home.
+export const BLOOD_LISTS = Object.freeze([
+  { id: 'vitamins', label: 'Vitamins and minerals', about: 'Vitamin and mineral levels in the blood.', ids: ['vitd', 'b12', 'folate', 'mg', 'zinc', 'omega3'], list: true },
+  { id: 'salts', label: 'Salts and minerals', about: 'Salts (electrolytes) and bone minerals measured in the blood.', ids: ['na', 'k', 'cl', 'bicarb', 'ca', 'phos'], list: true },
+  { id: 'inflammation', label: 'Inflammation and muscle', about: 'Markers that can rise with inflammation or after hard exercise. A change can have several causes.', ids: ['crp', 'hscrp', 'ck'], list: true },
+  { id: 'hormones', label: 'Hormones', about: 'Hormone tests. Many depend on the time of day or the day of the cycle they were taken.', ids: ['testo', 'ftesto', 'shbg', 'e2', 'progesterone', 'lh', 'fsh', 'amh', 'prolactin', 'cortisol', 'dheas'], list: true },
+]);
+export const OTHER_RESULTS = Object.freeze({ id: 'other', label: 'Other results', about: 'Saved results that belong to none of the groups above. They are listed as saved, not interpreted.', ids: [], list: true });
+/** The group a test is shown under: a body region, a list, or 'other'. Every test has exactly one. */
+export const homeOf = id => [...BLOOD_REGIONS, ...BLOOD_LISTS].find(g => g.ids.includes(id))?.id || OTHER_RESULTS.id;
 export const LUNGS = Object.freeze({ id: 'lungs', label: 'Lungs', short: 'Lungs', x: 39, y: 23 });
 const PULMONARY = new Set(['fev1', 'fvc', 'fev1fvc', 'pef', 'spirometry']);
 
@@ -200,16 +213,21 @@ export function bloodRow(e, { now = Date.now(), sex } = {}) {
  * no callouts at all, only the way to add a report.
  */
 export function bloodBody(bloods = [], { now = Date.now(), sex } = {}) {
-  const rows = (Array.isArray(bloods) ? bloods : []).map(e => bloodRow(e, { now, sex })).filter(Boolean);
+  // 22 Dec 2026 (one-phone brief §3): rows from real results only; the safety alerts and unresolved tests come from
+  // every saved result, so nothing else on the screen can bury them.
+  const stored = Array.isArray(bloods) ? bloods : [];
+  const rows = usableLog(stored).map(e => bloodRow(e, { now, sex })).filter(Boolean);
   const good = rows.filter(r => r.ok), bad = rows.filter(r => !r.ok);
-  const regions = BLOOD_REGIONS.map(g => {
-    const rs = good.filter(r => g.ids.includes(r.id)).sort((a, b) => b.at - a.at);
+  const group = g => {
+    const rs = good.filter(r => homeOf(r.id) === g.id).sort((a, b) => b.at - a.at);
     return { ...g, rows: rs, days: [...new Set(rs.map(r => r.date))].sort(), latest: rs[0]?.at ?? null, count: new Set(rs.map(r => r.id)).size };
-  }).filter(g => g.rows.length).sort((a, b) => b.latest - a.latest);
+  };
+  // Body regions first (most recent first), then the list-only groups in a fixed order, then Other results.
+  const regions = [...BLOOD_REGIONS.map(group).filter(g => g.rows.length).sort((a, b) => b.latest - a.latest), ...[...BLOOD_LISTS, OTHER_RESULTS].map(group).filter(g => g.rows.length)];
   const lungsTested = (Array.isArray(bloods) ? bloods : []).some(e => PULMONARY.has(e?.id) && !e.deleted);
-  const callouts = regions.slice(0, 3).map(g => ({ id: g.id, label: g.short, x: g.x, y: g.y, words: `${g.count} test${g.count === 1 ? '' : 's'} saved` }));
+  const callouts = regions.filter(g => !g.list).slice(0, 3).map(g => ({ id: g.id, label: g.short, x: g.x, y: g.y, words: `${g.count} test${g.count === 1 ? '' : 's'} saved` }));
   if (good.length) callouts.push({ id: 'lungs', label: LUNGS.label, x: LUNGS.x, y: LUNGS.y, words: lungsTested ? 'Lung test saved' : 'Lung function not assessed', notAssessed: !lungsTested });
-  return { regions, callouts, unreadable: bad, total: good.length, lungsAssessed: lungsTested };
+  return { regions, callouts, unreadable: bad, total: good.length, lungsAssessed: lungsTested, alerts: safetyAlerts(stored, sex), unresolved: conflictsIn(stored) };
 }
 
 /** Records for one region on or before a report day (the time scrubber): the latest result of each test by then. */
@@ -219,12 +237,73 @@ export function regionAt(region, day) {
   return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/**
+ * The history behind one area of the body map (22 Dec 2026, one-phone brief §5: tap Heart → lipid trends, dates and
+ * sources; tap Blood sugar → glucose and HbA1c history). Reads the shared record (js/health-record.js), so the dates,
+ * sources and corrections here are the same ones the per-sample report shows.
+ * @returns [{ id, name, direction, points: [record] }] one per test in the area that has a result, by name
+ */
+export function regionHistory(region, records = []) {
+  const ids = [...new Set((region?.rows || []).map(r => r.id))];
+  return ids.map(id => historyOf(records, id)).filter(h => h.points.length).sort((a, b) => a.name.localeCompare(b.name));
+}
+const WINDOW_DAYS = 28; // [J] four weeks before the sample: long enough to show a routine, short enough to be recent
+/**
+ * What the person logged in the four weeks before the area's latest sample: counts only, shown beside the results.
+ * An association to look at, never a cause: nothing here says the activity changed a result. A week with nothing
+ * logged is "nothing logged", not zero activity. @returns { from, to, workouts, cardio, minutes, checkins, any }
+ */
+export function activityBefore(S, day) {
+  if (!day) return null;
+  const end = new Date(`${day}T23:59:59`).getTime(), start = end - WINDOW_DAYS * DAY, inWin = t => fin(t) && t > start && t <= end;
+  const days = new Set(), cardioDays = new Set(); let minutes = 0, timed = false;
+  for (const s of S?.sessions || []) {
+    if (!s || s.skipped || s.demo || !inWin(+s.at)) continue; const d = dayKey(+s.at); days.add(d);
+    if (/run|walk|bike|cycle|row|swim|cardio/i.test(`${s.kind || ''} ${s.ex || ''}`)) cardioDays.add(d);
+    if (fin(+s.mins) && +s.mins > 0) { minutes += +s.mins; timed = true; }
+  }
+  const checkins = (S?.readiness || []).filter(r => r && !r.est && inWin(+r.at || Date.parse(r.date || ''))).length;
+  const from = dayKey(start + DAY);
+  return { from, to: day, workouts: days.size, cardio: cardioDays.size, minutes: timed ? Math.round(minutes) : null, checkins, any: days.size > 0 || checkins > 0 };
+}
 /** A shared or report view of a region: names, dates and counts only. No value, unit or range leaves the phone. */
 export const sharedRegion = region => ({ label: region.label, tests: [...new Set((region.rows || []).map(r => r.name))], days: region.days || [] });
 
 /** Fitness from a watch and from a clinic test are separate observations: never merged, never averaged. */
 export function vo2Sources(S) {
   const watch = (S?.health?.data?.vo2 || S?.health?.vo2 || []).filter(x => fin(x?.v ?? x?.value)).map(x => ({ v: x.v ?? x.value, at: x.at ?? x.date ?? null, source: 'Watch estimate' }));
-  const clinic = (S?.longevity?.tests || []).filter(t => /vo2/i.test(t?.id || t?.test || '') && fin(t?.value)).map(t => ({ v: t.value, at: t.at ?? null, source: 'Clinic test' }));
+  const clinic = (S?.longevity?.tests || []).filter(t => /vo2/i.test(t?.id || t?.test || '') && fin(t?.value) && !t.deletedAt && !t.deleted && !t.demo).map(t => ({ v: t.value, at: t.at ?? null, source: 'Clinic test' }));
   return { watch: watch.sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null, clinic: clinic.sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null };
+}
+
+/* ---------------- Share view (22 Dec 2026, one-phone brief §3) ---------------- */
+const escS = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/**
+ * Everything the share view may show: which records exist and their dates. No value, unit, qualifier or range, for
+ * blood results AND for the watch and clinic VO2 figures. chart is always null (no points to draw). Built from this
+ * object only, so nothing else can leak into the screen, its accessibility text, a preview or an export.
+ */
+export function shareView(S, { now = Date.now() } = {}) {
+  const body = bloodBody(S?.longevity?.bloods || [], { now, sex: S?.profile?.sex }), v = vo2Sources(S);
+  const fit = [v.watch && { source: 'Watch estimate', date: v.watch.at ? dayKey(v.watch.at) : null }, v.clinic && { source: 'Clinic test', date: v.clinic.at ? dayKey(v.clinic.at) : null }].filter(Boolean);
+  return { regions: body.regions.map(sharedRegion), fitness: fit, chart: null, note: 'Share view hides every value, unit and range.' };
+}
+/** The share view as HTML (screen, preview and export use this one string). */
+export function shareHTML(S, opts = {}) {
+  const v = shareView(S, opts);
+  return `<ul class="st-list" data-st="shared">${v.regions.map(s => `<li><b>${escS(s.label)}</b><span class="st-note">${escS(s.tests.join(', '))} · ${s.days.length} report day${s.days.length === 1 ? '' : 's'}</span></li>`).join('')}</ul>`
+    + (v.fitness.length ? `<ul class="st-list" data-st="shared-vo2">${v.fitness.map(f => `<li><b>${escS(f.source)}</b><span class="st-note">Aerobic fitness record saved${f.date ? ' · ' + escS(f.date) : ''}. Value hidden.</span></li>`).join('')}</ul>` : '')
+    + `<p class="st-note">${escS(v.note)}</p>`;
+}
+/**
+ * Sharing a DETAILED report (with values) is never the default and never automatic: it needs its own explicit action
+ * and a named recipient, and the first answer is always a preview of exactly what that person would receive
+ * (sent: false). Nothing is sent from here; the screen sends only after the person confirms the preview.
+ */
+export function detailedShare(S, { now = Date.now(), explicit = false, recipient = '' } = {}) {
+  if (explicit !== true) return { ok: false, why: 'needs-explicit-action' };
+  const to = String(recipient || '').trim().slice(0, 80); if (!to) return { ok: false, why: 'needs-recipient' };
+  const body = bloodBody(S?.longevity?.bloods || [], { now, sex: S?.profile?.sex });
+  const rows = body.regions.flatMap(r => regionAt(r, '9999-12-31')).map(r => ({ name: r.name, value: r.value, unit: r.unit, q: r.q, ref: r.ref, date: r.date, source: r.source }));
+  return { ok: true, sent: false, preview: { recipient: to, rows, builtAt: now, note: 'Check this is the person you mean. Nothing has been sent.' } };
 }

@@ -3354,3 +3354,67 @@ label.check { min-height: 44px; } /* switch rows (Settings, Food, Mind, Calm): t
 #food.ur :is(p, li, figcaption, dt, label, .st-note, .eyebrow, .st-eyebrow),
 #foodSheet.ur :is(p, li, figcaption, dt, label, .st-note, .eyebrow, .st-eyebrow) { unicode-bidi: plaintext; text-align: start; }
 #food.ur :is(dd, .st-value), #foodSheet.ur :is(dd, .st-value) { direction: ltr; unicode-bidi: isolate; }
+/* Add report (js/bloodimport-ui.js, 22 Dec 2026): the printed line beside each proposed value, and the picture pane. */
+.bi-sources { display: grid; gap: 8px; }
+.bi-sources .ghost, .bi-sources .file-btn { min-height: 48px; justify-content: center; text-align: center; }
+.bi-row { align-items: flex-start; }
+.bi-row.bi-check { border-left: 3px solid var(--warn); padding-left: 8px; }
+.bi-body { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.bi-snip { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .74rem; line-height: 1.35; color: var(--muted); background: rgba(var(--glow-rgb), .05); border-radius: 6px; padding: 4px 6px; overflow-wrap: anywhere; white-space: normal; }
+.bi-snip mark { background: rgba(var(--glow-rgb), .28); color: inherit; border-radius: 3px; padding: 0 2px; font-weight: 700; }
+.bi-note { color: var(--warn); }
+.bi-note.bi-serious { color: var(--bad); font-weight: 700; }
+/* Import review: pick which printed number (or which visit) a held row belongs to; table heading beside the value. */
+.bi-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.bi-picks button { min-height: 44px; min-width: 64px; font-variant-numeric: tabular-nums; }
+.bi-colhead .bi-snip { display: inline; }
+.bi-match { border-left: 3px solid var(--warn); padding-left: 10px; }
+/* Blood results: since your last visit. Each number is a button of at least 44px that opens its source. */
+.bd-changes { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.bd-changes li { display: grid; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.bd-changes li:last-child { border-bottom: 0; }
+.bd-ch-name { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.bd-ch-pts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bd-pt { display: inline-flex; flex-direction: column; align-items: flex-start; min-height: 44px; min-width: 96px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bd-pt.on { border-color: var(--accent, currentColor); box-shadow: 0 0 0 1px var(--accent, currentColor) inset; }
+.bd-pt .data { font-variant-numeric: tabular-nums; font-weight: 700; }
+.bd-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.bd-pt { position: relative; }
+.bd-source { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.bd-src { display: grid; grid-template-columns: minmax(90px, max-content) 1fr; gap: 6px 12px; margin: 0; font-size: .9rem; }
+.bd-src dt { color: var(--muted); } .bd-src dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.bd-next { border-left: 3px solid var(--accent, currentColor); padding-left: 10px; gap: 2px; }
+.bi-aside { border: 1px dashed var(--line, currentColor); border-radius: 12px; padding: 12px; opacity: .9; }
+.bi-member.stack { gap: 6px; }
+.bi-edit { display: grid; gap: 8px; padding: 8px 0; }
+.bi-col { gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.bi-member { display: grid; gap: 4px; padding: 8px; border-radius: var(--r-md); border: 1px solid var(--line); }
+.bi-pic { position: sticky; top: 0; z-index: 3; background: var(--bg, #000); border: 1px solid var(--line); border-radius: var(--r-md); }
+.bi-pic-view { max-height: 38vh; overflow: auto; -webkit-overflow-scrolling: touch; }
+.bi-pic-view img { display: block; max-width: none; height: auto; }
+.bi-pic-bar { padding: 4px 10px; align-items: center; }
+.bi-pic-bar .linkbtn { min-width: 44px; min-height: 44px; justify-content: center; }
+.bi-other { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.lg-found input[type="checkbox"] { flex: none; }
+.ba-alerts { gap: 10px; margin-bottom: 12px; }
+.ba-alerts .ba-open { align-self: flex-start; }
+.ba-choices .ghost { min-height: 44px; }
+
+/* One report per blood sample (js/bloodreport.js, js/bloodreport-ui.js, 22 Dec 2026). */
+.br { display: grid; gap: 12px; }
+.br-title { margin: 2px 0; font-size: 1.15rem; }
+.br-next { display: grid; gap: 4px; padding: 12px; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: rgba(var(--glow-rgb), .06); }
+.br-h { margin: 6px 0 2px; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.br-list, .br-plain, .br-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.br-plain { gap: 6px; list-style: disc; padding-left: 18px; overflow-wrap: anywhere; }
+ol.br-plain { list-style: decimal; }
+.br-row { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.br-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.br-top .data { text-align: right; white-space: nowrap; }
+.br-row.br-urgent b, .br-flag { color: var(--bad); }
+.br-row.br-review b, .br-row.br-outside b { color: var(--warn); }
+.br-foot { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.br-tl { width: 100%; min-height: 56px; display: grid; gap: 2px; text-align: left; padding: 10px 0; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; cursor: pointer; }
+.br-actions .cta, .br-actions .ghost { min-height: 48px; }
+/* Check-in slider not answered yet (js/checkin-entry.js): quieter until it is moved. */
+input[type="range"][data-unanswered] { opacity: .55; }

@@ -6,6 +6,8 @@
 // Honesty rules kept here: every number comes from a saved record, or the slot says it is empty; nothing is graded,
 // combined or turned into a "younger" age; illustrations are labelled; a clinician's value is never mixed with an
 // estimate; nothing on these panels can move a rehab phase or change a plan. Pure readers: js/studio-health-data.js.
+import { bloodRecords } from './health-record.js';
+import { alertsHTML } from './bloodalerts-ui.js';
 import * as D from './studio-health-data.js';
 import * as G from './studio-gaps-data.js';
 import { mountPlayer, kneeAdapter, heartAdapter, neuronAdapter } from './studio-4d.js';
@@ -250,21 +252,22 @@ function bloodsPage(box, ctx) {
   clearPlayers(box);
   const S = ctx.S, body = D.bloodBody(S.longevity?.bloods || [], { now: ctx.now, sex: S.profile?.sex });
   if (!body.total) {
-    box.innerHTML = `<div class="st-card st-empty" data-st="bloods-empty"><p class="st-note">No blood results saved yet. Add a lab report or type the results in; nothing is read until you confirm each one.</p>
+    box.innerHTML = `${alertsHTML(S, { now: ctx.now, where: 'studio', values: false })}<div class="st-card st-empty" data-st="bloods-empty"><p class="st-note">No blood results saved yet. Add a lab report or type the results in; nothing is read until you confirm each one.</p>
       <button type="button" class="st-cta" data-stfocus="#lgBloods">Add blood results</button></div>
       ${body.unreadable.length ? unreadableHTML(body.unreadable) : ''}`;
     return wire(box, ctx);
   }
   const reg = ui.bloodRegion && (ui.bloodRegion === 'lungs' ? { id: 'lungs' } : body.regions.find(r => r.id === ui.bloodRegion));
-  box.innerHTML = `
+  box.innerHTML = `${alertsHTML(S, { now: ctx.now, where: 'studio', values: !ui.share })}
   <div class="st-body" data-st="body"><div class="st-body-in"><img class="st-hero-img" src="${IMG.body}" alt="" decoding="async"><span class="st-tag">Illustrative anatomy</span>
     ${calloutsHTML(body.callouts)}</div></div>
   <div class="st-actions"><button type="button" class="st-ghost" data-st="share" aria-pressed="${ui.share}">${ui.share ? 'Show my values' : 'Share view (no values)'}</button><button type="button" class="st-ghost" data-stfocus="#lgBloods">Add or edit results</button></div>
+  <div class="st-areas" data-st="areas" role="group" aria-label="Areas with saved results">${body.regions.map(r => `<button type="button" class="st-chip" data-region="${r.id}" aria-pressed="${ui.bloodRegion === r.id}">${esc(r.short || r.label)} <span class="st-note">${r.count}</span></button>`).join('')}</div>
   <div data-st="region">${reg ? regionHTML(reg, ctx) : '<p class="st-note">Tap an area to see the saved results behind it, or use the full list below.</p>'}</div>
-  <section class="st-card" data-st="all-results"><h3 class="st-h3">All saved results</h3>${ui.share ? sharedListHTML(body) : body.regions.map(r => `<h4 class="st-h4">${esc(r.label)}</h4><ul class="st-list">${D.regionAt(r, '9999-12-31').map(rowHTML).join('')}</ul>`).join('')}
+  <section class="st-card" data-st="all-results"><h3 class="st-h3">All saved results</h3>${ui.share ? D.shareHTML(S, { now: ctx.now }) : body.regions.map(r => `<h4 class="st-h4">${esc(r.label)}</h4><ul class="st-list">${D.regionAt(r, '9999-12-31').map(rowHTML).join('')}</ul>`).join('')}
     ${!ui.share && body.unreadable.length ? unreadableHTML(body.unreadable) : ''}
     <p class="st-note">${body.lungsAssessed ? '' : 'Lung function not assessed: no lung test is saved. '}Results describe the test, not how an organ works.</p></section>
-  ${vo2HTML(S)}`;
+  ${ui.share ? '' : vo2HTML(S)}`;
   wire(box, ctx);
   box.querySelectorAll('[data-region]').forEach(b => { b.onclick = () => { ui.bloodRegion = ui.bloodRegion === b.dataset.region ? null : b.dataset.region; ui.bloodDay = null; bloodsPage(box, ctx); box.querySelector('[data-st=region]')?.scrollIntoView?.({ block: 'nearest' }); }; });
   box.querySelector('[data-st=share]').onclick = () => { ui.share = !ui.share; bloodsPage(box, ctx); };
@@ -295,14 +298,28 @@ const rowHTML = r => `<li class="st-result"><span><b>${esc(r.name)}</b> <span da
   <span class="st-note">${esc(r.confirmed)} · ${esc(r.clinician)} · ${esc(r.source)}</span>
   ${r.id && r.at != null ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="result:${esc(r.id)}@${esc(String(r.at))}">Ask QK about this result</button>` : ''}</li>`; // 20 Dec 2026 (area gaps): reference only (js/askqk.js); QK asks permission first
 const unreadableHTML = rows => `<h4 class="st-h4">Needs checking</h4><ul class="st-list" data-st="unreadable">${rows.map(r => `<li><b>${esc(r.name)}</b><span class="st-note">${esc(r.why)}</span></li>`).join('')}</ul>`;
-const sharedListHTML = body => `<ul class="st-list" data-st="shared">${body.regions.map(D.sharedRegion).map(s => `<li><b>${esc(s.label)}</b><span class="st-note">${esc(s.tests.join(', '))} · ${s.days.length} report day${s.days.length === 1 ? '' : 's'}</span></li>`).join('')}</ul><p class="st-note">Share view hides every value, unit and range.</p>`;
 function regionHTML(reg, ctx) {
   if (reg.id === 'lungs') return `<div class="st-card" data-st="lungs"><h3 class="st-h3">Lungs</h3><p>Lung function not assessed.</p><p class="st-note">No lung test (such as spirometry) is saved. Blood results do not measure the lungs.</p></div>`;
   const i = Math.max(0, ui.bloodDay ? reg.days.indexOf(ui.bloodDay) : reg.days.length - 1), day = reg.days[i];
   return `<div class="st-card" data-st="region-card"><h3 class="st-h3">${esc(reg.label)}</h3><p class="st-note">${esc(reg.about)}</p>
     ${reg.days.length > 1 ? `<label class="st-scrub"><span>Results as of <b data-st="scrub-day">${esc(fmtDay(day))}</b></span><input type="range" data-st="scrub" min="0" max="${reg.days.length - 1}" step="1" value="${i}" aria-label="Report date"></label>` : `<p class="st-note">Results from ${esc(fmtDay(day))}</p>`}
     <ul class="st-list" data-st="region-rows">${ui.share ? '' : D.regionAt(reg, day).map(rowHTML).join('')}</ul>
+    ${historyHTML(reg, ctx)}
     ${reg.id === 'heart' ? '<button type="button" class="st-ghost" data-st="heart-motion" aria-expanded="false">See an illustrative heartbeat</button><div data-st="heart-host" hidden></div>' : ''}</div>`;
+}
+// History behind an area (22 Dec 2026, one-phone brief §5): each test's dated values with where each came from, the
+// plain direction of the last change, and what was logged in the four weeks before the latest sample. Side by side
+// only: no cause is claimed, no organ is rated, nothing is forecast. In Share view: dates and names, no values.
+const DIR_WORD = { up: 'higher than the time before', down: 'lower than the time before', 'no change': 'the same as the time before', 'not comparable': 'not comparable with the time before (different unit, or printed as "<" or ">")' };
+function historyHTML(reg, ctx) {
+  const hist = D.regionHistory(reg, bloodRecords(ctx.S)); if (!hist.length) return '';
+  const pt = r => `<li><span><b>${esc(fmtDay(r.date))}</b>${ui.share ? '' : ` <span data-st="value">${r.q ? esc(r.q) + ' ' : ''}${r.value} ${esc(r.units.shown)}</span>`}</span><span class="st-note">${esc(r.source.text)} · ${esc(r.verification.text)}${r.corrections.length ? ` · corrected ${r.corrections.length} time${r.corrections.length === 1 ? '' : 's'}` : ''}</span>${!ui.share && r.source.printed ? `<span class="st-note" data-st="printed">Printed on your report${r.source.page != null ? `, page ${r.source.page}` : ''}: <span class="bi-snip">${esc(r.source.printed)}</span>${r.source.column ? ` (${esc(r.source.column)} column)` : ''}</span>` : ''}</li>`;
+  const act = D.activityBefore(ctx.S, reg.days[reg.days.length - 1]);
+  const actLine = !act ? '' : act.any ? `In the four weeks before your latest sample (${esc(fmtDay(act.from))} to ${esc(fmtDay(act.to))}) you logged workouts on ${act.workouts} day${act.workouts === 1 ? '' : 's'}${act.cardio ? `, ${act.cardio} with cardio` : ''}${act.minutes != null ? `, ${act.minutes} minutes timed` : ''}, and ${act.checkins} full check-in${act.checkins === 1 ? '' : 's'}.` : `Nothing was logged in the app in the four weeks before your latest sample (${esc(fmtDay(act.from))} to ${esc(fmtDay(act.to))}). That means not recorded here, not that you did nothing.`;
+  return `<div data-st="region-history"><h4 class="st-h4">History</h4>
+    ${hist.map(h => `<div class="st-hist" data-hist="${esc(h.id)}"><p><b>${esc(h.name)}</b> <span class="st-note">${h.points.length} result${h.points.length === 1 ? '' : 's'}${h.direction && !ui.share ? ` · latest is ${esc(DIR_WORD[h.direction])}` : h.points.length === 1 ? ' · one result so far, so no direction yet' : ''}</span></p><ol class="st-list st-points">${h.points.slice().reverse().map(pt).join('')}</ol></div>`).join('')}
+    <h4 class="st-h4">Logged around that time</h4><p class="st-note" data-st="region-activity">${actLine}</p>
+    <p class="st-note" data-st="region-caution">Shown side by side so you and your doctor can look at them together. The app does not say that one caused the other, and it does not rate or predict how an organ is doing.</p></div>`;
 }
 function vo2HTML(S) {
   const v = D.vo2Sources(S); if (!v.watch && !v.clinic) return '';
@@ -317,7 +334,7 @@ function longevityPage(box, ctx) {
   const vit = [...(S.vitals || [])].filter(v => Number.isFinite(v?.at)).sort((a, b) => b.at - a.at)[0];
   const fa = [...(S.fitage || [])].filter(v => Number.isFinite(v?.at)).sort((a, b) => b.at - a.at)[0];
   const row = (go, name, val, src) => `<button type="button" class="st-row" data-stgo="${go}"><span><b>${name}</b><br><span class="st-note">${val}</span></span><span class="st-src">${src}</span></button>`;
-  box.innerHTML = `<section class="st-card st-checkup" data-st="checkup"><p class="st-eyebrow">My check-up</p>
+  box.innerHTML = `${alertsHTML(S, { now, where: 'studio', values: false })}<section class="st-card st-checkup" data-st="checkup"><p class="st-eyebrow">My check-up</p>
     ${row('bloods', 'Blood results', lastBlood ? `Last report ${esc(fmtDay(lastBlood.date))} · ${bl.total} result${bl.total === 1 ? '' : 's'}` : 'None saved', 'Lab or clinic')}
     ${row('vitals', 'Body check', vit ? `Last checked ${esc(ago(vit.at, now))}. Not live.` : 'Not checked yet', 'Phone camera')}
     ${row('fitage', 'Aerobic fitness', fa ? `Last test ${esc(fmtAt(fa.at))}` : 'No test yet', 'Your test')}

@@ -18,7 +18,7 @@
 // Wording: patterns, never causes; never a diagnosis or a treatment; supplements are "talk to your doctor".
 // Pure (no DOM); tests/bloodsplan.test.mjs.
 import * as B from './bloods.js';
-import { RULES, RULE, RETEST_WEEKS, HOLD_DAYS, NUDGE, dishFits, RULES_REVIEW } from './bloods-rules.js';
+import { RULES, RULE, RETEST_WEEKS, HOLD_DAYS, NUDGE, dishFits, RULES_REVIEW, ruleApproved } from './bloods-rules.js';
 import * as BT from './bloods-tests.js';
 import { daysFor, usable, NOTE_PREFIX } from './weaklinks.js';
 
@@ -247,7 +247,8 @@ export function preview(S) {
   const log = logOf(S), sex = sexOf(S), items = new Map();
   for (const c of waiting) {
     const d = domainOf(c); if (!d) continue;
-    const id = `${d}:${c.action}`, it = items.get(id) || { id, domain: d, action: c.action, text: c.text, keys: [], reasons: [], rules: [], perWeek: null, maxPerWeek: null };
+    const id = `${d}:${c.action}`, it = items.get(id) || { id, domain: d, action: c.action, text: c.text, keys: [], reasons: [], rules: [], perWeek: null, maxPerWeek: null, infoOnly: false };
+    if (!ruleApproved(c.rule)) it.infoOnly = true; // one unreviewed rule behind a line is enough: it stays a note
     it.keys.push(c.key); if (!it.reasons.includes(c.why)) it.reasons.push(c.why); if (!it.rules.includes(c.rule)) it.rules.push(c.rule);
     // The same session asked for by several results is still one session (forSession applies it once): the largest ask.
     if (c.perWeek) it.perWeek = it.maxPerWeek = Math.max(it.perWeek || 0, c.perWeek);
@@ -263,7 +264,8 @@ export function preview(S) {
       range: rangeText(e, r), rangeSource: r.source, extraction: extraction(e) };
   }).filter(Boolean);
   const keys = waiting.map(c => c.key).sort();
-  return { id: `bpp_${keys.join('|')}`, review: RULES_REVIEW, groups, doctor, sources, count: items.size, keys };
+  const all = [...items.values()];
+  return { id: `bpp_${keys.join('|')}`, review: RULES_REVIEW, groups, doctor, sources, count: items.size, keys, infoOnly: all.length > 0 && all.every(i => i.infoOnly) };
 }
 /**
  * The person's answer to the preview. how: 'accept' (the keys she kept ticked), 'decline' (the keys), with optional
@@ -293,6 +295,14 @@ export function closeCard(S, id) { const c = ensure(S).cards.find(x => x.id === 
 export const openCard = w => [...(w?.cards || [])].reverse().find(c => !c.done) || null;
 /** Active changes: accepted by the person (proposals still in the preview and coach removals excluded). */
 export const active = w => Object.values(w?.changes || {}).filter(c => !c.coachRemoved && !c.pending);
+/**
+ * The accepted changes that are allowed to change the plan: only those from a rule with a recorded clinical review
+ * (js/bloods-rules.js RULE_REVIEW; 22 Dec 2026, one-phone brief §4). Everything that alters a session, the meal order
+ * or today's notes reads this, never active(). `approved` can be passed by a test to exercise the mechanics.
+ */
+export const applied = (w, approved = ruleApproved) => active(w).filter(c => approved(c.rule));
+/** Accepted suggestions kept as notes only: their rule has no recorded review, so they change nothing. */
+export const notesOnly = (w, approved = ruleApproved) => active(w).filter(c => c.area !== 'nudge' && !approved(c.rule));
 /** Changes proposed from results and not yet accepted or declined (the plan preview). */
 export const pendingChanges = w => Object.values(w?.changes || {}).filter(c => c.pending && !c.coachRemoved);
 export const changeText = c => c.coachNote ? `${c.text}. Your coach: ${c.coachNote}` : c.text;
@@ -302,9 +312,9 @@ export const changeText = c => c.coachNote ? `${c.text}. Your coach: ${c.coachNo
  * @returns { prefer: Set<dietplan food id>, less: Set, dishes: [dish id], avoid: [dish id], tips: [string] }
  * Dishes are filtered by their diet (js/dietplan.js DIETS); `has` says which dish ids exist in the food list.
  */
-export function foodBias(S, { diet, has = () => true } = {}) {
+export function foodBias(S, { diet, has = () => true, approved = ruleApproved } = {}) {
   const d = diet || S?.food?.planAnswers?.diet || S?.profile?.diet || 'all', out = { prefer: new Set(), less: new Set(), dishes: [], avoid: [], tips: [] };
-  for (const c of active(S?.bloodPlan)) {
+  for (const c of applied(S?.bloodPlan, approved)) {
     if (c.area !== 'food') continue;
     const a = RULE[c.rule] && [...(RULE[c.rule][c.side]?.borderline || []), ...(RULE[c.rule][c.side]?.out || [])].find(x => x.id === c.action); if (!a) continue;
     a.prefer.forEach(x => out.prefer.add(x)); a.less.forEach(x => out.less.add(x));
@@ -340,7 +350,7 @@ export const CARDIO_NOTE = `${NOTE_PREFIX}easy cardio · from your bloods plan`;
 export function forSession(items, state, lib, ctx = {}) {
   const res = { items: (items || []).map(it => it.slice()), lighter: false, cardio: null, notes: [] };
   if (!items?.length || ctx.rehabPaused) return res;
-  const ch = active(state).filter(c => c.area === 'training'), n = Math.max(1, ctx.planLen || 1), day = (ctx.dayIndex || 0) % n;
+  const ch = applied(state, ctx.approved || ruleApproved).filter(c => c.area === 'training'), n = Math.max(1, ctx.planLen || 1), day = (ctx.dayIndex || 0) % n;
   const on = c => daysFor({ perWeek: c.perWeek || 1, startIndex: (c.startIndex || 0) + (c.kind === 'easyCardio' ? 1 : 0) }, n).includes(day);
   // Lighter day (low iron) or a deload check (raised CRP): one set fewer on the extras, never the first two lifts.
   const light = ch.find(c => (c.kind === 'lighterDay' || c.kind === 'deloadCheck') && on(c));
@@ -360,9 +370,9 @@ export function forSession(items, state, lib, ctx = {}) {
   return res;
 }
 /** Recovery and nudge lines for today (the workout card). */
-export function todayNotes(state) {
+export function todayNotes(state, approved = ruleApproved) {
   const seen = new Set();
-  return active(state).filter(c => c.area === 'recovery' && !seen.has(c.action) && seen.add(c.action)).map(changeText);
+  return applied(state, approved).filter(c => c.area === 'recovery' && !seen.has(c.action) && seen.add(c.action)).map(changeText);
 }
 /** An urgent result in the last week, or one not yet marked as seen to: no training intensity increase. */
 export const holdActive = (state, now = Date.now()) => (state?.holdUntil || 0) > now || Object.keys(state?.urgentOpen || {}).length > 0;
@@ -389,7 +399,10 @@ export function forSync(S) {
   // QK, 13 Dec 2026: "the blood test should be visible" to the coach. A linked coach sees blood results; the client is
   // told when connecting (index.html #clStep3, privacy.html) and can switch it off on the Bloods screen
   // (S.profile.shareBloods === false). Off → no marker names, values, ranges, reasons or dates (review, clinical.md).
-  if (S?.profile?.shareBloods === false) return { status: 'private', results: [], changes: [], hold: null };
+  // 22 Dec 2026 (QK one-phone brief §4, "default sensitive sharing to off and honour revocation"): shared only after
+  // the person switches it on themselves (S.profile.shareBloods === true, with shareBloodsAt). No choice yet = off.
+  // This replaces the 13 Dec default of on-unless-switched-off.
+  if (S?.profile?.shareBloods !== true) return { status: 'private', results: [], changes: [], hold: null };
   // Coach linking alone does not authorise disclosing a private marker.
   const publicLog=logOf(S).filter(e=>e.id!=='ferritin');
   if(!publicLog.length && !holdActive(S?.bloodPlan))return {status:'never',results:[],changes:[],hold:null};
@@ -528,10 +541,13 @@ export function nudgePlan(S, now = Date.now()) {
  *   trend: 'up'|'down'|'flat'|null, previous: { value, date } | null, hormone: boolean, retestDue: boolean }]
  */
 export function getBloodsSignals(S, now = Date.now()) {
-  const log = logOf(S), sex = S?.profile?.sex, due = new Set(retestsDue(S, now).flatMap(d => RULE[d.rule]?.markers || []));
+  // 22 Dec 2026 (one-phone brief §3): logOf() leaves out both sides of an unresolved conflict, so no rule runs on them.
+  // The signal still has to SAY there is a conflict (the retest card), so it reads the live confirmed log and marks it.
+  const log = (S?.longevity?.bloods || []).filter(e => B.isLive(e) && B.isConfirmed(e) && B.validEntry(e)), held = new Set(B.conflictsIn(log).flatMap(c => c.entries));
+  const sex = S?.profile?.sex, due = new Set(retestsDue(S, now).flatMap(d => RULE[d.rule]?.markers || []));
   const ids = [...new Set(log.map(e => e.id))];
   return ids.map(id => {
-    const xs = log.filter(e => e.id === id).sort((a, b) => a.at - b.at), last = xs.at(-1), prev = xs.length > 1 ? xs.at(-2) : null, m = B.marker(id);
+    const all = log.filter(e => e.id === id).sort((a, b) => a.at - b.at), last = all.at(-1), xs = all.filter(e => e === last || !held.has(e)), prev = xs.length > 1 ? xs.at(-2) : null, m = B.marker(id);
     const rule = RULES.find(r => r.markers.includes(id) && (!r.men || sex === 'male'));
     let band = 'none', side = null;
     // With no lab range printed, a result is 'none' (needs its lab range) unless it is urgent or for a doctor soon; the
@@ -543,7 +559,8 @@ export function getBloodsSignals(S, now = Date.now()) {
     [band, side] = bandOf(last); const [previousBand, previousSide] = prev ? bandOf(prev) : [null, null];
     // 20 Dec 2026 (pre-launch brief §4): another saved result for the same marker and the same sample day that reads on a
     // different side of the range is a conflict. Neither sets a supplement dose (js/supplements.js doseGate, lab).
-    const sameDay = xs.filter(x => x !== last && B.dayKey(x.at) === B.dayKey(last.at)), conflict = sameDay.some(x => { const [b2, s2] = bandOf(x); return b2 !== band || s2 !== side; });
+    const sameDay = xs.filter(x => x !== last && B.dayKey(x.at) === B.dayKey(last.at)), conflict = held.has(last) || sameDay.some(x => { const [b2, s2] = bandOf(x); return b2 !== band || s2 !== side; });
+    if (held.has(last)) { band = 'none'; side = null; } // two different values for one sample: neither is read as in or out of range
     const d = prev ? last.si - prev.si : null, eps = Math.abs(prev?.si || 0) * 0.05;
     // value and unit always belong together: the number as on the report, in its unit; si / siUnit is the stored number
     // (13 Dec 2026 review, clinical.md units: 12 ng/mL showed as 29.952 "ng/mL"). previous is shown in the same unit.

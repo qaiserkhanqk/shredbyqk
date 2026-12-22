@@ -135,7 +135,7 @@ for (const [label, keys] of Object.entries(NEVER)) {
   ok(`never sent: ${label}`, !hit.length, hit.join(', '));
 }
 ok('ferritin never leaves (value 13.37, marker or name)', !/13\.37|FERR|ferritin/i.test(A.sent), (A.sent.match(/.{60}(13\.37|FERR|ferritin).{60}/i) || [])[0]);
-ok('no blood value leaves with the switch off', !/17\.71|6\.66|vitd|hba1c/i.test(A.sent), (A.sent.match(/.{60}(17\.71|6\.66|vitd|hba1c).{60}/i) || [])[0]);
+ok('no blood value leaves with the switch off', !/17\.71|(?<![\d.])6\.66(?!\d)|vitd|hba1c/i.test(A.sent), (A.sent.match(/.{60}(17\.71|(?<![\d.])6\.66(?!\d)|vitd|hba1c).{60}/i) || [])[0]);
 // "Trained without the camera" check-ins: the time only. The whole stored object used to be sent (data: c), so
 // anything a later version kept beside the time would have gone to the coach unnoticed (fixed 22 Dec 2026).
 const checkRows = A.srv.calls.filter(c => c.path === '/rest/v1/checkins').flatMap(c => JSON.parse(c.body));
@@ -156,9 +156,16 @@ const unclassified = KEYS.filter(k => !(k in UPLOADS) && !Object.values(NEVER).f
 ok('no unclassified key left the phone', !unclassified.length, unclassified.join(', '));
 
 /* 2. Each named choice opens only its own category. */
-const B = await run(); // bloods switch at its default (on: QK decision 13 Dec 2026; the member is told when connecting)
+// 22 Dec 2026, deliberate change (QK one-phone brief §4, "default sensitive sharing to off"): blood sharing is now off
+// until the member switches it on herself. Was: on by default (13 Dec). So the default must send nothing about bloods,
+// and the checks below run with the switch explicitly on.
+// 22 Dec 2026: the 6.66 pattern now ignores digits inside a longer number; it used to match the '26.663Z' of a timestamp
+// about once in 40 runs. A stand-alone 6.66 is still caught.
+const B0 = await run();
+ok('bloods switch never touched: nothing about bloods leaves', !B0.sent.includes(word('bloodPlan')) && !/13\.37|FERR|ferritin|17\.71/i.test(B0.sent) && B0.left.filter(k => !A.left.includes(k)).length === 0, B0.left.filter(k => !A.left.includes(k)).join(', '));
+const B = await run(S => { S.profile.shareBloods = true; S.profile.shareBloodsAt = NOW; });
 ok('bloods switch on: the blood plan goes, ferritin still does not', B.sent.includes(word('bloodPlan')) && !/13\.37|FERR|ferritin/i.test(B.sent), (B.sent.match(/.{60}(13\.37|FERR|ferritin).{60}/i) || [])[0]);
-ok('bloods switch on: raw values, the lab name, DNA and specialist notes still stay', !/17\.71|6\.66/.test(B.sent) && !B.sent.includes(word('longevity')));
+ok('bloods switch on: raw values, the lab name, DNA and specialist notes still stay', !/17\.71|(?<![\d.])6\.66(?!\d)/.test(B.sent) && !B.sent.includes(word('longevity')));
 ok('bloods switch on opens nothing else', B.left.filter(k => !A.left.includes(k)).every(k => k === 'bloodPlan'), B.left.filter(k => !A.left.includes(k)).join(', '));
 
 const C = await run(S => { S.profile.shareBloods = false; S.profile.shareMoodLow = true; delete S.moodCare; });

@@ -10,6 +10,10 @@ import * as N from '../js/nutrition.js';
 
 let fails = 0, n = 0;
 const ok = (name, cond, got) => { n++; if (!cond) { fails++; console.log(`FAIL ${name}${got !== undefined ? ` — ${JSON.stringify(got).slice(0, 300)}` : ''}`); } else console.log(`ok   ${name}`); };
+// 22 Dec 2026 (QK one-phone brief §4): expected behaviour changed. No blood rule has a recorded clinical review, so in
+// the app an accepted suggestion is a note and changes nothing (checked at the end of this file). The mechanics below
+// (what a change does once its rule IS reviewed) are exercised with REVIEWED, which stands in for a recorded review.
+const REVIEWED = () => true;
 // 22 Dec 2026: 09:00 and noon on the machine's own clock (were UTC). The weekly nudge is held per phone day; 09:00 UTC
 // is 23:00 at UTC+14, so "an hour later, the same day" was the next phone day there and the check failed.
 const DAY = 864e5, NOW = new Date(2026, 11, 10, 9).getTime(), MARCH = new Date(2026, 2, 15, 12).getTime();
@@ -61,10 +65,10 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
   BP.update(S, NOW + DAY);
   ok('…and the same result never adds it back', !S.bloodPlan.changes['hb:lighterDay']);
   // Food into the diet plan
-  const bias = BP.foodBias(S, { has: id => !!DISH[id] });
+  const bias = BP.foodBias(S, { has: id => !!DISH[id], approved: REVIEWED });
   ok('food: dishes from the DISHES list (kaleji, cholay, palak gosht)', ['kaleji', 'cholay', 'palak_gosht'].every(d => bias.dishes.includes(d)) && bias.dishes.every(d => DISH[d]), bias.dishes);
   ok('food: chai away from meals, lemon with palak and daal', bias.tips.some(t => /chai/.test(t)) && bias.tips.some(t => /lemon/.test(t)));
-  const veg = BP.foodBias(S, { diet: 'veg', has: id => !!DISH[id] });
+  const veg = BP.foodBias(S, { diet: 'veg', has: id => !!DISH[id], approved: REVIEWED });
   ok('food: a vegetarian never gets kaleji or palak gosht', !veg.dishes.includes('kaleji') && !veg.dishes.includes('palak_gosht') && veg.dishes.includes('cholay'));
   const plan = { meals: [{ name: 'Lunch', options: [{ items: [{ id: 'chicken' }] }, { items: [{ id: 'qeema' }] }] }] };
   ok('diet plan: options with iron-rich food come first (amounts unchanged)', BP.rankPlan(plan, bias).meals[0].options[0].items[0].id === 'qeema');
@@ -111,18 +115,18 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
   // 13 Dec 2026 review: plan actions need the lab's range, so these results carry one (HbA1c lab up to 5.6).
   const S = S0([e('hba1c', 6.0, 3, { hi: 5.6 })]); BP.update(S, NOW); accept(S, NOW);
   const items = [['squat', 3, 8, 90], ['rdl', 3, 8, 90], ['lunge', 3, 10, 60], ['plank', 3, '30s', 45]];
-  const days = [0, 1, 2, 3].map(d => BP.forSession(items, S.bloodPlan, LIB, { dayIndex: d, planLen: 4, have: ['bodyweight', 'dumbbell', 'barbell'] }));
+  const days = [0, 1, 2, 3].map(d => BP.forSession(items, S.bloodPlan, LIB, { approved: REVIEWED, dayIndex: d, planLen: 4, have: ['bodyweight', 'dumbbell', 'barbell'] }));
   ok('high HbA1c: easy cardio added on 2 of 4 days', days.filter(r => r.cardio).length === 2, days.map(r => r.cardio));
-  ok('…not for a rehab programme', !BP.forSession(items, S.bloodPlan, LIB, { dayIndex: 1, planLen: 4, rehabProgramme: true }).cardio);
-  ok('…and nothing while rehab is paused', BP.forSession(items, S.bloodPlan, LIB, { dayIndex: 1, planLen: 4, rehabPaused: true }).items.length === items.length);
-  ok('high HbA1c: a 10-minute walk after meals', BP.todayNotes(S.bloodPlan).some(t => /10-minute walk after/.test(t)));
+  ok('…not for a rehab programme', !BP.forSession(items, S.bloodPlan, LIB, { approved: REVIEWED, dayIndex: 1, planLen: 4, rehabProgramme: true }).cardio);
+  ok('…and nothing while rehab is paused', BP.forSession(items, S.bloodPlan, LIB, { approved: REVIEWED, dayIndex: 1, planLen: 4, rehabPaused: true }).items.length === items.length);
+  ok('high HbA1c: a 10-minute walk after meals', BP.todayNotes(S.bloodPlan, REVIEWED).some(t => /10-minute walk after/.test(t)));
   const L = S0([e('hb', 112, 3, { lo: 120, hi: 155 })]); BP.update(L, NOW); accept(L, NOW);
-  const r = BP.forSession(items, L.bloodPlan, LIB, { dayIndex: 0, planLen: 4 });
+  const r = BP.forSession(items, L.bloodPlan, LIB, { approved: REVIEWED, dayIndex: 0, planLen: 4 });
   ok('low haemoglobin: one lighter day a week, main lifts keep their sets', r.lighter && r.items[0][1] === 3 && r.items[1][1] === 3 && r.items[2][1] === 2);
   const F = S0([e('ferritin', 18, 3, { lo: 30, hi: 400 })]); BP.update(F, NOW);
-  const rf = BP.forSession(items, F.bloodPlan, LIB, { dayIndex: 0, planLen: 4 });
+  const rf = BP.forSession(items, F.bloodPlan, LIB, { approved: REVIEWED, dayIndex: 0, planLen: 4 });
   ok('isolated ferritin flag leaves training unchanged', !rf.lighter && rf.items.every((item,i)=>item[1]===items[i][1]));
-  ok('…the other days are not lighter', [1, 2, 3].every(d => !BP.forSession(items, L.bloodPlan, LIB, { dayIndex: d, planLen: 4 }).lighter));
+  ok('…the other days are not lighter', [1, 2, 3].every(d => !BP.forSession(items, L.bloodPlan, LIB, { approved: REVIEWED, dayIndex: d, planLen: 4 }).lighter));
   const C = S0([e('hscrp', 5, 3, { hi: 3 })]); BP.update(C, NOW);
   ok('raised CRP: deload check and sleep target up', C.bloodPlan.changes['crp:deloadCheck'] && C.bloodPlan.changes['crp:sleepUp']);
 }
@@ -137,8 +141,11 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
   ok('coach: a card tells the client', BP.openCard(S.bloodPlan).coach?.length === 2);
   // QK 13 Dec 2026: a linked coach sees blood results; the client can switch it off (shareBloods: false).
   ok('sync switched off: private (no results, changes or hold)', JSON.stringify(BP.forSync({ ...S, profile: { ...S.profile, shareBloods: false } })) === JSON.stringify({ status: 'private', results: [], changes: [], hold: null }));
-  const sync = BP.forSync(S);
-  ok('sync by default: results with band and changes with removed flag', sync.results[0].band === 'out' && sync.changes.find(c => c.key === 'hba1c:lessSugar').removed);
+  // 22 Dec 2026 (QK one-phone brief §4): expected behaviour changed. Sharing is off until the client switches it on
+  // (was on by default, 13 Dec). The shape of what is shared, once on, is unchanged.
+  ok('sync with no choice made: private', BP.forSync(S).status === 'private' && BP.forSync(S).results.length === 0);
+  const sync = BP.forSync({ ...S, profile: { ...S.profile, shareBloods: true } });
+  ok('sync once switched on: results with band and changes with removed flag', sync.results[0].band === 'out' && sync.changes.find(c => c.key === 'hba1c:lessSugar').removed);
 }
 
 /* ---------- Weekly reminders (blood tests are part of coaching) ---------- */
@@ -196,7 +203,7 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
   ok('what to test: everyone gets the core panel', ['full blood count (CBC)', 'ferritin', 'vitamin D', 'vitamin B12', 'HbA1c', 'lipid profile', 'liver and kidney tests', 'TSH'].every(t => wm.core.includes(t) && ww.core.includes(t)));
   ok('…men add total testosterone and SHBG; women add prolactin, with mid-luteal progesterone optional and timed', wm.add.join() === 'total testosterone,SHBG' && ww.add.join() === 'prolactin' && /about 7 days before your expected period/.test(ww.optional[0].note));
   // Coach status
-  ok('coach status: private when switched off; never uploaded / retest due / up to date', BP.forSync({ ...fresh(), profile: { sex: 'female', shareBloods: false } }).status === 'private' && BP.forSync(fresh()).status === 'never' && BP.bloodsStatus(R, due + W) === 'current' && statusAtDue === 'retest');
+  ok('coach status: private when switched off; never uploaded / retest due / up to date', BP.forSync({ ...fresh(), profile: { sex: 'female', shareBloods: false } }).status === 'private' && BP.forSync(fresh()).status === 'private' && BP.forSync({ ...fresh(), profile: { sex: 'female', shareBloods: true } }).status === 'never' && BP.bloodsStatus(R, due + W) === 'current' && statusAtDue === 'retest');
 }
 
 /* ---------- Read-only signals for other modules ---------- */

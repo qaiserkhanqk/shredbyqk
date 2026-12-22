@@ -3,7 +3,7 @@ import { visibleTests } from './fitnessage.js';
 // change). Pure functions over the app state S; no DOM, no storage, no clock unless passed `now`.
 // The number counts sources, never health: "this shows how complete your picture is, not how healthy you are".
 // There is deliberately no score out of 100 here (a health score would be a claim). Drawn by js/picture-ui.js.
-import { reportDays, changesSinceLast } from './bloods.js';
+import { reportDays, changesSinceLast, usableLog } from './bloods.js';
 
 export const DAY = 864e5;
 const WEEK = 7 * DAY;
@@ -39,7 +39,7 @@ export const SOURCES = Object.freeze([
   { id: 'sleep', title: () => 'Sleep', friction: 'Free. 20 seconds each morning, or from your watch.', staleDays: 14, go: 'today', focus: '#morningCheck|#readyCard', click: true,
     last: S => { const r = lastAt((S.readiness || []).filter(x => x.sleepQ || x.sleepH)); const k = lastDayKey(S.health?.data?.nights); return Math.max(r || 0, k ? dayAt(k) : 0) || null; } },
   { id: 'bloods', title: () => 'Blood tests', friction: 'Free to add. About 2 minutes with your lab report.', staleDays: 365, go: 'bloods', focus: '#bdAdd',
-    last: S => lastAt(S.longevity?.bloods || []) },
+    last: S => lastAt(usableLog(S.longevity?.bloods || [])) },
   { id: 'weight', title: () => 'Weight', friction: 'Free. 10 seconds on any scale.', staleDays: 14, go: 'food', focus: '#foodWeight',
     last: S => lastAt([...(S.food?.weights || []), ...(S.scans || []).filter(x => +x.weight > 0)]) },
   // "Strength test" row removed with the "Your checks" card (QK 2026-12-10); saved results stay in S.longevity.tests.
@@ -93,6 +93,7 @@ export const LOOP = Object.freeze(['Upload', 'Act', 'Retest', 'See the change'])
  * done: which steps are behind them. reports: how many report days. dueAt: when a retest makes sense.
  */
 export function bloodLoop(log = [], sex, now = Date.now()) {
+  log = usableLog(log);
   const days = reportDays(log), last = lastAt(log);
   if (!days.length || !last) return { step: 0, done: [false, false, false, false], reports: 0, lastAt: null, dueAt: null, changed: 0 };
   const dueAt = last + RETEST_DAYS * DAY, due = now >= dueAt, ch = days.length > 1 ? changesSinceLast(log, sex) : null;
