@@ -1,5 +1,6 @@
 // Personalisation: how QK bends a program around one person. Pure functions, unit tested.
 // Every rule here is plain logic that runs on the phone: no AI model, no server, the same answer every time.
+import { isBeginner } from './train-guard.js'; // one beginner answer for sign-up and Profile (23 Dec 2026)
 import { liftClass, e1rm, lightWeekDue } from './progression.js';
 import { alternatives } from './refresh.js';
 import { dayMinutes } from './warmup.js';
@@ -101,12 +102,24 @@ export function canDo(lib, id, have) {
 // ---------- 3. Pain: work around it, add a little rehab ----------
 // Not a diagnosis. Rules keep loaded movements away from the sore area and add gentle exercises a physio
 // would commonly start with. Sharp pain, swelling, numbness or pain past two weeks: see a professional.
+// Impact and sprint moves that have no `kind` of their own (the library files them under gym, cardio or hyrox).
+const IMPACT_IDS = ['yRopeJumping', 'yJoggingTreadmill', 'yRunningTreadmill', 'yTrailRunningWalking', 'burpee', 'jumpingJacks', 'hyroxBurpeeBJ', 'hyroxRun', 'flySprint', 'accelSprint', 'decelDrill', 'heelFlicks', 'yProwlerSprint', 'yKneelingJumpSquat', 'jumpShrug'];
+const SPRINT_IDS = ['flySprint', 'accelSprint', 'decelDrill', 'runSprints', 'run_hillSprints', 'condRSA', 'turn505', 'courtBursts', 'yProwlerSprint'];
 export const PAIN = {
   shoulder: { label: 'Shoulder', avoidPattern: ['press', 'dip'], avoidIds: ['uprightRow', 'arnoldPress', 'frontRaise', 'yPushPressBehindTheNeck', 'yOverheadSquat', 'xOneArmOverheadKettlebellSquat', 'pikePushUp', 'dbPushPress', 'elevatedPikePushUp', 'pseudoPlanchePushUp'], rehab: ['bandER', 'bandPullApart'], alt: ['isoER', 'wallSlide', 'scapSetting'] },
-  knee: { label: 'Knee', avoidPattern: ['lunge'], avoidKinds: ['plyo'], avoidIds: ['legExtension', 'jumpSquat', 'xZercherSquat', 'shrimpSquat', 'assistedPistol'], rehab: ['spanishSquat', 'terminalKneeExt'], alt: ['straightLegRaise', 'quadSet'] },
+  // 23 Dec 2026 (audit 02, fix 4): a sore knee also changes squats, the leg press and running, not only lunges [J].
+  knee: { label: 'Knee', avoidPattern: ['lunge', 'squat', 'kneeExt'], avoidKinds: ['plyo', 'run'], avoidIds: ['legExtension', 'jumpSquat', 'xZercherSquat', 'shrimpSquat', 'assistedPistol', 'cossack', 'lateralLunge', 'stepUpBalance', 'wallSit', ...IMPACT_IDS], prefer: ['hipThrust', 'gluteBridge', 'rdl', 'seatedLegCurl', 'lyingLegCurl', 'singleLegBridge'], rehab: ['spanishSquat', 'terminalKneeExt'], alt: ['straightLegRaise', 'quadSet'] },
   back: { label: 'Lower back', avoidPattern: [], avoidIds: ['deadlift', 'goodMorning', 'bentRow', 'xBarbellRearDeltRow', 'xLandmineRow', 'yCleanPull', 'backExt', 'dbSnatch', 'dbHangPowerClean'], rehab: ['mcgillCurlUp', 'birdDog'] },
   elbow: { label: 'Elbow', avoidPattern: ['triExt'], avoidIds: ['closeGrip', 'chinUp', 'chestDip', 'benchDip', 'xSmithMachineCloseGripBenchPress', 'chairDip', 'bandPushdown'], rehab: ['eccWristExt', 'isoWristExt'], alt: ['elbowWristHandAROM', 'wallPushWristExt'] },
   wrist: { label: 'Wrist', avoidPattern: ['pushUp'], avoidIds: ['frontSquat', 'wristCurl', 'xBarbellFloorPress', 'pikePushUp', 'archerPushUp', 'pseudoPlanchePushUp', 'elevatedPikePushUp'], rehab: ['isoWristFlex', 'gripSqueeze'], alt: ['wristAROM', 'towelBehindBack'] },
+  // Seven more areas (23 Dec 2026, audit 02 fix 4). Every list is [J], conservative, built only from the app's own
+  // library, and listed for the physio in docs/clinical-review/training-rehab.md. Not a diagnosis.
+  ankle: { label: 'Ankle or foot', avoidPattern: ['calf'], avoidKinds: ['plyo', 'run'], avoidIds: [...IMPACT_IDS], rehab: ['ankleAlphabet', 'singleLegBalance'], alt: ['calfStretch', 'bandedEversion'] },
+  shin: { label: 'Shin', avoidPattern: [], avoidKinds: ['plyo', 'run'], avoidIds: [...IMPACT_IDS, 'tibRaise'], rehab: ['calfStretch', 'isoCalf'], alt: ['ankleAlphabet'] },
+  calf: { label: 'Calf', avoidPattern: ['calf'], avoidKinds: ['plyo', 'run'], avoidIds: [...IMPACT_IDS], rehab: ['isoCalf', 'calfStretch'], alt: ['ankleAlphabet'] },
+  hamstring: { label: 'Hamstring', avoidPattern: ['rdl', 'kneeFlex'], avoidKinds: [], avoidIds: ['nordic', 'slidingLegCurl', 'kbSwing', 'deadlift', 'heelFlicks', ...SPRINT_IDS], prefer: ['hipThrust', 'gluteBridge', 'xBarbellGluteBridge'], rehab: ['hamIso', 'bridgeLongLever'], alt: ['gluteBridgeHold'] },
+  groin: { label: 'Groin', avoidPattern: ['lunge'], avoidKinds: [], avoidIds: ['copenhagen', 'cossack', 'lateralLunge', 'sideLyingAdduction', 'xWideStanceBarbellSquat', 'xPliDumbbellSquat', 'skaterBounds', 'yLateralBound', ...SPRINT_IDS], rehab: ['adductorSqueeze', 'clamshell'], alt: ['gluteBridgeHold'] },
+  neck: { label: 'Neck or upper back', avoidPattern: ['press'], avoidKinds: [], avoidIds: ['shrug', 'uprightRow', 'yPushPressBehindTheNeck', 'yCleanShrug', 'ySnatchShrug', 'jumpShrug', 'pilNeckPull', 'situp', 'yOverheadSquat', 'pikePushUp', 'elevatedPikePushUp'], rehab: ['chinTuck', 'neckRotAROM'], alt: ['neckSideBendAROM', 'scapSetting'] },
   hip: { label: 'Hip', avoidPattern: ['lunge'], avoidIds: ['xWideStanceBarbellSquat', 'xPliDumbbellSquat', 'bulgarian', 'shrimpSquat', 'assistedPistol'], rehab: ['clamshell', 'sideLyingAbd'], alt: ['birdDog'] },
 };
 // When the usual kind of training can't be done at all (Olympic lifts with no barbell or dumbbells, HYROX stations
@@ -138,7 +151,10 @@ export function personalDay(items, lib, { have, pain = [], avoid = [], impact = 
     if (ok(it[0])) return it;
     const why = !canDo(lib, it[0], have) ? 'equipment' : hurts(lib, it[0], pain) ? 'pain' : impact.includes(it[0]) ? 'impact' : 'skipped';
     const exclude = [...used];
-    let to = alternatives(it[0], lib, { avoid, exclude, n: 20 }).find(ok);
+    // A sore area can name what it would rather use (PAIN[area].prefer, [J]): hip-led work for a sore knee, not
+    // another knee-led move that happens to share a muscle (23 Dec 2026).
+    let to = why === 'pain' && (lib[it[0]].kind || 'gym') === 'gym' ? pain.filter(a => hurts(lib, it[0], [a])).flatMap(a => PAIN[a]?.prefer || []).find(id => lib[id] && !used.has(id) && ok(id)) : null;
+    to ||= alternatives(it[0], lib, { avoid, exclude, n: 20 }).find(ok);
     if (!to) {
       // Wider search: same kind of training and main muscle; then same kind and any shared muscle; then the nearest
       // kind (NEAR_KIND) with the same main muscle, then any shared muscle. Domain training (10 Dec 2026) found 67
@@ -184,7 +200,7 @@ export function favourites(sessions = [], { now = Date.now() } = {}) {
 /** New lifters and those 50+ start month 1 with one set fewer on the extras, and get a light week every 5 weeks. */
 const bmiOf = p => { const h = +p.heightCm / 100, w = +p.weightKg; return h > 0 && w > 0 ? w / (h * h) : 0; };
 // New to training, 50 or older, or BMI 30+ (unless they switched the gentler start off): month one starts with fewer sets.
-export const cautious = (p = {}) => p.experience === 'new' || (p.age || 0) >= 50 || (bmiOf(p) >= 30 && p.lowImpact !== false);
+export const cautious = (p = {}) => isBeginner(p) || (p.age || 0) >= 50 || (bmiOf(p) >= 30 && p.lowImpact !== false);
 export const lightEvery = (p = {}) => ((p.age || 0) >= 50 ? 5 : 7);
 export function startItems(items, lib, profile, block = 1) {
   if (block > 1 || !cautious(profile)) return items;
@@ -334,7 +350,8 @@ export function combine(...adj) {
   // Any reason to go lighter wins over a reason to add a set. A lighter weight or a hold from any source (the day's
   // brain, readiness, comeback ramp, Ramadan) also blocks an added set, so a day never reads "lighter session" and
   // "one more set" together (13 Dec 2026 adaptive audit).
-  const ds = a.map(x => x.setDelta ?? 0), easier = a.some(x => (x.load ?? 1) < 1 || x.hold);
+  // noAdd (23 Dec 2026): an active rehab programme or a condition guard blocks an added set without making the day lighter.
+  const ds = a.map(x => x.setDelta ?? 0), easier = a.some(x => (x.load ?? 1) < 1 || x.hold || x.noAdd);
   const setDelta = ds.some(d => d < 0) ? Math.min(...ds) : easier ? 0 : Math.max(...ds);
   return { level: a.find(x => x.level)?.level || 'normal', load: Math.min(...a.map(x => x.load ?? 1)), setDelta, ...(a.some(x => x.hold) ? { hold: true } : {}), note: a.map(x => x.note).filter(Boolean).join(' ') };
 }

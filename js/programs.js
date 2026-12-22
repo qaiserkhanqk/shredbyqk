@@ -6,6 +6,7 @@
 //   reps: '5' fixed · '8-12' range (double progression) · '30s' time · '400m' distance · '10/side'
 // Volume is summarised per program as working sets per week, so programs can be compared.
 
+import { areaKeys } from './train-guard.js';
 import { BODY_PROGRAMS } from './bodybuild.js';
 import { canAdapt, adapt, MIN_DAYS } from './frequency.js';
 import { dayMinutes } from './warmup.js';
@@ -470,7 +471,8 @@ export function recommend(q = {}, { lib } = {}) {
   const days = q.days == null ? null : Math.max(0, Math.round(+q.days));
   const minutes = q.minutes == null ? null : +q.minutes;
   const exp = EXPERIENCE.includes(q.experience) ? q.experience : null;
-  const injuries = (q.injuries || []).filter(a => PAIN[a]);
+  // 23 Dec 2026: sign-up stores labels ("Knee", "Lower back"); areaKeys maps them to the builder's keys, so the answer is no longer dropped.
+  const injuries = [...new Set((q.injuries || []).flatMap(a => (PAIN[a] ? [a] : areaKeys(a))))].filter(a => PAIN[a]);
   const pool = [...new Set([...(CATALOGUE[goal] || []), ...(setting === 'gym' ? [] : AT_HOME_ALSO[goal] || [])])].map(byId).filter(Boolean);
   const removed = { equipment: 0, days: 0, minutes: 0, experience: 0, injuries: 0 };
   const fits = [];

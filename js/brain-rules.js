@@ -1,3 +1,4 @@
+import { SPIKE } from './loadone.js';
 // Daily brain, step 2: the rule table. Data, not code: QK can tune every threshold here, and each rule is written up
 // in docs/brain-rules.md ("[J] needs QK sign-off"). js/brain-today.js runs the table.
 // Fixed priority (a lower tier always wins a conflict over the same setting):
@@ -68,7 +69,8 @@ export const RULES = Object.freeze([
   { id: 'recovery.very-short-sleep', tier: 2, area: 'recovery', why: ['sleep'], when: { s: 'sleep', op: '<', v: 5 }, set: { intensity: 'lighter', recovery: 'sleep-early' } },
   { id: 'recovery.short-sleep', tier: 2, area: 'recovery', why: ['sleep'], when: { s: 'sleep', op: '<', v: 6 }, set: { recovery: 'sleep-early' } },
   { id: 'recovery.soreness', tier: 2, area: 'recovery', why: ['soreness'], when: { s: 'soreness', op: '>=', v: 6 }, set: { volume: 'less' } },
-  { id: 'recovery.load-spike', tier: 2, area: 'load', why: ['acwr'], when: { s: 'acwr', op: '>', v: 1.5 }, set: { volume: 'less' } },
+  // 23 Dec 2026: the ONE threshold (js/loadone.js SPIKE, 1.3; was 1.5 here). [J] prompt, not an injury gauge; it also holds increases.
+  { id: 'recovery.load-spike', tier: 2, area: 'load', blocksIncrease: true, why: ['acwr'], when: { s: 'acwr', op: '>', v: SPIKE }, set: { volume: 'less' } },
   { id: 'recovery.ill-return-1', tier: 2, area: 'recovery', why: ['illReturn'], when: { s: 'illReturn', op: '==', v: 1 }, set: { intensity: 'lighter', volume: 'less' } },
   { id: 'recovery.ill-return-2', tier: 2, area: 'recovery', why: ['illReturn'], when: { s: 'illReturn', op: '==', v: 2 }, set: { intensity: 'lighter' } },
   { id: 'recovery.stress-very-high', tier: 2, area: 'mind', why: ['stress'], when: { s: 'stress', op: '>=', v: 6 }, set: { intensity: 'lighter' },

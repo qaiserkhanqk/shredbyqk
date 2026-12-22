@@ -22,6 +22,7 @@
 //     recent run, weekly step 10% with a stop at 20%); this module can only suggest holding back, never going past them.
 //   - A safety hold elsewhere always wins; this is the lowest-priority voice.
 
+import { SPIKE } from './loadone.js'; // the app's ONE prompt threshold (1.3). ratioHigh below only changes the wording.
 const DAY = 864e5;
 export const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
@@ -31,7 +32,7 @@ export const TL = Object.freeze({
   minHistoryDays: 28,   // the ratio needs 4 weeks behind it (the chronic window)
   minChronic: 50,       // …and some training in them: under about 50 points a week the ratio is noise (js/load.js uses the same floor)
   minRatedShare: 0.8,   // 4 in 5 sessions need an effort rating, or the totals are too holed to compare [our judgement]
-  ratioWatch: 1.3,      // above the 0.8–1.3 band reported for team sports (Gabbett 2016, PMID 26758673) [contested: prompt only]
+  ratioWatch: SPIKE,      // above the 0.8–1.3 band reported for team sports (Gabbett 2016, PMID 26758673) [contested: prompt only]
   ratioHigh: 1.5,       // the level that paper calls a spike [contested: prompt only]
   ratioLow: 0.8,
   weekJump: 0.3,        // a week 30% or more above the last: Nielsen 2014 (PMID 25155475) found more injuries in novice runners

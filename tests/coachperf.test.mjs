@@ -26,8 +26,11 @@ check('fewer than 7 days of baseline → no alert', !kinds(perf({ days: [...usua
 
 /* ---- 2. load spike ---- */
 a = P.alertsFor(perf({ load: { week: 1600, chronic: 1000, acwr: 1.6 } }), { now: NOW });
-check('acute:chronic 1.6 → load alert with both loads and the ratio', a.length === 1 && a[0].kind === 'load' && /1,600 training points/.test(a[0].why) && /usual 1,000/.test(a[0].why) && /1\.60/.test(a[0].why) && /above 1\.5/.test(a[0].why), JSON.stringify(a));
-check('exactly 1.5 → no alert', !kinds(perf({ load: { week: 1500, chronic: 1000, acwr: 1.5 } })).includes('load'));
+check('acute:chronic 1.6 → load alert with both loads and the ratio', a.length === 1 && a[0].kind === 'load' && /1,600 training points/.test(a[0].why) && /usual 1,000/.test(a[0].why) && /1\.60/.test(a[0].why) && /above 1\.3/.test(a[0].why), JSON.stringify(a));
+// 23 Dec 2026, deliberate: the coach alert now uses the app's ONE load threshold (js/loadone.js SPIKE, 1.3; was 1.5), the
+// stricter of the three the app had. The boundary case moves with it.
+check('exactly 1.3 → no alert', !kinds(perf({ load: { week: 1300, chronic: 1000, acwr: 1.3 } })).includes('load'));
+check('1.5 → alert (was the old boundary)', kinds(perf({ load: { week: 1500, chronic: 1000, acwr: 1.5 } })).includes('load'));
 check('no ratio yet (under 3 weeks of history) → no alert', !kinds(perf({ load: { week: 900, chronic: 10, acwr: null } })).includes('load'));
 
 /* ---- 3. jump height vs their own last 3 ---- */
