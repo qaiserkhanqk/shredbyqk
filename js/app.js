@@ -1161,7 +1161,7 @@ function renderLaterQ() {
   const box = $('#laterQ'); if (!box) return;
   // One optional question a day across Home and "Did you train?", none on day one (js/askbudget.js). "Did you train?"
   // goes first when it is due, because its day passes; the Home question can wait.
-  const q0 = laterq.next(laterCtx(), S.profile.laterQ), q = q0 && !PMA.trainAsk(S) && ASK.allowed(S, 'later:' + q0.id).ok ? q0 : null;
+  const q0 = laterq.next(laterCtx(), S.profile.laterQ), q = q0 && !PMA.trainAsk(S) && !PMA.finishAsk(S) && ASK.allowed(S, 'later:' + q0.id).ok ? q0 : null;
   box.hidden = !q; if (!q) { box.innerHTML = ''; return; }
   ASK.shown(S, 'later:' + q.id);
   const chip = (v, label, sub) => `<button type="button" data-lq="${esc(String(v))}"${sub ? ` aria-label="${esc(label)}: ${esc(sub)}"` : ''}><b>${esc(label)}</b></button>`;

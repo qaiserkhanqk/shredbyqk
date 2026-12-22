@@ -37,6 +37,22 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     check('…the learning model has today as done', (s1.pmodel?.rows?.['2026-12-14']?.opps || []).some(o => o.status === 'completed'), JSON.stringify(s1.pmodel?.rows?.['2026-12-14'] || null));
     await setS(`S.oppLog = []; S.plan.days = [3];`); await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
     check('not a planned day: no question', !(await vis('#trainAsk')));
+    // 22 Dec 2026 (QK): real sets, no Finish → "Did you finish this workout?" (js/personal-model-app.js finishAsk).
+    const open = `S.oppLog = []; S.trainAsk = {}; S.opportunities = []; S.plan.days = [1]; const t = new Date('2026-12-14T18:30:00').getTime(), w = { workoutId: 'w-ui1', opportunityId: 'o-ui1', workoutStart: t, workoutDay: '2026-12-14', workoutSlot: 'pm' };
+      S.sessions = [{ ...w, at: t + 6e5, ex: 'squat', kg: 40, reps: 8 }, { ...w, at: t + 12e5, ex: 'squat', kg: 40, reps: 8 }]; S.wl = { day: new Date(t).toDateString(), start: t, ids: ['squat'], extra: {}, edit: {}, next: {}, identity: w };`;
+    await setS(open); await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
+    const f = await text('#trainAsk');
+    check('sets logged, no Finish, 21:00: Home asks "Did you finish this workout?" and not "Did you train"', await vis('#trainAsk') && /Did you finish this workout\?/.test(f) && /2 sets today/.test(f) && !/Did you train/.test(f), f);
+    check('…both answers are at least 44 px tall', await p.evaluate(() => [...document.querySelectorAll('#trainAsk [data-trfin]')].length === 2 && [...document.querySelectorAll('#trainAsk [data-trfin]')].every(b => b.getBoundingClientRect().height >= 44)));
+    await shot('finish', '#trainAsk');
+    await tap('#trainAsk [data-trfin=no]'); const n1 = await S();
+    check('"No": card gone, no finish record, workout still open', !(await vis('#trainAsk')) && !n1.opportunities.length && !n1.wl.done);
+    await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
+    check('"No" is remembered after a restart', !(await vis('#trainAsk')));
+    await setS(open); await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
+    await tap('#trainAsk [data-trfin=yes]'); const y1 = await S();
+    check('"Yes, I finished": one finish record for that workout, card gone, Resume gone', y1.opportunities.length === 1 && y1.opportunities[0].status === 'completed' && y1.opportunities[0].workoutId === 'w-ui1' && y1.wl.done === true && !(await vis('#trainAsk')), JSON.stringify(y1.opportunities));
+    check('…and the learning model has today as done', (y1.pmodel?.rows?.['2026-12-14']?.opps || []).some(o => o.status === 'completed'), JSON.stringify(y1.pmodel?.rows?.['2026-12-14'] || null));
   } catch (e) { check('run completed', false, e.message); }
   check('no JavaScript errors', errs.length === 0, errs.join(' | '));
   await b.close();

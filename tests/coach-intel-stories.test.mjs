@@ -11,6 +11,10 @@ const T = OPP.todayKey(NOW), K = n => OPP.keyAdd(T, -n), at = (n, h = 18) => { c
 const SHAME = /lazy|fail|streak|should have|excuse|you missed|behind|inactive/i;
 const person = (days, extra = {}) => ({ plan: { days, minutes: 45, setAt: NOW - 42 * DAY }, sessions: [], outside: [], oppLog: [], profile: {}, ownerUid: 'acct-1', ...extra });
 const skip = (S, n) => S.oppLog.push({ day: K(n), id: 'plan', status: 'missed', at: at(n, 19) });
+// 22 Dec 2026 (QK's decision: a planned workout counts as done only when finished): sessions that were trained to the end
+// now carry what the app really saves: reps, weight, a workout id and the Finish record. Assertions unchanged.
+const train = (S, t) => { const id = 's' + t, day = OPP.todayKey(t); S.sessions.push({ at: t, ex: 'squat', kg: 40, reps: 8, workoutId: 'w-' + id, opportunityId: 'o-' + id });
+  (S.opportunities ||= []).push({ id: 'o-' + id, workoutId: 'w-' + id, day, slot: new Date(t).getHours() < 12 ? 'am' : 'pm', status: 'completed', at: t + 60e3, rev: 1, kind: 'strength' }); };
 const lines = o => JSON.stringify(o);
 
 /* 1. Busy executive on Thursdays ------------------------------------------------------------------------------------ */
@@ -45,7 +49,7 @@ const lines = o => JSON.stringify(o);
   check('watch late: Tuesday before the sync is unknown, never missed', tue?.status === 'unknown', lines(tue));
   check('watch late prohibited: no question, no confirmed misses sent to the coach', BR.due(S, NOW) === null && BR.missedDays(S, NOW).length === 0 && !careSummary(S, NOW)?.missed);
   check('watch late: the honest line says it may still arrive', /If a watch or another app saves it later, it will show here/.test(OPP.factsLine(tue)));
-  S.outside.push({ start: at(2, 7), end: at(2, 8), type: 'strength', source: 'Apple Watch' });
+  S.outside.push({ start: at(2, 7), end: at(2, 8), activity: 'strength', source: 'Apple Watch' });
   const after = OPP.range(S, K(2), K(2), NOW)[0];
   check('watch late: after the sync Tuesday is completed, from the watch', after.status === 'completed' && after.done === 'watch', lines(after));
   const card = clientCard({ id: 'w', name: 'Watch User', weekly_goal: 4, care: careSummary(S, NOW) }, [], [{ at: NOW - 4 * DAY }], [], { now: NOW });
@@ -85,7 +89,7 @@ const lines = o => JSON.stringify(o);
 { // Initial: Mon/Wed/Fri; did every session in the last two weeks; tapped "It didn't feel right for me" twice.
   const S = person([1, 3, 5]); OPP.trackPlan(S, NOW - 42 * DAY);
   const days = OPP.range(S, K(14), K(1), NOW).map(x => x.key);
-  for (const k of days) { const [y, m, d] = k.split('-').map(Number); S.sessions.push({ at: new Date(y, m - 1, d, 18).getTime() }); }
+  for (const k of days) { const [y, m, d] = k.split('-').map(Number); train(S, new Date(y, m - 1, d, 18).getTime()); }
   OPP.recordFelt(S, days.at(-1), 'disliked', NOW); OPP.recordFelt(S, days.at(-2), 'disliked', NOW); OPP.recordFelt(S, days.at(-3), 'right', NOW);
   const s = OPP.summary(S, K(14), T, NOW);
   check('dislikes: done is kept apart from how it felt', s.completed === 6 && s.disliked === 2 && s.missed === 0, lines(s));
@@ -110,7 +114,7 @@ const lines = o => JSON.stringify(o);
 
 /* Four facts, never one ----------------------------------------------------------------------------------------- */
 { const S = person([4]); OPP.trackPlan(S, NOW - 42 * DAY);
-  const p = BR.proposal(S, 'time', { now: NOW }); BR.applyToday(S, p, NOW); S.sessions.push({ at: NOW + 3600e3 }); OPP.recordFelt(S, T, 'hard', NOW);
+  const p = BR.proposal(S, 'time', { now: NOW }); BR.applyToday(S, p, NOW); train(S, NOW + 3600e3); OPP.recordFelt(S, T, 'hard', NOW);
   const d = OPP.range(S, T, T, NOW + 4 * 3600e3)[0];
   check('four facts: prescribed 45, accepted 30, done in the app, felt hard', d.prescribed.minutes === 45 && d.adjustment.mins === 30 && d.done === 'app' && d.felt === 'hard' && d.equivalence === 'unknown', lines(d));
   check('four facts: a 30-minute version is never called the same as 45 minutes', /isn't the same work as the full session/.test(OPP.factsLine(d)));

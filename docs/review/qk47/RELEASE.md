@@ -2,14 +2,14 @@
 
 21 December 2026 · branch `claude/studio-47`. Nothing has been deployed or pushed. Each stage below needs QK's own go.
 
-## Internal testing (QK and the team, synthetic or own data): **Yes, once the workout-done decision is made and the suite is green**
+## Internal testing (QK and the team, synthetic or own data): **Yes, after the pre-merge checks below**
 
 - All five Batch 1 defects are fixed with regression tests; the affected unit and browser suites pass (see
   `CHANGELOG.md`). The mood check must still carry the clinical-review notice in internal builds.
-- **Blocker for merging:** 13 older unit checks fail on this branch until QK decides when a workout counts as done
-  (`DECISION.md` decision 4, `CHANGELOG.md` B1-3 "Open"). Six more unit files (photoserver, security, voicefood, foodclaude,
-  voicetier, gemini-photo) fail on both builds only because `@anthropic-ai/sdk` is not installed on this Mac. Full unit
-  suite, Asia/Dubai: 518 files; apart from these ten, all pass (study100k-evaluator and -ledger run in Dubai only).
+- The workout-done decision is made (QK, 22 Dec 2026: only when finished, and the app asks). Full unit suite after it:
+  513 of 519 files pass in Asia/Dubai. The six others (photoserver, security, voicefood, foodclaude, voicetier,
+  gemini-photo) fail on the old build too, only because `@anthropic-ai/sdk` is not installed on this Mac. Asia/Karachi: the
+  same, plus two simulation tests that run in Dubai time only.
 - Before merging: run `npm run test:unit` and the browser suite once more on the merged branch, and the iPhone device
   checks already listed in `docs/review/prelaunch-2026-12-20/FOUNDER-REPORT.md`.
 

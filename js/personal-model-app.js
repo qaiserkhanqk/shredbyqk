@@ -91,7 +91,7 @@ export function opportunities(S, from, to) {
 const OPP_OK = PM.OPP_STATUS;
 const idOK = x => typeof x === 'string' && /^[\w.:~-]{1,128}$/.test(x);
 
-import { workoutFacts, opportunityFacts, recordHistory } from './workout-evidence.js';
+import { workoutFacts, opportunityFacts, recordHistory, recordOutcome } from './workout-evidence.js';
 const chronological = (xs, now) => (xs || []).filter(x=>x && (x.at==null || x.at<=now))
   .sort((a,b)=>(a.at||0)-(b.at||0) || (a.rev||0)-(b.rev||0) || JSON.stringify(a).localeCompare(JSON.stringify(b)));
 
@@ -245,6 +245,37 @@ export function trainAsk(S, now = Date.now()) {
     && recordWhy('set', x, now) === null && dayKey(+x.at) === day)) return null;
   const o = (opportunities(S, day, day)[day] || []).find(x => x.id === 'plan');
   return o && o.status === 'unknown' ? { day, yesterday } : null;
+}
+/* ---------- "Did you finish this workout?" (QK, 22 Dec 2026) ---------- */
+// QK's decision: a planned workout counts as done only when it is finished. People forget to tap Finish, so when real
+// sets were logged and the workout has no ending recorded, Home asks once. "Yes" writes the same finish record as the
+// Finish button (S.opportunities), so the calendar, Home, rewards and this model agree. "No" leaves it started.
+// Asked from FINISH_QUIET after the last set [J: the gap this file already treats as a new session] to the end of the
+// next day. Never for a warm-up alone, a workout that was ended (Finish with work left is 'stopped', a deliberate early
+// end), a paused plan, or a set with no workout id (there is no record to attach the answer to).
+export const FINISH_QUIET = GAP;
+const setOf = s => (idOK(s?.sameWorkoutAs) ? s.sameWorkoutAs : idOK(s?.workoutId) ? s.workoutId : null);
+const noKey = q => `${q.day}|${q.workoutId}`; // kept in S.trainAsk beside "Not now"; the same two-week clean-up applies
+export function finishAsk(S, now = Date.now()) {
+  const today = dayKey(now), from = dayKey(now - DAY), idx = sessionIndex(S, from, today, { now });
+  const open = Object.values(idx).flat().filter(x => x.outcome === 'started' && x.kind === 'strength' && !x.legacy && now - x.end >= FINISH_QUIET)
+    .sort((a, b) => b.end - a.end);
+  for (const x of open) {
+    const sets = (S.sessions || []).filter(s => setOf(s) === x.id && s.type !== 'W' && Number(s.reps) > 0 && recordWhy('set', s, now) === null);
+    const w = sets.find(s => idOK(s.opportunityId) && s.workoutDay === x.day && s.workoutSlot); if (!w) continue;
+    if (S.trainAsk?.[noKey({ day: x.day, workoutId: x.id })] || pauseOn(S, x.day)) continue;
+    if ((S.oppLog || []).some(e => e?.day === x.day && e.id === 'plan' && e.status === 'completed')) continue; // said so already
+    if (planDayFacts(S, x.day, { now }).status !== 'started') continue; // the day already has its answer
+    return { day: x.day, yesterday: x.day !== today, workoutId: x.id, opportunityId: w.opportunityId, workoutDay: x.day, workoutSlot: w.workoutSlot, sets: new Set(sets.map(s => s.setId || `${s.ex}@${s.at}`)).size };
+  }
+  return null;
+}
+export function answerFinish(S, q, yes, now = Date.now()) {
+  if (!q) return null;
+  if (!yes) { (S.trainAsk ||= {})[noKey(q)] = 'no'; return null; }
+  const rec = recordOutcome(S, q, 'completed', now, { kind: 'strength' });
+  if (rec && S.wl?.identity?.workoutId === q.workoutId) S.wl.done = true; // Home stops offering Resume
+  return rec;
 }
 /** "Not now": no answer, no miss; the question does not come back for that day. Old entries are dropped after 2 weeks. */
 export function askLater(S, day, now = Date.now()) {

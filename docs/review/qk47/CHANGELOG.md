@@ -112,17 +112,23 @@ personal model used its own looser rule, which this fix removed. Fixtures now ca
 "Finish" tap writes (dated comment); the assertions are unchanged and still fail without the finish or the reps.
 27/27 in Dubai and Karachi.
 
-**Open: 13 older checks fail on this branch (found by the full unit suite, 21 Dec 2026; a 14th, `trainask`, is fixed below).** `learning-a1-a6` (7),
-`plan-answer` (2), `coach-intel-stories` (3), `journey-plans` (1). All pass on 2b12b641. They come from the
-same change: the calendar, Home's day status and the learning model now use the shared session rule, under which logged
-sets with no Finish are "started", not "completed" (the rule rewards already used). The older checks were written when
-these screens used a looser rule: "trained later the same day anyway → completed", "trained and logged: not asked",
-"training on a rest day counts as completed". Their fixtures are also bare `{ at, ex }` records with no reps, and one
-watch fixture uses `type` where the importer writes `activity`. **This is a product decision for QK, not fixed here**:
-(a) keep the strict rule (a day is done when the workout is finished; one rule everywhere) and update these fixtures, or
-(b) narrow to the brief's wording (only a warm-up-only day stops counting; logged working sets count without Finish),
-which keeps these behaviours but lets plan status and rewards disagree again. Neither the tests nor the rule were changed
-to hide this.
+**Decided by QK, 22 Dec 2026: a planned workout counts as done only when it is finished, and the app asks.** The strict rule
+stays: one rule for the calendar, Home, rewards and the learning model. The 13 older checks it broke (`learning-a1-a6` 7,
+`plan-answer` 2, `coach-intel-stories` 3, `journey-plans` 1) used sample sessions with no reps, workout id or Finish record,
+and one watch workout with the wrong field name; the samples now carry what the app really saves. Assertions unchanged.
+
+New question on Home, "Did you finish this workout?" (`js/personal-model-app.js` `finishAsk`, `js/trainask-ui.js`):
+- Asked when working sets were logged and no ending was recorded, from 90 minutes after the last set (judgement [J]: the
+  gap the app already treats as a new session) to the end of the next day, on planned and unplanned days.
+- "Yes, I finished" writes the same finish record as the Finish button and removes Resume. "No" leaves the workout started,
+  can still be resumed, and is not asked again.
+- Never for a warm-up alone, a workout already ended, a paused plan, or sets with no workout id.
+- It is outside the one-optional-question-a-week limit, because it completes a record the person started; "no questions"
+  and "just listen" still switch it off. The Home question of the day waits while it shows.
+- Unchanged: tapping Finish with planned sets left is recorded as "stopped" (owner's brief, 17 Dec 2026), so that day is
+  not counted as done and this question is not asked.
+Tests: `tests/finishask.test.mjs` (28), `tests/trainask-ui.cjs` (12, browser; it was missing from the browser suite and is
+now in it).
 
 **Fixed either way: "Did you train?" after logged sets.** Under the shared rule, working sets with no Finish left the plan
 "started", so `trainAsk` (`js/personal-model-app.js`) asked "Did you train?" that evening. It now stays away when a

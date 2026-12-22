@@ -11,6 +11,10 @@ const at = (k, hm) => new Date(`${k}T${hm}:00`).getTime();
 const DAY = 864e5, key = (start, i) => new Date(Date.parse(`${start}T12:00:00Z`) + i * DAY).toISOString().slice(0, 10);
 const mon = '2026-11-02'; // a Monday
 const person = () => ({ profile: { age: 30 }, plan: { days: [1, 3, 5], time: '18:30' }, sessions: [], loads: [] });
+// 22 Dec 2026 (QK's decision: a planned workout counts as done only when finished): sessions that were trained to the end
+// now carry what the app really saves: reps, weight, a workout id and the Finish record. Assertions unchanged.
+const train = (S, k, hm, end) => { const id = k; S.sessions.push({ at: at(k, hm), ex: 'squat', kg: 40, reps: 8, workoutId: 'w-' + id, opportunityId: 'o-' + id });
+  (S.opportunities ||= []).push({ id: 'o-' + id, workoutId: 'w-' + id, day: k, slot: 'pm', status: 'completed', at: at(k, end), rev: 1, kind: 'strength' }); };
 const status = (S, k) => PMA.opportunities(S, k, k)[k]?.[0]?.status;
 
 {
@@ -23,9 +27,9 @@ const status = (S, k) => PMA.opportunities(S, k, k)[k]?.[0]?.status;
   check('"Skipping today" replaces it (one answer per day) → missed', status(S, mon) === 'missed' && S.oppLog.length === 1);
   check('…which is a real miss', PM.daySummary(PM.cleanRow({ opps: PMA.opportunities(S, mon, mon)[mon] })).done === 0);
   check('planAnswer reads today\'s answer', PMA.planAnswer(S, t) === 'missed' && PMA.planAnswer(S, t + DAY) === null);
-  S.sessions.push({ at: at(mon, '19:00'), ex: 'squat' });
+  train(S, mon, '19:00', '19:40');
   check('trained later the same day anyway → completed (what happened wins)', status(S, mon) === 'completed');
-  S.sessions = [];
+  S.sessions = []; S.opportunities = [];
   PMA.answerPlan(S, null, t);
   check('Undo takes the answer back → unknown again', status(S, mon) === 'unknown' && !S.oppLog.length);
   check('only real answers are accepted', PMA.answerPlan(S, 'banana', t) === undefined && PMA.answerPlan(S, 'unknown', t) === undefined && !S.oppLog.length);
@@ -37,7 +41,7 @@ const status = (S, k) => PMA.opportunities(S, k, k)[k]?.[0]?.status;
 {
   const S = person();
   for (let w = 0; w < 3; w++) {
-    S.sessions.push({ at: at(key(mon, 7 * w), '18:40'), ex: 'squat' });
+    train(S, key(mon, 7 * w), '18:40', '19:20');
     PMA.answerPlan(S, 'rescheduled', at(key(mon, 7 * w + 2), '08:00'));
     PMA.answerPlan(S, 'missed', at(key(mon, 7 * w + 4), '08:00'));
   }
