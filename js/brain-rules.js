@@ -54,6 +54,11 @@ export const RULES = Object.freeze([
   { id: 'safety.urgent-bloods', tier: 1, area: 'bloods', blocksIncrease: true, why: ['bloodUrgent'], when: { s: 'bloodUrgent' }, set: { intensity: 'rest' },
     card: C('One of your blood results needs a doctor soon. Please book an appointment before hard training.', 'doctor') },
   { id: 'safety.doctor-flag', tier: 1, area: 'bloods', blocksIncrease: true, why: ['doctorFlag'], when: { s: 'doctorFlag' }, set: { session: 'no-hiit' } },
+  // 23 Dec 2026 (audit §6): `set: {}` is deliberate for this rule and rehab.protect. They change nothing by themselves;
+  // they HOLD: no rule, coach override or learned adjustment may add weight or a set while they fire. Inside the brain
+  // that was already true (a tier ≤ 2 rule makes a "flag day"). Outside it, it was not: with no change to report,
+  // planAdjust() returned null and the learned layer could still add a set. planAdjust() now carries `noIncrease`
+  // for every fired rule marked blocksIncrease, and js/personal.js combine() honours it.
   { id: 'safety.pregnancy', tier: 1, area: 'cycle', blocksIncrease: true, why: ['pregnant'], when: { s: 'pregnant' }, set: {} },
   { id: 'safety.low-energy', tier: 1, area: 'nutrition', blocksIncrease: true, why: ['ea', 'kcal'], when: { s: 'ea', f: 'low', op: '==', v: true }, set: { food: 'eat-enough', volume: 'less' } },
   { id: 'safety.extreme-heat', tier: 1, area: 'heat', blocksIncrease: true, why: ['heat'], when: { s: 'heat', op: '==', v: 'extreme' }, set: { intensity: 'lighter', session: 'indoor-or-early', recovery: 'fluids' } },
@@ -63,6 +68,9 @@ export const RULES = Object.freeze([
   // 14 Dec 2026 5/5 work (brain): HRV changes the plan only when it is low for more than one night: the 7-night average
   // below the person's normal by more than her own usual week-to-week spread, or two very low nights running
   // (js/brain-signals.js hrvTrend, which cites the HRV-guided training studies). One low night alone was mostly noise.
+  // 23 Dec 2026 (audit §10): the sleep lines below are judgement [J], not cited cut-offs. Under 6 h is "short" and
+  // under 5 h "very short" in this app; the personal rule (1.5 of her own spreads and at least 1 h under her usual) is
+  // also [J]. They only ease a day or suggest an earlier night. Listed for a sleep clinician in docs/clinical-review/mind.md.
   { id: 'recovery.hrv-and-sleep', tier: 2, area: 'recovery', why: ['hrv', 'sleep'], when: { all: [{ s: 'hrv', f: 'steadyLow', op: '==', v: true }, { s: 'sleep', op: '<', v: 6 }] }, set: { intensity: 'lighter', volume: 'less' } },
   { id: 'recovery.hrv-low', tier: 2, area: 'recovery', why: ['hrv'], when: { s: 'hrv', f: 'steadyLow', op: '==', v: true }, set: { intensity: 'lighter' } },
   { id: 'recovery.rhr-high', tier: 2, area: 'recovery', why: ['rhr'], when: { all: [{ s: 'rhr', f: 'dev', op: '>=', v: 5 }, { s: 'rhr', f: 'z', op: '>=', v: 2 }] }, set: { intensity: 'lighter' } },

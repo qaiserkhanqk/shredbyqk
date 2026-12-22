@@ -249,7 +249,14 @@ function patternPerson(cycles = 3, hits = 3) {
   ok('support uses the existing wording', d.cards[0]?.text === BP.SUPPORT_TEXT && /You don't have to carry this on your own/.test(BP.SUPPORT_TEXT));
   ok('no clinical label', !/depress|anxiety|disorder/i.test(BP.SUPPORT_TEXT));
   const short = base(); for (let i = 0; i < 6; i++) short.moodLog.push({ day: back(i), mood: 1 });
-  ok('6 low days is not 2 weeks', !decide(short).cards.some(c => c.kind === 'support'));
+  // 23 Dec 2026, deliberate change (audit fixes-mind-cycle.md §1): Home and Mind share js/mood.js sustainedLow, and 5 low
+  // check-ins in a row count [J]. Was: '6 low days is not 2 weeks' → no support card. Now the card shows, with wording
+  // that does not say "two weeks". 4 low days still shows nothing.
+  ok('6 low check-ins in a row → support card, without "two weeks"', decide(short).cards[0]?.kind === 'support' && decide(short).cards[0].text === BP.SUPPORT_TEXT_RUN && !/two weeks/.test(BP.SUPPORT_TEXT_RUN));
+  const four = base(); for (let i = 0; i < 4; i++) four.moodLog.push({ day: back(i), mood: 1 });
+  ok('4 low days: no support card yet', !decide(four).cards.some(c => c.kind === 'support'));
+  const lowOnly = base(); for (let i = 0; i < 14; i++) lowOnly.moodLog.push({ day: back(i), mood: i % 3 === 2 ? 3 : 2 });
+  ok('two weeks of "Low" (never the lowest face) → support card', decide(lowOnly).cards[0]?.kind === 'support');
 }
 
 /* ---- DNA slot ---- */

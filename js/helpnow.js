@@ -2,13 +2,16 @@
 // The help screen works offline from numbers bundled in the app (js/safety.js). Nothing here is sent anywhere,
 // scored, or used to guess how someone feels. The emergency wording needs clinical review before release
 // (docs/review/implementation-ledger.md); the numbers must be checked against official sources before every release.
+import { healthFlagsOf } from './health-profile.js';
 import { NUMBERS } from './safety.js';
 
 /** When the numbers below were last checked against official sources (js/safety.js header). */
 export const CHECKED = '2026-12-06';
 export const COUNTRIES = Object.freeze([
-  { id: 'uae', label: 'UAE', lines: [['Ambulance', NUMBERS.uae.ambulance], ['Police', NUMBERS.uae.police]] },
-  { id: 'pakistan', label: 'Pakistan', lines: [['Rescue (ambulance)', NUMBERS.pakistan.ambulance], ['Police', NUMBERS.pakistan.police]], note: '1122 covers all of Punjab but only parts of other provinces, so 15 is shown too.' },
+  // 23 Dec 2026: a mental-health line added under the emergency numbers for the UAE and Pakistan (js/safety.js has the
+  // page and date for each). Emergency numbers stay first. Not phoned yet: on QK's list before launch.
+  { id: 'uae', label: 'UAE', lines: [['Ambulance', NUMBERS.uae.ambulance], ['Police', NUMBERS.uae.police], ['Mental health support line, any time (Abu Dhabi Department of Health)', NUMBERS.uae.mentalHealth]] },
+  { id: 'pakistan', label: 'Pakistan', lines: [['Rescue (ambulance)', NUMBERS.pakistan.ambulance], ['Police', NUMBERS.pakistan.police], ['Mental health helpline (Taskeen)', NUMBERS.pakistan.mentalHealth], ['Counselling helpline (Rozan)', NUMBERS.pakistan.counselling]], note: '1122 covers all of Punjab but only parts of other provinces, so 15 is shown too.' },
   { id: 'uk', label: 'UK', lines: [['Emergency', NUMBERS.uk.emergency], ['Samaritans, any time', NUMBERS.uk.samaritans]] },
   { id: 'us', label: 'USA', lines: [['Suicide and crisis line', NUMBERS.us.crisis], ['Emergency', NUMBERS.us.emergency]] },
   // Widely published national emergency numbers, not yet checked like the four above (js/safety.js): `unchecked`.
@@ -67,8 +70,8 @@ export const SMALL_STEPS = Object.freeze(['Drink a glass of water', 'Step outsid
  *  declared kidney or heart condition, or blood-pressure medicine: the same rule as js/brain-today.js fluidText), and
  *  seated versions when they chose seated only (Profile, S.profile.seated). */
 export function smallSteps(S) {
-  const p = S?.profile || {}, h = p.health || {}, f = new Set([...(p.healthFlags || []), ...(S?.food?.supp?.flags || [])]);
-  const fluid = !!(p.fluidLimit || h.bpMeds || f.has('kidney') || f.has('heart')), seated = !!p.seated;
+  const p = S?.profile || {}, f = healthFlagsOf(S); // the one shared reader (js/health-profile.js, 23 Dec 2026)
+  const fluid = !!(p.fluidLimit || f.has('bpMeds') || f.has('bp') || f.has('kidney') || f.has('heart')), seated = !!p.seated;
   return SMALL_STEPS.filter(s => !(fluid && /\bdrink\b/i.test(s))).map(s => !seated ? s
     : s === 'Stand up and stretch your arms' ? 'Stretch your arms up where you sit'
       : s === 'Step outside or open a window for two minutes' ? 'Open a window or look outside for two minutes' : s);

@@ -182,3 +182,5 @@ export function forecast(S, pats, { now = Date.now(), cycle = null } = {}) {
 
 /** Low mood for 2+ weeks: the app's existing support wording (js/moodui.js care card), never a clinical label. */
 export const SUPPORT_TEXT = 'Your mood has been low on most days for two weeks. You don\'t have to carry this on your own. Talking to someone you trust today, a friend, family or a doctor, is a good next step.';
+// 23 Dec 2026: the same card after 5 low check-ins in a row (js/mood.js sustainedLow, by: 'run'), where "two weeks" would not be true.
+export const SUPPORT_TEXT_RUN = 'Your mood has been low for several check-ins in a row. You don\'t have to carry this on your own. Talking to someone you trust today, a friend, family or a doctor, is a good next step.';

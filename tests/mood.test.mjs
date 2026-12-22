@@ -53,6 +53,20 @@ const NOW = at(30, 21);
   check('care: still closed as the same run goes on', MD.careDue({ ...S }, at(31, 21)) === null);
   const S2 = { moodLog: [...L([28, 1], [29, 1], [30, 1]), { day: '2026-12-31', mood: 4 }, { day: '2027-01-01', mood: 1 }, { day: '2027-01-02', mood: 1 }, { day: '2027-01-03', mood: 1 }], moodCare: S.moodCare };
   check('care: a new run after a better day shows it again', MD.careDue(S2, new Date(2027, 0, 3, 21).getTime())?.days === 3);
+  // 23 Dec 2026 (audit fixes-mind-cycle.md §1): the second, broader trigger. The first one above is unchanged.
+  const lows = L(...Array.from({ length: 14 }, (_, i) => [17 + i, 2]));
+  check('sustained: two weeks of "Low" (never the lowest face) → the care card', MD.lowStreak(lows, NOW).days === 0 && MD.careDue({ moodLog: lows }, NOW)?.kind === 'sustained' && MD.careDue({ moodLog: lows }, NOW).low === 14);
+  check('sustained: more than half of 7+ logged days', MD.sustainedLow(L([17, 2], [19, 4], [21, 2], [23, 2], [25, 4], [27, 2], [29, 4], [30, 2]), NOW)?.by === 'share' && MD.sustainedLow(L([17, 2], [19, 4], [21, 2], [23, 4], [25, 4], [27, 2], [29, 4], [30, 2]), NOW) === null);
+  check('sustained: exactly half is not "more than half"', MD.sustainedLow(L([17, 2], [19, 4], [21, 2], [23, 4], [25, 2], [27, 4], [29, 2], [30, 4]), NOW) === null);
+  check('sustained: 5 low check-ins in a row count, 4 do not', MD.sustainedLow(L([26, 2], [27, 1], [28, 2], [29, 2], [30, 2]), NOW)?.by === 'run' && MD.sustainedLow(L([27, 1], [28, 2], [29, 2], [30, 2]), NOW) === null);
+  check('sustained: a stale run (latest check-in over 3 days old) does not count', MD.sustainedLow(L([20, 2], [21, 2], [22, 2], [23, 2], [24, 2]), NOW) === null);
+  check('sustained: days older than 14 do not count, and an unlogged day is never "low"', MD.sustainedLow(L([1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1]), NOW) === null);
+  check('care: the 3-lowest streak still comes first, in its old shape', (r => r.days === 3 && r.kind === undefined)(MD.careDue({ moodLog: [...lows.slice(0, 11), ...L([28, 1], [29, 1], [30, 1])] }, NOW)));
+  const S4 = { moodLog: lows }; MD.closeCare(S4, NOW);
+  check('sustained: "Thanks" hides it for 7 days, then it may show again', MD.careDue(S4, NOW + 6 * 864e5) === null && MD.careDue({ ...S4, moodLog: L(...Array.from({ length: 14 }, (_, i) => [24 + i, 2])) }, NOW + 7 * 864e5 + 1)?.kind === 'sustained');
+  const S5 = { moodLog: [...lows.slice(0, 11), ...L([28, 1], [29, 1], [30, 1])] }; MD.closeCare(S5, NOW);
+  check('care: closing while both rules hold closes both (the card really goes)', MD.careDue(S5, NOW) === null && S5.moodCare.closed === '2026-12-28' && S5.moodCare.sustainedAt === NOW);
+  check('coach count unchanged: nothing is sent for the sustained rule', MD.forSync({ moodLog: lows }, NOW) === null);
 }
 
 // Coach flag: numbers only

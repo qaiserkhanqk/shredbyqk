@@ -7,8 +7,21 @@
 // Pakistan 1122 covers all of Punjab but only parts of Sindh and other provinces (2026-12-06), so 15 is always shown too.
 
 export const NUMBERS = Object.freeze({
-  uae: { ambulance: '998', police: '999' },
-  pakistan: { ambulance: '1122', police: '15' },
+  // Mental-health lines (23 Dec 2026 audit, fixes-mind-cycle.md §2). Each was read on the operator's own page on the
+  // date given. None has been phoned. QK MUST PHONE-CHECK EACH ONE BEFORE LAUNCH, and again every three months [J].
+  //   uae.mentalHealth  800 725462 (800-SAKINA), 24 hours, Arabic and English. Department of Health, Abu Dhabi, news
+  //     page dated 3 Mar 2026, opened 22 Dec 2026:
+  //     https://www.doh.gov.ae/en/news/doh-activates-247-mental-health-support-hotline-800-sakina-(725462)
+  //     An Abu Dhabi authority's line; the page does not say whether it serves callers in other emirates. Ask when phoning.
+  //   pakistan.mentalHealth  +92 316 827 5336, Taskeen Health Initiative (a Pakistani mental-health non-profit). Shown
+  //     as "Our Helpline" in the header of https://taskeen.org/ , opened 22 Dec 2026. Hours are not on that page.
+  //   pakistan.counselling  0304 111 1741, Rozan Counseling Helpline. Shown in the header of https://rozan.org/ , opened
+  //     22 Dec 2026. Hours are not on that page.
+  // NOT added, because no official page stating it could be opened on 22 Dec 2026 (search results and news only):
+  //   UAE 800 4673 (800-HOPE; hope.hw.gov.ae did not resolve, u.ae's mental-health page does not list it),
+  //   Pakistan 1166 (federal health helpline) and Umang (its site returned only a bot check).
+  uae: { ambulance: '998', police: '999', mentalHealth: '800 725462' },
+  pakistan: { ambulance: '1122', police: '15', mentalHealth: '+92 316 827 5336', counselling: '0304 111 1741' },
   uk: { emergency: '999', samaritans: '116 123' },
   us: { crisis: '988', emergency: '911' },
   // Single national emergency numbers, widely published (added 13 Dec 2026 review, mind.md M02, so a profile that says

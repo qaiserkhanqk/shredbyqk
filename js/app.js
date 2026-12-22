@@ -118,7 +118,14 @@ import * as prog from './progression.js';
 import * as brief from './brief.js';
 import { icsFor, dueToday, upcomingTraining, missesInRow, noReminderTime, TRAIN_ID_BASE, TRAIN_MAX } from './reminders.js';
 import * as EXP from './experiment.js';
-import { notifyLevel } from './signals.js';
+import { notifyLevel, setCyclePeriods } from './signals.js';
+import * as cycleCareUI from './cycle-care-ui.js'; // one card for a hard cycle day (23 Dec 2026)
+import { oneReason } from './one-reason.js';
+import * as rewardLoop from './reward-loop.js';
+import { distressed as moodDistressed } from './mood.js';
+import { coachFacts } from './coach-context.js';
+import { foodHook as cycleFoodHook } from './cycle-care.js';
+import { waterGoal as waterGoalUnits } from './weekly.js';
 import * as refresh from './refresh.js';
 import { CLOUD, cloudOn } from './cloud-config.js';
 import { loadPlaces } from './menus.js';
@@ -404,7 +411,7 @@ ErrorLog.install();
 initCalm({ S, persist: () => persist(), toast: m => toast(m) });
 try { initMindPlus({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), startCalm: o => { tab('calm'); startCalmNow(o); }, save: (n, t, ty) => saveFile(n, t, ty), refresh: () => { try { renderMood(); } catch {} } }); } catch (e) { console.warn('mind plus', e); }
 initVitals({ S, persist: () => persist(), toast: m => toast(m) });
-initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), extras: () => ({ cycleOn: readFlags().cycleTracking, ramadanFemale: S.profile?.sex === 'female' && personal.ramadanOn(S.profile) }), onExtras: () => { try { dayBrainUI.refresh({ force: true }); } catch {} } });
+initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), extras: () => ({ cycleOn: readFlags().cycleTracking, skip: cycleCareUI.answeredToday(), ramadanFemale: S.profile?.sex === 'female' && personal.ramadanOn(S.profile) }), onExtras: () => { try { dayBrainUI.refresh({ force: true }); } catch {} } });
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
 try { initSleep({ S, persist: () => persist() }); } catch (e) { console.warn('sleep', e); }
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
@@ -456,7 +463,8 @@ function doneFacts() {
   if (!program && days.length) for (let i = 1; i <= 7; i++) { const wd = (new Date().getDay() + i) % 7; if (days.includes(wd)) { nextPlanned = i === 1 ? 'tomorrow' : names[wd]; break; } }
   let walk = null; try { walk = walkMod.walkSummary(S.food?.steps || {}, +S.profile.heightCm || null, Date.now(), { weightKg: +S.profile.weightKg || null, age: +S.profile.age || null, since: S.profile.startedAt || 0 }); } catch {}
   // With a programme, the week is the programme's week (same numbers as the Train tab); otherwise the weekly goal.
-  return { streak: store.streak(S), weekDone: program ? program.doneThisWeek : store.thisWeek(S), weekGoal: program ? program.perWeek : S.profile.weeklyGoal || 4, cleanBefore, cleanAfter, program, nextPlanned, walk };
+  // 23 Dec 2026 (audit §9): ill days, rest days the app set and a rest she chose never end the count; quiet for anyone the distressed() rule covers (js/reward-loop.js).
+  return { streak: rewardLoop.onPlanDays(store.activeDays(S), S.plan?.days || [], rewardLoop.excusedDays(S, (() => { try { return JSON.parse(localStorage.getItem(rewardLoop.REST_OK_KEY) || '[]'); } catch { return []; } })())), quiet: (() => { try { return moodDistressed(S); } catch { return false; } })(), weekDone: program ? program.doneThisWeek : store.thisWeek(S), weekGoal: program ? program.perWeek : S.profile.weeklyGoal || 4, cleanBefore, cleanAfter, program, nextPlanned, walk };
 }
 initReport({ S, persist: () => persist(), lib: LIB, say: (t, o) => say(t, o) });
 $('#labDemo').onclick = async () => { await labMod(); const { demoVideos4 } = await import('./lab-demo.js'); if (!$('#labName').value) $('#labName').value = 'Demo athlete'; window.__qkLab.analyse(demoVideos4()); };
@@ -511,7 +519,7 @@ initChanged({ get S() { return S; }, persist: () => persist(), toast: m => toast
   todayChange: () => { const d = S.program && programDay(); if (d?.day) openTodayChange(d); else { tab('train'); setTimeout(() => $('#planTime')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); } },
   stop: () => { if (S.wl) endWorkout(); else toast('Nothing is running. Rest is always fine.'); },
   forward: () => { tab('train'); setTimeout(() => { try { renderBarrier(); $('#barrierCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {} }, 60); } });
-initHelp({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), brain: () => brainMod(), syncNow: () => syncNow() });
+initHelp({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), brain: () => brainMod(), syncNow: () => syncNow(), mindCtx: () => ({ hrvLow: dayBrainUI.current?.()?.signals?.hrv?.steadyLow === true }) }); // mindCtx: a steady low HRV puts slow breathing first in Mind (js/mind-adapt.js offer)
 // "Change my plan" hands over to today's Keep / Shorter / Move / Rest sheet (openTodayChange); with no session today, Training.
 initTalk({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), syncNow: () => syncNow(), uid: () => (cloud?.signedIn ? cloud.uid : null), // uid: Ask QK's account check (js/askqk.js, 20 Dec 2026)
   assistant: o => openAssistant(o), coach: () => { try { const uid = cloud?.signedIn ? cloud.uid : null; return { n: uid ? INBOX.unread(S, uid).length : 0, from: S.cloud?.coach || 'your coach' }; } catch { return { n: 0 }; } }, openCoach: () => openCoachInbox(), changePlan: () => { const d = S.program && programDay(); if (d?.day && !d.doneToday) { tab('today'); openTodayChange(d); return true; } tab('train'); toast('No session planned today. Change your training days in Me › Settings.'); return false; } });
@@ -1084,7 +1092,13 @@ function todayAdjust(o = {}) {
   const r = readyToday();
   // o.own: a weight the person set themselves. The comeback ramp is the app's own suggestion, so it doesn't override
   // their number; safety limits (how they feel, sore spot, urgent bloods, kit) still do (13 Dec 2026 review, T01).
-  return bpUI.adjust(personal.combine(r && r.load < 1 ? r : null, lighterToday() ? CYCLE_LIGHTER : null, o.own ? null : personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []), (() => { try { return learnMod.adjust(learnedNow()); } catch { return null; } })(), (() => { try { return dayBrainUI.planAdjust(); } catch { return null; } })(), rehabAdjustNow(), TG.conditionAdjust(condNow()))); // an urgent blood result: no added sets that week
+  // 23 Dec 2026 (audit §6): one decision, one explanation. Every source still counts (lightest weight, fewest sets),
+  // but the member reads one reason: the note of the source that set today's weight (js/one-reason.js).
+  const brain = (() => { try { return dayBrainUI.planAdjust(); } catch { return null; } })();
+  const parts = [r && r.load < 1 ? r : null, lighterToday() ? CYCLE_LIGHTER : null, o.own ? null : personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []), (() => { try { return learnMod.adjust(learnedNow()); } catch { return null; } })(), brain, rehabAdjustNow(), TG.conditionAdjust(condNow())]; // same order as before, so the numbers and level are unchanged
+  const all = personal.combine(...parts);
+  // For the wording, her own check-in and choice come first, then the app's reading of the day, then the standing ramps.
+  return bpUI.adjust(all ? { ...all, note: oneReason([parts[0], parts[1], brain, ...parts.slice(7), ...parts.slice(2, 6)]) } : null); // an urgent blood result: no added sets that week
 }
 // One exercise's weight today: the day's adjustment, 80% for two weeks after a sore spot clears, the home-weights ceiling.
 function adjustKg(id, kg, cls, o = {}) {
@@ -1132,7 +1146,17 @@ bpUI.initBloodsPlan({ S: () => S, LIB, persist: () => persist(), cloud: () => { 
 cnUI.initConnections({ S: () => S, persist: () => persist(), go: id => tab(id), toast: t => toast(t), onChange: () => { try { renderToday(); } catch {} } });
 askUI.initTrainAsk({ S: () => S, persist: () => persist(), toast: t => toast(t), onChange: () => { try { renderToday(); } catch {} }, decision: () => dayBrainUI.decision() });
 // The daily brain reads blood results and the cycle through these (js/brain-signals.js); without them those rules never fire.
-setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S).filter(x=>x.id!=="ferritin" || x.band==="urgent"), S.profile?.sex), getCycleSignals: async () => cycleForBrain(await hormonesCycleSignals()) });
+setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S).filter(x=>x.id!=="ferritin" || x.band==="urgent"), S.profile?.sex), getCycleSignals: async () => cycleCareUI.withOffer(cycleForBrain(await hormonesCycleSignals())) });
+// Cycle care (js/cycle-care-ui.js): Training's one card for a hard cycle day; reads today's entry from the encrypted store.
+cycleCareUI.initCycleCare({ S: () => S, cycle: () => cycleMod(), flags: () => readFlags(), dayKey: t => dayKey(t),
+  deficit: () => { try { const t = N.targets(S.profile), m = N.maintenance(S.profile); return !!(t && m && t.kcal < m.tdee - 100); } catch { return false; } } });
+// One period record (23 Dec 2026): with Cycle tracking on, the weigh-in logic reads period starts from the Cycle log,
+// held in memory only (js/signals.js setCyclePeriods). Never copied into S.
+function refreshWeighInPeriods() {
+  if (!readFlags().cycleTracking) return setCyclePeriods(null);
+  cycleMod().then(m => m.periodStartsForHair()).then(st => setCyclePeriods(st)).catch(() => setCyclePeriods(null));
+}
+try { setTimeout(refreshWeighInPeriods, 4000); if (typeof BroadcastChannel !== 'undefined') new BroadcastChannel('shred-cycle').addEventListener('message', () => refreshWeighInPeriods()); } catch { /* older browsers: refreshed when Training draws */ }
 dayBrainUI.initBrainToday({ S: () => S, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), cycleOn: () => readFlags().cycleTracking, rehabArea: () => COND[S.rehab?.active?.cond]?.area || null, tempC: () => wxToday().tempC, weatherLine: od => wxToday(od).note + (S.prefs?.weather ? '' : ' Local forecast is off.'),
   weatherOn: () => S.prefs?.weather === true,
   // On sends only the rough location of the city chosen for prayer times (Me > Profile) to the forecast service.
@@ -3732,7 +3756,10 @@ function assistCtx() {
     food: chatFoodToday(),
     week: { done: new Set(real.filter(x => x.at >= wk.getTime()).map(x => dayKey(x.at))).size, goal: S.profile.weeklyGoal || days.length || 0 },
     daysSinceWeighIn: weights.length ? Math.floor((Date.now() - Math.max(...weights)) / 864e5) : null,
-    rehab: null,
+    // 23 Dec 2026 (audit §8): today's health picture, minimised (js/coach-context.js). Built and read on the phone.
+    rehab: (() => { const rp = S.rehab?.active, c = rp && COND[rp.cond]; return c ? { name: c.name, due: false } : null; })(),
+    health: (() => { try { const rp = S.rehab?.active, c = rp && COND[rp.cond], fh = cycleFoodHook(S, Date.now());
+      return coachFacts(S, { adjust: todayAdjust(), brain: dayBrainUI.current?.() || null, rehab: c ? { name: c.name, phase: (rp.phase || 0) + 1, phases: c.phases?.length } : null, cycleHardDay: readFlags().cycleTracking ? !!fh.hardDay : null }); } catch { return null; } })(),
     mind: journey.MIND_LINE[area]?.replace(/^Mind( first)?: /, '') || null,
     prayer: (i => i && { city: i.city, ramadan: i.ramadan, list: prayer.PRAYERS.map(k => ({ name: prayer.NAMES[k], time: prayer.fmtTime(i.times[k]) })),
       next: { name: i.next.name, time: prayer.fmtTime(i.next.at), in: prayer.fmtIn(i.next.inMin) }, suhoor: i.fast && prayer.fmtTime(i.fast.suhoorEnds), iftar: i.fast && prayer.fmtTime(i.fast.iftar) })(prayerInfo(now)),
@@ -3747,7 +3774,7 @@ function coachCtx() {
   return {
     now, goal: S.profile.goal, urgent: (() => { try { return !!urgentToday(S); } catch { return false; } })(), weights: (S.food?.weights || []).map(w => ({ at: w.at, kg: +w.kg })),
     week: { done: days.filter(k => k >= dayKey(wk.getTime())).length, goal: S.profile.weeklyGoal || S.plan?.days?.length || 0, key: dayKey(wk.getTime()) },
-    sessionsTotal: days.length, proteinStreak: streak, checkins: (S.readiness || []).filter(r => r.from === 'workout'), feel: (S.readiness || []).filter(r => r.from !== 'workout'), workoutNotes: (S.workoutNotes || []).slice(-3), mind: (S.mindLog || []).slice(-1)[0] || null, usual: (() => { try { return chatUsual(); } catch { return null; } })(), water: (() => { const u = S.food?.water?.[dayKey(Date.now())] || 0, kg = +S.profile.weightKg; return kg > 30 ? { litres: Math.round(u * 25) / 100, goalL: Math.round(Math.min(16, Math.max(8, Math.round(kg * 35 / 250))) * 25) / 100 } : null; })(),
+    sessionsTotal: days.length, proteinStreak: streak, checkins: (S.readiness || []).filter(r => r.from === 'workout'), feel: (S.readiness || []).filter(r => r.from !== 'workout'), workoutNotes: (S.workoutNotes || []).slice(-3), mind: (S.mindLog || []).slice(-1)[0] || null, usual: (() => { try { return chatUsual(); } catch { return null; } })(), water: (() => { const u = S.food?.water?.[dayKey(Date.now())] || 0, kg = +S.profile.weightKg; return kg > 30 ? { litres: Math.round(u * 25) / 100, goalL: Math.round(waterGoalUnits(kg) * 25) / 100 } : null; })(), // 23 Dec 2026: one water goal (js/weekly.js waterGoal), no second copy of the formula
   };
 }
 // Muhammad as PA (js/pa.js): "I play cricket, I'm a fast bowler" sets up that sport plan straight away, like the
@@ -9349,12 +9376,11 @@ document.addEventListener('change', e => { if (e.target.id === 'scenPick') { sce
    The card text comes from the encrypted cycle store each time; nothing of it is kept in S or synced. */
 async function renderEnergyCard() {
   const box = $('#energyCard'); if (!box) return;
-  let c = null; try { c = readFlags().cycleTracking ? await (await cycleMod()).energyCard() : null; } catch { c = null; }
-  box.hidden = !c; if (!c) { box.innerHTML = ''; return; }
-  box.innerHTML = `<span class="eyebrow">Energy</span><b>${esc(c.title)}</b><p class="small" style="margin:0">${esc(c.text)}</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap">${c.offer
-      ? `<button type="button" class="cta small" data-energy="lighter">Lighter session</button>${c.rest ? '<button type="button" class="ghost small" data-energy="rest">Rest today</button>' : ''}<button type="button" class="ghost small" data-energy="keep">Keep the plan</button>`
-      : [['low', 'Lower than usual'], ['usual', 'Usual'], ['high', 'Higher than usual']].map(([v, l]) => `<button type="button" class="ghost small" data-energy="energy" data-v="${v}">${l}</button>`).join('')}</div>`;
+  // 23 Dec 2026: one card for a hard cycle day (js/cycle-care.js). It carries the energy card's offer, what can help,
+  // and any "worth a doctor's check" line; the daily brain's cramps offer stands down when this one shows (one offer a day).
+  let c = null; try { c = await cycleCareUI.today(); } catch { c = null; }
+  try { refreshWeighInPeriods(); } catch { /* the weight screen falls back to its own record */ }
+  box.hidden = !c; box.innerHTML = c ? cycleCareUI.cardHTML(c) : '';
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-energy]'); if (!b) return;

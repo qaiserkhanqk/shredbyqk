@@ -132,7 +132,7 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
     ${w.prs.length ? `<div class="done-prs"><span class="eyebrow">Personal bests</span>${w.prs.map(p => `<div class="done-pr"><span class="m">${medal(p)}</span><span><b>${esc(p.name)}</b><br><span class="small">${esc(p.text)}${p.was ? ` (was ${p.was}${p.kind === 'reps' ? '' : ' kg'})` : ''}</span></span></div>`).join('')}</div>` : ''}
     ${badges.length ? `<div class="done-badges"><span class="eyebrow">Earned today</span><div class="done-badge-row">${badges.map(b => `<div class="done-badge"><span class="e" aria-hidden="true">${b.icon}</span><b>${esc(b.name)}</b><span class="muted small">${esc(b.why)}</span></div>`).join('')}</div></div>` : ''}
     <div class="done-loop">
-      <div class="done-streak"><span class="e" aria-hidden="true">🔥</span><span><b class="num">${r.streak || 1}</b><span class="muted small">${r.streak >= 2 ? 'days on plan' : 'day · new streak'}</span></span></div>
+      ${r.quiet ? '' : `<div class="done-streak"><span class="e" aria-hidden="true">🌱</span><span><b class="num">${r.streak || 1}</b><span class="muted small">${r.streakLabel}</span></span></div>`}
       <div class="done-goal" aria-label="${Math.min(r.week.done, r.week.goal)} of ${r.week.goal} sessions this week"><span class="dots" aria-hidden="true">${Array.from({ length: r.week.goal }, (_, i) => `<i class="${i < r.week.done ? 'on' : ''}"></i>`).join('')}</span><span class="muted small">${r.week.hit ? 'Weekly goal hit ✓' : `${r.week.done} of ${r.week.goal} this week`}</span></div>
     </div>
     ${r.unlocked.length ? `<ul class="done-unlock">${r.unlocked.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}

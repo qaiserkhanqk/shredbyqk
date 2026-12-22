@@ -40,7 +40,9 @@ let fails = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAI
     check('day 2 of her period: Training asks how her energy is', await p.isVisible('#energyCard') && /How's your energy today/.test(ask) && /Day 2 of the period you logged/.test(ask), ask);
     await p.click('#energyCard [data-energy="energy"][data-v="low"]'); await p.waitForTimeout(900);
     const offer = await p.textContent('#energyCard').catch(() => '');
-    check('she answers "lower than usual": a lighter session is offered, the plan can be kept', /lower energy/.test(offer) && await p.isVisible('#energyCard [data-energy="lighter"]') && await p.isVisible('#energyCard [data-energy="keep"]'), offer);
+    // 23 Dec 2026 (audit, fixes-mind-cycle.md §3): the offer now sits on the one cycle care card (js/cycle-care.js). Its line
+    // reads "You logged low energy today" (was "…lower energy…"), and what can help is behind a fold on the same card.
+    check('she answers "lower than usual": a lighter session is offered, the plan can be kept', /low energy/.test(offer) && await p.isVisible('#energyCard [data-energy="lighter"]') && await p.isVisible('#energyCard [data-energy="keep"]') && (await p.locator('#energyCard .cta').count()) === 1 && (await p.locator('#careHelps').count()) === 1, offer);
     await p.click('#energyCard [data-energy="lighter"]'); await p.waitForTimeout(900);
     check('after choosing, the card goes for the day', !(await p.isVisible('#energyCard')));
     check('the lighter day is set for today only', await p.evaluate(async () => (await import('/js/cycle/ui.js')).lighterToday()));

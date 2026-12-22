@@ -20,13 +20,13 @@ export function setExtra(log, day, key, val) {
   return list;
 }
 /** The folded chips. opts: { cycleOn, ramadanFemale }. */
-export function extrasHTML(cur, { cycleOn = false, ramadanFemale = false } = {}) {
+export function extrasHTML(cur, { cycleOn = false, ramadanFemale = false, skip = [] } = {}) { // skip: scales already answered today in the Cycle log (one flow, 23 Dec 2026)
   if (!cur) return '';
   const x = cur.x || {}, n = Object.keys(x).length;
   const flag = k => `<button type="button" class="mood-chip${x[k] ? ' on' : ''}" data-mood="x:${k}" aria-pressed="${!!x[k]}">${esc(FLAGS[k])}</button>`;
   const scale = k => `<div class="mood-energy" role="group" aria-label="${esc(SCALES[k])}"><span class="muted small">${esc(SCALES[k])}</span>${LEVEL.map((w, v) => `<button type="button" class="mood-chip${x[k] === v ? ' on' : ''}" data-mood="x:${k}=${v}" aria-pressed="${x[k] === v}">${w}</button>`).join('')}</div>`;
   return `<details class="mood-extras" id="moodExtras"${n ? ' open' : ''}><summary class="muted small">Anything else today?${n ? ` (${n})` : ''}</summary>
     <div class="mood-energy" role="group" aria-label="Today">${flag('ill')}${flag('breakouts')}${ramadanFemale ? flag('notFasting') : ''}</div>
-    ${scale('irritability')}${scale('cravings')}${cycleOn ? scale('cramps') : ''}
+    ${skip.includes('irritability') && x.irritability == null ? '' : scale('irritability')}${skip.includes('cravings') && x.cravings == null ? '' : scale('cravings')}${cycleOn && !(skip.includes('cramps') && x.cramps == null) ? scale('cramps') : ''}
   </details>`;
 }

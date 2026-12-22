@@ -12,9 +12,10 @@
 //   bodyLoad (js/bodyload.js: { days: { key: { s, l, m } } }, the daily Body stress score, phone only) }.
 // (S.brain belongs to the Brain games.) Runs fully on the phone: no AI or third-party calls, for anyone, including under-18s.
 // Pure; tests/daybrain.test.mjs.
+import { healthFlagsOf } from './health-profile.js';
 import { gather, prefsOf } from './brain-signals.js';
 import { RULES, RULE, SETTINGS, RANK, CAP, TIER, test, applies } from './brain-rules.js';
-import { findPatterns, forecast, dayTable, SUPPORT_TEXT } from './brain-patterns.js';
+import { findPatterns, forecast, dayTable, SUPPORT_TEXT, SUPPORT_TEXT_RUN } from './brain-patterns.js';
 import { addDays } from './health.js';
 import * as BO from './brain-outcomes.js';
 import * as BL from './bodyload.js';
@@ -64,8 +65,8 @@ const KIND_ORDER = ['support', 'plan', 'forecast', 'doctor', 'mind', 'habit', 'p
 // asks them to drink more; it points to their own limit (QK intelligence brief I04: preserve fluid restrictions).
 function fluidText(S, setting, value) {
   if (setting !== 'recovery' || value !== 'fluids') return null;
-  const p = S?.profile || {}, h = p.health || {}, f = new Set([...(p.healthFlags || []), ...(S?.food?.supp?.flags || [])]);
-  if (p.fluidLimit || h.bpMeds || f.has('kidney') || f.has('heart')) return 'Keep to the fluid amount your doctor gave you, even in the heat. Train in the cooler part of the day instead';
+  const p = S?.profile || {}, f = healthFlagsOf(S); // the one shared reader (js/health-profile.js, 23 Dec 2026)
+  if (p.fluidLimit || f.has('bpMeds') || f.has('bp') || f.has('kidney') || f.has('heart')) return 'Keep to the fluid amount your doctor gave you, even in the heat. Train in the cooler part of the day instead';
   return null;
 }
 export function decideToday(S, opts = {}) {
@@ -148,14 +149,18 @@ export function decideToday(S, opts = {}) {
 
   // Cards: support first, the plan card, the heads-up, then the rules' own cards (doctor lines before tips). Max 3.
   const cards = [];
-  if (sig.moodLow14) cards.push({ kind: 'support', id: 'mind.support', text: SUPPORT_TEXT });
+  if (sig.moodLow14) cards.push({ kind: 'support', id: 'mind.support', text: sig.moodLow14.by === 'run' ? SUPPORT_TEXT_RUN : SUPPORT_TEXT });
   if (changes.some(c => !c.undone) || lock) cards.push({ kind: 'plan', id: 'plan', ...(coachNote ? { note: `Your coach asked for a harder session. Kept as planned, not harder: ${flagReason(fired)}.` } : {}) });
   // Any sentence about today's plan is built from the FINAL changes (after locks, caps, undo and the coach), never from
   // what a rule hoped to do. Protected (safety rest) days show no optional heads-up at all.
   const hold = changes.some(c => c.tier <= TIER.safety && ['rest', 'rest-day'].includes(c.value));
   const fcText = fc && !hold ? forecastText(fc, day, changes) : null;
   if (fcText) cards.push({ kind: 'forecast', id: `forecast.${fc.kind}`, text: fcText });
-  const ruleCards = fired.filter(r => r.card && !(r.card.offer && (chosen[r.id] || hold))).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
+  // 23 Dec 2026, one offer a day (js/cycle-care.js oneOffer): when Training's cycle card owns today's lighter-session
+  // offer, or she already answered it there, the cramps offer card here stands down. opts.cycle.offerElsewhere is one
+  // boolean set by the app's cycle provider; no cycle data.
+  const elsewhere = r => r.id === 'cycle.period-cramps' && opts.cycle?.offerElsewhere === true;
+  const ruleCards = fired.filter(r => r.card && !(r.card.offer && (chosen[r.id] || hold || elsewhere(r)))).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
   for (const p of pats?.items || []) if (p.kind === 'skin') ruleCards.push({ kind: 'pattern', id: `pattern.${p.id}`, tier: TIER.low, text: `Pattern noticed: ${p.text.replace(/^./, c => c.toLowerCase())}` });
   ruleCards.sort((a, b) => a.tier - b.tier || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.dna - b.dna);
   for (const c of ruleCards) if (!cards.some(x => x.id === c.id) && !(hold && c.tier > TIER.recovery)) cards.push(c);
@@ -251,11 +256,15 @@ export function undo(S, day, setting) {
 /** The plan change for todayAdjust() (js/personal.js combine shape), or null. */
 export function planAdjust(d) {
   const live = (d?.changes || []).filter(c => !c.undone).map(c => ({ c, s: SETTINGS[c.setting]?.[c.value] || {} })).filter(x => x.s.load || x.s.setDelta);
-  if (!live.length) return null;
+  // 23 Dec 2026 (audit §6): a fired rule marked blocksIncrease (pregnancy, a rehab programme, illness, urgent bloods,
+  // low energy intake, extreme heat) holds the plan even when it changes nothing itself: no added set from anywhere.
+  // No note, so a private reason is never shown; the plan simply does not grow today.
+  const noIncrease = (d?.fired || []).some(id => RULE[id]?.blocksIncrease);
+  if (!live.length) return noIncrease ? { level: 'normal', load: 1, setDelta: 0, noIncrease: true } : null;
   const ds = live.map(x => x.s.setDelta || 0), setDelta = ds.some(v => v < 0) ? Math.min(...ds) : Math.max(...ds);
   // A safety rest (illness, urgent bloods) is a hold: no loaded session today, on every screen (review 02B).
   const hold = live.some(x => x.c.tier <= TIER.safety && (x.c.value === 'rest' || x.c.value === 'rest-day'));
-  return { level: live.some(x => (x.s.load || 1) < 0.95) ? 'rest' : 'easy', load: Math.min(...live.map(x => x.s.load || 1)), setDelta, ...(hold ? { hold: true } : {}), note: hold ? 'Rest today: no weights. A walk or gentle mobility is plenty.' : `Today's plan was adjusted: ${live.map(x => x.c.text.split(':')[0].toLowerCase()).join(', ')}.` };
+  return { level: live.some(x => (x.s.load || 1) < 0.95) ? 'rest' : 'easy', load: Math.min(...live.map(x => x.s.load || 1)), setDelta: noIncrease ? Math.min(0, setDelta) : setDelta, ...(noIncrease ? { noIncrease: true } : {}), ...(hold ? { hold: true } : {}), note: hold ? 'Rest today: no weights. A walk or gentle mobility is plenty.' : `Today's plan was adjusted: ${live.map(x => x.c.text.split(':')[0].toLowerCase()).join(', ')}.` };
 }
 
 /* ---------- Coach ---------- */

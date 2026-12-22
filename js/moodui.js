@@ -1,6 +1,7 @@
 // Mood check-in on screen: the card on Mind (faces, energy, a one-line note), the 7/30-day chart, the patterns card
 // (14+ days) and Muhammad's care card after three lowest days in a row; on Home, the evening prompt or the care card.
 // Logic in js/mood.js. Crisis numbers come from js/safety.js, never typed here.
+import { checkinLine } from './cycle-care.js'; // what she taps under "Anything else today?" gets one line back (23 Dec 2026)
 import * as MD from './mood.js';
 import { crisisLine, NUMBERS } from './safety.js';
 import * as BC from './brain-checkin.js';
@@ -85,15 +86,16 @@ function nextStepHTML(mood) {
   return `<div class="mood-next" id="moodNext"><span class="small">${esc(n.line)}</span><button type="button" class="ghost" id="moodNextBtn" ${n.attr}>${esc(n.cta)}</button>${n.tool !== 'gratitude' ? `<button type="button" class="linkbtn small" data-mood="decline:${n.tool}" id="moodNextOff">Don't suggest this</button>` : ''}</div>`;
 }
 
-/** Muhammad's card after three lowest days in a row. */
+/** Muhammad's card after three lowest days in a row, or (23 Dec 2026) a sustained stretch of Low or Very low days
+ *  (js/mood.js careDue). The second kind is a count of her own check-ins and says so; the coach is sent nothing for it. */
 function careCard(st) {
   const linked = !!ctx.S.cloud?.coach && ctx.S.profile?.shareMoodLow === true; // a coach link alone is not consent (QK brief 12 Dec)
   return `<div class="card stack mood-care" id="moodCare" role="region" aria-label="A message from Muhammad">
     <span class="eyebrow">Muhammad</span>
-    <b>The last ${st.days} days have felt really low</b>
+    <b>${st.kind === 'sustained' ? `Low on ${st.low} of the last ${st.logged} days you checked in` : `The last ${st.days} days have felt really low`}</b>
     <p class="small" style="margin:0">Thank you for being honest about it. You don't have to carry this on your own. Talking to someone you trust today, a friend, family or a doctor, is a good next step. QK is here too.</p>
     <p class="small" style="margin:0"><b>If you ever feel unsafe, call now:</b> ${esc(crisisLine('en'))}.</p>
-    ${linked ? '<p class="muted small" style="margin:0">QK can see that your mood has been low for a few days in a row. He never sees your notes.</p>' : ''}
+    ${linked && st.kind !== 'sustained' ? '<p class="muted small" style="margin:0">QK can see that your mood has been low for a few days in a row. He never sees your notes.</p>' : ''}
     <div class="btn-row"><button type="button" class="cta" data-mood="qk">Message QK</button><button type="button" class="ghost" data-mood="help">Find a helpline</button><button type="button" class="linkbtn" data-mood="close">Thanks</button></div>
   </div>`;
 }
@@ -134,7 +136,7 @@ export function renderMood() {
       ${!cur ? `<div class="btn-row mood-optout">${skippedToday(S, now) ? '' : '<button type="button" class="linkbtn" data-mood="skip" id="moodSkip">Skip</button>'}<button type="button" class="ghost" data-go="help" id="moodNeedSupport">I need support</button></div>` : ''}
       ${cur ? `<div class="mood-energy" role="group" aria-label="Energy (optional)"><span class="muted small">Energy</span>${MD.ENERGY.map(x => `<button type="button" class="mood-chip${cur.energy === x.v ? ' on' : ''}" data-mood="energy:${x.v}" aria-pressed="${cur.energy === x.v}">${esc(x.word)}</button>`).join('')}</div>
       <div class="mood-note-row"><input type="text" class="mood-note" id="moodNote" maxlength="${MD.MOOD.noteMax}" placeholder="One line about today (optional)" aria-label="Note about today (optional)" value="${esc(cur.note || '')}"><button type="button" class="ghost" data-mood="note">Save</button></div>
-      <p class="muted small" style="margin:0">Your note stays on this phone.</p>${BC.extrasHTML(cur, ctx.extras?.() || {})}` : ''}
+      <p class="muted small" style="margin:0">Your note stays on this phone.</p>${BC.extrasHTML(cur, ctx.extras?.() || {})}${(l => (l ? `<p class="muted small" style="margin:0" id="moodCareLine">${esc(l)}</p>` : ''))(checkinLine(cur.x, { female: S.profile?.sex === 'female', paused: S.profile?.pregnant === true || S.profile?.breastfeeding === true }))}` : ''}
       ${cur && !st && !flagNow() ? nextStepHTML(cur.mood) : ''}
     </div>
     ${noteSupportHTML(flagNow())}

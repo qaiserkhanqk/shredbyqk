@@ -44,7 +44,7 @@ import { listen, listening, stopListening, canListen } from './listen.js';
 import { canSyncSteps, syncSteps, syncDue, stepsHelp, storeName, askPermission, healthStore } from './activity.js';
 import { searchFatSecret } from './fatsecret.js';
 import { t as tr, setLang, getLang, translate } from './food-ur.js';
-import { readSignals, engagement, cycle, cycleTag, notifyLevel } from './signals.js';
+import { readSignals, engagement, cycle, cycleTag, notifyLevel, periodSource, cycleLogicOn } from './signals.js';
 import * as LNX from './localnotify.js';
 import * as WK from './foodweek.js';
 import { healthWeighIn } from './healthsync.js';
@@ -2464,7 +2464,7 @@ function evaluateNow() {
   // Pre-period weigh-ins are tagged here, on the phone, each time (never stored on the weigh-in): js/signals.js cycleTag.
   const ws = trendWeights(allWeights(ctx.S), adaptState(), p).map(w => cycleTag(ctx.S, w.at) ? { ...w, cyc: true } : w);
   return evaluate({ weights: ws, goal: N.effectiveGoal(p), target: N.targets(p), adapt: adaptState(), avgSteps: avgStepsNow(), rehab: !!ctx.rehab?.(), ramadan: ramadan(),
-    signals: readSignals(ctx.S), female: p.sex === 'female' && !!F().cycleOn, goalKg: +p.goalPlan?.targetKg || null, burn: burnKcal(),
+    signals: readSignals(ctx.S), female: cycleLogicOn(ctx.S), goalKg: +p.goalPlan?.targetKg || null, burn: burnKcal(),
     // The food log goes in so the check-in can size its offer from the real burn (js/energy.js; 14 Dec 2026 5/5 work (food)).
     note: NOTE.currentNote(adaptState()), log: F().log, incomplete: F().incomplete || {}, energy: burnNow() });
 }
@@ -2582,6 +2582,13 @@ function weekNoteHTML(due) {
 // Opt-in, one tap a month, and it stays on this phone (never sent to the server or the coach).
 function cycleHTML() {
   if (ctx.S.profile.sex !== 'female') return '';
+  // 23 Dec 2026, one period record (js/signals.js): with Cycle tracking on, period dates come from the Cycle log, so
+  // this screen does not ask for them a second time. Marking a single day by hand stays.
+  if (periodSource() === 'cycle-log') {
+    const c = cycle(ctx.S), today = FP.dayKey(Date.now()), marked = (F().preDays || []).includes(today), tagged = cycleTag(ctx.S, Date.now());
+    return `<div class="row cycle-row" id="cyFromLog"><span class="muted small">${tagged ? 'Today counts as a day before your period, so the app won\'t lower your targets because of today\'s weigh-in.' : c?.known && c.nextIn > 0 ? `Your period may start in about ${c.nextIn} days. Only an estimate.` : 'Weigh-ins near your period are read gently.'} Period dates come from your Cycle log and stay on this phone.</span>
+    <span class="btn-row">${marked ? '<button type="button" class="ghost" id="cyUnmark">Unmark today</button>' : tagged ? '' : '<button type="button" class="ghost" id="cyMark">Before my period today</button>'}</span></div>`;
+  }
   if (!F().cycleOn) return '<p class="muted small" style="margin:0"><button type="button" class="linkbtn" id="cyOn">Mark the days before my period</button> · optional. The scale can read higher on these days, so the app won\'t lower your targets because of weigh-ins on them. The app doesn\'t send this anywhere.</p>';
   const c = cycle(ctx.S), today = FP.dayKey(Date.now()), marked = (F().preDays || []).includes(today), tagged = cycleTag(ctx.S, Date.now());
   return `<div class="row cycle-row"><span class="muted small">${tagged ? 'Today counts as a day before your period. The scale can read higher on these days; weigh-ins today are marked, and the app won\'t lower your targets because of them.' : c?.known && c.nextIn > 0 ? `Your period may start in about ${c.nextIn} days, going by the dates you\'ve logged. It\'s only an estimate.` : 'Mark the days before your period, or tap when it starts.'}</span>
@@ -2626,7 +2633,7 @@ function onWeightClick(e) {
     recordCheckin();
     if (decision.breakWhy) adaptState().breakSnoozeUntil = Date.now() + 14 * 864e5; // they chose something else: don't re-offer it today
     const why = c.dataset.choice === 'period';
-    if (why && !(F().periods || []).some(t => t > Date.now() - 10 * 864e5)) (F().periods ||= []).push(Date.now());
+    if (why && periodSource() !== 'cycle-log' && !(F().periods || []).some(t => t > Date.now() - 10 * 864e5)) (F().periods ||= []).push(Date.now()); // with Cycle tracking on, the Cycle log is the one record
     const ws = allWeights(ctx.S), chosen = applyChoice({ profile: ctx.S.profile, adapt: adaptState(), decision, choiceId: c.dataset.choice, weight: ws[ws.length - 1]?.kg, burn: burnKcal() });
     decision = null; ctx.persist();
     ctx.toast(chosen.delta ? `New target: ${fmt(N.targets(ctx.S.profile).kcal)} kcal a day` : chosen.steps ? `New step goal: ${fmt(chosen.steps)} a day` : 'Got it. Same plan for another week.');

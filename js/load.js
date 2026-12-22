@@ -1,4 +1,4 @@
-import { acuteChronic, spikeLine } from './loadone.js';
+import { acuteChronic, spikeLine, SPIKE } from './loadone.js';
 // Readiness and training load. Prompts to go easier or hold steady; none of it predicts injury (23 Dec 2026).
 //
 // 1. Morning readiness (Hooper index; Hooper & Mackinnon 1995): sleep quality, fatigue, stress and
@@ -54,7 +54,7 @@ export function readiness(c, history = [], { rhr = null } = {}) {
     score = Math.round(100 - ((h - 4) / 24) * 100); // absolute scale until a personal baseline exists
     basis = 'absolute';
   }
-  if (c.sleepH != null && c.sleepH < 6) score = Math.max(0, score - 10); // short sleep penalty
+  if (c.sleepH != null && c.sleepH < 6) score = Math.max(0, score - 10); // short sleep penalty. Under 6 h and the 10 points are judgement [J] (23 Dec 2026, docs/clinical-review/mind.md)
   const ra = rhrAdjust(rhr);
   if (ra.points) score = Math.max(0, Math.min(100, score + ra.points));
   return { score, hooper: h, basis, rhr: ra };
@@ -73,6 +73,8 @@ export function weekStats(sessions, endT = Date.now()) {
   return { load, days, monotony: +monotony.toFixed(2), strain: Math.round(load * monotony) };
 }
 
+/** The one spike number, re-exported for older readers (js/loadone.js SPIKE). */
+export const SPIKE_RATIO = SPIKE;
 /** This week vs the average of the 3 weeks before. ONE rule for the whole app: js/loadone.js (23 Dec 2026). A prompt, not a predictor. */
 export function loadSpike(sessions, now = Date.now()) {
   const r = acuteChronic(sessions, now);

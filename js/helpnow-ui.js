@@ -25,7 +25,7 @@ export function renderHelp() {
         <div class="help-calls">${c.lines.map(([what, n]) => `<a class="cta help-call" href="${H.tel(n)}" aria-label="Call ${esc(what)}, ${esc(n)}"><span>${esc(what)}</span><span class="num">${esc(n)}</span></a>`).join('')}</div>
         ${c.note ? `<p class="muted small" style="margin:0">${esc(c.note)}</p>` : ''}</div>`).join('')}
       <div class="chip-wrap" role="group" aria-label="Choose your country">${[...H.COUNTRIES, H.LOCAL].map(c => `<button type="button" class="chip${shown.length === 1 && shown[0].id === c.id ? ' on' : ''}" data-helpset="${c.id}" aria-pressed="${shown.length === 1 && shown[0].id === c.id}">${esc(c.id === 'other' ? 'Somewhere else' : c.label)}</button>`).join('')}<a class="chip" href="https://findahelpline.com" target="_blank" rel="noopener">Find a helpline (needs internet)</a></div>
-      <p class="muted small" style="margin:0">${shown.some(c => c.unchecked || !c.lines.length) ? 'Saved in the app, so this works without internet.' : `Numbers checked ${esc(H.CHECKED)}. They are saved in the app, so they work without internet.`}</p>
+      <p class="muted small" style="margin:0">${shown.some(c => c.unchecked || !c.lines.length) ? 'Saved in the app, so this works without internet.' : `Emergency numbers checked ${esc(H.CHECKED)}. They are saved in the app, so they work without internet.`}</p>
     </div>
     <div class="card stack" id="helpTrusted">
       <p style="margin:0"><b>Tell someone you trust.</b> This opens your messages with a draft you can change. Nothing is sent unless you send it.</p>
@@ -54,7 +54,7 @@ function studioHelpHTML(S, shown, st) {
     <div class="card stack help-now st-help-now" id="helpCall">
       <p class="st-help-lead" style="margin:0"><b>If you might hurt yourself, or you are in danger, call now.</b></p>
       ${calls}
-      <p class="st-note" style="margin:0">${shown.some(c => c.unchecked || !c.lines.length) ? 'Saved in the app, so this works without internet.' : `Numbers checked ${esc(H.CHECKED)}. Saved in the app, so they work without internet.`}</p>
+      <p class="st-note" style="margin:0">${shown.some(c => c.unchecked || !c.lines.length) ? 'Saved in the app, so this works without internet.' : `Emergency numbers checked ${esc(H.CHECKED)}. Saved in the app, so they work without internet.`}</p>
       <details class="st-help-where" id="helpWhere"><summary>${one ? `Not in ${esc(one.id === 'other' ? 'this place' : one.label)}?` : 'Somewhere else?'}</summary>
         <div class="chip-wrap" role="group" aria-label="Choose your country" style="margin-top:8px">${[...H.COUNTRIES, H.LOCAL].map(c => `<button type="button" class="chip${one && one.id === c.id ? ' on' : ''}" data-helpset="${c.id}" aria-pressed="${!!one && one.id === c.id}">${esc(c.id === 'other' ? 'Somewhere else' : c.label)}</button>`).join('')}<a class="chip" href="https://findahelpline.com" target="_blank" rel="noopener">Find a helpline (needs internet)</a></div></details>
     </div>
@@ -96,7 +96,12 @@ export function renderMindHelp(next = null) {
   // One two-week support message only: the low-mood care card (js/mood.js careDue) keeps that job, so mind-adapt's own
   // two-week card ('talk') is not shown, and no tool card shows on a day the care card is up. Which two-week rule stays
   // is on the psychologist's sign-off list (docs/research/mind-support-audit-2026-12-14.md).
-  let ma = null; try { ma = careDue(S, Date.now()) ? null : MA.offer(S, Date.now()); if (ma?.id === 'talk') ma = null; } catch { ma = null; }
+  // 23 Dec 2026: the care card now also shows for a sustained stretch of Low days (js/mood.js sustainedLow, the one
+  // rule Mind and Home share), so the talk card is skipped inside offer() instead of being thrown away here, where a
+  // snoozed talk card used to block every tool card. offer() also gets what the phone knows (a steady low HRV).
+  let ma = null; try { MA.score(S, Date.now()); ma = careDue(S, Date.now()) ? null : MA.offer(S, Date.now(), { skipTalk: true, ...(X.mindCtx?.() || {}) }); if (ma?.id === 'talk') ma = null; } catch { ma = null; }
+  // Mind learns what helps: tools she rated "Better" come first, said in one line, with one tap to undo it.
+  let lo = { options: H.options(S), line: null, changed: false }, rep = []; try { lo = MA.learnedOrder(S, H.options(S)); rep = MA.report(S); } catch { /* the usual order */ }
   adaptShown = ma;
   root.innerHTML = `${ma ? `<div class="card stack" id="maCard" data-ma="${ma.id}">
     <b>${esc(ma.title)}</b><p class="small" style="margin:0">${esc(ma.body)}</p>${ma.note ? `<p class="muted small" style="margin:0">${esc(ma.note)}</p>` : ''}
@@ -106,8 +111,10 @@ export function renderMindHelp(next = null) {
     <h2 class="display h2" style="margin:0">What would help right now?</h2>
     ${p ? toolRow(S, p) : ''}
     ${next ? `<p class="small" style="margin:0" id="mhWorse">Let's stop that one. Here is something different, or reach a person.</p>` : ''}
-    <div class="stack mh-list">${(next ? H.OPTIONS.filter(o => next.includes(o.id)) : H.options(S)).map(o => `<button type="button" class="${o.urgent ? 'cta help-btn mh-wide' : o.id === 'person' ? 'ghost mh-wide' : 'ghost'}" data-mhopen="${o.id}">${esc(o.label)}</button>`).join('')}</div>
+    <div class="stack mh-list">${(next ? H.OPTIONS.filter(o => next.includes(o.id)) : lo.options).map(o => `<button type="button" class="${o.urgent ? 'cta help-btn mh-wide' : o.id === 'person' ? 'ghost mh-wide' : 'ghost'}" data-mhopen="${o.id}">${esc(o.label)}</button>`).join('')}</div>
     ${stepShown ? `<p class="small" style="margin:0" id="mhStep">${esc(stepShown)}</p>` : ''}
+    ${!next && lo.changed ? `<p class="muted small" style="margin:0" id="mhLearned">${esc(lo.line)} <button type="button" class="linkbtn small" data-mhlearn="off">Use the usual order</button></p>` : !next && S.mindAdapt?.learnOff === true ? '<p class="muted small" style="margin:0" id="mhLearnOff"><button type="button" class="linkbtn small" data-mhlearn="on">Put what helped me first</button></p>' : ''}
+    ${rep.length ? `<details class="small" id="mhReport"><summary>What your own check-ins show</summary>${rep.map(l => `<p class="muted" style="margin:4px 0 0">${esc(l)}</p>`).join('')}</details>` : ''}
     ${hid.length ? `<details class="small"><summary>Tools you asked me not to suggest (${hid.length})</summary>${hid.map(o => `<p style="margin:4px 0">${esc(o.label)} <button type="button" class="linkbtn small" data-mhon="${o.id}">Suggest again</button></p>`).join('')}</details>` : ''}
     <details class="small" id="mhShare"><summary>What your coach sees from Mind</summary>
       <p style="margin:6px 0">Nothing from your moods, notes or tools, unless you turn this on.</p>
@@ -145,8 +152,9 @@ export function initHelp(x) {
   X = x;
   document.addEventListener('click', e => {
     const m = e.target.closest?.('#maCard [data-maact]'); if (m) return adaptAct(m.dataset.maact);
-    const t = e.target.closest?.('[data-helpset],[data-helpask],[data-helpwithdraw],[data-mhopen],[data-mhans],[data-mhon]'); if (!t) return;
+    const t = e.target.closest?.('[data-helpset],[data-helpask],[data-helpwithdraw],[data-mhopen],[data-mhans],[data-mhon],[data-mhlearn]'); if (!t) return;
     const S = X.S;
+    if (t.dataset.mhlearn) { MA.setLearning(S, t.dataset.mhlearn === 'on'); X.persist(); X.toast?.(t.dataset.mhlearn === 'on' ? 'Tools that helped you come first.' : 'Back to the usual order.'); return renderMindHelp(); }
     if (t.dataset.helpset) { (S.help ||= {}).country = t.dataset.helpset; X.persist(); return renderHelp(); }
     if (t.dataset.helpask != null) { askSupport(S); X.persist(); X.toast?.(navigator.onLine ? SUPPORT_TOAST.sending : SUPPORT_TOAST.offline); X.syncNow?.(); /* 'sent' only after the server confirms (13 Dec 2026 review, coach.md C1) */ return renderHelp(); }
     if (t.dataset.helpwithdraw != null) {

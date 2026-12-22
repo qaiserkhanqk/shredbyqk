@@ -20,7 +20,12 @@ check('own normal: a good day is never "low"', M.moodVsOwn(log([3, 3, 3, 3, 3, 3
 // --- two-week rule ---
 check('two weeks: low on 8 of 14 logged days → the card', JSON.stringify(M.lowFortnight(log([2, 2, 4, 2, 1, 4, 2, 4, 2, 4, 2, 4, 2, 4]), NOW)) === '{"logged":14,"low":8}');
 check('two weeks: exactly half is not "more than half"', M.lowFortnight(log([2, 4, 2, 4, 2, 4, 2, 4, 2, 4, 2, 4, 2, 4]), NOW) === null);
-check('two weeks: 6 logged days, all low → not enough check-ins, stays unknown', M.lowFortnight(log([1, 1, 1, 1, 1, 1]), NOW) === null);
+// 23 Dec 2026, deliberate change (audit fixes-mind-cycle.md §1): the sustained-low rule is now js/mood.js sustainedLow, shared
+// by Mind and Home, and 5 low check-ins in a row count too [J]. Was: 6 logged low days → null (needed 7 logged days).
+// Support is shown sooner, never later. Fewer than 5 check-ins still stays unknown.
+check('sustained: 6 logged days, all low → counts (5 low check-ins in a row)', M.lowFortnight(log([1, 1, 1, 1, 1, 1]), NOW)?.low === 6);
+check('sustained: 4 logged days, all low → not enough check-ins, stays unknown', M.lowFortnight(log([1, 1, 1, 1]), NOW) === null);
+check('sustained: 6 logged days, the latest one fine → no run, and too few days for the share rule', M.lowFortnight(log([1, 1, 1, 1, 1, 4]), NOW) === null);
 check('two weeks: every other day logged and low each time (7 of 14) → the card', M.lowFortnight(log([2, null, 2, null, 1, null, 2, null, 2, null, 2, null, 2, null].reverse()), NOW)?.logged === 7);
 check('two weeks: days older than 14 do not count', M.lowFortnight(log([1, 1, 1, 1, 1, 1, 1, 1, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]), NOW) === null);
 
@@ -66,7 +71,9 @@ check('two weeks: days older than 14 do not count', M.lowFortnight(log([1, 1, 1,
 { const S = { moodLog: [] }; const put = (d, mood) => S.moodLog.push({ day: dayKey(NOW + d * DAY), mood });
   // used and skipped days take turns, so three "Not now" in a row (a 30-day rest) never happens here
   const days = [[0, 2, 'open', 4], [5, 2, 'notnow', 3], [10, 2, 'open', 3], [15, 2, 'notnow', 2], [20, 2, 'open', 2], [25, 2, 'notnow', 2], [30, 3, 'open', 2], [35, 2, 'notnow', 4], [40, 2, 'open', 4], [45, 2, 'notnow', 1], [50, 2, 'open', null], [55, 2, 'notnow', null]];
-  for (const [d, before, act, next] of days) { put(d, before); const o = M.offer(S, NOW + d * DAY, { bodyStress: 'high' }); M.respond(S, o, act, NOW + d * DAY); if (next != null) put(d + 1, next); }
+  for (const [d, before, act, next] of days) { put(d, before); const o = M.offer(S, NOW + d * DAY, { bodyStress: 'high', skipTalk: true }); M.respond(S, o, act, NOW + d * DAY); if (next != null) put(d + 1, next); }
+  // 23 Dec 2026: skipTalk added, as the Mind screen passes it. Five low check-ins in a row now count as sustained, and the
+  // care card (not this module's talk card) carries that message; this test is about the breathing card's tally.
   M.score(S, NOW + 70 * DAY); const t = M.tally(S).breath;
   check('tally: used → better 3, same 1, worse 1, unknown 1', JSON.stringify(t.used) === '{"n":6,"better":3,"same":1,"worse":1,"unknown":1}', JSON.stringify(t.used));
   check('tally: skipped → better 2, same 2, worse 1, unknown 1', JSON.stringify(t.skipped) === '{"n":6,"better":2,"same":2,"worse":1,"unknown":1}', JSON.stringify(t.skipped));
@@ -77,7 +84,31 @@ check('two weeks: days older than 14 do not count', M.lowFortnight(log([1, 1, 1,
   check('an outcome is not decided early: no check-in yet after 1 day → still open, not "unknown"', S3.mindAdapt.log[0].result === null);
   M.score(S3, NOW + 5 * DAY); check('…and with no check-in within 3 days it is unknown, never worse', S3.mindAdapt.log[0].result === 'unknown');
 // 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
-  check('useOutcomes is on, but offer() still never reads the log (outcome-led offers not built yet)', M.ADAPT_FLAGS.useOutcomes === true && !/\.log\b/.test(M.offer.toString()));
+  // 23 Dec 2026, deliberate change: her own "did this help?" answers now do one small thing to the offer (a tool she
+  // rated worse twice and never better is not pushed as today's card) and reorder the tool list (learnedOrder). Was:
+  // "offer() never reads the log (outcome-led offers not built yet)". The before/after tally still changes nothing.
+  check('useOutcomes is on; the before/after tally still never changes the offer', M.ADAPT_FLAGS.useOutcomes === true && !/\.log\b/.test(M.offer.toString()));
+  { const L = () => ({ profile: {}, moodLog: log([4, 4, 4, 4, 4, 4, 4, 4, 4]), mindTools: {} });
+    const a = L(); a.mindTools.rest = { better: 0, same: 0, worse: 2, skip: 0, off: false };
+    check('learned: breathing rated worse twice, never better → not pushed as today\'s card', M.offer(a, NOW, { bodyStress: 'high' }) === null);
+    const b = L(); b.mindTools.rest = { better: 1, same: 0, worse: 2, skip: 0, off: false };
+    check('learned: one "better" keeps it on offer', M.offer(b, NOW, { bodyStress: 'high' })?.id === 'breath');
+    const c = L(); c.mindTools.rest = { better: 0, same: 0, worse: 2, skip: 0, off: false }; c.mindAdapt = { learnOff: true };
+    check('learned: switched off by the member → the usual offer', M.offer(c, NOW, { bodyStress: 'high' })?.id === 'breath');
+    const OPT = [{ id: 'help', urgent: true, label: 'I need help now' }, { id: 'quiet', label: 'Write' }, { id: 'ground', label: 'Ground' }, { id: 'worry', label: 'Sort out a worry' }, { id: 'step', label: 'Step' }, { id: 'rest', label: 'Rest' }, { id: 'person', label: 'Reach someone I trust' }];
+    const d = L(); d.mindTools.worry = { better: 4, same: 1, worse: 0, skip: 0, off: false };
+    const lo = M.learnedOrder(d, OPT);
+    check('learned order: the tool that helped comes first among the tools', lo.changed && lo.options.map(o => o.id).join() === 'help,worry,quiet,ground,step,rest,person', lo.options.map(o => o.id).join());
+    check('learned order: Help now stays first and "Reach someone" stays last', lo.options[0].id === 'help' && lo.options.at(-1).id === 'person');
+    check('learned order: one line that says why', /"Sort out a worry" is first because you said it helped 4 of 5 times\./.test(lo.line), lo.line);
+    check('learned order: nothing moves on 2 answers', !M.learnedOrder({ ...L(), mindTools: { worry: { better: 2, same: 0, worse: 0 } } }, OPT).changed);
+    check('learned order: nothing moves when it helped under 60% of the time', !M.learnedOrder({ ...L(), mindTools: { worry: { better: 2, same: 2, worse: 1 } } }, OPT).changed);
+    M.setLearning(d, false);
+    check('learned order: one tap puts the usual order back', !M.learnedOrder(d, OPT).changed && M.learnedOrder(d, OPT).options.map(o => o.id).join() === OPT.map(o => o.id).join());
+    M.setLearning(d, true); check('…and it can be switched on again', M.learnedOrder(d, OPT).changed);
+    check('learned order: personalising off (Profile) → the usual order', !M.learnedOrder({ ...d, profile: { personalise: false } }, OPT).changed);
+    const e = L(); e.moodLog = log([2, 2, 2, 2, 2, 2, 2, 2]);
+    check('skipTalk: the talk card is left to the care card, and a matched tool card can show', M.offer(e, NOW, {})?.id === 'talk' && M.offer(e, NOW, { skipTalk: true, bodyStress: 'high' })?.id === 'breath'); }
   check('private: nothing for a coach, and the mood sync is still one number only', M.coachCopy() === null && !('forSync' in M) && JSON.stringify(forSync({ moodLog: log([1, 1, 1]), mindAdapt: S.mindAdapt }, NOW)) === '{"lowDays":3}'); }
 // --- works with the Body stress module missing; not wired into a coach copy anywhere ---
 { const src = readFileSync(new URL('../js/mind-adapt.js', import.meta.url), 'utf8');

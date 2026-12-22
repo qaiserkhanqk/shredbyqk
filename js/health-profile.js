@@ -30,6 +30,7 @@ export const CONDITIONS = Object.freeze([
   { id: 'joint', label: 'Joint or back problem', about: 'A long-term joint, bone or back problem.', ask: true }, // NEW
   { id: 'liver', label: 'Liver condition', about: 'A liver condition a doctor has told you about.', ask: true },
   { id: 'pregnant', label: 'Pregnant or breastfeeding', about: 'Pregnant now, or breastfeeding.', ask: true, women: true, adult: true },
+  { id: 'endometriosis', label: 'Endometriosis', about: 'Endometriosis a doctor has diagnosed.', ask: true, women: true }, // NEW (mind and cycle helper, 23 Dec 2026): read by js/cycle-care.js only, to word a painful day; never changes a plan by itself
   { id: 'other', label: 'Other', about: 'Something else a doctor has told you about.', ask: true }, // NEW
   // Training ids (23 Dec 2026, training helper). Not chips yet: the sign-up question is the journey helper's. They are
   // read by js/train-guard.js when stored by any screen, so adding a chip later needs no change in training.

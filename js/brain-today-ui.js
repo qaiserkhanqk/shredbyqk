@@ -7,12 +7,14 @@
 //   What the brain uses  switch any source off; "Anything we should know?" (medicines and conditions).
 //   Monthly report     summary, then one collapsed card per feature (tap to open); share as an image or save as PDF.
 // Everything runs on the phone. No AI or third-party calls (so under-18s get exactly the same, on-device only).
+import { todayHooks, actsOnPlan } from './brain-hooks.js'; // a plan change is told apart from a tip (23 Dec 2026)
 import * as BT from './brain-today.js';
 import * as OWN from './owner.js';
 import * as BS from './brain-signals.js';
 import * as BR from './brain-report.js';
 import { storyHTML, handleWinsEvent } from './winstory-ui.js';
 import { crisisLine } from './safety.js';
+import { careDue } from './mood.js';
 import { dayKey } from './load.js';
 import * as PMA from './personal-model-app.js';
 import * as BO from './brain-outcomes.js';
@@ -69,6 +71,10 @@ export async function refresh({ force = false } = {}) {
 }
 /** For js/app.js todayAdjust(): the brain's change in the combine() shape, or null. */
 export const planAdjust = () => BT.planAdjust(last);
+/** Today's decision as last worked out (for Muhammad's on-phone context, js/coach-context.js). Read-only. */
+export const current = () => last;
+/** Today's advice as flags each screen can read (js/brain-hooks.js): hooks().training.noHardIntervals, hooks().food.eatEnough, hooks().sleep.bedEarlier… */
+export const hooks = () => todayHooks(last);
 export const decision = () => last;
 /** Called from renderToday(): draw what we have, refresh in the background when stale. */
 export function update() { render(); if (!last || Date.now() - lastAt > 10 * 60e3 || last.day !== dayKey(Date.now())) refresh().catch(e => console.warn('day brain', e)); }
@@ -80,10 +86,17 @@ const outcomeLine = d => { try { return BO.lighterLine(S().dayBrain?.outcomes?.l
 const OFFER_LABEL = { keep: 'Keep plan', easier: 'Review an easier option', skip: 'Skip' };
 const habitBtns = c => (c.habit ? `<div class="btn-row"><button type="button" class="ghost" data-bx="habit:${c.habit}:0">Not today</button><button type="button" class="cta" data-bx="habit:${c.habit}:1">Done</button></div>` : '');
 function cardHTML(c, d) {
+  // 23 Dec 2026: Mind's care card and this card now fire on the same rule. When Home is already showing the care card
+  // (#moodHome, js/moodui.js renderMoodHome: the same message with a crisis line and the same two buttons), this one is
+  // left out so she reads it once. It comes back the moment she closes that card, for as long as the rule holds.
+  if (c.kind === 'support' && document.getElementById('moodHome') && (() => { try { return !!careDue(S(), Date.now()); } catch { return false; } })()) return '';
   if (c.kind === 'support') return `<div class="card stack bx-card" data-bxcard="support"><span class="eyebrow">Checking in</span><p style="margin:0">${esc(c.text)}</p><p class="muted small" style="margin:0">${esc(crisisLine('en'))}</p><div class="btn-row"><button type="button" class="ghost" data-mood="help">Find a helpline</button><button type="button" class="cta" data-mood="qk">Message QK</button></div></div>`;
   if (c.kind === 'plan') {
     const items = d.changes.map(x => `<li class="${x.undone ? 'muted' : ''}"><b>${esc(x.text)}</b>${x.why ? `<br><span class="muted small">${esc(x.why)}</span>` : ''}${x.undone ? ' <span class="muted small">(undone)</span>' : x.offer ? ` <button type="button" class="linkish small" data-bx="offerundo:${esc(x.offer)}">Undo</button>` : x.rule === 'coach.override' || x.tier <= 1 ? '' : ` <button type="button" class="linkish small" data-bx="undo:${x.setting}">Undo</button>`}</li>`), rows = items.join('');
-    return `<div class="card stack bx-card" id="bxPlan" data-bxcard="plan"><span class="eyebrow">Today</span><b>${d.locked && !d.changes.length ? 'Your coach set today\'s plan' : 'Today\'s plan was adjusted'}</b>${items.length > 3 ? `<ul class="bx-list">${items.slice(0, 3).join('')}</ul><details class="more-list"><summary>Show all ${items.length}</summary><ul class="bx-list">${items.slice(3).join('')}</ul></details>` : rows ? `<ul class="bx-list">${rows}</ul>` : ''}${c.note ? `<p class="small" style="margin:0" data-bxcoachnote>${esc(c.note)}</p>` : ''}${d.doctor ? `<p class="muted small" style="margin:0">${esc(d.doctor)}</p>` : ''}${outcomeLine(d) ? `<p class="muted small" style="margin:0" data-bxoutcome>${esc(outcomeLine(d))}.</p>` : ''}<div class="btn-row"><button type="button" class="ghost" data-bx="explain" id="bxWhy">Why?</button></div></div>`;
+    // 23 Dec 2026 (audit §7): "Aim for bed 30 minutes earlier" is advice, not a change to the plan. When nothing today
+    // moves weight or sets, the card says so instead of "Today's plan was adjusted".
+    const tipsOnly = d.changes.length > 0 && !d.locked && d.changes.every(x => !actsOnPlan(x.setting, x.value));
+    return `<div class="card stack bx-card" id="bxPlan" data-bxcard="plan"><span class="eyebrow">Today</span><b id="bxPlanTitle">${d.locked && !d.changes.length ? 'Your coach set today\'s plan' : tipsOnly ? 'Worth doing today' : 'Today\'s plan was adjusted'}</b>${tipsOnly ? '<p class="muted small" style="margin:0" id="bxTipsNote">Your workout is as planned. These are suggestions, not changes.</p>' : ''}${items.length > 3 ? `<ul class="bx-list">${items.slice(0, 3).join('')}</ul><details class="more-list"><summary>Show all ${items.length}</summary><ul class="bx-list">${items.slice(3).join('')}</ul></details>` : rows ? `<ul class="bx-list">${rows}</ul>` : ''}${c.note ? `<p class="small" style="margin:0" data-bxcoachnote>${esc(c.note)}</p>` : ''}${d.doctor ? `<p class="muted small" style="margin:0">${esc(d.doctor)}</p>` : ''}${outcomeLine(d) ? `<p class="muted small" style="margin:0" data-bxoutcome>${esc(outcomeLine(d))}.</p>` : ''}<div class="btn-row"><button type="button" class="ghost" data-bx="explain" id="bxWhy">Why?</button></div></div>`;
   }
   const eyebrow = { forecast: 'Heads up', doctor: 'Worth a check', mind: 'Mind', habit: 'Small habit', pattern: 'Pattern noticed', skin: 'Skin', test: 'Next test', tip: 'Tip' }[c.kind] || 'Tip';
   // A private offer (13 Dec 2026, recovery.md R1): nothing changes until she taps. Easier is for today only, with an Undo.

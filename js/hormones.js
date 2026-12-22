@@ -17,7 +17,12 @@ const keyOf = (t, tzMin = -new Date(t).getTimezoneOffset()) => new Date(t + tzMi
 
 export const STRIP_KINDS = Object.freeze({ lh: 'Ovulation test (LH)', pdg: 'Progesterone test (PdG)' });
 export const STRIP_RESULTS = Object.freeze({ positive: 'Positive', negative: 'Negative', unclear: 'Unclear' });
-export const NOT_CONTRACEPTION = 'An estimate from your own tests, not contraception.';
+// 23 Dec 2026 (research R3: a dated ovulation line is user-specific fertility information; calendar and strip estimates
+// are often wrong, Johnson 2018, PMID 29749274). The line below stands beside the window every time. No alert, no
+// colour-coding and no notification is attached to it. Whether to keep the window at all is QK's decision with a
+// regulatory adviser (docs/audit/2026-12-22/fixes-mind-cycle.md).
+// Worded so the file's own guard (contraceptionClaim) still passes: it says what the line is NOT for, both ways.
+export const NOT_CONTRACEPTION = 'An estimate from your own tests, not contraception. Not for timing a pregnancy either.';
 export const FERTILITY_LINE = 'Questions about fertility or pregnancy: talk to your doctor.';
 export const WINDOW = Object.freeze({ afterLh: [0, 2], riseFrom: 3, riseTo: 12, bbtRise: 0.2, bbtDays: 3 });
 
