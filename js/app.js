@@ -136,6 +136,7 @@ import { ExerciseDetector, PICK_LIST } from './detect.js';
 import { initCalm, renderCalm, startCalmNow } from './calm.js';
 import { initMood, renderMood, renderMoodHome } from './moodui.js';
 import { urgentToday } from './urgent-note.js'; // help before celebrations (M1, 18 Dec 2026)
+import { openCamera, stopStream, releaseOnHide, needsReopen, videoLight } from './camrelease.js'; // camera release rules (one-phone brief §6, 22 Dec 2026)
 import { bodyReviewOn, readProtoFlags, retireLegacyFlags } from './proto-flags.js'; // "Review my body" gate (js/twin/, 18 Dec 2026); the module loads only when on
 // A lazy screen module that failed to load (offline, a blocked chunk) is not remembered: the next try fetches it again.
 // Only the import is retried; a module that loaded is initialised once, so its listeners are never added twice (UX audit 19 Dec 2026).
@@ -1693,8 +1694,10 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
         // Tests ask for 60 fps: event timing (jump flight, foot contacts) gets twice as precise.
         // Ask for the camera they chose by name (an iPhone may otherwise hand back the front one), then fall back gently.
         const want = { width: { ideal: mode === 'form' ? 1280 : 1920 }, height: { ideal: mode === 'form' ? 720 : 1080 }, frameRate: { ideal: mode === 'form' ? 30 : 60 } };
-        try { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: { exact: facing } }, audio: false }); }
-        catch { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: facing }, audio: false }); }
+        // 22 Dec 2026 (one-phone brief §6): a camera granted after the person already left is stopped at once (js/camrelease.js).
+        const got = await openCamera(navigator.mediaDevices, want, facing, () => live === me && !me.done);
+        if (!got) return;
+        stream = got;
         // Fast movement: raise the camera to the fastest rate it offers (most browsers stop at 60; some phones give more).
         if (fastMode(mode, auto)) { const tr = stream.getVideoTracks()[0], top = bestWebFps(tr?.getCapabilities?.()); if (top) await tr.applyConstraints({ frameRate: { ideal: top } }).catch(() => {}); }
         console.log(`[cam] opened ${facing}: ${stream.getVideoTracks()[0]?.label || '?'} ${JSON.stringify(stream.getVideoTracks()[0]?.getSettings?.() || {})}`);
@@ -1937,8 +1940,9 @@ function formFrame(px, ctx, t) {
   // Setup check once, a second into the set: view, whole body in frame, distance, frame rate.
   if (!quiet && !live.setupDone && ++live.setupFrames >= 30) {
     live.setupDone = true;
-    const sc = acc.setupCheck({ px, w: ctx.canvas?.width || $('#video').videoWidth, h: ctx.canvas?.height || $('#video').videoHeight, view, wantView: ex.view, fps: hud.fps(), ex });
+    const sc = acc.setupCheck({ px, w: ctx.canvas?.width || $('#video').videoWidth, h: ctx.canvas?.height || $('#video').videoHeight, view, wantView: ex.view, fps: hud.fps(), ex, light: live.source === 'camera' ? videoLight($('#video')) : null });
     live.setupIssues = sc.issues.map(i => i.id);
+    if (live.setupIssues.includes('dark')) liveNote('Too dark to follow you well. Turn on a light or face a window.');
     if (!sc.ok) speak(sc.issues[0].say, { id: 'setup_' + sc.issues[0].id, priority: 'high' });
   }
 
@@ -2694,23 +2698,30 @@ function bodyMapLost(now) {
 }
 // Back from the background (phone locked, another app): the camera may have been stopped by iOS. Open it again and
 // carry on from the same step; the time away never counts.
-async function resumeBodyMapCamera() {
-  const me = live; if (!me || me.done || me.mode !== 'bodymap' || me.source !== 'camera') return;
-  const v = $('#video'), tr = stream?.getVideoTracks?.()[0];
+// 22 Dec 2026 (one-phone brief §6, "release the camera on exit or interruption"): this now covers EVERY camera mode
+// (form coach, rep count, solo tests), not only the body map, and the camera is released when the app is hidden rather
+// than left to the system. AR sessions (live.ar) manage their own camera and are left alone.
+async function resumeLiveCamera() {
+  const me = live; if (!me || me.done || me.source !== 'camera' || me.ar) return;
+  const v = $('#video');
   try {
-    if (!tr || tr.readyState === 'ended' || tr.muted) {
-      stream?.getTracks().forEach(x => x.stop());
-      const want = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } };
-      try { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: { exact: facing } }, audio: false }); }
-      catch { stream = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: facing }, audio: false }); }
-      if (live !== me || me.done) { stream.getTracks().forEach(x => x.stop()); return; }
-      v.srcObject = stream;
+    if (needsReopen(stream)) {
+      stream = stopStream(stream);
+      const fast = me.mode !== 'form', want = { width: { ideal: fast ? 1920 : 1280 }, height: { ideal: fast ? 1080 : 720 }, frameRate: { ideal: fast ? 60 : 30 } };
+      const got = await openCamera(navigator.mediaDevices, want, facing, () => live === me && !me.done && !document.hidden);
+      if (!got) return;
+      stream = got; v.srcObject = stream;
     }
     await v.play(); watchVideoFrames(v);
-    say('Welcome back. Carrying on from the same step.', { id: 'bm_back_' + Date.now(), priority: 'high' });
-  } catch (e) { console.warn(e); me.bmStop = 'camera'; finishTest(); }
+    if ($('#status').textContent === CAM_RELEASED) $('#status').textContent = '';
+    if (me.mode === 'bodymap') say('Welcome back. Carrying on from the same step.', { id: 'bm_back_' + Date.now(), priority: 'high' });
+  } catch (e) { console.warn(e); if (me.mode === 'bodymap') { me.bmStop = 'camera'; finishTest(); } else $('#status').textContent = 'The camera could not be opened again. End this set and start a new one.'; }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && live?.mode === 'bodymap') resumeBodyMapCamera(); });
+const CAM_RELEASED = 'Camera off while the app was in the background. Opening it again…';
+document.addEventListener('visibilitychange', () => {
+  if (releaseOnHide({ hidden: document.hidden, source: live?.source, hasStream: !!stream, done: live?.done }) && !live?.ar) { stream = stopStream(stream); try { $('#video').srcObject = null; } catch { /* no video element */ } $('#status').textContent = CAM_RELEASED; return; }
+  if (!document.hidden) resumeLiveCamera();
+});
 const BM_STOP = { lost: 'The map paused because I couldn\'t see you for 30 seconds, so it stopped there.', camera: 'The camera stopped (the phone may have locked), so the map stopped there.', button: 'You stopped the map early.' };
 function finishBodyMap(frames, demo, why = null) {
   const b0 = analyseBodyMap(frames), prev = S.profile.body;

@@ -133,9 +133,13 @@ function feed(M, days, linkUntil = 1e9, from = 0) {
   check('no lighter change → no claim that today was lightened', !/lightened/.test(BT.forecastText(fc, '2026-06-03', [])));
   check('an undone lighter change does not count', !/lightened/.test(BT.forecastText(fc, '2026-06-03', [{ setting: 'intensity', value: 'lighter', undone: true }])));
 // 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
-  check('automatic lighter days are on', BT.CYCLE_AUTO_LIGHTER === true);
+// 22 Dec 2026 (QK one-phone brief §5: "never … force changes from cycle phase"): expected behaviour changed back to
+// off, QK's own 12 Dec rule. A cycle pattern gives the heads-up only; an easier session is her own tap.
+  check('automatic lighter days are off', BT.CYCLE_AUTO_LIGHTER === false);
 // 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
-  check('…the text says "lightened" only when the plan really was lighter', !/lightened/.test(BT.forecastText(fc, '2026-06-03', [])) && /lightened/.test(BT.forecastText(fc, '2026-06-03', [{ setting: 'intensity', value: 'lighter' }])));
+// 22 Dec 2026 (same change): with automatic lighter days off the heads-up never claims the app lightened the day,
+// even on a day that is lighter for another reason (her own choice, or a safety rule).
+  check('…the heads-up never claims the app lightened the day', !/lightened/.test(BT.forecastText(fc, '2026-06-03', [])) && !/We've lightened/.test(BT.forecastText(fc, '2026-06-03', [{ setting: 'intensity', value: 'lighter' }])));
 // 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
   check('…and with no change it leaves the choice to the person', /go by how you feel/i.test(BT.forecastText(fc, '2026-06-03', [])));
 }

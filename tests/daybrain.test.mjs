@@ -91,7 +91,13 @@ const extra = (S, k, v) => { S.moodLog = setExtra(S.moodLog, TODAY, k, v); retur
   for (let i = 1; i <= 10; i++) S.readiness.push({ at: NOW - i * DAY, soreness: 2, fatigue: 2, stress: 2, sleepQ: 2 });
   const d = decide(S);
   ok('at most 2 plan changes', d.changes.length <= 2, d.changes);
-  ok('the cap is recorded', d.rejected.some(r => r.reason === 'cap'), d.rejected);
+  // 22 Dec 2026 (QK one-phone brief §5): expected behaviour changed. Her own check-in answers no longer change the
+  // session by themselves (they are offered, tests/onephone-devicefree.test.mjs), so this day no longer reaches the cap
+  // of 2 through them. Was: ok('the cap is recorded', rejected has 'cap'). The cap itself is checked just below with
+  // changes that come from a device and the weather, which are still applied.
+  ok('her own check-in answers wait for her confirmation instead of changing the session', d.rejected.some(r => r.reason === 'needs-confirmation' && r.rule === 'recovery.soreness') && d.cards.concat(d.allCards).some(c => c.id === 'recovery.checkin-offer'), d.rejected);
+  { const C = base({ health: health({ sleepH: 4.5, wakeShiftH: 5 }) }), dc = decide(C, { tempC: 41 });
+    ok('the cap is recorded (3 device or weather changes → 2 kept, 1 recorded as capped)', dc.changes.length === 2 && dc.rejected.some(r => r.reason === 'cap'), { c: dc.changes.map(x => [x.setting, x.rule]), r: dc.rejected.map(x => [x.setting, x.reason]) }); }
   ok('no more than 3 cards', d.cards.length <= 3, d.cards);
   // Progress would add a set, but high stress (recovery tier) blocks any increase.
   const P = base(); P.profile.weeklyGoal = 3;
@@ -106,13 +112,18 @@ const extra = (S, k, v) => { S.moodLog = setExtra(S.moodLog, TODAY, k, v); retur
 
 /* ---- No flip-flopping within 3 days (unless safety) ---- */
 {
-  const S = base(); S.readiness.push({ at: NOW, soreness: 7 }); for (let i = 1; i <= 8; i++) S.readiness.push({ at: NOW - i * DAY, soreness: 2 });
-  BT.state(S, NOW).days[back(1)] = { set: { volume: 'more' }, rules: { volume: 'trend.progress' }, undone: {} };
+  // 22 Dec 2026 (QK one-phone brief §5): expected behaviour changed. This used soreness 7 from a check-in to ask for
+  // "volume: less"; a check-in alone now only offers that. The no-flip rule is unchanged and is checked here with a
+  // device signal instead (a training-load spike from logged sessions is not available in this fixture, so: a body
+  // clock shift from the watch, which asks for a lighter session the day after a "harder" one).
+  const S = base({ health: health({ wakeShiftH: 5 }) });
+  BT.state(S, NOW).days[back(1)] = { set: { intensity: 'harder' }, rules: { intensity: 'trend.progress' }, undone: {} };
   const d = decide(S);
-  ok('no flip-flop: volume stays', setOf(d).volume == null && d.rejected.some(r => r.reason === 'no-flip'), { s: setOf(d), r: d.rejected });
-  BT.state(S).days[back(1)] = { set: { volume: 'more' }, rules: {}, undone: {} };
+  ok('no flip-flop: intensity stays', setOf(d).intensity == null && d.rejected.some(r => r.reason === 'no-flip'), { s: setOf(d), r: d.rejected });
   BT.state(S).days[back(4)] = BT.state(S).days[back(1)]; delete BT.state(S).days[back(1)];
-  ok('after 3 days it can change', setOf(decide(S)).volume === 'less');
+  ok('after 3 days it can change', setOf(decide(S)).intensity === 'lighter', setOf(decide(S)));
+  { const C = base(); C.readiness.push({ at: NOW, soreness: 7 }); for (let i = 1; i <= 8; i++) C.readiness.push({ at: NOW - i * DAY, soreness: 2 });
+    ok('a sore check-in alone: volume is offered, never changed', setOf(decide(C)).volume == null && decide(C).rejected.some(r => r.reason === 'needs-confirmation' && r.setting === 'volume')); }
   // Safety may flip: low energy availability sets volume less even right after "more".
   const E = lowEA(); BT.state(E, NOW).days[back(1)] = { set: { volume: 'more' }, rules: {}, undone: {} };
   ok('safety may flip within 3 days', setOf(decide(E)).volume === 'less', setOf(decide(E)));
