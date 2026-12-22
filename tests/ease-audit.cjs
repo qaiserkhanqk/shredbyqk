@@ -275,6 +275,13 @@ function measure(opts) {
       const withRehab = await p.evaluate(K => localStorage.getItem(K), KEY);
       await p.evaluate(K => { const S = JSON.parse(localStorage.getItem(K)); if (S.rehab) S.rehab.active = null; localStorage.setItem(K, JSON.stringify(S)); }, KEY);
       await reload(p, { w: 390, h: 844, scale: 1 });
+      // Cycle, Studio card: "Open your log" must only open the log. Before 22 Dec 2026 it also pressed the Today button,
+      // which saves a period start or end.
+      // It runs before the period job, while the Today button ("My period started today") is still there to be pressed by mistake.
+      try { await closeSheets(p); await goTab(p, 'cycle'); await wait(p, 600);
+        const read = () => p.evaluate(() => ({ btn: document.querySelector('#cyTodayBtn')?.textContent || '', line: document.querySelector('#cyTodayLine')?.textContent || '', toast: [...document.querySelectorAll('.toast, #toast')].map(t => t.textContent).join(' ') }));
+        const b4 = await read(); const had = await tapIf(p, '#cycle [data-st=gap-act]'); await wait(p, 900); out.cycleOpenLog = { had, before: b4, after: await read() };
+      } catch (e) { out.errors.push(`cycle open-log probe: ${e.message.split('\n')[0]}`); }
       await job('set', 'Log a set in today\'s workout', [['Start today\'s workout', ['#today [data-st-act]', '#hwStart']], ['Start workout', ['#planStart'], true], ['Log set', ['#workout [data-st-logset]', '#workout [data-wltick]']]],
         (a, z) => JSON.stringify(z) !== JSON.stringify(a));
       await p.evaluate(([K, v]) => { const S = JSON.parse(v); if (S.rehab) S.rehab.active = null; localStorage.setItem(K, JSON.stringify(S)); }, [KEY, withRehab]); await reload(p, { w: 390, h: 844, scale: 1 });
@@ -287,12 +294,6 @@ function measure(opts) {
       await job('bloods', 'Open the latest blood result', [['Longevity tab', ['.tabs [data-tab=longevity]']], ['Blood results', ['#longevity [data-stgo=bloods]', '#lgBio [data-bio=bloods]']]], async () => (await p.evaluate(() => document.querySelector('.screen.on')?.id === 'bloods' && /LDL/i.test(document.querySelector('#bloods').innerText))));
       await p.evaluate(([K, v]) => localStorage.setItem(K, v), [KEY, withRehab]); await reload(p, { w: 390, h: 844, scale: 1 });
       await job('rehab', 'Start today\'s rehab session', [['Open rehab (Home\'s main button)', ['#today [data-st-act=rehab]', '#today [data-st-go=rehab]', '#rehabToday']], ['Start with the first exercise', ['#rsStart', '#rehabActive .cta'], true]], async () => (await p.evaluate(() => document.querySelector('.screen.on')?.id)) !== 'today');
-      // Cycle, Studio card: "Open your log" must only open the log. Before 22 Dec 2026 it also pressed the Today button,
-      // which saves a period start or end.
-      try { await closeSheets(p); await goTab(p, 'cycle'); await wait(p, 600);
-        const read = () => p.evaluate(() => ({ btn: document.querySelector('#cyTodayBtn')?.textContent || '', line: document.querySelector('#cyTodayLine')?.textContent || '', toast: [...document.querySelectorAll('.toast, #toast')].map(t => t.textContent).join(' ') }));
-        const b4 = await read(); const had = await tapIf(p, '#cycle [data-st=gap-act]'); await wait(p, 900); out.cycleOpenLog = { had, before: b4, after: await read() };
-      } catch (e) { out.errors.push(`cycle open-log probe: ${e.message.split('\n')[0]}`); }
       for (const id of Object.keys(out.taps)) console.log(`  end of ${id}: ${out.taps[id].note || 'completed'}`);
     }
   }

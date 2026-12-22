@@ -3220,7 +3220,7 @@ input[type=range] { min-height: 44px; }
 :where(.screen, .sheet-wrap) details > summary { min-height: 44px; align-content: center; }
 :where(.screen, .sheet-wrap) label:has(> input[type=checkbox], > input[type=radio]) { min-height: 44px; align-content: center; }
 #ovReady .seg { align-self: stretch; } /* Great / OK / Rough on the workout start sheet were 15 to 38 px wide and 29 high */
-#ovReady .seg button, .wl-ex.cardio .seg button { min-height: 44px; }
+#ovReady .seg button, .wl-ex.cardio .seg button, .cd-chips button { min-height: 44px; }
 .time-cap .tc-btns button { min-width: 44px; min-height: 44px; } /* Short on time? 30 / 45 / 60 (as .plan-ans above) */
 .cam-line { min-height: 44px; }
 .wl-grid input, .wl-typesel select, select[data-bppw] { min-height: 44px; }
@@ -3228,7 +3228,8 @@ select[data-bppw] { min-width: 56px; }
 .wl-name::after { content: ""; position: absolute; inset: -11px -4px; }
 #today .linkish.small::after { inset: -13px -4px; }
 .cy-cal-day::after { content: ""; position: absolute; inset: 0 -2px; } /* 41 px columns with a 4 px gap: the overhang meets its neighbour's mid-gap */
-html[data-qk-theme="studio"] .st-chip { min-width: 44px; justify-content: center; }
+html[data-qk-theme="studio"] .st-chip, html[data-qk-theme="studio"] .st-block .st-chip { min-width: 44px; justify-content: center; } /* the second selector outranks ".st-block * { min-width: 0 }" */
+@media (max-width: 360px) { .wl-grid { grid-template-columns: 30px 1fr 58px 50px 44px; } } /* the tick column was 42 px at 320 */
 html[data-qk-theme="studio"] .st-clip .st-note a { display: inline-block; padding-block: 14px; margin-block: -6px; }
 /* 2. One filled button in a view (the rule "#today .cta:not(.hw-start)" above, carried to the other tabs).
       Training and Nutrition: the Studio card's button is the action itself, so the classic button for the same job is drawn as an

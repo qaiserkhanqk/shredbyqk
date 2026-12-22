@@ -4,8 +4,8 @@ module.exports = function rules({ check, scr, out, SCREENS, ONLY }) {
   const ACCTS = [['new', 'fresh'], ['active', 'active']].filter(([, only]) => ONLY.includes(only)).map(a => a[0]);
   // Small targets that are left on purpose, with the reason. Anything else under 44 px fails.
   const LEFT = {
-    // Seven days across a 320 px screen cannot each be 44 px wide; they are 44 px or more at 390.
-    '320': [/button\.st-day/],
+    // Seven days across a 320 px screen cannot each be 44 px wide (week strip 37 px, cycle calendar 36 px); both pass at 390.
+    '320': [/button\.st-day/, /button\.cy-cal-day/],
     '390': [], '390 large text': [],
   };
   // Screens where two filled buttons are right: both are emergency numbers.
@@ -33,6 +33,9 @@ module.exports = function rules({ check, scr, out, SCREENS, ONLY }) {
     const bad = [...m.wide, ...m.clipped, ...m.noName, ...m.noLabel, ...m.targets, ...(m.contrast || []), ...m.overlap];
     check(`Sign-up ${label} (${mode}): no small target, overflow, cut-off text, unnamed control, overlap or contrast failure`, m.overflowPx <= 1 && !bad.length, bad.join(' ; '));
   }
+  // The Today button on Cycle saves a period start or end, and is not always on screen, so this is also checked in the source.
+  const cyc = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'studio-gaps-data.js'), 'utf8').split('cycle() {')[1].split('fitage(')[0];
+  check('Cycle: the Studio card\'s "Open your log" does not press another button', /label: 'Open your log'/.test(cyc) && !/click:/.test(cyc), cyc.slice(0, 400));
   if (ONLY.includes('taps')) {
     // The six daily jobs: each still completes, and none takes more taps than on 22 Dec 2026.
     const MAX = { set: 3, breakfast: 3, checkin: 1, checkin4: 2, period: 2, rehab: 2, bloods: 2 };
