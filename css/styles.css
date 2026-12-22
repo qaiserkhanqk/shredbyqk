@@ -3260,7 +3260,7 @@ html[data-qk-theme="studio"] #calm:has(#calmNow) .st-cta[data-st=gap-act] {
 /* 1. Small capital labels 11.2 -> 12 px. Tracking comes down a touch so the longest labels keep their width. */
 .eyebrow { font-size: .75rem; letter-spacing: .13em; }
 /* Tab names 11.2 -> 12 px from 375 px wide. Narrower phones keep their own size (css/studio.css, 10.5 px at 340 and under). */
-@media (min-width: 375px) { .tabs nav button { font-size: min(.75rem, 13px); letter-spacing: -.015em; } }
+@media (min-width: 375px) { .tabs nav button { font-size: min(.75rem, 12px); letter-spacing: -.015em; } } /* capped at 12 px: at 130% text 13 px clipped "Longevity" beside the Home tab */
 /* 5. Header name: two short lines that wrap, never an ellipsis. Works for any name: first word on top, the rest under it. */
 .topbar .wordmark.lab-mark { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; align-content: center; white-space: normal; overflow: visible; line-height: 1.12; }
 .topbar .wordmark.lab-mark .wm-dash { display: none; }
