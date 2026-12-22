@@ -3315,3 +3315,20 @@ html[data-qk-theme="studio"] #ovReady .seg button.on { border-color: var(--st-ac
 html[data-qk-theme="studio"] .st-health .st-jump { align-self: stretch; margin: 0 0 12px; width: 100%; }
 /* 7. Usual meals straight under the Studio Nutrition block (moved there by js/studio-home.js). */
 html[data-qk-theme="studio"] #st-food + #foodQuick { margin-top: -4px; margin-bottom: 18px; }
+/* ---- Mind: welcome back, your week, wind-down (js/mind-plus-ui.js, 22 Dec 2026, five-star) ---- */
+.mp-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.mp-day { display: grid; gap: 2px; padding: 6px 0; border-radius: 10px; border: 1px solid var(--line); }
+.mp-day.on { background: var(--surface-2); }
+.mp-day.later { opacity: .45; }
+.mp-dl { font-size: .72rem; color: var(--muted); font-weight: 650; }
+.mp-df { font-size: 1.15rem; line-height: 1.3; min-height: 1.5rem; }
+.mp-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mp-nav .ghost, .mp-step .ghost, #mpWeek .btn-row .ghost, #mpBack .ghost { min-height: 44px; }
+.mp-nav .ghost:disabled { opacity: .4; cursor: default; }
+.mp-tap { min-height: 44px; padding: 0 6px; }
+.mp-row { display: grid; gap: 2px; justify-items: start; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.mp-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.mp-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.mp-fold > summary { cursor: pointer; font-weight: 650; font-size: .9rem; }
+.mp-step { display: grid; gap: 6px; justify-items: start; }
+.mp-step .ghost { margin-left: 30px; }

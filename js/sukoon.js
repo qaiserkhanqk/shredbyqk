@@ -125,17 +125,22 @@ export function toneSpec(goal, mode = 'binaural') {
 const fmtHz = f => String(Math.round(f * 10) / 10);
 
 /* ---------- Breathing pacer ---------- */
+import { EXTRA_PATTERNS, hasHold, phaseAt } from './mind-breath.js';
 // Default 5 s in, 5 s out = 6 breaths/min, the rate that maximises heart-rate variability in most adults.
 export const BREATH = { inhale: 5, exhale: 5 };
 // Cyclic sighing (Balban et al. 2023, Stanford RCT): a breath in through the nose, a short second breath in to fill
 // the lungs, then a long slow breath out. 5 minutes a day improved mood more than mindfulness meditation.
+// 22 Dec 2026 (five-star, Mind): three more patterns (4 in 6 out, box, 4-7-8) and the pacer for breath holds come from
+// js/mind-breath.js, with their sources. The two patterns below and their pacer are unchanged.
 export const PATTERNS = {
   slow: { name: 'Slow breathing: 5 s in, 5 s out', steps: [['in', 5], ['out', 5]] },
   sigh: { name: 'Cyclic sighing: double breath in, long breath out', steps: [['in', 2], ['top', 1], ['out', 6]] },
+  ...EXTRA_PATTERNS,
 };
 const stepsOf = b => b.steps || [['in', b.inhale], ['out', b.exhale]];
 export const breathsPerMin = (b = BREATH) => Math.round(600 / stepsOf(b).reduce((a, [, d]) => a + d, 0)) / 10;
 export function breathAt(t, b = BREATH) {
+  if (hasHold(b)) return phaseAt(t, b.steps); // patterns with a breath hold (js/mind-breath.js)
   const steps = stepsOf(b), cyc = steps.reduce((a, [, d]) => a + d, 0), x = ((t % cyc) + cyc) % cyc;
   const full = steps.some(([ph]) => ph === 'top') ? 0.8 : 1; // with a top-up, the first breath fills to 80%
   let acc = 0;

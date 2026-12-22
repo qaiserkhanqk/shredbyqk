@@ -57,7 +57,8 @@ export function nextStep(s) {
   };
   if (s.focus === 'calm' && !s.calmedToday && !planned) return {
     kind: 'calm', eyebrow: 'For you today', title: 'Five minutes of calm',
-    sub: 'Slow breathing, a short recitation and a dua.', cta: 'Calm now',
+    // 22 Dec 2026 (five-star, Mind): faith content is opt-in, so the recitation and dua are named only when chosen (s.faith).
+    sub: s.faith ? 'Slow breathing, a short recitation and a dua.' : 'Slow breathing, with a timer to follow.', cta: 'Calm now',
   };
   if (s.rehab) return {
     kind: 'rehab', eyebrow: `Rehab · phase ${s.rehab.phase + 1} of ${s.rehab.phases}`, title: s.rehab.name,

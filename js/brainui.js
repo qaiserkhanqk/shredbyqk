@@ -5,6 +5,7 @@ import * as B from './brain.js';
 import * as M from './mind.js';
 import * as RF from './reflect.js';
 import { distressed } from './mood.js';
+import { faithOn } from './calm.js'; // 22 Dec 2026 (five-star, Mind): faith wording only for someone who chose it
 import * as RP from './readplay.js';
 import { band } from './scores.js';
 import { isCrisis, isDistress } from './muhammad-safety.js';
@@ -91,7 +92,7 @@ export function initBrain(c) {
     const a = e.target.closest('[data-brain]'); if (!a) return;
     const [act, arg] = a.dataset.brain.split(':');
     ({ speed: startSpeed, grid: startGrid, clash: startClash, lights: startLights, batak: startBatak, track: startTrack,
-      pvt: startPvt, gonogo: startGoNoGo, choice: startChoice, edge: startEdge, timing: startTiming, nback: startNback, worry: openWorryTime, ground: openGrounding, gratitude: openGratitude, journal: openJournal, imagery: () => openImagery(arg), drills: openDrills, readplay: openReadPlay, order: () => startOrder(arg), lesson: () => openLesson(arg), recall: () => openRecall(arg),
+      pvt: startPvt, gonogo: startGoNoGo, choice: startChoice, edge: startEdge, timing: startTiming, nback: startNback, worry: openWorryTime, ground: openGrounding, gratitude: openGratitude, journal: () => openJournal(a.dataset.jprompt), imagery: () => openImagery(arg), drills: openDrills, readplay: openReadPlay, order: () => startOrder(arg), lesson: () => openLesson(arg), recall: () => openRecall(arg),
       review: startReview, learn: () => startLearn(arg), set: () => { openSet = arg; getSet(arg).then(() => ctx.go('quran')).catch(() => ctx.toast('Couldn\'t load that surah. Check your connection.')); }, sets: () => { openSet = null; renderQuran(); },
       listen: () => listenSet(arg), play: () => { const [sid, n] = arg.split('-'); const set = setById(sid); playAyah(set.s, +n); }, reader: () => ctx.go('reader'),
       next: () => doNext(), games: showGames, quran: () => { openSet = null; ctx.go('quran'); } }[act] || (() => {}))();
@@ -1129,7 +1130,7 @@ export function openGratitude() {
   const r = getRF(), today = RF.gratitudeToday(r), back = RF.lookBack(r);
   openOverlay('Three good things', `<div class="stack" id="gtBox">
     <h2 class="display h2" style="margin:0">Three good things from today</h2>
-    <p class="muted small" style="margin:0">Small counts. One line each. Alhamdulillah for…</p>
+    <p class="muted small" style="margin:0">Small counts. One line each.${faithOn(ctx.S) ? ' Alhamdulillah for…' : ''}</p>
     ${RF.GRATITUDE_PROMPTS.map((p, i) => `<label class="field">${esc(p)}<input type="text" id="gt${i}" maxlength="${RF.LIMITS.itemLen}" value="${esc(today?.items[i] || '')}" autocomplete="off"></label>`).join('')}
     <p class="err small" id="gtErr" role="alert" hidden></p>
     <button class="cta" type="button" id="gtSave">Save</button>
@@ -1144,8 +1145,8 @@ export function openGratitude() {
     $('#gtFin').onclick = closeOverlay;
   };
 }
-export function openJournal() {
-  let prompt = 'free';
+export function openJournal(start = 'free') { // start (22 Dec 2026, wind-down): the prompt to open on, e.g. 'tomorrow'
+  let prompt = RF.JOURNAL_PROMPTS.some(p => p.id === start) ? start : 'free';
   const draw = () => {
     const r = getRF(), p = RF.JOURNAL_PROMPTS.find(x => x.id === prompt), notes = [...r.notes].reverse().slice(0, 20);
     openOverlay('Journal', `<div class="stack" id="jrBox">
