@@ -49,6 +49,8 @@ const base = (extra = {}) => ({ sport: 'football', role: 'cm', sex: 'm', age: 24
   const unk = P.changeCall('cmj', { v: 36 }, { v: 38 }, null);
   check('change: with nothing known about the noise there is no verdict', unk.call === 'unknown' && unk.noise === null);
   check('change: a slower 5-0-5 is a drop, a faster one an improvement', P.changeCall('s505', { v: 2.5 }, { v: 2.7 }, { typical: 0.05, days: 1 }).improved === false && P.changeCall('s505', { v: 2.7 }, { v: 2.5 }, { typical: 0.05, days: 1 }).improved === true);
+  const mix = P.changeCall('cmj', { v: 43.5, source: 'lab' }, { v: 39, source: 'camera', p: 1 }, { typical: 1, days: 1 });
+  check('change: lab equipment against the camera gets no verdict (like with like only)', mix.call === 'unknown' && mix.mixed.from === 'lab' && /measured differently \(lab equipment then, camera now\), so they are not like for like/.test(P.changeText('cmj', mix)) && !/improvement|drop/.test(P.changeText('cmj', mix)), P.changeText('cmj', mix));
   check('change: a missing side gives nothing', P.changeCall('cmj', null, b) === null && P.changeCall('cmj', a, { v: NaN }) === null);
   const tw = P.changeText('cmj', within), tb = P.changeText('cmj', beyond), tu = P.changeText('cmj', unk);
   check('wording: inside the noise is "no change yet", never an improvement or a drop', /no change yet/.test(tw) && !/improvement|drop|better|worse/i.test(tw), tw);
@@ -153,7 +155,7 @@ const NOW = T0 + 43 * D;
   check('csv: a new athlete gets the header alone', X.csvRows(base(), {}, NOW).length === 1);
   check('csv: the file name carries the date', X.csvName(NOW) === 'shred-performance-results-2026-11-13.csv');
   const txt = X.summaryText(FULL, {}, NOW, 'Ayesha');
-  check('summary: names the athlete only when given, lists each test with its date and source', /^Performance results · Ayesha · 13 Nov 2026/.test(txt) && /Countermovement jump: 39.4 cm on 12 Nov 2026 \(camera\)\. A personal best\./.test(txt) && /Max push-ups: 31 reps/.test(txt), txt);
+  check('summary: names the athlete only when given, lists each test with its date and source', /^Performance results · Ayesha · 13 Nov 2026/.test(txt) && /Countermovement jump: 39.4 cm on 12 Nov 2026 \(camera\)\. A personal best\./.test(txt) && /Max push-ups: 31 reps on 12 Nov 2026 \(typed in\)/.test(txt), txt);
   check('summary: the conditions difference and left against right are in it', /surface \(grass then, gym floor now\)/.test(txt) && /Left 22 cm, right 25 cm: the left is 12% lower\./.test(txt));
   check('summary: ends with the camera line and "not a medical assessment"', txt.includes(P.CAMERA_LINE) && /not a medical assessment/.test(txt) && /No saved results yet/.test(X.summaryText(base(), {}, NOW)));
   check('summary: a best by less than the noise says so', X.bestLine({ change: { call: 'within' } }) === 'Your best reading so far, though by less than this test\'s noise.' && X.bestLine({ change: { call: 'beyond' } }) === 'A personal best.');

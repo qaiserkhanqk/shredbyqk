@@ -62,6 +62,7 @@ export function historyExtra(res, meta = null) {
   return out;
 }
 
+export const sourceWord = s => (s === 'lab' ? 'lab equipment' : s === 'typed' ? 'typed in' : 'camera');
 /** Every stored reading of one test, oldest first. Nonsense rows are dropped, never guessed. */
 export function seriesFor(c, id) {
   if (!TESTS[id]) return [];
@@ -107,7 +108,8 @@ export function ownSpread(id, series) {
 /**
  * Is the change from one test day to the next bigger than the test's own noise?
  * @returns { delta, noise, call: 'beyond' | 'within' | 'unknown', improved: true | false | null, basis: [text] }
- *   'unknown' = nothing is known about this test's noise yet (no repeat day, no camera timing limit): no verdict.
+ *   'unknown' = nothing is known about this test's noise yet (no repeat day, no camera timing limit), or the two
+ *   readings came from different sources (mixed: { from, to }): no verdict.
  */
 export function changeCall(id, from, to, spread = null) {
   if (!from || !to || !fin(from.v) || !fin(to.v)) return null;
@@ -120,6 +122,8 @@ export function changeCall(id, from, to, spread = null) {
     basis.push(`the camera's timing limit on the two recordings (${fmtValue(id, cam)} together)`);
   }
   const improved = delta === 0 ? null : better(id, to.v, from.v);
+  // Like with like only: a force-plate jump and a camera jump are different measurements, so no verdict across them.
+  if (from.source && to.source && from.source !== to.source) return { delta, noise, call: 'unknown', improved, basis, mixed: { from: from.source, to: to.source } };
   if (noise == null) return { delta, noise: null, call: 'unknown', improved, basis };
   return { delta, noise, call: Math.abs(delta) > noise ? 'beyond' : 'within', improved, basis };
 }
@@ -127,6 +131,7 @@ export function changeCall(id, from, to, spread = null) {
 export function changeText(id, ch) {
   if (!ch) return '';
   const d = `${ch.delta > 0 ? '+' : ''}${fmtValue(id, ch.delta)}`;
+  if (ch.mixed) return `${d} since last time, but the two were measured differently (${sourceWord(ch.mixed.from)} then, ${sourceWord(ch.mixed.to)} now), so they are not like for like.`;
   if (ch.delta === 0) return 'The same as last time.';
   // The gap is built from two jumps, so "test twice on the same day" would not teach the app its spread.
   if (ch.call === 'unknown' && id === 'slHop') return `${d} since last time. The gap comes from two jumps, so it moves more from test to test than one jump does: look at the direction over several test days.`;

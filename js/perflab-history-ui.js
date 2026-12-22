@@ -5,7 +5,7 @@
 // (CSV file, a text summary, the printed report). Logic: js/perflab-history.js, js/perflab-conditions.js,
 // js/perflab-export.js. This file draws and handles taps; the only thing it saves is today's conditions note.
 // No band, score or limiter is drawn here, so the Combine's under-16 rule is untouched.
-import { overview, summaryLine, fmtValue, fmtDate, dayKey, changeText, trendPoints, legWord, CAMERA_LINE } from './perflab-history.js';
+import { overview, summaryLine, fmtValue, fmtDate, dayKey, changeText, trendPoints, legWord, sourceWord, CAMERA_LINE } from './perflab-history.js';
 import { SAME_WAY, FIELDS, conditionsFor, setCondition, conditionsDiff, diffText, conditionsText } from './perflab-conditions.js';
 import { csvRows, toCsv, csvName, summaryText, bestLine, reportHtml } from './perflab-export.js';
 
@@ -39,7 +39,7 @@ function trendSvg(t) {
     <polyline points="${pts.map(p => `${px(p).toFixed(1)},${py(p).toFixed(1)}`).join(' ')}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
     ${pts.map(p => `<circle cx="${px(p).toFixed(1)}" cy="${py(p).toFixed(1)}" r="3" fill="currentColor"/>`).join('')}</svg>`;
 }
-const metaLine = (c, s) => [fmtDate(s.at), s.source === 'lab' ? 'lab equipment' : s.source === 'typed' ? 'typed in' : 'camera', s.fps ? `${s.fps} fps` : '', conditionsText(conditionsFor(c, s.day))].filter(Boolean).join(' · ');
+const metaLine = (c, s) => [fmtDate(s.at), sourceWord(s.source), s.fps ? `${s.fps} fps` : '', conditionsText(conditionsFor(c, s.day))].filter(Boolean).join(' · ');
 function attemptsLine(a) {
   if (!a?.notRead) return '';
   return `<p class="small ph-notread" style="margin:0"><b>${a.notRead} recording${a.notRead > 1 ? 's' : ''} not read.</b>${a.lastReason ? ` Last reason: ${e(a.lastReason)}` : ''}${a.hint ? ` <span class="ph-hint">Try this: ${e(a.hint)}</span>` : ''}</p>`;
@@ -47,7 +47,7 @@ function attemptsLine(a) {
 function testCard(c, t) {
   const note = t.previous ? diffText(conditionsDiff(conditionsFor(c, t.previous.day), conditionsFor(c, t.latest.day))) : '';
   const best = !t.best ? '' : t.isBest ? `<span class="pill cam ph-best">${t.change?.call === 'within' ? 'Best so far' : 'Personal best'}</span>` : '';
-  const bestText = !t.best || t.sessions.length < 2 ? '' : t.isBest ? bestLine(t) : `Personal best: ${fmtValue(t.id, t.best.v)} on ${fmtDate(t.best.at)}.`;
+  const bestText = !t.best || t.sessions.length < 2 ? '' : t.isBest ? bestLine(t) : `Personal best: ${fmtValue(t.id, t.best.v)} on ${fmtDate(t.best.at)}${t.best.source !== t.latest.source ? ` (${sourceWord(t.best.source)})` : ''}.`;
   const spread = t.id === 'slHop' ? '' : t.spread ? `On days you tested more than once, your readings differed by about ${fmtValue(t.id, t.spread.typical)} (from ${t.spread.days} day${t.spread.days > 1 ? 's' : ''}).`
     : 'Your same-day spread is not known yet: test twice on one day and the app will show how much your readings vary.';
   const rows = [...t.sessions].reverse().map(s => `<tr><td>${e(fmtDate(s.at))}</td><td>${e(fmtValue(t.id, s.v))}${s.L != null ? `<br><span class="muted">L ${e(s.L)} · R ${e(s.R)}</span>` : ''}</td><td>${s.n > 1 ? `${s.n} (${e(fmtValue(t.id, s.min))} to ${e(fmtValue(t.id, s.max))})` : '1'}</td><td>${e(conditionsText(conditionsFor(c, s.day)) || '–')}</td></tr>`).join('');

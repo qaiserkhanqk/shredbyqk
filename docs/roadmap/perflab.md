@@ -98,6 +98,7 @@ Thin hooks:
    test's own noise (about 2 cm)", or "+1.8 cm … inside this test's own noise, so treat it as no change yet", or, when
    nothing is known about the noise, no verdict and a prompt to test twice on one day. A best that beats the old one
    by less than the noise is labelled "Best so far", with a line saying so.
+   A lab-equipment result and a camera result are never compared: the card says they were measured differently.
 4. **Left against right**: both legs, which is lower and by how much, the gap by test day, and a line when the lower
    side has swapped since last time. The "usual target" sentence is the Combine's own, repeated word for word.
 5. **Test the same way each time**: five lines, and three optional chips for today (surface, footwear, legs). If the
@@ -117,6 +118,7 @@ Thin hooks:
 | Same-day spread needs | 1 day with two or more readings | **[J]**; the screen says "from 1 day". |
 | Day's value | best reading of the day; for the left/right gap the last reading | **[J]** (best-of-attempts is common practice; picking the smallest gap would flatter). |
 | Filming fix after | 2 unread recordings in a row | **[J]** |
+| No verdict across sources (lab equipment, camera, typed in) | rule | **[J]**: like with like only, the same rule the rehab range readings use. |
 | "The gap may be within test-to-test noise" when the lower side swaps | wording | **[J]**, said as a possibility. |
 | Test-the-same-way list | wording | **[J]**, general testing practice; no number in it. |
 

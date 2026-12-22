@@ -8,7 +8,7 @@
 // it has its own under-18 rule (a parent's agreement), which is checked on the Combine screen, not here.
 // The file holds no name: the athlete chooses who gets it. Pure: no DOM. Tests: tests/perflab-history.test.mjs.
 import { SCREENS } from './combine/screens.js';
-import { overview, seriesFor, sessions, fmtValue, fmtDate, dayKey, changeText, legWord, CAMERA_LINE } from './perflab-history.js';
+import { overview, fmtValue, fmtDate, dayKey, changeText, legWord, sourceWord, CAMERA_LINE } from './perflab-history.js';
 import { conditionsFor, conditionsText, conditionsDiff, diffText, optionLabel } from './perflab-conditions.js';
 
 export const CSV_HEADER = Object.freeze(['date', 'time', 'type', 'test', 'value', 'unit', 'source', 'left', 'right', 'gap_pct', 'camera_fps', 'camera_timing_limit', 'best_of_day', 'personal_best', 'surface', 'footwear', 'legs', 'note']);
@@ -60,7 +60,7 @@ export function summaryText(c, S = {}, now = Date.now(), who = '') {
   if (o.empty) return `${head}\nNo saved results yet.`;
   const lines = [head, ''];
   for (const t of o.tests) {
-    const parts = [`${t.name}: ${fmtValue(t.id, t.latest.v)} on ${fmtDate(t.latest.at)} (${t.latest.source}).`];
+    const parts = [`${t.name}: ${fmtValue(t.id, t.latest.v)} on ${fmtDate(t.latest.at)} (${sourceWord(t.latest.source)}).`];
     if (t.best) parts.push(t.isBest ? bestLine(t) : t.sessions.length > 1 ? `Personal best ${fmtValue(t.id, t.best.v)} on ${fmtDate(t.best.at)}.` : '');
     if (t.change) parts.push(changeText(t.id, t.change));
     if (t.previous) parts.push(diffText(conditionsDiff(conditionsFor(c, t.previous.day), conditionsFor(c, t.latest.day))));
