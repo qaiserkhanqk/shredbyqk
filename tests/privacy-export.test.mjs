@@ -32,6 +32,7 @@ ok('restore with nothing extra is a no-op', O.restoreOutside(fakeLs(), undefined
 const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 ok('the backup file includes them', /const backupData = \(\) => \(\{[^\n]*otherRecords: owner\.exportOutside\(localStorage\)/.test(app));
 ok('restore puts them back and never stores the wrapper inside the app state', /delete data\.otherRecords/.test(app) && /owner\.restoreOutside\(localStorage, /.test(app));
+ok('the backup leaves the sign-in tokens out', /const backupData = \(\) => \(\{ \.\.\.S, cloud: S\.cloud \? \{ \.\.\.S\.cloud, session: undefined \} : S\.cloud,/.test(app));
 ok('the backup still leaves Apple Health readings out', /outside: undefined/.test(app));
 
 console.log(fail ? `privacy-export: ${fail} of ${pass + fail} FAILED` : `privacy-export: all ${pass} pass`); process.exit(fail ? 1 : 0);
