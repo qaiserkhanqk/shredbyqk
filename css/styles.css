@@ -3255,3 +3255,26 @@ html[data-qk-theme="studio"] #bloods:has(.bd-upload) [data-st=bloods-empty] .st-
 html[data-qk-theme="studio"] #cycle:has(#cyTodayBtn) .st-cta[data-st=gap-act],
 html[data-qk-theme="studio"] #calm:has(#calmNow) .st-cta[data-st=gap-act] {
   background: transparent; color: var(--st-ivory); border: 1px solid var(--st-edge-strong); box-shadow: none; font-weight: 600; }
+
+/* ===== Design pass 2, 22 Dec 2026 (docs/roadmap/design.md section 10). One block; design only. ===== */
+/* 1. Small capital labels 11.2 -> 12 px. Tracking comes down a touch so the longest labels keep their width. */
+.eyebrow { font-size: .75rem; letter-spacing: .13em; }
+/* Tab names 11.2 -> 12 px from 375 px wide. Narrower phones keep their own size (css/studio.css, 10.5 px at 340 and under). */
+@media (min-width: 375px) { .tabs nav button { font-size: min(.75rem, 13px); letter-spacing: -.015em; } }
+/* 5. Header name: two short lines that wrap, never an ellipsis. Works for any name: first word on top, the rest under it. */
+.topbar .wordmark.lab-mark { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; align-content: center; white-space: normal; overflow: visible; line-height: 1.12; }
+.topbar .wordmark.lab-mark .wm-dash { display: none; }
+.topbar .wordmark.lab-mark i { font-size: min(.9rem, 15px); }
+.topbar .wordmark.lab-mark b { font-size: min(.66rem, 11.5px); letter-spacing: .05em; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+/* 6. Week strip: each day takes taps 2 px past its edge on both sides, and on phones under 360 px the strip runs 12 px
+      into the page gutter each side, so a day is 44 px wide to the finger at 320 px. 390 px looks the same. */
+html[data-qk-theme="studio"] .st-day::after { content: ""; position: absolute; inset: 0 -2px; }
+@media (max-width: 359px) { html[data-qk-theme="studio"] .st-week { margin-inline: -12px; } }
+/* Great / OK / Rough on the workout start sheet: each choice is a visible pill (Studio showed three bare words). */
+html[data-qk-theme="studio"] #ovReady .seg { background: none; padding: 0; gap: 8px; }
+html[data-qk-theme="studio"] #ovReady .seg button { border: 1px solid var(--st-edge-strong); border-radius: 99px; color: var(--st-ivory); background: rgba(var(--st-ivory-rgb), .04); font-family: var(--st-font); font-size: 15px; font-weight: 600; }
+html[data-qk-theme="studio"] #ovReady .seg button.on { border-color: var(--st-accent); background: rgba(var(--st-accent-rgb), .16); box-shadow: none; }
+/* Rehab: a quiet jump to today's plan above the illustration (the plan starts about two screens down). */
+html[data-qk-theme="studio"] .st-health .st-jump { align-self: stretch; margin: 0 0 12px; width: 100%; }
+/* 7. Usual meals straight under the Studio Nutrition block (moved there by js/studio-home.js). */
+html[data-qk-theme="studio"] #st-food + #foodQuick { margin-top: -4px; margin-bottom: 18px; }

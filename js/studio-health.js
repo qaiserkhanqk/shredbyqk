@@ -92,6 +92,7 @@ function rehabPage(box, ctx, again) {
   const mirror = p.injured === 'L' ? ' st-mirror' : '';
   const pins = leg && spots[0]?.x != null ? spots.map(s => `<button type="button" class="st-pin" style="left:${s.x}%;top:${s.y}%" data-spot="${s.id}" aria-label="Log a symptom: ${esc(s.label)}"><span></span></button>`).join('') : '';
   box.innerHTML = `
+  <button type="button" class="st-ghost st-jump" data-stfocus="#rehabActive">Go to today's rehab plan</button>
   <div class="st-rehab-hero${leg ? '' : ' st-noimg'}" data-st="rehab-hero">
     ${leg ? `<div class="st-leg"><img class="st-hero-img${mirror}" src="${IMG.leg}" alt="" decoding="async"><span class="st-tag">Illustration, not your leg</span>${pins}</div>` : ''}
     <div class="st-hero-copy">

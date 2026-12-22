@@ -72,6 +72,21 @@
     <section class="card stack home-standing" id="homeStanding" hidden></section>
     <!-- First-day tour: under the one next action, never above it (UX & retention brief P0 §2, 16 Dec 2026). -->
     <div id="guideSlot"></div>
+    <!-- 22 Dec 2026 (design pass 2): the morning check-in sits straight under the action, the measures and the tour, above
+         Today's wins and the Cycle card. It was about a screen further down; its answer sets today's weights, so it comes first. -->
+    <div class="card stack" id="readyCard">
+      <div class="ready-q"><span class="eyebrow">How do you feel today?</span><button type="button" class="linkbtn" id="readyChange" hidden>Change</button></div>
+      <div class="feel" role="group" aria-label="How do you feel today?">
+        <button type="button" data-feel="great"><b>Great</b><span>Fresh, slept well</span></button>
+        <button type="button" data-feel="ok"><b>OK</b><span>A bit tired</span></button>
+        <button type="button" data-feel="rough"><b>Rough</b><span>Sore or drained</span></button>
+      </div>
+      <div id="readyResult" hidden><b id="readyTitle"></b> <span class="ready-score num" id="readyScore"></span><ul class="issues" id="readyReasons" style="margin-top:6px"></ul></div>
+      <div id="readyBand" hidden></div>
+      <button type="button" class="linkbtn" id="morningCheck">Answer all four questions (counts for your weekly Recovery)</button>
+      <!-- Morning HRV one tap from Home (optimise pass 2026-12-10; it was 3 taps deep in Longevity). Mornings only. -->
+      <button type="button" class="ghost" id="readyHrv" hidden>Measure HRV · 1 min</button>
+    </div>
     <!-- Today's wins, what happens next, and how points work (js/scoreview.js renderScoreCard), under the priorities. -->
     <section class="card stack home-wins" id="homeWins" aria-label="Today's wins"></section>
     <!-- Cycle on the front of Home (moved under the Today card, 15 Dec 2026: optional cards come after the score card and the one next action) for women who switched tracking on (QK, 13 Dec 2026: five tabs for everyone, Cycle
@@ -88,19 +103,6 @@
     <div class="card stack" id="weekMoment" hidden></div>
     <!-- Ramadan worship pinned from Mind (js/ramadanworship.js, renderRamadanHome in js/app.js): empty unless the person pins a card. -->
     <div class="card stack rh-card" id="ramadanHome" hidden></div>
-    <div class="card stack" id="readyCard">
-      <div class="ready-q"><span class="eyebrow">How do you feel today?</span><button type="button" class="linkbtn" id="readyChange" hidden>Change</button></div>
-      <div class="feel" role="group" aria-label="How do you feel today?">
-        <button type="button" data-feel="great"><b>Great</b><span>Fresh, slept well</span></button>
-        <button type="button" data-feel="ok"><b>OK</b><span>A bit tired</span></button>
-        <button type="button" data-feel="rough"><b>Rough</b><span>Sore or drained</span></button>
-      </div>
-      <div id="readyResult" hidden><b id="readyTitle"></b> <span class="ready-score num" id="readyScore"></span><ul class="issues" id="readyReasons" style="margin-top:6px"></ul></div>
-      <div id="readyBand" hidden></div>
-      <button type="button" class="linkbtn" id="morningCheck">Answer all four questions (counts for your weekly Recovery)</button>
-      <!-- Morning HRV one tap from Home (optimise pass 2026-12-10; it was 3 taps deep in Longevity). Mornings only. -->
-      <button type="button" class="ghost" id="readyHrv" hidden>Measure HRV · 1 min</button>
-    </div>
     <!-- A-to-Z #5 (2026-12-06): Connect Apple Health in the first 3 days, so the 14-day "normal" starts on day 1 (js/health-ui.js). -->
     <div class="card stack" id="healthNudge" hidden></div>
     <!-- Home is about the person (QK, 2026-12-04): greeting, scores, how you feel, posture until it's done, then one line
