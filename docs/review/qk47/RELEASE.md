@@ -16,7 +16,8 @@
 ## Supervised pilot (a small group of real clients with QK watching): **Not yet**
 
 Conditions, all needed first:
-1. A qualified mental-health clinician signs the mood-check review (or the mood check is switched off for the pilot).
+1. The mental-health therapist QK has onboarded signs the mood-check review. QK switched mental health on, 22 Dec 2026;
+   the form is not signed yet.
 2. A physiotherapist signs or rejects the rehab self-clearance protocol (it is on for review only).
 3. The two-device privacy protocol (`privacy-two-accounts.md`) is run on real phones with test accounts and passes,
    and the live server schema is checked against the migration files.
@@ -25,6 +26,6 @@ Conditions, all needed first:
 ## Public release: **No**
 
 The brief's promise is every department at 4.7. That needs **25 of 25 confirmed** and no unresolved critical case.
-Today it is **0 of 25 confirmed**, one department blocked for client use, the first visit far over the proposed
+Today it is **0 of 25 confirmed**, the mood-check review unsigned, the first visit far over the proposed
 5-second budget, and the specialist validations (motion lab, dietitian, pharmacist, clinicians) not started. No silent
 deployment: the branch stays unpushed until QK says so.

@@ -22,12 +22,12 @@ or reviewer has been involved yet.
 | Departments confirmed at 4.7 or higher | **0 of 25** |
 | Departments confirmed at 4.8 or higher | **0 of 25** |
 | Candidates for 4.7 (real-user evidence in hand) | 0 of 25 |
-| Blocked for client use | 1 of 25: 12 Mental well-being, until a clinician signs `mood-check-clinician-review.md` |
+| Blocked for client use | 0 of 25: QK switched 12 Mental well-being on (22 Dec 2026) after onboarding a therapist; `mood-check-clinician-review.md` is not signed yet |
 | Weakest department (v309 baseline) | 03 Micronutrients, 18 Hearing and vision, 25 Speed and accessibility: 2.0 each |
 
 ## Unresolved critical cases
 
-1. **Mood check** has no clinical sign-off (the code defect is fixed; the review is the blocker).
+1. **Mood check** has no clinical sign-off (the code defect is fixed). QK has onboarded a therapist and switched it on (22 Dec 2026); the review form is not signed yet.
 2. **First visit is slow**: 368 code files (7.0 MB, 2.4 MB compressed) load before the first screen. In a browser on
    slow 4G with a slowed CPU, the first usable button appears after **14.7 s** with the live site's compression, and
    41.2 s without it (that is the recorded 42.7 s). The proposed goal is 5 s. Phones not yet measured (`BATCH2.md`).
@@ -42,7 +42,7 @@ or reviewer has been involved yet.
 
 ## The next decisions for QK (three from the brief, plus one this work raised)
 
-1. **Choose and send the reviewers.** A mental-health clinician for the mood check (form ready), a physiotherapist to
+1. **Choose and send the reviewers.** The onboarded mental-health therapist for the mood check (form ready to send), a physiotherapist to
    sign or reject self-clearance, a dietitian for the four Pakistani meals. Nothing can reach 4.7 without them.
 2. **Decide how clinicians are identified.** Keep the PIN (and keep saying "not verified"), or fund a clinician account
    checked against the PMDC / DHA / DOH registers before a clinician can clear a warning.

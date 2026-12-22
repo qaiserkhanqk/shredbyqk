@@ -1,7 +1,7 @@
 # Mood check: clinician review form (QK 4.7 brief, Batch 1 item 1)
 
 **For:** a qualified mental-health clinician practising in Pakistan (and, for the UAE launch, one registered in the
-UAE). **Not yet sent to anyone.** QK chooses the reviewer. Nothing in this form has been completed; never mark a box on
+UAE). QK has onboarded a mental-health therapist (22 Dec 2026); no completed form has been received. Nothing in this form has been completed; never mark a box on
 the reviewer's behalf.
 
 **Build to review:** branch `claude/studio-47`, commit f3999fa1 or later (Mind › Brain and mood check › Mood). Synthetic
@@ -38,4 +38,5 @@ Reviewer name, registration body and number, date, version reviewed, signature:
 
 ______________________________________________________________________________
 
-Until this form is signed, department 12 (Mental well-being) stays **Blocked for client use** in the evidence record.
+QK switched department 12 (Mental well-being) on for client use on 22 Dec 2026, before this form was signed. Until it is
+signed the evidence record says "clinical review not signed", and no app text or listing may say it was clinically reviewed.
