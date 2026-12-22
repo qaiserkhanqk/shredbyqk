@@ -167,3 +167,11 @@ Uncited sleep and load numbers are now labelled [J] in code and listed in `docs/
 ## New files
 
 `js/health-profile.js` (copied from the journey helper, one line added), `js/cycle-care.js`, `js/cycle-care-ui.js`, `js/one-reason.js`, `js/coach-context.js`, `js/brain-hooks.js`; tests `tests/health-profile.test.mjs`, `tests/cycle-care.test.mjs`, `tests/one-decision.test.mjs`, `tests/cycle-care-ui.cjs`. All new scripts are in the `sw.js` precache; `CACHE` was not bumped. New phone-only keys `shred_cycle_offer_done` and `shred_rest_ok` (a date each) are registered in `js/owner.js`.
+
+## Checks run (22 Dec 2026, Asia/Dubai)
+
+- Unit: every file in `test:unit`, 575 files, 0 failed (includes `tests/sw.test.mjs`, `tests/sw-update.test.mjs`, `tests/privacy-payloads.test.mjs`, `tests/syntax.test.mjs`).
+- Browser, all pass: `cycle-care-ui`, `energy-card` (one test line updated, dated comment), `daybrain-ui`, `helpnow-ui`, `mood-ui`, `mind-checkin-1215`, `mind-choice-1215`, `mind-plus-ui`, `mind-recent-1217`, `worklog-ui`, `bloodsplan-ui`, `cycle-ui-summary-lh`, `cycle-ui-today`, `e2e`, `food.e2e`.
+- Not run: the other browser tests (about 190 files), Firefox and WebKit, the iPhone run, the server and database tests.
+- Not checked in a browser: the weight screen's "Period dates come from your Cycle log" row (unit-tested only); the "Worth doing today" title on a tips-only day (unit-tested only); Muhammad's hold reply in the chat window (unit-tested only); the done screen for a member in a hard week (unit-tested only).
+- No helpline number has been phoned.
