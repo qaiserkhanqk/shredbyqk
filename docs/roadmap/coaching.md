@@ -132,9 +132,43 @@ Not touched: `js/app.js`, `index.html`, `js/sync.js`, anything under `supabase/`
 
 ## 4. Test results
 
-See the hand-over report for the run of 22 Dec 2026; the numbers are copied here.
+Run on 22 Dec 2026, time zone Asia/Dubai. Unit tests: `NODE_PATH=<node_modules> TZ=Asia/Dubai node tests/<name>`.
+Browser tests: through the shared runner, one at a time.
 
-TEST_RESULTS_PLACEHOLDER
+New tests:
+
+| Test | Result |
+|---|---|
+| `tests/coach-triage.test.mjs` | 44 of 44 pass |
+| `tests/coach-notes.test.mjs` | 30 of 30 pass |
+| `tests/coach-templates.test.mjs` | 23 of 23 pass |
+| `tests/coach-review.test.mjs` | 16 of 16 pass |
+| `tests/coach-desk-ui.cjs` (browser, demo mode, phone width) | 53 of 53 pass |
+
+The browser test also checks that demo mode makes no request outside the page, that the client app's own saved data
+holds none of the coach's notes, that a typed `<b>` in a note is shown as text, that nothing is wider than the phone
+screen, and that the new buttons are at least 44 px tall.
+
+Existing tests, re-run after the change:
+
+| Test | Result |
+|---|---|
+| `syntax.test.mjs` | all 575 files parse |
+| `owner-inventory.test.mjs` | 9 of 9 pass |
+| `lg-privacy.test.mjs` | 55 pass, 0 fail |
+| `sw.test.mjs` | all pass |
+| `dash`, `care`, `sync`, `foodsync`, `painsync`, `healthsync` | all pass (these print no count) |
+| `coachperf` 39, `coachinbox` 38, `coach-privacy` 9, `review-coach` 39, `setsync` 34, `scoresync` 17, `workoutsync` 20, `studio-coach` 42, `set-coach` 51 | all pass |
+| `coach-intel-repro`, `coach-intel-stories`, `bmcoach` | all pass |
+| Browser: `coach-perf-ui` 26, `ux-fold-ui` 21, `coach-awards-ui` 11, `studio-coach-ui` 54, `habits-ui` 26, `coach-msgs` 36, `coach-loop` 19, `reword-ui` 10, `rehab-share-ui` 14 | all pass |
+| `review-coach-2.test.mjs` | **28 pass, 1 fails** |
+
+The one failure ("older server without food_days.incomplete: days still sync without it") is in food sync, not in
+coaching. It fails in exactly the same way on an untouched copy of the base commit (c9d523fe), so this work did not
+cause it. It was left alone and is reported to the coordinator.
+
+Not run: the whole `npm run test:unit` and `test:e2e` chains (only the suites above), and nothing against the real
+server.
 
 ## 5. Still missing, and why
 

@@ -25,7 +25,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
 
   // ---- who needs me today ----
   check('sample mode is labelled on the page', await q.evaluate(() => { const d = document.querySelector('#cdDemo'); return !!d && !d.hidden && /sample|demo/i.test(d.innerText); }), await text('#cdDemo'));
-  check('"Who needs me today" is the first card, above Alerts', await q.evaluate(() => !!(document.querySelector('#cdTriage').compareDocumentPosition(document.querySelector('#cdAlerts')) & Node.DOCUMENT_POSITION_FOLLOWING) && document.querySelector('main .card, .card')?.id === 'cdTriage'), await q.evaluate(() => document.querySelector('main .card, .card')?.id));
+  check('"Who needs me today" is the first card, above Alerts', await q.evaluate(() => !!(document.querySelector('#cdTriage').compareDocumentPosition(document.querySelector('#cdAlerts')) & Node.DOCUMENT_POSITION_FOLLOWING) && [...document.querySelectorAll('section.card')].find(x => x.offsetParent)?.id === 'cdTriage'), await q.evaluate(() => [...document.querySelectorAll('section.card')].find(x => x.offsetParent)?.id));
   const rows = await q.evaluate(() => [...document.querySelectorAll('#cdTriageList > [data-trrow]')].map(r => ({ id: r.dataset.trrow, rule: r.dataset.rule, t: r.innerText })));
   check('one row per client, no client twice', rows.length >= 4 && new Set(rows.map(r => r.id)).size === rows.length, JSON.stringify(rows.map(r => r.id)));
   const RANK = ['support', 'handed', 'review', 'care', 'readiness', 'missed', 'load', 'jump', 'form', 'recovery', 'checkin', 'programme', 'hello', 'quiet', 'cheer'];
@@ -64,7 +64,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   await q.click('#cdNotes .cn-note:nth-child(2) [data-cndel]'); await q.waitForTimeout(100);
   check('delete asks once more before removing', (await q.evaluate(() => document.querySelectorAll('#cdNotes .cn-note').length)) === 2 && /Delete for good\?/.test(await text('#cdNotes .cn-note:nth-child(2)')));
   await q.click('#cdNotes .cn-note:nth-child(2) [data-cndel]'); await q.waitForTimeout(150);
-  check('…then removes only that note', (await q.evaluate(() => document.querySelectorAll('#cdNotes .cn-note').length)) === 1 && /Your private notes · 1/.test(await text('#cdNotes')));
+  check('…then removes only that note', (await q.evaluate(() => document.querySelectorAll('#cdNotes .cn-note').length)) === 1 && /Your private notes · 1/i.test(await text('#cdNotes')), await text('#cdNotes')); // the eyebrow is drawn in capitals
   await q.fill('#cnTags', 'Online, Ramadan group'); await q.dispatchEvent('#cnTags', 'change'); await q.waitForTimeout(200);
   await q.click('#cdList [data-client=d1]'); await q.waitForTimeout(300); await q.fill('#cnTags', 'online'); await q.dispatchEvent('#cnTags', 'change'); await q.waitForTimeout(200);
   check('tags appear above the client list with counts', /Online · 2/.test(await text('#cdTagFilter')) && /Ramadan group · 1/.test(await text('#cdTagFilter')), await text('#cdTagFilter'));

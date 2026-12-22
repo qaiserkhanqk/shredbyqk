@@ -26,9 +26,12 @@ let X; // { state, cloud, toast, render, renderDetail, select }
 const U = { tag: '', bulk: new Set(), editing: null, doneOpen: false };
 
 const coachId = () => (X.state.demo ? null : X.cloud?.uid || null);
-const desk = () => (X.state.desk ||= N.readDesk(read(N.DESK_KEY), coachId()));
+// One desk per coach account. It is read again whenever the signed-in coach changes, and a real dashboard with nobody
+// signed in gets an empty desk that is never saved, so the demo record and a coach's own record can never mix.
+const deskOwner = () => (X.state.demo ? 'demo' : coachId());
+function desk() { const k = deskOwner(); if (X.state.deskFor !== k || !X.state.desk) { X.state.desk = k ? N.readDesk(read(N.DESK_KEY), X.state.demo ? null : k) : N.blankDesk(); X.state.deskFor = k; } return X.state.desk; }
 // Read the stored record again before writing, so another tab's (or another coach's) notes are never overwritten.
-function save() { if (!write(N.DESK_KEY, N.writeDesk(read(N.DESK_KEY), coachId(), desk()))) X.toast('Could not save on this browser: its storage is full or blocked.'); }
+function save() { if (!deskOwner()) return; if (!write(N.DESK_KEY, N.writeDesk(read(N.DESK_KEY), coachId(), desk()))) X.toast('Could not save on this browser: its storage is full or blocked.'); }
 
 /* ------------------------------------------------ who needs me today ------------------------------------------------ */
 function triageInput(now = Date.now()) {
