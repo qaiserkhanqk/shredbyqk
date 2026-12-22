@@ -178,6 +178,8 @@ const SHELL = [
   'js/foods-indb.js',
   'js/foodsync.js',
   'js/fooddays.js',
+  'js/microdata.js',
+  'js/micros.js',
   'js/coach-food.js',
   'js/foodtext.js',
   'js/frequency.js',
