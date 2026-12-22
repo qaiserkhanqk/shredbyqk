@@ -72,8 +72,13 @@ const iso = t => new Date(t).toISOString();
   // pushAll: a server without the column still gets the food days (sent again without it).
   const sent = [];
   const cloud = { uid: 'u', upsert: async (t, r) => { if (t === 'food_days' && r.some(x => 'incomplete' in x)) throw new Error("Could not find the 'incomplete' column of 'food_days'"); sent.push([t, r]); }, updateMe: async () => {}, deleteRehab: async () => {}, sendMenus: async () => {} };
+  const want = foodDayRows('u', S).length;   // counted before the send: see the 22 Dec 2026 note below
   await pushAll(cloud, { ...S, profile: {} });
-  ok('older server without food_days.incomplete: days still sync without it', sent.some(([t, r]) => t === 'food_days' && r.length === 8 && r.every(x => !('incomplete' in x))));
+  // 22 Dec 2026: this check read `r.length === 8`, true only while the fixture's two days (12 and 13 Dec) sat inside
+  // pushAll's 8-day window, which follows the real clock. From 21 Dec the two older days are sent as well (10 rows), so
+  // the check failed with the sync still right. It now asks for every row the first attempt would have sent (the same
+  // foodDayRows call, same clock, counted before the send marks the older days as sent), never fewer than the 8-day window, all without the column.
+  ok('older server without food_days.incomplete: days still sync without it', want >= 8 && sent.some(([t, r]) => t === 'food_days' && r.length === want && r.every(x => !('incomplete' in x))), [want, sent.map(([t, r]) => [t, r.length])]);
 }
 
 /* ---------- Habit coverage (mind.md M06): unknown days never count as missed ---------- */
