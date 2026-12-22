@@ -20,6 +20,7 @@ import { sectionHTML as hormonesHTML, render as renderHormones } from './hormone
 import * as P from './picture.js';
 import * as IU from './bloodimport-ui.js';
 import { alertsHTML } from './bloodalerts-ui.js';
+import * as RU from './bloodreport-ui.js';
 import { chartSVG } from './bloodchart.js';
 import * as BT from './bloods-tests.js';
 
@@ -90,13 +91,14 @@ export function initBloods(x) {
   const root = $('#bloods'); if (!root) return;
   IU.initImport({ S: () => X.S, persist: () => X.persist(), toast: m => X.toast(m), onSaved: () => X.onSaved?.(), canScan,
     rerender: done => { if (done) uploading = false; renderBloods(); } });
+  RU.initReports({ S: () => X.S, persist: () => X.persist(), toast: m => X.toast(m), rerender: () => renderBloods() });
   root.addEventListener('click', onClick);
   root.addEventListener('change', e => {
     if (e.target.id === 'bdShareCoach') return shareChange(e.target);
     if (IU.onChange(e)) return;
     if (e.target.id === 'lgbDate' && !$('#lgbPhaseRow')?.hidden) { $('#lgbCday').value = ''; fillCycleDay(); }
   });
-  root.addEventListener('input', e => { if (e.target.id === 'bdSearch') { query = e.target.value; filter(); } });
+  root.addEventListener('input', e => { if (RU.onInput(e)) return; if (e.target.id === 'bdSearch') { query = e.target.value; filter(); } });
 }
 
 export function renderBloods() {
@@ -131,6 +133,7 @@ export function renderBloods() {
         <button type="button" class="cta" data-lgbadd>Save result</button></div></details>
     </div>
     ${need.length ? `<div class="card stack" id="bdNeed"><b>Needs attention</b><div class="stack bd-need-list" style="gap:0">${need.map(needLine).join('')}</div></div>` : ''}
+    <div id="brReports">${RU.reportsHTML()}</div>
     <div id="bpBloods">${bloodsHTML()}</div>
     <div id="cnBloods">${connectionsHTML()}</div>
     <div id="bdHormones">${hormonesHTML()}</div>
@@ -148,7 +151,8 @@ export function renderBloods() {
     </div>
     <div class="stack bd-groups" id="bdGroups">${groups.map(groupHTML).join('')}<p class="muted small" id="bdNoMatch" style="margin:0" hidden>No test with that name.</p></div>
     </div></details>
-    <label class="check small" id="bdShareWrap"><input type="checkbox" id="bdShareCoach" ${S.profile?.shareBloods === false ? '' : 'checked'}> Share my blood results with my coach</label>
+    <label class="check small" id="bdShareWrap"><input type="checkbox" id="bdShareCoach" ${S.profile?.shareBloods === true ? 'checked' : ''}> Share my blood results with my coach</label>
+    <p class="muted small" id="bdShareNote" style="margin:0">${S.profile?.shareBloods === true ? `On since ${S.profile.shareBloodsAt ? day(S.profile.shareBloodsAt) : 'you switched it on'}. Switch it off at any time and your coach stops seeing them.` : 'Off. Your coach sees no blood results unless you switch this on.'}</p>
     <p class="muted small bd-foot" style="margin:0">General guidance, not a diagnosis.</p>`;
   const sel = $('#lgbId'), units = () => { $('#lgbUnit').innerHTML = B.marker(sel.value).units.map(u => `<option>${esc(u)}</option>`).join(''); extras(); };
   sel.onchange = units; units();
@@ -334,7 +338,7 @@ function onClick(e) {
   const st = store(), del = e.target.closest('[data-lgdel]');
   if (e.target.closest('[data-bdup]')) { uploading = !uploading || IU.active(); renderBloods(); if (uploading) $('#bdAdd')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
   const nd = e.target.closest('[data-bdneed]'); if (nd) { openNeed = openNeed === nd.dataset.bdneed ? null : nd.dataset.bdneed; return renderBloods(); }
-  if (IU.onClick(e)) return;
+  if (IU.onClick(e) || RU.onClick(e)) return;
   const ad = e.target.closest('[data-bdaddid]'); if (ad) return openType(ad.dataset.bdaddid);
   const lp = e.target.closest('[data-bdloop]');
   if (lp) { if ([0, 2].includes(+lp.dataset.bdloop)) { uploading = true; renderBloods(); } const el = $(LOOP_TO[+lp.dataset.bdloop]) || $('#bdLatest'); if (el?.tagName === 'DETAILS') el.open = true; el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
@@ -379,5 +383,6 @@ let lastRemoved = null;
 // Sharing blood results with a coach: the choice, and when it was made, are recorded; switching off takes effect at once.
 function shareChange(box) {
   const p = (X.S.profile ||= {}); p.shareBloods = box.checked; p.shareBloodsAt = Date.now(); X.persist();
+  const n = $('#bdShareNote'); if (n) n.textContent = box.checked ? `On since ${day(p.shareBloodsAt)}. Switch it off at any time and your coach stops seeing them.` : 'Off. Your coach sees no blood results unless you switch this on.';
   X.toast(box.checked ? 'Your coach can see your blood results.' : 'Your coach no longer sees your blood results.');
 }

@@ -143,9 +143,21 @@ export const BLOOD_REGIONS = Object.freeze([
   { id: 'liver', label: 'Liver tests', about: 'Enzymes and proteins often included in liver tests. A change can have several causes.', ids: ['alt', 'ast', 'alp', 'ggt', 'bili', 'albumin', 'tprot'], short: 'Liver', x: 46, y: 30 },
   { id: 'kidney', label: 'Kidney tests', about: 'Filtration estimates and waste products. Other tests and your history add context.', ids: ['creat', 'egfr', 'urea', 'bun', 'urate'], short: 'Kidneys', x: 60, y: 36 },
   { id: 'sugar', label: 'Blood sugar', about: 'A view of blood sugar. HbA1c reflects recent months; it does not measure how the pancreas works.', ids: ['hba1c', 'glucose', 'rglucose', 'insulin'], short: 'Blood sugar', x: 55, y: 33 },
-  { id: 'blood', label: 'Blood count and iron', about: 'Counts of blood cells and iron stores.', ids: ['hb', 'wbc', 'rbc', 'hct', 'mcv', 'mch', 'mchc', 'rdw', 'plt', 'neut', 'lymph', 'ferritin', 'iron', 'tibc', 'tsat', 'transferrin'], short: 'Blood count', x: 24, y: 33 },
+  { id: 'blood', label: 'Blood count and iron', about: 'Counts of blood cells and iron stores.', ids: ['hb', 'wbc', 'rbc', 'hct', 'mcv', 'mch', 'mchc', 'rdw', 'plt', 'neut', 'lymph', 'lymphpct', 'ferritin', 'iron', 'tibc', 'tsat', 'transferrin'], short: 'Blood count', x: 24, y: 33 },
   { id: 'thyroid', label: 'Thyroid tests', about: 'Thyroid hormone tests.', ids: ['tsh', 'ft4', 'ft3'], short: 'Thyroid', x: 50, y: 14 },
 ]);
+// 22 Dec 2026 (one-phone brief §4): 68 tests are defined but only 41 had a place on this screen. These groups have no
+// spot on the body picture (they are not one organ), so they are lists only. OTHER catches any test that is in no
+// group, so a saved result can never be left without a visible home.
+export const BLOOD_LISTS = Object.freeze([
+  { id: 'vitamins', label: 'Vitamins and minerals', about: 'Vitamin and mineral levels in the blood.', ids: ['vitd', 'b12', 'folate', 'mg', 'zinc', 'omega3'], list: true },
+  { id: 'salts', label: 'Salts and minerals', about: 'Salts (electrolytes) and bone minerals measured in the blood.', ids: ['na', 'k', 'cl', 'bicarb', 'ca', 'phos'], list: true },
+  { id: 'inflammation', label: 'Inflammation and muscle', about: 'Markers that can rise with inflammation or after hard exercise. A change can have several causes.', ids: ['crp', 'hscrp', 'ck'], list: true },
+  { id: 'hormones', label: 'Hormones', about: 'Hormone tests. Many depend on the time of day or the day of the cycle they were taken.', ids: ['testo', 'ftesto', 'shbg', 'e2', 'progesterone', 'lh', 'fsh', 'amh', 'prolactin', 'cortisol', 'dheas'], list: true },
+]);
+export const OTHER_RESULTS = Object.freeze({ id: 'other', label: 'Other results', about: 'Saved results that belong to none of the groups above. They are listed as saved, not interpreted.', ids: [], list: true });
+/** The group a test is shown under: a body region, a list, or 'other'. Every test has exactly one. */
+export const homeOf = id => [...BLOOD_REGIONS, ...BLOOD_LISTS].find(g => g.ids.includes(id))?.id || OTHER_RESULTS.id;
 export const LUNGS = Object.freeze({ id: 'lungs', label: 'Lungs', short: 'Lungs', x: 39, y: 23 });
 const PULMONARY = new Set(['fev1', 'fvc', 'fev1fvc', 'pef', 'spirometry']);
 
@@ -188,12 +200,14 @@ export function bloodBody(bloods = [], { now = Date.now(), sex } = {}) {
   const stored = Array.isArray(bloods) ? bloods : [];
   const rows = usableLog(stored).map(e => bloodRow(e, { now, sex })).filter(Boolean);
   const good = rows.filter(r => r.ok), bad = rows.filter(r => !r.ok);
-  const regions = BLOOD_REGIONS.map(g => {
-    const rs = good.filter(r => g.ids.includes(r.id)).sort((a, b) => b.at - a.at);
+  const group = g => {
+    const rs = good.filter(r => homeOf(r.id) === g.id).sort((a, b) => b.at - a.at);
     return { ...g, rows: rs, days: [...new Set(rs.map(r => r.date))].sort(), latest: rs[0]?.at ?? null, count: new Set(rs.map(r => r.id)).size };
-  }).filter(g => g.rows.length).sort((a, b) => b.latest - a.latest);
+  };
+  // Body regions first (most recent first), then the list-only groups in a fixed order, then Other results.
+  const regions = [...BLOOD_REGIONS.map(group).filter(g => g.rows.length).sort((a, b) => b.latest - a.latest), ...[...BLOOD_LISTS, OTHER_RESULTS].map(group).filter(g => g.rows.length)];
   const lungsTested = (Array.isArray(bloods) ? bloods : []).some(e => PULMONARY.has(e?.id) && !e.deleted);
-  const callouts = regions.slice(0, 3).map(g => ({ id: g.id, label: g.short, x: g.x, y: g.y, words: `${g.count} test${g.count === 1 ? '' : 's'} saved` }));
+  const callouts = regions.filter(g => !g.list).slice(0, 3).map(g => ({ id: g.id, label: g.short, x: g.x, y: g.y, words: `${g.count} test${g.count === 1 ? '' : 's'} saved` }));
   if (good.length) callouts.push({ id: 'lungs', label: LUNGS.label, x: LUNGS.x, y: LUNGS.y, words: lungsTested ? 'Lung test saved' : 'Lung function not assessed', notAssessed: !lungsTested });
   return { regions, callouts, unreadable: bad, total: good.length, lungsAssessed: lungsTested, alerts: safetyAlerts(stored, sex), unresolved: conflictsIn(stored) };
 }

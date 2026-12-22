@@ -3177,3 +3177,20 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 .ba-alerts { gap: 10px; margin-bottom: 12px; }
 .ba-alerts .ba-open { align-self: flex-start; }
 .ba-choices .ghost { min-height: 44px; }
+
+/* One report per blood sample (js/bloodreport.js, js/bloodreport-ui.js, 22 Dec 2026). */
+.br { display: grid; gap: 12px; }
+.br-title { margin: 2px 0; font-size: 1.15rem; }
+.br-next { display: grid; gap: 4px; padding: 12px; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: rgba(var(--glow-rgb), .06); }
+.br-h { margin: 6px 0 2px; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.br-list, .br-plain, .br-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.br-plain { gap: 6px; list-style: disc; padding-left: 18px; overflow-wrap: anywhere; }
+ol.br-plain { list-style: decimal; }
+.br-row { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.br-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.br-top .data { text-align: right; white-space: nowrap; }
+.br-row.br-urgent b, .br-flag { color: var(--bad); }
+.br-row.br-review b, .br-row.br-outside b { color: var(--warn); }
+.br-foot { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.br-tl { width: 100%; min-height: 56px; display: grid; gap: 2px; text-align: left; padding: 10px 0; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; cursor: pointer; }
+.br-actions .cta, .br-actions .ghost { min-height: 48px; }

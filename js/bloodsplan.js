@@ -389,7 +389,10 @@ export function forSync(S) {
   // QK, 13 Dec 2026: "the blood test should be visible" to the coach. A linked coach sees blood results; the client is
   // told when connecting (index.html #clStep3, privacy.html) and can switch it off on the Bloods screen
   // (S.profile.shareBloods === false). Off → no marker names, values, ranges, reasons or dates (review, clinical.md).
-  if (S?.profile?.shareBloods === false) return { status: 'private', results: [], changes: [], hold: null };
+  // 22 Dec 2026 (QK one-phone brief §4, "default sensitive sharing to off and honour revocation"): shared only after
+  // the person switches it on themselves (S.profile.shareBloods === true, with shareBloodsAt). No choice yet = off.
+  // This replaces the 13 Dec default of on-unless-switched-off.
+  if (S?.profile?.shareBloods !== true) return { status: 'private', results: [], changes: [], hold: null };
   // Coach linking alone does not authorise disclosing a private marker.
   const publicLog=logOf(S).filter(e=>e.id!=='ferritin');
   if(!publicLog.length && !holdActive(S?.bloodPlan))return {status:'never',results:[],changes:[],hold:null};
