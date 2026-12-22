@@ -50,7 +50,7 @@ export function setFlag(name, on, storage = globalThis.localStorage) {
    periods, a default switch or an earlier "yes" to tracking is NOT research permission. States:
    'new' (never asked: off, offered once), 'yes', 'declined' (never on: off, not nagged), 'withdrawn' (was on: off).
    Withdrawing turns the features off; her own period and symptom records are kept (deleting them is a separate choice). */
-export const RESEARCH_FLAGS = Object.freeze(['patternInsights', 'symptomForecast', 'lhTests', 'temperatureEstimate', 'temperatureResearch', 'learnedSleepTiming']);
+export const RESEARCH_FLAGS = Object.freeze(['patternInsights', 'symptomForecast', 'lhTests', 'temperatureEstimate', 'temperatureResearch', 'learnedSleepTiming', 'planAhead']); // planAhead (22 Dec 2026): research-labelled, so it needs the research agreement like the rest
 export function researchState(s) {
   if (s?.consent?.research) return 'yes';
   const last = (s?.consent?.log || []).filter(l => /^research:/.test(l.change)).at(-1);
