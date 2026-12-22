@@ -12,6 +12,10 @@
   installed on this Mac. Asia/Karachi: the same, plus two simulation tests that run in Dubai time only.
 - Browser suite on the same build (a6c835ce): 144 of 144 files pass (Asia/Dubai, full sign-up pin). 136 passed in the main
   run; 8 timed out loading the page while the Mac was overloaded by other work and passed when re-run one at a time.
+- Re-run before merging (22 Dec 2026, c3c71da3, the base branch had no newer commits so this is the merged build):
+  unit 514 of 520 in Asia/Dubai (the same six need `@anthropic-ai/sdk`); browser 144 of 144 in Asia/Dubai. 141 passed in
+  the main run while another test run shared the Mac; `train-flow`, `train-personal` and `e2e` passed when re-run alone
+  (`e2e` on its second solo run: the first had its browser closed from outside after 286 passing checks, no assertion failed).
 - Before merging: run `npm run test:unit` and the browser suite once more on the merged branch, and the iPhone device
   checks already listed in `docs/review/prelaunch-2026-12-20/FOUNDER-REPORT.md`.
 
