@@ -66,7 +66,10 @@ function fakeSupabase(route) {
 }
 
 (async () => {
-  const b = await chromium.launch();
+  // 22 Dec 2026: was chromium.launch(). Since the short sign-up shipped ON (21 Dec) this file stopped at the sign-up
+  // (#obBodySkip never shown), before any sync step. launch() from ./browser.cjs keeps the full sign-up for files
+  // that walk it, as every other browser test does; nothing else here changes.
+  const b = await require('./browser.cjs').launch();
   const ctx = await b.newContext({ viewport: { width: 400, height: 860 }, serviceWorkers: 'block' });
   // Home folds its lower cards (the Message QK card among them) since the 2026-12 redesign: open the folds.
   await ctx.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch {} });
