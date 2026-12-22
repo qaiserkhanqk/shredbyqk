@@ -35,7 +35,12 @@ const known = new Map();  // revision → stored text, for the last few revision
 const remember = (id, raw) => { if (!id) return; known.delete(id); known.set(id, raw); while (known.size > 4) known.delete(known.keys().next().value); };
 let seq = 0;
 const newId = () => `${Date.now().toString(36)}-${(++seq).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-const parse = raw => { try { const o = JSON.parse(raw); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch { return null; } };
+// 22 Dec 2026 (privacy and security build-out): JSON.parse keeps a "__proto__" key as an ordinary key. adopt() below
+// then read target['__proto__'] (which is Object.prototype) and wrote the file's fields onto it, so a crafted backup
+// file changed every object in the app. The key is dropped while reading, at every depth; nothing the app stores is
+// ever called that. Used for stored data here and for a restored backup file (js/app.js).
+export const safeParse = text => JSON.parse(text, (k, v) => (k === '__proto__' ? undefined : v));
+const parse = raw => { try { const o = safeParse(raw); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch { return null; } };
 const strip = o => { const out = { ...o }; for (const k of META) delete out[k]; return out; };
 
 export function load() {
@@ -184,7 +189,8 @@ function mergeList(base, mine, theirs) {
 function adopt(target, src) {
   for (const k of Object.keys(target)) if (!(k in src)) delete target[k];
   for (const [k, v] of Object.entries(src)) {
-    const t = target[k];
+    if (k === '__proto__') continue; // never write through to Object.prototype (see safeParse)
+    const t = Object.prototype.hasOwnProperty.call(target, k) ? target[k] : undefined; // own values only: 'constructor' on a plain object is not data
     if (isObj(t) && isObj(v)) adopt(t, v);
     else if (Array.isArray(t) && Array.isArray(v)) adoptList(t, v);
     else target[k] = v;

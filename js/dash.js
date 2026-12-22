@@ -50,7 +50,7 @@ export function clientCard(p, sets = [], opens = [], checks = [], { now = Date.n
   const lastOpened = openTimes.length ? Math.max(...openTimes) : null;
   const daysAway = lastSeen == null ? null : Math.floor((now - lastSeen) / D);
   const wk = weekStart(now), thisWeek = sets.filter(s => s.at >= wk), lastWeek = sets.filter(s => s.at >= wk - 7 * D && s.at < wk);
-  const daysTrained = new Set(thisWeek.map(s => dayKey(s.at))).size, goal = p.weekly_goal || p.plan?.days?.length || 3;
+  const daysTrained = new Set(thisWeek.map(s => dayKey(s.at))).size, goal = Math.min(14, Math.max(1, Math.round(+p.weekly_goal || (Array.isArray(p.plan?.days) ? p.plan.days.length : 0) || 3))); // a number whatever the client's plan JSON holds (22 Dec 2026)
   // Expected by now: the goal spread over the week (e.g. 4 days, Thursday → about 2).
   const dayOfWeek = Math.floor((now - wk) / D) + 1, expected = Math.floor(goal * dayOfWeek / 7);
   const form = score(thisWeek), formPrev = score(lastWeek);
@@ -63,7 +63,7 @@ export function clientCard(p, sets = [], opens = [], checks = [], { now = Date.n
     const before = Math.max(0, ...sets.filter(s => s.ex === ex && s.at < wk).map(s => e1rm(s.kg, s.reps) || 0));
     if (before && best > before + 0.01) prs.push({ ex, name: names[ex] || lastDay.find(s => s.ex === ex)?.name || ex, e1rm: best });
   }
-  const tally = {}; for (const s of sets.filter(s => s.at >= now - 28 * D)) for (const [id, n] of Object.entries(s.faults || {})) tally[id] = (tally[id] || 0) + n;
+  const tally = {}; for (const s of sets.filter(s => s.at >= now - 28 * D)) for (const [id, n] of Object.entries(s.faults || {})) tally[id] = (tally[id] || 0) + (Number(n) || 0);
   const topFault = Object.entries(tally).sort((a, b) => b[1] - a[1])[0] || null;
   const clean = lifetimeClean(sets.map(s => ({ ...s, ex: s.ex })));
   const care = careWithAck(p.care || null, p.support_ack_at);

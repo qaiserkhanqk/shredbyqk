@@ -10,6 +10,8 @@ import { clinicianWords } from './rehab.js';
 import { trendWords } from './outcomes.js';
 import { rehabRecord, recordCsv, exportName } from './rehab-share.js';
 
+// 22 Dec 2026: every value from a shared record goes through esc(), numbers included. The record is JSON the client's
+// own account writes, so a "number" can be text (tests/coach-escape.test.mjs).
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const day = t => (t ? new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '–');
 const METHOD = { camera: 'camera', sensor: 'phone on limb', clinician: 'clinician goniometer', entered: 'entered by the patient', tape: 'tape' };
@@ -47,13 +49,13 @@ export function rehabHTML(c) {
   const m = (d.measurements || []).map(x => `<tr><td>${esc(x.name)}${x.side ? ` (${x.side === 'L' ? 'left' : 'right'})` : ''}</td><td>${esc(`${x.first}${x.unit} → ${x.latest}${x.unit}`)}${x.change ? (x.change.real ? ' · real change' : ' · within margin') : ''}</td><td>${esc((x.methods || ['camera']).map(k => METHOD[k] || k).join(', '))}</td></tr>`).join('');
   const pauses = (r.log || []).filter(n => n.kind === 'safety').slice(-3);
   return `<div class="cd-food cd-rehab"><span class="eyebrow">Rehab · shared by the client since ${day(Date.parse(row.consent_at))} · updated ${day(Date.parse(row.updated_at))}</span>
-    <p class="small" style="margin:0"><b>${esc(d.condition || r.cond)}</b> · phase ${d.phase ?? '–'} of ${d.phases ?? '–'}${d.phaseName ? `: ${esc(d.phaseName)}` : ''}${d.injured ? ` · ${d.injured === 'L' ? 'left' : 'right'} side` : ''} · ${d.diagnosed ? (d.confirmedBy ? `confirmed by ${esc(d.confirmedBy)}` : 'patient reports a diagnosis') : 'not confirmed by a clinician'}</p>
+    <p class="small" style="margin:0"><b>${esc(d.condition || r.cond)}</b> · phase ${esc(d.phase ?? '–')} of ${esc(d.phases ?? '–')}${d.phaseName ? `: ${esc(d.phaseName)}` : ''}${d.injured ? ` · ${d.injured === 'L' ? 'left' : 'right'} side` : ''} · ${d.diagnosed ? (d.confirmedBy ? `confirmed by ${esc(d.confirmedBy)}` : 'patient reports a diagnosis') : 'not confirmed by a clinician'}</p>
     ${d.paused ? `<p class="small" style="margin:0;color:var(--bad)"><b>Paused by a warning sign</b> on ${day(d.paused.at)}: ${esc(d.paused.reason || d.paused.level)}. It restarts only in clinician mode on the client's phone, with a reason.</p>` : ''}
     <div class="cd-kv">
-      <span>Pain limit</span><span>${d.painLimit ?? '–'}/10 · ${esc(d.doseLevel || '')} dose</span>
-      <span>Flare-ups (all session days)</span><span>${d.flareUps ?? 0}</span>
-      <span>Pain during exercise, last days</span><span>${(d.painDays || []).map(p => p.during).join(', ') || '–'}</span>
-      <span>Daily activities (PSFS)</span><span>${d.psfs ? `${d.psfs.first} → ${d.psfs.latest}/10` : '–'}</span>
+      <span>Pain limit</span><span>${esc(d.painLimit ?? '–')}/10 · ${esc(d.doseLevel || '')} dose</span>
+      <span>Flare-ups (all session days)</span><span>${esc(d.flareUps ?? 0)}</span>
+      <span>Pain during exercise, last days</span><span>${esc((d.painDays || []).map(p => p.during).join(', ') || '–')}</span>
+      <span>Daily activities (PSFS)</span><span>${d.psfs ? `${esc(d.psfs.first)} → ${esc(d.psfs.latest)}/10` : '–'}</span>
       ${(d.outcomes || []).map(t => `<span>${esc(t.name)}</span><span>${esc(trendWords(t))}</span>`).join('')}
     </div>
     ${m ? `<table class="rp"><tr><th>Measurement</th><th>First → latest</th><th>How</th></tr>${m}</table>` : '<p class="muted small" style="margin:0">No measurements yet.</p>'}
@@ -91,7 +93,7 @@ export function selfLogHTML(s) {
   if (!s) return '';
   const last = (s.diary || []).slice(-7), joints = (s.joints || []).slice(-12);
   return `<details><summary class="small">Symptom diary and joint map (${(s.diary || []).length} days, ${(s.flares || []).length} flares)</summary><div class="small">
-    ${last.map(e => `<div>${esc(e.date)} · pain ${e.pain ?? '–'} · stiffness ${e.stiffMin ?? '–'} min · tiredness ${e.fatigue ?? '–'} · swelling ${e.swelling == null ? '–' : e.swelling ? 'yes' : 'no'} · sleep ${e.sleep ?? '–'} · stress ${e.stress ?? '–'}</div>`).join('')}
+    ${last.map(e => `<div>${esc(e.date)} · pain ${esc(e.pain ?? '–')} · stiffness ${esc(e.stiffMin ?? '–')} min · tiredness ${esc(e.fatigue ?? '–')} · swelling ${e.swelling == null ? '–' : e.swelling ? 'yes' : 'no'} · sleep ${esc(e.sleep ?? '–')} · stress ${esc(e.stress ?? '–')}</div>`).join('')}
     ${(s.flares || []).map(f => `<div>Flare: ${esc(f.start)} to ${esc(f.end || 'ongoing')}</div>`).join('')}
     ${joints.map(j => `<div>${esc(j.date)} · ${esc(j.label)}: ${esc((j.marks || []).join(', '))}</div>`).join('')}
     ${(s.buildUp || []).length ? `<div><b>Before past flares (patterns in the client's own logs):</b> ${s.buildUp.map(esc).join(' ')}</div>` : ''}

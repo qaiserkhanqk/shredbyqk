@@ -43,4 +43,12 @@ ok('every database "Delete all my data" names is classified', dbs.length > 0 && 
 const idbOpen = [...new Set(appFiles.flatMap(f => [...fs.readFileSync(f, 'utf8').matchAll(/indexedDB\.open\(\s*'([^']+)'/g)].map(m => m[1])))];
 ok('every database opened by name is classified', idbOpen.every(n => classifiedNames.has(n)), idbOpen.join(', '));
 
+// 22 Dec 2026 (privacy build-out): the other direction. Every database the inventory calls personal (and the Cycle key
+// store) is on the list "Delete all my data" deletes by name. The browser's own list (indexedDB.databases) is used as
+// well where it exists, but older iPhone and Firefox versions do not have it, and there the named list is all there is.
+const mustDelete = [...O.STORES['personal-db'], 'shred_cycle_keys'], missed = mustDelete.filter(n => !dbs.includes(n));
+ok('every personal database in the inventory is deleted by name', !missed.length, missed.join(', '));
+const opened = idbOpen.filter(n => !dbs.includes(n));
+ok('every database the app opens by name is deleted by name', !opened.length, opened.join(', '));
+
 console.log(fail ? `owner-inventory: ${fail} of ${pass + fail} FAILED` : `owner-inventory: all ${pass} pass`); process.exit(fail ? 1 : 0);
