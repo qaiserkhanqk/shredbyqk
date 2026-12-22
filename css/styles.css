@@ -3153,3 +3153,31 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 .lg4-hist, .lg4-inputs { margin: 4px 0; padding-left: 18px; }
 @media (max-width: 360px) { .lg4-ages, .lg4-pair { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .lg4-tile { transition: none; } }
+
+/* Cycle calendar and "at a glance" (js/cycle/overview-ui.js, 22 Dec 2026). Marks never rely on colour alone: a period
+   day is filled and its first day has a bar, spotting is dotted, an estimated window is a dashed outline. */
+.cy-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cy-cal-head .ghost { min-width: 44px; min-height: 44px; padding: 0; font-size: 1.3rem; line-height: 1; }
+.cy-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cy-cal-wd { text-align: center; font-size: .7rem; color: var(--muted); }
+.cy-cal-day { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0; border: 1px solid transparent; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: .9rem; cursor: pointer; }
+.cy-cal-day.cy-cal-out { opacity: .45; }
+.cy-cal-day.cy-cal-today { border-color: var(--line-strong); font-weight: 700; text-decoration: underline; }
+.cy-cal-day.cy-cal-period { background: var(--z2); color: var(--on-accent); }
+.cy-cal-day.cy-cal-start { box-shadow: inset 0 4px 0 var(--on-accent); }
+.cy-cal-day.cy-cal-spot { border: 2px dotted var(--z2); }
+.cy-cal-day.cy-cal-win { border: 2px dashed var(--z1); background: rgba(var(--z2-rgb), .14); }
+.cy-cal-day.cy-cal-ahead { border: 1px dashed var(--muted); }
+.cy-cal-day.cy-cal-pick { outline: 2px solid var(--text); outline-offset: 1px; }
+.cy-cal-day:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cy-cal-dot { position: absolute; bottom: 5px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: currentColor; }
+.cy-cal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.cy-cal-key { display: inline-flex; align-items: center; gap: 6px; }
+.cy-cal-key .cy-cal-day { width: 18px; min-height: 18px; border-radius: 5px; cursor: default; }
+.cy-cal-key .cy-cal-dot { position: static; margin: 0 6px; }
+.cy-cal-detail { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.cy-bars { display: grid; gap: 6px; }
+.cy-bar { display: grid; grid-template-columns: 4.2em 1fr auto; align-items: center; gap: 8px; }
+.cy-bar-track { height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
+.cy-bar-track i { display: block; height: 100%; border-radius: 5px; background: var(--z2); }
+.cy-bar-out .cy-bar-track i { background: repeating-linear-gradient(135deg, var(--muted) 0 4px, transparent 4px 8px); }

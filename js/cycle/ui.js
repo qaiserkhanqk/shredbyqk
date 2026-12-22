@@ -34,6 +34,11 @@ import { comfortSuggestions, pendingComfortQuestions, logComfortTry, answerComfo
 import { energyToday, markEnergyChoice, lighterToday, LIGHTER_KEY } from './energy.js';
 import { todayBlock } from './todayblock.js';
 import { IMPACT_QUESTION, IMPACT_ANCHORS, logImpact, deleteImpact, impactOn, impactProminence } from './impact.js';
+// 22 Dec 2026 (docs/roadmap/cycle.md): month calendar, her figures at a glance, plan-ahead windows, restore from her own export.
+import { calendarHTML, glanceHTML, restoreHTML, restoreConfirmText } from './overview-ui.js';
+import { aheadWindows } from './ahead.js';
+import { shiftMonth, monthOf } from './calendar.js';
+import { parseExport, applyRestore, restoreText, LIMITS as RESTORE_LIMITS } from './restore.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MSG = {
@@ -43,10 +48,12 @@ const MSG = {
   DECRYPT_FAILED: 'Your saved cycle data could not be opened on this device.', CORRUPT: 'Your saved cycle data is damaged.',
   CONFLICT: 'Another tab kept saving at the same moment, so this change was not saved. Please try again.', STORAGE_NOT_ATOMIC: 'This browser can\'t store cycle data safely.',
   LH_OFF: 'Turn on ovulation test logging in settings first.', LMP_BEFORE_LOGGED_PERIOD: 'You logged a period after that date. Check the first day of your last period, or correct your history first.', OUT_OF_RANGE: 'That date doesn\'t look right. Check it and try again.', INVALID_INPUT: 'Please fill in one of the dates.',
+  INVALID_FILE: 'That is not a Shred cycle export file. Nothing was changed.', FILE_TOO_BIG: 'That file is too big to be a cycle export. Nothing was changed.', WRONG_VERSION: 'That export was made by a different version of Shred and can\'t be read here. Nothing was changed.', NOT_EMPTY: 'Restore is only possible while this tracker is empty. Nothing was changed.',
   STALE_SESSION: 'Your cycle data was changed or deleted in another tab. The screen has been refreshed; nothing was saved.', KEYSTORE_UNAVAILABLE: 'Secure storage is blocked in this browser (private mode?).',
 };
 let repo = null, root = null, onLifeStage = null, toast = () => {}, openErr = null, notified = new Set(), timer = null;
 let summaryMonths = null; // the doctor summary is shown only after the person asks; it is rebuilt on each render and never stored
+let calMonth = null, calPick = null, glanceMonths = 6; // calendar month and day she is looking at, and the at-a-glance span: view state only, never stored
 const flags = () => readFlags();
 let onTracking = null; // app hook: tracking was switched on by her consent here
 const now = () => ({ today: localToday(), nowMin: localMinutes(Date.now(), deviceTimeZone()) });
@@ -253,8 +260,8 @@ function render() {
   // questions, Zara does not ask as well.
   const pmNow = f.premenstrualPatterns ? premenstrualNow(s, today, est) : null;
   const askedToday = !!pmNow || !!periodCheckIn(s, today);
-  root.innerHTML = [banner(), todayHTML(s, est, today, cst, f), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', f.premenstrualPatterns ? premenstrualHTML(s, today, pmNow) : '', impactSupportHTML(s, today), f.pregnancyMode ? pregnancyCardsHTML(s, today) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), HMUI.statusCardHTML(cst, { starts: s.periods.map(p => p.start).filter(Boolean), today, setup: s.setup }), cst.paused && est.status !== 'paused' ? `<div class="card stack" id="cyEstimate"><span class="eyebrow">Next period · paused</span><p class="small" style="margin:0">${esc(cst.lines[0])}</p></div>` : cst.show.periodPrediction || cst.paused ? estimateHTML(s, est, today) : '', f.temperatureEstimate ? adjustHTML(s, today) : '', learningHTML(s, today), doctorHTML(s, today), f.midlifeMode && s.situation?.perimenopause ? midlifeHTML(s, today) : '', logHTML(s, today), f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
-    f.phaseEducation && cst.show.phaseCards && !HMUI.phasePaused() ? phaseHTML(s, today, tempShift, est) : '', historyHTML(s), HMUI.cycleCardHTML(lhOn(s) ? Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.lh).map(([k, d]) => [k, d.lh])) : {}, cst), f.patternInsights ? patternsHTML(s, today, f) : '', remindersHTML(s, est, today, nowMin),
+  root.innerHTML = [banner(), todayHTML(s, est, today, cst, f), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', f.premenstrualPatterns ? premenstrualHTML(s, today, pmNow) : '', impactSupportHTML(s, today), f.pregnancyMode ? pregnancyCardsHTML(s, today) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), HMUI.statusCardHTML(cst, { starts: s.periods.map(p => p.start).filter(Boolean), today, setup: s.setup }), cst.paused && est.status !== 'paused' ? `<div class="card stack" id="cyEstimate"><span class="eyebrow">Next period · paused</span><p class="small" style="margin:0">${esc(cst.lines[0])}</p></div>` : cst.show.periodPrediction || cst.paused ? estimateHTML(s, est, today) : '', f.temperatureEstimate ? adjustHTML(s, today) : '', learningHTML(s, today), doctorHTML(s, today), f.midlifeMode && s.situation?.perimenopause ? midlifeHTML(s, today) : '', calendarHTML(s, today, (() => { const shown = cst.show.periodPrediction && !cst.paused ? est : null; return { ym: calMonth, pick: calPick, est: shown, ahead: f.planAhead && shown ? aheadWindows(shown) : [], lh: lhOn(s) }; })()), logHTML(s, today), f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
+    f.phaseEducation && cst.show.phaseCards && !HMUI.phasePaused() ? phaseHTML(s, today, tempShift, est) : '', glanceHTML(s, today, { months: glanceMonths }), historyHTML(s), HMUI.cycleCardHTML(lhOn(s) ? Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.lh).map(([k, d]) => [k, d.lh])) : {}, cst), f.patternInsights ? patternsHTML(s, today, f) : '', remindersHTML(s, est, today, nowMin),
     wearableHTML(s, today, f, tempShift), `<details class="card" id="cyYourCycle"><summary><span class="eyebrow">Your cycle: contraception and situation</span></summary><div style="margin-top:10px">${setupHTML(s.setup || {}, { id: 'cySetup' })}${statedHTML(statedTiming(s))}</div></details>`, situationHTML(s, f), settingsHTML(s, f)].join('');
   for (const id of open) { const d = root.querySelector('#' + id); if (d) d.open = true; }
   restoreInputs(unsaved);
@@ -644,7 +651,7 @@ function settingsHTML(s, f) {
     ${(() => { const mid = Object.entries(M.CATEGORIES).filter(([k, c]) => c.group === 'midlife' && ((f.midlifeMode && s.situation?.perimenopause) || M.categoryOn(s, k))); return mid.length ? `<b class="small">Perimenopause and menopause symptoms</b>${catRows(s, mid)}` : ''; })()}
     <p class="muted small">Turning a category off stops collecting it. You'll be asked whether to delete what you logged.</p>
     <b class="small">Optional features</b>
-    ${['phaseEducation', 'pregnancyMode', 'midlifeMode', 'comfortSuggestions', 'patternInsights', 'symptomForecast', 'temperatureResearch', 'temperatureEstimate', 'lhTests'].map(k => `<label class="check"><input type="checkbox" data-flag="${k}" ${f[k] ? 'checked' : ''}> <span><b>${esc(FLAG_DEFS[k].label)}</b> <span class="muted small">${esc(FLAG_DEFS[k].desc)}</span></span></label>`).join('')}
+    ${['phaseEducation', 'pregnancyMode', 'midlifeMode', 'comfortSuggestions', 'patternInsights', 'symptomForecast', 'temperatureResearch', 'temperatureEstimate', 'lhTests', 'planAhead'].map(k => `<label class="check"><input type="checkbox" data-flag="${k}" ${f[k] ? 'checked' : ''}> <span><b>${esc(FLAG_DEFS[k].label)}</b> <span class="muted small">${esc(FLAG_DEFS[k].desc)}</span></span></label>`).join('')}
     ${f.companion ? `<div class="stack" id="cyCompanionNameRow"><label class="field">Your companion's name<input id="cyCompanionName" maxlength="20" autocomplete="off" value="${esc(companionName(s))}"></label><button class="ghost" type="button" data-act="companionName">Save name</button><p class="muted small">Letters, spaces, apostrophes and hyphens, up to 20. Leave empty to go back to Zara.</p></div>` : ''}
     ${f.lhTests && !s.consent.lhTests ? `<div class="stack" id="cyLhConsent"><b class="small">Ovulation test (LH) results · research</b><p class="muted small">Optional. Record home ovulation test results exactly as you read them. The app doesn't interpret them, doesn't use them for your estimate and doesn't give fertility advice. Not contraception.</p><button class="ghost" type="button" data-act="lhOn">Turn on ovulation test logging</button></div>` : ''}
     ${s.consent.lhTests ? '<button class="ghost" type="button" data-act="lhOff">Turn off &amp; delete ovulation test results</button>' : ''}
@@ -653,6 +660,7 @@ function settingsHTML(s, f) {
     <div class="btn-row"><label class="field">Covering<select id="cySumMonths">${SUMMARY_MONTHS.map(m => `<option value="${m}" ${m === 12 ? 'selected' : ''}>Last ${m} months</option>`).join('')}</select></label><button class="ghost" type="button" data-act="summary">Make summary</button></div>
     ${s.comfort?.tries?.length ? '<button class="ghost" type="button" data-act="deleteComfort">Delete my comfort records</button>' : ''}
     <div class="btn-row"><button class="ghost" type="button" data-act="export">Export my data</button><button class="stop" type="button" data-act="deleteAll">Delete all cycle data</button></div>
+    ${restoreHTML(s)}
     <p class="muted small">Deleting removes your records and destroys the encryption key on this device. It can't reach files you exported or device backups made earlier (they hold encrypted data, but may also hold the key).</p>
     <details><summary class="linkbtn">Consent record</summary><ul class="issues">${s.consent.log.map(l => `<li>${esc(l.at.slice(0, 10))}: ${esc(l.change)}</li>`).join('')}</ul></details></div></details>`;
 }
@@ -797,7 +805,13 @@ async function onClick(e) {
     syncWearable: () => sync(),
     wearableOff: () => act(s => M.setScopeConsent(s, 'wearable', false), 'Wearable data deleted'),
     export: () => { const data = repo.exportData(); const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); const l = document.createElement('a'); l.href = url; l.download = `shred-cycle-export-${now().today}.json`; document.body.appendChild(l); l.click(); setTimeout(() => { URL.revokeObjectURL(url); l.remove(); }, 1000); },
-    deleteAll: async () => { if (!confirm('Delete all cycle data on this device? This can\'t be undone.')) return; const r = await repo.deleteAll(); summaryMonths = null; toast(`Deleted. Not reachable: ${r.notReached.length} items (see settings).`); render(); },
+    // Calendar (js/cycle/calendar.js): turning the month or picking a day changes the view only; nothing is saved.
+    calPrev: () => { calMonth = shiftMonth(calMonth || monthOf(now().today), -1); calPick = null; render(); },
+    calNext: () => { calMonth = shiftMonth(calMonth || monthOf(now().today), 1); calPick = null; render(); },
+    calToday: () => { calMonth = null; calPick = null; render(); },
+    calDay: () => { calPick = calPick === ds.date ? null : ds.date; render(); root.querySelector('.cy-cal-pick')?.focus?.(); },
+    calEdit: () => { const el = root.querySelector('#cyDate'); if (!el || !ds.date || ds.date > now().today) return; el.value = ds.date; loadDayForm(ds.date); root.querySelector('#cyLog')?.scrollIntoView?.({ block: 'start' }); el.focus?.(); },
+    deleteAll: async () => { if (!confirm('Delete all cycle data on this device? This can\'t be undone.')) return; const r = await repo.deleteAll(); summaryMonths = null; calMonth = calPick = null; toast(`Deleted. Not reachable: ${r.notReached.length} items (see settings).`); render(); },
   }[a];
   if (run) await run();
 }
@@ -841,6 +855,20 @@ function loadDayForm(date) {
 async function onChange(e) {
   const t = e.target; if (!repo) return;
   if (t.id === 'cyDate') return loadDayForm(t.value);
+  if (t.id === 'cyGlanceMonths') { glanceMonths = Number(t.value) || 6; return render(); }
+  // Restore from her own export (js/cycle/restore.js): the file is read here, on this phone, and re-entered through the
+  // model's own rules. Nothing is uploaded and nothing of the file is logged; errors show a code-based message only.
+  if (t.id === 'cyRestoreFile') {
+    const file = t.files?.[0]; if (!file) return;
+    let parsed, result = null;
+    try { if (file.size > RESTORE_LIMITS.BYTES) throw new M.CycleError('FILE_TOO_BIG'); parsed = parseExport(await file.text()); }
+    catch (err) { t.value = ''; return toast(MSG[err.code] || MSG.INVALID_FILE); }
+    t.value = ''; // a chosen file must not survive a redraw (restoreInputs cannot set a file input)
+    if (!confirm(restoreConfirmText(parsed))) return;
+    await act((s, d) => { result = applyRestore(s, parsed, { today: d }); });
+    if (result) { calMonth = calPick = null; toast(restoreText(result)); }
+    return;
+  }
   if (t.id === 'cyCheckDate' && t.value) { checkDateNote = null; root.querySelector('#cyCheckDateNote')?.remove(); return; }
   // As in onClick: read the changed control now, never inside the (possibly delayed or retried) transaction.
   const checked = t.checked, value = t.value, data = { ...t.dataset }, rowRid = t.closest('[data-rid]')?.dataset.rid;
