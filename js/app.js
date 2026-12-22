@@ -6410,7 +6410,8 @@ function renderReady() {
   const rk = S.rehab?.active?.checkins?.slice(-1)[0];
   const rl = rk ? painLight({ ...rk, usualMorning: S.rehab.active.usualMorning }, COND[S.rehab.active.cond].painLimit).light : null;
   const band = bandToday(S); // Apple Health / Health Connect (js/health.js)
-  const rec = recommendToday({ check: c, history: hist, sessions: S.loads, jumpStatus: jr?.status, rehabLight: rl, band });
+  const recArgs = { check: c, history: hist, sessions: S.loads, jumpStatus: jr?.status, rehabLight: rl, band };
+  const rec = recommendToday(recArgs);
   // A part-answered check-in with nothing else pointing either way gives no level (js/load.js recommendToday).
   const lvl = recLevel(rec);
   const card = $('#readyCard'); card.className = 'card stack ' + (c ? (lvl || '') + ' answered' : '');
@@ -6433,9 +6434,18 @@ function renderReady() {
   $('#morningCheck').textContent = c?.partial ? 'Answer the rest (all four count for your weekly Recovery)' : c && !R1.isEstimate(c) ? 'Change your answers' : 'Answer all four questions (counts for your weekly Recovery)';
   { const hb = $('#readyHrv'); if (hb) hb.hidden = !hrvDueThisMorning(S.vitals || []); }
   // Without a check-in, Health alone can only say "go lighter" (never a recovery day).
-  renderNext(c && lvl ? lvl : band.lighter ? 'adjust' : null);
+  { const al = c ? appliedLevel(recArgs, rec) : null; renderNext(al ? al : band.lighter ? 'adjust' : null); }
 }
 function recLevel(rec) { return rec.incomplete && rec.level === 'go' ? null : rec.level; }
+// The level that may change Home's next step and the day's gates (one-phone brief §5, 22 Dec 2026). The card above
+// always shows the advice from her check-in. The step itself follows her check-in only after her tap (S.readyOffer) or
+// her own "I'm tired" in a workout. Until then it follows whatever else is known: the watch, a jump test, training
+// load, rehab pain. Those are worked out by asking the same question without the check-in.
+function appliedLevel(args, rec = recommendToday(args)) {
+  if (!args.check || acceptedToday(S, todayKey()) || S.checkin?.day === todayKey()) return recLevel(rec);
+  const base = recommendToday({ ...args, check: null }).level, rank = { go: 0, adjust: 1, recover: 2 };
+  return rank[base] < rank[rec.level] ? (rec.incomplete && base === 'go' ? null : base) : recLevel(rec);
+}
 { const redraw = () => { renderReady(); try { renderToday(); } catch (e) { console.warn('today redraw', e); } };
   const e1 = $('#readyEasier'), e2 = $('#readyEasierUndo');
   if (e1) e1.onclick = () => { S.readyOffer = { day: todayKey(), at: Date.now(), via: 'home' }; persist(); redraw(); toast('Easier session set for today only. Tap Undo to go back to your plan.'); };
@@ -6605,7 +6615,7 @@ function stepNow(level) {
   const today = dayKey(Date.now()), now = new Date();
   const p = S.rehab?.active, c = p && COND[p.cond];
   const morningDue = p ? p.checkins.find(k => k.nextMorning == null && Date.now() - k.at > 8 * 3600e3 && Date.now() - k.at < 48 * 3600e3) : null;
-  if (level === undefined) { const t = todayCheck(), band = bandToday(S); level = t ? (recLevel(recommendToday({ check: t, history: S.readiness.filter(x => x !== t), sessions: S.loads, band })) ?? (band.lighter ? 'adjust' : null)) : band.lighter ? 'adjust' : null; }
+  if (level === undefined) { const t = todayCheck(), band = bandToday(S); level = t ? (appliedLevel({ check: t, history: S.readiness.filter(x => x !== t), sessions: S.loads, band }) ?? (band.lighter ? 'adjust' : null)) : band.lighter ? 'adjust' : null; }
   // General wellbeing with no training plan (complete brief, stage 3): no workout day, and no "rest day" either.
   const noTraining = S.profile.focus === 'calm' && !S.plan?.days?.length && !activeProgram() && !hybridToday();
   const step = nextStep({
@@ -6664,7 +6674,7 @@ function readyLevelNow() {
   if (!c) return band.lighter ? 'adjust' : null;
   const lastJump = (S.jumps || []).slice(-1)[0], jr = lastJump && dayKey(lastJump.at) === dayKey(Date.now()) ? jumpReadiness(lastJump.cm, (S.jumps || []).slice(0, -1).map(j => j.cm)) : null;
   const rk = S.rehab?.active?.checkins?.slice(-1)[0], rl = rk ? painLight({ ...rk, usualMorning: S.rehab.active.usualMorning }, COND[S.rehab.active.cond].painLimit).light : null;
-  return recLevel(recommendToday({ check: c, history: S.readiness.filter(x => x !== c), sessions: S.loads, jumpStatus: jr?.status, rehabLight: rl, band })) ?? (band.lighter ? 'adjust' : null);
+  return appliedLevel({ check: c, history: S.readiness.filter(x => x !== c), sessions: S.loads, jumpStatus: jr?.status, rehabLight: rl, band }) ?? (band.lighter ? 'adjust' : null);
 }
 function renderNext(level) {
   const ns = stepNow(level), { step, morningDue } = ns;
@@ -6809,7 +6819,7 @@ $('#morningCheck').onclick = () => {
     // A part-answered save never wipes a full answer already given today: the earlier answers stay for the questions left alone.
     if (!built.full && prevSame?.detailed) { toast('Your full check-in from earlier today is kept. Move all four sliders to replace it.'); return; }
     S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry); if (S.checkin?.day === todayKey()) delete S.checkin; delete S.readyOffer; persist(); closeSheet(); renderReady();
-    if (!built.full) toast(built.message);
+    if (!built.full) toast(built.answered.length ? `Saved ${built.answered.length} of 4 answers. The rest stay unanswered.` : 'Saved your hours of sleep.');
     say(`${$('#readyTitle').textContent}.`, { id: 'ready_' + Date.now(), priority: 'high' });
   };
 };

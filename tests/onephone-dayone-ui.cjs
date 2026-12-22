@@ -70,14 +70,19 @@ const K = 'shred_qk_v1';
     S = await read();
     check('poor full check-in: the easier session is offered, not applied', await p.isVisible('#readyEasier') && /Your plan stays as written unless you choose/.test(await text('#readyOfferText')) && !S.readyOffer && !S.checkin, [await text('#readyOffer'), S.readyOffer]);
     check('…the card still gives its advice and score', /lighter|Recovery/.test(await text('#readyTitle')) && /\d+\/100/.test(await text('#readyScore')), await text('#readyCard'));
+    const stepBefore = await text('#nextCard');
+    check('…and Home\'s next step is still her plan, not a recovery day', !/recovery day/i.test(stepBefore) && !/recovery day/i.test(await text('#todayCard')), stepBefore.slice(0, 200));
+    await wait(3200); // let the earlier toast clear before the picture
     await p.evaluate(() => document.querySelector('#readyOffer')?.scrollIntoView({ block: 'center' }));
     await p.screenshot({ path: path.join(SHOTS, '16-checkin-offer-not-applied.png') });
     await p.click('#readyEasier'); await wait(400);
     S = await read();
     check('her tap: easier session set for today only, with Undo', S.readyOffer?.day === await p.evaluate(() => new Date().toDateString()) /* the app's own day key, read in the page's time zone */ && await p.isVisible('#readyEasierUndo') && !(await p.isVisible('#readyEasier')) && /Easier session set for today only/.test(await text('#readyOfferText')), [S.readyOffer, await text('#readyOffer')]);
+    const stepAfter = (await text('#nextCard')) + ' ' + (await text('#todayCard'));
+    check('…and only now does Home\'s next step follow it', stepAfter !== stepBefore + ' ' && /recover|lighter|easier|rest/i.test(stepAfter), stepAfter.slice(0, 240));
     await p.click('#readyEasierUndo'); await wait(400);
     S = await read();
-    check('Undo: back to the plan, and the offer is there again', !S.readyOffer && await p.isVisible('#readyEasier'));
+    check('Undo: back to the plan, and the offer is there again', !S.readyOffer && await p.isVisible('#readyEasier') && !/recovery day/i.test(await text('#nextCard')), await text('#nextCard'));
 
     /* No blood report, no Longevity data: clear empty states, nothing implied */
     await go('bloods'); await p.waitForSelector('#lgBloods #bdHead', { timeout: 15000 }); await wait(300);

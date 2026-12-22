@@ -121,6 +121,11 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
         const now = Date.now(); S.profile.quickStart = now - 864e5; delete S.profile.fullSetup;
         S.qkToday = { day: new Date(now).toISOString().slice(0, 10), intent: 'strength', mins: 20 };
         S.readiness = [...(S.readiness || []), { at: now - 60e3, feel: 'rough', sleepQ: 8, fatigue: 8, stress: 8, soreness: 8, sleepH: 4 }];
+        // 22 Dec 2026, expected behaviour changed (QK one-phone brief §5): a rough check-in by itself no longer turns the
+        // day into a recovery day; it is offered and she taps "Make today easier". This scenario is that recovery day,
+        // so her tap is part of it. The two checks below are unchanged. Before her tap the day stays her plan
+        // (tests/onephone-dayone-ui.cjs checks that side).
+        S.readyOffer = { day: new Date(now).toDateString(), at: now, via: 'home' };
       });
       await toHome(p);
       const h = await p.evaluate(() => {

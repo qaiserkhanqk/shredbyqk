@@ -73,6 +73,7 @@ ok('an out-of-range or non-number value is never saved', buildCheckin({ values: 
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   ok('app: today\'s weights go through heldUntilAccepted', /heldUntilAccepted\(\{ explicit:/.test(app) && /id="readyEasier"|#readyEasier/.test(app));
   ok('app: answering again withdraws yesterday\'s or an earlier acceptance', /delete S\.readyOffer/.test(app));
+  ok('app: Home\'s next step follows her check-in only after her tap (appliedLevel at all three readers)', (app.match(/appliedLevel\(/g) || []).length >= 4 && !/renderNext\(c \? rec\.level/.test(app) && /recommendToday\(\{ \.\.\.args, check: null \}\)/.test(app));
 }
 
 /* The screen */
