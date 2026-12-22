@@ -51,8 +51,12 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.waitForFunction(() => localStorage.getItem('shred_qk_v1'), null, { timeout: 20000 });
 
     // 0. Switch off: the screen is unchanged.
+    // 22 Dec 2026, deliberate change: QK switched every feature on, so the four results ship on. Was: seeded with no
+    // saved choice and expected them absent. Now the saved "off" is tested, then the new default.
+    await seed('complete', { overview: false }); await open();
+    check('switched off on this phone: no four results on Longevity', !(await p.$('#lgFour')) && await vis('#lgBio'));
     await seed('complete', {}); await open();
-    check('switch off: no four results on Longevity', !(await p.$('#lgFour')) && await vis('#lgBio'));
+    check('no saved choice: the four results show (on by default since 22 Dec)', !!(await p.$('#lgFour')) && await vis('#lgBio'));
 
     // 1. Empty account.
     await seed('empty'); await open();
