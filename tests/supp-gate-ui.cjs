@@ -28,6 +28,7 @@ const DOSE = /\d[\d,.]*(\s*(–|-|to)\s*\d[\d,.]*)?\s*(mg|g|µg|mcg|iu|IU)\b/;
     await p.evaluate(k => { const S = JSON.parse(localStorage.getItem(k));
       Object.assign(S.profile, { weightKg: 80, heightCm: 178, age: 32, sex: 'male', dietGoal: 'gain' });
       S.food ||= {}; S.food.supp = { flags: [], mine: [{ id: 's1', name: 'Creatine monohydrate', dose: '5 g', time: 'morning', at: Date.now() - 864e5 }] }; // health question NOT answered
+      S.profile.healthConfirmedNone = false; delete S.profile.healthAsk; // 23 Dec 2026: sign-up's "None" now also confirms in the profile, so this person is put back to "never answered"
       localStorage.setItem(k, JSON.stringify(S)); }, K);
     await p.reload(); await p.waitForTimeout(900);
     await openGuide();
@@ -58,7 +59,7 @@ const DOSE = /\d[\d,.]*(\s*(–|-|to)\s*\d[\d,.]*)?\s*(mg|g|µg|mcg|iu|IU)\b/;
     await shot('2-answered', '#foodSupp');
 
     // 3. Age removed: no number again, one action "Add your age", and it opens the profile card.
-    await p.evaluate(k => { const S = JSON.parse(localStorage.getItem(k)); delete S.profile.age; localStorage.setItem(k, JSON.stringify(S)); }, K);
+    await p.evaluate(k => { const S = JSON.parse(localStorage.getItem(k)); delete S.profile.age; delete S.profile.ageBand; /* 23 Dec 2026: sign-up now always records an age, so the "18+" band (a known adult for this gate since 20 Dec) is removed too */ localStorage.setItem(k, JSON.stringify(S)); }, K);
     await p.reload(); await p.waitForTimeout(900); await openGuide();
     const items3 = await p.$$eval('#foodSupp [data-supp] .data', els => els.map(e => e.innerText));
     check('no age: no number in any dose line', items3.length > 0 && items3.every(t => !DOSE.test(t)), JSON.stringify(items3));
