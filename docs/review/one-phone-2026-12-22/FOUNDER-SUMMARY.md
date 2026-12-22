@@ -152,5 +152,5 @@ Nothing left this Mac, so rolling back is local only.
 | `dc807cbd` | Simulation: blood-report safety regression cases run inside the 100,000-profile run (12,000 cases); an urgent result is expected even when its tile is hidden |
 | `f10b5f14` | Check-in: a part-answered day gives no readiness score (no NaN, never 'all look good'); a poor check-in no longer lightens today's weights by itself in the older readiness path either: offered on Home and at workout start, applied on her tap, today only, with Undo; day-one browser test; cache v315 |
 | `3d96c407` | Privacy inventory: the easier-session choice is classified as personal check-in data; day-one browser test reads the app's own day key |
-| (next) | Home's next step follows a check-in only after her tap; this summary, final screenshots and simulation results |
+| `f8afb850` | Home's next step follows a check-in only after her tap; this summary, final screenshots and simulation results |
 
