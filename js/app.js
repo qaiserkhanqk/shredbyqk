@@ -7004,7 +7004,9 @@ function renderAbout() {
     <p class="note" id="aboutNote" ${about.age === 'under18' ? '' : 'hidden'}>${esc(about.age === 'under18' ? (r.note || '') : '')}</p>
     <p class="note">Stays on this phone. Change it any time.</p>`;
   $('#aboutYears').onchange = e => { const v = Math.round(+e.target.value), ra = PERSON.readAge(e.target.value), er = $('#aboutErr'); about.years = v >= 13 && v <= 99 ? v : undefined; delete about.periods; delete about.notNow;
-    if (er) { er.hidden = !ra.under13; if (ra.under13) er.textContent = PERSON.UNDER13_TEXT; } if (ra.under13) return; // under 13: say so, kindly; never carry on in silence (23 Dec 2026)
+    // The "answers needed" line is left alone here and cleared by Next: hiding it now moved the Next button up in the
+    // middle of a tap on it, and the tap was lost (found by tests/e2e.cjs, 23 Dec 2026). Only the under-13 line changes here.
+    if (er) { if (ra.under13) { er.hidden = false; er.textContent = PERSON.UNDER13_TEXT; } else if (er.textContent === PERSON.UNDER13_TEXT) er.hidden = true; } if (ra.under13) return; // under 13: say so, kindly; never carry on in silence (23 Dec 2026)
     renderAbout(); };
 }
 $('#aboutYou').onclick = e => {

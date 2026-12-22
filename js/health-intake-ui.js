@@ -83,6 +83,10 @@ function paintSignup() {
        <button class="cta" type="button" id="hpNext">Next</button><button class="linkbtn" type="button" id="hpSkip">Skip for now</button>`;
   box.onclick = e => {
     const t = tap(e);
+    // In sign-up a tap on "None" always means none, also when it was already chosen (coming Back, or signing up again
+    // on the same phone): it never un-ticks itself and leaves the person stuck on the step.
+    if (e.target.closest('[data-hpc=none]') && !draft.none) { draft.none = true; draft.ids.clear(); draft.meds = ''; }
+    if (e.target.closest('[data-hps=none]') && !draft.safeNone && e.target.closest('[data-hps=none]').getAttribute('aria-disabled') !== 'true') { const e0 = XS.safetyOf(A.S()) || {}; draft.safeNone = true; for (const k of [...draft.safety]) if (!e0[k]) draft.safety.delete(k); }
     // "None" and "None of these" move on by themselves, as the goal and limit answers do (one tap each).
     const auto = (t === 'cond' && view === 1 && draft.none && !draft.ids.size) || (t === 'safe' && view === 2 && draft.safeNone && !draft.safety.size);
     if (t && !auto) return paintSignup();

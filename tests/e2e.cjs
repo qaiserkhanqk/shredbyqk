@@ -76,7 +76,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan.
   await p.click('#aboutNext'); await p.waitForTimeout(100);
   check('about you: Next without a gender stays and says what is needed', await p.isVisible('#obAbout') && await p.isVisible('#aboutErr'));
-  await p.click('#aboutYou [data-about=gender][data-val=woman]'); await p.fill('#aboutYears', '30'); await p.click('#aboutNext');
+  await p.click('#aboutYou [data-about=gender][data-val=other]'); await p.fill('#aboutYears', '30'); await p.click('#aboutNext'); // "Other or prefer not to say": the same route this file walked before (no Cycle step)
   check('first run: asks height and weight, cm/ft and kg/lb', await p.isVisible('#obBody') && await p.isVisible('[data-hu=ftin]') && await p.isVisible('[data-wu=lb]'));
   await p.click('[data-hu=ftin]'); await p.fill('#obHeightFt', '5'); await p.fill('#obHeightIn', '6');
   await p.click('[data-wu=lb]'); await p.fill('#obWeight', '140');
