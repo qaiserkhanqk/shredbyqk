@@ -163,7 +163,44 @@ NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules TZ=Asia/Dubai node tes
 /private/tmp/claude-501/s/487708574527/scratchpad/run-browser.sh "$PWD" tests/<name>.cjs Asia/Dubai
 ```
 
-RESULTS_PLACEHOLDER
+New tests, all in `package.json` (`test:unit` or `test:e2e`):
+
+| Test | What it proves | Result |
+|---|---|---|
+| `tests/mind-breath.test.mjs` | The two older patterns are unchanged. Each new pattern keeps its counts, the circle never jumps, a hold keeps the level and counts down, every pattern has a looked-up source, the caution shows for holds only, a hold plays no "breathe out" chime, the support step before a session is untouched. | 36 of 36 pass |
+| `tests/mind-week.test.mjs` | Monday-to-Sunday weeks across month and year ends, the plain lines, 800 generated weeks with no verdict, advice, guilt or clinical word, removing a note leaves the low-mood run, the care card and the coach count identical, CSV cells that look like formulas are made plain text. | 38 of 38 pass |
+| `tests/mind-winddown.test.mjs` | Which night 01:30 belongs to, the night hours match Home, ticks and unticks, 60 nights kept, a damaged record reads as empty, no count of nights, no cure or therapy wording, the evidence stated at its real size. | 32 of 32 pass |
+| `tests/mind-return.test.mjs` | The 7-day gap, counted in calendar days; nothing for a new person; put away until the next gap; never while the care card is due; no guilt wording. Also: `mindPlus` is on the personal-data list, no sync or coach file reads it, no new file makes a network call, Help now is above both hosts, no filled button or overlay is added, nothing new carries faith wording, and the two faith fixes hold. | 45 of 45 pass |
+| `tests/mind-plus-ui.cjs` (browser) | The real screens at 390 px: empty state, the week and its history, remove a note in two taps, 44 px tap targets, the saved files, wind-down by day, at night and after midnight, welcome back and its position, the care card case, the five patterns in Peace, a box session with reduced motion, the faith wording with and without the choice, no page errors. | 59 of 59 pass |
+
+Existing tests re-run after the change:
+
+| Test | Result |
+|---|---|
+| `npm run test:unit` (551 test files) | 550 pass. 1 fails: `tests/domaintrain-perf.test.mjs`, "monthly report under 100 ms at ×4". See below. |
+| `tests/syntax.test.mjs`, `sw.test.mjs`, `sw-update.test.mjs` | pass (new files are in the precache; `CACHE` not bumped) |
+| `tests/owner-inventory.test.mjs`, `privacy-export.test.mjs`, `coach-privacy.test.mjs` | 11 of 11, 14 of 14, 9 of 9 pass |
+| `tests/privacy-payloads.test.mjs` | 45 of 45 pass on all but 2 of about 80 runs. See below. |
+| `tests/sukoon.test.mjs`, `sukoon-audio`, `sukoon-tones`, `mood`, `reflect`, `helpnow` (19), `mind-adapt`, `dept-mind` (26), `brain-mind` | pass |
+| Browser: `mood-ui.cjs`, `helpnow-ui.cjs`, `sukoon-fallback.cjs`, `mind-choice-1215.cjs`, `mind-recent-1217.cjs`, `mind-checkin-1215.cjs` | all pass |
+
+Two failures that are not from this work, reported plainly:
+
+- **`tests/domaintrain-perf.test.mjs`** times the monthly report against a 100 ms budget. It failed at 105 to 146 ms.
+  The machine was running several other test suites at once (load average 13 to 16). The same test on the untouched
+  base commit, run in turn with this branch under the same load, gave the same times (base 116, 125, 146, 312, 136;
+  this branch 123, 118, 143, 109, 98). On a quieter moment the base measured 93 to 96 ms, so the test sits close to
+  its limit. This work does not touch the monthly report. The test and its limit were left alone.
+- **`tests/privacy-payloads.test.mjs`** failed twice in about 80 runs on "no blood value leaves with the switch off". The
+  captured failure shows the check matched the text `26.663Z`, the seconds of a timestamp, against the marker value
+  `6.66`. It is a chance collision in the test, about once in fifty runs, and it does not involve Mind data. The
+  test belongs to the blood-report work, so it was left alone. See Needs QK.
+
+The browser test waited up to 30 minutes for the shared lock on each run, so it was run three times in all: twice
+with failures that were faults in the test itself (a wrong selector, a hidden element measured), then clean.
+
+Bugs the new tests found in the new code, and fixed: a damaged wind-down record crashed the card (now reads as
+empty); an opened "Day by day" fold closed when moving through a week with no check-ins (folds now stay open).
 
 ### What the tests cannot show
 
@@ -213,6 +250,8 @@ RESULTS_PLACEHOLDER
    only opens existing tools. Decide where it should live in the end.
 6. **Audio.** Headspace and Calm are mostly audio. Shred's Mind tab has none of its own beyond tones and the opt-in
    recitation. That is a licence and a budget decision.
-7. **Regulators.** The app text says the wind-down "is not treatment for a sleep problem" and that the mood copy is
+7. **A flaky privacy test.** `tests/privacy-payloads.test.mjs` can fail by chance when a timestamp's seconds read
+   `6.66` (see Test results). Whoever owns the blood-report tests should tighten that pattern. Not changed here.
+8. **Regulators.** The app text says the wind-down "is not treatment for a sleep problem" and that the mood copy is
    "not a test result or an assessment". If Mind is ever in scope of the medical-device file, these lines and the
    four citations should go to whoever writes that file.
