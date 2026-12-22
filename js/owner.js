@@ -125,6 +125,23 @@ export const STORES = {
   'not storage': ['shred-qk-vNNN', 'shred-quran-audio', 'shred-voice-1', 'shred-realspeed-', 'shred-cycle', 'shred-cycle-export', 'shred-pairing',
     'shred-tracker-compare-', 'shred-session-', 'shred-backup-', 'shred-errors-', 'shred-accuracy-pairs-', 'shred-voice-', 'shred-cycle-', 'shred-cycle-export-', 'shred-diary-', 'shred-rehab-', 'shred-camera-vs-strap-', 'shred-coach-desk', 'shred-coach-desk-'],
 };
+/* ---------- The backup file: personal records kept outside S (22 Dec 2026, privacy build-out) ---------- */
+// 'shred_qk_v1_real' is the app state again (kept aside while an owner preview scenario is shown), so it is not exported.
+const EXPORT_KEYS = STORES.personal.filter(k => k !== 'shred_qk_v1_real');
+/** { key: text } for every personal localStorage key that holds something; undefined when there is none. */
+export function exportOutside(ls = globalThis.localStorage) {
+  const out = {};
+  for (const k of EXPORT_KEYS) { let v = null; try { v = ls.getItem(k); } catch {} if (v != null && v !== '') out[k] = v; }
+  return Object.keys(out).length ? out : undefined;
+}
+/** Writes them back from a restored backup file. Only the inventory's keys and only text: a crafted file cannot set a
+ *  switch, the app lock or any other key this way. Returns how many were written. */
+export function restoreOutside(ls = globalThis.localStorage, rec) {
+  if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return 0;
+  let n = 0;
+  for (const k of EXPORT_KEYS) if (Object.prototype.hasOwnProperty.call(rec, k) && typeof rec[k] === 'string') { try { ls.setItem(k, rec[k]); n++; } catch {} }
+  return n;
+}
 // A JSON store that parses to something empty ({}, [], { athletes: [] }) holds nothing.
 const lsHolds = raw => { if (raw == null || raw === '') return false; try { return holds(JSON.parse(raw)); } catch { return true; } };
 

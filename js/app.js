@@ -5153,7 +5153,7 @@ $('#exportSession').onclick = () => { if (!recorder2.meta.kind) return toast('No
 // Apple Health data stays out of the backup file (App Review 5.1.3: no HealthKit data in iCloud, and a saved file may
 // end up there). Health is the source of truth, so after a restore the app reads it again. Which types were asked for
 // is kept, so a restore doesn't ask again.
-const backupData = () => ({ ...S, health: S.health ? { asked: S.health.asked || {}, granted: S.health.granted ?? null } : undefined, outside: undefined, burns: (S.burns || []).filter(b => b.how !== 'watch') });
+const backupData = () => ({ ...S, health: S.health ? { asked: S.health.asked || {}, granted: S.health.granted ?? null } : undefined, outside: undefined, burns: (S.burns || []).filter(b => b.how !== 'watch'), otherRecords: owner.exportOutside(localStorage) }); // otherRecords: personal records kept outside S (js/owner.js, 22 Dec 2026)
 $('#backupBtn').onclick = () => downloadJSON(`shred-backup-${new Date().toISOString().slice(0, 10)}.json`, backupData());
 // Privacy policy (Settings, the coach card and sign-up): privacy.html in an overlay, so nothing typed is lost.
 document.addEventListener('click', e => {
@@ -5210,9 +5210,11 @@ $('#restoreFile').onchange = async e => {
   try {
     const data = store.safeParse(await f.text()); // drops "__proto__" keys (js/store.js, 22 Dec 2026)
     if (!data || typeof data !== 'object' || !Array.isArray(data.sessions)) throw new Error('not a Shred backup');
+    const other = data.otherRecords; delete data.otherRecords; // records kept outside the app state go back to their own keys
     if (!store.save(data, { replace: true })) { toast('Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.'); return; }
     // 19 Dec 2026 (fu-pin): until the reload nothing may write the old in-memory data back over the backup (a sync or a
     // coach answer finishing in these 800 ms did), and work started before the restore is obsolete. Same lock as the wipe.
+    owner.restoreOutside(localStorage, other);
     wiping = true; owner.bump();
     toast('Restored. Reloading…'); setTimeout(() => location.reload(), 800);
   } catch { toast('That file isn\'t a Shred backup.'); }
