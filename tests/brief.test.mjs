@@ -6,7 +6,9 @@ import { scheme } from '../js/programs.js';
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
 
-const D = 864e5, T = Date.UTC(2026, 10, 16); // a Monday
+// 22 Dec 2026: Monday 00:00 on the machine's own clock (was UTC midnight). js/brief.js weekOf counts weeks from the
+// phone's own Monday; UTC midnight is still Sunday afternoon in Los Angeles, so "weeks start on Monday" failed there.
+const D = 864e5, T = new Date(2026, 10, 16).getTime(); // a Monday
 const set3 = (ex, d, kg, reps, extra = {}) => [0, 1, 2].map(i => ({ ex, at: T + d * D + i * 6e4, kg, reps, good: reps, vl: 0.15, target: 8, ...extra }));
 const sets = [...set3('squat', 0, 60, 8), ...set3('benchPress', 0, 40, 8, { good: 5 }), ...set3('curl', 1, 12, 9), ...set3('rdl', 2, 70, [5, 5, 5][0], { target: 8 }), ...set3('rdl', 4, 70, 6, { target: 8 })];
 const rows = B.planRows(['squat', 'benchPress', 'curl', 'rdl', 'legPress', 'plank'], { lib: LIB, sets });

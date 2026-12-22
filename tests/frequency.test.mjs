@@ -52,7 +52,9 @@ check('Strength Builder at 5 days: squat, bench, deadlift, press on four differe
 check('re-packing never changes the original program', byId('massMonster').plan.length === 4 && byId('massMonster').days === 4);
 
 // ---------- Judging the pattern ----------
-const DAY = 864e5, MON = Date.UTC(2026, 10, 2, 12); // a Monday, noon UTC
+// 22 Dec 2026: Monday noon on the machine's own clock (was noon UTC). The app counts weeks and weekdays on the phone's
+// own calendar; noon UTC is already Tuesday at UTC+14, so every week and usual-day check was a day out there.
+const DAY = 864e5, MON = new Date(2026, 10, 2, 12).getTime(); // a Monday, noon
 const weekStart = w => MON + w * 7 * DAY;
 // Build a log: counts[i] sessions in week i (Mon, Tue, …), program started on week 0's Monday.
 const logOf = counts => counts.flatMap((c, w) => Array.from({ length: c }, (_, k) => ({ day: k, at: weekStart(w) + k * DAY })));

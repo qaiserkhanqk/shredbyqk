@@ -14,7 +14,10 @@ import * as PM from '../js/personal-model.js';
 let pass = 0, fail = 0;
 const ok = (n, c, d = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c ? '  — ' + JSON.stringify(d) : ''}`); };
 const DAY = 864e5, day1 = new Date('2026-11-16T07:30:00').getTime(); // a Monday, 07:30 in Islamabad
-const at = (n, hm = '07:30') => new Date(new Date(day1 + (n - 1) * DAY).toISOString().slice(0, 10) + `T${hm}:00`).getTime();
+// 22 Dec 2026: day n's date is read on the machine's own calendar (dk below), like day1 itself. It was read with
+// toISOString (the UTC date), which is the day before for a 07:30 morning on a machine 8 or more hours ahead of UTC,
+// so at UTC+14 every "day n" was a day early (day 22 fell on a Sunday and the planned-days check lost a day).
+const at = (n, hm = '07:30') => new Date(dk(day1 + (n - 1) * DAY) + `T${hm}:00`).getTime();
 const dk = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const CLAIMS = /because of (?:the )?app|thanks to (?:the )?app|the app (?:helped|made|caused)|you failed|missed/i;
 

@@ -12,7 +12,9 @@ import { LIB } from '../js/library.js';
 let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); if (!ok) fails++; };
 const P = (x, y) => ({ x, y, v: 1 });
-const DAY = 864e5, T0 = Date.UTC(2026, 10, 1, 9), T1 = T0 + 35 * DAY;
+// 22 Dec 2026: 09:00 on the machine's own clock (was 09:00 UTC, which is 23:00 at UTC+14, so "an hour later on the
+// same day" was already the next phone day there and the re-film check failed).
+const DAY = 864e5, T0 = new Date(2026, 10, 1, 9).getTime(), T1 = T0 + 35 * DAY;
 
 /* ---------- synthetic athletes ---------- */
 // One drop: on the box (foot 100 px above the floor), fall, land at `land`, a small rebound jump, then back to the box.

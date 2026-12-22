@@ -8,7 +8,9 @@ import { liftClass } from '../js/progression.js';
 
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
-const DAY = 864e5, NOW = Date.UTC(2026, 10, 26, 12); // a Thursday
+// 22 Dec 2026: Thursday noon on the machine's own clock (was noon UTC). Missed days are counted on the phone's own
+// weekdays; noon UTC on Thursday is already Friday at UTC+14, so the "missed" checks were a day out there.
+const DAY = 864e5, NOW = new Date(2026, 10, 26, 12).getTime(); // a Thursday
 
 // 1. Readiness
 check('readiness: good sleep, no soreness, high energy → ready, nothing lighter', P.readiness({ sleep: 'good', sore: 'none', energy: 'high' }).level === 'ready' && P.readiness({ sleep: 'good', sore: 'none', energy: 'high' }).load === 1);

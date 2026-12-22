@@ -3,7 +3,9 @@ import * as M from '../js/musclefeel.js';
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
 const LIB = { bench: { muscles: ['Chest', 'Triceps'] }, fly: { muscles: ['Chest'] }, row: { muscles: ['Back', 'Biceps'] }, burpee: { muscles: ['Full body'] }, curl: { muscles: ['Biceps'] } };
-const D = 864e5, T = Date.UTC(2026, 11, 1, 9);
+// 22 Dec 2026: 09:00 on the machine's own clock (was 09:00 UTC). Answers are kept per phone day; 09:00 UTC is 23:00
+// at UTC+14, so "an hour later, the same day" crossed midnight there and the one-per-day check failed.
+const D = 864e5, T = new Date(2026, 11, 1, 9).getTime();
 check('main muscles: each exercise\'s first, no repeats, no "Full body"', M.mainMuscles(['bench', 'fly', 'row', 'burpee', 'curl'], LIB).join() === 'Chest,Back,Biceps');
 let L = M.record([], 'Chest', 1, T); L = M.record(L, 'Chest', 0, T + 3600e3);
 check('one answer per muscle per day: a second tap changes it', L.length === 1 && L[0].v === 0);
