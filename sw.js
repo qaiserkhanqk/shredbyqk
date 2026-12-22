@@ -370,6 +370,7 @@ const SHELL = [
   'js/labfitness.js',
   'js/labfitness-ui.js',
   'js/specialist.js',
+  'js/checkin-entry.js',
   'js/longevity.js',
   'js/measure.js',
   'js/measure-quality.js',

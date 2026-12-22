@@ -46,16 +46,24 @@ export function nutritionScore(S, now = Date.now()) {
   const pro = clamp(mean(days.map(d => d.protein)) / t.protein * 100);
   const rep = weekReport({ log, profile: p, now, weights: [], sessions: S.sessions || [], incomplete: inc });
   const veg = clamp((rep.avg?.vegFruit || 0) / 400 * 100), logged = days.length / 7 * 100;
-  const parts = { calories: cal, protein: pro, vegFruit: veg, logging: logged };
-  const score = 0.35 * cal + 0.3 * pro + 0.2 * veg + 0.15 * logged;
+  // 22 Dec 2026 (QK one-phone brief §2: "missing data must never become … a penalty"): days that were not logged no
+  // longer lower the score. Logging used to be 15% of it (days logged ÷ 7), so one well-logged day scored lower than the
+  // food itself deserved. The score is now the food on the days that WERE logged, with the same three weights in the same
+  // proportion as before (0.35 : 0.30 : 0.20, scaled to add up to 1; no new weighting). How many days were logged is
+  // shown beside it as coverage, and still appears as a tip.
+  const W = { calories: 0.35 / 0.85, protein: 0.30 / 0.85, vegFruit: 0.20 / 0.85 };
+  const parts = { calories: cal, protein: pro, vegFruit: veg };
+  const score = W.calories * cal + W.protein * pro + W.vegFruit * veg;
   const FIX = {
     calories: `Stay close to ${t.kcal.toLocaleString()} kcal: your diet plan's amounts get you there.`,
     protein: `Add a protein to each meal (eggs, chicken, dahi, daal): your target is ${t.protein} g a day.`,
     vegFruit: 'Add salad or a fruit to two meals a day (400 g of veg and fruit).',
     logging: 'Log every day this week: one photo per meal is enough.',
   };
-  const low = Object.entries(parts).sort((a, b) => a[1] - b[1])[0][0];
-  return out(score, `${early ? `Early score from ${days.length} day${days.length === 1 ? '' : 's'}; it settles after 3 logged days and updates as you log the rest of today. ` : ''}Each part is out of 100: calories ${r0(cal)}, protein ${r0(pro)}, veg and fruit ${r0(veg)}, logging ${r0(logged)}.`, FIX[low], { parts, early });
+  const lowest = Object.entries(parts).sort((a, b) => a[1] - b[1])[0];
+  // The tip: the weakest food part; when the food is on target (75+) and days are missing, the tip is to log more days.
+  const low = lowest[1] >= 75 && days.length < 7 ? 'logging' : lowest[0];
+  return out(score, `${early ? `Early score from ${days.length} day${days.length === 1 ? '' : 's'}; it settles after 3 logged days and updates as you log the rest of today. ` : ''}Each part is out of 100: calories ${r0(cal)}, protein ${r0(pro)}, veg and fruit ${r0(veg)}. From ${days.length} of the last 7 days logged; days not logged are left out, not counted against you.`, FIX[low], { parts, early, coverage: { logged: days.length, of: 7 }, logging: logged });
 }
 
 /** Recovery: the one-tap morning card (sleep, tiredness, stress, soreness), last 7 days. Needs 3 mornings. */
@@ -111,7 +119,11 @@ export function workoutScore(S, now = Date.now()) {
   const form = reps ? good / reps * 100 : null;
   const st = strength(S, now).change, str = st == null ? null : clamp(100 + st * 10);
   const cons = clamp(days / goal * 100);
-  const score = 0.5 * cons + 0.25 * (form ?? cons) + 0.25 * (str ?? 75);
+  // 22 Dec 2026 (QK one-phone brief §2: missing data must never become "a normal finding"): a part with no data is left
+  // out and the others keep their relative weights (0.50 : 0.25 : 0.25). Before, a missing strength trend was scored as
+  // 75 and missing rep quality as the consistency figure: numbers nobody had measured.
+  const have = [[0.5, cons], [0.25, form], [0.25, str]].filter(([, v]) => v != null), wsum = have.reduce((a, [w]) => a + w, 0);
+  const score = have.reduce((a, [w, v]) => a + w * v, 0) / wsum;
   // 18 Dec 2026 (V300 audit, Phase 1): never more days than are left in this week (today, if not trained yet, to Sunday).
   const need = Math.min(goal - days, daysLeft(compWeekStart(now), now, { todayDone: sessions.some(s => s.at <= now && keyOf(s.at) === keyOf(now)) }));
   const fix = days < goal && need > 0 ? `Train ${need} more day${need > 1 ? 's' : ''} this week: even a 20-minute session counts.`

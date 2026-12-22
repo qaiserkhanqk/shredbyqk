@@ -136,6 +136,7 @@ import { ExerciseDetector, PICK_LIST } from './detect.js';
 import { initCalm, renderCalm, startCalmNow } from './calm.js';
 import { initMood, renderMood, renderMoodHome } from './moodui.js';
 import { urgentToday } from './urgent-note.js'; // help before celebrations (M1, 18 Dec 2026)
+import { buildCheckin, answeredFrom } from './checkin-entry.js'; // an untouched check-in slider is never saved as an answer (one-phone brief §2)
 import { openCamera, stopStream, releaseOnHide, needsReopen, videoLight } from './camrelease.js'; // camera release rules (one-phone brief §6, 22 Dec 2026)
 import { bodyReviewOn, readProtoFlags, retireLegacyFlags } from './proto-flags.js'; // "Review my body" gate (js/twin/, 18 Dec 2026); the module loads only when on
 // A lazy screen module that failed to load (offline, a blocked chunk) is not remembered: the next try fetches it again.
@@ -6740,7 +6741,8 @@ function renderHomeWorkout(step) {
   }
   el.setAttribute('aria-label', `${step.eyebrow}: ${$('#hwTitle').textContent}, ${$('#hwSub').textContent}. Opens Training.`);
 }
-const scale7 = (id, label, lo, hi, v = 3) => `<label class="field slider">${label} <span class="val" id="${id}v">${v}</span><input type="range" min="1" max="7" value="${v}" id="${id}"><span class="muted small" style="display:flex;justify-content:space-between"><span>${lo}</span><span>${hi}</span></span></label>`;
+// Check-in slider: shows "–" and is marked unanswered until the person moves it; a saved answer shows its number.
+const scale7c = (id, label, lo, hi, saved) => { const has = Number.isInteger(saved) && saved >= 1 && saved <= 7; return `<label class="field slider">${label} <span class="val" id="${id}v">${has ? saved : '–'}</span><input type="range" min="1" max="7" value="${has ? saved : 4}" id="${id}" ${has ? '' : 'data-unanswered aria-valuetext="not answered yet"'}><span class="muted small" style="display:flex;justify-content:space-between"><span>${lo}</span><span>${hi}</span></span></label>`; };
 // One tap: Great / OK / Rough maps onto the Hooper scale (1 = very good ... 7 = very bad), js/readyone.js.
 // The one readiness answer of the day: Home's card and the workout start sheet both save it here.
 function setTodayFeel(feel) {
@@ -6761,10 +6763,14 @@ $('#morningCheck').onclick = () => {
   openSheet(`<div><span class="eyebrow">Morning check-in · 20 seconds</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">How are you today?</h2></div>
     <label class="field">Hours slept<input id="rdH" type="number" inputmode="decimal" min="0" max="14" step="0.5" value="${sleepV ?? ''}" placeholder="e.g. 7.5"></label>
     ${c.sleepH == null && sleepV != null ? '<p class="muted small" style="margin:-6px 0 0" id="rdHFrom">From Apple Health. Change it if it\'s wrong.</p>' : c.sleepH == null ? '<p class="muted small" style="margin:-6px 0 0" id="rdHFrom">Leave blank if you\'re not sure.</p>' : ''}
-    ${scale7('rdS', 'Sleep quality', 'great', 'awful', c.sleepQ ?? 3)}${scale7('rdF', 'Tiredness', 'fresh', 'exhausted', c.fatigue ?? 3)}
-    ${scale7('rdT', 'Stress', 'relaxed', 'very stressed', c.stress ?? 3)}${scale7('rdM', 'Muscle soreness', 'none', 'very sore', c.soreness ?? 3)}
+    <p class="muted small" style="margin:0" id="rdHow">Move each slider to answer it. One you don't move is left unanswered, not saved as a number.</p>
+    ${scale7c('rdS', 'Sleep quality', 'great', 'awful', c.sleepQ)}${scale7c('rdF', 'Tiredness', 'fresh', 'exhausted', c.fatigue)}
+    ${scale7c('rdT', 'Stress', 'relaxed', 'very stressed', c.stress)}${scale7c('rdM', 'Muscle soreness', 'none', 'very sore', c.soreness)}
     <button class="cta" type="button" id="rdSave">Save</button>`);
-  bindSliders(['rdS', 'rdF', 'rdT', 'rdM']);
+  // 22 Dec 2026 (one-phone brief §2): a slider counts as answered only once it is moved or tapped (js/checkin-entry.js).
+  const rdIds = { sleepQ: 'rdS', fatigue: 'rdF', stress: 'rdT', soreness: 'rdM' }, rdAnswered = answeredFrom(c);
+  for (const [k, id] of Object.entries(rdIds)) { const el = $('#' + id), mark = () => { rdAnswered[k] = true; el.removeAttribute('data-unanswered'); el.removeAttribute('aria-valuetext'); $('#' + id + 'v').textContent = el.value; };
+    el.oninput = mark; el.onchange = mark; el.onpointerdown = mark; el.onkeydown = e => { if (/^(Arrow|Home|End|Page)/.test(e.key) || e.key === ' ' || e.key === 'Enter') mark(); }; }
   $('#rdSave').onclick = () => {
     // A detailed answer supersedes today's one-tap estimate; the one-tap word is kept on it (review 02C).
     const prevFeel = S.readiness.find(x => dayKey(x.at) === dayKey(Date.now()))?.feel;
@@ -6774,8 +6780,13 @@ $('#morningCheck').onclick = () => {
     const typedH = parseFloat($('#rdH').value) || null, prevSame = S.readiness.find(x => dayKey(x.at) === dayKey(Date.now()));
     const devH = hSleep > 0 && hSleep < 24 ? Math.round(hSleep * 2) / 2 : (prevSame?.sleepFix ? +prevSame.sleepFix.from : null); // the device's night, as prefilled
     const fix = typedH != null && devH != null && Math.abs(typedH - devH) >= 0.25 ? { sleepFix: { from: devH, at: Date.now() }, ...(prevSame?.sleepFix ? { sleepFixes: [...(prevSame.sleepFixes || []), prevSame.sleepFix] } : {}) } : {};
-    const entry = { at: Date.now(), sleepH: typedH, sleepQ: +$('#rdS').value, fatigue: +$('#rdF').value, stress: +$('#rdT').value, soreness: +$('#rdM').value, detailed: true, ...fix, ...(prevFeel ? { feel: prevFeel } : {}) };
+    const built = buildCheckin({ values: Object.fromEntries(Object.entries(rdIds).map(([k, id]) => [k, +$('#' + id).value])), answered: rdAnswered, sleepH: typedH, now: Date.now(), extra: { ...fix, ...(prevFeel ? { feel: prevFeel } : {}) } });
+    if (!built.entry) { toast(built.message); return; }
+    const entry = built.entry;
+    // A part-answered save never wipes a full answer already given today: the earlier answers stay for the questions left alone.
+    if (!built.full && prevSame?.detailed) { toast('Your full check-in from earlier today is kept. Move all four sliders to replace it.'); return; }
     S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry); if (S.checkin?.day === todayKey()) delete S.checkin; persist(); closeSheet(); renderReady();
+    if (!built.full) toast(built.message);
     say(`${$('#readyTitle').textContent}.`, { id: 'ready_' + Date.now(), priority: 'high' });
   };
 };
