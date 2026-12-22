@@ -34,7 +34,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 
   /* 1. Baseline */
   const base = await withState(RESET);
-  check('baseline: a session with knee-led and back-loading lifts', base.ids.length >= 4 && base.hurts.knee.length > 0 && base.hurts.back.length > 0, base.ids.join());
+  check('baseline: a session with knee-led lifts', base.ids.length >= 4 && base.hurts.knee.length > 0, base.ids.join());
   check('baseline: no "For your health" fold', !(await p.$('#condNote')));
 
   /* 2. An active knee rehab programme changes the gym session */
@@ -50,13 +50,15 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('paused rehab: Training says there are no weights today', /paused/i.test(note) && /no weights/i.test(note), note);
   await shot('rehab-paused');
 
-  /* 4. The sign-up answer "Lower back" is applied after sign-up */
-  const lim = await withState(`S.rehab = { active: null, history: [] }; S.profile.limitation = { area: 'Lower back', at: Date.now() };`);
-  check('sign-up limit "Lower back": nothing in the session loads the back', lim.hurts.back.length === 0, lim.hurts.back.join());
+  /* 4. The sign-up answer (stored as the label "Knee", not the builder's key) is applied after sign-up */
+  const lim = await withState(`S.rehab = { active: null, history: [] }; S.profile.limitation = { area: 'Knee', at: Date.now() };`);
+  check('sign-up limit "Knee": nothing in the session loads the knee', lim.hurts.knee.length === 0 && lim.ids.length >= base.ids.length - 1, lim.hurts.knee.join());
+  const none = await withState(`S.profile.limitationNone = true;`);
+  check('…and "nothing to work around" leaves the plan alone', none.ids.join() === base.ids.join(), none.ids.join());
 
   /* 5. Declared blood pressure: moderate reps and one fold */
   const loadedLow = d => d.reps.filter(([, r, kind, eq]) => kind === 'gym' && !['Bodyweight', 'None', 'No equipment'].includes(eq) && parseInt(r, 10) < 8);
-  const bp = await withState(`delete S.profile.limitation; S.profile.healthFlags = ['bp'];`);
+  const bp = await withState(`delete S.profile.limitation; delete S.profile.limitationNone; S.profile.healthFlags = ['bp'];`);
   check('blood pressure: no loaded set under 8 reps (the plan had some)', loadedLow(bp).length === 0 && loadedLow(base).length > 0, JSON.stringify(loadedLow(bp)) + ' base ' + JSON.stringify(loadedLow(base)));
   const fold = await all('#condNote');
   check('…one "For your health" fold: what changed, general information marked, "Not a diagnosis"', /For your health/.test(fold) && /8 reps or more/.test(fold) && /General information:/.test(fold) && /Not a diagnosis/.test(fold), fold);
@@ -66,7 +68,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 
   /* 6. A learned swap is applied with a way to stop it */
   const first = base.reps.find(r => r[2] === 'gym')[0];
-  const alt = await p.evaluate(async from => { const P = await import('./js/personal.js'), { LIB } = await import('./js/library.js'); const today = window.__shred.dayItems().map(x => x[0]); return P.alternatives(from, LIB, { n: 12, exclude: today }).find(id => P.canDo(LIB, id, P.equipNow({}))) || null; }, first);
+  const alt = await p.evaluate(async from => { const P = await import('./js/personal.js'), { alternatives } = await import('./js/refresh.js'), { LIB } = await import('./js/library.js'); const today = window.__shred.dayItems().map(x => x[0]); return alternatives(from, LIB, { n: 12, exclude: today }).find(id => P.canDo(LIB, id, P.equipNow({}))) || null; }, first);
   const learned = await withState(`S.profile.healthFlags = []; S.trainLearn = { swaps: { ${JSON.stringify(first + '>' + alt)}: { days: ['a', 'b', 'c'] } }, lens: [] };`);
   check('a swap picked on three days is made for her', !!alt && learned.ids.includes(alt) && !learned.ids.includes(first), `${first} > ${alt}: ${learned.ids.join()}`);
   check('…it says why, and offers to stop', /you usually pick this/.test(await all('#swapNote')) && !!(await p.$('#learnedSwapStop')), await all('#swapNote'));

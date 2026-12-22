@@ -49,6 +49,8 @@ No clinician's name, registration or approval was recorded. `RULE_SIGNOFF` in `j
 ## Not fixed, and why
 
 - **`js/rehab-guard.js` still has no runtime importer.** Its functions decide rehab progression from range measurements; wiring them into the rehab screens changes clinical flow and belongs with the physio's review. The gym session uses the records that guard already relies on (paused programme, open warning sign, pain light).
+- **Session-length learning is offer-only and untested in the browser.** The offer line and its two buttons are covered by unit tests of the rule, not by a browser test.
+- **The run-plan card (`#runGuard`) has unit tests for its rule and the existing running browser test passes, but no browser test asserts the card itself.**
 - **Clearance has no screen.** The guards read `exerciseCleared` (a health flag or `profile.exerciseCleared`), but Settings and sign-up are the journey helper's. Until a tick exists, the blood-pressure, heart and postpartum guards cannot be lifted by the member.
 - **New condition ids have no chips** (`osteoporosis`, `jointReplacement`, `arthritis`, `insulin`, `sulfonylurea`). They are registered in `CONDITIONS` with `ask: false`; the journey helper decides whether to offer them. Until then they act only via the matching rehab programme or the existing diabetes-medicine tick.
 - **Pregnancy week is not known to training**, so "no lying on the back" applies for the whole pregnancy (the safer reading).
@@ -67,6 +69,11 @@ Every number added is [J] unless a PMID is given; all PMIDs were checked on PubM
 
 New: `tests/train-guard.test.mjs`, `tests/loadone.test.mjs`, `tests/run-guard.test.mjs`, `tests/train-learn.test.mjs` (all in `test:unit`). Extended: `tests/weaklinks.test.mjs`, `tests/combine.test.mjs`.
 Changed on purpose, each with a comment dated 23 Dec 2026: `tests/coachperf.test.mjs` (threshold 1.5 → 1.3), `tests/combine-body.test.mjs` and `tests/perflab-history-ui.cjs` (under 16 → under 18), `tests/perflab-ui.cjs` ("sent" → "saved on this phone"), `tests/privacy-payloads.test.mjs` (a key added to the never-leaves list).
+
+Also changed on purpose (23 Dec 2026 comment): `tests/journey-longevity.test.mjs` (the Performance Lab status line now has three cases).
+Browser: new `tests/train-guards-ui.cjs` (in `test:e2e`): rehab active, rehab paused, sign-up limit, blood-pressure guard and fold, learned swap and its stop button, on the real Training screen.
+
+Found by the tests while building, and fixed: the training sweep (`tests/domaintrain-training.test.mjs`) caught that the new knee swaps piled 31 glute sets a week onto one programme; a sore-area swap now never adds a third exercise for the same main muscle in a day. `tests/store-recover.test.mjs` caught the new `trainLearn` key missing from the store's first-use list.
 
 ## For the other helpers
 
