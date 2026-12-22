@@ -9,6 +9,8 @@ import * as R from './skinroutine.js';
 import * as A from './skinactives.js';
 import * as BP from './beauty/profile.js';
 import * as PT from './beauty/patterns.js';
+import { heldActives, isMedicine } from './skin-rules.js';
+import { healthFlagsOf } from './health-profile.js';
 
 let X = null, bound = false;
 const $ = q => document.querySelector(q);
@@ -35,26 +37,35 @@ function answers() {
 }
 const ready = () => !R.missing(answers()).length;
 const latestCheck = () => R.usable(X.S.skinCheck?.checks || []).slice(-1)[0] || null;
+// Leave-on actives held for a declared condition or medicine until a dermatologist has reviewed the rule (js/skin-rules.js).
+const held = () => heldActives(healthFlagsOf(X.S));
 function build() {
   const r = rs(), a = answers(), feel = skinLog().feel || {};
-  const routine = R.buildRoutine(a, { minor: BP.isMinor(X.S), check: latestCheck(), adjust: r.adjust, retinoidStart: r.retinoidStart, irritatedAt: R.lastIrritated(feel), now: Date.now() });
+  const routine = R.buildRoutine(a, { minor: BP.isMinor(X.S), check: latestCheck(), adjust: r.adjust, retinoidStart: r.retinoidStart, irritatedAt: R.lastIrritated(feel), now: Date.now(), held: held() });
   if (routine.nights.retinoid && !r.retinoidStart) { r.retinoidStart = Date.now(); X.persist(); }
   return routine;
 }
-/** The weak-link loop, run whenever the routine is shown. Adds at most one adjustment, said in one line. */
+/** The weak-link loop, run whenever the routine is shown. The calming change applies at once; a change that would add a
+ *  product is only OFFERED (23 Dec 2026): it waits in `offer` until the member taps "Try it" or "Not now". */
+let offer = null;
 function runLoop() {
+  offer = null;
   if (!ready()) return;
-  const r = rs(), a = answers(), cur = R.buildRoutine(a, { minor: BP.isMinor(X.S), check: latestCheck(), adjust: r.adjust, now: Date.now() });
-  const { add, line } = R.nextAdjustment(X.S.skinCheck?.checks || [], a, r, Date.now(), { has: [...cur.am, ...cur.pm].map(s => s.id) });
-  if (add) { r.adjust.push(add); r.line = { id: add.id, text: line, at: Date.now() }; if (r.adjust.length > 30) r.adjust.shift(); X.persist(); }
+  const r = rs(), a = answers(), cur = R.buildRoutine(a, { minor: BP.isMinor(X.S), check: latestCheck(), adjust: r.adjust, now: Date.now(), held: held() });
+  // A note saved by the older version named a medicine it had added. The routine no longer has it: say so once.
+  if (r.line && /benzoyl|azelaic/i.test(r.line.text || '')) { r.line = { id: r.line.id, text: 'Your routine no longer suggests pharmacy medicines. A pharmacist or dermatologist can advise on those.', at: Date.now() }; X.persist(); }
+  const next = R.nextAdjustment(X.S.skinCheck?.checks || [], a, r, Date.now(), { has: [...cur.am, ...cur.pm].map(s => s.id), held: held() });
+  if (next.add) { r.adjust.push(next.add); r.line = { id: next.add.id, text: next.line, at: Date.now() }; if (r.adjust.length > 30) r.adjust.shift(); X.persist(); }
+  offer = next.offer || null;
 }
 function lineHTML(id = 'srAdjust') {
   const r = rs(), l = r.line, adj = l && r.adjust.find(x => x.id === l.id);
   const parts = [];
-  if (l && adj && !adj.undone && !l.seen && Date.now() - l.at < 14 * DAY) parts.push(`<div class="ev-card sr-adjust" id="${id}" role="status"><p class="small" style="margin:0">${esc(l.text)}</p><div class="btn-row"><button type="button" class="linkbtn" data-srundo="${esc(adj.id)}">Undo</button><button type="button" class="linkbtn" data-srseen>OK</button></div></div>`);
+  if (offer) parts.push(`<div class="ev-card sr-adjust" id="${id}Offer" data-sroffer="${esc(offer.rule)}" role="status"><p class="small" style="margin:0">${esc(offer.text)}</p><div class="btn-row"><button type="button" class="ghost" data-srofferno>Not now</button><button type="button" class="ghost" data-srofferyes>Try it</button></div><p class="muted small" style="margin:0">From photos only. Your routine changes only if you say so.</p></div>`);
+  if (l && (adj ? !adj.undone : true) && !l.seen && Date.now() - l.at < 14 * DAY) parts.push(`<div class="ev-card sr-adjust" id="${id}" role="status"><p class="small" style="margin:0">${esc(l.text)}</p><div class="btn-row">${adj ? `<button type="button" class="linkbtn" data-srundo="${esc(adj.id)}">Undo</button>` : ''}<button type="button" class="linkbtn" data-srseen>OK</button></div></div>`);
   for (const x of r.adjust.filter(a => !a.undone && !a.reviewed)) {
     const v = R.review(x, X.S.skinCheck?.checks || []);
-    if (v?.text) parts.push(`<div class="ev-card" data-srreview="${esc(x.id)}"><p class="small" style="margin:0">${esc(v.text)}</p>${v.due ? '<button type="button" class="linkbtn" data-go="skincheck">Take a skin photo</button>' : `<button type="button" class="linkbtn" data-srreviewed="${esc(x.id)}">OK</button>`}</div>`);
+    if (v?.text) parts.push(`<div class="ev-card" data-srreview="${esc(x.id)}"><p class="small" style="margin:0">${esc(v.text)}</p>${v.due ? '<button type="button" class="linkbtn" data-go="skincheck">Take a skin photo</button>' : `<div class="btn-row">${v.still ? `<button type="button" class="linkbtn" data-srundo="${esc(x.id)}">Take it out</button>` : ''}<button type="button" class="linkbtn" data-srreviewed="${esc(x.id)}">${v.still ? 'Keep it' : 'OK'}</button></div>`}</div>`);
   }
   return parts.join('');
 }
@@ -82,12 +93,14 @@ export const startHTML = () => '<button type="button" class="cta" data-go="skinr
 /** Clicks on the Skin page card. Returns true when handled (the caller re-renders). */
 export function onCardClick(e) {
   const f = e.target.closest('[data-srfeel]'), t = e.target.closest('[data-srtag]'), u = e.target.closest('[data-srundo]'), seen = e.target.closest('[data-srseen]'), rv = e.target.closest('[data-srreviewed]');
-  if (!(f || t || u || seen || rv)) return false;
+  const oy = e.target.closest('[data-srofferyes]'), on = e.target.closest('[data-srofferno]');
+  if (!(f || t || u || seen || rv || oy || on)) return false;
   const s = skinLog(), k = R.dayKey(Date.now()), r = rs();
   if (f) { s.feel ||= {}; s.feel[k] = { ...(s.feel[k] || {}), v: +f.dataset.srfeel, tags: s.feel[k]?.tags || [] }; trimFeel(s.feel); }
   if (t) { s.feel ||= {}; const d = (s.feel[k] ||= { v: 1, tags: [] }); const id = t.dataset.srtag; d.tags = d.tags?.includes(id) ? d.tags.filter(x => x !== id) : [...(d.tags || []), id]; }
   if (u) { const x = R.undo(r, u.dataset.srundo); if (r.line) r.line.seen = true; X.toast(x ? 'Undone. Your routine is back as it was.' : 'Nothing to undo'); }
   if (seen && r.line) r.line.seen = true;
+  if ((oy || on) && offer) { const a = R.answerOffer(r, offer, !!oy); if (oy && a) r.line = { id: a.id, text: offer.accepted, at: Date.now() }; X.toast(oy ? 'Added. Undo any time.' : 'Left as it is. We will not ask again for 6 weeks.'); offer = null; }
   if (rv) { const x = r.adjust.find(a => a.id === rv.dataset.srreviewed); if (x) x.reviewed = true; }
   X.persist();
   return true;
@@ -137,6 +150,7 @@ function renderPlan() {
     <span class="eyebrow">Morning</span><ol class="sk-list" id="srAm">${r.am.map(stepHTML).join('')}</ol>
     <span class="eyebrow">Evening</span><ol class="sk-list" id="srPm">${r.pm.map(stepHTML).join('')}</ol>
     ${r.nights.retinoid || r.nights.acid ? `<div class="sr-week" id="srWeek" aria-label="Your evenings this week">${r.week.map((w, i) => `<span class="sr-night ${w.active || 'rest'}"><b>${DAYS[i]}</b><span>${w.active === 'retinoid' ? 'Retinoid' : w.active === 'acid' ? 'Acid' : 'Rest'}</span></span>`).join('')}</div>` : ''}
+    ${r.ask.map(n => `<p class="small" style="margin:0" data-srask>${esc(n)}</p>`).join('')}
     ${[...r.left, ...r.notes].map(n => `<p class="small" style="margin:0">${esc(n)}</p>`).join('')}
     <p class="muted small" style="margin:0">Add one new product at a time, a week or two apart. Products are suggested by ingredient, not brand.</p>`;
 }
@@ -144,7 +158,7 @@ function renderIngr() {
   const r = build();
   $('#srIngr').innerHTML = `<div class="card-head"><b>How to use them</b></div>
     ${r.guide.map(id => { const g = A.GUIDE[id]; return `<details class="ev-card" data-guide="${id}"><summary><b class="small">${esc(g.name)}</b></summary><p class="small" style="margin:0">${esc(g.line)}</p><ul class="sk-list">${g.how.map(h => `<li class="small">${esc(h)}</li>`).join('')}</ul></details>`; }).join('')}
-    <details class="ev-card" data-guide="others"><summary class="linkbtn small">More ingredients</summary>${Object.entries(A.GUIDE).filter(([id]) => !r.guide.includes(id)).map(([id, g]) => `<div data-guide="${id}"><b class="small">${esc(g.name)}</b><p class="small" style="margin:0">${esc(g.line)}</p></div>`).join('')}</details>`;
+    <details class="ev-card" data-guide="others"><summary class="linkbtn small">More ingredients</summary>${Object.entries(A.GUIDE).filter(([id]) => !r.guide.includes(id) && !isMedicine(id)).map(([id, g]) => `<div data-guide="${id}"><b class="small">${esc(g.name)}</b><p class="small" style="margin:0">${esc(g.line)}</p></div>`).join('')}</details>`;
 }
 
 /* ---------- Your own products and the clash checker ---------- */
@@ -181,7 +195,7 @@ async function renderPatterns() {
 
 /* ---------- Events ---------- */
 function onClick(e) {
-  const t = e.target.closest('[data-sr],[data-srq],[data-srdel],[data-srundo],[data-srseen],[data-srreviewed]'); if (!t) return;
+  const t = e.target.closest('[data-sr],[data-srq],[data-srdel],[data-srundo],[data-srseen],[data-srreviewed],[data-srofferyes],[data-srofferno]'); if (!t) return;
   if (onCardClick(e)) return renderSkinRoutine();
   const act = t.dataset.sr;
   if (t.dataset.srq) {

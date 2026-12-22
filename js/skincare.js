@@ -72,8 +72,8 @@ const ING = [
     body: 'A gentle ingredient in many serums and moisturisers. Small trials found less visible shine and more even-looking tone with daily use. Results vary.' },
   { id: 'vitaminC', title: 'Vitamin C (ascorbic acid) serum', for: ['tone', 'spots'], level: 'limited', sources: [SRC.telang],
     body: 'Used in the morning under sunscreen. Small studies suggest it can make tone look more even.', cautions: ['It can sting sensitive skin; try a low strength first.'] },
-  { id: 'azelaic', title: 'Azelaic acid', for: ['tone', 'spots', 'breakouts'], level: 'moderate', sources: [SRC.zaenglein],
-    body: 'Can help the look of uneven tone and spots. Low strengths are sold as cosmetics.', cautions: ['Stronger versions (15–20%) need a prescription in many countries: ask a pharmacist.'] },
+  // 23 Dec 2026: azelaic acid removed. It is listed as a medicine in the UAE (js/beauty/evidence.js MEDICINE_INGREDIENTS),
+  // so the app does not suggest it; the notes below point to a pharmacist or dermatologist instead.
   { id: 'salicylic', title: 'Salicylic acid (0.5–2%) cleanser or toner', for: ['pores', 'breakouts'], level: 'limited', sources: [SRC.zaenglein, SRC.aadWash],
     body: 'Loosens the dead skin and oil that sit in pores, so blackheads can look smaller. Start a few times a week.', cautions: ['Can dry or sting: start slowly.'] },
   { id: 'retinol', title: 'Retinol (a retinoid), at night', for: ['texture', 'tone'], level: 'moderate', retinoid: true, adult: true, sources: [SRC.kafi, SRC.aadPreg],
@@ -106,7 +106,7 @@ export function recommend(ctx = {}) {
     if (sensitive && ['vitaminC', 'salicylic', 'retinol'].includes(I.id) && !hit.some(c => concerns[c] && ['pores', 'breakouts'].includes(c))) continue;
     const why = hit.map(c => concerns[c] || (c === 'dry' ? `your skin type is ${type}` : 'you said your skin is sensitive'));
     const cautions = [...(I.cautions || [])];
-    if (pregnant && ['salicylic', 'azelaic'].includes(I.id)) cautions.push('You are pregnant or breastfeeding: check with your doctor or pharmacist first.');
+    if (pregnant && I.id === 'salicylic') cautions.push('You are pregnant or breastfeeding: check with your doctor or pharmacist first.');
     if (sensitive) cautions.push('Sensitive skin: patch-test on a small area for a few days first.');
     if (minor) cautions.push('Under 18: check this product with a parent or carer before you buy or use it.');
     ingredients.push({ ...I, why, cautions, weight: hit.length });
@@ -114,9 +114,10 @@ export function recommend(ctx = {}) {
   const notes = [];
   if (pregnant) notes.push('Retinoids (retinol, retinal, tretinoin) are left out because you told the app you are pregnant or breastfeeding.');
   if (minor) notes.push('You are under 18: sunscreen, a gentle cleanser and a moisturiser suit most people. Check any new product with a parent or carer.');
-  if (concerns.breakouts || concerns.pores) notes.push('If you get a lot of spots, or they don\'t settle, a pharmacist or doctor can tell you what suits your skin.');
+  if (concerns.breakouts || concerns.pores) notes.push('A pharmacist or dermatologist can advise on washes, gels or creams for spots, and on what suits your skin.');
+  if (concerns.tone || concerns.spots) notes.push('A pharmacist or dermatologist can advise on creams for dark marks.');
   if (concerns.redness) notes.push('If redness comes and goes with flushing, stinging or small bumps, a dermatologist can look at it.');
-  if (concerns.underEye) notes.push('Under-eye shadows often come from genetics, thin skin and the light. Sunscreen and sleep are the basics; creams make a small visible difference at best (Vrcek et al. 2016, review).');
+  if (concerns.underEye) notes.push('Under-eye shadows have many causes, such as family traits, thin skin and the light (Vrcek 2016, review). The camera cannot tell which. Sunscreen and sleep are the basics; creams make a small visible difference at best.');
   return { routine, ingredients: rank(ingredients), notes };
 }
 function moisturiser(type, sensitive, typeWhy) {
@@ -317,7 +318,7 @@ const HABITS = [
     source: 'AAD "Face washing 101" and sensitive-skin advice; BAD patient information.' },
   { id: 'colourFood', signs: ['tone', 'texture', 'spots'], text: 'Fill half your plate with fruit and vegetables, especially orange and red ones (carrots, tomatoes, mango). In studies, people who ate more looked healthier-skinned within weeks.',
     source: 'Whitehead RD et al. PLoS One 2012;7:e32988; Stephen ID et al. Evol Hum Behav 2011;32:216–27.' },
-  { id: 'smoke', signs: ['texture', 'tone', 'underEye'], text: 'If you smoke or vape, stopping is the single biggest everyday change for how skin ages.',
+  { id: 'smoke', signs: ['texture', 'tone', 'underEye'], text: 'If you smoke, stopping is one of the biggest everyday changes for how skin ages. Vaping has not been studied enough to say.',
     source: 'Morita A. J Dermatol Sci 2007;48:169–75 (review); AAD guidance on skin ageing.' },
   { id: 'rinseSweat', signs: ['breakouts', 'shine'], text: 'Rinse your face and change out of sweaty clothes soon after training.',
     source: 'AAD patient guidance (wash off sweat after exercise).' },
@@ -344,7 +345,7 @@ const HABIT_PART = { sunDaily: ['habits', 'strong'], noPick: ['habits', 'guidanc
 const HABIT_TITLE = { sunDaily: 'Sun protection every day', noPick: 'Hands off spots', lowGL: 'Fewer fast carbs and sugary drinks', dairyWatch: 'Watch milk, if spots follow it',
   sleep: 'Sleep 7 to 9 hours', gentle: 'Gentle washing', colourFood: 'Colourful fruit and vegetables' };
 const MOVES = [
-  { id: 'sweatRinse', title: 'Train, then rinse', level: 'guidance', signs: ['breakouts', 'shine'], body: 'Exercise most days, then rinse your face and change out of sweaty clothes soon after. Sweat and oil left on the skin can bring on spots.',
+  { id: 'sweatRinse', title: 'Train, then rinse', level: 'guidance', signs: ['breakouts', 'shine'], body: 'Exercise most days, then rinse your face and change out of sweaty clothes soon after. Rinsing is a comfort step: studies have not shown that sweat itself brings on spots.',
     sources: [{ text: 'AAD: "Acne: tips for managing" and caring for breakout-prone skin after sweating.' }] },
   { id: 'faceExercise', title: 'Face exercises, 30 minutes a day', level: 'limited', signs: ['tone', 'texture'], body: 'Lift-and-hold exercises for the cheeks and around the mouth, about 30 minutes a day. In one small study, women\'s cheeks looked fuller after 20 weeks.',
     sources: [{ text: 'Alam M et al. JAMA Dermatol 2018;154:365–7 (16 women, 20 weeks; small, uncontrolled).' }] },

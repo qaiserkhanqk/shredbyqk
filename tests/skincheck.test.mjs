@@ -101,13 +101,14 @@ check('profile: the user\'s own choice overrides it', BP.skinType(S0).source ===
 const conc = { ...C.concernsFrom(z(pimples)), ...C.concernsFrom(z(dots)), tone: 'your skin check showed uneven tone (60 out of 100)' };
 const r1 = C.recommend({ type: 'oily', sensitive: false, typeWhy: ['x'], concerns: conc });
 check('routine always has SPF 30+ (strong evidence), a gentle cleanser and a moisturiser for the type', r1.routine[0].id === 'spf' && r1.routine[0].level === 'strong' && r1.routine.some(x => x.id === 'cleanser') && /oil-free/.test(r1.routine.find(x => x.id === 'moisturiser').body));
-check('red spots / dark dots → salicylic acid and azelaic; tone → niacinamide/vitamin C', ['salicylic', 'niacinamide', 'vitaminC', 'azelaic'].every(id => r1.ingredients.some(i => i.id === id)), r1.ingredients.map(i => i.id).join());
-check('a camera reading never leads to a medicine (no benzoyl peroxide, no adapalene); spots → "a pharmacist or doctor" note', !r1.ingredients.some(i => ['bpo', 'adapalene'].includes(i.id)) && r1.notes.some(n => /pharmacist or doctor/.test(n)));
+// 23 Dec 2026: deliberate change. Azelaic acid is a medicine in the UAE, so it is no longer suggested; a pharmacist line replaces it.
+check('red spots / dark dots → salicylic acid; tone → niacinamide/vitamin C; never azelaic acid', ['salicylic', 'niacinamide', 'vitaminC'].every(id => r1.ingredients.some(i => i.id === id)) && !r1.ingredients.some(i => i.id === 'azelaic') && r1.notes.some(n => /^A pharmacist or dermatologist can advise on/.test(n)), r1.ingredients.map(i => i.id).join());
+check('a camera reading never leads to a medicine (no benzoyl peroxide, adapalene or azelaic acid); spots → "a pharmacist or dermatologist" note', !r1.ingredients.some(i => ['bpo', 'adapalene', 'azelaic'].includes(i.id)) && r1.notes.some(n => /pharmacist or dermatologist/.test(n)));
 check('every suggestion shows why and a source', [...r1.routine, ...r1.ingredients].every(x => x.why?.length && x.sources?.length));
 check('ranked by evidence: strong before limited', r1.ingredients.findIndex(i => i.level === 'strong') < r1.ingredients.findIndex(i => i.level === 'limited'));
 const preg = C.recommend({ type: 'oily', concerns: conc, pregnant: true });
 check('pregnant → no retinoids at all, and the app says why', !preg.ingredients.some(i => i.retinoid) && preg.notes.some(n => /pregnant/.test(n)));
-check('pregnant → salicylic/azelaic carry "check with your doctor or pharmacist"', preg.ingredients.filter(i => ['salicylic', 'azelaic'].includes(i.id)).every(i => i.cautions.some(c => /doctor or pharmacist/.test(c))));
+check('pregnant → salicylic acid carries "check with your doctor or pharmacist"', preg.ingredients.filter(i => ['salicylic'].includes(i.id)).every(i => i.cautions.some(c => /doctor or pharmacist/.test(c))));
 const teen = C.recommend({ type: 'oily', concerns: conc, minor: true });
 check('under 18 → "check with a parent or carer" on every ingredient, no retinol', teen.ingredients.every(i => i.cautions.some(c => /parent or carer/.test(c))) && !teen.ingredients.some(i => i.id === 'retinol') && teen.notes.some(n => /parent or carer/.test(n)));
 const sens = C.recommend({ type: 'dry', sensitive: true, concerns: {} });

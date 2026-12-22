@@ -253,6 +253,8 @@ const SHELL = [
   'js/bioscan-ui.js',
   'js/bloods-rules.js',
   'js/bloods-guards.js',
+  'js/skin-rules.js',
+  'js/skin-summary.js',
   'js/bloods-report-plan.js',
   'js/bloods-report-plan-ui.js',
   'js/health-profile.js',

@@ -11,8 +11,13 @@ const base = { sensitive: 'no', concerns: [], preg: 'no', rx: ['none'] };
 
 // ---- Routine building ----
 const oily = R.buildRoutine({ ...base, type: 'oily', concerns: ['breakouts'] }, { now: NOW });
-check('oily + breakouts: morning is cleanse (benzoyl peroxide wash) → treat → moisturise → SPF, in that order', ids(oily.am).join() === 'bpo,niacinamide,moisturise,spf', ids(oily.am).join());
-check('oily + breakouts: evening has a retinoid (adapalene) 3 nights a week to start', oily.pm.some(s => s.id === 'retinoid' && /adapalene/.test(s.title) && s.freq.per === 3 && /to start/.test(s.freq.text)));
+// 23 Dec 2026: deliberate change (audit 04, fixes 3 and 4). Benzoyl peroxide, adapalene and azelaic acid are medicines in
+// the UAE (js/beauty/evidence.js), so the routine no longer suggests them: it says "a pharmacist or dermatologist can
+// advise on ...". The checks below now assert that.
+check('oily + breakouts: morning is gentle cleanse → treat → moisturise → SPF, in that order; no medicine wash', ids(oily.am).join() === 'cleanse,niacinamide,moisturise,spf', ids(oily.am).join());
+check('oily + breakouts: a pharmacist or dermatologist line replaces the medicine', oily.ask.some(x => /^A pharmacist or dermatologist can advise on .*breakouts/.test(x)));
+check('no routine names a medicine, for any answers', ['oily', 'dry', 'combination', 'normal'].every(type => ['no', 'yes'].every(sensitive => ['no', 'pregnant'].every(preg => { const r = R.buildRoutine({ type, sensitive, preg, rx: ['none'], concerns: ['breakouts', 'pigment', 'oil', 'pores', 'lines', 'dullness', 'redness'] }, { now: NOW }); return !/benzoyl|adapalene|azelaic|tretinoin|hydroquinone|minoxidil|ketoconazole/i.test(JSON.stringify([r.am, r.pm, r.guide, r.notes, r.left])); }))));
+check('oily + breakouts: evening has cosmetic retinol 3 nights a week to start (never adapalene)', oily.pm.some(s => s.id === 'retinoid' && /retinol/.test(s.title) && !/adapalene/i.test(s.title) && s.freq.per === 3 && /to start/.test(s.freq.text)));
 check('oily + breakouts: oil-free, non-comedogenic moisturiser; light sunscreen', /oil-free/.test(oily.am.find(s => s.id === 'moisturise').line) && /non-comedogenic/.test(oily.am.find(s => s.id === 'moisturise').line) && /fluid or gel/.test(oily.am.find(s => s.id === 'spf').line));
 check('evening order: cleanse first, moisturise last', oily.pm[0].id === 'cleanse' && oily.pm[oily.pm.length - 1].id === 'moisturise');
 check('sunscreen step: SPF 30+, two finger-lengths, reapply every 2 hours, Dubai SPF 50 outside', /SPF 30/.test(oily.am.at(-1).title) && /Two finger-lengths/.test(oily.am.at(-1).line) && /2 hours/.test(oily.am.at(-1).freq.text) && /SPF 50.*Dubai/.test(oily.am.at(-1).line));
@@ -29,7 +34,8 @@ check('dry + sensitive + dullness: at most one gentle AHA evening', dry.nights.a
 for (const p of ['pregnant', 'trying', 'breastfeeding']) {
   const r = R.buildRoutine({ ...base, type: 'combination', concerns: ['breakouts', 'pigment', 'lines'], preg: p }, { now: NOW });
   check(`${p}: no retinoid anywhere, and it says why`, ![...r.am, ...r.pm].some(s => s.id === 'retinoid' || /retin|adapalene/i.test(s.title)) && r.nights.retinoid === 0 && r.left.some(l => /Retinoids are left out/.test(l)));
-  check(`${p}: azelaic acid offered instead; no leave-on salicylic acid`, ids(r.am).includes('azelaic') && !ids(r.pm).includes('bha'));
+  // 23 Dec 2026: azelaic acid is no longer offered (a medicine); she is pointed to her doctor or pharmacist instead.
+  check(`${p}: no azelaic acid, no leave-on salicylic acid; "ask your doctor or pharmacist" line`, !ids(r.am).includes('azelaic') && !ids(r.pm).includes('bha') && r.ask.some(x => /Pregnant, trying or breastfeeding: ask your doctor or pharmacist/.test(x)));
 }
 const minor = R.buildRoutine({ ...base, type: 'oily', concerns: ['breakouts', 'lines', 'dullness'] }, { minor: true, now: NOW });
 check('under 18: no retinoid, no AHA', !ids(minor.pm).includes('retinoid') && !ids(minor.pm).includes('aha') && minor.notes.some(n => /parent or carer/.test(n)));
@@ -51,7 +57,8 @@ check('retinoid every night → the acid is dropped (and it says so)', late.nigh
 const mon = new Date(2026, 11, 7, 9).getTime(), tue = mon + DAY; // Monday 7 Dec 2026
 const t1 = R.stepsFor(oily, mon), t2 = R.stepsFor(oily, tue);
 check('today: retinoid only on its evenings', t1.pm.some(s => s.id === 'retinoid') !== t2.pm.some(s => s.id === 'retinoid'));
-check('every-other-morning wash alternates with a gentle cleanser', t1.am[0].short !== t2.am[0].short);
+// 23 Dec 2026: there is no every-other-morning medicine wash any more; the morning cleanser is the same gentle one every day.
+check('the morning wash is the same gentle cleanser every day', t1.am[0].short === t2.am[0].short && t1.am[0].id === 'cleanse');
 
 // ---- Zones and the weak-link loop ----
 const z = (o = {}) => ({ forehead: { scores: { shine: o.tz ?? 20, spots: 10, tone: 10, redness: 10 }, counts: { breakouts: o.chinSpots ? 0 : 0 } }, nose: { scores: { shine: o.tz ?? 20, spots: 10, tone: 10, redness: 10 }, counts: {} },
@@ -69,26 +76,37 @@ check('findings: 3+ spots on the chin named by zone', R.findings(chk(0, { chinSp
   check('the zone finding still names where red spots were seen (observation only)', R.findings(chk(0, { chinSpots: 4 })).breakouts === 'chin' && /small red spots/.test(R.ZONE_RULES.find(r => r.id === 'breakouts').label)); }
 check('zone findings add a concern the user did not tick', R.buildRoutine({ ...base, type: 'normal' }, { check: chk(0, { tz: 70 }), now: NOW }).concerns.oil === 'zone');
 const A0 = { ...base, type: 'combination' };
-check('loop: one check with T-zone shine → no change yet', R.nextAdjustment([chk(1, { tz: 70 })], A0, {}, NOW).add === null);
-const two = [chk(12, { tz: 70 }), chk(1, { tz: 72 })], step = R.nextAdjustment(two, A0, {}, NOW);
-check('loop: 2 checks in a row with T-zone shine → adjust, in one line', step.add?.rule === 'tzoneOil' && /^Your last 2 checks showed shine on your T-zone/.test(step.line) && step.line.split('. ').length <= 2, step.line);
+check('loop: one check with T-zone shine → no change, no offer', R.nextAdjustment([chk(1, { tz: 70 })], A0, {}, NOW).add === null && R.nextAdjustment([chk(1, { tz: 70 })], A0, {}, NOW).offer === null);
+// 23 Dec 2026: deliberate change (audit 04 fix 4). A photo reading alone never adds a product. Shine on two checks now
+// makes an OFFER; the member's yes (answerOffer) is what changes the routine. Only the calming change applies by itself.
+const two = [chk(12, { tz: 70 }), chk(1, { tz: 72 })], first = R.nextAdjustment(two, A0, {}, NOW);
+check('loop: 2 checks with T-zone shine → an offer, nothing added', first.add === null && first.offer?.rule === 'tzoneOil' && /^Your last 2 checks showed shine on your T-zone/.test(first.offer.text) && /\?$/.test(first.offer.text), first.offer?.text);
+check('loop: until she answers, the routine has no extra salicylic acid', !R.buildRoutine(A0, { check: two[1], adjust: [], now: NOW }).pm.some(s => s.id === 'bha' && s.freq.per === 3));
+const state = { adjust: [] }, step = { add: R.answerOffer(state, first.offer, true, NOW) };
+check('loop: "Try it" adds the adjustment', state.adjust.length === 1 && step.add.rule === 'tzoneOil' && !step.add.undone);
+{ const st = { adjust: [] }; R.answerOffer(st, first.offer, false, NOW);
+  check('loop: "Not now" changes nothing and is not offered again for 6 weeks', st.adjust[0].undone && R.nextAdjustment(two, A0, st, NOW + DAY).offer === null && !!R.nextAdjustment([chk(-50, { tz: 70 }), chk(-44, { tz: 70 })], A0, st, NOW + 45 * DAY).offer); }
+{ const pg = [chk(12, { pig: 70 }), chk(1, { pig: 70 })], o = R.nextAdjustment(pg, A0, {}, NOW).offer;
+  check('loop: pigmentation on 2 checks → offer of tinted sunscreen and niacinamide, never azelaic acid', o?.rule === 'pigment' && /tinted sunscreen/.test(o.text) && !/azelaic/i.test(o.text), o?.text);
+  check('loop: an offer for an active held for a declared condition is not made', R.nextAdjustment(two, A0, {}, NOW, { held: new Set(['bha']) }).offer === null); }
+
 check('loop: re-check set about 5 weeks later', Math.round((step.add.recheckAt - NOW) / DAY) === 35);
-check('loop: shine, then clear, then shine → not 2 in a row → no change', R.nextAdjustment([chk(20, { tz: 70 }), chk(10, { tz: 20 }), chk(1, { tz: 70 })], A0, {}, NOW).add === null);
-check('loop: a check in poor light does not count', R.nextAdjustment([chk(12, { tz: 70 }), chk(1, { tz: 72 }, false)], A0, {}, NOW).add === null);
-check('loop: old checks (latest over 3 weeks ago) → no change', R.nextAdjustment([chk(40, { tz: 70 }), chk(30, { tz: 72 })], A0, {}, NOW).add === null);
-const state = { adjust: [step.add] };
+check('loop: shine, then clear, then shine → not 2 in a row → no change', R.nextAdjustment([chk(20, { tz: 70 }), chk(10, { tz: 20 }), chk(1, { tz: 70 })], A0, {}, NOW).offer === null);
+check('loop: a check in poor light does not count', R.nextAdjustment([chk(12, { tz: 70 }), chk(1, { tz: 72 }, false)], A0, {}, NOW).offer === null);
+check('loop: old checks (latest over 3 weeks ago) → no change', R.nextAdjustment([chk(40, { tz: 70 }), chk(30, { tz: 72 })], A0, {}, NOW).offer === null);
+
 const adjusted = R.buildRoutine(A0, { check: two[1], adjust: state.adjust, now: NOW });
 check('adjusted routine: salicylic acid on the T-zone 3 evenings a week', adjusted.pm.some(s => s.id === 'bha' && s.area === 'T-zone' && s.freq.per === 3));
-check('loop: an active adjustment is not added twice', R.nextAdjustment(two, A0, state, NOW + DAY).add === null);
+check('loop: an active adjustment is not offered twice', R.nextAdjustment(two, A0, state, NOW + DAY).offer === null);
 R.undo(state, step.add.id, NOW + DAY);
 check('undo: the routine goes back', !R.buildRoutine(A0, { check: null, adjust: state.adjust, now: NOW }).pm.some(s => s.id === 'bha'));
-check('undo: not re-added for 6 weeks, then allowed again', R.nextAdjustment(two, A0, state, NOW + 2 * DAY).add === null && R.nextAdjustment([chk(-50, { tz: 70 }), chk(-44, { tz: 70 })], A0, state, NOW + 45 * DAY).add?.rule === 'tzoneOil');
-check('loop: never with a prescription', R.nextAdjustment(two, { ...A0, rx: ['cream'] }, {}, NOW).add === null);
+check('undo: not offered again for 6 weeks, then allowed again', R.nextAdjustment(two, A0, state, NOW + 2 * DAY).offer === null && R.nextAdjustment([chk(-50, { tz: 70 }), chk(-44, { tz: 70 })], A0, state, NOW + 45 * DAY).offer?.rule === 'tzoneOil');
+check('loop: never with a prescription', R.nextAdjustment(two, { ...A0, rx: ['cream'] }, {}, NOW).offer === null);
 const red = [chk(12, { red: 70, tz: 70 }), chk(1, { red: 70, tz: 70 })], rs = R.nextAdjustment(red, A0, {}, NOW);
-check('loop: redness and shine together → calm the routine first, no acids added on top', rs.add?.rule === 'redness' && R.nextAdjustment(red, A0, { adjust: [rs.add] }, NOW + DAY).add === null);
+check('loop: redness and shine together → calm the routine first (applied at once), no acids offered on top', rs.add?.rule === 'redness' && rs.offer === null && R.nextAdjustment(red, A0, { adjust: [rs.add] }, NOW + DAY).offer === null);
 const calm = R.buildRoutine({ ...A0, concerns: ['pores', 'lines'] }, { adjust: [rs.add], now: NOW });
 check('calm routine: acids paused, retinoid one night fewer', calm.nights.acid === 0 && calm.nights.retinoid === 2);
-check('pregnant + T-zone shine: niacinamide on the T-zone, not salicylic acid', /niacinamide/.test(R.nextAdjustment(two, { ...A0, preg: 'pregnant' }, {}, NOW).line || '') || R.nextAdjustment(two, { ...A0, preg: 'pregnant' }, {}, NOW, { has: ['niacinamide'] }).add === null);
+check('pregnant + T-zone shine: niacinamide offered, not salicylic acid', /niacinamide/.test(R.nextAdjustment(two, { ...A0, preg: 'pregnant' }, {}, NOW).offer?.text || '') && !/salicylic/.test(R.nextAdjustment(two, { ...A0, preg: 'pregnant' }, {}, NOW).offer?.text || '') && R.nextAdjustment(two, { ...A0, preg: 'pregnant' }, {}, NOW, { has: ['niacinamide'] }).offer === null);
 const rv = R.review({ ...step.add, undone: false }, [...two, chk(-36, { tz: 20 })], NOW + 37 * DAY), rvDue = R.review({ ...step.add, undone: false }, two, NOW + 36 * DAY);
 check('re-check: due after 5 weeks with no new photo; then "less showing" once a clearer check comes in', rvDue.due && /take a skin photo/.test(rvDue.text) && rv.done && !rv.still);
 
