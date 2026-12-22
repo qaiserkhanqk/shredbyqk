@@ -9,8 +9,9 @@ let n = 0; const eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; }; const ok
 
 const woman = lens => { const s = M.blankState('t'); M.giveConsent(s, '2025-01-01T00:00:00.000Z'); let d = '2026-01-05'; M.logPeriodStart(s, d, { today: d }); for (const l of lens) { d = addDays(d, l); M.logPeriodStart(s, d, { today: d }); } return { s, last: d }; };
 
-// The switch: new, checked on simulated cycles only, so it starts off.
-ok(FLAG_DEFS.planAhead && FLAG_DEFS.planAhead.default === false && readFlags({ getItem: () => null }).planAhead === false, 'planAhead exists and is off by default');
+// 22 Dec 2026, deliberate change: QK said "switch on each and every feature of the app", so the switch now ships on.
+// Was: off by default (new, checked on simulated cycles only). A member's own saved "off" is still kept.
+ok(FLAG_DEFS.planAhead && FLAG_DEFS.planAhead.default === true && readFlags({ getItem: () => null }).planAhead === true, 'planAhead exists and is on by default');
 ok(/simulated/i.test(FLAG_DEFS.planAhead.desc) && /not.*contraception/i.test(FLAG_DEFS.planAhead.desc), 'its description says what it was checked on and what it is not for');
 
 // The widening rule.

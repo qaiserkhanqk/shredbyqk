@@ -16,9 +16,11 @@ for (const f of files) {
 const outward = ['sync.js', 'leaderboard.js', 'boardstate.js', 'share.js', 'rehab-share.js', 'scoresync.js', 'healthsync.js'].filter(f => files.includes(f));
 for (const f of outward) check(`${f} never reads S.lg`, !/\blg\b/.test(readFileSync('js/' + f, 'utf8').replace(/\/\/.*$/gm, '')), f);
 for (const f of files.filter(f => /^(ai|brain|coach|talk|prompt)/.test(f))) check(`${f} (AI or coach) never reads S.lg`, !/\bS\.lg\b|lg-model/.test(readFileSync('js/' + f, 'utf8')), f);
-check('every switch ships off', Object.values(LG_FLAGS).every(v => v === false));
+// 22 Dec 2026, deliberate change: QK switched every feature on, so `overview` ships on. Was: every switch ships off.
+// The sample-data screen and the internal comparison still ship off, and the data-boundary checks above are unchanged.
+check('overview ships on (QK, 22 Dec); sample reports and the internal comparison ship off', LG_FLAGS.overview === true && LG_FLAGS.specialist === false && LG_FLAGS.recoveryShadow === false);
 const mem = { v: {}, getItem(k) { return this.v[k] ?? null; }, setItem(k, x) { this.v[k] = x; } };
-check('off by default with no saved choice', readLgFlags(mem, '').overview === false);
-check('?lgPreview=1 turns the preview on for one load', readLgFlags(mem, '?lgPreview=1').overview === true);
+check('on by default with no saved choice; a saved "off" is kept', readLgFlags(mem, '').overview === true && readLgFlags({ getItem: () => JSON.stringify({ overview: false }) }, '').overview === false);
+check('?lgPreview=1 turns the preview on for one load', readLgFlags(mem, '?lgPreview=1').specialist === true);
 check('scores.js uses only the formulas, never S.lg', !/\bS\.lg\b|lg-model/.test(readFileSync('js/scores.js', 'utf8')));
 console.log(`lg-privacy: ${pass} passed, ${fail} failed`); if (fail) process.exit(1);
