@@ -36,7 +36,7 @@ const BANNED = /\b(accurate|accuracy|validated|diagnos(e|es|ed|ing)|treat(s|ed|i
     // ---------- a new programme: nothing held, empty states say what will appear ----------
     let s = await set(() => { const a = window.__shred.S.rehab.active; a.injured = 'L'; a.rangeCautious = true; });
     check('new programme: no hold, Start is the one filled action and opens the first exercise', s.hold === '' && s.start?.cta && !s.start.ghost && !!s.start.train && s.session, JSON.stringify(s.start));
-    check('new programme: every exercise row opens', s.rows > 0 && s.open === s.rows + 1 && s.disabled === 0, `${s.open}/${s.rows}`); // + Start
+    check('new programme: every exercise row opens', s.rows > 0 && s.open === s.rows && s.disabled === 0, `${s.open}/${s.rows}`);
     check('sessions card: 0 of the planned sessions, with the empty-state line', /This week: 0 of \d planned sessions? done/.test(s.adh) && /No session checked in yet/.test(await p.textContent('#rhAdherence')), s.adh);
     check('trend fold: empty state, no export button yet', s.empty && !s.csv);
     check('why fold: one line per exercise, from the phase and the library', s.why === s.rows && /This phase \(1, /.test(await p.textContent('#rhWhy')), `${s.why}/${s.rows}`);
@@ -62,14 +62,14 @@ const BANNED = /\b(accurate|accuracy|validated|diagnos(e|es|ed|ing)|treat(s|ed|i
     // ---------- pain spike: the advice leads, Start steps back, exercises stay ----------
     s = await set(() => { const a = window.__shred.S.rehab.active; a.checkins = a.checkins.filter(k => Date.now() - k.at > 30 * 3600e3); a.checkins.push({ at: Date.now() - 26 * 3600e3, during: 9, after: 8, nextMorning: 7 }); });
     check('one flare-up: "Ease off next session" is the first thing on the screen', s.hold === 'ease' && s.first === 'rhHold' && s.rhHold === 'ease' && /Ease off next session/.test(s.holdText), JSON.stringify([s.hold, s.first]));
-    check('one flare-up: Start is no longer the filled action, exercises still open', s.start && !s.start.cta && s.start.ghost && s.open === s.rows + 1, JSON.stringify(s.start));
+    check('one flare-up: Start is no longer the filled action, exercises still open', s.start && !s.start.cta && s.start.ghost && s.open === s.rows, JSON.stringify(s.start));
     s = await set(() => { const a = window.__shred.S.rehab.active; a.checkins.push({ at: Date.now() - 25 * 3600e3 - 864e5, during: 9, after: 8, nextMorning: 7 }); a.checkins.sort((x, y) => x.at - y.at); });
     check('two flare-ups: the existing physio-review alert leads, with no second banner', s.hold === 'review' && /alert/.test(s.first) && !s.rhHold && /Get your plan reviewed by a physio/.test(await p.textContent('#rehabActive .alert')), JSON.stringify([s.hold, s.first, s.rhHold]));
     check('two flare-ups: Start is not the filled action', s.start && !s.start.cta);
 
     // ---------- an open warning sign ----------
     s = await set(async () => { const F = await import('/js/rehab-flow.js'), a = window.__shred.S.rehab.active; a.checkins = a.checkins.filter(k => k.during < 9); a.flagAck = F.flagAck('urgent', [{ q: 'Test sign' }], Date.now()); });
-    check('open warning sign: its banner leads, Start steps back, exercises stay (the reviewed flow)', s.hold === 'warning' && s.start && !s.start.cta && s.open === s.rows + 1, JSON.stringify([s.hold, s.start]));
+    check('open warning sign: its banner leads, Start steps back, exercises stay (the reviewed flow)', s.hold === 'warning' && s.start && !s.start.cta && s.open === s.rows, JSON.stringify([s.hold, s.start]));
     const gateW = await p.evaluate(async () => (await import('/js/activity-gate.js')).activityGate(window.__shred.S).reason);
     check('open warning sign: Home and training are held by the same record', gateW === 'warning', gateW);
 
@@ -96,7 +96,7 @@ const BANNED = /\b(accurate|accuracy|validated|diagnos(e|es|ed|ing)|treat(s|ed|i
     // ---------- a clinician restarts it: the hold goes ----------
     s = await set(async () => { const R = await import('/js/rehab.js'), F = await import('/js/rehab-flow.js'), S = window.__shred.S, a = S.rehab.active;
       R.applyClinician(a, { type: 'resume', reason: 'checked in clinic (test)' }, { name: 'Dr Test', role: 'Physiotherapist' }); if (S.rehab.warning) F.resolveWarning(S.rehab, 'clinician', { by: 'Dr Test' }); a.flagAck = null; });
-    check('restarted in clinician mode: exercises open again and Start is back', (s.hold === '' || s.hold === 'warning') && s.open === s.rows + 1 && s.disabled === 0 && !!s.start, JSON.stringify([s.hold, s.open, s.rows, s.start]));
+    check('restarted in clinician mode: exercises open again and Start is back', (s.hold === '' || s.hold === 'warning') && s.open === s.rows && s.disabled === 0 && !!s.start, JSON.stringify([s.hold, s.open, s.rows, s.start]));
 
     // ---------- wording ----------
     const added = await p.evaluate(() => ['#rhAdherence', '#rhTrend', '#rhWhy', '#rhHold', '#rhHeldNote'].map(q => document.querySelector(q)?.textContent || '').join(' ').replace(/not a diagnosis/gi, ''));
