@@ -35,7 +35,7 @@ export function startHere(tiles = [], { now = Date.now(), deferred = {}, recheck
   // The existing urgent route, first and without deferral. The reviewed heading only: no symptom detail on this card.
   if (u.items.length) return { kind: 'look', id: 'senses', go: 'senses', line: u.items[0].head,
     why: 'From your saved answer in Mouth, eyes and ears. It stays first until you change that answer.', cta: 'Open', defer: false, urgent: u.level };
-  const live = tiles.filter(t => t && !t.soon && t.go);
+  const live = tiles.filter(t => t && !t.soon && !t.info && t.go); // info rows (Genes guide) are never a step
   if (!live.length) return null;
   const put = id => (+deferred[id] || 0) > now;
   if (!live.some(t => t.at)) {

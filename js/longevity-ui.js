@@ -62,6 +62,8 @@ export function initLongevity(x) {
 export { renderBloods, renderFamily };
 
 const tileHTML = t => {
+  // An information row (Genes, 23 Dec 2026): a button to its guide; no value, no "not checked yet", no arrow.
+  if (t.info) return `<button type="button" class="card bio-tile bio-info" data-go="${t.go}" data-bio="${t.id}"><span class="bio-top"><b>${esc(t.title)}</b></span><span class="muted small bio-sub">${esc(t.sub)}</span></button>`;
   const a = t.dir ? BIO.ARROWS[t.dir] : null;
   const inner = `<span class="bio-top"><b>${esc(t.title)}</b>${a ? `<span class="bio-arrow" aria-label="${a[1]}">${a[0]}</span>` : ''}</span>
     ${t.soon ? '<span class="bio-val muted">Coming soon</span>' : t.value != null ? `<span class="bio-val"><span class="num">${esc(t.value)}</span> <span class="small">${esc(t.unit)}</span></span>` : '<span class="bio-val muted small">Not checked yet</span>'}
@@ -99,8 +101,8 @@ function gutCard(S, r) {
 export function renderLongevity() {
   const S = X.S;
   // Launch brief §06 (15 Dec 2026): one next step, at most two changes, then the records as labelled rows (js/lghome.js),
-  // replacing the grid of equal tiles. The Genes item stays after Family history (QK, 13 Dec 2026: "bring it back"):
-  // greyed out, information only, never a button, never a value, never the next step.
+  // replacing the grid of equal tiles. The Genes item stays after Family history (QK, 13 Dec 2026: "bring it back").
+  // 23 Dec 2026: it opens the Genes guide instead of being a dead end; still information only, never a value or a step.
   const tiles = BIO.tiles(S), ns = LH.startHere(tiles, { deferred: S.longevity?.deferred || {}, S }), ch = LH.whatChanged(tiles), rows = LH.records(tiles, S);
   const genes = tiles.find(t => t.id === 'genes'), fam = rows.findIndex(r => r.id === 'family');
   const list = rows.map(r => (r.id === 'gut' ? gutCard(S, r) : recordHTML(r)));

@@ -62,6 +62,12 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     });
     await p.click('#srOpen'); await p.waitForTimeout(400); await p.click('#skinroutine > .back'); await p.waitForTimeout(400);
     // 23 Dec 2026: deliberate change (audit 04 fix 4). Photos alone no longer change the routine: the member is asked first.
+    // 23 Dec 2026: the ranked summary card on the Skin page (js/skin-summary.js).
+    await p.waitForSelector('#skSummary:not([hidden])', { timeout: 5000 }).catch(() => {});
+    const sum = await p.textContent('#skSummary').catch(() => '');
+    check('Skin page: "Your skin, in short" with what we see, may be contributing, try for 4 weeks, re-check and dermatologist fold', /Your skin, in short/.test(sum) && /What we see/.test(sum) && /Visible shine/.test(sum) && /What may be contributing/.test(sum) && /Try for 4 weeks/.test(sum) && /Sunscreen every morning/.test(sum) && /Next photo|Time for a new one/.test(await p.textContent('#sksRecheck')) && !!(await p.$('#sksDoctor')) && /not a diagnosis/.test(await p.textContent('#sksFooter')), sum.slice(0, 300));
+    check('summary: names no medicine and no condition', !/benzoyl|adapalene|azelaic|acne|rosacea|eczema|melasma/i.test(sum), (sum.match(/benzoyl|adapalene|azelaic|acne|rosacea|eczema|melasma/i) || [])[0]);
+    check('with a summary, today\'s focus sits behind one fold', await p.evaluate(() => { const d = document.querySelector('#skFocusFold'); return !d || !d.open; }));
     const offer = await p.textContent('#srAdjustOffer').catch(() => '');
     check('loop: an offer on the Skin page, nothing added yet', /Your last 2 checks showed shine on your T-zone/.test(offer) && /Try salicylic acid/.test(offer) && await p.isVisible('[data-srofferyes]') && await p.isVisible('[data-srofferno]') && (await p.evaluate(() => window.__shred.S.beauty.skin.routine.adjust.length)) === 0, offer);
     await p.click('[data-srofferyes]'); await p.waitForTimeout(300);

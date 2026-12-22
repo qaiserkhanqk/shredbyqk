@@ -652,6 +652,7 @@ function tab(id, how) {
   if (id === 'longevity') routeLoad(id, longevityMod, m => m.renderLongevity());
   if (id === 'bloods') routeLoad(id, longevityMod, m => m.renderBloods());
   if (id === 'family') routeLoad(id, longevityMod, m => m.renderFamily());
+  if (id === 'genes') routeLoad(id, () => import('./genes-ui.js'), m => { m.initGenes({ S, toast: t => toast(t) }); return m.renderGenes(); }); // guide and one private note (23 Dec 2026)
   if (id === 'bodycomp') routeLoad(id, () => import('./bodycomp-ui.js'), m => m.renderBodyComp(S));
   if (id === 'progress') import('./picture-ui.js').then(m => m.renderSourcesSettings(S)).catch(e => console.warn('sources', e)); // Settings → Data sources
   if (id === 'skin') routeLoad(id, skinMod, m => m.renderSkin());
@@ -5220,7 +5221,7 @@ $('#privacyClose').onclick = () => { $('#privacySheet').hidden = true; };
 // this app's origin only; IndexedDB holds photos, skin checks, hair photos, voice cues and the cycle's encrypted store.
 // 22 Dec 2026: 'shred_rehab_imaging' (scan and X-ray pictures kept for rehab) was missing: on a browser without
 // indexedDB.databases() those pictures survived the delete. tests/owner-inventory.test.mjs now checks the list both ways.
-const APP_DBS = ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred-studio', 'shred_cycle_keys'];
+const APP_DBS = ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred-studio', 'shred_cycle_keys', 'shred_genes'];
 $('#wipeConfirm').oninput = e => { $('#wipeBtn').disabled = e.target.value.trim().toUpperCase() !== 'DELETE'; };
 $('#wipeBtn').onclick = async () => {
   if ($('#wipeConfirm').value.trim().toUpperCase() !== 'DELETE') return;

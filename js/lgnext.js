@@ -15,7 +15,7 @@ const weeks = d => (d >= 60 ? `${Math.round(d / 30)} months` : d >= 14 ? `${Math
 
 /** tiles: [{ id, title, go, value, at, look, soon }] from js/biology.js. Returns { line, cta, go, id, kind }. */
 export function nextStep(tiles = [], now = Date.now(), recheck = RECHECK) {
-  const live = tiles.filter(t => t && !t.soon && t.go);
+  const live = tiles.filter(t => t && !t.soon && !t.info && t.go); // info rows (Genes guide) are never a step
   if (!live.length) return null;
   const name = t => String(t.title || '').toLowerCase();
   const look = live.filter(t => t.look).sort((a, b) => (b.id === 'bloods') - (a.id === 'bloods'))[0];

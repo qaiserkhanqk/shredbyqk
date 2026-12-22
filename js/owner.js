@@ -107,7 +107,8 @@ export const STORES = {
   // It is that person's history, unparsed, so it keeps the phone with its owner (an unreadable value counts as held).
   // shred_drafts_v1 (22 Dec 2026, js/drafts.js): notes and messages typed but not yet saved.
   personal: ['shred_qk_v1_unreadable', 'shred_drafts_v1', 'shred_signup_draft', 'shred_perflab_v1', 'pulseLogs', 'pulseLog', 'qk_trackcompare_log', 'shred_food_photo_v1', 'qk_demo_chat', 'shred_onboard_intent', 'shred_cycle_setup_pending', 'shred_energy_lighter', 'shred_qk_v1_real'],
-  'personal-db': ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging'],
+  // shred_genes (23 Dec 2026, js/genes.js): the member's own encrypted gene note and its key. Never in S, sync or backups.
+  'personal-db': ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred_genes'],
   // The encrypted Cycle store (IndexedDB shred_cycle_keys, plus older 'shred_cycle_v1:' copies): presence is read by
   // js/cycle/store.js hasCycleRecord, which fails closed.
   cycle: ['shred_cycle_keys', 'shred_cycle_v1:', 'shred_cycle_gen:'],
