@@ -34,7 +34,8 @@ async function start({ root, latencyMs = 0, kbps = 0 } = {}) {
   };
   const packed = (rel, raw) => {
     if (!TEXT.test(rel)) return null;
-    const k = rel + ':' + raw.length + ':' + (overlays.has(rel) ? 'o' + overlays.get(rel).length : '');
+    // By content, not length: two "deploys" of one file can be the same length (found 22 Dec 2026: v2 was served for v3).
+    const k = rel + ':' + require('crypto').createHash('sha1').update(raw).digest('hex');
     if (!gz.has(k)) gz.set(k, zlib.gzipSync(raw, { level: 6 }));
     return gz.get(k);
   };
