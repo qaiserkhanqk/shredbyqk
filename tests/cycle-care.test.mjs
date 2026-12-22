@@ -111,4 +111,21 @@ check('an answer to either closes both', !CC.oneOffer({ energyOffer: true, energ
     check('…the wording names no condition', !NAMES.test(c?.seen || '') && !BANNED.test(c?.seen || ''));
   } else check('doctor check: could not build a consented cycle state in this test', false);
 }
+// --- the glue Training calls (js/cycle-care-ui.js), with a stubbed Cycle module ---
+{ const UI = await import('../js/cycle-care-ui.js');
+  const now = new Date(2026, 11, 22, 9).getTime(), S = { profile: { sex: 'female' }, moodLog: [], readiness: [], sessions: [], food: { log: [] } };
+  const care = { today: '2026-12-22', day: { pain: 'severe', cravings: 'strong' }, energy: { kind: 'ask', title: "How's your energy today?", text: 'Day 2', offer: false }, done: false, situation: {}, recent: {}, doctorChecks: 0, noPeriodDays: null };
+  let flags = { cycleTracking: true, energyTraining: true };
+  UI.initCycleCare({ S: () => S, cycle: async () => ({ careToday: async () => JSON.parse(JSON.stringify(care)) }), flags: () => flags, deficit: () => false });
+  const c = await UI.today(now);
+  check('glue: a severe-pain day gives the card with the offer, rest and a doctor line', !!c && c.title === 'A harder day' && c.offer && c.rest && c.doctor.length === 1, JSON.stringify(c));
+  check('glue: the card renders with one filled button and the fold', (h => (h.match(/class="cta/g) || []).length === 1 && /id="careHelps"/.test(h) && /data-energy="rest"/.test(h))(UI.cardHTML(c)));
+  check('glue: what she logged in Cycle is not asked again in the check-in', UI.answeredToday(now).join() === 'cramps,cravings' && UI.answeredToday(now + 864e5).length === 0);
+  check('glue: pain logged in Cycle means Training owns the offer, so the brain\'s cramps offer stands down', (await UI.withOffer({ status: 'natural' }, now)).offerElsewhere === true);
+  care.day = {}; check('glue: nothing hard logged and no energy offer → the brain\'s cramps offer may show', (await UI.withOffer({ status: 'natural' }, now)).offerElsewhere === false); care.day = { pain: 'severe', cravings: 'strong' };
+  care.energy = { kind: 'logged', title: 'Lighter session?', text: 'x', offer: true, rest: false };
+  check('glue: with an energy offer on Training, the brain\'s cramps offer stands down', (await UI.withOffer({ status: 'natural' }, now)).offerElsewhere === true);
+  S.moodLog = [{ day: '2026-12-22', mood: 3, energy: 1 }]; care.energy = { kind: 'ask', title: "How's your energy today?", text: 'Day 2', offer: false }; care.day = {};
+  check('glue: low energy already said in the check-in → no second energy question, and the day counts as hard', (k => !!k && !k.ask && k.title === 'A harder day')(await UI.today(now)));
+  flags = { cycleTracking: false }; check('glue: tracking off → nothing, and the Food hook is cleared', (await UI.today(now)) === null && CC.foodHook({ moodLog: [] }, now).hardDay === false); }
 console.log(fails ? `cycle-care: ${fails} of ${n} FAILED` : `cycle-care: all ${n} pass`); if (fails) process.exit(1);

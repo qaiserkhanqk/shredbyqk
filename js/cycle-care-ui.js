@@ -37,8 +37,8 @@ export async function today(now = Date.now()) {
   const blood = CC.bloodTestPrompt(c.recent, c.today);
   let fuel = null; try { const le = loadAndEnergy(S, now); fuel = CC.fuelCheck({ noPeriodDays: c.noPeriodDays, deficit: !!X.deficit?.(), loadHigh: !!le.load?.high, energyLow: !!le.energy?.low }); } catch { fuel = null; }
   CC.setSnapshot({ day, kinds: hard?.kinds || [], fuel, blood: !!blood });
-  const answered = brainAnswered(S, day) || c.done || CC.offerDoneToday(day);
-  const card = CC.careCard({ energy: c.done ? null : c.energy, hard: c.done && !hard?.doctorNow ? null : hard, blood, fuel, doctorChecks: c.doctorChecks, brainAnswered: answered });
+  const offerAnswered = brainAnswered(S, day) || c.done || CC.offerDoneToday(day);
+  const card = CC.careCard({ energy: c.done ? null : c.energy, hard: c.done && !hard?.doctorNow ? null : hard, blood, fuel, doctorChecks: c.doctorChecks, brainAnswered: offerAnswered });
   return card ? { ...card, offer: card.offer && !!f.energyTraining } : null;
 }
 
@@ -48,7 +48,9 @@ export async function withOffer(sig, now = Date.now()) {
   if (!sig || !X) return sig;
   const day = localDay(now), f = X.flags?.() || {};
   let c = null; try { c = f.cycleTracking && f.energyTraining ? await (await X.cycle()).careToday() : null; } catch { c = null; }
-  const o = CC.oneOffer({ energyOffer: !!c?.energy?.offer, energyDone: !!c?.done || CC.offerDoneToday(day), brainAnswered: false });
+  // Training's card offers a lighter session for a logged energy or pattern reason, and for pain or heavy flow logged today.
+  const hardOffer = c ? !!CC.hardDay({ day: c.day, situation: c.situation })?.ease.offer : false;
+  const o = CC.oneOffer({ energyOffer: !!c?.energy?.offer || hardOffer, energyDone: !!c?.done || CC.offerDoneToday(day), brainAnswered: false });
   return { ...sig, offerElsewhere: !o.brain };
 }
 
