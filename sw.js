@@ -367,6 +367,8 @@ const SHELL = [
   'js/bloodreport-ui.js',
   'js/health-record.js',
   'js/camrelease.js',
+  'js/labfitness.js',
+  'js/labfitness-ui.js',
   'js/longevity.js',
   'js/measure.js',
   'js/measure-quality.js',

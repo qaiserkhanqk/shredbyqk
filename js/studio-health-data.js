@@ -255,7 +255,7 @@ export const sharedRegion = region => ({ label: region.label, tests: [...new Set
 /** Fitness from a watch and from a clinic test are separate observations: never merged, never averaged. */
 export function vo2Sources(S) {
   const watch = (S?.health?.data?.vo2 || S?.health?.vo2 || []).filter(x => fin(x?.v ?? x?.value)).map(x => ({ v: x.v ?? x.value, at: x.at ?? x.date ?? null, source: 'Watch estimate' }));
-  const clinic = (S?.longevity?.tests || []).filter(t => /vo2/i.test(t?.id || t?.test || '') && fin(t?.value)).map(t => ({ v: t.value, at: t.at ?? null, source: 'Clinic test' }));
+  const clinic = (S?.longevity?.tests || []).filter(t => /vo2/i.test(t?.id || t?.test || '') && fin(t?.value) && !t.deletedAt && !t.deleted && !t.demo).map(t => ({ v: t.value, at: t.at ?? null, source: 'Clinic test' }));
   return { watch: watch.sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null, clinic: clinic.sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null };
 }
 

@@ -165,6 +165,7 @@ const loadSurah = async s => (await brainMod()).loadSurah(s), quranIndex = async
 import { WEIGHTED, lastLoad, weekSummary } from './share.js';
 import { initVitals, renderVitals, morningHrv, hrvDueThisMorning } from './vitals.js';
 import { initFitAge, renderFitAge } from './fitage-ui.js';
+import { initLabFitness, render as renderLabFitness } from './labfitness-ui.js'; // lab-measured VO2 max / RMR reports, apart from estimates (one-phone brief §6)
 import { initBoard, renderBoard, renderBoardCard, setRange as setBoardRange, resetBoard, leaveBoardScreen } from './board-ui.js';
 import { dayWins, winsLine, toCelebrate, remember as rememberWins } from './wins.js';
 import { homeSummary } from './homecard.js';
@@ -631,7 +632,7 @@ function tab(id, how) {
   if (id === 'quran') routeLoad(id, brainMod, m => m.renderQuran());
   if (id !== 'reader') readerLoaded?.leaveReader();
   if (id === 'reader') routeLoad(id, readerMod, m => m.renderReader());
-  if (id === 'fitage') renderFitAge();
+  if (id === 'fitage') { renderFitAge(); renderLabFitness(); }
   if (id === 'longevity') routeLoad(id, longevityMod, m => m.renderLongevity());
   if (id === 'bloods') routeLoad(id, longevityMod, m => m.renderBloods());
   if (id === 'family') routeLoad(id, longevityMod, m => m.renderFamily());
@@ -9199,6 +9200,7 @@ function studioPaint(id = $('.screen.on')?.id) {
   (stHomeMod ||= import('./studio-home.js')).then(m => { if ($('.screen.on')?.id === id) m.paint(id, studioApi()); }).catch(e => console.warn('studio home', e));
 }
 // The blood-results banner's buttons (js/bloodalerts-ui.js): open Blood results, or settle a conflict, then redraw.
+initLabFitness({ S: () => S, persist: () => persist(), toast: m => toast(m) });
 installAlerts({ S: () => S, persist: () => persist(), toast: m => toast(m), tab: id => tab(id),
   repaint: () => { try { renderToday(); } catch (e) { console.warn('home', e); } const on = document.querySelector('.screen.on')?.id; if (['bloods', 'longevity'].includes(on)) tab(on, 'replace'); studioRepaint(); } });
 function studioRepaint() { if (!isStudio()) return; clearTimeout(stHomeT); stHomeT = setTimeout(() => studioPaint(), 60); }
