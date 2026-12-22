@@ -6862,7 +6862,7 @@ function tapGates(prompts) {
   if (v?.videoWidth && (c.width !== v.videoWidth || c.height !== v.videoHeight)) { c.width = v.videoWidth; c.height = v.videoHeight; }
   return new Promise(res => { live.gateWait = { prompts, res }; $('#viewport').classList.add('calibrating'); $('#status').textContent = prompts[0]; });
 }
-initCombine({ $, esc, S, persist, say, toast, lib: LIB, isAthlete: () => isAthlete(),
+initCombine({ $, esc, S, persist, say, toast, lib: LIB, isAthlete: () => isAthlete(), saveFile, // saveFile: 22 Dec 2026, the results CSV (js/perflab-history-ui.js)
   // The sport and position picked in the Performance lab is the training programme's too (QK, 2026-12-02: picked
   // defensive midfielder, the programme stayed cricket all-rounder from an earlier chat).
   setAthlete: (sport, role) => {

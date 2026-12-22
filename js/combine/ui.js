@@ -12,6 +12,8 @@ import { LAB_KINDS, kindById, importLab, manualLab, unitFor } from './plates.js'
 import { HOW_IT_WORKS, filmTips, jumpCheck, nextStep, applyOffer, removeExtra } from './flow.js';
 import { isStudio } from '../studio-shell.js';
 import { groupTrials, confidenceWord, logTrial } from '../trials.js';
+import { historyExtra } from '../perflab-history.js'; // 22 Dec 2026 (five-star, Performance Lab): both legs and the camera's limits kept with each history row
+import { mountPerfHistory, entryHTML as resultsEntryHTML, historyReportHTML } from '../perflab-history-ui.js'; // "My results": history, personal bests, export
 import { DJ_NAME, DJ_VIEWS, DJ_TEXT, DJ_HOW, DJ_INTRO, MEASURES, viewOfMode, dropJumpGate, gateRefusal, analyseDropJump, analyseSquat, addEntry, summary } from './dropjump.js';
 
 let H; // host from app.js: { $, esc, S, persist, say, toast, startTest(mode, source, file, opts), openProgram(id), lib }
@@ -57,6 +59,7 @@ export function initCombine(host) {
   H.S.combine.checks ||= {};
   const root = H.$('#combineRoot');
   root.addEventListener('click', onClick);
+  mountPerfHistory(H, { redraw: () => renderCombine(), print: printReport });
   H.$('#combineResult')?.addEventListener('click', onClick); // the result card's "Add to my programme" and re-test buttons
   root.addEventListener('change', ev => {
     const lf = ev.target.closest('[data-clabfile]');
@@ -175,6 +178,7 @@ function dashHTML(c) {
     ${focusHTML()}
     ${limiterHTML(p, r)}
     ${p.done || p.labDone ? profileHTML(p) : ''}
+    ${resultsEntryHTML(c)}
     <p class="muted small" style="margin:0">${e(CAMERA_TIP)}</p>
     <label class="field slow-pick">Uploading a slow-motion video? <select id="combSlow" aria-label="Upload speed">
       ${[['1', 'It plays at normal speed'], ['4', 'It plays slowed down (120 fps slow-mo)'], ['8', 'It plays slowed down (240 fps slow-mo)']].map(([v, l]) => `<option value="${v}"${String(c.slow || 1) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -273,7 +277,7 @@ function labHTML(c) {
 function labStore(r) {
   if (!r.ok) { if (r.needName) { lab.names = r.names; return renderCombine(r.issues[0]); } return renderCombine(r.issues[0]); }
   const c = C(); c.results[r.test] = { ...r.res, at: Date.now() };
-  const labAt = Date.now(); (c.history[r.test] ||= []).push({ at: labAt, v: valueOf(r.test, r.res), lab: true });
+  const labAt = Date.now(); (c.history[r.test] ||= []).push({ at: labAt, v: valueOf(r.test, r.res), lab: true, ...historyExtra(r.res) });
   if (r.test === 'cmj') { c.results.cmj.at = labAt; addJump(H.S, { at: labAt, cm: valueOf('cmj', r.res), source: 'lab' }); }
   lab.text = null; lab.names = []; H.persist(); H.refreshProgram?.();
   const rr = r.res, unit = TESTS[r.test].unit;
@@ -469,10 +473,10 @@ export function slHopPair(prev, side, value, at = Date.now()) {
   return paired ? { ...res, paired } : { ...res, paired, needs: other };
 }
 
-function store(testId, res) {
+function store(testId, res, meta = null) {
   const c = C(), at = Date.now();
   c.results[testId] = testId === 'cmj' ? { ...res, at } : res;
-  (c.history[testId] ||= []).push({ at, v: valueOf(testId, res) });
+  (c.history[testId] ||= []).push({ at, v: valueOf(testId, res), ...historyExtra(res, meta) });
   // A Combine jump is a jump: it goes in the one jump list too, so Home's jump readiness sees it (js/jumps.js).
   if (testId === 'cmj') addJump(H.S, { at, cm: valueOf('cmj', res), source: 'combine' });
   H.persist();
@@ -488,7 +492,7 @@ function saveJump(test, v, side, r, forced = false, q = null) {
     if (paired) store('slHop', res); else { c.results.slHop = res; H.persist(); }
     line = `${side === 'L' ? 'Left' : 'Right'} leg: ${Math.round(v)} centimetres.${paired ? ` The gap between legs is ${valueOf('slHop', res)} percent.`
       : hadOther ? ` Your ${nm(needs)} leg was done on another day. Do your ${nm(needs)} leg today too, so the two can be compared.` : ` Now the ${nm(needs)} leg.`}`;
-  } else { store('cmj', { value: v }); line = `Best jump ${Math.round(v)} centimetres.`; }
+  } else { store('cmj', { value: v }, { p: r?.precisionCm, fps: r?.fps }); line = `Best jump ${Math.round(v)} centimetres.`; }
   const head = `${v.toFixed(1)} cm · ${r.lowPrecision ? 'lower precision: ' : ''}about ±${r.precisionCm} cm at ${r.fps} fps (±${r.frameMs} ms a frame)`;
   return resultCard(test, head, line, r, q, forced ? ['Saved at your request, although it read lower than an adult jump usually does.'] : []);
 }
@@ -596,19 +600,19 @@ export function finishCombine(mode, frames, q, opts = {}) {
     return saveJump(test, v, side, r, false, q);
   } else if (test === 'hops') {
     r = analyseHops(frames); if (!r.ok) return fail(r.issues[0]);
-    store('hops', { value: r.rsi }); line = `Reactive strength index ${r.rsi}. Ground contact ${r.contactMs} milliseconds.`;
+    store('hops', { value: r.rsi }, { fps: r.fps }); line = `Reactive strength index ${r.rsi}. Ground contact ${r.contactMs} milliseconds.`;
     html = `RSI ${r.rsi} · contact ${r.contactMs} ms · hop ${r.heightCm} cm · ${r.hops.length} hops at ${r.fps} fps`;
   } else if (test === 'fly10') {
     r = analyseFlyingSprint(frames, { gateA: opts.gates?.[0], gateB: opts.gates?.[1], distanceM: 10 }); if (!r.ok) return fail(r.issues[0]);
-    store('fly10', { value: r.kmh }); line = `Top speed ${r.kmh} kilometres an hour.`;
+    store('fly10', { value: r.kmh }, { p: r.precisionKmh, fps: r.fps }); line = `Top speed ${r.kmh} kilometres an hour.`;
     html = `${r.kmh} km/h (${r.mps} m/s) · 10 m in ${r.timeS} s · reading steady to about ${r.precisionKmh} km/h at ${r.fps} fps`;
   } else if (test === 's505') {
     r = analyseShuttle(frames, { gate: opts.gates?.[0] }); if (!r.ok) return fail(r.issues[0]);
-    store('s505', { value: r.timeS }); line = `5-0-5 time ${r.timeS} seconds.`;
+    store('s505', { value: r.timeS }, { p: r.precisionS, fps: r.fps }); line = `5-0-5 time ${r.timeS} seconds.`;
     html = `${r.timeS} s · reading steady to about ${r.precisionS} s at ${r.fps} fps`;
   } else if (test === 'nordic') {
     r = analyseNordic(frames); if (!r.ok) return fail(r.issues[0]);
-    store('nordic', { value: r.breakDeg }); line = r.reachedFloor ? 'You controlled the lower all the way to the floor.' : `You lost control at ${r.breakDeg} degrees.`;
+    store('nordic', { value: r.breakDeg }, { fps: r.fps }); line = r.reachedFloor ? 'You controlled the lower all the way to the floor.' : `You lost control at ${r.breakDeg} degrees.`;
     html = `Break point ${r.breakDeg}° from upright · controlled for ${r.lowerS} s`;
   }
   return resultCard(test, html, line, r, q);
@@ -634,6 +638,7 @@ export function reportHTML(c = C(), now = Date.now()) {
     <h4>Tests</h4><table class="rp"><thead><tr><th>Test</th><th>Latest</th><th>Guide band</th><th>History</th></tr></thead><tbody>${rows}</tbody></table>
     ${p.youth ? '<p>Under 16: results are compared with the athlete\'s own last test, not adult bands.</p>' : p.limiter ? `<h4>#1 limiter</h4><p>${e(QUALITIES[p.limiter.quality].name)}: ${e(bandName(p.limiter.score).toLowerCase())} for a ${e(r.name.toLowerCase())}${p.limiter.self ? ' (self-rated)' : ''}.</p>` : ''}
     ${p.strengths.length ? `<p>Strengths: ${p.strengths.map(q => e(QUALITIES[q.quality].short)).join(', ')}.</p>` : ''}
+    ${historyReportHTML(c, now)}
     ${checks ? `<h4>Movement checks</h4><ul>${checks}</ul>` : ''}
     ${p.done ? `<h4>Whole-body report (for coach review)</h4>${bodyReportHTML(bodyReport(c, { now }), e, x => H?.lib?.[x]?.name || x)}` : ''}
     ${dj.length ? `<h4>${e(DJ_NAME)} (optional)</h4><ul>${dj.map(l => `<li>${e(l.text)}</li>`).join('')}</ul><p class="muted">Compared only with the athlete's own earlier screens and their other leg.</p>` : ''}
