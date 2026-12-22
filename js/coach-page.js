@@ -27,6 +27,7 @@ import { initCoachCorrectives, loadCorrectives, correctivesHTML } from './coach-
 import { initCoachBloodPlan, loadBloodPlan, bloodPlanHTML, cycleFlagHTML } from './coach-bloodplan.js';
 import { initCoachBrain, loadBrain, brainHTML, renderTeam } from './coach-brain.js';
 import { initCoachPerf, loadPrograms, renderAlerts, perfRowChips, perfHTML, assignHTML } from './coach-perf.js';
+import { initCoachDesk, renderDesk, renderTriage, notesHTML, afterDetail, tagOk } from './coach-desk.js'; // the coach's own desk (five-star roadmap, 22 Dec 2026)
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -75,6 +76,7 @@ async function load() {
   render();
   if (!state.extra) { initCoachExtra({ state, cloud, toast }); initSquad({ state, cloud, toast }); initCoachPerfLab({ state, cloud, toast }); initCoachChat({ state, cloud, toast, render, select: id => { state.sel = id; render(); } }); state.extra = true; }
   await loadChats().catch(e => console.warn('chats:', e.message));
+  renderTriage(); // messages handed to the coach are known only now
   await loadBoard().catch(e => console.warn('board:', e.message));
   await loadAccuracy().catch(e => console.warn('accuracy:', e.message));
   await loadSquad().catch(e => console.warn('squad:', e.message));
@@ -100,12 +102,13 @@ function render() {
     ['', ov.openedToday, 'opened the app today'], ['good', ov.prs, 'personal bests this week'],
   ].map(([c, n, l]) => `<div class="cd-stat ${c}"><b>${n}</b><span>${l}</span></div>`).join('');
   const q = state.q.toLowerCase();
-  const list = state.cards.filter(c => (state.filter === 'all' || GROUP[c.status] === state.filter || c.status === state.filter) && (!q || c.name.toLowerCase().includes(q)));
+  const list = state.cards.filter(c => (state.filter === 'all' || GROUP[c.status] === state.filter || c.status === state.filter) && tagOk(c.id) && (!q || c.name.toLowerCase().includes(q)));
   $('#cdList').innerHTML = list.map(c => `<button type="button" role="listitem" class="cd-row ${c.id === state.sel ? 'sel' : ''}" data-client="${esc(c.id)}">
       <span class="cd-dot ${statusCls(c.status)}" aria-label="${c.status}"></span><b>${esc(c.name)}</b>
       <span class="nums"><strong>${c.daysTrained}/${c.weeklyGoal}</strong> days<span>${c.form == null ? '–' : c.form + '%'} form</span></span>
       <span class="why">${esc(c.reason)} · last update ${ago(c.lastSeen)}${healthOf(c.id) != null ? ` · <span class="sc-chip ${healthOf(c.id) >= 75 ? 'good' : healthOf(c.id) >= 50 ? 'mid' : 'low'}">Health ${healthOf(c.id)}</span>` : ''}${habitChip(c.id)}${perfRowChips(c.id)}</span>${careChips(c.care).length ? `<span class="cd-care">${careChips(c.care).map(x => `<i>${esc(x)}</i>`).join('')}</span>` : ''}</button>`).join('') || '<p class="empty">No clients match.</p>';
   renderWeek(state);
+  renderDesk(); // who needs me today, tag filter, review marks, programmes to several clients (js/coach-desk.js)
   try { renderTeam(); } catch (e) { console.warn('team view', e); }
   renderDetail();
 }
@@ -151,6 +154,7 @@ function renderDetail() {
   const fault = c.topFault ? (RULES_BY_ID[c.topFault.id] || c.topFault.id) : null;
   box.innerHTML = `<div><span class="cd-badge ${statusCls(c.status)}">${c.status}</span><h2 class="display h2" style="margin-top:6px">${esc(c.name)}</h2><p class="muted small" style="margin:2px 0 0">${esc(c.reason)}${c.lifecycle ? ` · ${esc(c.lifecycle.label)}` : ''}</p></div>
     ${supportHTML(c)}
+    ${notesHTML(c)}
     <div class="cd-scores">${scoreChips(state.raw?.profiles.find(p => p.id === c.id)?.scores)}</div>
     ${state.extra ? chatHTML(c) : ''}
     <div class="cd-kv">
@@ -187,6 +191,7 @@ function renderDetail() {
       <button class="cta" type="button" id="cdSendMsg" data-kind="${kind}">Send to ${esc(c.name.split(' ')[0])}</button>
       ${sent.length ? `<p class="cd-sent">Last sent ${ago(Date.parse(sent[0].created_at))}: “${esc(sent[0].body)}” · <span data-msgstate="${coachStatus(sent[0]).key}">${coachStatus(sent[0]).text}</span></p>` : ''}
     </div>`;
+  afterDetail(); // the coach's own saved messages and "save as template" (js/coach-desk.js)
 }
 
 // The food block (Phase 5, 19 Dec 2026): js/coach-food.js, pure so it is unit tested (tests/fooddays.test.mjs).
@@ -277,6 +282,7 @@ initCoachCorrectives({ state, cloud, toast, renderDetail: () => renderDetail() }
 initCoachBloodPlan({ state, cloud, toast, renderDetail: () => renderDetail() });
 initCoachBrain({ state, cloud, toast, renderDetail: () => renderDetail(), select: id => { state.sel = id; render(); } });
 initCoachMenus({ state, cloud, toast });
+initCoachDesk({ state, cloud, toast, render: () => render(), renderDetail: () => renderDetail(), select: id => { state.sel = id; state.filter = 'all'; render(); } });
 initCoachPerf({ state, cloud, toast, render: () => render(), renderDetail: () => renderDetail(), select: id => { state.sel = id; state.filter = 'all'; render(); } });
 initReword({ token: () => cloud?.session?.access_token || null, rerender: () => render() });
 (async () => {

@@ -173,3 +173,17 @@ body.coach-page { background: var(--ink); color: var(--text); min-height: 100vh;
 .cd-nav a[aria-current="true"] { background: var(--text); color: var(--ink); border-color: var(--text); }
 .cd-nav a[hidden] { display: none; }
 #cdMain section[id], #cdMain aside[id] { scroll-margin-top: 64px; }
+
+/* The coach's desk (five-star roadmap, Coaching, 22 Dec 2026): who needs me today, private notes, review marks, programmes to several. */
+.tr-row { display: flex; gap: 6px; align-items: stretch; } .tr-row > .cd-today { flex: 1; min-width: 0; } .tr-row > .ghost { flex: none; font-size: .8rem; padding: 6px 10px; min-height: 44px; }
+.tr-row.ask > .cd-today { border-color: var(--warn); } .tr-row.done > .cd-today { opacity: .65; } .tr-more { font-size: .8rem !important; }
+.tr-done > summary { cursor: pointer; color: var(--muted); font-size: .86rem; min-height: 32px; } .tr-rules { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: .86rem; }
+.cd-notes textarea, #cdBulk textarea { width: 100%; } .cn-note { border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 10px; background: var(--surface); display: flex; flex-direction: column; gap: 4px; }
+.cn-note.pin { border-color: var(--z1); } .cn-note .linkbtn { display: inline; min-height: 24px; }
+.cd-tpl button.mine { border-style: dashed; }
+#cdTagFilter { align-items: center; margin: 6px 0; } #cdTagFilter .chip, #cdBulk .chip { border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 7px 12px; font: 600 .8rem var(--f-body); cursor: pointer; min-height: 36px; }
+#cdTagFilter .chip.on { border-color: var(--z1); color: var(--z1); }
+.ws-client.reviewed { opacity: .8; } .ws-review { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); margin-top: 8px; }
+.bk-row { display: flex; gap: 8px; align-items: flex-start; padding: 8px 4px; min-height: 44px; border-bottom: 1px solid var(--line); cursor: pointer; } .bk-row input { margin-top: 4px; flex: none; width: 18px; height: 18px; }
+.bk-row > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .bk-row .why { color: var(--muted); font-size: .84rem; } .bk-row.out b { color: var(--muted); }
+.bk-tpl { display: inline-flex; align-items: center; gap: 4px; } .dk-file { display: inline-flex; align-items: center; cursor: pointer; }
