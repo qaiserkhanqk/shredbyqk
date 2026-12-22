@@ -250,3 +250,11 @@ For each task write down: finished without help (yes / no), taps, seconds, and t
 
 Then ask three questions: "What was the main button on the first screen?", "Was anything too small to tap?", "What would you
 change first?" Pass mark [J]: four of five finish each task without help. Any task two people fail goes back on the list.
+
+## 9. Tests run on the final code (22 Dec 2026)
+
+Browser tests, each through the shared lock (`run-browser.sh "$PWD" tests/<file>.cjs Asia/Dubai`), all exit 0:
+`ease-audit` (638 checks), `mobile-layout` (125), `a11y`, `nutrition-layout-1215`, `nutrition-overlap`, `train-layout-1215`,
+`longevity-layout-1215`, `simplicity-ui`, `studio-shell-ui`, `studio-gaps-ui`, `studio-health-ui` (74), `cycle-ui-today`.
+Unit tests: `syntax` (588 files), `owner-inventory` (9), `sw`, `studio-gaps` (84), `studio-health` (67). The full `test:e2e`
+chain was not run.
