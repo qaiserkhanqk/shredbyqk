@@ -5174,7 +5174,9 @@ $('#privacyClose').onclick = () => { $('#privacySheet').hidden = true; };
 }
 // Delete all my data (A-to-Z #8): everything this app keeps on the phone, after typing DELETE. localStorage belongs to
 // this app's origin only; IndexedDB holds photos, skin checks, hair photos, voice cues and the cycle's encrypted store.
-const APP_DBS = ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred-studio', 'shred_cycle_keys'];
+// 22 Dec 2026: 'shred_rehab_imaging' (scan and X-ray pictures kept for rehab) was missing: on a browser without
+// indexedDB.databases() those pictures survived the delete. tests/owner-inventory.test.mjs now checks the list both ways.
+const APP_DBS = ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred-studio', 'shred_cycle_keys'];
 $('#wipeConfirm').oninput = e => { $('#wipeBtn').disabled = e.target.value.trim().toUpperCase() !== 'DELETE'; };
 $('#wipeBtn').onclick = async () => {
   if ($('#wipeConfirm').value.trim().toUpperCase() !== 'DELETE') return;
