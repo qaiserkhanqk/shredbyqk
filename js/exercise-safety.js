@@ -69,7 +69,7 @@ export function answerSafety(S, picks = [], now, day) {
   if (on.has('fever')) { if (e.feverDay !== day) log(e, now, 'yes: fever'); e.feverDay = day; }
   else if (e.feverDay === day) { delete e.feverDay; log(e, now, 'fever un-ticked'); }
   e.answeredAt = now; delete e.skippedAt;
-  if ((e.doctorNo || e.exertional) && !had) delete e.clearedAt;
+  if ((e.doctorNo || e.exertional) && !had) { delete e.clearedAt; setFlag(S, false); } // a new "yes" ends an earlier clearance
   syncLongevity(S, day);
   return { hold: e.doctorNo || e.exertional ? 'doctor' : e.feverDay === day ? 'ill' : null, newHold: !had && !!(e.doctorNo || e.exertional) };
 }
@@ -81,7 +81,37 @@ export function clearByDoctor(S, now, day) {
   const e = safetyOf(S); if (!e || !(e.doctorNo || e.exertional)) return false;
   log(e, now, `doctor clearance recorded by the member (${['doctorNo', 'exertional'].filter(k => e[k]).join(', ')})`);
   e.doctorNo = false; e.exertional = false; e.clearedAt = now;
+  setFlag(S, true);
   syncLongevity(S, day);
+  return true;
+}
+// The shared flag training reads (js/health-profile.js id exerciseCleared, js/train-guard.js): it lifts training's
+// blood-pressure, heart and postpartum guards. Only the two functions below and clearByDoctor ever set it, always behind
+// CLEAR_CONFIRM in the screen; un-ticking answers never sets it. Stored in S.profile.healthFlags.
+export const CLEARED_FLAG = 'exerciseCleared';
+export const WITHDRAW_LABEL = 'Remove "a doctor has cleared me"';
+function setFlag(S, on) {
+  const p = (S.profile ||= {}), list = (p.healthFlags || []).filter(x => x !== CLEARED_FLAG);
+  if (on) list.push(CLEARED_FLAG);
+  p.healthFlags = list;
+}
+export const cleared = S => (S?.profile?.healthFlags || []).includes(CLEARED_FLAG);
+/** May the card offer the record when no hold is on? Only when a condition is declared and it is not recorded yet. */
+export const canRecordClearance = S => !doctorHold(S) && !cleared(S) && (S?.profile?.healthFlags || []).some(x => x !== CLEARED_FLAG && x !== 'meds');
+/**
+ * The member records a doctor's clearance, with or without a hold from this check. With a hold: clearByDoctor (false
+ * when the hold comes from another screen, and then nothing is recorded). Without one: the record and the flag only.
+ */
+export function recordClearance(S, now, day) {
+  if (doctorHold(S)) return clearByDoctor(S, now, day);
+  const e = ((S.profile ||= {}).exSafety ||= {});
+  e.clearedAt = now; log(e, now, 'doctor clearance recorded by the member (no hold on)'); setFlag(S, true);
+  return true;
+}
+/** The member takes the record back. No hold returns by itself: the plan is simply careful again. */
+export function withdrawClearance(S, now) {
+  const e = ((S.profile ||= {}).exSafety ||= {});
+  delete e.clearedAt; log(e, now, 'doctor clearance removed by the member'); setFlag(S, false);
   return true;
 }
 function log(e, at, what) { (e.log ||= []).push({ at, what }); if (e.log.length > LOG_MAX) e.log.splice(0, e.log.length - LOG_MAX); }

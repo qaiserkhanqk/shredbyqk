@@ -23,7 +23,10 @@ import { CONDITIONS, healthFlagsOf } from './health-profile.js';
 /** Ids the Food supplement screen stores too (js/supplements.js FLAGS). */
 export const SUPP_MIRROR = Object.freeze(['pmos', 'pregnant', 'kidney', 'thyroid', 'liver', 'heart', 'meds']);
 const UMBRELLA = Object.freeze({ bp: 'heart', cardiac: 'heart' }); // the older single "heart or blood pressure" tick
-const ASK_IDS = CONDITIONS.filter(c => c.ask).map(c => c.id);
+const FOLLOW = CONDITIONS.filter(c => c.under); // follow-up chips: shown when their parent chip is ticked (js/health-profile.js)
+const ASK_IDS = CONDITIONS.filter(c => c.ask || c.under).map(c => c.id);
+/** Follow-up chips for the ticked ids, in list order. */
+export const followUpsFor = ids => { const on = new Set(ids); return FOLLOW.filter(c => on.has(c.under)); };
 /** Every id this question manages (its chips, the umbrella id and the medicine flag). */
 export const MANAGED = Object.freeze([...ASK_IDS, 'heart', 'meds']);
 export const MEDS_MAX = 200;
@@ -50,7 +53,7 @@ export const medsOf = S => medsText(S?.profile);
 /** 'declared' | 'none' | 'skipped' | 'unasked'. Unanswered is never "none". */
 export function answerState(S) {
   const p = S?.profile || {}, f = healthFlagsOf(S);
-  if ([...f].some(id => MANAGED.includes(id)) || Object.values(p.health || {}).some(Boolean)) return 'declared';
+  if ([...f].some(id => MANAGED.includes(id)) || Object.values(p.health || {}).some(v => v === true || (typeof v === 'string' ? !/^(|no|false|none|0)$/i.test(v.trim()) : !!v))) return 'declared';
   if (p.healthConfirmedNone === true || S?.food?.supp?.confirmedNone === true) return 'none';
   return p.healthAsk?.state === 'skipped' ? 'skipped' : 'unasked';
 }
@@ -64,6 +67,7 @@ export const needsAsk = S => ['skipped', 'unasked'].includes(answerState(S)) && 
 export function applyAnswer(S, { ids = [], meds = '', none = false } = {}, now) {
   const p = (S.profile ||= {}), supp = ((S.food ||= {}).supp ||= { flags: [] });
   const picked = new Set(ids.filter(id => ASK_IDS.includes(id))), text = clean(meds), hadText = !!medsText(p);
+  for (const c of FOLLOW) if (picked.has(c.id)) picked.add(c.under); // a follow-up always carries its parent (Insulin means Diabetes); the screen drops follow-ups when the parent is un-ticked
   const before = new Set([...(p.healthFlags || []), ...(supp.flags || [])].map(x => (x === 'pcos' ? 'pmos' : x)));
   const sayNone = !!none && !picked.size && !text;
   const out = new Set(picked);
@@ -121,10 +125,10 @@ export function summary(S) {
 
 /** Conditions for which the app adds no training load by itself [J] (see js/learn-guard.js). Joint problems are worked
  *  around exercise by exercise ("Anything hurting?"), so they are not on this list. */
-export const CAUTIOUS = Object.freeze(['diabetes', 'bp', 'cardiac', 'heart', 'kidney', 'asthma', 'anaemia', 'pregnant', 'liver', 'thyroid', 'other', 'meds']);
+export const CAUTIOUS = Object.freeze(['diabetes', 'bp', 'cardiac', 'heart', 'kidney', 'asthma', 'anaemia', 'pregnant', 'liver', 'thyroid', 'other', 'meds', 'osteoporosis', 'jointReplacement', 'insulin', 'sulfonylurea']);
 export function cautious(S) {
   const f = healthFlagsOf(S);
-  return CAUTIOUS.some(id => f.has(id)) || Object.values(S?.profile?.health || {}).some(Boolean);
+  return CAUTIOUS.some(id => f.has(id)) || Object.keys(S?.profile?.health || {}).some(k => f.has(k)); // f already ignores a written 'no'
 }
 /** The plan screen's one line about what the health answer changed (or null). */
 export function planLine(S) {

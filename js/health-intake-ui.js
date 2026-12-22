@@ -31,8 +31,10 @@ const chip = (attr, id, label, on, lock = false) => `<button type="button" class
 function condHTML() {
   const S = A.S(), shown = HI.chipsFor(S.profile), ids = new Set(shown.map(c => c.id));
   // A tick made before (or on another screen) always shows, even when its chip is not offered to this person now.
+  const more = HI.followUpsFor(draft.ids); for (const c of more) ids.add(c.id); // Insulin under Diabetes, Arthritis under Joint: only once the parent is ticked
   const extra = [...draft.ids].filter(id => !ids.has(id)).map(conditionOf).filter(Boolean);
   return `<div class="chips-wrap" role="group" aria-label="Medical conditions">${[...shown, ...extra].map(c => chip('data-hpc', c.id, c.label, draft.ids.has(c.id))).join('')}${chip('data-hpc', 'none', 'None', draft.none && !draft.ids.size)}</div>
+    ${more.length ? `<div class="chips-wrap hp-more" role="group" aria-label="Does any of this apply too?">${more.map(c => chip('data-hpc', c.id, c.label, draft.ids.has(c.id))).join('')}</div>` : ''}
     <input class="hp-meds" id="hpMeds" maxlength="${HI.MEDS_MAX}" autocomplete="off" placeholder="Medicines you take (optional)" aria-label="Medicines you take regularly" value="${esc(draft.meds)}">`;
 }
 function safeHTML() {
@@ -46,6 +48,7 @@ function tap(e) {
     const id = c.dataset.hpc, m = $('hpMeds'); if (m) draft.meds = m.value;
     if (id === 'none') { draft.none = !draft.none; if (draft.none) { draft.ids.clear(); draft.meds = ''; } }
     else { draft.ids.has(id) ? draft.ids.delete(id) : draft.ids.add(id); draft.none = false; }
+    { const keep = new Set(HI.followUpsFor(draft.ids).map(c => c.id)); for (const k of [...draft.ids]) if (conditionOf(k)?.under && !keep.has(k)) draft.ids.delete(k); }
     return 'cond';
   }
   if (s) {
@@ -107,7 +110,7 @@ export function renderCard() {
   const S = A.S(), held = XS.doctorHold(S), open = box.dataset.edit === '1';
   if (!open) {
     box.innerHTML = `<p class="muted small" style="margin:0" id="hpSummary">${esc(HI.summary(S))} ${esc(XS.summary(S, dayKey()))}</p>
-      ${held ? `<p class="note hp-hold" id="hpHold" role="status">${esc(XS.HOLD_TEXT)}</p><button type="button" class="ghost" id="hpClear">${esc(XS.CLEAR_LABEL)}</button>` : ''}
+      ${held ? `<p class="note hp-hold" id="hpHold" role="status">${esc(XS.HOLD_TEXT)}</p><button type="button" class="ghost" id="hpClear">${esc(XS.CLEAR_LABEL)}</button>` : XS.cleared(S) ? `<button type="button" class="linkbtn" id="hpUnclear">${esc(XS.WITHDRAW_LABEL)}</button>` : XS.canRecordClearance(S) ? `<button type="button" class="ghost" id="hpClear">${esc(XS.CLEAR_LABEL)}</button>` : ''}
       <button type="button" class="ghost" id="hpEdit">Change my answers</button>
       <p class="muted small" style="margin:0">Stays on this phone. Not a diagnosis: the app only works more carefully around what you tell it.</p>`;
   } else {
@@ -126,8 +129,12 @@ export function renderCard() {
     }
     if (e.target.closest('#hpClear')) {
       if (!confirm(XS.CLEAR_CONFIRM)) return;
-      if (XS.clearByDoctor(A.S(), Date.now(), dayKey())) { A.persist(); renderCard(); A.changed?.(); A.toast('Recorded. Training is back on.'); }
+      const wasHeld = XS.doctorHold(A.S());
+      if (XS.recordClearance(A.S(), Date.now(), dayKey())) { A.persist(); renderCard(); A.changed?.(); A.toast(wasHeld ? 'Recorded. Training is back on.' : 'Recorded.'); }
       else A.toast('This hold comes from another screen. Open Longevity to see it.');
+    }
+    if (e.target.closest('#hpUnclear')) {
+      XS.withdrawClearance(A.S(), Date.now()); A.persist(); renderCard(); A.changed?.(); A.toast('Removed. Your plan is careful again.');
     }
   };
 }

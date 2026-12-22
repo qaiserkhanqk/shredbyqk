@@ -31,6 +31,16 @@ export const CONDITIONS = Object.freeze([
   { id: 'liver', label: 'Liver', about: 'A liver condition a doctor has told you about.', ask: true },
   { id: 'pregnant', label: 'Pregnant or breastfeeding', about: 'Pregnant now, or breastfeeding.', ask: true, women: true, adult: true },
   { id: 'other', label: 'Other', about: 'Something else a doctor has told you about.', ask: true }, // NEW
+  // Training ids (23 Dec 2026, training helper; read by js/train-guard.js). Follow-up chips, not first-view chips:
+  // `under` names the chip that brings each one up in the health question (sign-up and Me), so the first view of the
+  // sign-up step stays as short as it was. exerciseCleared is never a chip: only the doctor-clearance record sets it
+  // (js/exercise-safety.js), behind the same confirmation as lifting a doctor hold.
+  { id: 'osteoporosis', label: 'Osteoporosis or low bone density', about: 'Thin bones a doctor has told you about.', ask: false, under: 'joint' },
+  { id: 'jointReplacement', label: 'Joint replacement', about: 'A replaced hip, knee or other joint.', ask: false, under: 'joint' },
+  { id: 'arthritis', label: 'Arthritis', about: 'Osteoarthritis or an inflammatory arthritis.', ask: false, under: 'joint' },
+  { id: 'insulin', label: 'Insulin', about: 'Takes insulin.', ask: false, under: 'diabetes' },
+  { id: 'sulfonylurea', label: 'Sulfonylurea tablets', about: 'Takes a sulfonylurea (for example gliclazide or glimepiride).', ask: false, under: 'diabetes' },
+  { id: 'exerciseCleared', label: 'Doctor has cleared hard exercise', about: 'A doctor has said hard exercise is fine.', ask: false },
   // Older ids, still read everywhere. Not chips of their own.
   { id: 'heart', label: 'Heart or blood pressure', about: 'The older single tick for a heart or blood-pressure condition.', ask: false },
   { id: 'meds', label: 'Regular medicine', about: 'Takes a medicine regularly.', ask: false },
@@ -40,12 +50,15 @@ const ALIAS = { pcos: 'pmos' }; // PCOS was renamed PMOS in 2026 (js/supplements
 const norm = id => ALIAS[id] || id;
 const hasText = m => (typeof m === 'string' ? m.trim().length > 0 : Array.isArray(m) ? m.some(x => String(x ?? '').trim()) : false);
 
+// A yes is true or any text other than a written no: a stored 'no' or 'false' must never read as a declared condition.
+const yes = v => v === true || (typeof v === 'string' ? !/^(|no|false|none|0)$/i.test(v.trim()) : !!v);
+
 /** Every declared flag id, from all four places. @returns {Set<string>} */
 export function healthFlagsOf(S) {
   const p = S?.profile || {}, out = new Set();
   for (const f of p.healthFlags || []) if (f) out.add(norm(String(f)));
   for (const f of S?.food?.supp?.flags || []) if (f) out.add(norm(String(f)));
-  for (const [k, v] of Object.entries(p.health || {})) if (v) out.add(norm(k));
+  for (const [k, v] of Object.entries(p.health || {})) if (yes(v)) out.add(norm(k));
   if (hasText(p.meds)) out.add('meds');
   return out;
 }

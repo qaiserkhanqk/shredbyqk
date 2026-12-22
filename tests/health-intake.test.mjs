@@ -86,6 +86,22 @@ for (const id of ['diabetes', 'bp', 'cardiac', 'kidney', 'thyroid', 'pmos', 'ast
   const J = fresh(); HI.applyAnswer(J, { ids: ['joint'] }, NOW);
   ok('a joint problem alone is worked around per exercise, not a blanket hold', !HI.cautious(J) && HI.planLine(J) === null);
   ok('older lone "heart" tick shows as Heart condition', HI.picksOf({ profile: {}, food: { supp: { flags: ['heart'] } } }).join() === 'cardiac'); }
+/* Training's follow-up ids (coordinator note, 23 Dec 2026): written by this question, read by js/train-guard.js. */
+{ const S = fresh();
+  ok('follow-ups show only under their parent chip', HI.followUpsFor([]).length === 0 && HI.followUpsFor(['diabetes']).map(c => c.id).join() === 'insulin,sulfonylurea' && HI.followUpsFor(['joint']).map(c => c.id).join() === 'osteoporosis,jointReplacement,arthritis');
+  ok('the first view offers none of them, and never exerciseCleared', !HI.chipsFor({ gender: 'woman', age: 30 }).some(c => ['osteoporosis', 'jointReplacement', 'arthritis', 'insulin', 'sulfonylurea', 'exerciseCleared'].includes(c.id)));
+  HI.applyAnswer(S, { ids: ['diabetes', 'insulin', 'joint', 'osteoporosis'] }, NOW);
+  const f = healthFlagsOf(S);
+  ok('ticked follow-ups are stored where every department reads them', ['diabetes', 'insulin', 'joint', 'osteoporosis'].every(id => f.has(id)) && !f.has('sulfonylurea'), [...f]);
+  ok('…and show as ticked again', ['insulin', 'osteoporosis'].every(id => HI.picksOf(S).includes(id)));
+  HI.applyAnswer(S, { ids: ['joint'] }, NOW);
+  ok('saving without them takes them away', !healthFlagsOf(S).has('insulin') && !healthFlagsOf(S).has('osteoporosis') && healthFlagsOf(S).has('joint'));
+  const T = fresh(); HI.applyAnswer(T, { ids: ['insulin'] }, NOW);
+  ok('a follow-up carries its parent (Insulin means Diabetes)', healthFlagsOf(T).has('diabetes') && healthFlagsOf(T).has('insulin'));
+  const N = fresh(); N.profile.healthFlags = ['exerciseCleared']; HI.applyAnswer(N, { none: true }, NOW);
+  ok('"None" never removes or sets the doctor-clearance flag (only the clearance record does)', healthFlagsOf(N).has('exerciseCleared') && HI.answerState(N) === 'none' && N.food.supp.confirmedNone === true && N.profile.healthConfirmedNone === true);
+  const W = fresh(); W.profile.health = { bpMeds: 'no', other: 'false' };
+  ok('a written "no" under Anything we should know? is not a declared condition', HI.answerState(W) === 'unasked' && !HI.cautious(W) && healthFlagsOf(W).size === 0); }
 const BANNED = /\b(accurate|validated|diagnose|treat|cure|unlock|elevate|revolutionise|game-changer)\b/i;
 ok('no banned words in the lines this module writes', ![HI.planLine({ profile: { healthFlags: ['diabetes'] } }), HI.summary(fresh()), ...laterq.QUESTIONS.flatMap(q => [q.title, q.why])].some(t => BANNED.test(t || '')));
 

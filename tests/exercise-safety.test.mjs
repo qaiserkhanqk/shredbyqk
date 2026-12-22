@@ -68,6 +68,23 @@ for (const id of ['doctorNo', 'exertional']) {
   ok('Studio Home: safety first, never "Resume workout"', a.tier === 'safety' && a.act === 'health' && /doctor/i.test(a.title), a); }
 
 /* Wording. */
+/* The clearance record also stores the shared flag exerciseCleared (read by training), and only it does. */
+{ const S = fresh(); S.profile.healthFlags = ['bp', 'heart'];
+  ok('nothing recorded: no flag; the card may offer the record because a condition is declared', !XS.cleared(S) && XS.canRecordClearance(S));
+  ok('no condition and no hold: the record is not offered', !XS.canRecordClearance(fresh()));
+  XS.answerSafety(S, [], NOW, DAY1);
+  ok('"None of these" never sets the flag', !XS.cleared(S));
+  ok('recording with no hold on stores the flag and the date', XS.recordClearance(S, NOW, DAY1) === true && XS.cleared(S) && S.profile.healthFlags.includes('exerciseCleared') && S.profile.exSafety.clearedAt === NOW && S.profile.healthFlags.includes('bp'));
+  ok('…and it is not offered twice', !XS.canRecordClearance(S));
+  XS.withdrawClearance(S, NOW + 1);
+  ok('the member can take it back: flag and date gone, conditions kept', !XS.cleared(S) && !S.profile.exSafety.clearedAt && S.profile.healthFlags.join() === 'bp,heart');
+  const H = fresh(); XS.answerSafety(H, ['exertional'], NOW, DAY1);
+  ok('a hold: no flag while held; un-ticking does not set it', XS.doctorHold(H) && !XS.cleared(H) && (XS.answerSafety(H, [], NOW + 1, DAY1), XS.doctorHold(H) && !XS.cleared(H)));
+  ok('lifting the hold by the doctor record sets the flag', XS.recordClearance(H, NOW + 2, DAY1) === true && !XS.doctorHold(H) && XS.cleared(H));
+  XS.answerSafety(H, ['doctorNo'], NOW + 3, DAY1);
+  ok('a new "yes" afterwards ends the clearance: hold on, flag gone', XS.doctorHold(H) && !XS.cleared(H));
+  const L = fresh(); L.lg = { urgentSymptom: true };
+  ok('a hold from another screen: nothing is recorded', XS.recordClearance(L, NOW, DAY1) === false && !XS.cleared(L)); }
 const BANNED = /\b(accurate|validated|diagnose|treat|cure|unlock|elevate|revolutionise|game-changer)\b/i;
 const texts = [...XS.SAFETY_ITEMS.map(i => i.label), XS.HOLD_TEXT, XS.CLEAR_LABEL, XS.CLEAR_CONFIRM, XS.summary(fresh(), DAY1)];
 ok('no banned words', !texts.some(t => BANNED.test(t)), texts.find(t => BANNED.test(t)));

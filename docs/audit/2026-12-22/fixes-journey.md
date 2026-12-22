@@ -212,6 +212,25 @@ Review: J-SAFE-1, J-SAFE-2, J-SAFE-3.
 
 ---
 
+## Added for the training and longevity helpers (coordinator's note, 23 Dec 2026)
+
+1. **Training's flags are now written.** Ticking Diabetes brings up "Insulin" and "Sulfonylurea tablets". Ticking
+   Joint or back problem brings up "Osteoporosis or low bone density", "Joint replacement" and "Arthritis". They
+   appear only after the parent chip is ticked, in sign-up and in Me, so the first view of the step is no longer.
+   Stored in `S.profile.healthFlags`; read through `healthFlagsOf`. Review: J-HEALTH-4.
+2. **`exerciseCleared`.** The "A doctor has cleared me to exercise" record now also stores this flag. It is offered
+   in Me → Health profile when a hold is on, or when any condition is declared. Same confirm as before. The member
+   can remove it ("Remove 'a doctor has cleared me'"). A new "yes" on the safety check removes it. Review: J-SAFE-4.
+3. **Which key "None" uses.** An explicit "None" sets **both** `S.food.supp.confirmedNone = true` and
+   `S.profile.healthConfirmedNone = true`. So the Longevity test (`any flag, or S.food.supp.confirmedNone === true`)
+   already reads it. One thing to know: after a clearance record with no condition left, `exerciseCleared` alone is a
+   flag, so "any flag is present" is true for that person.
+4. **A written "no".** `js/health-profile.js` here now carries the same rule as the merged file: a stored `'no'` or
+   `'false'` in `S.profile.health` is not a declared flag. `answerState` and `cautious` follow it. No test here
+   assumed otherwise.
+
+Tests: `tests/health-intake.test.mjs` (now 57), `tests/exercise-safety.test.mjs` (now 48), `tests/health-signup-ui.cjs`.
+
 ## The audit's ranked fixes, one line each
 
 | # | Fix | Status |

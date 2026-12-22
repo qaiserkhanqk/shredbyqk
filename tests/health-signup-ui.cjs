@@ -90,6 +90,20 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       check('Me: the Health profile card names what was declared', /Diabetes, High blood pressure/.test(await p.textContent('#hpSummary')) && /metformin/.test(await p.textContent('#hpSummary')), await p.textContent('#hpSummary'));
       await p.click('#hpEdit'); await p.waitForTimeout(100);
       check('Me: the editor opens with the answers ticked', (await p.getAttribute('#hpBody [data-hpc=diabetes]', 'aria-pressed')) === 'true' && (await p.inputValue('#hpMeds')) === 'metformin');
+      // Training's follow-up answers (coordinator note, 23 Dec 2026): Insulin and Sulfonylurea sit under Diabetes.
+      check('Me: Diabetes brings up Insulin and Sulfonylurea; no joint follow-ups without Joint', await p.isVisible('#hpBody [data-hpc=insulin]') && await p.isVisible('#hpBody [data-hpc=sulfonylurea]') && !(await p.$('#hpBody [data-hpc=arthritis]')));
+      await p.click('#hpBody [data-hpc=insulin]'); await p.click('#hpBody [data-hpc=joint]'); await p.waitForTimeout(100);
+      check('Me: Joint brings up Osteoporosis, Joint replacement and Arthritis', await p.isVisible('#hpBody [data-hpc=osteoporosis]') && await p.isVisible('#hpBody [data-hpc=jointReplacement]') && await p.isVisible('#hpBody [data-hpc=arthritis]'));
+      await p.click('#hpBody [data-hpc=arthritis]'); await p.click('#hpSave'); await p.waitForTimeout(250);
+      { const f = (await S(p)).profile.healthFlags; check('Me: the follow-ups are saved as flags training reads', ['diabetes', 'insulin', 'joint', 'arthritis'].every(x => f.includes(x)) && !f.includes('exerciseCleared'), f.join()); }
+      check('Me: with a condition and no hold, the doctor-clearance record is offered', await p.isVisible('#hpClear') && !(await p.isVisible('#hpHold')));
+      await p.click('#hpClear'); await p.waitForTimeout(300); // the confirm dialog is accepted by the test
+      check('Me: recording it stores exerciseCleared; a way to remove it shows', (await S(p)).profile.healthFlags.includes('exerciseCleared') && await p.isVisible('#hpUnclear') && !(await p.isVisible('#hpClear')));
+      await p.click('#hpUnclear'); await p.waitForTimeout(250);
+      check('Me: removing it takes the flag away and keeps the conditions', (f => !f.includes('exerciseCleared') && f.includes('diabetes'))((await S(p)).profile.healthFlags));
+      await p.click('#hpEdit'); await p.waitForTimeout(100); await p.click('#hpBody [data-hpc=diabetes]'); await p.waitForTimeout(100);
+      check('Me: un-ticking Diabetes takes Insulin away with it', !(await p.$('#hpBody [data-hpc=insulin]')));
+      await p.click('#hpBody [data-hpc=diabetes]'); await p.waitForTimeout(100);
       await p.click('#hpBody [data-hpc=diabetes]'); await p.click('#hpBody [data-hpc=asthma]'); await p.click('#hpSave'); await p.waitForTimeout(200);
       const s2 = await S(p);
       check('Me: a change is saved', !s2.profile.healthFlags.includes('diabetes') && s2.profile.healthFlags.includes('asthma') && s2.profile.healthFlags.includes('bp'), JSON.stringify(s2.profile.healthFlags));
@@ -115,7 +129,7 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       check('Me: saving "None of these" does not lift the hold', (await S(p)).profile.exSafety.exertional === true && await p.isVisible('#hpHold'));
       await p.click('#hpClear'); await p.waitForTimeout(300); // the confirm dialog is accepted by the test
       const s3 = await S(p);
-      check('recording a doctor\'s clearance lifts it, with a time', s3.profile.exSafety.exertional === false && s3.profile.exSafety.clearedAt > 0 && s3.lg.exertionalSymptom === false && !(await p.isVisible('#hpHold')), JSON.stringify(s3.profile.exSafety));
+      check('recording a doctor\'s clearance lifts it, with a time, and stores exerciseCleared', s3.profile.healthFlags.includes('exerciseCleared') && s3.profile.exSafety.exertional === false && s3.profile.exSafety.clearedAt > 0 && s3.lg.exertionalSymptom === false && !(await p.isVisible('#hpHold')), JSON.stringify(s3.profile.exSafety));
       await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(500);
       check('Home: training is back', !/see a doctor before training/i.test(await p.evaluate(() => document.querySelector('#today').innerText)));
       await c.close(); }
