@@ -13,7 +13,7 @@
 // (tests/nutrition.test.mjs). See SCIENCE.md, "Food", and docs/NUTRITION.md.
 import { dailyBurnFromSteps } from './journey.js';
 import { INDB } from './foods-indb.js';
-import { rankHits, rewrites, SEARCH_FILLER } from './foodrank.js';
+import { rankHits, rewrites, SEARCH_FILLER, plainFood } from './foodrank.js';
 import { skeleton, rawLev } from './fuzzy.js';
 import { CHAINS, CHAIN_ITEMS } from './food-chains.js';
 
@@ -1354,6 +1354,15 @@ export const LOOSE_UNDER = 3; // fewer strict results than this, and the looser 
  * word) is read the other way first, so "nan" shows naan above nankhatai. 14 Dec 2026 5/5 work (food).
  */
 export function search(q, limit = 30) {
+  // 22 Dec 2026: a whole search that is a plain food's Roman Urdu name ("anda", "doodh", "nimbu pani") opens with that
+  // food (js/foodrank.js PLAIN_AS): its exact matches, or its best three when nothing matches exactly. Everything the
+  // typed words find follows, in the usual order, so nothing that showed before is lost.
+  const lead = plainFood(q), rest = searchTyped(q, limit);
+  if (!lead) return rest;
+  const all = strictSearch(lead), exact = all.filter(h => h.tier === 1), head = exact.length ? exact : all.slice(0, 3), keys = new Set(head.map(h => h.key));
+  return [...head.map(h => ({ ...h, first: true, plainFor: lead })), ...rest.filter(h => !keys.has(h.key))].slice(0, limit);
+}
+function searchTyped(q, limit = 30) {
   const strict = strictSearch(q), words = norm(q).split(' ').filter(Boolean);
   if (!words.length) return [];
   const V = vocab(), known = w => V.has(w) && !ALWAYS_SWAP.has(w), unknown = words.filter(w => !known(w));

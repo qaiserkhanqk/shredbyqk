@@ -27,12 +27,22 @@ const strip = words => { const w = words.filter(x => !PLAIN.has(x)); return w.le
 
 /** The name's main part and its side names: "Apple (seb)" → main "apple", side ["seb"]; "Roti / chapati" → two mains. */
 function namesOf(name) { return cached('m\u0000' + name, () => namesOfRaw(name)); }
+// "a b/c" where only the first part has several words: "a b" or "a c" (22 Dec 2026). "Paneer shaslik/tikka" is paneer
+// shaslik or paneer tikka, "Kachnar bhaji / gosht" is kachnar bhaji or kachnar gosht. Before, the lone last word
+// counted as the food's whole name, so "tikka" and "gosht" opened with these as exact matches. All 51 such databank
+// names and the 4 dish models read this way; the same goes for the names in brackets ("Aloo ka parantha/paratha").
+function spread(parts) {
+  const head = norm(parts[0]).split(' ').filter(Boolean);
+  if (parts.length > 1 && head.length > 1 && parts.slice(1).every(m => norm(m).split(' ').filter(Boolean).length === 1)) return parts.map((m, i) => (i ? head.slice(0, -1).join(' ') + ' ' + m : m));
+  return parts;
+}
 function namesOfRaw(name) {
-  const side = [...String(name).matchAll(/\(([^)]*)\)/g)].flatMap(m => m[1].split(/[\/,]/));
+  const side = [...String(name).matchAll(/\(([^)]*)\)/g)].flatMap(m => m[1].split(',').flatMap(c => spread(c.split('/'))));
   let main = String(name).replace(/\([^)]*\)/g, ' ').split(',')[0].split('/');
   // "Banana / mango shake" is a banana shake or a mango shake: the last part's extra words go with each.
   const tail = norm(main[main.length - 1]).split(' ');
   if (main.length > 1 && tail.length > 1 && main.slice(0, -1).every(m => norm(m).split(' ').length === 1)) main = main.map((m, i) => i < main.length - 1 ? m + ' ' + tail.slice(1).join(' ') : m);
+  else main = spread(main);
   const clean = list => list.map(s => strip(norm(s).split(' ').filter(Boolean)).join(' ')).filter(Boolean);
   return { main: clean(main), side: clean(side) };
 }
@@ -148,6 +158,21 @@ export const SAME_AS = Object.freeze({
   chips: 'crisps', nescafe: 'coffee', lipton: 'tea', tapal: 'tea', maggi: 'noodles', indomie: 'noodles', digestive: 'biscuit', sooper: 'biscuit', tuc: 'biscuit', quaker: 'oats', lamb: 'mutton',
   daal: 'dal', dal: 'daal', dhal: 'daal', yoghurt: 'yogurt', curd: 'dahi', tarbooz: 'watermelon', kitkat: 'kitkat', mcdonalds: "mcdonald's", dominos: 'pizza', kelloggs: 'cornflakes',
 });
+// The whole search is a plain food's Roman Urdu name (or a common spelling of it) → the word the food list files it
+// under (22 Dec 2026, five-star roadmap: nutrition). Measured before: "anda" opened with anda curry and never showed a
+// plain egg, "doodh" opened with doodh jalebi, "dudh", "dahee" and "piyaz" found nothing, "curd" opened with curd rice,
+// "nimbu pani" with a panini. js/nutrition.js search() puts the plain food first and keeps everything the typed word
+// finds after it. Only whole searches, so "anda paratha" is untouched. "aloo" is left out on purpose: people typing
+// it are nearly always on their way to an aloo dish. Language data only; needs the same native-speaker check as above.
+export const PLAIN_AS = Object.freeze({
+  anda: 'egg', anday: 'egg', ande: 'egg', unda: 'egg', unday: 'egg', doodh: 'milk', dudh: 'milk', dhoodh: 'milk', dahee: 'dahi', dahi: 'dahi', curd: 'dahi', yoghurt: 'dahi',
+  pyaz: 'onion', pyaaz: 'onion', piyaz: 'onion', piyaaz: 'onion', lehsun: 'garlic', lehsan: 'garlic', lahsun: 'garlic', lasan: 'garlic', cheeni: 'sugar', chini: 'sugar', tamatar: 'tomato', timatar: 'tomato',
+  murghi: 'chicken', murgi: 'chicken', machli: 'fish', machhli: 'fish', machi: 'fish', makhan: 'butter', shehad: 'honey', shahad: 'honey', shehed: 'honey', santra: 'orange', dal: 'daal', dhal: 'daal',
+  chanay: 'cholay', chaaye: 'chai', chaye: 'chai', chae: 'chai', chapatti: 'chapati', chappati: 'chapati', keema: 'qeema', mince: 'qeema',
+  'nimbu pani': 'lemonade', 'nimbu paani': 'lemonade', 'limo pani': 'lemonade', 'limu pani': 'lemonade', 'leemo pani': 'lemonade', 'half fry': 'fried egg', 'ubla anda': 'boiled egg', 'ubla hua anda': 'boiled egg', 'double roti': 'bread',
+});
+/** The food-list word for a whole search that names a plain food ("anda" → "egg"), or null. Never the typed text itself. */
+export function plainFood(query) { const q = norm(query), v = Object.hasOwn(PLAIN_AS, q) ? PLAIN_AS[q] : null; return v && v !== q ? v : null; }
 // Typed phrases (two or more words) → the food list's words.
 export const PHRASE = Object.freeze([
   ['coca cola', 'cola'], ['7 up', 'cola'], ['7up', 'cola'], ['mountain dew', 'cola'], ['kit kat', 'kitkat'], ['corn flakes', 'cornflakes'], ['dairy milk', 'milk chocolate'],
