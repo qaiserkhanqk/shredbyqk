@@ -1,0 +1,39 @@
+# Menstrual cycle: rules waiting for review
+
+Written 23 Dec 2026 by the mind and cycle build helper (Claude). Nothing here has been reviewed by a clinician. No reviewer is named anywhere. The older cycle wording (comfort suggestions, premenstrual patterns, doctor checks, pregnancy, midlife, the companion) still carries `awaiting_clinician_review` in code and is not relabelled here.
+
+The app responds to what she logs today. It does not set training or food from a cycle phase: a meta-analysis of 78 studies found at most a trivial effect of phase on performance (McNulty 2020, PMID 32661839), and an umbrella review called phase-based training premature (Colenso-Semple 2023, PMID 37033884).
+
+"[J]" means our judgement.
+
+## Register: rules that wait for a named reviewer
+
+Code: `js/cycle-care.js` `RULE_REVIEW`, `REVIEWED` (empty), `ruleApproved(id)`.
+
+| Rule id | Plain wording | Source | Status |
+|---|---|---|---|
+| cycle.care.pain-relief | On a painful day, name ibuprofen-type pain relief as something that helps period pain. | Cochrane review, Marjoribanks 2015, PMID 26224322 | **Waits for a doctor or pharmacist.** Until an entry carries a reviewer, the app says only: "A pharmacist can tell you which pain relief is safe for you." |
+
+## Rules that apply now (safer by default)
+
+| Rule id | Plain wording | Numbers | Source | Status |
+|---|---|---|---|---|
+| cycle.care.hard-day | A day with heavy or very heavy flow, moderate or severe pain, low energy, a low mood, or strong cravings gets one short card on Training: what can help, and (for pain, heavy flow or low energy) an offer of a lighter session. Nothing changes unless she taps. | Her own taps | Wording [J] | Applies now. For a gynaecologist to read. |
+| cycle.care.heat | Heat on the lower tummy can ease period pain. | — | Jo 2018, PMID 30389956 (few, small trials) | Applies now. |
+| cycle.care.movement | Gentle movement can ease period pain. | — | Cochrane review, Armour 2019, PMID 31538328 (low-quality trials) | Applies now. |
+| cycle.care.sleep | An early night can count for more than a session today. | — | Sleep is more disturbed late in the cycle (Baker 2022, PMID 35659080); the swap is [J] | Applies now. |
+| cycle.care.cravings | Appetite often rises before a period. Eating a bit more is normal. A proper meal helps, with a normal portion of what she fancies. No calorie talk, no "burn it off". | Cravings "strong" in the Cycle log, or 2+ of 3 on the check-in chip | Higher intake before a period: Tucker 2025, PMID 39008822. The meal advice is [J]. | Applies now. For a dietitian with eating-disorder awareness. |
+| cycle.care.endometriosis | With endometriosis declared, one extra line on a painful day: pace the day; her doctor's plan comes first. | Flag `endometriosis` in `js/health-profile.js` | [J] | Applies now. For a gynaecologist. |
+| cycle.care.doctor-now | Severe pain, or very heavy flow that stops usual activities: "check with a doctor before you train", with the existing urgent signs. Rest is offered beside the lighter session. | Her own taps | Existing urgent wording (`js/cycle/doctorchecks.js` `URGENT`) | Applies now. |
+| cycle.care.blood-count | Two or more heavy days and three or more low-energy days in 5 weeks: "worth a blood count and a ferritin test. Ask a doctor about both." Never an iron dose. | 2 heavy days, 3 low-energy days, 35 days | The principle is NICE NG88; the counts are [J] | Applies now. |
+| cycle.care.fuel | No period logged for 90 days, with a calorie deficit or hard training or low intake: "please talk to a doctor. Until then, eating at your everyday level is the safer choice." The hook `foodHook().holdDeficit` lets Food end the deficit. No condition is named. | 90 days | ACOG Committee Opinion 651, PMID 26595586; IOC consensus 2023, PMID 37752011 | Applies now. The deficit hold itself needs the nutrition screens to read the hook. |
+| cycle.doctor.mood-impact | A low, anxious or irritable mood on days she rated symptoms 7 or more of 10 for getting in the way, in 2 or more cycles in 6 months: added to the existing "worth a doctor's check" card. | 7 of 10, 2 cycles | ACOG Clinical Practice Guideline 7, PMID 37973069, for the principle; the numbers are [J] | Applies now (`js/cycle/doctorchecks.js` `moodImpact`). |
+| cycle.care.one-offer | One easier-session offer a day. Training's card owns it when Cycle tracking and energy days are on; Home's cramps card stands down. An answer to either closes both. | — | Design | Applies now. |
+
+## A decision for QK and a regulatory adviser
+
+**The "Likely ovulation window" line** (`js/hormones.js`). It shows dates from her own test strips. A dated ovulation line is fertility information about one person, and calendar or app predictions are often wrong (about 1 in 5 right in one study of apps: Johnson 2018, PMID 29749274). What was done now: the standing line beside it reads "An estimate from your own tests, not contraception. Not for timing a pregnancy either." No alert, colour or notification is attached to it. What is open: whether the window should be shown at all before any regulatory submission. That is not a code decision.
+
+## Not changed
+
+Phase education text, the premenstrual pattern rule, period estimates, pregnancy and midlife modes, and the existing doctor checks keep their current wording and their `awaiting_clinician_review` status.
