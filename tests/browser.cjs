@@ -27,8 +27,18 @@ function chosen() {
  * SHRED_DEFAULT_FLAGS=1 turns this fixture off and runs a file on the shipped defaults.
  */
 const FULL_SIGNUP = () => { try { if (localStorage.getItem('shred_launch_flags_v1') === null) localStorage.setItem('shred_launch_flags_v1', JSON.stringify({ shortPlan: false, studioShell: false })); } catch {} };
+// 21 Dec 2026 (QK 4.7 brief Batch 2): SHRED_LAUNCH_FLAGS='{"shortPlan":false,"studioShell":true}' pins a mixed
+// combination instead, so the journey matrix can report each one it ran. Unset: the full sign-up pin above.
+const PIN = process.env.SHRED_LAUNCH_FLAGS ? JSON.parse(process.env.SHRED_LAUNCH_FLAGS) : null;
+const PINNED = flags => { try { if (localStorage.getItem('shred_launch_flags_v1') === null) localStorage.setItem('shred_launch_flags_v1', JSON.stringify(flags)); } catch {} };
 function pinFullSignUp(b) {
   if (process.env.SHRED_DEFAULT_FLAGS === '1') return b;
+  if (PIN) {
+    const nc = b.newContext.bind(b), np = b.newPage.bind(b);
+    b.newContext = async (...a) => { const c = await nc(...a); await c.addInitScript(PINNED, PIN); return c; };
+    b.newPage = async (...a) => { const pg = await np(...a); await pg.context().addInitScript(PINNED, PIN); return pg; };
+    return b;
+  }
   const nc = b.newContext.bind(b), np = b.newPage.bind(b);
   b.newContext = async (...a) => { const c = await nc(...a); await c.addInitScript(FULL_SIGNUP); return c; };
   b.newPage = async (...a) => { const pg = await np(...a); await pg.context().addInitScript(FULL_SIGNUP); return pg; };

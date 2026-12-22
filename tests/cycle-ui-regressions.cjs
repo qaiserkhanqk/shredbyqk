@@ -17,7 +17,7 @@ const dayStr = n => { const d = new Date(); d.setDate(d.getDate() + n); return `
     await c.addInitScript(f => localStorage.setItem('shred_flags_v2', JSON.stringify(f)), flags);
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     const go = async () => { await p.goto('https://shred.local/'); await openCycle(p); await p.waitForTimeout(700); };
-    await go(); await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500);
+    await go(); await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500); await p.evaluate(() => document.querySelector('[data-act=researchYes]')?.click()); await p.waitForTimeout(400); /* 21 Dec 2026 (QK 4.7 brief B1-2): research features now also need her own research permission, apart from tracking consent; granted here through the Cycle settings button */
     // Seed 6 complete synthetic cycles with "lower energy" on cycle days 24–25 and usual energy otherwise, so the
     // pattern rule finds something, and put today on cycle day 24 of the current cycle.
     await p.evaluate(async (d) => {

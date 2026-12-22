@@ -81,7 +81,7 @@ export class CycleError extends Error {
 
 export const blankState = owner => ({
   schema: SCHEMA, owner,
-  consent: { version: null, core: null, categories: {}, wearable: null, reminders: null, lhTests: null, log: [] },
+  consent: { version: null, core: null, categories: {}, wearable: null, reminders: null, lhTests: null, research: null, log: [] },
   periods: [],           // [{id, start, end|null, missedBefore, createdAt, updatedAt}]
   days: {},              // {'YYYY-MM-DD': {bleeding?, flow?, flowImpact?, pain?, painImpact?, energy?, mood?, …, unwell?, travel?}}
   situation: {},         // keys of SITUATIONS → true (current)
@@ -138,6 +138,15 @@ function invalidateDerived(s, cat, purge) {
 }
 export const categoryOn = (s, cat) => !!s.consent.categories[cat];
 
+/** Her research permission, apart from tracking (21 Dec 2026). yes: research features may run on her logs. no: off;
+ *  logged as 'declined' if it was never on, 'withdrawn' if it was. Never deletes her records. js/cycle/flags.js forPerson. */
+export function setResearchPermission(s, yes, at = new Date().toISOString()) {
+  requireConsent(s);
+  const was = !!s.consent.research;
+  s.consent.research = yes ? at : null;
+  stamp(s, yes ? 'research:on' : was ? 'research:withdrawn' : 'research:declined', at);
+  return s;
+}
 export function setScopeConsent(s, scope, on, at = new Date().toISOString()) {
   requireConsent(s);
   if (!['wearable', 'reminders', 'lhTests'].includes(scope)) throw new CycleError('INVALID_INPUT');

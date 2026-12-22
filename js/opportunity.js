@@ -14,7 +14,8 @@
 // A planned day with nothing logged and no answer is UNKNOWN: a late watch sync, travel, a phone left at home and a
 // rest the person forgot to mention all look the same as silence. Only "Skipping today" (S.oppLog 'missed') or the
 // person confirming it makes a miss. Pure: no DOM, storage or network; pass `now`.
-import { opportunities as loggedOpportunities } from './personal-model-app.js';
+import { opportunities as loggedOpportunities } from './personal-model-app.js'; // eslint-disable-line no-unused-vars
+import { planDayFacts, countsForPlan } from './evidence.js'; // runtime-only use: evidence.js imports daysOn from here
 
 export const OPP_VERSION = 1;
 export const STATUSES = Object.freeze(['planned', 'completed', 'partial', 'deferred', 'rest', 'held', 'missed', 'unknown', 'void']);
@@ -121,12 +122,9 @@ function planChangeOn(S, key) {
 /** The person's own answer about the planned session that day (js/personal-model-app.js answerPlan), or null. */
 const answerOn = (S, k) => (S?.oppLog || []).filter(e => e?.day === k && e.id === 'plan').pop()?.status || null;
 /** Where the work was recorded: 'app' (sets, runs, classes, a logged session), 'watch' (Apple Health / Health Connect). */
-function sourceOn(S, k) {
-  const on = t => typeof t === 'number' && t > 0 && todayKey(t) === k;
-  if ((S?.sessions || []).some(s => s && !s.demo && !s.deleted && on(s.at)) || (S?.runs || []).some(r => on(r?.at)) || (S?.classes || []).some(c => on(c?.at)) || (S?.checkins || []).some(c => on(c?.at))) return 'app';
-  if ((S?.outside || []).some(w => on(+w?.start))) return 'watch';
-  return null;
-}
+// 21 Dec 2026 (QK 4.7 brief Batch 1 item 3): this used to return 'app' for ANY set that day (a warm-up included), any
+// run, class or check-in, and 'watch' for any watch workout, and range() then called the day completed. The day's
+// facts now come from the one shared rule, js/evidence.js planDayFacts (built on sessionIndex).
 function minutesOn(S, key) {
   const revs = S?.opps?.revs || []; let r = null; for (const x of revs) if (x.from <= key) r = x;
   const m = r ? r.minutes : revs[0] ? revs[0].minutes : normMinutes(S?.plan?.minutes);
@@ -145,28 +143,31 @@ function minutesOn(S, key) {
 export function range(S, from, to, now = Date.now()) {
   const out = [], today = todayKey(now), start = planStartKey(S);
   if (!S || !okKey(from) || !okKey(to) || from > to) return out;
-  const logged = loggedOpportunities(S, from, to);
   for (let k = from; k <= to; k = keyAdd(k, 1)) {
     const planned = start != null && k >= start && daysOn(S, k).includes(weekdayOf(k));
     const ex = exceptionOn(S, k), pc = planChangeOn(S, k), movedIn = Object.values(S?.planChange?.changes || {}).find(c => c?.choice === 'move' && normKey(c?.after?.date) === k);
     if (!planned && !movedIn) continue;
-    const L = logged[k] || [], ans = answerOn(S, k);
-    const hit = L.some(o => o.status === 'completed' && (o.src !== 'plan' || ans !== 'completed'));
-    let status, done = null;
-    const did = hit || ans === 'completed' || ans === 'partial' || sourceOn(S, k) != null;
-    if (did) { status = ans === 'partial' ? 'partial' : 'completed'; done = sourceOn(S, k) || 'you'; }
+    const ans = answerOn(S, k), F = planDayFacts(S, k, { now });
+    let status, done = null, started = false;
+    if (F.status === 'completed' || F.status === 'self-reported') { status = 'completed'; done = F.src; }
+    else if (F.status === 'partial' || ans === 'partial') { status = 'partial'; done = F.src || 'you'; }
+    else if (ans === 'completed') { status = 'completed'; done = 'you'; } // the person said so (js/personal-model-app.js answerPlan)
+    else if (F.status === 'safety-stop') status = 'held'; // stopped for a warning sign: never a miss, never done
+    else if (F.status === 'started' && k < today) { status = 'unknown'; started = true; } // trained but no finish: neither done nor missed
     else if (pauseOn(S, k)) status = pauseOn(S, k).kind === 'finished' ? 'void' : 'held';
     else if (HELD_ANSWERS[ans] === 'held' || S?.dayBrain?.days?.[k]?.ill) status = 'held';
     else if (ex?.kind === 'rest' || pc?.after?.rest) status = 'rest';
     else if (pc?.choice === 'move' && pc.before?.date === k) status = 'deferred';
     else if (HELD_ANSWERS[ans] === 'deferred') status = 'deferred';
     else if (HELD_ANSWERS[ans] === 'void') status = 'void';
-    else if (k >= today) status = 'planned'; // not due until the day is over: later today still counts
+    else if (k >= today) { status = 'planned'; started = F.status === 'started'; } // not due until the day is over; started: offer Resume
     else if (ans === 'missed') status = 'missed';
-    else status = 'unknown';
+    else { status = 'unknown'; started = F.status === 'started'; } // sets with no finish: unfinished, never guessed complete
     const adjustment = ex ? { kind: ex.kind, ...(ex.mins ? { mins: ex.mins } : {}), ...(ex.setup ? { setup: ex.setup } : {}) }
-      : pc ? { kind: pc.choice, ...(pc.after?.minutes ? { mins: pc.after.minutes } : {}) } : movedIn && !planned ? { kind: 'moved-in' } : null;
+      : pc ? { kind: pc.choice, ...(pc.after?.minutes ? { mins: pc.after.minutes } : {}) } : movedIn && !planned ? { kind: 'moved-in' }
+      : F.adjusted && status === 'completed' ? { kind: 'lighter' } : null; // a confirmed lighter version (completed-adjusted)
     out.push({ key: k, status, prescribed: { minutes: minutesOn(S, k) }, adjustment, done, felt: S?.opps?.felt?.[k]?.felt || null,
+      ...(started ? { started: true } : {}), ...(F.other.length ? { other: F.other } : {}), sessions: F.sessions.filter(x => countsForPlan(x) || x.kind === 'run').length,
       equivalence: adjustment && (status === 'completed' || status === 'partial') ? 'unknown' : null });
   }
   return out;

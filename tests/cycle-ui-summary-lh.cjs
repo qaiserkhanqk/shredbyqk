@@ -19,7 +19,7 @@ const has = async (p, sel) => (await p.$(sel)) !== null;
     await c.addInitScript(f => localStorage.setItem('shred_flags_v2', JSON.stringify(f)), flags);
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     const go = async () => { await p.goto('https://shred.local/'); await openCycle(p); await p.waitForTimeout(700); };
-    await go(); await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500);
+    await go(); await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500); await p.evaluate(() => document.querySelector('[data-act=researchYes]')?.click()); await p.waitForTimeout(400); /* 21 Dec 2026 (QK 4.7 brief B1-2): research features now also need her own research permission, apart from tracking consent; granted here through the Cycle settings button */
     await p.evaluate(async (d) => { // three synthetic cycles of 30 days, one open period, a few pain logs
       const S = await import('/js/cycle/store.js'), M = await import('/js/cycle/model.js'), D = await import('/js/cycle/dates.js');
       const repo = await S.openCycleRepo({ storage: S.indexedDbStorage(), keys: S.indexedDbKeys(), userId: localStorage.getItem('shred_cycle_uid') });

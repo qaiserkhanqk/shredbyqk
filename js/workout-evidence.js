@@ -85,3 +85,24 @@ export function recordOutcome(S, w, status, now = Date.now(), extra = {}) {
   if (list.length > 400) list.splice(0, list.length - 400); // bounded on the phone
   return rec;
 }
+// 22 Dec 2026 (QK: "if they log all the sets of all the workouts, that means that they have done their workout"): one
+// definition of "all planned sets", shared by the Finish button and the automatic finish below. ids: the workout's
+// exercises as it stands now (a swapped exercise has replaced the one it was swapped for; a skipped one is still on the
+// list, so the workout is not "all done"). counts: working sets logged in this workout per exercise (warm-ups never
+// count). planned: the day's agreed sets per exercise; an exercise with no number needs at least one set.
+export function allPlannedLogged(ids, counts = {}, planned = {}) {
+  return Array.isArray(ids) && ids.length > 0 && ids.every(k => (counts[k] || 0) >= (planned[k] || 1));
+}
+// Every planned set logged → write the same 'completed' record the Finish button writes, so the calendar, Home, rewards
+// and the learning model (all read js/evidence.js) call it done with no tap and no question. w: the open workout
+// (S.wl). If a set is then undone or an exercise added, the record this function wrote is taken back ('unknown' reads
+// as started again). It never changes an ending the person chose (Finish, a stop, a safety stop). Returns the record
+// written, or null.
+export function autoOutcome(S, w, { counts = {}, planned = {} } = {}, now = Date.now()) {
+  const id = w?.identity; if (!S || !id || w.review || !idOK(id.opportunityId)) return null;
+  const last = (S.opportunities || []).filter(x => x?.id === id.opportunityId && Number.isSafeInteger(x.rev)).sort((a, b) => b.rev - a.rev)[0] || null;
+  const all = allPlannedLogged(w.ids, counts, planned);
+  if (all && (!last || last.status === 'unknown')) { const rec = recordOutcome(S, id, 'completed', now, { kind: 'strength' }); if (rec) w.autoDone = rec.rev; return rec; }
+  if (!all && w.autoDone && last?.rev === w.autoDone && last.status === 'completed') { delete w.autoDone; return recordOutcome(S, id, 'unknown', now, { kind: 'strength' }); }
+  return null;
+}

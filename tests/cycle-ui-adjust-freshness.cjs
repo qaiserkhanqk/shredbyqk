@@ -24,7 +24,7 @@ const DAY0 = new Date('2026-05-01T10:00:00'), LATER = new Date('2026-05-11T10:00
   try {
     await p.clock.setFixedTime(DAY0);
     await open();
-    await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500);
+    await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500); await p.evaluate(() => document.querySelector('[data-act=researchYes]')?.click()); await p.waitForTimeout(400); /* 21 Dec 2026 (QK 4.7 brief B1-2): research features now also need her own research permission, apart from tracking consent; granted here through the Cycle settings button */
     await p.click('[data-act=logStart]'); await p.waitForTimeout(500);
     await p.click('[data-act=wearableOn]'); await p.waitForTimeout(1200);
     const first = await lastReading();

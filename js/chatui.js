@@ -16,7 +16,7 @@ import { hindiToRoman } from './translit.js';
 import { preRoute, needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge, offlineReply, knowledgeReply, motivateReply, helpCountryOf } from './chatbot.js';
 import { navIntent } from './journey.js';
 import { assistIntent, answer as assistAnswer, mealText, coachNotes } from './assist.js';
-import { replyLang, slang, SLANG_KIND } from './assist-i18n.js';
+import { replyLang, slang, SLANG_KIND, rtlLines } from './assist-i18n.js';
 import { saysDislike } from './dietvoice.js';
 import { parseMeal } from './foodtext.js';
 import { readFlags } from './cycle/flags.js';
@@ -417,7 +417,7 @@ export function guardReply(body, gate) { return chatGuard(body, gate).body; }
 const guarded = r => { if (r?.sender === 'client') return r.body; let g = null; try { g = X?.suppGate?.() || null; } catch { g = null; } return guardReply(r.body, g); };
 function msgHTML(r) {
   const { text, sources } = r.sender === 'client' ? { text: r.body, sources: [] } : splitSources(guarded(r));
-  return `<p>${esc(text)}</p>${sources.length ? `<div class="chat-src"><span>Sources</span>${sources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`).join('')}</div>` : ''}`;
+  return `<p>${esc(rtlLines(text))}</p>${sources.length ? `<div class="chat-src"><span>Sources</span>${sources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`).join('')}</div>` : ''}`;
 }
 export function phoneVoice(text) {
   const synth = globalThis.speechSynthesis; if (!synth || !globalThis.SpeechSynthesisUtterance) return X?.toast('This phone can\'t read messages aloud.');

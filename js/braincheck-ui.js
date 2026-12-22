@@ -6,6 +6,11 @@ import { planHTML, resultHTML, checkHTML } from './longevity-plan.js';
 import { crisisLine } from './safety.js';
 
 let X = null, form = 'phq4', ans = [], task = null, timer = null;
+// 21 Dec 2026 (QK 4.7 brief, Batch 1 item 1): support is shown at answer time, not after saving, and stays shown for
+// the rest of this visit (an edit back to 0 never withdraws help). formUid: the account the open answers belong to, so
+// a different account signing in never sees them (same pattern as js/moodui.js noteFlagUid).
+let supportOn = false, formUid = null;
+const uidNow = () => X?.S?.ownerUid || 'local';
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const st = () => { const b = (X.S.brainCheck ||= {}); b.mood ||= []; b.speed ||= []; return b; };
@@ -13,13 +18,19 @@ const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month
 
 export function initBrainCheck(x) { X = x; $('#braincheck').addEventListener('click', onClick); $('#braincheck').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'bcSpanIn') submitSpan(); }); }
 export function leaveBrainCheck() { clearInterval(timer); clearTimeout(timer); timer = null; task = null; }
+/** Sign-out or a different account: drop the open answers and the support box (they belong to the last person). */
+export function resetBrainCheckForAccount() { form = 'phq4'; ans = []; supportOn = false; formUid = null; const sb = $('#bcSupport'); if (sb) { sb.hidden = true; sb.innerHTML = ''; } }
 const lastOf = f => st().mood.filter(e => e.form === f).at(-1) || null;
 
 export function renderBrainCheck() {
+  if (formUid !== null && formUid !== uidNow()) { form = 'phq4'; ans = []; supportOn = false; const sb = $('#bcSupport'); if (sb) { sb.hidden = true; sb.innerHTML = ''; } }
+  formUid = uidNow();
   const s = st();
   $('#bcCheck').innerHTML = checkHTML({ id: 'bc', eyebrow: 'Brain and mood check', title: 'How is your mind doing?', line: 'A 1-minute mood check and two short brain-speed tasks. Your results are compared only with your own earlier runs.', button: B.moodDue(s.mood) ? 'Start the weekly mood check' : 'Mood check again', attr: 'data-bcform="phq4"', last: s.mood.length ? `Last mood check ${day(s.mood.at(-1).at)}` : '' })
     .replace('</div>', '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="ghost" data-bctask="span">Sequence memory · 2 min</button><button type="button" class="ghost" data-bctask="symbol">Symbol match · 1 min</button></div></div>');
   renderForm(); renderTask(); renderResultPlan();
+  const lastHarm = s.mood.filter(e => e.form === 'phq9' && Date.now() - e.at <= 14 * 864e5).at(-1); // a saved answer keeps support on screen
+  if (supportOn || B.entryNeedsSupport(lastHarm)) support(false);
 }
 function renderForm() {
   const el = $('#bcForm'); if (!form) { el.hidden = true; return; }
@@ -32,19 +43,22 @@ function renderForm() {
     <p class="muted small" style="margin:0">Questions © Pfizer, free to use (PHQ and GAD-7 screeners). Not a medical opinion.</p>
     <p class="muted small" style="margin:0">Struggling right now? <button type="button" class="linkbtn support-top" data-go="help">Help now</button></p>`;
 }
-function support() {
-  $('#bcSupport').hidden = false;
+function support(scroll = true) {
+  const box = $('#bcSupport'), fresh = box.hidden; box.hidden = false;
   $('#bcSupport').innerHTML = `<b>Thank you for telling us. You do not have to carry this alone.</b>
     <p class="small" style="margin:0">If you might act on these thoughts, call now: ${esc(crisisLine('en'))}.</p>
     <p class="small" style="margin:0">If you are safe right now, please talk to someone today: a person you trust, your doctor, or a counsellor.</p>
+    <p class="small" style="margin:0">These numbers are stored on this phone, so they show without internet.</p>
     <button type="button" class="cta" data-bcgo="help">Open Help now</button>`;
-  $('#bcSupport').scrollIntoView?.({ block: 'start' });
+  if (scroll && fresh) box.scrollIntoView?.({ block: 'start' });
 }
 function save() {
   const f = B.FORMS[form]; if (ans.filter(v => v != null).length !== f.items.length) return;
-  const s = st(); s.mood = B.addMood(s.mood, form, ans); X.persist();
-  if (B.needsSupport(form, ans)) support();
-  const r = B.score(form, ans); X.toast(B.meaning(form, r));
+  if (B.needsSupport(form, ans)) { supportOn = true; support(); } // before saving: a failed save never hides help
+  const s = st(), r = B.score(form, ans); let kept = true;
+  try { s.mood = B.addMood(s.mood, form, ans); kept = X.persist() !== false; } catch { kept = false; } // kept in memory either way; the next save may succeed
+  if (!kept) { X.toast(supportOn ? 'Your answers could not be saved on this phone. Help now is still here for you.' : 'Your answers could not be saved on this phone. Please try again.'); form = null; ans = []; renderBrainCheck(); return; }
+  X.toast(B.meaning(form, r, ans));
   if (form === 'phq4' && r.flag) { form = r.sub.mood >= 3 ? 'phq9' : 'gad7'; ans = []; } else { form = null; ans = []; }
   renderBrainCheck();
 }
@@ -93,7 +107,7 @@ function renderResultPlan() {
   const tSpan = B.speedTrend(spans, 'span'), tSym = B.speedTrend(syms, 'symbol');
   const tw = t => t.status === 'warmup' ? `Warming up: ${t.left} more run${t.left === 1 ? '' : 's'} before comparing` : t.status === 'building' ? 'One more run to compare' : t.status === 'same' ? 'About your own normal' : t.status === 'up' ? 'Better than your own normal' : 'Below your own normal';
   const tiles = [
-    ...['phq4', 'phq9', 'gad7'].filter(k => last[k]).map(k => ({ id: k, label: B.FORMS[k].title, value: last[k].score, unit: `of ${B.FORMS[k].max}`, state: B.BAND_WORDS[last[k].band], change: day(last[k].at) })),
+    ...['phq4', 'phq9', 'gad7'].filter(k => last[k]).map(k => ({ id: k, label: B.FORMS[k].title, value: last[k].score, unit: `of ${B.FORMS[k].max}`, state: B.tileState(last[k]), change: day(last[k].at) })),
     tSpan.last != null && { id: 'span', label: 'Sequence memory', value: tSpan.last, unit: 'digits', state: tw(tSpan) },
     tSym.last != null && { id: 'symbol', label: 'Symbol match', value: tSym.last, unit: 'in 60 s', state: tw(tSym) },
   ].filter(Boolean);
@@ -104,7 +118,7 @@ function renderResultPlan() {
 function onClick(e) {
   const t = e.target;
   const f = t.closest('[data-bcform]'); if (f) { form = f.dataset.bcform; ans = []; renderForm(); return $('#bcForm').scrollIntoView?.({ block: 'start' }); }
-  const a = t.closest('[data-bcans]'); if (a) { ans[+a.dataset.bcans] = +a.dataset.v; return renderForm(); }
+  const a = t.closest('[data-bcans]'); if (a) { ans[+a.dataset.bcans] = +a.dataset.v; if (B.needsSupport(form, ans)) { supportOn = true; support(); } return renderForm(); }
   if (t.closest('[data-bcsave]')) return save();
   const k = t.closest('[data-bctask]'); if (k) { form = null; renderForm(); return k.dataset.bctask === 'span' ? startSpan() : startSymbol(); }
   if (t.closest('[data-bcspan]')) return submitSpan();

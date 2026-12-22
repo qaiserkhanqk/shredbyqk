@@ -55,6 +55,7 @@ export const mealText = text => String(text || '').trim().replace(LOG, '').repla
 
 const n = x => Math.round(x).toLocaleString('en-GB');
 function foodLine(f, L = 'en') {
+  if (f?.hidden) return T(L, 'kcalHidden', f.eaten?.count || 0); // calorie-free: no number, before any text is built
   if (!f?.target) return T(L, 'noTargets');
   const kl = f.target.kcal - f.eaten.kcal, pl = f.target.protein - f.eaten.protein;
   const left = kl >= 0 ? T(L, 'kcalLeft', n(kl)) : T(L, 'kcalOver', n(-kl));
@@ -109,7 +110,7 @@ export function answer(intent, c, L = 'en') {
     const Lg = c.logged;
     if (!Lg || !Lg.logged.length) return { reply: T(L, 'notFound', Lg?.unknown?.length ? Lg.unknown.map(q).join(', ') : T(L, 'that')), go: 'food', label: 'Food' };
     const miss = Lg.unknown?.length ? T(L, 'partMissing', Lg.unknown.map(q).join(', ')) : '';
-    return { reply: `${T(L, 'logged', Lg.logged.join(', '), n(Lg.kcal), n(Lg.protein))}${miss} ${foodLine(f, L)}`, go: 'food', label: 'Food' };
+    return { reply: `${f?.hidden ? T(L, 'loggedNoCal', Lg.logged.join(', '), n(Lg.protein)) : T(L, 'logged', Lg.logged.join(', '), n(Lg.kcal), n(Lg.protein))}${miss} ${foodLine(f, L)}`, go: 'food', label: 'Food' }; // hidden calories: no kcal said (21 Dec 2026)
   }
   if (intent === 'workout') {
     if (!w) return { reply: T(L, 'noProgram'), go: 'train', label: 'Train' };

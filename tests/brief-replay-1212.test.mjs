@@ -40,7 +40,14 @@ const sets2 = [...sets, { at: at('19:35'), ex: 'squat', kg: 45, reps: 6, workout
 sets2[1].kg = 50;
 ok('editing B leaves A intact', WL.forWorkout(sets2, A1, at('20:00')).filter(s => s.at >= at('00:00')).every(s => s.kg === 40));
 const count = x => (A.opportunities(x, day, day)[day] || []).filter(o => o.status === 'completed').length;
-ok('two workouts 45 minutes apart with their own ids count as two', count({ sessions: [{ at: at('17:00'), ex: 'squat', workoutId: 'w-aaaaaaaaaaaaaaaa' }, { at: at('17:45'), ex: 'squat', workoutId: 'w-bbbbbbbbbbbbbbbb' }] }) === 2);
+// 21 Dec 2026 (QK 4.7 brief B1-3): a workout counts as completed only with a finish record (js/evidence.js sessionIndex:
+// "sets logged, no finish recorded: never guessed as complete"; a record without reps is not a set). The personal model
+// now follows that shared rule. These fixtures had bare { at, ex } records, so each now has reps and weight, and the
+// finish record a real "Finish" tap writes. The assertions are unchanged; unfinished sets are covered by
+// tests/workout-done-b13.test.mjs.
+const fin = (wid, hm) => ({ id: 'o-' + wid, workoutId: wid, day, slot: 'pm', status: 'completed', at: at(hm), rev: 1 });
+ok('two workouts 45 minutes apart with their own ids count as two', count({ sessions: [{ at: at('17:00'), ex: 'squat', workoutId: 'w-aaaaaaaaaaaaaaaa', reps: 8, kg: 40 }, { at: at('17:45'), ex: 'squat', workoutId: 'w-bbbbbbbbbbbbbbbb', reps: 8, kg: 40 }],
+  opportunities: [fin('w-aaaaaaaaaaaaaaaa', '17:30'), fin('w-bbbbbbbbbbbbbbbb', '18:15')] }) === 2);
 const watch = { start: at('17:00'), end: at('17:35'), id: 'same-activity' };
 ok('the same watch workout imported twice counts once through the normal importer', count({ outside: normalise([watch, { ...watch }], { now: at('18:00') }) }) === 1);
 
@@ -55,7 +62,7 @@ ok('the same watch workout imported twice counts once through the normal importe
 const old = '2026-11-21', x = { profile: { ...profile }, moodLog: [{ day, energy: 2, at: now }], sessions: [{ at: now - 21 * D, ex: 'squat' }] };
 A.update(x, null, now); x.sessions = []; A.update(x, null, now);
 ok('an old session deleted by the person leaves no completed row behind', !(x.pmodel.rows[old]?.opps || []).some(o => o.status === 'completed'), x.pmodel.rows[old]);
-const y = { profile: { ...profile }, sessions: [{ at: at('08:00'), ex: 'squat' }] };
+const y = { profile: { ...profile }, sessions: [{ at: at('08:00'), ex: 'squat', workoutId: 'w-yyyyyyyyyyyyyyyy', reps: 8, kg: 40 }], opportunities: [{ ...fin('w-yyyyyyyyyyyyyyyy', '08:30'), slot: 'am' }] }; // finish record: see 21 Dec note above
 A.update(y, null, now); delete y.sessions; A.update(y, null, now);
 ok('a recent session survives when the sessions list was simply not loaded', (y.pmodel.rows[day]?.opps || []).some(o => o.status === 'completed'), y.pmodel.rows[day]);
 

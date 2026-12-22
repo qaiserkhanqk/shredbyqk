@@ -80,6 +80,7 @@ export function distressed(S, now = Date.now()) {
   const last = (S?.moodLog || []).filter(e => recent.has(e.day) && okMood(e.mood)).sort((a, b) => (a.day < b.day ? 1 : -1))[0];
   if (last && last.mood <= 2) return true;
   const chk = (S?.brainCheck?.mood || []).filter(e => Number.isFinite(+e.at) && now - e.at <= 14 * 864e5 && now >= e.at).at(-1);
+  if (chk && chk.form === 'phq9' && (chk.answers?.[8] ?? 0) > 0) return true; // self-harm item above 0 (21 Dec 2026)
   return !!chk && ['moderate', 'moderately severe', 'severe'].includes(chk.band);
 }
 

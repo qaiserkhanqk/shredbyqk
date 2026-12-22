@@ -1,0 +1,51 @@
+// One date-aware calorie target and one "eaten / left" figure for every reader (21 Dec 2026, QK 4.7 brief Batch 1
+// item 4). Reproduced on 2b12b641: the food screen (js/food.js dayT) gave 2,280 kcal on a training day, but Ask QK
+// (js/askqk.js mealAnswer) and the voice/chat food line (js/food.js chatFoodToday → js/assist.js) used the plain base
+// target (no training-day, bigger-meal or event change), so 2,280 − 650 = 1,630 on one screen and another number on the
+// next; none of the three checked "Hide calories", so a person who chose no calorie numbers still heard and read them.
+// The training-day change also fired on ANY set that day (a single warm-up included).
+//
+// Rules:
+//   • A training day is a SCHEDULED day (plan weekday) or a day with a COMPLETED session (js/evidence.js planDayFacts).
+//     The two are kept apart in the result (scheduled, completed). A warm-up or an unfinished set is neither.
+//   • The target for a date is worked out for THAT date (its weekday, its events, its bigger-meal day). The app keeps no
+//     record of an old day's target, so a past date's target is marked estimated: readers say so (or, like the
+//     Training screen's day figures, show none). A future date: the planned target, nothing eaten.
+//   • Calorie visibility is applied FIRST: when calories are hidden, no calorie number is returned at all, so no text,
+//     label or speech can be built from one.
+// Pure: no DOM; pass `now`.
+import { targets, dayTotals } from './nutrition.js';
+import { dayTargets, dayKey } from './foodplus.js';
+import { planDayFacts } from './evidence.js';
+import { on as noCalOn } from './nocal.js';
+
+const keyNoon = k => Date.parse(k + 'T12:00');
+/** { scheduled, completed } for a date: the plan's weekday, and a finished session that day (not a warm-up or a set). */
+export function trainingDay(S = {}, key, now = Date.now()) {
+  const planned = S.plan?.days || [], scheduled = planned.includes(new Date(keyNoon(key)).getDay());
+  let completed = false;
+  try { completed = planDayFacts(S, key, { now }).status === 'completed'; } catch { completed = false; }
+  return { scheduled, completed };
+}
+/** The calorie target for a date (YYYY-MM-DD), the same one the Food screen shows; null without body details. */
+export function targetOn(S = {}, key, now = Date.now()) {
+  const p = S.profile || {}, base = targets(p); if (!base) return null;
+  const td = trainingDay(S, key, now), planned = S.plan?.days || [], today = dayKey(now);
+  const t = dayTargets(base, { k: key, today, trainDay: td.scheduled || td.completed, n: planned.length || +p.trainDays || 3,
+    trainShift: p.trainShift === 'on', events: S.food?.events || [], style: base.style, bigDays: p.bigDays || [], bigExtra: p.bigExtra || 300 });
+  return t ? { ...t, scheduled: td.scheduled, completed: td.completed, estimated: key < today } : null;
+}
+/**
+ * The figures for one date, after the visibility choice: { key, visible, eaten: { count, protein, kcal?, unknown?,
+ * complete? }, target: { kcal, protein, estimated } | null, left }. visible false (calories hidden): no kcal anywhere.
+ */
+export function dayFoodFigures(S = {}, key, now = Date.now()) {
+  const visible = !noCalOn(S), future = key > dayKey(now);
+  const d = future ? null : dayTotals(S.food?.log || [], keyNoon(key));
+  const eaten = { count: d ? d.items.length : 0, protein: d ? Math.round(d.protein) : 0 };
+  if (!visible) return { key, visible, eaten, target: null, left: null };
+  const t = targetOn(S, key, now);
+  Object.assign(eaten, d ? { kcal: Math.round(d.kcal), unknown: d.unknown || 0, complete: d.kcalComplete !== false } : { kcal: 0, unknown: 0, complete: true });
+  const target = t ? { kcal: t.kcal, protein: t.protein, estimated: t.estimated, scheduled: t.scheduled, completed: t.completed } : null;
+  return { key, visible, eaten, target, left: target ? target.kcal - eaten.kcal : null };
+}
