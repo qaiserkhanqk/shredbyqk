@@ -28,7 +28,7 @@ const DAY = 864e5;
       const S = window.__shred.S, now = Date.now(), r = (id, value, unit, ago, x = {}) => ({ id, value, si: value, unit, at: now - ago * DAY, via: 'report', confirmed: true, draw: 'd' + ago, source: 'Synthetic Lab', ...x });
       S.longevity ||= {};
       S.longevity.bloods = [
-        r('ldl', 3.9, 'mmol/L', 190, { hi: 3.4 }), r('ldl', 3.1, 'mmol/L', 10, { hi: 3.4 }), r('hdl', 1.1, 'mmol/L', 10, { lo: 1 }), r('tg', 1.9, 'mmol/L', 10, { hi: 1.7 }),
+        r('ldl', 3.9, 'mmol/L', 190, { hi: 3.4 }), r('ldl', 3.1, 'mmol/L', 10, { hi: 3.4, src: { line: 'LDL Cholesterol 3.1 mmol/L < 3.4', raw: '3.1', page: 2 } }), r('hdl', 1.1, 'mmol/L', 10, { lo: 1 }), r('tg', 1.9, 'mmol/L', 10, { hi: 1.7 }),
         r('hba1c', 5.8, '%', 190, { hi: 5.6 }), r('hba1c', 5.6, '%', 10, { hi: 5.6 }), r('glucose', 5.2, 'mmol/L', 10, { lo: 3.9, hi: 5.5 }),
         r('alt', 31, 'U/L', 10, { hi: 41 }), r('creat', 88, 'µmol/L', 10, { lo: 62, hi: 106 }), r('tsh', 2.1, 'mIU/L', 10, { lo: 0.4, hi: 4 }),
         r('vitd', 55, 'nmol/L', 10, { lo: 50, hi: 250, via: 'typed' }), r('k', 4.4, 'mmol/L', 10, { lo: 3.5, hi: 5.1 }), r('crp', 2, 'mg/L', 10, { hi: 5 }),
@@ -51,6 +51,7 @@ const DAY = 864e5;
     check('Heart: LDL history with both dates, newest first, and each value', /LDL[^]*2 results[^]*lower than the time before/.test(heart) && /3\.1 mmol\/L[^]*3\.9 mmol\/L/.test(heart), heart);
     check('Heart: HDL and triglycerides say there is no direction yet', (heart.match(/one result so far, so no direction yet/g) || []).length === 2, heart);
     check('Heart: each point shows its source and who confirmed it', /Lab report you added · Confirmed by you · Not reviewed by a clinician/.test(heart), heart);
+    check('Heart: a point read from a report shows the line printed on it and its page (22 Dec 2026, Edition 2 §5)', /Printed on your report, page 2: LDL Cholesterol 3\.1 mmol\/L < 3\.4/.test(await text('[data-st=region-history] [data-st=printed]')), await text('[data-st=region-history] [data-st=printed]'));
     const act = await text('[data-st=region-activity]');
     check('Heart: what was logged in the four weeks before the sample (counts only)', /you logged workouts on 4 days, 2 with cardio, 55 minutes timed/.test(act), act);
     check('Heart: says plainly that no cause is claimed and no organ is rated', /does not say that one caused the other/.test(await text('[data-st=region-caution]')) && /does not rate or predict/.test(await text('[data-st=region-caution]')));
@@ -73,6 +74,7 @@ const DAY = 864e5;
     await p.click('[data-st=areas] [data-region=heart]'); await wait(200); await p.click('[data-st=share]'); await wait(300);
     const shared = await text('#bloods > [data-st-health]');
     check('Share view: the history keeps test names and dates and hides every value, unit and direction', /LDL/.test(await text('[data-st=region-history]')) && !/3\.1|3\.9|1\.1|1\.9|mmol|lower than/.test(shared), shared.slice(0, 600));
+    check('Share view: the printed line (which holds the value) is hidden too', !(await p.$('[data-st=printed]')));
     check('Share view: accessibility text carries no value either', await p.$$eval('#bloods [aria-label], #bloods [title], #bloods [alt]', xs => !xs.some(x => /\d\.\d\s*(mmol|%)/.test(`${x.getAttribute('aria-label') || ''} ${x.title || ''} ${x.alt || ''}`))));
     await p.click('[data-st=share]'); await wait(200);
 

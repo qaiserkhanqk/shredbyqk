@@ -119,6 +119,14 @@ const field = []; // per file: expected / correct / wrong / omitted / held for r
     const body = await p.evaluate(async k => { const S = JSON.parse(localStorage.getItem(k)); const H = await import('/js/health-record.js'), D = await import('/js/studio-health-data.js');
       const recs = H.bloodRecords(S), region = D.bloodBody(S.longevity.bloods, { now: Date.now(), sex: 'female' }); const sugar = [...(region.regions || []), ...(region.lists || [])].find(r => /sugar/i.test(r.label || ''));
       return { shared: H.historyOf(recs, 'hba1c').points.map(q => [q.date, q.value]), hist: sugar ? (h => (Array.isArray(h) ? h : h.tests || []).find(x => x.id === 'hba1c')?.points?.map(q => [q.date, q.value]) ?? JSON.stringify(h).slice(0, 300))(D.regionHistory(sugar, recs)) : 'no sugar region' }; }, K);
+    { // The body view itself (Studio): the Blood sugar history lists both points, each with the line printed on its own report.
+      const st = await p.$('[data-st=areas] [data-region=sugar]');
+      if (st) { await p.$eval('[data-st=areas] [data-region=sugar]', el => { el.scrollIntoView({ block: 'center' }); el.click(); }); await p.waitForTimeout(350);
+        const h = await text('[data-st=region-history] [data-hist=hba1c]');
+        check('body view on screen: HbA1c history shows 5.7 % and 6.3 % with their dates and each printed line', /5\.7 %/.test(h) && /6\.3 %/.test(h) && /HbA1c 5\.7 6\.3 %/.test(h) && /HbA1c 6\.3 % 4\.0 - 5\.6/.test(h) && /Current column/.test(h), h.slice(0, 500));
+        await shot('28-4a-body-view-blood-sugar-history', '[data-st=region-history]'); await bloods();
+      } else console.log('note: the Studio body view is not on this screen in this configuration; its data is checked below');
+    }
     check('shared record: both HbA1c date and value pairs', JSON.stringify(body.shared) === '[["2026-09-10",6.3],["2026-12-10",5.7]]', body.shared);
     check('body view (Blood sugar history) reads the same two pairs', JSON.stringify(body.hist) === '[["2026-09-10",6.3],["2026-12-10",5.7]]', body.hist);
 

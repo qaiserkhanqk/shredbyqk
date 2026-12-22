@@ -35,7 +35,7 @@ export function bloodRecord(e, { S = null, log = [] } = {}) {
   return {
     kind: 'blood', id: e.id, name: m.name, at: e.at, date: dayOf(e.at), time: e.drawTime || null, sample: e.draw || null, specimen: e.specimen || null,
     value: v.value, q: e.q || '', si: e.si,
-    source: { via: e.via || null, text: report ? 'Lab report you added' : typed ? 'Typed in by you' : 'How it was entered was not recorded', report: e.src?.report || null, printed: e.src?.line || null },
+    source: { via: e.via || null, text: report ? 'Lab report you added' : typed ? 'Typed in by you' : 'How it was entered was not recorded', report: e.src?.report || null, printed: e.src?.line || null, page: e.src?.page ?? null, column: e.src?.column?.name || null, dateLine: e.src?.dateLine || null },
     method: { text: report ? 'Read from the report on this phone, then checked by you line by line' : typed ? 'Entered by hand' : 'Not recorded', assay: null }, // the lab's assay method is not captured: never guessed
     units: { shown: v.unit, original: e.unit || null, si: m.si || m.units?.[0] || null, range: e.lo != null || e.hi != null ? { lo: e.lo ?? null, hi: e.hi ?? null, from: 'your lab' } : null },
     quality: { ok: validEntry(e), exact: !e.q, notes: quality },
