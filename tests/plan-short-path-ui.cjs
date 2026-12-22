@@ -48,6 +48,7 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
         // The check is the same safety guarantee, stricter: the question was shown AND answered (not skipped).
         const S0 = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'));
         check('short: the limitation question is still asked, and answered before the plan', seen.includes('obTrain') && (S0.profile?.limitationNone === true || !!S0.profile?.limitation), JSON.stringify({ seen, none: S0.profile?.limitationNone, lim: S0.profile?.limitation }));
+        check('short: the health question is asked before the plan', seen.includes('obHealth') && seen.indexOf('obHealth') === seen.indexOf('ob3') - 1, seen.join());
         check('short: body measurements, food, health extras and blood results are not asked now', !['obBody', 'obFood', 'obMind', 'obBloods'].some(id => seen.includes(id)), seen.join());
         const S = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'));
         check('short: nothing was invented for what was not asked (no weight, height or food target)', !S.profile?.weightKg && !S.profile?.heightCm, JSON.stringify({ w: S.profile?.weightKg, h: S.profile?.heightCm }));
@@ -57,10 +58,13 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       await c.close();
     }
     console.log(`taps to Home: full sign-up ${counts.full}, short path ${counts.short}`);
-    check('the full sign-up is unchanged (11 taps on the physical route)', counts.full === 11, counts.full);
+    // 23 Dec 2026, deliberate change (audit fixes, docs/audit/2026-12-22/fixes-journey.md): three more taps on both
+    // paths. Gender must be answered (it could be skipped before, which left the member treated as an adult man), and
+    // the health question and the safety check are one tap each ("None", "None of these"). Was 11 and 7.
+    check('the full sign-up: 14 taps on the physical route (11 + gender, health, safety)', counts.full === 14, counts.full);
     // 20 Dec 2026: still 7 taps, now with the limit answered instead of skipped: start, About you, goal area, goal,
     // "No limits", the week's Next, Done (one screen fewer: Lifestyle's work, experience and shifts are not asked).
-    check('the short path is shorter (7 taps: start, About you, goal area, goal, limits answered, week, Done)', counts.short === 7, counts.short);
+    check('the short path is shorter (10 taps: start, gender, About you, goal area, goal, limits answered, week, health, safety, Done)', counts.short === 10 && counts.short < counts.full, counts.short);
     check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   } catch (e) { check('run completed', false, e.stack); }
   await b.close();

@@ -20,7 +20,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
   await p.click('#obLifeNext'); await shot('gym-and-running');
   await p.click('#obHybridNext'); await p.click('#obAllergy [data-allergy=known]'); await p.click('#obAllergyItems [data-allergen=nuts]'); await shot('food-allergies');
   await p.click('#obFoodNext'); await shot('optional-health-private-cycle');
-  await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await shot('does-this-fit-your-week');
+  await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await shot('health-question');
+  await p.click('#obHealth [data-hpc=asthma]'); await p.click('#hpNext'); await shot('safety-check'); // 23 Dec 2026: the health step
+  await p.click('#obHealth [data-hps=none]'); await shot('does-this-fit-your-week');
   await p.click('#obDone'); await p.waitForTimeout(900); await shot('home-first-action');
   await b.close(); console.log(`${n} captures in ${OUT}`);
 })();

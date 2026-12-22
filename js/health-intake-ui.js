@@ -82,8 +82,11 @@ function paintSignup() {
     : `<h2 class="display h2">One safety check</h2><div class="about-q"><b>Is any of this true for you?</b>${safeHTML()}</div>
        <button class="cta" type="button" id="hpNext">Next</button><button class="linkbtn" type="button" id="hpSkip">Skip for now</button>`;
   box.onclick = e => {
-    if (tap(e)) return paintSignup();
-    const next = e.target.closest('#hpNext'), skip = e.target.closest('#hpSkip'); if (!next && !skip) return;
+    const t = tap(e);
+    // "None" and "None of these" move on by themselves, as the goal and limit answers do (one tap each).
+    const auto = (t === 'cond' && view === 1 && draft.none && !draft.ids.size) || (t === 'safe' && view === 2 && draft.safeNone && !draft.safety.size);
+    if (t && !auto) return paintSignup();
+    const next = auto || e.target.closest('#hpNext'), skip = !auto && e.target.closest('#hpSkip'); if (!next && !skip) return;
     const S = A.S();
     if (view === 1) {
       if (skip) HI.skip(S, Date.now()); else saveCond();

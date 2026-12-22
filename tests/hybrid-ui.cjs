@@ -27,7 +27,7 @@ const MOCK_GEO = () => {
     // complete brief 13 Dec 2026 §2: Welcome → about you → body → route ("Gym + running", the old "Hybrid athlete") →
     // usual week → hybrid's own week questions → food → optional health → plan. The route list now comes after the body step.
     await p.goto('https://shred.local/'); await p.waitForTimeout(400);
-    await tap('#obMake'); await p.fill('#aboutName', 'Test'); await tap('#aboutNext'); await tap('#obBodySkip');
+    await tap('#obMake'); await p.fill('#aboutName', 'Test'); await tap('#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '30'); await tap('#aboutNext'); /* 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. */ await tap('#obBodySkip');
     // complete brief 13 Dec 2026 §2: label "Hybrid athlete" became "Gym + running"; still right after the sport route.
     check('sign-up offers "Gym + running" on the route choice, right after sports performance', await p.isVisible('#obAreas #obHybrid') && /Gym \+ running/.test(await text('#obHybrid')) && await p.evaluate(() => document.querySelector('#obAreas [data-area=performance]').nextElementSibling?.id === 'obHybrid'));
     check('the goal step has no separate hybrid button any more', (await p.$$('#obGoal #obHybrid')).length === 0);
@@ -40,7 +40,7 @@ const MOCK_GEO = () => {
     // step, so the old "home shows the kit choices" check has no hybrid screen to run on; the body-goal and style rows
     // must still not appear.
     check('hybrid is asked its own week questions, without the body-goal or style rows', await p.isVisible('#obHybridQ') && await p.isVisible('#obRunGoal') && await p.isVisible('#obRunDays') && !(await p.isVisible('#obBodyQ')) && !(await p.isVisible('#obStyleQ')));
-    await tap('#obHybridNext'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obBloodsLater'); await tap('#obDone');
+    await tap('#obHybridNext'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obBloodsLater'); await tap('#obHealth [data-hpc=none]'); await tap('#obHealth [data-hps=none]'); await tap('#obDone');
     await p.waitForTimeout(600);
     await p.evaluate(() => { window.__shred.S.profile.age = 30; });
 

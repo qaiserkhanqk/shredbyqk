@@ -204,7 +204,7 @@ ok('the board choice carries only the choice, its time, a key and a version', co
     S.food.supp = { ...(S.food.supp || {}), flags: ['kidney', 'meds', 'ZQsuppFlagQZ'], confirmedNone: false };
     S.lg = { ...(S.lg || {}), exertionalSymptom: true, acuteIllness: true };
   });
-  const hit = (H.sent.match(/.{50}(ZQhealthFlagsQZ|ZQmedsQZ|metformin|ZQhealthTickQZ|ZQexSafetyQZ|ZQsuppFlagQZ|ZQlimitationQZ|healthFlags|exSafety|healthAsk|healthConfirmedNone|confirmedNone|doctorNo|exertional|feverDay|sexGiven|painFromLimit|"meds"|"diabetes"|"asthma").{50}/) || [])[0];
+  const hit = (H.sent.match(/.{50}(ZQhealthFlagsQZ|ZQmedsQZ|metformin|ZQhealthTickQZ|ZQexSafetyQZ|ZQsuppFlagQZ|ZQlimitationQZ|healthFlags|exSafety|healthAsk|healthConfirmedNone|confirmedNone|doctorNo|exertional|feverDay|sexGiven|painFromLimit|"meds"|"diabetes"|"asthma"|see a doctor|cleared you|"doctor").{50}/) || [])[0];
   ok('health question: no condition, medicine, "none" answer or safety answer leaves the phone', !hit, hit);
   ok('health question: answering it opens no other category', !H.left.filter(k => !A.left.includes(k)).length, H.left.filter(k => !A.left.includes(k)).join(', '));
   ok('health question: the sync still ran to the end', !H.err, H.err?.stack); }

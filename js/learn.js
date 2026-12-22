@@ -8,6 +8,16 @@
 //   learning  2+ weeks and 6+ training days            → small, careful changes (half strength)
 //   personal  4+ weeks and 12+ training days           → full changes: sets, load, focus, food, schedule
 // It never stops: every month re-reads the last weeks, so month 3 differs from month 2.
+//
+// Thresholds (audit 2026-12-22, journey finding 8). Every number below is [J]: a coaching judgement, not a finding from
+// a study, and none has a clinician's or coach's recorded sign-off yet (docs/clinical-review/journey.md, rule J-LEARN-1).
+// They are kept small on purpose and now pass through js/learn-guard.js, so a learned push never sits above a hold or a
+// declared health condition, and the member can switch learned changes off.
+//   stages            14 days and 6 training days ("learning"); 28 days and 12 training days ("personal")   [J]
+//   ease when         lift trend ≤ −3% over 3 weeks; reps in reserve under 1 (6+ rated sets); rep speed falling 35%
+//                     or more within a set; recovery "low" (sleep under 6 h average, or many rough mornings)   [J]
+//   push when         2 or more of: 90%+ of planned sessions kept, recovery "good", 3+ reps in reserve, trend ≥ +3%  [J]
+//   size              ease 5% (learning) or 10% and one set fewer on the extras (personal); push one set more   [J]
 import { e1rm } from './progression.js';
 
 const DAY = 864e5, WEEK = 7 * DAY;

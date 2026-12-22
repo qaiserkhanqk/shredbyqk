@@ -3430,3 +3430,8 @@ input[type="range"][data-unanswered] { opacity: .55; }
 dialog.body-ask { width: min(92vw, 420px); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--text); padding: 18px; }
 dialog.body-ask::backdrop { background: rgba(0, 0, 0, .55); }
 dialog.body-ask input { min-height: 48px; }
+
+/* Me → Settings sections (js/me-sections.js, 23 Dec 2026): one row per section; the cards inside keep their own look. */
+.me-sec > summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.me-sec > .me-sec-body { margin-top: 12px; gap: 12px; }
+.me-sec > .me-sec-body > .card { box-shadow: none; }

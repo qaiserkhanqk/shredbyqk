@@ -39,7 +39,7 @@ import { doctorHold, feverOn, HOLD_TEXT } from './exercise-safety.js';
 export const GATE_VERSION = 1;
 // 23 Dec 2026 (audit fixes): 'doctor' = the pre-exercise safety check said a doctor has told them not to exercise, or
 // chest pain, fainting or unusual breathlessness when active (js/exercise-safety.js), or a Longevity symptom flag
-// (S.lg.urgentSymptom / exertionalSymptom, cross map fix 1). It stays until the member records that a doctor has
+// (urgent or exertional symptom, read only inside js/exercise-safety.js; cross map fix 1). It stays until the member records that a doctor has
 // cleared them. A fever reported there is an ill day ('ill'). Both only ever add a restriction.
 const ORDER = ['doctor', 'safety-stop', 'medical', 'warning', 'ill', 'hold', 'pause', 'finished', 'rest', 'recover', 'rehab'];
 

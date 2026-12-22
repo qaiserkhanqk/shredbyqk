@@ -55,6 +55,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
     obPosture: async () => tap('#obPostureSkip'),
     obActivity: async () => tap('[data-steps=light]'),
     obMind: async () => tap('#obMindSkip'),
+    obHealth: async () => { await tap('#obHealth [data-hpc=none]'); await tap('#obHealth [data-hps=none]'); }, // 23 Dec 2026: the health step
     ob3: async () => tap('#obDone'),
   };
   try {

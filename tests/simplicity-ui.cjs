@@ -94,6 +94,7 @@ const report = {}; // numbers for the area report, printed as JSON at the end
           const still = await p.evaluate(() => !document.querySelector('#obTrain').hidden && !document.querySelector('#obTrainErr').hidden && document.activeElement?.closest?.('#obLimit') != null);
           check('A short: Next without the limit answer stays on the week, says why and puts focus on the question', still);
           await p.click('#obLimit [data-limit=yes]'); await p.click('#obLimitWhere [data-limwhere="Knee"]'); await p.click('#obTrainNext'); await p.waitForTimeout(400);
+          await shot(p, 'signup-short-health-390.png'); await p.click('#obHealth [data-hpc=none]'); await shot(p, 'signup-short-safety-390.png'); await p.click('#obHealth [data-hps=none]'); await p.waitForTimeout(300); // 23 Dec 2026: the health step
           const line = await p.evaluate(() => document.querySelector('#obPlan')?.innerText || '');
           check('A short: "Yes, knee" puts the knee safety check first in the preview', /safety check for your knee/i.test(line), line);
           await shot(p, 'signup-short-preview-390.png');
@@ -153,7 +154,7 @@ const report = {}; // numbers for the area report, printed as JSON at the end
       // the short sign-up week screen at 200% text and 320 px
       const { c, p } = await open(320, 568, { short: true, scale: 2 });
       try {
-        await p.click('#obMake'); await p.fill('#aboutYears', '29'); await p.click('#aboutNext'); await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal]'); await p.waitForTimeout(200);
+        await p.click('#obMake'); await p.click('#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '29'); await p.click('#aboutNext'); /* 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. */ await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal]'); await p.waitForTimeout(200);
         const hs = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1 || document.querySelector('#welcome').scrollWidth > innerWidth + 1);
         check('T 200% text, 320 px: the week screen (with the limit question) does not scroll sideways', !hs);
         await shot(p, 'signup-short-week-320-200pct.png'); // viewport only: the sign-up is a fixed overlay, a full-page shot shows the app behind it
@@ -223,9 +224,11 @@ const report = {}; // numbers for the area report, printed as JSON at the end
         const v = await run(p, '#today'); report.axeHome = v; check('X axe Home: no serious or critical violations', !v.length, v.join(' | ')); await c.close(); }
       { const { c, p } = await open(390, 844, { short: true }); const all = [];
         await p.click('#obMake'); all.push(...await run(p, '#welcome'));
-        await p.fill('#aboutYears', '30'); await p.click('#aboutNext'); all.push(...await run(p, '#welcome'));
+        await p.click('#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '30'); await p.click('#aboutNext'); all.push(...await run(p, '#welcome'));
         await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal]'); all.push(...await run(p, '#welcome'));
         await p.click('#obLimit [data-limit=none]').catch(() => p.click('#obLifeSkip')); await p.click('#obTrainNext').catch(() => {}); await p.waitForTimeout(300); all.push(...await run(p, '#welcome'));
+        // 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. Both views and the preview are checked.
+        await p.click('#obHealth [data-hpc=diabetes]'); await p.click('#hpNext'); await p.waitForTimeout(200); all.push(...await run(p, '#welcome')); await p.click('#obHealth [data-hps=none]'); await p.waitForTimeout(300); all.push(...await run(p, '#welcome'));
         report.axeSignup = [...new Set(all)];
         check('X axe sign-up (About you, goal, week, preview): no serious or critical violations', !all.length, [...new Set(all)].join(' | ')); await c.close(); }
     } else if (ONLY.includes('X')) console.log('skip X: AXE_PATH not set');

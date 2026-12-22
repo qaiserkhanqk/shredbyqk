@@ -2,6 +2,13 @@ import { visibleTests } from './fitnessage.js';
 // QK remembers: follow-ups on what the client told QK or did, the way a good coach would ask
 // "How's the knee?" a few days later. Pure function over the saved state, unit tested.
 // One follow-up at a time, each shown (and said) once; answering or dismissing it marks it done.
+//
+// Timings (audit 2026-12-22, journey finding 8). All [J]: judgements about when a coach would ask, not study findings.
+//   a sore spot is asked about after 3 days, then once a week                                      [J]
+//   a new best counts at +0.5% estimated one-rep max, within the last 7 days                       [J]
+//   a skipped exercise is raised after one skip in 2 weeks                                         [J]
+//   "reminders at the wrong time": 8+ sessions in 4 weeks, usually 1.5 hours or more from the plan [J]
+//   back after a sore spot: 14 days at 80% (returningAreas; the load figure lives in js/app.js)     [J]
 import { e1rm } from './progression.js';
 import { mindDue, poorDays } from './mind.js';
 import { careFollowUps, pickToday } from './care.js';
@@ -15,7 +22,7 @@ const AREA = { shoulder: 'shoulder', knee: 'knee', back: 'lower back', elbow: 'e
  * @param S saved state; @param o { now, lib }
  * @returns [{ id, kind, title, text, say, actions: [{ label, act }] }] most important first
  */
-export function followUps(S, { now = Date.now(), lib = {}, program = null, areaOf } = {}) {
+export function followUps(S, { now = Date.now(), lib = {}, program = null, areaOf, returnOwned = false } = {}) {
   const done = S.memory?.done || {}, out = [], add = f => { if (!done[f.id]) out.push(f); };
   const name = S.profile?.name ? `, ${S.profile.name}` : '';
   const p = S.profile || {};
@@ -54,7 +61,9 @@ export function followUps(S, { now = Date.now(), lib = {}, program = null, areaO
   // 5. A whole week missed (trained before, nothing last week, on a program).
   const lastWeek = dayStart(now) - ((new Date(now).getDay() + 6) % 7) * DAY - WEEK;
   const real = (S.sessions || []).filter(s => !s.demo);
-  if (S.program && real.some(s => s.at < lastWeek) && !real.some(s => s.at >= lastWeek && s.at < lastWeek + WEEK) && !real.some(s => s.at >= lastWeek + WEEK))
+  // 23 Dec 2026: one coming-back message a visit (js/return-rule.js). When the "What fits this week?" card is due it
+  // speaks alone, so this one waits (o.returnOwned comes from the app).
+  if (!returnOwned && S.program && real.some(s => s.at < lastWeek) && !real.some(s => s.at >= lastWeek && s.at < lastWeek + WEEK) && !real.some(s => s.at >= lastWeek + WEEK))
     add({ id: `missed:${lastWeek}`, kind: 'missed', title: `We missed you last week${name}`, text: 'No guilt, life happens. Today is a fresh start: your plan is ready, so just press Start.',
       say: 'We missed you last week. No guilt. Today is a fresh start.', actions: [{ label: 'I\'m back', act: 'ok' }] });
   // 6. Travel just ended; Ramadan just ended.

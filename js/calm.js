@@ -1,5 +1,6 @@
 // Sukoon screen and live session. Flow: pick a goal → rate tension → breathe (tones optional) → listen → dua → rate again.
 import { measureCamera } from './vitals.js';
+import { wellTime } from './signup-uses.js';
 import { CRISIS_FULL } from './safety.js';
 import { mindPlan, syncChannel, showDue, askPermission } from './localnotify.js';
 import { notifyLevel } from './signals.js';
@@ -80,7 +81,7 @@ async function syncMindReminder() {
 }
 const nowHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes() < 30 ? 0 : 30).padStart(2, '0')}`; };
 async function setMindReminder(on, time) {
-  ctx.S.calmRemind = { ...(ctx.S.calmRemind || {}), on, time: time || ctx.S.calmRemind?.time || nowHHMM() };
+  ctx.S.calmRemind = { ...(ctx.S.calmRemind || {}), on, time: time || ctx.S.calmRemind?.time || wellTime(ctx.S.profile) || nowHHMM() }; // sign-up's "best time" first (js/signup-uses.js)
   ctx.persist();
   const ok = on ? await askPermission() : true;
   await syncMindReminder();
@@ -90,7 +91,7 @@ function offerReminder() {
   if (ctx.S.calmRemind || run || !$('#calm')?.classList.contains('on') || !$('#calmSheet').hidden) return; // a session running, left Sukoon, or another sheet open
   openSheet(`<div><span class="eyebrow">First session done</span><h2 class="display h2" id="calmSheetTitle" style="margin-top:6px;font-size:1.3rem">Same time tomorrow?</h2></div>
     <p class="muted small" style="margin:0">A short reminder each day makes it easier to keep going. Change the time or turn it off any time under Sukoon settings.</p>
-    <label class="field">Time<input id="cRemTime" type="time" value="${nowHHMM()}"></label>
+    <label class="field">Time<input id="cRemTime" type="time" value="${wellTime(ctx.S.profile) || nowHHMM()}"></label>
     <button class="cta" type="button" id="cRemYes">Remind me daily</button><button class="linkbtn" type="button" id="cRemNo">No thanks</button>`);
   $('#cRemYes').onclick = () => { const t = $('#cRemTime').value; closeSheet(); setMindReminder(true, t); };
   $('#cRemNo').onclick = () => { ctx.S.calmRemind = { on: false, time: null, asked: true }; ctx.persist(); closeSheet(); renderCalm(); };

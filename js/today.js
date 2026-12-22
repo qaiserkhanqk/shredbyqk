@@ -18,7 +18,7 @@ export function nextStep(s) {
   // A member with no training plan at all (General wellbeing; complete brief, stage 3) has no workout day: an empty
   // day list means "every day" only when a training plan exists.
   const planned = !s.noTraining && (!s.plan?.days?.length || s.plan.days.includes(s.weekday) || !!s.neverTrained);
-  const late = s.hour >= 21;
+  const late = s.hour >= 21; // [J] 21:00 as "late" is a judgement about the evening, not a finding
 
   // A safety hold (illness, urgent bloods) beats everything, including a half-finished workout: no "Continue" or
   // "Train anyway" today. Rehab mobility stays available (ChatGPT review 02B, 2026-12-12).
@@ -46,14 +46,14 @@ export function nextStep(s) {
     sub: 'Your check-in says rest today. Your rehab exercises are light enough to keep going.', cta: 'Start rehab',
   } : {
     kind: 'calm', eyebrow: 'Recovery day', title: 'Rest, breathe and recover',
-    sub: 'Your check-in says your body needs a break. Five minutes of slow breathing helps it switch to recovery.', cta: 'Calm now',
+    sub: 'Your check-in says your body needs a break. Five minutes of slow breathing is a calm way to start.', cta: 'Calm now', // 23 Dec 2026: was an uncited claim that breathing "helps it switch to recovery" (audit 2026-12-22 section 5)
   };
   if (s.trainedToday) return s.calmedToday || late ? {
     kind: 'done', eyebrow: 'Done for today', title: 'Well done. That\'s today\'s work.',
-    sub: 'Recovery is where the progress is made. See you next session.', cta: 'See your progress',
+    sub: 'Rest is part of the plan. See you next session.', cta: 'See your progress', // 23 Dec 2026: was an uncited claim (audit section 5)
   } : {
     kind: 'calm', eyebrow: 'Done for today', title: 'Great session. Now wind down.',
-    sub: 'Five minutes of slow breathing helps your body switch from training to recovery.', cta: 'Calm now',
+    sub: 'Five minutes of slow breathing is a calm way to finish the day.', cta: 'Calm now', // 23 Dec 2026: was an uncited claim (audit section 5)
   };
   if (s.focus === 'calm' && !s.calmedToday && !planned) return {
     kind: 'calm', eyebrow: 'For you today', title: 'Five minutes of calm',

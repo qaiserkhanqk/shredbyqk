@@ -58,7 +58,7 @@ export function reasonFor(act, kind = '', { optional = false, sub = '', eyebrow 
   if (act === 'calm' && k === 'calm') {
     if (eyebrow === 'Recovery day') return 'Your check-in says recover today.';
     const night = Number.isFinite(hour) && (hour >= 21 || hour < 4);
-    if (eyebrow === 'Done for today') return Number.isFinite(hour) && !night ? 'Today\'s session is done. Winding down helps recovery.' : 'It is late, and sleep comes next.';
+    if (eyebrow === 'Done for today') return Number.isFinite(hour) && !night ? 'Today\'s session is done. Time to wind down.' /* 23 Dec 2026: was an uncited claim ("helps recovery"), audit section 5 */ : 'It is late, and sleep comes next.';
     if (night) return 'It is late, and sleep comes next.'; // the card chose calm for the hour (js/todaycard.js)
     return 'Calm is your focus today.';
   }
@@ -69,7 +69,7 @@ export function reasonFor(act, kind = '', { optional = false, sub = '', eyebrow 
   if (k === 'hold') return sub || 'A health hold is on today, so training waits.';
   if (k === 'continue') return 'You started it and it is not finished yet.';
   if (k.startsWith('rehab')) return 'Rehab comes before gym training.';
-  if (act === 'start' && (k === 'restTrain' || k === 'rest')) return 'Your plan has rest today. Muscles rebuild between sessions.';
+  if (act === 'start' && (k === 'restTrain' || k === 'rest')) return 'Your plan has rest today. Rest days are part of the plan.'; // 23 Dec 2026: was an uncited claim (audit section 5)
   if (act === 'start') return optional ? 'Not one of your training days, so only if you feel like it.' : 'It is on your plan for today.';
   return {
     feel: 'Your answer adjusts today\'s plan.',

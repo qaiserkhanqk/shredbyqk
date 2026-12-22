@@ -47,10 +47,10 @@ function reportPdf() {
   const signUp = async p => {
     const seen = { bloods: false, later: false };
     await p.goto('https://shred.local/'); await p.waitForTimeout(500);
-    await p.click('#obMake'); await p.fill('#aboutName', 'Sara');
+    await p.click('#obMake'); await p.fill('#aboutName', 'Sara'); await p.click('#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '30'); // 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan.
     for (const s of ['#aboutNext', '#obBodySkip', '#obAreas [data-area=physical]', '#obLifeSkip', '#obGoals [data-goal=muscle]', '#obTrainNext', '#obFoodSkip', '#obMindSkip']) { await p.click(s); await p.waitForTimeout(150); }
     seen.bloods = await p.isVisible('#obBloods').catch(() => false); seen.later = await p.isVisible('#obBloodsLater').catch(() => false);
-    await p.click('#obBloodsLater'); await p.click('#obDone');
+    await p.click('#obBloodsLater'); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); await p.click('#obDone');
     return seen;
   };
 
@@ -194,7 +194,7 @@ function reportPdf() {
       check('sign-up: no period, contraception or cycle question on About you', !(await h.vis('#obCycleSetup')) && !(await h.vis('#aboutPeriods')) && !/contracep|period/i.test(await h.text('#obAbout')));
       for (const sel of ['#aboutNext', '#obBodySkip', '#obAreas [data-area=mental]', '#obLifeSkip', '#obWellNext']) { await p.click(sel); await p.waitForTimeout(150); }
       check('sign-up: Cycle is offered privately on the optional health step', await h.vis('#obCycleOffer'));
-      await p.click('#obCycleOffer [data-cyoffer=explore]'); await p.click('#obMindNext'); await p.click('#obBloodsLater'); await p.click('#obDone');
+      await p.click('#obCycleOffer [data-cyoffer=explore]'); await p.click('#obMindNext'); await p.click('#obBloodsLater'); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); /* 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. */ await p.click('#obDone');
       await p.waitForTimeout(1500);
       // "Explore Cycle" should open Cycle with its consent. If it doesn't (reported separately by onboarding-ui), turn
       // tracking on the way the app offers, in Me > Profile, so the Cycle checks below still run.

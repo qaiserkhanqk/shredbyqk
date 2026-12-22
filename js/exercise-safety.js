@@ -14,7 +14,7 @@
 //                acuteIllness flag for today
 // Why these three [J]: pre-participation screening asks about known disease, signs or symptoms on exertion, and current
 // illness before exercise is recommended (ACSM pre-participation screening update, Riebe et al. 2015, Med Sci Sports Exerc,
-// PubMed 26473759; the wording and the hold are the app's own, not that paper's questionnaire).
+// PubMed 26473759, doi:10.1249/MSS.0000000000000664; the wording and the hold are the app's own, not that paper's questionnaire).
 // No training with a fever is standard sports-medicine advice [J].
 //
 // Lifting a 'doctor' hold: only clearByDoctor(), the member's own record that a doctor has cleared them. Un-ticking

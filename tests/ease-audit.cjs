@@ -199,7 +199,10 @@ function measure(opts) {
       await record(p, 'sign-up', mode, '2 About you', o); await cl('#aboutNext');
       await record(p, 'sign-up', mode, '3 What are you here for', o); await cl('#obAreas [data-area=physical]');
       await record(p, 'sign-up', mode, '4 Goal, days and limits', o); await cl('#obGoals [data-goal]'); await cl('#obLimit [data-limit=none]'); await cl('#obTrainNext');
-      await record(p, 'sign-up', mode, '5 Your plan', o);
+      // 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan.
+      await record(p, 'sign-up', mode, '5 Health question', o); await cl('#obHealth [data-hpc=none]');
+      await record(p, 'sign-up', mode, '6 Safety check', o); await cl('#obHealth [data-hps=none]');
+      await record(p, 'sign-up', mode, '7 Your plan', o);
     };
     try {
       // Sign-up is measured three times (it has no saved state to reload into): 320, large text, then 390 to finish.

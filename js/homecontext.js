@@ -11,6 +11,7 @@
 
 const pad = n => String(n).padStart(2, '0');
 /** The calendar day of `now` in the member's time zone (falls back to the device's day). */
+import { RETURN } from './return-rule.js';
 export function dayIn(now, tz) {
   if (tz) {
     try {
@@ -85,7 +86,7 @@ export function stepLine(steps, goal) {
    planned action, built only from records (the plan, this week's recorded sessions, the gap before today's activity).
    No progress, cause or body change is ever claimed. During a safety hold or an active rehab plan it says nothing: those
    screens own the message, and no exercise is suggested here (Phase 1 eligibility decides activity suggestions). */
-export const RETURN_DAYS = 7; // [J] a week or more with nothing meaningful recorded before today: "Welcome back"
+export const RETURN_DAYS = RETURN.gapDays; // [J] the one shared gap (js/return-rule.js): a week or more with nothing meaningful recorded before today
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const keyMs = k => Date.parse(`${k}T12:00:00Z`);
 /** "tomorrow", a weekday within the week, or "Friday 25 Dec" further out. */

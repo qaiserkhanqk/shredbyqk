@@ -105,6 +105,7 @@
     </div>
     <!-- Muhammad's first-day tour (guideCard in js/app.js), first under the greeting until it's finished (UX sweep #26). -->
      <div class="card stack later-q" id="laterQ" hidden></div>
+     <div class="card stack later-q" id="learnOffer" hidden></div>
     <!-- A-to-Z #4 (2026-12-06): first open of a new week, last week in 3 numbers and one thing for this week (showWeekMoment). -->
     <div class="card stack" id="weekMoment" hidden></div>
     <!-- Ramadan worship pinned from Mind (js/ramadanworship.js, renderRamadanHome in js/app.js): empty unless the person pins a card. -->
@@ -1125,6 +1126,7 @@
     </details>
     <label class="card check" id="faithSetting"><input type="checkbox" id="faithShow"> Show a name of Allah on Home each day</label>
     <label class="card check" id="askNoneSetting"><input type="checkbox" id="askNone"> Don't ask me optional questions <span class="muted small">Reminders you set and safety messages still come.</span></label>
+    <label class="card check" id="learnAdjSetting"><input type="checkbox" id="pLearnAdj"> Adjust my plan from what the app learns <span class="muted small">Small changes only, never above a health hold. Off: your plan stays as written.</span></label>
     <div class="card stack" id="choiceModeSetting"><b>When something changes</b><span class="muted small">How much "Something changed?" shows. Safety options are the same either way.</span>
       <div class="seg" role="radiogroup" aria-label="When something changes"><button type="button" role="radio" data-choicemode="recommend" aria-checked="true">Give me your recommendation</button><button type="button" role="radio" data-choicemode="alternatives" aria-checked="false">Show me alternatives too</button></div></div>
     <details class="card" id="profileCard">
@@ -1632,7 +1634,7 @@
     <h2 class="display h2" id="obLifeTitle">Your usual week</h2>
     <div class="about-q"><b>Your work</b><div class="ob-pick ob-row4" id="obWork" role="group" aria-label="Your work"></div></div>
     <div class="about-q"><b>Experience</b><div class="ob-pick ob-row4" id="obExp" role="group" aria-label="Training so far"></div></div>
-    <div class="about-q"><b>Shifts</b><div class="ob-pick" id="obShifts" role="group" aria-label="Your shifts"></div></div>
+    <div class="about-q" hidden><b>Shifts</b><div class="ob-pick" id="obShifts" role="group" aria-label="Your shifts"></div></div><!-- 23 Dec 2026: no longer asked; nothing used the answer -->
     <div class="about-q"><b>Any limits on exercise?</b><span class="muted small">Pain, injury or a doctor's advice.</span><div class="ob-pick" id="obLimit" role="group" aria-label="Anything that limits exercise right now?"></div><div class="ob-pick" id="obLimitWhere" role="group" aria-label="Where?" hidden></div></div>
     <button class="cta" type="button" id="obLifeNext">Next</button>
     <button class="linkbtn" type="button" id="obLifeSkip">Do this later</button>

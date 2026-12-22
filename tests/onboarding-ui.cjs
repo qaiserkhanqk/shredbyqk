@@ -26,8 +26,11 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
   // finish(p, wait, atHealth): atHealth runs on the optional-health step (to check or answer the Cycle offer).
   const toAbout = async p => { await p.click('#obMake'); await p.fill('#aboutName', 'Test'); await p.waitForTimeout(200); };
   const finish = async (p, wait = 400, atHealth) => {
+    // 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. Whatever the case above did not answer is answered here (man, 30).
+    if (!(await p.$('#aboutYou [data-about=gender][aria-pressed=true]'))) await p.click('#aboutYou [data-about=gender][data-val=man]');
+    if (!(await p.inputValue('#aboutYears'))) await p.fill('#aboutYears', '30');
     for (const sel of ['#aboutNext', '#obBodySkip', '#obAreas [data-area=mental]', '#obLifeSkip', '#obWellNext']) await p.click(sel);
-    if (atHealth) await atHealth(); await p.click('#obMindNext'); await p.click('#obBloodsLater'); await p.click('#obDone'); await p.waitForTimeout(wait); };
+    if (atHealth) await atHealth(); await p.click('#obMindNext'); await p.click('#obBloodsLater'); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); await p.click('#obDone'); await p.waitForTimeout(wait); };
   const offer = p => p.isVisible('#obCycleOffer').catch(() => false);
   const visible = (p, sel) => p.isVisible(sel).catch(() => false);
   // Flags live in shred_flags_v2 (js/cycle/flags.js); v1 is read only when v2 is absent, as the app does. Reading v1
@@ -124,14 +127,17 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       check('after consent, Cycle offers the pregnancy mode form', await visible(p, '#cyPregStart'));
       await c.close();
     }
-    { // Skipping keeps the app as it was
+    { // 23 Dec 2026, deliberate change (audit fixes, journey finding 1): About you can no longer be skipped. Before,
+      // "Next" with nothing answered went on and the member was treated as an adult man. Now it stays and says what is
+      // needed; "Other or prefer not to say" is an answer. (Was: "Skipping keeps the app as it was".)
       const { c, p } = await fresh();
-      await toAbout(p); await finish(p);
-      check('skipping the questions: the app starts on Today as before', (await screenOn(p)) === 'today' && (await flags(p)).cycleTracking !== true);
-      // Merge 2026-11-27: returning users skip the whole sign-up (main), so a skipped step is not asked again at
-      // launch; nothing was saved, and period tracking can be turned on in You > Profile.
+      await toAbout(p); await p.click('#aboutNext'); await p.waitForTimeout(150);
+      check('Next with nothing answered stays on About you and says what is needed', await visible(p, '#aboutYou') && await visible(p, '#aboutErr'), await p.textContent('#aboutErr').catch(() => ''));
+      await pick(p, 'gender', 'other'); await finish(p);
+      check('"prefer not to say": the app starts on Today, Cycle not switched on', (await screenOn(p)) === 'today' && (await flags(p)).cycleTracking !== true);
       await p.reload(); await p.waitForTimeout(400);
-      check('…nothing was saved, and the Profile switch is there to turn it on later', await p.evaluate(() => !JSON.parse(localStorage.getItem('shred_qk_v1') || '{}').profile?.aboutDone) && !!(await p.$('#profileCycle')));
+      const pr = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}').profile || {});
+      check('…no sex is assumed, and the Profile switch is there to turn Cycle on later', pr.sexGiven === false && pr.gender === 'other' && !!(await p.$('#profileCycle')), JSON.stringify([pr.sexGiven, pr.gender]));
       await c.close();
     }
     { // Food photo recognition is for adults (Gemini terms; owner, 9 Dec 2026): a 16-year-old never sees Snap

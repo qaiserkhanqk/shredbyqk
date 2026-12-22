@@ -28,7 +28,7 @@ export const CONDITIONS = Object.freeze([
   { id: 'asthma', label: 'Asthma', about: 'Asthma or another long-term breathing condition.', ask: true }, // NEW
   { id: 'anaemia', label: 'Anaemia', about: 'Low iron or low haemoglobin a doctor has told you about.', ask: true }, // NEW
   { id: 'joint', label: 'Joint or back problem', about: 'A long-term joint, bone or back problem.', ask: true }, // NEW
-  { id: 'liver', label: 'Liver condition', about: 'A liver condition a doctor has told you about.', ask: true },
+  { id: 'liver', label: 'Liver', about: 'A liver condition a doctor has told you about.', ask: true },
   { id: 'pregnant', label: 'Pregnant or breastfeeding', about: 'Pregnant now, or breastfeeding.', ask: true, women: true, adult: true },
   { id: 'other', label: 'Other', about: 'Something else a doctor has told you about.', ask: true }, // NEW
   // Older ids, still read everywhere. Not chips of their own.
