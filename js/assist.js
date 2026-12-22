@@ -115,8 +115,12 @@ export function answer(intent, c, L = 'en') {
   if (intent === 'workout') {
     if (!w) return { reply: T(L, 'noProgram'), go: 'train', label: 'Train' };
     if (w.done) return { reply: T(L, 'trainedAlready', w.name, w.nextDay || T(L, 'nextDayFallback')), go: 'progress', label: 'Me' };
+    // 23 Dec 2026 (audit §8): a hold is said first and no session is listed; a rehab plan or a lighter day gets one line.
+    const h = c.health;
+    if (h?.today?.hold) return { reply: T(L, 'holdToday'), go: 'today', label: 'Today' };
     const list = w.items.slice(0, 8).map((x, i) => `${i + 1}. ${x}`).join('\n');
-    return { reply: `${T(L, 'workoutHead', w.rest, w.name, w.minutes)}\n${list}\n${T(L, 'formCheck')}`, go: 'train', label: 'Train' };
+    const extra = h?.rehab ? `\n${T(L, 'rehabToday', h.rehab.name.toLowerCase())}` : h?.today?.lighter ? `\n${h.today.reason && L === 'en' ? h.today.reason : T(L, 'lighterToday')}` : '';
+    return { reply: `${T(L, 'workoutHead', w.rest, w.name, w.minutes)}${extra}\n${list}\n${T(L, 'formCheck')}`, go: 'train', label: 'Train' };
   }
   if (intent === 'prayer') {
     const P = c.prayer;

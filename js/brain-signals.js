@@ -11,7 +11,7 @@
 // Pure apart from reading the adapters; tests/daybrain.test.mjs. Rules: js/brain-rules.js. Decision: js/brain-today.js.
 import { loadSpike, dayKey } from './load.js';
 import { addDays, nightSleepMin } from './health.js';
-import { isSleepCorrection } from './daily-inputs.js'; // 20 Dec 2026: the one sleep correction rule (QK decision D)
+import { isSleepCorrection, sleepByWakeDay } from './daily-inputs.js'; // 20 Dec 2026: the one sleep correction rule (QK decision D)
 import { isEstimate, measured } from './readyone.js';
 import { targets, maintenance } from './nutrition.js';
 import { e1rm } from './bests.js';
@@ -167,14 +167,21 @@ function recovery(S, today, out, opts) {
   // typed figure always won here while other screens preferred the recording.
   const nights = h.nights || {}, typedAny = (S.readiness || []).find(r => dayKey(r.at) === today && +r.sleepH > 0);
   const nightH = n => nightSleepMin(n) / 60; // split sleep counts; naps do not (js/health.js)
-  const night = nights[last], typed = typedAny && (!night || isSleepCorrection(typedAny)) ? typedAny : null;
-  const hours = typed ? +typed.sleepH : night ? nightH(night) : null;
+  const night = nights[last];
+  let typed = typedAny && (!night || isSleepCorrection(typedAny)) ? typedAny : null;
+  let hours = typed ? +typed.sleepH : night ? nightH(night) : null;
+  // 23 Dec 2026 (cross-intelligence map, fixes-mind-cycle.md §6): the figure every other screen shows for this wake day
+  // comes from the one resolver (js/daily-inputs.js sleepByWakeDay), which also knows a night typed on the Sleep
+  // screen (S.sleepLog) that this reader never saw. When the resolver has a figure for today, it is the brain's figure
+  // too. The older reading above stays only for a recorded night the resolver cannot place (no end time stored).
+  let res = null; try { res = sleepByWakeDay(S, { now: Date.parse(`${today}T23:59:59`) }).days.find(d => d.day === today && d.h != null) || null; } catch { res = null; }
+  if (res) { hours = res.h; typed = res.src === 'recorded' ? null : (typedAny || { sleepH: res.h }); }
   if (hours != null) {
     const watchBase = baselineOf(Object.entries(nights).filter(([k]) => k >= from && k < last).map(([, n]) => nightH(n)), MIN_BASE.health);
     // No watch (14 Dec 2026 5/5 work, brain): typed hours get their own normal from the hours typed on the last 28 days'
     // check-ins (7 or more). One-tap answers carry no hours and never join it.
     const typedBase = typed && !watchBase ? baselineOf(measured((S.readiness || []).filter(r => r.at > Date.parse(from) && dayKey(r.at) !== today)).map(r => +r.sleepH).filter(h => h > 0), MIN_BASE.checkin) : null;
-    out.sleep = withBase({ key: 'sleep', area: 'recovery', label: 'Sleep last night', value: r1(hours), unit: 'h', at: today, source: typed ? 'your check-in' : night.sourceName || 'Apple Health', say: !typed && night?.splitMin ? `${hm(hours)} sleep in two blocks (${hm(night.asleepMin / 60)} + ${hm(night.splitMin / 60)})` : `${hm(hours)} sleep` }, watchBase || typedBase);
+    out.sleep = withBase({ key: 'sleep', area: 'recovery', label: 'Sleep last night', value: r1(hours), unit: 'h', at: today, source: typed ? 'your check-in' : night?.sourceName || 'Apple Health', say: !typed && night?.splitMin ? `${hm(hours)} sleep in two blocks (${hm(night.asleepMin / 60)} + ${hm(night.splitMin / 60)})` : `${hm(hours)} sleep` }, watchBase || typedBase);
     if (typedBase) { out.sleep.personal = true; out.sleep.pz = pzOf(out.sleep, PERSONAL.sdFloor.sleepH); if (out.sleep.dev < 0) out.sleep.say = `${hm(hours)} sleep, ${hm(Math.abs(out.sleep.dev))} under your usual`; }
   }
   // HRV: last night against the 28 nights before (log scale; SDNN and RMSSD are never mixed).

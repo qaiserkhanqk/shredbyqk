@@ -116,6 +116,10 @@ import { icsFor, dueToday, upcomingTraining, missesInRow, noReminderTime, TRAIN_
 import * as EXP from './experiment.js';
 import { notifyLevel, setCyclePeriods } from './signals.js';
 import * as cycleCareUI from './cycle-care-ui.js'; // one card for a hard cycle day (23 Dec 2026)
+import { oneReason } from './one-reason.js';
+import { coachFacts } from './coach-context.js';
+import { foodHook as cycleFoodHook } from './cycle-care.js';
+import { waterGoal as waterGoalUnits } from './weekly.js';
 import * as refresh from './refresh.js';
 import { CLOUD, cloudOn } from './cloud-config.js';
 import { loadPlaces } from './menus.js';
@@ -1053,7 +1057,11 @@ function todayAdjust(o = {}) {
   const r = readyToday();
   // o.own: a weight the person set themselves. The comeback ramp is the app's own suggestion, so it doesn't override
   // their number; safety limits (how they feel, sore spot, urgent bloods, kit) still do (13 Dec 2026 review, T01).
-  return bpUI.adjust(personal.combine(r && r.load < 1 ? r : null, lighterToday() ? CYCLE_LIGHTER : null, o.own ? null : personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []), (() => { try { return learnMod.adjust(learnedNow()); } catch { return null; } })(), (() => { try { return dayBrainUI.planAdjust(); } catch { return null; } })())); // an urgent blood result: no added sets that week
+  // 23 Dec 2026 (audit §6): one decision, one explanation. Every source still counts (lightest weight, fewest sets),
+  // but the member reads one reason: the note of the source that set today's weight (js/one-reason.js).
+  const parts = [r && r.load < 1 ? r : null, lighterToday() ? CYCLE_LIGHTER : null, (() => { try { return dayBrainUI.planAdjust(); } catch { return null; } })(), o.own ? null : personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []), (() => { try { return learnMod.adjust(learnedNow()); } catch { return null; } })()];
+  const all = personal.combine(...parts);
+  return bpUI.adjust(all ? { ...all, note: oneReason(parts) } : null); // an urgent blood result: no added sets that week
 }
 // One exercise's weight today: the day's adjustment, 80% for two weeks after a sore spot clears, the home-weights ceiling.
 function adjustKg(id, kg, cls, o = {}) {
@@ -3704,7 +3712,10 @@ function assistCtx() {
     food: chatFoodToday(),
     week: { done: new Set(real.filter(x => x.at >= wk.getTime()).map(x => dayKey(x.at))).size, goal: S.profile.weeklyGoal || days.length || 0 },
     daysSinceWeighIn: weights.length ? Math.floor((Date.now() - Math.max(...weights)) / 864e5) : null,
-    rehab: null,
+    // 23 Dec 2026 (audit §8): today's health picture, minimised (js/coach-context.js). Built and read on the phone.
+    rehab: (() => { const rp = S.rehab?.active, c = rp && COND[rp.cond]; return c ? { name: c.name, due: false } : null; })(),
+    health: (() => { try { const rp = S.rehab?.active, c = rp && COND[rp.cond], fh = cycleFoodHook(S, Date.now());
+      return coachFacts(S, { adjust: todayAdjust(), brain: dayBrainUI.current?.() || null, rehab: c ? { name: c.name, phase: (rp.phase || 0) + 1, phases: c.phases?.length } : null, cycleHardDay: readFlags().cycleTracking ? !!fh.hardDay : null }); } catch { return null; } })(),
     mind: journey.MIND_LINE[area]?.replace(/^Mind( first)?: /, '') || null,
     prayer: (i => i && { city: i.city, ramadan: i.ramadan, list: prayer.PRAYERS.map(k => ({ name: prayer.NAMES[k], time: prayer.fmtTime(i.times[k]) })),
       next: { name: i.next.name, time: prayer.fmtTime(i.next.at), in: prayer.fmtIn(i.next.inMin) }, suhoor: i.fast && prayer.fmtTime(i.fast.suhoorEnds), iftar: i.fast && prayer.fmtTime(i.fast.iftar) })(prayerInfo(now)),
@@ -3719,7 +3730,7 @@ function coachCtx() {
   return {
     now, goal: S.profile.goal, urgent: (() => { try { return !!urgentToday(S); } catch { return false; } })(), weights: (S.food?.weights || []).map(w => ({ at: w.at, kg: +w.kg })),
     week: { done: days.filter(k => k >= dayKey(wk.getTime())).length, goal: S.profile.weeklyGoal || S.plan?.days?.length || 0, key: dayKey(wk.getTime()) },
-    sessionsTotal: days.length, proteinStreak: streak, checkins: (S.readiness || []).filter(r => r.from === 'workout'), feel: (S.readiness || []).filter(r => r.from !== 'workout'), workoutNotes: (S.workoutNotes || []).slice(-3), mind: (S.mindLog || []).slice(-1)[0] || null, usual: (() => { try { return chatUsual(); } catch { return null; } })(), water: (() => { const u = S.food?.water?.[dayKey(Date.now())] || 0, kg = +S.profile.weightKg; return kg > 30 ? { litres: Math.round(u * 25) / 100, goalL: Math.round(Math.min(16, Math.max(8, Math.round(kg * 35 / 250))) * 25) / 100 } : null; })(),
+    sessionsTotal: days.length, proteinStreak: streak, checkins: (S.readiness || []).filter(r => r.from === 'workout'), feel: (S.readiness || []).filter(r => r.from !== 'workout'), workoutNotes: (S.workoutNotes || []).slice(-3), mind: (S.mindLog || []).slice(-1)[0] || null, usual: (() => { try { return chatUsual(); } catch { return null; } })(), water: (() => { const u = S.food?.water?.[dayKey(Date.now())] || 0, kg = +S.profile.weightKg; return kg > 30 ? { litres: Math.round(u * 25) / 100, goalL: Math.round(waterGoalUnits(kg) * 25) / 100 } : null; })(), // 23 Dec 2026: one water goal (js/weekly.js waterGoal), no second copy of the formula
   };
 }
 // Muhammad as PA (js/pa.js): "I play cricket, I'm a fast bowler" sets up that sport plan straight away, like the

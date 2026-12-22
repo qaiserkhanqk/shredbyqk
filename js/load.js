@@ -72,14 +72,19 @@ export function weekStats(sessions, endT = Date.now()) {
   return { load, days, monotony: +monotony.toFixed(2), strain: Math.round(load * monotony) };
 }
 
-/** This week vs the average of the 3 weeks before. ratio > 1.3 is treated as a spike (a warning, not a rule). */
+/** One number for "a jump in training load" (23 Dec 2026 audit, fixes-mind-cycle.md §6). The morning recommendation
+ *  used 1.3 and the daily brain 1.5 for the same ratio, so the two could disagree about the same week. Published work
+ *  uses both (the 0.8–1.3 band and a 1.5 "spike", Gabbett 2016, PMID 26758673; the ratio itself is contested), so the
+ *  app keeps the stricter 1.3 everywhere it changes a member's day. Treated as [J]: a prompt to ease, not a prediction. */
+export const SPIKE_RATIO = 1.3;
+/** This week vs the average of the 3 weeks before. ratio > SPIKE_RATIO is treated as a spike (a warning, not a rule). */
 export function loadSpike(sessions, now = Date.now()) {
   const thisWeek = weekStats(sessions, now).load;
   const prev = [1, 2, 3].map(w => weekStats(sessions, now - w * 7 * DAY).load);
   const chronic = prev.reduce((a, v) => a + v, 0) / 3;
   if (chronic < 50) return { ratio: null, thisWeek, chronic, spike: false }; // not enough history
   const ratio = thisWeek / chronic;
-  return { ratio: +ratio.toFixed(2), thisWeek, chronic: Math.round(chronic), spike: ratio > 1.3, low: ratio < 0.8 };
+  return { ratio: +ratio.toFixed(2), thisWeek, chronic: Math.round(chronic), spike: ratio > SPIKE_RATIO, low: ratio < 0.8 };
 }
 
 /**

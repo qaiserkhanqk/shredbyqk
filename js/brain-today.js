@@ -256,11 +256,15 @@ export function undo(S, day, setting) {
 /** The plan change for todayAdjust() (js/personal.js combine shape), or null. */
 export function planAdjust(d) {
   const live = (d?.changes || []).filter(c => !c.undone).map(c => ({ c, s: SETTINGS[c.setting]?.[c.value] || {} })).filter(x => x.s.load || x.s.setDelta);
-  if (!live.length) return null;
+  // 23 Dec 2026 (audit §6): a fired rule marked blocksIncrease (pregnancy, a rehab programme, illness, urgent bloods,
+  // low energy intake, extreme heat) holds the plan even when it changes nothing itself: no added set from anywhere.
+  // No note, so a private reason is never shown; the plan simply does not grow today.
+  const noIncrease = (d?.fired || []).some(id => RULE[id]?.blocksIncrease);
+  if (!live.length) return noIncrease ? { level: 'normal', load: 1, setDelta: 0, noIncrease: true } : null;
   const ds = live.map(x => x.s.setDelta || 0), setDelta = ds.some(v => v < 0) ? Math.min(...ds) : Math.max(...ds);
   // A safety rest (illness, urgent bloods) is a hold: no loaded session today, on every screen (review 02B).
   const hold = live.some(x => x.c.tier <= TIER.safety && (x.c.value === 'rest' || x.c.value === 'rest-day'));
-  return { level: live.some(x => (x.s.load || 1) < 0.95) ? 'rest' : 'easy', load: Math.min(...live.map(x => x.s.load || 1)), setDelta, ...(hold ? { hold: true } : {}), note: hold ? 'Rest today: no weights. A walk or gentle mobility is plenty.' : `Today's plan was adjusted: ${live.map(x => x.c.text.split(':')[0].toLowerCase()).join(', ')}.` };
+  return { level: live.some(x => (x.s.load || 1) < 0.95) ? 'rest' : 'easy', load: Math.min(...live.map(x => x.s.load || 1)), setDelta: noIncrease ? Math.min(0, setDelta) : setDelta, ...(noIncrease ? { noIncrease: true } : {}), ...(hold ? { hold: true } : {}), note: hold ? 'Rest today: no weights. A walk or gentle mobility is plenty.' : `Today's plan was adjusted: ${live.map(x => x.c.text.split(':')[0].toLowerCase()).join(', ')}.` };
 }
 
 /* ---------- Coach ---------- */

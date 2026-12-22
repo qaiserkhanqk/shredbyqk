@@ -70,6 +70,8 @@ export async function refresh({ force = false } = {}) {
 }
 /** For js/app.js todayAdjust(): the brain's change in the combine() shape, or null. */
 export const planAdjust = () => BT.planAdjust(last);
+/** Today's decision as last worked out (for Muhammad's on-phone context, js/coach-context.js). Read-only. */
+export const current = () => last;
 export const decision = () => last;
 /** Called from renderToday(): draw what we have, refresh in the background when stale. */
 export function update() { render(); if (!last || Date.now() - lastAt > 10 * 60e3 || last.day !== dayKey(Date.now())) refresh().catch(e => console.warn('day brain', e)); }

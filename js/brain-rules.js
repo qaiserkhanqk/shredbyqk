@@ -53,6 +53,11 @@ export const RULES = Object.freeze([
   { id: 'safety.urgent-bloods', tier: 1, area: 'bloods', blocksIncrease: true, why: ['bloodUrgent'], when: { s: 'bloodUrgent' }, set: { intensity: 'rest' },
     card: C('One of your blood results needs a doctor soon. Please book an appointment before hard training.', 'doctor') },
   { id: 'safety.doctor-flag', tier: 1, area: 'bloods', blocksIncrease: true, why: ['doctorFlag'], when: { s: 'doctorFlag' }, set: { session: 'no-hiit' } },
+  // 23 Dec 2026 (audit §6): `set: {}` is deliberate for this rule and rehab.protect. They change nothing by themselves;
+  // they HOLD: no rule, coach override or learned adjustment may add weight or a set while they fire. Inside the brain
+  // that was already true (a tier ≤ 2 rule makes a "flag day"). Outside it, it was not: with no change to report,
+  // planAdjust() returned null and the learned layer could still add a set. planAdjust() now carries `noIncrease`
+  // for every fired rule marked blocksIncrease, and js/personal.js combine() honours it.
   { id: 'safety.pregnancy', tier: 1, area: 'cycle', blocksIncrease: true, why: ['pregnant'], when: { s: 'pregnant' }, set: {} },
   { id: 'safety.low-energy', tier: 1, area: 'nutrition', blocksIncrease: true, why: ['ea', 'kcal'], when: { s: 'ea', f: 'low', op: '==', v: true }, set: { food: 'eat-enough', volume: 'less' } },
   { id: 'safety.extreme-heat', tier: 1, area: 'heat', blocksIncrease: true, why: ['heat'], when: { s: 'heat', op: '==', v: 'extreme' }, set: { intensity: 'lighter', session: 'indoor-or-early', recovery: 'fluids' } },
@@ -68,7 +73,7 @@ export const RULES = Object.freeze([
   { id: 'recovery.very-short-sleep', tier: 2, area: 'recovery', why: ['sleep'], when: { s: 'sleep', op: '<', v: 5 }, set: { intensity: 'lighter', recovery: 'sleep-early' } },
   { id: 'recovery.short-sleep', tier: 2, area: 'recovery', why: ['sleep'], when: { s: 'sleep', op: '<', v: 6 }, set: { recovery: 'sleep-early' } },
   { id: 'recovery.soreness', tier: 2, area: 'recovery', why: ['soreness'], when: { s: 'soreness', op: '>=', v: 6 }, set: { volume: 'less' } },
-  { id: 'recovery.load-spike', tier: 2, area: 'load', why: ['acwr'], when: { s: 'acwr', op: '>', v: 1.5 }, set: { volume: 'less' } },
+  { id: 'recovery.load-spike', tier: 2, area: 'load', why: ['acwr'], when: { s: 'acwr', op: '>', v: 1.3 }, set: { volume: 'less' } }, // 23 Dec 2026: 1.5 → 1.3, the stricter of the two numbers the app used (js/load.js SPIKE_RATIO; tests/one-decision.test.mjs keeps them equal) [J]
   { id: 'recovery.ill-return-1', tier: 2, area: 'recovery', why: ['illReturn'], when: { s: 'illReturn', op: '==', v: 1 }, set: { intensity: 'lighter', volume: 'less' } },
   { id: 'recovery.ill-return-2', tier: 2, area: 'recovery', why: ['illReturn'], when: { s: 'illReturn', op: '==', v: 2 }, set: { intensity: 'lighter' } },
   { id: 'recovery.stress-very-high', tier: 2, area: 'mind', why: ['stress'], when: { s: 'stress', op: '>=', v: 6 }, set: { intensity: 'lighter' },

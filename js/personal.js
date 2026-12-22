@@ -334,7 +334,7 @@ export function combine(...adj) {
   // Any reason to go lighter wins over a reason to add a set. A lighter weight or a hold from any source (the day's
   // brain, readiness, comeback ramp, Ramadan) also blocks an added set, so a day never reads "lighter session" and
   // "one more set" together (13 Dec 2026 adaptive audit).
-  const ds = a.map(x => x.setDelta ?? 0), easier = a.some(x => (x.load ?? 1) < 1 || x.hold);
+  const ds = a.map(x => x.setDelta ?? 0), easier = a.some(x => (x.load ?? 1) < 1 || x.hold || x.noIncrease); // noIncrease: a safety or rehab hold with nothing else to change (js/brain-today.js planAdjust, 23 Dec 2026)
   const setDelta = ds.some(d => d < 0) ? Math.min(...ds) : easier ? 0 : Math.max(...ds);
   return { level: a.find(x => x.level)?.level || 'normal', load: Math.min(...a.map(x => x.load ?? 1)), setDelta, ...(a.some(x => x.hold) ? { hold: true } : {}), note: a.map(x => x.note).filter(Boolean).join(' ') };
 }
