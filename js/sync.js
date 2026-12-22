@@ -34,20 +34,44 @@ export { sessionRow };
 
 export class Cloud {
   /** @param o { url, anonKey, fetch, session: { access_token, refresh_token, expires_at, user } | null, onSession } */
-  constructor({ url, anonKey, fetch: f = globalThis.fetch?.bind(globalThis), session = null, onSession = () => {} }) {
+  /** @param timeoutMs how long one request may take before it is given up (reliability, 22 Dec 2026). */
+  constructor({ url, anonKey, fetch: f = globalThis.fetch?.bind(globalThis), session = null, onSession = () => {}, timeoutMs = 25000 }) {
     this.url = url.replace(/\/$/, ''); this.key = anonKey; this.f = f; this.session = session; this.onSession = onSession;
+    this.timeoutMs = timeoutMs; this.deadUntil = 0;
   }
   get uid() { return this.session?.user?.id || null; }
   get signedIn() { return !!this.session?.access_token; }
 
+  // 22 Dec 2026 (docs/roadmap/reliability.md): every request has a time limit. A connection that accepts a request and
+  // never answers (common on a weak mobile signal) used to leave the caller waiting for ever; the app's sync then never
+  // ran again until a reload. Now the request is cancelled after timeoutMs and fails with a TimeoutError (e.timeout).
+  // Right after a time-out the link is treated as dead for a moment (a few times the limit would be far too long for
+  // the thirty-odd requests of one sync): requests in that window fail at once, and the next sync tries again.
+  // A time-out does not say whether the server received the request, so retried writes must be repeatable: the sync
+  // sends upserts keyed by client and time, and sets go through the revision ledger (js/setsync.js).
   async req(path, { method = 'GET', body, auth = true, headers = {}, signal } = {}) {
+    const timedOut = () => Object.assign(new Error('The server did not answer in time (timed out).'), { name: 'TimeoutError', timeout: true });
+    if (Date.now() < this.deadUntil) throw timedOut();
     if (auth) await this.fresh();
     const h = { apikey: this.key, 'Content-Type': 'application/json', ...headers };
     if (auth && this.session) h.Authorization = `Bearer ${this.session.access_token}`;
-    const res = await this.f(this.url + path, { method, headers: h, body: body == null ? undefined : JSON.stringify(body), ...(signal ? { signal } : {}) });
-    const text = await res.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-    if (!res.ok) { const e = new Error(data?.msg || data?.message || data?.error_description || `HTTP ${res.status}`); e.status = res.status; throw e; }
-    return data;
+    const ac = typeof AbortController === 'function' ? new AbortController() : null;
+    let late = false, timer = null;
+    const onOuter = () => ac?.abort();
+    if (signal) { if (signal.aborted) ac?.abort(); else signal.addEventListener('abort', onOuter, { once: true }); }
+    const limit = new Promise((_, rej) => { timer = setTimeout(() => { late = true; this.deadUntil = Date.now() + Math.min(5000, this.timeoutMs * 2); ac?.abort(); rej(timedOut()); }, this.timeoutMs); });
+    try {
+      const work = (async () => {
+        const res = await this.f(this.url + path, { method, headers: h, body: body == null ? undefined : JSON.stringify(body), ...(ac ? { signal: ac.signal } : signal ? { signal } : {}) });
+        return { res, text: await res.text() };
+      })();
+      work.catch(() => {}); // when the limit wins, the cancelled request's own rejection is not left unhandled
+      let got;
+      try { got = await Promise.race([work, limit]); } catch (e) { if (late) throw timedOut(); throw e; }
+      const { res, text } = got; let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      if (!res.ok) { const e = new Error(data?.msg || data?.message || data?.error_description || `HTTP ${res.status}`); e.status = res.status; throw e; }
+      return data;
+    } finally { clearTimeout(timer); signal?.removeEventListener?.('abort', onOuter); }
   }
   setSession(s) {
     this.session = s ? { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || Math.floor(Date.now() / 1000) + (s.expires_in || 3600), user: s.user } : null;

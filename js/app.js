@@ -6,6 +6,7 @@ import { crisisLine as localHelp } from './safety.js';
 import { videoHtml } from './exvideos.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import * as store from './store.js';
+import { makeRetry } from './sync-retry.js';
 import * as REL from './reliability.js'; // 22 Dec 2026: save and load notices (docs/roadmap/reliability.md)
 import * as SD from './signup-draft.js';
 import * as PC from './plan-change.js'; // Keep / Adjust / Move / Rest, one generic today-only change (complete brief, section 9)
@@ -3622,6 +3623,7 @@ $('#rsheetBody').addEventListener('click', e => {
 const cloud = cloudOn() && !scen.scenarioOn() && !OP.previewOn() ? new Cloud({ url: CLOUD.url, anonKey: CLOUD.anonKey, session: S.cloud?.session || null, onSession: s => { owner.bumpIfChanged(s); (S.cloud ||= {}).session = s; persist(); } }) : null;
 owner.bumpIfChanged(cloud?.session || null); // the session this page starts with
 let syncing = false;
+const syncRetry = makeRetry({ run: () => syncNow() }); // 22 Dec 2026 (reliability.md): a failed sync is tried again with back-off (js/sync-retry.js)
 PHOTO_CONFIG.getToken = () => cloud?.session?.access_token || null; // lets the photo server check it's a real client
 VOICE_CONFIG.getToken = () => cloud?.session?.access_token || null; // same for the voice server (js/voicecloud.js)
 // 20 Dec 2026 (pre-launch brief §5): food AI consent is kept per account, and a photo, meal text or voice request is
@@ -3773,7 +3775,8 @@ async function syncPinned(cloud, pinned) {
     // 19 Dec 2026 (follow-up brief Phase 4): fetching is not reading. Was: speak + toast on blind timers, then
     // markRead straight after the fetch, so the coach saw "read" for messages nobody had seen.
     await coachMsgsNow();
-  } catch (e) { if (owner.isStale(e) || !pinned.live()) return; /* that session is over: say nothing, change nothing */ if (supportState(S.mindShare) === 'pending') toast(SUPPORT_TOAST.failed); if (e.status === 401) { cancelCoachMsgs(); S.cloud.session = null; persist(); renderCoachLink(); } }
+    syncRetry.ok();
+  } catch (e) { if (owner.isStale(e) || !pinned.live()) return; /* that session is over: say nothing, change nothing */ if (e.status === 401) syncRetry.stop(); else syncRetry.failed(); if (supportState(S.mindShare) === 'pending') toast(SUPPORT_TOAST.failed); if (e.status === 401) { cancelCoachMsgs(); S.cloud.session = null; persist(); renderCoachLink(); } }
   finally { syncing = false; }
 }
 /* ---------- Messages from the coach (follow-up brief, 19 Dec 2026, Phase 4; states in js/coachinbox.js) ----------
