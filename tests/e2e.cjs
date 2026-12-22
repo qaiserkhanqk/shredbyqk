@@ -360,6 +360,11 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   for (const id of ['#rdS', '#rdF', '#rdT', '#rdM']) await p.fill(id, '6');
   await p.fill('#rdH', '5'); await p.click('#rdSave');
   check('readiness: poor check-in → lighter or recovery day', /lighter|Recovery/.test(await p.textContent('#readyTitle')), await p.textContent('#readyTitle'));
+  // 23 Dec 2026 (audit fixes, training item 7): the session now reads the same check-in as the Home card, so a
+  // "Recovery day" holds loaded work instead of opening the session. Checked here, then the day is set back to Great.
+  if (/Recovery/.test(await p.textContent('#readyTitle'))) { await go('train'); await ov(); await p.waitForTimeout(300);
+    check('readiness: a Recovery day does not open the gym session', !(await p.isVisible('#ovOther')));
+    await go('today'); await p.click('#readyChange'); await p.click('[data-feel=great]'); }
   await go('train'); await ov(); await p.click('#ovOther summary'); await p.click('#rsheet [data-ovlog=rate]'); await p.fill('#mins', '60'); await p.click('#loadSave');
   await go('progress'); await p.waitForTimeout(300);
   check('load: weekly load shown in Progress', /300 points/.test(await p.textContent('#loadNow')) && !!(await p.$('#loadChart svg')));

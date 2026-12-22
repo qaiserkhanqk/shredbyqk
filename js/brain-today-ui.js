@@ -29,9 +29,13 @@ let host = null, last = null, lastAt = 0, busy = null, inputs = {}, lastSafety =
  * up to 10 minutes). Any change here recomputes today at once, whichever screen made it: life stage, health flags and
  * medicines, illness and doctor notes, blood results, rehab.
  */
+// 23 Dec 2026 (merge of the audit fixes): today's check-in is part of the key. The session now reads the same check-in
+// as the Home card, so a corrected answer ("Great" after a poor morning) must recompute today at once; before this the
+// earlier decision stayed for up to 10 minutes and Training refused to open while Home said "Train as planned".
+const checkKey = s => { const d = dayKey(Date.now()); return (s?.readiness || []).filter(x => dayKey(x.at) === d).map(x => [x.at, x.feel, x.sleepH, x.sleepQ, x.fatigue, x.stress, x.soreness, x.mood]); };
 export function safetyKey(s) {
   const p = s?.profile || {}, b = s?.longevity?.bloods || [];
-  try { return JSON.stringify([p.pregnant, p.lifeStageFrom, p.breastfeeding, p.health, p.healthFlags, p.meds, s?.illness, s?.doctorNote, b.length, b[b.length - 1]?.at, !!s?.rehab?.active, s?.rehab?.restrictions]); } catch { return String(Math.random()); }
+  try { return JSON.stringify([p.pregnant, p.lifeStageFrom, p.breastfeeding, p.health, p.healthFlags, p.meds, s?.illness, s?.doctorNote, b.length, b[b.length - 1]?.at, !!s?.rehab?.active, s?.rehab?.restrictions, checkKey(s)]); } catch { return String(Math.random()); }
 }
 const S = () => host.S();
 const fmtV = s => (typeof s.value === 'boolean' ? 'yes' : `${s.value}${s.unit && !/^of /.test(s.unit) ? (s.unit.startsWith('/') || s.unit === '%' || s.unit === '×' ? '' : ' ') + s.unit : s.unit ? ' ' + s.unit : ''}`);
@@ -69,6 +73,8 @@ export async function refresh({ force = false } = {}) {
   })().finally(() => { busy = null; });
   return busy;
 }
+/** True when today's decision was made before a safety fact or today's check-in changed (js/app.js openOverview waits for a fresh one). */
+export const stale = () => !!last && (last.day !== dayKey(Date.now()) || safetyKey(S()) !== lastSafety);
 /** For js/app.js todayAdjust(): the brain's change in the combine() shape, or null. */
 export const planAdjust = () => BT.planAdjust(last);
 /** Today's decision as last worked out (for Muhammad's on-phone context, js/coach-context.js). Read-only. */

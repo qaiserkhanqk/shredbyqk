@@ -3444,7 +3444,7 @@ const askReadyHere = () => S.prefs?.checkin !== false && !!activeProgram();
 function startFlow() { openOverview(); }
 // One plan before any session starts or resumes (ChatGPT review 02B, 2026-12-12): wait for today's brain decision on a
 // cold start, then refuse to start loaded work on a safety hold. Deep links, reminders and voice all come through here.
-let planWaited = false;
+let planWaited = false; let staleWaited = false;
 function holdGuard() {
   let hold = false; try { hold = !!todayAdjust()?.hold; } catch { /* no brain yet */ }
   if (hold) { toast('Rest today: your check-in or health data says no training. Rehab and mobility are still open.'); renderNext(); }
@@ -3452,6 +3452,8 @@ function holdGuard() {
 }
 function openOverview() {
   if (!planWaited && !dayBrainUI.decision?.()) { planWaited = true; return Promise.resolve(dayBrainUI.refresh?.()).catch(() => null).then(() => openOverview()); }
+  // 23 Dec 2026: a check-in or safety fact changed since today's decision was made: decide again first, once (js/brain-today-ui.js stale).
+  if (!staleWaited && dayBrainUI.stale?.()) { staleWaited = true; return Promise.resolve(dayBrainUI.refresh?.()).catch(() => null).then(() => { try { openOverview(); } finally { staleWaited = false; } }); }
   if (holdGuard()) return;
   const ids = todayItems().map(x => x[0]); if (!ids.length) return runFlow();
   ovChange = false;
@@ -6901,6 +6903,7 @@ function setTodayFeel(feel) {
   if (S.checkin?.day === todayKey()) delete S.checkin; // today's weights follow the new answer
   delete S.readyOffer; // a new answer is a new offer: an earlier "make today easier" does not carry over to it
   persist(); renderReady();
+  try { dayBrainUI.refresh?.(); } catch { /* the overview also waits for a fresh decision */ }
 }
 $$('[data-feel]').forEach(b => b.onclick = () => {
   setTodayFeel(b.dataset.feel);

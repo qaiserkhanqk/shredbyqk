@@ -30,8 +30,8 @@ export const CONDITIONS = Object.freeze([
   { id: 'joint', label: 'Joint or back problem', about: 'A long-term joint, bone or back problem.', ask: true }, // NEW
   { id: 'liver', label: 'Liver', about: 'A liver condition a doctor has told you about.', ask: true },
   { id: 'pregnant', label: 'Pregnant or breastfeeding', about: 'Pregnant now, or breastfeeding.', ask: true, women: true, adult: true },
-  { id: 'endometriosis', label: 'Endometriosis', about: 'Endometriosis a doctor has diagnosed.', ask: true, women: true }, // NEW (mind and cycle helper, 23 Dec 2026): read by js/cycle-care.js only, to word a painful day; never changes a plan by itself
   { id: 'other', label: 'Other', about: 'Something else a doctor has told you about.', ask: true }, // NEW
+  { id: 'endometriosis', label: 'Endometriosis', about: 'Endometriosis a doctor has diagnosed.', ask: false, under: 'other', women: true }, // follow-up shown once Other is ticked, so the first sign-up view stays within its word limit (merge, 23 Dec 2026). NEW (mind and cycle helper, 23 Dec 2026): read by js/cycle-care.js only, to word a painful day; never changes a plan by itself
   // Training ids (23 Dec 2026, training helper; read by js/train-guard.js). Follow-up chips, not first-view chips:
   // `under` names the chip that brings each one up in the health question (sign-up and Me), so the first view of the
   // sign-up step stays as short as it was. exerciseCleared is never a chip: only the doctor-clearance record sets it

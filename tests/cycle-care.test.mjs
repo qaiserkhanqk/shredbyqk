@@ -29,7 +29,7 @@ check('ordinary day: nothing', CC.hardDay({ day: { pain: 'mild', energy: 'usual'
 check('low mood face alone counts', CC.kindsOf({ mood: 2 }).join() === 'lowMood' && CC.kindsOf({ mood: 3 }).length === 0);
 { const h = CC.hardDay({ day: { pain: 'moderate' }, flags: new Set(['endometriosis']) });
   check('endometriosis declared: one pacing line, her doctor\'s plan first, no condition named as a cause', h.helps.some(x => x.id === 'endo') && /Your doctor's plan comes first/.test(h.helps.find(x => x.id === 'endo').text)); }
-check('endometriosis is a declarable condition in the shared health profile', CONDITIONS.some(c => c.id === 'endometriosis' && c.ask && c.women) && hasFlag({ profile: { healthFlags: ['endometriosis'] } }, 'endometriosis'));
+check('endometriosis is a declarable condition in the shared health profile', CONDITIONS.some(c => c.id === 'endometriosis' && (c.ask || c.under) && c.women) /* 23 Dec 2026 (merge): offered once Other is ticked, so the first sign-up view keeps its word limit */ && hasFlag({ profile: { healthFlags: ['endometriosis'] } }, 'endometriosis'));
 check('pregnancy or after a birth: no training offer from here', (h => !h.ease.offer && !h.ease.rest)(CC.hardDay({ day: { pain: 'severe' }, situation: { pregnant: true } })));
 check('honest about phases: says it follows today, not the calendar', /not the calendar/.test(CC.WHY) && /weak evidence/.test(CC.WHY) && /32661839/.test(CC.SOURCES.phase.ref) && /37033884/.test(CC.SOURCES.phase.ref));
 check('every line has a source marked cited or J', Object.values(CC.SOURCES).every(s => ['cited', 'J'].includes(s.basis) && s.ref) && ['heat', 'movement', 'appetite', 'breathing', 'bloodCount'].every(k => /PMID|NICE/.test(CC.SOURCES[k].ref)));

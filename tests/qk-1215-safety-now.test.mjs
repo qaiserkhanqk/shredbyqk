@@ -38,5 +38,8 @@ S.profile.healthFlags = ['Doctor said rest'];
 check('a new health flag invalidates the cached decision', safetyKey(S) !== k2);
 check('unchanged state keeps the cache', safetyKey(S) === safetyKey(S));
 
+// 23 Dec 2026: a corrected check-in today invalidates the cached decision (Home and Training must agree at once).
+{ const S2 = { profile: {}, readiness: [{ at: Date.now(), sleepH: 5, fatigue: 6, stress: 6, soreness: 6, sleepQ: 6 }] }, kA = safetyKey(S2); S2.readiness = [{ at: Date.now(), feel: 'great' }];
+  check('a changed check-in today invalidates the cached decision', safetyKey(S2) !== kA && safetyKey(S2) === safetyKey(S2)); }
 console.log(fail ? `qk-1215-safety-now: ${fail} FAILED` : 'qk-1215-safety-now: all pass');
 process.exit(fail ? 1 : 0);
