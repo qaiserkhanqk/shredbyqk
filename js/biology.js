@@ -1,4 +1,4 @@
-import { visibleTests, liveFitAge } from './fitnessage.js';
+import { visibleTests, liveFitAge, bandOf, bandShort, BANDS } from './fitnessage.js';
 // "Know your biology" (Longevity overview, QK 2026-12-10): one compact tile per thing the app already measures, with
 // the latest value or status, a direction arrow against the reading before, the date it was last checked, and where
 // to open it. Pure (tests/biology.test.mjs). Wording rules: these are patterns in the person's own readings. No health
@@ -24,7 +24,9 @@ function fitage(S) {
   // Same last confirmed value and date as the detail screen; silence never changes it, it only says an update is due.
   const due = a ? !!liveFitAge(xs, S.sessions || [])?.needsUpdate : false;
   return { id: 'fitage', title: 'Fitness age', go: 'fitage', at: a?.at ?? null,
-    value: a ? `${a.fitnessAge}` : null, unit: a ? 'years' : '', sub: a && a.age ? `Your age ${a.age}${due ? ' · update due' : ''}` : due ? 'Update due' : null, dir: a && b ? dir(b.fitnessAge, a.fitnessAge) : null, prevAt: a && b ? b.at : null, source: 'Your fitness tests' };
+    // 23 Dec 2026 (audit 04 finding 8): one method. The row shows the nearest age GROUP, as the four results do, not a
+    // whole-year age. The arrow moves only when the group changes: a year or two either way is noise.
+    value: a ? bandShort(bandOf(a)) : null, unit: a ? 'group' : '', sub: a && a.age ? `Your age ${a.age}${due ? ' · update due' : ''}` : due ? 'Update due' : null, dir: a && b ? dir(BANDS.indexOf(bandOf(b)?.bands[0]), BANDS.indexOf(bandOf(a)?.bands[0])) : null, prevAt: a && b ? b.at : null, source: 'Your fitness tests' };
 }
 function heart(S) {
   const v = lastOf(S.vitals || []), hrv = v.filter(x => x.kind === 'hrv' && x.rmssd > 0);

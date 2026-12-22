@@ -56,6 +56,7 @@ export const pushupTarget = (age = 35, sex = 'male') => Math.round(Math.max(sex 
  */
 export function domains(d = {}) {
   const have = x => x != null && Number.isFinite(+x), avg = xs => { const v = xs.filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  // [J] 60 points at your own age, 4 points per year either way: our own scale, no published source (23 Dec 2026).
   const cardio = have(d.fitnessAge) && have(d.age) ? clamp(60 + 4 * (d.age - d.fitnessAge)) : null;
   const strength = avg([have(d.pushups) ? clamp(d.pushups / pushupTarget(d.age, d.sex) * 100) : null, have(d.strengthPerWeek) ? clamp(d.strengthPerWeek / 2 * 100) : null]);
   const balance = avg([have(d.srt) ? clamp(d.srt * 10) : null, have(d.oneLeg) ? clamp(d.oneLeg * 10) : null]);

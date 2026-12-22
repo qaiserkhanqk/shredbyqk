@@ -6,6 +6,7 @@
 // source references, sample date or window, coverage, freshness, holds, an approved explanation and one action.
 // Missing is never zero. Evidence category per rule: [P] published method (source in the comment),
 // [Q] QK design choice (reason and test named), [H] hypothesis (off). docs/longevity/scoring-catalogue.md lists them.
+import { EQ as FA_EQ, REF as FA_REF, BANDS as FA_BANDS, nearestBand as faNearestBand } from './fitnessage.js';
 
 /* ---------------------------------------------------------------- shared ---------------------------------------------------------------- */
 export const STATUS = Object.freeze(['no-data', 'partial', 'needs-confirmation', 'ready', 'historical', 'pending-correction', 'conflict', 'hidden', 'ineligible', 'urgent-hold']);
@@ -144,9 +145,10 @@ export function bioHistory(cols, ageFor, ctx = {}) {
 // 5.37 women, never turned into years). [P] Reference means: Loe et al. 2013 PLoS One doi:10.1371/journal.pone.0064319 Table 2.
 // [Q] Display: the nearest reference mean by absolute distance (a QK convention, not a validated personal age).
 export const FIT_METHOD = 'hunt-ecrf-nearest-band', FIT_VERSION = 'v1';
-export const FIT_EQ = Object.freeze({ male: { c: 105.91, age: 0.334, waist: 0.402, rhr: 0.144, pa: 3.102 }, female: { c: 78.0, age: 0.297, waist: 0.27, rhr: 0.11, pa: 2.674 } });
-export const FIT_BANDS = Object.freeze(['20–29', '30–39', '40–49', '50–59', '60–69', '70+']);
-export const FIT_REF = Object.freeze({ male: [54.4, 49.1, 47.2, 42.6, 39.2, 35.3], female: [43.0, 40.0, 38.4, 34.4, 31.1, 28.3] });
+// 23 Dec 2026: one method. The equation, the reference means and the nearest-group rule live in js/fitnessage.js only.
+export const FIT_EQ = Object.freeze({ male: Object.freeze({ ...FA_EQ.male }), female: Object.freeze({ ...FA_EQ.female }) });
+export const FIT_BANDS = FA_BANDS;
+export const FIT_REF = Object.freeze({ male: Object.freeze(FA_REF.male.map(([, m]) => m)), female: Object.freeze(FA_REF.female.map(([, m]) => m)) });
 export const FIT_AGE_MIN = 20, FIT_AGE_MAX = 90; // Loe 2013 reference ages; outcome cohort 30–74 is a separate limitation.
 /** PA from the past year's usual activity [P Nauman]: moderate ≥30 min/day on ≥5 days (≥150 min/week) or vigorous ≥20
  *  min/day on ≥3 days (≥75 min/week). Answers: { modDays, modMinPerDay, vigDays, vigMinPerDay } or { unknown: true }. */
@@ -162,16 +164,8 @@ export function paFrom(a) {
   return md !== null && mm !== null && vd !== null && vm !== null ? 0 : null;
 }
 export const ecrf = ({ sex, age, waistCm, rhr, pa }) => { const e = FIT_EQ[sex]; return e.c - e.age * age - e.waist * waistCm - e.rhr * rhr + e.pa * pa; };
-/** Nearest reference band. Ties (within 1e-9) → both bands; beyond the ends → outside. */
-export function nearestBand(v, sex) {
-  const r = FIT_REF[sex];
-  if (v > r[0]) return { kind: 'above-highest', bands: [FIT_BANDS[0]], label: 'Above the highest group average' };
-  if (v < r[r.length - 1]) return { kind: 'below-lowest', bands: [FIT_BANDS[r.length - 1]], label: 'Below the lowest group average' };
-  const d = r.map(m => Math.abs(v - m)), min = Math.min(...d);
-  const idx = d.map((x, i) => (Math.abs(x - min) <= 1e-9 ? i : -1)).filter(i => i >= 0);
-  if (idx.length > 1) return { kind: 'between', bands: idx.map(i => FIT_BANDS[i]), label: `Between the ${idx.map(i => FIT_BANDS[i]).join(' and ')} groups` };
-  return { kind: 'band', bands: [FIT_BANDS[idx[0]]], label: `Similar to the ${FIT_BANDS[idx[0]]} group average` };
-}
+/** Nearest reference band (js/fitnessage.js nearestBand). */
+export const nearestBand = faNearestBand;
 /**
  * @param a { sex, age (completed years on test day), waistCm, waistProtocol, rhr, rhrProtocol: 'seated-rest' required,
  *            activity: answers for paFrom, date, pregnant }

@@ -136,7 +136,7 @@ export function weekScore(S, ws = null, now = Date.now(), opts = {}) {
 
   const fa = visibleTests(S, Math.min(now,we-1)).at(-1);
   const faFresh = fa && we - fa.at < 45 * DAY;
-  parts.fitness = faFresh ? Math.round(Math.max(0, Math.min(MAX.fitness, MAX.fitness * (10 - (fa.fitnessAge - fa.age)) / 20))) : 0; // 10 years younger = full, 10 older = 0
+  parts.fitness = faFresh ? Math.round(Math.max(0, Math.min(MAX.fitness, MAX.fitness * (10 - (fa.fitnessAge - fa.age)) / 20))) : 0; // [J] 10 years younger = full, 10 older = 0; estimate counts for 45 days. Our own scale, no published source.
 
   // One check-in per day (the last of the day), each answer validated on its own.
   const days = [...ev.checks.values()];

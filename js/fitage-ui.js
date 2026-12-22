@@ -151,9 +151,14 @@ function calculate() {
 function show(t, prev, note = '') {
   const box = $('#faResult'); box.hidden = false;
   const change=prev ? t.fitnessAge-prev.fitnessAge : null;
-  box.innerHTML = `<span class="eyebrow">${esc(note)}</span><div class="fa-big"><span class="num">${t.fitnessAge}</span><b>Estimated fitness age</b></div>${(r => r ? `<p class="muted small">${esc(r.text)}</p>` : '')(fitnessAgeRange({ vo2: t.vo2, sex: t.sex }))}
+  // 23 Dec 2026 (audit 04 finding 8): one method. The headline is the nearest age group, as on Longevity; the whole-year
+  // figure follows as "as one number", with its range.
+  const band = FA.bandOf(t), pb = prev ? FA.bandOf(prev) : null;
+  box.innerHTML = `<span class="eyebrow">${esc(note)}</span><div class="fa-big"><span class="num" id="faBand">${esc(FA.bandShort(band) || '')}</span><b>Fitness age group</b></div>
+    <p class="small" style="margin:0" id="faBandLine">${esc(band?.label || '')}${Number.isFinite(+t.vo2) ? `, from an estimated fitness of ${(+t.vo2).toFixed(1)} mL/kg/min` : ''}.</p>
+    <p class="muted small" id="faOne">As one number: about <span id="faYears">${t.fitnessAge}</span>.</p>${(r => r ? `<p class="muted small">${esc(r.text)}</p>` : '')(fitnessAgeRange({ vo2: t.vo2, sex: t.sex }))}
     <p class="muted small">Activity answer · ${t.active === true?'Yes':t.active === false?'No':'Unavailable'}${t.activityConfirmed?'':' (older record, confirmation unknown)'}</p>
-    ${change==null?'':`<p class="small">Change since last estimate · ${change>0?'+':''}${change} years</p>`}
+    ${change==null?'':`<p class="small" id="faChange">Since your last estimate: ${pb && band && pb.bands[0] !== band.bands[0] ? `group ${esc(FA.bandShort(pb))} to ${esc(FA.bandShort(band))}` : 'same group'}. A year or two either way is noise.</p>`}
     <p class="muted small">Changing the activity answer can shift the estimate sharply, even when your other measurements stay the same.</p>`;
 }
 
@@ -162,7 +167,7 @@ function renderHistory() {
   el.hidden = T.length < 2; if (T.length < 2) return;
   const W = 300, H = 70, ages = T.map(t => t.fitnessAge), lo = Math.min(...ages) - 2, hi = Math.max(...ages) + 2;
   const x = i => 10 + i * (W - 20) / (T.length - 1), y = a => 8 + (a - lo) / (hi - lo) * (H - 16);
-  el.innerHTML = `<span class="eyebrow">Your Fitness Age over time</span><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Fitness age trend"><polyline fill="none" stroke="var(--z2)" stroke-width="2.5" points="${T.map((t, i) => `${x(i)},${y(t.fitnessAge)}`).join(' ')}"/>${T.map((t, i) => `<circle cx="${x(i)}" cy="${y(t.fitnessAge)}" r="3.5" fill="var(--z2)"/>`).join('')}</svg>
+  el.innerHTML = `<span class="eyebrow">Your estimate over time, as one number</span><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Fitness age trend"><polyline fill="none" stroke="var(--z2)" stroke-width="2.5" points="${T.map((t, i) => `${x(i)},${y(t.fitnessAge)}`).join(' ')}"/>${T.map((t, i) => `<circle cx="${x(i)}" cy="${y(t.fitnessAge)}" r="3.5" fill="var(--z2)"/>`).join('')}</svg>
     <p class="muted small" style="margin:0">${T.map(t => `${new Date(t.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}: ${t.fitnessAge}`).join(' · ')}</p>`;
 }
 

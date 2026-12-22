@@ -82,7 +82,8 @@ fs.mkdirSync(OUT, { recursive: true });
     check('3 complete: every button at least 44 px tall', small.length === 0, small.join(' | '));
     await p.click('[data-lg4=bio]'); await p.waitForTimeout(300); t = await text('#lgFour');
     check('3 detail: compares age on the sample date with the estimate', /Age on 10 Dec 2026[\s\S]*50[\s\S]*Blood-based estimate[\s\S]*46/.test(t), t);
-    check('3 detail: says it cannot tell a body change', /cannot tell you that your body changed/.test(t), t);
+    // 23 Dec 2026: deliberate change (audit 04 finding 7, fewer words). The limits are now one line shown with every estimate.
+    check('3 detail: limits shown with the estimate (US research; what throws it off; a gap is not a body change)', /based on US research/.test(t) && /Anaemia, an infection or a hard training week/.test(t) && /not a change in your body/.test(t), t);
     check('3 detail: focus moves to the heading', await p.evaluate(() => document.activeElement?.tagName === 'H2'));
     await p.click('[data-lg4back]'); await p.waitForTimeout(250);
     check('3 back: focus returns to the Biological Age tile', await p.evaluate(() => document.activeElement?.dataset?.lg4 === 'bio'));

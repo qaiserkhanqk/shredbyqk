@@ -8,7 +8,7 @@
 // Words describe her own readings and dates only: never good or bad health, never a cause, never a diagnosis.
 const DAY = 864e5;
 // How long before a check counts as due again (days). Bloods follows the bloods loop's own interval when it gives one.
-// Re-check intervals in days: our judgement (no source), for a clinician to review (14 Dec 2026 health audit).
+// [J] Re-check intervals in days: our own judgement, no published source. Listed for review in docs/audit/2026-12-22/fixes-longevity.md.
 export const RECHECK = Object.freeze({ fitage: 30, heart: 14, skin: 21, hair: 28, bloods: 90, body: 28 });
 
 const weeks = d => (d >= 60 ? `${Math.round(d / 30)} months` : d >= 14 ? `${Math.round(d / 7)} weeks` : `${d} days`);
