@@ -6,6 +6,7 @@
 // Honesty rules kept here: every number comes from a saved record, or the slot says it is empty; nothing is graded,
 // combined or turned into a "younger" age; illustrations are labelled; a clinician's value is never mixed with an
 // estimate; nothing on these panels can move a rehab phase or change a plan. Pure readers: js/studio-health-data.js.
+import { alertsHTML } from './bloodalerts-ui.js';
 import * as D from './studio-health-data.js';
 import * as G from './studio-gaps-data.js';
 import { mountPlayer, kneeAdapter, heartAdapter, neuronAdapter } from './studio-4d.js';
@@ -243,21 +244,21 @@ function bloodsPage(box, ctx) {
   clearPlayers(box);
   const S = ctx.S, body = D.bloodBody(S.longevity?.bloods || [], { now: ctx.now, sex: S.profile?.sex });
   if (!body.total) {
-    box.innerHTML = `<div class="st-card st-empty" data-st="bloods-empty"><p class="st-note">No blood results saved yet. Add a lab report or type the results in; nothing is read until you confirm each one.</p>
+    box.innerHTML = `${alertsHTML(S, { now: ctx.now, where: 'studio', values: false })}<div class="st-card st-empty" data-st="bloods-empty"><p class="st-note">No blood results saved yet. Add a lab report or type the results in; nothing is read until you confirm each one.</p>
       <button type="button" class="st-cta" data-stfocus="#lgBloods">Add blood results</button></div>
       ${body.unreadable.length ? unreadableHTML(body.unreadable) : ''}`;
     return wire(box, ctx);
   }
   const reg = ui.bloodRegion && (ui.bloodRegion === 'lungs' ? { id: 'lungs' } : body.regions.find(r => r.id === ui.bloodRegion));
-  box.innerHTML = `
+  box.innerHTML = `${alertsHTML(S, { now: ctx.now, where: 'studio', values: !ui.share })}
   <div class="st-body" data-st="body"><div class="st-body-in"><img class="st-hero-img" src="${IMG.body}" alt="" decoding="async"><span class="st-tag">Illustrative anatomy</span>
     ${calloutsHTML(body.callouts)}</div></div>
   <div class="st-actions"><button type="button" class="st-ghost" data-st="share" aria-pressed="${ui.share}">${ui.share ? 'Show my values' : 'Share view (no values)'}</button><button type="button" class="st-ghost" data-stfocus="#lgBloods">Add or edit results</button></div>
   <div data-st="region">${reg ? regionHTML(reg, ctx) : '<p class="st-note">Tap an area to see the saved results behind it, or use the full list below.</p>'}</div>
-  <section class="st-card" data-st="all-results"><h3 class="st-h3">All saved results</h3>${ui.share ? sharedListHTML(body) : body.regions.map(r => `<h4 class="st-h4">${esc(r.label)}</h4><ul class="st-list">${D.regionAt(r, '9999-12-31').map(rowHTML).join('')}</ul>`).join('')}
+  <section class="st-card" data-st="all-results"><h3 class="st-h3">All saved results</h3>${ui.share ? D.shareHTML(S, { now: ctx.now }) : body.regions.map(r => `<h4 class="st-h4">${esc(r.label)}</h4><ul class="st-list">${D.regionAt(r, '9999-12-31').map(rowHTML).join('')}</ul>`).join('')}
     ${!ui.share && body.unreadable.length ? unreadableHTML(body.unreadable) : ''}
     <p class="st-note">${body.lungsAssessed ? '' : 'Lung function not assessed: no lung test is saved. '}Results describe the test, not how an organ works.</p></section>
-  ${vo2HTML(S)}`;
+  ${ui.share ? '' : vo2HTML(S)}`;
   wire(box, ctx);
   box.querySelectorAll('[data-region]').forEach(b => { b.onclick = () => { ui.bloodRegion = ui.bloodRegion === b.dataset.region ? null : b.dataset.region; ui.bloodDay = null; bloodsPage(box, ctx); box.querySelector('[data-st=region]')?.scrollIntoView?.({ block: 'nearest' }); }; });
   box.querySelector('[data-st=share]').onclick = () => { ui.share = !ui.share; bloodsPage(box, ctx); };
@@ -288,7 +289,6 @@ const rowHTML = r => `<li class="st-result"><span><b>${esc(r.name)}</b> <span da
   <span class="st-note">${esc(r.confirmed)} · ${esc(r.clinician)} · ${esc(r.source)}</span>
   ${r.id && r.at != null ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="result:${esc(r.id)}@${esc(String(r.at))}">Ask QK about this result</button>` : ''}</li>`; // 20 Dec 2026 (area gaps): reference only (js/askqk.js); QK asks permission first
 const unreadableHTML = rows => `<h4 class="st-h4">Needs checking</h4><ul class="st-list" data-st="unreadable">${rows.map(r => `<li><b>${esc(r.name)}</b><span class="st-note">${esc(r.why)}</span></li>`).join('')}</ul>`;
-const sharedListHTML = body => `<ul class="st-list" data-st="shared">${body.regions.map(D.sharedRegion).map(s => `<li><b>${esc(s.label)}</b><span class="st-note">${esc(s.tests.join(', '))} · ${s.days.length} report day${s.days.length === 1 ? '' : 's'}</span></li>`).join('')}</ul><p class="st-note">Share view hides every value, unit and range.</p>`;
 function regionHTML(reg, ctx) {
   if (reg.id === 'lungs') return `<div class="st-card" data-st="lungs"><h3 class="st-h3">Lungs</h3><p>Lung function not assessed.</p><p class="st-note">No lung test (such as spirometry) is saved. Blood results do not measure the lungs.</p></div>`;
   const i = Math.max(0, ui.bloodDay ? reg.days.indexOf(ui.bloodDay) : reg.days.length - 1), day = reg.days[i];
@@ -310,7 +310,7 @@ function longevityPage(box, ctx) {
   const vit = [...(S.vitals || [])].filter(v => Number.isFinite(v?.at)).sort((a, b) => b.at - a.at)[0];
   const fa = [...(S.fitage || [])].filter(v => Number.isFinite(v?.at)).sort((a, b) => b.at - a.at)[0];
   const row = (go, name, val, src) => `<button type="button" class="st-row" data-stgo="${go}"><span><b>${name}</b><br><span class="st-note">${val}</span></span><span class="st-src">${src}</span></button>`;
-  box.innerHTML = `<section class="st-card st-checkup" data-st="checkup"><p class="st-eyebrow">My check-up</p>
+  box.innerHTML = `${alertsHTML(S, { now, where: 'studio', values: false })}<section class="st-card st-checkup" data-st="checkup"><p class="st-eyebrow">My check-up</p>
     ${row('bloods', 'Blood results', lastBlood ? `Last report ${esc(fmtDay(lastBlood.date))} · ${bl.total} result${bl.total === 1 ? '' : 's'}` : 'None saved', 'Lab or clinic')}
     ${row('vitals', 'Body check', vit ? `Last checked ${esc(ago(vit.at, now))}. Not live.` : 'Not checked yet', 'Phone camera')}
     ${row('fitage', 'Aerobic fitness', fa ? `Last test ${esc(fmtAt(fa.at))}` : 'No test yet', 'Your test')}

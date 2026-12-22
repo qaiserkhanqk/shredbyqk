@@ -119,7 +119,9 @@ export function planSave(log = [], draft, { now = Date.now(), profileName = '' }
   if (!ticked) problems.push('Tick each result that matches your report first.');
   return { ok: !problems.length, problems: [...new Set(problems)], entries: all, log: out, added, same, updated, conflicts, draws, fp: draft.id };
 }
-const sameName = (a, b) => { const n = s => String(s || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(w => w.length > 1); const x = n(a), y = n(b); return !!x.length && !!y.length && x.some(w => y.includes(w)); };
+// A printed name counts as the member's own only when the profile holds a full name (two words or more) and every word
+// of it is printed on the report. A first name alone is shared by too many relatives: then the person is asked.
+const sameName = (a, b) => { const n = s => String(s || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(w => w.length > 1); const x = n(a), y = n(b); return y.length >= 2 && y.every(w => x.includes(w)); };
 export const nameMatches = sameName;
 
 /** Save a checked draft into the app state. Returns the planSave summary; on problems nothing is changed. */

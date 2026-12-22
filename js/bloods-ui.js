@@ -19,6 +19,7 @@ import { cycleDay } from './hair.js';
 import { sectionHTML as hormonesHTML, render as renderHormones } from './hormones-ui.js';
 import * as P from './picture.js';
 import * as IU from './bloodimport-ui.js';
+import { alertsHTML } from './bloodalerts-ui.js';
 import { chartSVG } from './bloodchart.js';
 import * as BT from './bloods-tests.js';
 
@@ -104,6 +105,7 @@ export function renderBloods() {
   const need = latestOrdered(latest).map(r => ({ r, s: statusOf(r, sex) })).filter(x => x.s.need);
   const noRange = latest.filter(r => statusOf(r, sex).word === 'Needs lab range').length; // never "all good" without ranges (13 Dec 2026 review)
   $('#lgBloods').innerHTML = `
+    <div id="bdAlerts">${alertsHTML(S, { where: 'bloods' })}</div>
     <div class="card stack bd-head" id="bdHead">
       ${latest.length ? `<p style="margin:0" id="bdHeadLine"><b>Your last results: ${shortDay(lastAt)}</b>${need.length ? ` · ${need.length} need${need.length === 1 ? 's' : ''} attention` : noRange ? ` · ${noRange} need${noRange === 1 ? 's' : ''} the lab range` : ' · all inside your lab\'s ranges'}</p>`
         : '<p style="margin:0" id="bdHeadLine"><b>No results yet</b></p><p class="muted small" style="margin:0">Blood tests are part of your coaching: your results let us fine-tune your plan.</p>'}

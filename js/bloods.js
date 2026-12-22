@@ -268,6 +268,11 @@ export function resolveConflict(log = [], conflict, keepValue, now = Date.now())
   if (drop.size === (conflict?.entries || []).length) return log.slice();
   return log.map(e => (drop.has(e) ? { ...e, superseded: now, supersededWhy: 'conflict-resolved' } : e));
 }
+/** The person says the two values were two separate blood draws on that day: each gets its own draw, so neither is a conflict. */
+export function splitConflict(log = [], conflict, now = Date.now()) {
+  const es = conflict?.entries || [];
+  return log.map(e => { const i = es.indexOf(e); return i < 0 ? e : { ...e, draw: `split-${dayKey(e.at).replace(/-/g, '')}-${e.id}-${i + 1}`, drawConfirmed: true, edited: now }; });
+}
 /** A correction: the new value replaces the old one, which is kept as superseded history with the time of the change. */
 export function correctEntry(log = [], old, next, now = Date.now()) {
   return log.map(e => (e === old ? { ...e, superseded: now, supersededWhy: 'corrected' } : e)).concat([{ ...next, corrects: old.at, edited: now }]);

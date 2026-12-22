@@ -76,6 +76,15 @@ const row = (d, id) => d.collections.flatMap(c => c.rows).find(r => r.id === id)
   check('units: 92 mg/dL and 5.1 mmol/L are the same glucose', Math.abs(mg.si - mm.si) < 0.02, [mg.si, mm.si]);
 }
 
+/* ---- 3b. Whose report: a shared word or a first name alone is not a match ---- */
+{
+  check('full profile name printed on the report → match', I.nameMatches('MR. TEST PATIENT ALPHA', 'Test Patient Alpha'));
+  check('another person sharing two words → no match', !I.nameMatches('Test Patient Beta', 'Test Patient Alpha'));
+  check('first name only in the profile → always asked', !I.nameMatches('OMAR KHAN', 'Omar'));
+  check('same family name, different person → no match', !I.nameMatches('Ali Khan', 'Omar Khan'));
+  check('no name on file → no match', !I.nameMatches('Ali Khan', ''));
+}
+
 /* ---- 4. Two visits in one file → two draws; neither overwrites the other ---- */
 {
   const S = state(), d = tickAll(I.draftFrom(TWO_VISITS, { now }));

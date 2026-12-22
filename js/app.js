@@ -2,6 +2,7 @@
 import * as NOCAL from './nocal.js'; // 19 Dec 2026: one calorie-free rule (sign-up choice or settings)
 import { askSupport, supportState, supportDelivered, supportAcknowledged, ackCovers, SUPPORT_TOAST } from './dash.js'; // support request: 'sent' only after the server has it (13 Dec 2026 review, coach.md C1)
 import * as OP from './ownerpreview.js';
+import { installAlerts, paintAlerts } from './bloodalerts-ui.js'; // one safety banner for blood results on every screen (22 Dec 2026)
 import { crisisLine as localHelp } from './safety.js';
 import { videoHtml } from './exvideos.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
@@ -1320,6 +1321,7 @@ setInterval(() => { if (dayKey(Date.now()) !== hsDay) hsRefresh(); }, 60e3);
 function renderToday() {
   // One current context before anything on Home is drawn (owner's brief §4): never yesterday's step, never none.
   try { buildHomeCtx(readyLevelNow()); } catch (e) { console.warn('home context', e); }
+  try { paintAlerts($('#baToday'), S, { where: 'today' }); } catch (e) { console.warn('blood alerts', e); }
   try { QSUI.render(); } catch (e) { console.warn('quick start', e); }
   try { renderObFinish(); } catch (e) { console.warn('finish set-up', e); }
   try { meInitial(); } catch {}
@@ -9185,6 +9187,9 @@ function studioPaint(id = $('.screen.on')?.id) {
   if (!isStudio() || !ST_HOME.has(id)) return;
   (stHomeMod ||= import('./studio-home.js')).then(m => { if ($('.screen.on')?.id === id) m.paint(id, studioApi()); }).catch(e => console.warn('studio home', e));
 }
+// The blood-results banner's buttons (js/bloodalerts-ui.js): open Blood results, or settle a conflict, then redraw.
+installAlerts({ S: () => S, persist: () => persist(), toast: m => toast(m), tab: id => tab(id),
+  repaint: () => { try { renderToday(); } catch (e) { console.warn('home', e); } const on = document.querySelector('.screen.on')?.id; if (['bloods', 'longevity'].includes(on)) tab(on, 'replace'); studioRepaint(); } });
 function studioRepaint() { if (!isStudio()) return; clearTimeout(stHomeT); stHomeT = setTimeout(() => studioPaint(), 60); }
 function studioApi() {
   return studioApi.v ||= {

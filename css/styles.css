@@ -3160,7 +3160,7 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 .bi-row { align-items: flex-start; }
 .bi-row.bi-check { border-left: 3px solid var(--warn); padding-left: 8px; }
 .bi-body { display: grid; gap: 4px; min-width: 0; flex: 1; }
-.bi-snip { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .74rem; line-height: 1.35; color: var(--muted); background: rgba(var(--glow-rgb), .05); border-radius: 6px; padding: 4px 6px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.bi-snip { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .74rem; line-height: 1.35; color: var(--muted); background: rgba(var(--glow-rgb), .05); border-radius: 6px; padding: 4px 6px; overflow-wrap: anywhere; white-space: normal; }
 .bi-snip mark { background: rgba(var(--glow-rgb), .28); color: inherit; border-radius: 3px; padding: 0 2px; font-weight: 700; }
 .bi-note { color: var(--warn); }
 .bi-note.bi-serious { color: var(--bad); font-weight: 700; }
@@ -3174,3 +3174,6 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 .bi-pic-bar .linkbtn { min-width: 44px; min-height: 44px; justify-content: center; }
 .bi-other { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; overflow-wrap: anywhere; }
 .lg-found input[type="checkbox"] { flex: none; }
+.ba-alerts { gap: 10px; margin-bottom: 12px; }
+.ba-alerts .ba-open { align-self: flex-start; }
+.ba-choices .ghost { min-height: 44px; }
