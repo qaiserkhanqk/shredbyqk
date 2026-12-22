@@ -58,7 +58,7 @@ function subHTML(m) {
   return `<div class="cm-items">${items(m).map((it, i) => `<div class="cm-item">
       <span class="cm-name">${esc(it.name)}${it.price ? ` <span class="muted small">Rs ${(+it.price).toLocaleString()}</span>` : ''}</span>
       <select data-cmdish="${i}" aria-label="Dish for ${esc(it.name)}">${dishOpts(it.name, it.dish)}</select>
-      <input type="number" min="20" max="5000" inputmode="numeric" data-cmkcal="${i}" value="${it.kcal || ''}" placeholder="${rowKcal({ ...it, kcal: null }) ?? ''}" aria-label="Calories for ${esc(it.name)} (empty = estimate)">
+      <input type="number" min="20" max="5000" inputmode="numeric" data-cmkcal="${i}" value="${esc(it.kcal || '')}" placeholder="${rowKcal({ ...it, kcal: null }) ?? ''}" aria-label="Calories for ${esc(it.name)} (empty = estimate)">
       <button type="button" class="cdp-x" data-cmdel="${i}" aria-label="Remove ${esc(it.name)}">✕</button></div>`).join('')}</div>
     <p class="muted small" style="margin:4px 0">Calories left empty use the dish estimate (shown faint). Type a number only if the menu printed one.</p>
     <label class="field">Note to the client if you turn it down (optional)<input id="cmNote" maxlength="300" placeholder="e.g. Photo too blurry, please retake"></label>
@@ -145,4 +145,4 @@ function onSheetChange(e) {
   if (a.vson != null) { M.sheet.rows[+a.vson].on = e.target.checked; renderSheet(); }
   if (a.vsdish != null) { const r = M.sheet.rows[+a.vsdish]; r.dish = e.target.value || null; r.on = !!r.dish; renderSheet(); }
 }
-export const _test = { M, estimate };
+export const _test = { M, estimate, subHTML };
