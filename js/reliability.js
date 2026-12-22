@@ -34,3 +34,35 @@ export function loadNotice(store, { toast, now = () => new Date() } = {}) {
 export const SAVE_FAILED = 'This phone would not save your last change: its storage may be full, or private browsing is on. What you saved before is still here. Free some space and carry on; the app tries again each time you change something.';
 /** The phone refused a save (storage full, private mode): said once a session by the caller. */
 export function saveNotice({ toast } = {}) { say(SAVE_FAILED, [], toast); }
+
+/* ---------- App updates (22 Dec 2026): see the comment above the install handler in sw.js ---------- */
+/**
+ * Registers the service worker and brings a new build in without mixing old and new files:
+ *   • a build that finished downloading while the app is still starting (first 15 s, nothing tapped yet) is applied
+ *     at once and the page reloads itself;
+ *   • later, the member is offered "Update now"; if they carry on, the new build is used the next time the app opens;
+ *   • when the app comes back to the front it asks the server whether there is a newer build (at most every 30 min).
+ * Nothing here runs in the native app (it has no service worker).
+ */
+export function watchUpdates({ nav = globalThis.navigator, win = globalThis, doc = globalThis.document, url = 'sw.js', quietMs = 15000 } = {}) {
+  const sw = nav?.serviceWorker; if (!sw) return null;
+  const t0 = Date.now(), had = !!sw.controller; let touched = false, asked = false, reloading = false, lastCheck = Date.now();
+  const mark = () => { touched = true; };
+  for (const ev of ['pointerdown', 'keydown', 'touchstart']) win.addEventListener?.(ev, mark, { capture: true, passive: true, once: true });
+  const quiet = () => !touched && Date.now() - t0 < quietMs;
+  const reload = () => { if (reloading) return; reloading = true; win.location.reload(); };
+  const offer = apply => {
+    if (quiet()) return apply();
+    if (asked) return; asked = true;
+    say('A new version of the app is ready. It is used the next time you open the app, or now if you prefer.', [{ label: 'Update now', id: 'updateNow', fn: apply }]);
+  };
+  const waiting = reg => { const w = reg.waiting; if (w && sw.controller) offer(() => { asked = true; w.postMessage('skipWaiting'); }); };
+  sw.addEventListener('controllerchange', () => { if (had) reload(); }); // the first install taking control needs no reload
+  sw.addEventListener('message', e => { if (e.data?.type === 'shred-updated') offer(reload); });
+  return sw.register(url).then(reg => {
+    waiting(reg);
+    reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') waiting(reg); }); });
+    doc?.addEventListener('visibilitychange', () => { if (!doc.hidden && Date.now() - lastCheck > 30 * 60e3) { lastCheck = Date.now(); reg.update().catch(() => {}); } });
+    return reg;
+  }).catch(() => null);
+}

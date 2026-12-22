@@ -55,6 +55,8 @@ async function start({ root, latencyMs = 0, kbps = 0 } = {}) {
     const z = /gzip/.test(req.headers['accept-encoding'] || '') ? packed(rel, raw) : null, out = z || raw;
     const head = { 'content-type': TYPES[path.extname(rel)] || 'application/octet-stream', 'content-length': out.length, 'cache-control': 'no-cache' };
     if (z) head['content-encoding'] = 'gzip';
+    head.etag = '"' + require('crypto').createHash('sha1').update(raw).digest('hex').slice(0, 16) + '"'; // as real hosts send: the service worker compares it
+    if (req.method === 'HEAD') { entry.status = 200; res.writeHead(200, head); return res.end(); }
     if (rel === 'sw.js') head['service-worker-allowed'] = '/';
     entry.status = 200; res.writeHead(200, head);
     for (let i = 0; i < out.length; i += 4096) {

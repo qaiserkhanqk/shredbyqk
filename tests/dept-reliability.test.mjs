@@ -26,8 +26,12 @@ ok('the app tells the person when a save fails (persist)', /const saved = store\
 ok('a restore that cannot be saved does not say "Restored"', /if \(!store\.save\(data(, \{ replace: true \})?\)\)/.test(app));
 // Offline shell: install is all or nothing (cache.addAll), so a missing asset keeps the previous version working.
 const sw = read('sw.js');
-ok('the offline shell installs all or nothing (addAll), then takes over', /c\.addAll\(SHELL\)\)\.then\(\(\) => self\.skipWaiting\(\)\)/.test(sw));
-ok('downloaded Quran audio survives an update', /KEEP = \['shred-quran-audio'\]/.test(sw));
+// 22 Dec 2026 (docs/roadmap/reliability.md): install no longer uses cache.addAll (it read through the browser's own
+// cache) and no longer takes over a running page by itself. It is still all or nothing: every file is fetched fresh
+// and the copy is written only when all arrived; tests/sw-update.test.mjs runs that for real. The keep-list gained
+// the worker's own side caches, so the pattern stops after the first name.
+ok('the offline shell installs all or nothing (every file fetched, then written)', /self\.addEventListener\('install', e => e\.waitUntil\(fresh\(\)\.then\(store\)/.test(sw) && /await Promise\.all\(Array\.from\(\{ length: 12 \}, one\)\)/.test(sw) && !/addAll\(/.test(sw));
+ok('downloaded Quran audio survives an update', /KEEP = \['shred-quran-audio'[,\]]/.test(sw));
 // Independent switches that exist today (each off by default). Scoring has its own rules version on every upload.
 // 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"). Was: off by default.
 ok('organ views have their own switch, on', /ORGAN_FLAGS = Object\.freeze\(\{ organViews: true \}\)/.test(read('js/organs.js')));

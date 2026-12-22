@@ -7,7 +7,7 @@
 const path = require('path'), fs = require('fs');
 const { launch, finishSignUp } = require('../tests/browser.cjs');
 const { start, CHROMIUM_ARGS } = require('../tests/lib/slow-server.cjs');
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = process.env.STARTUP_ROOT ? path.resolve(process.env.STARTUP_ROOT) : path.resolve(__dirname, '..'); // STARTUP_ROOT: measure another copy of the app (e.g. an older commit)
 const FAST = process.env.STARTUP_FAST === '1', OUT = process.env.STARTUP_JSON || null;
 const LINK = FAST ? { latencyMs: 0, kbps: 0 } : { latencyMs: 400, kbps: 400 }, CPU = FAST ? 1 : 4;
 const USABLE = () => { const d = document.querySelector('#dateLine'), w = document.querySelector('#welcome'); return !!d && d.textContent.trim() !== '' && (!w || w.hidden || getComputedStyle(w).display === 'none'); };

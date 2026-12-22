@@ -1,6 +1,7 @@
-// Offline support: the app shell and the default model are cached at install, so the app opens with no
-// signal at the gym. App code (HTML, JS, CSS) is network-first: online, every deploy reaches the phone on
-// its next open; offline, the cached copy is used. Models and audio are cache-first (large, rarely change).
+// Offline support: the whole app is installed as one build, so it opens at once with or without signal.
+// 22 Dec 2026 (docs/roadmap/reliability.md): app code is served from the installed build; a new build is fetched
+// whole in the background and takes over when the page says it is safe (was network-first, which downloaded the app
+// again on every open and could mix old and new files). Models and audio are cache-first (large, rarely change).
 const CACHE = 'shred-qk-v312';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
@@ -18,6 +19,7 @@ const SHELL = [
   'css/coach.css',
   'css/move.css',
   'manifest.webmanifest',
+  'icons/favicon-32.png', // index.html asks for it on every open (found by the reach check in tests/sw.test.mjs, 22 Dec 2026)
   'icons/icon.svg',
   'icons/mark.svg',
   'icons/icon-192.png',
@@ -566,10 +568,78 @@ const SHELL = [
   'js/walking.js',
   'js/fuse3d.js'
 ];
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
+/* ---------- Install, update and serving (reliability, 22 Dec 2026: docs/roadmap/reliability.md) ----------
+ * What was wrong (measured and reproduced in tests/sw-update.cjs):
+ *   • app code was network-first, so every open downloaded all of it again (about 390 files, 2.6 MB compressed) before
+ *     Home could be used: about a minute on a weak 3G signal, every time, although a full copy was on the phone;
+ *   • answers from the network were written into the installed copy file by file. After a deploy the copy on the phone
+ *     became part old, part new; opened later with no signal, a new app.js could meet an old module and not start;
+ *   • a new version took over a page that was still running the old one (skipWaiting on install).
+ * Now the installed copy is one complete build and is never changed piece by piece:
+ *   • install: every file is fetched fresh (never from the browser's own cache) and the copy is written only when
+ *     ALL of them arrived. One failed file = nothing written, the version in use carries on, the browser tries again;
+ *   • serving: files of the build come from the installed copy (instant, the same with or without signal). Only files
+ *     outside the build (Studio styles, fonts, images loaded on first use) go to the network and are kept after;
+ *   • update: a new build waits until the page says it is safe (js/reliability.js: straight away while the app is
+ *     starting, otherwise the member is offered "Update now", otherwise the next time the app is opened). The old
+ *     build serves the running page until then, so old and new files are never mixed;
+ *   • if a deploy forgot to change CACHE, the copy would never update. So on each open the worker compares the
+ *     server's index.html and js/app.js (headers only) with the copy; if they differ it fetches the whole build again,
+ *     tells the page, and swaps it in when a page next starts to load.
+ */
+const fresh = async () => {
+  const urls = [...new Set(SHELL)], got = new Array(urls.length); let i = 0;
+  // Each file is read to its end here, so a download that breaks half-way fails the install instead of the copy.
+  const one = async () => { while (i < urls.length) { const n = i++, r = await fetch(new Request(urls[n], { cache: 'reload' })); if (!r.ok) throw new Error(`${urls[n]}: HTTP ${r.status}`); got[n] = [urls[n], new Response(await r.arrayBuffer(), { status: 200, headers: r.headers })]; } };
+  await Promise.all(Array.from({ length: 12 }, one)); // 12 at a time: gentle on a weak link, every file must arrive
+  return got;
+};
+const store = async entries => { const c = await caches.open(CACHE); await Promise.all(entries.map(([u, r]) => c.put(u, r))); };
+self.addEventListener('install', e => e.waitUntil(fresh().then(store).then(() => { if (!self.registration.active) return self.skipWaiting(); /* first install: nothing older is running */ })));
+self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipWaiting(); });
 // Caches the person chose to keep (a surah downloaded for offline, js/surahplay.js) survive app updates.
-const KEEP = ['shred-quran-audio'];
+const EXTRA = CACHE + '-extra', STAGED = CACHE + '-staged', META = 'shred-sw-meta'; // files outside the build, loaded on first use; a re-fetched build waiting its turn; when the copy was last checked
+const KEEP = ['shred-quran-audio', EXTRA, STAGED, META];
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && !KEEP.includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+// A deploy that did not change CACHE: compare two files by their headers, at most once every ten minutes; a full
+// re-download at most once a day (a host whose headers change by themselves must not make the phone download the app
+// over and over).
+let checkedAt = 0, healing = null;
+const tag = r => (r && r.ok ? r.headers.get('etag') || r.headers.get('last-modified') || '' : '');
+const stale = async () => {
+  const c = await caches.open(CACHE);
+  for (const u of ['index.html', 'js/app.js']) {
+    const have = tag(await c.match(u)); if (!have) return false; // nothing to compare with: leave it
+    const now = tag(await fetch(new Request(u, { method: 'HEAD', cache: 'no-store' })));
+    if (now && now.replace(/^W\//, '') !== have.replace(/^W\//, '')) return true;
+  }
+  return false;
+};
+const lastHeal = async () => { try { const r = await (await caches.open(META)).match('healed-at'); return r ? +(await r.text()) || 0 : 0; } catch { return 0; } };
+// The re-fetched build waits in STAGED and replaces the installed one only when a page starts to load (adopt, below):
+// swapping files under a page that is half-way through loading would be the very mix this is here to prevent.
+const heal = () => {
+  if (healing || Date.now() - checkedAt < 10 * 60e3 || self.registration.waiting || self.registration.installing) return healing;
+  checkedAt = Date.now();
+  return (healing = (async () => {
+    if ((await caches.has(STAGED)) || !(await stale()) || Date.now() - (await lastHeal()) < 24 * 3600e3) return;
+    const got = await fresh(); // every file, or nothing
+    await (await caches.open(META)).put('healed-at', new Response(String(Date.now())));
+    const st = await caches.open(STAGED);
+    await Promise.all(got.map(([u, r]) => st.put(u, r)));
+    await st.put('__ready', new Response('1')); // written last: a staged copy without it is not complete
+    (await self.clients.matchAll({ type: 'window' })).forEach(c => c.postMessage({ type: 'shred-updated' }));
+  })().catch(() => {}).finally(() => { healing = null; }));
+};
+const adopt = async () => {
+  if (!(await caches.has(STAGED))) return;
+  const st = await caches.open(STAGED);
+  if (await st.match('__ready')) {
+    const c = await caches.open(CACHE);
+    for (const k of await st.keys()) { if (/__ready$/.test(k.url || k)) continue; const r = await st.match(k); if (r) await c.put(k, r); }
+  }
+  await caches.delete(STAGED); // if the worker is stopped before this line, the next page load copies again: same result
+};
 // "Share" a meal photo from the gallery or WhatsApp to Shred (Android): keep the photo, open Food, QK reads it.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'POST' || !new URL(e.request.url).pathname.endsWith('/share-meal')) return;
@@ -590,10 +660,19 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) return;
   if (/\/media\//.test(e.request.url)) return; // demo videos: left to the browser (they load in parts, which the cache can't store)
   const heavy = /\/(models|audio|vendor|data\/quran)\//.test(e.request.url); // the Quran text never changes: cache-first
-  const save = res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); } return res; };
-  e.respondWith(heavy
-    ? caches.match(e.request).then(hit => hit || fetch(e.request).then(save))
-    : fetch(e.request).then(save).catch(() => caches.match(e.request, { ignoreSearch: true }).then(hit => hit || (e.request.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
+  // The page reads the build ID from sw.js (js/build.js): answer with the build this worker serves.
+  if (/\/sw\.js$/.test(new URL(e.request.url).pathname)) { e.respondWith(new Response(`const CACHE = '${CACHE}';\n`, { headers: { 'content-type': 'text/javascript' } })); return; }
+  if (e.request.mode === 'navigate') e.waitUntil(Promise.resolve().then(heal).catch(() => {}));
+  // 22 Dec 2026: the installed build first (see the install handler). Was network-first, which downloaded the app
+  // again on every open. Files outside the build are kept apart in EXTRA, so the build itself is never altered.
+  const built = () => caches.open(CACHE).then(c => c.match(e.request, { ignoreSearch: true }));
+  const extra = res => { if (res.ok) { const copy = res.clone(); caches.open(EXTRA).then(c => c.put(e.request, copy)).catch(() => {}); } return res; };
+  const kept = () => caches.open(EXTRA).then(c => c.match(e.request));
+  const home = () => caches.open(CACHE).then(c => c.match('index.html'));
+  e.respondWith((e.request.mode === 'navigate' ? adopt().catch(() => {}) : Promise.resolve()).then(built).then(hit => hit || (heavy
+    ? kept().then(k => k || fetch(e.request).then(extra))                                    // large files: first copy wins
+    : fetch(e.request).then(extra).catch(() => kept().then(k => k || (e.request.mode === 'navigate' ? home() : null))))) // others: newest when online
+    .then(r => r || Response.error()));
 });
 // A push from the daily job (tools/push-checkins.mjs) while the app is closed: check-in day, or a plan update from QK.
 self.addEventListener('push', e => {
