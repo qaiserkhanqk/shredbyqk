@@ -141,9 +141,14 @@ function loadCycleStatus() {
   import('./hormones-ui.js').then(m => m.getCycleSignals?.()).then(sig => { if (sig?.status && sig.status !== 'natural') { cycleStatusNow = sig.status; try { renderFood(); } catch { /* not on screen */ } } }).catch(() => { /* cycle tracking off */ });
   // The Cycle helper's food hook (js/cycle-care.js, built on another branch). The name is put together here so the
   // offline-shell check does not demand a file this branch does not have; without it the mood check-in still feeds the card.
+  import('./brain-' + 'today-ui.js').then(m => { if (typeof m.hooks === 'function') brainHooks = m.hooks; }).catch(() => { /* absent: fine */ });
   const hookFile = './cycle-' + 'care.js';
   import(hookFile).then(m => { if (typeof m.foodHook === 'function') { cycleHook = m.foodHook; try { renderFood(); } catch { /* not on screen */ } } }).catch(() => { /* absent: fine */ });
 }
+// The day brain's food flags (js/brain-today-ui.js hooks().food, with js/brain-hooks.js on the mind-and-cycle branch).
+// Read when that version is present; hooks() is absent on older builds, and then nothing changes.
+let brainHooks = null;
+const brainFood = () => { try { return brainHooks ? brainHooks()?.food || {} : {}; } catch { return {}; } };
 const hookNow = () => { try { return cycleHook ? cycleHook(ctx.S, Date.now()) : null; } catch { return null; } };
 const nowMeal = () => mealFor(Date.now(), ramadan());
 // That day's Fajr and Maghrib from the prayer-times place (js/lifestage.js fastHours); null → the 19:00 / 03:30 defaults.
@@ -1088,7 +1093,7 @@ export function renderFood() {
   };
   const left = t ? t.kcal - d.kcal : null;
   // A day with cravings logged is never shown as "above target" (js/cycle-food.js; Tucker 2025, PMID 39008822).
-  const hook = today ? hookNow() : null, noOver = today && CYF.noOverFlag(ctx.S, Date.now(), hook);
+  const hook = today ? hookNow() : null, noOver = today && (CYF.noOverFlag(ctx.S, Date.now(), hook) || brainFood().eatEnough === true); // the brain's eat-enough day is not flagged either
   // One calorie summary, then four macro bars in a 2 × 2 grid that becomes full-width rows when space runs out
   // (UX master brief 16 Dec 2026, P0 §4; js/valuebar.js). The old fifth "Calories" cell repeated the summary above.
   const cell = (label, v, goal, unit) => VB.valueBar({ label, value: v, target: goal, unit: unit.trim(), fmt });

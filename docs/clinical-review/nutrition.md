@@ -94,6 +94,8 @@ review first, and sodium needs salt data the recipes do not hold.
 | `cyclefood.*` | Food lines for a day with cravings, pain, low energy or heavy bleeding. No numbers, no supplement. | Appetite before a period: Tucker 2025 (PMID 39008822). Food choices are [J] | Iron dose never suggested; blood count and ferritin "ask a doctor" |
 | `ramadan.day` | Sehri 30%, iftar 40%, later meal 30% of the day; training before iftar (easy) or about 3 h after (hard); hardest work down 10–30%. | Aspetar, Chamari 2023 (PMID 37682254); Abaïdia 2020 (PMID 31960369) | Meal shares and fluid spread are [J] |
 | `halal.words` | Pork and alcohol word lists that hide a food by default. | [J] | Not a halal certificate; says so in the app |
+| `micro.upper` | A logged day above an upper level (calcium 2,500 mg, 2,000 mg from 51; zinc 25 mg; selenium 255 µg; iron 40 mg) gets a calm line pointing at supplements. Salt guide: under 5 g a day. | NASEM; EFSA (stricter figure used); WHO 2012; ESC 2024 | From food alone, so wording is calm |
+| `photo.low` | The photo sheet says estimates often come in low. No accuracy figure. | Ho 2020 (PMID 32839035) | |
 | `learn.*` | An idea shown on 5 days and never picked is dropped; a food logged on 3 of 28 days leads. | [J] product rule | Each change has an Undo |
 
 ## Part D. Numbers that still need a human to open the primary source
@@ -111,3 +113,8 @@ review first, and sodium needs salt data the recipes do not hold.
 - **Creatine 3–5 g a day** (ISSN, Kreider 2017, PMID 28615996): an existing figure in `js/supplements.js`, not changed
   here. The dose is not in the abstract and the full text was not opened for it on 22–23 Dec: please check.
 - The carbohydrate bands were read in the ACSM 2016 paper's own table.
+- **Calcium upper level of 2,000 mg from age 51** (NASEM 2011) in `js/micro-notes.js`: written from the published
+  table as remembered, not re-opened on 22–23 Dec. The 2,500 mg adult figure, zinc 25 mg, selenium 255 µg and iron 40 mg
+  were checked. Live as a calm information line only.
+- **WHO salt guide (under 5 g of salt, 2 g of sodium, a day):** the WHO 2012 guideline has no PubMed record; the ESC
+  2024 guideline (PMID 39210715) gives the same sodium figure.

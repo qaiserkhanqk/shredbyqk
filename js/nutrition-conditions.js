@@ -281,7 +281,7 @@ export function approvedTweaks(S, opts = {}, approved = ruleApproved) {
 /* ---------- Health details for food: the small set of extra chips (Food settings) ---------- */
 /** The detail chips to show: only the ones that fit what is already declared (so most people see four or five). */
 export function detailChips(S) {
-  const f = healthFlagsOf(S), p = S?.profile || {}, man = p.gender === 'man' || (p.sex === 'male' && p.sexGiven === true);
+  const f = foodFlags(S), p = S?.profile || {}, man = p.gender === 'man' || (p.sex === 'male' && p.sexGiven === true);
   return FOOD_DETAILS.filter(d => !(d.women && man)
     && !(['insulin', 'sulfonylurea'].includes(d.id) && !f.has('diabetes') && !f.has(d.id)) // the type of diabetes can always be ticked; its medicines once diabetes is known
     && !(d.id === 'levothyroxine' && !f.has('thyroid') && !f.has(d.id)) && !(d.id === 'bpMeds' && !f.has('bp') && !f.has('heart') && !f.has(d.id)));

@@ -69,9 +69,16 @@ everything else, so it cannot bring back a food a guard keeps out. Thresholds ar
 - The care card and the Ramadan day show only on days they apply; the Ramadan detail is behind a fold.
 - New tap targets are 44 px.
 
+## Hooks from the mind and cycle helper
+
+- `foodHook(S, now)` in `js/cycle-care.js`: **wired**, through a guarded import, so this branch runs without the file. `noRedFlag` stops the "above target" line; `holdDeficit` ends the calorie cut and shows the doctor line; `askBloodCount` shows the blood count and ferritin line; `kinds` drives the food card.
+- `hooks().food` in `js/brain-today-ui.js`: **`eatEnough` wired** (the day is not shown as above target). The other flags (iron, protein, vitamin D, B12, suhoor-iftar, portion, fluids) are **not wired**: the brain already shows those as its own tips.
+- The supplement check now gets the real cycle status (it was `null`).
+
 ## Things to know before merging
 
 - `js/food.js` line with the supplement-flag click still writes `profile.healthFlags` from the supplement ticks. The journey branch fixes it (`mirrorFromSupp`). Until both merge, a tap on a supplement health tick can drop a food detail ticked in Food settings.
+- `js/health-profile.js` here is an earlier copy of the journey helper's file. Take five-star's version on merge: this branch uses only `healthFlagsOf`, and its `insulin` and `sulfonylurea` ids are the same.
 - Food-detail ids live in `js/nutrition-conditions.js`, not in `js/health-profile.js`, so the journey helper's file merges cleanly. They could move into `CONDITIONS` later.
 - New stored fields sit inside keys that are already personal (`food.showNonHalal`, `food.learn`, `profile.doctorAgreedCut`, new ids in `profile.healthFlags`). No new top-level key, so `js/owner.js` needed no entry. They travel with `profile` and `food` as before.
 - `CACHE` in `sw.js` was not bumped. New files are in the precache.
