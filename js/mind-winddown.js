@@ -43,20 +43,21 @@ export function nightKey(now = Date.now()) {
 /** Is it "tonight" by the clock (21:00 to 04:00)? */
 export const isNight = (now = Date.now()) => { const h = new Date(now).getHours(); return h >= WIND.nightFrom || h < WIND.nightTo; };
 
+const listOf = v => (Array.isArray(v) ? v.filter(id => IDS.includes(id)) : []); // a damaged record reads as empty
 const tidy = mp => { const o = { ...(mp || {}) }; o.wind = { ...(o.wind || {}), nights: { ...(o.wind?.nights || {}) } }; return o; };
 /** Did this night's ticks cover every step that counts? */
 export const nightDone = ids => Array.isArray(ids) && REQUIRED.every(id => ids.includes(id));
 
 /** Tonight: { key, steps: [{ ...step, done }], ticked, done (every required step), started }. */
 export function tonight(mp, now = Date.now()) {
-  const key = nightKey(now), ids = (mp?.wind?.nights?.[key] || []).filter(id => IDS.includes(id));
+  const key = nightKey(now), ids = listOf(mp?.wind?.nights?.[key]);
   return { key, steps: STEPS.map(s => ({ ...s, done: ids.includes(s.id) })), ticked: ids.length, done: nightDone(ids), started: ids.length > 0 };
 }
 
 /** Tick or untick a step for tonight. Returns a new S.mindPlus; an unknown step changes nothing. Old nights drop off. */
 export function tick(mp, id, on = true, now = Date.now()) {
   const out = tidy(mp); if (!IDS.includes(id)) return out;
-  const key = nightKey(now), cur = new Set((out.wind.nights[key] || []).filter(x => IDS.includes(x)));
+  const key = nightKey(now), cur = new Set(listOf(out.wind.nights[key]));
   on ? cur.add(id) : cur.delete(id);
   if (cur.size) out.wind.nights[key] = IDS.filter(x => cur.has(x)); else delete out.wind.nights[key];
   const keys = Object.keys(out.wind.nights).sort(); for (const k of keys.slice(0, Math.max(0, keys.length - WIND.keepNights))) delete out.wind.nights[k];
