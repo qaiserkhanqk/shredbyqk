@@ -114,7 +114,7 @@ export function renderFamily() {
     root.innerHTML = `<div class="card"><p style="margin:0" id="famAdult">${+S.profile?.age ? 'Family history is for adults (18 and over).' : 'Add your age under Me → Profile first. Family history is for adults.'}</p></div>`;
     return;
   }
-  const h = F.history(S), bloods = (S.longevity?.bloods || []).filter(b => b?.id).map(b => ({ id: b.id, at: b.at })), todo = F.doctorList(S, { bloods }); // saved results, with their dates
+  const h = F.history(S), bloods = (S.longevity?.bloods || []).filter(b => b?.id && !b.demo && !b.deleted && !b.superseded && b.confirmed !== false).map(b => ({ id: b.id, at: b.at })), todo = F.doctorList(S, { bloods }); // saved results, with their dates
   const intro = `<div class="card stack" id="famIntro">
     <p style="margin:0">Some conditions run in families. Note the ones in your close blood relatives (parents, brothers and sisters, children, grandparents) and you get a short list to mention to your doctor.</p>
     <p class="muted small" style="margin:0">Optional. Stays on this phone, and in any backup file you download yourself. Not sent to your coach or the AI, and it does not change your training or food plan, unless you switch one of those on yourself further down this page.</p>

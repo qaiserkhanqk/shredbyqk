@@ -528,10 +528,13 @@ export function nudgePlan(S, now = Date.now()) {
  *   trend: 'up'|'down'|'flat'|null, previous: { value, date } | null, hormone: boolean, retestDue: boolean }]
  */
 export function getBloodsSignals(S, now = Date.now()) {
-  const log = logOf(S), sex = S?.profile?.sex, due = new Set(retestsDue(S, now).flatMap(d => RULE[d.rule]?.markers || []));
+  // 22 Dec 2026 (one-phone brief §3): logOf() leaves out both sides of an unresolved conflict, so no rule runs on them.
+  // The signal still has to SAY there is a conflict (the retest card), so it reads the live confirmed log and marks it.
+  const log = (S?.longevity?.bloods || []).filter(e => B.isLive(e) && B.isConfirmed(e) && B.validEntry(e)), held = new Set(B.conflictsIn(log).flatMap(c => c.entries));
+  const sex = S?.profile?.sex, due = new Set(retestsDue(S, now).flatMap(d => RULE[d.rule]?.markers || []));
   const ids = [...new Set(log.map(e => e.id))];
   return ids.map(id => {
-    const xs = log.filter(e => e.id === id).sort((a, b) => a.at - b.at), last = xs.at(-1), prev = xs.length > 1 ? xs.at(-2) : null, m = B.marker(id);
+    const all = log.filter(e => e.id === id).sort((a, b) => a.at - b.at), last = all.at(-1), xs = all.filter(e => e === last || !held.has(e)), prev = xs.length > 1 ? xs.at(-2) : null, m = B.marker(id);
     const rule = RULES.find(r => r.markers.includes(id) && (!r.men || sex === 'male'));
     let band = 'none', side = null;
     // With no lab range printed, a result is 'none' (needs its lab range) unless it is urgent or for a doctor soon; the
@@ -543,7 +546,8 @@ export function getBloodsSignals(S, now = Date.now()) {
     [band, side] = bandOf(last); const [previousBand, previousSide] = prev ? bandOf(prev) : [null, null];
     // 20 Dec 2026 (pre-launch brief §4): another saved result for the same marker and the same sample day that reads on a
     // different side of the range is a conflict. Neither sets a supplement dose (js/supplements.js doseGate, lab).
-    const sameDay = xs.filter(x => x !== last && B.dayKey(x.at) === B.dayKey(last.at)), conflict = sameDay.some(x => { const [b2, s2] = bandOf(x); return b2 !== band || s2 !== side; });
+    const sameDay = xs.filter(x => x !== last && B.dayKey(x.at) === B.dayKey(last.at)), conflict = held.has(last) || sameDay.some(x => { const [b2, s2] = bandOf(x); return b2 !== band || s2 !== side; });
+    if (held.has(last)) { band = 'none'; side = null; } // two different values for one sample: neither is read as in or out of range
     const d = prev ? last.si - prev.si : null, eps = Math.abs(prev?.si || 0) * 0.05;
     // value and unit always belong together: the number as on the report, in its unit; si / siUnit is the stored number
     // (13 Dec 2026 review, clinical.md units: 12 ng/mL showed as 29.952 "ng/mL"). previous is shown in the same unit.

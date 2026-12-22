@@ -127,11 +127,14 @@ function numbersIn(text) {
 }
 /** "70 - 110", "70–110", "(3.5-5.0)": the lab's range. "< 200" or "Up to 200": high only. "> 40": low only. */
 function rangeIn(text) {
-  const t = text.replace(/(\d),(\d)/g, '$1.$2');
-  let r = t.match(/(\d+(?:\.\d+)?)\s*(?:-|–|—|to)\s*(\d+(?:\.\d+)?)/);
-  if (r) return { lo: +r[1], hi: +r[2], at: r.index };
-  r = t.match(/(?:<|≤|less than|up to|upto|below)\s*=?\s*(\d+(?:\.\d+)?)/i); if (r) return { hi: +r[1], at: r.index };
-  r = t.match(/(?:>|≥|more than|above|greater than)\s*=?\s*(\d+(?:\.\d+)?)/i); if (r) return { lo: +r[1], at: r.index };
+  // Numbers are read the same way as results (22 Dec 2026): "4,000 - 11,000" and "1,50,000 - 4,00,000" are thousands,
+  // "3,9 - 5,5" is a decimal comma. Before this a range of 4,000 to 11,000 was stored as 4 to 11.
+  const N = '(\\d{1,3}(?:,\\d{2})*,\\d{3}(?![\\d,])(?:\\.\\d+)?|\\d{1,4},\\d{1,2}(?![\\d,.])|\\d+(?:\\.\\d+)?)';
+  const n = x => (/^\d{1,3}(?:,\d{2})*,\d{3}(?:\.\d+)?$/.test(x) ? +x.replace(/,/g, '') : +x.replace(',', '.'));
+  let r = text.match(new RegExp(N + '\\s*(?:-|–|—|to)\\s*' + N));
+  if (r) return { lo: n(r[1]), hi: n(r[2]), at: r.index };
+  r = text.match(new RegExp('(?:<|≤|less than|up to|upto|below)\\s*=?\\s*' + N, 'i')); if (r) return { hi: n(r[1]), at: r.index };
+  r = text.match(new RegExp('(?:>|≥|more than|above|greater than)\\s*=?\\s*' + N, 'i')); if (r) return { lo: n(r[1]), at: r.index };
   return null;
 }
 const matchName = (id, line) => {
@@ -260,12 +263,15 @@ export function readSections(lines = [], now = Date.now()) {
   const { hits, unreadable, needUnit } = rowsIn(raw, L), usedLines = new Set();
   for (const h of hits) { groupFor(h.li).hits.push(h); usedLines.add(h.li); if (h.uncertain.includes('wrapped-line')) usedLines.add(h.li + 1); }
   for (const n of needUnit) { groupFor(n.li).needUnit.push(n); usedLines.add(n.li); }
-  for (const u of unreadable) { groupFor(u.li).unreadable.push(u.name); usedLines.add(u.li); }
   const dateLines = new Set(dates.map(d => d.li)), other = [];
+  // A known test the app could not read is kept as its printed line, so the person can type it in beside the original.
+  for (const u of unreadable) { const g = groupFor(u.li); g.unreadable.push(u.name); if (!usedLines.has(u.li)) other.push({ line: raw[u.li].slice(0, 160), key: g.key, name: u.name }); usedLines.add(u.li); }
+  // Results given in words ("Negative", "No growth") are kept as text too. They are never scored or interpreted.
+  const WORD_RESULT = /\b(?:negative|positive|non[- ]?reactive|reactive|not detected|detected|no growth|absent|present|trace|nil|normal|abnormal)\b/i;
   for (let i = 0; i < raw.length; i++) {
     if (usedLines.has(i) || dateLines.has(i) || NOT_ROW.test(raw[i]) || !/[A-Za-z]{3,}/.test(raw[i])) continue;
-    const tail = L[i].replace(/^[^\d<>]*/, ''); if (!numbersIn(L[i]).length) continue;
-    if (!unitsIn(tail).length && !rangeIn(tail)) continue;
+    const tail = L[i].replace(/^[^\d<>]*/, ''), words = !numbersIn(L[i]).length;
+    if (words ? !(WORD_RESULT.test(raw[i]) && raw[i].length <= 90 && /^[A-Za-z]/.test(raw[i]) && !/[.!?]\s*$/.test(raw[i])) : (!unitsIn(tail).length && !rangeIn(tail))) continue;
     other.push({ line: raw[i].slice(0, 160), key: groups.size ? groupFor(i).key : `${start.date}|${start.time}` });
   }
   const collections = [...groups.values()].map(g => {

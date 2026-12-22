@@ -154,7 +154,8 @@ export function validEntry(e) {
   if (e.lo != null && e.hi != null && e.lo >= e.hi) return false;
   return true;
 }
-export const validLog = (log = []) => (Array.isArray(log) ? log : []).filter(validEntry);
+// 22 Dec 2026: the plan, supplements and summaries read real results only (see usableLog below).
+export const validLog = (log = []) => usableLog(Array.isArray(log) ? log : []).filter(validEntry);
 /** The result as it should appear: the number and unit from the report, never the stored number with another unit. */
 export function shown(e) {
   const m = marker(e?.id), unit = e?.unit && m && (m.units.includes(e.unit)) ? e.unit : m?.units[0] || '';

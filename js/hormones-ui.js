@@ -46,7 +46,7 @@ export function seriesFrom(S, hm = S.hormones, training = {}) {
 }
 
 function labHTML(S) {
-  const log = S.longevity?.bloods || [], ids = B.MARKERS.filter(m => m.hormone).map(m => m.id).filter(id => log.some(e => e.id === id));
+  const log = B.usableLog(S.longevity?.bloods || []), ids = B.MARKERS.filter(m => m.hormone).map(m => m.id).filter(id => log.some(e => e.id === id));
   if (!ids.length) return '<p class="muted small" style="margin:0" id="hmNoLab">No hormone results yet. Add them with Upload results, with the cycle day or time of the test.</p>';
   return ids.map(id => {
     const m = B.marker(id), xs = B.trend(log, id).slice(-6).reverse();
@@ -105,7 +105,7 @@ function lhState(starts = cyc.starts) {
 }
 const irregularNow = (starts = cyc.starts) => cyc.status?.status === 'irregular' || CS.looksIrregular(starts, today());
 /** Progesterone blood tests from Bloods (with the lab's own range). */
-const progLabs = S => (S.longevity?.bloods || []).filter(e => e.id === 'progesterone').map(e => ({ date: B.dayKey(e.at), value: e.si, lo: e.lo, hi: e.hi }));
+const progLabs = S => B.usableLog(S.longevity?.bloods || []).filter(e => e.id === 'progesterone').map(e => ({ date: B.dayKey(e.at), value: e.si, lo: e.lo, hi: e.hi }));
 /** The evidence ladder, per cycle (js/cycle/evidence.js). */
 function evidenceHTML(S, starts = cyc.starts, st = cyc.status) {
   const h = store(), rows = EV.evidenceByCycle({ starts, strips: HM.allStrips(h, cyc.lh), temps: h.temps || [], labs: progLabs(S), status: st?.status || 'natural', lhReliable: !lhState(starts), today: today() });

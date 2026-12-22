@@ -114,7 +114,14 @@ check('bloods (conflict): one retest card, nothing changes', cardOf(OK, sig({ co
   check('bloods signal: one result → no conflict', one && !one.conflict, JSON.stringify(one));
   check('bloods signal: two same-day results that disagree → conflict', two?.conflict === true, JSON.stringify(two));
   const again = getBloodsSignals({ longevity: { bloods: [lo, { ...lo, si: 32, at: lo.at + 3600e3 }] } }, NOW).find(x => x.id === 'vitd');
-  check('bloods signal: two same-day results that agree → no conflict', again && !again.conflict, JSON.stringify(again));
+  // 22 Dec 2026 (QK one-phone brief §3): expected behaviour changed. Two DIFFERENT numbers for one test in one sample
+  // (30 and 32 here, no separate draw recorded) are now an unresolved conflict even on the same side of the range:
+  // neither is used until the person picks the one on the report or says they were two draws. Was: "agree → no conflict".
+  check('bloods signal: two different same-sample values → conflict, read as neither in nor out of range', again?.conflict === true && again.band === 'none', JSON.stringify(again));
+  const twin = getBloodsSignals({ longevity: { bloods: [lo, { ...lo }] } }, NOW).find(x => x.id === 'vitd');
+  check('bloods signal: the same value saved twice → no conflict', twin && !twin.conflict, JSON.stringify(twin));
+  const draws = getBloodsSignals({ longevity: { bloods: [{ ...lo, draw: 'a' }, { ...lo, si: 32, at: lo.at + 3600e3, draw: 'b' }] } }, NOW).find(x => x.id === 'vitd');
+  check('bloods signal: two recorded draws on one day that agree → no conflict', draws && !draws.conflict, JSON.stringify(draws));
 }
 
 // Muhammad's own supplements answer (js/assist.js), fed the shape food.js chatSupplements() builds.
