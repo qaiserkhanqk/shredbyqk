@@ -60,9 +60,18 @@ const keepCopy = raw => {
     return true;
   } catch (e) { console.warn('could not keep a copy of unreadable saved data', e); return false; }
 };
+// Stores the app creates on first use with `S.x ||= {}` or `S.x ||= []` (derived from the source; tests/store-recover
+// keeps this list in step). A saved value of the wrong kind there would stop the app at start ("cannot create
+// property … on number"), so it is treated as damaged: dropped from the working copy, kept in the unreadable copy.
+const LAZY_OBJECTS = 'acq acts beauty bioScan board bowls brain brainCheck calmPrefs care cloud commit dayBrain exNotes faith feedback food goals gut gutGuide health hearing help jointKeep khatam lg life longevity measure memory mindAdapt mindTools modelCoverage opps prefs prog ramadanPins reader rehab remember remindShown reported reports romTyp run runPrivacy runSocial senses skin skinCheck suppCheck ticks totals trainAsk validation weekTargets'.split(' ');
+const LAZY_LISTS = 'askLog burns calm classes customPrograms easyMoves feels firstChoices fitage gaits goalRecords healthSaved jumps knees lab labels loads mind mindLog mine oppLog opportunities readiness vbt vitals walkSeen workoutNotes workouts'.split(' ');
+export const _lazyShapes = () => ({ objects: [...LAZY_OBJECTS], lists: [...LAZY_LISTS] });
 const kindOf = v => (Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v);
 // Parts of the blank state whose type the app relies on at start (S.sessions.filter, S.profile.name, S.plan.days).
-const damaged = o => { const b = blank(), out = []; for (const k of Object.keys(b)) if (k in o && b[k] !== null && kindOf(o[k]) !== kindOf(b[k])) out.push(k); if (isObj(o.plan) && 'days' in o.plan && !Array.isArray(o.plan.days)) out.push('plan'); return [...new Set(out)]; };
+const damaged = o => { const b = blank(), out = []; for (const k of Object.keys(b)) if (k in o && b[k] !== null && kindOf(o[k]) !== kindOf(b[k])) out.push(k); if (isObj(o.plan) && 'days' in o.plan && !Array.isArray(o.plan.days)) out.push('plan');
+  for (const k of LAZY_OBJECTS) if (o[k] && typeof o[k] !== 'object') out.push(k); // a number or text where a store belongs
+  for (const k of LAZY_LISTS) if (o[k] && !Array.isArray(o[k])) out.push(k);
+  return [...new Set(out)]; };
 
 export function load() {
   let raw = null;
@@ -70,7 +79,7 @@ export function load() {
   const o = raw ? parse(raw) : {};
   let s = o ? { ...blank(), ...strip(o) } : blank(), issue = null;
   if (raw && !o) issue = { kind: 'unreadable' };
-  else if (o) { const parts = damaged(o); if (parts.length) { issue = { kind: 'partial', parts }; const b = blank(); for (const k of parts) s[k] = b[k]; } }
+  else if (o) { const parts = damaged(o); if (parts.length) { issue = { kind: 'partial', parts }; const b = blank(); for (const k of parts) { if (k in b) s[k] = b[k]; else delete s[k]; } } }
   if (!live) {
     if (issue) { issue.kept = keepCopy(raw); loadIssue = issue; if (!issue.kept) held = 'unreadable'; }
     live = s; baseRaw = raw; lastId = o?._rev ?? null; remember(lastId, raw);

@@ -73,5 +73,28 @@ for (const bad of ['[1,2,3]', '42', 'null', '"text"']) {
   full = false;
   ok('…and is saved once the phone accepts writes again', A.save(s) === true && JSON.parse(mem.get(KEY)).sessions.length === 3);
 }
+// 8. Stores created on first use (S.food ||= {}, S.readiness ||= []): a saved value of the wrong kind there used to stop
+// the app at start (found by tests/reliability-data.cjs: food saved as a number → "Cannot create property 'water' on
+// number '5'"). The damaged part is dropped from the working copy; the copy of everything as it was is kept.
+{
+  mem.clear(); const bad = JSON.stringify({ profile: { name: 'Sana' }, sessions: [{ at: 1, ex: 'squat', reps: 5 }], food: 5, prefs: 'dark', readiness: { a: 1 }, workoutNotes: 'text', timeCap: 45, cycleFlag: true });
+  mem.set(KEY, bad);
+  const A = await tab(), s = A.load(), p = A.loadProblem();
+  ok('wrong-kind stores are reported as a part that could not be read', p?.kind === 'partial' && ['food', 'prefs', 'readiness', 'workoutNotes'].every(k => p.parts.includes(k)), p);
+  ok('…and are absent from the working copy, so the app makes them afresh', !('food' in s) && !('prefs' in s) && !('readiness' in s) && !('workoutNotes' in s));
+  ok('…the good parts are kept', s.profile.name === 'Sana' && s.sessions.length === 1);
+  ok('…plain values that are meant to be plain are left alone', s.timeCap === 45 && s.cycleFlag === true);
+  ok('…and the copy holds everything as it was', A.unreadableCopy() === bad);
+  // The list in js/store.js is derived from the source: every `S.x ||= {}` / `S.x ||= []` must be in it.
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const dir = new URL('../js/', import.meta.url), files = readdirSync(dir, { recursive: true }).filter(f => String(f).endsWith('.js'));
+  const obj = new Set(), lst = new Set();
+  for (const f of files) for (const m of readFileSync(new URL(String(f), dir), 'utf8').matchAll(/(?<![\w.])(?:S|X\.S|ctx\.S)\.([A-Za-z_]\w*)\s*\|\|=\s*(\{|\[)/g)) (m[2] === '{' ? obj : lst).add(m[1]);
+  const shapes = A._lazyShapes(), inBlank = new Set(Object.keys((await tab()).blank?.() || { profile: 1, sessions: 1, scans: 1, checkins: 1, coachPhoto: 1, plan: 1 }));
+  const both = [...obj].filter(k => lst.has(k));
+  const missO = [...obj].filter(k => !lst.has(k) && !inBlank.has(k) && !shapes.objects.includes(k)), missL = [...lst].filter(k => !obj.has(k) && !inBlank.has(k) && !shapes.lists.includes(k));
+  ok('every store the app creates on first use is in the list (add new ones to LAZY_OBJECTS / LAZY_LISTS in js/store.js)', missO.length === 0 && missL.length === 0, { objects: missO, lists: missL });
+  ok('a name used both as a list and as an object is in neither list', both.every(k => !shapes.objects.includes(k) && !shapes.lists.includes(k)), both);
+}
 console.log(`\nstore-recover: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
