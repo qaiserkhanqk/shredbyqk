@@ -334,7 +334,11 @@ const finished = (S, d, i = 0) => { const id = `w${d}${i}`; S.sessions.push({ ex
   BR.timeConflict(S, T(14, 9));
   const q = BR.recurringAsk(S, T(14, 10));
   ok('after a time conflict: ask once whether it is a one-off or keeps happening', q && q.options.map(o => o.id).join() === 'once,recurring', q);
-  ok('…not in quiet hours', BR.recurringAsk(S, T(14, 23, 30)) === null);
+  // 22 Dec 2026: 23:30 on the machine's own clock (was 23:30 Dubai). This question is shown in the app, so its quiet
+  // hours are the phone's own (js/barrier.js quietHour); 23:30 Dubai is late morning in Los Angeles and 09:30 at UTC+14,
+  // where asking is right. The 21:00 check alongside shows the same evening is otherwise still open for the question.
+  const eve = (h, m = 0) => new Date(2026, 11, 14, h, m).getTime();
+  ok('…not in quiet hours', BR.recurringAsk(S, eve(23, 30)) === null && BR.recurringAsk(S, eve(21)) !== null);
   BR.recurringShown(S, T(14, 10)); BR.recurringShown(S, T(15, 10));
   ok('…shown on two days and ignored: not asked again', BR.recurringAsk(S, T(16, 10)) === null);
   const S2 = { plan: { days: [1, 3, 5], minutes: 60 }, sessions: [] }; BR.timeConflict(S2, T(14, 9));

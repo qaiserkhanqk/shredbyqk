@@ -11,7 +11,11 @@ import { summaryLines } from '../js/brain-report.js';
 import { bodyReviewOn, readProtoFlags, PROTO_KEY } from '../js/proto-flags.js';
 import { LIB } from '../js/library.js';
 let n = 0, f = 0; const ok = (m, c, d = '') => { n++; if (!c) { f++; console.log('FAIL', m, d === '' ? '' : JSON.stringify(d).slice(0, 500)); } else console.log('ok  ', m); };
-const T = (k, h = 12, off = 4) => Date.parse(`${k}T00:00:00Z`) + (h - off) * 3600e3; // local time in Dubai (UTC+4)
+// 22 Dec 2026: T() is on the machine's own clock (was fixed at Dubai time, UTC+4). The review groups workouts, moods
+// and timer minutes by the phone's own day (the rule J6 checks), so the records must sit on the days named here on
+// whatever machine runs this. Fixed at Dubai time, 20:00 on the 17th was the 18th at UTC+14 and 07:00 was still the
+// 16th in Los Angeles, so O4, W1 and W2 failed there. J6b still checks the Dubai and Karachi wall clocks explicitly.
+const T = (k, h = 12) => new Date(`${k}T00:00:00`).getTime() + h * 3600e3;
 const DAY = '2026-12-18', NOW = T(DAY, 15);
 const add = (k, nd) => new Date(Date.parse(k) + nd * 864e5).toISOString().slice(0, 10);
 const mem = (o = {}) => ({ getItem: k => (k in o ? o[k] : null), setItem: (k, v) => { o[k] = String(v); }, removeItem: k => { delete o[k]; } });

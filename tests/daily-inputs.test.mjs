@@ -3,6 +3,11 @@
 import * as D from '../js/daily-inputs.js';
 import { recentChanges } from '../js/healthhub.js';
 import { buildReport } from '../js/brain-report.js';
+// 22 Dec 2026: the scenario is a member whose phone is on Dubai time: T() below writes every instant at a stated UTC
+// offset, and a typed check-in has no zone of its own, so the app dates it on the phone's clock (js/daily-inputs.js
+// localDay). The phone's zone is therefore part of the scenario: set it. Before, 3c failed on a Los Angeles machine,
+// where 10:00 and 12:00 Dubai fall on two phone days.
+process.env.TZ = 'Asia/Dubai';
 let n = 0, f = 0; const ok = (m, c, d = '') => { n++; if (!c) { f++; console.log('FAIL', m, d === '' ? '' : JSON.stringify(d)); } else console.log('ok  ', m); };
 const T = (k, h = 7, m = 0, off = 4) => Date.parse(`${k}T00:00:00Z`) + ((h - off) * 60 + m) * 60e3; // local time in UTC+off
 const NOW = T('2026-12-17', 14), TODAY = '2026-12-17';

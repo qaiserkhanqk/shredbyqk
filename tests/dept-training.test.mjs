@@ -41,11 +41,14 @@ const moved = H.solveWeek(week, H.weekPrefs({ blocked: [r.place[3]], previous: n
 ok('rescheduling: blocking a day moves the session off it and the rules still hold', moved.ok && !moved.place.includes(r.place[3]), moved);
 
 /* ---------- Two intentional workouts on one day, and interrupted logging ---------- */
-const am = { start: T(10, 6) }, pm = { start: T(10, 18) };
+// 22 Dec 2026: 06:00, 18:00 and 19:00 on the machine's own clock, L() (were Dubai times). A workout's day and am/pm slot are
+// stamped from the phone's own clock (js/worklog.js); 06:00 and 18:00 Dubai are evening and morning in Los Angeles,
+// and two different days at UTC+14, so this check failed on those machines.
+const L = h => new Date(2026, 11, 10, h).getTime(), am = { start: L(6) }, pm = { start: L(18) };
 const sa = WL.workoutStamp(am), sb = WL.workoutStamp(pm);
 ok('two workouts on one day get different ids and am/pm slots', sa.workoutId && sb.workoutId && sa.workoutId !== sb.workoutId && sa.workoutSlot === 'am' && sb.workoutSlot === 'pm', [sa, sb]);
-const sets = [{ ex: 'bench', at: T(10, 6), reps: 5, kg: 60, workoutId: sa.workoutId }, { ex: 'squat', at: T(10, 18), reps: 5, kg: 80, workoutId: sb.workoutId }];
-ok('the evening workout does not show the morning sets as its own', WL.forWorkout(sets, pm, T(10, 19)).every(s => s.workoutId !== sa.workoutId || s.at < WL.workoutSince(pm, T(10, 19))));
+const sets = [{ ex: 'bench', at: L(6), reps: 5, kg: 60, workoutId: sa.workoutId }, { ex: 'squat', at: L(18), reps: 5, kg: 80, workoutId: sb.workoutId }];
+ok('the evening workout does not show the morning sets as its own', WL.forWorkout(sets, pm, L(19)).every(s => s.workoutId !== sa.workoutId || s.at < WL.workoutSince(pm, L(19))));
 // Training points count days, not sessions: a double day is one day, and extra days beyond the plan add nothing.
 const S = n => ({ profile: { trainDays: 4 }, sessions: Array.from({ length: n }, (_, i) => ({ ex: 'squat', at: T(14 + i), reps: 5, kg: 60 })) });
 const now = T(20, 12);
