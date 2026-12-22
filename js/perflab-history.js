@@ -39,7 +39,8 @@ export const dayKey = ts => { const d = new Date(ts); return `${d.getFullYear()}
 const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const round = (v, dp = 1) => (fin(v) ? Math.round(v * 10 ** dp) / 10 ** dp : null);
 /** Decimal places a test is shown with (the same as the Combine screen: RSI 2, everything else 1). */
-export const dpFor = id => (id === 'hops' ? 2 : 1);
+// 5-0-5 times differ in hundredths of a second, so one decimal place would hide every change (and print a noise of "0.0 s").
+export const dpFor = id => (id === 'hops' || id === 's505' ? 2 : 1);
 export const unitFor = id => TESTS[id]?.unit || '';
 /** A value with its unit, as the Combine screen writes it. */
 export function fmtValue(id, v) {

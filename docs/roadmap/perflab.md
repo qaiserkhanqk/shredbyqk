@@ -116,6 +116,7 @@ Thin hooks:
 | "A change inside the test's noise is not yet a change" | principle | Hopkins WG. Measures of reliability in sports medicine and science. Sports Med 2000;30(1):1-15. PMID 10907753 (found on PubMed on 22 Dec 2026; the paper itself was not re-read). |
 | How the noise is estimated | the larger of the athlete's own same-day spread and the two recordings' timing limits added together | **[J]** our judgement; the cautious choice. It is not the "typical error" calculation from the paper. |
 | Same-day spread needs | 1 day with two or more readings | **[J]**; the screen says "from 1 day". |
+| Decimal places | 5-0-5 times are shown to 0.01 s in "My results" (the Combine card still shows 0.1 s) | display only; no stored value or score changes. |
 | Day's value | best reading of the day; for the left/right gap the last reading | **[J]** (best-of-attempts is common practice; picking the smallest gap would flatter). |
 | Filming fix after | 2 unread recordings in a row | **[J]** |
 | No verdict across sources (lab equipment, camera, typed in) | rule | **[J]**: like with like only, the same rule the rehab range readings use. |
@@ -133,11 +134,11 @@ NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules TZ=Asia/Dubai node tes
 
 | Test | Result |
 |---|---|
-| `tests/perflab-history.test.mjs` (new, unit) | UNIT_RESULT |
-| `tests/perflab-history-ui.cjs` (new, browser) | BROWSER_RESULT |
+| `tests/perflab-history.test.mjs` (new, unit) | 90 checks, all pass |
+| `tests/perflab-history-ui.cjs` (new, browser) | 39 checks, all pass (Chromium, Asia/Dubai), including an axe-core audit of the view (WCAG 2.1 A and AA): no findings |
 | Existing unit tests around this code: `combine`, `combine-body`, `combine-dropjump`, `combine-flow`, `combine-quick`, `combine-report`, `combine-screens`, `perflab`, `perflab-pairing`, `perflab-weaklinks`, `perf-camera`, `optimise`, `coachperf`, `plates`, `sprint`, `labs`, `qk-labs`, `syntax` | all exit 0 |
 | `tests/sw.test.mjs`, `tests/sw-update.test.mjs` | pass (13 and 33 checks) |
-| Existing browser tests on the Combine | EXISTING_BROWSER |
+| Existing browser tests on the Combine | `tests/combine-dropjump.cjs` 26 checks, all pass; `tests/sport-levels.cjs` 24 checks, all pass. `perf-lab.cjs`, `athlete-lab.cjs`, `perflab-ui.cjs`, `coach-perf-ui.cjs` and `labs-ui.cjs` were not run |
 
 No existing test was changed.
 
@@ -173,8 +174,7 @@ No existing test was changed.
 - The competitor columns are from memory.
 - The PubMed record for the Hopkins paper was found by search; the paper's text was not opened.
 - Printing was checked by reading what is sent to the print sheet, not by producing a PDF.
-- Screen-reader behaviour beyond what axe-core checks (the view passed axe-core when it was available to the test run:
-  AXE_NOTE).
+- Screen-reader behaviour beyond what axe-core checks (the view passed axe-core in the test run).
 - Whether the app's account sync carries the new conditions note to the server with the rest of the Combine state
   was not traced. The coach summary (`js/coachperf.js`) sends numbers only and does not include it.
 - The full unit suite and the other ~150 browser tests were not run on this branch; only the files listed above.

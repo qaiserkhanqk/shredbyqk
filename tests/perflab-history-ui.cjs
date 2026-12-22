@@ -59,7 +59,7 @@ let AXE = process.env.AXE_PATH; try { AXE ||= require.resolve('axe-core/axe.min.
   check('jump: marked as a personal best', /Personal best/i.test(await text('.ph-test[data-test=cmj] .ph-best')) && /A personal best\./.test(cmj));
   check('jump: the same-day spread is shown with the number of days behind it', /differed by about 1\.2 cm \(from 1 day\)/.test(cmj), cmj);
   check('jump: re-test timing says it was tested today', /Tested today/.test(await text('.ph-test[data-test=cmj] .ph-retest')));
-  check('5-0-5: a slower time is a drop, and the earlier best is named with its date', /\+0\.1 s since last time: a drop bigger/.test(t505) && /Personal best: 2\.5 s on /.test(t505) && !(await p.$('.ph-test[data-test=s505] .ph-best')), t505);
+  check('5-0-5: a slower time is a drop, and the earlier best is named with its date', /\+0\.06 s since last time: a drop bigger than this test's own noise \(about 0\.02 s\)/.test(t505) && /2\.58 s/.test(t505) && /Personal best: 2\.52 s on /.test(t505) && /Lower is better here/.test(t505) && !(await p.$('.ph-test[data-test=s505] .ph-best')), t505);
   check('a trend picture with a text alternative for each test with two days', await p.evaluate(() => [...document.querySelectorAll('.ph-test')].every(s => { const g = s.querySelector('svg.ph-trend'); return g && g.getAttribute('role') === 'img' && g.getAttribute('aria-label').length > 30 && g.getBoundingClientRect().height > 30; })));
   await p.evaluate(() => { document.querySelector('.ph-test[data-test=cmj] details').open = true; });
   const tbl = await text('.ph-test[data-test=cmj] table');

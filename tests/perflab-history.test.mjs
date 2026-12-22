@@ -29,7 +29,7 @@ const base = (extra = {}) => ({ sport: 'football', role: 'cm', sex: 'm', age: 24
   check('personal best: for a timed test the LOWEST time', P.personalBest('s505', t5).v === 2.52 && P.better('s505', 2.4, 2.5) && !P.better('cmj', 30, 31));
   check('personal best: the left/right gap has none', P.personalBest('slHop', [{ at: T0, v: 12, day: 'x' }]) === null && P.personalBest('cmj', []) === null);
   check('source: lab rows, typed-in tests and camera tests are told apart', P.sourceOf('cmj', { lab: true }) === 'lab' && P.sourceOf('pushups', {}) === 'typed' && P.sourceOf('cmj', {}) === 'camera' && P.sourceOf('imtp', {}) === 'lab');
-  check('value text: RSI to 2 places, others to 1, unit attached, a dash for nothing', P.fmtValue('hops', 1.8) === '1.80 RSI' && P.fmtValue('cmj', 39.44) === '39.4 cm' && P.fmtValue('pushups', 30) === '30 reps' && P.fmtValue('cmj', null) === '–');
+  check('value text: RSI to 2 places, others to 1, unit attached, a dash for nothing', P.fmtValue('hops', 1.8) === '1.80 RSI' && P.fmtValue('s505', 2.58) === '2.58 s' && P.fmtValue('cmj', 39.44) === '39.4 cm' && P.fmtValue('pushups', 30) === '30 reps' && P.fmtValue('cmj', null) === '–');
 }
 
 /* ---------- own spread and "is the change bigger than the noise?" ---------- */

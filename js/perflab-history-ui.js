@@ -37,7 +37,7 @@ function trendSvg(t) {
   const label = `${t.name} over ${t.sessions.length} test days: ${fmtValue(t.id, first.v)} on ${fmtDate(first.at)}, ${fmtValue(t.id, last.v)} on ${fmtDate(last.at)}.${t.higher ? '' : ' Lower is better: the line rises as the result improves.'}`;
   return `<svg class="ph-trend" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${e(label)}" preserveAspectRatio="none">
     <polyline points="${pts.map(p => `${px(p).toFixed(1)},${py(p).toFixed(1)}`).join(' ')}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-    ${pts.map(p => `<circle cx="${px(p).toFixed(1)}" cy="${py(p).toFixed(1)}" r="3" fill="currentColor"/>`).join('')}</svg>`;
+    ${pts.map(p => `<circle cx="${px(p).toFixed(1)}" cy="${py(p).toFixed(1)}" r="3" fill="currentColor"/>`).join('')}</svg>${t.higher ? '' : '<p class="muted small ph-trendnote">Lower is better here, so the line rises when the result improves.</p>'}`;
 }
 const metaLine = (c, s) => [fmtDate(s.at), sourceWord(s.source), s.fps ? `${s.fps} fps` : '', conditionsText(conditionsFor(c, s.day))].filter(Boolean).join(' · ');
 function attemptsLine(a) {
