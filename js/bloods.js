@@ -196,12 +196,12 @@ function assess_(m, r, v) {
 }
 /** Results for one marker, oldest first, with the change since the previous one. */
 export function trend(log = [], id) {
-  const xs = log.filter(e => e.id === id).sort((a, b) => a.at - b.at);
+  const xs = usableLog(log).filter(e => e.id === id).sort((a, b) => a.at - b.at);
   return xs.map((e, i) => ({ ...e, change: i ? e.si - xs[i - 1].si : null }));
 }
 /** The most recent result of each marker, most urgent first. */
 export function latestAll(log = [], sex) {
-  const by = new Map(); for (const e of log) if (!by.has(e.id) || by.get(e.id).at < e.at) by.set(e.id, e);
+  const by = new Map(); for (const e of usableLog(log)) if (!by.has(e.id) || by.get(e.id).at < e.at) by.set(e.id, e);
   const rank = { urgent: 0, review: 1, outside: 2, within: 3, none: 3 };
   return [...by.values()].filter(e => marker(e.id)).map(e => ({ entry: e, marker: marker(e.id), ...assess(e, sex) })).sort((a, b) => rank[a.level] - rank[b.level] || b.entry.at - a.entry.at);
 }
@@ -214,26 +214,89 @@ const sameValue = (a, b) => Math.abs(a - b) <= Math.max(0.01, Math.abs(b) * 0.00
 const sameBound = (a, b) => (a == null && b == null) || (a != null && b != null && sameValue(a, b));
 const sameResult = (a, b) => sameValue(a.si, b.si) && (a.unit || null) === (b.unit || null) && sameBound(a.lo, b.lo) && sameBound(a.hi, b.hi)
   && (a.phase || null) === (b.phase || null) && (a.time || null) === (b.time || null) && (a.q || null) === (b.q || null);
+/* ---------- 22 Dec 2026 (one-phone brief §3): what counts as a real result, conflicts and safety alerts ---------- */
+/** A record still in force: not a demo, not removed, not replaced by a correction. */
+export const isLive = e => !!e && !e.demo && !e.deleted && !e.deletedAt && !e.superseded;
+/** Read from a report but not yet checked by the person (confirmed: false). Never a real result. */
+export const isConfirmed = e => !!e && e.confirmed !== false;
+const sameSpecimen = (a, b) => dayKey(a.at) === dayKey(b.at) && (!a.draw || !b.draw || a.draw === b.draw);
+const differs = (a, b) => !sameValue(a.si, b.si) || (a.q || null) !== (b.q || null);
+/**
+ * Unresolved conflicts: the same test in the same specimen (same blood draw; for older records, the same day) with two
+ * live, confirmed values that differ. The answer does not depend on the order the values were saved in.
+ * @returns [{ id, key, entries: [...] smallest value first }]
+ */
+export function conflictsIn(log = []) {
+  const live = (Array.isArray(log) ? log : []).filter(e => isLive(e) && isConfirmed(e) && marker(e.id) && fin(e.si) && fin(e.at)), out = [], used = new Set();
+  for (let i = 0; i < live.length; i++) {
+    if (used.has(live[i])) continue;
+    const grp = [live[i]];
+    for (let j = i + 1; j < live.length; j++) if (!used.has(live[j]) && live[j].id === live[i].id && grp.some(g => sameSpecimen(g, live[j]))) grp.push(live[j]);
+    if (grp.length > 1 && grp.some(g => differs(g, grp[0]))) {
+      grp.forEach(g => used.add(g));
+      const draw = grp.find(g => g.draw)?.draw;
+      out.push({ id: live[i].id, key: `${live[i].id}|${draw ? 'd:' + draw : 'day:' + dayKey(live[i].at)}`, entries: grp.slice().sort((a, b) => a.si - b.si || String(a.q || '').localeCompare(String(b.q || ''))) });
+    }
+  }
+  return out.sort((a, b) => a.key.localeCompare(b.key));
+}
+/** The results that trends, coaching, reports and calculations may use: live, confirmed and not in an unresolved conflict. */
+export function usableLog(log = []) {
+  const xs = Array.isArray(log) ? log : [], held = new Set(conflictsIn(xs).flatMap(c => c.entries));
+  return xs.filter(e => isLive(e) && isConfirmed(e) && !held.has(e));
+}
+/**
+ * Safety alerts, the same on every screen. kind 'urgent': a confirmed result past an existing urgent line (the text is
+ * assess()'s own). kind 'verify': a value that WOULD be urgent but is unconfirmed or one side of a conflict; it asks
+ * the person to check it against the report and is never worded as a confirmed result. No threshold is defined here.
+ */
+export function safetyAlerts(log = [], sex) {
+  const xs = (Array.isArray(log) ? log : []).filter(e => isLive(e) && validEntry(e)), held = new Set(conflictsIn(xs).flatMap(c => c.entries)), out = [];
+  for (const e of xs) {
+    const a = assess(e, sex); if (a.level !== 'urgent') continue;
+    const m = marker(e.id);
+    if (isConfirmed(e) && !held.has(e)) out.push({ kind: 'urgent', reason: 'confirmed', entry: e, marker: m, text: a.text });
+    else out.push({ kind: 'verify', reason: held.has(e) ? 'conflict' : 'unconfirmed', entry: e, marker: m,
+      text: `Check this ${m.name} value against your report now. ${held.has(e) ? 'Two different values are saved for the same sample' : 'It was read from a report and you have not confirmed it yet'}. If the report shows this number, contact a doctor today.` });
+  }
+  return out.sort((a, b) => (a.kind === 'urgent' ? 0 : 1) - (b.kind === 'urgent' ? 0 : 1) || b.entry.at - a.entry.at);
+}
+/** Settle a conflict by keeping one value. The others stay in the log as superseded history, out of every view. */
+export function resolveConflict(log = [], conflict, keepValue, now = Date.now()) {
+  const drop = new Set((conflict?.entries || []).filter(e => e.value !== keepValue && !sameValue(e.si, keepValue)));
+  if (drop.size === (conflict?.entries || []).length) return log.slice();
+  return log.map(e => (drop.has(e) ? { ...e, superseded: now, supersededWhy: 'conflict-resolved' } : e));
+}
+/** A correction: the new value replaces the old one, which is kept as superseded history with the time of the change. */
+export function correctEntry(log = [], old, next, now = Date.now()) {
+  return log.map(e => (e === old ? { ...e, superseded: now, supersededWhy: 'corrected' } : e)).concat([{ ...next, corrects: old.at, edited: now }]);
+}
+
 /**
  * Add results to the log without doubling a report that was already saved.
- * Same test on the same sample day with the same value → skipped (already saved). Same test and day with a
- * different value, unit or lab range → the new one replaces it whole (a corrected report or a fixed typo). Otherwise added.
- * @returns {{ log, added: number, same: number, updated: number }}
+ * Same test in the same specimen with the same value → skipped (already saved). Same value with a changed unit, lab
+ * range or context → the new one replaces it whole (a corrected range). A DIFFERENT value for the same specimen is
+ * never overwritten (22 Dec 2026, one-phone brief §3): both are kept as an unresolved conflict until the person picks
+ * one (resolveConflict), unless the caller says this is a correction ({ correct: true }), which supersedes the old one.
+ * @returns {{ log, added: number, same: number, updated: number, conflicts: number }}
  */
-export function mergeResults(log = [], incoming = []) {
-  const out = log.slice(); let added = 0, same = 0, updated = 0;
+export function mergeResults(log = [], incoming = [], { correct = false, now = Date.now() } = {}) {
+  let out = log.slice(), added = 0, same = 0, updated = 0, conflicts = 0;
   for (const e of incoming) {
-    // 21 Dec 2026 (Longevity brief §3): two blood draws on one day stay apart. Results carrying different draw ids are
-    // never merged; a result with no draw id still matches the same day as before (legacy behaviour unchanged).
-    const i = out.findIndex(x => x.id === e.id && dayKey(x.at) === dayKey(e.at) && (!x.draw || !e.draw || x.draw === e.draw));
-    // Same only when nothing about the result changed: value, unit, the lab's range and the saved context. A changed range
-    // (a corrected report) replaces the old record whole, so no old bound is kept (13 Dec 2026 review, clinical.md correction).
-    if (i < 0) { out.push(e); added++; } else if (sameResult(out[i], e)) same++; else { out[i] = { ...e }; updated++; }
+    // Two blood draws on one day stay apart: results carrying different draw ids are never merged; a result with no
+    // draw id matches the same day (older records).
+    const peers = out.filter(x => isLive(x) && x.id === e.id && sameSpecimen(x, e));
+    const twin = peers.find(x => sameResult(x, e));
+    if (twin) { same++; continue; }
+    const sameVal = peers.find(x => !differs(x, e));
+    if (sameVal) { out[out.indexOf(sameVal)] = { ...e }; updated++; continue; }
+    if (peers.length && correct) { for (const p of peers) out = correctEntry(out, p, null, now).slice(0, -1); out.push({ ...e, corrects: peers[0].at, edited: now }); updated++; continue; }
+    out.push(e); if (peers.length) conflicts++; else added++;
   }
-  return { log: out, added, same, updated };
+  return { log: out, added, same, updated, conflicts };
 }
 /** The days results were taken on, oldest first. */
-export const reportDays = (log = []) => [...new Set(log.map(e => dayKey(e.at)))].sort();
+export const reportDays = (log = []) => [...new Set(usableLog(log).map(e => dayKey(e.at)))].sort();
 
 /**
  * "Changed since last report": every test on the most recent report day that also has an earlier result.
@@ -241,6 +304,7 @@ export const reportDays = (log = []) => [...new Set(log.map(e => dayKey(e.at)))]
  * @returns {{ from, to, items: { marker, prev, now, change, pct, dir: 'up'|'down'|'same', before, after, moved }[] } | null}
  */
 export function changesSinceLast(log = [], sex) {
+  log = usableLog(log);
   const days = reportDays(log); if (days.length < 2) return null;
   const to = days[days.length - 1], items = [];
   let from = null;
@@ -267,7 +331,7 @@ export function changesSinceLast(log = [], sex) {
  */
 export function latestBlood(log = [], id, sex) {
   const m = marker(id); if (!m) return null;
-  const e = (log || []).filter(x => x.id === id).sort((a, b) => b.at - a.at)[0]; if (!e) return null;
+  const e = usableLog(log || []).filter(x => x.id === id).sort((a, b) => b.at - a.at)[0]; if (!e) return null;
   return { id, name: m.name, value: e.si, unit: m.units[0], at: e.at, date: dayKey(e.at), lo: e.lo ?? null, hi: e.hi ?? null, where: whereIn(e.si, rangeFor(e, sex)) };
 }
 /** latestBlood straight from the app state S. */

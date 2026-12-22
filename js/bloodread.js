@@ -113,12 +113,15 @@ export function unitsIn(text) {
 const num = s => parseFloat(String(s).replace(/,/g, ''));
 /** Numbers that stand alone (not the 12 in "B12", the 2 in "CO2" or the 100 in "B-100"). */
 function numbersIn(text) {
-  // "7,500" and "2,10,000" (Pakistani grouping) are whole numbers; a lone "4,5" is read as 4.
-  const out = [], re = /\d{1,3}(?:,\d{2,3})+(?![\d,])(?:\.\d+)?|\d{1,6}(?:\.\d+)?/g; let m;
+  // "7,500" and "2,10,000" (Pakistani grouping, last group three digits) are whole numbers. "5,7" or "5,70" is a
+  // decimal comma (22 Dec 2026, one-phone brief §3: it was read as 5): read as 5.7 and marked `comma`, so the screen
+  // asks the person to confirm it. Never drafted as the whole number.
+  const out = [], re = /\d{1,3}(?:,\d{2})*,\d{3}(?![\d,])(?:\.\d+)?|\d{1,4},\d{1,2}(?![\d,.])|\d{1,6}(?:\.\d+)?/g; let m;
   while ((m = re.exec(text))) {
     const b1 = text[m.index - 1] || ' ', b2 = text[m.index - 2] || ' ';
     if (/[A-Za-z.\d]/.test(b1) || (b1 === '-' && /[A-Za-z]/.test(b2))) continue;
-    out.push({ v: num(m[0]), at: m.index });
+    const comma = /^\d{1,4},\d{1,2}$/.test(m[0]);
+    out.push({ v: comma ? parseFloat(m[0].replace(',', '.')) : num(m[0]), at: m.index, ...(comma ? { comma: true } : {}), raw: m[0] });
   }
   return out;
 }
@@ -140,57 +143,138 @@ const matchName = (id, line) => {
 // A few digits in test names that are never the result.
 const NAME_DIGITS = { b12: [12], hba1c: [1], vitd: [25], egfr: [1.73], apob: [100] };
 
-/**
- * Find known tests in the report's text lines.
- * @param lines string[] in reading order (all pages)
- * @returns {{ found: {id, name, group, value, unit, q?, labLow?, labHigh?, entry}[], needUnit: {id, name, group, value, unit: '', units, labLow?, labHigh?}[], unreadable: string[], date: object|null }}
- *   needUnit: results printed without a unit; nothing is assumed, the person picks one (B.readResult refuses a missing unit).
- */
-export function readReport(lines = [], now = Date.now()) {
-  const raw = lines.map(x => String(x || '').trim()).filter(Boolean), L = raw.map(norm), found = [], seen = new Set(), unreadable = [], needUnit = [];
+/** Every result row on the lines: one hit per test per line, with the original line kept beside the proposed value. */
+function rowsIn(raw, L) {
+  const hits = [], unreadable = [], needUnit = [];
   for (let i = 0; i < L.length; i++) {
     if (SKIP_LINE.test(L[i])) continue;
     for (const m of MARKERS) {
-      if (seen.has(m.id)) continue;
       const nm = matchName(m.id, L[i]); if (!nm) continue;
       if (m.id === 'crp' && matchName('hscrp', L[i])) continue;
       if (m.id === 'rglucose' && matchName('glucose', L[i])) continue;
       const after = L[i].slice(nm.index + nm[0].length);
       // The rest of this line if it has a number; otherwise the wrapped line below (tables often wrap).
-      const ctx = numbersIn(after).length ? after : [after, L[i + 1] || ''].join('  ');
+      const wrapped = !numbersIn(after).length, ctx = wrapped ? [after, L[i + 1] || ''].join('  ') : after;
       const units = unitsIn(ctx);
       // A test name far along a line with no unit is prose ("... seen in patients with low iron"), not a result.
       if (nm.index > 15 && !units.length) continue;
       // "> 90" or "< 0.5" right where the result goes is the result, not a range.
-      const qm = ctx.match(/^\s*(?:\([^)]*\))?[\s:=*-]*(<=?|>=?|≤|≥)\s*(\d+(?:\.\d+)?)/);
+      const qm = ctx.match(/^\s*(?:\([^)]*\))?[\s:=*-]*(<=?|>=?|≤|≥)\s*(\d+(?:[.,]\d{1,2}(?!\d))?|\d+(?:\.\d+)?)/);
       const rest = qm ? ctx.slice(qm[0].length) : ctx, range = rangeIn(rest);
       const skip = NAME_DIGITS[m.id] || [];
-      const nums = qm ? [{ v: num(qm[2]), at: 0 }] : numbersIn(ctx).filter(n => !(range && n.at >= range.at) && !skip.includes(n.v));
-      if (!nums.length) { if (nm.index <= 15) unreadable.push(m.name); continue; }
+      const qComma = !!qm && qm[2].includes(',');
+      const nums = qm ? [{ v: parseFloat(qm[2].replace(',', '.')), at: 0, ...(qComma ? { comma: true } : {}), raw: qm[2] }] : numbersIn(ctx).filter(n => !(range && n.at >= range.at) && !skip.includes(n.v));
+      if (!nums.length) { if (nm.index <= 15) unreadable.push({ name: m.name, li: i }); continue; }
       const value = nums[0].v, valAt = qm ? qm[0].length - qm[2].length : nums[0].at;
       // Unit: the one printed right after the number (reports often print both: "18 ng/mL (45 nmol/L)"), else any on the line.
       const near = unitsIn(ctx.slice(valAt).replace(/^[\d,]+(?:\.\d+)?/, '').split(/\d/)[0])[0];
       let unit = near ? unitFor(m, near.u) : null;
       if (near && !unit) continue; // a different measure (a percentage where the count was wanted)
       if (!unit) unit = units.map(x => unitFor(m, x.u)).find(Boolean) || null;
+      const rg = { ...(range?.lo != null ? { labLow: range.lo } : {}), ...(range?.hi != null ? { labHigh: range.hi } : {}) };
       // No unit printed for this test: the app no longer assumes the stored one (13 Dec 2026 review, clinical.md). The
       // number goes to needUnit, so the person picks the unit from their report before it can be saved.
-      if (!unit) {
-        if (!units.length && !m.strict && !qm && !needUnit.some(x => x.id === m.id)) needUnit.push({ id: m.id, name: m.name, group: m.group, value, unit: '', units: [...m.units], ...(range?.lo != null ? { labLow: range.lo } : {}), ...(range?.hi != null ? { labHigh: range.hi } : {}) });
-        continue;
-      }
+      if (!unit) { if (!units.length && !m.strict && !qm) needUnit.push({ id: m.id, name: m.name, group: m.group, value, unit: '', units: [...m.units], ...rg, li: i, line: raw[i].slice(0, 160) }); continue; }
       const r = readResult({ id: m.id, value, unit, labLow: range?.lo ?? '', labHigh: range?.hi ?? '' });
-      if (!r.ok) { unreadable.push(m.name); continue; }
-      seen.add(m.id);
+      if (!r.ok) { unreadable.push({ name: m.name, li: i }); continue; }
       const q = qm ? qm[1].replace('≤', '<=').replace('≥', '>=') : null;
       if (q) r.entry.q = q;
-      found.push({ id: m.id, name: m.name, group: m.group, value, unit, ...(q ? { q } : {}), ...(range?.lo != null ? { labLow: range.lo } : {}), ...(range?.hi != null ? { labHigh: range.hi } : {}), entry: r.entry });
+      const uncertain = [...(nums[0].comma ? ['decimal-comma'] : []), ...(wrapped ? ['wrapped-line'] : []), ...(!near ? ['unit-not-beside-value'] : []), ...(range ? [] : ['no-lab-range'])];
+      hits.push({ id: m.id, name: m.name, group: m.group, value, unit, ...(q ? { q } : {}), ...rg, entry: r.entry, li: i,
+        line: (wrapped && raw[i + 1] ? raw[i] + ' ⏎ ' + raw[i + 1] : raw[i]).slice(0, 160), rawValue: nums[0].raw ?? String(value), uncertain });
     }
   }
+  return { hits, unreadable, needUnit };
+}
+const sameHit = (a, b) => a.value === b.value && a.unit === b.unit && (a.q || '') === (b.q || '');
+/** One specimen's rows: identical repeats dropped; the same test with two different values is a conflict (both kept,
+ *  smallest first, so the state is the same whatever order the report printed them in). A later line with a qualifier
+ *  ("HbA1c > 6.5 %: diabetes range") after a plain result is interpretation text, not a second result. */
+function settle(hits) {
+  const rows = [], conflicts = [];
+  for (const h of hits) {
+    const peers = rows.filter(r => r.id === h.id);
+    if (peers.some(r => sameHit(r, h))) continue;
+    if (peers.length && h.q && !peers.some(r => r.q)) continue;
+    rows.push(h); if (peers.length && !conflicts.includes(h.id)) conflicts.push(h.id);
+  }
+  rows.sort((a, b) => (a.id === b.id && conflicts.includes(a.id) ? a.value - b.value : 0));
+  return { rows, conflicts: conflicts.sort() };
+}
+const clean = x => String(x ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 300);
+
+/**
+ * Find known tests in the report's text lines (one specimen assumed; js/bloodimport-ui.js uses readSections).
+ * @param lines string[] in reading order (all pages)
+ * @returns {{ found: {id, name, group, value, unit, q?, labLow?, labHigh?, entry, line, uncertain}[], needUnit, unreadable: string[], conflicts: string[], date }}
+ *   needUnit: results printed without a unit; nothing is assumed, the person picks one (B.readResult refuses a missing unit).
+ *   conflicts: tests printed with two different values; they are left out of `found` (never first-one-wins).
+ */
+export function readReport(lines = [], now = Date.now()) {
+  const raw = lines.map(clean).filter(Boolean).slice(0, 6000), L = raw.map(norm);
+  const { hits, unreadable, needUnit } = rowsIn(raw, L), s = settle(hits);
+  const found = s.rows.filter(r => !s.conflicts.includes(r.id)).map(({ li, ...r }) => r);
   // A test read without a unit (needUnit) is also named in `unreadable`, so a screen that has no unit picker yet still
   // tells the person to type that one in with its unit, rather than dropping it silently.
-  const pickUnit = needUnit.filter(x => !found.some(f => f.id === x.id));
-  return { found, needUnit: pickUnit, unreadable: [...new Set([...unreadable, ...pickUnit.map(x => x.name)])].filter(n => !found.some(f => f.name === n)), date: findReportDate(raw, now) };
+  const pickUnit = needUnit.filter((x, i) => !found.some(f => f.id === x.id) && needUnit.findIndex(y => y.id === x.id) === i).map(({ li, line, ...x }) => x);
+  const names = [...unreadable.map(u => u.name), ...pickUnit.map(x => x.name), ...s.conflicts.map(id => MARKERS.find(m => m.id === id).name)];
+  return { found, needUnit: pickUnit, unreadable: [...new Set(names)].filter(n => !found.some(f => f.name === n)), conflicts: s.conflicts, date: findReportDate(raw, now) };
+}
+
+const TIME_RE = /\b(\d{1,2})[:.](\d{2})(?::\d{2})?\s*(am|pm)?\b/i;
+const NOT_ROW = /\b(tel|phone|fax|mobile|page\s+\d|mr\s*no|mrn|invoice|passport|cnic|emirates\s+id|address|p\.?o\.?\s*box|d\.?o\.?b|age)\b/i;
+/**
+ * The whole report, split into blood collections (22 Dec 2026, one-phone brief §3). A collection is one sample date and
+ * time. A header repeated on a later page joins its collection; two sample times on one day stay two collections; two
+ * dates stay two collections. Rows that look like results but are not a test the app knows are kept in `other` for the
+ * person to review. The printed patient name is returned for the person to confirm and is never trusted.
+ * Report text is untrusted data: it is only ever matched and shown as text.
+ * @returns {{ collections: [{ key, date, time, dateKind, dateLine, specimen, corrected, rows, needUnit, unreadable, conflicts }], other: [{ line, key }], patient: { name, line }|null, lines: number }}
+ */
+export function readSections(lines = [], now = Date.now()) {
+  const raw = lines.map(clean).filter(Boolean).slice(0, 6000), L = raw.map(norm);
+  const dates = datesIn(raw, now), heads = dates.filter(d => d.kind === 'collected');
+  const fallback = heads.length ? null : findReportDate(raw, now);
+  // The header in force on each line.
+  const ctxAt = [], groups = new Map(); let ctx = null, specimen = '', corrected = false, patient = null;
+  const firstHead = heads[0] || null;
+  const timeOf = h => { const m = TIME_RE.exec(raw[h.li].slice(raw[h.li].indexOf(h.text) + h.text.length)); if (!m) return ''; let hh = +m[1]; const ap = (m[3] || '').toLowerCase(); if (ap === 'pm' && hh < 12) hh += 12; if (ap === 'am' && hh === 12) hh = 0; return hh < 24 && +m[2] < 60 ? `${String(hh).padStart(2, '0')}:${m[2]}` : ''; };
+  for (let i = 0; i < raw.length; i++) {
+    const h = heads.find(x => x.li === i); if (h) ctx = { date: h.date, time: timeOf(h), kind: 'collected', line: h.line };
+    const sp = /\b(?:specimen|sample)(?:\s+type)?\s*[:\-]\s*([A-Za-z][A-Za-z /()-]{1,40})/i.exec(raw[i]); if (sp && !/date|time|collect/i.test(sp[1])) specimen = sp[1].trim().split(/\s{2,}/)[0];
+    if (/\b(corrected|amended|revised)\s+(report|result|copy)/i.test(raw[i])) corrected = true;
+    if (!patient) { const pm = /\b(?:patient(?:'s)?\s*name|name\s+of\s+patient|patient|name)\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{1,60})/i.exec(raw[i]); if (pm) patient = { name: pm[1].split(/\s{2,}|\b(?:age|sex|gender|mr\b|mrn|dob|ref|date)\b/i)[0].trim(), line: raw[i].slice(0, 160) }; }
+    ctxAt.push({ c: ctx, specimen, corrected });
+  }
+  const start = firstHead ? { date: firstHead.date, time: timeOf(firstHead), kind: 'collected', line: firstHead.line } : fallback ? { date: fallback.date, time: '', kind: fallback.kind, line: fallback.line } : { date: '', time: '', kind: 'none', line: '' };
+  const groupFor = i => {
+    const c = ctxAt[i].c || start;
+    let key = `${c.date}|${c.time}`;
+    // A header without a time joins the only collection already found on that date (a repeated page header).
+    if (!c.time) { const sameDay = [...groups.keys()].filter(k => k.startsWith(c.date + '|')); if (sameDay.length === 1) key = sameDay[0]; }
+    else if (groups.has(`${c.date}|`) && [...groups.keys()].filter(k => k.startsWith(c.date + '|')).length === 1) { const g = groups.get(`${c.date}|`); groups.delete(`${c.date}|`); g.key = key; g.time = c.time; groups.set(key, g); }
+    if (!groups.has(key)) groups.set(key, { key, date: c.date, time: c.time, dateKind: c.kind, dateLine: c.line, specimen: '', corrected: false, hits: [], needUnit: [], unreadable: [] });
+    const g = groups.get(key); if (ctxAt[i].specimen && !g.specimen) g.specimen = ctxAt[i].specimen; if (ctxAt[i].corrected) g.corrected = true;
+    return g;
+  };
+  const { hits, unreadable, needUnit } = rowsIn(raw, L), usedLines = new Set();
+  for (const h of hits) { groupFor(h.li).hits.push(h); usedLines.add(h.li); if (h.uncertain.includes('wrapped-line')) usedLines.add(h.li + 1); }
+  for (const n of needUnit) { groupFor(n.li).needUnit.push(n); usedLines.add(n.li); }
+  for (const u of unreadable) { groupFor(u.li).unreadable.push(u.name); usedLines.add(u.li); }
+  const dateLines = new Set(dates.map(d => d.li)), other = [];
+  for (let i = 0; i < raw.length; i++) {
+    if (usedLines.has(i) || dateLines.has(i) || NOT_ROW.test(raw[i]) || !/[A-Za-z]{3,}/.test(raw[i])) continue;
+    const tail = L[i].replace(/^[^\d<>]*/, ''); if (!numbersIn(L[i]).length) continue;
+    if (!unitsIn(tail).length && !rangeIn(tail)) continue;
+    other.push({ line: raw[i].slice(0, 160), key: groups.size ? groupFor(i).key : `${start.date}|${start.time}` });
+  }
+  const collections = [...groups.values()].map(g => {
+    const s = settle(g.hits), have = new Set(s.rows.map(r => r.id));
+    const nu = g.needUnit.filter((x, i) => !have.has(x.id) && g.needUnit.findIndex(y => y.id === x.id) === i);
+    return { key: g.key, date: g.date, time: g.time, dateKind: g.dateKind, dateLine: g.dateLine, specimen: g.specimen, corrected: g.corrected, rows: s.rows, conflicts: s.conflicts,
+      needUnit: nu, unreadable: [...new Set(g.unreadable)].filter(n => !s.rows.some(r => r.name === n) && !nu.some(x => x.name === n)) };
+  }).filter(c => c.rows.length || c.needUnit.length || c.unreadable.length).sort((a, b) => (a.key < b.key ? -1 : 1));
+  return { collections, other, patient, lines: raw.length };
 }
 
 // ---------- The date the sample was taken ----------
@@ -220,7 +304,7 @@ export function datesIn(lines = [], now = Date.now()) {
   const out = [];
   lines.forEach((line, li) => {
     const s = String(line || ''), hits = [];
-    for (const [re, f] of DATE_RES) { re.lastIndex = 0; let m; while ((m = re.exec(s))) if (!hits.some(h => m.index < h.end && h.at < m.index + m[0].length)) hits.push({ at: m.index, end: m.index + m[0].length, ...f(m) }); }
+    for (const [re, f] of DATE_RES) { re.lastIndex = 0; let m; while ((m = re.exec(s))) if (!hits.some(h => m.index < h.end && h.at < m.index + m[0].length)) hits.push({ at: m.index, end: m.index + m[0].length, text: m[0], ...f(m) }); }
     hits.sort((a, b) => a.at - b.at);
     hits.forEach((h, k) => {
       let y = h.y; if (y < 100) y += y > (new Date(now).getFullYear() % 100) + 1 ? 1900 : 2000;
@@ -230,7 +314,7 @@ export function datesIn(lines = [], now = Date.now()) {
       let label = s.slice(k ? hits[k - 1].end : 0, h.at).slice(-40);
       if (!KIND.some(([, re]) => re.test(label)) && !k && li && !/\d/.test(lines[li - 1] || '')) label = String(lines[li - 1]).slice(-40);
       const kind = (KIND.find(([, re]) => re.test(label)) || ['other'])[0];
-      out.push({ kind, at: d.getTime(), date: `${y}-${pad(h.mo)}-${pad(h.d)}`, line: s.trim().slice(0, 90) });
+      out.push({ kind, at: d.getTime(), date: `${y}-${pad(h.mo)}-${pad(h.d)}`, line: s.trim().slice(0, 90), li, text: h.text });
     });
   });
   return out;

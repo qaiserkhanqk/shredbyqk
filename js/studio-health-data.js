@@ -3,7 +3,7 @@
 // a record the person saved; a missing record stays missing (null), never 0 and never "healthy".
 // Tests: tests/studio-health.test.mjs.
 import { checkinDays } from './rehab.js';
-import { marker, toSI, validEntry, rangeFor, whereIn, dayKey } from './bloods.js';
+import { marker, toSI, validEntry, rangeFor, whereIn, dayKey, usableLog, conflictsIn, safetyAlerts } from './bloods.js';
 import { localDay, addDay, sleepDays } from './daily-inputs.js';
 
 const DAY = 864e5;
@@ -183,7 +183,10 @@ export function bloodRow(e, { now = Date.now(), sex } = {}) {
  * no callouts at all, only the way to add a report.
  */
 export function bloodBody(bloods = [], { now = Date.now(), sex } = {}) {
-  const rows = (Array.isArray(bloods) ? bloods : []).map(e => bloodRow(e, { now, sex })).filter(Boolean);
+  // 22 Dec 2026 (one-phone brief §3): rows from real results only; the safety alerts and unresolved tests come from
+  // every saved result, so nothing else on the screen can bury them.
+  const stored = Array.isArray(bloods) ? bloods : [];
+  const rows = usableLog(stored).map(e => bloodRow(e, { now, sex })).filter(Boolean);
   const good = rows.filter(r => r.ok), bad = rows.filter(r => !r.ok);
   const regions = BLOOD_REGIONS.map(g => {
     const rs = good.filter(r => g.ids.includes(r.id)).sort((a, b) => b.at - a.at);
@@ -192,7 +195,7 @@ export function bloodBody(bloods = [], { now = Date.now(), sex } = {}) {
   const lungsTested = (Array.isArray(bloods) ? bloods : []).some(e => PULMONARY.has(e?.id) && !e.deleted);
   const callouts = regions.slice(0, 3).map(g => ({ id: g.id, label: g.short, x: g.x, y: g.y, words: `${g.count} test${g.count === 1 ? '' : 's'} saved` }));
   if (good.length) callouts.push({ id: 'lungs', label: LUNGS.label, x: LUNGS.x, y: LUNGS.y, words: lungsTested ? 'Lung test saved' : 'Lung function not assessed', notAssessed: !lungsTested });
-  return { regions, callouts, unreadable: bad, total: good.length, lungsAssessed: lungsTested };
+  return { regions, callouts, unreadable: bad, total: good.length, lungsAssessed: lungsTested, alerts: safetyAlerts(stored, sex), unresolved: conflictsIn(stored) };
 }
 
 /** Records for one region on or before a report day (the time scrubber): the latest result of each test by then. */
@@ -210,4 +213,36 @@ export function vo2Sources(S) {
   const watch = (S?.health?.data?.vo2 || S?.health?.vo2 || []).filter(x => fin(x?.v ?? x?.value)).map(x => ({ v: x.v ?? x.value, at: x.at ?? x.date ?? null, source: 'Watch estimate' }));
   const clinic = (S?.longevity?.tests || []).filter(t => /vo2/i.test(t?.id || t?.test || '') && fin(t?.value)).map(t => ({ v: t.value, at: t.at ?? null, source: 'Clinic test' }));
   return { watch: watch.sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null, clinic: clinic.sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null };
+}
+
+/* ---------------- Share view (22 Dec 2026, one-phone brief §3) ---------------- */
+const escS = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/**
+ * Everything the share view may show: which records exist and their dates. No value, unit, qualifier or range, for
+ * blood results AND for the watch and clinic VO2 figures. chart is always null (no points to draw). Built from this
+ * object only, so nothing else can leak into the screen, its accessibility text, a preview or an export.
+ */
+export function shareView(S, { now = Date.now() } = {}) {
+  const body = bloodBody(S?.longevity?.bloods || [], { now, sex: S?.profile?.sex }), v = vo2Sources(S);
+  const fit = [v.watch && { source: 'Watch estimate', date: v.watch.at ? dayKey(v.watch.at) : null }, v.clinic && { source: 'Clinic test', date: v.clinic.at ? dayKey(v.clinic.at) : null }].filter(Boolean);
+  return { regions: body.regions.map(sharedRegion), fitness: fit, chart: null, note: 'Share view hides every value, unit and range.' };
+}
+/** The share view as HTML (screen, preview and export use this one string). */
+export function shareHTML(S, opts = {}) {
+  const v = shareView(S, opts);
+  return `<ul class="st-list" data-st="shared">${v.regions.map(s => `<li><b>${escS(s.label)}</b><span class="st-note">${escS(s.tests.join(', '))} · ${s.days.length} report day${s.days.length === 1 ? '' : 's'}</span></li>`).join('')}</ul>`
+    + (v.fitness.length ? `<ul class="st-list" data-st="shared-vo2">${v.fitness.map(f => `<li><b>${escS(f.source)}</b><span class="st-note">Aerobic fitness record saved${f.date ? ' · ' + escS(f.date) : ''}. Value hidden.</span></li>`).join('')}</ul>` : '')
+    + `<p class="st-note">${escS(v.note)}</p>`;
+}
+/**
+ * Sharing a DETAILED report (with values) is never the default and never automatic: it needs its own explicit action
+ * and a named recipient, and the first answer is always a preview of exactly what that person would receive
+ * (sent: false). Nothing is sent from here; the screen sends only after the person confirms the preview.
+ */
+export function detailedShare(S, { now = Date.now(), explicit = false, recipient = '' } = {}) {
+  if (explicit !== true) return { ok: false, why: 'needs-explicit-action' };
+  const to = String(recipient || '').trim().slice(0, 80); if (!to) return { ok: false, why: 'needs-recipient' };
+  const body = bloodBody(S?.longevity?.bloods || [], { now, sex: S?.profile?.sex });
+  const rows = body.regions.flatMap(r => regionAt(r, '9999-12-31')).map(r => ({ name: r.name, value: r.value, unit: r.unit, q: r.q, ref: r.ref, date: r.date, source: r.source }));
+  return { ok: true, sent: false, preview: { recipient: to, rows, builtAt: now, note: 'Check this is the person you mean. Nothing has been sent.' } };
 }

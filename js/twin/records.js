@@ -18,7 +18,7 @@
 // workoutStamp gives every set (older sets without one are grouped by their local day). Watch mirroring is already
 // resolved before sets reach S.sessions (js/workoutsync.js replay), so a workout from two devices is one workout here.
 // Demo sets, warm-up sets, deleted sets and sets with nothing done are not workouts.
-import { validEntry } from '../bloods.js';
+import { validEntry, usableLog } from '../bloods.js';
 import { visibleTests } from '../fitnessage.js';
 import { moodByDay, localDay } from '../daily-inputs.js';
 import { dailyRow } from './bridge.js';
@@ -50,7 +50,7 @@ export function observationsFrom(S, { subject, day, now }) {
   for (const [d, r] of Object.entries(S?.health?.data?.daily?.resting_hr || {})) { const v = num(r?.value); if (v > 0) push(d, 'pulse', Math.round(v), 'device', 'rhr-health'); }
   for (const m of moodByDay(S?.moodLog, { now }).moods) push(m.day, 'mood', m.mood, 'manual', 'mood-1to5');
   for (const sc of S?.scans || []) { const v = num(sc?.waistCm); if (v > 0 && Number.isFinite(+sc.at)) push(localDay(+sc.at), 'waist', Math.round(v * 10) / 10, 'manual', 'tape-waist'); }
-  for (const b of S?.longevity?.bloods || []) if (b?.id === 'hba1c' && validEntry(b)) push(localDay(+b.at), 'a1c', Math.round(b.si * 100) / 100, 'lab', 'hba1c-lab');
+  for (const b of usableLog(S?.longevity?.bloods || [])) if (b?.id === 'hba1c' && validEntry(b)) push(localDay(+b.at), 'a1c', Math.round(b.si * 100) / 100, 'lab', 'hba1c-lab');
   for (const t of visibleTests(S, now)) { const v = num(t?.vo2); if (v > 0) push(localDay(+t.at), 'vo2est', v, 'estimate', 'vo2-nonexercise'); }
   for (const w of S?.workouts || []) { const v = num(w?.minutes); if (v > 0 && validDay(w?.day)) push(w.day, 'load', Math.round(v), 'device', 'workout-timer'); }
   return out;
