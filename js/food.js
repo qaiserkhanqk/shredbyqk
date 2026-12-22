@@ -58,6 +58,8 @@ import * as MEM from './foodmemory.js';
 import * as BP from './bloodsplan.js';
 import { rankHits, usesFrom } from './foodrank.js';
 import * as SUPP from './supplements.js';
+import { initMicros, renderMicros } from './micros-ui.js'; // vitamins and minerals card (22 Dec 2026; rules in js/micros.js)
+import { portionLine } from './micros.js';
 import { nudgeDue as bloodTestDue } from './bloodsplan.js';
 import { usualMeals, copyOf, saveMeal, findSaved, sharedCount, splitShared, stripShared, isShared, extrasFor, proteinNudge, fibreTarget, mealFor, timeFor, MEALS, RAMADAN_MEALS, labelOf, EXTRAS, PROTEIN_IDEAS } from './foodquick.js';
 import { ramadanOn } from './personal.js';
@@ -384,6 +386,9 @@ export function initFood(c) {
     if (e.target.id === 'fsMenuKcal') { const k = +e.target.value; cur.official = k > 20 && k < 5000 ? menuOfficial(cur.ref, { ...cur.opts, servings: cur.opts.menuBase || 1 }, k) : null; renderSheetResult(); }
   };
   initPlusUI();
+  initMicros({ esc, log: () => F().log, incomplete: () => F().incomplete || {}, viewT, viewDays: () => viewDays, profile: () => ctx.S.profile, targetKcal: () => N.targets(ctx.S.profile)?.kcal ?? null,
+    allow: id => refAllowed({ t: 'dish', id }, myRules()), dayLabel: () => (viewDays === 0 ? 'Today' : dayName(viewDays)),
+    setSearch: q => { const i = $('#foodSearch'); i.value = q; i.dispatchEvent(new Event('input')); i.scrollIntoView({ block: 'center' }); } });
   // Check-in weekday (MacroFactor lets clients pick it): stored with the check-ins, so the reminder and QK's dashboard follow it.
   const cd = $('#tCheckinDay');
   if (cd) { cd.value = adaptState().checkinDow ?? ''; cd.onchange = () => { const A = adaptState(); if (cd.value === '') delete A.checkinDow; else A.checkinDow = +cd.value; decision = null; ctx.persist(); renderFood(); checkinNotice(); ctx.toast(cd.value === '' ? 'Check-ins come 7 days after the last one' : `Check-ins on ${cd.selectedOptions[0].textContent}s`); }; }
@@ -1063,6 +1068,7 @@ export function renderFood() {
 ` : ''}
     ${today ? stepsCard() : ''}
 `.trim(); dly.hidden = !dly.innerHTML; } }
+  renderMicros(); // the folded vitamins and minerals card follows the day being looked at (22 Dec 2026)
   const cal = factors(F().log), sum = studySummary(F().log), cmp = compareStudy(F().log);
   // Photo versus depth, from the same weighed meals (LiDAR iPhones only; shown once there is a weighed depth snap).
   const cmpLine = !cmp.snaps ? '' : `<p class="muted small" id="calDepth" style="margin:0 0 8px"><b>Photo vs depth.</b> ${cmp.compared
@@ -1465,7 +1471,12 @@ function renderSheetResult() {
     <div class="split" aria-label="Where the calories come from"><i class="sf" style="width:${pf}%"></i><i class="sm" style="width:${pm}%"></i><i class="sr" style="width:${Math.max(0, 100 - pf - pm)}%"></i></div>
     <p class="muted small" style="margin:0">${d && e.fatGrams > 0 ? `${e.fatLabel}: ${r0(e.fatGrams)} g, ${r0(pf)}% of the calories. ` : `Fat gives ${r0(pf)}% of the calories. `}${pm > 0 ? `Meat or protein: ${r0(pm)}%.` : ''}</p>
     ${cur.official?.fromMenu ? '<p class="muted small" style="margin:0">From the calories on the menu. Protein, carbs and fat are split the way this dish usually is.</p>' : cur.official ? `<p class="muted small" style="margin:0">Published by the chain for ${esc(cur.official.source)}. No chain publishes Pakistan values yet, and portions here can differ, so the range is ±10%.</p>` : ''}
-    ${ref.t === 'ing' ? `<p class="muted small" style="margin:0" id="fsMicro">${esc(N.microsFor(ref, e.grams).text)}</p>` : ''}
+    ${(() => { // 22 Dec 2026: the 10 foods with their own table keep their line; any other dish or ingredient the app can
+      // read from USDA rows gets one line from js/micros.js; a food it can't read keeps "not known" (ingredients) or says nothing.
+      if (ref.t === 'ing' && N.MICRO[`ing:${ref.id}`]) return `<p class="muted small" style="margin:0" id="fsMicro">${esc(N.microsFor(ref, e.grams).text)}</p>`;
+      const line = cur.official ? '' : portionLine({ ref, opts, kcal: e.kcal, name: hit.name });
+      return line ? `<p class="muted small" style="margin:0" id="fsMicro">${esc(line)}</p>` : ref.t === 'ing' ? `<p class="muted small" style="margin:0" id="fsMicro">${esc(N.microsFor(ref, e.grams).text)}</p>` : '';
+    })()}
     ${N.sourceOf(ref) ? `<p class="muted small" style="margin:0" id="fsSource">Source: ${esc(N.sourceOf(ref).src)} Not yet checked by a dietitian.</p>` : ''}
     ${e.fried ? '<p class="warn-note small">This recipe counts all the frying oil as eaten, so it reads too high. For samosas, pakoray and puris use the QK estimate instead.</p>' : ''}`;
 }

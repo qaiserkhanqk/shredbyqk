@@ -51,6 +51,8 @@ export const NUTRIENTS = Object.freeze([
 /** Never worked out from the log, and why (shown as its own line). */
 export const NOT_HELD = Object.freeze([{ key: 'na', label: 'Sodium (salt)', why: 'The recipes do not record the salt added in cooking or at the table.' }]);
 const SHOWN = NUTRIENTS.map(n => n.key);
+/** A label inside a sentence: "iron", "vitamin B12", "thiamin (B1)". */
+export const lower = label => label.charAt(0).toLowerCase() + label.slice(1);
 
 /* ---------- reference amounts ---------- */
 // [male, female] per day. RDA unless marked AI in REF_KIND. Bands: 14–18, 19–30, 31–50, 51–70, 71+.
@@ -222,11 +224,12 @@ export function rows(res, reference) {
   });
   return out;
 }
-/** "Counted 82% of what you logged. Not in our data: masala, fish, 1 packaged food." */
+/** "These figures cover about 82% of what you logged, by energy. Not in our data: masala, fish." (No calorie number:
+ *  the line also shows in calorie-free mode, js/nocal.js.) */
 export function shareLine(res) {
   if (!res || (!(res.kcal > 0) && !res.enough)) return 'Nothing logged to read yet.';
   const pct = Math.round((res.share || 0) * 100), names = (res.missing || []).slice(0, 4).map(m => m.name.toLowerCase());
-  return `These figures cover about ${pct}% of the calories you logged.${names.length ? ` Not in our data: ${names.join(', ')}${res.missing.length > 4 ? ` and ${res.missing.length - 4} more` : ''}.` : ''}`;
+  return `These figures cover about ${pct}% of what you logged, by energy.${names.length ? ` Not in our data: ${names.join(', ')}${res.missing.length > 4 ? ` and ${res.missing.length - 4} more` : ''}.` : ''}`;
 }
 
 /* ---------- foods in the app that carry the most of a nutrient ---------- */
@@ -253,4 +256,20 @@ export function richIn(key, { max = 5, allow = () => true } = {}) {
   if (!SHOWN.includes(key)) return [];
   return richTable().filter(r => (r.kn[key] || 0) / r.kcal >= RICH_MIN_SHARE && r.n[key] > 0 && allow(r.id))
     .sort((a, b) => b.n[key] - a.n[key]).slice(0, max).map(r => ({ id: r.id, name: r.name, amount: round(r.n[key]), kcal: Math.round(r.kcal) }));
+}
+
+/* ---------- one food, for the portion sheet ---------- */
+const SHEET_KEYS = ['fe', 'ca', 'zn', 'k', 'vitA', 'vitC', 'b12', 'fol']; // [J] the eight most asked about; the full list is on the day card
+/**
+ * One line for the portion sheet: "From the recipe's raw ingredients: iron 2.1 mg, calcium 40 mg…". Only nutrients
+ * that pass the 60% rule for this food; '' when none do (a food we cannot read says nothing rather than something vague).
+ */
+export function portionLine(e) {
+  const m = entryMicros(e);
+  if (!(m.kcal > 0)) return '';
+  const parts = NUTRIENTS.filter(nu => SHEET_KEYS.includes(nu.key) && (m.kn[nu.key] || 0) / m.kcal >= MIN_SHARE)
+    .map(nu => `${lower(nu.label)} ${round(m.n[nu.key] || 0)} ${nu.unit}`);
+  if (!parts.length) return '';
+  const gaps = m.missing.filter(x => x.kcal >= m.kcal * 0.03).slice(0, 3).map(x => x.name.toLowerCase());
+  return `${e.ref?.t === 'ing' ? 'In this amount, raw' : 'From the recipe\'s raw ingredients'}: ${parts.join(', ')}.${gaps.length ? ` Not in our data: ${gaps.join(', ')}.` : ''}`;
 }

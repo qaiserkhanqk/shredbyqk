@@ -70,7 +70,7 @@ const DAY = [dish('roti', 2), dish('chicken_karahi'), ing('dahi', 200), ing('egg
   check('iron row: amount, the reference (18 mg, women 19–30) and a percentage', fe.state === 'shown' && fe.ref === 18 && fe.pct === Math.round(d.n.fe.amount / 18 * 100) && /of 18 mg/.test(fe.text), fe);
   check('vitamin C, thiamin and folate are marked "before cooking"', ['vitC', 'b1', 'fol'].every(k => /before cooking/.test(r.find(x => x.key === k).text)) && !/before cooking/.test(fe.text));
   check('potassium and vitamin K are marked as Adequate Intake, the rest RDA', r.find(x => x.key === 'k').kind === 'AI' && r.find(x => x.key === 'vitK').kind === 'AI' && fe.kind === 'RDA');
-  check('the share line says how much was read and names the gaps', /cover about \d+% of the calories you logged/.test(M.shareLine(d)) && /Not in our data: /.test(M.shareLine(d)), M.shareLine(d)); }
+  check('the share line says how much was read and names the gaps', /cover about \d+% of what you logged, by energy/.test(M.shareLine(d)) && /Not in our data: /.test(M.shareLine(d)), M.shareLine(d)); }
 { // Mostly unreadable food: no numbers at all, never a small misleading one.
   const d = M.dayMicros([{ ref: { t: 'indb', id: 'ASC001' }, opts: {}, name: 'Databank thali', kcal: 900 }, { ref: { t: 'bc', id: '1' }, opts: {}, name: 'Crisps', kcal: 300 }, ing('egg', 50)]);
   const r = M.rows(d, M.referenceFor({ sex: 'male', age: 30 }));
@@ -125,6 +125,14 @@ check('rows with no reference amounts still show the amount', (r => r.state === 
   check('richIn: sodium and unknown keys give nothing', M.richIn('na').length === 0 && M.richIn('zzz').length === 0);
   const top = M.richIn('vitE', { max: 50 });
   check('richIn: a dish is not ranked on a nutrient most of its recipe has no figure for', top.every(x => { const m = M.entryMicros({ ref: { t: 'dish', id: x.id }, opts: { servings: 1, style: 'home' } }); return m.kn.vitE / m.kcal >= M.RICH_MIN_SHARE; })); }
+
+/* ---------- the portion sheet line ---------- */
+{ const l = M.portionLine(dish('roti', 2));
+  check('portion line for a dish: named as from the raw ingredients, with amounts', /^From the recipe's raw ingredients: iron [\d.]+ mg, calcium [\d.]+ mg/.test(l) && /vitamin B12 0 µg/.test(l), l);
+  check('portion line for a plain ingredient', /^In this amount, raw: iron 3\.26 mg/.test(M.portionLine(ing('masoor', 50))), M.portionLine(ing('masoor', 50)));
+  check('portion line: nothing for a food we cannot read, or with no amount', M.portionLine({ ref: { t: 'indb', id: 'ASC001' }, opts: {}, name: 'Tea', kcal: 30 }) === '' && M.portionLine(ing('spices', 5)) === '' && M.portionLine(null) === '');
+  check('portion line: a nutrient the food has no figure for is left out, not 0', !/vitamin D/.test(M.portionLine(ing('mutton', 100))) && !/sodium/i.test(l));
+  check('portion line never mentions calories', !/kcal|calorie/i.test(l + M.shareLine(M.dayMicros(DAY)))); }
 
 /* ---------- words ---------- */
 { const src = readFileSync(new URL('../js/micros.js', import.meta.url), 'utf8') + readFileSync(new URL('../js/microdata.js', import.meta.url), 'utf8');
