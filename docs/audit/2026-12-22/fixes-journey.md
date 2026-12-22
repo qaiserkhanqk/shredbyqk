@@ -280,3 +280,18 @@ Tests: `tests/health-intake.test.mjs` (now 57), `tests/exercise-safety.test.mjs`
 12. Five Home lines are plainer (table above).
 13. Settings is six rows that open. A new switch: "Adjust my plan from what the app learns".
 14. The backup card says the file is not locked.
+
+## Tests
+
+- All unit tests (`test:unit`, 582 commands): 581 pass. The one that fails is the speed test (`tests/perf`), which
+  runs over its limit when other helpers' tests share the machine; it failed the same way before this work.
+- Browser tests run and passing (36 files): health-signup-ui, me-sections-ui, e2e, a11y, bloodsplan-ui,
+  onboarding-ui, plan-acceptance, plan-short-path-ui, signup-short, signup-nine, signup-branches, simplicity-ui,
+  hybrid-ui, rehab-journey, screens-flow, sport-levels, supp-gate-ui, food.e2e, menus.e2e, cloud-e2e, home-context,
+  ux-nav, ux-journeys-1218, something-changed, coach-msgs, care-ui, health-ui, mood-ui, picture-ui,
+  coach-intel-milestone, goal-present-1218, mind-plus-ui, retention-1215.
+- Browser tests that fail, and fail the same way on the commit this branch started from (checked by running them
+  there): `ease-ui` (Mind is 3.20 screens tall, limit 2.5), `ease-audit` (two filled buttons on Longevity),
+  `privacy-page` (heading count 23 against 24), `studio-coach-ui` (15 of 16). None is in this area.
+- **Not run:** the other 120 or so browser files. One browser runs at a time across all helpers and the queue was
+  long. The coordinator should run the whole `test:e2e` after merging.
