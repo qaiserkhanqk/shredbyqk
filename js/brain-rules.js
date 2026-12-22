@@ -97,6 +97,13 @@ export const RULES = Object.freeze([
   // "3 of 5" is ours [J]. docs/research/body-load-evidence-2026-12-14.md.
   { id: 'recovery.body-stress-run', tier: 2, area: 'recovery', why: ['bodyLoad'], when: { s: 'bodyLoad', f: 'run', op: '==', v: true }, set: { recovery: 'sleep-early' },
     card: C('Your body stress has been high on 3 of the last 5 days. Your plan stays as written. You can keep it, or choose an easier session for today only.', 'tip', { offer: ['keep', 'easier', 'skip'] }) },
+  // Without a device (22 Dec 2026, QK one-phone brief §5: "a poor full check-in may offer a lighter workout with
+  // confirmation"). When the ONLY evidence for a lighter or shorter session is the person's own check-in answers, the
+  // rules above do not change the session by themselves (js/brain-today.js holds them back). This card offers it
+  // instead: the plan stays as written until her own tap, for today only, with Undo. `checkinOffer` is set by
+  // decideToday when something was held back; no threshold is added here, the same rules above decide when.
+  { id: 'recovery.checkin-offer', tier: 2, area: 'recovery', why: ['checkinOffer'], when: { s: 'checkinOffer' }, set: {},
+    card: C('Your check-in today points to an easier day. Your plan stays as written. You can keep it, or choose an easier session for today only.', 'tip', { offer: ['keep', 'easier', 'skip'] }) },
   /* ---- 3 Bloods (bands come from the bloods module; results over 6 months old never change the plan) ---- */
   { id: 'bloods.vitd-low', tier: 3, area: 'bloods', why: ['blood.vitd'], when: lowBlood('vitd'), set: { food: 'vitamin-d' } },
   { id: 'bloods.b12-low', tier: 3, area: 'bloods', why: ['blood.b12'], when: lowBlood('b12'), set: { food: 'b12' } },

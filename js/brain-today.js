@@ -84,13 +84,19 @@ export function decideToday(S, opts = {}) {
   let pats = null, fc = null;
   try { pats = findPatterns(S, { now, cycle: ctx.natural ? opts.cycle : null, food: opts.food }); fc = forecast(S, pats, { now, cycle: ctx.natural ? opts.cycle : null }); } catch { pats = null; }
   if (CYCLE_AUTO_LIGHTER && fc?.plan?.day === day && !pl) sig.planned = { key: 'planned', value: true, at: day, source: 'your patterns', say: 'a day you usually find harder', private: true };
-  const fired = RULES.filter(r => applies(r, ctx, sig) && test(r.when, sig, ctx));
+  let fired = RULES.filter(r => applies(r, ctx, sig) && test(r.when, sig, ctx));
+  // Held back for her confirmation: a lighter or shorter session whose only evidence is her own check-in.
+  const heldSelf = [];
+  for (const r of fired) if (r.tier === TIER.recovery && !r.card?.offer && selfReported(r, sig)) for (const [setting, value] of Object.entries(r.set || {})) if (WORKOUT_SETTINGS.has(setting) && dir(setting, value) < 0) heldSelf.push({ setting, value, rule: r.id, tier: r.tier, why: whyOf(r, sig) });
+  if (heldSelf.length) { sig.checkinOffer = { key: 'checkinOffer', area: 'recovery', label: 'Your check-in today', value: true, unit: '', at: day, source: 'your check-in', say: heldSelf[0].why || 'your check-in answers' }; fired = [...fired, RULE['recovery.checkin-offer']].filter(Boolean); }
+  const isHeld = (r, setting) => heldSelf.some(h => h.rule === r.id && h.setting === setting);
   const flagDay = fired.some(r => r.tier <= TIER.recovery);
   const decided = {}, rejected = [];
   for (const r of [...fired].sort((a, b) => a.tier - b.tier)) {
     const stale = (r.why || []).some(k => sig[k]?.stale);
     for (const [setting, value] of Object.entries(r.set || {})) {
       const base = { setting, value, rule: r.id, tier: r.tier };
+      if (isHeld(r, setting)) { rejected.push({ ...base, reason: 'needs-confirmation' }); continue; }
       // A coach lock keeps the plan as written, but never cancels a safety rule (illness, urgent bloods, heat):
       // a coach can make a day easier, not lift a hold (ChatGPT review 02B, 2026-12-12).
       if (lock && r.tier > TIER.safety) { rejected.push({ ...base, reason: 'coach-lock' }); continue; }
@@ -129,8 +135,10 @@ export function decideToday(S, opts = {}) {
   const holdNow = changes.some(c => c.tier <= TIER.safety && ['rest', 'rest-day'].includes(c.value));
   const chosen = st.offers[day] || {};
   for (const [id, choice] of Object.entries(chosen)) {
-    if (choice !== 'easier' || holdNow || !OFFER_EASIER[id]) continue;
-    for (const [setting, value] of Object.entries(OFFER_EASIER[id])) {
+    // The check-in offer applies exactly what was held back today (the easiest value per setting), nothing more.
+    const easier = id === 'recovery.checkin-offer' ? Object.fromEntries(heldSelf.slice().sort((a, b) => dir(b.setting, b.value) - dir(a.setting, a.value)).map(h => [h.setting, h.value])) : OFFER_EASIER[id];
+    if (choice !== 'easier' || holdNow || !easier) continue;
+    for (const [setting, value] of Object.entries(easier)) {
       const have = changes.find(c => c.setting === setting && !c.undone);
       if (have && ((have.tier <= TIER.safety && have.rule !== 'coach.override') || dir(setting, have.value) <= dir(setting, value))) continue;
       if (have) changes = changes.filter(c => c !== have);
@@ -171,7 +179,18 @@ export function decideToday(S, opts = {}) {
  * unused). Set true to bring automatic lighter days back.
  */
 // QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included).
-export const CYCLE_AUTO_LIGHTER = true;
+// QK, 22 Dec 2026 (one-phone brief §5: "never … force changes from cycle phase"): back to false, QK's own 12 Dec rule
+// above. A "harder days" cycle pattern gives the heads-up card only; any easier session is her own tap on an offer.
+export const CYCLE_AUTO_LIGHTER = false;
+/**
+ * Self-report alone never changes a session (22 Dec 2026, one-phone brief §5). True when every signal behind a rule is
+ * the person's own check-in answer or one-tap estimate (no watch, ring, strap or lab). Then a lighter or shorter session
+ * is OFFERED (rule recovery.checkin-offer), not applied. Illness, urgent bloods, rehab and every other safety or rehab
+ * rule (tier below recovery) are never held back, and neither is advice that does not change the workout (sleep early).
+ */
+const SELF_SOURCES = new Set(['your check-in', 'your one-tap answer']);
+export const selfReported = (rule, sig) => (rule.why || []).length > 0 && (rule.why || []).every(k => sig[k] && SELF_SOURCES.has(sig[k].source));
+const WORKOUT_SETTINGS = new Set(['intensity', 'volume']);
 /** What "Review an easier option" applies, per offer card: today only, the same lighter session the energy card uses. */
 export const OFFER_EASIER = Object.freeze({ 'cycle.period-cramps': Object.freeze({ intensity: 'lighter', volume: 'less' }), 'recovery.body-stress-run': Object.freeze({ intensity: 'lighter' }) });
 /**
