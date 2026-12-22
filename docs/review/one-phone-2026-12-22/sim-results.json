@@ -1,0 +1,265 @@
+{
+  "generated": "2026-12-22T09:51:56.962Z",
+  "method": "deterministic synthetic scenarios through js/lg-model.js; expected outcomes built independently in tools/lg-sim.mjs",
+  "seed": 20261221,
+  "scenarios": 100000,
+  "edgeSuite": 4000,
+  "bloodSafetyRegressions": 12000,
+  "longitudinal": {
+    "people": 1000,
+    "checkpoints": 5000,
+    "ok": 5000
+  },
+  "women": 70009,
+  "men": 29991,
+  "seconds": 393.392,
+  "checks": 1542563,
+  "failures": 0,
+  "byInvariant": {
+    "bio age at draw 20–84": {
+      "checked": 27390,
+      "failed": 0
+    },
+    "bio inputs all from one draw": {
+      "checked": 27390,
+      "failed": 0
+    },
+    "bio status as designed": {
+      "checked": 89322,
+      "failed": 0
+    },
+    "bio value only when ready": {
+      "checked": 27390,
+      "failed": 0
+    },
+    "bio value only with 9 markers": {
+      "checked": 27390,
+      "failed": 0
+    },
+    "bio within 1e-6 of independent reference": {
+      "checked": 20687,
+      "failed": 0
+    },
+    "exactly one next action": {
+      "checked": 104000,
+      "failed": 0
+    },
+    "fitness equals HUNT equation": {
+      "checked": 33683,
+      "failed": 0
+    },
+    "fitness ready only with full seated inputs": {
+      "checked": 103066,
+      "failed": 0
+    },
+    "hidden bio shows nothing": {
+      "checked": 881,
+      "failed": 0
+    },
+    "hidden fitness shows nothing": {
+      "checked": 934,
+      "failed": 0
+    },
+    "hidden metabolic shows nothing": {
+      "checked": 858,
+      "failed": 0
+    },
+    "hidden recovery shows nothing": {
+      "checked": 874,
+      "failed": 0
+    },
+    "live Recovery score equals Recovery Health (QK decision 22 Dec 2026)": {
+      "checked": 99274,
+      "failed": 0
+    },
+    "longitudinal: newest draw is current, earlier is history": {
+      "checked": 5000,
+      "failed": 0
+    },
+    "metabolic 0 ≤ k ≤ n ≤ 5": {
+      "checked": 101759,
+      "failed": 0
+    },
+    "metabolic has no percentage": {
+      "checked": 101759,
+      "failed": 0
+    },
+    "metabolic never \"ready\" with a gap": {
+      "checked": 101759,
+      "failed": 0
+    },
+    "metabolic review exactly when k ≥ 3": {
+      "checked": 101759,
+      "failed": 0
+    },
+    "missing marker is never zero (no value)": {
+      "checked": 20789,
+      "failed": 0
+    },
+    "no specialist or DNA data in results": {
+      "checked": 104000,
+      "failed": 0
+    },
+    "older complete panel is history, not current": {
+      "checked": 6871,
+      "failed": 0
+    },
+    "one action, never urgent without cause": {
+      "checked": 94400,
+      "failed": 0
+    },
+    "partial names the right count": {
+      "checked": 13812,
+      "failed": 0
+    },
+    "pregnancy withholds metabolic aggregate": {
+      "checked": 1407,
+      "failed": 0
+    },
+    "recovery equals independent weekly mean, rounded once": {
+      "checked": 38772,
+      "failed": 0
+    },
+    "recovery ready only with 3+ complete answered days": {
+      "checked": 103126,
+      "failed": 0
+    },
+    "recovery within 0–100": {
+      "checked": 38772,
+      "failed": 0
+    },
+    "regression: HbA1c with a decimal comma reads as the decimal (never the whole number alone), and is marked to confirm": {
+      "checked": 2000,
+      "failed": 0
+    },
+    "regression: a \"<\" qualifier is kept": {
+      "checked": 2000,
+      "failed": 0
+    },
+    "regression: an unconfirmed serious reading asks for verification, never shown as confirmed": {
+      "checked": 10000,
+      "failed": 0
+    },
+    "regression: an unresolved conflict never buries the urgent result": {
+      "checked": 10000,
+      "failed": 0
+    },
+    "regression: conflicting glucose gives the same state in either order": {
+      "checked": 10000,
+      "failed": 0
+    },
+    "regression: conflicting glucose is not used by Metabolic Health": {
+      "checked": 10000,
+      "failed": 0
+    },
+    "regression: conflicting glucose withholds Biological Age": {
+      "checked": 10000,
+      "failed": 0
+    },
+    "regression: demo, removed, superseded or unconfirmed results give no Biological Age": {
+      "checked": 10000,
+      "failed": 0
+    },
+    "regression: isolated potassium 7.2 is urgent with no age panel": {
+      "checked": 10000,
+      "failed": 0
+    },
+    "regression: two dated HbA1c sections both survive": {
+      "checked": 2000,
+      "failed": 0
+    },
+    "regression: two draws on one date both survive, with no conflict": {
+      "checked": 10000,
+      "failed": 0
+    },
+    "same-day draws: value equals one panel exactly": {
+      "checked": 6703,
+      "failed": 0
+    },
+    "treated BP is flagged by treatment": {
+      "checked": 14684,
+      "failed": 0
+    },
+    "two draws on one day stay separate": {
+      "checked": 6799,
+      "failed": 0
+    },
+    "urgent context comes first and suppresses reassurance": {
+      "checked": 9600,
+      "failed": 0
+    },
+    "urgent result withholds Biological Age": {
+      "checked": 6998,
+      "failed": 0
+    },
+    "waist older than 30 days is not used": {
+      "checked": 14655,
+      "failed": 0
+    }
+  },
+  "examples": {},
+  "distribution": {
+    "bio": {
+      "needs-confirmation": 26256,
+      "partial": 20015,
+      "no-data": 6645,
+      "ineligible": 6656,
+      "ready": 26456,
+      "urgent-hold": 6742,
+      "conflict": 6497,
+      "hidden": 733
+    },
+    "rec": {
+      "no-data": 37380,
+      "partial": 24569,
+      "ready": 37325,
+      "hidden": 726
+    },
+    "fit": {
+      "ready": 32646,
+      "needs-confirmation": 16422,
+      "partial": 33229,
+      "no-data": 16550,
+      "ineligible": 344,
+      "hidden": 809
+    },
+    "met": {
+      "partial": 59007,
+      "no-data": 11346,
+      "ready": 27944,
+      "ineligible": 1002,
+      "hidden": 701
+    },
+    "next": {
+      "review-results": 9412,
+      "add-marker": 15222,
+      "add-blood-report": 5145,
+      "clinician-review": 25629,
+      "check-fitness": 19677,
+      "urgent": 8591,
+      "resolve-conflict": 6403,
+      "check-in": 6164,
+      "add-results": 552,
+      "add-input": 2257,
+      "plan-tonight": 936,
+      "none": 12
+    },
+    "sex": {
+      "female": 70009,
+      "male": 29991
+    }
+  },
+  "recoveryShadow": {
+    "both": 37325,
+    "legacyOnly": 0,
+    "v1Only": 0,
+    "neither": 61949,
+    "absDiff": 0,
+    "maxDiff": 0,
+    "bandAgree": 37325,
+    "meanAbsDiffWhenBoth": 0,
+    "bandAgreementWhenBoth": 1,
+    "note": "Since 22 Dec 2026 the live weekly Recovery score uses the same rule as Recovery Health (full check-ins only, no sleep deduction), so legacyOnly and v1Only must be 0 and every pair must match."
+  },
+  "limits": "Synthetic inputs only. Shows the software follows its rules; says nothing about clinical accuracy, real users or retention."
+}
