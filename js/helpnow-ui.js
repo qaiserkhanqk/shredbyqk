@@ -25,7 +25,7 @@ export function renderHelp() {
         <div class="help-calls">${c.lines.map(([what, n]) => `<a class="cta help-call" href="${H.tel(n)}" aria-label="Call ${esc(what)}, ${esc(n)}"><span>${esc(what)}</span><span class="num">${esc(n)}</span></a>`).join('')}</div>
         ${c.note ? `<p class="muted small" style="margin:0">${esc(c.note)}</p>` : ''}</div>`).join('')}
       <div class="chip-wrap" role="group" aria-label="Choose your country">${[...H.COUNTRIES, H.LOCAL].map(c => `<button type="button" class="chip${shown.length === 1 && shown[0].id === c.id ? ' on' : ''}" data-helpset="${c.id}" aria-pressed="${shown.length === 1 && shown[0].id === c.id}">${esc(c.id === 'other' ? 'Somewhere else' : c.label)}</button>`).join('')}<a class="chip" href="https://findahelpline.com" target="_blank" rel="noopener">Find a helpline (needs internet)</a></div>
-      <p class="muted small" style="margin:0">${shown.some(c => c.unchecked || !c.lines.length) ? 'Saved in the app, so this works without internet.' : `Numbers checked ${esc(H.CHECKED)}. They are saved in the app, so they work without internet.`}</p>
+      <p class="muted small" style="margin:0">${shown.some(c => c.unchecked || !c.lines.length) ? 'Saved in the app, so this works without internet.' : `Emergency numbers checked ${esc(H.CHECKED)}. They are saved in the app, so they work without internet.`}</p>
     </div>
     <div class="card stack" id="helpTrusted">
       <p style="margin:0"><b>Tell someone you trust.</b> This opens your messages with a draft you can change. Nothing is sent unless you send it.</p>
@@ -54,7 +54,7 @@ function studioHelpHTML(S, shown, st) {
     <div class="card stack help-now st-help-now" id="helpCall">
       <p class="st-help-lead" style="margin:0"><b>If you might hurt yourself, or you are in danger, call now.</b></p>
       ${calls}
-      <p class="st-note" style="margin:0">${shown.some(c => c.unchecked || !c.lines.length) ? 'Saved in the app, so this works without internet.' : `Numbers checked ${esc(H.CHECKED)}. Saved in the app, so they work without internet.`}</p>
+      <p class="st-note" style="margin:0">${shown.some(c => c.unchecked || !c.lines.length) ? 'Saved in the app, so this works without internet.' : `Emergency numbers checked ${esc(H.CHECKED)}. Saved in the app, so they work without internet.`}</p>
       <details class="st-help-where" id="helpWhere"><summary>${one ? `Not in ${esc(one.id === 'other' ? 'this place' : one.label)}?` : 'Somewhere else?'}</summary>
         <div class="chip-wrap" role="group" aria-label="Choose your country" style="margin-top:8px">${[...H.COUNTRIES, H.LOCAL].map(c => `<button type="button" class="chip${one && one.id === c.id ? ' on' : ''}" data-helpset="${c.id}" aria-pressed="${!!one && one.id === c.id}">${esc(c.id === 'other' ? 'Somewhere else' : c.label)}</button>`).join('')}<a class="chip" href="https://findahelpline.com" target="_blank" rel="noopener">Find a helpline (needs internet)</a></div></details>
     </div>
