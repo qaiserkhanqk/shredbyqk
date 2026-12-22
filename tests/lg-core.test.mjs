@@ -162,6 +162,18 @@ check('future and older-than-7-days answers do not count', L.recoveryHealth([...
 check('a deleted answer stops counting', L.recoveryHealth([...wk.slice(0, 2), { ...wk[2], deleted: true }], { today: '2026-12-21' }).value === null);
 check('bands: 75 well, 50 mixed, 49 attention', [[1, 'Feeling well'], [4, 'Mixed week'], [5, 'Recovery needs attention']].every(([v, b]) => L.recoveryHealth([day('2026-12-19', [v, v, v, v]), day('2026-12-20', [v, v, v, v]), day('2026-12-21', [v, v, v, v])], { today: '2026-12-21' }).detail.band === b));
 
+/* ---------- Compared with your usual week (QK decision 22 Dec 2026) ---------- */
+{
+  const wk = (end, a) => [0, 1, 2].map(k => day(addD(end, -k), a));
+  const addD = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const base = [...wk('2026-12-14', [3, 3, 3, 3]), ...wk('2026-12-07', [3, 3, 3, 3])];
+  check('one earlier week → still learning your usual', L.recoveryVsUsual([...wk('2026-12-14', [3, 3, 3, 3]), ...wk('2026-12-21', [3, 3, 3, 3])], { today: '2026-12-21' }).id === 'learning');
+  check('same as earlier weeks → about your usual', L.recoveryVsUsual([...base, ...wk('2026-12-21', [3, 3, 3, 3])], { today: '2026-12-21' }).id === 'about');
+  check('better by 5+ points → better than usual', L.recoveryVsUsual([...base, ...wk('2026-12-21', [2, 2, 3, 3])], { today: '2026-12-21' }).id === 'higher');
+  check('worse by 5+ points → lower than usual', L.recoveryVsUsual([...base, ...wk('2026-12-21', [4, 4, 3, 3])], { today: '2026-12-21' }).id === 'lower');
+  check('no weekly number → no comparison', L.recoveryVsUsual(base, { today: '2026-12-21' }) === null);
+}
+
 /* ---------- Decision ---------- */
 const readyBio = { status: 'ready', value: 39 };
 check('urgent first, reassurance suppressed', L.nextAction({ bio: readyBio, safety: { urgent: true } }).suppressReassurance === true);

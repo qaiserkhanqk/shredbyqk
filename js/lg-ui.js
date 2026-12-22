@@ -51,7 +51,7 @@ function tileMet(m) {
 }
 function tileRec(m) {
   const r = m.rec; if (r.status === 'hidden') return null;
-  if (r.status === 'ready') return { big: `${r.value}`, unit: '/100', sub: r.detail.label, line: r.detail.band + '.', ring: [r.value, 100], ringLabel: `Recovery Health ${r.value} out of 100` };
+  if (r.status === 'ready') return { big: `${r.value}`, unit: '/100', sub: r.detail.band, line: m.recVs ? `${m.recVs.label}.` : r.detail.label, ring: [r.value, 100], ringLabel: `Recovery Health ${r.value} out of 100` };
   return { big: `${r.coverage.have} of 3`, sub: 'check-ins', line: 'Three full morning check-ins in 7 days give a weekly result.', ring: [r.coverage.have, 3] };
 }
 function strip(m) {
@@ -190,6 +190,8 @@ function recDetail(m) {
     ${r.status === 'ready' ? `<p><b>${r.value} out of 100</b> · ${esc(r.detail.band)} · ${esc(r.detail.label)}</p>
       <ul class="small">${[['sleepQ', 'Sleep quality'], ['fatigue', 'Energy'], ['stress', 'Stress'], ['soreness', 'Soreness']].map(([k, n]) => `<li>${n}: ${Math.round(c[k])} of 100</li>`).join('')}</ul>`
       : `<p>${r.coverage.have} of 3 full check-ins this week. Three give a weekly result.</p>`}
+    ${r.status === 'ready' && m.recVs ? `<p class="small" id="lg4RecVs">${esc(m.recVs.label)}${m.recVs.usual != null ? ` (usual about ${m.recVs.usual})` : ''}.</p>` : ''}
+    ${m.recSleep != null ? `<p class="small" id="lg4RecSleep">Sleep: about ${esc(m.recSleep.toFixed(1))} h a night this week. Shown on its own, not taken off the score.</p>` : ''}
     <p class="small">From your full morning check-ins only (sleep, energy, stress, soreness). A one-tap "how do you feel" still helps today's plan but does not count here. A good week never overrides how you feel today.</p>
     <button type="button" class="cta" data-go="today">Do today's check-in</button>
     <details class="fold"><summary>How it works</summary><p class="small">Each answer is 25%. A day is the average of four; the week is the average of your full days in the last 7, rounded once. These weights and bands are QK's coaching choices, not a medical test.</p></details>${hideBtn('rec')}`;

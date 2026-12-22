@@ -8,7 +8,9 @@ const files = readdirSync('js').filter(f => f.endsWith('.js'));
 const ALLOWED = new Set(['lg-core.js', 'lg-model.js', 'lg-ui.js', 'lg-flags.js', 'longevity-ui.js', 'ownerpreview.js']);
 for (const f of files) {
   const src = readFileSync('js/' + f, 'utf8');
-  const uses = /from '\.\/lg-(core|model|ui|flags)\.js'|\bS\.lg\b|\bX\.S\.lg\b|\.lg\?\./.test(src);
+  // 22 Dec 2026: js/lg-core.js is pure formulas (no stored data), so any file may import it (the weekly Recovery score
+  // in js/scores.js does). Reading the stored inputs (S.lg) or the model/screen modules stays restricted.
+  const uses = /from '\.\/lg-(model|ui|flags)\.js'|\bS\.lg\b|\bX\.S\.lg\b|\.lg\?\./.test(src);
   if (uses) check(`${f} may use Longevity data`, ALLOWED.has(f), f);
 }
 const outward = ['sync.js', 'leaderboard.js', 'boardstate.js', 'share.js', 'rehab-share.js', 'scoresync.js', 'healthsync.js'].filter(f => files.includes(f));
@@ -18,4 +20,5 @@ check('every switch ships off', Object.values(LG_FLAGS).every(v => v === false))
 const mem = { v: {}, getItem(k) { return this.v[k] ?? null; }, setItem(k, x) { this.v[k] = x; } };
 check('off by default with no saved choice', readLgFlags(mem, '').overview === false);
 check('?lgPreview=1 turns the preview on for one load', readLgFlags(mem, '?lgPreview=1').overview === true);
+check('scores.js uses only the formulas, never S.lg', !/\bS\.lg\b|lg-model/.test(readFileSync('js/scores.js', 'utf8')));
 console.log(`lg-privacy: ${pass} passed, ${fail} failed`); if (fail) process.exit(1);

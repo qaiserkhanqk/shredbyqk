@@ -17,6 +17,8 @@ import * as FA from './fitnessage.js';
 import { stepGoal, trainGoal, normKey, keyOf } from './evidence.js';
 import { activityGate, daysLeft } from './activity-gate.js';
 import { compWeekStart } from './periods.js';
+import { recoveryHealth, recoveryVsUsual, localDate } from './lg-core.js'; // QK decision 22 Dec 2026
+import { isEstimate } from './readyone.js';
 
 const DAY = 864e5;
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
@@ -57,17 +59,29 @@ export function nutritionScore(S, now = Date.now()) {
 }
 
 /** Recovery: the one-tap morning card (sleep, tiredness, stress, soreness), last 7 days. Needs 3 mornings. */
+/**
+ * Recovery (weekly). QK decision 22 Dec 2026, replacing the earlier version (which counted one-tap answers, compared each
+ * day with the person's earlier days and took 8 off for under 6.5 h sleep):
+ *  - only FULL check-ins count (all four questions answered); a one-tap still shapes today's plan, never this number;
+ *  - the same formula as Longevity's Recovery Health (js/lg-core.js recoveryHealth): 3+ full days in the last 7;
+ *  - "compared with your usual week" is a separate line, not folded into the number;
+ *  - sleep is shown on its own line, never subtracted.
+ */
 export function recoveryScore(S, now = Date.now()) {
-  const all = (S.readiness || []).filter(r => r.at <= now).sort((a, b) => a.at - b.at);
-  const week = all.filter(r => r.at > now - 7 * DAY);
-  if (week.length < 3) return out(null, 'Answer "How do you feel today?" on 3 mornings to see this.', 'One tap on Today each morning.');
-  const scores = week.map(c => readiness(c, all.filter(x => x.at < c.at)).score);
-  const sleep = DIN.sleepRecent(S, { now, days: 7 }).avg; // 20 Dec 2026: the one sleep resolver (QK decision D), was typed hours only
-  const score = mean(scores) - (sleep != null && sleep < 6.5 ? 8 : 0);
+  const tz = S.profile?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Karachi', today = localDate(now, tz);
+  const list = (S.readiness || []).filter(r => r.at <= now);
+  const r = recoveryHealth(list, { today, tz, isEstimate });
+  const sleep = DIN.sleepRecent(S, { now, days: 7 }).avg;
+  const sleepLine = sleep != null ? `About ${sleep.toFixed(1)} h sleep a night.` : null;
+  if (r.status !== 'ready') {
+    const have = r.coverage?.have || 0;
+    return out(null, `${have} of 3 full check-ins this week. Answer all four morning questions on 3 days to see this.`, 'Answer all four morning questions: it takes four taps.', { sleep: sleepLine, fullDays: have });
+  }
+  const vs = recoveryVsUsual(list, { today, tz, isEstimate });
   const fix = sleep != null && sleep < 7 ? `Aim for 7–8 hours: you've averaged ${sleep.toFixed(1)}. A fixed bedtime helps most.`
-    : week.filter(r => (r.stress ?? 0) >= 5).length >= 3 ? 'Stress is high this week: a 5-minute Sukoon breathing session before bed helps.'
+    : list.filter(x => now - x.at <= 7 * DAY && (x.stress ?? 0) >= 5).length >= 3 ? 'Stress is high this week: a 5-minute Sukoon breathing session before bed helps.'
       : 'Keep your sleep regular and take your rest days.';
-  return out(score, `${week.length} mornings this week${sleep != null ? `, about ${sleep.toFixed(1)} h sleep` : ''}.`, fix);
+  return out(r.value, `${r.coverage.have} full check-ins this week${vs ? `. ${vs.label}` : ''}.`, fix, { sleep: sleepLine, vsUsual: vs?.id || null, fullDays: r.coverage.have });
 }
 
 /** Activity: daily steps against the step goal. Needs 3 days of steps. */

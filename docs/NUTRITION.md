@@ -185,7 +185,7 @@ Clients can say or type where the food came from, and every dish in the sentence
 | Score | From | Unlocks after |
 |---|---|---|
 | Nutrition | calories near target (35%), protein (30%), veg and fruit (20%), logging (15%) | 3 logged days |
-| Recovery | the one-tap morning card (sleep, tiredness, stress, soreness) against the client's own baseline; −8 if under 6.5 h sleep | 3 mornings |
+| Recovery | full morning check-ins only (all four: sleep, tiredness, stress, soreness), same rule as Longevity's Recovery Health; "compared with your usual week" and sleep on separate lines, nothing subtracted (QK decision 22 Dec 2026) | 3 full check-ins in 7 days |
 | Activity | steps against the step goal (8,000 a day until a check-in sets one) | 3 days of steps |
 | Workout | training days vs plan (50%), clean reps (25%), strength trend (25%) | the first workout |
 | Health | the others, weighted: nutrition 30%, workout 25%, recovery 25%, activity 20% | 2 of the above |

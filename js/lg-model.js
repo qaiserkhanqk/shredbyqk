@@ -4,6 +4,7 @@
 import * as L from './lg-core.js';
 import { marker, toSI, assess, validEntry } from './bloods.js';
 import { isEstimate } from './readyone.js';
+import { sleepRecent } from './daily-inputs.js';
 
 const META = new Set([...L.BIO_MARKERS, 'tg', 'hdl']);
 /** Age on a collection date: a confirmed age saved for that draw, else completed years from a confirmed date of birth. */
@@ -51,5 +52,8 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   const rec = L.recoveryHealth(S?.readiness || [], { today, tz, isEstimate, hidden: !!hidden.recov });
   const safety = { urgent: !!lg.urgentSymptom || bio.status === 'urgent-hold', exertionalSymptom: !!lg.exertionalSymptom };
   const next = L.nextAction({ bio, fit, met, rec, safety });
-  return { bio, bioHistory, bioCol, cols, fit, met, metIn, rec, next, today };
+  // QK decision 22 Dec 2026: "compared with your usual week" and sleep, each on its own line beside Recovery Health.
+  const recVs = rec.status === 'ready' ? L.recoveryVsUsual(S?.readiness || [], { today, tz, isEstimate }) : null;
+  let recSleep = null; try { recSleep = sleepRecent(S, { now, days: 7 }).avg; } catch { recSleep = null; }
+  return { bio, bioHistory, bioCol, cols, fit, met, metIn, rec, recVs, recSleep, next, today };
 }

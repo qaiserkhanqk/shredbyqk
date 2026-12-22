@@ -288,6 +288,19 @@ export function recoveryHealth(list = [], { today, tz = 'Asia/Karachi', isEstima
     explain: 'How you said you felt this week. A coaching summary, not a medical test.', action: { id: 'plan-tonight', label: 'Plan tonight' } });
 }
 
+/**
+ * QK decision 22 Dec 2026: "compared with your usual" beside the weekly number. This week's unrounded mean against the
+ * mean of up to four earlier, non-overlapping weeks that each had a weekly result. Needs two such weeks, else
+ * "learning". ±5 points is QK's line for "higher/lower than usual" [Q]; smaller differences read "about your usual".
+ */
+export function recoveryVsUsual(list = [], { today, tz = 'Asia/Karachi', isEstimate = r => !!r?.est } = {}) {
+  const now = recoveryHealth(list, { today, tz, isEstimate }); if (now.status !== 'ready') return null;
+  const prev = [7, 14, 21, 28].map(o => recoveryHealth(list, { today: addDays(today, -o), tz, isEstimate })).filter(r => r.status === 'ready').map(r => r.detail.unrounded);
+  if (prev.length < 2) return { id: 'learning', label: 'Learning your usual week', weeks: prev.length };
+  const usual = prev.reduce((a, b) => a + b, 0) / prev.length, d = now.detail.unrounded - usual;
+  return { id: d >= 5 ? 'higher' : d <= -5 ? 'lower' : 'about', label: d >= 5 ? 'Better than your usual week' : d <= -5 ? 'Lower than your usual week' : 'About your usual week', usual: Math.round(usual), weeks: prev.length };
+}
+
 /* ---------------------------------------------------- decision: one next action ---------------------------------------------------- */
 /** One safe next action from the four results and the safety context. Safety first; then the first useful action. */
 export function nextAction({ bio, fit, met, rec, safety = {} } = {}) {

@@ -101,7 +101,7 @@ const ROUTE = {
   activity: { label: 'See steps in Nutrition', attr: 'data-tabgo="food"', fix: 'Steps come from Apple Health or Health Connect; correct them there.' },
   workout: { label: 'Open Training', attr: 'data-tabgo="train"', fix: 'Fix or delete a session from Training\'s calendar.' },
   recovery: { label: 'Answer “How do you feel today?”', attr: 'data-scrollto="#readyCard"', fix: 'Change today\'s answer on the same card (Change).' },
-  sleep: { label: 'Answer “How do you feel today?”', attr: 'data-scrollto="#readyCard"', fix: 'Change today\'s hours on the same card (Add more detail).' },
+  sleep: { label: 'Answer “How do you feel today?”', attr: 'data-scrollto="#readyCard"', fix: 'Change today\'s hours on the same card (Answer all four questions).' },
   brain: { label: 'Open Mind', attr: 'data-tabgo="brain"', fix: 'Sessions and drills are listed in Mind; remove one there.' },
   fitness: { label: 'Review Fitness Age', attr: 'data-go="fitage"', fix: 'Re-enter your measurements on the Fitness Age page.' },
 };
@@ -140,8 +140,9 @@ export function scoreTiles(scores = {}, brain = {}, S = {}) {
     source: `${srcText} Duration only, not sleep quality.`, window: `Last 7 days, average of ${cover}`,
     reason: sh == null ? 'Enter your hours on at least 2 mornings this week, or connect a watch, ring or phone that records sleep, to see this.' : `About ${sh} hours a night over ${cover}${how}.`,
     action: { ...ROUTE.sleep, line: sh == null ? 'Add your hours on the morning card.' : '' },
-    fix: sw?.src === 'recorded' || sw?.src === 'mixed' ? 'If last night\'s recorded sleep is wrong, change the hours on the morning card (Add more detail): your figure replaces the device night for that day, never adds to it. Older nights come from Apple Health or Health Connect; correct them there.' : ROUTE.sleep.fix });
-  ring('recovery', 'Recovery', scores.recovery, 'Your morning check-ins: sleep, tiredness, stress and soreness.');
+    fix: sw?.src === 'recorded' || sw?.src === 'mixed' ? 'If last night\'s recorded sleep is wrong, change the hours on the morning card (Answer all four questions): your figure replaces the device night for that day, never adds to it. Older nights come from Apple Health or Health Connect; correct them there.' : ROUTE.sleep.fix });
+  // 22 Dec 2026 (QK decision): full check-ins only; a one-tap shapes today's plan but not this weekly number.
+  ring('recovery', 'Recovery', scores.recovery, 'Your full morning check-ins (all four questions: sleep, tiredness, stress, soreness). One-tap answers shape today\'s plan but do not count here.');
   const bn = finite(brain?.score);
   tiles.push({ key: 'brain', name: 'Brain', value: bn, text: bn == null ? '–' : String(bn), unit: '', label: `Brain habits, ${bn == null ? 'no data yet' : `${bn} out of 100`}`,
     band: bn == null ? 'none' : bn >= 75 ? 'good' : bn >= 50 ? 'mid' : 'low',

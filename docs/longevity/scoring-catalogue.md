@@ -49,7 +49,7 @@ Nothing here is a diagnosis, a validated clinical measure for this population, o
 |---|---|---|---|
 | Health score | `js/scores.js allScores` | weighted nutrition 0.30, workout 0.25, recovery 0.25, activity 0.20 | unchanged |
 | Nutrition, Activity, Workout | `js/scores.js` | food log, steps, sessions | unchanged |
-| Recovery (weekly) | `js/scores.js recoveryScore` | any check-in incl. one-tap, own-baseline readiness, −8 for < 6.5 h sleep | unchanged; **Recovery Health v1 runs beside it in shadow** (see the report) |
+| Recovery (weekly) | `js/scores.js recoveryScore` | **since 22 Dec 2026 (QK decision): the Recovery Health rule** — full check-ins only, 3+ in 7 days, no sleep deduction; "compared with your usual week" (±5 points over up to 4 earlier weeks, [Q]) and sleep shown on separate lines | live; the simulation checks it equals Recovery Health in every scenario |
 | Fitness Age (legacy) | `js/fitnessage.js` | in-app tests | unchanged |
 | Today's readiness | `js/load.js` | today's check-in | unchanged and kept separate |
 

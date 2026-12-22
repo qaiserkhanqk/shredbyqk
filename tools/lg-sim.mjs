@@ -8,7 +8,7 @@ import { dirname } from 'node:path';
 import { lgModel } from '../js/lg-model.js';
 import * as L from '../js/lg-core.js';
 import { marker, toSI } from '../js/bloods.js';
-import { recoveryScore } from '../js/scores.js'; // legacy weekly recovery, for the shadow comparison only
+import { recoveryScore } from '../js/scores.js'; // the live weekly Recovery score (22 Dec 2026: same rule as Recovery Health)
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const N = +arg('--n', 100000), SEED = +arg('--seed', 20261221), OUT = arg('--out', 'docs/review/longevity-2026-12-21/sim-results.json');
@@ -182,6 +182,7 @@ const bandOf = v => (v >= 75 ? 'top' : v >= 50 ? 'mid' : 'low');
 function shadowCompare(S, m) {
   if (S.lg?.hidden?.recov) return;
   const legacy = recoveryScore(S, NOW).score, v1 = m.rec.status === 'ready' ? m.rec.value : null;
+  check('live Recovery score equals Recovery Health (QK decision 22 Dec 2026)', legacy === v1, { legacy, v1, kind: S.__recKind });
   if (legacy != null && v1 != null) { shadow.both++; const d = Math.abs(legacy - v1); shadow.absDiff += d; shadow.maxDiff = Math.max(shadow.maxDiff, d); if (bandOf(legacy) === bandOf(v1)) shadow.bandAgree++; }
   else if (legacy != null) shadow.legacyOnly++; else if (v1 != null) shadow.v1Only++; else shadow.neither++;
 }
@@ -207,7 +208,7 @@ const out = { generated: new Date().toISOString(), method: 'deterministic synthe
   seconds: (Date.now() - t0) / 1000, checks: totalChecks, failures: totalFails, byInvariant: Object.fromEntries(Object.keys(count).sort().map(k => [k, { checked: count[k], failed: fail[k] || 0 }])),
   examples, distribution: dist,
   recoveryShadow: { ...shadow, meanAbsDiffWhenBoth: shadow.both ? +(shadow.absDiff / shadow.both).toFixed(2) : null, bandAgreementWhenBoth: shadow.both ? +(shadow.bandAgree / shadow.both).toFixed(3) : null,
-    note: 'Legacy counts one-tap answers, compares each day with your own earlier days and subtracts 8 for short sleep; v1 uses full answers only. Shown for review; the live score is unchanged.' }, limits: 'Synthetic inputs only. Shows the software follows its rules; says nothing about clinical accuracy, real users or retention.' };
+    note: 'Since 22 Dec 2026 the live weekly Recovery score uses the same rule as Recovery Health (full check-ins only, no sleep deduction), so legacyOnly and v1Only must be 0 and every pair must match.' }, limits: 'Synthetic inputs only. Shows the software follows its rules; says nothing about clinical accuracy, real users or retention.' };
 mkdirSync(dirname(OUT), { recursive: true }); writeFileSync(OUT, JSON.stringify(out, null, 2));
 console.log(`lg-sim: ${N} scenarios + ${EDGE} edge + ${longN} longitudinal checkpoints · ${totalChecks} checks · ${totalFails} failed · ${out.seconds}s`);
 for (const [k, v] of Object.entries(out.byInvariant)) if (v.failed) console.log(`FAIL ${k}: ${v.failed}/${v.checked}`, JSON.stringify(examples[k]).slice(0, 300));

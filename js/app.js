@@ -6396,7 +6396,9 @@ function renderReady() {
   // Today's camera HRV and alertness test, compared with the client's own normal, add to the reasons.
   const vn = vitalNotes(S.vitals, Date.now()).map(n => n.text);
   $('#readyReasons').innerHTML = c ? [...rec.reasons, ...vn].map(r => '<li>' + esc(r) + '</li>').join('') : '';
-  $('#morningCheck').textContent = c ? 'Change or add detail' : 'Add more detail';
+  // 22 Dec 2026 (QK decision): only full answers count for the weekly Recovery, so the link says so. A one-tap answer
+  // today keeps the invitation to answer all four; a full answer can be changed.
+  $('#morningCheck').textContent = c && !R1.isEstimate(c) ? 'Change your answers' : 'Answer all four questions (counts for your weekly Recovery)';
   { const hb = $('#readyHrv'); if (hb) hb.hidden = !hrvDueThisMorning(S.vitals || []); }
   // Without a check-in, Health alone can only say "go lighter" (never a recovery day).
   renderNext(c ? rec.level : band.lighter ? 'adjust' : null);

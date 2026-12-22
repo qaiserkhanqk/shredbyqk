@@ -20,12 +20,18 @@ const goodDay = i => day(i, [['anda_fry', 2], ['roti', 2], ['chicken_tikka', 2],
 const log = Array.from({ length: 7 }, (_, i) => goodDay(i)).flat();
 const avgK = log.reduce((a, e) => a + e.kcal, 0) / 7;
 const steps = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [dayKey(NOW - i * DAY), 9000]));
-const readiness = Array.from({ length: 7 }, (_, i) => ({ at: NOW - i * DAY - 12 * 3600e3, sleepH: 7.5, sleepQ: 2, fatigue: 2, stress: 2, soreness: 2, feel: 'great' }));
+// 22 Dec 2026 (QK decision): weekly Recovery counts full check-ins only, so the good mornings are full answers
+// (detailed: true). Before, they were one-tap "great" answers, which no longer make a weekly number (checked below).
+const readiness = Array.from({ length: 7 }, (_, i) => ({ at: NOW - i * DAY - 12 * 3600e3, sleepH: 7.5, sleepQ: 2, fatigue: 2, stress: 2, soreness: 2, detailed: true }));
 const sessions = [];
 for (let w = 0; w < 6; w++) for (const d of [0, 2, 4, 5]) for (const ex of ['squat', 'bench']) sessions.push({ at: NOW - (w * 7 + d) * DAY, ex, kg: 60 + (5 - w) * 2, reps: 5, good: 5 });
 const good = allScores({ profile: P, food: { log, steps, adapt: {} }, readiness, sessions, plan: { days: [1, 3, 5, 6] } }, NOW);
 check(`doing well: nutrition is strong (meals ~${Math.round(avgK)} vs ${T.kcal} kcal)`, good.nutrition.score >= 75, JSON.stringify(good.nutrition));
 check('doing well: recovery, activity and workout are strong', good.recovery.score >= 75 && good.activity.score >= 75 && good.workout.score >= 75, JSON.stringify([good.recovery.score, good.activity.score, good.workout.score]));
+{ const taps = Array.from({ length: 7 }, (_, i) => ({ at: NOW - i * DAY - 12 * 3600e3, sleepQ: 2, fatigue: 2, stress: 2, soreness: 2, feel: 'great' }));
+  const r = allScores({ profile: P, readiness: taps }, NOW).recovery;
+  check('one-tap answers alone make no weekly Recovery number (22 Dec 2026)', r.score == null && /0 of 3 full check-ins/.test(r.why), JSON.stringify(r)); }
+check('sleep is its own line, never subtracted', good.recovery.score === 83 && /7\.5 h sleep/.test(good.recovery.sleep || '') , JSON.stringify(good.recovery));
 check('doing well: health score is green', good.health.band.id === 'good', good.health.score);
 
 // 3. Struggling: big portions, little protein, no veg; poor sleep; few steps; skipped training.

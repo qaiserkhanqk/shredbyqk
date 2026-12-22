@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-21T16:55:33.446Z",
+  "generated": "2026-12-22T03:26:16.552Z",
   "method": "deterministic synthetic scenarios through js/lg-model.js; expected outcomes built independently in tools/lg-sim.mjs",
   "seed": 20261221,
   "scenarios": 100000,
@@ -11,8 +11,8 @@
   },
   "women": 70009,
   "men": 29991,
-  "seconds": 276.249,
-  "checks": 1357289,
+  "seconds": 153.799,
+  "checks": 1456563,
   "failures": 0,
   "byInvariant": {
     "bio age at draw 20–84": {
@@ -65,6 +65,10 @@
     },
     "hidden recovery shows nothing": {
       "checked": 874,
+      "failed": 0
+    },
+    "live Recovery score equals Recovery Health (QK decision 22 Dec 2026)": {
+      "checked": 99274,
       "failed": 0
     },
     "longitudinal: newest draw is current, earlier is history": {
@@ -201,15 +205,15 @@
   },
   "recoveryShadow": {
     "both": 37325,
-    "legacyOnly": 37049,
+    "legacyOnly": 0,
     "v1Only": 0,
-    "neither": 24900,
-    "absDiff": 249994,
-    "maxDiff": 40,
-    "bandAgree": 28959,
-    "meanAbsDiffWhenBoth": 6.7,
-    "bandAgreementWhenBoth": 0.776,
-    "note": "Legacy counts one-tap answers, compares each day with your own earlier days and subtracts 8 for short sleep; v1 uses full answers only. Shown for review; the live score is unchanged."
+    "neither": 61949,
+    "absDiff": 0,
+    "maxDiff": 0,
+    "bandAgree": 37325,
+    "meanAbsDiffWhenBoth": 0,
+    "bandAgreementWhenBoth": 1,
+    "note": "Since 22 Dec 2026 the live weekly Recovery score uses the same rule as Recovery Health (full check-ins only, no sleep deduction), so legacyOnly and v1Only must be 0 and every pair must match."
   },
   "limits": "Synthetic inputs only. Shows the software follows its rules; says nothing about clinical accuracy, real users or retention."
 }

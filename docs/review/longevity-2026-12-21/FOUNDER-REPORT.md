@@ -64,6 +64,17 @@ Longevity can now show four results, in this order: **Biological Age, Fitness Ag
 
 Over the 100,000 synthetic people, the existing Recovery score shows a number in **37,049** cases where the new Recovery Health says "not enough full check-ins": one-tap answers, three answers on one day, skipped questions. Where both show a number (37,325 cases), they differ by **6.7 points on average** (largest 40) and agree on the band **78%** of the time. Before the new score replaces the old one, you need to decide which behaviour you want.
 
+## Update 22 December: one Recovery rule (your decision)
+
+You chose to combine the two Recovery scores. The live weekly Recovery score on Home now uses the Recovery Health rule:
+
+1. **Full check-ins only.** A one-tap answer still shapes today's plan, but it no longer makes a weekly number. Fewer than 3 full check-ins in 7 days shows "2 of 3 full check-ins" instead of a score.
+2. **"Compared with your usual week"** is a separate line: better, about the same, or lower than your average over up to four earlier weeks (5-point line, your rule [Q]). It needs two earlier weeks first ("Learning your usual week").
+3. **Sleep is shown on its own** ("About 6.2 h sleep a night"), never taken off the score. Home already has a separate Sleep tile.
+4. **The full check-in is easy to find:** the morning card's link now reads "Answer all four questions (counts for your weekly Recovery)". It opens four pre-filled sliders, then Save.
+
+The simulation now checks that the Home score and the Longevity score are identical for every synthetic person.
+
 ## Safety and privacy
 
 - Urgent first: an urgent result or symptom replaces every reassuring message, and Biological Age is withheld.
@@ -89,7 +100,7 @@ Over the 100,000 synthetic people, the existing Recovery score shows a number in
 | Biological Age | Ready for **your own preview**. Not for clients until the clinician review (2) and population note (1) are done. |
 | Fitness Age | Ready for your preview after the coefficient check (3). |
 | Metabolic Health | Ready for your preview. Clients wait for the clinician review (2). |
-| Recovery Health | Keep in **shadow** until you choose between old and new behaviour (see the shadow comparison). |
+| Recovery Health | **Decided 22 Dec:** one rule for Home and Longevity (full check-ins only). The Home score is live in this branch; Longevity's tile stays behind the switch. |
 | DNA / specialist reports | Explanation only. Saving waits for encryption and consent. |
 
 ## How to see it
