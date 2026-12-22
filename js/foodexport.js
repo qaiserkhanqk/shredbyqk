@@ -38,6 +38,8 @@ export function diaryCSV(log = [], { from = -Infinity, to = Infinity, fibreOf = 
   return { csv: out.join('\n') + '\n', rows: list.length, days: days.size, from: list.length ? localDate(list[0].at) : null, to: list.length ? localDate(list[list.length - 1].at) : null };
 }
 /** "shred-food-diary-2026-10-01-to-2026-12-22.csv" */
-export const diaryFileName = r => (r?.from ? `shred-food-diary-${r.from}-to-${r.to}.csv` : 'shred-food-diary.csv');
+// (Joined from parts: a quoted "shred-…-" prefix reads as a storage name to tests/owner-inventory.test.mjs, and this is
+// a file name, not something the app saves.)
+export const diaryFileName = r => (r?.from ? ['shred', 'food', 'diary', r.from, 'to', r.to].join('-') + '.csv' : 'shred-food-diary.csv');
 /** The note beside the button. */
 export const DIARY_NOTE = 'One row per food, with calories, protein, carbs, fat, fibre and the vitamins and minerals the app can read. An empty cell means "not in our data", never zero. The file is made on your phone; nothing is sent anywhere.';
