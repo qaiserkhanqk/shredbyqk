@@ -5206,7 +5206,7 @@ function offerBackup() {
 $('#restoreFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
-    const data = JSON.parse(await f.text());
+    const data = store.safeParse(await f.text()); // drops "__proto__" keys (js/store.js, 22 Dec 2026)
     if (!data || typeof data !== 'object' || !Array.isArray(data.sessions)) throw new Error('not a Shred backup');
     if (!store.save(data, { replace: true })) { toast('Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.'); return; }
     // 19 Dec 2026 (fu-pin): until the reload nothing may write the old in-memory data back over the backup (a sync or a

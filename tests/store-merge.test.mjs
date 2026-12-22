@@ -167,4 +167,21 @@ const meal = (id, at, name) => ({ id, at, meal: 'lunch', name });
   ok('a save with no other writer costs about one serialisation (< 40 ms for 4000 sets)', each < 40, each);
 }
 
+// --- 22 Dec 2026 (privacy and security build-out): a crafted backup or stored copy with a "__proto__" key. JSON.parse
+// keeps it as an ordinary key; the in-place merge then reached Object.prototype through target['__proto__'] and wrote
+// to it, so EVERY object in the app gained the attacker's fields ("prototype pollution").
+{
+  mem.clear();
+  const A = await tab(); const a = A.load(); a.sessions.push({ at: 1, ex: 'squat', reps: 5 }); A.save(a);
+  const evil = '{"_rev":"evil-1","_parent":null,"sessions":[{"at":1,"ex":"squat","reps":5}],"__proto__":{"pollutedTop":"yes"},"profile":{"name":"S","__proto__":{"pollutedDeep":"yes"}},"prefs":{"constructor":{"prototype":{"pollutedCtor":"yes"}}}}';
+  mem.set(KEY, evil);
+  a.sessions.push({ at: 2, ex: 'squat', reps: 5 }); A.save(a); // the save merges the stored copy first
+  ok('a stored "__proto__" key never reaches Object.prototype', ({}).pollutedTop === undefined && ({}).pollutedDeep === undefined && ({}).pollutedCtor === undefined, [({}).pollutedTop, ({}).pollutedDeep, ({}).pollutedCtor]);
+  ok('…and the rest of the stored copy is still merged', a.profile?.name === 'S' && a.sessions.length === 2, a.profile);
+  const B = await tab(); const b = B.load();
+  ok('…a fresh load of that copy is clean too', ({}).pollutedTop === undefined && !Object.prototype.hasOwnProperty.call(b, '__proto__') && b.pollutedTop === undefined);
+  ok('safeParse drops "__proto__" at every depth and keeps everything else', (() => { const o = A.safeParse('{"a":1,"__proto__":{"x":1},"b":{"__proto__":{"y":2},"c":[{"__proto__":{"z":3},"d":4}]}}'); return o.a === 1 && o.b.c[0].d === 4 && o.x === undefined && o.b.y === undefined && o.b.c[0].z === undefined && !Object.keys(o).includes('__proto__'); })());
+  delete Object.prototype.pollutedTop; delete Object.prototype.pollutedDeep; delete Object.prototype.pollutedCtor;
+}
+
 console.log(fail ? `store-merge: ${fail} of ${pass + fail} FAILED` : `store-merge: all ${pass} pass`); process.exit(fail ? 1 : 0);
