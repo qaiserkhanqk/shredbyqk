@@ -100,6 +100,18 @@ export function sleepByWakeDay(S, { now = Date.now() } = {}) {
     if (c) { dropped.duplicate++; if (at <= c.at) continue; }
     rep.set(day, { day, h, src: 'reported', at, entry: r });
   }
+  // 22 Dec 2026 (sleep build-out): a night typed on the Sleep screen (S.sleepLog.nights[wakeDay], js/sleep-core.js) is a
+  // reported figure too, for the wake day the person chose. Same rules as a check-in: checked, one per day, the later
+  // entry wins, and it replaces a recorded night only when it carries an explicit correction (sleepFix).
+  for (const [day, r] of Object.entries(S?.sleepLog?.nights || {})) {
+    if (r?.sleepH == null || r.sleepH === '') continue;
+    const h = +r.sleepH, at = +r.at;
+    if (!DAY_RE.test(day) || !Number.isFinite(at) || !(h > 0 && h <= SLEEP_H_MAX)) { dropped.invalid++; continue; }
+    if (day > today || at > now + FUTURE_SLACK_MS) { dropped.future++; continue; }
+    const c = rep.get(day);
+    if (c) { dropped.duplicate++; if (at <= c.at) continue; }
+    rep.set(day, { day, h, src: 'reported', at, entry: r });
+  }
   // 20 Dec 2026 (QK decision D): one figure per wake day through resolveSleepDay.
   dropped.overlap = 0;
   const days = [...new Set([...rec.keys(), ...rep.keys()])].sort().map(day => ({ day, ...resolveSleepDay(rec.get(day) || null, rep.get(day)?.entry || null) }));

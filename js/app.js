@@ -169,6 +169,7 @@ const loadSurah = async s => (await brainMod()).loadSurah(s), quranIndex = async
 import { WEIGHTED, lastLoad, weekSummary } from './share.js';
 import { initVitals, renderVitals, morningHrv, hrvDueThisMorning } from './vitals.js';
 import { initFitAge, renderFitAge } from './fitage-ui.js';
+import { initSleep, renderSleep } from './sleep-ui.js'; // Sleep screen (five-star build-out, 22 Dec 2026)
 import { initBoard, renderBoard, renderBoardCard, setRange as setBoardRange, resetBoard, leaveBoardScreen } from './board-ui.js';
 import { dayWins, winsLine, toCelebrate, remember as rememberWins } from './wins.js';
 import { homeSummary } from './homecard.js';
@@ -394,6 +395,7 @@ initCalm({ S, persist: () => persist(), toast: m => toast(m) });
 initVitals({ S, persist: () => persist(), toast: m => toast(m) });
 initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), extras: () => ({ cycleOn: readFlags().cycleTracking, ramadanFemale: S.profile?.sex === 'female' && personal.ramadanOn(S.profile) }), onExtras: () => { try { dayBrainUI.refresh({ force: true }); } catch {} } });
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
+try { initSleep({ S, persist: () => persist() }); } catch (e) { console.warn('sleep', e); }
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
 initHabits({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud }); // habits QK assigned, on Home (js/habits-ui.js)
 initUxFold();
@@ -639,6 +641,7 @@ function tab(id, how) {
   if (id !== 'reader') readerLoaded?.leaveReader();
   if (id === 'reader') routeLoad(id, readerMod, m => m.renderReader());
   if (id === 'fitage') renderFitAge();
+  if (id === 'sleep') try { renderSleep(); } catch (e) { console.warn('sleep', e); }
   if (id === 'longevity') routeLoad(id, longevityMod, m => m.renderLongevity());
   if (id === 'bloods') routeLoad(id, longevityMod, m => m.renderBloods());
   if (id === 'family') routeLoad(id, longevityMod, m => m.renderFamily());

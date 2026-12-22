@@ -50,7 +50,7 @@ export const PERSONAL = {
   'body measurements and scans': ['scans', 'bioScan', 'fitage', 'vitals', 'healthBody'],
   'nutrition': ['food', 'mine', 'ticks', 'bowls', 'gut', 'gutGuide', 'suppCheck'],
   'mind and wellbeing': ['moodLog', 'moodCare', 'moodSkip', 'mind', 'mindLog', 'mindReply', 'mindShare', 'mindTools', 'mindPending', 'mindAdapt', 'brain', 'brainCheck', 'worry', 'reflect', 'calm', 'calmRemind', 'help', 'memory', 'remember', 'barrier', 'care', 'reported'],
-  'sleep, recovery and daily check-ins': ['readiness', 'checkins', 'checkin', 'checkinLog', 'dayBrain', 'pmodel', 'modelCoverage', 'life', 'acts', 'habits'],
+  'sleep, recovery and daily check-ins': ['readiness', 'checkins', 'checkin', 'checkinLog', 'dayBrain', 'pmodel', 'modelCoverage', 'life', 'acts', 'habits', 'sleepLog'], // sleepLog: nights typed on the Sleep screen (22 Dec 2026)
   // lg: QK Longevity preview inputs (fitness answers, waist/BP/treatment, draw ages, hidden choices), 21 Dec 2026
   'blood biomarkers and longevity': ['bloods', 'bloodPlan', 'hormones', 'hearing', 'lg'],
   'skin, scalp and hair': ['beauty', 'skin', 'skinCheck'],
