@@ -124,6 +124,10 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     check('nothing logged: says so, no rows', /Nothing logged for this day yet/.test(await text('#micEmpty')) && (await rows()).length === 0);
     check('pregnancy: the basis says so and points to the doctor or midwife', /women 19–30, pregnancy/.test(await text('#micBasis')) && /doctor or midwife/.test(await text('#micBasis')), await text('#micBasis'));
 
+    await seed('home', { pregnant: true }); await openFood(); await p.click('#foodMicros > summary'); await settle(); await p.click('#foodMicros [data-mic="vitA"]'); await settle();
+    check('pregnancy: the list of dishes leaves liver out and says why', /Liver dishes are left out of this list in pregnancy \(NHS advice on vitamin A\)/.test(await text('#micMore')) && !/kaleji|liver \(|takatak/i.test((await text('#micMore')).replace(/Liver dishes are left out[^.]*\./, '')), await text('#micMore'));
+    check('pregnancy: iron is shown against 27 mg', /of 27 mg/.test((await rows()).find(r => r.key === 'fe').text));
+
     // Accessibility (axe), when available.
     await seed('home', { pregnant: false }); await openFood(); await p.click('#foodMicros > summary'); await settle(); await p.click('#foodMicros [data-mic="fe"]'); await settle();
     if (process.env.AXE_PATH && fs.existsSync(process.env.AXE_PATH)) {

@@ -5,6 +5,7 @@
 // one row per nutrient (amount, reference amount, bar), "not in our data" where the food could not be read, and a tap
 // on a row for where it came from and which dishes in the app carry the most. No verdicts, no supplements: food first.
 import * as M from './micros.js';
+import { entryCounts } from './fooddays.js';
 
 let A = null, scope = 'day', open = null;
 const $ = s => document.querySelector(s);
@@ -25,7 +26,7 @@ const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String
 const amount = (v, unit) => `${v >= 100 ? Math.round(v) : v >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100} ${unit}`;
 
 function detail(r, res) {
-  const esc = A.esc, top = res.top?.[r.key] || [], rich = M.richIn(r.key, { max: 5, allow: A.allow });
+  const esc = A.esc, top = res.top?.[r.key] || [], offer = M.offerRule(A.profile() || {}), rich = M.richIn(r.key, { max: 5, allow: id => A.allow(id) && offer.allow(id) });
   return `<div class="mic-more stack-s" id="micMore">
     ${top.length ? `<p class="small" style="margin:0"><b>Most of it came from:</b> ${top.map(x => `${esc(x.name)} (${amount(x.amount, r.unit)})`).join(', ')}.</p>` : ''}
     ${r.raw ? `<p class="muted small" style="margin:0">Counted before cooking. Heat and cooking water lower ${esc(M.lower(r.label))}, so what you ate is less than this.</p>` : ''}
@@ -33,7 +34,7 @@ function detail(r, res) {
     ${r.ref && r.kind === 'AI' ? '<p class="muted small" style="margin:0">The reference here is an Adequate Intake: no firmer figure has been set.</p>' : ''}
     ${rich.length ? `<span class="eyebrow">Dishes with the most ${esc(M.lower(r.label))} per serving</span>
     <div class="list">${rich.map(x => `<div class="row"><div><b>${esc(x.name)}</b><div class="muted small">${amount(x.amount, r.unit)}${r.ref ? ` · about ${Math.round(x.amount / r.ref * 100)}% of the reference amount` : ''}${r.raw ? ' · before cooking' : ''}</div></div><button type="button" class="ghost" data-micfind="${esc(x.name.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s*\/.*$/, '').trim())}">Find it</button></div>`).join('')}</div>
-    <p class="muted small" style="margin:0">One home-cooked serving of each, from its recipe. Your diet and allergy choices are applied.</p>` : ''}
+    <p class="muted small" style="margin:0">One home-cooked serving of each, from its recipe. Your diet and allergy choices are applied.${offer.note ? ' ' + esc(offer.note) : ''}</p>` : ''}
   </div>`;
 }
 
@@ -54,7 +55,7 @@ export function renderMicros() {
   const future = A.viewDays() < 0;
   card.hidden = future; if (future || !card.open) { if (!card.open) body.innerHTML = ''; return; }
   const esc = A.esc, p = A.profile() || {}, reference = M.referenceFor(p);
-  const t = A.viewT(), key = dayKey(t), entries = (A.log() || []).filter(e => e && dayKey(e.at) === key && !e.deleted && e.status !== 'deleted' && e.deletedAt == null);
+  const t = A.viewT(), key = dayKey(t), entries = (A.log() || []).filter(e => entryCounts(e) && dayKey(e.at) === key); // the app's one rule for what counts as eaten
   const week = scope === 'week' ? M.weekMicros(A.log(), { now: t, incomplete: A.incomplete(), target: A.targetKcal() }) : null;
   const res = week ? (week.enough ? week : null) : M.dayMicros(entries);
   const seg = `<div class="seg" role="group" aria-label="Which days">${[['day', A.dayLabel()], ['week', '7-day average']].map(([id, label]) => `<button type="button" data-micscope="${id}" class="${scope === id ? 'on' : ''}" aria-pressed="${scope === id}">${esc(label)}</button>`).join('')}</div>`;

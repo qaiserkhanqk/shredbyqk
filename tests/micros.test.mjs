@@ -100,6 +100,7 @@ check('a pregnancy flag on a male profile changes nothing', R({ sex: 'male', age
 check('pregnant under 19: no table is held, the doctor or midwife sets it', R({ sex: 'female', age: 17, pregnant: true }).ref === null && /doctor or midwife/.test(R({ sex: 'female', age: 17, pregnant: true }).why));
 check('under 14: no reference amounts', R({ sex: 'male', age: 12 }).ref === null && /14/.test(R({ sex: 'male', age: 12 }).why));
 check('no age saved: adult 19–30 figures and the basis says so', R({ sex: 'female' }).ref.fe === 18 && /no age saved/.test(R({ sex: 'female' }).basis) && R({}).ref.fe === 8);
+check('no sex saved: the men\'s figures, and the basis says so', /men \(no sex saved\) 19–30 \(no age saved\)/.test(R({}).basis) && R({ sex: 'male', age: 40 }).basis === 'men 31–50' && R({ sex: 'female', age: 72 }).basis === 'women 71+');
 check('the source of the reference amounts is named', /Dietary Reference Intakes/.test(M.REF_SOURCE) && /National Academies/.test(M.REF_SOURCE));
 check('rows with no reference amounts still show the amount', (r => r.state === 'shown' && r.ref === null && r.pct === null && !/ of /.test(r.text))(M.rows(M.dayMicros(DAY), R({ age: 12 })).find(x => x.key === 'fe')));
 
@@ -126,6 +127,14 @@ check('rows with no reference amounts still show the amount', (r => r.state === 
   check('richIn: sodium and unknown keys give nothing', M.richIn('na').length === 0 && M.richIn('zzz').length === 0);
   const top = M.richIn('vitE', { max: 50 });
   check('richIn: a dish is not ranked on a nutrient most of its recipe has no figure for', top.every(x => { const m = M.entryMicros({ ref: { t: 'dish', id: x.id }, opts: { servings: 1, style: 'home' } }); return m.kn.vitE / m.kcal >= M.RICH_MIN_SHARE; })); }
+
+/* ---------- pregnancy: liver is not suggested ---------- */
+{ const preg = M.offerRule({ sex: 'female', age: 30, pregnant: true }), other = M.offerRule({ sex: 'female', age: 30 });
+  check('liver dishes are known from their recipes (kaleji, takatak, patta tikka, kaleji bun kebab)', ['kaleji', 'takatak', 'patta_tikka', 'kaleji_bun_kebab'].every(M.hasLiver) && !M.hasLiver('roti') && !M.hasLiver('chicken_karahi'));
+  check('pregnant: liver dishes are not offered, and the note names the NHS advice', !preg.allow('kaleji') && preg.allow('roti') && /NHS advice on vitamin A/.test(preg.note));
+  check('said on another screen (lifeStageFrom, healthFlags) counts too', !M.offerRule({ sex: 'female', lifeStageFrom: { skin: { pregnant: true } } }).allow('kaleji') && !M.offerRule({ sex: 'female', healthFlags: ['pregnant'] }).allow('takatak'));
+  check('not pregnant: nothing is held back and there is no note', other.allow('kaleji') && other.note === '' && M.offerRule({ sex: 'female', breastfeeding: true }).allow('kaleji') && M.offerRule({}).allow('kaleji'));
+  check('with the rule applied, no liver dish is in any nutrient\'s list', M.NUTRIENTS.every(nu => M.richIn(nu.key, { max: 20, allow: preg.allow }).every(x => !M.hasLiver(x.id)))); }
 
 /* ---------- the portion sheet line ---------- */
 { const l = M.portionLine(dish('roti', 2));

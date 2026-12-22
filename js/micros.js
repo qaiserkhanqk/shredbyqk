@@ -112,7 +112,8 @@ export function referenceFor(p = {}) {
     if (band >= 2) ref.mg += 10; // magnesium: 360 (pregnancy) and 320 (breastfeeding) from age 31
     stage = ls.pregnant && ls.breastfeeding ? ', pregnancy and breastfeeding' : ls.pregnant ? ', pregnancy' : ', breastfeeding';
   }
-  const basis = `${female ? 'women' : 'men'} ${age ? BANDS[band].replace('-', '–') : '19–30 (no age saved)'}${stage}`;
+  // No sex saved: the men's column, and the basis says so (the app's own default for the calorie maths is male too).
+  const basis = `${female ? 'women' : p.sex === 'male' ? 'men' : 'men (no sex saved)'} ${age ? BANDS[band].replace('-', '–') : '19–30 (no age saved)'}${stage}`;
   return { ref, basis, note: stage ? 'Your doctor or midwife decides what you need; these are general amounts.' : '' };
 }
 
@@ -276,3 +277,18 @@ export function portionLine(e) {
   const gaps = m.missing.filter(x => x.kcal >= m.kcal * 0.03).slice(0, 3).map(x => x.name.toLowerCase());
   return `${e.ref?.t === 'ing' ? 'In this amount, raw' : 'From the recipe\'s raw ingredients'}: ${parts.join(', ')}.${gaps.length ? ` Not in our data: ${gaps.join(', ')}.` : ''}`;
 }
+
+/* ---------- pregnancy: liver is not offered as a food to eat more of ---------- */
+// Liver is very high in preformed vitamin A, and the NHS advises against liver and liver products in pregnancy
+// ("Foods to avoid in pregnancy", nhs.uk, read 22 Dec 2026). The app does not police what is logged; it only stops
+// SUGGESTING liver dishes in the "dishes with the most…" list when the profile says pregnant (any screen's answer).
+const LIVER = new Set(['liver']);
+let LIVER_DISH_ = null;
+export function hasLiver(id) {
+  LIVER_DISH_ ||= new Set(Object.values(DISH).filter(d => !d.fixed && (ingredientsOf({ t: 'dish', id: d.id }, { servings: 1, style: 'home' }) || []).some(([ing]) => LIVER.has(ing))).map(d => d.id));
+  return LIVER_DISH_.has(id);
+}
+/** May this dish be offered in the "dishes with the most…" list to this person? { ok, note } */
+export const offerRule = (p = {}) => (p.sex === 'female' && lifeStage(p).pregnant
+  ? { allow: id => !hasLiver(id), note: 'Liver dishes are left out of this list in pregnancy (NHS advice on vitamin A).' }
+  : { allow: () => true, note: '' });
