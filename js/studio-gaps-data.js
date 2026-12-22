@@ -45,7 +45,7 @@ const CARDS = {
     // The records are encrypted on this phone (js/cycle/store.js) and are read only by the Cycle screen itself.
     return { eyebrow: 'Private log', title: 'Your dates and symptoms, on this phone',
       lines: ['Log a period start or end, and how you feel. Trends appear on request, once there are enough dates.'],
-      empty: false, act: { label: 'Open your log', sel: '#cycleRoot', click: '#cyTodayBtn' },
+      empty: false, act: { label: 'Open your log', sel: '#cycleRoot' }, // 22 Dec 2026: no longer also presses the Today button, which saves a period start or end (docs/roadmap/design.md)
       note: 'Missing or irregular periods are shown as unknown, never guessed. No ovulation, fertility or pregnancy statements.' };
   },
   fitage(S, now) {

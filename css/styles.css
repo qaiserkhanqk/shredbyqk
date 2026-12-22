@@ -3221,3 +3221,37 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 .rh-wk.paused, .rh-wk.open { border-style: dashed; }
 .ex-row.rh-held { opacity: .55; cursor: default !important; }
 #rhTrend .rp { margin-top: 8px; } #rhTrend caption, #rhRecord caption { text-align: left; caption-side: top; padding: 4px 0; }
+/* ---------- Ease of use, 22 Dec 2026 (measured by tests/ease-audit.cjs; before and after in docs/roadmap/design.md) ----------
+   1. Tap targets under 44 px. Same two patterns as above: a min-height where the control is a box, and the invisible
+      ::after overhang (see ".linkbtn::after") where growing the box would move the layout. Nothing here changes a colour or a font. */
+.mchip { min-height: 44px; }
+input[type=range] { min-height: 44px; }
+:where(.screen, .sheet-wrap) details > summary { min-height: 44px; align-content: center; }
+:where(.screen, .sheet-wrap) label:has(> input[type=checkbox], > input[type=radio]) { min-height: 44px; align-content: center; }
+#ovReady .seg { align-self: stretch; } /* Great / OK / Rough on the workout start sheet were 15 to 38 px wide and 29 high */
+#ovReady .seg button, .wl-ex.cardio .seg button, .cd-chips button { min-height: 44px; }
+.time-cap .tc-btns button { min-width: 44px; min-height: 44px; } /* Short on time? 30 / 45 / 60 (as .plan-ans above) */
+.cam-line { min-height: 44px; }
+.wl-grid input, .wl-typesel select, select[data-bppw] { min-height: 44px; }
+select[data-bppw] { min-width: 56px; }
+.wl-name::after { content: ""; position: absolute; inset: -11px -4px; }
+#today .linkish.small::after { inset: -13px -4px; }
+.cy-cal-day::after { content: ""; position: absolute; inset: 0 -2px; } /* 41 px columns with a 4 px gap: the overhang meets its neighbour's mid-gap */
+html[data-qk-theme="studio"] .st-chip, html[data-qk-theme="studio"] .st-block .st-chip { min-width: 44px; justify-content: center; } /* the second selector outranks ".st-block * { min-width: 0 }" */
+@media (max-width: 360px) { .wl-grid { grid-template-columns: 30px 1fr 58px 50px 44px; } } /* the tick column was 42 px at 320 */
+html[data-qk-theme="studio"] .st-clip .st-note a { display: inline-block; padding-block: 14px; margin-block: -6px; }
+/* 2. One filled button in a view (the rule "#today .cta:not(.hw-start)" above, carried to the other tabs).
+      Training and Nutrition: the Studio card's button is the action itself, so the classic button for the same job is drawn as an
+      outline. On any day the plan card says something else first (rehab first, a rest or hold day), that card keeps the filled
+      button and "Start and log sets" is the outline. */
+html[data-qk-theme="studio"] #train:has(.st-logset) #nextCard:is([data-kind=workout], [data-kind=continue]) #nextBtn,
+html[data-qk-theme="studio"] #food:has([data-st-log]) .cta[data-settargets] {
+  background: transparent; color: var(--text); border: 1px solid var(--hair-strong); box-shadow: none; padding: 12px 18px; min-height: 44px; font-weight: 650; }
+/*    Longevity, Blood results, Cycle and Peace: the Studio card's button only leads to the classic button on the same screen,
+      so the classic one stays filled and the Studio one is the outline. */
+html[data-qk-theme="studio"] #train:has(#nextCard:not([hidden]):not([data-kind=workout]):not([data-kind=continue])) .st-logset,
+html[data-qk-theme="studio"] #longevity:has(#lgNextBtn) .st-cta[data-stgo=bloods],
+html[data-qk-theme="studio"] #bloods:has(.bd-upload) [data-st=bloods-empty] .st-cta,
+html[data-qk-theme="studio"] #cycle:has(#cyTodayBtn) .st-cta[data-st=gap-act],
+html[data-qk-theme="studio"] #calm:has(#calmNow) .st-cta[data-st=gap-act] {
+  background: transparent; color: var(--st-ivory); border: 1px solid var(--st-edge-strong); box-shadow: none; font-weight: 600; }
