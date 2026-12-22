@@ -53,8 +53,13 @@ const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime();
 
   // Overnight: started 23:30 on the 18th, finished 00:40 on the 19th. One workout, on its intended day.
   const night = [{ at: at(18, 23, 30), workoutId: 'w-n', workoutDay: '2026-12-18', ex: 'squat', reps: 5, kg: 50 }, { at: at(19, 0, 40), workoutId: 'w-n', workoutDay: '2026-12-18', ex: 'squat', reps: 5, kg: 50 }];
-  const N = rollup({ sessions: night });
-  ok('overnight session: one workout and one active day, on the day it started', N.workouts === 1 && N.activeDays === 1 && N.days['2026-12-18'] === 500, N);
+  // 22 Dec 2026: for the totals, the same overnight session is dated two days before the real clock. rollup takes no
+  // clock and drops day-level detail older than 400 days from the real one (js/volume.js), so with the fixed
+  // 18 Dec 2026 date "N.days[...] === 500" would have failed from January 2028.
+  const d0 = new Date(); d0.setDate(d0.getDate() - 2); d0.setHours(23, 30, 0, 0);
+  const k0 = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
+  const N = rollup({ sessions: night.map((s, i) => ({ ...s, at: d0.getTime() + i * 70 * 60e3, workoutDay: k0 })) });
+  ok('overnight session: one workout and one active day, on the day it started', N.workouts === 1 && N.activeDays === 1 && N.days[k0] === 500 && Object.keys(N.days).length === 1, N);
   const ns = todaySummary({ sessions: night }, at(19, 0, 45));
   ok('overnight Finish keeps every set of the session', ns?.sets === 2 && ns.minutes === 72, ns);
   ok('Finish for an old workout is not shown the next afternoon', todaySummary({ sessions: night }, at(20, 15)) === null);
