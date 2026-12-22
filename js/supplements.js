@@ -3,18 +3,25 @@ import { splitList, readQuantity, settle } from './quantity.js'; // one tokenize
 // Supplement guide: a short, personal list built from the client's goal, training, food log and what they tell the app.
 // Food first: every item says what in THEIR data led to it. Doses are the ones used in the research cited.
 //   creatine      3–5 g a day of creatine monohydrate (ISSN position stand, Kreider 2017)
-//   vitamin D     1,000–2,000 IU (25–50 µg) a day; the safe upper level for adults is 4,000 IU (EFSA 2012; IOM 2011)
+//   vitamin D     risk-based since 23 Dec 2026: offered only to someone who gets little sun (the "lowSun" answer) or has a
+//                 low result on file. Little sun: the reference intake, 600–800 IU (15–20 µg) a day. The Endocrine
+//                 Society 2024 guideline (Demay, PMID 38828931) advises against routine vitamin D above the reference
+//                 intake, and against routine testing, in healthy adults under 75, so the guide no longer offers it to
+//                 every untested adult and never says "a blood test tells you". Upper level 4,000 IU (EFSA 2023, PMID 37560437)
 //   omega-3       about 500 mg to 1 g of EPA + DHA a day when fish is eaten less than twice a week (EFSA: 250 mg minimum)
-//   magnesium     200–250 mg of elemental magnesium in the evening (250 mg is the EU upper level from supplements,
-//                 350 mg the US one; the trial dose was 250 mg)
+//   magnesium     not suggested by the guide since 23 Dec 2026 (the sleep trials are rated low to very low quality in the
+//                 app's own evidence table, js/suppcheck.js). A member's own product is still checked: 200–250 mg, and
+//                 ONE ceiling everywhere, 250 mg a day from supplements (EFSA; the stricter of EFSA 250 and US 350)
 //   protein       a 20–40 g serving when food falls short of the protein target (ISSN, Jäger 2017)
 //   B12           at least 10 µg a day or 2,000 µg once a week for vegetarians and vegans
 //   PCOS          myo-inositol 2 g twice a day (2023 International PCOS Guideline: "could be considered", limited
 //                 evidence); berberine 500 mg two or three times a day with meals has small trials for insulin resistance
 //                 but interacts with medicines, so it is "ask your doctor first", never a default
-//   caffeine      3 mg per kg about 30–60 min before training (ISSN; Norton 3–6 mg/kg, Huberman 1–3 mg/kg)
-//   magnesium     bisglycinate 200–250 mg in the evening: a small benefit for sleep (d≈0.2), mostly in people whose diet is
-//                 low in magnesium (RCT, 250 mg, n=155, PMID 40918053); Huberman's threonate + theanine + apigenin evening
+//   caffeine      3 mg per kg about 30–60 min before training (ISSN, Guest 2021, PMID 33388079), and never more than
+//                 200 mg at one time or 400 mg in a day (EFSA 2015, doi 10.2903/j.efsa.2015.4102). The stricter figure
+//                 wins: at 80 kg the suggestion is 200 mg, not 240 (23 Dec 2026)
+//   magnesium     (background) bisglycinate 250 mg: a small benefit for sleep (d≈0.2), mostly in people whose diet is
+//                 low in magnesium (RCT, n=155, PMID 40918053); Huberman's threonate + theanine + apigenin evening
 //                 stack did not beat placebo in a 2026 RCT (PMID 42829807), so apigenin is left out (that trial's morning
 //                 ashwagandha 600 mg + rhodiola arm did help stress and sleep)
 //   omega-3       above 1 g of EPA + DHA a day, trials found more atrial fibrillation (Gencer 2021, Circulation,
@@ -25,17 +32,22 @@ import { splitList, readQuantity, settle } from './quantity.js'; // one tokenize
 //                 so the copy never says it protects bones
 // (Re-checked 2026-12-05 against PubMed; Norton's and Huberman's pages were not re-opened that day.)
 //   L-theanine    200 mg for stress or sleep (small RCT, PMID 31623400); low risk
-//   glycine       3 g before bed for poor sleep (small trials); low risk
+//   glycine       not suggested by the guide since 23 Dec 2026. The 3 g trials are very small and linked to one maker
+//                 (Bannai 2012, n=10, PMID 22529837; Yamadera 2007, n=11, doi 10.1111/j.1479-8425.2007.00262.x;
+//                 Inagawa 2006, n=19, doi 10.1111/j.1479-8425.2006.00193.x). A member's own glycine is still checked against 3 g
 //   ashwagandha   300–600 mg of a standardised extract for high stress (sleep SMD −0.59, PMID 34559859); liver injury and
 //                 thyroid cases reported, so never with liver or thyroid disease, and in 8-week blocks with a break
 // (Researched 2026-12-02 from Layne Norton's supplement tiers and Andrew Huberman's toolkit, checked against trials.)
 // Safety rules: nothing for under-18s; in pregnancy or breastfeeding the app gives no list (the doctor decides);
-// kidney disease removes creatine and magnesium; regular medication adds "check with your doctor or pharmacist".
+// kidney disease removes creatine (Kreider 2017, PMID 28615996: see a doctor first) and magnesium; regular medication adds "check with your doctor or pharmacist".
 // A supplement supports a diet; none of these treats or cures a condition, and the wording never says so.
 // My supplements (added 2026-12-05): the client logs what they take; check() compares each one with the doses above.
-// The "above" line is the safe upper level where the header gives one (vitamin D 4,000 IU, magnesium 350 mg from
+// The "above" line is the safe upper level where the header gives one (vitamin D 4,000 IU, magnesium 250 mg from
 // supplements), otherwise the top of the dose the research used. Anything not in this table: "the app doesn't have
 // enough research to judge this one, so ask QK". The same safety rules apply to the client's own list.
+// What the code does about doses (kept in step with docs/bloods-rules.md, 23 Dec 2026): a dose is shown only when
+// doseGate() passes (18 or over, not pregnant, breastfeeding or trying, no declared condition or medicine, and "none
+// apply" pressed). Everyone else gets food advice and a doctor or pharmacist line, with no dose.
 // PROVISIONAL until the clinical team approves it. Pure; tested by tests/supplements.test.mjs.
 
 /** PCOS was renamed PMOS in 2026 (js/cycle/status-rules.js ALIASES): an answer saved as 'pcos' reads as 'pmos'. */
@@ -179,6 +191,11 @@ export function chatGuard(body, gate) {
   const add = `${gate.sentence}${gate.action ? ` ${gate.action.label} in the app to see doses.` : ''}`;
   return { body: kept ? `${kept}${/[.!?]$/.test(kept) ? '' : '.'} ${add}` : add, changed: true };
 }
+// Caffeine: EFSA 2015 (doi 10.2903/j.efsa.2015.4102): no safety concern up to 200 mg at one time and 400 mg a day for
+// healthy adults. One ceiling for the suggestion and for the check of a member's own product.
+export const CAFFEINE_DOSE_MAX = 200, CAFFEINE_DAY_MAX = 400;
+// Magnesium from supplements: ONE ceiling, 250 mg a day (EFSA). The US level is 350 mg; the stricter one is used.
+export const MAGNESIUM_SUPP_MAX = 250;
 export function guide(c = {}) {
   const f = new Set(cleanFlags(c.flags)), items = [], notes = [];
   const gate = doseGate(c); if (gate?.block) return { blocked: gate.guide, gate: gate.why, items, notes };
@@ -196,8 +213,10 @@ export function guide(c = {}) {
     `${c.trainDays ? `You train ${c.trainDays} days a week.` : 'You are training for muscle and strength.'} Creatine is the best-studied supplement for strength, power and muscle.`, 'strong', 'Drink enough water. It can add 1–2 kg of water weight in muscle.');
   // Vitamin D: most people in the Gulf and South Asia are low despite the sun; a known low level makes it the first item.
   const lowD = c.vitD != null && c.vitD < 50;
-  if (c.vitD == null || c.vitD < 75) add('vitd', 'Vitamin D3', lowD ? '2,000 IU (50 µg) a day, and show your result to your doctor' : '1,000–2,000 IU (25–50 µg) a day', 'With a meal that has some fat.',
-    lowD ? `Your last vitamin D result was ${Math.round(c.vitD)} nmol/L, below the usual 50.` : f.has('lowSun') ? 'You are mostly indoors or covered up, so your skin makes little vitamin D.' : 'Low vitamin D is very common in the UAE and Pakistan, even with the sun. A blood test tells you your level.',
+  // 23 Dec 2026 (audit 03 finding 6): risk-based. Only for little sun or a low result on file; an untested adult with
+  // ordinary sun is no longer offered it (Endocrine Society 2024, PMID 38828931). Little sun: the reference intake.
+  if (lowD || (f.has('lowSun') && (c.vitD == null || c.vitD < 75))) add('vitd', 'Vitamin D3', lowD ? '2,000 IU (50 µg) a day, and show your result to your doctor' : '600–800 IU (15–20 µg) a day', 'With a meal that has some fat.',
+    lowD ? `Your last vitamin D result was ${Math.round(c.vitD)} nmol/L, below the usual 50.` : 'You are mostly indoors or covered up, so your skin makes little vitamin D. This is the everyday reference amount.',
     'moderate', 'Do not take more than 4,000 IU a day unless your doctor says so.');
   // Omega-3: only when the log shows little fish.
   if (((c.loggedDays || 0) < 5) || (c.fishDays || 0) < 2 || f.has('veg')) add('omega3', f.has('veg') ? 'Algae oil (EPA + DHA)' : 'Fish oil (EPA + DHA)', '500 mg to 1 g of EPA + DHA a day', 'With food.',
@@ -209,13 +228,12 @@ export function guide(c = {}) {
   else if (c.proteinTarget && c.proteinAvg == null && ['muscle', 'recomp', 'lose', 'strength', 'athlete', 'power'].includes(c.goal)) add('protein', f.has('veg') ? 'Protein powder (pea or soy, or whey if you take dairy)' : 'Whey protein', 'One 25–30 g serving, on days food falls short', 'After training or with breakfast.',
     `Your target is ${Math.round(c.proteinTarget)} g of protein a day. Food first; a shake helps on the days you can't reach it.`, 'strong');
   // Caffeine before training (tea or coffee counts).
-  if ((c.trainDays || 0) >= 2 && !f.has('heart')) add('caffeine', 'Caffeine (coffee, tea or a tablet)', c.weightKg ? `About ${Math.round(c.weightKg * 3 / 10) * 10} mg (3 mg per kg)` : '3 mg per kg of body weight', '30–60 minutes before training. Not after mid-afternoon, so it doesn\'t spoil your sleep.',
-    'It makes hard sessions feel easier and helps strength and endurance. A strong coffee has about 100–150 mg.', 'strong', 'Skip it if it makes you anxious or jittery.');
-  // Magnesium: for poor sleep or hard training.
-  if ((c.sleepPoor || (c.trainDays || 0) >= 4) && !f.has('kidney')) add('magnesium', 'Magnesium bisglycinate (glycinate)', '200–250 mg of magnesium', '30–60 minutes before bed.',
-    c.sleepPoor ? 'Your check-ins show poor sleep. Magnesium may modestly help sleep, mainly if your diet is low in magnesium (nuts, seeds, beans, leafy greens).' : `You train ${c.trainDays} days a week, and hard training raises magnesium needs a little.`, 'limited', 'Glycinate is gentle on the stomach; citrate and oxide mostly loosen it. Not with kidney disease. Keep 2 hours apart from some antibiotics.');
+  if ((c.trainDays || 0) >= 2 && !f.has('heart')) add('caffeine', 'Caffeine (coffee, tea or a tablet)', c.weightKg ? (mg => (mg >= CAFFEINE_DOSE_MAX ? `About ${CAFFEINE_DOSE_MAX} mg (the most at one time)` : `About ${mg} mg (3 mg per kg)`))(Math.round(c.weightKg * 3 / 10) * 10) : `3 mg per kg of body weight, and never more than ${CAFFEINE_DOSE_MAX} mg at one time`, '30–60 minutes before training. Not after mid-afternoon, so it doesn\'t spoil your sleep.',
+    'It makes hard sessions feel easier and helps strength and endurance. A strong coffee has about 100–150 mg.', 'strong', 'Skip it if it makes you anxious or jittery. Count tea, coffee and energy drinks: no more than 400 mg in a day.');
+  // Magnesium and glycine for sleep are no longer suggested (23 Dec 2026, audit 03 finding 6): the app's own evidence
+  // table rates the magnesium sleep trials low to very low quality, and the glycine trials are very small (n = 10–19).
+  // Food comes first: nuts, seeds, beans and leafy greens for magnesium. A member's own product is still checked.
   // Sleep and stress: low-risk options first.
-  if (c.sleepPoor) add('glycine', 'Glycine', '3 g', 'Before bed.', 'For poor sleep: small trials show people fall asleep a little faster and feel less tired the next day.', 'limited');
   if (c.stressHigh || c.sleepPoor) add('theanine', 'L-theanine', '200 mg', c.sleepPoor ? 'In the evening.' : 'When you feel stressed, or in the evening.', c.stressHigh ? 'Your check-ins show high stress. Theanine (found in tea) may help you feel calmer without making you sleepy.' : 'It may help you wind down before bed.', 'limited', 'Skip it if it gives you vivid dreams.');
   if (c.stressHigh && !f.has('thyroid') && !f.has('liver')) add('ashwagandha', 'Ashwagandha (KSM-66 or Sensoril)', '300–600 mg a day of a standardised extract', 'With food, in the evening.', 'Your check-ins show high stress. In trials it lowered stress and helped sleep, more at 600 mg and after 8 weeks.', 'moderate', 'Take it for 8 weeks, then a 2-week break. Stop and see a doctor if your skin or eyes turn yellow or your urine darkens. Not with liver or thyroid disease, or with sedatives.');
   // B12: vegetarians and vegans.
@@ -250,7 +268,7 @@ const KNOWN = [
   { id: 'berberine', re: /berberine/i, name: 'Berberine', askFirst: true },
   { id: 'iron', re: /\biron\b|ferrous|ferric/i, name: 'Iron', ironRule: true },
   { id: 'inositol', re: /inositol/i, name: 'Myo-inositol', unit: 'g', lo: 2, hi: 4, max: 4, used: '2–4 g a day, often 2 g twice a day' },
-  { id: 'magnesium', re: /magnes/i, name: 'Magnesium', unit: 'mg', lo: 200, hi: 250, max: 250, used: '200–250 mg of magnesium', maxWhy: 'Upper limits for magnesium from supplements are 250 mg a day (EU) to 350 mg (US). Check the label for elemental magnesium.' },
+  { id: 'magnesium', re: /magnes/i, name: 'Magnesium', unit: 'mg', lo: 200, hi: 250, max: MAGNESIUM_SUPP_MAX, used: '200–250 mg of magnesium', maxWhy: 'The app uses 250 mg a day from supplements as the upper limit (the EU level; the US level is 350 mg). Check the label for elemental magnesium.' },
   { id: 'ashwagandha', re: /ashwagandha|withania|ksm-?66|sensoril/i, name: 'Ashwagandha', unit: 'mg', lo: 300, hi: 600, max: 600, used: '300–600 mg a day of a standardised extract' },
   { id: 'creatine', re: /creatine/i, name: 'Creatine', unit: 'g', lo: 3, hi: 5, max: 10, used: '3–5 g a day', noExtra: true },
   { id: 'vitd', re: /vit(amin)?\.?\s*d\b|vit(amin)?\.?\s*d3|\bd3\b|cholecalciferol/i, name: 'Vitamin D3', unit: 'IU', lo: 1000, hi: 2000, max: 4000, used: '1,000–2,000 IU (25–50 µg) a day', maxWhy: '4,000 IU a day is the upper limit for adults set by health authorities. Stay under it unless your doctor tells you otherwise.' },
@@ -258,9 +276,9 @@ const KNOWN = [
   { id: 'folate', re: /\bfol(ic acid|ic|ate|inic acid)\b|methyl-?folate|\b5-?mthf\b/i, name: 'Folic acid', unit: 'µg', lo: 400, hi: 400, max: 1000, used: '400 µg a day', maxWhy: '1,000 µg a day of folic acid from supplements and fortified foods is the adult upper limit (NIH ODS folate fact sheet; EFSA 2006). Stay under it unless your doctor tells you otherwise.' },
   { id: 'b12', re: /\bb[- ]?12\b|cobalamin/i, name: 'Vitamin B12', unit: 'µg', lo: 10, hi: 2000, max: 2000, used: 'at least 10 µg a day, or 2,000 µg once a week' },
   { id: 'protein', re: /whey|casein|protein|isolate/i, name: 'Protein powder', unit: 'g', lo: 20, hi: 40, max: 40, used: 'a 20–40 g serving' },
-  { id: 'caffeine', re: /caffeine|coffee|espresso|pre-?workout/i, name: 'Caffeine', unit: 'mg', perKg: [3, 6], max: 200, used: '3 mg per kg of body weight, and up to 6 mg per kg in some studies', maxWhy: 'For most healthy adults, health authorities (EFSA) see no safety concern up to 200 mg at a time and 400 mg a day.' },
+  { id: 'caffeine', re: /caffeine|coffee|espresso|pre-?workout/i, name: 'Caffeine', unit: 'mg', perKg: [3, 6], max: CAFFEINE_DOSE_MAX, used: '3 mg per kg of body weight, up to 200 mg at one time (studies go to 6 mg per kg)', maxWhy: 'For most healthy adults, health authorities (EFSA) see no safety concern up to 200 mg at a time and 400 mg a day.' },
   { id: 'theanine', re: /theanine/i, name: 'L-theanine', unit: 'mg', lo: 100, hi: 400, max: 400, used: '100–400 mg' },
-  { id: 'glycine', re: /\bglycine\b/i, name: 'Glycine', unit: 'g', lo: 3, hi: 3, max: 3, used: '3 g before bed' },
+  { id: 'glycine', re: /\bglycine\b/i, name: 'Glycine', unit: 'g', lo: 3, hi: 3, max: 3, used: '3 g before bed (very small trials: Bannai 2012, PMID 22529837)' },
 ];
 /** Which supplement in the research table a name matches, or null. */
 export function match(name = '') { return KNOWN.find(k => k.re.test(name)) || null; }
@@ -354,9 +372,9 @@ export function check(s = {}, c = {}) {
    The same nutrient can come from more than one product: magnesium glycinate and a multivitamin, vitamin D3 and a
    multivitamin, caffeine from coffee and a pre-workout. These are the usual daily upper limits for adults. */
 export const LIMITS = Object.freeze({
-  magnesium: { name: 'Magnesium', unit: 'mg', max: 350, why: 'from supplements (US limit; the EU uses 250 mg)' },
+  magnesium: { name: 'Magnesium', unit: 'mg', max: MAGNESIUM_SUPP_MAX, why: 'from supplements (the EU limit; the US one is 350 mg, and the app uses the stricter)' }, // 23 Dec 2026: 350 → 250
   vitd: { name: 'Vitamin D', unit: 'IU', max: 4000, why: 'for adults' },
-  caffeine: { name: 'Caffeine', unit: 'mg', max: 400, why: 'for healthy adults (EFSA)' },
+  caffeine: { name: 'Caffeine', unit: 'mg', max: CAFFEINE_DAY_MAX, why: 'for healthy adults (EFSA)' },
   omega3: { name: 'Omega-3 (EPA + DHA)', unit: 'mg', max: 2000, why: 'above this, trials saw more heart-rhythm problems (atrial fibrillation)' },
   // Folic acid: the adult UL is 1,000 µg a day from supplements and fortified foods (NIH ODS folate fact sheet;
   // IOM 1998; EFSA 2006). Food folate doesn't count towards it.
@@ -535,8 +553,8 @@ const MEDX = {
                  dose works like injections for most people: Butler 2006, Fam Pract)
      omega-3     normal 250–500 mg EPA+DHA/day or oily fish twice a week · low 1–2 g/day (EFSA 2012: up to 5 g/day no
                  safety concern; the app stays at 2 g because AF was higher above 1 g: Gencer 2021, Circulation)
-     magnesium   normal: food is enough · low 250–350 mg/day from supplements (UL for supplemental magnesium 350 mg:
-                 IOM 1997, NIH ODS; EFSA uses 250 mg)
+     magnesium   normal: food is enough · low 200–250 mg/day from supplements (23 Dec 2026: one ceiling, 250 mg, the
+                 EFSA level; the US level of 350 mg, IOM 1997, is no longer used)
      folate      normal: food is enough · low 400 µg/day folic acid (UL 1,000 µg from supplements: NIH ODS, EFSA)
    Who gets a dose: only adults with no declared condition and no declared medicine (Food > "Anything the app should
    know?", and the cycle status: PMOS, thyroid, pregnant, breastfeeding or after a baby). Everyone else: food only, plus
@@ -563,10 +581,10 @@ export const BLOOD_SUPPS = Object.freeze({
     food: ['Oily fish (salmon, sardines, mackerel, rohu) twice a week', 'Walnuts, chia or ground flaxseed every day'],
     normal: { dose: '250–500 mg of EPA + DHA a day, or oily fish twice a week', top: 500 }, low: { dose: '1–2 g of EPA + DHA a day with food', top: 2000 },
     src: 'EFSA 2012 (EPA+DHA up to 5 g/day); Gencer 2021, Circulation (AF above 1 g)' },
-  mg: { supp: 'magnesium', name: 'Magnesium (glycinate)', ul: '350 mg a day from supplements', unit: 'mg', ulAmount: 350,
+  mg: { supp: 'magnesium', name: 'Magnesium (glycinate)', ul: '250 mg a day from supplements', unit: 'mg', ulAmount: MAGNESIUM_SUPP_MAX,
     food: ['Nuts and seeds (almonds, pumpkin seeds)', 'Beans, chickpeas and daal', 'Leafy greens and whole grains'],
-    normal: null, low: { dose: '250–350 mg a day in the evening', top: 350 },
-    src: 'NIH ODS magnesium fact sheet; IOM 1997 (UL 350 mg supplemental); EFSA 2015 (250 mg)' },
+    normal: null, low: { dose: '200–250 mg a day in the evening', top: MAGNESIUM_SUPP_MAX },
+    src: 'EFSA (250 mg a day from supplements); NIH ODS magnesium fact sheet (US level 350 mg, not used)' },
   folate: { supp: 'folate', name: 'Folic acid', ul: '1,000 µg a day from supplements', unit: 'µg', ulAmount: 1000,
     food: ['Leafy greens (spinach, methi)', 'Lentils, chickpeas and beans', 'Oranges and fortified bread'],
     normal: null, low: { dose: '400 µg a day', top: 400 },

@@ -5,6 +5,7 @@
 // one row per nutrient (amount, reference amount, bar), "not in our data" where the food could not be read, and a tap
 // on a row for where it came from and which dishes in the app carry the most. No verdicts, no supplements: food first.
 import * as M from './micros.js';
+import { microNotes, REGION_NOTE } from './micro-notes.js';
 import { entryCounts } from './fooddays.js';
 
 let A = null, scope = 'day', open = null;
@@ -64,11 +65,13 @@ export function renderMicros() {
   else if (!week && !entries.length) main = '<p class="small" id="micEmpty" style="margin:0">Nothing logged for this day yet. Log a meal and its vitamins and minerals show here.</p>';
   else {
     const rs = M.rows(res, reference), groups = [...new Set(rs.map(r => r.group))];
+    const notes = microNotes({ profile: p }, res); // 23 Dec 2026: salt guide, upper levels, region (js/micro-notes.js)
     main = `<p class="small" id="micShare" style="margin:0">${week ? `Average of your ${week.days} complete food days. ` : ''}${esc(M.shareLine(res))}</p>
       ${groups.map(g => `<div class="stack-s"><span class="eyebrow">${esc(g)}</span>${rs.filter(r => r.group === g).map(r => row(r, res)).join('')}</div>`).join('')}
-      ${M.NOT_HELD.map(x => `<p class="small" id="micNa" style="margin:0"><b>${esc(x.label)}:</b> <span class="muted">not in our data.</span> ${esc(x.why)}</p>`).join('')}`;
+      ${notes.over.map(o => `<p class="small" data-micover="${o.key}" style="margin:0">${esc(o.text)}</p>`).join('')}
+      ${M.NOT_HELD.map(x => `<p class="small" id="micNa" style="margin:0"><b>${esc(x.label)}:</b> <span class="muted">not in our data.</span> ${esc(x.why)} ${esc(notes.salt)}</p>`).join('')}`;
   }
   body.innerHTML = `${seg}${main}
-    <p class="muted small" id="micBasis" style="margin:0">${reference.ref ? `Reference amounts are for ${esc(reference.basis)}. ${esc(reference.note)}` : esc(reference.why)}</p>
+    <p class="muted small" id="micBasis" style="margin:0">${reference.ref ? `Reference amounts are for ${esc(reference.basis)}. ${esc(reference.note)} ${esc(REGION_NOTE)}` : esc(reference.why)}</p>
     <p class="muted small" id="micAbout" style="margin:0">Added up from the raw ingredients in each dish's recipe, using USDA FoodData Central figures. Foods from the Indian recipe list, packaged foods and restaurant items with their own numbers can't be read this way, so they are left out, never counted as zero. Reference amounts: ${esc(M.REF_SOURCE)}. This is a guide to your food, not a medical test: a food log can't show what your body absorbs or stores. If your doctor has given you a target, follow theirs. Not yet checked by a dietitian.</p>`;
 }

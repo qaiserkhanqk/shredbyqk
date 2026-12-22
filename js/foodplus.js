@@ -218,7 +218,7 @@ export const NUTRIENTS = Object.freeze({
     { name: 'Apple, 1 medium', q: 'apple', v: 4.4 },
     { name: 'Oats, 40 g dry', q: 'oats', v: 4.2 },
     { name: 'Guava (amrood), 1', q: 'guava', v: 3 }] },
-  vitd: { label: 'Vitamin D', unit: 'IU', daily: { male: 600, female: 600 }, note: 'Few foods have much. Sun on your arms for 15–20 minutes helps, and a blood test tells you if you need a supplement.', foods: [
+  vitd: { label: 'Vitamin D', unit: 'IU', daily: { male: 600, female: 600 }, note: 'Few foods have much. Sun on your arms for 15–20 minutes helps. If you get little sun, ask your doctor whether you need more.', foods: [
     { name: 'Salmon, 100 g cooked', q: 'salmon', v: 526 },
     { name: 'Egg, 1 whole', q: 'egg', v: 41 },
     { name: 'Fortified milk, 1 glass (if the pack says vitamin D)', q: 'milk', v: 100 }] },

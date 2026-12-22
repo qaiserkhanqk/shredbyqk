@@ -124,8 +124,8 @@ const WRITTEN = [
     src: 'NICE NG59; GIRFT cauda equina pathway (2023)', strength: 'strong' },
   // ---------- Supplements ----------
   { id: 'vitd', topic: 'supplements', keys: ['vitamin d', 'vit d', 'd3'],
-    a: 'Low vitamin D is very common in the UAE and Pakistan, even with the sun. The usual amount is 1,000–2,000 IU a day with a meal; don\'t go above 4,000 IU unless your doctor says so.',
-    more: 'A blood test tells you your level, so you know whether you need it.',
+    a: 'Low vitamin D is common in the UAE and Pakistan, even with the sun. The everyday reference amount is 600–800 IU a day with a meal; don\'t go above 4,000 IU unless your doctor says so.',
+    more: 'If you get little sun, ask your doctor whether a test or a higher amount makes sense for you.', // 23 Dec 2026: Endocrine Society 2024 (PMID 38828931) advises against routine testing in healthy adults under 75
     src: 'EFSA 2012; IOM 2011', strength: 'moderate' },
   { id: 'omega3', topic: 'supplements', keys: ['omega 3', 'omega-3', 'fish oil', 'algae oil'],
     a: 'Two oily-fish meals a week cover your omega-3. If you eat less fish, 500 mg to 1 g of EPA + DHA a day fills the gap; ask your doctor first if you take blood thinners.',
@@ -216,8 +216,8 @@ const fromBloods = () => MARKERS.map(m => ({
 const fromLab = () => LAB.map(g => ({ id: `lab:${g.id}`, topic: 'brain', keys: [g.name.toLowerCase()], a: g.claim,
   src: g.id === 'pvt' ? 'Basner 2011 (psychomotor vigilance test)' : 'Near transfer only: Simons 2016; Melby-Lervåg 2016', from: 'js/brain.js', strength: g.id === 'pvt' ? 'moderate' : 'strong' }));
 // Supplements: dose, timing, evidence strength and caution exactly as the guide gives them, with the trial it cites.
-const SUPP_SRC = { creatine: 'ISSN position stand (Kreider 2017)', caffeine: 'ISSN position stand; Norton 3–6 mg/kg', magnesium: 'RCT, 250 mg bisglycinate, n=155 (PMID 40918053)',
-  glycine: 'Small sleep trials (low risk)', theanine: 'Small RCT (PMID 31623400)', ashwagandha: 'Sleep SMD −0.59 (PMID 34559859); liver and thyroid case reports (PMIDs 31991029, 38559552)',
+const SUPP_SRC = { creatine: 'ISSN position stand (Kreider 2017)', caffeine: 'ISSN position stand (Guest 2021, PMID 33388079); EFSA 2015: 200 mg at one time, 400 mg a day',
+  theanine: 'Small RCT (PMID 31623400)', ashwagandha: 'Sleep SMD −0.59 (PMID 34559859); liver and thyroid case reports (PMIDs 31991029, 38559552)',
   b12: 'Vegetarian and vegan B12 guidance', inositol: '2023 International PCOS Guideline ("could be considered")', berberine: 'Small PCOS trials; interacts with medicines' };
 const SUPP_KEYS = { creatine: ['creatine'], caffeine: ['caffeine', 'coffee before training', 'pre-workout', 'pre workout'], magnesium: ['magnesium', 'bisglycinate', 'glycinate'],
   glycine: ['glycine'], theanine: ['theanine', 'l-theanine'], ashwagandha: ['ashwagandha', 'ksm-66'], b12: ['b12', 'vitamin b12'], inositol: ['inositol', 'myo-inositol'], berberine: ['berberine'] };
@@ -231,10 +231,20 @@ const fromSupplements = () => {
   const seen = new Set();
   return items.filter(i => SUPP_SRC[i.id] && !seen.has(i.id) && seen.add(i.id)).map(i => ({
     id: `supp:${i.id}`, topic: 'supplements', keys: SUPP_KEYS[i.id],
-    a: `${i.name}: ${i.id === 'caffeine' ? '3 mg per kg of body weight' : i.dose}, ${i.when[0].toLowerCase()}${i.when.slice(1).replace(/\.$/, '')}.${i.caution ? ' ' + first(i.caution, i.id === 'ashwagandha' ? 2 : 1) : ''}`,
+    a: `${i.name}: ${i.id === 'caffeine' ? '3 mg per kg of body weight, and never more than 200 mg at one time' : i.dose}, ${i.when[0].toLowerCase()}${i.when.slice(1).replace(/\.$/, '')}.${i.caution ? ' ' + first(i.caution, i.id === 'ashwagandha' ? 2 : 1) : ''}`,
     src: SUPP_SRC[i.id], from: 'js/supplements.js', strength: /Strong/.test(i.evidence) ? 'strong' : /Moderate/.test(i.evidence) ? 'moderate' : 'limited',
-  }));
+  })).concat(NOT_SUGGESTED);
 };
+// 23 Dec 2026 (audit fixes, nutrition): the guide no longer suggests magnesium or glycine for sleep, so the chat says
+// why, with what the trials used, instead of "no evidence on file".
+const NOT_SUGGESTED = [
+  { id: 'supp:magnesium', topic: 'supplements', keys: SUPP_KEYS.magnesium, from: 'js/supplements.js', strength: 'limited',
+    a: 'Magnesium: the app does not suggest it for sleep, because the trials are small and rated low quality. They used 200–250 mg of bisglycinate in the evening, and the app uses 250 mg a day from supplements as the upper limit. Food first: nuts, seeds, beans and leafy greens. Not with kidney disease.',
+    src: 'RCT, 250 mg bisglycinate, n=155 (PMID 40918053); EFSA upper level 250 mg a day from supplements' },
+  { id: 'supp:glycine', topic: 'supplements', keys: SUPP_KEYS.glycine, from: 'js/supplements.js', strength: 'limited',
+    a: 'Glycine: the app does not suggest it. The trials used 3 g before bed, but they were very small (10 to 19 people) and linked to one maker, so that is not enough to recommend it.',
+    src: 'Bannai 2012 (n=10, PMID 22529837); Yamadera 2007 (n=11); Inagawa 2006 (n=19)' },
+];
 
 export const KNOWLEDGE = Object.freeze([...WRITTEN, ...fromRehab(), ...fromBlocks(), ...fromLongevity(), ...fromBloods(), ...fromLab(), ...fromSupplements()]);
 export const entry = id => KNOWLEDGE.find(e => e.id === id) || null;

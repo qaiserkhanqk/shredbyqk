@@ -18,6 +18,8 @@ import { targets, dayTotals } from './nutrition.js';
 import { dayTargets, dayKey } from './foodplus.js';
 import { planDayFacts } from './evidence.js';
 import { on as noCalOn } from './nocal.js';
+import { carbsForTraining } from './nutrition-targets.js';
+import { foodFlags } from './nutrition-conditions.js';
 
 const keyNoon = k => Date.parse(k + 'T12:00');
 /** { scheduled, completed } for a date: the plan's weekday, and a finished session that day (not a warm-up or a set). */
@@ -33,7 +35,12 @@ export function targetOn(S = {}, key, now = Date.now()) {
   const td = trainingDay(S, key, now), planned = S.plan?.days || [], today = dayKey(now);
   const t = dayTargets(base, { k: key, today, trainDay: td.scheduled || td.completed, n: planned.length || +p.trainDays || 3,
     trainShift: p.trainShift === 'on', events: S.food?.events || [], style: base.style, bigDays: p.bigDays || [], bigExtra: p.bigExtra || 300 });
-  return t ? { ...t, scheduled: td.scheduled, completed: td.completed, estimated: key < today } : null;
+  if (!t) return null;
+  // 23 Dec 2026 (audit 03 finding 2): carbohydrate follows the training load and the day type, inside the same calories
+  // (js/nutrition-targets.js; ACSM 2016, PMID 26891166). Diabetes: kept the same every day (ADA 2026 Rec 5.28).
+  const flags = foodFlags(S), sessions = planned.length || +p.trainDays || 0;
+  const c = t.onBreak || t.held ? t : carbsForTraining(t, { weightKg: +p.weightKg, heightCm: +p.heightCm, sessions, minutes: +p.sessionMin || 60, trainDay: td.scheduled || td.completed, style: base.style, steady: flags.has('diabetes') });
+  return { ...c, scheduled: td.scheduled, completed: td.completed, estimated: key < today };
 }
 /**
  * The figures for one date, after the visibility choice: { key, visible, eaten: { count, protein, kcal?, unknown?,

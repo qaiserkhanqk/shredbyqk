@@ -475,8 +475,11 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('day patterns: "On late-dinner days, your next-morning weight was usually … higher", never "cause" as a claim', /On late-dinner days, your next-morning weight was usually [\d.]+ kg higher/.test(pat) && /doesn't prove one thing causes another/.test(pat), pat.match(/On late-dinner.{0,90}/)?.[0]);
     await p.evaluate(() => { const S = window.__shred.S; S.food.dayTags = window.__tagsOld.tags || {}; S.food.weights = window.__tagsOld.w; }); }
   // Supplement guide: from their training and food log; what they tell the app changes it.
+  // 23 Dec 2026 (audit fixes, nutrition): vitamin D is no longer offered to everyone. It shows only for little sun or a
+  // low result (Endocrine Society 2024, PMID 38828931: no routine supplement for healthy adults under 75). The list
+  // for this member is now creatine and caffeine, so the check looks for creatine and for vitamin D being absent.
   { const sg = await p.textContent('#foodSupp');
-    check('supplement guide: a short list with doses, food first, no evidence labels, one-line guidance note', /Your supplement guide/.test(sg) && /Vitamin D3/.test(sg) && !/evidence/i.test(sg) && /food first/i.test(sg) && /General guidance from published research\./.test(sg) && !/prescription/.test(sg), sg.slice(0, 200)); }
+    check('supplement guide: a short list with doses, food first, no evidence labels, one-line guidance note', /Your supplement guide/.test(sg) && /Creatine/.test(sg) && !/Vitamin D3/.test(sg) && !/evidence/i.test(sg) && /food first/i.test(sg) && /General guidance from published research\./.test(sg) && !/prescription/.test(sg), sg.slice(0, 200)); }
   await p.click('#foodSupp [data-suppflag=pmos]'); await p.waitForTimeout(100);
   // 20 Dec 2026: QK's final decision (pre-launch brief §4) — a declared condition closes the dose gate, so PMOS still
   // adds myo-inositol and berberine by name, with their warnings, but neither shows a number any more. Stricter than

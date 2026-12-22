@@ -11,9 +11,18 @@ const NOW = new Date(2026, 10, 29, 12).getTime(), DAY = 864e5;
 const base = { age: 30, sex: 'male', goal: 'muscle', trainDays: 4, proteinAvg: 150, proteinTarget: 150, fishDays: 3, loggedDays: 10, flags: [], confirmedNone: true };
 
 const g = guide(base);
-check('lifter eating fish and enough protein: creatine, vitamin D, caffeine before training, magnesium (4 days) only', ids(g) === 'creatine,vitd,caffeine,magnesium', ids(g));
+// 23 Dec 2026 (audit fixes, nutrition; audit 03 finding 6): the guide is stricter. Vitamin D is risk-based (little sun
+// or a low result; Endocrine Society 2024, PMID 38828931, advises against routine vitamin D above the reference intake in
+// healthy adults under 75), and magnesium is no longer suggested (the sleep trials are rated low to very low quality in
+// js/suppcheck.js). Before: 'creatine,vitd,caffeine,magnesium'.
+check('lifter eating fish and enough protein: creatine and caffeine before training only', ids(g) === 'creatine,caffeine', ids(g));
+check('…with little sun: vitamin D joins, at the reference intake', ids(guide({ ...base, flags: ['lowSun'] })) === 'creatine,vitd,caffeine', ids(guide({ ...base, flags: ['lowSun'] })));
+check('caffeine: 3 mg per kg, never more than 200 mg at one time (EFSA)', /About 200 mg \(the most at one time\)/.test(guide({ ...base, weightKg: 80 }).items.find(i => i.id === 'caffeine').dose) && /About 180 mg \(3 mg per kg\)/.test(guide({ ...base, weightKg: 60 }).items.find(i => i.id === 'caffeine').dose) && /400 mg in a day/.test(guide({ ...base, weightKg: 60 }).items.find(i => i.id === 'caffeine').caution));
+check('glycine and magnesium are not suggested for poor sleep any more', !/glycine|magnesium/.test(ids(guide({ ...base, sleepPoor: true }))), ids(guide({ ...base, sleepPoor: true })));
 check('creatine: 3–5 g a day, strong evidence, says why (their training)', g.items[0].dose === '3–5 g a day' && g.items[0].evidence === 'Strong evidence' && /4 days a week/.test(g.items[0].why));
-check('vitamin D: 1,000–2,000 IU, with the 4,000 IU limit', /1,000–2,000 IU/.test(g.items[1].dose) && /4,000 IU/.test(g.items[1].caution));
+// 23 Dec 2026: was 1,000–2,000 IU for every untested adult; now the reference intake, for little sun only (see above).
+{ const d = guide({ ...base, flags: ['lowSun'] }).items.find(i => i.id === 'vitd');
+  check('vitamin D: 600–800 IU for little sun, with the 4,000 IU limit, and no "a blood test tells you"', /600–800 IU/.test(d.dose) && /4,000 IU/.test(d.caution) && !/blood test tells/i.test(d.why)); }
 check('little fish in the food log → fish oil, and it says two fish meals would do', ids(guide({ ...base, fishDays: 0 })).includes('omega3') && /Two fish meals a week/.test(guide({ ...base, fishDays: 0 }).items.find(i => i.id === 'omega3').why));
 check('not enough food logged yet → fish oil "unless you eat oily fish twice a week"', /Unless you eat oily fish twice a week/.test(guide({ ...base, fishDays: 0, loggedDays: 2 }).items.find(i => i.id === 'omega3')?.why || ''));
 check('protein short by 40 g → a shake, food first', /40 g short/.test(guide({ ...base, proteinAvg: 110 }).items.find(i => i.id === 'protein').dose) && /Food first/.test(guide({ ...base, proteinAvg: 110 }).items.find(i => i.id === 'protein').why));
@@ -21,7 +30,8 @@ check('protein on target → no shake', !ids(g).includes('protein'));
 check('not training and no muscle goal → no creatine', !ids(guide({ ...base, trainDays: 0, goal: 'lose' })).includes('creatine'));
 check('high stress → theanine and ashwagandha; thyroid condition → no ashwagandha', ids(guide({ ...base, stressHigh: true })).includes('ashwagandha') && !ids(guide({ ...base, stressHigh: true, flags: ['thyroid'] })).includes('ashwagandha') && ids(guide({ ...base, stressHigh: true })).includes('theanine'));
 check('heart condition → no caffeine', !ids(guide({ ...base, flags: ['heart'] })).includes('caffeine'));
-check('poor sleep → magnesium, labelled limited evidence', guide({ ...base, trainDays: 2, sleepPoor: true }).items.find(i => i.id === 'magnesium').evidence === 'Limited evidence');
+// 23 Dec 2026: magnesium for poor sleep is no longer suggested (see the note at the top). The check now holds the new rule.
+check('poor sleep → no magnesium on the guide (low-quality trials)', !guide({ ...base, trainDays: 2, sleepPoor: true }).items.some(i => i.id === 'magnesium'));
 check('vitamin D result of 90 nmol/L in the blood log → not suggested', !ids(guide({ ...base, vitD: 90 })).includes('vitd'));
 check('vitamin D result of 30 → 2,000 IU and "show your doctor"', /2,000 IU/.test(guide({ ...base, vitD: 30 }).items.find(i => i.id === 'vitd').dose) && /doctor/.test(guide({ ...base, vitD: 30 }).items.find(i => i.id === 'vitd').dose));
 
@@ -61,10 +71,11 @@ check('names match the table: "Magnesium glycinate" is magnesium (not glycine), 
 check('creatine 5 g on a lifter\'s guide → on your guide, within the range studies used', V('Creatine', '5 g').kind === 'ok' && V('Creatine', '5 g').onGuide && /On your guide\. 5 g is a usual dose/.test(V('Creatine', '5 g').text));
 check('creatine 8 g → more than most studies used, no extra benefit; 15 g → above what the research used (3–5 g)', V('Creatine', '8 g').kind === 'ok' && /more than the usual dose/.test(V('Creatine', '8 g').text) && V('Creatine', '15 g').kind === 'above' && /above the usual dose/.test(V('Creatine', '15 g').text) && /3–5 g/.test(V('Creatine', '15 g').text));
 check('omega-3: 1.5 g → note on atrial fibrillation; 3 g → above, with the same note', /atrial fibrillation/.test(V('Fish oil', '1500 mg').caution) && V('Fish oil', '1500 mg').kind === 'ok' && V('Fish oil', '3 g').kind === 'above' && /atrial fibrillation/.test(V('Fish oil', '3 g').text));
-check('guide and check agree on magnesium: 200–250 mg', /200–250 mg/.test(guide({ ...base, sleepPoor: true }).items.find(i => i.id === 'magnesium').dose));
+// 23 Dec 2026: the guide no longer lists magnesium; the check of a member's own product still uses 200–250 mg.
+check('the check of their own magnesium still uses 200–250 mg', V('Magnesium', '250 mg').kind === 'ok' && V('Magnesium', '200 mg').kind === 'ok');
 check('vitamin D 3,000 IU → fine (under the 4,000 IU upper limit); 5,000 IU → above, with the 4,000 IU line', V('Vitamin D3', '3000 IU').kind === 'ok' && V('Vitamin D3', '5000 IU').kind === 'above' && /4,000 IU/.test(V('Vitamin D3', '5000 IU').text));
 check('vitamin D 125 µg (= 5,000 IU) → above', V('Vitamin D', '125 mcg').kind === 'above');
-check('magnesium above 250 mg (the EU limit from supplements) → above, naming EU 250 and US 350; 200 mg → fine', V('Magnesium glycinate', '300 mg').kind === 'above' && /250 mg a day \(EU\) to 350 mg \(US\)/.test(V('Magnesium glycinate', '300 mg').text) && V('Magnesium', '200 mg').kind === 'ok');
+check('magnesium above 250 mg (the EU limit from supplements) → above, naming EU 250 and US 350; 200 mg → fine', V('Magnesium glycinate', '300 mg').kind === 'above' && /250 mg a day from supplements as the upper limit \(the EU level; the US level is 350 mg\)/.test(V('Magnesium glycinate', '300 mg').text) /* 23 Dec 2026: one ceiling, wording changed */ && V('Magnesium', '200 mg').kind === 'ok');
 check('caffeine: 200 mg fine; over 200 mg at a time → above, with the EFSA 200 mg / 400 mg line, and no personal figure over 400 mg', V('Caffeine', '200 mg').kind === 'ok' && V('Caffeine', '300 mg').kind === 'above' && /200 mg at a time and 400 mg a day/.test(V('Caffeine', '600 mg').text) && /up to about 400 mg/.test(verdict({ name: 'Caffeine', dose: '600 mg' }, { ...base, weightKg: 120 }).text) && !/480|720/.test(V('Caffeine', '600 mg').text + verdict({ name: 'Caffeine', dose: '600 mg' }, { ...base, weightKg: 120 }).text));
 check('caffeine without a weight: over 200 mg still flagged, a lower dose asks for the weight', verdict({ name: 'Caffeine', dose: '300 mg' }, base).kind === 'above' && verdict({ name: 'Caffeine', dose: '150 mg' }, base).kind === 'nodose' && /weight/.test(verdict({ name: 'Caffeine', dose: '150 mg' }, base).text));
 check('no dose typed → asks for the dose on the label and says what the research used', V('Creatine', '').kind === 'nodose' && /dose from the label/.test(V('Creatine', '').text) && /3–5 g a day/.test(V('Creatine', '').text));
@@ -86,7 +97,8 @@ check('choices and times for the add form', CHOICES.length >= 10 && !CHOICES.som
 // Daily totals across products (QK, 2026-12-05): the same nutrient from more than one product, against the upper limits.
 { const t = totals([{ name: 'Magnesium glycinate', dose: '300 mg' }, { name: 'Multivitamin', dose: '1 tablet', contains: 'Magnesium 100 mg, Vitamin D3 1000 IU' }, { name: 'Vitamin D3', dose: '2000 IU' }, { name: 'Coffee', dose: '2 cups' }], 80);
   const g = k => t.find(x => x.key === k);
-  check('totals: magnesium 300 + 100 = 400 mg, over the 350 mg supplement limit, both sources named', g('magnesium')?.amount === 400 && g('magnesium').over && g('magnesium').sources.length === 2);
+  // 23 Dec 2026: the limit is 250 mg (the stricter EFSA level); 400 mg is over either way.
+  check('totals: magnesium 300 + 100 = 400 mg, over the 250 mg supplement limit, both sources named', g('magnesium')?.amount === 400 && g('magnesium').over && g('magnesium').sources.length === 2);
   check('totals: vitamin D 2,000 + 1,000 = 3,000 IU, under 4,000', g('vitd')?.amount === 3000 && !g('vitd').over);
   check('totals: caffeine from 2 cups (200 mg) plus 80 mg of logged drinks = 280 mg, under 400', g('caffeine')?.amount === 280 && !g('caffeine').over);
   check('totals: over-limit rows come first', t[0].over); }

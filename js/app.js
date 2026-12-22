@@ -236,6 +236,7 @@ import * as goalsMod from './goals.js';
 import * as depth from './sportdepth.js';
 import * as motivate from './motivate.js';
 import * as hydr from './hydration.js';
+import { waterPlan } from './water.js'; // one water goal everywhere (23 Dec 2026)
 import * as fightCamp from './fightcamp.js';
 import * as goalW from './goalweight.js';
 import * as routineMod from './routine.js';
@@ -9054,7 +9055,7 @@ function lifeReply(text) {
     if (/\b(how much (water|should i drink)|electrolytes?|ors|salt tablets?|sports drinks?|namkeen pani|pani kitna)\b/.test(low)) {
       const mins = +(low.match(/(\d{2,3})\s*min/) || [])[1] || (/(two|2) hours?/.test(low) ? 120 : 60), hot = /\b(hot|heat|garmi|summer|outdoor)\b/.test(low), e2 = hydr.electrolytes({ mins, hot, sweatLph: hydr.SPORT_SWEAT[sportNow] ?? null, ill: /\b(vomit|diarrh|loose motion|stomach bug|ulti)\b/.test(low), flags: S.profile.health || {} });
       const f2 = kgNow ? hydr.sessionFluid({ kg: kgNow, mins, hot }) : null;
-      return { reply: `${hydr.dailyDrinks(S.profile.sex).text} ${f2 ? `Before training: ${f2.before.ml[0]}–${f2.before.ml[1]} ml in the 2–4 hours before. ` : ''}${e2.text}` };
+      return { reply: `${waterPlan(S).text} ${f2 ? `Before training: ${f2.before.ml[0]}–${f2.before.ml[1]} ml in the 2–4 hours before. ` : ''}${e2.text}` };
     }
     const sit = sportNow || /\b(ramadan|ramzan|roza)\b/.test(low) ? scenes.situationIn(t) : null;
     if (sit && scenes.situationsFor(sportNow || 'football').some(x => x.id === sit)) {

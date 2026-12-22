@@ -2,7 +2,7 @@
 // 22 Dec 2026 (docs/roadmap/reliability.md): app code is served from the installed build; a new build is fetched
 // whole in the background and takes over when the page says it is safe (was network-first, which downloaded the app
 // again on every open and could mix old and new files). Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v319';
+const CACHE = 'shred-qk-v320';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/studio-shell.js', // QK Studio preview gate (20 Dec 2026). css/studio.css, fonts/inter and img/studio are not
@@ -401,6 +401,16 @@ const SHELL = [
   'js/mind.js',
   'js/motion.js',
   'js/nutrition.js',
+  'js/nutrition-conditions.js',
+  'js/nutrition-targets.js',
+  'js/water.js',
+  'js/cycle-food.js',
+  'js/food-learn.js',
+  'js/ramadan-plan.js',
+  'js/food-prefs-ui.js',
+  'js/micro-notes.js',
+  'js/halal.js',
+  
   'js/onboarding.js',
   'js/periodise.js',
   'js/personal.js',
