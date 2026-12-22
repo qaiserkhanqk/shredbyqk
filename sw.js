@@ -369,6 +369,7 @@ const SHELL = [
   'js/camrelease.js',
   'js/labfitness.js',
   'js/labfitness-ui.js',
+  'js/specialist.js',
   'js/longevity.js',
   'js/measure.js',
   'js/measure-quality.js',
