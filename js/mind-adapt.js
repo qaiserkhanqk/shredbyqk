@@ -9,12 +9,13 @@
 // Evidence and what is our judgement: docs/research/mind-support-evidence-2026-12-14.md. Every number in ADAPT is
 // marked there as a citation, a convention or [J] (our judgement). The wording is on the psychologist's sign-off list.
 //
-// SHADOW: the tally never changes what is offered (ADAPT_FLAGS.useOutcomes is false, like LEARN_FLAGS.suggest).
+// 23 Dec 2026: her own "did this help?" answers now reorder the tools a little (see learnedOrder at the end; ADAPT_FLAGS.useOutcomes).
+// The before/after tally (score, tally, report) is shown to her as a line and still changes nothing by itself.
 // PRIVATE: S.mindAdapt stays on the phone. There is no forSync() here on purpose, and coachCopy() returns null: mood
 //          details never go to a coach (js/mood.js forSync sends one number, and only when the person switched it on).
 // Pure apart from writing S.mindAdapt. Works with js/bodyload.js absent (it only reads S.dayBrain.bodyLoad.days if there).
 // Tests: tests/mind-adapt.test.mjs.
-import { dayKey } from './mood.js';
+import { dayKey, sustainedLow } from './mood.js';
 
 const DAY = 864e5;
 const mean = xs => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -50,12 +51,13 @@ export function moodVsOwn(log, now = Date.now()) {
   return { value: e.mood, mean: r1(m), sd: r1(s), n: xs.length, dev: r1(dev), z: r1(z), low: z <= -ADAPT.z && dev <= -ADAPT.minDev };
 }
 
-/** Low mood (the two lowest faces) on more than half of the days logged in the last two weeks, with at least 7 logged.
+/** A sustained stretch of Low or Very low days. 23 Dec 2026: this is now js/mood.js sustainedLow(), the ONE definition
+ *  Mind's care card and Home's support card also read (before, three rules disagreed). It is true whenever the old rule
+ *  here was (more than half of 7+ logged days in two weeks), and also after 5 low check-ins in a row [J].
  *  A count of the person's own check-ins. Not a test and not a result. */
 export function lowFortnight(log, now = Date.now()) {
-  const F = ADAPT.fortnight, from = back(now, F.days - 1), to = dayKey(now);
-  const xs = (log || []).filter(e => e.day >= from && e.day <= to && e.mood >= 1), low = xs.filter(e => e.mood <= 2).length;
-  return xs.length >= F.minLogged && low / xs.length > F.share ? { logged: xs.length, low } : null;
+  const su = sustainedLow(log, now);
+  return su ? { logged: su.logged, low: su.low } : null;
 }
 /** Low on 3 of the last 5 logged days (logged days only: a day with no check-in is unknown, never "fine" or "low"). */
 export function lowRun(log, now = Date.now()) {
@@ -72,7 +74,9 @@ export function bodyStressToday(S, now = Date.now(), ctx = {}) {
 }
 
 const st = S => { const a = (S.mindAdapt ||= {}); a.snooze ||= {}; a.strikes ||= {}; if (!Array.isArray(a.log)) a.log = []; return a; };
-const toolOff = (S, tool) => S?.mindTools?.[tool]?.off === true; // "don't suggest this again" in Help now (js/helpnow.js)
+// "don't suggest this again" in Help now (js/helpnow.js), or, once learning is on, a tool her own answers say made
+// things worse (madeWorse below). Either way the tool stays in the list for her to open herself.
+const toolOff = (S, tool) => S?.mindTools?.[tool]?.off === true || madeWorse(S, tool);
 const snoozed = (S, tool, now) => (st(S).snooze[tool] || 0) > now;
 
 /** The cards. `open` is what the screen opens (the same ids as Help now, js/helpnow.js OPTIONS, or 'sukoon'). */
@@ -108,7 +112,10 @@ export function offer(S, now = Date.now(), ctx = {}) {
   const a = st(S), today = dayKey(now), log = S?.moodLog || [];
   if (a.answered?.day === today) return null; // one offer a day; once answered, nothing more today
   const mk = (id, why, ...args) => { const c = CARDS[id]; return { id, tool: c.tool, open: c.open, title: c.title, body: c.body(...args), note: c.note, actions: c.actions, evidence: c.evidence, why, day: today }; };
-  const lf = lowFortnight(log, now);
+  // 23 Dec 2026: the two-week message belongs to the care card (js/mood.js careDue), which Mind and Home now show for
+  // the same sustained rule. A screen that shows that card passes ctx.skipTalk, so a snoozed or hidden "talk" card no
+  // longer blocks the tool cards below it. Without skipTalk the old behaviour stays (the talk card comes first).
+  const lf = ctx.skipTalk ? null : lowFortnight(log, now);
   if (lf) return snoozed(S, 'talk', now) ? null : mk('talk', 'low-fortnight', lf.low, lf.logged);
   const e = log.find(x => x.day === today), strain = bodyStressToday(S, now, ctx);
   if ((strain === 'high' || ctx.hrvLow === true) && !toolOff(S, 'breath') && !snoozed(S, 'breath', now)) return mk('breath', ctx.hrvLow === true && strain !== 'high' ? 'hrv-low' : 'body-stress');
@@ -202,6 +209,47 @@ export function report(S) {
     lines.push(`After ${NAMES[tool] || tool}, your next check-in was better ${t.used.better} of ${ku} times. On days you skipped it: ${t.skipped.better} of ${ks}. A pattern in your own log, not proof: a low day is often followed by a better one anyway.`);
   }
   return lines;
+}
+
+/* ---------- Mind learns what helps (23 Dec 2026, fixes-mind-cycle.md §5) ----------
+ * Her own one-tap answers after a tool ("Better / About the same / Worse", js/helpnow.js answer → S.mindTools) now
+ * change two small things, and only while ADAPT_FLAGS.useOutcomes is on, personalising is on (Profile) and she has not
+ * switched this off (S.mindAdapt.learnOff):
+ *   1. order: among the self-help tools in "What would help right now?", ones that helped her come first. "I need help
+ *      now" always stays first and "Reach someone I trust" always stays where it is; the care card sits above all of it.
+ *   2. today's one offer card skips a tool she has rated worse at least twice and never better.
+ * Small, said in one line, and one tap puts the usual order back. It never hides a tool, never touches Help now, the
+ * care card or a safety rule. All thresholds [J] (docs/clinical-review/mind.md, rule mind.learn.order). */
+export const LEARN = Object.freeze({ minAnswers: 3, minBetterShare: 0.6, worseMin: 2 });
+/** mind-adapt tool → Help now option id (the reverse of FROM_HELP). */
+const HELP_OF = Object.freeze({ breath: 'rest', worry: 'worry', step: 'step' });
+const counts = (S, helpId) => { const t = S?.mindTools?.[helpId] || {}; return { better: +t.better || 0, same: +t.same || 0, worse: +t.worse || 0 }; };
+export const learningOn = S => ADAPT_FLAGS.useOutcomes && S?.profile?.personalise !== false && S?.mindAdapt?.learnOff !== true;
+export function setLearning(S, on) { st(S).learnOff = !on; return learningOn(S); }
+function madeWorse(S, tool) {
+  if (!learningOn(S)) return false;
+  const c = counts(S, HELP_OF[tool] || tool); return c.worse >= LEARN.worseMin && c.better === 0;
+}
+/** Did this Help now tool help her, by her own answers? { n, better, share } when there are enough, else null. */
+export function helped(S, helpId) {
+  const c = counts(S, helpId), n = c.better + c.same + c.worse;
+  return n >= LEARN.minAnswers && c.better / n >= LEARN.minBetterShare && c.better > c.worse ? { n, better: c.better, share: c.better / n } : null;
+}
+/**
+ * Reorder Help now's options for Mind. options: js/helpnow.js options(S) (objects with id, label, urgent).
+ * Returns { options, line, changed }: line is the one-sentence reason, or null when nothing moved.
+ * Fixed slots: urgent options and 'person' never move. Only tools with a clear record move up; the rest keep their order.
+ */
+export function learnedOrder(S, options) {
+  const list = [...(options || [])];
+  if (!learningOn(S)) return { options: list, line: null, changed: false };
+  const movable = list.filter(o => !o.urgent && o.id !== 'person');
+  const ranked = movable.map((o, i) => ({ o, i, h: helped(S, o.id) })).sort((a, b) => (b.h ? b.h.share : -1) - (a.h ? a.h.share : -1) || (b.h ? b.h.better : 0) - (a.h ? a.h.better : 0) || a.i - b.i);
+  const changed = ranked.some((r, i) => r.o !== movable[i]);
+  if (!changed) return { options: list, line: null, changed: false };
+  let k = 0; const out = list.map(o => (!o.urgent && o.id !== 'person' ? ranked[k++].o : o));
+  const top = ranked[0];
+  return { options: out, changed: true, line: `"${top.o.label}" is first because you said it helped ${top.h.better} of ${top.h.n} times.` };
 }
 
 /** Nothing here ever goes to a coach. Kept as a function so a test can pin it. */

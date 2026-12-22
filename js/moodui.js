@@ -85,15 +85,16 @@ function nextStepHTML(mood) {
   return `<div class="mood-next" id="moodNext"><span class="small">${esc(n.line)}</span><button type="button" class="ghost" id="moodNextBtn" ${n.attr}>${esc(n.cta)}</button>${n.tool !== 'gratitude' ? `<button type="button" class="linkbtn small" data-mood="decline:${n.tool}" id="moodNextOff">Don't suggest this</button>` : ''}</div>`;
 }
 
-/** Muhammad's card after three lowest days in a row. */
+/** Muhammad's card after three lowest days in a row, or (23 Dec 2026) a sustained stretch of Low or Very low days
+ *  (js/mood.js careDue). The second kind is a count of her own check-ins and says so; the coach is sent nothing for it. */
 function careCard(st) {
   const linked = !!ctx.S.cloud?.coach && ctx.S.profile?.shareMoodLow === true; // a coach link alone is not consent (QK brief 12 Dec)
   return `<div class="card stack mood-care" id="moodCare" role="region" aria-label="A message from Muhammad">
     <span class="eyebrow">Muhammad</span>
-    <b>The last ${st.days} days have felt really low</b>
+    <b>${st.kind === 'sustained' ? `Low on ${st.low} of the last ${st.logged} days you checked in` : `The last ${st.days} days have felt really low`}</b>
     <p class="small" style="margin:0">Thank you for being honest about it. You don't have to carry this on your own. Talking to someone you trust today, a friend, family or a doctor, is a good next step. QK is here too.</p>
     <p class="small" style="margin:0"><b>If you ever feel unsafe, call now:</b> ${esc(crisisLine('en'))}.</p>
-    ${linked ? '<p class="muted small" style="margin:0">QK can see that your mood has been low for a few days in a row. He never sees your notes.</p>' : ''}
+    ${linked && st.kind !== 'sustained' ? '<p class="muted small" style="margin:0">QK can see that your mood has been low for a few days in a row. He never sees your notes.</p>' : ''}
     <div class="btn-row"><button type="button" class="cta" data-mood="qk">Message QK</button><button type="button" class="ghost" data-mood="help">Find a helpline</button><button type="button" class="linkbtn" data-mood="close">Thanks</button></div>
   </div>`;
 }

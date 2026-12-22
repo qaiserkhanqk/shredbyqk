@@ -12,9 +12,10 @@
 //   bodyLoad (js/bodyload.js: { days: { key: { s, l, m } } }, the daily Body stress score, phone only) }.
 // (S.brain belongs to the Brain games.) Runs fully on the phone: no AI or third-party calls, for anyone, including under-18s.
 // Pure; tests/daybrain.test.mjs.
+import { healthFlagsOf } from './health-profile.js';
 import { gather, prefsOf } from './brain-signals.js';
 import { RULES, RULE, SETTINGS, RANK, CAP, TIER, test, applies } from './brain-rules.js';
-import { findPatterns, forecast, dayTable, SUPPORT_TEXT } from './brain-patterns.js';
+import { findPatterns, forecast, dayTable, SUPPORT_TEXT, SUPPORT_TEXT_RUN } from './brain-patterns.js';
 import { addDays } from './health.js';
 import * as BO from './brain-outcomes.js';
 import * as BL from './bodyload.js';
@@ -64,8 +65,8 @@ const KIND_ORDER = ['support', 'plan', 'forecast', 'doctor', 'mind', 'habit', 'p
 // asks them to drink more; it points to their own limit (QK intelligence brief I04: preserve fluid restrictions).
 function fluidText(S, setting, value) {
   if (setting !== 'recovery' || value !== 'fluids') return null;
-  const p = S?.profile || {}, h = p.health || {}, f = new Set([...(p.healthFlags || []), ...(S?.food?.supp?.flags || [])]);
-  if (p.fluidLimit || h.bpMeds || f.has('kidney') || f.has('heart')) return 'Keep to the fluid amount your doctor gave you, even in the heat. Train in the cooler part of the day instead';
+  const p = S?.profile || {}, f = healthFlagsOf(S); // the one shared reader (js/health-profile.js, 23 Dec 2026)
+  if (p.fluidLimit || f.has('bpMeds') || f.has('bp') || f.has('kidney') || f.has('heart')) return 'Keep to the fluid amount your doctor gave you, even in the heat. Train in the cooler part of the day instead';
   return null;
 }
 export function decideToday(S, opts = {}) {
@@ -148,7 +149,7 @@ export function decideToday(S, opts = {}) {
 
   // Cards: support first, the plan card, the heads-up, then the rules' own cards (doctor lines before tips). Max 3.
   const cards = [];
-  if (sig.moodLow14) cards.push({ kind: 'support', id: 'mind.support', text: SUPPORT_TEXT });
+  if (sig.moodLow14) cards.push({ kind: 'support', id: 'mind.support', text: sig.moodLow14.by === 'run' ? SUPPORT_TEXT_RUN : SUPPORT_TEXT });
   if (changes.some(c => !c.undone) || lock) cards.push({ kind: 'plan', id: 'plan', ...(coachNote ? { note: `Your coach asked for a harder session. Kept as planned, not harder: ${flagReason(fired)}.` } : {}) });
   // Any sentence about today's plan is built from the FINAL changes (after locks, caps, undo and the coach), never from
   // what a rule hoped to do. Protected (safety rest) days show no optional heads-up at all.

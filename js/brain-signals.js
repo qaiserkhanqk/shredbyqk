@@ -18,6 +18,7 @@ import { e1rm } from './bests.js';
 import { RULES } from './bloods-rules.js';
 import { brainSignal } from './trainload.js';
 import { lifeStage } from './lifestage.js';
+import { sustainedLow, SUSTAINED } from './mood.js'; // the one sustained-low-mood rule (23 Dec 2026)
 
 const DAY = 864e5;
 export const BASE_DAYS = 28;
@@ -293,13 +294,14 @@ function training(S, today, out, now) {
 
 /** Today's check-in extras, saved on the mood entry (js/brain-checkin.js): { cramps, irritability, cravings, breakouts, ill }. */
 export const extrasOn = (S, key) => (S.moodLog || []).find(e => e.day === key)?.x || null;
-/** Low mood for most of the last 14 days: at least 7 days logged and 80% of them on the two lowest faces. [J] 7 days, was
- *  10 (domaintrain, 2026-12-10): PHQ-2 asks about "more than half the days" of two weeks, and someone who logs every other
- *  day and is low each time must still get the card. */
-export const MOOD_LOW_MIN_DAYS = 7, SHIFT_SPREAD_MIN = 180;
+/** Low mood over a sustained stretch. 23 Dec 2026: this is js/mood.js sustainedLow(), the ONE definition Mind's care
+ *  card and Home's support card share (more than half of 7+ logged days in two weeks at Low or Very low, or 5 low
+ *  check-ins in a row; all [J], docs/clinical-review/mind.md). Before, this asked for 80% while its own comment cited
+ *  "more than half the days", so Home showed support later than Mind did. The new rule is true whenever the old one was. */
+export const MOOD_LOW_MIN_DAYS = SUSTAINED.minLogged, SHIFT_SPREAD_MIN = 180;
 export function moodLowFortnight(log, now = Date.now()) {
-  const from = dayKey(now - 13 * DAY), xs = (log || []).filter(e => e.day >= from && e.day <= dayKey(now) && e.mood >= 1);
-  return xs.length >= MOOD_LOW_MIN_DAYS && xs.filter(e => e.mood <= 2).length / xs.length >= 0.8 ? { days: xs.length, low: xs.filter(e => e.mood <= 2).length } : null;
+  const su = sustainedLow(log, now);
+  return su ? { days: su.logged, low: su.low, by: su.by } : null;
 }
 function mind(S, today, out, now) {
   const e = (S.moodLog || []).find(x => x.day === today);
@@ -309,7 +311,7 @@ function mind(S, today, out, now) {
     out.mood.pz = pzOf(out.mood, PERSONAL.sdFloor.mood);
   }
   const lf = moodLowFortnight(S.moodLog, now);
-  if (lf) out.moodLow14 = { key: 'moodLow14', area: 'mind', label: 'Low mood, last 2 weeks', value: lf.low, unit: `of ${lf.days} days`, at: today, source: 'your mood check-in', say: `low mood on ${lf.low} of the last ${lf.days} days you logged` };
+  if (lf) out.moodLow14 = { key: 'moodLow14', area: 'mind', label: 'Low mood, last 2 weeks', value: lf.low, unit: `of ${lf.days} days`, at: today, source: 'your mood check-in', by: lf.by, say: `low mood on ${lf.low} of the last ${lf.days} days you logged` };
   const x = extrasOn(S, today);
   if (x?.ill) out.ill = { key: 'ill', area: 'recovery', label: 'Feeling ill', value: true, unit: '', at: today, source: 'your check-in', say: 'you said you feel ill' };
   for (const k of ['irritability', 'cravings', 'cramps']) if (Number.isFinite(x?.[k])) out[k] = { key: k, area: k === 'cramps' ? 'cycle' : 'mind', label: `${k[0].toUpperCase()}${k.slice(1)} (0 to 3)`, value: x[k], unit: '/3', at: today, source: 'your check-in', say: `${k} ${x[k]} out of 3` };

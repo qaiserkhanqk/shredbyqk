@@ -13,6 +13,7 @@ import * as BS from './brain-signals.js';
 import * as BR from './brain-report.js';
 import { storyHTML, handleWinsEvent } from './winstory-ui.js';
 import { crisisLine } from './safety.js';
+import { careDue } from './mood.js';
 import { dayKey } from './load.js';
 import * as PMA from './personal-model-app.js';
 import * as BO from './brain-outcomes.js';
@@ -80,6 +81,10 @@ const outcomeLine = d => { try { return BO.lighterLine(S().dayBrain?.outcomes?.l
 const OFFER_LABEL = { keep: 'Keep plan', easier: 'Review an easier option', skip: 'Skip' };
 const habitBtns = c => (c.habit ? `<div class="btn-row"><button type="button" class="ghost" data-bx="habit:${c.habit}:0">Not today</button><button type="button" class="cta" data-bx="habit:${c.habit}:1">Done</button></div>` : '');
 function cardHTML(c, d) {
+  // 23 Dec 2026: Mind's care card and this card now fire on the same rule. When Home is already showing the care card
+  // (#moodHome, js/moodui.js renderMoodHome: the same message with a crisis line and the same two buttons), this one is
+  // left out so she reads it once. It comes back the moment she closes that card, for as long as the rule holds.
+  if (c.kind === 'support' && document.getElementById('moodHome') && (() => { try { return !!careDue(S(), Date.now()); } catch { return false; } })()) return '';
   if (c.kind === 'support') return `<div class="card stack bx-card" data-bxcard="support"><span class="eyebrow">Checking in</span><p style="margin:0">${esc(c.text)}</p><p class="muted small" style="margin:0">${esc(crisisLine('en'))}</p><div class="btn-row"><button type="button" class="ghost" data-mood="help">Find a helpline</button><button type="button" class="cta" data-mood="qk">Message QK</button></div></div>`;
   if (c.kind === 'plan') {
     const items = d.changes.map(x => `<li class="${x.undone ? 'muted' : ''}"><b>${esc(x.text)}</b>${x.why ? `<br><span class="muted small">${esc(x.why)}</span>` : ''}${x.undone ? ' <span class="muted small">(undone)</span>' : x.offer ? ` <button type="button" class="linkish small" data-bx="offerundo:${esc(x.offer)}">Undo</button>` : x.rule === 'coach.override' || x.tier <= 1 ? '' : ` <button type="button" class="linkish small" data-bx="undo:${x.setting}">Undo</button>`}</li>`), rows = items.join('');

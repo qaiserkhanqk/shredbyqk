@@ -84,15 +84,55 @@ export function distressed(S, now = Date.now()) {
   return !!chk && ['moderate', 'moderately severe', 'severe'].includes(chk.band);
 }
 
-/** The care card is due: 3+ lowest days in a row, unless they closed the card for this run already. */
+/* ---------- Sustained low mood: ONE definition for Mind and Home (23 Dec 2026 audit, fixes-mind-cycle.md §1) ----------
+ * Before this, three rules disagreed: the care card needed 3 days running on the very lowest face, Mind's "talk" card
+ * needed more than half of 7+ logged days in 14 at Low or Very low, and Home's support card needed 80%. Two weeks of
+ * "Low" reached none of the stronger ones. Now Mind and Home read sustainedLow() below, and it is the broadest of the
+ * three (so support is never shown later or less often than before).
+ * Every number here is [J], our judgement, not a clinical cut-off, and is listed for therapist review in
+ * docs/clinical-review/mind.md (rule ids mind.care.streak, mind.care.sustained-share, mind.care.sustained-run). The
+ * 14-day window echoes the two-week period the PHQ-9 asks about (Kroenke 2001, PMID 11556941); a daily one-tap face is
+ * not that questionnaire and nothing here is a diagnosis. */
+export const SUSTAINED = Object.freeze({
+  lowMax: 2,        // Low or Very low
+  days: 14,         // look-back window
+  minLogged: 7,     // share rule: at least this many logged days in the window [J]
+  share: 0.5,       // ...with MORE than this share of them low [J]
+  run: 5,           // or: the latest this-many check-ins in a row all low [J]
+  freshDays: 3,     // the run counts only when its latest check-in is this recent [J]
+  closeDays: 7,     // "Thanks" hides the sustained card for this long, then it may show again [J]
+});
+/** Low or Very low over a sustained stretch. Returns null, or { kind: 'sustained', low, logged, run, by: 'share'|'run' }. */
+export function sustainedLow(log, now = Date.now()) {
+  const T = SUSTAINED, from = back(now, T.days - 1), today = dayKey(now);
+  const rows = (log || []).filter(e => e && okMood(e.mood) && e.day >= from && e.day <= today).sort((a, b) => (a.day < b.day ? -1 : 1));
+  if (!rows.length) return null;
+  const low = rows.filter(e => e.mood <= T.lowMax).length;
+  let run = 0; for (let i = rows.length - 1; i >= 0 && rows[i].mood <= T.lowMax; i--) run++;
+  const fresh = rows[rows.length - 1].day >= back(now, T.freshDays - 1);
+  const byShare = rows.length >= T.minLogged && low / rows.length > T.share, byRun = run >= T.run && fresh;
+  return byShare || byRun ? { kind: 'sustained', low, logged: rows.length, run, by: byShare ? 'share' : 'run' } : null;
+}
+
+/** The care card is due. First the original trigger, unchanged: 3+ lowest days in a row, unless they closed the card
+ *  for this run already. Then the broader one (23 Dec 2026): a sustained stretch of Low or Very low days, unless she
+ *  closed it in the last 7 days. The streak result keeps its old shape ({ days, since }); the sustained one carries
+ *  kind: 'sustained'. */
 export function careDue(S, now = Date.now()) {
   const st = lowStreak(S?.moodLog, now);
-  if (st.days < MOOD.careStreak || S?.moodCare?.closed === st.since) return null;
-  return st;
+  if (st.days >= MOOD.careStreak && S?.moodCare?.closed !== st.since) return st;
+  const su = sustainedLow(S?.moodLog, now);
+  if (!su) return null;
+  const c = +S?.moodCare?.sustainedAt;
+  if (Number.isFinite(c) && c <= now && now - c < SUSTAINED.closeDays * 864e5) return null;
+  return su;
 }
-/** Close the care card for the current run of low days (a new run, after a better day, shows it again). */
+/** Close the care card: for the current run of lowest days (a new run, after a better day, shows it again) and, when the
+ *  sustained rule is what showed it, for 7 days. */
 export function closeCare(S, now = Date.now()) {
-  const st = lowStreak(S.moodLog, now); if (st.since) S.moodCare = { closed: st.since, at: now };
+  const st = lowStreak(S.moodLog, now), su = sustainedLow(S.moodLog, now);
+  if (!st.since && !su) return;
+  S.moodCare = { ...(st.since ? { closed: st.since } : S.moodCare?.closed ? { closed: S.moodCare.closed } : {}), at: now, ...(su ? { sustainedAt: now } : {}) };
 }
 
 /** Numbers only, for the coach link (profiles.care.moodLow via js/dash.js careSummary): never the note, faces or energy. */
