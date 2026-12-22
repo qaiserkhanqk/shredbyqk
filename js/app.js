@@ -1401,7 +1401,8 @@ function renderToday() {
   }
 
   const items = [
-    ...S.sessions.map(s => ({ at: s.at, icon: 'good', t: s.manual ? `${esc(s.name)}: ${s.kg ? prog.fmtW(s.kg, unit()) + ' × ' : ''}${s.reps} reps, ${feelWord(s.rir) || 'logged'}` : `${esc(s.name)}: ${repsLine(s)}` })),
+    // 22 Dec 2026 (reliability.md, tests/text-scan.cjs): a set saved without its name (an older record) showed "undefined: 8 reps".
+    ...S.sessions.map(s => { const nm = esc(s.name || LIB[s.ex]?.name || 'Exercise'); return { at: s.at, icon: 'good', t: s.manual ? `${nm}: ${s.kg ? prog.fmtW(s.kg, unit()) + ' × ' : ''}${s.reps} reps, ${feelWord(s.rir) || 'logged'}` : `${nm}: ${repsLine(s)}` }; }),
     ...S.checkins.map(c => ({ at: c.at, icon: 'good', t: 'Trained (logged without camera)' })),
     ...S.scans.map(c => ({ at: c.at, icon: 'z1', t: c.bf ? `Body fat ${c.bf.toFixed(1)}%` : 'Posture scan' })),
     ...S.gaits.map(g => ({ at: g.at, icon: 'z1', t: `Gait check: ${Math.round(g.cadence)} steps/min` })),

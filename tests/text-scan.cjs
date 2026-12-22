@@ -79,7 +79,7 @@ const scan = () => {
     // ---- fresh accounts ----
     let saved = null;
     for (const route of ['wellbeing', 'physical']) {
-      const c = await context(), p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+      const c = await context(), p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(`${e.message} @ ${(e.stack || '').split('\n').slice(1, 3).map(l => l.trim().replace(/https:\/\/shred\.local\//, '')).join(' < ')}`));
       await p.goto('https://shred.local/'); await p.waitForSelector('#welcome', { state: 'visible', timeout: 20000 }).catch(() => {});
       for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p, { route }); await p.waitForTimeout(400); }
       await p.waitForFunction(k => localStorage.getItem(k), KEY, { timeout: 20000 });
@@ -94,10 +94,11 @@ const scan = () => {
       S.sessions = [{ at: now - 2 * day, ex: 'squat', name: 'Squat', reps: 5, manual: true }, { at: now - 2 * day + 60e3, ex: 'bench', reps: 8, kg: null, manual: true }, { at: now - 9 * day, ex: 'row', name: 'Row', reps: 10, kg: 40, manual: true }];
       S.checkins = [{ at: now - day }, { at: now - 3 * day }];
       S.readiness = [{ at: now - day }, { at: now - 2 * day, sleep: null, energy: undefined }];
-      S.food = { ...(S.food || {}), log: [{ id: 'x1', at: now - 3600e3, meal: 'Lunch', name: 'Home lunch', label: '1 plate' }, { id: 'x2', at: now - day, meal: 'Dinner', name: 'Daal', label: '1 katori', kcal: 180, protein: null, carbs: null, fat: null }], weights: [{ at: now - 2 * day }, { at: now - 10 * day, kg: 70 }], water: {}, steps: {} };
+      S.food = { ...(S.food || {}), log: [{ id: 'x1', at: now - 3600e3, meal: 'Lunch', source: 'search', ref: { t: 'dish', id: 'chicken_karahi' }, opts: { servings: 1 }, name: 'Chicken karahi', label: '1 katori' }, { id: 'x2', at: now - day, meal: 'Dinner', source: 'search', ref: { t: 'dish', id: 'roti' }, opts: { servings: 1 }, name: 'Roti', label: '1 roti', kcal: 120, protein: null, carbs: null, fat: null }], weights: [{ at: now - 2 * day }, { at: now - 10 * day, kg: 70 }], water: {}, steps: {} };
+      // Every meal keeps its food reference (the app never writes one without); only the numbers are missing here.
       S.workoutNotes = [{ at: now - 2 * day }]; S.feels = [{ at: now - 2 * day }];
       saved[KEY] = JSON.stringify(S);
-      const c = await context(), p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+      const c = await context(), p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(`${e.message} @ ${(e.stack || '').split('\n').slice(1, 3).map(l => l.trim().replace(/https:\/\/shred\.local\//, '')).join(' < ')}`));
       await c.addInitScript(s => { try { if (!sessionStorage.getItem('seeded')) { for (const k in s) localStorage.setItem(k, s[k]); sessionStorage.setItem('seeded', '1'); } } catch {} }, saved);
       await p.goto('https://shred.local/'); await p.waitForTimeout(2000);
       report('sparse account (optional numbers missing)', await walk(p), errs);
@@ -107,7 +108,7 @@ const scan = () => {
     const idx = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/scenarios/index.json'), 'utf8'));
     for (const [id, week] of SEEDED) {
       const per = idx.personas.find(x => x.id === id); if (!per) { check(`seeded account ${id}: snapshot exists`, false); continue; }
-      const c = await context(), p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+      const c = await context(), p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(`${e.message} @ ${(e.stack || '').split('\n').slice(1, 3).map(l => l.trim().replace(/https:\/\/shred\.local\//, '')).join(' < ')}`));
       await p.goto('https://shred.local/'); await p.waitForLoadState('load');
       await Promise.all([p.waitForEvent('load', { timeout: 30000 }), p.evaluate(a => import('/js/scenarios.js').then(m => m.loadScenario(a)), { id, week: +week, title: per.title })]);
       await p.waitForSelector('#scenBanner', { state: 'visible', timeout: 15000 }); await p.waitForTimeout(800);

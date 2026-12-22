@@ -26,7 +26,7 @@ check('app code is served from the installed build first', /\.then\(built\)\.the
 check('files outside the build are newest-first when online, kept copy when not', /fetch\(e\.request\)\.then\(extra\)\.catch\(\(\) => kept\(\)/.test(sw));
 check('models stay cache-first', /heavy\s*\n?\s*\? kept\(\)\.then\(k => k \|\| fetch\(e\.request\)\.then\(extra\)\)/.test(sw));
 check('nothing fetched later is written into the installed build', !/caches\.open\(CACHE\)\.then\(c => c\.put\(e\.request/.test(sw));
-check('install fetches every file fresh, not from the browser\'s own cache', /new Request\(urls\[n\], \{ cache: 'reload' \}\)/.test(sw) && !/addAll\(/.test(sw));
+check('install checks every file with the server (never a stale copy from the browser\'s own cache)', /new Request\(urls\[n\], \{ cache: 'no-cache' \}\)/.test(sw) && !/addAll\(/.test(sw));
 check('a new build does not take over a running page by itself', /if \(!self\.registration\.active\) return self\.skipWaiting\(\)/.test(sw) && (sw.match(/skipWaiting\(\)/g) || []).length === 2);
 
 // 22 Dec 2026: every file the two pages can reach must be in the build. The check above only sees js/*.js; this one

@@ -576,8 +576,9 @@ const SHELL = [
  *     became part old, part new; opened later with no signal, a new app.js could meet an old module and not start;
  *   • a new version took over a page that was still running the old one (skipWaiting on install).
  * Now the installed copy is one complete build and is never changed piece by piece:
- *   • install: every file is fetched fresh (never from the browser's own cache) and the copy is written only when
- *     ALL of them arrived. One failed file = nothing written, the version in use carries on, the browser tries again;
+ *   • install: every file is checked with the server (cache: 'no-cache': the browser's own copy is used only when
+ *     the server confirms it is still current, so nothing unchanged is downloaded twice and nothing stale gets in)
+ *     and the copy is written only when ALL of them arrived. One failed file = nothing written, the version in use carries on, the browser tries again;
  *   • serving: files of the build come from the installed copy (instant, the same with or without signal). Only files
  *     outside the build (Studio styles, fonts, images loaded on first use) go to the network and are kept after;
  *   • update: a new build waits until the page says it is safe (js/reliability.js: straight away while the app is
@@ -590,7 +591,7 @@ const SHELL = [
 const fresh = async () => {
   const urls = [...new Set(SHELL)], got = new Array(urls.length); let i = 0;
   // Each file is read to its end here, so a download that breaks half-way fails the install instead of the copy.
-  const one = async () => { while (i < urls.length) { const n = i++, r = await fetch(new Request(urls[n], { cache: 'reload' })); if (!r.ok) throw new Error(`${urls[n]}: HTTP ${r.status}`); got[n] = [urls[n], new Response(await r.arrayBuffer(), { status: 200, headers: r.headers })]; } };
+  const one = async () => { while (i < urls.length) { const n = i++, r = await fetch(new Request(urls[n], { cache: 'no-cache' })); if (!r.ok) throw new Error(`${urls[n]}: HTTP ${r.status}`); got[n] = [urls[n], new Response(await r.arrayBuffer(), { status: 200, headers: r.headers })]; } };
   await Promise.all(Array.from({ length: 12 }, one)); // 12 at a time: gentle on a weak link, every file must arrive
   return got;
 };
