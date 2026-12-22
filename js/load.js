@@ -16,6 +16,9 @@ export const dayKey = memo1(t => { const d = new Date(t); return `${d.getFullYea
 
 /** Hooper index: sum of the four 1–7 items (4 = excellent, 28 = very poor). */
 export const hooper = c => c.sleepQ + c.fatigue + c.stress + c.soreness;
+/** All four answers present. A part-answered check-in (js/checkin-entry.js, 22 Dec 2026) has no Hooper sum and no
+ *  readiness score: a question she did not answer is missing, never a number (QK one-phone brief §2). */
+export const isFullCheck = c => !!c && ['sleepQ', 'fatigue', 'stress', 'soreness'].every(k => Number.isFinite(c[k]));
 
 /**
  * Readiness 0–100 for a check-in, relative to the athlete's own baseline when available.
@@ -36,8 +39,9 @@ export function rhrAdjust(rhr) {
 }
 
 export function readiness(c, history = [], { rhr = null } = {}) {
+  if (!isFullCheck(c)) return { score: null, hooper: null, basis: 'incomplete', rhr: rhrAdjust(rhr) };
   const h = hooper(c);
-  const base = history.slice(-28).map(hooper);
+  const base = history.filter(isFullCheck).slice(-28).map(hooper); // part-answered days are not part of her baseline
   let score, basis;
   if (base.length >= 7) {
     const mean = base.reduce((s, v) => s + v, 0) / base.length;
@@ -99,12 +103,14 @@ export function recommendToday({ check, history = [], sessions = [], jumpStatus 
   const reasons = []; let level = 'go';
   const bump = l => { if (l === 'recover' || (l === 'adjust' && level === 'go')) level = l; };
   check = withBandSleep(check, band);
+  const full = isFullCheck(check), incomplete = !!check && !full;
   if (check) {
     const r = readiness(check, history, { rhr: band?.rhr });
-    if (r.score < 40) { bump('recover'); reasons.push(`Readiness is low today (${r.score}/100).`); }
-    else if (r.score < 60) { bump('adjust'); reasons.push(`Readiness is below your usual (${r.score}/100).`); }
+    // No score on a part-answered day (null < 40 is true in JavaScript, so the score is tested only when it exists).
+    if (full && r.score < 40) { bump('recover'); reasons.push(`Readiness is low today (${r.score}/100).`); }
+    else if (full && r.score < 60) { bump('adjust'); reasons.push(`Readiness is below your usual (${r.score}/100).`); }
     // Resting heart rate a little above normal lowers the score; the "clearly off" case already gives its own reason below.
-    if (r.rhr.points && !band?.rhr?.high) reasons.push(`Resting heart rate is ${r.rhr.diff} bpm above your normal, so readiness is ${-r.rhr.points} points lower.`);
+    if (full && r.rhr.points && !band?.rhr?.high) reasons.push(`Resting heart rate is ${r.rhr.diff} bpm above your normal, so readiness is ${-r.rhr.points} points lower.`);
     if (check.sleepH != null && check.sleepH < 6) reasons.push(`Only ${check.sleepH} h of sleep${check.sleepFrom ? ` (from ${check.sleepFrom})` : ''}: short sleep is linked to higher injury risk.`);
   } else if (band?.sleep && band.sleep.hours < 6) reasons.push(`Only ${band.sleep.hours} h of sleep (from ${band.sleep.source}): short sleep is linked to higher injury risk.`);
   // Apple Health / Health Connect (js/health.js): resting heart rate or HRV clearly off the person's own normal can make
@@ -117,9 +123,11 @@ export function recommendToday({ check, history = [], sessions = [], jumpStatus 
   if (sp.spike) { bump('adjust'); reasons.push(`This week's training load is ${Math.round((sp.ratio - 1) * 100)}% above your recent average. Big jumps raise injury risk.`); }
   if (jumpStatus === 'fatigued') { bump('adjust'); reasons.push('Your jump height is well below your usual: a sign of fatigue.'); }
   if (rehabLight === 'red') { bump('adjust'); reasons.push('Your rehab pain went over the limit last time: keep the injured area light.'); }
-  const title = level === 'go' ? 'Train as planned' : level === 'adjust' ? 'Train, but lighter: cut volume by about a third' : 'Recovery day: walk, mobility, easy cardio';
+  // A part-answered check-in with nothing else pointing either way gives no verdict: not "Train as planned", not "all good".
+  const title = incomplete && level === 'go' ? 'Check-in part answered' : level === 'go' ? 'Train as planned' : level === 'adjust' ? 'Train, but lighter: cut volume by about a third' : 'Recovery day: walk, mobility, easy cardio';
+  if (incomplete) reasons.push('Answer all four questions for a readiness score. The ones you left are not counted as anything.');
   if (!reasons.length) reasons.push(check ? 'Sleep, soreness, stress and load all look good.' : 'Do your morning check-in for a personalised recommendation.');
-  return { level, title, reasons, spike: sp };
+  return { level, title, reasons, spike: sp, incomplete };
 }
 /** Morning check-in "hours slept" box: what they typed, else the watch's night from Apple Health / Health Connect
  *  (to the nearest half hour), else nothing. Never a made-up default: a saved default overrode Health (2026-12-10). */

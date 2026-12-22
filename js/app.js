@@ -136,7 +136,7 @@ import { ExerciseDetector, PICK_LIST } from './detect.js';
 import { initCalm, renderCalm, startCalmNow } from './calm.js';
 import { initMood, renderMood, renderMoodHome } from './moodui.js';
 import { urgentToday } from './urgent-note.js'; // help before celebrations (M1, 18 Dec 2026)
-import { buildCheckin, answeredFrom } from './checkin-entry.js'; // an untouched check-in slider is never saved as an answer (one-phone brief §2)
+import { buildCheckin, answeredFrom, heldUntilAccepted, acceptedToday } from './checkin-entry.js'; // an untouched check-in slider is never saved as an answer (one-phone brief §2)
 import { openCamera, stopStream, releaseOnHide, needsReopen, videoLight } from './camrelease.js'; // camera release rules (one-phone brief §6, 22 Dec 2026)
 import { bodyReviewOn, readProtoFlags, retireLegacyFlags } from './proto-flags.js'; // "Review my body" gate (js/twin/, 18 Dec 2026); the module loads only when on
 // A lazy screen module that failed to load (offline, a blocked chunk) is not remembered: the next try fetches it again.
@@ -1016,15 +1016,21 @@ function dayItemsRaw() {
 }
 // Today's readiness: the pre-workout check-in, else the morning "How do you feel?" card on Today.
 const MORNING = { go: null, adjust: { sleep: 'bad', sore: 'some', energy: 'ok' }, recover: { sleep: 'bad', sore: 'very', energy: 'low' } };
-function readyToday() {
-  if (S.checkin?.day === todayKey()) return S.checkin.r;
+// 22 Dec 2026 (QK one-phone brief §5: "a poor full check-in may offer a lighter workout with confirmation"). What her
+// check-in would make of today is worked out here as before, but it no longer changes the weights by itself. It is held
+// as an offer (Home's check-in card and the workout start sheet) and applies after her own tap, for today only, with
+// Undo (S.readyOffer, js/checkin-entry.js heldUntilAccepted). Her own "I'm tired" tap in a workout (S.checkin) and the
+// feel buttons on the workout start sheet, which say "The app adjusts today's weights", are her choice already.
+function readyHeld() { return heldUntilAccepted({ explicit: S.checkin?.day === todayKey() ? S.checkin.r : null, fromCheck: readyFromCheck(), accepted: acceptedToday(S, todayKey()) }); }
+function readyToday() { return readyHeld().apply; }
+function readyFromCheck() {
   const c = (S.readiness || []).find(x => dayKey(x.at) === dayKey(Date.now())); if (!c) return null;
   const lvl = recommendToday({ check: c, history: S.readiness.filter(x => x !== c), sessions: S.loads || [] }).level, a = MORNING[lvl];
   // Her own three answers, against her usual ones once 10+ exist (js/personal.js readiness, 14 Dec 2026 5/5 work,
   // training). It can only make the day easier than the morning check did, never harder.
   const own = c.sleep && c.sore && c.energy ? personal.readiness({ sleep: c.sleep, sore: c.sore, energy: c.energy }, { history: R1.tapHistory(S.readiness, { excludeDay: todayKey(), dayKey }) }) : null;
   if (own?.basis === 'personal' && own.load < (a ? personal.readiness(a).load : 1)) return { ...own, note: own.note || 'Your answers today are below your usual, so today is a little lighter.' };
-  return a ? { ...personal.readiness(a), note: lvl === 'recover' ? 'Your morning check says recover. The app made today lighter: 10% less weight and one set fewer on the extras. A recovery session is also an option.' : 'Your morning check says go lighter: 5% off every lift and one set fewer on the extras. Main lifts keep all their sets.' } : null;
+  return a ? { ...personal.readiness(a), note: lvl === 'recover' ? 'Your morning check says recover. Today is lighter, as you chose: 10% less weight and one set fewer on the extras. A recovery session is also an option.' : 'Your morning check says go lighter: 5% off every lift and one set fewer on the extras. Main lifts keep all their sets.' } : null;
 }
 // Everything that changes today's load: how they feel, coming back from a break, Ramadan, how the last workouts felt.
 function todayAdjust(o = {}) {
@@ -3381,12 +3387,16 @@ function drawOvReady() {
   const btns = `<div class="seg" role="group" aria-label="How do you feel today?">${Object.entries(R1.FEEL_WORD).map(([v, l]) => `<button type="button" data-ovfeel="${v}" class="${c?.feel === v ? 'on' : ''}" aria-pressed="${c?.feel === v}">${l}</button>`).join('')}</div>`;
   box.innerHTML = c && !ovChange
     ? `<p style="margin:0" id="ovFeelNow"><b>Today: ${esc(R1.feelWord(c))}</b> <button type="button" class="linkbtn" data-ovfeelchange>Change</button></p>`
-      + (r?.load < 1 ? `<p class="ready-note ${r.level}" style="margin:0">${esc(r.note)}</p>${r.level === 'rest' ? '<button class="ghost" type="button" id="rqRecover">Recovery session instead</button>' : ''}` : '')
+      + (r?.load < 1 ? `<p class="ready-note ${r.level}" style="margin:0">${esc(r.note)}</p>${r.level === 'rest' ? '<button class="ghost" type="button" id="rqRecover">Recovery session instead</button>' : ''}${acceptedToday(S, todayKey()) && !(S.checkin?.day === todayKey()) ? ' <button type="button" class="linkbtn" data-oveasierundo>Undo</button>' : ''}`
+        : readyHeld().offer ? '<p class="ready-note" style="margin:0" id="ovOffer">Your check-in points to an easier day. Your plan stays as written unless you choose an easier session.</p><button class="ghost" type="button" data-oveasier>Make today easier</button>' : '')
     : `<div><b>How do you feel today?</b> <span class="muted small">Optional. The app adjusts today's weights.</span></div>${btns}`;
 }
 function ovClick(e) {
   const f = e.target.closest('[data-ovfeel]');
-  if (f) { setTodayFeel(f.dataset.ovfeel); ovChange = false; renderToday(); return drawOvReady(); }
+  // This prompt says "The app adjusts today's weights", so a tap here is her choice of that (today only).
+  if (f) { setTodayFeel(f.dataset.ovfeel); S.readyOffer = { day: todayKey(), at: Date.now(), via: 'workout-start' }; persist(); ovChange = false; renderToday(); return drawOvReady(); }
+  if (e.target.closest('[data-oveasier]')) { S.readyOffer = { day: todayKey(), at: Date.now(), via: 'workout-start' }; persist(); toast('Easier session set for today only.'); renderToday(); return drawOvReady(); }
+  if (e.target.closest('[data-oveasierundo]')) { delete S.readyOffer; persist(); toast('Undone. Today goes back to your plan.'); renderToday(); return drawOvReady(); }
   if (e.target.closest('[data-ovfeelchange]')) { ovChange = true; return drawOvReady(); }
   if (e.target.id === 'rqRecover') { closeSheet(); return startClass(routineById('restDay15')); }
   if (e.target.closest('[data-ovcam]')) { closeSheet(); return startAuto(); }
@@ -6401,23 +6411,35 @@ function renderReady() {
   const rl = rk ? painLight({ ...rk, usualMorning: S.rehab.active.usualMorning }, COND[S.rehab.active.cond].painLimit).light : null;
   const band = bandToday(S); // Apple Health / Health Connect (js/health.js)
   const rec = recommendToday({ check: c, history: hist, sessions: S.loads, jumpStatus: jr?.status, rehabLight: rl, band });
-  const card = $('#readyCard'); card.className = 'card stack ' + (c ? rec.level + ' answered' : '');
+  // A part-answered check-in with nothing else pointing either way gives no level (js/load.js recommendToday).
+  const lvl = recLevel(rec);
+  const card = $('#readyCard'); card.className = 'card stack ' + (c ? (lvl || '') + ' answered' : '');
   $('#readyChange').hidden = !c;
   $('#readyResult').hidden = !c;
   $$('[data-feel]').forEach(b => b.classList.toggle('on', !!c && c.feel === b.dataset.feel));
   $('#readyTitle').textContent = c ? rec.title : '';
-  $('#readyScore').textContent = c ? readiness(withBandSleep(c, band), hist, { rhr: band.rhr }).score + '/100' : '';
+  { const sc = c ? readiness(withBandSleep(c, band), hist, { rhr: band.rhr }).score : null; $('#readyScore').textContent = sc == null ? '' : sc + '/100'; }
+  // The easier session her check-in points to: offered here, applied only on her tap (readyHeld above).
+  { const h = readyHeld(), box = $('#readyOffer'), acc = acceptedToday(S, todayKey()) && !(S.checkin?.day === todayKey()) && !!h.apply;
+    if (box) { box.hidden = !c || !(h.offer || acc);
+      $('#readyOfferText').textContent = h.offer ? 'Your check-in points to an easier day. Your plan stays as written unless you choose an easier session. Today only.' : acc ? 'Easier session set for today only. ' + (h.apply.note || '') : '';
+      $('#readyEasier').hidden = !h.offer; $('#readyEasierUndo').hidden = !acc; } }
   { const bh = bandHTML(band) || healthEmptyHTML(S), el = $('#readyBand'); el.innerHTML = bh; el.hidden = !bh; }
   // Today's camera HRV and alertness test, compared with the client's own normal, add to the reasons.
   const vn = vitalNotes(S.vitals, Date.now()).map(n => n.text);
   $('#readyReasons').innerHTML = c ? [...rec.reasons, ...vn].map(r => '<li>' + esc(r) + '</li>').join('') : '';
   // 22 Dec 2026 (QK decision): only full answers count for the weekly Recovery, so the link says so. A one-tap answer
   // today keeps the invitation to answer all four; a full answer can be changed.
-  $('#morningCheck').textContent = c && !R1.isEstimate(c) ? 'Change your answers' : 'Answer all four questions (counts for your weekly Recovery)';
+  $('#morningCheck').textContent = c?.partial ? 'Answer the rest (all four count for your weekly Recovery)' : c && !R1.isEstimate(c) ? 'Change your answers' : 'Answer all four questions (counts for your weekly Recovery)';
   { const hb = $('#readyHrv'); if (hb) hb.hidden = !hrvDueThisMorning(S.vitals || []); }
   // Without a check-in, Health alone can only say "go lighter" (never a recovery day).
-  renderNext(c ? rec.level : band.lighter ? 'adjust' : null);
+  renderNext(c && lvl ? lvl : band.lighter ? 'adjust' : null);
 }
+function recLevel(rec) { return rec.incomplete && rec.level === 'go' ? null : rec.level; }
+{ const redraw = () => { renderReady(); try { renderToday(); } catch (e) { console.warn('today redraw', e); } };
+  const e1 = $('#readyEasier'), e2 = $('#readyEasierUndo');
+  if (e1) e1.onclick = () => { S.readyOffer = { day: todayKey(), at: Date.now(), via: 'home' }; persist(); redraw(); toast('Easier session set for today only. Tap Undo to go back to your plan.'); };
+  if (e2) e2.onclick = () => { delete S.readyOffer; persist(); redraw(); toast('Undone. Today goes back to your plan.'); }; }
 $('#readyHrv') && ($('#readyHrv').onclick = () => morningHrv().then(() => renderReady()));
 $('#readyChange').onclick = () => { $('#readyCard').classList.remove('answered'); $('#readyChange').hidden = true; };
 
@@ -6583,7 +6605,7 @@ function stepNow(level) {
   const today = dayKey(Date.now()), now = new Date();
   const p = S.rehab?.active, c = p && COND[p.cond];
   const morningDue = p ? p.checkins.find(k => k.nextMorning == null && Date.now() - k.at > 8 * 3600e3 && Date.now() - k.at < 48 * 3600e3) : null;
-  if (level === undefined) { const t = todayCheck(), band = bandToday(S); level = t ? recommendToday({ check: t, history: S.readiness.filter(x => x !== t), sessions: S.loads, band }).level : band.lighter ? 'adjust' : null; }
+  if (level === undefined) { const t = todayCheck(), band = bandToday(S); level = t ? (recLevel(recommendToday({ check: t, history: S.readiness.filter(x => x !== t), sessions: S.loads, band })) ?? (band.lighter ? 'adjust' : null)) : band.lighter ? 'adjust' : null; }
   // General wellbeing with no training plan (complete brief, stage 3): no workout day, and no "rest day" either.
   const noTraining = S.profile.focus === 'calm' && !S.plan?.days?.length && !activeProgram() && !hybridToday();
   const step = nextStep({
@@ -6642,7 +6664,7 @@ function readyLevelNow() {
   if (!c) return band.lighter ? 'adjust' : null;
   const lastJump = (S.jumps || []).slice(-1)[0], jr = lastJump && dayKey(lastJump.at) === dayKey(Date.now()) ? jumpReadiness(lastJump.cm, (S.jumps || []).slice(0, -1).map(j => j.cm)) : null;
   const rk = S.rehab?.active?.checkins?.slice(-1)[0], rl = rk ? painLight({ ...rk, usualMorning: S.rehab.active.usualMorning }, COND[S.rehab.active.cond].painLimit).light : null;
-  return recommendToday({ check: c, history: S.readiness.filter(x => x !== c), sessions: S.loads, jumpStatus: jr?.status, rehabLight: rl, band }).level;
+  return recLevel(recommendToday({ check: c, history: S.readiness.filter(x => x !== c), sessions: S.loads, jumpStatus: jr?.status, rehabLight: rl, band })) ?? (band.lighter ? 'adjust' : null);
 }
 function renderNext(level) {
   const ns = stepNow(level), { step, morningDue } = ns;
@@ -6749,6 +6771,7 @@ function setTodayFeel(feel) {
   const entry = R1.feelEntry(feel);
   S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry);
   if (S.checkin?.day === todayKey()) delete S.checkin; // today's weights follow the new answer
+  delete S.readyOffer; // a new answer is a new offer: an earlier "make today easier" does not carry over to it
   persist(); renderReady();
 }
 $$('[data-feel]').forEach(b => b.onclick = () => {
@@ -6785,7 +6808,7 @@ $('#morningCheck').onclick = () => {
     const entry = built.entry;
     // A part-answered save never wipes a full answer already given today: the earlier answers stay for the questions left alone.
     if (!built.full && prevSame?.detailed) { toast('Your full check-in from earlier today is kept. Move all four sliders to replace it.'); return; }
-    S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry); if (S.checkin?.day === todayKey()) delete S.checkin; persist(); closeSheet(); renderReady();
+    S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry); if (S.checkin?.day === todayKey()) delete S.checkin; delete S.readyOffer; persist(); closeSheet(); renderReady();
     if (!built.full) toast(built.message);
     say(`${$('#readyTitle').textContent}.`, { id: 'ready_' + Date.now(), priority: 'high' });
   };

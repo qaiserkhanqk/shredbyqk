@@ -39,6 +39,42 @@ ok('an out-of-range or non-number value is never saved', buildCheckin({ values: 
   ok('today\'s plan reads only the answered question; nothing is assumed for the other three', !('soreness' in d.signals) && !('fatigue' in d.signals) && !d.signals.wellness, Object.keys(d.signals));
 }
 
+/* The older readiness sum (js/load.js) must not choke on a part-answered day: no NaN, no "all look good" */
+{
+  const { readiness, recommendToday, isFullCheck } = await import('../js/load.js');
+  const part = buildCheckin({ values: { ...def, stress: 6 }, answered: { ...none, stress: true }, now: NOW }).entry;
+  const full = (d, v = 2) => ({ at: NOW - d * DAY, sleepH: 7.5, sleepQ: v, fatigue: v, stress: v, soreness: v, detailed: true });
+  ok('isFullCheck: all four answers or nothing', isFullCheck(full(0)) && !isFullCheck(part) && !isFullCheck(null) && !isFullCheck({ sleepQ: 2, fatigue: 2, stress: 2 }));
+  const r = readiness(part, []);
+  ok('readiness of a part-answered day is "no score", never NaN', r.score === null && r.basis === 'incomplete' && !Number.isNaN(r.score), r);
+  const hist = Array.from({ length: 10 }, (_, i) => full(i + 1, 2 + (i % 3)));
+  const withPart = readiness(full(0, 3), [...hist.slice(0, 5), { ...part, at: NOW - 3 * DAY - 1 }, ...hist.slice(5)]), without = readiness(full(0, 3), hist);
+  ok('a part-answered day in the history does not move her baseline', withPart.score === without.score && Number.isFinite(withPart.score), [withPart.score, without.score]);
+  const rec = recommendToday({ check: part, history: [], sessions: [], now: NOW });
+  ok('today\'s advice on a part-answered day: marked incomplete, no score, no NaN', rec.incomplete === true && !/NaN|undefined/.test(JSON.stringify(rec)), rec);
+  ok('…it never says everything looks good, and never "Train as planned"', !rec.reasons.some(x => /all look good/.test(x)) && rec.title !== 'Train as planned' && /Answer all four/.test(rec.reasons.join(' ')), rec);
+  const sore = recommendToday({ check: { at: NOW, sleepH: null, soreness: 6, partial: true }, history: [], sessions: [], now: NOW });
+  ok('an answer she did give still counts: very sore → advice to go lighter', sore.level === 'adjust' && /very sore/.test(sore.reasons.join(' ')), sore);
+  const short = recommendToday({ check: { at: NOW, sleepH: 5, partial: true }, history: [], sessions: [], now: NOW });
+  ok('hours of sleep alone: the short-sleep line shows, with no readiness score', /Only 5 h of sleep/.test(short.reasons.join(' ')) && !/Readiness is/.test(short.reasons.join(' ')), short.reasons);
+  const fullRec = recommendToday({ check: full(0, 2), history: [], sessions: [], now: NOW });
+  ok('a full check-in is unchanged: scored, complete, "Train as planned"', fullRec.incomplete === false && fullRec.title === 'Train as planned' && /all look good/.test(fullRec.reasons.join(' ')), fullRec);
+}
+
+/* A check-in by itself never changes today's weights (one-phone brief §5): it is offered, and applies on her tap */
+{
+  const { heldUntilAccepted, acceptedToday } = await import('../js/checkin-entry.js');
+  const lighter = { level: 'easy', load: 0.95, setDelta: -1, note: 'lighter' }, tapped = { level: 'easy', load: 0.95, setDelta: 0, note: 'her own tap in the workout' };
+  ok('a poor check-in, not accepted: nothing is applied, and the change is held as an offer', heldUntilAccepted({ fromCheck: lighter, accepted: false }).apply === null && heldUntilAccepted({ fromCheck: lighter, accepted: false }).offer === lighter);
+  ok('accepted today: applied, no further offer', heldUntilAccepted({ fromCheck: lighter, accepted: true }).apply === lighter && heldUntilAccepted({ fromCheck: lighter, accepted: true }).offer === null);
+  ok('her own "I am tired" tap inside the workout always applies (it is her choice already)', heldUntilAccepted({ explicit: tapped, fromCheck: lighter, accepted: false }).apply === tapped);
+  ok('a good check-in: nothing to apply, nothing to offer', heldUntilAccepted({ fromCheck: null, accepted: false }).apply === null && heldUntilAccepted({ fromCheck: null, accepted: false }).offer === null);
+  ok('acceptance is for today only', acceptedToday({ readyOffer: { day: '2026-12-22' } }, '2026-12-22') && !acceptedToday({ readyOffer: { day: '2026-12-21' } }, '2026-12-22') && !acceptedToday({}, '2026-12-22'));
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  ok('app: today\'s weights go through heldUntilAccepted', /heldUntilAccepted\(\{ explicit:/.test(app) && /id="readyEasier"|#readyEasier/.test(app));
+  ok('app: answering again withdraws yesterday\'s or an earlier acceptance', /delete S\.readyOffer/.test(app));
+}
+
 /* The screen */
 {
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');

@@ -22,3 +22,17 @@ export function buildCheckin({ values = {}, answered = {}, sleepH = null, now = 
 }
 /** Which sliders start as answered: those with a saved answer for today (never the display default). */
 export const answeredFrom = saved => Object.fromEntries(KEYS.map(k => [k, okAnswer(saved?.[k])]));
+
+/**
+ * A check-in by itself never changes today's weights (QK one-phone brief §5, 22 Dec 2026: "a poor full check-in may
+ * offer a lighter workout with confirmation"). The lighter session worked out from her check-in is held as an offer
+ * and applied only after her own tap, for that day. Her own "I'm tired" tap inside a workout is already her choice.
+ * @returns { apply, offer }  apply: what changes today's weights (or null); offer: what she can choose (or null)
+ */
+export function heldUntilAccepted({ explicit = null, fromCheck = null, accepted = false } = {}) {
+  if (explicit) return { apply: explicit, offer: null };
+  if (!fromCheck) return { apply: null, offer: null };
+  return accepted ? { apply: fromCheck, offer: null } : { apply: null, offer: fromCheck };
+}
+/** Did she choose the easier session today? S.readyOffer = { day:'YYYY-MM-DD', at }. Never carries to another day. */
+export const acceptedToday = (S, day) => !!S?.readyOffer && S.readyOffer.day === day;
