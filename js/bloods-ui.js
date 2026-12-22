@@ -21,6 +21,7 @@ import * as P from './picture.js';
 import * as IU from './bloodimport-ui.js';
 import { alertsHTML } from './bloodalerts-ui.js';
 import * as RU from './bloodreport-ui.js';
+import * as BR from './bloodreport.js';
 import { chartSVG } from './bloodchart.js';
 import * as BT from './bloods-tests.js';
 
@@ -91,7 +92,7 @@ export function initBloods(x) {
   const root = $('#bloods'); if (!root) return;
   IU.initImport({ S: () => X.S, persist: () => X.persist(), toast: m => X.toast(m), onSaved: () => X.onSaved?.(), canScan,
     rerender: done => { if (done) uploading = false; renderBloods(); } });
-  RU.initReports({ S: () => X.S, persist: () => X.persist(), toast: m => X.toast(m), rerender: () => renderBloods() });
+  RU.initReports({ S: () => X.S, persist: () => X.persist(), toast: m => X.toast(m), onSaved: () => X.onSaved?.(), rerender: () => renderBloods() });
   root.addEventListener('click', onClick);
   root.addEventListener('change', e => {
     if (e.target.id === 'bdShareCoach') return shareChange(e.target);
@@ -101,6 +102,58 @@ export function initBloods(x) {
   root.addEventListener('input', e => { if (RU.onInput(e)) return; if (e.target.id === 'bdSearch') { query = e.target.value; filter(); } });
 }
 
+// "Since your last visit" (Edition 2 §4A, 22 Dec 2026): what changed, where each number came from, one next step.
+// Every number is a button: tapping it shows the saved source of that one result. No body picture is needed for any of it.
+let sinceRef = null, moreOpen = false;
+const dShort = d => { const [y, m, dd] = String(d).split('-').map(Number); return `${dd} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${y}`; };
+function sourceHTML(S, ref) {
+  const d = BR.sourceOf(S, ref);
+  if (!d) return '<div class="bd-source stack" id="bdSource" role="status"><p class="small" style="margin:0">This result is no longer on file.</p></div>';
+  const mark = d.printed && d.printedValue && d.printed.includes(d.printedValue) ? `${esc(d.printed.slice(0, d.printed.indexOf(d.printedValue)))}<mark>${esc(d.printedValue)}</mark>${esc(d.printed.slice(d.printed.indexOf(d.printedValue) + d.printedValue.length))}` : esc(d.printed);
+  return `<div class="bd-source stack" id="bdSource" role="region" aria-label="Where this number came from" tabindex="-1">
+    <span class="eyebrow">Where this number came from</span>
+    <p style="margin:0"><b>${esc(d.name)} ${esc(d.value)}</b> · sample of ${esc(d.dateWords)}${d.time ? ` at ${esc(d.time)}` : ''}</p>
+    <dl class="bd-src">
+      <dt>Source</dt><dd>${esc(d.how)}${d.page != null ? `, page ${d.page}` : ''}</dd>
+      ${d.printed ? `<dt>Printed line</dt><dd><span class="bi-snip">${mark}</span></dd>` : ''}
+      ${d.column?.header ? `<dt>Table heading</dt><dd><span class="bi-snip">${esc(d.column.header)}</span>${d.column.name ? ` Read from the ${esc(d.column.name)} column.` : ''}</dd>` : ''}
+      ${d.dateLine ? `<dt>Date line</dt><dd><span class="bi-snip">${esc(d.dateLine)}</span></dd>` : ''}
+      ${d.printedPrevious ? `<dt>Also printed</dt><dd>${esc(d.printedPrevious.column || 'Previous')}: ${esc(d.printedPrevious.raw)}. It had no date on that report, so it was not saved as a result.</dd>` : ''}
+      <dt>Lab range</dt><dd>${esc(d.range || 'None saved')}</dd>
+      ${d.specimen ? `<dt>Sample type</dt><dd>${esc(d.specimen)}</dd>` : ''}
+      <dt>How it was read</dt><dd>${esc(d.method)}${d.pickedBy ? '. You picked this number from the ones printed.' : ''}</dd>
+      <dt>Checked</dt><dd>${esc(d.verification)}</dd>
+      ${d.quality.length ? `<dt>Notes</dt><dd>${esc(d.quality.join('; '))}</dd>` : ''}
+      ${d.corrections.length ? `<dt>Earlier values</dt><dd>${d.corrections.map(c => `${esc(c.text)} (${esc(c.why)}${c.changedAt ? ` on ${esc(dShort(B.dayKey(c.changedAt)))}` : ''})`).join('; ')}</dd>` : ''}
+      <dt>Original file</dt><dd>Not kept. Only the lines you checked are saved.</dd>
+    </dl>
+    <button type="button" class="linkbtn" data-bdptx>Close</button></div>`;
+}
+function sinceHTML(S) {
+  const m = BR.sinceLast(S, { now: Date.now() }); if (!m) return '';
+  // No aria-label: the button's own text (value, date) is its name, so nothing about a value sits in an attribute
+  // (the Studio share view checks that no attribute on this page carries a value).
+  const pt = p => `<button type="button" class="bd-pt${sinceRef === p.ref ? ' on' : ''}" data-bdpt="${esc(p.ref)}" aria-expanded="${sinceRef === p.ref}"><span class="data">${esc(p.text)}</span><span class="muted small">${esc(dShort(p.date))}</span><span class="bd-vh">, show where this number came from</span></button>`;
+  const line = c => `<li data-bdchange="${esc(c.id)}"><span class="bd-ch-name"><b>${esc(c.name)}</b> <span class="small bd-ch-dir" data-dir="${esc(c.direction || 'none')}">${c.direction ? `<span aria-hidden="true">${arrow[c.direction]}</span> ` : ''}${esc(c.change)}</span></span>
+      <span class="bd-ch-pts">${pt(c.before)}<span aria-hidden="true" class="muted">→</span>${pt(c.now)}</span></li>`;
+  // The first three sit on the first screen with the next step; the rest open with one tap (or stay open while one of them is selected).
+  const TOP = 3, top = m.changes.slice(0, TOP), rest = m.changes.slice(TOP), restOpen = rest.some(c => c.now.ref === sinceRef || c.before.ref === sinceRef);
+  const arrow = { up: '↑', down: '↓', same: '=' };
+  return `<div class="card stack" id="bdSince" aria-labelledby="bdSinceT">
+    <b id="bdSinceT">${m.first ? 'Your latest results' : 'Since your last visit'}</b>
+    <p class="small" style="margin:0" id="bdSinceLine">${esc(m.headline)}</p>
+    <div class="bd-next stack" id="bdSinceNext"><span class="eyebrow">One next step</span><b>${esc(m.next.label)}</b><span class="small">${esc(m.next.why)}</span></div>
+    ${m.changes.length ? `<ul class="bd-changes" id="bdChanges">${top.map(line).join('')}</ul>
+      ${rest.length ? `<details class="lg-add-fold" id="bdMoreChanges"${restOpen || moreOpen ? ' open' : ''}><summary>${rest.length} more change${rest.length === 1 ? '' : 's'}</summary><ul class="bd-changes">${rest.map(line).join('')}</ul></details>` : ''}
+      <p class="muted small" style="margin:0">Up and down describe the number only, not whether a change is good or bad. Tap a number to see where it came from.</p>` : ''}
+    ${m.noEarlier.length ? `<details class="lg-add-fold" id="bdNoEarlier"${m.first ? ' open' : ''}><summary>${m.first ? `${m.noEarlier.length} result${m.noEarlier.length === 1 ? '' : 's'} on this report` : `${m.noEarlier.length} with no earlier result to compare`}</summary>
+      <ul class="bd-changes">${m.noEarlier.map(c => `<li data-bdchange="${esc(c.id)}"><span class="bd-ch-name"><b>${esc(c.name)}</b></span><span class="bd-ch-pts">${pt(c.now)}</span></li>`).join('')}</ul></details>` : ''}
+    ${sinceRef ? sourceHTML(S, sinceRef) : ''}
+    ${m.review.length ? `<div class="bd-review stack" id="bdSinceReview" role="status"><span class="small bi-note">${m.review.length} thing${m.review.length === 1 ? '' : 's'} to check before this is complete:</span><ul class="br-plain">${m.review.slice(0, 3).map(u => `<li class="small">${esc(u.text)}</li>`).join('')}</ul>
+      <button type="button" class="ghost" data-bropen="${esc(m.key)}">Review this report</button></div>` : ''}
+    <button type="button" class="ghost" data-bropen="${esc(m.key)}" id="bdSinceFull">Full list with units and ranges</button>
+  </div>`;
+}
 export function renderBloods() {
   const S = X.S, st = store(), sex = S.profile?.sex, latest = B.latestAll(st.bloods, sex), groups = groupSummary(latest), ch = B.changesSinceLast(st.bloods, sex);
   const adding = IU.active(), lastAt = latest.length ? Math.max(...latest.map(r => r.entry.at)) : null;
@@ -132,6 +185,7 @@ export function renderBloods() {
         <p class="err small" id="lgbErr" role="alert" hidden></p>
         <button type="button" class="cta" data-lgbadd>Save result</button></div></details>
     </div>
+    ${sinceHTML(S)}
     ${need.length ? `<div class="card stack" id="bdNeed"><b>Needs attention</b><div class="stack bd-need-list" style="gap:0">${need.map(needLine).join('')}</div></div>` : ''}
     <div id="brReports">${RU.reportsHTML()}</div>
     <div id="bpBloods">${bloodsHTML()}</div>
@@ -338,6 +392,9 @@ function onClick(e) {
   const st = store(), del = e.target.closest('[data-lgdel]');
   if (e.target.closest('[data-bdup]')) { uploading = !uploading || IU.active(); renderBloods(); if (uploading) $('#bdAdd')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
   const nd = e.target.closest('[data-bdneed]'); if (nd) { openNeed = openNeed === nd.dataset.bdneed ? null : nd.dataset.bdneed; return renderBloods(); }
+  { const mc = document.querySelector('#bdMoreChanges'); if (mc) moreOpen = mc.open; }
+  { const pt = e.target.closest('[data-bdpt]'); if (pt) { sinceRef = sinceRef === pt.dataset.bdpt ? null : pt.dataset.bdpt; renderBloods(); const el = $('#bdSource'); if (el) { el.scrollIntoView({ block: 'nearest' }); el.focus({ preventScroll: true }); } return; } }
+  if (e.target.closest('[data-bdptx]')) { sinceRef = null; renderBloods(); return; }
   if (IU.onClick(e) || RU.onClick(e)) return;
   const ad = e.target.closest('[data-bdaddid]'); if (ad) return openType(ad.dataset.bdaddid);
   const lp = e.target.closest('[data-bdloop]');

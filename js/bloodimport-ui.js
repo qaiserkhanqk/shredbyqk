@@ -21,6 +21,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 // Samples printed under another person's name are set aside: their rows are not listed, ticked or saved.
 const asideSet = () => new Set(draft ? I.setAside(draft, C.S().profile?.name).map(x => x.ci) : []);
+const mineCount = () => (draft?.collections || []).length - asideSet().size;
 const flat = () => { const out = asideSet(); return (draft?.collections || []).flatMap((c, ci) => (out.has(ci) ? [] : c.rows.map((r, ri) => ({ c, ci, r, ri })))); };
 const saveLabel = n => (n ? `Save ${n} confirmed` : 'Confirm a result to save');
 const sex = () => C.S().profile?.sex;
@@ -62,7 +63,7 @@ function rowHTML({ c, ci, r }, i) {
   const m = B.marker(r.id), chk = I.rowCheck(r, c), a = chk.ok ? B.assess(chk.entry, sex()) : null, serious = a?.level === 'urgent';
   const notes = r.uncertain.filter(u => (u !== 'no-lab-range' || !r.manual) && u !== 'previous-column' && u !== 'pick-date').map(u => I.UNCERTAIN_WORDS[u]).filter(Boolean);
   // What ties this value to the page (Edition 2 appendix A): its column heading, and any previous value printed beside it.
-  const col = r.column?.header ? `<span class="small muted bi-colhead" data-bicolhead>Table heading: <span class="bi-snip">${esc(r.column.header)}</span>${r.column.name ? ` Read from the <b>${esc(r.column.name)}</b> column.` : ''}</span>` : '';
+  const col = r.column?.header && (r.previous || r.choices || r.uncertain.some(u => u === 'date-column' || u === 'one-value-two-columns' || u === 'pick-date')) ? `<span class="small muted bi-colhead" data-bicolhead>Table heading: <span class="bi-snip">${esc(r.column.header)}</span>${r.column.name ? ` Read from the <b>${esc(r.column.name)}</b> column.` : ''}</span>` : '';
   const prev = r.previous ? `<span class="small bi-note" data-biprev>The ${esc(r.previous.column || 'previous')} column prints ${esc(r.previous.raw)}. It has no date on this report, so it is not saved as a result.</span>` : '';
   const picks = r.choices && r.uncertain.includes('pick-value') ? `<span class="bi-picks" role="group" aria-label="Which printed number is your ${esc(r.name)} result?">${r.choices.map((c, k) => `<button type="button" class="ghost" data-bipick="${esc(r.rid)}:${k}">${esc(c.raw)}</button>`).join('')}</span>` : '';
   const mark = r.uncertain.some(u => u !== 'no-lab-range') || serious || !chk.ok;
@@ -98,7 +99,7 @@ function asideHTML(c, ci) {
 function collectionHTML(c, ci, base) {
   const first = ci === 0;
   return `<div class="bi-col stack" data-bicol="${ci}">
-    ${draft.collections.length > 1 ? `<span class="eyebrow">Sample ${ci + 1} of ${draft.collections.length}</span>` : ''}
+    ${mineCount() > 1 ? `<span class="eyebrow">Sample ${draft.collections.filter((x, k) => k <= ci && !asideSet().has(k)).length} of ${mineCount()}</span>` : ''}
     <div class="grid2"><label class="field">Sample date<input ${first ? 'id="lgbRDate"' : ''} data-bidate="${ci}" type="date" value="${esc(c.date)}" max="${B.dayKey(Date.now())}"></label>
       <label class="field">Time (if printed)<input data-bitime="${ci}" type="time" value="${esc(c.time)}"></label></div>
     ${c.dateLine ? `<span class="bi-snip">${esc(c.dateLine)}</span>` : ''}
@@ -145,7 +146,7 @@ export function reviewHTML() {
   const others = draft.other || [];
   return `<div class="lg-review" id="lgReview"><span class="eyebrow">Check each result</span>
     ${picsHTML()}
-    <p class="small" style="margin:0">Found ${n} on ${draft.pages} page${draft.pages === 1 ? '' : 's'}${draft.collections.length > 1 ? `, from ${draft.collections.length} sample dates` : ''}. Tick each one that matches your report.</p>
+    <p class="small" style="margin:0">Found ${n} on ${draft.pages} page${draft.pages === 1 ? '' : 's'}${mineCount() > 1 ? `, from ${mineCount()} sample dates` : ''}. Tick each one that matches your report.</p>
     ${meta.truncated ? `<p class="small plan-short" style="margin:0">Read the first ${draft.pages} of ${meta.pageCount} pages. Type the rest.</p>` : ''}
     ${partScan ? '<p class="small plan-short" id="biPart" style="margin:0">Some pages of this PDF are pictures and could not be read. Check nothing is missing and add those results by hand.</p>' : ''}
     ${multi ? `<div class="bi-member stack" id="biMembers" role="status"><span class="small"><b>This file has results for ${draft.members.length} people.</b> Only results printed under your own name can be saved here.</span>

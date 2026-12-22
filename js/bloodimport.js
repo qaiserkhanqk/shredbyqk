@@ -162,7 +162,7 @@ export function planSave(log = [], draft, { now = Date.now(), profileName = '' }
     const entries = es.map(({ row, entry }) => ({ ...entry, via: row.manual ? 'typed' : 'report', confirmed: true, draw: d.draw, drawDate: c.date, ...(c.time ? { drawTime: c.time } : {}), drawConfirmed: c.oneDraw === true,
       ...(c.specimen ? { specimen: c.specimen } : {}), src: { ...(row.line ? { line: row.line } : {}), ...(row.rawValue ? { raw: row.rawValue } : {}), report: fp,
         ...(row.column ? { column: { header: row.column.header, name: row.column.name } } : {}), ...(row.previous ? { printedPrevious: { value: row.previous.value, raw: row.previous.raw, column: row.previous.column } } : {}),
-        ...(c.dateLine ? { dateLine: c.dateLine } : {}), ...(row.picked != null ? { pickedBy: 'member' } : {}) } }));
+        ...(c.dateLine ? { dateLine: c.dateLine } : {}), ...(row.page != null ? { page: row.page } : {}), ...(row.picked != null ? { pickedBy: 'member' } : {}) } }));
     // What is already saved for this sample (Edition 2, appendix C): the same report again adds nothing; a result that
     // differs from the saved one is shown as a possible match for her to decide, never merged or duplicated quietly.
     { const theirs = d.known ? out.filter(e => B.isLive(e) && e.draw === d.draw) : [], close = (a, b) => Math.abs(a.si - b.si) <= Math.max(0.01, Math.abs(b.si) * 0.005) && (a.q || '') === (b.q || '');

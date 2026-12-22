@@ -4,10 +4,11 @@
 // holds, then choose where it goes in the phone's own share sheet. Nothing is sent by the app, and never automatically.
 import * as R from './bloodreport.js';
 
-let C = null, openKey = null, share = null; // share: { key, who } while the recipient preview is open
+let C = null, openKey = null, share = null, del = null; // share: { key, who } while the recipient preview is open
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const day = d => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+// Fixed month names: the same date reads the same in every browser and beside the other blood screens (Chromium's en-GB gives "Sept", Safari "Sep").
+const day = d => { const [y, m, dd] = d.split('-').map(Number); return `${dd} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${y}`; };
 export function initReports(ctx) { C = ctx; }
 
 function shareHTML(m) {
@@ -28,7 +29,11 @@ export function reportsHTML() {
   const otherDays = [...new Set(other.map(o => o.date || ''))].sort().reverse();
   return `<div class="card stack" id="brCard"><b>Your reports</b>
     ${m ? `${R.reportHTML(m)}
-      ${share && share.key === m.key ? shareHTML(m) : `<div class="row br-actions" style="gap:10px;flex-wrap:wrap"><button type="button" class="cta" data-brpdf="${esc(m.key)}">Download the PDF</button><button type="button" class="ghost" data-brshare="${esc(m.key)}">Share a detailed copy…</button><button type="button" class="linkbtn" data-brclose>Back to the list</button></div>`}`
+      ${share && share.key === m.key ? shareHTML(m) : `<div class="row br-actions" style="gap:10px;flex-wrap:wrap"><button type="button" class="cta" data-brpdf="${esc(m.key)}">Download the PDF</button><button type="button" class="ghost" data-brshare="${esc(m.key)}">Share a detailed copy…</button><button type="button" class="linkbtn" data-brclose>Back to the list</button></div>
+        ${del === m.key ? `<div class="br-del stack" id="brDel" role="alertdialog" aria-label="Delete this sample"><p class="small" style="margin:0"><b>Delete the sample of ${esc(day(m.head.date))}?</b> All ${m.rows.length} result${m.rows.length === 1 ? '' : 's'} of it are removed from this app, from your trends and from every view. Your other samples stay. This cannot be undone here.</p>
+          <p class="small muted" style="margin:0">A PDF you already downloaded or sent is not changed: the app cannot take a copy back.</p>
+          <div class="row" style="gap:10px"><button type="button" class="cta danger" data-brdelgo="${esc(m.key)}">Delete ${m.rows.length} result${m.rows.length === 1 ? '' : 's'}</button><button type="button" class="linkbtn" data-brdelx>Keep it</button></div></div>`
+          : `<button type="button" class="linkbtn del" data-brdel="${esc(m.key)}">Delete this sample…</button>`}`}`
       : `<p class="muted small" style="margin:0">One report for each blood sample: what was measured, your lab's ranges, what changed since last time, and questions to take to your doctor. Private to you.</p>
       <ol class="br-timeline" id="brTimeline" aria-label="Blood samples on file, newest first">${cols.map(c => `<li><button type="button" class="br-tl" data-bropen="${esc(c.key)}"><span><b>${esc(day(c.date))}</b>${c.time ? ` <span class="muted small">${esc(c.time)}</span>` : ''}</span><span class="muted small">${c.n} result${c.n === 1 ? '' : 's'} · ${c.source === 'typed' ? 'typed in' : 'from a report'} · Open report</span></button></li>`).join('')}</ol>`}
     ${other.length ? `<details class="lg-add-fold" id="brOtherAll"><summary>Other results (${other.length})</summary><p class="muted small" style="margin:0">Lines from your reports that the app keeps as text. It does not score or interpret them, and a line here is not a normal result.</p>
@@ -59,6 +64,10 @@ export function onClick(e) {
     } else { download(blob, pdf.name); done('file'); C.toast('PDF saved to this phone. Send it yourself from Files.'); }
     return true;
   }
+  const dl = hit('[data-brdel]'); if (dl) { del = dl.dataset.brdel; C.rerender(); $('#brDel')?.scrollIntoView({ block: 'center' }); return true; }
+  if (hit('[data-brdelx]')) { del = null; C.rerender(); return true; }
+  const dg = hit('[data-brdelgo]');
+  if (dg) { const r = R.deleteCollection(S, dg.dataset.brdelgo, { now: Date.now() }); del = null; if (r.ok) { openKey = null; share = null; C.persist(); C.onSaved?.(); C.rerender(); C.toast(`Deleted ${r.removed} result${r.removed === 1 ? '' : 's'} of ${day(r.date)}. Copies you already downloaded or sent are not changed.`); } return true; }
   const rm = hit('[data-brotherrm]'); if (rm) { const xs = S.longevity?.otherRows || []; xs.splice(+rm.dataset.brotherrm, 1); C.persist(); C.rerender(); return true; }
   return false;
 }

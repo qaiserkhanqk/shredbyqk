@@ -3169,6 +3169,21 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 .bi-picks button { min-height: 44px; min-width: 64px; font-variant-numeric: tabular-nums; }
 .bi-colhead .bi-snip { display: inline; }
 .bi-match { border-left: 3px solid var(--warn); padding-left: 10px; }
+/* Blood results: since your last visit. Each number is a button of at least 44px that opens its source. */
+.bd-changes { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.bd-changes li { display: grid; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.bd-changes li:last-child { border-bottom: 0; }
+.bd-ch-name { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.bd-ch-pts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bd-pt { display: inline-flex; flex-direction: column; align-items: flex-start; min-height: 44px; min-width: 96px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bd-pt.on { border-color: var(--accent, currentColor); box-shadow: 0 0 0 1px var(--accent, currentColor) inset; }
+.bd-pt .data { font-variant-numeric: tabular-nums; font-weight: 700; }
+.bd-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.bd-pt { position: relative; }
+.bd-source { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.bd-src { display: grid; grid-template-columns: minmax(90px, max-content) 1fr; gap: 6px 12px; margin: 0; font-size: .9rem; }
+.bd-src dt { color: var(--muted); } .bd-src dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.bd-next { border-left: 3px solid var(--accent, currentColor); padding-left: 10px; gap: 2px; }
 .bi-aside { border: 1px dashed var(--line, currentColor); border-radius: 12px; padding: 12px; opacity: .9; }
 .bi-member.stack { gap: 6px; }
 .bi-edit { display: grid; gap: 8px; padding: 8px 0; }

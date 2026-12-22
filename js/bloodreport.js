@@ -10,6 +10,7 @@
 // better or worse. A test that is not on the report is not described at all, and the report says so. No score.
 // The monthly summary is a different thing (js/lg-ui.js) and is not part of this file. Tests: tests/bloodreport.test.mjs.
 import * as B from './bloods.js';
+import { bloodRecord } from './health-record.js';
 
 const txt = (s, n = 200) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 const longDay = d => { const [y, m, dd] = String(d).split('-').map(Number); return `${dd} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1]} ${y}`; };
@@ -94,6 +95,76 @@ function changeOf(m, e, prev, dir) {
   if (!Number.isFinite(was) || !Number.isFinite(nowV)) return null;
   const diff = Math.round((nowV - was) * 1000) / 1000, size = Math.abs(diff), unit = e.unit === '%' ? `percentage point${size === 1 ? '' : 's'}` : e.unit;
   return { diff, from: was, to: nowV, unit: e.unit, since: B.dayKey(prev.at), text: dir === 'same' ? `About the same as on ${longDay(B.dayKey(prev.at))}` : `${diff < 0 ? 'Down' : 'Up'} ${size} ${unit} since ${longDay(B.dayKey(prev.at))}` };
+}
+/* ---------- The returning member's first screen (QK one-phone brief Edition 2, §4A; 22 Dec 2026) ----------
+ * Three answers at a glance: what changed since the last visit, where each number came from, and one next step.
+ * Built only from confirmed, usable results (the same list the report, trends and body view read), so a correction or
+ * a deletion changes this at once. A test with no earlier result is listed as such; nothing is compared with a guess. */
+const refOf = e => `${e.at}|${e.id}|${e.draw || ''}`;
+const shortDay = d => { const [y, m, dd] = String(d).split('-').map(Number); return `${dd} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${y}`; };
+/**
+ * @returns null with no results, else { key, date, first, prevDates, changes: [{ id, name, now: { text, date, ref }, before: { text, date, ref },
+ *   direction, change, level }], noEarlier: [{ id, name, now }], next, review: [{ kind, text }], total, headline }
+ */
+export function sinceLast(S, { now = Date.now() } = {}) {
+  const log = S?.longevity?.bloods || [], cols = collections(log); if (!cols.length) return null;
+  const m = reportModel(S, cols[0].key, { now }); if (!m) return null;
+  const usable = B.usableLog(log).filter(B.validEntry), mine = usable.filter(e => keyOf(e) === m.key), earlier = usable.filter(e => keyOf(e) !== m.key && e.at < cols[0].at);
+  const point = (mk, e, unit) => ({ text: valText(mk, e, unit), date: B.dayKey(e.at), ref: refOf(e) });
+  const changes = [], noEarlier = [];
+  for (const r of m.rows) {
+    const e = mine.find(x => x.id === r.id && x.at === r.at) || mine.find(x => x.id === r.id); if (!e) continue;
+    const mk = B.marker(e.id), prev = earlier.filter(x => x.id === e.id).sort((x, y) => y.at - x.at)[0] || null;
+    if (!prev) { noEarlier.push({ id: r.id, name: r.name, now: point(mk, e) }); continue; }
+    changes.push({ id: r.id, name: r.name, now: point(mk, e), before: point(mk, prev, e.unit), direction: r.direction, level: r.level,
+      change: r.change ? r.change.text.replace(/ since .*$/, '').replace(/ as on .*$/, '') : 'Printed with a < or > sign, so no direction is given' });
+  }
+  const prevDates = [...new Set(changes.map(c => c.before.date))].sort();
+  const first = !changes.length;
+  const moved = changes.filter(c => c.direction === 'up' || c.direction === 'down').length;
+  return { key: m.key, date: m.head.date, first, prevDates, changes, noEarlier, next: m.next, review: m.unresolved, total: m.rows.length,
+    headline: first ? (cols.length > 1 ? `Your results of ${longDay(m.head.date)}. None of these tests has an earlier result on file, so there is nothing to compare yet.` : `Your first report: ${longDay(m.head.date)}. There is nothing to compare it with yet.`)
+      : `${prevDates.length === 1 ? shortDay(prevDates[0]) : 'Earlier results'} to ${shortDay(m.head.date)}: ${moved} of ${changes.length} result${changes.length === 1 ? '' : 's'} moved.` };
+}
+/** Where one number came from: the saved source details of a point (ref from sinceLast or pointsOf). null when it is no longer on file. */
+export function sourceOf(S, ref) {
+  const log = S?.longevity?.bloods || [], e = B.usableLog(log).find(x => refOf(x) === ref); if (!e) return null;
+  const rec = bloodRecord(e, { S, log }), mk = B.marker(e.id), src = e.src || {};
+  return { ref, id: e.id, name: mk.name, value: valText(mk, e), date: B.dayKey(e.at), dateWords: longDay(B.dayKey(e.at)), time: e.drawTime || '', specimen: e.specimen || '',
+    how: rec.source.text, method: rec.method.text, printed: src.line || '', printedValue: src.raw || '', column: src.column || null, dateLine: src.dateLine || '', page: src.page ?? null,
+    printedPrevious: src.printedPrevious || null, pickedBy: src.pickedBy || '', range: rangeText(mk, e), verification: rec.verification.text, quality: rec.quality.notes,
+    corrections: rec.corrections.map(c => ({ text: `${c.q ? c.q + ' ' : ''}${c.value} ${c.unit}`, date: c.date, why: c.why === 'corrected' ? 'replaced by a correction' : 'not the value you chose', changedAt: c.changedAt })),
+    documentKept: false };
+}
+/** Every dated value of one test, oldest first, each with the ref that opens its source. */
+export function pointsOf(S, id) {
+  const mk = B.marker(id); if (!mk) return [];
+  return B.usableLog(S?.longevity?.bloods || []).filter(e => e.id === id && B.validEntry(e)).sort((a, b) => a.at - b.at).map(e => ({ ref: refOf(e), date: B.dayKey(e.at), text: valText(mk, e), unit: e.unit, value: e.value, si: e.si }));
+}
+
+/**
+ * Delete one blood sample for good (Edition 2 §4A step 4). Every saved result of it, including values that were
+ * corrected or not chosen, is replaced by a marker that holds no value, unit, range or printed line: only which test
+ * and sample it was and when it was deleted. The marker is what stops an older copy of the app (another window, a
+ * phone that was offline) from writing the results back. Lines kept as text for that sample go too.
+ * The app cannot reach a PDF that was already downloaded or sent: it says so and never promises otherwise.
+ * @returns {{ ok, removed: number, date }} `S` is changed in place.
+ */
+export function deleteCollection(S, key, { now = Date.now() } = {}) {
+  const lg = S?.longevity, log = lg?.bloods || [], col = collections(log).find(c => c.key === key); if (!col) return { ok: false, removed: 0, date: '' };
+  const hit = e => e && !e.erased && !e.demo && keyOf(e) === key;
+  const imports = new Set(log.filter(hit).map(e => e.src?.report).filter(Boolean)), n = log.filter(e => hit(e) && B.isLive(e)).length;
+  lg.bloods = log.map(e => (hit(e) ? { id: e.id, at: e.at, ...(e.draw ? { draw: e.draw } : {}), ...(e.drawDate ? { drawDate: e.drawDate } : {}), deletedAt: now, erased: true } : e));
+  // Text lines of that sample: those saved by the same import for that date, and any with that date when nothing else is left on it.
+  const dayLeft = collections(lg.bloods).some(c => c.date === col.date);
+  if (lg.otherRows) lg.otherRows = lg.otherRows.filter(o => !((o.date || '') === col.date && (imports.has(o.import) || !dayLeft)));
+  if (lg.reports) lg.reports = lg.reports.map(r => (r.draws?.includes(col.draw) ? { ...r, draws: r.draws.filter(d => d !== col.draw), deletedDraws: (r.deletedDraws || 0) + 1 } : r));
+  // What the app worked out FROM that sample goes with it: the dated notes of plan changes it led to ("results from
+  // 10 Dec") and their cards. The caller then recalculates the plan from the results that remain (onSaved).
+  const bp = S.bloodPlan, ofDay = d => d != null && !dayLeft && B.dayKey(d) === col.date;
+  if (bp) { if (bp.history) bp.history = bp.history.filter(h => !ofDay(h.day)); if (bp.cards) bp.cards = bp.cards.filter(c => !ofDay(c.day)); }
+  (lg.deletions ||= []).push({ at: now, date: col.date, n }); lg.deletions = lg.deletions.slice(-50);
+  return { ok: true, removed: n, date: col.date };
 }
 const rank = l => ({ urgent: 4, review: 3, outside: 2, 'no-range': 1 }[l] || 0);
 const DIR = { up: 'up', down: 'down', same: 'about the same' };

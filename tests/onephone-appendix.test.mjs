@@ -276,5 +276,85 @@ const snapshot = S => JSON.stringify(B.usableLog(S.longevity.bloods).map(e => [e
   }
 }
 
+/* ============================== 4A steps 2 to 4 on the saved record: what changed, source, correction, deletion ============================== */
+{
+  const R = await import('../js/bloodreport.js'), HR = await import('../js/health-record.js'), { merge3 } = await import('../js/store.js').catch(() => ({ merge3: null }));
+  const fs = await import('node:fs'), { pdfLines } = await import('../js/pdftext.js'), DIR = new URL('./fixtures/lab-pdf/', import.meta.url);
+  const S = state();
+  ok('no results: there is no "since last visit" (nothing is shown as zero or as fine)', R.sinceLast(S, { now: NOW }) === null);
+  const add = async (name, at) => { const out = await pdfLines(fs.readFileSync(new URL(name, DIR))), d = tick(I.draftFrom(out.lines, { now: at, source: 'pdf', pages: out.pages, pageOf: out.pageOf })); return I.applySave(S, d, { now: at }); };
+  await add('visit-2026-09-10.pdf', NOW - 3 * 864e5);
+  const one = R.sinceLast(S, { now: NOW });
+  ok('first visit: said to be the first report, with nothing compared', one.first === true && one.changes.length === 0 && one.noEarlier.length === 7 && /first report/i.test(one.headline) && /nothing to compare/i.test(one.headline), one.headline);
+  ok('first visit: still one next step', !!one.next?.label && !!one.next.why, one.next);
+  await add('visit-2026-12-10.pdf', NOW);
+  const two = R.sinceLast(S, { now: NOW }), h = two.changes.find(c => c.id === 'hba1c');
+  ok('second visit: HbA1c shows both dated values', h && /6\.3 %/.test(h.before.text) && h.before.date === '2026-09-10' && /5\.7 %/.test(h.now.text) && h.now.date === '2026-12-10', h);
+  ok('second visit: down 0.6 percentage points', h.direction === 'down' && /Down 0\.6 percentage points/.test(h.change), h.change);
+  ok('second visit: the headline names both dates', /10 Sep 2026 to 10 Dec 2026/.test(two.headline) && two.first === false, two.headline);
+  { // a unit changed between visits (mg/dL in September, mmol/L in December): compared in this visit's unit, never number against number
+    const g = two.changes.find(c => c.id === 'glucose');
+    ok('second visit: glucose 112 mg/dL is shown in mmol/L beside 5.4 mmol/L', g && /mmol\/L/.test(g.before.text) && /mmol\/L/.test(g.now.text) && /^6\.2 /.test(g.before.text) && g.direction === 'down', g);
+  }
+  const src = R.sourceOf(S, h.now.ref), srcOld = R.sourceOf(S, h.before.ref);
+  ok('tap the December number: its printed line, the column it was read from, the date line and the page', src && /HbA1c 5\.7 6\.3 %/.test(src.printed) && src.printedValue === '5.7' && src.column?.name === 'Current' && /Test Current Previous Unit Reference/.test(src.column.header) && /10 Dec 2026/.test(src.dateLine) && src.page === 1 && src.printedPrevious?.raw === '6.3', src);
+  ok('tap the September number: a different line, date line and source file', srcOld && /HbA1c 6\.3 %/.test(srcOld.printed) && /10-Sep-2026/.test(srcOld.dateLine) && srcOld.date === '2026-09-10', srcOld);
+  ok('source details say who checked it and that no clinician reviewed it, and that the file was not kept', /Confirmed by you/.test(src.verification) && /Not reviewed by a clinician/.test(src.verification) && src.documentKept === false, src.verification);
+  ok('every number on the screen traces to a saved result', [...two.changes.flatMap(c => [c.now, c.before]), ...two.noEarlier.map(c => c.now)].every(p => R.sourceOf(S, p.ref)?.printed));
+  ok('the timeline of one test: both points, oldest first, each with its source', JSON.stringify(R.pointsOf(S, 'hba1c').map(p => [p.date, p.value])) === '[["2026-09-10",6.3],["2026-12-10",5.7]]' && R.pointsOf(S, 'hba1c').every(p => R.sourceOf(S, p.ref)));
+  // --- step 3: correct December 5.7 → 5.8 (a synthetic correction) ---
+  const old = S.longevity.bloods.find(e => B.isLive(e) && e.id === 'hba1c' && B.dayKey(e.at) === '2026-12-10');
+  { const { superseded, supersededWhy, ...keep } = old; S.longevity.bloods = B.correctEntry(S.longevity.bloods, old, { ...keep, si: 5.8, value: 5.8 }, NOW + 60e3); }
+  const three = R.sinceLast(S, { now: NOW + 60e3 }), h3 = three.changes.find(c => c.id === 'hba1c');
+  ok('after the correction: 5.8 % now, down 0.5 percentage points; September unchanged', /5\.8 %/.test(h3.now.text) && /6\.3 %/.test(h3.before.text) && h3.before.date === '2026-09-10' && /Down 0\.5 percentage points/.test(h3.change), h3);
+  const rep3 = R.reportModel(S, null, { now: NOW + 60e3 }), row3 = rep3.rows.find(r => r.id === 'hba1c');
+  ok('after the correction: the report and a new PDF show 5.8, not 5.7', /5\.8/.test(row3.value) && row3.corrected === true && !rep3.rows.some(r => r.id === 'hba1c' && /5\.7/.test(r.value)) && (() => { const pdf = R.reportPDF(rep3); const t = Buffer.from(pdf.bytes).toString('latin1'); return /5\.8/.test(t) && !/HbA1c[^\n]{0,40}5\.7 %/.test(t); })(), row3);
+  const src3 = R.sourceOf(S, h3.now.ref);
+  ok('after the correction: the source keeps the printed line and the earlier value as history', /HbA1c 5\.7 6\.3 %/.test(src3.printed) && src3.corrections.length === 1 && /5\.7 %/.test(src3.corrections[0].text) && /correction/.test(src3.corrections[0].why) && src3.quality.some(q => /corrected by you/.test(q)), src3);
+  ok('after the correction: the shared record has exactly two HbA1c values, 6.3 and 5.8', JSON.stringify(HR.historyOf(HR.bloodRecords(S), 'hba1c').points.map(p => [p.date, p.value])) === '[["2026-09-10",6.3],["2026-12-10",5.8]]');
+  ok('after the correction: the old 5.7 drives nothing (not in the usable list)', !B.usableLog(S.longevity.bloods).some(e => e.id === 'hba1c' && e.value === 5.7));
+  // --- step 4: delete the second draw ---
+  S.bloodPlan = { changes: {}, cards: [{ id: 'c1', at: NOW, day: Date.parse('2026-12-10T12:00:00'), added: [] }, { id: 'c0', at: NOW - 9e7, day: Date.parse('2026-09-10T12:00:00'), added: [] }],
+    history: [{ at: NOW, day: Date.parse('2026-12-10T12:00:00'), lines: [{ kind: 'removed', text: 'synthetic line from December' }] }, { at: NOW - 9e7, day: Date.parse('2026-09-10T12:00:00'), lines: [{ kind: 'doctor', text: 'synthetic line from September' }] }] };
+  const stale = JSON.parse(JSON.stringify(S)); // a copy of the app that was left open before the deletion
+  const key = R.collections(S.longevity.bloods)[0].key, del = R.deleteCollection(S, key, { now: NOW + 120e3 });
+  ok('delete the December sample: 7 results removed', del.ok && del.removed === 7 && del.date === '2026-12-10', del);
+  const four = R.sinceLast(S, { now: NOW + 120e3 });
+  ok('after the deletion: September remains and the comparison is gone', four.date === '2026-09-10' && four.first === true && four.changes.length === 0 && JSON.stringify(live(S, 'hba1c')) === JSON.stringify([['2026-09-10', 6.3, '%']]), [four.date, four.changes.length]);
+  ok('after the deletion: no December value, printed line or correction is left in the stored record', S.longevity.bloods.filter(e => e.erased).length === 8 && S.longevity.bloods.filter(e => e.erased).every(e => Object.keys(e).sort().join() === 'at,deletedAt,draw,drawDate,erased,id') && !S.longevity.bloods.some(e => !e.erased && B.dayKey(e.at) === '2026-12-10') && !/10 Dec 2026|Current Previous/.test(JSON.stringify(S.longevity)), [S.longevity.bloods.filter(e => e.erased).length, JSON.stringify(S.longevity).match(/.{30}(10 Dec 2026|Current Previous).{30}/)?.[0]]);
+  ok('after the deletion: plan notes and cards that came from the December sample are gone; September\'s stay', S.bloodPlan.history.length === 1 && /September/.test(S.bloodPlan.history[0].lines[0].text) && S.bloodPlan.cards.length === 1 && S.bloodPlan.cards[0].id === 'c0', S.bloodPlan);
+  ok('after the deletion: the report list has one sample and the shared record one HbA1c', R.collections(S.longevity.bloods).length === 1 && HR.bloodRecords(S).filter(r => r.id === 'hba1c').length === 1);
+  ok('after the deletion: a number that was on screen no longer opens a source', R.sourceOf(S, h3.now.ref) === null);
+  if (merge3) { // the stale copy changes something else and saves: the stored (deleted) state is merged with it
+    const base = JSON.parse(JSON.stringify(stale)); stale.profile.name = 'Test Member Alpha'; stale.longevity.note = 'changed elsewhere';
+    const merged = merge3(base, stale, JSON.parse(JSON.stringify(S)));
+    ok('a stale copy of the app saving later does not bring the deleted sample back', JSON.stringify(B.usableLog(merged.longevity.bloods).filter(e => e.id === 'hba1c').map(e => [B.dayKey(e.at), e.value])) === '[["2026-09-10",6.3]]' && R.collections(merged.longevity.bloods).length === 1, B.usableLog(merged.longevity.bloods).map(e => [e.id, e.value]));
+    // …even if that stale copy had corrected a December value itself before saving.
+    const stale2 = JSON.parse(JSON.stringify(base)), e2 = stale2.longevity.bloods.find(e => B.isLive(e) && e.id === 'glucose' && B.dayKey(e.at) === '2026-12-10'); e2.value = 5.5; e2.si = 5.5;
+    const merged2 = merge3(base, stale2, JSON.parse(JSON.stringify(S)));
+    ok('…nor does a stale copy that had edited a result of the deleted sample', !B.usableLog(merged2.longevity.bloods).some(e => B.dayKey(e.at) === '2026-12-10') && R.collections(merged2.longevity.bloods).length === 1, B.usableLog(merged2.longevity.bloods).filter(e => B.dayKey(e.at) === '2026-12-10').map(e => [e.id, e.value]));
+  } else console.log('note: js/store.js could not be loaded in Node, so the stale-copy merge is covered by the browser test only');
+  // Importing the December file again after deleting it is her own new act: it comes back as a fresh sample.
+  await add('visit-2026-12-10.pdf', NOW + 180e3);
+  ok('re-adding the deleted report herself brings it back once', JSON.stringify(live(S, 'hba1c')) === JSON.stringify(WANT) && R.collections(S.longevity.bloods).length === 2, live(S, 'hba1c'));
+}
+
+/* ============================== 4A step 5: a second account on the same phone ============================== */
+// The app's rule (js/owner.js): while one person's history is on the phone, another account is refused outright, so it
+// never sees the first person's files, drafts, values or previews. Only "Delete all my data" frees the phone.
+{
+  const O = await import('../js/owner.js');
+  const S = state(); S.ownerUid = 'uid-alpha'; importLines(S, DEC);
+  const draft = I.draftFrom(SEP, { now: NOW }); I.keepDraft(S, draft);
+  ok('blood results count as personal data that blocks another account', O.personalKeys(S).includes('longevity') && O.hasData(S));
+  ok('a second account is refused while her results are on the phone', O.claim(S, 'uid-bravo') === 'other' && S.ownerUid === 'uid-alpha');
+  for (const [label, lg] of [['only an unsaved draft', { importDraft: draft }], ['only lines kept as text', { otherRows: [{ line: 'Urine Ketones Negative', date: '2026-09-10' }] }], ['only the log of copies made', { shareLog: [{ at: NOW, date: '2026-12-10', recipient: 'Dr Test' }] }], ['only deletion markers', { bloods: [{ id: 'hba1c', at: NOW, deletedAt: NOW, erased: true }] }]]) {
+    const T = { profile: {}, ownerUid: 'uid-alpha', longevity: lg };
+    ok(`…also when the phone holds ${label}`, O.claim(T, 'uid-bravo') === 'other', O.personalKeys(T));
+  }
+  const wiped = { profile: {} };
+  ok('after "Delete all my data" the next person can connect, to an empty record', O.claim(wiped, 'uid-bravo') === 'ok' && !wiped.longevity);
+}
+
 console.log(`onephone-appendix: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
