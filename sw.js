@@ -109,7 +109,7 @@ const SHELL = [
   'js/combine/ui.js',
   'js/combine/flow.js',
   'js/compat-check.js',
-  'js/cycle/adjust.js',
+  'js/cycle/adjust.js', 'js/cycle/ahead.js', 'js/cycle/calendar.js', 'js/cycle/glance.js', 'js/cycle/restore.js', 'js/cycle/overview-ui.js',
   'js/cycle/asks.js',
   'js/cycle/checkins.js',
   'js/cycle/comfort.js',
