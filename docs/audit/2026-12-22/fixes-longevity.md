@@ -126,3 +126,5 @@ Each pack is generated from the code (`tools/clinical-review-*.mjs`), so the wor
 - UAE pharmacy status of each active was taken from the app's own list and R2, not from the regulator's database.
 - Nothing was pushed, deployed or installed on a phone.
 - Research reports R1 and R3 were read for this area: nothing in them changes a Longevity rule. R3 gives no WHO ferritin cut-off, so none was added.
+- One browser check still fails and was left alone: `tests/screens-ui.cjs` "Nutrition: progress, plan and supplements first…". It is on the Nutrition screen, which this branch does not touch.
+- `~/business/learnings.md` was not written to: this build's rules keep all writing inside the worktree.
