@@ -35,7 +35,10 @@ check('patches, sudden loss, sore scalp, eyebrows, hairline each escalate', ['pa
 check('hair loss + irregular periods → hormone flag (and the text names no condition)', H.redFlags({ ...base, concerns: ['thinning'], other: ['periods'] }).includes('hormone') && !/PCOS|alopecia|polycystic/i.test(Object.values(H.DOCTOR_LINES).join(' ')));
 check('irregular periods without hair loss: no hormone flag', !H.redFlags({ ...base, other: ['periods'] }).includes('hormone'));
 check('3 months or more of shedding → flag', H.redFlags({ ...base, howLong: 'gt3m' }).includes('long'));
-const high = [...Array(15)].map((_, i) => ({ at: NOW - (14 - i) * WEEK, n: i < 3 ? 10 : 30 }));
+// 22 Dec 2026: the 15 weekly counts end the day before the real clock, not at the fixed NOW above. redFlags takes no
+// clock and looks at "the last 12 weeks" from the real one, so counts ending on 9 Dec 2026 would have stopped raising
+// the flag in January 2027 (fewer than 10 of them left inside the 12 weeks).
+const END = Date.now() - DAY, high = [...Array(15)].map((_, i) => ({ at: END - (14 - i) * WEEK, n: i < 3 ? 10 : 30 }));
 check('counts well above their own start for 12 weeks → flag', H.redFlags(base, high).includes('counts') && !H.redFlags(base, high.slice(0, 8)).includes('counts'));
 
 // Biotin and supplements

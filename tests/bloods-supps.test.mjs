@@ -117,10 +117,13 @@ const top = c => { const xs = (c.supplement?.dose || '').replace(/,/g, '').match
 {
   const e = (id, si, at) => ({ id, si, unit: 'nmol/L', at: Date.parse(at), lo: 50, hi: 150 });
   const S = { profile: { sex: 'male', age: 30 }, longevity: { bloods: [e('vitd', 30, '2026-06-01')] } };
-  let c = SUPP.fromBloods(BP.getBloodsSignals(S), { age: 30 })[0];
+  // 22 Dec 2026: the clock is given (10 Dec 2026). Left to the real clock, the June 2026 result turned "over a year
+  // old" in June 2027 and the card became a retest, not a top-up.
+  const at = Date.parse('2026-12-10T12:00:00');
+  let c = SUPP.fromBloods(BP.getBloodsSignals(S, at), { age: 30 })[0];
   ok('blood log: low vitamin D → top-up', c?.kind === 'topup', c);
   S.longevity.bloods.push(e('vitd', 95, '2026-09-01'));
-  c = SUPP.fromBloods(BP.getBloodsSignals(S), { age: 30 })[0];
+  c = SUPP.fromBloods(BP.getBloodsSignals(S, at), { age: 30 })[0];
   // 13 Dec 2026 review (clinical.md): no previous low result authorises a dose; back in range → no dose.
   ok('…after the retest, back in range → no dose, a pharmacist line', c?.kind === 'stepdown' && !c.supplement, c);
 }

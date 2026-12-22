@@ -70,10 +70,13 @@ const lib = { squat: { muscles: ['Quads', 'Glutes'] }, curl: { muscles: ['Biceps
 const now = Date.parse('2026-12-17T21:00:00+04:00');
 check('progress counts logged sets whose main muscle is the group, not demo sets', AV.groupProgress(S, lib, 'Quads', now).sets === 2, AV.groupProgress(S, lib, 'Quads', now));
 check('progress ignores sets older than 28 days', AV.groupProgress({ sessions: [{ ex: 'squat', at: now - 29 * 864e5 }] }, lib, 'Quads', now).sets === 0);
-const info = AV.infoFor('vastus lateralis|L', { S, lib });
+// 22 Dec 2026: infoFor takes no clock and counts "the last 28 days" from the real one, so the fixed December 2026 sets
+// above would have dropped out in January 2027. The same four sets, dated two days before the real clock.
+const Sreal = { sessions: S.sessions.map(s => ({ ...s, at: Date.now() - 2 * 864e5 })) };
+const info = AV.infoFor('vastus lateralis|L', { S: Sreal, lib });
 check('info: what it does comes from the group', /Straightens the knee/.test(info.does));
 check('info: marked pending physiotherapist review', info.review === 'pending review');
-check('info: progress is the group total and says so', /whole group/.test(info.progress), info.progress);
+check('info: progress is the group total and says so', /^2 logged sets for Quads .*whole group/.test(info.progress), info.progress);
 check('info: no origin, insertion or innervation fields', !['origin', 'insertion', 'innervation', 'nerve'].some(k => k in info));
 check('info: a bone gets a plain line and no exercise list', AV.infoFor('femurL').does && AV.infoFor('femurL').todo.length === 0);
 check('info: an unknown id gives null', AV.infoFor('nope') === null);
