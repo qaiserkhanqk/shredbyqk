@@ -60,7 +60,7 @@ const keepCopy = raw => {
     return true;
   } catch (e) { console.warn('could not keep a copy of unreadable saved data', e); return false; }
 };
-// Stores the app creates on first use with `S.x ||= {}` or `S.x ||= []` (derived from the source; tests/store-recover
+// Stores the app creates on first use, as in `S.food ||= {}` or `S.readiness ||= []` (derived from the source; tests/store-recover
 // keeps this list in step). A saved value of the wrong kind there would stop the app at start ("cannot create
 // property … on number"), so it is treated as damaged: dropped from the working copy, kept in the unreadable copy.
 const LAZY_OBJECTS = 'acq acts beauty bioScan board bowls brain brainCheck calmPrefs care cloud commit dayBrain exNotes faith feedback food goals gut gutGuide health hearing help jointKeep khatam lg life longevity measure memory mindAdapt mindTools modelCoverage opps prefs prog ramadanPins reader rehab remember remindShown reported reports romTyp run runPrivacy runSocial senses skin skinCheck suppCheck ticks totals trainAsk validation weekTargets'.split(' ');

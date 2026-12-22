@@ -94,8 +94,10 @@ const scan = () => {
       S.sessions = [{ at: now - 2 * day, ex: 'squat', name: 'Squat', reps: 5, manual: true }, { at: now - 2 * day + 60e3, ex: 'bench', reps: 8, kg: null, manual: true }, { at: now - 9 * day, ex: 'row', name: 'Row', reps: 10, kg: 40, manual: true }];
       S.checkins = [{ at: now - day }, { at: now - 3 * day }];
       S.readiness = [{ at: now - day }, { at: now - 2 * day, sleep: null, energy: undefined }];
-      S.food = { ...(S.food || {}), log: [{ id: 'x1', at: now - 3600e3, meal: 'Lunch', source: 'search', ref: { t: 'dish', id: 'chicken_karahi' }, opts: { servings: 1 }, name: 'Chicken karahi', label: '1 katori' }, { id: 'x2', at: now - day, meal: 'Dinner', source: 'search', ref: { t: 'dish', id: 'roti' }, opts: { servings: 1 }, name: 'Roti', label: '1 roti', kcal: 120, protein: null, carbs: null, fat: null }], weights: [{ at: now - 2 * day }, { at: now - 10 * day, kg: 70 }], water: {}, steps: {} };
-      // Every meal keeps its food reference (the app never writes one without); only the numbers are missing here.
+      S.food = { ...(S.food || {}), log: [{ id: 'x1', at: now - 3600e3, meal: 'Lunch', source: 'search', ref: { t: 'dish', id: 'chicken_karahi' }, opts: { servings: 1 }, name: 'Chicken karahi', label: '1 katori', kcal: 320, protein: null, carbs: null, fat: null, unknown: ['protein', 'carbs', 'fat'] }, { id: 'x2', at: now - day, meal: 'Dinner', source: 'search', ref: { t: 'dish', id: 'roti' }, opts: { servings: 1 }, name: 'Roti', label: '1 roti', kcal: 120, protein: null, carbs: null, fat: null }], weights: [{ at: now - 2 * day }, { at: now - 10 * day, kg: 70 }], water: {}, steps: {} };
+      // Every meal keeps its food reference and its calories (the app never writes a meal without either); the other
+      // numbers are missing, as for a scanned product whose label lacks them. A meal with no calorie value at all shows
+      // "NaN kcal" in the Food log: listed in docs/roadmap/reliability.md, not exercised here.
       S.workoutNotes = [{ at: now - 2 * day }]; S.feels = [{ at: now - 2 * day }];
       saved[KEY] = JSON.stringify(S);
       const c = await context(), p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(`${e.message} @ ${(e.stack || '').split('\n').slice(1, 3).map(l => l.trim().replace(/https:\/\/shred\.local\//, '')).join(' < ')}`));

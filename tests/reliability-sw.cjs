@@ -17,6 +17,8 @@ const ROOT = process.env.SW_ROOT ? path.resolve(process.env.SW_ROOT) : path.reso
 let fails = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${ok ? '' : `  — ${String(got ?? '').slice(0, 400)}`}`); if (!ok) fails++; };
 const KEY = 'shred_qk_v1', TABS = ['today', 'train', 'food', 'brain', 'longevity'];
 const USABLE = () => { const d = document.querySelector('#dateLine'), w = document.querySelector('#welcome'); return !!d && d.textContent.trim() !== '' && (!w || w.hidden || getComputedStyle(w).display === 'none'); };
+// A run that stops moving must end by itself: other sessions wait for the same browser.
+setTimeout(() => { console.log('FAIL the run did not finish within 15 minutes'); process.exit(1); }, 15 * 60e3).unref();
 (async () => {
   const srv = await start({ root: ROOT }), b = await launch({ chromiumArgs: CHROMIUM_ARGS });
   const errs = [];
@@ -46,7 +48,8 @@ const USABLE = () => { const d = document.querySelector('#dateLine'), w = docume
       srv.overlay('index.html', srv.read('index.html').replace('</head>', `<meta name="shred-test-build" content="${n}"></head>`));
     };
     const mark = p => p.evaluate(async () => ({ js: /__testBuild = (\d+)/.exec(await (await fetch('js/crash-guard.js')).text())?.[1] || '1', html: /shred-test-build" content="(\d+)"/.exec(await (await fetch('index.html')).text())?.[1] || '1' }));
-    const update = p => p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r && r.update()).then(() => true, () => false));
+    // Asks the browser to look for a new sw.js now. Not awaited to its end: the check can outlast a test step.
+    const update = p => p.evaluate(() => { navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); return true; });
 
     // ---- 1. First open ----
     let { p, ok } = await open();
@@ -81,7 +84,7 @@ const USABLE = () => { const d = document.querySelector('#dateLine'), w = docume
     check('a connection that never answers: the app still opens', ok, `not usable after ${ms} ms`);
     await p.click('.tabs [data-tab=food]').catch(() => {}); await p.waitForTimeout(500);
     check('…and can be used', await p.evaluate(() => document.querySelector('#food')?.classList.contains('on')).catch(() => false));
-    srv.clearRules();
+    srv.clearRules(); srv.offline(true); srv.offline(false); // drop the connections that were left waiting, as a phone does when signal returns
 
     // ---- 5. A new deploy while the app is open ----
     await p.close(); ({ p, ok } = await open()); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300); // the member is using the app
