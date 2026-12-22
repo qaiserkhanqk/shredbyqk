@@ -11,7 +11,10 @@
 import { liftClass } from './progression.js';
 
 export const YOUTH = Object.freeze({ minReps: 6, maxStep: 0.1, reps: '6-8' });
-export const isYouth = p => +p?.age > 0 && +p.age < 18;
+// 23 Dec 2026 (audit finding 1): a profile with NO age on file gets these limits too, the stricter of the two rule
+// sets [J], until an age is added (Home asks once, js/laterq.js). An "18+" sign-up band counts as adult. No profile at
+// all (a library call) is unchanged.
+export const isYouth = p => (+p?.age > 0 ? +p.age < 18 : !!p && typeof p === 'object' && p.ageBand !== '18+');
 
 const SPEC = /^(\d+)(?:-(\d+))?$/;
 /** Reps text for a loaded exercise in a youth plan: under 6 becomes "6-8"; anything else unchanged. */

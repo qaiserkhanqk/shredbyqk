@@ -3418,3 +3418,15 @@ ol.br-plain { list-style: decimal; }
 .br-actions .cta, .br-actions .ghost { min-height: 48px; }
 /* Check-in slider not answered yet (js/checkin-entry.js): quieter until it is moved. */
 input[type="range"][data-unanswered] { opacity: .55; }
+
+/* ---------- Audit fixes, 23 Dec 2026 (journey): health question, safety check, Health profile, body ask, Me sections ---------- */
+#obHealth .chips-wrap, #hpBody .chips-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+#obHealth .mchip, #hpBody .mchip { min-height: 44px; }
+#obHealth h2 { font-size: 1.35rem; line-height: 1.25; }
+.hp-meds { width: 100%; min-height: 48px; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; }
+.hp-safe button { min-height: 48px; }
+.hp-safe button[aria-disabled="true"] { opacity: .75; }
+.hp-hold { border-left: 3px solid var(--warn, #d9822b); padding-left: 10px; margin: 0; }
+dialog.body-ask { width: min(92vw, 420px); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--text); padding: 18px; }
+dialog.body-ask::backdrop { background: rgba(0, 0, 0, .55); }
+dialog.body-ask input { min-height: 48px; }

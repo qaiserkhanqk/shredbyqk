@@ -252,6 +252,12 @@ import { readFlags, setFlag } from './cycle/flags.js';
 import { cycleOffered, cycleHomeCard, cycleEntry, cycleSwitchShown, cycleHidden } from './cycle/visibility.js'; // one Cycle visibility rule (journey brief check 19, 19 Dec 2026)
 import * as journey from './journey.js';
 import * as laterq from './laterq.js';
+// Audit fixes, 23 Dec 2026 (journey): the health question, the safety check, who the plan is for, exercise limits.
+import * as HIU from './health-intake-ui.js';
+import * as HI from './health-intake.js';
+import * as PERSON from './person.js';
+import { carryLimitation, injuriesOf, limitLine } from './limits.js';
+import { doctorHold } from './exercise-safety.js';
 import * as ASK from './askbudget.js';
 import * as HEAR from './hear.js';
 import { daysFrom as QS_days, tempStrength, expireTemp, acceptTemp } from './quickstart.js';
@@ -638,6 +644,7 @@ function tab(id, how) {
   if (id === 'help') { try { renderHelp(); } catch (e) { console.warn('help', e); } const ur = $('#helpUr'); if (ur) ur.textContent = localHelp('ur'); } // Urdu line kept from Home's old help card (19 Dec 2026)
   if (id === 'talk') try { renderTalk(); } catch (e) { console.warn('talk', e); }
   if (id === 'progress') try { renderMembership(); renderRemember(); } catch (e) { console.warn('remember', e); }
+  if (id === 'progress') try { HIU.renderCard(); } catch (e) { console.warn('health profile', e); }
   if (id === 'progress' || id === 'brain') { // "Review my body" (js/twin/): only when its switch is on; nothing loads otherwise
     if (bodyReviewOn(S)) twinMod().then(m => { if (!document.getElementById(id)?.classList.contains('on')) return; if (id === 'progress') m.entry(twinHost()); else m.brainCard(twinHost()); }).catch(e => console.warn('body review', e));
     else twinUI?.removeEntry();
@@ -1181,7 +1188,7 @@ function renderBloodDue() {
 // the card until tomorrow; "Not now" asks again another day, and after two of those it stops (it stays in Settings).
 // Topics the person actually answered (not defaults filled in by a skipped sign-up): never asked again on Home.
 const markAsked = k => { (S.profile.asked ||= {})[k] = Date.now(); };
-function laterCtx() { return { profile: S.profile, area: S.profile.area, hybrid: S.profile.goal === 'hybrid', athlete: S.athlete, postureDone: !!S.posture?.at, bloodsDone: !!(S.bloods?.results?.length || S.bloods?.panels?.length || S.labs?.length) }; }
+function laterCtx() { return { healthOpen: HI.needsAsk(S), askSex: PERSON.askSex(S.profile), askAge: PERSON.askAge(S.profile), profile: S.profile, area: S.profile.area, hybrid: S.profile.goal === 'hybrid', athlete: S.athlete, postureDone: !!S.posture?.at, bloodsDone: !!(S.bloods?.results?.length || S.bloods?.panels?.length || S.labs?.length) }; }
 function renderLaterQ() {
   const box = $('#laterQ'); if (!box) return;
   // One optional question a day across Home and "Did you train?", none on day one (js/askbudget.js). "Did you train?"
@@ -1197,8 +1204,9 @@ function renderLaterQ() {
     diet: () => [['balanced', 'Balanced'], ['protein', 'More protein'], ['lowcarb', 'Lower carb'], ['lowfat', 'Lower fat']].map(([k, l]) => chip(k, l)),
     style: () => [['strength', 'Strength'], ['pilates', 'Pilates'], ['both', 'Both']].map(([k, l]) => chip(k, l)),
     sport: () => [chip('none', 'No'), ...sportplay.playSports().map(sp => chip(sp.id, `${sp.icon} ${sp.name}`))],
+    sex: () => [chip('woman', 'Woman'), chip('man', 'Man'), chip('other', 'Other or prefer not to say')], // 23 Dec 2026: asked once when never answered (js/person.js)
   };
-  const body = q.action ? `<button class="cta" type="button" data-lq="go">${q.id === 'posture' ? 'Check how I stand' : 'Add my results'}</button>`
+  const body = q.action ? `<button class="cta" type="button" data-lq="go">${q.id === 'posture' ? 'Check how I stand' : q.id === 'health' ? 'Answer now' : q.id === 'age' ? 'Add my age' : 'Add my results'}</button>`
     : picks[q.id] ? `<div class="ob-pick" role="group" aria-label="${esc(q.title)}">${picks[q.id]().join('')}</div>` : scale();
   box.innerHTML = `<div class="later-row"><span class="eyebrow">One quick question</span><button type="button" class="linkbtn" data-lq="skip">Not now</button></div><b>${esc(q.title)}</b><span class="muted small">${esc(q.why)}</span>${body}`;
   box.onclick = e => {
@@ -1210,13 +1218,17 @@ function renderLaterQ() {
       else if (q.id === 'activity') { S.profile.stepsBand = v.split(':')[0]; markAsked('activity'); }
       else if (q.id === 'diet') { S.profile.dietStyle = v; markAsked('diet'); }
       else if (q.id === 'style') S.profile.trainStyle = v;
+      else if (q.id === 'sex') { S.profile.gender = v; S.profile.sexGiven = v !== 'other'; if (v !== 'other') { S.profile.sex = v === 'woman' ? 'female' : 'male'; if ($('#pSex')) $('#pSex').value = S.profile.sex; } }
       else if (q.id === 'sleep' || q.id === 'stress') { const n = +v; S.profile[q.id + 'Score'] = n; (S.mindLog ||= []).push({ at: Date.now(), sleep: q.id === 'sleep' ? n : null, stress: q.id === 'stress' ? n : null }); }
       else if (q.id === 'sport' && v !== 'none') {
         S.profile.playsSport = sportplay.cleanPlay({ sport: v, perWeek: 2 }); setAlso(goalsMod.clean([...(S.profile.also || []), 'sport'], S.profile.goal)); persist();
         box.innerHTML = `<span class="eyebrow">One quick question</span><b>How many times a week?</b><div class="ob-scale" role="group" aria-label="Times a week">${sportplay.PER_WEEK.map(n => `<button type="button" data-lq="w" data-lqweek="${n}">${n === 4 ? '4+' : n}</button>`).join('')}</div>`; return;
       }
     }
+    if (skip && q.id === 'health') HI.skip(S, Date.now()); // "Not now" is not "none": asked once more at most (js/health-intake.js)
     S.profile.laterQ = laterq.answered(S.profile.laterQ, q.id, { skip }); persist();
+    if (!skip && q.id === 'health') return HIU.openCard({ edit: true });
+    if (!skip && q.id === 'age') { tab('progress'); const el = $('#pAge'); for (let d = el?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; setTimeout(() => { el?.scrollIntoView({ block: 'center' }); el?.focus(); }, 80); return; }
     if (!skip && q.id === 'posture') return tab('scan');
     if (!skip && q.id === 'bloods') { tab('longevity'); let tries = 0; const go = () => { const t = document.querySelector('#lgBio [data-bio=bloods]'); if (t) { t.click(); setTimeout(() => { if (!$('#bdAdd')?.offsetParent) document.querySelector('[data-bdup]')?.click(); }, 400); } else if (tries++ < 20) setTimeout(go, 150); }; go(); return; } // straight to the Bloods page, add form open
     if (!skip) toast('Saved. Thank you.');
@@ -1462,14 +1474,14 @@ function bindPlan() {
 
 function bindProfile() {
   const p = S.profile;
-  $('#pName').value = p.name || ''; $('#pSex').value = p.sex || 'male'; $('#pHeight').value = p.heightCm || '';
+  $('#pName').value = p.name || ''; $('#pSex').value = PERSON.sexOf(p) || (p.sexGiven === false ? '' : p.sex || 'male'); $('#pHeight').value = p.heightCm || '';
   $('#pName').onchange = e => { p.name = e.target.value.trim(); persist(); renderToday(); };
   // Their own name for the assistant (Muhammad by default): Jason, Ali, Sarah, Zara, Alicia…
   $('#pBotName').value = S.prefs?.botName || '';
   $('#pChatStyle').value = S.prefs?.chatStyle || 'match';
   $('#pChatStyle').onchange = e => { (S.prefs ||= {}).chatStyle = e.target.value; persist(); };
   $('#pBotName').onchange = e => { const v = e.target.value.trim().replace(/[<>]/g, '').slice(0, 20); (S.prefs ||= {}).botName = v || undefined; persist(); renderChatCard(); };
-  $('#pSex').onchange = e => { p.sex = e.target.value; persist(); };
+  $('#pSex').onchange = e => { const v = e.target.value; p.sexGiven = !!v; p.sex = v || 'male'; if (!v && (p.gender === 'woman' || p.gender === 'man')) p.gender = 'other'; persist(); }; // sexGiven: chosen by the person, not the blank profile's default (js/person.js)
   $('#pHeight').onchange = e => { p.heightCm = +e.target.value; persist(); };
   $('#pUnit').value = p.unit || 'kg';
   $('#pUnit').onchange = e => { p.unit = e.target.value; persist(); unitLabels(); };
@@ -6666,7 +6678,7 @@ function stepNow(level) {
     // 18 Dec 2026 (V300 audit, Phase 1): a paused rehab programme, an ill day or a plan pause is a hold too, with no
     // alternative activity suggested (holdStrict). It used to fall through to "Today's workout".
     ...(g => g && !g.exercise && g.reason !== 'recover' && g.reason !== 'rest'
-      ? { hold: g.reason === 'hold' ? 'Your check-in or health data says rest today.' : g.text, holdStrict: ['safety-stop', 'medical', 'warning', 'ill', 'pause'].includes(g.reason) }
+      ? { hold: g.reason === 'hold' ? 'Your check-in or health data says rest today.' : g.text, holdStrict: ['doctor', 'safety-stop', 'medical', 'warning', 'ill', 'pause'].includes(g.reason) }
       : { hold: (() => { try { return todayAdjust()?.hold ? 'Your check-in or health data says rest today.' : null; } catch { return null; } })() })(gateNow(Date.now(), level)),
   });
   // Today's programme session already done: it stays in the programme, open to check or change (QK, 2026-12-04).
@@ -6986,7 +6998,9 @@ function renderAbout() {
     <label class="field about-q" id="aboutAge"><b>How old are you?</b><input id="aboutYears" type="number" inputmode="numeric" min="13" max="99" placeholder="e.g. 30" value="${about.years || ''}"></label>
     <p class="note" id="aboutNote" ${about.age === 'under18' ? '' : 'hidden'}>${esc(about.age === 'under18' ? (r.note || '') : '')}</p>
     <p class="note">Stays on this phone. Change it any time.</p>`;
-  $('#aboutYears').onchange = e => { const v = Math.round(+e.target.value); about.years = v >= 13 && v <= 99 ? v : undefined; delete about.periods; delete about.notNow; renderAbout(); };
+  $('#aboutYears').onchange = e => { const v = Math.round(+e.target.value), ra = PERSON.readAge(e.target.value), er = $('#aboutErr'); about.years = v >= 13 && v <= 99 ? v : undefined; delete about.periods; delete about.notNow;
+    if (er) { er.hidden = !ra.under13; if (ra.under13) er.textContent = PERSON.UNDER13_TEXT; } if (ra.under13) return; // under 13: say so, kindly; never carry on in silence (23 Dec 2026)
+    renderAbout(); };
 }
 $('#aboutYou').onclick = e => {
   const c = e.target.closest('[data-cysetup]');
@@ -7008,7 +7022,8 @@ function applyAbout() {
   if (r.ask.age && !a.age) return null; // age still open: ask again next time
   if (a.age === 'under18' && readFlags().cycleTracking) setFlag('cycleTracking', false);
   S.profile.gender = about.gender; S.profile.ageBand = a.age || null; S.profile.aboutDone = true;
-  if (r.sex) { S.profile.sex = r.sex; $('#pSex').value = r.sex; }
+  S.profile.sexGiven = !!r.sex; // "Other or prefer not to say": not given, so nothing treats them as a man by default (js/person.js)
+  if (r.sex) { S.profile.sex = r.sex; $('#pSex').value = r.sex; } else { S.profile.sex = 'male'; $('#pSex').value = ''; }
   persist(); applyCycleFlag();
   try { if (r.intent) localStorage.setItem('shred_onboard_intent', r.intent); } catch {}
   // "Your cycle" answers wait on this phone until the cycle screen's own consent, then move into its encrypted store.
@@ -7020,6 +7035,8 @@ function applyAbout() {
 
 /* ---------- Boot ---------- */
 const skinOpts = () => ({ S, N, persist: () => persist(), toast: m => toast(m), cycleTags: keys => cycleMod().then(c => c.cycleTagsFor(keys)), place: () => { const c = S.prefs?.prayer; if (!c?.city) return null; if (c.city === 'My location' && c.here) return { name: c.here.near ? `near ${c.here.near}` : 'your location', lat: c.here.lat, lng: c.here.lng }; const x = prayer.city(c.city); return x ? { name: x.name, lat: x.lat, lng: x.lng } : null; } });
+try { if (PERSON.markSexGiven(S.profile)) persist(); } catch (e) { console.warn('person', e); }
+try { HIU.initHealthIntake({ S: () => S, persist: () => persist(), toast: m => toast(m), goSettings: () => tab('progress'), changed: () => { try { rawMemo.key = null; renderToday(); renderHome(); } catch {} } }); } catch (e) { console.warn('health profile', e); }
 applyCycleFlag(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); renderTrain(); renderToday(); applyMute(); renderTestHistory();
 // Speed (2026-12-09): the restaurant lists (js/places-*.js) load on the first tap or key press, not at start-up.
 for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => loadPlaces().catch(() => {}), { once: true, capture: true });
@@ -7048,9 +7065,9 @@ if (new URLSearchParams(location.search).get('start') === 'today' && joined()) {
 // asked later, one question a day on Home (js/laterq.js). OB_ALL also lists the retired screens so they stay hidden.
 // The nine stages (QK complete brief, 13 Dec 2026, section 2): Welcome · About you · Primary goal · Lifestyle · Your plan
 // (route questions only) · Nutrition · Optional health · Personalised plan · Home. Screens map onto stages below.
-const OB_STEPS = ['ob2', 'obAbout', 'obBody', 'obRoute', 'obLife', 'obGoal', 'obSport', 'obRole', 'obInjury', 'obHybridQ', 'obWell', 'obTrain', 'obFood', 'obMind', 'obBloods', 'ob3'];
+const OB_STEPS = ['ob2', 'obAbout', 'obBody', 'obRoute', 'obLife', 'obGoal', 'obSport', 'obRole', 'obInjury', 'obHybridQ', 'obWell', 'obTrain', 'obFood', 'obMind', 'obBloods', 'obHealth', 'ob3'];
 const OB_ALL = [...OB_STEPS, 'obPosture', 'obActivity'];
-const OB_STAGE = { obAbout: 'about', obBody: 'about', obRoute: 'goal', obLife: 'lifestyle', obGoal: 'plan', obSport: 'plan', obRole: 'plan', obInjury: 'plan', obHybridQ: 'plan', obWell: 'plan', obTrain: 'plan', obFood: 'food', obMind: 'health', obBloods: 'health', ob3: 'review' };
+const OB_STAGE = { obAbout: 'about', obBody: 'about', obRoute: 'goal', obLife: 'lifestyle', obGoal: 'plan', obSport: 'plan', obRole: 'plan', obInjury: 'plan', obHybridQ: 'plan', obWell: 'plan', obTrain: 'plan', obFood: 'food', obMind: 'health', obBloods: 'health', obHealth: 'health', ob3: 'review' };
 const obHist = []; let obCur = 'ob2';
 let obRoute = null; // 'cycle' when she chose to track her periods (js/onboarding.js)
 // The sign-up draft (js/signup-draft.js): owner-scoped, on this phone only, never holding cycle or reproductive answers.
@@ -7073,7 +7090,7 @@ const obStep = (n, back = false) => {
   // Each branch has its own questions: physical health the goal, athletes their sport and position, rehab the injury.
   // Route-aware progress: the stages this route shows (rehab and wellbeing have no food stage).
   // Short path (20 Dec 2026): count only the stages it shows (no food or health; no Lifestyle where the week asks the limit).
-  const order = SD.stagesFor(obDraft?.route).filter(s => !shortPlan() || !(s === 'food' || s === 'health' || (s === 'lifestyle' && shortTrainRoute()))), i = Math.max(0, order.indexOf(OB_STAGE[id]));
+  const order = SD.stagesFor(obDraft?.route).filter(s => !shortPlan() || !(s === 'food' || (s === 'lifestyle' && shortTrainRoute()))), i = Math.max(0, order.indexOf(OB_STAGE[id]));
   if (obDraft && id !== 'ob2') { obDraft = { ...obDraft, screen: id }; saveObDraft(); } // resume here after a restart
   $('#obProgress').hidden = id === 'ob2'; if ($('#obPrivacy')) $('#obPrivacy').hidden = id !== 'ob2';
   $('#obStepText').textContent = id === 'ob3' ? 'Last step' : `Step ${i + 1} of ${order.length + 1}`;
@@ -7145,8 +7162,8 @@ function drawObLimit() {
 /** The limit answer (both screens). Returns 'none' | 'yes' | 'area' when the tap was on it, else null. */
 function obLimitTap(e) {
   const l = e.target.closest('[data-limit]'), lw = e.target.closest('[data-limwhere]');
-  if (l) { if (l.dataset.limit === 'none') { delete S.profile.limitation; S.profile.limitationNone = true; } else { S.profile.limitation ||= { at: Date.now() }; delete S.profile.limitationNone; } draftSet('lifestyle', 'limitation', l.dataset.limit); persist(); return l.dataset.limit; }
-  if (lw) { S.profile.limitation = { area: lw.dataset.limwhere, at: Date.now() }; delete S.profile.limitationNone; draftSet('lifestyle', 'limitationArea', lw.dataset.limwhere); persist(); return 'area'; }
+  if (l) { if (l.dataset.limit === 'none') { delete S.profile.limitation; S.profile.limitationNone = true; } else { S.profile.limitation ||= { at: Date.now() }; delete S.profile.limitationNone; } draftSet('lifestyle', 'limitation', l.dataset.limit); carryLimitation(S.profile, Date.now()); persist(); return l.dataset.limit; }
+  if (lw) { S.profile.limitation = { area: lw.dataset.limwhere, at: Date.now() }; delete S.profile.limitationNone; draftSet('lifestyle', 'limitationArea', lw.dataset.limwhere); carryLimitation(S.profile, Date.now()); persist(); return 'area'; } // 23 Dec 2026: into profile.pain, which the workout builder reads (js/limits.js)
   return null;
 }
 function drawObLife() {
@@ -7222,7 +7239,9 @@ $('#obHybridNext').onclick = () => {
   draftSet('plan', 'activeDays', h.active); draftSet('plan', 'split', `${h.gym}:${h.run}`); draftSet('plan', 'runDays', h.runDows.slice());
   toFood();
 };
-const toFood = () => { if (shortPlan()) return toPlan(); drawObFood(); obStep('obFood'); }; // short path: food, health extras and bloods later
+// 23 Dec 2026: the health question and the safety check, one step on every path, just before the plan (js/health-intake-ui.js).
+const toHealth = () => { HIU.drawSignup(() => toPlan()); obStep('obHealth'); };
+const toFood = () => { if (shortPlan()) return toHealth(); drawObFood(); obStep('obFood'); }; // short path: food, health extras and bloods later
 let obSportId = null;
 function drawObSports() { $('#obSports').innerHTML = athletes.SPORTS.map(sp => `<button type="button" data-obsport="${sp.id}"><b>${sp.icon || ''} ${esc(sp.name)}</b></button>`).join(''); }
 $('#obSports').onclick = e => {
@@ -7321,6 +7340,11 @@ $('#obTrainNext').onclick = () => {
   draftSet('plan', 'days', S.profile.daysWanted); persist(); toFood();
 };
 $('#aboutNext').onclick = () => {
+  // 23 Dec 2026 (audit finding 1): gender and age are needed before the plan ("Other or prefer not to say" is an answer).
+  // Under 13 the sign-up stops here with a kind message; nothing typed on this step is saved.
+  const miss = PERSON.aboutMissing({ gender: about.gender || (S.profile.aboutDone ? S.profile.gender : null), age: $('#aboutYears')?.value || about.years || '' }), er = $('#aboutErr');
+  if (miss) { if (er) { er.hidden = false; er.textContent = miss === 'under13' ? PERSON.UNDER13_TEXT : PERSON.ABOUT_NEED[miss]; } (miss === 'gender' || miss === 'both' ? $('#aboutYou .mchip') : $('#aboutYears'))?.focus(); return; }
+  if (er) er.hidden = true;
   const nm = ($('#aboutName')?.value || '').trim(); if (nm) { S.profile.name = nm; if ($('#pName')) $('#pName').value = nm; persist(); }
   obRoute = applyAbout(); if (shortPlan()) return toRoute(); toBody(); // short path: body data is asked later (journey brief)
 };
@@ -7398,7 +7422,7 @@ $('#obFood').onclick = e => {
   if (d || sh || pc) { persist(); drawObFood(); }
 };
 const cycleEligible = () => S.profile.gender === 'woman' && +S.profile.age >= 18; // 18+ policy; unknown age: not offered
-const toMind = () => { if (shortPlan()) return toPlan(); drawObMind(); $('#obCycleOffer').hidden = !cycleEligible() || !cycleOffered(S); obStep('obMind'); };
+const toMind = () => { if (shortPlan()) return toHealth(); drawObMind(); $('#obCycleOffer').hidden = !cycleEligible() || !cycleOffered(S); obStep('obMind'); };
 // "Explore Cycle" / "Sleep support" / "Maybe later": a choice of where to go after sign-up; nothing is saved or tracked.
 $('#obCycleOffer').onclick = e => { const b = e.target.closest('[data-cyoffer]'); if (!b) return; obCycleNext = b.dataset.cyoffer === 'later' ? null : b.dataset.cyoffer; $$('#obCycleOffer [data-cyoffer]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); };
 let obCycleNext = null;
@@ -7441,13 +7465,13 @@ $('#obMindNext').onclick = () => {
 };
 $('#obMindSkip').onclick = () => obStep('obBloods');
 // Optional bloods step (js/bloods-signup.js): saved results are in the first plan, and its card says what changed.
-initBloodsSignup({ S: () => S, persist: () => persist(), toast: t => toast(t), next: () => { try { bpUI.update(); } catch {} toPlan(); } });
+initBloodsSignup({ S: () => S, persist: () => persist(), toast: t => toast(t), next: () => { try { bpUI.update(); } catch {} toHealth(); } });
 // The plan: the program for their focus, food targets, and the mind line. Everyone gets all three.
 function toPlan() {
   // Defaults for what sign-up no longer asks; each is refined by a Home question later (js/laterq.js).
   S.profile.stepsBand ||= journey.NOT_SURE_BAND; S.profile.dietStyle ||= 'balanced';
   // Physical health: the catalogue recommender (js/programs.js recommend) picks one best fit and up to four to compare.
-  obRec = obArea === 'physical' && !obHybrid && obGoalKey ? recommendProgram({ goal: obGoalKey, equipment: S.profile.trainPlace || 'gym', days: S.profile.daysWanted || null, minutes: S.profile.minutesWanted || null, experience: S.profile.trainingAge || null, injuries: S.profile.limitation?.area ? [S.profile.limitation.area] : [] }, { lib: LIB }) : null;
+  obRec = obArea === 'physical' && !obHybrid && obGoalKey ? recommendProgram({ goal: obGoalKey, equipment: S.profile.trainPlace || 'gym', days: S.profile.daysWanted || null, minutes: S.profile.minutesWanted || null, experience: S.profile.trainingAge || null, injuries: injuriesOf(S.profile) }, { lib: LIB }) : null;
   const picked = obPreview?.pick && obRec?.options.some(o => o.id === obPreview.pick) ? obPreview.pick : null;
   const home = obArea === 'physical' && homeProgram(S.profile.trainPlace);
   // Sport: the season is never silently assumed; without one the preview says it is shown as pre-season and asks.
@@ -7520,7 +7544,8 @@ function drawObPlan(p) {
   const food = S.profile.noCalories ? 'No calorie numbers, as you asked. Meal ideas follow how you like to eat.'
     : t ? `${t.kcal.toLocaleString()} kcal, ${t.protein} g protein daily (estimate).`
     : 'No calorie target yet: add your weight in Nutrition if you want one.';
-  const first = lim ? `First: the safety check for your ${esc(lim.toLowerCase())} in Rehab, before any workout.`
+  const first = doctorHold(S) ? 'First: see a doctor. Training starts when you record that a doctor has cleared you.'
+    : lim ? `First: the safety check for your ${esc(lim.toLowerCase())} in Rehab, before any workout.`
     : area === 'mental' ? (WELL_FIRST[S.profile.wellbeing?.priority] || 'Today: pick one small step in Mind.')
     : area === 'rehab' ? 'First: the safety questions in Rehab.'
     : (p || h) ? obFirstSession() : 'First: look around; nothing is set up yet.';
@@ -7528,7 +7553,8 @@ function drawObPlan(p) {
   // (15 Dec 2026 audit: the plan step read 98 words against the 40-word rule in tests/ease-ui.cjs).
   const rows = [['Training', training], ...(area === 'rehab' || area === 'mental' ? [] : [['Food', food]]), ['Mind', journey.mindPlanLine(area, S.profile.sleepScore, S.profile.stressScore)], ['Next', first]];
   $('#obPlan').innerHTML = rows.map(([k, v]) => `<div class="ob-plan-row"><b>${k}</b><span>${v}</span></div>`).join('');
-  const wy = $('#obWhy'); if (wy) wy.innerHTML = why ? `<div class="ob-plan-row"><b>Why it fits</b><span>${esc(why)}</span></div>` : '';
+  const fits = [why, limitLine(S.profile), HI.planLine(S)].filter(Boolean).join(' · '); // 23 Dec 2026: what the limit and health answers changed
+  const wy = $('#obWhy'); if (wy) wy.innerHTML = fits ? `<div class="ob-plan-row"><b>Why it fits</b><span>${esc(fits)}</span></div>` : '';
 }
 /** "First session: Tue 16 Dec, about 45 min." from the chosen days (or "Today", or the next day in the week). */
 function obFirstSession() {
@@ -7682,7 +7708,7 @@ $('#obLater').onclick = () => {
 $('#obEdit').onclick = () => { const prev = obHist.pop(); if (prev) obStep(prev, true); };
 if (!joined()) drawObAreas();
 // Resume a sign-up draft after a restart (same account only; js/signup-draft.js loadDraft checks the owner).
-const OB_DRAW = { obAbout: () => toAbout(), obBody: () => toBody(), obRoute: () => toRoute(), obLife: () => toLife(), obGoal: () => { drawObGoals(); obStep('obGoal'); }, obSport: () => { drawObSports(); obStep('obSport'); }, obInjury: () => { drawObInjuries(); obStep('obInjury'); }, obHybridQ: () => toHybridQ(), obWell: () => { drawObWell(); obStep('obWell'); }, obTrain: () => toTrain(), obFood: () => toFood(), obMind: () => toMind(), obBloods: () => obStep('obBloods'), ob3: () => toPlan() };
+const OB_DRAW = { obAbout: () => toAbout(), obBody: () => toBody(), obRoute: () => toRoute(), obLife: () => toLife(), obGoal: () => { drawObGoals(); obStep('obGoal'); }, obSport: () => { drawObSports(); obStep('obSport'); }, obInjury: () => { drawObInjuries(); obStep('obInjury'); }, obHybridQ: () => toHybridQ(), obWell: () => { drawObWell(); obStep('obWell'); }, obTrain: () => toTrain(), obFood: () => toFood(), obMind: () => toMind(), obBloods: () => obStep('obBloods'), obHealth: () => toHealth(), ob3: () => toPlan() };
 // Takes a stored draft as the one in use: the route's working choices are rebuilt from its answers.
 function adoptDraft(d) {
   obDraft = d; const r = d.route, P = k => SD.answer(d, 'plan', k);
@@ -7727,7 +7753,7 @@ QSUI.init({
   },
   quickStarted: kind => { try { usageQuickStart(S, kind); } catch {} },
   // Easy movement carries the person's restrictions (a health hold, a limitation, a sore area) to the activity.
-  restrictions: () => ({ hold: (() => { try { return !!todayAdjust()?.hold; } catch { return false; } })(), limitation: S.profile.limitation?.area || null, pain: (S.profile.pain || []).map(k => personal.PAIN[k]?.label || k) }),
+  restrictions: () => ({ hold: (() => { try { return !!todayAdjust()?.hold || doctorHold(S); } catch { return doctorHold(S); } })(), limitation: S.profile.limitation?.area || null, pain: (S.profile.pain || []).map(k => personal.PAIN[k]?.label || k) }),
   sensors: { available: () => { try { return canReadHealth(); } catch { return false; } }, ask: () => askHealth(['steps']) },
   recordMove: rec => { (S.easyMoves ||= []).push(rec); return persist(); },
   session: () => { const it = dayItems(); if (!it) return null; const m = Math.max(...sessionCap.sessionsOf(it).map(x => warm.dayMinutes(x, warmCount(x), LIB))); return { name: todayName(), minutes: m }; },

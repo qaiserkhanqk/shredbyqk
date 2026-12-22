@@ -347,7 +347,7 @@
           <label class="field">Weight (kg)<input id="tWeight" type="number" inputmode="decimal"></label>
           <label class="field">Height (cm)<input id="tHeight" type="number" inputmode="decimal"></label>
           <label class="field">Age<input id="tAge" type="number" inputmode="numeric"></label>
-          <label class="field">Sex<select id="tSex"><option value="male">Male</option><option value="female">Female</option></select></label>
+          <label class="field">Sex<select id="tSex"><option value="">Not given</option><option value="male">Male</option><option value="female">Female</option></select></label>
         </div>
         <div class="grid2">
           <label class="field">Goal<select id="tGoal"><option value="lose">Lose fat</option><option value="maintain" selected>Stay the same</option><option value="gain">Build muscle</option></select></label>
@@ -1102,6 +1102,8 @@
     <!-- Membership and What QK remembers (js/talk-ui.js, js/membership.js, js/remember.js; 17 Dec 2026 brief). -->
     <details class="card" id="memberCard" style="scroll-margin-top:12px"><summary>Membership</summary><div class="stack" id="memberRoot" style="margin-top:14px"></div></details>
     <details class="card" id="rememberCard" style="scroll-margin-top:12px"><summary>What QK remembers</summary><div class="stack" id="rememberRoot" style="margin-top:14px"></div></details>
+    <!-- Health profile (23 Dec 2026): the sign-up health question and safety check, changeable any time (js/health-intake-ui.js). -->
+    <details class="card" id="hpCard" style="scroll-margin-top:12px"><summary>Health profile</summary><div class="stack" id="hpBody" style="margin-top:14px"></div></details>
     <details class="card" id="planCard">
       <summary>Training days</summary>
       <div class="stack" style="margin-top:14px">
@@ -1134,7 +1136,7 @@
         <div class="stack" id="pAlsoWrap" style="gap:6px"><span class="eyebrow">Also working on</span><p class="muted small" style="margin:0">Your main goal sets your programme and food. Pick up to three more: each adds one small step to your day.</p><div class="chips-wrap" id="pAlso"></div><div class="stack" id="pAlsoFit" style="gap:4px"></div><label class="tool-toggle" id="pLowImpactWrap" hidden><input type="checkbox" id="pLowImpact"><span>Joint-friendly training (no jumps, gentler first month)</span></label><label class="tool-toggle"><input type="checkbox" id="pSeated"><span>Seated only (chair versions of every class move)</span></label></div>
         <label class="field">How your assistant talks<select id="pChatStyle"><option value="match">Match my style (default)</option><option value="friendly">Friendly</option><option value="professional">Professional</option><option value="desi">Desi casual (Urdu slang)</option></select></label>
         <div class="grid2">
-          <label class="field">Sex (body-fat formula)<select id="pSex"><option value="male">Male</option><option value="female">Female</option></select></label>
+          <label class="field">Sex (body-fat formula)<select id="pSex"><option value="">Not given</option><option value="male">Male</option><option value="female">Female</option></select></label>
           <label class="field">Height (cm)<input id="pHeight" type="number" inputmode="decimal"></label>
         </div>
         <!-- Private tools (complete brief, stage 7): Cycle is available to eligible adult women without switching anything on. -->
@@ -1562,6 +1564,7 @@
     <h2 class="display h2">A little about you</h2>
     <label class="field about-q"><b>What should we call you? <span class="muted small">(optional)</span></b><input id="aboutName" autocomplete="given-name" maxlength="40" placeholder="Your first name"></label>
     <div class="about" id="aboutYou"></div>
+    <p class="err small" id="aboutErr" role="alert" hidden></p>
     <button class="cta" type="button" id="aboutNext">Next</button>
   </div>
   <div class="ob" id="obBody" hidden>
@@ -1718,6 +1721,8 @@
     <button class="ghost" type="button" data-obchoice="later" id="obBloodsLater">I'll do it later</button>
     <button class="linkbtn" type="button" data-obchoice="none" id="obBloodsNone">I don't have any</button>
   </div>
+  <!-- 23 Dec 2026 (audit fixes): the health question and the safety check, drawn by js/health-intake-ui.js. -->
+  <div class="ob" id="obHealth" hidden></div>
   <div class="ob" id="ob3" hidden>
     <h2 class="display h2">Does this fit your week?</h2>
     <div class="ob-plan" id="obPlan"></div>

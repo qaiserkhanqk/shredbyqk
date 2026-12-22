@@ -12,6 +12,7 @@
 // unless noted. Fat per serving is a modelling assumption, checked against INDB home recipes
 // (tests/nutrition.test.mjs). See SCIENCE.md, "Food", and docs/NUTRITION.md.
 import { dailyBurnFromSteps } from './journey.js';
+import { bmrSexTerm } from './person.js';
 import { INDB } from './foods-indb.js';
 import { rankHits, rewrites, SEARCH_FILLER, plainFood } from './foodrank.js';
 import { skeleton, rawLev } from './fuzzy.js';
@@ -1433,7 +1434,7 @@ export const kcalFloor = (sex, bmr) => Math.max(sex === 'female' ? 1200 : 1500, 
 export function maintenance(p) {
   const w = +p.weightKg, h = +p.heightCm, a = +p.age;
   if (!(w > 30 && h > 120 && a >= 14)) return null;
-  const bmr = 10 * w + 6.25 * h - 5 * a + (p.sex === 'female' ? -161 : 5);
+  const bmr = 10 * w + 6.25 * h - 5 * a + bmrSexTerm(p); // 23 Dec 2026: sex not given → the midpoint, never the male number by default (js/person.js)
   const job = JOBS.find(j => j.id === p.job);
   const training = Math.min(7, Math.max(0, +p.trainDays || 0)) * SESSION_KCAL_PER_KG * w / 7;
   // Sign-up's daily-steps answer (js/journey.js) comes first, then the job setting, then the older single setting.

@@ -154,6 +154,7 @@ function classicButton() {
 }
 function doAct(a) {
   if (a === 'help') return A.tab('help');
+  if (a === 'health') return document.dispatchEvent(new CustomEvent('qk:health-profile'));
   if (a === 'rehab') return A.tab('rehab');
   if (a === 'resume') return A.resume();
   if (a === 'classic') return classicButton()?.click();

@@ -52,7 +52,9 @@ ok('under 20 s', secs < 20, secs);
   ok('fitTo: the run stays on a cardio day', run.items.some(it => it[0] === 'runEasy'), run.items);
 }
 { // Under 18: loaded sets start at 6 reps; weight jumps at most 10%.
-  ok('youth: age', isYouth({ age: 16 }) && !isYouth({ age: 18 }) && !isYouth({}));
+  // 23 Dec 2026, deliberate change (audit finding 1, docs/audit/2026-12-22/fixes-journey.md): a profile with no age on
+  // file now gets the under-18 limits, the stricter of the two, until an age is added. Was: !isYouth({}).
+  ok('youth: age', isYouth({ age: 16 }) && !isYouth({ age: 18 }) && isYouth({}) && !isYouth({ ageBand: '18+' }) && !isYouth(null));
   ok('youth: squat 5 → 6-8', youthReps(LIB.squat, '5') === '6-8' && youthReps(LIB.squat, '3-5') === '6-8' && youthReps(LIB.squat, '8-12') === '8-12');
   ok('youth: bodyweight and plyo unchanged', youthReps(LIB.pullUp, '5') === '5' && youthReps(LIB.jumpSquat, '3') === '3');
   const items = [['squat', 4, '4-6', 180], ['lateralRaise', 3, '12-15', 60]];
