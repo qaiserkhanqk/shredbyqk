@@ -18,7 +18,7 @@
 // Wording: patterns, never causes; never a diagnosis or a treatment; supplements are "talk to your doctor".
 // Pure (no DOM); tests/bloodsplan.test.mjs.
 import * as B from './bloods.js';
-import { RULES, RULE, RETEST_WEEKS, HOLD_DAYS, NUDGE, dishFits, RULES_REVIEW } from './bloods-rules.js';
+import { RULES, RULE, RETEST_WEEKS, HOLD_DAYS, NUDGE, dishFits, RULES_REVIEW, ruleApproved } from './bloods-rules.js';
 import * as BT from './bloods-tests.js';
 import { daysFor, usable, NOTE_PREFIX } from './weaklinks.js';
 
@@ -247,7 +247,8 @@ export function preview(S) {
   const log = logOf(S), sex = sexOf(S), items = new Map();
   for (const c of waiting) {
     const d = domainOf(c); if (!d) continue;
-    const id = `${d}:${c.action}`, it = items.get(id) || { id, domain: d, action: c.action, text: c.text, keys: [], reasons: [], rules: [], perWeek: null, maxPerWeek: null };
+    const id = `${d}:${c.action}`, it = items.get(id) || { id, domain: d, action: c.action, text: c.text, keys: [], reasons: [], rules: [], perWeek: null, maxPerWeek: null, infoOnly: false };
+    if (!ruleApproved(c.rule)) it.infoOnly = true; // one unreviewed rule behind a line is enough: it stays a note
     it.keys.push(c.key); if (!it.reasons.includes(c.why)) it.reasons.push(c.why); if (!it.rules.includes(c.rule)) it.rules.push(c.rule);
     // The same session asked for by several results is still one session (forSession applies it once): the largest ask.
     if (c.perWeek) it.perWeek = it.maxPerWeek = Math.max(it.perWeek || 0, c.perWeek);
@@ -263,7 +264,8 @@ export function preview(S) {
       range: rangeText(e, r), rangeSource: r.source, extraction: extraction(e) };
   }).filter(Boolean);
   const keys = waiting.map(c => c.key).sort();
-  return { id: `bpp_${keys.join('|')}`, review: RULES_REVIEW, groups, doctor, sources, count: items.size, keys };
+  const all = [...items.values()];
+  return { id: `bpp_${keys.join('|')}`, review: RULES_REVIEW, groups, doctor, sources, count: items.size, keys, infoOnly: all.length > 0 && all.every(i => i.infoOnly) };
 }
 /**
  * The person's answer to the preview. how: 'accept' (the keys she kept ticked), 'decline' (the keys), with optional
@@ -293,6 +295,14 @@ export function closeCard(S, id) { const c = ensure(S).cards.find(x => x.id === 
 export const openCard = w => [...(w?.cards || [])].reverse().find(c => !c.done) || null;
 /** Active changes: accepted by the person (proposals still in the preview and coach removals excluded). */
 export const active = w => Object.values(w?.changes || {}).filter(c => !c.coachRemoved && !c.pending);
+/**
+ * The accepted changes that are allowed to change the plan: only those from a rule with a recorded clinical review
+ * (js/bloods-rules.js RULE_REVIEW; 22 Dec 2026, one-phone brief §4). Everything that alters a session, the meal order
+ * or today's notes reads this, never active(). `approved` can be passed by a test to exercise the mechanics.
+ */
+export const applied = (w, approved = ruleApproved) => active(w).filter(c => approved(c.rule));
+/** Accepted suggestions kept as notes only: their rule has no recorded review, so they change nothing. */
+export const notesOnly = (w, approved = ruleApproved) => active(w).filter(c => c.area !== 'nudge' && !approved(c.rule));
 /** Changes proposed from results and not yet accepted or declined (the plan preview). */
 export const pendingChanges = w => Object.values(w?.changes || {}).filter(c => c.pending && !c.coachRemoved);
 export const changeText = c => c.coachNote ? `${c.text}. Your coach: ${c.coachNote}` : c.text;
@@ -302,9 +312,9 @@ export const changeText = c => c.coachNote ? `${c.text}. Your coach: ${c.coachNo
  * @returns { prefer: Set<dietplan food id>, less: Set, dishes: [dish id], avoid: [dish id], tips: [string] }
  * Dishes are filtered by their diet (js/dietplan.js DIETS); `has` says which dish ids exist in the food list.
  */
-export function foodBias(S, { diet, has = () => true } = {}) {
+export function foodBias(S, { diet, has = () => true, approved = ruleApproved } = {}) {
   const d = diet || S?.food?.planAnswers?.diet || S?.profile?.diet || 'all', out = { prefer: new Set(), less: new Set(), dishes: [], avoid: [], tips: [] };
-  for (const c of active(S?.bloodPlan)) {
+  for (const c of applied(S?.bloodPlan, approved)) {
     if (c.area !== 'food') continue;
     const a = RULE[c.rule] && [...(RULE[c.rule][c.side]?.borderline || []), ...(RULE[c.rule][c.side]?.out || [])].find(x => x.id === c.action); if (!a) continue;
     a.prefer.forEach(x => out.prefer.add(x)); a.less.forEach(x => out.less.add(x));
@@ -340,7 +350,7 @@ export const CARDIO_NOTE = `${NOTE_PREFIX}easy cardio · from your bloods plan`;
 export function forSession(items, state, lib, ctx = {}) {
   const res = { items: (items || []).map(it => it.slice()), lighter: false, cardio: null, notes: [] };
   if (!items?.length || ctx.rehabPaused) return res;
-  const ch = active(state).filter(c => c.area === 'training'), n = Math.max(1, ctx.planLen || 1), day = (ctx.dayIndex || 0) % n;
+  const ch = applied(state, ctx.approved || ruleApproved).filter(c => c.area === 'training'), n = Math.max(1, ctx.planLen || 1), day = (ctx.dayIndex || 0) % n;
   const on = c => daysFor({ perWeek: c.perWeek || 1, startIndex: (c.startIndex || 0) + (c.kind === 'easyCardio' ? 1 : 0) }, n).includes(day);
   // Lighter day (low iron) or a deload check (raised CRP): one set fewer on the extras, never the first two lifts.
   const light = ch.find(c => (c.kind === 'lighterDay' || c.kind === 'deloadCheck') && on(c));
@@ -360,9 +370,9 @@ export function forSession(items, state, lib, ctx = {}) {
   return res;
 }
 /** Recovery and nudge lines for today (the workout card). */
-export function todayNotes(state) {
+export function todayNotes(state, approved = ruleApproved) {
   const seen = new Set();
-  return active(state).filter(c => c.area === 'recovery' && !seen.has(c.action) && seen.add(c.action)).map(changeText);
+  return applied(state, approved).filter(c => c.area === 'recovery' && !seen.has(c.action) && seen.add(c.action)).map(changeText);
 }
 /** An urgent result in the last week, or one not yet marked as seen to: no training intensity increase. */
 export const holdActive = (state, now = Date.now()) => (state?.holdUntil || 0) > now || Object.keys(state?.urgentOpen || {}).length > 0;

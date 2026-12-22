@@ -34,7 +34,7 @@ export function initBloodsPlan(host) {
         const perWeek = {}; for (const sel of box?.querySelectorAll('select[data-bppw]') || []) perWeek[sel.dataset.bppw] = +sel.value;
         if (!ticked.length) { H.toast?.('Tick at least one change, or choose "No thanks".'); return; }
         const r = BP.decide(S, 'accept', ticked, { perWeek });
-        if (r.accepted.length) H.toast?.('Added to your plan. You can undo any of them on the Bloods page.');
+        if (r.accepted.length) H.toast?.(BP.notesOnly(S.bloodPlan).length && !BP.applied(S.bloodPlan).filter(c => c.area !== 'nudge').length ? 'Kept as notes. Your plan has not changed. You can remove any of them on the Bloods page.' : 'Added to your plan. You can undo any of them on the Bloods page.');
       }
       H.persist(); render(); H.onChange?.(); return;
     }
@@ -106,19 +106,19 @@ export function previewHTML(S) {
   const item = i => `<li class="bp-pitem"><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" checked data-bpitem="${esc(i.id)}" data-keys="${esc(i.keys.join(' '))}" aria-label="Add: ${esc(i.text)}">
       <span class="small"><b>${esc(i.text)}</b><span class="muted small bp-why"> Why: ${esc(i.reasons.join('; '))}.</span></span></label>
       ${i.perWeek > 1 ? `<label class="small">How many a week <select data-bppw="${esc(i.action)}" aria-label="How many a week: ${esc(i.text)}">${Array.from({ length: i.perWeek }, (_, k) => k + 1).reverse().map(n => `<option value="${n}">${n}</option>`).join('')}</select></label>` : ''}
-      <span class="muted small" data-bpreview>Not reviewed</span></li>`;
+      <span class="muted small" data-bpreview>${i.infoOnly ? 'Not reviewed by a clinician: for information, changes nothing' : 'Reviewed'}</span></li>`;
   const groups = P.groups.map(g => `<div class="bp-pgroup" data-domain="${g.id}"><span class="small"><b>${esc(g.label)}</b></span>
       ${g.items.length ? `<ul class="bp-list">${g.items.map(item).join('')}</ul>` : `<p class="muted small" style="margin:0">${esc(g.none)}</p>`}</div>`).join('');
   const src = P.sources.map(x => `<li class="small" data-bpsource="${esc(x.rule)}"><b>${esc(x.name)}</b> ${esc(x.value)} ${esc(x.unit)} · sample ${esc(x.date)} · ${esc(x.range)}.<br><span class="muted">${esc(x.extraction.text)}</span></li>`).join('');
   return `<div class="card stack bp-preview" id="bpPreview" data-bppreviewid="${esc(P.id)}" style="gap:8px"><span class="eyebrow">Suggested from your blood results</span>
-    <b>A plan to review: ${P.count} change${P.count === 1 ? '' : 's'}</b>
-    <p class="small" style="margin:0">Nothing changes until you choose. Untick anything you don't want.</p>
+    <b>${P.infoOnly ? `For information: ${P.count} idea${P.count === 1 ? '' : 's'} to discuss` : `A plan to review: ${P.count} change${P.count === 1 ? '' : 's'}`}</b>
+    <p class="small" style="margin:0" data-bpgate>${P.infoOnly ? 'These do not change your training, meals, calories or supplements. Keep the ones you want as notes to take to your doctor or coach.' : 'Nothing changes until you choose. Untick anything you don\'t want.'}</p>
     <p class="small" style="margin:0" data-bpreviewstatus><b>${esc(P.review.text)}</b></p>
     ${groups}
     ${P.doctor.length ? `<p class="small" style="margin:0">For your doctor: ${esc(P.doctor.join(' '))}</p>` : ''}
     <details class="more-list"><summary>The results behind this (${P.sources.length})</summary><ul class="bp-list">${src}</ul></details>
     <p class="muted small" style="margin:0">Patterns to plan around, not a diagnosis.</p>
-    <div class="btn-row"><button type="button" class="ghost" data-bppreview="decline">No thanks</button><button type="button" class="ghost" data-bppreview="later">Decide later</button><button type="button" class="cta" data-bppreview="accept">Add the ticked changes</button></div></div>`;
+    <div class="btn-row"><button type="button" class="ghost" data-bppreview="decline">No thanks</button><button type="button" class="ghost" data-bppreview="later">Decide later</button><button type="button" class="cta" data-bppreview="accept">${P.infoOnly ? 'Keep the ticked notes' : 'Add the ticked changes'}</button></div></div>`;
 }
 /** The card for one upload. Pure apart from the state it reads (tests use it through the DOM). */
 export function cardHTML(w, card) {
@@ -136,7 +136,8 @@ export function cardHTML(w, card) {
   const removed = (card.removed || []).map(r => `<li class="small bp-back">${r.back ? '<b>Back in range.</b> ' : ''}Taken out of your plan: ${esc(r.texts.join('; '))}. <span class="muted">${esc(r.why)}</span></li>`).join('');
   const hold = (card.urgent || []).length ? '<p class="small" style="margin:0">No increase in your training this week.</p>' : '';
   const n = added.length;
-  const head = n ? `${n} change${n === 1 ? '' : 's'} to your plan from your blood results` : preview ? 'Your blood results: suggestions to review' : removed ? 'Your plan, after your new results' : 'About your blood results';
+  const noted = added.length > 0 && added.every(c => c.area === 'nudge' || !BP.applied(w).includes(c));
+  const head = n ? (noted ? `${n} note${n === 1 ? '' : 's'} from your blood results (your plan has not changed)` : `${n} change${n === 1 ? '' : 's'} to your plan from your blood results`) : preview ? 'Your blood results: suggestions to review' : removed ? 'Your plan, after your new results' : 'About your blood results';
   return `<div class="card stack bp-card" data-bpcard="${esc(card.id)}" style="gap:6px"><span class="eyebrow">From your blood results</span>
     <b>${esc(head)}</b>${hold}
     ${urgent || doctor ? `<ul class="bp-list">${urgent}${doctor}</ul>` : ''}
@@ -162,7 +163,7 @@ function trainHTML() {
   const S = H.S(), w = S.bloodPlan; if (!w) return '';
   const lines = [];
   if (BP.holdActive(w)) lines.push('No increase this week: please see your doctor about your blood result first.');
-  const ch = BP.active(w).filter(c => c.area === 'training');
+  const ch = BP.applied(w).filter(c => c.area === 'training');
   if (ch.length) lines.push(`From your bloods plan: ${[...new Set(ch.map(c => c.text.toLowerCase()))].join('; ')}.`);
   lines.push(...BP.todayNotes(w));
   return lines.length ? `<div class="bp-train stack" style="gap:2px">${lines.map(l => `<p class="muted small" style="margin:0">${esc(l)}</p>`).join('')}</div>` : '';
@@ -173,7 +174,9 @@ export function bloodsHTML() {
   const S = H.S(), w = S.bloodPlan, ch = w ? BP.active(w) : [], card = w && BP.openCard(w);
   const tips = BP.foodBias(S).tips;
   const pv = card ? '' : previewHTML(S); // the open card already carries the preview
-  return `<div class="card stack" id="bpPlan"><b>Your plan changes from bloods</b>
+  const notes = w ? BP.notesOnly(w) : [], onlyNotes = notes.length > 0 && notes.length === ch.filter(c => c.area !== 'nudge').length;
+  return `<div class="card stack" id="bpPlan"><b>${onlyNotes ? 'Notes from your blood results' : 'Your plan changes from bloods'}</b>
+    ${notes.length ? '<p class="small" style="margin:0" id="bpNotesOnly">These are notes, not plan changes: they have not been reviewed by a clinician, so they do not change your training, meals, calories or supplements.</p>' : ''}
     ${card ? cardHTML(w, card) : pv}
     ${ch.length ? (card ? `<details class="more-list"><summary>All ${ch.length} changes</summary><ul class="bp-list">${ch.map(c => changeLi(c)).join('')}</ul></details>` : foldList(ch.map(c => changeLi(c)))) : '<p class="muted small" style="margin:0" id="bpNone">No changes from your bloods right now.</p>'}
     ${tips.length ? `<p class="muted small" style="margin:0">${esc(tips.join(' '))}</p>` : ''}
