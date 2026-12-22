@@ -1,6 +1,7 @@
 // Running sheet (lazy-loaded from js/app.js): paces, plan picker (incl. marathon levels, Hyrox-style, sprint), the week
 // laid out on days, gait add-ons ("Add to my plan"), the 4-week re-check, the drills library and the sprint form check.
 // Plan maths lives in js/running.js, drills in js/rundrills.js, gait → plan in js/gaitplan.js, sprint analysis in js/sprint.js.
+import { runAdjust } from './run-guard.js';
 import * as runMod from './running.js';
 import { DRILLS, STRENGTH, BY_ID } from './rundrills.js'; // evidence levels stay in the data and docs/running.md; the app does not show them (QK 2026-12-10)
 import * as GP from './gaitplan.js';
@@ -92,6 +93,13 @@ function gaitFirstHTML() {
     <button type="button" class="ghost" id="runSkipFilm">Skip and build my plan</button></div>`;
 }
 
+/* Today's run, read against the same things the gym plan reads (js/run-guard.js, 23 Dec 2026): a paused rehab
+   programme, a sore leg, the check-in, Ramadan and the heat. One short card; nothing in the plan is rewritten. */
+function todayGuardHTML(S) {
+  let g = null; try { g = A.runGuard ? runAdjust(A.runGuard(), runMod.runningDay(S, Date.now())) : null; } catch { g = null; }
+  if (!g?.lines?.length) return '';
+  return `<div class="run-sess" id="runGuard" data-tone="${g.tone}"><b class="small">${g.hold ? 'No run today' : g.swap ? 'Today: swap the run' : 'Today'}</b>${g.lines.map(l => `<span class="small">${esc(l)}</span>`).join('')}</div>`;
+}
 function planHTML() {
   const S = A.S, R = RUN(), wk = runMod.runningWeek(S, view.week || undefined); if (!wk) return '';
   const cur = runMod.weekNumber(R, runMod.planFor(S)), add = R.addons || [];
@@ -106,6 +114,7 @@ function planHTML() {
     <div class="row"><button type="button" class="linkbtn" data-runweek="${wk.week - 1}" ${wk.week <= 1 ? 'disabled' : ''} aria-label="Previous week">‹</button>
       <p class="muted small" style="margin:0">Week ${wk.week} of ${wk.of}${wk.week === cur ? ' (this week)' : ''}${wk.kind !== 'build' ? ` · ${wk.kind}` : ''}${wk.km ? ` · about ${wk.km} km` : ''}</p>
       <button type="button" class="linkbtn" data-runweek="${wk.week + 1}" ${wk.week >= wk.of ? 'disabled' : ''} aria-label="Next week">›</button></div>
+    ${todayGuardHTML(S)}
     ${logCheckHTML(wk)}
     ${loadOfferHTML(wk)}
     <div class="stack" style="gap:8px">${wk.days.map(day).join('')}</div>
