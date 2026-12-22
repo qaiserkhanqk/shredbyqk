@@ -7,7 +7,10 @@ import { homeSummary, standingsText, standing } from '../js/homecard.js';
 import { weekOf, legacyMonthOf } from '../js/periods.js';
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; }; const eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
 
-const NOW = new Date('2026-12-15T14:00:00+04:00').getTime(), H = 3600e3, D = 864e5;
+// 22 Dec 2026: Tuesday 15 Dec 14:00 on the machine's own clock (was fixed at +04:00). Wins are dated on the phone's
+// own day, and every record below is placed relative to NOW, so the scenario is the same member day in any zone.
+// Fixed at Dubai time, 14:00 was already Wednesday at UTC+14 and still the small hours of Tuesday in Los Angeles.
+const NOW = new Date(2026, 11, 15, 14).getTime(), H = 3600e3, D = 864e5;
 const TODAY = '2026-12-15';
 
 // occurrence time

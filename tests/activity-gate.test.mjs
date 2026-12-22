@@ -10,6 +10,12 @@ import { nextStep } from '../js/today.js';
 import { upcomingTraining } from '../js/reminders.js';
 import { allScores } from '../js/scores.js';
 
+// 22 Dec 2026: this scenario is a member whose phone is on Dubai time in a Dubai community (every instant below is
+// written at +04:00 and every recorded day key is the Dubai date). The gate, reminders and Today read the phone's own
+// day by design (js/activity-gate.js, QK final brief §3), so the phone's zone is part of the scenario: set it here.
+// Before, the file only passed when the machine itself was on Dubai or Karachi time (Los Angeles: "Friday 10:00" was
+// Thursday night on the phone, so the Friday safety stop was not "today").
+process.env.TZ = 'Asia/Dubai';
 let gateMod = null;
 try { gateMod = await import('../js/activity-gate.js'); } catch { /* not built yet: the checks that need it fail */ }
 const G = gateMod || {};
