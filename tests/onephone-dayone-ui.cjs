@@ -28,6 +28,10 @@ const K = 'shred_qk_v1';
     await p.waitForFunction(k => localStorage.getItem(k), K, { timeout: 20000 });
     fs.mkdirSync(SHOTS, { recursive: true });
 
+    // 22 Dec 2026: Home orders its cards by the hour (js/ux-fold.js, js/homeplan.js). In the evening the check-in card sits
+    // under "More for today", a closed fold, so the test opens the fold first, as a member would. Before this the test
+    // passed or timed out depending on the time of day it ran. No expectation changed.
+    const openCheck = async () => { await p.evaluate(() => { const el = document.querySelector('#morningCheck'), fold = el?.closest('details'); if (fold && !fold.open) fold.open = true; el?.scrollIntoView({ block: 'center' }); }); await wait(150); await p.click('#morningCheck'); await wait(300); };
     /* Home */
     await go('today'); await wait(600);
     check('Home opens on a small phone (375×667) with no error', await shown('today') && !errs.length, errs.join(' | '));
@@ -39,7 +43,7 @@ const K = 'shred_qk_v1';
 
     /* Check-in by hand: untouched sliders are not answers */
     if (await p.isVisible('#readyChange').catch(() => false)) await p.click('#readyChange');
-    await p.evaluate(() => document.querySelector('#morningCheck')?.scrollIntoView({ block: 'center' })); await p.click('#morningCheck'); await wait(300);
+    await openCheck();
     check('check-in: each slider shows "–" until it is moved', (await p.$$eval('#rdSv, #rdFv, #rdTv, #rdMv', xs => xs.map(x => x.textContent))).join('') === '––––' && (await p.$$('#rsheet input[data-unanswered]')).length === 4);
     await p.screenshot({ path: path.join(SHOTS, '14-dayone-checkin-unanswered.png') });
     await p.click('#rdSave'); await wait(300);
@@ -53,7 +57,7 @@ const K = 'shred_qk_v1';
     check('Home after a part answer: "Check-in part answered", no score, no NaN, nothing called good', /Check-in part answered/.test(card1) && (await text('#readyScore')) === '' && !/NaN|undefined|all look good|Train as planned/.test(card1), card1.slice(0, 300));
     check('Home after a part answer: the link asks for the rest', /Answer the rest/.test(await text('#morningCheck')), await text('#morningCheck'));
     if (await p.isVisible('#readyChange').catch(() => false)) await p.click('#readyChange');
-    await p.evaluate(() => document.querySelector('#morningCheck')?.scrollIntoView({ block: 'center' })); await p.click('#morningCheck'); await wait(300);
+    await openCheck();
     check('check-in (edit): the saved answer is back, the others still "–"', (await text('#rdTv')) === '6' && (await text('#rdSv')) === '–');
     for (const [id, v] of [['#rdS', '2'], ['#rdF', '3'], ['#rdT', '2'], ['#rdM', '2']]) await p.fill(id, v);
     await p.fill('#rdH', '7.5'); await p.click('#rdSave'); await wait(400);
@@ -64,7 +68,7 @@ const K = 'shred_qk_v1';
 
     /* A poor full check-in offers an easier session; nothing changes until her tap; Undo puts it back */
     if (await p.isVisible('#readyChange').catch(() => false)) await p.click('#readyChange');
-    await p.evaluate(() => document.querySelector('#morningCheck')?.scrollIntoView({ block: 'center' })); await p.click('#morningCheck'); await wait(300);
+    await openCheck();
     for (const id of ['#rdS', '#rdF', '#rdT', '#rdM']) await p.fill(id, '6');
     await p.fill('#rdH', '5'); await p.click('#rdSave'); await wait(500);
     S = await read();
@@ -123,7 +127,7 @@ const K = 'shred_qk_v1';
     offline = true; await c.setOffline(true);
     await go('today'); await wait(300);
     if (await p.isVisible('#readyChange').catch(() => false)) await p.click('#readyChange');
-    await p.evaluate(() => document.querySelector('#morningCheck')?.scrollIntoView({ block: 'center' })); await p.click('#morningCheck'); await wait(300);
+    await openCheck();
     await p.fill('#rdM', '5'); await p.fill('#rdS', '2'); await p.fill('#rdF', '3'); await p.fill('#rdT', '2'); await p.click('#rdSave'); await wait(400);
     S = await read();
     check('offline: an edit to today\'s check-in is saved on the phone', S.readiness.length === 1 && S.readiness[0].soreness === 5);

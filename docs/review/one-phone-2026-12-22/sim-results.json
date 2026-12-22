@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-22T11:06:19.146Z",
+  "generated": "2026-12-22T13:08:29.489Z",
   "method": "deterministic synthetic scenarios through js/lg-model.js; expected outcomes built independently in tools/lg-sim.mjs",
   "seed": 20261221,
   "scenarios": 100000,
@@ -12,7 +12,7 @@
   },
   "women": 70009,
   "men": 29991,
-  "seconds": 146.732,
+  "seconds": 172.51,
   "checks": 1542563,
   "failures": 0,
   "byInvariant": {
