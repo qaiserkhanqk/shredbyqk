@@ -153,7 +153,10 @@ export function personalDay(items, lib, { have, pain = [], avoid = [], impact = 
     const exclude = [...used];
     // A sore area can name what it would rather use (PAIN[area].prefer, [J]): hip-led work for a sore knee, not
     // another knee-led move that happens to share a muscle (23 Dec 2026).
-    let to = why === 'pain' && (lib[it[0]].kind || 'gym') === 'gym' ? pain.filter(a => hurts(lib, it[0], [a])).flatMap(a => PAIN[a]?.prefer || []).find(id => lib[id] && !used.has(id) && ok(id)) : null;
+    // Not a third exercise for the same main muscle in one day: a glute day with a sore knee would otherwise pile every
+    // swap onto the glutes (domain training found 31 sets a week). The next preferred move is taken instead.
+    const mainOf = id => (lib[id]?.muscles || [])[0], sameMain = id => [...used].filter(u => u !== it[0] && lib[u] && ok(u) && mainOf(u) === mainOf(id)).length;
+    let to = why === 'pain' && (lib[it[0]].kind || 'gym') === 'gym' ? pain.filter(a => hurts(lib, it[0], [a])).flatMap(a => PAIN[a]?.prefer || []).find(id => lib[id] && !used.has(id) && ok(id) && sameMain(id) < 2) : null;
     to ||= alternatives(it[0], lib, { avoid, exclude, n: 20 }).find(ok);
     if (!to) {
       // Wider search: same kind of training and main muscle; then same kind and any shared muscle; then the nearest
