@@ -314,6 +314,9 @@
     <div class="card stack" id="foodOut" hidden></div>
     <div class="card"><div class="card-head day-head"><b id="foodDayTitle">Today’s food</b><div class="day-nav" id="foodDayNav"></div></div><div class="list" id="foodLog"></div></div>
     <div class="card stack food-daily" id="foodDaily" hidden></div>
+    <!-- 22 Dec 2026 (five-star roadmap, nutrition): vitamins and minerals added up from each dish's recipe (js/micros.js,
+         drawn by js/micros-ui.js). Folded; "not in our data" where a food can't be read, never a zero. -->
+    <details class="card fold" id="foodMicros"><summary><b>Vitamins and minerals</b></summary><div class="stack" id="microsBody"></div></details>
     <div class="card stack" id="foodTags"></div>
     <div class="card stack plan-card"><div class="stack" id="foodPlan"></div><div class="stack plan-supp" id="foodSupp"></div></div>
       <div class="card stack" id="suppCheck"></div>
@@ -324,6 +327,8 @@
     <div class="stack" id="foodWeight"></div>
     <div class="stack" id="foodEvents"></div>
     <div class="stack" id="foodWeek"></div>
+    <!-- 22 Dec 2026 (five-star roadmap, nutrition): the diary as a spreadsheet file, made on the phone (js/foodexport.js). -->
+    <div class="stack-s" id="foodExport"><button type="button" class="ghost" id="foodExportBtn">Export my food diary (CSV)</button><p class="muted small" id="foodExportNote" style="margin:0"></p></div>
     <details class="card" id="foodTargets">
       <summary><span data-t>Your targets</span> <span class="muted small" id="tSummary"></span></summary>
       <div class="stack" style="margin-top:14px">

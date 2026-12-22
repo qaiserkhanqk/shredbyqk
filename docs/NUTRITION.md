@@ -500,3 +500,22 @@ There is no whey or plain-nuts dish yet, so "ek scoop whey" isn't caught.
 
 - The app's cycle setting "breastfeeding" isn't yet copied into the profile's `healthFlags`.
 - `food.js` doesn't yet pass the day's fasting times to `timeFor`.
+
+## Vitamins and minerals, plain-food search, diary export (22 Dec 2026)
+
+Five-star roadmap, batch 1. The full audit, the comparison with MyFitnessPal and Cronometer, the test results and the
+"Needs QK" list are in `docs/roadmap/nutrition.md`. In short:
+
+- **Vitamins and minerals** (`js/micros.js`, `js/microdata.js`, `js/micros-ui.js`). A dish's amounts are added up
+  from its recipe's raw ingredients, using USDA FoodData Central rows named by FDC ID. 19 nutrients against the
+  Dietary Reference Intakes for the person's age and sex. A food that can't be read this way (Indian recipe list,
+  packaged food, a restaurant's own numbers) adds nothing and is named; a nutrient shows a number only when at least
+  60% of the logged energy has a figure for it `[J]`. Sodium is never added up, because the recipes hold no salt.
+  The card is the fold "Vitamins and minerals" on Food; the portion sheet carries one line.
+- **Search** (`js/foodrank.js` `PLAIN_AS`, `js/nutrition.js` `search`). "anda", "doodh", "pyaz", "curd", "nimbu pani"
+  and the like open with the plain food. "Paneer shaslik/tikka" is read as paneer shaslik or paneer tikka.
+- **Diary export** (`js/foodexport.js`). A CSV made on the phone; empty cell = not in our data.
+
+To add an ingredient's vitamins and minerals: add `id: [FDC ID, note]` to `tools/microdata-pick.json`, fetch the USDA
+row, and run `node tools/build-microdata.mjs <responses…>`. The build stops if the USDA food's energy, protein and fat
+do not agree with the app's ingredient row.
