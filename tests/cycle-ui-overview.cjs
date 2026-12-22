@@ -71,7 +71,11 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       check('calendar: the next period is shaded as a window of several days, all from today onwards', win.length >= 3 && win.every(d => d >= day(0)), JSON.stringify(win) + ' ' + est);
       // 22 Dec 2026, deliberate change: QK switched every feature on, so "look further ahead" ships on. Was: off by
       // default, no plan-ahead windows. Switching it off is still checked below.
-      check('calendar: look-ahead on by default (since 22 Dec), its card is shown', !!(await p.$('#cyAhead')));
+      // 23 Dec 2026: look-ahead is a research-labelled feature, so it also needs her own research agreement (js/cycle/flags.js
+      // RESEARCH_FLAGS, merge follow-up a0ef560c). Without it the card is absent; with it, it is on by default.
+      check('calendar: look-ahead is not shown before she agrees to research features', !(await p.$('#cyAhead')));
+      await p.evaluate(() => document.querySelector('[data-act=researchYes]')?.click()); await p.waitForTimeout(500);
+      check('calendar: look-ahead on by default once she has agreed (since 22 Dec), its card is shown', !!(await p.$('#cyAhead')));
       check('calendar: it says the window is an estimate and what it is not for', /a window, not a date/.test(k.text) && /Not for contraception or for planning a pregnancy/.test(k.text));
       check('calendar: no fertility, ovulation or phase wording', !/fertil|ovulat|safe day|luteal|follicular|conceiv/i.test(k.text), k.text);
       await p.click('#cyCalendar [data-act=calToday]'); await p.waitForTimeout(250); k = await cal(p);

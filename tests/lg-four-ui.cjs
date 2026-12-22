@@ -64,7 +64,7 @@ fs.mkdirSync(OUT, { recursive: true });
     check('1 empty: four results card shows', await vis('#lgFour'), t);
     check('1 empty: Biological Age says no blood results yet', /Biological Age[\s\S]*No blood results yet/i.test(t), t);
     check('1 empty: Fitness Age not estimated yet (never "1 of 5")', /Not estimated yet/.test(t) && !/1 of 5/.test(t), t);
-    check('1 empty: one next action', (await p.$$('#lgFourNext .cta')).length === 1, t);
+    check('1 empty: one next action', (await p.$$('#lgFourNext button')).length === 1, t); // 23 Dec 2026: the button is secondary (ghost), so the Longevity page keeps one filled button (tests/ease-audit.cjs); still exactly one next action
     check('1 empty: wording rules', !BAD.test(clean(t)), clean(t).match(BAD)?.[0]); await shot('1-empty-account');
 
     // 2. 8 of 9 markers.

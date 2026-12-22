@@ -55,6 +55,10 @@ up to you. Anyone with the file can read it, so keep it somewhere private.
 
 ## When information leaves your phone
 
+### Deep analysis (Performance Lab)
+
+This is off until you tick its agreement box in Performance Lab. When you send a clip for deep analysis, the video is uploaded to our analysis server, which runs in the United States. It is turned into joint-angle estimates and deleted after processing, unless you choose to keep it. Your coach sees the report first. You can withdraw your agreement in the same place, and nothing more is sent after that. For an athlete under 18, a parent or guardian must agree first.
+
 ### Connecting to a coach
 
 This is off until you choose it. To connect, you sign in with your email address (we email you a 6-digit code) and

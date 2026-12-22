@@ -360,11 +360,12 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   for (const id of ['#rdS', '#rdF', '#rdT', '#rdM']) await p.fill(id, '6');
   await p.fill('#rdH', '5'); await p.click('#rdSave');
   check('readiness: poor check-in → lighter or recovery day', /lighter|Recovery/.test(await p.textContent('#readyTitle')), await p.textContent('#readyTitle'));
-  // 23 Dec 2026 (audit fixes, training item 7): the session now reads the same check-in as the Home card, so a
-  // "Recovery day" holds loaded work instead of opening the session. Checked here, then the day is set back to Great.
-  if (/Recovery/.test(await p.textContent('#readyTitle'))) { await go('train'); await ov(); await p.waitForTimeout(300);
-    check('readiness: a Recovery day does not open the gym session', !(await p.isVisible('#ovOther')));
-    await go('today'); await p.click('#readyChange'); await p.click('[data-feel=great]'); }
+  // 23 Dec 2026 (audit fixes, training item 1): the emergency sign raised in the rehab section above is still open, and
+  // an open warning sign now holds weights until it is resolved. Checked here; then the record is resolved the way the
+  // app's own clinician route records it (js/rehab-flow.js resolveWarning), because this section is about load logging.
+  await go('train'); await ov(); await p.waitForTimeout(400);
+  check('rehab: an open emergency sign holds the gym session and says why', !(await p.isVisible('#ovOther')) && /rehab is paused for a safety check/.test(await p.textContent('#toast')), await p.textContent('#toast'));
+  await p.evaluate(async () => { const F = await import('/js/rehab-flow.js'), S = window.__shred.S; if (S.rehab?.warning) F.resolveWarning(S.rehab, 'clinician', { by: 'test fixture' }); if (S.rehab?.active?.flagAck) F.resolveFlag(S.rehab.active, 'clinician', { by: 'test fixture' }); });
   await go('train'); await ov(); await p.click('#ovOther summary'); await p.click('#rsheet [data-ovlog=rate]'); await p.fill('#mins', '60'); await p.click('#loadSave');
   await go('progress'); await p.waitForTimeout(300);
   check('load: weekly load shown in Progress', /300 points/.test(await p.textContent('#loadNow')) && !!(await p.$('#loadChart svg')));

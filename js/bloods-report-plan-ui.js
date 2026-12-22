@@ -37,6 +37,6 @@ export function reportPlanHTML(S, now = Date.now()) {
     ${P.hold ? '<p class="small bp-urgent" style="margin:0" id="brpHold">No increase in training until a doctor has seen your result.</p>' : ''}
     ${P.items.map((i, k) => itemHTML(i, k === 0)).join('')}
     ${P.waiting.length ? `<details class="more-list" id="brpWaiting"><summary>${P.waiting.length} result${P.waiting.length === 1 ? '' : 's'} need${P.waiting.length === 1 ? 's' : ''} something first</summary><ul class="bp-list">${P.waiting.map(x => `<li class="small">${esc(x.text)}</li>`).join('')}</ul></details>` : ''}
-    <p class="muted small" style="margin:0" id="brpHealth">${P.declared.length ? `Taken into account: ${esc(P.declared.join(', '))}.` : P.answered ? 'You told us you have no condition and take no regular medicine.' : 'You have not told us about conditions or medicines yet. Add them in your profile so this fits you.'}</p>
+    <p class="muted small" style="margin:0" id="brpHealth">${P.declared.length ? `Taken into account: ${esc(P.declared.join(', '))}.` : P.answered ? 'Your answer: no condition and no regular medicine.' : 'You have not told us about conditions or medicines yet. Add them in your profile so this fits you.'}</p>
     <p class="muted small" style="margin:0">${NOT_DIAGNOSIS}</p></div>`;
 }

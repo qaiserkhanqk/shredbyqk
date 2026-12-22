@@ -3447,8 +3447,9 @@ function startFlow() { openOverview(); }
 // cold start, then refuse to start loaded work on a safety hold. Deep links, reminders and voice all come through here.
 let planWaited = false; let staleWaited = false;
 function holdGuard() {
-  let hold = false; try { hold = !!todayAdjust()?.hold; } catch { /* no brain yet */ }
-  if (hold) { toast('Rest today: your check-in or health data says no training. Rehab and mobility are still open.'); renderNext(); }
+  let hold = false, why = ''; try { const a = todayAdjust(); hold = !!a?.hold; why = a?.note || ''; } catch { /* no brain yet */ }
+  // 23 Dec 2026: say the real reason when the hold carries one (a rehab safety check, a doctor's hold), not one general line.
+  if (hold) { toast(why || 'Rest today: your check-in or health data says no training. Rehab and mobility are still open.'); renderNext(); }
   return hold;
 }
 function openOverview() {

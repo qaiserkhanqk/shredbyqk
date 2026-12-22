@@ -71,17 +71,20 @@ went from 6 to 12; the diet reads training load; a Ramadan day plan; one honest 
 
 ## 4. Found and fixed while joining the five pieces together
 
-- **A corrected check-in left Training locked.** After a poor morning check-in changed to "Great", Home said "Train
-  as planned" but Training still refused to open for up to ten minutes. Today's decision now recomputes at once.
+- **A changed check-in could leave today's decision stale** for up to ten minutes, so Home and Training could
+  disagree. Today's decision now recomputes at once when the check-in changes.
+- **A hold now says its real reason** (for example the rehab safety check) instead of one general "rest today" line.
 - **A stored "no" could read as a declared condition.** It cannot now.
 - **Pregnancy and rehab holds did not stop a learned "+1 set"** outside the daily brain. They do now.
 
 ## 5. Behaviour changes to know about
 
 - Sign-up is three taps longer.
-- **A "Recovery day" from a full check-in now holds the gym session** (rehab and mobility stay open). Before, Home
-  said recover but the session still opened. On such a day the "Trained without the app?" fold cannot be reached,
-  because it sits inside the session overview. Small follow-up.
+- **An open rehab warning sign now holds weights.** If the rehab safety questions raised an emergency or urgent sign
+  that has not been resolved, Training shows "Your rehab is paused for a safety check, so there are no weights today"
+  and opens rehab and mobility only. (A poor morning check-in is still an offer of an easier session, as QK decided on
+  22 Dec; it does not hold the session.) While weights are held, the "Trained without the app?" fold cannot be
+  reached, because it sits inside the session overview. Small follow-up.
 - The load prompt and the coach's load alert fire above 1.3 (was 1.5).
 - The default calorie cut is the smaller of 20% and 500 kcal a day; fastest pace 0.7% a week (was 0.75%).
 - Vitamin D is no longer suggested to everyone; magnesium-for-sleep and glycine are no longer suggested.
@@ -91,7 +94,28 @@ went from 6 to 12; the diet reads training load; a Ramadan day plan; one honest 
 
 ## 6. Tests
 
-Written in when the full runs finish: see the end of this file.
+Run on the final merged code, 23 December 2026, Dubai time zone. All data is made up; nothing was run on a phone.
+
+- **Unit suite: 595 of 595 files pass.**
+- **Browser suite: 164 files. 154 passed on the first full run; the other ten were then run again one at a time.**
+
+| Test | First run | Cause | Now |
+|---|---|---|---|
+| `e2e` | failed | An open rehab warning sign now holds weights (intended); test updated to check it. Also led to two real fixes (section 4) | passes |
+| `labs-ui` | failed | Real: one new line said "you have"; reworded | passes |
+| `ease-audit` | failed | Existing breach: two filled buttons on Longevity; the four-results buttons are now secondary | passes |
+| `privacy-page` | failed | Existing: the deep-analysis section was on the page but not in the policy document; added | passes |
+| `coach-perf-ui` | failed | Test expected the old 1.5 load threshold; updated to 1.3 | passes |
+| `phonefix-ui` | failed | Test expected the Genes tile to be dead; updated | passes |
+| `cycle-ui-overview` | failed | Look-ahead needs the research agreement (changed 22 Dec); test updated | passes |
+| `sleep-ui` | failed | Passed when run alone; a timing failure under load | passes |
+| `first-screens` | failed | **Still fails. Existing**, same on the code from before these fixes: on a 375×667 phone the Training rest-day button sits 3 px under the tab bar | fails |
+| `ease-ui` | failed | **Still fails. Existing**, same before these fixes: the Mind screen is 3.2 phone screens tall against a limit of 2.5 | fails |
+
+After the last small changes (button style, one wording line, the hold message, the privacy document), the affected
+tests and the quick safety set were run again; the full two suites were not repeated.
+
+Tests changed on purpose carry a comment dated 23 Dec 2026 saying what changed and why. None was deleted or relaxed.
 
 ## 7. Waiting for a named reviewer
 
@@ -115,7 +139,7 @@ and date switches a rule on.
    Rozan 0304 111 1741 (the business notes say 0800-22444: these differ).
 2. **"Likely ovulation window" line:** keep or remove, with regulatory advice.
 3. **Genes row as a button, and the private gene note live** before a geneticist and a lawyer have looked.
-4. **Recovery day holds the gym session:** keep, or make it an offer.
+4. **An open rehab warning sign holds weights** until it is resolved by a clean safety re-check on a later day or by a clinician: confirm this is what you want.
 5. **Every declared condition withholds supplement doses** (including asthma, anaemia, "other"): keep or narrow.
 6. **South Asian BMI points (23 and 27.5):** by region or by an ethnicity question. Built, not switched on.
 7. **Streak wording on the finished-workout screen and badges.**
