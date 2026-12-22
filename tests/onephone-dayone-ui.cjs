@@ -74,7 +74,7 @@ const K = 'shred_qk_v1';
     await p.screenshot({ path: path.join(SHOTS, '16-checkin-offer-not-applied.png') });
     await p.click('#readyEasier'); await wait(400);
     S = await read();
-    check('her tap: easier session set for today only, with Undo', S.readyOffer?.day === new Date().toLocaleDateString('en-CA') && await p.isVisible('#readyEasierUndo') && !(await p.isVisible('#readyEasier')) && /Easier session set for today only/.test(await text('#readyOfferText')), [S.readyOffer, await text('#readyOffer')]);
+    check('her tap: easier session set for today only, with Undo', S.readyOffer?.day === await p.evaluate(() => new Date().toDateString()) /* the app's own day key, read in the page's time zone */ && await p.isVisible('#readyEasierUndo') && !(await p.isVisible('#readyEasier')) && /Easier session set for today only/.test(await text('#readyOfferText')), [S.readyOffer, await text('#readyOffer')]);
     await p.click('#readyEasierUndo'); await wait(400);
     S = await read();
     check('Undo: back to the plan, and the offer is there again', !S.readyOffer && await p.isVisible('#readyEasier'));
