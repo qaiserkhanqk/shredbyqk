@@ -133,6 +133,19 @@ const BAD = /\baccurate|validated|diagnos|\btreat|\bcure|unlock|elevate|revoluti
     check('the estimate is called an estimate, not a tested max', /estimate from your logged sets \(Epley formula/.test(sheet) && /not a tested max/.test(sheet));
     check('the history sheet uses none of the banned words', !BAD.test(sheet), sheet);
     await p.click('#rsheetBack').catch(() => {}); await p.waitForTimeout(300);
+    // 8. Superset (Mass Monster, Upper mass: barbell curl A1 with skull crusher A2): labels, and no rest inside the pair.
+    const labs = await p.evaluate(() => [...document.querySelectorAll('#wlList .wl-ex .wl-ss')].map(e => `${e.closest('[data-wlex]').dataset.wlex}:${e.textContent}`));
+    check('superset labels show on the two cards (A1, A2)', labs.length === 2 && /:A1$/.test(labs[0]) && /:A2$/.test(labs[1]), labs);
+    if (labs.length === 2) {
+      const [a1, a2] = labs.map(x => x.split(':')[0]), row1 = id => `#wlList [data-wlex="${id}"] .wl-row[data-wln="1"]`;
+      const setRow = async (id, kg, reps) => { for (const [f, v] of [['kg', kg], ['reps', reps]]) { await p.fill(`${row1(id)} [data-wlf="${f}"]`, String(v)); await p.$eval(`${row1(id)} [data-wlf="${f}"]`, el => el.dispatchEvent(new Event('change', { bubbles: true }))); } };
+      await setRow(a1, 20, 10); await p.click(`${row1(a1)} [data-wltick]`); await p.waitForTimeout(500);
+      S = await state();
+      check('A1 logged: straight on to A2, no rest timer', S.sessions.some(x => x.ex === a1 && x.kg === 20) && await p.isHidden('#wlRest') && /Superset: straight on to/.test(await text('#toast')), { rest: await p.isVisible('#wlRest'), toast: await text('#toast') });
+      await setRow(a2, 20, 10); await p.click(`${row1(a2)} [data-wltick]`); await p.waitForTimeout(500);
+      check('A2 logged: the round is done, the rest starts', await p.isVisible('#wlRest') && secs(await text('#wlRestT')) > 20, await text('#wlRestT'));
+      await p.click('#wlRestSkip'); await p.waitForTimeout(200);
+    }
     check('the workout list uses none of the banned words', !BAD.test(await p.evaluate(() => [...document.querySelectorAll('#wlList .wl-hint, #wlRest')].map(e => e.innerText).join(' '))));
     check('the hint and Previous fit the screen (no sideways scroll at 390 px)', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), await p.evaluate(() => document.documentElement.scrollWidth));
     check('no page errors', !errs.length, errs.join(' | '));

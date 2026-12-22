@@ -75,6 +75,7 @@ Small hooks in shared files (kept thin for the merge):
 
 - `js/app.js`: two imports; `wlRest` and `qlRest` rewritten to use the clock; in the ✓ handler the rest line and a
   superset check; one line at the end of `renderWorkLog`; one line in `showExHistory`; one `initStrength` call.
+- `js/supersets.js`: one new function, `afterSet` (who is next in the pair, and is a rest due), with 6 checks.
 - `index.html`: one button (`#wlRestLess`, "−15 s") in the rest bar.
 - `css/styles.css`: one block appended at the end.
 - `sw.js`: four files added to the precache list (CACHE version not changed). `package.json`: three unit tests added.
@@ -98,7 +99,41 @@ on "Previous", then ✓.
 
 ## 4. Test results
 
-RESULTS_PLACEHOLDER
+All run on 22 December 2026, time zone Asia/Dubai, on branch `claude/5s-strength`.
+
+Unit tests (`NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules TZ=Asia/Dubai node tests/<name>.test.mjs`):
+
+| Test | Result |
+|---|---|
+| `resttimer.test.mjs` (new) | 35 passed, 0 failed |
+| `platecalc.test.mjs` (new) | 35 passed, 0 failed. Includes every 2.5 kg step from 20 to 300 kg agreeing with the old plate line. |
+| `lifthistory.test.mjs` (new) | 33 passed, 0 failed. Includes every 2.5 kg step from 40 to 120 kg: the reps named are the fewest that earn a badge under `js/bests.js`. |
+| `supersets.test.mjs` (6 checks added) | 19 passed, 0 failed |
+| `syntax.test.mjs` | all 574 files parse |
+| `owner-inventory.test.mjs` | 9 passed, 0 failed (no new saved key or storage name) |
+| `sw.test.mjs` | 5 passed, 0 failed (four new files in the precache list) |
+| Whole unit chain, `npm run test:unit` | exit 0; 13,340 "ok" lines, 0 "FAIL" lines. Run before the last small superset change; the superset test was run again after it. |
+
+Browser tests (each through `run-browser.sh "$PWD" tests/<name>.cjs Asia/Dubai`):
+
+| Test | Result |
+|---|---|
+| `strength-ui.cjs` (new) | 45 passed, 0 failed |
+| `worklog-ui.cjs` | 25 passed, 0 failed |
+| `train-flow.cjs` | 131 passed, 0 failed |
+| `qk-1214-sets.cjs` | 34 passed, 0 failed |
+| `studio-gaps-ui.cjs` (uses the rest bar) | 71 of 71 passed |
+
+No existing test was changed, except `supersets.test.mjs`, which only gained checks.
+
+What the tests cannot show:
+
+- The beep and vibration on a real iPhone (tested with stand-ins for the phone's sound and vibration).
+- "Tap a number and it is selected" on iPhone's keyboard. It works in the test browser (Chromium). iPhone has a history
+  of ignoring this for number fields; if it does, nothing breaks, the old behaviour stays.
+- The lock-screen timer (iPhone) after +15 s / −15 s: the same calls as before are made; not run on a phone.
+- The other three rest paths were not changed in behaviour, only in how time is counted; the one-exercise-at-a-time
+  rest (`qlRest`) is covered by `train-flow.cjs` passing, not by a new check of its own.
 
 ## 5. Still missing
 

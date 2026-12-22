@@ -8619,8 +8619,7 @@ $('#wlList').addEventListener('click', e => {
     renderWorkLog();
     // 22 Dec 2026: inside a superset the partner comes straight after, and the rest is taken when the round is done
     // (js/supersets.js nextUp, the rule the one-exercise-at-a-time flow already follows).
-    const dIt = dayItems() || [], grp = SS.groupOf(dIt.find(x => x[0] === k));
-    const nx = grp && s.type !== 'W' ? SS.nextUp(dIt.filter(x => wl.ids.includes(x[0])), Object.fromEntries(wl.ids.map(id => [id, workToday(id)])), Object.fromEntries(wl.ids.map(id => [id, plannedSets(id)])), k) : null;
+    const nx = s.type !== 'W' ? SS.afterSet((dayItems() || []).filter(x => wl.ids.includes(x[0])), Object.fromEntries(wl.ids.map(id => [id, workToday(id)])), Object.fromEntries(wl.ids.map(id => [id, plannedSets(id)])), k) : null;
     if (nx && !nx.rest && nx.id !== k && LIB[nx.id]) { clearInterval(wlTimer); clearTimeout(wlRestHide); wlRestT = null; $('#wlRest').hidden = true; restAlert(0); RA.endRest(); toast(`Superset: straight on to ${LIB[nx.id].name}. Rest after it.`); wlFocus(nx.id); return; }
     wlRest(rest, k, s.type === 'W' ? {} : { plan: planRest }); return;
   }
