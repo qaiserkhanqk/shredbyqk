@@ -8,6 +8,7 @@
 //  - Water taps, weigh-ins, and QK's weekly report (js/weekly.js).
 import * as NOCAL from './nocal.js';
 import * as N from './nutrition.js';
+import * as FTG from './food-target.js'; // one date-aware target for every reader (21 Dec 2026)
 import * as VB from './valuebar.js'; // shared value/target/bar component (16 Dec 2026)
 import { initSuppCheck, renderSuppCheck } from './suppcheck-ui.js'; // "Check what I take" (14 Dec 2026; js/suppcheck.js, evidence in docs/research/supplement-check-evidence-2026-12-14.md)
 import * as CP from './calpick.js';
@@ -791,11 +792,11 @@ export function chatLogMeal(text) {
 }
 /** Today's food in numbers, plus the diet plan's next meal if there is a plan. */
 export function chatFoodToday() {
-  const t = N.targets(ctx.S.profile), d = N.dayTotals(F().log, Date.now()), meal = nowMeal(), plan = F().plan;
+  F(); const fig = FTG.dayFoodFigures(ctx.S, FP.dayKey(Date.now()), Date.now()), meal = nowMeal(), plan = F().plan; // same target as the Food screen (21 Dec 2026)
   const pm = plan?.meals?.find(m => m.name === meal) || null, o = pm?.options?.[0];
   return {
-    target: t ? { kcal: t.kcal, protein: t.protein } : null,
-    eaten: { kcal: Math.round(d.kcal), protein: Math.round(d.protein), count: d.items.length },
+    target: fig.target ? { kcal: fig.target.kcal, protein: fig.target.protein } : null, hidden: !fig.visible, // hidden: no calorie figure may be said
+    eaten: fig.visible ? { kcal: fig.eaten.kcal, protein: fig.eaten.protein, count: fig.eaten.count } : { protein: fig.eaten.protein, count: fig.eaten.count },
     meal, planMeal: o ? { name: pm.name, title: o.title, items: o.items.map(it => `${it.amountLabel} ${it.name}`) } : null,
     // For Muhammad on the phone (js/assist.js): top day-tag pattern lines and this week's check-in note (never "period week").
     notes: (() => { try { return foodNotes(ctx.S); } catch { return { patterns: [], weekNote: null }; } })(),
@@ -885,8 +886,11 @@ function renderCal() {
   const logged = new Set((F().log || []).map(e => dayKeyOf(e.at))), mon = new Date(viewT()).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   const picker = calPick ? `<div class="cal-pick">${CP.render(calPick, { sel: dayKeyOf(viewT()), today: dayKeyOf(Date.now()), marks: logged, max: dayKeyOf(Date.now() + CAL_AHEAD * DAYMS), markLabel: 'food logged' })}</div>` : '';
   box.innerHTML = `<div class="cal-head"><button type="button" class="linkbtn cal-month" data-calpick aria-expanded="${!!calPick}" aria-label="Pick any day: month and year calendar">${esc(mon)} ${calPick ? '▴' : '▾'}</button></div>${picker}
-    <div class="fcal-strip" role="group" aria-label="Pick a day">${cells.join('')}</div>
+    <div class="fcal-strip" dir="ltr" role="group" aria-label="Pick a day">${cells.join('')}</div>
     ${viewDays ? `<p class="muted small fcal-key">Past days: what you ate${noCal ? '' : `. Coming days: your calories for that day`}${noCal ? '' : (F().events || []).length || (ctx.S.profile.bigDays || []).length ? '; bigger days are marked' : ''}. <button type="button" class="linkbtn" data-calday="0">Back to today</button></p>` : ''}`; // the key shows once another day is picked (15 Dec 2026: today keeps the plan near the top)
+  // dir="ltr" on the strip (21 Dec 2026, QK 4.7 B2-4): in Urdu the page is right to left, where the browser counts
+  // scrollLeft from the right edge (0 to negative). This code assumes 0 = oldest day at the left, so the strip opened on
+  // its oldest days and the 'load earlier weeks' check below kept firing. Dates run left to right as on Home and Training.
   const strip = box.querySelector('.fcal-strip'), sel = strip.querySelector('.sel');
   if (calKeep != null) { strip.scrollLeft = strip.scrollWidth - calKeep; calKeep = null; } // after loading earlier weeks: stay put
   else if (sel && strip.clientWidth) strip.scrollLeft = Math.max(0, sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2);
@@ -909,13 +913,10 @@ function futureLog(t) {
 }
 /* ---------- Added 2026-12-05 (MyFitnessPal ease, MacroFactor science): docs/research/nutrition-compare-2026-12-05.md ---------- */
 // The viewed day's targets: training-day calories and planned big meals applied to the normal targets (js/foodplus.js).
-function dayT(days = viewDays) {
-  const p = ctx.S.profile, base = N.targets(p); if (!base) return null;
-  const at = Date.now() - days * DAYMS, k = FP.dayKey(at), planned = ctx.S.plan?.days || [];
-  const trained = (ctx.S.sessions || []).some(s => FP.dayKey(s.at) === k);
-  return FP.dayTargets(base, { k, today: FP.dayKey(Date.now()), trainDay: trained || planned.includes(new Date(at).getDay()), n: planned.length || +p.trainDays || 3,
-    trainShift: p.trainShift === 'on', events: F().events || [], style: base.style, bigDays: p.bigDays || [], bigExtra: p.bigExtra || 300 });
-}
+// 21 Dec 2026 (QK 4.7 brief B1-4): the one date-aware rule (js/food-target.js targetOn), shared with Ask QK, the
+// voice/chat food line and the Training screen's figures. A training day is a scheduled day or a finished session,
+// never any raw set (a warm-up used to add the training-day calories).
+function dayT(days = viewDays) { F(); return FTG.targetOn(ctx.S, FP.dayKey(Date.now() - days * DAYMS), Date.now()); }
 // One line, only on days the target moves: why today's number isn't the usual one.
 function dayWhy(t) {
   if (!t?.day || (!t.day.train && !t.day.event && !t.day.big)) return '';

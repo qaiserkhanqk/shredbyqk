@@ -71,7 +71,9 @@ check('the proposal carries its day', offer(legacy).day === today);
   const E = base(); OPP.addException(E, today, { kind: 'rest' }, now);
   check('a "just today" rest exception is a rest day too', PC.dayPlan(E, today).rest && !activityGate(E, { now }).exercise && trainAsk(E, now) === null);
   // Later sync: a workout recorded later that day (watch import, another phone) is never hidden by the rest.
-  const Y = base(); Y.planChange = saved.state; Y.sessions.push({ at: now - 36e5, ex: 'squat', w: 60, r: 5 });
+  // 22 Dec 2026 (QK: done only when finished): the synced workout has reps, weight and its Finish record. Assertion unchanged.
+  const Y = base(); Y.planChange = saved.state; Y.sessions.push({ at: now - 36e5, ex: 'squat', kg: 60, reps: 5, workoutId: 'w-late', opportunityId: 'o-late' });
+  Y.opportunities = [{ id: 'o-late', workoutId: 'w-late', day: today, slot: 'pm', status: 'completed', at: now - 18e5, rev: 1, kind: 'strength' }];
   check('later sync: training done on a rest day counts as completed, not rest or missed', OPP.range(Y, today, today, now)[0]?.status === 'completed');
   // A normal day (counterpart case): nothing chosen, the question still comes and training is allowed.
   const N = base();

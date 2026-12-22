@@ -7,6 +7,10 @@ import * as PMA from '../js/personal-model-app.js';
 let pass = 0, fail = 0;
 const check = (name, ok, detail = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail !== '' ? '  — ' + JSON.stringify(detail) : ''}`); };
 const at = (k, hm) => new Date(`${k}T${hm}:00`).getTime(); // local (Karachi) time
+// 22 Dec 2026 (QK's decision: a planned workout counts as done only when finished): sessions that were trained to the end
+// now carry what the app really saves: reps, weight, a workout id and the Finish record. Assertions unchanged.
+const setIn = (id, k, hm, ex = 'squat') => ({ at: at(k, hm), ex, kg: 40, reps: 8, workoutId: 'w-' + id, opportunityId: 'o-' + id });
+const fin = (id, k, hm, slot) => ({ id: 'o-' + id, workoutId: 'w-' + id, day: k, slot, status: 'completed', at: at(k, hm), rev: 1, kind: 'strength' });
 const learned = M => JSON.stringify({ pred: M.pred, links: M.links, since: M.since, last: M.last, rows: M.rows });
 const DAY = 864e5, key = (start, i) => new Date(Date.parse(`${start}T12:00:00Z`) + i * DAY).toISOString().slice(0, 10);
 
@@ -15,12 +19,12 @@ const DAY = 864e5, key = (start, i) => new Date(Date.parse(`${start}T12:00:00Z`)
   const day = '2026-12-12';
   const S = { profile: { age: 30 }, moodLog: [{ day, energy: 2, at: at(day, '07:30') }], sessions: [], loads: [] };
   PMA.update(S, null, at(day, '07:30'));
-  S.sessions.push({ at: at(day, '19:30'), ex: 'squat', kg: 40, reps: 8 });
+  S.sessions.push(setIn('a1', day, '19:30')); S.opportunities = [fin('a1', day, '19:34', 'pm')];
   PMA.update(S, null, at(day, '19:35'));
   const two = S.pmodel;
   check('A1: the evening session reaches the evening predictor (1 observation, not 0)', two.pred.all[1][1] === 1, two.pred.all);
   check('A1: the day keeps the energy and the session', two.rows[day].energy === 2 && two.rows[day].opps?.[0]?.status === 'completed' && two.rows[day].opps[0].slot === 'pm', two.rows[day]);
-  const S2 = { profile: { age: 30 }, moodLog: S.moodLog, sessions: S.sessions, loads: [] };
+  const S2 = { profile: { age: 30 }, moodLog: S.moodLog, sessions: S.sessions, opportunities: S.opportunities, loads: [] };
   PMA.update(S2, null, at(day, '19:35'));
   check('A1: both events in one update give the same learned state as two updates', learned(S2.pmodel) === learned(two));
   const before = learned(two);
@@ -70,7 +74,8 @@ const DAY = 864e5, key = (start, i) => new Date(Date.parse(`${start}T12:00:00Z`)
 // ── A4. Two sessions in one day; a watch copy of the same workout counts once ────────────────────────────────────
 {
   const day = '2026-12-10';
-  const S = { profile: { age: 30 }, sessions: [{ at: at(day, '06:30'), ex: 'squat' }, { at: at(day, '06:50'), ex: 'squat' }, { at: at(day, '18:00'), ex: 'bench' }],
+  const S = { profile: { age: 30 }, sessions: [setIn('am', day, '06:30'), setIn('am', day, '06:50'), setIn('pm', day, '18:00', 'bench')],
+    opportunities: [fin('am', day, '07:00', 'am'), fin('pm', day, '18:30', 'pm')],
     outside: [{ id: 'run|1', start: at(day, '06:20'), end: at(day, '07:05') }, { id: 'swim|2', start: at(day, '20:00'), end: at(day, '20:40') }], loads: [] };
   const opps = PMA.opportunities(S, day, day)[day] || [];
   check('A4: morning and evening app sessions are both kept', opps.filter(o => o.src === 'app').map(o => o.slot).join() === 'am,pm', opps);
@@ -86,7 +91,7 @@ const DAY = 864e5, key = (start, i) => new Date(Date.parse(`${start}T12:00:00Z`)
   const mon = '2026-11-02'; // a Monday
   const S = { profile: { age: 30 }, plan: { days: [1, 3, 5], time: '18:30' }, sessions: [], loads: [], oppLog: [] };
   // Week: Mon done, Wed nothing logged (silence), Fri the person said "missed".
-  S.sessions.push({ at: at(mon, '18:40'), ex: 'squat' });
+  S.sessions.push(setIn('mon', mon, '18:40')); S.opportunities = [fin('mon', mon, '19:20', 'pm')];
   S.oppLog.push({ day: key(mon, 4), id: 'plan', status: 'missed', at: at(key(mon, 4), '21:00') });
   const O = PMA.opportunities(S, mon, key(mon, 6));
   check('A5: planned Monday with a session → completed, planned time kept', O[mon]?.[0]?.status === 'completed' && O[mon][0].plannedAt === at(mon, '18:30'), O[mon]);

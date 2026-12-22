@@ -1,7 +1,7 @@
 // Muhammad in the client's language (js/assist-i18n.js): English, Urdu script, Roman Urdu and Hindi.
 // Run: node tests/assist-lang.test.mjs
 import { assistIntent, answer, corrections, mealText } from '../js/assist.js';
-import { replyLang, T, PHRASE_KEYS, LANGS, slang } from '../js/assist-i18n.js';
+import { replyLang, T, PHRASE_KEYS, LANGS, slang, rtlLines } from '../js/assist-i18n.js';
 import { navIntent } from '../js/journey.js';
 
 let fails = 0;
@@ -69,5 +69,16 @@ check('Gen Z woman (or sex unknown) who writes "bhai" → the respectful "aap" d
 check('Gen Z + Professional or Friendly style → never', slang('win', { lang: 'en', text: 'x', age: 22, style: 'professional' }) === '' && slang('win', { lang: 'en', text: 'x', age: 22, style: 'friendly' }) === '');
 check('Gen Z lines are never used in Urdu or Hindi replies', slang('win', { lang: 'ur', text: 'ٹھیک', age: 22 }) === '' && slang('win', { lang: 'hi', text: 'ठीक', age: 22 }) === '');
 check('same message → same Gen Z line', slang('win', { lang: 'en', text: 'done', age: 20 }) === slang('win', { lang: 'en', text: 'done', age: 20 }));
+// 21 Dec 2026 (QK 4.7 brief, B2-2): an Urdu line that starts with an English name ("QK کیمرے پر …") was laid out left to
+// right, so "QK" landed at the end of the sentence for an Urdu reader. rtlLines marks such lines right to left.
+const RLM = '\u200F';
+const mixed = 'آج: Shred Circuit: Full body A، تقریباً 81 منٹ۔\n1. Goblet Squat 4×12-15\nQK کیمرے پر آپ کی فارم چیک کرتا ہے۔';
+const ml = rtlLines(mixed).split('\n');
+check('bidi: an Urdu line led by an English name is marked right to left', ml[2] === RLM + 'QK کیمرے پر آپ کی فارم چیک کرتا ہے۔', JSON.stringify(ml[2]));
+check('bidi: a line that already starts in Urdu is left as it is', ml[0] === mixed.split('\n')[0]);
+check('bidi: an English exercise line is left as it is', ml[1] === '1. Goblet Squat 4×12-15');
+check('bidi: an English sentence with one Urdu food word stays left to right', rtlLines('Have 1 bowl of دال with rice') === 'Have 1 bowl of دال with rice');
+check('bidi: English-only text is unchanged', rtlLines('Push-up 4×10-15\nRest 60 s') === 'Push-up 4×10-15\nRest 60 s');
+check('bidi: marking twice adds nothing', rtlLines(rtlLines(mixed)) === rtlLines(mixed));
 console.log(fails ? `${fails} FAILED` : 'assist-lang: all pass');
 process.exit(fails ? 1 : 0);

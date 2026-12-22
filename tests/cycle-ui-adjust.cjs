@@ -20,6 +20,8 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await p.goto('https://shred.local/'); await openCycle(p); await p.waitForTimeout(600);
     await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500);
     await p.click('[data-act=logStart]'); await p.waitForTimeout(600);
+    // 21 Dec 2026 (QK 4.7 brief B1-2): the build switch alone is not research permission; she grants it in Cycle settings.
+    if (flags.temperatureEstimate) { check('flag on, no research permission yet: no band-adjusted card', (await p.$('#cyAdjusted')) === null); await p.evaluate(() => document.querySelector('[data-act=researchYes]')?.click()); await p.waitForTimeout(400); }
     return { c, p };
   }
   const text = async (p, sel) => ((await p.textContent(sel).catch(() => '')) || '').replace(/\s+/g, ' ');

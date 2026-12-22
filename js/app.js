@@ -74,7 +74,7 @@ import * as REHABNOW from './rehab-now-ui.js'; // 22 Dec 2026 (five-star, rehab)
 import * as SCAN from './rehab-scan-ui.js'; // tick-list rules: change the plan only with scanRules on (off until QK + physio sign docs/scan-rules-evidence.html)
 import { decide as scanDecide, filterExercises as scanFilter, phaseAllowed as scanPhaseOk } from './rehab-scan-rules.js';
 import { OUTCOME_MEASURES, measuresFor, recordOutcome, outcomeTrend, trendWords, LICENCE_NOTE } from './outcomes.js';
-import { CONDITIONS, COND, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, evaluatePhase, psfsScore, checkinDays, needsReview, consult, carePlan, dose,
+import { CONDITIONS, COND, regionOf, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, evaluatePhase, psfsScore, checkinDays, needsReview, consult, carePlan, dose,
   screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER, grocLabel } from './rehab.js';
 import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isMoving, sensorResult, listenGravity } from './limb.js';
 import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQuestion, GROC, GROC_QUESTION, agreement, AGREEMENT_MIN_PAIRS, realChange, errorBand, agreementCsv } from './assess.js';
@@ -360,6 +360,7 @@ const persist = () => {
   if (wiping) return false; // "Delete all my data" is running: nothing may be written back
   delete S.privateVisit; // the handoff's draft note (v241): the ferritin flow is js/connections.js
   try { if (S.plan?.days) OPP.trackPlan(S); } catch (e) { console.warn('plan rev', e); } // every writer of plan.days/minutes gets a revision (17 Dec 2026)
+  try { wlAutoFinish(); } catch (e) { console.warn('auto finish', e); } // every planned set logged = done (QK, 22 Dec 2026)
   // 20 Dec 2026 (store-overwrite.md): another window of the app wrote first. js/store.js merged its records into S, or,
   // when that window holds another account's data or deleted the data, took that state instead of writing over it.
   const saved = store.save(S); saveOk = saved; if (!saved && store.saveProblem() != 'full') return otherWindow(), false;
@@ -1175,7 +1176,7 @@ function renderLaterQ() {
   const box = $('#laterQ'); if (!box) return;
   // One optional question a day across Home and "Did you train?", none on day one (js/askbudget.js). "Did you train?"
   // goes first when it is due, because its day passes; the Home question can wait.
-  const q0 = laterq.next(laterCtx(), S.profile.laterQ), q = q0 && !PMA.trainAsk(S) && ASK.allowed(S, 'later:' + q0.id).ok ? q0 : null;
+  const q0 = laterq.next(laterCtx(), S.profile.laterQ), q = q0 && !PMA.trainAsk(S) && !PMA.finishAsk(S) && ASK.allowed(S, 'later:' + q0.id).ok ? q0 : null;
   box.hidden = !q; if (!q) { box.innerHTML = ''; return; }
   ASK.shown(S, 'later:' + q.id);
   const chip = (v, label, sub) => `<button type="button" data-lq="${esc(String(v))}"${sub ? ` aria-label="${esc(label)}: ${esc(sub)}"` : ''}><b>${esc(label)}</b></button>`;
@@ -2923,7 +2924,7 @@ function finishTest() {
   } else {
     if (!r.ok) return fail(r.issues[0] || 'No single-leg squats found.');
     S.knees ||= [];
-    if (!demo) { const kt = { at: Date.now(), L: r.legs.L?.meanFppa ?? null, R: r.legs.R?.meanFppa ?? null, quality: q.score }; S.knees.push(kt); if (S.rehab?.active) S.rehab.active.kneeTests.push(kt); persist(); }
+    if (!demo) { const kt = { at: Date.now(), L: r.legs.L?.meanFppa ?? null, R: r.legs.R?.meanFppa ?? null, quality: q.score }; S.knees.push(kt); if (S.rehab?.active && regionOf(COND[S.rehab.active.cond]).leg) (S.rehab.active.kneeTests ||= []).push(kt); persist(); } // 21 Dec 2026: only a leg plan keeps it (B1-5)
     box.innerHTML = qHTML + slsHTML(r);
     const issues = r.findings.filter(f => !f.ok);
     say(issues.length ? `Knee test done. ${issues[0].title}. I've added the fixes below.` : 'Knee test done. Good knee control on both legs.', { id: 'sls_done_' + Date.now(), priority: 'high' });
@@ -3944,13 +3945,13 @@ if (cloud) {
   // as its sign-in: no await in between, so nothing can run for it while the phone holds someone else's records.
   $('#clVerify').onclick = async () => { try { const held = await ownerHeld(); cancelCoachMsgs(); await cloud.verify($('#clEmail').value, $('#clCode').value);
     if (S.coachInbox && S.coachInbox.uid !== cloud.uid) leaveCoachMsgs(); // another account's messages never carry over
-    twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); resetBoard('account'); ownerRefused = false; if (owner.claim(S, cloud.uid, held) === 'other') { cloud.signOut(); dropPush(null); /* an address left by the phone's owner ends too (20 Dec 2026) */ S.cloud = {}; ownerRefused = true; leaveCoachMsgs(); toast(owner.OTHER_TEXT); } else if (globalThis.Notification?.permission === 'granted' && S.cloud?.coach) enablePush(owner.pin(cloud).cloud).catch(() => {}); /* a sign-out ended the address; this account's own comes back (20 Dec 2026) */ usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
+    twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); bcLoaded?.resetBrainCheckForAccount?.(); /* open mood answers belong to the last person (21 Dec 2026) */ resetBoard('account'); ownerRefused = false; if (owner.claim(S, cloud.uid, held) === 'other') { cloud.signOut(); dropPush(null); /* an address left by the phone's owner ends too (20 Dec 2026) */ S.cloud = {}; ownerRefused = true; leaveCoachMsgs(); toast(owner.OTHER_TEXT); } else if (globalThis.Notification?.permission === 'granted' && S.cloud?.coach) enablePush(owner.pin(cloud).cloud).catch(() => {}); /* a sign-out ended the address; this account's own comes back (20 Dec 2026) */ usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
   $('#clJoin').onclick = async () => {
     try { const pj = owner.pin(cloud), name = await pj.cloud.joinCoach($('#clInvite').value.trim()); if (!pj.live()) return; if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) decideShare(S.rehab, S.rehab.active, false, { owner: S.ownerUid || cloud.uid }); /* queued removal too, for servers whose join_coach predates the server-side delete (19 Dec 2026) */ persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(pj.cloud).catch(() => {}); /* pinned: saved for this account only (19 Dec 2026) */ toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
   };
   // Signing out forgets the board standing and ends usage sharing for that account (17 Dec 2026, brief §1B).
-  $('#clOut').onclick = () => { leaveCoachMsgs(); twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); lockMod.lockNow(); resetBoard('logout'); pushGone(); cloud.signOut(); S.cloud = {}; usageAccount(S, null); cancelBarrierPresentation(); persist(); renderCoachLink(); };
+  $('#clOut').onclick = () => { leaveCoachMsgs(); twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); bcLoaded?.resetBrainCheckForAccount?.(); lockMod.lockNow(); resetBoard('logout'); pushGone(); cloud.signOut(); S.cloud = {}; usageAccount(S, null); cancelBarrierPresentation(); persist(); renderCoachLink(); };
   // Delete the server account and everything stored with it (Apple 5.1.1(v)). Data on this phone stays; Settings > Delete all my data removes that.
   $('#clDelete').onclick = async () => {
     if (!confirm('Delete your coach account? This deletes your account and everything stored with it on the coach server: training, food, check-ins, chats, scores and shared rehab records. It cannot be undone. Data on this phone is not deleted.')) return;
@@ -5352,7 +5353,7 @@ function rangeQueue(c, side, stub) {
 // (js/rehab-flow.js resolveFlag); a resolved one says when and how. Saying "I understand" never resolves it.
 function flagBannerHtml(ack, { onPlan = false } = {}) {
   const b = flagBanner(ack, fmtDate); if (!b) return '';
-  const open = onPlan && flagOpen(ack), done = ack.resolved ? `Checked on ${fmtDate(ack.resolved.at)}${ack.resolved.by ? ` by ${ack.resolved.by}` : ''}.` : '';
+  const open = onPlan && flagOpen(ack), done = ack.resolved ? `Checked on ${fmtDate(ack.resolved.at)}${ack.resolved.by ? ` by ${ack.resolved.by} in clinician mode (the app can't verify who entered the name)` : ''}.` : '';
   return `<div class="alert assess" id="flagBanner"><b>${esc(b.title)}</b><span class="small">${esc(b.text)}</span>${done ? `<span class="small">${esc(done)}</span>` : ''}${open ? `<span class="small">${esc(WARN_HOLD_LINE)}</span>${SELF_CLEAR.approved ? '<button class="ghost" type="button" id="flagRecheck">Answer the safety questions again</button>' : ''}` : ''}</div>`;
 }
 // 20 Dec 2026 (QK decision G): until a clinician approves a self-clearance protocol (js/rehab-flow.js SELF_CLEAR), only a
@@ -8293,8 +8294,22 @@ function activeStamp() {
 }
 let wl = S.wl?.day === new Date().toDateString() && !S.wl.done ? S.wl : null, wlTimer = null, wlClock = null;
 /** Today's started, unfinished workout: { done, total } sets, or null. */
+// 22 Dec 2026 (QK): every planned set of every exercise logged means the workout is done, with no Finish tap and no
+// question. One rule (js/workout-evidence.js allPlannedLogged) for this and the Finish button. Runs on every save, and
+// only does the sums when a set, the exercise list or the record changed. Today's open workout only: the planned sets
+// are today's plan.
+const wlCounts = w => Object.fromEntries((w.ids || []).map(k => [k, WL.todaySets(WL.forWorkout(S.sessions, w), k, Date.now(), WL.workoutSince(w)).filter(s => s.type !== 'W').length]));
+const wlPlanned = w => Object.fromEntries((w.ids || []).map(k => [k, plannedSets(k)]));
+let wlAutoSig = '';
+function wlAutoFinish() {
+  const w = S.wl; if (!w?.identity || w.review || w.day !== todayKey() || !w.ids?.length) return;
+  const counts = wlCounts(w), sig = [w.identity.workoutId, JSON.stringify(counts), (S.opportunities || []).length, w.autoDone || 0].join('|');
+  if (sig === wlAutoSig) return; wlAutoSig = sig;
+  const rec = WEV.autoOutcome(S, w, { counts, planned: wlPlanned(w) });
+  if (rec?.status === 'completed' && !w.done) { try { toast('All planned sets logged. Workout saved as done.'); } catch {} }
+}
 function wlOpen() {
-  const w = S.wl; if (!w || w.done || w.day !== todayKey() || !w.ids?.length) return null;
+  const w = S.wl; if (!w || w.done || w.autoDone || w.day !== todayKey() || !w.ids?.length) return null; // w.autoDone: all planned sets logged, so nothing is left to resume
   const done = w.ids.reduce((a, k) => a + setsToday(k), 0); if (!done) return null;
   return { done, total: Math.max(done, w.ids.reduce((a, k) => a + plannedSets(k), 0)) };
 }
@@ -8781,9 +8796,11 @@ $('#wlFinish').onclick = () => {
   // How the session ended (17 Dec 2026, owner's brief §2): every exercise at its prescribed sets is 'completed'
   // (a one-set prescription done is complete); finishing with work left is a deliberate 'stopped'. Read by Home's wins,
   // the monthly story and the coach through js/evidence.js, so nothing there guesses completion from one set.
+  // 22 Dec 2026 (QK's rule: "Finish tapped → done"): Finish with at least one working set is 'completed', also with
+  // planned sets left (until today that was 'stopped', so the person who tapped Finish got less credit than the one who
+  // answered "Yes, I finished" later). Warm-ups only: still 'stopped', never done.
   if (wl?.identity) { try {
-    const sets = k => WL.todaySets(WL.forWorkout(S.sessions, wl), k, Date.now(), WL.workoutSince(wl)).filter(s => s.type !== 'W').length;
-    WEV.recordOutcome(S, wl.identity, wl.ids.every(k => sets(k) >= (plannedSets(k) || 1)) ? 'completed' : 'stopped', Date.now(), { kind: 'strength' });
+    WEV.recordOutcome(S, wl.identity, Object.values(wlCounts(wl)).some(n => n > 0) ? 'completed' : 'stopped', Date.now(), { kind: 'strength' });
   } catch (e) { console.warn('session outcome', e); } }
   if (wl) { wl.done = true; S.wl = wl; persist(); }
   // 19 Dec 2026 (follow-up Phase 7): a short, true confirmation (js/confirm.js). "Updated everywhere." follows only once

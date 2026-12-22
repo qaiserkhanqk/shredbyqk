@@ -18,7 +18,9 @@
 // It never diagnoses, never names a dose and never invents a number: missing stays missing. It is written by the app,
 // and says so (AUTOMATED from js/talk.js). Supplement doses stay behind the chat guard's doseGate (js/chatui.js).
 import { accountKey } from './owner.js';
-import { targets, dayTotals } from './nutrition.js';
+import { targets, dayTotals } from './nutrition.js'; // eslint-disable-line no-unused-vars
+import { dayFoodFigures } from './food-target.js';
+import { dayKey } from './foodplus.js';
 import { marker, validEntry, shown, assess, rangeFor } from './bloods.js';
 import { rank, entry as kEntry, NO_EVIDENCE } from './knowledge.js';
 import { AUTOMATED } from './talk.js';
@@ -67,19 +69,29 @@ function research(text, ids = []) {
   return out;
 }
 
+// 21 Dec 2026 (QK 4.7 brief B1-4): the day's target is the SAME date-aware one the Food screen shows (js/food-target.js;
+// before, the plain base target, so a training day disagreed), and "Hide calories" is applied before any text is built.
 function mealAnswer(S, e, now) {
   const rec = [], calc = [], missing = [];
+  const key = dayKey(e.at), fig = dayFoodFigures(S, key, now ?? Date.now());
+  const what = [e.label, e.name].filter(Boolean).join(' ');
+  if (!fig.visible) {
+    rec.push({ text: `You logged ${what} (${e.meal || 'meal'})${fin(e.protein) ? `: ${r0(e.protein)} g protein` : ''}.`, at: e.at, date: `${dateOf(e.at)}, ${timeOf(e.at)}`, source: e.source === 'photo' ? 'Your confirmed photo entry' : 'Your food log' });
+    calc.push(`${fig.eaten.count} entr${fig.eaten.count === 1 ? 'y' : 'ies'} logged on ${dateOf(e.at)}, with ${fig.eaten.protein} g protein. Calories stay hidden, as you chose.`);
+    return { rec, calc, missing, research: research('protein', fin(e.protein) ? ['protein'] : []), back: 'food' };
+  }
   const kcal = fin(e.kcal) ? `${n0(e.kcal)} kcal` : 'calories not known';
-  rec.push({ text: `You logged ${[e.label, e.name].filter(Boolean).join(' ')} (${e.meal || 'meal'}): ${kcal}${fin(e.protein) ? `, ${r0(e.protein)} g protein` : ''}.`, at: e.at, date: `${dateOf(e.at)}, ${timeOf(e.at)}`, source: e.source === 'photo' ? 'Your confirmed photo entry' : 'Your food log' });
+  rec.push({ text: `You logged ${what} (${e.meal || 'meal'}): ${kcal}${fin(e.protein) ? `, ${r0(e.protein)} g protein` : ''}.`, at: e.at, date: `${dateOf(e.at)}, ${timeOf(e.at)}`, source: e.source === 'photo' ? 'Your confirmed photo entry' : 'Your food log' });
   if (e.unknown?.length) missing.push(`No nutrition values for: ${e.unknown.join(', ')}. Counted as unknown, not as zero.`);
-  const day = dayTotals(S.food?.log || [], e.at), t = targets(S.profile || {});
-  calc.push(`${day.items.length} entr${day.items.length === 1 ? 'y' : 'ies'} logged on ${dateOf(e.at)} add up to ${n0(day.kcal)} kcal${day.unknown ? ` (plus ${day.unknown} without calorie values)` : ''}.`);
+  const day = fig.eaten, t = fig.target;
+  calc.push(`${day.count} entr${day.count === 1 ? 'y' : 'ies'} logged on ${dateOf(e.at)} add up to ${n0(day.kcal)} kcal${day.unknown ? ` (plus ${day.unknown} without calorie values)` : ''}.`);
   if (t?.kcal) {
-    const left = t.kcal - day.kcal;
-    calc.push(`Your day's target is ${n0(t.kcal)} kcal. ${n0(t.kcal)} − ${n0(day.kcal)} = ${left >= 0 ? `${n0(left)} kcal left` : `${n0(-left)} kcal over the target`}.`);
+    const left = fig.left, why = t.scheduled ? ' (a training day on your plan)' : t.completed ? ' (you finished a session that day)' : '';
+    calc.push(`Your day's target is ${n0(t.kcal)} kcal${why}. ${n0(t.kcal)} − ${n0(day.kcal)} = ${left >= 0 ? `${n0(left)} kcal left` : `${n0(-left)} kcal over the target`}.`);
+    if (t.estimated) missing.push('QK keeps no record of the target you had on that day, so this one is worked out for that date from your current settings.');
   } else missing.push('No calorie target yet: add your weight, height and age under Your targets, and QK can show what is left.');
   // 20 Dec 2026 (browser run): said whether or not there is a target; before, a day with no target hid it.
-  if (!day.kcalComplete) missing.push('Some entries have no calorie values, so the day\'s total is only the known part.');
+  if (!day.complete) missing.push('Some entries have no calorie values, so the day\'s total is only the known part.');
   return { rec, calc, missing, research: research('calories target', ['tdee', ...(fin(e.protein) ? ['protein'] : [])]), back: 'food' };
 }
 

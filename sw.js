@@ -173,7 +173,7 @@ const SHELL = [
   'js/healthhub.js', 'js/daily-inputs.js',
   'js/comprules.js',
   'js/homeplan.js', 'js/homecontext.js', 'js/homestrip.js', 'js/homeview.js', 'js/receipt.js', // Home strip and wording (journey brief, 19 Dec 2026)
-  'js/food.js',
+  'js/food.js', 'js/food-target.js', // one date-aware meal target for every reader (21 Dec 2026, QK 4.7 B1-4)
   'js/foodmemory.js',
   'js/foodphoto.js',
   'js/foodcloud.js',

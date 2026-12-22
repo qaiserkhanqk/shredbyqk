@@ -53,4 +53,29 @@ ok('brain plan: low mood brings talking and activities, and the doctor line; car
   assert.ok(!B.brainPlan({}).care.some(c => c.id === 'talk'));
   assert.ok(/cannot scan your brain/.test(B.NO_SCAN));
 });
+
+// 21 Dec 2026 (QK 4.7 brief, Batch 1 item 1): support is decided at answer time, from the self-harm item alone being
+// above 0 (never from the total), and no reassurance may contradict it. Synthetic answers only.
+ok('support is available the moment item 9 is above 0, with the other questions blank', () => {
+  const a = []; a[8] = 1; assert.equal(B.needsSupport('phq9', a), true, 'item 9 answered first');
+  const b = [0, 0, 0, 0, 0, 0, 0, 0]; b[8] = 2; assert.equal(B.needsSupport('phq9', b), true, 'item 9 answered last');
+  assert.equal(B.needsSupport('phq9', [0, 0, 0, 0, 0, 0, 0, 0, 0]), false, 'zero answer');
+  assert.equal(B.needsSupport('phq9', []), false, 'nothing answered');
+});
+ok('no routine reassurance when item 9 is above 0, even with a low total', () => {
+  const a = [0, 0, 0, 0, 0, 0, 0, 0, 1], r = B.score('phq9', a);
+  assert.equal(r.band, 'none', 'published band unchanged'); assert.equal(r.score, 1, 'scoring unchanged');
+  const m = B.meaning('phq9', r, a);
+  assert.ok(!/little low mood|low range|keep an eye/i.test(m), `reassuring: ${m}`);
+  assert.ok(/talk to someone|help now/i.test(m), `no support route: ${m}`);
+  assert.ok(!/urgent|emergency now|you are at risk/i.test(m), 'never infers urgency from one item');
+  assert.match(B.meaning('phq9', B.score('phq9', [0, 0, 0, 0, 0, 0, 0, 0, 0]), [0, 0, 0, 0, 0, 0, 0, 0, 0]), /little low mood/, 'zero answer keeps the normal wording');
+});
+ok('a saved result with item 9 above 0 keeps support on the result tile and in the plan', () => {
+  const log = B.addMood([], 'phq9', [0, 0, 0, 0, 0, 0, 0, 0, 1], 1000), e = log[0];
+  assert.equal(B.entryNeedsSupport(e), true); assert.equal(B.entryNeedsSupport({ form: 'phq9', answers: [0, 0, 0, 0, 0, 0, 0, 0, 0] }), false);
+  assert.ok(!/low range/i.test(B.tileState(e)), `tile reassures: ${B.tileState(e)}`);
+  const p = B.brainPlan({ phq9: e });
+  assert.ok(p.care.some(c => c.id === 'talk'), 'talk card'); assert.ok(p.doctor[0].includes('Help now'), 'help line first');
+});
 console.log(`braincheck: ${n} passed, 0 failed`);
