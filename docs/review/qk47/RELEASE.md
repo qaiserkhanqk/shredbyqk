@@ -10,6 +10,8 @@
   asks once). Full unit suite after it: 514 of 520 files pass in Asia/Dubai. The six others (photoserver, security,
   voicefood, foodclaude, voicetier, gemini-photo) fail on the old build too, only because `@anthropic-ai/sdk` is not
   installed on this Mac. Asia/Karachi: the same, plus two simulation tests that run in Dubai time only.
+- Browser suite on the same build (a6c835ce): 144 of 144 files pass (Asia/Dubai, full sign-up pin). 136 passed in the main
+  run; 8 timed out loading the page while the Mac was overloaded by other work and passed when re-run one at a time.
 - Before merging: run `npm run test:unit` and the browser suite once more on the merged branch, and the iPhone device
   checks already listed in `docs/review/prelaunch-2026-12-20/FOUNDER-REPORT.md`.
 
