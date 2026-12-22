@@ -3269,7 +3269,7 @@ html[data-qk-theme="studio"] #calm:has(#calmNow) .st-cta[data-st=gap-act] {
 /* 6. Week strip: each day takes taps 2 px past its edge on both sides, and on phones under 360 px the strip runs 12 px
       into the page gutter each side, so a day is 44 px wide to the finger at 320 px. 390 px looks the same. */
 html[data-qk-theme="studio"] .st-day::after { content: ""; position: absolute; inset: 0 -2px; }
-@media (max-width: 359px) { html[data-qk-theme="studio"] .st-week { margin-inline: -12px; } }
+@media (max-width: 359px) { html[data-qk-theme="studio"] .st-block .st-week { margin-inline: -12px; } } /* .st-block: css/studio.css loads later and sets margin 0 */
 /* Great / OK / Rough on the workout start sheet: each choice is a visible pill (Studio showed three bare words). */
 html[data-qk-theme="studio"] #ovReady .seg { background: none; padding: 0; gap: 8px; }
 html[data-qk-theme="studio"] #ovReady .seg button { border: 1px solid var(--st-edge-strong); border-radius: 99px; color: var(--st-ivory); background: rgba(var(--st-ivory-rgb), .04); font-family: var(--st-font); font-size: 15px; font-weight: 600; }
