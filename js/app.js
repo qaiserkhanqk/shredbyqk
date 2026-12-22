@@ -2411,7 +2411,7 @@ function arExtras(px, f, t) {
   // LiDAR iPhones: measure thigh and shank once, keep them on the profile.
   if (me.lidar && !S.profile.legs && !me.legAsked && me.seen >= 30) {
     me.legAsked = true;
-    me.ar.measureLegs(45).then(m => { if (AR.validLegs(m)) { S.profile.legs = AR.legsRecord(m); persist(); console.log('[arlive] legs measured', S.profile.legs); } }).catch(e => console.warn('[arlive] legs', e?.message || e));
+    me.ar.measureLegs(45).then(m => { if (AR.validLegs(m)) { S.profile.legs = AR.legsRecord(m); persist(); console.log('[arlive] legs measured'); } }).catch(e => console.warn('[arlive] legs', e?.message || e));
   }
   me.cmp?.pushAr(t, px);
 }

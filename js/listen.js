@@ -34,7 +34,7 @@ function listenNative(P, o) {
   const fin0 = me.finish; me.finish = s2 => { clearTimeout(dog); fin0(s2); }; pet();
   const on = (ev, fn) => Promise.resolve(P.addListener(ev, fn)).then(h => { if (done) h?.remove?.(); else handles.push(h); });
   Promise.all([
-    on('partial', d => { pet(); heard = true; last = d.text || last; console.log(`[voice] heard: ${last}`); o.onText?.(last, false, [last]); }),
+    on('partial', d => { pet(); heard = true; last = d.text || last; o.onText?.(last, false, [last]); }),
     // iOS sometimes "corrects" the last guess for the worse (QK's phone, 2026-11-30: heard "do parathe khaya", final
     // "do Par khaya"). Keep the fuller one, and pass both on so the food page can pick the one that names more foods.
     // Two languages at once (native/ios/SpeechPlugin.swift): d.text is the one iOS was surest of, d.alts has both.
@@ -44,7 +44,9 @@ function listenNative(P, o) {
       heard = true; const fin = d.text || last, sameLane = !d.lang || d.lang === firstLang, pick = sameLane ? fuller(last, fin) : fin;
       // nbest: the recogniser's other guesses for the same words (native/ios/SpeechPlugin.swift), for "Did you mean".
       const alts = [...new Set([pick, ...(d.alts || []), fin, ...(d.nbest || [])])];
-      console.log(`[voice] final (${d.lang || '?'}): ${pick}${alts.length > 1 ? ` | also: ${alts.slice(1).join(' | ')}` : ''}`);
+      // 22 Dec 2026 (privacy build-out): the words themselves are no longer written to the device log, only how much was
+      // heard. A spoken meal or note is personal; the log can be read with a cable (tests/privacy-logs.test.mjs).
+      console.log(`[voice] final (${d.lang || '?'}): ${String(pick || '').length} characters, ${alts.length} guesses`);
       o.onText?.(pick, true, alts); last = pick;
     }),
     on('error', d => { console.warn(`[voice] error: ${d.code}`); if (!heard) o.onError?.(d.code); }),
