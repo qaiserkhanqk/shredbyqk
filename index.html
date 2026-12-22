@@ -296,6 +296,7 @@
     <div class="page-head food-head"><div><span class="eyebrow" data-t>Nutrition</span><h1 class="display h1" data-t>What did you eat?</h1></div><button type="button" class="lang-btn" id="foodLang" aria-label="Switch language">اردو</button></div>
     <div class="food-cal" id="foodCal" aria-label="Days"></div>
     <div class="card stack" id="foodToday"></div>
+    <div class="card stack food-care" id="foodCare" hidden></div>
     <div class="left-bar" id="foodLeftBar" hidden aria-live="off"></div>
     <!-- 19 Dec 2026 (QK final brief §6): Snap your meal is the first action under the date and the day's numbers. Search,
          voice, barcode and adding by hand sit with it; the plan, supplements and the diary follow. Same ids and handlers. -->
@@ -373,6 +374,8 @@
       </div>
     </details>
     </div></details>
+    <!-- Food settings (js/food-prefs-ui.js, 23 Dec 2026): calorie-free mode, non-halal foods, health details for food, what quick ideas learned. One tap from the Food screen. -->
+    <div class="stack" id="foodPrefs"></div>
     <!-- My bowls (js/bowl-ui.js, 18 Dec 2026): saved bowls turn "how full" into millilitres. Behind BOWL_FLAGS.myBowl. -->
     <details class="card fold" id="foodBowls" hidden></details>
     <div class="card stack" id="foodMemory"></div>

@@ -3418,3 +3418,10 @@ ol.br-plain { list-style: decimal; }
 .br-actions .cta, .br-actions .ghost { min-height: 48px; }
 /* Check-in slider not answered yet (js/checkin-entry.js): quieter until it is moved. */
 input[type="range"][data-unanswered] { opacity: .55; }
+
+/* ---- Food settings and food-care cards (23 Dec 2026, audit fixes: nutrition; js/food-prefs-ui.js) ---- */
+#foodPrefs .mchip, #foodCare .mchip, #foodPrefs .linkbtn, #planCond .linkbtn { min-height: 44px; }
+#foodPrefs .check { align-items: flex-start; min-height: 44px; }
+#foodPrefs .check input { flex: none; margin-top: 3px; }
+#foodPrefs summary, #foodCare summary { min-height: 44px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; }
+.food-care .chips-scroll { padding-bottom: 2px; }

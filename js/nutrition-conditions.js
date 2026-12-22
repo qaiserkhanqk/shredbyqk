@@ -283,7 +283,7 @@ export function approvedTweaks(S, opts = {}, approved = ruleApproved) {
 export function detailChips(S) {
   const f = healthFlagsOf(S), p = S?.profile || {}, man = p.gender === 'man' || (p.sex === 'male' && p.sexGiven === true);
   return FOOD_DETAILS.filter(d => !(d.women && man)
-    && !(['diabetesT1', 'diabetesT2', 'insulin', 'sulfonylurea'].includes(d.id) && !f.has('diabetes') && !f.has(d.id))
+    && !(['insulin', 'sulfonylurea'].includes(d.id) && !f.has('diabetes') && !f.has(d.id)) // the type of diabetes can always be ticked; its medicines once diabetes is known
     && !(d.id === 'levothyroxine' && !f.has('thyroid') && !f.has(d.id)) && !(d.id === 'bpMeds' && !f.has('bp') && !f.has('heart') && !f.has(d.id)));
 }
 /** Tick or untick one detail id. Stored in S.profile.healthFlags. Ticking any of them ends an earlier "None". */
