@@ -56,7 +56,7 @@ function measure(opts) {
     const r = el.getBoundingClientRect();
     if ((r.right > W + 1 || r.left < -1) && !inScroller(el) && getComputedStyle(el).position !== 'fixed' && r.width < W * 3) res.wide.push(`${name(el)} (${Math.round(r.left)}…${Math.round(r.right)} of ${W})`);
     const own = [...el.childNodes].some(nd => nd.nodeType === 3 && nd.textContent.trim().length > 1);
-    if (own) { const cs = getComputedStyle(el), hidX = ['hidden', 'clip'].includes(cs.overflowX), hidY = ['hidden', 'clip'].includes(cs.overflowY);
+    if (own && r.width > 2 && r.height > 2) { const cs = getComputedStyle(el), hidX = ['hidden', 'clip'].includes(cs.overflowX), hidY = ['hidden', 'clip'].includes(cs.overflowY);
       if (hidX && el.scrollWidth > el.clientWidth + 1 && cs.textOverflow !== 'ellipsis') res.clipped.push(`${name(el)} (sideways, ${el.scrollWidth - el.clientWidth}px lost)`);
       else if (hidY && el.scrollHeight > el.clientHeight + 3 && !cs.webkitLineClamp?.match?.(/\d/) && cs.display !== 'inline') res.clipped.push(`${name(el)} (height, ${el.scrollHeight - el.clientHeight}px lost)`); }
   }
@@ -223,7 +223,7 @@ function measure(opts) {
         const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
         const S = await import('/js/cycle/store.js'), M = await import('/js/cycle/model.js'), D = await import('/js/cycle/dates.js');
         const repo = await S.openCycleRepo({ storage: S.indexedDbStorage(), keys: S.indexedDbKeys(), userId: localStorage.getItem('shred_cycle_uid') });
-        await repo.update(s => { const last = D.addDays(today, -28), starts = Array.from({ length: 5 }, (_, i) => D.addDays(last, -29 * (4 - i))); for (const st of starts) M.logPeriodStart(s, st, { today }); });
+        await repo.update(s => { const last = D.addDays(today, -28), starts = Array.from({ length: 5 }, (_, i) => D.addDays(last, -29 * (4 - i))); for (const st of starts) { M.logPeriodStart(s, st, { today }); const pr = s.periods.find(x => x.start === st); if (pr) M.logPeriodEnd(s, pr.id, D.addDays(st, 4), { today }); } });
       }).catch(e => out.errors.push(`cycle seed: ${e.message.split('\n')[0]}`));
       await p.evaluate(K => {
         const S = JSON.parse(localStorage.getItem(K)), D = 864e5, now = Date.now();
@@ -287,6 +287,12 @@ function measure(opts) {
       await job('bloods', 'Open the latest blood result', [['Longevity tab', ['.tabs [data-tab=longevity]']], ['Blood results', ['#longevity [data-stgo=bloods]', '#lgBio [data-bio=bloods]']]], async () => (await p.evaluate(() => document.querySelector('.screen.on')?.id === 'bloods' && /LDL/i.test(document.querySelector('#bloods').innerText))));
       await p.evaluate(([K, v]) => localStorage.setItem(K, v), [KEY, withRehab]); await reload(p, { w: 390, h: 844, scale: 1 });
       await job('rehab', 'Start today\'s rehab session', [['Open rehab (Home\'s main button)', ['#today [data-st-act=rehab]', '#today [data-st-go=rehab]', '#rehabToday']], ['Start with the first exercise', ['#rsStart', '#rehabActive .cta'], true]], async () => (await p.evaluate(() => document.querySelector('.screen.on')?.id)) !== 'today');
+      // Cycle, Studio card: "Open your log" must only open the log. Before 22 Dec 2026 it also pressed the Today button,
+      // which saves a period start or end.
+      try { await closeSheets(p); await goTab(p, 'cycle'); await wait(p, 600);
+        const read = () => p.evaluate(() => ({ btn: document.querySelector('#cyTodayBtn')?.textContent || '', line: document.querySelector('#cyTodayLine')?.textContent || '', toast: [...document.querySelectorAll('.toast, #toast')].map(t => t.textContent).join(' ') }));
+        const b4 = await read(); const had = await tapIf(p, '#cycle [data-st=gap-act]'); await wait(p, 900); out.cycleOpenLog = { had, before: b4, after: await read() };
+      } catch (e) { out.errors.push(`cycle open-log probe: ${e.message.split('\n')[0]}`); }
       for (const id of Object.keys(out.taps)) console.log(`  end of ${id}: ${out.taps[id].note || 'completed'}`);
     }
   }
