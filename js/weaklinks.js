@@ -58,7 +58,11 @@ export function collect(S, lib, now = Date.now()) {
     if (!canDrive(setLevel(s))) continue; // camera couldn't see this set well: practice feedback, never a plan change
     const pat = lib[s.ex]?.pattern; if (!pat) continue;
     const seen = {};
-    for (const [id, n] of Object.entries(s.faults || {})) { const k = kindOfFault(id); if (k && RULE[k].camera[id] === pat && setShows(n, s.reps)) seen[k] = id; }
+    // 23 Dec 2026 (audit 02, fix 5): screening cues (knees moving in) are saved under `checks`, not `faults`
+    // (js/exercises.js `screen: true`), so the camera never reached the knee corrective. Both are read; the higher count
+    // wins. The same confirm rule applies (2+ reps and 30%+ of a set, in 2 sets). A coaching point, never a risk score.
+    const tally = { ...(s.checks || {}) }; for (const [id, n] of Object.entries(s.faults || {})) tally[id] = Math.max(tally[id] || 0, n);
+    for (const [id, n] of Object.entries(tally)) { const k = kindOfFault(id); if (k && RULE[k].camera[id] === pat && setShows(n, s.reps)) seen[k] = id; }
     for (const r of RULES) if (r.camera && Object.values(r.camera).includes(pat)) out.push({ at: s.at, kind: r.id, source: 'camera', ex: s.ex, seen: !!seen[r.id], ...(seen[r.id] ? { fault: seen[r.id] } : {}) });
   }
   // Knee check (js/kneetest.js): { at, L, R } mean knee angle in from the hip–ankle line, degrees.

@@ -168,6 +168,22 @@ ok('3 of 8 reps counts', WL.setShows(3, 8));
   WL.update(R, LIB, { pain: ['back'], rehabArea: 'Lower back' }, NOW);
   ok('…never while a rehab plan is already running', !R.weakLinks.notices.some(x => x.kind === 'rehab'));
 }
+// 23 Dec 2026 (audit 02 fix 5): the camera saves "knees moving in" as a screening cue under `checks`, not `faults`
+// (js/exercises.js screen: true, js/app.js saved set). It must reach the knee corrective, with a notice, by the same
+// confirm rule; one noisy rep still never counts.
+{
+  const chk = (ago, n, reps = 8) => ({ at: NOW - ago * DAY, ex: 'squat', name: LIB.squat.name, reps, good: reps, faults: {}, checks: { sq_valgus: n } });
+  const S = fresh([chk(3, 4), chk(1, 3)]);
+  ok('knee cue saved as checks in two sets: confirmed', !!WL.confirmed(WL.collect(S, LIB, NOW), 'kneeValgus', { now: NOW }));
+  WL.update(S, LIB, {}, NOW);
+  ok('…the corrective is added to the plan', !!S.weakLinks.active.kneeValgus, Object.keys(S.weakLinks.active));
+  ok('…with a notice', S.weakLinks.notices.some(x => /knee/i.test(JSON.stringify(x))), S.weakLinks.notices);
+  ok('…worded as a coaching point: no "risk", no "injury", no diagnosis', !/risk|injur|diagnos/i.test(JSON.stringify(S.weakLinks.notices)));
+  ok('one set only: not yet', !WL.confirmed(WL.collect(fresh([chk(1, 4)]), LIB, NOW), 'kneeValgus', { now: NOW }));
+  ok('one noisy rep in each of three sets: nothing', !WL.confirmed(WL.collect(fresh([chk(3, 1), chk(2, 1), chk(1, 1)]), LIB, NOW), 'kneeValgus', { now: NOW }));
+  const both = { ...chk(1, 2), faults: { sq_valgus: 3 } };
+  ok('the same cue under faults and checks is counted once (the higher count)', WL.collect(fresh([both]), LIB, NOW).filter(o => o.kind === 'kneeValgus' && o.seen).length === 1);
+}
 ok('every rule is documented with a [J] sign-off marker', RULES.length === Object.keys(RULE).length);
 
 console.log(fails ? `weaklinks: ${fails} of ${n} FAILED` : `weaklinks: all ${n} pass`);

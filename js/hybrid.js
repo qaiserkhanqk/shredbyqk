@@ -190,6 +190,8 @@ const parseIso = iso => { const [y, m, d] = String(iso).split('-').map(Number); 
 export const isoDate = t => { const d = typeof t === 'string' ? parseIso(t) : new Date(t); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 export const addDaysIso = (iso, n) => { const d = parseIso(iso); d.setDate(d.getDate() + n); return isoDate(d); };
 /** The Monday (local date) of the week containing t. */
+/** Which week of the hybrid plan today is (1-based): ONE answer for Home and the Hybrid screen (23 Dec 2026; Home always said week 1). */
+export const weekNo = (h, now = Date.now()) => Math.max(1, Math.floor((now - (h?.startedAt || now)) / (7 * 864e5)) + 1);
 export const mondayOf = t => { const iso = isoDate(t); return addDaysIso(iso, -toMon0(parseIso(iso).getDay())); };
 /** The seven local dates of the week starting on Monday `monday`, Monday-zero. */
 export const weekDates = monday => Array.from({ length: 7 }, (_, i) => addDaysIso(monday, i));

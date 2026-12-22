@@ -1,0 +1,45 @@
+// Training learns kept swaps and the usual session length (js/train-learn.js). Run: node tests/train-learn.test.mjs
+import * as T from '../js/train-learn.js';
+let fail = 0, n = 0; const check = (name, ok, extra = '') => { n++; if (!ok) { fail++; console.log('FAIL', name, extra); } };
+const items = [['legPress', 3, '10', 90], ['bench', 3, '8', 120]];
+let S = {};
+T.noteSwap(S, 'legPress', 'hackSquat', 'd1'); T.noteSwap(S, 'legPress', 'hackSquat', 'd1'); T.noteSwap(S, 'legPress', 'hackSquat', 'd2');
+check('two days (and a repeat on one day) is not a habit yet', Object.keys(T.learnedSwaps(S)).length === 0);
+T.noteSwap(S, 'legPress', 'hackSquat', 'd3');
+check('three separate days: learned', T.learnedSwaps(S).legPress === 'hackSquat');
+let r = T.applyLearned(items, S);
+check('applied, sets and reps kept, and said so', r.items[0][0] === 'hackSquat' && r.items[0][1] === 3 && r.items[0][2] === '10' && r.used[0].why === 'learned' && r.items[1][0] === 'bench');
+check('never applied where today\'s own rules say no (sore area, guard, kit)', T.applyLearned(items, S, { ok: id => id !== 'hackSquat' }).used.length === 0);
+check('not applied over a swap she made by hand today', T.applyLearned(items, S, { skip: ['legPress'] }).used.length === 0);
+check('not applied when the target is already in the session', T.applyLearned([...items, ['hackSquat', 3, '8', 90]], S).used.length === 0);
+T.noteSwap(S, 'hackSquat', 'legPress', 'd4');
+check('swapping back by hand forgets it, and starts no opposite habit', Object.keys(T.learnedSwaps(S)).length === 0 && Object.keys(S.trainLearn.swaps).length === 0);
+for (const d of ['e1', 'e2', 'e3']) T.noteSwap(S, 'legPress', 'hackSquat', d);
+T.forgetSwap(S, 'legPress');
+check('"Stop this swap" forgets it', Object.keys(T.learnedSwaps(S)).length === 0);
+for (const d of ['f1', 'f2', 'f3']) T.noteSwap(S, 'legPress', 'hackSquat', d);
+T.noteSwap(S, 'legPress', 'gobletSquat', 'f4');
+check('a different pick replaces the old habit (one per exercise)', Object.keys(T.learnedSwaps(S)).length === 0 && !S.trainLearn.swaps['legPress>hackSquat']);
+check('nonsense is ignored', (T.noteSwap(S, 'a', 'a', 'd'), T.noteSwap(S, null, 'b', 'd'), true) && !S.trainLearn.swaps['a>a']);
+
+/* session length */
+S = {}; const NOW = 1e12;
+const fin = (planned, done, minutes) => T.noteLength(S, { at: NOW, planned, done, minutes });
+fin(20, 12, 34); fin(20, 13, 36); fin(20, 12, 33);
+check('three short sessions: no offer yet', T.lengthOffer(S, { plannedMinutes: 60, now: NOW }) === null);
+fin(20, 14, 37);
+let o = T.lengthOffer(S, { plannedMinutes: 60, now: NOW });
+check('four in a row with a quarter or more left: her usual length is offered', o && o.minutes === 35 && /Use 35 today\?/.test(o.text), JSON.stringify(o));
+check('never during a hold', T.lengthOffer(S, { plannedMinutes: 60, hold: true, now: NOW }) === null);
+check('not when she already chose a length today', T.lengthOffer(S, { plannedMinutes: 60, capOn: true, now: NOW }) === null);
+check('never an offer at or above the planned length (it only shortens)', T.lengthOffer(S, { plannedMinutes: 35, now: NOW }) === null && T.lengthOffer(S, { plannedMinutes: 30, now: NOW }) === null);
+fin(20, 20, 58);
+check('one full session ends the pattern', T.lengthOffer(S, { plannedMinutes: 60, now: NOW }) === null);
+S = {}; for (let i = 0; i < 4; i++) fin(20, 10, 8);
+check('very short sessions give no offer (under 20 minutes)', T.lengthOffer(S, { plannedMinutes: 60, now: NOW }) === null);
+S = {}; for (let i = 0; i < 4; i++) fin(20, 12, 35);
+T.snoozeLength(S, NOW);
+check('"Not now" rests it for 4 weeks, then it can come back', T.lengthOffer(S, { plannedMinutes: 60, now: NOW + 864e5 }) === null && !!T.lengthOffer(S, { plannedMinutes: 60, now: NOW + 29 * 864e5 }));
+check('a session with nothing done or planned is not recorded', (fin(0, 0, 10), fin(10, 0, 10), S.trainLearn.lens.length === 4));
+check('the log is capped', (() => { for (let i = 0; i < 30; i++) fin(20, 20, 50); return S.trainLearn.lens.length === 12; })());
+console.log(fail ? `${fail} of ${n} FAILED` : `train-learn: all ${n} pass`); process.exit(fail ? 1 : 0);

@@ -194,7 +194,8 @@ export const bandName = s => s == null ? '–' : s >= 90 ? 'Elite' : s >= 70 ? '
 
 /**
  * Profile: a score per tested quality, then the limiter = the biggest (position weight × gap to 100).
- * A leg gap over 15% always comes first. Under-16s get no band scores, so no limiter.
+ * A leg gap over 15% comes first ([J]: the 15% line has no evidence base, PMID 28767317; listed for review).
+ * Under-18s get no band scores, so no limiter (23 Dec 2026: was under-16; the bands are adult ranges, so 16-17 get none).
  * @param c { sport, role, sex: 'm'|'f', age, results: { testId: {value} | {L,R} } }
  */
 export function profile(c) {
@@ -203,7 +204,7 @@ export function profile(c) {
   // counted apart from the tests done.
   const extra = Object.keys(c.results || {}).filter(id => TESTS[id] && !base.includes(id) && (LAB_ONLY.includes(id) || c.results[id]?.source === 'lab') && valueOf(id, c.results[id]) != null);
   const tests = [...base, ...extra];
-  const youth = c.age > 0 && c.age < 16;
+  const youth = c.age > 0 && c.age < 18;
   const qualities = tests.map(id => {
     const t = TESTS[id], value = valueOf(id, c.results?.[id]);
     return { test: id, quality: t.quality, value, score: youth ? null : scoreTest(id, value, c.sex), weight: weights[t.quality] || 0 };

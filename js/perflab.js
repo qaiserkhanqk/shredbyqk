@@ -22,6 +22,7 @@ export const ADULT_CONSENT = 'Your side-on video is sent to the app’s server, 
 export const PARENT_CONSENT = 'Under 18: a parent or guardian must agree before any video is sent. The video is deleted after reading; the numbers go to the club coach only.';
 export const SENT_LINE = 'Sent to your coach for review.';
 // A sample is never sent anywhere (review 04E): it says so, rather than implying a coach received it (19 Dec 2026).
+export const LOCAL_LINE = 'Saved on this phone. It has not been sent to a coach.'; // 23 Dec 2026: nothing left the phone
 export const SAMPLE_LINE = 'Sample saved on this phone only. It was not sent to a club coach.';
 const DAY = 864e5;
 const SIDE = { L: 'left', R: 'right' };

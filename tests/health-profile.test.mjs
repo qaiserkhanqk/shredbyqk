@@ -9,6 +9,6 @@ ok('false and "no" answers are not flags', !f.has('bpMeds') && !f.has('pregnant'
 ok('the old spelling pcos reads as pmos', hasFlag(S, 'pcos') && hasFlag(S, 'pmos'));
 ok('an empty medicines list is not a flag', !hasFlag({ profile: { meds: ['', ' '] } }, 'meds') && !hasFlag({ profile: { meds: '' } }, 'meds'));
 ok('a medicines note counts', hasFlag({ profile: { meds: 'thyroxine' } }, 'meds'));
-ok('every condition has an id, a label and plain words', CONDITIONS.every(c => c.id && c.label && c.plain) && new Set(CONDITIONS.map(c => c.id)).size === CONDITIONS.length);
+ok('every condition has an id, a label and plain words', CONDITIONS.every(c => c.id && c.label && (c.about || c.plain)) /* 23 Dec 2026: the merged shared file names the plain line `about` */ && new Set(CONDITIONS.map(c => c.id)).size === CONDITIONS.length);
 ok('nothing is inferred: bloods and photos add no flag', healthFlagsOf({ longevity: { bloods: [{ id: 'tsh', si: 12 }] }, skinCheck: { checks: [{}] } }).size === 0);
 console.log(fails ? `\n${fails} FAILED` : '\nall passed'); process.exit(fails ? 1 : 0);

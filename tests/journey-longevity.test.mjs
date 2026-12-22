@@ -49,7 +49,10 @@ const DAY = 864e5, now = Date.now();
   ok('a newer sample does not replace the real programme\'s cover', P.coachCovers(P.athleteView(a3, P.LOCAL_ME).reports, now + 5000).kinds.length > 0);
   ok('the sample line never says it was sent to a coach', !/sent to your coach/i.test(P.SAMPLE_LINE) && /not sent/i.test(P.SAMPLE_LINE), P.SAMPLE_LINE);
   const ui = readFileSync(new URL('../js/perflab-ui.js', import.meta.url), 'utf8');
-  ok('the screen shows the sample line after a sample, the sent line otherwise', /sentSample \? P\.SAMPLE_LINE : P\.SENT_LINE/.test(ui) && /sentSample = !!result\?\.sample/.test(ui));
+  // 23 Dec 2026 (audit 02, Performance Lab honesty): a third case was added between the two. Saved on this phone with no
+  // coach server now reads P.LOCAL_LINE, never the sent line. The sample line still comes first.
+  ok('the screen shows the sample line after a sample, the saved-on-this-phone line when nothing was sent, the sent line otherwise', /sentSample \? P\.SAMPLE_LINE : sentLocal \? P\.LOCAL_LINE : P\.SENT_LINE/.test(ui) && /sentSample = !!result\?\.sample/.test(ui));
+  ok('the saved-on-this-phone line never says it was sent to a coach', /Saved on this phone/.test(P.LOCAL_LINE) && /not been sent/i.test(P.LOCAL_LINE));
   ok('a sample is still never uploaded to the club server', /mode === 'cloud' && !result\?\.sample/.test(ui));
 }
 

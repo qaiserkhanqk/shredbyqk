@@ -113,6 +113,7 @@ const NEVER = {
   'gut and supplements': ['gut', 'gutGuide', 'suppCheck'],
   'the AI chat and questions asked': ['aiChat', 'askLog', 'assistSaid', 'trainAsk'],
   'things the app remembers for the member (not marked for the coach)': ['remember', 'memory'],
+  'training habits the app learned (23 Dec 2026: a key added, nothing relaxed)': ['trainLearn'],
 };
 /** Keys the sync is known to read, each with what leaves (the upload map; docs/roadmap/privacy.md has file and line). */
 const UPLOADS = {

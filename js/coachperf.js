@@ -8,6 +8,7 @@
 // say why, with the numbers, and the detail view draws 6-week trends from it.
 // Alert wording describes patterns in the client's own numbers. It never names a cause or a condition.
 import { readiness, weekStats, loadSpike, dayKey } from './load.js';
+import { SPIKE, LOW, loadEntries } from './loadone.js';
 import { measured } from './readyone.js';
 import { profile as combineProfile, TESTS, QUALITIES } from './combine/combine.js';
 import { PROGRAMS, byId as programById } from './programs.js';
@@ -22,7 +23,7 @@ export const RULES = {
   readinessBelow: 15,   // points below the client's own usual readiness …
   readinessDays: 3,     // … on this many days running
   baselineMin: 7,       // check-ins needed before "usual" means anything
-  acwr: 1.5,            // this week's load ÷ the average of the 3 weeks before
+  acwr: SPIKE,          // this week's load ÷ the average of the 3 weeks before: the app's ONE threshold (js/loadone.js; was 1.5 here)
   jumpDropPct: 10,      // latest jump this % below the average of the client's last 3
   jumpPrev: 3,
   jumpFreshDays: 14,    // only a jump from the last 2 weeks raises an alert
@@ -60,7 +61,7 @@ export function perfSummary(S, now = Date.now()) {
     days.push({ d: dayKey(c.at), r: r.score, sq: c.sleepQ, fa: c.fatigue, st: c.stress, so: c.soreness, sh: isNum(c.sleepH) ? r1(c.sleepH) : null });
   });
   const today = days.find(x => x.d === dayKey(now)) || null;
-  const loads = (S.loads || []).filter(s => isNum(s?.at));
+  const loads = loadEntries(S, { now, rehab: false }).filter(s => isNum(s?.at)); // rated sessions and ticked runs (js/loadone.js). Rehab sessions stay out: rehab reaches a coach only when the member shares it
   const weeks = [];
   for (let w = WEEKS - 1; w >= 0; w--) {
     const end = now - w * 7 * D, start = dayKey(end - 6 * D), ws = weekStats(loads, end), sp = loadSpike(loads, end);
@@ -162,7 +163,7 @@ export function perfChips(perf, now = Date.now()) {
   const c = perf.combine?.scores?.filter(s => s.s != null) || [];
   return [
     t?.r != null ? { k: 'ready', text: `Ready ${t.r}`, tone: t.r >= 60 ? 'good' : t.r >= 40 ? 'mid' : 'low' } : null,
-    perf.load?.acwr != null ? { k: 'load', text: `Load ×${perf.load.acwr.toFixed(2)}`, tone: perf.load.acwr > RULES.acwr ? 'low' : perf.load.acwr > 1.3 || perf.load.acwr < 0.8 ? 'mid' : 'good' } : null,
+    perf.load?.acwr != null ? { k: 'load', text: `Load ×${perf.load.acwr.toFixed(2)}`, tone: perf.load.acwr > RULES.acwr ? 'low' : perf.load.acwr < LOW ? 'mid' : 'good' } : null,
     perf.jumps.length ? { k: 'jump', text: `Jump ${perf.jumps.at(-1).cm.toFixed(1)} cm`, tone: '' } : null,
     c.length ? { k: 'combine', text: `Combine ${Math.round(mean(c.map(s => s.s)))}`, tone: '' } : null,
   ].filter(Boolean);

@@ -312,6 +312,7 @@ const SHELL = [
   'js/bodyload-ui.js',
   'js/mind-adapt.js',
   'js/trainload.js', 'js/corework.js',
+  'js/train-guard.js', 'js/loadone.js', 'js/run-guard.js', 'js/train-learn.js',
   'js/suppcheck-ui.js',
   'js/beauty/focus.js',
   'js/suppcheck.js',

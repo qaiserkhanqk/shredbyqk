@@ -47,7 +47,7 @@ function readinessLevel() {
   const R = S().readiness || [], c = R.find(x => dayKey(x.at) === dayKey(Date.now())); if (!c) return null;
   try { const r = recommendToday({ check: c, history: R.filter(x => x !== c), sessions: S().loads || [] }); return r.incomplete && r.level === 'go' ? null : r.level; } catch { return null; } // a part-answered check-in gives no level
 }
-function weekNo() { const h = HY(); return Math.max(1, Math.floor((Date.now() - (h?.startedAt || Date.now())) / (7 * 864e5)) + 1); }
+function weekNo() { return H.weekNo(HY()); }
 function weekFor(h) {
   const sport = h.side.kind === 'sport' ? SPORTS.find(s => s.id === h.side.sport) : null;
   return H.hybridWeek({ run: h.run, side: { ...h.side, sport }, priority: h.priority, week: weekNo(), vdot: S().run?.test?.vdot || null, S: S(),

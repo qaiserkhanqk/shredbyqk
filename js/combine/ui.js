@@ -195,12 +195,12 @@ function dashHTML(c) {
       ${(focus?.extra || []).map(x => `<div class="btn-row"><span class="small">Added by you: ${e(x.ex.map(id => H.lib[id]?.name || id).join(', '))} (${e(x.name.toLowerCase())})</span><button class="linkbtn" type="button" data-cact="rmWork" data-q="${e(x.quality)}">Remove</button></div>`).join('')}
       <button class="cta" type="button" data-cprog="ath-${c.sport}-${c.role}-${phase}">Open my programme</button>
       <button class="ghost" type="button" data-cact="share">Share my profile with QK</button>
-      ${p.done ? '<button class="ghost" type="button" data-cact="report">Print or save my report (PDF)</button><button class="ghost" type="button" data-cact="bodySend">Send my whole-body report to my coach</button>' : ''}</div>
+      ${p.done ? '<button class="ghost" type="button" data-cact="report">Print or save my report (PDF)</button><button class="ghost" type="button" data-cact="bodySend">Save my whole-body report for my coach</button>' : ''}</div>
     <p class="muted small" style="margin:0">Guide bands are provisional ranges from published team-sport testing, not a population norm, and are under review by QK. Camera readings are not yet checked against lab equipment. This is a performance screen. It doesn't diagnose injuries or medical conditions.</p>`;
 }
 
 function limiterHTML(p, r) {
-  if (p.youth) return `<div class="card stack"><b>Under 16: your own progress counts</b><p class="muted small" style="margin:0">Results aren't scored against adult bands. Every retest is compared with your last one, and your programme stays technique-first.</p></div>`;
+  if (p.youth) return `<div class="card stack"><b>Under 18: your own progress counts</b><p class="muted small" style="margin:0">Results aren't scored against adult bands. Every retest is compared with your last one, and your programme stays technique-first.</p></div>`;
   if (!p.limiter) return p.done ? '' : `<div class="card stack"><b>Do your first test</b><p class="muted small" style="margin:0">Start with the jump: it takes 30 seconds.</p></div>`;
   const q = QUALITIES[p.limiter.quality];
   return `<div class="one-thing"><span class="eyebrow" style="color:var(--warn)">Your #1 limiter</span><p><b>${e(q.name)}</b>: ${e(bandName(p.limiter.score).toLowerCase())} for a ${e(r.name.toLowerCase())}.</p>
@@ -406,6 +406,9 @@ function onClick(ev) {
   const sq = ev.target.closest('[data-cself]');
   if (sq) { const c0 = C(); (c0.self ||= {})[sq.dataset.cself] = +sq.dataset.v; H.persist(); H.refreshProgram?.(); return renderCombine(); }
   const c = C(), t = ev.target.closest('[data-cset],[data-cact],[data-crec],[data-cman],[data-cprog]'); if (!t) return;
+  // 23 Dec 2026: an all-out test respects the same guards as the gym session (js/train-guard.js maxTestAllowed):
+  // a paused rehab programme, pregnancy, a blood-pressure or heart condition with no clearance, low bone density, 65+.
+  if (t.dataset.crec || t.dataset.cman) { let g = null; try { g = H.maxTest?.(); } catch { g = null; } if (g && !g.ok) return renderCombine(g.why); }
   if (t.dataset.cset) {
     readInputs(); const k = t.dataset.cset; c[k] = t.dataset.v;
     if (k === 'sport') c.role = null;
@@ -414,7 +417,7 @@ function onClick(ev) {
   if (t.dataset.cact === 'save') {
     readInputs();
     if (!c.sex) return renderCombine('Choose male or female: it sets the guide bands.');
-    if (!(c.age >= 8 && c.age <= 80)) return renderCombine('Enter your age. Under-16s get a different, technique-first plan.');
+    if (!(c.age >= 8 && c.age <= 80)) return renderCombine('Enter your age. Under-18s get a technique-first plan with no adult bands.');
     c.ready = true; c.editing = false; H.persist();
     if (H.setAthlete?.(c.sport, c.role)) H.toast?.(`Your training programme is now ${athletes.sportById(c.sport)?.name}: ${athletes.roleOf(c.sport, c.role)?.name}.`);
     return renderCombine();
@@ -636,7 +639,7 @@ export function reportHTML(c = C(), now = Date.now()) {
   return `<div class="report"><h3>Athlete Combine report</h3>
     <p class="muted">${e(who)}${who ? ' · ' : ''}${e(sp.name)}: ${e(r.name)} · ${d(now)}${c.age ? ` · age ${e(c.age)}` : ''}${c.massKg ? ` · ${e(c.massKg)} kg` : ''}</p>
     <h4>Tests</h4><table class="rp"><thead><tr><th>Test</th><th>Latest</th><th>Guide band</th><th>History</th></tr></thead><tbody>${rows}</tbody></table>
-    ${p.youth ? '<p>Under 16: results are compared with the athlete\'s own last test, not adult bands.</p>' : p.limiter ? `<h4>#1 limiter</h4><p>${e(QUALITIES[p.limiter.quality].name)}: ${e(bandName(p.limiter.score).toLowerCase())} for a ${e(r.name.toLowerCase())}${p.limiter.self ? ' (self-rated)' : ''}.</p>` : ''}
+    ${p.youth ? '<p>Under 18: results are compared with the athlete\'s own last test, not adult bands.</p>' : p.limiter ? `<h4>#1 limiter</h4><p>${e(QUALITIES[p.limiter.quality].name)}: ${e(bandName(p.limiter.score).toLowerCase())} for a ${e(r.name.toLowerCase())}${p.limiter.self ? ' (self-rated)' : ''}.</p>` : ''}
     ${p.strengths.length ? `<p>Strengths: ${p.strengths.map(q => e(QUALITIES[q.quality].short)).join(', ')}.</p>` : ''}
     ${historyReportHTML(c, now)}
     ${checks ? `<h4>Movement checks</h4><ul>${checks}</ul>` : ''}
@@ -656,7 +659,8 @@ async function sendBodyReport() {
     const r = bodyReport(c);
     const out = PF.addBodyReport(db, { athleteId: me.id, by: PF.LOCAL_ME, report: r, draft: bodyDraft(r, { lib: H.lib }), keyNumbers: bodyKeyNumbers(c) });
     PF.saveDb(out.db);
-    H.toast?.('Sent to your coach for review. You\'ll see it once they approve it.');
+    // 23 Dec 2026 (audit 02): this saves to this phone's own Lab list; nothing leaves the phone, so it never says "sent".
+    H.toast?.(PF.LOCAL_LINE);
   } catch (err) { H.toast?.(err?.message || 'Couldn\'t send it. Try again.'); }
 }
 

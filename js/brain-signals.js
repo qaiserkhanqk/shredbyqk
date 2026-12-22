@@ -10,6 +10,7 @@
 // until those exist the adapter returns empty and those rules simply never fire.
 // Pure apart from reading the adapters; tests/daybrain.test.mjs. Rules: js/brain-rules.js. Decision: js/brain-today.js.
 import { loadSpike, dayKey } from './load.js';
+import { spikeOf } from './loadone.js';
 import { addDays, nightSleepMin } from './health.js';
 import { isSleepCorrection } from './daily-inputs.js'; // 20 Dec 2026: the one sleep correction rule (QK decision D)
 import { isEstimate, measured } from './readyone.js';
@@ -231,7 +232,7 @@ function recovery(S, today, out, opts) {
 }
 
 function load(S, today, out, now) {
-  const sp = loadSpike(S.loads || [], now);
+  const sp = spikeOf(S, now); // 23 Dec 2026: the one rule and the one load list (js/loadone.js): ticked runs and rehab sessions count
   if (sp.ratio != null) out.acwr = { key: 'acwr', area: 'load', label: 'This week\'s training load vs your last 3 weeks', value: sp.ratio, unit: '×', baseline: { mean: sp.chronic, n: 21 }, dev: sp.thisWeek - sp.chronic, pct: Math.round((sp.ratio - 1) * 100), at: today, source: 'your training log', say: `training load ${Math.round((sp.ratio - 1) * 100)}% ${sp.ratio >= 1 ? 'above' : 'below'} your last 3 weeks` };
   // 14 Dec 2026: gym and running load together (js/trainload.js). Offer only, ranked below every safety hold.
   const tl = brainSignal(S, { now }); if (tl.known) out.trainload = { key: 'trainload', area: 'load', label: 'Gym and running load this week', value: tl.ratio, level: tl.level, line: tl.line, offerOnly: true };

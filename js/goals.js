@@ -1,3 +1,4 @@
+import { painAreas } from './train-guard.js';
 // More than one goal. A client has one MAIN goal (it picks the training programme and the food target, as before) and
 // up to three things they are "also working on". Each extra goal adds one small thing to do today and says how it
 // fits with the main plan. Examples the product owner asked about (2026-11-29): injured but wants to keep training
@@ -40,8 +41,9 @@ function doneToday(id, S, now) {
 }
 
 /** How each extra goal fits with the main one: one honest line each (never a promise). */
-export function fit(main, id, profile = {}) {
-  const pain = (profile.pain || []).length;
+export function fit(main, id, profile = {}, S = null) {
+  // 23 Dec 2026: also true for the sign-up limit and an active rehab programme (js/train-guard.js painAreas), so the line below is kept.
+  const pain = painAreas({ ...(S || {}), profile }).length;
   if (id === 'rehab') return pain ? 'Training carries on around the sore area: exercises that load it are swapped out, and the rest of your body still trains.' : 'Tell the app where it hurts (Me → sore areas) and your workouts will avoid it while the rest of you trains.';
   if (id === 'mind') return 'Short and daily works better than long and rare. It also helps recovery between sessions.';
   if (id === 'lose' && ['muscle', 'mass', 'strength', 'powerbuild', 'powerlifting'].includes(main)) return 'Losing fat and gaining at the same time pull in opposite directions. Expect strength to hold rather than climb while you lose.';
@@ -66,8 +68,8 @@ export function beforeWork(S = {}, now = Date.now()) {
 }
 export function plan(profile = {}, S = {}, now = Date.now()) {
   const also = clean(profile.also || [], profile.goal), today = also.map(id => (id === 'brain' && S.prefs?.noGamesBeforeWork && beforeWork(S, now) && !doneToday(id, S, now)
-    ? { id, title: BY[id].title, sub: `Not before work, as you asked. It comes back after ${workStart(S)}; games are still on Mind if you want one now.`, go: null, tab: null, done: false, deferred: true, fit: fit(profile.goal, id, profile) }
-    : { id, title: BY[id].title, sub: BY[id].sub, go: BY[id].go, tab: BY[id].tab || null, done: doneToday(id, S, now), fit: fit(profile.goal, id, profile) }));
+    ? { id, title: BY[id].title, sub: `Not before work, as you asked. It comes back after ${workStart(S)}; games are still on Mind if you want one now.`, go: null, tab: null, done: false, deferred: true, fit: fit(profile.goal, id, profile, S) }
+    : { id, title: BY[id].title, sub: BY[id].sub, go: BY[id].go, tab: BY[id].tab || null, done: doneToday(id, S, now), fit: fit(profile.goal, id, profile, S) }));
   return { also: also.map(id => ({ id, label: BY[id].label })), today, left: today.filter(t => !t.done).length };
 }
 /** Ask once, a few days after sign-up, whether they are working on anything else. */

@@ -1,41 +1,66 @@
-// The one place that says which health conditions and medicines a member has declared (build brief 23 Dec 2026).
-// Pure. It is a plain union of the four places the app already keeps them, and nothing else:
-//   S.profile.healthFlags   list of flag ids (sign-up and Profile)
-//   S.profile.health        map of yes/no answers (key → true), e.g. thyroidMeds, bpMeds, pregnant
-//   S.profile.meds          a list or a note of regular medicines → the existing 'meds' flag when it is not empty
-//   S.food.supp.flags       the supplement screen's flags
-// No flag is ever inferred from behaviour, a photo or a blood result. An empty set means "nothing declared", which is
-// NOT the same as "no condition": a member who skipped the question has not answered it.
-// Tested by tests/health-profile.test.mjs.
+// The shared health profile (audit fixes, 23 Dec 2026). ONE reader for the conditions and medicines a person has
+// declared anywhere in the app. Pure: no DOM, storage or clock. Tested in tests/health-profile.test.mjs.
+//
+// Before this file, each module built the same union by hand (js/brain-today.js fluidText, js/helpnow.js smallSteps,
+// js/supplements.js declaredFlags) and could disagree. The four places a declaration can live:
+//   S.profile.healthFlags   list of flag ids (written by the health question: sign-up and Profile, js/health-intake.js)
+//   S.profile.health        ticks under Home settings "Anything we should know?" ({ bpMeds: true, … }, js/brain-signals.js MEDS)
+//   S.profile.meds          the person's own words for their regular medicines (text, or a list)
+//   S.food.supp.flags       ticks on the Food supplement screen (js/supplements.js FLAGS)
+// healthFlagsOf is a pure union of those four and nothing else. It never decides what a flag means: each department
+// keeps its own rule and reads the flag here. Health data stays on the phone (tests/privacy-payloads.test.mjs).
+//
+// "Not answered" is not "none": use answerState() from js/health-intake.js when a rule needs to know whether the person
+// has answered the health question at all.
 
-/** Existing flag ids, with the plain words used on screen. New ids are added only here, with a comment saying why. */
+/**
+ * Every condition the health question offers, plus the older ids other screens already store.
+ * id: the stored flag. label: the chip. about: one plain line. ask: shown as a chip in the health question.
+ * Ids marked NEW were added on 23 Dec 2026 for the sign-up question; every other id was already stored and read.
+ */
 export const CONDITIONS = Object.freeze([
-  { id: 'pmos', label: 'PMOS (previously called PCOS)', plain: 'A hormone condition a doctor has diagnosed.' },
-  { id: 'pregnant', label: 'Pregnant or breastfeeding', plain: 'Pregnant now, or breastfeeding.' },
-  { id: 'kidney', label: 'Kidney disease', plain: 'A kidney condition a doctor has diagnosed.' },
-  { id: 'liver', label: 'Liver disease', plain: 'A liver condition a doctor has diagnosed.' },
-  { id: 'heart', label: 'Heart or blood pressure', plain: 'A heart condition, or high blood pressure.' },
-  { id: 'thyroid', label: 'Thyroid condition', plain: 'An underactive or overactive thyroid.' },
-  { id: 'meds', label: 'Regular medicine', plain: 'Any medicine taken regularly.' },
-  { id: 'veg', label: 'Vegetarian or vegan', plain: 'Eats no meat or fish.' },
-  { id: 'lowSun', label: 'Mostly indoors or covered up', plain: 'Little sun on the skin.' },
-  // Keys the profile's yes/no health answers already use (S.profile.health). Listed so every id has plain words.
-  { id: 'thyroidMeds', label: 'Thyroid medicine', plain: 'Takes medicine for the thyroid.' },
-  { id: 'bpMeds', label: 'Blood pressure medicine', plain: 'Takes medicine for blood pressure.' },
-  { id: 'betaBlockers', label: 'Beta blocker', plain: 'Takes a beta blocker.' },
+  { id: 'diabetes', label: 'Diabetes', about: 'Type 1, type 2 or diabetes in pregnancy.', ask: true }, // NEW
+  { id: 'bp', label: 'High blood pressure', about: 'Raised blood pressure, treated or not.', ask: true }, // NEW (also stores the older umbrella id "heart")
+  { id: 'cardiac', label: 'Heart condition', about: 'Any heart problem a doctor has told you about.', ask: true }, // NEW (also stores "heart")
+  { id: 'kidney', label: 'Kidney disease', about: 'Reduced kidney function or a kidney condition.', ask: true },
+  { id: 'thyroid', label: 'Thyroid', about: 'An underactive or overactive thyroid.', ask: true },
+  { id: 'pmos', label: 'PCOS', about: 'Polycystic ovary syndrome (now also called PMOS), diagnosed.', ask: true, women: true },
+  { id: 'asthma', label: 'Asthma', about: 'Asthma or another long-term breathing condition.', ask: true }, // NEW
+  { id: 'anaemia', label: 'Anaemia', about: 'Low iron or low haemoglobin a doctor has told you about.', ask: true }, // NEW
+  { id: 'joint', label: 'Joint or back problem', about: 'A long-term joint, bone or back problem.', ask: true }, // NEW
+  { id: 'liver', label: 'Liver condition', about: 'A liver condition a doctor has told you about.', ask: true },
+  { id: 'pregnant', label: 'Pregnant or breastfeeding', about: 'Pregnant now, or breastfeeding.', ask: true, women: true, adult: true },
+  { id: 'other', label: 'Other', about: 'Something else a doctor has told you about.', ask: true }, // NEW
+  // Training ids (23 Dec 2026, training helper). Not chips yet: the sign-up question is the journey helper's. They are
+  // read by js/train-guard.js when stored by any screen, so adding a chip later needs no change in training.
+  { id: 'osteoporosis', label: 'Osteoporosis or low bone density', about: 'Thin bones a doctor has told you about.', ask: false },
+  { id: 'jointReplacement', label: 'Joint replacement', about: 'A replaced hip, knee or other joint.', ask: false },
+  { id: 'arthritis', label: 'Arthritis', about: 'Osteoarthritis or an inflammatory arthritis.', ask: false },
+  { id: 'insulin', label: 'Insulin', about: 'Takes insulin.', ask: false },
+  { id: 'sulfonylurea', label: 'Sulfonylurea tablets', about: 'Takes a sulfonylurea (for example gliclazide or glimepiride).', ask: false },
+  { id: 'exerciseCleared', label: 'Doctor has cleared hard exercise', about: 'A doctor has said hard exercise is fine.', ask: false },
+  // Older ids, still read everywhere. Not chips of their own.
+  { id: 'heart', label: 'Heart or blood pressure', about: 'The older single tick for a heart or blood-pressure condition.', ask: false },
+  { id: 'meds', label: 'Regular medicine', about: 'Takes a medicine regularly.', ask: false },
 ]);
-const ALIAS = { pcos: 'pmos' }; // the older spelling of the same flag (js/supplements.js cleanFlags)
-const list = v => (Array.isArray(v) ? v : []);
+export const CONDITION_IDS = Object.freeze(CONDITIONS.map(c => c.id));
+const ALIAS = { pcos: 'pmos' }; // PCOS was renamed PMOS in 2026 (js/supplements.js cleanFlags)
+const norm = id => ALIAS[id] || id;
+const hasText = m => (typeof m === 'string' ? m.trim().length > 0 : Array.isArray(m) ? m.some(x => String(x ?? '').trim()) : false);
 
-/** Every flag id the member has declared, from all four places. */
+// A yes is true or any text other than a written no: a stored 'no' or 'false' must never read as a declared condition.
+const yes = v => v === true || (typeof v === 'string' ? !/^(|no|false|none|0)$/i.test(v.trim()) : !!v);
+
+/** Every declared flag id, from all four places. @returns {Set<string>} */
 export function healthFlagsOf(S) {
   const p = S?.profile || {}, out = new Set();
-  const add = id => { const k = typeof id === 'string' ? id.trim() : ''; if (k) out.add(ALIAS[k] || k); };
-  list(p.healthFlags).forEach(add);
-  if (p.health && typeof p.health === 'object') for (const [k, v] of Object.entries(p.health)) if (v === true || (typeof v === 'string' && v.trim() && v !== 'no')) add(k);
-  const meds = p.meds;
-  if ((Array.isArray(meds) && meds.some(m => String(m ?? '').trim())) || (typeof meds === 'string' && meds.trim())) add('meds');
-  list(S?.food?.supp?.flags).forEach(add);
+  for (const f of p.healthFlags || []) if (f) out.add(norm(String(f)));
+  for (const f of S?.food?.supp?.flags || []) if (f) out.add(norm(String(f)));
+  for (const [k, v] of Object.entries(p.health || {})) if (yes(v)) out.add(norm(k));
+  if (hasText(p.meds)) out.add('meds');
   return out;
 }
-export const hasFlag = (S, id) => healthFlagsOf(S).has(ALIAS[id] || id);
+/** Has the person declared this flag anywhere? */
+export const hasFlag = (S, id) => healthFlagsOf(S).has(norm(id));
+/** The CONDITIONS entry for an id (or undefined). */
+export const conditionOf = id => CONDITIONS.find(c => c.id === norm(id));

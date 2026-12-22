@@ -49,7 +49,9 @@ const check = (name, ok, detail = '') => { count++; console.log(`${ok ? 'ok  ' :
     await p.click('#pfSend');
     await p.waitForSelector('#pfWaiting', { timeout: 15000 });
     const athleteText = await p.textContent('#perfRoot');
-    check('athlete sees "Sent to your coach for review"', /Sent to your coach for review/.test(athleteText), athleteText);
+    // 23 Dec 2026, deliberate (audit 02 finding 6): this athlete is not signed in to a club, so the test is kept on this
+    // phone and no coach receives it. The screen now says so instead of "Sent to your coach for review".
+    check('not in a club: says saved on this phone, never "sent"', /Saved on this phone\. It has not been sent to a coach/.test(athleteText) && !/Sent to your coach/.test(athleteText), athleteText);
     check('athlete sees no report, numbers, findings or drills before approval', !/Knee bend|Bulgarian|bent about|Why|rule:/i.test(athleteText), athleteText);
     check('upload went to the server, polled, then deleted there', calls.some(x => x.method === 'POST' && /preset=squat/.test(x.url)) && calls.some(x => x.method === 'DELETE'));
     const before = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_perflab_v1')));
