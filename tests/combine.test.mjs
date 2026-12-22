@@ -103,6 +103,9 @@ check('every test has steps', Object.values(TESTS).every(t => t.how?.length >= 2
   check('leg gap over 15% comes first', profile({ ...fb, results: { ...fb.results, slHop: { L: 30, R: 23 } } }).limiter?.quality === 'symmetry');
   const youth = profile({ ...fb, age: 14 });
   check('under-16s are not scored against adult bands, so no limiter', youth.youth && youth.qualities.every(q => q.score == null) && youth.limiter === null);
+  // 23 Dec 2026 (audit 02): 16 and 17 were scored on adult bands. No bands for anyone under 18; 18 is scored as before.
+  for (const age of [16, 17]) { const y = profile({ ...fb, age }); check(`age ${age}: no adult band scores, no limiter`, y.youth && y.qualities.every(q => q.score == null) && y.limiter === null); }
+  check('age 18: scored as before', (y => !y.youth && y.qualities.some(q => q.score != null))(profile({ ...fb, age: 18 })));
   check('no results → no limiter', profile({ sport: 'squash', role: 'retrieve', sex: 'f', results: {} }).limiter === null);
   check('boxing power puncher with low push-ups → upper body', profile({ sport: 'boxing', role: 'power', sex: 'm', age: 25, results: { cmj: { value: 45 }, pushups: { value: 12 }, hops: { value: 2.2 } } }).limiter?.quality === 'upper');
 }

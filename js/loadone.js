@@ -39,12 +39,13 @@ export function acuteChronic(list, now = Date.now()) {
  * Everything that counts as training load, oldest first: the rated sessions (S.loads), plus plan runs ticked done
  * (S.run.log) and rehab sessions (S.rehab.active.checkins) that have no rating of their own, at an estimated load
  * flagged `est`. A ticked run or rehab session on a day that already has a rating of that kind is not counted twice.
+ * rehab: false leaves rehab sessions out (the coach payload: a rehab programme reaches a coach only when the member shares it).
  */
-export function loadEntries(S, { now = Date.now() } = {}) {
+export function loadEntries(S, { now = Date.now(), rehab = true } = {}) {
   const rated = (S?.loads || []).filter(l => l && l.at <= now), out = [...rated];
   const has = (at, re) => rated.some(l => dayKey(l.at) === dayKey(at) && (re.test(l.kind || '') || Math.abs(l.at - at) < 3 * 3600e3));
   for (const r of S?.run?.log || []) if (r && r.at <= now && +r.km > 0 && !has(r.at, /run/i)) out.push({ at: r.at, kind: 'run', minutes: Math.round(+r.km * EST.runMinPerKm), rpe: EST.runRpe, est: true });
-  for (const c of S?.rehab?.active?.checkins || []) if (c && c.at <= now && !has(c.at, /rehab/i)) out.push({ at: c.at, kind: 'rehab', minutes: EST.rehabMinutes, rpe: EST.rehabRpe, est: true });
+  if (rehab) for (const c of S?.rehab?.active?.checkins || []) if (c && c.at <= now && !has(c.at, /rehab/i)) out.push({ at: c.at, kind: 'rehab', minutes: EST.rehabMinutes, rpe: EST.rehabRpe, est: true });
   return out.sort((a, b) => a.at - b.at);
 }
 /** The one answer for a person's state. */

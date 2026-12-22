@@ -101,7 +101,7 @@ export const GUARDS = Object.freeze([
     say: 'On insulin or a sulfonylurea, exercise can lower your blood sugar. Keep fast sugar with you and follow your care team\'s plan for checking.' },
   { id: 'pregnancy.safer', tier: 'safer', evidence: 'full-text', source: SOURCES.acog,
     rule: 'Pregnant: no exercises lying flat on the back (week unknown, so applied throughout), no jumping, contact or fall-risk items, no Olympic lifts, no maximal tests, no sets under 8 reps, no added sets.',
-    say: 'While you are pregnant the app leaves out lying-on-your-back, jumping and fall-risk moves, and keeps lifts moderate.' },
+    say: 'While you are pregnant the app leaves out moves lying on your back, jumping and moves where you could fall, and keeps lifts moderate.' },
   { id: 'postpartum.safer', tier: 'safer', evidence: 'J', source: SOURCES.acog,
     rule: 'Recently gave birth: no jumping or maximal tests, no sets under 8 reps, no added sets, until she says her doctor or midwife has cleared her. [J].',
     say: 'After a birth the app leaves out jumping and heavy sets until you tell it your doctor or midwife is happy.' },

@@ -61,7 +61,7 @@ export function perfSummary(S, now = Date.now()) {
     days.push({ d: dayKey(c.at), r: r.score, sq: c.sleepQ, fa: c.fatigue, st: c.stress, so: c.soreness, sh: isNum(c.sleepH) ? r1(c.sleepH) : null });
   });
   const today = days.find(x => x.d === dayKey(now)) || null;
-  const loads = loadEntries(S, { now }).filter(s => isNum(s?.at)); // rated sessions, ticked runs and rehab sessions (js/loadone.js)
+  const loads = loadEntries(S, { now, rehab: false }).filter(s => isNum(s?.at)); // rated sessions and ticked runs (js/loadone.js). Rehab sessions stay out: rehab reaches a coach only when the member shares it
   const weeks = [];
   for (let w = WEEKS - 1; w >= 0; w--) {
     const end = now - w * 7 * D, start = dayKey(end - 6 * D), ws = weekStats(loads, end), sp = loadSpike(loads, end);
