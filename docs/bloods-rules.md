@@ -4,18 +4,23 @@ Code: `js/bloods-rules.js` (the table), `js/bloodsplan.js` (the engine), `js/blo
 the workout plan, the Bloods page list, the sign-up reminder), `js/coach-bloodplan.js` (coach dashboard).
 Tests: `tests/bloodsplan.test.mjs`, `tests/hormones.test.mjs`, `tests/pdftext.test.mjs`, `tests/bloodsplan-ui.cjs`.
 
-**Every rule below is [J] needs QK sign-off.** They are coaching judgements. The cut-offs come from the sources listed,
-but which food, training or recovery change goes with each band is our choice. Patterns to plan around, not a
-diagnosis. Nothing here treats anything. Supplements are always "talk to your doctor", with no doses.
+**Every rule below is [J] and needs a named clinical review.** The pack a clinician signs is
+`docs/clinical-review/bloods.md` (generated from the code). Until a rule has a reviewer recorded in
+`js/bloods-rules.js REVIEWED`, its suggestions are shown as ideas to discuss and change nothing in the plan.
+Patterns to plan around, not a diagnosis. These rules carry no supplement dose; they say "talk to your doctor".
+(Dosed supplement cards are a separate gated step: `js/supplements.js`.)
+
+_Corrected 23 Dec 2026: this section described an older engine (a `borderline` band and a typical-range fallback)._
 
 ## How a result is read
 
-1. **Range.** The lab's own range is used when the report printed one. If it didn't, we use the `range` in the rule, and
-   after that the typical adult range in `js/bloods.js`.
+1. **Range.** Only the lab's own printed range can start a suggestion. With no range on the report the result is
+   "needs its lab range": the rule's `range` and the typical adult range are shown as information only.
 2. **Bands.**
-   - `optimal`: inside the rule's optimal band. Any changes made for this marker come out, and the card says "back in range".
-   - `borderline`: inside the range but outside optimal.
-   - `out`: outside the range.
+   - `optimal`: inside the rule's preferred band. Any changes made for this marker come out.
+   - `preferred`: inside the lab's range but outside the preferred band. Described only; never a suggestion.
+   - `out`: outside the lab's range. The rule's `out` actions are suggested.
+   - `none`: no lab range, or (ferritin) private review only.
    - `urgent`: far outside the range (the `urgent` limits below, or bloods.js `urgent`/`review`).
 3. **Urgent.** The only message is "please see your doctor soon". Nothing else in the plan changes, and there is no
    increase in intensity for 7 days: no added sets, and the load stays at the last session's.

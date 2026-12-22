@@ -9,6 +9,7 @@
 import * as BP from './bloodsplan.js';
 import * as OWN from './owner.js';
 import * as SUPP from './supplements.js';
+import { reportPlanHTML } from './bloods-report-plan-ui.js'; // "Your plan from this report" (23 Dec 2026)
 import { openAssistant } from './chatui.js'; // one support entry: Talk to QK (journey brief §2 step 10; #chatFab is retired, 20 Dec 2026)
 
 const DEMO_KEY = 'qk_coach_bloodplan', LOCAL_ID = 'this-phone';
@@ -34,7 +35,7 @@ export function initBloodsPlan(host) {
         const perWeek = {}; for (const sel of box?.querySelectorAll('select[data-bppw]') || []) perWeek[sel.dataset.bppw] = +sel.value;
         if (!ticked.length) { H.toast?.('Tick at least one change, or choose "No thanks".'); return; }
         const r = BP.decide(S, 'accept', ticked, { perWeek });
-        if (r.accepted.length) H.toast?.(BP.notesOnly(S.bloodPlan).length && !BP.applied(S.bloodPlan).filter(c => c.area !== 'nudge').length ? 'Kept as notes. Your plan has not changed. You can remove any of them on the Bloods page.' : 'Added to your plan. You can undo any of them on the Bloods page.');
+        if (r.accepted.length) H.toast?.(BP.notesOnly(S.bloodPlan).length && !BP.applied(S.bloodPlan).filter(c => c.area !== 'nudge').length ? 'Kept as notes for your doctor. Your plan stays as it is.' : 'Added to your plan. You can undo any of them on the Bloods page.');
       }
       H.persist(); render(); H.onChange?.(); return;
     }
@@ -111,7 +112,7 @@ export function previewHTML(S) {
       ${g.items.length ? `<ul class="bp-list">${g.items.map(item).join('')}</ul>` : `<p class="muted small" style="margin:0">${esc(g.none)}</p>`}</div>`).join('');
   const src = P.sources.map(x => `<li class="small" data-bpsource="${esc(x.rule)}"><b>${esc(x.name)}</b> ${esc(x.value)} ${esc(x.unit)} · sample ${esc(x.date)} · ${esc(x.range)}.<br><span class="muted">${esc(x.extraction.text)}</span></li>`).join('');
   return `<div class="card stack bp-preview" id="bpPreview" data-bppreviewid="${esc(P.id)}" style="gap:8px"><span class="eyebrow">Suggested from your blood results</span>
-    <b>${P.infoOnly ? `For information: ${P.count} idea${P.count === 1 ? '' : 's'} to discuss` : `A plan to review: ${P.count} change${P.count === 1 ? '' : 's'}`}</b>
+    <b>${P.infoOnly ? `${P.count} idea${P.count === 1 ? '' : 's'} to discuss. Your plan stays as it is` : `A plan to review: ${P.count} change${P.count === 1 ? '' : 's'}`}</b>
     <p class="small" style="margin:0" data-bpgate>${P.infoOnly ? 'These do not change your training, meals, calories or supplements. Keep the ones you want as notes to take to your doctor or coach.' : 'Nothing changes until you choose. Untick anything you don\'t want.'}</p>
     <p class="small" style="margin:0" data-bpreviewstatus><b>${esc(P.review.text)}</b></p>
     ${groups}
@@ -175,7 +176,7 @@ export function bloodsHTML() {
   const tips = BP.foodBias(S).tips;
   const pv = card ? '' : previewHTML(S); // the open card already carries the preview
   const notes = w ? BP.notesOnly(w) : [], onlyNotes = notes.length > 0 && notes.length === ch.filter(c => c.area !== 'nudge').length;
-  return `<div class="card stack" id="bpPlan"><b>${onlyNotes ? 'Notes from your blood results' : 'Your plan changes from bloods'}</b>
+  return `${reportPlanHTML(S)}<div class="card stack" id="bpPlan"><b>${onlyNotes ? 'Notes from your blood results' : 'Your plan changes from bloods'}</b>
     ${notes.length ? '<p class="small" style="margin:0" id="bpNotesOnly">These are notes, not plan changes: they have not been reviewed by a clinician, so they do not change your training, meals, calories or supplements.</p>' : ''}
     ${card ? cardHTML(w, card) : pv}
     ${ch.length ? (card ? `<details class="more-list"><summary>All ${ch.length} changes</summary><ul class="bp-list">${ch.map(c => changeLi(c)).join('')}</ul></details>` : foldList(ch.map(c => changeLi(c)))) : '<p class="muted small" style="margin:0" id="bpNone">No changes from your bloods right now.</p>'}

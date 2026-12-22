@@ -1,0 +1,60 @@
+// Condition and medicine guards for blood-result suggestions (build brief 23 Dec 2026). Pure.
+// A guard is safer-by-default: it can only HOLD a suggestion behind "ask your doctor first" or add a caution line.
+// It never adds a suggestion, never changes a medicine, and stays in force even after a rule has been reviewed.
+// Every guard is coaching judgement [J]; each is listed for clinical review in docs/clinical-review/bloods.md.
+// Declared conditions are read only through js/health-profile.js. Tested by tests/bloods-report-plan.test.mjs.
+import { healthFlagsOf } from './health-profile.js';
+
+/** Which of the four levers an action belongs to (ids from js/bloods-rules.js). */
+export const LEVER_OF = Object.freeze({
+  ironFoods: 'food', oilyFish: 'food', lessFried: 'food', fibreFoods: 'food', lessSugar: 'food', vitDFoods: 'food', b12Foods: 'food',
+  lighterDay: 'training', deloadCheck: 'training',
+  easyCardio: 'movement', walkAfterMeals: 'movement', daylight: 'movement',
+  sleepUp: 'recovery', watchFatigue: 'recovery',
+});
+export const leverOf = c => LEVER_OF[c?.action || c?.id] || (c?.area === 'food' ? 'food' : c?.area === 'training' ? 'training' : c?.area === 'recovery' ? 'recovery' : null);
+
+const SUGAR = ['hba1c', 'glucose'];
+/** hold: the suggestion waits behind "ask first". rules/actions: null = every rule or action on those levers. */
+export const GUARDS = Object.freeze([
+  { id: 'g-pregnant', flags: ['pregnant'], levers: ['food', 'training', 'movement', 'recovery'], rules: null, hold: true,
+    text: 'Pregnant or breastfeeding: blood ranges and needs are different. Take this report to your doctor or midwife before changing food or training.' },
+  { id: 'g-pregnant-liver', flags: ['pregnant'], levers: ['food'], rules: null, actions: ['ironFoods', 'b12Foods'], hold: true,
+    text: 'Leave out kaleji (liver) while pregnant: it is very high in vitamin A. Ask your doctor or midwife about iron and B12.' },
+  { id: 'g-kidney', flags: ['kidney'], levers: ['food'], rules: null, hold: true,
+    text: 'Kidney condition: food changes need your kidney doctor or dietitian first.' },
+  { id: 'g-liver', flags: ['liver'], levers: ['food'], rules: null, hold: true,
+    text: 'Liver condition: check food changes with your doctor or dietitian first.' },
+  { id: 'g-heart', flags: ['heart', 'bpMeds', 'betaBlockers'], levers: ['training', 'movement'], rules: null, actions: ['easyCardio'], hold: true,
+    text: 'Heart or blood pressure condition: agree any new cardio with your doctor first.' },
+  { id: 'g-sugar-meds', flags: ['meds'], levers: ['food', 'movement'], rules: SUGAR, hold: true,
+    text: 'You take regular medicine. If any of it is for blood sugar, eating less sugar or moving more can drop your sugar too far: agree changes with your doctor first.' },
+  { id: 'g-meds', flags: ['meds', 'thyroidMeds', 'bpMeds', 'betaBlockers'], levers: ['food', 'training', 'movement', 'recovery'], rules: null, hold: false,
+    text: 'Never stop or change a medicine because of this page. Your doctor reads the result with your medicine in mind.' },
+  { id: 'g-veg', flags: ['veg'], levers: ['food'], rules: null, actions: ['ironFoods', 'oilyFish', 'b12Foods', 'vitDFoods'], hold: false,
+    text: 'You eat vegetarian or vegan: skip the meat and fish options. A dietitian can advise on other sources.' },
+]);
+
+/** Guards that apply to one suggestion. flags: a Set from healthFlagsOf. */
+export function guardsFor(flags, ruleId, actionId) {
+  const lever = LEVER_OF[actionId] || null;
+  return GUARDS.filter(g => g.flags.some(f => flags.has(f)) && (!lever || g.levers.includes(lever)) && (!g.rules || g.rules.includes(ruleId)) && (!g.actions || g.actions.includes(actionId)));
+}
+/** The first holding guard for a suggestion, or null. */
+export const holdFor = (flags, ruleId, actionId) => guardsFor(flags, ruleId, actionId).find(g => g.hold) || null;
+
+/**
+ * Mark each saved change that a declared condition holds (c.held = guard id), and clear the mark when the condition is
+ * no longer declared. Held changes never reach the plan (js/bloodsplan.js applied). Returns true when anything changed.
+ */
+export function syncHeld(S, w) {
+  if (!w?.changes) return false;
+  const flags = healthFlagsOf(S); let changed = false;
+  for (const c of Object.values(w.changes)) {
+    if (c.area === 'nudge') continue;
+    const g = holdFor(flags, c.rule, c.action);
+    if (g && c.held !== g.id) { c.held = g.id; changed = true; } else if (!g && c.held) { delete c.held; changed = true; }
+  }
+  return changed;
+}
+export const guardText = id => GUARDS.find(g => g.id === id)?.text || '';

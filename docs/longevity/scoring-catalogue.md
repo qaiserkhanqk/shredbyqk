@@ -20,7 +20,7 @@ Nothing here is a diagnosis, a validated clinical measure for this population, o
   `xb = −19.907 − 0.0336·albumin(g/L) + 0.0095·creatinine(µmol/L) + 0.1953·glucose(mmol/L) + 0.0954·ln(CRP mg/dL) − 0.0120·lymphocyte% + 0.0268·MCV + 0.3306·RDW + 0.00188·ALP + 0.0554·WBC + 0.0804·age`
   `age = 141.50 + ln(−0.00553·ln(1 − M)) / 0.09165`, `M = 1 − exp(−1.51714·exp(xb)/0.0076927)`.
   CRP is stored in mg/L and divided by 10 **once**. Fixtures A/B/C match to < 1e-6 years; 1,000 seeded panels against the two-stage form: max error 3.6e-13 years.
-- **Fitness Age [C]** HUNT eCRF (Nauman et al. 2017, *Medicine & Science in Sports & Exercise*):
+- **Fitness Age [C]** HUNT eCRF (Nauman et al. 2017, *Mayo Clinic Proceedings* 92(2):218–227, PMID 27866655, doi:10.1016/j.mayocp.2016.10.007; corrected 23 Dec 2026, this line used to name a different journal):
   men `105.91 − 0.334·age − 0.402·waist − 0.144·RHR + 3.102·PA`; women `78.0 − 0.297·age − 0.27·waist − 0.11·RHR + 2.674·PA`.
   PA = 1 when moderate ≥ 30 min on ≥ 5 days and ≥ 150 min/week, or vigorous ≥ 20 min on ≥ 3 days and ≥ 75 min/week; unknown stays unknown, never 0 **[Q]**.
   Reference means: Loe et al. 2013, *PLoS ONE* doi:10.1371/journal.pone.0064319 (healthy Norwegian adults). Nearest group shown; exact ties show both groups; beyond the ends say "above the highest" / "below the lowest" group average **[Q]**.

@@ -21,6 +21,7 @@ import * as B from './bloods.js';
 import { RULES, RULE, RETEST_WEEKS, HOLD_DAYS, NUDGE, dishFits, RULES_REVIEW, ruleApproved } from './bloods-rules.js';
 import * as BT from './bloods-tests.js';
 import { daysFor, usable, NOTE_PREFIX } from './weaklinks.js';
+import { syncHeld } from './bloods-guards.js'; // declared conditions hold a suggestion behind "ask first" (23 Dec 2026)
 
 const DAY = 864e5, WEEK = 7 * DAY;
 export const CARD_MAX = 10;
@@ -196,6 +197,7 @@ export function update(S, now = Date.now()) {
     const retestAt = stale ? now : ['optimal', 'preferred', 'none'].includes(b.band) ? null : Math.max(e.at + (rule.retestWeeks || RETEST_WEEKS) * WEEK, now + 2 * WEEK);
     w.markers[rule.id] = { band: b.band, side: b.side, sampleAt: e.at, si: e.si, unit: e.unit, id: e.id, retestAt, why, sig, ...(stale ? { stale: true } : {}) };
   }
+  syncHeld(S, w); // 23 Dec 2026: a declared condition or medicine holds a change behind "ask your doctor first"
   if (!card.added.length && !card.removed.length && !card.doctor.length && !card.urgent.length) return null;
   remember(w, card, now); // 14 Dec 2026 5/5 work (bloods): the dated "what changed in your plan" record
   // One card per upload: results saved on the same sample day join the card that is still open.
@@ -300,9 +302,9 @@ export const active = w => Object.values(w?.changes || {}).filter(c => !c.coachR
  * (js/bloods-rules.js RULE_REVIEW; 22 Dec 2026, one-phone brief §4). Everything that alters a session, the meal order
  * or today's notes reads this, never active(). `approved` can be passed by a test to exercise the mechanics.
  */
-export const applied = (w, approved = ruleApproved) => active(w).filter(c => approved(c.rule));
+export const applied = (w, approved = ruleApproved) => active(w).filter(c => approved(c.rule) && !c.held); // held: js/bloods-guards.js
 /** Accepted suggestions kept as notes only: their rule has no recorded review, so they change nothing. */
-export const notesOnly = (w, approved = ruleApproved) => active(w).filter(c => c.area !== 'nudge' && !approved(c.rule));
+export const notesOnly = (w, approved = ruleApproved) => active(w).filter(c => c.area !== 'nudge' && (!approved(c.rule) || c.held));
 /** Changes proposed from results and not yet accepted or declined (the plan preview). */
 export const pendingChanges = w => Object.values(w?.changes || {}).filter(c => c.pending && !c.coachRemoved);
 export const changeText = c => c.coachNote ? `${c.text}. Your coach: ${c.coachNote}` : c.text;
