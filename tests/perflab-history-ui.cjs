@@ -130,7 +130,7 @@ let AXE = process.env.AXE_PATH; try { AXE ||= require.resolve('axe-core/axe.min.
 
   // 7. Under 16: no band is drawn here for anyone, and the Combine's own rule still stands.
   await setUp({ ...seeded, age: 14 });
-  check('under 16: the Combine still says results are not scored against adult bands', /Under 16: your own progress counts/.test(await text('#combineRoot')));
+  check('under 16: the Combine still says results are not scored against adult bands', /Under 18: your own progress counts/ /* 23 Dec 2026: the line moved from 16 to 18 (audit 02) */.test(await text('#combineRoot')));
   await open();
   const young = await text('#phView');
   check('under 16: their own history and personal best show, with no band word', /Personal best/i.test(young) && /39\.4 cm/.test(young) && !/\b(Elite|Strong|Solid|Developing|Priority)\b/.test(young));

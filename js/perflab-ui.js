@@ -16,6 +16,7 @@ import * as OWN from './owner.js';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+let sentLocal = false; // the last thing was saved on this phone only (no coach server): never worded as sent (23 Dec 2026)
 let ctx = null, busy = false, sent = false, sentSample = false; // sentSample: the last thing saved was a sample (never sent)
 
 export function initPerfLab(c) { ctx = c; }
@@ -70,8 +71,8 @@ export async function renderPerfLab() {
     ${receipt}
     <div class="card stack" id="pfRecord">${recordCard(gate, me)}</div>
     ${gate.ok && deepOffered() ? deepCard(ctx.S.deep) : ''}
-    <p class="muted small" id="pfStatus" role="status" ${sent ? '' : 'hidden'}>${sent ? (sentSample ? P.SAMPLE_LINE : P.SENT_LINE + ' You’ll see their notes here once they’ve looked at it.') : ''}</p>
-    ${view.waiting ? `<div class="card"><p class="small" style="margin:0" id="pfWaiting"><b>${view.waiting} test${view.waiting > 1 ? 's' : ''} with your coach.</b> ${P.SENT_LINE}</p></div>` : ''}
+    <p class="muted small" id="pfStatus" role="status" ${sent ? '' : 'hidden'}>${sent ? (sentSample ? P.SAMPLE_LINE : sentLocal ? P.LOCAL_LINE : P.SENT_LINE + ' You’ll see their notes here once they’ve looked at it.') : ''}</p>
+    ${view.waiting ? `<div class="card"><p class="small" style="margin:0" id="pfWaiting">${mode === 'cloud' ? `<b>${view.waiting} test${view.waiting > 1 ? 's' : ''} with your coach.</b> ${P.SENT_LINE}` : `<b>${view.waiting} test${view.waiting > 1 ? 's' : ''} saved.</b> ${P.LOCAL_LINE}`}</p></div>` : ''}
     <div class="stack" id="pfReports">${view.reports.length ? view.reports.map(reportCard).join('') : '<div class="card"><p class="muted small" style="margin:0">No notes from your coach yet.</p></div>'}</div>
     ${progressCard(view.reports)}
     ${trendHtml(view.reports)}`;
@@ -102,8 +103,8 @@ function recordCard(gate, me) {
     ${serverOn() ? `<label class="field">Side-on video<input id="pfFile" type="file" accept="video/*"></label>
       <div class="btn-row"><button type="button" class="cta" id="pfSend">Send to my coach</button></div>`
       : isStudio() ? `<p class="small" style="margin:0" id="pfOff"><b>Not available yet.</b> The analysis server isn’t switched on, so a club test can’t be read or sent. Nothing here is a sample or a guess.</p>` // QK Studio (20 Dec 2026): no invented numbers in the Studio look
-      : `<p class="muted small" style="margin:0">The analysis server isn’t switched on yet. You can try the whole flow with a sample result (invented numbers).</p>
-      <div class="btn-row"><button type="button" class="cta" id="pfSample">Send a sample test</button></div>`}
+      : `<p class="muted small" style="margin:0">The analysis server isn’t switched on yet. A sample shows how it works. Its numbers are invented and are not yours.</p>
+      <div class="btn-row"><button type="button" class="cta" id="pfSample">Try a sample (invented numbers)</button></div>`}
     <p class="muted small" style="margin:0">Your video is deleted after reading. Your coach sees the full report and sends you a short plan.${gate.minor ? ` Parent or guardian agreement recorded${me.parentConsentBy ? ` (${esc(me.parentConsentBy)})` : ''}.` : ''} <button type="button" class="ghost" style="padding:2px 8px;font-size:12px" id="pfWithdraw">Withdraw agreement</button></p>`;
 }
 
@@ -164,6 +165,7 @@ function wire(st, gate) {
       // A sample stays on this phone: invented numbers never go to the coach's server (review 04E).
       else if (mode === 'cloud' && !result?.sample) await st.r.addTest(me, { result, preset, arm, lib: LIB });
       else { const { db } = P.addTest(P.loadDb(), { athleteId: me.id, by: P.LOCAL_ME, result, preset, arm, lib: LIB }); P.saveDb(db); }
+      sentLocal = !result?.saved && (mode !== 'cloud' || !!result?.sample);
       sent = true; sentSample = !!result?.sample; busy = false; await renderPerfLab(); // the result itself is never shown here
     } catch (e) { busy = false; if (btn) btn.disabled = false; if (OWN.isStale(e) || !st.p.live()) return renderPerfLab(); status(e.message || 'Sending failed. Try again.'); }
   };

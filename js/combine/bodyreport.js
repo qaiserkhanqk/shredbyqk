@@ -46,11 +46,11 @@ export const CAPACITIES = {
 const DOSE = { power: '3×5', strength: '3×6', protect: '3×6', trunk: '3×30–40 s', condition: '2 sessions' };
 const firstSentence = t => String(t).split(/(?<=\.)\s/)[0];
 
-/** One test as cross-check evidence, or null when not done / not scorable (under-16s have no band scores). */
+/** One test as cross-check evidence, or null when not done / not scorable (under-18s have no band scores). */
 function testEvidence(c, id) {
   const t = TESTS[id], res = c.results?.[id], v = valueOf(id, res);
   if (!t || v == null) return null;
-  const youth = c.age > 0 && c.age < 16;
+  const youth = c.age > 0 && c.age < 18;
   const score = youth ? null : scoreTest(id, v, c.sex);
   const extra = id === 'slHop' && res?.L > 0 && res?.R > 0 ? { weaker: res.L < res.R ? 'L' : res.R < res.L ? 'R' : null } : {};
   return { test: id, name: t.name, value: v, unit: t.unit, score, band: score == null ? null : bandName(score), ...extra };
@@ -66,9 +66,9 @@ export function crossCheck(fault, c) {
   const ev = cap.tests.map(id => testEvidence(c, id)).filter(Boolean), scored = ev.filter(e => e.score != null);
   if (!cap.tests.length) return { verdict: 'possible', capacity: fault.capacity, tests: [], need: [], reason: `${cap.name} isn't measured by any test in the battery, so the coach judges whether this is the body or technique.` };
   if (!scored.length) {
-    const youth = c.age > 0 && c.age < 16;
+    const youth = c.age > 0 && c.age < 18;
     return { verdict: 'possible', capacity: fault.capacity, tests: ev, need: cap.tests.filter(id => TESTS[id]?.kind !== 'lab'),
-      reason: youth ? 'Under 16: tests are compared with the athlete\'s own last result, not adult bands, so the coach decides.' : `Not tested yet: do ${cap.tests.filter(id => TESTS[id]?.kind !== 'lab').map(id => TESTS[id].name).join(' or ')} to confirm.` };
+      reason: youth ? 'Under 18: tests are compared with the athlete\'s own last result, not adult bands, so the coach decides.' : `Not tested yet: do ${cap.tests.filter(id => TESTS[id]?.kind !== 'lab').map(id => TESTS[id].name).join(' or ')} to confirm.` };
   }
   const weak = scored.filter(e => e.score < WEAK_BELOW);
   if (weak.length) return { verdict: 'confirmed', capacity: fault.capacity, tests: ev, reason: `${weak.map(e => `${e.name} ${e.band.toLowerCase()} (${e.value} ${e.unit})`).join('; ')} backs up the movement.` };
@@ -133,7 +133,7 @@ export function bodyReport(c, { now = Date.now() } = {}) {
     strengths, weaknesses, technique, possible, missingTests: missing, focus, retestAt: now + RETEST.days * DAY,
     notes: ['A performance screen, not a medical assessment. Camera angles are estimates and are not yet checked against lab equipment.',
       'Guide bands are provisional ranges from published team-sport testing, not a population norm.',
-      ...(p.youth ? ['Under 16: tests are compared with the athlete\'s own earlier results, not adult bands, so movement flags go to the coach.'] : [])] };
+      ...(p.youth ? ['Under 18: tests are compared with the athlete\'s own earlier results, not adult bands, so movement flags go to the coach.'] : [])] };
 }
 
 function dedupeEx(ex) { const seen = new Set(); return ex.filter(([id]) => !seen.has(id) && seen.add(id)); }

@@ -150,7 +150,8 @@ const base = { sport: 'cricket', role: 'fastSide', sex: 'm', age: 24, mode: 'ful
   const none = crossCheck(f, { ...base, results: {} });
   check('cross-check: no test yet asks for the test', none.verdict === 'possible' && none.need.includes('cmj'), none.reason);
   const kid = crossCheck(f, { ...base, age: 14, results: { cmj: { value: 20 } } });
-  check('cross-check: under 16 goes to the coach (no adult bands)', kid.verdict === 'possible' && /Under 16/.test(kid.reason), kid.reason);
+  // 23 Dec 2026, deliberate: the line is now under 18 (16-17 were scored on adult bands; audit 02).
+  check('cross-check: under 18 goes to the coach (no adult bands)', kid.verdict === 'possible' && /Under 18/.test(kid.reason), kid.reason);
   check('cross-check: side plank strong → side-bend is technique', crossCheck(FAULTS.sideBend, { ...base, results: { sidePlank: { value: 100 } } }).verdict === 'technique');
   check('cross-check: weak test line is just under Solid', WEAK_BELOW === 45);
   check('cross-check: hip mobility (no battery test) stays with the coach', crossCheck(FAULTS.narrowSplit, { ...base, results: {} }).verdict === 'possible');
