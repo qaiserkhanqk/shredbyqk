@@ -114,6 +114,12 @@ export function monthHTML(S, m, { now, tz }) {
 /* ------------------------------------------------------------------ details ------------------------------------------------------------------ */
 function back() { return `<button type="button" class="back" data-lg4back="1">‹ Your four results</button>`; }
 function hideBtn(key) { return `<button type="button" class="linkbtn" data-lg4hide="${key}">Hide ${TITLE[key]}</button>`; }
+// The phone's own time zone decides which day a result belongs to (23 Dec 2026: the fallback used to be Karachi for
+// everyone, an hour out for members in the UAE). Karachi stays only as the last resort.
+const deviceTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Karachi'; } catch { return 'Asia/Karachi'; } };
+// Biological Age limits, shown with every estimate (23 Dec 2026, audit 04 finding 7; wording from research R2).
+export const BIO_LIMITS = 'An estimate from your blood results, based on US research. Anaemia, an infection or a hard training week can throw it off.';
+export const BIO_PANEL_NOTE = 'It needs CRP and lymphocyte %. Many local panels leave these out: ask your lab to add both to the same draw.';
 function bioDetail(m, S) {
   const b = m.bio, col = m.bioCol, cov = b.coverage || { have: 0, need: 9, missing: L.BIO_MARKERS };
   let body = '';
@@ -122,8 +128,8 @@ function bioDetail(m, S) {
     const a = b.detail.ageAtDraw, v = b.detail.rounded;
     body = `<div class="lg4-cmp" role="img" aria-label="Age on the sample date ${a}. Blood-based estimate ${v}.">
       <div><span class="small muted">Age on ${esc(fmtDate(b.sampleDate))}</span><b>${a}</b></div><div class="lg4-line" aria-hidden="true"></div><div><span class="small muted">Blood-based estimate</span><b>${v}</b></div></div>
-      <p>At ${a}, your blood results corresponded to an estimated age of ${v} using this method. The comparison is based on population risk. It cannot tell you that your body changed by ${Math.abs(v - a)} year${Math.abs(v - a) === 1 ? '' : 's'}.</p>
-      <p class="small muted">${esc(b.explain)} Based on 9 blood markers from ${esc(fmtDate(b.sampleDate))}.</p>`;
+      <p class="small" id="lg4BioLimits">${esc(BIO_LIMITS)}</p>
+      <p class="small muted">${esc(b.explain)} From 9 blood markers on ${esc(fmtDate(b.sampleDate))}. A gap of a few years either way is not a change in your body.</p>`;
   } else if (b.status === 'needs-confirmation' && b.reason === 'draw-unconfirmed' && col) {
     body = `<p>We found ${cov.have} of the 9 markers on ${esc(fmtDate(col.date))}. Are they all from <b>one</b> blood draw on that day?</p>
       <label class="field">Your age on ${esc(fmtDate(col.date))}<input id="lg4Age" type="number" inputmode="numeric" min="1" max="120" step="1"></label>
@@ -133,15 +139,15 @@ function bioDetail(m, S) {
     body = `<label class="field">Your age on ${esc(fmtDate(col.date))}<input id="lg4Age" type="number" inputmode="numeric" min="1" max="120" step="1"></label><button type="button" class="cta" data-lg4age="${esc(col.drawId)}">Save age</button>`;
   } else if (b.status === 'partial') {
     body = `<div class="row" style="align-items:center;gap:12px">${ring(cov.have, 9, `${cov.have} of 9 markers confirmed`)}<b>${cov.have} of 9 confirmed</b></div>
-      <p>Missing: ${cov.missing.map(id => esc(L.BIO_LABEL[id])).join(', ')}.</p><button type="button" class="cta" data-go="bloods">Add ${esc(L.BIO_LABEL[cov.missing[0]])}</button>`;
-  } else if (b.status === 'no-data') body = `<p>Biological Age uses 9 markers from one blood report. Everything else in Longevity works without it.</p><button type="button" class="cta" data-go="bloods">Add blood report</button>`;
+      <p>Missing: ${cov.missing.map(id => esc(L.BIO_LABEL[id])).join(', ')}.</p>${cov.missing.some(id => id === 'crp' || id === 'lymphpct') ? `<p class="small" id="lg4BioPanel">${esc(BIO_PANEL_NOTE)}</p>` : ''}<button type="button" class="cta" data-go="bloods">Add ${esc(L.BIO_LABEL[cov.missing[0]])}</button>`;
+  } else if (b.status === 'no-data') body = `<p>Biological Age uses 9 markers from one blood report. Everything else in Longevity works without it.</p><p class="small" id="lg4BioPanel">${esc(BIO_PANEL_NOTE)}</p><button type="button" class="cta" data-go="bloods">Add blood report</button>`;
   else body = `<p>${esc(b.status === 'conflict' ? 'The same test has two different values for one draw. Open your results and keep the right one.' : b.status === 'ineligible' ? 'This estimate is offered for ages 20 to 84 at the sample date.' : 'One result needs checking against your report before an estimate can be shown.')}</p><button type="button" class="cta" data-go="bloods">Review results</button>`;
   const hist = m.bioHistory.length ? `<h3 class="lg-sub">Earlier estimates</h3><ul class="lg4-hist">${m.bioHistory.map(p => `<li>${esc(fmtDate(p.date))}: ${p.rounded} (age ${p.ageAtDraw})${b.status !== 'ready' || p.date !== b.sampleDate ? ' · historical' : ''}</li>`).join('')}</ul>` : '';
   const used = col ? `<ul class="small lg4-inputs">${L.BIO_MARKERS.map(id => { const e = col.entries[id]; return `<li>${esc(L.BIO_LABEL[id])}: ${e ? `${esc(e.value ?? e.si)} ${esc(e.unit || marker(id)?.units[0] || '')}` : 'missing'}</li>`; }).join('')}</ul>` : '';
   const spec = readLgFlags().specialist ? specialistHTML() : '';
   return `${back()}<h2 class="display h2">Biological Age</h2>${body}
-    <details class="fold"><summary>How it works</summary><p class="small">The estimate compares your results with a large US population study. It gives the age at which people in that study had a similar estimated risk of dying in the next 10 years. It is not your personal chance of anything, an organ age or a lifespan.</p>
-      <p class="small">Method: clinical PhenoAge (Liu et al. 2018, corrected 2019; ${esc(L.BIO_METHOD)}-${esc(L.BIO_VERSION)}). Inputs: albumin, creatinine, fasting glucose, CRP, lymphocytes (%), MCV, RDW-CV, alkaline phosphatase, white cells and your age on the sample date. The studies were in the US: how well it fits Pakistan and the UAE has not been checked.</p>${used}</details>
+    <details class="fold"><summary>How it works</summary><p class="small">It gives the age at which US adults in the study had a similar estimated risk. It is not your personal chance of anything, an organ age or a lifespan. It has not been checked in Pakistan or the UAE.</p>
+      <p class="small muted">Method: clinical PhenoAge (Levine 2018, PMID 29676998; Liu 2018, PMID 30596641, corrected 2019; ${esc(L.BIO_METHOD)}-${esc(L.BIO_VERSION)}). No blood-based age has been shown to guide care for one person (PMIDs 37657418, 38355974).</p>${used}</details>
     ${hist}${spec}${hideBtn('bio')}`;
 }
 function specialistHTML() {
@@ -173,7 +179,7 @@ function fitDetail(m, S) {
       ${num('lg4FMd', 'Days with 30+ min moderate activity', a.modDays, 'min="0" max="7"')}${num('lg4FMm', 'Minutes on those days', a.modMinPerDay)}
       ${num('lg4FVd', 'Days with 20+ min hard activity', a.vigDays, 'min="0" max="7"')}${num('lg4FVm', 'Minutes on those days', a.vigMinPerDay)}</div></fieldset>
     <button type="button" class="cta" data-lg4fit="save">Save and estimate</button>
-    <details class="fold"><summary>How it works</summary><p class="small">HUNT Study equation (Nauman et al. 2017) for estimated fitness, compared with the average of healthy Norwegian adults of your sex in each age group (Loe et al. 2013). The nearest group average is shown. It is not a medical test and does not clear you for exercise.</p></details>${hideBtn('fit')}`;
+    <details class="fold"><summary>How it works</summary><p class="small">Your answers give an estimated fitness. It is compared with healthy Norwegian adults of your sex, and the nearest age group is shown. It is not a medical test and does not clear you for exercise.</p><p class="small muted">Equation: Nauman 2017, Mayo Clinic Proceedings (PMID 27866655), adults 30 to 74. Group averages: Loe 2013, PLoS One (PMID 23691196). Showing the nearest group is our own convention.</p></details>${hideBtn('fit')}`;
 }
 function metDetail(m, S) {
   const r = m.met, mm = S.lg?.metab || {}, t = mm.treat || {};
@@ -208,7 +214,7 @@ function recDetail(m) {
 /* -------------------------------------------------------------------- render -------------------------------------------------------------------- */
 export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Date.now(), tz } = {}) {
   if (!host) return;
-  const m = lgModel(S, { now, tz: tz || S?.profile?.tz || 'Asia/Karachi' });
+  const m = lgModel(S, { now, tz: tz || S?.profile?.tz || deviceTz() });
   const html = view === 'bio' ? bioDetail(m, S) : view === 'fit' ? fitDetail(m, S) : view === 'met' ? metDetail(m, S) : view === 'rec' ? recDetail(m) : overviewHTML(m, monthHTML(S, m, { now, tz: tz || S?.profile?.tz || 'Asia/Karachi' }));
   host.innerHTML = view === 'overview' ? html : `<section class="card lg4 lg4-detail" id="lgFour" data-lg4view="${view}">${html}</section>`;
   const rerender = () => renderLgFour(host, { S, save, go, now, tz });
@@ -224,12 +230,12 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
     if (t.dataset.lg4confirm) {
       const date = t.dataset.lg4confirm, age = val('lg4Age'); if (!Number.isInteger(age)) { host.querySelector('#lg4Age')?.focus(); return; }
       const draw = `draw-${date}-${Math.random().toString(36).slice(2, 8)}`;
-      for (const e of S.longevity?.bloods || []) if (!e.draw && L.localDate(e.at, tz || S?.profile?.tz || 'Asia/Karachi') === date) { e.draw = draw; e.drawConfirmed = true; }
+      for (const e of S.longevity?.bloods || []) if (!e.draw && L.localDate(e.at, tz || S?.profile?.tz || deviceTz()) === date) { e.draw = draw; e.drawConfirmed = true; }
       (lg().drawAge ||= {})[draw] = age; save(); rerender(); return;
     }
     if (t.dataset.lg4age) { const age = val('lg4Age'); if (!Number.isInteger(age)) return; (lg().drawAge ||= {})[t.dataset.lg4age] = age; save(); rerender(); return; }
     if (t.dataset.lg4fit) {
-      const today = L.localDate(now, tz || 'Asia/Karachi');
+      const today = L.localDate(now, tz || deviceTz());
       lg().fit = { age: Number.isInteger(val('lg4FAge')) ? val('lg4FAge') : null, waistCm: val('lg4FWaist'), rhr: val('lg4FRhr'), rhrProtocol: 'seated-rest', date: today,
         activity: { modDays: val('lg4FMd'), modMinPerDay: val('lg4FMm'), vigDays: val('lg4FVd'), vigMinPerDay: val('lg4FVm') } };
       save(); rerender(); return;

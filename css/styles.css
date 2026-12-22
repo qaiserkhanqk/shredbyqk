@@ -3422,3 +3422,20 @@ ol.br-plain { list-style: decimal; }
 .br-actions .cta, .br-actions .ghost { min-height: 48px; }
 /* Check-in slider not answered yet (js/checkin-entry.js): quieter until it is moved. */
 input[type="range"][data-unanswered] { opacity: .55; }
+
+/* ---- Longevity fixes, 23 Dec 2026 (one block: blood report plan, skin summary, gene notes) ---- */
+.brp-item { border-top: 1px solid var(--line); padding: 2px 0; }
+.brp-item > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+.brp-item > summary::-webkit-details-marker { display: none; }
+.brp-item > summary::after { content: "▾"; margin-left: auto; color: var(--z1); }
+.brp-item[open] > summary::after { content: "▴"; }
+.brp-lever { margin-top: 8px; }
+.brp-chip { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+.brp-chip.plan { border-color: var(--z2); color: var(--z2); }
+.brp-chip.ask { border-color: currentColor; }
+.lgx-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lgx-list > li { padding: 8px 0; border-top: 1px solid var(--line); }
+.lgx-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.lgx-row > button { min-height: 44px; }
+.lgx-rank { display: grid; gap: 10px; }
+.lgx-rank h3 { margin: 0; font-size: .95rem; }

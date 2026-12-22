@@ -73,10 +73,12 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     { // Longevity, Brain, Mind
       const { c, p } = await signUp('mental');
       await go(p, 'longevity');
-      const lg = await p.evaluate(() => { const q = s => document.querySelector(s); return { line: q('#lgNextLine')?.textContent, btn: q('#lgNextBtn')?.textContent, first: q('#lgBio').firstElementChild?.id, genes: !!q('#lgBio div[data-bio=genes][aria-disabled=true]'), genesBtn: !!q('#lgBio button[data-bio=genes]'), genesAfterFamily: [...q('#lgBio .bio-grid').children].map(e => e.dataset.bio).join().includes('family,genes') /* 15 Dec 2026 (brief §06): records list, Genes straight after Family history, not last */, soon: /coming soon/i.test(q('#lgBio').textContent) }; });
+      const lg = await p.evaluate(() => { const q = s => document.querySelector(s); return { line: q('#lgNextLine')?.textContent, btn: q('#lgNextBtn')?.textContent, first: [...q('#lgBio').children].find(e => e.textContent.trim())?.id /* 23 Dec 2026: the safety-banner holder (#lgAlerts, added with the one-banner change) sits above and is empty when nothing is urgent; the check is on the first thing a member sees */, genes: !!q('#lgBio [data-bio=genes]'), genesBtn: !!q('#lgBio button[data-bio=genes][data-go=genes]'), genesAfterFamily: [...q('#lgBio .bio-grid').children].map(e => e.dataset.bio).join().includes('family,genes') /* 15 Dec 2026 (brief §06): records list, Genes straight after Family history, not last */, soon: /coming soon/i.test(q('#lgBio').textContent) }; });
       check('Longevity: "Your next step" leads, with one sentence and one button', lg.first === 'lgNext' && /check yet\.$/.test(lg.line || '') && /^Start /.test(lg.btn || ''), JSON.stringify(lg));
       // Changed 13 Dec 2026 at QK's request: the Genes tile shows again, greyed out, after Family history, never a button.
-      check('Longevity: Genes "coming soon" tile after Family history, greyed out and not a button', lg.genes && !lg.genesBtn && lg.genesAfterFamily && lg.soon, JSON.stringify(lg));
+      // 23 Dec 2026: deliberate change (audit 04 finding 2). The Genes row was a dead "coming soon" tile; it now opens a guide
+      // screen. Was: greyed out, "coming soon", not a button.
+      check('Longevity: Genes row after Family history opens its guide; no "coming soon"', lg.genes && lg.genesBtn && lg.genesAfterFamily && !lg.soon, JSON.stringify(lg));
       await p.click('#lgNextBtn'); await p.waitForTimeout(700);
       check('…and the button opens that check', (await screenOn(p)) !== 'longevity', await screenOn(p));
       await go(p, 'brain');

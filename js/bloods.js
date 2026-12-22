@@ -2,11 +2,14 @@
 // Rules (docs/research/skin-longevity-bloods-2026-11-29.md):
 //   - It compares each result with the LAB'S OWN range when the client enters it (labs differ, and Pakistani labs vary a
 //     lot), otherwise with a typical adult range shown as "typical", and says "within / above / below the range: worth
-//     discussing with your doctor". It never names a condition and never suggests supplements or medicine.
+//     discussing with your doctor". It never names a condition and never suggests medicine. (Supplement cards are a
+//     separate, gated step: js/supplements.js fromBloods, food first, a dose only for an adult who has said they have
+//     no condition and take no regular medicine. Corrected 23 Dec 2026: this line used to say "never supplements".)
 //   - A small set of results that can be dangerous shows an urgent card telling them to get medical help now.
 //   - Units are chosen per result (UAE reports often print both); implausible value-and-unit pairs are refused.
 // Typical ranges are general adult reference ranges (they are NOT targets and not for children or pregnancy).
-// PROVISIONAL until the clinical team approves them. Pure; tested by tests/longevity.test.mjs and tests/labs.test.mjs.
+// PROVISIONAL until the clinical team approves them: no source is recorded per range, so every one is [J] and is
+// listed for a biochemist to sign in docs/clinical-review/bloods.md (sections 3 and 4). They never start a suggestion. Pure; tested by tests/longevity.test.mjs and tests/labs.test.mjs.
 // Repeat reports: each result is saved under the day the sample was taken, so trends line up; mergeResults never doubles
 // a report saved twice; changesSinceLast lists what moved since the previous report.
 // For other features (hair, skin): latestBlood(log, id) / latestBloodFrom(S, id) give the latest value and its date

@@ -29,7 +29,9 @@ const rxPreg = R.buildRoutine({ ...base, preg: 'pregnant', rx: ['retinoid'] });
 // 13 Dec 2026 review (skin-genetics.md P0): the app never tells anyone to stop a prescribed medicine; it says to ask the prescriber.
 ok('pregnant + prescribed retinoid: told to ask the prescriber', rxPreg.notes.some(n => /ask your prescriber/.test(n) && !/\bstop\b/i.test(n)) && /Ask your prescriber/.test(rxPreg.pm.find(s => s.id === 'rx').line), rxPreg.notes);
 const sens = R.buildRoutine({ type: 'oily', sensitive: 'yes', concerns: ['pigment'], preg: 'no', rx: ['none'] });
-ok('thin to thick: niacinamide before azelaic', sens.am.filter(s => s.slot === 'treat').map(s => s.id).join('>') === 'niacinamide>azelaic', sens.am.map(s => s.id));
+// 23 Dec 2026: deliberate change. Azelaic acid (a medicine in the UAE) is no longer in the routine, so the order check now
+// uses the two cosmetic morning treatments: vitamin C (thin) before niacinamide.
+ok('thin to thick: vitamin C before niacinamide; no azelaic acid', R.buildRoutine({ type: 'oily', sensitive: 'no', concerns: ['pigment'], preg: 'no', rx: ['none'] }).am.filter(s => s.slot === 'treat').map(s => s.id).join('>') === 'vitc>niacinamide' && !sens.am.some(s => s.id === 'azelaic'), sens.am.map(s => s.id));
 const red = R.buildRoutine({ ...base, preg: 'no' }, { adjust: [{ rule: 'redness' }] });
 ok('one night: singular', !/\b1 nights\b/.test(red.pm.find(s => s.id === 'retinoid')?.freq.text || ''), red.pm.map(s => s.freq.text));
 const teen = R.buildRoutine({ type: 'oily', sensitive: 'no', concerns: ['pores', 'dullness'], preg: 'no', rx: ['none'] }, { minor: true });

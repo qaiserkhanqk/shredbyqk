@@ -2,7 +2,7 @@
 // "Upload now" (report photo on the iPhone, a PDF, or typing results; every value is ticked by the person before it
 // is saved), "I'll do it later", "I don't have any". Results saved here are in the first plan (js/bloodsplan.js runs
 // when sign-up finishes) and the first card says what changed. Skipping changes nothing; a skip gets one reminder a
-// week later (js/bloodsplan.js nudgeDue), three at most. Everything is read on the phone; nothing goes to an AI server.
+// week later (js/bloodsplan.js nudgeDue): one a week at most, with no cap; snooze and stop are respected. Everything is read on the phone; nothing goes to an AI server.
 import * as B from './bloods.js';
 import { readReport } from './bloodread.js';
 import { pdfLines } from './pdftext.js';

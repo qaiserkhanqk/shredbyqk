@@ -33,5 +33,10 @@ ok('ill today: nothing to add, never a training nudge', /Rest and recovery come 
 const allSet = review({ ...busy }, { now: NOW, weights: W, planned: 3 });
 ok('plan met, data complete: "keep the same week" is a valid answer', /keep the same week/.test(allSet.next), allSet.next);
 ok('word counter', words(' a  b\nc ') === 3);
+// 22 Dec 2026 (whole-app audit): nights typed on the Sleep screen count as logged sleep. Before, only S.mindLog was read.
+{ const { saveNight } = await import('../js/sleep-core.js'); const S2 = { ...busy, mindLog: [] };
+  for (const d of [1, 2, 3, 4]) saveNight(S2, dk(at(d)), { hours: '7' }, { now: NOW });
+  const r2 = review(S2, { now: NOW, weights: W, planned: 3 });
+  ok('nights on the Sleep screen count: sleep is no longer called uncertain', !/sleep \(logged on fewer/.test(r2.uncertain) && !/how you slept/.test(r2.next), { u: r2.uncertain, n: r2.next, nights: Object.keys(S2.sleepLog?.nights || {}).length }); }
 console.log(fail ? `weekreview: ${fail} of ${pass + fail} FAILED` : `weekreview: all ${pass} pass`);
 process.exit(fail ? 1 : 0);

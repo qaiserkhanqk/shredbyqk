@@ -29,7 +29,9 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   const rows = await p.$$eval('.lg-records > *', xs => xs.map(x => ({ tag: x.tagName, bio: x.dataset.bio || x.dataset.rec || '', text: x.innerText.split('\n')[0] })));
   check('records: labelled rows for heart and recovery, blood work, family history, skin and hair', ['Heart and recovery', 'Blood work and metabolic health', 'Family history', 'Skin', 'Hair'].every(l => rows.some(r => r.text.startsWith(l))), JSON.stringify(rows));
   const fi = rows.findIndex(r => r.bio === 'family'), gi = rows.findIndex(r => r.bio === 'genes');
-  check('records: Genes straight after Family history, information only (not a button)', gi === fi + 1 && rows[gi].tag !== 'BUTTON', JSON.stringify(rows));
+  // 23 Dec 2026: deliberate change (audit 04 finding 2). The Genes row was a dead "coming soon" tile; it now opens a guide
+  // screen, so it is a button. It still shows no value. Was: not a button.
+  check('records: Genes straight after Family history, opens its guide, shows no value', gi === fi + 1 && rows[gi].tag === 'BUTTON' && !(await p.$('#lgBio [data-bio=genes] .bio-val')), JSON.stringify(rows));
   check('nothing on the screen calls a reading good or bad, or gives an age estimate or score', !/\b(better|worse|biological age|longevity score)\b/i.test(await p.evaluate(() => { const c = document.querySelector('#lgBio').cloneNode(true); c.querySelector('#lgFour')?.remove(); document.body.appendChild(c); const t = c.innerText; c.remove(); return t; }))); // 22 Dec 2026: the four results (switched on by QK today) carry their own estimates and limits, tested in lg-four-ui; this check still guards every other card on the screen
   // Not now: that step steps aside, and focus stays on the card's button.
   const first = await p.innerText('#lgNextLine');

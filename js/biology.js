@@ -1,9 +1,10 @@
-import { visibleTests, liveFitAge } from './fitnessage.js';
+import { visibleTests, liveFitAge, bandOf, bandShort, BANDS } from './fitnessage.js';
 // "Know your biology" (Longevity overview, QK 2026-12-10): one compact tile per thing the app already measures, with
 // the latest value or status, a direction arrow against the reading before, the date it was last checked, and where
 // to open it. Pure (tests/biology.test.mjs). Wording rules: these are patterns in the person's own readings. No health
 // score, no grade, no diagnosis. Arrows show direction only (up / down / same), never "better" or "worse".
-// There is no genetic data in the app: the Genes tile is a "coming soon" placeholder that never shows a value.
+// There is no genetic data in the main record. 23 Dec 2026: the Genes row is no longer a dead "coming soon" tile; it
+// opens a guide (js/genes.js). It is information only (info: true): never a value, never a check, never the next step.
 import { faceScores, similarLight } from './skincheck.js';
 import { latestAll } from './bloods.js';
 import { tile as familyTile } from './family.js';
@@ -23,7 +24,9 @@ function fitage(S) {
   // Same last confirmed value and date as the detail screen; silence never changes it, it only says an update is due.
   const due = a ? !!liveFitAge(xs, S.sessions || [])?.needsUpdate : false;
   return { id: 'fitage', title: 'Fitness age', go: 'fitage', at: a?.at ?? null,
-    value: a ? `${a.fitnessAge}` : null, unit: a ? 'years' : '', sub: a && a.age ? `Your age ${a.age}${due ? ' · update due' : ''}` : due ? 'Update due' : null, dir: a && b ? dir(b.fitnessAge, a.fitnessAge) : null, prevAt: a && b ? b.at : null, source: 'Your fitness tests' };
+    // 23 Dec 2026 (audit 04 finding 8): one method. The row shows the nearest age GROUP, as the four results do, not a
+    // whole-year age. The arrow moves only when the group changes: a year or two either way is noise.
+    value: a ? bandShort(bandOf(a)) : null, unit: a ? 'group' : '', sub: a && a.age ? `Your age ${a.age}${due ? ' · update due' : ''}` : due ? 'Update due' : null, dir: a && b ? dir(BANDS.indexOf(bandOf(b)?.bands[0]), BANDS.indexOf(bandOf(a)?.bands[0])) : null, prevAt: a && b ? b.at : null, source: 'Your fitness tests' };
 }
 function heart(S) {
   const v = lastOf(S.vitals || []), hrv = v.filter(x => x.kind === 'hrv' && x.rmssd > 0);
@@ -90,10 +93,10 @@ function body(S) {
   if (!c) return null; // only when there is something to show
   return { id: 'body', title: 'Body composition', go: 'bodycomp', at: c.at, value: `${Math.round(c.kg * 10) / 10}`, unit: 'kg', sub: 'Weight', dir: d ? dir(d.kg, c.kg, 0.2) : null, prevAt: d ? d.at : null, source: 'Your weigh-ins' };
 }
-/** The tiles, in a fixed order. genes: true adds the "coming soon" placeholder (no data, never a value). */
+/** The tiles, in a fixed order. genes: true adds the Genes guide row (information only: no data, never a value). */
 export function tiles(S = {}, { genes = true } = {}) {
   const out = [fitage(S), heart(S), skin(S), hair(S), bloods(S), body(S), familyTile(S)].filter(Boolean);
-  if (genes) out.push({ id: 'genes', title: 'Genes', go: null, at: null, value: null, unit: '', sub: 'Add a DNA report', soon: true, dir: null });
+  if (genes) out.push({ id: 'genes', title: 'Genes', go: 'genes', at: null, value: null, unit: '', sub: 'What a report can and cannot tell you', soon: false, info: true, dir: null });
   return out;
 }
 export const ARROWS = Object.freeze({ up: ['↑', 'up since the reading before'], down: ['↓', 'down since the reading before'], same: ['→', 'about the same as the reading before'] });

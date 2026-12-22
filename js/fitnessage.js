@@ -1,8 +1,13 @@
 // Fitness Age: your estimated aerobic fitness (VO2peak) turned into the age whose healthy average matches it.
 // Pure maths, unit tested. Research and exact sources: SCIENCE.md, "Fitness Age".
 //
-// 1. Estimated fitness (eCRF, mL/kg/min): the HUNT Study non-exercise model (Nauman et al. 2017, as printed in
-//    doi:10.3389/fnbeh.2019.00053, doi:10.1161/JAHA.118.010293 and doi:10.1038/s41598-025-29410-7):
+// ONE METHOD (23 Dec 2026, audit 04 finding 8): this file holds the only copy of the equation and the reference means.
+// js/lg-core.js (the four results) imports them from here. What a member is shown is the nearest AGE GROUP
+// (nearestBand below), on the Longevity row, the Fitness estimate screen and the four results alike. The whole-year
+// figure (ageForVo2) is kept for the weekly report and the board, and is labelled "as one number" where it shows.
+// 1. Estimated fitness (eCRF, mL/kg/min): the HUNT Study non-exercise model (Nauman et al. 2017, Mayo Clinic
+//    Proceedings 92(2):218-227, PMID 27866655, doi:10.1016/j.mayocp.2016.10.007; adults 30 to 74). The equations as printed in
+//    doi:10.3389/fnbeh.2019.00053, doi:10.1161/JAHA.118.010293 and doi:10.1038/s41598-025-29410-7:
 //      men   = 105.91 − 0.334·age − 0.402·waist − 0.144·restingHR + 3.102·PA
 //      women =  78.00 − 0.297·age − 0.270·waist − 0.110·restingHR + 2.674·PA
 //    PA = 1 when you meet the activity guideline (150 min moderate or 75 min vigorous a week), else 0.
@@ -24,6 +29,29 @@ export const REF = {
   female: [[25, 43.0], [35, 40.0], [45, 38.4], [55, 34.4], [65, 31.1], [75, 28.3]],
 };
 export const MIN_AGE = 18, MAX_AGE = 90;
+/** The age groups of the reference table, and the nearest group to an estimate. Ties (within 1e-9) → both groups;
+ *  beyond the ends → outside. [Q] showing the nearest group mean is this app's convention, not a personal age. */
+export const BANDS = Object.freeze(['20–29', '30–39', '40–49', '50–59', '60–69', '70+']);
+export function nearestBand(v, sex) {
+  const r = (REF[sex] || []).map(([, m]) => m); if (!r.length || !Number.isFinite(+v)) return null;
+  if (v > r[0]) return { kind: 'above-highest', bands: [BANDS[0]], label: 'Above the highest group average' };
+  if (v < r[r.length - 1]) return { kind: 'below-lowest', bands: [BANDS[r.length - 1]], label: 'Below the lowest group average' };
+  const d = r.map(m => Math.abs(v - m)), min = Math.min(...d);
+  const idx = d.map((x, i) => (Math.abs(x - min) <= 1e-9 ? i : -1)).filter(i => i >= 0);
+  if (idx.length > 1) return { kind: 'between', bands: idx.map(i => BANDS[i]), label: `Between the ${idx.map(i => BANDS[i]).join(' and ')} groups` };
+  return { kind: 'band', bands: [BANDS[idx[0]]], label: `Similar to the ${BANDS[idx[0]]} group average` };
+}
+/** The group for a saved estimate: from its mL/kg/min when stored, else from its whole-year figure (older records;
+ *  the year is a straight-line reading of the same table, so the nearest group mid-age is the nearest group mean). */
+export function bandOf(test) {
+  if (!test) return null;
+  if (Number.isFinite(+test.vo2) && (test.sex === 'male' || test.sex === 'female')) return nearestBand(+test.vo2, test.sex);
+  const y = +test.fitnessAge; if (!Number.isFinite(y)) return null;
+  const i = Math.max(0, Math.min(BANDS.length - 1, Math.round((y - 25) / 10)));
+  return { kind: 'band', bands: [BANDS[i]], label: `Similar to the ${BANDS[i]} group average` };
+}
+/** Short text for a row: "40–49", or "30–39 / 40–49" on a tie. */
+export const bandShort = b => (b ? b.bands.join(' / ') : null);
 const sexOf = s => (s === 'female' ? 'female' : 'male');
 
 /** Is this complete enough to calculate? Returns the missing pieces (empty = ready). */

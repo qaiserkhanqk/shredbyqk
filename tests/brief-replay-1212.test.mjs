@@ -69,10 +69,13 @@ ok('a recent session survives when the sessions list was simply not loaded', (y.
 // D. Fitness age: silence never changes it.
 const p = { age: 40, sex: 'male', waistCm: 90, rhr: 65, active: true }, test = { ...p, waist: p.waistCm, at: now, ...F.fitnessAge(p) };
 const saved = tiles({ fitage: [test] }).find(t => t.id === 'fitage')?.value;
-for (const n of [13, 14, 30, 60, 90]) { const live = F.liveFitAge([test], [{ at: now }], now + n * D); ok(`fitness age day ${n}: tile and detail agree, unchanged`, String(live?.fitnessAge) === String(saved), { saved, live: live?.fitnessAge }); }
+// 23 Dec 2026: deliberate change (audit 04 finding 8, one Fitness Age method). The tile shows the nearest age group,
+// not a whole year, so the check compares groups, and still checks that the year itself does not move with silence.
+for (const n of [13, 14, 30, 60, 90]) { const live = F.liveFitAge([test], [{ at: now }], now + n * D); ok(`fitness age day ${n}: tile and detail agree, unchanged`, F.bandShort(F.bandOf(live)) === String(saved) && live?.fitnessAge === test.fitnessAge, { saved, live: live?.fitnessAge }); }
 
 { const oldTest = { ...test, at: now - 200 * D }, t = tiles({ fitage: [oldTest], sessions: [] }).find(x => x.id === 'fitage');
-  ok('fitness age tile: same value, with its date, and "update due" when old (never a new number)', t.value === String(test.fitnessAge) && t.at === oldTest.at && /update due/.test(t.sub), t); }
+  // 23 Dec 2026: deliberate change (one Fitness Age method): the tile shows the saved estimate's age group.
+  ok('fitness age tile: same value, with its date, and "update due" when old (never a new number)', t.value === F.bandShort(F.bandOf(oldTest)) && t.at === oldTest.at && /update due/.test(t.sub), t); }
 
 // D2. An edit or deletion to last month's session reaches the month summary (item 21).
 { const L = { profile: {}, sessions: [{ at: now - 40 * D, ex: 'squat', kg: 60, reps: 5 }, { at: now - 38 * D, ex: 'squat', kg: 62.5, reps: 5 }] }, mk = LL.monthKey(now - 40 * D);

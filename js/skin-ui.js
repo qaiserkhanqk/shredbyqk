@@ -9,6 +9,10 @@ import * as BL from './bloods.js';
 import * as RU from './skinroutine-ui.js'; // personal routine, tracker and weak-link loop (2026-12-10)
 import * as SC from './skinscan.js'; // guided face scan: saved, good-quality scans only (19 Dec 2026)
 import { idbRequest, deleteAll } from './scanprivacy.js';
+import { skinSummary } from './skin-summary.js'; // one ranked summary (23 Dec 2026)
+import { buildRoutine, missing as routineMissing } from './skinroutine.js';
+import { heldActives } from './skin-rules.js';
+import { healthFlagsOf } from './health-profile.js';
 
 let X = null;
 const $ = q => document.querySelector(q);
@@ -44,22 +48,49 @@ const place = () => X.place?.() || null;
 
 /** Today's focus (js/beauty/focus.js). Cycle: only the days to her next expected period, read through the cycle
  *  module's own consent check while drawing; never stored, never synced. */
-async function focusHTML(uv) {
+async function focusInputs(uv) {
+  const S = X.S, kid = BP.isMinor(S), sk = BP.beauty(S).skin || {}, today = dayKey(Date.now());
+  let cyc; if (S.profile?.sex === 'female' && !kid) { cyc = null; try { const m = await import('./cycle/ui.js'), inp = await m.hormoneInputs?.(); if (inp?.nextStart) cyc = { day: null, daysToNext: Math.round((new Date(`${inp.nextStart}T12:00`) - new Date(`${today}T12:00`)) / DAY) }; else if (inp === null) cyc = undefined; } catch { cyc = undefined; } }
+  const acne = [].concat(sk.routine?.answers?.concerns || []).includes('breakouts'); // her own answer in the Skin routine
+  const trained = (S.sessions || []).some(x => !x.demo && Number.isFinite(x?.at) && dayKey(x.at) === today);
+  return { ...FO.gather(S, { N: X.N, uv, bloods: BL.latestAll(S.longevity?.bloods || [], S.profile?.sex) }), minor: kid, acne, cycle: cyc, trainedToday: trained };
+}
+async function focusHTML(uv, inputs = null, folded = false) {
   try {
-    const S = X.S, kid = BP.isMinor(S), sk = BP.beauty(S).skin || {}, today = dayKey(Date.now());
-    let cyc; if (S.profile?.sex === 'female' && !kid) { cyc = null; try { const m = await import('./cycle/ui.js'), inp = await m.hormoneInputs?.(); if (inp?.nextStart) cyc = { day: null, daysToNext: Math.round((new Date(`${inp.nextStart}T12:00`) - new Date(`${today}T12:00`)) / DAY) }; else if (inp === null) cyc = undefined; } catch { cyc = undefined; } }
-    const acne = [].concat(sk.routine?.answers?.concerns || []).includes('breakouts'); // her own answer in the Skin routine
-    const trained = (S.sessions || []).some(x => !x.demo && Number.isFinite(x?.at) && dayKey(x.at) === today);
-    const f = FO.focus('skin', { ...FO.gather(S, { N: X.N, uv, bloods: BL.latestAll(S.longevity?.bloods || [], S.profile?.sex) }), minor: kid, acne, cycle: cyc, trainedToday: trained });
+    const f = FO.focus('skin', inputs || await focusInputs(uv));
     const cards = f.cards.filter(c => c.id !== 'sun'); // the sun line is already the card above
-    return `<div class="stack" id="skFocus" style="gap:6px"><span class="eyebrow">Today's focus, from your own logs</span>
+    // With a summary above, today's cards sit behind one fold so the page stays short (23 Dec 2026).
+    const open = folded ? '<details id="skFocusFold"><summary class="linkbtn small">More from today\'s logs</summary>' : '', close = folded ? '</details>' : '';
+    return `${open}<div class="stack" id="skFocus" style="gap:6px"><span class="eyebrow">Today's focus, from your own logs</span>
       ${cards.length ? cards.map(c => { const m = String(c.text).match(/^.*?[.!?](\s|$)/), line = m ? m[0].trim() : c.text, rest = String(c.text).slice(line.length).trim(); // one short line, the rest under "More", no evidence-level label (same as the hair cards, QK 10 Dec 2026)
         return `<div class="hr-card" data-focus="${c.id}"><b>${esc(c.title)}</b><span class="small">${esc(line)}</span>
         <details class="small"><summary class="linkbtn small">More</summary>${rest ? `<p style="margin:4px 0">${esc(rest)}</p>` : ''}<p class="muted" style="margin:4px 0">Why: it comes from your own logs today.${c.basis === 'J' ? ' When to show it is our judgement, not a study.' : ''}</p><p class="muted" style="margin:0">Source: ${esc(c.source || 'our judgement')}</p></details></div>`; }).join('')
         : '<p class="muted small" style="margin:0" id="skFocusNone">Nothing else in today\'s logs changes your routine.</p>'}
       ${f.unknown.length ? `<p class="muted small" style="margin:0" id="skFocusUnknown">Not known today: ${esc(f.unknown.join('; '))}.</p>` : ''}
-      <details class="small"><summary class="linkbtn small">What studies did not find</summary><ul class="sk-list">${f.honest.map(x => `<li class="small muted">${esc(x)}</li>`).join('')}</ul></details></div>`;
+      <details class="small"><summary class="linkbtn small">What studies did not find</summary><ul class="sk-list">${f.honest.map(x => `<li class="small muted">${esc(x)}</li>`).join('')}</ul></details></div>${close}`;
   } catch { return ''; }
+}
+
+/** The ranked summary (js/skin-summary.js): what we see, what may be contributing, what to try, when to see a dermatologist. */
+function summaryHTML(inputs) {
+  const S = X.S, sk = BP.beauty(S).skin || {}, r = sk.routine || {}, checks = SC.usableChecks(S.skinCheck?.checks || []);
+  if (!checks.length) return '';
+  const a = r.answers || null, ready = a && !routineMissing(a).length;
+  const routine = ready ? buildRoutine(a, { minor: BP.isMinor(S), check: checks[checks.length - 1], adjust: r.adjust || [], now: Date.now(), held: heldActives(healthFlagsOf(S)) }) : null;
+  const m = skinSummary({ checks, inputs, answers: a, routine, flags: healthFlagsOf(S), minor: BP.isMinor(S), adjust: r.adjust || [] });
+  if (m.empty) return '';
+  const li = (xs, f) => xs.map(x => `<li class="small">${f(x)}</li>`).join('');
+  return `<div class="card-head"><b>Your skin, in short</b><span class="muted small">${m.recheck.count} photo${m.recheck.count === 1 ? '' : 's'}</span></div>
+    <span class="eyebrow">What we see</span><ul class="sk-list" id="sksSee">${li(m.see, x => `${esc(x.text)}${x.change ? ` <span class="muted">(${esc(x.change)})</span>` : ''}`) || '<li class="small">No visible sign stood out.</li>'}</ul>
+    ${m.since ? `<p class="muted small" style="margin:0" id="sksSince">${esc(m.since)}</p>` : ''}
+    <span class="eyebrow">What may be contributing</span>${m.may.length ? `<ul class="sk-list" id="sksMay">${li(m.may, x => esc(x.text))}</ul>` : '<p class="small" style="margin:0" id="sksMay">Nothing in your logs stands out today.</p>'}
+    ${m.unknown.length ? `<p class="muted small" style="margin:0" id="sksUnknown">Not known today: ${esc(m.unknown.join(', '))}.</p>` : ''}
+    <span class="eyebrow">Try for 4 weeks</span><ol class="sk-list" id="sksTry">${li(m.try, x => `${esc(x.text)}${x.go ? ` <button type="button" class="linkbtn small" data-go="${x.go}">Start</button>` : ''}`)}</ol>
+    <p class="small" style="margin:0" id="sksRecheck">${esc(m.recheck.text)}</p>
+    ${m.learned.length ? `<span class="eyebrow">What your skin responded to</span><ul class="sk-list" id="sksLearned">${m.learned.map(x => `<li class="small" data-skslearn="${esc(x.result)}">${esc(x.text)} <button type="button" class="linkbtn small" data-srundo="${esc(x.id)}">Take it out</button></li>`).join('')}</ul>` : ''}
+    <details id="sksDoctor"><summary class="linkbtn small">See a dermatologist if</summary><ul class="sk-list">${li([...m.doctor, ...m.doctorMore], esc)}</ul></details>
+    <details class="small"><summary class="linkbtn small">Why and sources</summary><ul class="sk-list">${[...m.may, ...m.try].map(x => `<li class="small muted">${esc(x.text.split(':')[0])}: ${x.basis === 'J' ? 'our judgement. ' : ''}${esc(x.source)}</li>`).join('')}</ul></details>
+    <p class="muted small" style="margin:0" id="sksFooter">${esc(m.footer)}</p>`;
 }
 
 export async function renderSkin() {
@@ -72,7 +103,11 @@ export async function renderSkin() {
     ${sun ? '<details><summary class="linkbtn small">More</summary><p class="muted small" style="margin:4px 0 0">Estimated for a clear sky from the sun\'s height. Cloud lowers it.</p></details>' : ''}
     <div id="skFocusSlot"></div>`;
   // Today's focus is filled in afterwards: it waits for the cycle module, and the rest of the page must not wait for it.
-  focusHTML(uv).then(h => { const el = $('#skFocusSlot'); if (el) el.innerHTML = h; }).catch(() => {});
+  focusInputs(uv).then(async inputs => {
+    const sum = $('#skSummary'), h = summaryHTML(inputs);
+    if (sum) { sum.innerHTML = h; sum.hidden = !h; }
+    const el = $('#skFocusSlot'); if (el) el.innerHTML = await focusHTML(uv, inputs, !!h);
+  }).catch(() => {});
 
   const steps = part => routine[part].map(step => `<label class="check"><input type="checkbox" data-skstep="${part}|${esc(step)}" ${today[part]?.includes(step) ? 'checked' : ''}> ${esc(step)}</label>`).join('');
   const streak = K.routineStreak(s.done, routine, now);

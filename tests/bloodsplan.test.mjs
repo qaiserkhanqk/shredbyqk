@@ -1,6 +1,6 @@
 // Bloods plan (js/bloodsplan.js + js/bloods-rules.js): bands per marker, doctor-only markers, the urgent hold, Undo,
 // retest removal, coach edits, food preferences into the diet plan, training into sessions, the sign-up reminder
-// (day 7, "Remind me in 2 weeks", "Don't ask again", 3 at most) and the wording rules. Run: node tests/bloodsplan.test.mjs
+// (day 7, weekly, snooze 4 weeks, stop; no cap since 10 Dec 2026) and the wording rules. Run: node tests/bloodsplan.test.mjs
 import * as BP from '../js/bloodsplan.js';
 import * as B from '../js/bloods.js';
 import { RULES, RULE, dishFits } from '../js/bloods-rules.js';

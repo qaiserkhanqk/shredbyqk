@@ -141,6 +141,10 @@ function reportPdf() {
       { const open = await p.$eval('#bdAll', d => d.open), seen = await p.$eval('#bdSearch', e => e.checkVisibility()); check('everything else is folded and closed (search inside it)', !open && !seen && !!(await p.$('#bdAll #bdSearch')), `open=${open} search=${seen}`); }
       // 18 Dec 2026 (L1): suggestions wait in one preview on the Bloods page; accept them, then each has Undo.
       check('L1: Bloods page shows the plan preview before anything applies', await h.vis('#bpPlan #bpPreview'), await h.text('#bpPlan'));
+      // 23 Dec 2026 (audit 04 fix 1): one joined-up view of the report, by lever, above the preview.
+      { const t = await p.evaluate(() => document.querySelector('#brpPlan')?.textContent || ''), levers = await p.$$eval('#brpPlan [data-brplever]', xs => [...new Set(xs.map(x => x.dataset.brplever))]);
+        check('"Your plan from this report": the clinician-review line, each marker with its levers, re-test and review status', /Your plan from this report/.test(t) && /join your plan once a clinician has reviewed the rules/.test(await h.text('#brpReview')) && (await p.$$('#brpPlan [data-brprule]')).length >= 1 && levers.length >= 1 && /Idea to discuss|Ask first/.test(t) && /Re-test|re-test/.test(t) && !/In your plan/.test(t), t.slice(0, 400));
+        check('report plan: no diagnose/treat/cure words; "not a diagnosis" stays', !/diagnos(?!is)|\btreat|\bcure/i.test(t) && /not a diagnosis/i.test(t)); }
       await h.tap('#bpPlan [data-bppreview=accept]'); await p.waitForTimeout(400);
       // 22 Dec 2026 (QK one-phone brief §4): expected behaviour changed. No blood rule has a recorded clinical review,
       // so what the person keeps is listed as notes (still with Undo), and the page says the plan has not changed.

@@ -28,7 +28,10 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     for (const a of ['type|oily', 'sensitive|no', 'concerns|breakouts', 'concerns|pores', 'preg|no', 'rx|none']) await p.click(`[data-srq="${a}"]`);
     await p.click('#srSave'); await p.waitForTimeout(400);
     const plan = await p.textContent('#srPlan');
-    check('routine: morning cleanse → treat → moisturise → SPF, in order', await p.evaluate(() => [...document.querySelectorAll('#srAm [data-step]')].map(x => x.dataset.step).join()) === 'bpo,niacinamide,moisturise,spf');
+    check('routine: morning cleanse → treat → moisturise → SPF, in order', await p.evaluate(() => [...document.querySelectorAll('#srAm [data-step]')].map(x => x.dataset.step).join()) === 'cleanse,niacinamide,moisturise,spf');
+    // 23 Dec 2026: deliberate change (audit 04 fix 3). No medicine is suggested: was a benzoyl peroxide wash and adapalene.
+    check('routine: no medicine named; a pharmacist or dermatologist line instead', !/benzoyl|adapalene|azelaic/i.test(plan) && /A pharmacist or dermatologist can advise on/.test(await p.textContent('#srPlan [data-srask]')), plan.slice(0, 200));
+    check('more ingredients: medicines are not listed', !(await p.$('#srIngr [data-guide=bpo]')) && !(await p.$('#srIngr [data-guide=azelaic]')));
     check('routine: retinoid "3 nights a week to start" and a week strip', /3 nights a week to start/.test(plan) && (await p.$$('#srWeek .sr-night')).length === 7);
     check('about: Oily · Breakouts, Large-looking pores', /Oily · Breakouts, Large-looking pores/.test(await p.textContent('#srAbout')));
     check('how to use: retinoid fold with pea-sized amount, dry skin, sandwich, SPF', await p.evaluate(() => { const d = document.querySelector('[data-guide=retinoid]'); return !!d && /pea-sized/.test(d.textContent) && /completely dry/.test(d.textContent) && /Sandwich/.test(d.textContent) && /Sunscreen every morning/.test(d.textContent); }));
@@ -58,8 +61,18 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
       S.skinCheck = { checks: [{ id: 1, at: Date.now() - 10 * DAY, lightOk: true, zones: z }, { id: 2, at: Date.now() - DAY, lightOk: true, zones: z }], keepPhotos: false, worries: {} };
     });
     await p.click('#srOpen'); await p.waitForTimeout(400); await p.click('#skinroutine > .back'); await p.waitForTimeout(400);
+    // 23 Dec 2026: deliberate change (audit 04 fix 4). Photos alone no longer change the routine: the member is asked first.
+    // 23 Dec 2026: the ranked summary card on the Skin page (js/skin-summary.js).
+    await p.waitForSelector('#skSummary:not([hidden])', { timeout: 5000 }).catch(() => {});
+    const sum = await p.textContent('#skSummary').catch(() => '');
+    check('Skin page: "Your skin, in short" with what we see, may be contributing, try for 4 weeks, re-check and dermatologist fold', /Your skin, in short/.test(sum) && /What we see/.test(sum) && /Visible shine/.test(sum) && /What may be contributing/.test(sum) && /Try for 4 weeks/.test(sum) && /Sunscreen every morning/.test(sum) && /Next photo|Time for a new one/.test(await p.textContent('#sksRecheck')) && !!(await p.$('#sksDoctor')) && /not a diagnosis/.test(await p.textContent('#sksFooter')), sum.slice(0, 300));
+    check('summary: names no medicine and no condition', !/benzoyl|adapalene|azelaic|acne|rosacea|eczema|melasma/i.test(sum), (sum.match(/benzoyl|adapalene|azelaic|acne|rosacea|eczema|melasma/i) || [])[0]);
+    check('with a summary, today\'s focus sits behind one fold', await p.evaluate(() => { const d = document.querySelector('#skFocusFold'); return !d || !d.open; }));
+    const offer = await p.textContent('#srAdjustOffer').catch(() => '');
+    check('loop: an offer on the Skin page, nothing added yet', /Your last 2 checks showed shine on your T-zone/.test(offer) && /Try salicylic acid/.test(offer) && await p.isVisible('[data-srofferyes]') && await p.isVisible('[data-srofferno]') && (await p.evaluate(() => window.__shred.S.beauty.skin.routine.adjust.length)) === 0, offer);
+    await p.click('[data-srofferyes]'); await p.waitForTimeout(300);
     const line = await p.textContent('#srAdjust').catch(() => '');
-    check('loop: one line on the Skin page, with Undo', /Your last 2 checks showed shine on your T-zone/.test(line) && await p.isVisible('[data-srundo]'), line);
+    check('loop: after "Try it", one line with Undo', /Added: salicylic acid on your T-zone/.test(line) && await p.isVisible('[data-srundo]') && !(await p.$('#srAdjustOffer')), line);
     await p.click('#srOpen'); await p.waitForTimeout(400);
     check('loop: salicylic acid on the T-zone now in the evening routine', /Salicylic acid.*on your T-zone/.test(await p.textContent('#srPm')));
     await p.click('#skinroutine > .back'); await p.waitForTimeout(300);
@@ -72,7 +85,8 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     await p.click('#srOpen'); await p.waitForTimeout(300); await p.click('[data-sr=edit]'); await p.waitForTimeout(150);
     await p.click('[data-srq="preg|pregnant"]'); await p.click('#srSave'); await p.waitForTimeout(300);
     const pp = await p.textContent('#srPlan');
-    check('pregnant: no retinoid, says why, azelaic acid offered', !/Retinoid:/.test(pp) && /Retinoids are left out/.test(pp) && /Azelaic acid/.test(pp), pp.slice(0, 300));
+    // 23 Dec 2026: deliberate change. Azelaic acid is a medicine in the UAE and is no longer offered; a doctor or pharmacist line shows.
+    check('pregnant: no retinoid, says why, no medicine named, "ask your doctor or pharmacist" line', !/Retinoid:/.test(pp) && /Retinoids are left out/.test(pp) && !/Azelaic|Benzoyl|adapalene/i.test(pp) && /ask your doctor or pharmacist/i.test(pp), pp.slice(0, 300));
     check('pregnant: the retinol serum is now a "Stop"', /Stop: Night serum/.test(await p.textContent('#srClash')));
     await p.screenshot({ path: path.join(ROOT, 'docs/screenshots/skin-routine.png'), fullPage: true });
     check('no page errors', !errs.length, errs.join(' | '));

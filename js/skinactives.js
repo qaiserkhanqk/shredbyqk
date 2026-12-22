@@ -2,11 +2,14 @@
 // clash checker. Pure; tested by tests/skinroutine.test.mjs. Cosmetic guidance only: nothing here finds, names or
 // treats a condition. Sources are ids in data/skin-routine-sources.json (written up in docs/skin-routines-sources.md);
 // they are deliberately not shown as evidence labels in the app (QK, 2026-12-10).
+// 23 Dec 2026: entries marked medicine: true (benzoyl peroxide, azelaic acid) are medicines in the UAE. The app never
+// suggests them (js/skin-rules.js). They stay here only so the clash checker can read a product the member already
+// owns, and so someone given one by a pharmacist can see how it sits with the rest of the routine.
 
 /* ---------- The ingredient guide: what it is for and how to use it ---------- */
 // short: the name used on tick boxes. line: one short line. how: the "More" detail. src: source ids.
 export const GUIDE = Object.freeze({
-  retinoid: { name: 'Retinoid (retinol, retinal or adapalene)', short: 'Retinoid', when: 'pm',
+  retinoid: { name: 'Retinoid (retinol or retinal)', short: 'Retinoid', when: 'pm',
     line: 'At night only, on dry skin, a pea-sized amount for the whole face.',
     how: [
       'Wash, then wait until your face is completely dry (about 10–20 minutes): damp skin takes it up faster and stings more.',
@@ -17,7 +20,7 @@ export const GUIDE = Object.freeze({
       'Sunscreen every morning: retinoids make skin more sensitive to the sun.',
       'Not on the same night as AHA or BHA acids or benzoyl peroxide.',
       'Not when pregnant, trying to get pregnant or breastfeeding.',
-      'Retinol and retinal are the gentler cosmetic forms; adapalene 0.1% gel is the one most studied for spots (from a pharmacy).',
+      'Retinol and retinal are the cosmetic forms. Stronger retinoids are medicines: a pharmacist or dermatologist can advise on those.',
       'Face products sold in the EU now have at most 0.3% retinol (0.05% in body lotions); a lower strength is a fine place to start.',
     ], src: ['aadRetinoid', 'yaleAcneHome', 'leyden2017', 'kafi2007', 'nice198', 'aadAcne2024', 'euVitA2024'] },
   aha: { name: 'AHA exfoliating acid (glycolic, lactic or mandelic)', short: 'AHA acid', when: 'pm',
@@ -38,7 +41,7 @@ export const GUIDE = Object.freeze({
       'Start 2–3 times a week; it can dry and sting.',
       'Not on the same night as a retinoid.',
     ], src: ['aadAcne2024', 'kornhauser2010', 'yaleAcneHome'] },
-  bpo: { name: 'Benzoyl peroxide (2.5–5%)', short: 'Benzoyl peroxide wash', when: 'am',
+  bpo: { name: 'Benzoyl peroxide (a pharmacy medicine)', short: 'Benzoyl peroxide wash', when: 'am', medicine: true,
     line: 'A wash in the morning: lather, leave about 1–2 minutes, rinse.',
     how: [
       '2.5% is as useful as stronger washes for most people and kinder to skin.',
@@ -62,7 +65,7 @@ export const GUIDE = Object.freeze({
       'Small trials found less visible shine and more even-looking tone with daily use. Results vary.',
       'Goes with most other ingredients, including retinoids and vitamin C.',
     ], src: ['bissett2005', 'draelos2006'] },
-  azelaic: { name: 'Azelaic acid (10%)', short: 'Azelaic acid', when: 'any',
+  azelaic: { name: 'Azelaic acid (a pharmacy medicine)', short: 'Azelaic acid', when: 'any', medicine: true,
     line: 'Once a day to start, on clean, dry skin; also an option in pregnancy.',
     how: [
       'A thin layer on the whole area, not just single spots.',

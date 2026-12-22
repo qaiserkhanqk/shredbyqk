@@ -1,19 +1,24 @@
 // Bloods rules: a blood result in a band → changes to the plan in four areas (food, training, recovery, nudge).
 // Used by js/bloodsplan.js (the same loop as the weak links: detect, add to the plan, one card with Undo, retest,
 // take it out when the result is back in range). Sources and reasoning for every number: docs/bloods-rules.md.
-// EVERY rule here is [J]: coaching judgement that needs QK's sign-off. They are patterns to plan around, never a
-// diagnosis, and never a treatment. No supplement doses: supplements are always "talk to your doctor".
+// EVERY rule here is [J]: coaching judgement that needs a named clinical review (docs/clinical-review/bloods.md is the
+// pack a clinician signs; js/bloods-report-plan.js holds the source for each action and number). They are patterns to
+// plan around, never a diagnosis. No rule here carries a supplement dose: these rules say "talk to your doctor".
+// (Dosed supplement cards are a separate gated step in js/supplements.js. Corrected 23 Dec 2026.)
 //
 // Values are in the unit js/bloods.js stores (ferritin µg/L, vitamin D nmol/L, B12 pmol/L, HbA1c %, glucose and
 // lipids mmol/L, CRP mg/L, TSH mIU/L, ALT/AST U/L, creatinine µmol/L, eGFR mL/min/1.73m², testosterone nmol/L,
 // haemoglobin g/L, omega-3 index %).
 //
-// Bands (js/bloodsplan.js band()):
+// Bands (js/bloodsplan.js band()), as the code works today (corrected 23 Dec 2026):
 //   urgent     far outside the usual range (bloods.js 'urgent' or 'review', or this rule's own `urgent`): ONLY "please
 //              see your doctor soon", and no training intensity increase that week. No other change.
-//   out        outside the range: the LAB'S OWN range when the report printed one, else `range` here (else the
-//              typical adult range in bloods.js).
-//   borderline inside the range but outside `optimal`.
+//   none       the report printed no range: nothing is suggested until the lab's range is added. The `range` here and
+//              the typical range in bloods.js are shown as information only.
+//   out        outside the LAB'S OWN printed range: the `out` actions are suggested.
+//   preferred  inside the lab's range but outside `optimal`: described only, never a suggestion. (The `borderline`
+//              action lists below are kept for the day a clinician approves acting inside the lab range; no code
+//              path reaches them now.)
 //   optimal    inside `optimal`: any changes for this marker come out.
 // doctorOnly: the sides where an out-of-range result gets ONLY "please see your doctor" and no plan change (thyroid,
 // liver, kidney and testosterone always; iron and haemoglobin when high). A side with no actions behaves the same.

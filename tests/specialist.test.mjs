@@ -32,7 +32,10 @@ ok('an unknown kind is not described', SP.describe({ kind: 'astrology' }) === nu
   const T = { ...S, specialist: SP.SYNTHETIC.slice(), lg: { specialist: SP.SYNTHETIC.slice() } };
   ok('specialist entries change none of the four results or the next action', JSON.stringify(lgModel(T, { now: Date.UTC(2026, 11, 22) })) === before);
   const users = readdirSync('js').filter(f => f.endsWith('.js') && /from '\.\/specialist\.js'/.test(readFileSync('js/' + f, 'utf8')));
-  ok('only the Longevity preview screen uses the specialist module (no coach, AI, score, sync, report or analytics code)', users.join() === 'lg-ui.js', users);
+  // 23 Dec 2026: deliberate change. js/genes.js (the gene guide and the member's own private note) now imports the
+  // raw-data check and the zero weight from this module, so both screens refuse the same input. Still no coach, AI,
+  // score, sync, report or analytics code.
+  ok('only the Longevity preview screen and the gene guide use the specialist module (no coach, AI, score, sync, report or analytics code)', users.join() === 'genes.js,lg-ui.js', users);
   const ui = readFileSync('js/lg-ui.js', 'utf8');
   ok('the screen never writes a specialist entry to the saved record', !/S\.(lg|longevity)[^;\n]*specialist[^;\n]*=|persist\(\)[^\n]*demoSpecialist|demoSpecialist[^\n]*persist\(\)/.test(ui));
   ok('the real-report button is disabled and says so; no file input exists for it', /id="lg4SpImport" \$\{st\.enabled \? '' : 'disabled aria-disabled="true"'\}/.test(ui) && !/type="file"[^>]*lg4Sp|lg4Sp[^>]*type="file"/.test(ui));

@@ -8,14 +8,14 @@
 // Words describe her own readings and dates only: never good or bad health, never a cause, never a diagnosis.
 const DAY = 864e5;
 // How long before a check counts as due again (days). Bloods follows the bloods loop's own interval when it gives one.
-// Re-check intervals in days: our judgement (no source), for a clinician to review (14 Dec 2026 health audit).
+// [J] Re-check intervals in days: our own judgement, no published source. Listed for review in docs/audit/2026-12-22/fixes-longevity.md.
 export const RECHECK = Object.freeze({ fitage: 30, heart: 14, skin: 21, hair: 28, bloods: 90, body: 28 });
 
 const weeks = d => (d >= 60 ? `${Math.round(d / 30)} months` : d >= 14 ? `${Math.round(d / 7)} weeks` : `${d} days`);
 
 /** tiles: [{ id, title, go, value, at, look, soon }] from js/biology.js. Returns { line, cta, go, id, kind }. */
 export function nextStep(tiles = [], now = Date.now(), recheck = RECHECK) {
-  const live = tiles.filter(t => t && !t.soon && t.go);
+  const live = tiles.filter(t => t && !t.soon && !t.info && t.go); // info rows (Genes guide) are never a step
   if (!live.length) return null;
   const name = t => String(t.title || '').toLowerCase();
   const look = live.filter(t => t.look).sort((a, b) => (b.id === 'bloods') - (a.id === 'bloods'))[0];
