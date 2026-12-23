@@ -110,7 +110,7 @@ function phoneOf(profile) {
 function labMe(S) {
   const p = S.profile || {};
   let db = P.loadDb() || P.demoDb(p);
-  db = { ...db, athletes: db.athletes.map(a => (a.userId === P.LOCAL_ME ? { ...a, name: p.name || a.name, age: p.age ?? null, ageSetAt: p.ageSetAt ?? null } : a)) };
+  db = { ...db, athletes: db.athletes.map(a => (a.userId === P.LOCAL_ME ? { ...a, name: p.name || a.name, age: p.age ?? null, ageSetAt: p.ageSetAt ?? null, dob: null } : a)) }; // mirror updated 23 Dec 2026 with the source line (dob: null)
   P.saveDb(db);
   return P.athleteOf(db, P.LOCAL_ME)[0];
 }
@@ -289,7 +289,9 @@ for (const [who, profile] of [['16-year-old', teenProfile()], ['age not given', 
   const S0 = phoneOf(teenProfile()), raw = localStorage.getItem('shred_qk_v1');
   ok('a file that is not a Shred backup is refused and the phone is unchanged', restoreFile('{"profile":{"age":34}}').ok === false && restoreFile('not json').ok === false && localStorage.getItem('shred_qk_v1') === raw && ageNow(S0.profile) === 16);
   const res = restoreFile('{"sessions":[],"__proto__":{"age":34},"profile":{"name":"x","__proto__":{"age":34,"ageBand":"18+"}}}');
-  ok('a "__proto__" age in a file never becomes the age on file', res.ok && ageNow(res.S.profile) === null && !isAdult(res.S.profile) && ({}).age === undefined, res.S?.profile);
+  // 23 Dec 2026, deliberate change: a phone whose profile says under 18 now keeps its own age through a restore (js/store.js),
+  // so the age on file is still 16 here, not blank. The point of the check is unchanged: 34 never gets in.
+  ok('a "__proto__" age in a file never becomes the age on file', res.ok && ageNow(res.S.profile) === 16 && !isAdult(res.S.profile) && ({}).age === undefined, res.S?.profile);
 }
 
 console.log(`journey-17-minor-adult-gates: ${pass} passed, ${fail} failed (${gaps} marked GAP) of ${pass + fail} · ${TZ}`);

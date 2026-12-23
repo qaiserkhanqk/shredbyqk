@@ -32,7 +32,7 @@ const remote = p => (p.cloud?.signedIn ? perfCloud(p.cloud) : null);
 function localDb() {
   const p = ctx.S.profile || {};
   let db = P.loadDb() || P.demoDb(p);
-  db = { ...db, athletes: db.athletes.map(a => (a.userId === P.LOCAL_ME ? { ...a, name: p.name || a.name, age: p.age ?? null, ageSetAt: p.ageSetAt ?? null } : a)) };
+  db = { ...db, athletes: db.athletes.map(a => (a.userId === P.LOCAL_ME ? { ...a, name: p.name || a.name, age: p.age ?? null, ageSetAt: p.ageSetAt ?? null, dob: null /* the profile's age is the only age for this phone's own athlete: a restored date of birth must not outrank it (23 Dec 2026) */ } : a)) };
   P.saveDb(db);
   return db;
 }

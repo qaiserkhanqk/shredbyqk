@@ -378,9 +378,11 @@ export function aiChatOk({ ask = globalThis.confirm } = {}) {
   return S.aiChat.ok;
 }
 // Profile → Privacy switch: shows the saved answer (unchecked until they say yes).
-export function syncAiChatSwitch() { const el = document.getElementById('aiChatOn'); if (el && X?.S) el.checked = X.S.aiChat?.ok === true; }
+// The card is an adult prompt: it stays hidden under 18 or with no age on file (23 Dec 2026, acceptance journey 17).
+export function syncAiChatSwitch() { const card = document.getElementById('aiChatCard'); if (card) card.hidden = !aiAllowed(); const el = document.getElementById('aiChatOn'); if (el && X?.S) el.checked = X.S.aiChat?.ok === true && aiAllowed(); }
 if (typeof document !== 'undefined') document.addEventListener('change', e => { if (e.target?.id === 'aiChatOn' && X?.S) setAiChat(e.target.checked); });
 export function setAiChat(ok) {
+  if (ok && !aiAllowed()) { syncAiChatSwitch(); return; } // a yes from someone under 18 or of unknown age is never recorded or sent
   X.S.aiChat = { ok: !!ok, at: Date.now(), pending: true }; X.persist(); syncAiChatSwitch();
   sendAiChat();
 }
