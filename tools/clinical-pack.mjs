@@ -11,6 +11,7 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const SHEETS = [
   ['journey.md', 'Health question, safety check and learning limits', 'Doctor; physiotherapist for the area map'],
   ['nutrition.md', 'Nutrition and supplements', 'Registered dietitian'],
+  ['body-measure.md', 'Body measure: waist to height', 'Doctor or registered dietitian'],
   ['training-rehab.md', 'Training, correctives and rehab', 'Physiotherapist; doctor for the condition rules'],
   ['bloods.md', 'Blood results', 'Doctor; clinical biochemist for the reference figures'],
   ['skin-hair.md', 'Skin, scalp and hair', 'Dermatologist'],
@@ -71,7 +72,7 @@ ul, ol { margin: 3pt 0 6pt 16pt; padding: 0; }
 <section class="cover"><h1>QK Health and Human Performance: clinical sign-off pack</h1>
 <p>Prepared ${esc(today)} from the app's code (branch claude/five-star). For review by licensed clinicians.</p>
 <h2>What this is</h2>
-<p>Every health rule in the app that needs a clinician's judgement, in eight sections. Each row gives the rule's id, what the member sees or what the app does, and the source. Rules marked "judgement" or [J] are the app's own choice and need your view most.</p>
+<p>Every health rule in the app that needs a clinician's judgement, in nine sections. Each row gives the rule's id, what the member sees or what the app does, and the source. Rules marked "judgement" or [J] are the app's own choice and need your view most.</p>
 <h2>How the rules behave today</h2>
 <ul><li><b>Cautious rules already act.</b> They only make the app more careful (hold an increase, remove a suggestion, add "ask your doctor"). Please check they are right and not too loose.</li>
 <li><b>Prescriptive rules do not act.</b> Anything that tells a member with a condition what to eat, take or do in amounts stays as general information until a named clinician approves that rule.</li></ul>

@@ -39,7 +39,7 @@ Safer-by-default rules act now: they only remove or soften. Prescriptive rules d
 
 Rep floor for the moderate-load guards: 8 reps [J]. "Clearance" is the member's own statement that a doctor has cleared hard exercise (flag `exerciseCleared`); the app does not verify it.
 
-Not built as separate rules, and why: **obesity** is already handled by `js/heavier.js` (BMI 30 or more: high-impact moves swapped, fewer sets in month one) [J]; **older age** below 65 is handled by the cautious first month from 50 (`js/personal.js cautious`) [J].
+Not built as separate rules, and why: **a larger body** is already handled by `js/heavier.js` (waist 0.6 of height or more, or with no waist on file weight for height of 30 kg/m² or more: high-impact moves swapped, fewer sets in month one; see body-measure.md `size.joints`) [J]; **older age** below 65 is handled by the cautious first month from 50 (`js/personal.js cautious`) [J].
 
 ## 2. Sore-area map (`js/personal.js PAIN`)
 

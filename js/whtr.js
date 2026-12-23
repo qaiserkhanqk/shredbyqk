@@ -175,7 +175,7 @@ export function offerTape(S, now = Date.now()) {
   const p = S?.profile; if (!p || !(+p.heightCm > 100) || pregnant(p) || (fin(p.age) && +p.age < 18)) return null;
   if (whtrOf(S, now) != null) return null;
   // Only when a rule is really running on the fallback: the 'high' step (joints, protein), or a weight-loss pace.
-  if (sizeLevel(S, now).level !== 'high' && !/lose|recomp/.test(p.goal || '')) return null;
+  if (sizeLevel(S, now).level !== 'high' && !/lose|recomp/.test(p.goal || '') && p.dietGoal !== 'lose') return null;
   const old = newestWaist(S, now);
   return { stale: !!old, text: old ? 'Your waist reading is over 6 months old. Measure again so your plan fits you.' : 'Add your waist once, so your plan fits your shape.' };
 }

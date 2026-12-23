@@ -664,6 +664,7 @@ function tab(id, how) {
   if (id === 'help') { try { renderHelp(); } catch (e) { console.warn('help', e); } const ur = $('#helpUr'); if (ur) ur.textContent = localHelp('ur'); } // Urdu line kept from Home's old help card (19 Dec 2026)
   if (id === 'talk') try { renderTalk(); } catch (e) { console.warn('talk', e); }
   if (id === 'progress') try { renderMembership(); renderRemember(); } catch (e) { console.warn('remember', e); }
+  if (id === 'progress') try { drawWaistOffer(); } catch (e) { console.warn('waist', e); }
   if (id === 'progress') try { HIU.renderCard(); bindPersonal(); } catch (e) { console.warn('health profile', e); } // bindPersonal: the "Anything hurting?" chips show what sign-up carried in
   if (id === 'progress' || id === 'brain') { // "Review my body" (js/twin/): only when its switch is on; nothing loads otherwise
     if (bodyReviewOn(S)) twinMod().then(m => { if (!document.getElementById(id)?.classList.contains('on')) return; if (id === 'progress') m.entry(twinHost()); else m.brainCard(twinHost()); }).catch(e => console.warn('body review', e));
@@ -9148,7 +9149,10 @@ function renderAlsoSettings() {
   $('#pAlsoFit').innerHTML = fits;
   { const se = $('#pSeated'); if (se) se.checked = !!S.profile.seated; }
   const li = $('#pLowImpact'); if (li) { $('#pLowImpactWrap').hidden = heavier.tier(S.profile) == null; li.checked = heavier.lowImpactOn(S.profile); }
-  { const wo = $('#whtrOffer'), o = whtr.offerTape(S); if (wo) { wo.hidden = !o; wo.textContent = o ? o.text : ''; } } // the waist tape step, offered when a plan rule would use it
+  drawWaistOffer();
+}
+// The waist tape step: always reachable from Me (by Height), and offered in words when a plan rule would use it (js/whtr.js, 23 Dec 2026).
+function drawWaistOffer() { const wo = $('#whtrOffer'), o = whtr.offerTape(S), no = +S.profile.age < 18 || S.profile.pregnant === true || (S.profile.healthFlags || []).includes('pregnant'); if (wo) { wo.hidden = no; wo.textContent = o ? o.text : whtr.whtrOf(S) != null ? 'Waist to height: update your waist' : 'Waist to height: measure your waist'; }
 }
 document.addEventListener('change', e => { if (e.target?.id !== 'pSeated') return; S.profile.seated = e.target.checked; persist(); toast(e.target.checked ? 'Seated only: classes now use chair versions of every move.' : 'Standing moves are back in classes.'); });
 document.addEventListener('change', e => { if (e.target?.id !== 'pLowImpact') return; S.profile.lowImpact = e.target.checked; persist(); try { renderToday(); } catch {} toast(e.target.checked ? 'Joint-friendly training is on.' : 'Joint-friendly training is off: jumps are back in your sessions.'); });

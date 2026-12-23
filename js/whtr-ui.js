@@ -7,10 +7,10 @@ import * as W from './whtr.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const unitOf = S => ((S.prefs?.tapeUnit || 'cm') === 'in' ? 'in' : 'cm');
 
-/** The card. '' in pregnancy (a waist says nothing about body shape then). */
+/** The card. '' under 18 (adult classes only) and in pregnancy (a waist says nothing about body shape then). */
 export function cardHtml(S, now = Date.now()) {
   const p = S.profile || {};
-  if (p.pregnant === true || (p.healthFlags || []).includes('pregnant')) return '';
+  if (+p.age < 18 || p.pregnant === true || (p.healthFlags || []).includes('pregnant')) return '';
   const res = W.memberResult(S, now), last = W.newestWaist(S, now), u = unitOf(S), noHeight = !(+p.heightCm > 100);
   const shown = last ? (u === 'in' ? Math.round(last.cm / 2.54 * 10) / 10 : last.cm) : null;
   const head = res ? res.title : last && !last.fresh ? 'Time to measure again' : last ? 'Waist saved' : 'Not measured yet';
@@ -23,7 +23,7 @@ export function cardHtml(S, now = Date.now()) {
         <p class="muted small" style="margin:0" id="whtrHow">${esc(W.HOW)}</p>
         <label class="field">Waist (${u === 'in' ? 'inches' : 'cm'})<input id="whtrIn" type="number" inputmode="decimal" step="0.1" min="${u === 'in' ? 16 : 40}" max="${u === 'in' ? 79 : 200}"></label>
         <p class="small" id="whtrErr" role="alert" style="margin:0" hidden></p>
-        <button type="button" class="btn" id="whtrSave">Save waist</button>
+        <button type="button" class="cta" id="whtrSave">Save waist</button>
       </div></details>`}
     <p class="muted small" style="margin:0">Stays on this phone. A guide, not a diagnosis.</p></div>`;
 }
@@ -51,5 +51,5 @@ export function bind(root, S, ctx = {}, redraw = () => {}) {
 /** One quiet line offering the tape step where a plan rule would use it, or ''. */
 export function offerHtml(S, now = Date.now()) {
   const o = W.offerTape(S, now);
-  return o ? `<button type="button" class="ghost small" id="whtrOffer" data-go="bodycomp" style="min-height:44px">${esc(o.text)}</button>` : '';
+  return o ? `<button type="button" class="ghost small" id="whtrOfferLine" data-go="bodycomp" data-scrollto="#whtrCard" style="min-height:44px">${esc(o.text)}</button>` : '';
 }

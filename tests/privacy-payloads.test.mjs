@@ -67,7 +67,9 @@ function member() {
   S.remember = { v: 1, consent: true, seq: 2, derived: {}, scheduled: [], records: [
     { id: 'r1', account: 'synth-1', scope: 'remember', status: 'active', type: 'barrier', wording: word('remember'), use: 'kept on the phone', confirmedAt: NOW, at: NOW }] };
   S.profile = { ...S.profile, name: 'Synthetic Member', nickname: 'Synth', age: 29, ageAt: NOW, sex: 'female', goal: 'fitness', area: 'general', pain: ['knee'],
-    cycleNote: word('profile') + 'CYCLE', medical: { conditions: [word('profile') + 'COND'], meds: [word('profile') + 'MED'] } };
+    cycleNote: word('profile') + 'CYCLE', medical: { conditions: [word('profile') + 'COND'], meds: [word('profile') + 'MED'] },
+    heightCm: 164, waistCm: 97.31, waistAt: NOW - DAY }; // 23 Dec 2026: the waist copied to the profile for the plan rules (js/whtr.js)
+  S.longevity.tests = [...(S.longevity.tests || []), { id: 'waist', value: 97.31, at: NOW - DAY }];
   S.ownerUid = 'synth-1'; S.cloud = { coach: 'QK' };
   return S;
 }
@@ -145,6 +147,8 @@ ok('check-in rows carry the time and nothing else', checkRows.every(r => Object.
 ok('cycle flag is sent as null (clears an older server copy)', A.srv.calls.some(c => c.body === '{"cycle_flag":null}'));
 ok('no mood note, face or energy value leaves', !A.sent.includes(word('moodLog')) && !/"mood"\s*:|"energy"\s*:|moodLow/.test(A.sent), (A.sent.match(/.{60}("mood"|"energy"|moodLow).{60}/) || [])[0]);
 ok('the profile\'s medical and cycle notes are not sent', !A.sent.includes(word('profile')), (A.sent.match(/.{80}ZQprofileQZ.{40}/) || [])[0]);
+// 23 Dec 2026: waist to height (js/whtr.js). The waist reading and its copy on the profile stay on the phone.
+ok('the waist reading, and its copy on the profile, are not sent', !/97\.31|waistCm|waistAt|"waist"/.test(A.sent), (A.sent.match(/.{60}(97\.31|waistCm|waistAt|"waist").{40}/) || [])[0]);
 ok('nothing with a marker was written to the console', !logged.some(l => /ZQ\w+QZ|41000\d\d|13\.37|17\.71/.test(l)), logged.find(l => /ZQ\w+QZ|41000\d\d|13\.37|17\.71/.test(l)));
 ok('console lines during a sync are short notes, never a whole record', logged.every(l => l.length < 300), logged.find(l => l.length >= 300));
 
