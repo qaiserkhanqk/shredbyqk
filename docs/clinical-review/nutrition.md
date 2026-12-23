@@ -72,9 +72,40 @@ Written 23 Dec 2026 (audit fixes, nutrition). For a registered dietitian or doct
 | `ramadan.diabetes` | Fasting in Ramadan with diabetes | See your doctor 6–8 weeks before Ramadan for a risk assessment and medicine changes. If you fast: check blood glucose through the day (it does not break the fast) and end the fast if it is under 70 mg/dL (3.9 mmol/L) or over 300 mg/dL, or you feel unwell. Do not skip sehri. | text only | IDF-DAR Practical Guidelines 2021 (Hassanein 2022), PMID 35016991, doi 10.1016/j.diabres.2021.109185 (numbers seen via ADA 2026 Table 5.3 and a secondary source); ADA 2026 Rec 5.32–5.33 | | |
 
 Plan food ids in the fourth column are the app's own plan foods (`js/dietplan.js`). Once a pattern is approved, the app
-only re-orders plan options with them; amounts stay inside the member's calories and protein. Numeric parts of a
-pattern (sodium, saturated fat, fibre, extra calories in pregnancy) are **not wired to any target yet**: they need the
-review first, and sodium needs salt data the recipes do not hold.
+re-orders plan options with them; amounts stay inside the member's calories and protein.
+
+### Part B2. What one signature switches on (built 23 Dec 2026; nothing below acts today)
+
+Each row is finished in code (`js/nutrition-patterns.js`) and waits only for the review record of the same id in
+`js/nutrition-conditions.js`. No other code change is needed. A live guard from Part A always wins over a pattern.
+`tests/nutrition-patterns.test.mjs` proves each switch with a test-only stand-in for the reviewer, and proves the real
+register is empty. Please check the second and third columns as well as the wording in Part B.
+
+| Rule id | What changes in the app once signed | Line shown on the plan card | Reviewed by (name, registration) | Date |
+|---|---|---|---|---|
+| `diabetes.pattern` | Meal options re-ordered (lead with / move back); the option closest to the meal's carbohydrate share leads; a fibre aim for the day; the higher-fibre option leads on a tie. Fibre aim: 14 g per 1,000 kcal of the day's target, shown under the plan. No carbohydrate amount is changed. | none | | |
+| `bp.pattern` | Meal options re-ordered (lead with / move back); the 2,000 mg sodium guide shown as theirs. The vitamins and minerals card already shows the sodium the foods themselves carry, as a floor. Cooking salt is not counted, so the app never says a day is under 2,000 mg. | none | | |
+| `cholesterol.pattern` | Meal options re-ordered (lead with / move back); a fibre aim for the day; the higher-fibre option leads on a tie; the oil-for-ghee line on the plan card. Fibre aim as above. The 7% saturated-fat figure is shown as a line; the app holds no saturated-fat data, so it is not counted. | none | | |
+| `kidney.pattern` | Meal options re-ordered (lead with / move back); the 2,000 mg sodium guide shown as theirs; one line on the plan card. The live guard already holds protein at 0.8 g/kg; the pattern adds ordering, the sodium guide and one line. Potassium and phosphate are never set by the app. | “Protein stays at the general adult amount. Your renal dietitian sets your real figures.” | | |
+| `pmos.pattern` | Meal options re-ordered (lead with / move back); one line on the plan card.  | “Regular meals, each with protein and a high-fibre carbohydrate.” | | |
+| `gout.pattern` | Meal options re-ordered (lead with / move back); one line on the plan card.  | “Low-fat dairy, daal, eggs and chicken lead. Red meat comes in normal portions, less often.” | | |
+| `coeliac.pattern` | Meal options re-ordered (lead with / move back); one line on the plan card.  | “Rice, makai, bajra, besan and daal lead. Check every label and ask how food was made.” | | |
+| `ibs.pattern` | Meal options re-ordered (lead with / move back); one line on the plan card.  | “Regular meals without long gaps. Tea and coffee up to 3 cups a day.” | | |
+| `anaemia.pattern` | Meal options re-ordered (lead with / move back); one line on the plan card.  | “Add lemon or fruit to iron-rich meals. Keep tea and coffee an hour away from them.” | | |
+| `pregnant.pattern` | Extra energy added to the day's target; one line on the plan card. +340 kcal a day in weeks 14–27 and +450 kcal from week 28, added as carbohydrate and fat; protein unchanged. Needs the due date, asked for in Food settings only once this row is signed. No date: nothing is added and the app says what it needs. | “Caffeine under 200 mg a day, about two cups of tea or coffee. No liver.” | | |
+| `breastfeeding.pattern` | Extra energy added to the day's target; one line on the plan card. +330 kcal a day to six months and +400 kcal to twelve months, added as carbohydrate and fat. Needs the baby's birth date, asked for only once this row is signed. | “Drink to thirst and a little more. Caffeine up to 200 mg a day.” | | |
+| `warfarin.pattern` | One line on the plan card.  | “Keep green leafy vegetables about the same each week. Tell your clinic before a big change.” | | |
+| `levothyroxine.pattern` | One line on the plan card.  | “Take your tablet as your doctor said, on an empty stomach, at the same time each day.” | | |
+| `ramadan.diabetes` | One line on the plan card.  | “If you fast, check your glucose through the day. Checking does not break the fast.” | | |
+
+What stays out even after a signature, and why:
+
+- **Sodium as a daily total.** The recipes hold no figure for salt added in cooking, so the app shows only the sodium
+  the foods themselves carry, worded "at least". It never tells a member a day was under the guide.
+- **Saturated fat.** The app holds no saturated-fat data. The 7% figure is a line of advice only.
+- **Potassium and phosphate limits in kidney disease.** Set by the renal team from blood results; the app sets none.
+- **Low-FODMAP.** Not built. The IBS pattern is first-line advice only and points to a dietitian.
+- **Any dose of iron, folic acid, vitamin D or B12.** The patterns name foods only.
 
 ## Part C. Other nutrition numbers added on 23 Dec 2026 (live; please check)
 
@@ -97,8 +128,21 @@ review first, and sodium needs salt data the recipes do not hold.
 | `micro.upper` | A logged day above an upper level (calcium 2,500 mg, 2,000 mg from 51; zinc 25 mg; selenium 255 µg; iron 40 mg) gets a calm line pointing at supplements. Salt guide: under 5 g a day. | NASEM; EFSA (stricter figure used); WHO 2012; ESC 2024 | From food alone, so wording is calm |
 | `photo.low` | The photo sheet says estimates often come in low. No accuracy figure. | Ho 2020 (PMID 32839035) | |
 | `learn.*` | An idea shown on 5 days and never picked is dropped; a food logged on 3 of 28 days leads. | [J] product rule | Each change has an Undo |
+| `micro.main` | The vitamins and minerals card leads with eight (iron, calcium, vitamin D, B12, folate, potassium, magnesium, zinc); the other eleven are one tap away. | [J] choice of which to show first; all values USDA FoodData Central | Display only |
+| `micro.sodiumFloor` | Sodium is shown as "at least N mg from the foods themselves", with the salt it equals (sodium × 2.54), against under 2,000 mg a day. Cooking and table salt are not counted and the line says so. No number under 60% of the day read. | USDA FoodData Central per ingredient; WHO 2012; ESC 2024 (PMID 39210715) | Never a total; never "you are under" |
+| `micro.fibre` | Fibre for the day against 38 g (men to 50), 25 g (women to 50), 30 g and 21 g after 50. | Institute of Medicine 2005 Adequate Intake (14 g per 1,000 kcal) | Table written from memory of the published values; see Part D |
+| `plan.vegOrder` | Vegetarian, vegetarian-with-eggs and vegan plans: among meal options of the same size and protein, the one with more iron and B12 leads. Amounts never change. Other diets are untouched. | [J] ordering rule; values USDA FoodData Central | Vegan plans get a line pointing to fortified foods and a doctor; no product, no dose |
+| `portion.hand` | Hand measures on the portion sheet: fish 140 g cooked (palm), meat 90 g cooked (deck of cards), fruit 80 g (fist), dried fruit and nuts 30 g (small handful), boiled rice 150 g, hard cheese 30 g. Raw weights are worked out with the plan's cooking yields and say "about". | British Dietetic Association, "Portion sizes" food fact sheet (April 2021), opened 23 Dec 2026 | Shown as a starting point |
+| `eatout.picks` | Searching a restaurant shows up to three dishes that fit what is left today (or the meal-out budget), most protein for their size first. Nothing left: the lighter dishes, with a kind line. | [J] ordering rule; figures are the restaurant's own or the app's recipe estimate, and each row says which | Calorie-free mode: by protein, no calorie figure |
+| `travel.day` | A day tagged Travel: targets stay, nothing to make up, four easy foods. No water line with a fluid limit. | [J] | No number |
+| `brain.foodTips` | The day brain's food flags show as up to three one-line tips, each with "Not today". Kidney disease: no protein or fluids tip. Fasting plan held for medical reasons: no suhoor-iftar tip. | Each tip's wording and rule come from the day brain (`js/brain-rules.js`) | Display only |
+| `adapt.why` | The weekly check-in says why in one line, names any rule holding the target, and after a missed check-in says nothing needs catching up. | [J] wording; no new threshold | No rule or limit changed |
 
 ## Part D. Numbers that still need a human to open the primary source
+
+- **Fibre Adequate Intake by age and sex** (38/25 g to age 50, 30/21 g after): Institute of Medicine 2005. Written
+  from the published values as remembered; the table was not re-opened on 23 Dec 2026. Live in `js/micros-main.js`
+  as a reference line only.
 
 - **Pregnancy and breastfeeding energy** (+340 / +450 kcal; +330 / +400 kcal): Institute of Medicine 2005, seen only
   through Most 2019 (PMID 31390778). In `pregnant.pattern` and `breastfeeding.pattern`; not acting.

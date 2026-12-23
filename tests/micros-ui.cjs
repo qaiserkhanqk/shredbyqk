@@ -56,7 +56,14 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     check('it sits after the day\'s food', await p.evaluate(() => !!(document.querySelector('#foodLog').compareDocumentPosition(document.querySelector('#foodMicros')) & Node.DOCUMENT_POSITION_FOLLOWING)));
     await p.click('#foodMicros > summary'); await settle();
     let R = await rows();
-    check('open: 19 rows, minerals then vitamins', R.length === 19 && R[0].key === 'fe' && R[8].key === 'vitA' && /Minerals[\s\S]*Vitamins/i.test(await text('#microsBody')), R.map(r => r.key).join(','));
+    // 23 Dec 2026 (build 2, nutrition), deliberate change: the card now leads with the eight main nutrients, then fibre and
+    // the sodium floor; the other eleven are one tap away under "All vitamins and minerals"; the sources sit under "Why?".
+    check('open: 19 rows in all, the eight main ones first', R.length === 19 && R.slice(0, 8).map(r => r.key).join() === 'fe,ca,vitD,b12,fol,k,mg,zn' && /The main ones/i.test(await text('#micMain')), R.map(r => r.key).join(','));
+    check('the other eleven are folded, minerals then vitamins, and open with one tap', await p.evaluate(() => !document.querySelector('#micAll').open && document.querySelectorAll('#micAll .mic-item').length === 11) && /Minerals[\s\S]*Vitamins/i.test(await p.evaluate(() => document.querySelector('#micAll').textContent)));
+    check('fibre has its own line against the reference amount', /Fibre\s*\d+ g of 25 g/.test((await text('#micFibre')).replace(/\s+/g, ' ')), await text('#micFibre'));
+    check('"Why?" is folded and holds the sources', await p.evaluate(() => !document.querySelector('#micWhy').open && !!document.querySelector('#micWhy #micBasis') && !!document.querySelector('#micWhy #micAbout')));
+    await p.click('#micAll > summary'); await settle(); await p.click('#micWhy > summary'); await settle();
+    R = await rows();
     const fe = R.find(r => r.key === 'fe'), want = await p.evaluate(async () => { const M = await import('/js/micros.js'); const S = window.__shred?.S || JSON.parse(localStorage.getItem('shred_qk_v1')); const k = t => new Date(t).toDateString(); return M.rows(M.dayMicros(S.food.log.filter(e => k(e.at) === k(Date.now()))), M.referenceFor(S.profile)).find(r => r.key === 'fe'); });
     check('iron: the amount js/micros.js works out, against 18 mg (women 19–30), with a bar', fe.state === 'shown' && fe.text.includes(`${want.amount} mg`) && /of 18 mg/.test(fe.text) && fe.bar && want.ref === 18, fe);
     check('every row is a number with a unit or "not in our data"', R.every(r => r.state === 'shown' ? /\d (mg|µg)/.test(r.text) : /not in our data/.test(r.text)), R.filter(r => !/\d (mg|µg)|not in our data/.test(r.text)));
@@ -64,7 +71,8 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     check('cooked in oil: vitamin E says "at least" (the oil has no figure for it)', /at least/.test(R.find(r => r.key === 'vitE').text), R.find(r => r.key === 'vitE'));
     const share = await text('#micShare');
     check('it says how much of the food it could read and names what it could not', /cover about \d+% of what you logged, by energy/.test(share) && /Not in our data: .*hot tea/i.test(share), share);
-    check('sodium is its own line: not in our data, with the reason', /Sodium \(salt\): not in our data\. .*salt added in cooking/.test((await text('#micNa')).replace(/\s+/g, ' ')), await text('#micNa'));
+    // 23 Dec 2026, deliberate change: sodium is a floor from the ingredients' own USDA figures, never a total; cooking salt is not guessed.
+    check('sodium is its own line: a floor from the foods themselves, cooking salt not counted, with the guide', /Sodium \(salt\): at least [\d,]+ mg from the foods themselves \(about [\d.]+ g of salt\)\. Salt added in cooking or at the table is not counted.*under 5 g of salt a day/.test((await text('#micNa')).replace(/\s+/g, ' ')), await text('#micNa'));
     check('the reference amounts name who they are for and their source', /for women 19–30/.test(await text('#micBasis')) && /Dietary Reference Intakes/.test(await text('#micAbout')) && /USDA FoodData Central/.test(await text('#micAbout')));
     check('it says what it is not', /not a medical test/.test(await text('#micAbout')) && /never counted as zero/.test(await text('#micAbout')) && /Not yet checked by a dietitian/.test(await text('#micAbout')));
     check('none of the words we never use, no empty values, no calorie numbers', !BAD.test(await text('#foodMicros')) && !/kcal/i.test(await text('#foodMicros')), (await text('#foodMicros')).match(BAD));
@@ -88,6 +96,7 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     await p.click('#foodMicros > summary'); await settle();
     await p.click('#foodMicros [data-micscope="week"]'); await settle();
     check('7-day average: from the complete days, and it says how many', /Average of your 4 complete food days\./.test(await text('#micShare')) && (await rows()).length === 19, await text('#micShare'));
+    check('7-day average: fibre and the sodium floor are averages too', /\d+ g of 25 g/.test(await text('#micFibre')) && /at least [\d,]+ mg/.test(await text('#micNa')), await text('#micNa'));
     await p.evaluate(() => { const S = window.__shred.S, k = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; }; S.food.incomplete = { [k(Date.now() - 864e5)]: true, [k(Date.now() - 2 * 864e5)]: true }; });
     await p.click('#foodMicros [data-micscope="week"]'); await settle();
     check('two days marked "I didn\'t log everything": too few days, so no numbers', /needs 3 complete food days\. You have 2 so far/.test(await text('#micEmpty')) && (await rows()).length === 0, await text('#microsBody'));
@@ -116,6 +125,7 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     R = await rows();
     check('a databank recipe and a packaged food: every row says "not in our data", no bars', R.length === 19 && R.every(r => r.state === 'gap' && /not in our data/.test(r.text) && !r.bar && !/\d (mg|µg)/.test(r.text)), R.filter(r => r.state !== 'gap'));
     check('…and both foods are named as not read', /cover about 0% of what you logged/.test(await text('#micShare')) && /databank thali, crisps/i.test(await text('#micShare')), await text('#micShare'));
+    check('…sodium gives no number either: not in our data', /Sodium \(salt\): not in our data\. .*salt added in cooking/.test((await text('#micNa')).replace(/\s+/g, ' ')) && !/\d mg/.test(await text('#micNa')), await text('#micNa'));
     check('wording rules hold here too', !BAD.test(await text('#foodMicros')), (await text('#foodMicros')).match(BAD));
 
     // 6. Nothing logged; pregnancy; under 14.
@@ -124,7 +134,7 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     check('nothing logged: says so, no rows', /Nothing logged for this day yet/.test(await text('#micEmpty')) && (await rows()).length === 0);
     check('pregnancy: the basis says so and points to the doctor or midwife', /women 19–30, pregnancy/.test(await text('#micBasis')) && /doctor or midwife/.test(await text('#micBasis')), await text('#micBasis'));
 
-    await seed('home', { pregnant: true }); await openFood(); await p.click('#foodMicros > summary'); await settle(); await p.click('#foodMicros [data-mic="vitA"]'); await settle();
+    await seed('home', { pregnant: true }); await openFood(); await p.click('#foodMicros > summary'); await settle(); await p.click('#micAll > summary'); await settle(); /* 23 Dec 2026: vitamin A is under "All vitamins and minerals" now */ await p.click('#foodMicros [data-mic="vitA"]'); await settle();
     check('pregnancy: the list of dishes leaves liver out and says why', /Liver dishes are left out of this list in pregnancy \(NHS advice on vitamin A\)/.test(await text('#micMore')) && !/kaleji|liver \(|takatak/i.test((await text('#micMore')).replace(/Liver dishes are left out[^.]*\./, '')), await text('#micMore'));
     check('pregnancy: iron is shown against 27 mg', /of 27 mg/.test((await rows()).find(r => r.key === 'fe').text));
 

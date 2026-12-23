@@ -6,16 +6,21 @@
 // on a row for where it came from and which dishes in the app carry the most. No verdicts, no supplements: food first.
 import * as M from './micros.js';
 import { microNotes, REGION_NOTE } from './micro-notes.js';
-import { entryCounts } from './fooddays.js';
+import { entryCounts, classifyDay, STATUS } from './fooddays.js';
+import * as MM from './micros-main.js'; // 23 Dec 2026: the eight main ones first, fibre, the sodium floor, a "Why?" fold
 
-let A = null, scope = 'day', open = null;
+let A = null, scope = 'day', open = null, allOpen = false, whyOpen = false;
 const $ = s => document.querySelector(s);
 
 /** ctx: { esc, log(), incomplete(), viewT(), viewDays(), profile(), targetKcal(), allow(dishId), setSearch(q), dayLabel() } */
 export function initMicros(ctx) {
   A = ctx;
   const card = $('#foodMicros'); if (!card) return;
-  card.addEventListener('toggle', () => renderMicros());
+  card.addEventListener('toggle', e => {
+    if (e.target.id === 'micAll') { allOpen = e.target.open; return; }
+    if (e.target.id === 'micWhy') { whyOpen = e.target.open; return; }
+    if (e.target === card) renderMicros();
+  }, true); // toggle does not bubble: listen in the capture phase for the two folds inside
   card.addEventListener('click', e => {
     const sc = e.target.closest('[data-micscope]'); if (sc) { scope = sc.dataset.micscope; open = null; return renderMicros(); }
     const row = e.target.closest('[data-mic]'); if (row) { open = open === row.dataset.mic ? null : row.dataset.mic; return renderMicros(); }
@@ -64,14 +69,32 @@ export function renderMicros() {
   if (week && !week.enough) main = `<p class="small" id="micEmpty" style="margin:0">The 7-day average needs ${M.WEEK_MIN_DAYS} complete food days. You have ${week.days} so far. A day you marked as not fully logged is left out.</p>`;
   else if (!week && !entries.length) main = '<p class="small" id="micEmpty" style="margin:0">Nothing logged for this day yet. Log a meal and its vitamins and minerals show here.</p>';
   else {
-    const rs = M.rows(res, reference), groups = [...new Set(rs.map(r => r.group))];
+    const rs = M.rows(res, reference), split = MM.splitRows(rs), groups = [...new Set(split.rest.map(r => r.group))];
     const notes = microNotes({ profile: p }, res); // 23 Dec 2026: salt guide, upper levels, region (js/micro-notes.js)
+    // Fibre and the sodium floor (js/micros-main.js). The 7-day view averages the same complete days the rows use.
+    const dayLists = week ? completeDays(t) : [entries];
+    const fib = dayLists.map(MM.fibreDay), fibre = MM.fibreLine({ g: fib.reduce((a, f) => a + f.g, 0) / (fib.length || 1), known: fib.reduce((a, f) => a + f.known, 0), of: fib.reduce((a, f) => a + f.of, 0) }, MM.fibreRef(p));
+    const na = MM.sodiumLine(week ? MM.sodiumFloorDays(dayLists) : MM.sodiumFloor(entries));
     main = `<p class="small" id="micShare" style="margin:0">${week ? `Average of your ${week.days} complete food days. ` : ''}${esc(M.shareLine(res))}</p>
-      ${groups.map(g => `<div class="stack-s"><span class="eyebrow">${esc(g)}</span>${rs.filter(r => r.group === g).map(r => row(r, res)).join('')}</div>`).join('')}
+      <div class="stack-s" id="micMain"><span class="eyebrow">The main ones</span>${split.main.map(r => row(r, res)).join('')}
+        <div class="mic-line mbar" id="micFibre" data-micstate="${fibre.state}"><span class="row"><span>Fibre</span><span class="${fibre.state === 'shown' ? 'data' : 'muted'}">${esc(fibre.text)}</span></span>${fibre.pct != null ? `<i aria-hidden="true"><b style="width:${fibre.pct}%"></b></i>` : ''}</div>
+        <p class="small" id="micNa" data-micstate="${na.state}" style="margin:0"><b>Sodium (salt):</b> ${esc(na.text)} ${esc(notes.salt)}</p></div>
       ${notes.over.map(o => `<p class="small" data-micover="${o.key}" style="margin:0">${esc(o.text)}</p>`).join('')}
-      ${M.NOT_HELD.map(x => `<p class="small" id="micNa" style="margin:0"><b>${esc(x.label)}:</b> <span class="muted">not in our data.</span> ${esc(x.why)} ${esc(notes.salt)}</p>`).join('')}`;
+      <details class="fold" id="micAll"${allOpen || (open && !MM.isMain(open)) ? ' open' : ''}><summary><b>All vitamins and minerals</b> <span class="muted small">${split.rest.length} more</span></summary><div class="stack" style="margin-top:8px">
+      ${groups.map(g => `<div class="stack-s"><span class="eyebrow">${esc(g)}</span>${split.rest.filter(r => r.group === g).map(r => row(r, res)).join('')}</div>`).join('')}</div></details>`;
   }
   body.innerHTML = `${seg}${main}
+    <details class="fold" id="micWhy"${whyOpen ? ' open' : ''}><summary><b>Why?</b> <span class="muted small">where the numbers come from</span></summary><div class="stack-s" style="margin-top:8px">
+    <p class="muted small" style="margin:0">${esc(MM.WHY_MAIN)}</p><p class="muted small" style="margin:0">${esc(MM.WHY_FIBRE)}</p><p class="muted small" style="margin:0">${esc(MM.WHY_SODIUM)}</p>
     <p class="muted small" id="micBasis" style="margin:0">${reference.ref ? `Reference amounts are for ${esc(reference.basis)}. ${esc(reference.note)} ${esc(REGION_NOTE)}` : esc(reference.why)}</p>
-    <p class="muted small" id="micAbout" style="margin:0">Added up from the raw ingredients in each dish's recipe, using USDA FoodData Central figures. Foods from the Indian recipe list, packaged foods and restaurant items with their own numbers can't be read this way, so they are left out, never counted as zero. Reference amounts: ${esc(M.REF_SOURCE)}. This is a guide to your food, not a medical test: a food log can't show what your body absorbs or stores. If your doctor has given you a target, follow theirs. Not yet checked by a dietitian.</p>`;
+    <p class="muted small" id="micAbout" style="margin:0">Added up from the raw ingredients in each dish's recipe, using USDA FoodData Central figures. Foods from the Indian recipe list, packaged foods and restaurant items with their own numbers can't be read this way, so they are left out, never counted as zero. Reference amounts: ${esc(M.REF_SOURCE)}. This is a guide to your food, not a medical test: a food log can't show what your body absorbs or stores. If your doctor has given you a target, follow theirs. Not yet checked by a dietitian.</p></div></details>`;
+}
+/** The entries of each complete food day of the last 7, the same days js/micros.js weekMicros averages. */
+function completeDays(t) {
+  const out = [];
+  for (let i = 0; i < 7; i++) {
+    const key = dayKey(t - i * 864e5), c = classifyDay((A.log() || []).filter(e => e && dayKey(e.at) === key), { marked: !!A.incomplete()?.[key], target: A.targetKcal() });
+    if (c.status === STATUS.COMPLETE) out.push(c.entries);
+  }
+  return out;
 }

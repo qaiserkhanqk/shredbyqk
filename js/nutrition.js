@@ -19,6 +19,7 @@ import { skeleton, rawLev } from './fuzzy.js';
 import { CHAINS, CHAIN_ITEMS } from './food-chains.js';
 import * as NT from './nutrition-targets.js'; // 23 Dec 2026: training, age and condition rules for targets()
 import { healthFlagsOf } from './health-profile.js';
+import { applyToTargets as applyPatternTargets } from './nutrition-patterns.js'; // extra energy from a signed condition pattern (none signed today)
 
 // [kcal, protein, carbs, fat, fibre] per 100 g, raw unless noted.
 export const ING = {
@@ -1539,7 +1540,7 @@ export function splitMacros(kcal, protein, styleId = 'balanced', { noBoost = fal
   return { protein: p, fat, carbs };
 }
 
-export function targets(p) {
+export function targets(p, o = {}) {
   const m = maintenance(p); if (!m) return null;
   const w = +p.weightKg, { bmr, tdee } = m;
   // A planned diet break (js/heavier.js) is eaten at maintenance until its end date; so are the groups in DEFICIT_HELD.
@@ -1574,8 +1575,12 @@ export function targets(p) {
   const protein = Math.round(Math.max(kidney ? 0 : NT.proteinFloor(p, refW), Math.min(refW * (kidney ? 0.8 : dg === 'lose' || p.goal === 'recomp' ? 2.0 : 1.8), (brk && +p.dietBreak.cutKcal > 0 ? +p.dietBreak.cutKcal : kcal) * 0.35 / 4))); // recomposition: high protein at maintenance (Barakat 2020)
   // Diet style (balanced, more protein, lower carb, lower fat; chosen at sign-up or under Your targets). Kidney: no extra protein.
   const sp = splitMacros(kcal, protein, p.dietStyle, { noBoost: kidney }), fat = sp.fat, carbs = sp.carbs;
-  return { kcal, protein: sp.protein, fat, carbs, style: dietStyle(p.dietStyle).id, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, eaFloor: Math.round(eaFloor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}), ...(brk ? { onBreak: true } : {}),
+  const out = { kcal, protein: sp.protein, fat, carbs, style: dietStyle(p.dietStyle).id, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, eaFloor: Math.round(eaFloor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}), ...(brk ? { onBreak: true } : {}),
     ...(cond && !held && kcal <= Math.round(cond.kcal / 10) * 10 ? { condHeld: cond.why, condWhy: cond.text } : {}) };
+  // 23 Dec 2026 (build 2): a condition pattern a dietitian has signed can add energy (later pregnancy, breastfeeding:
+  // js/nutrition-patterns.js). With the register empty, as it is today, this returns `out` itself. `o.approved` is for
+  // the test's reviewer stub only; no screen passes it.
+  return applyPatternTargets(out, { profile: p }, {}, o.approved);
 }
 
 const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
