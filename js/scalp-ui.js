@@ -204,6 +204,9 @@ let ratingsNow = {};
 // so the doctor note never depends on saving, discarding or retaking the photo. flagsAdded remembers which ticks this
 // review added, so an untick removes only those, never an answer given on the Hair page.
 const flagsAdded = new Set();
+// A mark for this phone, made once and kept on it: lets the comparison guard see that two photos came from different
+// phones. It is a random word, not a device identifier, and names nobody.
+const phoneMark = () => { try { let v = localStorage.getItem('shred_phone_mark_v1'); if (!v) { v = Math.random().toString(36).slice(2, 8); localStorage.setItem('shred_phone_mark_v1', v); } return v; } catch { return null; } };
 const flagsTicked = () => [...document.querySelectorAll('[data-spflag]:checked')].map(i => i.dataset.spflag);
 function flagNow(id, on) {
   const h = beauty(X.S).hair; h.profile ||= {};
@@ -249,6 +252,7 @@ async function review(canvas, source) {
     <span class="eyebrow">Keep it to compare next month?</span>
     <label class="field">Days since you last washed your hair<input id="spWash" type="number" inputmode="numeric" min="0" max="14" step="1" value="${SC.latestOf(s.scans, view)?.wash ?? ''}"></label>
     ${view === 'parting' ? `<label class="field">How you made the parting<select id="spPart"><option value="centre">Centre, with a comb</option><option value="side">To the side</option></select></label>` : ''}
+    <span class="eyebrow">In this photo</span><div class="stack" style="gap:4px" id="spTold">${[['covering', 'Something covers the scalp (cap, scarf, hair fibres, powder)'], ['filter', 'A filter or beauty mode was on'], ['wet', 'My hair is wet']].map(([k, l]) => `<label class="check"><input type="checkbox" data-sptold="${k}"> ${l}</label>`).join('')}</div>
     <span class="eyebrow">Since your last photos, have you noticed…</span><div class="stack" style="gap:4px">${SC.FLAG_QS.map(f => `<label class="check"><input type="checkbox" data-spflag="${f.id}"> ${esc(f.q)}</label>`).join('')}</div>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta" data-spsave>Save photo</button><button type="button" class="ghost" data-spdiscard>Discard</button><button type="button" class="ghost" data-spretake>Retake</button></div>
     <p class="muted small" style="margin:0">${esc(SC.SPECKS_LIMIT)} No reading here measures hair density, loss or regrowth.</p>`;
@@ -301,7 +305,7 @@ async function save() {
   const id = `s${Date.now()}`, blob = await new Promise(r => shot.canvas.toBlob(r, 'image/jpeg', 0.85));
   if (!blob) return X.toast('Couldn\'t save the photo on this phone. Try again.');
   try { await put(id, blob); } catch { return X.toast('Couldn\'t save the photo on this phone. Check there is free space.'); }
-  s.scans.push({ ...SC.record({ id, view, q: shot.q, measures: shot.est || {}, skin: shot.skin, wash: $('#spWash')?.value, partSide: $('#spPart')?.value || null, ratings, flags }), method: shot.source || null }); // method: 'auto' | 'camera' | 'file' (23 Dec 2026)
+  s.scans.push({ ...SC.record({ id, view, q: shot.q, measures: shot.est || {}, skin: shot.skin, wash: $('#spWash')?.value, partSide: $('#spPart')?.value || null, ratings, flags, lens: shot.source === 'file' ? null : facing, device: phoneMark(), ...Object.fromEntries(['covering', 'filter', 'wet'].map(k => [k, !!document.querySelector(`[data-sptold="${k}"]`)?.checked])) }), method: shot.source || null }); // method: 'auto' | 'camera' | 'file' (23 Dec 2026)
   // Red flags also go into the hair profile, so the Hair page shows the same doctor card.
   if (flags.length) { const h = beauty(X.S).hair; h.profile ||= {}; for (const f of flags) if (![].concat(h.profile.other || []).includes(f)) h.profile = H.toggle(h.profile, 'other', f); }
   X.persist(); dropShot(); $('#spReview').hidden = true;
