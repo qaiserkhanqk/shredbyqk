@@ -5,6 +5,7 @@ import * as RP from '../js/bloods-report-plan.js';
 import { GUARDS, LEVER_OF } from '../js/bloods-guards.js';
 import { RULES, RETEST_WEEKS, HOLD_DAYS } from '../js/bloods-rules.js';
 import * as B from '../js/bloods.js';
+import * as CX from '../js/bloods-context.js';
 
 const tag = s => (s ? `${s.basis === 'J' ? '[J]' : '[P]'} ${s.text}` : 'none');
 const SIGN = 'Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject';
@@ -115,7 +116,27 @@ ${Object.entries(RP.ACTION_INFO).map(([id, a]) => `| \`${id}\` | ${LEVER_OF[id]}
 
 - Trend wording: ${tag(RP.TREND_SOURCE)}
 - The line members read: "${RP.REVIEW_LINE}"
-- Open questions for you: fasting status is not asked before glucose and triglycerides are read; hard training in the last 7 days, illness in the last 2 weeks and biotin supplements are not asked before a report is read; HbA1c is shown even when haemoglobin is out of range.
+- Since 23 Dec 2026 the app asks about fasting, hard training, illness and biotin before a report is read (section 8).
+
+${SIGN}
+
+## 8. Questions about the sample (js/bloods-context.js)
+
+Asked once per blood sample, before ideas for sugar, fats and CRP are shown. Safer by default and live now: an answer can only hold an idea or add a caution. It never adds an idea and never removes a doctor line. A "see your doctor soon" result is shown whatever the answers.
+
+| Question | Member "why" | Source |
+|---|---|---|
+${CX.QUESTIONS.map(q => `| ${q.q} | ${q.why} | ${tag(q.source)} |`).join('\n')}
+
+What each answer does:
+
+| Test | Question | Ideas wait until answered | Answer → member wording |
+|---|---|---|---|
+${Object.entries(CX.MARKER_EFFECTS).map(([id, f]) => `| \`${id}\` | ${f.q} | ${f.gate ? 'yes' : 'no'} | ${CX.ANSWERS.map(a => { const h = f.hold?.(a), c = f.caution?.(a); return h ? `**${a}** holds the ideas: ${h}` : c ? `**${a}** adds: ${c}` : null; }).filter(Boolean).join(' ') || 'none'} |`).join('\n')}
+| \`hba1c\` | not asked: worked out from the same sample | no | Haemoglobin, MCV, MCH or RDW outside its lab range adds: ${CX.RED_CELL_NOTE} [P] PMID 25994072 |
+
+Also: Biological Age is not shown for a sample taken when unwell or after a hard training week.
+Judgement to confirm [J]: "2 weeks" for illness, "8 hours" for fasting, "2 days" for biotin, and asking only about samples from the last 120 days.
 
 ${SIGN}
 `);

@@ -417,6 +417,40 @@ A guard can only hold a suggestion behind "ask first" or add a caution. It stays
 
 - Trend wording: [J] "Steady" means within 5% for every marker. Real within-person variation differs by marker (EFLM database, PMID 29222339); a per-marker table is still to build.
 - The line members read: "These suggestions join your plan once a clinician has reviewed the rules. Until then they are ideas to discuss with your doctor or dietitian."
-- Open questions for you: fasting status is not asked before glucose and triglycerides are read; hard training in the last 7 days, illness in the last 2 weeks and biotin supplements are not asked before a report is read; HbA1c is shown even when haemoglobin is out of range.
+- Since 23 Dec 2026 the app asks about fasting, hard training, illness and biotin before a report is read (section 8).
+
+Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
+
+## 8. Questions about the sample (js/bloods-context.js)
+
+Asked once per blood sample, before ideas for sugar, fats and CRP are shown. Safer by default and live now: an answer can only hold an idea or add a caution. It never adds an idea and never removes a doctor line. A "see your doctor soon" result is shown whatever the answers.
+
+| Question | Member "why" | Source |
+|---|---|---|
+| Did you fast for 8 hours or more before the sample? | Food changes sugar and fat results for some hours. | [J] Eight hours: the usual lab instruction for a fasting sample. Non-fasting fats are acceptable (PMID 27122601). |
+| Hard training in the 7 days before? | Hard training can raise liver and muscle results for a week. | [P] Heavy weight training raised AST, ALT and CK for at least 7 days in healthy men (PMID 17764474). |
+| Unwell, or an infection or injury, in the 2 weeks before? | Being unwell raises inflammation results and can hide low iron. | [P] CRP over 10 mg/L is repeated when well, two samples two weeks apart (PMID 12551878). Ferritin rises with inflammation (WHO 2020). |
+| Biotin in the 2 days before? It is in many hair, skin and nail supplements. | Biotin can make thyroid tests read wrong on some lab machines. | [P] Biotin 5 to 10 mg a day changed thyroid results for 8 hours to 2 days on two of three lab machines (PMID 32118725). |
+
+What each answer does:
+
+| Test | Question | Ideas wait until answered | Answer → member wording |
+|---|---|---|---|
+| `glucose` | fasted | yes | **no** holds the ideas: This sample was not fasting, so it cannot be read as a fasting glucose. Repeat it after an 8-hour fast, or ask your doctor about HbA1c. **unsure** holds the ideas: You are not sure this sample was fasting. Repeat it after an 8-hour fast before changing anything. |
+| `insulin` | fasted | no | **no** adds: Insulin is read on a fasting sample. This one may not have been. **unsure** adds: Insulin is read on a fasting sample. This one may not have been. |
+| `tg` | fasted | yes | **no** adds: Not a fasting sample. That is acceptable for fats, but triglycerides can read higher after a meal. |
+| `crp` | ill | yes | **yes** holds the ideas: You were unwell near this sample. CRP rises with any infection or injury. Repeat it when you are well before changing anything. **unsure** adds: CRP rises with any infection or injury. If you were unwell, repeat it when you are well. |
+| `ferritin` | ill | no | **yes** adds: You were unwell near this sample. Ferritin rises with illness, so it can look normal when iron is low. Ask your doctor. |
+| `alt` | training | no | **yes** adds: You trained hard in the week before. That can raise ALT for 7 days or more. Tell your doctor, and repeat after an easy week. |
+| `ast` | training | no | **yes** adds: You trained hard in the week before. That can raise AST for 7 days or more. Tell your doctor, and repeat after an easy week. |
+| `ck` | training | no | **yes** adds: You trained hard in the week before. That can raise CK for 7 days or more. Tell your doctor, and repeat after an easy week. |
+| `tsh` | biotin | no | **yes** adds: You took biotin near this sample. It can make TSH read falsely low on some lab machines. Tell your doctor, and repeat after 2 days without it. |
+| `ft4` | biotin | no | **yes** adds: You took biotin near this sample. It can make free T4 read falsely high on some lab machines. Tell your doctor. |
+| `ft3` | biotin | no | **yes** adds: You took biotin near this sample. It can make free T3 read falsely high on some lab machines. Tell your doctor. |
+| `hscrp` | ill | yes | **yes** holds the ideas: You were unwell near this sample. CRP rises with any infection or injury. Repeat it when you are well before changing anything. **unsure** adds: CRP rises with any infection or injury. If you were unwell, repeat it when you are well. |
+| `hba1c` | not asked: worked out from the same sample | no | Haemoglobin, MCV, MCH or RDW outside its lab range adds: Your haemoglobin or red-cell results are outside the lab range. HbA1c can mislead then. Ask your doctor which sugar test to trust. [P] PMID 25994072 |
+
+Also: Biological Age is not shown for a sample taken when unwell or after a hard training week.
+Judgement to confirm [J]: "2 weeks" for illness, "8 hours" for fasting, "2 days" for biotin, and asking only about samples from the last 120 days.
 
 Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject

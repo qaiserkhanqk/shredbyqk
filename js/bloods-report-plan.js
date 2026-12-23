@@ -90,7 +90,7 @@ const reviewOf = (id, table = RULE_REVIEW) => { const r = table[id] || {}; retur
  *   lever entry: { id, text, why, source, basis, status: 'plan'|'note'|'ask', ask: text|null }
  */
 export function reportPlan(S, now = Date.now(), { review: table = RULE_REVIEW } = {}) {
-  if (!table || typeof table !== 'object' || !Object.isFrozen(table)) table = RULE_REVIEW; // only a table made by reviewTable() is read
+  if (!table || typeof table !== 'object' || !Object.isFrozen(table)) table = RULE_REVIEW; // only a frozen table from js/bloods-rules.js is read
   const log = B.validLog(S?.longevity?.bloods || []), sex = sexOf(S), flags = healthFlagsOf(S), w = S?.bloodPlan || null;
   const items = [], waiting = [];
   let reportAt = 0;
