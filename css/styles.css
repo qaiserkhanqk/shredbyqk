@@ -3461,3 +3461,9 @@ dialog.body-ask input { min-height: 48px; }
 #foodPrefs .check input { flex: none; margin-top: 3px; }
 #foodPrefs summary, #foodCare summary { min-height: 44px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; }
 .food-care .chips-scroll { padding-bottom: 2px; }
+
+/* ---- Build 2, half B (23 Dec 2026): bloods context questions, doctor summary, biological age asks, skin and scalp photo guide, genes guide ---- */
+.bc-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.bc-q { display: grid; gap: 6px; }
+.bc-ans .mchip { min-height: 44px; min-width: 64px; }
+.bc-ans .mchip[aria-pressed="true"] { background: rgba(var(--accent-rgb),.14); color: var(--text); border-color: rgba(var(--accent-rgb),.55); }

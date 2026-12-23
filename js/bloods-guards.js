@@ -47,14 +47,17 @@ export const holdFor = (flags, ruleId, actionId) => guardsFor(flags, ruleId, act
  * Mark each saved change that a declared condition holds (c.held = guard id), and clear the mark when the condition is
  * no longer declared. Held changes never reach the plan (js/bloodsplan.js applied). Returns true when anything changed.
  */
-export function syncHeld(S, w) {
+export function syncHeld(S, w, sampleHold = null) {
   if (!w?.changes) return false;
   const flags = healthFlagsOf(S); let changed = false;
   for (const c of Object.values(w.changes)) {
     if (c.area === 'nudge') continue;
-    const g = holdFor(flags, c.rule, c.action);
+    // 23 Dec 2026 (build 2): the sample's own context can hold a change too (not fasting, unwell, questions not answered).
+    const g = holdFor(flags, c.rule, c.action) || (typeof sampleHold === 'function' && sampleHold(c) ? SAMPLE_HOLD : null);
     if (g && c.held !== g.id) { c.held = g.id; changed = true; } else if (!g && c.held) { delete c.held; changed = true; }
   }
   return changed;
 }
-export const guardText = id => GUARDS.find(g => g.id === id)?.text || '';
+/** Held by the blood sample's context (js/bloods-context.js), not by a declared condition. */
+export const SAMPLE_HOLD = Object.freeze({ id: 'g-sample', text: 'This idea waits for the questions about your blood sample, or for a repeat test.' });
+export const guardText = id => (id === SAMPLE_HOLD.id ? SAMPLE_HOLD.text : GUARDS.find(g => g.id === id)?.text || '');
