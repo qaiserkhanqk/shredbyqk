@@ -16,7 +16,16 @@
 // classic start-up compared with the base build (BASE_ROOT) under the same conditions.
 //
 // Usage: NODE_PATH=<playwright> node tools/studio-perf.cjs [out.json]   env: RUNS=3, BASE_ROOT=<a checkout of the base>
-const http = require('http'), fs = require('fs'), path = require('path');
+//
+// 23 Dec 2026 (Codex regression follow-up):
+//   • the sign-up walk follows the build as it ships. The short sign-up has been on by default since 21 Dec, and this
+//     tool starts its own browser (it does not use tests/browser.cjs, which pins the long sign-up for older tests), so
+//     the long walk waited for a body step that is no longer shown and no timing was ever taken;
+//   • ONLY=startup measures start-up alone: RUNS cold opens (nothing stored on the phone, slow 4G) and RUNS return
+//     visits (app shell held by the service worker), in both looks, with every raw value, the median and the worst;
+//   • the computer's load average is written into the result at the start and the end. A timing taken while the
+//     computer is busy is not a result: read `load` before the numbers.
+const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 const { chromium } = require('playwright');
 const { signUp } = require('../tests/lib/signup.cjs');
 const ROOT = process.env.SHRED_ROOT || path.resolve(__dirname, '..');
@@ -28,6 +37,12 @@ const SLOW4G = { offline: false, latency: 150, downloadThroughput: 1638400 / 8, 
 const BUDGET = { firstActionMs: 2500, tapMs: 100, fps: 30 };
 const SCREENS = ['today', 'train', 'food', 'health', 'brain', 'reader', 'quran', 'report', 'board', 'hybrid', 'perflab', 'lab', 'skin', 'skinroutine', 'skincheck', 'braincheck', 'senses', 'hearing', 'gut', 'hair', 'scalp', 'longevity', 'bloods', 'help', 'talk', 'family', 'bodycomp', 'fitage', 'vitals', 'calm', 'cycle', 'gait', 'combine', 'scan', 'rehab', 'workout', 'progress'];
 const HEAVY = /\/(models|media|vendor)\/|\.(glb|gltf|mp4|webm|task|wasm)$|\/img\/studio\/.+\.(webp|jpe?g|png)$/i;
+const worst = xs => { const s = xs.filter(Number.isFinite); return s.length ? Math.max(...s) : null; };
+const loadNow = () => os.loadavg().map(x => +x.toFixed(2));
+const STARTUP_ONLY = process.env.ONLY === 'startup';
+// 23 Dec 2026: Studio is the default look since 21 Dec, so a bare address is no longer the classic app. Classic is asked
+// for by name; otherwise the "classic" rows would be a second set of Studio timings under the wrong label.
+const CLASSIC_Q = '?qkTheme=classic';
 const med = xs => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
 
 /** A static server for one checkout; `swOverride` replaces sw.js when set (service-worker update check). */
@@ -73,7 +88,7 @@ async function phone(b, extra = {}) {
 async function signedUp(b, origin) {
   const c = await phone(b), p = await c.newPage();
   await p.goto(origin + '/'); await p.waitForSelector('#welcome', { state: 'visible', timeout: 30000 }).catch(() => {});
-  await signUp(p, { route: 'physical', gender: 'woman', age: 31, name: 'Hana' }); await p.waitForTimeout(800);
+  await signUp(p, { route: 'physical', gender: 'woman', age: 31, name: 'Hana', short: true }); // the sign-up as shipped (see the note at the top) await p.waitForTimeout(800);
   await p.waitForFunction(() => localStorage.getItem('shred_qk_v1'), null, { timeout: 20000 });
   const store = await p.evaluate(() => JSON.stringify(Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))));
   await c.close();
@@ -118,7 +133,7 @@ async function rotationFps(b, origin, cpu, drag) {
 
 (async () => {
   const b = await chromium.launch();
-  const out = { when: new Date().toISOString(), browser: `chromium ${b.version()}`, conditions: 'headless browser emulation, 390×844, CPU 4× slower, slow 4G (150 ms RTT, 1.6 Mb/s down)', budget: BUDGET, runs: RUNS };
+  const out = { when: new Date().toISOString(), browser: `chromium ${b.version()}`, conditions: 'headless browser emulation, 390×844, CPU 4× slower, slow 4G (150 ms RTT, 1.6 Mb/s down)', budget: BUDGET, runs: RUNS, load: { cores: os.cpus().length, atStart: loadNow() } };
   const S = await serve(ROOT);
   try {
     if (process.env.ONLY === 'rotation') { out.rotation = await rotationFps(b, S.origin, 4, true); out.rotationDetail = [await rotationFps(b, S.origin, 1, true), await rotationFps(b, S.origin, 4, false), await rotationFps(b, S.origin, 1, false)]; throw Object.assign(new Error('only rotation'), { only: true }); }
@@ -126,11 +141,12 @@ async function rotationFps(b, origin, cpu, drag) {
 
     /* 1. Cold start: Home, Studio and classic. */
     const cold = { studio: [], classic: [] };
-    for (let i = 0; i < RUNS; i++) { cold.studio.push(await coldOpen(b, S.origin, store, '?qkTheme=studio')); cold.classic.push(await coldOpen(b, S.origin, store, '')); }
-    out.coldStart = Object.fromEntries(Object.entries(cold).map(([k, xs]) => [k, { firstActionMs: med(xs.map(x => x.fua)), interactiveMs: med(xs.map(x => x.interactive)), longTaskMs: med(xs.map(x => x.longTaskMs)), screen: xs[0]?.screen, studio: xs[0]?.studio, runs: xs }]));
+    for (let i = 0; i < RUNS; i++) { cold.studio.push(await coldOpen(b, S.origin, store, '?qkTheme=studio')); cold.classic.push(await coldOpen(b, S.origin, store, CLASSIC_Q)); }
+    out.coldStart = Object.fromEntries(Object.entries(cold).map(([k, xs]) => [k, { firstActionMs: med(xs.map(x => x.fua)), worstFirstActionMs: worst(xs.map(x => x.fua)), rawFirstActionMs: xs.map(x => x.fua), interactiveMs: med(xs.map(x => x.interactive)), worstInteractiveMs: worst(xs.map(x => x.interactive)), longTaskMs: med(xs.map(x => x.longTaskMs)), screen: xs[0]?.screen, studio: xs[0]?.studio, runs: xs }]));
+    if (!STARTUP_ONLY) {
     // Classic start-up without throttling, to compare with the earlier ~0.5 s figure (same machine, same method), and the
     // base build when BASE_ROOT is given.
-    const plain = []; for (let i = 0; i < RUNS; i++) plain.push(await coldOpen(b, S.origin, store, '', { cpu: 1, net: null }));
+    const plain = []; for (let i = 0; i < RUNS; i++) plain.push(await coldOpen(b, S.origin, store, CLASSIC_Q, { cpu: 1, net: null }));
     out.classicUnthrottled = { firstActionMs: med(plain.map(x => x.fua)), interactiveMs: med(plain.map(x => x.interactive)), runs: plain };
     if (BASE_ROOT) {
       const B = await serve(path.resolve(BASE_ROOT));
@@ -178,10 +194,12 @@ async function rotationFps(b, origin, cpu, drag) {
     out.rotation = await rotationFps(b, S.origin, 4, true);
     out.rotationDetail = [await rotationFps(b, S.origin, 1, true), await rotationFps(b, S.origin, 4, false), await rotationFps(b, S.origin, 1, false)];
 
+    } // !STARTUP_ONLY
+
     /* 5b. Return visit (20 Dec 2026): the service worker has the app shell, so files come from the phone, not the network.
        Same throttling. Home in both looks, then the routes that missed the budget on a cold network. */
     out.warmStart = { studio: [], classic: [], routes: [] };
-    for (const [look, q] of [['studio', '?qkTheme=studio'], ['classic', '']]) {
+    for (const [look, q] of [['studio', '?qkTheme=studio'], ['classic', CLASSIC_Q]]) {
       const c = await contextWith(b, store, { serviceWorkers: 'allow' });
       try {
         const p0 = await c.newPage();
@@ -193,7 +211,7 @@ async function rotationFps(b, origin, cpu, drag) {
           await p.goto(S.origin + '/' + q, { waitUntil: 'load', timeout: 90000 });
           await p.waitForFunction(() => window.__perf?.fua != null, null, { timeout: 60000 });
           const r = await p.evaluate(() => ({ fua: Math.round(window.__perf.fua), sw: !!navigator.serviceWorker.controller }));
-          if (look === 'studio' && i === RUNS - 1) for (const id of ['reader', 'perflab', 'talk', 'help']) {
+          if (!STARTUP_ONLY && look === 'studio' && i === RUNS - 1) for (const id of ['reader', 'perflab', 'talk', 'help']) {
             out.warmStart.routes.push(await p.evaluate(async id => {
               const t0 = performance.now(); window.__shred.tab(id);
               const usable = () => { const sc = document.querySelector('.screen.on'); return sc && [...sc.querySelectorAll('button, a[href], input, select, summary')].some(e => !e.closest('[hidden]') && !e.classList.contains('back') && !e.disabled && e.getClientRects().length); };
@@ -208,10 +226,14 @@ async function rotationFps(b, origin, cpu, drag) {
       await c.close();
     }
     out.warmStart.studioMedian = med(out.warmStart.studio.map(x => x.fua)); out.warmStart.classicMedian = med(out.warmStart.classic.map(x => x.fua));
+    out.warmStart.studioWorst = worst(out.warmStart.studio.map(x => x.fua)); out.warmStart.classicWorst = worst(out.warmStart.classic.map(x => x.fua));
+    out.warmStart.rawStudio = out.warmStart.studio.map(x => x.fua); out.warmStart.rawClassic = out.warmStart.classic.map(x => x.fua);
+    out.warmStart.servedByServiceWorker = [...out.warmStart.studio, ...out.warmStart.classic].every(x => x.sw);
 
+    if (!STARTUP_ONLY) {
     /* 6. Service-worker update in both looks (unthrottled: the shell is ~500 files). */
     out.swUpdate = {};
-    for (const [look, q] of [['classic', ''], ['studio', '?qkTheme=studio']]) {
+    for (const [look, q] of [['classic', CLASSIC_Q], ['studio', '?qkTheme=studio']]) {
       S.st.swOverride = null;
       const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'allow' });
       await c.addInitScript(s => { try { if (!sessionStorage.getItem('__seeded')) { for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, v); sessionStorage.setItem('__seeded', '1'); } } catch {} }, store);
@@ -245,8 +267,10 @@ async function rotationFps(b, origin, cpu, drag) {
       heavyDeferred: out.heavyOnStart.heavy.length === 0,
       swUpdate: Object.values(out.swUpdate).every(x => x.ok),
     };
+    } // !STARTUP_ONLY
   } catch (e) { if (!e.only) out.error = e.stack; }
   finally { S.srv.close(); await b.close(); }
+  out.load.atEnd = loadNow();
   const txt = JSON.stringify(out, null, 2);
   if (OUT) fs.writeFileSync(OUT, txt);
   console.log(txt);
