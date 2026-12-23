@@ -333,6 +333,19 @@ export const UR = Object.freeze({
   "Add what was tested, or what you were told.": "لکھیں کہ کس چیز کا ٹیسٹ ہوا، یا آپ کو کیا بتایا گیا۔",
   "The date is in the future.": "یہ تاریخ مستقبل کی ہے۔",
   "This looks like raw genetic data. The app does not keep raw data. Write in your own words what the clinic told you.": "یہ خام جینیاتی ڈیٹا لگتا ہے۔ ایپ خام ڈیٹا نہیں رکھتی۔ اپنے الفاظ میں لکھیں کہ کلینک نے آپ کو کیا بتایا۔",
+  // Sign-up: the optional Apple Health card (js/app.js, index.html #obHealthLink; 23 Dec 2026). Product names stay as written.
+  "Have a watch, ring or band?": "کیا آپ کے پاس گھڑی، انگوٹھی یا بینڈ ہے؟",
+  "Connect {}": "{0} سے جوڑیں",
+  "One tap reads your sleep, heart rate, steps and weight from {}.": "ایک ٹیپ سے آپ کی نیند، دل کی دھڑکن، قدم اور وزن {0} سے پڑھ لیے جاتے ہیں۔",
+  "One tap reads your sleep, heart rate, steps and weight from {}. It stays on this phone. You can skip this.": "ایک ٹیپ سے آپ کی نیند، دل کی دھڑکن، قدم اور وزن {0} سے پڑھ لیے جاتے ہیں۔ یہ اسی فون پر رہتا ہے۔ آپ اسے چھوڑ بھی سکتے ہیں۔",
+  "It stays on this phone.": "یہ اسی فون پر رہتا ہے۔",
+  "You can skip this.": "آپ اسے چھوڑ بھی سکتے ہیں۔",
+  "Connected.": "جڑ گیا۔",
+  "If you wear a WHOOP, Oura or Garmin, turn on sharing with {} in its own app.": "اگر آپ WHOOP، Oura یا Garmin پہنتے ہیں تو اس کی اپنی ایپ میں {0} کے ساتھ شیئرنگ آن کر دیں۔",
+  "Your latest scale weight is filled in on the next step.": "آپ کا تازہ ترین وزن اگلے مرحلے میں بھر دیا گیا ہے۔",
+  "Change it if it is wrong.": "اگر غلط ہو تو بدل دیں۔",
+  "Could not connect just now.": "ابھی رابطہ نہیں ہو سکا۔",
+  "You can do this later in Me.": "آپ یہ بعد میں Me میں کر سکتے ہیں۔",
   // js/train-guard.js
   "You reported a warning sign in rehab. Our advice: get this checked before you exercise.": "آپ نے ری ہیب میں ایک خطرے کی علامت بتائی ہے۔ ہمارا مشورہ: ورزش سے پہلے اس کا معائنہ کروا لیں۔",
   "You marked today as an ill day. All-out tests are off today.": "آپ نے آج کو بیماری کا دن نشان زد کیا ہے۔ آج پوری طاقت والے ٹیسٹ بند ہیں۔",
@@ -577,4 +590,4 @@ export const INTERNAL = Object.freeze([
   "Pain", // js/morning-flow-ui.js
 ]);
 /** The cards this layer owns on screen: translated in full and set right-to-left. */
-export const ROOTS = Object.freeze(['#obHealth', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast']);
+export const ROOTS = Object.freeze(['#obHealth', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast', '#obHealthLink']);

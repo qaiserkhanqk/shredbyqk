@@ -54,6 +54,12 @@ async function page(b, { native, refuse = false }) {
       check('the scale weight is offered in the weight box, not saved', (await p.inputValue('#obWeight')) === '81.4' && !(await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}').profile?.weightKg)));
       check('the choice is remembered for Me', await p.evaluate(() => { const h = window.__shred?.S?.health; return !!h?.asked?.sleep && !!h?.asked?.spo2; }));
       check('sign-up still goes on: Next is there', await p.isVisible('#aboutNext'));
+      // Urdu (23 Dec 2026): when the app's language is Urdu the card is in Urdu script, right to left; names stay as written.
+      await p.evaluate(() => document.dispatchEvent(new CustomEvent('qk:lang', { detail: { lang: 'ur' } }))); await p.waitForTimeout(300);
+      const ur = await p.evaluate(() => { const el = document.getElementById('obHealthLink'); return { dir: el.getAttribute('dir'), lang: el.getAttribute('lang'), text: el.innerText }; });
+      check('Urdu: the card is right-to-left, in Urdu script, with no English sentence left', ur.dir === 'rtl' && ur.lang === 'ur' && /[\u0600-\u06FF]{3}/.test(ur.text) && !/[A-Za-z]{3,}/.test(ur.text.replace(/Apple Health|WHOOP|Oura|Garmin/g, '')), JSON.stringify(ur));
+      await p.evaluate(() => document.dispatchEvent(new CustomEvent('qk:lang', { detail: { lang: 'en' } }))); await p.waitForTimeout(200);
+      check('…and back in English when the language is English', /^Connected\./.test((await p.textContent('#obHealthDone')).trim()));
       check('phone app: no page errors', !errs.length, errs.join(' | ')); await c.close();
     }
     { // Health not available on the device: a plain line, and sign-up is not blocked.

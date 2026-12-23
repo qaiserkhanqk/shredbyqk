@@ -27,6 +27,16 @@ ok('a reviewer field is not member text, only in the module that has it', !!exem
 ok('a lab range line stays left to right', !!exempt('Up to 3.0 mmol/L.', { module: 'bloods-report-plan' }) && exempt('Up to you.', { module: 'genes' }) === '');
 ok('food names used for matching are data, the halal switch text is not', !!exempt('pepperoni pizza (2 slices)', { module: 'halal' }) && exempt('Show non-halal foods', { module: 'halal' }) === '');
 
+// Sign-up's Apple Health card (23 Dec 2026): its text is built in js/app.js, so it is checked here sentence by sentence.
+{ const U = t => lookup(t) || '', arabic = t => /[\u0600-\u06FF]/.test(t) && !/[A-Za-z]{3,}/.test(t.replace(/Apple Health|Health Connect|WHOOP|Oura|Garmin|Me\b/g, ''));
+  const lines = ['Have a watch, ring or band?', 'Connect Apple Health', 'Connect Health Connect',
+    'One tap reads your sleep, heart rate, steps and weight from Apple Health. It stays on this phone. You can skip this.',
+    'Connected. If you wear a WHOOP, Oura or Garmin, turn on sharing with Apple Health in its own app.',
+    'Connected. If you wear a WHOOP, Oura or Garmin, turn on sharing with Apple Health in its own app. Your latest scale weight is filled in on the next step. Change it if it is wrong.',
+    'Could not connect just now. You can do this later in Me.'];
+  ok('sign-up Apple Health card: every line it can show is fully in Urdu, product names kept', lines.every(l => arabic(U(l))), lines.filter(l => !arabic(U(l))).map(l => `${l} => ${U(l)}`));
+  ok('the card is one of the right-to-left cards', ROOTS.includes('#obHealthLink')); }
+
 // The dictionary itself.
 const entries = Object.entries(UR);
 const urdu = /[\u0600-\u06FF]/, slots = s => (s.match(/\{\d*\}/g) || []).length;
