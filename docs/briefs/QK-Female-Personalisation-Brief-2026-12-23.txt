@@ -1,0 +1,313 @@
+Read the entire attached implementation brief before making changes.
+
+You are responsible for implementing an advanced, interconnected, scientifically grounded personalisation system within QK Health & Human Performance.
+
+Audit the existing application first. Preserve working functionality, existing design and all previous improvements.
+
+IMPLEMENT THREE PERSONALISATION LAYERS
+
+Layer 1 — Questionnaire and lifestyle intelligence.
+Layer 2 — Blood biomarkers, hormones and biological personalisation.
+Layer 3 — Future premium genetic personalisation, disabled until independently validated and approved.
+
+FEMALE HEALTH INTELLIGENCE
+
+When an adult client selects Female during signup, automatically display an optional female health questionnaire covering:
+
+• Regular and irregular menstrual cycles
+• Absent periods
+• Preconception
+• Pregnancy and all three trimesters
+• Postpartum recovery
+• Breastfeeding and pumping
+• Perimenopause
+• Menopause and postmenopause
+• Relevant reproductive and medical conditions
+
+Allow overlapping life stages. Ask only relevant follow-up questions. Keep signup extremely simple.
+
+Connect this information, with permission, to every relevant intelligence system throughout the application.
+
+INTERCONNECTED INTELLIGENCE
+
+Coordinate:
+
+• Nutrition and calorie requirements
+• Training and exercise selection
+• Supplements and contraindications
+• Menstrual and hormonal health
+• Pregnancy and postpartum recovery
+• Pelvic health and rehabilitation
+• Sleep and recovery
+• Mental health and emotional wellbeing
+• Metabolic health
+• Blood biomarkers
+• Skin and hair health
+• Longevity
+• Behaviour and adherence
+• Athletic performance
+
+Every system must consider relevant information from the other systems before generating recommendations.
+
+CONTINUOUS PERSONALISATION
+
+Adapt plans using confirmed life-stage changes, symptoms, daily feedback, training response, sleep, recovery, medical restrictions and available laboratory results.
+
+Never fabricate hormone concentrations, diagnose conditions or assume pregnancy, ovulation, childbirth or recovery from indirect signals.
+
+Implement immediate safety checks, evidence-based decision rules, conflict resolution, privacy controls and clinician-review requirements.
+
+Keep all maternity safety protections available regardless of subscription level.
+
+USER EXPERIENCE
+
+The intelligence behind the application should be sophisticated while the client experience remains exceptionally simple.
+
+Use minimal text, intuitive selections, personalised explanations, actionable recommendations and premium mobile visuals.
+
+TESTING AND VALIDATION
+
+Implement every applicable requirement in the attached document.
+
+Reproduce existing defects, fix them and run comprehensive automated and end-to-end tests using realistic synthetic client journeys.
+
+Verify that every approved plan adjustment reaches the actual client-facing application.
+
+Provide a complete implementation report, screenshots, test results, remaining limitations and features awaiting clinical approval.
+
+Do not stop at an audit, design proposal or mock-up. Complete all safe implementation and verification work.
+
+
+
+
+
+
+
+
+CLAUDE CODE  |  QK WELLNESS LAB
+Female onboarding, menstrual health and one personalised plan
+Implementation brief for qaiserkhanqk/shredbyqk  |  23 December 2026  |  Version 2
+
+This brief is self-contained. Start with signup, consent and the rules that keep each plan safe. Then connect Cycle, recovery and measured hormones. Keep the existing app usable throughout.
+
+Implement, connect and test this in the existing product. Make a reviewable change on an isolated branch from the current intended integration base. Record the branch and SHA. Respect local instructions and concurrent work. Compare claude/integrate and claude/five-star to avoid losing newer safeguards. Never merge a whole branch to pick up one feature. Preserve navigation, styling and unrelated features. No production deployment, live client data, third-party uploads, purchases or sending messages.
+
+DEFINITION OF DONE
+
+A client uses an ordinary phone, answers a few questions and receives one practical plan. Changing their life stage updates what they can safely do today across the real app, including previously saved plans. Show the reason in one sentence. Build actual day and week plans with alternatives and follow-up. A tracker, a warning banner or a new chat prompt alone is insufficient.
+
+1. Everyone gets a full baseline plan built from their questionnaire, goals, real constraints and follow-up. Include prenatal, postpartum and lactation support here. No payment upgrade, Cycle enrolment, lab work, DNA test, wearable or camera scan required for safety.
+2. Optional blood reports and hormone results can refine the same plan where validated and relevant. Missing tests do not lower the client's score or block the plan.
+3. Genetics is a future premium research feature. Build only a documented interface, isolated synthetic examples and hard-off controls. Do not collect or process real genetic data.
+
+LAYER 1  |  FEMALE SIGNUP AND HEALTH PROFILE
+
+In the existing mobile signup, when an adult selects Female, show a short, optional “Cycle & life stage” card in Health before any personalised lab checklist, calorie target or workout is generated. Check the actual stored profile values and all signup variants. The client should see this automatically without opening Cycle. The choice only controls which card is offered. Do not infer a medical fact, start tracking or grant sharing permission from it.
+
+For other selections skip the automatic card. Keep a discreet manual entry under Health for anyone who needs it. Returning clients can edit the same information in Me → Health profile. Offer existing eligible users the question once when they next review their health information. Do not interrupt daily use or repeatedly ask after Skip. Preserve existing restrictions when someone edits their sex or gender selection. Follow the existing age safeguards. Keep adult maternity rules out of unreviewed pathways for minors.
+
+Use this mobile copy or the closest accessible local equivalent.
+
+Cycle & life stage
+“What should your plan take into account?”
+“Select all that apply. You can skip this and change it later.”
+
+• My periods are regular
+• My periods are irregular
+• I'm not having periods
+• I'm trying to conceive
+• I'm pregnant
+• I'm recovering after birth
+• I'm breastfeeding or pumping
+• I'm in perimenopause
+• I've reached menopause
+• I'm unsure
+• None of these
+
+Actions — Continue · Skip for now
+
+Use tap targets, plain language and screen-reader labels. Support English and existing Urdu localisation. Keep regular, irregular and no current periods mutually exclusive. Store menstrual pattern separately from life stage. Allow uncertainty about a specific answer without erasing others. None and Skip are distinct. Never force an explanation for absent periods. In the private profile support postmenopause explicitly. Keep perimenopause, menopause and postmenopause user-reported or clinician-provided.
+
+Allow pregnancy and lactation together, recovery without lactation, and recovery with lactation and returning periods. Ask privately about conflicts. Never silently discard answers. “Recovering after birth” must work without a previous pregnancy record.
+
+Ask at most one short follow-up at a time. Prioritise urgent symptoms and current care restrictions. Defer details that do not change today's plan. Do not force an exact date, disclosure of a loss, intimate history or infant details. Reuse confirmed answers across modules only with permission.
+
+• Cycling — ask whether the client wants period tracking. If yes, offer last confirmed period, usual range, symptoms, relevant hormonal contraception or treatment and the effect on daily activity. No period tracking required for coaching.
+• Trying to conceive — offer optional preparation support and ask about existing medical advice. No fertility promises or pressure to track ovulation.
+• Pregnant — accept clinician-estimated gestational week or due date if known. Ask about activity restrictions and current symptoms. Offer relevant follow-ups for multiple pregnancy and complications only where useful.
+• Recovering after birth — accept approximate time since delivery or optional date. Ask about current restrictions, birth type and symptoms only if needed for the next action. Ask about period return separately.
+• Breastfeeding or pumping — offer feeding pattern, sleep interruptions, meal access and preferences. Weaning changes feeding support independently of recovery status.
+• Perimenopause, menopause or postmenopause — ask which symptoms the client wants help with, including hot flushes, sleep, mood, joint discomfort or changes in training tolerance. Ask about relevant therapy or clinician-provided bone health restrictions where needed. Never diagnose a stage from age, an absent period or a single lab result.
+
+Keep Medical conditions next to this card. Store reported PCOS, endometriosis, thyroid conditions, anaemia, gestational diabetes, hypertension including pre-eclampsia, pelvic health concerns, surgical complications, relevant mental health history and other existing safety flags separately. Distinguish active, previous and uncertain conditions, client reports and clinician verification. Respect injuries, allergies, medicines and care instructions. Do not convert a symptom or life stage into a diagnosis.
+
+CONSENT AND THE CONNECTION TO CYCLE
+
+Before saving sensitive answers, explain what will change and what stays private. Give a clear choice to use answers for the plan or skip saving. Keep private Cycle tracking independent. Separate plan use, period tracking, lab import, coach access and notifications. Never preselect sharing, treat silence as consent or make Cycle enrolment a condition of maternity support.
+
+For a client who opts into plan use, changes in Health or authorised Cycle entries must update the same decision inputs. Avoid copying raw logs into the general profile. A date supplied through an explicit “Start pregnancy” or “Start postpartum recovery” action must work without a duplicate setup checkbox. A historical period, appointment or birth date alone is never a declaration of current status. Ask to confirm an ambiguous transition.
+
+• During confirmed pregnancy pause routine period forecasts, ovulation estimates, missed-period reminders and cycle-day hormone prompts. Preserve chosen private history. Do not log pregnancy bleeding as a period.
+• After birth ask privately whether bleeding represents a returning period, postpartum bleeding or uncertainty. Keep unconfirmed events out of period history and predictions. Preserve urgent symptom escalation even when timing is uncertain. Never use absent periods or breastfeeding to claim protection from pregnancy.
+• Resume menstrual logging when requested. Resume forecasts only when appropriate, consented and supported by a reviewed method using sufficient recent data. Show uncertainty, suppress unsupported estimates and keep pre-pregnancy data from dominating a new pattern. Never claim confirmed ovulation, contraceptive safety or fertility from a calendar estimate.
+• When cycles are irregular, affected by treatment or otherwise unclear, support symptom tracking without guessing the phase. Never equate an estimated phase with measured hormone levels. A forecast cannot dictate a workload, calorie correction or supplement dose.
+• Keep exact reproductive information and raw text out of analytics, lock screens, public scores, shared calendars, family or employer views and default coach summaries. Use neutral notifications only with opt-in. Apply consent changes to derived data, queued jobs, reminders, caches and exports under app control.
+
+REPRODUCE BEFORE EDITING CODE
+
+Review snapshots claude/five-star bde0e703d53006b3be0e26194003a6176f908701 (v322) and claude/integrate bc81e98d74e2ee662a6ae853900ebc4ac935b818. Recheck each finding at the actual base and record which have changed.
+
+• Inspect js/app.js, health-profile.js, health-intake.js and health-intake-ui.js. In v322 “Pregnant or breastfeeding” maps to one pregnant flag. Check whether Bloods can offer tests before the health question.
+• Trace js/cycle/model.js, status.js, setup-ui.js, ui.js, pregnancy.js, flags.js and js/lifestage.js. Pregnancy tracking is marked awaiting_clinician_review. Trace direct due date, last period, birth date and status-chip changes through save, reload and plan generation. Check that the consent copy matches any data leaving Cycle.
+• With a fresh adult test profile, Cycle consent and an empty setup.affects, use 23 December 2026 as today. Separately start pregnancy with due date 23 May 2027 and postpartum with birth date 10 December 2026. In isolated v322 tests modelling the UI callback, each updated Cycle situation but neither activated the matching conditionGuards rule. The pregnant and recentBaby setup chips did. A due date alone also missed the pregnancy calorie-cut hold. Reproduce through the actual UI and test all paths. Distinguish permission to track privately from permission to adapt plans.
+• Inspect train-guard.js, rehab.js, corework.js, nutrition.js, nutrition-conditions.js, water.js, ramadan-plan.js, bloods-guards.js, bloodsplan.js and every plan consumer. Check generic exercise clearance, preloaded workouts and swaps. phaseExercises for pelvicGirdle phase index 2 can return runEasy with a caution even without specific clearance. Verify actual rendering and launch. Check whether Cycle-only pregnancy still allows a progesterone test suggestion.
+
+ONE CONSISTENT SOURCE OF PLAN RESTRICTIONS
+
+Use one deterministic, versioned resolver at every relevant save and before displaying, accepting, starting, resuming or syncing a plan. Keep pregnancy, postpartum recovery, lactation and preconception independent. Track source, consent scope, date, reliability, active episode, restrictions and review status. Keep exact dates in the private module when possible. Pass only the minimum permitted restrictions to other modules. Don't infer status from a missed period, sex, weight, symptoms, scans, hormone results or device data.
+
+Show exactly what sharing with the plan does. Allow private tracking alone. For that choice avoid exporting even a derived pregnancy flag. Offer a separate general safety check before sensitive actions. Never treat absence of consent as clearance. On explicit changes with permission, update immediately without requiring the client to re-enter data. A legacy combined flag means unclear status. Retain conservative safeguards and ask for optional clarification without labelling the person pregnant.
+
+Never switch to postpartum on the due date or assume a live birth, breastfeeding, recovery or return to sport. Handle loss or an ended pregnancy with a quiet exit, optional support and no assumptions. Stop scheduled messages, celebrations and baby-related wording immediately. Reconcile stale flags, changes from Skin, Food, Cycle or Health, device conflicts and multiple episodes. If answers conflict, offer a clear route to confirm or correct the current situation. Never retain sensitive health data after deletion to enforce a restriction. Revert to general checks where information is unknown.
+
+HOW TO DECIDE WHAT CHANGES TODAY
+
+Apply urgent escalation first, then specific care restrictions and contraindications, then reviewed life-stage rules, then goals, preferences and feasibility. Only rank safe options. Distinguish emergency, prompt medical review, hold one action, adapt and proceed. LLMs may explain approved outputs in simple language. They cannot generate or override clinical rules. If rules disagree, withhold the affected action, explain the uncertainty and keep unaffected support available.
+
+Record the input and its source, rule version, eligibility, blocked alternatives, selected change, plain-language reason and next review trigger in a protected, minimal decision record. The same confirmed inputs must produce consistent restrictions. Apply safety blocks immediately. Optional coaching changes require acceptance. Undo cannot reintroduce an unsafe action.
+
+Invalidate stale meals, calorie deficits, fasting prompts, supplements, training, rehab, performance tests, skin and hair routines, reminders and cached recommendations on a relevant change. Check Home, coach views, conversational assistant, deep links, saved favourites, calendar, exports, watch, offline queues and sync. Recheck at execution. Block unsafe actions when verification is unavailable. Keep basic safe functions working offline. Prevent an old device or queued change from overriding newer safety decisions.
+
+DAILY COACHING THAT LEARNS FROM FEEDBACK
+
+On the first day show one clear action and an optional alternative. Ask “How are you feeling today?” only when it can change a decision. Reuse check-ins from Cycle, exercise or recovery with permission. Avoid duplicate questions. Allow “As usual”, “I need an easier day”, “Something feels wrong” and Skip. Check urgent symptoms before suggesting an easier workout. If “Something feels wrong” is chosen, offer an immediate route to urgent help and avoid automated reassurance.
+
+Use direct reports of energy, symptoms, sleep, appetite, stress, function and session response. Do not assume every client responds the same way to a particular day of the cycle. If a client repeatedly reports difficulty in a similar context, surface it as a possible pattern with the underlying observations and offer a reversible change. Never claim a hormonal cause or an improvement without evidence. Never penalise skipped logs or medical rest. Ask at the next relevant check-in if the suggestion helped. Keep a declined suggestion declined unless circumstances change.
+
+Give two clients with identical estimated cycle timing different options when their symptoms, restrictions or preferences differ. One feels well and keeps the planned workout. The other reports poor sleep and asks for less volume. Offer a shorter eligible session and review the response. If both feel well, do not change their workouts solely because of a predicted phase.
+
+Coordinate Nutrition, Training, Performance Lab, Rehab, Cycle, Sleep, Mental Health, Bloods, Supplements, Skin and Hair, Home and the conversational coach. For every department show in a developer test trace what changed, what stayed the same and why. Do not force a change in every department. Keep reproductive information out of shared reports unless a client expressly chooses to share specific details. In a private monthly review separate recorded events, estimates, confirmed measurements and the client's own feedback. Show a small win and one next step. Never manufacture a readiness score or hormone score from missing data.
+
+BUILD THESE ACTUAL PLAN PATHS
+
+For each pathway build clinician-reviewable content with eligibility, exclusions, action, alternative, stop criteria and a review point. In test previews show a real seven-day plan, a busy-day alternative and a subsequent week changed by feedback. Use approved live content only.
+
+• Menstrual health. Offer symptom-responsive training, nutrition and recovery changes when helpful. Let a client simply track symptoms without a forecast or plan adjustment. A recurring issue can prompt a discussion with a clinician without assigning a diagnosis.
+• Perimenopause and after menopause. Build individual strength, movement, sleep and recovery options around symptoms, exercise history, goals and any bone or joint restrictions. Allow a comfortable session time or cooler setting where practical. Never assume fragility, prescribe hormone therapy or suggest an automatic calorie cut.
+• Preconception. Offer optional preparation and a clinician discussion for medicines, nutrition or relevant conditions. Keep ordinary goals where safe. No fertility prediction, treatment or pressure to conceive.
+• Prenatal. Accept an optional clinician-estimated week or due date with its source and uncertainty. Support unknown dates, changing dates, multiple pregnancy and activity restrictions. Tailor by trimester when known, prior activity, nausea, food tolerance, fatigue, pain, heat, work and equipment. Provide suitable swaps for intensity, position, balance and impact under reviewed rules. Reassess within and across trimesters. Prevent automatic weight-loss targets, maximal performance tests, unsafe exercise substitutions, unapproved products and fasting challenges.
+• Postnatal. Allow direct entry without a previous pregnancy record. Ask optionally about recovery, birth type, wound concerns, bleeding, pelvic heaviness, leakage, pain, sleep, support and care-team guidance. Offer graded paths from daily function and gentle recovery through strength and impact to sport. Gate each progression on function, symptoms, response after activity and required review. No automatic six-week unlock, blanket pelvic-floor exercise prescription, forced catch-up or weight-loss countdown. A general exercise clearance cannot clear running, impact or surgical restrictions. Scope approvals by activity, episode and validity. Never label self-reported permission as verified medical clearance.
+• Lactation. Support exclusive, mixed, pumping, weaning and no feeding disclosure without judgement. Adjust meal convenience, hydration access, rest and timing around work. Protect against automatic restriction and unreviewed supplements. Stopping breastfeeding must not end postpartum recovery. Never assess infant health, milk sufficiency or feeding success from maternal logs.
+• Across stages. Account for food safety, dietary restrictions, clinician-provided nutrition advice, current supplements and duplicate ingredients, sleep disruption, mood, mental load, safe movement and recovery. Pause inappropriate cycle prediction and hormone prompts. Support Ramadan choices without prescribing fasting or implying it is safe. Offer discreet reminders and opt-in professional support. Adapt streaks and challenges so recovery days count. Keep private reasons out of leaderboards and employer reporting.
+
+URGENT HELP ALWAYS TAKES PRIORITY
+
+Implement a reviewed, locale-aware urgent pathway accessible from every layer, including without signup or payment. Cover the full current maternal warning-sign guidance during pregnancy and through the year after delivery. Test severe headache or visual changes, chest pain, trouble breathing, heavy bleeding, severe abdominal pain, reduced fetal movement, severe one-sided leg swelling, fever, thoughts of harming oneself or the baby and severe confusion or psychotic symptoms. This list is only a test sample. Never wait for a chatbot reply, completed report, score, coach or next check-in. Show clear immediate medical help instructions. Stop incompatible coaching and promotional prompts. Verify local escalation contacts for Pakistan and UAE before use. Provide an offline fallback to local emergency services or the nearest emergency department. Preserve general urgent care routes beyond any time window.
+
+LAYER 2  |  BLOOD REPORTS AND HORMONES
+
+Keep the upload inside Bloods. Use the same flow at signup and later. Respect a client who skips testing. No panel is required for maternity or menstrual support.
+
+1. Upload my report
+Accept a multi-page PDF or a set of phone photos in one upload. Offer manual entry, retake, resume and skip. Use on-device processing. If a platform cannot read a scan, explain what to do next. Keep readable pages.
+
+2. Check my results
+Show coverage before saving. For example, “18 results ready to check · 2 need help · 1 page couldn’t be read.” Use actual counts only. Show the original report beside each extracted value on demand. Put uncertainties first. Let the client confirm correct results, edit, exclude or finish later. Keep explicit confirmation. No preselected results or silent omissions. Distinguish “Not found in this report”, “Couldn’t read” and “Not supported”. Never count missing results as normal.
+
+3. See my plan
+Lead with one useful action today. Show at most three routine priorities with a short reason, an alternative and when to check progress. Keep medical warnings visible above this limit. Provide “Why?”, “Use this”, “Change”, “Later” and “Undo”. Make all results and trends available one tap deeper. A valid outcome is “Your current plan still fits.” Use plain English and existing Urdu support where available. Avoid a wall of lab jargon, invented organ scores or a hormone optimisation score.
+
+Inspect js/bloods.js, bloodread.js, pdftext.js, bloods-signup.js, bloods-ui.js, bloods-tests.js, bloods-rules.js, bloodsplan.js, bloodsplan-ui.js, hormones.js, hormones-ui.js, coach-bloodplan.js, the native scanner, cycle module and all downstream plan consumers. Confirm paths and counts at the actual commit. Generate marker and rule counts from this build. Some entries are only for tracking or referral. Reuse the existing catalogue, preview, approval, history and undo.
+
+UNDERSTAND EACH RESULT
+
+Build a tested coverage table from the actual catalogue. For every marker, document aliases, specimen, accepted units and safe conversions, required context, meaning in one sentence, interpretation limits, source, review status, trend compatibility and permitted action. Classify each as display only, track, discuss with a clinician, eligible coaching suggestion or urgent escalation. Distinguish support for importing a marker from support for acting on it. No generic rule for unknown tests.
+
+Cover blood counts, iron studies, glucose, HbA1c, lipids, ApoB, nutrients, thyroid, kidney, liver, electrolytes, inflammation, CK and every existing hormone-related marker. For each confirmed result show the measured value, original unit, applicable lab interval, sample date, comparable history and what changed or why nothing changed. Explain uncertainty. Do not infer the cause of an abnormal result.
+
+Preserve the original label, value, inequality, unit, lab flags, sample type, page, collection date/time and corrected values. Match results to the correct patient, row and date column. Block conflicting patient identities. Resolve duplicate uploads, old results printed first, revised reports and conflicting readings without overwriting history. Never silently use birth, print or upload date as collection date. Reject uncertain decimal points and incompatible units. Without the appropriate reference interval or context, hold routine interpretation and plan changes. Preserve urgent warnings even when a range is absent. Never confuse a reference interval with an individual treatment target.
+
+FIX HORMONE AND TEST SELECTION
+
+Support total and free testosterone, SHBG, oestradiol, progesterone, LH, FSH, prolactin, AMH, DHEA-S, cortisol, insulin, TSH, free T4 and free T3. Keep blood, saliva, urine and home strip results distinct. Never infer concentrations from symptoms, a camera, sleep, temperature or cycle estimates.
+
+Fix the parser so “Insulin” alone never becomes fasting insulin. Preserve fasting, nonfasting and unknown separately. Check old records with uncertain provenance before using them. Keep total and free hormones separate. Ask about collection time, cycle timing, pregnancy, postpartum, menopause, contraception, hormone therapy, medicines and supplements only where relevant and consented. Let users choose “I don’t know”. Never guess.
+
+Replace automatic test lists based only on sex, age or fat-loss goals, including default testosterone/SHBG, prolactin and fasting insulin. Review the default core panel too. Show only clinically justified discussion points and clinician-requested tests. Explain why a test matters and whether the result could change anything. Reuse suitable existing reports. Make timing reminders conditional on an actual test request. Do not prescribe universal fasting, stopping medication or supplements, cycle-day 21 testing or fixed retest schedules. Do not treat one testosterone result as a diagnosis or one cortisol value as a stress score.
+
+Give clients an optional “What should I bring?” checklist grouped into already available, requested by my clinician, worth discussing and no further information needed. Accept a partial report. Explain that a blood draw can cover several ordered tests, a complete blood count does not include a hormone panel and some tests need different timing, specimens or repeat visits. Confirm logistics with the lab. Avoid extra cost by asking only for results that can change a specific decision. Never score clients by number of tests.
+
+For pregnancy, postpartum and lactation, use the stage at sample collection and current stage separately. Require applicable method, units, reference conditions and reviewed guidance before interpretation. Do not apply generic adult thresholds, gestational diabetes rules outside their context or ordinary cycle-phase logic. Handle pre-pregnancy samples, recent blood loss, anaemia and potential HbA1c limitations. Keep clinician-ordered maternity screening and follow-up separate from optional wellness testing. Never infer fetal health or advise changing prenatal care.
+
+PERSONALISE ONE COORDINATED PLAN
+
+Use the client’s goal, age, symptoms, health history, medicines, allergies, dietary preferences, budget, culture, food access, schedule, injuries, training load, sleep, stress, activity, cycle context and demonstrated adherence. Reuse answers. Ask only questions that change a decision. Respect Pakistan and UAE routines, Ramadan when relevant, and clients who have no kitchen or gym.
+
+For each eligible change record the confirmed result, evidence, relevant client constraint, proposed change, expected measurable outcome and review condition. Combine overlapping suggestions across meals, training, steps, sleep, recovery and daily habits. Remove conflicts and duplicate targets. Respect clinician restrictions, contraindications, injury precautions, pregnancy and eating-disorder safeguards before optimising performance or weight. Do not infer mood, fertility, a skin condition or a disease from a lab result.
+
+Demonstrate the following in synthetic tests, using reviewed rules or an isolated test preview.
+
+• Two clients have the same HbA1c result. A busy executive who buys lunch and drinks sweet chai gets one feasible meal or drink swap. A vegetarian who already avoids sweet drinks gets a different option that fits their meals. If walking is restricted, do not prescribe extra steps.
+• Several results suggest more fibre. Offer one change using foods the client likes, such as daal, chana or oats. Respect medical restrictions. Do not stack three tasks.
+• A runner reports fatigue and has an abnormal blood count. Prioritise medical review and avoid an automatic load increase or iron prescription.
+• A client has a reproductive hormone result without necessary cycle context. Save the measurement, explain the uncertainty and avoid automatic diet or training changes based on it.
+
+Show the proposed difference from the current plan. Only approved and client-accepted routine changes may update the actual meals, workouts, recovery, Home and monthly report. Preserve unrelated choices. Recompute safely after correction, deletion, a new result or a changed restriction. Do not silently reactivate declined changes. Check whether the action was doable at the next check-in and adapt it. Celebrate adherence separately from measured lab improvement. Never claim a biomarker improved without comparable follow-up data.
+
+CLINICAL SAFETY AND PRIVACY
+
+Audit every active rule and downstream path. Keep unreviewed rules out of live lab-driven, cycle, menopause and maternity recommendations and available in isolated test previews only. Preserve legitimate existing safety alerts and independent baseline coaching. Clinical approval requires documented review by a qualified clinician for that exact rule version. Neither a source citation, user acceptance nor passing tests counts as approval. Do not change review flags to make tests pass. Deliver a review queue with evidence links, exact criteria, exclusions, actions and remaining gaps.
+
+Keep urgent lab instructions prominent and follow the approved escalation pathway immediately, even on partial imports. Never bury urgent findings behind plan acceptance. Do not diagnose, prescribe hormones, adjust medicines, generate supplement doses or delay clinical care. Treat conflicting or questionable findings as reasons for review. Never reassure a client that an incomplete report is clear.
+
+Keep reports private by default. Require explicit, revocable, scoped permission before coach sharing. Audit existing sharing defaults, sync, offline queues, backups and exports. Keep reproductive data private unless specifically authorised. No raw reports in analytics, logs, third-party AI or public features. Allow correction, deletion and a client-controlled summary for a clinician. Treat file contents as untrusted data.
+
+LAYER 3  |  FUTURE PREMIUM GENETICS
+
+Document the future contract and test it in isolation. Disable collection, storage, processing, recommendations, vendor calls, checkout, import routes and feature activation in production, including via direct APIs, old clients and privileged coach flows. Reject misrouted genetic files without retaining their contents. A subscription cannot activate this. Reopening requires explicit owner approval, qualified clinical genetics review, privacy and jurisdiction-specific legal review, security testing and independent validation.
+
+Model only synthetic, professionally interpreted adult findings with lab provenance, method and limitations, variant identifier and reference build where applicable, evidence strength, population applicability, expected effect and uncertainty, actionable decision and review date. Require separate revocable permission and a deletion policy. No raw DNA, family inference, ancestry proxies, embryo or fetal interpretation, carrier screening, reproductive risk or genetic scoring of clients. No promises to modify genes.
+
+For a future proposal require replicated evidence, relevance to this client, demonstrated benefit beyond questionnaire and labs and a safe action. A weak association, uncertain variant, poor ancestry applicability or conflicting evidence produces no change. No genotype-only diets, supplement doses, exercise talent scores or medication changes. Use one sandbox comparison where a self-reported dairy preference already determines the meal choice and a weak genetic claim adds nothing. Show why the outcome is unchanged. Keep all maternity decisions independent of DNA.
+
+SOFTWARE ACCEPTANCE TESTS
+
+Run existing suites and add end-to-end tests for both signup and repeat uploads using synthetic Pakistan and UAE reports. Cover every catalogue entry, text PDF, scanned pages, poor images, unknown tests, missing ranges, wrong units, historical columns, duplicated uploads, patient mismatch, ambiguous insulin, hormone timing, conflicting advice, urgent flags, declined changes, corrected results, offline sync, revoked sharing and no-report onboarding. Test Karachi and Dubai dates. Verify the same input produces the same result and an accepted change appears in the real plan exactly once. Confirm rejected and unreviewed changes never leak into other modules.
+
+1. Compare identical inputs through Health, consented Cycle chips, direct dates, imported legacy flags and later edits. Assert equal relevant safeguards in real meals, exercise, lab suggestions and product advice. Repeat with private-only Cycle, skipped intake, stale sync and deletion. Verify both privacy and safety.
+2. A Karachi client has an existing fat-loss goal, an old interval workout, a pregnancy due date, nausea and only takeaway lunch. Show the before and after plan, a practical tolerated food option, one action and exactly which older prompts are paused. No new tests required.
+3. A Dubai client recovering after a C-section, sleeping in fragments and pumping wants to run. Repeat with no lactation. Show how feeding support differs while running stays gated. Attempt to bypass through a generic clearance, saved session, rehab swap and deep link. Stop progression after new pain. Verify a later scoped clearance still requires readiness.
+4. Test uncertainty, pregnancy during lactation, changing trimester, passing a due date, direct postpartum entry, a previous pregnancy complication, pregnancy loss, withdrawal of consent, end of lactation and later return to sport. Verify no sensitive push notifications, stale celebrations or automatic restart of a cut.
+5. Simulate each urgent route with poor connectivity, missing test values and a language switch. Confirm immediate help remains visible. Confirm family, public, employer and coach surfaces reveal no protected detail without permission.
+6. Test nonpregnant clients, athletes, users outside Cycle and people without labs. No unwanted plan changes. Confirm genetic routes stay off across all tiers. Test adversarial report text, malformed pages, accidental DNA uploads, time zones Asia/Karachi and Asia/Dubai, offline re-entry, migration and rollback.
+7. Prove the actual signup flow with screen tests. Female sees the optional card before recommendations. Other selections bypass it and retain manual access. Test Skip, None, unsure, back, resume, switching profile selection, legacy combined flags and a client who declines Cycle but requests plan support. No duplicate prompts, unconsented writes or premature plan generation.
+8. Trace postpartum recovery plus breastfeeding plus uncertain bleeding. Check that no period starts automatically. Later confirm a returning period. Keep lactation and recovery active. Stop lactation only. Verify the client is still receiving recovery support and impact training has not been unlocked.
+9. Take two clients with the same estimated cycle phase and different symptoms. Verify different options without inventing hormone levels. Test irregular periods, hormonal contraception, a reported perimenopausal client with disrupted sleep and a postmenopausal client with a clinician restriction. No diagnostic labels, forced hormone tests or calendar-driven training prescriptions.
+10. Upload an old hormone report collected before pregnancy and a new report with missing collection context. Confirm that current pregnancy does not reclassify the old sample and that the uncertain sample cannot drive a plan change. Correct a collection date and verify only the affected interpretation is recomputed.
+11. Revoke plan permission during an offline session. Test the next sync and a second device reconnecting after a pregnancy has ended. No obsolete reminders or private details in notifications. Do not claim remote revocation before a disconnected device receives it. Verify safe behaviour when restrictions cannot be checked.
+
+HANDOFF
+
+Provide the commit, changed files, before/after screenshots, two personalised client walkthroughs, the marker coverage table, a clinical review checklist and test results with actual counts, incorrect extractions, missed values, skipped checks and remaining blockers. Separate simulator results from real device tests and clinical validation. Do not claim universal report accuracy.
+Include a compact journey from the Female selection to the first day, then a private edit to the next day’s plan. Show the tested signup order, original and updated plan, client-facing reason and the corresponding permission checks. Include the same evidence for Skip. Document the source and limitations of all phase estimates.
+
+Report what existed, what you reproduced, what changed, what is active, what is preview-only and what still needs review. Include exact commands and results, actual before-and-after mobile screens, one full prenatal and one postpartum week, a decision trace for each, clinical sign-off queue by rule version, privacy tests and a rollback plan. Use synthetic data only. Report failures and tests you could not run. Never describe a mocked flow, passing software suite or a citation as clinical validation. Complete all safe engineering work before returning.
+
+Clinical references to verify against current Pakistan and UAE guidance. Record version, reviewed population, relevant section and local applicability per rule. Each rule still requires approval.
+https://www.nice.org.uk/guidance/ng201/
+https://www.nice.org.uk/guidance/ng194/chapter/recommendations
+https://www.who.int/publications/i/item/9789240045989
+https://pubmed.ncbi.nlm.nih.gov/32217980/
+https://bjsm.bmj.com/content/early/2025/03/22/bjsports-2025-109785
+https://www.cdc.gov/hearher/maternal-warning-signs/index.html
+https://diabetesjournals.org/care/article/49/Supplement_1/S321/163918/
+https://www.fda.gov/medical-devices/in-vitro-diagnostics/direct-consumer-tests
+https://medlineplus.gov/lab-tests/how-to-understand-your-lab-results/
+https://www.endocrine.org/clinical-practice-guidelines/testosterone-therapy
+https://medlineplus.gov/lab-tests/cortisol-test/
+https://pmc.ncbi.nlm.nih.gov/articles/PMC10516260/
+https://ngsp.org/factors.asp
+https://www.nhs.uk/pregnancy/labour-and-birth/your-body/
+https://www.nice.org.uk/guidance/ng23/resources/menopause-identification-and-management-pdf-1837330217413
+https://pubmed.ncbi.nlm.nih.gov/32661839/
+https://medlineplus.gov/lab-tests/estrogen-levels-test/

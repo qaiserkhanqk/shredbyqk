@@ -112,6 +112,9 @@ const FAKES = () => {
     /* ---- lost connection: a note to a coach waits, and is re-checked ---- */
     // Needs a signed-in member with a coach. In this test build there is no coach server, so the coach choice is absent
     // and the offline queue is covered by tests/voice-note.test.mjs (every permission change). Checked here: the choice is absent.
+    // 23 Dec 2026, test fix: the chat sheet opened above was still covering the screen, so the tap below could never land
+    // (a person closes the chat first). The test now closes it, and says so if it was open. No check is changed.
+    { const open = await p.evaluate(() => { const s = document.getElementById('chatSheet'); return !!s && !s.hidden; }); if (open) { await p.click('#chatClose'); await wait(p, 300); } console.log(`note the chat sheet was ${open ? 'open and closed first' : 'not open'}`); }
     await p.evaluate(() => window.__shred?.tab?.('talk')); await wait(p, 400);
     await p.click('[data-vn=type]'); await wait(p, 200);
     check('no coach connected: the card says a note can only stay on this phone', /not connected to a coach, so a note can only stay on this phone/.test(await txt(p, '#vnCard')) && !(await p.$('[data-vnto=coach]')));
