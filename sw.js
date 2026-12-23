@@ -198,7 +198,7 @@ const SHELL = [
   'js/fx.js',
   'js/gait.js',
   'js/health.js',
-  'js/health-ui.js', 'js/sleep-core.js', 'js/sleep-ui.js', 'js/wear-cloud.js', 'js/wear-cloud-ui.js',
+  'js/health-ui.js', 'js/sleep-core.js', 'js/sleep-ui.js', 'js/wear-cloud.js', 'js/wear-cloud-ui.js', 'js/sleep-insight.js', 'js/mind-lib.js', 'js/mind-lib-ui.js', 'js/mind-learn.js', 'js/mind-paths.js',
   'js/hr.js',
   'js/heartbeat.js',
   'js/heart3d.js', 'js/heart3d-worker.js',

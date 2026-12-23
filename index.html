@@ -425,6 +425,8 @@
       <div class="stack" id="mindRecent" hidden></div>
       <!-- Your week in plain words with the mood history, and the wind-down routine (js/mind-plus-ui.js, 22 Dec 2026). -->
       <div class="stack" id="mindPlus"></div>
+      <!-- One row to the Mind library and programmes (js/mind-lib-ui.js, 23 Dec 2026). Below the fold, under Help now and the care card. -->
+      <div id="mindLibRow"></div>
       <!-- Worry time, grounding, journal: drawn by renderBrain in js/brainui.js. -->
       <div class="stack" id="mindToolsHost"></div>
     </div>
@@ -705,6 +707,12 @@
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Body composition</span><h1 class="display h1">Your body</h1></div></div>
     <div class="stack" id="bcRoot"></div>
+  </section>
+  <!-- Mind library (23 Dec 2026): js/mind-lib-ui.js draws tools, programmes and the timed guide into #mindLibRoot. -->
+  <section class="screen" id="mindlib">
+    <button type="button" class="back" data-back="brain">‹ Mind</button>
+    <div class="page-head"><div><span class="eyebrow">Mind</span><h1 class="display h1">Tools and programmes</h1></div></div>
+    <div class="stack" id="mindLibRoot"></div>
   </section>
   <!-- Sleep (five-star build-out, 22 Dec 2026): js/sleep-ui.js draws everything into #sleepRoot. -->
   <section class="screen" id="sleep">
