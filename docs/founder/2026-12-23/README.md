@@ -86,7 +86,9 @@ Diagnosis and treatment of skin and hair (a licensed dermatologist, by handoff).
 **The smallest product you can trust in a client's hands:**
 An adult, in Pakistan, with a plan, a daily check-in, manual and voice logging of sets and meals, the "short on time" change, rest and move, the weekly review, the private diary areas, and Help. Camera counting on, with "not judged" shown plainly and no degrees. Everything that measures the body, reads a lab report or speaks about a condition stays labelled or off until signed. That is the pilot build described in [pilot-proposal.md](pilot-proposal.md).
 
-**The exact next decision:** do you want the pilot build cut down to that list now, or kept as it is for internal testing while the clinicians review?
+**Decided, 23 Dec 2026:** QK chose "Keep as is". The build stays whole for internal testing while the clinicians review. Nothing is cut down to the pilot list yet, and no client is invited. The pilot list above stays as the proposal for later.
+
+**The next decision, when you are ready:** the eight questions in [implementation-record.md](implementation-record.md).
 
 ## Index
 
