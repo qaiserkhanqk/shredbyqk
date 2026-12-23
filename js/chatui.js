@@ -43,7 +43,7 @@ export const MIC_LANGS = [['ur-PK', 'Urdu · اردو'], ['en-IN', 'English'], [
 let X, rows = [], open = false, pollT = null, waitUntil = 0, rec = null, spoken = new Set(), viaVoice = false;
 /** x: { cloud (or null), S, persist, toast } */
 export function initChat(x) {
-  setTimeout(() => { try { syncAiChatSwitch(); } catch {} }, 0);
+  setTimeout(() => { try { syncAiChatSwitch(); sendAiChat(); } catch {} }, 0);
   X = x;
   $('#chatCard').onclick = openChat;
   // The Muhammad button above the tabs: tap to chat, hold to talk (it opens the chat and starts listening).
@@ -381,9 +381,20 @@ export function aiChatOk({ ask = globalThis.confirm } = {}) {
 export function syncAiChatSwitch() { const el = document.getElementById('aiChatOn'); if (el && X?.S) el.checked = X.S.aiChat?.ok === true; }
 if (typeof document !== 'undefined') document.addEventListener('change', e => { if (e.target?.id === 'aiChatOn' && X?.S) setAiChat(e.target.checked); });
 export function setAiChat(ok) {
-  X.S.aiChat = { ok: !!ok, at: Date.now() }; X.persist(); syncAiChatSwitch();
-  try { X.cloud?.updateMe?.({ ai_chat_ok: !!ok })?.catch?.(() => {}); } catch {}
+  X.S.aiChat = { ok: !!ok, at: Date.now(), pending: true }; X.persist(); syncAiChatSwitch();
+  sendAiChat();
 }
+// The server is told the answer. Until it confirms, the answer stays marked pending and is sent again when the chat
+// opens, before a message is sent, and when the phone comes back online: a "no" given offline must still reach the
+// server, which refuses the AI on it (23 Dec 2026, acceptance journey 12).
+export function sendAiChat() {
+  const c = X?.S?.aiChat; if (!c || typeof c.ok !== 'boolean' || c.pending !== true) return Promise.resolve(false);
+  const at = c.at;
+  try { // pending: cleared only when this same answer was confirmed, then never sent again
+    return Promise.resolve(X.cloud?.updateMe?.({ ai_chat_ok: c.ok })).then(r => { if (r === undefined && !X.cloud?.updateMe) return false; if (X.S.aiChat?.at === at) { delete X.S.aiChat.pending; X.persist(); } return true; }, () => false);
+  } catch { return Promise.resolve(false); }
+}
+if (typeof addEventListener === 'function') addEventListener('online', () => { sendAiChat(); });
 
 /* ---------- Voice ---------- */
 // Talk: the phone's speech recognition types it into the box in the chosen language; it sends when you stop talking.
