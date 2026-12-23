@@ -3,7 +3,9 @@
 import { GUARDS, RULE_REVIEW, AREA_KEYS, REHAB_RED, MIN_REPS } from '../js/train-guard.js';
 import { PAIN } from '../js/personal.js';
 import { LIB } from '../js/library.js';
-import { RULES as CORR, MAX_PER_SESSION, CONFIRM_SETS, CONFIRM_WINDOW_DAYS, FAULT_MIN_REPS, FAULT_MIN_SHARE } from '../js/correctives-rules.js';
+import { RULES as CORR, MAX_PER_SESSION, CONFIRM_SETS, CONFIRM_WINDOW_DAYS, FAULT_MIN_REPS, FAULT_MIN_SHARE, CUE_ONLY, CUE_REASON } from '../js/correctives-rules.js';
+import { ADH } from '../js/train-adherence.js';
+import { ACSM } from '../js/program-check.js';
 import { SPIKE, LOW, MIN_CHRONIC, EST } from '../js/loadone.js';
 import { SWAP_DAYS, LEN_SESSIONS, LEN_SHARE } from '../js/train-learn.js';
 import { ruleRegister, RULE_SIGNOFF, WORSE_BY } from '../js/rehab-guard.js';
@@ -55,13 +57,20 @@ p('', '## 4. An active rehab programme and the gym session (`js/train-guard.js r
 p('## 5. Corrective rules (`js/correctives-rules.js`)', '', `All [J]. A camera cue becomes a corrective only when seen on ${FAULT_MIN_REPS}+ reps and ${Math.round(FAULT_MIN_SHARE * 100)}%+ of a set, in ${CONFIRM_SETS} sets within ${CONFIRM_WINDOW_DAYS} days; at most ${MAX_PER_SESSION} correctives a session. Coaching points, not screening: no movement screen predicts injury (PMID 26867936, 28360142, 27095747), and a single phone camera is not validated for knee angles (PMID 42976294).`, '',
   '| Rule id | Pattern noticed | Camera cues | Exercises added | Per session / week | Re-check after | Status |', '|---|---|---|---|---|---|---|');
 for (const r of CORR) p(`| \`${r.id}\` | ${cell(r.label)} | ${Object.keys(r.camera || {}).join(', ') || (r.test ? 'test: ' + r.test : '–')} | ${r.add.map(a => `${nm(a.id)} ${a.sets}×${a.reps}`).join('; ')} | ${r.perSession} / ${r.perWeek} | ${r.retestWeeks} weeks | awaiting physio |`);
+p('', '### 5b. Camera cues that add no exercise, on purpose', '', 'Every camera cue has a route (`tests/fault-routes.test.mjs`). The cues below are technique points fixed by the spoken cue, so no corrective is added. [J]: the coach should confirm the split. Lower-back rounding (`backRound`) is read only with the iPhone\'s 3D tracking, and its notice says so.', '',
+  '| Kind | Why no exercise is added | Cues |', '|---|---|---|');
+for (const [k, ids] of Object.entries(CUE_ONLY)) p(`| ${k} | ${cell(CUE_REASON[k])} | ${ids.join(', ')} |`);
 p('', '## 6. Load and readiness thresholds (`js/loadone.js`, `js/load.js`)', '', '| Rule id | Rule | Basis |', '|---|---|---|',
   `| \`load.spike\` | This week's load over ${SPIKE} × the average of the three weeks before: a prompt to hold steady, a lighter-session offer, and no added sets. Never worded as injury risk. | [J]. The ratio is not supported as an injury gauge (PMID 32502973). ${SPIKE} is the stricter of the app's three old thresholds. |`,
   `| \`load.low\` | Under ${LOW} ×: shown, never acted on. | [J] |`, `| \`load.min-history\` | Under ${MIN_CHRONIC} points a week of history: ratio not known. | [J] |`,
   `| \`load.estimate-run\` | A ticked plan run with no rating counts as ${EST.runMinPerKm} min per km at effort ${EST.runRpe}/10, flagged as an estimate. | [J] |`,
   `| \`load.estimate-rehab\` | A rehab session counts as ${EST.rehabMinutes} min at effort ${EST.rehabRpe}/10, flagged as an estimate. Not sent to a coach. | [J] |`,
   '| `ready.short-sleep` | Under 6 h of sleep: a line offering a lighter session. It does not force one (PMID 33144349). | [J] cut-off |',
-  '| `combine.leg-gap` | A left-right single-leg jump gap over 15% is put first in the Combine profile. | [J]: the 15% line has no evidence base (PMID 28767317). |', '');
+  '| `combine.leg-gap` | A left-right single-leg jump gap over 15% is put first in the Combine profile. | [J]: the 15% line has no evidence base (PMID 28767317). |',
+  '| `jump.average` | Jump tests are tracked by the average of the day\'s jumps, not the best. Older best-only records are kept apart and never compared with averages. | PMID 27663764 (abstract) |',
+  `| \`coach.full-session\` | Coach view: a day counts as a full session at ${ADH.FULL_SETS} working sets or more, or ${ADH.FULL_MIN} minutes or more of cardio or a class. Less is a short session, shown apart. Never called missed. | [J] |`,
+  `| \`plan.acsm-check\` | The History view checks the plan against: size ${ACSM.SIZE_SETS}+ sets a week per muscle; strength ${ACSM.STRENGTH_PCT}%+ of best, ${ACSM.STRENGTH_SETS.join(' to ')} sets, ${ACSM.SESSIONS}+ sessions a week. It reports; it changes nothing. "${ACSM.STRENGTH_PCT}% is about ${ACSM.HEAVY_REPS} reps or fewer" is [J]. | PMID 41843416 (abstract) |`,
+  '');
 p('## 7. Running (`js/run-guard.js`, `js/run-offer.js`, `js/running.js`, `js/hybrid.js`)', '', 'All [J] unless a PMID is given. Since 23 Dec 2026 each change is one concrete session shown beside the planned one. A hold, a sore-area swap and a condition act at once. Every other change is an offer she accepts or declines, for today only. One change at a time, the most protective first.', '', '| Rule id | Acts | Rule |', '|---|---|---|',
   '| `run.hold` | at once | Activity gate says no exercise for a safety reason (paused rehab, warning sign, ill day, hold): no run today. |',
   `| \`run.sore-leg\` | at once | Sore knee, ankle or foot, shin, calf, hamstring, groin or hip (Profile, sign-up or active rehab): the run becomes a bike, swim or walk at easy effort, ${OFFER.SWAP_MIN[0]} to ${OFFER.SWAP_MIN[1]} minutes (${OFFER.MIN_PER_KM} min per planned km). |`,

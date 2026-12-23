@@ -4,6 +4,7 @@
 // The video is passed straight to the upload and never kept by the app; the server deletes it after reading.
 // Storage: the local fallback (one device, demo) unless the app is signed in to the club server (js/perflab-cloud.js).
 import * as P from './perflab.js';
+import { ANGLE_LINE } from './perflab-history.js';
 import { SERVER3D_CONFIG, submitJob, pollJob } from './server3d.js';
 import { LIB } from './library.js';
 import { perfCloud } from './perflab-cloud.js';
@@ -111,7 +112,7 @@ function recordCard(gate, me) {
 function reportCard(r) {
   return `<div class="card stack pf-report"><span class="eyebrow">${r.sample ? 'Sample · invented numbers · ' : ''}${esc(r.presetName)} · ${day(r.at)}${r.manualReview?.label ? ` · ${esc(r.manualReview.label)}` : ''}</span><h3 class="display h3" style="margin:0">From your coach</h3>
     ${findingCardsHtml(r)}
-    <p class="muted small" style="margin:0">Retest around ${day(r.retestAt)}. Coaching estimates, not a medical test.</p></div>`;
+    <p class="muted small" style="margin:0">Retest around ${day(r.retestAt)}. Coaching estimates, not a medical test. ${esc(ANGLE_LINE)}</p></div>`;
 }
 
 function progressCard(reports) {

@@ -76,6 +76,7 @@ import { decideLegacy, restoredLegacy } from './setsync.js'; // QK decision K (2
 import { decideShare, shareStatus, rehabRecord, recordCsv, exportName, endShare, endedCopies, removeEndedCopy } from './rehab-share.js';
 import { imagingOn, scanRulesOn } from './rehab-imaging.js'; // scan reports in rehab intake: flag OFF until QK approves (docs/medgemma2-recommendation.html)
 import * as IMG from './rehab-imaging-ui.js';
+import { ANGLE_LINE } from './perflab-history.js'; // 23 Dec 2026 (build 2): said wherever a joint angle is shown
 import * as PCHECK from './program-check.js'; // 23 Dec 2026 (build 2): the plan per muscle and against ACSM 2026
 import * as TRX from './train-rx.js'; import * as TRXUI from './train-rx-ui.js'; // 23 Dec 2026 (build 2): what a signed condition rule does
 import { progressGate, mayAdvance } from './rehab-progress.js'; // 23 Dec 2026 (build 2): js/rehab-guard.js wired in; acts only once the physio's record is filled
@@ -3082,13 +3083,15 @@ function bowlBodyHTML(bd) {
     <p class="muted small" style="margin:0">What the camera measured in each phase, and the main muscle groups working there, from published fast-bowling research. These are patterns, not an assessment of an injury.</p>
     ${bd.map(p => `<div class="stack" style="gap:4px"><b class="small">${esc(p.name)}${p.seen ? (when(p) ? ` <span class="muted">· ${esc(when(p))}</span>` : '') : ' <span class="muted">· not clearly seen in this clip</span>'}</b>
       ${p.angles.length ? `<span class="small">${p.angles.map(a => `${esc(a.label)}: about ${a.deg}°`).join(' · ')}</span>` : ''}
-      <span class="muted small">${esc(p.muscles)}</span></div>`).join('')}</div>`;
+      <span class="muted small">${esc(p.muscles)}</span></div>`).join('')}
+    <span class="muted small" data-angle-line="1">${esc(ANGLE_LINE)}</span></div>`;
 }
 function slsHTML(r) {
   const leg = (n, d) => d ? `<div class="metric ${d.meanFppa > 10 ? 'warn' : ''}"><small>${n} knee</small><span class="num">${d.meanFppa}°</span><small>inward drift · ${d.reps} reps · hip drop ${d.pelvicDrop}°</small></div>` : `<div class="metric warn"><small>${n} knee</small><span class="num">–</span><small>not recorded</small></div>`;
   return `<div class="card stack"><span class="eyebrow">Single-leg squat · front view</span>
     <div class="metric-grid">${leg('Left', r.legs.L)}${leg('Right', r.legs.R)}</div>
-    ${r.asymmetry != null ? `<span class="muted small">Left/right difference ${r.asymmetry}°. Screening thresholds: drift over 10° or a difference over 5°.</span>` : ''}</div>
+    ${r.asymmetry != null ? `<span class="muted small">Left/right difference ${r.asymmetry}°. Screening lines: drift over 10° or a difference over 5°. Both are coaching guides.</span>` : ''}
+    <span class="muted small" data-angle-line="1">${esc(ANGLE_LINE)}</span></div>
     ${findingsHTML(r.findings)}<p class="muted small" style="margin:0">A screen, not a diagnosis. Pain or a past knee injury? See a physio.</p>`;
 }
 function renderTestHistory() {

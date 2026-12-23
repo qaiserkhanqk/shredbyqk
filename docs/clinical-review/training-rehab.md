@@ -131,10 +131,22 @@ All [J]. A camera cue becomes a corrective only when seen on 2+ reps and 30%+ of
 | `asymmetry` | one side doing more of the work | sq_shift, pr_even, vp_even | Dumbbell Split Squat 2×8/side; Single-leg RDL 2×8/side; Step-down 2×8/side | 1 / 2 | 4 weeks | awaiting physio |
 | `hopAsym` | a gap between your left and right single-leg jump | test: your single-leg jump test | Single-leg Balance 2×30s/side; Step-down 2×8/side; Single-leg Glute Bridge 2×10/side | 2 / 2 | 4 weeks | awaiting physio |
 | `ankleDF` | your heels lifting or your ankles not bending much | sq_heels | Knee-to-wall Ankle Bend 2×10/side; Calf Stretch 2×30s/side; Calf Stretch Hands Against Wall 2×30s/side | 2 / 3 | 3 weeks | awaiting physio |
-| `trunkLean` | your chest dropping forward | sq_chest, sq_hips_first | Thoracic Extension on Roller 2×8; Goblet Squat 2×8; Plank 2×30s | 2 / 2 | 3 weeks | awaiting physio |
+| `trunkLean` | your chest dropping forward | sq_chest, sq_hips_first, dl_hips_first, oly_hips_first | Thoracic Extension on Roller 2×8; Goblet Squat 2×8; Plank 2×30s | 2 / 2 | 3 weeks | awaiting physio |
 | `shoulderFlex` | your arms not reaching fully overhead | test: your overhead reach check | Wall Slide 2×10; Thoracic Extension on Roller 2×8; Serratus Punch 2×12 | 2 / 3 | 4 weeks | awaiting physio |
 | `thoracicRot` | your upper back not turning much | test: your rotation check | Open Book Rotation 2×8/side; Thoracic Extension on Roller 2×8 | 1 / 3 | 4 weeks | awaiting physio |
 | `hipIR` | your hips not turning in much | test: your hip rotation check | Hip Circles (prone) 2×8/side; Standing Hip Circles 2×8/side | 1 / 3 | 4 weeks | awaiting physio |
+
+### 5b. Camera cues that add no exercise, on purpose
+
+Every camera cue has a route (`tests/fault-routes.test.mjs`). The cues below are technique points fixed by the spoken cue, so no corrective is added. [J]: the coach should confirm the split. Lower-back rounding (`backRound`) is read only with the iPhone's 3D tracking, and its notice says so.
+
+| Kind | Why no exercise is added | Cues |
+|---|---|---|
+| range | How far the rep goes. The cue fixes it on the next rep. | sq_depth, sq_lockout, ht_lockout, pu_depth, rdl_short, rdl_lockout, oly_extension, lu_depth, cu_squeeze, cu_extend, pr_lockout, row_short, row_reach, vp_short, vp_hang, bp_depth, bp_lockout, dip_depth, dip_deep, dip_lockout, tri_lockout, raise_low, raise_high, rr_low, calf_high, cr_short, lr_high, ke_lockout, kf_short, kf_extend |
+| setup | Where the feet, hands or seat are. Set up again and it is gone. | sq_feet, fsq_elbows, ht_feet_far, ht_feet_close, pu_hands, oly_hips_low, oly_shoulders, lu_stride, lu_front_shin, pr_stack, row_angle, bp_legs, bp_butt, bp_seat, bp_scap, fly_bend |
+| momentum | Swinging the weight. The cue, or a lighter weight, fixes it. | cu_body, cu_swing, row_body, tri_elbow, tri_body, raise_body, raise_swing, rr_lean, rr_tilt |
+| head | Head position. A cue, not an exercise. | pu_head, rdl_head, bp_head, bp_seat_head, pl_head |
+| path | The path of the bar or the order of the pull. Coached with the cue and practice sets. | rdl_bar, rdl_arms, rdl_locked, rdl_squat, oly_arms, oly_bar_away, oly_early_arms |
 
 ## 6. Load and readiness thresholds (`js/loadone.js`, `js/load.js`)
 
@@ -147,6 +159,9 @@ All [J]. A camera cue becomes a corrective only when seen on 2+ reps and 30%+ of
 | `load.estimate-rehab` | A rehab session counts as 20 min at effort 3/10, flagged as an estimate. Not sent to a coach. | [J] |
 | `ready.short-sleep` | Under 6 h of sleep: a line offering a lighter session. It does not force one (PMID 33144349). | [J] cut-off |
 | `combine.leg-gap` | A left-right single-leg jump gap over 15% is put first in the Combine profile. | [J]: the 15% line has no evidence base (PMID 28767317). |
+| `jump.average` | Jump tests are tracked by the average of the day's jumps, not the best. Older best-only records are kept apart and never compared with averages. | PMID 27663764 (abstract) |
+| `coach.full-session` | Coach view: a day counts as a full session at 6 working sets or more, or 20 minutes or more of cardio or a class. Less is a short session, shown apart. Never called missed. | [J] |
+| `plan.acsm-check` | The History view checks the plan against: size 10+ sets a week per muscle; strength 80%+ of best, 2 to 3 sets, 2+ sessions a week. It reports; it changes nothing. "80% is about 8 reps or fewer" is [J]. | PMID 41843416 (abstract) |
 
 ## 7. Running (`js/run-guard.js`, `js/run-offer.js`, `js/running.js`, `js/hybrid.js`)
 

@@ -31,6 +31,11 @@ export const DAY_MS = 86400000;
 export const MIN_REPEAT_DAYS = 1; // [J]
 export const STREAK_HINT = 2;     // [J]
 export const CAMERA_LINE = 'Phone-camera readings are estimates. They have not been checked against lab equipment.';
+// Said wherever a joint angle is shown (build 2, 23 Dec 2026). One phone camera reads a flat picture of a body that
+// moves in three directions. Studies of single-camera knee angles in fast movements report errors of 15 to 25 degrees
+// (Yue 2026, PMID 42976294, as recorded in docs/audit/2026-12-22). The app's own readings have not been compared
+// with lab equipment, so the line makes no claim about size of error for this app. No "accurate", no "validated".
+export const ANGLE_LINE = 'Angles from one phone camera are rough estimates. They have not been checked against lab equipment and can be many degrees out.';
 
 const fin = Number.isFinite;
 const pad = n => String(n).padStart(2, '0');
