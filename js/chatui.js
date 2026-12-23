@@ -21,6 +21,7 @@ import { replyLang, slang, SLANG_KIND, rtlLines } from './assist-i18n.js';
 import { saysDislike } from './dietvoice.js';
 import { parseMeal } from './foodtext.js';
 import { readFlags } from './cycle/flags.js';
+import * as AP from './assistant-policy.js'; // the one shared safety and intent policy, and the honest "nobody is connected" wording (23 Dec 2026)
 import { chatGuard } from './supplements.js'; // the shared dose gate on every assistant reply (20 Dec 2026)
 export { DEMO_CHAT };
 
@@ -39,7 +40,7 @@ export const voiceEndpoint = () => CHAT.voiceEndpoint || (base() ? base().replac
 // recogniser behind the scenes (there is no Urdu one) and always comes out as Roman Urdu.
 export const MIC_LANGS = [['ur-PK', 'Urdu · اردو'], ['en-IN', 'English'], ['ar-AE', 'Arabic · العربية']];
 
-let X, rows = [], open = false, pollT = null, waitUntil = 0, rec = null, spoken = new Set();
+let X, rows = [], open = false, pollT = null, waitUntil = 0, rec = null, spoken = new Set(), viaVoice = false;
 let sendKey = null; // { body, key } of a message whose send failed: the next try of the same words reuses the key
 /** x: { cloud (or null), S, persist, toast } */
 export function initChat(x) {
@@ -165,13 +166,13 @@ export async function checkReplies() {
 function render() {
   const who = r => r.sender === 'coach' ? `<span class="chat-who qk">${esc(coachName())}</span>` : r.sender === 'assistant' ? `<span class="chat-who">${esc(botName())}</span>` : '';
   const body = $('#chatThread');
-  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.undo && !r.undone ? `<button type="button" class="chat-go ghost" data-chatundo="${esc(r.id)}">Undo</button>` : r.undone ? `<span class="muted small">${esc(r.undone)}</span>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
-    : `<p class="muted small chat-empty">Ask anything about your food, training or plan, in any language. Type, or tap 🎤 and talk. Anything about pain, injuries, medicine or payments goes straight to ${esc(coachName())}.</p>`;
+  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.sender === 'assistant' ? `<span class="muted small chat-auto">${esc(AP.AUTOMATED_LABEL)}</span>` : ''}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.undo && !r.undone ? `<button type="button" class="chat-go ghost" data-chatundo="${esc(r.id)}">Undo</button>` : r.undone ? `<span class="muted small">${esc(r.undone)}</span>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
+    : `<p class="muted small chat-empty">${esc(AP.chatEmpty({ live: live(), coachName: coachName() }))}</p>`;
   const last = rows[rows.length - 1], waiting = Date.now() < waitUntil && last?.sender === 'client';
   // No reply yet (the server is busy or down): the message is safe, and QK sees every chat.
   const stale = !waiting && last?.sender === 'client' && Date.now() - Date.parse(last.created_at) > 45e3;
   $('#chatTyping').hidden = !waiting && !stale;
-  $('#chatTyping').textContent = waiting ? `${botName()} is typing…` : `Sent. ${coachName()} sees every chat; you'll get a reply here.`;
+  $('#chatTyping').textContent = waiting ? `${botName()} is typing…` : `Sent to the coach's server. No reply yet.`;
   body.scrollTop = body.scrollHeight;
   // Voice replies on: read out each new reply once.
   if (X.S.chatSpeak && open) { const fresh = rows.filter(r => r.sender !== 'client' && !spoken.has(r.id) && Date.now() - Date.parse(r.created_at) < 120e3); fresh.forEach(r => spoken.add(r.id)); if (fresh.length) play(fresh[fresh.length - 1]); }
@@ -192,8 +193,8 @@ function postNotes() {
 }
 async function openChat() {
   open = true; $('#chatSheet').hidden = false; $('#chatBotName').textContent = botName(); // the fab says "Chat with Muhammad": the sheet's title matches (UX sweep, 2026-12-05)
-  $('#chatNote').textContent = live() ? `${botName()}, ${coachName()}'s assistant, replies straight away, in your language, from what the app knows about you. ${coachName()} reads every chat and replies himself when it matters.`
-    : `${botName()}, QK's assistant, replies straight away. Anything medical or personal goes to QK, and he replies himself.`;
+  // 23 Dec 2026: who answers, who else can read it and where it is kept. With no coach connected it says so (it used to say "goes to QK").
+  $('#chatNote').textContent = AP.chatNote({ live: live(), botName: botName(), coachName: coachName() });
   try { await load(); } catch (e) { X.toast(`Couldn't load the chat: ${e.message}`); }
   rows.forEach(r => spoken.add(r.id)); // don't read out old messages on open
   postNotes();
@@ -226,8 +227,13 @@ async function send() {
   // Help numbers follow the Help Now country (13 Dec 2026 review, mind.md M02).
   const country = helpCountryOf(X.S);
   const route = preRoute(text, {age:X.S.profile?.age, country});
-  if (route.reason==='Feeling unsafe' || route.reason==='Red flag' || route.kind==='support') {
+  // 23 Dec 2026: the one shared policy reads the words before anything else (js/assistant-policy.js). A message that
+  // sounds distressed is now answered here, first: before this it could be answered by a food log, a setting change or
+  // a "where is X" reply further down. The reply is the same fixed text as before (preRoute's soft check).
+  const pol = AP.screen(text, { source: viaVoice ? 'voice-transcript' : 'typed' }); viaVoice = false;
+  if (route.reason==='Feeling unsafe' || route.reason==='Red flag' || route.kind==='support' || (route.kind==='check' && pol.safety)) {
     const answer = offlineReply(text,{age:X.S.profile?.age,coachName:coachName(),country});
+    if (!live()) answer.body = AP.honestReply(answer.body, { coachName: coachName() }); // nobody is connected: never "flagged for QK"
     rows.push(mine, {id:'local-help-'+Date.now(),sender:'assistant',body:answer.body,created_at:new Date().toISOString()});
     waitUntil=0;render();
     if (!live()) { store.set(DEMO_CHAT, rows.slice(-100)); return; }
@@ -387,16 +393,22 @@ function listen() {
   if (!canListen()) return X.toast('Voice typing isn\'t available in this browser. Use the 🎤 on your keyboard instead.');
   if (listening() && btn.classList.contains('listening')) { stopListening(); return; }
   stopAudio();
-  const before = $('#chatText').value.trim();
+  const before = $('#chatText').value.trim(); let unsure = false;
   btn.classList.add('listening'); btn.setAttribute('aria-pressed', 'true');
   // js/listen.js: never stuck after the first use; sends when you stop talking.
   listenOnce({
     lang: $('#chatMicLang').value, pauseMs: 3000, // done after a 3-second pause, or a tap (QK, 2026-11-30)
     // No iPhone listens in Urdu: it hears Hindi and writes Hindi letters, so Urdu comes back as Roman Urdu.
     // Whichever language won, Hindi letters become Roman Urdu.
-    onText: text => { text = hindiToRoman(text); $('#chatText').value = [before, text].filter(Boolean).join(' '); },
+    // 23 Dec 2026 (js/assistant-policy.js): each piece of speech is screened as it arrives. Words that match a crisis or
+    // an urgent body sign are sent for their help reply at once, without waiting for the rest. When the phone's own
+    // guesses disagree, the words stay in the box to be checked instead of being sent.
+    onText: (text, final, alts = []) => { text = hindiToRoman(text); $('#chatText').value = [before, text].filter(Boolean).join(' ');
+      const pol = AP.screen($('#chatText').value, { source: 'voice-transcript', partial: !final, confidence: final ? AP.confidenceFrom(text, (alts || []).map(hindiToRoman)) : null });
+      unsure = pol.lowConfidence && !pol.safety;
+      if (pol.safety?.level === 'crisis' || pol.safety?.level === 'urgent-body') { viaVoice = true; stopListening(); send(); } },
     onError: () => X.toast('Couldn\'t hear that. Try again, or type it.'),
-    onEnd: () => { btn.classList.remove('listening'); btn.setAttribute('aria-pressed', 'false'); if ($('#chatText').value.trim() && $('#chatText').value.trim() !== before) send(); },
+    onEnd: () => { btn.classList.remove('listening'); btn.setAttribute('aria-pressed', 'false'); if ($('#chatText').value.trim() && $('#chatText').value.trim() !== before) { if (unsure) { X.toast('Check the words, then send.'); $('#chatText').focus(); } else { viaVoice = true; send(); } } },
   });
 }
 
@@ -441,7 +453,7 @@ function demoReply(text) {
     all.push({ id: Date.now(), sender: 'client', body: text, created_at: now, ...(reason ? { flagged: reason } : {}) });
     const last = [...all].reverse().find(m => m.sender !== 'client')?.kb || null;
     const r = offlineReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], coachName: 'QK', last, age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match', country: helpCountryOf(X.S) });
-    all.push({ id: Date.now() + 1, sender: 'assistant', body: r.body, ...(r.entry ? { kb: r.entry } : {}), created_at: new Date().toISOString() });
+    all.push({ id: Date.now() + 1, sender: 'assistant', body: AP.honestReply(r.body, { coachName: 'QK' }), ...(r.entry ? { kb: r.entry } : {}), created_at: new Date().toISOString() }); // 23 Dec 2026: no coach is connected here, so the reply never says it was shown to one
     store.set(DEMO_CHAT, all.slice(-100)); rows = all; waitUntil = 0; render();
   }, 700);
 }

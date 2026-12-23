@@ -47,8 +47,8 @@ export const CONDITIONS = Object.freeze([
   { id: 'meds', label: 'Regular medicine', about: 'Takes a medicine regularly.', ask: false },
 ]);
 export const CONDITION_IDS = Object.freeze(CONDITIONS.map(c => c.id));
-const ALIAS = { pcos: 'pmos' }; // PCOS was renamed PMOS in 2026 (js/supplements.js cleanFlags)
-const norm = id => ALIAS[id] || id;
+import { canonicalId } from './condition-alias.js'; // 23 Dec 2026: PCOS, PCOD and PMOS are one id ('pmos'); every other id is returned unchanged
+const norm = id => canonicalId(id);
 const hasText = m => (typeof m === 'string' ? m.trim().length > 0 : Array.isArray(m) ? m.some(x => String(x ?? '').trim()) : false);
 
 // A yes is true or any text other than a written no: a stored 'no' or 'false' must never read as a declared condition.

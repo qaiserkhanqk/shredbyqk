@@ -9,7 +9,7 @@
 
 /** Screens that show photos of the person, and the face-lock area that covers them (js/lock.js). Deep links, restored
  *  routes and notifications go through tab() in js/app.js, which asks this before opening a screen. */
-export const LOCKED_SCREENS = Object.freeze({ skin: 'photos', skincheck: 'photos', skinroutine: 'photos', hair: 'photos', scalp: 'photos', scan: 'photos', cycle: 'cycle' });
+export const LOCKED_SCREENS = Object.freeze({ skin: 'photos', skincheck: 'photos', skinroutine: 'photos', hair: 'photos', scalp: 'photos', scan: 'photos', cycle: 'cycle', skinhair: 'photos' });
 export const lockAreaFor = id => LOCKED_SCREENS[id] || null;
 
 /**

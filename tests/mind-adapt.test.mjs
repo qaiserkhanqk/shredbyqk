@@ -50,7 +50,11 @@ check('two weeks: days older than 14 do not count', M.lowFortnight(log([1, 1, 1,
 { const S = { moodLog: log([4, 4, 4, 4, 4, 4, 4, 4, 3], { notes: { 0: "can't stop thinking about work" } }) };
   check('a worried note → worry time', M.offer(S, NOW)?.id === 'worry');
   check('Roman Urdu note ("bohat fikar ho rahi hai") → worry time', M.ruminationIn('bohat fikar ho rahi hai') && M.ruminationIn('overthinking again') && !M.ruminationIn('good session, legs tired'));
-  check('a worried journal line passed by the caller also counts', M.offer(S0([4, 4, 4, 4, 4, 4, 4, 4, 4]), NOW, { journalText: 'what if I fail the exam' })?.id === 'worry'); }
+  // 23 Dec 2026, deliberate change (master brief section 10 item 3): a private journal entry may lead to a suggestion
+  // only when the member switched that on (S.prefs.journalAnalysis, off by default; js/journal-bounds.js). The old check
+  // expected the entry to count with no opt-in. Now: off = it does not count, on = it counts as before.
+  check('a worried journal line does not count unless the member allowed it', M.offer(S0([4, 4, 4, 4, 4, 4, 4, 4, 4]), NOW, { journalText: 'what if I fail the exam' })?.id !== 'worry');
+  check('with the journal opt-in on, a worried journal line passed by the caller counts', M.offer({ ...S0([4, 4, 4, 4, 4, 4, 4, 4, 4]), prefs: { journalAnalysis: true } }, NOW, { journalText: 'what if I fail the exam' })?.id === 'worry'); }
 { const S = S0([4, 4, 4, 4, 4, 4, 2, 4, 2, 2]), o = M.offer(S, NOW);
   check('low on 3 of the last 5 check-ins → one small step', o?.id === 'step' && o.why === 'low-run' && /3 of your last 5/.test(o.body), JSON.stringify(o?.body));
   const o2 = M.offer(S0([4, 4, 4, 4, 5, 4, 4, 4, 4, 2]), NOW);

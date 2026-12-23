@@ -50,3 +50,30 @@ Her own history, shown inside the "Your cycles at a glance" fold. Code: `js/cycl
 ## Not changed
 
 Phase education text, the premenstrual pattern rule, period estimates, pregnancy and midlife modes, and the existing doctor checks keep their current wording and their `awaiting_clinician_review` status.
+
+## Hygiene guide topics awaiting reviewed wording
+
+Added 23 Dec 2026 (master brief, section 08 D, journey 11). Code: `js/hygiene-guide.js` `TOPICS`, `REVIEWED` (empty).
+The app holds the topic titles only. No guidance text has been written, in English or Urdu. Until a topic id is in
+`REVIEWED` and has wording, the screen shows "This guide is being checked by a health professional" and a link to the
+source page. The screen is titled "Care guides". It asks for no photo, stores nothing, and sends nothing.
+
+For each topic we need: reviewed wording in plain English (reading age about 10), reviewed Urdu wording (using "aap"),
+the age range it suits, and where to send a member for urgent and for routine care (reviewed separately).
+
+| Topic id | Title | Urdu title (title only) | Source page to review against | Status |
+|---|---|---|---|---|
+| `firstPeriods` | First periods | پہلی ماہواری | NHS, https://www.nhs.uk/conditions/periods/ | **Waits for reviewed wording.** |
+| `products` | Period products | ماہواری کی مصنوعات | NHS, https://www.nhs.uk/conditions/periods/ | **Waits for reviewed wording.** |
+| `changingWashing` | Changing and washing | تبدیل کرنا اور دھونا | WHO, https://www.who.int/news-room/fact-sheets/detail/menstrual-health | **Waits for reviewed wording.** |
+| `reusable` | Reusable products | دوبارہ استعمال ہونے والی مصنوعات | WHO, https://www.who.int/news-room/fact-sheets/detail/menstrual-health | **Waits for reviewed wording.** |
+| `disposal` | Disposal | استعمال کے بعد پھینکنا | WHO, https://www.who.int/news-room/fact-sheets/detail/menstrual-health | **Waits for reviewed wording.** |
+| `exerciseSwimming` | Exercise and swimming | ورزش اور تیراکی | NHS, https://www.nhs.uk/conditions/periods/ | **Waits for reviewed wording.** |
+| `schoolTravel` | School and travel | اسکول اور سفر | WHO, https://www.who.int/news-room/fact-sheets/detail/menstrual-health | **Waits for reviewed wording.** |
+| `skinIrritation` | Skin irritation | جلد کی جلن | NHS, https://www.nhs.uk/conditions/periods/ | **Waits for reviewed wording.** |
+| `getHelp` | When to get help | آپ مدد کب لیں | NHS, https://www.nhs.uk/conditions/periods/ | **Waits for reviewed wording.** |
+
+The source pages were named in the brief. Nobody has yet checked that each page covers its topic: the reviewer should
+say which page, or a better one, each topic should link to. The Urdu titles also need a native reader's check.
+
+Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject

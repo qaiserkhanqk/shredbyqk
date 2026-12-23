@@ -3,6 +3,7 @@
 import * as CC from './cycle-care.js';
 import * as CS from './cycle/status.js';
 import { healthFlagsOf } from './health-profile.js';
+import { fuelHeld } from './nutrition-targets.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let X = null, answered = { day: null, skip: [] };
@@ -35,7 +36,11 @@ export async function today(now = Date.now()) {
   if (c.energy?.kind === 'ask' && energySaid != null) c.energy = null;
   const hard = CC.hardDay({ day: c.day, extras: m?.x || {}, mood: m?.mood ?? null, energy: energySaid, flags: healthFlagsOf(S), situation: c.situation });
   const blood = CC.bloodTestPrompt(c.recent, c.today);
-  let fuel = null; try { const le = loadAndEnergy(S, now); fuel = CC.fuelCheck({ noPeriodDays: c.noPeriodDays, deficit: !!X.deficit?.(), loadHigh: !!le.load?.high, energyLow: !!le.energy?.low }); } catch { fuel = null; }
+  // 23 Dec 2026 (master brief section 12 C): the hold must not switch itself off. Once Food has ended the cut because
+  // of this signal, deficit() reads false (the target now sits at the everyday level), so the next read here dropped the
+  // signal and Food put the cut back: the day's calories swapped between the two numbers on every tab visit. A cut that
+  // is only absent because of this hold still counts as a cut. It ends when a period is logged or tracking stops.
+  let fuel = null; try { const le = loadAndEnergy(S, now); fuel = CC.fuelCheck({ noPeriodDays: c.noPeriodDays, deficit: !!X.deficit?.() || fuelHeld(), loadHigh: !!le.load?.high, energyLow: !!le.energy?.low }); } catch { fuel = null; }
   CC.setSnapshot({ day, kinds: hard?.kinds || [], fuel, blood: !!blood });
   const offerAnswered = brainAnswered(S, day) || c.done || CC.offerDoneToday(day);
   const card = CC.careCard({ energy: c.done ? null : c.energy, hard: c.done && !hard?.doctorNow ? null : hard, blood, fuel, doctorChecks: c.doctorChecks, brainAnswered: offerAnswered });

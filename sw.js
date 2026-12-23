@@ -2,7 +2,7 @@
 // 22 Dec 2026 (docs/roadmap/reliability.md): app code is served from the installed build; a new build is fetched
 // whole in the background and takes over when the page says it is safe (was network-first, which downloaded the app
 // again on every open and could mix old and new files). Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v323';
+const CACHE = 'shred-qk-v324';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/studio-shell.js', // QK Studio preview gate (20 Dec 2026). css/studio.css, fonts/inter and img/studio are not
@@ -49,6 +49,7 @@ const SHELL = [
   'js/talk.js',
   'js/membership.js',
   'js/talk-ui.js',
+  'js/assistant-policy.js', 'js/voice-note.js', 'js/voice-note-ui.js', 'js/journal-bounds.js',
   'js/rehab-imaging.js',
   'js/rehab-imaging-ui.js',
   'js/rehab-scan-rules.js',
@@ -295,6 +296,7 @@ const SHELL = [
   'js/move-contract.js',
   'js/pair-session.js',
   'js/plan-ledger.js',
+  'js/decision.js', 'js/decision-ui.js', // 23 Dec 2026: one dated decision; the 45 → 20 minute sheet (master brief §06)
   'js/move-ui.js', 'js/skeleton3d.js', 'js/muscles3d.js', 'js/anatomy-4d.js', 'js/anatomy-viewer.js', 'js/anatomy-viewer-ui.js', 'js/gut.js', 'js/organs.js', 'js/organs3d.js', 'js/bowl.js', 'js/bowl-ui.js', 'js/gutguide.js', 'js/gutguide-ui.js', 'js/fooddepth.js', 'js/foodcam-ui.js', 'js/portion.js', 'js/replay-pose.js',
   'js/coach-move.js',
   'js/move-preview.js',
@@ -566,6 +568,13 @@ const SHELL = [
   'js/cycle/skintags.js',
   'js/hair.js',
   'js/hair-ui.js',
+  'js/skin-entry.js',
+  'js/skin-entry-ui.js',
+  'js/skin-compare.js',
+  'js/skin-escalation.js',
+  'js/visit-summary.js',
+  'js/hygiene-guide.js',
+  'js/condition-alias.js',
   'js/scalp.js',
   'js/scalp-ui.js',
   'js/longevity-plan.js',

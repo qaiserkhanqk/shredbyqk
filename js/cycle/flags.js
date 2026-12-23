@@ -50,7 +50,7 @@ export function setFlag(name, on, storage = globalThis.localStorage) {
    periods, a default switch or an earlier "yes" to tracking is NOT research permission. States:
    'new' (never asked: off, offered once), 'yes', 'declined' (never on: off, not nagged), 'withdrawn' (was on: off).
    Withdrawing turns the features off; her own period and symptom records are kept (deleting them is a separate choice). */
-export const RESEARCH_FLAGS = Object.freeze(['patternInsights', 'symptomForecast', 'lhTests', 'temperatureEstimate', 'temperatureResearch', 'learnedSleepTiming', 'planAhead']); // planAhead (22 Dec 2026): research-labelled, so it needs the research agreement like the rest
+export const RESEARCH_FLAGS = Object.freeze(['patternInsights', 'symptomForecast', 'lhTests', 'temperatureEstimate', 'temperatureResearch', 'learnedSleepTiming', 'planAhead', 'premenstrualPatterns']); // planAhead (22 Dec 2026): research-labelled, so it needs the research agreement like the rest. premenstrualPatterns (23 Dec 2026, master brief 12 C, tests/master12-c-cycle.test.mjs C23, C24): its card is headed "research" but it ran before she was asked, after she declined and after she withdrew. It now follows the same rule; her diary is untouched.
 export function researchState(s) {
   if (s?.consent?.research) return 'yes';
   const last = (s?.consent?.log || []).filter(l => /^research:/.test(l.change)).at(-1);

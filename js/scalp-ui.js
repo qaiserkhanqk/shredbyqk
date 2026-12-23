@@ -9,6 +9,8 @@ import { readProtoFlags } from './proto-flags.js';
 import { SEE_WHO } from './beauty/focus.js';
 import { planHTML, resultHTML } from './longevity-plan.js';
 import * as P from './scanprivacy.js';
+import * as CMP from './skin-compare.js'; // 23 Dec 2026: one guard for every photo comparison (view, light, quality, camera, coverings)
+import { fallbackHTML } from './skin-entry.js'; // 23 Dec 2026: an unreadable photo never reassures; Log manually and Get help beside Retake
 import * as FS from './skinscan.js'; // raw-pixel repeated-frame test, shared with the face scan // camera session, auto-stop and clean-up shared with the face scan (QK final brief §5, 19 Dec 2026)
 import { guideHTML } from './photo-guide.js'; // 23 Dec 2026: light, distance and framing, before the camera opens
 
@@ -224,7 +226,7 @@ function restoreDraft(d) {
 }
 function poorShot(text) {
   dropShot(); const el = $('#spReview'); el.hidden = false;
-  el.innerHTML = `<p class="small" role="status" id="spPoor" style="margin:0"><b>${esc(text)}</b></p><p class="muted small" style="margin:0">Nothing was saved.</p><button type="button" class="cta" data-spretake id="spRetake">Retake</button>`;
+  el.innerHTML = `<p class="small" role="status" id="spPoor" style="margin:0"><b>${esc(text)}</b></p><p class="muted small" style="margin:0">Nothing was saved.</p><button type="button" class="cta" data-spretake id="spRetake">Retake</button>${fallbackHTML('sp')}`;
   const rp = $('#spResultPlan'); if (rp) rp.hidden = false;
   el.scrollIntoView?.({ block: 'start' });
 }
@@ -280,7 +282,8 @@ function renderPlan() {
   const latest = [...s.scans].sort((a, b) => a.at - b.at).pop() || null;
   if (!latest) { el.innerHTML = ''; return; }
   // The newest crown or parting scan only. If it could not be read, say so; an older reading is never shown in its place.
-  const now = SC.skinNow(s.scans), prev = SC.skinBefore(s.scans, now.scan), ro = SC.readout(now.scan?.view || view, null, now.skin || (now.why ? { why: now.why } : null), {});
+  const now = SC.skinNow(s.scans), prev0 = SC.skinBefore(s.scans, now.scan), prev = prev0 && CMP.merge(SC.comparable(prev0, now.scan), CMP.comparable(CMP.fromScalp(prev0), CMP.fromScalp(now.scan))).ok ? prev0 : null, // 23 Dec 2026: no "since" line from a pair that is not fair to compare
+    ro = SC.readout(now.scan?.view || view, null, now.skin || (now.why ? { why: now.why } : null), {});
   const ch = Object.fromEntries((prev ? SC.skinChange(prev, now.scan) : []).map(c => [c.id, `${c.text.replace(/^[^:]+: /, '').replace(/\.$/, '')} since ${day(prev.at)}`]));
   const tiles = [
     ...ro.lines.filter(l => ['flakes', 'shine', 'tone'].includes(l.id)).map(l => ({ id: l.id, label: l.label, value: l.word, change: ch[l.id] })),
@@ -300,7 +303,7 @@ async function save() {
   const id = `s${Date.now()}`, blob = await new Promise(r => shot.canvas.toBlob(r, 'image/jpeg', 0.85));
   if (!blob) return X.toast('Couldn\'t save the photo on this phone. Try again.');
   try { await put(id, blob); } catch { return X.toast('Couldn\'t save the photo on this phone. Check there is free space.'); }
-  s.scans.push(SC.record({ id, view, q: shot.q, measures: shot.est || {}, skin: shot.skin, wash: $('#spWash')?.value, partSide: $('#spPart')?.value || null, ratings, flags }));
+  s.scans.push({ ...SC.record({ id, view, q: shot.q, measures: shot.est || {}, skin: shot.skin, wash: $('#spWash')?.value, partSide: $('#spPart')?.value || null, ratings, flags }), method: shot.source || null }); // method: 'auto' | 'camera' | 'file' (23 Dec 2026)
   // Red flags also go into the hair profile, so the Hair page shows the same doctor card.
   if (flags.length) { const h = beauty(X.S).hair; h.profile ||= {}; for (const f of flags) if (![].concat(h.profile.other || []).includes(f)) h.profile = H.toggle(h.profile, 'other', f); }
   X.persist(); dropShot(); $('#spReview').hidden = true;
@@ -316,15 +319,15 @@ async function renderCompare() {
   const s = st(), xs = s.scans.filter(x => x.view === view).sort((a, b) => a.at - b.at), el = $('#spCompare');
   if (xs.length < 2) { el.innerHTML = `<div class="card-head"><b>Compare</b></div><p class="muted small" style="margin:0" id="spCmpNeed">After two photos of this view, slide between them here.${xs.length ? ' One saved so far.' : ''}</p>`; return; }
   const a = xs.find(x => x.id === cmp.a) || SC.pastFor(s.scans, view), b = xs.find(x => x.id === cmp.b) || xs[xs.length - 1];
-  const [ua, ub] = await Promise.all([urlOf(a.id), urlOf(b.id)]), c = SC.comparable(a, b), ch = c.ok ? SC.skinChange(a, b) : []; // words only; no scalp-showing or width numbers (19 Dec 2026)
+  const [ua, ub] = await Promise.all([urlOf(a.id), urlOf(b.id)]), c = CMP.merge(SC.comparable(a, b), CMP.comparable(CMP.fromScalp(a), CMP.fromScalp(b))), ch = c.ok ? SC.skinChange(a, b) : []; // words only; no scalp-showing or width numbers (19 Dec 2026)
   const opts = sel => xs.map(x => `<option value="${x.id}" ${x.id === sel.id ? 'selected' : ''}>${day(x.at)}</option>`).join('');
   el.innerHTML = `<div class="card-head"><b>Compare</b><span class="muted small">${esc(SC.viewById(view).short)}</span></div>
     <div class="row" style="gap:8px"><label class="field" style="flex:1">Earlier<select id="spA">${opts(a)}</select></label><label class="field" style="flex:1">Later<select id="spB">${opts(b)}</select></label></div>
     <div class="row" style="gap:8px"><button type="button" class="mchip${cmp.mode === 'slide' ? ' on' : ''}" aria-pressed="${cmp.mode === 'slide'}" data-spmode="slide">Slider</button><button type="button" class="mchip${cmp.mode === 'side' ? ' on' : ''}" aria-pressed="${cmp.mode === 'side'}" data-spmode="side">Side by side</button></div>
-    ${cmp.mode === 'slide' ? `<div class="sp-slide" id="spSlide"><img src="${ub}" alt="Later photo, ${day(b.at)}"><img class="sp-top" id="spTop" src="${ua}" alt="Earlier photo, ${day(a.at)}" style="clip-path:inset(0 50% 0 0)"><span class="sp-div" id="spDiv" style="left:50%"></span><span class="sp-tag sp-l">${day(a.at)}</span><span class="sp-tag sp-r">${day(b.at)}</span></div>
+    ${!c.ok ? '' : cmp.mode === 'slide' ? `<div class="sp-slide" id="spSlide"><img src="${ub}" alt="Later photo, ${day(b.at)}"><img class="sp-top" id="spTop" src="${ua}" alt="Earlier photo, ${day(a.at)}" style="clip-path:inset(0 50% 0 0)"><span class="sp-div" id="spDiv" style="left:50%"></span><span class="sp-tag sp-l">${day(a.at)}</span><span class="sp-tag sp-r">${day(b.at)}</span></div>
       <input type="range" id="spRange" min="0" max="100" value="50" aria-label="Slide between the earlier and later photo">`
       : `<div class="sk-pair" id="spSide"><figure><img src="${ua}" alt="Earlier photo, ${day(a.at)}"><figcaption class="muted small">${day(a.at)}</figcaption></figure><figure><img src="${ub}" alt="Later photo, ${day(b.at)}"><figcaption class="muted small">${day(b.at)}</figcaption></figure></div>`}
-    ${c.ok ? '<p class="small ok" style="margin:0" id="spCmpOk">✓ Taken the same way: fair to compare.</p>' : `<div id="spCmpWarn"><p class="small hot" style="margin:0">Not taken the same way, so differences may be the photo, not your hair:</p><ul class="sk-list">${c.reasons.map(r => `<li class="small">${esc(r)}</li>`).join('')}</ul></div>`}
+    ${c.ok ? '<p class="small ok" style="margin:0" id="spCmpOk">✓ Taken the same way: fair to compare.</p>' : CMP.blockedHTML(c.reasons, { id: 'spCmpWarn', retake: 'data-spretake', pick: 'data-sppick' })}${c.note ? `<p class="muted small" style="margin:0" id="spCmpSameDay">${esc(c.note)}</p>` : ''}
     ${ch.length ? `<div class="sp-est" id="spChange"><span class="eyebrow">What changed in view</span>${ch.map(x => `<p class="small" style="margin:0" data-change="${x.id}">${esc(x.text)}</p>`).join('')}<p class="muted small" style="margin:0">${esc(SC.SPECKS_LIMIT)} Light, wash day and styling change these too.</p></div>` : ''}
     <p class="small" style="margin:0">${esc(SC.CHANGE_NOTE)}</p>`;
 }
@@ -355,6 +358,7 @@ async function onClick(e) {
   if (t.closest('[data-sphist]')) return $('#spHistory')?.scrollIntoView?.({ block: 'start' });
   if (t.closest('[data-spsnap]')) return snap();
   if (t.closest('[data-spsave]')) return save();
+  if (t.closest('[data-sppick]')) { const a = $('#spA'); a?.scrollIntoView?.({ block: 'center' }); return a?.focus?.(); }
   if (t.closest('[data-spretake]')) { dropShot(); $('#spReview').hidden = true; $('#spResultPlan').hidden = false; return startCam(cam?.facing || 'back'); }
   if (t.closest('[data-spdiscard]')) { dropShot(); $('#spReview').hidden = true; $('#spResultPlan').hidden = false; return X.toast('Discarded. Nothing was saved.'); }
   const r = t.closest('[data-sprate]'); if (r) { const on = r.getAttribute('aria-pressed') !== 'true'; r.setAttribute('aria-pressed', on); r.classList.toggle('on', on); ratingsNow[r.dataset.sprate] = on; return renderNow(); }

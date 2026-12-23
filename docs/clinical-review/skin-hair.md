@@ -288,3 +288,35 @@ Reviewed by: ______________________  Registration: ____________  Date: _________
 5. Are the "see a dermatologist" lines complete? Is anything missing for darker skin tones, where redness is harder to see in a photo (PMIDs 35960806, 34550305, 34772649)?
 6. Should the photo scores be shown at all before they are tested against a dermatologist's grading on real members?
 7. Is the list of things she can tick in the shedding look-back complete and safely worded? Is 2 to 4 months the right window to show?
+
+## Escalation list awaiting clinician wording
+
+Added 23 Dec 2026 (master brief, section 08 E). Code: `js/skin-escalation.js` `CONCERNS`, `REVIEWED` (empty).
+The app holds a plain label for each concern and nothing else: wording, urgency and destination are empty. Until a
+concern id is in `REVIEWED`, the "When to get help" list shows the label and one general line: "If any of these is true
+for you, please see a doctor or dermatologist. This app cannot check it." No phone or helpline numbers are in the app.
+
+For each concern we need: the wording, how urgent it is (same day, within days, routine), where to send the member in
+the UAE and in Pakistan (reviewed separately), and anything that makes it an emergency.
+
+| Concern id | Plain label shown now | Wording | Urgency | Status |
+|---|---|---|---|---|
+| `lesion` | A mark, mole or spot that looks worrying or is changing | (empty) | (empty) | **Waits for a clinician.** |
+| `bleeding` | Bleeding you did not expect | (empty) | (empty) | **Waits for a clinician.** |
+| `suddenHairLoss` | Hair suddenly falling out, or bald patches | (empty) | (empty) | **Waits for a clinician.** |
+| `painOrFastChange` | Pain, or something changing fast | (empty) | (empty) | **Waits for a clinician.** |
+| `reaction` | A strong reaction to a product or medicine | (empty) | (empty) | **Waits for a clinician.** |
+| `severeMenstrual` | Very heavy or very painful periods | (empty) | (empty) | **Waits for a clinician.** |
+
+One rule applies now because it only adds care (`inconclusiveLine()`): when a photo is low quality or cannot be read,
+the result says "I can't assess that from this image. This is not a sign that things are fine. If you are worried, see
+a doctor or dermatologist." Please check this sentence too.
+
+Three follow-up questions on the "Log without a photo" path also apply now (`js/skin-entry.js` `FOLLOW_UPS`). A "yes"
+makes the one next action "See a doctor or dermatologist". They never remove care. The wording is ours [J]:
+
+- A mark or mole: "Has it changed in size, shape or colour, or does it bleed?"
+- Shedding or thinning: "Did it start suddenly, or is hair missing in patches?"
+- Irritation or scalp discomfort: "Is it painful, spreading or getting worse fast?"
+
+Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject

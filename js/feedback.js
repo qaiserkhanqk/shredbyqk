@@ -66,7 +66,9 @@ export class FeedbackCoach {
     for (const id of ids) this.streak[id] = (this.streak[id] || 0) + 1;
 
     // 3. Corrected a fault we just cued? Specific praise beats a generic count.
-    if (this.awaitingFix && !ids.has(this.awaitingFix.id)) {
+    // 23 Dec 2026 (master brief 12E): a rep the camera could not judge is missing evidence, not a fix. The cue stays
+    // open until a judged rep shows the fault gone; only then is the fix praised.
+    if (this.awaitingFix && !ids.has(this.awaitingFix.id) && ev.judged !== false && !ev.unsure) {
       const r = this.awaitingFix; this.awaitingFix = null;
       this.lastSummary = r.yes;
       return { text: this.countAloud ? `${countWord(reps)}. ${r.yes}` : r.yes, id: `yes_${r.id}`, priority: 'high' };
@@ -77,7 +79,10 @@ export class FeedbackCoach {
       this.saidFatigue = 2;
       return { text: 'Your reps have slowed right down. That\'s a great place to end the set. Quality over quantity.', id: 'vl40', priority: 'high' };
     }
-    if (vl >= 0.25 && this.saidFatigue < 1 && this.countAloud) {
+    // 23 Dec 2026 (master brief 12E): "two more" is never said on a rep that carries a fault or while a correction is
+    // still open; the correction below comes first. Reproduced: priority-one lean + 31% slowdown said "Two more strong reps".
+    const faulty = ev.faults.length > 0 || (ev.always?.length > 0) || !!this.awaitingFix;
+    if (vl >= 0.25 && this.saidFatigue < 1 && this.countAloud && !faulty) {
       this.saidFatigue = 1;
       return { text: `${countWord(reps)}. It\'s getting hard now. Two more strong reps.`, id: 'vl25', priority: 'high' };
     }

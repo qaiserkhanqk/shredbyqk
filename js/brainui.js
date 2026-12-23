@@ -9,6 +9,8 @@ import { faithOn } from './calm.js'; // 22 Dec 2026 (five-star, Mind): faith wor
 import * as RP from './readplay.js';
 import { band } from './scores.js';
 import { isCrisis, isDistress } from './muhammad-safety.js';
+import * as AP from './assistant-policy.js'; // the one shared safety and intent policy (23 Dec 2026)
+import * as JB from './journal-bounds.js'; // the four kinds of writing, the journal's opt-in, export and delete (23 Dec 2026)
 import * as UN from './urgent-note.js';
 import { crisisLine } from './safety.js';
 import { ayahUrls, RECITERS } from './sukoon.js';
@@ -1149,7 +1151,7 @@ export function openGratitude() {
   };
 }
 export function openJournal(start = 'free') { // start (22 Dec 2026, wind-down): the prompt to open on, e.g. 'tomorrow'
-  let prompt = RF.JOURNAL_PROMPTS.some(p => p.id === start) ? start : 'free';
+  let prompt = RF.JOURNAL_PROMPTS.some(p => p.id === start) ? start : 'free', justSaved = false, confirmWipe = false; // 23 Dec 2026: save state, delete-all (js/journal-bounds.js)
   const draw = () => {
     const r = getRF(), p = RF.JOURNAL_PROMPTS.find(x => x.id === prompt), notes = [...r.notes].reverse().slice(0, 20);
     openOverlay('Journal', `<div class="stack" id="jrBox">
@@ -1158,15 +1160,23 @@ export function openJournal(start = 'free') { // start (22 Dec 2026, wind-down):
       <textarea id="jrText" rows="7" maxlength="${RF.LIMITS.noteLen}" style="${TA_STYLE}" placeholder="Start writing…"></textarea>
       <p class="err small" id="jrErr" role="alert" hidden></p>
       <button class="cta" type="button" id="jrSave">Save</button>
+      ${JB.footerHTML({ on: JB.analysisAllowed(ctx.S), count: r.notes.length, saved: justSaved, confirmWipe })}
       <p class="muted small" style="margin:0">Only on this phone: not sent to QK or anywhere else. Writing helps some people a little and not others; a few days apart works better than every day. ${esc(RF.JOURNAL_CAUTION)}</p>
       ${notes.length ? `<span class="eyebrow">Earlier</span><div class="stack" style="gap:8px">${notes.map(n => `<div class="card stack" style="gap:4px"><span class="muted small">${new Date(n.at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="small" style="white-space:pre-wrap">${esc(n.text)}</span><button type="button" class="linkbtn" data-jdel="${n.id}" style="align-self:flex-start">Delete</button></div>`).join('')}</div>` : ''}</div>`);
     $('#jrBox').onclick = e => {
       const jp = e.target.closest('[data-jp]'), del = e.target.closest('[data-jdel]');
-      if (jp) { prompt = jp.dataset.jp; draw(); }
+      const jx = e.target.closest('[data-jx]')?.dataset.jx; // 23 Dec 2026: the member's own copy, delete all, and the analysis opt-in (off by default)
+      if (jx === 'export') { JB.download(JB.exportName(), JB.exportText(getRF())); ctx.toast('Copy saved to your files.'); }
+      if (jx === 'wipe') { confirmWipe = true; justSaved = false; draw(); }
+      if (jx === 'wipe-yes') { setRF(JB.deleteAll(getRF())); confirmWipe = false; justSaved = false; ctx.toast('All journal entries deleted from this phone.'); draw(); }
+      if (e.target.id === 'jrUse') { JB.setAnalysis(ctx.S, e.target.checked); ctx.persist?.(); }
+      if (jp) { prompt = jp.dataset.jp; justSaved = false; draw(); }
       if (del) { setRF(RF.deleteNote(getRF(), del.dataset.jdel)); draw(); }
-      if (e.target.id === 'jrSave') { try { const txt = $('#jrText').value; setRF(RF.addNote(getRF(), txt, prompt)); ctx.toast('Saved. Only on this phone.'); draw();
+      if (e.target.id === 'jrSave') { try { const txt = $('#jrText').value; setRF(RF.addNote(getRF(), txt, prompt)); ctx.toast('Saved. Only on this phone.'); justSaved = true; confirmWipe = false; draw();
         // A journal entry that sounds unsafe brings help up on the spot (launch brief §07). Nothing is sent or shared.
-        const flag = isCrisis(txt) ? 'crisis' : isDistress(txt) ? 'distress' : null;
+        // 23 Dec 2026: the same check, through the one shared policy (js/assistant-policy.js): a private entry gets the note
+        // check only, is never read for intent or suggestions, and the journal says the check runs (JOURNAL_CHECK_LINE).
+        const lvl = AP.screen(txt, { source: 'note', private: true, optIn: JB.analysisAllowed(ctx.S) }).safety?.level, flag = lvl === 'crisis' ? 'crisis' : lvl ? 'distress' : null;
         if (flag) { const n = document.createElement('div'); n.className = 'card stack mood-care'; n.id = 'jrSupport'; n.setAttribute('role', flag === 'crisis' ? 'alert' : 'status');
           n.innerHTML = flag === 'crisis' ? `<b>You don't have to go through this alone</b><p class="small" style="margin:0">If you're thinking about hurting yourself or ending your life, please call now: ${esc(crisisLine('en'))}.</p><div class="btn-row"><button type="button" class="cta" data-go="help">Help now</button></div>`
             : '<b>That sounds hard</b><p class="small" style="margin:0">Support is here if you want it.</p><div class="btn-row"><button type="button" class="ghost" data-go="help">I need support</button></div>';

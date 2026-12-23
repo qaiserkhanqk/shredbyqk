@@ -11,6 +11,9 @@ import { downloadJSON } from './diagnostics.js';
 import { PHYSICAL_GOALS } from './journey.js';
 import { isStudio } from './studio-shell.js';
 import * as AQ from './askqk.js';
+import * as AP from './assistant-policy.js'; // the one shared safety and intent policy (23 Dec 2026)
+import * as JB from './journal-bounds.js'; // one line per composer: what it is, who reads it, where it is kept
+import { renderVoiceNote } from './voice-note-ui.js'; // voice notes: private by default, an explicit Send
 
 let decideAsked = 0; // questions shown in this "Help me decide" thread (one at a time, js/talk.js)
 let X = null, mode = 'listen', last = null, lastText = '', editing = null, goalOpen = null, goalReply = null, goalPick = null, goalSummary = null;
@@ -51,7 +54,7 @@ export function renderTalk() {
   const S = X.S, now = Date.now();
   R.syncSupportPromise(S, now); R.purge(S, now);
   const st = supportState(S.mindShare, now), shared = R.list(S, now).filter(r => r.scope === 'share').length;
-  if (isStudio()) { root.innerHTML = studioTalkHTML(S, now, st, shared); return; } // QK Studio (20 Dec 2026): same ids and handlers
+  if (isStudio()) { root.innerHTML = studioTalkHTML(S, now, st, shared); renderVoiceNote(); return; } // QK Studio (20 Dec 2026): same ids and handlers
   root.innerHTML = `${askHTML()}
     <div class="card stack" id="talkSafety"><p class="small" style="margin:0"><b>In danger, or might hurt yourself?</b> Don't wait for a reply.</p>
       <button type="button" class="ghost sm" data-go="help">Help now</button></div>
@@ -61,14 +64,15 @@ export function renderTalk() {
       <div class="chip-wrap" role="group" aria-label="How can QK help?">${T.MODES.map(m => `<button type="button" class="chip${m.id === mode ? ' on' : ''}" data-tmode="${m.id}" aria-pressed="${m.id === mode}">${esc(m.label)}</button>`).join('')}</div>
       <p class="muted small" style="margin:0" id="talkNote">${esc(T.MODES.find(m => m.id === mode).note)}</p>
       ${mode === 'person' ? `<p class="small" style="margin:0" id="talkHours">${esc(T.staffingLine())}</p>${st && st !== 'withdrawn' ? `<p class="small" style="margin:0" id="talkAsked"><b>You asked for support.</b> ${esc(supportLine(S.mindShare, now, { signedIn: !!S.cloud?.session, online: navigator.onLine !== false }).replace(/call a number above/g, 'use Help now above'))}</p>` : ''}` : ''}
-      ${mode === 'plan' ? '' : `<label class="field">${mode === 'person' ? 'Anything you want to say first (stays on this phone)' : 'What\'s on your mind?'}<textarea id="talkText" rows="3" maxlength="1000" dir="auto"></textarea></label>`}
+      ${mode === 'plan' ? '' : `<label class="field">${mode === 'person' ? 'Anything you want to say first (stays on this phone)' : 'What\'s on your mind?'}<textarea id="talkText" rows="3" maxlength="1000" dir="auto"></textarea></label>${mode === 'person' ? '' : JB.kindHTML('ai', { kept: false })}`}
       <button type="button" class="cta" id="talkSend">${mode === 'plan' ? 'Open today\'s session' : mode === 'person' ? (st && st !== 'withdrawn' ? 'Send' : 'Ask a person to get back to me') : 'Send'}</button>
     </div>
     ${replyHTML(last)}
     <div class="card stack" id="talkAssistant"><span class="eyebrow">The app's assistant</span><b>Muhammad</b>
       <p class="muted small" style="margin:0">Muhammad is the app's automated assistant, not a person. He replies straight away about food, training and where things are in the app. Type, or talk out loud.</p>
       <div class="btn-row" style="flex-wrap:wrap"><button type="button" class="ghost" data-talk-chat>Chat with Muhammad</button><button type="button" class="ghost" data-talk-voice>Talk out loud</button></div></div>
-    <p class="muted small" style="margin:0 4px" id="talkMemLine">${shared ? `Your coach sees ${shared} thing${shared > 1 ? 's' : ''} you chose to share.` : 'Your coach sees nothing you write here unless you choose to share it.'} <button type="button" class="linkbtn small" data-go="progress" data-scrollto="#rememberCard" id="talkManage">What QK remembers</button></p>`;
+    <div id="voiceNoteCard"></div><p class="muted small" style="margin:0 4px" id="talkMemLine">${shared ? `Your coach sees ${shared} thing${shared > 1 ? 's' : ''} you chose to share.` : 'Your coach sees nothing you write here unless you choose to share it.'} <button type="button" class="linkbtn small" data-go="progress" data-scrollto="#rememberCard" id="talkManage">What QK remembers</button></p>`;
+  renderVoiceNote(); // 23 Dec 2026: the voice-note card (js/voice-note-ui.js) is drawn into #voiceNoteCard
 }
 
 /* ---------- Ask QK from an item (QK Wellness Lab brief §11, 20 Dec 2026; logic js/askqk.js) ----------
@@ -169,16 +173,25 @@ function studioTalkHTML(S, now, st, shared) {
         <div class="chip-wrap" role="group" aria-label="How can QK help?">${T.MODES.map(m => `<button type="button" class="chip${m.id === mode ? ' on' : ''}" data-tmode="${m.id}" aria-pressed="${m.id === mode}">${esc(m.label)}</button>`).join('')}</div>
         <p class="muted small" style="margin:0" id="talkNote">${esc(T.MODES.find(m => m.id === mode).note)}</p>
         ${mode === 'person' ? `<p class="small" style="margin:0" id="talkHours">${esc(T.staffingLine())}</p>${st && st !== 'withdrawn' ? `<p class="small" style="margin:0" id="talkAsked"><b>You asked for support.</b> ${esc(supportLine(S.mindShare, now, { signedIn: !!S.cloud?.session, online: navigator.onLine !== false }).replace(/call a number above/g, 'use Help now above'))}</p>` : ''}` : ''}
-        ${mode === 'plan' ? '' : `<label class="field">${mode === 'person' ? 'Anything you want to say first (stays on this phone)' : 'What\'s on your mind?'}<textarea id="talkText" rows="3" maxlength="1000" dir="auto"></textarea></label>`}
+        ${mode === 'plan' ? '' : `<label class="field">${mode === 'person' ? 'Anything you want to say first (stays on this phone)' : 'What\'s on your mind?'}<textarea id="talkText" rows="3" maxlength="1000" dir="auto"></textarea></label>${mode === 'person' ? '' : JB.kindHTML('ai', { kept: false })}`}
         <button type="button" class="cta" id="talkSend">${mode === 'plan' ? 'Open today\'s session' : mode === 'person' ? (st && st !== 'withdrawn' ? 'Send' : 'Ask a person to get back to me') : 'Send'}</button>
       </div></details>
     ${replyHTML(last)}
-    <p class="muted small" style="margin:0 4px" id="talkMemLine">${shared ? `Your coach sees ${shared} thing${shared > 1 ? 's' : ''} you chose to share.` : 'Your coach sees nothing you write here unless you choose to share it.'} <button type="button" class="linkbtn small" data-go="progress" data-scrollto="#rememberCard" id="talkManage">What QK remembers</button></p>`;
+    <div id="voiceNoteCard"></div><p class="muted small" style="margin:0 4px" id="talkMemLine">${shared ? `Your coach sees ${shared} thing${shared > 1 ? 's' : ''} you chose to share.` : 'Your coach sees nothing you write here unless you choose to share it.'} <button type="button" class="linkbtn small" data-go="progress" data-scrollto="#rememberCard" id="talkManage">What QK remembers</button></p>`;
 }
 
 function sendTalk() {
   const S = X.S, now = Date.now(), text = ($('#talkText')?.value || '').trim();
   lastText = text;
+  // 23 Dec 2026: the one shared policy reads the words first (js/assistant-policy.js). With no safety route, "I only have
+  // 20 minutes" opens the time-today preview (or the existing hand-over), and "message my coach" opens Talk to a person.
+  // Nothing is changed or sent by the words alone.
+  const pol = AP.screen(text, { source: 'typed' });
+  if (text && !pol.safety && !T.safetyCheck(text)) {
+    if (pol.intent === 'change-plan') { last = null; renderTalk(); return void AP.onChangePlan(pol.minutes, () => X.changePlan?.()); }
+    if (pol.intent === 'help') return X.go('help');
+    if (pol.intent === 'contact' && mode !== 'person') { mode = 'person'; last = null; return renderTalk(); }
+  }
   last = T.respond(mode, text, { asked: mode === 'decide' ? decideAsked : 0 });
   if (mode === 'decide' && !last.safety) decideAsked += last.questions.length;
   if (!last.safety && mode === 'plan') { last = null; renderTalk(); return X.changePlan?.(); }

@@ -365,8 +365,18 @@ const NOT_ROW = /\b(tel|phone|fax|mobile|page\s+\d|mr\s*no|mrn|invoice|passport|
 // A patient-name label (strict: "Doctor Name:", "Test Name:", "Lab Name:" are not patients).
 const PATIENT_RE = /(?:^|[^A-Za-z])(?:patient(?:'s)?\s*name|name\s+of\s+(?:the\s+)?patient|patient)\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{1,60})|^\s*name\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{1,60})/i;
 const nameWords = n => String(n || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !/^(mr|mrs|ms|miss|dr|mst|master|md|bin|bint|binte|s\/o|d\/o|w\/o)$/.test(w));
-/** Two printed names are one person when every word of the shorter is in the longer ("Ms Test Member Alpha" / "TEST MEMBER ALPHA"). */
-export const samePerson = (a, b) => { const x = nameWords(a), y = nameWords(b), [s, l] = x.length <= y.length ? [x, y] : [y, x]; return s.length > 0 && s.every(w => l.includes(w)); };
+/** Two printed names are one person only when they hold the same words once titles are set aside ("Ms Test Member Alpha" /
+ *  "TEST MEMBER ALPHA"). 23 Dec 2026 (master brief 12 A, tests/master12-a-labs.test.mjs A04 to A08): "every word of the
+ *  shorter is in the longer" made "Ali Khan" and "Ali Ahmed Khan" one person, so a relative's result could be saved to the
+ *  member. A name with a word added in the middle or changed is now a different person until she says which name is hers; a name
+ *  the page cut short (its leading words only) is still the same person. This only ever asks. */
+export const samePerson = (a, b) => {
+  const x = nameWords(a), y = nameWords(b), [sh, lo] = x.length <= y.length ? [x, y] : [y, x];
+  if (!sh.length) return false;
+  // The same words in the same order, or a name cut short by the page layout ("TEST" for "Test Member Alpha": the
+  // leading words only). A word missing from the middle ("Ali Khan" / "Ali Ahmed Khan") is another person.
+  return sh.every((w, i) => w === lo[i]);
+};
 /**
  * @param {{ pageOf?: number[] }} [opts] pageOf[i] = the page (1-based) that lines[i] came from, when known. Each row then
  *   keeps its page, and a page that prints one patient name belongs to that person whatever order the pages arrive in.

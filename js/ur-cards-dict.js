@@ -334,6 +334,8 @@ export const UR = Object.freeze({
   "The date is in the future.": "یہ تاریخ مستقبل کی ہے۔",
   "This looks like raw genetic data. The app does not keep raw data. Write in your own words what the clinic told you.": "یہ خام جینیاتی ڈیٹا لگتا ہے۔ ایپ خام ڈیٹا نہیں رکھتی۔ اپنے الفاظ میں لکھیں کہ کلینک نے آپ کو کیا بتایا۔",
   // js/train-guard.js
+  "You reported a warning sign in rehab. Our advice: get this checked before you exercise.": "آپ نے ری ہیب میں ایک خطرے کی علامت بتائی ہے۔ ہمارا مشورہ: ورزش سے پہلے اس کا معائنہ کروا لیں۔",
+  "You marked today as an ill day. All-out tests are off today.": "آپ نے آج کو بیماری کا دن نشان زد کیا ہے۔ آج پوری طاقت والے ٹیسٹ بند ہیں۔",
   "lower back": "کمر کا نچلا حصہ",
   "upper back": "کمر کا اوپری حصہ",
   "wrist & hand": "کلائی اور ہاتھ",

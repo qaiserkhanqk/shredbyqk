@@ -1,0 +1,51 @@
+# Progress ledger: master brief, 23 December 2026
+
+Branch `claude/twin-master-brief-4b298a`, started from `6fe9ce11` (same as local `claude/five-star`).
+Nothing is pushed, deployed or installed. This file is updated as work lands.
+
+## Where the build stood (section 01)
+
+- `claude/five-star` is the newest line. It contains all of `origin/claude/integrate`, `origin/claude/studio` and `origin/main`.
+- The phone build is cache v322 (`origin/claude/five-star` at `bde0e703`); the two commits after it are documents only.
+- Web version 1.0.0; iOS version 1.0, build 1. Open pull requests: 121, 120, 119, 118, 117, 110, 102, 78.
+- Companion files named in the brief (feature baseline CSV, research sources CSV, launch and twin check scripts) were not supplied. Equivalents are rebuilt here.
+- Stated baseline from the coordinator: unit 595 of 595, browser 162 of 164 (`first-screens` and `ease-ui` already failing).
+- My own baseline unit run showed 593 of 595. The two failures were caused by my own half-written file at that moment, not by the base. So I did not get a clean local baseline; the stated one stands.
+
+## Ledger
+
+Last updated at the end of the round, 23 December 2026.
+
+| Item | State | Evidence |
+|---|---|---|
+| Build and branch check | done | this file |
+| One dated decision for today | built, unit tested | `tests/decision.test.mjs`, 13 checks, both zones |
+| "I only have 20 minutes" journey | built; passes in a browser, 23 of 23 (first run found one wording fault, fixed) | `test-results.md` |
+| Coach sees the shorter day | built, unit tested | `brainForSync` |
+| Private skin and hair entry, comparison guard, visit summary | built, unit tested; passes in a browser, 43 of 43 (first run found one fault, fixed) | `evidence/skin-hair-trace.md` |
+| Voice notes, one assistant policy, journal bounds | built, unit tested; browser 33 of 34; one step (return from chat to Talk) still times out, cause not confirmed; no phone check | `evidence/assistant-trace.md` |
+| Section 12 regression files A to H | 233 PASS, 55 GAP (was 213 and 75 when first counted) | `evidence/section12-regressions.md`, `test-results.md` |
+| Feature inventory | done | `feature-inventory.csv` (103 rows) |
+| Research, five areas | done | `research/` (115 products in `competitor-matrix.csv`) |
+| Twin architecture and input/output matrix | done | `twin-architecture.md` |
+| Cost sheet | done | `cost-sheet.md` |
+| Claim register | done, 117 claims | `claim-register.csv` |
+| 18 acceptance journeys | mapped: 1 fully covered, 17 partly | `acceptance-journeys.md` |
+| 100,000-scenario study | run; nothing regressed; does not exercise the new paths | `simulation-report.md` |
+| Pilot proposal | written; nobody invited | `pilot-proposal.md` |
+| Unit tests | Dubai 600 of 600; Karachi 595 of 600 (five Dubai-only tests) | `test-results.md` |
+| Implementation record | done | `implementation-record.md` |
+| Founder brief | done | `README.md` |
+| Screenshots | **not done**: shared browser never free | |
+| Start-up and small-phone measurement | **not done**: protocol only | `evidence/startup-protocol.md` |
+| Native package build, phone check | **not done** | |
+| Section 09 personalisation notes | **not done** as a separate document; covered in part by the twin matrix | |
+
+## Changes to files I did not create
+
+- `js/app.js`: imports the new sheet; gathers today's facts; Home paints one line; Training "Other" button; Undo for a time change goes through the new record.
+- `index.html`: one line under Home's next action; "Other" beside 30/45/60; (helper) a Skin and hair screen and link.
+- `js/changed-ui.js`: "Choose my minutes" under "Time is short".
+- `js/brain-today.js`: coach copy gains one row when the client shortened today.
+- `js/owner.js`, `js/store.js`, `sw.js`: new keys and files registered.
+- Helpers also touched `js/feedback.js`, `js/train-guard.js`, `js/health-profile.js`, `js/cycle-care-ui.js`, `js/foodtext.js`, `js/twin/records.js`, `js/twin/lab-core.js`, `js/scalp-ui.js`, `js/skincheck-ui.js`, `js/healthhub.js`, `js/scanprivacy.js`, `package.json`, `tests/privacy-payloads.test.mjs`. Each is reviewed before it is committed.

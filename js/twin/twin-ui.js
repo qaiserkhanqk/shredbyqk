@@ -72,7 +72,16 @@ export function open(host) {
   try { dialog.showModal(); } catch { dialog.setAttribute('open', ''); }
   if (!consented(host.S)) return consentStep(host, body);
   render(host, body, controller);
+  todayLine(bar);
   back.focus({ preventScroll: true });
+}
+// Today's plan as one dated fact beside the records (js/decision.js forTwin, 23 Dec 2026). Read from the one record;
+// nothing is worked out here. No line when the record is not there.
+function todayLine(bar) {
+  let t = null; try { const d = globalThis.__qkDecision?.(); t = d ? { day: d.day, line: d.restricted ? 'Training is off today.' : d.minutes ? `Planned today: about ${d.minutes.today} min${d.minutes.changedBy ? ' (you made it shorter)' : ''}.` : 'No session planned today.' } : null; } catch { t = null; }
+  if (!t) return;
+  const p = document.createElement('p'); p.className = 'muted small'; p.id = 'twinToday'; p.style.margin = '6px 0 0'; p.textContent = `${t.line}`;
+  bar.after(p);
 }
 
 function consentStep(host, body) {

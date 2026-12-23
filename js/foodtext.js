@@ -496,7 +496,9 @@ function parseMealPlain(text) {
       // "ek mutthi chane" is a handful of roasted chana, not a katori of cholay.
       if (it.ref.id === 'cholay' && ['mutthi', 'muthi', 'mutthee', 'handful'].includes(unit) && DISH.roasted_chana) { items.push({ ref: { t: 'dish', id: 'roasted_chana' }, opts: { servings: amt }, name: DISH.roasted_chana.name, said: ph }); return; }
       // Nothing, or an amount no one eats in one sitting ("100 roti" is a typo): leave it for the person to check.
-      if (!(servings > 0)) return;
+      // 23 Dec 2026 (master brief 12F): a weight or volume the person said ("40g biryani") that rounds to no serving
+      // was dropped without a word. It now comes back as "didn't catch", so the person sets the amount; nothing is guessed.
+      if (!(servings > 0)) { if (amt > 0 && unit && ['liter', 'litre', 'l', 'ml', 'g', 'gm', 'gram', 'grams', 'kg'].includes(unit)) unknown.push(ph); return; }
       if (servings > 20) { unknown.push(ph); return; }
       items.push({ ...it, opts: { ...it.opts, servings: (it.opts.servings || 1) * servings }, said: ph });
     });

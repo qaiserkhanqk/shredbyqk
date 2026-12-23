@@ -119,7 +119,7 @@ export function offer(S, now = Date.now(), ctx = {}) {
   if (lf) return snoozed(S, 'talk', now) ? null : mk('talk', 'low-fortnight', lf.low, lf.logged);
   const e = log.find(x => x.day === today), strain = bodyStressToday(S, now, ctx);
   if ((strain === 'high' || ctx.hrvLow === true) && !toolOff(S, 'breath') && !snoozed(S, 'breath', now)) return mk('breath', ctx.hrvLow === true && strain !== 'high' ? 'hrv-low' : 'body-stress');
-  if ((ruminationIn(e?.note) || ruminationIn(ctx.journalText)) && !toolOff(S, 'worry') && !snoozed(S, 'worry', now)) return mk('worry', 'worried-note');
+  if ((ruminationIn(e?.note) || ruminationIn(S?.prefs?.journalAnalysis === true ? ctx.journalText : '')) && !toolOff(S, 'worry') && !snoozed(S, 'worry', now)) return mk('worry', 'worried-note');
   const run = lowRun(log, now), own = moodVsOwn(log, now);
   if ((run || own?.low) && !toolOff(S, 'step') && !snoozed(S, 'step', now)) {
     const r = run || { low: 1, logged: 1 };

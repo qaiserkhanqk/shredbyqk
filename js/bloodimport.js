@@ -201,7 +201,11 @@ export function planSave(log = [], draft, { now = Date.now(), profileName = '' }
 }
 // A printed name counts as the member's own only when the profile holds a full name (two words or more) and every word
 // of it is printed on the report. A first name alone is shared by too many relatives: then the person is asked.
-const sameName = (a, b) => { const n = s => String(s || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(w => w.length > 1); const x = n(a), y = n(b); return y.length >= 2 && y.every(w => x.includes(w)); };
+// 23 Dec 2026 (master brief 12 A, A04 to A08): "every word of the profile name is printed" let the member "Ali Khan" own a
+// page printed "Ali Ahmed Khan". The printed name must now hold the same words as the profile name, titles aside; any
+// extra or missing word means she is asked to confirm. This only ever asks.
+const TITLES = /^(mr|mrs|ms|miss|dr|mst|master|md|bin|bint|binte)$/;
+const sameName = (a, b) => { const n = s => [...new Set(String(s || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !TITLES.test(w)))].sort(); const x = n(a), y = n(b); return y.length >= 2 && x.length === y.length && y.every((w, i) => w === x[i]); };
 export const nameMatches = sameName;
 
 /** Save a checked draft into the app state. Returns the planSave summary; on problems nothing is changed. */

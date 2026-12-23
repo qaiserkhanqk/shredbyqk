@@ -42,7 +42,7 @@ function html() {
     : '<button type="button" class="linkbtn" data-chg="more">Other options</button>') : '';
   return `<span class="eyebrow">${view === 'unwell' ? 'Look after yourself first' : 'My recommendation'}</span><p style="margin:0">${esc(rec.line)}</p>
     ${rec.kind === 'exception' ? '<p class="muted small" style="margin:0">Just for today. A shorter or different session still counts as following through; it isn\'t the same work as the full one, and the app keeps them apart.</p>' : ''}
-    <div class="btn-row">${main}<button type="button" class="ghost" data-chg="menu">Back</button></div>${others}${safetyRow()}`;
+    <div class="btn-row">${main}<button type="button" class="ghost" data-chg="menu">Back</button></div>${view === 'time' && globalThis.__qkTimeToday ? '<button type="button" class="linkbtn" data-chg="minutes">Choose my minutes</button>' : ''}${others}${safetyRow()}`;
 }
 function draw() { X.openSheet(html()); const body = document.getElementById('rsheetBody'); if (body) body.onclick = onClick; }
 
@@ -52,6 +52,7 @@ function onClick(e) {
   if (act === 'pick') { view = arg; more = false; return draw(); }
   if (act === 'menu') { view = 'menu'; more = false; return draw(); }
   if (act === 'more') { more = true; return draw(); }
+  if (act === 'minutes') { X.closeSheet(); return void globalThis.__qkTimeToday?.(); } // 23 Dec 2026: the client's own number, previewed first (js/decision-ui.js)
   if (act === 'help') { X.closeSheet(); return X.go('help'); }
   if (act === 'stop') { X.closeSheet(); return X.stop?.(); }
   if (act === 'accept') {

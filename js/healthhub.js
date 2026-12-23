@@ -8,7 +8,7 @@
 // whether to retire the section ([J], docs/review/ux-audit-2026-12-18/ux-nav.md).
 
 /** Old tab ids and the hub each screen belongs to. Saved state, deep links and Back keep working through these. */
-export const HEALTH_SCREENS = ['health', 'brain', 'calm', 'quran', 'reader', 'help', 'longevity', 'bodycomp', 'family', 'fitage', 'vitals', 'skin', 'skincheck', 'skinroutine', 'hair', 'scalp', 'gut', 'braincheck', 'senses', 'hearing', 'bloods', 'cycle'];
+export const HEALTH_SCREENS = ['health', 'brain', 'calm', 'quran', 'reader', 'help', 'longevity', 'bodycomp', 'family', 'fitage', 'vitals', 'skin', 'skincheck', 'skinroutine', 'hair', 'scalp', 'gut', 'braincheck', 'senses', 'hearing', 'bloods', 'cycle', 'skinhair'];
 export const TABS = ['train', 'food', 'today', 'longevity', 'brain']; // QK's five tabs, Home in the middle (restored 17 Dec 2026)
 /** The bottom-bar tab a screen lights when nothing else is known (a deep link, a reload, a notification).
  *  A shared screen opened from inside the app lights the tab it was opened from instead (litTab below). */

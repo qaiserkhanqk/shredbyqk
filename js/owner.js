@@ -45,15 +45,15 @@ const BLANK_PROFILE = { name: '', sex: 'male', heightCm: '', weeklyGoal: 4 };
 /** Inventory of personal keys by department (documentation; anything not in HARMLESS is personal either way). */
 export const PERSONAL = {
   'profile and goals': ['profile', 'goals', 'goalRecords', 'goalNext', 'pendingGoal', 'firstChoices', 'qkToday', 'commit', 'signature', 'contactPrefs', 'membership', 'acq', 'acqShareAt', 'serviceExit', 'feedback', 'senses', 'longevity'],
-  'training and classes': ['sessions', 'classes', 'program', 'customPrograms', 'plan', 'workouts', 'workoutNotes', 'workoutContext', 'exNotes', 'labels', 'loads', 'totals', 'trainPick', 'timeCap', 'todaySwap', 'planChange', 'easyMoves', 'hybrid', 'hybridOffer', 'hybridDraft', 'run', 'runs', 'runOffer', 'runRamp', 'trainRx', 'runSegments', 'runRoutes', 'runGear', 'runGearDefault', 'runWeekGoal', 'runPrivacy', 'runSocial', 'walking', 'outside', 'sprints', 'jumps', 'vbt', 'wl', 'fight', 'athlete', 'combine', 'lab', 'perflabCovers', 'muscleFeel', 'feels', 'burns', 'sweat', 'opps', 'oppLog', 'opportunities', 'trainAsk', 'trainLearn', 'experiment', 'prog', 'coachPhoto', 'weakLinks', 'posture', 'pelvicTilt', 'romTyp', 'knees', 'gaits', 'validation', 'deep', 'twin', 'trials'],
+  'training and classes': ['sessions', 'classes', 'program', 'customPrograms', 'plan', 'workouts', 'workoutNotes', 'workoutContext', 'exNotes', 'labels', 'loads', 'totals', 'trainPick', 'timeCap', 'todaySwap', 'planChange', 'decision', 'easyMoves', 'hybrid', 'hybridOffer', 'hybridDraft', 'run', 'runs', 'runOffer', 'runRamp', 'trainRx', 'runSegments', 'runRoutes', 'runGear', 'runGearDefault', 'runWeekGoal', 'runPrivacy', 'runSocial', 'walking', 'outside', 'sprints', 'jumps', 'vbt', 'wl', 'fight', 'athlete', 'combine', 'lab', 'perflabCovers', 'muscleFeel', 'feels', 'burns', 'sweat', 'opps', 'oppLog', 'opportunities', 'trainAsk', 'trainLearn', 'experiment', 'prog', 'coachPhoto', 'weakLinks', 'posture', 'pelvicTilt', 'romTyp', 'knees', 'gaits', 'validation', 'deep', 'twin', 'trials'],
   'rehabilitation and joints': ['rehab', 'joints', 'jointFlags', 'jointKeep'],
   'body measurements and scans': ['scans', 'bioScan', 'fitage', 'vitals', 'healthBody'],
   'nutrition': ['food', 'mine', 'ticks', 'bowls', 'gut', 'gutGuide', 'suppCheck'],
-  'mind and wellbeing': ['moodLog', 'moodCare', 'moodSkip', 'mind', 'mindLog', 'mindReply', 'mindShare', 'mindTools', 'mindPending', 'mindAdapt', 'brain', 'brainCheck', 'worry', 'reflect', 'calm', 'calmRemind', 'mindPlus', 'mindLib' /* 23 Dec 2026: library uses and answers, programme place, wake time */, 'help', 'memory', 'remember', 'barrier', 'care', 'reported'],
+  'mind and wellbeing': ['moodLog', 'moodCare', 'moodSkip', 'mind', 'mindLog', 'mindReply', 'mindShare', 'mindTools', 'mindPending', 'mindAdapt', 'brain', 'brainCheck', 'worry', 'reflect', 'calm', 'calmRemind', 'mindPlus', 'mindLib' /* 23 Dec 2026: library uses and answers, programme place, wake time */, 'help', 'memory', 'remember', 'barrier', 'care', 'reported', 'voiceNotes'], // voiceNotes: voice notes' words and state (js/voice-note.js, 23 Dec 2026); the audio is in IndexedDB shred_voice_notes
   'sleep, recovery and daily check-ins': ['readiness', 'checkins', 'checkin', 'readyOffer', 'checkinLog', 'dayBrain', 'pmodel', 'modelCoverage', 'life', 'acts', 'habits', 'sleepLog'], // sleepLog: nights typed on the Sleep screen (22 Dec 2026)
   // lg: QK Longevity preview inputs (fitness answers, waist/BP/treatment, draw ages, hidden choices), 21 Dec 2026
   'blood biomarkers and longevity': ['bloods', 'bloodPlan', 'hormones', 'hearing', 'lg'],
-  'skin, scalp and hair': ['beauty', 'skin', 'skinCheck'],
+  'skin, scalp and hair': ['beauty', 'skin', 'skinCheck', 'skinHair'], // skinHair: notes logged without a photo, the cycle-link choice and export times (js/skin-entry.js, 23 Dec 2026)
   'family health': ['family', 'familyUnshare'],
   'menstrual cycle (the records themselves are in the encrypted Cycle store)': ['cycleFlag'],
   'device imports and exports': ['health', 'healthSaved', 'wear'] /* wear: WHOOP, Oura, Garmin sign-in tokens and status, 23 Dec 2026 */,
@@ -108,7 +108,7 @@ export const STORES = {
   // shred_drafts_v1 (22 Dec 2026, js/drafts.js): notes and messages typed but not yet saved.
   personal: ['shred_qk_v1_unreadable', 'shred_drafts_v1', 'shred_signup_draft', 'shred_perflab_v1', 'pulseLogs', 'pulseLog', 'qk_trackcompare_log', 'shred_food_photo_v1', 'qk_demo_chat', 'shred_onboard_intent', 'shred_cycle_setup_pending', 'shred_energy_lighter', 'shred_cycle_offer_done', 'shred_rest_ok', 'shred_qk_v1_real'], // shred_cycle_offer_done, shred_rest_ok: a date each (js/cycle-care.js, js/reward-loop.js, 23 Dec 2026)
   // shred_genes (23 Dec 2026, js/genes.js): the member's own encrypted gene note and its key. Never in S, sync or backups.
-  'personal-db': ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred_genes'],
+  'personal-db': ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred_genes', 'shred_voice_notes'], // shred_voice_notes: voice-note recordings (js/voice-note-ui.js, 23 Dec 2026)
   // The encrypted Cycle store (IndexedDB shred_cycle_keys, plus older 'shred_cycle_v1:' copies): presence is read by
   // js/cycle/store.js hasCycleRecord, which fails closed.
   cycle: ['shred_cycle_keys', 'shred_cycle_v1:', 'shred_cycle_gen:'],
