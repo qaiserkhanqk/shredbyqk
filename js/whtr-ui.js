@@ -25,7 +25,7 @@ export function cardHtml(S, now = Date.now()) {
         <p class="small" id="whtrErr" role="alert" style="margin:0" hidden></p>
         <button type="button" class="cta" id="whtrSave">Save waist</button>
       </div></details>`}
-    <p class="muted small" style="margin:0">Stays on this phone. A guide, not a diagnosis.</p></div>`;
+    <p class="muted small" style="margin:0">Stays on this phone.</p></div>`;
 }
 
 /** Read the field, save the reading, and redraw. ctx: { persist, toast }. @returns the saved cm, or null */

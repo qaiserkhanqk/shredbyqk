@@ -60,17 +60,15 @@ export const shapeScore = r => (r == null ? null : r < LOW ? 80 : r <= HALF ? 10
 /**
  * Every waist the app holds, oldest first: [{ at, cm, from }]. One reader for all the places a tape reading is saved:
  *   S.longevity.tests id 'waist' (the tape step and the Longevity check), S.scans[].waistCm (body-fat tape method),
- *   S.fitage[].waist (Fitness Age), S.lg.fit / S.lg.metab (QK Longevity preview, dated by day).
+ *   S.fitage[].waist (Fitness Age).
+ * The QK Longevity preview's own inputs are private to that screen (tests/lg-privacy.test.mjs) and are not read here.
  * The tape sits a little differently in each (NICE's midway point, or the navel): the newest reading wins [J].
  */
 export function waistLog(S = {}) {
-  const day = d => { const t = d ? Date.parse(`${d}T12:00:00`) : NaN; return Number.isFinite(t) ? t : null; };
   const out = [
     ...(S.longevity?.tests || []).filter(x => x && x.id === 'waist' && !x.deletedAt).map(x => ({ at: +x.at, cm: +x.value, from: 'tape' })),
     ...(S.scans || []).filter(Boolean).map(x => ({ at: +x.at, cm: +x.waistCm, from: 'bodyfat' })),
     ...(S.fitage || []).filter(Boolean).map(x => ({ at: +x.at, cm: +x.waist, from: 'fitage' })),
-    { at: day(S.lg?.fit?.date), cm: +S.lg?.fit?.waistCm, from: 'lg' },
-    { at: day(S.lg?.metab?.waistDate), cm: +S.lg?.metab?.waistCm, from: 'lg' },
   ];
   return out.filter(x => okWaist(x.cm) && Number.isFinite(x.at) && x.at > 0).sort((a, b) => a.at - b.at);
 }

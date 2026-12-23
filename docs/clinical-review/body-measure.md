@@ -44,7 +44,7 @@ a training plan, a weight-loss pace or a protein target: every such use below is
 | `whtr.line` | At 0.5 or more the member reads "Keep your waist under half your height. For you that is under N cm." At 0.6 or more it adds "Step by step is fine, and a routine check with your doctor is worth having." Under 0.5 there is no advice to lose anything. | NICE NG246 rec 1.9.15 and 1.9.5 | |
 | `whtr.tape` | "Tape around your bare waist, midway between your lowest rib and the top of your hip bone, after breathing out." | NICE NG246 Box 1 | |
 | `whtr.fresh` | A waist reading steers the plan for 180 days. After that the app asks for a new one and uses the fallback. | [J] | |
-| `whtr.sites` | The app holds waist readings from four screens (the tape step, the body-fat tape method, Fitness Age, QK Longevity). The newest one is used. Two of those screens measure at the navel, not NICE's midway point. | [J] The two sites can differ by a few cm. | |
+| `whtr.sites` | The app holds waist readings from three screens (the tape step, the body-fat tape method, Fitness Age). The newest one is used. Two of those screens measure at the navel, not NICE's midway point. | [J] The two sites can differ by a few cm. | |
 | `whtr.silent` | No body-shape line is shown to anyone under 18, and none in pregnancy. With no waist on file the app says nothing about body shape and offers the tape step. | [J] | |
 
 ## Part B. Plan rules that moved to waist to height (live; cut-points are [J], please check each)

@@ -37,7 +37,8 @@ const S = { profile: { sex: 'male', age: 40, heightCm: 180, weightKg: 90 },
   scans: [{ at: NOW - 40 * DAY, bf: 22, waistCm: 96 }], fitage: [{ at: NOW - 20 * DAY, waist: 94 }],
   longevity: { tests: [{ id: 'waist', value: 92, at: NOW - 5 * DAY }, { id: 'waist', value: 60, at: NOW - 1 * DAY, deletedAt: NOW }, { id: 'pushups', value: 30, at: NOW }] },
   lg: { fit: { waistCm: 95, date: '2026-12-01' }, metab: { waistCm: 97, waistDate: '2026-11-01' } } };
-check('waistLog reads all five stores, oldest first, and skips deleted and other tests', W.waistLog(S).map(x => x.cm).join() === '97,96,95,94,92');
+// The QK Longevity preview's inputs (S.lg) are private to that screen (tests/lg-privacy.test.mjs): not read here.
+check('waistLog reads the three stores, oldest first, skips deleted and other tests, and leaves the private preview alone', W.waistLog(S).map(x => x.cm).join() === '96,94,92');
 check('the newest reading wins', W.newestWaist(S, NOW).cm === 92 && W.newestWaist(S, NOW).fresh === true && W.whtrOf(S, NOW) === 0.51);
 check('Body composition shows the same newest waist', bodyComp(S, NOW).waist.cm === 92);
 check('syncWaist copies it to the profile once, then reports no change', W.syncWaist(S, NOW) === true && S.profile.waistCm === 92 && S.profile.waistAt === NOW - 5 * DAY && W.syncWaist(S, NOW) === false);
@@ -54,7 +55,7 @@ check('0.5 to 0.59: the one line, with the member\'s own number', mr(95).line ==
 check('0.6 or more: the same line plus a routine check with the doctor', /^Keep your waist under half your height\. For you that is under 90 cm\./.test(mr(110).line) && /routine check with your doctor/.test(mr(110).line));
 const allText = [mr(70), mr(85), mr(95), mr(110), mr(140)].map(x => x.title + ' ' + x.line).join(' ') + W.HOW + W.MEMBER_LINE + W.BANDS.map(b => b.label).join(' ') + WU.cardHtml({ profile: { heightCm: 180, age: 40, waistCm: 110 } }, NOW) + (W.offerTape({ profile: { heightCm: 180, weightKg: 110, age: 40 } }, NOW)?.text || '');
 check('never a disease name, a label for the person, a promise or a banned word', !/\bBMI\b|body mass|obes|overweight|diabet|heart disease|stroke|cancer|accurate|validated|diagnose|\btreat|\bcure|unlock|elevate|revolutionise|game-changer|guarantee/i.test(allText), allText.match(/\bBMI\b|body mass|obes|overweight|diabet|accurate|validated|diagnose|\btreat|\bcure/i)?.[0]);
-check('"not a diagnosis" stays on the card', /not a diagnosis/i.test(WU.cardHtml({ profile: { heightCm: 180, age: 40 } }, NOW)));
+check('the card says where the reading is kept; the screen it sits on carries "Not a diagnosis" (tests/whtr-ui.cjs)', /Stays on this phone/.test(WU.cardHtml({ profile: { heightCm: 180, age: 40 } }, NOW)));
 check('no waist on file → nothing is said about body shape', mr(null) === null && W.memberResult({ profile: { heightCm: 180, weightKg: 130, age: 40 } }, NOW) === null);
 check('nothing is said to anyone under 18, or in pregnancy', mr(110, { age: 16 }) === null && mr(110, { pregnant: true }) === null);
 check('the card: asks for the tape when there is no reading, with one field and one filled button', (h => /Not measured yet/.test(h) && /<details id="whtrStep" open>/.test(h) && (h.match(/<input /g) || []).length === 1 && (h.match(/class="cta"/g) || []).length === 1 && h.includes(W.HOW))(WU.cardHtml({ profile: { heightCm: 180, age: 40 } }, NOW)));

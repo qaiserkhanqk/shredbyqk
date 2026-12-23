@@ -102,8 +102,8 @@ No new stored key. The tape step saves to `S.longevity.tests` (id `waist`, cm), 
 `waistAt` so the plan rules (which receive only the profile) can read it. The profile sync sends named fields only;
 `tests/privacy-payloads.test.mjs` now checks that neither the reading nor its copy is sent.
 
-The one reader (`waistLog`) also reads waists already saved by the body-fat tape method (`S.scans`), Fitness Age
-(`S.fitage`) and QK Longevity (`S.lg`). Two of those measure at the navel, not NICE's midway point. Listed for review.
+The one reader (`waistLog`) also reads waists already saved by the body-fat tape method (`S.scans`) and Fitness Age
+(`S.fitage`). It does not read the private QK Longevity preview inputs (`S.lg`). Both measure at the navel, not NICE's midway point. Listed for review.
 
 ## Awaiting a named clinician (`docs/clinical-review/body-measure.md`)
 
