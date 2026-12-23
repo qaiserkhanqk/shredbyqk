@@ -19,6 +19,8 @@ import { findPatterns, forecast, dayTable, SUPPORT_TEXT, SUPPORT_TEXT_RUN } from
 import { addDays } from './health.js';
 import * as BO from './brain-outcomes.js';
 import * as BL from './bodyload.js';
+import { forCoach } from './decision.js';
+import { todayKey } from './opportunity.js';
 
 const DAY = 864e5;
 export function state(S, now = Date.now()) {
@@ -301,10 +303,18 @@ export function coachReport(rep) {
   return { month: rep.month, title: rep.title, lines: (rep.lines || []).filter(l => !COACH_LINE_DENY.test(l)), features };
 }
 /** What goes to profiles.brain: today's saved decision (already coach-safe) and the coach copy of the latest report. */
-export function brainForSync(S) {
+export function brainForSync(S, opts = {}) {
   const b = S?.dayBrain; if (!b) return null;
   const rk = Object.keys(b.reports || {}).sort().pop(), rep = rk ? coachReport({ month: rk, ...b.reports[rk] }) : null;
-  return b.sync || rep ? { decision: b.sync || null, report: rep } : null;
+  // 23 Dec 2026 (master brief §06): the client's own "shorter today" choice reaches the coach once, as one generic row
+  // on today's decision (js/decision.js forCoach: the two lengths, never a reason). Built here, never stored.
+  let dec = b.sync || null;
+  try {
+    const t = forCoach(S, opts.day || dec?.day || todayKey(opts.now));
+    if (t && (!dec || dec.day === t.day)) dec = { ...(dec || { day: t.day, locked: false, flags: [] }), changes: [...(dec?.changes || []).filter(c => c.rule !== 'client.time'),
+      { setting: 'time', value: String(t.minutes), text: `Shorter session today: about ${t.minutes} min${t.planned ? ` (planned ${t.planned})` : ''}`, rule: 'client.time', undone: false, why: 'The client chose this for today' }] };
+  } catch { /* the coach copy never blocks a sync */ }
+  return dec || rep ? { decision: dec, report: rep } : null;
 }
 /** The coach's locks and overrides: { at, locks: { 'YYYY-MM-DD': { lock: true } | { intensity } } }. */
 export function applyCoach(S, row) {

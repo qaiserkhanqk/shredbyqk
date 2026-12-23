@@ -14,6 +14,8 @@ import * as BP from './beauty/profile.js';
 import * as PT from './beauty/patterns.js';
 import * as SC from './skinscan.js';
 import * as P from './scanprivacy.js';
+import * as CMP from './skin-compare.js'; // 23 Dec 2026: one guard for every photo comparison
+import { fallbackHTML } from './skin-entry.js'; // 23 Dec 2026: an unreadable scan never reassures; Log manually and Get help beside Retake
 import { evidenceCard, sponsoredSlot, productsFor } from './beauty/evidence.js';
 import { provider } from './skinface.js';
 import { planHTML } from './longevity-plan.js';
@@ -90,7 +92,7 @@ function renderResult() {
     el.hidden = false;
     el.innerHTML = `<p class="small" role="status" id="scPoor" style="margin:0"><b>${esc(poor.text)}</b></p>
       <p class="muted small" style="margin:0">Nothing was saved.</p>
-      <button type="button" class="cta" data-sc="front" id="scRetake">Retake</button>`;
+      <button type="button" class="cta" data-sc="front" id="scRetake">Retake</button>${fallbackHTML('sc')}`;
     return;
   }
   const item = pending ? { zones: pending.outcome.zones, withheld: pending.outcome.withheld, at: pending.at, light: pending.outcome.light } : viewing;
@@ -116,6 +118,8 @@ function renderResult() {
 function compareHTML(cur) {
   const prev = SC.comparableBefore(st().checks, cur.id ? cur : { ...cur, at: cur.at || Date.now() });
   if (!prev) return '<p class="muted small" style="margin:0">No earlier saved scan in similar light to compare with.</p>';
+  const fair = CMP.comparable(CMP.fromFace(prev), CMP.fromFace(cur)); // camera, phone, make-up and filters, where recorded
+  if (!fair.ok) return CMP.blockedHTML(fair.reasons, { id: 'scCmpBlocked', retake: 'data-sc="front"', pick: 'data-sc="history"' });
   const a = K.faceScores(prev.zones), b = K.faceScores(cur.zones);
   const rows = K.SIGNS.filter(s => !s.counted && a[s.id] != null && b[s.id] != null).map(s => { const d = b[s.id] - a[s.id]; return `${s.label} ${d <= -8 ? 'less visible' : d >= 8 ? 'more visible' : 'about the same'}`; });
   return `<p class="small" style="margin:0">Against ${day(prev.at)} (similar light): ${esc(rows.join(', ') || 'nothing to compare')}.</p><p class="muted small" style="margin:0">Light, angle and camera move these too; under 8 points counts as about the same.</p>`;
@@ -233,7 +237,7 @@ function ingResult(text) {
 function renderHistory() {
   const all = st().checks, xs = saved(), old = all.length - xs.length, rev = xs.slice().reverse();
   const row = c => `<div class="row sc-hrow"><span class="small">${day(c.at)}: ${esc(SC.resultLines(c.zones)[0])}</span><span class="btn-row"><button type="button" class="linkbtn small" data-sc="open" data-id="${c.id}">View</button><button type="button" class="linkbtn small del" data-sc="del" data-id="${c.id}">Delete</button></span></div>`;
-  const ss = K.sinceStart(xs);
+  const ss = CMP.fairSince(K.sinceStart(xs));
   $('#scHistory').innerHTML = `<div class="card-head"><b>Your scans</b><span class="muted small">${xs.length} saved on this phone</span></div>
     ${rev.slice(0, 6).map(row).join('') + (rev.length > 6 ? `<details id="scAll"><summary class="linkbtn small">All ${rev.length} scans, back to your first</summary>${rev.slice(6).map(row).join('')}</details>` : '') || '<p class="muted small" style="margin:0">None yet.</p>'}
     ${ss && ss.rows.length ? `<p class="muted small" style="margin:0" id="scSince">${day(ss.base.at)} to ${day(ss.cur.at)} (similar light): ${esc(ss.rows.map(r => `${r.label} ${r.word}`).join(', '))}.</p>` : ''}

@@ -11,6 +11,8 @@
 // that a doctor has cleared them.
 import { healthFlagsOf } from './health-profile.js';
 import { lifeStage } from './lifestage.js';
+import { doctorHold, feverOn, HOLD_TEXT } from './exercise-safety.js'; // 23 Dec 2026: maxTestAllowed (below)
+import { openWarning } from './rehab-flow.js';
 
 /* ---------- 1. Beginner: one answer ---------- */
 // Sign-up stores profile.trainingAge ('starting' | 'returning' | 'regular' | 'advanced', js/programs.js EXPERIENCE);
@@ -198,6 +200,15 @@ export const conditionAdjust = g => (g?.noAdd ? { load: 1, setDelta: 0, noAdd: t
 export function maxTestAllowed(S, opts = {}) {
   const g = conditionGuards(S, opts), r = S?.rehab?.active;
   if (r?.paused) return { ok: false, why: 'Your rehab is paused for a safety check. See your physio or doctor first.' };
+  // 23 Dec 2026 (master brief section 12 B, tests/master12-b-restricted.test.mjs): the three holds the activity gate
+  // already applies everywhere else (js/activity-gate.js reasons 'doctor', 'warning', 'ill') also stop an all-out test.
+  // Before this, a member told not to exercise by a doctor, with chest pain when active, with a fever today, or with an
+  // unresolved rehab warning sign could still record an Athlete Combine test. This only ever blocks. The words are the
+  // opening sentences of the gate's own lines (GATE_TEXT doctor, warning, ill). opts.now: the moment to judge the fever day by (the phone's own calendar day, as the check saves it).
+  if (doctorHold(S)) return { ok: false, why: HOLD_TEXT };
+  if (openWarning(S)) return { ok: false, why: 'You reported a warning sign in rehab. Our advice: get this checked before you exercise.' };
+  { const d = new Date(opts.now ?? Date.now()), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (feverOn(S, day)) return { ok: false, why: 'You marked today as an ill day. All-out tests are off today.' }; }
   if (g.noMax) return { ok: false, why: 'All-out tests are off for you for now. A doctor who knows you can say when they are fine.' };
   return { ok: true, why: '' };
 }

@@ -61,7 +61,7 @@
     <div class="card stack" id="qkToday" hidden></div>
      <!-- Today card (QK, 2026-12-12): one sentence and one button that say what to do now (js/todaycard.js decides,
           js/homeview.js words it). On a training or rest day the button is Home's Start button (#hwStart). -->
-     <div class="card stack today-card" id="todayCard" hidden><span class="tc-done small" id="tcDone" role="status" hidden></span><span class="eyebrow" id="tcEyebrow"></span><b id="tcLine"></b><span class="small muted tc-why" id="tcWhy"></span>
+     <div class="card stack today-card" id="todayCard" hidden><span class="tc-done small" id="tcDone" role="status" hidden></span><span class="eyebrow" id="tcEyebrow"></span><b id="tcLine"></b><span class="small muted tc-why" id="tcWhy"></span><span class="small tc-time" id="tcTime" role="status" hidden></span>
        <button type="button" class="cta hw-start" id="hwStart" hidden>Start today's workout</button>
        <button type="button" class="cta hw-start" id="tcBtn" hidden></button></div>
        <button type="button" class="linkbtn" id="tcChange" hidden>Change today's session</button>
@@ -216,7 +216,7 @@
           <details class="adj" id="swapBox" hidden><summary id="swapSum"></summary><p class="muted small" style="margin:6px 0 0" id="swapNote"></p></details>
           <div class="news" id="planNews" hidden><b id="newsTitle"></b><p class="muted small" id="newsNote"></p><ul id="newsList"></ul><button class="ghost" type="button" id="newsOk">Got it</button></div>
           <p class="muted small" style="margin:0" id="planSummary"></p>
-          <div class="time-cap" id="planTime"><span id="planMins"></span><span class="tc-btns">Short on time? <button type="button" data-cap="30">30</button><button type="button" data-cap="45">45</button><button type="button" data-cap="60">60</button> min</span></div>
+          <div class="time-cap" id="planTime"><span id="planMins"></span><span class="tc-btns">Short on time? <button type="button" data-cap="30">30</button><button type="button" data-cap="45">45</button><button type="button" data-cap="60">60</button> min <button type="button" class="linkbtn" data-capask aria-label="Choose my minutes for today">Other</button></span></div>
           <p class="muted small" style="margin:0" id="planCut" hidden></p>
           <div class="plan-rows" id="planRows"></div>
           <button class="cta" type="button" id="planStart"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Start workout</button>
@@ -670,6 +670,7 @@
     <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">01</span> Know your biology.</h2>
     <div class="stack" id="lgBio"></div>
     <button type="button" data-go="fitage" class="linkbtn" id="faSettings">Fitness estimate settings</button>
+    <button type="button" data-go="skinhair" class="linkbtn" id="lgSkinHair">Skin and hair: start here</button>
     <h2 class="lg-sec"><span class="lg-num" aria-hidden="true">02</span> Your picture.</h2>
     <div class="card stack" id="lgPicture"></div>
   </section>
@@ -695,6 +696,11 @@
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Family history</span><h1 class="display h1">Health in your close family</h1></div></div>
     <div class="stack" id="famRoot"></div>
+  </section>
+  <section class="screen" id="skinhair">
+    <button type="button" class="back" data-back="longevity">‹ Longevity</button>
+    <div class="page-head"><div><span class="eyebrow">Private</span><h1 class="display h1">Skin and hair</h1></div></div>
+    <div class="stack" id="shRoot"></div>
   </section>
   <section class="screen" id="genes">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>

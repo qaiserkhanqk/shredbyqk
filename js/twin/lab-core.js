@@ -84,8 +84,11 @@ export function coordinated(s) {
   const n1 = s.sessions.filter(wk).length, n0 = s.sessions.filter(pw).length; if (n0 && n1 - n0 <= LIMITS.sessions) sig.push({ key: 'sessions', words: `${n1} workout${n1 === 1 ? '' : 's'} this week, ${n0} the week before.` });
   if (sig.length < MIN_SIGNALS) return null;
   const has = k => sig.some(x => x.key === k);
+  // 23 Dec 2026 (master brief §12 G): no workout in these two weeks means there are no sessions to shorten, so that
+  // line is left out; sessions are never imagined. (This file does not know the plan; js/twin/twin-ui.js could pass it.)
+  const trained = s.sessions.some(r => r.day >= shift(s.day, -13));
   const steps = [
-    'Keep your planned sessions, but make them shorter this week, with the same exercises.',
+    trained ? 'Keep your planned sessions, but make them shorter this week, with the same exercises.' : null,
     has('sleep') ? 'Protect a regular bedtime for the next five nights.' : null,
     has('steps') || has('sessions') ? 'On busy days, a 10-minute walk still counts.' : null,
     has('mood') ? 'If low mood carries on, Mind has a short check-in, and talking to someone you trust helps.' : null,

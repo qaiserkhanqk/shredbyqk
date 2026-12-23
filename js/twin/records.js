@@ -23,6 +23,7 @@ import { visibleTests } from '../fitnessage.js';
 import { moodByDay, localDay } from '../daily-inputs.js';
 import { dailyRow } from './bridge.js';
 import { validDay, shift, groups as GROUPS } from './core.js';
+import { opportunityFacts } from '../workout-evidence.js';
 
 // Library muscle names → the review's groups. 'Full body' maps to nothing (it says nothing about one group).
 export const GROUP_OF = Object.freeze({ Quads: 'Quads', Hamstrings: 'Hamstrings', Calves: 'Calves', Glutes: 'Glutes', Back: 'Back', Chest: 'Chest', Shoulders: 'Shoulders', Biceps: 'Arms', Triceps: 'Arms', Forearms: 'Arms', Core: 'Core' });
@@ -52,7 +53,16 @@ export function observationsFrom(S, { subject, day, now }) {
   for (const sc of S?.scans || []) { const v = num(sc?.waistCm); if (v > 0 && Number.isFinite(+sc.at)) push(localDay(+sc.at), 'waist', Math.round(v * 10) / 10, 'manual', 'tape-waist'); }
   for (const b of usableLog(S?.longevity?.bloods || [])) if (b?.id === 'hba1c' && validEntry(b)) push(localDay(+b.at), 'a1c', Math.round(b.si * 100) / 100, 'lab', 'hba1c-lab');
   for (const t of visibleTests(S, now)) { const v = num(t?.vo2); if (v > 0) push(localDay(+t.at), 'vo2est', v, 'estimate', 'vo2-nonexercise'); }
-  for (const w of S?.workouts || []) { const v = num(w?.minutes); if (v > 0 && validDay(w?.day)) push(w.day, 'load', Math.round(v), 'device', 'workout-timer'); }
+  // 23 Dec 2026 (master brief §12 G): the finish screen keeps one timer row per WORKOUT since 19 Dec (js/done-ui.js), so a
+  // day can hold two rows. Training time for the day is their sum, one row per workout id (a repeated row for the same
+  // workout counts once, latest kept). Was: one row pushed per timer row, so 30 + 45 read as a conflict (withheld) and
+  // 30 + 30 as one 30. A day that mixes an older day-keyed row with per-workout rows cannot be added safely: left out.
+  const perWorkout = new Map(), legacyDay = new Map();
+  for (const w of S?.workouts || []) { const v = num(w?.minutes); if (!(v > 0) || !validDay(w?.day)) continue; if (w.workoutId) perWorkout.set(String(w.workoutId), { day: w.day, v: Math.round(v) }); else legacyDay.set(w.day, Math.round(v)); }
+  const loadBy = new Map();
+  for (const { day: d, v } of perWorkout.values()) loadBy.set(d, (loadBy.get(d) || 0) + v);
+  for (const [d, v] of legacyDay) { if (loadBy.has(d)) loadBy.set(d, null); else loadBy.set(d, v); }
+  for (const [d, v] of loadBy) if (v != null) push(d, 'load', v, 'device', 'workout-timer');
   return out;
 }
 
@@ -61,10 +71,15 @@ const done = s => s && !s.demo && !s.deleted && !s.deletedAt && s.type !== 'W' &
  * Completed workouts: [{ subject, id, day, ok, sport, surface, shoe, minutes, effort, groups, feel }].
  * The base workout never depends on the optional context (S.workoutContext[id]); unknown stays 'unknown' or null.
  */
-export function sessionsFrom(S, { subject, day, lib = {} }) {
+export function sessionsFrom(S, { subject, day, lib = {}, now = Infinity }) {
   const by = new Map();
+  // 23 Dec 2026 (master brief §12 G): a workout stopped for a warning sign is never a completed workout. Its sets stay
+  // in the training log; the review just does not count it (js/evidence.js gives the same answer: 'safety-stop').
+  const stops = opportunityFacts(S?.opportunities, now).filter(x => x.status === 'safety-stop');
+  const stoppedW = new Set(stops.map(x => x.workoutId).filter(Boolean)), stoppedO = new Set(stops.filter(x => !x.workoutId).map(x => x.id));
   for (const s of S?.sessions || []) {
     if (!done(s)) continue;
+    if ((s.workoutId && stoppedW.has(String(s.workoutId))) || (s.opportunityId && stoppedO.has(s.opportunityId))) continue;
     const d = s.workoutDay && validDay(s.workoutDay) ? s.workoutDay : localDay(+s.at);
     if (!validDay(d) || (validDay(day) && d > day)) continue;
     const id = s.workoutId ? String(s.workoutId) : 'd-' + d;
@@ -72,6 +87,8 @@ export function sessionsFrom(S, { subject, day, lib = {} }) {
   }
   const perDay = {}; for (const w of by.values()) perDay[w.day] = (perDay[w.day] || 0) + 1;
   const timer = Object.fromEntries((S?.workouts || []).filter(w => validDay(w?.day) && num(w.minutes) > 0).map(w => [w.day, Math.round(num(w.minutes))]));
+  // 23 Dec 2026: a timer row that names its workout belongs to that workout, however many share the day.
+  const timerOf = Object.fromEntries((S?.workouts || []).filter(w => w?.workoutId && num(w.minutes) > 0).map(w => [String(w.workoutId), Math.round(num(w.minutes))]));
   const flags = S?.jointFlags || [];
   return [...by.values()].map(w => {
     const ctx = S?.workoutContext?.[w.id] || {};
@@ -82,7 +99,7 @@ export function sessionsFrom(S, { subject, day, lib = {} }) {
     const pain = flags.some(f => f?.area && exs.has(f.ex) && localDay(+f.at) === w.day);
     // Minutes: the phone's timer row when it is the only workout that day; cardio minutes typed on the sets; else unknown.
     const typed = w.sets.reduce((n, s) => n + (num(s.mins) > 0 ? num(s.mins) : 0), 0);
-    const minutes = perDay[w.day] === 1 && timer[w.day] ? timer[w.day] : typed > 0 ? Math.round(typed) : null;
+    const minutes = timerOf[w.id] ? timerOf[w.id] : perDay[w.day] === 1 && timer[w.day] ? timer[w.day] : typed > 0 ? Math.round(typed) : null;
     const effort = Number.isInteger(ctx.effort) && ctx.effort >= 1 && ctx.effort <= 10 ? ctx.effort : null;
     const feel = pain ? 'pain' : ['clear', 'sore'].includes(ctx.feel) ? ctx.feel : 'unknown';
     const tok = v => (typeof v === 'string' && /^[a-zA-Z0-9._-]{1,64}$/.test(v) ? v : 'unknown');

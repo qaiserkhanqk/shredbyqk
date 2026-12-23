@@ -105,9 +105,10 @@ const NEVER = {
   'blood results (switched off by the member)': ['bloods', 'bloodPlan'],
   'Longevity results, DNA and specialist notes': ['lg', 'longevity', 'hearing'],
   'mood detail and mind tools': ['moodLog', 'moodCare', 'moodSkip', 'mind', 'mindLog', 'mindReply', 'mindTools', 'mindPending', 'mindAdapt', 'brainCheck', 'worry', 'reflect', 'calm', 'calmRemind', 'help', 'barrier', 'reported',
-    'mindPlus'], // 22 Dec 2026 (five-star, Mind): a key added, nothing relaxed. Wind-down ticks and the welcome-back mark must never leave the phone.
+    'mindPlus', // 22 Dec 2026 (five-star, Mind): a key added, nothing relaxed. Wind-down ticks and the welcome-back mark must never leave the phone.
+    'voiceNotes'], // 23 Dec 2026 (voice notes): a key added, nothing relaxed. A voice note's words never leave in a sync; they leave only by the member's own Send, as one chat message.
   'family history': ['family', 'familyUnshare'],
-  'skin, scalp and hair': ['beauty', 'skin', 'skinCheck'],
+  'skin, scalp and hair': ['beauty', 'skin', 'skinCheck', 'skinHair'], // 23 Dec 2026: a key added, nothing relaxed. Notes logged without a photo and the visit-summary choices never leave the phone.
   'body scans, vitals and Apple Health': ['scans', 'bioScan', 'vitals', 'healthBody', 'health', 'healthSaved', 'posture', 'pelvicTilt', 'senses'],
   'faith practice': ['faith', 'worship', 'khatam', 'ramadanPins', 'reader'],
   'gut and supplements': ['gut', 'gutGuide', 'suppCheck'],

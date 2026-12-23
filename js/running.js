@@ -221,7 +221,7 @@ export function plan(id, o = {}) {
 /** Share of the plan's running that is easy, by distance (a check on the 75–85% rule). Marathon pace inside a long run counts as not easy. */
 export function easyShare(pl) { let easy = 0, all = 0; for (const w of pl.weeks) for (const s of w.sessions) { if (!s.km) continue; all += s.km; if (s.band === 'easy') easy += s.km - (s.mpKm || 0); else easy += Math.min(s.km, s.km - (s.work ?? Math.max(0, s.km - 3.5))); } return all ? easy / all : 1; }
 
-export const HEAT_NOTE = 'UAE heat: from May to October run hard sessions before sunrise or on a treadmill. Above about 25 °C run by effort, not pace. Dizziness, confusion, being sick or no longer sweating: stop, get into shade, cool down and get help (call 999).';
+export const HEAT_NOTE = 'UAE heat: from May to October run hard sessions before sunrise or on a treadmill. Above about 25 °C run by effort, not pace. Dizziness, confusion, being sick or no longer sweating: stop, get into shade, cool down and get help (in the UAE call 998 for an ambulance).'; // 23 Dec 2026: said 999, which is the police in the UAE; the app's own table (js/safety.js NUMBERS.uae) has 998 for an ambulance
 /** Heat risk from WBGT (or air temperature when that is all there is), ACSM bands. */
 export function heatBand(wbgt) {
   if (!Number.isFinite(wbgt)) return null;
