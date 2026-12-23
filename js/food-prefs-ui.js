@@ -9,6 +9,7 @@ import * as H from './halal.js';
 import * as C from './nutrition-conditions.js';
 import * as L from './food-learn.js';
 import { carbLine, proteinMealNote } from './nutrition-targets.js';
+import * as PAT from './nutrition-patterns.js'; // 23 Dec 2026 (build 2): what a signed pattern changes, and the two dates it needs
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let X = null; // { S, persist, toast, rerender, rebuildPlan, cycleStatus, ideas }
@@ -50,11 +51,22 @@ export function renderFoodPrefs() {
     ${g.lines.length ? `<div class="stack-s" id="guardBox"><span class="eyebrow">What the app does because of this</span>${g.lines.map(l => `<p class="small" style="margin:0">${esc(l)}</p>`).join('')}</div>` : ''}
     ${pats.length ? `<details class="fold" id="patBox"><summary><b>General information for your conditions</b></summary><div class="stack-s" style="margin-top:8px">
       ${pats.map(p => `<div class="stack-s"><b class="small">${esc(p.title)}</b><p class="small" style="margin:0">${esc(p.rule)}</p><p class="muted small" style="margin:0">${p.approved ? 'Reviewed by a dietitian for the app.' : esc(C.NOT_REVIEWED)} Source: ${esc(p.src.split(';')[0].split(',')[0])}.</p></div>`).join('')}</div></details>` : ''}
+    ${stageAskHTML(S, pats)}
     <div class="stack-s" id="learnBox"><label class="check small"><input type="checkbox" id="learnOn"${L.isOn(S) ? ' checked' : ''}> <span><b>Let quick ideas follow what I log</b> <span class="muted">Small changes only, each with a reason and an Undo. Never past your food rules or health details.</span></span></label>
       ${notes.map(n => `<p class="small" style="margin:0">${esc(n.text)} <button type="button" class="linkbtn" data-learnundo="${esc(n.id)}">Undo</button></p>`).join('')}</div>
   </div></details>`;
 }
 
+/**
+ * The two dates a signed pregnancy or breastfeeding pattern needs to add its extra energy (js/nutrition-patterns.js
+ * stageOf). Asked ONLY when that pattern is approved in the register; until then nothing is asked or stored.
+ */
+function stageAskHTML(S, pats) {
+  const p = S.profile || {}, need = id => pats.some(x => x.id === id && x.approved), out = [];
+  if (need('pregnant.pattern')) out.push(`<label class="field small" id="dueRow">Your due date <input type="date" id="stageDue" value="${esc(p.dueDate || '')}"></label>`);
+  if (need('breastfeeding.pattern')) out.push(`<label class="field small" id="bornRow">Your baby's birth date <input type="date" id="stageBorn" value="${esc(p.babyBorn || '')}"></label>`);
+  return out.length ? `<div class="stack-s" id="stageBox"><span class="eyebrow">For your reviewed plan</span>${out.join('')}<p class="muted small" style="margin:0">Used only to set the extra energy your plan adds. Kept on this phone with your profile.</p></div>` : '';
+}
 /** Today's food line for a hard cycle day, and the Ramadan day. card / ram come from the pure modules. */
 export function renderFoodCare({ card = null, ram = null } = {}) {
   const box = document.getElementById('foodCare'); if (!box) return;
@@ -76,6 +88,7 @@ function onChange(e) {
   if (t.id === 'halalShow') { (S.food ||= {}).showNonHalal = t.checked; X.persist(); X.rebuildPlan?.(); X.rerender?.(); X.toast?.(t.checked ? 'Non-halal foods can now show in search and ideas.' : 'Non-halal foods are hidden again.'); }
   else if (t.id === 'foodNoCal') { (S.prefs ||= {}).noCalories = t.checked; const twin = document.getElementById('tNoCal'); if (twin) twin.checked = t.checked; X.persist(); keepOpen(); X.rerender?.(); X.toast?.(t.checked ? 'Calorie-free: no calorie numbers are shown.' : 'Calorie numbers are back.'); }
   else if (t.id === 'docAgreed') { (S.profile ||= {}).doctorAgreedCut = t.checked ? true : undefined; if (!t.checked) delete S.profile.doctorAgreedCut; X.persist(); keepOpen(); X.rerender?.(); }
+  else if (t.id === 'stageDue' || t.id === 'stageBorn') { const k = t.id === 'stageDue' ? 'dueDate' : 'babyBorn', p = (S.profile ||= {}); if (/^\d{4}-\d{2}-\d{2}$/.test(t.value)) p[k] = t.value; else delete p[k]; X.persist(); keepOpen(); X.rebuildPlan?.(); X.rerender?.(); }
   else if (t.id === 'learnOn') { L.setOn(S, t.checked); X.persist(); keepOpen(); X.rerender?.(); }
 }
 const keepOpen = () => { const b = document.getElementById('foodPrefs'); if (b) b.dataset.open = '1'; };

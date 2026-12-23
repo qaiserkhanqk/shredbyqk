@@ -409,6 +409,16 @@ const SHELL = [
   'js/ramadan-plan.js',
   'js/food-prefs-ui.js',
   'js/micro-notes.js',
+  // 23 Dec 2026, build 2 (nutrition)
+  'js/micros-main.js',
+  'js/plan-micros.js',
+  'js/adapt-reason.js',
+  'js/food-tips.js',
+  'js/hand-portions.js',
+  'js/log-speed.js',
+  'js/eatout-picks.js',
+  'js/nutrition-patterns.js',
+  'js/food-build2-ui.js',
   'js/halal.js',
   
   'js/onboarding.js',
