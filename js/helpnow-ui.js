@@ -3,7 +3,7 @@
 import * as H from './helpnow.js';
 import * as MA from './mind-adapt.js'; // one matched Mind tool a day (14 Dec 2026); stays on this phone, never in coach copies
 import { careDue } from './mood.js';
-import { askSupport, supportState, withdrawSupport, SUPPORT_TOAST } from './dash.js';
+import { askSupport, supportState, withdrawSupport, SUPPORT_TOAST, supportToast } from './dash.js';
 import * as PM from './personal-model.js';
 import { model } from './personal-model-app.js';
 import { dayKey } from './load.js';
@@ -156,7 +156,7 @@ export function initHelp(x) {
     const S = X.S;
     if (t.dataset.mhlearn) { MA.setLearning(S, t.dataset.mhlearn === 'on'); X.persist(); X.toast?.(t.dataset.mhlearn === 'on' ? 'Tools that helped you come first.' : 'Back to the usual order.'); return renderMindHelp(); }
     if (t.dataset.helpset) { (S.help ||= {}).country = t.dataset.helpset; X.persist(); return renderHelp(); }
-    if (t.dataset.helpask != null) { askSupport(S); X.persist(); X.toast?.(navigator.onLine ? SUPPORT_TOAST.sending : SUPPORT_TOAST.offline); X.syncNow?.(); /* 'sent' only after the server confirms (13 Dec 2026 review, coach.md C1) */ return renderHelp(); }
+    if (t.dataset.helpask != null) { askSupport(S); X.persist(); X.toast?.(supportToast(!!S.cloud?.session, navigator.onLine)); X.syncNow?.(); /* 'sent' only after the server confirms (13 Dec 2026 review, coach.md C1) */ return renderHelp(); }
     if (t.dataset.helpwithdraw != null) {
       const was = supportState(S.mindShare); if (!was || was === 'withdrawn') return renderHelp();
       withdrawSupport(S); X.persist();

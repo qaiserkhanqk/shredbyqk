@@ -1,6 +1,6 @@
 // First import on purpose: the owner preview sandbox must be in place before any module reads storage.
 import * as NOCAL from './nocal.js'; // 19 Dec 2026: one calorie-free rule (sign-up choice or settings)
-import { askSupport, supportState, supportDelivered, supportAcknowledged, ackCovers, SUPPORT_TOAST } from './dash.js'; // support request: 'sent' only after the server has it (13 Dec 2026 review, coach.md C1)
+import { askSupport, supportState, supportDelivered, supportAcknowledged, ackCovers, SUPPORT_TOAST, supportToast } from './dash.js'; // support request: 'sent' only after the server has it (13 Dec 2026 review, coach.md C1)
 import * as OP from './ownerpreview.js';
 import { installAlerts, paintAlerts } from './bloodalerts-ui.js'; // one safety banner for blood results on every screen (22 Dec 2026)
 import { crisisLine as localHelp } from './safety.js';
@@ -8220,7 +8220,7 @@ document.addEventListener('click', e => {
     say(`${r.title}. ${r.text}`, { priority: 'high' });
   } else if (kind === 'mindshare') {
     askSupport(S, now); S.mindReply = null;
-    toast(navigator.onLine ? SUPPORT_TOAST.sending : SUPPORT_TOAST.offline); setTimeout(() => syncNow(), 0);
+    toast(supportToast(!!S.cloud?.session, navigator.onLine)); setTimeout(() => syncNow(), 0);
   } else if (kind === 'helpline') {
     window.open('https://findahelpline.com', '_blank', 'noopener');
   } else if (kind === 'heard') {
