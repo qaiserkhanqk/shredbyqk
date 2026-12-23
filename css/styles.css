@@ -3463,8 +3463,6 @@ dialog.body-ask input { min-height: 48px; }
 .food-care .chips-scroll { padding-bottom: 2px; }
 
 /* ---------- Mind library (js/mind-lib-ui.js) and Sleep insight (js/sleep-ui.js), 23 Dec 2026: one block ---------- */
-.ml-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; min-height: 56px; cursor: pointer; color: var(--text); }
-.ml-row > span:first-child { display: grid; gap: 2px; }
 .ml-help { align-self: flex-start; min-height: 44px; }
 .ml-tool .ghost, .ml-path .ghost, .ml-ans .ghost, #mlGuide .ghost { min-height: 44px; }
 .ml-tap { min-height: 44px; padding: 0 6px; }

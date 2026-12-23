@@ -169,7 +169,7 @@ const twinHost = () => ({ S, persist: () => persist(), go: id => tab(id), toast:
   anatomyOn: () => moveFlag('anatomyViewer'), openAnat: ctx => openAnat(ctx),
   rehab: () => { const p = S.rehab?.active, c = p && COND[p.cond]; return c?.area && areaJointOf(c.area) ? { area: areaJointOf(c.area), side: p.injured === 'R' ? 'R' : 'L' } : null; } });
 let brainUI = null, brainLoaded = false;
-const brainMod = () => (brainUI ||= retryImport(import('./brainui.js'), () => { brainUI = null; }).then(m => { m.initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), say: (t, o) => say(t, o) }); brainLoaded = true; return m; }));
+const brainMod = () => (brainUI ||= retryImport(import('./brainui.js'), () => { brainUI = null; }).then(m => { m.initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), say: (t, o) => say(t, o), afterMindTools: () => renderMindLibRow() }); brainLoaded = true; return m; }));
 // A Mind tile ([data-brain], on the Mind and Sukoon screens) tapped before js/brainui.js has loaded: load it, then tap again.
 document.addEventListener('click', e => { if (brainLoaded) return; const a = e.target.closest('[data-brain]'); if (!a) return; e.stopImmediatePropagation(); e.preventDefault(); brainMod().then(() => a.click()); }, true);
 import { initLearn, renderLearn, learnedNow } from './learn-ui.js';
@@ -672,7 +672,7 @@ function tab(id, how) {
     else twinUI?.removeEntry();
   }
   if (id === 'vitals') renderVitals();
-  if (id === 'brain') { try { HH.renderRecent($('#mindRecent'), recentFacts()); } catch (e) { console.warn('recent changes', e); } try { renderMindHelp(); } catch (e) { console.warn('mind help', e); } try { renderMood(); } catch (e) { console.warn('mood', e); } try { renderMindPlus(); } catch (e) { console.warn('mind plus', e); } try { renderMindLibRow(); } catch (e) { console.warn('mind library row', e); } routeLoad(id, brainMod, m => m.renderBrain()); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
+  if (id === 'brain') { try { HH.renderRecent($('#mindRecent'), recentFacts()); } catch (e) { console.warn('recent changes', e); } try { renderMindHelp(); } catch (e) { console.warn('mind help', e); } try { renderMood(); } catch (e) { console.warn('mood', e); } try { renderMindPlus(); } catch (e) { console.warn('mind plus', e); } routeLoad(id, brainMod, m => m.renderBrain()); try { renderRamadanMind(); } catch (e) { console.warn('ramadan cards', e); } }
   if (id === 'quran') routeLoad(id, brainMod, m => m.renderQuran());
   if (id !== 'reader') readerLoaded?.leaveReader();
   if (id === 'reader') routeLoad(id, readerMod, m => m.renderReader());

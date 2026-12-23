@@ -1,9 +1,9 @@
-// Mind library screen (#mindlib) and its one row on Mind (#mindLibRow). 23 Dec 2026 (software build-out, Mind).
+// Mind library screen (#mindlib) and its entry on Mind (the first tile in the "Mind tools" fold). 23 Dec 2026.
 // Logic: js/mind-lib.js (tools, timed guide), js/mind-paths.js (programmes), js/mind-learn.js (what shows first).
 // This file only draws and listens.
 //
-// Where it sits: the row is under "Your week" and the wind-down on Mind, so it adds nothing to Mind's first view and
-// is always below Help now and the care card. The library is its own screen: every tool is a closed fold, and the
+// Where it sits: the entry is a tile inside the existing "Mind tools" fold, so it adds no height to Mind and is
+// always below Help now and the care card. The library is its own screen: every tool is a closed fold, and the
 // science is behind a "Why?" fold inside it. One filled button per view: the suggested tool's Start (or, in the timed
 // guide, Next).
 // Saved: S.mindLib only (uses and answers, the path she is on, her chosen wake time, read-aloud on or off). It stays on
@@ -26,12 +26,13 @@ const lib = () => (ctx.S.mindLib = ctx.S.mindLib && typeof ctx.S.mindLib === 'ob
 const lctx = (now = Date.now()) => ({ careUp: !!careDue(ctx.S, now), faith: !!ctx.faith?.(), pathTool: P.todayTool(ctx.S, now) });
 const save = () => { try { ctx.persist(); } catch { /* storage full or private mode: the screen still works */ } };
 
-/* ---------- The row on Mind ---------- */
+/* ---------- The entry on Mind ----------
+   The entry is the first tile inside the existing "Mind tools" fold (drawn by js/brainui.js), so Mind gets no taller.
+   This only fills in the tile's second line: her place in a programme, or what to try and why. */
 export function renderMindLibRow() {
-  const host = $('#mindLibRow'); if (!host || !ctx) return;
+  const el = $('#mlRowSub'); if (!el || !ctx) return;
   const now = Date.now(), t = P.today(ctx.S, now), s = LN.suggest(ctx.S, now, lctx(now));
-  const sub = t && !t.finished ? `${t.path.name}: ${t.line}` : s ? `Try ${s.tool.name.toLowerCase()}. ${s.reason}` : 'Short tools and two programmes, each with its source.';
-  host.innerHTML = `<button type="button" class="card ml-row" id="mlOpen" data-go="mindlib"><span><b>Tools and programmes</b><span class="muted small" id="mlRowSub">${esc(sub)}</span></span><span aria-hidden="true">›</span></button>`;
+  el.textContent = t && !t.finished ? `${t.path.name}: ${t.line}` : s ? `Try ${s.tool.name.toLowerCase()}. ${s.reason}` : 'Short tools and two programmes, each with its source.';
 }
 
 /* ---------- Pieces of the library ---------- */

@@ -27,17 +27,20 @@ const KEY = 'shred_qk_v1';
   const saved = p => p.evaluate(k => JSON.parse(localStorage.getItem(k) || '{}'), KEY);
   const vis = (p, s) => p.isVisible(s).catch(() => false);
   const text = (p, s) => p.textContent(s).catch(() => '');
-  const lib = async p => { await mind(p); await p.click('#mlOpen'); await p.waitForTimeout(400); };
+  const fold = async p => { await mind(p); if (!(await p.evaluate(() => document.querySelector('#mindFold').open))) { await p.click('#mindFold > summary'); await p.waitForTimeout(200); } };
+  const lib = async p => { await fold(p); await p.click('#mlOpen'); await p.waitForTimeout(400); };
 
-  /* ---------- 1. The row on Mind ---------- */
+  /* ---------- 1. The entry on Mind: a tile inside the existing "Mind tools" fold ---------- */
   let { c, p } = await open('2026-12-23T15:00:00+04:00');
   await mind(p);
-  check('Mind has one row to the library', await vis(p, '#mlOpen') && /Tools and programmes/.test(await text(p, '#mlOpen')));
-  check('the row is below Help now, the mood check-in, "Your week" and the wind-down', await p.evaluate(() => { const f = (a, b) => (document.querySelector(a).compareDocumentPosition(document.querySelector(b)) & 4) > 0; return f('.mind-quick', '#mindLibRow') && f('#moodMind', '#mindLibRow') && f('#mindPlus', '#mindLibRow') && f('#mindLibRow', '#mindToolsHost'); }));
-  check('the row is not in Mind\'s first view (375 x 667)', await p.evaluate(() => { window.scrollTo(0, 0); return document.querySelector('#mlOpen').getBoundingClientRect().top > window.innerHeight; }));
+  check('the entry is inside the existing "Mind tools" fold, which is closed: Mind gets no taller', await p.evaluate(() => { const d = document.querySelector('#mindFold'); return !!d && !d.open && !!d.querySelector('#mlOpen') && d.querySelector('#mindTools').firstElementChild.id === 'mlOpen'; }));
+  check('nothing was added outside that fold', await p.evaluate(() => !document.querySelector('#mindLibRow') && document.querySelectorAll('#brain [data-go=mindlib]').length === 1));
+  check('the fold is below Help now, the mood check-in, "Your week" and the wind-down', await p.evaluate(() => { const f = (a, b) => (document.querySelector(a).compareDocumentPosition(document.querySelector(b)) & 4) > 0; return f('.mind-quick', '#mindFold') && f('#moodMind', '#mindFold') && f('#mindPlus', '#mindFold'); }));
   check('Help now is still the first button on Mind', await p.evaluate(() => document.querySelector('#brain .mind-quick button').textContent.trim() === 'Help now'));
-  check('the row is one tap target of 44 px or more, and not a filled button', await p.evaluate(() => { const r = document.querySelector('#mlOpen'); return r.getBoundingClientRect().height >= 44 && !r.classList.contains('cta'); }));
-  check('the row says what to try and why, in one line', /^Try .+\. A common pick for the daytime\.$/.test(await text(p, '#mlRowSub')), await text(p, '#mlRowSub'));
+  await p.click('#mindFold > summary'); await p.waitForTimeout(250);
+  check('the tile is 44 px or more and not a filled button', await p.evaluate(() => { const r = document.querySelector('#mlOpen'); return r.getBoundingClientRect().height >= 44 && !r.classList.contains('cta'); }));
+  check('the tile says what to try and why, in one line', /^Try .+\. A common pick for the daytime\.$/.test(await text(p, '#mlRowSub')), await text(p, '#mlRowSub'));
+  check('the five tools that were there are still there', (await p.$$('#mindTools .tile')).length === 6 && await p.evaluate(() => ['worry', 'ground', 'gratitude', 'journal', 'imagery'].every(k => document.querySelector(`#mindTools [data-brain=${k}]`))));
 
   /* ---------- 2. The library ---------- */
   await p.click('#mlOpen'); await p.waitForTimeout(400);
@@ -88,10 +91,10 @@ const KEY = 'shred_qk_v1';
 
   /* ---------- 5. Nothing is suggested while the care card is up ---------- */
   await seed(p, (s, a, now) => { const d = n => { const x = new Date(now - n * 864e5); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; }; s.moodLog = [2, 1, 0].map(n => ({ day: d(n), at: now - n * 864e5, mood: 1 })); delete s.moodCare; });
-  await mind(p);
+  await fold(p);
   const care = await p.evaluate(() => !!document.querySelector('#moodMind')?.textContent.match(/talk|support|doctor|not alone/i));
   check('with three lowest days the care card is up (existing rule, unchanged)', care);
-  check('…and the library row suggests no tool', !/^Try /.test(await text(p, '#mlRowSub')), await text(p, '#mlRowSub'));
+  check('…and the tile suggests no tool', !/^Try /.test(await text(p, '#mlRowSub')), await text(p, '#mlRowSub'));
   await p.click('#mlOpen'); await p.waitForTimeout(300);
   check('…and the library has no "First for you" card, but Help now and every tool are there', !(await vis(p, '#mlFirst')) && await vis(p, '#mlHelp') && (await p.$$('#mlTools .ml-tool')).length === 11);
 
@@ -109,8 +112,8 @@ const KEY = 'shred_qk_v1';
   await lib(p);
   check('four weeks away: a welcome, the place kept, no count of days', (await text(p, '#mlPathLine')) === 'Welcome back. Step 2 of 14 is where you left it.' && !/missed|behind|streak|days/i.test(await text(p, '#mlPathLine')), await text(p, '#mlPathLine'));
   check('her programme is open on arrival and the wake-time step has a time field', await p.evaluate(() => document.querySelector('#mlPath_sleep14').open) && await vis(p, '#mlWake'));
-  await mind(p);
-  check('the row on Mind shows her place in the programme', /2-week sleep reset: Welcome back\. Step 2 of 14/.test(await text(p, '#mlRowSub')), await text(p, '#mlRowSub'));
+  await fold(p);
+  check('the tile on Mind shows her place in the programme', /2-week sleep reset: Welcome back\. Step 2 of 14/.test(await text(p, '#mlRowSub')), await text(p, '#mlRowSub'));
   await p.click('#mlOpen'); await p.waitForTimeout(300);
   await p.fill('#mlWake', '06:30'); await p.click('#mlStepDone'); await p.waitForTimeout(250);
   check('the wake time she picks is saved with the step', (await saved(p)).mindLib.wake === '06:30' && (await saved(p)).mindLib.path.done.length === 2);
