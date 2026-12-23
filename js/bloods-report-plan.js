@@ -16,6 +16,7 @@ import * as BP from './bloodsplan.js';
 import { RULES, RULE, RULE_REVIEW, ruleApproved, RETEST_WEEKS, HOLD_DAYS } from './bloods-rules.js';
 import { healthFlagsOf, CONDITIONS } from './health-profile.js';
 import { LEVER_OF, guardsFor } from './bloods-guards.js';
+import { effectsFor, pendingContext, GATE_TEXT, QUESTIONS as CONTEXT_QUESTIONS } from './bloods-context.js';
 
 export const LEVERS = Object.freeze([
   { id: 'food', label: 'Food' }, { id: 'training', label: 'Training' },
@@ -79,7 +80,7 @@ export const TREND_SOURCE = J('"Steady" means within 5% for every marker. Real w
 const DAY = 864e5, WEEK = 7 * DAY;
 const fmtDay = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const sexOf = S => S?.profile?.sex || (S?.profile?.gender === 'man' ? 'male' : S?.profile?.gender === 'woman' ? 'female' : null);
-const reviewOf = id => { const r = RULE_REVIEW[id] || {}; return r.status === 'approved' ? { approved: true, text: `Reviewed by ${r.by} on ${r.on}` } : { approved: false, text: 'Waiting for clinical review' }; };
+const reviewOf = (id, table = RULE_REVIEW) => { const r = table[id] || {}; return r.status === 'approved' ? { approved: true, text: `Reviewed by ${r.by} on ${r.on}` } : { approved: false, text: 'Waiting for clinical review' }; };
 
 /**
  * The plan from the newest results.
@@ -88,7 +89,8 @@ const reviewOf = id => { const r = RULE_REVIEW[id] || {}; return r.status === 'a
  *            recovery }, doctor: [text], retest: { at, date, weeks, due }, review, cautions: [text], sources }]
  *   lever entry: { id, text, why, source, basis, status: 'plan'|'note'|'ask', ask: text|null }
  */
-export function reportPlan(S, now = Date.now()) {
+export function reportPlan(S, now = Date.now(), { review: table = RULE_REVIEW } = {}) {
+  if (!table || typeof table !== 'object' || !Object.isFrozen(table)) table = RULE_REVIEW; // only a frozen table from js/bloods-rules.js is read
   const log = B.validLog(S?.longevity?.bloods || []), sex = sexOf(S), flags = healthFlagsOf(S), w = S?.bloodPlan || null;
   const items = [], waiting = [];
   let reportAt = 0;
@@ -103,24 +105,26 @@ export function reportPlan(S, now = Date.now()) {
     if (b.band === 'none') { if (b.needsLabRange) waiting.push({ rule: rule.id, name, reason: 'range', text: `${name}: add the range printed on your report.` }); continue; }
     if (stale && what.kind !== 'urgent') { waiting.push({ rule: rule.id, name, reason: 'old', text: `${name}: over a year old. A new test comes first.` }); continue; }
     if (!['urgent', 'doctor', 'plan'].includes(what.kind)) continue;
-    const review = reviewOf(rule.id), levers = { food: [], training: [], movement: [], recovery: [] }, doctor = [], cautions = [];
+    const review = reviewOf(rule.id, table), fx = effectsFor(S, e), levers = { food: [], training: [], movement: [], recovery: [] }, doctor = [], cautions = [];
     for (const a of what.actions) {
       if (a.area === 'nudge') { if (!doctor.includes(a.text)) doctor.push(a.text); continue; }
       const lever = LEVER_OF[a.id]; if (!lever) continue;
       const info = ACTION_INFO[a.id] || { why: '', source: J('Coaching judgement.') };
-      const gs = guardsFor(flags, rule.id, a.id), hold = gs.find(g => g.hold) || null;
+      // The sample's own context comes first (js/bloods-context.js): unanswered questions, then an answer that holds.
+      const gs = guardsFor(flags, rule.id, a.id), hold = (fx.gate ? { text: GATE_TEXT } : fx.hold ? { text: fx.hold } : null) || gs.find(g => g.hold) || null;
       for (const g of gs) if (!cautions.includes(g.text)) cautions.push(g.text);
       const saved = w?.changes?.[`${rule.id}:${a.id}`];
       levers[lever].push({ id: a.id, text: a.text, why: info.why, source: info.source.text, basis: info.source.basis,
         status: hold ? 'ask' : review.approved && saved && !saved.pending && !saved.coachRemoved ? 'plan' : 'note', ask: hold ? hold.text : null });
     }
+    for (const c of fx.cautions) if (!cautions.includes(c)) cautions.push(c);
     if (what.kind === 'urgent') doctor.unshift('Please see your doctor soon about this result. No increase in training until you have.');
     else if (what.kind === 'doctor') doctor.unshift('Please see your doctor about this result. The app suggests no change for it.');
     else if (!doctor.length) doctor.push('Worth showing your doctor at your next visit.');
     if (what.kind !== 'plan') for (const g of guardsFor(flags, rule.id, null).filter(g => !g.hold)) if (!cautions.includes(g.text) && g.id === 'g-meds') cautions.push(g.text);
     const weeks = rule.retestWeeks || RETEST_WEEKS, at = Math.max(e.at + weeks * WEEK, now + 2 * WEEK), due = e.at + weeks * WEEK <= now;
     const src = MARKER_SOURCES[rule.id] || {};
-    items.push({ rule: rule.id, name, kind: what.kind, side: b.side, band: b.band, result: BP.whyText(rule, e, b.range, prev), sampleAt: e.at, levers, doctor, cautions, review,
+    items.push({ rule: rule.id, name, kind: what.kind, contextKey: fx.key, needsContext: fx.gate, side: b.side, band: b.band, result: BP.whyText(rule, e, b.range, prev), sampleAt: e.at, levers, doctor, cautions, review,
       retest: { weeks, at, date: fmtDay(at), due, text: `Re-test ${name} ${due ? 'now' : `around ${fmtDay(at)}`} (${weeks} weeks after the sample).` },
       sources: { range: src.range || null, urgent: src.urgent || null, note: src.note || null } });
   }
@@ -129,6 +133,7 @@ export function reportPlan(S, now = Date.now()) {
   const declared = CONDITIONS.filter(c => flags.has(c.id)).map(c => c.label);
   const answered = flags.size > 0 || S?.food?.supp?.confirmedNone === true;
   return { items, waiting, hold: BP.holdActive(w, now), holdDays: HOLD_DAYS, reviewLine: REVIEW_LINE, allReviewed: items.length > 0 && items.filter(i => i.kind === 'plan').every(i => i.review.approved),
+    context: pendingContext(S, now), contextQuestions: CONTEXT_QUESTIONS,
     declared, answered, reportAt: reportAt || null, reportDate: reportAt ? fmtDay(reportAt) : null, empty: !items.length && !waiting.length };
 }
 /** How many suggestions sit under each lever, for the one-line summary. */

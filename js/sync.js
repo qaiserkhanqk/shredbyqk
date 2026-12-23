@@ -92,6 +92,8 @@ export class Cloud {
   async deleteAccount() { await this.req('/rest/v1/rpc/delete_my_account', { method: 'POST', body: {} }); this.setSession(null); }
 
   /* ---- client ---- */
+  /** Leave the coach without deleting the account (server function leave_coach, 23 Dec 2026). No screen calls this yet: QK decides (docs/server/go-live.md). */
+  leaveCoach() { return this.req('/rest/v1/rpc/leave_coach', { method: 'POST', body: {} }); }
   joinCoach(code) { return this.req('/rest/v1/rpc/join_coach', { method: 'POST', body: { code } }); }
   me() { return this.req(`/rest/v1/profiles?id=eq.${this.uid}&select=*`).then(r => r?.[0] || null); }
   /** When my coach marked my support request as seen (profiles.support_ack_at, ISO), or null. Only the coach can set it. */
@@ -126,7 +128,18 @@ export class Cloud {
     if (!rows.length) return Promise.resolve();
     return this.req(`/rest/v1/${table}?on_conflict=${conflict}`, { method: 'POST', body: rows, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
   }
-  opened() { return this.req('/rest/v1/events', { method: 'POST', body: { client_id: this.uid, kind: 'open' }, headers: { Prefer: 'return=minimal' } }); }
+  // 23 Dec 2026 (build 2, backend): repeatable. The time is set here, to the minute, and a second copy is ignored by
+  // the table's own key (client, time, kind): a retry after a time-out no longer counts the same opening twice.
+  opened(now = Date.now()) { return this.req('/rest/v1/events?on_conflict=client_id,at,kind', { method: 'POST', body: { client_id: this.uid, kind: 'open', at: new Date(Math.floor(now / 60000) * 60000).toISOString() }, headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' } }); }
+  // A chat row sent with a key the sender made up (chats.client_key, supabase/migrations/20261223_hardening.sql): when
+  // the same message is sent again after a time-out, the server keeps one copy. A server set up before that file does
+  // not know the column and answers 400; the message is then sent once more the old way, so chat never depends on it.
+  async chatRow(row, key) {
+    const plain = () => this.req('/rest/v1/chats', { method: 'POST', body: row, headers: { Prefer: 'return=minimal' } });
+    if (!key) return plain();
+    try { return await this.req('/rest/v1/chats?on_conflict=client_id,client_key', { method: 'POST', body: { ...row, client_key: String(key).slice(0, 40) }, headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' } }); }
+    catch (e) { if (e.status === 400 && /client_key|on_conflict|constraint|column/i.test(e.message || '')) return plain(); throw e; }
+  }
   unread() { return this.req(`/rest/v1/messages?client_id=eq.${this.uid}&read_at=is.null&order=created_at.asc&select=id,kind,title,body,created_at`); }
   /* ---- coach: squad and 3D Lab tests ---- */
   athletes() { return this.req(`/rest/v1/athletes?coach_id=eq.${this.uid}&select=*&order=name.asc`); }
@@ -159,7 +172,7 @@ export class Cloud {
   }
   /* ---- chat with QK (Muhammad, QK's AI assistant, answers straight away; QK reads everything) ---- */
   chat(limit = 60) { return this.req(`/rest/v1/chats?client_id=eq.${this.uid}&order=created_at.desc&limit=${limit}&select=id,sender,body,created_at,read_at`).then(r => (r || []).reverse()); }
-  sendChat(body, coachId) { return this.req('/rest/v1/chats', { method: 'POST', body: { client_id: this.uid, coach_id: coachId, sender: 'client', body: String(body).slice(0, 2000) }, headers: { Prefer: 'return=minimal' } }); }
+  sendChat(body, coachId, key) { return this.chatRow({ client_id: this.uid, coach_id: coachId, sender: 'client', body: String(body).slice(0, 2000) }, key); }
   chatRead(ids) { return ids.length ? this.req(`/rest/v1/chats?id=in.(${ids.join(',')})`, { method: 'PATCH', body: { read_at: new Date().toISOString() }, headers: { Prefer: 'return=minimal' } }) : Promise.resolve(); }
   // Read receipt: only after the member pressed "Mark as read" (js/coachinbox.js), never on fetch (19 Dec 2026, Phase 4).
   markRead(ids) { return ids.length ? this.req(`/rest/v1/messages?id=in.(${ids.join(',')})`, { method: 'PATCH', body: { read_at: new Date().toISOString() }, headers: { Prefer: 'return=minimal' } }) : Promise.resolve(); }
@@ -260,7 +273,7 @@ export class Cloud {
   }
   /** Coach: every client's chat since a date (oldest first). */
   chats(ids, fromIso) { return ids.length ? this.req(`/rest/v1/chats?client_id=in.(${ids.join(',')})&created_at=gte.${encodeURIComponent(fromIso)}&order=created_at.asc&limit=5000`) : Promise.resolve([]); }
-  reply(clientId, body) { return this.req('/rest/v1/chats', { method: 'POST', body: { client_id: clientId, coach_id: this.uid, sender: 'coach', body: String(body).slice(0, 2000) }, headers: { Prefer: 'return=minimal' } }); }
+  reply(clientId, body, key) { return this.chatRow({ client_id: clientId, coach_id: this.uid, sender: 'coach', body: String(body).slice(0, 2000) }, key); }
   handled(ids) { return ids.length ? this.req(`/rest/v1/chats?id=in.(${ids.join(',')})`, { method: 'PATCH', body: { handled_at: new Date().toISOString() }, headers: { Prefer: 'return=minimal' } }) : Promise.resolve(); }
   seen(ids) { return ids.length ? this.req(`/rest/v1/chats?id=in.(${ids.join(',')})`, { method: 'PATCH', body: { seen_by_coach_at: new Date().toISOString() }, headers: { Prefer: 'return=minimal' } }) : Promise.resolve(); }
   assistantOff() { return this.req(`/rest/v1/assistant_off?coach_id=eq.${this.uid}&select=client_id`).then(r => (r || []).map(x => x.client_id)); }

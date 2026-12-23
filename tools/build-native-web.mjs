@@ -13,6 +13,16 @@ const items = ['index.html', 'coach.html', 'manifest.webmanifest', 'css', 'js', 
 // Retired files (QK Atlas, the skin cross-section; js/asset-registry.js RETIRED_PATHS) stay out of the app bundle (19 Dec 2026).
 const keep = src => !isRetiredPath(src.slice(root.length));
 for (const it of items) if (existsSync(root + it)) cpSync(root + it, out + it, { recursive: true, filter: keep });
+// 23 Dec 2026 (build 2, backend): index.html now carries a Content-Security-Policy. It has been tried in a desktop
+// browser only (tests/csp.cjs). Whether the phone's web view accepts the same line for the app's own address
+// (capacitor://localhost), the camera models and the native plug-ins is NOT known, and a wrong policy would leave a
+// blank app. So the store app's copy has the line removed unless this tool is run with --csp. Try --csp on a phone
+// (camera tracking, pulse, Apple Health, chat), then make it the default.
+if (!process.argv.includes('--csp')) {
+  const page = readFileSync(out + 'index.html', 'utf8'), cut = page.replace(/[ \t]*<meta http-equiv="Content-Security-Policy"[^>]*>\n?/, '');
+  if (cut === page) { console.error('index.html has no Content-Security-Policy line to remove: check tools/build-native-web.mjs'); process.exit(1); }
+  writeFileSync(out + 'index.html', cut);
+}
 // The service worker is for the website (offline caching); a native app ships its files inside, so it's left out.
 // Its cache name is still the one build ID (R2, 18 Dec 2026): written to www/build.json for diagnostics (js/build.js).
 const build = buildIdFrom(readFileSync(root + 'sw.js', 'utf8'));

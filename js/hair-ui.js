@@ -11,6 +11,7 @@ import * as FO from './beauty/focus.js';
 import { readProtoFlags } from './proto-flags.js';
 import { checkHTML } from './longevity-plan.js'; // scalp scanner prototype (js/scalp-ui.js), OFF by default // today's focus and the red-flag sources (14 Dec 2026 5/5 work (hair))
 import * as SC from './scalp.js'; // newest comparable scalp result for the Scan scalp card (19 Dec 2026)
+import * as LB from './shed-lookback.js'; // 23 Dec 2026: what her own log held 2 to 4 months before the shedding started
 
 let X = null, editing = false, starts = null, sessionPhoto = '';
 const $ = q => document.querySelector(q);
@@ -63,6 +64,29 @@ function sources() {
   return out;
 }
 const srcOf = k => FO.RED_FLAG_SOURCES.hair[k]?.source || '';
+/* ---------- Look-back: what her own log held 2 to 4 months before the shedding started (js/shed-lookback.js) ---------- */
+const lbOnset = s => LB.onsetOf(s.lookback?.month) || null;
+function lbSources(s) {
+  const src = sources(), S = X.S, firsts = [S.food?.log?.[0]?.at, S.readiness?.[0]?.at, s.counts[0]?.at, ...(S.longevity?.bloods || []).map(b => b.at)].filter(Number.isFinite);
+  const rows = B.usableLog(S.longevity?.bloods || []).filter(B.validEntry).map(e => { const m = B.marker(e.id), has = e.lo != null || e.hi != null; return { id: e.id, name: m.name, value: `${B.show(m, e.unit, e.si)} ${e.unit}`, date: e.at, where: has ? B.whereIn(e.si, { lo: e.lo ?? null, hi: e.hi ?? null }) || 'within' : null }; });
+  const ill = Object.entries(S.longevity?.drawContext || {}).filter(([, c]) => c?.ill === 'yes').map(([k]) => (S.longevity?.bloods || []).find(b => (b.draw ? `d:${b.draw}` : null) === k)?.at).filter(Number.isFinite);
+  return { logStart: firsts.length ? Math.min(...firsts) : NaN, weekKey: H.weekKey, foodWeeks: src.foodWeeks, wellWeeks: src.wellWeeks, stressWeeks: src.stressWeeks, bloods: rows, illSamples: ill, ticks: s.lookback?.ticks || [] };
+}
+function lookBackHTML(s) {
+  const guess = LB.onsetFromCounts(s.counts), on = lbOnset(s), month = s.lookback?.month || (guess ? `${new Date(guess).getFullYear()}-${String(new Date(guess).getMonth() + 1).padStart(2, '0')}` : '');
+  const r = on ? LB.lookBack(on, lbSources(s)) : null, now = new Date(), max = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return `<section class="hr-lb" id="hrLookBack"><span class="eyebrow">Shedding more than usual?</span>
+    <label class="field">When did it start?<input id="hrLbMonth" type="month" max="${max}" value="${on ? esc(s.lookback.month) : ''}"${!on && month ? ` placeholder="${esc(month)}"` : ''}></label>
+    ${!on && guess ? `<p class="muted small" style="margin:0" id="hrLbGuess">Your comb counts first rose in ${new Date(guess).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}.</p>` : ''}
+    ${r ? `<p class="small" style="margin:0" id="hrLbWindow"><b>${esc(r.fromWords)} to ${esc(r.toWords)}</b> in your log:</p>
+      ${r.found.length ? `<ul class="sk-list" id="hrLbFound">${r.found.map(f => `<li class="small" data-lb="${esc(f.id)}">${esc(f.text)}</li>`).join('')}</ul>` : '<p class="small" style="margin:0" id="hrLbNone">Nothing unusual in your records for that window.</p>'}
+      ${r.logNote ? `<p class="small" style="margin:0" id="hrLbLog">${esc(r.logNote)}</p>` : ''}
+      <span class="small"><b>Did any of these happen then?</b></span><div class="chips-wrap" role="group" aria-label="Did any of these happen then">${LB.EVENTS.map(ev => { const onn = (s.lookback?.ticks || []).includes(ev.id); return `<button type="button" class="mchip${onn ? ' on' : ''}" aria-pressed="${onn}" data-hrlbtick="${ev.id}">${esc(ev.label)}</button>`; }).join('')}</div>
+      <p class="small" style="margin:0">${esc(LB.NOT_A_CAUSE)}</p>
+      <div class="btn-row"><button type="button" class="ghost" data-hrlbcopy>Copy for my doctor</button><button type="button" class="linkbtn small" data-hrlbclear>Clear</button></div>
+      ${r.notCovered.length ? `<details class="fold"><summary>What your log does not cover</summary><ul class="sk-list">${r.notCovered.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></details>` : ''}` : ''}
+    <details class="fold"><summary>Why?</summary><p class="small">${esc(LB.INTRO)}</p><p class="muted small">${esc(LB.SOURCE)} The 2 to 4 month window is the app's own choice of days.</p></details></section>`;
+}
 /** Today's focus (js/beauty/focus.js): what today's own logs change. Unknown inputs make no card. */
 function focusHTML(s, kid) {
   let f; try {
@@ -165,7 +189,8 @@ export async function renderHair() {
     <span class="eyebrow">Blood results</span>
     ${bl.length ? bl.map(r => `<p class="small" style="margin:0"><b>${esc(r.marker.name)}</b> ${B.show(r.marker, r.entry.unit, r.entry.si)} ${esc(r.entry.unit)} on ${day(r.entry.at)}: ${esc(r.text)}${countNear(r.entry.at)}</p>`).join('')
       : '<p class="muted small" style="margin:0">No ferritin, vitamin D, TSH or zinc results yet. If hair loss worries you, these are tests worth asking your doctor about.</p>'}
-    <button type="button" class="linkbtn" data-hrbloods>Add a blood result</button>`;
+    <button type="button" class="linkbtn" data-hrbloods>Add a blood result</button>
+    ${lookBackHTML(s)}`;
 
   // Under 18: tips only (compliance review): no self-checks, photos, patterns or blood results.
   for (const id of ['hrComb', 'hrPull', 'hrPhoto', 'hrLinks']) $('#' + id).hidden = kid;
@@ -189,12 +214,17 @@ function onClick(e) {
   const pl = e.target.closest('[data-hrpull]');
   if (pl) { s.pulls.push({ at: Date.now(), r: pl.dataset.hrpull }); if (s.pulls.length > 50) s.pulls.shift(); X.persist(); renderHair(); return X.toast(pl.dataset.hrpull === 'many' ? 'Saved. Please show your doctor rather than repeating the check.' : 'Saved.'); }
   if (e.target.closest('[data-hrbloods]')) return X.go?.('bloods');
+  const lt = e.target.closest('[data-hrlbtick]');
+  if (lt) { const lb = (s.lookback ||= {}), id = lt.dataset.hrlbtick, ticks = new Set(lb.ticks || []); if (!LB.EVENTS.some(x => x.id === id)) return; ticks.has(id) ? ticks.delete(id) : ticks.add(id); lb.ticks = [...ticks]; X.persist(); return renderHair(); }
+  if (e.target.closest('[data-hrlbclear]')) { delete s.lookback; X.persist(); return renderHair(); }
+  if (e.target.closest('[data-hrlbcopy]')) { const on = lbOnset(s), r = on ? LB.lookBack(on, lbSources(s)) : null; try { navigator.clipboard?.writeText(LB.doctorText(r, on)); } catch {} return X.toast('Copied. Paste it into a note for your doctor.'); }
   const sc = e.target.closest('[data-hrscroll]'); if (sc) return $('#' + sc.dataset.hrscroll)?.scrollIntoView?.({ block: 'start' });
   if (e.target.closest('[data-scanscalp]')) globalThis.__qkScanIntent = { kind: 'scalp', at: Date.now() }; // Scalp opens the camera on arrival
   if (e.target.closest('[data-hrscalp]')) return X.go?.('scalp');
 }
 async function onChange(e) {
   const s = st();
+  if (e.target.id === 'hrLbMonth') { const t = LB.onsetOf(e.target.value); if (!t) return X.toast('Pick a month in the last three years.'); (s.lookback ||= {}).month = e.target.value; X.persist(); return renderHair(); }
   if (e.target.matches('[data-hrkeep]')) {
     if (!e.target.checked && s.photos.some(p => p.kept) && typeof confirm === 'function' && !confirm('Delete your saved hair photos from this phone?')) { e.target.checked = true; return; }
     s.keepPhotos = e.target.checked;

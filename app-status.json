@@ -1,0 +1,4 @@
+{
+  "minBuild": 0,
+  "note": "The must-update switch (js/must-update.js). 0 = off. To require an update, set minBuild to the number in the newest sw.js CACHE name (shred-qk-vNNN) AFTER that build is deployed. Every older build then shows 'Update now' and nothing else. See docs/server/go-live.md."
+}

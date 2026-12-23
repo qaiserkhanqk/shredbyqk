@@ -6,6 +6,8 @@ import * as W from './whtr.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const unitOf = S => ((S.prefs?.tapeUnit || 'cm') === 'in' ? 'in' : 'cm');
+// 23 Dec 2026: a member who measures in inches reads the target in inches too (the stored value stays cm).
+export const inUnit = (line, u) => (u === 'in' ? String(line).replace(/(\d+(?:\.\d+)?) cm\b/g, (_, n) => `${Math.round(+n / 2.54 * 10) / 10} in`) : line);
 
 /** The card. '' under 18 (adult classes only) and in pregnancy (a waist says nothing about body shape then). */
 export function cardHtml(S, now = Date.now()) {
@@ -14,7 +16,7 @@ export function cardHtml(S, now = Date.now()) {
   const res = W.memberResult(S, now), last = W.newestWaist(S, now), u = unitOf(S), noHeight = !(+p.heightCm > 100);
   const shown = last ? (u === 'in' ? Math.round(last.cm / 2.54 * 10) / 10 : last.cm) : null;
   const head = res ? res.title : last && !last.fresh ? 'Time to measure again' : last ? 'Waist saved' : 'Not measured yet';
-  const line = noHeight ? 'Add your height in Me, then measure your waist.' : res ? res.line : last && !last.fresh ? 'Your last reading is over 6 months old.' : last ? `Waist ${shown} ${u}.` : W.MEMBER_LINE;
+  const line = noHeight ? 'Add your height in Me, then measure your waist.' : res ? inUnit(res.line, u) : last && !last.fresh ? 'Your last reading is over 6 months old.' : last ? `Waist ${shown} ${u}.` : W.MEMBER_LINE;
   return `<div class="card stack" id="whtrCard">
     <div class="card-head" style="margin:0"><div><span class="eyebrow">Waist to height</span><h2 class="display h2" id="whtrTitle">${esc(head)}</h2></div>${res ? `<span class="num" id="whtrRatio" aria-label="Waist divided by height">${res.ratio.toFixed(2)}</span>` : ''}</div>
     <p class="small" style="margin:0" id="whtrLine">${esc(line)}</p>

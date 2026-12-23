@@ -9,7 +9,7 @@
 import * as BP from './bloodsplan.js';
 import * as OWN from './owner.js';
 import * as SUPP from './supplements.js';
-import { reportPlanHTML } from './bloods-report-plan-ui.js'; // "Your plan from this report" (23 Dec 2026)
+import { reportPlanHTML, onContextClick } from './bloods-report-plan-ui.js'; // "Your plan from this report" (23 Dec 2026)
 import { openAssistant } from './chatui.js'; // one support entry: Talk to QK (journey brief §2 step 10; #chatFab is retired, 20 Dec 2026)
 
 const DEMO_KEY = 'qk_coach_bloodplan', LOCAL_ID = 'this-phone';
@@ -19,6 +19,7 @@ let H = null; // { S(), LIB, persist(), cloud(), ctx(), onChange(), go(tab), toa
 export function initBloodsPlan(host) {
   H = host;
   document.addEventListener('click', e => {
+    if (H && onContextClick(e, { S: () => H.S(), after: t => { BP.update(H.S()); H.persist(); render(); H.onChange?.(); if (t) H.toast?.(t); } })) return; // the four sample questions (build 2)
     const sb = e.target.closest('[data-bpsupp]');
     // "I have no health conditions and take no regular medicines": the explicit answer a dose needs (13 Dec 2026 review).
     if (sb && H && sb.dataset.bpsupp === 'confirmnone') { const S = H.S(); ((S.food ||= {}).supp ||= { flags: [] }).confirmedNone = true; S.food.supp.confirmedNoneAt = Date.now(); H.persist(); render(); return; }

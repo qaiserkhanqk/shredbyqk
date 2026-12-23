@@ -71,6 +71,7 @@ const keepCopy = raw => {
 const LAZY_OBJECTS = 'acq acts beauty bioScan board bowls brain brainCheck calmPrefs care cloud commit dayBrain exNotes faith feedback food goals gut gutGuide health hearing help jointKeep khatam lg life longevity measure memory mindAdapt mindTools modelCoverage opps prefs prog ramadanPins reader rehab remember remindShown reported reports romTyp run runOffer runPrivacy runSocial senses skin skinCheck sleepLog suppCheck ticks totals trainLearn trainAsk trainRx validation weekTargets mindLib wear'.split(' ');
 const LAZY_LISTS = 'askLog burns calm classes customPrograms easyMoves feels firstChoices fitage gaits goalRecords healthSaved jumps knees lab labels loads mind mindLog mine oppLog opportunities readiness vbt vitals walkSeen workoutNotes workouts'.split(' ');
 export const _lazyShapes = () => ({ objects: [...LAZY_OBJECTS], lists: [...LAZY_LISTS] });
+const RECORD_LISTS = ['sessions', 'scans', 'checkins', 'readiness', 'classes']; // lists the app reads record by record at start
 const kindOf = v => (Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v);
 // Parts of the blank state whose type the app relies on at start (S.sessions.filter, S.profile.name, S.plan.days).
 const damaged = o => { const b = blank(), out = []; for (const k of Object.keys(b)) if (k in o && b[k] !== null && kindOf(o[k]) !== kindOf(b[k])) out.push(k); if (isObj(o.plan) && 'days' in o.plan && !Array.isArray(o.plan.days)) out.push('plan');
@@ -85,6 +86,11 @@ export function load() {
   let s = o ? { ...blank(), ...strip(o) } : blank(), issue = null;
   if (raw && !o) issue = { kind: 'unreadable' };
   else if (o) { const parts = damaged(o); if (parts.length) { issue = { kind: 'partial', parts }; const b = blank(); for (const k of parts) { if (k in b) s[k] = b[k]; else delete s[k]; } } }
+  // 23 Dec 2026 (build 2, backend): one bad record inside a list (null, a number, text where a set or a check-in
+  // belongs) used to stop the app at start ("Cannot read properties of null"). Such records are left out of the working
+  // copy; the copy of everything as it was is kept, as for a damaged part. The good records around them stay.
+  if (o) { let dropped = 0; for (const k of RECORD_LISTS) if (Array.isArray(s[k])) { const good = s[k].filter(isObj); dropped += s[k].length - good.length; if (good.length !== s[k].length) s[k] = good; }
+    if (dropped) { issue ||= { kind: 'partial', parts: [] }; issue.records = dropped; } }
   if (!live) {
     if (issue) { issue.kept = keepCopy(raw); loadIssue = issue; if (!issue.kept) held = 'unreadable'; }
     live = s; baseRaw = raw; lastId = o?._rev ?? null; remember(lastId, raw);

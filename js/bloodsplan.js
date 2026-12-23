@@ -21,6 +21,7 @@ import * as B from './bloods.js';
 import { RULES, RULE, RETEST_WEEKS, HOLD_DAYS, NUDGE, dishFits, RULES_REVIEW, ruleApproved } from './bloods-rules.js';
 import * as BT from './bloods-tests.js';
 import { daysFor, usable, NOTE_PREFIX } from './weaklinks.js';
+import { effectsFor } from './bloods-context.js'; // the sample's own context can hold a change (23 Dec 2026, build 2)
 import { syncHeld } from './bloods-guards.js'; // declared conditions hold a suggestion behind "ask first" (23 Dec 2026)
 
 const DAY = 864e5, WEEK = 7 * DAY;
@@ -197,7 +198,7 @@ export function update(S, now = Date.now()) {
     const retestAt = stale ? now : ['optimal', 'preferred', 'none'].includes(b.band) ? null : Math.max(e.at + (rule.retestWeeks || RETEST_WEEKS) * WEEK, now + 2 * WEEK);
     w.markers[rule.id] = { band: b.band, side: b.side, sampleAt: e.at, si: e.si, unit: e.unit, id: e.id, retestAt, why, sig, ...(stale ? { stale: true } : {}) };
   }
-  syncHeld(S, w); // 23 Dec 2026: a declared condition or medicine holds a change behind "ask your doctor first"
+  syncHeld(S, w, c => { const e = RULE[c.rule] && latestFor(RULE[c.rule], log).last, fx = e ? effectsFor(S, e) : null; return !!fx && (fx.gate || !!fx.hold); }); // 23 Dec 2026: a declared condition or medicine holds a change behind "ask your doctor first"
   if (!card.added.length && !card.removed.length && !card.doctor.length && !card.urgent.length) return null;
   remember(w, card, now); // 14 Dec 2026 5/5 work (bloods): the dated "what changed in your plan" record
   // One card per upload: results saved on the same sample day join the card that is still open.
@@ -244,13 +245,14 @@ export function extraction(e) {
  * @returns { id, review, groups: [{ id, label, items: [{ id, text, keys, reasons, perWeek, maxPerWeek }], none }],
  *   doctor: [string], sources: [{ rule, name, value, unit, date, range, extraction }], count }
  */
-export function preview(S) {
+export function preview(S, { approved = ruleApproved } = {}) {
+  if (typeof approved !== 'function') approved = ruleApproved;
   const w = S?.bloodPlan, waiting = pendingChanges(w); if (!waiting.length) return null;
   const log = logOf(S), sex = sexOf(S), items = new Map();
   for (const c of waiting) {
     const d = domainOf(c); if (!d) continue;
     const id = `${d}:${c.action}`, it = items.get(id) || { id, domain: d, action: c.action, text: c.text, keys: [], reasons: [], rules: [], perWeek: null, maxPerWeek: null, infoOnly: false };
-    if (!ruleApproved(c.rule)) it.infoOnly = true; // one unreviewed rule behind a line is enough: it stays a note
+    if (!approved(c.rule)) it.infoOnly = true; // one unreviewed rule behind a line is enough: it stays a note
     it.keys.push(c.key); if (!it.reasons.includes(c.why)) it.reasons.push(c.why); if (!it.rules.includes(c.rule)) it.rules.push(c.rule);
     // The same session asked for by several results is still one session (forSession applies it once): the largest ask.
     if (c.perWeek) it.perWeek = it.maxPerWeek = Math.max(it.perWeek || 0, c.perWeek);
@@ -352,7 +354,7 @@ export const CARDIO_NOTE = `${NOTE_PREFIX}easy cardio · from your bloods plan`;
 export function forSession(items, state, lib, ctx = {}) {
   const res = { items: (items || []).map(it => it.slice()), lighter: false, cardio: null, notes: [] };
   if (!items?.length || ctx.rehabPaused) return res;
-  const ch = applied(state, ctx.approved || ruleApproved).filter(c => c.area === 'training'), n = Math.max(1, ctx.planLen || 1), day = (ctx.dayIndex || 0) % n;
+  const ch = applied(state, typeof ctx.approved === 'function' ? ctx.approved : ruleApproved).filter(c => c.area === 'training'), n = Math.max(1, ctx.planLen || 1), day = (ctx.dayIndex || 0) % n;
   const on = c => daysFor({ perWeek: c.perWeek || 1, startIndex: (c.startIndex || 0) + (c.kind === 'easyCardio' ? 1 : 0) }, n).includes(day);
   // Lighter day (low iron) or a deload check (raised CRP): one set fewer on the extras, never the first two lifts.
   const light = ch.find(c => (c.kind === 'lighterDay' || c.kind === 'deloadCheck') && on(c));

@@ -105,5 +105,8 @@ check('energy floor: a larger waist never switches it off', NT.eaFloorFallback({
 // Longevity reads the same implementation
 check('Longevity: the waist-to-height domain comes from js/whtr.js', L.domains({ heightCm: 170, waist: 85 }).whtr === W.ratio(85, 170) && L.domains({ heightCm: 170, waist: 85 }).shape === 100 && L.domains({ heightCm: 170, waist: 102 }).shape === Math.round(W.shapeScore(0.6)) && L.domains({ heightCm: 170 }).shape === null);
 
+// 23 Dec 2026: the target line follows the member's tape unit.
+check('inches: the target line reads in inches, cm is left alone', WU.inUnit('Aim for under 89 cm.', 'in') === 'Aim for under 35 in.' && WU.inUnit('Aim for under 89 cm.', 'cm') === 'Aim for under 89 cm.');
+
 console.log(`\nwhtr: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

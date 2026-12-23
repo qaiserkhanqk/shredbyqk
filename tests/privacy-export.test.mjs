@@ -31,7 +31,13 @@ ok('restore with nothing extra is a no-op', O.restoreOutside(fakeLs(), undefined
 // The app uses them (source check: the two call sites are small and must stay).
 const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 ok('the backup file includes them', /const backupData = \(\) => \(\{[^\n]*otherRecords: owner\.exportOutside\(localStorage\)/.test(app));
-ok('restore puts them back and never stores the wrapper inside the app state', /delete data\.otherRecords/.test(app) && /owner\.restoreOutside\(localStorage, /.test(app));
+// 23 Dec 2026 (build 2, backend), deliberate: restore moved out of js/app.js into js/backup-file.js (which separates the
+// wrapper from the app state, behaviour-tested in tests/backup-file.test.mjs) and js/backup-ui.js (which puts the other
+// records back). The same two facts are checked where they now live.
+const bkFile = fs.readFileSync(new URL('../js/backup-file.js', import.meta.url), 'utf8'), bkUi = fs.readFileSync(new URL('../js/backup-ui.js', import.meta.url), 'utf8');
+ok('restore puts them back and never stores the wrapper inside the app state', /const \{ otherRecords, photos, backupMeta, _rev, _parent, \.\.\.state \} = data;/.test(bkFile) && /owner\.restoreOutside\(localStorage, /.test(bkUi));
+{ const { clean } = await import('../js/backup-file.js'); const got = clean({ sessions: [], profile: {}, otherRecords: { shred_x: 'y' }, backupMeta: { v: 2 } });
+  ok('…run for real: the wrapper is not in the state, and comes back separately', got.state.otherRecords === undefined && got.state.backupMeta === undefined && got.other?.shred_x === 'y', Object.keys(got.state)); }
 ok('the backup leaves the sign-in tokens out', /const backupData = \(\) => \(\{ \.\.\.S, cloud: S\.cloud \? \{ \.\.\.S\.cloud, session: undefined \} : S\.cloud,/.test(app));
 ok('the backup still leaves Apple Health readings out', /outside: undefined/.test(app));
 

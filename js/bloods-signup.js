@@ -3,6 +3,7 @@
 // is saved), "I'll do it later", "I don't have any". Results saved here are in the first plan (js/bloodsplan.js runs
 // when sign-up finishes) and the first card says what changed. Skipping changes nothing; a skip gets one reminder a
 // week later (js/bloodsplan.js nudgeDue): one a week at most, with no cap; snooze and stop are respected. Everything is read on the phone; nothing goes to an AI server.
+import { tooBig } from './import-guard.js';
 import * as B from './bloods.js';
 import { readReport } from './bloodread.js';
 import { pdfLines } from './pdftext.js';
@@ -71,6 +72,7 @@ async function onChange(e) {
   if (e.target.id === 'obbDate') { day = e.target.value; render(); return; }
   if (e.target.matches('[data-obbkeep]')) { const i = +e.target.dataset.obbkeep; e.target.checked ? keep.add(i) : keep.delete(i); render(); return; }
   if (e.target.id === 'obbPdf' && e.target.files?.[0]) {
+    { const big = tooBig(e.target.files[0], 'pdf'); if (big) { note = big; return render(); } } // 23 Dec 2026 (js/import-guard.js)
     note = 'Reading the PDF…'; render();
     try {
       const out = await pdfLines(await e.target.files[0].arrayBuffer());

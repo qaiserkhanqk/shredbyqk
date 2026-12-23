@@ -9,6 +9,7 @@ const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } 
 const ago = iso => { const m = Math.round((Date.now() - Date.parse(iso)) / 60e3); return m < 1 ? 'now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 
 let X; // { state, cloud, toast, select(id) }
+let replyKey = null; // { id, body, key } of a reply whose send failed (see ccSend)
 const C = { rows: [], off: new Set(), cfg: { name: DEFAULT_NAME, on: true, style: '' } };
 const byClient = id => C.rows.filter(r => r.client_id === id);
 const nameOf = id => X.state.cards.find(c => c.id === id)?.name || 'Client';
@@ -96,7 +97,7 @@ export function initCoachChat(x) {
     const body = $('#ccReply').value.trim(); if (!body) return X.toast('Write a reply first.');
     const row = { id: 'me' + Date.now(), client_id: id, sender: 'coach', body, created_at: new Date().toISOString() };
     try {
-      if (!X.state.demo) await X.cloud.reply(id, body);
+      if (!X.state.demo) { replyKey = replyKey && replyKey.id === id && replyKey.body === body ? replyKey : { id, body, key: row.id }; await X.cloud.reply(id, body, replyKey.key); replyKey = null; } // same key on a retry: one copy on the server (23 Dec 2026)
     } catch (err) { return X.toast(`Couldn't send: ${err.message}`); }
     // Replying to a conversation deals with what was waiting in it.
     const waiting = byClient(id).filter(open);

@@ -29,3 +29,6 @@ supabase/.env
 *.mobileprovision
 *.keystore
 *.jks
+
+# The stripped copy of the site for the web (node tools/build-web.mjs): rebuilt each time, never committed
+dist/

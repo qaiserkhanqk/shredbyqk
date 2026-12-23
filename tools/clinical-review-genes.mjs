@@ -43,6 +43,10 @@ Source tag: each line cites a PubMed record or the UAE law text checked on 22 De
 ${rows('can', G.EXPLAIN.can)}
 ${rows('cannot', G.EXPLAIN.cannot)}
 ${rows('before', G.EXPLAIN.before)}
+${rows('kit.can', G.HOME_KIT.can)}
+${rows('kit.cannot', G.HOME_KIT.cannot)}
+${rows('kit.here', G.HOME_KIT.here)}
+${rows('kit.next', G.HOME_KIT.next)}
 | \`genes.see\` | ${G.SEE} | Standard practice (ACMG 2016, PMID 26681314) |
 | \`genes.never\` | ${G.NEVER} | Product rule |
 
@@ -64,6 +68,7 @@ A real feature (ordering a test, reading a report, saying what a result means) a
 
 1. Is a member's own typed note about their gene result "genetic data" under UAE law, and does keeping it encrypted on their own phone need anything more than the consent above?
 2. Does the answer differ in Pakistan?
+3. The guide tells members that UAE law asks for written consent, counselling and a licensed lab for a gene test, and to ask a kit seller which licensed lab does the test. Is that a fair plain-word summary of Federal Decree-Law No. 49 of 2023, and does the law reach a kit bought online from abroad?
 
 ${SIGN}
 `;

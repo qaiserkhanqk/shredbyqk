@@ -15,7 +15,7 @@ What is fixed, whatever you decide:
 - **Pregnant, trying or breastfeeding:** no retinoid, no leave-on salicylic acid, and "ask your doctor or pharmacist".
 - **A prescription skin product:** the app adds no other active and says the prescriber decides.
 - **Under 18:** no retinol or exfoliating acids; "check with a parent or carer".
-- **A declared health condition or regular medicine** (Regular medicine; Kidney disease; Liver disease; Heart or blood pressure; Thyroid condition; PMOS (previously called PCOS); Thyroid medicine; Blood pressure medicine; Beta blocker): leave-on actives are held behind "ask a pharmacist or dermatologist" until the rule below carries your review.
+- **A declared health condition or regular medicine** (Regular medicine; Kidney disease; Liver; Heart or blood pressure; Thyroid; PCOS; thyroidMeds; bpMeds; betaBlockers): leave-on actives are held behind "ask a pharmacist or dermatologist" until the rule below carries your review.
 - **Paid placement** is off in effect. It needs a product catalogue and a recorded advertising approval. It never attaches to these cards: flakes, trigger, supplements, biotin, ironFood, vitD, eatEnough.
 
 How to sign: fill the reviewer line under a rule. A developer then copies your name, registration and date into
@@ -247,6 +247,38 @@ Reviewed by: ______________________  Registration: ____________  Date: _________
 
 Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
 
+## Wording added on 23 Dec 2026: photo guide, tinted sunscreen card, shedding look-back
+
+None of these adds a product, a dose or a rule. They are shown as written below.
+
+Before the camera opens (face and scalp):
+- "Camera checks are tested least, and work least well, on darker skin. Trust what you see in the mirror over a number here." (PMID 35960806)
+- "A photo cannot name a skin or scalp condition, and this app never tries to."
+- face, light: "Face a window in daylight. No flash, no lamp above you, no sun on your face." [J]
+- face, distance: "Hold the phone at arm's length, level with your eyes. Your face fills the oval." [J]
+- face, framing: "Hair off your face. Look straight ahead with a relaxed face." [J]
+- face, same each time: "Same spot, same time of day, clean skin with no make-up." [J]
+- scalp, light: "Same room and the same window or lamp each time. No flash." [J]
+- scalp, distance: "About one hand-span from your scalp, so hair and scalp fill the circle." [J]
+- scalp, framing: "Line up with the faint copy of your last photo. Same parting." [J]
+- scalp, same each time: "Same number of days since washing, dry hair, the same products or none." [J]
+
+Tinted sunscreen card, shown when pigmentation is her concern (register entry `skin.tinted`):
+- "Choose a sunscreen with a tint, SPF 30 or higher."
+- "On the label, look for "iron oxides" or CI 77491, CI 77492 or CI 77499."
+- "Pick a shade close to your skin. Wear it every morning, also indoors by a window."
+- Why: "Daylight you can see also darkens marks, most on deeper skin tones. Sunscreen filters alone do not block it. The tint does (PMIDs 25443629, 32335182)."
+- Limit: "This is a cosmetic step. It may help keep marks from getting darker. It does not remove them. Show a dermatologist any mark that grows, changes or worries you."
+
+Hair shedding look-back (she picks the month it started; the app lists what her own log held 60 to 120 days before [J]):
+- "Hair often sheds 2 to 4 months after something stressed the body. So the app looks at that window in your own log." (Malkud 2015, review of telogen effluvium (PMID 26500992).)
+- "These are things to tell a doctor. The app cannot say what caused your shedding."
+- She can tick: "An illness with a high fever", "Gave birth", "Surgery or a hospital stay", "A strict diet or fast weight loss", "Started or stopped a medicine or the pill", "A bereavement or other heavy stress".
+- From her log: weeks of eating well below targets, weeks of poor sleep or high stress, weeks of high Body stress, blood results outside the lab range (ferritin, haemoglobin, TSH, vitamin D, zinc, B12), and a blood sample she said was taken when unwell.
+- It never names a cause or a condition.
+
+Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
+
 ## Questions for you
 
 1. Low-strength azelaic acid is sold as a cosmetic in some markets. The app treats it as a medicine and does not suggest it. Keep it out, or allow a cosmetic-strength line?
@@ -255,3 +287,4 @@ Reviewed by: ______________________  Registration: ____________  Date: _________
 4. For members with a declared condition or regular medicine: which leave-on actives, if any, may be released from "ask a pharmacist or dermatologist"?
 5. Are the "see a dermatologist" lines complete? Is anything missing for darker skin tones, where redness is harder to see in a photo (PMIDs 35960806, 34550305, 34772649)?
 6. Should the photo scores be shown at all before they are tested against a dermatologist's grading on real members?
+7. Is the list of things she can tick in the shedding look-back complete and safely worded? Is 2 to 4 months the right window to show?

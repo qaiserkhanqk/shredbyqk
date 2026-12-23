@@ -5,6 +5,9 @@
 //  2. iPhone with Apple 3D pose (stand-in plugin), recorded in the app: the clip is kept, read back and sent with the
 //     LiDAR height and leg lengths; the engine label becomes "Apple 3D + server 3D".
 // Run: node tests/fuse3d-ui.cjs   (E2E_BROWSER=chromium|firefox|webkit)
+// 23 Dec 2026 (build 2, backend), deliberate: the pretend 3D server's address changed from srv.test to srv-test.modal.run.
+// index.html now has a Content-Security-Policy and the app may only send to hosts it lists; a made-up host outside the
+// list is refused by the browser before the test's stand-in can answer. Nothing else in this file changed.
 const { launch, finishSignUp } = require('./browser.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -53,7 +56,7 @@ const SERVER_FROM_INSTANT = ({ lag, bias }) => {
     await c.route(/supabase\.co/, r => r.fulfill({ status: 200, body: '' }));
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
     const srv = { calls: [], result: null };
-    await c.route('https://srv.test/**', r => {
+    await c.route('https://srv-test.modal.run/**', r => {
       const req = r.request(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS' };
       if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
       srv.calls.push({ method: req.method(), url: req.url(), size: (req.postDataBuffer() || Buffer.alloc(0)).length });
@@ -68,7 +71,7 @@ const SERVER_FROM_INSTANT = ({ lag, bias }) => {
     await p.evaluate(async ({ native, clip }) => {
       document.body.classList.add('lab-open');
       const S = window.__shred.S; S.profile.age = 30; S.profile.ageSetAt = Date.now();
-      const s3 = await import('/js/server3d.js'); Object.assign(s3.SERVER3D_CONFIG, { feature: true, endpoint: 'https://srv.test/body3d/jobs', pollMs: 50 });
+      const s3 = await import('/js/server3d.js'); Object.assign(s3.SERVER3D_CONFIG, { feature: true, endpoint: 'https://srv-test.modal.run/body3d/jobs', pollMs: 50 });
       S.labServer3d = s3.consentOn();
       if (native) {
         window.__b3 = { calls: [] };

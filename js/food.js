@@ -1417,10 +1417,10 @@ function renderResults() {
     // A looser reading of what was typed (another spelling, Urdu script, fewer words) says so: 14 Dec 2026 5/5 work (food).
     const loose = e.loose ? `<span class="ftag">Closest match${e.readAs ? ` for “${esc(e.readAs)}”` : ''}</span> ` : '';
     return { name: e.name, kind: e.ref.t, key: e.key, alias: e.alias, first: e.first, later: e.later,
-      html: `<button type="button" class="row food-hit" data-ref='${JSON.stringify(e.ref)}'><div><b>${esc(e.name)}</b><div class="muted small">${loose}${tag(e)} ${esc(unit)}</div></div><span class="r data">${fmt(est.kcal)} kcal</span></button>` };
+      html: `<button type="button" class="row food-hit" data-ref="${esc(JSON.stringify(e.ref))}"><div><b>${esc(e.name)}</b><div class="muted small">${loose}${tag(e)} ${esc(unit)}</div></div><span class="r data">${fmt(est.kcal)} kcal</span></button>` };
   });
   const bcHit = (p, label, kind) => ({ name: p.name, kind, key: `bc:${p.code}`,
-    html: `<button type="button" class="row food-hit" data-ref='${JSON.stringify({ t: 'bc', id: p.code })}'><div><b>${esc(p.name)}</b><div class="muted small"><span class="ftag">${label}</span> ${esc(p.servingLabel || '100 g')}</div></div><span class="r data">${fmt(N.estimate({ t: 'bc', id: p.code }, {}).kcal)} kcal</span></button>` });
+    html: `<button type="button" class="row food-hit" data-ref="${esc(JSON.stringify({ t: 'bc', id: p.code }))}"><div><b>${esc(p.name)}</b><div class="muted small"><span class="ftag">${label}</span> ${esc(p.servingLabel || '100 g')}</div></div><span class="r data">${fmt(N.estimate({ t: 'bc', id: p.code }, {}).kcal)} kcal</span></button>` });
   const prodHits = prods.map(p => bcHit(p, 'Barcode', 'bc'));
   const ownHits = halalKeep(FP.findCustom(F().custom.filter(p => p.kind !== 'quick' && !p.hidden), q), p => p.name).slice(0, 5).map(p => bcHit(p, p.kind === 'recipe' ? 'Your recipe' : 'Your food', 'saved'));
   // Thin local results: ask FatSecret live (when the server is set up).
@@ -1711,6 +1711,7 @@ export function menuDecisions() {
 }
 async function onMenuPhoto(e) {
   const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+  if (Number(f.size) > 40e6) return ctx.toast('That picture is too large (over 40 MB). Take a new photo of the menu.'); // 23 Dec 2026: refused before it is read (same limit as js/import-guard.js)
   const more = e.target.id === 'mnMore', lab = more ? $('#mnMoreLab') : $('#plMenuSnap');
   if (lab) lab.firstChild.textContent = 'Reading the menu… ';
   try {

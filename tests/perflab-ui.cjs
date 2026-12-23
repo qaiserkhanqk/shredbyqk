@@ -3,6 +3,9 @@
 // report and the app's draft (findings, drills, why lines) → light edit (swap and remove a drill) → Approve & send →
 // the athlete sees only the approved findings and programme. Nothing reaches the athlete before approval.
 // Run: node tests/perflab-ui.cjs   (E2E_BROWSER=chromium|firefox|webkit)
+// 23 Dec 2026 (build 2, backend), deliberate: the pretend 3D server's address changed from srv.test to srv-test.modal.run.
+// index.html now has a Content-Security-Policy and the app may only send to hosts it lists; a made-up host outside the
+// list is refused by the browser before the test's stand-in can answer. Nothing else in this file changed.
 const { launch, finishSignUp } = require('./browser.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -20,7 +23,7 @@ const check = (name, ok, detail = '') => { count++; console.log(`${ok ? 'ok  ' :
   await c.route(/supabase\.co/, r => r.fulfill({ status: 200, body: '' }));
   await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
   const calls = []; let polls = 0;
-  await c.route('https://srv.test/**', r => {
+  await c.route('https://srv-test.modal.run/**', r => {
     const req = r.request(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS' };
     if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
     calls.push({ method: req.method(), url: req.url() });
@@ -30,7 +33,7 @@ const check = (name, ok, detail = '') => { count++; console.log(`${ok ? 'ok  ' :
     return r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(polls < 2 ? { id: 'job1', status: 'running', progress: 0.5 } : { id: 'job1', status: 'done', progress: 1, result: RESULT }) });
   });
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
-  const flag = () => p.evaluate(async () => { const m = await import('/js/server3d.js'); m.SERVER3D_CONFIG.feature = true; m.SERVER3D_CONFIG.endpoint = 'https://srv.test/body3d/jobs'; m.SERVER3D_CONFIG.pollMs = 50; });
+  const flag = () => p.evaluate(async () => { const m = await import('/js/server3d.js'); m.SERVER3D_CONFIG.feature = true; m.SERVER3D_CONFIG.endpoint = 'https://srv-test.modal.run/body3d/jobs'; m.SERVER3D_CONFIG.pollMs = 50; });
   const openPerf = async () => {
     await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(200);
     await p.evaluate(() => ['#rehabTools', '#athleteTools'].forEach(s => { const e = document.querySelector(s); if (e) e.hidden = false; }));

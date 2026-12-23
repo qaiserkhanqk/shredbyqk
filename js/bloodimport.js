@@ -32,6 +32,10 @@ export const UNCERTAIN_WORDS = Object.freeze({
   'date-column': 'The date comes from the heading of this column. Check it.',
   'pick-date': 'The table has a column for each visit but only one number is printed. Pick the visit it belongs to.',
   'serious': 'This value would need urgent attention. Check it carefully against your report.',
+  'range-by-sex': 'Your report prints one range for men and one for women. Add your sex in your profile, or type the range that is yours.',
+  'range-from-bands': 'Your report prints several bands. The app took the one your lab labels as normal. Check it against your report.',
+  'range-bands': 'Your report prints several bands, not one range. Type the range your lab calls normal, or leave it empty.',
+  'lakh': 'Printed in lakh. The app converted it: 1 lakh is 100 thousand. Check the number and the range.',
 });
 
 // A row keeps what ties its value to the page: the printed line, the column heading and column name, and any previous
@@ -66,8 +70,8 @@ export function pickDate(draft, ci, date) {
 }
 
 /** Lines of text from a report → a draft to check. source: 'pdf' | 'photo' | 'paste' | 'scan'. */
-export function draftFrom(lines = [], { now = Date.now(), source = 'pdf', pages = 1, pageOf = null } = {}) {
-  const s = readSections(lines, now, { pageOf }); let n = 0;
+export function draftFrom(lines = [], { now = Date.now(), source = 'pdf', pages = 1, pageOf = null, sex = null } = {}) {
+  const s = readSections(lines, now, { pageOf, sex }); let n = 0;
   const collections = s.collections.map(c => {
     const read = c.rows.map(h => rowOf(h, n++)), rows = [];
     for (const r of read) { if (!c.conflicts.includes(r.id) || r.value === '') { rows.push(r); continue; }

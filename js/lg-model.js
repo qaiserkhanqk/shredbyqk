@@ -5,8 +5,11 @@ import * as L from './lg-core.js';
 import { marker, toSI, assess, validEntry, usableLog, conflictsIn, safetyAlerts } from './bloods.js';
 import { isEstimate } from './readyone.js';
 import { sleepRecent } from './daily-inputs.js';
+import { withDerived } from './bio-ask.js'; // 23 Dec 2026: lymphocyte % from the counts, hs-CRP standing in for CRP
+import { keyOf, bioAgeHold } from './bloods-context.js'; // 23 Dec 2026: a sample taken when unwell or after hard training gives no estimate
+import { gripCompare, gripChange } from './grip-norms.js';
 
-const META = new Set([...L.BIO_MARKERS, 'tg', 'hdl']);
+const META = new Set([...L.BIO_MARKERS, 'tg', 'hdl', 'hscrp', 'lymph']);
 /** Age on a collection date: a confirmed age saved for that draw, else completed years from a confirmed date of birth. */
 export function ageForDraw(S, col) {
   const saved = S?.lg?.drawAge?.[col.drawId];
@@ -36,7 +39,11 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   // Biological Age: the newest collection decides "current"; earlier ready results become history only.
   const evalCol = c => (c.conflicts.length ? L.resultOf(L.BIO_METHOD, L.BIO_VERSION, { status: 'conflict', reason: `duplicate:${c.conflicts[0]}`, sampleDate: c.date })
     : L.biologicalAge({ ...c, ageAtDraw: ageForDraw(S, c) }, { ...ctxB, urgentHold: urgentIn(c, sex, all, tz) }));
-  const bioAll = cols.map(c => ({ col: c, r: evalCol(c) }));
+  // 23 Dec 2026: the member's own answers about the sample. A ready estimate from a sample taken when unwell, or after a
+  // hard training week, is withheld with the reason (research R2: both shift several of the nine results).
+  const held = (c, r) => { if (r.status !== 'ready') return r; const first = Object.values(c.entries)[0], why = first ? bioAgeHold(S, keyOf(first)) : null;
+    return why ? L.resultOf(L.BIO_METHOD, L.BIO_VERSION, { status: 'needs-confirmation', reason: 'sample-context', sampleDate: c.date, units: 'years', coverage: r.coverage, sources: r.sources, detail: { why } }) : r; };
+  const bioAll = cols.map(c => { const d = withDerived(c.entries), col = { ...c, entries: d.entries, derived: d.derived }; return { col, r: held(col, evalCol(col)) }; });
   const inCol = (c, col) => col && c.entries.some(e => (col.drawId ? e.draw === col.drawId || (!e.draw && L.localDate(e.at, tz) === col.date) : L.localDate(e.at, tz) === col.date));
   const heldBio = bioAll[0] && unresolved.find(c => L.BIO_MARKERS.includes(c.id) && inCol(c, bioAll[0].col));
   const bio = hidden.bio ? L.biologicalAge(null, ctxB) : heldBio ? L.resultOf(L.BIO_METHOD, L.BIO_VERSION, { status: 'conflict', reason: `duplicate:${heldBio.id}`, sampleDate: bioAll[0].col.date, units: 'years' }) : bioAll[0]?.r || L.biologicalAge(null, ctxB);
@@ -63,5 +70,8 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   // QK decision 22 Dec 2026: "compared with your usual week" and sleep, each on its own line beside Recovery Health.
   const recVs = rec.status === 'ready' ? L.recoveryVsUsual(S?.readiness || [], { today, tz, isEstimate }) : null;
   let recSleep = null; try { recSleep = sleepRecent(S, { now, days: 7 }).avg; } catch { recSleep = null; }
-  return { bio, bioHistory, bioCol, cols, fit, met, metIn, rec, recVs, recSleep, next, today, alerts, unresolved };
+  // Grip strength beside the PURE study ranges (js/grip-norms.js). A comparison to read: it feeds no result and no plan.
+  const gl = Array.isArray(lg.grip) ? lg.grip : [], g = gl.at(-1) || {};
+  const grip = { ...gripCompare({ kg: g.kg, region: g.region, sex, age: Number.isInteger(f.age) ? f.age : Number.isInteger(S?.profile?.age) ? S.profile.age : null }), region: g.region || null, date: g.date || null, change: gripChange(gl) };
+  return { bio, bioHistory, bioCol, cols, fit, met, metIn, rec, recVs, recSleep, next, today, alerts, unresolved, grip };
 }

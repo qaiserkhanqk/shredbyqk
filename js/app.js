@@ -5316,7 +5316,13 @@ $('#exportSession').onclick = () => { if (!recorder2.meta.kind) return toast('No
 // 22 Dec 2026 (privacy build-out): the sign-in tokens are left out too. The file is meant to be kept and may be passed on;
 // with the tokens in it, anyone holding the file could act as the account. After a restore the person signs in again.
 const backupData = () => ({ ...S, cloud: S.cloud ? { ...S.cloud, session: undefined } : S.cloud, health: S.health ? { asked: S.health.asked || {}, granted: S.health.granted ?? null } : undefined, outside: undefined, wear: undefined /* WHOOP, Oura, Garmin sign-in tokens never go into a file (23 Dec 2026) */, burns: (S.burns || []).filter(b => b.how !== 'watch'), otherRecords: owner.exportOutside(localStorage) }); // otherRecords: personal records kept outside S (js/owner.js, 22 Dec 2026)
-$('#backupBtn').onclick = () => downloadJSON(`shred-backup-${new Date().toISOString().slice(0, 10)}.json`, backupData());
+// 23 Dec 2026 (build 2, backend): the file can be locked with a password, and a restore asks before it replaces anything.
+// The screen code loads on first use (js/backup-ui.js); the format and the checks are js/backup-file.js.
+const backupCtx = { $, state: () => S, backupData, store, owner, toast, get build() { return buildId(); }, lock: () => { wiping = true; owner.bump(); } };
+const backupUi = () => import('./backup-ui.js');
+$('#backupBtn').onclick = async () => { try { await (await backupUi()).save(backupCtx); } catch { downloadJSON(`shred-backup-${new Date().toISOString().slice(0, 10)}.json`, backupData()); } };
+$('#backupCard').addEventListener('toggle', async () => { try { (await backupUi()).init(backupCtx); } catch {} });
+$('#bkLock').onchange = async () => { try { (await backupUi()).init(backupCtx); } catch {} }; // init replaces this handler with its own
 // Privacy policy (Settings, the coach card and sign-up): privacy.html in an overlay, so nothing typed is lost.
 document.addEventListener('click', e => {
   const a = e.target.closest?.('a[data-privacy]'); if (!a) return;
@@ -5369,17 +5375,9 @@ function offerBackup() {
 }
 $('#restoreFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try {
-    const data = store.safeParse(await f.text()); // drops "__proto__" keys (js/store.js, 22 Dec 2026)
-    if (!data || typeof data !== 'object' || !Array.isArray(data.sessions)) throw new Error('not a Shred backup');
-    const other = data.otherRecords; delete data.otherRecords; // records kept outside the app state go back to their own keys
-    if (!store.save(data, { replace: true })) { toast('Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.'); return; }
-    // 19 Dec 2026 (fu-pin): until the reload nothing may write the old in-memory data back over the backup (a sync or a
-    // coach answer finishing in these 800 ms did), and work started before the restore is obsolete. Same lock as the wipe.
-    owner.restoreOutside(localStorage, other);
-    wiping = true; owner.bump();
-    toast('Restored. Reloading…'); setTimeout(() => location.reload(), 800);
-  } catch { toast('That file isn\'t a Shred backup.'); }
+  // 23 Dec 2026: opened and checked first, then the member confirms (js/backup-ui.js restore). Until the reload nothing
+  // may write the old in-memory data back over the backup (19 Dec 2026, fu-pin): backupCtx.lock is the wipe's lock.
+  try { await (await backupUi()).restore(f, backupCtx); } catch { toast('That file isn\'t a Shred backup.'); }
 };
 $('#sendWeek').onclick = async () => {
   const faultName = id => { for (const k of Object.keys(LIB)) { const r = exFor(k) && allRules(exFor(k)).find(x => x.id === id); if (r) return r.cue; } return id; };
@@ -5390,6 +5388,9 @@ $('#sendWeek').onclick = async () => {
   try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into WhatsApp or a message to QK.'); }
   catch { $('#weekText').textContent = text; $('#weekText').hidden = false; toast('Select the text below and copy it.'); }
 };
+// 23 Dec 2026 (build 2, backend): a report the member reads first and chooses to send (js/error-report.js). Sending to
+// a server is off until QK sets the address; Share and Copy work today.
+$('#sendErrors').onclick = async () => { try { (await import('./error-report.js')).open({ $, entries: () => ErrorLog.read(), build: buildId(), app: APP_VERSION, switches: () => launchState(), toast }); } catch { toast('The report could not be made.'); } };
 $('#exportErrors').onclick = () => downloadJSON(`shred-errors-${Date.now()}.json`, { app: APP_VERSION, build: buildId(), switches: launchState(), ua: navigator.userAgent, errors: ErrorLog.read() });
 
 /* ---------- Rehab ---------- */
@@ -7905,7 +7906,8 @@ ENTRY.init({
 });
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) REL.watchUpdates(); // 22 Dec 2026 (reliability.md): registers sw.js and applies a new build when it is safe
-loadBuildId().catch(() => {}); // the build ID for diagnostics and reports (js/build.js); never blocks start-up
+// 23 Dec 2026 (build 2, backend): the "must update" switch (js/must-update.js, app-status.json). Off while minBuild is 0.
+loadBuildId().catch(() => null).then(() => import('./must-update.js')).then(m => m.watch({ build: () => buildId(), native: !!globalThis.Capacitor?.isNativePlatform?.() })).catch(() => {}); // also reads the build ID for diagnostics and reports (js/build.js); never blocks start-up
 window.__shred = { S, CONFIG, tab: (id, how) => tab(id, how), nav: () => navStack.map(e => ({ ...e })), twin: () => twinUI, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile),
   jumpCard: r => jumpHTML({ ...r, avg: testAverage(r.jumps) }, jumpDayReadiness(S.jumps, Date.now(), testAverage(r.jumps))) /* build 2: the jump result card, for tests/jump-avg-ui.cjs */ };
 // Demo devices only (qk_demo): feed one movement-check result with made-up skeleton frames, as a finished camera
@@ -8673,7 +8675,7 @@ function warmLine(e, first) {
     .filter(x => x.kg < workRow(e).kg && !seen.has(x.kg) && seen.add(x.kg));
   if (!list.length) return '';
   return `<div class="wl-warm"><span class="small">Warm up first: ${list.map(x => `${esc(prog.fmtW(x.kg, u))} × ${x.reps}`).join(' · ')}</span>
-    <span><button type="button" class="linkbtn" data-wlwarm="${e.k}" data-sets='${JSON.stringify(list)}'>Add warm-up sets</button><button type="button" class="linkbtn muted" data-wlwarmno="${e.k}">No thanks</button></span></div>`;
+    <span><button type="button" class="linkbtn" data-wlwarm="${e.k}" data-sets="${esc(JSON.stringify(list))}">Add warm-up sets</button><button type="button" class="linkbtn muted" data-wlwarmno="${e.k}">No thanks</button></span></div>`;
 }
 // The warm-up as the first card of the workout list (optimise pass 2026-12-10): picked for today's exercises, started
 // or skipped right here, never a stage before the first set. Done or skipped, it shrinks to one line.

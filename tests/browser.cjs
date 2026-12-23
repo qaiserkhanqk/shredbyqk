@@ -47,6 +47,22 @@ function pinFullSignUp(b) {
   b.newPage = async (...a) => { const pg = await np(...a); await pg.context().addInitScript(FULL_SIGNUP); return pg; };
   return b;
 }
+/**
+ * 23 Dec 2026 (build 2, backend): index.html now has a Content-Security-Policy that refuses inline script. Playwright's
+ * page.addScriptTag({ path | content }) adds an inline script, so the 15 files that load the accessibility checker (axe)
+ * that way would be refused. The policy stays ON in every browser test (bypassing it would hide a real refusal in the
+ * app). Instead a test's own tool is run through the debugger (page.evaluate), which the policy does not govern. A tag
+ * with a url is left to the browser, policy and all. Tests of the policy itself: tests/csp.cjs.
+ */
+function toolsUnderPolicy(b) {
+  const fs = require('fs');
+  const fix = pg => { const add = pg.addScriptTag.bind(pg); pg.addScriptTag = async (o = {}) => { if (o.url || o.type === 'module' || (o.path == null && o.content == null)) return add(o); await pg.evaluate(o.content != null ? String(o.content) : fs.readFileSync(o.path, 'utf8')); return null; }; return pg; };
+  const ctx = c => { const np = c.newPage.bind(c); c.newPage = async (...a) => fix(await np(...a)); return c; };
+  const nc = b.newContext.bind(b), np = b.newPage.bind(b);
+  b.newContext = async (...a) => ctx(await nc(...a));
+  b.newPage = async (...a) => fix(await np(...a));
+  return b;
+}
 /** Launches the chosen browser. Browser-specific options: chromiumArgs (command-line switches), firefoxUserPrefs. */
 async function launch({ chromiumArgs, firefoxUserPrefs, ...opts } = {}) {
   const name = chosen();
@@ -56,6 +72,7 @@ async function launch({ chromiumArgs, firefoxUserPrefs, ...opts } = {}) {
     const b = await pw[name].launch(opts);
     if (process.env.E2E_BROWSER) console.log(`browser: ${name} ${b.version()}`);
     pinFullSignUp(b);
+    toolsUnderPolicy(b);
     return b;
   } catch (e) {
     if (/Executable doesn't exist|browserType\.launch: .*(not found|missing)|Host system is missing dependencies/i.test(e.message)) {
