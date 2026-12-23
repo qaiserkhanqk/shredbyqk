@@ -1,0 +1,15 @@
+PASS P10-01 the replay preparation exists
+PASS P10-02 asset missing: the angle frames are still prepared
+PASS P10-03 asset missing: the reason is given, not an exception
+PASS P10-04 the numbers are available as a table with a caption and headed columns
+PASS P10-05 an angle the report withholds (left hip) is not in the table
+PASS P10-06 the table says where the angles came from and that nothing is filled in
+PASS P10-07 a loader that returns nothing (damaged or unsupported asset) is treated as missing
+PASS P10-08 asset present: frames and skeleton are both returned, no reason
+PASS P10-09 the frames are built before the asset is asked for, so a slow or failed download cannot hold them
+PASS P10-10 unreadable curves and a missing asset: empty frames and a reason, still no exception
+PASS P10-11 with no usable frames there is no table (the screen says so instead of showing an empty grid)
+PASS P10-12 the coach's replay uses that preparation
+PASS P10-13 and shows the table with an accessible name when the asset is missing
+
+codex-p10-replay-fallback: 13 PASS, 0 FAIL
