@@ -83,10 +83,11 @@ export function renderMicros() {
       <details class="fold" id="micAll"${allOpen || (open && !MM.isMain(open)) ? ' open' : ''}><summary><b>All vitamins and minerals</b> <span class="muted small">${split.rest.length} more</span></summary><div class="stack" style="margin-top:8px">
       ${groups.map(g => `<div class="stack-s"><span class="eyebrow">${esc(g)}</span>${split.rest.filter(r => r.group === g).map(r => row(r, res)).join('')}</div>`).join('')}</div></details>`;
   }
+  // Who the reference amounts are for stays in view (in pregnancy it points to the doctor or midwife); the sources fold.
   body.innerHTML = `${seg}${main}
+    <p class="muted small" id="micBasis" style="margin:0">${reference.ref ? `Reference amounts are for ${esc(reference.basis)}. ${esc(reference.note)} ${esc(REGION_NOTE)}` : esc(reference.why)}</p>
     <details class="fold" id="micWhy"${whyOpen ? ' open' : ''}><summary><b>Why?</b> <span class="muted small">where the numbers come from</span></summary><div class="stack-s" style="margin-top:8px">
     <p class="muted small" style="margin:0">${esc(MM.WHY_MAIN)}</p><p class="muted small" style="margin:0">${esc(MM.WHY_FIBRE)}</p><p class="muted small" style="margin:0">${esc(MM.WHY_SODIUM)}</p>
-    <p class="muted small" id="micBasis" style="margin:0">${reference.ref ? `Reference amounts are for ${esc(reference.basis)}. ${esc(reference.note)} ${esc(REGION_NOTE)}` : esc(reference.why)}</p>
     <p class="muted small" id="micAbout" style="margin:0">Added up from the raw ingredients in each dish's recipe, using USDA FoodData Central figures. Foods from the Indian recipe list, packaged foods and restaurant items with their own numbers can't be read this way, so they are left out, never counted as zero. Reference amounts: ${esc(M.REF_SOURCE)}. This is a guide to your food, not a medical test: a food log can't show what your body absorbs or stores. If your doctor has given you a target, follow theirs. Not yet checked by a dietitian.</p></div></details>`;
 }
 /** The entries of each complete food day of the last 7, the same days js/micros.js weekMicros averages. */

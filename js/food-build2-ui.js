@@ -24,7 +24,7 @@ const PROTEIN_SNACKS = ['boiled_egg', 'greek_yogurt', 'dahi', 'roasted_chana', '
 
 /**
  * ctx: { S, persist(), toast(), rerender(), hooks(), guards(), noCal(), ramadan(), viewDays(), allowDish(id), dishName(id),
- *        hasDish(id), setSearch(q), log(), logItems(items, source, keepMeals), allowItem(item), outBudget(), signals(), targets(), fmt(n) }
+ *        hasDish(id), setSearch(q), openMenu(placeId, itemIndex), log(), logItems(items, source, keepMeals), allowItem(item), outBudget(), signals(), targets(), fmt(n) }
  */
 export function initBuild2(ctx) {
   X = ctx;
@@ -42,6 +42,8 @@ export function initBuild2(ctx) {
   };
   // "Again" in the search results: the person's own last amount, one tap.
   $('#foodResults')?.addEventListener('click', e => {
+    const pk = e.target.closest('[data-pick]');
+    if (pk) { e.stopPropagation(); const [pid, i] = pk.dataset.pick.split('|'); return void X.openMenu(pid, +i); }
     const b = e.target.closest('[data-again]'); if (!b) return;
     const a = againCache[+b.dataset.again]; if (!a) return;
     e.stopPropagation();
@@ -78,17 +80,18 @@ export function resultsExtraHTML(q, menu = [], okItem = () => true) {
   if (!X) return '';
   againCache = SPEED.againFor(X.log(), q, { allow: X.allowItem });
   const again = againCache.length ? `<div class="again stack-s" id="foodAgain"><span class="eyebrow">Again · the amount you had last time</span><div class="chips-scroll">${againCache.map((a, i) =>
-    `<button type="button" class="mchip" data-again="${i}">+ ${esc(a.item.name)}${a.label ? ` <span class="muted">· ${esc(a.label)}</span>` : ''}${a.kcal ? `<span class="kc"> · ${X.fmt(a.kcal)}</span>` : ''}</button>`).join('')}</div></div>` : '';
+    `<button type="button" class="mchip" data-again="${i}">+ ${esc(a.item.name)}${a.label ? ` <span class="muted">· ${esc(a.label)}</span>` : ''}${a.kcal ? `<span class="kc muted"> · ${X.fmt(a.kcal)} kcal</span>` : ''}</button>`).join('')}</div></div>` : '';
   let picksHTML = '';
   const place = menu[0]?.place;
-  // Only when the search names the place itself (its first word is in the place's name): "kfc", not "zinger".
+  // Only when the search is the place and nothing else ("kfc", "bait al mandi"): someone who typed "kfc zinger" knows
+  // what they want. The rows carry data-pick, not data-menu, so the ordinary results stay the first menu rows.
   const bare = t => String(t).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, '');
-  if (place && X.viewDays() === 0 && bare(q).length >= 3 && bare(place.name).includes(bare(String(q).trim().split(/\s+/)[0]))) {
+  if (place && X.viewDays() === 0 && bare(q).length >= 3 && String(q).trim().split(/\s+/).every(w => !bare(w) || bare(place.name).includes(bare(w)))) {
     const fig = dayFoodFigures(X.S, dayKey(Date.now())), noCal = X.noCal();
     const items = (place.items || []).filter(okItem).map(item => ({ place, item, n: itemNutrition(item) }));
     const r = PICKS.picks(items, { left: fig.visible && fig.target ? fig.left : null, budget: X.outBudget(), noCal });
     if (r.picks.length) picksHTML = `<div class="stack-s" id="foodPicks"><span class="eyebrow">${esc(place.name)} · picks for today</span><p class="muted small" style="margin:0">${esc(r.line)}</p>
-      <div class="list">${r.picks.map(p => `<button type="button" class="row food-hit" data-menu="${esc(place.id)}|${place.items.indexOf(p.item)}"><div><b>${esc(p.item.name)}</b><div class="muted small">${p.protein} g protein · ${p.official ? 'the restaurant\'s own figures' : 'QK estimate from the recipe'}</div></div>${p.kcal != null ? `<span class="r data">${X.fmt(p.kcal)} kcal</span>` : ''}</button>`).join('')}</div></div>`;
+      <div class="list">${r.picks.map(p => `<button type="button" class="row food-hit" data-pick="${esc(place.id)}|${place.items.indexOf(p.item)}"><div><b>${esc(p.item.name)}</b><div class="muted small">${p.protein} g protein · ${p.official ? 'the restaurant\'s own figures' : 'QK estimate from the recipe'}</div></div>${p.kcal != null ? `<span class="r data">${X.fmt(p.kcal)} kcal</span>` : ''}</button>`).join('')}</div></div>`;
   }
   return again + picksHTML;
 }

@@ -90,5 +90,5 @@ export function fibreLine(f, ref) {
 
 /* ---------- the "Why?" fold ---------- */
 export const WHY_MAIN = 'These eight come first because they are the ones most people ask about. The other eleven are under "All vitamins and minerals".';
-export const WHY_FIBRE = 'Fibre: 14 g for every 1,000 kcal is the Adequate Intake (Institute of Medicine, 2005). For most adults that is 25 g a day for women and 38 g for men, a little less after 50.';
+export const WHY_FIBRE = 'Fibre: the Adequate Intake (Institute of Medicine, 2005) is 25 g a day for women and 38 g for men, a little less after 50.'; // no energy figure in the wording: this card is the same in calorie-free mode
 export const WHY_SODIUM = 'Sodium: the guide is under 2,000 mg a day, which is 5 g of salt (World Health Organization, 2012). We can only add up the sodium that foods carry themselves. Nobody can read cooking salt from a log, so we do not guess it.';

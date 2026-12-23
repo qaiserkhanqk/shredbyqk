@@ -61,7 +61,7 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     check('open: 19 rows in all, the eight main ones first', R.length === 19 && R.slice(0, 8).map(r => r.key).join() === 'fe,ca,vitD,b12,fol,k,mg,zn' && /The main ones/i.test(await text('#micMain')), R.map(r => r.key).join(','));
     check('the other eleven are folded, minerals then vitamins, and open with one tap', await p.evaluate(() => !document.querySelector('#micAll').open && document.querySelectorAll('#micAll .mic-item').length === 11) && /Minerals[\s\S]*Vitamins/i.test(await p.evaluate(() => document.querySelector('#micAll').textContent)));
     check('fibre has its own line against the reference amount', /Fibre\s*\d+ g of 25 g/.test((await text('#micFibre')).replace(/\s+/g, ' ')), await text('#micFibre'));
-    check('"Why?" is folded and holds the sources', await p.evaluate(() => !document.querySelector('#micWhy').open && !!document.querySelector('#micWhy #micBasis') && !!document.querySelector('#micWhy #micAbout')));
+    check('"Why?" is folded and holds the sources; who the amounts are for stays in view', await p.evaluate(() => !document.querySelector('#micWhy').open && !!document.querySelector('#micWhy #micAbout') && !document.querySelector('#micWhy #micBasis') && document.querySelector('#micBasis').offsetParent !== null));
     await p.click('#micAll > summary'); await settle(); await p.click('#micWhy > summary'); await settle();
     R = await rows();
     const fe = R.find(r => r.key === 'fe'), want = await p.evaluate(async () => { const M = await import('/js/micros.js'); const S = window.__shred?.S || JSON.parse(localStorage.getItem('shred_qk_v1')); const k = t => new Date(t).toDateString(); return M.rows(M.dayMicros(S.food.log.filter(e => k(e.at) === k(Date.now()))), M.referenceFor(S.profile)).find(r => r.key === 'fe'); });
@@ -121,7 +121,7 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
 
     // 5. A day the app cannot read: no numbers at all, never a small misleading one.
     await seed('unread'); await openFood();
-    await p.click('#foodMicros > summary'); await settle();
+    await p.click('#foodMicros > summary'); await settle(); await p.click('#micAll > summary'); await settle(); // 23 Dec 2026: the other eleven rows are under this fold now
     R = await rows();
     check('a databank recipe and a packaged food: every row says "not in our data", no bars', R.length === 19 && R.every(r => r.state === 'gap' && /not in our data/.test(r.text) && !r.bar && !/\d (mg|µg)/.test(r.text)), R.filter(r => r.state !== 'gap'));
     check('…and both foods are named as not read', /cover about 0% of what you logged/.test(await text('#micShare')) && /databank thali, crisps/i.test(await text('#micShare')), await text('#micShare'));

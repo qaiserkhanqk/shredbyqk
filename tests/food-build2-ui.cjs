@@ -32,7 +32,7 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
       S.food.log.push({ id: 'b2' + (n++), at: t.getTime(), meal, source: 'fixture', ref, opts, name: N.lookup(ref).name, label, kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, fibre: e.fibre ?? null, low: e.low ?? e.kcal, high: e.high ?? e.kcal }); };
     for (const d of [1, 2, 3]) { put({ t: 'dish', id: 'roti' }, { servings: 2, style: 'home' }, d, 'Lunch', 13, '2 roti'); put({ t: 'dish', id: 'chicken_karahi' }, { servings: 1, style: 'home' }, d, 'Lunch', 13, '1 serving'); }
     if (o.travel) { const t = new Date(now), k = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; S.food.dayTags[k] = ['travel']; }
-    if (o.weighedDaysAgo != null) { S.weights = [{ at: now - o.weighedDaysAgo * D, kg: 70 }]; if (S.body) S.body.weights = S.weights; }
+    S.food.weights = o.weighedDaysAgo != null ? [{ at: now - o.weighedDaysAgo * D, kg: 70 }] : []; if (o.weighedDaysAgo != null) S.food.adapt = { ...(S.food.adapt || {}), lastAt: now - o.weighedDaysAgo * D };
     localStorage.setItem('shred_qk_v1', JSON.stringify(S));
   }, o);
   const openFood = async () => { await p.reload(); await settle(900); for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await settle(400); } await p.click('.tabs [data-tab=food]'); await settle(700); };
@@ -49,7 +49,7 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     await seed(); await openFood();
     check('no tips card when the day brain has none', await p.evaluate(() => document.querySelector('#foodTips').hidden));
     await search('roti');
-    check('typing "roti" offers it again with last time\'s amount', await p.isVisible('#foodAgain [data-again="0"]') && /Roti.*2 roti/i.test(await text('#foodAgain')), await text('#foodAgain'));
+    check('typing "roti" offers it again with last time\'s amount', await p.isVisible('#foodAgain [data-again="0"]') && /Roti[\s\S]*2 roti/i.test(await text('#foodAgain')), await text('#foodAgain'));
     check('the chip is a full-size tap target', (await small('#foodAgain .mchip')).length === 0, await small('#foodAgain .mchip'));
     await p.click('#foodAgain [data-again="0"]'); await settle(600);
     const L1 = await todayLog();
@@ -64,8 +64,12 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     check('each pick says whose figures it uses', picks.every(x => /the restaurant's own figures|QK estimate from the recipe/.test(x.t)), picks.map(x => x.t));
     check('the picks say what they fit', /fit what you have left today/.test(await text('#foodPicks')), await text('#foodPicks'));
     await p.click('#foodPicks .row'); await settle(600);
-    check('tapping a pick opens its portion sheet', await p.evaluate(() => { const s = document.querySelector('#foodSheet, .sheet.open, dialog[open]'); return !!s && s.offsetParent !== null || !!document.querySelector('#fsAdd, [data-fsadd], #foodSheetBody'); }));
-    await p.keyboard.press('Escape'); await settle(300);
+    check('tapping a pick opens its portion sheet, labelled with the place', await p.evaluate(() => !document.querySelector('#foodSheet').hidden && /McDonald/.test(document.querySelector('#foodSheetBody .eyebrow')?.textContent || '')), await text('#foodSheetBody'));
+    await p.evaluate(() => { const w = document.querySelector('#foodSheet'); if (w && !w.hidden) w.click(); }); await settle(300);
+    await search('mcdonalds big mac');
+    check('a search that names a dish as well shows no picks: the ordinary results lead', !(await p.$('#foodPicks')) && !!(await p.$('#foodResults [data-menu^="mcdonalds|"]')));
+    await search('mcdonalds');
+    check('picks never take the place of an ordinary menu row', await p.evaluate(() => !document.querySelector('#foodPicks [data-menu]') && !!document.querySelector('#foodResults [data-menu]')));
 
     // 3. Calorie-free mode: the same two strips carry no calorie number.
     await seed({ noCal: true }); await openFood(); await search('roti');
@@ -88,14 +92,13 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
       check('the hand chip is a full-size tap target', (await small('#fsHand .mchip')).length === 0, await small('#fsHand .mchip'));
       await p.click('#fsHand [data-hand]'); await settle(400);
       check('tapping it sets the grams', await p.evaluate(() => [...document.querySelectorAll('input')].some(i => i.offsetParent && String(i.value) === '120')), await p.evaluate(() => [...document.querySelectorAll('input')].filter(i => i.offsetParent).map(i => i.id + '=' + i.value).join(' ')));
-      await p.keyboard.press('Escape'); await settle(300);
+      await p.evaluate(() => { const w = document.querySelector('#foodSheet'); if (w && !w.hidden) w.click(); }); await settle(300);
     } else check('chicken breast is found by search', false, await text('#foodResults'));
 
     // 6. The weigh-in card after a gap.
-    await seed({ weighedDaysAgo: 30 }); await openFood();
+    await seed({ weighedDaysAgo: 30 }); await openFood(); await p.click('#foodMore > summary'); await settle();
     const wt = await text('#foodWeight');
-    if (/Check-in day|Weekly check-in/.test(wt)) check('after a month away the check-in card is kind: nothing to catch up on', /about 4 weeks since your last weigh-in/.test(wt) && /Your targets stayed the same/.test(wt), wt);
-    else console.log('note: no check-in card was due in this fixture; the welcome-back line is covered by tests/nutrition-build2.test.mjs');
+    check('after a month away the check-in card is kind: nothing to catch up on', /about 4 weeks since your last weigh-in/.test(wt) && /Your targets stayed the same/.test(wt) && !!(await p.$('#adaptBack')), wt);
 
     // 7. The day brain's food tips, from a stubbed decision.
     await seed(); await openFood();
@@ -105,12 +108,12 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
       const decision = { changes: [{ setting: 'food', value: 'iron', text: 'Iron-rich food today: meat, lentils or spinach, with some vitamin C', rule: 'test' }, { setting: 'food', value: 'protein', text: 'A protein-rich snack after training', rule: 'test' }] };
       window.__b2 = { toasts: [], searched: null };
       B2.initBuild2({ S, persist: () => localStorage.setItem('shred_qk_v1', JSON.stringify(S)), toast: m => window.__b2.toasts.push(m), rerender: () => {}, hooks: () => H.todayHooks(decision), guards: () => window.__b2.guards || {}, noCal: () => false, ramadan: () => false, viewDays: () => 0,
-        allowDish: () => true, hasDish: id => !!N.DISH[id], dishName: id => N.DISH[id]?.name || id, setSearch: q => { window.__b2.searched = q; }, log: () => S.food.log, logItems: () => {}, allowItem: () => true, outBudget: () => null, signals: () => null, targets: () => N.targets(S.profile), fmt: n => String(Math.round(n)) });
+        allowDish: () => true, hasDish: id => !!N.DISH[id], dishName: id => N.DISH[id]?.name || id, setSearch: q => { window.__b2.searched = q; }, openMenu: () => {}, log: () => S.food.log, logItems: () => {}, allowItem: () => true, outBudget: () => null, signals: () => null, targets: () => N.targets(S.profile), fmt: n => String(Math.round(n)) });
       B2.renderTips();
     });
     await settle(300);
     const tipRows = () => p.evaluate(() => [...document.querySelectorAll('#foodTips .tip-row')].map(r => r.dataset.tipkey));
-    check('two flags from the day brain show as two one-line tips', (await tipRows()).join() === 'food.iron,food.protein' && /Worth doing today/.test(await text('#foodTips')), await text('#foodTips'));
+    check('two flags from the day brain show as two one-line tips', (await tipRows()).join() === 'food.iron,food.protein' && /Worth doing today/i.test(await text('#foodTips')), await text('#foodTips'));
     check('every tip button is a full-size tap target', (await small('#foodTips button')).length === 0, await small('#foodTips button'));
     check('the tips card fits the screen width', await p.evaluate(() => document.querySelector('#foodTips').scrollWidth <= document.querySelector('#foodTips').clientWidth + 1 && document.documentElement.scrollWidth <= 376));
     await p.click('#foodTips [data-tipfind="food.iron"]'); await settle(300);

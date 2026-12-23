@@ -435,6 +435,7 @@ export function initFood(c) {
   initPlusUI();
   try { B2.initBuild2({ S: ctx.S, persist: () => ctx.persist(), toast: m => ctx.toast(m), rerender: () => renderFood(), hooks: () => { try { return brainHooks ? brainHooks() : null; } catch { return null; } },
     guards: () => COND.guardsOf(ctx.S, condOpts()), noCal: () => NOCAL.on(ctx.S), ramadan: () => ramadan(), viewDays: () => viewDays, allowDish: id => refAllowed({ t: 'dish', id }, myRules()), hasDish: id => !!N.DISH[id], dishName: id => N.DISH[id]?.name || id,
+    openMenu: (pid, i) => { const place = allPlaces(F().places).find(x => x.id === pid); if (place?.items[i]) openMenuItem(place, place.items[i]); },
     setSearch: q => { const i = $('#foodSearch'); i.value = q; i.dispatchEvent(new Event('input')); if (q) i.scrollIntoView({ block: 'center' }); }, log: () => F().log, logItems: (items, src, keep) => logItems(items, src, keep), allowItem: it => fitsMe([it]) && !!N.lookup(it.ref),
     outBudget: () => outToday()?.budget?.kcal || null, signals: () => readSignals(ctx.S), targets: () => N.targets(ctx.S.profile), fmt }); } catch (e) { console.warn('food build 2', e); }
   initMicros({ esc, log: () => F().log, incomplete: () => F().incomplete || {}, viewT, viewDays: () => viewDays, profile: () => ctx.S.profile, targetKcal: () => N.targets(ctx.S.profile)?.kcal ?? null,
