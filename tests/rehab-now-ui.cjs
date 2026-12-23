@@ -41,6 +41,9 @@ const BANNED = /\b(accurate|accuracy|validated|diagnos(e|es|ed|ing)|treat(s|ed|i
     check('trend fold: empty state, no export button yet', s.empty && !s.csv);
     check('why fold: one line per exercise, from the phase and the library', s.why === s.rows && /This phase \(1, /.test(await p.textContent('#rhWhy')), `${s.why}/${s.rows}`);
     check('the earlier "this week" line is still there', /This week:/.test(await p.textContent('#weekSessions')));
+    // 23 Dec 2026 (build 2): the rehab guard is wired in but does not act until the physio's record is filled.
+    check('when to see a physio: a fold, with the line that the app never signs anyone off for sport', await p.$('#rhSeePhysio') && /never signs you off for sport/.test(await p.textContent('#rhNoClear')) && /cannot clear you for sport/.test(await p.textContent('#rhSeePhysio')));
+    check('the guard shows no hold line while the physio record is empty', !(await p.$('#rhGuardHold')));
 
     // ---------- three weeks of entries ----------
     s = await set(() => { const a = window.__shred.S.rehab.active, D = 864e5, now = Date.now(), mon = (() => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); })();

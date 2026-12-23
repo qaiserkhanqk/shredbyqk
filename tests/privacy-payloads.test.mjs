@@ -110,6 +110,7 @@ const NEVER = {
   'skin, scalp and hair': ['beauty', 'skin', 'skinCheck'],
   'body scans, vitals and Apple Health': ['scans', 'bioScan', 'vitals', 'healthBody', 'health', 'healthSaved', 'posture', 'pelvicTilt', 'senses'],
   'faith practice': ['faith', 'worship', 'khatam', 'ramadanPins', 'reader'],
+  'condition answers for training': ['trainRx'], // 23 Dec 2026 (build 2): a key added, nothing relaxed. Her diabetes team's amounts and the spine-fracture answer never leave the phone.
   'gut and supplements': ['gut', 'gutGuide', 'suppCheck'],
   'the AI chat and questions asked': ['aiChat', 'askLog', 'assistSaid', 'trainAsk'],
   'things the app remembers for the member (not marked for the coach)': ['remember', 'memory'],

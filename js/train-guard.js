@@ -142,6 +142,12 @@ export const GUARDS = Object.freeze([
   { id: 'older.power-balance', tier: 'prescriptive', evidence: 'full-text', source: SOURCES.older,
     rule: 'Age 65 or over: add balance work and faster, lighter strength sets.',
     say: 'General information: balance and strength work both matter more with age. Ask your doctor before starting something new.' },
+  // Build 2 (23 Dec 2026). The pregnancy week is now read from Cycle when she has given a due date there (js/train-rx.js).
+  // The safer rule above stays on for the whole pregnancy. This rule would RELAX one part of it, so it waits for a
+  // signature and the week line is the clinician's to set. Never shown as a line to the member while unsigned.
+  { id: 'pregnancy.by-week', tier: 'prescriptive', evidence: 'J', source: SOURCES.acog + '; the week line is [J]',
+    rule: 'Pregnant, week known from Cycle and under 14 weeks: exercises lying on the back stay in the plan. From 14 weeks, or with the week unknown, they are swapped as now. Nothing else in the safer pregnancy rule changes.',
+    say: 'General information: early in pregnancy some people keep lying-down exercises. Ask your doctor or midwife what suits you.' },
 ]);
 // Named review. Empty by default; the app never fills it. An entry needs a real person: { by, reg, on }.
 const REVIEWED = Object.freeze({ /* 'bp.aerobic-dose': { by: 'Name, profession', reg: 'registration no.', on: '2027-01-15' } */ });

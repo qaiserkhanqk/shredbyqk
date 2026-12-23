@@ -76,6 +76,8 @@ import { decideLegacy, restoredLegacy } from './setsync.js'; // QK decision K (2
 import { decideShare, shareStatus, rehabRecord, recordCsv, exportName, endShare, endedCopies, removeEndedCopy } from './rehab-share.js';
 import { imagingOn, scanRulesOn } from './rehab-imaging.js'; // scan reports in rehab intake: flag OFF until QK approves (docs/medgemma2-recommendation.html)
 import * as IMG from './rehab-imaging-ui.js';
+import * as TRX from './train-rx.js'; import * as TRXUI from './train-rx-ui.js'; // 23 Dec 2026 (build 2): what a signed condition rule does
+import { progressGate, mayAdvance } from './rehab-progress.js'; // 23 Dec 2026 (build 2): js/rehab-guard.js wired in; acts only once the physio's record is filled
 import * as REHABNOW from './rehab-now-ui.js'; // 22 Dec 2026 (five-star, rehab): the hold leads, sessions by week, dated trend, why lines
 import * as SCAN from './rehab-scan-ui.js'; // tick-list rules: change the plan only with scanRules on (off until QK + physio sign docs/scan-rules-evidence.html)
 import { decide as scanDecide, filterExercises as scanFilter, phaseAllowed as scanPhaseOk } from './rehab-scan-rules.js';
@@ -1014,7 +1016,11 @@ const todayKey = () => new Date().toDateString();
 // sign-up limit and an active rehab programme's area), and what a declared medical condition changes.
 const painNow = () => TG.painAreas(S, { rehabArea: COND[S.rehab?.active?.cond]?.area });
 let condMemo = { key: '', g: null, avoid: [] };
-const condNow = () => { const key = JSON.stringify([[...healthFlagsOf(S)], S.profile.age, S.profile.lifeStageFrom, S.profile.pregnant, S.beauty?.pregnant, S.rehab?.active?.cond, S.profile.exerciseCleared]); if (condMemo.key !== key) { const g = TG.conditionGuards(S); condMemo = { key, g, avoid: g.avoid(LIB) }; } return condMemo.g; };
+// 23 Dec 2026 (build 2): the signed condition rules are folded in (js/train-rx.js). None is signed, so today this adds
+// nothing; with a signature it adds that rule's limits and weekly plan. pregWk: today's week from Cycle, in memory only.
+let pregWk = null;
+function refreshPregWeek() { if (!readFlags().cycleTracking) { pregWk = null; return; } cycleMod().then(m => m.pregnancyWeekToday?.()).then(x => { const w = x?.week ?? null; if (w !== pregWk) { pregWk = w; condMemo.key = ''; rawMemo.key = null; try { renderToday(); } catch {} } }).catch(() => {}); }
+const condNow = () => { const key = JSON.stringify([[...healthFlagsOf(S)], S.profile.age, S.profile.lifeStageFrom, S.profile.pregnant, S.beauty?.pregnant, S.rehab?.active?.cond, S.profile.exerciseCleared, S.trainRx, pregWk, dayKey(Date.now()), S.sessions?.length]); if (condMemo.key !== key) { const g0 = TG.conditionGuards(S), pr = TRX.prescriptions(S, { now: Date.now(), guards: g0, pregnancyWeek: pregWk }), g = TRX.guardsWith(g0, pr); condMemo = { key, g, avoid: TRX.avoidWith(g0.avoid(LIB), LIB, pr) }; } return condMemo.g; };
 const condAvoid = () => (condNow(), condMemo.avoid);
 const rehabLightNow = () => { const r = S.rehab?.active, rk = r?.checkins?.slice(-1)[0]; return rk ? painLight({ ...rk, usualMorning: r.usualMorning }, COND[r.cond]?.painLimit).light : null; };
 // ONE set of readiness inputs for the Home card, the session changer and Today's step (audit 02 fix 7, 23 Dec 2026):
@@ -1049,7 +1055,7 @@ function dayItemsRaw() {
   if (hyGymOn()) {
     const pd = personal.personalDay(personal.startItems(coreDay(hyGym.items, 0), LIB, S.profile, 1), LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) });
     personalNote = { swaps: pd.swaps, rescue: null, vol: [] };
-    return TG.moderateItems(youthItems(pd.items.map(it => fitItem(it, LIB)), LIB, S.profile), LIB, condNow());
+    return TRX.addBalance(TG.moderateItems(youthItems(pd.items.map(it => fitItem(it, LIB)), LIB, S.profile), LIB, condNow()), LIB, condNow().rx);
   }
   const d = programDay(); if (!d?.day) return null;
   const p = activeProgram(), key = JSON.stringify([p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), painNow(), condNow().active, S.profile.age, TG.isBeginner(S.profile), heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.trainLearn?.swaps, S.rescueOff, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
@@ -1078,7 +1084,7 @@ function dayItemsRaw() {
   }
   // Bodyweight and low-load exercises never keep a heavy range (a swap can put a glute bridge in a hip thrust's 6-rep
   // slot): they get bodyweight reps (js/reprange.js; QK, 2026-12-09).
-  items = TG.moderateItems(youthItems(items.map(it => fitItem(it, LIB)), LIB, S.profile), LIB, condNow()); // under 18; a condition guard's rep floor: no 1–5 rep loaded sets (js/youth.js)
+  items = TRX.addBalance(TG.moderateItems(youthItems(items.map(it => fitItem(it, LIB)), LIB, S.profile), LIB, condNow()), LIB, condNow().rx); // under 18; a condition guard's rep floor: no 1–5 rep loaded sets (js/youth.js)
   personalNote = { swaps: [...pd.swaps, ...Object.entries(sw).map(([from, to]) => ({ from, to, why: 'busy' })), ...lr.used], rescue, vol };
   rawMemo = { key, items, note: personalNote };
   return items;
@@ -1166,6 +1172,7 @@ cycleCareUI.initCycleCare({ S: () => S, cycle: () => cycleMod(), flags: () => re
   deficit: () => { try { const t = N.targets(S.profile), m = N.maintenance(S.profile); return !!(t && m && t.kcal < m.tdee - 100); } catch { return false; } } });
 // One period record (23 Dec 2026): with Cycle tracking on, the weigh-in logic reads period starts from the Cycle log,
 // held in memory only (js/signals.js setCyclePeriods). Never copied into S.
+refreshPregWeek();
 function refreshWeighInPeriods() {
   if (!readFlags().cycleTracking) return setCyclePeriods(null);
   cycleMod().then(m => m.periodStartsForHair()).then(st => setCyclePeriods(st)).catch(() => setCyclePeriods(null));
@@ -5767,6 +5774,7 @@ function renderRehabDashboard() {
   const last = p.checkins.slice(-1)[0], lightInfo = last ? painLight({ ...last, usualMorning: p.usualMorning }, limitOf(p), { quota: isQuota(c, p) }) : null;
   const pending = p.checkins.find(k => k.nextMorning == null && Date.now() - k.at > 8 * 3600e3 && Date.now() - k.at < 48 * 3600e3);
   const review = needsReview(c, p), due = Date.now() >= nextReassess(p);
+  const pgate = progressGate(p, c, { flagOpen: flagOpen(p.flagAck) }); // hold is always false until the physio's record is filled
   const latest = id => [...p.tests].reverse().find(t => t.test === id);
   const testRow = id => { const d = ROM_TESTS[id], t = latest(id); const v = t ? (t.value != null ? `${t.value}${d.unit === '°' ? '°' : ' ' + d.unit}${t.side ? ` (${sideWord(t.side)})` : ''}` : `L ${t.L ?? '–'} · R ${t.R ?? '–'}`) + ` · ${METHOD_LABEL[t.method] || 'camera'}` + (errorBand(id, t.method) ? ` · ±${errorBand(id, t.method)}° working margin` : '') : 'not tested'; const gt = testGate(c, id, p); return `<div class="row"><div><b class="small">${esc(d.name)}</b><br><span class="muted small">${esc(v)} · typical ${esc(d.norm)}${gt.cap ? ` · stop at ${gt.cap}° (your surgeon's limit)` : ''}</span>${gt.ok ? '' : `<br><span class="muted small">${esc(gt.why)}</span>`}</div>${gt.ok ? `<button type="button" class="ghost" data-romtest="${id}">Test</button>` : '<span class="muted small">Later</span>'}</div>`; };
   const painSeries = checkinDays(p.checkins).slice(-12).map(k => k.during), psfsSeries = p.psfs.map(x => x.score);
@@ -5836,7 +5844,8 @@ function renderRehabDashboard() {
     <div class="card"><span class="eyebrow">To move to the next phase</span>
       <div style="margin-top:8px">${ev.items.map(i => `<div class="crit ${i.met ? 'met' : ''}"><span class="tick">${i.met ? '✓' : ''}</span><span>${esc(i.label)}<small>${esc(i.detail || '')}</small>${!i.met && i.test && ROM_TESTS[i.test]?.unit.startsWith('°') && i.test !== 'landingFPPA' ? `<span class="btn-row" style="margin-top:6px">${testGate(c, i.test, p).ok ? `<button type="button" class="ghost" data-romtest="${i.test}">Measure</button>` : ''}<button type="button" class="ghost" data-enter="${i.test}">Enter a reading</button></span>` : ''}</span></div>`).join('')}</div>
       ${block && p.phase < c.phases.length - 1 ? `<p class="muted small" style="margin:10px 0 0">${esc(block)}</p>` : ''}
-      ${canAdvance(p, ev) && scanPhaseOk(scan, p.phase + 1) && p.phase < c.phases.length - 1 ? `<button class="cta" type="button" id="nextPhase" style="margin-top:10px">Move to phase ${p.phase + 2}</button>` : ''}
+      ${pgate.acting && pgate.hold && canAdvance(p, ev) && p.phase < c.phases.length - 1 ? `<p class="small" id="rhGuardHold" data-route="${esc(pgate.route || '')}" style="margin:10px 0 0">${esc(pgate.message)}</p>` : ''}
+      ${mayAdvance(canAdvance(p, ev), pgate) && scanPhaseOk(scan, p.phase + 1) && p.phase < c.phases.length - 1 ? `<button class="cta" type="button" id="nextPhase" style="margin-top:10px">Move to phase ${p.phase + 2}</button>` : ''}
       ${ev.allMet && p.phase === c.phases.length - 1 ? `<div class="alert assess" style="margin-top:10px"><b>All checks met</b><span class="small">One last check before you finish: a few questions to make sure it's safe to stop the programme.</span><button class="cta" type="button" id="dischargeBtn">Finish the programme</button></div>` : ''}
     </div>
     <details class="card fold rehab-more" id="rehabMore"${moreOpen ? ' open' : ''}><summary>Tests and scores</summary>
@@ -5904,7 +5913,7 @@ function renderRehabDashboard() {
   $('#shareBtn') && ($('#shareBtn').onclick = openShare);
   // 22 Dec 2026 (five-star, rehab): js/rehab-now-ui.js puts the hold first, holds the exercise rows under a stop, and adds
   // sessions by week, the dated trend and the why lines. It reads this screen's own list and saves nothing.
-  REHABNOW.mountRehabNow($('#rehabActive'), { S, scan, list: rng.list, changes: rng.changes, flare: flareOn(S, p), save: saveFile, fileName: () => exportName(rehabRecord(p, S.profile), 'csv').replace(/\.csv$/, '') });
+  REHABNOW.mountRehabNow($('#rehabActive'), { S, scan, review, flagOpen: flagOpen(p.flagAck), list: rng.list, changes: rng.changes, flare: flareOn(S, p), save: saveFile, fileName: () => exportName(rehabRecord(p, S.profile), 'csv').replace(/\.csv$/, '') });
   syncRehabReminders();
 }
 
@@ -7021,7 +7030,7 @@ function tapGates(prompts) {
   if (v?.videoWidth && (c.width !== v.videoWidth || c.height !== v.videoHeight)) { c.width = v.videoWidth; c.height = v.videoHeight; }
   return new Promise(res => { live.gateWait = { prompts, res }; $('#viewport').classList.add('calibrating'); $('#status').textContent = prompts[0]; });
 }
-initCombine({ $, esc, S, persist, say, toast, lib: LIB, maxTest: () => TG.maxTestAllowed(S), isAthlete: () => isAthlete(), saveFile, // saveFile: 22 Dec 2026, the results CSV (js/perflab-history-ui.js)
+initCombine({ $, esc, S, persist, say, toast, lib: LIB, maxTest: () => { const m = TG.maxTestAllowed(S); return m.ok && condNow().noMax ? { ok: false, why: 'All-out tests are off for you for now. A doctor who knows you can say when they are fine.' } : m; }, isAthlete: () => isAthlete(), saveFile, // saveFile: 22 Dec 2026, the results CSV (js/perflab-history-ui.js)
   // The sport and position picked in the Performance lab is the training programme's too (QK, 2026-12-02: picked
   // defensive midfielder, the programme stayed cricket all-rounder from an earlier chat).
   setAthlete: (sport, role) => {
@@ -8003,8 +8012,9 @@ function renderPersonalNotes() {
   if (adj?.note) { $('#readyNote').textContent = adj.note + ramadanTrainLine(); $('#readyNote').className = 'ready-note ' + (adj.load < 0.9 ? 'rest' : adj.load < 1 || adj.setDelta < 0 ? 'easy' : 'normal'); }
   { // What a declared condition changes in training, behind one fold (js/train-guard.js). General information is labelled so.
     $('#condNote')?.remove();
-    const g = condNow(), lines = [...g.notes, ...g.infoNotes];
-    if (lines.length) { const d = document.createElement('details'); d.id = 'condNote'; d.className = 'small'; d.innerHTML = `<summary>For your health: ${g.notes.length ? 'what the app changes' : 'general information'}</summary><ul class="lf-todo">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul><p class="muted" style="margin:4px 0 0">Not a diagnosis. Your doctor knows your health; this app does not.</p>`; $('#readyNote').after(d); }
+    const g = condNow(), acting = new Set((g.rx?.acting || []).map(a => a.id)), lines = [...g.notes, ...g.info.filter(id => !acting.has(id)).map(id => g.infoNotes[g.info.indexOf(id)])];
+    const rxH = TRXUI.rxHtml(g.rx, { S, pregnant: g.active.includes('pregnancy.safer') }), pw = TRX.powerLine(g.rx); // '' until a rule is signed or a pregnancy week is known
+    if (lines.length || rxH) { const d = document.createElement('details'); d.id = 'condNote'; d.className = 'small'; d.innerHTML = `<summary>For your health: ${g.notes.length || acting.size ? 'what the app changes' : 'general information'}</summary><ul class="lf-todo">${lines.map(l => `<li>${esc(l)}</li>`).join('')}${pw ? `<li>${esc(pw)}</li>` : ''}</ul>${rxH}<p class="muted" style="margin:4px 0 0">Not a diagnosis. Your doctor knows your health; this app does not.</p>`; $('#readyNote').after(d); TRXUI.wireRx(d, { S, persist, rerender: () => { condMemo.key = ''; rawMemo.key = null; renderToday(); } }); }
   }
   // An early light week: three rough days this week, or every lift stalled.
   const P = (S.prog ||= {}), lw = lightDecision().offer; // the one light-week decision spaces and limits offers
