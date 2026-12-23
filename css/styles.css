@@ -3467,3 +3467,8 @@ dialog.body-ask input { min-height: 48px; }
 .bk-msg.bad { color: var(--bad, #c0392b); }
 .bk-restore { border-top: 1px solid var(--line, rgba(128,128,128,.25)); padding-top: 12px; }
 #backupCard .btn-row .ghost, #backupCard .check { min-height: 44px; }
+.must-update { z-index: 400; align-items: center; }
+.must-update .sheet { border-radius: 28px; border-bottom: 1px solid var(--line); padding: 24px 20px; margin: 16px; }
+.must-update .cta { min-height: 48px; }
+.err-text { max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+#errReport .ghost, #sendErrors { min-height: 44px; }

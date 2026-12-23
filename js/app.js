@@ -5357,6 +5357,9 @@ $('#sendWeek').onclick = async () => {
   try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into WhatsApp or a message to QK.'); }
   catch { $('#weekText').textContent = text; $('#weekText').hidden = false; toast('Select the text below and copy it.'); }
 };
+// 23 Dec 2026 (build 2, backend): a report the member reads first and chooses to send (js/error-report.js). Sending to
+// a server is off until QK sets the address; Share and Copy work today.
+$('#sendErrors').onclick = async () => { try { (await import('./error-report.js')).open({ $, entries: () => ErrorLog.read(), build: buildId(), app: APP_VERSION, switches: () => launchState(), toast }); } catch { toast('The report could not be made.'); } };
 $('#exportErrors').onclick = () => downloadJSON(`shred-errors-${Date.now()}.json`, { app: APP_VERSION, build: buildId(), switches: launchState(), ua: navigator.userAgent, errors: ErrorLog.read() });
 
 /* ---------- Rehab ---------- */
@@ -7859,7 +7862,8 @@ ENTRY.init({
 });
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) REL.watchUpdates(); // 22 Dec 2026 (reliability.md): registers sw.js and applies a new build when it is safe
-loadBuildId().catch(() => {}); // the build ID for diagnostics and reports (js/build.js); never blocks start-up
+// 23 Dec 2026 (build 2, backend): the "must update" switch (js/must-update.js, app-status.json). Off while minBuild is 0.
+loadBuildId().catch(() => null).then(() => import('./must-update.js')).then(m => m.watch({ build: () => buildId(), native: !!globalThis.Capacitor?.isNativePlatform?.() })).catch(() => {}); // also reads the build ID for diagnostics and reports (js/build.js); never blocks start-up
 window.__shred = { S, CONFIG, tab: (id, how) => tab(id, how), nav: () => navStack.map(e => ({ ...e })), twin: () => twinUI, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
 // Demo devices only (qk_demo): feed one movement-check result with made-up skeleton frames, as a finished camera
 // check would, so the browser tests can reach the rehab 3D view without a camera. Same storeRom path as the camera.
@@ -8623,7 +8627,7 @@ function warmLine(e, first) {
     .filter(x => x.kg < workRow(e).kg && !seen.has(x.kg) && seen.add(x.kg));
   if (!list.length) return '';
   return `<div class="wl-warm"><span class="small">Warm up first: ${list.map(x => `${esc(prog.fmtW(x.kg, u))} × ${x.reps}`).join(' · ')}</span>
-    <span><button type="button" class="linkbtn" data-wlwarm="${e.k}" data-sets='${JSON.stringify(list)}'>Add warm-up sets</button><button type="button" class="linkbtn muted" data-wlwarmno="${e.k}">No thanks</button></span></div>`;
+    <span><button type="button" class="linkbtn" data-wlwarm="${e.k}" data-sets="${esc(JSON.stringify(list))}">Add warm-up sets</button><button type="button" class="linkbtn muted" data-wlwarmno="${e.k}">No thanks</button></span></div>`;
 }
 // The warm-up as the first card of the workout list (optimise pass 2026-12-10): picked for today's exercises, started
 // or skipped right here, never a stage before the first set. Done or skipped, it shrinks to one line.

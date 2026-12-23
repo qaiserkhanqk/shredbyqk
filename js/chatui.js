@@ -141,7 +141,7 @@ export function renderCard(unread = X?.S.chatUnread || 0) {
   if ($('#talkBtnDot')) $('#talkBtnDot').hidden = !unread && !pendingNotes().length; // the one entry shows the same dot
   const card = $('#chatCard'); if (!card || !X) return;
   card.hidden = true; // the floating chat button opens Muhammad from every screen (QK, 2026-11-30: less on Today)
-  card.innerHTML = `<span class="eyebrow">Questions?</span><b>Message ${esc(coachName())}</b><span class="muted small">Type or send a voice message, in any language. ${botName()}, ${esc(coachName())}'s assistant, replies straight away; ${esc(coachName())} reads every chat.</span>${unread ? `<span class="chat-badge" aria-label="${unread} new">${unread}</span>` : ''}`;
+  card.innerHTML = `<span class="eyebrow">Questions?</span><b>Message ${esc(coachName())}</b><span class="muted small">Type or send a voice message, in any language. ${esc(botName())}, ${esc(coachName())}'s assistant, replies straight away; ${esc(coachName())} reads every chat.</span>${unread ? `<span class="chat-badge" aria-label="${unread} new">${unread}</span>` : ''}`;
 }
 
 async function load() {
@@ -163,7 +163,7 @@ export async function checkReplies() {
 }
 
 function render() {
-  const who = r => r.sender === 'coach' ? `<span class="chat-who qk">${esc(coachName())}</span>` : r.sender === 'assistant' ? `<span class="chat-who">${botName()}</span>` : '';
+  const who = r => r.sender === 'coach' ? `<span class="chat-who qk">${esc(coachName())}</span>` : r.sender === 'assistant' ? `<span class="chat-who">${esc(botName())}</span>` : '';
   const body = $('#chatThread');
   body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.undo && !r.undone ? `<button type="button" class="chat-go ghost" data-chatundo="${esc(r.id)}">Undo</button>` : r.undone ? `<span class="muted small">${esc(r.undone)}</span>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
     : `<p class="muted small chat-empty">Ask anything about your food, training or plan, in any language. Type, or tap 🎤 and talk. Anything about pain, injuries, medicine or payments goes straight to ${esc(coachName())}.</p>`;

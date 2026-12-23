@@ -13,6 +13,7 @@ const SHELL = [
   'js/crash-guard.js', 'js/reliability.js', 'js/sync-retry.js', 'js/drafts.js', 'js/fetch-timeout.js', // 22 Dec 2026: crash guard and save notices (docs/roadmap/reliability.md)
   'js/urgent-note.js',
   'js/backup-file.js', 'js/backup-photos.js', 'js/backup-ui.js', // 23 Dec 2026 (build 2, backend): locked backup file
+  'js/must-update.js', 'js/error-report.js', 'js/import-guard.js', // 23 Dec 2026 (build 2, backend): must-update switch (off) and the error report a member chooses to send
   './',
   'index.html',
   'coach.html',
@@ -704,6 +705,7 @@ const RETIRED = /\/(models\/atlas-v2\/|js\/atlas-v2\/|js\/skin3d(-worker)?\.js)/
 self.addEventListener('fetch', e => {
   if (e.request.method === 'GET' && e.request.url.startsWith(self.location.origin) && RETIRED.test(new URL(e.request.url).pathname)) { e.respondWith(new Response('', { status: 410, statusText: 'Retired' })); return; }
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) return;
+  if (/\/app-status\.json$/.test(new URL(e.request.url).pathname)) return; // the must-update switch (js/must-update.js): always from the network, never kept
   if (/\/media\//.test(e.request.url)) return; // demo videos: left to the browser (they load in parts, which the cache can't store)
   const heavy = /\/(models|audio|vendor|data\/quran)\//.test(e.request.url); // the Quran text never changes: cache-first
   // The page reads the build ID from sw.js (js/build.js): answer with the build this worker serves.
@@ -732,6 +734,8 @@ self.addEventListener('push', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = e.notification.data?.url || './';
+  // 23 Dec 2026 (privacy.md section 8): a push may only open a page of this app. An address on another site (a forged
+  // or mistaken push) opens Home instead.
+  let url = './'; try { const u = new URL(e.notification.data?.url || './', self.registration.scope); if (u.origin === self.location.origin) url = u.href; } catch {}
   e.waitUntil(self.clients.matchAll({ type: 'window' }).then(cs => cs.length ? cs[0].focus().then(c => c.navigate?.(url) || c) : self.clients.openWindow(url)));
 });

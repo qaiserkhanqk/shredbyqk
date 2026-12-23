@@ -7,6 +7,7 @@
 // Nothing is saved until each row is ticked against the report. The photo or PDF is held in memory for this screen only:
 // it is never stored in the app and never sent anywhere. The checked rows (text) are kept as a draft so closing the app
 // loses nothing (js/bloodimport.js). Report text is untrusted: it is only ever shown escaped.
+import { tooBig } from './import-guard.js';
 import * as B from './bloods.js';
 import * as I from './bloodimport.js';
 import { pdfLines, pdfJpegs } from './pdftext.js';
@@ -224,6 +225,7 @@ async function readPhotos(files) {
   C.rerender(); $('#lgReview')?.scrollIntoView({ block: 'start' });
 }
 async function readPdf(file) {
+  { const big = tooBig(file, 'pdf'); if (big) { busy = big; return C.rerender(); } } // 23 Dec 2026: refused before it is read into memory (js/import-guard.js)
   busy = 'Reading the PDF…'; C.rerender();
   try {
     const buf = await file.arrayBuffer(), out = await pdfLines(buf);
