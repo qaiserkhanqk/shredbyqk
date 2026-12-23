@@ -207,7 +207,7 @@ import * as ACTS from './acts.js';
 import { winsHistoryHTML, handleWinsEvent } from './winstory-ui.js';
 import { applyRewards, freezeTarget } from './scoresync.js';
 import { saveLine, pending as pendingSaves } from './confirm.js';
-import { track as trackUse, homeVisit, milestone, setSharing, accountChanged as usageAccount, presenceGate, quickStart as usageQuickStart, returnGap } from './usage.js';
+import { track as trackUse, homeVisit, milestone, noteRoute, setSharing, accountChanged as usageAccount, presenceGate, quickStart as usageQuickStart, returnGap } from './usage.js';
 import * as DIN from './daily-inputs.js';
 import { mountFeedback } from './feedback-ui.js';
 import { initHabits } from './habits-ui.js';
@@ -7296,8 +7296,8 @@ $('#obRoute').onclick = e => {
   // A changed mind (Back, then another focus): drop what belonged to the earlier choice.
   if (obArea !== 'performance') delete S.athlete; if (obArea !== 'rehab') delete S.profile.injuryArea; if (!obHybrid) delete S.hybridOffer; delete S.profile.goal; obGoalKey = null;
   // (No pose-model warm-up here: it blocks the main thread for seconds; the camera screens load it when they open.)
-  if (obHybrid) { S.profile.area = 'physical'; S.profile.focus = 'train'; obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; persist(); return toLifeOrQs(); }
-  S.profile.area = obArea; S.profile.focus = b.dataset.focus; persist();
+  if (obHybrid) { S.profile.area = 'physical'; S.profile.focus = 'train'; obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; noteRoute(S, 'physical'); persist(); return toLifeOrQs(); }
+  S.profile.area = obArea; S.profile.focus = b.dataset.focus; noteRoute(S, obArea); persist(); // 23 Dec 2026 (Codex P7): the route they arrived by, kept once
   if (obArea !== 'physical' && obArea !== 'performance') { obGoalKey = journey.goalFor(obArea); if (obGoalKey) S.profile.goal = obGoalKey; persist(); }
   toLifeOrQs();
 };
@@ -7905,7 +7905,7 @@ function adoptDraft(d) {
   obAth = r === 'sport' && P('sport') ? { sport: P('sport'), role: P('role'), level: P('level'), phase: P('season') } : null;
   if (r === 'hybrid' && P('split')) { const [g, rr] = String(P('split')).split(':').map(Number); obHyb = { ...obHybDefault(), active: P('activeDays') || g + rr, gym: g, run: rr, runDows: P('runDays') || [], doubles: !!P('doubles') }; }
   else if (r !== 'hybrid') obHyb = null;
-  if (r) { S.profile.area = SD.route(r).area; S.profile.focus = SD.route(r).focus; if (obGoalKey) S.profile.goal = obGoalKey; }
+  if (r) { S.profile.area = SD.route(r).area; S.profile.focus = SD.route(r).focus; noteRoute(S, S.profile.area); if (obGoalKey) S.profile.goal = obGoalKey; }
 }
 function resumeObDraft(d) { adoptDraft(d); (OB_DRAW[d.screen === 'obRole' ? 'obSport' : d.screen] || toAbout)(); }
 {

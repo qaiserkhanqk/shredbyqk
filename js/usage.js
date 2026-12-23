@@ -150,7 +150,6 @@ export function presenceGate(env, { dwellMs = PRESENT_DWELL_MS } = {}) {
  *  18 Dec 2026 (V300 audit, Phase 3): one selector for acquisition success, first_action, meaningful days and the
  *  cohort report, so they reconcile. Deleted sets no longer count here (they already did not in sessionDays) and a
  *  safety-stopped session is not an action [J]. Returns sorted day keys; nothing about what was done. */
-const meaningfulTimes = (S, now, tz) => eligibleActions(S, { now, tz }).map(a => a.at);
 export function meaningfulDays(S, { now = Date.now(), tz } = {}) { return actionDays(S, { now, tz }); }
 
 /**
@@ -164,11 +163,14 @@ const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.pa
 export function lifecycle(S, { now = Date.now(), tz } = {}) {
   const ms = S.measure?.milestones || {};
   const start = Number.isFinite(ms.first_start) ? ms.first_start : (STARTS.map(k => ms[k]).filter(Number.isFinite).sort((a, b) => a - b)[0] ?? null);
-  const times = meaningfulTimes(S, now, tz), first = start == null ? null : firstEligibleAction(S, { since: start, now, tz })?.at ?? null;
+  // 23 Dec 2026 (Codex regression brief, Phase 7): the weeks below are counted on each action's intended day (the
+  // day js/firstaction.js gives it), not the clock time of its last set. A workout meant for Sunday that ended at
+  // 00:20 on Monday was counted in Monday's week, which could turn two active weeks into the three that qualify.
+  const actDays = eligibleActions(S, { now, tz }).map(a => a.day), first = start == null ? null : firstEligibleAction(S, { since: start, now, tz })?.at ?? null;
   let maintenance = null;
   if (start != null) {
     const d0 = keyOf(start, tz), from = addDays(d0, MAINTAIN.fromDay), end = addDays(d0, MAINTAIN.fromDay + MAINTAIN.weeks * 7 - 1);
-    if (keyOf(now, tz) > end) maintenance = new Set(times.map(t => keyOf(t, tz)).filter(k => k >= from && k <= end).map(k => Math.floor(daysBetween(from, k) / 7))).size >= MAINTAIN.need;
+    if (keyOf(now, tz) > end) maintenance = new Set(actDays.filter(k => k >= from && k <= end).map(k => Math.floor(daysBetween(from, k) / 7))).size >= MAINTAIN.need;
   }
   const pick = k => (Number.isFinite(ms[k]) ? ms[k] : null);
   return {
@@ -272,10 +274,23 @@ export function memberFacts(S = {}, { now = Date.now(), tz } = {}) {
     goalAchieved, goalChoice: recNext || fresh(S.goalNext) || null,
     lastActiveDays: last ? daysBetween(last, today) : null,
     returnedAfterDays: spell ? daysBetween(days[i - 1], spell) : null, returnedDaysAgo: spell ? daysBetween(spell, today) : null,
-    sync: { expected: !!S.cloud?.uid, lastAt: Number.isFinite(S.cloud?.lastSyncAt) ? S.cloud.lastSyncAt : null },
+    // 23 Dec 2026 (Codex regression brief, Phase 7): the signed-in account is S.cloud.session.user.id (what
+    // js/sync.js Cloud.uid returns). This read S.cloud.uid, which the app never writes, so sync was never "expected"
+    // and data not arriving was reported as inactivity. Not expected when the session belongs to someone other than
+    // the phone's owner (js/owner.js refuses that account, so these records do not sync under it).
+    sync: { expected: !!signedInUid(S) && (!S.ownerUid || S.ownerUid === signedInUid(S)), lastAt: Number.isFinite(S.cloud?.lastSyncAt) ? S.cloud.lastSyncAt : null },
   };
 }
 export const memberState = (S, opts = {}) => reportState(memberFacts(S, opts));
+/** The account signed in on this phone, or null: the stored session's user (the same value as js/sync.js Cloud.uid). */
+export const signedInUid = S => { const id = S?.cloud?.session?.user?.id; return typeof id === 'string' && id ? id : null; };
+/** The route a member arrived by (23 Dec 2026, Codex regression brief, Phase 7): recorded once, first value wins, so
+ *  a later move to another department does not rewrite where they came in. Local only, like the milestones. */
+export function noteRoute(S, area) {
+  if (typeof area !== 'string' || !area || !S) return null;
+  const m = (S.measure ||= { v: MEASURE_VERSION, days: {}, sent: {} });
+  return (m.route ||= area);
+}
 /** Sign-up steps in order; the last one reached by someone who did not finish is their drop-off point. */
 export const FUNNEL = Object.freeze(['signup', 'route_selected', 'draft_saved', 'preview_shown', 'deferred']);
 /** One member as the cohort report reads them (js/cohort.js cohortReport). Elapsed times are kept so a true 24-hour
@@ -285,8 +300,11 @@ export function cohortMember(S, { now = Date.now(), tz } = {}) {
   const done = L.onboarding_done != null || L.plan_accepted != null, reached = FUNNEL.filter(k => L[k] != null), d0 = keyOf(L.first_start, tz);
   return {
     start: d0, startAt: L.first_start, firstActionAt: L.first_action,
-    days: meaningfulDays(S, { now, tz }).filter(k => k >= d0),
-    route: S.profile?.area || null, onboarded: done, droppedAt: done ? null : reached[reached.length - 1] || null,
+    // 23 Dec 2026 (Codex regression brief, Phase 7): only actions at or after the start itself. Filtering by day
+    // key kept a meal logged an hour before sign-up as a "day 0" action. Days are the actions' intended days.
+    days: [...new Set(eligibleActions(S, { now, tz }).filter(a => a.at >= L.first_start).map(a => a.day))].filter(k => k >= d0).sort(),
+    // route: the one they arrived by (noteRoute); members from before that record: their department now.
+    route: S.measure?.route || S.profile?.area || null, onboarded: done, droppedAt: done ? null : reached[reached.length - 1] || null,
     state: memberState(S, { now, tz }).state, // 18 Dec 2026: where the member is now (reportState), reported apart from activity
   };
 }
