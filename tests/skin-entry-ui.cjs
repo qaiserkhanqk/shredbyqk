@@ -103,7 +103,9 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('Urdu titles, right to left', await p.evaluate(() => [...document.querySelectorAll('[data-shtopic]')].every(x => x.dir === 'rtl' && /[\u0600-\u06FF]/.test(x.textContent))));
   await p.click('[data-shtopic=products]'); await p.waitForTimeout(150);
   const g = await text('#shTopic');
-  check('a topic shows the pending line and the source link, no guidance text', /being checked by a health professional/.test(g) && await p.evaluate(() => /nhs\.uk|who\.int/.test(document.querySelector('#shTopic a')?.href || '')), g);
+  // 23 Dec 2026, deliberate change (acceptance journey 11): the Urdu view no longer shows English text, so the pending
+  // line is now the Urdu one (js/hygiene-guide.js PENDING_LINE_UR). Still required: the pending line, the source link, no guidance.
+  check('a topic shows the pending line (in Urdu, in the Urdu view) and the source link, no guidance text', /ماہرِ صحت سے چیک/.test(g) && !/being checked by a health professional/.test(g) && await p.evaluate(() => /nhs\.uk|who\.int/.test(document.querySelector('#shTopic a')?.href || '')), g);
   check('guides ask for no photo', await p.evaluate(() => !document.querySelector('#skinhair input[type=file], #skinhair img, #skinhair video')));
   check('opening a guide stored nothing', await p.evaluate(() => !/products|guide|topic/.test(JSON.stringify(JSON.parse(localStorage.getItem('shred_qk_v1')).skinHair))));
   check('no notification was asked for', await p.evaluate(() => typeof Notification === 'undefined' || Notification.permission !== 'granted'));

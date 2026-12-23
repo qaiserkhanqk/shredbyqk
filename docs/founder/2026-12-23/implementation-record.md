@@ -34,6 +34,57 @@ Effort: S is under a day, M is one to three days, L is more.
 | PCOS, PCOD and PMOS are one record | One alias table | `condition-alias` 50 of 50 |
 | Import loop that broke `tests/barrier.test.mjs` (caused by today's new file) | Fixed the same hour | `barrier`, `decision` |
 
+## Round 2, later on 23 Dec: the 18 acceptance journeys
+
+QK asked for the 17 partly covered journeys to be finished. The full record, journey by journey, is in [acceptance-journeys.md](acceptance-journeys.md). Short form:
+
+| Journey | What changed in the product | Evidence (same in Dubai and Karachi time) |
+|---|---|---|
+| 02 | A "usual day" estimate no longer counts as her answer | `journey-02` 52 of 52 |
+| 03 | Training Start asks today's decision again at the tap; offline accept and reconnect tested | `journey-03` 19 of 19; `master12-b` 45 of 45 |
+| 04 | One choice a day across Home and Training; no session offered while exercise is off; an unlogged session is added to today only if she asks | `journey-04` 90 of 91 |
+| 05 | "Not fasting today" for anyone in Ramadan mode; hide button keeps the faith card off | `journey-05` 51 of 51 |
+| 06 | Sugar "per cup or in total" is asked once; "less oil" corrects the entry already logged | `journey-06` 50 of 50 |
+| 07 | Each rep carries its own "judged" flag to the Finish screen | `master12-e` 29 of 29 |
+| 08 | Club test, Training Start and a rehab phase move each ask a guard; all three only block | `master12-b` 45 of 45 |
+| 10 | Scalp photos keep what was said about them; thyroid is never reassured away | `journey-10` 109 of 109 |
+| 11 | The Urdu view never shows English body text | `journey-11` 80 of 80 |
+| 12 | A recorded "no" to AI is honoured by the server; a "no" given offline is re-sent | `journey-12` 85 of 85 |
+| 13 | One sentence for "just listen"; a true line about who has been told | `journey-13` 193 of 193 |
+| 14 | Lab results printed as limits are read cautiously and never stored as plain numbers | `journey-14` 56 of 57 |
+| 15 | A lone nap is not "sleep last night"; a re-read sleep is stored once | `journey-15` 60 of 60 |
+| 16 | "Take a break" (14 days) at a reached goal | `journey-16` 74 of 74 |
+| 17 | A minor stays a minor through a restored backup; the AI card is hidden under 18 | `journey-17` 63 of 63 |
+| 01, 18 | No product change; a journey test was written | `journey-01` 36 of 37; `journey-18` 56 of 56 |
+
+### Judgements made in round 2 (no citation; each is marked in the code)
+
+- One teaspoon of sugar is taken as 4.2 g (`js/foodsugar.js`).
+- A break at a reached goal lasts 14 days (`js/membership.js`).
+- "Not fasting today" is offered to men as well as women in Ramadan mode (`js/brain-checkin.js`).
+- A lone sleep block under 90 minutes is a nap, not a night. This reuses the app's existing split-sleep rule; no new threshold (`js/health.js`).
+- A lab result printed as a limit counts as past an urgent or review line only when every value it could be is past that line (`js/bloods.js`). Cautious direction; QK's clinicians should confirm.
+- A restored backup never raises the age on a phone whose profile says under 18 (`js/store.js`).
+- An unlogged session is never added to today unless she taps "Add them today" (`js/app.js`).
+- A scalp photo keeps a mark for the phone that took it, so photos from two phones are not compared (`js/scalp-ui.js`).
+
+### Decisions and reviews round 2 is waiting on
+
+| Who | What | Journey |
+|---|---|---|
+| QK | May the account id stay in the first-action record on the phone; who owns a guest's entries when a different account signs in | 01 |
+| QK | Accept a 1.5 second wrong calorie number after a restart, or allow one plain "held today" flag to be saved | 04 |
+| QK with the physio | Match workload for bowlers: what is recorded, what it may change, who confirms | 08 |
+| QK's clinician | "When to see someone" rules for skin and hair | 10 |
+| QK's clinician, and a native Urdu reader | Guide wording in English and Urdu; the Urdu interface strings | 11 |
+| A qualified local reviewer | Distress phrase lists in Urdu, Roman Urdu and Gulf English | 13 |
+| QK's clinicians | Which urgent lab results hold training; confirm the two cautious readings | 14 |
+| QK | Billing on the server, before a cancel can exist | 16 |
+| QK | A short check on a real phone: slow phone, Low Power Mode | 18 |
+| QK | Food-table licence (F30) | 06 |
+
+Left to the integration session on purpose, not built here: spoken food weights (F02, F03); lab report identity, Urdu-script names and record numbers (A09 to A13), which includes the one open check in journey 14; the privacy page's check-in sentence.
+
 ## Implemented, awaiting evidence (built; not yet seen in a browser or on a phone)
 
 | Item | What is missing |

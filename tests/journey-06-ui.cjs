@@ -106,7 +106,8 @@ const has = (v, n) => v != null && (typeof v === 'number' ? Math.abs(v - n) <= 1
   await say(p, '');
 
   // ---- One total everywhere
-  const figs = await p.evaluate(async () => { const F = await import('/js/food.js'); return { day: F.dayFigures?.(), chat: F.chatFoodToday?.() }; });
+  const figs = await p.evaluate(async () => { const F = await import('/js/food.js'); const d = new Date(), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; // dayFigures needs the day asked for (the first draft of this test passed none, so it read no day)
+    return { day: F.dayFigures?.(key), chat: F.chatFoodToday?.() }; });
   const total = sum(l2);
   check('the day\'s figure equals the log', has(figs.day, total), { total, day: figs.day });
   check('the assistant\'s figure equals the log', has(figs.chat, total), { total, chat: figs.chat });

@@ -44,6 +44,15 @@ Safety fixes (each has a test):
 - The calorie number flipped between two values for a woman with a long-overdue period. It is stable now.
 - The UAE heat warning gave the police number. It gives the ambulance number now.
 
+### Later the same day: the 18 acceptance journeys
+
+You asked for the 17 partly covered journeys to be finished. Where the gap was in the code, it is closed and tested in Dubai and Karachi time. Where only a person can finish it, the work that does not need that person is done and the journey is marked as waiting on them, by name.
+
+- **Where the 18 stand:** 5 covered and passing (03, 06, 09, 12, 15); 4 passing every unit check in both time zones but with no browser run of the screen yet (02, 05, 07, 17); 6 blocked on a named person (08, 10, 11, 13, 14, 16); 3 partly covered, each waiting on one ruling or one phone check from QK (01, 04, 18).
+- **What you will notice in the app:** sugar is asked "per cup or in total" once; "less oil" corrects the meal already logged instead of adding another; one choice a day, never two competing cards; an unlogged session is no longer added to today unless the client asks; "Take a break" at a reached goal; a nap is no longer called last night's sleep; a child's phone stays a child's phone after a backup is restored; lab results printed as "<7.0" are never treated as the plain number 7.0.
+- **What waits on you or your clinicians:** nine items, listed with the journey each belongs to in [implementation-record.md](implementation-record.md), "Decisions and reviews round 2 is waiting on".
+- Full record: [acceptance-journeys.md](acceptance-journeys.md).
+
 ## What stays withheld
 
 Genes scoring, Biological Age without all nine blood markers, phone pulse as a health reading, sleep stages, automatic skin or scalp findings, any supplement dose for a person with a declared condition, cycle-phase training or diet, the children's experience, membership billing, UAE and Pakistan helpline numbers (yours to add).
