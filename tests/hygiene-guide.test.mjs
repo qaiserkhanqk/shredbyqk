@@ -8,7 +8,7 @@ const ok = (n, c, got) => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FA
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
 ok('nine topics, in the agreed order', G.TOPICS.map(t => t.id).join() === 'firstPeriods,products,changingWashing,reusable,disposal,exerciseSwimming,schoolTravel,skinIrritation,getHelp');
-ok('each topic has exactly the agreed fields', G.TOPICS.every(t => Object.keys(t).sort().join() === 'body,id,reviewed,source,title,titleUr'));
+ok('each topic has exactly the agreed fields', G.TOPICS.every(t => Object.keys(t).sort().join() === 'body,bodyUr,id,reviewed,source,title,titleUr'));
 ok('no guidance text has been written: every body is null', G.TOPICS.every(t => t.body === null && t.reviewed === null));
 ok('the register is empty', Array.isArray(G.REVIEWED) && G.REVIEWED.length === 0);
 const brief = read('docs/briefs/QK-Claude-Master-Prompt-2026-12-23.txt');
@@ -21,7 +21,9 @@ for (const t of G.TOPICS) {
   const v = G.view(t.id), h = G.render(t.id);
   ok(`${t.id}: pending line and link, no body`, v.live === false && v.body === null && v.pending === 'This guide is being checked by a health professional' && h.includes(G.PENDING_LINE) && h.includes(`href="${t.source}"`) && h.includes('rel="noopener noreferrer"'), h);
 }
-ok('Urdu view: Urdu title, marked rtl, pending line still shown (no Urdu medical text)', G.view('products', { lang: 'ur' }).title === 'ماہواری کی مصنوعات' && /lang="ur" dir="rtl"/.test(G.render('products', { lang: 'ur' })) && G.render('products', { lang: 'ur' }).includes(G.PENDING_LINE));
+// 23 Dec 2026, deliberate change (journey 11): the Urdu view now shows the pending line and the link text in Urdu, and each
+// topic has its own slot for reviewed Urdu wording (bodyUr). Nothing else was relaxed: still no body until a signed review.
+ok('Urdu view: Urdu title, marked rtl, pending line still shown (no Urdu medical text)', G.view('products', { lang: 'ur' }).title === 'ماہواری کی مصنوعات' && /lang="ur" dir="rtl"/.test(G.render('products', { lang: 'ur' })) && G.render('products', { lang: 'ur' }).includes(G.PENDING_LINE_UR) && G.view('products', { lang: 'ur' }).body === null && !/[A-Za-z]/.test(G.render('products', { lang: 'ur' }).replace(/<[^>]+>/g, ' ')));
 ok('an unknown topic shows nothing', G.view('nope') === null && G.render('nope') === '');
 ok('in the register but with no wording: still pending', G.view('products', { reviewed: ['products'] }).live === false);
 

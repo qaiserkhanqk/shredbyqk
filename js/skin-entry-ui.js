@@ -9,8 +9,11 @@ import * as G from './hygiene-guide.js';
 import * as X from './skin-escalation.js';
 
 let ctx = null, bound = false;
+// The guide language: the one she picked on this screen this visit, else the app's own language choice. Kept in
+// memory only, and dropped when the screen is set up for another person (23 Dec 2026, journey 11).
+let keptLang = null;
 let ui = fresh();
-function fresh() { return { view: 'home', area: 'skin', picked: [], answers: {}, note: '', err: '', saved: null, picks: {}, images: {}, summary: null, lang: 'en', topic: null, compare: null }; }
+function fresh() { return { view: 'home', area: 'skin', picked: [], answers: {}, note: '', err: '', saved: null, picks: {}, images: {}, summary: null, lang: keptLang || (ctx?.S?.food?.lang === 'ur' ? 'ur' : 'en'), topic: null, compare: null }; }
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -18,7 +21,7 @@ const st = () => (ctx.S.skinHair ||= {});
 const back = '<button type="button" class="ghost" data-sh="home">Back</button>';
 
 export function initSkinEntry(c) {
-  ctx = c;
+  ctx = c; keptLang = null; ui = fresh();
   const root = $('#shRoot'); if (!root || bound) return;
   bound = true;
   root.addEventListener('click', onClick); root.addEventListener('change', onChange); root.addEventListener('input', onInput);
@@ -137,7 +140,7 @@ function onClick(e) {
   if (co) { keepNote(); const id = co.dataset.shconcern; ui.picked = ui.picked.includes(id) ? ui.picked.filter(x => x !== id) : ui.picked.length < E.LIMITS.concerns ? [...ui.picked, id] : ui.picked; ui.err = ''; return draw(); }
   const yn = t.closest('[data-shyes]'); if (yn) { keepNote(); ui.answers[yn.dataset.shyes] = yn.dataset.v === 'yes'; return draw(); }
   const del = t.closest('[data-shdel]'); if (del) { E.removeReport(S, del.dataset.shdel); ctx.persist?.(); ctx.toast?.('Deleted.'); return draw(); }
-  const lang = t.closest('[data-shlang]'); if (lang) { ui.lang = lang.dataset.shlang === 'ur' ? 'ur' : 'en'; return draw(); }
+  const lang = t.closest('[data-shlang]'); if (lang) { ui.lang = keptLang = lang.dataset.shlang === 'ur' ? 'ur' : 'en'; return draw(); }
   const tp = t.closest('[data-shtopic]'); if (tp) { ui.topic = tp.dataset.shtopic; return draw(); }
   const a = t.closest('[data-sh]')?.dataset.sh; if (!a) return;
   if (a === 'home') { ui = fresh(); return draw(); }

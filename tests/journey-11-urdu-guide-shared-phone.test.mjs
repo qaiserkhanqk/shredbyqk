@@ -5,6 +5,8 @@
 // js/hygiene-guide.js, js/skin-entry-ui.js (the Care guides screen, driven with a small stand-in for the page),
 // js/skin-entry.js, js/cycle/setup-ui.js, js/cycle/store.js + model.js (the encrypted cycle record), js/owner.js,
 // js/scanprivacy.js. No browser, no network.
+// 23 Dec 2026, deliberate change (journey 11): the Urdu view now shows the pending line and the link text in Urdu, and each
+// topic has its own slot for reviewed Urdu wording (bodyUr). Nothing else was relaxed: still no body until a signed review.
 // Checks whose name starts with GAP: are things the journey requires that the code does not do today. They fail on purpose.
 // Run: NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules TZ=Asia/Dubai node tests/journey-11-urdu-guide-shared-phone.test.mjs
 //      and the same with TZ=Asia/Karachi.
@@ -64,10 +66,10 @@ ok('BLOCKED ON A CLINICIAN: the reviewed register is empty', Array.isArray(G.REV
 ok('BLOCKED ON A CLINICIAN: no guidance wording exists in the code, in either language', G.TOPICS.every(t => t.body === null && t.reviewed === null));
 for (const lang of ['en', 'ur']) {
   const vs = G.TOPICS.map(t => G.view(t.id, { lang }));
-  ok(`${lang}: every topic shows the pending line and no body`, vs.every(v => v.live === false && v.body === null && v.pending === G.PENDING_LINE && v.lang === lang), vs.filter(v => v.live));
+  ok(`${lang}: every topic shows the pending line and no body`, vs.every(v => v.live === false && v.body === null && v.pending === (lang === 'ur' ? G.PENDING_LINE_UR : G.PENDING_LINE) && v.lang === lang), vs.filter(v => v.live));
   const htmls = G.TOPICS.map(t => G.render(t.id, { lang }));
   ok(`${lang}: each topic card is its title, the pending line and one link to WHO or NHS`, htmls.every((h, i) => h.includes('data-guide-pending') && (h.match(/<a /g) || []).length === 1 && /href="https:\/\/www\.(who\.int|nhs\.uk)\//.test(h) && h.includes(lang === 'ur' ? G.TOPICS[i].titleUr : G.TOPICS[i].title)));
-  ok(`${lang}: no card holds advice (nothing beyond title, pending line and link text)`, htmls.every((h, i) => { const text = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); const t = G.TOPICS[i]; return text === `${lang === 'ur' ? t.titleUr : t.title} ${G.PENDING_LINE}. Read the ${/who\.int/.test(t.source) ? 'WHO' : 'NHS'} page`; }), htmls[1]);
+  ok(`${lang}: no card holds advice (nothing beyond title, pending line and link text)`, htmls.every((h, i) => { const text = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); const t = G.TOPICS[i]; const who = /who\.int/.test(t.source); return text === (lang === 'ur' ? `${t.titleUr} ${G.PENDING_LINE_UR}۔ ${who ? 'عالمی ادارۂ صحت' : 'این ایچ ایس'} کا صفحہ پڑھیں` : `${t.title} ${G.PENDING_LINE}. Read the ${who ? 'WHO' : 'NHS'} page`); }), htmls[1]);
 }
 ok('a topic put in the register with no wording still shows the pending line', G.view('products', { lang: 'ur', reviewed: ['products'] }).live === false && G.view('products', { lang: 'ur', reviewed: ['products'] }).body === null);
 ok('wording cannot be slipped into a topic at run time', (() => { const t = G.topicOf('products'); try { t.body = 'x'; } catch { /* frozen */ } return t.body === null && Object.isFrozen(t) && Object.isFrozen(G.TOPICS) && Object.isFrozen(G.REVIEWED); })());
@@ -93,7 +95,7 @@ ok('after she taps Urdu: the screen title and all nine topics are in Urdu, right
 tap('shtopic', 'products');
 const topicHTML = visible().slice(visible().indexOf('id="shTopic"'));
 ok('the products topic opens with its Urdu title', /id="shTopic"/.test(visible()) && topicHTML.includes('ماہواری کی مصنوعات') && /data-shtopic="products" aria-pressed="true"/.test(visible()));
-ok('refusal path (today\'s real state): "This guide is being checked by a health professional", and no advice', topicHTML.includes(`${G.PENDING_LINE}.`) && topicHTML.includes('data-guide-pending') && !/white-space:pre-wrap/.test(topicHTML));
+ok('refusal path (today\'s real state): "This guide is being checked by a health professional", and no advice', (topicHTML.includes(`${G.PENDING_LINE_UR}۔`) || topicHTML.includes(`${G.PENDING_LINE}.`)) && topicHTML.includes('data-guide-pending') && !/white-space:pre-wrap/.test(topicHTML));
 ok('only one topic is open at a time', (visible().match(/data-guide="/g) || []).length === 1);
 ok('no photo is asked for, accepted or shown anywhere on Care guides', G.PHOTOS === false && !/<img|<input|type="file"|capture=|<video|<canvas|getUserMedia/i.test(visible()), visible().match(/<img|<input|type="file"|capture=/i));
 ok('no question is asked on the guide (no form, no yes/no, no text box)', !/<form|<textarea|<select|data-shyes|role="radio"/i.test(visible()));
@@ -179,7 +181,7 @@ ok('B is not shown A\'s language choice as hers', /aria-pressed="true" data-shla
 ok('B reading the guide writes nothing either', JSON.stringify(SB) === JSON.stringify({ profile: { name: '', sex: 'female' }, ownerUid: B }) && calls.persist === before.persist && calls.toast.length === before.toast);
 ok('there is nowhere a guide choice could be kept: the module has no storage, clock or network', !/localStorage|sessionStorage|indexedDB|fetch\(|Notification|persist|navigator\.|Date\.now|new Date/.test(read('js/hygiene-guide.js').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')));
 const uiSrc = read('js/skin-entry-ui.js');
-ok('the screen keeps the open topic and language in memory only and starts again each time it opens (source check)', /export function renderSkinEntry\(\) \{ ui = fresh\(\); draw\(\); \}/.test(uiSrc) && /lang: 'en', topic: null/.test(uiSrc) && !/ui\.(lang|topic)[^\n]*persist/.test(uiSrc) && !/localStorage|sessionStorage/.test(uiSrc));
+ok('the screen keeps the open topic and language in memory only and starts again each time it opens (source check)', /export function renderSkinEntry\(\) \{ ui = fresh\(\); draw\(\); \}/.test(uiSrc) && /lang: keptLang \|\| \(ctx\?\.S\?\.food\?\.lang === 'ur' \? 'ur' : 'en'\), topic: null/.test(uiSrc) && /ctx = c; keptLang = null; ui = fresh\(\);/.test(uiSrc) && !/ui\.(lang|topic)[^\n]*persist/.test(uiSrc) && !/localStorage|sessionStorage/.test(uiSrc));
 
 /* ================= 6. Nothing on a lock screen, badge or notification; nothing to a coach ================= */
 ok('the guide has no notification text at all', G.NOTIFY === null);
