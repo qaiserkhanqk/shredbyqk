@@ -16,13 +16,13 @@ Each gap was checked in the code first. "Already there" means the audit's gap wa
 | 6 | Recovery and today's offer can disagree with no explanation. | True. | One line, on the Sleep screen and the Recovery detail. QK's Recovery rule is untouched. |
 | 7 | Cycle shows today well but not her own history (Clue, Flo). | Partly. Cycle length range and premenstrual patterns existed. "What helped" for cycle days did not. | Her own history block, "I tried this" and "did it help", kinder no-period states, perimenopause and postpartum checked end to end. |
 | 8 | Audio content (Calm's main asset). | True, and not closed. | Steps can be read aloud by the phone's own voice through the app's existing speech. No recorded audio was added. See "What code cannot do". |
-| 9 | Mind is 3.2 phone screens long. | True, owned by the ease helper. | Nothing added to the first view. One 56 px row added below the wind-down. Everything else is on the new screen. |
+| 9 | Mind is 3.2 phone screens long. | True, owned by the ease helper. | No height added to Mind. The entry is one tile inside the existing "Mind tools" fold. A separate row was tried first and took Mind to 2.55 screens, over the 2.5 limit, so it was moved. Everything else is on the new screen. |
 
 ## What was built
 
 Files: `js/mind-lib.js`, `js/mind-lib-ui.js`, `js/mind-learn.js`, `js/mind-paths.js`, `js/sleep-insight.js`, `js/wear-cloud.js`, `js/wear-cloud-ui.js`, `js/cycle/insight.js`; edits in `js/sleep-ui.js`, the cycle screens, and one line in `js/lg-ui.js`.
 
-Thin edits to shared files: `index.html` (the `#mindlib` screen, `#mindLibRow`, `#wearCloud`), `js/app.js` (two imports, two inits, two render calls), `css/styles.css` (one block at the end), `sw.js` (precache list only; CACHE not changed), `package.json` (tests), `js/owner.js` (`mindLib`, `wear`), `js/cloud-config.js` (empty `WEAR`), `js/me-sections.js` (`#wearCloud`).
+Thin edits to shared files: `index.html` (the `#mindlib` screen, `#wearCloud`), `js/brainui.js` (one tile in the Mind tools fold), `js/health-ui.js` (forgetting health data also drops wearable sign-ins), `js/store.js` (two new stores listed), `js/app.js` (two imports, two inits, two render calls), `css/styles.css` (one block at the end), `sw.js` (precache list only; CACHE not changed), `package.json` (tests), `js/owner.js` (`mindLib`, `wear`), `js/cloud-config.js` (empty `WEAR`), `js/me-sections.js` (`#wearCloud`).
 
 New stored keys: `S.mindLib` and `S.wear`. Both are in `js/owner.js` and in the "never leaves the phone" list of `tests/privacy-payloads.test.mjs`.
 
@@ -35,3 +35,11 @@ Marked as judgement, not cited: grounding, the values prompt, the three reframin
 ## Waiting for a clinician
 
 `mind.sleep.restriction` (see `docs/clinical-review/mind.md`). Six cycle-insight rules (see `docs/clinical-review/cycle.md`). No reviewer is named anywhere.
+
+## Tests run (23 Dec 2026, Asia/Dubai)
+
+- Full unit run (`test:unit`): 600 files passed, 0 failed of 600.
+- New unit files: `mind-lib` 82, `sleep-insight` 29, `wear-cloud` 103, `cycle-insight` 84, `cycle-modes-e2e` 605. All pass.
+- Browser, through the shared lock: `mind-lib-ui` (53 checks), `sleep-ui`, `mind-plus-ui`, `mind-choice-1215`, `mind-checkin-1215`, `mind-recent-1217`, `helpnow-ui`, `me-sections-ui` (20), `cycle-insight-ui`, `nav-route-ui` (73), `ux-fold-ui` (21), `screens-flow`, `text-scan`, `ease-audit` (644), `ease-ui` (22, Mind under 2.5 screens), `e2e` (378). All pass.
+- `first-screens`: one failure, "375×667 Training rest day: its button is above the tab bar" (button bottom 570, bar 567). This branch does not touch Training. The ease helper's notes list it as closed on their branch.
+- Not tested in a browser: the wearable connect and return flow (no keys or server exist). Not tested on a phone: anything.
