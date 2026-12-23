@@ -44,7 +44,7 @@ let X, rows = [], open = false, pollT = null, waitUntil = 0, rec = null, spoken 
 let sendKey = null; // { body, key } of a message whose send failed: the next try of the same words reuses the key
 /** x: { cloud (or null), S, persist, toast } */
 export function initChat(x) {
-  setTimeout(() => { try { syncAiChatSwitch(); } catch {} }, 0);
+  setTimeout(() => { try { syncAiChatSwitch(); sendAiChat(); } catch {} }, 0);
   X = x;
   $('#chatCard').onclick = openChat;
   // The Muhammad button above the tabs: tap to chat, hold to talk (it opens the chat and starts listening).
@@ -329,6 +329,9 @@ async function send() {
           const said = x => { const amt = x.amount.replace(/\s*\(.*?\)/g, ''), nm = x.name.replace(/\s*\(.*?\)/g, '').split(/\s*[/·]\s*/)[0].trim(); return new RegExp(`\\b${nm.split(' ')[0].slice(0, 4)}`, 'i').test(amt) ? amt : `${amt} ${nm.toLowerCase()}`; };
           const list = pv.items.map(said).join(', ');
           const miss = pv.unknown.length ? (roman ? ` "${pv.unknown.join(', ')}" samajh nahi aaya.` : ` I didn't catch "${pv.unknown.join(', ')}".`) : '';
+          // An amount that could mean two things ("1 spoon of sugar" for two cups) is asked, never guessed (23 Dec 2026).
+          if (pv.ask?.length) nav = { reply: roman ? `Suna: ${list}. ${pv.ask[0]} "Fix it" daba kar bata dein; main andaza nahi lagaunga.` : `Here's what I heard: ${list}. ${pv.ask[0]} Tap Fix it and choose. I won't guess.`, act: { type: 'log', text: t } };
+          else
           nav = { reply: roman ? `Suna: ${list}. Taqreeban ${pv.kcal.toLocaleString('en-GB')} kcal.${miss} Add kar dun?` : `Here's what I heard: ${list}. About ${pv.kcal.toLocaleString('en-GB')} kcal.${miss} Shall I add it?`, act: { type: 'log', text: t } };
         }
       }
@@ -379,12 +382,25 @@ export function aiChatOk({ ask = globalThis.confirm } = {}) {
   return S.aiChat.ok;
 }
 // Profile → Privacy switch: shows the saved answer (unchecked until they say yes).
-export function syncAiChatSwitch() { const el = document.getElementById('aiChatOn'); if (el && X?.S) el.checked = X.S.aiChat?.ok === true; }
+// The card is an adult prompt: it stays hidden under 18 or with no age on file (23 Dec 2026, acceptance journey 17).
+export function syncAiChatSwitch() { const card = document.getElementById('aiChatCard'); if (card) card.hidden = !aiAllowed(); const el = document.getElementById('aiChatOn'); if (el && X?.S) el.checked = X.S.aiChat?.ok === true && aiAllowed(); }
 if (typeof document !== 'undefined') document.addEventListener('change', e => { if (e.target?.id === 'aiChatOn' && X?.S) setAiChat(e.target.checked); });
 export function setAiChat(ok) {
-  X.S.aiChat = { ok: !!ok, at: Date.now() }; X.persist(); syncAiChatSwitch();
-  try { X.cloud?.updateMe?.({ ai_chat_ok: !!ok })?.catch?.(() => {}); } catch {}
+  if (ok && !aiAllowed()) { syncAiChatSwitch(); return; } // a yes from someone under 18 or of unknown age is never recorded or sent
+  X.S.aiChat = { ok: !!ok, at: Date.now(), pending: true }; X.persist(); syncAiChatSwitch();
+  sendAiChat();
 }
+// The server is told the answer. Until it confirms, the answer stays marked pending and is sent again when the chat
+// opens, before a message is sent, and when the phone comes back online: a "no" given offline must still reach the
+// server, which refuses the AI on it (23 Dec 2026, acceptance journey 12).
+export function sendAiChat() {
+  const c = X?.S?.aiChat; if (!c || typeof c.ok !== 'boolean' || c.pending !== true) return Promise.resolve(false);
+  const at = c.at;
+  try { // pending: cleared only when this same answer was confirmed, then never sent again
+    return Promise.resolve(X.cloud?.updateMe?.({ ai_chat_ok: c.ok })).then(r => { if (r === undefined && !X.cloud?.updateMe) return false; if (X.S.aiChat?.at === at) { delete X.S.aiChat.pending; X.persist(); } return true; }, () => false);
+  } catch { return Promise.resolve(false); }
+}
+if (typeof addEventListener === 'function') addEventListener('online', () => { sendAiChat(); });
 
 /* ---------- Voice ---------- */
 // Talk: the phone's speech recognition types it into the box in the chosen language; it sends when you stop talking.

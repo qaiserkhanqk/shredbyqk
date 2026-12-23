@@ -116,6 +116,16 @@ export function save(s, { replace = false } = {}) {
   // records (or bring deleted ones back). Nothing more is written from this window until it is reloaded.
   if (held && !replace) { problem = held; return false; }
   if (!live) live = s;
+  // Restoring a file onto a phone whose profile says under 18: the phone keeps its own age. An adult's backup must not
+  // turn a 16-year-old into an adult and open the adult-only functions (23 Dec 2026, acceptance journey 17). A phone
+  // with no age yet takes the file's age, so an adult's own backup still restores on a new phone.
+  if (replace) try {
+    const cur = JSON.parse(localStorage.getItem(KEY) || 'null')?.profile;
+    if (cur && (cur.ageBand === 'under18' || (+cur.age > 0 && +cur.age < 18)) && s && typeof s === 'object') {
+      s.profile = { ...(s.profile || {}) };
+      for (const k of ['age', 'ageSetAt', 'ageBand']) { if (k in cur) s.profile[k] = cur[k]; else delete s.profile[k]; }
+    }
+  } catch { /* unreadable stored state: nothing to keep */ }
   for (const k of META) if (k in s) delete s[k];
   let parent = lastId;
   if (!replace) {

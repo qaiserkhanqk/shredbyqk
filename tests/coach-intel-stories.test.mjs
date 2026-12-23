@@ -102,7 +102,9 @@ const lines = o => JSON.stringify(o);
 /* 6. Goal achieved ------------------------------------------------------------------------------------------------- */
 { // Initial: Mon/Wed/Fri; reached the goal. Events: chooses "Finish with a plan I can keep".
   const S = person([1, 3, 5], { profile: { goalReachedAt: NOW - DAY } }); OPP.trackPlan(S, NOW - 42 * DAY);
-  check('goal: reflects the goal and offers keep, new, less often, finish', /reached the goal you set/.test(BR.GOAL_DONE.line) && BR.GOAL_DONE.options.map(o => o.id).join() === 'routine,new,less,finish');
+  // 23 Dec 2026, deliberate change (acceptance journey 16): "Take a break" is a fifth choice at a reached goal. The four
+  // earlier choices are still there, in the same order and words; nothing else was relaxed.
+  check('goal: reflects the goal and offers keep, new, less often, finish', /reached the goal you set/.test(BR.GOAL_DONE.line) && BR.GOAL_DONE.options.map(o => o.id).join() === 'routine,new,less,pause,finish');
   check('goal prohibited: no sale, no fear of loss', !/upgrade|subscribe|premium|don't lose|lose your/i.test(BR.GOAL_DONE.line + BR.GOAL_DONE.options.map(o => o.label).join(' ')));
   const r = BR.goalChoice(S, 'finish', NOW);
   check('goal: finishing stops planned training; history stays', r.ok && /history/.test(r.line) && OPP.pauseOn(S, T)?.kind === 'finished');

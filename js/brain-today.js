@@ -21,6 +21,7 @@ import * as BO from './brain-outcomes.js';
 import * as BL from './bodyload.js';
 import { forCoach } from './decision.js';
 import { todayKey } from './opportunity.js';
+import { activityGate } from './activity-gate.js';
 
 const DAY = 864e5;
 export function state(S, now = Date.now()) {
@@ -161,12 +162,18 @@ export function decideToday(S, opts = {}) {
   // 23 Dec 2026, one offer a day (js/cycle-care.js oneOffer): when Training's cycle card owns today's lighter-session
   // offer, or she already answered it there, the cramps offer card here stands down. opts.cycle.offerElsewhere is one
   // boolean set by the app's cycle provider; no cycle data.
-  const elsewhere = r => r.id === 'cycle.period-cramps' && opts.cycle?.offerElsewhere === true;
-  const ruleCards = fired.filter(r => r.card && !(r.card.offer && (chosen[r.id] || hold || elsewhere(r)))).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
+  // 23 Dec 2026 (journey 04): it also stands down when the check-in offer is today's choice, or she answered any choice today.
+  const elsewhere = r => r.id === 'cycle.period-cramps' && (opts.cycle?.offerElsewhere === true || fired.some(x => x.id === 'recovery.checkin-offer') || Object.keys(chosen).some(k => k !== r.id));
+  // 23 Dec 2026 (acceptance journey 04): while a restriction has exercise off (doctor, exertional symptoms, fever, an
+  // unchecked rehab warning), no card offers a session, easier or otherwise.
+  const gateOff = (() => { try { return (opts.gate || activityGate(S, { now })).exercise === false; } catch { return false; } })();
+  const ruleCards = fired.filter(r => r.card && !(r.card.offer && (chosen[r.id] || hold || elsewhere(r) || gateOff))).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
   for (const p of pats?.items || []) if (p.kind === 'skin') ruleCards.push({ kind: 'pattern', id: `pattern.${p.id}`, tier: TIER.low, text: `Pattern noticed: ${p.text.replace(/^./, c => c.toLowerCase())}` });
   ruleCards.sort((a, b) => a.tier - b.tier || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.dna - b.dna);
   for (const c of ruleCards) if (!cards.some(x => x.id === c.id) && !(hold && c.tier > TIER.recovery)) cards.push(c);
-  const shown = cards.slice(0, CAP.cardsPerDay);
+  // The day's one choice is never cut by the card limit: when tips fill the slots, it takes the last one (23 Dec 2026).
+  let shown = cards.slice(0, CAP.cardsPerDay);
+  { const ask = cards.find(c => c.offer); if (ask && !shown.includes(ask) && shown.length) shown = [...shown.slice(0, -1), ask]; }
 
   const doctor = ctx.meds.length && changes.some(c => ['intensity', 'volume', 'session'].includes(c.setting)) ? 'You told us about a medicine or condition: check training changes with your doctor.' : null;
   const used = new Set(fired.flatMap(r => r.why || []));

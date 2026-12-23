@@ -93,6 +93,8 @@ import * as UN from './urgent-note.js'; // urgent help for the weekly note and t
 import * as MR from './mealremind.js';
 import { eatenFood } from './evidence.js'; // the food entries that count as eaten (19 Dec 2026)
 import { foodNotes } from './foodsync.js';
+import * as FX from './foodfix.js'; // a correction to a dish already logged (journey 06, 23 Dec 2026)
+import { answerSugar, sugarLabel, sugarQuestion } from './foodsugar.js'; // sugar by the spoon: per cup or in total is asked
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -267,6 +269,11 @@ export function initFood(c) {
       $('#foodSearch').value = ''; renderResults(); renderFood(); ctx.toast(n && a ? 'Swapped' : n > 1 ? `Took out ${n} items` : n ? 'Taken out' : 'Added');
       return;
     }
+    const fpk = e.target.closest('[data-fixpick]'); if (fpk && fixPending) { fixPending.id = fpk.dataset.fixpick; fixPending.answer = null; return renderResults(); }
+    const fan = e.target.closest('[data-fixanswer]'); if (fan && fixPending) { fixPending.answer = fan.dataset.fixanswer; return renderResults(); }
+    if (e.target.closest('#fixNew')) { fixSkip = voiceFoodText($('#foodSearch').value); fixPending = null; return renderResults(); }
+    if (e.target.closest('#fixApply') && fixPending?.id) return applyFix();
+    const sga = e.target.closest('[data-sugarask]'); if (sga && mealPending) { const [i, c] = sga.dataset.sugarask.split(':'), it = mealPending[+i]; if (it) (mealEdit.items[it.k] ||= { opts: {} }).sugar = c; return renderResults(); }
     const mst = e.target.closest('[data-mealstep]'); if (mst) { const [i, d] = mst.dataset.mealstep.split(':'); return mealStep(+i, +d); }
     const med = e.target.closest('[data-mealedit]'); if (med) return mealEditFull(+med.dataset.mealedit);
     if (e.target.closest('#mealBack')) return backToSearch();
@@ -835,13 +842,16 @@ export function chatPreviewMeal(text) {
   const r = parseMeal(text);
   if (!r.items.length) return null;
   const items = r.items.map(it => { const o = { ...defaultOpts(it.ref), ...it.opts }; return { name: it.name, amount: N.serveLabel(N.DISH[it.ref.id], o.servings), kcal: Math.round(N.estimate(it.ref, o).kcal) }; });
-  return { items, kcal: items.reduce((a, x) => a + x.kcal, 0), unknown: r.unknown };
+  return { items, kcal: items.reduce((a, x) => a + x.kcal, 0), unknown: r.unknown, ask: (r.ask || []).map(a => a.question) };
 }
 /** "Fix it": open the food page with the words filled in, so the meal card can be checked and changed. */
 export function chatFixMeal(text) { const i = $('#foodSearch'); if (i) { i.value = text; i.dispatchEvent(new Event('input')); } }
 export function chatLogMeal(text) {
   const r = parseMeal(text);
   if (!r.items.length) return { logged: [], unknown: r.unknown, kcal: 0, protein: 0 };
+  // An open question ("in each cup, or in total?") is not answered for her: nothing is logged from the chat, and
+  // "Fix it" opens the food page where she answers it (23 Dec 2026).
+  if (r.ask?.length) return { logged: [], unknown: r.unknown, ask: r.ask.map(a => a.question), kcal: 0, protein: 0 };
   const before = F().log.length;
   logItems(r.items, 'chat');
   const added = F().log.slice(before);
@@ -1358,13 +1368,33 @@ function renderResults() {
       ${found.length || add.length ? `<button type="button" class="cta" id="mealRemove">${found.length && add.length ? 'Swap them' : found.length ? `Take out${found.length > 1 ? ` all ${found.length}` : ''}` : 'Add instead'}</button>` : ''}</div>`;
     box.innerHTML = mealCard; return;
   }
+  // "karahi mein tel kam tha", "chai mein 1 chammach cheeni thi": a correction to a dish already in this day's log
+  // changes that dish in place. It is shown first and nothing changes until she taps; it is never logged a second
+  // time (js/foodfix.js, acceptance journey 06, 23 Dec 2026).
+  const fx = fixSkip === q ? null : FX.readCorrection(q), fxHits = fx ? FX.findEntries(dayItems(), fx) : [];
+  if (fxHits.length) {
+    if (fixPending?.q !== q) fixPending = { q, id: fxHits.length === 1 ? fxHits[0].id : null, answer: null };
+    const en = fixPending.id ? fxHits.find(x => x.id === fixPending.id) : null, res = en ? FX.correctedOpts(en, fx, fixPending.answer) : null;
+    const now = res?.opts ? N.estimate(en.ref, res.opts).kcal : null;
+    box.innerHTML = `<div class="meal-card" id="fixCard" aria-live="polite"><span class="eyebrow">Change what you logged</span>
+      ${!en ? `<p class="small" style="margin:0" id="fixWhich">${esc(FX.describe(fx))}: which one?</p><div class="list">${fxHits.map(x => `<div class="row"><button type="button" class="food-hit" data-fixpick="${x.id}"><div><b>${esc(x.name)}</b><div class="muted small">${esc(tr(x.meal || ''))}${x.label ? ' · ' + esc(x.label) : ''}</div></div></button><span class="r data kc">${fmt(x.kcal)}</span></div>`).join('')}</div>`
+        : `<div class="row"><div><b>${esc(en.name)}</b><div class="muted small">${esc(FX.describe(fx))}</div></div><span class="r data kc" id="fixKcal">${now == null ? fmt(en.kcal) : `${fmt(en.kcal)} → ${fmt(now)}`}</span></div>
+        ${res.refuse ? `<p class="muted small" style="margin:0" id="fixRefuse">${esc(res.refuse)}</p>` : ''}
+        ${res.ask ? `<p class="small" style="margin:0" id="fixAsk">${esc(res.ask.question)}</p><div class="row" style="gap:8px">${res.ask.answers.map(a => `<button type="button" class="mchip" data-fixanswer="${a.id}">${esc(a.label)}</button>`).join('')}</div><p class="muted small" style="margin:0">Nothing is changed until you choose.</p>` : ''}
+        ${res.opts ? `<button type="button" class="cta" id="fixApply">Change it</button>` : ''}`}
+      <button type="button" class="linkbtn" id="fixNew">No, this is a new food</button></div>`;
+    return;
+  }
+  fixPending = null;
   // A whole sentence ("do roti aur karahi") becomes one card that logs everything in one tap.
   // "hum 4 the, karahi aur 2 roti": who ate it is read separately, so "hum 4 the" isn't taken for a food.
   const people = sharedCount(q), mq = people > 1 ? stripShared(q) : q;
   // English voice: the words as heard are judged food by food (never respelt first); only sure or chosen foods are listed.
   const tierRes = lastTier = heardByVoice && englishVoice() ? VT.read(people > 1 ? stripShared(raw) : raw) : null;
   if (tierRes ? tierRes.any : looksLikeMeal(mq) || (people > 1 && mq) || (voiceOn && parseMeal(mq).items.length) || menuParts(mq).length || aiExtra?.q === q) {
-    const m = tierRes ? { items: tierRes.items, unknown: [] } : withMenus(mq, parseMeal(mq)), extra = !tierRes && aiExtra?.q === q ? aiExtra.items : [];
+    // English voice reads food by food, so the sugar question is carried over from the plain reading of the same words.
+    const saidAs = tierRes ? parseMeal(mq) : null;
+    const m = tierRes ? { items: tierRes.items, unknown: [], ask: (saidAs.ask || []).map(a => ({ ...a, item: tierRes.items.findIndex(it => it.ref?.id === saidAs.items[a.item]?.ref.id) })).filter(a => a.item >= 0) } : withMenus(mq, parseMeal(mq)), extra = !tierRes && aiExtra?.q === q ? aiExtra.items : [];
     if (m.items.length || extra.length || tierRes?.ask.length) {
       if (extra.length) m.unknown = [];
       // "hum 4 the" / "shared with 3": the pot dishes are divided, rotis and kebabs stay theirs.
@@ -1377,8 +1407,17 @@ function renderResults() {
       mealPending.forEach(it => { const id = `${it.ref.t}:${it.ref.id}`; it.k = `${id}#${seen[id] = (seen[id] ?? -1) + 1}`; });
       mealPending.forEach(it => { const ed = mealEdit.items[it.k]; if (ed) { if (ed.ref) it.ref = ed.ref; it.opts = { ...it.opts, ...ed.opts }; if (ed.name !== undefined) it.name = ed.name || N.lookup(it.ref)?.name || it.name; if (ed.removed) it.removed = true; } });
       // The plate check (QK, 2026-12-05): nothing is saved until "Log it"; each dish can be fixed or taken off first.
+      // Sugar by the spoon for more than one cup (js/foodsugar.js): asked on the card, and the meal cannot be logged
+      // until it is answered. One cup, or an answer, settles it and the sugar said replaces the recipe's.
+      const sugarAsks = (m.ask || []).filter(a => a.kind === 'sugar' && a.item < m.items.length && mealPending[a.item] && !mealPending[a.item].removed);
+      sugarAsks.forEach(a => {
+        const it = mealPending[a.item], ans = mealEdit.items[it.k]?.sugar, cups = it.opts.servings || 1;
+        a.cups = cups; a.open = cups > 1 && !ans;
+        if (!a.open) { const scope = cups > 1 ? ans : 'total'; it.opts = answerSugar(it.opts, a, scope); it.name = `${it.name} · ${sugarLabel(a.n, a.spoon, scope, cups)}`; }
+      });
+      const sugarOpen = sugarAsks.filter(a => a.open), unk = [...new Set(m.unknown)].filter(u => !(u === 'sugar' && sugarAsks.length));
       const kept = mealPending.filter(it => !it.removed); kept.people = mealPending.people;
-      heldMeal = { q, items: kept };
+      heldMeal = sugarOpen.length ? null : { q, items: kept }; // a meal with an open question is never held for a one-tap add
       const kc = it => it.official ? it.official.kcal * (it.opts.servings || 1) / (it.official.base || 1) : N.estimate(it.ref, it.opts).kcal;
       const tot = kept.reduce((a, it) => a + kc(it), 0);
       // What was heard stays on the card in front of them (QK, 2026-12-06: the old view, words written right there, was better).
@@ -1390,9 +1429,10 @@ function renderResults() {
           <button type="button" class="linkbtn del" data-mealdel="${i}" aria-label="Take off ${esc(it.name)}">✕</button></div>`).join('')}</div>
         ${mealPending.people > 1 ? `<p class="muted small" style="margin:0">Shared by ${mealPending.people}: dishes from the pot are divided by ${mealPending.people}; rotis and pieces you counted are yours.</p>` : ''}
         ${tierRes ? VT.html(tierRes) + (tierRes.places.length ? `<p class="muted small" style="margin:0">Read as a place, not a food: ${tierRes.places.map(esc).join(', ')}</p>` : '') : ''}
-        ${m.unknown.length ? `<p class="muted small" style="margin:0">Didn’t catch: ${[...new Set(m.unknown)].map(esc).join(', ')}${photoOK() ? ` · <button type="button" class="linkbtn" id="mealAskAI">Ask Muhammad</button>` : ''}</p>` : ''}
+        ${sugarOpen.map(a => `<div class="meal-ask" data-sugarq="${a.item}"><p class="small" style="margin:0">${esc(sugarQuestion(a.n, a.spoon, a.cups))}</p><div class="row" style="gap:8px"><button type="button" class="mchip" data-sugarask="${a.item}:each">In each cup</button><button type="button" class="mchip" data-sugarask="${a.item}:total">In total</button></div></div>`).join('')}
+        ${unk.length ? `<p class="muted small" style="margin:0">Didn’t catch: ${unk.map(esc).join(', ')}${photoOK() ? ` · <button type="button" class="linkbtn" id="mealAskAI">Ask Muhammad</button>` : ''}</p>` : ''}
         ${kept.length ? `<div class="plate-meal" role="group" aria-label="Which meal?"><span class="small muted">${tr('Which meal?')}</span><div class="chips-scroll">${mealList().map(ml => { const on = ml === (plateMeal || addTarget || nowMeal()); return `<button type="button" class="mchip${on ? ' on' : ''}" data-platemeal="${esc(ml)}" aria-pressed="${on}">${esc(tr(ml))}</button>`; }).join('')}</div></div>` : ''}
-        ${kept.length ? `<button type="button" class="cta" id="mealAddAll">${tr('Log it')} · ${fmt(tot)} kcal</button>` : tierRes?.ask.length ? '' : `<p class="muted small" style="margin:0">${tr('Everything is taken off. Clear the search to start again.')}</p>`}</div>`;
+        ${sugarOpen.length ? `<p class="muted small" id="mealWait" style="margin:0">Answer the sugar question, then log it.</p>` : kept.length ? `<button type="button" class="cta" id="mealAddAll">${tr('Log it')} · ${fmt(tot)} kcal</button>` : tierRes?.ask.length ? '' : `<p class="muted small" style="margin:0">${tr('Everything is taken off. Clear the search to start again.')}</p>`}</div>`;
     }
   }
   // 23 Dec 2026, halal by default (js/halal.js): a pork or alcohol item shows in search only when the member has
@@ -2846,6 +2886,9 @@ function welcomeBack() {
 const EXTRA_BY_ID = Object.fromEntries(EXTRAS.map(x => [x.id, x])), PROTEIN_BY_ID = Object.fromEntries(PROTEIN_IDEAS.map(x => [x.id, x]));
 const dayItems = () => N.dayTotals(F().log, viewT()).items;
 let removePending = null, addPending = null;
+// A correction being shown: { q, id (the entry, once known), answer (to "pot or share", "each or total") }. fixSkip:
+// the words she said are a new food after all.
+let fixPending = null, fixSkip = null;
 // Diet plan: each meal shows its first option; the others open with "more options" (QK, 2026-11-30: the page got too long).
 const planMore = new Set();
 let planFormOpen = false, suppOpen = false;
@@ -2881,6 +2924,15 @@ function logItems(items, source, keepMeals = false) {
   const meal = nowMeal();
   for (const it of items) if (N.lookup(it.ref)) addEntry(it.ref, { ...it.opts }, source, { name: it.name !== N.lookup(it.ref)?.name ? it.name : null, official: it.official, meal: keepMeals ? it.meal : (viewDays ? it.meal || meal : meal) });
   ctx.persist();
+}
+/** The correction on the card, accepted: the one entry is rebuilt with its new options, in place. */
+function applyFix() {
+  const e = byId(fixPending.id), fx = FX.readCorrection(fixPending.q), res = e && fx ? FX.correctedOpts(e, fx, fixPending.answer) : null;
+  if (!res?.opts) return;
+  if (snap?.ids?.includes(e.id)) snap.touched = true; // her correction wins over a photo double-check
+  Object.assign(e, entryFrom(e.ref, res.opts, { name: e.name !== N.lookup(e.ref)?.name ? e.name : null, official: e.official }), { id: e.id, at: e.at, meal: e.meal });
+  fixPending = null; if (listening()) stopListening(); $('#foodSearch').value = '';
+  ctx.persist(); renderResults(); renderFood(); ctx.toast(`${e.name}: ${FX.describe(fx).toLowerCase()}. Changed, not added again.`);
 }
 /** Everyone shared the pot: divide this meal's shared dishes (karahi, biryani, daal) by n; rotis stay theirs. */
 function shareMeal(meal, n) {

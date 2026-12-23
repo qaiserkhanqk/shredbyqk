@@ -16,8 +16,11 @@ export const SCREEN_TITLE_UR = 'دیکھ بھال کی رہنمائی';
 export const NOTIFY = null;   // never a notification, badge or lock-screen line
 export const PHOTOS = false;  // never asks for, accepts or stores an image
 export const PENDING_LINE = 'This guide is being checked by a health professional';
+// Interface wording only, not health guidance. Written 23 Dec 2026 and still to be read by a native Urdu reader.
+export const PENDING_LINE_UR = 'یہ رہنمائی ایک ماہرِ صحت سے چیک کروائی جا رہی ہے';
+const SOURCE_UR = { NHS: 'این ایچ ایس', WHO: 'عالمی ادارۂ صحت' };
 
-const T = (id, title, titleUr, source) => Object.freeze({ id, title, titleUr, body: null, source, reviewed: null });
+const T = (id, title, titleUr, source) => Object.freeze({ id, title, titleUr, body: null, bodyUr: null, source, reviewed: null }); // bodyUr: the reviewed Urdu wording, its own text (23 Dec 2026)
 export const TOPICS = Object.freeze([
   T('firstPeriods', 'First periods', 'پہلی ماہواری', NHS),
   T('products', 'Period products', 'ماہواری کی مصنوعات', NHS),
@@ -42,9 +45,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
  */
 export function view(id, { lang = 'en', reviewed = REVIEWED } = {}) {
   const t = topicOf(id); if (!t) return null;
-  const live = reviewed.includes(t.id) && typeof t.body === 'string' && t.body.trim() !== '';
-  return { id: t.id, title: lang === 'ur' ? t.titleUr : t.title, lang: lang === 'ur' ? 'ur' : 'en', live,
-    body: live ? t.body : null, pending: live ? null : PENDING_LINE, source: t.source, sourceName: hostOf(t.source) };
+  const ur = lang === 'ur', body = ur ? t.bodyUr : t.body; // Urdu shows Urdu wording or the pending line, never the English text
+  const live = reviewed.includes(t.id) && typeof body === 'string' && body.trim() !== '';
+  return { id: t.id, title: ur ? t.titleUr : t.title, lang: ur ? 'ur' : 'en', live,
+    body: live ? body : null, pending: live ? null : ur ? PENDING_LINE_UR : PENDING_LINE, source: t.source, sourceName: hostOf(t.source) };
 }
 /** The topic list for the screen: titles only. */
 export const menu = ({ lang = 'en' } = {}) => TOPICS.map(t => ({ id: t.id, title: lang === 'ur' ? t.titleUr : t.title }));
@@ -53,8 +57,9 @@ export const menu = ({ lang = 'en' } = {}) => TOPICS.map(t => ({ id: t.id, title
 export function render(id, o = {}) {
   const v = view(id, o); if (!v) return '';
   const head = `<b${v.lang === 'ur' ? ' lang="ur" dir="rtl"' : ''}>${esc(v.title)}</b>`;
-  const link = `<a class="linkbtn small" href="${esc(v.source)}" target="_blank" rel="noopener noreferrer">Read the ${esc(v.sourceName)} page</a>`;
+  const ur = v.lang === 'ur', rtl = ur ? ' lang="ur" dir="rtl"' : '';
+  const link = `<a class="linkbtn small" href="${esc(v.source)}" target="_blank" rel="noopener noreferrer"${rtl}>${ur ? `${SOURCE_UR[v.sourceName]} کا صفحہ پڑھیں` : `Read the ${esc(v.sourceName)} page`}</a>`;
   return `<div class="card stack" data-guide="${esc(v.id)}">${head}
-    ${v.live ? `<p class="small" style="margin:0;white-space:pre-wrap">${esc(v.body)}</p>` : `<p class="small" style="margin:0" data-guide-pending>${esc(v.pending)}.</p>`}
+    ${v.live ? `<p class="small" style="margin:0;white-space:pre-wrap"${rtl}>${esc(v.body)}</p>` : `<p class="small" style="margin:0" data-guide-pending${rtl}>${esc(v.pending)}${ur ? '۔' : '.'}</p>`}
     ${link}</div>`;
 }

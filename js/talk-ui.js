@@ -5,7 +5,7 @@
 import * as T from './talk.js';
 import * as R from './remember.js';
 import * as M from './membership.js';
-import { askSupport, supportState, SUPPORT_TOAST } from './dash.js';
+import { askSupport, supportState, SUPPORT_TOAST, supportToast } from './dash.js';
 import { supportLine } from './helpnow.js';
 import { downloadJSON } from './diagnostics.js';
 import { PHYSICAL_GOALS } from './journey.js';
@@ -201,7 +201,7 @@ function sendTalk() {
 }
 function askPerson() {
   const S = X.S, now = Date.now(), st = supportState(S.mindShare, now);
-  if (!st || st === 'withdrawn') { askSupport(S, now); R.syncSupportPromise(S, now); X.persist(); X.toast?.(navigator.onLine ? SUPPORT_TOAST.sending : SUPPORT_TOAST.offline); X.syncNow?.(); }
+  if (!st || st === 'withdrawn') { askSupport(S, now); R.syncSupportPromise(S, now); X.persist(); X.toast?.(supportToast(!!S.cloud?.session, navigator.onLine)); X.syncNow?.(); }
   last = null; mode = 'person'; renderTalk();
 }
 function offer(o) {

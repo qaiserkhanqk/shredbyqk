@@ -239,6 +239,10 @@ export async function voiceAllowed(clientId, { db = supabase(), now = Date.now()
      by a placeholder, so a disclosure of self-harm is never sent to an AI company. */
 export const consentRequired = () => E.CHAT_AI_CONSENT === 'required';
 export const aiConsented = p => p?.ai_chat_ok === true;
+// A recorded no (profiles.ai_chat_ok = false) is honoured whatever CHAT_AI_CONSENT says: the app asks now
+// (js/chatui.js aiChatOk), so a message waiting on the server after she said no is never given to the model
+// (23 Dec 2026, acceptance journey 12). Only "never asked" (null) still depends on the setting.
+export const aiRefused = p => p?.ai_chat_ok === false;
 export const PRIVATE_LINE = '[a private message, not shared with the AI]';
 export function forModel(profile, history) {
   const p = { ...profile }; if (p.care && typeof p.care === 'object') { p.care = { ...p.care }; delete p.care.rough; }
@@ -281,7 +285,7 @@ export async function answer(clientId, { db = supabase(), ai = think, now = Date
     const noAI = !isAdult({ age: profile.age, ageBand: profile.ageBand ?? profile.age_band }, now);
     if (!reason && !reply && noAI) reason = 'Under 18 or age not set: QK replies himself';
     // No recorded yes to an outside AI (when the server is set to require it): no model, QK replies himself.
-    const noConsent = consentRequired() && !aiConsented(profile);
+    const noConsent = aiRefused(profile) || (consentRequired() && !aiConsented(profile));
     if (!reason && !reply && noConsent) reason = 'Has not agreed to AI replies: QK replies himself';
     // 2. Otherwise ask the model, which can also hand over. It gets the parts of the app this message is about.
     if (!reason && !reply) {

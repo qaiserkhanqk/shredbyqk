@@ -1,6 +1,6 @@
 // First import on purpose: the owner preview sandbox must be in place before any module reads storage.
 import * as NOCAL from './nocal.js'; // 19 Dec 2026: one calorie-free rule (sign-up choice or settings)
-import { askSupport, supportState, supportDelivered, supportAcknowledged, ackCovers, SUPPORT_TOAST } from './dash.js'; // support request: 'sent' only after the server has it (13 Dec 2026 review, coach.md C1)
+import { askSupport, supportState, supportDelivered, supportAcknowledged, ackCovers, SUPPORT_TOAST, supportToast } from './dash.js'; // support request: 'sent' only after the server has it (13 Dec 2026 review, coach.md C1)
 import * as OP from './ownerpreview.js';
 import { installAlerts, paintAlerts } from './bloodalerts-ui.js'; // one safety banner for blood results on every screen (22 Dec 2026)
 import { crisisLine as localHelp } from './safety.js';
@@ -24,6 +24,7 @@ import * as INBOX from './coachinbox.js'; // coach messages: received → availa
 import * as personal from './personal.js';
 import { loadEntries } from './loadone.js'; // one load list and one spike rule
 import * as TG from './train-guard.js';
+import { progressionGuard } from './rehab-guard.js'; // 23 Dec 2026: asked at the moment a rehab programme would move on a phase
 import * as TLEARN from './train-learn.js'; // swaps she keeps and the session length she finishes (learning, small and reversible) // beginner, sore areas, rehab and condition guards for training (23 Dec 2026)
 import { healthFlagsOf } from './health-profile.js';
 import * as R1 from './readyone.js';
@@ -217,7 +218,7 @@ import * as walkMod from './walk-rewards.js';
 import { initReport, renderReport, weeklyTick } from './report-ui.js';
 import { buildReport, lastWeekStart, mondayMoment, nextMondayMorning } from './report.js';
 let labUI = null;
-const perflabMod = () => import('./perflab-ui.js').then(m => { m.initPerfLab({ S, persist: () => persist(), toast: t => toast(t), cloud: () => cloud }); return m; });
+const perflabMod = () => import('./perflab-ui.js').then(m => { m.initPerfLab({ S, persist: () => persist(), toast: t => toast(t), cloud: () => cloud, maxTest: () => TG.maxTestAllowed(S) }); return m; });
 const labMod = () => (labUI ||= retryImport(import('./lab-ui.js'), () => { labUI = null; }).then(m => { m.initLab({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), cloud: () => cloud }); return m; }));
 import * as volume from './volume.js';
 import * as mind from './mind.js';
@@ -446,7 +447,7 @@ initCalm({ S, persist: () => persist(), toast: m => toast(m) });
 try { initMindPlus({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), startCalm: o => { tab('calm'); startCalmNow(o); }, save: (n, t, ty) => saveFile(n, t, ty), refresh: () => { try { renderMood(); } catch {} } }); } catch (e) { console.warn('mind plus', e); }
 try { initMindLib({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), toastAct: (m, l, f) => toastAct(m, l, f), go: id => tab(id), startCalm: o => { tab('calm'); startCalmNow(o); }, say: t => say(t, { priority: 'now', id: 'mindlib' }), faith: () => calmFaithOn(S) }); } catch (e) { console.warn('mind library', e); }
 initVitals({ S, persist: () => persist(), toast: m => toast(m) });
-initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), extras: () => ({ cycleOn: readFlags().cycleTracking, skip: cycleCareUI.answeredToday(), ramadanFemale: S.profile?.sex === 'female' && personal.ramadanOn(S.profile) }), onExtras: () => { try { dayBrainUI.refresh({ force: true }); } catch {} } });
+initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), extras: () => ({ cycleOn: readFlags().cycleTracking, skip: cycleCareUI.answeredToday(), ramadanOn: personal.ramadanOn(S.profile) }), onExtras: () => { try { dayBrainUI.refresh({ force: true }); } catch {} } });
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
 try { initSleep({ S, persist: () => persist() }); } catch (e) { console.warn('sleep', e); }
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
@@ -764,7 +765,7 @@ function renderPrayerLine() {
 function renderFaithCard() {
   const el = $('#faithCard'); if (!el) return;
   const F = (S.faith ||= {});
-  el.hidden = F.hide === true || S.prefs?.secularCalm === true; if (el.hidden) return; // no faith text when they asked for none (13 Dec 2026 review, mind.md M04)
+  el.hidden = !dailyName.cardShown(F, S.prefs); if (el.hidden) return; // no faith text when they asked for none (13 Dec 2026 review, mind.md M04)
   const { day, name, verse } = dailyName.pickForDay(), open = F.openDay === day;
   // 19 Dec 2026 (QK final brief §4): one compact row, first on Home; the help text and verse stay one tap away.
   el.innerHTML = `<button type="button" class="faith-head" data-faith="toggle" aria-expanded="${open}">
@@ -1104,7 +1105,7 @@ function dayItemsRaw() {
     return TRX.addBalance(TG.moderateItems(youthItems(pd.items.map(it => fitItem(it, LIB)), LIB, S.profile), LIB, condNow()), LIB, condNow().rx);
   }
   const d = programDay(); if (!d?.day) return null;
-  const p = activeProgram(), key = JSON.stringify([p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), painNow(), condNow().active, S.profile.age, TG.isBeginner(S.profile), heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.trainLearn?.swaps, S.rescueOff, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
+  const p = activeProgram(), key = JSON.stringify([p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), painNow(), condNow().active, S.profile.age, TG.isBeginner(S.profile), heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.trainLearn?.swaps, S.rescueOff, S.rescueOn, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
   if (rawMemo.key === key) { personalNote = rawMemo.note; return rawMemo.items; }
   let items = personal.startItems(coreDay(d.day.items, d.index || 0), LIB, S.profile, S.program.block || 1);
   const pd = personal.personalDay(items, LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) });
@@ -1119,19 +1120,22 @@ function dayItemsRaw() {
   items = lr.items;
   const pch = S.planChange?.changes?.[todaySessionId(d)];
   if (pch?.after?.items && pch.choice === 'adjust') { const keepS = new Map(pch.after.items.map(x => [x.id, x.sets])); items = items.filter(it => keepS.has(it[0])).map(it => [it[0], keepS.get(it[0]), ...it.slice(2)]); }
-  let rescue = null;
-  if (!d.doneToday && !d.swap && S.rescueOff !== todayKey() && p.plan.length > 1) {
+  // 23 Dec 2026 (acceptance journey 04): a session not logged earlier in the week is never folded into today by default.
+  // Today stays as written; the main lifts of the next session are added only when she asks (S.rescueOn, today only).
+  let rescue = null, rescueOffer = null;
+  if (!d.doneToday && !d.swap && p.plan.length > 1) { // opt-in: applied only when S.rescueOn === todayKey()
     const b = personal.behind((S.program.log || []).slice(S.program.restartAt || 0), { perWeek: p.days, weekdays: S.plan?.days || [], since: S.program.daysSince || S.program.start });
     if (b) {
       const ni = (d.index + 1) % p.plan.length, nextItems = personal.personalDay(p.plan[ni].items, LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) }).items;
       const r = personal.rescue(items, nextItems, LIB, { maxMinutes: Math.max(80, capToday() || 0) });
-      if (r.added.length) { items = r.items; rescue = { ...b, next: ni, nextName: p.plan[ni].name, added: r.added }; }
+      if (r.added.length && S.rescueOn === todayKey()) { items = r.items; rescue = { ...b, next: ni, nextName: p.plan[ni].name, added: r.added }; }
+      else if (r.added.length) rescueOffer = { ...b, next: ni, nextName: p.plan[ni].name, added: r.added };
     }
   }
   // Bodyweight and low-load exercises never keep a heavy range (a swap can put a glute bridge in a hip thrust's 6-rep
   // slot): they get bodyweight reps (js/reprange.js; QK, 2026-12-09).
   items = TRX.addBalance(TG.moderateItems(youthItems(items.map(it => fitItem(it, LIB)), LIB, S.profile), LIB, condNow()), LIB, condNow().rx); // under 18; a condition guard's rep floor: no 1–5 rep loaded sets (js/youth.js)
-  personalNote = { swaps: [...pd.swaps, ...Object.entries(sw).map(([from, to]) => ({ from, to, why: 'busy' })), ...lr.used], rescue, vol };
+  personalNote = { swaps: [...pd.swaps, ...Object.entries(sw).map(([from, to]) => ({ from, to, why: 'busy' })), ...lr.used], rescue, rescueOffer, vol };
   rawMemo = { key, items, note: personalNote };
   return items;
 }
@@ -2400,16 +2404,19 @@ function endSet() {
   $('#sCompare').textContent = !reps ? 'No reps counted. Check the camera angle in the setup tips.' : formHidden ? `${assessedLine(tl.judged, tl.reps)}. ${HIDDEN_FORM_LINE}` : prevScore == null ? 'First set logged. Next time you\'ll see your progress here.' : score > prevScore ? `Up from ${prevScore}% last time.` : `Last time: ${prevScore}%.`;
   // The set's skeleton replay (anatomyViewer, off). The frames stay in memory and are dropped when the summary closes.
   // Joint inspection in the replay: the main joint's range over the judged reps, as the rep counter measured it.
-  const ends = roms.slice(0, tl.judged).flatMap(r => [r.top, r.bottom]).filter(Number.isFinite);
+  // Each rep carries its own judged flag (js/exercises.js): hidden reps in the middle of a set stay out of the range,
+  // the replay picks and the review line, wherever they fell (23 Dec 2026, acceptance journey 07).
+  const repRows = roms.map(r => (r.judged ? { assessed: true, minAngle: r.rom } : { assessed: false }));
+  const ends = roms.filter(r => r.judged).flatMap(r => [r.top, r.bottom]).filter(Number.isFinite);
   const inspect = ends.length >= 2 && ex.primary ? { joint: ex.primary, lo: Math.min(...ends), hi: Math.max(...ends) } : null;
   const poseFrames = trimLeadGap(live?.pose?.frames);
-  setPose = !hold && poseFrames.length >= 2 ? { frames: poseFrames, view: engine?.view === 'front' ? 'front' : 'side', inspect, muscles: LIB[exKey]?.muscles || null, movement: exKey, mirrored: $('#viewport').classList.contains('mirror'), reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })) } : null;
+  setPose = !hold && poseFrames.length >= 2 ? { frames: poseFrames, view: engine?.view === 'front' ? 'front' : 'side', inspect, muscles: LIB[exKey]?.muscles || null, movement: exKey, mirrored: $('#viewport').classList.contains('mirror'), reps: repRows } : null;
   if (live) live.pose = null;
   try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
   $('#sReplayBox').hidden = !setPose; $('#sReplayBtn').hidden = false; $('#sReplay').innerHTML = ''; $('#sReplay').hidden = true;
   // Movement brief (15 Dec 2026), behind the setReview switch (ships off; moveFlag reads a per-device owner override): one short line, e.g. "10 reps completed. I could
   // check 8. Your last two were shallower." Range here is the rep engine's own range per rep (bigger = deeper).
-  if (moveFlag('setReview') && !hold && reps) $('#sCompare').textContent = setReview({ completed: tl.reps, reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })), deeperIsLower: false }).text;
+  if (moveFlag('setReview') && !hold && reps) $('#sCompare').textContent = setReview({ completed: tl.reps, reps: repRows, deeperIsLower: false }).text;
   // After the set review (18 Dec 2026 fix): the review replaced this line and dropped what else this session saved.
   if (live?.sets?.length) $('#sCompare').textContent += ` Also saved this session: ${live.sets.join(', ')} reps.`;
   const L = 2 * Math.PI * 50;
@@ -3523,6 +3530,10 @@ function holdGuard() {
   let g = null; try { g = gateNow(); } catch { g = null; }
   const hard = g?.reasons?.find(r => HARD_STOPS.includes(r));
   if (hard) { toast(g.reason === hard ? g.text : 'Training is off today. Open Home to see why.'); renderNext(); return true; }
+  // 23 Dec 2026 (acceptance journeys 03 and 08): today's one decision is asked again at the moment of the start, so a
+  // restriction that arrived after the screen was drawn still stops it. Blocks only for the same hard stops as above.
+  const again = DEC.mayDo('start-workout');
+  if (!again.ok && HARD_STOPS.includes(again.reason)) { toast(again.text || 'Training is off today. Open Home to see why.'); renderNext(); return true; }
   return false;
 }
 const HARD_STOPS = ['doctor', 'safety-stop', 'medical', 'warning', 'ill'];
@@ -5956,7 +5967,13 @@ function renderRehabDashboard() {
   if ($('#rsList')) $('#rsList').onclick = () => $('#rehabExList')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   $('#shareReport').onclick = openReport;
   $('#clinicianBtn').onclick = openClinician;
-  $('#nextPhase') && ($('#nextPhase').onclick = () => { p.phase++; p.phaseStartedAt = Date.now(); note(p, `Passed phase ${p.phase} checks. Moved to phase ${p.phase + 1}: ${c.phases[p.phase].name}.`); persist(); renderRehab(); say(`Great work. Phase ${p.phase + 1}: ${c.phases[p.phase].name}.`, { id: 'phase_' + Date.now(), priority: 'high' }); });
+  $('#nextPhase') && ($('#nextPhase').onclick = () => {
+    // 23 Dec 2026 (acceptance journey 08): the rehab guard is asked at the moment the programme would move on. Only its
+    // three protective answers act here (a stop, an open warning sign, an active restriction); whether the phase's own
+    // checks are met stays with evaluatePhase above. This only ever blocks.
+    let rg = null; try { const w = openWarning(S); rg = progressionGuard({ redFlag: w?.level || null, restrictions: p.paused ? [{ id: 'paused', label: 'a safety pause' }] : [], where: { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: navigator.language } }); } catch { rg = null; }
+    if (rg && ['stop', 'safety', 'restriction'].includes(rg.route)) { toast(rg.message); return renderRehab(); }
+    p.phase++; p.phaseStartedAt = Date.now(); note(p, `Passed phase ${p.phase} checks. Moved to phase ${p.phase + 1}: ${c.phases[p.phase].name}.`); persist(); renderRehab(); say(`Great work. Phase ${p.phase + 1}: ${c.phases[p.phase].name}.`, { id: 'phase_' + Date.now(), priority: 'high' }); });
   $('#prevPhase') && ($('#prevPhase').onclick = () => { p.phase--; p.phaseStartedAt = Date.now(); note(p, `Stepped back to phase ${p.phase + 1}.`); persist(); renderRehab(); toast('Stepped back a phase. That\'s a normal part of rehab.'); });
   // 20 Dec 2026 (QK decision F): ending stops sharing this programme from now on; what was already shared stays with the
   // coach under the same permissions unless the person ticks the box (js/rehab-share.js endShare). An open warning sign
@@ -7026,7 +7043,7 @@ morningFlowUI.initMorningFlow({ S: () => S, dayKey: t => dayKey(t), feelToday: (
   cycle: () => (readFlags().cycleTracking ? cycleMod() : null),
   changed: () => { try { drawHomeCycle(); } catch {} try { dayBrainUI.refresh({ force: true }); } catch {} } });
 $('#morningCheck').onclick = () => {
-  const c = todayCheck() || {};
+  const c0 = todayCheck() || {}, c = R1.isEstimate(c0) ? { sleepH: c0.sleepH } : c0; // a one-tap estimate: its numbers are not shown or kept as her slider answers (23 Dec 2026)
   // Hours slept: what they typed, else Apple Health's night (optimise pass 2026-12-10: a fixed 7.5 was saved as if typed
   // and overrode Health), else blank: left blank, Health still fills it in later (js/load.js withBandSleep).
   const hSleep = (() => { try { return bandToday(S)?.sleep?.hours; } catch { return null; } })(), sleepV = sleepPrefill(c.sleepH, hSleep);
@@ -8108,8 +8125,10 @@ function bindPersonal() {
 // Notes on the Today plan: a missed session folded in, exercises fitted to the client, how they feel today.
 function renderPersonalNotes() {
   setTimeout(oneNotice);
-  const r = personalNote.rescue, box = $('#rescueNews');
-  box.hidden = !r;
+  const r = personalNote.rescue, ro = !r && S.rescueOff !== todayKey() ? personalNote.rescueOffer : null, box = $('#rescueNews');
+  box.hidden = !r && !ro;
+  // The offer: today is as written. Nothing is added unless she taps, and nothing calls the earlier day a miss.
+  if (ro) box.innerHTML = `<b>Today is as written.</b><p class="muted small">No session was logged on ${ro.missedDays.map(d => WDAY_(d)).join(' and ')}. Nothing is lost. If you would like, today can also take the main lifts from ${esc(ro.nextName)}, one set lighter each.</p><div class="btn-row"><button class="ghost" type="button" id="rescueOn">Add them today</button><button class="ghost" type="button" id="rescueOff">Leave today as it is</button></div>`;
   const mv = !r && programDay()?.swap, pl = activeProgram()?.plan;
   if (mv && pl) {
     box.hidden = false;
@@ -8145,7 +8164,8 @@ function renderPersonalNotes() {
   if (lw) $('#lightNews').innerHTML = `<b>${lw.why === 'fatigue' ? 'A light week might help' : 'Time for a reset'}</b><p class="muted small">${esc(lw.note)}</p><div class="btn-row"><button class="ghost" type="button" data-lw="no">Not now</button><button class="cta" type="button" data-lw="yes">Take a light week</button></div>`;
 }
 document.addEventListener('click', e => { if (e.target.id === 'swapOff') { S.swapOff = todayKey(); persist(); renderToday(); toast('Kept the old order: the missed session is today and the rest follow it.'); } });
-document.addEventListener('click', e => { if (e.target.id === 'rescueOff') { S.rescueOff = todayKey(); persist(); renderToday(); toast('Just today\'s session. The rest of your week stays as planned.'); } });
+document.addEventListener('click', e => { if (e.target.id === 'rescueOn') { S.rescueOn = todayKey(); delete S.rescueOff; persist(); renderToday(); toast('Added for today only. Tap "Just today\'s session" to take them off.'); } });
+document.addEventListener('click', e => { if (e.target.id === 'rescueOff') { S.rescueOff = todayKey(); delete S.rescueOn; persist(); renderToday(); toast('Just today\'s session. The rest of your week stays as planned.'); } });
 
 // Machine taken: an equivalent exercise for today only.
 $('#busyBtn').onclick = () => {
@@ -8320,7 +8340,7 @@ document.addEventListener('click', e => {
     say(`${r.title}. ${r.text}`, { priority: 'high' });
   } else if (kind === 'mindshare') {
     askSupport(S, now); S.mindReply = null;
-    toast(navigator.onLine ? SUPPORT_TOAST.sending : SUPPORT_TOAST.offline); setTimeout(() => syncNow(), 0);
+    toast(supportToast(!!S.cloud?.session, navigator.onLine)); setTimeout(() => syncNow(), 0);
   } else if (kind === 'helpline') {
     window.open('https://findahelpline.com', '_blank', 'noopener');
   } else if (kind === 'heard') {

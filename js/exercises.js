@@ -1440,7 +1440,8 @@ export class RepEngine {
     if (feetUnseen) this.feetUnseenReps++;
     const rom = Math.abs(this.topSnap[ex.primary] - this.bottomSnap[ex.primary]);
     // top / bottom: the primary angle at each end of the rep (the 3D replay's joint inspection draws this range).
-    this.roms.push({ rom, clean, top: this.topSnap[ex.primary], bottom: this.bottomSnap[ex.primary] });
+    // judged: this rep's own flag (23 Dec 2026, acceptance journey 07), so the Finish screen never takes "the first N" as the judged ones.
+    this.roms.push({ rom, clean, judged, top: this.topSnap[ex.primary], bottom: this.bottomSnap[ex.primary] });
     const ev = { type: 'rep', reps: this.reps, faults, checks, unsure, clean, judged, always, streak: this.cleanStreak, goodReps: this.goodReps, feetUnseen: feetUnseen || undefined,
       live: this.repLive || [], tempo: this.tempo[this.tempo.length - 1], vl: this.velocityLoss(), rom, depth: this.repDepth || undefined,
       model: model || undefined, modelUnsure: modelUnsure || undefined, ruleFlag, modelRows: this.collect ? rows : undefined };

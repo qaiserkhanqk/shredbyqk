@@ -331,11 +331,15 @@ export const flagLines = (ids = []) => FLAG_QS.filter(f => ids.includes(f.id)).m
 /** A new scan record (no picture: the picture stays in this phone's own storage under the same id). */
 /** Version of the photo-reading rules. Saved photos read with older rules are read again (no retake needed). */
 export const RULES = 4; // 3: framing check and close-up rule (18 Dec 2026). 4: scalp skin read only with a confirmed hair-against-scalp answer (19 Dec 2026)
-export function record({ id, at = Date.now(), view, q, measures, skin = null, wash = null, partSide = null, ratings = {}, flags = [] }) {
+// lens ('front' | 'back'), device (a mark for this phone) and covering / filter / wet (told at capture) are kept so the
+// comparison guard (js/skin-compare.js) can refuse an unfair pair instead of listing them as unknown (23 Dec 2026, journey 10).
+const told = v => (v === true ? true : v === false ? false : null);
+export function record({ id, at = Date.now(), view, q, measures, skin = null, wash = null, partSide = null, ratings = {}, flags = [], lens = null, device = null, covering = null, filter = null, wet = null }) {
   return { id, at, view, rv: RULES, estWhy: measures?.why ?? null, skinWhy: skin?.why ?? null, light: q ? { mean: Math.round(q.light.mean), top: q.light.top, crushed: q.light.crushed, clipped: q.light.clipped } : null,
     cast: q?.cast ?? null, sharp: q?.sharp ?? null, measures: { share: measures?.share ?? null, width: measures?.width ?? null },
     wash: Number.isFinite(+wash) && wash !== '' && wash != null ? Math.max(0, Math.min(14, Math.round(+wash))) : null,
     partSide: partSide || null, ratings: { ...ratings }, flags: [...flags],
+    lens: lens === 'front' || lens === 'back' ? lens : null, device: device ? String(device) : null, covering: told(covering), filter: told(filter), wet: told(wet),
     skin: skin && skin.why == null ? { flakes: skin.flakes ?? null, shine: skin.shine ?? null, red: skin.red ?? null } : null };
 }
 
@@ -472,8 +476,10 @@ export function scalpPlan(latest = null, profile = {}, { region = null, minor = 
   // Food: the app's own dishes.
   const dishes = H.foods(p, hasDish).slice(0, 6);
   if (dishes.length && losing) food.push(pc('dishes', 'Dishes from your food list', `${dishes.map(d => d.name).join(', ')}. These give iron and protein, which hair needs to grow.`, 'moderate', PLAN_SRC.protein, 'Hair is mostly protein (keratin); low iron and low protein are linked with more shedding.'));
-  if (losing || r.itch) habits.push(pc('sleep', 'Sleep 7 hours or more', 'Go to bed and get up at the same times, and keep the phone out of bed.', 'guidance', PLAN_SRC.sleep, 'Poor sleep and stress go together, and stress is a common trigger for shedding a few months later.'));
-  if (losing) habits.push(pc('stress', 'Shedding often follows stress by about 3 months', 'If you had a hard time, an illness or a crash diet a few months ago, extra shedding often settles within about 6 months once the cause has passed. If it does not, or it worries you, see a doctor.', 'moderate', PLAN_SRC.te, 'Hair roots move into a resting phase together after a shock, then fall a few months later.'));
+  if (losing || r.itch) habits.push(pc('sleep', 'Sleep 7 hours or more', 'Go to bed and get up at the same times, and keep the phone out of bed.', 'guidance', PLAN_SRC.sleep, 'Our advice: poor sleep and stress go together, and both are linked with shedding in general. This page cannot tell why your hair is shedding.'));
+  // Shown only when she ticked a recent big change herself (as js/hair.js does); with none ticked no cause is offered and
+  // nothing is said about it settling (23 Dec 2026, journey 10).
+  if (losing && ['stress', 'illness', 'birth', 'weightLoss', 'medicine'].some(k => [].concat(p.recent || []).includes(k))) habits.push(pc('stress', 'Shedding a few months after a big change', 'In general, extra shedding can start about 3 months after a stressful time, an illness, giving birth, quick weight loss or a change of medicine. For many people it eases over several months. This page cannot tell why your hair is shedding. If it goes on, or it worries you, see a doctor.', 'moderate', PLAN_SRC.te, 'You ticked a recent big change. Hair roots can move into a resting phase together after a shock, then fall a few months later.'));
   const moves = [];
   if (!minor) moves.push(pc('massage', 'Scalp massage, 4 minutes a day', 'Fingertips flat on the scalp, press and move the skin in small circles without rubbing the hair: front, sides, crown. 4 minutes, once a day.', 'limited', PLAN_SRC.massage, 'In one small study, men who did this every day had thicker hair after 24 weeks. Most people in a home survey said it helped them a little. It costs nothing. Stop if your scalp gets sore.'));
   if (losing || r.itch) moves.push(pc('breath', 'Slow breathing, 5 minutes', 'Breathe in through the nose for 4 seconds and out for 6, for 5 minutes, once or twice a day. The Calm page has a timer.', 'moderate', PLAN_SRC.breath, 'Slow breathing lowers how stressed people feel in trials.'));
@@ -518,7 +524,9 @@ export function readout(view, est = null, skin = null, ratings = {}, { losing = 
   if (ratings.tight) points.push('dry');
   const words = { flakes: 'light specks (check in daylight)', oil: 'an oily scalp', itch: 'an itchy scalp', dry: 'a dry or tight scalp' };
   const list = points.map(p => words[p]), joined = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0];
-  let summary = list.length ? `In short: ${unread ? 'your answers' : 'this photo and your answers'} point to ${joined}. Your plan starts with that.` : unread ? 'In short: this photo could not be read. Retake it closer for the photo readings; your plan below is from your answers.' : skin?.why === 'far' ? 'In short: this photo is good for tracking how much scalp shows. Flakes and shine need a close-up; your plan below is from your answers.' : 'In short: nothing stands out on your scalp skin in this photo. Your plan keeps your scalp and hair in good shape.';
+  let summary = list.length ? `In short: ${unread ? 'your answers' : 'this photo and your answers'} point to ${joined}. Your plan starts with that.` : unread ? 'In short: this photo could not be read. Retake it closer for the photo readings; your plan below is from your answers.' : skin?.why === 'far' ? 'In short: this photo is good for tracking how much scalp shows. Flakes and shine need a close-up; your plan below is from your answers.' : skin && skin.why == null ? 'In short: nothing stands out on your scalp skin in this photo. Your plan keeps your scalp and hair in good shape.'
+    // Scalp skin not read (wrong view, too little scalp, no hair-against-scalp answer): say so, never "nothing stands out" (23 Dec 2026, journey 10).
+    : 'In short: scalp skin was not read in this photo, so nothing is said about it here. Your plan below is from your answers.';
   if (losing) summary += ' You told us more hair is falling out, so the plan covers that too.';
   return { lines, summary, points };
 }

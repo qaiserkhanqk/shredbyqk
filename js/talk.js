@@ -57,7 +57,7 @@ export function respond(mode, text = '', { lang = 'en', asked = 0 } = {}) {
   const m = MODES.some(x => x.id === mode) ? mode : 'listen', t = String(text || '').trim(), safety = safetyCheck(t);
   const out = { mode: m, safety: safety?.kind || null, lines: [], questions: [], suggestions: [], offers: [], handoff: null, automated: AUTOMATED };
   if (safety?.kind === 'crisis') {
-    out.lines = ['I\'m really glad you told me. Your safety comes first.', `Please call now: ${crisisLine(lang)}. Or open Help now for the numbers where you are.`];
+    out.lines = ['I\'m really glad you told me. Your safety comes first.', `Please call now: ${crisisLine(lang)}. Or open Help now for the numbers where you are.`, 'Nobody has been told. These words are not saved or sent.'];
     out.offers = ['help', 'person']; return out;
   }
   if (safety?.kind === 'urgent-body') {
@@ -75,7 +75,7 @@ export function respond(mode, text = '', { lang = 'en', asked = 0 } = {}) {
     out.offers = ['listen', 'person']; return out; // listening and a human. No plan talk, no sales.
   }
   if (m === 'listen') {
-    out.lines = t ? ['Thank you for telling me.', 'I\'m listening. There\'s nothing you need to do.'] : ['I\'m listening. Say as much or as little as you like.'];
+    out.lines = t ? ['Thank you for telling me; I\'m listening, and there\'s nothing you need to do.'] : ['I\'m listening. Say as much or as little as you like.']; // one sentence, no advice (23 Dec 2026, journey 13)
     return out; // no suggestions, no questions, no fixes
   }
   if (m === 'decide') {

@@ -51,7 +51,7 @@ export function observationsFrom(S, { subject, day, now }) {
   for (const [d, r] of Object.entries(S?.health?.data?.daily?.resting_hr || {})) { const v = num(r?.value); if (v > 0) push(d, 'pulse', Math.round(v), 'device', 'rhr-health'); }
   for (const m of moodByDay(S?.moodLog, { now }).moods) push(m.day, 'mood', m.mood, 'manual', 'mood-1to5');
   for (const sc of S?.scans || []) { const v = num(sc?.waistCm); if (v > 0 && Number.isFinite(+sc.at)) push(localDay(+sc.at), 'waist', Math.round(v * 10) / 10, 'manual', 'tape-waist'); }
-  for (const b of usableLog(S?.longevity?.bloods || [])) if (b?.id === 'hba1c' && validEntry(b)) push(localDay(+b.at), 'a1c', Math.round(b.si * 100) / 100, 'lab', 'hba1c-lab');
+  for (const b of usableLog(S?.longevity?.bloods || [])) if (b?.id === 'hba1c' && validEntry(b) && !b.q) push( /* a result printed as a limit (">14.0") is not a number to store: unknown stays unknown (23 Dec 2026) */ localDay(+b.at), 'a1c', Math.round(b.si * 100) / 100, 'lab', 'hba1c-lab');
   for (const t of visibleTests(S, now)) { const v = num(t?.vo2); if (v > 0) push(localDay(+t.at), 'vo2est', v, 'estimate', 'vo2-nonexercise'); }
   // 23 Dec 2026 (master brief §12 G): the finish screen keeps one timer row per WORKOUT since 19 Dec (js/done-ui.js), so a
   // day can hold two rows. Training time for the day is their sum, one row per workout id (a repeated row for the same

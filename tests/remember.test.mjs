@@ -169,7 +169,9 @@ const fresh = () => ({ profile: { name: 'Sara' } });
   const S = { membership: JSON.parse(JSON.stringify(fx)) }, before = JSON.stringify(S.membership);
   M.setCheckIn(S, 'fortnightly', T0);
   check('changing check-ins never changes membership or price', JSON.stringify(S.membership) === before && M.checkIn(S) === 'fortnightly');
-  check('goal reached: the four choices, and the question in the brief\'s words', M.GOAL_REACHED.title === "You've reached the goal you set. What would feel useful now?" && M.GOAL_REACHED.options.map(o => o.label).join('|') === 'Keep my routine|Try something new|Check in less often|Finish with a plan I can keep');
+  // 23 Dec 2026, deliberate change (acceptance journey 16): "Take a break" is a fifth choice at a reached goal. The four
+  // earlier choices are still there, in the same order and words; nothing else was relaxed.
+  check('goal reached: the four choices, and the question in the brief\'s words', M.GOAL_REACHED.title === "You've reached the goal you set. What would feel useful now?" && M.GOAL_REACHED.options.map(o => o.label).join('|') === 'Keep my routine|Try something new|Check in less often|Take a break|Finish with a plan I can keep');
   for (const o of M.GOAL_REACHED.options) { const X = { membership: JSON.parse(before) }; M.afterGoal(X, o.id, T0); check(`goal reached → "${o.label}": membership unchanged`, JSON.stringify(X.membership) === before && X.goalNext.choice === o.id); }
   check('"Check in less often" sets the contact preference only', (() => { const X = {}; M.afterGoal(X, 'less', T0); return X.contactPrefs.checkIn === 'monthly' && !X.membership; })());
   const G = fresh(); const g = R.add(G, { type: 'goal', wording: 'Run 5 km', scope: 'remember' }, T0); R.goalReached(G, g.id, T0 + D);

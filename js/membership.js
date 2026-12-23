@@ -85,6 +85,7 @@ export const GOAL_REACHED = Object.freeze({
     { id: 'keep', label: 'Keep my routine' },
     { id: 'new', label: 'Try something new' },
     { id: 'less', label: 'Check in less often' },
+    { id: 'pause', label: 'Take a break' }, // 23 Dec 2026, acceptance journey 16
     { id: 'finish', label: 'Finish with a plan I can keep' },
   ]),
 });
@@ -103,7 +104,22 @@ export function lastVerified(S, now) {
  * opts: { synced (signed in and syncing), goalOptions ([{ id, label }] relevant next goals), goalText (their words) }
  * Returns { choice, title, lines, confirm, summary? }. Every preview ends with NO_BILLING: a goal never changes billing.
  */
+/** A break she chooses: two weeks by default ([J] judgement, no study sets the length; she can come back any day). */
+export const BREAK_DAYS = 14;
+const breakUntil = now => OPP.todayKey(now + BREAK_DAYS * 864e5);
+/** Start the break: planned training is paused from today to the end date. Nothing is due, reminded or counted in it,
+ *  history stays, and membership is never touched. Training on any day inside it simply counts as training. */
+export function takeBreak(S, now, { goalId = null } = {}) {
+  const p = OPP.setPause(S, { kind: 'pause', until: breakUntil(now), now });
+  S.barrier = { ...(S.barrier || {}), pending: null };
+  S.goalNext = { choice: 'pause', at: now, ...(goalId ? { recordId: goalId } : {}), until: p.until };
+  return p;
+}
 export function goalPreview(S, choice, now, { synced = false, goalOptions = [], goalText = '' } = {}) {
+  if (choice === 'pause') return { choice, title: 'Take a break', confirm: 'Start my break', lines: [
+    `From today until ${day(now + BREAK_DAYS * 864e5)}, nothing is planned. No session is due, no reminder is sent, and no day in the break is counted against you.`,
+    'Your history, records and plan stay exactly as they are.',
+    'Training opens again the day after. If you train sooner, it simply counts.', NO_BILLING] };
   const days = [...(S?.plan?.days || [])].filter(d => Number.isInteger(d)).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
   const mins = typeof S?.plan?.minutes === 'number' ? S.plan.minutes : null;
   if (choice === 'keep') return { choice, title: 'Keep my routine', confirm: 'Keep my routine', lines: [
@@ -175,11 +191,13 @@ export function afterGoal(S, choice, now, { goalText = '', goalId = null } = {})
   if (goalId && choice !== 'finish') GR.setNext(S, goalId, choice, now); // finishPlan sets the record's 'finish'
   if (choice === 'less') setCheckIn(S, 'monthly', now);
   if (choice === 'finish') finishPlan(S, now, { goalText, goalId }); // the one exit, shared with Home's goal card
+  if (choice === 'pause') takeBreak(S, now, { goalId });
   if ((S.membership ? JSON.stringify(S.membership) : null) !== before) throw new Error('membership changed after a goal');
   return { choice, reply: {
     keep: 'Good. Your routine stays as it is. Change it any time.',
     new: 'Let\'s find something new together. Tell QK what you\'d enjoy, or pick a programme in Training.',
     less: 'Done: check-ins move to monthly. Help is still here whenever you ask.',
+    pause: 'Your break has started. Nothing is planned or reminded until it ends, and your history stays. Come back any day.',
     finish: 'Well done. Your plan summary is saved below and on this phone. Your history stays in the app, and you can export it in Settings. Come back any time.',
   }[choice] };
 }

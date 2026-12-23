@@ -195,7 +195,11 @@ export function careWithAck(care, ackAt) {
 /** Is there a request the coach has not answered yet? Reads care.support, or the older care.mind field. */
 export const openSupport = care => (care?.support ? ['pending', 'delivered'].includes(care.support.state) : care?.mind === 'struggling');
 /** What the person is told. Never "sent" before the server confirmed it. phase: 'sending' | 'sent' | 'offline' | 'failed'. */
+/** The toast for a support request just made. Signed out, nothing can leave the phone, so it never says "Sending"
+ *  (23 Dec 2026, acceptance journey 13). */
+export const supportToast = (signedIn, online) => (!signedIn ? SUPPORT_TOAST.signedOut : online ? SUPPORT_TOAST.sending : SUPPORT_TOAST.offline);
 export const SUPPORT_TOAST = Object.freeze({
+  signedOut: 'Not sent: you are not signed in, so this stays on your phone. Sign in to reach your coach.',
   sending: 'Sending to your coach… If you need help now, call your emergency number.',
   sent: 'Sent to your coach. They see that you asked for support, nothing else from this check-in.',
   offline: 'Will send when you\'re online. If you need help now, call your emergency number.',

@@ -33,7 +33,7 @@ const remote = p => (p.cloud?.signedIn ? perfCloud(p.cloud) : null);
 function localDb() {
   const p = ctx.S.profile || {};
   let db = P.loadDb() || P.demoDb(p);
-  db = { ...db, athletes: db.athletes.map(a => (a.userId === P.LOCAL_ME ? { ...a, name: p.name || a.name, age: p.age ?? null, ageSetAt: p.ageSetAt ?? null } : a)) };
+  db = { ...db, athletes: db.athletes.map(a => (a.userId === P.LOCAL_ME ? { ...a, name: p.name || a.name, age: p.age ?? null, ageSetAt: p.ageSetAt ?? null, dob: null /* the profile's age is the only age for this phone's own athlete: a restored date of birth must not outrank it (23 Dec 2026) */ } : a)) };
   P.saveDb(db);
   return db;
 }
@@ -174,6 +174,9 @@ function wire(st, gate) {
   if (go) go.onclick = () => {
     const file = $('#pfFile').files?.[0];
     if (!file) return ctx.toast('Add a side-on video first.');
+    // 23 Dec 2026 (acceptance journey 08): a club test is an all-out effort, so the same guard as the gym test is asked
+    // before anything is sent (js/train-guard.js maxTestAllowed). It only ever blocks, and says why.
+    { let g = null; try { g = ctx.maxTest?.(); } catch { g = null; } if (g && !g.ok) return ctx.toast(g.why || 'Testing is off for now.'); }
     SERVER3D_CONFIG.getToken = () => ctx.cloud?.()?.session?.access_token || null;
     send(async (preset, arm) => {
       status('Uploading the video…');
