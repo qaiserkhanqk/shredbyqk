@@ -32,7 +32,7 @@ export const HARMLESS = {
   measure: 'usage counters; js/usage.js binds sharing to one account itself', weekTargets: 'weekly target numbers worked out from the plan', compTz: 'the competition time zone of the coach\'s community and when it changed (Asia/Dubai or Asia/Karachi, 20 Dec 2026)',
   remindShown: 'reminders already shown', winsSeen: 'cheers already shown', liftSeen: 'lift notes already shown', walkSeen: 'walks already offered',
   weather: 'cached public forecast', weatherAsk: 'which weather request is newest', privateVisit: 'a draft cleared before every save',
-  swapOff: '"not today" switch for the swap card', rescueOff: '"not today" switch for the rescue card', labServer3d: '3D Lab server switch; its yes names the account that gave it (js/server3d.js, 20 Dec 2026)',
+  swapOff: '"not today" switch for the swap card', rescueOff: '"not today" switch for the rescue card', rescueOn: '"add them today" switch for the same card: a date only (23 Dec 2026)', labServer3d: '3D Lab server switch; its yes names the account that gave it (js/server3d.js, 20 Dec 2026)',
   wonSync: 'when prizes were last checked (the prizes themselves are in won)',
 };
 /** Leaf names that are only bookkeeping (versions and timestamps), never history on their own. */
@@ -112,7 +112,8 @@ export const STORES = {
   // The encrypted Cycle store (IndexedDB shred_cycle_keys, plus older 'shred_cycle_v1:' copies): presence is read by
   // js/cycle/store.js hasCycleRecord, which fails closed.
   cycle: ['shred_cycle_keys', 'shred_cycle_v1:', 'shred_cycle_gen:'],
-  harmless: ['shred_qk_v1', 'shred_build_v1', 'shred_cycle_uid', 'shred_flags_v1', 'shred_flags_v2', 'shred_launch_flags_v1', 'shred_proto_flags_v1', 'shred_move_flags_v1', 'shred_joint_flags_v1', 'shred_imaging_flags_v1',
+  // shred_phone_mark_v1 (23 Dec 2026, js/scalp-ui.js): a random mark for this phone, so scalp photos from two phones are not compared. No personal data.
+  harmless: ['shred_phone_mark_v1', 'shred_qk_v1', 'shred_build_v1', 'shred_cycle_uid', 'shred_flags_v1', 'shred_flags_v2', 'shred_launch_flags_v1', 'shred_proto_flags_v1', 'shred_move_flags_v1', 'shred_joint_flags_v1', 'shred_imaging_flags_v1',
     'shred_skeleton_lod_v1', 'shred_barcodes_v1', 'shred_errors_v1', 'shred_deep_key', 'shred-mind-view', 'shred_scenario', 'shred_scenario_cycle', 'shred_scenarios_owner', 'shred_owner_preview', 'shred_owner_preview_on',
     'shred_cycle_keys_scenario', 'shred-studio', 'qk_lock_v1', 'qk_precision', 'qk_voice', 'qk_voice_bad', 'qk_studio', 'qk_unfold', 'qk_openfolds', 'qk_meopen', 'qk_meflat', 'qk_muted', 'qk_dict_lang', 'qk_angles', 'qk_trackcompare', 'qk_atlas',
     'qk_cycle_home_discreet', 'qk_heard', 'qk_ws_reword',

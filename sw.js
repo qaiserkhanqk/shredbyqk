@@ -192,7 +192,7 @@ const SHELL = [
   'js/micros-ui.js',
   'js/micros.js',
   'js/coach-food.js',
-  'js/foodtext.js',
+  'js/foodtext.js', 'js/foodsugar.js', 'js/foodfix.js', // 23 Dec 2026: sugar question and spoken corrections (cache number left for the merge)
   'js/frequency.js',
   'js/fuzzy.js',
   'js/fx.js',
