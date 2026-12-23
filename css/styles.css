@@ -3461,3 +3461,30 @@ dialog.body-ask input { min-height: 48px; }
 #foodPrefs .check input { flex: none; margin-top: 3px; }
 #foodPrefs summary, #foodCare summary { min-height: 44px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; }
 .food-care .chips-scroll { padding-bottom: 2px; }
+
+/* ==== Ease of use, build 2 (23 Dec 2026, docs/audit/2026-12-22/build2-ease.md) ==== */
+/* Mind: shorter page. The scene header is lower, one empty-state line instead of two, and each wind-down step is one row. */
+#brain > .scene-hero { min-height: 112px; }
+#mindMental:has(#mpWeekEmpty) #moodChartEmpty { display: none; }
+#mpWind .mp-step { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; }
+#mpWind .mp-step .ghost { padding: 0 14px; white-space: nowrap; }
+#mpWindWhy > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: .84rem; color: var(--muted); }
+/* One morning flow (js/morning-flow-ui.js) */
+.mf-sheet .mf-row { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: stretch; gap: 6px; }
+.mf-sheet .mood-faces { width: 100%; }
+.mf-sheet .mf-q { font-size: .78rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.mf-sheet .mf-feel button { min-height: 48px; padding: 10px 8px; }
+.mf-sheet .mood-chip { min-height: 44px; padding: 8px 14px; }
+.mf-sheet .mood-energy { gap: 8px; }
+#morningMore { min-height: 44px; }
+#trainLogLine { margin: 4px 0; }
+#trainLogLine .linkbtn { min-height: 44px; }
+/* Urdu for the newer cards (js/ur-cards.js). Nastaliq needs taller lines; figures, units and citations read left to right. */
+[data-urroot] :is(p, li, label, summary, span, b, button, h2, h3, legend, option) { line-height: 1.9; }
+[data-urroot] :is(p, li, label, summary, legend) { unicode-bidi: plaintext; text-align: start; }
+[data-urroot] .eyebrow, [data-urroot] .mf-q { text-transform: none; letter-spacing: 0; }
+[data-urroot] input, [data-urroot] textarea { direction: ltr; unicode-bidi: plaintext; }
+.ur-t { font-family: "Noto Nastaliq Urdu", var(--f-body); letter-spacing: 0; line-height: 1.9; unicode-bidi: plaintext; text-align: start; text-transform: none; }
+#toast[data-urroot] { line-height: 1.9; }
+/* Small print a member reads on a first view, up to 12 px (ease audit "tinyText" at 390 px). The brand mark stays as designed. */
+.feel button span, .hs-name, .mood-face, .faith-txt .eyebrow, #foodToday .food-sum .eyebrow, .lg4-h, .fcal-d .fcal-w, .fcal-d .fcal-k { font-size: .75rem; }

@@ -393,6 +393,7 @@ export function initFood(c) {
   if (fq === 'snap') setTimeout(() => { const b = $('#foodPhotoBtn'); b?.classList.add('pulse-once'); b?.focus(); }, 300);
   if (fq === 'shared') openShared();
   setLang(F().lang); applyLang();
+  document.addEventListener('qk:lang', e => { if (e.detail?.from === 'food') return; setLang(F().lang); applyLang(); renderFood(); }); // the language was changed in Me
   $('#foodLang').onclick = () => { F().lang = getLang() === 'ur' ? 'en' : 'ur'; setLang(F().lang); ctx.persist(); applyLang(); renderFood(); };
   $('#foodVoice').onclick = startVoice;
   $('#foodCloudVoiceOn') && ($('#foodCloudVoiceOn').onchange = e => { F().cloudVoice = e.target.checked; ctx.persist(); renderCloudVoiceSetting(); });
@@ -2394,6 +2395,8 @@ function applyLang() {
   for (const el of [$('#food'), $('#foodSheet')]) { el.dir = ur ? 'rtl' : 'ltr'; el.classList.toggle('ur', ur); }
   $('#foodLang').textContent = ur ? 'English' : 'اردو';
   translate($('#food'));
+  // 23 Dec 2026 (ease): one language for the app. The newer cards follow the same choice (js/ur-cards.js).
+  document.dispatchEvent(new CustomEvent('qk:lang', { detail: { lang: ur ? 'ur' : 'en', from: 'food' } }));
 }
 
 /* ---------- Diet plan ---------- */

@@ -69,7 +69,7 @@ export function reasonFor(act, kind = '', { optional = false, sub = '', eyebrow 
   if (k === 'hold') return sub || 'A health hold is on today, so training waits.';
   if (k === 'continue') return 'You started it and it is not finished yet.';
   if (k.startsWith('rehab')) return 'Rehab comes before gym training.';
-  if (act === 'start' && (k === 'restTrain' || k === 'rest')) return 'Your plan has rest today. Rest days are part of the plan.'; // 23 Dec 2026: was an uncited claim (audit section 5)
+  if (act === 'start' && (k === 'restTrain' || k === 'rest')) return 'Your plan has rest today.'; // 23 Dec 2026 (ease): the card's own line already says rest is part of the plan; said once now. // 23 Dec 2026: was an uncited claim (audit section 5)
   if (act === 'start') return optional ? 'Not one of your training days, so only if you feel like it.' : 'It is on your plan for today.';
   return {
     feel: 'Your answer adjusts today\'s plan.',

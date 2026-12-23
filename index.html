@@ -89,6 +89,9 @@
       <div id="readyOffer" class="stack" hidden><p class="small" id="readyOfferText" style="margin:0"></p><div class="btn-row"><button type="button" class="cta" id="readyEasier">Make today easier</button><button type="button" class="ghost" id="readyEasierUndo" hidden>Undo</button></div></div>
       <div id="readyBand" hidden></div>
       <button type="button" class="linkbtn" id="morningCheck">Answer all four questions (counts for your weekly Recovery)</button>
+      <!-- One morning flow (js/morning-flow-ui.js, 23 Dec 2026): after the one tap above, what is still open today (mood; on a period day, flow and pain) is asked here, once. "Not now" leaves a one-line link. -->
+      <div class="stack mf-sheet" id="morningRest" hidden></div>
+      <button type="button" class="linkbtn" id="morningMore" hidden></button>
       <!-- Morning HRV one tap from Home (optimise pass 2026-12-10; it was 3 taps deep in Longevity). Mornings only. -->
       <button type="button" class="ghost" id="readyHrv" hidden>Measure HRV · 1 min</button>
       <button type="button" class="linkbtn" id="sleepOpen" data-go="sleep">Sleep: add a night, see your week</button>
@@ -172,6 +175,8 @@
       <button class="linkbtn" type="button" id="nextAlt" hidden></button>
       <div class="time-cap plan-ans" id="planAns" hidden></div>
     </div>
+    <!-- 23 Dec 2026 (ease): logging a session done outside the app, on days the session overview cannot be opened (a hold, rehab, a finished day). It presses the same two buttons as the overview's fold. -->
+    <p class="log-line" id="trainLogLine" hidden>Trained without the app? <button class="linkbtn" type="button" data-trainlog="log">Log it</button> · <button class="linkbtn" type="button" data-trainlog="rate">Rate effort</button></p>
     <!-- Repeated friction (launch brief §09): one optional "What got in the way?" after missed planned sessions (js/barrier-ui.js). -->
     <div class="card stack" id="barrierCard" hidden></div>
     <!-- Fixes the app added from what it noticed (js/weaklinks-ui.js), right under the programme (QK 2026-12-12). -->
@@ -419,7 +424,7 @@
       <div class="stack" id="mindBack" hidden></div>
       <!-- Daily mood check-in, chart, patterns (14+ days) and the low-mood care card: js/moodui.js, logic in js/mood.js. -->
       <div class="stack" id="moodMind"></div>
-      <button type="button" class="ghost full" data-go="braincheck" data-bcopen="phq4" id="moodCheckGo">Weekly mood check: 4 questions, with your plan</button>
+      <button type="button" class="ghost full" data-go="braincheck" data-bcopen="phq4" id="moodCheckGo">Weekly mood check · 4 questions</button>
       <!-- Recent changes: mood and sleep this week against last week (js/healthhub.js renderRecent; moved here from the
            Health screen 17 Dec 2026 when the five tabs came back). Hidden until there are 3+ days in each week. -->
       <div class="stack" id="mindRecent" hidden></div>
@@ -1202,6 +1207,7 @@
         <label class="check"><input type="checkbox" id="pCountAloud"> Count my reps out loud (off: QK only speaks when something needs fixing)</label>
         <label class="check"><input type="checkbox" id="pVoiceCmd"> Hands-free voice commands during workouts</label>
         <p class="muted small" style="margin:0" id="voiceCmdNote">Say "next", "skip", "done", "heavier", "lighter" or "80 kilos" (Urdu too: agla, bas, bhari, halka). Uses your phone's speech recognition: on most Android phones Google turns the audio into text. Off unless you turn it on.</p>
+        <label class="field">App language<select id="pAppLang"><option value="en">English</option><option value="ur">اردو Urdu (food, health and cycle cards)</option></select></label>
         <label class="field">Coaching voice language<select id="pLang"><option value="en">English</option><option value="ur">اردو Urdu (short cues)</option></select></label>
         <p class="muted small" style="margin:0" id="langNote" hidden></p>
         </div></details>

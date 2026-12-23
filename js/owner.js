@@ -116,6 +116,8 @@ export const STORES = {
     'shred_skeleton_lod_v1', 'shred_barcodes_v1', 'shred_errors_v1', 'shred_deep_key', 'shred-mind-view', 'shred_scenario', 'shred_scenario_cycle', 'shred_scenarios_owner', 'shred_owner_preview', 'shred_owner_preview_on',
     'shred_cycle_keys_scenario', 'shred-studio', 'qk_lock_v1', 'qk_precision', 'qk_voice', 'qk_voice_bad', 'qk_studio', 'qk_unfold', 'qk_openfolds', 'qk_meopen', 'qk_meflat', 'qk_muted', 'qk_dict_lang', 'qk_angles', 'qk_trackcompare', 'qk_atlas',
     'qk_cycle_home_discreet', 'qk_heard', 'qk_ws_reword',
+    // 23 Dec 2026 (js/morning-flow.js): the date she tapped "Not now" on Home's extra morning rows. A date; no health data
+    'shred_morning_flow_day',
     // QK Longevity preview switches only (js/lg-flags.js): on/off choices, no health data
     'shred_lg_flags_v1',
     // js/crash-guard.js (22 Dec 2026), sessionStorage only: "the error notice was shown this session" and a count of failed starts

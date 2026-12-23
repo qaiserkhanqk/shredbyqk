@@ -113,6 +113,8 @@ const SEED = `(() => {
     await p.evaluate(() => { window.__audioMade = 0; const A = window.AudioContext; window.AudioContext = function (...a) { window.__audioMade++; return new A(...a); }; });
     await go('brain'); await p.waitForTimeout(300);
     check('Mind shows the six-cue practice once', (await p.$$('[data-twin-practice]')).length === 1);
+    // 23 Dec 2026 (ease): the practice card now sits in Mind's Brain Optimisation view, so the test opens that view first.
+    await p.click('.mind-seg [data-mindview=brain]'); await p.waitForTimeout(200);
     await p.click('#twp-go');
     for (let i = 0; i < 6; i++) { const cue = await p.textContent('#twp-cue'); await p.click(/Left/.test(cue) ? '#twp-Left' : '#twp-Right'); await p.waitForTimeout(650); }
     check('six arrow cues, all answered, round complete, written in words for screen readers', /Round complete/.test(await p.textContent('#twp-cue')) && /6 correct out of 6/.test(await p.textContent('#twp-result')));

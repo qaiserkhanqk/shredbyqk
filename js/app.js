@@ -26,6 +26,9 @@ import * as TG from './train-guard.js';
 import * as TLEARN from './train-learn.js'; // swaps she keeps and the session length she finishes (learning, small and reversible) // beginner, sore areas, rehab and condition guards for training (23 Dec 2026)
 import { healthFlagsOf } from './health-profile.js';
 import * as R1 from './readyone.js';
+import { initUrCards } from './ur-cards.js'; // Urdu for the cards added 22–23 Dec 2026; follows the language chosen on Nutrition or in Me
+import { plainError } from './ease-errors.js'; // no raw error text in a notice (23 Dec 2026)
+import * as morningFlowUI from './morning-flow-ui.js'; // one morning flow: body, mood and period asked once (23 Dec 2026)
 import { addJump, mergeJumps } from './jumps.js';
 import { fitItem } from './reprange.js';
 import { youthItems, isYouth } from './youth.js';
@@ -526,6 +529,7 @@ let toastTimer;
 const NO_WEBGL = 'This browser can\'t run the pose analysis: it needs graphics acceleration (WebGL). Turn on hardware acceleration in your browser settings, or try another browser.';
 const noWebGL = e => e?.message === 'webgl_unavailable';
 try { initMindView(); } catch (e) { console.warn('mind view', e); }
+try { initUrCards({ lang: () => (S.food?.lang === 'ur' ? 'ur' : 'en') }); } catch (e) { console.warn('urdu cards', e); }
 initBarrier({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), refresh: () => { try { renderToday(); } catch (e) { console.warn('refresh', e); } }, todayChange: () => { const d = S.program && programDay(); if (d?.day) openTodayChange(d); else tab('train'); } });
 initChanged({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), refresh: () => { rawMemo.key = null; try { renderToday(); } catch (e) { console.warn('refresh', e); } },
   todayChange: () => { const d = S.program && programDay(); if (d?.day) openTodayChange(d); else { tab('train'); setTimeout(() => $('#planTime')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); } },
@@ -535,7 +539,7 @@ initHelp({ get S() { return S; }, persist: () => persist(), toast: m => toast(m)
 // "Change my plan" hands over to today's Keep / Shorter / Move / Rest sheet (openTodayChange); with no session today, Training.
 initTalk({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), syncNow: () => syncNow(), uid: () => (cloud?.signedIn ? cloud.uid : null), // uid: Ask QK's account check (js/askqk.js, 20 Dec 2026)
   assistant: o => openAssistant(o), coach: () => { try { const uid = cloud?.signedIn ? cloud.uid : null; return { n: uid ? INBOX.unread(S, uid).length : 0, from: S.cloud?.coach || 'your coach' }; } catch { return { n: 0 }; } }, openCoach: () => openCoachInbox(), changePlan: () => { const d = S.program && programDay(); if (d?.day && !d.doneToday) { tab('today'); openTodayChange(d); return true; } tab('train'); toast('No session planned today. Change your training days in Me › Settings.'); return false; } });
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2600); }
+function toast(msg) { const t = $('#toast'); t.textContent = plainError(msg); t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2600); }
 
 /* ---------- Coach avatar ---------- */
 function mountOrbs() {
@@ -5926,7 +5930,7 @@ function openReading(test) {
   let side = p.injured || null;
   $$('[data-rdside]').forEach(b => b.onclick = () => { side = b.dataset.rdside; $$('[data-rdside]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
   $('#rdSave').onclick = () => {
-    try { recordReading(p, { test, value: $('#rdVal').value, side, method: 'entered', name: d.name }); } catch (e) { $('#rdMsg').textContent = e.message; return; }
+    try { recordReading(p, { test, value: $('#rdVal').value, side, method: 'entered', name: d.name }); } catch (e) { $('#rdMsg').textContent = plainError(e.message); return; }
     persist(); closeSheet(); renderRehab(); toast(`${d.name}: saved`);
   };
 }
@@ -6019,7 +6023,7 @@ function openOutcome(id, who = null) {
     <label class="field">Total score<input id="omVal" type="number" inputmode="decimal" min="${m.min}" max="${m.max}" step="${m.step}"></label>
     <button class="cta" type="button" id="omSave">Save</button><p class="note" id="omMsg"></p>`);
   $('#omSave').onclick = () => {
-    try { recordOutcome(p, id, $('#omVal').value, who || 'self'); } catch (e) { $('#omMsg').textContent = e.message; return; }
+    try { recordOutcome(p, id, $('#omVal').value, who || 'self'); } catch (e) { $('#omMsg').textContent = plainError(e.message); return; }
     persist(); closeSheet(); renderRehab(); toast(`${m.name}: saved`);
   };
 }
@@ -6195,7 +6199,7 @@ function openClinician() {
         S.rehab.clinician = r;
         if (plan()) note(plan(), `Clinician access set up: ${clinicianWords(r)}.`);
         persist(); openClinicianPanel(r);
-      } catch (e) { $('#cMsg').textContent = e.message; }
+      } catch (e) { $('#cMsg').textContent = plainError(e.message); }
     };
     return;
   }
@@ -6256,7 +6260,7 @@ function openClinicianPanel(rec, msg = '') {
     <p class="note" id="clMsg"></p>
     <button class="cta" type="button" id="clDone">Close clinician mode</button>`);
   bindChoices($('#rsheetBody'));
-  const act = (a, done) => { try { applyClinician(p, a, who); persist(); renderRehab(); openClinicianPanel(rec, done); } catch (e) { $('#clMsg').textContent = e.message; } };
+  const act = (a, done) => { try { applyClinician(p, a, who); persist(); renderRehab(); openClinicianPanel(rec, done); } catch (e) { $('#clMsg').textContent = plainError(e.message); } };
   $('#clDx').onclick = () => { const v = $('#clCond').value; if (!v) { $('#clMsg').textContent = 'Choose a diagnosis first.'; return; } act({ type: 'diagnose', cond: v }, 'Diagnosis confirmed. Programme switched to phase 1.'); };
   $('#clDateSave') && ($('#clDateSave').onclick = () => { const v = $('#clDate').value; if (!v) { $('#clMsg').textContent = 'Pick a date.'; return; } const at = new Date(v + 'T12:00').getTime(); act(choiceOf('clDateKind') === 'surgery' ? { type: 'dates', surgeryAt: at } : { type: 'dates', injuryAt: at }, 'Date saved.'); });
   $('#clPh').onclick = () => act({ type: 'setPhase', phase: +$('#clPhase').value, reason: $('#clReason').value }, 'Phase set.');
@@ -6554,6 +6558,7 @@ function renderReady() {
   // today keeps the invitation to answer all four; a full answer can be changed.
   $('#morningCheck').textContent = c?.partial ? 'Answer the rest (all four count for your weekly Recovery)' : c && !R1.isEstimate(c) ? 'Change your answers' : 'Answer all four questions (counts for your weekly Recovery)';
   { const hb = $('#readyHrv'); if (hb) hb.hidden = !hrvDueThisMorning(S.vitals || []); }
+  try { morningFlowUI.render(); } catch { /* drawn again once the flow is set up */ }
   // Without a check-in, Health alone can only say "go lighter" (never a recovery day).
   { const al = c ? appliedLevel(recArgs, rec) : null; renderNext(al ? al : band.lighter ? 'adjust' : null); }
 }
@@ -6597,6 +6602,7 @@ async function drawHomeCycle() {
   const x = await cycleMod().then(m => m.homeSummary()).catch(() => null);
   if (!x) return set('Open Cycle', '', null);
   set(x.line || 'Open Cycle', x.sub, x.button);
+  try { morningFlowUI.render({ reload: true }); } catch { /* Home's rows follow the next draw */ }
 }
 $('#hcHide')?.addEventListener('click', () => { try { localStorage.getItem(HC_HIDE) === '1' ? localStorage.removeItem(HC_HIDE) : localStorage.setItem(HC_HIDE, '1'); } catch { /* blocked */ } drawHomeCycle(); });
 $('#hcAct')?.addEventListener('click', async () => { const a = $('#hcAct').dataset.act; if (await cycleMod().then(m => m.homeAct(a)).catch(() => false)) drawHomeCycle(); });
@@ -6770,7 +6776,7 @@ function stepNow(level) {
   if (step.kind === 'workout' && S.plan?.days?.length && !S.plan.days.includes(new Date().getDay())) step.eyebrow = /lighter/.test(step.eyebrow) ? 'Optional today · go a bit lighter' : 'Optional today · rest day'; // keep the readiness advice
   // 17 Dec 2026 (UX & retention brief P0 §2): one short line, so "Train anyway" sits above the tab bar on a 667 px phone.
   // It used to repeat Home's three-sentence rest paragraph after the next session (5 lines on a 375 px screen).
-  if (step.kind === 'rest') Object.assign(step, { kind: 'restTrain', sub: `Next: ${todayName()}${todayItems().length ? `, ${todayItems().length} exercises` : ''}. A walk or a calm session is plenty today.`, cta: 'Train anyway', secondary: 'Calm now' });
+  if (step.kind === 'rest') Object.assign(step, { kind: 'restTrain', sub: `Next: ${todayName()}${todayItems().length ? `, ${todayItems().length} exercises` : ''}.`, cta: 'Train anyway', secondary: 'Calm now' }); // 23 Dec 2026 (ease): one short line, so the button clears the tab bar at 375 x 667; "Calm now" under it already offers the calm session
   return { step, morningDue, level, noTraining };
 }
 /** Home's one current context: hold, rehab, a session in progress, readiness, goals, minutes, time zone and plan. */
@@ -6812,6 +6818,9 @@ function renderNext(level) {
   $('#nextEyebrow').textContent = step.eyebrow; $('#nextTitle').textContent = step.title; $('#nextSub').textContent = step.sub; $('#nextCta').textContent = step.cta;
   $('#todayDetails').hidden = step.kind !== 'workout';
   $('#nextAlt').hidden = !step.secondary; $('#nextAlt').textContent = step.secondary || '';
+  // 23 Dec 2026 (ease, audit finding: logging outside training could not be reached on a hold day): "Trained without the
+  // app?" lived only inside the session overview, which a hold, a rehab day and a finished day do not open. It shows here then.
+  { const ll = $('#trainLogLine'); if (ll) ll.hidden = ['workout', 'restTrain', 'continue'].includes(step.kind); }
   renderHomeWorkout(step); offerBackup();
   const go = {
     'rehab-morning': () => { tab('rehab'); openMorning(morningDue); },
@@ -6911,6 +6920,11 @@ $$('[data-feel]').forEach(b => b.onclick = () => {
   setTodayFeel(b.dataset.feel);
   say($('#readyTitle').textContent + '.', { id: 'ready_' + Date.now(), priority: 'high' });
 });
+// One morning flow (js/morning-flow-ui.js, 23 Dec 2026): after Home's one tap, the same card asks the mood and (on a
+// period day) flow and pain, once each. Every answer goes to the store it always used. Nothing here changes the plan.
+morningFlowUI.initMorningFlow({ S: () => S, dayKey: t => dayKey(t), feelToday: () => todayCheck(),
+  cycle: () => (readFlags().cycleTracking ? cycleMod() : null),
+  changed: () => { try { drawHomeCycle(); } catch {} try { dayBrainUI.refresh({ force: true }); } catch {} } });
 $('#morningCheck').onclick = () => {
   const c = todayCheck() || {};
   // Hours slept: what they typed, else Apple Health's night (optimise pass 2026-12-10: a fixed 7.5 was saved as if typed
@@ -6946,6 +6960,7 @@ $('#morningCheck').onclick = () => {
     say(`${$('#readyTitle').textContent}.`, { id: 'ready_' + Date.now(), priority: 'high' });
   };
 };
+$('#trainLogLine')?.addEventListener('click', e => { const b = e.target.closest('[data-trainlog]'); if (b) $(b.dataset.trainlog === 'log' ? '#checkinBtn' : '#logSession').click(); });
 $('#logSession').onclick = () => {
   const firstToday = [...S.sessions, ...S.checkins].filter(s => dayKey(s.at) === dayKey(Date.now())).map(s => s.at).sort()[0];
   const guess = firstToday ? Math.max(10, Math.round((Date.now() - firstToday) / 60000) + 5) : 45;
@@ -7963,6 +7978,8 @@ function bindPersonal() {
     $('#langNote').textContent = noVoice ? 'This phone has no Urdu voice yet, so QK keeps speaking English. Add Urdu in your phone\'s text-to-speech settings and QK switches by itself.' : '';
   };
   $('#pLang').onchange = e => { p.coachLang = e.target.value; persist(); lang(); };
+  // 23 Dec 2026 (ease): the app language in one place. It is the same choice as the اردو button on Nutrition (S.food.lang).
+  { const al = $('#pAppLang'); if (al) { al.value = S.food?.lang === 'ur' ? 'ur' : 'en'; al.onchange = e => { const v = e.target.value === 'ur' ? 'ur' : 'en'; (S.food ||= {}).lang = v; persist(); document.dispatchEvent(new CustomEvent('qk:lang', { detail: { lang: v } })); }; } }
   lang(); if (!bindPersonal.bound && 'speechSynthesis' in window) { bindPersonal.bound = true; speechSynthesis.addEventListener?.('voiceschanged', () => bindPersonal()); }
 }
 

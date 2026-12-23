@@ -197,6 +197,31 @@ export async function homeAct(a) {
     toast(a === 'logStartToday' ? 'Period start saved' : 'Period end saved'); return true;
   } catch (e) { toast(MSG[e.code] || 'That didn\'t work. Nothing was changed.'); return false; }
 }
+/* ---------- The one morning flow (js/morning-flow-ui.js, 23 Dec 2026) ----------
+   On a day inside a period she logged and has not ended, the morning sheet may ask today's flow and pain once. It gets
+   only today's two answers and the option lists; it saves through logDay, the same day entry as the Log card.
+   [J] A period left open for more than OPEN_DAYS days is treated as "forgot to end it": the flow asks nothing. */
+const MORNING_OPEN_DAYS = 10;
+export async function morningInfo() {
+  if (!flags().cycleTracking) return null;
+  await ensureRepo(); if (!repo) return null;
+  try {
+    const s = repo.read(); if (!M.hasConsent(s) || s.situation?.pregnant) return null;
+    const { today } = now(), open = [...s.periods].reverse().find(p => p.start && p.start <= today && !p.end);
+    if (!open || diffDays(open.start, today) >= MORNING_OPEN_DAYS) return null;
+    const d = s.days?.[today] || {}, painOn = M.categoryOn(s, 'pain');
+    return { flow: d.flow || null, pain: painOn ? d.pain || null : null, painOn, flowOptions: Object.entries(M.FLOW), painOptions: M.CATEGORIES.pain.options };
+  } catch { return null; }
+}
+/** fields: { flow } or { pain }; a value of null clears it. Returns true when saved. */
+export async function morningLog(fields) {
+  await ensureRepo(); if (!repo) return false;
+  const t = now().today, f = {};
+  for (const k of ['flow', 'pain']) if (k in (fields || {})) f[k] = fields[k] || null;
+  if (!Object.keys(f).length) return false;
+  try { await repo.update(s => { M.logDay(s, t, f, { today: t }); }); return true; }
+  catch (e) { toast(MSG[e.code] || 'That didn\'t work. Nothing was changed.'); return false; }
+}
 /** For the skin check's patterns: cycle labels for these dates ('period' | 'premenstrual' | 'other'), or null when
  *  cycle tracking is off, she has not consented, or the store can't be opened. Labels only; nothing is stored. */
 export async function cycleTagsFor(keys) {

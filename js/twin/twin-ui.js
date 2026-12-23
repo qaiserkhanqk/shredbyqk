@@ -226,7 +226,9 @@ export function doneContext(host, workoutId) {
 let practiceOff = null;
 export function brainCard(host) {
   practiceOff?.(); practiceOff = null;
-  const box = document.getElementById('brain');
+  // 23 Dec 2026 (ease): the attention practice sits in Brain Optimisation, with the other brain tasks. It used to hang
+  // under both views and made Mental Health a screen longer.
+  const box = document.getElementById('mindBrain') || document.getElementById('brain');
   if (!box || !bodyReviewOn(host.S)) return;
   practiceOff = mountPractice(box);
 }

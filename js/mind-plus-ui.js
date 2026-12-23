@@ -59,7 +59,7 @@ function backHTML(r) {
 function weekHTML(S, now) {
   const any = (S.moodLog || []).length > 0;
   if (!any) return `<div class="card stack" id="mpWeek"><div class="card-head"><b>Your week</b></div>
-    <p class="muted small" id="mpWeekEmpty" style="margin:0">Your week shows here after your first check-in: which days, in plain words, with any note you add. One tap on a face above is enough.</p></div>`;
+    <p class="muted small" id="mpWeekEmpty" style="margin:0">Your week, mood chart and patterns show here after your first check-in. One tap on a face is enough.</p></div>`;
   const max = WK.oldestOffset(S.moodLog, now); offset = Math.min(offset, max);
   const w = WK.week(S, offset, now), logged = w.days.filter(d => d.mood != null);
   return `<div class="card stack" id="mpWeek" data-offset="${w.offset}">
@@ -89,8 +89,8 @@ function windHTML(S, now, open) {
         ${s.open === 'breathe' ? `<button type="button" class="ghost" data-mp="windopen:breathe" id="mpWindBreathe">${esc(s.openLabel)}</button>`
           : s.open === 'journal' ? `<button type="button" class="ghost" data-brain="journal" data-jprompt="tomorrow" id="mpWindList">${esc(s.openLabel)}</button>`
           : s.open === 'gratitude' ? `<button type="button" class="ghost" data-brain="gratitude" id="mpWindGood">${esc(s.openLabel)}</button>` : ''}</div>`).join('')}
-      <p class="muted small" style="margin:0">${esc(c.about)}</p>
-    </div></details>`;
+      <details class="mp-fold" id="mpWindWhy"><summary>Why?</summary><p class="muted small" style="margin:8px 0 0">${esc(c.about)}</p></details>
+    </div></details>`; // 23 Dec 2026 (ease): the evidence line sits behind "Why?", so the five steps fit one screen
 }
 
 /** Draws #mindBack and #mindPlus. Safe to call when either is missing or before init. */

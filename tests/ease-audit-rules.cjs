@@ -40,7 +40,9 @@ module.exports = function rules({ check, scr, out, SCREENS, ONLY }) {
   if (ONLY.includes('taps')) {
     // The six daily jobs: each still completes, and none takes more taps than on 22 Dec 2026.
     // 22 Dec 2026 (design pass 2): breakfast tightened from 3 to 2, the usual-meal chips now sit at the top of Nutrition.
-    const MAX = { set: 3, breakfast: 2, checkin: 1, checkin4: 2, period: 2, rehab: 2, bloods: 2 };
+    // 23 Dec 2026: checkin4 was 2 (open, Save) while Save stored untouched sliders. Since 22 Dec an untouched slider is not an
+    // answer (QK: only full answers count), so the honest count is open + four sliders + Save = 6. The one-tap answer is still 1.
+    const MAX = { set: 3, breakfast: 2, checkin: 1, checkin4: 6, period: 2, rehab: 2, bloods: 2 };
     for (const [id, max] of Object.entries(MAX)) { const t = out.taps[id];
       check(`Daily job "${t?.title || id}": done from Home in ${max} tap${max === 1 ? '' : 's'} or fewer`, !!t && t.ok && t.taps <= max, t ? `${t.taps} taps (${t.path.join(' → ')}) ${t.note}` : 'not run'); }
     const c = out.cycleOpenLog;

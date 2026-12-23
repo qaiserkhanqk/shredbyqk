@@ -262,6 +262,8 @@ function measure(opts) {
         await closeSheets(p); await p.evaluate(() => window.__shred.tab('today')); await wait(p, 600); await p.evaluate(() => scrollTo(0, 0));
         const before = await S(), pathTaken = []; let taps = 0, scroll = 0, stuck = '';
         for (const [what, sels, optional] of steps) {
+          // 23 Dec 2026: a step may be an action that is not one tap on one control (four sliders). It returns how many touches it took.
+          if (typeof sels === 'function') { const n = await sels().catch(e => { stuck = `"${what}" failed: ${e.message.split('\n')[0]}`; return 0; }); if (stuck) break; taps += n; pathTaken.push(what); await wait(p, 300); continue; }
           let hit = null; for (const s of sels) if (await vis(p, s)) { hit = s; break; }
           if (!hit) { if (!optional) { stuck = `"${what}" was not on screen. ${await outline()}`; break; } continue; }
           const y = await p.locator(hit).first().evaluate(el => Math.max(0, Math.round(el.getBoundingClientRect().bottom + scrollY - (document.querySelector('.tabs')?.getBoundingClientRect().top || innerHeight)))); if (y > 0) scroll += y;
@@ -288,7 +290,11 @@ function measure(opts) {
       await job('set', 'Log a set in today\'s workout', [['Start today\'s workout', ['#today [data-st-act]', '#hwStart']], ['Start workout', ['#planStart'], true], ['Log set', ['#workout [data-st-logset]', '#workout [data-wltick]']]],
         (a, z) => JSON.stringify(z) !== JSON.stringify(a));
       await p.evaluate(([K, v]) => { const S = JSON.parse(v); if (S.rehab) S.rehab.active = null; localStorage.setItem(K, JSON.stringify(S)); }, [KEY, withRehab]); await reload(p, { w: 390, h: 844, scale: 1 });
-      await job('checkin4', 'Answer the morning check-in (all four questions)', [['Answer all four questions', ['#morningCheck']], ['Save', ['#rdSave']]], (a, z) => JSON.stringify(z.readiness) !== JSON.stringify(a.readiness) || JSON.stringify(z.checks) !== JSON.stringify(a.checks) || JSON.stringify(z) !== JSON.stringify(a));
+      await job('checkin4', 'Answer the morning check-in (all four questions)', [['Answer all four questions', ['#morningCheck']],
+        // 23 Dec 2026: since QK's 22 Dec decision (only full answers count for weekly Recovery) Save keeps nothing until a
+        // slider is moved, so the job now moves all four, as a member does. One touch each.
+        ['Move the four sliders', async () => { for (const id of ['rdS', 'rdF', 'rdT', 'rdM']) await p.locator('#' + id).evaluate(el => { el.value = String(Math.min(+el.max || 5, (+el.value || 3) + 1)); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }); return 4; }],
+        ['Save', ['#rdSave']]], (a, z) => JSON.stringify(z.readiness) !== JSON.stringify(a.readiness) || JSON.stringify(z.checks) !== JSON.stringify(a.checks) || JSON.stringify(z) !== JSON.stringify(a));
       await p.evaluate(([K, v]) => { const S = JSON.parse(v); if (S.rehab) S.rehab.active = null; localStorage.setItem(K, JSON.stringify(S)); }, [KEY, withRehab]); await reload(p, { w: 390, h: 844, scale: 1 });
       await job('checkin', 'Answer the morning check-in (one tap)', [['OK (how do you feel today?)', ['#readyCard [data-feel=ok]']]], (a, z) => JSON.stringify(z) !== JSON.stringify(a));
       await job('breakfast', 'Log a usual breakfast', [['Nutrition tab', ['.tabs [data-tab=food]']], /* 22 Dec 2026 (design pass 2): the optional "Log a meal" tap is gone from this path; the usual-meal chips now sit at the top of Nutrition and are tapped directly. The job still has to add a meal to today's log. */ ['The usual breakfast chip', ['#foodQuick [data-qusual]', '#foodQuick [data-qyest]', '#foodQuick [data-qday]']]],
