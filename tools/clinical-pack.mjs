@@ -18,6 +18,7 @@ const SHEETS = [
   ['cycle.md', 'Menstrual cycle care', 'Gynaecologist; pharmacist for the pain-relief line'],
   ['mind.md', 'Mind and low-mood support', 'Clinical psychologist or therapist'],
   ['genes.md', 'Genes guide wording', 'Clinical geneticist; lawyer for UAE and Pakistan law'],
+  ['urdu-wording.md', 'Urdu wording', 'Urdu-speaking clinician'],
 ];
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const inline = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])_([^_]+)_(?=[\s).,;:]|$)/g, '$1<i>$2</i>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1 ($2)');

@@ -36,7 +36,7 @@ export const syncDue = (info = {}, now = Date.now(), minMs = 10 * 60e3) => canSy
 
 /** What to tell the person, for the status. */
 export function stepsHelp(status) {
-  if (status === 'web') return 'Steps come in by themselves in the Shred app for iPhone and Android, from Apple Health or Health Connect. A website can\'t read them.';
+  if (status === 'web') return 'Steps come in by themselves in the iPhone and Android app. A website can\'t read them.' /* 23 Dec 2026 (ease): 23 words to 15 */;
   if (status === 'empty') return healthStore() === 'android' ? 'No steps found yet. Open Health Connect and check your phone or watch app is sharing steps with it.' : 'No steps found. If you turned it off, allow it again: Settings → Health → Data Access & Devices → Shred → Steps.';
   if (status === 'permission') return 'Allow Shred to read your steps in Health Connect.';
   if (status === 'unavailable') return healthStore() === 'android' ? 'This phone needs the Health Connect app (from the Play Store) to share steps.' : 'Apple Health isn\'t available on this device.';
