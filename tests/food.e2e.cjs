@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // Food screen end to end: targets, search → sheet → log, bread families, places and "Add a place",
 // water, one-tap photo (mocked recognition server), and QK's weekly report.
 // Run: node tests/food.e2e.cjs [screenshot-dir]   (needs Playwright + Chromium)
@@ -830,9 +832,9 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(200);
   // Chat: the client messages QK (preview mode on this phone); Muhammad answers or hands over to QK.
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200);
-  // 19 Dec 2026 (journey brief §2 step 5): Talk to QK is the one entry on every screen; Muhammad is opened from it.
+  // 19 Dec 2026 (journey brief §2 step 5): Talk to Muhammad is the one entry on every screen; Muhammad is opened from it.
   await p.click('#talkBtn'); await p.waitForTimeout(400);
-  check('Talk to QK (on every screen) reaches Muhammad, labelled as the app\'s assistant', /Muhammad/.test(await p.textContent('#talkAssistant')) && /automated assistant/.test(await p.textContent('#talkAssistant')));
+  check('Talk to Muhammad (on every screen) reaches Muhammad, labelled as the app\'s assistant', /Muhammad/.test(await p.textContent('#talkAssistant')) && /automated assistant/.test(await p.textContent('#talkAssistant')));
   await p.click('#talkAssistant [data-talk-chat]');
   check('chat introduces Muhammad as QK\'s assistant', /Muhammad, QK's assistant/.test(await p.textContent('#chatNote')));
   check('mic languages: Urdu, English, Arabic…', /اردو/.test(await p.textContent('#chatMicLang')) && /العربية/.test(await p.textContent('#chatMicLang')));
@@ -900,7 +902,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('QK can switch Muhammad off for one client', !(await p.$eval('#ccOff', b => b.checked)));
   await p.fill('#ccStyle', 'Short, Roman Urdu, call them champ.'); await p.click('#ccSave'); await p.waitForTimeout(100);
   check('Muhammad\'s style saves', /Short, Roman Urdu/.test(await p.evaluate(() => localStorage.getItem('qk_demo_assistant'))));
-  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.click('#talkBtn'); await p.waitForTimeout(400); await p.click('#talkAssistant [data-talk-chat]'); await p.waitForTimeout(300); // 19 Dec 2026: via Talk to QK
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.click('#talkBtn'); await p.waitForTimeout(400); await p.click('#talkAssistant [data-talk-chat]'); await p.waitForTimeout(300); // 19 Dec 2026: via Talk to Muhammad
   check('client sees QK\'s own reply, labelled QK', /QK\s*Rest it 3 days/.test(await p.textContent('#chatThread')), (await p.textContent('#chatThread')).slice(-120));
   await p.click('#chatClose');
   await p.goto('https://shred.local/coach.html'); await p.waitForTimeout(800);

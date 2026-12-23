@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // Browser test: Help now and "What would help right now?" (js/helpnow-ui.js). One tap from Mind and from chat,
 // numbers as tel links, country switch, a tool then "Did this help?" (worse stops it), hide/restore, coach sharing off
 // by default. Run: NODE_PATH=<playwright> node tests/helpnow-ui.cjs
@@ -35,7 +37,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await p.click('[data-helpask]'); await p.waitForTimeout(300);
     check('"Let QK know" is honest: not yet seen by a person', /Not yet seen by a person/.test(await p.evaluate(() => document.getElementById('helpRoot').textContent)));
     // From chat.
-    /* 19 Dec 2026: Muhammad opens from Talk to QK (the floating button is retired) */ await p.click('#talkBtn'); await p.waitForTimeout(400); await p.click('#talkAssistant [data-talk-chat]'); await p.waitForTimeout(900);
+    /* 19 Dec 2026: Muhammad opens from Talk to Muhammad (the floating button is retired) */ await p.click('#talkBtn'); await p.waitForTimeout(400); await p.click('#talkAssistant [data-talk-chat]'); await p.waitForTimeout(900);
     await p.click('#chatSheet [data-chatgo="help"]'); await p.waitForTimeout(500);
     check('"Help now" is one tap from chat', await p.evaluate(() => document.getElementById('help').classList.contains('on') && document.getElementById('chatSheet').hidden));
     // A tool, then "Did this help?"

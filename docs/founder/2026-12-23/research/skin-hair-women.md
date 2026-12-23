@@ -30,7 +30,9 @@ Study details marked with a PMID were retrieved from PubMed. DOIs are given as l
 
 ## 1. "Weltrai": WellTra.AI and Twellr
 
-### 1.0 Which product is "Weltrai"? Unresolved
+### 1.0 Which product is "Weltrai"? Resolved: WellTra.AI (QK, 23 Dec 2026)
+
+QK confirmed on 23 Dec 2026 that he meant WellTra.AI. The text below is kept as written before his answer.
 
 No product spelled "Weltrai" was found. Two real products are close, and they do different things:
 
@@ -575,7 +577,7 @@ under-18s; Pakistan and UAE referral routes. "GP" is NHS wording and needs local
 
 ## 10. Could not verify
 
-- Which product the founder meant by "Weltrai". Unresolved by design.
+- Which product the founder meant by "Weltrai": resolved on 23 Dec 2026. He meant WellTra.AI.
 - Any FDA clearance behind WellTra's "FDA Approved" labels. The FDA database was not searched; web search found none in WellTra's or ABKO's name.
 - WellTra's rPPG supplier, SDK price, SDK licence terms, server location, and any accuracy data by skin tone or lighting.
 - WellTra on Google Play (page did not load) and on the Pakistan App Store (404).

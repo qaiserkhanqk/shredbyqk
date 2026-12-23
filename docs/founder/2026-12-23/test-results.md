@@ -52,8 +52,27 @@ All helpers share one browser, one test at a time. The queue was long all day.
 | `tests/something-changed.cjs` (existing; touched by today's hook) | **Passes: 20 of 20** |
 | `tests/twin-ui.cjs` (existing; touched by today's hook) | **Passes: 32 of 32** |
 | `tests/skin-entry-ui.cjs` (new) | **Passes: 43 of 43.** The first run was 42 of 43 and found a real fault: when the phone refuses "copy", the screen raised an error. Fixed and re-run |
-| `tests/voice-note-ui.cjs` (new) | **33 of 34.** The first run was 29 of 34. One real fault fixed (with the microphone refused, the typing box lost focus). Three were a fault in the test (it looked at a hidden Help button on another screen); corrected. **One step still fails:** after the test opens the chat and returns to Talk, the click on "Type it instead" times out. The button is on the page. The likely cause is the chat still sitting on top, but that was not confirmed. The checks after that step (the coach-absent card and the journal) did not run |
-| The other 159 existing browser tests | Not run in this round |
+| `tests/voice-note-ui.cjs` (new) | **43 of 43.** The first run was 29 of 34. One real fault fixed (with the microphone refused, the typing box lost focus). Three were a fault in the test (it looked at a hidden Help button on another screen); corrected. The last failing step was also a fault in the test: it opened the chat, never closed it, and then tried to tap a button underneath. The test now taps Close first and checks that the chat shut; the journal checks after it now run and pass |
+| The rest of the browser chain (166 files), evening of 23 Dec | **160 of 166 passed on the first run.** The six that did not are sorted in the next table |
+
+### The full browser chain, evening of 23 Dec
+
+Run one file at a time through the shared browser. The 166 files ran on the build before QK's eight answers. After the answers were merged, the 30 files they touch were run again on the final build.
+
+| File | What happened | Verdict |
+|---|---|---|
+| `cycle-ui-premenstrual` | 5 of 7 failed: the card did not show | **Fault in the test.** The card is a research feature and now needs her research permission. The test now checks it is hidden first, then allows research. Passes |
+| `home-context` | "recovery day: no walk goal push" failed | **Old fault in the test.** Since 22 Dec a rough check-in is an offer, not a silent change, so it no longer makes a recovery day by itself. The test now includes her tap on the offer. Passes |
+| `athlete-lab`, `train-personal`, `train-guards-ui` | The page did not load in 30 seconds | **Machine load.** All three passed when run again |
+| `first-screens` | 375×667, Training rest day: the button's bottom edge is 3 px under the tab bar (570 against 567) | **Old, known.** It is the "one button sits under the tab bar" item in the founder brief. Still open |
+| `studio-coach-ui` (not in the chain; run because the rename touched it) | 15 of 16; the tap on "ask about today's check-in" never lands | **Old fault.** It fails in the same place on this morning's starting build (6fe9ce11). Not caused by today's work. Not yet explained |
+| `e2e` (the long one, 379 checks) | Passed on the first run. On the final build it was run four times and stopped at a different place each time (page load, a tap, a timing check) | **Not confirmed on the final build.** The machine was under very heavy load from other sessions (load figure up to 95). No failure repeated. It needs one run on a quiet machine |
+
+A side effect found by this run: "Talk to Muhammad" is longer than "Talk to QK". On small phones it cut the wordmark and pushed the first screen down 9 px (`ux-journeys-1218`, `first-screens`). Fixed: on phone widths the button reads "Talk"; its spoken name is "Talk to Muhammad". `mobile-layout` 125 of 125, `talk-entry-ui` 38 of 38, `ux-journeys-1218` and `a11y` pass after the fix.
+
+Final-build counts: `skin-entry-ui` (with the new cycle-diary offer), `voice-note-ui`, `twin-ui`, `twin-lab-ui`, `decision-time`, `something-changed`, `onboarding-ui`, `food.e2e` and the 18 renamed files all pass.
+
+Unit chain on the final build: **599 of 600** (Dubai). The one failure is `domaintrain-perf`, a speed test (food search and the monthly report must finish inside a time limit). It fails only while the machine is loaded; it passed earlier today and none of that code changed. Section 12 files: **234 PASS, 54 GAP** (G moved from 27 to 28 with the button rename).
 
 What the 45 → 20 run confirmed, on screen: one dated decision for today; "Choose my minutes" under "Time is short"; the preview with Use, Keep, Change minutes and Why; nothing changes before Use; two taps make one change; Home shows the shorter day with Undo; it survives a restart, once; Undo restores the full session; the weekly plan and programme are untouched throughout; "sirf 25 minute hain" opens a 25-minute preview; 5 minutes is refused with the 20-minute floor; 90 minutes says the session already fits; no page errors.
 
@@ -61,7 +80,7 @@ What the 45 → 20 run confirmed, on screen: one dated decision for today; "Choo
 
 ## Not run
 
-- **Screenshots.** The matched set the brief asks for (Home, twin, voice, meal correction, skin, scalp, cycle privacy, training, restricted training, Mind, help, coach) was not captured. The browser was never free long enough.
+- **Screenshots: done, 14 screens**, in [screenshots/](screenshots/), taken on the final build at 390×844 by `tools/founder-shots-1223.cjs`. Home, the 20-minute sheet, Training, Nutrition, Longevity, skin and hair, scalp, Mind, Help, voice note, "talk to a person" with no coach, the body review consent, cycle privacy, restricted training. Not captured: a meal correction in progress (Nutrition is shown instead).
 - **Start-up and small-phone measurements.** Protocol written in [evidence/startup-protocol.md](evidence/startup-protocol.md); not measured.
 - **Native package build.** Not built. Nothing was installed on a phone.
 - **Anything on a real iPhone.** Voice recording with recognition, the camera, haptics: none checked on a device today.

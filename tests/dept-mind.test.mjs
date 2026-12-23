@@ -1,5 +1,7 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // Department check: mental wellbeing and Mind (launch department audit, 17 Dec 2026; docs/launch/department-checks.md).
-// Pins current behaviour only. Urgent support wins in every "Talk to QK" mode and in Muhammad's router, in English,
+// Pins current behaviour only. Urgent support wins in every "Talk to Muhammad" mode and in Muhammad's router, in English,
 // Roman Urdu and Urdu script, with no network; a person is offered, never required; nothing asks for disclosure.
 // Run: TZ=Asia/Dubai node tests/dept-mind.test.mjs
 import * as T from '../js/talk.js';

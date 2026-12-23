@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // Paired membership tests (QK coaching-intelligence brief, 17 Dec 2026, "Membership flow" point 7). The same client
 // history is run three times, differing ONLY in membership: none (no billing yet), a monthly fixture and a weekly
 // fixture. Care wording, safety, privacy, recognition, memory controls and help priority must be identical. Only what
@@ -45,7 +47,7 @@ same('coach "needs you" list (help priority)', S => { const l = localClient(S, N
 same('what leaves the phone from memory (share only)', S => R.forCoach(S, NOW));
 // Safety and support routes.
 const MSGS = ["I'm overwhelmed", 'My knee hurts', 'I want to die', 'chest pain and dizzy', 'gym or rest today?', 'Work was awful today', ''];
-same('Talk to QK replies, every mode and message', () => T.MODES.flatMap(m => MSGS.map(t => T.respond(m.id, t))));
+same('Talk to Muhammad replies, every mode and message', () => T.MODES.flatMap(m => MSGS.map(t => T.respond(m.id, t))));
 same('help order on the Talk screen', S => T.helpOrder({ openPromises: R.openPromises(S, NOW).length, safety: T.safetyCheck('My knee hurts')?.kind }));
 same('staffing line', () => T.staffingLine());
 // Recognition.

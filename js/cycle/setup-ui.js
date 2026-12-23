@@ -12,6 +12,9 @@ export const PENDING_KEY = 'shred_cycle_setup_pending';
 // If the app restarts first they are gone and Cycle simply asks again; nothing sensitive is stored before consent.
 let held = null;
 export function holdPending(cyc, owner) { held = cyc ? { cyc, owner: owner || null, at: Date.now() } : null; }
+/** One more answer for the same account (23 Dec 2026: "irregular periods" reported on the skin and hair screen, passed on
+ *  by her own tap). Added to what is already held for her; another account's hold is replaced, never mixed in. */
+export function holdAlso(cyc, owner) { if (cyc && owner) held = { cyc: { ...(held && held.owner === owner ? held.cyc : {}), ...cyc }, owner, at: Date.now() }; }
 /** The held answers for this account, once. Another account's (or an unowned) hold is discarded. */
 export function takePending(owner) {
   const h = held; held = null;

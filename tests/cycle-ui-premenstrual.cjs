@@ -40,6 +40,10 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
     { // flag on, with Zara
       const { c, p } = await page({ cycleTracking: true, premenstrualPatterns: true, companion: true });
       await seed(p); await p.reload(); await openCycle(p); await p.waitForTimeout(900);
+      // 23 Dec 2026 (master brief; QK 4.7 brief B1-2): the build switch alone is not research permission. The card is a
+      // research feature, so it stays hidden until she allows research in Cycle settings. Both halves are checked now.
+      check('flag on, no research permission yet: no premenstrual card', (await p.$('#cyPremenstrual')) === null);
+      await p.evaluate(() => document.querySelector('[data-act=researchYes]')?.click()); await p.waitForTimeout(700);
       const card = await text(p, '#cyPremenstrual');
       check('a few days before her period: her own pattern, with the counts', /3 of your last 3 cycles/.test(card) && /cravings/.test(card) && /sleep/.test(card), card.slice(0, 300));
       check('…worded as "may", with other causes named, and no labels or diet advice', /may/.test(card) && /stress/i.test(card) && !/binge|diet|calorie/i.test(card));

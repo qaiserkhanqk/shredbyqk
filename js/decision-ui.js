@@ -1,4 +1,4 @@
-// "I only have N minutes today": the one sheet Home, Training, Talk to QK and voice all open (QK master brief,
+// "I only have N minutes today": the one sheet Home, Training, Talk to Muhammad and voice all open (QK master brief,
 // 23 Dec 2026, section 06, first journey). The rules live in js/decision.js; this file only draws and hands taps over.
 //
 //   initDecision(ctx)   ctx from js/app.js: { S, persist, toast, openSheet, closeSheet, refresh, facts(), preview(mins), go(id) }
@@ -7,7 +7,7 @@
 //                       Keep my plan / Why. With no number it asks for one.
 //   undoTime()          back to the full session (Home's "Today was changed · Undo" calls it)
 //   paintHome()         one line under Home's next action when today was made shorter
-//   talkAnswer()        the three answers Talk to QK gives from the record
+//   talkAnswer()        the three answers Talk to Muhammad gives from the record
 // Everything is re-checked at the tap (js/decision.js applyTime), so a hold that arrives while the sheet is open
 // closes it and nothing starts.
 import * as D from './decision.js';

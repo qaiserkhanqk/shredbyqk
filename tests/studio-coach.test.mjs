@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // QK Studio: Coach, Help, Reader, Quran and Performance Lab (20 Dec 2026). Pure checks: the trial log keeps practice,
 // failed and accepted attempts apart; the Studio stylesheet is fully scoped and registered once; Help keeps its
 // numbers without Coach, AI or an account; the coach desk opens the Studio look only through the same gate.
@@ -83,9 +85,9 @@ check('Studio Help uses the same reviewed list and tel links', /H\.countriesFor\
 check('Studio Help never calls the assistant, the network or the paywall', !/assistant|fetch\(|paywall|membership|openAssistant/i.test(studioHelp));
 check('Studio Help offers few choices: one call block, one message, one grounding, one "let QK know"', (studioHelp.match(/class="card/g) || []).length === 4, (studioHelp.match(/class="card/g) || []).length);
 
-/* ---------- Coach: Ask QK wiring ---------- */
+/* ---------- Coach: Ask Muhammad wiring ---------- */
 const tui = read('js/talk-ui.js');
-check('Ask QK reads the account at answer time', /AQ\.answer\(X\.S, ask\.ref, \{ uid: uidNow\(\)/.test(tui) && /uid: \(\) => \(cloud\?\.signedIn \? cloud\.uid : null\)/.test(read('js/app.js')));
+check('Ask Muhammad reads the account at answer time', /AQ\.answer\(X\.S, ask\.ref, \{ uid: uidNow\(\)/.test(tui) && /uid: \(\) => \(cloud\?\.signedIn \? cloud\.uid : null\)/.test(read('js/app.js')));
 check('permission for a private record is for this question only', /ask\.allow = true; renderTalk\(\); \} return; \} \/\/ this question only; never stored/.test(tui) && /allow: false \};/.test(tui));
 check('Back returns through the app\'s own back stack', /const back = document\.querySelector\('#talk > \.back'\);\s*if \(back\) back\.click\(\)/.test(tui));
 check('day questions appear only for real records (no sample text)', /if \(meals\[0\]\)/.test(tui) && /stDayEmpty/.test(tui) && !/sample|example meal|lorem/i.test(tui.slice(tui.indexOf('function dayQuestions'), tui.indexOf('const ICON'))));

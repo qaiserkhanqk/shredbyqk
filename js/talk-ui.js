@@ -1,4 +1,4 @@
-// "Talk to QK" (#talk, from the top bar on every screen), "What QK remembers" and "Membership" (both in Me → Settings).
+// "Talk to Muhammad" (#talk, from the top bar on every screen), "What QK remembers" and "Membership" (both in Me → Settings).
 // Logic: js/talk.js, js/remember.js, js/membership.js (QK coaching-intelligence brief, 17 Dec 2026). Nothing here is
 // sent anywhere except a support request the client asks for (the existing js/dash.js path) and, at the next sync,
 // items the client chose to "Share with my coach" (js/sync.js withShared).
@@ -22,7 +22,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const OFFER = { help: 'Help now', person: 'Ask a person to get back to me', ask: 'Ask a person to get back to me', listen: 'Just listen for now', guard: 'Go easy on it today', rehab: 'Open Rehab' };
 
-/* ---------- Talk to QK ---------- */
+/* ---------- Talk to Muhammad ---------- */
 function promisesHTML(S, now) {
   const open = R.openPromises(S, now); if (!open.length) return '';
   return `<div class="card stack" id="talkPromises"><span class="eyebrow">What we promised you</span>${open.map(p => { const st = R.promiseStatus(p, now);
@@ -70,13 +70,13 @@ export function renderTalk() {
     ${replyHTML(last)}
     <div class="card stack" id="talkAssistant"><span class="eyebrow">The app's assistant</span><b>Muhammad</b>
       <p class="muted small" style="margin:0">Muhammad is the app's automated assistant, not a person. He replies straight away about food, training and where things are in the app. Type, or talk out loud.</p>
-      <div class="btn-row" style="flex-wrap:wrap"><button type="button" class="ghost" data-talk-chat>Chat with Muhammad</button><button type="button" class="ghost" data-talk-voice>Talk out loud</button></div></div>
+      <div class="btn-row" style="flex-wrap:wrap"><button type="button" class="ghost" data-talk-chat>Chat with Muhammad</button><button type="button" class="ghost" data-talk-voice>Speak and listen</button></div></div>
     <div id="voiceNoteCard"></div><p class="muted small" style="margin:0 4px" id="talkMemLine">${shared ? `Your coach sees ${shared} thing${shared > 1 ? 's' : ''} you chose to share.` : 'Your coach sees nothing you write here unless you choose to share it.'} <button type="button" class="linkbtn small" data-go="progress" data-scrollto="#rememberCard" id="talkManage">What QK remembers</button></p>`;
   renderVoiceNote(); // 23 Dec 2026: the voice-note card (js/voice-note-ui.js) is drawn into #voiceNoteCard
 }
 
-/* ---------- Ask QK from an item (QK Wellness Lab brief §11, 20 Dec 2026; logic js/askqk.js) ----------
-   Any screen can offer it with a button: <button data-askqk="meal:<entry id>">Ask QK</button> (kinds: meal, exercise
+/* ---------- Ask Muhammad from an item (QK Wellness Lab brief §11, 20 Dec 2026; logic js/askqk.js) ----------
+   Any screen can offer it with a button: <button data-askqk="meal:<entry id>">Ask Muhammad</button> (kinds: meal, exercise
    "<at>|<ex>", result "<test>@<at>", checkin "<YYYY-MM-DD>"). The button passes only that reference. The record is read
    here, after the account check (and, for results and check-ins, a tap on "Use this record" each time). "Back to …"
    returns through the app's own back stack to the same screen, scroll and focus, and puts back any unsaved typing. A
@@ -128,7 +128,7 @@ function askHTML() {
       ${a.missing.length ? `<div class="st-ask-missing" id="askMissing"><span class="st-eyebrow">Not on file</span><ul class="st-ask-list">${a.missing.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
       ${sec(AQ.SECTION.research, 'askResearch', `<ul class="st-ask-list">${res}</ul>`)}`;
   return `<div class="card stack st-ask" id="askQK" data-kind="${esc(ask.ref.kind)}" data-status="${esc(a.status)}">
-    <span class="st-eyebrow">Ask QK</span><h2 class="st-ask-title">${esc(KIND_TITLE[ask.ref.kind] || 'About this item')}</h2>
+    <span class="st-eyebrow">Ask Muhammad</span><h2 class="st-ask-title">${esc(KIND_TITLE[ask.ref.kind] || 'About this item')}</h2>
     <p class="st-badge" id="askAuto"><span aria-hidden="true">⚙︎</span> Automated · ${esc(a.automated)}</p>
     ${body}
     <p class="muted small" style="margin:0">QK never diagnoses or prescribes here. Something wrong in your record? Correct it where you logged it, and this answer changes with it.</p>
@@ -155,7 +155,7 @@ const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 function studioTalkHTML(S, now, st, shared) {
   const qs = dayQuestions(S, now);
   return `
-    <div class="st-coach-hero" id="stCoachHero"><div class="st-orb" aria-hidden="true"></div><h1 class="st-coach-title">Ask QK</h1>
+    <div class="st-coach-hero" id="stCoachHero"><div class="st-orb" aria-hidden="true"></div><h1 class="st-coach-title">Ask Muhammad</h1>
       <p class="st-sub">Answers come from your own records, with the working shown.</p></div>
     <div class="card stack st-help-first" id="talkSafety"><p class="small" style="margin:0"><b>In danger, or might hurt yourself?</b> Don't wait for a reply.</p>
       <button type="button" class="ghost sm" data-go="help">Help now</button></div>
@@ -167,7 +167,7 @@ function studioTalkHTML(S, now, st, shared) {
       : '<p class="st-note" id="stDayEmpty">Log a meal, a set or a check-in, and QK can answer about it here, with your numbers.</p>'}
     </section>
     <button type="button" class="st-askbar" data-talk-chat id="stAskBar"><span>Ask about meals, focus or training</span><span class="st-askbar-go" aria-hidden="true">→</span></button>
-    <p class="st-badge" id="stAssistNote">Automated · Muhammad is the app's assistant, not a person. <button type="button" class="linkbtn small" data-talk-voice>Talk out loud</button></p>
+    <p class="st-badge" id="stAssistNote">Automated · Muhammad is the app's assistant, not a person. <button type="button" class="linkbtn small" data-talk-voice>Speak and listen</button></p>
     <details class="card st-more" id="talkModesBox"><summary><b>Other ways QK can help</b></summary>
       <div class="stack" id="talkModes" style="margin-top:10px">
         <div class="chip-wrap" role="group" aria-label="How can QK help?">${T.MODES.map(m => `<button type="button" class="chip${m.id === mode ? ' on' : ''}" data-tmode="${m.id}" aria-pressed="${m.id === mode}">${esc(m.label)}</button>`).join('')}</div>
@@ -292,7 +292,7 @@ export function renderMembership() {
       <p class="muted small" style="margin:0">${esc(M.CHECKIN_NOTE)}</p></div>
     <div class="stack" id="memberChange"><span class="eyebrow">Change my membership</span>
       <p class="small" style="margin:0">${esc(M.changeText(S))}</p>
-      <button type="button" class="ghost sm" id="memberAsk">Ask QK about my membership</button></div>
+      <button type="button" class="ghost sm" id="memberAsk">Ask Muhammad about my membership</button></div>
     <div class="stack" id="memberRoutes"><span class="eyebrow">Always here</span>
       <p class="small" style="margin:0">Help, pausing, cancelling and your data never need a sales call.</p>
       <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="ghost sm" data-memroute="help">Get help now</button><button type="button" class="ghost sm" data-memroute="pause">Pause or cancel</button><button type="button" class="ghost sm" data-memroute="export">Export my data</button></div></div>`;
@@ -301,7 +301,7 @@ export function renderMembership() {
 export function initTalk(x) {
   X = x;
   document.addEventListener('click', e => {
-    // One support entry (19 Dec 2026): Muhammad and the coach's messages are opened from Talk to QK.
+    // One support entry (19 Dec 2026): Muhammad and the coach's messages are opened from Talk to Muhammad.
     const q = e.target.closest?.('[data-askqk],[data-askback],#askAllow');
     if (q) {
       if (q.id === 'askAllow') { if (ask) { ask.allow = true; renderTalk(); } return; } // this question only; never stored

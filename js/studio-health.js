@@ -213,7 +213,7 @@ function brainPage(box, ctx, again) {
     <div class="st-card" data-st="energy"><p class="st-eyebrow">Mental energy</p>${sel.energyWord ? `<p class="st-value">${esc(sel.energyWord)}</p><p class="st-note">You rated (Low, Steady or High)</p>` : '<p class="st-note">Not rated</p>'}</div>
   </div>
   <button type="button" class="st-row st-log" data-stfocus="#moodMind"><span><b>Daily check-in</b><br><span class="st-note">${mood ? 'Done today: change it below' : 'Mood and energy, under 15 seconds'}</span></span><span aria-hidden="true">↗</span></button>
-  ${mood?.day ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="checkin:${esc(mood.day)}">Ask QK about today's check-in</button>` : ''}
+  ${mood?.day ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="checkin:${esc(mood.day)}">Ask Muhammad about today's check-in</button>` : ''}
   <button type="button" class="st-ghost" data-st="neuron" aria-expanded="false">How nerve cells signal</button>
   <div data-st="neuron-host" hidden></div>
   <p class="st-help"><button type="button" class="st-cta st-urgent" data-stgo="help">Help now</button><span class="st-note">Phone numbers and steps, no AI needed.</span></p>`;
@@ -296,7 +296,7 @@ const qv = r => `${r.q ? esc(r.q) + ' ' : ''}${r.value ?? '–'} ${esc(r.unit)}`
 const rowHTML = r => `<li class="st-result"><span><b>${esc(r.name)}</b> <span data-st="value">${qv(r)}</span></span>
   <span class="st-note">Reference: ${esc(r.ref)}${r.where && r.where !== 'within' ? ` · ${r.where === 'above' ? 'above' : 'below'} your lab's range` : ''} · ${esc(fmtDay(r.date))}${r.stale ? ' · older than a year' : ''}</span>
   <span class="st-note">${esc(r.confirmed)} · ${esc(r.clinician)} · ${esc(r.source)}</span>
-  ${r.id && r.at != null ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="result:${esc(r.id)}@${esc(String(r.at))}">Ask QK about this result</button>` : ''}</li>`; // 20 Dec 2026 (area gaps): reference only (js/askqk.js); QK asks permission first
+  ${r.id && r.at != null ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="result:${esc(r.id)}@${esc(String(r.at))}">Ask Muhammad about this result</button>` : ''}</li>`; // 20 Dec 2026 (area gaps): reference only (js/askqk.js); QK asks permission first
 const unreadableHTML = rows => `<h4 class="st-h4">Needs checking</h4><ul class="st-list" data-st="unreadable">${rows.map(r => `<li><b>${esc(r.name)}</b><span class="st-note">${esc(r.why)}</span></li>`).join('')}</ul>`;
 function regionHTML(reg, ctx) {
   if (reg.id === 'lungs') return `<div class="st-card" data-st="lungs"><h3 class="st-h3">Lungs</h3><p>Lung function not assessed.</p><p class="st-note">No lung test (such as spirometry) is saved. Blood results do not measure the lungs.</p></div>`;

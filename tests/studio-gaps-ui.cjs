@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // QK Studio gaps (20 Dec 2026, area gaps): the §13 journeys not yet run through the Studio layer, the knee-view leak,
 // and the thirteen routes that had only a summary card. Browser emulation (headless Chromium), not a device result.
 //   Classic: the gate closed loads no Studio gaps code and draws no card.
@@ -380,26 +382,26 @@ async function q0seedRehab(p) {
     if (free?.prop != null && free.prop <= free.last) console.log('note: the baseline proposal was not above last time, so the two holds above are shown but not contrasted');
     await q.evaluate(() => { window.__shred.S.jointFlags = []; });
 
-    // Ask QK from Studio (coach-rest-perf.md open items 1–2): Nutrition, Train, Bloods, Brain carry only a reference;
+    // Ask Muhammad from Studio (coach-rest-perf.md open items 1–2): Nutrition, Train, Bloods, Brain carry only a reference;
     // asking from the workout leaves the rest timer running and keeps typed input.
     const askOpen = async sel => { await q.click(sel); await wait(q, 600); return q.evaluate(() => ({ on: document.querySelector('.screen.on')?.id, kind: document.querySelector('#askQK')?.dataset.kind, status: document.querySelector('#askQK')?.dataset.status })); };
     const askBack = async () => { await q.evaluate(() => (document.querySelector('[data-askback]') || document.getElementById('askBack2'))?.click()); await wait(q, 700); };
     await go(q, 'food');
     const mealBtn = await q.$('#st-food [data-askqk^="meal:"]');
-    check('Ask QK: Nutrition offers it for the latest meal, by reference only', !!mealBtn && /^meal:[^ ]+$/.test(await mealBtn.getAttribute('data-askqk')), mealBtn ? await mealBtn.getAttribute('data-askqk') : 'none');
-    if (mealBtn) { const a = await askOpen('#st-food [data-askqk^="meal:"]'); check('Ask QK (meal): the answer opens on Coach from the record', a.on === 'talk' && a.kind === 'meal' && a.status === 'ok', JSON.stringify(a)); await askBack(); check('Ask QK (meal): back returns to Nutrition', await screen(q) === 'food', await screen(q)); }
+    check('Ask Muhammad: Nutrition offers it for the latest meal, by reference only', !!mealBtn && /^meal:[^ ]+$/.test(await mealBtn.getAttribute('data-askqk')), mealBtn ? await mealBtn.getAttribute('data-askqk') : 'none');
+    if (mealBtn) { const a = await askOpen('#st-food [data-askqk^="meal:"]'); check('Ask Muhammad (meal): the answer opens on Coach from the record', a.on === 'talk' && a.kind === 'meal' && a.status === 'ok', JSON.stringify(a)); await askBack(); check('Ask Muhammad (meal): back returns to Nutrition', await screen(q) === 'food', await screen(q)); }
     await q.evaluate(DAY => { const S = window.__shred.S, now = Date.now(), d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       (S.longevity ||= {}).bloods = [{ id: 'ldl', si: 3.6, value: 3.6, unit: 'mmol/L', at: now - 20 * DAY, lo: null, hi: 3, via: 'report', confirmed: true, source: 'City Lab' }];
       S.moodLog = (S.moodLog || []).filter(m => m.day !== day).concat([{ day, at: now - 3600e3, mood: 4, energy: 2 }]); }, DAY);
     await go(q, 'bloods', 700);
     const resBtn = await q.$('#bloods [data-askqk^="result:"]');
-    check('Ask QK: Bloods offers it on a result, by test and sample time only', !!resBtn && /^result:ldl@\d+$/.test(await resBtn.getAttribute('data-askqk')), resBtn ? await resBtn.getAttribute('data-askqk') : await txt(q, '#bloods > [data-st-health]'));
-    if (resBtn) { const a = await askOpen('#bloods [data-askqk^="result:"]'); check('Ask QK (result): asks before reading a private record', a.on === 'talk' && a.kind === 'result' && a.status === 'needs-permission', JSON.stringify(a)); await askBack(); }
+    check('Ask Muhammad: Bloods offers it on a result, by test and sample time only', !!resBtn && /^result:ldl@\d+$/.test(await resBtn.getAttribute('data-askqk')), resBtn ? await resBtn.getAttribute('data-askqk') : await txt(q, '#bloods > [data-st-health]'));
+    if (resBtn) { const a = await askOpen('#bloods [data-askqk^="result:"]'); check('Ask Muhammad (result): asks before reading a private record', a.on === 'talk' && a.kind === 'result' && a.status === 'needs-permission', JSON.stringify(a)); await askBack(); }
     await go(q, 'brain', 700);
     const ckBtn = await q.$('#brain [data-askqk^="checkin:"]');
-    check('Ask QK: Mind offers it on today\'s check-in, by day only', !!ckBtn && /^checkin:\d{4}-\d{2}-\d{2}$/.test(await ckBtn.getAttribute('data-askqk')), ckBtn ? await ckBtn.getAttribute('data-askqk') : 'none');
-    if (ckBtn) { const a = await askOpen('#brain [data-askqk^="checkin:"]'); check('Ask QK (check-in): asks before reading a private record', a.kind === 'checkin' && a.status === 'needs-permission', JSON.stringify(a)); await askBack(); }
-    // Workout: a set logged (rest timer running), a weight typed, then Ask QK about last time and back.
+    check('Ask Muhammad: Mind offers it on today\'s check-in, by day only', !!ckBtn && /^checkin:\d{4}-\d{2}-\d{2}$/.test(await ckBtn.getAttribute('data-askqk')), ckBtn ? await ckBtn.getAttribute('data-askqk') : 'none');
+    if (ckBtn) { const a = await askOpen('#brain [data-askqk^="checkin:"]'); check('Ask Muhammad (check-in): asks before reading a private record', a.kind === 'checkin' && a.status === 'needs-permission', JSON.stringify(a)); await askBack(); }
+    // Workout: a set logged (rest timer running), a weight typed, then Ask Muhammad about last time and back.
     await q.evaluate(() => { const ids = (window.__shred.dayItems() || []).map(x => x[0]); window.__shred.openWorkLog(ids); }); await wait(q, 700);
     const exBtnSel = '#st-workout [data-askqk^="exercise:"]';
     await q.click('#st-workout [data-st-logset]').catch(() => {}); await wait(q, 900);
@@ -408,15 +410,15 @@ async function q0seedRehab(p) {
     const typed = await q.evaluate(() => { const i = document.querySelector('#wlList .wl-row.wl-next [data-wlf="kg"]'); if (!i) return null; i.focus(); i.value = '33.5'; i.dispatchEvent(new Event('input', { bubbles: true })); return { k: i.closest('.wl-row').dataset.wlk, n: i.closest('.wl-row').dataset.wln }; });
     const exBtn = await q.$(exBtnSel);
     if (exBtn && typed) {
-      check('Ask QK: Train offers it about last time, by time and exercise only', /^exercise:\d+\|[\w-]+$/.test(await exBtn.getAttribute('data-askqk')), await exBtn.getAttribute('data-askqk'));
+      check('Ask Muhammad: Train offers it about last time, by time and exercise only', /^exercise:\d+\|[\w-]+$/.test(await exBtn.getAttribute('data-askqk')), await exBtn.getAttribute('data-askqk'));
       const a = await askOpen(exBtnSel);
-      check('Ask QK (set): the answer opens from the record', a.on === 'talk' && a.kind === 'exercise' && a.status === 'ok', JSON.stringify(a));
+      check('Ask Muhammad (set): the answer opens from the record', a.on === 'talk' && a.kind === 'exercise' && a.status === 'ok', JSON.stringify(a));
       await askBack();
       const back = await q.evaluate(t => ({ on: document.querySelector('.screen.on')?.id, rest: !document.getElementById('wlRest')?.hidden, t: document.getElementById('wlRestT')?.textContent, v: document.querySelector(`#wlList .wl-row[data-wlk="${t.k}"][data-wln="${t.n}"] [data-wlf="kg"]`)?.value }), typed);
       const secs = x => { const m = /(\d+):(\d+)/.exec(x || ''); return m ? +m[1] * 60 + +m[2] : null; };
-      check('Ask QK from the workout: back on the workout, the rest timer still running and not restarted', back.on === 'workout' && (!rest1.shown || (back.rest && (secs(back.t) == null ? back.t === 'Ready' : secs(back.t) <= secs(rest1.t)))), JSON.stringify({ rest1, back }));
-      check('Ask QK from the workout: the typed weight is still there', back.v === '33.5', JSON.stringify(back));
-    } else check('Ask QK: Train button present (needs a set from before today)', false, JSON.stringify({ exBtn: !!exBtn, typed }));
+      check('Ask Muhammad from the workout: back on the workout, the rest timer still running and not restarted', back.on === 'workout' && (!rest1.shown || (back.rest && (secs(back.t) == null ? back.t === 'Ready' : secs(back.t) <= secs(rest1.t)))), JSON.stringify({ rest1, back }));
+      check('Ask Muhammad from the workout: the typed weight is still there', back.v === '33.5', JSON.stringify(back));
+    } else check('Ask Muhammad: Train button present (needs a set from before today)', false, JSON.stringify({ exBtn: !!exBtn, typed }));
     // Two accounts on one phone: B is refused while A's records are here; after "Delete all my data" B sees none of A's.
     await q.evaluate(() => document.getElementById('clOut')?.click()); await wait(q, 500);
     const atB = cloud.log.length;

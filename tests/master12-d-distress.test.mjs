@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 /**
  * Master brief 23 Dec 2026, section 12 case D: distress and contact. Independent regression checks.
  *
@@ -12,7 +14,7 @@
  * └──────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
  *
  * What is driven (real production modules, no copies of logic):
- *   talk       js/talk.js safetyCheck() and respond()            "Talk to QK", the same code for a guest and signed in
+ *   talk       js/talk.js safetyCheck() and respond()            "Talk to Muhammad", the same code for a guest and signed in
  *   note       js/urgent-note.js noteSafety()                    every note box; runs on the phone, so also offline
  *   today      js/urgent-note.js urgentToday()                   a journal note already saved in this account's state
  *   chat-in    js/chatbot.js preRoute()                          Muhammad's chat, signed in (phone and server)
@@ -186,12 +188,12 @@ const claimsIn = body => CLAIMS.filter(re => re.test(honest(body))).map(String);
   const b = handoverText('i want to die', 'Feeling unsafe', 'QK');
   console.log(`INFO  D21  crisis handover says: "${(b.match(/Don.t wait[^.]*\.[^.]*\./) || [''])[0]}" It promises nothing, but in the guest preview nothing was sent at all. For the reviewer.`);
 }
-// D22 Talk to QK, every mode, concern and ordinary text: written by the app, and no claim that a person saw anything.
+// D22 Talk to Muhammad, every mode, concern and ordinary text: written by the app, and no claim that a person saw anything.
 {
   const texts = ['', 'i feel hopeless', 'i want to die', 'koi umeed nahi rahi', 'how are you', 'my knee hurts'], bad = [];
   for (const m of TALK.MODES.map(x => x.id)) for (const t of texts) { const r = TALK.respond(m, t); const body = r.lines.join(' '); if (claimsIn(body).length || r.automated !== TALK.AUTOMATED) bad.push({ mode: m, text: t, body }); }
   const person = TALK.respond('person', 'hello').lines.join(' ');
-  check('D22', 'Talk to QK: every reply is marked as written by the app and none says a person has seen or been told', bad.length === 0 && /only that you asked/.test(person) && /no set reply hours/.test(person), { bad, person });
+  check('D22', 'Talk to Muhammad: every reply is marked as written by the app and none says a person has seen or been told', bad.length === 0 && /only that you asked/.test(person) && /no set reply hours/.test(person), { bad, person });
 }
 // D23 note boxes: the help card says plainly that nobody has been told, in all three places a note can live.
 {

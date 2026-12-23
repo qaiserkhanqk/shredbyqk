@@ -1,5 +1,7 @@
-// QK Studio: Coach (Ask QK), Help, Reader, Quran and Performance Lab in the real app (20 Dec 2026; brief §11, §13).
-// Coach journey (§13): from a meal, Ask QK answers in three separate sections from the person's own dated record; a
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
+// QK Studio: Coach (Ask Muhammad), Help, Reader, Quran and Performance Lab in the real app (20 Dec 2026; brief §11, §13).
+// Coach journey (§13): from a meal, Ask Muhammad answers in three separate sections from the person's own dated record; a
 // correction changes the answer; missing evidence is said; a private record needs a tap every time; another account's
 // item opens nothing; "Back" returns to the same screen with the unsaved typing; Help works with no network, no
 // assistant and no account. Regression journey: old deep links, account recovery (email code), urgent help, data
@@ -84,9 +86,9 @@ const seed = p => p.evaluate(() => {
 
     // From a meal on Nutrition, with unsaved typing, then back.
     await A.p.evaluate(() => window.__shred.tab('food', 'tab')); await wait(A.p, 500);
-    // 20 Dec 2026: the Nutrition page is another helper's; until its own Ask QK buttons are merged, this test adds one
+    // 20 Dec 2026: the Nutrition page is another helper's; until its own Ask Muhammad buttons are merged, this test adds one
     // button with the documented attribute (data-askqk="meal:<entry id>") to drive the shared handler.
-    await A.p.evaluate(() => { const bt = document.createElement('button'); bt.type = 'button'; bt.id = 'tAskMeal'; bt.dataset.askqk = 'meal:tmeal1'; bt.textContent = 'Ask QK'; document.querySelector('#food').prepend(bt); });
+    await A.p.evaluate(() => { const bt = document.createElement('button'); bt.type = 'button'; bt.id = 'tAskMeal'; bt.dataset.askqk = 'meal:tmeal1'; bt.textContent = 'Ask Muhammad'; document.querySelector('#food').prepend(bt); });
     await A.p.fill('#foodSearch', 'do roti aur'); await wait(A.p, 200);
     await A.p.click('#tAskMeal'); await wait(A.p, 600);
     check('ask: opens on the Coach screen', await screen(A.p) === 'talk', await screen(A.p));

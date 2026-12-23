@@ -29,7 +29,7 @@ import { pin, isStale, stampFor } from './owner.js';
 import { optionalHeld } from './motivate.js'; // a chosen pause holds optional reminders (decision I) // a request belongs to the account it started for (20 Dec 2026)
 import * as VT from './voicetier-ui.js'; // English voice: sure / did you mean / not caught (js/voicetier.js)
 import { prepareVocab, hardHints } from './voicevocab.js'; // iOS 17+: the dish list as the recogniser's custom vocabulary
-// Photo, menu and label reading and "Ask QK's AI" go to the AI server (Gemini by default): adults only (js/aigate.js).
+// Photo, menu and label reading and "Ask Muhammad's AI" go to the AI server (Gemini by default): adults only (js/aigate.js).
 const photoOK = () => !!PHOTO_CONFIG.endpoint && aiAllowed() && !cloudFoodState().off;
 const photoMinor = () => !!PHOTO_CONFIG.endpoint && !aiAllowed();
 import { lookupBarcode, loadSaved, canScan, scanFrom, canScanNative, scanNative } from './barcode.js';
@@ -253,10 +253,10 @@ export function initFood(c) {
       const q = $('#foodSearch').value, left = parseMeal(q).unknown.join(', ');
       e.target.closest('#mealAskAI').textContent = 'Asking…';
       askText(left).then(found => {
-        if (!found.length) { ctx.toast('QK’s AI didn’t recognise that either. Try searching for it.'); return renderResults(); }
+        if (!found.length) { ctx.toast('Muhammad didn’t recognise that either. Try searching for it.'); return renderResults(); }
         aiExtra = { q, items: found.map(it => ({ ref: { t: 'dish', id: it.dish }, opts: { servings: it.servings, meat: it.meat, oil: it.oil }, name: N.DISH[it.dish].name })) };
         renderResults();
-      }).catch(() => { ctx.toast('Couldn’t reach QK’s AI.'); renderResults(); });
+      }).catch(() => { ctx.toast('Couldn’t reach Muhammad.'); renderResults(); });
       return;
     }
     if (e.target.closest('#mealRemove') && (removePending?.length || addPending?.length)) {
@@ -987,7 +987,7 @@ function futureLog(t) {
 }
 /* ---------- Added 2026-12-05 (MyFitnessPal ease, MacroFactor science): docs/research/nutrition-compare-2026-12-05.md ---------- */
 // The viewed day's targets: training-day calories and planned big meals applied to the normal targets (js/foodplus.js).
-// 21 Dec 2026 (QK 4.7 brief B1-4): the one date-aware rule (js/food-target.js targetOn), shared with Ask QK, the
+// 21 Dec 2026 (QK 4.7 brief B1-4): the one date-aware rule (js/food-target.js targetOn), shared with Ask Muhammad, the
 // voice/chat food line and the Training screen's figures. A training day is a scheduled day or a finished session,
 // never any raw set (a warm-up used to add the training-day calories).
 function dayT(days = viewDays) { F(); return FTG.targetOn(ctx.S, FP.dayKey(Date.now() - days * DAYMS), Date.now()); }
@@ -1390,7 +1390,7 @@ function renderResults() {
           <button type="button" class="linkbtn del" data-mealdel="${i}" aria-label="Take off ${esc(it.name)}">✕</button></div>`).join('')}</div>
         ${mealPending.people > 1 ? `<p class="muted small" style="margin:0">Shared by ${mealPending.people}: dishes from the pot are divided by ${mealPending.people}; rotis and pieces you counted are yours.</p>` : ''}
         ${tierRes ? VT.html(tierRes) + (tierRes.places.length ? `<p class="muted small" style="margin:0">Read as a place, not a food: ${tierRes.places.map(esc).join(', ')}</p>` : '') : ''}
-        ${m.unknown.length ? `<p class="muted small" style="margin:0">Didn’t catch: ${[...new Set(m.unknown)].map(esc).join(', ')}${photoOK() ? ` · <button type="button" class="linkbtn" id="mealAskAI">Ask QK’s AI</button>` : ''}</p>` : ''}
+        ${m.unknown.length ? `<p class="muted small" style="margin:0">Didn’t catch: ${[...new Set(m.unknown)].map(esc).join(', ')}${photoOK() ? ` · <button type="button" class="linkbtn" id="mealAskAI">Ask Muhammad</button>` : ''}</p>` : ''}
         ${kept.length ? `<div class="plate-meal" role="group" aria-label="Which meal?"><span class="small muted">${tr('Which meal?')}</span><div class="chips-scroll">${mealList().map(ml => { const on = ml === (plateMeal || addTarget || nowMeal()); return `<button type="button" class="mchip${on ? ' on' : ''}" data-platemeal="${esc(ml)}" aria-pressed="${on}">${esc(tr(ml))}</button>`; }).join('')}</div></div>` : ''}
         ${kept.length ? `<button type="button" class="cta" id="mealAddAll">${tr('Log it')} · ${fmt(tot)} kcal</button>` : tierRes?.ask.length ? '' : `<p class="muted small" style="margin:0">${tr('Everything is taken off. Clear the search to start again.')}</p>`}</div>`;
     }

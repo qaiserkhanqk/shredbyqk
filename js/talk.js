@@ -1,4 +1,4 @@
-// "Talk to QK": four ways to be supported, from every core screen (QK coaching-intelligence brief, 17 Dec 2026,
+// "Talk to Muhammad": four ways to be supported, from every core screen (QK coaching-intelligence brief, 17 Dec 2026,
 // section C "Listen, remember, respond", point 3). Pure: no DOM, network or clock reads. The screen is js/talk-ui.js.
 //
 //  • Just listen: one sentence of acknowledgement, no solutions, no suggestions.

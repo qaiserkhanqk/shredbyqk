@@ -37,7 +37,7 @@ export const ROUTE_TITLE = Object.freeze({
   reader: 'Quran', quran: 'Quran memory', report: 'Week in review', board: 'Leaderboard', hybrid: 'Hybrid',
   perflab: 'Performance Lab', lab: 'Biomechanics Lab', skin: 'Skin', skinroutine: 'Skin routine', skincheck: 'Skin check',
   braincheck: 'Brain and mood check', senses: 'Mouth, eyes and ears', hearing: 'Listening practice', gut: 'Gut', hair: 'Hair',
-  scalp: 'Scalp photos', bloods: 'Blood results', help: 'Help now', talk: 'Talk to QK', family: 'Family history',
+  scalp: 'Scalp photos', bloods: 'Blood results', help: 'Help now', talk: 'Talk to Muhammad', family: 'Family history',
   bodycomp: 'Body composition', fitage: 'Fitness Age', vitals: 'Body check', calm: 'Sukoon', cycle: 'Cycle',
   gait: 'Movement tests', combine: 'Performance tests', scan: 'Body scan', rehab: 'Rehab', workout: 'Workout',
 });

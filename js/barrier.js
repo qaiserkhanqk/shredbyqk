@@ -320,7 +320,7 @@ export function welcomeBack(S, now = Date.now()) {
   const gap = daysAwayKey(last, now);
   if (!isReturn(gap) || S?.barrier?.welcomed === last) return null;
   if (!mayAsk(S, 'welcome', now)) return null;
-  return { last, line: 'Welcome back. What fits this week?', options: [{ id: 'same', label: 'Same as before' }, { id: 'fewer', label: 'Fewer days for now' }, { id: 'coach', label: 'Talk to QK' }] };
+  return { last, line: 'Welcome back. What fits this week?', options: [{ id: 'same', label: 'Same as before' }, { id: 'fewer', label: 'Fewer days for now' }, { id: 'coach', label: 'Talk to Muhammad' }] };
 }
 export const welcomed = (S, last) => { S.barrier = { ...(S.barrier || {}), welcomed: last }; };
 /** Done but disliked, twice in two weeks: ask what to change. Completion alone is never called a success. */
@@ -331,7 +331,7 @@ export function fitCheck(S, now = Date.now()) {
   if (s.disliked < BARRIER.dislikeMin) return null;
   if (!mayAsk(S, 'fit', now)) return null;
   return { line: 'You\'ve been getting the sessions done, but you said they haven\'t felt right. What would you change?',
-    options: [{ id: 'exercises', label: 'The exercises' }, { id: 'time', label: 'How long they take' }, { id: 'days', label: 'Which days' }, { id: 'coach', label: 'Talk to QK' }] };
+    options: [{ id: 'exercises', label: 'The exercises' }, { id: 'time', label: 'How long they take' }, { id: 'days', label: 'Which days' }, { id: 'coach', label: 'Talk to Muhammad' }] };
 }
 /** The person reached their goal: reflect it, offer a choice, never a sale or a deficit. */
 export const GOAL_DONE = Object.freeze({ line: 'You\'ve reached the goal you set. What would feel useful now?',

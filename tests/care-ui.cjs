@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // Check-ins in the real app (js/care.js): one a day on Home, chat memory, rehab plan vs doctor, labs in the daily slot,
 // pause, and the switch in Make it yours. Separate from tests/e2e.cjs so these run even when an earlier step there breaks.
 // Run: node tests/care-ui.cjs   (needs Playwright; NODE_PATH=…/node_modules)
@@ -55,7 +57,7 @@ const DAY = 864e5;
     // 4. Chat: what they type is remembered.
     // 2026-12-12: Home is taller now (the #laterQ card), so tapping the check-in scrolls down and the chat button slides away; scroll back up as a user would.
     await p.evaluate(() => { scrollTo(0, 400); scrollTo(0, 0); }); await p.waitForTimeout(200);
-    /* 19 Dec 2026: Muhammad opens from Talk to QK (the floating button is retired) */ await p.click('#talkBtn'); await p.waitForTimeout(400); await p.click('#talkAssistant [data-talk-chat]'); await p.waitForTimeout(300);
+    /* 19 Dec 2026: Muhammad opens from Talk to Muhammad (the floating button is retired) */ await p.click('#talkBtn'); await p.waitForTimeout(400); await p.click('#talkAssistant [data-talk-chat]'); await p.waitForTimeout(300);
     await p.fill('#chatText', 'I have a match on Saturday'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(900);
     check('chat: "match on Saturday" is remembered for a follow-up', (await read()).care.heard.some(h => h.kind === 'event' && h.what === 'match'));
     await p.goto('https://shred.local/'); await p.waitForTimeout(500);

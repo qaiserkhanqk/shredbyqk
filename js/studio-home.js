@@ -196,7 +196,7 @@ function food() {
       <p class="st-note">A photo is only an estimate: you check it before anything is saved.</p></div>
     <p class="st-note st-supp">${esc(g?.sentence || '')} <button type="button" class="st-ghost st-quiet" data-st-supp>Supplements</button></p>
     <p class="st-note">${tot?.items?.length ? `${tot.items.length} item${tot.items.length === 1 ? '' : 's'} in today's diary, below.` : 'Nothing logged yet today.'}${tot?.unknown ? ` ${tot.unknown} without calorie data (not counted).` : ''}</p>
-    ${askMeal ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="meal:${esc(askMeal.id)}">Ask QK about ${esc(askMeal.name)}</button>` : ''}`; // 20 Dec 2026 (area gaps): reference only (js/askqk.js)
+    ${askMeal ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="meal:${esc(askMeal.id)}">Ask Muhammad about ${esc(askMeal.name)}</button>` : ''}`; // 20 Dec 2026 (area gaps): reference only (js/askqk.js)
   el.onclick = e => {
     if (e.target.closest('[data-st-log]')) { const sh = $('#stLogSheet'), b = e.target.closest('[data-st-log]'); sh.hidden = !sh.hidden; b.setAttribute('aria-expanded', String(!sh.hidden));
       if (!sh.hidden) { openRecent(); } return; }
@@ -256,7 +256,7 @@ function setCard(n, u, where) {
     <div class="st-btns"><button type="button" class="st-ghost" data-st-busy>Equipment unavailable</button><button type="button" class="st-ghost" data-st-hurt>This hurts</button></div>
     ${vid ? `<div class="st-clip" data-st-clipbox>${clipFor === n.id ? `<video src="${esc(vid)}" controls playsinline muted preload="none" aria-label="${esc(n.name)} technique clip"></video>` : `<button type="button" class="st-ghost st-quiet" data-st-clip>Watch the technique clip</button>`}
       <p class="st-note"><a href="${VIDEO_CREDIT.url}" target="_blank" rel="noopener">${VIDEO_CREDIT.text}</a></p></div>` : ''}
-    ${n.last?.at != null ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="exercise:${esc(String(n.last.at))}|${esc(n.id)}">Ask QK about last time</button>` : ''}
+    ${n.last?.at != null ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="exercise:${esc(String(n.last.at))}|${esc(n.id)}">Ask Muhammad about last time</button>` : ''}
     <p class="st-note">Rest timing is a guide. Take the time you need.</p></div>`;
 }
 function setClicks(e, n, where, row) {

@@ -18,7 +18,7 @@ export const SAVED_LINE = 'Saved on this phone.';
 const first = n => String(n || '').trim().split(' ')[0];
 /**
  * { label, line } for a composer. ctx: { coachName, shared (a check-in note a coach can read), live (signed in with a
- * coach), kept: false (the words are not saved at all, as on Talk to QK) }
+ * coach), kept: false (the words are not saved at all, as on Talk to Muhammad) }
  */
 export function kind(k, { coachName = '', shared = false, live = false, kept = true } = {}) {
   const c = first(coachName), coach = c ? `Your coach ${c}` : 'Your coach';

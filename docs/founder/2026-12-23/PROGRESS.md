@@ -23,8 +23,8 @@ Last updated at the end of the round, 23 December 2026.
 | "I only have 20 minutes" journey | built; passes in a browser, 23 of 23 (first run found one wording fault, fixed) | `test-results.md` |
 | Coach sees the shorter day | built, unit tested | `brainForSync` |
 | Private skin and hair entry, comparison guard, visit summary | built, unit tested; passes in a browser, 43 of 43 (first run found one fault, fixed) | `evidence/skin-hair-trace.md` |
-| Voice notes, one assistant policy, journal bounds | built, unit tested; browser 33 of 34; one step (return from chat to Talk) still times out, cause not confirmed; no phone check | `evidence/assistant-trace.md` |
-| Section 12 regression files A to H | 233 PASS, 55 GAP (was 213 and 75 when first counted) | `evidence/section12-regressions.md`, `test-results.md` |
+| Voice notes, one assistant policy, journal bounds | built, unit tested; browser 43 of 43 (the last failing step was the test leaving the chat open on top of Talk; the test now closes it); no phone check | `evidence/assistant-trace.md` |
+| Section 12 regression files A to H | 234 PASS, 54 GAP (was 213 and 75 when first counted) | `evidence/section12-regressions.md`, `test-results.md` |
 | Feature inventory | done | `feature-inventory.csv` (103 rows) |
 | Research, five areas | done | `research/` (115 products in `competitor-matrix.csv`) |
 | Twin architecture and input/output matrix | done | `twin-architecture.md` |
@@ -32,11 +32,13 @@ Last updated at the end of the round, 23 December 2026.
 | Claim register | done, 117 claims | `claim-register.csv` |
 | 18 acceptance journeys | mapped: 1 fully covered, 17 partly | `acceptance-journeys.md` |
 | 100,000-scenario study | run; nothing regressed; does not exercise the new paths | `simulation-report.md` |
-| Pilot proposal | written; nobody invited | `pilot-proposal.md` |
-| Unit tests | Dubai 600 of 600; Karachi 595 of 600 (five Dubai-only tests) | `test-results.md` |
+| Pilot proposal | written; nobody invited. QK decided on 23 Dec: keep the build as it is for internal testing; no cut-down pilot build yet | `pilot-proposal.md` |
+| Unit tests | Final build, Dubai: 599 of 600 (one speed test fails under machine load only). Earlier build: Dubai 600 of 600; Karachi 595 of 600 (five Dubai-only tests) | `test-results.md` |
 | Implementation record | done | `implementation-record.md` |
 | Founder brief | done | `README.md` |
-| Screenshots | **not done**: shared browser never free | |
+| Screenshots | done: 14 screens on the final build | `screenshots/` |
+| Full browser chain | 166 files run; 160 passed first time; 2 test faults fixed, 3 load timeouts passed on re-run, 1 old layout fault open; `e2e` not confirmed on the final build (machine load); `studio-coach-ui` fails as it did on the starting build | `test-results.md` |
+| QK's eight questions | answered 23 Dec and acted on | `implementation-record.md` |
 | Start-up and small-phone measurement | **not done**: protocol only | `evidence/startup-protocol.md` |
 | Native package build, phone check | **not done** | |
 | Section 09 personalisation notes | **not done** as a separate document; covered in part by the twin matrix | |

@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // QK Studio preview shell in the real app (20 Dec 2026, QK Wellness Lab brief §02.5/§03; js/studio-shell.js).
 // Classic (gate closed): nothing Studio is requested or added, the classic five tabs and their order are unchanged.
 // Studio (?qkTheme=studio, and the saved owner switch): exactly five visible destinations on the same router, every old
@@ -81,7 +83,7 @@ async function signIn(p, url) {
     await B.p.goto('https://shred.local/?qkTheme=studio'); await wait(B.p, 1400);
     check('studio: attribute and stylesheet present', await B.p.evaluate(() => document.documentElement.getAttribute('data-qk-theme') === 'studio' && !!document.getElementById('studioCss')));
     const sBar = await bar(B.p);
-    // 21 Dec 2026: QK "reorder the tabs": Studio uses his order (same as classic); Coach is the Talk to QK button at the top.
+    // 21 Dec 2026: QK "reorder the tabs": Studio uses his order (same as classic); Coach is the Talk to Muhammad button at the top.
     check('studio: exactly five destinations — Training, Nutrition, Home, Longevity, Mind', sBar.map(x => x.label).join() === 'Training,Nutrition,Home,Longevity,Mind' && sBar.map(x => x.tab).join() === 'train,food,today,longevity,brain', JSON.stringify(sBar));
     check('studio: Home is the middle tab', sBar[2]?.tab === 'today');
     check('studio: Inter loads from the app, not the web', B.requested.includes('/fonts/inter/Inter-400.woff') || await B.p.evaluate(() => document.fonts.check('16px Inter')), B.requested.filter(u => /inter/.test(u)).join());
@@ -108,7 +110,7 @@ async function signIn(p, url) {
     await B.p.click('.tabs [data-tab=longevity]'); await wait(B.p, 400); await B.p.click('#stHealthLinks [data-go=help]'); await wait(B.p, 500);
     check('studio: urgent help one tap from Longevity', await screen(B.p) === 'help');
     await B.p.click('#talkBtn'); await wait(B.p, 600);
-    check('studio: Talk to QK at the top opens Coach', await screen(B.p) === 'talk', await screen(B.p));
+    check('studio: Talk to Muhammad at the top opens Coach', await screen(B.p) === 'talk', await screen(B.p));
     const talkHelp = await B.p.$('#talk [data-go=help]');
     if (talkHelp && await talkHelp.isVisible()) { await talkHelp.click(); await wait(B.p, 500); check('studio: urgent help one tap from Coach', await screen(B.p) === 'help', await screen(B.p)); }
     else check('studio: urgent help visible on Coach', false, 'no visible [data-go=help] on #talk');

@@ -23,6 +23,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const on = id => p.evaluate(i => document.querySelector('#' + i)?.classList.contains('on'), id);
   const filled = () => p.evaluate(() => [...document.querySelectorAll('#skinhair .cta')].filter(x => x.offsetParent).length);
   const open = async () => { await p.evaluate(() => document.querySelector('.tabs [data-tab=longevity]').click()); await p.waitForTimeout(300); await p.click('#lgSkinHair'); await p.waitForTimeout(500); };
+  await p.evaluate(async () => { (await import('/js/cycle/flags.js')).setFlag('cycleTracking', true); }); // the Cycle switch is on (the offer to tell the diary needs it)
   await p.evaluate(() => { const S = window.__shred.S; S.profile.sex = 'female'; S.profile.age = 30; delete S.profile.ageBand; S.profile.healthFlags = ['pcos']; });
 
   check('still five tabs: no new tab', await p.evaluate(() => document.querySelectorAll('.tabs [data-tab]').length === 5));
@@ -60,6 +61,8 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('after saving: the saved result', /Saved on this phone: Acne, Thinning, Irregular periods\./.test(saved), saved);
   check('after saving: the evidence limit in one line', /your own report\. The app has not checked it/.test(await text('#shLimit')));
   check('after saving: one next action', await p.evaluate(() => document.querySelectorAll('#shSaved #shNext').length === 1) && (await filled()) === 1);
+  // 23 Dec 2026 (QK: "the intelligence should understand this"): irregular periods reported here are OFFERED to the cycle diary.
+  check('irregular periods: the saved screen offers to tell the cycle diary', await p.isVisible('#shTellCycle') && /Tell it your periods are irregular\?/.test(await text('#shTellCycle')) && /asks your permission first/.test(await text('#shTellCycle')));
   const S1 = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
   check('saved on the phone, with no photo', S1.skinHair?.reports?.length === 1 && !JSON.stringify(S1.skinHair).includes('data:image'));
   check('no second condition was added; calories and supplements untouched', S1.profile.healthFlags.join() === 'pcos');
@@ -111,6 +114,20 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('one note deleted', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).skinHair.reports.length === 1));
   await p.click('#shWipe'); await p.waitForTimeout(200);
   check('all notes deleted', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).skinHair.reports.length === 0));
+  // The offer, end to end: her tap passes on one answer; the diary asks its own permission first; then it knows.
+  const cycleSetupNow = () => p.evaluate(async () => { const St = await import('/js/cycle/store.js'); const r = await St.openCycleRepo({ storage: St.indexedDbStorage(), keys: St.indexedDbKeys(), userId: localStorage.getItem('shred_cycle_uid') }); const s = r.read(); return { consent: !!s.consent?.at || !!s.consent?.agreed || !!s.consent, regularity: s.setup?.regularity || null }; }).catch(e => ({ err: String(e) }));
+  await open(); await p.click('#shManual'); await p.waitForTimeout(150);
+  await p.click('[data-shconcern=acne]'); await p.waitForTimeout(100); await p.click('#shSave'); await p.waitForTimeout(300);
+  check('a skin-only note carries no cycle offer', !(await p.$('#shTellCycle')));
+  await p.click('#shSaved [data-sh=home]'); await p.waitForTimeout(150); await p.click('#shManual'); await p.waitForTimeout(150);
+  await p.click('[data-sharea=cycle]'); await p.waitForTimeout(100); await p.click('[data-shconcern=irregularPeriods]'); await p.waitForTimeout(100); await p.click('#shSave'); await p.waitForTimeout(300);
+  check('saving alone tells the diary nothing', (await cycleSetupNow()).regularity === null, await cycleSetupNow());
+  await p.click('#shTellYes'); await p.waitForTimeout(900);
+  check('her tap opens the cycle diary, which asks its own permission first', await p.isVisible('#cyAgree') && (await cycleSetupNow()).regularity === null);
+  await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(1200);
+  const told = await cycleSetupNow();
+  check('after she agrees, the diary records "Irregular" as her own answer', told.regularity === 'irregular', told);
+  check('…and says its period estimates are low confidence', /low confidence/i.test(await p.evaluate(() => document.querySelector('#cycle')?.textContent || '')));
   check('no banned word on the screen', !/\b(accurate|validated|diagnos\w*|treat\w*|cure\w*|unlock\w*|elevate\w*)\b/i.test(await text('#skinhair')));
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();

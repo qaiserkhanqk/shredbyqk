@@ -69,6 +69,8 @@ function saved() {
   return `<div class="card stack" id="shSaved" role="status"><b id="shSavedLine">${esc(v.saved)}</b>
       ${v.note ? `<p class="small" style="margin:0">${esc(v.note)}</p>` : ''}
       <p class="small" style="margin:0" id="shLimit">${esc(v.limit)}</p>
+      ${v.tellCycle === 'offer' ? `<div class="card stack" id="shTellCycle"><b>${esc(E.CYCLE_TELL.title)}</b><p class="small" style="margin:0">${esc(E.CYCLE_TELL.body)}</p>
+        <div class="btn-row"><button type="button" class="ghost" data-sh="tellcycle" id="shTellYes">${esc(E.CYCLE_TELL.yes)}</button><button type="button" class="ghost" data-sh="tellcycle-no">${esc(E.CYCLE_TELL.no)}</button></div></div>` : ''}
       ${v.next.go ? `<div class="btn-row"><button type="button" class="cta" data-shgo="${esc(v.next.go)}" id="shNext">${esc(v.next.label)}</button><button type="button" class="ghost" data-sh="home">Done</button></div>`
         : `<p class="small" style="margin:0" id="shNext"><b>${esc(v.next.label)}.</b> ${esc(v.next.text || '')}</p><div class="btn-row"><button type="button" class="cta" data-sh="home">Done</button></div>`}</div>`;
 }
@@ -146,8 +148,12 @@ function onClick(e) {
     keepNote();
     const r = E.addReport(S, { concerns: ui.picked, note: ui.note, answers: ui.answers, at: Date.now() });
     if (!r.ok) { ui.err = r.error; return draw(); }
-    ctx.persist?.(); ui = { ...fresh(), view: 'saved', saved: r.view }; return draw();
+    // QK 23 Dec 2026: "Irregular periods" reported here is offered to the cycle diary (never copied without her tap).
+    const tell = E.tellsCycle(r.report?.concerns) && ctx.cycleOn?.() && typeof ctx.tellCycle === 'function';
+    ctx.persist?.(); ui = { ...fresh(), view: 'saved', saved: { ...r.view, tellCycle: tell ? 'offer' : null } }; return draw();
   }
+  if (a === 'tellcycle-no') { if (ui.saved) ui.saved.tellCycle = null; return draw(); }
+  if (a === 'tellcycle') { ctx.tellCycle?.({ ...E.CYCLE_TELL.setup }); ctx.toast?.(E.CYCLE_TELL.done); return ctx.go?.('cycle'); }
   if (a === 'copy') {
     const s = V.build(items(), ui.picks, { images: ui.images, at: Date.now() }); if (!s.count) return;
     try { navigator.clipboard?.writeText(s.text)?.catch(() => {}); } catch { /* the preview stays on screen to copy by hand */ } // 23 Dec 2026: a refused copy was an unhandled page error (found by tests/skin-entry-ui.cjs)

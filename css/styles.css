@@ -2893,6 +2893,10 @@ html.fc-live .fc-tip, html.fc-live .fc-bar { position: relative; z-index: 1; }
    a fixed size; page text still scales. Sizes at normal text are unchanged (the min() picks the rem value there). */
 .tabs nav button { font-size: min(.7rem, 12.5px, 3.5vw); }
 .topbar .talk-btn { font-size: min(.78rem, 13px); }
+/* 23 Dec 2026: "Talk to Muhammad" is longer than "Talk to QK" was. On phones it cut or wrapped the wordmark and, under 390 px,
+   pushed the first screen down 9 px, so on phone widths (up to 430 px) the button reads "Talk". Its accessible name is "Talk to Muhammad" at every width. */
+.talk-btn .tb-short { display: none; }
+@media (max-width: 430px) { .talk-btn .tb-long { display: none; } .talk-btn .tb-short { display: inline; } }
 .topbar .me-btn { font-size: min(.85rem, 14px); }
 .topbar .me-label { font-size: min(.6rem, 10px); }
 .topbar .wordmark.lab-mark { font-size: min(clamp(.72rem, 3.4vw, .98rem), 15.7px); }

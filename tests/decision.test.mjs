@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // One dated decision and the 45 → 20 minute journey (QK master brief 23 Dec 2026, sections 06 and 15, journey 03).
 // Synthetic data only. Run under TZ=Asia/Dubai and TZ=Asia/Karachi.
 import assert from 'node:assert/strict';
@@ -117,7 +119,7 @@ t('honest edges: no session, already fits, under the 20-minute floor, no number'
   assert.equal(D.timeProposal(S, null, ctx(S)).reason, 'no-minutes');
   assert.equal(S.decision?.pending ?? null, null);
 });
-t('Talk to QK answers the three questions from the record', () => {
+t('Talk to Muhammad answers the three questions from the record', () => {
   const S = fresh(), tk = D.forTalk(D.decide(S, facts(S)));
   assert.match(tk.what, /Start/); assert.match(tk.why, /plan/); assert.match(tk.change, /^Yes/);
 });

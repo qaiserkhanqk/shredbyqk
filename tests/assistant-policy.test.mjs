@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // The one shared safety and intent policy (js/assistant-policy.js), master brief 23 Dec 2026 section 10.
 // THE PHRASE LISTS THIS TABLE PINS NEED A QUALIFIED LOCAL REVIEWER (Urdu script and Roman Urdu as spoken in Pakistan
 // and the UAE). The table shows what the rules do today; it is not a clinical or linguistic sign-off. [J]
@@ -158,7 +160,7 @@ const fall = offlineReply('zxqv blorp', { coachName: 'QK' }).body;
 ok('the fallback reply no longer claims it was shown to QK', !/shown this to QK/.test(P.honestReply(fall)), P.honestReply(fall));
 ok('connected: the text is returned exactly as written', P.honestReply(soft, { connected: true }) === soft);
 ok('the chat note says who can read it and where it is kept, both ways', /No coach is connected/.test(P.chatNote({ live: false })) && /kept on this phone/.test(P.chatNote({ live: false })) && /Sara can read this chat/.test(P.chatNote({ live: true, coachName: 'Sara' })) && /Muhammad, QK's assistant/.test(P.chatNote({})));
-ok('the automated label is the one Talk to QK already uses', P.AUTOMATED_LABEL === AUTOMATED);
+ok('the automated label is the one Talk to Muhammad already uses', P.AUTOMATED_LABEL === AUTOMATED);
 const WORDS = /\b(accurate|validated|diagnose|treat|cure|unlock|elevate|revolutionise|game-changer)\b/i;
 ok('no banned word in the member-facing lines', ![P.JOURNAL_CHECK_LINE, P.AUTOMATED_LABEL, ...Object.values(P.NOT_CONNECTED_LINE), P.chatNote({}), P.chatNote({ live: true }), P.chatEmpty({}), P.chatEmpty({ live: true })].some(s => WORDS.test(s)));
 ok('no helpline number in the policy', !/\b(998|999|1122|1166|911|112|15)\b/.test(src.replace(/\\d\{1,3\}|\b(15|10|20|25|30|40|45|60|240)\b/g, '')));

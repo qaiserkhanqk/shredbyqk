@@ -9,7 +9,7 @@ import * as BR from './barrier.js';
 import * as GR from './goalrecord.js';
 import { presenceGate } from './usage.js';
 import { todayKey } from './opportunity.js';
-import { openAssistant } from './chatui.js'; // one support entry: Talk to QK (journey brief §2 step 10; #chatFab is retired, 20 Dec 2026)
+import { openAssistant } from './chatui.js'; // one support entry: Talk to Muhammad (journey brief §2 step 10; #chatFab is retired, 20 Dec 2026)
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let X; // { S, persist, toast, go, refresh, todayChange }

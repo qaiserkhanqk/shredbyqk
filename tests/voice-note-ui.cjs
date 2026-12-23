@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // Voice notes, the journal's boundary and acceptance journey 13 on the real screens (master brief 23 Dec 2026, section 10
 // items 2 and 3; section 15 journey 13). WRITTEN ON 23 DEC 2026 AND NOT YET RUN: the build that wrote it was told not to
 // run browser tests. Run: node tests/voice-note-ui.cjs
@@ -49,7 +51,7 @@ const FAKES = () => {
     await p.click('#talkBtn'); await wait(p, 600);
 
     /* ---- the card: private by default ---- */
-    check('the voice-note card is on Talk to QK', await p.isVisible('#vnCard'));
+    check('the voice-note card is on Talk to Muhammad', await p.isVisible('#vnCard'));
     check('a new note is for "Only you"', /Only you\. It stays on this phone\./.test(await txt(p, '#vnWho')));
     check('with no coach connected there is no coach choice', !(await p.$('[data-vnto=coach]')));
     check('Record is the one filled button, at least 44 px', await p.evaluate(() => { const m = [...document.querySelectorAll('#vnCard .cta')]; return m.length === 1 && m[0].textContent.trim() === 'Record' && m[0].getBoundingClientRect().height >= 43.5; }));
@@ -112,9 +114,10 @@ const FAKES = () => {
     /* ---- lost connection: a note to a coach waits, and is re-checked ---- */
     // Needs a signed-in member with a coach. In this test build there is no coach server, so the coach choice is absent
     // and the offline queue is covered by tests/voice-note.test.mjs (every permission change). Checked here: the choice is absent.
-    // 23 Dec 2026, test fix: the chat sheet opened above was still covering the screen, so the tap below could never land
-    // (a person closes the chat first). The test now closes it, and says so if it was open. No check is changed.
-    { const open = await p.evaluate(() => { const s = document.getElementById('chatSheet'); return !!s && !s.hidden; }); if (open) { await p.click('#chatClose'); await wait(p, 300); } console.log(`note the chat sheet was ${open ? 'open and closed first' : 'not open'}`); }
+    // 23 Dec 2026: the chat sheet opened above was never closed, so it sat on top of Talk and the tap below could not land.
+    // A person closes the chat before they use the screen under it; the test now does the same, and checks that it closed.
+    await p.click('#chatClose'); await wait(p, 300);
+    check('Close shuts the chat', await p.evaluate(() => document.querySelector('#chatSheet').hidden === true));
     await p.evaluate(() => window.__shred?.tab?.('talk')); await wait(p, 400);
     await p.click('[data-vn=type]'); await wait(p, 200);
     check('no coach connected: the card says a note can only stay on this phone', /not connected to a coach, so a note can only stay on this phone/.test(await txt(p, '#vnCard')) && !(await p.$('[data-vnto=coach]')));

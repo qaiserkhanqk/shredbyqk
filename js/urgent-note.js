@@ -4,7 +4,7 @@
 //     too). No new detector and no new trigger words here.
 //   • the card is the mood note's card (js/moodui.js), word for word, with the line about where the note goes.
 // Where it runs (tests/urgent-notes.test.mjs traces each one): the mood note, the journal, worry time, the weekly
-// check-in note, the food box and photo note, and the workout note for QK. Chat and "Talk to QK" have their own route
+// check-in note, the food box and photo note, and the workout note for QK. Chat and "Talk to Muhammad" have their own route
 // (js/chatbot.js preRoute, js/talk.js respond) built on the same check.
 //
 // Rules: checked on the phone, so it works offline. Nothing here sends, uploads, counts or stores the words, and

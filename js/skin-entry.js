@@ -70,6 +70,22 @@ export function nextAction(ids = [], answers = {}) {
   return NEXT[concernOf(ids[0])?.next] || NEXT.skin;
 }
 
+/* ---------- Telling the cycle diary (QK, 23 Dec 2026) ----------
+   QK: "the intelligence should understand this": a woman who reports irregular periods here must not have a cycle diary
+   that still reads her cycles as regular. Nothing is copied silently (cycle answers live behind Cycle's own consent):
+   the saved screen OFFERS to tell the diary, and only her tap passes on one answer, "Your cycle is usually: Irregular".
+   The diary then applies its own existing rule for irregular cycles (js/cycle/status-rules.js: period estimates are
+   low confidence). No new medical rule is added here. */
+export const CYCLE_TELL = Object.freeze({
+  setup: Object.freeze({ regularity: 'irregular' }),
+  title: 'Your cycle diary should know this.',
+  body: 'Tell it your periods are irregular? It will then mark its period estimates as low confidence. If you have not used the diary yet, it asks your permission first.',
+  yes: 'Tell my cycle diary', no: 'Not now',
+  done: 'Your cycle diary will be told when it opens.',
+});
+/** True when a saved report should carry the offer: she chose "Irregular periods". */
+export const tellsCycle = ids => (ids || []).includes('irregularPeriods');
+
 /** The evidence limit, in one line, shown with every saved report. */
 export const EVIDENCE_LIMIT = 'This is your own report. The app has not checked it, and it is not a medical opinion.';
 

@@ -99,5 +99,21 @@ ok('no banned word in any line', !text.some(t => BANNED.test(t)), text.filter(t 
 ok('every sentence is 20 words or fewer', text.flatMap(t => t.split(/(?<=[.?!])\s+/)).every(s => words(s) <= 20), text.flatMap(t => t.split(/(?<=[.?!])\s+/)).filter(s => words(s) > 20));
 ok('the screen file has no banned word in its strings', !BANNED.test(read('js/skin-entry-ui.js').replace(/\/\/.*$/gm, '')), (read('js/skin-entry-ui.js').replace(/\/\/.*$/gm, '').match(BANNED) || [])[0]);
 
+// --- Telling the cycle diary (QK 23 Dec 2026): an offer, one answer, her account only.
+{
+  const U = await import('../js/cycle/setup-ui.js');
+  ok('the offer is for "Irregular periods" only', E.tellsCycle(['acne', 'irregularPeriods']) && !E.tellsCycle(['acne', 'thinning']) && !E.tellsCycle([]) && !E.tellsCycle());
+  ok('it passes on one answer: irregular', JSON.stringify(E.CYCLE_TELL.setup) === '{"regularity":"irregular"}');
+  ok('the offer says permission comes first and names no cause', /asks your permission first/.test(E.CYCLE_TELL.body) && !/PCOS|PMOS|thyroid|hormon/i.test(E.CYCLE_TELL.title + E.CYCLE_TELL.body));
+  U.holdPending({ contraception: 'none' }, 'u1'); U.holdAlso({ regularity: 'irregular' }, 'u1');
+  ok('her answer is added to what sign-up already holds for her', JSON.stringify(U.takePending('u1')) === '{"contraception":"none","regularity":"irregular"}');
+  ok('held once: a second read is empty', U.takePending('u1') === null);
+  U.holdPending({ contraception: 'pill' }, 'u1'); U.holdAlso({ regularity: 'irregular' }, 'u2');
+  ok('another account never inherits the first one\'s answers', JSON.stringify(U.takePending('u2')) === '{"regularity":"irregular"}' && U.takePending('u1') === null);
+  U.holdAlso({ regularity: 'irregular' }, null);
+  ok('no owner: nothing is held', U.takePending(null) === null && U.takePending('u1') === null);
+  ok('the offer lines are 20 words or fewer and carry no banned word', [E.CYCLE_TELL.title, E.CYCLE_TELL.body, E.CYCLE_TELL.done].flatMap(t => t.split(/(?<=[.?!])\s+/)).every(s => words(s) <= 20) && !BANNED.test(Object.values(E.CYCLE_TELL).filter(v => typeof v === 'string').join(' ')));
+}
+
 console.log(fail ? `skin-entry: ${fail} of ${pass + fail} FAILED` : `skin-entry: all ${pass} pass`);
 process.exit(fail ? 1 : 0);
