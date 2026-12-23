@@ -52,6 +52,10 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         case "skin_temp":
             if #available(iOS 16.0, *) { return HKQuantityType.quantityType(forIdentifier: .appleSleepingWristTemperature).map { ($0, HKUnit.degreeCelsius()) } }
             return nil
+        // 23 Dec 2026: blood oxygen and the watch's VO2 max estimate, read only and shown only (js/health.js TYPES).
+        // Blood oxygen comes as a fraction (0.97); the query below turns it into a percentage.
+        case "spo2": return HKQuantityType.quantityType(forIdentifier: .oxygenSaturation).map { ($0, HKUnit.percent()) }
+        case "vo2max": return HKQuantityType.quantityType(forIdentifier: .vo2Max).map { ($0, HKUnit(from: "ml/kg*min")) }
         default: return nil
         }
     }
@@ -77,7 +81,7 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         return quantity(name)?.0
     }
     private func unitName(_ name: String) -> String {
-        switch name { case "active_kcal", "diet_kcal": return "kcal"; case "body_mass", "lean_mass": return "kg"; case "body_fat_pct": return "fraction"; case "diet_protein", "diet_carbs", "diet_fat": return "g"; case "steps": return "count"; case "hrv_sdnn": return "ms"; case "breathing_rate": return "brpm"; case "skin_temp", "basal_temp": return "degC"; default: return "bpm" }
+        switch name { case "active_kcal", "diet_kcal": return "kcal"; case "body_mass", "lean_mass": return "kg"; case "body_fat_pct": return "fraction"; case "diet_protein", "diet_carbs", "diet_fat": return "g"; case "steps": return "count"; case "hrv_sdnn": return "ms"; case "breathing_rate": return "brpm"; case "skin_temp", "basal_temp": return "degC"; case "spo2": return "%"; case "vo2max": return "ml/kg/min"; default: return "bpm" }
     }
 
     @objc func isAvailable(_ call: CAPPluginCall) { call.resolve(["available": HKHealthStore.isHealthDataAvailable()]) }
@@ -168,7 +172,7 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
             store.execute(HKSampleQuery(sampleType: t, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, res, _ in
                 var rows: [[String: Any]] = []
                 for case let s as HKQuantitySample in res ?? [] {
-                    var r = base(s, name); r["value"] = s.quantity.doubleValue(for: unit); r["unit"] = self.unitName(name)
+                    var r = base(s, name); r["value"] = s.quantity.doubleValue(for: unit) * (name == "spo2" ? 100 : 1); r["unit"] = self.unitName(name)
                     if name == "skin_temp" { r["tempKind"] = "absolute" }
                     rows.append(r)
                 }

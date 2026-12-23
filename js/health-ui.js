@@ -77,13 +77,32 @@ async function connect() {
   ctx.persist(); await refreshHealth(true); renderHealthCard();
 }
 
+/**
+ * Sign-up (23 Dec 2026, QK: one Apple Health step, not one per device). One optional tap: Apple's own sheet for the
+ * readings the app uses, plus reading scale weight so sign-up can offer it. Asks for nothing to be written. The read
+ * is not waited for, so sign-up never hangs on it. Returns { ok, kg } where kg is the latest scale weigh-in, if any.
+ */
+export async function connectAtSignup() {
+  const p = platform(); if (!p || !ctx) return { ok: false, status: 'web' };
+  const types = typesFor(p), extra = p === 'ios' ? [...WORKOUT_TYPES, ...OUTSIDE_TYPES] : [], h = H();
+  delete h.off;
+  const r = await askHealth([...types, ...extra, ...(p === 'ios' ? [HS.WEIGHT_TYPE] : [])]);
+  if (!r.ok) { h.status = r.status; ctx.persist(); return { ok: false, status: r.status }; }
+  for (const t of [...types, ...extra]) h.asked[t] = true; if (r.granted) h.granted = r.granted;
+  ctx.persist();
+  refreshHealth(true).then(() => renderHealthCard()).catch(() => {});
+  let kg = null;
+  if (p === 'ios') { const list = await HS.readWeights({ today: dayKey(Date.now()) }); if (list?.length) kg = list[list.length - 1].kg; }
+  return { ok: true, kg };
+}
+
 /** Settings card body. */
 export function healthCardHTML(S, now = Date.now()) {
   const p = platform(), h = S.health || {}, today = dayKey(now);
   const head = `<p class="muted small" style="margin:0">${p ? `Reads what your band, ring or watch (WHOOP, Oura, Fitbit, Garmin, Apple Watch and others) writes to ${storeName(p)}. It stays on this phone and is not sent to your coach.` : 'In the iPhone and Android app, this reads what your band, ring or watch writes to Apple Health or Health Connect. A website can\'t.'}</p>`;
   const rows = typesFor(p || 'ios').map(t => {
     const st = typeStatus(t, { p, asked: h.asked || {}, granted: h.granted, health: h.data || {}, today }), last = lastReadings(h.data || {})[t];
-    const help = [statusHelp(t, st, p), last ? `Last reading ${new Date(last.day + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${last.source ? ` from ${last.source}` : ''}${last.sources.length > 1 ? ` (also ${last.sources.filter(x => x !== last.source).join(', ')}: each has its own normal)` : ''}.` : ''].filter(Boolean).join(' ');
+    const help = [statusHelp(t, st, p), last ? `Last reading ${TYPES[t].show && last.value != null ? `${last.value} ${TYPES[t].unit === '%' ? '%' : TYPES[t].unit}, ` : ''}${new Date(last.day + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${last.source ? ` from ${last.source}` : ''}${last.sources.length > 1 ? ` (also ${last.sources.filter(x => x !== last.source).join(', ')}: each has its own normal)` : ''}.` : ''].filter(Boolean).join(' ');
     return `<div class="hrow" data-htype="${t}"><div><b>${esc(TYPES[t].label)}</b>${help ? `<span class="muted small" style="display:block">${esc(help)}</span>` : ''}</div><span class="chip hstatus ${st}" data-status="${st}">${STATUS_LABEL[st]}</span></div>`;
   }).join('');
   const what = '<p class="muted small" style="margin:0">Resting heart rate and HRV are compared with your own normal (after 14 nights). If they are clearly off, Today says "go lighter" and tells you why. Sleep fills in your hours if you didn\'t type them. If your wrist temperature at night and your resting heart rate are both clearly above your normal, Today suggests a rest day, as you may be getting ill. Breathing rate is shown only.</p>';

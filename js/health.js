@@ -32,10 +32,15 @@ export const TYPES = Object.freeze({
   breathing_rate: { label: 'Breathing rate during sleep', unit: 'brpm', min: 4, max: 40, platforms: ['ios', 'android'] },
   sleep: { label: 'Sleep', unit: 'min', platforms: ['ios', 'android'] },
   skin_temp: { label: 'Wrist temperature at night', unit: 'degC', min: METRICS.skin_temp.min, max: METRICS.skin_temp.max, platforms: ['ios', 'android'] },
+  // 23 Dec 2026 (QK: "everything we can get from their phone"): two more readings a watch or ring writes to Apple
+  // Health. Shown only: no rule, score or plan reads them. min and max are plausibility bounds for a wrist or ring
+  // reading [J], not health limits. iPhone only until the Android plugin reads them.
+  spo2: { label: 'Blood oxygen during sleep', unit: '%', min: 70, max: 100, show: true, platforms: ['ios'] },
+  vo2max: { label: 'Cardio fitness (VO2 max estimate from your watch)', unit: 'ml/kg/min', min: 10, max: 90, daily: true, show: true, platforms: ['ios'] },
 });
 /** Types the Today screen reads. Wrist temperature (QK, 2026-12-10: "Yes, everyone") is read for everyone who allows it:
  *  the daily brain's illness check needs it with resting heart rate; the cycle page also uses it for women who track. */
-export const TODAY_TYPES = ['resting_hr', 'hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'sleep', 'skin_temp'];
+export const TODAY_TYPES = ['resting_hr', 'hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'sleep', 'skin_temp', 'spo2', 'vo2max'];
 export const PARAMS = Object.freeze({
   baselineDays: 28, minBaseline: 14,         // 14 nights or days before anything changes
   recentNights: 7, minRecent: 4,             // HRV: the last 7 nights' average, needs 4 of them
@@ -146,7 +151,7 @@ export function mainSleeps(sessions) {
 export const nightSleepMin = n => (+n?.asleepMin || 0) + (+n?.splitMin || 0);
 export function summariseHealth(samples) {
   const main = mainSleeps(sleepSessions(samples));
-  const res = { nights: {}, daily: { resting_hr: {} }, nightly: { hrv_sdnn: {}, hrv_rmssd: {}, breathing_rate: {}, skin_temp: {} } };
+  const res = { nights: {}, daily: { resting_hr: {}, vo2max: {} }, nightly: { hrv_sdnn: {}, hrv_rmssd: {}, breathing_rate: {}, skin_temp: {}, spo2: {} } };
   // Split sleep and naps (brief area 12): other sleeps from the same source on the same night. A block of 90+ minutes
   // is split sleep and counts towards the night; a shorter one is a nap, shown but not added (it does not replace
   // night sleep). Normal nights keep the old shape.
@@ -167,7 +172,8 @@ export function summariseHealth(samples) {
     for (const { k, xs } of groups) { const c = target[k]; if (!c || xs.length > c.n) target[k] = { value: +median(xs.map(x => x.value)).toFixed(1), source: xs[0].source, sourceName: xs[0].sourceName, n: xs.length }; }
   };
   pick(res.daily.resting_hr, group(samples.filter(x => x.type === 'resting_hr'), x => localKey(x.start, x.tzOffsetMin)));
-  for (const t of ['hrv_sdnn', 'hrv_rmssd', 'breathing_rate'])
+  pick(res.daily.vo2max, group(samples.filter(x => x.type === 'vo2max'), x => localKey(x.start, x.tzOffsetMin)));
+  for (const t of ['hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'spo2'])
     pick(res.nightly[t], group(samples.filter(x => x.type === t), x => main.find(s => x.start >= s.start && x.start <= s.end)?.night || null));
   // Wrist temperature at night: the watch writes one value per sleep. It goes to
   // the sleep it falls in, else to the evening before (same as js/hormones.js), so the daily brain's illness rule
@@ -182,8 +188,8 @@ export function mergeHealth(stored = {}, fresh, { today, params = PARAMS } = {})
   const keep = o => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k >= cut));
   return {
     nights: keep({ ...stored.nights, ...fresh.nights }),
-    daily: { resting_hr: keep({ ...stored.daily?.resting_hr, ...fresh.daily.resting_hr }) },
-    nightly: Object.fromEntries(['hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'skin_temp'].map(t => [t, keep({ ...stored.nightly?.[t], ...fresh.nightly[t] })])),
+    daily: Object.fromEntries(['resting_hr', 'vo2max'].map(t => [t, keep({ ...stored.daily?.[t], ...fresh.daily?.[t] })])),
+    nightly: Object.fromEntries(['hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'skin_temp', 'spo2'].map(t => [t, keep({ ...stored.nightly?.[t], ...fresh.nightly?.[t] })])),
   };
 }
 
@@ -266,8 +272,9 @@ export function lastReadings(h = {}) {
   const out = {}, pick = (type, series) => { const k = Object.keys(series || {}).sort().pop(); if (k) out[type] = { day: k, source: series[k].sourceName || series[k].source || null, sources: [...new Set(Object.values(series).map(x => x.sourceName || x.source).filter(Boolean))] }; };
   const nights = h.nights || {}, k = Object.keys(nights).sort().pop();
   if (k) out.sleep = { day: k, source: nights[k].sourceName || null, sources: [...new Set(Object.values(nights).map(x => x.sourceName).filter(Boolean))] };
-  pick('resting_hr', h.daily?.resting_hr);
-  for (const t of ['hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'skin_temp']) pick(t, h.nightly?.[t]);
+  pick('resting_hr', h.daily?.resting_hr); pick('vo2max', h.daily?.vo2max);
+  for (const t of ['hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'skin_temp', 'spo2']) pick(t, h.nightly?.[t]);
+  for (const t of ['spo2', 'vo2max']) if (out[t]) { const series = TYPES[t].daily ? h.daily?.[t] : h.nightly?.[t]; out[t].value = series?.[out[t].day]?.value ?? null; } // shown-only readings carry their value
   return out;
 }
 
@@ -281,7 +288,7 @@ export function typeStatus(type, { p = platform(), asked = {}, granted = null, h
   if (!p) return 'web';
   const from = addDays(today, -14);
   const has = type === 'sleep' ? Object.keys(health.nights || {}).some(k => k >= from)
-    : type === 'resting_hr' ? Object.keys(health.daily?.resting_hr || {}).some(k => k >= from)
+    : TYPES[type]?.daily ? Object.keys(health.daily?.[type] || {}).some(k => k >= from)
       : Object.keys(health.nightly?.[type] || {}).some(k => k >= from);
   if (has) return 'connected';
   const allowed = p === 'android' ? !!granted?.includes(type) : !!asked[type];

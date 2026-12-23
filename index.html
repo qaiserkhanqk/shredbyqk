@@ -1617,6 +1617,8 @@
     <h2 class="display h2">A little about you</h2>
     <label class="field about-q"><b>What should we call you? <span class="muted small">(optional)</span></b><input id="aboutName" autocomplete="given-name" maxlength="40" placeholder="Your first name"></label>
     <div class="about" id="aboutYou"></div>
+    <!-- 23 Dec 2026 (QK): one optional Apple Health tap, on the step every sign-up path shows. Phone app only. -->
+    <div class="card stack" id="obHealthLink" hidden><b>Have a watch, ring or band?</b><span class="small muted" id="obHealthWhy"></span><button class="ghost" type="button" id="obHealthBtn"></button><span class="small" id="obHealthDone" role="status" hidden></span></div>
     <p class="err small" id="aboutErr" role="alert" hidden></p>
     <button class="cta" type="button" id="aboutNext">Next</button>
   </div>

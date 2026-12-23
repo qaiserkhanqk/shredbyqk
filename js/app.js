@@ -96,10 +96,10 @@ import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isM
 import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQuestion, GROC, GROC_QUESTION, agreement, AGREEMENT_MIN_PAIRS, realChange, errorBand, agreementCsv } from './assess.js';
 import { ROM_TESTS, runRomTest, qualityJoints } from './rom.js';
 import { readiness, recommendToday, withBandSleep, sleepPrefill, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
-import { initHealthUI, bandToday, bandHTML, healthEmptyHTML, askWorkoutTypes, queueFoodSync } from './health-ui.js';
+import { initHealthUI, bandToday, bandHTML, healthEmptyHTML, askWorkoutTypes, queueFoodSync, connectAtSignup } from './health-ui.js';
 import { initWearCloud } from './wear-cloud-ui.js'; // WHOOP, Oura, Garmin (23 Dec 2026)
 import { WEAR } from './cloud-config.js';
-import { readWorkout, saveWorkoutToHealth, nightSleepMin, canReadHealth, askHealth } from './health.js';
+import { readWorkout, saveWorkoutToHealth, nightSleepMin, canReadHealth, askHealth, storeName } from './health.js';
 import * as BURN from './burn.js';
 import * as HIST from './history.js';
 import * as CP from './calpick.js';
@@ -7550,6 +7550,23 @@ $('#obBodyNext').onclick = () => {
   if (obWU === 'lb' && S.profile.units == null) S.profile.units = 'lb';
   persist(); afterBody();
 };
+// Sign-up, 23 Dec 2026 (QK): one optional "Connect Apple Health" tap on this step, in the phone app only. It covers
+// Apple Watch, Oura, WHOOP and Garmin through the phone's own health store; nothing is asked device by device. Skipping
+// it changes nothing. It sits on "A little about you", the one step every sign-up path shows. A scale weight found
+// there is offered in the weight box of the next step, never saved without Next.
+{ const box = $('#obHealthLink'), btn = $('#obHealthBtn'), done = $('#obHealthDone');
+  if (box && canReadHealth()) {
+    const name = storeName(); box.hidden = false; btn.textContent = `Connect ${name}`;
+    $('#obHealthWhy').textContent = `One tap reads your sleep, heart rate, steps and weight from ${name}. It stays on this phone. You can skip this.`;
+    btn.onclick = async () => {
+      btn.disabled = true; let r; try { r = await connectAtSignup(); } catch { r = { ok: false }; } btn.disabled = false; done.hidden = false;
+      if (!r.ok) { done.textContent = 'Could not connect just now. You can do this later in Me.'; return; }
+      btn.hidden = true;
+      let msg = `Connected. If you wear a WHOOP, Oura or Garmin, turn on sharing with ${name} in its own app.`;
+      if (r.kg > 0 && !$('#obWeight').value) { $('#obWeight').value = obWU === 'lb' ? Math.round(r.kg * 2.20462 * 10) / 10 : r.kg; if (!shortPlan()) msg += ' Your latest scale weight is filled in on the next step. Change it if it is wrong.'; }
+      done.textContent = msg;
+    };
+  } }
 // Rehab and mind have no training question: straight to the plan.
 const afterBody = () => toRoute(); // stage 3 follows "About you"
 $('#obBodySkip').onclick = () => afterBody();

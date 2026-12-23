@@ -140,6 +140,35 @@ const sig = o => H.healthSignals(build(o), today);
   check('adapter packets are labelled vendor-derived with the source\'s own night', pk.length === 3 && pk.every(p => p.kind === 'vendor_derived' && p.sleepSessionId && p.metric === 'skin_temp'));
 }
 
+/* ---- Blood oxygen and the watch's VO2 max estimate: read and shown, never used by a rule (23 Dec 2026) ---- */
+{
+  const src = { name: 'Watch', bundleId: 'w' }, n0 = Date.parse('2026-12-02T20:00:00Z'), n1 = Date.parse('2026-12-03T03:00:00Z'), mid = Date.parse('2026-12-02T23:00:00Z');
+  const raw = [
+    { type: 'sleep', stage: 'core', start: n0, end: n1, tzOffsetMin: 240, source: src },
+    { type: 'spo2', value: 96, unit: '%', start: mid, end: mid, tzOffsetMin: 240, source: src },
+    { type: 'spo2', value: 98, unit: '%', start: mid + 60e3, end: mid + 60e3, tzOffsetMin: 240, source: src },
+    { type: 'spo2', value: 0.97, unit: 'fraction', start: mid + 120e3, end: mid + 120e3, tzOffsetMin: 240, source: src }, // wrong unit: refused, never guessed
+    { type: 'spo2', value: 40, unit: '%', start: mid + 180e3, end: mid + 180e3, tzOffsetMin: 240, source: src },           // not a plausible reading
+    { type: 'vo2max', value: 44.2, unit: 'ml/kg/min', start: mid, end: mid, tzOffsetMin: 240, source: src },
+    { type: 'vo2max', value: 140, unit: 'ml/kg/min', start: mid + 1, end: mid + 1, tzOffsetMin: 240, source: src },       // not a plausible reading
+  ];
+  const { samples, stats } = H.normaliseHealth(raw, { now });
+  check('blood oxygen and VO2 max: plausible readings in the right unit are kept, the rest refused', samples.filter(x => x.type === 'spo2').length === 2 && samples.filter(x => x.type === 'vo2max').length === 1 && stats.rejected.unit_unknown === 1 && stats.rejected.out_of_range === 2, JSON.stringify(stats.rejected));
+  const sum = H.summariseHealth(samples), night = Object.keys(sum.nights)[0];
+  check('blood oxygen goes to the night it was measured in (median of that night)', sum.nightly.spo2[night]?.value === 97 && sum.nightly.spo2[night].n === 2, JSON.stringify(sum.nightly.spo2));
+  check('VO2 max is kept by day', Object.values(sum.daily.vo2max)[0]?.value === 44.2);
+  const merged = H.mergeHealth({ nights: {}, daily: { resting_hr: { '2026-12-01': { value: 55, sourceName: 'Watch' } } }, nightly: {} }, sum, { today });
+  check('merging keeps the new readings and what was stored before them', merged.nightly.spo2[night]?.value === 97 && Object.keys(merged.daily.vo2max).length === 1 && merged.daily.resting_hr['2026-12-01'].value === 55);
+  check('a store saved before these readings existed still merges', !!H.mergeHealth({ nights: {}, daily: { resting_hr: {} }, nightly: { hrv_sdnn: {} } }, H.summariseHealth([]), { today }).nightly.spo2);
+  const last = H.lastReadings(merged);
+  check('the last reading carries its value for the settings row', last.spo2?.value === 97 && last.vo2max?.value === 44.2 && last.resting_hr?.value === undefined);
+  check('status: connected when a reading is recent', H.typeStatus('spo2', { p: 'ios', asked: { spo2: true }, health: merged, today }) === 'connected' && H.typeStatus('vo2max', { p: 'ios', asked: { vo2max: true }, health: merged, today }) === 'connected');
+  check('both are in the list the phone asks for on iPhone, and not on Android yet', H.typesFor('ios').includes('spo2') && H.typesFor('ios').includes('vo2max') && !H.typesFor('android').includes('spo2'));
+  // Shown only: the same readiness signals with and without them.
+  const base = build({}), withNew = { ...base, nightly: { ...base.nightly, spo2: { [today]: { value: 80, source: 'w', sourceName: 'Watch', n: 1 } } }, daily: { ...base.daily, vo2max: { [today]: { value: 20, source: 'w', sourceName: 'Watch', n: 1 } } } };
+  check('no rule reads them: readiness signals are identical with a low blood oxygen and a low VO2 max added', JSON.stringify(H.healthSignals(base, today)) === JSON.stringify(H.healthSignals(withNew, today)));
+}
+
 /* ---- Nothing from Health goes to the coach ---- */
 {
   const { readFileSync } = await import('node:fs');
