@@ -8,6 +8,7 @@
 // entry's own weight, else the nearest weigh-in within 14 days. Arrows are direction only, never "better" or "worse".
 import { allWeights } from './adapt.js';
 import { dir } from './biology.js';
+import { waistLog } from './whtr.js';
 
 const DAY = 864e5;
 const r1 = v => Math.round(v * 10) / 10;
@@ -25,10 +26,7 @@ export function bodyComp(S = {}, now = Date.now()) {
   const nearKg = at => { const c = weights.filter(x => Math.abs(x.at - at) <= 14 * DAY).sort((a, b) => Math.abs(a.at - at) - Math.abs(b.at - at))[0]; return c ? c.kg : null; };
   const ffmOf = x => { if (!x) return null; if (+x.lean > 0) return +x.lean; const kg = +x.weight > 0 ? +x.weight : nearKg(x.at); return kg ? kg * (1 - x.bf / 100) : null; };
   const ffm = ffmOf(s), ffm0 = ffmOf(s0);
-  const waists = sorted([
-    ...(S.scans || []).filter(x => +x.waistCm > 0).map(x => ({ at: x.at, cm: +x.waistCm })),
-    ...(S.longevity?.tests || []).filter(x => x.id === 'waist' && +x.value > 0).map(x => ({ at: x.at, cm: +x.value })),
-  ]);
+  const waists = waistLog(S); // 23 Dec 2026: the one waist reader (js/whtr.js), so every screen shows the same reading
   const wa = waists[waists.length - 1] || null, wa0 = waists[waists.length - 2] || null;
   const lastWith = k => scans.filter(x => +x[k] > 0).pop() || null;
   const mu = lastWith('muscle'), wt = lastWith('water');

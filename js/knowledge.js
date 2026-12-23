@@ -45,7 +45,7 @@ const WRITTEN = [
     src: null, strength: 'none' },
   { id: 'noDeficit', topic: 'nutrition', keys: ['no deficit', 'why maintenance', 'why won\'t it let me cut', 'under 18', 'teenager diet', 'underweight', 'cut held', 'pregnant diet', 'breastfeeding diet'],
     a: 'Under 18, already underweight, pregnant or breastfeeding: cutting calories isn\'t safe, so your plan stays at maintenance and focuses on training and good food. Your doctor is the right person for any weight plan then.',
-    src: 'WHO BMI categories; youth training guidance (Lloyd 2014)', strength: 'moderate' },
+    src: 'WHO adult underweight line; youth training guidance (Lloyd 2014)', strength: 'moderate' },
   { id: 'caldrop', topic: 'nutrition', keys: ['calories drop', 'calories dropped', 'calories went down', 'calories lower', 'target changed', 'calories changed', 'why less calories', 'reduced my calories', 'kam calories', 'calories kam'],
     a: 'As you get lighter your body needs less energy, so your target follows your progress. Small changes every couple of weeks keep you moving without big drops.',
     more: 'When it offers a change you can often pick more steps instead of less food.',

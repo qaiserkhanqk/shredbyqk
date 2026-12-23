@@ -9,6 +9,7 @@
 // - no medicine advice: names and doses are free text the person types; no drug database, no dose checks;
 // - the bone-health check never gives a percentage or a diagnosis, only "worth asking your doctor" or "none listed".
 
+import { underRange } from './whtr.js';
 export const DAY = 864e5;
 export const VERSION = 1;
 
@@ -342,11 +343,13 @@ export function boneCheck(a) {
   // NICE CG146: assess fracture risk in all women aged 65 and over and all men aged 75 and over.
   if ((a.sex === 'female' && age >= 65) || (a.sex === 'male' && age >= 75)) f.push(a.sex === 'female' ? 'Woman aged 65 or over' : 'Man aged 75 or over');
   if (a.sex === 'female' && a.menopauseAge !== 'none' && a.menopauseAge != null && a.menopauseAge !== '' && +a.menopauseAge > 0 && +a.menopauseAge < 45) f.push('Menopause before 45');
-  const bmi = +a.heightCm > 0 && +a.weightKg > 0 ? +a.weightKg / ((+a.heightCm / 100) ** 2) : null;
-  if (a.lowBmi === true || (bmi != null && bmi < 18.5)) f.push('Low body weight (BMI under 18.5)');
+  // Low body weight for height (index under 18.5) is a listed bone risk factor. A waist cannot replace this check, so
+  // the calculation stays; 23 Dec 2026: the member reads plain words, with no index name or number.
+  const low = +a.heightCm > 0 && +a.weightKg > 0 ? underRange(a) : null;
+  if (a.lowBmi === true || low === true) f.push('Low body weight for your height');
   const words = { fracture50: 'Broken bone after a minor fall since 50', parentHip: 'A parent broke a hip', steroids: 'Steroid tablets for 3 months or more', smoker: 'Smoking', alcohol: 'More than 14 units of alcohol a week', ra: 'Rheumatoid arthritis', falls: 'A fall in the past year' };
   for (const [k, w] of Object.entries(words)) if (a[k] === true) f.push(w);
-  return { result: f.length ? 'ask' : 'none', text: f.length ? BONE_RESULT.ask : BONE_RESULT.none, factors: f, bmi: bmi == null ? null : Math.round(bmi * 10) / 10 };
+  return { result: f.length ? 'ask' : 'none', text: f.length ? BONE_RESULT.ask : BONE_RESULT.none, factors: f, lowWeight: low };
 }
 
 /* ---------------------------------------------------------------- 6. Knee and hip function ------------------------- */

@@ -7,6 +7,7 @@
 //   • At most 110 words in total (about 30 seconds at a normal reading speed).
 import { RULE, TIER } from './brain-rules.js';
 import { sleepRecent } from './daily-inputs.js';
+import { underRange } from './whtr.js';
 
 const DAY = 864e5;
 export const MAX_WORDS = 110;
@@ -68,10 +69,11 @@ export function review(S = {}, o = {}) {
 
   let next = 'Nothing to change: keep the same week.';
   // Below the healthy range for their height: point to a doctor, never "nothing to change" (compliance review, 2026-12-12).
-  // BMI under 18.5 = underweight in adults: WHO, Obesity: preventing and managing the global epidemic, WHO Technical
-  // Report Series 894, 2000 (PubMed 11234459).
+  // Weight-for-height index under 18.5 = underweight in adults: WHO, Obesity: preventing and managing the global
+  // epidemic, WHO Technical Report Series 894, 2000 (PubMed 11234459). A safety check a waist cannot replace: kept
+  // (23 Dec 2026, js/whtr.js underRange).
   let doctor = '';
-  { const w = +S.profile?.weightKg, h = +S.profile?.heightCm / 100; if (w && h && !(+S.profile?.age < 18) && w / (h * h) < 18.5) doctor = 'Your weight is below the healthy range for your height. Please talk to your doctor before changing anything else.'; }
+  { if (!(+S.profile?.age < 18) && underRange(S.profile || {})) doctor = 'Your weight is below the healthy range for your height. Please talk to your doctor before changing anything else.'; }
   // Under 18 the adult cut-off does not apply; a steady fall is enough to point to a parent and a doctor.
   if (+S.profile?.age < 18 && wpw != null && wpw <= -0.25) doctor = 'Your weight has been going down. Please tell a parent and check with your doctor before changing anything else.';
   // A safety hold always wins: no session, no loading, on every screen (13 Dec 2026 review, coach.md C4). o.hold lets the

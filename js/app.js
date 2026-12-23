@@ -232,6 +232,7 @@ import * as runMod from './running.js';
 import * as lockMod from './lock.js';
 import { lockAreaFor } from './scanprivacy.js'; // one list of locked screens, checked inside tab() (QK final brief §5, 19 Dec 2026)
 import * as heavier from './heavier.js';
+import * as whtr from './whtr.js'; // waist to height: the one body-shape measure (23 Dec 2026)
 import * as goalsMod from './goals.js';
 import * as depth from './sportdepth.js';
 import * as motivate from './motivate.js';
@@ -385,6 +386,7 @@ let saveWarned = false;
 let saveOk = true; // the last save to this phone worked (Home's receipt offers Retry when it did not)
 const persist = () => {
   if (wiping) return false; // "Delete all my data" is running: nothing may be written back
+  try { whtr.syncWaist(S); } catch (e) { console.warn('waist', e); } // the newest waist, copied to the profile for the plan rules (js/whtr.js)
   delete S.privateVisit; // the handoff's draft note (v241): the ferritin flow is js/connections.js
   try { if (S.plan?.days) OPP.trackPlan(S); } catch (e) { console.warn('plan rev', e); } // every writer of plan.days/minutes gets a revision (17 Dec 2026)
   try { wlAutoFinish(); } catch (e) { console.warn('auto finish', e); } // every planned set logged = done (QK, 22 Dec 2026)
@@ -662,6 +664,7 @@ function tab(id, how) {
   if (id === 'help') { try { renderHelp(); } catch (e) { console.warn('help', e); } const ur = $('#helpUr'); if (ur) ur.textContent = localHelp('ur'); } // Urdu line kept from Home's old help card (19 Dec 2026)
   if (id === 'talk') try { renderTalk(); } catch (e) { console.warn('talk', e); }
   if (id === 'progress') try { renderMembership(); renderRemember(); } catch (e) { console.warn('remember', e); }
+  if (id === 'progress') try { drawWaistOffer(); } catch (e) { console.warn('waist', e); }
   if (id === 'progress') try { HIU.renderCard(); bindPersonal(); } catch (e) { console.warn('health profile', e); } // bindPersonal: the "Anything hurting?" chips show what sign-up carried in
   if (id === 'progress' || id === 'brain') { // "Review my body" (js/twin/): only when its switch is on; nothing loads otherwise
     if (bodyReviewOn(S)) twinMod().then(m => { if (!document.getElementById(id)?.classList.contains('on')) return; if (id === 'progress') m.entry(twinHost()); else m.brainCard(twinHost()); }).catch(e => console.warn('body review', e));
@@ -678,7 +681,7 @@ function tab(id, how) {
   if (id === 'bloods') routeLoad(id, longevityMod, m => m.renderBloods());
   if (id === 'family') routeLoad(id, longevityMod, m => m.renderFamily());
   if (id === 'genes') routeLoad(id, () => import('./genes-ui.js'), m => { m.initGenes({ S, toast: t => toast(t) }); return m.renderGenes(); }); // guide and one private note (23 Dec 2026)
-  if (id === 'bodycomp') routeLoad(id, () => import('./bodycomp-ui.js'), m => m.renderBodyComp(S));
+  if (id === 'bodycomp') routeLoad(id, () => import('./bodycomp-ui.js'), m => m.renderBodyComp(S, { persist, toast }));
   if (id === 'progress') import('./picture-ui.js').then(m => m.renderSourcesSettings(S)).catch(e => console.warn('sources', e)); // Settings → Data sources
   if (id === 'skin') routeLoad(id, skinMod, m => m.renderSkin());
   if (id === 'skinroutine') routeLoad(id, () => skinMod().then(() => import('./skinroutine-ui.js')), m => m.renderSkinRoutine());
@@ -9026,7 +9029,7 @@ $('#worryDue')?.addEventListener('click', () => brainMod().then(m => m.openWorry
 
 /* ---------- Life: weight goal with a date, daily routine, eating out, evening check-in ---------- */
 const fmtDay = d => new Date(d + 'T12:00').toLocaleDateString(undefined, { weekday: 'long' });
-function goalInputs() { const t = N.targets(S.profile); return t && S.profile.weightKg ? { kg: +S.profile.weightKg, heightCm: +S.profile.heightCm, sex: S.profile.sex, tdee: t.tdee, floor: t.floor } : null; }
+function goalInputs() { const t = N.targets(S.profile); return t && S.profile.weightKg ? { kg: +S.profile.weightKg, heightCm: +S.profile.heightCm, waistCm: S.profile.waistCm, waistAt: S.profile.waistAt, sex: S.profile.sex, tdee: t.tdee, floor: t.floor } : null; }
 function setGoalPlan(a, choice = null) {
   const p = goalW.planFor(a, choice); if (!p) return null;
   S.profile.goalPlan = { ...p, setAt: Date.now(), by: Date.now() + p.days * 864e5 }; S.profile.dietGoal = 'lose'; S.pendingGoal = null; persist();
@@ -9146,6 +9149,10 @@ function renderAlsoSettings() {
   $('#pAlsoFit').innerHTML = fits;
   { const se = $('#pSeated'); if (se) se.checked = !!S.profile.seated; }
   const li = $('#pLowImpact'); if (li) { $('#pLowImpactWrap').hidden = heavier.tier(S.profile) == null; li.checked = heavier.lowImpactOn(S.profile); }
+  drawWaistOffer();
+}
+// The waist tape step: always reachable from Me (by Height), and offered in words when a plan rule would use it (js/whtr.js, 23 Dec 2026).
+function drawWaistOffer() { const wo = $('#whtrOffer'), o = whtr.offerTape(S), no = +S.profile.age < 18 || S.profile.pregnant === true || (S.profile.healthFlags || []).includes('pregnant'); if (wo) { wo.hidden = no; wo.textContent = o ? o.text : whtr.whtrOf(S) != null ? 'Waist to height: update your waist' : 'Waist to height: measure your waist'; }
 }
 document.addEventListener('change', e => { if (e.target?.id !== 'pSeated') return; S.profile.seated = e.target.checked; persist(); toast(e.target.checked ? 'Seated only: classes now use chair versions of every move.' : 'Standing moves are back in classes.'); });
 document.addEventListener('change', e => { if (e.target?.id !== 'pLowImpact') return; S.profile.lowImpact = e.target.checked; persist(); try { renderToday(); } catch {} toast(e.target.checked ? 'Joint-friendly training is on.' : 'Joint-friendly training is off: jumps are back in your sessions.'); });
@@ -9362,6 +9369,7 @@ function renderTape() {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-tape]'); if (!b) return; (S.prefs ||= {}).tapeUnit = b.dataset.tape; persist(); renderTape(); });
 try { renderTape(); } catch {}
+try { whtr.syncWaist(S); } catch {} // the newest waist on the profile from the first screen (js/whtr.js)
 
 /* ---------- Face lock (js/lock.js): photos by default; journal and cycle if switched on ---------- */
 async function renderLock() {

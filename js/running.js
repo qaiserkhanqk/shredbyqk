@@ -16,6 +16,7 @@
 import { warmup, BY_ID } from './rundrills.js';
 import { addonIds } from './gaitplan.js';
 import { runOffer } from './trainload.js';
+import { jointLoadHigh } from './whtr.js';
 
 const r1 = v => Math.round(v * 10) / 10;
 const f1 = v => Math.floor(v * 10 + 1e-9) / 10; // down to 0.1 km: a cap rounded up could pass its own limit
@@ -75,11 +76,14 @@ export const RULES = Object.freeze({ SESSION_CAP: 1.10, WEEK_STEP: 0.10, WEEK_ST
 /** Is this run within 10% of the longest run in the last 30 days? */
 export const sessionOk = (km, longest30) => !(longest30 > 0) || km <= longest30 * RULES.SESSION_CAP + 1e-9;
 export const sessionCap = longest30 => (longest30 > 0 ? r1(longest30 * RULES.SESSION_CAP) : null);
-/** Who gets the gentler version: an injury in the last year, BMI of 30 or more, or 45+ and new to running. */
-export function slowerTrack({ injuredLastYear = false, bmi = null, age = null, novice = false } = {}) {
+/** Who gets the gentler version: an injury in the last year, joints carrying more load, or 45+ and new to running.
+ * 23 Dec 2026: jointLoad comes from js/whtr.js jointLoadHigh (waist 0.6 of height or more [J]; with no waist on file
+ * the old weight-for-height line of 30 as a silent fallback). `bmi` is the old argument, still read so older callers
+ * (tools, saved tests) keep the same protection. */
+export function slowerTrack({ injuredLastYear = false, jointLoad = false, bmi = null, age = null, novice = false } = {}) {
   const why = [];
   if (injuredLastYear) why.push('you had a running injury in the last year');
-  if (bmi >= 30) why.push('your joints carry more load at your current weight');
+  if (jointLoad || bmi >= 30) why.push('your joints carry more load at your current weight');
   if (age >= 45 && novice) why.push('you are new to running');
   return { on: why.length > 0, why };
 }
@@ -118,7 +122,7 @@ export function target(band, { paces: P = null, age = null } = {}) {
 // Run-walk: [run minutes, walk minutes, repeats] per week; a single number is a continuous run in minutes.
 const RUN_WALK = [[1, 1.5, 8], [1.5, 2, 6], [2, 2, 6], [3, 2, 5], [5, 2.5, 4], [8, 3, 3], [12, 2, 2], 25, 30];
 
-function first5k({ slower = false, bmi = null, drills = [], age = null } = {}) {
+function first5k({ slower = false, jointLoad = false, bmi = null, drills = [], age = null } = {}) {
   const steps = [...RUN_WALK]; const seq = slower ? [0, 0, 1, 2, 2, 3, 4, 4, 5, 6, 7, 8] : steps.map((_, i) => i);
   const weeks = seq.map((idx, n) => {
     const s = steps[idx], cont = typeof s === 'number', runMin = cont ? s : s[0] * s[2];
@@ -127,14 +131,14 @@ function first5k({ slower = false, bmi = null, drills = [], age = null } = {}) {
       strength: strengthWeek('first5k', 'build', n + 1) };
   });
   const notes = ['Three days a week, never two days in a row.', 'If the last session of a week felt harder than "I can talk", repeat that week. There is no prize for rushing.', 'Pain that changes how you run, or is still there the next day: stop and see a physio or doctor.'];
-  if (bmi >= 30) notes.unshift('Week 1 keeps your running under 3 km in total. That start had fewer injuries in heavier new runners.');
+  if (jointLoad || bmi >= 30) notes.unshift('Week 1 keeps your running under 3 km in total. That start had fewer injuries in heavier new runners.');
   return { template: 'first5k', name: TEMPLATES.first5k.name, days: 3, weeks, notes, slower };
 }
 
 /**
  * Build a plan.
  * @param id       a key of TEMPLATES
- * @param o        { days, vdot, weeklyKm (what they run now), longest30Km, slower, bmi, level (marathon), age, drills (gait add-on drill ids),
+ * @param o        { days, vdot, weeklyKm (what they run now), longest30Km, slower, jointLoad, level (marathon), age, drills (gait add-on drill ids),
  *                   strengthAdd (gait add-on strength ids), version / sport (sprint), division (hyrox) }
  * @returns { name, days, weeks: [{ n, km, kind: 'build'|'easy week'|'taper', sessions: [{ type, title, km, band, detail, target, warmup }], strength }], notes }
  */
@@ -412,8 +416,8 @@ const age = S => +S?.profile?.age || null;
 /** The plan for this person, from what is saved in S.run (template, days, test, gait add-ons). */
 export function planFor(S) {
   const R = S?.run; if (!R?.plan) return null;
-  const hM = +S.profile?.heightCm / 100, bmi = hM ? +S.profile?.weightKg / (hM * hM) : null, add = addonIds(R);
-  return plan(R.plan.id, { days: R.plan.days, vdot: R.test?.vdot || null, weeklyKm: R.plan.weeklyKm, longest30Km: R.plan.longestKm, slower: R.plan.slower, bmi, age: age(S),
+  const add = addonIds(R);
+  return plan(R.plan.id, { days: R.plan.days, vdot: R.test?.vdot || null, weeklyKm: R.plan.weeklyKm, longest30Km: R.plan.longestKm, slower: R.plan.slower, jointLoad: jointLoadHigh(S), age: age(S),
     level: R.plan.level, division: R.plan.division, sport: R.plan.sport, drills: add.drills, strengthAdd: add.strength });
 }
 /** Which plan week a date falls in (1-based, clamped to the plan). */

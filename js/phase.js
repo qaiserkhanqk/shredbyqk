@@ -20,12 +20,14 @@ import * as N from './nutrition.js';
 const DAY = 864e5, WEEK = 7 * DAY;
 const r1 = v => Math.round(v * 10) / 10;
 
-/** BMI from the profile (null when height or weight is missing). */
-export function bmiOf(p = {}) { const h = +p.heightCm / 100, w = +p.weightKg; return h > 1 && w > 25 ? w / (h * h) : null; }
+/** Weight for height from the profile (null when height or weight is missing). 23 Dec 2026: an internal step for
+ * diet-break timing only, never shown or named to the member. Its lines (21/22 and 27) have no waist-to-height
+ * counterpart with a source, so this timing rule stays on weight for height: docs/clinical-review/body-measure.md. */
+export function massForHeight(p = {}) { const h = +p.heightCm / 100, w = +p.weightKg; return h > 1 && w > 25 ? w / (h * h) : null; }
 
 /** The starting interval between breaks, in weeks of cutting: leaner clients sooner (Norton/Trexler), heavier later. */
 export function defaultInterval(p = {}) {
-  const b = bmiOf(p); if (b == null) return 10;
+  const b = massForHeight(p); if (b == null) return 10;
   const lean = p.sex === 'female' ? b < 21 : b < 22;
   return lean ? 6 : b < 27 ? 8 : 12;
 }
@@ -122,7 +124,7 @@ export function breakAdvice(o) {
   if (pat?.cancels) return { due: false, why: 'weekends', weekend: { weekday: pat.weekday, weekend: pat.weekend, avg: pat.avg, maintenance: pat.maintenance, shift: weekendShift(pat) },
     snoozed: !!(A.weekendSnoozeUntil && now < A.weekendSnoozeUntil) };
   // Only real cut weeks count: a logged week that ended at maintenance or above wasn't a week of dieting.
-  const wk = Math.max(0, cal - (pat?.notCut || 0)), length = wk >= 12 || (bmiOf(p) || 0) >= 27 ? 2 : 1;
+  const wk = Math.max(0, cal - (pat?.notCut || 0)), length = wk >= 12 || (massForHeight(p) || 0) >= 27 ? 2 : 1;
   if (wk < 4) return no('too early');
   const s = o.signals || {}, pct = o.trendPct;
   // Gaining on a cut is a logging/adherence question first (js/adapt.js "The scale went up"), not a break.

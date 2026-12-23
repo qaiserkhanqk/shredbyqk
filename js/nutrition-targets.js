@@ -3,30 +3,33 @@
 // sources live in this one file. Pure: no DOM, storage or clock (the missed-period hold is a memory flag, see below).
 // Every number has a source that was opened on 22–23 Dec 2026, or is marked [J] (coaching judgement).
 import { foodFlags, HYPO_CUT_CAP } from './nutrition-conditions.js';
+import { leanForFloor, referenceWeightKg } from './whtr.js';
 
 /* ---------- Fat-free mass without a body-fat figure ---------- */
 // Janmahasatian 2005 (Clin Pharmacokinet 44:1051–65, PMID 16176118): fat-free mass from weight, height and sex.
-//   men   9270 × W / (6680 + 216 × BMI)      women 9270 × W / (8780 + 244 × BMI)
-// Chosen over the Boer 1984 equation (PMID 6496691) because it stays sensible at a high BMI, where Boer keeps rising
+//   men   9270 × W / (6680 + 216 × I)      women 9270 × W / (8780 + 244 × I)      I = weight ÷ height² (kg/m²)
+// The index I is part of the published equation: an internal step, never shown (23 Dec 2026, js/whtr.js).
+// Chosen over the Boer 1984 equation (PMID 6496691) because it stays sensible at a high index, where Boer keeps rising
 // with weight. The two equations were read from secondary sources that agree with each other, not from the papers'
 // own tables: listed for checking in docs/clinical-review/nutrition.md.
 export function ffmEstimate(p = {}) {
   const w = +p.weightKg, hM = +p.heightCm / 100;
   if (!(w > 30) || !(hM > 1.2)) return null;
-  const bmi = w / (hM * hM);
-  return p.sex === 'female' ? 9270 * w / (8780 + 244 * bmi) : 9270 * w / (6680 + 216 * bmi);
+  const idx = w / (hM * hM);
+  return p.sex === 'female' ? 9270 * w / (8780 + 244 * idx) : 9270 * w / (6680 + 216 * idx);
 }
 /**
  * The energy-availability floor for someone who gave no body-fat figure: 30 kcal per kg of estimated fat-free mass,
  * plus the planned session. 30 is the long-used line from Loucks 2011; the IOC REDs consensus 2023 (Mountjoy, PMID
  * 37752011) calls it a guide and not a cut-off, so here it only ever shrinks a calorie cut, never names a problem.
- * [J] Applied only at a BMI under 25: above that the fat-free-mass estimate is least sure and the floor would cancel
- * cuts that are appropriate. sessionKcal: the caller's planned training energy for the day (js/nutrition.js).
+ * [J] Applied to leaner members only: above that the fat-free-mass estimate is least sure and the floor would cancel
+ * cuts that are appropriate. 23 Dec 2026: "leaner" is a waist under half the height when a waist is on file, OR the
+ * old weight-for-height line (under 25). Either one switches the floor on, so this safety floor is never narrowed
+ * (js/whtr.js leanForFloor). sessionKcal: the caller's planned training energy for the day (js/nutrition.js).
  */
-export const EA_FALLBACK_BMI_MAX = 25;
 export function eaFloorFallback(p = {}, sessionKcal = 0, eaMin = 30) {
-  const w = +p.weightKg, hM = +p.heightCm / 100, ffm = ffmEstimate(p);
-  if (!ffm || !(w / (hM * hM) < EA_FALLBACK_BMI_MAX)) return 0;
+  const ffm = ffmEstimate(p);
+  if (!ffm || !leanForFloor(p)) return 0;
   return eaMin * ffm + (+sessionKcal || 0);
 }
 
@@ -104,14 +107,13 @@ export function carbBand(sessions = 0, minutes = 60) {
 }
 /**
  * A day's carbohydrate and fat, moved towards the band for the member's training.
- * t: the day's targets ({ kcal, protein, fat, carbs }); o: { weightKg, heightCm, sessions, minutes, trainDay,
+ * t: the day's targets ({ kcal, protein, fat, carbs }); o: { weightKg, heightCm, waistCm?, waistAt?, sessions, minutes, trainDay,
  *   style, steady (keep carbohydrate the same every day: diabetes), off (nothing changes) }
  * @returns the same targets, with carbs, fat and carbPlan: { band, gPerKg, aimed, fits, trainDay } when something was read
  */
 export function carbsForTraining(t, o = {}) {
   if (!t || o.off || !(+o.sessions > 0) || !(+o.weightKg > 30) || o.style === 'lowcarb') return t;
-  const w = +o.weightKg, hM = +o.heightCm / 100, bmi = hM > 1.2 ? w / (hM * hM) : 0;
-  const refW = bmi > 30 ? 25 * hM * hM + 0.4 * (w - 25 * hM * hM) : w; // the same reference weight protein uses
+  const refW = referenceWeightKg(o); // the same reference weight protein uses (js/whtr.js)
   const band = carbBand(o.sessions, o.minutes), [lo, hi] = band.g;
   const trainDay = o.steady ? null : !!o.trainDay;
   const point = o.steady ? (CARB_POINT.train * o.sessions + CARB_POINT.rest * (7 - o.sessions)) / 7 : trainDay ? CARB_POINT.train : CARB_POINT.rest;
@@ -130,9 +132,3 @@ export function carbLine(t) {
   return `${day}. About ${c.gPerKg} g of carbohydrate per kg, for ${c.label}${c.fits ? '' : ' (as much as your calories allow)'}. Same calories, same protein.`;
 }
 
-/* ---------- BMI action points ---------- */
-// WHO Expert Consultation 2004 (Lancet 363:157–63, PMID 14726171): for Asian populations, public-health action points
-// at BMI 23 and 27.5 (the international classification of 25 and 30 is kept alongside). The app uses the lower points
-// when the member shops in Pakistan or the UAE or has not said, and never labels anyone.
-export const BMI_ACTION = Object.freeze({ asian: [23, 27.5], international: [25, 30] });
-export const bmiActionPoints = p => (['pk', 'ae', 'gulf', undefined, null, ''].includes(p?.shopsIn) ? BMI_ACTION.asian : BMI_ACTION.international);

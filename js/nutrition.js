@@ -20,6 +20,7 @@ import { CHAINS, CHAIN_ITEMS } from './food-chains.js';
 import * as NT from './nutrition-targets.js'; // 23 Dec 2026: training, age and condition rules for targets()
 import { healthFlagsOf } from './health-profile.js';
 import { applyToTargets as applyPatternTargets } from './nutrition-patterns.js'; // extra energy from a signed condition pattern (none signed today)
+import { referenceWeightKg, underRange } from './whtr.js';
 
 // [kcal, protein, carbs, fat, fibre] per 100 g, raw unless noted.
 export const ING = {
@@ -1426,7 +1427,7 @@ export const sessionKcal = p => (+p.trainDays > 0 && +p.weightKg > 0 ? SESSION_K
 /** Lowest daily calories that keep energy availability (intake minus training, per kg of fat-free mass) at 30 or more
  * on a training day (IOC REDs consensus 2023, PMID 37752011; Loucks 2011). Fat-free mass from the body-fat figure the
  * person gave. 23 Dec 2026 (audit 03 finding 5): without one, fat-free mass is estimated from weight, height and sex
- * (Janmahasatian 2005, PMID 16176118) and the floor applies at a BMI under 25 only [J]: js/nutrition-targets.js. Before,
+ * (Janmahasatian 2005, PMID 16176118) and the floor applies to leaner members only [J]: js/nutrition-targets.js. Before,
  * there was no floor at all without a body-fat figure, which is most members. */
 export const EA_MIN = 30;
 export function eaFloorKcal(p = {}) {
@@ -1453,8 +1454,8 @@ export function maintenance(p) {
   return { bmr, tdee, adapt };
 }
 // Who never gets a calorie deficit, whatever they chose (accuracy audit, 2026-12-03): under 18s are still growing and
-// adult equations and deficits don't apply (Lloyd 2014; eating-disorder risk); BMI under 18.5 is already underweight
-// (WHO); pregnancy and breastfeeding need a doctor or midwife, not a cut. They eat at maintenance, with a reason shown.
+// adult equations and deficits don't apply (Lloyd 2014; eating-disorder risk); weight under the healthy range for
+// height (index under 18.5, WHO; js/whtr.js underRange: a safety check a waist cannot replace) is already underweight; pregnancy and breastfeeding need a doctor or midwife, not a cut. They eat at maintenance, with a reason shown.
 export const DEFICIT_HELD = Object.freeze({
   under18: 'Under 18 your body is still growing, so the app keeps you at maintenance and focuses on training and good food. If weight worries you, talk to a parent or your doctor.',
   underweight: 'Your weight is already below the healthy range for your height, so the app won\'t set a calorie cut. Please talk to your doctor before trying to lose weight.',
@@ -1464,9 +1465,9 @@ export const DEFICIT_HELD = Object.freeze({
   fuel: NT.COND_HELD.fuel,
 });
 export function deficitHeld(p = {}, now = Date.now()) {
-  const a = +p.age, w = +p.weightKg, hM = +p.heightCm / 100;
+  const a = +p.age;
   if (a && a < 18) return 'under18';
-  if (w && hM && w / (hM * hM) < 18.5) return 'underweight';
+  if (underRange(p)) return 'underweight';
   // Breastfeeding shares the pregnancy reason and text: no cut (domaintrain, 10 Dec 2026; it was missed before).
   if ((p.healthFlags || []).some(f => f === 'pregnant' || f === 'breastfeeding') || p.pregnant === true || p.breastfeeding === true) return 'pregnant';
   // The same answer from any screen holds the cut (13 Dec 2026 review, skin-genetics.md P0): pregnancy or breastfeeding
@@ -1564,10 +1565,11 @@ export function targets(p, o = {}) {
   const brk = p.dietBreak && p.dietBreak.start <= Date.now() && Date.now() < p.dietBreak.end && +p.dietBreak.kcal > 0 ? +p.dietBreak.kcal : null;
   const kcal = brk ? Math.max(Math.round(floor / 10) * 10, Math.round(brk / 10) * 10) : Math.max( // a break never goes under the floor (it can start while weight still drops)
     Math.round(floor / 10) * 10, Math.round((baseKcal(p, tdee) + adj) / 10) * 10);
-  // Protein per kg uses a reference weight when BMI is over 30: at 130 kg, 2 g/kg of total weight would be 260 g,
-  // far more than the lean mass needs. Reference = weight at BMI 25 plus 40% of the excess. Also never over 35% of kcal.
-  const hM = +p.heightCm / 100, bmi = hM ? w / (hM * hM) : 0;
-  const refW = bmi > 30 ? 25 * hM * hM + 0.4 * (w - 25 * hM * hM) : w;
+  // Protein per kg uses a reference weight at the 'high' size step: at 130 kg, 2 g/kg of total weight would be 260 g,
+  // far more than the lean mass needs. 23 Dec 2026: the step is a waist of 0.6 of height or more when a waist is on
+  // file [J]; with none, the old weight-for-height line (over 30) as a silent fallback (js/whtr.js referenceWeightKg).
+  // Reference = the weight for this height at index 25 plus 40% of the rest. Also never over 35% of kcal.
+  const refW = referenceWeightKg(p);
   // Kidney disease: no high-protein target. The general adult amount (0.8 g/kg) only; the kidney doctor sets the real number.
   // 23 Dec 2026: read through the shared health profile, so a kidney condition told on any screen counts (KDIGO 2024, PMID 38490803).
   const kidney = healthFlagsOf({ profile: p }).has('kidney');

@@ -299,7 +299,7 @@ group('Performance lab: personalisation, running, movement tracking, lift coachi
     const flag = MV.coachFlag(S, now); check('a coach flag is a short plain line or nothing', flag === null || (typeof flag === 'string' && flag.length < 60));
   });
   const heavy = run('Heavier clients: every body size, hunger history and diet length', 'random bodies, 30 weeks of hunger answers, random diet lengths', Math.ceil(TARGET * 0.4), () => ({ sex: pick(['male', 'female']), heightCm: int(145, 200), weightKg: real(45, 190), off: rnd() < 0.2, meds: rnd() < 0.2, pHungry: real(0, 1, 2), dietDays: int(0, 400), snoozeDays: int(0, 60) }), (c, check) => {
-    const p = { sex: c.sex, age: 35, heightCm: c.heightCm, weightKg: c.weightKg, lowImpact: c.off ? false : undefined, flags: c.meds ? ['meds'] : [] }, bmi = HV.bmiOf(p), t = HV.tier(p);
+    const p = { sex: c.sex, age: 35, heightCm: c.heightCm, weightKg: c.weightKg, lowImpact: c.off ? false : undefined, flags: c.meds ? ['meds'] : [] }, bmi = HV.massForHeight(p), t = HV.tier(p); // no waist in these bodies: the weight-for-height fallback (23 Dec 2026)
     check('the size band follows BMI: 30, 35 and 40', t === (bmi < 30 ? null : bmi < 35 ? 'higher' : bmi < 40 ? 'high' : 'veryHigh'), [bmi, t]);
     const ids = HV.impactIds(LIB, p);
     check('high-impact moves are swapped only at BMI 30+, and never once switched off', (ids.length > 0) === (bmi >= 30 && !c.off), [bmi, c.off, ids.length]);
