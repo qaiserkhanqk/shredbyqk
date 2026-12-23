@@ -171,9 +171,13 @@ function render(host, body, controller) {
 /** Twin lab options (twinLab switch). The joined-up week records the person's choice only; "Change it" opens Train. */
 function labOpts(host) {
   const r = host.rehab?.();
+  // 23 Dec 2026 (Codex regression brief, Phase 1): today's one activity decision (js/app.js gateNow → js/activity-gate.js),
+  // so the joined-up week never suggests a session or a walk the rest of the app is holding back. "Unwell" is the
+  // gate's own ill day, no longer a fixed false. No decision (older host) → lab.js drops those lines.
+  let gate = null; try { gate = host.gate?.() || null; } catch { gate = null; }
   return {
     next: () => null, // the plan does not name muscle groups per day yet, so no next exposure is claimed
-    unwell: false,
+    unwell: !!gate?.reasons?.includes('ill'), gate,
     joint: readProtoFlags().kneeModel === true && r?.area ? { area: r.area, side: r.side } : null, // lab.js (lazy) picks the drawing
     onRespond: (choice, co) => {
       if (!isLive(host)) return;

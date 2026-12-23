@@ -76,7 +76,7 @@ import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
 import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG, recordReading, clinicianWords } from './rehab.js';
 import { flareOn } from './rheum.js';
 import { rangeTests, rangeProfile, adaptExercises, rangeLine, changeWords, rangeDiff, RANGE_RULES } from './rehab-range.js';
-import { savedAnswers, rememberAnswers, answersCheck, lastPlanFor, flagAck, flagBanner, ACK_WORDS, flagOpen, resolveFlag, carryFlag, recordWarning, openWarning, resolveWarning, SELF_CLEAR } from './rehab-flow.js';
+import { savedAnswers, rememberAnswers, answersCheck, lastPlanFor, flagAck, flagBanner, ACK_WORDS, flagOpen, resolveFlag, carryFlag, recordWarning, openWarning, resolveWarning, SELF_CLEAR, selfClearOn, recheckWarnings, recheckMessage } from './rehab-flow.js';
 import { rehabReminders, reminderDue, defaultDays as remindDefaultDays, validRemind, remindWords, WEEKDAYS, REMIND_ID_BASE, REMIND_MAX } from './rehab-remind.js';
 import { decideLegacy, restoredLegacy } from './setsync.js'; // QK decision K (20 Dec 2026)
 import { decideShare, shareStatus, rehabRecord, recordCsv, exportName, endShare, endedCopies, removeEndedCopy } from './rehab-share.js';
@@ -176,7 +176,7 @@ import { bodyReviewOn, readProtoFlags, retireLegacyFlags } from './proto-flags.j
 function retryImport(p, clear) { return p.catch(e => { clear(); throw e; }); }
 let twinUI = null; // js/twin/twin-ui.js once loaded; null means nothing of the review exists on this page
 const twinMod = () => import('./twin/twin-ui.js').then(m => (twinUI = m));
-const twinHost = () => ({ S, persist: () => persist(), go: id => tab(id), toast: m => toast(m), lib: LIB, persona: OP.previewOn() ? OP.previewPersona()?.id || 'preview' : null,
+const twinHost = () => ({ S, gate: () => gateNow() /* 23 Dec 2026 Codex P1: the one activity decision, for the weekly twin */, persist: () => persist(), go: id => tab(id), toast: m => toast(m), lib: LIB, persona: OP.previewOn() ? OP.previewPersona()?.id || 'preview' : null,
   anatomyOn: () => moveFlag('anatomyViewer'), openAnat: ctx => openAnat(ctx),
   rehab: () => { const p = S.rehab?.active, c = p && COND[p.cond]; return c?.area && areaJointOf(c.area) ? { area: areaJointOf(c.area), side: p.injured === 'R' ? 'R' : 'L' } : null; } });
 let brainUI = null, brainLoaded = false;
@@ -5515,14 +5515,16 @@ function rangeQueue(c, side, stub) {
 function flagBannerHtml(ack, { onPlan = false } = {}) {
   const b = flagBanner(ack, fmtDate); if (!b) return '';
   const open = onPlan && flagOpen(ack), done = ack.resolved ? `Checked on ${fmtDate(ack.resolved.at)}${ack.resolved.by ? ` by ${ack.resolved.by} in clinician mode (the app can't verify who entered the name)` : ''}.` : '';
-  return `<div class="alert assess" id="flagBanner"><b>${esc(b.title)}</b><span class="small">${esc(b.text)}</span>${done ? `<span class="small">${esc(done)}</span>` : ''}${open ? `<span class="small">${esc(WARN_HOLD_LINE)}</span>${SELF_CLEAR.approved ? '<button class="ghost" type="button" id="flagRecheck">Answer the safety questions again</button>' : ''}` : ''}</div>`;
+  return `<div class="alert assess" id="flagBanner"><b>${esc(b.title)}</b><span class="small">${esc(b.text)}</span>${done ? `<span class="small">${esc(done)}</span>` : ''}${open ? `<span class="small">${esc(warnHoldLine())}</span>${selfClearOn({ review: OP.previewOn() }) ? '<button class="ghost" type="button" id="flagRecheck">Answer the safety questions again</button>' : ''}` : ''}</div>`;
 }
 // 20 Dec 2026 (QK decision G): until a clinician approves a self-clearance protocol (js/rehab-flow.js SELF_CLEAR), only a
 // physio or doctor can mark an urgent warning checked; answering the questions again on a later day does not clear it.
 // 21 Dec 2026: with the self-clear protocol on for review (SELF_CLEAR.approved), the line also says the second route.
-const WARN_HOLD_LINE = SELF_CLEAR.approved
+// 23 Dec 2026 (Codex regression brief, Phase 2): the second route is named, and its button offered, only where a
+// re-answer can really clear: a signed protocol, or the owner preview while it is on for review (js/rehab-flow.js selfClearOn).
+const warnHoldLine = () => (selfClearOn({ review: OP.previewOn() })
   ? 'Training and step challenges stay off until a physio or doctor has checked this and marked it in Clinician mode on this phone, or, on a later day, you answer the safety questions again with no warning sign.'
-  : 'Training and step challenges stay off until a physio or doctor has checked this and marked it in Clinician mode on this phone.';
+  : 'Training and step challenges stay off until a physio or doctor has checked this and marked it in Clinician mode on this phone.');
 // The person's own open warning (answered with "OK", or from a programme since ended): the same advice, the emergency
 // number when it is an emergency, and how it is cleared. Shown on the rehab screen whether or not a programme runs.
 function warningCardHtml() {
@@ -5531,7 +5533,7 @@ function warningCardHtml() {
   return `<div class="alert ${w.level === 'emergency' ? 'emergency' : 'urgent'}" id="warnCard"><b>${esc(w.level === 'emergency' ? 'You reported an urgent warning sign' : 'You reported a warning sign')}</b>
     <span class="small">On ${esc(fmtDate(w.at))} you said yes to: ${esc((w.hits || []).join(' '))}</span><span class="small">${esc(a.title)}. ${esc(a.text)}</span>
     ${w.level === 'emergency' && a.number ? `<span class="emergency-num">${a.number}</span><span class="small">${esc(a.numberNote || '')}</span>` : ''}
-    <span class="small">${esc(WARN_HOLD_LINE)}</span></div>`;
+    <span class="small">${esc(warnHoldLine())}</span></div>`;
 }
 
 // 1. Safety screen: every question must be answered.
@@ -5581,9 +5583,10 @@ function openSafety(c, opts = {}) {
     if (recordWarning(S.rehab, level, hit, { where: opts.recheck ? 'recheck' : 'start' })) { persist(); try { renderToday(); } catch {} }
     if (opts.recheck && S.rehab?.active) {
       if (level) return showStop(level, hit);
-      const r = resolveFlag(S.rehab.active, 'safety-recheck', { level });
+      // 23 Dec 2026 (Codex P2): both records, one result; the words come from the activity decision after the recheck.
+      const r = recheckWarnings(S, { level, review: OP.previewOn() });
       persist(); closeSheet(); renderRehab(); renderToday();
-      return toast(r.ok ? 'Thanks. No warning sign today, so training and step suggestions are back on.' : r.why === 'clinician-needed' ? 'Thanks. A physio or doctor still needs to check the warning sign before training and step challenges come back.' : r.why === 'same-day' ? 'Please answer these again on a later day. Until then, training and step challenges stay off.' : 'Nothing to update.');
+      return toast(recheckMessage(r, gateNow()));
     }
     if (level === 'emergency') return showStop(level, hit);
     if (level) return showFlagWarning(level, hit, go);
@@ -5781,7 +5784,7 @@ function showPlan(c, info, a, findings = [], baseline = [], adj = { gentle: fals
   $('#tfStart') && ($('#tfStart').onclick = () => { S.rehab.intake = { cond: c.id, info: { ...info, tested: true }, a, queue, idx: 0, results: [], startedAt: Date.now() }; persist(); openScreenRunner(); });
   $('#startPlan').onclick = () => {
     const now = Date.now(), cautious = untested || !!info.cautious;
-    const keptAck = carryFlag(S.rehab.active, info.flagAck || null, { now }); // 19 Dec 2026 (journey brief check 10)
+    const keptAck = carryFlag(S.rehab.active, info.flagAck || null, { now, review: OP.previewOn() }); // 19 Dec 2026 (journey brief check 10)
     S.rehab.active = { cond: c.id, startedAt: now, phase: 0, phaseStartedAt: now, injured: side, postOp: info.postOp, diagnosed: info.diagnosed,
       acts: a.acts.map(x => x.name), psfs: a.acts.length ? [{ at: now, score: psfsScore(a.acts.map(x => x.v)), ratings: a.acts.map(x => x.v) }] : [],
       usualMorning: a.usualMorning, checkins: [], tests: baseline.map(t => ({ ...t })), kneeTests: [], notes: [],

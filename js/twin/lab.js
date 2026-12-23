@@ -19,9 +19,12 @@ const BODY = 'M60 8a12 12 0 1 1 0 24a12 12 0 1 1 0-24ZM44 36h32l14 16-6 56-8-2 4
 
 /**
  * Add the lab sections to the review. root: the review's shadow root. s: the twin snapshot.
- * opts: { next(group) → day|null, unwell, onRespond(choice, response), knee: { side } | null, joint: { id, side } | null, have: field keys with data }
+ * opts: { next(group) → day|null, unwell, gate (js/activity-gate.js decision for today), onRespond(choice, response), knee: { side } | null, joint: { id, side } | null, have: field keys with data }
  */
-export function mountLab(root, s, { next, unwell = false, onRespond, knee = null, joint = null, have = [] } = {}) {
+// 23 Dec 2026 (Codex regression brief, Phase 1): a decision that did not arrive is never read as "cleared".
+const NO_GATE = Object.freeze({ restricted: false, reason: null, exercise: false, steps: false, text: '' });
+export function mountLab(root, s, { next, unwell = false, gate: gateIn = null, onRespond, knee = null, joint = null, have = [] } = {}) {
+  const gate = gateIn || NO_GATE;
   const style = h('style'); style.textContent = labCss(':host') + `
   .lab{border-color:var(--lab-line)!important;background:var(--lab-surface)!important}
   .lab .eb{color:var(--lab-lime)}.lab button[aria-pressed=true]{border-color:var(--lab-emerald);color:var(--lab-text)}
@@ -43,7 +46,7 @@ export function mountLab(root, s, { next, unwell = false, onRespond, knee = null
   sto.append(h('p', { text: st.next ? `Next check: ${st.next.name}, from ${fmt(st.next.due)}.` : 'Next check: add a waist measurement or a lab result to plan one.' }));
 
   // §18 One joined-up response.
-  const co = coordinated(s);
+  const co = coordinated(s, { gate });
   if (co) {
     const sec = section('labWeek', 'This week, joined up', co.title), out = h('output', { 'aria-live': 'polite' });
     sec.append(h('p', { text: 'What your records show:' }), h('ul', {}, ...co.signals.map(x => h('li', { text: x.words }))),

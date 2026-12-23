@@ -83,7 +83,9 @@ ok('ankle plan: leg tests, no knee bend tile', ank.leg && !ank.knee, ank);
   // 21 Dec 2026: origin/claude/studio a5c0ce5d switched SELF_CLEAR on for review (unsigned). Then clean start answers
   // on a later day resolve the PROGRAMME's acknowledgement (carryFlag, 'safety-recheck'), but the PERSON's warning
   // (S.rehab.warning) stays open until resolveWarning: activity is still held. Both modes are asserted.
-  if (RF.SELF_CLEAR.approved) {
+  // 23 Dec 2026 (Codex regression brief, Phase 2), deliberate change: the question is now "can a client's re-answer
+  // clear?" (RF.selfClearOn), which is false while the protocol is unsigned. So the stricter branch runs.
+  if (RF.selfClearOn()) {
     ok('self-clear on: the new programme carries a self-recheck resolution, never a clinician one', S.rehab.history[1].flagAck?.resolved?.how === 'safety-recheck' && !S.rehab.active.flagAck, S.rehab.history[1].flagAck);
     ok('self-clear on: the person-level warning still holds activity back', !!RF.openWarning(S) && RF.openWarning(S) === S.rehab.warning, RF.openWarning(S));
   } else ok('clean answers on a later day do not clear it (self-clearance not approved)', RF.resolveFlag(S.rehab.active, 'safety-recheck', { now: NOW, level: null }).ok === false && !!RF.openWarning(S));
@@ -91,6 +93,9 @@ ok('ankle plan: leg tests, no knee bend tile', ank.leg && !ank.knee, ank);
   ok('clinician mode with no name clears nothing', RF.resolveWarning(S.rehab, 'clinician', { now: NOW, by: '  ' }).ok === false && !!RF.openWarning(S));
   const forged = { ...S.rehab.warning, resolved: { at: NOW, how: 'pin' } };
   ok('a forged resolution with an unknown route stays open', RF.flagOpen(forged), forged);
+  // 23 Dec 2026 (Codex P2): the programme now still carries the open warning, so the clinician marks both records, as
+  // the app's own button does (js/app.js #clFlag: resolveFlag + resolveWarning).
+  RF.resolveFlag(S.rehab.active, 'clinician', { now: NOW, by: 'A. Physio (Physiotherapist)' });
   const r2 = RF.resolveWarning(S.rehab, 'clinician', { now: NOW, by: 'A. Physio (Physiotherapist)' });
   ok('clinician mode clears it and the record says the name is unverified', r2.ok && S.rehab.warning.resolved.verified === false && !RF.openWarning(S), S.rehab.warning);
   ok('the warning history is kept after clearance', S.rehab.history.length === 2 && S.rehab.history[0].flagAck?.level === 'urgent', S.rehab.history.map(h => h.flagAck));

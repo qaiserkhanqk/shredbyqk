@@ -34,8 +34,12 @@ const NOW = U('2026-12-19T06:00:00Z'); // Sat 19 Dec, 10:00 Dubai / 11:00 Karach
     ok('G a same-day clean re-answer never clears it', !r0.ok && RF.flagOpen(C.rehab.warning), r0); }
   { const C = structuredClone(S); const r1 = RF.resolveWarning(C.rehab, 'safety-recheck', { now: NOW + 2 * D, level: 'urgent' });
     ok('G a later-day re-answer that still has a warning sign never clears it', !r1.ok && RF.flagOpen(C.rehab.warning), r1); }
-  { const C = structuredClone(S); const r2 = RF.resolveWarning(C.rehab, 'safety-recheck', { now: NOW + 2 * D, level: null });
-    ok('G under the review protocol a later-day clean re-answer clears it, and the warning stays in the history', r2.ok && !RF.flagOpen(C.rehab.warning) && C.rehab.warning?.resolved?.how === 'safety-recheck', r2); }
+  // 23 Dec 2026 (Codex regression brief, Phase 2), deliberate change: the unsigned review protocol no longer clears for a
+  // client. The old check is kept inside internal review (review:true, the owner preview), and a stricter one is added.
+  { const C = structuredClone(S); const rc = RF.resolveWarning(C.rehab, 'safety-recheck', { now: NOW + 2 * D, level: null });
+    ok('G unsigned protocol: a client\'s later-day clean re-answer does not clear it', !rc.ok && rc.why === 'clinician-needed' && RF.flagOpen(C.rehab.warning), rc); }
+  { const C = structuredClone(S); const r2 = RF.resolveWarning(C.rehab, 'safety-recheck', { now: NOW + 2 * D, level: null, review: true });
+    ok('G under the review protocol (internal review) a later-day clean re-answer clears it, and the warning stays in the history', r2.ok && !RF.flagOpen(C.rehab.warning) && C.rehab.warning?.resolved?.how === 'safety-recheck' && C.rehab.warning.resolved.review === true, r2); }
   // A second sign is added to the open one; the more serious leads; the first date stays.
   RF.recordWarning(S.rehab, 'emergency', ['Chest pain?'], { now: NOW + D, where: 'Weekly check-in' });
   ok('G a newer sign joins the open warning; emergency leads; first date kept', S.rehab.warning.level === 'emergency' && S.rehab.warning.at === NOW && S.rehab.warning.also.length === 1);
@@ -54,7 +58,9 @@ const NOW = U('2026-12-19T06:00:00Z'); // Sat 19 Dec, 10:00 Dubai / 11:00 Karach
   // carryFlag: a replacement plan on a later day keeps the warning open.
   const prev = { flagAck: { at: NOW, level: 'urgent', hits } };
   ok('G a replacement plan the same day keeps it open', RF.flagOpen(RF.carryFlag(prev, null, { now: NOW + 60e3 })));
-  ok('G a replacement plan on a later day with clean answers clears it under the review protocol (21 Dec 2026)', !RF.flagOpen(RF.carryFlag(prev, null, { now: NOW + 3 * D })));
+  // 23 Dec 2026 (Codex P2), deliberate change: cleared only inside internal review; for a client it is carried open.
+  ok('G a replacement plan on a later day with clean answers clears it under the review protocol, in internal review (21 Dec 2026)', !RF.flagOpen(RF.carryFlag(prev, null, { now: NOW + 3 * D, review: true })));
+  ok('G unsigned protocol: for a client the replacement plan carries the warning open', RF.flagOpen(RF.carryFlag(prev, null, { now: NOW + 3 * D })));
   ok('G a new warning in the replacement always wins', RF.flagOpen(RF.carryFlag(prev, { at: NOW + 3 * D, level: 'urgent', hits }, { now: NOW + 3 * D })));
 }
 

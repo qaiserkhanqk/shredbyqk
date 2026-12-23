@@ -144,7 +144,7 @@ export function parseMinutes(text) {
  * fits), 'too-short' (under the 20-minute floor: rest or move the session instead).
  */
 export function timeProposal(S, minutes, ctx = {}) {
-  const { now, day, account = BRK.accountOf(S), planRev = '0', gate = null, session = null, locked = false } = ctx, k = isoDay(day);
+  const { now, day, account = BRK.accountOf(S), planRev = '0', gate = null, session = null, locked = false, items = null } = ctx, k = isoDay(day);
   if (gate && !gate.exercise) return { ok: false, reason: 'restricted', text: gate.text };
   if (!session?.planned) return { ok: false, reason: 'no-session', text: 'There is no session planned today.' };
   if (session.done) return { ok: false, reason: 'done', text: 'Today\'s session is already done.' };
@@ -154,13 +154,18 @@ export function timeProposal(S, minutes, ctx = {}) {
   if (!Number.isFinite(want) || want <= 0) return { ok: false, reason: 'no-minutes', text: 'How many minutes do you have?' };
   if (want < MIN_MINUTES) return { ok: false, reason: 'too-short', text: `The shortest session is ${MIN_MINUTES} minutes. With less time, rest today or move the session.`, floor: MIN_MINUTES };
   if (full && want >= full) return { ok: false, reason: 'fits', text: `Your session already fits: about ${full} minutes.` };
-  const proposal = { id: `t:${session.id}@${planRev}:${now}`, kind: 'time', day: k, sessionId: session.id, account, baseRev: String(planRev), createdAt: now,
+  // 23 Dec 2026 (Codex regression brief, Phase 3): `sig` is what the session was when the offer was made (see sigOf).
+  const proposal = { id: `t:${session.id}@${planRev}:${now}`, kind: 'time', day: k, sessionId: session.id, sig: sigOf(session, items), sigItems: Array.isArray(items), account, baseRev: String(planRev), createdAt: now,
     expiresAt: Math.min(now + TTL_MS, endOfDay(k)), from: { minutes: full }, to: { minutes: want },
     unchanged: ['Your programme', 'Your other training days', 'Sets you already logged'], affects: [k] };
   state(S).pending = proposal;
   return { ok: true, proposal };
 }
 const endOfDay = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d + 1).getTime(); };
+/* 23 Dec 2026 (Codex regression brief, Phase 3): the identity of the session an offer was made for: its id, its full
+ * length, how many exercises, and (when the caller gives them) each exercise and its sets. A session swapped for
+ * another under the same plan revision has a different signature even when the id and the length are the same. */
+const sigOf = (session, items) => hashOf([session?.id ?? null, session?.fullMinutes || session?.minutes || 0, session?.exercises ?? null, Array.isArray(items) ? items.map(i => [i.id, i.sets]) : null]);
 
 /**
  * Why a pending preview may no longer be used, or null. Called before Accept, on every return to the app, and when a
@@ -169,8 +174,19 @@ const endOfDay = k => { const [y, m, d] = k.split('-').map(Number); return new D
 export function invalidate(S, ctx = {}) {
   const st = state(S), p = st.pending; if (!p) return null;
   const { now, day, account = BRK.accountOf(S), planRev = '0', gate = null, session = null } = ctx;
+  // 23 Dec 2026 (Codex regression brief, Phase 3). Reproduced with tools/decision-matrix: an offer was still accepted
+  // after the coach locked the session, after the session went away, stopped being planned or was swapped for another
+  // under the same plan revision. Added reasons, checked only when the caller says what today's session is now
+  // (a `session` key in ctx; js/decision-ui.js always sends it):
+  //   'no-session'  nothing is planned today any more (removed, moved to another day, or no longer planned)
+  //   'replaced'    a different session stands in its place (other id, or same id with other content)
+  //   'coach-lock'  the coach set today's session after the preview (ctx.locked)
+  const told = Object.prototype.hasOwnProperty.call(ctx, 'session');
+  const swapped = () => !!session && ((p.sessionId && session.id !== p.sessionId) || (p.sig && (!p.sigItems || Array.isArray(ctx.items)) && sigOf(session, p.sigItems ? ctx.items : null) !== p.sig));
   const why = gate && !gate.exercise ? 'restricted' : p.account !== account ? 'account' : String(planRev) !== p.baseRev ? 'stale'
-    : now > p.expiresAt || (day && isoDay(day) !== p.day) ? 'expired' : session?.started ? 'started' : session?.done ? 'done' : null;
+    : now > p.expiresAt || (day && isoDay(day) !== p.day) ? 'expired'
+      : told && !session?.planned ? 'no-session' : told && swapped() ? 'replaced'
+        : session?.started ? 'started' : session?.done ? 'done' : ctx.locked ? 'coach-lock' : null;
   if (why) st.pending = null;
   return why;
 }
@@ -185,7 +201,11 @@ export function applyTime(S, proposal, choice, ctx = {}) {
   const st = state(S), { now, items = [] } = ctx;
   if (!proposal) return { ok: false, reason: 'missing' };
   if (st.applied[proposal.id]) return { ok: true, already: true, change: st.log.find(x => x.id === proposal.id) || null };
-  st.pending = proposal; // check the offer in hand, even when another screen replaced the stored one
+  // 23 Dec 2026 (Codex regression brief, Phase 3). Was: `st.pending = proposal`, which made whatever offer a screen
+  // still held the live one again, so an older tab could accept an offer a newer preview had replaced (and the newer
+  // one was lost). Now only the stored, live offer can be accepted. A different live offer is left exactly as it is.
+  if (st.pending?.id !== proposal.id) return { ok: false, reason: st.pending ? 'superseded' : 'closed' };
+  if (!Object.prototype.hasOwnProperty.call(ctx, 'session')) return { ok: false, reason: 'no-session' }; // accepting needs today's session, stated
   const why = invalidate(S, ctx);
   if (why) return { ok: false, reason: why, text: why === 'restricted' ? ctx.gate?.text || '' : '' };
   if (choice === 'keep') { st.applied[proposal.id] = now; st.pending = null; log(st, { id: proposal.id, at: now, day: proposal.day, op: 'shorten', from: proposal.from, to: proposal.to, decision: 'keep' }); return { ok: true, change: null }; }
