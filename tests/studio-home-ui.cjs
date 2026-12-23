@@ -105,7 +105,13 @@ const sets = p => p.evaluate(() => window.__shred.S.sessions.filter(s => !s.demo
     await p.setViewportSize({ width: 390, height: 844 });
     await p.click('#foodLog [data-del]'); await wait(p, 500);
     check('delete: the headline returns to the earlier value', (await txt(p, '#st-food .st-headline')) === before, await txt(p, '#st-food .st-headline'));
-    check('supplements line comes from the dose gate', (await txt(p, '#st-food .st-supp')).length > 12);
+    // 23 Dec 2026, deliberate change: the old check wanted any text longer than 12 characters. The dose gate returns
+    // nothing for a member it lets through (an adult with no declared condition or medicine who has answered the health
+    // question), and this sample member is now one. The check now compares the line with the gate itself: the gate's own
+    // sentence when it holds doses back, and no sentence (just the Supplements button) when it does not.
+    { const gate = await p.evaluate(async () => { const F = await import('/js/food.js'); const g = F.suppGate(); return g ? { why: g.why, sentence: g.sentence } : null; });
+      const line = (await txt(p, '#st-food .st-supp')).replace(/\s*Supplements\s*$/, '').trim();
+      check('supplements line comes from the dose gate', gate ? line === gate.sentence && line.length > 12 : line === '', JSON.stringify({ gate, line })); }
 
     /* ---------- Train and Workout ---------- */
     await go(p, 'train');
@@ -123,7 +129,11 @@ const sets = p => p.evaluate(() => window.__shred.S.sessions.filter(s => !s.demo
       await wait(p, 300);
       check('Workout: the current set with a large Log set button', !!(await p.$('#st-workout [data-st-logset]')));
       const s0 = await sets(p);
-      await p.click('#st-workout [data-st-logset]'); await wait(p, 120); await p.click('#st-workout [data-st-logset]').catch(() => {}); await wait(p, 700);
+      // 23 Dec 2026, deliberate change: the two taps were two separate clicks 120 ms apart. On a loaded machine the
+      // second one reached the page more than 800 ms after the first (measured: 687 ms on one run, over the guard on
+      // others), which is a second deliberate tap, not a double tap, so two sets were right. A double tap is now sent
+      // as one gesture: two presses with no gap (dblclick). Still required: exactly one set from it.
+      await p.dblclick('#st-workout [data-st-logset]'); await wait(p, 700);
       const s1 = await sets(p);
       check('Log set saves through the classic tick; a quick double tap counts once', s1 === s0 + 1, `${s0} → ${s1}`);
       check('after the first set the classic follow-up shows (feel / Keep-Accept-Edit)', await p.evaluate(() => !!document.querySelector('#wlList .wl-feel, #setLoadChoice, #rsheet:not([hidden])') || document.querySelector('#wlList .wl-row.done')?.classList.contains('ty-W')), await p.evaluate(() => document.querySelector('#wlList .wl-row.done')?.className));
