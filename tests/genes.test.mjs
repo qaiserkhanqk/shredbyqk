@@ -70,4 +70,17 @@ const pack = read('docs/clinical-review/genes.md');
 check('pack: every guide line and consent line is in docs/clinical-review/genes.md', [...lines.map(l => l.text), ...G.CONSENT, G.SEE, G.NEVER].every(t => pack.includes(t)));
 check('pack: blank reviewer lines, none filled in', (pack.match(/Reviewed by: _{10,}/g) || []).length >= 2 && !/Reviewed by: [A-Za-z]/.test(pack));
 
+// Home and pharmacy kits (build 2, item 11; 23 Dec 2026)
+{ const K = G.HOME_KIT, all = [...K.can, ...K.cannot, ...K.here, ...K.next], text = JSON.stringify(K);
+  check('kits: can, cannot, in this app and what to do, every line with a source', K.can.length >= 2 && K.cannot.length >= 3 && K.here.length >= 2 && K.next.length >= 2 && all.every(l => l.text && /PMID \d+|Decree-Law|Product rule/.test(l.source)));
+  check('kits: the 4 in 10 figure cites the paper it comes from', K.cannot.some(l => /4 in 10/.test(l.text) && /29565420/.test(l.source)));
+  check('kits: the UAE line cites the Decree-Law and makes no promise about any seller', K.next.some(l => /written consent, counselling and a licensed lab/.test(l.text) && /Decree-Law No\. 49 of 2023/.test(l.source)) && !/illegal|banned|approved|legal\b/i.test(text));
+  check('kits: says raw data files are never read here, and why', K.here.some(l => /does not read kit results or raw data files/.test(l.text)));
+  check('kits: every sentence is 20 words or fewer', all.every(l => l.text.split(/[.!?]\s+/).every(x => x.trim().split(/\s+/).length <= 20)), all.map(l => l.text).find(t => t.split(/[.!?]\s+/).some(x => x.trim().split(/\s+/).length > 20)));
+  check('kits: no banned word, no gene or variant named, no personal risk', !/\b(accurate|validated|diagnose[sd]?|treat(s|ed|ment)?|cure[sd]?|unlock|elevate|revolutionise|game-changer)\b/i.test(text) && !/\b(BRCA|APOE|MTHFR|ACTN3|FTO|rs\d+)\b/.test(text) && !/your risk is|you have a|you carry/i.test(text));
+  check('kits: pasted raw DNA is still refused', G.looksRaw('rs429358 rs7412 rs1801133') && !G.validateNote({ lab: 'A lab', text: 'rs429358 CT rs7412 CC rs1801133 AG' }, { adult: true, consent: true }).ok);
+  check('kits: the wording is in the review sheet, reviewer blank', all.every(l => pack.includes(l.text)) && /genes\.kit\.cannot\.1/.test(pack));
+  check('kits: the Genes screen shows the section, folded', /id="gnKits"/.test(read('js/genes-ui.js')));
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed'); process.exit(fails ? 1 : 0);

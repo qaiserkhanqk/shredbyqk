@@ -45,6 +45,17 @@ Source tag: each line cites a PubMed record or the UAE law text checked on 22 De
 | `genes.before.2` | Ask what happens to your sample and data. Genetic data cannot be made fully anonymous. | Gymrek 2013 (PMID 23329047); Erlich 2018 (PMID 30309907): genetic data can be traced back to a person |
 | `genes.before.3` | Your family history often tells a doctor more than a kit does. It is on the Family history screen. | American College of Medical Genetics 2016, consumer gene tests (PMID 26681314) |
 | `genes.before.4` | Not for under-18s, unless a doctor orders it for the child's care. | Webborn 2015, sports genetics consensus (PMID 26582191); Vlahovich 2017 (PMID 27899345); Pickering 2020 (PMID 32201388) |
+| `genes.kit.can.1` | A kit can show ancestry and some traits. That is for interest, not for your care. | American College of Medical Genetics 2016, consumer gene tests (PMID 26681314) |
+| `genes.kit.can.2` | A kit result can be a reason to ask a doctor for a proper clinical test. | Tandy-Connor 2018: 40% of variants in consumer raw data were false positives on clinical re-test (PMID 29565420) |
+| `genes.kit.cannot.1` | A worrying result may be wrong. In one study, 4 in 10 findings in raw data files were wrong on re-test. | Tandy-Connor 2018: 40% of variants in consumer raw data were false positives on clinical re-test (PMID 29565420) |
+| `genes.kit.cannot.2` | For rare gene changes it is worse. Most such findings on consumer chips were wrong. | Weedon 2021: most rare-variant "positives" on consumer chips were wrong (PMID 33589468) |
+| `genes.kit.cannot.3` | A clear result does not mean all is clear. Most kits check only some places in a gene. | American College of Medical Genetics 2016, consumer gene tests (PMID 26681314) |
+| `genes.kit.cannot.4` | It cannot choose your medicine, food or training. Change none of them because of a kit. | American College of Medical Genetics 2016, consumer gene tests (PMID 26681314); Gardner 2018, DIETFITS trial (PMID 29466592); Celis-Morales 2017, Food4Me trial (PMID 27524815) |
+| `genes.kit.here.1` | This app does not read kit results or raw data files. A file that is often wrong should not guide your plan. | Tandy-Connor 2018: 40% of variants in consumer raw data were false positives on clinical re-test (PMID 29565420) |
+| `genes.kit.here.2` | Raw data pasted into a note is refused too. You can keep your own words about a clinic result. | Product rule |
+| `genes.kit.next.1` | If a kit result worries you, take it to a doctor. Ask for it to be re-tested in a clinical lab. | Tandy-Connor 2018: 40% of variants in consumer raw data were false positives on clinical re-test (PMID 29565420) |
+| `genes.kit.next.2` | In the UAE, the law asks for written consent, counselling and a licensed lab for a gene test. | UAE Federal Decree-Law No. 49 of 2023 on the Human Genome, Articles 4 and 6 to 10 |
+| `genes.kit.next.3` | Before you buy a kit, ask the seller which licensed lab does the test. | UAE Federal Decree-Law No. 49 of 2023 on the Human Genome, Articles 4 and 6 to 10 |
 | `genes.see` | What a result means for you is for a genetic counsellor or your doctor. | Standard practice (ACMG 2016, PMID 26681314) |
 | `genes.never` | This app does not order gene tests, read DNA files, explain variants or give risk scores. Nothing here changes your plan. | Product rule |
 
@@ -70,5 +81,6 @@ A real feature (ordering a test, reading a report, saying what a result means) a
 
 1. Is a member's own typed note about their gene result "genetic data" under UAE law, and does keeping it encrypted on their own phone need anything more than the consent above?
 2. Does the answer differ in Pakistan?
+3. The guide tells members that UAE law asks for written consent, counselling and a licensed lab for a gene test, and to ask a kit seller which licensed lab does the test. Is that a fair plain-word summary of Federal Decree-Law No. 49 of 2023, and does the law reach a kit bought online from abroad?
 
 Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
