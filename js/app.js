@@ -259,7 +259,7 @@ import { LIGHTER as CYCLE_LIGHTER, lighterToday } from './cycle/energy.js';
 // Speed (2026-12-09): the cycle screen (js/cycle/ui.js and its modules) loads the first time it is needed.
 let cycleUI = null;
 let hybridUI = null; // hybrid athlete + run recording (js/hybrid-ui.js)
-const hybridMod = () => (hybridUI ||= retryImport(import('./hybrid-ui.js'), () => { hybridUI = null; }).then(m => { m.initHybrid({ S, persist: () => persist(), toast: t => toast(t), say: t => say(t) }); return m; }));
+const hybridMod = () => (hybridUI ||= retryImport(import('./hybrid-ui.js'), () => { hybridUI = null; }).then(m => { m.initHybrid({ S, persist: () => persist(), toast: t => toast(t), say: t => say(t), runGuard: () => runGuardCtx(), onChange: () => { try { renderHero(); } catch { /* not on screen */ } try { renderToday(); } catch { /* not on screen */ } } }); return m; }));
 const cycleMod = () => (cycleUI ||= retryImport(import('./cycle/ui.js'), () => { cycleUI = null; }).then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onTracking: () => applyCycleFlag(), onLifeStage: x => { if (lifestage.setBreastfeeding(S.profile, 'cycle', x.breastfeeding) | (x.stage ? lifestage.setLifeStage(S.profile, 'cycle', x.stage) : false)) { persist(); try { dayBrainUI.refresh({ force: true }).catch(() => {}); } catch {} } } /* one life stage everywhere (13 Dec 2026 review, R2) */ }); return m; }));
 import { readFlags, setFlag } from './cycle/flags.js';
 import { cycleOffered, cycleHomeCard, cycleEntry, cycleSwitchShown, cycleHidden } from './cycle/visibility.js'; // one Cycle visibility rule (journey brief check 19, 19 Dec 2026)
@@ -1189,9 +1189,9 @@ const todayItems = () => { const items = dayItems(); return items ? items.map(it
 let hyDaysMemo = { key: null, days: null };
 function hybridToday() {
   if (!S.hybrid || trainSec?.().kind !== 'hybrid') return null;
-  const key = JSON.stringify([S.hybrid, HYB.mondayOf(Date.now()), HYB.weekNo(S.hybrid)]);
+  const key = JSON.stringify([S.hybrid, HYB.rollStart(S.hybrid), HYB.weekNo(S.hybrid)]); // the rolling week from the start date (build 2, 23 Dec 2026)
   if (hyDaysMemo.key !== key) {
-    let w = null; try { w = HYB.hybridWeek({ run: S.hybrid.run, side: S.hybrid.side, priority: S.hybrid.priority, week: HYB.weekNo(S.hybrid), prefs: S.hybrid.prefs, weekStart: HYB.mondayOf(Date.now()), S }); } catch { w = null; }
+    let w = null; try { w = HYB.hybridWeek({ run: S.hybrid.run, side: S.hybrid.side, priority: S.hybrid.priority, week: HYB.weekNo(S.hybrid), prefs: S.hybrid.prefs, weekStart: HYB.rollStart(S.hybrid, Date.now()), S }); } catch { w = null; }
     hyDaysMemo = { key, days: w?.days || null };
   }
   const days = hyDaysMemo.days; if (!days) return null;
@@ -7591,7 +7591,7 @@ function drawObWeek(p) {
   const box = $('#obWeek'); if (!box) return;
   const today = new Date(); today.setHours(12, 0, 0, 0); const rows = [];
   if (obPreview?.hybrid) {
-    let w = null; try { const c = obHybCfg(obPreview.hybrid); w = HYB.hybridWeek({ ...c, week: 1, weekStart: HYB.mondayOf(Date.now()), S: {} }); } catch (e) { console.warn('hybrid preview', e); }
+    let w = null; try { const c = obHybCfg(obPreview.hybrid); w = HYB.hybridWeek({ ...c, week: 1, weekStart: HYB.isoDate(Date.now()), S: {} }); } catch (e) { console.warn('hybrid preview', e); }
     obPreview.hybridWeek = w;
     if (w?.conflict) rows.push(`<p class="err small" role="alert" style="margin:8px 16px">${esc(w.conflict.message)}</p>`);
     // The next seven dates from today (never days already past); each takes its weekday's slot in the solved week.

@@ -461,6 +461,8 @@ export function runningWeek(S, weekIndex, { now = Date.now() } = {}) {
   const lift = S.plan?.days || [], pool = [...days.filter(d => lift.includes(d.weekday)), ...runDays.filter(d => d.items.every(x => x.band === 'easy' || x.kind !== 'run')), ...days];
   const used = new Set();
   for (const d of pool) { if (used.size >= w.strength.perWeek) break; if (used.has(d.key) || hardNext(d)) continue; used.add(d.key); d.items.push({ kind: 'strength', key: `${n}-s${used.size}`, title: lift.includes(d.weekday) ? 'Runner strength (add to today\'s workout)' : 'Runner strength', detail: w.strength.items.map(x => `${x.name}: ${x.dose}`).join('. '), items: w.strength.items, done: !!R.done?.[`${n}-s${used.size}`] }); }
+  // A key run and lifting on one day (build 2, 23 Dec 2026): say how far apart to keep them. See GAP_HOURS below.
+  for (const d of days) { const key = d.items.find(x => x.kind === 'run' && (x.band !== 'easy' || x.type === 'long')); if (key && (lift.includes(d.weekday) || d.items.some(x => x.kind === 'strength'))) key.gap = GAP_NOTE; }
   const out = { week: n, of: pl.weeks.length, kind: w.kind, km: w.km, name: pl.name, template: pl.template, start: start.getTime(), days };
   // Checked against the runs actually logged (14 Dec 2026 5/5 work (training)): see logCheck below. Null with no runs logged.
   out.check = logCheck(S, out, { now });
@@ -470,6 +472,12 @@ export function runningWeek(S, weekIndex, { now = Date.now() } = {}) {
   out.load = n === weekNumber(R, pl, now) ? loadOffer(S, out, { now }) : null;
   return out;
 }
+/** Running and heavy leg work on the same day: keep them at least this many hours apart. A meta-analysis of 43 studies
+ *  found the loss of explosive strength from combining the two was clearer in the same session than when sessions were
+ *  3 hours or more apart; maximal strength and muscle size were not reduced either way (Schumann et al. 2022, Sports Med,
+ *  PMID 34757594). The hybrid week keeps its stricter 6 hours [J] (js/hybrid.js RULES.SAME_DAY_GAP_H). */
+export const GAP_HOURS = 3;
+export const GAP_NOTE = `You also lift today. Keep this run and heavy leg work ${GAP_HOURS} hours or more apart.`;
 /** The running items on one calendar day (a timestamp), or []. */
 export function runningDay(S, at, { now = Date.now() } = {}) {
   const R = S?.run; if (!R?.plan) return [];

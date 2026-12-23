@@ -3461,3 +3461,10 @@ dialog.body-ask input { min-height: 48px; }
 #foodPrefs .check input { flex: none; margin-top: 3px; }
 #foodPrefs summary, #foodCare summary { min-height: 44px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; }
 .food-care .chips-scroll { padding-bottom: 2px; }
+
+/* ---------- Build 2, training (23 Dec 2026): one block ---------- */
+.run-offer-pair { display: grid; grid-template-columns: 64px 1fr; gap: 2px 8px; align-items: baseline; }
+#runGuard .btn-row, #hyOffer .btn-row { margin-top: 4px; }
+#runGuard .btn-row > button, #hyOffer .btn-row > button { min-height: 44px; }
+#runGuard[data-state="ask"], #hyOffer[data-state="ask"] { background: rgba(var(--accent-rgb), .07); border-radius: 10px; padding: 10px; }
+/* ---------- end build 2, training ---------- */

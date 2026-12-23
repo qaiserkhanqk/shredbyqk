@@ -142,7 +142,7 @@ const U = await import('../js/hybrid-ui.js');
 const hy = { startedAt: Date.now(), run: { goal: 'k10', days: 2, level: 'returning' }, side: { kind: 'gym', goal: 'general', days: 3 }, priority: 'run', prefs: { activeDays: 5, runDays: [1, 5], rest: [3, 6] } };
 U.initHybrid({ S: { hybrid: hy } });
 const cw = U.currentWeek().w;
-check('the Training list is the solver\'s week (dated, same layout as the required example)', show(cw) === show(r1) && cw.days[0].date === H.mondayOf(Date.now()));
+check('the Training list is the solver\'s week (dated, same layout as the required example)', show(cw) === show(r1) && H.weekOrder(cw)[0].date === H.isoDate(Date.now()) && H.weekOrder(cw)[6].date === H.addDaysIso(H.isoDate(Date.now()), 6)); // 23 Dec 2026 (build 2), deliberate: the week is dated from the plan's start date (QK's rolling week), not from Monday
 check('gymFor(day) returns that day\'s session from the same week, for every day', cw.days.every(d => (U.gymFor(d.dow)?.name || null) === (d.items.find(s => s.kind === 'gym')?.title || null)));
 const td = H.toMon0(new Date().getDay());
 check('todayGym is gymFor(today)', (U.todayGym()?.name || null) === (U.gymFor(td)?.name || null));

@@ -16,6 +16,7 @@ import { allWeights } from './adapt.js';
 import { readOutsideWorkouts, canReadHealth } from './health.js';
 import { cloudOn } from './cloud-config.js';
 import { LIB } from './library.js';
+import { runOffer, applyOffer, choiceToday, choose } from './run-offer.js'; // build 2, 23 Dec 2026: a changed day is offered, never applied in silence
 
 let ctx = { S: {}, persist() {}, toast() {}, say() {}, go() {} };
 export function initHybrid(c) { ctx = { ...ctx, ...c }; injectCss(); }
@@ -51,17 +52,17 @@ function weekNo() { return H.weekNo(HY()); }
 function weekFor(h) {
   const sport = h.side.kind === 'sport' ? SPORTS.find(s => s.id === h.side.sport) : null;
   return H.hybridWeek({ run: h.run, side: { ...h.side, sport }, priority: h.priority, week: weekNo(), vdot: S().run?.test?.vdot || null, S: S(),
-    prefs: h.prefs, weekStart: H.mondayOf(Date.now()), lastValid: h.lastValid || null });
+    prefs: h.prefs, weekStart: H.rollStart(h), lastValid: h.lastValid || null }); // QK's model: the week rolls from the start date (was Monday to Sunday)
 }
 /* Checked against logged runs (14 Dec 2026 5/5 work (training)): planned runs longer than the last 30 days' runs allow
    (js/running.js logCheck), and "Update your paces?" from a clearly faster or slower run (paceOffer; a tap, never by itself). */
 function hyLogCheck(w) {
-  const mon = H.mondayOf(Date.now()), at = dow => { const [y, m, d] = H.addDaysIso(mon, dow).split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+  const at = dow => { const [y, m, d] = w.days[dow].date.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
   return logCheck(S(), { days: w.days.map(d => ({ at: at(d.dow), items: d.items.filter(x => x.kind === 'run').map(x => ({ kind: 'run', title: x.title, km: +x.km || 0 })) })) });
 }
 /* Gym + running load together (js/trainload.js, 14 Dec 2026 5/5 work (training)): a suggestion only, with its caveat. */
 function hyLoadOffer(w) {
-  const mon = H.mondayOf(Date.now()), at = dow => { const [y, m, d] = H.addDaysIso(mon, dow).split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+  const at = dow => { const [y, m, d] = w.days[dow].date.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
   return loadOffer(S(), { days: w.days.map(d => ({ at: at(d.dow), items: d.items.filter(x => x.kind === 'run').map(x => ({ kind: 'run', title: x.title, km: +x.km || 0, band: x.band, key: x.key })) })) });
 }
 function hyPaceCard() {
@@ -71,9 +72,37 @@ function hyPaceCard() {
 export function currentWeek() {
   const h = HY(); if (!h) return null;
   // The calendar solver lays out the week (weekly preferences in h.prefs, when set); the list, gymFor and todayGym all read this one week.
-  const w = weekFor(h);
-  const lvl = readinessLevel(); if (!lvl || lvl === 'go') return { w, note: '' };
-  const a = H.adjustDay(w, todayDow(), lvl); return { w: a.week, note: a.note };
+  const w = weekFor(h), td = todayDow(), none = { w, note: '', offer: null, state: 'none', pairs: [] };
+  // 23 Dec 2026 (build 2): the day used to change by itself from the check-in. QK's rule (22 Dec): a poor check-in OFFERS
+  // an easier day. Now today changes at once only for a hold, a sore-area swap or a condition; anything else waits for
+  // her tap, for today only (S.runOffer, js/run-offer.js). Heat, Ramadan and the rehab light are read here too.
+  let g = null; try { g = ctx.runGuard?.() || null; } catch { g = null; }
+  g ||= { level: readinessLevel() };
+  const items = w.days[td].items.map(s => (s.kind === 'run' ? { ...s, key: s.id } : s));
+  let o = null; try { o = runOffer(g, items); } catch { o = null; }
+  if (!o) return none;
+  const choice = choiceToday(S(), H.isoDate(Date.now()), o.reason), size = s => (s.km ? `${s.km} km` : '');
+  if (o.reason === 'adjust' || o.reason === 'recover') { // the hybrid week can also MOVE a hard session to a later day (js/hybrid.js adjustDay)
+    const a = H.adjustDay(w, td, g.level), same = JSON.stringify(a.week.days[td].items.map(s => [s.title, s.km])) === JSON.stringify(w.days[td].items.map(s => [s.title, s.km]));
+    if (!same) {
+      const pairs = [{ key: 'day', before: { title: w.days[td].items.map(s => s.title).join(' + '), size: '' }, after: { title: a.week.days[td].items.map(s => s.title).join(' + '), detail: a.note.replace(/^Your check-in says [^:]+: /, '').replace(/^./, c => c.toUpperCase()) } }];
+      const state = choice === 'accept' ? 'accepted' : choice === 'keep' ? 'kept' : 'ask';
+      return { w: state === 'accepted' ? a.week : w, note: '', offer: { ...o, pairs }, state, pairs };
+    }
+  }
+  const r = applyOffer(items, o, choice);
+  if (r.state !== 'auto' && r.state !== 'accepted') return { ...none, offer: o, state: r.state, pairs: o.pairs };
+  const copy = structuredClone(w); copy.days[td].items = r.items.map(s => (s.changed ? { ...s, hard: false, title: s.title, detail: s.detail } : s));
+  if (o.hold) copy.days[td].items = copy.days[td].items.filter(s => s.kind !== 'run' && s.kind !== 'gym');
+  return { w: copy, note: '', offer: o, state: r.state, pairs: o.pairs, size };
+}
+/** Today's change as one card: what was planned, what is offered or applied, and her two buttons (an offer only). */
+function offerHtml(t) {
+  const o = t?.offer; if (!o) return '';
+  const pair = p => `<span class="small"><span class="muted">Planned:</span> ${esc(p.before.title)}${p.before.size ? ` · ${esc(p.before.size)}` : ''}</span><span class="small"><span class="muted">${t.state === 'ask' ? 'Offered' : 'Today'}:</span> <b>${esc(p.after.title)}</b></span><span class="small">${esc(p.after.detail || '')}</span>`;
+  const buttons = t.state === 'ask' ? `<div class="btn-row"><button type="button" class="ghost" data-hyoffer="keep">${esc(o.keep)}</button><button type="button" class="ghost" data-hyoffer="accept">${esc(o.accept)}</button></div>`
+    : t.state === 'accepted' || t.state === 'kept' ? `<button type="button" class="linkbtn" data-hyoffer="undo">${t.state === 'accepted' ? 'Undo: back to my plan' : 'Show the offer again'}</button>` : '';
+  return `<div class="stack" id="hyOffer" data-state="${t.state}" data-reason="${esc(o.reason)}" style="gap:4px"><b class="small">${esc(t.state === 'kept' ? 'Keeping your plan today' : t.state === 'accepted' ? 'Changed for today, as you chose' : o.head)}</b><span class="small">${esc(o.why)}</span>${t.state === 'kept' ? '' : (t.pairs || []).map(pair).join('')}${buttons}</div>`;
 }
 
 /* ---------- Drawing ---------- */
@@ -145,16 +174,16 @@ function setupHtml() {
 }
 function weekHtml() {
   if (!HY()) { const keep = S().hybrid; S().hybrid = draft(); const h = setupHtml().replace('Change your hybrid week', 'Build your hybrid week').replace('Update my week', 'Make my week'); S().hybrid = keep; return h; }
-  const { w, note } = currentWeek(), td = todayDow();
+  const cw = currentWeek(), { w, note } = cw, td = todayDow();
   const tag = s => `${s.slot ? `<span class="hy-tag">${s.slot === 'am' ? 'Morning' : 'Evening'}</span>` : ''}${s.hard ? '<span class="hy-tag hard">Hard</span>' : ''}${s.kind === 'gym' && s.legs === 'heavy' ? '<span class="hy-tag">Heavy legs</span>' : ''}`;
   return `<div class="card stack" id="hyWeekCard"><div class="row" style="justify-content:space-between"><span class="eyebrow">Week ${w.week}${w.deload ? ' · lighter week' : w.taper ? ' · taper' : ''} · ${esc(w.runGoal)}</span><button type="button" class="linkbtn" id="hyEdit">Change</button></div>
-    ${note ? `<p class="small" id="hyReadyNote" style="margin:0"><b>${esc(note)}</b></p>` : ''}
+    ${note ? `<p class="small" id="hyReadyNote" style="margin:0"><b>${esc(note)}</b></p>` : ''}${offerHtml(cw)}
     ${(c => (c?.note ? `<p class="small" id="hyLogCheck" style="margin:0"><b>${esc(c.note)}</b></p>` : ''))(hyLogCheck(w))}
     ${(o => (o?.note ? `<p class="small" id="hyLoadNote" style="margin:0">${esc(o.note)} <span class="muted">${esc(o.caveat)}</span></p>` : ''))(hyLoadOffer(w))}
     ${hyPaceCard()}
     ${w.warnings.map(x => `<p class="small" style="margin:0">${esc(x)}</p>`).join('')}
     ${w.conflict ? `<p class="small" id="hyConflict" style="margin:0"><b>${esc(w.conflict.message)}</b></p>` : w.migration?.pending ? `<p class="small" id="hyMigrate" style="margin:0">${esc(w.migration.message)}</p>` : ''}
-    <div id="hyWeek">${w.days.map(d => `<div class="hy-day ${d.dow === td ? 'today' : ''}" data-dow="${d.dow}"><span class="hy-dn">${H.DAY_NAMES[d.dow].slice(0, 3)}${d.dow === td ? '<br><span class="muted small">today</span>' : ''}</span><div>
+    <div id="hyWeek">${H.weekOrder(w).map(d => `<div class="hy-day ${d.dow === td ? 'today' : ''}" data-dow="${d.dow}" data-date="${esc(d.date || '')}"><span class="hy-dn">${H.DAY_NAMES[d.dow].slice(0, 3)}<br><span class="muted small">${d.dow === td ? 'today' : esc(H.dayLabel(d).split(' ').slice(1).join(' '))}</span></span><div>
       ${d.items.length ? d.items.map(s => `<details><summary class="hy-item"><b>${esc(s.title)}</b>${tag(s)}</summary><span class="small">${esc(s.detail)}</span>${s.kind === 'run' && d.dow === td ? ' <button type="button" class="linkbtn" data-hyview="record">Record this run</button>' : ''}</details>`).join('') : '<span class="muted small">Rest</span>'}
       ${d.why.map(x => `<p class="hy-why">Why: ${esc(x)}</p>`).join('')}</div></div>`).join('')}</div>
     <p class="muted small" style="margin:0">About ${w.runKm} km of running this week, ${w.hardDays} hard day${w.hardDays === 1 ? '' : 's'}. These are coaching rules of thumb from research on combining running and lifting; listen to your body and change the week if you need to.</p></div>
@@ -164,14 +193,14 @@ function weekHtml() {
 /** The hybrid week as Training's programme card (QK 2026-12-11: Training shows the programme the person picked). */
 export function trainCardHtml() {
   if (!HY()) return `<button type="button" class="prog-line" id="hyTrainLine" aria-label="Your programme: Hybrid athlete. Build your week."><span><span class="eyebrow">Your programme · Hybrid athlete</span><b>Build your hybrid week</b><span class="muted small">Pick a running goal and gym or sport; the app puts both into one week</span></span><span class="chev" aria-hidden="true">›</span></button>`;
-  const { w, note } = currentWeek(), td = todayDow(), today = w.days.find(d => d.dow === td);
+  const cw = currentWeek(), { w, note } = cw, td = todayDow(), today = w.days.find(d => d.dow === td);
   const list = d => d.items.length ? d.items.map(s => `${esc(s.title)}${s.hard ? ' (hard)' : ''}`).join(' + ') : '<span class="muted">Rest</span>';
   return `<button type="button" class="prog-line" id="hyTrainLine" aria-label="Your programme: Hybrid athlete. Opens the hybrid week."><span><span class="eyebrow">Your programme · Hybrid athlete · week ${w.week}${w.deload ? ' · lighter week' : ''}</span><b>${esc(w.runGoal)}</b>
     <span class="muted small">About ${w.runKm} km running · ${w.hardDays} hard day${w.hardDays === 1 ? '' : 's'} this week · today: ${today?.items.length ? today.items.map(s => esc(s.title)).join(' + ') : 'rest'}</span></span><span class="chev" aria-hidden="true">›</span></button>
-    ${note ? `<p class="small" style="margin:0"><b>${esc(note)}</b></p>` : ''}
+    ${note ? `<p class="small" style="margin:0"><b>${esc(note)}</b></p>` : ''}${offerHtml(cw)}
     ${startHtml(today)}
     <p class="muted small" style="margin:0">Tap a day to see its exercises. You can start any day's workout, not only today's.</p>
-    <div class="card" id="hyTrainWeek">${w.days.map(d => d.items.length ? `<details class="hy-hero-day${d.dow === td ? ' today' : ''}"${d.dow === td ? ' open' : ''}><summary><span>${H.DAY_NAMES[d.dow].slice(0, 3)}</span><span>${list(d)}</span><span class="chev" aria-hidden="true">›</span></summary>${d.items.map(s => dayBody(s, d.dow, td)).join('')}</details>`
+    <div class="card" id="hyTrainWeek">${H.weekOrder(w).map(d => d.items.length ? `<details class="hy-hero-day${d.dow === td ? ' today' : ''}"${d.dow === td ? ' open' : ''}><summary><span>${H.DAY_NAMES[d.dow].slice(0, 3)}</span><span>${list(d)}</span><span class="chev" aria-hidden="true">›</span></summary>${d.items.map(s => dayBody(s, d.dow, td)).join('')}</details>`
       : `<div class="hy-hero-day"><span>${H.DAY_NAMES[d.dow].slice(0, 3)}</span><span>${list(d)}</span></div>`).join('')}</div>`;
 }
 // One session inside a day on Training: a gym session lists its exercises and can be started; a run shows what to do.
@@ -417,6 +446,10 @@ function heatImage() {
 }
 document.addEventListener('click', async e => {
   const t = e.target, id = t.id, h = HY();
+  // Her choice on today's offered change (the Hybrid screen and Training's hybrid card), for today only.
+  const ho = t.closest?.('[data-hyoffer]');
+  if (ho && h) { const o = currentWeek()?.offer; if (!o) return; const c = ho.dataset.hyoffer; choose(S(), H.isoDate(Date.now()), o.reason, c === 'undo' ? null : c); ctx.persist();
+    ctx.toast(c === 'accept' ? 'Changed for today. Your plan is the same from tomorrow.' : c === 'keep' ? 'Keeping your plan today.' : 'Back to the offer.'); try { ctx.onChange?.(); } catch { /* optional */ } return renderHybrid(); }
   const v = t.closest('[data-hyview]'); if (v && document.getElementById('hybrid')?.contains(v)) { if (v.dataset.hyview !== 'record' || !rec) openRun = null; return renderHybrid(v.dataset.hyview); }
   if (!document.getElementById('hybrid')?.contains(t)) return;
   const side = t.closest('[data-hyside]'); if (side) { const d = readSetupInto(draft()); d.side.kind = side.dataset.hyside; if (d.side.kind === 'sport') d.side.sport ||= SPORTS[0].id; else { d.side.goal ||= 'general'; d.side.days ||= 2; } return drawSetupWith(d); }
