@@ -23,7 +23,10 @@ const app = read('js/app.js');
 ok('the app tells the person when a save fails (persist)', /const saved = store\.save\(S\);[\s\S]{0,400}if \(!saved && !saveWarned\) \{ saveWarned = true; try \{ REL\.saveNotice\(/.test(app) && /export function saveNotice/.test(read('js/reliability.js')));
 // 20 Dec 2026 (store-overwrite.md): a restore now replaces the stored state outright (store.save(data, { replace: true })),
 // never merging the backup with what another window saved; the "not Restored" rule is unchanged.
-ok('a restore that cannot be saved does not say "Restored"', /if \(!store\.save\(data(, \{ replace: true \})?\)\)/.test(app));
+// 23 Dec 2026 (build 2, backend), deliberate: restore moved from js/app.js to js/backup-ui.js. The rule is unchanged and
+// is checked where it now lives: a failed save says so, returns, and the "Restored" words come only after it.
+{ const ui = read('js/backup-ui.js'), at = ui.indexOf("if (!ctx.store.save(got.data.state, { replace: true })) {"), line = at < 0 ? '' : ui.slice(at, ui.indexOf('\n', at));
+  ok('a restore that cannot be saved does not say "Restored"', at > 0 && /Couldn\\'t restore/.test(line) && /return; \}$/.test(line) && !/Restored/.test(line) && ui.indexOf('Restored', at + line.length) > at && !/Restored/.test(ui.slice(ui.lastIndexOf('export async function restore', at), at)), line.slice(0, 200)); }
 // Offline shell: install is all or nothing (cache.addAll), so a missing asset keeps the previous version working.
 const sw = read('sw.js');
 // 22 Dec 2026 (docs/roadmap/reliability.md): install no longer uses cache.addAll (it read through the browser's own
