@@ -93,6 +93,10 @@ export function recordOutcome(S, w, status, now = Date.now(), extra = {}) {
 export function allPlannedLogged(ids, counts = {}, planned = {}) {
   return Array.isArray(ids) && ids.length > 0 && ids.every(k => (counts[k] || 0) >= (planned[k] || 1));
 }
+// 23 Dec 2026 (Codex regression brief, Phase 5): what the automatic finish compares to know "nothing changed". It left
+// out the planned sets, so a plan lowered from three sets to two after two were logged never ran the sums again. It
+// now holds the workout, its exercise list, the working sets logged, the planned sets and the outcome records.
+export const autoSig = (w, counts, planned, records = 0) => [w?.identity?.workoutId || '', (w?.ids || []).join(','), JSON.stringify(counts || null), JSON.stringify(planned || null), records, w?.autoDone || 0].join('|');
 // Every planned set logged → write the same 'completed' record the Finish button writes, so the calendar, Home, rewards
 // and the learning model (all read js/evidence.js) call it done with no tap and no question. w: the open workout
 // (S.wl). If a set is then undone or an exercise added, the record this function wrote is taken back ('unknown' reads

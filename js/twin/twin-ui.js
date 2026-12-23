@@ -105,7 +105,7 @@ export function revoke(host, { forget = false } = {}) {
 /** Everything the review shows, from this person's own records only. Pure apart from reading host.S. */
 export function context(host, { now = Date.now(), signal } = {}) {
   const S = host.S, subject = subjectOf(S, host.persona), day = dayIn(now, tz()), key = keyOf(host);
-  const sessions = sessionsFrom(S, { subject, day, lib: host.lib });
+  const sessions = sessionsFrom(S, { subject, day, lib: host.lib, now }); // 23 Dec 2026 (Codex P4): the real clock, so a future-dated set is not a workout
   return {
     enabled: bodyReviewOn(S), consent: consented(S), subject, day, now,
     // The owner, the switch and consent at the time of opening must all still hold.

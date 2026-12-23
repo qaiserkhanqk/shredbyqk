@@ -155,6 +155,24 @@ export function recordWhy(kind, x, now = Date.now()) {
   if (kind === 'meal' && (!mealNumbers(x) || !portionOK(x))) return 'invalid';
   return null;
 }
+/** What two copies of the same logged set share: its id when it has one, else exercise, time and the work done. */
+export const setKey = s => s.setId || s.importId || `${s.ex}|${s.at}|${s.reps ?? ''}|${s.kg ?? ''}|${s.secs ?? ''}|${s.km ?? ''}`;
+/**
+ * 23 Dec 2026 (Codex regression brief, Phase 5): genuine working sets per exercise, for an open workout.
+ * Reproduced: js/app.js counted every non-demo, non-warm-up row, so a two-set workout with one genuine set and one
+ * invalid (or deleted, aborted, preview, zero-work, future-dated or duplicated) row read "2 of 2" and was saved as
+ * done. A row now counts here exactly when recordWhy('set') lets it count everywhere else, and a set seen twice is one.
+ * sets: this workout's rows; ids: its exercises. Returns { [exercise]: count }, 0 for an exercise with none.
+ */
+export function workingSetCounts(sets, ids, now = Date.now()) {
+  const out = Object.fromEntries((ids || []).map(k => [k, 0])), seen = new Set();
+  for (const s of sets || []) {
+    if (!s || !Object.prototype.hasOwnProperty.call(out, s.ex) || recordWhy('set', s, now) !== null) continue;
+    const key = setKey(s); if (seen.has(key)) continue;
+    seen.add(key); out[s.ex]++;
+  }
+  return out;
+}
 /** The signature two copies of the same meal share (a stable id, else time, name and numbers). */
 export const mealSig = e => (typeof e.id === 'string' || typeof e.id === 'number') ? `id:${e.id}` : `${e.at}|${e.name ?? ''}|${e.kcal}|${e.protein}`;
 /* ---------- What was eaten, for food patterns and activation (journey brief checks 22, 24, 25; 19 Dec 2026) ----------
@@ -293,7 +311,7 @@ export function sessionIndex(S = {}, from, to, { now = Date.now(), tz } = {}) {
     if (!g) groups.set(gk, g = { id: wid || gk, wid, kind, day: null, fallback, start: Infinity, end: 0, seen: new Set(), sets: 0, exercises: new Set(), devices: new Set(), opp: null, km: 0, legacy: !wid, guided: false, lifts: 0 });
     if (own && !idOK(s.sameWorkoutAs)) g.day = own; else if (own && !g.day) g.dayCopy = own;
     if (fallback < g.fallback) g.fallback = fallback;
-    const sid = s.setId || s.importId || `${s.ex}|${s.at}|${s.reps ?? ''}|${s.kg ?? ''}|${s.secs ?? ''}|${s.km ?? ''}`;
+    const sid = setKey(s);
     if (g.seen.has(sid)) continue; // the same set seen again (duplicate import, the watch copy of a phone set)
     g.seen.add(sid); g.sets++; if (typeof s.ex === 'string' && s.ex) g.exercises.add(s.ex);
     g.start = Math.min(g.start, ok(s.workoutStart, now) ? s.workoutStart : s.at); g.end = Math.max(g.end, s.at);

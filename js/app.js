@@ -342,6 +342,7 @@ import * as TM from './trainmode.js'; // the one programme Training shows (QK 20
 import { wireDeepKeySetting } from './deep-config.js';
 import { initBarrier, renderBarrier, nudgeBarrier, cancelBarrierPresentation } from './barrier-ui.js'; // "What got in the way?" after missed sessions (launch brief §09)
 import * as OPP from './opportunity.js';
+import { workingSetCounts } from './evidence.js'; // 23 Dec 2026 (Codex P5): the open workout's count uses the shared evidence contract
 import * as WEV from './workout-evidence.js'; // session outcome records (S.opportunities), 17 Dec 2026
 import * as BRK from './barrier.js';
 import { initChanged, openChanged } from './changed-ui.js'; // "Something changed?" on the Today card (17 Dec 2026) // plan revisions + dated one-off changes; confirmed misses only (QK master prompt rev 3, 17 Dec 2026)
@@ -8590,14 +8591,21 @@ let wl = S.wl?.day === new Date().toDateString() && !S.wl.done ? S.wl : null, wl
 // question. One rule (js/workout-evidence.js allPlannedLogged) for this and the Finish button. Runs on every save, and
 // only does the sums when a set, the exercise list or the record changed. Today's open workout only: the planned sets
 // are today's plan.
-const wlCounts = w => Object.fromEntries((w.ids || []).map(k => [k, WL.todaySets(WL.forWorkout(S.sessions, w), k, Date.now(), WL.workoutSince(w)).filter(s => s.type !== 'W').length]));
+// 23 Dec 2026 (Codex regression brief, Phase 5): genuine working sets only (js/evidence.js workingSetCounts). Was every
+// non-demo, non-warm-up row, so an invalid, deleted or duplicated row could complete a workout.
+const wlCounts = w => { const now = Date.now(), since = WL.workoutSince(w, now); return workingSetCounts(WL.forWorkout(S.sessions, w, now).filter(s => s.at >= since), w.ids || [], now); };
 const wlPlanned = w => Object.fromEntries((w.ids || []).map(k => [k, plannedSets(k)]));
 let wlAutoSig = '';
 function wlAutoFinish() {
   const w = S.wl; if (!w?.identity || w.review || w.day !== todayKey() || !w.ids?.length) return;
-  const counts = wlCounts(w), sig = [w.identity.workoutId, JSON.stringify(counts), (S.opportunities || []).length, w.autoDone || 0].join('|');
+  // 23 Dec 2026 (Codex P5): the planned sets are part of the signature, so a plan lowered after the sets were logged
+  // is noticed. They are only worked out once every exercise has a working set (no workout can be complete before
+  // that) or an automatic finish may need taking back, so an ordinary save stays cheap.
+  const counts = wlCounts(w), near = !!w.autoDone || w.ids.every(k => counts[k] > 0), planned = near ? wlPlanned(w) : null;
+  const sig = WEV.autoSig(w, counts, planned, (S.opportunities || []).length);
   if (sig === wlAutoSig) return; wlAutoSig = sig;
-  const rec = WEV.autoOutcome(S, w, { counts, planned: wlPlanned(w) });
+  if (!planned) return;
+  const rec = WEV.autoOutcome(S, w, { counts, planned });
   if (rec?.status === 'completed' && !w.done) { try { toast('All planned sets logged. Workout saved as done.'); } catch {} }
 }
 function wlOpen() {
