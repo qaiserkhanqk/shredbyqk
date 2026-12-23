@@ -155,8 +155,8 @@ All with `NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules`. Unit tests
 
 - Also updated for the new order and passing when run alone: `signup-nine`, `a11y`, `rehab-journey`, `screens-flow`.
 - `signup-branches.cjs` passed in the first pass, then failed 2 checks when run alone, and fails the same 2 on the starting commit. It is unsteady and older than this work.
-- `e2e.cjs`: its sign-up part needed the new order and now gets through it. Three later runs each stopped at a different place (a page reload, then the pose scanner's message), with the machine's load between 27 and 90. I could not get one clean run, so I cannot say it passes.
-- `ease-audit.cjs`: updated to measure the new card as its own screen. Its one full run after that reported 43 of 632 checks failed, starting with a page reload timing out. Not settled for the same reason. The new card's own ease budget has not been judged.
+- `e2e.cjs`: its sign-up part needed the new order and now gets through it. Three later runs each stopped at a different place (a page reload, then the pose scanner's message), with the machine's load between 27 and 90. A fourth run got further (to a workout-logging step, line 540 of 600 or so) and stopped on another 30-second wait. Four runs, four different places, none in sign-up. I could not get one clean run, so I cannot say it passes. It needs one run on a quiet machine: `node tests/e2e.cjs`.
+- `ease-audit.cjs`: updated to measure the new card as its own screen. Its one full run after that reported 43 of 632 checks failed, starting with a page reload timing out. A second run stopped at a page reload before measuring anything. Not settled for the same reason; rerun on a quiet machine: `node tests/ease-audit.cjs`. The new card's own ease budget has not been judged.
 - `a11y.cjs` now runs the accessibility check on the new card too: all 35 pass.
 - No timeout was raised and no check was removed anywhere.
 
