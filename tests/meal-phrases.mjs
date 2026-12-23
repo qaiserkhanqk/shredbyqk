@@ -6,9 +6,12 @@ import { parseMeal } from '../js/foodtext.js';
 const file = process.argv.find(a => a.endsWith('.json')) || 'meal-phrases.json';
 const set = JSON.parse(fs.readFileSync(new URL('./phrases/' + file.replace(/^.*\//, ''), import.meta.url)));
 const fmt = n => String(Math.round(n * 100) / 100);
+// 23 Dec 2026, deliberate change (audit item 6): a spoken weight is now saved as that weight, not rounded to quarter
+// servings ("300g biryani" was 0.75 plate = 262.5 g). A weight item is therefore written "300g×dish" here, and the
+// expected answers for the weight phrases were changed from the old rounded servings to the grams the person said.
 let ok = 0; const bad = [];
 for (let [text, want] of set) {
-  const r = parseMeal(text), got = [...r.items.map(i => `${fmt(i.opts.servings / (i.opts.menuBase || 1))}×${i.ref.id}`), ...r.unknown.map(() => '?')].join(' ');
+  const r = parseMeal(text), got = [...r.items.map(i => `${i.opts.grams != null && i.opts.servings == null ? i.opts.grams + 'g' : fmt(i.opts.servings / (i.opts.menuBase || 1))}×${i.ref.id}`), ...r.unknown.map(() => '?')].join(' ');
   want = want.split(' ').sort().join(' ');
   if (got.split(' ').sort().join(' ') === want) ok++; else bad.push(`  "${text}"\n     want ${want}\n     got  ${got || '—'}${r.unknown.length ? '  (didn\'t catch: ' + r.unknown.join(', ') + ')' : ''}`);
 }

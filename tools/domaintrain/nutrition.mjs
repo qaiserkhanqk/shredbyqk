@@ -182,12 +182,15 @@ export function checkPlans(profiles, { weekOf = 40 } = {}) {
 /* ---------------- 4. Food log ---------------- */
 // A case: [text, "1×roti 0.5×chicken_biryani", kcal?]. Ids and amounts must match exactly (amounts to 0.01);
 // kcal, when given, must be within 20% (portion models are estimates).
+// 23 Dec 2026, deliberate change (audit item 6): a spoken weight is now saved as that weight, not rounded to quarter
+// servings ("300g biryani" was 0.75 plate = 262.5 g). A weight item is therefore written "300g×dish" here, and the
+// expected answers for the weight phrases were changed from the old rounded servings to the grams the person said.
 export function checkFoodLog(cases = JSON.parse(fs.readFileSync(new URL('./foodlog-cases.json', import.meta.url)))) {
   const fails = [];
   let ok = 0;
   for (const [text, want, kcal] of cases) {
     const r = parseMeal(text);
-    const got = [...r.items.map(i => `${Math.round(i.opts.servings / (i.opts.menuBase || 1) * 100) / 100}×${i.ref.id}`), ...r.unknown.map(() => '?')].sort().join(' ');
+    const got = [...r.items.map(i => `${i.opts.grams != null && i.opts.servings == null ? i.opts.grams + 'g' : Math.round(i.opts.servings / (i.opts.menuBase || 1) * 100) / 100}×${i.ref.id}`), ...r.unknown.map(() => '?')].sort().join(' ');
     const w = want.split(' ').sort().join(' ');
     const k = r.items.reduce((s, i) => s + (N.estimate(i.ref, i.opts)?.kcal || 0), 0);
     const kOk = kcal == null || Math.abs(k - kcal) <= kcal * 0.2;
