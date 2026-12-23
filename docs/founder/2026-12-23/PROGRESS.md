@@ -49,7 +49,16 @@ Last updated at the end of the round, 23 December 2026.
 - State now: 9 covered and passing (02, 03, 05, 06, 07, 09, 12, 15, 17); 6 blocked on a named person (08, 10, 11, 13, 14, 16); 3 partly covered, each waiting on one ruling or one phone check from QK (01, 04, 18). The table, with who each open item waits on, is in [acceptance-journeys.md](acceptance-journeys.md).
 - Not done: no browser run on a quiet machine was possible (the shared machine was heavily loaded all day); nothing pushed, deployed or installed.
 
+## Repair round (night of 23 Dec): five long-standing failures
+
+- Asked by the integration session after build v330. Joined `claude/five-star` first (normal merge; cache number untouched).
+- One real product fault found and fixed: on the Studio Coach page no "About your day" question could be tapped (`js/talk-ui.js`).
+- One product fault was already fixed that day by the ease build (rest-day button under the tab bar); a guard check was added.
+- The rest were faults in the tests. The table is in `test-results.md`, "Repair round".
+- Journeys 01 and 04 left for QK's rulings, as asked.
+
 ## Changes to files I did not create
+- `js/talk-ui.js` (repair round): the "About your day" section has its own style name.
 
 - `js/app.js`: imports the new sheet; gathers today's facts; Home paints one line; Training "Other" button; Undo for a time change goes through the new record.
 - `index.html`: one line under Home's next action; "Other" beside 30/45/60; (helper) a Skin and hair screen and link.

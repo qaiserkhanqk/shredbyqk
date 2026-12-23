@@ -13,6 +13,7 @@
 // still has those steps. The real button, IndexedDB, the cache and the iPhone's notification centre need a browser or
 // a phone (tests/privacy-delete-export.cjs).
 // Synthetic data only. Run: NODE_PATH=… TZ=Asia/Dubai node tests/journey-16-return-leave.test.mjs (and Asia/Karachi).
+import * as RM from '../js/reminders.js';
 import fs from 'node:fs';
 import * as M from '../js/motivate.js';
 import * as BR from '../js/barrier.js';
@@ -47,7 +48,13 @@ const APP = read('js/app.js');
 ok('00a Delete all my data: stops saving, ends the push address, clears the stores, then cancels every pending notification', /\$\('#wipeBtn'\)\.onclick = async \(\) => \{[\s\S]{0,400}wiping = true; owner\.bump\(\);[\s\S]{0,300}pushGone\(\)[\s\S]{0,900}localStorage\.clear\(\); sessionStorage\.clear\(\);[\s\S]{0,400}LN\.getPending\(\)[\s\S]{0,200}LN\.cancel\(\{ notifications: p\.notifications\.map\(n => \(\{ id: n\.id \}\)\) \}\)/.test(APP));
 ok('00b …and it needs the word DELETE typed first', APP.includes("if ($('#wipeConfirm').value.trim().toUpperCase() !== 'DELETE') return;"));
 ok('00c no reminder is re-scheduled while the delete runs', /async function syncTrainReminders\(force = false\) \{\s*const LN = nativeLN\(\); if \(!LN\) return;\s*if \(wiping\) return;/.test(APP));
-ok('00d training reminders are scheduled only when she has them on, and never on a day the plan is held', APP.includes("const on = !!S.profile.remind && !!S.prog?.remindSince && notifyLevel(S) !== 'off';") && APP.includes("skip: d => gateNow(d.getTime())?.exercise === false })"));
+ok('00d training reminders are scheduled only when she has them on, and never on a day the plan is held', // 23 Dec 2026, deliberate change: the Codex regression fix (Phase 6) moved this decision out of js/app.js into
+  // trainSchedule() in js/reminders.js, so the screen and the tests call one rule. Same three conditions and the same
+  // held-day skip are still required, now where they live; and the rule is also run, not only read.
+  /const gateSkip = d => gateNow\(d\.getTime\(\)\)\?\.exercise === false;/.test(APP) && APP.includes("const list = trainSchedule(S, { leadMin: EXP.leadNow(S), skip: gateSkip });")
+  && read('js/reminders.js').includes("if (!S?.profile?.remind || !S.prog?.remindSince || notifyLevel(S) === 'off') return [];")
+  && (await import('../js/reminders.js')).trainSchedule({ profile: { remind: false }, prog: { remindSince: 1 }, plan: { days: [0, 1, 2, 3, 4, 5, 6], time: '18:00' }, sessions: [], checkins: [] }).length === 0
+  && (() => { const R = { profile: { remind: true }, prog: { remindSince: Date.now() }, plan: { days: [0, 1, 2, 3, 4, 5, 6], time: '18:00' }, sessions: [], checkins: [] }; return RM.trainSchedule(R).length > 0 && RM.trainSchedule(R, { skip: () => true }).length === 0; })());
 ok('00e the backup file is the app state plus the records kept outside it, without the sign-in session', APP.includes('const backupData = () => ({ ...S, cloud: S.cloud ? { ...S.cloud, session: undefined } : S.cloud,') && APP.includes('otherRecords: owner.exportOutside(localStorage) })'));
 ok('00f deleting the coach account calls the server, drops the push address and records her own exit', APP.includes("await cloud.deleteAccount(); dropPush(null); leaveCoachMsgs(); S.cloud = {}; S.serviceExit = { at: Date.now() };"));
 const APP_DBS = (APP.match(/const APP_DBS = \[([^\]]+)\]/)?.[1] || '').split(',').map(x => x.trim().replace(/'/g, ''));
