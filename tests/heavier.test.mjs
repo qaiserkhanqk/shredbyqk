@@ -8,19 +8,25 @@ let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(
 const DAY = 864e5, NOW = Date.UTC(2026, 10, 29, 10), BANNED = /unlock|elevate|guarantee|\bcure|\bheal|treat|prevent/i;
 const slim = { sex: 'male', age: 30, heightCm: 178, weightKg: 75 }, big = { ...slim, weightKg: 100 }, bigger = { ...slim, weightKg: 115 }, biggest = { ...slim, weightKg: 130 };
 
-check('BMI tiers: under 30 none; 30, 35 and 40 are the lines', H.tier(slim) === null && H.tier(big) === 'higher' && H.tier(bigger) === 'high' && H.tier(biggest) === 'veryHigh', [H.bmiOf(big), H.bmiOf(bigger), H.bmiOf(biggest)].map(x => x.toFixed(1)).join());
+// 23 Dec 2026 (QK: waist to height is the body-shape measure): H.bmiOf is now H.massForHeight, the silent fallback used
+// only when no waist is on file. The lines themselves (30, 35, 40) are unchanged, so nobody loses the protection.
+check('no waist on file: the weight-for-height fallback, under 30 none; 30, 35 and 40 are the lines', H.tier(slim) === null && H.tier(big) === 'higher' && H.tier(bigger) === 'high' && H.tier(biggest) === 'veryHigh', [H.massForHeight(big), H.massForHeight(bigger), H.massForHeight(biggest)].map(x => x.toFixed(1)).join());
+// With a current waist the waist decides (0.6 of height or more [J]); 178 cm: 107 cm = 0.60, 100 cm = 0.56.
+check('waist on file: 0.6 of height or more is the line, whatever the scale says', H.tier({ ...slim, waistCm: 107 }) === 'higher' && H.tier({ ...big, waistCm: 100 }) === null && H.tier({ ...biggest, waistCm: 120 }) === 'higher');
+check('a waist older than 6 months no longer decides: the fallback does', H.tier({ ...big, waistCm: 100, waistAt: Date.now() - 200 * 864e5 }) === 'higher');
+check('waist on file: the gentler first month follows the waist too', P.cautious({ ...slim, experience: 'some', waistCm: 110 }) && !P.cautious({ ...big, experience: 'some', waistCm: 100 }));
 check('no height or weight → no tier, nothing changes', H.tier({}) === null && H.impactIds(LIB, {}).length === 0);
 
 // 1. Training
 const ids = H.impactIds(LIB, big);
-check('BMI 30+: jumping moves are on the swap-out list; a normal-weight client has none', ids.length >= 5 && ids.every(id => H.isImpact(LIB[id])) && H.impactIds(LIB, slim).length === 0, String(ids.length));
+check('at the size line: jumping moves are on the swap-out list; a normal-weight client has none', ids.length >= 5 && ids.every(id => H.isImpact(LIB[id])) && H.impactIds(LIB, slim).length === 0, String(ids.length));
 check('squats, presses and rows are not treated as high impact', ['squat', 'benchPress', 'deadlift', 'latPulldown'].filter(id => LIB[id]).every(id => !ids.includes(id)));
 check('they can switch it off', H.impactIds(LIB, { ...big, lowImpact: false }).length === 0 && !H.lowImpactOn({ ...big, lowImpact: false }));
 const jumpy = byId('springLoaded') || byId('athleteMode');
 const before = jumpy.plan.flatMap(d => d.items.map(it => it[0])).filter(id => ids.includes(id)).length;
 const after = jumpy.plan.map(d => P.personalDay(d.items, LIB, { impact: ids })), left = after.flatMap(r => r.items.map(it => it[0])).filter(id => ids.includes(id));
 check('a jump-heavy programme comes out with no high-impact move left, each swap listed as "impact"', before > 0 && left.length === 0 && after.flatMap(r => r.swaps).some(s => s.why === 'impact'), `${before} before, ${left.join()} left`);
-check('BMI 30+ starts month one gently, like a beginner; switching it off restores the normal start', P.cautious({ ...big, experience: 'some' }) && !P.cautious({ ...slim, experience: 'some' }) && !P.cautious({ ...big, experience: 'some', lowImpact: false }));
+check('at the size line: starts month one gently, like a beginner; switching it off restores the normal start', P.cautious({ ...big, experience: 'some' }) && !P.cautious({ ...slim, experience: 'some' }) && !P.cautious({ ...big, experience: 'some', lowImpact: false }));
 
 // 3. Hunger
 const at = d => NOW - d * DAY;

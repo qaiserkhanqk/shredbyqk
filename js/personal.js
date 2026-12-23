@@ -6,6 +6,7 @@ import { alternatives } from './refresh.js';
 import { dayMinutes } from './warmup.js';
 import { setupEquip } from './setups.js';
 import { HARDER } from './reprange.js';
+import { jointLoadHigh } from './whtr.js';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const primary = (lib, id) => lib[id]?.muscles?.[0] || 'Other';
@@ -145,7 +146,7 @@ export function expandAvoid(avoid = [], lib, { runningPlan = false } = {}) {
 }
 export function personalDay(items, lib, { have, pain = [], avoid = [], impact = [] } = {}) {
   const swaps = [], used = new Set(items.map(it => it[0]));
-  // impact: high-impact moves to swap out for clients carrying a lot of extra weight (js/heavier.js); treated like a sore area.
+  // impact: high-impact moves to swap out for clients whose joints carry more load (js/heavier.js); treated like a sore area.
   const ok = id => canDo(lib, id, have) && !hurts(lib, id, pain) && !avoid.includes(id) && !impact.includes(id);
   const out = items.map(it => {
     if (ok(it[0])) return it;
@@ -201,9 +202,10 @@ export function favourites(sessions = [], { now = Date.now() } = {}) {
 
 // ---------- 5. Where to start: age and experience ----------
 /** New lifters and those 50+ start month 1 with one set fewer on the extras, and get a light week every 5 weeks. */
-const bmiOf = p => { const h = +p.heightCm / 100, w = +p.weightKg; return h > 0 && w > 0 ? w / (h * h) : 0; };
-// New to training, 50 or older, or BMI 30+ (unless they switched the gentler start off): month one starts with fewer sets.
-export const cautious = (p = {}) => isBeginner(p) || (p.age || 0) >= 50 || (bmiOf(p) >= 30 && p.lowImpact !== false);
+// New to training, 50 or older, or joints carrying more load (unless they switched the gentler start off): month one
+// starts with fewer sets. 23 Dec 2026: "more load" is a waist of 0.6 of height or more when a waist is on file [J];
+// with none, the old weight-for-height line (30) as a silent fallback (js/whtr.js jointLoadHigh).
+export const cautious = (p = {}) => isBeginner(p) || (p.age || 0) >= 50 || (jointLoadHigh(p) && p.lowImpact !== false);
 export const lightEvery = (p = {}) => ((p.age || 0) >= 50 ? 5 : 7);
 export function startItems(items, lib, profile, block = 1) {
   if (block > 1 || !cautious(profile)) return items;

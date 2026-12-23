@@ -1,27 +1,36 @@
-// Clients carrying a lot of extra weight (BMI 30 and over). They are at more health risk and have the most to gain,
+// Clients whose joints carry a lot of extra load (waist 0.6 of height or more; 23 Dec 2026, js/whtr.js). They are at
+// more health risk and have the most to gain,
 // but the plan has to be one they can keep: joints first, hunger listened to, and breaks planned into a long diet.
 // What changes for them (product owner, 2026-11-29: "they need to lose fast but sustainability and their hunger
 // hormones should be kept in mind"):
 //   1. Training: jumping and other high-impact moves are swapped out, and month one starts with fewer sets
-//      (the same reason the running plan starts gentler at BMI 30+: the joints carry more load).
+//      (the same reason the running plan starts gentler: the joints carry more load).
 //   2. (No "see your doctor first" note: product owner, 2026-11-29. Clients have already spoken to their doctor
 //      before they come. The lawyer may still want a line in the terms.)
 //   3. A weekly hunger question (asked of everyone who is losing weight). Two hungry weeks in a row: the app offers
 //      100 kcal more a day. It never offers less food because someone is not hungry.
 //   4. After 12 weeks of dieting, a planned 2-week break at maintenance is offered.
 // The pace limits themselves (1.0% of body weight a week, never over 1.5 kg) live in js/goalweight.js.
-// PROVISIONAL until the doctor reviews it: the BMI line (30), the 12-week and 2-week numbers and the 100 kcal
+// PROVISIONAL until the doctor reviews it: the size line (waist 0.6 of height; fallback 30), the 12-week and 2-week numbers and the 100 kcal
 // step are sensible defaults, not figures taken from a guideline. Diet-break trials disagree on whether a break
 // speeds up fat loss, so the app only says it makes a long diet easier to keep.
 // Pure; tested by tests/heavier.test.mjs.
+import * as W from './whtr.js';
 const DAY = 864e5;
-export const bmiOf = p => { const h = +p?.heightCm / 100, w = +p?.weightKg; return h > 0 && w > 0 ? w / (h * h) : null; };
-/** null | 'higher' (30 to 34.9) | 'high' (35 to 39.9) | 'veryHigh' (40+) */
-export function tier(p) { const b = bmiOf(p); return b == null || b < 30 ? null : b < 35 ? 'higher' : b < 40 ? 'high' : 'veryHigh'; }
+// 23 Dec 2026 (QK: waist to height is the app's body-shape measure). With a current waist on file the line is a waist
+// of 0.6 of height or more [J] (js/whtr.js; docs/clinical-review/body-measure.md) and there is one step, 'higher'.
+// With no waist the old weight-for-height calculation stays as a silent FALLBACK, so nobody loses the protection:
+// 'higher' (30 to 34.9) | 'high' (35 to 39.9) | 'veryHigh' (40+). It is never shown or named to the member.
+export const massForHeight = W.massForHeight;
+/** null | 'higher' | 'high' | 'veryHigh' */
+export function tier(p, now = Date.now()) {
+  if (W.whtrOf(p, now) != null) return W.jointLoadHigh(p, now) ? 'higher' : null;
+  const b = massForHeight(p); return b == null || b < 30 ? null : b < 35 ? 'higher' : b < 40 ? 'high' : 'veryHigh';
+}
 
 /* ---------- 1. Training that is kind to the joints ---------- */
 const IMPACT = /\b(jump|jumps|jumping|bound|bounds|bounding|burpee|burpees|hop|hops|hopping|skater|skaters|sprint|sprints|tuck|plyo|depth drop|box jump)\b/i;
-/** On unless they switch it off in settings (profile.lowImpact === false), or their weight comes under BMI 30. */
+/** On unless they switch it off in settings (profile.lowImpact === false), or they come under the size line above. */
 export const lowImpactOn = p => tier(p) != null && p?.lowImpact !== false;
 export const isImpact = x => !!x && (x.kind === 'plyo' || IMPACT.test(x.name || ''));
 /** The exercise ids to swap out for this client ([] when low-impact is off). */

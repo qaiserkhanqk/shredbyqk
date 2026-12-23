@@ -3,6 +3,8 @@
 // Plan maths lives in js/running.js, drills in js/rundrills.js, gait → plan in js/gaitplan.js, sprint analysis in js/sprint.js.
 import { runAdjust } from './run-guard.js';
 import * as runMod from './running.js';
+import { jointLoadHigh } from './whtr.js';
+import { offerHtml as waistOffer } from './whtr-ui.js';
 import { DRILLS, STRENGTH, BY_ID } from './rundrills.js'; // evidence levels stay in the data and docs/running.md; the app does not show them (QK 2026-12-10)
 import * as GP from './gaitplan.js';
 import { analyseSprint, FILMING, simulateSprinter } from './sprint.js';
@@ -12,7 +14,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const RUN = () => (A.S.run ||= { test: null, plan: null, done: {}, log: [] });
 const $ = s => document.querySelector(s);
-const bmi = () => { const p = A.S.profile || {}, h = +p.heightCm / 100; return h ? +p.weightKg / (h * h) : null; };
+const jointLoad = () => jointLoadHigh(A.S); // 23 Dec 2026: waist to height first, weight-for-height only as a fallback (js/whtr.js)
 const runLongest30 = () => Math.max(0, ...RUN().log.filter(x => Date.now() - x.at < 30 * 864e5).map(x => x.km));
 const runWeekly = () => Math.round(RUN().log.filter(x => Date.now() - x.at < 28 * 864e5).reduce((a, x) => a + x.km, 0) / 4 * 10) / 10;
 const parseClock = v => { const m = String(v || '').trim().match(/^(\d{1,3})[:.](\d{1,2})$/); return m ? +m[1] * 60 + +m[2] : null; };
@@ -32,7 +34,7 @@ function readForm() {
 }
 export function renderRun(form = null) {
   const S = A.S, R = RUN(), P = R.test ? runMod.paces(R.test.vdot) : null;
-  const slow = runMod.slowerTrack({ injuredLastYear: !!R.injured, bmi: bmi(), age: +S.profile?.age || null, novice: !R.test && !R.log.length });
+  const slow = runMod.slowerTrack({ injuredLastYear: !!R.injured, jointLoad: jointLoad(), age: +S.profile?.age || null, novice: !R.test && !R.log.length });
   const pred = R.test ? runMod.predict(R.test.distM, R.test.secs, { weeklyKm: runWeekly() || null }) : null;
   const TESTS = [[2000, '2 km as fast as you can'], [2400, '2.4 km as fast as you can'], [5000, 'A 5 km run or race'], [0, 'How far you get in 12 minutes']];
   const cond = A.isAthlete() && S.athlete?.sport ? runMod.conditioning(S.athlete.sport, S.athlete.phase || 'pre', { mas: R.mas || null }) : null;
@@ -80,7 +82,7 @@ function pickerHTML(f, slow) {
     ${id === 'sprint' ? '' : `<label class="field">Longest run in the last month (km)<input id="runLongest" type="number" inputmode="decimal" step="0.5" value="${esc(f?.longest ?? (runLongest30() || ''))}" placeholder="0 if none"></label>`}</div>
     ${id === 'sprint' ? '' : `<label class="field">Usual km a week<input id="runWeekly" type="number" inputmode="decimal" value="${esc(f?.weekly ?? (runWeekly() || ''))}" placeholder="0 if none"></label>`}
     <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input id="runInjured" type="checkbox" ${RUN().injured ? 'checked' : ''}> I had a running injury in the last 12 months</label>
-    ${slow.on ? `<p class="small" style="margin:0">You'll get the gentler version (longer, smaller steps) because ${esc(slow.why.join(' and '))}.</p>` : ''}
+    ${slow.on ? `<p class="small" style="margin:0">You'll get the gentler version (longer, smaller steps) because ${esc(slow.why.join(' and '))}.</p>${waistOffer(S)}` : ''}
     <button type="button" class="cta" id="runPlanStart">Start this plan</button></div>`;
 }
 
@@ -287,7 +289,7 @@ function onClick(e) {
   if (id === 'runPaceUndo' && R.test?.prev) { R.test = R.test.prev; A.persist(); renderRun(); return A.toast('Back to your earlier paces.'); }
   if (id === 'runPlanStart') {
     const f = readForm(); R.injured = $('#runInjured').checked;
-    const slow = runMod.slowerTrack({ injuredLastYear: R.injured, bmi: bmi(), age: +S.profile?.age || null, novice: !R.test && !R.log.length });
+    const slow = runMod.slowerTrack({ injuredLastYear: R.injured, jointLoad: jointLoad(), age: +S.profile?.age || null, novice: !R.test && !R.log.length });
     const p = { id: f.id, days: f.days, level: f.id === 'marathon' ? f.level : undefined, division: f.id === 'hyrox' ? f.division : undefined, sport: f.id === 'sprint' ? f.sport : undefined,
       longestKm: +f.longest || 0, weeklyKm: +f.weekly || 0, slower: slow.on };
     // Offer the 1-minute check first unless there is a recent one (60 days) or the plan is a run-walk start.

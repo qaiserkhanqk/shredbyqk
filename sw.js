@@ -359,6 +359,8 @@ const SHELL = [
   'js/bmclock.js',
   'js/translit.js',
   'js/heavier.js',
+  'js/whtr.js',
+  'js/whtr-ui.js',
   'js/goals.js',
   'js/motivate.js',
   'js/confirm.js',

@@ -15,7 +15,7 @@
 // Weekly hard sets per main muscle: 10 to 17 (chest, back, quads), well above the app's minimum of 4 and below the
 // 20-set month-one limit for new lifters (tools/domaintrain/training.mjs LANDMARKS) [J].
 //
-// People new to training (and anyone the app starts gently: 50+, BMI 30+) get the easier version of each harder move
+// People new to training (and anyone the app starts gently: 50+, joints carrying more load) get the easier version of each harder move
 // in month one (`easier` below, applied by personal.startItems).
 
 /** New exercises, in library.js tuple form: [id, name, muscles, equipment, cameraPattern | null, extra]. A camera

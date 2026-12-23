@@ -27,6 +27,7 @@
 // [J] ALL scoring bands, the six weights and the "85 = fine" line are our judgement: no study gives them. Age-and-sex
 // percentile tables (FRIEND, ACSM) are not in yet. Pure; tests/longevity.test.mjs and tests/longevity-5of5.test.mjs.
 import { ageForVo2 } from './fitnessage.js';
+import { ratio as waistToHeight, shapeScore } from './whtr.js'; // 23 Dec 2026: one waist-to-height implementation
 const DAY = 864e5, FRESH = 90 * DAY;
 const clamp = (x, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, x));
 const lerp = (x, x0, x1) => clamp((x - x0) / (x1 - x0) * 100);
@@ -61,11 +62,11 @@ export function domains(d = {}) {
   const strength = avg([have(d.pushups) ? clamp(d.pushups / pushupTarget(d.age, d.sex) * 100) : null, have(d.strengthPerWeek) ? clamp(d.strengthPerWeek / 2 * 100) : null]);
   const balance = avg([have(d.srt) ? clamp(d.srt * 10) : null, have(d.oneLeg) ? clamp(d.oneLeg * 10) : null]);
   const movement = have(d.steps) ? lerp(d.steps, 2000, 8000) : null;
-  const whtr = have(d.waist) && d.heightCm > 100 ? d.waist / d.heightCm : null;
-  const shape = whtr == null ? null : whtr < 0.4 ? 80 : whtr <= 0.5 ? 100 : clamp(100 - (whtr - 0.5) / 0.1 * 100);
+  const whtr = have(d.waist) ? waistToHeight(d.waist, d.heightCm) : null;
+  const shape = shapeScore(whtr);
   const recovery = avg([have(d.restHr) ? clamp(100 - (d.restHr - 60) / 30 * 100) : null, have(d.sleepQ) ? clamp((7 - d.sleepQ) / 6 * 100) : null]);
   const r = x => (x == null ? null : Math.round(x));
-  return { cardio: r(cardio), strength: r(strength), balance: r(balance), movement: r(movement), shape: r(shape), recovery: r(recovery), whtr: whtr == null ? null : Math.round(whtr * 100) / 100 };
+  return { cardio: r(cardio), strength: r(strength), balance: r(balance), movement: r(movement), shape: r(shape), recovery: r(recovery), whtr };
 }
 export const WEIGHTS = Object.freeze({ cardio: 25, strength: 20, balance: 15, movement: 20, shape: 10, recovery: 10 });
 export const LABELS = Object.freeze({ cardio: 'Heart and lung fitness', strength: 'Strength', balance: 'Balance and mobility', movement: 'Daily movement', shape: 'Waist to height', recovery: 'Recovery' });

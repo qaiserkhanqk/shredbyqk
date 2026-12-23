@@ -97,11 +97,14 @@ const mem = () => { const m = {}; return { getItem: k => m[k] ?? null, setItem: 
   const r = JT.boneCheck({ ...base, parentHip: true, menopauseAge: 42 });
   check('any factor: "worth asking your doctor"', r.result === 'ask' && r.text === 'Worth asking your doctor about a bone-health check.' && r.factors.includes('Menopause before 45') && r.factors.includes('A parent broke a hip'));
   check('age alone: women 65+, men 75+ (NICE CG146)', JT.boneCheck({ ...base, age: 65 }).result === 'ask' && JT.boneCheck({ ...base, sex: 'male', age: 70 }).result === 'none' && JT.boneCheck({ ...base, sex: 'male', age: 75 }).result === 'ask');
-  check('low BMI from height and weight', JT.boneCheck({ ...base, heightCm: 170, weightKg: 50 }).factors.some(f => /BMI/.test(f)));
+  // 23 Dec 2026 (QK: no index name or number in front of the member): the same check, in plain words. The line itself
+  // (under 18.5 kg/m²) did not move: 170 cm and 50 kg is 17.3, 54 kg is 18.7.
+  check('low body weight from height and weight, in plain words', JT.boneCheck({ ...base, heightCm: 170, weightKg: 50 }).factors.includes('Low body weight for your height') && !JT.boneCheck({ ...base, heightCm: 170, weightKg: 54 }).factors.length);
+  check('the bone check shows no index name or number', !/BMI|body mass|kg\/m|17\.3/i.test(JSON.stringify(JT.boneCheck({ ...base, heightCm: 170, weightKg: 50 }))));
   check('under 18 refused', throws(() => JT.boneCheck({ ...base, age: 16 })));
   check('already diagnosed: not for them', JT.boneCheck({ ...base, diagnosed: true }).result === 'diagnosed');
   const all = JSON.stringify(JT.boneCheck({ ...base, age: 80, smoker: true, steroids: true }));
-  check('never a number, percentage or FRAX probability', !/%|probab|FRAX|\d+ ?in ?\d+/i.test(all.replace(/"bmi":null/, '')));
+  check('never a number, percentage or FRAX probability', !/%|probab|FRAX|\d+ ?in ?\d+/i.test(all));
 }
 // 6. Oxford scores behind a flag; free rating on
 {

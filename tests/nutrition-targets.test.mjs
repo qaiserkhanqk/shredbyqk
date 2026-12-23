@@ -15,7 +15,7 @@ check('fat-free mass estimate: 75 kg, 178 cm man ≈ 60 kg; 58 kg, 165 cm woman 
 check('no body-fat figure → there is now a floor (it was 0)', N.eaFloorKcal(W) > 1200 && N.eaFloorKcal(M) > 1800, `${N.eaFloorKcal(W)} ${N.eaFloorKcal(M)}`);
 check('the floor is 30 kcal per kg of fat-free mass plus the session', Math.abs(N.eaFloorKcal(W) - (30 * T.ffmEstimate(W) + N.sessionKcal(W))) < 1);
 check('a body-fat figure still wins when given', N.eaFloorKcal({ ...W, bodyFat: 25 }) === 30 * 58 * 0.75 + N.sessionKcal(W));
-check('at a BMI of 25 or more the estimate is not used', N.eaFloorKcal({ ...M, weightKg: 95 }) === 0);
+check('with no waist on file and weight for height at 25 or more, the estimate is not used', N.eaFloorKcal({ ...M, weightKg: 95 }) === 0);
 check('missing height → no floor, no crash', N.eaFloorKcal({ weightKg: 70, sex: 'male' }) === 0);
 const tw = N.targets(W);
 check('a lean woman\'s cut never plans under the floor, and never over maintenance', tw.kcal >= tw.eaFloor && tw.kcal <= tw.tdee && tw.eaFloor > 0, JSON.stringify({ k: tw.kcal, f: tw.eaFloor, t: tw.tdee }));
@@ -62,7 +62,9 @@ const mon = targetOn(S, '2026-12-21', Date.parse('2026-12-21T10:00')), tue = tar
 check('the app\'s day target: Monday (training) has more carbohydrate than Tuesday (rest), same calories and protein', mon.carbs > tue.carbs && mon.kcal === tue.kcal && mon.protein === tue.protein && mon.carbPlan.trainDay === true, JSON.stringify({ m: mon.carbs, t: tue.carbs }));
 const Sd = { ...S, profile: { ...S.profile, healthFlags: ['diabetes'] } };
 check('…and with diabetes the two days match', targetOn(Sd, '2026-12-21', Date.parse('2026-12-21T10:00')).carbs === targetOn(Sd, '2026-12-22', Date.parse('2026-12-21T10:00')).carbs);
-check('BMI action points: 23 and 27.5 in Pakistan and the UAE, 25 and 30 elsewhere', T.bmiActionPoints({ shopsIn: 'pk' })[0] === 23 && T.bmiActionPoints({ shopsIn: 'ae' })[1] === 27.5 && T.bmiActionPoints({ shopsIn: 'uk' })[0] === 25);
+// 23 Dec 2026 (QK: "keep BMI out of this"): bmiActionPoints and BMI_ACTION were built but never used by any screen or
+// rule. They are removed, and so is their check here. Body shape is read by js/whtr.js (tests/whtr.test.mjs).
+check('the unused action-point helper is gone', !('bmiActionPoints' in T) && !('BMI_ACTION' in T));
 
 /* ---------- one water goal ---------- */
 const WS = (flags = [], extra = {}) => ({ profile: { ...M, healthFlags: flags, ...extra }, food: {} });
