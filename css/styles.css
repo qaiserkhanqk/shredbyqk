@@ -3467,3 +3467,9 @@ dialog.body-ask input { min-height: 48px; }
 .bc-q { display: grid; gap: 6px; }
 .bc-ans .mchip { min-height: 44px; min-width: 64px; }
 .bc-ans .mchip[aria-pressed="true"] { background: rgba(var(--accent-rgb),.14); color: var(--text); border-color: rgba(var(--accent-rgb),.55); }
+.ds { display: grid; gap: 10px; }
+.lg4-ask { display: grid; gap: 6px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.lg4-ask ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.lg4-ask .ghost, .lg4-grip .ghost { min-height: 44px; justify-self: start; }
+.lg4-grip { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.lg4-grip select { min-height: 44px; max-width: 100%; }
