@@ -5,6 +5,7 @@
 //  2. In-app: when the app is open (or opened) on a training day, a notification with today's actual plan.
 // Real push notifications with the plan, when the app is closed, need the coach server (dashboard work).
 
+import { notifyLevel } from './signals.js';
 const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 const pad = n => String(n).padStart(2, '0');
 const esc = s => String(s).replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
@@ -46,9 +47,17 @@ export function dueToday(plan, { now = Date.now(), trainedToday = false, notifie
   const d = new Date(now), key = d.toDateString();
   if (!plan?.days?.includes(d.getDay()) || trainedToday || notifiedOn === key) return false;
   if (typeof skip === 'function' && skip(d)) return false;
-  const [h, m] = (plan.time || '00:00').split(':').map(Number);
-  return d.getHours() * 60 + d.getMinutes() >= h * 60 + (m || 0) - 60; // from an hour before the planned time
+  const [h, m] = (plan.time || '00:00').split(':').map(Number), nowMin = d.getHours() * 60 + d.getMinutes(), planMin = h * 60 + (m || 0);
+  // 23 Dec 2026 (Codex regression brief, Phase 6): the alert has an end and keeps the quiet hours the scheduled
+  // reminders already keep. It was due from an hour before the planned time until midnight, so an 18:00 reminder
+  // could first appear at 23:55. Now: never in quiet hours (23:00–08:00), and not later than ALERT_ENDS_MIN after
+  // the planned time. A plan with no time set keeps "any time outside quiet hours".
+  if (nowMin >= 23 * 60 || nowMin < 8 * 60) return false;
+  if (plan.time && nowMin > planMin + ALERT_ENDS_MIN) return false;
+  return nowMin >= planMin - 60; // from an hour before the planned time
 }
+/** [J] How long after the planned time the in-app training alert may still appear: 2 hours. A judgement, not a finding. */
+export const ALERT_ENDS_MIN = 120;
 
 // iPhone local notifications on training days (A-to-Z #2, 2026-12-06). These fire with the app closed, unlike the
 // in-app alert above. One per planned day, 30 minutes before the planned time, never in quiet hours (23:00–08:00).
@@ -78,11 +87,14 @@ export const noReminderTime = plan => remindAt(plan, Date.now()) === null;
  * Planned training days, from `since` up to yesterday, whose reminder went out and that had no training, counted
  * back from yesterday until a trained day. trainedDays: Set of Date.toDateString() keys.
  */
-export function missesInRow(plan, { trainedDays = new Set(), since = 0, now = Date.now(), leadMin = 30 } = {}) {
+// skip(date) (23 Dec 2026, Codex regression brief, Phase 6): the same activity-gate question the reminders are
+// scheduled with. A day the gate held (an approved hold, an ill day, a pause) had no reminder and is not a miss.
+export function missesInRow(plan, { trainedDays = new Set(), since = 0, now = Date.now(), leadMin = 30, skip = null } = {}) {
   const days = plan?.days || []; let n = 0;
   for (let d = at0(now - DAY_MS); d.getTime() >= at0(since).getTime() && n < MISS_LIMIT; d = at0(d.getTime() - DAY_MS)) {
     if (!days.includes(d.getDay())) continue;
     const t = remindAt(plan, d, leadMin); if (t == null || t < since) continue;
+    if (typeof skip === 'function' && skip(new Date(t))) continue;
     if (trainedDays.has(d.toDateString())) break;
     n++;
   }
@@ -105,4 +117,22 @@ export function upcomingTraining(plan, { now = Date.now(), trainedToday = false,
     if (out.length >= MISS_LIMIT - misses) break;
   }
   return out;
+}
+
+/* ---------- The two decisions the handlers in js/app.js ask (23 Dec 2026, Codex regression brief, Phase 6) ----------
+ * The preference "Off" (js/signals.js notifyLevel) was read where iPhone reminders are scheduled but not where the
+ * in-app alert is shown. Both now come from here, so scheduling and showing cannot disagree, and tests can call them. */
+const trainedDaySetOf = S => new Set([...(S.sessions || []).filter(x => !x.demo), ...(S.checkins || [])].map(x => new Date(x.at).toDateString()));
+/** May the in-app "time to train" alert be shown now? (Permission is the caller's check.) */
+export function trainAlertNow(S, { now = Date.now(), skip = null } = {}) {
+  if (!S?.profile?.remind || notifyLevel(S) === 'off') return false;
+  const today = new Date(now).toDateString(), trainedToday = (S.sessions || []).some(x => new Date(x.at).toDateString() === today);
+  return dueToday(S.plan, { now, trainedToday, notifiedOn: S.prog?.notifiedOn, skip });
+}
+/** How many planned days in a row had a reminder and no training (held days are not counted). */
+export const trainMissCount = (S, { now = Date.now(), leadMin = 30, skip = null } = {}) => missesInRow(S?.plan, { trainedDays: trainedDaySetOf(S || {}), since: S?.prog?.remindSince || now, now, leadMin, skip });
+/** The iPhone training reminders to keep scheduled: [] when they are off, so the pending ones are cancelled. */
+export function trainSchedule(S, { now = Date.now(), leadMin = 30, skip = null } = {}) {
+  if (!S?.profile?.remind || !S.prog?.remindSince || notifyLevel(S) === 'off') return [];
+  return upcomingTraining(S.plan, { now, trainedToday: trainedDaySetOf(S).has(new Date(now).toDateString()), misses: trainMissCount(S, { now, leadMin, skip }), leadMin, skip });
 }

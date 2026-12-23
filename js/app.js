@@ -77,7 +77,7 @@ import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor
 import { flareOn } from './rheum.js';
 import { rangeTests, rangeProfile, adaptExercises, rangeLine, changeWords, rangeDiff, RANGE_RULES } from './rehab-range.js';
 import { savedAnswers, rememberAnswers, answersCheck, lastPlanFor, flagAck, flagBanner, ACK_WORDS, flagOpen, resolveFlag, carryFlag, recordWarning, openWarning, resolveWarning, SELF_CLEAR, selfClearOn, recheckWarnings, recheckMessage } from './rehab-flow.js';
-import { rehabReminders, reminderDue, defaultDays as remindDefaultDays, validRemind, remindWords, WEEKDAYS, REMIND_ID_BASE, REMIND_MAX } from './rehab-remind.js';
+import { rehabSchedule, rehabAlertNow, defaultDays as remindDefaultDays, validRemind, remindWords, WEEKDAYS, REMIND_ID_BASE, REMIND_MAX } from './rehab-remind.js';
 import { decideLegacy, restoredLegacy } from './setsync.js'; // QK decision K (20 Dec 2026)
 import { decideShare, shareStatus, rehabRecord, recordCsv, exportName, endShare, endedCopies, removeEndedCopy } from './rehab-share.js';
 import { imagingOn, scanRulesOn } from './rehab-imaging.js'; // scan reports in rehab intake: flag OFF until QK approves (docs/medgemma2-recommendation.html)
@@ -129,7 +129,7 @@ import { TrackHUD } from './hud.js';
 import * as rewards from './rewards.js';
 import * as prog from './progression.js';
 import * as brief from './brief.js';
-import { icsFor, dueToday, upcomingTraining, missesInRow, noReminderTime, TRAIN_ID_BASE, TRAIN_MAX } from './reminders.js';
+import { icsFor, trainAlertNow, trainSchedule, trainMissCount, noReminderTime, TRAIN_ID_BASE, TRAIN_MAX } from './reminders.js';
 import * as EXP from './experiment.js';
 import { notifyLevel, setCyclePeriods } from './signals.js';
 import * as cycleCareUI from './cycle-care-ui.js'; // one card for a hard cycle day (23 Dec 2026)
@@ -3645,9 +3645,10 @@ $('#remindNotify').onclick = async () => {
 };
 // When the app is open on a training day and it's nearly time, show today's plan as a notification.
 async function checkReminder() {
-  if (!S.profile.remind || !('Notification' in window) || Notification.permission !== 'granted') return;
-  const trainedToday = S.sessions.some(x => new Date(x.at).toDateString() === new Date().toDateString());
-  if (!dueToday(S.plan, { trainedToday, notifiedOn: S.prog?.notifiedOn, skip: d => gateNow(d.getTime())?.exercise === false })) return;
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  // 23 Dec 2026 (Codex regression brief, Phase 6): one decision (js/reminders.js trainAlertNow) that also reads the
+  // notification preference; "Off" was obeyed when scheduling on iPhone but not here.
+  if (!trainAlertNow(S, { skip: gateSkip })) return;
   const rows = planToday().filter(r => r.rx);
   const body = rows.length ? rows.slice(0, 4).map(r => `${r.name}: ${r.line}`).join('\n') : `${todayName()}: ${todayItems().length} exercises. Your weights are set.`;
   const t = LNX.lockText({ title: `Time to train${S.profile.name ? ', ' + S.profile.name : ''}`, body }); // name and plan only by choice (decision H)
@@ -3662,13 +3663,13 @@ async function checkReminder() {
 // turns them back on.
 const nativeLN = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications) || null;
 const trainedDaySet = () => new Set([...S.sessions.filter(x => !x.demo), ...(S.checkins || [])].map(x => new Date(x.at).toDateString()));
-const trainMisses = () => missesInRow(S.plan, { trainedDays: trainedDaySet(), since: S.prog?.remindSince || Date.now(), leadMin: EXP.leadNow(S) });
+const gateSkip = d => gateNow(d.getTime())?.exercise === false; // the activity gate's answer for that day
+const trainMisses = () => trainMissCount(S, { leadMin: EXP.leadNow(S), skip: gateSkip }); // 23 Dec 2026 (Codex P6): a held day is not a miss
 let trainSig = null;
 async function syncTrainReminders(force = false) {
   const LN = nativeLN(); if (!LN) return;
   if (wiping) return;
-  const on = !!S.profile.remind && !!S.prog?.remindSince && notifyLevel(S) !== 'off';
-  const list = on ? upcomingTraining(S.plan, { trainedToday: trainedDaySet().has(new Date().toDateString()), misses: trainMisses(), leadMin: EXP.leadNow(S), skip: d => gateNow(d.getTime())?.exercise === false }) : [];
+  const list = trainSchedule(S, { leadMin: EXP.leadNow(S), skip: gateSkip }); // [] when reminders or notifications are off (23 Dec 2026, Codex P6: the same decision the tests call)
   const sig = JSON.stringify(list);
   if (!force && sig === trainSig) return;
   try {
@@ -6019,7 +6020,7 @@ async function askNotifyPermission() {
 let remindSig = null;
 async function syncRehabReminders(force = false) {
   const LN = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; if (!LN) return;
-  const list = rehabReminders(plan()), sig = JSON.stringify(list.map(r => [r.id, r.at]));
+  const list = rehabSchedule(S), sig = JSON.stringify(list.map(r => [r.id, r.at])); // 23 Dec 2026 (Codex P6): [] when notifications are "Off", so the pending ones are cancelled below
   if (!force && sig === remindSig) return;
   try {
     await LN.cancel({ notifications: Array.from({ length: REMIND_MAX }, (_, i) => ({ id: REMIND_ID_BASE + i })) });
@@ -6032,8 +6033,8 @@ async function syncRehabReminders(force = false) {
 // Web: while the app is open, show the rehab reminder that has fallen due.
 async function checkRehabReminder() {
   if (globalThis.Capacitor?.isNativePlatform?.() || !('Notification' in window) || Notification.permission !== 'granted') return;
-  const p = S.rehab?.active, shown = S.rehab?.remindShown || [];
-  const r = p && reminderDue(p, { shown }); if (!r) return;
+  const shown = S.rehab?.remindShown || [];
+  const r = rehabAlertNow(S); if (!r) return; // 23 Dec 2026 (Codex P6): reads the notification preference and quiet hours
   try {
     const reg = await navigator.serviceWorker?.getRegistration?.();
     const t = LNX.lockText(r); reg ? reg.showNotification(t.title, { body: t.body, icon: 'icons/icon-192.png', tag: 'qk-rehab' }) : new Notification(t.title, { body: t.body, tag: 'qk-rehab' });

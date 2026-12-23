@@ -14,7 +14,8 @@
 //   pending      a cohort whose window has not finished for every one of its members. Pooled figures use finished
 //                cohorts only, so a newcomer never turns a finished cohort's figures back into "pending".
 //   suppressed   any group or cell of 1 to minCell−1 people is not shown, and neither is any other cell that would let it
-//                be worked out by subtracting from a total (secondary suppression).
+//                be worked out by subtracting from a total (secondary suppression). Since 23 Dec 2026 that covers every
+//                measure's numerator, its remainder and its rate, the weekly rates, the median and a filtered report.
 // Results only: the pilot ambitions in the brief are hypotheses and are kept out of this report on purpose.
 import { REPORT_STATES, CHURN_STATES } from './usage.js';
 const pad = n => String(n).padStart(2, '0');
@@ -86,6 +87,8 @@ export function cohortReport(members = [], { now = Date.now(), tz = 'Asia/Dubai'
     if (ms.length < Math.max(k, minCohort) || (rest > 0 && rest < k) || parentGap) return { definitions, suppressed: true, reason: ms.length < Math.max(k, minCohort) ? 'small group' : parentGap ? 'a coarser published total would give a small group away' : 'what is left out would be a small group', members: null, onboarding: null };
   }
   if (ms.length < minCohort) return { definitions, suppressed: true, reason: 'small cohort', members: null, onboarding: null };
+  const small = n => n > 0 && n < k, unsafe = (num, den) => small(num) || small(den - num);
+  const rest = ms === all ? [] : all.filter(m => !ms.includes(m)); // a filtered report: everyone it leaves out
   const today = todayKey(now, tz), rel = m => (m.days || []).filter(d => DAY_RE.test(d)).map(d => dayNo(m.start, d)).filter(n => n >= 0);
 
   // Enrolment cohorts (start weeks).
@@ -100,6 +103,12 @@ export function cohortReport(members = [], { now = Date.now(), tz = 'Asia/Dubai'
     const pool = final.flatMap(w => byWeek.get(w));
     if (pool.length < k) return { status: 'suppressed', num: null, den: null, cohorts: [], pendingCohorts: pend.length };
     const num = pool.filter(hit).length;
+    // 23 Dec 2026 (Codex regression brief, Phase 6): the numerator is a cell like any other. With the group size
+    // shown, "1 of 20", "5%" and "19 of 20" all point at one person, so a numerator or a remainder of 1 to k−1 is
+    // withheld together with its rate. In a filtered report the people left out are checked the same way, because
+    // the whole report minus this one would give their figure away. Zero and "everyone" name nobody and are shown.
+    const out = rest.filter(matured), outNum = out.filter(hit).length;
+    if (unsafe(num, pool.length) || unsafe(outNum, out.length)) return { status: 'suppressed', num: null, den: pool.length, rate: null, cohorts: final, pendingCohorts: pend.length, why: 'a group of fewer than ' + k + ' people could be worked out' };
     return { status: 'final', num, den: pool.length, rate: Math.round(num / pool.length * 1000) / 10, cohorts: final, pendingCohorts: pend.length };
   };
   const measure = (lo, hi) => pooled(m => dayNo(m.start, today) > hi, m => rel(m).some(n => n >= lo && n <= hi));
@@ -108,6 +117,24 @@ export function cohortReport(members = [], { now = Date.now(), tz = 'Asia/Dubai'
     ? pooled(m => now > m.startAt + H24, m => activatedWithin24h(m) === true)
     : { status: 'unavailable', num: null, den: null, why: 'Only dates are available for some members, so an elapsed 24-hour window cannot be measured. Read activationDay01 ("on day 0 or day 1") instead.' };
 
+  // 23 Dec 2026 (Codex regression brief, Phase 6): the pooled measures are worked out first, so the weekly rows can
+  // follow them. One window inside another (day 7 inside week two, day 30 inside the rolling month, day 1 and the
+  // elapsed 24 hours inside "day 0 or 1"): when the two differ by 1 to k−1 people, publishing both would give that
+  // small group away, so the narrower one is withheld and the wider one stays.
+  const P = { activation24h, activationDay01: measure(0, 1), D1: measure(1, 1), D7: measure(7, 7), D30: measure(30, 30), D90: measure(90, 90), week2: measure(7, 13), month1: measure(28, 34) };
+  const NESTED = [['D7', 'week2'], ['D30', 'month1'], ['D1', 'activationDay01'], ['activation24h', 'activationDay01']];
+  for (const [narrow, wide] of NESTED) {
+    const a = P[narrow], b = P[wide];
+    if (a.status === 'final' && b.status === 'final' && a.den === b.den && small(b.num - a.num)) P[narrow] = { status: 'suppressed', num: null, den: a.den, rate: null, cohorts: a.cohorts, pendingCohorts: a.pendingCohorts, why: 'it could be subtracted from a wider published figure' };
+  }
+  const WIN = { activationDay01: [0, 1], D7: [7, 7], week2: [7, 13], D30: [30, 30], month1: [28, 34] }, WIDER = { D7: 'week2', D30: 'month1' };
+  const hits = (g, key) => g.filter(m => rel(m).some(n => n >= WIN[key][0] && n <= WIN[key][1])).length;
+  const finished = (g, key) => g.every(m => dayNo(m.start, today) > WIN[key][1]);
+  // A measure's weekly rates are shown only when its pooled figure is, and when no finished cohort has a small cell
+  // in it (its own count, its remainder, or its gap to the wider window): one withheld row could otherwise be had by
+  // taking the shown rows away from the pooled figure.
+  const rowsOk = Object.fromEntries(Object.keys(WIN).map(key => [key, P[key].status === 'final' && weeks.every(w => { const g = byWeek.get(w); if (!finished(g, key)) return true; const h = hits(g, key); return !unsafe(h, g.length) && !(WIDER[key] && finished(g, WIDER[key]) && small(hits(g, WIDER[key]) - h)); })]));
+
   // Cohort rows: size, and each measure's status for that cohort (rates only where the cohort itself is shown).
   const cohorts = weeks.map(w => {
     const g = byWeek.get(w), shown = !sizeHidden.has(w);
@@ -115,8 +142,8 @@ export function cohortReport(members = [], { now = Date.now(), tz = 'Asia/Dubai'
     // A shown cohort's rate is withheld when the hidden cohorts that are also finished add up to 1 to k−1 people,
     // because the pooled figure minus the shown rows would give theirs away.
     const leak = hi => { const n = weeks.filter(x => sizeHidden.has(x) && byWeek.get(x).every(m => dayNo(m.start, today) > hi)).reduce((a, x) => a + byWeek.get(x).length, 0); return n > 0 && n < k; };
-    const rate = (lo, hi) => (shown && st(hi) === 'final' && !leak(hi) ? Math.round(g.filter(m => rel(m).some(n => n >= lo && n <= hi)).length / g.length * 1000) / 10 : null);
-    return { week: w, members: shown ? g.length : null, suppressed: !shown, activationDay01: { status: st(1), rate: rate(0, 1) }, D7: { status: st(7), rate: rate(7, 7) }, week2: { status: st(13), rate: rate(7, 13) }, D30: { status: st(30), rate: rate(30, 30) }, month1: { status: st(34), rate: rate(28, 34) } };
+    const rate = key => { const hi = WIN[key][1]; return shown && st(hi) === 'final' && !leak(hi) && rowsOk[key] ? Math.round(hits(g, key) / g.length * 1000) / 10 : null; };
+    return { week: w, members: shown ? g.length : null, suppressed: !shown, activationDay01: { status: st(1), rate: rate('activationDay01') }, D7: { status: st(7), rate: rate('D7') }, week2: { status: st(13), rate: rate('week2') }, D30: { status: st(30), rate: rate('D30') }, month1: { status: st(34), rate: rate('month1') } };
   });
 
   // Onboarding: routes (small routes merged into "other routes"), completion and drop-off with small-cell protection.
@@ -155,8 +182,9 @@ export function cohortReport(members = [], { now = Date.now(), tz = 'Asia/Dubai'
   const never = ms.length - firsts.length;
   return {
     definitions, suppressed: false, members: ms.length, onboarding, cohorts,
-    activation24h, activationDay01: measure(0, 1), D1: measure(1, 1), D7: measure(7, 7), D30: measure(30, 30), D90: measure(90, 90),
-    week2: measure(7, 13), month1: measure(28, 34), medianDaysToFirst: median,
+    activation24h: P.activation24h, activationDay01: P.activationDay01, D1: P.D1, D7: P.D7, D30: P.D30, D90: P.D90,
+    week2: P.week2, month1: P.month1,
+    medianDaysToFirst: firsts.length < k ? null : median, // 23 Dec 2026: a median of fewer than k people is theirs, not the group's
     states,
     neverActed: protectCells([{ key: 'a', n: firsts.length }, { key: 'n', n: never }], k).size ? null : never,
   };

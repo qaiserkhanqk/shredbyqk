@@ -1,0 +1,46 @@
+PASS P6-A01 one returner in 20: the D7 numerator is not published
+PASS P6-A02 one returner in 20: no 5 percent rate
+PASS P6-A03 one returner in 20: no median from one person
+PASS P6-A04 the week-two figure (the same one person) is not published either
+PASS P6-A05 the weekly row carries no rate for that person
+PASS P6-A06 nothing in the report object reads as "1 person" or "5 percent"
+PASS P6-A07 the group size itself (20) is still shown
+PASS P6-A08 19 of 20: suppressed, because the one left over is a small group
+PASS P6-A09 19 of 20: the weekly row gives no 95 percent
+PASS P6-A10 nobody returned: 0 of 20 is shown (zero names nobody)
+PASS P6-A11 12 of 24: both sides are 10 or more, so it is shown
+PASS P6-A12 a median over 10 or more people is shown
+PASS P6-A13 one activation in 20 (from timestamps): not published
+PASS P6-A14 the calendar measure of the same person: not published
+PASS P6-A15 week two (12) minus day 7 (10) would give 2 people away: only one of the two is published
+PASS P6-A16 the wider figure (week two, 12 of 24) is the one kept
+PASS P6-A17 a weekly row with 3 returners carries no rate
+PASS P6-A18 the other row is withheld too (pooled 18 minus its 15 would give the 3 away)
+PASS P6-A19 the small route's own figure (2 of 15) is not published
+PASS P6-A20 whole (14) minus the other route (12) cannot be worked out: one of the two is withheld
+PASS P6-B01 the shared decisions exist (training and rehab, shown now and scheduled)
+PASS P6-B02 preference on: there is something to show and to schedule (the test is not vacuous)
+PASS P6-B03 preference Off: no web alert is requested
+PASS P6-B04 preference Off: no native notification is scheduled
+PASS P6-B05 Off reaches the rehab list itself (an empty list is what cancels the pending ones)
+PASS P6-B06 Off reaches the rehab "due now" answer
+PASS P6-B07 an 18:00 training reminder is due at 17:45
+PASS P6-B08 it is still due at 19:00
+PASS P6-B09 it does not fire at 23:55
+PASS P6-B10 it has ended by 21:00 (two hours after the planned time [J])
+PASS P6-B11 a 21:30 rehab reminder shows at 22:00
+PASS P6-B12 the same reminder does not appear at 23:55 (quiet hours)
+PASS P6-B13 a time the person chose inside quiet hours is still theirs (23:30 shows at 23:40)
+PASS P6-B14 the gate holds both days (the fixture is real)
+PASS P6-B15 without the gate they read as two misses (the old count)
+PASS P6-B16 with the gate, two held days are not two missed sessions
+PASS P6-B17 so reminders are still scheduled after the hold
+PASS P6-B18 a paused rehab programme schedules nothing
+PASS P6-B19 an ended rehab programme schedules nothing and shows nothing
+PASS P6-B20 training reminders switched off in settings: nothing shown, nothing scheduled
+PASS P6-B21 checkReminder asks trainAlertNow
+PASS P6-B22 syncTrainReminders asks trainSchedule
+PASS P6-B23 syncRehabReminders asks rehabSchedule
+PASS P6-B24 checkRehabReminder asks rehabAlertNow
+
+codex-p6-privacy-notify: 44 PASS, 0 FAIL

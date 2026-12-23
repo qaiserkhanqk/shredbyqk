@@ -1,0 +1,46 @@
+FAIL P6-A01 one returner in 20: the D7 numerator is not published  — {"status":"final","num":1,"den":20,"rate":5,"cohorts":["2026-11-02"],"pendingCohorts":0}
+FAIL P6-A02 one returner in 20: no 5 percent rate  — {"status":"final","num":1,"den":20,"rate":5,"cohorts":["2026-11-02"],"pendingCohorts":0}
+FAIL P6-A03 one returner in 20: no median from one person  — 7
+FAIL P6-A04 the week-two figure (the same one person) is not published either  — {"status":"final","num":1,"den":20,"rate":5,"cohorts":["2026-11-02"],"pendingCohorts":0}
+FAIL P6-A05 the weekly row carries no rate for that person  — [{"week":"2026-11-02","members":20,"suppressed":false,"activationDay01":{"status":"final","rate":0},"D7":{"status":"final","rate":5},"week2":{"status":"final","rate":5},"D30":{"status":"final","rate":0},"month1":{"status":"final","rate":0}}]
+FAIL P6-A06 nothing in the report object reads as "1 person" or "5 percent"  — "{\"suppressed\":false,\"members\":20,\"onboarding\":{\"byRoute\":{\"physical\":{\"started\":20,\"completed\":20,\"sensitive\":false}},\"otherRoutes\":null,\"started\":20,\"completed\":20,\"dropOff\":{},\"dropOffOther\":null},\"cohorts\":[{\"week\":\"2026-11-02\",\"members\":20,\"suppressed\":false,\"activationDay01\":{\"status\":\"final\",\"rate\":0},\"D7\":{\"status\":\"final\",\"rate\":5},\"week2\":{\"status\":\"final\",\"rate\":5},\"D30\":{\"status\":\"final"
+PASS P6-A07 the group size itself (20) is still shown
+FAIL P6-A08 19 of 20: suppressed, because the one left over is a small group  — {"status":"final","num":19,"den":20,"rate":95,"cohorts":["2026-11-02"],"pendingCohorts":0}
+FAIL P6-A09 19 of 20: the weekly row gives no 95 percent  — [{"status":"final","rate":95}]
+PASS P6-A10 nobody returned: 0 of 20 is shown (zero names nobody)
+PASS P6-A11 12 of 24: both sides are 10 or more, so it is shown
+PASS P6-A12 a median over 10 or more people is shown
+FAIL P6-A13 one activation in 20 (from timestamps): not published  — {"status":"final","num":1,"den":20,"rate":5,"cohorts":["2026-11-02"],"pendingCohorts":0}
+FAIL P6-A14 the calendar measure of the same person: not published  — {"status":"final","num":1,"den":20,"rate":5,"cohorts":["2026-11-02"],"pendingCohorts":0}
+FAIL P6-A15 week two (12) minus day 7 (10) would give 2 people away: only one of the two is published  — {"D7":{"status":"final","num":10,"den":24,"rate":41.7,"cohorts":["2026-11-02"],"pendingCohorts":0},"w2":{"status":"final","num":12,"den":24,"rate":50,"cohorts":["2026-11-02"],"pendingCohorts":0}}
+FAIL P6-A16 the wider figure (week two, 12 of 24) is the one kept  — {"D7":{"status":"final","num":10,"den":24,"rate":41.7,"cohorts":["2026-11-02"],"pendingCohorts":0},"w2":{"status":"final","num":12,"den":24,"rate":50,"cohorts":["2026-11-02"],"pendingCohorts":0}}
+FAIL P6-A17 a weekly row with 3 returners carries no rate  — {"week":"2026-11-02","members":20,"suppressed":false,"activationDay01":{"status":"final","rate":100},"D7":{"status":"final","rate":15},"week2":{"status":"final","rate":15},"D30":{"status":"final","rate":0},"month1":{"status":"final","rate":0}}
+FAIL P6-A18 the other row is withheld too (pooled 18 minus its 15 would give the 3 away)  — {"pooled":{"status":"final","num":18,"den":50,"rate":36,"cohorts":["2026-11-02","2026-11-09"],"pendingCohorts":0},"rowB":{"week":"2026-11-09","members":30,"suppressed":false,"activationDay01":{"status":"final","rate":100},"D7":{"status":"final","rate":50},"week2":{"status":"final","rate":50},"D30":{"status":"final","rate":0},"month1":{"status":"final","rate":0}}}
+FAIL P6-A19 the small route's own figure (2 of 15) is not published  — {"status":"final","num":2,"den":15,"rate":13.3,"cohorts":["2026-11-02"],"pendingCohorts":0}
+FAIL P6-A20 whole (14) minus the other route (12) cannot be worked out: one of the two is withheld  — {"whole":{"status":"final","num":14,"den":40,"rate":35,"cohorts":["2026-11-02"],"pendingCohorts":0},"physical":{"status":"final","num":12,"den":25,"rate":48,"cohorts":["2026-11-02"],"pendingCohorts":0}}
+FAIL P6-B01 the shared decisions exist (training and rehab, shown now and scheduled)
+FAIL P6-B02 preference on: there is something to show and to schedule (the test is not vacuous)  — {"web":0,"native":0}
+PASS P6-B03 preference Off: no web alert is requested
+PASS P6-B04 preference Off: no native notification is scheduled
+FAIL P6-B05 Off reaches the rehab list itself (an empty list is what cancels the pending ones)
+FAIL P6-B06 Off reaches the rehab "due now" answer
+PASS P6-B07 an 18:00 training reminder is due at 17:45
+PASS P6-B08 it is still due at 19:00
+FAIL P6-B09 it does not fire at 23:55
+FAIL P6-B10 it has ended by 21:00 (two hours after the planned time [J])
+PASS P6-B11 a 21:30 rehab reminder shows at 22:00
+FAIL P6-B12 the same reminder does not appear at 23:55 (quiet hours)  — {"kind":"session","at":1796664600000,"title":"Rehab session today","body":"Do today's exercises, then check in so the app can set the next load.","id":8100}
+PASS P6-B13 a time the person chose inside quiet hours is still theirs (23:30 shows at 23:40)
+PASS P6-B14 the gate holds both days (the fixture is real)
+PASS P6-B15 without the gate they read as two misses (the old count)
+FAIL P6-B16 with the gate, two held days are not two missed sessions  — 2
+FAIL P6-B17 so reminders are still scheduled after the hold
+FAIL P6-B18 a paused rehab programme schedules nothing
+FAIL P6-B19 an ended rehab programme schedules nothing and shows nothing
+FAIL P6-B20 training reminders switched off in settings: nothing shown, nothing scheduled
+FAIL P6-B21 checkReminder asks trainAlertNow
+FAIL P6-B22 syncTrainReminders asks trainSchedule
+FAIL P6-B23 syncRehabReminders asks rehabSchedule
+FAIL P6-B24 checkRehabReminder asks rehabAlertNow
+
+codex-p6-privacy-notify: 12 PASS, 32 FAIL
