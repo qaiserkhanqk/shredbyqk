@@ -173,6 +173,9 @@ function wire(st, gate) {
   if (go) go.onclick = () => {
     const file = $('#pfFile').files?.[0];
     if (!file) return ctx.toast('Add a side-on video first.');
+    // 23 Dec 2026 (acceptance journey 08): a club test is an all-out effort, so the same guard as the gym test is asked
+    // before anything is sent (js/train-guard.js maxTestAllowed). It only ever blocks, and says why.
+    { let g = null; try { g = ctx.maxTest?.(); } catch { g = null; } if (g && !g.ok) return ctx.toast(g.why || 'Testing is off for now.'); }
     SERVER3D_CONFIG.getToken = () => ctx.cloud?.()?.session?.access_token || null;
     send(async (preset, arm) => {
       status('Uploading the video…');

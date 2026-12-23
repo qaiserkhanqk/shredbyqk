@@ -123,5 +123,7 @@ export function paintHome() {
   const h = D.forHome(current());
   el.hidden = !h?.line; el.textContent = h?.line || '';
 }
+/** The check an action runs again at the moment it happens (js/decision.js can), against today's decision as it is now. */
+export const mayDo = action => { try { return D.can(current(), action); } catch { return { ok: false, reason: 'unknown' }; } };
 export const talkAnswer = () => D.forTalk(current());
 export const twinLine = () => D.forTwin(current());

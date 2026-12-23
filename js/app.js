@@ -24,6 +24,7 @@ import * as INBOX from './coachinbox.js'; // coach messages: received → availa
 import * as personal from './personal.js';
 import { loadEntries } from './loadone.js'; // one load list and one spike rule
 import * as TG from './train-guard.js';
+import { progressionGuard } from './rehab-guard.js'; // 23 Dec 2026: asked at the moment a rehab programme would move on a phase
 import * as TLEARN from './train-learn.js'; // swaps she keeps and the session length she finishes (learning, small and reversible) // beginner, sore areas, rehab and condition guards for training (23 Dec 2026)
 import { healthFlagsOf } from './health-profile.js';
 import * as R1 from './readyone.js';
@@ -206,7 +207,7 @@ import * as walkMod from './walk-rewards.js';
 import { initReport, renderReport, weeklyTick } from './report-ui.js';
 import { buildReport, lastWeekStart, mondayMoment, nextMondayMorning } from './report.js';
 let labUI = null;
-const perflabMod = () => import('./perflab-ui.js').then(m => { m.initPerfLab({ S, persist: () => persist(), toast: t => toast(t), cloud: () => cloud }); return m; });
+const perflabMod = () => import('./perflab-ui.js').then(m => { m.initPerfLab({ S, persist: () => persist(), toast: t => toast(t), cloud: () => cloud, maxTest: () => TG.maxTestAllowed(S) }); return m; });
 const labMod = () => (labUI ||= retryImport(import('./lab-ui.js'), () => { labUI = null; }).then(m => { m.initLab({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), cloud: () => cloud }); return m; }));
 import * as volume from './volume.js';
 import * as mind from './mind.js';
@@ -2354,16 +2355,19 @@ function endSet() {
   $('#sCompare').textContent = !reps ? 'No reps counted. Check the camera angle in the setup tips.' : formHidden ? `${assessedLine(tl.judged, tl.reps)}. ${HIDDEN_FORM_LINE}` : prevScore == null ? 'First set logged. Next time you\'ll see your progress here.' : score > prevScore ? `Up from ${prevScore}% last time.` : `Last time: ${prevScore}%.`;
   // The set's skeleton replay (anatomyViewer, off). The frames stay in memory and are dropped when the summary closes.
   // Joint inspection in the replay: the main joint's range over the judged reps, as the rep counter measured it.
-  const ends = roms.slice(0, tl.judged).flatMap(r => [r.top, r.bottom]).filter(Number.isFinite);
+  // Each rep carries its own judged flag (js/exercises.js): hidden reps in the middle of a set stay out of the range,
+  // the replay picks and the review line, wherever they fell (23 Dec 2026, acceptance journey 07).
+  const repRows = roms.map(r => (r.judged ? { assessed: true, minAngle: r.rom } : { assessed: false }));
+  const ends = roms.filter(r => r.judged).flatMap(r => [r.top, r.bottom]).filter(Number.isFinite);
   const inspect = ends.length >= 2 && ex.primary ? { joint: ex.primary, lo: Math.min(...ends), hi: Math.max(...ends) } : null;
   const poseFrames = trimLeadGap(live?.pose?.frames);
-  setPose = !hold && poseFrames.length >= 2 ? { frames: poseFrames, view: engine?.view === 'front' ? 'front' : 'side', inspect, muscles: LIB[exKey]?.muscles || null, movement: exKey, mirrored: $('#viewport').classList.contains('mirror'), reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })) } : null;
+  setPose = !hold && poseFrames.length >= 2 ? { frames: poseFrames, view: engine?.view === 'front' ? 'front' : 'side', inspect, muscles: LIB[exKey]?.muscles || null, movement: exKey, mirrored: $('#viewport').classList.contains('mirror'), reps: repRows } : null;
   if (live) live.pose = null;
   try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
   $('#sReplayBox').hidden = !setPose; $('#sReplayBtn').hidden = false; $('#sReplay').innerHTML = ''; $('#sReplay').hidden = true;
   // Movement brief (15 Dec 2026), behind the setReview switch (ships off; moveFlag reads a per-device owner override): one short line, e.g. "10 reps completed. I could
   // check 8. Your last two were shallower." Range here is the rep engine's own range per rep (bigger = deeper).
-  if (moveFlag('setReview') && !hold && reps) $('#sCompare').textContent = setReview({ completed: tl.reps, reps: roms.slice(0, tl.judged).map(r => ({ assessed: true, minAngle: r.rom })), deeperIsLower: false }).text;
+  if (moveFlag('setReview') && !hold && reps) $('#sCompare').textContent = setReview({ completed: tl.reps, reps: repRows, deeperIsLower: false }).text;
   // After the set review (18 Dec 2026 fix): the review replaced this line and dropped what else this session saved.
   if (live?.sets?.length) $('#sCompare').textContent += ` Also saved this session: ${live.sets.join(', ')} reps.`;
   const L = 2 * Math.PI * 50;
@@ -3469,6 +3473,10 @@ function holdGuard() {
   let g = null; try { g = gateNow(); } catch { g = null; }
   const hard = g?.reasons?.find(r => HARD_STOPS.includes(r));
   if (hard) { toast(g.reason === hard ? g.text : 'Training is off today. Open Home to see why.'); renderNext(); return true; }
+  // 23 Dec 2026 (acceptance journeys 03 and 08): today's one decision is asked again at the moment of the start, so a
+  // restriction that arrived after the screen was drawn still stops it. Blocks only for the same hard stops as above.
+  const again = DEC.mayDo('start-workout');
+  if (!again.ok && HARD_STOPS.includes(again.reason)) { toast(again.text || 'Training is off today. Open Home to see why.'); renderNext(); return true; }
   return false;
 }
 const HARD_STOPS = ['doctor', 'safety-stop', 'medical', 'warning', 'ill'];
@@ -5895,7 +5903,13 @@ function renderRehabDashboard() {
   if ($('#rsList')) $('#rsList').onclick = () => $('#rehabExList')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   $('#shareReport').onclick = openReport;
   $('#clinicianBtn').onclick = openClinician;
-  $('#nextPhase') && ($('#nextPhase').onclick = () => { p.phase++; p.phaseStartedAt = Date.now(); note(p, `Passed phase ${p.phase} checks. Moved to phase ${p.phase + 1}: ${c.phases[p.phase].name}.`); persist(); renderRehab(); say(`Great work. Phase ${p.phase + 1}: ${c.phases[p.phase].name}.`, { id: 'phase_' + Date.now(), priority: 'high' }); });
+  $('#nextPhase') && ($('#nextPhase').onclick = () => {
+    // 23 Dec 2026 (acceptance journey 08): the rehab guard is asked at the moment the programme would move on. Only its
+    // three protective answers act here (a stop, an open warning sign, an active restriction); whether the phase's own
+    // checks are met stays with evaluatePhase above. This only ever blocks.
+    let rg = null; try { const w = openWarning(S); rg = progressionGuard({ redFlag: w?.level || null, restrictions: p.paused ? [{ id: 'paused', label: 'a safety pause' }] : [], where: { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: navigator.language } }); } catch { rg = null; }
+    if (rg && ['stop', 'safety', 'restriction'].includes(rg.route)) { toast(rg.message); return renderRehab(); }
+    p.phase++; p.phaseStartedAt = Date.now(); note(p, `Passed phase ${p.phase} checks. Moved to phase ${p.phase + 1}: ${c.phases[p.phase].name}.`); persist(); renderRehab(); say(`Great work. Phase ${p.phase + 1}: ${c.phases[p.phase].name}.`, { id: 'phase_' + Date.now(), priority: 'high' }); });
   $('#prevPhase') && ($('#prevPhase').onclick = () => { p.phase--; p.phaseStartedAt = Date.now(); note(p, `Stepped back to phase ${p.phase + 1}.`); persist(); renderRehab(); toast('Stepped back a phase. That\'s a normal part of rehab.'); });
   // 20 Dec 2026 (QK decision F): ending stops sharing this programme from now on; what was already shared stays with the
   // coach under the same permissions unless the person ticks the box (js/rehab-share.js endShare). An open warning sign
