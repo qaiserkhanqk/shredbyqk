@@ -66,6 +66,10 @@ const KEY = 'shred_qk_v1';
       await reopen(p, S => {
         const now = Date.now();
         S.readiness = [...(S.readiness || []), { at: now - 60e3, feel: 'rough', sleepQ: 7, fatigue: 7, stress: 7, soreness: 7 }];
+        // 23 Dec 2026, deliberate change: since 22 Dec a poor morning check-in is an offer, not a hold (QK's decision;
+        // js/app.js appliedLevel). The day becomes a recovery day once she takes the easier day, so the test records
+        // that tap. The checks below are unchanged: on a recovery day nothing pushes the walk goal.
+        S.readyOffer = { day: new Date().toDateString(), at: now - 30e3, via: 'home' };
         ((S.goals ||= {}).habits ||= {})['walk-after-dinner'] = { id: 'walk-after-dinner', kind: 'walk', after: null, perWeek: 5, since: now - 7 * 864e5 };
         ((S.acts ||= {}).log ||= []).push({ id: 'w1', kind: 'walk', start: now - 3 * 3600e3, mins: 20, at: now - 3 * 3600e3 + 20 * 60e3 });
       });

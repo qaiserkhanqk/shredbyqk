@@ -59,7 +59,10 @@ function fakeSupabase(route) {
     const backup = { profile: { name: 'Backup', sex: 'male', heightCm: 180, weeklyGoal: 4 }, sessions: [{ at: Date.now() - 5 * 864e5, ex: 'deadlift', reps: 3, kg: 100, note: 'FROM-BACKUP' }], scans: [], checkins: [], plan: { days: [], time: '', place: '' } };
     const file = path.join(require('os').tmpdir(), `shred-restore-${process.pid}.json`); fs.writeFileSync(file, JSON.stringify(backup));
     await p.evaluate(() => { const i = document.getElementById('restoreFile'); i.closest('details')?.setAttribute('open', ''); });
+    // 23 Dec 2026, deliberate change: restore now shows what the file holds and waits for "Restore" (js/backup-ui.js),
+    // so the test presses it. Every check below is unchanged: the backup is written, survives the interrupted sync and the reload.
     await p.setInputFiles('#restoreFile', file); fs.unlinkSync(file);
+    await p.waitForSelector('#bkDoRestore', { timeout: 8000 }); await p.click('#bkDoRestore');
     await p.waitForTimeout(150);
     check('the backup is written to the phone', await p.evaluate(() => /FROM-BACKUP/.test(localStorage.getItem('shred_qk_v1') || '')));
     // The sync's answers arrive before the page reloads (it waits 800 ms).

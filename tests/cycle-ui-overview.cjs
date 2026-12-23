@@ -26,11 +26,14 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
     await p.goto('https://shred.local/'); await openCycle(p); await p.waitForTimeout(600); await consent(p);
     return { c, p };
   }
-  const repoDo = (p, fn, arg) => p.evaluate(async ({ fn, arg }) => {
+  // 23 Dec 2026, deliberate test-tool change: index.html now carries a Content-Security-Policy that refuses new Function in
+  // the page. The test's own helper is sent as source through the debugger (a string to page.evaluate), which the policy does
+  // not govern; the policy itself stays on. Nothing the test checks has changed.
+  const repoDo = (p, fn, arg) => p.evaluate(`(async () => {
     const S = await import('/js/cycle/store.js'), M = await import('/js/cycle/model.js'), D = await import('/js/cycle/dates.js');
     const repo = await S.openCycleRepo({ storage: S.indexedDbStorage(), keys: S.indexedDbKeys(), userId: localStorage.getItem('shred_cycle_uid') });
-    return await (new Function('repo', 'M', 'D', 'arg', `return (${fn})(repo, M, D, arg)`))(repo, M, D, arg);
-  }, { fn: fn.toString(), arg });
+    return await (${fn.toString()})(repo, M, D, ${JSON.stringify(arg === undefined ? null : arg)});
+  })()`);
   const seed = (p, starts) => repoDo(p, async (repo, M, D, d) => { await repo.update(s => { M.setCategory(s, 'pain', true);
     for (const st of d.starts) { const per = M.logPeriodStart(s, st, { today: d.today }); const end = D.addDays(st, 4); if (end <= d.today) M.logPeriodEnd(s, per.id, end, { today: d.today }); }
     M.logDay(s, d.starts.at(-1), { flow: 'heavy', pain: 'severe' }, { today: d.today }); }); }, { starts, today: day(0) });

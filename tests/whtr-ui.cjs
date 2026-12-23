@@ -68,7 +68,13 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   /* ---- the waist decides: 100 kg with a 100 cm waist (0.56) is not on the joint-friendly start ---- */
   await patch(`s => { s.longevity.tests = s.longevity.tests.filter(t => t.id !== 'waist'); s.longevity.tests.push({ id: 'waist', value: 100, at: Date.now() }); s.profile.waistCm = 100; s.profile.waistAt = Date.now(); }`);
   await me();
-  check('waist 0.56 of height at 100 kg: the joint-friendly switch is not shown', !(await p.isVisible('#pLowImpactWrap')));
+  // 23 Dec 2026, deliberate change: joint protection now switches on from EITHER measure (js/whtr.js jointLoadHigh:
+  // waist level high, or weight for height of 30 or more). 100 kg at this height is over 30, so the switch stays offered
+  // even with a 0.56 waist. The old check expected the waist alone to decide. It is not shown once neither measure is high.
+  check('waist 0.56 of height at 100 kg: the joint-friendly switch is still offered (weight for height decides)', await p.isVisible('#pLowImpactWrap'));
+  await patch(`s => { s.profile.weightKg = 85; }`);
+  await me();
+  check('waist 0.56 of height at 85 kg: the joint-friendly switch is not shown', !(await p.isVisible('#pLowImpactWrap')));
   await go('bodycomp'); await p.waitForSelector('#whtrCard');
   check('…and the card reads "Just over half your height" with no doctor line', /Just over half your height/.test(await p.textContent('#whtrTitle')) && !/doctor/i.test(await p.textContent('#whtrLine')));
 

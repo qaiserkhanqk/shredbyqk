@@ -28,11 +28,14 @@ const BANNED = /\b(accurate|validated|diagnos\w*|treat\w*|cures?|unlock\w*|eleva
     await p.goto('https://shred.local/'); await openCycle(p); await p.waitForTimeout(600); await consent(p);
     return { c, p };
   }
-  const repoDo = (p, fn, arg) => p.evaluate(async ({ fn, arg }) => {
+  // 23 Dec 2026, deliberate test-tool change: index.html now carries a Content-Security-Policy that refuses new Function in
+  // the page. The test's own helper is sent as source through the debugger (a string to page.evaluate), which the policy does
+  // not govern; the policy itself stays on. Nothing the test checks has changed.
+  const repoDo = (p, fn, arg) => p.evaluate(`(async () => {
     const S = await import('/js/cycle/store.js'), M = await import('/js/cycle/model.js'), D = await import('/js/cycle/dates.js'), CF = await import('/js/cycle/comfort.js'), CS = await import('/js/cycle/status.js'), PG = await import('/js/cycle/pregnancy.js');
     const repo = await S.openCycleRepo({ storage: S.indexedDbStorage(), keys: S.indexedDbKeys(), userId: localStorage.getItem('shred_cycle_uid') });
-    return await (new Function('repo', 'M', 'D', 'CF', 'CS', 'PG', 'arg', `return (${fn})(repo, M, D, CF, CS, PG, arg)`))(repo, M, D, CF, CS, PG, arg);
-  }, { fn: fn.toString(), arg });
+    return await (${fn.toString()})(repo, M, D, CF, CS, PG, ${JSON.stringify(arg === undefined ? null : arg)});
+  })()`);
   const reopen = async p => { await p.reload(); await openCycle(p); await p.waitForTimeout(900); };
   const txt = (p, sel) => p.$eval(sel, e => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => '');
   const openGlance = p => p.evaluate(() => { document.querySelector('#cyGlance').open = true; });
