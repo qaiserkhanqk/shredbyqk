@@ -1056,7 +1056,7 @@ function dayItemsRaw() {
     return TG.moderateItems(youthItems(pd.items.map(it => fitItem(it, LIB)), LIB, S.profile), LIB, condNow());
   }
   const d = programDay(); if (!d?.day) return null;
-  const p = activeProgram(), key = JSON.stringify([p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), painNow(), condNow().active, S.profile.age, TG.isBeginner(S.profile), heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.trainLearn?.swaps, S.rescueOff, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
+  const p = activeProgram(), key = JSON.stringify([p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), painNow(), condNow().active, S.profile.age, TG.isBeginner(S.profile), heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.trainLearn?.swaps, S.rescueOff, S.rescueOn, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
   if (rawMemo.key === key) { personalNote = rawMemo.note; return rawMemo.items; }
   let items = personal.startItems(coreDay(d.day.items, d.index || 0), LIB, S.profile, S.program.block || 1);
   const pd = personal.personalDay(items, LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) });
@@ -1071,19 +1071,22 @@ function dayItemsRaw() {
   items = lr.items;
   const pch = S.planChange?.changes?.[todaySessionId(d)];
   if (pch?.after?.items && pch.choice === 'adjust') { const keepS = new Map(pch.after.items.map(x => [x.id, x.sets])); items = items.filter(it => keepS.has(it[0])).map(it => [it[0], keepS.get(it[0]), ...it.slice(2)]); }
-  let rescue = null;
-  if (!d.doneToday && !d.swap && S.rescueOff !== todayKey() && p.plan.length > 1) {
+  // 23 Dec 2026 (acceptance journey 04): a session not logged earlier in the week is never folded into today by default.
+  // Today stays as written; the main lifts of the next session are added only when she asks (S.rescueOn, today only).
+  let rescue = null, rescueOffer = null;
+  if (!d.doneToday && !d.swap && p.plan.length > 1) { // opt-in: applied only when S.rescueOn === todayKey()
     const b = personal.behind((S.program.log || []).slice(S.program.restartAt || 0), { perWeek: p.days, weekdays: S.plan?.days || [], since: S.program.daysSince || S.program.start });
     if (b) {
       const ni = (d.index + 1) % p.plan.length, nextItems = personal.personalDay(p.plan[ni].items, LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) }).items;
       const r = personal.rescue(items, nextItems, LIB, { maxMinutes: Math.max(80, capToday() || 0) });
-      if (r.added.length) { items = r.items; rescue = { ...b, next: ni, nextName: p.plan[ni].name, added: r.added }; }
+      if (r.added.length && S.rescueOn === todayKey()) { items = r.items; rescue = { ...b, next: ni, nextName: p.plan[ni].name, added: r.added }; }
+      else if (r.added.length) rescueOffer = { ...b, next: ni, nextName: p.plan[ni].name, added: r.added };
     }
   }
   // Bodyweight and low-load exercises never keep a heavy range (a swap can put a glute bridge in a hip thrust's 6-rep
   // slot): they get bodyweight reps (js/reprange.js; QK, 2026-12-09).
   items = TG.moderateItems(youthItems(items.map(it => fitItem(it, LIB)), LIB, S.profile), LIB, condNow()); // under 18; a condition guard's rep floor: no 1–5 rep loaded sets (js/youth.js)
-  personalNote = { swaps: [...pd.swaps, ...Object.entries(sw).map(([from, to]) => ({ from, to, why: 'busy' })), ...lr.used], rescue, vol };
+  personalNote = { swaps: [...pd.swaps, ...Object.entries(sw).map(([from, to]) => ({ from, to, why: 'busy' })), ...lr.used], rescue, rescueOffer, vol };
   rawMemo = { key, items, note: personalNote };
   return items;
 }
@@ -8009,8 +8012,10 @@ function bindPersonal() {
 // Notes on the Today plan: a missed session folded in, exercises fitted to the client, how they feel today.
 function renderPersonalNotes() {
   setTimeout(oneNotice);
-  const r = personalNote.rescue, box = $('#rescueNews');
-  box.hidden = !r;
+  const r = personalNote.rescue, ro = !r && S.rescueOff !== todayKey() ? personalNote.rescueOffer : null, box = $('#rescueNews');
+  box.hidden = !r && !ro;
+  // The offer: today is as written. Nothing is added unless she taps, and nothing calls the earlier day a miss.
+  if (ro) box.innerHTML = `<b>Today is as written.</b><p class="muted small">No session was logged on ${ro.missedDays.map(d => WDAY_(d)).join(' and ')}. Nothing is lost. If you would like, today can also take the main lifts from ${esc(ro.nextName)}, one set lighter each.</p><div class="btn-row"><button class="ghost" type="button" id="rescueOn">Add them today</button><button class="ghost" type="button" id="rescueOff">Leave today as it is</button></div>`;
   const mv = !r && programDay()?.swap, pl = activeProgram()?.plan;
   if (mv && pl) {
     box.hidden = false;
@@ -8045,7 +8050,8 @@ function renderPersonalNotes() {
   if (lw) $('#lightNews').innerHTML = `<b>${lw.why === 'fatigue' ? 'A light week might help' : 'Time for a reset'}</b><p class="muted small">${esc(lw.note)}</p><div class="btn-row"><button class="ghost" type="button" data-lw="no">Not now</button><button class="cta" type="button" data-lw="yes">Take a light week</button></div>`;
 }
 document.addEventListener('click', e => { if (e.target.id === 'swapOff') { S.swapOff = todayKey(); persist(); renderToday(); toast('Kept the old order: the missed session is today and the rest follow it.'); } });
-document.addEventListener('click', e => { if (e.target.id === 'rescueOff') { S.rescueOff = todayKey(); persist(); renderToday(); toast('Just today\'s session. The rest of your week stays as planned.'); } });
+document.addEventListener('click', e => { if (e.target.id === 'rescueOn') { S.rescueOn = todayKey(); delete S.rescueOff; persist(); renderToday(); toast('Added for today only. Tap "Just today\'s session" to take them off.'); } });
+document.addEventListener('click', e => { if (e.target.id === 'rescueOff') { S.rescueOff = todayKey(); delete S.rescueOn; persist(); renderToday(); toast('Just today\'s session. The rest of your week stays as planned.'); } });
 
 // Machine taken: an equivalent exercise for today only.
 $('#busyBtn').onclick = () => {

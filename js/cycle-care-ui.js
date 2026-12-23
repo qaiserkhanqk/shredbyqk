@@ -3,7 +3,8 @@
 import * as CC from './cycle-care.js';
 import * as CS from './cycle/status.js';
 import { healthFlagsOf } from './health-profile.js';
-import { fuelHeld } from './nutrition-targets.js';
+import { fuelHeld, setFuelHold } from './nutrition-targets.js';
+import { decideToday } from './brain-today.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let X = null, answered = { day: null, skip: [] };
@@ -18,7 +19,10 @@ function loadAndEnergy(S, now) {
   const trainingDays = [...(S.sessions || []).filter(x => !x.demo).map(x => x.at), ...(S.runs || []).map(r => r.at || r.start).filter(Boolean)];
   return { load: CS.trainingLoad({ trainingDays, now }), energy: CS.energyAvailability({ food: S.food?.log || [], trainingDays, weightKg: +S.profile?.weightKg, bodyFat: +S.profile?.bodyFat || undefined, now }) };
 }
-const brainAnswered = (S, day) => !!S?.dayBrain?.offers?.[day]?.[CC.BRAIN_OFFER_ID];
+// One offer a day (23 Dec 2026, acceptance journey 04): any choice she already answered on Home today counts as asked,
+// and so does a choice Home is showing now (the check-in offer). Training's card then does not offer a second one.
+const brainAnswered = (S, day) => Object.keys(S?.dayBrain?.offers?.[day] || {}).length > 0;
+const brainAsking = (S, now) => { try { return decideToday({ ...S, dayBrain: S.dayBrain ? structuredClone(S.dayBrain) : undefined } /* a read: the brain's bookkeeping lands on this copy, never on her state */, { now }).cards.some(c => c.offer && c.id !== CC.BRAIN_OFFER_ID); } catch { return false; } };
 
 /** Everything today's card needs, or null. Also refreshes the in-memory hook the Food screens read. */
 export async function today(now = Date.now()) {
@@ -42,7 +46,10 @@ export async function today(now = Date.now()) {
   // is only absent because of this hold still counts as a cut. It ends when a period is logged or tracking stops.
   let fuel = null; try { const le = loadAndEnergy(S, now); fuel = CC.fuelCheck({ noPeriodDays: c.noPeriodDays, deficit: !!X.deficit?.() || fuelHeld(), loadHigh: !!le.load?.high, energyLow: !!le.energy?.low }); } catch { fuel = null; }
   CC.setSnapshot({ day, kinds: hard?.kinds || [], fuel, blood: !!blood });
-  const offerAnswered = brainAnswered(S, day) || c.done || CC.offerDoneToday(day);
+  // The calorie hold follows the snapshot at once, so Home shows the held number after the quiet boot read without
+  // Food or Training being opened (master brief 12 C, C08). Memory only: no cycle hold is written to app state.
+  try { setFuelHold(CC.foodHook(S, now)?.holdDeficit === true); } catch { /* targets not ready */ }
+  const offerAnswered = brainAnswered(S, day) || brainAsking(S, now) || c.done || CC.offerDoneToday(day);
   const card = CC.careCard({ energy: c.done ? null : c.energy, hard: c.done && !hard?.doctorNow ? null : hard, blood, fuel, doctorChecks: c.doctorChecks, brainAnswered: offerAnswered });
   return card ? { ...card, offer: card.offer && !!f.energyTraining } : null;
 }
