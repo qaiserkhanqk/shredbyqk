@@ -40,6 +40,7 @@ export const voiceEndpoint = () => CHAT.voiceEndpoint || (base() ? base().replac
 export const MIC_LANGS = [['ur-PK', 'Urdu · اردو'], ['en-IN', 'English'], ['ar-AE', 'Arabic · العربية']];
 
 let X, rows = [], open = false, pollT = null, waitUntil = 0, rec = null, spoken = new Set();
+let sendKey = null; // { body, key } of a message whose send failed: the next try of the same words reuses the key
 /** x: { cloud (or null), S, persist, toast } */
 export function initChat(x) {
   setTimeout(() => { try { syncAiChatSwitch(); } catch {} }, 0);
@@ -233,7 +234,7 @@ async function send() {
     const pin = OWN.pin(X.cloud); // sent for the account signed in now, never with the next person's sign-in
     try {
       const coachId = X.S.cloud.coachId || (await pin.cloud.me())?.coach_id || null; pin.guard(); X.S.cloud.coachId ||= coachId;
-      await pin.cloud.sendChat(mine.body,coachId);
+      await pin.cloud.sendChat(mine.body,coachId,mine.id);
     } catch (e) { if (!OWN.isStale(e)) X.toast('Message not sent. The help above is available offline.'); }
     return;
   }
@@ -266,7 +267,7 @@ async function send() {
       const flag = needsQK(text); if (flag) mine.flagged = flag;
       rows.push(mine, { id: 'pa' + Date.now(), sender: 'assistant', body: tr0.reply, acts: tr0.acts, created_at: new Date().toISOString() });
       if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
-      if (live() && flag) { try { await OWN.pin(X.cloud).cloud.sendChat(mine.body, X.S.cloud.coachId); } catch {} }
+      if (live() && flag) { try { await OWN.pin(X.cloud).cloud.sendChat(mine.body, X.S.cloud.coachId, mine.id); } catch {} }
       return render();
     }
   }
@@ -347,8 +348,11 @@ async function send() {
   try {
     const coachId = X.S.cloud.coachId || (await pin.cloud.me())?.coach_id || null; pin.guard();
     if (X.S.cloud.coachId !== coachId) { X.S.cloud.coachId = coachId; X.persist(); }
-    await pin.cloud.sendChat(mine.body, coachId);
-  } catch (e) { rows = rows.filter(r => r !== mine); waitUntil = 0; render(); if (OWN.isStale(e)) return; $('#chatText').value = text; return X.toast(`Not sent: ${e.message}`); }
+    // 23 Dec 2026: the same words sent again after a failed try carry the same key, so the server keeps one copy
+    // even when the first try did arrive (a time-out does not say).
+    sendKey = sendKey && sendKey.body === mine.body ? sendKey : { body: mine.body, key: mine.id };
+    await pin.cloud.sendChat(mine.body, coachId, sendKey.key); sendKey = null;
+  } catch (e) { rows = rows.filter(r => r !== mine); waitUntil = 0; render(); if (OWN.isStale(e)) { sendKey = null; return; } $('#chatText').value = text; return X.toast(`Not sent: ${e.message}`); }
   // Ask Muhammad to answer now (if the server isn't reachable, the safety-net job answers within a minute).
   // Under 18 or age unknown: the message still goes to QK, but the app never asks the AI (Gemini terms); the server's
   // safety-net job hands it to QK without the AI too (tools/chat-assistant.mjs).

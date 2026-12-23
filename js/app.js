@@ -5285,7 +5285,13 @@ $('#exportSession').onclick = () => { if (!recorder2.meta.kind) return toast('No
 // 22 Dec 2026 (privacy build-out): the sign-in tokens are left out too. The file is meant to be kept and may be passed on;
 // with the tokens in it, anyone holding the file could act as the account. After a restore the person signs in again.
 const backupData = () => ({ ...S, cloud: S.cloud ? { ...S.cloud, session: undefined } : S.cloud, health: S.health ? { asked: S.health.asked || {}, granted: S.health.granted ?? null } : undefined, outside: undefined, burns: (S.burns || []).filter(b => b.how !== 'watch'), otherRecords: owner.exportOutside(localStorage) }); // otherRecords: personal records kept outside S (js/owner.js, 22 Dec 2026)
-$('#backupBtn').onclick = () => downloadJSON(`shred-backup-${new Date().toISOString().slice(0, 10)}.json`, backupData());
+// 23 Dec 2026 (build 2, backend): the file can be locked with a password, and a restore asks before it replaces anything.
+// The screen code loads on first use (js/backup-ui.js); the format and the checks are js/backup-file.js.
+const backupCtx = { $, state: () => S, backupData, store, owner, toast, get build() { return buildId(); }, lock: () => { wiping = true; owner.bump(); } };
+const backupUi = () => import('./backup-ui.js');
+$('#backupBtn').onclick = async () => { try { await (await backupUi()).save(backupCtx); } catch { downloadJSON(`shred-backup-${new Date().toISOString().slice(0, 10)}.json`, backupData()); } };
+$('#backupCard').addEventListener('toggle', async () => { try { (await backupUi()).init(backupCtx); } catch {} });
+$('#bkLock').onchange = async () => { try { (await backupUi()).init(backupCtx); } catch {} }; // init replaces this handler with its own
 // Privacy policy (Settings, the coach card and sign-up): privacy.html in an overlay, so nothing typed is lost.
 document.addEventListener('click', e => {
   const a = e.target.closest?.('a[data-privacy]'); if (!a) return;
@@ -5338,17 +5344,9 @@ function offerBackup() {
 }
 $('#restoreFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try {
-    const data = store.safeParse(await f.text()); // drops "__proto__" keys (js/store.js, 22 Dec 2026)
-    if (!data || typeof data !== 'object' || !Array.isArray(data.sessions)) throw new Error('not a Shred backup');
-    const other = data.otherRecords; delete data.otherRecords; // records kept outside the app state go back to their own keys
-    if (!store.save(data, { replace: true })) { toast('Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.'); return; }
-    // 19 Dec 2026 (fu-pin): until the reload nothing may write the old in-memory data back over the backup (a sync or a
-    // coach answer finishing in these 800 ms did), and work started before the restore is obsolete. Same lock as the wipe.
-    owner.restoreOutside(localStorage, other);
-    wiping = true; owner.bump();
-    toast('Restored. Reloading…'); setTimeout(() => location.reload(), 800);
-  } catch { toast('That file isn\'t a Shred backup.'); }
+  // 23 Dec 2026: opened and checked first, then the member confirms (js/backup-ui.js restore). Until the reload nothing
+  // may write the old in-memory data back over the backup (19 Dec 2026, fu-pin): backupCtx.lock is the wipe's lock.
+  try { await (await backupUi()).restore(f, backupCtx); } catch { toast('That file isn\'t a Shred backup.'); }
 };
 $('#sendWeek').onclick = async () => {
   const faultName = id => { for (const k of Object.keys(LIB)) { const r = exFor(k) && allRules(exFor(k)).find(x => x.id === id); if (r) return r.cue; } return id; };

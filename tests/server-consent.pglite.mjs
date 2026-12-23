@@ -191,7 +191,10 @@ async function scenario(d, L) {
   // D: never joined, has scores. X: never joined, no scores.
   ok(t('never joined: not listed, sees the others, no own row'), (await who(d, people.D)) === 'AB' && !(await board(d, people.D)).some(r => r.me));
   ok(t('never joined: no prizes'), (await prizes(d, people.D)) === null && (await prizes(d, people.X)) === null);
-  ok(t('signed-out visitor: no board, no prizes'), (await board(d, null)).length === 0 && (await prizes(d, null)) === null);
+  // 23 Dec 2026 (deliberate change, supabase/migrations/20261223_hardening.sql): a signed-out caller is now refused
+  // outright ("permission denied") instead of being handed an empty board. Still asserted: no rows and no prizes.
+  const nothing = async f => { try { const r = await f(); return r == null || r.length === 0; } catch (e) { return /permission denied/.test(e.message); } };
+  ok(t('signed-out visitor: no board, no prizes'), await nothing(() => board(d, null)) && await nothing(() => prizes(d, null)));
   // C joins, then opts out from the new app; C2-style: E leaves through the older app's column write.
   const tC1 = await tap(); await consent(d, people.C, 'named', tC1, 'named#1@c'); const tStale = await tap();
   ok(t('C on the board after joining'), (await who(d, people.A)) === 'ABC');

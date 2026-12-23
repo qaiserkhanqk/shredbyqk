@@ -1253,11 +1253,22 @@
     <details class="card" id="backupCard">
       <summary>Back up my data</summary>
       <div class="stack" style="margin-top:14px">
-        <p class="muted small" style="margin:0">Your history is saved only on this phone. Save a backup file before changing phones or clearing your browser. Adding Shred to your home screen also stops the browser clearing it. The file is not locked: anyone who opens it can read it, so keep it somewhere private.</p>
+        <p class="muted small" style="margin:0">Your history is saved only on this phone. Save a backup file before changing phones or clearing your browser.</p>
+        <!-- 23 Dec 2026 (build 2, backend): the file can be locked with a password (js/backup-file.js, js/backup-ui.js). -->
+        <label class="check"><input type="checkbox" id="bkLock"> Lock the file with a password</label>
+        <p class="muted small" id="bkOpen" style="margin:0">Not locked: anyone who opens the file can read it, so keep it somewhere private.</p>
+        <div class="stack" id="bkPwBox" hidden>
+          <label class="field">Password (8 or more characters)<input id="bkPw" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>
+          <label class="field">Type it again<input id="bkPw2" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>
+          <p class="small bk-warn" id="bkWarn" style="margin:0"></p>
+          <label class="check"><input type="checkbox" id="bkPhotos"> Include my photos (progress, skin, hair, scalp, rehab scans)</label>
+        </div>
         <div class="btn-row">
           <button class="ghost" type="button" id="backupBtn">Save backup file</button>
           <label class="ghost">Restore from file<input type="file" id="restoreFile" accept="application/json,.json" hidden></label>
         </div>
+        <p class="small bk-msg" id="bkMsg" role="status" hidden></p>
+        <div class="stack bk-restore" id="bkRestore" hidden></div>
       </div>
     </details>
     <!-- AI replies in coach chat (Apple 5.1.2(i), js/chatui.js aiChatOk/setAiChat, 14 Dec 2026). -->

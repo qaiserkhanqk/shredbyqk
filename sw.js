@@ -12,6 +12,7 @@ const SHELL = [
   'js/goalrecord.js',
   'js/crash-guard.js', 'js/reliability.js', 'js/sync-retry.js', 'js/drafts.js', 'js/fetch-timeout.js', // 22 Dec 2026: crash guard and save notices (docs/roadmap/reliability.md)
   'js/urgent-note.js',
+  'js/backup-file.js', 'js/backup-photos.js', 'js/backup-ui.js', // 23 Dec 2026 (build 2, backend): locked backup file
   './',
   'index.html',
   'coach.html',
