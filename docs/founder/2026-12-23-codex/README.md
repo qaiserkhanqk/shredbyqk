@@ -1,5 +1,7 @@
 # Codex regression brief: what was found and fixed
 
+> Later the same day three items were added: the release gate, start-up timing and the cohort report's readers. See [FOLLOW-UP.md](FOLLOW-UP.md). Where this page says start-up was not measured or the deploy job is a gap, the follow-up replaces it.
+
 23 December 2026. For QK. Plain record of one working session on the brief saved at `docs/briefs/QK-Codex-Regression-Brief-2026-12-23.txt`.
 
 Nothing here was pushed, deployed, installed on a phone or released. No cache number was changed. All test data is made up. No notification was sent to anyone.
