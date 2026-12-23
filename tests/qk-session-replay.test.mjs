@@ -5,8 +5,19 @@ import * as PM from '../js/personal-model.js';
 import * as WL from '../js/worklog.js';
 import {sessionRow} from '../js/sync.js';
 const day='2026-12-12', t=+new Date(day+'T08:00:00'), now=t+13*36e5;
-const set=(id,h=0)=>({at:t+h*36e5,workoutId:id,ex:'row',reps:10});
-const count=s=>App.update(s,null,now).pred.all;
+// 23 Dec 2026, deliberate change. QK's decision of 22 Dec 2026: a workout counts as done only when it is finished
+// (js/personal-model-app.js, js/evidence.js sessionIndex). These samples were bare sets with no Finish record, so they
+// stopped counting. They now carry what the app really saves: a weight, a workout id and the Finish record. finish()
+// writes that record for every workout that has sets, and drops it when its sets are gone. Assertions unchanged.
+const finish=s=>{ if(!Array.isArray(s.sessions)) return s; const g=new Map();
+ for(const x of s.sessions){ if(!x||x.demo||x.type==='W'||!Number.isFinite(x.at)) continue; const id=x.sameWorkoutAs||x.workoutId; if(!id) continue;
+  const e=g.get(id)||{first:x.at,last:x.at,opp:null}; e.first=Math.min(e.first,x.at); e.last=Math.max(e.last,x.at); e.opp=e.opp||x.opportunityId||null; g.set(id,e); }
+ const dk=t=>{const d=new Date(t);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+ s.opportunities=[...(s.opportunities||[]).filter(o=>!o.autoFinish),...[...g].filter(([id,e])=>!(s.opportunities||[]).some(o=>!o.autoFinish&&(o.workoutId===id||o.id===e.opp)))
+  .map(([id,e])=>({id:e.opp||'o-'+id,workoutId:id,day:dk(e.first),slot:new Date(e.first).getHours()<12?'am':'pm',status:'completed',at:e.last+6e4,rev:1,kind:'strength',autoFinish:true}))];
+ return s; };
+const set=(id,h=0)=>({at:t+h*36e5,workoutId:id,ex:'row',reps:10,kg:40});
+const count=s=>App.update(finish(s),null,now).pred.all;
 test('two distinct AM sessions, independent of set order, watched copy and retries',()=>{
  const s={sessions:[set('a'),set('b',2),set('a',1),{...set('watch',5),sameWorkoutAs:'a',source:'watch'}]};
  assert.deepEqual(count(s),[[2,2],[0,0]]); const a=structuredClone(s.pmodel);
