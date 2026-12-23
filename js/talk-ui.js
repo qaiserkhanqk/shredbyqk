@@ -102,6 +102,9 @@ function restoreFields(fields) {
     if (el.value !== f.value) { el.value = f.value; el.dispatchEvent(new Event('input', { bubbles: true })); }
   }
 }
+// 23 Dec 2026: the "About your day" section is .st-aboutday, never .st-day. .st-day is the week-strip day button
+// (css/studio.css), and its invisible tap layer (css/styles.css, .st-day::after) covered this whole section, so no
+// question here could be tapped.
 function askBack() {
   const a = ask; ask = null;
   if (a?.from === 'talk') { renderTalk(); document.getElementById('stDayQs')?.scrollIntoView({ block: 'center' }); return; }
@@ -162,7 +165,7 @@ function studioTalkHTML(S, now, st, shared) {
     ${askHTML()}
     ${promisesHTML(S, now)}
     ${coachHTML()}
-    <section class="st-day" aria-labelledby="stDayH"><h2 class="st-sec-h" id="stDayH">About your day</h2>
+    <section class="st-aboutday" aria-labelledby="stDayH"><h2 class="st-sec-h" id="stDayH">About your day</h2>
       ${qs.length ? `<div class="card st-qlist" id="stDayQs">${qs.map(x => `<button type="button" class="st-q" data-askqk="${esc(x.ask)}"><span class="st-q-ic">${svg(x.icon)}</span><span class="st-q-t"><b>${esc(x.q)}</b><span>${esc(x.from)}</span></span><span class="st-q-go" aria-hidden="true">›</span></button>`).join('')}</div>`
       : '<p class="st-note" id="stDayEmpty">Log a meal, a set or a check-in, and QK can answer about it here, with your numbers.</p>'}
     </section>

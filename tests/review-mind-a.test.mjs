@@ -84,7 +84,10 @@ for (const gemini of [true, false]) {
 }
 // On the phone: every request chatui.js makes to the AI server sits behind aiAllowed() (js/aigate.js).
 const chat = readFileSync(new URL('../js/chatui.js', import.meta.url), 'utf8');
-const fetchLines = chat.split('\n').filter(l => /\bfetch\(/.test(l) && !/^\s*\/\//.test(l));
+// 23 Dec 2026, deliberate change: the voice request is now sent through timed(…)(url, …) (a time limit, 22 Dec 2026), so
+// it no longer has the word fetch( on its line. Request lines are counted as fetch( or timed(…)( calls. Still required:
+// at least two request lines, and two `if (url && token … aiAllowed()` gates.
+const fetchLines = chat.split('\n').filter(l => /\bfetch\(|\btimed\([^)]*\)\(url/.test(l) && !/^\s*\/\//.test(l));
 check('chatui: AI and voice requests are gated by aiAllowed()', fetchLines.length >= 2 && chat.split('\n').filter(l => /if \(url && token.*aiAllowed\(\)/.test(l)).length >= 2, fetchLines);
 
 console.log(`\n${pass} passed, ${fail} failed`);

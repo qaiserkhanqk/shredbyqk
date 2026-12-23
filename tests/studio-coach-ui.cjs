@@ -83,6 +83,11 @@ const seed = p => p.evaluate(() => {
     await A.p.evaluate(() => window.__shred.tab('talk', 'tab')); await wait(A.p, 500);
     const qs = await A.p.evaluate(() => [...document.querySelectorAll('#stDayQs [data-askqk]')].map(x => x.dataset.askqk));
     check('coach: "About your day" asks only about real records, by reference', qs.includes('meal:tmeal1') && qs.some(q => q.startsWith('checkin:')) && qs.every(q => /^(meal|exercise|checkin|result):/.test(q)), JSON.stringify(qs));
+    // 23 Dec 2026, added: the section used the class of the week-strip day button (.st-day), whose invisible tap layer
+    // (::after, inset 0) then covered the whole section, so no question could be tapped. Each question must be the thing
+    // under its own centre point.
+    { const covered = await A.p.evaluate(() => [...document.querySelectorAll('#stDayQs [data-askqk]')].filter(el => { el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(hit && (hit === el || el.contains(hit))); }).map(el => el.dataset.askqk));
+      check('coach: every "About your day" question takes its own tap (nothing lies on top)', qs.length > 0 && covered.length === 0, JSON.stringify(covered)); }
 
     // From a meal on Nutrition, with unsaved typing, then back.
     await A.p.evaluate(() => window.__shred.tab('food', 'tab')); await wait(A.p, 500);
