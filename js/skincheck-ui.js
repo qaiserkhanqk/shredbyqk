@@ -68,7 +68,7 @@ export async function renderSkinCheck() {
     <button class="cta" type="button" data-sc="front" id="scStart">Scan face</button>
     <p class="muted small" style="margin:0">Your camera opens next. Frames are checked on this phone and cleared when you leave. Nothing is kept unless you tap Save.</p>
     <div class="btn-row sc-links"><button type="button" class="linkbtn small" data-sc="back">Use the back camera</button><button type="button" class="linkbtn small" data-go="skinroutine">Routine</button><button type="button" class="linkbtn small" data-sc="history">History</button></div>
-    ${guideHTML('face', { open: !last })}
+    ${guideHTML('face')}
     ${minor ? '<p class="small plan-short" style="margin:0">You are under 18: the questions and routine tips are for you too. Check any product with a parent or carer before you buy or use it.</p>' : ''}`;
   $('#scCam').hidden = !scan;
   renderResult(); renderType(); renderRecs(); renderWorry(); renderIngr(); renderHistory();

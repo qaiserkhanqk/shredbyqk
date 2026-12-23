@@ -3485,3 +3485,4 @@ dialog.body-ask input { min-height: 48px; }
 .pg-bar i { display: block; height: 100%; background: currentColor; opacity: .55; }
 .hr-lb { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
 .hr-lb .mchip, .hr-lb .ghost, .hr-lb input { min-height: 44px; }
+.bc-card .linkbtn, #bcDone .linkbtn, .br-actions .linkbtn, .hr-lb .linkbtn { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }

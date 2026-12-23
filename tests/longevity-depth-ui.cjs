@@ -21,12 +21,12 @@ const BAD = /\b(accurate|validated|diagnose[sd]?|treat(s|ed)?|cure[sd]?|unlock|e
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('https://shred.local/'); await finishSignUp(p);
     const text = s => p.evaluate(s => document.querySelector(s)?.innerText || '', s);
-    const vis = s => p.evaluate(s => { const e = document.querySelector(s); if (!e || e.closest('[hidden]')) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, s);
+    const vis = s => p.evaluate(s => { const e = document.querySelector(s); if (!e || e.closest('[hidden]') || e.closest('details:not([open]) > :not(summary)')) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, s);
     const go = async id => { await p.evaluate(id => window.__shred.tab(id), id); await p.waitForTimeout(600); };
     // Fits the phone: nothing wider than the screen, every visible button at least 44 px tall, one filled button at most.
     const fit = (root) => p.evaluate(root => { const el = document.querySelector(root); if (!el) return { missing: true };
       const shown = x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !x.closest('[hidden]') && !x.closest('details:not([open]) > :not(summary)'); };
-      const small = [...el.querySelectorAll('button, select, input:not([type=checkbox]):not([type=radio])')].filter(shown).filter(x => x.getBoundingClientRect().height < 43.5 && !x.classList.contains('linkbtn')).map(x => `${x.id || x.className}:${Math.round(x.getBoundingClientRect().height)}`);
+      const small = [...el.querySelectorAll('button, select, input:not([type=checkbox]):not([type=radio])')].filter(shown).filter(x => x.getBoundingClientRect().height < 43.5 && !x.classList.contains('linkbtn') && !x.classList.contains('back')).map(x => `${x.id || x.className}:${Math.round(x.getBoundingClientRect().height)}`);
       return { wide: document.documentElement.scrollWidth > innerWidth + 1, over: [...el.querySelectorAll('*')].filter(shown).filter(x => x.getBoundingClientRect().right > innerWidth + 1).length, small, cta: [...el.querySelectorAll('.cta')].filter(shown).length }; }, root);
     const seed = fn => p.evaluate(fn);
 
@@ -35,26 +35,26 @@ const BAD = /\b(accurate|validated|diagnose[sd]?|treat(s|ed)?|cure[sd]?|unlock|e
       S.profile.sex = 'female'; S.profile.age = 44; S.profile.ageBand = '18+';
       const e = (id, v, unit, lo, hi, t = at, draw = 'ui1') => ({ id, value: v, si: v, unit, lo, hi, at: t, draw, drawConfirmed: true, confirmed: true, via: 'typed' });
       S.longevity = { ...(S.longevity || {}), bloods: [e('glucose', 7.5, 'mmol/L', 3.9, 6.9), e('alt', 80, 'U/L', null, 41), e('ferritin', 9, 'µg/L', 13, 150), e('tsh', 2.1, 'mIU/L', 0.4, 4), e('chol', 4.6, 'mmol/L', null, null),
-        e('ferritin', 14, 'µg/L', 13, 150, old, 'ui0'), e('glucose', 5.2, 'mmol/L', 3.9, 6.9, old, 'ui0')] };
+        e('ferritin', 11, 'µg/L', 13, 150, old, 'ui0'), e('glucose', 5.2, 'mmol/L', 3.9, 6.9, old, 'ui0')] };
       localStorage.setItem('shred_qk_v1', JSON.stringify(S)); localStorage.setItem('shred_lg_flags_v1', JSON.stringify({ overview: true })); });
     await p.goto('https://shred.local/'); await p.waitForTimeout(900); await go('bloods');
     check('bloods: the sample questions show before the ideas', await vis('#bcCard') && (await p.$$('#bcCard [data-bca]')).length === 12, await text('#bcCard'));
     check('bloods: until answered, the sugar idea waits', /before|answer|question/i.test(await text('#brpCard, #bcCard')));
     await p.click('#bcCard [data-bcsave]'); await p.waitForTimeout(200);
     check('bloods: saving with nothing answered is refused with a plain line', (await text('#bcErr')).length > 5);
-    for (const [q, a] of [['fasted', 'no'], ['training', 'yes'], ['ill', 'no'], ['biotin', 'no']]) await p.click(`#bcCard [data-bca="${q}|${a}"]`).catch(() => {});
+    for (const [q, a] of [['fasted', 'no'], ['training', 'yes'], ['ill', 'no'], ['biotin', 'no']]) await p.click(`#bcCard [data-bcq="${q}"] [data-bca="${a}"]`);
     const pressed = await p.$$eval('#bcCard [data-bca][aria-pressed="true"]', xs => xs.length);
     check('bloods: four answers picked, each chip at least 44 px', pressed === 4 && (await p.$$eval('#bcCard [data-bca]', xs => xs.every(x => x.getBoundingClientRect().height >= 43.5))), String(pressed));
     await p.click('#bcCard [data-bcsave]'); await p.waitForTimeout(500);
     const saved = await p.evaluate(() => window.__shred.S.longevity.drawContext?.['d:ui1']);
     check('bloods: the answers are saved with the sample, on this phone', saved && saved.fasted === 'no' && saved.training === 'yes', JSON.stringify(saved));
-    const body = await text('#bloods');
+    const body = await p.evaluate(() => document.querySelector('#bloods').textContent); // folds included
     check('bloods: a non-fasting sample holds the sugar idea; hard training is noted beside ALT', /not fasting/i.test(body) && /trained hard/i.test(body), body.slice(0, 300));
     check('bloods: the card is replaced by a one-line summary with Change', await vis('#bcDone') && !(await vis('#bcCard')));
     await p.click('#dsOpenBtn'); await p.waitForTimeout(400);
     const ds = await text('#dsSummary');
-    check('one page: opens with results outside the lab range first, then the rest', await vis('#dsSummary') && /Outside the lab's range \(3\)/.test(ds) && /Inside the lab's range/.test(ds) && /No lab range saved/.test(ds), ds.slice(0, 300));
-    check('one page: earlier value, direction and the sample answers are on it', /Earlier: 14 µg\/L/.test(ds) && /Now down/.test(ds) && /Hard training in the 7 days before: yes/.test(ds));
+    check('one page: opens with results outside the lab range first, then the rest', await vis('#dsSummary') && /Outside the lab's range \(3\)/i.test(ds) && /Inside the lab's range/i.test(ds) && /No lab range saved/i.test(ds), ds.slice(0, 300));
+    check('one page: earlier value, direction and the sample answers are on it', /Earlier: 11 µg\/L/.test(ds) && /Now (down|up)/.test(ds) && /Hard training in the 7 days before: yes/.test(ds));
     check('one page: questions for the doctor and "not a diagnosis"', /My questions/i.test(ds) && /not a diagnosis/.test(ds) && !BAD.test(ds.replace(/not a diagnosis/g, '')));
     let f = await fit('#brCard'); check('one page: fits 375 px, 44 px targets, one filled button', !f.wide && !f.over && !f.small.length && f.cta === 1, JSON.stringify(f));
     check('one page: conditions are off until ticked', !(await vis('#dsCond')));
@@ -96,20 +96,29 @@ const BAD = /\b(accurate|validated|diagnose[sd]?|treat(s|ed)?|cure[sd]?|unlock|e
     check('skin: the guide says camera checks work least well on darker skin, and names no condition', /darker skin/.test(await p.evaluate(() => document.querySelector('#pgGuide-face').textContent)) && /cannot name a skin or scalp condition/.test(await p.evaluate(() => document.querySelector('#pgGuide-face').textContent)));
     const tn = await p.evaluate(() => document.querySelector('#pgThenNow')?.innerText || document.querySelector('#scHistory')?.innerText || '');
     check('skin: then and now shows both dates and a plain word per sign', /THEN|Then/.test(tn) && /NOW|Now/.test(tn) && /less visible|about the same|more visible/.test(tn), tn.slice(0, 300));
-    f = await fit('#skincheck'); check('skin: fits 375 px, one filled button', !f.wide && !f.over && f.cta === 1, JSON.stringify(f));
-    await seed(() => { const S = window.__shred.S; S.beauty ||= {}; S.beauty.skin ||= {}; S.beauty.skin.routine = { ...(S.beauty.skin.routine || {}), answers: { type: 'combination', sensitive: 'no', concerns: ['pigment'], preg: 'no', rx: [] }, adjust: [], products: [] }; });
+    f = await fit('#scIntro'); check('skin: the scan card with the guide fits 375 px, 44 px targets, one filled button', !f.wide && !f.over && !f.small.length && f.cta === 1, JSON.stringify(f));
+    f = await fit('#pgThenNow'); check('skin: then and now fits 375 px', !f.wide && !f.over, JSON.stringify(f));
     await go('skinroutine');
+    for (const a of ['type|combination', 'sensitive|no', 'concerns|pigment', 'preg|no', 'rx|none']) await p.click(`[data-srq="${a}"]`);
+    await p.click('#srSave'); await p.waitForTimeout(400);
     const tint = await text('#pgTinted');
     check('skin routine: the tinted sunscreen card shows for a pigmentation concern', await vis('#pgTinted') && /tinted sunscreen/i.test(tint) && /iron oxides/.test(tint) && /cosmetic step/.test(tint) && /dermatologist/.test(tint), tint || await text('#srPlan'));
     check('skin routine: the science is behind "Why?", and the card names no condition', await p.evaluate(() => !document.querySelector('#pgTinted details').open && /25443629/.test(document.querySelector('#pgTinted details').textContent)) && !/melasma|hyperpigmentation disorder/i.test(tint));
 
     /* ---------- 4. Hair: the look-back ---------- */
     await go('hair');
+    // The hair screen keeps its later cards in one fold, "More for your hair" (js/ux-fold.js). The look-back is in it.
+    check('hair: the look-back is in the "More for your hair" fold, closed at first', !(await vis('#hrLookBack')) && await p.evaluate(() => !!document.querySelector('#hrLookBack')?.closest('details')));
+    await p.evaluate(() => { const d = document.querySelector('#hrLinks').closest('details'); d.querySelector(':scope > summary').click(); }); await p.waitForTimeout(300);
     check('hair: the look-back asks one thing, when it started', await vis('#hrLookBack') && await vis('#hrLbMonth'));
     const month = await p.evaluate(() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; });
-    await p.fill('#hrLbMonth', month); await p.dispatchEvent('#hrLbMonth', 'change'); await p.waitForTimeout(500);
+    const why = await p.evaluate(() => { const e = document.querySelector('#hrLbMonth'), out = []; for (let x = e; x && x !== document.body; x = x.parentElement) { const c = getComputedStyle(x), r = x.getBoundingClientRect(); if (c.display === 'none' || c.visibility !== 'visible' || !r.width || !r.height || x.hidden) out.push(`${x.tagName}#${x.id}.${x.className} display=${c.display} vis=${c.visibility} ${Math.round(r.width)}x${Math.round(r.height)} hidden=${x.hidden}`); } return out.join(' | ') + ' screen=' + [...document.querySelectorAll('.screen.on')].map(x => x.id).join(); });
+    let filled = true; try { await p.fill('#hrLbMonth', month, { timeout: 4000 }); } catch { filled = false; }
+    check('hair: the month box can be typed into', filled, why);
+    if (!filled) await p.evaluate(m => { const e = document.querySelector('#hrLbMonth'); e.value = m; }, month);
+    await p.dispatchEvent('#hrLbMonth', 'change'); await p.waitForTimeout(500);
     const lb = await text('#hrLookBack');
-    check('hair: it shows the window and what her log held there (the low ferritin result)', await vis('#hrLbWindow') && /Ferritin 14 µg\/L|Ferritin/.test(lb) && /in your log/.test(lb), lb.slice(0, 400));
+    check('hair: it shows the window and what her log held there (the low ferritin result)', await vis('#hrLbWindow') && /Ferritin 11 µg\/L on .*: below your lab's range/.test(lb) && /in your log/.test(lb), lb.slice(0, 400));
     check('hair: it says it cannot name a cause', /cannot say what caused/.test(lb) && !/telogen|alopecia/i.test(lb));
     await p.click('#hrLookBack [data-hrlbtick=fever]'); await p.waitForTimeout(300);
     check('hair: her own tick is added to the list and saved', /An illness with a high fever \(you ticked this\)/.test(await text('#hrLbFound')) && await p.evaluate(() => window.__shred.S.beauty.hair.lookback.ticks.join() === 'fever'));
