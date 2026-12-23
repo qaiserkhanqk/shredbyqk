@@ -39,7 +39,12 @@ export async function today(now = Date.now()) {
   CC.setSnapshot({ day, kinds: hard?.kinds || [], fuel, blood: !!blood });
   const offerAnswered = brainAnswered(S, day) || c.done || CC.offerDoneToday(day);
   const card = CC.careCard({ energy: c.done ? null : c.energy, hard: c.done && !hard?.doctorNow ? null : hard, blood, fuel, doctorChecks: c.doctorChecks, brainAnswered: offerAnswered });
-  return card ? { ...card, offer: card.offer && !!f.energyTraining } : null;
+  // What helped (js/cycle/insight.js, 23 Dec 2026): she can mark an idea as tried and say later whether it helped. Ids
+  // and labels only reach this card; the record stays in the encrypted Cycle store and changes nothing in training or food.
+  const help = { tryable: c.tryable || [], tried: c.tried || [], pending: (c.pending || []).filter(q => !q.today) };
+  // The question shows only inside a card that is already there, so Training never grows a card for it. The Cycle
+  // screen's comfort card asks it on the other days.
+  return card ? { ...card, offer: card.offer && !!f.energyTraining, help } : null;
 }
 
 /** For the daily brain (js/app.js setBrainProviders): its cramps offer stands down when Training's card owns today's
@@ -54,13 +59,42 @@ export async function withOffer(sig, now = Date.now()) {
   return { ...sig, offerElsewhere: !o.brain };
 }
 
+/** Care-card help ids → the option ids the private record uses (js/cycle/comfort.js). Medicines are never recorded. */
+export const HELP_OPTION = Object.freeze({ heat: 'heat', movement: 'movement', heavyRest: 'rest', sleep: 'sleep', meal: 'meal', breathing: 'breathing' });
+const ANS = [['yes', 'Yes'], ['a_little', 'A little'], ['no', 'No']];
+function askHTML(help) {
+  return (help?.pending || []).slice(0, 2).map(q => `<div class="stack" data-care="helped" style="gap:6px"><b class="small">Did ${esc(String(q.label).toLowerCase())} help?</b>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${ANS.map(([k, l]) => `<button type="button" class="ghost small" style="min-height:44px" data-carehelp="answer" data-id="${esc(q.id)}" data-ans="${k}">${l}</button>`).join('')}</div></div>`).join('');
+}
+function helpLi(h, help) {
+  const opt = HELP_OPTION[h.id], can = opt && help?.tryable?.includes(opt), tried = can && help.tried.includes(opt);
+  return `<li>${esc(h.text)}${tried ? ' <span class="muted" data-care="tried">Noted. We will ask if it helped.</span>' : can ? ` <button type="button" class="linkbtn" style="min-height:44px" data-carehelp="try" data-opt="${esc(opt)}">I tried this</button>` : ''}</li>`;
+}
+/** One listener for the whole page: "I tried this" and "Did it help?" on the card. The card is updated in place. */
+let wired = false;
+function wire() {
+  if (wired || typeof document === 'undefined') return; wired = true;
+  document.addEventListener('click', async e => {
+    const b = e.target.closest?.('[data-carehelp]'); if (!b || !X) return;
+    const kind = b.dataset.carehelp; b.disabled = true;
+    let ok = false;
+    try { const m = await X.cycle(); ok = kind === 'try' ? await m.helpTry(b.dataset.opt) : await m.helpAnswer(b.dataset.id, b.dataset.ans); } catch { ok = false; }
+    if (!ok) { b.disabled = false; return; } // nothing was saved, so nothing on screen claims it was
+    const note = document.createElement('span'); note.className = 'muted small';
+    if (kind === 'try') { note.dataset.care = 'tried'; note.textContent = 'Noted. We will ask if it helped.'; b.replaceWith(note); }
+    else { note.dataset.care = 'thanks'; note.textContent = 'Thanks, noted. Your list is in Cycle.'; b.closest('[data-care="helped"]')?.replaceWith(note); }
+  });
+}
+
 /** The card. One filled button; rest and keep have the same weight as each other. Detail sits behind a fold. */
 export function cardHTML(c) {
+  wire();
   const btns = c.offer
     ? `<button type="button" class="cta small" data-energy="lighter">Lighter session</button>${c.rest ? '<button type="button" class="ghost small" data-energy="rest">Rest today</button>' : ''}<button type="button" class="ghost small" data-energy="keep">Keep the plan</button>`
     : c.ask ? [['low', 'Lower than usual'], ['usual', 'Usual'], ['high', 'Higher than usual']].map(([v, l]) => `<button type="button" class="ghost small" data-energy="energy" data-v="${v}">${l}</button>`).join('') : '';
   return `<span class="eyebrow">Today</span><b>${esc(c.title)}</b><p class="small" style="margin:0">${esc(c.text)}</p>
     ${c.doctor.map(d => `<p class="small" style="margin:0" data-care="doctor"><b>${esc(d)}</b></p>`).join('')}
     ${btns ? `<div class="row" style="gap:8px;flex-wrap:wrap">${btns}</div>` : ''}
-    ${c.helps.length ? `<details class="small" id="careHelps"><summary>What can help</summary><ul style="margin:6px 0 0;padding-left:18px">${c.helps.map(h => `<li>${esc(h.text)}</li>`).join('')}</ul>${c.why ? `<p class="muted" style="margin:6px 0 0">${esc(c.why)} Comfort ideas, not medical advice.</p>` : ''}</details>` : ''}`;
+    ${askHTML(c.help)}
+    ${c.helps.length ? `<details class="small" id="careHelps"><summary>What can help</summary><ul style="margin:6px 0 0;padding-left:18px">${c.helps.map(h => helpLi(h, c.help)).join('')}</ul>${c.why ? `<p class="muted" style="margin:6px 0 0">${esc(c.why)} Comfort ideas, not medical advice.</p>` : ''}</details>` : ''}`;
 }

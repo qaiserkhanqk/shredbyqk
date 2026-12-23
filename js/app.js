@@ -94,6 +94,8 @@ import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQ
 import { ROM_TESTS, runRomTest, qualityJoints } from './rom.js';
 import { readiness, recommendToday, withBandSleep, sleepPrefill, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
 import { initHealthUI, bandToday, bandHTML, healthEmptyHTML, askWorkoutTypes, queueFoodSync } from './health-ui.js';
+import { initWearCloud } from './wear-cloud-ui.js'; // WHOOP, Oura, Garmin (23 Dec 2026)
+import { WEAR } from './cloud-config.js';
 import { readWorkout, saveWorkoutToHealth, nightSleepMin, canReadHealth, askHealth } from './health.js';
 import * as BURN from './burn.js';
 import * as HIST from './history.js';
@@ -159,6 +161,7 @@ import { homeProgramFor } from './bodybuild.js'; // home muscle programmes (no e
 import * as freq from './frequency.js';
 import { ExerciseDetector, PICK_LIST } from './detect.js';
 import { initCalm, renderCalm, startCalmNow, faithOn as calmFaithOn } from './calm.js';
+import { initMindLib, renderMindLib, renderMindLibRow } from './mind-lib-ui.js'; // 23 Dec 2026: Mind library, programmes, what shows first
 import { initMindPlus, renderMindPlus } from './mind-plus-ui.js'; // 22 Dec 2026 (five-star, Mind): welcome back, your week, wind-down
 import { initMood, renderMood, renderMoodHome } from './moodui.js';
 import { urgentToday } from './urgent-note.js'; // help before celebrations (M1, 18 Dec 2026)
@@ -174,7 +177,7 @@ const twinHost = () => ({ S, persist: () => persist(), go: id => tab(id), toast:
   anatomyOn: () => moveFlag('anatomyViewer'), openAnat: ctx => openAnat(ctx),
   rehab: () => { const p = S.rehab?.active, c = p && COND[p.cond]; return c?.area && areaJointOf(c.area) ? { area: areaJointOf(c.area), side: p.injured === 'R' ? 'R' : 'L' } : null; } });
 let brainUI = null, brainLoaded = false;
-const brainMod = () => (brainUI ||= retryImport(import('./brainui.js'), () => { brainUI = null; }).then(m => { m.initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), say: (t, o) => say(t, o) }); brainLoaded = true; return m; }));
+const brainMod = () => (brainUI ||= retryImport(import('./brainui.js'), () => { brainUI = null; }).then(m => { m.initBrain({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), say: (t, o) => say(t, o), afterMindTools: () => renderMindLibRow() }); brainLoaded = true; return m; }));
 // A Mind tile ([data-brain], on the Mind and Sukoon screens) tapped before js/brainui.js has loaded: load it, then tap again.
 document.addEventListener('click', e => { if (brainLoaded) return; const a = e.target.closest('[data-brain]'); if (!a) return; e.stopImmediatePropagation(); e.preventDefault(); brainMod().then(() => a.click()); }, true);
 import { initLearn, renderLearn, learnedNow } from './learn-ui.js';
@@ -432,6 +435,7 @@ setTimeout(() => { try { REL.loadNotice(store); } catch (e) { console.warn('load
 ErrorLog.install();
 initCalm({ S, persist: () => persist(), toast: m => toast(m) });
 try { initMindPlus({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), startCalm: o => { tab('calm'); startCalmNow(o); }, save: (n, t, ty) => saveFile(n, t, ty), refresh: () => { try { renderMood(); } catch {} } }); } catch (e) { console.warn('mind plus', e); }
+try { initMindLib({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), toastAct: (m, l, f) => toastAct(m, l, f), go: id => tab(id), startCalm: o => { tab('calm'); startCalmNow(o); }, say: t => say(t, { priority: 'now', id: 'mindlib' }), faith: () => calmFaithOn(S) }); } catch (e) { console.warn('mind library', e); }
 initVitals({ S, persist: () => persist(), toast: m => toast(m) });
 initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), extras: () => ({ cycleOn: readFlags().cycleTracking, skip: cycleCareUI.answeredToday(), ramadanFemale: S.profile?.sex === 'female' && personal.ramadanOn(S.profile) }), onExtras: () => { try { dayBrainUI.refresh({ force: true }); } catch {} } });
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
@@ -686,6 +690,7 @@ function tab(id, how) {
   if (id === 'reader') routeLoad(id, readerMod, m => m.renderReader());
   if (id === 'fitage') { renderFitAge(); renderLabFitness(); }
   if (id === 'sleep') try { renderSleep(); } catch (e) { console.warn('sleep', e); }
+  if (id === 'mindlib') try { renderMindLib(); } catch (e) { console.warn('mind library', e); }
   if (id === 'longevity') routeLoad(id, longevityMod, m => m.renderLongevity());
   if (id === 'bloods') routeLoad(id, longevityMod, m => m.renderBloods());
   if (id === 'family') routeLoad(id, longevityMod, m => m.renderFamily());
@@ -5310,7 +5315,7 @@ $('#exportSession').onclick = () => { if (!recorder2.meta.kind) return toast('No
 // is kept, so a restore doesn't ask again.
 // 22 Dec 2026 (privacy build-out): the sign-in tokens are left out too. The file is meant to be kept and may be passed on;
 // with the tokens in it, anyone holding the file could act as the account. After a restore the person signs in again.
-const backupData = () => ({ ...S, cloud: S.cloud ? { ...S.cloud, session: undefined } : S.cloud, health: S.health ? { asked: S.health.asked || {}, granted: S.health.granted ?? null } : undefined, outside: undefined, burns: (S.burns || []).filter(b => b.how !== 'watch'), otherRecords: owner.exportOutside(localStorage) }); // otherRecords: personal records kept outside S (js/owner.js, 22 Dec 2026)
+const backupData = () => ({ ...S, cloud: S.cloud ? { ...S.cloud, session: undefined } : S.cloud, health: S.health ? { asked: S.health.asked || {}, granted: S.health.granted ?? null } : undefined, outside: undefined, wear: undefined /* WHOOP, Oura, Garmin sign-in tokens never go into a file (23 Dec 2026) */, burns: (S.burns || []).filter(b => b.how !== 'watch'), otherRecords: owner.exportOutside(localStorage) }); // otherRecords: personal records kept outside S (js/owner.js, 22 Dec 2026)
 $('#backupBtn').onclick = () => downloadJSON(`shred-backup-${new Date().toISOString().slice(0, 10)}.json`, backupData());
 // Privacy policy (Settings, the coach card and sign-up): privacy.html in an overlay, so nothing typed is lost.
 document.addEventListener('click', e => {
@@ -6551,6 +6556,7 @@ S.readiness ||= []; S.loads ||= [];
 if (R1.migrateCheckins(S, dayKey) || 'checkinLog' in S) persist(); // one readiness store (js/readyone.js)
 if (mergeJumps(S)) persist(); // one jump list for jump readiness and the Combine (js/jumps.js)
 initHealthUI({ S, persist: () => persist(), toast: m => toast(m), onChange: () => { renderReady(); try { renderHero(); } catch (e) { console.warn('outside workouts redraw', e); } } });
+try { initWearCloud({ S, persist: () => persist(), toast: m => toast(m), cfg: WEAR, onChange: () => renderReady() }); } catch (e) { console.warn('wear cloud', e); }
 const todayCheck = () => S.readiness.find(c => dayKey(c.at) === dayKey(Date.now()));
 function renderReady() {
   const c = todayCheck(), hist = S.readiness.filter(x => x !== c);

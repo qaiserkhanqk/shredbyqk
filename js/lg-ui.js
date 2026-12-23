@@ -6,6 +6,7 @@ import { lgModel } from './lg-model.js';
 import * as SP from './specialist.js';
 import { readLgFlags } from './lg-flags.js';
 import { marker } from './bloods.js';
+import { WHY_DIFFER } from './sleep-insight.js'; // 23 Dec 2026: one line on why Recovery and today's offer can differ
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtDate = iso => { if (!iso) return ''; const d = new Date(`${iso}T12:00:00Z`); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
@@ -207,6 +208,7 @@ function recDetail(m) {
     ${r.status === 'ready' && m.recVs ? `<p class="small" id="lg4RecVs">${esc(m.recVs.label)}${m.recVs.usual != null ? ` (usual about ${m.recVs.usual})` : ''}.</p>` : ''}
     ${m.recSleep != null ? `<p class="small" id="lg4RecSleep">Sleep: about ${esc(m.recSleep.toFixed(1))} h a night this week. Shown on its own, not taken off the score.</p>` : ''}
     <p class="small">From your full morning check-ins only (sleep, energy, stress, soreness). A one-tap "how do you feel" still helps today's plan but does not count here. A good week never overrides how you feel today.</p>
+    <p class="small" id="lg4RecWhy">${esc(WHY_DIFFER)}</p>
     <button type="button" class="cta" data-go="today">Do today's check-in</button>
     <details class="fold"><summary>How it works</summary><p class="small">Each answer is 25%. A day is the average of four; the week is the average of your full days in the last 7, rounded once. These weights and bands are QK's coaching choices, not a medical test.</p></details>${hideBtn('rec')}`;
 }

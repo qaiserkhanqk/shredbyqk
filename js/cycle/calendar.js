@@ -79,7 +79,7 @@ export function dayDetail(s, date, today, { est = null, ahead = [], lh = false }
   }
   if (future || date === today) {
     const next = est?.rangeStart && !est.overdue && date >= est.rangeStart && date <= est.rangeEnd, far = ahead.find(w => inWindow(date, w));
-    if (next) lines.push(`Inside the estimated window for your next period (${human(est.rangeStart < today ? today : est.rangeStart)} to ${human(est.rangeEnd)}). An estimate from your own dates; it can be early or late.`);
+    if (next) lines.push(`Inside the estimated window for your next period (${human(est.rangeStart < today ? today : est.rangeStart)} to ${human(est.rangeEnd)}). An estimate from your own dates; it can come earlier or later.`);
     else if (far) lines.push(`Inside a rough window further ahead (${human(far.from)} to ${human(far.to)}). It will move when your next period is logged.`);
     else if (future) lines.push('Nothing is estimated for this day.');
   }

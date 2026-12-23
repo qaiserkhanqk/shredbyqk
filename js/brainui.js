@@ -137,11 +137,14 @@ export async function renderBrain() {
   // Mental Health part of Mind (launch brief §06): worry time, grounding, gratitude, journal, imagery.
   if (host) host.innerHTML = `
     <details class="card fold" id="mindFold"><summary><b>Mind tools</b> <span class="muted small">worry time, grounding, journal</span></summary><div id="mindTools" class="stack" style="margin-top:10px">
+      <button type="button" class="tile" data-go="mindlib" id="mlOpen"><span class="tile-ic">🧰</span><span><b>Tools and programmes</b><span id="mlRowSub">Short tools and two programmes, each with its source.</span></span></button>
       <button type="button" class="tile" data-brain="worry"><span class="tile-ic">${LAB_IC.worry}</span><span><b>Worry time</b><span id="worryLine">${esc(worryLine(now))}</span></span></button>
       <button type="button" class="tile" data-brain="ground"><span class="tile-ic">${LAB_IC.ground}</span><span><b>1-minute grounding</b><span>5-4-3-2-1: a simple attention reset, one sense at a time.</span></span></button>
       <button type="button" class="tile" data-brain="gratitude"><span class="tile-ic">🙏</span><span><b>Three good things</b><span id="gratLine">${esc(distressed(ctx.S, now) ? (RF.gratitudeToday(ctx.S.reflect, now) ? 'Done today' : 'Three good things from today. Two minutes.') : RF.summary(ctx.S.reflect, now).gratitude)}</span></span></button>
       <button type="button" class="tile" data-brain="journal"><span class="tile-ic">📓</span><span><b>Journal</b><span>${esc(RF.summary(ctx.S.reflect, now).journal)}</span></span></button>
       <button type="button" class="tile" data-brain="imagery"><span class="tile-ic">🎯</span><span><b>Visualise</b><span>${esc(RF.summary(ctx.S.reflect, now).imagery)}</span></span></button></div></details>`;
+  // 23 Dec 2026: the first tile opens the Mind library (js/mind-lib-ui.js); its second line is filled in by that module.
+  try { ctx.afterMindTools?.(); } catch (e) { console.warn('mind library row', e); }
   // Brain Optimisation order (launch brief §06, 15 Dec 2026): today's one practice → programme progress and the
   // next scheduled practice → a labelled practice library → history, scores and methods last.
   el.innerHTML = `

@@ -3505,3 +3505,16 @@ dialog.body-ask input { min-height: 48px; }
 #toast[data-urroot] { line-height: 1.9; }
 /* Small print a member reads on a first view, up to 12 px (ease audit "tinyText" at 390 px). The brand mark stays as designed. */
 .feel button span, .hs-name, .mood-face, .faith-txt .eyebrow, #foodToday .food-sum .eyebrow, .lg4-h, .fcal-d .fcal-w, .fcal-d .fcal-k { font-size: .75rem; }
+/* ---------- Mind library (js/mind-lib-ui.js) and Sleep insight (js/sleep-ui.js), 23 Dec 2026: one block ---------- */
+.ml-help { align-self: flex-start; min-height: 44px; }
+.ml-tool .ghost, .ml-path .ghost, .ml-ans .ghost, #mlGuide .ghost { min-height: 44px; }
+.ml-tap { min-height: 44px; padding: 0 6px; }
+.ml-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.ml-ans { display: flex; flex-wrap: wrap; gap: 8px; }
+.ml-steps, .ml-why { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.ml-stop { border-left: 3px solid var(--line); padding-left: 10px; }
+.ml-now { font-size: 1.25rem; line-height: 1.35; font-weight: 650; margin: 0; min-height: 3.4em; }
+.ml-clock { font-size: 1.6rem; min-height: 1.3em; }
+.ml-step { border-top: 1px solid var(--line); padding-top: 10px; }
+#mindLibRoot .check, #slShort .ghost { min-height: 44px; }
+.sl-take { font-weight: 650; margin: 0; }

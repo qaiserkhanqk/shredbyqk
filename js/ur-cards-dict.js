@@ -510,9 +510,17 @@ export const UR = Object.freeze({
   "For your reviewed plan": "آپ کے جائزہ شدہ پلان کے لیے",
   "Used only to set the extra energy your plan adds. Kept on this phone with your profile.": "صرف یہ طے کرنے کے لیے کہ آپ کا پلان کتنی اضافی توانائی شامل کرے۔ آپ کے پروفائل کے ساتھ اسی فون پر محفوظ رہتی ہے۔",
   "General information: early in pregnancy some people keep lying-down exercises. Ask your doctor or midwife what suits you.": "عمومی معلومات: حمل کے شروع میں کچھ لوگ لیٹ کر کی جانے والی ورزشیں جاری رکھتے ہیں۔ اپنے ڈاکٹر یا دائی سے پوچھیں کہ آپ کے لیے کیا مناسب ہے۔",
+  "Yes": "ہاں",
+  "A little": "تھوڑا سا",
+  "No": "نہیں",
+  "Did {} help?": "کیا {0} سے فائدہ ہوا؟",
+  "Noted. We will ask if it helped.": "نوٹ کر لیا۔ ہم پوچھیں گے کہ فائدہ ہوا یا نہیں۔",
+  "I tried this": "میں نے یہ آزمایا",
+  "Thanks, noted. Your list is in Cycle.": "شکریہ، نوٹ کر لیا۔ آپ کی فہرست سائیکل میں ہے۔",
 });
 /** Text in those modules that a member never reads as a sentence: audit-log lines, reviewer notes, error codes. */
 export const INTERNAL = Object.freeze([
+  "muted small", // js/cycle-care-ui.js: a CSS class name set from script, not text
   "At", // js/exercise-safety.js
   "yes: {}", // js/exercise-safety.js
   "yes: fever", // js/exercise-safety.js

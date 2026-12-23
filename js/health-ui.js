@@ -32,6 +32,9 @@ export function forgetHealth(S) {
   // An explicitly empty store (not a missing one) so the learning model drops these nights too (js/personal-model-app.js).
   h.data = { nights: {}, daily: { resting_hr: {} }, nightly: { hrv_sdnn: {}, hrv_rmssd: {}, breathing_rate: {}, skin_temp: {} } };
   h.asked = {}; h.granted = null; h.at = 0; h.status = null; h.off = true;
+  // 23 Dec 2026: WHOOP, Oura and Garmin sign-ins are dropped from this phone too, so nothing is read again until she
+  // connects again herself. (Their access is ended at the provider by the Disconnect button in that card.)
+  if (S.wear) S.wear = {};
   if (h.weight) h.weight = { ...h.weight, on: false, seen: [] };
   if (h.food) h.food = { ...h.food, on: false };
   S.outside = [];

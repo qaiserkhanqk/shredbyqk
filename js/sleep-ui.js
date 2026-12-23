@@ -3,6 +3,7 @@
 // Five-star build-out, Sleep and wearables, 22 Dec 2026. Browser test: tests/sleep-ui.cjs.
 // Saves only S.sleepLog (typed nights and choices). Sends nothing; reads Health data already on the phone.
 import * as C from './sleep-core.js';
+import * as I from './sleep-insight.js'; // 23 Dec 2026: one takeaway, sleep owed against her own usual, the short-night offer
 import { localDay, addDay } from './daily-inputs.js';
 import { ageNow } from './aigate.js';
 
@@ -68,11 +69,22 @@ function formHTML(S, rows, today) {
 
 function weekHTML(S, now) {
   const w = C.weekSummary(S, { now }), adult = C.adultLine(w.usual, ageNow(S.profile, now)), long = C.persistentLine(S, { now });
+  const take = I.takeaway(w), owedLine = I.owedLine(w.rows, w.usual);
   return `<div class="card stack" id="slWeek"><div><span class="eyebrow">Last 7 nights</span><b class="sl-head" id="slHeadline">${esc(w.headline)}</b></div>
-    <ul class="small sl-lines" id="slLines">${w.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+    ${take ? `<p class="sl-take" id="slTake" data-take="${take.id}">${esc(take.line)}</p>` : ''}
+    <ul class="small sl-lines" id="slLines">${[...w.lines.slice(0, 2), ...(owedLine ? [owedLine] : []), ...w.lines.slice(2)].map(l => `<li>${esc(l)}</li>`).join('')}</ul>
     ${adult ? `<p class="small" id="slAdult" style="margin:0">${esc(adult)}</p>` : ''}
     ${long ? `<p class="small sl-note" id="slLong" style="margin:0">${esc(long)}</p>` : ''}
-    <p class="muted small" style="margin:0">Hours only. This is separate from your weekly Recovery number, which comes from your full morning check-ins.</p></div>`;
+    <p class="muted small" style="margin:0">Hours only. This is separate from your weekly Recovery number, which comes from your full morning check-ins.</p>
+    <p class="muted small" id="slWhyDiffer" style="margin:0">${esc(I.WHY_DIFFER)}</p></div>`;
+}
+
+/** Last night short for her: an offer, never a change. The choice and its Undo live on Home's check-in card. */
+function shortHTML(S, now) {
+  const n = I.shortNight(S, { now }); if (!n.short) return '';
+  return `<div class="card stack" id="slShort"><p class="small" id="slShortLine" style="margin:0">${esc(n.line)}</p>
+    <button type="button" class="ghost" data-go="today" id="slShortGo">Go to this morning's check-in</button>
+    <p class="muted small" style="margin:0">Your plan stays as written unless you choose the easier session there.</p></div>`;
 }
 
 function listHTML(rows, today) {
@@ -104,7 +116,7 @@ function heartHTML(S, now) {
 const aboutHTML = () => `<details class="card" id="slAbout"><summary>Where these numbers come from</summary><div class="stack" style="margin-top:14px">
   <p class="small" style="margin:0">One figure per night. A night your watch, ring or phone recorded is used as it is. Hours you type are used for a night with no recording, or in place of the recording when you correct it here or on the morning card. Recorded and typed hours are never added.</p>
   <p class="small" style="margin:0">A night you type here counts wherever the app shows your sleep hours, including the average on Home and the sleep line beside Recovery. It does not change the Recovery number.</p>
-  <ul class="small sl-lines">${C.SOURCES.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+  <ul class="small sl-lines">${[...C.SOURCES, ...I.SOURCES].map(s => `<li>${esc(s)}</li>`).join('')}</ul>
   <p class="small" style="margin:0">Bed and wake times, this list and the heart readings stay on this phone. This screen sends nothing. It cannot tell you why you slept as you did, and it is not a medical check.</p></div></details>`;
 
 export function renderSleep() {
@@ -112,7 +124,7 @@ export function renderSleep() {
   const S = ctx.S, now = Date.now(), today = localDay(now), rows = C.nights(S, { now });
   const none = !rows.some(r => r.h != null);
   root.innerHTML = (none ? `<div class="card stack" id="slEmpty"><b>No nights yet</b><p class="small" style="margin:0">Add last night below: bed time, wake time, Save. Or connect a watch, ring or band under Me and your nights arrive by themselves.</p></div>` : '')
-    + formHTML(S, rows, today) + (none ? '' : weekHTML(S, now) + listHTML(rows, today)) + heartHTML(S, now) + aboutHTML();
+    + formHTML(S, rows, today) + (none ? '' : shortHTML(S, now) + weekHTML(S, now) + listHTML(rows, today)) + heartHTML(S, now) + aboutHTML();
 }
 
 function onInput(e) {

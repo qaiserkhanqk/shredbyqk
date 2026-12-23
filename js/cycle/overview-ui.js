@@ -29,10 +29,20 @@ export function calendarHTML(s, today, { ym, pick = null, est = null, ahead = []
 }
 
 /** Her own figures, a bar per cycle and a simple symptom history. Closed until she opens it. */
-export function glanceHTML(s, today, { months = 6 } = {}) {
+/** Cycle insight (js/cycle/insight.js, 23 Dec 2026): her own history in plain lines, at the top of the glance fold.
+ *  No button here: answers are given on the comfort card and on Training's card. */
+export function insightBlockHTML(x) {
+  if (!x || !x.lines.length) return '';
+  return `<div class="stack" id="cyInsightBlock" style="gap:4px"><b class="small">Your history, in your words</b>
+    ${x.lines.map((l, i) => `<p class="small" style="margin:0"${i === 0 ? ' id="cyInsightKind"' : ''}>${esc(l)}</p>`).join('')}
+    <details id="cyInsightWhy"><summary class="linkbtn" style="min-height:44px">Why?</summary><ul class="issues small" style="margin-top:4px">${x.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details></div>`;
+}
+
+export function glanceHTML(s, today, { months = 6, lead = '' } = {}) {
   const g = cycleGlance(s, today, { months }), h = symptomHistory(s, today);
   const bars = g.bars.map(b => `<div class="cy-bar${b.usable ? '' : ' cy-bar-out'}"><span class="small">${esc(b.label)}</span><span class="cy-bar-track"><i style="width:${b.pct}%"></i></span><span class="small r">${b.length} days${b.usable ? '' : ' · not counted'}</span></div>`).join('');
   return `<details class="card" id="cyGlance"><summary><span class="eyebrow">Your cycles at a glance</span></summary><div class="stack" style="margin-top:10px">
+    ${lead}
     <label class="field">Covering<select id="cyGlanceMonths">${GLANCE.MONTHS.map(m => `<option value="${m}" ${m === g.months ? 'selected' : ''}>Last ${m} months</option>`).join('')}</select></label>
     <div id="cyGlanceLines">${g.lines.map(l => `<p class="small" style="margin:0 0 4px">${esc(l)}</p>`).join('')}</div>
     ${bars ? `<div class="cy-bars" id="cyGlanceBars" role="img" aria-label="${esc(`Length of each cycle, oldest first: ${g.bars.map(b => `${b.label} ${b.length} days`).join(', ')}`)}">${bars}</div>` : ''}

@@ -49,14 +49,14 @@ export const PERSONAL = {
   'rehabilitation and joints': ['rehab', 'joints', 'jointFlags', 'jointKeep'],
   'body measurements and scans': ['scans', 'bioScan', 'fitage', 'vitals', 'healthBody'],
   'nutrition': ['food', 'mine', 'ticks', 'bowls', 'gut', 'gutGuide', 'suppCheck'],
-  'mind and wellbeing': ['moodLog', 'moodCare', 'moodSkip', 'mind', 'mindLog', 'mindReply', 'mindShare', 'mindTools', 'mindPending', 'mindAdapt', 'brain', 'brainCheck', 'worry', 'reflect', 'calm', 'calmRemind', 'mindPlus', 'help', 'memory', 'remember', 'barrier', 'care', 'reported'],
+  'mind and wellbeing': ['moodLog', 'moodCare', 'moodSkip', 'mind', 'mindLog', 'mindReply', 'mindShare', 'mindTools', 'mindPending', 'mindAdapt', 'brain', 'brainCheck', 'worry', 'reflect', 'calm', 'calmRemind', 'mindPlus', 'mindLib' /* 23 Dec 2026: library uses and answers, programme place, wake time */, 'help', 'memory', 'remember', 'barrier', 'care', 'reported'],
   'sleep, recovery and daily check-ins': ['readiness', 'checkins', 'checkin', 'readyOffer', 'checkinLog', 'dayBrain', 'pmodel', 'modelCoverage', 'life', 'acts', 'habits', 'sleepLog'], // sleepLog: nights typed on the Sleep screen (22 Dec 2026)
   // lg: QK Longevity preview inputs (fitness answers, waist/BP/treatment, draw ages, hidden choices), 21 Dec 2026
   'blood biomarkers and longevity': ['bloods', 'bloodPlan', 'hormones', 'hearing', 'lg'],
   'skin, scalp and hair': ['beauty', 'skin', 'skinCheck'],
   'family health': ['family', 'familyUnshare'],
   'menstrual cycle (the records themselves are in the encrypted Cycle store)': ['cycleFlag'],
-  'device imports and exports': ['health', 'healthSaved'],
+  'device imports and exports': ['health', 'healthSaved', 'wear'] /* wear: WHOOP, Oura, Garmin sign-in tokens and status, 23 Dec 2026 */,
   'faith practice': ['faith', 'worship', 'khatam', 'ramadanPins', 'reader'],
   'coach communications and assigned plans': ['coachProgram', 'assistSaid', 'aiChat', 'askLog'],
   'scores and board': ['board', 'won', 'scoreCorrections', 'reports'],

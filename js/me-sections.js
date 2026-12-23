@@ -10,7 +10,7 @@
 const $ = q => document.querySelector(q);
 export const SECTIONS = Object.freeze([
   { id: 'meSecPlan', title: 'Training days and reminders', q: ['#planCard', '#learnAdjSetting', '#choiceModeSetting'] },
-  { id: 'meSecHealth', title: 'Health and devices', q: ['#hpCard', '#healthCard', '#sourcesCard'] },
+  { id: 'meSecHealth', title: 'Health and devices', q: ['#hpCard', '#healthCard', '#wearCloud', '#sourcesCard'] },
   { id: 'meSecYou', title: 'You and your coach', q: ['#profileCard', '#meCard', '#rememberCard', '#coachDashLink', '#coachLink', '#studioCard', '#sendWeekCard'] },
   { id: null, q: ['#memberCard'] }, // one card: it is its own row, not a section with one row inside
   { id: 'meSecPrefs', title: 'Preferences', q: ['#faithSetting', '#askNoneSetting', '#aiChatCard'] },

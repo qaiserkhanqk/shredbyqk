@@ -54,3 +54,34 @@ QK's Recovery decision is untouched: full check-ins only; "your usual week" and 
 | Weekly Recovery formula, 3-day minimum, sleep habit card at 6.5 h, 10-night minimum | as built | [J] (not changed in this pass) | For a sleep clinician. |
 
 The brain's "last night" now comes from the shared sleep reader (`js/daily-inputs.js`), so a night typed on the Sleep screen counts.
+
+## Added 23 Dec 2026 (second build round): library, programmes, sleep insight
+
+Written by the Mind and Sleep build helper (Claude). Nothing below has been reviewed by a clinician. No reviewer is named in this file or in code.
+
+### Waiting for a signature: not shown to any member
+
+| Rule id | Plain wording | Numbers | Source | Status |
+|---|---|---|---|---|
+| mind.sleep.restriction | In the 2-week sleep reset, one extra step sets a bed time from her sleep diary, so time in bed matches the sleep she is getting. Adults only. | At least 7 diary nights. Window = her average sleep, rounded to 15 minutes. Never under 5.5 h, never over 9 h. Ends at the wake time she chose. Left out: pregnant or breastfeeding, epilepsy, bipolar disorder, sleep apnoea, shift work, driving or machine work, under 18 or age unknown. | The approach: Steinmetz 2024 (PMID 39504928; the most effective single part of the course) and Kyle 2023 (PMID 37573859; nurse-led, 642 adults). Neither abstract gives the numbers: every number here is [J], a placeholder for the reviewer. | Built, switched off (`js/mind-paths.js` `restrictionPlan`, `RULE_REVIEW`). The step is not in the member's list at all. |
+
+What the reviewer should decide: the floor and ceiling; how many diary nights; the list of people left out; when and by how much the window widens (not built: the reviewer's rule is needed first); what the member is told about daytime sleepiness and driving; whether the app should offer this at all without a clinician in the loop.
+
+Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
+
+Reviewer: ______________________
+
+### Applies now: safer by default
+
+| Rule id | Plain wording | Numbers | Source | Status |
+|---|---|---|---|---|
+| mind.lib.tools | Twelve short self-help tools, each with what it is, how long, the steps, when to stop, and a "Why?" with its source. | Tense 5 s, release 15 s [J]. Written steps 60 s each [J]. | Cited per tool in `js/mind-lib.js` `SOURCES` (PMIDs 35623448, 36624160, 38281450, 40519356, 39119056, 36913269, 24936656, 29331596, 37585888, 29058942). Grounding and the values prompt: [J], no trial of the exact exercise was found. | Applies now. For a therapist to read the wording. |
+| mind.lib.stop | Slow breathing says stop if dizzy. Muscle relaxation says skip an injured or painful area. The thought record sends thoughts of self-harm to Help now. | none | [J] | Applies now. |
+| mind.path.stress7, mind.path.sleep14 | Two programmes built from those tools. One step a day at most. No days are counted; time away never sets her back. | 7 and 14 steps | Trauer 2015 (PMID 26054060), Steinmetz 2024, Windred 2024 (PMID 37738616), Scullin 2018 (PMID 29058942). Morning light, caffeine timing and naps are marked "our judgement" in the step itself. | Applies now. For a sleep clinician: the "get up if you cannot sleep" step says "if it is safe to". |
+| mind.learn.first | One library tool is shown first. Order: today's programme step; else a tool she said helped (3 answers, 6 in 10, the existing numbers), with the part of the day named when 2 of those were in it; else a usual pick for the time of day. | 3 answers, 60%, 2 in the part of the day [J], 7 days hidden after "Not this one" [J] | [J] (`js/mind-learn.js`) | Applies now. It only orders a list. Nothing is suggested while the care card is up. |
+| mind.learn.worse | A tool she said felt worse twice is never shown first. It stays in the library. | 2 answers (existing number) | [J] | Applies now. |
+| sleep.owed | Sleep owed this week is counted against her own usual night, never a fixed 8 hours. Only nights more than 20 minutes under her usual count. Under 1 hour in the week is not mentioned. | 20 min (existing), 1 h [J] | Walsh 2021 (PMID 33144349): advice should follow the person's own need. The sums are [J]. | Applies now (`js/sleep-insight.js`). |
+| sleep.short-night | Last night at least 1 hour under her usual (or under 6 h while her usual is still being learned) shows one line and a link to the morning check-in. Nothing changes unless she chooses the easier session there. | 1 h [J]; 6 h (existing) | [J] | Applies now. An offer only. |
+| sleep.takeaway | One plain sentence for the week: sleep owed first, then uneven bed time, then a steady week. | as above | Windred 2024 for why timing is mentioned. A link, not a cause. | Applies now. |
+
+Not changed in this round: the care-card triggers, Help now's words and layout, the PHQ-9 handling, and QK's Recovery rule (full check-ins only; usual week and sleep as separate lines).
