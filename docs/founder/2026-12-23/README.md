@@ -63,7 +63,7 @@ Full table and sums: [cost-sheet.md](cost-sheet.md).
 ## Your first three actions
 
 1. **Give the sign-off pack to your clinicians**, with two extra questions: which urgent blood results should stop training, and who reviews the Urdu distress phrases.
-2. **Answer the eight questions** at the end of [implementation-record.md](implementation-record.md). Each is one line.
+2. ~~Answer the eight questions.~~ Done on 23 Dec; the answers and what was changed are at the end of [implementation-record.md](implementation-record.md).
 3. **Decide on the server.** Almost everything else blocked is blocked on it.
 
 ## Direct answers
@@ -88,7 +88,7 @@ An adult, in Pakistan, with a plan, a daily check-in, manual and voice logging o
 
 **Decided, 23 Dec 2026:** QK chose "Keep as is". The build stays whole for internal testing while the clinicians review. Nothing is cut down to the pilot list yet, and no client is invited. The pilot list above stays as the proposal for later.
 
-**The next decision, when you are ready:** the eight questions in [implementation-record.md](implementation-record.md).
+**The eight questions** were answered on 23 Dec 2026. The answers, and what changed, are at the end of [implementation-record.md](implementation-record.md).
 
 ## Index
 

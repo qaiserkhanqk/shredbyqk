@@ -50,7 +50,7 @@ export function mountLab(root, s, { next, unwell = false, onRespond, knee = null
       h('p', { text: 'Suggestion:' }), h('ul', {}, ...co.steps.map(x => h('li', { text: x }))), h('p', { class: 'muted', text: co.uncertainty }));
     const row = h('div', { class: 'stack', role: 'group', 'aria-label': 'Your choice' });
     const choose = (c, words) => { onRespond?.(c, co); out.textContent = words; row.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === c))); };
-    for (const [c, label, words] of [['accept', 'Use this plan', 'Saved as your choice for this week. Your training plan itself is unchanged; adjust sessions from Train.'],
+    for (const [c, label, words] of [['accept', 'Save as my choice', 'Saved as your choice for this week. Your training plan itself is unchanged; adjust sessions from Train.'],
       ['edit', 'Change it', 'Open Train to change the sessions; the suggestion stays here.'], ['later', 'Ask me later', 'It will come back next time you open this review.'], ['decline', 'No thanks', 'Fine. Nothing changes.']]) {
       const b = h('button', { type: 'button', 'data-c': c, text: label }); b.onclick = () => choose(c, words); row.append(b);
     }

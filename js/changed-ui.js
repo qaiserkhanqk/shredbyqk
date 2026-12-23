@@ -9,7 +9,7 @@
 // What is recorded keeps four facts apart (js/opportunity.js): prescribed, the accepted adjustment, what was done, how
 // it felt. A shorter version is never counted as the full session.
 import * as BR from './barrier.js';
-import { openAssistant } from './chatui.js'; // one support entry: Talk to QK (journey brief §2 step 10; #chatFab is retired, 20 Dec 2026)
+import { openAssistant } from './chatui.js'; // one support entry: Talk to Muhammad (journey brief §2 step 10; #chatFab is retired, 20 Dec 2026)
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let X; // { S, persist, toast, go, openSheet, closeSheet, refresh, todayChange, stop }
@@ -29,7 +29,7 @@ function html() {
     const opts = [['time', 'Shorter sessions'], ['energy', 'One fewer day a week'], ['move', `Move my ${new Date().toLocaleDateString('en-GB', { weekday: 'long' })} session`]].filter(([id]) => ok(id));
     return `<h2 class="display h2">Going forward</h2><p class="muted small">Pick one. You'll see the plan before and after, and nothing changes until you accept.</p>
       ${opts.length ? `<div class="ob-pick" role="group" aria-label="Going forward">${opts.map(([id, l]) => `<button type="button" data-chg="review:${id}"><b>${esc(l)}</b></button>`).join('')}</div>` : '<p class="small">Weekly changes wait for your rehab review or QK. For today, go back and pick what changed.</p>'}
-      <div class="btn-row"><button type="button" class="ghost" data-chg="menu">Back</button><button type="button" class="linkbtn" data-chg="route:coach">Talk to QK</button></div>${safetyRow()}`; }
+      <div class="btn-row"><button type="button" class="ghost" data-chg="menu">Back</button><button type="button" class="linkbtn" data-chg="route:coach">Talk to Muhammad</button></div>${safetyRow()}`; }
   const r = BR.somethingChanged(S, view, { mode });
   if (view === 'scope') return `<h2 class="display h2">${esc(r.ask)}</h2>
     <div class="ob-pick" role="group" aria-label="${esc(r.ask)}"><button type="button" data-chg="menu"><b>Just today</b><span class="muted small">Pick what changed and get one option for today.</span></button>

@@ -42,7 +42,7 @@ import * as memory from './memory.js';
 import * as care from './care.js';
 import { parse as parseVoice } from './voicecmd.js';
 import { screen as screenWords } from './assistant-policy.js'; // the one shared safety and intent policy (23 Dec 2026)
-import { initVoiceNote } from './voice-note-ui.js'; // voice notes on Talk to QK (23 Dec 2026)
+import { initVoiceNote } from './voice-note-ui.js'; // voice notes on Talk to Muhammad (23 Dec 2026)
 import { EXERCISES, RepEngine, allRules, estimateRIR, TIPS, BREATHING } from './exercises.js';
 import { showDepthMeter, NOT_DEEP as DEPTH_WORDS } from './squatdepth.js';
 import { FeedbackCoach, restSeconds } from './feedback.js';
@@ -335,7 +335,7 @@ import * as BRK from './barrier.js';
 import { initChanged, openChanged } from './changed-ui.js'; // "Something changed?" on the Today card (17 Dec 2026) // plan revisions + dated one-off changes; confirmed misses only (QK master prompt rev 3, 17 Dec 2026)
 import { initMindView } from './mindview.js'; // Mind: Mental Health / Brain Optimisation, last choice remembered on this phone (launch brief §06)
 import * as HH from './healthhub.js'; // Health tab: Mind and Longevity in one place (UX & retention master brief, 16 Dec 2026)
-import { initTalk, renderTalk, renderRemember, renderMembership } from './talk-ui.js'; // Talk to QK, What QK remembers, Membership (17 Dec 2026)
+import { initTalk, renderTalk, renderRemember, renderMembership } from './talk-ui.js'; // Talk to Muhammad, What QK remembers, Membership (17 Dec 2026)
 import { initHelp, renderHelp, renderMindHelp } from './helpnow-ui.js'; // Help now + "What would help right now?" (offline, QK brief 12 Dec) // Settings → Deep analysis key (hidden unless switched on)
 // js/studio-health.js once loaded (Studio only). Declared before any code that can call tab(): a route restored at start
 // calls studioHealthRoute() long before the end of this file is evaluated (20 Dec 2026, area gaps: a `let` there was in
@@ -368,7 +368,7 @@ let pickingWeek = false; // the number chips under "This week" are open (declare
 /** Muhammad's first-day guide: three short steps on the Today screen, shown once to someone who has just signed up. */
 const GUIDE = [
   { text: 'This is Home. Your scores, how you feel, and today\'s training in one line. Start here every day.', spot: '.tabs [data-tab="today"]' },
-  { text: 'Talk to QK, at the top, reaches me (Muhammad, the app\'s assistant), your coach and a person. Type or talk: tell me what you ate, ask what to do, or ask where anything is.', spot: '#talkBtn' }, // 19 Dec 2026: the one support entry
+  { text: 'Talk to Muhammad, at the top, reaches me, the app\'s assistant, and the way to your coach or a person. Type or talk: tell me what you ate, ask what to do, or ask where anything is.', spot: '#talkBtn' }, // 19 Dec 2026: the one support entry
   { text: 'Every tool sits in its own tab at the bottom: Training, Nutrition, Longevity and Mind. That\'s all you need to know for now.', spot: '.tabs' },
 ];
 renderScenBanner(); // a loaded scenario says so from the first frame (js/scenarios.js)
@@ -536,7 +536,7 @@ initChanged({ get S() { return S; }, persist: () => persist(), toast: m => toast
   forward: () => { tab('train'); setTimeout(() => { try { renderBarrier(); $('#barrierCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {} }, 60); } });
 initHelp({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), brain: () => brainMod(), syncNow: () => syncNow(), mindCtx: () => ({ hrvLow: dayBrainUI.current?.()?.signals?.hrv?.steadyLow === true }) }); // mindCtx: a steady low HRV puts slow breathing first in Mind (js/mind-adapt.js offer)
 // "Change my plan" hands over to today's Keep / Shorter / Move / Rest sheet (openTodayChange); with no session today, Training.
-initTalk({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), syncNow: () => syncNow(), uid: () => (cloud?.signedIn ? cloud.uid : null), // uid: Ask QK's account check (js/askqk.js, 20 Dec 2026)
+initTalk({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), syncNow: () => syncNow(), uid: () => (cloud?.signedIn ? cloud.uid : null), // uid: Ask Muhammad's account check (js/askqk.js, 20 Dec 2026)
   assistant: o => openAssistant(o), coach: () => { try { const uid = cloud?.signedIn ? cloud.uid : null; return { n: uid ? INBOX.unread(S, uid).length : 0, from: S.cloud?.coach || 'your coach' }; } catch { return { n: 0 }; } }, openCoach: () => openCoachInbox(), changePlan: () => { const d = S.program && programDay(); if (d?.day && !d.doneToday) { tab('today'); openTodayChange(d); return true; } tab('train'); toast('No session planned today. Change your training days in Me › Settings.'); return false; } });
 initVoiceNote({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), cloud: () => cloud || null }); // 23 Dec 2026: voice notes (js/voice-note-ui.js)
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2600); }
@@ -685,7 +685,7 @@ function tab(id, how) {
   if (id === 'bodycomp') routeLoad(id, () => import('./bodycomp-ui.js'), m => m.renderBodyComp(S));
   if (id === 'progress') import('./picture-ui.js').then(m => m.renderSourcesSettings(S)).catch(e => console.warn('sources', e)); // Settings → Data sources
   if (id === 'skin') routeLoad(id, skinMod, m => m.renderSkin());
-  if (id === 'skinhair') routeLoad(id, () => import('./skin-entry-ui.js'), m => { m.initSkinEntry({ S, persist: () => persist(), toast: t => toast(t), go: to => tab(to) }); return m.renderSkinEntry(); }); // one private entry for skin and hair (23 Dec 2026)
+  if (id === 'skinhair') routeLoad(id, () => import('./skin-entry-ui.js'), m => { m.initSkinEntry({ S, persist: () => persist(), toast: t => toast(t), go: to => tab(to), cycleOn: () => !!readFlags().cycleTracking, tellCycle: cyc => cycleSetup.holdAlso(cyc, (() => { try { return cycleLocalUserId(); } catch { return null; } })()) }); return m.renderSkinEntry(); }); // one private entry for skin and hair (23 Dec 2026)
   if (id === 'skinroutine') routeLoad(id, () => skinMod().then(() => import('./skinroutine-ui.js')), m => m.renderSkinRoutine());
   if (id !== 'skincheck') skinCheckLoaded?.leaveSkinCheck();
   if (id === 'skincheck') routeLoad(id, skinCheckMod, m => m.renderSkinCheck());
@@ -5312,7 +5312,7 @@ document.addEventListener('click', e => {
 });
 $('#privacyClose').onclick = () => { $('#privacySheet').hidden = true; };
 // 20 Dec 2026 (pre-launch simplicity pass, real Tab presses in tests/simplicity-ui.cjs K): while sign-up is open, the app
-// behind it (header with Talk to QK, the screens, the tab bar) is inert, so keyboard and screen-reader focus stay in the
+// behind it (header with Talk to Muhammad, the screens, the tab bar) is inert, so keyboard and screen-reader focus stay in the
 // sign-up instead of wandering into buttons that sit under the overlay. The sheets sign-up opens (privacy, sign-in) live
 // outside .app and stay usable. Watching the hidden attribute covers every place that opens or closes #welcome.
 {

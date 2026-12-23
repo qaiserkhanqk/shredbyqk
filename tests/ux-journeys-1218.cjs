@@ -1,8 +1,10 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // Daily journeys, measured in Chromium (overnight UX audit, 18 Dec 2026, helper ux-journeys). Synthetic members only;
 // remote calls are stubbed (tests/lib/journeys.cjs). Run: node tests/ux-journeys-1218.cjs
 // Checks real hit areas (elementFromPoint, not CSS boxes), first-viewport placement, and that saves survive a reload.
-//  A. Shared controls: Talk to QK and the Me screen's settings rows reach 44 × 44 CSS px; Mute exposes its state.
-//  B. Header at 320 × 568 and with 150 % / 200 % text: every tab, Me, Talk to QK and Mute on screen, no collisions.
+//  A. Shared controls: Talk to Muhammad and the Me screen's settings rows reach 44 × 44 CSS px; Mute exposes its state.
+//  B. Header at 320 × 568 and with 150 % / 200 % text: every tab, Me, Talk to Muhammad and Mute on screen, no collisions.
 //  C. Home's first screen (375 × 667) for new, rest, safety hold, completed, missed week, returning and active members:
 //     one primary card, its button fully on screen and not covered; no workout pitch on a hold; no invented win.
 //  D. Workout: a rapid double tap saves exactly one set; a just-logged set is corrected in place; a relaunch with the
@@ -51,7 +53,7 @@ const homeLook = p => p.evaluate(vis => {
       const { c, p } = await member(b);
       await J.home(p);
       const talk = (await J.hits(p, '#talkBtn'))[0];
-      check('A1 Talk to QK: hit area at least 44 × 44', talk && talk.w >= 44 && talk.h >= 44, JSON.stringify(talk));
+      check('A1 Talk to Muhammad: hit area at least 44 × 44', talk && talk.w >= 44 && talk.h >= 44, JSON.stringify(talk));
       for (const [scr, go] of [['Home', null], ['Training', '.tabs [data-tab=train]'], ['Me', '#meBtn']]) {
         if (go) { await p.click(go); await p.waitForTimeout(700); }
         const small = (await J.hits(p, '.linkbtn, .chip, #meBtn, #muteBtn, .tabs [data-tab]')).filter(x => x.w < 44 || x.h < 44);
@@ -92,7 +94,7 @@ const homeLook = p => p.evaluate(vis => {
           return { clash, off, reach, docW: document.documentElement.scrollWidth, vw: innerWidth, wordCut: word.scrollWidth > word.clientWidth + 1 && !(wb && getComputedStyle(wb).display === 'none') };
         });
         const tag = `${w}×${h} text ${fs}%`;
-        check(`B1 ${tag}: tabs, Me, Talk to QK and Mute all reachable at their centre`, !g.reach.length, JSON.stringify(g.reach));
+        check(`B1 ${tag}: tabs, Me, Talk to Muhammad and Mute all reachable at their centre`, !g.reach.length, JSON.stringify(g.reach));
         check(`B2 ${tag}: no header control or tab label collides or spills`, !g.clash.length && !g.off.length && g.docW <= g.vw, JSON.stringify(g));
         check(`B3 ${tag}: the wordmark is shortened, not cut mid-word`, !g.wordCut, JSON.stringify(g));
       }

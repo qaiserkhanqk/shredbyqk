@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // Browser test: being heard in chat (js/hear.js, master brief 13 Dec 2026). The reply appears only after the setting
 // is saved, nothing is sent, Undo puts it back, and the setting is honoured on the screen it belongs to.
 // Run: NODE_PATH=<playwright> node tests/hear-ui.cjs
@@ -23,7 +25,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     // complete brief 13 Dec 2026 §2: nine-stage sign-up (Welcome first, route after body, name on About you) via the shared helper.
     await signUp(p, { goal: 'muscle', name: 'Sara' }); await p.waitForTimeout(300);
     const say = async t => { await p.fill('#chatText', t); await p.press('#chatText', 'Enter'); await p.waitForTimeout(500); return p.evaluate(() => [...document.querySelectorAll('#chatThread .chat-msg')].at(-1)?.innerText || ''); };
-    await p.evaluate(() => { scrollTo(0, 0); }); /* 19 Dec 2026: Muhammad opens from Talk to QK */ await p.click('#talkBtn'); await p.waitForTimeout(400); await p.click('#talkAssistant [data-talk-chat]'); await p.waitForTimeout(300);
+    await p.evaluate(() => { scrollTo(0, 0); }); /* 19 Dec 2026: Muhammad opens from Talk to Muhammad */ await p.click('#talkBtn'); await p.waitForTimeout(400); await p.click('#talkAssistant [data-talk-chat]'); await p.waitForTimeout(300);
 
     let last = await say('Stop asking me about my weight.');
     let st = await read();

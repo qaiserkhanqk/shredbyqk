@@ -1,4 +1,6 @@
-// "Ask QK" from an item (js/askqk.js, QK Wellness Lab brief §11 and the §13 Coach journey, 20 Dec 2026).
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
+// "Ask Muhammad" from an item (js/askqk.js, QK Wellness Lab brief §11 and the §13 Coach journey, 20 Dec 2026).
 // Synthetic records only. Checks: only a reference is passed; the record is read at answer time, so a correction changes
 // the answer and a deletion is disclosed; another account's reference opens nothing; sensitive records need permission
 // on every retrieval; every personal line carries a date and a source; missing evidence is said, never filled in; the

@@ -3,7 +3,7 @@
 //
 // screen(text, { source, lang, confidence }) is called BEFORE advice, tool use, summarising, saving, speaking or routing.
 // It does not detect distress itself. It composes the app's existing checks and changes none of their patterns:
-//   js/talk.js safetyCheck        crisis, chest and breathing, pain, overwhelmed (the Talk to QK check)
+//   js/talk.js safetyCheck        crisis, chest and breathing, pain, overwhelmed (the Talk to Muhammad check)
 //   js/urgent-note.js noteSafety  crisis or distress in a note (mood note, journal, weekly note, food box, workout note)
 //   js/knowledge.js redFlag       red-flag body symptoms, on the words the person did not deny (muhammad-safety undenied)
 //
@@ -58,7 +58,7 @@ export const NOT_CONNECTED_LINE = Object.freeze({
 /* ---------- safety: the existing checks, composed ---------- */
 const ROUTE = Object.freeze({ crisis: 'help-now', 'urgent-body': 'emergency', distress: 'support-offer', pain: 'pain-hold' });
 // A body sign that needs a doctor now: the chat's own rule (js/chatbot.js preRoute), on the words the person did not
-// deny, so "I did not faint" is not a red flag. Talk to QK's own check (js/talk.js) reads the raw words and stays as it is.
+// deny, so "I did not faint" is not a red flag. Talk to Muhammad's own check (js/talk.js) reads the raw words and stays as it is.
 const urgentBody = t => { const u = undenied(t); return CHEST.test(u) || CHEST.test(canon(u)) || redFlag(u); };
 /** The strongest safety route in the words, or null. Order: crisis, urgent body sign, distress, pain. */
 export function safetyOf(text) {

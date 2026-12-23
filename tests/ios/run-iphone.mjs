@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // Real-device test of the app in iPhone Safari, driven from a Mac with Apple's safaridriver (W3C WebDriver).
 // No dependencies: plain fetch calls to the WebDriver API. Synthetic data only.
 //
@@ -245,8 +247,8 @@ async function allScreens() {
   check('sign-up: saved 178 cm, 77.1 kg, age 30, steps, email, recomposition', prof.heightCm === 178 && Math.abs(prof.weightKg - 77.1) < 0.2 && prof.age === 30 && prof.stepsBand === 'very' && prof.email === 'ali@example.com' && prof.goal === 'recomp', JSON.stringify(prof).slice(0, 300));
   check('Today: day 1 is a workout, not a rest day', !/Rest is part of the plan/.test(await text('#nextCard')), await text('#nextCard'));
   check('Today: no wall of empty scores on day 1', !(await visible('#scoreCard')));
-  // 19 Dec 2026 (journey brief §2 step 5): the floating button is retired; Muhammad is opened from Talk to QK. Not run on a phone here.
-  check('Talk to QK in the top bar', await visible('#talkBtn'));
+  // 19 Dec 2026 (journey brief §2 step 5): the floating button is retired; Muhammad is opened from Talk to Muhammad. Not run on a phone here.
+  check('Talk to Muhammad in the top bar', await visible('#talkBtn'));
   await tap('#talkBtn', 500); await tap('#talkAssistant [data-talk-chat]', 900);
   check('Muhammad: chat opens from the button', await visible('#chatSheet'));
   await fill('#chatText', 'show me my workout'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(700);

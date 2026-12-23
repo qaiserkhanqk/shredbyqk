@@ -6,7 +6,7 @@
 //  • The only entitlement source is S.membership, written by a real billing integration when one exists, or by a test
 //    fixture (tests/fixtures/membership/*.json). Nothing here makes up a name, price, offer or date. A missing field
 //    says "Not shown in the app yet".
-//  • With no entitlement: "Membership details aren't available in the app yet. Ask QK." and the existing contact route.
+//  • With no entitlement: "Membership details aren't available in the app yet. Ask Muhammad." and the existing contact route.
 //  • "Change how often we check in" (S.contactPrefs, no price change) is separate from "Change my membership".
 //  • Membership is never shown on scores, rankings or coaching messages, and never changes because of a goal, a miss,
 //    a preference or a request for help (the goal-reached flow below leaves it exactly as it was).

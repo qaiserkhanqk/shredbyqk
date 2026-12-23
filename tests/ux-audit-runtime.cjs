@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // Runtime UX coverage audit (overnight UX audit, 18 Dec 2026). One command, synthetic people, every remote call mocked.
 //
 //   NODE_PATH=<node_modules with playwright> TZ=Asia/Dubai OUT=<dir> node tests/ux-audit-runtime.cjs     (npm run audit:ux)
@@ -317,7 +319,7 @@ async function main() {
           if (gate) { await ungate(); await p.evaluate(() => __shred.tab('today')).catch(() => {}); }
         } catch (e) { results.screens.push({ app: 'client', role, config: cfg.name, route: id, error: e.message.split('\n')[0].slice(0, 200) }); }
       }
-      // chrome taps once per config with taps: the five tabs, Me and Talk to QK from Home
+      // chrome taps once per config with taps: the five tabs, Me and Talk to Muhammad from Home
       if (cfg.tap && !cfg.fixture) {
         await home(); obsCtx.route = 'chrome';
         for (const sel of ['.tabs [data-tab=train]', '.tabs [data-tab=food]', '.tabs [data-tab=longevity]', '.tabs [data-tab=brain]', '.tabs [data-tab=today]', '#meBtn', '#talkBtn']) {

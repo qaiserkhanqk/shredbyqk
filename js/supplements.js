@@ -361,7 +361,7 @@ export function check(s = {}, c = {}) {
   if (rd.status === 'unclear') return out('unclear', `${where}. The app can't be sure of the dose "${String(s.dose).trim()}": ${rd.why}. Type it again as it reads on the label, with the unit, like ${k.unit === 'IU' ? '1000 IU' : `100 ${k.unit}`}.`);
   if (!d) return out('nodose', `${where}. Add the dose from the label to check it. The usual dose is ${k.used}.`);
   const amt = `${n(d.amount)} ${d.unit}`;
-  if (d.amount > max) return out('above', `${amt} is above the usual dose, which is ${k.used}.${studyTop ? ` For your weight, up to about ${n(studyTop)} mg has been used.` : ''}${k.overNote ? ' ' + k.overNote : ''} ${k.maxWhy || 'Ask QK, or your doctor or pharmacist, before staying at this dose.'}`);
+  if (d.amount > max) return out('above', `${amt} is above the usual dose, which is ${k.used}.${studyTop ? ` For your weight, up to about ${n(studyTop)} mg has been used.` : ''}${k.overNote ? ' ' + k.overNote : ''} ${k.maxWhy || 'Ask Muhammad, or your doctor or pharmacist, before staying at this dose.'}`);
   if (k.hi != null && d.amount > k.hi) return out('ok', `${where}. ${amt} is more than the usual dose (${k.used}).${k.noExtra ? ` Taking more than ${k.used} has not been shown to add benefit.` : ''}`, k.overNote || '');
   if (lo == null) return out('nodose', `${where}. The usual dose is ${k.used}. Add your weight in your profile to check your dose.`);
   if (d.amount < lo * 0.5 && k.id !== 'b12') return out('ok', `${where}. ${amt} is below the usual dose (${k.used}). Ask QK before changing your dose.`);

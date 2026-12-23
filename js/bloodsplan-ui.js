@@ -10,7 +10,7 @@ import * as BP from './bloodsplan.js';
 import * as OWN from './owner.js';
 import * as SUPP from './supplements.js';
 import { reportPlanHTML } from './bloods-report-plan-ui.js'; // "Your plan from this report" (23 Dec 2026)
-import { openAssistant } from './chatui.js'; // one support entry: Talk to QK (journey brief §2 step 10; #chatFab is retired, 20 Dec 2026)
+import { openAssistant } from './chatui.js'; // one support entry: Talk to Muhammad (journey brief §2 step 10; #chatFab is retired, 20 Dec 2026)
 
 const DEMO_KEY = 'qk_coach_bloodplan', LOCAL_ID = 'this-phone';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

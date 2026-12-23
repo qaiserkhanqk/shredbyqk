@@ -99,7 +99,7 @@ const LAB = `(() => {
     check('knee: right knee, the slider bends the drawing, legend and "not your knee" shown', k0 === '30' && await R("return r.querySelector('#labKnee svg').dataset.knee === '110' && /Right knee/.test(r.querySelector('#labKnee svg').getAttribute('aria-label')) && r.querySelectorAll('#labKnee .legend span').length === 5 && /does not show your knee/.test(r.querySelector('#labKnee').textContent)"));
     check('joined-up week: what the records show, the suggestion and its uncertainty', await R("const t = r.querySelector('#labWeek').textContent; return /Sleep averaged/.test(t) && /mood ratings/.test(t) && /not a finding/.test(t)"));
     await R("r.querySelector('#labWeek [data-c=accept]').click()");
-    check('joined-up week: "Use this plan" records the choice only; the plan is untouched', await p.evaluate(() => { const t = window.__shred.S.twin; return t.responses?.length === 1 && t.responses[0].choice === 'accept' && t.responses[0].signals.includes('sleep'); }));
+    check('joined-up week: "Save as my choice" (was "Use this plan" until 23 Dec 2026) records the choice only; the plan is untouched', await p.evaluate(() => { const t = window.__shred.S.twin; return t.responses?.length === 1 && t.responses[0].choice === 'accept' && t.responses[0].signals.includes('sleep'); }));
     const txt = await R("return [...r.querySelectorAll('.lab')].map(x => x.textContent).join(' ')");
     check('no banned or claim words in the lab sections', !BANNED.test(txt), (txt.match(BANNED) || [])[0]);
     for (const [id, name] of [['labStory', 'lab-story'], ['labTime', 'lab-timeline'], ['labMap', 'lab-muscle-map'], ['labKnee', 'lab-knee'], ['labWeek', 'lab-week']]) {

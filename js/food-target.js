@@ -1,5 +1,5 @@
 // One date-aware calorie target and one "eaten / left" figure for every reader (21 Dec 2026, QK 4.7 brief Batch 1
-// item 4). Reproduced on 2b12b641: the food screen (js/food.js dayT) gave 2,280 kcal on a training day, but Ask QK
+// item 4). Reproduced on 2b12b641: the food screen (js/food.js dayT) gave 2,280 kcal on a training day, but Ask Muhammad
 // (js/askqk.js mealAnswer) and the voice/chat food line (js/food.js chatFoodToday → js/assist.js) used the plain base
 // target (no training-day, bigger-meal or event change), so 2,280 − 650 = 1,630 on one screen and another number on the
 // next; none of the three checked "Hide calories", so a person who chose no calorie numbers still heard and read them.

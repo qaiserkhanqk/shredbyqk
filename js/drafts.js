@@ -14,7 +14,7 @@ const KEY = 'shred_drafts_v1', MAX_AGE = 7 * 864e5, MAX_LEN = 4000;
 
 /** Boxes whose text is kept, by element id. */
 export const FIELDS = {
-  chatText: 'message to your coach', doneNote: 'workout note', talkText: 'Talk to QK', jdNote: 'joint note', jrWhy: 'review request',
+  chatText: 'message to your coach', doneNote: 'workout note', talkText: 'Talk to Muhammad', jdNote: 'joint note', jrWhy: 'review request',
   clNote: 'note', foodSearch: 'meal', cnSummary: 'summary',
 };
 

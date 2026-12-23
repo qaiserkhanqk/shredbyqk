@@ -58,14 +58,19 @@ const view = (S, day = DAY, now = NOW) => {
   const ui = src('js/twin/twin-ui.js'), at = ui.indexOf('onRespond: (choice, co) =>'), body = at < 0 ? '' : ui.slice(at, ui.indexOf('\n    },', at));
   const line = ui.slice(0, at).split('\n').length;
   const writesPlan = /applyTime|applyToday|plan-ledger|LEDGER\.|PLAN\.|planChange|\.plan\b|timeCap|decision/i.test(body);
-  check('G01', '"Use this plan" changes eligible actual work (the handler writes through the plan service)', at >= 0 && writesPlan,
-    { file: 'js/twin/twin-ui.js', line, handlerFound: at >= 0, writes: (body.match(/host\.S\.[a-zA-Z.]+|t\.responses/g) || []), note: 'records the choice in S.twin.responses only; no plan, session or time cap is written' });
+  // 23 Dec 2026, deliberate change on QK's answer ("Rename it"): the button no longer says "Use this plan". It says
+  // "Save as my choice" and records the choice only. G01 now checks the promise and the action agree: either the label
+  // makes no claim to use or apply a plan, or the handler really writes the plan. A label that promises more fails.
+  const labSrc = src('js/twin/lab.js'), acceptLabel = labSrc.match(/\['accept', '([^']*)'/)?.[1] || '';
+  const claimsPlan = /\b(use|apply|start|switch to)\b.*\bplan\b/i.test(acceptLabel);
+  check('G01', 'the accept button never promises a plan change the handler does not make', at >= 0 && !!acceptLabel && (!claimsPlan || writesPlan),
+    { file: 'js/twin/lab.js', label: acceptLabel, claimsPlan, writesPlan, note: 'records the choice in S.twin.responses only; the label now says so' });
   // G02: containment that exists today: the words under the button say truthfully that the plan did not change.
   const lab = src('js/twin/lab.js');
-  check('G02', 'while it changes nothing, the words under "Use this plan" say the training plan is unchanged', /'Use this plan', 'Saved as your choice for this week\. Your training plan itself is unchanged/.test(lab), { found: lab.match(/'Use this plan', '[^']*'/)?.[0] || null });
+  check('G02', 'while it changes nothing, the words under the accept button say the training plan is unchanged', /\['accept', '[^']*', 'Saved as your choice for this week\. Your training plan itself is unchanged/.test(lab), { found: lab.match(/\['accept', '[^']*', '[^']*'/)?.[0] || null });
   // G02b: one tap, one record. A second tap on the same suggestion should not add a second record.
   const dedupes = /responses\.(some|find|filter)|already|opId/.test(body);
-  check('G02b', 'a second tap on "Use this plan" for the same suggestion is recorded once', dedupes, { file: 'js/twin/twin-ui.js', line, note: 'each tap appends a row to S.twin.responses (last 20 kept); nothing stops a duplicate' });
+  check('G02b', 'a second tap on the accept button for the same suggestion is recorded once', dedupes, { file: 'js/twin/twin-ui.js', line, note: 'each tap appends a row to S.twin.responses (last 20 kept); nothing stops a duplicate' });
 }
 {
   // G03: the service that owns today's actual work changes it once (duplicate tap, replay after a restart).

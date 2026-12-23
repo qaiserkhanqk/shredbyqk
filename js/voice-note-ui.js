@@ -1,4 +1,4 @@
-// Voice notes on the Talk to QK screen (master brief 23 Dec 2026, section 10 item 2). The rules are in js/voice-note.js;
+// Voice notes on the Talk to Muhammad screen (master brief 23 Dec 2026, section 10 item 2). The rules are in js/voice-note.js;
 // this file only does what its effects say: microphone, the phone's own audio store, the text box, the Send.
 //
 //   • Private by default ("Only you"). Nothing leaves the phone without the Send tap, and the line above Send names who gets it.
@@ -34,7 +34,7 @@ export function initVoiceNote(x) {
   X = x;
   globalThis.addEventListener?.('online', () => { try { retryQueued(); } catch (e) { console.warn('voice note', e); } });
   setTimeout(() => { try { if (online()) retryQueued(); } catch {} }, 4000);
-  // The microphone is never left on behind another screen: leaving Talk to QK, or the app going to the background, stops it.
+  // The microphone is never left on behind another screen: leaving Talk to Muhammad, or the app going to the background, stops it.
   globalThis.document?.addEventListener('visibilitychange', () => { if (document.hidden) leaveVoiceNote(); });
   globalThis.document?.addEventListener('click', e => { const g = e.target.closest?.('[data-go],[data-tab]'); if (g && note?.mic && (g.dataset.go || g.dataset.tab) !== 'talk') leaveVoiceNote(); }, true);
 }
@@ -170,7 +170,7 @@ function draw() {
     ${listHTML()}</div>`;
 }
 
-/** Draws the card into #voiceNoteCard (js/talk-ui.js puts that box on the Talk to QK screen) and wires it once. */
+/** Draws the card into #voiceNoteCard (js/talk-ui.js puts that box on the Talk to Muhammad screen) and wires it once. */
 export function renderVoiceNote() {
   const box = $('#voiceNoteCard'); if (!box || !X) return;
   if (!box.dataset.wired) {

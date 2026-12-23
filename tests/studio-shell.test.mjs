@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // QK Studio preview shell gate and tab mapping (js/studio-shell.js, 20 Dec 2026, QK Wellness Lab brief §02.5/§03).
 // The DOM side (five buttons, classic unchanged, deep links, urgent help, no overflow) is tests/studio-shell-ui.cjs.
 // Run: TZ=Asia/Dubai node tests/studio-shell.test.mjs
@@ -28,7 +30,7 @@ check('?studio=1 (the recording tool) does not change the look', studioChoice('?
 check('Studio is not stored by the URL preview', (() => { const s = mem(); studioChoice('?qkTheme=studio', s); return s.getItem(LAUNCH_KEY) === null; })());
 
 /* ---------- Five destinations on existing routes ---------- */
-// 21 Dec 2026: QK "reorder the tabs" — Studio uses his order, the same as classic; Coach is the Talk to QK button.
+// 21 Dec 2026: QK "reorder the tabs" — Studio uses his order, the same as classic; Coach is the Talk to Muhammad button.
 check('exactly five destinations, in QK\'s order', STUDIO_TABS.map(t => t.label).join() === 'Training,Nutrition,Home,Longevity,Mind');
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 check('every destination is an existing screen id', STUDIO_TABS.every(t => new RegExp(`<section class="screen[^"]*" id="${t.tab}"`).test(html)), STUDIO_TABS.map(t => t.tab).join());

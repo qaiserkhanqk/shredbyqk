@@ -2,7 +2,7 @@
 //
 // This file adds NO new engine. The specialists keep their own sums: js/brain-today.js decides the day, js/activity-gate.js
 // owns restrictions, js/plan-change.js and js/barrier.js own today-only changes, js/plan-ledger.js owns the versioned
-// record. This file joins what they already answered into ONE record that Home, the twin, Talk to QK, Training and the
+// record. This file joins what they already answered into ONE record that Home, the twin, Talk to Muhammad, Training and the
 // coach copy read, so no screen works out its own competing answer when it opens.
 //
 //   decide(S, facts)      the record: member, day, id, revision, base plan, input revisions, active restrictions,
@@ -232,7 +232,7 @@ export function forHome(d) {
   const m = d.minutes;
   return { restricted: d.restricted, line: d.restricted ? '' : m?.changedBy ? `Today: about ${m.today} min, your choice${m.planned ? ` (planned ${m.planned})` : ''}.` : '', undo: !!m?.changedBy && !d.restricted, alternative: d.alternative };
 }
-/** Talk to QK: the three questions a client can ask, answered from the record (never recomputed, never a model). */
+/** Talk to Muhammad: the three questions a client can ask, answered from the record (never recomputed, never a model). */
 export function forTalk(d) {
   if (!d) return null;
   const what = d.restricted ? 'Training is off today.' : d.primary.label || 'Open Training.';

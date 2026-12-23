@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // Voice notes, the journal's boundary and acceptance journey 13 on the real screens (master brief 23 Dec 2026, section 10
 // items 2 and 3; section 15 journey 13). WRITTEN ON 23 DEC 2026 AND NOT YET RUN: the build that wrote it was told not to
 // run browser tests. Run: node tests/voice-note-ui.cjs
@@ -49,7 +51,7 @@ const FAKES = () => {
     await p.click('#talkBtn'); await wait(p, 600);
 
     /* ---- the card: private by default ---- */
-    check('the voice-note card is on Talk to QK', await p.isVisible('#vnCard'));
+    check('the voice-note card is on Talk to Muhammad', await p.isVisible('#vnCard'));
     check('a new note is for "Only you"', /Only you\. It stays on this phone\./.test(await txt(p, '#vnWho')));
     check('with no coach connected there is no coach choice', !(await p.$('[data-vnto=coach]')));
     check('Record is the one filled button, at least 44 px', await p.evaluate(() => { const m = [...document.querySelectorAll('#vnCard .cta')]; return m.length === 1 && m[0].textContent.trim() === 'Record' && m[0].getBoundingClientRect().height >= 43.5; }));

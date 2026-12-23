@@ -1,8 +1,10 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // One date-aware meal figure for every reader (21 Dec 2026, QK 4.7 brief Batch 1 item 4).
 // Readers checked here: js/food-target.js (what the Food screen's dayT, Home's food line and chatFoodToday now call),
-// Ask QK from a meal (js/askqk.js) and the voice/chat food line (js/assist.js foodLine via its exported reply path).
-// Reproduced on 2b12b641: on a training day the Food screen's target included the training-day calories, Ask QK used
-// the base target, so "target − 650" differed between screens; with "Hide calories" on, Ask QK and voice still gave
+// Ask Muhammad from a meal (js/askqk.js) and the voice/chat food line (js/assist.js foodLine via its exported reply path).
+// Reproduced on 2b12b641: on a training day the Food screen's target included the training-day calories, Ask Muhammad used
+// the base target, so "target − 650" differed between screens; with "Hide calories" on, Ask Muhammad and voice still gave
 // calorie numbers. Synthetic person; "now" is Sunday 20 Dec 2026 13:00 Dubai (plan days Sun/Tue/Thu).
 // Run: NODE_PATH=… TZ=Asia/Dubai node tests/meal-figures-b14.test.mjs   (also TZ=Asia/Karachi)
 import * as A from '../js/askqk.js';
@@ -24,8 +26,8 @@ const num = s => +String(s).replace(/,/g, '');
   check('training day: the day target differs from the base target (the case that split the screens)', f.target.kcal !== base, `${f.target.kcal} vs ${base}`);
   check('training day: scheduled, not completed (kept apart)', f.target.scheduled === true && f.target.completed === false);
   const m = /Your day's target is ([\d,]+) kcal.*?([\d,]+) − 650 = ([\d,]+) kcal left/.exec(calcOf(meal(S)));
-  check('Ask QK: same target as the Food figure', m && num(m[1]) === f.target.kcal, calcOf(meal(S)));
-  check('Ask QK: target − 650 = left, the same left as the Food figure', m && num(m[3]) === f.left && f.left === f.target.kcal - 650, `${m?.[3]} vs ${f.left}`);
+  check('Ask Muhammad: same target as the Food figure', m && num(m[1]) === f.target.kcal, calcOf(meal(S)));
+  check('Ask Muhammad: target − 650 = left, the same left as the Food figure', m && num(m[3]) === f.left && f.left === f.target.kcal - 650, `${m?.[3]} vs ${f.left}`);
   const v = String(assistAnswer('food', { food: { target: { kcal: f.target.kcal, protein: f.target.protein }, eaten: { kcal: f.eaten.kcal, protein: f.eaten.protein, count: 1 } } }, 'en')?.reply || '');
   check('voice/chat: says the same left figure', v.includes(f.left.toLocaleString('en-GB')), v); }
 // 2. Rest day (Monday 21 Dec, planned target only, nothing eaten).
@@ -42,21 +44,21 @@ const num = s => +String(s).replace(/,/g, '');
 // 4. A planned event on the day moves the target the same way for every reader.
 { const S = S0(); S.food.events = [{ id: 'e1', day: TODAY, label: 'Wedding', extra: 500 }];
   const f = FT.dayFoodFigures(S, TODAY, NOW), m = /Your day's target is ([\d,]+) kcal/.exec(calcOf(meal(S)));
-  check('event: Ask QK uses the event-adjusted target', m && num(m[1]) === f.target.kcal, `${m?.[1]} vs ${f.target.kcal}`); }
+  check('event: Ask Muhammad uses the event-adjusted target', m && num(m[1]) === f.target.kcal, `${m?.[1]} vs ${f.target.kcal}`); }
 // 5. A meal edit changes every reader at once (read at answer time).
 { const S = S0(); const before = FT.dayFoodFigures(S, TODAY, NOW).left; S.food.log[0].kcal = 700;
   const after = FT.dayFoodFigures(S, TODAY, NOW).left, m = /= ([\d,]+) kcal left/.exec(calcOf(meal(S)));
-  check('meal edit: left drops by 50 and Ask QK agrees', after === before - 50 && m && num(m[1]) === after, `${before} → ${after}, askqk ${m?.[1]}`); }
+  check('meal edit: left drops by 50 and Ask Muhammad agrees', after === before - 50 && m && num(m[1]) === after, `${before} → ${after}, askqk ${m?.[1]}`); }
 // 6. Unknown portion: counted as unknown, never as zero, and said.
 { const S = S0(); S.food.log.push({ id: 'm2', at: NOW - 2 * H, meal: 'Snack', name: 'Homemade dish', kcal: null, unknown: ['homemade dish'] });
   const f = FT.dayFoodFigures(S, TODAY, NOW), a = meal(S, 'm2');
   check('unknown portion: total is the known part, flagged incomplete', f.eaten.kcal === 650 && f.eaten.complete === false && f.eaten.unknown === 1);
-  check('unknown portion: Ask QK says only the known part is counted', /only the known part/.test(allText(a))); }
-// 7. A past day: the app keeps no record of that day's target, so the figure is marked estimated and Ask QK says so.
+  check('unknown portion: Ask Muhammad says only the known part is counted', /only the known part/.test(allText(a))); }
+// 7. A past day: the app keeps no record of that day's target, so the figure is marked estimated and Ask Muhammad says so.
 { const S = S0(); S.food.log.push({ id: 'old', at: new Date(2026, 11, 17, 13).getTime(), meal: 'Lunch', name: 'Daal chawal', kcal: 520, protein: 18 });
   const f = FT.dayFoodFigures(S, '2026-12-17', NOW);
   check('past day: target marked estimated', f.target.estimated === true);
-  check('past day: Ask QK says the old target was not kept', /keeps no record of the target you had on that day/.test(allText(meal(S, 'old'))), allText(meal(S, 'old'))); }
+  check('past day: Ask Muhammad says the old target was not kept', /keeps no record of the target you had on that day/.test(allText(meal(S, 'old'))), allText(meal(S, 'old'))); }
 // 8. Date change: a meal logged at 23:50 belongs to that date, not to the next day's target.
 { const S = S0(); S.food.log.push({ id: 'late', at: new Date(2026, 11, 19, 23, 50).getTime(), meal: 'Snack', name: 'Chai', kcal: 120, protein: 4 });
   check('date change: 23:50 meal counts on its own day only', FT.dayFoodFigures(S, '2026-12-19', NOW).eaten.kcal === 120 && FT.dayFoodFigures(S, TODAY, NOW).eaten.kcal === 650); }
@@ -65,8 +67,8 @@ const num = s => +String(s).replace(/,/g, '');
   const f = FT.dayFoodFigures(S, TODAY, NOW);
   check('hidden: no calorie fields at all', f.visible === false && f.target === null && f.left === null && !('kcal' in f.eaten), JSON.stringify(f));
   const a = meal(S);
-  check('hidden: Ask QK has no kcal anywhere', !/kcal|calorie target|\b650\b/i.test(JSON.stringify(a.sections.record) + JSON.stringify(a.sections.calc)), allText(a.sections));
-  check('hidden: Ask QK still gives protein', /32 g protein/.test(allText(a)));
+  check('hidden: Ask Muhammad has no kcal anywhere', !/kcal|calorie target|\b650\b/i.test(JSON.stringify(a.sections.record) + JSON.stringify(a.sections.calc)), allText(a.sections));
+  check('hidden: Ask Muhammad still gives protein', /32 g protein/.test(allText(a)));
   const S2 = S0(); S2.profile.noCalories = true;
   const v = String(assistAnswer('food', { food: { hidden: true, target: null, eaten: { protein: 32, count: 1 } } }, 'en')?.reply || '') + String(assistAnswer('food', { food: { hidden: true, target: null, eaten: { protein: 32, count: 1 } } }, 'ur')?.reply || '');
   check('hidden: voice/chat says meals only, no calorie number (English and Urdu)', /1 meal logged today/.test(v) && !/\d\s*kcal|کیلوریز باقی/.test(v), v);

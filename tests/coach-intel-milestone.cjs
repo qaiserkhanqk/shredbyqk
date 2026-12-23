@@ -1,7 +1,9 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // First milestone demo (QK coaching-intelligence brief, 17 Dec 2026, "First milestone and owner evidence").
 // A seeded FICTIONAL user ("Layla Test") in the real app replays: a changed preference (client-visible correction), a
 // forgotten memory (gone from the screen and from storage), a declined suggestion ("That's wrong", not suggested again),
-// the four Talk to QK modes with safety first, a support promise that stays open, and two membership views (none, and a
+// the four Talk to Muhammad modes with safety first, a support promise that stays open, and two membership views (none, and a
 // test fixture) with the same support language and separate check-in settings. Screenshots: docs/coach-intel/milestone/.
 // Run: NODE_PATH=<playwright> AXE_PATH=… node tests/coach-intel-milestone.cjs
 const { launch, finishSignUp } = require('./browser.cjs');
@@ -40,13 +42,13 @@ const store = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1
   const b = await launch(), all = [];
   try {
     const A = await client(b, 'no-membership', null); all.push(A); const p = A.p;
-    // Talk to QK is on every core screen.
+    // Talk to Muhammad is on every core screen.
     for (const tab of ['today', 'train', 'food', 'health']) {
       await p.evaluate(t => document.querySelector(`.tabs [data-tab="${t}"]`)?.click(), tab); await p.waitForTimeout(250);
-      check(`"Talk to QK" is visible on ${tab}`, await p.isVisible('#talkBtn'));
+      check(`"Talk to Muhammad" is visible on ${tab}`, await p.isVisible('#talkBtn'));
     }
     await p.click('#talkBtn'); await p.waitForTimeout(400);
-    check('Talk to QK opens with the four modes and Help now first', /Just listen.*Help me decide.*Change my plan.*Talk to a person/.test(await text(p, '#talkModes')) && /Help now/.test(await text(p, '#talkSafety')));
+    check('Talk to Muhammad opens with the four modes and Help now first', /Just listen.*Help me decide.*Change my plan.*Talk to a person/.test(await text(p, '#talkModes')) && /Help now/.test(await text(p, '#talkSafety')));
     // Just listen.
     await p.fill('#talkText', 'This week has been a lot and I just want to say it.'); await p.click('#talkSend'); await p.waitForTimeout(300);
     const L = await text(p, '#talkReply');
@@ -143,7 +145,7 @@ const store = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1
       await p.addScriptTag({ path: process.env.AXE_PATH });
       await p.click('#talkBtn'); await p.waitForTimeout(300);
       const v = await p.evaluate(async () => (await axe.run(document.querySelector('#talk'), { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(x => `${x.id}(${x.nodes.length})`));
-      check('Talk to QK screen: no WCAG A/AA violations (axe)', !v.length, v.join(' '));
+      check('Talk to Muhammad screen: no WCAG A/AA violations (axe)', !v.length, v.join(' '));
       await p.click('#meBtn'); await p.waitForTimeout(300); await p.evaluate(() => { document.getElementById('memberCard').open = true; document.getElementById('rememberCard').open = true; });
       const w = await p.evaluate(async () => (await axe.run({ include: [['#memberCard'], ['#rememberCard']] }, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(x => `${x.id}(${x.nodes.length})`));
       check('Membership and What QK remembers: no WCAG A/AA violations (axe)', !w.length, w.join(' '));

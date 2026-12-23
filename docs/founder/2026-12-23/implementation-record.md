@@ -77,15 +77,22 @@ Effort: S is under a day, M is one to three days, L is more.
 | Changing distress patterns from helper-written phrases | Needs a qualified reviewer first |
 | Switching on urgent-lab workout holds by threshold | A clinical rule; cautious warning already shows |
 
-## Questions only QK can answer
+## The eight questions: answered by QK on 23 Dec 2026
 
-1. **Faith card on Home.** It shows unless hidden. Your rule says faith features are opt-in. Should a new client see it before choosing?
-2. **Two assistant names.** "QK" and "Muhammad" do overlapping jobs. Keep both?
-3. **"Use this plan"** on the twin page: rename, or make it change the plan?
-4. **"Talk out loud"** is dictation plus read-aloud, not live voice. Rename?
-5. **Which name did you mean by "Weltrai"?** WellTra.AI (face-video pulse) or Twellr (Dubai skin matching, waitlist only)?
-6. **"Irregular periods" logged from the skin screen** is stored with skin notes, not the cycle diary. Is that right?
-7. **Rehab emergency line says "Call 999 or go to A&E"** (`js/rehab.js:181`). That is UK wording. In Pakistan the ambulance is 1122 and in the UAE 998. It is signed-off rehab wording, so I did not change it. Should it use the person's country from the app's own emergency table?
-8. **Vision-loss line quotes the NHS "call 999"** (`js/senses.js:70`). Same question.
+| # | Question | QK's answer | What was done |
+|---|---|---|---|
+| 1 | Faith card on Home: shown to a new client before they choose? | "Show, with a hide button." | No change. The card shows; the client can hide it. |
+| 2 | Two assistant names, "QK" and "Muhammad"? | One name: Muhammad. "QK" only where a real person is meant. | "Talk to QK" is now "Talk to Muhammad" and "Ask QK" is "Ask Muhammad" on every screen. "Ask QK before changing your dose" and the membership line stay, because they mean you. |
+| 3 | "Use this plan" on the body review page? | Rename it. | The button now says "Save as my choice". It still records the choice only, and the line under it still says the plan is unchanged. |
+| 4 | "Talk out loud"? | Rename to "Speak and listen". | Done in both places. |
+| 5 | Which product is "Weltrai"? | WellTra.AI. | The research and the comparison now say so. Twellr stays in the list as a separate product. |
+| 6 | "Irregular periods" logged from the skin screen is kept with skin notes, not the cycle diary. Right? | "The intelligence should understand this… if her menstrual cycle is not taking care of that, that would be a problem." | The saved screen now offers "Tell my cycle diary". Her tap passes on one answer (cycles are irregular). The diary asks its own permission first if she has not used it, then marks its period estimates as low confidence, using its existing rule. Nothing is copied without her tap. No new medical rule was added. |
+| 7 | Rehab emergency line says "Call 999 or go to A&E". Use the person's country? | Use the country's number. | **My question was wrong.** On checking the code, the rehab line already uses the person's country: 998 in the UAE, 1122 in Pakistan. "999 or A&E" is only shown to someone in the UK. No change was needed. |
+| 8 | Vision-loss line quotes the NHS "call 999". Same? | Use the country's number. | **Same correction.** The instruction the person sees already says "998 in the UAE, 1122 in Pakistan". The "999" text is the NHS source note behind it, not the instruction. No change was needed. |
+
+Still open after these answers (not asked yet):
+
+- The skin and hair screen shows the "Periods" choice to every member, including men. Should it show only where the Cycle switch is on?
+- The assistant can be renamed by the member in Settings. The top button always says "Talk to Muhammad". Should it follow the chosen name?
 
 Fixed without asking, because it was a plain error against the app's own table: the UAE heat warning said "call 999" (police); it now says 998 (ambulance).

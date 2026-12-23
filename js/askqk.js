@@ -1,5 +1,5 @@
-// "Ask QK" from an item (QK Wellness Lab brief §11, 20 Dec 2026): a meal, an exercise, a result or a check-in opens the
-// same Talk to QK screen with a short answer about that one item. Pure: no DOM, network or clock reads (pass `now`).
+// "Ask Muhammad" from an item (QK Wellness Lab brief §11, 20 Dec 2026): a meal, an exercise, a result or a check-in opens the
+// same Talk to Muhammad screen with a short answer about that one item. Pure: no DOM, network or clock reads (pass `now`).
 //
 // What is passed and what is read:
 //   • The button passes only a reference: { kind, id, account }. Never a value, a name or a note. `id` is the record's
@@ -154,7 +154,7 @@ export function answer(S, ref, { uid = null, now = Date.now(), allowSensitive = 
 export const traced = ans => (ans?.sections?.record || []).every(l => l && fin(l.at) && !!l.date && !!l.source);
 
 /* ---------- Leaving and coming back to the same item ---------- */
-/** The unsaved inputs on a screen, so returning from Ask QK restores them exactly (pure over a list of fields). */
+/** The unsaved inputs on a screen, so returning from Ask Muhammad restores them exactly (pure over a list of fields). */
 export function snapshotFields(fields = []) {
   const out = [];
   for (const f of fields) { if (!f?.key) continue; out.push({ key: f.key, value: f.checked != null && (f.type === 'checkbox' || f.type === 'radio') ? !!f.checked : String(f.value ?? '') }); }

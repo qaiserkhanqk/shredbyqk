@@ -1,4 +1,6 @@
-// "What QK remembers" (js/remember.js), promises, Talk to QK (js/talk.js) and Membership (js/membership.js).
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
+// "What QK remembers" (js/remember.js), promises, Talk to Muhammad (js/talk.js) and Membership (js/membership.js).
 // Run: NODE_PATH=… TZ=Asia/Dubai node tests/remember.test.mjs   (also TZ=Asia/Karachi)
 import * as R from '../js/remember.js';
 import * as T from '../js/talk.js';
@@ -125,7 +127,7 @@ const fresh = () => ({ profile: { name: 'Sara' } });
   check('the same request is one promise, not many', (R.syncSupportPromise(S2, T0 + 2 * H), S2.remember.records.filter(r => r.type === 'promise').length === 1));
 }
 
-// --- Talk to QK ---
+// --- Talk to Muhammad ---
 {
   const listen = T.respond('listen', 'Work has been a lot and I just need to say it');
   check('Just listen: acknowledges, no suggestions, no questions, no fixes', !listen.suggestions.length && !listen.questions.length && !listen.offers.length && !listen.handoff && /Thank you for telling me/.test(listen.lines.join(' ')) && !/\b(try|should|could|why not|consider|plan)\b/i.test(listen.lines.join(' ')));

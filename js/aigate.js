@@ -1,6 +1,6 @@
 // Adults only for anything the app sends to an AI server (owner decision, 9 Dec 2026).
 // The AI servers (tools/food-vision-server.mjs, tools/chat-assistant.mjs) run Google Gemini by default, and Google's
-// Gemini API terms bar users under 18. So food-photo recognition, menu and label reading, "Ask QK's AI", Muhammad's
+// Gemini API terms bar users under 18. So food-photo recognition, menu and label reading, "Ask Muhammad's AI", Muhammad's
 // AI replies and his server voice are allowed only when the person is known to be 18 or over. Age unknown = not allowed.
 // Search, barcode, voice typing (the phone's own) and manual logging never go to Gemini and stay on for everyone.
 //

@@ -28,7 +28,7 @@ export function studioChoice(search = '', storage = globalThis.localStorage) {
 
 /** The five Studio destinations, on the existing route ids. 21 Dec 2026, QK: "reorder the tabs" — his order,
  *  the same as the classic bar: Training and Nutrition on the left, Home in the middle, Longevity and Mind on the right.
- *  Coach is not a tab: "Talk to QK" at the top of every screen opens it, as in the classic look. */
+ *  Coach is not a tab: "Talk to Muhammad" at the top of every screen opens it, as in the classic look. */
 export const STUDIO_TABS = Object.freeze([
   { tab: 'train', label: 'Training' },
   { tab: 'food', label: 'Nutrition' },
