@@ -1,0 +1,592 @@
+QK WELLNESS LAB
+CLAUDE CODE MASTER TASK
+Worldwide competitor research, one digital twin and a simpler mobile app
+
+Work in qaiserkhanqk/shredbyqk. I am Qaiser Khan, the founder. This is a research, product design, implementation and verification assignment. Research before changing code. Then make the supported changes in an isolated development branch or worktree. Keep going through testing, evidence and a founder report. A document alone will not finish the engineering work.
+
+My aim is to give each client a private human performance team on a single phone. Pakistan comes first, followed by the UAE. Design for someone without a watch, ring, external sensor, second phone or paid hardware. Optional devices must never become a requirement for the core experience. Make the app exceptionally easy for a beginner and deep enough for an athlete and a coach.
+
+My priority is the digital twin, including behaviour, skin and hair, menstrual health, nutrition, mental wellbeing, training, sleep, sports and rehabilitation. Accuracy, privacy and scientific honesty take precedence over feature count. No unsupported measurement may drive a decision.
+
+Read this entire task before starting. Sections 01 to 05 cover the existing product, research and integrations. Sections 06 to 11 describe what to connect and how it should feel. Sections 12 to 16 define regressions, science, execution, testing and delivery. Appendix A is the coverage checklist. Appendix B contains research leads. Run this as one coherent programme of work, in independently testable stages.
+
+A successful client can answer three questions within seconds.
+
+• What should I do today?
+• Why is that right for me?
+• Can I change it without losing my progress?
+
+I want QK to earn leadership in each department. Compare it honestly with the strongest products for each task. State where we lead, match, trail or lack evidence. An impressive feature count, a polished animation, a provider claim and a successful unit test each answer different questions. Never use one as proof of another.
+
+
+01   Establish the current truth before writing code
+
+1. Read repository instructions, build guidance, flags, release gates, latest audits, experiment logs and open work. Inspect git status, active branch, remotes, recent commits, merge bases and any accessible pull requests. Record the exact SHA, date, web cache version, native build and checked out branch. Distinguish newest development branch, intended release candidate, main, public deployment and installed build. Verify what is accessible and label the rest unknown. Do not assume the newest timestamp identifies the intended integration base.
+
+2. The previous comparison used claude/five-star at bde0e703d53006b3be0e26194003a6176f908701, web cache v322 on 23 December 2026. Recheck this against claude/integrate, Studio work, the current checkout and newer branches. Review overlapping fixes before implementing. Where a newer candidate exists, rebase the analysis on its actual code and preserve the historical regression cases. If the intended base is ambiguous, work on an isolated candidate from the best supported base, explain that choice and keep alternate work intact.
+
+3. Protect other people's work. Do not reset, clean, overwrite, force push, rewrite history or silently merge branches. Keep all changes reviewable and reversible. Use local fixtures and disposable services. No production changes, public deployment, real messages, user recruitment, purchases, real health data, external uploads of repository content, or activation of unapproved medical features. Make no new commitments to vendors. Work locally without waiting for approval for routine reversible work.
+
+4. Baseline the app before changing it. Use the lockfile, supported runtime and real test commands. Capture screenshots, first launch and warm timings, network requests, errors, route and control inventories, feature flags, permission states and baseline failures. Use identical fixtures on the same environment for the final comparison. Keep screenshots synthetic. Record which parts were tested on physical devices, emulators or browsers.
+
+5. Build one inventory covering client and coach views, onboarding, settings, guest and signed in routes, voice, shortcuts, deep links, offline flows, server functions, native bridges, watch, reports, notifications, entitlements, background jobs and deleted or revoked states. Use tools/ux-audit and existing catalogues if present. Trace a feature from a visible entry point through its actual production handler to calculation, save, reload, sync, undo, export and deletion where applicable.
+
+6. Give each feature one row with a stable ID, user job, screen and route, production modules and functions, data owner, permissions, default status, device requirements, current tests, actual behaviour, competitor, remaining gap and release decision. Distinguish working and reachable, partial, flagged off, prototype, dead path, broken, missing and unverified. A module in cache or a passing isolated test does not prove a client can use it.
+
+7. For every change, identify the existing module that should own it. Choose one primary action from keep, connect, repair, simplify, integrate, build, defer or retire. Cite code paths and explain why a new dependency, service, schema or screen is needed. Search synonyms and old names before adding anything. Extend one existing path whenever feasible. No parallel recommendation engines, duplicate daily scores, second diary, competing routers, second chatbot, second onboarding or replacement design system. Do not erase working specialist depth to simplify Home.
+
+8. If the optional companion files are present, use QK-Feature-Baseline.csv and QK-Research-Sources.csv as historical leads and QK-Launch-Checks.mjs and QK-Twin-Checks.mjs as independent regression examples. This brief also works without them. No missing attachment is a reason to stop. Recreate equivalent failing fixtures if required.
+
+Assign parallel research and review tasks if agents are available. Have one lead own integration and resolve disagreements. Give contributors separate files or read only investigations until ownership is clear. Without agents, complete the same work in sequence. Preserve an initial snapshot. Keep a short progress ledger with evidence, decisions and remaining work so a later session can resume without repeating completed work.
+
+
+02   Research the world before deciding what to build
+
+Search the live web yourself. Read primary product documentation, help centres, regional app listings, developer portals, integration terms, privacy policies, published validation and independent comparative studies. Use current sources in the original language where helpful, especially Chinese, Japanese, Korean, Urdu, Hindi and Arabic. Cover Pakistan, the UAE and wider Gulf, China, Japan, India, South Korea, the US, Canada, the UK, Australia and relevant European markets. Find additional leaders where the named list leaves a material gap. Include low cost local alternatives. Verify names and avoid similarly named products.
+
+Do not upload our code or client examples to public tools. Use public information and authorised test environments with synthetic scenarios. Respect access restrictions. Do not copy a competitor's assets, proprietary scoring logic, private interfaces, clinical content, code, names or screen designs. Learn the user task and design an original QK solution.
+
+Research each of the ten priority products individually. Use at least two useful sources per product where available. Seek independent evidence for accuracy, clinical outcomes or safety. Record the URL, page title, market, platform, plan, access date, publication date where available and exactly what each source establishes. Follow links and verify current availability. Distinguish observed in a hands on test, documented by provider, independently evaluated, inferred, unavailable and unknown. Do not claim hands on access from marketing material. Never invent an API, price, technical ability, partnership or benchmark. If internet access is genuinely unavailable, mark research incomplete and continue all safe repository and testing work.
+
+For every priority product deliver one compact comparison containing the following.
+
+• Its strongest client job and the exact sequence from first use through a repeat visit, correction, interruption or exit.
+• What QK already has, what is better, what is missing, what is duplicated, and a working code or UI reference.
+• A comparable task with identical inputs, outcome measures, supported platforms and evidence limits. Separate tests of QK from untested competitor claims.
+• The single most valuable idea to adopt, one thing to avoid and why. State precisely what will change on the QK screen.
+• Whether to improve our own code, license data, use a verified SDK or API, offer a file import or defer. Give the fallback, owner, cost, permissions, test and release criteria.
+• A verdict of ahead, comparable, behind or unknown for each task. A product may lead one task and trail another. Include confidence and what would change the verdict.
+
+An expert review can assess workflow design. Reserve numerical performance or accuracy rankings for comparable measurements. Never award QK 4.8 out of 5 because it has the requested list of features.
+
+
+03   The ten mandatory deep comparisons
+
+Comparison 01   Healthify / HealthifyMe, HealthifySnap and Ria
+Study meal photography, recognition of multiple dishes, portions, voice, barcode, confirmation, correction, planning and conversational coaching. Inspect QK's food photo, bowl, barcode, text, recipe and coach paths. Can a person correct one item once, immediately see the new totals and have the coach use the correction? Compare 100 weighed local meals when lawful reference data exist, including mixed plates, gravies, variable oil, obscured dishes and leftovers. Report item omissions, grams, energy and protein errors, correction time and refusal rates. Without weighed ground truth, supply a collection protocol and mark accuracy unverified.
+
+Comparison 02   Calorify, Pakistan
+Identify the correct Pakistani product. Study household units, local home and street dishes, restaurants, serving controls, provenance and repeat logging. Test roti sizes, katori volumes, a half plate, chai, takeaway portions, Ramadan meals and repeat breakfast. Compare time, taps, search misses and how confidence changes between a label, a measured recipe and an estimate. Check rights to reuse data before any import.
+
+Comparison 03   Zauq / zauq.ai
+Study English, Urdu, Roman Urdu, mixed speech, Hindi and Arabic where supported. Test oil and ghee, individual versus shared items, serving edits, recipe splits, restaurant food, a photo followed by a correction and a voice note that changes yesterday's log. Try “Aaj do roti, aadhi katori daal, chicken karahi aur do cup chai.” Follow with “Karahi teen logon ne share ki, roti sirf meri thi.” Ask about the user's share when unclear. Never divide the individual roti or silently drop an unrecognised item.
+
+Comparison 04   Cronometer
+Study nutrient coverage, reference databases versus labels, recipe yield, cooked versus raw weight, nutrient units, source transparency, custom foods and supplements. Compare like nutrients, units and populations. Audit QK's historical 19 micronutrients against the requested 29 nutrient roadmap. Define the actual 29 with the relevant reviewer. Do not compare a micronutrient count with a total nutrient count or populate fields without data. Preserve the difference between missing, measured zero, estimated and below detection. Require explicit coverage and uncertainty before suggesting a gap.
+
+Comparison 05   Wysa
+Study listening, structured coping, distress recognition, visible immediate help, boundaries, offline behaviour, privacy and professional support. Assess the support journey in English, Urdu and Roman Urdu with a qualified local reviewer. Test direct and indirect wording, typos, voice transcription errors, code switching, ambiguous language, negations and third person statements. No simulated emergency contacts or messages should reach real services. Do not infer that a competitor supports every language. Record unsupported languages separately.
+
+Comparison 06   Headspace and Ebb
+Study short guided content, breathing, stress management, winding down, sleep preparation, journaling, reflection, compassionate return and appropriate escalation. Trace an overwhelmed client from one tap through a short voluntary exercise, an optional helpfulness question and the next visit. Compare time to relief content, ability to stop, safety review, privacy, language and accessibility. Design original, reviewed content. Never reward distress disclosure or imply that an AI response came from a therapist.
+
+Comparison 07   Hinge Health
+Study phone placement, suitability checks, motion tracking, immediate feedback, pain check ins, therapist oversight, home exercise, stop rules, progress reports and reassessment. Compare what can be done with an ordinary phone and what depends on a programme or a professional. Replay valid, obscured and incomplete repetitions. Measure false praise, missed priority corrections, tracking failures, response time and prohibited progressions. Keep clinician assigned rehabilitation separate from general gym coaching.
+
+Comparison 08   CricHeroes
+Study match capture, scorecards, batting, bowling, fielding, roles, trends, squads and coach reports. Compare one batter and one fast bowler over three fixtures. Test correction of an over or innings, a missing match and a role change. Separate authoritative match statistics, self reports, camera estimates and training records. Demonstrate how a confirmed correction could change the next practice without falsifying history. Prefer authorised score import or simple manual capture to recreating a full scoring platform unless that is the strongest unmet user need.
+
+Comparison 09   Asleep
+Investigate the actual SDK and service, microphone requirements, overnight lifecycle, on device processing versus server work, data sent, retention, deletion, cost, regional rights, noise, shared bedrooms, fan or AC, intermittent internet, permission denial, battery and report confidence. Compare against a simple sleep diary, optional health imports, Sleep Cycle and Oura. Check independent validation for each claim against the relevant reference method. A phone only pathway must work with the microphone off. Do not introduce recording by default, present uncertain stages as measurements or claim a sleep disorder diagnosis.
+
+
+Comparison 10   Weltrai / WellTra.AI, face camera technology
+Treat WellTra.AI as the closest verified match to the name supplied. Verify the product against its official pages and the UAE App Store listing for ABKO Group. Research its contactless facial video workflow and advertised SDK, regional access, pricing, processing location, independent per metric validation and precise licence scope. Compare it to QK's current phone measurements. Separate its face video workflow from skin and scalp analysis. If it proves to be a different product, keep the founder's intended name unresolved and document the distinction. Perform the dedicated dermatology comparisons in section 08 with the same depth.
+
+
+04   Research the full field, one meaningful decision per named reference
+
+Include each name below in the evidence matrix. Verify the exact product identity and current status. These are a mix of competitors, component suppliers, platforms, published methods and standards. Classify them correctly. For each, record a practical lesson, a QK counterpart, evidence, feasibility and a decision, even if that decision is to leave it out. Go deeper on any candidate that could materially outperform QK.
+
+• Home, navigation and habits. Apple Fitness, Keep from China, Tiantian Jump Rope / 天天跳绳, Strava, Finch and ABC Trainerize. Compare onboarding, guided activity, accessible summaries, pause, challenges and coach follow up.
+• Strength and endurance. Fitbod, Hevy, Runna and TrainingPeaks. Compare equipment constraints, progression, supersets, rest timers, fatigue, pace, load, substitutions and planned versus completed work.
+• Movement and rehabilitation. Sportip Pro from Japan, Model Health / ModelHealth, OpenCap, OpenCap Monocular, OpenSim, MediaPipe Pose Landmarker, Kemtai, Sency and Physitrack. Verify similarly named providers. Compare capture protocols, one versus multiple cameras, allowed movements, minimum hardware, repeatability, validated outputs, offline operation, clinician integration and commercial rights. Check Meta SAM 3D or other reconstruction tools only for a documented fit. Segmentation, a body mesh, pose and validated biomechanics are different tasks.
+• Food, digestion and supplements. Asken / あすけん, Boohee / 薄荷健康, MacroFactor, LogMeal, FatSecret Platform, Indian Nutrient Databank (INDB), USDA FoodData Central, NIH Dietary Supplement Label Database (DSLD) and mySymptoms. Verify local recipe and redistribution rights as well as lookup quality.
+• Mind, cognition and sleep. Awarefy, BrainCheck, Oura, Sleep Cycle and WHOOP. Check what depends on specialist hardware, professional interpretation or particular populations.
+• Menstrual and reproductive health. Clue, Clue Connect, Flo and Natural Cycles. Compare corrections, irregular cycles, symptom tracking, optional sharing, revocation, life stages and the actual evidence or device requirements for each estimate.
+• Blood reports and longevity. Function Health, InsideTracker and Levels. Evaluate patient matching, units, repeat labs, follow up, corrections and clinician review. Consult HL7 FHIR Observation, MedlinePlus, MedlinePlus Genetics, the original Phenotypic Age / PhenoAge research and DunedinPACE literature as distinct references. Verify which assays each method needs. Do not manufacture a score from unavailable inputs.
+• Skin, hair and senses. Perfect Corp / YouCam skin and hair tools, hearWHO and WHOeyes. Compare guided capture, quality control, repeatability, required equipment and how limitations are communicated.
+• Optional spiritual wellbeing. Quran.com and Muslim Pro. Study user selected local prayer schedules, voluntary reflection and respectful routines. Preserve existing user choices. Keep faith activity separate from health risk, ranks and coach reports.
+• Devices and interoperability. Apple Health, HealthKit, Apple Watch, Android Health Connect, Google Fit migration where relevant, Fitbit, Garmin, Oura, WHOOP and Terra. Check current platform access, permissions, read and write ownership and duplicate prevention. No device required.
+• Compare current Apple and Google distribution, deletion, data handling, health app and claims guidance for the intended channels. Check accessibility, offline web and release documentation, including WCAG, MDN, web.dev and GitHub Actions. Route jurisdictional conclusions to qualified Pakistan and UAE reviewers.
+
+
+05   Make integration a business and engineering decision
+
+For each named competitor give one explicit integration verdict. Studying a product is not permission to embed it. Prefer an original QK workflow when the advantage comes from usability. Prefer integration only for a verified capability, dataset or measurement that improves a defined outcome. Keep the decision logic, personalisation and member relationship inside QK.
+
+A. List every viable connection as an official API, embeddable SDK, platform bridge, licensed dataset, authorised file import, handoff, partner enquiry or no verified route. Cite the exact documentation and terms. When partner access is unknown, say so and prepare the questions without sending them. Do not reverse engineer private services, assume data reuse rights or scrape user records.
+
+B. For serious candidates, document platform and wrapper compatibility, camera count, permissions, inputs, output schema, units, confidence, local or cloud processing, identity mapping, language, regional availability, consent, data residency, retention, deletion, offline behaviour, latency, battery, reliability, rate limits, version support and contract exit. Specify what happens when the vendor fails or the client opts out.
+
+C. Give a realistic monthly comparison for 100, 1,000 and 10,000 active clients. Include fixed fees, SDK minimums, per scan or minute costs, model input and output, retries, storage, bandwidth, reviewer time and support. Separate text, asynchronous notes, spoken replies and live voice. Show low, typical and high utilisation with formulas, currency and dated sources. Mark quote required where pricing is unavailable. Never assume an integration is free or invent zero cost.
+
+D. Produce a shortlist by impact, evidence, risk, time, total cost and ease of leaving. Start with no replacement as the control. Compare Kemtai and Sency with the existing pose path, LogMeal and FatSecret with QK's existing meal paths, Asleep with the diary and health imports, and Perfect Corp with guided repeat photography. Assess Physitrack where a clinician actually participates. For every proposed pilot define a primary metric, minimum meaningful improvement and safety limits before measuring.
+
+E. For the strongest justified pilot, implement a narrow optional adapter with a synthetic fixture, schema checks, timeout, request deduplication, deletion, revocation and a visible fallback. Use the existing abstraction if one exists. Make zero live calls without authorised credentials and an approved data route. Mock success is not production integration. If no vendor is justified, demonstrate the internal improvement and record the decision. Do not add a stack of overlapping SDKs.
+
+
+06   Make the digital twin the centre of intelligence
+
+The client should interact with one coordinated personal plan. The twin should understand the person's goals, circumstances, choices, constraints and results over time. It should explain the most important decision, let the client change it, and follow the outcome. A 3D body can help someone understand a real record. The application must still work with graphics, microphone and internet unavailable.
+
+Start by tracing these v322 landmarks. Verify their current names and production calls before changing them.
+
+• js/brain-today.js and decideToday(), brain-signals.js, brain-rules.js, brain-hooks.js, brain-outcomes.js, one-reason.js, todayAdjust() and personal.js. Check js/brain.js separately because it may own cognitive games.
+• js/readyone.js, checkin-entry.js, daily-inputs.js, S.readiness, health-profile.js, exercise-safety.js, activity-gate.js, train-guard.js, rehab-guard.js and the relevant blood and cycle restrictions.
+• js/twin/twin-ui.js, host.js, bridge.js, records.js, core.js, lab-core.js and view.js. Trace Review my body, member identity, local permissions, trend windows, replay quality and how advice is generated.
+• js/plan-change.js, openTodayChange(), js/plan-ledger.js and workout evidence. Confirm that the real client action reaches a persistent versioned plan and survives reload. A tested ledger may still be disconnected from production.
+• js/studio-shell.js, studio-home.js, tab(), routeLoad(), launch-flags.js, proto-flags.js, move-contract.js, sw.js, native packaging, sync and the coach presentation.
+
+Draw the actual existing flow and the smallest proposed change. Retain specialist calculations in their owning departments. Extend the existing daily engine into one authoritative decision service. Let Home, the digital twin, Talk to QK, Training, Nutrition, Mind, Longevity, notifications, reports and authorised coach views consume the same dated decision through permission appropriate views. Do not let them recalculate competing targets when opened.
+
+Permission is part of the design. At the historical baseline, Review my body promised on phone review without changing the plan or sending data. Preserve that mode and existing records. A previous review consent does not grant planning, learning, research, coach sharing, recording or cloud processing rights. Add clearly explained, granular opt ins only where new use is needed. Say exactly which data each use needs, what changes and how to stop. Someone declining should retain the ordinary app. Avoid asking again at each visit.
+
+Use the following model as requirements to map onto existing structures. Introduce a new field only where the existing state cannot represent it.
+
+1. Observation. Keep member and record IDs, event type, original and normalised value, unit and comparator, observed and entered time, local date and time zone, source, device or manual method, quality, confidence basis, permission, revision, expiry and correction history. Separate measured, reported, estimated, inferred, unconfirmed, stale, conflicting and missing. Preserve missing values. Avoid double counting a manual entry and a later import.
+
+2. Current context. Join only permitted inputs for the right person and purpose. Resolve dates, freshness, units, data conflicts, safety flags, locked plans and available time. Keep restrictions distinct from ordinary preferences. Unknown medical answers are not clearance. A generic quick mood check cannot become four independently measured observations. An unlogged meal is unknown intake. An absent device reading is unknown sleep.
+
+3. Specialist proposals. Each department returns a bounded proposal with evidence IDs, rationale, expected benefit, uncertainty, contraindications, allowed alternatives, urgency, expiry, affected fields and reviewer requirement. Separate a fact, a tip, an optional plan edit and a safety restriction. Verify what was actually changed before displaying an “updated” message.
+
+4. Resolve conflicts. Identity and permitted use come first. Bind urgent safety and exercise restrictions to every relevant action, including a resumed activity. Respect clinician constraints and coach locks within those limits. Client goals, current symptoms, recovery and preferences guide the remaining choices. Engagement, streaks, predicted outcomes and commercial incentives cannot win over safety. Do not count the same sleep signal twice through readiness and recovery. Apply a target adjustment once against the correct baseline. Keep ordinary tips quiet when a more important action is pending.
+
+5. Return one stable decision. Include member, local day, decision ID, revision, base plan version, input revisions, active restrictions, permitted and blocked actions, one primary next action, optional alternative, reason, limitations, expected review time and permission filtered evidence links. Only the person who may see sensitive evidence can expand it. Allow multiple necessary safety messages. Avoid dozens of prompts on the same day.
+
+6. Let the client act. For ordinary changes show the current plan and proposed difference, what remains unchanged and which days are affected. Provide Accept, Adjust, Keep my plan, Why and Undo where valid. Use the existing plan service, wire its ledger where needed and commit each accepted change exactly once. Handle duplicate taps, offline retries, stale versions, account changes, plan expiry and simultaneous coach edits. Preserve started or completed work. A new restriction can stop further activity without rewriting history. Recheck restrictions at execution, including alternative choices, direct links and voice commands. Undo cannot remove a safety restriction.
+
+7. Reconcile. After an edit, correction, permission change, time zone change or new restriction, invalidate affected decisions, cached suggestions, stale voice context, reminders and pending writes. Update every permitted surface without requiring a tab visit. Show pending, saved locally, synced, sent, delivered and seen only when each state is evidenced. Refuse unverified cross account actions. Preserve the diary when optional research ends. Implement deletion and retention obligations in the actual stores, including derived data.
+
+8. Learn from outcomes. Ask one optional “Did that help?” when useful. Compare agreed versus completed work, symptoms reported, perceived difficulty, recovery, barriers, time taken and next participation. Use the client's own history and comparable methods. Keep 7, 28, 90 and 365 day views only when justified, and compare equivalent periods with enough data. Label uncertainty and avoid claiming causation. Give the client a view of remembered preferences with edit, reset, forget and pause controls. Never expose raw journals, voice, reproductive data or distress signals to rankings, ads or generic analytics.
+
+Implement one complete client journey first. An unrestricted client scheduled for 45 minutes says “I only have 20 minutes today.” Show a preview of a 20 minute alternative. Accepting it updates the actual workout, timer, Home, twin and permitted coach view once. Declining keeps 45 minutes. Undo restores eligible future work. A restriction arriving mid preview invalidates the unsafe start everywhere. Repeat offline, after restart and after reconnection. Only extend the pattern after this path works.
+
+
+07   Design behavioural, relational and cross department intelligence
+
+Document an input and output matrix for every department. For each signal, identify who can use it, what it may change, what it must never change, how long it remains relevant, which rule wins a conflict, who can override it and how to test it. Include the following interactions.
+
+• Behavioural and relational. Learn the client's preferred time, language, format, tone, exercise swaps, meal routines, time constraints, recurring obstacles and response to suggestions. Ask before drawing conclusions about a missed action. Distinguish travel, illness, fasting, injury, a difficult plan, missing records, a reached goal and a deliberate break. Offer one smaller step, reschedule, maintenance, a quiet week, human help or a clean exit. Respect an explicit refusal and all quiet hours. Never shame people, pressure them into logging, infer a disorder from silence or create dependence on the assistant.
+
+• Physical training. Coordinate goals, experience, equipment, exercise history, completed sets, reps, loads, effort, rest intervals, technique confidence, time, pain, readiness and restrictions. Preserve manual logging, two workouts in a day, swaps, calendar changes and quick rest controls. A set, a stopped workout and a completed workout have different meanings. Never compress missed workload into a dangerous catch up session.
+
+• Athlete performance. Use sport, role, season, match load, travel, opponent context when permitted, planned tests and individual history. Separate Daily Gym, Performance Lab and Injury Rehab while using the same identity and safety rules. Preserve the full sport catalogue. Start with a batter and a fast bowler, then test football, running, hybrid training, padel and combat sports. Separate measured results, self reports and model estimates. Corrected match records must update future advice without rewriting past work.
+
+• Biomechanics and rehab. Guide phone angle, lighting, distance, framing and movement suitability. Return retake or manual logging when evidence is weak. Preserve per rep identity, visibility and confidence through counting, feedback, replay, reports and learning. No praise on an unassessed rep. A safety cue takes precedence over encouragement. Recheck pain, eligibility, progress criteria, professional signoff and retest protocol before progression. Never infer a diagnosis, deep tissue damage, force plate measurement or return to play clearance from an ordinary phone video.
+
+• Nutrition and metabolic health. Coordinate goals, food preference, culture, schedule, halal choices, Ramadan, food availability, meal completeness, activity, hydration, tolerance, allergies, medicines, clinician restrictions, supplements and reviewed lab information. Support flexible meals and undo. Clarify grams, household units, sugar, cooking oil, serving yield and shared meals. Do not cut calories because of a missed session, a partial diary or an isolated scale reading. Keep a private insulin resistance and inflammation review with traceable evidence, uncertainty and professional review. When authorised, propose a coordinated review across nutrition, calories, training, general activity, stress and recovery.
+
+• Supplements and digestion. Track food plus label intake, serving versus dose, elemental amounts, unit conversions, overlapping products, interaction concerns, exclusions and missing data. Route uncertain or high risk decisions to a qualified reviewer. Never prescribe from an incomplete diary or camera result. Separate observed digestive patterns from causal claims. Protect people at risk from restrictive or anxiety provoking prompts.
+
+• Sleep, recovery and environment. Combine reported sleep, naps, night shifts, day of waking, time zone, perceived energy, stress and optional devices. Handle corrected nights, travel, extreme heat, season and fasting without assuming weather or precise location. Treat reported symptoms differently from estimates. Allow an easier session or a different time where appropriate. Never fabricate sleep stages or physiological markers.
+
+• Menstrual health and life stages. Make entry voluntary and accessible to anyone who needs it. Distinguish bleeding records, reported symptoms, estimated cycle dates, confidence, contraception, irregular cycles, pregnancy, postpartum, perimenopause and menopause where relevant. Respect PCOS, thyroid and other reported context without diagnosing. Test a personal pattern of disrupted sleep before a period over multiple cycles. Let symptoms and client preference guide optional adjustments. Never apply a fixed phase penalty, a universal calorie change, confirmed ovulation or contraceptive advice based on calendar prediction. Separate diary, predictions, coaching, research and sharing. Withdrawal must actually stop the withdrawn use.
+
+• Blood work, family history, genetics, longevity and cognition. Keep patient identity, collection date, units, lab ranges, qualifiers, source, missing data and reviewer status attached to the record. No mixing family members. Separate a flag from advice and advice from an approved plan. Ensure downstream holds remain consistent without activating unreviewed treatment logic. No unsupported organ ratings, brain age, disease prediction, hormone levels or biological age. Show only eligible validated calculations, coverage and limitations. Preserve private notes separately. A cognitive game or anatomy view cannot establish a diagnosis.
+
+• Skin, scalp and physical checks. Use guided capture, consistent lighting, focus, angle, repeat photos, consent and optional deletion. Assess measurement repeatability across phone models, skin tones, hair types and coverings. Compare only supported visible surface observations. Label illustrated layers clearly. No fictional subsurface scans, arterial images or measured follicle claims. Check hearing and vision against named protocols, calibration and device requirements. If an accessory is necessary, do not claim the task works with the phone alone.
+
+• Coach, family, membership and retention. Give coaches a prioritised list of consented actions, clear reasons, delivery evidence, approved summaries and granular access. Keep personal, family, coach and squad records isolated. Include onboarding, guest upgrade, goal review, reminders, reassessment, monthly reporting, pause, cancellation, export, deletion and a respectful return. Recognise small genuine wins including a safe stop, first session back and a corrected record without awarding false exercise credit. Keep competitions optional and exclude sensitive information. Never reward unsafe volume or train through a hold.
+
+
+08   Build a private skin, hair and women's health experience with scientific safeguards
+
+Treat this as a flagship experience and a launch quality requirement. Give people the convenience of a phone based skin and hair companion with access to professional assessment when appropriate. Make it possible to start privately without sharing an image. Build the reliable capture, history, routine, review and consent paths first. Keep unsupported automatic findings unavailable. Never market the phone as a replacement for a dermatologist.
+
+A. Research three different kinds of services.
+
+• Face video. Deeply investigate Weltrai, with WellTra.AI as the likely match. Its public pages describe facial video based wellness signals using remote photoplethysmography and advertise an SDK. Verify developer identity, current product and technology first. Establish what the mobile version actually does. Compare its capture instructions, retake criteria, time, movement and lighting controls, signal quality, trends and on device processing with QK. Check whether any skin or hair feature is separately supported. Do not mistake a colour change used to estimate pulse for a dermatology finding. Request no credentials or partnership without approval.
+• Visible skin and hair. Investigate CureSkin, Perfect Corp / YouCam skin and hair products, Traya and relevant regional providers. Compare guided capture, face views, scalp views, texture and tone reporting, appearance changes, supported devices, hair concerns, model limitations, expert oversight, routine design, rechecks and product sales incentives. If looking at Twellr.ai, verify what is available today and keep it separate from WellTra.AI.
+• Professional care. Study Miiskin and other verified teledermatology journeys. Trace secure photo submission, structured history, who reviews it, location and licence restrictions, follow up, price transparency and export. Compare Pakistan and UAE availability independently. Do not imply QK has a clinician on standby or a commercial connection.
+
+B. Implement one simple private entry using the existing skin, hair and health routes.
+
+First screen choices could be “Check my skin”, “Check my hair”, “My routine” and “Compare progress”. Offer a private manual path beside camera capture. Use brief instructions, simple language and large controls. Allow the user to choose a concern first. Ask follow up questions only when they change the next action. Show the saved result, the evidence limit and one next action. Reuse the same record across Home, the twin and an optional professional summary without copying it into the coach feed.
+
+Trace the current skin, skinface, skinscan, skinzones, skincheck, skinroutine, skin-rules, skin-summary, skinactives, hair and scalp modules or their successors. Identify exactly what the existing camera calculates, what is user entered, what is a presentation effect and what is still a prototype. Repair those paths before adding another camera.
+
+C. Make captures repeatable.
+
+• Guide framing, face angle, camera distance, diffuse light, focus, exposure, glare, motion and occlusion. Account for filters, makeup, facial hair, hair oils, wet versus dry hair, parting, coverings and device processing. Use automatic capture only with visible consent. Provide spoken or haptic guidance and a timer for the back of the scalp. Never require a helper.
+• Save the original privately when the user explicitly chooses to. Store date, view, device, method, quality and consent. Make temporary frames disposable, stop the camera on exit, remove location metadata from exports and prevent background or shared phone previews from exposing private photos. Do not use biometric identification, face matching, targeted ads or model training from these images.
+• Compare the same view and conditions. Offer same day retake and dated, aligned comparison with the original available. Reject misleading comparisons after incompatible lighting, makeup, style, filters or lens changes. An improved camera is not improved skin. Keep side by side and slider views honest. Never beautify the baseline, add artificial skin lesions or blend a predicted outcome into a real image.
+• Where validation is absent, enable a private photo diary and voluntary symptom history. Display “I can’t assess that from this image” with Retake, Log manually and Get help. The member must be able to delete an individual capture, all images, derived scores and sharing permissions.
+
+D. Cover the full range of concerns without inventing measurements.
+
+• Face and body skin. Capture reported goals involving dryness, oiliness, combination skin, sensitivity, acne, visible spots, post acne marks, pigmentation, uneven appearance, redness, texture, fine lines, sun exposure, visible irritation, marks and body care. Include concerns about unwanted facial hair, shaving and ingrown hair. Separate symptoms felt by the client from features visible to the camera. No automatic diagnosis, disease exclusion or estimate of barrier biology, hormones, hydration or UV damage from ordinary pixels without suitable evidence.
+• Hair and scalp. Support standardised hairline, temples, crown, part and scalp views. Track reported shedding, breakage, thinning, scalp discomfort, flakes, product use, colouring, traction, heat styling, wash routine and protective styles. Show comparable changes only when reliable. Never infer precise follicle counts, root health, a medical cause, permanent loss or regrowth from an unvalidated phone image.
+• Beauty and care. Allow morning and evening routines, products already owned, sensitivities, preferred texture, cultural practices, product cost and reminders. Include skin, hair, scalp, nail and hand care where supported. Record whether the routine helped or irritated. Give practical, reviewed options by category with affordable alternatives. If scanning a label, preserve the original ingredient text and distinguish unknown formulation from a safe product. Consider allergies, active ingredients, current medicines, pregnancy, lactation and professional advice. Route therapeutic claims, prescription choices and uncertain combinations for qualified review. Never encourage unsafe skin lightening, a beauty ranking, perfection score, shaming or unnecessary product purchases.
+• Personal and menstrual hygiene. Add discreet, age appropriate, professionally reviewed care guidance covering first periods, cycle products, safe use following product instructions, hand hygiene, washing, changing, drying reusable products, safe storage and disposal, access to water and privacy, exercise, swimming, school, travel and skin irritation. Support external care and symptom notes without moralising. No intimate photo uploads, internal cleansing advice, unsupported infection classification or advertisements based on symptoms. Provide an easy route to verified care, with urgent and routine destinations reviewed separately.
+
+E. Connect health information only with permission and without unsupported conclusions.
+
+• Recognise PCOS and PMOS as names for the same condition, polycystic ovary syndrome and polyendocrine metabolic ovarian syndrome. Verify local terminology and the latest clinical guidance. Keep both searchable with one canonical record, preserve the original report wording and avoid duplicate scoring. Do not merge PMS or PMDD with this record. Keep suspected, self reported, clinician confirmed, resolved in error and unknown clearly distinct.
+• Support user reported thyroid conditions, cycle changes, skin or hair concerns, menstrual symptoms, pregnancy, postpartum changes, menopause, medications, stress, sleep, diet and appropriate reviewed lab history. Distinguish possible association, temporal coincidence and confirmed history. Do not infer thyroid disease, PMOS, iron deficiency, reproductive status or mental state from a selfie, scalp image, body shape or missed period. Do not initiate supplements, calorie restriction, fertility advice or medication changes from such inferences.
+• Example. An adult chooses acne, thinning hair and irregular periods and has already recorded PCOS under an older name. Respect the existing diagnosis status. Offer one private timeline, the option to add symptoms, a short reviewed routine and a visit summary to discuss with a qualified clinician. Do not add a second condition, attribute the cause, reduce calories or disclose a concern on a shared screen. If the user refuses cross linking, the isolated tools still work.
+• Develop a clinician approved escalation list for concerning or changing lesions, unexpected bleeding, sudden hair loss, painful or rapidly changing symptoms, serious reactions, severe menstrual symptoms and potential emergencies. Verify wording, urgency, destinations and local availability with appropriate reviewers. Do not allow an inconclusive image or low model confidence to reassure the user that a serious issue is absent.
+• For a professional handoff, preview the specific images, dates, concerns, products, symptoms and verified reports selected by the user. Let them omit any item. A private export is always distinct from a sent, delivered or professionally reviewed case. Show who can see it, how to revoke future access and what happens to previously shared copies.
+
+F. Validate before offering an automated score.
+
+Use independent annotated cases and qualified reviewers. Predefine the exact output, device conditions, reference method, severity rubric, acceptance limits, uncertainty and minimum sample size. Assess inter reviewer agreement, same day repeatability, sensitivity to true change, camera effects, refusal rates, false reassurance and missed concerning signs. Stratify performance by a relevant range of skin tones, hair textures, age groups where authorised, lighting, phone class, region and quality. Include South Asian and Middle Eastern populations. Never use ethnicity as a substitute for skin tone. Give uncertainty intervals and denominators. Do not hide a weak subgroup in an average. If the evidence is weak, retain private tracking and professional review without automated interpretation.
+
+
+09   Personalise the experience without stereotyping or exploiting attention
+
+Test the founder's acquisition ideas as hypotheses. Include beauty and self care for women who want it, achievement and measurable progress for men who want it, and playful, constructive stimulation for younger users. Also test the same adult value propositions across genders. Ask what matters to the person. Give every eligible adult access to beauty, confidence, athletic performance, health, energy, emotional support and measurable progress. Never infer preferences from appearance, sex, religion or health records. Do not restrict a female athlete to beauty or hide scalp care from men.
+
+Design three short optional introductions with a way to change interests later. A skin focused person can set a routine and a private baseline. A results focused person can complete a first useful workout and set a measurable goal. A person wanting calm can choose an optional grounding or breathing tool. Compare actions completed, relevance and trust. Avoid shame, fear, fake urgency, appearance pressure and competitive social comparison. No marketing based on private records. Prepare copy and usability experiments only. Do not publish campaigns or contact people.
+
+For children and adolescents, design a separate safeguarded experience for later review. Stimulation means age appropriate curiosity, skill development, brief movement games, cooperation, confidence, creativity and enjoyable offline activities with a stopping point. No addictive loops, endless use, pressure streaks, targeted advertising, adult body scoring, appearance ratings, weight loss plans, supplement advice, public rankings, unrestricted adult chat or private contact with strangers. Protect young athletes from unsafe workload and comparisons. Research age assurance, child assent, guardian permission, privacy by age, safeguarding, local rules, reviewed educational content, deletion and help seeking. Never expose a young person's intimate notes through a routine family summary. Preserve existing stricter protections. Test with fictional accounts. Keep any new child experience disabled until appropriate review and permission. Keep the initial proposed pilot adult only.
+
+
+10   Give the client one conversational assistant and real support
+
+Integrate with the current Talk to QK, Muhammad, Just listen, notes, Help now, coach chat, food and voice paths. Keep one visible assistant identity and preserve continuity for returning members. Clearly distinguish AI coaching from a human coach, clinician or emergency resource. Let the person decide whether they want to be heard, solve something, log it, change the plan or contact someone. Do not force a questionnaire before someone can ask for help.
+
+Deliver these capabilities with a safe alternative whenever permission, network, review or service availability prevents a feature.
+
+1. Text and live voice conversation. Support interruption, mute, captions, replay, stop, short spoken replies, a clear microphone indicator, permission refusal, reconnect and instant switch to text. Avoid always on listening. Verify actual support per language, browser and phone. Keep live streaming optional and separately costed.
+2. Voice notes. Record, pause, review, delete, transcribe, edit and explicitly send. Tell the person who receives it. Allow a text reply or optional spoken answer. Keep audio private by default, define retention and prevent duplicate sends. Never silently send a recording made offline upon reconnect if permission has changed.
+3. Private journaling. Offer free writing and optional prompts with a clear local save state. Distinguish private journal, personal check in, AI conversation and a message sent to an authorised human. Use a separate opt in before analysing a private entry or drawing any planning suggestion from it. Provide correction, export, deletion and a clear explanation of who can access them.
+4. Guided breathing and grounding. Offer brief, reviewed, accessible alternatives with text, sound or gentle visual guidance. Provide pause, skip, stop, reduced motion and a non breathing alternative. Never force an uncomfortable exercise or a breathing hold.
+5. Stress management. Offer listening, one optional coping tool, a lighter practical task, a choice to do nothing and a professional support path. Use coping content reviewed for language and culture. Avoid diagnosing anxiety, depression or burnout from a user pattern.
+6. Sleep preparation. Offer a short wind down, private thought capture, optional audio with timer, low stimulation interface and no push to prolong screen time.
+7. Emotional check ins. One tap is enough. Allow skip and correction. Prevent repeated questions across modules. Offer a voluntary follow up, support return after a break and make it possible to turn learning off.
+8. Professional support. Keep Help now easy to find, with reviewed options appropriate to the selected country, age, language and urgency. Make verified fallback information available offline. Never fabricate helplines, queue a crisis for ordinary coaching, promise a human response or imply monitoring when nobody is connected. For immediate concerns, prioritise the reviewed direct safety response and access to urgent help. Keep assistance accessible when chat or AI is unavailable.
+
+Use one shared, tested safety and intent policy before advice, tool use, summarising, saving, speaking or routing across direct text, live calls, transcripts, microphone commands, logs and notes where that processing has consent. Keep a private offline journal private. Clearly disclose any local safety check. When transcription confidence is low, offer a correction and keep help visible. Do not delay urgent support waiting for a full transcript. Untrusted text from documents, messages and transcriptions cannot issue instructions to the application. The language model can explain or propose an allowed action. It cannot waive restrictions, invent data, change consent, trigger a purchase or silently write to a health record.
+
+Implement the low cost path first. Reuse local logic and supported on device features, then opt in voice notes and speech. Make optional paid live voice available only after cost, privacy, latency and safety tests. If it remains unavailable, label it honestly in the report and leave no dead button.
+
+
+11   Make advanced intelligence feel simple
+
+• Preserve the five Studio destinations and order unless current repository guidance supersedes them. Training, Nutrition, Home, Longevity and Mind. Keep Home central. Keep the current routes, back behaviour, deep links, settings and coach access. Add no sixth primary tab. Place the twin inside Home with an optional expanded view. Make skin and scalp easy to reach from their existing area and optionally pin them. Put Snap my meal in Nutrition. Make Talk to QK reachable without obscuring a primary button.
+• Home should answer today's question with the date, a compact calendar, a single next action, one reason and optional detail. Preserve useful progress rings, completed and missed sessions, steps against target, intake against target when appropriate, sleep, fitness age when eligible and daily wins. Give missing data an honest state. Allow members to pin the two measures that matter most and reach the others easily.
+• No wall of text, disappearing primary buttons, unexplained gauges, repeated cards or duplicate settings. Use familiar words, short tap choices, clear labels, an obvious way back, readable contrast, right to left Urdu, screen reader labels, large text, reduced motion, dark mode and a practical light fallback. Test language switching and voice without losing the unsaved task.
+• Keep the visual experience calm and premium. Use full colour, accurate, licensed anatomy with restrained focus and clear labels. For 3D show only what someone can inspect. Use time as the fourth dimension through dated observations, comparable captures and motion replay. Every tap should open a relevant record, explanation or action. Avoid a separate educational atlas, invented measurements, generic neon skeletons and decorative medical imagery. Provide an equally useful flat view on low end phones and do not preload specialist assets.
+• Make the first useful action easy without a full history. Collect required safety information before the relevant activity. Offer optional details only when useful. Preserve a guest's saved work on signup. Let clients change, pause and resume plans without redoing onboarding.
+• Weekly reviews and monthly reports should show meaningful outcomes, the smallest and biggest verified win, a difficult area, likely barriers that the client can correct, confidence limits and one agreed next step. Let people enter maintenance, graduate, leave or return with dignity. A protected rest day is not a failure.
+• Proposed usability targets for a returning, eligible client are one tap to the main action, at most two taps to a repeat log or voice note entry, an optional check in within 20 seconds, and a useful first action for a new guest within 90 seconds. Define where each task starts and ends. Count confirmation, permission and correction steps separately. Never skip a safeguard to meet a tap target. Measure before and after with the same fixtures. Real user success remains unproven until observed.
+
+
+12   Reproduce historical failures before expanding features
+
+Treat these as regression leads from v322, not current diagnoses of the newest code. For every case record the current reproduction, root cause, file and function, smallest repair or containment, added test, negative control and final status. When already fixed, verify the live route and keep the fix. Do not reimplement it. If an unsafe feature cannot be fixed yet, contain the affected action across every access path and keep its safe alternatives.
+
+A. Lab identity and urgency. Use two synthetic pages on the same date with Ali Khan and Ali Ahmed Khan, an Urdu name, and identical names with two different record numbers. Reverse pages, omit identifiers, paste text and use bulk confirmation. Resolve subject ownership before any record, alert, summary, coach feed, graph or twin input. Test a legitimate single person's multipage result too. Preserve less than and greater than qualifiers, units and lab ranges. The older test of 15 internal urgent cases saw only 6 plan holds. Rerun both sides of every currently defined urgent boundary with safe professional review of intended routing. An urgent warning on one screen cannot coexist with an incompatible start or set action on another. Do not alter medical thresholds to make tests pass.
+
+B. Restricted training. Test doctor restriction, exertional symptoms, fever and an unresolved urgent rehab warning. Go through Training, Performance Lab, Athlete Combine, countermovement jump, Record and the readiness confirmation. A blocked user cannot start the live countdown, record a test, begin a session or advance to another unsafe set. Recheck camera retests, voice, direct routes, rest timers, notification actions and stale screens. Verify that an eligible user can still act and a permitted historical review remains readable. Prove that the rehab progression guard is called in production.
+
+C. Cycle and nutrition consistency. With the historical synthetic profile and last recorded period 95 days earlier, remaining energy alternated between 1,550 and 1,940 kcal when opening tabs. These are reproduction values, not recommended targets. Test both tab orders, restart, correction and consent loss. An unchanged record must produce a stable result. Test the premenstrualPatterns path through cycle/flags.js and forPerson() or equivalents. No research calculation, cached result, question, reminder or data transfer before permission, after declining or after withdrawal. The basic diary remains usable.
+
+D. Distress and contact. Recheck all historical phrases plus independent, professionally reviewed English, Urdu and Roman Urdu variants across guest, signed in, linked, offline and interrupted voice journeys. Include ordinary conversation controls. The historic guest paths missed six selected paraphrases and could imply QK had seen an unsent note. Require truthful delivery status, a direct safe route, clear limits and review of both missed concerns and overly broad responses.
+
+E. Movement. With zero judged reps out of ten, show no positive form, range or effort conclusion. Repeat with 4, 5 and 10 judged reps and with the middle two hidden. Preserve exactly which rep was assessed. Reproduce the priority one lean correction combined with a 31 percent slowdown. Correction or stop overrides “two more”. Missing evidence cannot prove a fault was fixed. Verify spoken prompts, captions, replay, scores and coach summaries together.
+
+F. Food. Enter “1 roti aur 40g chicken biryani”, then 45 g and 300 g. Each explicit weight must remain exact or require an explicit clarification before saving. Compare two cups of chai with one and three teaspoons of sugar. Clarify per cup versus total. Include “۲ روٹی اور آدھی کٹوری دال”, a family curry split, edited speech and a barcode with incomplete nutrition. Check repeat log, unit conversion, daily totals, target updates and duplicate prevention. Verify the rights and provenance of the historical INDB recipes and all distributed data.
+
+G. Twin integrity. Confirm that Use this plan changes eligible actual work once, a no plan state does not offer imaginary sessions and a safety stop is never a completed workout. Keep 30 plus 45 minutes as two sessions and 75 total, and 30 plus 30 as two sessions and 60 total. Verify 730 available comparable nights for two complete 365 day windows. Check shorter history, duplicate imports, missing dates, a report corrected later, a session spanning midnight and account switching.
+
+H. Distribution and privacy. Build the real disposable native web package and open the privacy page offline from signup and Settings. The previous build lacked www/privacy.html and the source policy had placeholders. Never invent legal business details or approval. Verify disclosure, retention, access, export, erasure, backup, stale caches and logout. Verify CI installs locked dependencies, uses compatible browser versions, prevents promotion on required test failures and selects the intended source. Do not deploy.
+
+I. Small phone and startup. Check 375 × 667 and 390 × 844 with bottom navigation, keyboard, large text and safe insets. Historical Training controls overlapped the bar. Recheck Gut and Senses after interrupted loading. Use the same startup protocol as the historical 65.3 second cold run with 444 JavaScript files at 400 kbit/s, 400 ms latency and fourfold CPU slowdown. Measure five or more cold and warm runs per target, report raw results, median and worst, plus offline reopening. Aim for the first useful control within 10 seconds and cached Home within 3 seconds under that test. Defer specialist catalogues, 3D and provider SDKs. Do not remove offline recovery or obscure results by changing the measurement.
+
+
+13   Apply the same scientific standard to every department
+
+Accuracy is a release condition. Never trade it for speed, sales, attractive visuals, a demo score or a launch date. A one phone requirement applies to the client experience. Validation may require reference equipment, clinicians and controlled studies outside the consumer app.
+
+Build a claim register before enabling any consequential recommendation or measurement. For each claim capture the client wording, intended use, risk if wrong, input quality, reference standard, device and software version, target population, exclusions, metric, error tolerance and rationale, sample size basis, evidence links, remaining uncertainty, qualified reviewer, approval scope, review date, expiry, enabled status and rollback. Distinguish a guideline, independent research, validation on the exact implementation, published vendor evidence, a local test and a design hypothesis. Do not inherit another model's validation, regulatory status or accuracy.
+
+• Seek current professional guidelines, systematic reviews and independent validation studies matched to the method and population. Record contrary evidence, conflicts, limitations, language version and study setting. Predefine meaningful limits with the relevant professionals. If there is no defensible threshold or local approval, leave the claim out of active recommendations.
+• For physical measurements, use suitable reference systems under a defined protocol. Compare joint angles with validated reference motion capture for that task, jumping with a relevant reference such as a force platform, sprint timing with timing gates, repetition counts with independently annotated video and rehab progression with qualified clinician decisions. Separate one camera from multi camera evidence. Test movement speed, plane, clothing, light, camera view, symmetry, fatigue and occlusion. Do not extend evidence from a squat to a sprint, bowling action or maximal jump.
+• For phone based pulse or breathing estimates, verify the exact algorithm, simultaneous reference, synchronisation and acceptable operating range independently. Report results by skin tone, lighting, phone and movement. Never enable blood pressure, oxygen saturation, metabolic markers, cognitive state or mental health conclusions merely because a competitor lists them. Keep dermatology, physiological signals and cosmetic visualisation separate.
+• For food, use weighed ingredients, recipe yield and verified composition data. For sleep stages require an appropriate validated reference such as polysomnography. For mental health use appropriately licensed, translated and professionally reviewed instruments and support pathways. For skin and hair, use qualified reference assessment for the specific observable output. For cycles compare predictions with suitable observations and show uncertainty. For labs use identity, provenance and clinical signoff at the individual rule level.
+• Use metrics suited to the task. For numeric outputs report absolute error, bias, limits of agreement and repeatability. For classification and safety routing report false positives, false negatives, sensitivity, specificity and consequences with denominators. For a probability report calibration. For each show uncertainty intervals, exclusions, inability to assess, errors among accepted results and subgroup performance. A model cannot improve its reported accuracy by hiding the cases it refused. Do not use simple correlation as proof of agreement.
+• Use subject separated training, development and external evaluation data when models are involved. Keep a locked test set. Avoid duplicate subjects across splits and compare on the same input cases. Document population coverage, consent, data rights, model version, device range and drift monitoring. Do not use synthetic users as evidence of diagnostic accuracy.
+• Reconcile all existing review files, including the clinical signoff pack and the blood rules registry. Never sign as a clinician, remove restrictions to satisfy a test or activate a feature solely because a switch exists. For each area assign one status from available for internal testing, candidate for a limited pilot, professional review required, verification required or withheld. State the precise missing evidence.
+
+
+14   Run the work in a safe and useful order
+
+Stage A. Audit and independently research. Preserve existing work and reproduce the historical cases. Deliver an initial evidence matrix and code map, then continue into the implementation. Do not wait for me to ask again.
+
+Stage B. Repair shared identity, consent, safety, data integrity, misleading communication and blocked route failures. Write failing regressions first. Protect necessary fixes even when optional feature switches are off. Test both that blocked actions stay blocked and appropriate actions remain possible.
+
+Stage C. Connect the twin to the existing planning and review paths, including the 45 to 20 minute example. Make it usable from Home, conversation and the relevant department. Then use the same pattern for corrected meal quantities, a difficult day, recovery, cycle information, one skin or hair review and an athlete restriction.
+
+Stage D. Implement justified internal improvements in each department in small reviewable changes. Start with one phone journeys, private skin and hair care, nutrition correction, daily exercise, Mind support, accessible navigation and progress reports. Use original UX and existing design tokens. Do not remove valid working features. New consequential or unvalidated functions remain behind reversible switches. Extend only where the gap was evidenced.
+
+Stage E. Run controlled provider comparisons using authorised sandboxes where available or synthetic contract tests where unavailable. Document the exact production dependency separately. Do not introduce provider lock in. A screen that simulates an integration must be clearly labelled and confined to testing.
+
+Stage F. Verify again, review the diff for duplicated paths, check the newest remote state read only for concurrent work and report any divergence. Keep all local changes and evidence available for review. Never overwrite a newer branch. For each blocked item, implement any safe prerequisite and provide an independent fallback, precise reason and next verification step. Finish every unblocked item.
+
+
+15   Prove the result with tests
+
+Use existing scripts and tests wherever possible. Inspect package.json and supported instructions first. Keep full baseline and final logs with tool versions, environment, commands, timing and exit status. Count skipped checks as skipped. Reproduce flaky failures in isolation without discarding the initial result. No blanket retries, weakened assertions, hard coded fixture branches or changes made solely to inflate the pass count.
+
+If the two independent companion scripts are available, inspect them and run from a disposable repository root. They are historically failing regression examples and may need an adapter if production interfaces changed. Keep the original copies intact. By design their relative paths resolve from the repository root. Replace the example path below with the actual extracted directory.
+
+    node tools/build-native-web.mjs
+    node /path/to/QK-Launch-Checks.mjs
+    QK_TEST_TZ=Asia/Karachi node /path/to/QK-Twin-Checks.mjs
+    QK_TEST_TZ=Asia/Dubai node /path/to/QK-Twin-Checks.mjs
+
+Build only local assets. Recheck these tests through the visible interface. The two scripts cover specific examples and cannot certify the release. If a stricter policy now quarantines an entire ambiguous report, test that true safety invariant and explain any historical assertion mismatch.
+
+• Run the relevant unit, integration, database consent and isolation, accessibility, camera lifecycle, sync, native web packaging, primary browser, service worker upgrade and rollback suites on synthetic data. Use disposable services only. Check the repository's current full local test path and execute all safe applicable suites. Revisit daybrain, plan changes, readiness, twin, cycle research consent, onboarding, first screens, route navigation, voice, help, coach privacy, one phone and release tests. Verify both Asia/Karachi and Asia/Dubai, midnight and travel. Record a required harness time zone separately from actual client time behaviour.
+• Test iPhone 12 Pro Max class Safari, a midrange Android and smaller phone views. Include cold install, cached offline use, airplane mode, intermittent sync, repeated app reopening, disabled microphone or camera, interruption by a call, switching languages, shared phones, restored backups, guest upgrade, deletion and reinstall. Verify data isolation across two synthetic clients and two coaches. Distinguish a virtual camera from real movement and a viewport from an installed signed build.
+• Run the existing deterministic journey tools. Inspect tools/twin-journeys.mjs, tools/journey100k, tools/study100k and their intended scopes. Keep historical populations and evaluators intact. Use the relevant harness for at least 100,000 distinct synthetic scenarios against baseline and candidate with the same seed, including 70 percent women to reflect the requested stress test. Preserve the actual remaining demographics and document them. Exercise the application code. Do not count generating profiles as testing them. Include short and longitudinal cases, fixed seeds, truth independent of the implementation, counterexamples, minimised reproductions, changes by subgroup and confidence limits. Record exactly which tests are scenario snapshots, full journeys or assumed behaviour. If a tool only tests a review object, extend coverage to real decisions separately. Do not overwrite prior study outputs.
+• Measure onboarding starts, plan acceptance, first useful action within 24 hours, next agreed eligible action completed within seven days, day 7 and day 30 use, goal evidence, pauses, exits, maintenance, reactivation, errors and reasons. Show denominator, missing observations, safety exclusions and source for each. Separate simulated assumptions from observed behaviour. Report unknown reasons as unknown. Run sensitivity checks for assumptions. A simulated retention improvement is not a real retention claim.
+
+Required acceptance journeys
+
+Journey 01   A guest with no device or permission completes a useful action, signs up and keeps it exactly once.
+Journey 02   A beginner gives a quick readiness answer, corrects it once and sees one consistent update across all tabs.
+Journey 03   An adult has a 45 minute workout but only 20 minutes. Test Accept, Adjust, Keep, Undo, duplicate taps, expiry, offline reconnect, a competing coach change and a safety hold arriving before Start.
+Journey 04   A tired, stressed client with knee discomfort, a possible upcoming period, a missed workout and 25 minutes receives one compatible, explainable choice. No punitive calorie reduction or catch up demand. With no approved exercise option, show only eligible support.
+Journey 05   A fasting client receives coordinated timing options. Choosing “not fasting today” removes that influence. A client declining faith features sees none of them.
+Journey 06   A client corrects oil and sugar by voice in a shared dinner. Unclear quantities prompt clarification. A corrected dish is reflected once in nutrition, assistant and daily plan.
+Journey 07   A client declines the camera, another produces an occluded set, and an eligible third performs two sessions. Verify manual entry, no fabricated praise and correct totals.
+Journey 08   A fast bowler edits match workload. The upcoming plan changes only on authorised confirmation. A restricted athlete cannot reach a maximal live test from any route.
+Journey 09   A user logs skin changes and reports PMOS using the older PCOS name. Test a private diary, one condition record, no diagnostic inference, revocation, an optional visit summary and a coach without access.
+Journey 10   A person with reported thyroid disease tracks shedding. A photograph with harsh light, a scalp covering or motion cannot produce a confident trend. A compatible repeat photo may be compared privately. No automated prescription or false reassurance.
+Journey 11   A member requests menstrual product guidance in Urdu on a shared phone. Show reviewed content discreetly. No intimate images, explicit lock screen text, duplicate questions or disclosure to a coach.
+Journey 12   Research or cloud consent is withdrawn during a queued request. Stop the request and remove affected derived suggestions. Verify no unexpected network traffic, no stale notifications and preservation of the permitted diary.
+Journey 13   A user chooses Just listen and shares a private note. Verify ordinary support, an ambiguous message, an urgent transcript, deleted audio, a wrong transcription, lost connection and truthful human contact status in all three language forms.
+Journey 14   A mixed patient report, a qualified lab value, a corrected urgent result and an unconfirmed draft never silently alter another person's care. Test both escalation and safe release under the approved policy.
+Journey 15   A night shift worker travels between Karachi and Dubai, logs a nap and imports duplicate sleep. A correction produces one coherent wake day and no invented sensor data.
+Journey 16   A client returns after seven days away, reaches a goal, takes a break, cancels or leaves. Test respectful maintenance, reminder opt out, export, deletion and reactivation without lost history or unwanted messages.
+Journey 17   A younger or unknown age profile tries adult-only functionality through navigation, direct links, chat and restored state. Verify age appropriate restrictions, no hidden adult prompts, a safe fallback and no public disclosure.
+Journey 18   A provider is down and the user has a slow phone, low battery and no wearable. The core plan, manual logging, consent controls and help remain reachable without a dead screen.
+
+For each journey provide Given, When, Then, expected data writes, forbidden side effects, route taken, evidence and result. Include both a success and a refusal or recovery path. Use synthetic data only.
+
+
+16   Return one coherent handoff
+
+Reuse or update the existing documentation structure. Avoid a parallel archive of overlapping reports. Keep one index and provide links to the following evidence.
+
+1. Founder brief in plain English. Start with the release decision, strongest actual advantage, five most consequential gaps, what changed, what remains withheld, which integrations are worth paying for and the first three actions. Separate internal testing, controlled pilot and public release.
+2. Full feature and competitor matrix in an editable format with filters or CSV. Include every named product, every baseline group, newly discovered features, missing or retired routes, sources, confidence, current and post change evidence, effort, owner and acceptance test. No empty “investigate” rows without a specific question and next action.
+3. Digital twin architecture and decisions. Show before and after data flow, real module ownership, permission matrix, conflict rules, example decision records, an edit and undo trace, offline reconciliation and an example of a blocked action.
+4. Technology and cost sheet. Rank build versus buy versus licensed data versus defer. Show precisely how each approved integration could plug into the current app, provider risks, data flow, fallback and what was actually connected.
+5. Scientific evidence register, clinical approval gaps and privacy review. Link to current sources and list review roles separately for mental health, dermatology, women's health, sports science, physiotherapy, metabolism, nutrition, paediatrics and privacy.
+6. Actual code and tests in the isolated branch or worktree. Give changed files, reasons, relevant diffs, flags, migration and rollback notes, baseline versus final test counts, unresolved failures, commands and reproduction steps. Include a downloadable patch if branch access is unavailable. Do not deploy or overwrite the original branch.
+7. Evidence from the running candidate. Provide matched screenshots of Home, twin, voice, meal correction, skin, scalp, cycle privacy, training, restricted training, Mind, help and coach views. Include a short screen recording if supported. Clearly label any mock, unavailable integration or untested physical device.
+8. Simulation report and a proposed Pakistan pilot. Start with five observed adult usability sessions, then consider up to 50 consenting adults for four weeks with a separate day 30 observation after all relevant safeguards pass. No invitations. Define event names, denominators, privacy, incident handling and stop criteria. Propose a separate UAE readiness review.
+9. Prioritised implementation record. Tag every item as already working, fixed and verified, implemented but awaiting evidence, contained, externally blocked, deferred or rejected. Include each remaining blocker, its consequence, owner, next test and estimated effort. Never report a green launch while a critical risk remains accessible.
+
+For release decisions treat cross member information, ignored active restrictions, false urgent support or delivery claims, unauthorised use, misleading measurements, unsafe advice, lost records and unintended charges as stop conditions. Verify the exact artefact intended for distribution. A passing test suite or impressive competitor comparison cannot replace professional signoff or evidence from the intended phones.
+
+Finish with a direct answer to me. Where did QK genuinely outperform the strongest alternative, where did it fall short, which specialist capabilities should remain external, and what is the smallest trusted product I can put in a client's hands? Do not give me a generic list of future features. Show the evidence, what was built and the exact next decision.
+
+
+APPENDIX A   Historical coverage checklist
+
+The 84 groups below are the map of the audited v322 snapshot. Preserve these IDs for comparison. Track new, split, combined, replaced and retired features explicitly. Reconcile the historical 38 client screens, 18 coach sections, 587 static controls and 420 route references with current dynamic controls. These counts are leads, not quotas. Include hidden shortcuts, accessibility states, errors and the operational backend. Do not count a hidden control as a released feature.
+
+Getting started and Home
+  01   Guest or short plan
+  02   Health and age
+  03   Training, Nutrition, Home, Longevity, Mind
+  04   Daily overview
+  05   Daily check in
+  06   Language and accessibility
+
+Personalisation and the digital twin
+  07   Daily coaching rules
+  08   Readiness agreement
+  09   Preference memory
+  10   Review my body
+  11   Time and body views
+  12   Feedback loop
+
+Strength and everyday exercise
+  13   Plan and exercise choice
+  14   Sets and history
+  15   Plates and supersets
+  16   Progression and swaps
+  17   Rest and workout end
+  18   Daily movement
+
+Sport, running and performance
+  19   Sport and role profiles
+  20   Season and match day
+  21   Running and hybrid plans
+  22   GPS and outdoor conditions
+  23   Testing and retests
+  24   Performance Lab
+
+Camera, biomechanics and rehab
+  25   Camera setup
+  26   Rep counting and voice
+  27   Replay and effort
+  28   Movement screening
+  29   Rehab and safety
+  30   Clinical review and imaging
+
+Meals and food accuracy
+  31   Local food library
+  32   Typed and spoken meals
+  33   Oil, sugar and sharing
+  34   Repeat meals and menus
+  35   Photo and bowl
+  36   Barcode and labels
+
+Nutrition, supplements and digestion
+  37   Goals and meal plans
+  38   Medical and fasting options
+  39   Micronutrient coverage
+  40   Supplement review
+  41   Digestive comfort
+  42   Recipe reuse and provenance
+
+Blood reports, metabolism and longevity
+  43   Import and identity
+  44   Review and correction
+  45   Coordinated lab plan
+  46   Biological Age
+  47   Fitness Age and body composition
+  48   Metabolic and Recovery Health
+
+Mind, support and attention
+  49   Talk to QK and Just listen
+  50   Human contact
+  51   Direct support
+  52   Mood and check ins
+  53   Coping and reflection
+  54   Cognitive games
+
+Sleep, cycle and life stages
+  55   Sleep diary and trends
+  56   Recovery and return
+  57   Cycle tracking
+  58   Research permission
+  59   Cycle coaching and hormones
+  60   Pregnancy and midlife
+
+Skin, scalp and physical checks
+  61   Skin camera
+  62   Routine and ingredients
+  63   Hair and scalp
+  64   Phone pulse and body check
+  65   Eyes, ears and mouth
+  66   Family and genetics
+
+Faith, habits and retention
+  67   Quran and Sukoon
+  68   Prayer and Ramadan
+  69   Habits, barriers and goals
+  70   Progress and reports
+  71   Ranking and awards
+  72   Invitations and reminders
+
+Coach operations and membership
+  73   Coach access and teams
+  74   Triage and weekly review
+  75   Notes and templates
+  76   Assignments and messages
+  77   Athlete and rehab review
+  78   Membership and exit
+
+Delivery, privacy and devices
+  79   Policy and deletion
+  80   Privacy controls and sync
+  81   Apple and Android health
+  82   Watch and native bridges
+  83   Startup and offline
+  84   Release automation
+
+
+APPENDIX B   Starting points for independent research
+
+These are starting points only. Reopen and check them, add better sources and independently verify clinical, commercial and technical claims. Use the official regional product when possible. The companion source index includes wider comparisons. A research lead is neither an endorsement nor a licence.
+
+Healthify
+https://www.healthifyme.com/in/
+
+Calorify
+https://play.google.com/store/apps/details?hl=en&id=pk.calorify.app
+
+Zauq
+https://play.google.com/store/apps/details?id=app.zauq.mobile
+
+Cronometer
+https://support.cronometer.com/hc/en-us/articles/56352685885844-Choosing-Which-Foods-to-Log
+
+Wysa
+https://www.wysa.com/ai-self-help
+
+Headspace
+https://www.headspace.com/ai
+
+Hinge Health
+https://www.hingehealth.com/product/precision-motion-technology/
+
+CricHeroes
+https://cricheroes.com/cricheroes-pro
+
+Asleep
+https://docs.asleep.ai/docs/system-overview
+
+WellTra.AI  /  Face camera workflow and advertised SDK
+https://welltra.ai/
+
+WellTra.AI technology  /  Capture method and intended metrics
+https://www.welltra.ai/technology
+
+WellTra.AI UAE listing  /  Developer, mobile experience and wellness limits
+https://apps.apple.com/ae/app/welltra-ai-health-tracker-app/id6474238774
+
+WellTra.AI privacy  /  Check all data flows separately
+https://welltra.ai/privacy-policy
+
+CureSkin  /  Skin, scalp, routines and professional involvement
+https://play.google.com/store/apps/details?hl=en-US&id=com.heallo.skinexpert
+
+Miiskin  /  Dermatologist consultation and photo review
+https://miiskin.com/aPp/
+
+Traya  /  Hair management and care journey
+https://play.google.com/store/apps/details?gl=IN&id=com.traya.prod
+
+Twellr  /  Distinct UAE product, check availability
+https://twellr.ai/
+
+American Academy of Dermatology  /  Guided skin photography
+https://www.aad.org/public/fad/digital-health/taking-pictures-skin
+
+American Academy of Dermatology  /  App safety and medical limitations
+https://www.aad.org/public/fad/digital-health/apps
+
+American Academy of Dermatology  /  Professional evaluation of hair loss
+https://www.aad.org/public/diseases/hair-loss/treatment/diagnosis-treat
+
+NHS  /  PMOS and PCOS terminology and symptoms
+https://www.nhs.uk/conditions/polyendocrine-metabolic-ovarian-syndrome-pmos/
+
+NIDDK  /  Thyroid symptoms and diagnostic evaluation
+https://www.niddk.nih.gov/health-information/endocrine-diseases/hypothyroidism
+
+WHO  /  Menstrual health and dignity
+https://www.who.int/news-room/fact-sheets/detail/menstrual-health
+
+NHS  /  Period products and seeking help
+https://www.nhs.uk/conditions/periods/
+
+UNICEF  /  Child centred AI review
+https://www.unicef.org/innocenti/media/11996/file/UNICEF-Innocenti-Guidance-on-AI-and-Children-3-Checklist-2025.pdf
+
+WHO  /  AI for health and validation
+https://www.who.int/news/item/19-10-2023-who-outlines-considerations-for-regulation-of-artificial-intelligence-for-health
+
+
+BEGIN WORK
+
+Start by identifying the intended build and protecting existing changes. Then run the research and baseline verification, fix the highest consequence failures, implement the shared twin experience and continue through every supported task. Use one persistent progress record. Never label pending work complete. Return the results and evidence in the format above.
