@@ -3,7 +3,9 @@
 // (lines kept as text). Sharing a detailed copy is its own explicit step: say who it is for, see exactly what the file
 // holds, then choose where it goes in the phone's own share sheet. Nothing is sent by the app, and never automatically.
 import * as R from './bloodreport.js';
+import * as DS from './doctor-summary.js'; // one page across all samples, to take to a doctor (build 2, 23 Dec 2026)
 
+let sum = null; // { conditions: bool } while the one-page summary is open
 let C = null, openKey = null, share = null, del = null; // share: { key, who } while the recipient preview is open
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25,6 +27,11 @@ function shareHTML(m) {
 export function reportsHTML() {
   const S = C.S(), cols = R.collections(S.longevity?.bloods || []), other = S.longevity?.otherRows || [], log = S.longevity?.shareLog || [];
   if (!cols.length && !other.length) return '';
+  if (sum && cols.length) { const dm = DS.summaryModel(S, { now: Date.now(), conditions: sum.conditions });
+    return `<div class="card stack" id="brCard"><b>Your reports</b>${DS.summaryHTML(dm)}
+      <label class="check small" style="min-height:44px"><input type="checkbox" id="dsCondOn"${sum.conditions ? ' checked' : ''}> Add the conditions and medicines I have noted</label>
+      <div class="row br-actions" style="gap:10px;flex-wrap:wrap"><button type="button" class="cta" data-dspdf>Download the one-page PDF</button><button type="button" class="linkbtn" data-dsclose>Back to the list</button></div>
+      <p class="small muted" style="margin:0">Made on this phone. The app sends it nowhere.</p></div>`; }
   const m = openKey ? R.reportModel(S, openKey, { now: Date.now() }) : null;
   const otherDays = [...new Set(other.map(o => o.date || ''))].sort().reverse();
   return `<div class="card stack" id="brCard"><b>Your reports</b>
@@ -35,6 +42,7 @@ export function reportsHTML() {
           <div class="row" style="gap:10px"><button type="button" class="cta danger" data-brdelgo="${esc(m.key)}">Delete ${m.rows.length} result${m.rows.length === 1 ? '' : 's'}</button><button type="button" class="linkbtn" data-brdelx>Keep it</button></div></div>`
           : `<button type="button" class="linkbtn del" data-brdel="${esc(m.key)}">Delete this sample…</button>`}`}`
       : `<p class="muted small" style="margin:0">One report for each blood sample: what was measured, your lab's ranges, what changed since last time, and questions to take to your doctor. Private to you.</p>
+      ${cols.length ? '<button type="button" class="ghost" data-dsopen id="dsOpenBtn">One page for your doctor</button>' : ''}
       <ol class="br-timeline" id="brTimeline" aria-label="Blood samples on file, newest first">${cols.map(c => `<li><button type="button" class="br-tl" data-bropen="${esc(c.key)}"><span><b>${esc(day(c.date))}</b>${c.time ? ` <span class="muted small">${esc(c.time)}</span>` : ''}</span><span class="muted small">${c.n} result${c.n === 1 ? '' : 's'} · ${c.source === 'typed' ? 'typed in' : 'from a report'} · Open report</span></button></li>`).join('')}</ol>`}
     ${other.length ? `<details class="lg-add-fold" id="brOtherAll"><summary>Other results (${other.length})</summary><p class="muted small" style="margin:0">Lines from your reports that the app keeps as text. It does not score or interpret them, and a line here is not a normal result.</p>
       ${otherDays.map(d => `<span class="eyebrow">${d ? esc(day(d)) : 'No date'}</span><ul class="br-plain">${other.map((o, i) => ({ o, i })).filter(x => (x.o.date || '') === d).map(x => `<li class="small"><span>${esc(x.o.line)}</span> <button type="button" class="linkbtn del" data-brotherrm="${x.i}" aria-label="Remove this line">Remove</button></li>`).join('')}</ul>`).join('')}</details>` : ''}
@@ -46,9 +54,13 @@ function download(blob, name) {
   const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-export function onInput(e) { if (e.target.id !== 'brWho' || !share) return false; share.who = e.target.value; const b = $('[data-brsend]'); if (b) b.disabled = share.who.trim().length < 2; return true; }
+export function onInput(e) { if (e.target.id === 'dsCondOn' && sum) { sum.conditions = !!e.target.checked; C.rerender(); return true; }
+  if (e.target.id !== 'brWho' || !share) return false; share.who = e.target.value; const b = $('[data-brsend]'); if (b) b.disabled = share.who.trim().length < 2; return true; }
 export function onClick(e) {
   const hit = s => e.target.closest(s), S = C.S();
+  if (hit('[data-dsopen]')) { sum = { conditions: false }; openKey = null; share = null; C.rerender(); $('#dsSummary')?.scrollIntoView({ block: 'start' }); return true; }
+  if (hit('[data-dsclose]')) { sum = null; C.rerender(); $('#brCard')?.scrollIntoView({ block: 'start' }); return true; }
+  if (hit('[data-dspdf]') && sum) { const dm = DS.summaryModel(S, { now: Date.now(), conditions: sum.conditions }); if (!dm) return true; const pdf = DS.summaryPDF(dm); download(new Blob([pdf.bytes], { type: 'application/pdf' }), pdf.name); C.toast('One page saved to this phone. Nothing was sent.'); return true; }
   const op = hit('[data-bropen]'); if (op) { openKey = op.dataset.bropen; share = null; C.rerender(); $('#brReport')?.scrollIntoView({ block: 'start' }); return true; }
   if (hit('[data-brclose]')) { openKey = null; share = null; C.rerender(); $('#brCard')?.scrollIntoView({ block: 'start' }); return true; }
   const pd = hit('[data-brpdf]');

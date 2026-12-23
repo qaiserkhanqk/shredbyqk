@@ -3472,3 +3472,28 @@ dialog.body-ask input { min-height: 48px; }
 .must-update .cta { min-height: 48px; }
 .err-text { max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
 #errReport .ghost, #sendErrors { min-height: 44px; }
+
+/* ---- Build 2, half B (23 Dec 2026): bloods context questions, doctor summary, biological age asks, skin and scalp photo guide, genes guide ---- */
+.bc-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.bc-q { display: grid; gap: 6px; }
+.bc-ans .mchip { min-height: 44px; min-width: 64px; }
+.bc-ans .mchip[aria-pressed="true"] { background: rgba(var(--accent-rgb),.14); color: var(--text); border-color: rgba(var(--accent-rgb),.55); }
+.ds { display: grid; gap: 10px; }
+.lg4-ask { display: grid; gap: 6px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.lg4-ask ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.lg4-ask .ghost, .lg4-grip .ghost { min-height: 44px; justify-self: start; }
+.lg4-grip { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.lg4-grip select { min-height: 44px; max-width: 100%; }
+.pg-guide { display: grid; gap: 6px; }
+.pg-steps { margin: 4px 0; padding-left: 18px; display: grid; gap: 4px; }
+.pg-tn { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.pg-tn-head, .pg-tn-photos, .pg-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pg-tn-head span { display: grid; }
+.pg-tn-photos img { width: 100%; border-radius: 10px; aspect-ratio: 3 / 4; object-fit: cover; }
+.pg-tn-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pg-tn-rows li { display: grid; gap: 4px; }
+.pg-bar { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.pg-bar i { display: block; height: 100%; background: currentColor; opacity: .55; }
+.hr-lb { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
+.hr-lb .mchip, .hr-lb .ghost, .hr-lb input { min-height: 44px; }
+.bc-card .linkbtn, #bcDone .linkbtn, .br-actions .linkbtn, .hr-lb .linkbtn { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }

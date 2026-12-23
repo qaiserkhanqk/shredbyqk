@@ -6,6 +6,8 @@ import { lgModel } from './lg-model.js';
 import * as SP from './specialist.js';
 import { readLgFlags } from './lg-flags.js';
 import { marker } from './bloods.js';
+import { labAsk, DERIVED_NOTE } from './bio-ask.js'; // 23 Dec 2026: what to ask the lab for
+import { REGIONS, KG, GRIP_HOW, GRIP_LIMITS, GRIP_SOURCE, region } from './grip-norms.js'; // 23 Dec 2026: grip beside the PURE study ranges
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtDate = iso => { if (!iso) return ''; const d = new Date(`${iso}T12:00:00Z`); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
@@ -27,6 +29,7 @@ function tileBio(m) {
   if (b.status === 'ready') return { big: `${b.detail.rounded}`, unit: 'years', sub: 'Blood-based estimate', line: `Age on ${fmtDate(b.sampleDate)}: ${b.detail.ageAtDraw}. Based on 9 blood markers.` };
   if (b.status === 'urgent-hold') return { big: '—', sub: 'Withheld', line: 'A result needs attention first. See your blood results.' };
   if (b.status === 'partial') return { big: `${b.coverage.have} of 9`, sub: 'markers confirmed', line: `Missing: ${L.BIO_LABEL[b.coverage.missing[0]]}${b.coverage.missing.length > 1 ? ` and ${b.coverage.missing.length - 1} more` : ''}.`, ring: [b.coverage.have, 9] };
+  if (b.status === 'needs-confirmation' && b.reason === 'sample-context') return { big: '—', sub: 'Not shown for this sample', line: 'It was taken when unwell or after hard training.' };
   if (b.status === 'needs-confirmation') return { big: '—', sub: 'Needs review', line: b.reason === 'draw-unconfirmed' ? 'Confirm these results are from one blood draw.' : b.reason === 'age-at-draw' ? 'Confirm your age on the sample date.' : 'One result needs checking against your report.' };
   if (b.status === 'conflict') return { big: '—', sub: 'Two different values', line: 'The same test has two values for one draw. Review them.' };
   if (b.status === 'ineligible') return { big: '—', sub: 'Not available', line: 'This estimate is for ages 20 to 84 at the sample date.' };
@@ -77,7 +80,7 @@ export function overviewHTML(m, month = '') {
   const hiddenKeys = Object.entries({ bio: m.bio, fit: m.fit, met: m.met, rec: m.rec }).filter(([, r]) => r.status === 'hidden').map(([k]) => k);
   return `<section class="card lg4" id="lgFour" aria-labelledby="lgFourH">
     <span class="eyebrow" id="lgFourH">Your four results</span>
-    <div class="lg4-ages">${tileHTML('bio', bioT, true)}${tileHTML('fit', tf, true)}</div>
+    <div class="lg4-ages">${tileHTML('fit', tf, true)}${tileHTML('bio', bioT, true)}</div>
     <div class="lg4-pair">${tileHTML('met', tm, false)}${tileHTML('rec', tr, false)}</div>
     ${m.next.id !== 'none' ? `<div class="lg4-next" id="lgFourNext"><p class="small" style="margin:0">${esc(nextWhy(m))}</p><button type="button" class="ghost" ${SCREEN_OF[m.next.id] ? `data-go="${SCREEN_OF[m.next.id]}"` : `data-lg4act="${esc(m.next.id)}"`}>${esc(m.next.label)}</button></div>` : ''}
     ${month}${hiddenKeys.length ? `<details class="fold lg4-hidden"><summary class="small">Hidden results (${hiddenKeys.length})</summary>${hiddenKeys.map(k => `<button type="button" class="linkbtn" data-lg4show="${k}">Show ${TITLE[k]} again</button>`).join('')}</details>` : ''}
@@ -120,6 +123,12 @@ const deviceTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().ti
 // Biological Age limits, shown with every estimate (23 Dec 2026, audit 04 finding 7; wording from research R2).
 export const BIO_LIMITS = 'An estimate from your blood results, based on US research. Anaemia, an infection or a hard training week can throw it off.';
 export const BIO_PANEL_NOTE = 'It needs CRP and lymphocyte %. Many local panels leave these out: ask your lab to add both to the same draw.';
+// What to ask the lab for, in the lab's own words, for whatever is missing (js/bio-ask.js).
+function askHTML(missing) {
+  const a = labAsk(missing, id => L.BIO_LABEL[id]); if (!a.tests.length) return '';
+  return `<div class="lg4-ask" id="lg4BioAsk"><b>Ask your lab for</b><ol class="small">${a.tests.map(t => `<li>${esc(t.ask)}${t.note ? `<br><span class="muted">${esc(t.note)}</span>` : ''}</li>`).join('')}</ol>
+    <p class="small" style="margin:0">${a.rules.map(esc).join(' ')}</p><button type="button" class="ghost" data-lg4copy="${esc(a.text)}">Copy this list</button></div>`;
+}
 function bioDetail(m, S) {
   const b = m.bio, col = m.bioCol, cov = b.coverage || { have: 0, need: 9, missing: L.BIO_MARKERS };
   let body = '';
@@ -130,6 +139,8 @@ function bioDetail(m, S) {
       <div><span class="small muted">Age on ${esc(fmtDate(b.sampleDate))}</span><b>${a}</b></div><div class="lg4-line" aria-hidden="true"></div><div><span class="small muted">Blood-based estimate</span><b>${v}</b></div></div>
       <p class="small" id="lg4BioLimits">${esc(BIO_LIMITS)}</p>
       <p class="small muted">${esc(b.explain)} From 9 blood markers on ${esc(fmtDate(b.sampleDate))}. A gap of a few years either way is not a change in your body.</p>`;
+  } else if (b.status === 'needs-confirmation' && b.reason === 'sample-context') {
+    body = `<p id="lg4BioSample">${esc(b.detail.why)}</p><p class="small muted">You told us this in Blood results. Change the answer there if it is wrong.</p><button type="button" class="cta" data-go="bloods">Open blood results</button>`;
   } else if (b.status === 'needs-confirmation' && b.reason === 'draw-unconfirmed' && col) {
     body = `<p>We found ${cov.have} of the 9 markers on ${esc(fmtDate(col.date))}. Are they all from <b>one</b> blood draw on that day?</p>
       <label class="field">Your age on ${esc(fmtDate(col.date))}<input id="lg4Age" type="number" inputmode="numeric" min="1" max="120" step="1"></label>
@@ -139,11 +150,11 @@ function bioDetail(m, S) {
     body = `<label class="field">Your age on ${esc(fmtDate(col.date))}<input id="lg4Age" type="number" inputmode="numeric" min="1" max="120" step="1"></label><button type="button" class="cta" data-lg4age="${esc(col.drawId)}">Save age</button>`;
   } else if (b.status === 'partial') {
     body = `<div class="row" style="align-items:center;gap:12px">${ring(cov.have, 9, `${cov.have} of 9 markers confirmed`)}<b>${cov.have} of 9 confirmed</b></div>
-      <p>Missing: ${cov.missing.map(id => esc(L.BIO_LABEL[id])).join(', ')}.</p>${cov.missing.some(id => id === 'crp' || id === 'lymphpct') ? `<p class="small" id="lg4BioPanel">${esc(BIO_PANEL_NOTE)}</p>` : ''}<button type="button" class="cta" data-go="bloods">Add ${esc(L.BIO_LABEL[cov.missing[0]])}</button>`;
-  } else if (b.status === 'no-data') body = `<p>Biological Age uses 9 markers from one blood report. Everything else in Longevity works without it.</p><p class="small" id="lg4BioPanel">${esc(BIO_PANEL_NOTE)}</p><button type="button" class="ghost" data-go="bloods">Add blood report</button>`;
+      <p id="lg4BioMissing">Your report has no ${cov.missing.map(id => esc(L.BIO_LABEL[id])).join(', ')}.</p>${askHTML(cov.missing)}<button type="button" class="cta" data-go="bloods">Add ${esc(L.BIO_LABEL[cov.missing[0]])}</button>`;
+  } else if (b.status === 'no-data') body = `<p>Biological Age uses 9 markers from one blood report. Everything else in Longevity works without it.</p>${askHTML(L.BIO_MARKERS)}<button type="button" class="ghost" data-go="bloods">Add blood report</button>`;
   else body = `<p>${esc(b.status === 'conflict' ? 'The same test has two different values for one draw. Open your results and keep the right one.' : b.status === 'ineligible' ? 'This estimate is offered for ages 20 to 84 at the sample date.' : 'One result needs checking against your report before an estimate can be shown.')}</p><button type="button" class="cta" data-go="bloods">Review results</button>`;
   const hist = m.bioHistory.length ? `<h3 class="lg-sub">Earlier estimates</h3><ul class="lg4-hist">${m.bioHistory.map(p => `<li>${esc(fmtDate(p.date))}: ${p.rounded} (age ${p.ageAtDraw})${b.status !== 'ready' || p.date !== b.sampleDate ? ' · historical' : ''}</li>`).join('')}</ul>` : '';
-  const used = col ? `<ul class="small lg4-inputs">${L.BIO_MARKERS.map(id => { const e = col.entries[id]; return `<li>${esc(L.BIO_LABEL[id])}: ${e ? `${esc(e.value ?? e.si)} ${esc(e.unit || marker(id)?.units[0] || '')}` : 'missing'}</li>`; }).join('')}</ul>` : '';
+  const used = col ? `<ul class="small lg4-inputs">${L.BIO_MARKERS.map(id => { const e = col.entries[id]; return `<li>${esc(L.BIO_LABEL[id])}: ${e ? `${esc(e.value ?? e.si)} ${esc(e.unit || marker(id)?.units[0] || '')}` : 'missing'}</li>`; }).join('')}</ul>${Object.keys(col.derived || {}).map(k => `<p class="small muted" data-lg4derived="${k}">${esc(DERIVED_NOTE[k])}</p>`).join('')}` : '';
   const spec = readLgFlags().specialist ? specialistHTML() : '';
   return `${back()}<h2 class="display h2">Biological Age</h2>${body}
     <details class="fold"><summary>How it works</summary><p class="small">It gives the age at which US adults in the study had a similar estimated risk. It is not your personal chance of anything, an organ age or a lifespan. It has not been checked in Pakistan or the UAE.</p>
@@ -167,6 +178,18 @@ function specialistHTML() {
     <button type="button" class="ghost" data-lg4spec="add">Add (demo)</button>
     <ul class="small" id="lg4SpList">${rows.map(r => `<li>${esc(r.name)}${r.method ? ' · ' + esc(r.method) : ''} · ${esc(r.value)} ${esc(r.unit)}${r.synthetic ? ' · <b>made-up example</b>' : ' · demo, not saved'}<br><span class="muted">${esc(r.note)}</span></li>`).join('')}</ul></details>`;
 }
+// Grip strength beside the PURE study ranges (js/grip-norms.js, PMID 27104109). A comparison to read, never a score.
+function gripHTML(m) {
+  const g = m.grip || { status: 'no-value' }, has = g.status !== 'no-value' && g.status !== 'invalid';
+  const form = `<div class="grid2"><label class="field">Grip (kg)<input id="lg4GripKg" type="number" inputmode="decimal" min="${KG.min}" max="${KG.max}" step="0.5" value="${has ? g.kg : ''}"></label>
+      <label class="field">Compare with<select id="lg4GripRegion"><option value="">Choose a study group</option>${REGIONS.map(r => `<option value="${r.id}"${g.region === r.id ? ' selected' : ''}>${esc(r.label)}${r.where ? ` (${esc(r.where)})` : ''}</option>`).join('')}</select></label></div>
+    <p class="small muted" style="margin:0">${esc(GRIP_HOW)}</p><p class="small" id="lg4GripErr" role="alert" style="margin:0"></p><button type="button" class="ghost" data-lg4grip="save">Save grip</button>`;
+  return `<section class="lg4-grip" id="lg4Grip"><h3 class="lg-sub">Grip strength</h3>
+    ${has ? `<p id="lg4GripLine" data-where="${esc(g.where || '')}">${esc(g.line)}</p>${g.change ? `<p class="small muted" id="lg4GripChange">${esc(g.change.line)}</p>` : ''}` : '<p class="small">A stronger grip goes with better health in later life. A gym or physio often has the device.</p>'}
+    <details class="fold"${has ? '' : ' open'}><summary>${has ? 'Add a new result' : 'Add your grip'}</summary>${form}</details>
+    <details class="fold"><summary>Why?</summary><p class="small">Across 17 countries, each 5 kg lower grip went with a higher risk of early death (Leong 2015, PMID 25982160). Grip is a sign of whole-body strength. Training your whole body is what changes it.</p>
+      <p class="small">${esc(GRIP_LIMITS)}</p><p class="small muted">Ranges: ${esc(GRIP_SOURCE)} Ages 35 to 70 only.</p></details></section>`;
+}
 function fitDetail(m, S) {
   const f = m.fit, i = S.lg?.fit || {}, a = i.activity || {};
   const res = f.status === 'ready' ? `<p><b>${esc(f.detail.band ? f.detail.band.label : 'Age comparison not available')}</b></p>
@@ -179,6 +202,7 @@ function fitDetail(m, S) {
       ${num('lg4FMd', 'Days with 30+ min moderate activity', a.modDays, 'min="0" max="7"')}${num('lg4FMm', 'Minutes on those days', a.modMinPerDay)}
       ${num('lg4FVd', 'Days with 20+ min hard activity', a.vigDays, 'min="0" max="7"')}${num('lg4FVm', 'Minutes on those days', a.vigMinPerDay)}</div></fieldset>
     <button type="button" class="cta" data-lg4fit="save">Save and estimate</button>
+    ${gripHTML(m)}
     <details class="fold"><summary>How it works</summary><p class="small">Your answers give an estimated fitness. It is compared with healthy Norwegian adults of your sex, and the nearest age group is shown. It is not a medical test and does not clear you for exercise.</p><p class="small muted">Equation: Nauman 2017, Mayo Clinic Proceedings (PMID 27866655), adults 30 to 74. Group averages: Loe 2013, PLoS One (PMID 23691196). Showing the nearest group is our own convention.</p></details>${hideBtn('fit')}`;
 }
 function metDetail(m, S) {
@@ -240,6 +264,15 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
         activity: { modDays: val('lg4FMd'), modMinPerDay: val('lg4FMm'), vigDays: val('lg4FVd'), vigMinPerDay: val('lg4FVm') } };
       save(); rerender(); return;
     }
+    if (t.dataset.lg4grip) {
+      const kg = val('lg4GripKg'), reg = host.querySelector('#lg4GripRegion')?.value || null, err = host.querySelector('#lg4GripErr');
+      if (kg == null || !(kg >= KG.min && kg <= KG.max)) { if (err) err.textContent = `Enter a grip between ${KG.min} and ${KG.max} kg.`; host.querySelector('#lg4GripKg')?.focus(); return; }
+      const list = Array.isArray(lg().grip) ? lg().grip : (lg().grip = []), today = L.localDate(now, tz || deviceTz());
+      const row = { kg: Math.round(kg * 10) / 10, region: region(reg) ? reg : null, date: today }, same = list.findIndex(x => x.date === today);
+      if (same >= 0) list[same] = row; else list.push(row); if (list.length > 60) list.splice(0, list.length - 60);
+      save(); rerender(); return;
+    }
+    if (t.dataset.lg4copy) { const txt = t.dataset.lg4copy; try { navigator.clipboard?.writeText(txt).then(() => { t.textContent = 'Copied'; }, () => {}); } catch {} return; }
     if (t.dataset.lg4met) {
       const tv = k => { const v = host.querySelector('#lg4T_' + k)?.value; return v === 'yes' ? true : v === 'no' ? false : undefined; };
       lg().metab = { region: host.querySelector('#lg4Region')?.value || null, waistCm: val('lg4MWaist'), waistDate: host.querySelector('#lg4MWaistD')?.value || null,

@@ -9,6 +9,8 @@ import { MEDICINE_INGREDIENTS, NO_SPONSOR } from '../js/beauty/evidence.js';
 import { DOCTOR_LINES } from '../js/hair.js';
 import { CUT as SCALP_CUT } from '../js/scalp.js';
 import { CONDITIONS } from '../js/health-profile.js';
+import * as PG from '../js/photo-guide.js';
+import * as LB from '../js/shed-lookback.js';
 
 const SIGN = 'Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject';
 const KIND = { basic: 'Everyday care', active: 'Leave-on cosmetic active', offer: 'Offer after repeated photo findings', calm: 'Calming change (applies at once)', ask: 'Pharmacist or dermatologist line' };
@@ -104,6 +106,29 @@ ${SIGN}
 
 ${SIGN}
 
+## Wording added on 23 Dec 2026: photo guide, tinted sunscreen card, shedding look-back
+
+None of these adds a product, a dose or a rule. They are shown as written below.
+
+Before the camera opens (face and scalp):
+- "${PG.HONEST}" (${PG.HONEST_SOURCE})
+- "${PG.NO_NAMES}"
+${['face', 'scalp'].flatMap(k => PG.GUIDE[k].steps.map(s => `- ${k}, ${s.label.toLowerCase()}: "${s.text}" [J]`)).join('\n')}
+
+Tinted sunscreen card, shown when pigmentation is her concern (register entry \`${PG.TINTED.rule}\`):
+${PG.TINTED.lines.map(x => `- "${x}"`).join('\n')}
+- Why: "${PG.TINTED.why}"
+- Limit: "${PG.TINTED.limit}"
+
+Hair shedding look-back (she picks the month it started; the app lists what her own log held ${LB.WINDOW.nearDays} to ${LB.WINDOW.farDays} days before [J]):
+- "${LB.INTRO}" (${LB.SOURCE})
+- "${LB.NOT_A_CAUSE}"
+- She can tick: ${LB.EVENTS.map(e => `"${e.label}"`).join(', ')}.
+- From her log: weeks of eating well below targets, weeks of poor sleep or high stress, weeks of high Body stress, blood results outside the lab range (ferritin, haemoglobin, TSH, vitamin D, zinc, B12), and a blood sample she said was taken when unwell.
+- It never names a cause or a condition.
+
+${SIGN}
+
 ## Questions for you
 
 1. Low-strength azelaic acid is sold as a cosmetic in some markets. The app treats it as a medicine and does not suggest it. Keep it out, or allow a cosmetic-strength line?
@@ -112,6 +137,7 @@ ${SIGN}
 4. For members with a declared condition or regular medicine: which leave-on actives, if any, may be released from "ask a pharmacist or dermatologist"?
 5. Are the "see a dermatologist" lines complete? Is anything missing for darker skin tones, where redness is harder to see in a photo (PMIDs 35960806, 34550305, 34772649)?
 6. Should the photo scores be shown at all before they are tested against a dermatologist's grading on real members?
+7. Is the list of things she can tick in the shedding look-back complete and safely worded? Is 2 to 4 months the right window to show?
 `);
 fs.mkdirSync(new URL('../docs/clinical-review/', import.meta.url), { recursive: true });
 fs.writeFileSync(new URL('../docs/clinical-review/skin-hair.md', import.meta.url), out.join('\n'));

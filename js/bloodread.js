@@ -86,7 +86,7 @@ const UNITS = [
   [/\bX12L\b/, '×10¹²/L'], [/\bX9L\b/, '×10⁹/L'], [/\bX6UL\b/, '×10⁶/µL'], [/\bX3UL\b/, '×10³/µL'], [/\bMLMIN\b/, 'mL/min/1.73m²'],
   [/mmol\s*\/\s*mol/i, 'mmol/mol'], [/mmol\s*\/\s*l\b/i, 'mmol/L'], [/meq\s*\/\s*l\b/i, 'mEq/L'], [/(µ|u|mc|micro)mol\s*\/\s*l\b/i, 'µmol/L'],
   [/nmol\s*\/\s*l\b/i, 'nmol/L'], [/pmol\s*\/\s*l\b/i, 'pmol/L'],
-  [/\bmg\s*\/\s*dl\b/i, 'mg/dL'], [/(µ|\bu|\bmc)g\s*\/\s*dl\b/i, 'µg/dL'], [/\bng\s*\/\s*dl\b/i, 'ng/dL'], [/\bg\s*\/\s*dl\b/i, 'g/dL'],
+  [/\bmg\s*\/\s*dl\b/i, 'mg/dL'], [/\bmg\s*%/i, 'mg/dL'], [/\bgm?s?\s*%/i, 'g/dL'], [/(µ|\bu|\bmc)g\s*\/\s*dl\b/i, 'µg/dL'], [/\bng\s*\/\s*dl\b/i, 'ng/dL'], [/\bgm?s?\s*\/\s*dl\b/i, 'g/dL'],
   [/\bmg\s*\/\s*l\b/i, 'mg/L'], [/(µ|\bu|\bmc)g\s*\/\s*l\b/i, 'µg/L'], [/\bng\s*\/\s*l\b/i, 'ng/L'], [/\bg\s*\/\s*l\b/i, 'g/L'], [/\bl\s*\/\s*l\b/i, 'L/L'],
   [/\bng\s*\/\s*ml\b/i, 'ng/mL'], [/\bpg\s*\/\s*ml\b/i, 'pg/mL'],
   [/(µ|\bu|\bmicro)\s*iu\s*\/\s*ml\b/i, 'µIU/mL'], [/\bmiu\s*\/\s*ml\b/i, 'mIU/mL'], [/\bmiu\s*\/\s*l\b/i, 'mIU/L'], [/\biu\s*\/\s*l\b/i, 'IU/L'], [/\bu\s*\/\s*l\b/i, 'U/L'],
@@ -94,7 +94,14 @@ const UNITS = [
 ];
 const P10 = '(?:x|×|\\*)?\\s*10\\s*(?:\\^|\\*|e|x)?\\s*';
 /** Same text, with units that contain digits rewritten so those digits are never read as a result. */
+// 23 Dec 2026 (build 2, item 7): Pakistani and Indian reports print platelets in lakh ("2.1 lakh/cmm", range "1.5 - 4.5").
+// One lakh is 100,000, so 2.1 lakh/cmm is 210 x10^3/µL. Every number on such a line is in lakh (the value and its
+// range), so all are converted together and the row is marked `lakh` for the person to check. Arithmetic only.
+const LAKH = /\blakhs?\s*\/\s*(?:µl|ul|cmm|cumm|mm3|mm³)/i;
+export const isLakh = line => LAKH.test(String(line || ''));
+const lakhLine = line => line.replace(LAKH, ' X3UL ').replace(/(^|[\s:(\[<>=-])(\d{1,2}(?:\.\d{1,2})?)(?![\d.,])/g, (_, a, n) => a + String(Math.round(+n * 1000) / 10));
 export function norm(line) {
+  if (isLakh(line)) line = lakhLine(String(line));
   return String(line || '').replace(/μ/g, 'µ')
     .replace(new RegExp(P10 + '(?:12|¹²)\\s*\\/\\s*l\\b', 'gi'), ' X12L ')
     .replace(new RegExp(P10 + '(?:9|⁹)\\s*\\/\\s*l\\b', 'gi'), ' X9L ')
@@ -136,6 +143,38 @@ function rangeIn(text) {
   r = text.match(new RegExp('(?:<|≤|less than|up to|upto|below)\\s*=?\\s*' + N, 'i')); if (r) return { hi: n(r[1]), at: r.index };
   r = text.match(new RegExp('(?:>|≥|more than|above|greater than)\\s*=?\\s*' + N, 'i')); if (r) return { lo: n(r[1]), at: r.index };
   return null;
+}
+// 23 Dec 2026 (build 2, item 7): a line can print MORE than one range. Before this the first one was taken for
+// everyone, so "Male 13 - 17  Female 12 - 15" gave a woman the men's range, and decision bands such as
+// "Non-diabetic < 5.7  Pre-diabetic 5.7 - 6.4" gave 5.7 to 6.4 as "the lab range". Now:
+//   - ranges labelled by sex: the one for the member's sex is used; with no sex known, none is used (`range-by-sex`);
+//   - bands labelled in words: the band the lab itself labels normal (normal, non-diabetic, sufficient, desirable,
+//     optimal, adequate, reference) is used and the row is marked `range-from-bands` so she checks it; with no such
+//     label no range is used (`range-bands`);
+//   - two ranges with no words between them (one result printed in two units) keep the old rule: the first.
+// The lab's own printed range is still the only range saved. No range is invented here.
+const RANGE_N = '(?:\\d{1,3}(?:,\\d{2})*,\\d{3}(?![\\d,])(?:\\.\\d+)?|\\d{1,4},\\d{1,2}(?![\\d,.])|\\d+(?:\\.\\d+)?)';
+const RANGE_ANY = new RegExp(`${RANGE_N}\\s*(?:-|–|—|to)\\s*${RANGE_N}|(?:<|≤|>|≥|less than|up to|upto|below|more than|above|greater than)\\s*=?\\s*${RANGE_N}`, 'gi');
+const SEX_M = /(?:^|[^a-z])(m|male|males|men|man)\s*[:=)]?\s*$/i, SEX_F = /(?:^|[^a-z])(f|female|females|women|woman)\s*[:=)]?\s*$/i;
+const NORMAL_BAND = /(?<!near\s|above\s|below\s|sub[\s-]?)\b(normal|non[\s-]?diabetic|sufficient|sufficiency|desirable|optimal|adequate|reference|adults?)\b/i;
+export function rangePick(text, sex = null) {
+  const all = []; RANGE_ANY.lastIndex = 0; let m;
+  while ((m = RANGE_ANY.exec(text))) { const r = rangeIn(m[0]); if (r) all.push({ ...r, at: m.index, end: m.index + m[0].length, text: m[0] }); }
+  const first = rangeIn(text);
+  if (all.length < 2) return first;
+  const at = Math.min(first ? first.at : Infinity, all[0].at);
+  // The words that label a range: between two ranges, or after the result's own number for the first one. Units are not labels.
+  const label = k => { let t = text.slice(k ? all[k - 1].end : 0, all[k].at); if (!k) t = t.replace(/^.*\d/, ''); return unitsIn(t).sort((x, y) => y.at - x.at).reduce((s, u) => s.slice(0, u.at) + ' ' + s.slice(u.at + u.len), t); };
+  const labels = all.map((_, k) => label(k));
+  const male = all.findIndex((_, k) => SEX_M.test(labels[k])), female = all.findIndex((_, k) => SEX_F.test(labels[k]));
+  if (male >= 0 || female >= 0) {
+    const k = sex === 'female' ? female : sex === 'male' ? male : -1;
+    return k >= 0 ? { lo: all[k].lo, hi: all[k].hi, at, flag: null, bySex: sex } : { at, none: true, flag: 'range-by-sex' };
+  }
+  const wordy = labels.some(t => /[a-z]{3,}/i.test(t));
+  if (!wordy) return first;
+  const k = all.findIndex((_, i) => NORMAL_BAND.test(labels[i]));
+  return k >= 0 ? { lo: all[k].lo, hi: all[k].hi, at, flag: 'range-from-bands', band: labels[k].replace(/[^A-Za-z -]/g, ' ').trim().split(/\s+/).slice(-2).join(' ') } : { at, none: true, flag: 'range-bands' };
 }
 const matchName = (id, line) => {
   const [re, x] = NAMES[id] || []; if (!re) return null;
@@ -183,7 +222,7 @@ export function headingOf(line, now = Date.now()) {
 
 /** Every result row on the lines: one hit per test per line, with the original line kept beside the proposed value.
  *  `resets`: line numbers where a new section starts (a collection date line), so a table heading never carries over. */
-function rowsIn(raw, L, { now = Date.now(), resets = null } = {}) {
+function rowsIn(raw, L, { now = Date.now(), resets = null, sex = null } = {}) {
   const hits = [], unreadable = [], needUnit = []; let cols = null;
   for (let i = 0; i < L.length; i++) {
     if (resets?.has(i)) cols = null;
@@ -201,7 +240,7 @@ function rowsIn(raw, L, { now = Date.now(), resets = null } = {}) {
       if (nm.index > 15 && !units.length) continue;
       // "> 90" or "< 0.5" right where the result goes is the result, not a range.
       const qm = ctx.match(/^\s*(?:\([^)]*\))?[\s:=*-]*(<=?|>=?|≤|≥)\s*(\d+(?:[.,]\d{1,2}(?!\d))?|\d+(?:\.\d+)?)/);
-      const rest = qm ? ctx.slice(qm[0].length) : ctx, range = rangeIn(rest);
+      const rest = qm ? ctx.slice(qm[0].length) : ctx, range = rangePick(rest, sex), hasRange = !!range && (range.lo != null || range.hi != null);
       const skip = NAME_DIGITS[m.id] || [];
       const qComma = !!qm && qm[2].includes(',');
       const nums = qm ? [{ v: parseFloat(qm[2].replace(',', '.')), at: 0, ...(qComma ? { comma: true } : {}), raw: qm[2] }] : numbersIn(ctx).filter(n => !(range && n.at >= range.at) && !skip.includes(n.v));
@@ -236,7 +275,7 @@ function rowsIn(raw, L, { now = Date.now(), resets = null } = {}) {
       // number goes to needUnit, so the person picks the unit from their report before it can be saved.
       if (!unit) { if (!units.length && !m.strict && !qm) needUnit.push({ id: m.id, name: m.name, group: m.group, value, unit: '', units: [...m.units], ...rg, li: i, line: raw[i].slice(0, 160) }); continue; }
       const lineText = (wrapped && raw[i + 1] ? raw[i] + ' ⏎ ' + raw[i + 1] : raw[i]).slice(0, 160);
-      const flagsFor = n => [...(n?.comma ? ['decimal-comma'] : []), ...(wrapped ? ['wrapped-line'] : []), ...(!near ? ['unit-not-beside-value'] : []), ...(range ? [] : ['no-lab-range'])];
+      const flagsFor = n => [...(n?.comma ? ['decimal-comma'] : []), ...(wrapped ? ['wrapped-line'] : []), ...(!near ? ['unit-not-beside-value'] : []), ...(hasRange ? [] : ['no-lab-range']), ...(range?.flag ? [range.flag] : []), ...(isLakh(raw[i]) ? ['lakh'] : [])];
       // Two or more numbers and no heading that says which is the result: held, with the printed numbers to pick from.
       if (choices) { hits.push({ id: m.id, name: m.name, group: m.group, value: null, unit, ...rg, entry: null, li: i, line: lineText, rawValue: '', uncertain: ['pick-value', ...flagsFor(null)],
         choices: choices.map(n => ({ value: n.v, raw: n.raw })), ...(cols ? { column: { header: cols.header, name: '', index: -1 } } : {}) }); continue; }
@@ -332,7 +371,7 @@ export const samePerson = (a, b) => { const x = nameWords(a), y = nameWords(b), 
  * @param {{ pageOf?: number[] }} [opts] pageOf[i] = the page (1-based) that lines[i] came from, when known. Each row then
  *   keeps its page, and a page that prints one patient name belongs to that person whatever order the pages arrive in.
  */
-export function readSections(lines = [], now = Date.now(), { pageOf = null } = {}) {
+export function readSections(lines = [], now = Date.now(), { pageOf = null, sex = null } = {}) {
   const kept = lines.map((l, i) => [clean(l), i]).filter(x => x[0]).slice(0, 6000);
   const raw = kept.map(x => x[0]), L = raw.map(norm), pageAt = i => (pageOf && pageOf[kept[i][1]] != null ? pageOf[kept[i][1]] : null);
   const dates = datesIn(raw, now), heads = dates.filter(d => d.kind === 'collected');
@@ -375,7 +414,7 @@ export function readSections(lines = [], now = Date.now(), { pageOf = null } = {
     const g = groups.get(key); if (ctxAt[i].specimen && !g.specimen) g.specimen = ctxAt[i].specimen; if (ctxAt[i].corrected) g.corrected = true;
     return g;
   };
-  const { hits, unreadable, needUnit } = rowsIn(raw, L, { now, resets: new Set(heads.map(h => h.li)) }), usedLines = new Set();
+  const { hits, unreadable, needUnit } = rowsIn(raw, L, { now, sex, resets: new Set(heads.map(h => h.li)) }), usedLines = new Set();
   // A value from a dated column belongs to that column's date, not to the date in force on its line. When the column
   // is not known (one number under two dated columns) it gets no date at all: the person picks it.
   const columnGroup = h => { const key = h.colDate ? `${h.colDate}|` : `|col${h.li}`, mi = multi ? ctxAt[h.li].member : 0, groups = (groupsBy[mi] ||= new Map());

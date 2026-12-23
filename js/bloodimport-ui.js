@@ -35,7 +35,7 @@ export function active() { if (!draft && C) draft = I.savedDraft(C.S()); return 
 export const currentDraft = () => { if (!draft && C) draft = I.savedDraft(C.S()); return draft; };
 /** Rows read from a report (any route) become the draft. */
 export function startFromLines(lines, { source = 'pdf', pages = 1, pageCount = pages, truncated = false, pageOf = null } = {}) {
-  draft = I.draftFrom(lines, { now: Date.now(), source, pages, pageOf }); meta = { pageCount, truncated }; editRow = null; problems = []; busy = '';
+  draft = I.draftFrom(lines, { now: Date.now(), source, pages, pageOf, sex: sex() }); meta = { pageCount, truncated }; editRow = null; problems = []; busy = '';
   keep();
 }
 function startManual(source) { draft = I.emptyDraft({ now: Date.now(), source }); meta = { pageCount: 1, truncated: false }; editRow = null; problems = []; keep(); }

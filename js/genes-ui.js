@@ -20,6 +20,7 @@ function guideHTML() {
     <b>What a gene report can tell you</b>${list(E.can)}
     <b>What it cannot</b>${list(E.cannot)}
     <details id="gnBefore"><summary class="linkbtn small">Before you buy a test</summary>${list(E.before)}</details>
+    <details id="gnKits"><summary class="linkbtn small">${esc(G.HOME_KIT.title)}</summary><b class="small">What a kit can tell you</b>${list(G.HOME_KIT.can)}<b class="small">What it cannot</b>${list(G.HOME_KIT.cannot)}<b class="small">In this app</b>${list(G.HOME_KIT.here)}<b class="small">What to do</b>${list(G.HOME_KIT.next)}</details>
     <details class="small"><summary class="linkbtn small">Sources</summary><ul class="sk-list">${src.map(s => `<li class="small muted">${esc(s)}</li>`).join('')}</ul></details>
     <p class="small" style="margin:0" id="gnSee">${esc(G.SEE)}</p>
     <p class="muted small" style="margin:0" id="gnNever">${esc(G.NEVER)}</p></div>`;

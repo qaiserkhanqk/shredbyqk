@@ -49,6 +49,33 @@ export const EXPLAIN = Object.freeze({
     { text: 'Not for under-18s, unless a doctor orders it for the child\'s care.', source: SRC.sport },
   ],
 });
+/**
+ * Home and pharmacy gene kits (23 Dec 2026, build 2 item 11). Members will ask whether they can buy a kit, test
+ * themselves and upload the result. The honest answer, in four short lists. General education only: nothing about
+ * any one person's result. The refusal of raw data (looksRaw below, js/specialist.js isRawGenetic) is unchanged.
+ */
+export const HOME_KIT = Object.freeze({
+  title: 'Home and pharmacy gene kits',
+  can: [
+    { text: 'A kit can show ancestry and some traits. That is for interest, not for your care.', source: SRC.acmgDtc },
+    { text: 'A kit result can be a reason to ask a doctor for a proper clinical test.', source: SRC.rawData },
+  ],
+  cannot: [
+    { text: 'A worrying result may be wrong. In one study, 4 in 10 findings in raw data files were wrong on re-test.', source: SRC.rawData },
+    { text: 'For rare gene changes it is worse. Most such findings on consumer chips were wrong.', source: SRC.chips },
+    { text: 'A clear result does not mean all is clear. Most kits check only some places in a gene.', source: SRC.acmgDtc },
+    { text: 'It cannot choose your medicine, food or training. Change none of them because of a kit.', source: `${SRC.acmgDtc}; ${SRC.diet}` },
+  ],
+  here: [
+    { text: 'This app does not read kit results or raw data files. A file that is often wrong should not guide your plan.', source: SRC.rawData },
+    { text: 'Raw data pasted into a note is refused too. You can keep your own words about a clinic result.', source: 'Product rule' },
+  ],
+  next: [
+    { text: 'If a kit result worries you, take it to a doctor. Ask for it to be re-tested in a clinical lab.', source: SRC.rawData },
+    { text: 'In the UAE, the law asks for written consent, counselling and a licensed lab for a gene test.', source: SRC.law },
+    { text: 'Before you buy a kit, ask the seller which licensed lab does the test.', source: SRC.law },
+  ],
+});
 export const NEVER = 'This app does not order gene tests, read DNA files, explain variants or give risk scores. Nothing here changes your plan.';
 export const SEE = 'What a result means for you is for a genetic counsellor or your doctor.';
 export const CONSENT = Object.freeze([

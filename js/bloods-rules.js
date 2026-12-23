@@ -110,8 +110,21 @@ export const RULE = Object.freeze(Object.fromEntries(RULES.map(r => [r.id, r])))
 // Fill a record in only after a named clinician has genuinely reviewed that rule (docs/bloods-rules.md); never to make
 // a test pass or a screen look finished. Doctor flags, the urgent hold and coach edits do not depend on this.
 const REVIEWED = Object.freeze({ /* e.g. vitd: { by: 'Dr Name, registration no.', on: '2027-01-15', ref: 'docs/bloods-rules.md#vitd' } */ });
-export const RULE_REVIEW = Object.freeze(Object.fromEntries(RULES.map(r => [r.id, Object.freeze(REVIEWED[r.id]?.by && REVIEWED[r.id]?.on ? { status: 'approved', ...REVIEWED[r.id] } : { status: 'not-reviewed', by: null, on: null })])));
-export const ruleApproved = id => RULE_REVIEW[id]?.status === 'approved';
+/**
+ * A review register → the review status of every rule (23 Dec 2026, build 2 item 8). Pure: it reads the register it is
+ * given and nothing else. A rule is 'approved' only when its record carries BOTH who reviewed it and when. The app
+ * calls this once, below, with the real register. tests/bloods-signature.test.mjs calls it with a made-up register to
+ * prove that a signature alone switches a rule on; that table never leaves the test and never reaches REVIEWED.
+ * No app code passes its own register or its own `approved` function (the same test checks the source for that).
+ */
+export function reviewTable(register = {}) {
+  const reg = register && typeof register === 'object' ? register : {};
+  return Object.freeze(Object.fromEntries(RULES.map(r => [r.id, Object.freeze(typeof reg[r.id]?.by === 'string' && reg[r.id].by.trim() && typeof reg[r.id]?.on === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(reg[r.id].on) ? { status: 'approved', ...reg[r.id] } : { status: 'not-reviewed', by: null, on: null })])));
+}
+/** The yes/no question the plan asks of a review table. */
+export const approvedIn = table => id => table?.[id]?.status === 'approved';
+export const RULE_REVIEW = reviewTable(REVIEWED);
+export const ruleApproved = approvedIn(RULE_REVIEW);
 /** Markers whose out-of-range result never changes the plan, whatever the side. */
 export const DOCTOR_ONLY = Object.freeze(RULES.filter(r => r.doctorOnly?.length === 2 && !r.low && !r.high).map(r => r.id));
 
