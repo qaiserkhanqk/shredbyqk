@@ -32,7 +32,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('rows are in rule order, most urgent first', rows.every((r, i) => !i || RANK.indexOf(rows[i - 1].rule) <= RANK.indexOf(r.rule)), rows.map(r => r.rule).join());
   const bilal = rows.find(r => r.id === 'd4'), omar = rows.find(r => r.id === 'd2'), lena = rows.find(r => r.id === 'd3');
   check('Bilal: his top reason with the fact behind it, and the rest under "Also"', !!bilal && /Bilal Raza · /.test(bilal.t) && /Also: /.test(bilal.t), bilal?.t);
-  check('Omar: training load, with the ratio', !!omar && /Omar Khan · Training load jumped/.test(omar.t) && /ratio 2\.\d\d/.test(omar.t) && /Also: jump height down/i.test(omar.t), omar?.t);
+  check('Omar: training load, with the ratio', !!omar && /Omar Khan · Training load jumped/.test(omar.t) && /×2\.\d\d/.test(omar.t) /* 23 Dec 2026 (build 2): the alert now reads "×2.07" and "a change in load", not "ratio" */ && /Also: jump height down/i.test(omar.t), omar?.t);
   check('Lena: check-ins stopped', !!lena && /Lena Fischer · Check-ins stopped/.test(lena.t), lena?.t);
   check('the count in the corner matches the rows', new RegExp(`^${rows.length} to look at`).test(await text('#cdTriageCount')), await text('#cdTriageCount'));
   await q.click('#cdTriage details > summary'); await q.waitForTimeout(150);

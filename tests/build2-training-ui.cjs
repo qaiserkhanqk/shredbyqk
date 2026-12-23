@@ -73,7 +73,7 @@ const BANNED = /\baccurate\b|\bvalidated\b|\bdiagnose\b|\bcure\b|\bunlock\b|\bel
       check('plates per side show under the next set of a barbell lift', plates.length >= 1 || !(await p.evaluate(() => Object.values(window.__shred.dayItems() || []).length)), `${plates.length}`);
       const sw = await p.$(`#wlList [data-wlswap]`);
       if (sw) {
-        n = await taps(async () => { await sw.click(); await p.waitForTimeout(500); const o = await p.$('[data-swapto]'); if (o) { await o.click(); await p.waitForTimeout(500); } });
+        n = await taps(async () => { await sw.click(); const o = await p.waitForSelector('#rsheet:not([hidden]) [data-busyto], #rsheet:not([hidden]) [data-swapto]', { timeout: 4000 }).catch(() => null); if (o) { await o.click(); await p.waitForTimeout(500); } });
         check('swap an exercise: 2 taps', n === 2, `${n} taps`);
       } else check('swap an exercise: a Swap button on the card', false, 'no Swap button');
       const small = await p.$$eval('#wlList .wl-tick, #wlList [data-wladd]', els => els.filter(el => el.offsetParent).map(el => el.getBoundingClientRect()).filter(r => r.height < 44 || r.width < 44).length);
@@ -93,7 +93,8 @@ const BANNED = /\baccurate\b|\bvalidated\b|\bdiagnose\b|\bcure\b|\bunlock\b|\bel
       const pc = await text('#planCheck');
       const rows = await p.$$eval('#pcTable tr', r => r.length).catch(() => 0);
       check('sets per muscle: planned beside done, in one view, one tap away', n1 === 1 && rows >= 4 && /planned|Planned/.test(pc) && /done|Done/.test(pc), `${rows} · ${pc.slice(0, 160)}`);
-      const ex = await text('#pcExplain');
+      const ex = (await p.$$eval('#pcExplain li', l => l.map(x => x.textContent.trim()))).join(' ');
+      check('three lines, no more', (await p.$$('#pcExplain li')).length === 3);
       check('progression, deload and variety: one line each', /deload|lighter week/i.test(ex) && /progress|add/i.test(ex) && /variet|swap|change/i.test(ex), ex.slice(0, 240));
       check('every sentence there is 20 words or fewer', ex.split(/(?<=[.!?])\s+/).every(s => s.trim().split(/\s+/).length <= 20), ex.split(/(?<=[.!?])\s+/).find(s => s.trim().split(/\s+/).length > 20));
       check('the science sits behind a Why fold', (await p.$$('#pcWhy')).length === 1 && await p.$eval('#pcWhy', d => d.tagName === 'DETAILS' && !d.open));
@@ -104,7 +105,7 @@ const BANNED = /\baccurate\b|\bvalidated\b|\bdiagnose\b|\bcure\b|\bunlock\b|\bel
 
     /* ---------- 3. Jump card ---------- */
     await step('jump card', async () => {
-      const html = await p.evaluate(() => window.__shred.jumpCard({ ok: true, fps: 60, best: { heightCm: 34, flightMs: 527 }, notes: [], jumps: [{ heightCm: 30, flightMs: 495 }, { heightCm: 32, flightMs: 511 }, { heightCm: 34, flightMs: 527 }] }));
+      const html = await p.evaluate(() => window.__shred.jumpCard({ ok: true, fps: 60, best: { heightCm: 34, flightMs: 527 }, notes: [], issues: [], jumps: [{ heightCm: 30, flightMs: 495 }, { heightCm: 32, flightMs: 511 }, { heightCm: 34, flightMs: 527 }] }));
       const t = html.replace(/<[^>]+>/g, ' ');
       check('the jump card leads with the average of the jumps', /Average of 3 jumps/.test(t) && /32\.0/.test(t), t.slice(0, 260));
       check('the best jump is still shown, as the best', /best/i.test(t) && /34/.test(t), t.slice(0, 260));
@@ -113,22 +114,20 @@ const BANNED = /\baccurate\b|\bvalidated\b|\bdiagnose\b|\bcure\b|\bunlock\b|\bel
 
     /* ---------- 4. Run offer ---------- */
     await step('run offer', async () => {
-      const ready = await p.evaluate(async () => {
-        const S = window.__shred.S, R = await import('/js/running.js');
-        S.run = { ...(S.run || {}), test: { at: Date.now(), kind: '5000', secs: 1500, vdot: R.vdotFrom ? R.vdotFrom(5000, 1500) : 38 } };
-        return { exports: Object.keys(R).filter(k => /start|plan|vdot/i.test(k)).join(',') };
-      });
+      const ready = { exports: '' };
+      await p.evaluate(() => { const S = window.__shred.S; S.profile.age = 35; S.gaits = []; });
       // Start a plan through the sheet, as a member does.
       await p.evaluate(() => document.querySelector('#runBtn')?.click()); await p.waitForSelector('#rsheet:not([hidden]) #runTestSave', { timeout: 6000 });
       await p.fill('#runTestTime', '25:00'); await p.selectOption('#runTestKind', '5000'); await p.click('#runTestSave'); await p.waitForTimeout(300);
       await p.selectOption('#runPlanId', 'k10'); await p.waitForTimeout(250); await p.fill('#runLongest', '8'); await p.fill('#runWeekly', '20'); await p.click('#runPlanStart'); await p.waitForTimeout(400);
       if (await p.isVisible('#runSkipFilm').catch(() => false)) { await p.click('#runSkipFilm'); await p.waitForTimeout(500); }
-      // Put a run on today (move the start date back until today has one), then a poor check-in.
+      // Put a run on today, then a poor check-in.
       const has = await p.evaluate(async () => {
         const S = window.__shred.S, R = await import('/js/running.js'); if (!S.run?.plan) return 'no plan';
-        const t0 = S.run.plan.startedAt;
-        for (let i = 0; i < 7; i++) { S.run.plan.startedAt = t0 - i * 864e5; if (R.runningDay(S, Date.now()).some(x => x.kind === 'run')) return 'ok'; }
-        S.run.plan.startedAt = t0; return 'no run day';
+        // Runs sit on chosen weekdays inside the rolling week, so choose today's weekday as one of them.
+        const wd = new Date().getDay(), order = [0, 2, 4, 5, 1, 3].map(i => (wd + i) % 7);
+        for (let n = 2; n <= 6; n++) { S.run.plan.weekdays = order.slice(0, n); if (R.runningDay(S, Date.now()).some(x => x.kind === 'run')) return 'ok'; }
+        delete S.run.plan.weekdays; return 'no run day';
       });
       check('a run plan is running and today has a run', has === 'ok', `${has} · ${ready.exports}`);
       await p.evaluate(() => { const S = window.__shred.S; S.readiness = (S.readiness || []).filter(x => new Date(x.at).toDateString() !== new Date().toDateString()); S.readiness.push({ at: Date.now(), sleepQ: 6, fatigue: 6, stress: 6, soreness: 6, detailed: true }); delete S.runOffer; });
