@@ -3,10 +3,17 @@
 import { GUARDS, RULE_REVIEW, AREA_KEYS, REHAB_RED, MIN_REPS } from '../js/train-guard.js';
 import { PAIN } from '../js/personal.js';
 import { LIB } from '../js/library.js';
-import { RULES as CORR, MAX_PER_SESSION, CONFIRM_SETS, CONFIRM_WINDOW_DAYS, FAULT_MIN_REPS, FAULT_MIN_SHARE } from '../js/correctives-rules.js';
+import { RULES as CORR, MAX_PER_SESSION, CONFIRM_SETS, CONFIRM_WINDOW_DAYS, FAULT_MIN_REPS, FAULT_MIN_SHARE, CUE_ONLY, CUE_REASON } from '../js/correctives-rules.js';
+import { ADH } from '../js/train-adherence.js';
+import { ACSM } from '../js/program-check.js';
 import { SPIKE, LOW, MIN_CHRONIC, EST } from '../js/loadone.js';
 import { SWAP_DAYS, LEN_SESSIONS, LEN_SHARE } from '../js/train-learn.js';
-import { ruleRegister, RULE_SIGNOFF } from '../js/rehab-guard.js';
+import { ruleRegister, RULE_SIGNOFF, WORSE_BY } from '../js/rehab-guard.js';
+import { RX } from '../js/train-rx.js';
+import { OFFER } from '../js/run-offer.js';
+import { GAP_HOURS } from '../js/running.js';
+import { RULES as HYB } from '../js/hybrid.js';
+import { gateStatus } from '../js/rehab-progress.js';
 const nm = id => LIB[id]?.name || id, cell = s => String(s ?? '').replace(/\|/g, '/').replace(/\n/g, ' ');
 const out = [];
 const p = (...l) => out.push(...l);
@@ -24,6 +31,17 @@ p('## 1. Medical conditions in training (`js/train-guard.js`)', '', 'Safer-by-de
 for (const g of GUARDS) p(`| \`${g.id}\` | ${g.tier} | ${cell(g.rule)} | ${cell(g.say)} | ${cell(g.source)} | ${g.evidence} | ${g.tier === 'safer' ? 'acting; awaiting review' : RULE_REVIEW[g.id].status + ' (not acting)'} |`);
 p('', `Rep floor for the moderate-load guards: ${MIN_REPS} reps [J]. "Clearance" is the member's own statement that a doctor has cleared hard exercise (flag \`exerciseCleared\`); the app does not verify it.`, '',
   'Not built as separate rules, and why: **a larger body** is already handled by `js/heavier.js` (waist 0.6 of height or more, or with no waist on file weight for height of 30 kg/m² or more: high-impact moves swapped, fewer sets in month one; see body-measure.md `size.joints`) [J]; **older age** below 65 is handled by the cautious first month from 50 (`js/personal.js cautious`) [J].', '');
+p('### 1b. What each prescriptive rule does once signed (`js/train-rx.js`)', '', 'Built and tested (`tests/train-rx.test.mjs`, with a test-only reviewer). None acts today. One entry in `REVIEWED` switches on that rule and no other. A signed rule can only add limits, except `pregnancy.by-week`, which relaxes one.', '',
+  '| Rule id | The member sees | The plan builder changes | Figures and their source |', '|---|---|---|---|',
+  `| \`bp.aerobic-dose\` | A weekly plan card: ${RX.BP_MIN_DAY} minutes of moderate activity on most days, with a count of days logged in the last 7. | Nothing. | ${RX.BP_MIN_DAY} min a day, most or all days, moderate: PMID 15076798 (abstract). |`,
+  `| \`cardiac.resistance-dose\` | Without the member's own "cleared by my cardiologist": a waiting line, nothing else. With it: strength on ${RX.CARDIAC_STRENGTH_DAYS} days a week, count of strength days logged. | Rep floor ${MIN_REPS}, no added sets, no maximal tests. More than ${RX.CARDIAC_STRENGTH_DAYS} strength days is shown, not removed. | ${RX.CARDIAC_STRENGTH_DAYS} days: the registered rule (full-text, treat as [J] until checked). Rep floor [J]. |`,
+  '| `diabetes.carb-plan` | A card that shows the amounts her own diabetes team gave her, which she types in. | Nothing. | No figure from the app. It never sets a carbohydrate or insulin amount. |',
+  `| \`pregnancy.weekly-dose\` | About ${RX.PREGNANCY_MIN_WEEK} minutes a week, minutes logged in the last 7 days, the week from Cycle when she gave a due date there. | Nothing beyond the safer rule. | ${RX.PREGNANCY_MIN_WEEK} min: the registered rule (full-text, treat as [J] until checked). |`,
+  `| \`osteoporosis.loading\` | Strength on ${RX.BONE_STRENGTH_DAYS.join(' to ')} days, balance each week, and one question: a spine fracture, yes or no. | A balance exercise is added to a day that has none. No jumping or running unless she answers "no fracture". No answer counts as yes. | PMID 35577538 (abstract): brisk-walking impact limit after a spine fracture. Days: the registered rule. |`,
+  '| `arthritis.dose` | Both kinds each week: aerobic and strength, with days logged. | Nothing. | No figure in the rule; none shown. |',
+  `| \`older.power-balance\` | Balance work, and one lighter fast set on the first lift at ${RX.POWER_PCT.join(' to ')}% of her best. | A balance exercise is added to a day that has none. | ${RX.POWER_PCT.join(' to ')}%: PMID 41843416 (abstract). |`,
+  `| \`pregnancy.by-week\` | Nothing new. | Under ${RX.FIRST_TRIMESTER_END} weeks by Cycle's date, lying-on-the-back exercises stay. From ${RX.FIRST_TRIMESTER_END} weeks or with no date they are swapped as now. | The week line is [J]: the clinician sets it. |`, '',
+  'Pregnancy week: read from the Cycle record in memory when she has given a due date there. Unsigned, it only adds one line ("Cycle says week N") to the safer rule. It never relaxes anything by itself.', '');
 p('## 2. Sore-area map (`js/personal.js PAIN`)', '', 'Used for a sore area ticked in Profile, the sign-up limit, and the area of an active rehab programme. All [J]. Exercises that load the area are swapped (preferred swaps first) or left out; two gentle moves are added.', '',
   '| Area | Patterns avoided | Kinds avoided | Named exercises avoided | Preferred swaps | Gentle moves added |', '|---|---|---|---|---|---|');
 for (const [k, a] of Object.entries(PAIN)) p(`| ${a.label} (\`${k}\`) | ${a.avoidPattern.join(', ') || '–'} | ${(a.avoidKinds || []).join(', ') || '–'} | ${a.avoidIds.map(nm).join('; ') || '–'} | ${(a.prefer || []).map(nm).join('; ') || 'nearest by muscle'} | ${[...a.rehab, ...(a.alt || [])].map(nm).join('; ')} |`);
@@ -39,19 +57,33 @@ p('', '## 4. An active rehab programme and the gym session (`js/train-guard.js r
 p('## 5. Corrective rules (`js/correctives-rules.js`)', '', `All [J]. A camera cue becomes a corrective only when seen on ${FAULT_MIN_REPS}+ reps and ${Math.round(FAULT_MIN_SHARE * 100)}%+ of a set, in ${CONFIRM_SETS} sets within ${CONFIRM_WINDOW_DAYS} days; at most ${MAX_PER_SESSION} correctives a session. Coaching points, not screening: no movement screen predicts injury (PMID 26867936, 28360142, 27095747), and a single phone camera is not validated for knee angles (PMID 42976294).`, '',
   '| Rule id | Pattern noticed | Camera cues | Exercises added | Per session / week | Re-check after | Status |', '|---|---|---|---|---|---|---|');
 for (const r of CORR) p(`| \`${r.id}\` | ${cell(r.label)} | ${Object.keys(r.camera || {}).join(', ') || (r.test ? 'test: ' + r.test : '–')} | ${r.add.map(a => `${nm(a.id)} ${a.sets}×${a.reps}`).join('; ')} | ${r.perSession} / ${r.perWeek} | ${r.retestWeeks} weeks | awaiting physio |`);
+p('', '### 5b. Camera cues that add no exercise, on purpose', '', 'Every camera cue has a route (`tests/fault-routes.test.mjs`). The cues below are technique points fixed by the spoken cue, so no corrective is added. [J]: the coach should confirm the split. Lower-back rounding (`backRound`) is read only with the iPhone\'s 3D tracking, and its notice says so.', '',
+  '| Kind | Why no exercise is added | Cues |', '|---|---|---|');
+for (const [k, ids] of Object.entries(CUE_ONLY)) p(`| ${k} | ${cell(CUE_REASON[k])} | ${ids.join(', ')} |`);
 p('', '## 6. Load and readiness thresholds (`js/loadone.js`, `js/load.js`)', '', '| Rule id | Rule | Basis |', '|---|---|---|',
   `| \`load.spike\` | This week's load over ${SPIKE} × the average of the three weeks before: a prompt to hold steady, a lighter-session offer, and no added sets. Never worded as injury risk. | [J]. The ratio is not supported as an injury gauge (PMID 32502973). ${SPIKE} is the stricter of the app's three old thresholds. |`,
   `| \`load.low\` | Under ${LOW} ×: shown, never acted on. | [J] |`, `| \`load.min-history\` | Under ${MIN_CHRONIC} points a week of history: ratio not known. | [J] |`,
   `| \`load.estimate-run\` | A ticked plan run with no rating counts as ${EST.runMinPerKm} min per km at effort ${EST.runRpe}/10, flagged as an estimate. | [J] |`,
   `| \`load.estimate-rehab\` | A rehab session counts as ${EST.rehabMinutes} min at effort ${EST.rehabRpe}/10, flagged as an estimate. Not sent to a coach. | [J] |`,
   '| `ready.short-sleep` | Under 6 h of sleep: a line offering a lighter session. It does not force one (PMID 33144349). | [J] cut-off |',
-  '| `combine.leg-gap` | A left-right single-leg jump gap over 15% is put first in the Combine profile. | [J]: the 15% line has no evidence base (PMID 28767317). |', '');
-p('## 7. Running (`js/run-guard.js`)', '', 'All [J]. A hold and a swap act; the rest are offers in words.', '', '| Rule id | Rule |', '|---|---|',
-  '| `run.hold` | Activity gate says no exercise for a safety reason (paused rehab, warning sign, ill day, hold): no run today. |',
-  '| `run.sore-leg` | Sore knee, ankle or foot, shin, calf, hamstring, groin or hip (Profile, sign-up or active rehab): the run becomes a bike, swim or walk at easy effort. |',
-  '| `run.joint-replacement` | Replaced joint: running left out. |', '| `run.checkin` | Check-in "adjust": hard session offered at easy pace. "Recover": 20 to 30 easy minutes or rest offered. |',
-  '| `run.red-light` | Rehab red light: an easier, shorter run suggested. |', '| `run.heat` | Extreme heat signal: indoors or before sunrise, skip the hard part. Hot: early or indoors, by effort. |',
-  '| `run.ramadan` | Ramadan mode: fasted runs easy and short; hard sessions after iftar. |', '| `run.condition` | Pregnancy, postpartum, blood pressure or heart guard: easy pace only. Insulin or sulfonylurea: carry fast sugar. |', '');
+  '| `combine.leg-gap` | A left-right single-leg jump gap over 15% is put first in the Combine profile. | [J]: the 15% line has no evidence base (PMID 28767317). |',
+  '| `jump.average` | Jump tests are tracked by the average of the day\'s jumps, not the best. Older best-only records are kept apart and never compared with averages. | PMID 27663764 (abstract) |',
+  `| \`coach.full-session\` | Coach view: a day counts as a full session at ${ADH.FULL_SETS} working sets or more, or ${ADH.FULL_MIN} minutes or more of cardio or a class. Less is a short session, shown apart. Never called missed. | [J] |`,
+  `| \`plan.acsm-check\` | The History view checks the plan against: size ${ACSM.SIZE_SETS}+ sets a week per muscle; strength ${ACSM.STRENGTH_PCT}%+ of best, ${ACSM.STRENGTH_SETS.join(' to ')} sets, ${ACSM.SESSIONS}+ sessions a week. It reports; it changes nothing. "${ACSM.STRENGTH_PCT}% is about ${ACSM.HEAVY_REPS} reps or fewer" is [J]. | PMID 41843416 (abstract) |`,
+  '');
+p('## 7. Running (`js/run-guard.js`, `js/run-offer.js`, `js/running.js`, `js/hybrid.js`)', '', 'All [J] unless a PMID is given. Since 23 Dec 2026 each change is one concrete session shown beside the planned one. A hold, a sore-area swap and a condition act at once. Every other change is an offer she accepts or declines, for today only. One change at a time, the most protective first.', '', '| Rule id | Acts | Rule |', '|---|---|---|',
+  '| `run.hold` | at once | Activity gate says no exercise for a safety reason (paused rehab, warning sign, ill day, hold): no run today. |',
+  `| \`run.sore-leg\` | at once | Sore knee, ankle or foot, shin, calf, hamstring, groin or hip (Profile, sign-up or active rehab): the run becomes a bike, swim or walk at easy effort, ${OFFER.SWAP_MIN[0]} to ${OFFER.SWAP_MIN[1]} minutes (${OFFER.MIN_PER_KM} min per planned km). |`,
+  '| `run.joint-replacement` | at once | Replaced joint: running left out. |',
+  '| `run.condition` | at once | Pregnancy, postpartum, blood pressure or heart guard: a hard run becomes the same distance at easy pace. Insulin or sulfonylurea: carry fast sugar (a line). |',
+  `| \`run.red-light\` | offer | Rehab red light: ${OFFER.EASY_MIN} easy minutes offered in place of each run. |`,
+  `| \`run.checkin-recover\` | offer | Check-in "recover": ${OFFER.EASY_MIN} easy minutes offered in place of each run. |`,
+  `| \`run.heat-extreme\` | offer | Extreme heat signal: easy pace, ${Math.round(OFFER.HEAT_KM * 100)}% of the distance, indoors or before sunrise. |`,
+  `| \`run.checkin-adjust\` | offer | Check-in "adjust": a hard or long run offered as an easy run at ${Math.round(OFFER.LIGHTER_KM * 100)}% of the distance. An easy run is left alone. |`,
+  `| \`run.ramadan\` | offer | Ramadan mode: a hard or long run offered as ${OFFER.RAMADAN_MIN} easy minutes before iftar, or kept for after iftar. |`,
+  '| `run.heat-hot` | offer | Hot signal: same distance, by effort, early or indoors. |',
+  `| \`run.gap\` | a line | A hard or long run on a day she also lifts: keep the run and heavy leg work ${GAP_HOURS} hours or more apart. PMID 34757594 (abstract): explosive strength held up when sessions were 3 h or more apart. The hybrid week keeps ${HYB.SAME_DAY_GAP_H} hours [J], the stricter of the two. |`,
+  '| `run.week` | – | Run and hybrid weeks both count from the plan\'s start date (a rolling 7 days), not from Monday. Not clinical; listed because dates on the plan changed. |', '');
 p('## 8. Learning (`js/train-learn.js`)', '', 'Not clinical; listed so the reviewer can see it cannot override a rule above.', '',
   `- A swap picked by hand on ${SWAP_DAYS} separate days is made automatically, only when it passes that day's equipment, sore-area, avoid and condition checks. The member can stop it.`,
   `- ${LEN_SESSIONS} finished sessions in a row with ${Math.round((1 - LEN_SHARE) * 100)}% or more of the sets left: her usual length is offered. Never applied by itself, never during a hold, only ever shorter.`, '');
@@ -60,4 +92,15 @@ for (const r of reg) (kinds[r.kind] ||= []).push(r);
 p('## 9. Rehab programme rules (`js/rehab.js`, `js/rehab-range.js`, `js/rom.js`, `js/limb.js`)', '', `${reg.length} rules. Pain cut-offs, retest windows and phase minimum weeks are [J] until the physiotherapist signs (PMID 28596288 supports allowing some pain, not a number). A single phone camera never decides a phase by itself and the app never clears a return to sport.`, '',
   '| Kind | Rules |', '|---|---|', ...Object.entries(kinds).map(([k, v]) => `| ${k} | ${v.length} |`), '', '### Every rule', '', '| Rule id | Kind | Rule | Signed by a named physio |', '|---|---|---|---|');
 for (const r of reg) p(`| \`${cell(r.id)}\` | ${cell(r.kind)} | ${cell(r.summary)} | no |`);
+p('', '## 10. Rehab progression guard (`js/rehab-progress.js`, wiring `js/rehab-guard.js progressionGuard`)', '',
+  `Status today: **${gateStatus()}**`, '',
+  'Wired into the "Move to phase" button on 23 Dec 2026. It acts only when `RULE_SIGNOFF.physio.name` and `.registration` in `js/rehab-guard.js` are both filled with the physiotherapist\'s real details. The app never fills them. Until then the screen is exactly as before. When acting it can only HOLD a phase change the checklist allowed. It never moves anyone on, lifts a restriction, ticks a goal or clears anyone for sport.', '',
+  '| Rule id | When acting | Basis |', '|---|---|---|',
+  '| `progress.warning` | An open warning sign: no phase change; the safety wording is shown. | Same record the session hold reads. |',
+  '| `progress.restriction` | A surgeon\'s restriction entered in clinician mode: no phase change until a clinician approves leaving this phase in clinician mode. | [J] |',
+  `| \`progress.worse\` | Pain during the last session day more than ${WORSE_BY} point above the session day before: hold, even with better range. | [J]: the same +${WORSE_BY} rule as the pain light. |`,
+  '| `progress.check-in` | Fewer than two session days with a pain answer in this phase: check in first. | [J] |',
+  '| `progress.range-noise` | The phase\'s range goal was passed between the last two readings, and the step is not bigger than the measurement can tell apart, or the two were measured in different ways: hold and measure again. Only phone-on-limb margins count (5°, ankle 4°); two camera readings are never enough. | Margins: `js/assess.js MEASURE_ERROR.sensor` (owner sign-off 12 Dec 2026). The physiotherapist should confirm that camera-only readings must hold. |', '',
+  'Always shown, signed or not: a "When to see a physio" list on the programme screen, ending "The app never signs you off for sport."', '',
+  'Function score: the "Daily activities" rating in the app follows the Patient-Specific Functional Scale. Its licence status is unclear: one source lists it as free to use, another (NIH HEAL) says it is copyrighted and asks for the author\'s permission. QK should get written permission from the author before launch, or the scale should be renamed and reworded as the app\'s own 0 to 10 activity rating. No other named questionnaire was added.', '');
 console.log(out.join('\n'));

@@ -32,7 +32,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('rows are in rule order, most urgent first', rows.every((r, i) => !i || RANK.indexOf(rows[i - 1].rule) <= RANK.indexOf(r.rule)), rows.map(r => r.rule).join());
   const bilal = rows.find(r => r.id === 'd4'), omar = rows.find(r => r.id === 'd2'), lena = rows.find(r => r.id === 'd3');
   check('Bilal: his top reason with the fact behind it, and the rest under "Also"', !!bilal && /Bilal Raza · /.test(bilal.t) && /Also: /.test(bilal.t), bilal?.t);
-  check('Omar: training load, with the ratio', !!omar && /Omar Khan · Training load jumped/.test(omar.t) && /ratio 2\.\d\d/.test(omar.t) && /Also: jump height down/i.test(omar.t), omar?.t);
+  check('Omar: training load, with the ratio', !!omar && /Omar Khan · Training load jumped/.test(omar.t) && /×2\.\d\d/.test(omar.t) /* 23 Dec 2026 (build 2): the alert now reads "×2.07" and "a change in load", not "ratio" */ && /Also: jump height down/i.test(omar.t), omar?.t);
   check('Lena: check-ins stopped', !!lena && /Lena Fischer · Check-ins stopped/.test(lena.t), lena?.t);
   check('the count in the corner matches the rows', new RegExp(`^${rows.length} to look at`).test(await text('#cdTriageCount')), await text('#cdTriageCount'));
   await q.click('#cdTriage details > summary'); await q.waitForTimeout(150);
@@ -51,6 +51,11 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('…Undo puts him back', await q.evaluate(() => !!document.querySelector('#cdTriageList > [data-trrow=d2]')));
   await q.click('#cdTriageList [data-triage=d4]'); await q.waitForTimeout(400);
   check('tapping a row opens that client', /Bilal Raza/.test(await text('#cdDetail h2')), await text('#cdDetail h2'));
+  // 23 Dec 2026 (build 2, training): the week is counted in full sessions, with short ones apart, and the rule is one tap away.
+  { const adh = await text('#cdAdh'), det = (await text('#cdDetail')).replace(/\s+/g, ' ');
+    check('the client card counts full sessions, never a one-set day as a session', /full session/.test(adh) && !/\bdays\b/.test(adh), adh);
+    check('"What counts as full?" is a fold with the rule in plain words', await q.evaluate(() => { const d = document.querySelector('#cdAdhWhy'); return !!d && d.tagName === 'DETAILS' && !d.open && /6 working sets/.test(d.textContent) && /20 minutes/.test(d.textContent); }));
+    check('load is spoken of as a change in load, never as injury risk', !/injury risk|risk of injury|at risk/i.test(det), (det.match(/.{30}(injury risk|risk of injury|at risk).{30}/i) || [])[0]); }
 
   // ---- private notes and tags ----
   check('the notes block says who can see it', /Only you see these/.test(await text('#cdNotes')) && /never sent to Bilal/.test(await text('#cdNotes')), await text('#cdNotes'));

@@ -42,7 +42,7 @@ export const RULES = Object.freeze([
   // Butt wink (QK, 2026-12-11): the lower back rounding at the bottom of a squat or in a hinge. Read from the iPhone's
   // 3D tracking only (js/exercises.js roundedBack needs ARKit's spine joint), so the web camera never fires it.
   { id: 'backRound', priority: 2, label: 'your lower back rounding at the bottom of a squat or during a hinge', short: 'Lower back rounding',
-    camera: { sq_round: 'squat', rdl_round: 'rdl' },
+    camera: { sq_round: 'squat', rdl_round: 'rdl' }, needs3d: true,
     add: [x('hipHingeDowel', 2, '8'), x('kneeToWallMob', 2, '10/side'), x('deadBug', 2, '8/side'), x('gobletSquat', 2, '8, only as deep as your back stays still', 'accessory')],
     perSession: 2, perWeek: 3, retestWeeks: 3, areas: ['back'], rehab: ['Lower back'] },
   { id: 'asymmetry', priority: 2, label: 'one side doing more of the work', short: 'One side working harder',
@@ -58,7 +58,8 @@ export const RULES = Object.freeze([
     add: [x('kneeToWallMob', 2, '10/side'), x('calfStretch', 2, '30s/side'), x('yCalfStretchHandsAgainstWall', 2, '30s/side')],
     perSession: 2, perWeek: 3, retestWeeks: 3, areas: [], rehab: ['Ankle & foot'] },
   { id: 'trunkLean', priority: 3, label: 'your chest dropping forward', short: 'Chest dropping',
-    camera: { sq_chest: 'squat', sq_hips_first: 'squat' },
+    // 23 Dec 2026 (build 2): the same pattern in a deadlift or an Olympic pull (hips rising before the chest) joins this rule. [J]
+    camera: { sq_chest: 'squat', sq_hips_first: 'squat', dl_hips_first: 'rdl', oly_hips_first: 'olyPull' },
     add: [x('thoracicExt', 2, '8'), x('gobletSquat', 2, '8', 'accessory'), x('plank', 2, '30s', 'accessory')],
     perSession: 2, perWeek: 2, retestWeeks: 3, areas: ['back'], rehab: ['Lower back', 'Upper back'] },
   { id: 'shoulderFlex', priority: 3, label: 'your arms not reaching fully overhead', short: 'Limited overhead reach',
@@ -78,6 +79,38 @@ export const RULE = Object.freeze(Object.fromEntries(RULES.map(r => [r.id, r])))
 
 /** Which weak link a camera form-rule id belongs to, or null. */
 export const kindOfFault = id => RULES.find(r => r.camera && id in r.camera)?.id || null;
+
+/* ---------- Every camera cue has a route (build 2, 23 Dec 2026) ----------
+   QK's standing rule: a detected form fault adds correctives automatically, with a notice. The camera has 87 cues
+   (js/exercises.js). 20 are movement patterns a corrective exercise can work on: they map to a rule above. The rest
+   are technique cues: how deep, how far, where the feet or hands go, swinging the weight. Those are fixed by the cue
+   itself on the next rep, not by an added exercise, so they are listed here with the reason, on purpose.
+   tests/fault-routes.test.mjs fails if a cue is added to the camera without a route, so none can be dropped silently.
+   All [J]: which cue is a pattern and which is technique is a coach's judgement (QK to confirm the list). */
+export const CUE_REASON = Object.freeze({
+  range: 'How far the rep goes. The cue fixes it on the next rep.',
+  setup: 'Where the feet, hands or seat are. Set up again and it is gone.',
+  momentum: 'Swinging the weight. The cue, or a lighter weight, fixes it.',
+  head: 'Head position. A cue, not an exercise.',
+  path: 'The path of the bar or the order of the pull. Coached with the cue and practice sets.',
+});
+export const CUE_ONLY = Object.freeze({
+  range: ['sq_depth', 'sq_lockout', 'ht_lockout', 'pu_depth', 'rdl_short', 'rdl_lockout', 'oly_extension', 'lu_depth', 'cu_squeeze', 'cu_extend', 'pr_lockout', 'row_short', 'row_reach', 'vp_short', 'vp_hang',
+    'bp_depth', 'bp_lockout', 'dip_depth', 'dip_deep', 'dip_lockout', 'tri_lockout', 'raise_low', 'raise_high', 'rr_low', 'calf_high', 'cr_short', 'lr_high', 'ke_lockout', 'kf_short', 'kf_extend'],
+  setup: ['sq_feet', 'fsq_elbows', 'ht_feet_far', 'ht_feet_close', 'pu_hands', 'oly_hips_low', 'oly_shoulders', 'lu_stride', 'lu_front_shin', 'pr_stack', 'row_angle', 'bp_legs', 'bp_butt', 'bp_seat', 'bp_scap', 'fly_bend'],
+  momentum: ['cu_body', 'cu_swing', 'row_body', 'tri_elbow', 'tri_body', 'raise_body', 'raise_swing', 'rr_lean', 'rr_tilt'],
+  head: ['pu_head', 'rdl_head', 'bp_head', 'bp_seat_head', 'pl_head'],
+  path: ['rdl_bar', 'rdl_arms', 'rdl_locked', 'rdl_squat', 'oly_arms', 'oly_bar_away', 'oly_early_arms'],
+});
+const CUE_OF = Object.freeze(Object.fromEntries(Object.entries(CUE_ONLY).flatMap(([why, ids]) => ids.map(id => [id, why]))));
+/** Where a camera cue goes: { route: 'corrective', rule, needs3d } | { route: 'cue', why, reason } | null (unknown id). */
+export function faultRoute(id) {
+  const k = kindOfFault(id);
+  if (k) return { route: 'corrective', rule: k, needs3d: !!RULE[k].needs3d };
+  return CUE_OF[id] ? { route: 'cue', why: CUE_OF[id], reason: CUE_REASON[CUE_OF[id]] } : null;
+}
+/** Said wherever the lower-back rule is shown: this one is never read from an ordinary camera. */
+export const NEEDS_3D_LINE = 'Lower-back rounding is only read with the iPhone\'s 3D tracking. A normal camera cannot see it, so no result does not mean no rounding.';
 
 // Assessment thresholds (deliberate tests: one result is enough). [J] all.
 export const TEST_LIMITS = Object.freeze({

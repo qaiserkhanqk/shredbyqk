@@ -8,11 +8,12 @@ import { SCREENS, ANALYSE, screensFor, topFixes } from './screens.js';
 import { bodyReport, bodyDraft, bodyKeyNumbers, bodyReportHTML, gymLab, crossCheck, CAPACITIES } from './bodyreport.js';
 import { analyseJumps } from '../jump.js';
 import { addJump, mergeJumps } from '../jumps.js';
+import { testAverage } from '../jump-avg.js';
 import { LAB_KINDS, kindById, importLab, manualLab, unitFor } from './plates.js';
 import { HOW_IT_WORKS, filmTips, jumpCheck, nextStep, applyOffer, removeExtra } from './flow.js';
 import { isStudio } from '../studio-shell.js';
 import { groupTrials, confidenceWord, logTrial } from '../trials.js';
-import { historyExtra } from '../perflab-history.js'; // 22 Dec 2026 (five-star, Performance Lab): both legs and the camera's limits kept with each history row
+import { historyExtra, ANGLE_LINE } from '../perflab-history.js'; // 22 Dec 2026 (five-star, Performance Lab): both legs and the camera's limits kept with each history row
 import { mountPerfHistory, entryHTML as resultsEntryHTML, historyReportHTML } from '../perflab-history-ui.js'; // "My results": history, personal bests, export
 import { DJ_NAME, DJ_VIEWS, DJ_TEXT, DJ_HOW, DJ_INTRO, MEASURES, viewOfMode, dropJumpGate, gateRefusal, analyseDropJump, analyseSquat, addEntry, summary } from './dropjump.js';
 
@@ -313,6 +314,7 @@ function checkCard(id, r) {
       <span>${!r ? '<span class="pill voice">To do</span>' : faults.length ? `<span class="pill" style="color:var(--warn)">${faults.length} to work on</span>` : '<span class="pill cam">Nothing flagged</span>'}</span></summary>
     <div class="stack" style="margin-top:10px">
       ${r ? `<div class="kv">${r.metrics.map(m => `<span>${e(m.label)} ${badge(m.basis)}<br><span class="muted small">${e(m.target)}</span></span><span>${e(m.value)}${e(m.unit ? ' ' + m.unit : '')}</span>`).join('')}</div>
+        ${r.metrics.some(m => /°/.test(`${m.unit || ''}${m.value}`)) ? `<p class="muted small" data-angle-line="1" style="margin:0">${e(ANGLE_LINE)}</p>` : ''}
         ${faults.map(f => `<div class="finding"><b>${e(f.title)}</b> ${badge(f.basis)}<p>${e(f.why)}</p><p class="muted small">Your value: ${e(f.value)} ${e(f.unit)}${f.threshold ? ` · flag line: ${e(f.threshold)}` : ''}</p>${verdictLine(f)}
           <p class="small"><b>Strengthen:</b> ${e(f.muscles.join(', '))}</p><div class="fixes">${f.ex.map(([x, d]) => `<span>${e(name(x))} · ${e(d)}</span>`).join('')}</div><p class="small"><b>Cue:</b> ${e(f.cue)}</p></div>`).join('')}
         ${r.notes.map(n => `<p class="muted small" style="margin:0">${e(n)}</p>`).join('')}` : ''}
@@ -360,7 +362,7 @@ function dropJumpHTML(c) {
       ${DJ_VIEWS[v].sides ? `<div class="btn-row">${rec(v, 'L')}${rec(v, 'R')}</div><div class="btn-row">${up(v, 'L')}${up(v, 'R')}</div>` : `<div class="btn-row">${rec(v)}${up(v)}</div>`}`;
     body = `${sum.done.length ? `<div class="stack" id="djSeen"><span class="eyebrow">What the camera saw</span>
         ${sum.lines.length ? sum.lines.map(l => `<p class="small" style="margin:0">${e(l.text)}</p>`).join('') : p(DJ_TEXT.none)}
-        ${sum.same.map(p).join('')}${sum.hints.map(p).join('')}${table}
+        ${sum.same.map(p).join('')}${sum.hints.map(p).join('')}${table}${table ? `<p class="muted small" data-angle-line="1" style="margin:0">${e(ANGLE_LINE)}</p>` : ''}
         ${sum.faults.length ? `${p(DJ_TEXT.fixes)}${sum.faults.map(f => `<div class="finding"><b>${e(f.title)}</b><div class="fixes">${f.ex.map(([x, dose]) => `<span>${e(name(x))} · ${e(dose)}</span>`).join('')}</div><p class="small"><b>Cue:</b> ${e(f.cue)}</p></div>`).join('')}` : ''}</div>` : ''}
       ${p(DJ_TEXT.ready)}${film('front')}${film('side')}${film('sls')}${p(DJ_TEXT.camera)}${p(DJ_TEXT.limits)}
       ${gate.minor ? p(`${DJ_TEXT.parentDone}${pfMe().me?.parentConsentBy ? ` (${pfMe().me.parentConsentBy})` : ''}.`) : ''}`;
@@ -476,12 +478,13 @@ export function slHopPair(prev, side, value, at = Date.now()) {
   return paired ? { ...res, paired } : { ...res, paired, needs: other };
 }
 
-function store(testId, res, meta = null) {
+function store(testId, res, meta = null, avg = null) {
   const c = C(), at = Date.now();
   c.results[testId] = testId === 'cmj' ? { ...res, at } : res;
   (c.history[testId] ||= []).push({ at, v: valueOf(testId, res), ...historyExtra(res, meta) });
   // A Combine jump is a jump: it goes in the one jump list too, so Home's jump readiness sees it (js/jumps.js).
-  if (testId === 'cmj') addJump(H.S, { at, cm: valueOf('cmj', res), source: 'combine' });
+  // build 2, 23 Dec 2026: the jump list tracks the average of the test's jumps too (js/jump-avg.js). The Combine's own score stays the best jump.
+  if (testId === 'cmj') addJump(H.S, { at, cm: valueOf('cmj', res), source: 'combine', ...(avg ? { avgCm: avg.avgCm, n: avg.n } : {}) });
   H.persist();
 }
 
@@ -495,7 +498,7 @@ function saveJump(test, v, side, r, forced = false, q = null) {
     if (paired) store('slHop', res); else { c.results.slHop = res; H.persist(); }
     line = `${side === 'L' ? 'Left' : 'Right'} leg: ${Math.round(v)} centimetres.${paired ? ` The gap between legs is ${valueOf('slHop', res)} percent.`
       : hadOther ? ` Your ${nm(needs)} leg was done on another day. Do your ${nm(needs)} leg today too, so the two can be compared.` : ` Now the ${nm(needs)} leg.`}`;
-  } else { store('cmj', { value: v }, { p: r?.precisionCm, fps: r?.fps }); line = `Best jump ${Math.round(v)} centimetres.`; }
+  } else { store('cmj', { value: v }, { p: r?.precisionCm, fps: r?.fps }, testAverage(r?.jumps)); line = `Best jump ${Math.round(v)} centimetres.`; }
   const head = `${v.toFixed(1)} cm · ${r.lowPrecision ? 'lower precision: ' : ''}about ±${r.precisionCm} cm at ${r.fps} fps (±${r.frameMs} ms a frame)`;
   return resultCard(test, head, line, r, q, forced ? ['Saved at your request, although it read lower than an adult jump usually does.'] : []);
 }
@@ -616,7 +619,7 @@ export function finishCombine(mode, frames, q, opts = {}) {
   } else if (test === 'nordic') {
     r = analyseNordic(frames); if (!r.ok) return fail(r.issues[0]);
     store('nordic', { value: r.breakDeg }, { fps: r.fps }); line = r.reachedFloor ? 'You controlled the lower all the way to the floor.' : `You lost control at ${r.breakDeg} degrees.`;
-    html = `Break point ${r.breakDeg}° from upright · controlled for ${r.lowerS} s`;
+    html = `Break point ${r.breakDeg}° from upright · controlled for ${r.lowerS} s<br><span class="muted small" data-angle-line="1">${e(ANGLE_LINE)}</span>`;
   }
   return resultCard(test, html, line, r, q);
 }

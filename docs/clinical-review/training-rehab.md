@@ -36,10 +36,28 @@ Safer-by-default rules act now: they only remove or soften. Prescriptive rules d
 | `osteoporosis.loading` | prescriptive | Osteoporosis: progressive muscle strengthening on 2 to 3 days a week, impact up to brisk-walking level after a spine fracture, balance work. | General information: strength and balance work are usually advised for bone health. Ask your doctor or physio which exercises suit you. | Brooke-Wavell 2022, UK consensus "Strong, Steady and Straight", PMID 35577538; Sinaki 1984, PMID 6487063 | abstract | not-reviewed (not acting) |
 | `arthritis.dose` | prescriptive | Osteoarthritis or inflammatory arthritis: regular aerobic and strengthening exercise as part of standard care. | General information: staying active is part of standard arthritis care. Ask your doctor or physio how to pace it. | Rausch Osthoff 2018, EULAR, PMID 29997112; Bannuru 2019, OARSI, PMID 31278997 | abstract | not-reviewed (not acting) |
 | `older.power-balance` | prescriptive | Age 65 or over: add balance work and faster, lighter strength sets. | General information: balance and strength work both matter more with age. Ask your doctor before starting something new. | Chodzko-Zajko 2009, ACSM older adults, PMID 19516148; Fragala 2019, NSCA, PMID 31343601 | full-text | not-reviewed (not acting) |
+| `pregnancy.by-week` | prescriptive | Pregnant, week known from Cycle and under 14 weeks: exercises lying on the back stay in the plan. From 14 weeks, or with the week unknown, they are swapped as now. Nothing else in the safer pregnancy rule changes. | General information: early in pregnancy some people keep lying-down exercises. Ask your doctor or midwife what suits you. | ACOG Committee Opinion 804 (2020), PMID 32217980; Mottola 2018 Canadian guideline, PMID 30337460; the week line is [J] | J | not-reviewed (not acting) |
 
 Rep floor for the moderate-load guards: 8 reps [J]. "Clearance" is the member's own statement that a doctor has cleared hard exercise (flag `exerciseCleared`); the app does not verify it.
 
 Not built as separate rules, and why: **a larger body** is already handled by `js/heavier.js` (waist 0.6 of height or more, or with no waist on file weight for height of 30 kg/m² or more: high-impact moves swapped, fewer sets in month one; see body-measure.md `size.joints`) [J]; **older age** below 65 is handled by the cautious first month from 50 (`js/personal.js cautious`) [J].
+
+### 1b. What each prescriptive rule does once signed (`js/train-rx.js`)
+
+Built and tested (`tests/train-rx.test.mjs`, with a test-only reviewer). None acts today. One entry in `REVIEWED` switches on that rule and no other. A signed rule can only add limits, except `pregnancy.by-week`, which relaxes one.
+
+| Rule id | The member sees | The plan builder changes | Figures and their source |
+|---|---|---|---|
+| `bp.aerobic-dose` | A weekly plan card: 30 minutes of moderate activity on most days, with a count of days logged in the last 7. | Nothing. | 30 min a day, most or all days, moderate: PMID 15076798 (abstract). |
+| `cardiac.resistance-dose` | Without the member's own "cleared by my cardiologist": a waiting line, nothing else. With it: strength on 2 days a week, count of strength days logged. | Rep floor 8, no added sets, no maximal tests. More than 2 strength days is shown, not removed. | 2 days: the registered rule (full-text, treat as [J] until checked). Rep floor [J]. |
+| `diabetes.carb-plan` | A card that shows the amounts her own diabetes team gave her, which she types in. | Nothing. | No figure from the app. It never sets a carbohydrate or insulin amount. |
+| `pregnancy.weekly-dose` | About 150 minutes a week, minutes logged in the last 7 days, the week from Cycle when she gave a due date there. | Nothing beyond the safer rule. | 150 min: the registered rule (full-text, treat as [J] until checked). |
+| `osteoporosis.loading` | Strength on 2 to 3 days, balance each week, and one question: a spine fracture, yes or no. | A balance exercise is added to a day that has none. No jumping or running unless she answers "no fracture". No answer counts as yes. | PMID 35577538 (abstract): brisk-walking impact limit after a spine fracture. Days: the registered rule. |
+| `arthritis.dose` | Both kinds each week: aerobic and strength, with days logged. | Nothing. | No figure in the rule; none shown. |
+| `older.power-balance` | Balance work, and one lighter fast set on the first lift at 30 to 70% of her best. | A balance exercise is added to a day that has none. | 30 to 70%: PMID 41843416 (abstract). |
+| `pregnancy.by-week` | Nothing new. | Under 14 weeks by Cycle's date, lying-on-the-back exercises stay. From 14 weeks or with no date they are swapped as now. | The week line is [J]: the clinician sets it. |
+
+Pregnancy week: read from the Cycle record in memory when she has given a due date there. Unsigned, it only adds one line ("Cycle says week N") to the safer rule. It never relaxes anything by itself.
 
 ## 2. Sore-area map (`js/personal.js PAIN`)
 
@@ -113,10 +131,22 @@ All [J]. A camera cue becomes a corrective only when seen on 2+ reps and 30%+ of
 | `asymmetry` | one side doing more of the work | sq_shift, pr_even, vp_even | Dumbbell Split Squat 2×8/side; Single-leg RDL 2×8/side; Step-down 2×8/side | 1 / 2 | 4 weeks | awaiting physio |
 | `hopAsym` | a gap between your left and right single-leg jump | test: your single-leg jump test | Single-leg Balance 2×30s/side; Step-down 2×8/side; Single-leg Glute Bridge 2×10/side | 2 / 2 | 4 weeks | awaiting physio |
 | `ankleDF` | your heels lifting or your ankles not bending much | sq_heels | Knee-to-wall Ankle Bend 2×10/side; Calf Stretch 2×30s/side; Calf Stretch Hands Against Wall 2×30s/side | 2 / 3 | 3 weeks | awaiting physio |
-| `trunkLean` | your chest dropping forward | sq_chest, sq_hips_first | Thoracic Extension on Roller 2×8; Goblet Squat 2×8; Plank 2×30s | 2 / 2 | 3 weeks | awaiting physio |
+| `trunkLean` | your chest dropping forward | sq_chest, sq_hips_first, dl_hips_first, oly_hips_first | Thoracic Extension on Roller 2×8; Goblet Squat 2×8; Plank 2×30s | 2 / 2 | 3 weeks | awaiting physio |
 | `shoulderFlex` | your arms not reaching fully overhead | test: your overhead reach check | Wall Slide 2×10; Thoracic Extension on Roller 2×8; Serratus Punch 2×12 | 2 / 3 | 4 weeks | awaiting physio |
 | `thoracicRot` | your upper back not turning much | test: your rotation check | Open Book Rotation 2×8/side; Thoracic Extension on Roller 2×8 | 1 / 3 | 4 weeks | awaiting physio |
 | `hipIR` | your hips not turning in much | test: your hip rotation check | Hip Circles (prone) 2×8/side; Standing Hip Circles 2×8/side | 1 / 3 | 4 weeks | awaiting physio |
+
+### 5b. Camera cues that add no exercise, on purpose
+
+Every camera cue has a route (`tests/fault-routes.test.mjs`). The cues below are technique points fixed by the spoken cue, so no corrective is added. [J]: the coach should confirm the split. Lower-back rounding (`backRound`) is read only with the iPhone's 3D tracking, and its notice says so.
+
+| Kind | Why no exercise is added | Cues |
+|---|---|---|
+| range | How far the rep goes. The cue fixes it on the next rep. | sq_depth, sq_lockout, ht_lockout, pu_depth, rdl_short, rdl_lockout, oly_extension, lu_depth, cu_squeeze, cu_extend, pr_lockout, row_short, row_reach, vp_short, vp_hang, bp_depth, bp_lockout, dip_depth, dip_deep, dip_lockout, tri_lockout, raise_low, raise_high, rr_low, calf_high, cr_short, lr_high, ke_lockout, kf_short, kf_extend |
+| setup | Where the feet, hands or seat are. Set up again and it is gone. | sq_feet, fsq_elbows, ht_feet_far, ht_feet_close, pu_hands, oly_hips_low, oly_shoulders, lu_stride, lu_front_shin, pr_stack, row_angle, bp_legs, bp_butt, bp_seat, bp_scap, fly_bend |
+| momentum | Swinging the weight. The cue, or a lighter weight, fixes it. | cu_body, cu_swing, row_body, tri_elbow, tri_body, raise_body, raise_swing, rr_lean, rr_tilt |
+| head | Head position. A cue, not an exercise. | pu_head, rdl_head, bp_head, bp_seat_head, pl_head |
+| path | The path of the bar or the order of the pull. Coached with the cue and practice sets. | rdl_bar, rdl_arms, rdl_locked, rdl_squat, oly_arms, oly_bar_away, oly_early_arms |
 
 ## 6. Load and readiness thresholds (`js/loadone.js`, `js/load.js`)
 
@@ -129,21 +159,28 @@ All [J]. A camera cue becomes a corrective only when seen on 2+ reps and 30%+ of
 | `load.estimate-rehab` | A rehab session counts as 20 min at effort 3/10, flagged as an estimate. Not sent to a coach. | [J] |
 | `ready.short-sleep` | Under 6 h of sleep: a line offering a lighter session. It does not force one (PMID 33144349). | [J] cut-off |
 | `combine.leg-gap` | A left-right single-leg jump gap over 15% is put first in the Combine profile. | [J]: the 15% line has no evidence base (PMID 28767317). |
+| `jump.average` | Jump tests are tracked by the average of the day's jumps, not the best. Older best-only records are kept apart and never compared with averages. | PMID 27663764 (abstract) |
+| `coach.full-session` | Coach view: a day counts as a full session at 6 working sets or more, or 20 minutes or more of cardio or a class. Less is a short session, shown apart. Never called missed. | [J] |
+| `plan.acsm-check` | The History view checks the plan against: size 10+ sets a week per muscle; strength 80%+ of best, 2 to 3 sets, 2+ sessions a week. It reports; it changes nothing. "80% is about 8 reps or fewer" is [J]. | PMID 41843416 (abstract) |
 
-## 7. Running (`js/run-guard.js`)
+## 7. Running (`js/run-guard.js`, `js/run-offer.js`, `js/running.js`, `js/hybrid.js`)
 
-All [J]. A hold and a swap act; the rest are offers in words.
+All [J] unless a PMID is given. Since 23 Dec 2026 each change is one concrete session shown beside the planned one. A hold, a sore-area swap and a condition act at once. Every other change is an offer she accepts or declines, for today only. One change at a time, the most protective first.
 
-| Rule id | Rule |
-|---|---|
-| `run.hold` | Activity gate says no exercise for a safety reason (paused rehab, warning sign, ill day, hold): no run today. |
-| `run.sore-leg` | Sore knee, ankle or foot, shin, calf, hamstring, groin or hip (Profile, sign-up or active rehab): the run becomes a bike, swim or walk at easy effort. |
-| `run.joint-replacement` | Replaced joint: running left out. |
-| `run.checkin` | Check-in "adjust": hard session offered at easy pace. "Recover": 20 to 30 easy minutes or rest offered. |
-| `run.red-light` | Rehab red light: an easier, shorter run suggested. |
-| `run.heat` | Extreme heat signal: indoors or before sunrise, skip the hard part. Hot: early or indoors, by effort. |
-| `run.ramadan` | Ramadan mode: fasted runs easy and short; hard sessions after iftar. |
-| `run.condition` | Pregnancy, postpartum, blood pressure or heart guard: easy pace only. Insulin or sulfonylurea: carry fast sugar. |
+| Rule id | Acts | Rule |
+|---|---|---|
+| `run.hold` | at once | Activity gate says no exercise for a safety reason (paused rehab, warning sign, ill day, hold): no run today. |
+| `run.sore-leg` | at once | Sore knee, ankle or foot, shin, calf, hamstring, groin or hip (Profile, sign-up or active rehab): the run becomes a bike, swim or walk at easy effort, 20 to 45 minutes (6.5 min per planned km). |
+| `run.joint-replacement` | at once | Replaced joint: running left out. |
+| `run.condition` | at once | Pregnancy, postpartum, blood pressure or heart guard: a hard run becomes the same distance at easy pace. Insulin or sulfonylurea: carry fast sugar (a line). |
+| `run.red-light` | offer | Rehab red light: 25 easy minutes offered in place of each run. |
+| `run.checkin-recover` | offer | Check-in "recover": 25 easy minutes offered in place of each run. |
+| `run.heat-extreme` | offer | Extreme heat signal: easy pace, 80% of the distance, indoors or before sunrise. |
+| `run.checkin-adjust` | offer | Check-in "adjust": a hard or long run offered as an easy run at 85% of the distance. An easy run is left alone. |
+| `run.ramadan` | offer | Ramadan mode: a hard or long run offered as 30 easy minutes before iftar, or kept for after iftar. |
+| `run.heat-hot` | offer | Hot signal: same distance, by effort, early or indoors. |
+| `run.gap` | a line | A hard or long run on a day she also lifts: keep the run and heavy leg work 3 hours or more apart. PMID 34757594 (abstract): explosive strength held up when sessions were 3 h or more apart. The hybrid week keeps 6 hours [J], the stricter of the two. |
+| `run.week` | – | Run and hybrid weeks both count from the plan's start date (a rolling 7 days), not from Monday. Not clinical; listed because dates on the plan changed. |
 
 ## 8. Learning (`js/train-learn.js`)
 
@@ -764,3 +801,22 @@ Not clinical; listed so the reviewer can see it cannot override a rule above.
 | `criterion:hipCheck:p2:2` | progression criterion (psfs) | Hip pain (movement check), phase 2 (Strength): daily activities rating (PSFS) 7 or more | no |
 | `criterion:hipCheck:p3:1` | progression criterion (pain) | Hip pain (movement check), phase 3 (Full function): pain during exercise at or below 2/10, settled by the next morning | no |
 | `criterion:hipCheck:p3:2` | progression criterion (psfs) | Hip pain (movement check), phase 3 (Full function): daily activities rating (PSFS) 9 or more | no |
+
+## 10. Rehab progression guard (`js/rehab-progress.js`, wiring `js/rehab-guard.js progressionGuard`)
+
+Status today: **Not acting: the physiotherapist's name and registration are not recorded in js/rehab-guard.js RULE_SIGNOFF.physio. The owner sign-off alone does not switch this on.**
+
+Wired into the "Move to phase" button on 23 Dec 2026. It acts only when `RULE_SIGNOFF.physio.name` and `.registration` in `js/rehab-guard.js` are both filled with the physiotherapist's real details. The app never fills them. Until then the screen is exactly as before. When acting it can only HOLD a phase change the checklist allowed. It never moves anyone on, lifts a restriction, ticks a goal or clears anyone for sport.
+
+| Rule id | When acting | Basis |
+|---|---|---|
+| `progress.warning` | An open warning sign: no phase change; the safety wording is shown. | Same record the session hold reads. |
+| `progress.restriction` | A surgeon's restriction entered in clinician mode: no phase change until a clinician approves leaving this phase in clinician mode. | [J] |
+| `progress.worse` | Pain during the last session day more than 1 point above the session day before: hold, even with better range. | [J]: the same +1 rule as the pain light. |
+| `progress.check-in` | Fewer than two session days with a pain answer in this phase: check in first. | [J] |
+| `progress.range-noise` | The phase's range goal was passed between the last two readings, and the step is not bigger than the measurement can tell apart, or the two were measured in different ways: hold and measure again. Only phone-on-limb margins count (5°, ankle 4°); two camera readings are never enough. | Margins: `js/assess.js MEASURE_ERROR.sensor` (owner sign-off 12 Dec 2026). The physiotherapist should confirm that camera-only readings must hold. |
+
+Always shown, signed or not: a "When to see a physio" list on the programme screen, ending "The app never signs you off for sport."
+
+Function score: the "Daily activities" rating in the app follows the Patient-Specific Functional Scale. Its licence status is unclear: one source lists it as free to use, another (NIH HEAL) says it is copyrighted and asks for the author's permission. QK should get written permission from the author before launch, or the scale should be renamed and reworded as the app's own 0 to 10 activity rating. No other named questionnaire was added.
+

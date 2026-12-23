@@ -44,6 +44,7 @@ export const SPORTS = [
   },
   {
     id: 'football', name: 'Football', icon: '⚽',
+    // Exercise-based knee and ACL injury prevention: JOSPT guideline, 2023 update (PMID 36587265), replaces the 2018 one.
     intro: 'Hamstring injuries are now about a quarter of all injuries in elite football. The FIFA 11+ warm-up, Nordic curls and the Copenhagen exercise each cut injuries in trials.',
     protect: ['nordic', 'copenhagen'],
     roles: [
@@ -60,7 +61,7 @@ export const SPORTS = [
         { power: ['yLateralBound', 'jumpSquat'], strength: ['frontSquat', 'singleLegRdl', 'dbRow'], trunk: ['pallof'], protect: ['calfRaise'], condition: 'runIntervals' }),
       role('cam', 'Attacking midfielder (number 10)', 'Works in tight spaces between the lines: quick first steps, sharp turns and balance under contact.',
         { power: ['skaterBounds', 'yLateralBound'], strength: ['bulgarian', 'trapBarDeadlift', 'singleLegRdl'], trunk: ['landmineRotation'], protect: ['dropStick', 'calfRaise'], condition: 'turn505' }),
-      role('wide', 'Winger', 'The most high-intensity running and 1v1 cutting: top speed, change of direction and ACL-safe landing.',
+      role('wide', 'Winger', 'The most high-intensity running and 1v1 cutting: top speed, change of direction and landing control.',
         { power: ['skaterBounds', 'yLateralBound'], strength: ['hipThrust', 'trapBarDeadlift', 'singleLegRdl'], trunk: ['pallof'], protect: ['dropStick', 'calfRaise'], condition: 'runSprints' }),
       role('st', 'Striker', 'Straight sprints and jumps come before most goals; holding off defenders.',
         { power: ['jumpSquat', 'hyroxSledPush'], strength: ['hipThrust', 'squat', 'xStandingDumbbellShoulderPress'], trunk: ['landmineRotation'], protect: ['dropStick'], condition: 'runSprints' }),

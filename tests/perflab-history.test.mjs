@@ -184,7 +184,8 @@ const NOW = T0 + 43 * D;
 /* ---------- the hooks are in place and thin ---------- */
 {
   const ui = readFileSync(new URL('../js/combine/ui.js', import.meta.url), 'utf8'), sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  check('Combine: new history rows keep both legs and the camera limits', /\.push\(\{ at, v: valueOf\(testId, res\), \.\.\.historyExtra\(res, meta\) \}\)/.test(ui) && /store\('cmj', \{ value: v \}, \{ p: r\?\.precisionCm, fps: r\?\.fps \}\)/.test(ui));
+  check('Combine: new history rows keep both legs and the camera limits', /\.push\(\{ at, v: valueOf\(testId, res\), \.\.\.historyExtra\(res, meta\) \}\)/.test(ui) && /store\('cmj', \{ value: v \}, \{ p: r\?\.precisionCm, fps: r\?\.fps \}, testAverage\(r\?\.jumps\)\)/.test(ui));
+  // 23 Dec 2026 (build 2): the store call now also passes the average of the test's jumps (js/jump-avg.js). Limits kept as before.
   check('Combine: the entry card and the printed table are wired', /\$\{resultsEntryHTML\(c\)\}/.test(ui) && /\$\{historyReportHTML\(c, now\)\}/.test(ui) && /mountPerfHistory\(H, /.test(ui));
   check('the new files are in the offline build', ['perflab-history.js', 'perflab-conditions.js', 'perflab-export.js', 'perflab-history-ui.js'].every(f => sw.includes(`'js/${f}'`)));
   check('app.js still ends with the boot marker', app.trimEnd().endsWith('globalThis.__shredGuard?.booted();'));

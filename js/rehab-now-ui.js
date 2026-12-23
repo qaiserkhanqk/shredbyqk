@@ -11,6 +11,7 @@ import { adherence, adherenceWords, adherenceRows, WEEK_WORDS } from './rehab-ad
 import { trendView, trendText, trendCsv, SCALES } from './rehab-trend.js';
 import { whyLines } from './rehab-why.js';
 import { LIB } from './library.js';
+import { seePhysioWhen, NO_CLEARANCE } from './rehab-progress.js';
 import { COND, classState } from './rehab.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -86,6 +87,9 @@ export function mountRehabNow(root, ctx = {}) {
     <p class="muted small" style="margin:8px 0 0">These are the numbers you entered, by date. The app gives no verdict on them here: read them with your physio or doctor.</p>
     <button class="ghost" type="button" id="rhTrendCsv" style="margin:8px 0">Export these rows (CSV)</button>`}</details>`);
   if (more) more.before(trend); else root.append(trend);
+  // 6. When to see a physio (build 2, 23 Dec 2026). Always there, folded: the app never clears anyone for sport.
+  const see = seePhysioWhen(p, c, { flagOpen: !!ctx.flagOpen, review: !!ctx.review });
+  trend.after(html(`<details class="card fold" id="rhSeePhysio"><summary>When to see a physio</summary><ul class="small" style="margin:8px 0 0;padding-left:18px">${see.map(l => `<li>${esc(l)}</li>`).join('')}</ul><p class="muted small" id="rhNoClear" style="margin:8px 0">${esc(NO_CLEARANCE)}</p></details>`));
   const csvBtn = trend.querySelector('#rhTrendCsv');
   if (csvBtn && ctx.save) csvBtn.onclick = () => ctx.save(`${ctx.fileName?.() || 'rehab-record'}-by-date.csv`, trendCsv(p), 'text/csv');
   return { holds, offered };

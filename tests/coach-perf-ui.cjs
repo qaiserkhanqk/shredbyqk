@@ -28,8 +28,8 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const alerts = await text(q, '#cdAlertsList');
   check('Alerts card sits at the top, before "Needs you today"', await q.evaluate(() => !!(document.querySelector('#cdAlerts').compareDocumentPosition(document.querySelector('#cdToday')) & Node.DOCUMENT_POSITION_FOLLOWING)));
   check('alert: Bilal\'s readiness below his usual 3 days running, with the numbers', /Bilal Raza · Readiness below their usual 3 days running/.test(alerts) && /Readiness \d+, \d+, \d+ on the last 3 days, against their usual \d+/.test(alerts), alerts);
-  check('alert: Omar\'s load jumped, ratio above 1.5', /Omar Khan · Training load jumped/.test(alerts) && /ratio 2\.\d\d \(alert above 1\.3\)/.test(alerts) /* 23 Dec 2026: one load threshold, 1.3 (js/loadone.js) */, alerts);
-  check('alert: Omar\'s jump height down vs his last 3', /Omar Khan · Jump height down/.test(alerts) && /average of their 3 before: \d+% lower \(alert at 10%\)/.test(alerts), alerts);
+  check('alert: Omar\'s load jumped, ratio above 1.5', /Omar Khan · Training load jumped/.test(alerts) && /×2\.\d\d \(alert above ×1\.3\)/.test(alerts) && /change in load/i.test(alerts) /* 23 Dec 2026: one load threshold, 1.3 (js/loadone.js); build 2: shown as ×, named a change in load */, alerts);
+  check('alert: Omar\'s jump height down vs his last 3', /Omar Khan · Jump height down/.test(alerts) && /mean of their 3 test days before: \d+% lower \(alert at 10%\)/.test(alerts) /* 23 Dec 2026 (build 2): per test day, like with like (js/jump-avg.js) */, alerts);
   check('alerts: Lena\'s missed morning and weekly check-ins', /Lena Fischer · Morning check-ins stopped/.test(alerts) && /Lena Fischer · Weekly check-in missed/.test(alerts), alerts);
   check('count shows 5 alerts', /5 alerts/.test(await text(q, '#cdAlertsCount')), await text(q, '#cdAlertsCount'));
   check('no alert claims a diagnosis or a cause', !/diagnos|injur|caus|risk/i.test(alerts.replace(/not a diagnosis/, '')), alerts);
@@ -43,7 +43,8 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('tapping an alert opens that client', /Omar Khan/.test(await text(q, '#cdDetail h2')));
   check('detail: today\'s readiness and its four contributors', /Readiness today\s+\d+\/100/.test(det) && /Sleep quality/.test(det) && /Tiredness/.test(det) && /Stress/.test(det) && /Muscle soreness/.test(det) && /Hours slept/.test(det), det);
   check('detail: 6-week trends drawn (readiness line, weekly load bars, jump line)', await q.evaluate(() => document.querySelectorAll('.cd-perf svg.pf-chart').length >= 3 && document.querySelectorAll('.cd-perf svg rect').length === 6 && !!document.querySelector('.cd-perf svg rect.hot')));
-  check('detail: acute:chronic ratio and Combine scores with the #1 limiter', /Acute : chronic ratio\s+2\.\d\d · above 1\.3/.test(det) && /Countermovement jump/.test(det) && /#1 limiter/.test(det), det);
+  // 23 Dec 2026 (build 2), deliberate: the label is "Change in load", shown as ×, never an injury or risk gauge.
+  check('detail: change in load and Combine scores with the #1 limiter', /Change in load[^×]*×2\.\d\d · above ×1\.3/.test(det) && !/Acute : chronic/.test(det) && !/injury risk/i.test(det) && /Countermovement jump/.test(det) && /#1 limiter/.test(det), det);
   check('detail says these are patterns, not a diagnosis', /patterns to talk about, not a diagnosis/.test(det));
 
   // Assign a sport programme to this phone.

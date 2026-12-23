@@ -1,7 +1,7 @@
 // Running sheet (lazy-loaded from js/app.js): paces, plan picker (incl. marathon levels, Hyrox-style, sprint), the week
 // laid out on days, gait add-ons ("Add to my plan"), the 4-week re-check, the drills library and the sprint form check.
 // Plan maths lives in js/running.js, drills in js/rundrills.js, gait → plan in js/gaitplan.js, sprint analysis in js/sprint.js.
-import { runAdjust } from './run-guard.js';
+import { runOffer, applyOffer, choiceToday, choose } from './run-offer.js'; // build 2, 23 Dec 2026: a concrete changed run to accept or decline
 import * as runMod from './running.js';
 import { jointLoadHigh } from './whtr.js';
 import { offerHtml as waistOffer } from './whtr-ui.js';
@@ -97,17 +97,30 @@ function gaitFirstHTML() {
 
 /* Today's run, read against the same things the gym plan reads (js/run-guard.js, 23 Dec 2026): a paused rehab
    programme, a sore leg, the check-in, Ramadan and the heat. One short card; nothing in the plan is rewritten. */
-function todayGuardHTML(S) {
-  let g = null; try { g = A.runGuard ? runAdjust(A.runGuard(), runMod.runningDay(S, Date.now())) : null; } catch { g = null; }
-  if (!g?.lines?.length) return '';
-  return `<div class="run-sess" id="runGuard" data-tone="${g.tone}"><b class="small">${g.hold ? 'No run today' : g.swap ? 'Today: swap the run' : 'Today'}</b>${g.lines.map(l => `<span class="small">${esc(l)}</span>`).join('')}</div>`;
+const offerDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/** Today's run after the change: { items, state, offer } (js/run-offer.js). Never throws: on any error the plan shows as written. */
+function todayOffer(S) {
+  const items = (() => { try { return runMod.runningDay(S, Date.now()); } catch { return []; } })();
+  try { const o = A.runGuard ? runOffer(A.runGuard(), items) : null; return applyOffer(items, o, o ? choiceToday(S, offerDay(), o.reason) : null); } catch { return { items, state: 'none', offer: null }; }
+}
+function todayGuardHTML(S, t = todayOffer(S)) {
+  const o = t.offer; if (!o) return '';
+  const tone = o.hold ? 'stop' : o.reason === 'swap' ? 'swap' : 'offer';
+  const pair = p => `<div class="run-offer-pair"><span class="small muted">Planned</span><span class="small">${esc(p.before.title)}${p.before.size ? ` · ${esc(p.before.size)}` : ''}</span><span class="small muted">${t.state === 'ask' ? 'Offered' : t.state === 'kept' ? 'Not used' : 'Today'}</span><span class="small"><b>${esc(p.after.title)}</b></span></div><span class="small">${esc(p.after.detail)}</span>`;
+  const buttons = t.state === 'ask' ? `<div class="btn-row"><button type="button" class="ghost" data-runoffer="keep">${esc(o.keep)}</button><button type="button" class="cta" data-runoffer="accept">${esc(o.accept)}</button></div>`
+    : t.state === 'accepted' || t.state === 'kept' ? `<button type="button" class="linkbtn" data-runoffer="undo">${t.state === 'accepted' ? 'Undo: back to my plan' : 'Show the offer again'}</button>` : '';
+  return `<div class="run-sess" id="runGuard" data-tone="${tone}" data-state="${t.state}" data-reason="${esc(o.reason)}"><b class="small">${esc(t.state === 'kept' ? 'Keeping your plan today' : t.state === 'accepted' ? 'Changed for today, as you chose' : o.head)}</b><span class="small">${esc(o.why)}</span>
+    ${t.state === 'kept' ? '' : o.pairs.map(pair).join('')}${buttons}${o.notes.map(l => `<span class="small muted">${esc(l)}</span>`).join('')}</div>`;
 }
 function planHTML() {
   const S = A.S, R = RUN(), wk = runMod.runningWeek(S, view.week || undefined); if (!wk) return '';
   const cur = runMod.weekNumber(R, runMod.planFor(S)), add = R.addons || [];
-  const day = d => d.items.length ? `<div class="run-day"><span class="eyebrow">${WD[d.weekday]} ${new Date(d.at).getDate()}</span>${d.items.map(it => it.kind === 'run'
-    ? `<div class="run-sess ${it.done ? 'done' : ''}"><div class="row"><b>${esc(it.title)}</b><button type="button" class="${it.done ? 'linkbtn' : 'ghost'}" data-rundone="${it.key}" data-km="${it.km || ''}" aria-label="${it.done ? 'Mark not done' : 'Mark done'}: ${esc(it.title)}">${it.done ? 'Done ✓' : 'Done'}</button></div>
-        <span class="small">${esc(it.detail)}</span>${it.target ? `<span class="muted small">Target: ${esc([it.target.pace, it.target.effort, it.target.hr].filter(Boolean).join(' · '))}</span>` : ''}
+  // Today's run is drawn as it now stands: changed at once (a hold, a swap, a condition), or after her own "accept".
+  const tOffer = todayOffer(S), tKey = offerDay(), changedBy = new Map(tOffer.items.filter(x => x.changed).map(x => [x.key, x]));
+  if (wk.week === cur && changedBy.size) for (const d of wk.days) if (d.key === tKey) d.items = d.items.map(it => (changedBy.has(it.key) ? { ...it, ...changedBy.get(it.key), target: null, warmup: null, done: it.done, wasRun: true } : it));
+  const day = d => d.items.length ? `<div class="run-day"><span class="eyebrow">${WD[d.weekday]} ${new Date(d.at).getDate()}</span>${d.items.map(it => it.kind === 'run' || it.wasRun
+    ? `<div class="run-sess ${it.done ? 'done' : ''}"${it.changed ? ' data-changed="1"' : ''}><div class="row"><b>${esc(it.title)}${it.changed ? ' <span class="pill">today only</span>' : ''}</b><button type="button" class="${it.done ? 'linkbtn' : 'ghost'}" data-rundone="${it.key}" data-km="${it.km || ''}" aria-label="${it.done ? 'Mark not done' : 'Mark done'}: ${esc(it.title)}">${it.done ? 'Done ✓' : 'Done'}</button></div>
+        <span class="small">${esc(it.detail)}</span>${it.gap && !it.changed ? `<span class="small" data-rungap="1">${esc(it.gap)}</span>` : ''}${it.target ? `<span class="muted small">Target: ${esc([it.target.pace, it.target.effort, it.target.hr].filter(Boolean).join(' · '))}</span>` : ''}
         ${it.warmup ? `<details><summary class="small">Warm-up (${it.warmup.mins} min)</summary><ol class="small lf-todo">${it.warmup.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol></details>` : ''}</div>`
     : `<div class="run-sess ${it.done ? 'done' : ''}"><div class="row"><b>${esc(it.title)}</b><button type="button" class="${it.done ? 'linkbtn' : 'ghost'}" data-rundone="${it.key}" data-km="0" aria-label="${it.done ? 'Mark not done' : 'Mark done'}: runner strength">${it.done ? 'Done ✓' : 'Done'}</button></div>
         <ul class="small lf-todo">${it.items.map(x => `<li>${esc(x.name)}: ${esc(x.dose)}${x.added ? ' <span class="pill">from your check</span>' : ''}</li>`).join('')}</ul></div>`).join('')}</div>` : '';
@@ -116,7 +129,7 @@ function planHTML() {
     <div class="row"><button type="button" class="linkbtn" data-runweek="${wk.week - 1}" ${wk.week <= 1 ? 'disabled' : ''} aria-label="Previous week">‹</button>
       <p class="muted small" style="margin:0">Week ${wk.week} of ${wk.of}${wk.week === cur ? ' (this week)' : ''}${wk.kind !== 'build' ? ` · ${wk.kind}` : ''}${wk.km ? ` · about ${wk.km} km` : ''}</p>
       <button type="button" class="linkbtn" data-runweek="${wk.week + 1}" ${wk.week >= wk.of ? 'disabled' : ''} aria-label="Next week">›</button></div>
-    ${todayGuardHTML(S)}
+    ${wk.week === cur ? todayGuardHTML(S, tOffer) : ''}
     ${logCheckHTML(wk)}
     ${loadOfferHTML(wk)}
     <div class="stack" style="gap:8px">${wk.days.map(day).join('')}</div>
@@ -326,6 +339,13 @@ function onClick(e) {
     runDone(S, key, { km: Math.round(typed * 100) / 100, prescribedKm: plan, source: id === 'runDoneSave' && typed !== plan ? 'actual' : 'prescribed' });
     A.persist(); renderRun(); try { A.renderToday(); } catch {}
     return A.toast(`Run saved: ${Math.round(typed * 100) / 100} km.`);
+  }
+  const ro = t.closest?.('[data-runoffer]');
+  if (ro) { // her choice on today's offered run, for today only (js/run-offer.js)
+    const o = todayOffer(S).offer; if (!o) return;
+    choose(S, offerDay(), o.reason, ro.dataset.runoffer === 'undo' ? null : ro.dataset.runoffer);
+    A.persist(); renderRun(); try { A.renderToday(); } catch {}
+    return A.toast(ro.dataset.runoffer === 'accept' ? 'Changed for today. Your plan is the same from tomorrow.' : ro.dataset.runoffer === 'keep' ? 'Keeping your plan today.' : 'Back to the offer.');
   }
   const d = t.closest?.('[data-rundone]');
   if (d) {

@@ -117,7 +117,7 @@ export const ROWS = Object.freeze([
     rule: (d, c) => (d.kind === 'full' ? [{ stop: { level: 'urgent', why: 'A fully torn tendon needs a doctor, often the same day for the Achilles or knee tendons.' }, src: ['ICON 2019 tendinopathy consensus (BJSM)'] }]
       : [{ cap: 0, until: until(c.scanAt, d.kind === 'partial' ? 4 : 2), why: `Phase 1 for at least ${d.kind === 'partial' ? 4 : 2} weeks.`, j: true },
         { block: ['jumping', 'running'], until: until(c.scanAt, 12), why: 'Jumping and sprinting wait at least 12 weeks.', j: true },
-        { block: ['tendonStretch'], until: 'cleared', why: 'No strong stretching of the painful tendon.', src: ['JOSPT Achilles CPG 2018'] },
+        { block: ['tendonStretch'], until: 'cleared', why: 'No strong stretching of the painful tendon.', src: ['JOSPT Achilles guideline, 2024 revision (PMID 39611662)'] },
         ...(d.kind === 'partial' ? [{ cap: 1, until: 'cleared', why: 'Heavy and fast loading waits for a physio or doctor.', j: true }] : [])]) },
   { id: 'disc', label: 'Disc bulge or slipped disc', ask: { limb: [['no', 'No pain down the arm or leg'], ['yes', 'Pain, numbness or tingling down an arm or leg']], cord: [['no', 'The report doesn\'t mention the spinal cord'], ['yes', 'The report mentions the spinal cord, myelopathy, cauda equina or severe narrowing']] },
     rule: (d, c) => (d.cord === 'yes' ? [{ stop: { level: 'urgent', why: 'Your report mentions pressure on the spinal cord or nerves: see a doctor before any exercise programme.' }, src: ['GIRFT cauda equina pathway 2023', 'AO Spine myelopathy guideline'] }]

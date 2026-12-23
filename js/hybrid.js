@@ -21,7 +21,8 @@ export const PRIORITIES = Object.freeze([
 ]);
 /** The rules, in one place so the screen and the docs say the same thing. All [J]. */
 export const RULES = Object.freeze({
-  SAME_DAY_GAP_H: 6,          // a hard run and heavy legs on one day: at least 6 hours apart [J]
+  SAME_DAY_GAP_H: 6,          // a hard run and heavy legs on one day: at least 6 hours apart [J]. Research support is for 3 hours or more
+                              // (Schumann 2022, PMID 34757594: explosive strength held up when sessions were 3 h+ apart); 6 is the stricter, kept.
   MAX_HARD_DAYS: 4,           // days with any hard session, per week [J]
   MAX_HARD_DAYS_SPORT: 3,     // …when there is a match that week [J]
   MAX_PER_DAY: 2,             // sessions in one day [J]
@@ -191,7 +192,20 @@ export const isoDate = t => { const d = typeof t === 'string' ? parseIso(t) : ne
 export const addDaysIso = (iso, n) => { const d = parseIso(iso); d.setDate(d.getDate() + n); return isoDate(d); };
 /** The Monday (local date) of the week containing t. */
 /** Which week of the hybrid plan today is (1-based): ONE answer for Home and the Hybrid screen (23 Dec 2026; Home always said week 1). */
-export const weekNo = (h, now = Date.now()) => Math.max(1, Math.floor((now - (h?.startedAt || now)) / (7 * 864e5)) + 1);
+// build 2, 23 Dec 2026: counted in whole local days from the start DATE, so the week turns over at midnight on the start
+// weekday (the same rolling week js/running.js runningDay uses), not at the time of day the plan was made.
+const daysApart = (a, b) => Math.round((parseIso(b) - parseIso(a)) / 864e5);
+export const weekNo = (h, now = Date.now()) => Math.max(1, Math.floor(daysApart(isoDate(h?.startedAt || now), isoDate(now)) / 7) + 1);
+/** QK's calendar model (13 Dec 2026): a plan week ROLLS from the start date. The first local date of the plan week `now` is in. */
+export const rollStart = (h, now = Date.now()) => addDaysIso(isoDate(h?.startedAt || now), (weekNo(h, now) - 1) * 7);
+/** Which weekday (Monday-zero) a week that starts on local date `ws` begins on; 0 without a date. */
+export const startDow = ws => (ws ? toMon0(parseIso(ws).getDay()) : 0);
+/** The local date of weekday `dow` inside the 7 days that start on `ws` (any weekday). */
+export const dateIn = (ws, dow) => addDaysIso(ws, (dow - startDow(ws) + 7) % 7);
+/** A week's 7 days in calendar order from its first day (w.start). days[] itself stays indexed by weekday. */
+export const weekOrder = w => Array.from({ length: 7 }, (_, i) => w.days[((w?.start ?? 0) + i) % 7]);
+/** "Wed 23 Dec" for a dated day; the weekday name alone without a date. */
+export const dayLabel = d => { if (!d?.date) return DAY_NAMES[d.dow].slice(0, 3); const x = parseIso(d.date); return `${DAY_NAMES[d.dow].slice(0, 3)} ${x.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][x.getMonth()]}`; };
 export const mondayOf = t => { const iso = isoDate(t); return addDaysIso(iso, -toMon0(parseIso(iso).getDay())); };
 /** The seven local dates of the week starting on Monday `monday`, Monday-zero. */
 export const weekDates = monday => Array.from({ length: 7 }, (_, i) => addDaysIso(monday, i));
@@ -399,7 +413,7 @@ const hash = str => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h
 /**
  * Build the combined week: candidates from the running and lifting engines, placed by the calendar solver.
  * @param cfg { run: { goal, days, level, intensity }, side: { kind: 'gym'|'sport', goal, days, sport, practiceDays, matchDay }, priority,
- *              week (1-based), prefs (weekPrefs input, versioned), weekStart ('YYYY-MM-DD' Monday: dated session ids),
+ *              week (1-based), prefs (weekPrefs input, versioned), weekStart ('YYYY-MM-DD', the first day of the 7 shown: any weekday, see rollStart; dated session ids),
  *              prevWeek / nextWeek (neighbouring weeks, for the Sunday → Monday boundary), lastValid (the last accepted week),
  *              longDay, vdot, weeklyKm, longest30Km, slower, S }
  * @returns { ok, week, kind, deload, taper, days: [7 { dow, date, items, why }], warnings, dropped: [], hardDays, runKm, revision, prefs, conflict?, migration? }
@@ -418,15 +432,15 @@ export function hybridWeek(cfg = {}) {
   const longDay = P.longDay ?? cfg.longDay ?? (match === 5 ? 6 : 5);
   const so = { longDay, match, prev: cfg.prevWeek?.days?.[6]?.items, next: cfg.nextWeek?.days?.[0]?.items, rules: cfg.rules };
   const sol = solveWeek(sessions, P, so);
-  const base = { week, kind: rw.kind, deload, taper, runGoal: runGoal(cfg.run?.goal).name, prefs: P, runFit: rw.fit };
+  const base = { week, start: startDow(cfg.weekStart), kind: rw.kind, deload, taper, runGoal: runGoal(cfg.run?.goal).name, prefs: P, runFit: rw.fit };
   if (!sol.ok) {
     // A saved plan from before weekly preferences: keep its layout until the person confirms a new one.
-    if (!explicit) { const w = legacyWeek(cfg); return { ...w, ok: true, legacy: true, prefs: P, runFit: rw.fit, migration: { pending: true, message: 'Your week has more sessions than separate days, so some days hold two. Choose which days can hold two, or train fewer sessions.' } }; }
+    if (!explicit) { const w = legacyWeek(cfg); if (cfg.weekStart) for (const d of w.days) d.date = dateIn(cfg.weekStart, d.dow); return { ...w, start: base.start, ok: true, legacy: true, prefs: P, runFit: rw.fit, migration: { pending: true, message: 'Your week has more sessions than separate days, so some days hold two. Choose which days can hold two, or train fewer sessions.' } }; }
     const conflict = explainConflict(sessions, P, so);
     if (cfg.lastValid?.days) return { ...cfg.lastValid, ok: false, conflict, stale: true };
-    return { ...base, ok: false, conflict, days: DAY_NAMES.map((_, dow) => ({ dow, date: cfg.weekStart ? addDaysIso(cfg.weekStart, dow) : null, items: [], why: [] })), warnings: [], dropped: [], hardDays: 0, runKm: 0 };
+    return { ...base, ok: false, conflict, days: DAY_NAMES.map((_, dow) => ({ dow, date: cfg.weekStart ? dateIn(cfg.weekStart, dow) : null, items: [], why: [] })), warnings: [], dropped: [], hardDays: 0, runKm: 0 };
   }
-  const days = DAY_NAMES.map((_, dow) => ({ dow, date: cfg.weekStart ? addDaysIso(cfg.weekStart, dow) : null, items: [], why: [] })), warnings = [];
+  const days = DAY_NAMES.map((_, dow) => ({ dow, date: cfg.weekStart ? dateIn(cfg.weekStart, dow) : null, items: [], why: [] })), warnings = [];
   sessions.forEach((s, i) => days[sol.place[i]].items.push(s));
   // A second upper-body day in the week carries the trunk work (QK's example: "Friday upper body and trunk").
   const uppers = days.flatMap(d => d.items.filter(s => s.kind === 'gym' && s.area === 'upper'));
@@ -466,14 +480,14 @@ export function hybridWeek(cfg = {}) {
 
 /** Rule check used by the tests and shown in docs: returns the broken rules (empty = all kept). */
 export function violations(w, { matchDay = null } = {}) {
-  const out = [], D = w.days;
+  const out = [], D = w.days, last = ((w.start ?? 0) + 6) % 7; // the week's last day in calendar order: Sunday for a Monday week
   D.forEach((d, i) => {
     const next = D[(i + 1) % 7];
-    if (i < 6 && hasHeavyLegs(d) && next.items.some(x => x.kind === 'run' && (x.type === 'long' || x.hard))) out.push(`heavy legs on ${DAY_NAMES[i]}, the day before a key run`);
+    if (i !== last && hasHeavyLegs(d) && next.items.some(x => x.kind === 'run' && (x.type === 'long' || x.hard))) out.push(`heavy legs on ${DAY_NAMES[i]}, the day before a key run`);
     const hr = d.items.find(x => x.kind === 'run' && x.hard), hl = d.items.find(x => x.kind === 'gym' && x.legs === 'heavy');
     if (hr && hl && (!hr.slot || !hl.slot || hr.slot === hl.slot)) out.push(`hard run and heavy legs on ${DAY_NAMES[i]} without a morning/evening split`);
     if (d.items.length > RULES.MAX_PER_DAY) out.push(`more than ${RULES.MAX_PER_DAY} sessions on ${DAY_NAMES[i]}`);
-    if (i < 6 && isHardDay(d) && isHardDay(next) && !(d.items.some(x => x.type === 'match') || next.items.some(x => x.type === 'match'))) out.push(`hard days back to back: ${DAY_NAMES[i]} and ${DAY_NAMES[i + 1]}`);
+    if (i !== last && isHardDay(d) && isHardDay(next) && !(d.items.some(x => x.type === 'match') || next.items.some(x => x.type === 'match'))) out.push(`hard days back to back: ${DAY_NAMES[i]} and ${DAY_NAMES[(i + 1) % 7]}`);
   });
   if (matchDay != null) for (const k of [1, 2]) { const d = D[(matchDay - k + 7) % 7]; if (hasHeavyLegs(d) && d.items.every(x => x.type !== 'match')) out.push(`heavy legs ${k} day(s) before the match`); }
   if (!D.some(d => !d.items.length)) out.push('no rest day');
@@ -497,7 +511,7 @@ export function adjustDay(w, dow, level) {
   const hard = d.items.filter(s => s.hard && s.kind !== 'sport'); if (!hard.length) return { week: copy, note: 'Your check-in says recover: keep today easy.' };
   for (let k = 1; k <= 2; k++) {
     const t = copy.days[(dow + k) % 7];
-    if (dow + k > 6 || t.items.some(s => s.hard || s.type === 'long') || t.items.length + hard.length > RULES.MAX_PER_DAY) continue;
+    if (((dow - (w.start ?? 0) + 7) % 7) + k > 6 || t.items.some(s => s.hard || s.type === 'long') || t.items.length + hard.length > RULES.MAX_PER_DAY) continue;
     // A calendar week (with preferences) never fills a rest day or makes a double that was not allowed (section 4).
     if (!copy.legacy && copy.prefs && (!t.items.length || t.items.length + hard.length > (copy.prefs.doubles?.includes(t.dow) ? RULES.MAX_PER_DAY : 1))) continue;
     const trial = structuredClone(copy); trial.days[dow].items = trial.days[dow].items.filter(s => !(s.hard && s.kind !== 'sport'));

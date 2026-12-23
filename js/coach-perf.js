@@ -82,7 +82,8 @@ export function perfHTML(c) {
   const byDay = Object.fromEntries(pf.days.map(x => [x.d, x.r]));
   const keys = []; for (let i = P.DAYS - 1; i >= 0; i--) { const d = new Date(now - i * 864e5); keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`); }
   const rd = keys.map(k => byDay[k] ?? null), rdN = rd.filter(v => v != null);
-  const jumps = pf.jumps, jMin = Math.min(...jumps.map(j => j.cm)), jMax = Math.max(...jumps.map(j => j.cm));
+  // build 2, 23 Dec 2026: the chart shows one method only (the latest day's): averages and older best-only days are never drawn as one line.
+  const jm = pf.jumps.at(-1)?.m || 'b', jumps = pf.jumps.filter(j => (j.m || 'b') === jm), jOld = pf.jumps.length - jumps.length, jWord = jm === 'a' ? 'average of the day\'s jumps' : 'best jump (older method)', jMin = Math.min(...jumps.map(j => j.cm)), jMax = Math.max(...jumps.map(j => j.cm));
   const combine = pf.combine?.scores?.length ? pf.combine : null;
   return `<div class="cd-food cd-perf"><span class="eyebrow">Readiness, load and jumps</span>
     ${alerts.length ? `<div class="stack" style="gap:4px">${alerts.map(a => `<p class="small pf-alert ${a.kind}" style="margin:0"><b>${esc(a.title)}.</b> ${esc(a.why)}</p>`).join('')}</div>` : '<p class="muted small" style="margin:0">No alerts: everything is in their usual range.</p>'}
@@ -90,14 +91,14 @@ export function perfHTML(c) {
       <span>Readiness today</span><span>${t ? `<b>${t.r}</b>/100` : 'No check-in today'}</span>
       ${t ? P.CONTRIBUTORS.map(([k, l]) => `<span>${l} <span class="muted">(1 good … 7 bad)</span></span><span>${t[k] ?? '–'}</span>`).join('') + `<span>Hours slept</span><span>${t.sh ?? '–'}</span>` : ''}
       <span>Training load, last 7 days</span><span>${fmt(pf.load?.week)} points${pf.load?.chronic ? ` · usual ${fmt(pf.load.chronic)}` : ''}</span>
-      <span>Acute : chronic ratio</span><span>${pf.load?.acwr != null ? `${pf.load.acwr.toFixed(2)}${pf.load.acwr > P.RULES.acwr ? ' · above ' + P.RULES.acwr : ''}` : 'Needs 3 weeks of logged sessions'}</span>
-      <span>Latest jump</span><span>${jumps.length ? `${jumps.at(-1).cm.toFixed(1)} cm (${esc(short(jumps.at(-1).d))})` : '–'}</span>
+      <span>Change in load <span class="muted">(this week ÷ their usual week)</span></span><span id="cpLoadChange">${pf.load?.acwr != null ? `×${pf.load.acwr.toFixed(2)}${pf.load.acwr > P.RULES.acwr ? ' · above ×' + P.RULES.acwr : ''}` : 'Needs 3 weeks of logged sessions'}</span>
+      <span>Latest jump</span><span id="cpJump">${jumps.length ? `${jumps.at(-1).cm.toFixed(1)} cm · ${jWord} (${esc(short(jumps.at(-1).d))})` : '–'}</span>
     </div>
     <div class="pf-trend"><span class="small"><b>Readiness, 6 weeks</b> <span class="muted">${rdN.length ? `${rdN.length} check-ins · average ${Math.round(rdN.reduce((a, v) => a + v, 0) / rdN.length)}` : 'no check-ins'}</span></span>${rdN.length ? line(rd, { label: 'Daily readiness, last 6 weeks' }) : ''}</div>
     <div class="pf-trend"><span class="small"><b>Weekly training load, 6 weeks</b> <span class="muted">points; ratio to the 3 weeks before under each week</span></span>
       ${bars(pf.weeks.map(w => ({ v: w.load, hot: w.acwr != null && w.acwr > P.RULES.acwr, t: w.acwr != null ? '×' + w.acwr.toFixed(1) : short(w.w) })), { label: 'Weekly training load, last 6 weeks' })}
       <span class="muted small">${pf.weeks.map(w => `${esc(short(w.w))}: ${fmt(w.load)}${w.r != null ? ` · ready ${w.r}` : ''}`).join(' · ')}</span></div>
-    ${jumps.length > 1 ? `<div class="pf-trend"><span class="small"><b>Jump height</b> <span class="muted">${jumps.length} tests · ${jMin.toFixed(1)}–${jMax.toFixed(1)} cm</span></span>${line(jumps.map(j => j.cm), { lo: jMin - 2, hi: jMax + 2, label: 'Jump height, latest tests' })}</div>` : ''}
+    ${jumps.length > 1 ? `<div class="pf-trend"><span class="small"><b>Jump height</b> <span class="muted">${jumps.length} test days · ${jMin.toFixed(1)}–${jMax.toFixed(1)} cm · ${jWord}${jOld ? ` · ${jOld} older best-only day${jOld === 1 ? '' : 's'} not drawn` : ''}</span></span>${line(jumps.map(j => j.cm), { lo: jMin - 2, hi: jMax + 2, label: 'Jump height, latest tests' })}</div>` : ''}
     ${combine ? `<div class="pf-trend"><span class="small"><b>Athlete Combine</b> <span class="muted">${esc(combine.sport)}${combine.at ? ` · last test ${esc(short(combine.at))}` : ''}</span></span>
       <div class="cd-kv">${combine.scores.map(s => `<span>${esc(P.testName(s.t))}${s.t === combine.limiter ? ' <span class="sc-chip mid">#1 limiter</span>' : ''}</span><span>${s.v ?? '–'} ${esc(P.testUnit(s.t))}${s.s != null ? ` · score ${s.s}` : ''}</span>`).join('')}</div></div>` : ''}
     <p class="muted small" style="margin:0">From ${first(c)}'s own check-ins, logged effort and tests: patterns to talk about, not a diagnosis.</p>

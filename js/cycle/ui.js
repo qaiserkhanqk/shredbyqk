@@ -171,6 +171,15 @@ export async function careToday() {
   } catch { return null; }
 }
 
+/* ---------- Pregnancy week for Training (build 2, 23 Dec 2026) ----------
+   Training's condition guards did not know the week. This gives it today's week and trimester, in memory only, and only
+   when she has turned pregnancy mode on and given a due date here. Nothing is copied into the app store. */
+export async function pregnancyWeekToday() {
+  const f = flags(); if (!f.cycleTracking) return null;
+  await ensureRepo(); if (!repo) return null;
+  try { const s = repo.read(), p = PG.pregnancyToday(s, now().today); return p ? { week: p.week, trimester: p.trimester } : null; } catch { return null; }
+}
+
 /* ---------- Home's Cycle card (QK, 13 Dec 2026) ----------
    The same "Today" line as the Cycle screen (js/cycle/todayblock.js) and its one button. Only that text and her own tap
    cross into the app; the record stays encrypted here. */
