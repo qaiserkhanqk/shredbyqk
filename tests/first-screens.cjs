@@ -86,6 +86,15 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       { const { c, p } = await member(w, h, { restEveryDay: true }); await go(p, 'train', `train-rest-${w}`);
         const bar = await barTop(p), btn = await rect(p, '#nextBtn'), title = await p.innerText('#nextTitle');
         check(`${w}×${h} Training rest day: says rest, and its button is above the tab bar`, /rest/i.test(title) && !!btn && btn.bottom <= bar, `${title} ${JSON.stringify(btn)} bar ${bar}`);
+        // 23 Dec 2026, added. The button once sat 3 px under the bar at 375 x 667 because the card's sentence ran to a third
+        // line (fixed the same day by one short sentence, js/app.js nextStep). The sentence carries the next workout's
+        // name, so the margin is checked with the longest name in the catalogue too, not only this sample's.
+        { const worst = await p.evaluate(async () => { const { PROGRAMS } = await import('/js/programs.js'); let long = '';
+            for (const pr of PROGRAMS) for (const d of pr.plan || []) { const n = `${pr.name}: ${d.name}`; if (n.length > long.length) long = n; }
+            const sub = document.querySelector('#nextSub'), was = sub.textContent; sub.textContent = `Next: ${long}, 12 exercises.`;
+            const out = { name: long, bottom: Math.round(document.querySelector('#nextBtn').getBoundingClientRect().bottom), bar: Math.round(document.querySelector('.tabs').getBoundingClientRect().top) };
+            sub.textContent = was; return out; });
+          check(`${w}×${h} Training rest day: with the longest workout name the button is still above the tab bar`, worst.name.length >= 30 && worst.bottom <= worst.bar, JSON.stringify(worst)); }
         await c.close(); }
       // Nutrition with and without calorie targets.
       for (const targets of [true, false]) {
